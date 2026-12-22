@@ -173,10 +173,10 @@ The PC reaches the whole tree over the Type-C cable, with the calls programs use
 It must never need a special command (DECISIONS). Programs are started by creating an entry in `/proc` (DECISIONS), for example:
 
 ```json
-{ "program": "/rom/player", "args": ["song.mp3"], "input": "/dev/keyboard", "output": "/sd/log.txt" }
+{ "program": "/rom/player", "args": ["song.mp3"], "input": "/dev/keyboard", "output": "/sd/log.txt", "error": "/sd/errors.txt" }
 ```
 
-Pipes are streams the shell creates in its own folder (DECISIONS). To define: how `vfork` fits, and a third standard resource for error messages, `error` (Andre asked; Claude's pick: yes, POSIX needs it, and errors stay out of pipes).
+Pipes are streams the shell creates in its own folder (DECISIONS). To define: how `vfork` fits, and who knows a program's current folder. Claude's pick: the POSIX library; the kernel takes only full paths, and the library puts the current folder in front of the others. Alternative: the kernel keeps one for each program.
 
 The board is restarted by writing "restart" to `/dev/power` (DECISIONS).
 
