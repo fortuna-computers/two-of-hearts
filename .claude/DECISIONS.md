@@ -66,3 +66,4 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
   - `/sd`: the first SD card; `/sd2` the second, and so on.
   - `/rom`: a read-only drive in the flash, as `/sys` on Ace.
   - `/tmp`: a RAM drive.
+  - `/dev`: the devices, with plain names (`/dev/keyboard`, `/dev/audio`, `/dev/clock`). A second device of a kind gets a number: `/dev/keyboard2`.
