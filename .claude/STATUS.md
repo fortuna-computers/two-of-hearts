@@ -9,8 +9,10 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - Hardware design finished 2026-12-22 (`design.md`, `pinout.md`). Nothing built or tested.
 
+- Video requirements discussed 2026-12-22 (`modules/kernel/video.md`): GUI, game and text modes; text mode is the terminal. Left: what only the board can answer.
+
 - Kernel design finished 2026-12-22 (Andre: "I believe so"): `design.md`, `DECISIONS.md`, `modules/kernel/posix.md`. Left for when it is built: small details ("To define") and what only the board can answer ("To test": memory protection, `vfork`, saving the log after a crash).
 
 ## Next
-- Design first (Andre, 2026-12-22): discuss and document, in this order: hardware, kernel, window manager, applications. Andre says when a stage is finished; don't start the next one before. No task planning yet, bring-up included. **Now: the window manager.** First question: overlapping windows, tiles, or one program at a time.
+- Design first (Andre, 2026-12-22): discuss and document, in this order: hardware, kernel, window manager, applications. Andre says when a stage is finished; don't start the next one before. No task planning yet, bring-up included. **Next stage: the window manager, but Andre doesn't want to discuss it yet (2026-12-22).** Proposed meanwhile, not decided: planning the VGA test (tasks 2.1 and 2.2). First question: overlapping windows, tiles, or one program at a time.
 - How to discuss with Andre: one short question per message, with Claude's pick, and nothing else to answer.
