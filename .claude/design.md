@@ -40,7 +40,8 @@ Outside video (`modules/kernel/video.md`). The pin assignment is Claude's propos
 | Spare | 6 | also goes to the C6's IO2 (R52): check that its firmware leaves it alone |
 | External I2C | 7 (SDA), 8 (SCL) | shared with the codec |
 
-- **Stereo sound.** An I2S DAC needs three pins and the terminal two, but only three are left at best. Proposal: the terminal gets the pins, and stereo headphones come later from a USB sound adapter on the hub. The other way round: stereo on 46, 36 and 6, and the terminal through a USB serial adapter.
+- **Stereo sound.** An I2S DAC needs three pins and the terminal two, but only three are left at best. Proposal (Andre is leaning towards it, 2026-12-22): the terminal gets the pins, and stereo headphones come later from a USB sound adapter on the hub. The other way round: stereo on 46, 36 and 6, and the terminal through a USB serial adapter.
+- **Bluetooth audio.** Not through the C6: no classic Bluetooth (A2DP), and IDF 6.1 gives it neither LE isochronous channels nor LE Audio (`soc_caps.h`; only the H4 and S31 have them). Way out: a USB Bluetooth audio transmitter on the hub, the kind the computer sees as a USB sound card and that pairs by itself. Same driver as a USB sound adapter (USB audio class).
 - **Slow devices behind a hub.** Espressif's USB host has no transaction translator, so full- and low-speed devices (keyboards, mice) fail behind a high-speed hub unless the host is installed with `fsls_only`, which makes the whole port full speed (12 Mbit/s).
 - **Ethernet and the BOOT button share GPIO 35** (TXD1). With Ethernet running, BOOT can't be a runtime button as it was for Ace's kshell.
 - **Clock battery.** The board's connector charges its cell from 3.3 V through a Schottky diode (D2) with no resistor, so about 3 V: an ML2032 (rechargeable, 3 V) fits. Never a CR2032 (not rechargeable) or a LIR2032 (needs 4.2 V). Not tested: that the time survives power-off.
