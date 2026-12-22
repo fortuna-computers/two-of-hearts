@@ -33,4 +33,3 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
 - **2026-12-22, A folder is a database, and `/` is the root of everything.** (Andre.) A folder's keys are the names in it and its values are resources. The root, `/`, is itself such a resource, and every other resource derives from it.
 - **2026-12-22, A resource is created in its parent, then opened.** (Andre.) Two steps: the program creates the new name in the parent's database, then opens it. Opening never creates. The POSIX layer does both steps for `open` with `O_CREAT`.
 - **2026-12-22, Renaming is renaming a key.** (Andre.) One call that renames a key, the same for every database; a file is renamed by renaming its key in the folder.
-- **2026-12-22, Moving to another folder is one call.** (Andre.) `db_move` takes a key out of one database and puts it in another.
