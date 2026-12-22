@@ -18,7 +18,7 @@ Each name is counted once, under its main obstacle.
 
 ## Additions
 
-Claude's proposals, decided one at a time. **Decided: 1 to 6.**
+Claude's proposals, decided one at a time. **Decided: 1 to 7.**
 
 ### 1. Handing over what is already open
 
@@ -72,7 +72,7 @@ Functions (29): `lockf` `mkfifo` `mkfifoat` `mknod` `mknodat` `mq_close` `mq_get
 
 In POSIX a removed file goes on existing for those who have it open. Not defined for `db_remove`. `rmdir` must refuse a folder that isn't empty.
 
-Proposal: The name disappears at once and the contents when the last user closes it. On FAT the kernel has to delay the real removal. `db_remove` refuses a folder that isn't empty, except a process's.
+Decided: the name disappears at once and the contents when the last user closes it; on FAT the kernel delays the real removal. To define: `db_remove` on a folder that isn't empty (Claude's proposal: it refuses, except for a process), and `rename` over a file that is open.
 
 Functions (8): `remove` `rename` `renameat` `rmdir` `shm_unlink` `tmpfile` `unlink` `unlinkat`
 
