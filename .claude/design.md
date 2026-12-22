@@ -168,7 +168,9 @@ Open:
 
 ### PC link
 
-Open: what the PC can do over the Type-C cable. Claude's pick: everything in the tree, with the same calls programs use (open, read, write, list, change a key), so files, settings, processes, the screen and the keyboard are all reached the same way. Alternative: a command for each thing (send a file, take a screenshot, press a key).
+The PC reaches the whole tree over the Type-C cable, with the calls programs use (DECISIONS).
+
+Open: how the link shares the cable with the kernel's log and the console. Claude's pick: the cable carries plain text by default, readable in any serial terminal, and our PC tool sends its requests in marked packets in between, which the board answers the same way. Alternative: packets only, so nothing is readable without the tool.
 
 ### Resources: notes for the discussion
 
