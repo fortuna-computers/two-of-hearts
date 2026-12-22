@@ -69,7 +69,7 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 5. Input: BLE and USB, wired devices through an external hub (DECISIONS).
 6. Graphics architecture: who draws, now that no separate card does; the palette policy.
 7. Dumb terminal: RX/TX pins (DECISIONS). Open: a program or a boot mode.
-8. The rest of the hardware: how it is built (own board, perfboard, case), power, connectors and protection (VGA, terminal and its level converter, external I2C), buttons and LEDs, reset and recovery from the PC, updating the C6's firmware.
+8. The rest of the hardware: built on perfboard (DECISIONS); open: case or open board, power, connectors and protection (VGA, terminal and its level converter, external I2C), buttons and LEDs, reset and recovery from the PC, updating the C6's firmware.
 
 ### Proposal for that discussion: what a resource is
 
