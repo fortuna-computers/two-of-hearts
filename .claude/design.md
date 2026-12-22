@@ -164,7 +164,6 @@ If it registers a name/id such as `player/1`, `/proc/player/1` is a link to `/pr
 Open:
 - The format of `signals` and its list of messages.
 - The maximum size of a stream's queue, and who sets it.
-- Users and permissions. Claude's pick: one user and no permissions, so any program can open anything (secrets stay write-only). Alternative: Unix users and file permissions. It also decides whether anything stops a program from registering a server's name first.
 - Links are new: a name in a folder that leads to a resource elsewhere. Whether they exist only for this or for files too.
 
 ### Resources: notes for the discussion
