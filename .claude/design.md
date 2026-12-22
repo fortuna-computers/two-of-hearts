@@ -193,7 +193,9 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
   - A stream on a file starts at the beginning and keeps its own position. The POSIX layer uses the block with a position of its own, since `read`, `lseek` and `pread` mix on one descriptor.
   - `db_open` on a file that isn't valid JSON or TOML fails and says at which line.
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
-  - Open: when changes are written to the file (Claude's pick: about a second after the last change, and when the file is closed; writing after every change rewrites the whole file each time, and writing only on close loses more if the power goes), whether TOML comments survive a change, and how the format is recognized (name ending, or a look at the contents).
+  - Open: what a database is on the card. Claude's pick: the internal format, where one change writes only a small part, shown as text when opened as text; a PC reading the card directly then needs a tool. Alternative: JSON text, readable anywhere, but written whole at every change (no problem for small ones such as settings).
+  - Open: transactions (Andre: maybe). `db_update` already changes several keys of one database all-or-nothing; transactions would allow several calls, with reads in between.
+  - Open: whether TOML comments survive a change, and how the format is recognized (name ending, or a look at the contents).
 
 ## Modules
 
