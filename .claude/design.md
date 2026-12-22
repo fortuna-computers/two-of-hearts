@@ -125,7 +125,10 @@ platform/pc/         the same for the emulated version
 C, compiled to files and loaded when run (DECISIONS).
 
 - **The compiler on the board** (major goal): it builds programs, later itself, never the kernel (DECISIONS). Open: which compiler. It has to produce 32-bit RISC-V code, and few small compilers do; to be researched.
-- **Starting a program from another**: open question. Claude's pick: one call that starts a new program (POSIX's `posix_spawn`), as on Ace, and no `fork`, which needs each program to have its own view of memory (an MMU per process).
+- **Starting a program from another**: open question. Lack of `fork` was a problem on Ace (Andre): `find`, `xargs` and `env` had to be changed, and vi lost its `:!` commands. All of them fork only to start another program right away.
+  - Claude's pick: `posix_spawn`, plus a `fork` for that case. The parent pauses while the child runs in the same memory, until the child calls `exec` or exits; the kernel saves what the child can change (at least the stack) and puts it back. Not tried.
+  - What it can't do: parent and child both running on after `fork` (some servers, a shell's background subshells). Those still need changes. A child that waits for its paused parent would hang, so the kernel should detect that or it must be documented.
+  - A full `fork` needs each program to have its own view of memory (an MMU per process), which the P4 lacks.
 
 ### Resources: notes for the discussion
 
