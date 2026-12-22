@@ -144,18 +144,21 @@ A library outside the kernel (DECISIONS). What it keeps for itself, since the ke
 A program's folder (DECISIONS), as sketched so far:
 
 ```
-/programs/player/12/
+/proc/12/
     info        database   name, state, memory used
     signals     stream     "stop", "child ended": same format for all programs; only if the program creates it
     windows     database   an example of a resource the program created
     pixels      block      another one: shared memory
 ```
 
+If it registers a name/id such as `player/1`, that becomes a link to `/proc/12` for as long as it runs (DECISIONS).
+
 Open:
 - The format of `signals` and its list of messages.
 - The maximum size of a stream's queue, and who sets it.
-- Where a program's name comes from. Claude's pick: its file name, unless whoever starts it gives another, so that a different window manager can still be started as `wm`.
-- What stops a program from taking a server's name, such as the window manager's.
+- Where the registered names live. Claude's pick: a folder of their own, such as `/names/player/1`, so that `/proc` lists each program once.
+- What stops a program from registering a server's name before the server does (permissions).
+- Links are new: a name in a folder that leads to a resource elsewhere. Whether they exist only for this or for files too.
 
 ### Resources: notes for the discussion
 
