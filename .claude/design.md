@@ -156,7 +156,8 @@ A kernel crash stops the computer and shows the reason on the screen and in the 
 ### Devices
 
 Open:
-- What `/dev/keyboard` delivers. Claude's pick: key events (which key, pressed or released, and its character in the current layout), which games and shortcuts need. Whatever shows text (the console or the window manager) turns them into plain characters for a program's `input`. Alternative: characters only.
+- `/dev/keyboard`: key events as short text (DECISIONS). To define: the names of the keys, repeats while a key is held, and how Enter, Tab and Space are written.
+- What `/dev/mouse` delivers. Claude's pick: short text too, one message per change: the movement since the last one, the buttons held (`l`, `m`, `r`) and the wheel, such as `12 -3 l`. Whoever draws the pointer keeps its position.
 
 ### Communication between programs (IPC)
 
