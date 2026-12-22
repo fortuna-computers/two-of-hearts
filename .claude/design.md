@@ -137,7 +137,7 @@ C, compiled to files and loaded when run (DECISIONS).
 A library outside the kernel (DECISIONS). What it keeps for itself, since the kernel won't: file descriptor numbers, the position in a file, `errno`. What it needs from the kernel and is still open:
 
 - **What a new program receives**: only what its parent hands over (DECISIONS). The library hands over all the descriptors POSIX says are inherited.
-- **Stopping another program**: each program has a `messages` stream, and removing its folder ends it (DECISIONS). Open: what Ctrl-C does exactly. Claude's pick: it sends "stop", and a program that never opened `messages` is ended at once. The library has to build POSIX signals on this.
+- **Stopping another program**: "stop" sent to its `signals` stream asks it to finish; removing its folder ends it (DECISIONS). The library has to build POSIX signals on this.
 
 ### Communication between programs (IPC)
 
@@ -146,12 +146,15 @@ A program's folder (DECISIONS), as sketched so far:
 ```
 /programs/12/
     info        database   name, state, memory used
-    messages    stream     "stop", "child ended"
+    signals     stream     "stop", "child ended": same format for all programs
+    windows     database   an example of a resource the program created
+    pixels      block      another one: shared memory
 ```
 
 Open:
-- Whether a program can add its own resources to its folder for others to use (such as the window manager's list of windows).
-- Who answers when another program uses those: the kernel, which holds the data (Claude's pick: simpler, and a stuck program can't block its readers), or the program itself, as in Plan 9 (more flexible).
+- Whether `signals` exists from the start or only once the program creates it (Claude's pick: the program creates it, like any other; without it, Ctrl-C ends the program directly).
+- The format of `signals` and its list of messages.
+- Who answers when another program uses a created resource: the kernel, which holds the data (Claude's pick: simpler, and a stuck program can't block its readers), or the program itself, as in Plan 9 (more flexible).
 
 ### Resources: notes for the discussion
 
