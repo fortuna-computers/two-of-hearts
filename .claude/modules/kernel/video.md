@@ -49,7 +49,7 @@ VGA connector: R 1, G 2, B 3, HSYNC 13, VSYNC 14, GND 5, 6, 7, 8, 10. Full scale
 
 ## Open design questions
 
-- **The signal that carries each game mode.** 320x180 is exactly a third of 960x540; 848x480 has no whole scale for it.
+- **The signal that carries each game mode.** Claude's pick: 640x480 on 4:3 (320x240 at 2x; 320x180 at 2x with bars). On widescreen, the GUI's signal: at 960x540, 320x180 at 3x fills it and 320x240 at 2x has bars all around; at 848x480 both go at 2x, with bars. Check on the monitor.
 - **To test: 960x540 on Andre's monitor.** It is not a standard VGA mode.
 - **To measure: the cost of switching palettes within a line** (DECISIONS "A windowed game keeps its own palette").
 - **Text mode**: how a program asks for the mouse.
