@@ -173,10 +173,12 @@ The PC reaches the whole tree over the Type-C cable, with the calls programs use
 It must never need a special command (DECISIONS). Programs are started by creating an entry in `/proc` (DECISIONS), for example:
 
 ```json
-{ "program": "/rom/player", "args": ["song.mp3"], "input": "/dev/keyboard", "output": "/sd/log.txt", "error": "/sd/errors.txt" }
+{ "program": "/rom/player", "args": ["song.mp3"], "folder": "/sd/music", "input": "/dev/keyboard", "output": "/sd/log.txt", "error": "/sd/errors.txt" }
 ```
 
-Pipes are streams the shell creates in its own folder (DECISIONS). To define: how `vfork` fits, and who knows a program's current folder. Claude's pick: the POSIX library; the kernel takes only full paths, and the library puts the current folder in front of the others. Alternative: the kernel keeps one for each program.
+Pipes are streams the shell creates in its own folder (DECISIONS). To define:
+- How `vfork` fits. It may need nothing from the kernel: the library runs the child's few steps inside the parent, and `exec` creates the entry (to check in the early test).
+- Environment variables (`PATH`, `HOME`). Claude's pick: an `env` part in the entry, which the program reads and changes as its own copy. Alternative: `/settings` instead, and none in the entry.
 
 The board is restarted by writing "restart" to `/dev/power` (DECISIONS).
 
