@@ -168,7 +168,9 @@ Open:
 
 ### Dumb terminal
 
-Open: whether the terminal on the RX/TX pins works alongside the screen. Claude's pick: always on, with a shell of its own started with `/dev/serial` as its input and output, so two people (or one at both) can use the computer at once. Alternative: a choice at boot between the screen and the terminal.
+Our computer acts as the terminal of another machine connected to the RX/TX pins.
+
+Open: a program or a boot mode. Claude's pick: an ordinary program that opens `/dev/serial`, shows what arrives and sends what is typed; the kernel only offers the device and its settings (speed). A setting can start it at boot. Alternative: a boot mode in the kernel, without the rest of the system.
 
 ### PC link
 
