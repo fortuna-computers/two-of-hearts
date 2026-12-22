@@ -36,14 +36,14 @@ Outside video (`modules/kernel/video.md`). The pin assignment is Claude's propos
 | Use | GPIO | Notes |
 |---|---|---|
 | PC link | 24 (D-), 25 (D+) | native USB; leave the connector's 5 V unconnected |
-| Stereo DAC (reserved) | 46 (BCK), 36 (LRCK), 6 (DIN) | 6 also goes to the C6's IO2 (R52): check that its firmware leaves it alone |
-| Dumb terminal | 0, 1 (RX/TX) | needs an I2C clock chip instead of the 32 kHz crystal; remove R32 and R36 to take the crystal off the pins |
-| Clock chip, external I2C | 7 (SDA), 8 (SCL) | shared with the codec |
+| Dumb terminal | 46 (RX), 36 (TX) | the only pins sure to be free |
+| Spare | 6 | also goes to the C6's IO2 (R52): check that its firmware leaves it alone |
+| External I2C | 7 (SDA), 8 (SCL) | shared with the codec |
 
-- **Hub.** The header has no pins of the USB-A port. A full-speed host on GPIO 26/27 would take two VGA pins. Proposal: a short cable from the USB-A port to the hub board.
+- **Stereo sound.** An I2S DAC needs three pins and the terminal two, but only three are left at best. Proposal: the terminal gets the pins, and stereo headphones come later from a USB sound adapter on the hub. The other way round: stereo on 46, 36 and 6, and the terminal through a USB serial adapter.
 - **Slow devices behind a hub.** Espressif's USB host has no transaction translator, so full- and low-speed devices (keyboards, mice) fail behind a high-speed hub unless the host is installed with `fsls_only`, which makes the whole port full speed (12 Mbit/s).
 - **Ethernet and the BOOT button share GPIO 35** (TXD1). With Ethernet running, BOOT can't be a runtime button as it was for Ace's kshell.
-- **Clock battery.** The board's connector charges its battery from 3.3 V through a diode (D2) with no resistor: rechargeable cells only, never a CR2032.
+- **Clock battery.** The board's connector charges its cell from 3.3 V through a Schottky diode (D2) with no resistor, so about 3 V: an ML2032 (rechargeable, 3 V) fits. Never a CR2032 (not rechargeable) or a LIR2032 (needs 4.2 V). Not tested: that the time survives power-off.
 
 ## Architecture
 
@@ -63,10 +63,10 @@ In interview order; each answer becomes an entry in `DECISIONS.md`.
 2. Code base: settled (DECISIONS "New kernel, in layers").
 3. **In a separate discussion (Andre, 2026-12-22).** The kernel's interfaces, one at a time: what a resource is (names, operations, control); the driver standard; processes and isolation; what the POSIX layer covers.
 4. The USB link to the PC: which port, which protocol, what it exposes (screen, input, files, processes, logs, flashing).
-5. Input: BLE and USB, wired devices through a hub (DECISIONS). Open: how the hub connects.
+5. Input: BLE and USB, wired devices through an external hub (DECISIONS).
 6. Graphics architecture: who draws, now that no separate card does; the palette policy.
 7. Dumb terminal: RX/TX pins (DECISIONS). Open: which pins, a program or a boot mode.
-8. The rest of the board: clock chip and battery ("Connections").
+8. The rest of the board: the last free pins, terminal or stereo sound ("Connections").
 
 ### Proposal for that discussion: what a resource is
 
