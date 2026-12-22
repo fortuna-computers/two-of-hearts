@@ -87,12 +87,10 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 1. Video output: settled (`modules/kernel/video.md`).
 2. Code base: settled (DECISIONS "New kernel, in layers").
 3. **Current stage.** The kernel, from its principles (DECISIONS "Kernel principles"), one topic at a time: the resource types and their operations; names; what the portable code stands on (FreeRTOS or our own layer); the driver standard; processes and memory protection (how it fits principle 1 is for later, Andre); what the POSIX layer covers.
-4. The USB link to the PC: the Type-C port (DECISIONS). Open: the protocol, how it shares the port with the console and kernel log, what it exposes (screen, input, files, processes, logs, flashing).
+4. The USB link to the PC: the Type-C port (DECISIONS). It exposes the whole tree ("PC link" below). Open: the packet format.
 5. Input: BLE and USB, wired devices through an external hub (DECISIONS).
 6. Graphics architecture: who draws, now that no separate card does; the palette policy.
-7. Dumb terminal: RX/TX pins (DECISIONS). It is both a program and a boot mode (DECISIONS). Claude's proposal: the boot mode starts that same program and nothing else, so the terminal is written once.
-
-A physical switch on the board, on GPIO 24, chooses the mode, read at start (DECISIONS): open is the normal system, closed to ground is the terminal, so the board also works with no switch.
+7. Dumb terminal: settled ("Dumb terminal" below).
 8. The rest of the hardware: built on perfboard (DECISIONS); powered by the Type-C port (DECISIONS); connectors in "Connections". Open: how the C6's firmware is updated (by the P4, or through its pins on P2), a case or not.
 
 ### For the kernel stage: chip features to support
@@ -185,7 +183,9 @@ Open:
 
 Our computer acts as the terminal of another machine connected to the RX/TX pins.
 
-Open: a program or a boot mode. Claude's pick: an ordinary program that opens `/dev/serial`, shows what arrives and sends what is typed; the kernel only offers the device and its settings (speed). A setting can start it at boot. Alternative: a boot mode in the kernel, without the rest of the system.
+It is both a program and a boot mode (DECISIONS). The program opens `/dev/serial/data`, shows what arrives and sends what is typed. Claude's proposal: the boot mode starts that same program and nothing else, so the terminal is written once.
+
+A physical switch on the board, on GPIO 24, chooses the mode, read at start (DECISIONS): open is the normal system, closed to ground is the terminal, so the board also works with no switch.
 
 ### PC link
 
