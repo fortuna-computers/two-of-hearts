@@ -18,7 +18,7 @@ Each name is counted once, under its main obstacle.
 
 ## Additions
 
-Claude's proposals, decided one at a time. **Decided: 1, 2, 3.**
+Claude's proposals, decided one at a time. **Decided: 1 to 4.**
 
 ### 1. Handing over what is already open
 
@@ -48,7 +48,7 @@ Functions (12): `alarm` `kill` `killpg` `pthread_cancel` `pthread_kill` `pthread
 
 `waitpid` and the shell's `fg` and `bg` expect that a program can be paused and continued. The kernel can only end one. The way a program ended by a signal has to reach the parent too.
 
-Proposal: A `state` key in `info` that can be set to paused or running, `paused` and `continued` as new words in the parent's `signals`, and in `ended` the reason.
+Decided: creating `/proc/12/pause` pauses, removing it continues; the parent gets `paused` and `continued` in its `signals`. To define: how `ended` says that a signal ended the program, and which.
 
 Functions (3): `wait` `waitid` `waitpid`
 
@@ -120,7 +120,7 @@ Functions (20): `ctermid` `grantpt` `isatty` `posix_openpt` `ptsname` `ptsname_r
 
 Parent, processor time used and priority.
 
-Proposal: Keys in `info`: `parent`, `cpu`, and `priority`, which can be changed.
+Proposal: `parent` and `cpu` in `info`; `priority` as a resource of its own, since it can be changed and `info` is read-only.
 
 Functions (12): `clock` `clock_getcpuclockid` `getppid` `getpriority` `getrusage` `nice` `pthread_getcpuclockid` `pthread_getschedparam` `pthread_setschedparam` `pthread_setschedprio` `setpriority` `times`
 

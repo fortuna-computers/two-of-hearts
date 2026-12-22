@@ -186,7 +186,8 @@ A program's folder (DECISIONS), as sketched so far:
 
 ```
 /proc/12/
-    info        database   name, state, memory used
+    info        database   name, state, memory used (read-only)
+    pause       empty      present while the program is paused; creating it pauses, removing it continues
     signals     stream     "stop", "child ended": same format for all programs; only if the program creates it
     windows     database   an example of a resource the program created
     pixels      block      another one: shared memory
