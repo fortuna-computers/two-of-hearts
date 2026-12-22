@@ -170,9 +170,9 @@ Open:
 
 The PC reaches the whole tree over the Type-C cable, with the calls programs use (DECISIONS).
 
-It must never need a special command (DECISIONS). Not possible through resources yet, to design: starting a program, restarting the board.
+It must never need a special command (DECISIONS). Not possible through resources yet, to design: restarting the board, and starting a program. Claude's pick for the latter: creating an entry in `/proc` with a description (`{ "program": "/rom/player", "args": ["song.mp3"] }`) starts it, just as removing the entry ends it.
 
-Open: how the link shares the cable with the kernel's log and the console. Claude's pick: the cable carries plain text by default, readable in any serial terminal, and our PC tool sends its requests in marked packets in between, which the board answers the same way. Alternative: packets only, so nothing is readable without the tool.
+The log is plain text on the cable and the link's data goes in packets between it (DECISIONS). Open: the packet format, and how a damaged packet is noticed and sent again.
 
 ### Resources: notes for the discussion
 
