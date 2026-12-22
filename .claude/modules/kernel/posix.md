@@ -18,7 +18,7 @@ Each name is counted once, under its main obstacle.
 
 ## Additions
 
-Claude's proposals, decided one at a time. **Decided: 1 to 4.**
+Claude's proposals, decided one at a time. **Decided: 1 to 5.**
 
 ### 1. Handing over what is already open
 
@@ -56,7 +56,7 @@ Functions (3): `wait` `waitid` `waitpid`
 
 Only sending has the choice not to wait. POSIX needs it for reading, connecting, accepting and locking too, and a time limit for all of them. `poll` also asks whether a stream has room to write.
 
-Proposal: `res_wait` takes a time limit and says for each resource what to wait for: something to read, room to write, or (for databases) a change. Every call that can wait has the same option not to. `res_lock` says when the last holder died (open question under "Threads"). With no resources and a time limit, `res_wait` is also `sleep`.
+Decided: every call that can wait takes a time limit, which can be none or zero. With no resources and a time limit, `res_wait` is also `sleep`. To define: how `res_wait` says what to wait for on each resource (something to read, room to write, a change in a database), and that `res_lock` says when the last holder died.
 
 Functions (37): `accept` `accept4` `aio_suspend` `clock_nanosleep` `cnd_timedwait` `connect` `fcntl` `mtx_timedlock` `mtx_trylock` `nanosleep` `poll` `ppoll` `pselect` `pthread_cond_clockwait` `pthread_cond_timedwait` `pthread_mutex_clocklock` `pthread_mutex_consistent` `pthread_mutex_timedlock` `pthread_mutex_trylock` `pthread_mutexattr_getrobust` `pthread_mutexattr_setrobust` `pthread_rwlock_clockrdlock` `pthread_rwlock_clockwrlock` `pthread_rwlock_timedrdlock` `pthread_rwlock_timedwrlock` `pthread_rwlock_tryrdlock` `pthread_rwlock_trywrlock` `read` `recv` `select` `sem_clockwait` `sem_timedwait` `sem_trywait` `send` `sigtimedwait` `sleep` `thrd_sleep`
 
