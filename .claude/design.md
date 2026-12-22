@@ -137,7 +137,7 @@ C, compiled to files and loaded when run (DECISIONS).
 A library outside the kernel (DECISIONS). What it keeps for itself, since the kernel won't: file descriptor numbers, the position in a file, `errno`. What it needs from the kernel and is still open:
 
 - **What a new program receives**: only what its parent hands over (DECISIONS). The library hands over all the descriptors POSIX says are inherited.
-- **Stopping another program**: "stop" sent to its `signals` stream asks it to finish; removing its folder ends it (DECISIONS). The library has to build POSIX signals on this.
+- **Stopping another program**: "stop" sent to its `signals` stream asks it to finish; removing its folder ends it. Ctrl-C does the first if `signals` exists, otherwise the second (DECISIONS). The library has to build POSIX signals on this.
 
 ### Communication between programs (IPC)
 
@@ -146,13 +146,12 @@ A program's folder (DECISIONS), as sketched so far:
 ```
 /programs/12/
     info        database   name, state, memory used
-    signals     stream     "stop", "child ended": same format for all programs
+    signals     stream     "stop", "child ended": same format for all programs; only if the program creates it
     windows     database   an example of a resource the program created
     pixels      block      another one: shared memory
 ```
 
 Open:
-- Whether `signals` exists from the start or only once the program creates it (Claude's pick: the program creates it, like any other; without it, Ctrl-C ends the program directly).
 - The format of `signals` and its list of messages.
 - Who answers when another program uses a created resource: the kernel, which holds the data (Claude's pick: simpler, and a stuck program can't block its readers), or the program itself, as in Plan 9 (more flexible).
 
