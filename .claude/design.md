@@ -177,7 +177,8 @@ If it registers a name/id such as `player/1`, `/proc/player/1` is a link to `/pr
 Open:
 - The format of `signals` and its list of messages.
 - The maximum size of a stream's queue, and who sets it.
-- Links (a name that leads to a resource elsewhere) exist for registered names. Open: whether files can have them too. Claude's pick: only in the kernel's own folders, such as `/proc/player/1` and `/bin`, because FAT can't store them. Alternative: small special files on the card that the kernel treats as links.
+- Links (a name that leads to a resource elsewhere) exist in the kernel's folders and on the card, there as files with FAT's "system" mark (DECISIONS).
+- How an executable is marked (Andre wants metadata). FAT's other marks don't suit: "hidden" hides the file on a PC, and PCs set "archive" by themselves. Claude's pick: the same "system" mark, meaning "special file": if it starts as a compiled program or a script (`#!`) it is executable, otherwise it is a link.
 
 ### Dumb terminal
 
