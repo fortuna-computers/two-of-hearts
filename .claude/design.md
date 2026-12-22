@@ -166,7 +166,7 @@ Open:
 - `/dev/mouse`: one short text message per event (DECISIONS).
 - A device with settings is a folder with its data and its `settings` (DECISIONS).
 - `/dev/bluetooth`: `nearby` and `paired` (DECISIONS). To test: that keyboards support confirming with a typed number, and how long to wait for a paired keyboard at start before searching for a new one.
-- How Wi-Fi networks are found and joined. Claude's pick: the same way, `/net/wifi/nearby` (searches while open) and `/net/wifi/known` (adding a network with its password joins it; the password is write-only and kept in the ESP's flash).
+- `/net/wifi`: `nearby` and `known`, as Bluetooth (DECISIONS).
 - `/dev/audio`: the kernel mixes what several programs play (DECISIONS). To define: the sample format and rate, and converting programs that use another.
 
 ### Memory of a program
