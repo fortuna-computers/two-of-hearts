@@ -45,28 +45,14 @@ The full pinout is in `pinout.md`; this is what lies outside video (`modules/ker
 
 - **Headphones** are left out for now (DECISIONS "Sound is the board's speaker only"). No pins are left for a stereo DAC; a USB sound adapter on the hub is the way back.
 - **Bluetooth audio.** Not through the C6: no classic Bluetooth (A2DP), and IDF 6.1 gives it neither LE isochronous channels nor LE Audio (`soc_caps.h`; only the H4 and S31 have them). Way out: a USB Bluetooth audio transmitter on the hub, the kind the computer sees as a USB sound card and that pairs by itself. Same driver as a USB sound adapter (USB audio class).
-- **Monitor DDC.** VGA pin 12 is SDA, 15 is SCL, 9 takes 5 V from us, 5 and 10 are ground. The monitor answers at 0x50. The lines are at 5 V and the P4 takes only 3.3 V: two channels of the board's level shifter go between (DECISIONS "Small hardware picks"). It shares GPIO 7/8 (DECISIONS). Consequences: 0x50 is the monitor's, so an external EEPROM takes 0x51-0x57; EDID is read at 100 kHz; the I2C driver recovers a bus held low and reports it, since a bad monitor or cable would also cut off the codec. Without an answer (some cables lack these wires) the computer uses 800x600 at 60 Hz.
+- **Monitor DDC.** Wiring in `pinout.md`. The monitor answers at 0x50. The lines are at 5 V and the P4 takes only 3.3 V: two channels of the board's level shifter go between (DECISIONS "Small hardware picks"). It shares GPIO 7/8 (DECISIONS). Consequences: 0x50 is the monitor's, so an external EEPROM takes 0x51-0x57; EDID is read at 100 kHz; the I2C driver recovers a bus held low and reports it, since a bad monitor or cable would also cut off the codec. Without an answer (some cables lack these wires) the computer uses 800x600 at 60 Hz.
 - **Slow devices behind a hub.** Espressif's USB host has no transaction translator, so full- and low-speed devices (keyboards, mice) fail behind a high-speed hub unless the host is installed with `fsls_only`, which makes the whole port full speed (12 Mbit/s).
 - **Ethernet and the BOOT button share GPIO 35** (TXD1). With Ethernet running, BOOT can't be a runtime button as it was for Ace's kshell.
 - **Clock battery.** The board's connector charges its cell from 3.3 V through a Schottky diode (D2) with no resistor, so about 3 V: an ML2032 (rechargeable, 3 V) fits. Never a CR2032 (not rechargeable) or a LIR2032 (needs 4.2 V). Not tested: that the time survives power-off.
 
-### Connectors
+### Mounting
 
-**Dumb terminal**, 6-pin male header, FTDI cable (TTL-232R) order. An FTDI cable plugs straight in; its other end is the PC or machine we are the terminal of.
-
-| Pin | Cable color | Cable signal | Goes to |
-|---|---|---|---|
-| 1 | black | GND | GND |
-| 2 | brown | CTS (input) | pin 6, so a PC with flow control on doesn't wait forever |
-| 3 | red | 5 V (output) | nothing: it would join two 5 V supplies |
-| 4 | orange | TXD (output) | GPIO 46 (our RX) |
-| 5 | yellow | RXD (input) | GPIO 36 (our TX) |
-| 6 | green | RTS (output) | pin 2 |
-
-- Pins 4 and 5 go through 220 ohm and the level shifter. Not 1k: with the shifter's two 10k pull-ups a low would reach about 0.7 V by calculation, close to the P4's 0.8 V limit.
-- 5 V only: fine for 5 V and 3.3 V FTDI cables, whose chip takes 5 V. A bare 3.3 V device (another ESP32, a Raspberry Pi) must not be connected directly.
-
-**Expansion**: Qwiic, on the I2C bus: 1 GND (black), 2 3.3 V (red), 3 SDA (blue), 4 SCL (yellow). 3.3 V only.
+The connectors, the level shifter and the other parts are in `pinout.md` "Parts and modules".
 
 **Nano upside down**: its LED ends up underneath; BOOT, RESET (side-mounted) and the microSD slot stay reachable (Andre). Seen from above the header rows are mirrored: wire by the printed pin numbers. Keep wires and copper away from the C6's antenna.
 
@@ -91,7 +77,7 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 5. Input: BLE and USB, wired devices through an external hub (DECISIONS).
 6. **Next stage**, not started. The window manager: how windows are arranged; how programs use the WM's fonts; the palette policy; text windows (the terminal folder is decided). Notes in "Window manager" below.
 7. Dumb terminal: settled ("Dumb terminal" below; its text mode is in `modules/kernel/video.md`).
-8. The rest of the hardware: built on perfboard (DECISIONS); powered by the Type-C port (DECISIONS); connectors in "Connections". Open: how the C6's firmware is updated (by the P4, or through its pins on P2), a case or not.
+8. The rest of the hardware: built on perfboard (DECISIONS); powered by the Type-C port (DECISIONS); connectors and parts in `pinout.md`. Open: how the C6's firmware is updated (by the P4, or through its pins on P2), a case or not.
 
 ### Chip features to support
 

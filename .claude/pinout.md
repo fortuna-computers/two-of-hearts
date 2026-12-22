@@ -1,6 +1,6 @@
 # Pinout
 
-Every pin checked against Waveshare's schematic (2026-12-22); functions are the current design, not built yet. VGA resistors and connector: `modules/kernel/video.md`. Terminal, Qwiic and the monitor's DDC wiring: `design.md` "Connections".
+Every pin checked against Waveshare's schematic (2026-12-22); functions are the current design, not built yet. The parts around the Nano and their pins are in "Parts and modules" below.
 
 Pins still without a use: GPIO 25 (free) and GPIO 6 (once the C6 is known to leave it alone).
 
@@ -48,3 +48,81 @@ Pins still without a use: GPIO 25 (free) and GPIO 6 (once the C6 is known to lea
 | 14-19 | C6, SDIO (its reset, 54, is on the header) |
 | 28-31, 34, 35, 49-52 | Ethernet; 35 is also the BOOT button (opens the kernel monitor, except while Ethernet runs) |
 | 39-44 | microSD (D0 39, D1 40, D2 41, D3 42, CLK 43, CMD 44) |
+
+## Parts and modules
+
+What the perfboard needs besides the Nano (DECISIONS "Small hardware picks", "Built on perfboard").
+
+| Part | Qty | Connects to |
+|---|:-:|---|
+| Level shifter module, 4 channels, BSS138 type | 1 | monitor DDC and dumb terminal, "Level shifter" below |
+| VGA connector, DE-15 female | 1 | "VGA connector" below |
+| Resistors 510, 1k, 2k, 4.3k | 3 of each | the color lines, one of each per color (`modules/kernel/video.md` "Wiring") |
+| Resistors 47-100 ohm | 2 | HSYNC and VSYNC |
+| Resistors 220 ohm | 2 | dumb terminal lines, between the connector and the level shifter |
+| Male header, 6 pins | 1 | "Dumb terminal connector" below |
+| Qwiic connector, JST-SH 4 pins | 1 | "Qwiic connector" below |
+| Switch, on/off | 1 | GPIO 24 (P1-18) and GND (P1-20); no resistor |
+| Power LED and its resistor (value to choose) | 1 | 3.3 V and GND; no GPIO |
+| Female headers, 2x13, 2.54 mm | 2 | the Nano's P1 and P2, mounted upside down |
+| Speaker from the Nano kit | 1 | the Nano's speaker connector |
+| ML2032 cell and a CR2032-size holder | 1 | the Nano's battery connector; check the polarity printed on the board. Never a CR2032 or LIR2032 (`design.md` "Connections") |
+| USB hub, external | 1 | the Nano's USB-A port |
+| microSD card | 1 | the Nano's slot |
+
+### Level shifter
+
+The usual 4-channel board; the order of its pins varies, so go by the printed names. Which channel does what is Claude's proposal: all four are equal.
+
+| LV side (3.3 V) | Goes to | | HV side (5 V) | Goes to |
+|---|---|---|---|---|
+| LV | 3V3 (P1-1) | | HV | 5V (P1-2) |
+| GND | GND | | GND | GND |
+| LV1 | GPIO 7, SDA (P1-3) | | HV1 | VGA pin 12 |
+| LV2 | GPIO 8, SCL (P1-5) | | HV2 | VGA pin 15 |
+| LV3 | GPIO 46, Terminal RX (P2-17) | | HV3 | 220 ohm, then terminal pin 4 |
+| LV4 | GPIO 36, Terminal TX (P1-26) | | HV4 | 220 ohm, then terminal pin 5 |
+
+LV and HV must not be swapped: the P4's pins take only 3.3 V.
+
+### VGA connector
+
+| Pin | Signal | Goes to |
+|---|---|---|
+| 1 | Red | the four red resistors, joined |
+| 2 | Green | the four green resistors, joined |
+| 3 | Blue | the four blue resistors, joined |
+| 4, 11 | not used | nothing |
+| 5, 6, 7, 8, 10 | GND | GND |
+| 9 | 5 V for the monitor's EDID | 5V |
+| 12 | DDC SDA | level shifter HV1 |
+| 13 | HSYNC | GPIO 5 (P1-11), through its resistor |
+| 14 | VSYNC | GPIO 4 (P1-12), through its resistor |
+| 15 | DDC SCL | level shifter HV2 |
+
+### Dumb terminal connector
+
+6-pin male header, FTDI cable (TTL-232R) order. An FTDI cable plugs straight in; its other end is the PC or machine we are the terminal of.
+
+| Pin | Cable color | Cable signal | Goes to |
+|---|---|---|---|
+| 1 | black | GND | GND |
+| 2 | brown | CTS (input) | pin 6, so a PC with flow control on doesn't wait forever |
+| 3 | red | 5 V (output) | nothing: it would join two 5 V supplies |
+| 4 | orange | TXD (output) | GPIO 46 (our RX) |
+| 5 | yellow | RXD (input) | GPIO 36 (our TX) |
+| 6 | green | RTS (output) | pin 2 |
+
+- Pins 4 and 5 go through 220 ohm and the level shifter. Not 1k: with the shifter's two 10k pull-ups a low would reach about 0.7 V by calculation, close to the P4's 0.8 V limit.
+- 5 V only: fine for 5 V and 3.3 V FTDI cables, whose chip takes 5 V. A bare 3.3 V device (another ESP32, a Raspberry Pi) must not be connected directly.
+
+### Qwiic connector
+
+On the I2C bus, 3.3 V only, straight to the Nano (not through the level shifter).
+
+| Pin | Color | Signal | Goes to |
+|---|---|---|---|
+| 1 | black | GND | GND |
+| 2 | red | 3.3 V | 3V3 |
+| 3 | blue | SDA | GPIO 7 (P1-3) |
+| 4 | yellow | SCL | GPIO 8 (P1-5) |

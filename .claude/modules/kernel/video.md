@@ -36,7 +36,7 @@ Checked against the schematic: header positions and nets are right.
 | G3 / G2 / G1 / G0 | 23 / 26 / 27 / 2 | P1-7 / P1-21 / P1-22 / P2-11 | 510 / 1k / 2k / 4.3k |
 | B3 / B2 / B1 / B0 | 32 / 33 / 47 / 48 | P1-23 / P1-24 / P2-15 / P2-16 | 510 / 1k / 2k / 4.3k |
 
-VGA connector: R 1, G 2, B 3, HSYNC 13, VSYNC 14, GND 5, 6, 7, 8, 10. Full scale into 75 ohm at 3.3 V is 0.72 V by calculation (ignoring the pins' own resistance). B1 and B0 need LDO 4 at 3.3 V (`design.md`, VDD_IO_5).
+The VGA connector's pins are in `pinout.md`. Full scale into 75 ohm at 3.3 V is 0.72 V by calculation (ignoring the pins' own resistance). B1 and B0 need LDO 4 at 3.3 V (`design.md`, VDD_IO_5).
 
 ## Palette
 
