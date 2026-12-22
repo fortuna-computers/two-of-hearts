@@ -106,14 +106,18 @@ List in DECISIONS "Chip features the kernel supports". What is known to need tho
 A resource is any mix of stream, block and database (DECISIONS). Claude's proposals, not agreed yet:
 
 - **It says what it is.** Each resource declares which of the three it has, and anyone can ask. An operation on a type it lacks fails with one clear error.
-- **POSIX `read` and `write`** use the stream if there is one, else the block at the descriptor's position; what a resource with only a database does is under "How a database opens as a file".
+- **Draft of the calls** (names provisional; one open handle serves all three types):
+
+```
+any        res_open  res_close  res_info  res_wait
+stream     stream_read  stream_write
+block      block_read(pos)  block_write(pos)  block_size  block_resize  block_map
+database   db_get  db_set  db_update  db_list  db_remove
+```
+
+  `db_update` sets several keys at once, all or nothing. Turning a database into JSON text and back is a library on top of these calls, not kernel work.
+- **POSIX**: `read` and `write` use the stream if there is one, else the block at the descriptor's position. Whether a database opens as JSON text through POSIX (for an editor such as vi) is left for the POSIX discussion.
 - **A message longer than the reader's buffer** makes the read fail with a clear error; it is never cut silently. POSIX cuts UDP packets, so the POSIX layer has to do that itself.
-- **Database values** are JSON's (DECISIONS). Proposals that follow from it:
-  - Numbers are kept as 64-bit integers or as doubles, because JSON alone doesn't tell them apart and a double can't hold every 64-bit integer.
-  - JSON has no raw bytes: binary data (the monitor's EDID, for one) is a block resource, or text in hexadecimal.
-  - Saving is all or nothing: the whole text is checked first (syntax, types, limits, read-only keys), then only the keys that changed are set. A mistake changes nothing and says where it is.
-  - A folder's children are resources, not values: the JSON of a folder must not pull in the files below it, and deleting a line must not delete a file.
-- **How a database opens as a file** in POSIX: open question. Claude's pick: `name@` is the JSON text of any resource's database; a resource with only settings opens as JSON without the `@` too; a folder stays a folder.
 - **Files** need byte positions and a length that grows: a block resource with byte access, or a stream that can seek.
 
 ## Modules
