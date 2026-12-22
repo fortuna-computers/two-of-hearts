@@ -159,6 +159,10 @@ Open:
 - A device with settings is a folder with its data and its `settings` (DECISIONS).
 - `/dev/audio`: the kernel mixes what several programs play (DECISIONS). To define: the sample format and rate, and converting programs that use another.
 
+### Memory of a program
+
+Open: how much a program gets. Claude's pick: one area of a size its file declares, with a default (such as 1 MB), taken from the PSRAM when it starts and freed whole when it ends. The chip protects only a few areas at a time, so one per program suits memory protection. Alternative: more pieces whenever it asks, which wastes less but may make protection impossible. Shared blocks are apart in both.
+
 ### Communication between programs (IPC)
 
 A program's folder (DECISIONS), as sketched so far:
@@ -177,8 +181,7 @@ If it registers a name/id such as `player/1`, `/proc/player/1` is a link to `/pr
 Open:
 - The format of `signals` and its list of messages.
 - The maximum size of a stream's queue, and who sets it.
-- Links (a name that leads to a resource elsewhere) exist in the kernel's folders and on the card, there as files with FAT's "system" mark (DECISIONS).
-- How an executable is marked (Andre wants metadata). FAT's other marks don't suit: "hidden" hides the file on a PC, and PCs set "archive" by themselves. Claude's pick: the same "system" mark, meaning "special file": if it starts as a compiled program or a script (`#!`) it is executable, otherwise it is a link.
+- Links (a name that leads to a resource elsewhere) exist in the kernel's folders and on the card; there, FAT's "hidden" mark is a link and "system" an executable (DECISIONS). Some computers leave hidden files of their own on a card (macOS does): a hidden file whose content isn't a path has to be treated as an ordinary file.
 
 ### Dumb terminal
 
