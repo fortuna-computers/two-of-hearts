@@ -45,12 +45,20 @@ In interview order; each answer becomes an entry in `DECISIONS.md`.
 
 1. Video output: settled (`modules/kernel/video.md`).
 2. Code base: settled (DECISIONS "New kernel, in layers").
-3. The kernel's interfaces, one at a time: what a resource is (names, operations, control); the driver standard; processes and isolation; what the POSIX layer covers.
+3. **In a separate discussion (Andre, 2026-12-22).** The kernel's interfaces, one at a time: what a resource is (names, operations, control); the driver standard; processes and isolation; what the POSIX layer covers.
 4. The USB link to the PC: which port, which protocol, what it exposes (screen, input, files, processes, logs, flashing).
 5. Input: BLE only, or USB keyboard and mouse as well.
 6. Graphics architecture: who draws, now that no separate card does; the palette policy.
 7. Dumb terminal: which UART pins and voltage, USB serial adapters (FTDI), a program or a boot mode.
 8. The rest of the board: headphones, RTC, I2C, wiring.
+
+### Proposal for that discussion: what a resource is
+
+Claude's, not agreed. Alternatives: Unix files with `ioctl`; Plan 9 files with text control files.
+
+- Every resource has a path in one tree and the same few operations: open, close, read, write, wait; list (what is inside it); get, set, describe (named properties with a type, limits, read-only or not); map (its memory, for the framebuffer).
+- The same operations from a program, the shell and the USB link, so a new driver is visible and controllable from the PC with no extra code.
+- In the POSIX layer a file descriptor is an open resource; calls like `tcsetattr` become property changes.
 
 ## Modules
 
