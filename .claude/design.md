@@ -176,7 +176,7 @@ It must never need a special command (DECISIONS). Programs are started by creati
 { "program": "/rom/player", "args": ["song.mp3"], "input": "/dev/keyboard", "output": "/sd/log.txt" }
 ```
 
-To define: how `vfork` fits, and how pipes work. Claude's pick for pipes: nothing new, the shell creates a stream in its own folder (such as `/proc/5/pipe1`) and names it as the `output` of one program and the `input` of the next.
+Pipes are streams the shell creates in its own folder (DECISIONS). To define: how `vfork` fits, and a third standard resource for error messages, `error` (Andre asked; Claude's pick: yes, POSIX needs it, and errors stay out of pipes).
 
 The board is restarted by writing "restart" to `/dev/power` (DECISIONS).
 
