@@ -10,7 +10,7 @@ All 1,243 names in the POSIX.1-2024 index of system interfaces, each compared on
 |---|---|
 | Only calculate or handle memory of their own; the kernel isn't involved | 739 |
 | Work with what is designed | 283 |
-| Work if the kernel gets one of the additions below | 188 |
+| Work with the additions below (all decided since) | 188 |
 | Work only partly, whatever is added | 26 |
 | Can't work | 7 |
 
@@ -18,7 +18,7 @@ Each name is counted once, under its main obstacle.
 
 ## Additions
 
-Claude's proposals, decided one at a time. **Decided: 1 to 13.**
+All 14 were decided with Andre on 2026-12-22 (DECISIONS). What is still to define in each is noted there.
 
 ### 1. Handing over what is already open
 
@@ -128,7 +128,7 @@ Functions (12): `clock` `clock_getcpuclockid` `getppid` `getpriority` `getrusage
 
 Random numbers; a clock that never jumps when the time is set; asking the kernel for one more piece of memory; making memory executable (`dlopen`); choosing a thread's stack size.
 
-Proposal: `/dev/random`; an `uptime` key in `/dev/clock`; a call for each of the others.
+Decided: `/dev/random` (and `/dev/null`); an `uptime` key in `/dev/clock`; a call for each of the others.
 
 Functions (17): `aligned_alloc` `calloc` `clock_getres` `clock_gettime` `dladdr` `dlclose` `dlerror` `dlopen` `dlsym` `getentropy` `malloc` `posix_memalign` `pthread_create` `realloc` `reallocarray` `thrd_create` `timespec_get`
 

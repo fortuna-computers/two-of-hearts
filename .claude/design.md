@@ -135,7 +135,7 @@ C, compiled to files and loaded when run (DECISIONS).
 
 ### POSIX layer
 
-All POSIX functions were checked against this design: `modules/kernel/posix.md`. It lists 14 additions the kernel needs, **still to be decided**, one at a time.
+All POSIX functions were checked against this design: `modules/kernel/posix.md`. It led to 14 additions to the kernel, all decided (DECISIONS), each with small details still to define.
 
 A library outside the kernel (DECISIONS). What it keeps for itself, since the kernel won't: file descriptor numbers, `errno`. What it needs from the kernel and is still open:
 
