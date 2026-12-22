@@ -118,7 +118,7 @@ any        res_info(path)             res_wait (handles of any type)
 - **From one open type to another of the same resource**: a call such as `stream_db(s)` gives the whole database of an open stream, whatever keys it has. POSIX needs it: `tcsetattr`, `setsockopt` and `ioctl` get an open descriptor, often inherited, and no path.
 - **POSIX settings calls are translations**: `tcsetattr`'s fixed structure becomes a `db_update` of the matching keys, all or nothing. Settings POSIX has no call for are reached with the `db_` calls.
 - **Standard keys per kind of device** (provisional, Andre to confirm): devices of the same kind share the names and meaning of their basic keys, and may add their own.
-- **Folders** are databases (DECISIONS). Provisional, Andre to confirm: besides the database calls, `db_create` and `db_move` for creating and renaming resources. `db_move` is one step, as POSIX's `rename` promises; FAT can't fully guarantee it in a power cut.
+- **Folders** are databases (DECISIONS). `db_create` makes a new name in one (DECISIONS). It must be able to fail if the name exists, in one step, for POSIX's `O_EXCL`. Provisional, Andre to confirm: `db_move` for renaming and moving. `db_move` is one step, as POSIX's `rename` promises; FAT can't fully guarantee it in a power cut.
 - **Names**: files, devices and running programs share one tree (DECISIONS). Later (Andre): how it is organized, and whether network, settings and windows are in it too.
 
 `db_update` sets several keys at once, all or nothing. Turning a database into JSON text and back is a library on top of these calls, not kernel work.

@@ -31,3 +31,4 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
 - **2026-12-22, A file opens as any of the three types.** (Andre.) As a stream, as a block, or as a database when its contents are JSON or a simplified TOML.
 - **2026-12-22, Running programs are in the name tree.** (Andre.) A program has a name in the tree, like files and devices. How the tree is organized is for later.
 - **2026-12-22, A folder is a database, and `/` is the root of everything.** (Andre.) A folder's keys are the names in it and its values are resources. The root, `/`, is itself such a resource, and every other resource derives from it.
+- **2026-12-22, A resource is created in its parent, then opened.** (Andre.) Two steps: the program creates the new name in the parent's database, then opens it. Opening never creates. The POSIX layer does both steps for `open` with `O_CREAT`.
