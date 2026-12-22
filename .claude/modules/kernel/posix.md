@@ -18,7 +18,7 @@ Each name is counted once, under its main obstacle.
 
 ## Additions
 
-Claude's proposals, decided one at a time. **Decided: 1 to 10, and UDP in 11.**
+Claude's proposals, decided one at a time. **Decided: 1 to 10, and UDP and names in 11.**
 
 ### 1. Handing over what is already open
 
@@ -104,7 +104,7 @@ Functions (5): `aio_fsync` `fdatasync` `fsync` `msync` `sync`
 
 Only TCP is designed. Missing: UDP, where each message has an address; asking for the address of a name; the addresses and options of a connection; closing only the sending side.
 
-Decided: `/net/udp`, with the address next to each message. Proposal for the rest: `/net/names/example.com` as a database; a connection is a folder with `data` and `settings`, like a device; a call that says "I won't send more".
+Decided: `/net/udp`, with the address next to each message; `/net/names/example.com`, a database. Proposal for the rest: every open connection has a database, such as `/net/connections/7`, with both addresses and its options; ending only the sending side is changing a key in it. `/net/interfaces` lists the network interfaces.
 
 Functions (17): `bind` `getaddrinfo` `getnameinfo` `getpeername` `getsockname` `getsockopt` `if_indextoname` `if_nameindex` `if_nametoindex` `listen` `recvfrom` `recvmsg` `sendmsg` `sendto` `setsockopt` `shutdown` `socket`
 
