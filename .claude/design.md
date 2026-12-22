@@ -192,7 +192,8 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
   - A file's database is its *contents*. Its size, date and permissions come from `res_info`, as for every resource; that is POSIX's `stat`.
   - A stream on a file starts at the beginning and keeps its own position. The POSIX layer uses the block with a position of its own, since `read`, `lseek` and `pread` mix on one descriptor.
   - `db_open` on a file that isn't valid JSON or TOML fails and says at which line.
-  - Open: who reads and writes the text (the kernel, a library in the program, or a system service), what happens when two programs change the same file, whether TOML comments survive a change, and how the format is recognized (name ending, or a look at the contents).
+  - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
+  - Open: when changes are written to the file (Claude's pick: about a second after the last change, and when the file is closed; writing after every change rewrites the whole file each time, and writing only on close loses more if the power goes), whether TOML comments survive a change, and how the format is recognized (name ending, or a look at the contents).
 
 ## Modules
 
