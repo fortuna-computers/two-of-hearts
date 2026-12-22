@@ -132,6 +132,13 @@ C, compiled to files and loaded when run (DECISIONS).
   - What it can't do: parent and child both running on after `fork` (some servers, a shell's background subshells). Those still need changes. A child that waits for its paused parent would hang, so the kernel should detect that or it must be documented.
   - A full `fork` would need an MMU per process, which the P4 lacks, or swapping both copies in and out of the same memory (as the first Unix did with the disk). Kept as a later option.
 
+### POSIX layer
+
+A library outside the kernel (DECISIONS). What it keeps for itself, since the kernel won't: file descriptor numbers, the position in a file, `errno`. What it needs from the kernel and is still open:
+
+- **What a new program receives.** Claude's pick: only the open resources its parent hands over; the library hands over all the descriptors POSIX says are inherited. Alternative: the child gets everything the parent has open.
+- **Signals**: which kernel call interrupts or ends another program, so that the library can build `kill` and Ctrl-C on it.
+
 ### Resources: notes for the discussion
 
 A resource is any mix of stream, block and database (DECISIONS). Claude's proposals, not agreed yet:
