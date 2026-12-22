@@ -144,7 +144,7 @@ A library outside the kernel (DECISIONS). What it keeps for itself, since the ke
 A program can have several. They communicate through the IPC resources, streams first, and locks are resources (DECISIONS).
 
 Open:
-- Whether threads are really kept out of each other's memory. Andre wants them to share only through blocks, if POSIX survives it. It doesn't if enforced: POSIX threads share all globals and all allocated memory, and pass each other pointers. Claude's pick: streams and blocks are the way our own programs do it, but the memory is not separated, so that POSIX threads work. Alternative: enforce it, and give up software that uses POSIX threads.
+- How sharing memory outside blocks is discouraged (DECISIONS). Claude's pick: our call to start a thread takes no pointer to data; it takes the resources handed to the thread, as when starting a program. Only the POSIX library's `pthread_create` accepts a pointer.
 - How a lock fits the three resource types, and what happens if its holder dies.
 
 ### Communication between programs (IPC)
