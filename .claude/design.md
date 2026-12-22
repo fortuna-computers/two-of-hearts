@@ -139,6 +139,10 @@ A library outside the kernel (DECISIONS). What it keeps for itself, since the ke
 - **What a new program receives**: only what its parent hands over (DECISIONS). The library hands over all the descriptors POSIX says are inherited.
 - **Stopping another program**: "stop" sent to its `signals` stream asks it to finish; removing its folder ends it. Ctrl-C does the first if `signals` exists, otherwise the second (DECISIONS). The library has to build POSIX signals on this.
 
+### Threads
+
+Open: whether a program can have several threads. Claude's pick: yes, sharing the program's memory and open resources, scheduled by the platform like everything else; most programs need only one, since `res_wait` waits on several resources at once.
+
 ### Communication between programs (IPC)
 
 A program's folder (DECISIONS), as sketched so far:
@@ -156,7 +160,6 @@ If it registers a name/id such as `player/1`, `/proc/player/1` is a link to `/pr
 Open:
 - The format of `signals` and its list of messages.
 - The maximum size of a stream's queue, and who sets it.
-- How a server knows who sent a message. Claude's pick: the kernel attaches the sender's process number to every message, so it can't be faked. Alternative: the sender writes its number in the message itself.
 - What stops a program from registering a server's name before the server does (permissions).
 - Links are new: a name in a folder that leads to a resource elsewhere. Whether they exist only for this or for files too.
 
