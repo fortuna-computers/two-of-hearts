@@ -68,3 +68,4 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
   - `/tmp`: a RAM drive.
   - `/dev`: the devices, with plain names (`/dev/keyboard`, `/dev/audio`, `/dev/clock`). A second device of a kind gets a number: `/dev/keyboard2`.
   - `/settings`: every setting, one database for each part of the system and each program (`/settings/network`, `/settings/editor`). Rejected: each program's own files, as in Unix.
+- **2026-12-22, Where settings are stored.** (Andre.) `/settings` combines two layers: the defaults, in `/rom`, and what was changed, on the SD card, which wins. Some values, such as the Wi-Fi password, are kept in the ESP's flash instead. Without a card the defaults apply. A kernel module puts the layers together, so programs see one database. Rejected: everything in the flash (Claude's pick); everything on the card.
