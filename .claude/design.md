@@ -153,7 +153,7 @@ A program's folder (DECISIONS), as sketched so far:
 
 Open:
 - The format of `signals` and its list of messages.
-- Who answers when another program uses a created resource: the kernel, which holds the data (Claude's pick: simpler, and a stuck program can't block its readers), or the program itself, as in Plan 9 (more flexible).
+- What happens when a stream's queue is full: the sender waits, or gets an error. Each stream needs a maximum size, since the kernel holds the queue (DECISIONS).
 
 ### Resources: notes for the discussion
 
