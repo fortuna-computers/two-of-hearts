@@ -153,7 +153,8 @@ A program's folder (DECISIONS), as sketched so far:
 
 Open:
 - The format of `signals` and its list of messages.
-- What happens when a stream's queue is full: the sender waits, or gets an error. Each stream needs a maximum size, since the kernel holds the queue (DECISIONS).
+- The maximum size of a stream's queue, and who sets it.
+- How a program finds another one, since folders are numbered (`/programs/12`). Claude's pick: a program can register a fixed name, such as `/services/player`, that leads to its folder. Alternative: searching the `info` of every program for its name.
 
 ### Resources: notes for the discussion
 
