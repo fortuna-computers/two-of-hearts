@@ -36,13 +36,14 @@ The full pinout is in `pinout.md`; this is what lies outside video (`modules/ker
 | Use | GPIO | Notes |
 |---|---|---|
 | PC link, console | 37 (TX), 38 (RX) | UART0 through the Type-C port's CH343P; no flow control lines |
-| Free | 24, 25 | the chip starts with them as USB Serial/JTAG (pull-up on 25): the firmware must turn that off first |
+| Monitor DDC (proposal) | 24 (SDA), 25 (SCL) | the chip starts with them as USB Serial/JTAG (pull-up on 25): the firmware must turn that off first |
 | Dumb terminal | 46 (RX), 36 (TX) | the only pins sure to be free |
 | Spare | 6 | also goes to the C6's IO2 (R52): check that its firmware leaves it alone |
 | External I2C | 7 (SDA), 8 (SCL) | shared with the codec |
 
 - **Headphones** are left out for now (DECISIONS "Sound is the board's speaker only"). No pins are left for a stereo DAC; a USB sound adapter on the hub is the way back.
 - **Bluetooth audio.** Not through the C6: no classic Bluetooth (A2DP), and IDF 6.1 gives it neither LE isochronous channels nor LE Audio (`soc_caps.h`; only the H4 and S31 have them). Way out: a USB Bluetooth audio transmitter on the hub, the kind the computer sees as a USB sound card and that pairs by itself. Same driver as a USB sound adapter (USB audio class).
+- **Monitor DDC.** VGA pin 12 is SDA, 15 is SCL, 9 takes 5 V from us, 5 and 10 are ground. The monitor answers at 0x50. The lines are at 5 V and the P4 takes only 3.3 V: a two-channel I2C level shifter (BSS138 type) goes between. Proposal: a bus of its own, not GPIO 7/8, so that a monitor or cable that holds the lines low can't silence the sound codec, and external EEPROMs (also 0x50) don't clash. Without an answer (some cables lack these wires) the computer uses 800x600 at 60 Hz.
 - **Slow devices behind a hub.** Espressif's USB host has no transaction translator, so full- and low-speed devices (keyboards, mice) fail behind a high-speed hub unless the host is installed with `fsls_only`, which makes the whole port full speed (12 Mbit/s).
 - **Ethernet and the BOOT button share GPIO 35** (TXD1). With Ethernet running, BOOT can't be a runtime button as it was for Ace's kshell.
 - **Clock battery.** The board's connector charges its cell from 3.3 V through a Schottky diode (D2) with no resistor, so about 3 V: an ML2032 (rechargeable, 3 V) fits. Never a CR2032 (not rechargeable) or a LIR2032 (needs 4.2 V). Not tested: that the time survives power-off.
