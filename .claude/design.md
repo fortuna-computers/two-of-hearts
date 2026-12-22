@@ -166,6 +166,10 @@ Open:
 - The maximum size of a stream's queue, and who sets it.
 - Links are new: a name in a folder that leads to a resource elsewhere. Whether they exist only for this or for files too.
 
+### Dumb terminal
+
+Open: whether the terminal on the RX/TX pins works alongside the screen. Claude's pick: always on, with a shell of its own started with `/dev/serial` as its input and output, so two people (or one at both) can use the computer at once. Alternative: a choice at boot between the screen and the terminal.
+
 ### PC link
 
 The PC reaches the whole tree over the Type-C cable, with the calls programs use (DECISIONS).
@@ -173,12 +177,11 @@ The PC reaches the whole tree over the Type-C cable, with the calls programs use
 It must never need a special command (DECISIONS). Programs are started by creating an entry in `/proc` (DECISIONS), for example:
 
 ```json
-{ "program": "/rom/player", "args": ["song.mp3"], "folder": "/sd/music", "input": "/dev/keyboard", "output": "/sd/log.txt", "error": "/sd/errors.txt" }
+{ "program": "/rom/player", "args": ["song.mp3"], "folder": "/sd/music", "env": { "PATH": "/rom:/sd/bin" }, "input": "/dev/keyboard", "output": "/sd/log.txt", "error": "/sd/errors.txt" }
 ```
 
 Pipes are streams the shell creates in its own folder (DECISIONS). To define:
 - How `vfork` fits. It may need nothing from the kernel: the library runs the child's few steps inside the parent, and `exec` creates the entry (to check in the early test).
-- Environment variables (`PATH`, `HOME`). Claude's pick: an `env` part in the entry, which the program reads and changes as its own copy. Alternative: `/settings` instead, and none in the entry.
 
 The board is restarted by writing "restart" to `/dev/power` (DECISIONS).
 
