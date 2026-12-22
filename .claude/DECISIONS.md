@@ -67,3 +67,4 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
   - `/rom`: a read-only drive in the flash, as `/sys` on Ace.
   - `/tmp`: a RAM drive.
   - `/dev`: the devices, with plain names (`/dev/keyboard`, `/dev/audio`, `/dev/clock`). A second device of a kind gets a number: `/dev/keyboard2`.
+  - `/settings`: every setting, one database for each part of the system and each program (`/settings/network`, `/settings/editor`). Rejected: each program's own files, as in Unix.
