@@ -135,8 +135,8 @@ Functions (17): `aligned_alloc` `calloc` `clock_getres` `clock_gettime` `dladdr`
 ## Only partly
 
 - **`mmap`, `mprotect`**: the common uses work, on blocks (Andre). Shared memory (`shm_open` and `mmap`) is a block in `/tmp`, mapped by each program; memory of one's own is a piece of memory; a file is a block too, read into memory once, shared by every program that maps it, and written back on `msync` or when it is unmapped. What doesn't work needs an MMU: choosing the address (`MAP_FIXED`), mapping a file bigger than the free memory, and protecting single pages (`mprotect`).
-- **Permissions**: only "executable" and "read-only" exist on FAT; the rest is accepted and forgotten.
-- **Scheduling policies, priority ceilings, limits (`setrlimit`)**: the values that match what the platform does are accepted, others give an error.
+- **Permissions**: only "executable" and "read-only" are kept; the rest is accepted and forgotten (DECISIONS).
+- **Scheduling policies, priority ceilings, limits (`setrlimit`)**: simple priorities and a memory limit exist; the rest gives an error (DECISIONS).
 - **`pthread_atfork`** is accepted but never used, since `fork` doesn't exist. **`sigaltstack`** needs addition 3. **`sockatmark`**: urgent data is probably missing in the network library (not checked).
 
 Functions (26): `chmod` `fchmod` `fchmodat` `getrlimit` `mmap` `mprotect` `munmap` `posix_spawnattr_getschedpolicy` `posix_spawnattr_setschedpolicy` `pthread_atfork` `pthread_attr_getschedpolicy` `pthread_attr_setschedpolicy` `pthread_mutex_getprioceiling` `pthread_mutex_setprioceiling` `pthread_mutexattr_getprioceiling` `pthread_mutexattr_getprotocol` `pthread_mutexattr_setprioceiling` `pthread_mutexattr_setprotocol` `sched_getparam` `sched_getscheduler` `sched_setparam` `sched_setscheduler` `setrlimit` `sigaltstack` `sockatmark` `umask`
@@ -144,12 +144,12 @@ Functions (26): `chmod` `fchmod` `fchmodat` `getrlimit` `mmap` `mprotect` `munma
 ## Can't work
 
 - **`fork`, `_Fork`**: need a copy of the program at the same addresses, so an MMU. `vfork` followed by `exec` covers most uses (DECISIONS); it is no longer in POSIX.
-- **`link`, `linkat`**: FAT can't give a file two names. They return an error, and most tools then copy.
+- **`link`, `linkat`**: FAT can't give a file two names. They return an error (DECISIONS), and most tools then copy.
 - **`posix_typed_mem_open`, `posix_typed_mem_get_info`, `posix_mem_offset`**: an optional part of POSIX that hardly any system has.
 
 ## Differences that remain in the functions that work
 
-- FAT: no difference between capital and small letters in names, some characters not allowed (`: * ? " < > |` and `\`), dates in steps of 2 seconds (`make` can miss a change), files up to 4 GB. `/tmp` has none of these.
+- FAT (all in DECISIONS): capitals are ignored in names; the characters `: * ? " < > |` and `\` are an error; dates are in steps of 2 seconds, except for the last 512 files changed; files up to 4 GB. `/tmp` has none of these.
 - One user: every question about users gives the same answer, and changing to another user is an error.
 - Between `vfork` and `exec`, `getpid` in the child may give the parent's number.
 
