@@ -236,8 +236,8 @@ A resource's types (stream, block, database) are ways to see the same data (DECI
 ```
 stream     stream_open  stream_close  stream_read  stream_write
 block      block_open   block_open_as  block_close   block_read(pos)  block_write(pos)  block_size  block_resize  block_map
-database   db_open      db_close      db_get  db_set  db_update  db_list  db_remove  db_create  db_rename  db_move  db_copy  db_flush
-any        res_info(path)             res_wait (handles of any type)  res_lock  res_unlock
+database   db_open      db_close      db_get  db_set  db_update  db_list  db_remove  db_create  db_rename  db_move  db_copy
+any        res_info(path)             res_wait (handles of any type)  res_lock  res_unlock  res_flush
 ```
 
 - **From an open stream to its settings**: they are separate resources (DECISIONS), but POSIX's `tcsetattr`, `setsockopt` and `ioctl` get an open descriptor and no path. The library remembers the path of each descriptor, including those a program was started with, and finds the settings from it.
@@ -252,7 +252,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
   - An open file has a position, kept by the kernel and shared by every program it was handed to (DECISIONS). A file opened again starts at the beginning. To define: the calls that read, write and move at that position, as `block_read` and `block_write` take one of their own.
   - `db_open` on a file that isn't valid JSON fails and says at which line.
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
-  - On the FAT card a database is its JSON file, written whole on close or on `db_flush` (DECISIONS). To define: a flush also writes the changes other programs made to the same database, and a program that dies has its databases closed by the kernel, so its unfinished changes would be saved. It is written as a new file first and then swapped in, so that a power cut never leaves half a file (Claude's proposal; FAT can't swap in one step, so opening a database has to recover from a cut between the two).
+  - On the FAT card a database is its JSON file, written whole on close or on `res_flush` (DECISIONS). To define: a flush also writes the changes other programs made to the same database, and a program that dies has its databases closed by the kernel, so its unfinished changes would be saved. It is written as a new file first and then swapped in, so that a power cut never leaves half a file (Claude's proposal; FAT can't swap in one step, so opening a database has to recover from a cut between the two).
   - Comments are data, under the key `"#"` (DECISIONS). To define: comments inside nested parts, and a TOML comment that isn't above any key, such as at the end of the file.
   - The card holds JSON; TOML is a view chosen with `block_open_as` (DECISIONS). To define: `stream_open_as`, the same for streams, so that `cat` can show TOML; and how POSIX programs such as vi ask for a view.
 

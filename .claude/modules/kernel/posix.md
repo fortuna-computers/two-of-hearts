@@ -18,7 +18,7 @@ Each name is counted once, under its main obstacle.
 
 ## Additions
 
-Claude's proposals, decided one at a time. **Decided: 1 to 9.**
+Claude's proposals, decided one at a time. **Decided: 1 to 10.**
 
 ### 1. Handing over what is already open
 
@@ -94,9 +94,9 @@ Functions (2): `open` `openat`
 
 ### 10. Saving a file now
 
-`db_flush` is only for databases.
+`db_flush` was only for databases.
 
-Proposal: `res_flush`, for any resource, in its place, and one for the whole system (`sync`).
+Decided: `res_flush`, for any resource, replaces `db_flush`. To define: one for the whole system (`sync`).
 
 Functions (5): `aio_fsync` `fdatasync` `fsync` `msync` `sync`
 
