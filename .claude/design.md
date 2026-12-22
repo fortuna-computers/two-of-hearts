@@ -165,7 +165,8 @@ Open:
 - `/dev/keyboard`: key events as short text (DECISIONS). To define: the list of two-letter codes (F10 to F12 need one that fits), and repeats while a key is held.
 - `/dev/mouse`: one short text message per event (DECISIONS).
 - A device with settings is a folder with its data and its `settings` (DECISIONS).
-- How Bluetooth devices are paired through resources. Claude's pick: `/dev/bluetooth/`, with `nearby` (database of the devices found, filled while someone has it open) and `paired` (database of the known ones): adding an entry pairs a device, removing it forgets it. A paired keyboard or mouse then appears as `/dev/keyboard` or `/dev/mouse` like any other.
+- `/dev/bluetooth`: `nearby` and `paired` (DECISIONS). To test: that keyboards support confirming with a typed number, and how long to wait for a paired keyboard at start before searching for a new one.
+- How Wi-Fi networks are found and joined. Claude's pick: the same way, `/net/wifi/nearby` (searches while open) and `/net/wifi/known` (adding a network with its password joins it; the password is write-only and kept in the ESP's flash).
 - `/dev/audio`: the kernel mixes what several programs play (DECISIONS). To define: the sample format and rate, and converting programs that use another.
 
 ### Memory of a program
