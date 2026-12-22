@@ -197,7 +197,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
   - A stream on a file starts at the beginning and keeps its own position. The POSIX layer uses the block with a position of its own, since `read`, `lseek` and `pread` mix on one descriptor.
   - `db_open` on a file that isn't valid JSON or TOML fails and says at which line.
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
-  - On the FAT card a database must be JSON that another computer can read (DECISIONS). Open: how that fits with saving immediately. Claude's pick: only the JSON file, written whole at each change (a new file first, then swapped in, so a power cut never leaves half a file). Alternatives: the JSON file plus a small file of recent changes, merged on close; the internal format plus a JSON copy.
+  - On the FAT card a database is its JSON file, written whole at each change (DECISIONS). It is written as a new file first and then swapped in, so that a power cut never leaves half a file (Claude's proposal; FAT can't swap in one step, so opening a database has to recover from a cut between the two).
   - Open: transactions (Andre: maybe). `db_update` already changes several keys of one database all-or-nothing; transactions would allow several calls, with reads in between.
   - Open: whether TOML comments survive a change, and how the format is recognized (name ending, or a look at the contents).
 
