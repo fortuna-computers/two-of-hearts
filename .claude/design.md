@@ -117,7 +117,6 @@ any        res_info(path)             res_wait (handles of any type)
 
 - **From one open type to another of the same resource**: a call such as `stream_db(s)` gives the whole database of an open stream, whatever keys it has. POSIX needs it: `tcsetattr`, `setsockopt` and `ioctl` get an open descriptor, often inherited, and no path.
 - **POSIX settings calls are translations**: `tcsetattr`'s fixed structure becomes a `db_update` of the matching keys, all or nothing. Settings POSIX has no call for are reached with the `db_` calls.
-- **Standard keys per kind of device** (provisional, Andre to confirm): devices of the same kind share the names and meaning of their basic keys, and may add their own.
 - **Folders** are databases (DECISIONS). `db_create` makes a new name in one (DECISIONS). It must be able to fail if the name exists, in one step, for POSIX's `O_EXCL`. `db_rename(db, old, new)` renames a key (DECISIONS); POSIX's `rename` needs it to replace an existing name in the same step. `db_move` moves a whole pair to another database (DECISIONS). Open: a move between two storage devices, which needs a copy (POSIX's `rename` fails there and lets the program copy). In JSON a resource shows as a short description of it (its types and size), not its contents. POSIX promises that a rename or move is one step; FAT can't fully guarantee it in a power cut.
 - **Names**: files, devices and running programs share one tree (DECISIONS). Later (Andre): how it is organized, and whether network, settings and windows are in it too.
 
