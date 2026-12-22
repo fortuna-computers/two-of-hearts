@@ -7,8 +7,8 @@ Header pins read from Waveshare's schematic (2026-12-22); functions are the curr
 | Pin | Net | Use | | Pin | Net | Use |
 |---|---|---|---|---|---|---|
 | 1 | 3V3 | | | 2 | 5V | |
-| 3 | GPIO7 | I2C SDA | | 4 | 5V | |
-| 5 | GPIO8 | I2C SCL | | 6 | GND | |
+| 3 | GPIO7 | I2C SDA (codec, monitor, expansion) | | 4 | 5V | |
+| 5 | GPIO8 | I2C SCL (codec, monitor, expansion) | | 6 | GND | |
 | 7 | GPIO23 | VGA G3 | | 8 | GPIO37 | UART0 TX (PC, Type-C), don't use |
 | 9 | GND | | | 10 | GPIO38 | UART0 RX (PC, Type-C), don't use |
 | 11 | GPIO5 | VGA HSYNC | | 12 | GPIO4 | VGA VSYNC |
