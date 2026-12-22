@@ -151,6 +151,10 @@ Open:
 
 A kernel crash stops the computer and shows the reason on the screen and in the log until a reset (DECISIONS). With memory protection, a program that crashes ends alone. Open: what the user and its parent are told then.
 
+### Kernel monitor
+
+A tiny shell inside the kernel, opened with BOOT (DECISIONS). Open: where it appears. Claude's pick: on the screen with the keyboard, and as text on the Type-C cable, at the same time; the kernel can already write text on the screen for the crash message.
+
 ### Devices
 
 Open:
