@@ -53,3 +53,16 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+# Two of Hearts
+build/
+managed_components/
+sdkconfig
+sdkconfig.old
+.claude/settings.local.json
+.claude/DEV.lock
+.claude/TEST.lock
+.claude/QUEUE_REPORT.md
+.claude/NEXT.txt
+.claude/queue-logs/
+.claude/slack-webhook
