@@ -137,7 +137,21 @@ C, compiled to files and loaded when run (DECISIONS).
 A library outside the kernel (DECISIONS). What it keeps for itself, since the kernel won't: file descriptor numbers, the position in a file, `errno`. What it needs from the kernel and is still open:
 
 - **What a new program receives**: only what its parent hands over (DECISIONS). The library hands over all the descriptors POSIX says are inherited.
-- **Stopping another program** (Ctrl-C, `kill`). Claude's pick: every program has a stream of messages from the system ("please stop", "the window changed size"), which it can wait on like anything else, and the kernel can also end a program by force. Alternative: Unix signals, which interrupt a program at any point. The library has to build POSIX signals on whichever is chosen.
+- **Stopping another program**: each program has a `messages` stream, and removing its folder ends it (DECISIONS). Open: what Ctrl-C does exactly. Claude's pick: it sends "stop", and a program that never opened `messages` is ended at once. The library has to build POSIX signals on this.
+
+### Communication between programs (IPC)
+
+A program's folder (DECISIONS), as sketched so far:
+
+```
+/programs/12/
+    info        database   name, state, memory used
+    messages    stream     "stop", "child ended"
+```
+
+Open:
+- Whether a program can add its own resources to its folder for others to use (such as the window manager's list of windows).
+- Who answers when another program uses those: the kernel, which holds the data (Claude's pick: simpler, and a stuck program can't block its readers), or the program itself, as in Plan 9 (more flexible).
 
 ### Resources: notes for the discussion
 
