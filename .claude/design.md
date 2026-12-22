@@ -241,14 +241,13 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 
 `db_update` sets several keys at once, all or nothing. The kernel turns a database into JSON text and back (DECISIONS).
 - **POSIX**: `read` and `write` use the block at the descriptor's position if there is one, else the stream. Whether a database opens as JSON text through POSIX (for an editor such as vi) is left for the POSIX discussion.
-- **A message longer than the reader's buffer** makes the read fail with a clear error; it is never cut silently. POSIX cuts UDP packets, so the POSIX layer has to do that itself.
 - **Files** open as a stream, a block or a database (DECISIONS). Claude's proposals that follow from it:
   - A file's database is its *contents*. Its size, date and permissions come from `res_info`, as for every resource; that is POSIX's `stat`.
   - A stream on a file starts at the beginning and keeps its own position. The POSIX layer uses the block with a position of its own, since `read`, `lseek` and `pread` mix on one descriptor.
   - `db_open` on a file that isn't valid JSON or TOML fails and says at which line.
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
   - On the FAT card a database is its JSON file, written whole on close or on `db_flush` (DECISIONS). To define: a flush also writes the changes other programs made to the same database, and a program that dies has its databases closed by the kernel, so its unfinished changes would be saved. It is written as a new file first and then swapped in, so that a power cut never leaves half a file (Claude's proposal; FAT can't swap in one step, so opening a database has to recover from a cut between the two).
-  - Open: transactions (Andre: maybe). `db_update` already changes several keys of one database all-or-nothing; transactions would allow several calls, with reads in between.
+  - Open: transactions (Andre: maybe). `db_update` already changes several keys of one database all-or-nothing, and `res_lock` keeps others out for longer work. Claude's pick: leave transactions out for now, as those two cover the known cases; what they lack is undoing several changes at once.
   - Open: whether TOML comments survive a change, and how the format is recognized (name ending, or a look at the contents).
 
 ## Modules
