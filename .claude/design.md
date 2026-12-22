@@ -106,9 +106,14 @@ List in DECISIONS "Chip features the kernel supports". What is known to need tho
 A resource is any mix of stream, block and database (DECISIONS). Claude's proposals, not agreed yet:
 
 - **It says what it is.** Each resource declares which of the three it has, and anyone can ask. An operation on a type it lacks fails with one clear error.
-- **POSIX `read` and `write`** use the stream if there is one, else the block at the descriptor's position; a resource with only a database is a directory.
+- **POSIX `read` and `write`** use the stream if there is one, else the block at the descriptor's position; what a resource with only a database does is under "How a database opens as a file".
 - **A message longer than the reader's buffer** makes the read fail with a clear error; it is never cut silently. POSIX cuts UDP packets, so the POSIX layer has to do that itself.
-- **Database values**: text only, typed, or raw bytes. Claude's pick: typed (integer, boolean, text, bytes, resource), each with a standard text form for the shell and the PC.
+- **Database values** are JSON's (DECISIONS). Proposals that follow from it:
+  - Numbers are kept as 64-bit integers or as doubles, because JSON alone doesn't tell them apart and a double can't hold every 64-bit integer.
+  - JSON has no raw bytes: binary data (the monitor's EDID, for one) is a block resource, or text in hexadecimal.
+  - Saving is all or nothing: the whole text is checked first (syntax, types, limits, read-only keys), then only the keys that changed are set. A mistake changes nothing and says where it is.
+  - A folder's children are resources, not values: the JSON of a folder must not pull in the files below it, and deleting a line must not delete a file.
+- **How a database opens as a file** in POSIX: open question. Claude's pick: `name@` is the JSON text of any resource's database; a resource with only settings opens as JSON without the `@` too; a folder stays a folder.
 - **Files** need byte positions and a length that grows: a block resource with byte access, or a stream that can seek.
 
 ## Modules
