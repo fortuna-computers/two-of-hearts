@@ -101,6 +101,12 @@ List in DECISIONS "Chip features the kernel supports". What is known to need tho
 - **PPA**: IDF 6.1's driver has no 8-bit palette format, so what it can do for our framebuffer is to be found out.
 - **JPEG**: works in RGB, YUV or gray, not palette indexes.
 
+### Platforms
+
+The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a PC that boots it directly must stay possible.
+
+- **Threads, locks and timers**: open question. Claude's pick: a small platform interface that the kernel calls, done with FreeRTOS on the P4 (ESP-IDF's drivers and Wi-Fi need it there) and with the PC's own threads in the emulated version. Alternative: our own scheduler everywhere.
+
 ### Resources: notes for the discussion
 
 A resource is any mix of stream, block and database (DECISIONS). Claude's proposals, not agreed yet:
