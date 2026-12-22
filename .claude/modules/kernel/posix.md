@@ -24,7 +24,7 @@ All 14 were decided with Andre on 2026-12-22 (DECISIONS). What is still to defin
 
 The entry that starts a program names its `input`, `output` and `error` by path, so each is opened again, from the start of the file. In POSIX a program and the ones it starts share the open file and its position: in `(date; ls) > out.txt`, `ls` writes after `date`. With paths, `ls` would write over it. POSIX also hands over any number of open files, not three.
 
-Proposal: An entry can also hand over a resource the parent has open, under any name or number, and the position belongs to the open resource in the kernel, shared by whoever holds it. From the PC, paths are still enough.
+Decided: an entry can also hand over a resource the parent has open, under any name or number, and the position belongs to the open resource in the kernel, shared by whoever holds it. From the PC, paths are still enough.
 
 Functions (4): `popen` `posix_spawn` `posix_spawnp` `system`
 
@@ -32,7 +32,7 @@ Functions (4): `popen` `posix_spawn` `posix_spawnp` `system`
 
 `exec` keeps the process number, the parent and the open files. Creating an entry always gives a new number. `env`, `nice` and the shell's `exec` do this.
 
-Proposal: Writing a new description to the process's own entry replaces its program and keeps the number. Without it the library can start a child, wait and end with its result, but the number differs.
+Decided: writing a new description to the process's own entry replaces its program and keeps the number.
 
 Functions (7): `execl` `execle` `execlp` `execv` `execve` `execvp` `fexecve`
 
@@ -134,7 +134,7 @@ Functions (17): `aligned_alloc` `calloc` `clock_getres` `clock_gettime` `dladdr`
 
 ## Only partly
 
-- **`mmap`, `mprotect`**: a file is mapped by reading it into memory and writing it back on `msync`; a chosen address (`MAP_FIXED`) and protecting single pages need an MMU.
+- **`mmap`, `mprotect`**: the common uses work, on blocks (Andre). Shared memory (`shm_open` and `mmap`) is a block in `/tmp`, mapped by each program; memory of one's own is a piece of memory; a file is a block too, read into memory once, shared by every program that maps it, and written back on `msync` or when it is unmapped. What doesn't work needs an MMU: choosing the address (`MAP_FIXED`), mapping a file bigger than the free memory, and protecting single pages (`mprotect`).
 - **Permissions**: only "executable" and "read-only" exist on FAT; the rest is accepted and forgotten.
 - **Scheduling policies, priority ceilings, limits (`setrlimit`)**: the values that match what the platform does are accepted, others give an error.
 - **`pthread_atfork`** is accepted but never used, since `fork` doesn't exist. **`sigaltstack`** needs addition 3. **`sockatmark`**: urgent data is probably missing in the network library (not checked).
