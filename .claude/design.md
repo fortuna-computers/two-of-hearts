@@ -158,7 +158,8 @@ A kernel crash stops the computer and shows the reason on the screen and in the 
 Open:
 - `/dev/keyboard`: key events as short text (DECISIONS). To define: the list of two-letter codes (F10 to F12 need one that fits), and repeats while a key is held.
 - `/dev/mouse`: one short text message per event (DECISIONS).
-- Where a device's settings are, now that they are a separate resource. Claude's pick: a device with settings is a folder, such as `/dev/serial/data` (stream) and `/dev/serial/settings` (database); the screen has `/dev/screen/pixels` (block, one byte per pixel, left to right and top to bottom) and `/dev/screen/settings` (size, mode, the 256 palette colors).
+- A device with settings is a folder with its data and its `settings` (DECISIONS).
+- What happens when two programs play sound at once. Claude's pick: the kernel mixes them, so each program opens `/dev/audio/data` as if it were alone. Alternatives: one program at a time, the second gets an error; a separate sound program that mixes.
 
 ### Communication between programs (IPC)
 
