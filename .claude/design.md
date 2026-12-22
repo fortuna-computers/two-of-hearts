@@ -36,7 +36,7 @@ The full pinout is in `pinout.md`; this is what lies outside video (`modules/ker
 | Use | GPIO | Notes |
 |---|---|---|
 | PC link, console | 37 (TX), 38 (RX) | UART0 through the Type-C port's CH343P; no flow control lines |
-| Free | 24, 25 | the chip starts with them as USB Serial/JTAG (pull-up on 25): the firmware must turn that off first |
+| Proposal: LED 24, button 25 (to ground) | 24, 25 | the chip starts with them as USB Serial/JTAG (pull-up on 25): the firmware must turn that off first |
 | Dumb terminal | 46 (RX), 36 (TX) | the only pins sure to be free |
 | Spare | 6 | also goes to the C6's IO2 (R52): check that its firmware leaves it alone |
 | I2C bus | 7 (SDA), 8 (SCL) | codec, monitor (through a level shifter), expansion devices |
@@ -47,6 +47,26 @@ The full pinout is in `pinout.md`; this is what lies outside video (`modules/ker
 - **Slow devices behind a hub.** Espressif's USB host has no transaction translator, so full- and low-speed devices (keyboards, mice) fail behind a high-speed hub unless the host is installed with `fsls_only`, which makes the whole port full speed (12 Mbit/s).
 - **Ethernet and the BOOT button share GPIO 35** (TXD1). With Ethernet running, BOOT can't be a runtime button as it was for Ace's kshell.
 - **Clock battery.** The board's connector charges its cell from 3.3 V through a Schottky diode (D2) with no resistor, so about 3 V: an ML2032 (rechargeable, 3 V) fits. Never a CR2032 (not rechargeable) or a LIR2032 (needs 4.2 V). Not tested: that the time survives power-off.
+
+### Connectors
+
+**Dumb terminal**, 6-pin male header, FTDI cable (TTL-232R) order. An FTDI cable plugs straight in; its other end is the PC or machine we are the terminal of.
+
+| Pin | Cable color | Cable signal | Goes to |
+|---|---|---|---|
+| 1 | black | GND | GND |
+| 2 | brown | CTS (input) | pin 6, so a PC with flow control on doesn't wait forever |
+| 3 | red | 5 V (output) | nothing: it would join two 5 V supplies |
+| 4 | orange | TXD (output) | GPIO 46 (our RX) |
+| 5 | yellow | RXD (input) | GPIO 36 (our TX) |
+| 6 | green | RTS (output) | pin 2 |
+
+- Pins 4 and 5 go through 220 ohm and the level shifter. Not 1k: with the shifter's two 10k pull-ups a low would reach about 0.7 V by calculation, close to the P4's 0.8 V limit.
+- 5 V only: fine for 5 V and 3.3 V FTDI cables, whose chip takes 5 V. A bare 3.3 V device (another ESP32, a Raspberry Pi) must not be connected directly.
+
+**Expansion**: Qwiic, on the I2C bus: 1 GND (black), 2 3.3 V (red), 3 SDA (blue), 4 SCL (yellow). 3.3 V only.
+
+**Nano upside down**: its LED, RESET and BOOT end up underneath, and neither RESET nor BOOT is on the headers. Seen from above the header rows are mirrored: wire by the printed pin numbers. Keep wires and copper away from the C6's antenna, and check that the microSD slot can be reached.
 
 ## Architecture
 
@@ -69,7 +89,7 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 5. Input: BLE and USB, wired devices through an external hub (DECISIONS).
 6. Graphics architecture: who draws, now that no separate card does; the palette policy.
 7. Dumb terminal: RX/TX pins (DECISIONS). Open: a program or a boot mode.
-8. The rest of the hardware: built on perfboard (DECISIONS); powered by the Type-C port (DECISIONS); open: case or open board, connectors and protection (VGA, terminal and its level converter, external I2C), buttons and LEDs, reset and recovery from the PC, updating the C6's firmware.
+8. The rest of the hardware: built on perfboard (DECISIONS); powered by the Type-C port (DECISIONS); connectors in "Connections". Open: the button and LED on GPIO 24/25, how the C6's firmware is updated (by the P4, or through its pins on P2), a case or not.
 
 ### Proposal for that discussion: what a resource is
 
