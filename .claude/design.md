@@ -86,10 +86,10 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 
 1. Video output: settled (`modules/kernel/video.md`).
 2. Code base: settled (DECISIONS "New kernel, in layers").
-3. **Current stage.** The kernel, from its principles (DECISIONS "Kernel principles"), one topic at a time: the resource types and their operations; names; what the portable code stands on (FreeRTOS or our own layer); the driver standard; processes and memory protection (how it fits principle 1 is for later, Andre); what the POSIX layer covers.
+3. The kernel: finished (Andre, 2026-12-22). Small details are marked "To define" below and in `modules/kernel/posix.md`.
 4. The USB link to the PC: the Type-C port (DECISIONS). It exposes the whole tree ("PC link" below). Open: the packet format.
 5. Input: BLE and USB, wired devices through an external hub (DECISIONS).
-6. Graphics architecture: who draws, now that no separate card does; the palette policy.
+6. **Current stage.** The window manager: how windows are arranged; who draws (now that no separate card does); the palette policy; text windows (the terminal folder is decided).
 7. Dumb terminal: settled ("Dumb terminal" below).
 8. The rest of the hardware: built on perfboard (DECISIONS); powered by the Type-C port (DECISIONS); connectors in "Connections". Open: how the C6's firmware is updated (by the P4, or through its pins on P2), a case or not.
 
