@@ -119,7 +119,7 @@ any        res_info(path)             res_wait (handles of any type)
 - **POSIX settings calls are translations**: `tcsetattr`'s fixed structure becomes a `db_update` of the matching keys, all or nothing. Settings POSIX has no call for are reached with the `db_` calls.
 - **Standard keys per kind of device** (provisional, Andre to confirm): devices of the same kind share the names and meaning of their basic keys, and may add their own.
 - **Folders** (provisional, Andre to confirm): the database calls, plus `db_create` and `db_move` for creating and renaming resources. `db_move` is one step, as POSIX's `rename` promises; FAT can't fully guarantee it in a power cut.
-- **Names**: open question. Claude's pick: one tree with everything in it: files, devices, processes, network, system settings.
+- **Names**: files, devices and running programs share one tree (DECISIONS). Later (Andre): how it is organized, and whether network, settings and windows are in it too.
 
 `db_update` sets several keys at once, all or nothing. Turning a database into JSON text and back is a library on top of these calls, not kernel work.
 - **POSIX**: `read` and `write` use the block at the descriptor's position if there is one, else the stream. Whether a database opens as JSON text through POSIX (for an editor such as vi) is left for the POSIX discussion.
