@@ -247,8 +247,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
   - `db_open` on a file that isn't valid JSON or TOML fails and says at which line.
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
   - On the FAT card a database is its JSON file, written whole on close or on `db_flush` (DECISIONS). To define: a flush also writes the changes other programs made to the same database, and a program that dies has its databases closed by the kernel, so its unfinished changes would be saved. It is written as a new file first and then swapped in, so that a power cut never leaves half a file (Claude's proposal; FAT can't swap in one step, so opening a database has to recover from a cut between the two).
-  - Open: transactions (Andre: maybe). `db_update` already changes several keys of one database all-or-nothing, and `res_lock` keeps others out for longer work. Claude's pick: leave transactions out for now, as those two cover the known cases; what they lack is undoing several changes at once.
-  - Open: whether TOML comments survive a change, and how the format is recognized (name ending, or a look at the contents).
+  - Open: whether TOML comments survive when a program changes the file. Claude's pick: yes, by rewriting only the lines that changed; people write comments in settings files and would lose them. Alternative: they are lost (simpler). Also open: how the format is recognized (name ending, or a look at the contents).
 
 ## Modules
 
