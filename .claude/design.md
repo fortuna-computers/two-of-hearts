@@ -186,6 +186,7 @@ A program's folder (DECISIONS), as sketched so far:
     signals     stream     "stop", "child ended": same format for all programs; only if the program creates it
     windows     database   an example of a resource the program created
     pixels      block      another one: shared memory
+    jobs/1      database   a copy or move in progress: from, to, done, total
     threads/2/             a thread's folder, with the resources and locks it creates
 ```
 
@@ -230,13 +231,13 @@ A resource's types (stream, block, database) are ways to see the same data (DECI
 ```
 stream     stream_open  stream_close  stream_read  stream_write
 block      block_open   block_close   block_read(pos)  block_write(pos)  block_size  block_resize  block_map
-database   db_open      db_close      db_get  db_set  db_update  db_list  db_remove  db_create  db_rename  db_move  db_flush
+database   db_open      db_close      db_get  db_set  db_update  db_list  db_remove  db_create  db_rename  db_move  db_copy  db_flush
 any        res_info(path)             res_wait (handles of any type)  res_lock  res_unlock
 ```
 
 - **From an open stream to its settings**: they are separate resources (DECISIONS), but POSIX's `tcsetattr`, `setsockopt` and `ioctl` get an open descriptor and no path. The library remembers the path of each descriptor, including those a program was started with, and finds the settings from it.
 - **POSIX settings calls are translations**: `tcsetattr`'s fixed structure becomes a `db_update` of the matching keys, all or nothing. Settings POSIX has no call for are reached with the `db_` calls.
-- **Folders** are databases (DECISIONS). `db_create` makes a new name in one (DECISIONS). It must be able to fail if the name exists, in one step, for POSIX's `O_EXCL`. `db_rename(db, old, new)` renames a key (DECISIONS); POSIX's `rename` needs it to replace an existing name in the same step. `db_move` moves a whole pair to another database (DECISIONS). Between two storage devices it copies and then removes (DECISIONS); to define: how a program shows progress or cancels. In JSON a resource shows as a short description of it (its types and size), not its contents. POSIX promises that a rename or move is one step; FAT can't fully guarantee it in a power cut.
+- **Folders** are databases (DECISIONS). `db_create` makes a new name in one (DECISIONS). It must be able to fail if the name exists, in one step, for POSIX's `O_EXCL`. `db_rename(db, old, new)` renames a key (DECISIONS); POSIX's `rename` needs it to replace an existing name in the same step. `db_move` moves a whole pair to another database (DECISIONS). Between two storage devices it copies and then removes, and it can run as a job (DECISIONS); to define: what a finished or failed job shows, how long it stays, and what happens to it when its program ends. In JSON a resource shows as a short description of it (its types and size), not its contents. POSIX promises that a rename or move is one step; FAT can't fully guarantee it in a power cut.
 - **Names**: files, devices and running programs share one tree (DECISIONS). Later (Andre): how it is organized, and whether network, settings and windows are in it too. Decided so far: the kernel owns `/`, with `/proc`, `/sd`, `/rom`, `/tmp`, `/dev`, `/settings` and `/net` (DECISIONS). Links such as `/bin` can give POSIX software the paths it expects. To look at later: flash encryption.
 
 `db_update` sets several keys at once, all or nothing. The kernel turns a database into JSON text and back (DECISIONS).
