@@ -103,9 +103,10 @@ List in DECISIONS "Chip features the kernel supports". What is known to need tho
 
 ### Resources: notes for the discussion
 
-Not agreed yet; the three types are (DECISIONS "Kernel principles").
+A resource is any mix of stream, block and database (DECISIONS). Claude's proposals, not agreed yet:
 
-- **Can a resource have more than one type?** Many devices need data and settings (a serial port is a stream with a speed). Claude's pick: one main type, plus a small database of settings on every resource. Alternative: strictly one type, with the settings as a separate resource beside it.
+- **It says what it is.** Each resource declares which of the three it has, and anyone can ask. An operation on a type it lacks fails with one clear error.
+- **POSIX `read` and `write`** use the stream if there is one, else the block at the descriptor's position; a resource with only a database is a directory.
 - **Messages.** Keyboard events, UDP packets and message queues have boundaries that a plain byte stream loses. To settle: a stream option, or a fourth type.
 - **Files** need byte positions and a length that grows: a block resource with byte access, or a stream that can seek.
 
