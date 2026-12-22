@@ -89,7 +89,9 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 4. The USB link to the PC: the Type-C port (DECISIONS). Open: the protocol, how it shares the port with the console and kernel log, what it exposes (screen, input, files, processes, logs, flashing).
 5. Input: BLE and USB, wired devices through an external hub (DECISIONS).
 6. Graphics architecture: who draws, now that no separate card does; the palette policy.
-7. Dumb terminal: RX/TX pins (DECISIONS). Open: a program or a boot mode.
+7. Dumb terminal: RX/TX pins (DECISIONS). It is both a program and a boot mode (DECISIONS). Claude's proposal: the boot mode starts that same program and nothing else, so the terminal is written once.
+
+Open: how the boot mode is chosen. Claude's pick: a setting saying what to start at boot. Alternatives: a key held while turning on (a USB keyboard takes a moment to be found), or a menu at each start.
 8. The rest of the hardware: built on perfboard (DECISIONS); powered by the Type-C port (DECISIONS); connectors in "Connections". Open: how the C6's firmware is updated (by the P4, or through its pins on P2), a case or not.
 
 ### For the kernel stage: chip features to support
