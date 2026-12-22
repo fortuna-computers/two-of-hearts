@@ -96,7 +96,6 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 
 List in DECISIONS "Chip features the kernel supports". What is known to need thought:
 
-- **Memory protection**: decides how processes and system calls work, so it comes early.
 - **High-speed USB**: excludes keyboards and mice behind the hub (Espressif's host has no transaction translator). `fsls_only` is set when the host is installed, so the kernel has to choose a speed, or reinstall the host to change it.
 - **Ethernet**: shares GPIO 35 with BOOT; its PHY driver is a component outside IDF 6 (a dependency to approve).
 - **PPA**: IDF 6.1's driver has no 8-bit palette format, so what it can do for our framebuffer is to be found out.
@@ -107,6 +106,9 @@ List in DECISIONS "Chip features the kernel supports". What is known to need tho
 The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a PC that boots it directly must stay possible.
 
 - **Threads, locks and timers** come from the platform, through a small interface (DECISIONS). Its contents are still to be written.
+
+- **Memory protection** is a compile-time option (DECISIONS). The kernel says which areas a program may use; the platform enforces it. On the P4 that means program (user) mode and the PMP: ESP-IDF 6.1 already fills much of the PMP's list (`cpu_region_protect.c`, up to entry 28 on revision 3) and appears to run everything in machine mode, so whether enough is left for programs is the first thing to test.
+- **Calls to the kernel** go through one gate: a trap when protection is on, a direct call when it is off.
 
 ### Drivers
 
