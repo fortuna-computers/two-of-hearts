@@ -170,7 +170,15 @@ Open:
 
 The PC reaches the whole tree over the Type-C cable, with the calls programs use (DECISIONS).
 
-It must never need a special command (DECISIONS). Not possible through resources yet, to design: restarting the board, and starting a program. Claude's pick for the latter: creating an entry in `/proc` with a description (`{ "program": "/rom/player", "args": ["song.mp3"] }`) starts it, just as removing the entry ends it.
+It must never need a special command (DECISIONS). Programs are started by creating an entry in `/proc` (DECISIONS), for example:
+
+```json
+{ "program": "/rom/player", "args": ["song.mp3"], "input": "/dev/keyboard", "output": "/sd/log.txt" }
+```
+
+To define: how the entry names a resource the parent already has open and that has no path (such as a pipe), and how `vfork` fits.
+
+Not possible through resources yet: restarting the board. Claude's pick: `/dev/power`, a stream that accepts "restart"; it first saves the open databases and files.
 
 The log is plain text on the cable and the link's data goes in packets between it (DECISIONS). Open: the packet format, and how a damaged packet is noticed and sent again.
 
