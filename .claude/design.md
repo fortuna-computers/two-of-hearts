@@ -36,7 +36,7 @@ The full pinout is in `pinout.md`; this is what lies outside video (`modules/ker
 | Use | GPIO | Notes |
 |---|---|---|
 | PC link, console | 37 (TX), 38 (RX) | UART0 through the Type-C port's CH343P; no flow control lines |
-| LED (24, proposal), free (25) | 24, 25 | the chip starts with them as USB Serial/JTAG (pull-up on 25): the firmware must turn that off first |
+| Free | 24, 25 | the chip starts with them as USB Serial/JTAG (pull-up on 25): the firmware must turn that off first |
 | Dumb terminal | 46 (RX), 36 (TX) | the only pins sure to be free |
 | Spare | 6 | also goes to the C6's IO2 (R52): check that its firmware leaves it alone |
 | I2C bus | 7 (SDA), 8 (SCL) | codec, monitor (through a level shifter), expansion devices |
@@ -89,7 +89,7 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 5. Input: BLE and USB, wired devices through an external hub (DECISIONS).
 6. Graphics architecture: who draws, now that no separate card does; the palette policy.
 7. Dumb terminal: RX/TX pins (DECISIONS). Open: a program or a boot mode.
-8. The rest of the hardware: built on perfboard (DECISIONS); powered by the Type-C port (DECISIONS); connectors in "Connections". Open: the LED on GPIO 24, how the C6's firmware is updated (by the P4, or through its pins on P2), a case or not.
+8. The rest of the hardware: built on perfboard (DECISIONS); powered by the Type-C port (DECISIONS); connectors in "Connections". Open: how the C6's firmware is updated (by the P4, or through its pins on P2), a case or not.
 
 ### Proposal for that discussion: what a resource is
 
