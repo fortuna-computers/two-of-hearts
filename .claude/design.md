@@ -230,7 +230,7 @@ A resource's types (stream, block, database) are ways to see the same data (DECI
 
 ```
 stream     stream_open  stream_close  stream_read  stream_write
-block      block_open   block_close   block_read(pos)  block_write(pos)  block_size  block_resize  block_map
+block      block_open   block_open_as  block_close   block_read(pos)  block_write(pos)  block_size  block_resize  block_map
 database   db_open      db_close      db_get  db_set  db_update  db_list  db_remove  db_create  db_rename  db_move  db_copy  db_flush
 any        res_info(path)             res_wait (handles of any type)  res_lock  res_unlock
 ```
@@ -245,11 +245,11 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 - **Files** open as a stream, a block or a database (DECISIONS). Claude's proposals that follow from it:
   - A file's database is its *contents*. Its size, date and permissions come from `res_info`, as for every resource; that is POSIX's `stat`.
   - A stream on a file starts at the beginning and keeps its own position. The POSIX layer uses the block with a position of its own, since `read`, `lseek` and `pread` mix on one descriptor.
-  - `db_open` on a file that isn't valid JSON or TOML fails and says at which line.
+  - `db_open` on a file that isn't valid JSON fails and says at which line.
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
   - On the FAT card a database is its JSON file, written whole on close or on `db_flush` (DECISIONS). To define: a flush also writes the changes other programs made to the same database, and a program that dies has its databases closed by the kernel, so its unfinished changes would be saved. It is written as a new file first and then swapped in, so that a power cut never leaves half a file (Claude's proposal; FAT can't swap in one step, so opening a database has to recover from a cut between the two).
   - Comments are data, under the key `"#"` (DECISIONS). To define: comments inside nested parts, and a TOML comment that isn't above any key, such as at the end of the file.
-  - Open: how the format of a file opened as a database is recognized. Claude's pick: by the end of its name, `.json` or `.toml`; anything else can't be opened as a database. Alternative: looking at the contents, which can guess wrong and doesn't say what to write in a new, empty file.
+  - The card holds JSON; TOML is a view chosen with `block_open_as` (DECISIONS). To define: `stream_open_as`, the same for streams, so that `cat` can show TOML; and how POSIX programs such as vi ask for a view.
 
 ## Modules
 
