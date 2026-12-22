@@ -157,6 +157,7 @@ A program's folder (DECISIONS), as sketched so far:
     signals     stream     "stop", "child ended": same format for all programs; only if the program creates it
     windows     database   an example of a resource the program created
     pixels      block      another one: shared memory
+    threads/2/             a thread's folder, with the resources and locks it creates
 ```
 
 If it registers a name/id such as `player/1`, `/proc/player/1` is a link to `/proc/12` for as long as it runs (DECISIONS).
