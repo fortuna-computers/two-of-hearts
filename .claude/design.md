@@ -149,7 +149,7 @@ Open:
 
 ### Crashes
 
-A kernel crash stops the computer and shows the reason on the screen and in the log until a reset (DECISIONS). With memory protection, a program that crashes ends alone. Open: what the user and its parent are told then.
+A kernel crash stops the computer and shows the reason on the screen and in the log until a reset (DECISIONS). With memory protection, a program that crashes ends alone, and its parent and the log are told (DECISIONS).
 
 ### Kernel monitor
 
@@ -165,6 +165,7 @@ Open:
 - `/dev/keyboard`: key events as short text (DECISIONS). To define: the list of two-letter codes (F10 to F12 need one that fits), and repeats while a key is held.
 - `/dev/mouse`: one short text message per event (DECISIONS).
 - A device with settings is a folder with its data and its `settings` (DECISIONS).
+- How Bluetooth devices are paired through resources. Claude's pick: `/dev/bluetooth/`, with `nearby` (database of the devices found, filled while someone has it open) and `paired` (database of the known ones): adding an entry pairs a device, removing it forgets it. A paired keyboard or mouse then appears as `/dev/keyboard` or `/dev/mouse` like any other.
 - `/dev/audio`: the kernel mixes what several programs play (DECISIONS). To define: the sample format and rate, and converting programs that use another.
 
 ### Memory of a program
