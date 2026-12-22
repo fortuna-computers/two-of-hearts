@@ -17,13 +17,13 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
 - **CPU**: ESP32-P4, two RISC-V cores at up to 360 MHz plus a low-power core; 768 KB L2 memory, 32 MB PSRAM in the package, 16 MB flash. Not Xtensa: every Ace ELF must be rebuilt.
 - **Radio**: none in the P4. An ESP32-C6-MINI-1 on SDIO (GPIO 14-19, reset GPIO 54) gives Wi-Fi 6 and Bluetooth **LE only**: classic Bluetooth keyboards and mice can't work.
 - **Display**: no video output, only MIPI-DSI, 2 lanes, on a 15-pin Raspberry Pi 4 style connector. The DSI bridge takes RGB888, RGB565, YUV422 or gray, no palette. The PPA has palette (CLUT) RAM in hardware, but IDF 6.1's driver doesn't support it (`ppa_blend.c:199`).
-- **USB**: Type-C is a USB-UART bridge on UART0 (GPIO 37/38, also on the header), used for power and flashing. Type-A is the high-speed OTG port. GPIO 24/25, the chip's full-speed USB pins, are free on the header.
+- **USB**: Type-C is a USB-UART bridge (CH343P, whose RTS and DTR reset the chip and enter download mode) on UART0 (GPIO 37/38, also on the header), used for power and flashing. Type-A is the high-speed OTG port. GPIO 24/25 are the chip's USB Serial/JTAG by default; we use them as plain pins.
 - **Audio**: ES8311 codec on I2S (GPIO 9-13), NS4150B speaker amplifier (enable GPIO 53), microphone. No headphone jack.
 - **Storage**: microSD, 4-bit SDIO (GPIO 39-44).
 - **Network**: 100 Mbit Ethernet (IP101).
 - **Clock**: 32.768 kHz crystal (GPIO 0/1) and a header for a rechargeable RTC battery.
 - **I2C**: GPIO 7 (SDA) and 8 (SCL), shared by the codec and the DSI and CSI connectors.
-- **Free GPIOs**: the header has 28, but 12 already have a job: 0/1 (32 kHz crystal), 6 and 54 (C6), 7/8 (I2C), 24/25 (native USB), 37/38 (UART0), 45 (microSD power switch), 53 (amplifier). Left: 16, of which VGA takes 14 (`modules/kernel/video.md`). **Left after VGA: 46 and 36.** GPIO 36 is a strapping pin with a pull-up, read only when BOOT is held at reset (it must be high for download mode).
+- **Free GPIOs**: the header has 28, but 10 already have a job: 0/1 (32 kHz crystal), 6 and 54 (C6), 7/8 (I2C), 37/38 (UART0), 45 (microSD power switch), 53 (amplifier). Left: 18, of which VGA takes 14 (`modules/kernel/video.md`). **Left after VGA: 46 and 36 (the dumb terminal), 24 and 25.** GPIO 36 is a strapping pin with a pull-up, read only when BOOT is held at reset (it must be high for download mode).
 - **GPIO 39-48 run on VDD_IO_5** (datasheet), which the board feeds from the chip's LDO channel 4, the same supply as the microSD card. The firmware must turn LDO 4 on at 3.3 V before video starts and leave it there, so the card never uses the 1.8 V UHS modes.
 - **Clock and memory**: chip revision 3 and later runs at 400 MHz, earlier ones at 360 (IDF 6.1); ours is not known yet. The L2 cache takes 128, 256 or 512 KB out of the 768 KB.
 - **Parallel RGB (LCD peripheral)**: signals go to any GPIO through the matrix; the bus is 8, 16 or 24 bits wide, but unused data lines, PCLK and DE can stay unconnected (-1). With `no_fb`, the `on_bounce_empty` callback fills each bounce buffer, which is where an 8-bit framebuffer can go through a palette (CPU cost not measured).
@@ -35,7 +35,8 @@ The full pinout is in `pinout.md`; this is what lies outside video (`modules/ker
 
 | Use | GPIO | Notes |
 |---|---|---|
-| PC link | 24 (D-), 25 (D+) | native USB; leave the connector's 5 V unconnected |
+| PC link, console | 37 (TX), 38 (RX) | UART0 through the Type-C port's CH343P; no flow control lines |
+| Free | 24, 25 | the chip starts with them as USB Serial/JTAG (pull-up on 25): the firmware must turn that off first |
 | Dumb terminal | 46 (RX), 36 (TX) | the only pins sure to be free |
 | Spare | 6 | also goes to the C6's IO2 (R52): check that its firmware leaves it alone |
 | External I2C | 7 (SDA), 8 (SCL) | shared with the codec |
@@ -63,11 +64,11 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 1. Video output: settled (`modules/kernel/video.md`).
 2. Code base: settled (DECISIONS "New kernel, in layers").
 3. **In a separate discussion (Andre, 2026-12-22).** The kernel's interfaces, one at a time: what a resource is (names, operations, control); the driver standard; processes and isolation; what the POSIX layer covers.
-4. The USB link to the PC: which port, which protocol, what it exposes (screen, input, files, processes, logs, flashing).
+4. The USB link to the PC: the Type-C port (DECISIONS). Open: the protocol, how it shares the port with the console and kernel log, what it exposes (screen, input, files, processes, logs, flashing).
 5. Input: BLE and USB, wired devices through an external hub (DECISIONS).
 6. Graphics architecture: who draws, now that no separate card does; the palette policy.
 7. Dumb terminal: RX/TX pins (DECISIONS). Open: a program or a boot mode.
-8. The rest of the hardware: how it is built (own board, perfboard, case), power, connectors and protection (VGA, PC link, terminal and its level converter, external I2C), buttons and LEDs, reset and recovery from the PC, updating the C6's firmware.
+8. The rest of the hardware: how it is built (own board, perfboard, case), power, connectors and protection (VGA, terminal and its level converter, external I2C), buttons and LEDs, reset and recovery from the PC, updating the C6's firmware.
 
 ### Proposal for that discussion: what a resource is
 

@@ -9,13 +9,13 @@ Header pins read from Waveshare's schematic (2026-12-22); functions are the curr
 | 1 | 3V3 | | | 2 | 5V | |
 | 3 | GPIO7 | I2C SDA | | 4 | 5V | |
 | 5 | GPIO8 | I2C SCL | | 6 | GND | |
-| 7 | GPIO23 | VGA G3 | | 8 | GPIO37 | UART0 TX (console, Type-C) |
-| 9 | GND | | | 10 | GPIO38 | UART0 RX (console, Type-C) |
+| 7 | GPIO23 | VGA G3 | | 8 | GPIO37 | UART0 TX (PC, Type-C), don't use |
+| 9 | GND | | | 10 | GPIO38 | UART0 RX (PC, Type-C), don't use |
 | 11 | GPIO5 | VGA HSYNC | | 12 | GPIO4 | VGA VSYNC |
 | 13 | GPIO20 | VGA R3 | | 14 | GND | |
 | 15 | GPIO21 | VGA R2 | | 16 | GPIO22 | VGA R1 |
-| 17 | 3V3 | | | 18 | GPIO24 | PC link USB D- |
-| 19 | GPIO25 | PC link USB D+ | | 20 | GND | |
+| 17 | 3V3 | | | 18 | GPIO24 | free |
+| 19 | GPIO25 | free | | 20 | GND | |
 | 21 | GPIO26 | VGA G2 | | 22 | GPIO27 | VGA G1 |
 | 23 | GPIO32 | VGA B3 | | 24 | GPIO33 | VGA B2 |
 | 25 | GND | | | 26 | GPIO36 | Terminal TX |
