@@ -107,7 +107,8 @@ A resource is any mix of stream, block and database (DECISIONS). Claude's propos
 
 - **It says what it is.** Each resource declares which of the three it has, and anyone can ask. An operation on a type it lacks fails with one clear error.
 - **POSIX `read` and `write`** use the stream if there is one, else the block at the descriptor's position; a resource with only a database is a directory.
-- **Messages.** Keyboard events, UDP packets and message queues have boundaries that a plain byte stream loses. To settle: a stream option, or a fourth type.
+- **A message longer than the reader's buffer** makes the read fail with a clear error; it is never cut silently. POSIX cuts UDP packets, so the POSIX layer has to do that itself.
+- **Database values**: text only, typed, or raw bytes. Claude's pick: typed (integer, boolean, text, bytes, resource), each with a standard text form for the shell and the PC.
 - **Files** need byte positions and a length that grows: a block resource with byte access, or a stream that can seek.
 
 ## Modules
