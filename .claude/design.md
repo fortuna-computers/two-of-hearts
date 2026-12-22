@@ -29,13 +29,23 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
 - **Parallel RGB (LCD peripheral)**: signals go to any GPIO through the matrix; the bus is 8, 16 or 24 bits wide, but unused data lines, PCLK and DE can stay unconnected (-1). With `no_fb`, the `on_bounce_empty` callback fills each bounce buffer, which is where an 8-bit framebuffer can go through a palette (CPU cost not measured).
 - **Buttons**: BOOT (GPIO 35, shared with Ethernet TXD1), RESET.
 
+## Architecture
+
+```
+applications          (Ace's where they fit; new window manager)
+POSIX layer           thin
+resources             everything is a resource
+drivers               one standard interface
+FreeRTOS, ESP-IDF
+```
+
 ## Open design questions
 
 In interview order; each answer becomes an entry in `DECISIONS.md`.
 
 1. Video output: settled (`modules/kernel/video.md`).
-2. Code base: start from Ace's code, or a new kernel that ports its programs.
-3. Kernel design: what "better" means (process isolation, processes and `fork`, system call interface), and where the POSIX layer sits.
+2. Code base: settled (DECISIONS "New kernel, in layers").
+3. The kernel's interfaces, one at a time: what a resource is (names, operations, control); the driver standard; processes and isolation; what the POSIX layer covers.
 4. The USB link to the PC: which port, which protocol, what it exposes (screen, input, files, processes, logs, flashing).
 5. Input: BLE only, or USB keyboard and mouse as well.
 6. Graphics architecture: who draws, now that no separate card does; the palette policy.
