@@ -91,6 +91,16 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 7. Dumb terminal: RX/TX pins (DECISIONS). Open: a program or a boot mode.
 8. The rest of the hardware: built on perfboard (DECISIONS); powered by the Type-C port (DECISIONS); connectors in "Connections". Open: how the C6's firmware is updated (by the P4, or through its pins on P2), a case or not.
 
+### For the kernel stage: chip features to support
+
+List in DECISIONS "Chip features the kernel supports". What is known to need thought:
+
+- **Memory protection**: decides how processes and system calls work, so it comes early.
+- **High-speed USB**: excludes keyboards and mice behind the hub (Espressif's host has no transaction translator). `fsls_only` is set when the host is installed, so the kernel has to choose a speed, or reinstall the host to change it.
+- **Ethernet**: shares GPIO 35 with BOOT; its PHY driver is a component outside IDF 6 (a dependency to approve).
+- **PPA**: IDF 6.1's driver has no 8-bit palette format, so what it can do for our framebuffer is to be found out.
+- **JPEG**: works in RGB, YUV or gray, not palette indexes.
+
 ### Proposal for that discussion: what a resource is
 
 Claude's, not agreed. Alternatives: Unix files with `ioctl`; Plan 9 files with text control files.

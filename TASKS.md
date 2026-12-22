@@ -23,5 +23,5 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 2.5 USB: the Type-C port at 3 Mbit/s without errors, and a keyboard and a mouse through a hub on the USB-A port (`fsls_only`). | | | |
 | 2.6 Sound through the ES8311 and the speaker. | | | |
 | 2.7 Dumb terminal pins (`.claude/design.md` "Connections"). | | | |
-| 2.8 Optional, last: Ethernet (IP101). Its driver is outside IDF 6: a new dependency to approve. | | | |
+| 2.8 Ethernet (IP101). Its driver is outside IDF 6: a new dependency to approve. | | | |
 | 2.9 The clock: the time survives power-off with an ML2032 on the battery connector. | | | |
