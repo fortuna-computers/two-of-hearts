@@ -8,6 +8,7 @@
 - A better OS: better design, and more compatible with POSIX through a POSIX layer.
 - Transparency and PC interoperability: over USB, Claude can do everything a user can.
 - The computer can act as a dumb terminal for an external FTDI or UART (RX/TX).
+- **A self-hosted C compiler**, eventually: one that runs on the board, under this OS (a major goal).
 - The same development workflow as Ace of Clubs.
 
 ## Hardware: Waveshare ESP32-P4-Nano
@@ -118,6 +119,12 @@ kernel/              portable: resources, common device parts, processes
 platform/esp32p4/    drivers and platform interface for the Nano
 platform/pc/         the same for the emulated version
 ```
+
+### Programs
+
+C, compiled to files and loaded when run (DECISIONS).
+
+- **The compiler on the board** (major goal): open is what it must build (programs, or the kernel too), and which compiler. It has to produce 32-bit RISC-V code, and few small compilers do; to be researched.
 
 ### Resources: notes for the discussion
 
