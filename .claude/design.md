@@ -105,7 +105,11 @@ List in DECISIONS "Chip features the kernel supports". What is known to need tho
 
 The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a PC that boots it directly must stay possible.
 
-- **Threads, locks and timers**: open question. Claude's pick: a small platform interface that the kernel calls, done with FreeRTOS on the P4 (ESP-IDF's drivers and Wi-Fi need it there) and with the PC's own threads in the emulated version. Alternative: our own scheduler everywhere.
+- **Threads, locks and timers** come from the platform, through a small interface (DECISIONS). Its contents are still to be written.
+
+### Drivers
+
+- Open question: what a driver provides. Claude's pick: each kind of device (serial, sound, screen, ...) has a small interface that its drivers fill in, and common kernel code turns it into a resource (buffers, waiting, checking settings). Alternative: every driver implements the resource calls itself.
 
 ### Resources: notes for the discussion
 
