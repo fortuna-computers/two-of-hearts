@@ -117,13 +117,13 @@ any        res_info(path)             res_wait (handles of any type)
 
 - **From one open type to another of the same resource**: a call such as `stream_db(s)` gives the whole database of an open stream, whatever keys it has. POSIX needs it: `tcsetattr`, `setsockopt` and `ioctl` get an open descriptor, often inherited, and no path.
 - **POSIX settings calls are translations**: `tcsetattr`'s fixed structure becomes a `db_update` of the matching keys, all or nothing. Settings POSIX has no call for are reached with the `db_` calls.
-- **Standard keys per kind of device** (proposal, for the driver standard): every serial port has `speed`, `data_bits`, `parity`, `stop_bits` with the same names and meaning, and may add its own keys.
-- **Folders**: open question. Claude's pick: the database calls, plus `db_create` and `db_move` for creating and renaming resources.
+- **Folders** (provisional, Andre to confirm): the database calls, plus `db_create` and `db_move` for creating and renaming resources. `db_move` is one step, as POSIX's `rename` promises; FAT can't fully guarantee it in a power cut.
+- **Names**: open question. Claude's pick: one tree with everything in it: files, devices, processes, network, system settings.
 
 `db_update` sets several keys at once, all or nothing. Turning a database into JSON text and back is a library on top of these calls, not kernel work.
 - **POSIX**: `read` and `write` use the stream if there is one, else the block at the descriptor's position. Whether a database opens as JSON text through POSIX (for an editor such as vi) is left for the POSIX discussion.
 - **A message longer than the reader's buffer** makes the read fail with a clear error; it is never cut silently. POSIX cuts UDP packets, so the POSIX layer has to do that itself.
-- **Files** need byte positions and a length that grows: a block resource with byte access, or a stream that can seek.
+- **Files** (proposal) are blocks: any byte position, any length, `block_resize` to grow. The current position that POSIX's `read` and `lseek` need is kept by the POSIX layer.
 
 ## Modules
 
