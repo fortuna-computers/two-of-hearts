@@ -7,6 +7,8 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - Settled so far: VGA from the P4's pins with a 12-bit palette (`modules/kernel/video.md`), a new kernel in layers (`design.md` "Architecture").
 
+- Hardware and wiring settled (`design.md` "Connections").
+
 ## Next
-- 1.3 OS design: its own PLAN session, starting from the proposal in `design.md`.
-- 2 Hardware bring-up: plan 2.1 and 2.2 first; they don't wait for 1.3.
+- Design first (Andre, 2026-12-22): discuss and document the design; don't plan tasks yet, bring-up included.
+- Open topics: `design.md` "Open design questions". The OS (3) gets its own discussion.
