@@ -46,7 +46,7 @@ VGA connector: R 1, G 2, B 3, HSYNC 13, VSYNC 14, GND 5, 6, 7, 8, 10. Full scale
 - **The signal that carries each game mode.** 320x180 is exactly a third of 960x540; 848x480 has no whole scale for it.
 - **To test: 960x540 on Andre's monitor.** It is not a standard VGA mode.
 - **To measure: the cost of switching palettes within a line** (DECISIONS "A windowed game keeps its own palette").
-- **Text mode**: characters, fonts, what else is configurable. An 8x16 font gives 100x37 characters at 800x600, 120x33 at 960x540 and 106x30 at 848x480.
+- **Text mode**: which font, the exact list of characters, what else is configurable. An 8x16 font gives 100x37 characters at 800x600, 120x33 at 960x540 and 106x30 at 848x480.
 - **The most CPU time video may take.** Claude's pick: 60% of one core.
 - **Where the framebuffer lives.** The notes put it in SRAM: 480 KB of the 768. The L2 cache takes at least 128 KB, so about 160 KB would be left for the kernel's data, stacks and DMA buffers, and Ace already ran out of internal RAM (its task 16.52). Claude's pick: PSRAM, with only line buffers in SRAM (about 29 MB/s of reads). Decide from the measurement.
 - **The video core.** The notes give one core to video. Claude's reading: video has first call on that core, and other work may use the rest.
