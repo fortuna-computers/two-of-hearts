@@ -164,7 +164,7 @@ If it registers a name/id such as `player/1`, `/proc/player/1` is a link to `/pr
 Open:
 - The format of `signals` and its list of messages.
 - The maximum size of a stream's queue, and who sets it.
-- What stops a program from registering a server's name before the server does (permissions).
+- Users and permissions. Claude's pick: one user and no permissions, so any program can open anything (secrets stay write-only). Alternative: Unix users and file permissions. It also decides whether anything stops a program from registering a server's name first.
 - Links are new: a name in a folder that leads to a resource elsewhere. Whether they exist only for this or for files too.
 
 ### Resources: notes for the discussion
@@ -184,7 +184,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 - **From one open type to another of the same resource**: a call such as `stream_db(s)` gives the whole database of an open stream, whatever keys it has. POSIX needs it: `tcsetattr`, `setsockopt` and `ioctl` get an open descriptor, often inherited, and no path.
 - **POSIX settings calls are translations**: `tcsetattr`'s fixed structure becomes a `db_update` of the matching keys, all or nothing. Settings POSIX has no call for are reached with the `db_` calls.
 - **Folders** are databases (DECISIONS). `db_create` makes a new name in one (DECISIONS). It must be able to fail if the name exists, in one step, for POSIX's `O_EXCL`. `db_rename(db, old, new)` renames a key (DECISIONS); POSIX's `rename` needs it to replace an existing name in the same step. `db_move` moves a whole pair to another database (DECISIONS). Open: a move between two storage devices, which needs a copy (POSIX's `rename` fails there and lets the program copy). In JSON a resource shows as a short description of it (its types and size), not its contents. POSIX promises that a rename or move is one step; FAT can't fully guarantee it in a power cut.
-- **Names**: files, devices and running programs share one tree (DECISIONS). Later (Andre): how it is organized, and whether network, settings and windows are in it too. Decided so far: the kernel owns `/`, with `/proc`, `/sd`, `/rom`, `/tmp`, `/dev`, `/settings` and `/net` (DECISIONS). Links such as `/bin` can give POSIX software the paths it expects. Next: `/net/tcp/server/80` could also mean port 80 of a computer called `server`. Claude's pick: outgoing connections get a word too, `/net/tcp/client/example.com/80`. To look at later: flash encryption.
+- **Names**: files, devices and running programs share one tree (DECISIONS). Later (Andre): how it is organized, and whether network, settings and windows are in it too. Decided so far: the kernel owns `/`, with `/proc`, `/sd`, `/rom`, `/tmp`, `/dev`, `/settings` and `/net` (DECISIONS). Links such as `/bin` can give POSIX software the paths it expects. To look at later: flash encryption.
 
 `db_update` sets several keys at once, all or nothing. Turning a database into JSON text and back is a library on top of these calls, not kernel work.
 - **POSIX**: `read` and `write` use the block at the descriptor's position if there is one, else the stream. Whether a database opens as JSON text through POSIX (for an editor such as vi) is left for the POSIX discussion.
