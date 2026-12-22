@@ -106,16 +106,19 @@ List in DECISIONS "Chip features the kernel supports". What is known to need tho
 A resource is any mix of stream, block and database (DECISIONS). Claude's proposals, not agreed yet:
 
 - **It says what it is.** Each resource declares which of the three it has, and anyone can ask. An operation on a type it lacks fails with one clear error.
-- **Draft of the calls** (names provisional; one open handle serves all three types):
+- **Draft of the calls** (names provisional). Each type has its own open, close and handle type (DECISIONS), so the C compiler catches a stream call on a block:
 
 ```
-any        res_open  res_close  res_info  res_wait
-stream     stream_read  stream_write
-block      block_read(pos)  block_write(pos)  block_size  block_resize  block_map
-database   db_get  db_set  db_update  db_list  db_remove
+stream     stream_open  stream_close  stream_read  stream_write
+block      block_open   block_close   block_read(pos)  block_write(pos)  block_size  block_resize  block_map
+database   db_open      db_close      db_get  db_set  db_update  db_list  db_remove
+any        res_info(path)             res_wait (handles of any type)
 ```
 
-  `db_update` sets several keys at once, all or nothing. Turning a database into JSON text and back is a library on top of these calls, not kernel work.
+- **From one open type to another of the same resource**: a call such as `stream_db(s)`. POSIX needs it: `tcsetattr` gets an open descriptor, often inherited, and no path.
+- **Folders**: open question. Claude's pick: the database calls, plus `db_create` and `db_move` for creating and renaming resources.
+
+`db_update` sets several keys at once, all or nothing. Turning a database into JSON text and back is a library on top of these calls, not kernel work.
 - **POSIX**: `read` and `write` use the stream if there is one, else the block at the descriptor's position. Whether a database opens as JSON text through POSIX (for an editor such as vi) is left for the POSIX discussion.
 - **A message longer than the reader's buffer** makes the read fail with a clear error; it is never cut silently. POSIX cuts UDP packets, so the POSIX layer has to do that itself.
 - **Files** need byte positions and a length that grows: a block resource with byte access, or a stream that can seek.
