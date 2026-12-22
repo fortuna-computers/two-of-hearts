@@ -136,8 +136,8 @@ C, compiled to files and loaded when run (DECISIONS).
 
 A library outside the kernel (DECISIONS). What it keeps for itself, since the kernel won't: file descriptor numbers, the position in a file, `errno`. What it needs from the kernel and is still open:
 
-- **What a new program receives.** Claude's pick: only the open resources its parent hands over; the library hands over all the descriptors POSIX says are inherited. Alternative: the child gets everything the parent has open.
-- **Signals**: which kernel call interrupts or ends another program, so that the library can build `kill` and Ctrl-C on it.
+- **What a new program receives**: only what its parent hands over (DECISIONS). The library hands over all the descriptors POSIX says are inherited.
+- **Stopping another program** (Ctrl-C, `kill`). Claude's pick: every program has a stream of messages from the system ("please stop", "the window changed size"), which it can wait on like anything else, and the kernel can also end a program by force. Alternative: Unix signals, which interrupt a program at any point. The library has to build POSIX signals on whichever is chosen.
 
 ### Resources: notes for the discussion
 
