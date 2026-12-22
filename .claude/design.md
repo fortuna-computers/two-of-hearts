@@ -23,13 +23,15 @@ From Waveshare's documentation and schematic (https://files.waveshare.com/wiki/E
 - **Network**: 100 Mbit Ethernet (IP101).
 - **Clock**: 32.768 kHz crystal (GPIO 0/1) and a header for a rechargeable RTC battery.
 - **I2C**: GPIO 7 (SDA) and 8 (SCL), shared by the codec and the DSI and CSI connectors.
+- **Free GPIOs**: the header has 28, but 11 already have a job: 0/1 (32 kHz crystal), 6 and 54 (C6), 7/8 (I2C), 24/25 (native USB), 37/38 (UART0), 53 (amplifier). Left: 17 (2, 3, 4, 5, 20, 21, 22, 23, 26, 27, 32, 33, 36, 45, 46, 47, 48); GPIO 36 is a strapping pin.
+- **Parallel RGB (LCD peripheral)**: signals go to any GPIO through the matrix; the bus is 8, 16 or 24 bits wide, but unused data lines, PCLK and DE can stay unconnected (-1). With `no_fb`, the `on_bounce_empty` callback fills each bounce buffer, which is where an 8-bit framebuffer can go through a palette (CPU cost not measured).
 - **Buttons**: BOOT (GPIO 35, shared with Ethernet TXD1), RESET.
 
 ## Open design questions
 
 In interview order; each answer becomes an entry in `DECISIONS.md`.
 
-1. Video output: how the picture reaches a monitor.
+1. Video output: VGA from the P4's pins (DECISIONS). Open: bits per color, limited by the 17 free GPIOs.
 2. Code base: start from Ace's code, or a new kernel that ports its programs.
 3. Kernel design: what "better" means (process isolation, processes and `fork`, system call interface), and where the POSIX layer sits.
 4. The USB link to the PC: which port, which protocol, what it exposes (screen, input, files, processes, logs, flashing).
