@@ -18,7 +18,7 @@ Each name is counted once, under its main obstacle.
 
 ## Additions
 
-Claude's proposals, decided one at a time. **Decided: 1.**
+Claude's proposals, decided one at a time. **Decided: 1, 2.**
 
 ### 1. Handing over what is already open
 
