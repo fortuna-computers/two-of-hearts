@@ -161,7 +161,12 @@ Open:
 
 ### Memory of a program
 
-Open: how much a program gets. Claude's pick: one area of a size its file declares, with a default (such as 1 MB), taken from the PSRAM when it starts and freed whole when it ends. The chip protects only a few areas at a time, so one per program suits memory protection. Alternative: more pieces whenever it asks, which wastes less but may make protection impossible. Shared blocks are apart in both.
+A program starts with 64 KB and grows in pieces, each twice the one before (DECISIONS). Shared blocks are apart.
+
+To test early, with memory protection:
+- How many PMP entries are left for us. Only the running program's pieces need one each (sizes that are powers of two, aligned, fit one entry), swapped when the kernel switches programs. ESP-IDF 6.1 (`cpu_region_protect.c`) uses entries 0 to 15 on chips before revision 3, and up to about 26 from revision 3.
+- The order of the entries: the first match wins, so ESP-IDF's own entry that opens all of the PSRAM must not come before ours.
+- If there are too few: programs that need a lot start with a bigger first piece, or only the kernel is protected (DECISIONS), which needs very few entries.
 
 ### Communication between programs (IPC)
 
