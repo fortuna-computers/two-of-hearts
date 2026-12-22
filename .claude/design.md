@@ -141,7 +141,9 @@ A library outside the kernel (DECISIONS). What it keeps for itself, since the ke
 
 ### Threads
 
-Open: whether a program can have several threads. Claude's pick: yes, sharing the program's memory and open resources, scheduled by the platform like everything else; most programs need only one, since `res_wait` waits on several resources at once.
+A program can have several, sharing its memory and open resources (DECISIONS).
+
+Open: how threads avoid changing the same data at once. Claude's pick: the kernel offers one simple lock (a mutex) and a way to wait for a change (a condition variable), which is also what POSIX threads are built on.
 
 ### Communication between programs (IPC)
 
