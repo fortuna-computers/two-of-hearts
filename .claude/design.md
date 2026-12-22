@@ -91,7 +91,7 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 6. Graphics architecture: who draws, now that no separate card does; the palette policy.
 7. Dumb terminal: RX/TX pins (DECISIONS). It is both a program and a boot mode (DECISIONS). Claude's proposal: the boot mode starts that same program and nothing else, so the terminal is written once.
 
-Open: how the boot mode is chosen. Claude's pick: a setting saying what to start at boot. Alternatives: a key held while turning on (a USB keyboard takes a moment to be found), or a menu at each start.
+A physical switch on the board chooses the mode, read at start (DECISIONS). Open: its pin. Claude's pick: GPIO 24 (P1 pin 18) to ground (pin 20, right next to it), with the chip's internal pull-up, so no other part is needed. That leaves GPIO 25 free.
 8. The rest of the hardware: built on perfboard (DECISIONS); powered by the Type-C port (DECISIONS); connectors in "Connections". Open: how the C6's firmware is updated (by the P4, or through its pins on P2), a case or not.
 
 ### For the kernel stage: chip features to support
