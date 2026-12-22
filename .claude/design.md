@@ -176,9 +176,9 @@ It must never need a special command (DECISIONS). Programs are started by creati
 { "program": "/rom/player", "args": ["song.mp3"], "input": "/dev/keyboard", "output": "/sd/log.txt" }
 ```
 
-To define: how the entry names a resource the parent already has open and that has no path (such as a pipe), and how `vfork` fits.
+To define: how `vfork` fits, and how pipes work. Claude's pick for pipes: nothing new, the shell creates a stream in its own folder (such as `/proc/5/pipe1`) and names it as the `output` of one program and the `input` of the next.
 
-Not possible through resources yet: restarting the board. Claude's pick: `/dev/power`, a stream that accepts "restart"; it first saves the open databases and files.
+The board is restarted by writing "restart" to `/dev/power` (DECISIONS).
 
 The log is plain text on the cable and the link's data goes in packets between it (DECISIONS). Open: the packet format, and how a damaged packet is noticed and sent again.
 
