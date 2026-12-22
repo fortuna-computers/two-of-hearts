@@ -144,7 +144,7 @@ A library outside the kernel (DECISIONS). What it keeps for itself, since the ke
 A program's folder (DECISIONS), as sketched so far:
 
 ```
-/programs/12/
+/programs/player/12/
     info        database   name, state, memory used
     signals     stream     "stop", "child ended": same format for all programs; only if the program creates it
     windows     database   an example of a resource the program created
@@ -154,7 +154,7 @@ A program's folder (DECISIONS), as sketched so far:
 Open:
 - The format of `signals` and its list of messages.
 - The maximum size of a stream's queue, and who sets it.
-- How name and id (DECISIONS) appear in the tree. Claude's pick: `/programs/player/12/`, so that listing `/programs/player` gives every running copy, and a client finds a server by its name alone. The id stays unique in the whole system, as POSIX needs.
+- Where a program's name comes from. Claude's pick: its file name, unless whoever starts it gives another, so that a different window manager can still be started as `wm`.
 - What stops a program from taking a server's name, such as the window manager's.
 
 ### Resources: notes for the discussion
