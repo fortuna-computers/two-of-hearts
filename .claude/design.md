@@ -84,7 +84,7 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 
 1. Video output: settled (`modules/kernel/video.md`).
 2. Code base: settled (DECISIONS "New kernel, in layers").
-3. **In a separate discussion (Andre, 2026-12-22).** The kernel's interfaces, one at a time: what a resource is (names, operations, control); the driver standard; processes and isolation; what the POSIX layer covers.
+3. **Current stage.** The kernel, from its principles (DECISIONS "Kernel principles"), one topic at a time: the resource types and their operations; names; what the portable code stands on (FreeRTOS or our own layer); the driver standard; processes and memory protection (how it fits principle 1 is for later, Andre); what the POSIX layer covers.
 4. The USB link to the PC: the Type-C port (DECISIONS). Open: the protocol, how it shares the port with the console and kernel log, what it exposes (screen, input, files, processes, logs, flashing).
 5. Input: BLE and USB, wired devices through an external hub (DECISIONS).
 6. Graphics architecture: who draws, now that no separate card does; the palette policy.
@@ -101,13 +101,13 @@ List in DECISIONS "Chip features the kernel supports". What is known to need tho
 - **PPA**: IDF 6.1's driver has no 8-bit palette format, so what it can do for our framebuffer is to be found out.
 - **JPEG**: works in RGB, YUV or gray, not palette indexes.
 
-### Proposal for that discussion: what a resource is
+### Resources: notes for the discussion
 
-Claude's, not agreed. Alternatives: Unix files with `ioctl`; Plan 9 files with text control files.
+Not agreed yet; the three types are (DECISIONS "Kernel principles").
 
-- Every resource has a path in one tree and the same few operations: open, close, read, write, wait; list (what is inside it); get, set, describe (named properties with a type, limits, read-only or not); map (its memory, for the framebuffer).
-- The same operations from a program, the shell and the USB link, so a new driver is visible and controllable from the PC with no extra code.
-- In the POSIX layer a file descriptor is an open resource; calls like `tcsetattr` become property changes.
+- **Can a resource have more than one type?** Many devices need data and settings (a serial port is a stream with a speed). Claude's pick: one main type, plus a small database of settings on every resource. Alternative: strictly one type, with the settings as a separate resource beside it.
+- **Messages.** Keyboard events, UDP packets and message queues have boundaries that a plain byte stream loses. To settle: a stream option, or a fourth type.
+- **Files** need byte positions and a length that grows: a block resource with byte access, or a stream that can seek.
 
 ## Modules
 
