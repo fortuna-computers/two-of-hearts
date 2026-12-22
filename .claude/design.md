@@ -18,7 +18,7 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
 - **CPU**: ESP32-P4, two RISC-V cores at 360 or 400 MHz (by chip revision, see "Clock and memory") plus a low-power core; 768 KB L2 memory, 32 MB PSRAM in the package, 16 MB flash. Not Xtensa: every Ace ELF must be rebuilt.
 - **Radio**: none in the P4. An ESP32-C6-MINI-1 on SDIO (GPIO 14-19, reset GPIO 54) gives Wi-Fi 6 and Bluetooth **LE only**: classic Bluetooth keyboards and mice can't work.
 - **Display**: no video output, only MIPI-DSI, 2 lanes, on a 15-pin Raspberry Pi 4 style connector. The DSI bridge takes RGB888, RGB565, YUV422 or gray, no palette. The PPA has palette (CLUT) RAM in hardware, but IDF 6.1's driver doesn't support it (`ppa_blend.c:199`).
-- **USB**: Type-C is a USB-UART bridge (CH343P, whose RTS and DTR reset the chip and enter download mode) on UART0 (GPIO 37/38, also on the header), used for power and flashing. Type-A is the high-speed OTG port. GPIO 24/25 are the chip's USB Serial/JTAG by default; we use them as plain pins.
+- **USB**: Type-C is a USB-UART bridge (CH343P, whose RTS and DTR reset the chip and enter download mode) on UART0 (GPIO 37/38, also on the header), used for flashing and the PC link; it can also power the board. A transistor (Q2) lets its 5 V into the board but nothing back out to the PC. Type-A is the high-speed OTG port. GPIO 24/25 are the chip's USB Serial/JTAG by default; we use them as plain pins.
 - **Audio**: ES8311 codec on I2S (GPIO 9-13), NS4150B speaker amplifier (enable GPIO 53), microphone. No headphone jack.
 - **Storage**: microSD, 4-bit SDIO (GPIO 39-44).
 - **Network**: 100 Mbit Ethernet (IP101).
@@ -77,7 +77,7 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 5. Input: BLE and USB, wired devices through an external hub (DECISIONS).
 6. **Next stage**, not started. The window manager: how windows are arranged; how programs use the WM's fonts; the palette policy; text windows (the terminal folder is decided). Notes in "Window manager" below.
 7. Dumb terminal: settled ("Dumb terminal" below; its text mode is in `modules/kernel/video.md`).
-8. The rest of the hardware: built on perfboard (DECISIONS); powered by the Type-C port (DECISIONS); connectors and parts in `pinout.md`. Open: how the C6's firmware is updated (by the P4, or through its pins on P2), a case or not.
+8. The rest of the hardware: built on perfboard (DECISIONS); powered by a USB-C connector of its own, or by the Nano's Type-C port when developing (DECISIONS "A USB port of its own for power"); connectors and parts in `pinout.md`. Open: how the C6's firmware is updated (by the P4, or through its pins on P2), a case or not.
 
 ### Chip features to support
 

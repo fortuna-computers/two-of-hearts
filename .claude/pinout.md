@@ -60,6 +60,8 @@ What the perfboard needs besides the Nano (DECISIONS "Small hardware picks", "Bu
 | Resistors 510, 1k, 2k, 4.3k | 3 of each | the color lines, one of each per color (`modules/kernel/video.md` "Wiring") |
 | Resistors 47-100 ohm | 2 | HSYNC and VSYNC |
 | Resistors 220 ohm | 2 | dumb terminal lines, between the connector and the level shifter |
+| USB-C power connector on a small board, with 5.1k from CC1 and from CC2 to GND | 1 | "Power connector" below |
+| Schottky diode, 3 A (1N5822 type) | 1 | between the power connector and 5V (Claude's pick, to confirm) |
 | Male header, 6 pins | 1 | "Dumb terminal connector" below |
 | Qwiic connector, JST-SH 4 pins | 1 | "Qwiic connector" below |
 | Switch, on/off | 1 | GPIO 24 (P1-18) and GND (P1-20); no resistor |
@@ -69,6 +71,19 @@ What the perfboard needs besides the Nano (DECISIONS "Small hardware picks", "Bu
 | ML2032 cell and a CR2032-size holder | 1 | the Nano's battery connector; check the polarity printed on the board. Never a CR2032 or LIR2032 (`design.md` "Connections") |
 | USB hub, external | 1 | the Nano's USB-A port |
 | microSD card | 1 | the Nano's slot |
+
+### Power connector
+
+Power only, no data lines. The Nano's Type-C port may be plugged in at the same time.
+
+| Pin | Goes to |
+|---|---|
+| VBUS | the diode's anode; its cathode (the end with the stripe) to 5V (P1-2) |
+| GND | GND |
+| CC1, CC2 | 5.1k each to GND, usually already on the small board. Without them a USB-C charger gives no power through a C-to-C cable |
+
+- The diode keeps the PC's 5 V out of the charger. The other direction is covered by the Nano itself (Q2).
+- It costs about 0.4 V, so the 5 V rail is about 4.6 V on this connector. Should be enough for the Nano, the hub, a keyboard and a mouse; to measure. If not: an ideal diode module instead, which loses almost nothing.
 
 ### Level shifter
 
