@@ -4,7 +4,7 @@ How the POSIX functions map to the kernel's design. The library is outside the k
 
 ## The check (2026-12-22)
 
-All 1,243 names in the POSIX.1-2024 index of system interfaces, each compared on paper with the decisions of that day. Nothing was run; the difficult points were checked against the text of POSIX.1-2017 (manual pages).
+All 1,243 names in the POSIX.1-2024 index of system interfaces, each compared on paper with the decisions of that day. Nothing was run. Only a few difficult points (`exec`, `write`, `mmap`, `link`, `fork`) were looked up in the text of POSIX.1-2017; the rest is from Claude's knowledge of it.
 
 | Result | Names |
 |---|---|
@@ -18,7 +18,7 @@ Each name is counted once, under its main obstacle.
 
 ## Additions
 
-Claude's proposals; none is decided.
+Claude's proposals, decided one at a time. **Decided: 1.**
 
 ### 1. Handing over what is already open
 

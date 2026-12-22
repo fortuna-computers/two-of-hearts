@@ -137,7 +137,7 @@ C, compiled to files and loaded when run (DECISIONS).
 
 All POSIX functions were checked against this design: `modules/kernel/posix.md`. It lists 14 additions the kernel needs, **still to be decided**, one at a time.
 
-A library outside the kernel (DECISIONS). What it keeps for itself, since the kernel won't: file descriptor numbers, the position in a file, `errno`. What it needs from the kernel and is still open:
+A library outside the kernel (DECISIONS). What it keeps for itself, since the kernel won't: file descriptor numbers, `errno`. What it needs from the kernel and is still open:
 
 - **What a new program receives**: only what its parent hands over (DECISIONS). The library hands over all the descriptors POSIX says are inherited.
 - **Stopping another program**: "stop" sent to its `signals` stream asks it to finish; removing its folder ends it. Ctrl-C does the first if `signals` exists, otherwise the second (DECISIONS). The library has to build POSIX signals on this.
@@ -248,7 +248,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 - **POSIX**: `read` and `write` use the block at the descriptor's position if there is one, else the stream. Whether a database opens as JSON text through POSIX (for an editor such as vi) is left for the POSIX discussion.
 - **Files** open as a stream, a block or a database (DECISIONS). Claude's proposals that follow from it:
   - A file's database is its *contents*. Its size, date and permissions come from `res_info`, as for every resource; that is POSIX's `stat`.
-  - A stream on a file starts at the beginning and keeps its own position. The POSIX layer uses the block with a position of its own, since `read`, `lseek` and `pread` mix on one descriptor.
+  - An open file has a position, kept by the kernel and shared by every program it was handed to (DECISIONS). A file opened again starts at the beginning. To define: the calls that read, write and move at that position, as `block_read` and `block_write` take one of their own.
   - `db_open` on a file that isn't valid JSON fails and says at which line.
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
   - On the FAT card a database is its JSON file, written whole on close or on `db_flush` (DECISIONS). To define: a flush also writes the changes other programs made to the same database, and a program that dies has its databases closed by the kernel, so its unfinished changes would be saved. It is written as a new file first and then swapped in, so that a power cut never leaves half a file (Claude's proposal; FAT can't swap in one step, so opening a database has to recover from a cut between the two).
