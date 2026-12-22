@@ -115,7 +115,9 @@ database   db_open      db_close      db_get  db_set  db_update  db_list  db_rem
 any        res_info(path)             res_wait (handles of any type)
 ```
 
-- **From one open type to another of the same resource**: a call such as `stream_db(s)`. POSIX needs it: `tcsetattr` gets an open descriptor, often inherited, and no path.
+- **From one open type to another of the same resource**: a call such as `stream_db(s)` gives the whole database of an open stream, whatever keys it has. POSIX needs it: `tcsetattr`, `setsockopt` and `ioctl` get an open descriptor, often inherited, and no path.
+- **POSIX settings calls are translations**: `tcsetattr`'s fixed structure becomes a `db_update` of the matching keys, all or nothing. Settings POSIX has no call for are reached with the `db_` calls.
+- **Standard keys per kind of device** (proposal, for the driver standard): every serial port has `speed`, `data_bits`, `parity`, `stop_bits` with the same names and meaning, and may add its own keys.
 - **Folders**: open question. Claude's pick: the database calls, plus `db_create` and `db_move` for creating and renaming resources.
 
 `db_update` sets several keys at once, all or nothing. Turning a database into JSON text and back is a library on top of these calls, not kernel work.
