@@ -157,7 +157,8 @@ A kernel crash stops the computer and shows the reason on the screen and in the 
 
 Open:
 - `/dev/keyboard`: key events as short text (DECISIONS). To define: the names of the keys, repeats while a key is held, and how Enter, Tab and Space are written.
-- What `/dev/mouse` delivers. Claude's pick: short text too, one message per change: the movement since the last one, the buttons held (`l`, `m`, `r`) and the wheel, such as `12 -3 l`. Whoever draws the pointer keeps its position.
+- `/dev/mouse`: short text, one message per change (DECISIONS).
+- What `/dev/screen` is. Claude's pick: a block with the pixels, one byte each, left to right and top to bottom, and a database with the size, the mode and the 256 palette colors. Whoever draws maps the block and writes to it.
 
 ### Communication between programs (IPC)
 
