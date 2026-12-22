@@ -61,3 +61,8 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
 - **2026-12-22, Starting a thread takes resources, not a pointer.** (Andre.) Our call hands the new thread the resources it needs, as when starting a program, and has no argument for a pointer to data. Why: it makes streams and blocks the easy way, and sharing memory a deliberate effort. Only the POSIX library's `pthread_create` accepts a pointer.
 - **2026-12-22, Every resource has a mutex.** (Andre.) `res_lock` and `res_unlock` work on any resource, by threads and by programs. Using it is optional and it doesn't guard the resource by itself: reading and writing never need it, and it works only among those who ask for it. It is mostly for blocks, since streams deliver whole messages and database edits are all-or-nothing. The kernel knows who holds it, so it can release it if the holder dies. Rejected: a lock as a fourth resource type; a stream with a single message as a lock (its users would have to both read and write it).
 - **2026-12-22, Generic mutexes can be created too.** (Andre.) For protecting something that isn't a resource. A generic mutex is a resource in the folder of the thread that creates it. It is a resource with none of the three types, only the lock every resource has, so it adds no new type.
+- **2026-12-22, The kernel owns the root of the tree.** (Andre.) `/` holds only the kernel's folders, and each storage device has its own. Why: the tree is the same with or without a card. Rejected: the SD card as the root, as in Unix. So far (more are added as the design goes):
+  - `/proc`: the processes.
+  - `/sd`: the first SD card; `/sd2` the second, and so on.
+  - `/rom`: a read-only drive in the flash, as `/sys` on Ace.
+  - `/tmp`: a RAM drive.
