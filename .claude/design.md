@@ -121,9 +121,13 @@ any        res_info(path)             res_wait (handles of any type)
 - **Names**: open question. Claude's pick: one tree with everything in it: files, devices, processes, network, system settings.
 
 `db_update` sets several keys at once, all or nothing. Turning a database into JSON text and back is a library on top of these calls, not kernel work.
-- **POSIX**: `read` and `write` use the stream if there is one, else the block at the descriptor's position. Whether a database opens as JSON text through POSIX (for an editor such as vi) is left for the POSIX discussion.
+- **POSIX**: `read` and `write` use the block at the descriptor's position if there is one, else the stream. Whether a database opens as JSON text through POSIX (for an editor such as vi) is left for the POSIX discussion.
 - **A message longer than the reader's buffer** makes the read fail with a clear error; it is never cut silently. POSIX cuts UDP packets, so the POSIX layer has to do that itself.
-- **Files** (proposal) are blocks: any byte position, any length, `block_resize` to grow. The current position that POSIX's `read` and `lseek` need is kept by the POSIX layer.
+- **Files** open as a stream, a block or a database (DECISIONS). Claude's proposals that follow from it:
+  - A file's database is its *contents*. Its size, date and permissions come from `res_info`, as for every resource; that is POSIX's `stat`.
+  - A stream on a file starts at the beginning and keeps its own position. The POSIX layer uses the block with a position of its own, since `read`, `lseek` and `pread` mix on one descriptor.
+  - `db_open` on a file that isn't valid JSON or TOML fails and says at which line.
+  - Open: who reads and writes the text (the kernel, a library in the program, or a system service), what happens when two programs change the same file, whether TOML comments survive a change, and how the format is recognized (name ending, or a look at the contents).
 
 ## Modules
 
