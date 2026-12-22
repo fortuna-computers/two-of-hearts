@@ -135,6 +135,8 @@ C, compiled to files and loaded when run (DECISIONS).
 
 ### POSIX layer
 
+All POSIX functions were checked against this design: `modules/kernel/posix.md`. It lists 14 additions the kernel needs, **still to be decided**, one at a time.
+
 A library outside the kernel (DECISIONS). What it keeps for itself, since the kernel won't: file descriptor numbers, the position in a file, `errno`. What it needs from the kernel and is still open:
 
 - **What a new program receives**: only what its parent hands over (DECISIONS). The library hands over all the descriptors POSIX says are inherited.
@@ -257,4 +259,5 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 
 | Module | Summary |
 | --- | --- |
+| [POSIX](modules/kernel/posix.md) | Every POSIX function checked against the kernel: what works, what the kernel lacks, what can't work. |
 | [Video](modules/kernel/video.md) | VGA output: pins, resistor DACs, palette, modes. |

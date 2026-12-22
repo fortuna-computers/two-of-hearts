@@ -10,4 +10,4 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 - Hardware design finished 2026-12-22 (`design.md`, `pinout.md`). Nothing built or tested.
 
 ## Next
-- Design first (Andre, 2026-12-22): discuss and document, in this order: hardware, kernel, window manager, applications. Andre says when a stage is finished; don't start the next one before. No task planning yet, bring-up included. **Now: the kernel** (`design.md` "Open design questions", 3).
+- Design first (Andre, 2026-12-22): discuss and document, in this order: hardware, kernel, window manager, applications. Andre says when a stage is finished; don't start the next one before. No task planning yet, bring-up included. **Now: the kernel** (`design.md` "Open design questions", 3): deciding the 14 additions POSIX needs (`modules/kernel/posix.md`), one at a time.

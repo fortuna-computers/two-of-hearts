@@ -1,0 +1,158 @@
+# POSIX
+
+How the POSIX functions map to the kernel's design. The library is outside the kernel (DECISIONS "The kernel does not know about POSIX").
+
+## The check (2026-12-22)
+
+All 1,243 names in the POSIX.1-2024 index of system interfaces, each compared on paper with the decisions of that day. Nothing was run; the difficult points were checked against the text of POSIX.1-2017 (manual pages).
+
+| Result | Names |
+|---|---|
+| Only calculate or handle memory of their own; the kernel isn't involved | 739 |
+| Work with what is designed | 283 |
+| Work if the kernel gets one of the additions below | 188 |
+| Work only partly, whatever is added | 26 |
+| Can't work | 7 |
+
+Each name is counted once, under its main obstacle.
+
+## Additions
+
+Claude's proposals; none is decided.
+
+### 1. Handing over what is already open
+
+The entry that starts a program names its `input`, `output` and `error` by path, so each is opened again, from the start of the file. In POSIX a program and the ones it starts share the open file and its position: in `(date; ls) > out.txt`, `ls` writes after `date`. With paths, `ls` would write over it. POSIX also hands over any number of open files, not three.
+
+Proposal: An entry can also hand over a resource the parent has open, under any name or number, and the position belongs to the open resource in the kernel, shared by whoever holds it. From the PC, paths are still enough.
+
+Functions (4): `popen` `posix_spawn` `posix_spawnp` `system`
+
+### 2. Turning into another program (`exec` without `vfork`)
+
+`exec` keeps the process number, the parent and the open files. Creating an entry always gives a new number. `env`, `nice` and the shell's `exec` do this.
+
+Proposal: Writing a new description to the process's own entry replaces its program and keeps the number. Without it the library can start a child, wait and end with its result, but the number differs.
+
+Functions (7): `execl` `execle` `execlp` `execv` `execve` `execvp` `fexecve`
+
+### 3. Interrupting a busy program
+
+A POSIX signal runs a function of the program at once, even in the middle of a calculation. `signals` is only seen when the program reads it.
+
+Proposal: The library reads `signals` in a small thread of its own, created only when a program sets a handler, and runs the handler there. That covers handlers that set a flag, and waiting calls that must return early. Stopping a calculation by jumping out of the handler (`siglongjmp`) needs one more kernel call, for a program's own threads only: make this thread run this function now. A program that sets no handler needs nothing, since ending it directly is what POSIX does by default.
+
+Functions (12): `alarm` `kill` `killpg` `pthread_cancel` `pthread_kill` `pthread_setcanceltype` `sigaction` `siglongjmp` `signal` `sigqueue` `timer_create` `timer_settime`
+
+### 4. Pausing a program (Ctrl-Z)
+
+`waitpid` and the shell's `fg` and `bg` expect that a program can be paused and continued. The kernel can only end one. The way a program ended by a signal has to reach the parent too.
+
+Proposal: A `state` key in `info` that can be set to paused or running, `paused` and `continued` as new words in the parent's `signals`, and in `ended` the reason.
+
+Functions (3): `wait` `waitid` `waitpid`
+
+### 5. Every waiting call: a time limit, and not waiting
+
+Only sending has the choice not to wait. POSIX needs it for reading, connecting, accepting and locking too, and a time limit for all of them. `poll` also asks whether a stream has room to write.
+
+Proposal: `res_wait` takes a time limit and says for each resource what to wait for: something to read, room to write, or (for databases) a change. Every call that can wait has the same option not to. `res_lock` says when the last holder died (open question under "Threads"). With no resources and a time limit, `res_wait` is also `sleep`.
+
+Functions (37): `accept` `accept4` `aio_suspend` `clock_nanosleep` `cnd_timedwait` `connect` `fcntl` `mtx_timedlock` `mtx_trylock` `nanosleep` `poll` `ppoll` `pselect` `pthread_cond_clockwait` `pthread_cond_timedwait` `pthread_mutex_clocklock` `pthread_mutex_consistent` `pthread_mutex_timedlock` `pthread_mutex_trylock` `pthread_mutexattr_getrobust` `pthread_mutexattr_setrobust` `pthread_rwlock_clockrdlock` `pthread_rwlock_clockwrlock` `pthread_rwlock_timedrdlock` `pthread_rwlock_timedwrlock` `pthread_rwlock_tryrdlock` `pthread_rwlock_trywrlock` `read` `recv` `select` `sem_clockwait` `sem_timedwait` `sem_trywait` `send` `sigtimedwait` `sleep` `thrd_sleep`
+
+### 6. Resources that outlive their creator
+
+What a program creates is in its `/proc` folder and disappears with it. POSIX queues, named semaphores, shared memory and named pipes stay, and any program finds them by name.
+
+Proposal: `/tmp` holds resources of any type, not only files. The library builds everything here on it, including locks on part of a file (a shared table) and local sockets (pairs of streams).
+
+Functions (29): `lockf` `mkfifo` `mkfifoat` `mknod` `mknodat` `mq_close` `mq_getattr` `mq_notify` `mq_open` `mq_receive` `mq_send` `mq_setattr` `mq_timedreceive` `mq_timedsend` `mq_unlink` `msgctl` `msgget` `msgrcv` `msgsnd` `sem_close` `sem_open` `sem_unlink` `semctl` `semget` `semop` `shmat` `shmctl` `shmdt` `shmget`
+
+### 7. Removing something that is open
+
+In POSIX a removed file goes on existing for those who have it open. Not defined for `db_remove`. `rmdir` must refuse a folder that isn't empty.
+
+Proposal: The name disappears at once and the contents when the last user closes it. On FAT the kernel has to delay the real removal. `db_remove` refuses a folder that isn't empty, except a process's.
+
+Functions (8): `remove` `rename` `renameat` `rmdir` `shm_unlink` `tmpfile` `unlink` `unlinkat`
+
+### 8. More information about a resource, and changing it
+
+`stat` needs a number that identifies each file (`cp`, `find` and `tar` compare it), its device, and links seen as links. `touch`, `cp -p` and `chmod +x` change the date and the marks, and `res_info` only reads. `df` needs the free space.
+
+Proposal: A folder's entry for a file is a small database: type, size, date, executable, link target, identity. Reading it is `stat`, changing keys in it is `touch` and `chmod`, creating one with a target is `symlink`. FAT keeps dates in steps of 2 seconds.
+
+Functions (15): `fstat` `fstatat` `fstatvfs` `ftok` `futimens` `lstat` `nftw` `readlink` `readlinkat` `stat` `statvfs` `symlink` `symlinkat` `utimensat` `utimes`
+
+### 9. Writing at the end of a file
+
+With `O_APPEND`, two programs writing to one log never write over each other. `block_write` takes a position, which may be out of date by then.
+
+Proposal: A special position, "at the end", worked out by the kernel in the same step.
+
+Functions (2): `open` `openat`
+
+### 10. Saving a file now
+
+`db_flush` is only for databases.
+
+Proposal: `res_flush`, for any resource, in its place, and one for the whole system (`sync`).
+
+Functions (5): `aio_fsync` `fdatasync` `fsync` `msync` `sync`
+
+### 11. The rest of the network
+
+Only TCP is designed. Missing: UDP, where each message has an address; asking for the address of a name; the addresses and options of a connection; closing only the sending side.
+
+Proposal: `/net/udp`, with the address next to each message as the sender's number is for IPC; `/net/names/example.com` as a database; a connection is a folder with `data` and `settings`, like a device; a call that says "I won't send more".
+
+Functions (17): `bind` `getaddrinfo` `getnameinfo` `getpeername` `getsockname` `getsockopt` `if_indextoname` `if_nameindex` `if_nametoindex` `listen` `recvfrom` `recvmsg` `sendmsg` `sendto` `setsockopt` `shutdown` `socket`
+
+### 12. What a terminal is
+
+Editors such as vi turn off echo and line editing, ask for the size of the window, and talk to the terminal even when `output` is a file. A program only gets plain streams.
+
+Proposal: A terminal is a standard folder: `input`, `output` and `settings` (echo, line editing, size, foreground programs). The serial port follows the same standard, and the window manager's text window creates one. To design with the window manager.
+
+Functions (20): `ctermid` `grantpt` `isatty` `posix_openpt` `ptsname` `ptsname_r` `tcdrain` `tcflow` `tcflush` `tcgetattr` `tcgetpgrp` `tcgetsid` `tcgetwinsize` `tcsendbreak` `tcsetattr` `tcsetpgrp` `tcsetwinsize` `ttyname` `ttyname_r` `unlockpt`
+
+### 13. More information about a process
+
+Parent, processor time used and priority.
+
+Proposal: Keys in `info`: `parent`, `cpu`, and `priority`, which can be changed.
+
+Functions (12): `clock` `clock_getcpuclockid` `getppid` `getpriority` `getrusage` `nice` `pthread_getcpuclockid` `pthread_getschedparam` `pthread_setschedparam` `pthread_setschedprio` `setpriority` `times`
+
+### 14. Small missing pieces
+
+Random numbers; a clock that never jumps when the time is set; asking the kernel for one more piece of memory; making memory executable (`dlopen`); choosing a thread's stack size.
+
+Proposal: `/dev/random`; an `uptime` key in `/dev/clock`; a call for each of the others.
+
+Functions (17): `aligned_alloc` `calloc` `clock_getres` `clock_gettime` `dladdr` `dlclose` `dlerror` `dlopen` `dlsym` `getentropy` `malloc` `posix_memalign` `pthread_create` `realloc` `reallocarray` `thrd_create` `timespec_get`
+
+## Only partly
+
+- **`mmap`, `mprotect`**: a file is mapped by reading it into memory and writing it back on `msync`; a chosen address (`MAP_FIXED`) and protecting single pages need an MMU.
+- **Permissions**: only "executable" and "read-only" exist on FAT; the rest is accepted and forgotten.
+- **Scheduling policies, priority ceilings, limits (`setrlimit`)**: the values that match what the platform does are accepted, others give an error.
+- **`pthread_atfork`** is accepted but never used, since `fork` doesn't exist. **`sigaltstack`** needs addition 3. **`sockatmark`**: urgent data is probably missing in the network library (not checked).
+
+Functions (26): `chmod` `fchmod` `fchmodat` `getrlimit` `mmap` `mprotect` `munmap` `posix_spawnattr_getschedpolicy` `posix_spawnattr_setschedpolicy` `pthread_atfork` `pthread_attr_getschedpolicy` `pthread_attr_setschedpolicy` `pthread_mutex_getprioceiling` `pthread_mutex_setprioceiling` `pthread_mutexattr_getprioceiling` `pthread_mutexattr_getprotocol` `pthread_mutexattr_setprioceiling` `pthread_mutexattr_setprotocol` `sched_getparam` `sched_getscheduler` `sched_setparam` `sched_setscheduler` `setrlimit` `sigaltstack` `sockatmark` `umask`
+
+## Can't work
+
+- **`fork`, `_Fork`**: need a copy of the program at the same addresses, so an MMU. `vfork` followed by `exec` covers most uses (DECISIONS); it is no longer in POSIX.
+- **`link`, `linkat`**: FAT can't give a file two names. They return an error, and most tools then copy.
+- **`posix_typed_mem_open`, `posix_typed_mem_get_info`, `posix_mem_offset`**: an optional part of POSIX that hardly any system has.
+
+## Differences that remain in the functions that work
+
+- FAT: no difference between capital and small letters in names, some characters not allowed (`: * ? " < > |` and `\`), dates in steps of 2 seconds (`make` can miss a change), files up to 4 GB. `/tmp` has none of these.
+- One user: every question about users gives the same answer, and changing to another user is an error.
+- Between `vfork` and `exec`, `getpid` in the child may give the parent's number.
+
+## Work with what is designed
+
+`_Exit` `_exit` `abort` `access` `aio_cancel` `aio_error` `aio_read` `aio_return` `aio_write` `bindtextdomain` `call_once` `catclose` `catgets` `catopen` `chdir` `chown` `clock_settime` `close` `closedir` `closelog` `cnd_broadcast` `cnd_destroy` `cnd_init` `cnd_signal` `cnd_wait` `creat` `dbm_clearerr` `dbm_close` `dbm_delete` `dbm_error` `dbm_fetch` `dbm_firstkey` `dbm_nextkey` `dbm_open` `dbm_store` `dirfd` `dprintf` `dup` `dup2` `dup3` `endgrent` `endhostent` `endnetent` `endpwent` `endutxent` `environ` `errno` `exit` `faccessat` `fchdir` `fchown` `fchownat` `fclose` `fdopen` `fdopendir` `fflush` `fgetc` `fgetpos` `fgets` `fgetwc` `fgetws` `fmtmsg` `fopen` `fpathconf` `fprintf` `fputc` `fputs` `fputwc` `fputws` `fread` `free` `freopen` `fscanf` `fseek` `fseeko` `fsetpos` `ftell` `ftello` `ftruncate` `fwprintf` `fwrite` `fwscanf` `getc` `getc_unlocked` `getchar` `getchar_unlocked` `getcwd` `getdate` `getdelim` `getegid` `geteuid` `getgid` `getgrent` `getgrgid` `getgrgid_r` `getgrnam` `getgrnam_r` `getgroups` `gethostent` `gethostid` `gethostname` `getline` `getlogin` `getlogin_r` `getnetbyaddr` `getnetbyname` `getnetent` `getpgid` `getpgrp` `getpid` `getpwent` `getpwnam` `getpwnam_r` `getpwuid` `getpwuid_r` `getresgid` `getresuid` `getsid` `getuid` `getutxent` `getutxid` `getutxline` `getwc` `getwchar` `glob` `lchown` `lio_listio` `lseek` `mkdir` `mkdirat` `mkdtemp` `mkostemp` `mkstemp` `mlock` `mlockall` `mtx_destroy` `mtx_init` `mtx_lock` `mtx_unlock` `munlock` `munlockall` `opendir` `openlog` `pathconf` `pause` `pclose` `perror` `pipe` `pipe2` `posix_close` `posix_devctl` `posix_fadvise` `posix_fallocate` `posix_getdents` `posix_madvise` `pread` `printf` `psiginfo` `psignal` `pthread_barrier_destroy` `pthread_barrier_init` `pthread_barrier_wait` `pthread_cond_broadcast` `pthread_cond_destroy` `pthread_cond_init` `pthread_cond_signal` `pthread_cond_wait` `pthread_detach` `pthread_exit` `pthread_getspecific` `pthread_join` `pthread_key_create` `pthread_key_delete` `pthread_mutex_destroy` `pthread_mutex_init` `pthread_mutex_lock` `pthread_mutex_unlock` `pthread_once` `pthread_rwlock_destroy` `pthread_rwlock_init` `pthread_rwlock_rdlock` `pthread_rwlock_unlock` `pthread_rwlock_wrlock` `pthread_self` `pthread_setcancelstate` `pthread_setspecific` `pthread_sigmask` `pthread_spin_destroy` `pthread_spin_init` `pthread_spin_lock` `pthread_spin_trylock` `pthread_spin_unlock` `pthread_testcancel` `putc` `putc_unlocked` `putchar` `putchar_unlocked` `puts` `pututxline` `putwc` `putwchar` `pwrite` `quick_exit` `raise` `readdir` `readdir_r` `readv` `realpath` `rewind` `rewinddir` `scandir` `scanf` `sched_get_priority_max` `sched_get_priority_min` `sched_rr_get_interval` `sched_yield` `seekdir` `sem_destroy` `sem_getvalue` `sem_init` `sem_post` `sem_wait` `setegid` `seteuid` `setgid` `setgrent` `sethostent` `setlogmask` `setnetent` `setpgid` `setpwent` `setregid` `setresgid` `setresuid` `setreuid` `setsid` `setuid` `setutxent` `shm_open` `sigpending` `sigprocmask` `sigsuspend` `sigwait` `sigwaitinfo` `socketpair` `stderr` `stdin` `stdout` `sysconf` `syslog` `telldir` `thrd_current` `thrd_detach` `thrd_exit` `thrd_join` `thrd_yield` `time` `timer_delete` `timer_getoverrun` `timer_gettime` `tmpnam` `truncate` `tss_create` `tss_delete` `tss_get` `tss_set` `uname` `ungetc` `ungetwc` `vdprintf` `vfprintf` `vfscanf` `vfwprintf` `vfwscanf` `vprintf` `vscanf` `vwprintf` `vwscanf` `wordexp` `wprintf` `write` `writev` `wscanf`
