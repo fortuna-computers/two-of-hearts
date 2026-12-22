@@ -151,12 +151,12 @@ A program's folder (DECISIONS), as sketched so far:
     pixels      block      another one: shared memory
 ```
 
-If it registers a name/id such as `player/1`, that becomes a link to `/proc/12` for as long as it runs (DECISIONS).
+If it registers a name/id such as `player/1`, `/proc/player/1` is a link to `/proc/12` for as long as it runs (DECISIONS).
 
 Open:
 - The format of `signals` and its list of messages.
 - The maximum size of a stream's queue, and who sets it.
-- Where the registered names live. Claude's pick: a folder of their own, such as `/names/player/1`, so that `/proc` lists each program once.
+- How a server answers a client. Claude's pick: the client creates a stream for answers in its own folder, and the server writes to it. Alternative: opening a server's stream gives each client a private two-way connection, as with Unix sockets.
 - What stops a program from registering a server's name before the server does (permissions).
 - Links are new: a name in a folder that leads to a resource elsewhere. Whether they exist only for this or for files too.
 
