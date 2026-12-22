@@ -141,9 +141,11 @@ A library outside the kernel (DECISIONS). What it keeps for itself, since the ke
 
 ### Threads
 
-A program can have several, sharing its memory and open resources (DECISIONS).
+A program can have several. They communicate through the IPC resources, streams first, and locks are resources (DECISIONS).
 
-Open: how threads avoid changing the same data at once. Claude's pick: the kernel offers one simple lock (a mutex) and a way to wait for a change (a condition variable), which is also what POSIX threads are built on.
+Open:
+- Whether threads are really kept out of each other's memory. Andre wants them to share only through blocks, if POSIX survives it. It doesn't if enforced: POSIX threads share all globals and all allocated memory, and pass each other pointers. Claude's pick: streams and blocks are the way our own programs do it, but the memory is not separated, so that POSIX threads work. Alternative: enforce it, and give up software that uses POSIX threads.
+- How a lock fits the three resource types, and what happens if its holder dies.
 
 ### Communication between programs (IPC)
 
