@@ -157,7 +157,7 @@ Open:
 - `/dev/keyboard`: key events as short text (DECISIONS). To define: the list of two-letter codes (F10 to F12 need one that fits), and repeats while a key is held.
 - `/dev/mouse`: one short text message per event (DECISIONS).
 - A device with settings is a folder with its data and its `settings` (DECISIONS).
-- What happens when two programs play sound at once. Claude's pick: the kernel mixes them, so each program opens `/dev/audio/data` as if it were alone. Alternatives: one program at a time, the second gets an error; a separate sound program that mixes.
+- `/dev/audio`: the kernel mixes what several programs play (DECISIONS). To define: the sample format and rate, and converting programs that use another.
 
 ### Communication between programs (IPC)
 
@@ -177,7 +177,7 @@ If it registers a name/id such as `player/1`, `/proc/player/1` is a link to `/pr
 Open:
 - The format of `signals` and its list of messages.
 - The maximum size of a stream's queue, and who sets it.
-- Links are new: a name in a folder that leads to a resource elsewhere. Whether they exist only for this or for files too.
+- Links (a name that leads to a resource elsewhere) exist for registered names. Open: whether files can have them too. Claude's pick: only in the kernel's own folders, such as `/proc/player/1` and `/bin`, because FAT can't store them. Alternative: small special files on the card that the kernel treats as links.
 
 ### Dumb terminal
 
