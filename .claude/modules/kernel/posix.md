@@ -18,7 +18,7 @@ Each name is counted once, under its main obstacle.
 
 ## Additions
 
-Claude's proposals, decided one at a time. **Decided: 1 to 12.**
+Claude's proposals, decided one at a time. **Decided: 1 to 13.**
 
 ### 1. Handing over what is already open
 
@@ -120,7 +120,7 @@ Functions (20): `ctermid` `grantpt` `isatty` `posix_openpt` `ptsname` `ptsname_r
 
 Parent, processor time used and priority.
 
-Proposal: `parent` and `cpu` in `info`; `priority` as a resource of its own, since it can be changed and `info` is read-only.
+Decided: `parent` and `cpu` in `info`; `priority` in `/proc/<number>/settings`. To define: the same for one thread, and what `parent` says when the parent has ended.
 
 Functions (12): `clock` `clock_getcpuclockid` `getppid` `getpriority` `getrusage` `nice` `pthread_getcpuclockid` `pthread_getschedparam` `pthread_setschedparam` `pthread_setschedprio` `setpriority` `times`
 

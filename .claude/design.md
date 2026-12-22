@@ -186,7 +186,8 @@ A program's folder (DECISIONS), as sketched so far:
 
 ```
 /proc/12/
-    info        database   name, state, memory used (read-only)
+    info        database   name, state, memory, parent, processor time (read-only)
+    settings    database   priority
     pause       empty      present while the program is paused; creating it pauses, removing it continues
     signals     stream     "stop", "child ended": same format for all programs; only if the program creates it
     windows     database   an example of a resource the program created
