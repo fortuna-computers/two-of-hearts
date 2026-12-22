@@ -141,10 +141,10 @@ A library outside the kernel (DECISIONS). What it keeps for itself, since the ke
 
 ### Threads
 
-A program can have several. They communicate through the IPC resources, streams first, and locks are resources (DECISIONS).
+A program can have several. They communicate through the IPC resources, streams first. Every resource has a mutex, and generic ones can be created (DECISIONS).
 
 Open:
-- How a lock fits the three resource types. Claude's pick: a small fourth type (take, release), because the kernel then knows who holds it and can release it if the holder dies. Alternative: a stream with a single message in it (reading takes the lock, writing the message back releases it), which needs nothing new.
+- What the next holder is told when a lock was released because its holder died: the data it protects may be half changed.
 
 ### Communication between programs (IPC)
 
@@ -178,13 +178,13 @@ A resource is any mix of stream, block and database (DECISIONS). Claude's propos
 stream     stream_open  stream_close  stream_read  stream_write
 block      block_open   block_close   block_read(pos)  block_write(pos)  block_size  block_resize  block_map
 database   db_open      db_close      db_get  db_set  db_update  db_list  db_remove  db_create  db_rename  db_move
-any        res_info(path)             res_wait (handles of any type)
+any        res_info(path)             res_wait (handles of any type)  res_lock  res_unlock
 ```
 
 - **From one open type to another of the same resource**: a call such as `stream_db(s)` gives the whole database of an open stream, whatever keys it has. POSIX needs it: `tcsetattr`, `setsockopt` and `ioctl` get an open descriptor, often inherited, and no path.
 - **POSIX settings calls are translations**: `tcsetattr`'s fixed structure becomes a `db_update` of the matching keys, all or nothing. Settings POSIX has no call for are reached with the `db_` calls.
 - **Folders** are databases (DECISIONS). `db_create` makes a new name in one (DECISIONS). It must be able to fail if the name exists, in one step, for POSIX's `O_EXCL`. `db_rename(db, old, new)` renames a key (DECISIONS); POSIX's `rename` needs it to replace an existing name in the same step. `db_move` moves a whole pair to another database (DECISIONS). Open: a move between two storage devices, which needs a copy (POSIX's `rename` fails there and lets the program copy). In JSON a resource shows as a short description of it (its types and size), not its contents. POSIX promises that a rename or move is one step; FAT can't fully guarantee it in a power cut.
-- **Names**: files, devices and running programs share one tree (DECISIONS). Later (Andre): how it is organized, and whether network, settings and windows are in it too.
+- **Names**: files, devices and running programs share one tree (DECISIONS). Later (Andre): how it is organized, and whether network, settings and windows are in it too. First question: whether `/` is the SD card with the kernel's folders added (as in Unix), or belongs to the kernel, with each storage device in a folder such as `/sd` (Claude's pick: it works the same without a card; links such as `/bin` to `/sd/bin` give POSIX the paths it expects).
 
 `db_update` sets several keys at once, all or nothing. Turning a database into JSON text and back is a library on top of these calls, not kernel work.
 - **POSIX**: `read` and `write` use the block at the descriptor's position if there is one, else the stream. Whether a database opens as JSON text through POSIX (for an editor such as vi) is left for the POSIX discussion.
