@@ -166,6 +166,10 @@ Open:
 - The maximum size of a stream's queue, and who sets it.
 - Links are new: a name in a folder that leads to a resource elsewhere. Whether they exist only for this or for files too.
 
+### PC link
+
+Open: what the PC can do over the Type-C cable. Claude's pick: everything in the tree, with the same calls programs use (open, read, write, list, change a key), so files, settings, processes, the screen and the keyboard are all reached the same way. Alternative: a command for each thing (send a file, take a screenshot, press a key).
+
 ### Resources: notes for the discussion
 
 A resource is any mix of stream, block and database (DECISIONS). Claude's proposals, not agreed yet:
@@ -193,7 +197,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
   - A stream on a file starts at the beginning and keeps its own position. The POSIX layer uses the block with a position of its own, since `read`, `lseek` and `pread` mix on one descriptor.
   - `db_open` on a file that isn't valid JSON or TOML fails and says at which line.
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
-  - Open: what a database is on the card. Claude's pick: the internal format, where one change writes only a small part, shown as text when opened as text; a PC reading the card directly then needs a tool. Alternative: JSON text, readable anywhere, but written whole at every change (no problem for small ones such as settings).
+  - Databases are stored in the internal format (DECISIONS). Open: the format itself, and that a power cut during a change never damages it.
   - Open: transactions (Andre: maybe). `db_update` already changes several keys of one database all-or-nothing; transactions would allow several calls, with reads in between.
   - Open: whether TOML comments survive a change, and how the format is recognized (name ending, or a look at the contents).
 
