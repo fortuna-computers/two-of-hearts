@@ -31,7 +31,7 @@ From Waveshare's documentation and schematic (https://files.waveshare.com/wiki/E
 
 In interview order; each answer becomes an entry in `DECISIONS.md`.
 
-1. Video output: VGA from the P4's pins (DECISIONS). Open: bits per color, limited by the 17 free GPIOs.
+1. Video output: VGA from the P4's pins, 12-bit color (DECISIONS). Open: Andre's shared discussion of 2026-12-22 is still to be read (claude.ai blocks automated reading; he pastes it).
 2. Code base: start from Ace's code, or a new kernel that ports its programs.
 3. Kernel design: what "better" means (process isolation, processes and `fork`, system call interface), and where the POSIX layer sits.
 4. The USB link to the PC: which port, which protocol, what it exposes (screen, input, files, processes, logs, flashing).
