@@ -154,7 +154,8 @@ A program's folder (DECISIONS), as sketched so far:
 Open:
 - The format of `signals` and its list of messages.
 - The maximum size of a stream's queue, and who sets it.
-- How a program finds another one, since folders are numbered (`/programs/12`). Claude's pick: a program can register a fixed name, such as `/services/player`, that leads to its folder. Alternative: searching the `info` of every program for its name.
+- How name and id (DECISIONS) appear in the tree. Claude's pick: `/programs/player/12/`, so that listing `/programs/player` gives every running copy, and a client finds a server by its name alone. The id stays unique in the whole system, as POSIX needs.
+- What stops a program from taking a server's name, such as the window manager's.
 
 ### Resources: notes for the discussion
 
