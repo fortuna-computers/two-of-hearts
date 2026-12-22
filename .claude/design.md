@@ -151,7 +151,12 @@ Open:
 
 ### Crashes
 
-Open: what happens when a program crashes or the kernel itself does. Claude's pick for the kernel: print the reason in the log and on the screen, save it for the next start, and stop there until a key or a reset, instead of restarting by itself.
+A kernel crash stops the computer and shows the reason on the screen and in the log until a reset (DECISIONS). With memory protection, a program that crashes ends alone. Open: what the user and its parent are told then.
+
+### Devices
+
+Open:
+- What `/dev/keyboard` delivers. Claude's pick: key events (which key, pressed or released, and its character in the current layout), which games and shortcuts need. Whatever shows text (the console or the window manager) turns them into plain characters for a program's `input`. Alternative: characters only.
 
 ### Communication between programs (IPC)
 
