@@ -14,7 +14,7 @@ Header pins read from Waveshare's schematic (2026-12-22); functions are the curr
 | 11 | GPIO5 | VGA HSYNC | | 12 | GPIO4 | VGA VSYNC |
 | 13 | GPIO20 | VGA R3 | | 14 | GND | |
 | 15 | GPIO21 | VGA R2 | | 16 | GPIO22 | VGA R1 |
-| 17 | 3V3 | | | 18 | GPIO24 | free |
+| 17 | 3V3 | | | 18 | GPIO24 | Terminal mode switch |
 | 19 | GPIO25 | free | | 20 | GND | |
 | 21 | GPIO26 | VGA G2 | | 22 | GPIO27 | VGA G1 |
 | 23 | GPIO32 | VGA B3 | | 24 | GPIO33 | VGA B2 |

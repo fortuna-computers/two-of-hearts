@@ -24,7 +24,7 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
 - **Network**: 100 Mbit Ethernet (IP101).
 - **Clock**: 32.768 kHz crystal (GPIO 0/1) and a header for a rechargeable RTC battery.
 - **I2C**: GPIO 7 (SDA) and 8 (SCL), shared by the codec and the DSI and CSI connectors.
-- **Free GPIOs**: the header has 28, but 10 already have a job: 0/1 (32 kHz crystal), 6 and 54 (C6), 7/8 (I2C), 37/38 (UART0), 45 (microSD power switch), 53 (amplifier). Left: 18, of which VGA takes 14 (`modules/kernel/video.md`). **Left after VGA: 46 and 36 (the dumb terminal), 24 and 25.** GPIO 36 is a strapping pin with a pull-up, read only when BOOT is held at reset (it must be high for download mode).
+- **Free GPIOs**: the header has 28, but 10 already have a job: 0/1 (32 kHz crystal), 6 and 54 (C6), 7/8 (I2C), 37/38 (UART0), 45 (microSD power switch), 53 (amplifier). Left: 18, of which VGA takes 14 (`modules/kernel/video.md`). **Left after VGA: 46 and 36 (the dumb terminal), 24 (its mode switch) and 25 (free).** GPIO 36 is a strapping pin with a pull-up, read only when BOOT is held at reset (it must be high for download mode).
 - **GPIO 39-48 run on VDD_IO_5** (datasheet), which the board feeds from the chip's LDO channel 4, the same supply as the microSD card. The firmware must turn LDO 4 on at 3.3 V before video starts and leave it there, so the card never uses the 1.8 V UHS modes.
 - **Clock and memory**: chip revision 3 and later runs at 400 MHz, earlier ones at 360 (IDF 6.1); ours is not known yet. The L2 cache takes 128, 256 or 512 KB out of the 768 KB.
 - **Parallel RGB (LCD peripheral)**: signals go to any GPIO through the matrix; the bus is 8, 16 or 24 bits wide, but unused data lines, PCLK and DE can stay unconnected (-1). With `no_fb`, the `on_bounce_empty` callback fills each bounce buffer, which is where an 8-bit framebuffer can go through a palette (CPU cost not measured).
@@ -37,7 +37,8 @@ The full pinout is in `pinout.md`; this is what lies outside video (`modules/ker
 | Use | GPIO | Notes |
 |---|---|---|
 | PC link, console | 37 (TX), 38 (RX) | UART0 through the Type-C port's CH343P; no flow control lines |
-| Free | 24, 25 | the chip starts with them as USB Serial/JTAG (pull-up on 25): the firmware must turn that off first |
+| Terminal mode switch | 24 | to ground, internal pull-up; read at start. The chip starts with 24/25 as USB Serial/JTAG: the firmware must turn that off first |
+| Free | 25 | has the USB pull-up at start, see 24 |
 | Dumb terminal | 46 (RX), 36 (TX) | the only pins sure to be free |
 | Spare | 6 | also goes to the C6's IO2 (R52): check that its firmware leaves it alone |
 | I2C bus | 7 (SDA), 8 (SCL) | codec, monitor (through a level shifter), expansion devices |
@@ -91,7 +92,7 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 6. Graphics architecture: who draws, now that no separate card does; the palette policy.
 7. Dumb terminal: RX/TX pins (DECISIONS). It is both a program and a boot mode (DECISIONS). Claude's proposal: the boot mode starts that same program and nothing else, so the terminal is written once.
 
-A physical switch on the board chooses the mode, read at start (DECISIONS). Open: its pin. Claude's pick: GPIO 24 (P1 pin 18) to ground (pin 20, right next to it), with the chip's internal pull-up, so no other part is needed. That leaves GPIO 25 free.
+A physical switch on the board, on GPIO 24, chooses the mode, read at start (DECISIONS): open is the normal system, closed to ground is the terminal, so the board also works with no switch.
 8. The rest of the hardware: built on perfboard (DECISIONS); powered by the Type-C port (DECISIONS); connectors in "Connections". Open: how the C6's firmware is updated (by the P4, or through its pins on P2), a case or not.
 
 ### For the kernel stage: chip features to support
@@ -147,6 +148,10 @@ A program can have several. They communicate through the IPC resources, streams 
 
 Open:
 - What the next holder is told when a lock was released because its holder died: the data it protects may be half changed.
+
+### Crashes
+
+Open: what happens when a program crashes or the kernel itself does. Claude's pick for the kernel: print the reason in the log and on the screen, save it for the next start, and stop there until a key or a reset, instead of restarting by itself.
 
 ### Communication between programs (IPC)
 
