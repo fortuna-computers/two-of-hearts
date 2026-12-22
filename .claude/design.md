@@ -180,7 +180,7 @@ A resource is any mix of stream, block and database (DECISIONS). Claude's propos
 ```
 stream     stream_open  stream_close  stream_read  stream_write
 block      block_open   block_close   block_read(pos)  block_write(pos)  block_size  block_resize  block_map
-database   db_open      db_close      db_get  db_set  db_update  db_list  db_remove  db_create  db_rename  db_move
+database   db_open      db_close      db_get  db_set  db_update  db_list  db_remove  db_create  db_rename  db_move  db_flush
 any        res_info(path)             res_wait (handles of any type)  res_lock  res_unlock
 ```
 
@@ -197,7 +197,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
   - A stream on a file starts at the beginning and keeps its own position. The POSIX layer uses the block with a position of its own, since `read`, `lseek` and `pread` mix on one descriptor.
   - `db_open` on a file that isn't valid JSON or TOML fails and says at which line.
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
-  - On the FAT card a database is its JSON file, written whole at each save: a second after the last change, on close, or when a program asks (DECISIONS). Changes that never pause must still be saved every few seconds. It is written as a new file first and then swapped in, so that a power cut never leaves half a file (Claude's proposal; FAT can't swap in one step, so opening a database has to recover from a cut between the two).
+  - On the FAT card a database is its JSON file, written whole on close or on `db_flush` (DECISIONS). To define: a flush also writes the changes other programs made to the same database, and a program that dies has its databases closed by the kernel, so its unfinished changes would be saved. It is written as a new file first and then swapped in, so that a power cut never leaves half a file (Claude's proposal; FAT can't swap in one step, so opening a database has to recover from a cut between the two).
   - Open: transactions (Andre: maybe). `db_update` already changes several keys of one database all-or-nothing; transactions would allow several calls, with reads in between.
   - Open: whether TOML comments survive a change, and how the format is recognized (name ending, or a look at the contents).
 
