@@ -29,6 +29,22 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
 - **Parallel RGB (LCD peripheral)**: signals go to any GPIO through the matrix; the bus is 8, 16 or 24 bits wide, but unused data lines, PCLK and DE can stay unconnected (-1). With `no_fb`, the `on_bounce_empty` callback fills each bounce buffer, which is where an 8-bit framebuffer can go through a palette (CPU cost not measured).
 - **Buttons**: BOOT (GPIO 35, shared with Ethernet TXD1), RESET.
 
+## Connections
+
+Outside video (`modules/kernel/video.md`). The pin assignment is Claude's proposal, not agreed or tried.
+
+| Use | GPIO | Notes |
+|---|---|---|
+| PC link | 24 (D-), 25 (D+) | native USB; leave the connector's 5 V unconnected |
+| Stereo DAC (reserved) | 46 (BCK), 36 (LRCK), 6 (DIN) | 6 also goes to the C6's IO2 (R52): check that its firmware leaves it alone |
+| Dumb terminal | 0, 1 (RX/TX) | needs an I2C clock chip instead of the 32 kHz crystal; remove R32 and R36 to take the crystal off the pins |
+| Clock chip, external I2C | 7 (SDA), 8 (SCL) | shared with the codec |
+
+- **Hub.** The header has no pins of the USB-A port. A full-speed host on GPIO 26/27 would take two VGA pins. Proposal: a short cable from the USB-A port to the hub board.
+- **Slow devices behind a hub.** Espressif's USB host has no transaction translator, so full- and low-speed devices (keyboards, mice) fail behind a high-speed hub unless the host is installed with `fsls_only`, which makes the whole port full speed (12 Mbit/s).
+- **Ethernet and the BOOT button share GPIO 35** (TXD1). With Ethernet running, BOOT can't be a runtime button as it was for Ace's kshell.
+- **Clock battery.** The board's connector charges its battery from 3.3 V through a diode (D2) with no resistor: rechargeable cells only, never a CR2032.
+
 ## Architecture
 
 ```
@@ -47,10 +63,10 @@ In interview order; each answer becomes an entry in `DECISIONS.md`.
 2. Code base: settled (DECISIONS "New kernel, in layers").
 3. **In a separate discussion (Andre, 2026-12-22).** The kernel's interfaces, one at a time: what a resource is (names, operations, control); the driver standard; processes and isolation; what the POSIX layer covers.
 4. The USB link to the PC: which port, which protocol, what it exposes (screen, input, files, processes, logs, flashing).
-5. Input: BLE only, or USB keyboard and mouse as well.
+5. Input: BLE and USB, wired devices through a hub (DECISIONS). Open: how the hub connects.
 6. Graphics architecture: who draws, now that no separate card does; the palette policy.
-7. Dumb terminal: which UART pins and voltage, USB serial adapters (FTDI), a program or a boot mode.
-8. The rest of the board: headphones, RTC, I2C, wiring.
+7. Dumb terminal: RX/TX pins (DECISIONS). Open: which pins, a program or a boot mode.
+8. The rest of the board: clock chip and battery ("Connections").
 
 ### Proposal for that discussion: what a resource is
 

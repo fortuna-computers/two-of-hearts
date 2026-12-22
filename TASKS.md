@@ -20,6 +20,7 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 2.2 VGA picture at 800x600: RGB332 first, then the 12-bit palette; measure the CPU cost and the framebuffer in SRAM against PSRAM (`.claude/modules/kernel/video.md`). | | | |
 | 2.3 microSD at 3.3 V together with video (shared supply, LDO 4). | | | |
 | 2.4 ESP32-C6: Wi-Fi, and a Bluetooth LE keyboard and mouse. | | | |
-| 2.5 USB: the native port (GPIO 24/25) to the PC, and a keyboard, a mouse and an FTDI adapter on the USB-A port. | | | |
+| 2.5 USB: the native port (GPIO 24/25) to the PC, and a keyboard and a mouse through a hub on the USB-A port (`fsls_only`). | | | |
 | 2.6 Sound through the ES8311 and the speaker. | | | |
-| 2.7 Dumb terminal pins: UART on GPIO 46 (RX) and 36 (TX). | | | |
+| 2.7 Dumb terminal pins (`.claude/design.md` "Connections"), after the clock chip is chosen. | | | |
+| 2.8 Ethernet (IP101). Its driver is outside IDF 6: a new dependency to approve. | | | |
