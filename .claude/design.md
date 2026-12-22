@@ -170,6 +170,8 @@ Open:
 
 The PC reaches the whole tree over the Type-C cable, with the calls programs use (DECISIONS).
 
+It must never need a special command (DECISIONS). Not possible through resources yet, to design: starting a program, restarting the board.
+
 Open: how the link shares the cable with the kernel's log and the console. Claude's pick: the cable carries plain text by default, readable in any serial terminal, and our PC tool sends its requests in marked packets in between, which the board answers the same way. Alternative: packets only, so nothing is readable without the tool.
 
 ### Resources: notes for the discussion
