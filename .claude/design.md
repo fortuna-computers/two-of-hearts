@@ -89,7 +89,7 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 3. The kernel: finished (Andre, 2026-12-22). Small details are marked "To define" below and in `modules/kernel/posix.md`.
 4. The USB link to the PC: the Type-C port (DECISIONS). It exposes the whole tree ("PC link" below). Open: the packet format.
 5. Input: BLE and USB, wired devices through an external hub (DECISIONS).
-6. **Current stage.** The window manager: how windows are arranged; who draws (now that no separate card does); the palette policy; text windows (the terminal folder is decided).
+6. **Current stage.** The window manager: how windows are arranged; how programs use the WM's fonts; the palette policy; text windows (the terminal folder is decided). Notes in "Window manager" below.
 7. Dumb terminal: settled ("Dumb terminal" below).
 8. The rest of the hardware: built on perfboard (DECISIONS); powered by the Type-C port (DECISIONS); connectors in "Connections". Open: how the C6's firmware is updated (by the P4, or through its pins on P2), a case or not.
 
@@ -226,6 +226,14 @@ Pipes are streams the shell creates in its own folder (DECISIONS). To define:
 The board is restarted by writing "restart" to `/dev/power` (DECISIONS).
 
 The log is plain text on the cable and the link's data goes in packets between it (DECISIONS). Open: the packet format, and how a damaged packet is noticed and sent again.
+
+### Window manager
+
+Split between the kernel and an application, which also manages the fonts (DECISIONS "Windows are split between the kernel and the WM", "The WM manages the TrueType fonts"). Claude's proposals, not agreed yet (Andre: later):
+
+- **Fonts**: the WM draws each letter once into a shared block (a glyph cache); programs copy the letters from it into their own framebuffers and ask only for the missing ones. A program running without the WM brings its own font.
+- **Input**: the kernel delivers keys and clicks to the right window; the WM chooses the focus and gets the clicks on title bars and its own shortcuts.
+- **Mouse pointer**: drawn by the kernel, so it stays smooth when the WM is busy.
 
 ### Resources: notes for the discussion
 
