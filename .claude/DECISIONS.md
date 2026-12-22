@@ -41,3 +41,4 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
 - **2026-12-22, Drivers are built in; platform code is kept apart.** (Andre.) All drivers are compiled into the kernel, none loaded from files. Everything specific to a platform (the drivers' source, the platform interface) sits in its own folder, so that a port means writing one new folder and touching nothing else.
 - **2026-12-22, Programs are C, compiled and loaded from files.** (Andre.) As on Ace: compiled on the PC at first, loaded when run from the SD card or from the files built into the system.
 - **2026-12-22, Major goal: a self-hosted C compiler.** (Andre.) Eventually a C compiler runs on the board, under this OS. The program format, the C library, the headers and the POSIX layer are designed with it in mind.
+- **2026-12-22, What the board's compiler builds.** (Andre.) First programs; eventually itself too. Building the kernel on the board is not a goal.

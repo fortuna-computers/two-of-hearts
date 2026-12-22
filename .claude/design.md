@@ -124,7 +124,8 @@ platform/pc/         the same for the emulated version
 
 C, compiled to files and loaded when run (DECISIONS).
 
-- **The compiler on the board** (major goal): open is what it must build (programs, or the kernel too), and which compiler. It has to produce 32-bit RISC-V code, and few small compilers do; to be researched.
+- **The compiler on the board** (major goal): it builds programs, later itself, never the kernel (DECISIONS). Open: which compiler. It has to produce 32-bit RISC-V code, and few small compilers do; to be researched.
+- **Starting a program from another**: open question. Claude's pick: one call that starts a new program (POSIX's `posix_spawn`), as on Ace, and no `fork`, which needs each program to have its own view of memory (an MMU per process).
 
 ### Resources: notes for the discussion
 
