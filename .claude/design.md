@@ -31,7 +31,7 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
 
 ## Connections
 
-Outside video (`modules/kernel/video.md`). The pin assignment is Claude's proposal, not agreed or tried.
+Outside video (`modules/kernel/video.md`). Nothing tried yet.
 
 | Use | GPIO | Notes |
 |---|---|---|
@@ -40,7 +40,7 @@ Outside video (`modules/kernel/video.md`). The pin assignment is Claude's propos
 | Spare | 6 | also goes to the C6's IO2 (R52): check that its firmware leaves it alone |
 | External I2C | 7 (SDA), 8 (SCL) | shared with the codec |
 
-- **Stereo sound.** An I2S DAC needs three pins and the terminal two, but only three are left at best. Proposal (Andre is leaning towards it, 2026-12-22): the terminal gets the pins, and stereo headphones come later from a USB sound adapter on the hub. The other way round: stereo on 46, 36 and 6, and the terminal through a USB serial adapter.
+- **Headphones** are left out for now (DECISIONS "Sound is the board's speaker only"). No pins are left for a stereo DAC; a USB sound adapter on the hub is the way back.
 - **Bluetooth audio.** Not through the C6: no classic Bluetooth (A2DP), and IDF 6.1 gives it neither LE isochronous channels nor LE Audio (`soc_caps.h`; only the H4 and S31 have them). Way out: a USB Bluetooth audio transmitter on the hub, the kind the computer sees as a USB sound card and that pairs by itself. Same driver as a USB sound adapter (USB audio class).
 - **Slow devices behind a hub.** Espressif's USB host has no transaction translator, so full- and low-speed devices (keyboards, mice) fail behind a high-speed hub unless the host is installed with `fsls_only`, which makes the whole port full speed (12 Mbit/s).
 - **Ethernet and the BOOT button share GPIO 35** (TXD1). With Ethernet running, BOOT can't be a runtime button as it was for Ace's kshell.
@@ -66,8 +66,8 @@ In interview order; each answer becomes an entry in `DECISIONS.md`.
 4. The USB link to the PC: which port, which protocol, what it exposes (screen, input, files, processes, logs, flashing).
 5. Input: BLE and USB, wired devices through an external hub (DECISIONS).
 6. Graphics architecture: who draws, now that no separate card does; the palette policy.
-7. Dumb terminal: RX/TX pins (DECISIONS). Open: which pins, a program or a boot mode.
-8. The rest of the board: the last free pins, terminal or stereo sound ("Connections").
+7. Dumb terminal: RX/TX pins (DECISIONS). Open: a program or a boot mode.
+8. The rest of the board: settled ("Connections").
 
 ### Proposal for that discussion: what a resource is
 
