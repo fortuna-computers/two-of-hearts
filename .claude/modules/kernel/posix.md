@@ -18,7 +18,7 @@ Each name is counted once, under its main obstacle.
 
 ## Additions
 
-Claude's proposals, decided one at a time. **Decided: 1 to 8.**
+Claude's proposals, decided one at a time. **Decided: 1 to 9.**
 
 ### 1. Handing over what is already open
 
@@ -88,7 +88,7 @@ Functions (15): `fstat` `fstatat` `fstatvfs` `ftok` `futimens` `lstat` `nftw` `r
 
 With `O_APPEND`, two programs writing to one log never write over each other. `block_write` takes a position, which may be out of date by then.
 
-Proposal: A special position, "at the end", worked out by the kernel in the same step.
+Decided: a special position, "at the end", worked out by the kernel in the same step. To define: how a file handed to a new program (`>>`) keeps writing at the end.
 
 Functions (2): `open` `openat`
 
