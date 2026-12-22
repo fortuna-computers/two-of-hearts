@@ -31,7 +31,7 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
 
 ## Connections
 
-Outside video (`modules/kernel/video.md`). Nothing tried yet.
+The full pinout is in `pinout.md`; this is what lies outside video (`modules/kernel/video.md`). Nothing tried yet.
 
 | Use | GPIO | Notes |
 |---|---|---|

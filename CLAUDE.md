@@ -23,6 +23,7 @@ Project-specific notes on the agreement:
 - `TASKS.md` (repo root): the roadmap, open tasks only; `.claude/TASKS_DONE.md` the done ones, by section. Never renumber tasks.
 - `.claude/STATUS.md`: what's done and what's next. Read it at session start.
 - `.claude/design.md`: goals, hardware facts, overall design and the module index.
+- `.claude/pinout.md`: every header pin and what uses it.
 - `.claude/DECISIONS.md`: settled cross-cutting decisions (what and why, bold title). A module's own go in the `## Decisions` section of its module file. Check before reopening a topic.
 - `.claude/modules/kernel/*.md`, `.claude/modules/apps/*.md`: one file per module: details, Code map, decisions, open design questions.
 - `.claude/OPEN_QUESTIONS.md`: provisional choices made in code/tests.
