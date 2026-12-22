@@ -158,7 +158,7 @@ A kernel crash stops the computer and shows the reason on the screen and in the 
 Open:
 - `/dev/keyboard`: key events as short text (DECISIONS). To define: the list of two-letter codes (F10 to F12 need one that fits), and repeats while a key is held.
 - `/dev/mouse`: one short text message per event (DECISIONS).
-- What `/dev/screen` is. Claude's pick: a block with the pixels, one byte each, left to right and top to bottom, and a database with the size, the mode and the 256 palette colors. Whoever draws maps the block and writes to it.
+- Where a device's settings are, now that they are a separate resource. Claude's pick: a device with settings is a folder, such as `/dev/serial/data` (stream) and `/dev/serial/settings` (database); the screen has `/dev/screen/pixels` (block, one byte per pixel, left to right and top to bottom) and `/dev/screen/settings` (size, mode, the 256 palette colors).
 
 ### Communication between programs (IPC)
 
@@ -205,7 +205,7 @@ The log is plain text on the cable and the link's data goes in packets between i
 
 ### Resources: notes for the discussion
 
-A resource is any mix of stream, block and database (DECISIONS). Claude's proposals, not agreed yet:
+A resource's types (stream, block, database) are ways to see the same data (DECISIONS). Claude's proposals, not agreed yet:
 
 - **It says what it is.** Each resource declares which of the three it has, and anyone can ask. An operation on a type it lacks fails with one clear error.
 - **Draft of the calls** (names provisional). Each type has its own open, close and handle type (DECISIONS), so the C compiler catches a stream call on a block:
@@ -217,7 +217,7 @@ database   db_open      db_close      db_get  db_set  db_update  db_list  db_rem
 any        res_info(path)             res_wait (handles of any type)  res_lock  res_unlock
 ```
 
-- **From one open type to another of the same resource**: a call such as `stream_db(s)` gives the whole database of an open stream, whatever keys it has. POSIX needs it: `tcsetattr`, `setsockopt` and `ioctl` get an open descriptor, often inherited, and no path.
+- **From an open stream to its settings**: they are separate resources (DECISIONS), but POSIX's `tcsetattr`, `setsockopt` and `ioctl` get an open descriptor and no path. The library remembers the path of each descriptor, including those a program was started with, and finds the settings from it.
 - **POSIX settings calls are translations**: `tcsetattr`'s fixed structure becomes a `db_update` of the matching keys, all or nothing. Settings POSIX has no call for are reached with the `db_` calls.
 - **Folders** are databases (DECISIONS). `db_create` makes a new name in one (DECISIONS). It must be able to fail if the name exists, in one step, for POSIX's `O_EXCL`. `db_rename(db, old, new)` renames a key (DECISIONS); POSIX's `rename` needs it to replace an existing name in the same step. `db_move` moves a whole pair to another database (DECISIONS). Open: a move between two storage devices, which needs a copy (POSIX's `rename` fails there and lets the program copy). In JSON a resource shows as a short description of it (its types and size), not its contents. POSIX promises that a rename or move is one step; FAT can't fully guarantee it in a power cut.
 - **Names**: files, devices and running programs share one tree (DECISIONS). Later (Andre): how it is organized, and whether network, settings and windows are in it too. Decided so far: the kernel owns `/`, with `/proc`, `/sd`, `/rom`, `/tmp`, `/dev`, `/settings` and `/net` (DECISIONS). Links such as `/bin` can give POSIX software the paths it expects. To look at later: flash encryption.
