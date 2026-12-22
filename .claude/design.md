@@ -153,7 +153,11 @@ A kernel crash stops the computer and shows the reason on the screen and in the 
 
 ### Kernel monitor
 
-A tiny shell inside the kernel, opened with BOOT (DECISIONS). Open: where it appears. Claude's pick: on the screen with the keyboard, and as text on the Type-C cable, at the same time; the kernel can already write text on the screen for the crash message.
+A tiny shell inside the kernel, opened with BOOT, on the screen and the Type-C cable at once (DECISIONS). The kernel's text drawing serves it, the crash message and the start of the system.
+
+### Log
+
+Open: where the log can be read besides the Type-C cable. Claude's pick: `/dev/log`, a stream with the most recent messages kept in memory (such as the last 64 KB), then the new ones as they come; programs can write to it too. Alternative: a file on the SD card, which survives a restart but wears the card and slows the kernel.
 
 ### Devices
 
