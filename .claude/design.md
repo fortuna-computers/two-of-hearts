@@ -192,7 +192,6 @@ A program's folder (DECISIONS), as sketched so far:
 If it registers a name/id such as `player/1`, `/proc/player/1` is a link to `/proc/12` for as long as it runs (DECISIONS).
 
 Open:
-- The format of `signals`. Claude's pick: short text, as on the keyboard and the mouse: `stop` (please finish) and `ended 14 0` (the program 14, which you started, finished with result 0). More words are added when needed.
 - The maximum size of a stream's queue, and who sets it.
 - Links (a name that leads to a resource elsewhere) exist in the kernel's folders and on the card; there, FAT's "hidden" mark is a link and "system" an executable (DECISIONS). Some computers leave hidden files of their own on a card (macOS does): a hidden file whose content isn't a path has to be treated as an ordinary file.
 
