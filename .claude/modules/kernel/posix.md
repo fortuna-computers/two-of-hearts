@@ -18,7 +18,7 @@ Each name is counted once, under its main obstacle.
 
 ## Additions
 
-Claude's proposals, decided one at a time. **Decided: 1 to 5.**
+Claude's proposals, decided one at a time. **Decided: 1 to 6.**
 
 ### 1. Handing over what is already open
 
@@ -64,7 +64,7 @@ Functions (37): `accept` `accept4` `aio_suspend` `clock_nanosleep` `cnd_timedwai
 
 What a program creates is in its `/proc` folder and disappears with it. POSIX queues, named semaphores, shared memory and named pipes stay, and any program finds them by name.
 
-Proposal: `/tmp` holds resources of any type, not only files. The library builds everything here on it, including locks on part of a file (a shared table) and local sockets (pairs of streams).
+Decided: `/tmp` holds resources of any type, not only files. The library builds everything here on it, including locks on part of a file (a shared table) and local sockets (pairs of streams).
 
 Functions (29): `lockf` `mkfifo` `mkfifoat` `mknod` `mknodat` `mq_close` `mq_getattr` `mq_notify` `mq_open` `mq_receive` `mq_send` `mq_setattr` `mq_timedreceive` `mq_timedsend` `mq_unlink` `msgctl` `msgget` `msgrcv` `msgsnd` `sem_close` `sem_open` `sem_unlink` `semctl` `semget` `semop` `shmat` `shmctl` `shmdt` `shmget`
 
