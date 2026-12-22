@@ -109,7 +109,9 @@ The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a
 
 ### Drivers
 
-- Open question: what a driver provides. Claude's pick: each kind of device (serial, sound, screen, ...) has a small interface that its drivers fill in, and common kernel code turns it into a resource (buffers, waiting, checking settings). Alternative: every driver implements the resource calls itself.
+- A driver fills in the small interface of its kind of device; common kernel code turns it into a resource (DECISIONS "Small drivers").
+- Still to be written: the kinds, and each one's interface and standard settings.
+- Open question: whether drivers are all built into the kernel or can also be loaded from files.
 
 ### Resources: notes for the discussion
 
