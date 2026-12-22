@@ -111,7 +111,13 @@ The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a
 
 - A driver fills in the small interface of its kind of device; common kernel code turns it into a resource (DECISIONS "Small drivers").
 - Still to be written: the kinds, and each one's interface and standard settings.
-- Open question: whether drivers are all built into the kernel or can also be loaded from files.
+- Built in, with all platform code in a folder per platform (DECISIONS). Folder names are Claude's proposal:
+
+```
+kernel/              portable: resources, common device parts, processes
+platform/esp32p4/    drivers and platform interface for the Nano
+platform/pc/         the same for the emulated version
+```
 
 ### Resources: notes for the discussion
 
