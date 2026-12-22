@@ -4,8 +4,15 @@
 
 ## Modes
 
-- GUI: 800x600 at 60 Hz (40 MHz pixel clock), 8 bits per pixel, one framebuffer.
-- Games: 320x240, 8 bits per pixel, double buffered, own palette.
+Three modes, each with a 4:3 and a widescreen version (DECISIONS "Three video modes, for 4:3 and widescreen"):
+
+| Mode | 4:3 | Widescreen | Color |
+|---|---|---|---|
+| GUI | 800x600 at 60 Hz (40 MHz pixel clock), one framebuffer | open | 256-color palette |
+| Game | 320x200, double buffered | 320x180, double buffered | own 256-color palette; 16 bits per pixel open |
+| Text | open | open | yes, details open |
+
+Text mode shows only text. Its font and other things can be configured, and the mouse selects and pastes.
 
 ## Wiring
 
@@ -36,5 +43,9 @@ VGA connector: R 1, G 2, B 3, HSYNC 13, VSYNC 14, GND 5, 6, 7, 8, 10. Full scale
 
 ## Open design questions
 
+- **The widescreen GUI resolution**, and the signal that carries each game mode.
+- **16-bit pixels in game mode.** Only 12 color lines are wired, so they would show 4,096 colors, without a palette.
+- **Text mode**: resolution, fonts, colors, what else is configurable.
+- **The most CPU time video may take.** Claude's pick: 60% of one core.
 - **Where the framebuffer lives.** The notes put it in SRAM: 480 KB of the 768. The L2 cache takes at least 128 KB, so about 160 KB would be left for the kernel's data, stacks and DMA buffers, and Ace already ran out of internal RAM (its task 16.52). Claude's pick: PSRAM, with only line buffers in SRAM (about 29 MB/s of reads). Decide from the measurement.
 - **The video core.** The notes give one core to video. Claude's reading: video has first call on that core, and other work may use the rest.
