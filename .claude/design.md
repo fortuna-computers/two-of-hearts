@@ -157,7 +157,7 @@ A tiny shell inside the kernel, opened with BOOT, on the screen and the Type-C c
 
 ### Log
 
-Open: where the log can be read besides the Type-C cable. Claude's pick: `/dev/log`, a stream with the most recent messages kept in memory (such as the last 64 KB), then the new ones as they come; programs can write to it too. Alternative: a file on the SD card, which survives a restart but wears the card and slows the kernel.
+`/dev/log`, in memory (such as the last 64 KB), saved to the SD card on a crash without the kernel's normal code (DECISIONS). Claude's proposal for the saving: at start the kernel makes sure `/sd/crash.log` exists, with its full size in one piece, and remembers where it is on the card; on a crash, a small separate routine writes straight there. It touches no FAT tables, so it can't damage the other files. Without a card, the reason is only on the screen and the cable. To test: that the card can be started again from a crashed kernel.
 
 ### Devices
 
@@ -192,7 +192,7 @@ A program's folder (DECISIONS), as sketched so far:
 If it registers a name/id such as `player/1`, `/proc/player/1` is a link to `/proc/12` for as long as it runs (DECISIONS).
 
 Open:
-- The format of `signals` and its list of messages.
+- The format of `signals`. Claude's pick: short text, as on the keyboard and the mouse: `stop` (please finish) and `ended 14 0` (the program 14, which you started, finished with result 0). More words are added when needed.
 - The maximum size of a stream's queue, and who sets it.
 - Links (a name that leads to a resource elsewhere) exist in the kernel's folders and on the card; there, FAT's "hidden" mark is a link and "system" an executable (DECISIONS). Some computers leave hidden files of their own on a card (macOS does): a hidden file whose content isn't a path has to be treated as an ordinary file.
 
