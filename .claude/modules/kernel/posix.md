@@ -18,7 +18,7 @@ Each name is counted once, under its main obstacle.
 
 ## Additions
 
-Claude's proposals, decided one at a time. **Decided: 1 to 7.**
+Claude's proposals, decided one at a time. **Decided: 1 to 8.**
 
 ### 1. Handing over what is already open
 
@@ -80,7 +80,7 @@ Functions (8): `remove` `rename` `renameat` `rmdir` `shm_unlink` `tmpfile` `unli
 
 `stat` needs a number that identifies each file (`cp`, `find` and `tar` compare it), its device, and links seen as links. `touch`, `cp -p` and `chmod +x` change the date and the marks, and `res_info` only reads. `df` needs the free space.
 
-Proposal: A folder's entry for a file is a small database: type, size, date, executable, link target, identity. Reading it is `stat`, changing keys in it is `touch` and `chmod`, creating one with a target is `symlink`. FAT keeps dates in steps of 2 seconds.
+Decided: a folder's entry for a file is a small database (type, size, date, executable, link target). Reading it is `stat`, changing keys in it is `touch` and `chmod`, creating one with a target is `symlink`. FAT keeps dates in steps of 2 seconds. To define: a key that identifies the file and its device, and where a device's free space is.
 
 Functions (15): `fstat` `fstatat` `fstatvfs` `ftok` `futimens` `lstat` `nftw` `readlink` `readlinkat` `stat` `statvfs` `symlink` `symlinkat` `utimensat` `utimes`
 
