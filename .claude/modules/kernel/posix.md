@@ -18,7 +18,7 @@ Each name is counted once, under its main obstacle.
 
 ## Additions
 
-Claude's proposals, decided one at a time. **Decided: 1, 2.**
+Claude's proposals, decided one at a time. **Decided: 1, 2, 3.**
 
 ### 1. Handing over what is already open
 
@@ -40,7 +40,7 @@ Functions (7): `execl` `execle` `execlp` `execv` `execve` `execvp` `fexecve`
 
 A POSIX signal runs a function of the program at once, even in the middle of a calculation. `signals` is only seen when the program reads it.
 
-Proposal: The library reads `signals` in a small thread of its own, created only when a program sets a handler, and runs the handler there. That covers handlers that set a flag, and waiting calls that must return early. Stopping a calculation by jumping out of the handler (`siglongjmp`) needs one more kernel call, for a program's own threads only: make this thread run this function now. A program that sets no handler needs nothing, since ending it directly is what POSIX does by default.
+Decided: a program can give a function with its `signals`; when a message arrives, the kernel interrupts the main thread and runs it. A program that sets no handler creates no `signals`, and ending it directly is what POSIX does by default. To define: signals for one thread (`pthread_kill`, `pthread_cancel`), perhaps a `signals` in the thread's own folder; and that the kernel never interrupts a thread inside one of its own calls, but makes a waiting call return early.
 
 Functions (12): `alarm` `kill` `killpg` `pthread_cancel` `pthread_kill` `pthread_setcanceltype` `sigaction` `siglongjmp` `signal` `sigqueue` `timer_create` `timer_settime`
 
