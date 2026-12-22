@@ -48,7 +48,7 @@ Make this session a PLAN session: designing the solution, organizing the tasks, 
 - Write each fact once, part two: behavior, interfaces, limits and errors go in `doc/`
   (written by DEVELOP), never repeated in `.claude/`; module files point to the page.
 - Read narrowly: for a widget, read "Adding a widget" in `modules/apps/ui.md` instead of the
-  build files; for the graphics card, grep `~/prj/fortuna-graphics-card/doc/` (`protocol.md`)
+  build files; for the graphics card, grep `../fortuna-graphics-card/doc/` (`protocol.md`)
   instead of listing the repo.
 - Work the plan out with me (interview as above), then write it to `.claude/plans/<topic>.md`:
   goal, the decisions taken, the steps in order, the tests, and what stays open.

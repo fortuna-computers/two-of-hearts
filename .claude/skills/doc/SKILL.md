@@ -16,7 +16,7 @@ Make this session a DOCUMENTATION session: moving things around and adding snipp
 
 ## Rules
 - **A request to do something is a task to record, not to execute.** When I ask for a feature,
-  fix or change (anything beyond a document edit), add it as a row to `TASKS.md` Part 1, in the
+  fix or change (anything beyond a document edit), add it as a row to `TASKS.md`, in the
   right section with the next free number (Planned, Effort and Model empty; a long text goes to
   `.claude/TASK_NOTES.md`), commit, and reply with the task number. Don't investigate code,
   plan or implement it. Only do the work itself when I explicitly ask for a document edit.
@@ -29,7 +29,7 @@ Make this session a DOCUMENTATION session: moving things around and adding snipp
 ## Typical work
 - Move text between documents, add a snippet to the right file, fix cross-references, tidy
   `.claude/` after a development session (the `/wrapup` skill: STATUS handoff, decisions,
-  OPEN_QUESTIONS, COVERAGE, moving implemented tasks from Part 1 to Part 2 of `TASKS.md`).
+  OPEN_QUESTIONS, COVERAGE, moving implemented tasks from `TASKS.md` to `.claude/TASKS_DONE.md`).
 - Commit these as `Docs: ...`.
 - When a task adds or splits source files in a module that has a **Code map** (a section in
   its `.claude/modules/` file), update the map.

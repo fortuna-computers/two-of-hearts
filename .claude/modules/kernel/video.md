@@ -41,7 +41,7 @@ VGA connector: R 1, G 2, B 3, HSYNC 13, VSYNC 14, GND 5, 6, 7, 8, 10. Full scale
 ## Palette
 
 - A framebuffer byte is an index into 256 entries of 12-bit color, looked up for every pixel of every frame in the RGB driver's `no_fb` mode (`on_bounce_empty`, a hard deadline).
-- Estimated cost: 5-7 cycles per pixel, 28.8 Mpixel/s, so 36-50% of one core at 400 MHz and 40-56% at 360. To be measured.
+- Estimated cost at 800x600: 5-7 cycles per pixel, 28.8 Mpixel/s, so 36-50% of one core at 400 MHz and 40-56% at 360; at 960x540 (31.1 Mpixel/s) about 8% more. To be measured.
 - The PPA has palette RAM in hardware, but IDF 6.1's driver doesn't support it (`ppa_blend.c:199`).
 - System palette: 6x6x6 cube (levels 0, 3, 6, 9, C, F), 10 extra grays, 30 free entries. Programs ask for `color(r, g, b)`, not fixed indexes. Palettes change during vertical blanking; the OS restores the system palette when a game exits.
 
@@ -56,4 +56,4 @@ VGA connector: R 1, G 2, B 3, HSYNC 13, VSYNC 14, GND 5, 6, 7, 8, 10. Full scale
 - **The signal that carries each game mode.** Claude's pick: 640x480 on 4:3 (320x240 at 2x; 320x180 at 2x with bars). On widescreen, the GUI's signal: at 960x540, 320x180 at 3x fills it and 320x240 at 2x has bars all around; at 848x480 both go at 2x, with bars. Check on the monitor.
 - **To test: 960x540 on Andre's monitor.** It is not a standard VGA mode.
 - **To measure: the cost of switching palettes within a line** (DECISIONS "A windowed game keeps its own palette").
-- **Where the framebuffer lives.** The notes put it in SRAM: 480 KB of the 768. The L2 cache takes at least 128 KB, so about 160 KB would be left for the kernel's data, stacks and DMA buffers, and Ace already ran out of internal RAM (its task 16.52). Claude's pick: PSRAM, with only line buffers in SRAM (about 29 MB/s of reads). Decide from the measurement.
+- **Where the framebuffer lives.** The notes put it in SRAM: 480 KB of the 768 at 800x600 (518 KB at 960x540). The L2 cache takes at least 128 KB, so about 160 KB would be left for the kernel's data, stacks and DMA buffers, and Ace already ran out of internal RAM (its task 16.52). Claude's pick: PSRAM, with only line buffers in SRAM (about 29 MB/s of reads). Decide from the measurement.

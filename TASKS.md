@@ -6,13 +6,12 @@ The roadmap: open tasks only, one table per numbered section. Planned: ✅ when 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 1.1 Design interview: the open design questions in `.claude/design.md`, except the OS (1.3). | | | Opus |
+| 1.1 Design interview: the open design questions in `.claude/design.md`. Hardware is finished; left: window manager, applications. | | | Opus |
 | 1.2 Roadmap: the milestones, from the answers of 1.1. | | | Opus |
-| 1.3 OS design, in its own session: resources, driver standard, processes and isolation, POSIX layer. | | | Opus |
 
 ### 2. Hardware bring-up
 
-Small test firmwares that prove each part of the board. None depends on the OS design (1.3).
+Small test firmwares that prove each part of the board. None depends on the OS design.
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|

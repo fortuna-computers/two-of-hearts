@@ -15,7 +15,7 @@
 
 From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https://files.waveshare.com/wiki/ESP32-P4-NANO/ESP32-P4-NANO-schematic.pdf), read 2026-12-22. Nothing tried on a board yet.
 
-- **CPU**: ESP32-P4, two RISC-V cores at up to 360 MHz plus a low-power core; 768 KB L2 memory, 32 MB PSRAM in the package, 16 MB flash. Not Xtensa: every Ace ELF must be rebuilt.
+- **CPU**: ESP32-P4, two RISC-V cores at 360 or 400 MHz (by chip revision, see "Clock and memory") plus a low-power core; 768 KB L2 memory, 32 MB PSRAM in the package, 16 MB flash. Not Xtensa: every Ace ELF must be rebuilt.
 - **Radio**: none in the P4. An ESP32-C6-MINI-1 on SDIO (GPIO 14-19, reset GPIO 54) gives Wi-Fi 6 and Bluetooth **LE only**: classic Bluetooth keyboards and mice can't work.
 - **Display**: no video output, only MIPI-DSI, 2 lanes, on a 15-pin Raspberry Pi 4 style connector. The DSI bridge takes RGB888, RGB565, YUV422 or gray, no palette. The PPA has palette (CLUT) RAM in hardware, but IDF 6.1's driver doesn't support it (`ppa_blend.c:199`).
 - **USB**: Type-C is a USB-UART bridge (CH343P, whose RTS and DTR reset the chip and enter download mode) on UART0 (GPIO 37/38, also on the header), used for power and flashing. Type-A is the high-speed OTG port. GPIO 24/25 are the chip's USB Serial/JTAG by default; we use them as plain pins.
@@ -39,13 +39,13 @@ The full pinout is in `pinout.md`; this is what lies outside video (`modules/ker
 | PC link, console | 37 (TX), 38 (RX) | UART0 through the Type-C port's CH343P; no flow control lines |
 | Terminal mode switch | 24 | to ground, internal pull-up; read at start. The chip starts with 24/25 as USB Serial/JTAG: the firmware must turn that off first |
 | Free | 25 | has the USB pull-up at start, see 24 |
-| Dumb terminal | 46 (RX), 36 (TX) | the only pins sure to be free |
+| Dumb terminal | 46 (RX), 36 (TX) | through the level shifter; 46 needs LDO 4 at 3.3 V |
 | Spare | 6 | also goes to the C6's IO2 (R52): check that its firmware leaves it alone |
 | I2C bus | 7 (SDA), 8 (SCL) | codec, monitor (through a level shifter), expansion devices |
 
 - **Headphones** are left out for now (DECISIONS "Sound is the board's speaker only"). No pins are left for a stereo DAC; a USB sound adapter on the hub is the way back.
 - **Bluetooth audio.** Not through the C6: no classic Bluetooth (A2DP), and IDF 6.1 gives it neither LE isochronous channels nor LE Audio (`soc_caps.h`; only the H4 and S31 have them). Way out: a USB Bluetooth audio transmitter on the hub, the kind the computer sees as a USB sound card and that pairs by itself. Same driver as a USB sound adapter (USB audio class).
-- **Monitor DDC.** VGA pin 12 is SDA, 15 is SCL, 9 takes 5 V from us, 5 and 10 are ground. The monitor answers at 0x50. The lines are at 5 V and the P4 takes only 3.3 V: a two-channel I2C level shifter (BSS138 type) goes between. It shares GPIO 7/8 (DECISIONS). Consequences: 0x50 is the monitor's, so an external EEPROM takes 0x51-0x57; EDID is read at 100 kHz; the I2C driver recovers a bus held low and reports it, since a bad monitor or cable would also cut off the codec. Without an answer (some cables lack these wires) the computer uses 800x600 at 60 Hz.
+- **Monitor DDC.** VGA pin 12 is SDA, 15 is SCL, 9 takes 5 V from us, 5 and 10 are ground. The monitor answers at 0x50. The lines are at 5 V and the P4 takes only 3.3 V: two channels of the board's level shifter go between (DECISIONS "Small hardware picks"). It shares GPIO 7/8 (DECISIONS). Consequences: 0x50 is the monitor's, so an external EEPROM takes 0x51-0x57; EDID is read at 100 kHz; the I2C driver recovers a bus held low and reports it, since a bad monitor or cable would also cut off the codec. Without an answer (some cables lack these wires) the computer uses 800x600 at 60 Hz.
 - **Slow devices behind a hub.** Espressif's USB host has no transaction translator, so full- and low-speed devices (keyboards, mice) fail behind a high-speed hub unless the host is installed with `fsls_only`, which makes the whole port full speed (12 Mbit/s).
 - **Ethernet and the BOOT button share GPIO 35** (TXD1). With Ethernet running, BOOT can't be a runtime button as it was for Ace's kshell.
 - **Clock battery.** The board's connector charges its cell from 3.3 V through a Schottky diode (D2) with no resistor, so about 3 V: an ML2032 (rechargeable, 3 V) fits. Never a CR2032 (not rechargeable) or a LIR2032 (needs 4.2 V). Not tested: that the time survives power-off.
@@ -77,7 +77,7 @@ applications          (Ace's where they fit; new window manager)
 POSIX layer           thin
 resources             everything is a resource
 drivers               one standard interface
-FreeRTOS, ESP-IDF
+FreeRTOS, ESP-IDF     on the Nano; the PC's own when emulated
 ```
 
 ## Open design questions
@@ -89,11 +89,11 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 3. The kernel: finished (Andre, 2026-12-22). Small details are marked "To define" below and in `modules/kernel/posix.md`.
 4. The USB link to the PC: the Type-C port (DECISIONS). It exposes the whole tree ("PC link" below). Open: the packet format.
 5. Input: BLE and USB, wired devices through an external hub (DECISIONS).
-6. **Current stage.** The window manager: how windows are arranged; how programs use the WM's fonts; the palette policy; text windows (the terminal folder is decided). Notes in "Window manager" below.
-7. Dumb terminal: settled ("Dumb terminal" below).
+6. **Next stage**, not started. The window manager: how windows are arranged; how programs use the WM's fonts; the palette policy; text windows (the terminal folder is decided). Notes in "Window manager" below.
+7. Dumb terminal: settled ("Dumb terminal" below; its text mode is in `modules/kernel/video.md`).
 8. The rest of the hardware: built on perfboard (DECISIONS); powered by the Type-C port (DECISIONS); connectors in "Connections". Open: how the C6's firmware is updated (by the P4, or through its pins on P2), a case or not.
 
-### For the kernel stage: chip features to support
+### Chip features to support
 
 List in DECISIONS "Chip features the kernel supports". What is known to need thought:
 
@@ -108,7 +108,7 @@ The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a
 
 - **Threads, locks and timers** come from the platform, through a small interface (DECISIONS). Its contents are still to be written.
 
-- **Memory protection** is a compile-time option (DECISIONS). The kernel says which areas a program may use; the platform enforces it. On the P4 that means program (user) mode and the PMP: ESP-IDF 6.1 already fills much of the PMP's list (`cpu_region_protect.c`, up to entry 28 on revision 3) and appears to run everything in machine mode, so whether enough is left for programs is the first thing to test.
+- **Memory protection** is a compile-time option (DECISIONS). The kernel says which areas a program may use; the platform enforces it. On the P4 that means program (user) mode and the PMP. ESP-IDF 6.1 appears to run everything in machine mode and already uses part of the PMP's list ("Memory of a program" below), so whether enough is left for programs is the first thing to test.
 - **Calls to the kernel** go through one gate: a trap when protection is on, a direct call when it is off.
 
 ### Drivers
@@ -137,10 +137,10 @@ C, compiled to files and loaded when run (DECISIONS).
 
 All POSIX functions were checked against this design: `modules/kernel/posix.md`. It led to 14 additions to the kernel, all decided (DECISIONS), each with small details still to define.
 
-A library outside the kernel (DECISIONS). What it keeps for itself, since the kernel won't: file descriptor numbers, `errno`. What it needs from the kernel and is still open:
+A library outside the kernel (DECISIONS). What it keeps for itself, since the kernel won't: file descriptor numbers, `errno`. What it needs from the kernel, both decided:
 
 - **What a new program receives**: only what its parent hands over (DECISIONS). The library hands over all the descriptors POSIX says are inherited.
-- **Stopping another program**: "stop" sent to its `signals` stream asks it to finish; removing its folder ends it. Ctrl-C does the first if `signals` exists, otherwise the second (DECISIONS). The library has to build POSIX signals on this.
+- **Stopping another program**: "stop" sent to its `signals` stream asks it to finish; removing its folder ends it. Ctrl-C does the first if `signals` exists, otherwise the second (DECISIONS). The library builds POSIX signals on this (`modules/kernel/posix.md`, addition 3).
 
 ### Threads
 
@@ -163,7 +163,7 @@ A tiny shell inside the kernel, opened with BOOT, on the screen and the Type-C c
 
 ### Devices
 
-Open:
+All decided, except what is marked "to define" or "to test":
 - `/dev/keyboard`: key events as short text (DECISIONS). To define: the list of two-letter codes (F10 to F12 need one that fits), and repeats while a key is held.
 - `/dev/mouse`: one short text message per event (DECISIONS).
 - A device with settings is a folder with its data and its `settings` (DECISIONS).
@@ -176,7 +176,7 @@ Open:
 A program starts with 64 KB and grows in pieces, each twice the one before (DECISIONS). Shared blocks are apart.
 
 To test early, with memory protection:
-- How many PMP entries are left for us. Only the running program's pieces need one each (sizes that are powers of two, aligned, fit one entry), swapped when the kernel switches programs. ESP-IDF 6.1 (`cpu_region_protect.c`) uses entries 0 to 15 on chips before revision 3, and up to about 26 from revision 3.
+- How many PMP entries are left for us. Only the running program's pieces need one each (sizes that are powers of two, aligned, fit one entry), swapped when the kernel switches programs. ESP-IDF 6.1 (`cpu_region_protect.c`) uses entries up to 15 on chips before revision 3. From revision 3 it goes up to 30, but leaves 8, 9 and 14 to 26 empty if its own memory protection (`CONFIG_ESP_SYSTEM_MEMPROT`) is off; with it on, it fills nearly all of them, up to 31.
 - The order of the entries: the first match wins, so ESP-IDF's own entry that opens all of the PSRAM must not come before ours.
 - If there are too few: programs that need a lot start with a bigger first piece, or only the kernel is protected (DECISIONS), which needs very few entries.
 
@@ -189,7 +189,7 @@ A program's folder (DECISIONS), as sketched so far:
     info        database   name, state, memory, parent, processor time (read-only)
     settings    database   priority, memory limit
     pause       empty      present while the program is paused; creating it pauses, removing it continues
-    signals     stream     "stop", "child ended": same format for all programs; only if the program creates it
+    signals     stream     "stop", "ended 14 0": same format for all programs; only if the program creates it
     windows     database   an example of a resource the program created
     pixels      block      another one: shared memory
     jobs/1      database   a copy or move in progress: from, to, done, total
@@ -206,7 +206,7 @@ Open:
 
 Our computer acts as the terminal of another machine connected to the RX/TX pins.
 
-It is both a program and a boot mode (DECISIONS). The program opens `/dev/serial/data`, shows what arrives and sends what is typed. Claude's proposal: the boot mode starts that same program and nothing else, so the terminal is written once.
+It is both a program and a boot mode (DECISIONS). The program opens `/dev/serial/data`, shows what arrives and sends what is typed. The boot mode is text mode, whose terminal starts connected to these pins and can also connect to our own shell, telnet or SSH (DECISIONS "Text mode is the terminal, with four connections"). Claude's proposal: the same terminal code serves both, so it is written once.
 
 A physical switch on the board, on GPIO 24, chooses the mode, read at start (DECISIONS): open is the normal system, closed to ground is the terminal, so the board also works with no switch.
 
@@ -217,7 +217,7 @@ The PC reaches the whole tree over the Type-C cable, with the calls programs use
 It must never need a special command (DECISIONS). Programs are started by creating an entry in `/proc` (DECISIONS), for example:
 
 ```json
-{ "program": "/rom/player", "args": ["song.mp3"], "folder": "/sd/music", "env": { "PATH": "/rom:/sd/bin" }, "input": "/dev/keyboard", "output": "/sd/log.txt", "error": "/sd/errors.txt" }
+{ "program": "/rom/player", "args": ["song.mp3"], "folder": "/sd/music", "env": { "PATH": "/rom:/sd/bin" }, "input": "/dev/null", "output": "/sd/log.txt", "error": "/sd/errors.txt" }
 ```
 
 Pipes are streams the shell creates in its own folder (DECISIONS). To define:
@@ -252,10 +252,10 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 - **From an open stream to its settings**: they are separate resources (DECISIONS), but POSIX's `tcsetattr`, `setsockopt` and `ioctl` get an open descriptor and no path. The library remembers the path of each descriptor, including those a program was started with, and finds the settings from it.
 - **POSIX settings calls are translations**: `tcsetattr`'s fixed structure becomes a `db_update` of the matching keys, all or nothing. Settings POSIX has no call for are reached with the `db_` calls.
 - **Folders** are databases (DECISIONS). `db_create` makes a new name in one (DECISIONS). It must be able to fail if the name exists, in one step, for POSIX's `O_EXCL`. `db_rename(db, old, new)` renames a key (DECISIONS); POSIX's `rename` needs it to replace an existing name in the same step. `db_move` moves a whole pair to another database (DECISIONS). Between two storage devices it copies and then removes, and it can run as a job (DECISIONS); to define: what a finished or failed job shows, how long it stays, and what happens to it when its program ends. The entry of a resource describes it (type, size, date; DECISIONS), not its contents. POSIX promises that a rename or move is one step; FAT can't fully guarantee it in a power cut.
-- **Names**: files, devices and running programs share one tree (DECISIONS). Later (Andre): how it is organized, and whether network, settings and windows are in it too. Decided so far: the kernel owns `/`, with `/proc`, `/sd`, `/rom`, `/tmp`, `/dev`, `/settings` and `/net` (DECISIONS). Links such as `/bin` can give POSIX software the paths it expects. To look at later: flash encryption.
+- **Names**: files, devices and running programs share one tree (DECISIONS). The kernel owns `/`, with `/proc`, `/sd`, `/rom`, `/tmp`, `/dev`, `/settings` and `/net` (DECISIONS); more are added as the design goes. Open: whether windows are in it too. Links such as `/bin` can give POSIX software the paths it expects. To look at later: flash encryption.
 
 `db_update` sets several keys at once, all or nothing. The kernel turns a database into JSON text and back (DECISIONS).
-- **POSIX**: `read` and `write` use the block at the descriptor's position if there is one, else the stream. Whether a database opens as JSON text through POSIX (for an editor such as vi) is left for the POSIX discussion.
+- **POSIX**: `read` and `write` use the block at the descriptor's position if there is one, else the stream. A database therefore opens in an editor such as vi as its JSON text, which is what `block_open` gives (DECISIONS "TOML is a view").
 - **Files** open as a stream, a block or a database (DECISIONS). Claude's proposals that follow from it:
   - A file's database is its *contents*. Its size, date and marks are in its entry in the folder (DECISIONS); that is POSIX's `stat`. Whether `res_info` is still needed is to be seen.
   - An open file has a position, kept by the kernel and shared by every program it was handed to (DECISIONS). A file opened again starts at the beginning. To define: the calls that read, write and move at that position, as `block_read` and `block_write` take one of their own.
@@ -263,7 +263,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
   - On the FAT card a database is its JSON file, written whole on close or on `res_flush` (DECISIONS). To define: a flush also writes the changes other programs made to the same database, and a program that dies has its databases closed by the kernel, so its unfinished changes would be saved. It is written as a new file first and then swapped in, so that a power cut never leaves half a file (Claude's proposal; FAT can't swap in one step, so opening a database has to recover from a cut between the two).
   - Comments are data, under the key `"#"` (DECISIONS). To define: comments inside nested parts, and a TOML comment that isn't above any key, such as at the end of the file.
-  - The card holds JSON; TOML is a view chosen with `block_open_as` (DECISIONS). To define: `stream_open_as`, the same for streams, so that `cat` can show TOML; and how POSIX programs such as vi ask for a view.
+  - The card holds JSON; TOML is a view chosen with `block_open_as` (DECISIONS). To define: `stream_open_as`, the same for streams, so that `cat` can show TOML; and how POSIX programs such as vi ask for the TOML view.
 
 ## Modules
 
