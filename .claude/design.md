@@ -144,8 +144,7 @@ A library outside the kernel (DECISIONS). What it keeps for itself, since the ke
 A program can have several. They communicate through the IPC resources, streams first, and locks are resources (DECISIONS).
 
 Open:
-- How sharing memory outside blocks is discouraged (DECISIONS). Claude's pick: our call to start a thread takes no pointer to data; it takes the resources handed to the thread, as when starting a program. Only the POSIX library's `pthread_create` accepts a pointer.
-- How a lock fits the three resource types, and what happens if its holder dies.
+- How a lock fits the three resource types. Claude's pick: a small fourth type (take, release), because the kernel then knows who holds it and can release it if the holder dies. Alternative: a stream with a single message in it (reading takes the lock, writing the message back releases it), which needs nothing new.
 
 ### Communication between programs (IPC)
 
