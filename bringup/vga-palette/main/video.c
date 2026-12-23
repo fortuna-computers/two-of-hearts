@@ -39,33 +39,33 @@ static const esp_lcd_rgb_timing_t timing = {
     .flags = {.hsync_idle_low = 1, .vsync_idle_low = 1},
 };
 
-static const uint8_t *indexes;
+typedef struct {
+    const uint8_t *indexes;
+    uint16_t palette[PALETTE_SIZE];
+    bool has_window;
+    uint16_t window_palette[PALETTE_SIZE];
+} view_t;
 
-// The lookup reads one table while the next palette is written to the other.
-static uint16_t tables[2][PALETTE_SIZE];
-static const uint16_t *current_table = tables[0];
-static const uint16_t *volatile next_table = tables[0];
-static SemaphoreHandle_t table_taken;
+// The lookup reads one view while the next one is written to the other.
+static view_t views[2];
+static const view_t *current_view = &views[0];
+static const view_t *volatile next_view = &views[0];
+static SemaphoreHandle_t view_taken;
+
+static esp_lcd_panel_handle_t panel;
 
 // When each buffer of the current frame was filled, in CPU cycles.
 static uint32_t starts[BUFFERS_PER_FRAME], ends[BUFFERS_PER_FRAME];
 static int buffers_filled; // since the last VSYNC; can pass BUFFERS_PER_FRAME
 static volatile int callback_core = -1;
 
-typedef struct {
-    uint32_t frames; // complete ones
-    uint32_t lost_frames;
-    uint32_t late_buffers;
-    uint32_t close_buffers; // in time, but over MAX_USED_PERCENT
-    uint32_t worst_used;    // cycles
-    uint32_t worst_late;    // how much of that it lost by starting late
-    uint32_t worst_frame;   // the complete frame it was in, from 1
-    int worst_buffer;
-    uint64_t work;          // cycles
-} stats_t;
+// Where the first buffer filled after a VSYNC goes. The driver only counts the interrupts, so
+// after a lost one this is no longer where it was at the start, and the picture is shifted.
+static volatile int first_pos;
+static int home_pos;
 
-// Written by the VSYNC callback while `measuring`, and by video_measure() otherwise.
-static stats_t stats;
+// Written by the VSYNC callback while `measuring`, and by its caller otherwise.
+static video_stats_t stats;
 static volatile bool measuring;
 
 static bool succeeded(esp_err_t err, const char *what)
@@ -75,32 +75,66 @@ static bool succeeded(esp_err_t err, const char *what)
     return err == ESP_OK;
 }
 
-// Four pixels per turn: one read of the framebuffer, two writes.
-static inline __attribute__((always_inline)) void look_up(uint32_t *out, const uint32_t *in,
+// Any run of pixels. The buffer and the framebuffer have the same alignment in it, so after
+// a few single pixels both are at a whole word: then four pixels per turn, with one read of
+// the framebuffer and two writes.
+static inline __attribute__((always_inline)) void look_up(uint16_t *out, const uint8_t *in,
                                                           int pixels, const uint16_t *table)
 {
-    for (int i = 0; i < pixels / 4; i++) {
-        uint32_t four = in[i];
-        out[2 * i] = table[four & 0xFF] | (uint32_t)table[four >> 8 & 0xFF] << 16;
-        out[2 * i + 1] = table[four >> 16 & 0xFF] | (uint32_t)table[four >> 24] << 16;
+    while (pixels > 0 && (uintptr_t)in % 4 != 0) {
+        *out++ = table[*in++];
+        pixels--;
     }
+    const uint32_t *in_words = (const uint32_t *)in;
+    uint32_t *out_words = (uint32_t *)out;
+    int words = pixels / 4;
+    for (int i = 0; i < words; i++) {
+        uint32_t four = in_words[i];
+        out_words[2 * i] = table[four & 0xFF] | (uint32_t)table[four >> 8 & 0xFF] << 16;
+        out_words[2 * i + 1] = table[four >> 16 & 0xFF] | (uint32_t)table[four >> 24] << 16;
+    }
+    for (int i = words * 4; i < pixels; i++)
+        out[i] = table[in[i]];
 }
 
-static IRAM_ATTR bool fill_buffer(esp_lcd_panel_handle_t panel, void *buffer, int pos_px,
+static inline __attribute__((always_inline)) void look_up_line(uint16_t *out, const uint8_t *in,
+                                                               int y, const view_t *view)
+{
+    if (y < WINDOW_Y || y >= WINDOW_Y + WINDOW_H) {
+        look_up(out, in, SCREEN_W, view->palette);
+        return;
+    }
+    const int right = WINDOW_X + WINDOW_W;
+    look_up(out, in, WINDOW_X, view->palette);
+    look_up(out + WINDOW_X, in + WINDOW_X, WINDOW_W, view->window_palette);
+    look_up(out + right, in + right, SCREEN_W - right, view->palette);
+}
+
+static IRAM_ATTR bool fill_buffer(esp_lcd_panel_handle_t source, void *buffer, int pos_px,
                                   int len_bytes, void *ctx)
 {
     uint32_t start = esp_cpu_get_cycle_count();
     BaseType_t woken = pdFALSE;
 
     // The first lines of a frame are filled at the end of the one before, so this is where
-    // a palette changes without tearing, not VSYNC.
-    if (pos_px == 0 && current_table != next_table) {
-        current_table = next_table;
-        xSemaphoreGiveFromISR(table_taken, &woken);
+    // a picture changes without tearing, not VSYNC.
+    if (pos_px == 0 && current_view != next_view) {
+        current_view = next_view;
+        xSemaphoreGiveFromISR(view_taken, &woken);
     }
-    look_up(buffer, (const uint32_t *)(indexes + pos_px), len_bytes / sizeof(uint16_t),
-            current_table);
+    const view_t *view = current_view;
+    const uint8_t *in = view->indexes + pos_px;
+    uint16_t *out = buffer;
+    int pixels = len_bytes / sizeof(uint16_t);
+    if (view->has_window) {
+        for (int done = 0; done < pixels; done += SCREEN_W)
+            look_up_line(out + done, in + done, (pos_px + done) / SCREEN_W, view);
+    } else {
+        look_up(out, in, pixels, view->palette);
+    }
 
+    if (buffers_filled == 0)
+        first_pos = pos_px;
     if (buffers_filled < BUFFERS_PER_FRAME) {
         starts[buffers_filled] = start;
         ends[buffers_filled] = esp_cpu_get_cycle_count();
@@ -141,7 +175,7 @@ static IRAM_ATTR void evaluate_frame(void)
     }
 }
 
-static IRAM_ATTR bool end_frame(esp_lcd_panel_handle_t panel,
+static IRAM_ATTR bool end_frame(esp_lcd_panel_handle_t source,
                                 const esp_lcd_rgb_panel_event_data_t *event, void *ctx)
 {
     if (measuring)
@@ -175,7 +209,6 @@ static bool create_panel(void)
     };
 
     // Starting the panel already fills both buffers, so the callbacks come before.
-    esp_lcd_panel_handle_t panel;
     return succeeded(esp_lcd_new_rgb_panel(&config, &panel), "creating the RGB panel") &&
            succeeded(esp_lcd_rgb_panel_register_event_callbacks(panel, &callbacks, NULL),
                      "registering the RGB panel's callbacks") &&
@@ -183,37 +216,38 @@ static bool create_panel(void)
            succeeded(esp_lcd_panel_init(panel), "starting the RGB panel");
 }
 
+static bool recreate_panel(void)
+{
+    if (!succeeded(esp_lcd_panel_del(panel), "deleting the RGB panel"))
+        return false;
+    buffers_filled = 0;
+    return create_panel();
+}
+
 typedef struct {
+    bool (*step)(void);
     TaskHandle_t caller;
     bool ok;
-} creation_t;
+} job_t;
 
-static void create_panel_task(void *arg)
+static void job_task(void *arg)
 {
-    creation_t *creation = arg;
-    creation->ok = create_panel();
-    xTaskNotifyGive(creation->caller);
+    job_t *job = arg;
+    job->ok = job->step();
+    xTaskNotifyGive(job->caller);
     vTaskDelete(NULL);
 }
 
-bool video_start(const uint8_t *framebuffer)
+// The panel's interrupts belong to the core that creates it.
+static bool run_on_video_core(bool (*step)(void))
 {
-    indexes = framebuffer;
-    table_taken = xSemaphoreCreateBinary();
-    if (!table_taken) {
-        printf("FAILED: no memory for the palette's semaphore\n");
-        return false;
-    }
-
-    // The panel's interrupts belong to the core that creates it.
-    creation_t creation = {.caller = xTaskGetCurrentTaskHandle()};
-    if (xTaskCreatePinnedToCore(create_panel_task, "video", 4096, &creation, 5, NULL,
-                                VIDEO_CORE) != pdPASS) {
+    job_t job = {.step = step, .caller = xTaskGetCurrentTaskHandle()};
+    if (xTaskCreatePinnedToCore(job_task, "video", 4096, &job, 5, NULL, VIDEO_CORE) != pdPASS) {
         printf("FAILED: no memory for the video task\n");
         return false;
     }
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    if (!creation.ok)
+    if (!job.ok)
         return false;
 
     // The first frames have two buffers too many, filled by the start itself.
@@ -222,22 +256,70 @@ bool video_start(const uint8_t *framebuffer)
         printf("FAILED: the lookup runs on core %d, not %d\n", callback_core, VIDEO_CORE);
         return false;
     }
+    home_pos = first_pos;
+    return true;
+}
+
+bool video_start(const uint8_t *framebuffer)
+{
+    views[0].indexes = framebuffer;
+    view_taken = xSemaphoreCreateBinary();
+    if (!view_taken) {
+        printf("FAILED: no memory for the view's semaphore\n");
+        return false;
+    }
+    if (!run_on_video_core(create_panel))
+        return false;
     printf("video: started; the lookup runs on core %d, %d lines at a time\n", callback_core,
            BUFFER_LINES);
     return true;
 }
 
-void video_set_palette(const uint16_t colors[PALETTE_SIZE])
+bool video_restart(void)
 {
-    // The last change was taken before this function returned: the other table is free.
-    uint16_t *table = current_table == tables[0] ? tables[1] : tables[0];
-    memcpy(table, colors, sizeof(tables[0]));
+    return run_on_video_core(recreate_panel);
+}
+
+// A copy of what is on the screen, to be changed and given to show_view(). The last change
+// was taken before show_view() returned, so the other view is free.
+static view_t *copy_view(void)
+{
+    view_t *view = current_view == &views[0] ? &views[1] : &views[0];
+    *view = *current_view;
+    return view;
+}
+
+static void show_view(const view_t *view)
+{
     __atomic_thread_fence(__ATOMIC_RELEASE);
-    next_table = table;
-    if (xSemaphoreTake(table_taken, pdMS_TO_TICKS(1000)) != pdTRUE) {
-        printf("FAILED: no frame took the new palette in 1 s\n");
+    next_view = view;
+    if (xSemaphoreTake(view_taken, pdMS_TO_TICKS(1000)) != pdTRUE) {
+        printf("FAILED: no frame took the new picture in 1 s\n");
         abort();
     }
+}
+
+void video_set_framebuffer(const uint8_t *framebuffer)
+{
+    view_t *view = copy_view();
+    view->indexes = framebuffer;
+    show_view(view);
+}
+
+void video_set_palette(const uint16_t colors[PALETTE_SIZE])
+{
+    view_t *view = copy_view();
+    memcpy(view->palette, colors, sizeof(view->palette));
+    show_view(view);
+}
+
+void video_set_window(const uint16_t colors[PALETTE_SIZE])
+{
+    view_t *view = copy_view();
+    view->has_window = colors != NULL;
+    if (colors)
+        memcpy(view->window_palette, colors, sizeof(view->window_palette));
+    show_view(view);
 }
 
 void video_wait_frames(int frames)
@@ -246,36 +328,41 @@ void video_wait_frames(int frames)
     vTaskDelay(pdMS_TO_TICKS(frames * FRAME_MS) + 2);
 }
 
-bool video_measure(int seconds)
+void video_begin_measure(void)
 {
     // The frame being shown may have shared the memory with whatever the caller just did.
     video_wait_frames(2);
-    stats = (stats_t){0};
+    stats = (video_stats_t){0};
     measuring = true;
-    vTaskDelay(pdMS_TO_TICKS(seconds * 1000));
+}
+
+video_stats_t video_end_measure(void)
+{
     measuring = false;
     video_wait_frames(1);
+    stats.lines_behind = ((home_pos - first_pos) / SCREEN_W + SCREEN_H) % SCREEN_H;
+    return stats;
+}
 
-    printf("frames: %" PRIu32 " complete, %" PRIu32 " lost\n", stats.frames, stats.lost_frames);
-    if (stats.frames == 0) {
+bool video_report(const video_stats_t *stats)
+{
+    printf("%" PRIu32 " frames, %" PRIu32 " lost, picture %d lines behind; ", stats->frames,
+           stats->lost_frames, stats->lines_behind);
+    if (stats->frames == 0) {
         printf("FAILED: no complete frame\n");
         return false;
     }
-    printf("buffers: %" PRIu32 " late, %" PRIu32 " more over %d%% of their time\n",
-           stats.late_buffers, stats.close_buffers, MAX_USED_PERCENT);
-    printf("worst time used: %.1f us of %.1f, %.1f%% (frame %" PRIu32 ", buffer %d, started "
-           "%.1f us late)\n",
-           (double)stats.worst_used / CYCLES_PER_US, (double)BUFFER_PERIOD / CYCLES_PER_US,
-           100.0 * stats.worst_used / BUFFER_PERIOD, stats.worst_frame, stats.worst_buffer,
-           (double)stats.worst_late / CYCLES_PER_US);
-    double frame_work = (double)stats.work / stats.frames;
-    printf("cost: %.1f%% of one core, %.2f cycles per pixel, without entering and leaving "
-           "the interrupt\n",
-           100 * frame_work / FRAME_PERIOD, frame_work / (SCREEN_W * SCREEN_H));
+    double frame_work = (double)stats->work / stats->frames;
+    printf("buffers: %" PRIu32 " late, %" PRIu32 " more over %d%%; worst %.1f us of %.1f, %.1f%% "
+           "(frame %" PRIu32 ", buffer %d, started %.1f us late); %.1f%% of one core, %.2f cycles "
+           "per pixel",
+           stats->late_buffers, stats->close_buffers, MAX_USED_PERCENT,
+           (double)stats->worst_used / CYCLES_PER_US, (double)BUFFER_PERIOD / CYCLES_PER_US,
+           100.0 * stats->worst_used / BUFFER_PERIOD, stats->worst_frame, stats->worst_buffer,
+           (double)stats->worst_late / CYCLES_PER_US, 100 * frame_work / FRAME_PERIOD,
+           frame_work / (SCREEN_W * SCREEN_H));
 
-    bool ok = stats.lost_frames == 0 && stats.late_buffers == 0 && stats.close_buffers == 0;
-    if (!ok)
-        printf("FAILED: a frame was lost or a buffer was not ready within %d%% of its time\n",
-               MAX_USED_PERCENT);
+    bool ok = stats->lost_frames == 0 && stats->late_buffers == 0 && stats->close_buffers == 0;
+    printf("%s\n", ok ? "" : "; OVER THE LIMIT");
     return ok;
 }

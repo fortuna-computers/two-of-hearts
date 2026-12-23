@@ -73,7 +73,7 @@ static void draw_ramps(uint8_t *fb)
 }
 
 // Once around the color wheel: in each sixth one color rises or falls, the others stay.
-static void make_hue_palette(uint16_t colors[PALETTE_SIZE])
+void make_hue_palette(uint16_t colors[PALETTE_SIZE])
 {
     for (int i = 0; i < PALETTE_SIZE; i++) {
         int sixth = i * 6 / PALETTE_SIZE;
@@ -96,7 +96,10 @@ static void draw_diagonals(uint8_t *fb)
 }
 
 const screen_t screens[SCREEN_COUNT] = {
-    {"system palette", draw_grid, make_system_palette, false},
-    {"ramps", draw_ramps, make_ramp_palette, false},
-    {"animation", draw_diagonals, make_hue_palette, true},
+    {"system palette", draw_grid, make_system_palette, false, NULL},
+    {"ramps", draw_ramps, make_ramp_palette, false, NULL},
+    {"animation", draw_diagonals, make_hue_palette, true, NULL},
+    {"window", draw_grid, make_system_palette, false, make_hue_palette},
 };
+
+const screen_t *const ramps_screen = &screens[1];

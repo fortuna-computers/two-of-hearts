@@ -2,8 +2,10 @@
 #   make build T=board
 #   make flash T=board
 #   make log T=board      resets the board and shows its log until the RESULT line
+#                         WAIT=300 gives a long test more than 15 seconds
 IDF_PATH ?= $(HOME)/esp/esp-idf
 PORT ?= /dev/ttyACM0
+WAIT ?= 15
 SHELL := /bin/bash
 
 export IDF_PATH
@@ -22,7 +24,7 @@ flash: check
 	$(IDF_ENV) && idf.py -C $(T) -p $(PORT) flash
 
 log: check
-	$(IDF_ENV) && python log.py $(PORT)
+	$(IDF_ENV) && python log.py $(PORT) $(WAIT)
 
 check:
 	@test -n "$(T)" -a -f "$(T)/CMakeLists.txt" || { echo "T must name a test folder: make build T=board" >&2; exit 2; }

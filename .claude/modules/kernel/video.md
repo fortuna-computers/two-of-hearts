@@ -1,6 +1,6 @@
 # Video
 
-800x600 VGA straight from the P4's parallel RGB peripheral (DECISIONS "Video: VGA straight from the P4's pins", "12-bit color (4-4-4)"). Source: Andre's design notes of 2026-12-22, checked against the schematic, the datasheet and IDF 6.1. Tested so far: the sync signal, a picture in 256 fixed colors and the 12-bit palette with nothing else running ("Bring-up", 2.2a to 2.2c1).
+800x600 VGA straight from the P4's parallel RGB peripheral (DECISIONS "Video: VGA straight from the P4's pins", "12-bit color (4-4-4)"). Source: Andre's design notes of 2026-12-22, checked against the schematic, the datasheet and IDF 6.1. Tested so far: the sync signal, a picture in 256 fixed colors and the 12-bit palette, alone and under memory load ("Bring-up", 2.2a to 2.2c2).
 
 ## Modes
 
@@ -32,7 +32,7 @@ The VGA connector's pins are in `pinout.md`. Full scale into 75 ohm at 3.3 V is 
 ## Palette
 
 - A framebuffer byte is an index into 256 entries of 12-bit color, looked up for every pixel of every frame in the RGB driver's `no_fb` mode (`on_bounce_empty`, a hard deadline).
-- Cost at 800x600, measured 2026-12-23 with nothing else running and the framebuffer in PSRAM: 8.7 cycles per pixel, 63% of one core at 400 MHz, without entering and leaving the interrupt. At 960x540 (31.1 Mpixel/s instead of 28.8) about 8% more, by calculation. Under memory load: 2.2c2.
+- Cost at 800x600, measured 2026-12-23 with nothing else running and the framebuffer in PSRAM: 8.7 cycles per pixel, 63% of one core at 400 MHz, without entering and leaving the interrupt. At 960x540 (31.1 Mpixel/s instead of 28.8) about 8% more, by calculation. With the other core copying PSRAM at 18 MB/s: 9.4 cycles, 68%. A window with its own palette adds about 1%.
 - The PPA has palette RAM in hardware, but IDF 6.1's driver doesn't support it (`ppa_blend.c:199`).
 - System palette: 6x6x6 cube (levels 0, 3, 6, 9, C, F), 10 extra grays, 30 free entries. Programs ask for `color(r, g, b)`, not fixed indexes. Palettes change during vertical blanking; the OS restores the system palette when a game exits.
 
@@ -46,7 +46,24 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - Nothing else running, 5 s each: with buffers of 10 lines the slowest used 72% of its 264 us (63% of one core); with 20 lines, 69% of 528 us (63%). No late buffer, no lost frame. It stays at 10 lines.
    - A warning for 2.2c2: in a frame where core 0 was also writing the framebuffer in PSRAM, one buffer of 10 lines took 96-99% of its time.
    - IDF's driver, on the P4: a late CPU is silent (the DMA sends the old lines again), and a lost interrupt shifts the picture for good (its resync exists only for the S3). A palette must change when the first buffer of a frame is filled, not at VSYNC, which comes after the first 20 lines are ready.
-4. 2.2c2: the same under memory load, framebuffer in SRAM against PSRAM.
+4. 2.2c2, done 2026-12-23 (`bringup/vga-palette`): the same while core 0 copies PSRAM with `memcpy`. The slowest buffer, in % of its 264 us (10 lines):
+
+   | Copying | PSRAM | SRAM |
+   |---|---|---|
+   | nothing | 66% | 48% |
+   | 5 MB/s | 76% | 62% |
+   | 9 MB/s | 81% | 63% |
+   | 18 MB/s | 83% (60 s; no late buffer) | 64% |
+   | 27 MB/s | 95% | 76% |
+   | 36 MB/s | 107%, late buffers | 78% |
+   | nonstop (47 and 53 MB/s) | over 200%, 97% of the frames lost, picture shifted | 99-103%, no frame lost |
+
+   10 s each, but 60 s at 18 MB/s. An MB copied is read and written.
+   - 20 lines instead of 10 don't help: 83% at 18 MB/s, 93% at 27, 101% at 36, and nonstop still breaks.
+   - An SRAM framebuffer leaves 68 KB of internal RAM, and fits beside the line buffers only without IDF's 32 KB reserve (`CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=0`).
+   - A window with its own palette, at an odd position: 69% against 66%, edges and colors right (Andre, with photos).
+   - A shifted picture can be detected: the first buffer filled after a VSYNC is no longer the usual one. Deleting the panel and creating it again fixes it (Andre, with photos).
+   - Writing to the internal flash shifts the picture for good: 64 KB, 166 ms to write and 135 ms to erase, 12 frames lost. The cache is off meanwhile, and the video's interrupt with it.
 5. 2.2d: the widescreen signal.
 
 ## Decisions
@@ -55,10 +72,13 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **2026-12-23, What the palette may cost, and how it is measured (2.2c).** (Andre.) Video may take one full core if needed. The framebuffer goes in PSRAM if no buffer is ever late there, even with the other core copying PSRAM nonstop, and the slowest one uses at most 90% of its time (a bare pass would fail in the real OS). SRAM is measured too, to know what it would save. In the test, core 1 does only video; not yet a decision for the OS. Two buffers of 10 lines in SRAM (32 KB), 20 lines if that is too tight. The firmware times every buffer itself, because IDF's driver says nothing when the CPU is late: it sends the old lines again. No oscilloscope: the colors' 0 V in blanking is checked by reading the pins.
 
+- **2026-12-23, The framebuffer lives in PSRAM (2.2c2).** (Andre.) With two line buffers of 10 lines in SRAM (32 KB). It fails the rule above, which asked for nonstop copying, so the rule is now softer: no buffer late, and the slowest at most 90% of its time, while the other core copies up to about 18 MB/s. The OS keeps its own big copies below that, in small pieces with pauses. It can't limit what a program does, so it also checks whether the picture has shifted and restarts the video if so, with a short flicker. Why: SRAM would do better, but takes 469 KB that the OS can't spare. Rejected: the framebuffer in SRAM; buffers of 20 lines (no real gain).
+
 ## Open design questions
 
 - **Where the settings of the old Ctrl+F12 menu go**: the terminal's (font, cursor, colors, bell), the monitor's shape, the keyboard layout, Wi-Fi and Bluetooth pairing. Applications in the GUI; with the window manager. The first Bluetooth keyboard needs a way to be paired without one.
 - **The signal that carries each game mode.** Claude's pick: 640x480 on 4:3 (320x240 at 2x; 320x180 at 2x with bars). On widescreen, the GUI's signal: at 960x540, 320x180 at 3x fills it and 320x240 at 2x has bars all around; at 848x480 both go at 2x, with bars. Check on the monitor.
 - **To test: 960x540 on Andre's monitor (2.2d).** It is not a standard VGA mode.
-- **To measure: the cost of switching palettes within a line** (DECISIONS "A windowed game keeps its own palette").
-- **Where the framebuffer lives.** The notes put it in SRAM: 480 KB of the 768 at 800x600 (518 KB at 960x540). The L2 cache takes at least 128 KB, so about 160 KB would be left for the kernel's data, stacks and DMA buffers, and Ace already ran out of internal RAM (its task 16.52). Claude's pick: PSRAM, with only line buffers in SRAM (about 29 MB/s of reads). Decided by 2.2c2, with the rule in "Decisions".
+- **Writing to the internal flash shifts the picture (2.2c2).** Either the OS restarts the video after each write, or the code runs from PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`), which can leave the cache on during the writes, for more PSRAM traffic. Not tried.
+- **To test: a window with its own palette at 18 MB/s of copying.** Measured only with no copying and nonstop.
+- **To test: doubling a game's 320x240 in the palette lookup**, instead of copying it at 640x480, which at 60 frames/s would use the whole 18 MB/s (by calculation).
