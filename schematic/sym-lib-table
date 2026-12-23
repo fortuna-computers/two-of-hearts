@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "two-of-hearts") (type "KiCad") (uri "${KIPRJMOD}/two-of-hearts.kicad_sym") (options "") (descr "Two of Hearts parts"))
+)
