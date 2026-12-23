@@ -38,9 +38,12 @@ The VGA connector's pins are in `pinout.md`. Full scale into 75 ohm at 3.3 V is 
 
 ## Bring-up
 
-1. RGB332, 8-bit bus, no palette, high bits repeated on the low pins (R0=R3, G0=G3, B1=B3, B0=B2).
-2. 16-bit bus with 12 lines wired, and the palette lookup.
-3. Measure: CPU per frame, framebuffer in SRAM against PSRAM, color lines at 0 V in blanking (scope).
+Task 2.2 is split in three (Andre, 2026-12-23): only the sync lines are wired so far, and a monitor that recognizes the signal is worth knowing before soldering the colors.
+
+1. 2.2a: only HSYNC and VSYNC; the monitor should show black and report 800x600 at 60 Hz.
+2. 2.2b: RGB332, 8-bit bus, no palette, high bits repeated on the low pins (R0=R3, G0=G3, B1=B3, B0=B2).
+3. 2.2c: 16-bit bus with 12 lines wired, and the palette lookup.
+4. 2.2c: measure CPU per frame, framebuffer in SRAM against PSRAM, color lines at 0 V in blanking (scope).
 
 ## Open design questions
 
