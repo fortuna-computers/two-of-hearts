@@ -1,6 +1,6 @@
 # Video
 
-800x600 VGA straight from the P4's parallel RGB peripheral (DECISIONS "Video: VGA straight from the P4's pins", "12-bit color (4-4-4)"). Source: Andre's design notes of 2026-12-22, checked against the schematic, the datasheet and IDF 6.1. Nothing built or tested.
+800x600 VGA straight from the P4's parallel RGB peripheral (DECISIONS "Video: VGA straight from the P4's pins", "12-bit color (4-4-4)"). Source: Andre's design notes of 2026-12-22, checked against the schematic, the datasheet and IDF 6.1. Tested so far: the sync signal ("Bring-up", 2.2a).
 
 ## Modes
 
@@ -38,9 +38,9 @@ The VGA connector's pins are in `pinout.md`. Full scale into 75 ohm at 3.3 V is 
 
 ## Bring-up
 
-Task 2.2 is split in three (Andre, 2026-12-23): only the sync lines are wired so far, and a monitor that recognizes the signal is worth knowing before soldering the colors.
+Task 2.2 is split in three (Andre, 2026-12-23): a monitor that recognizes the signal is worth knowing before soldering the colors.
 
-1. 2.2a: only HSYNC and VSYNC; the monitor should show black and report 800x600 at 60 Hz.
+1. 2.2a, done 2026-12-23 (`bringup/vga-sync`): only HSYNC and VSYNC, from IDF's RGB driver. Andre's monitor recognizes it as 800x600 at 60 Hz. Read back on the Nano's pins: HSYNC 37.85 kHz, VSYNC 61 pulses in 1 s, both positive.
 2. 2.2b: RGB332, 8-bit bus, no palette, high bits repeated on the low pins (R0=R3, G0=G3, B1=B3, B0=B2).
 3. 2.2c: 16-bit bus with 12 lines wired, and the palette lookup.
 4. 2.2c: measure CPU per frame, framebuffer in SRAM against PSRAM, color lines at 0 V in blanking (scope).

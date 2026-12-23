@@ -15,7 +15,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 2.2a VGA sync: does the monitor recognize 800x600 at 60 Hz with only HSYNC and VSYNC connected? (`.claude/plans/vga-sync.md`) | ✅ | S | Sonnet |
 | 2.2b VGA picture at 800x600 in RGB332. Needs 2.2a and the color resistors wired (`.claude/modules/kernel/video.md` "Bring-up"). | | | |
 | 2.2c VGA with the 12-bit palette; measure the CPU cost and the framebuffer in SRAM against PSRAM. Needs 2.2b. | | | |
 | 2.3 microSD at 3.3 V together with video (shared supply, LDO 4). | | | |

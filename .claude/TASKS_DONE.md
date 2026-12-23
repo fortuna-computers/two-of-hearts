@@ -9,3 +9,4 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 ### 2. Hardware bring-up
 
 - [x] 2.1 Build, flash and log on the Nano: `bringup/` (Makefile, `log.py`, `sdkconfig.common`) and its first test, `bringup/board`; results in `.claude/design.md` "Clock and memory"; done 2026-12-23.
+- [x] 2.2a VGA sync: Andre's monitor recognizes 800x600 at 60 Hz with only HSYNC and VSYNC connected, `bringup/vga-sync`; results in `.claude/modules/kernel/video.md` "Bring-up"; done 2026-12-23.
