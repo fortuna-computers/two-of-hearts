@@ -38,21 +38,24 @@ The VGA connector's pins are in `pinout.md`. Full scale into 75 ohm at 3.3 V is 
 
 ## Bring-up
 
-Task 2.2 is split in three (Andre, 2026-12-23): a monitor that recognizes the signal is worth knowing before soldering the colors.
+Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is worth knowing before soldering the colors.
 
 1. 2.2a, done 2026-12-23 (`bringup/vga-sync`): only HSYNC and VSYNC, from IDF's RGB driver. Andre's monitor recognizes it as 800x600 at 60 Hz. Read back on the Nano's pins: HSYNC 37.85 kHz, VSYNC 61 pulses in 1 s, both positive.
 2. 2.2b, done 2026-12-23 (`bringup/vga-picture`): RGB332, 8-bit bus, no palette, high bits repeated on the low pins (R0=R3, G0=G3, B1=B3, B0=B2). All 12 color lines work, in the right order; colors right, no flicker, 1-pixel lines sharp (Andre, with photos). The hardware puts the colors at 0 V during HSYNC by itself (0 of about 5,400 samples high). The framebuffer is read straight from PSRAM, with no underrun while nothing else uses the memory.
-3. 2.2c: 16-bit bus with 12 lines wired, and the palette lookup.
-4. 2.2c: measure CPU per frame, framebuffer in SRAM against PSRAM, color lines at 0 V in blanking (scope).
+3. 2.2c1: 16-bit bus with 12 lines wired, the palette lookup, and its CPU cost.
+4. 2.2c2: the same under memory load, framebuffer in SRAM against PSRAM.
+5. 2.2d: the widescreen signal.
 
 ## Decisions
 
 - **2026-12-23, The VGA picture test checks its own wiring (2.2b).** (Andre.) All 12 color lines are soldered before the test. At every start, before video, the firmware looks for shorts, so two outputs never fight; with the monitor's cable out it also finds open lines, because the four resistors of a color meet at the connector. One screen area per GPIO, changed with BOOT, shows swapped lines and wrong resistors, which only an eye can judge. Rejected: one color first, then the others.
 
+- **2026-12-23, What the palette may cost, and how it is measured (2.2c).** (Andre.) Video may take one full core if needed. The framebuffer goes in PSRAM if no buffer is ever late there, even with the other core copying PSRAM nonstop, and the slowest one uses at most 90% of its time (a bare pass would fail in the real OS). SRAM is measured too, to know what it would save. In the test, core 1 does only video; not yet a decision for the OS. Two buffers of 10 lines in SRAM (32 KB), 20 lines if that is too tight. The firmware times every buffer itself, because IDF's driver says nothing when the CPU is late: it sends the old lines again. No oscilloscope: the colors' 0 V in blanking is checked by reading the pins.
+
 ## Open design questions
 
 - **Where the settings of the old Ctrl+F12 menu go**: the terminal's (font, cursor, colors, bell), the monitor's shape, the keyboard layout, Wi-Fi and Bluetooth pairing. Applications in the GUI; with the window manager. The first Bluetooth keyboard needs a way to be paired without one.
 - **The signal that carries each game mode.** Claude's pick: 640x480 on 4:3 (320x240 at 2x; 320x180 at 2x with bars). On widescreen, the GUI's signal: at 960x540, 320x180 at 3x fills it and 320x240 at 2x has bars all around; at 848x480 both go at 2x, with bars. Check on the monitor.
-- **To test: 960x540 on Andre's monitor.** It is not a standard VGA mode.
+- **To test: 960x540 on Andre's monitor (2.2d).** It is not a standard VGA mode.
 - **To measure: the cost of switching palettes within a line** (DECISIONS "A windowed game keeps its own palette").
-- **Where the framebuffer lives.** The notes put it in SRAM: 480 KB of the 768 at 800x600 (518 KB at 960x540). The L2 cache takes at least 128 KB, so about 160 KB would be left for the kernel's data, stacks and DMA buffers, and Ace already ran out of internal RAM (its task 16.52). Claude's pick: PSRAM, with only line buffers in SRAM (about 29 MB/s of reads). Decide from the measurement.
+- **Where the framebuffer lives.** The notes put it in SRAM: 480 KB of the 768 at 800x600 (518 KB at 960x540). The L2 cache takes at least 128 KB, so about 160 KB would be left for the kernel's data, stacks and DMA buffers, and Ace already ran out of internal RAM (its task 16.52). Claude's pick: PSRAM, with only line buffers in SRAM (about 29 MB/s of reads). Decided by 2.2c2, with the rule in "Decisions".

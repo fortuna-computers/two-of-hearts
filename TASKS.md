@@ -15,7 +15,9 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 2.2c VGA with the 12-bit palette; measure the CPU cost and the framebuffer in SRAM against PSRAM. Needs 2.2b. | | | |
+| 2.2c1 VGA with the 12-bit palette, and its CPU cost with nothing else running (`.claude/plans/vga-palette.md`). | ✅ | M | Opus |
+| 2.2c2 The palette under memory load: framebuffer in PSRAM against SRAM, a second palette in a window, writing to flash (`.claude/plans/vga-load.md`). Needs 2.2c1. | ✅ | M | Opus |
+| 2.2d 960x540 on Andre's monitor, else 848x480. Needs 2.2c1. | | | |
 | 2.3 microSD at 3.3 V together with video (shared supply, LDO 4). | | | |
 | 2.4 ESP32-C6: Wi-Fi, and a Bluetooth LE keyboard and mouse. | | | |
 | 2.5 USB: the Type-C port at 3 Mbit/s without errors, and a keyboard and a mouse through a hub on the USB-A port (`fsls_only`). | | | |
