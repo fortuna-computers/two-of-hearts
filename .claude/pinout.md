@@ -58,7 +58,7 @@ What the perfboard needs besides the Nano (DECISIONS "Small hardware picks", "Bu
 | Level shifter module, 4 channels, BSS138 type | 1 | monitor DDC and dumb terminal, "Level shifter" below |
 | VGA connector, DE-15 female | 1 | "VGA connector" below |
 | Resistors 470, 1k, 2.2k, 4.7k | 3 of each | the color lines, one of each per color, "VGA resistors" below |
-| Resistors 47-100 ohm | 2 | HSYNC and VSYNC, "VGA resistors" below |
+| Resistors 100 ohm | 2 | HSYNC and VSYNC, "VGA resistors" below |
 | Resistors 220 ohm | 2 | dumb terminal lines, between the connector and the level shifter |
 | USB-C power connector on a small board, with 5.1k from CC1 and from CC2 to GND | 1 | "Power connector" below |
 | Schottky diode, 3 A (1N5822 type) | 1 | between the power connector and 5V (Claude's pick, to confirm) |
@@ -128,8 +128,8 @@ One resistor in series on each line, between the Nano's pin and the VGA connecto
 
 | Sync line | Resistor | From | To |
 |---|---|---|---|
-| HSYNC | 47-100 ohm | GPIO 5 (P1-11) | VGA pin 13 |
-| VSYNC | 47-100 ohm | GPIO 4 (P1-12) | VGA pin 14 |
+| HSYNC | 100 ohm | GPIO 5 (P1-11) | VGA pin 13 |
+| VSYNC | 100 ohm | GPIO 4 (P1-12) | VGA pin 14 |
 
 ### Dumb terminal connector
 
