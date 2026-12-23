@@ -57,7 +57,7 @@ What the perfboard needs besides the Nano (DECISIONS "Small hardware picks", "Bu
 |---|:-:|---|
 | Level shifter module, 4 channels, BSS138 type | 1 | monitor DDC and dumb terminal, "Level shifter" below |
 | VGA connector, DE-15 female | 1 | "VGA connector" below |
-| Resistors 510, 1k, 2k, 4.3k | 3 of each | the color lines, one of each per color, "VGA resistors" below |
+| Resistors 470, 1k, 2.2k, 4.7k | 3 of each | the color lines, one of each per color, "VGA resistors" below |
 | Resistors 47-100 ohm | 2 | HSYNC and VSYNC, "VGA resistors" below |
 | Resistors 220 ohm | 2 | dumb terminal lines, between the connector and the level shifter |
 | USB-C power connector on a small board, with 5.1k from CC1 and from CC2 to GND | 1 | "Power connector" below |
@@ -117,14 +117,14 @@ LV and HV must not be swapped: the P4's pins take only 3.3 V.
 
 ### VGA resistors
 
-One resistor in series on each line, between the Nano's pin and the VGA connector. The four of a color join at the connector's pin. Bit 3 is the strongest, so it has the smallest resistor.
+One resistor in series on each line, between the Nano's pin and the VGA connector. The four of a color join at the connector's pin. Bit 3 is the strongest, so it has the smallest resistor. The values are the ones Andre has (2026-12-22).
 
 | Bit | Resistor | Red (VGA pin 1) | Green (VGA pin 2) | Blue (VGA pin 3) |
 |:-:|---|---|---|---|
-| 3 | 510 ohm | GPIO 20 (P1-13) | GPIO 23 (P1-7) | GPIO 32 (P1-23) |
+| 3 | 470 ohm | GPIO 20 (P1-13) | GPIO 23 (P1-7) | GPIO 32 (P1-23) |
 | 2 | 1k | GPIO 21 (P1-15) | GPIO 26 (P1-21) | GPIO 33 (P1-24) |
-| 1 | 2k | GPIO 22 (P1-16) | GPIO 27 (P1-22) | GPIO 47 (P2-15) |
-| 0 | 4.3k | GPIO 3 (P2-9) | GPIO 2 (P2-11) | GPIO 48 (P2-16) |
+| 1 | 2.2k | GPIO 22 (P1-16) | GPIO 27 (P1-22) | GPIO 47 (P2-15) |
+| 0 | 4.7k | GPIO 3 (P2-9) | GPIO 2 (P2-11) | GPIO 48 (P2-16) |
 
 | Sync line | Resistor | From | To |
 |---|---|---|---|
