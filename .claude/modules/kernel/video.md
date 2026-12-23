@@ -32,7 +32,7 @@ The VGA connector's pins are in `pinout.md`. Full scale into 75 ohm at 3.3 V is 
 ## Palette
 
 - A framebuffer byte is an index into 256 entries of 12-bit color, looked up for every pixel of every frame in the RGB driver's `no_fb` mode (`on_bounce_empty`, a hard deadline).
-- Estimated cost at 800x600: 5-7 cycles per pixel, 28.8 Mpixel/s, so 36-50% of one core at 400 MHz and 40-56% at 360; at 960x540 (31.1 Mpixel/s) about 8% more. To be measured.
+- Estimated cost at 800x600: 5-7 cycles per pixel, 28.8 Mpixel/s, so 36-50% of one core at 400 MHz, our chip's clock; at 960x540 (31.1 Mpixel/s) about 8% more. To be measured.
 - The PPA has palette RAM in hardware, but IDF 6.1's driver doesn't support it (`ppa_blend.c:199`).
 - System palette: 6x6x6 cube (levels 0, 3, 6, 9, C, F), 10 extra grays, 30 free entries. Programs ask for `color(r, g, b)`, not fixed indexes. Palettes change during vertical blanking; the OS restores the system palette when a game exits.
 

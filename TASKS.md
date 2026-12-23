@@ -15,7 +15,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 2.1 Build, flash and log on the Nano: chip revision, CPU clock, PSRAM, free internal RAM. | | | |
 | 2.2 VGA picture at 800x600: RGB332 first, then the 12-bit palette; measure the CPU cost and the framebuffer in SRAM against PSRAM (`.claude/modules/kernel/video.md`). | | | |
 | 2.3 microSD at 3.3 V together with video (shared supply, LDO 4). | | | |
 | 2.4 ESP32-C6: Wi-Fi, and a Bluetooth LE keyboard and mouse. | | | |

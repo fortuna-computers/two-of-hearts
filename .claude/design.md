@@ -12,9 +12,9 @@
 
 ## Hardware: Waveshare ESP32-P4-Nano
 
-From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https://files.waveshare.com/wiki/ESP32-P4-NANO/ESP32-P4-NANO-schematic.pdf), read 2026-12-22. Nothing tried on a board yet.
+From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https://files.waveshare.com/wiki/ESP32-P4-NANO/ESP32-P4-NANO-schematic.pdf), read 2026-12-22. What was tried on our board is marked "measured" (`bringup/`).
 
-- **CPU**: ESP32-P4, two RISC-V cores at 360 or 400 MHz (by chip revision, see "Clock and memory") plus a low-power core; 768 KB L2 memory, 32 MB PSRAM in the package, 16 MB flash. Not Xtensa: every Ace ELF must be rebuilt.
+- **CPU**: ESP32-P4, two RISC-V cores at 400 MHz plus a low-power core; 768 KB L2 memory, 32 MB PSRAM in the package, 16 MB flash. Not Xtensa: every Ace ELF must be rebuilt.
 - **Radio**: none in the P4. An ESP32-C6-MINI-1 on SDIO (GPIO 14-19, reset GPIO 54) gives Wi-Fi 6 and Bluetooth **LE only**: classic Bluetooth keyboards and mice can't work.
 - **Display**: no video output, only MIPI-DSI, 2 lanes, on a 15-pin Raspberry Pi 4 style connector. The DSI bridge takes RGB888, RGB565, YUV422 or gray, no palette. The PPA has palette (CLUT) RAM in hardware, but IDF 6.1's driver doesn't support it (`ppa_blend.c:199`).
 - **USB**: Type-C is a USB-UART bridge (CH343P, whose RTS and DTR reset the chip and enter download mode) on UART0 (GPIO 37/38, also on the header), used for flashing and the PC link; it can also power the board. A transistor (Q2) lets its 5 V into the board but nothing back out to the PC. Type-A is the high-speed OTG port. GPIO 24/25 are the chip's USB Serial/JTAG by default; we use them as plain pins.
@@ -25,7 +25,7 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
 - **I2C**: GPIO 7 (SDA) and 8 (SCL), shared by the codec and the DSI and CSI connectors.
 - **Free GPIOs**: the header has 28, but 10 already have a job: 0/1 (32 kHz crystal), 6 and 54 (C6), 7/8 (I2C), 37/38 (UART0), 45 (microSD power switch), 53 (amplifier). Left: 18, of which VGA takes 14 (`modules/kernel/video.md`). **Left after VGA, all free: 24, 25, 36 and 46.** GPIO 36 is a strapping pin with a pull-up, read only when BOOT is held at reset (it must be high for download mode).
 - **GPIO 39-48 run on VDD_IO_5** (datasheet), which the board feeds from the chip's LDO channel 4, the same supply as the microSD card. The firmware must turn LDO 4 on at 3.3 V before video starts and leave it there, so the card never uses the 1.8 V UHS modes.
-- **Clock and memory**: chip revision 3 and later runs at 400 MHz, earlier ones at 360 (IDF 6.1); ours is not known yet. The L2 cache takes 128, 256 or 512 KB out of the 768 KB.
+- **Clock and memory** (measured 2026-12-23, `bringup/board`): our chip is revision 3.2 and runs at 400 MHz. All 32 MB of PSRAM work at 200 MHz; revision 3 also allows 250, not tried. The L2 cache takes 128, 256 or 512 KB out of the 768 KB. With 128 KB (IDF's default), a small program has 585 KB of internal RAM free, the largest block 496 KB: enough for one 800x600 8-bit framebuffer (469 KB), not for a 960x540 one (506 KB).
 - **Parallel RGB (LCD peripheral)**: signals go to any GPIO through the matrix; the bus is 8, 16 or 24 bits wide, but unused data lines, PCLK and DE can stay unconnected (-1). With `no_fb`, the `on_bounce_empty` callback fills each bounce buffer, which is where an 8-bit framebuffer can go through a palette (CPU cost not measured).
 - **Buttons**: BOOT (GPIO 35, shared with Ethernet TXD1), RESET.
 
