@@ -64,7 +64,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - A window with its own palette, at an odd position: 69% against 66%, edges and colors right (Andre, with photos).
    - A shifted picture can be detected: the first buffer filled after a VSYNC is no longer the usual one. Deleting the panel and creating it again fixes it (Andre, with photos).
    - Writing to the internal flash shifts the picture for good: 64 KB, 166 ms to write and 135 ms to erase, 12 frames lost. The cache is off meanwhile, and the video's interrupt with it.
-5. 2.2d: the widescreen signal.
+5. 2.2d1: the widescreen signal, on Andre's Dell P2422H. 2.2d2: the palette's cost there.
 
 ## Decisions
 
@@ -74,11 +74,13 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **2026-12-23, The framebuffer lives in PSRAM (2.2c2).** (Andre.) With two line buffers of 10 lines in SRAM (32 KB). It fails the rule above, which asked for nonstop copying, so the rule is now softer: no buffer late, and the slowest at most 90% of its time, while the other core copies up to about 18 MB/s. The OS keeps its own big copies below that, in small pieces with pauses. It can't limit what a program does, so it also checks whether the picture has shifted and restarts the video if so, with a short flicker. Why: SRAM would do better, but takes 469 KB that the OS can't spare. Rejected: the framebuffer in SRAM; buffers of 20 lines (no real gain).
 
+- **2026-12-23, How the widescreen signal is chosen (2.2d).** (Andre.) On his Dell P2422H: 1920x1080, so each pixel of 960x540 can be exactly 2x2 of its own. Three timings of 960x540 are tried, because a monitor guesses the mode from the sync lines' rates and polarity; the first that is complete and sharp wins, else the standard 848x480. In RGB332 without the palette, whose cost at the chosen signal is measured apart. The A1703-T, the graphics card's bench monitor, is 5:4 and stays at 800x600. Rejected: 960x540 inside a 1920x1080 signal, each pixel and line sent twice; the monitor would see its own mode, but the P4's video peripheral counts at most 1,024 lines (10 bits: `lcd_vt_height` in `lcd_cam_struct.h`) and 1080p has 1,125.
+
 ## Open design questions
 
 - **Where the settings of the old Ctrl+F12 menu go**: the terminal's (font, cursor, colors, bell), the monitor's shape, the keyboard layout, Wi-Fi and Bluetooth pairing. Applications in the GUI; with the window manager. The first Bluetooth keyboard needs a way to be paired without one.
 - **The signal that carries each game mode.** Claude's pick: 640x480 on 4:3 (320x240 at 2x; 320x180 at 2x with bars). On widescreen, the GUI's signal: at 960x540, 320x180 at 3x fills it and 320x240 at 2x has bars all around; at 848x480 both go at 2x, with bars. Check on the monitor.
-- **To test: 960x540 on Andre's monitor (2.2d).** It is not a standard VGA mode.
+- **To test: 960x540 on Andre's Dell P2422H (2.2d1).** It is not a standard VGA mode.
 - **Writing to the internal flash shifts the picture (2.2c2).** Either the OS restarts the video after each write, or the code runs from PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`), which can leave the cache on during the writes, for more PSRAM traffic. Not tried.
 - **To test: a window with its own palette at 18 MB/s of copying.** Measured only with no copying and nonstop.
 - **To test: doubling a game's 320x240 in the palette lookup**, instead of copying it at 640x480, which at 60 frames/s would use the whole 18 MB/s (by calculation).
