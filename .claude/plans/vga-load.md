@@ -33,11 +33,11 @@ All in `bringup/vga-palette`, using its timing code. Use the `BUFFER_LINES` that
 
 6. **`RESULT: ok`** when B and D have no lost frame, no late buffer and a worst time used of at most 90%; else `failed`. Print it after F, before the flash case. If it fails only on time with 10 lines, run again built with 20.
 
-7. **Writing to flash**, after the result, a record only:
+7. **Writing to flash**, after the result, a record only. It starts at the first BOOT press, so that the log can be reopened:
    - What to expect: each erase or write turns the cache off, and the video interrupt with it (`LCD_RGB_ISR_IRAM_SAFE` is off). Frames are lost and, on the P4, the picture may stay shifted (see 2.2c1's facts). Leave that option off: with it the callback would read PSRAM with the cache off and crash.
    - Where: 64 KB at 0xF00000 with `esp_flash_*` on `esp_flash_default_chip`, far past the firmware. Read it first: if it is not all 0xFF, print that and skip the case. Never erase something found there.
    - Write 64 KB of a pattern, read it back, erase it again. Print the time taken, the lost frames, and whether frames are complete afterwards.
-   - Wait for BOOT, so Andre can see whether the picture is shifted; then delete the panel and create it again (from `VIDEO_CORE`), and print whether that brings it back.
+   - Wait for a second BOOT press, so Andre can see whether the picture is shifted; then delete the panel and create it again (from `VIDEO_CORE`), and print whether that brings it back.
 
 8. Then 2.2c1's screens, plus one: the same 256-index grid inside and outside the window, with the system palette outside and the hues inside.
 
