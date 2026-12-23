@@ -3,16 +3,18 @@
 Short on purpose: it is read at the start of every session. Add only what the next session needs.
 
 ## Where we are
-- 2026-12-22: project started. The workflow is in place (carried over from Ace of Clubs); no code yet.
+- 2026-12-22: project started. The workflow is in place (carried over from Ace of Clubs).
+
+- 2026-12-23: bring-up started: test firmwares in `bringup/`. Done: 2.1 (build, flash, log) and 2.2a (the monitor recognizes 800x600 at 60 Hz from the sync lines). No OS code yet.
 
 - Settled so far: VGA from the P4's pins with a 12-bit palette (`modules/kernel/video.md`), a new kernel in layers (`design.md` "Architecture").
 
-- Hardware design finished 2026-12-22 (`design.md`, `pinout.md`). Nothing built or tested.
+- Hardware design finished 2026-12-22 (`design.md`, `pinout.md`). Only the bring-up tests are built.
 
 - Video requirements discussed 2026-12-22 (`modules/kernel/video.md`): GUI and game modes. The dumb terminal and the text mode were removed the same day (DECISIONS). Left: what only the board can answer.
 
 - Kernel design finished 2026-12-22 (Andre: "I believe so"): `design.md`, `DECISIONS.md`, `modules/kernel/posix.md`. Left for when it is built: small details ("To define") and what only the board can answer ("To test": memory protection, `vfork`, saving the log after a crash).
 
 ## Next
-- Design first (Andre, 2026-12-22): discuss and document, in this order: hardware, kernel, window manager, applications. Andre says when a stage is finished; don't start the next one before. No task planning yet, except for the bring-up. **Next stage: the window manager, but Andre doesn't want to discuss it yet (2026-12-22).** What he has said so far is in `design.md` "Window manager". Meanwhile, the hardware bring-up goes on (Andre, 2026-12-23): 2.1 is done, the VGA tests (2.2a-c) are next. First question: overlapping windows, tiles, or one program at a time.
+- Design first (Andre, 2026-12-22): discuss and document, in this order: hardware, kernel, window manager, applications. Andre says when a stage is finished; don't start the next one before. No task planning yet, except for the bring-up. **Next stage: the window manager, but Andre doesn't want to discuss it yet (2026-12-22).** What he has said so far is in `design.md` "Window manager". Meanwhile, the hardware bring-up goes on (Andre, 2026-12-23). Next: 2.2b (first picture, RGB332): needs the color resistors soldered and a plan (`/planning 2.2b`). First question: overlapping windows, tiles, or one program at a time.
 - How to discuss with Andre: one short question per message, with Claude's pick, and nothing else to answer.
