@@ -45,6 +45,10 @@ Task 2.2 is split in three (Andre, 2026-12-23): a monitor that recognizes the si
 3. 2.2c: 16-bit bus with 12 lines wired, and the palette lookup.
 4. 2.2c: measure CPU per frame, framebuffer in SRAM against PSRAM, color lines at 0 V in blanking (scope).
 
+## Decisions
+
+- **2026-12-23, The VGA picture test checks its own wiring (2.2b).** (Andre.) All 12 color lines are soldered before the test. At every start, before video, the firmware looks for shorts, so two outputs never fight; with the monitor's cable out it also finds open lines, because the four resistors of a color meet at the connector. One screen area per GPIO, changed with BOOT, shows swapped lines and wrong resistors, which only an eye can judge. Rejected: one color first, then the others.
+
 ## Open design questions
 
 - **Where the settings of the old Ctrl+F12 menu go**: the terminal's (font, cursor, colors, bell), the monitor's shape, the keyboard layout, Wi-Fi and Bluetooth pairing. Applications in the GUI; with the window manager. The first Bluetooth keyboard needs a way to be paired without one.
