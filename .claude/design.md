@@ -7,7 +7,6 @@
 - Bluetooth keyboard and mouse.
 - A better OS: better design, and more compatible with POSIX through a POSIX layer.
 - Transparency and PC interoperability: over USB, Claude can do everything a user can.
-- The computer can act as a dumb terminal for an external FTDI or UART (RX/TX).
 - **A self-hosted C compiler**, eventually: one that runs on the board, under this OS (a major goal).
 - The same development workflow as Ace of Clubs.
 
@@ -24,7 +23,7 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
 - **Network**: 100 Mbit Ethernet (IP101).
 - **Clock**: 32.768 kHz crystal (GPIO 0/1) and a header for a rechargeable RTC battery.
 - **I2C**: GPIO 7 (SDA) and 8 (SCL), shared by the codec and the DSI and CSI connectors.
-- **Free GPIOs**: the header has 28, but 10 already have a job: 0/1 (32 kHz crystal), 6 and 54 (C6), 7/8 (I2C), 37/38 (UART0), 45 (microSD power switch), 53 (amplifier). Left: 18, of which VGA takes 14 (`modules/kernel/video.md`). **Left after VGA: 46 and 36 (the dumb terminal), 24 (its mode switch) and 25 (free).** GPIO 36 is a strapping pin with a pull-up, read only when BOOT is held at reset (it must be high for download mode).
+- **Free GPIOs**: the header has 28, but 10 already have a job: 0/1 (32 kHz crystal), 6 and 54 (C6), 7/8 (I2C), 37/38 (UART0), 45 (microSD power switch), 53 (amplifier). Left: 18, of which VGA takes 14 (`modules/kernel/video.md`). **Left after VGA, all free: 24, 25, 36 and 46.** GPIO 36 is a strapping pin with a pull-up, read only when BOOT is held at reset (it must be high for download mode).
 - **GPIO 39-48 run on VDD_IO_5** (datasheet), which the board feeds from the chip's LDO channel 4, the same supply as the microSD card. The firmware must turn LDO 4 on at 3.3 V before video starts and leave it there, so the card never uses the 1.8 V UHS modes.
 - **Clock and memory**: chip revision 3 and later runs at 400 MHz, earlier ones at 360 (IDF 6.1); ours is not known yet. The L2 cache takes 128, 256 or 512 KB out of the 768 KB.
 - **Parallel RGB (LCD peripheral)**: signals go to any GPIO through the matrix; the bus is 8, 16 or 24 bits wide, but unused data lines, PCLK and DE can stay unconnected (-1). With `no_fb`, the `on_bounce_empty` callback fills each bounce buffer, which is where an 8-bit framebuffer can go through a palette (CPU cost not measured).
@@ -37,13 +36,12 @@ The full pinout is in `pinout.md`; this is what lies outside video (`modules/ker
 | Use | GPIO | Notes |
 |---|---|---|
 | PC link, console | 37 (TX), 38 (RX) | UART0 through the Type-C port's CH343P; no flow control lines |
-| Terminal mode switch | 24 | to ground, internal pull-up; read at start. The chip starts with 24/25 as USB Serial/JTAG: the firmware must turn that off first |
-| Free | 25 | has the USB pull-up at start, see 24 |
-| Dumb terminal | 46 (RX), 36 (TX) | through the level shifter; 46 needs LDO 4 at 3.3 V |
+| Free | 24, 25 | the chip starts with them as USB Serial/JTAG (25 has the USB pull-up): the firmware must turn that off before using them |
+| Free | 36, 46 | 36 is a strapping pin (see "Free GPIOs"); 46 needs LDO 4 at 3.3 V |
 | Spare | 6 | also goes to the C6's IO2 (R52): check that its firmware leaves it alone |
 | I2C bus | 7 (SDA), 8 (SCL) | codec, monitor (through a level shifter), expansion devices |
 
-- **Headphones** are left out for now (DECISIONS "Sound is the board's speaker only"). No pins are left for a stereo DAC; a USB sound adapter on the hub is the way back.
+- **Headphones** are left out for now (DECISIONS "Sound is the board's speaker only"). The ways back: a USB sound adapter on the hub, or a stereo DAC on the pins that are free again (24, 25, 36, 46).
 - **Bluetooth audio.** Not through the C6: no classic Bluetooth (A2DP), and IDF 6.1 gives it neither LE isochronous channels nor LE Audio (`soc_caps.h`; only the H4 and S31 have them). Way out: a USB Bluetooth audio transmitter on the hub, the kind the computer sees as a USB sound card and that pairs by itself. Same driver as a USB sound adapter (USB audio class).
 - **Monitor DDC.** Wiring in `pinout.md`. The monitor answers at 0x50. The lines are at 5 V and the P4 takes only 3.3 V: two channels of the board's level shifter go between (DECISIONS "Small hardware picks"). It shares GPIO 7/8 (DECISIONS). Consequences: 0x50 is the monitor's, so an external EEPROM takes 0x51-0x57; EDID is read at 100 kHz; the I2C driver recovers a bus held low and reports it, since a bad monitor or cable would also cut off the codec. Without an answer (some cables lack these wires) the computer uses 800x600 at 60 Hz.
 - **Slow devices behind a hub.** Espressif's USB host has no transaction translator, so full- and low-speed devices (keyboards, mice) fail behind a high-speed hub unless the host is installed with `fsls_only`, which makes the whole port full speed (12 Mbit/s).
@@ -76,7 +74,7 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 4. The USB link to the PC: the Type-C port (DECISIONS). It exposes the whole tree ("PC link" below). Open: the packet format.
 5. Input: BLE and USB, wired devices through an external hub (DECISIONS).
 6. **Next stage**, not started. The window manager: how windows are arranged; how programs use the WM's fonts; the palette policy; text windows (the terminal folder is decided). Notes in "Window manager" below.
-7. Dumb terminal: settled ("Dumb terminal" below; its text mode is in `modules/kernel/video.md`).
+7. Dumb terminal: removed (DECISIONS "No dumb terminal and no text mode").
 8. The rest of the hardware: built on perfboard (DECISIONS); powered by a USB-C connector of its own, or by the Nano's Type-C port when developing (DECISIONS "A USB port of its own for power"); connectors and parts in `pinout.md`. Open: how the C6's firmware is updated (by the P4, or through its pins on P2), a case or not.
 
 ### Chip features to support
@@ -187,14 +185,6 @@ If it registers a name/id such as `player/1`, `/proc/player/1` is a link to `/pr
 Open:
 - The maximum size of a stream's queue, and who sets it.
 - Links (a name that leads to a resource elsewhere) exist in the kernel's folders and on the card; there, FAT's "hidden" mark is a link and "system" an executable (DECISIONS). Some computers leave hidden files of their own on a card (macOS does): a hidden file whose content isn't a path has to be treated as an ordinary file.
-
-### Dumb terminal
-
-Our computer acts as the terminal of another machine connected to the RX/TX pins.
-
-It is both a program and a boot mode (DECISIONS). The program opens `/dev/serial/data`, shows what arrives and sends what is typed. The boot mode is text mode, whose terminal starts connected to these pins and can also connect to our own shell, telnet or SSH (DECISIONS "Text mode is the terminal, with four connections"). Claude's proposal: the same terminal code serves both, so it is written once.
-
-A physical switch on the board, on GPIO 24, chooses the mode, read at start (DECISIONS): open is the normal system, closed to ground is the terminal, so the board also works with no switch.
 
 ### PC link
 

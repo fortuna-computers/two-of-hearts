@@ -112,7 +112,7 @@ Functions (17): `bind` `getaddrinfo` `getnameinfo` `getpeername` `getsockname` `
 
 Editors such as vi turn off echo and line editing, ask for the size of the window, and talk to the terminal even when `output` is a file. A program only gets plain streams.
 
-Decided: a terminal is a standard folder with `input`, `output` and `settings` (size, echo, line editing). To define: how the serial port, which has one two-way `data` stream, offers the same; how a program knows its terminal (perhaps a `terminal` line in the entry that starts it); and which programs Ctrl-C reaches. The last with the window manager.
+Decided: a terminal is a standard folder with `input`, `output` and `settings` (size, echo, line editing). To define: how a program knows its terminal (perhaps a `terminal` line in the entry that starts it); and which programs Ctrl-C reaches. The last with the window manager.
 
 Functions (20): `ctermid` `grantpt` `isatty` `posix_openpt` `ptsname` `ptsname_r` `tcdrain` `tcflow` `tcflush` `tcgetattr` `tcgetpgrp` `tcgetsid` `tcgetwinsize` `tcsendbreak` `tcsetattr` `tcsetpgrp` `tcsetwinsize` `ttyname` `ttyname_r` `unlockpt`
 

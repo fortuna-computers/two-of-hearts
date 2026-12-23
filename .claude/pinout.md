@@ -2,7 +2,7 @@
 
 Every pin checked against Waveshare's schematic (2026-12-22); functions are the current design, not built yet. The parts around the Nano and their pins are in "Parts and modules" below.
 
-Pins still without a use: GPIO 25 (free) and GPIO 6 (once the C6 is known to leave it alone).
+Pins still without a use: GPIO 24, 25, 36, 46 and GPIO 6 (once the C6 is known to leave it alone).
 
 ## Header P1
 
@@ -16,17 +16,17 @@ Pins still without a use: GPIO 25 (free) and GPIO 6 (once the C6 is known to lea
 | 11 | GPIO5 | VGA HSYNC | | 12 | GPIO4 | VGA VSYNC |
 | 13 | GPIO20 | VGA R3 | | 14 | GND | |
 | 15 | GPIO21 | VGA R2 | | 16 | GPIO22 | VGA R1 |
-| 17 | 3V3 | | | 18 | GPIO24 | Terminal mode switch, to GND (pin 20) |
+| 17 | 3V3 | | | 18 | GPIO24 | free (USB Serial/JTAG at start) |
 | 19 | GPIO25 | free (USB pull-up at start) | | 20 | GND | |
 | 21 | GPIO26 | VGA G2 | | 22 | GPIO27 | VGA G1 |
 | 23 | GPIO32 | VGA B3 | | 24 | GPIO33 | VGA B2 |
-| 25 | GND | | | 26 | GPIO36 | Terminal TX, through the level shifter; strapping pin, must be high for download mode |
+| 25 | GND | | | 26 | GPIO36 | free; strapping pin, must be high for download mode |
 
 ## Header P2
 
 | Pin | Net | Use | | Pin | Net | Use |
 |---|---|---|---|---|---|---|
-| 1 | 5V | | | 2 | LDO_VO4 | supply of GPIO 39-48 (VGA B1 and B0, Terminal RX) and the microSD; must be 3.3 V |
+| 1 | 5V | | | 2 | LDO_VO4 | supply of GPIO 39-48 (VGA B1 and B0) and the microSD; must be 3.3 V |
 | 3 | GND | | | 4 | GND | |
 | 5 | 3V3 | | | 6 | GPIO0 | clock crystal, don't use |
 | 7 | GND | | | 8 | GPIO1 | clock crystal, don't use |
@@ -34,7 +34,7 @@ Pins still without a use: GPIO 25 (free) and GPIO 6 (once the C6 is known to lea
 | 11 | GPIO2 | VGA G0 | | 12 | GPIO6 | spare (also the C6's IO2; to check) |
 | 13 | GPIO54 | C6 reset, don't use | | 14 | GPIO53 | speaker amplifier enable, don't use |
 | 15 | GPIO47 | VGA B1 | | 16 | GPIO48 | VGA B0 |
-| 17 | GPIO46 | Terminal RX, through the level shifter | | 18 | GND | |
+| 17 | GPIO46 | free | | 18 | GND | |
 | 19 | GPIO45 | microSD power, don't use | | 20 | C6 U0RXD | C6 firmware update |
 | 21 | C6 IO12 | | | 22 | C6 U0TXD | C6 firmware update |
 | 23 | C6 IO13 | | | 24 | C6 IO9 | C6 boot mode (firmware update) |
@@ -55,16 +55,13 @@ What the perfboard needs besides the Nano (DECISIONS "Small hardware picks", "Bu
 
 | Part | Qty | Connects to |
 |---|:-:|---|
-| Level shifter module, 4 channels, BSS138 type | 1 | monitor DDC and dumb terminal, "Level shifter" below |
+| Level shifter module, 4 channels, BSS138 type | 1 | monitor DDC, "Level shifter" below |
 | VGA connector, DE-15 female | 1 | "VGA connector" below |
 | Resistors 470, 1k, 2.2k, 4.7k | 3 of each | the color lines, one of each per color, "VGA resistors" below |
 | Resistors 100 ohm | 2 | HSYNC and VSYNC, "VGA resistors" below |
-| Resistors 220 ohm | 2 | dumb terminal lines, between the connector and the level shifter |
 | USB-C power connector on a small board, with 5.1k from CC1 and from CC2 to GND | 1 | "Power connector" below |
 | Schottky diode, 3 A (1N5822 type) | 1 | between the power connector and 5V (Claude's pick, to confirm) |
-| Male header, 6 pins | 1 | "Dumb terminal connector" below |
 | Qwiic connector, JST-SH 4 pins | 1 | "Qwiic connector" below |
-| Switch, on/off | 1 | GPIO 24 (P1-18) and GND (P1-20); no resistor |
 | Power LED and its resistor (value to choose) | 1 | 3.3 V and GND; no GPIO |
 | Female headers, 2x13, 2.54 mm | 2 | the Nano's P1 and P2, mounted upside down |
 | Speaker from the Nano kit | 1 | the Nano's speaker connector |
@@ -87,7 +84,7 @@ Power only, no data lines. The Nano's Type-C port may be plugged in at the same 
 
 ### Level shifter
 
-The usual 4-channel board; the order of its pins varies, so go by the printed names. Which channel does what is Claude's proposal: all four are equal.
+The usual 4-channel board; the order of its pins varies, so go by the printed names. Which channel does what is Claude's proposal: all four are equal. Channels 3 and 4 are free.
 
 | LV side (3.3 V) | Goes to | | HV side (5 V) | Goes to |
 |---|---|---|---|---|
@@ -95,8 +92,6 @@ The usual 4-channel board; the order of its pins varies, so go by the printed na
 | GND | GND | | GND | GND |
 | LV1 | GPIO 7, SDA (P1-3) | | HV1 | VGA pin 12 |
 | LV2 | GPIO 8, SCL (P1-5) | | HV2 | VGA pin 15 |
-| LV3 | GPIO 46, Terminal RX (P2-17) | | HV3 | 220 ohm, then terminal pin 4 |
-| LV4 | GPIO 36, Terminal TX (P1-26) | | HV4 | 220 ohm, then terminal pin 5 |
 
 LV and HV must not be swapped: the P4's pins take only 3.3 V.
 
@@ -130,22 +125,6 @@ One resistor in series on each line, between the Nano's pin and the VGA connecto
 |---|---|---|---|
 | HSYNC | 100 ohm | GPIO 5 (P1-11) | VGA pin 13 |
 | VSYNC | 100 ohm | GPIO 4 (P1-12) | VGA pin 14 |
-
-### Dumb terminal connector
-
-6-pin male header, FTDI cable (TTL-232R) order. An FTDI cable plugs straight in; its other end is the PC or machine we are the terminal of.
-
-| Pin | Cable color | Cable signal | Goes to |
-|---|---|---|---|
-| 1 | black | GND | GND |
-| 2 | brown | CTS (input) | pin 6, so a PC with flow control on doesn't wait forever |
-| 3 | red | 5 V (output) | nothing: it would join two 5 V supplies |
-| 4 | orange | TXD (output) | GPIO 46 (our RX) |
-| 5 | yellow | RXD (input) | GPIO 36 (our TX) |
-| 6 | green | RTS (output) | pin 2 |
-
-- Pins 4 and 5 go through 220 ohm and the level shifter. Not 1k: with the shifter's two 10k pull-ups a low would reach about 0.7 V by calculation, close to the P4's 0.8 V limit.
-- 5 V only: fine for 5 V and 3.3 V FTDI cables, whose chip takes 5 V. A bare 3.3 V device (another ESP32, a Raspberry Pi) must not be connected directly.
 
 ### Qwiic connector
 
