@@ -142,3 +142,5 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 - **Sound needs another clock than the APLL on widescreen (2.2d1).** The video takes it, at 74.25 MHz. I2S can use the 160 MHz clock instead, but its divided clock may be uneven, as the video's was; check by ear in 2.6.
 - **Writing to the internal flash shifts the picture (2.2c2).** Either the OS restarts the video after each write, or the code runs from PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`), which can leave the cache on during the writes, for more PSRAM traffic. Not tried.
 - **To test: doubling a game's 320x240 in the palette lookup**, instead of copying it at 640x480, which at 60 frames/s would use the whole 18 MB/s (by calculation), twice the limit on widescreen.
+- **To test: a windowed game at 2x read directly from its own buffer** by the palette lookup, which already changes palettes inside a window, instead of being copied to the framebuffer. For one window only: the lookup has a hard deadline.
+- **Rectangle copies and fills by hardware**: whether the 2D-DMA and the PPA disturb the video less or more than `memcpy` (2.2e).

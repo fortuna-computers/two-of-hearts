@@ -97,7 +97,7 @@ List in DECISIONS "Chip features the kernel supports". What is known to need tho
 
 - **High-speed USB**: excludes keyboards and mice behind the hub (Espressif's host has no transaction translator). `fsls_only` is set when the host is installed, so the kernel has to choose a speed, or reinstall the host to change it.
 - **Ethernet**: shares GPIO 35 with BOOT; its PHY driver is a component outside IDF 6 (a dependency to approve).
-- **PPA**: IDF 6.1's driver has no 8-bit palette format, so what it can do for our framebuffer is to be found out.
+- **PPA**: IDF 6.1's driver has no 8-bit palette format, but on revision 3 it can fill rectangles in 8-bit gray, which our indexes can pass for; scaling (bilinear) and blending would mix indexes. The 2D-DMA copies rectangles of 8-bit pixels. From IDF's source, to be tried in 2.2e.
 - **JPEG**: works in RGB, YUV or gray, not palette indexes.
 
 ### Platforms
@@ -224,6 +224,11 @@ Split between the kernel and an application, which also manages the fonts (DECIS
 - **Fonts**: the WM draws each letter once into a shared block (a glyph cache); programs copy the letters from it into their own framebuffers and ask only for the missing ones. A program running without the WM brings its own font.
 - **Input**: the kernel delivers keys and clicks to the right window; the WM chooses the focus and gets the clicks on title bars and its own shortcuts.
 - **Mouse pointer**: drawn by the kernel, so it stays smooth when the WM is busy.
+
+- **Offscreen window buffers** (Andre's idea, 2026-12-23: use the 2D acceleration for them). Each window's framebuffer (DECISIONS "Windows are split between the kernel and the WM") stays whole in PSRAM, and the kernel copies to the screen only the visible rectangles that changed. Moving or uncovering a window needs no redrawing by its program. The 2D-DMA would make the copies, with `memcpy` as the fallback (2.2e measures both).
+  - Memory is no problem: a window of 960x540 takes 518 KB.
+  - Speed is the limit. By calculation, at the 9 MB/s of 960x540: a 480x270 window takes 14 ms to copy, and dragging it at 60 steps/s 7.8 MB/s plus what it uncovers; the whole screen takes 58 ms. So: only what changed is copied, and dragging goes at 30 steps/s, or shows only an outline.
+  - A game at 2x in a window (18.4 MB/s at 60 frames/s) doesn't fit: the palette lookup would read it directly from its own buffer and double it (`modules/kernel/video.md` "Open design questions").
 
 ### Resources: notes for the discussion
 

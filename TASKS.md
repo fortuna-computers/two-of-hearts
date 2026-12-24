@@ -15,6 +15,7 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
+| 2.2e Rectangle copies (2D-DMA) and fills (PPA) of 8-bit pixels during the 960x540 video, against the CPU. Plan: `.claude/plans/rect-copy.md`. | ✅ | M | Opus |
 | 2.4 ESP32-C6: Wi-Fi, and a Bluetooth LE keyboard and mouse. | | | |
 | 2.5 USB: the Type-C port at 3 Mbit/s without errors, and a keyboard and a mouse through a hub on the USB-A port (`fsls_only`). | | | |
 | 2.6 Sound through the ES8311 and the speaker. | | | |
