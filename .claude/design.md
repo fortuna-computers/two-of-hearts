@@ -91,7 +91,7 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 5. Input: BLE and USB, wired devices through an external hub (DECISIONS).
 6. **Next stage**, not started. The window manager: how windows are arranged; how programs use the WM's fonts; the palette policy; text windows (the terminal folder is decided). Notes in "Window manager" below.
 7. Dumb terminal: removed (DECISIONS "No dumb terminal and no text mode").
-8. The rest of the hardware: built on perfboard (DECISIONS); powered by the Nano's Type-C port (DECISIONS "Power through the Type-C port only"); connectors and parts in `pinout.md`. Open: how the C6's firmware is updated (by the P4, or through its pins on P2), a case or not.
+8. The rest of the hardware: built on perfboard (DECISIONS); powered by the Nano's Type-C port (DECISIONS "Power through the Type-C port only"); connectors and parts in `pinout.md`. The C6's firmware is updated by the P4 (DECISIONS). Open: a case or not.
 
 ### Chip features to support
 
