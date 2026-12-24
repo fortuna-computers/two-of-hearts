@@ -64,7 +64,7 @@ What the perfboard needs besides the Nano (DECISIONS "Small hardware picks", "Bu
 | Power LED and a 220 ohm resistor | 1 | 5V (P1-2) and GND; no GPIO |
 | Female headers, 2x13, 2.54 mm | 2 | the Nano's P1 and P2, mounted upside down |
 | Speaker from the Nano kit | 1 | the Nano's speaker connector |
-| ML2032 cell and a CR2032-size holder | 1 | the Nano's battery connector; check the polarity printed on the board. Never a CR2032 or LIR2032 (`design.md` "Connections") |
+| ML2032 cell and a CR2032-size holder | 1 | don't buy before 2.9a (OPEN_QUESTIONS); the Nano's battery connector; check the polarity printed on the board. Never a CR2032 or LIR2032 (`design.md` "Connections") |
 | USB hub, external | 1 | the Nano's USB-A port |
 | microSD card | 1 | the Nano's slot |
 
