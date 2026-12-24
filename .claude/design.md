@@ -96,7 +96,7 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 List in DECISIONS "Chip features the kernel supports". What is known to need thought:
 
 - **High-speed USB**: excludes keyboards and mice behind the hub (Espressif's host has no transaction translator). `fsls_only` is set when the host is installed, so the kernel has to choose a speed, or reinstall the host to change it.
-- **Ethernet**: shares GPIO 35 with BOOT; its PHY driver is a component outside IDF 6 (a dependency to approve).
+- **Ethernet**: shares GPIO 35 with BOOT; the tests drive its PHY with IDF's generic driver (DECISIONS "Ethernet driver in the tests").
 - **PPA**: IDF 6.1's driver has no 8-bit palette format, but on revision 3 it can fill rectangles in 8-bit gray, which our indexes can pass for; scaling (bilinear) and blending would mix indexes. The 2D-DMA copies rectangles of 8-bit pixels. Both work during the video (2.2e, `modules/kernel/video.md` "Bring-up"); the copy uses a private IDF header (`esp_private/async_memcpy_dma2d.h`).
 - **JPEG**: works in RGB, YUV or gray, not palette indexes.
 
