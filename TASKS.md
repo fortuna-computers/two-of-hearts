@@ -28,4 +28,4 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 2.8b Ethernet together with the 960x540 video. After 2.8a. Plan: `.claude/plans/eth-video.md`. | ✅ | M | Opus |
 | 2.9a The clock without a cell: does it keep counting while the reset line is low? Plan: `.claude/plans/clock-reset.md`. Then Andre decides 2.9b. | ✅ | S | Opus |
 | 2.9b The time survives power-off: with an ML2032 on the battery connector, or a DS3231 module on the Qwiic connector. After 2.9a. | | | |
-| 2.10 The I2C connection to the monitor over the VGA connector (DDC, through the level shifter): read its EDID. | | | |
+| 2.10 The I2C connection to the monitor over the VGA connector (DDC, through the level shifter): read its EDID. Needs Andre to wire it, and there at the end. Plan: `.claude/plans/ddc.md`. | ✅ | S | Opus |
