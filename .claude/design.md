@@ -25,6 +25,8 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
   - **IDF's UART driver with a send buffer spins** while the buffer is full, instead of sleeping (`uart_tx_all()`, 6.1.1): a task that sends without pause starves the ones below it, until the task watchdog prints into the data. Without a send buffer it sleeps, at the same speed.
   - **Flashing** at 3 Mbit/s works (four full writes): 253 KB in 1.9 s instead of 3.7 at IDF's 460800; the whole `make flash` takes 9.3 s instead of 11.3.
 - **Audio**: ES8311 codec on I2S (GPIO 9-13), NS4150B speaker amplifier (enable GPIO 53), microphone. No headphone jack.
+  - **Playing** (measured 2026-12-24, `bringup/sound`, `esp_codec_dev` 1.6.2, the Nano alone, off the perfboard): 16 bits, two channels, 6 buffers of 5 ms, no gap. Real rates against `esp_timer`: 48,000.0 from the APLL, 48,000.0 on average from 160 MHz, 48,076.9 from 160 MHz divided by 13. At volume 30 the board's microphone hears a 1 kHz tone about 30 dB or more above silence, and it disappears with the amplifier off.
+  - **By ear** (Andre, 2026-12-24): clean at every volume from 30 to 100 (0 dB, full-scale tone, 1 s each) and from 100 Hz to 10 kHz; the three clocks sound the same, compared without knowing which was which; no clicks when the amplifier switches in silence, and no hiss with it on.
 - **Storage**: microSD, 4-bit SDIO (GPIO 39-44), powered from LDO 4 through a switch: GPIO 45 low, or not driven, is on; high is off. Measured 2026-12-23 (`bringup/sd`), with a 32 GB SDHC card, 16 MB files in blocks of 64 KB, all data right:
 
   | Clock | Buffer | Write MB/s | Read MB/s |
