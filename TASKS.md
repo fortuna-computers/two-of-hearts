@@ -20,7 +20,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 2.4d Wi-Fi and Bluetooth together with the microSD and the video. | | | |
 | 2.4e Bluetooth LE mouse, when Andre has one. | | | |
 | 2.5b USB: a keyboard and a mouse through a hub on the USB-A port. Needs Andre there. Plan: `.claude/plans/usb-host.md`. | ✅ | M | Opus |
-| 2.6b Sound together with the 960x540 video and the microSD. After 2.6a. Plan: `.claude/plans/sound-video.md`. | ✅ | M | Opus |
 | 2.8a Ethernet alone: a link and data at 100 Mbit/s over a cable to the Raspberry Pi, unplugging, and BOOT after it stops. Needs Andre there for part of it. Plan: `.claude/plans/eth.md`. | ✅ | M | Opus |
 | 2.8b Ethernet together with the 960x540 video. After 2.8a. Plan: `.claude/plans/eth-video.md`. | ✅ | M | Opus |
 | 2.9a The clock without a cell: does it keep counting while the reset line is low? Plan: `.claude/plans/clock-reset.md`. Then Andre decides 2.9b. | ✅ | S | Opus |

@@ -151,6 +151,17 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - A 480x270 window moving over a desktop, in pieces of 256x16 with no pauses, 5 s measured per case. DMA: 4.9 ms per step, no buffer late, the slowest 90.7%. CPU: 2.8 ms per step, 654 to 869 buffers late. The same at 60 and 30 steps/s, except for how many buffers.
    - On the Dell (Andre): with the DMA the movement is good at 60 steps/s, with some tearing when the window reaches the top; with the CPU there are dirty lines near the top, which fit the late buffers. At 30 steps/s the same, but visibly fewer steps. No bits of the old picture were reported. The tearing's likely cause: the copy starts when the video reads the first lines, so only there is the video ahead of it.
 
+9. 2.6b, done 2026-12-24 (`bringup/sound-video`): the 960x540 video with sound playing from the 160 MHz clock at 48,000 samples/s and the microSD card being read at 40 MHz into internal RAM, code in PSRAM. Two full runs. The slowest buffer, in % of its 296.3 us:
+
+   | Case | Tune, 60 s | Silence, 5 s | Gaps in the sound | Card |
+   |---|---|---|---|---|
+   | A: no video, card idle | - | - | 0 | - |
+   | B: video, card idle | 73.2%, 73.0% | 72.5%, 72.5% | 0 | - |
+   | C: video, reading the card | 75.0%, 74.9% | 76.9%, 74.3% | 0 | 16.3 MB/s |
+
+   - No buffer late or over 90%, no frame lost, no picture shifted, and the file's data right.
+   - Andre: video and sound seem stable in the items for the ear, with the ramps on the Dell.
+
 ## Decisions
 
 - **2026-12-23, The VGA picture test checks its own wiring (2.2b).** (Andre.) All 12 color lines are soldered before the test. At every start, before video, the firmware looks for shorts, so two outputs never fight; with the monitor's cable out it also finds open lines, because the four resistors of a color meet at the connector. One screen area per GPIO, changed with BOOT, shows swapped lines and wrong resistors, which only an eye can judge. Rejected: one color first, then the others.
@@ -167,7 +178,6 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **Where the settings of the old Ctrl+F12 menu go**: the terminal's (font, cursor, colors, bell), the monitor's shape, the keyboard layout, Wi-Fi and Bluetooth pairing. Applications in the GUI; with the window manager. The first Bluetooth keyboard needs a way to be paired without one.
 - **The signal that carries each game mode.** Claude's pick: 640x480 on 4:3 (320x240 at 2x; 320x180 at 2x with bars). On widescreen, the GUI's signal: at 960x540, 320x180 at 3x fills it and 320x240 at 2x has bars all around; at 848x480 both go at 2x, with bars. Check on the monitor.
-- **Sound needs another clock than the APLL on widescreen (2.2d1).** The video takes it, at 74.25 MHz. I2S can use the 160 MHz clock instead, but its divided clock may be uneven, as the video's was; check by ear in 2.6.
 - **Writing to the internal flash shifts the picture (2.2c2).** Either the OS restarts the video after each write, or the code runs from PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`), which can leave the cache on during the writes, for more PSRAM traffic. Not tried.
 - **To test: doubling a game's 320x240 in the palette lookup**, instead of copying it at 640x480, which at 60 frames/s would use the whole 18 MB/s (by calculation), twice the limit on widescreen.
 - **To test: a windowed game at 2x read directly from its own buffer** by the palette lookup, which already changes palettes inside a window, instead of being copied to the framebuffer. For one window only: the lookup has a hard deadline.
