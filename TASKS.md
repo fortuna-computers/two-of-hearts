@@ -20,7 +20,8 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 2.4c Bluetooth LE keyboard (Rii RK302). After 2.4a. | | | |
 | 2.4d Wi-Fi and Bluetooth together with the microSD and the video. | | | |
 | 2.4e Bluetooth LE mouse, when Andre has one. | | | |
-| 2.5 USB: the Type-C port at 3 Mbit/s without errors, and a keyboard and a mouse through a hub on the USB-A port (`fsls_only`). | | | |
+| 2.5a The Type-C port at 3 Mbit/s without errors, and faster flashing. Plan: `.claude/plans/serial.md`. | ✅ | M | Opus |
+| 2.5b USB: a keyboard and a mouse through a hub on the USB-A port. Needs Andre there. Plan: `.claude/plans/usb-host.md`. | ✅ | M | Opus |
 | 2.6 Sound through the ES8311 and the speaker. | | | |
 | 2.8 Ethernet (IP101). Its driver is outside IDF 6: a new dependency to approve. | | | |
 | 2.9 The clock: the time survives power-off with an ML2032 on the battery connector. | | | |
