@@ -20,6 +20,9 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
   - After a failed connection (seen with a wrong D0 pin), the library's `eh_host_deinit()` never returned, while its receive task kept logging errors. Trying again without restarting the board is therefore not known to work.
 - **Display**: no video output, only MIPI-DSI, 2 lanes, on a 15-pin Raspberry Pi 4 style connector. The DSI bridge takes RGB888, RGB565, YUV422 or gray, no palette. The PPA has palette (CLUT) RAM in hardware, but IDF 6.1's driver doesn't support it (`ppa_blend.c:199`).
 - **USB**: Type-C is a USB-UART bridge (CH343P, whose RTS and DTR reset the chip and enter download mode) on UART0 (GPIO 37/38, also on the header), used for flashing and the PC link; it can also power the board. A transistor (Q2) lets its 5 V into the board but nothing back out to the PC. Type-A is the high-speed OTG port. GPIO 24/25 are the chip's USB Serial/JTAG by default; we use them as plain pins.
+  - **Type-C speed** (measured 2026-12-23, `bringup/serial`): 3 Mbit/s without an error, 300 KB/s to the PC and 300 to the board, 296 to the board with both at once; two runs of 20 s of each kind. The board's real speed is 3,004,694. Sender, receiver and interrupt were on core 0, with a 64 KB receive buffer and nothing else running: not tried with the video.
+  - **IDF's UART driver with a send buffer spins** while the buffer is full, instead of sleeping (`uart_tx_all()`, 6.1.1): a task that sends without pause starves the ones below it, until the task watchdog prints into the data. Without a send buffer it sleeps, at the same speed.
+  - **Flashing** at 3 Mbit/s works (four full writes): 253 KB in 1.9 s instead of 3.7 at IDF's 460800; the whole `make flash` takes 9.3 s instead of 11.3.
 - **Audio**: ES8311 codec on I2S (GPIO 9-13), NS4150B speaker amplifier (enable GPIO 53), microphone. No headphone jack.
 - **Storage**: microSD, 4-bit SDIO (GPIO 39-44), powered from LDO 4 through a switch: GPIO 45 low, or not driven, is on; high is off. Measured 2026-12-23 (`bringup/sd`), with a 32 GB SDHC card, 16 MB files in blocks of 64 KB, all data right:
 
@@ -51,7 +54,7 @@ The full pinout is in `pinout.md`; this is what lies outside video (`modules/ker
 
 | Use | GPIO | Notes |
 |---|---|---|
-| PC link, console | 37 (TX), 38 (RX) | UART0 through the Type-C port's CH343P; no flow control lines |
+| PC link, console | 37 (TX), 38 (RX) | UART0 through the Type-C port's CH343P; no flow control lines; 3 Mbit/s each way (measured) |
 | Free | 24, 25 | the chip starts with them as USB Serial/JTAG (25 has the USB pull-up): the firmware must turn that off before using them |
 | Free | 36, 46 | 36 is a strapping pin (see "Free GPIOs"); 46 needs LDO 4 at 3.3 V |
 | Spare | 6 | also goes to the C6's IO2 (R52): check that its firmware leaves it alone |
