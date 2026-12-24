@@ -153,9 +153,25 @@ Open:
 
 A kernel crash stops the computer and shows the reason on the screen and in the log until a reset (DECISIONS). With memory protection, a program that crashes ends alone, and its parent and the log are told (DECISIONS).
 
-### Kernel monitor
+### Kshell
 
-A tiny shell inside the kernel, opened with BOOT, on the screen and the Type-C cable at once (DECISIONS). The kernel's text drawing serves it, the crash message and the start of the system.
+A small shell beside the kernel, built on the driver interfaces; started by BOOT, through the PC link, or by a crash; shown on the display and the Type-C cable at once; the programs pause while it is open (DECISIONS). BOOT can't open it while Ethernet runs (GPIO 35); the PC link can.
+
+How it reaches things (Claude's proposal, shown to Andre):
+
+| | Kernel alive | Kernel crashed |
+|---|---|---|
+| Display | through the video driver | the same, if the video still runs or can be restarted |
+| Cable | through the serial driver | the serial driver's simple mode, without interrupts or FreeRTOS |
+| Keyboard | through its driver | maybe; the cable is the one to count on |
+| Resources | the kernel's calls, with a time limit | not available |
+| Kernel internals | reads its structures | the same, checking each pointer |
+| SD card | through the kernel | its own mount on the driver, read-only: the kernel may have left changes half done |
+
+- If a call runs out of time (the kernel is stuck but didn't crash), kshell offers to switch to the crashed way.
+- **Display** (Claude's proposal): kshell has its own font, palette and framebuffer, reserved at start (518 KB of PSRAM at 960x540), so a crash needs no memory allocation. Opening it switches the video driver to that framebuffer, and closing it switches back, so the picture underneath is untouched. Its text drawing also serves the crash message and the start of the system.
+- To test: that the display survives a kernel crash. The palette is looked up by the CPU in the video's interrupt, so that interrupt has to keep running, or the video be started again.
+- To define: the commands, and the video driver's call to switch framebuffers.
 
 ### Log
 
