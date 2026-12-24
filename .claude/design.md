@@ -97,7 +97,7 @@ List in DECISIONS "Chip features the kernel supports". What is known to need tho
 
 - **High-speed USB**: excludes keyboards and mice behind the hub (Espressif's host has no transaction translator). `fsls_only` is set when the host is installed, so the kernel has to choose a speed, or reinstall the host to change it.
 - **Ethernet**: shares GPIO 35 with BOOT; its PHY driver is a component outside IDF 6 (a dependency to approve).
-- **PPA**: IDF 6.1's driver has no 8-bit palette format, but on revision 3 it can fill rectangles in 8-bit gray, which our indexes can pass for; scaling (bilinear) and blending would mix indexes. The 2D-DMA copies rectangles of 8-bit pixels. From IDF's source, to be tried in 2.2e.
+- **PPA**: IDF 6.1's driver has no 8-bit palette format, but on revision 3 it can fill rectangles in 8-bit gray, which our indexes can pass for; scaling (bilinear) and blending would mix indexes. The 2D-DMA copies rectangles of 8-bit pixels. Both work during the video (2.2e, `modules/kernel/video.md` "Bring-up"); the copy uses a private IDF header (`esp_private/async_memcpy_dma2d.h`).
 - **JPEG**: works in RGB, YUV or gray, not palette indexes.
 
 ### Platforms
@@ -225,9 +225,10 @@ Split between the kernel and an application, which also manages the fonts (DECIS
 - **Input**: the kernel delivers keys and clicks to the right window; the WM chooses the focus and gets the clicks on title bars and its own shortcuts.
 - **Mouse pointer**: drawn by the kernel, so it stays smooth when the WM is busy.
 
-- **Offscreen window buffers** (Andre's idea, 2026-12-23: use the 2D acceleration for them). Each window's framebuffer (DECISIONS "Windows are split between the kernel and the WM") stays whole in PSRAM, and the kernel copies to the screen only the visible rectangles that changed. Moving or uncovering a window needs no redrawing by its program. The 2D-DMA would make the copies, with `memcpy` as the fallback (2.2e measures both).
+- **Offscreen window buffers** (Andre's idea, 2026-12-23: use the 2D acceleration for them). Each window's framebuffer (DECISIONS "Windows are split between the kernel and the WM") stays whole in PSRAM, and the kernel copies to the screen only the visible rectangles that changed. Moving or uncovering a window needs no redrawing by its program. The 2D-DMA would make the copies, with `memcpy` for small rectangles and as the fallback (measured in 2.2e, `modules/kernel/video.md` "Bring-up").
   - Memory is no problem: a window of 960x540 takes 518 KB.
-  - Speed is the limit. By calculation, at the 9 MB/s of 960x540: a 480x270 window takes 14 ms to copy, and dragging it at 60 steps/s 7.8 MB/s plus what it uncovers; the whole screen takes 58 ms. So: only what changed is copied, and dragging goes at 30 steps/s, or shows only an outline.
+  - Speed is the limit. At 960x540 the 2D-DMA may copy up to 18 MB/s, in small pieces spread evenly (2.2e). By calculation, at that speed a 480x270 window takes 7 ms and the whole screen 29 ms, so only what changed is copied.
+  - Dragging a 480x270 window at 60 steps/s works with the 2D-DMA (2.2e): 4.9 ms per step in pieces without pauses, no buffer late, but the slowest at 90.7% of its time, just over the 90% rule. Some tearing when the window is at the top of the screen. With `memcpy` lines come out wrong.
   - A game at 2x in a window (18.4 MB/s at 60 frames/s) doesn't fit: the palette lookup would read it directly from its own buffer and double it (`modules/kernel/video.md` "Open design questions").
 
 ### Resources: notes for the discussion

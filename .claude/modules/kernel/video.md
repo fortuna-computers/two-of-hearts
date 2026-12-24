@@ -1,6 +1,6 @@
 # Video
 
-800x600 VGA straight from the P4's parallel RGB peripheral (DECISIONS "Video: VGA straight from the P4's pins", "12-bit color (4-4-4)"). Source: Andre's design notes of 2026-12-22, checked against the schematic, the datasheet and IDF 6.1. Tested so far: the sync signal, a picture in 256 fixed colors, the 12-bit palette, alone and under memory load, at 800x600 and on the widescreen signal ("Bring-up", 2.2a to 2.2d2).
+800x600 VGA straight from the P4's parallel RGB peripheral (DECISIONS "Video: VGA straight from the P4's pins", "12-bit color (4-4-4)"). Source: Andre's design notes of 2026-12-22, checked against the schematic, the datasheet and IDF 6.1. Tested so far: the sync signal, a picture in 256 fixed colors, the 12-bit palette, alone and under memory load, at 800x600 and on the widescreen signal ("Bring-up", 2.2a to 2.2e).
 
 ## Modes
 
@@ -18,7 +18,7 @@ Widescreen timings (front porch, sync, back porch; both syncs positive), chosen 
 | 960x540, half of the 1080p timing | 37.125 MHz: the APLL at 74.25 MHz, divided by 2 | 44, 22, 74 (1100) | 2, 3, 17 (562) |
 | 848x480, the fallback | 32 MHz: 160 MHz divided by 5 | 16, 80, 88 (1032) | 6, 8, 23 (517) |
 
-How fast the OS may copy PSRAM on one core while the other does the video, with every line buffer within 90% of its time: about 18 MB/s at 800x600, 9 MB/s at 960x540 (2.2c2, 2.2d2).
+How fast the OS may copy PSRAM on one core while the other does the video, with every line buffer within 90% of its time: about 18 MB/s at 800x600, 9 MB/s at 960x540 (2.2c2, 2.2d2). Those were measured with `memcpy` and the code in flash. With the code in PSRAM, at 960x540 (2.2e): `memcpy` at 9 MB/s takes 81% instead of 89% (faster not tried), and the 2D-DMA passes at up to 18 MB/s, just (89.8%), in pieces of 256x16.
 
 There is no text mode (DECISIONS "No dumb terminal and no text mode"): text programs run in a terminal window of the GUI. Its font and other things can be configured, and the mouse selects and pastes. The Fortuna Graphics Card's terminal already does this and is the reference (`../fortuna-graphics-card/doc/modules/terminal.md`, "Mouse support" and "Copy and paste"): programs ask for the mouse with xterm's codes.
 
@@ -121,7 +121,35 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - Shown without the card: core 0 reading 50 cache lines (64 bytes each) of code in flash every 4 ms made 974 buffers late in 5 s, and with 200 no frame was complete. In PSRAM, none late. So it concerns any code on the other core.
    - Tried apart and not the cause: the card's clock, its interrupts, IDF's cache maintenance.
    - On the Dell the ramps stay steady while the card is read, written, and switched off and on every 2 s, a few seconds each (Andre). The voltage of LDO 4 was not measured.
-   - The measurements of 2.2 were made with the code in flash and not repeated.
+   - The measurements of 2.2 were made with the code in flash; 2.2e repeated only the idle case and `memcpy` at 9 MB/s, at 960x540.
+8. 2.2e, done 2026-12-23 (`bringup/vga-rect`): rectangles of 8-bit pixels copied by the 2D-DMA and filled by the PPA, at 960x540, code in PSRAM. One full run.
+   - Every pixel right, at odd positions and widths too, and nothing written outside the rectangle. Within one picture, an overlapping copy up by 14 lines is right, but down is wrong; in bands of 14 lines from the bottom up it is right.
+   - Time of one operation, with the video running:
+
+   | Size | DMA copy | of which the CPU, to start it | CPU copy | PPA fill |
+   |---|---|---|---|---|
+   | 7x14 | 71 us | 53 us | 16 us | 51 us |
+   | 64x64 | 131 us | 59 us | 152 us | 70 us |
+   | 480x270 | 1.56 ms | 61 us | 2.86 ms | 0.70 ms |
+   | 960x540 | 5.76 ms | 110 us | 10.4 ms | 2.68 ms |
+
+   - The slowest buffer, in % of its 296.3 us, with pieces of 256x16 spread evenly:
+
+   | Load | Slowest buffer | Time |
+   |---|---|---|
+   | nothing | 71.2% | 10 s |
+   | `memcpy`, 9.1 MB/s | 80.7% | 60 s |
+   | DMA, 4.6 MB/s | 83.2% | 10 s |
+   | DMA, 9.1 MB/s | 83.2% | 60 s |
+   | DMA, 13.7 MB/s | 88.0% | 60 s |
+   | DMA, 18.2 MB/s | 89.8% | 60 s; the fastest tried |
+   | DMA, 9.1 MB/s, bursts of 128 bytes instead of 32 | 78.2% | 10 s |
+   | PPA fill, 9.1 MB/s | 74.9% | 10 s |
+   | DMA, 10 MB/s in pieces of 480x270 | 202%, 20,019 late, 1,068 frames lost, shifted | 60 s |
+
+   - So a big rectangle must be cut into pieces: one DMA copy can't be slowed down once started.
+   - A 480x270 window moving over a desktop, in pieces of 256x16 with no pauses, 5 s measured per case. DMA: 4.9 ms per step, no buffer late, the slowest 90.7%. CPU: 2.8 ms per step, 654 to 869 buffers late. The same at 60 and 30 steps/s, except for how many buffers.
+   - On the Dell (Andre): with the DMA the movement is good at 60 steps/s, with some tearing when the window reaches the top; with the CPU there are dirty lines near the top, which fit the late buffers. At 30 steps/s the same, but visibly fewer steps. No bits of the old picture were reported. The tearing's likely cause: the copy starts when the video reads the first lines, so only there is the video ahead of it.
 
 ## Decisions
 
@@ -143,4 +171,4 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 - **Writing to the internal flash shifts the picture (2.2c2).** Either the OS restarts the video after each write, or the code runs from PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`), which can leave the cache on during the writes, for more PSRAM traffic. Not tried.
 - **To test: doubling a game's 320x240 in the palette lookup**, instead of copying it at 640x480, which at 60 frames/s would use the whole 18 MB/s (by calculation), twice the limit on widescreen.
 - **To test: a windowed game at 2x read directly from its own buffer** by the palette lookup, which already changes palettes inside a window, instead of being copied to the framebuffer. For one window only: the lookup has a hard deadline.
-- **Rectangle copies and fills by hardware**: whether the 2D-DMA and the PPA disturb the video less or more than `memcpy` (2.2e).
+- **How the OS copies rectangles (2.2e).** Measured, not decided: the 2D-DMA in pieces for big ones, the CPU for small ones (a letter takes 16 us against 71), bursts of 32 or 128 bytes. The bursts of 128 disturbed the video less, but were tried for 10 s at one speed only. Also how to avoid tearing at the top of the screen.
