@@ -28,3 +28,43 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 2.9a The clock without a cell: does it keep counting while the reset line is low? Plan: `.claude/plans/clock-reset.md`. Then Andre decides 2.9b. | ✅ | S | Opus |
 | 2.9b The time survives power-off: with an ML2032 on the battery connector, or a DS3231 module on the Qwiic connector. After 2.9a. | | | |
 | 2.10 The I2C connection to the monitor over the VGA connector (DDC, through the level shifter): read its EDID. Needs Andre to wire it, and there at the end. Plan: `.claude/plans/ddc.md`. | ✅ | S | Opus |
+
+### 3. Kshell and kshell terminal
+
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+
+### 4. Kernel drivers (ESP32-P4)
+
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+
+### 5. Emulator and its kernel drivers
+
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+
+### 6. Kernel modules
+
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+
+### 7. POSIX layer
+
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+
+### 8. Shell and terminal applications
+
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+
+### 9. Window manager
+
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+
+### 10. Graphical applications
+
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
