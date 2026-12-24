@@ -29,22 +29,22 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 2.9b The time survives power-off: with an ML2032 on the battery connector, or a DS3231 module on the Qwiic connector. After 2.9a. | | | |
 | 2.10 The I2C connection to the monitor over the VGA connector (DDC, through the level shifter): read its EDID. Needs Andre to wire it, and there at the end. Plan: `.claude/plans/ddc.md`. | ✅ | S | Opus |
 
-### 3. Kshell and kshell terminal
+### 3. PC link and test tools
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 
-### 4. Kernel drivers (ESP32-P4) and interfaces
+### 4. Kshell and kshell terminal
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 
-### 5. Emulator and its kernel drivers
+### 5. Kernel drivers (ESP32-P4) and interfaces
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 
-### 6. PC link and test tools
+### 6. Emulator and its kernel drivers
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
