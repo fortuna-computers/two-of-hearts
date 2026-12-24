@@ -29,62 +29,57 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 2.9b The time survives power-off: with an ML2032 on the battery connector, or a DS3231 module on the Qwiic connector. After 2.9a. | | | |
 | 2.10 The I2C connection to the monitor over the VGA connector (DDC, through the level shifter): read its EDID. Needs Andre to wire it, and there at the end. Plan: `.claude/plans/ddc.md`. | ✅ | S | Opus |
 
-### 3. Building the computer
+### 3. Kshell and kshell terminal
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 
-### 4. Kshell and kshell terminal
+### 4. Kernel drivers (ESP32-P4) and interfaces
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 
-### 5. Kernel drivers (ESP32-P4)
+### 5. Emulator and its kernel drivers
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 
-### 6. Emulator and its kernel drivers
+### 6. PC link and test tools
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 
-### 7. PC link and test tools
+### 7. Kernel modules
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 
-### 8. Kernel modules
+### 8. POSIX layer
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 
-### 9. POSIX layer
+### 9. C compiler and SDK
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 
-### 10. C compiler and SDK
+### 10. Program libraries
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 
-### 11. Program libraries
+### 11. Shell and terminal applications
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 
-### 12. Shell and terminal applications
+### 12. Window manager
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 
-### 13. Window manager
-
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
-
-### 14. Graphical applications
+### 13. Graphical applications
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
