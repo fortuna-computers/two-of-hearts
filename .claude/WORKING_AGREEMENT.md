@@ -14,13 +14,14 @@ Follow the skill and never act outside the track.
 
 | Track | Skill | Does | Model | Parallel? |
 |---|---|---|---|---|
-| PLAN | `/planning` | design, tasks, plan files | Opus | any number |
+| DESIGN | `/design` | interview me and write down the design; may add tasks | Opus | any number |
+| PLAN | `/planning` | tasks, plan files, the design details they need | Opus | any number |
 | DEVELOP | `/dev` | code, in the session itself (`/dev <items>`) | the session's | one (dev lock) |
 | DEVPLAN | `/devplan` | plan one small task, then develop it, no plan file | Opus | one (dev lock, in its develop phase) |
 | TEST | `/test` | full test battery, `FAILURE.md` | Haiku | one (test lock) |
 | DOCUMENTATION | `/doc` | move and add snippets in docs | Sonnet | any number |
 
-Hand-off between tracks: PLAN writes `.claude/plans/<topic>.md` -> DEVELOP implements it and
+Hand-off between tracks: DESIGN settles how a part should be and adds tasks -> PLAN writes `.claude/plans/<topic>.md` -> DEVELOP implements it and
 hands the tree to TEST (I start it; the board is shared through `TEST.lock`) -> TEST reports in `.claude/FAILURE.md`.
 
 Unattended DEVELOP (overnight queue, fresh context per item, skips what needs me, waits out the usage
@@ -31,7 +32,7 @@ limit): see `.claude/UNATTENDED_QUEUE.md`.
 - Commit and push after each piece of work, without asking.
 - DEVELOP and TEST commit everything in the tree (`git add -A`), including other sessions'
   document changes: just keep merging and pushing it all to master.
-- PLAN and DOCUMENTATION sessions commit only their own files (`git add .claude TASKS.md doc`),
+- DESIGN, PLAN and DOCUMENTATION sessions commit only their own files (`git add .claude TASKS.md doc`),
   never `git add -A`, and never commit code while `.claude/DEV.lock` exists: the tree may hold
   a running development's untested code (24b4dc8 swept one into a Docs commit on 2026-12-13).
 - Before pushing, `git pull --rebase --autostash` If it conflicts, stop and tell me.
@@ -40,7 +41,7 @@ limit): see `.claude/UNATTENDED_QUEUE.md`.
 
 ## Parallel sessions and locks
 - **Documents** (specs, design notes, roadmap, status, decisions, open questions, plans) may be
-  changed by any number of sessions in parallel, but only by PLAN and DOCUMENTATION sessions,
+  changed by any number of sessions in parallel, but only by DESIGN, PLAN and DOCUMENTATION sessions,
   plus the narrow exceptions in the other tracks' skills.
 - **Development** (changing code, programs, tests or build files) is never parallel: it is
   guarded by `.claude/DEV.lock`. **The board** is guarded by `.claude/TEST.lock`. The `/dev` and

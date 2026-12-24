@@ -23,7 +23,7 @@ Make this session a DOCUMENTATION session: moving things around and adding snipp
 - Documents only (`.claude/`, `TASKS.md`): never code, programs, tests or build files.
   Commit and push at any point; no tests, no lock.
 - No design work and no interviews: if the edit needs a decision, say so and ask, or hand it
-  to a PLAN session (`/planning`).
+  to a DESIGN (`/design`) or PLAN (`/planning`) session.
 - `doc/` (the user documentation) is written only by DEVELOP (`.claude/DOCUMENTATION.md`).
 
 ## Typical work

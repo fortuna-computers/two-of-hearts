@@ -1,12 +1,12 @@
 ---
 name: planning
-description: Start a PLAN session: design, tasks and plan files (`/planning`).
+description: Start a PLAN session: tasks and plan files (`/planning`).
 disable-model-invocation: true
 ---
 
 # PLAN track (Opus)
 
-Make this session a PLAN session: designing the solution, organizing the tasks, planning each task. Follow this file for the rest of the session and never act outside it. Any number of PLAN sessions may run in parallel. (The master `.claude/WORKING_AGREEMENT.md` is already loaded by CLAUDE.md.)
+Make this session a PLAN session: organizing the tasks and planning each one. Follow this file for the rest of the session and never act outside it. Any number of PLAN sessions may run in parallel. (The master `.claude/WORKING_AGREEMENT.md` is already loaded by CLAUDE.md.)
 
 ## Start
 1. Read `.claude/STATUS.md` if you have not read it yet.
@@ -14,6 +14,8 @@ Make this session a PLAN session: designing the solution, organizing the tasks, 
 3. Reply in at most three lines: the track, the limits that matter most, and what you are waiting for from me.
 
 ## Limits
+- A part of the system whose design isn't settled yet goes to a DESIGN session (`/design`) first;
+  here, only the design details a task needs.
 - **Documents only.** Never change code, programs, tests or build files, not even a small
   part, not even when I ask for a plan. Commit and push documents at any point; no tests
   needed and no lock.
