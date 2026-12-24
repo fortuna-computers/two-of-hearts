@@ -35,7 +35,7 @@ Pins still without a use: GPIO 24, 25, 36, 46 and GPIO 6 (once the C6 is known t
 | 13 | GPIO54 | C6 reset, don't use | | 14 | GPIO53 | speaker amplifier enable, don't use |
 | 15 | GPIO47 | VGA B1 | | 16 | GPIO48 | VGA B0 |
 | 17 | GPIO46 | free | | 18 | GND | |
-| 19 | GPIO45 | microSD power, don't use | | 20 | C6 U0RXD | C6 firmware update |
+| 19 | GPIO45 | microSD power (low is on), don't use | | 20 | C6 U0RXD | C6 firmware update |
 | 21 | C6 IO12 | | | 22 | C6 U0TXD | C6 firmware update |
 | 23 | C6 IO13 | | | 24 | C6 IO9 | C6 boot mode (firmware update) |
 | 25 | GND | | | 26 | GND | |

@@ -19,7 +19,20 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
 - **Display**: no video output, only MIPI-DSI, 2 lanes, on a 15-pin Raspberry Pi 4 style connector. The DSI bridge takes RGB888, RGB565, YUV422 or gray, no palette. The PPA has palette (CLUT) RAM in hardware, but IDF 6.1's driver doesn't support it (`ppa_blend.c:199`).
 - **USB**: Type-C is a USB-UART bridge (CH343P, whose RTS and DTR reset the chip and enter download mode) on UART0 (GPIO 37/38, also on the header), used for flashing and the PC link; it can also power the board. A transistor (Q2) lets its 5 V into the board but nothing back out to the PC. Type-A is the high-speed OTG port. GPIO 24/25 are the chip's USB Serial/JTAG by default; we use them as plain pins.
 - **Audio**: ES8311 codec on I2S (GPIO 9-13), NS4150B speaker amplifier (enable GPIO 53), microphone. No headphone jack.
-- **Storage**: microSD, 4-bit SDIO (GPIO 39-44).
+- **Storage**: microSD, 4-bit SDIO (GPIO 39-44), powered from LDO 4 through a switch: GPIO 45 low, or not driven, is on; high is off. Measured 2026-12-23 (`bringup/sd`), with a 32 GB SDHC card, 16 MB files in blocks of 64 KB, all data right:
+
+  | Clock | Buffer | Write MB/s | Read MB/s |
+  |---|---|---|---|
+  | 20 MHz | internal RAM | 7.1 | 9.0 |
+  | 20 MHz | PSRAM | 7.0 | 8.9 |
+  | 40 MHz | internal RAM | 11.7 | 16.6 |
+  | 40 MHz | PSRAM | 8.6 | 16.3 |
+
+  What the OS's driver must know:
+  - **Drive strength:** IDF sets the card's lines to the maximum (3) at each mount, and then writes fail on our board at any clock, even 1 MHz (CRC errors, or the card stays busy). Reads still work. 0, 1 and 2 work at 20 and 40 MHz; we set 1 on GPIO 39-44 after each mount.
+  - **Width:** `slot_config.width` must be 4. The default is 8 lines on slot 0, and the other four are GPIO 45-48: the power switch and VGA B1 and B0.
+  - **LDO 4** is held by us at a fixed 3.3 V, with `pwr_ctrl_handle` NULL: IDF's helper wants the channel for itself.
+  - **Before switching the card off**, GPIO 39-44 become inputs without pull-ups, or they would feed it through its data lines.
 - **Network**: 100 Mbit Ethernet (IP101).
 - **Clock**: 32.768 kHz crystal (GPIO 0/1) and a header for a rechargeable RTC battery.
 - **I2C**: GPIO 7 (SDA) and 8 (SCL), shared by the codec and the DSI and CSI connectors.
