@@ -182,3 +182,9 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
 - **2026-12-23, Kshell is independent of the kernel, with full access to it.** (Andre.) The kernel monitor is called kshell, as on Ace. It is its own module beside the kernel, built on the driver interfaces: it knows the kernel's structures and calls, and the kernel knows nothing of it except how to start it. It reaches the SD card, the resources and the kernel's internals. It isn't running by default: it starts with BOOT, through the PC link, or when the kernel crashes. Why: a rescue tool must work when the kernel doesn't. Replaces "The kernel monitor is a tiny shell inside the kernel" (2026-12-22). How it reaches things with the kernel alive and crashed: `design.md` "Kshell".
 
 - **2026-12-23, While kshell is open, the programs pause and the kernel and drivers keep running.** (Andre.) A program in the middle of a kernel call finishes it first, so it holds no kernel locks. Why: nothing changes while one looks, and the resources, the card and the Bluetooth keyboard still work. Rejected: stopping everything, as on Ace (no resources, no keyboard); stopping nothing (things change while one looks, and a runaway program still slows the machine).
+
+- **2026-12-24, The C6 keeps the library's SDIO mode, software aggregation (2.4b1).** It is a form of the streaming mode the plan asked for: the C6 announces it as streaming and the P4 negotiated it.
+
+- **2026-12-24, `bringup/c6-update` sends only after a start by hand (2.4b1),** that is, power or the reset pin. Excluding only its own restart would let a crash or watchdog restart repeat the update forever.
+
+- **2026-12-24, The sounds for the ear start with BOOT (2.6a),** not right after the `RESULT` line, so that the board doesn't keep playing with nobody there.
