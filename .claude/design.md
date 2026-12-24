@@ -33,6 +33,7 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
   - **Width:** `slot_config.width` must be 4. The default is 8 lines on slot 0, and the other four are GPIO 45-48: the power switch and VGA B1 and B0.
   - **LDO 4** is held by us at a fixed 3.3 V, with `pwr_ctrl_handle` NULL: IDF's helper wants the channel for itself.
   - **Before switching the card off**, GPIO 39-44 become inputs without pull-ups, or they would feed it through its data lines.
+  - **Together with the 960x540 video** (measured 2026-12-23, `bringup/sd-video`, 40 MHz, blocks of 64 KB, 60 s each): reading 16.4 MB/s and writing 11.4 with the buffer in internal RAM, 16.3 and 8.2 in PSRAM, all data right and the video within its time, but only with the code running from PSRAM (DECISIONS "The code is stored in flash and runs from PSRAM"). Switching the card off and on doesn't disturb the video either.
 - **Network**: 100 Mbit Ethernet (IP101).
 - **Clock**: 32.768 kHz crystal (GPIO 0/1) and a header for a rechargeable RTC battery.
 - **I2C**: GPIO 7 (SDA) and 8 (SCL), shared by the codec and the DSI and CSI connectors.

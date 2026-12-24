@@ -10,6 +10,9 @@ CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_SPEED_200M=y
+# The code is copied to PSRAM at start and runs there. From flash, code that left the cache is so
+# slow to fetch that the video's core falls behind (found by bringup/sd-video).
+CONFIG_SPIRAM_XIP_FROM_PSRAM=y
 
 CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
