@@ -26,3 +26,4 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 2.6b Sound together with the 960x540 video and the microSD. After 2.6a. Plan: `.claude/plans/sound-video.md`. | ✅ | M | Opus |
 | 2.8 Ethernet (IP101). Its driver is outside IDF 6: a new dependency to approve. | | | |
 | 2.9 The clock: the time survives power-off with an ML2032 on the battery connector. | | | |
+| 2.10 The I2C connection to the monitor over the VGA connector (DDC, through the level shifter): read its EDID. | | | |
