@@ -1,6 +1,6 @@
 # Video
 
-800x600 VGA straight from the P4's parallel RGB peripheral (DECISIONS "Video: VGA straight from the P4's pins", "12-bit color (4-4-4)"). Source: Andre's design notes of 2026-12-22, checked against the schematic, the datasheet and IDF 6.1. Tested so far: the sync signal, a picture in 256 fixed colors, the 12-bit palette, alone and under memory load, and the widescreen signal, without the palette ("Bring-up", 2.2a to 2.2d1).
+800x600 VGA straight from the P4's parallel RGB peripheral (DECISIONS "Video: VGA straight from the P4's pins", "12-bit color (4-4-4)"). Source: Andre's design notes of 2026-12-22, checked against the schematic, the datasheet and IDF 6.1. Tested so far: the sync signal, a picture in 256 fixed colors, the 12-bit palette, alone and under memory load, at 800x600 and on the widescreen signal ("Bring-up", 2.2a to 2.2d2).
 
 ## Modes
 
@@ -17,6 +17,8 @@ Widescreen timings (front porch, sync, back porch; both syncs positive), chosen 
 |---|---|---|---|
 | 960x540, half of the 1080p timing | 37.125 MHz: the APLL at 74.25 MHz, divided by 2 | 44, 22, 74 (1100) | 2, 3, 17 (562) |
 | 848x480, the fallback | 32 MHz: 160 MHz divided by 5 | 16, 80, 88 (1032) | 6, 8, 23 (517) |
+
+How fast the OS may copy PSRAM on one core while the other does the video, with every line buffer within 90% of its time: about 18 MB/s at 800x600, 9 MB/s at 960x540 (2.2c2, 2.2d2).
 
 There is no text mode (DECISIONS "No dumb terminal and no text mode"): text programs run in a terminal window of the GUI. Its font and other things can be configured, and the mouse selects and pastes. The Fortuna Graphics Card's terminal already does this and is the reference (`../fortuna-graphics-card/doc/modules/terminal.md`, "Mouse support" and "Copy and paste"): programs ask for the mouse with xterm's codes.
 
@@ -39,7 +41,8 @@ The VGA connector's pins are in `pinout.md`. Full scale into 75 ohm at 3.3 V is 
 ## Palette
 
 - A framebuffer byte is an index into 256 entries of 12-bit color, looked up for every pixel of every frame in the RGB driver's `no_fb` mode (`on_bounce_empty`, a hard deadline).
-- Cost at 800x600, measured 2026-12-23 with nothing else running and the framebuffer in PSRAM: 8.7 cycles per pixel, 63% of one core at 400 MHz, without entering and leaving the interrupt. At 960x540 (31.1 Mpixel/s instead of 28.8) about 8% more, by calculation. With the other core copying PSRAM at 18 MB/s: 9.4 cycles, 68%. A window with its own palette adds about 1%.
+- Cost at 800x600, measured 2026-12-23 with nothing else running and the framebuffer in PSRAM: 8.7 cycles per pixel, 63% of one core at 400 MHz, without entering and leaving the interrupt. With the other core copying PSRAM at 18 MB/s: 9.4 cycles, 68%. A window with its own palette adds about 1%.
+- At 960x540, measured the same day: 8.7 cycles, 68% of one core; 9.2 cycles and 71% with copies at 9 MB/s; 9.8 and 76% at 18. The window adds about 1% here too.
 - The PPA has palette RAM in hardware, but IDF 6.1's driver doesn't support it (`ppa_blend.c:199`).
 - System palette: 6x6x6 cube (levels 0, 3, 6, 9, C, F), 10 extra grays, 30 free entries. Programs ask for `color(r, g, b)`, not fixed indexes. Palettes change during vertical blanking; the OS restores the system palette when a game exits.
 
@@ -84,8 +87,24 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - The pixel clock must be an even division of its source. 160 MHz gives 37.125 and 33.75 MHz only on average, and the pixels' edges move from line to line.
    - The Dell seems to take any 960x540 for a 1080-line TV signal, whose picture is 87.3% of each line. Ours was 81.1% at 40 MHz, hence the narrow picture (by calculation; it fits the photos).
    - With the APLL at 74.25 MHz, IDF's driver divides by 2 and then by 1. Its own comment prefers a last division by 2 "due to some unstable hardware issue" (`lcd_hal.c`), which would need 148.5 MHz; the APLL reaches 125. No problem seen.
-   - Not noted: which mode the monitor's menu shows, and whether 5 needs Auto Adjust.
-6. 2.2d2: the palette's cost at 960x540 (signal 5).
+   - Not noted: which mode the monitor's menu shows. Whether 5 needs Auto Adjust: see 2.2d2.
+6. 2.2d2, done 2026-12-23 (`bringup/vga-wide-palette`): the palette at 960x540 (signal 5), framebuffer in PSRAM, buffers of 10 lines (296.3 us each), while core 0 copies PSRAM:
+
+   | Copying | Window | Slowest buffer | Over 90% | Time |
+   |---|---|---|---|---|
+   | nothing | no | 74.7% | 0 | 10 s |
+   | 4.6 MB/s | no | 85.8% | 0 | 10 s |
+   | 9.1 MB/s | no | 89.0% | 0 | 60 s; **the copy limit** |
+   | 13.7 MB/s | no | 90.0% | 1 | 60 s |
+   | 18.2 MB/s | no | 95.2% | 856 | 60 s |
+   | 27.3 MB/s | no | 101.7% | 5,739, and 8 late | 10 s |
+   | nothing | yes | 71.9% | 0 | 10 s |
+   | 18.2 MB/s | yes | 94.8% | 809 | 60 s |
+
+   - One run. No frame lost and no picture shifted in any case; no buffer late up to 18.2 MB/s.
+   - The limit is narrow: 9.1 MB/s passes by 1%, and 13.7 fails by one buffer in about 195,000. In both, the slowest buffer was in the first frame measured, perhaps an effect of the start; not looked into.
+   - On the Dell the picture, the colors, the animation and the window all look perfect (Andre), so no Auto Adjust problem was reported.
+   - HSYNC lasts 0.6 us here, too short for the three pin readings of the 800x600 signal check. The sync lines are now read just before the colors, which must be at 0 V in the pulse and in the back porch after it. All 12 lines pass.
 
 ## Decisions
 
@@ -105,5 +124,4 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 - **The signal that carries each game mode.** Claude's pick: 640x480 on 4:3 (320x240 at 2x; 320x180 at 2x with bars). On widescreen, the GUI's signal: at 960x540, 320x180 at 3x fills it and 320x240 at 2x has bars all around; at 848x480 both go at 2x, with bars. Check on the monitor.
 - **Sound needs another clock than the APLL on widescreen (2.2d1).** The video takes it, at 74.25 MHz. I2S can use the 160 MHz clock instead, but its divided clock may be uneven, as the video's was; check by ear in 2.6.
 - **Writing to the internal flash shifts the picture (2.2c2).** Either the OS restarts the video after each write, or the code runs from PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`), which can leave the cache on during the writes, for more PSRAM traffic. Not tried.
-- **To test: a window with its own palette at 18 MB/s of copying.** Measured only with no copying and nonstop.
-- **To test: doubling a game's 320x240 in the palette lookup**, instead of copying it at 640x480, which at 60 frames/s would use the whole 18 MB/s (by calculation).
+- **To test: doubling a game's 320x240 in the palette lookup**, instead of copying it at 640x480, which at 60 frames/s would use the whole 18 MB/s (by calculation), twice the limit on widescreen.
