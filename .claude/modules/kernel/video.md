@@ -105,7 +105,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - The limit is narrow: 9.1 MB/s passes by 1%, and 13.7 fails by one buffer in about 195,000. In both, the slowest buffer was in the first frame measured, perhaps an effect of the start; not looked into.
    - On the Dell the picture, the colors, the animation and the window all look perfect (Andre), so no Auto Adjust problem was reported.
    - HSYNC lasts 0.6 us here, too short for the three pin readings of the 800x600 signal check. The sync lines are now read just before the colors, which must be at 0 V in the pulse and in the back porch after it. All 12 lines pass.
-7. 2.3b, 2026-12-23 (`bringup/sd-video`): 960x540 while core 0 uses the microSD card at 40 MHz, in blocks of 64 KB, 60 s per case (idle 10 s), one run each. The slowest buffer, in % of its 296.3 us:
+7. 2.3b, done 2026-12-23 (`bringup/sd-video`): 960x540 while core 0 uses the microSD card at 40 MHz, in blocks of 64 KB, 60 s per case (idle 10 s), one run with the code in flash and two in PSRAM, which agree within 2%. The slowest buffer, in % of its 296.3 us:
 
    | Card | Code in flash | Code in PSRAM |
    |---|---|---|
@@ -120,6 +120,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - The cause: the video sweeps the framebuffer through the L2 cache (128 KB, shared by both cores), so code that hasn't run for a few ms is evicted. Fetching it again takes 3.7 us per 64 bytes from flash and 0.5 from PSRAM, and meanwhile the lookup is about 3 times slower.
    - Shown without the card: core 0 reading 50 cache lines (64 bytes each) of code in flash every 4 ms made 974 buffers late in 5 s, and with 200 no frame was complete. In PSRAM, none late. So it concerns any code on the other core.
    - Tried apart and not the cause: the card's clock, its interrupts, IDF's cache maintenance.
+   - On the Dell the ramps stay steady while the card is read, written, and switched off and on every 2 s, a few seconds each (Andre). The voltage of LDO 4 was not measured.
    - The measurements of 2.2 were made with the code in flash and not repeated.
 
 ## Decisions

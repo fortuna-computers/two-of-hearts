@@ -5,7 +5,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 ## Where we are
 - 2026-12-22: project started. The workflow is in place (carried over from Ace of Clubs).
 
-- 2026-12-23: bring-up started: test firmwares in `bringup/`. Done: 2.1 (build, flash, log), 2.2a (the monitor recognizes 800x600 at 60 Hz from the sync lines), 2.2b (picture in RGB332, all 12 color lines right), 2.2c (12-bit palette, framebuffer in PSRAM) and 2.2d (widescreen: 960x540 from the APLL, with the palette; the OS may copy PSRAM at up to 9 MB/s there, 18 at 800x600). 2.2 is finished. No OS code yet.
+- 2026-12-23: bring-up started: test firmwares in `bringup/`. Done: 2.1 (build, flash, log), 2.2a (the monitor recognizes 800x600 at 60 Hz from the sync lines), 2.2b (picture in RGB332, all 12 color lines right), 2.2c (12-bit palette, framebuffer in PSRAM) and 2.2d (widescreen: 960x540 from the APLL, with the palette; the OS may copy PSRAM at up to 9 MB/s there, 18 at 800x600). 2.2 is finished. 2.3 (microSD, alone and with video) is finished too: the code must run from PSRAM, not flash (DECISIONS). No OS code yet.
 
 - Settled so far: VGA from the P4's pins with a 12-bit palette (`modules/kernel/video.md`), a new kernel in layers (`design.md` "Architecture").
 
@@ -16,5 +16,5 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 - Kernel design finished 2026-12-22 (Andre: "I believe so"): `design.md`, `DECISIONS.md`, `modules/kernel/posix.md`. Left for when it is built: small details ("To define") and what only the board can answer ("To test": memory protection, `vfork`, saving the log after a crash).
 
 ## Next
-- Design first (Andre, 2026-12-22): discuss and document, in this order: hardware, kernel, window manager, applications. Andre says when a stage is finished; don't start the next one before. No task planning yet, except for the bring-up. **Next stage: the window manager, but Andre doesn't want to discuss it yet (2026-12-22).** What he has said so far is in `design.md` "Window manager". Meanwhile, the hardware bring-up goes on (Andre, 2026-12-23). Next: 2.3a, then 2.3b (microSD alone, then together with video), planned. Waiting for Andre: the resistor for the clock cell, before 2.9 (OPEN_QUESTIONS). First question for the window manager: overlapping windows, tiles, or one program at a time.
+- Design first (Andre, 2026-12-22): discuss and document, in this order: hardware, kernel, window manager, applications. Andre says when a stage is finished; don't start the next one before. No task planning yet, except for the bring-up. **Next stage: the window manager, but Andre doesn't want to discuss it yet (2026-12-22).** What he has said so far is in `design.md` "Window manager". Meanwhile, the hardware bring-up goes on (Andre, 2026-12-23). Next: 2.4 (ESP32-C6: Wi-Fi and Bluetooth LE), not planned yet. Waiting for Andre: the resistor for the clock cell, before 2.9 (OPEN_QUESTIONS). First question for the window manager: overlapping windows, tiles, or one program at a time.
 - How to discuss with Andre: one short question per message, with Claude's pick, and nothing else to answer.

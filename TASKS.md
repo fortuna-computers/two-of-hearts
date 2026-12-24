@@ -15,7 +15,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 2.3b microSD together with video (shared supply, LDO 4), after 2.3a. Plan: `.claude/plans/sd-video.md`. | ✅ | M | Opus |
 | 2.4 ESP32-C6: Wi-Fi, and a Bluetooth LE keyboard and mouse. | | | |
 | 2.5 USB: the Type-C port at 3 Mbit/s without errors, and a keyboard and a mouse through a hub on the USB-A port (`fsls_only`). | | | |
 | 2.6 Sound through the ES8311 and the speaker. | | | |
