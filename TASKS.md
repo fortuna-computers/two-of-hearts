@@ -15,8 +15,7 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 2.2d1 The widescreen signal on Andre's Dell P2422H: three timings of 960x540, else 848x480 (`.claude/plans/vga-wide.md`). | ✅ | S | Sonnet |
-| 2.2d2 The palette's cost at the signal 2.2d1 chooses, with and without memory load. Needs 2.2d1. | | | |
+| 2.2d2 The palette's cost at 960x540, 37.125 MHz from the APLL (signal 5 of 2.2d1, `bringup/vga-wide`), with and without memory load. | | | |
 | 2.3 microSD at 3.3 V together with video (shared supply, LDO 4). | | | |
 | 2.4 ESP32-C6: Wi-Fi, and a Bluetooth LE keyboard and mouse. | | | |
 | 2.5 USB: the Type-C port at 3 Mbit/s without errors, and a keyboard and a mouse through a hub on the USB-A port (`fsls_only`). | | | |

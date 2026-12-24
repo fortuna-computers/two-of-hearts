@@ -1,6 +1,6 @@
 # Video
 
-800x600 VGA straight from the P4's parallel RGB peripheral (DECISIONS "Video: VGA straight from the P4's pins", "12-bit color (4-4-4)"). Source: Andre's design notes of 2026-12-22, checked against the schematic, the datasheet and IDF 6.1. Tested so far: the sync signal, a picture in 256 fixed colors and the 12-bit palette, alone and under memory load ("Bring-up", 2.2a to 2.2c2).
+800x600 VGA straight from the P4's parallel RGB peripheral (DECISIONS "Video: VGA straight from the P4's pins", "12-bit color (4-4-4)"). Source: Andre's design notes of 2026-12-22, checked against the schematic, the datasheet and IDF 6.1. Tested so far: the sync signal, a picture in 256 fixed colors, the 12-bit palette, alone and under memory load, and the widescreen signal, without the palette ("Bring-up", 2.2a to 2.2d1).
 
 ## Modes
 
@@ -8,8 +8,15 @@ Two modes, each with a 4:3 and a widescreen version (DECISIONS "Two video modes,
 
 | Mode | 4:3 | Widescreen | Color |
 |---|---|---|---|
-| GUI | 800x600 at 60 Hz (40 MHz pixel clock), one framebuffer | 960x540 if the monitor takes it, else 848x480 | 256-color palette |
+| GUI | 800x600 at 60 Hz (40 MHz pixel clock), one framebuffer | 960x540 at 60 Hz (37.125 MHz pixel clock, from the APLL) if the monitor takes it, else 848x480 (32 MHz) | 256-color palette |
 | Game | 320x240, double buffered | 320x180, double buffered | own 256-color palette, also in a window |
+
+Widescreen timings (front porch, sync, back porch; both syncs positive), chosen in 2.2d1:
+
+| Resolution | Pixel clock | H (total) | V (total) |
+|---|---|---|---|
+| 960x540, half of the 1080p timing | 37.125 MHz: the APLL at 74.25 MHz, divided by 2 | 44, 22, 74 (1100) | 2, 3, 17 (562) |
+| 848x480, the fallback | 32 MHz: 160 MHz divided by 5 | 16, 80, 88 (1032) | 6, 8, 23 (517) |
 
 There is no text mode (DECISIONS "No dumb terminal and no text mode"): text programs run in a terminal window of the GUI. Its font and other things can be configured, and the mouse selects and pastes. The Fortuna Graphics Card's terminal already does this and is the reference (`../fortuna-graphics-card/doc/modules/terminal.md`, "Mouse support" and "Copy and paste"): programs ask for the mouse with xterm's codes.
 
@@ -64,7 +71,21 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - A window with its own palette, at an odd position: 69% against 66%, edges and colors right (Andre, with photos).
    - A shifted picture can be detected: the first buffer filled after a VSYNC is no longer the usual one. Deleting the panel and creating it again fixes it (Andre, with photos).
    - Writing to the internal flash shifts the picture for good: 64 KB, 166 ms to write and 135 ms to erase, 12 frames lost. The cache is off meanwhile, and the video's interrupt with it.
-5. 2.2d1: the widescreen signal, on Andre's Dell P2422H. 2.2d2: the palette's cost there.
+5. 2.2d1, done 2026-12-23 (`bringup/vga-wide`): the widescreen signal, on Andre's Dell P2422H, in RGB332 without the palette. All six have the right rates and polarity on the Nano's pins; the rest is what Andre saw, with photos:
+
+   | # | Signal | On the Dell |
+   |---|---|---|
+   | 1, 2 | 960x540, near CVT, 40 MHz, HSYNC negative or positive | stable, but about 7% too narrow, with a gap at the left |
+   | 3 | 960x540, half of 1080p, 37.125 MHz from 160 MHz | round, but wobbles; left edge cut |
+   | 4 | 848x480, VESA, 33.75 MHz from 160 MHz | wobbles, noisy |
+   | 5 | the same as 3, from the APLL | **chosen**: complete, round, very stable, 1-pixel lines even |
+   | 6 | 848x480 at 32 MHz | complete, round, 1-pixel lines even; a very slight wobble |
+
+   - The pixel clock must be an even division of its source. 160 MHz gives 37.125 and 33.75 MHz only on average, and the pixels' edges move from line to line.
+   - The Dell seems to take any 960x540 for a 1080-line TV signal, whose picture is 87.3% of each line. Ours was 81.1% at 40 MHz, hence the narrow picture (by calculation; it fits the photos).
+   - With the APLL at 74.25 MHz, IDF's driver divides by 2 and then by 1. Its own comment prefers a last division by 2 "due to some unstable hardware issue" (`lcd_hal.c`), which would need 148.5 MHz; the APLL reaches 125. No problem seen.
+   - Not noted: which mode the monitor's menu shows, and whether 5 needs Auto Adjust.
+6. 2.2d2: the palette's cost at 960x540 (signal 5).
 
 ## Decisions
 
@@ -80,7 +101,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **Where the settings of the old Ctrl+F12 menu go**: the terminal's (font, cursor, colors, bell), the monitor's shape, the keyboard layout, Wi-Fi and Bluetooth pairing. Applications in the GUI; with the window manager. The first Bluetooth keyboard needs a way to be paired without one.
 - **The signal that carries each game mode.** Claude's pick: 640x480 on 4:3 (320x240 at 2x; 320x180 at 2x with bars). On widescreen, the GUI's signal: at 960x540, 320x180 at 3x fills it and 320x240 at 2x has bars all around; at 848x480 both go at 2x, with bars. Check on the monitor.
-- **To test: 960x540 on Andre's Dell P2422H (2.2d1).** It is not a standard VGA mode.
+- **Sound needs another clock than the APLL on widescreen (2.2d1).** The video takes it, at 74.25 MHz. I2S can use the 160 MHz clock instead, but its divided clock may be uneven, as the video's was; check by ear in 2.6.
 - **Writing to the internal flash shifts the picture (2.2c2).** Either the OS restarts the video after each write, or the code runs from PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`), which can leave the cache on during the writes, for more PSRAM traffic. Not tried.
 - **To test: a window with its own palette at 18 MB/s of copying.** Measured only with no copying and nonstop.
 - **To test: doubling a game's 320x240 in the palette lookup**, instead of copying it at 640x480, which at 60 frames/s would use the whole 18 MB/s (by calculation).
