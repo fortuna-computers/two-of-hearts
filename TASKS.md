@@ -15,7 +15,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 2.4b1 Update the C6's firmware to 3.1.0 over SDIO, with Wi-Fi and Bluetooth. Plan: `.claude/plans/c6-update.md`. | ✅ | S | Opus |
 | 2.4b2 Wi-Fi: find networks, connect, speed. After 2.4b1; Andre first writes the network's name and password in a file. Plan: `.claude/plans/wifi.md`. | ✅ | M | Opus |
 | 2.4c Bluetooth LE keyboard (Rii RK302). After 2.4b1. | | | |
 | 2.4d Wi-Fi and Bluetooth together with the microSD and the video. | | | |
