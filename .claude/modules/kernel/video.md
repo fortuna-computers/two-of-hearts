@@ -97,6 +97,8 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **2026-12-23, How the widescreen signal is chosen (2.2d).** (Andre.) On his Dell P2422H: 1920x1080, so each pixel of 960x540 can be exactly 2x2 of its own. Three timings of 960x540 are tried, because a monitor guesses the mode from the sync lines' rates and polarity; the first that is complete and sharp wins, else the standard 848x480. In RGB332 without the palette, whose cost at the chosen signal is measured apart. The A1703-T, the graphics card's bench monitor, is 5:4 and stays at 800x600. Rejected: 960x540 inside a 1920x1080 signal, each pixel and line sent twice; the monitor would see its own mode, but the P4's video peripheral counts at most 1,024 lines (10 bits: `lcd_vt_height` in `lcd_cam_struct.h`) and 1080p has 1,125.
 
+- **2026-12-23, What gives if 960x540 is too tight (2.2d2).** (Andre.) The copy limit: if the slowest buffer passes 90% of its time while the other core copies 18 MB/s, 960x540 stays, and on widescreen the OS holds its own big copies to the highest speed that passes (about 9, 14 and 18 MB/s are tried, a minute each). Only if even 9 fails is 848x480 considered. Why: 960x540 is exactly 2x2 on a 1080p monitor, and the OS paces its copies anyway. Rejected: going to 848x480 at once; accepting anything with no late buffer, which leaves less room for what the real OS adds.
+
 ## Open design questions
 
 - **Where the settings of the old Ctrl+F12 menu go**: the terminal's (font, cursor, colors, bell), the monitor's shape, the keyboard layout, Wi-Fi and Bluetooth pairing. Applications in the GUI; with the window manager. The first Bluetooth keyboard needs a way to be paired without one.
