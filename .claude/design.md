@@ -115,7 +115,12 @@ List in DECISIONS "Chip features the kernel supports". What is known to need tho
 
 The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a PC that boots it directly must stay possible.
 
-- **Threads, locks and timers** come from the platform, through a small interface (DECISIONS). Its contents are still to be written.
+- **Threads, locks and time** come from the platform, through a small interface, `kernel/platform.h` (DECISIONS "The platform interface"; the calls are in the plan of 6.1a until it is built).
+  - Notes for the Nano's version (5.1), read in IDF 6.1.1 on 2026-12-25, nothing tried:
+    - Sleep and wake are task notifications. IDF's own code uses index 0, so ours needs another: `CONFIG_FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES` 2.
+    - `CONFIG_FREERTOS_HZ` is 100 by default, so sleeps would go in steps of 10 ms: use 1000, and round up.
+    - `irq_lock` is `portENTER_CRITICAL_SAFE`, which works in threads and interrupts; `thread_wake` chooses the `FromISR` call with `xPortInIsrContext()`.
+    - Stacks in PSRAM: `xTaskCreatePinnedToCoreWithCaps`.
 
 - **Memory protection** is a compile-time option (DECISIONS). The kernel says which areas a program may use; the platform enforces it. On the P4 that means program (user) mode and the PMP. ESP-IDF 6.1 appears to run everything in machine mode and already uses part of the PMP's list ("Memory of a program" below), so whether enough is left for programs is the first thing to test.
 - **Calls to the kernel** go through one gate: a trap when protection is on, a direct call when it is off.
