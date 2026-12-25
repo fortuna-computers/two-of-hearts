@@ -202,7 +202,7 @@ To test early:
 - Copying a rectangle returns at once; the screen driver cuts it into pieces, sends them at the pace the video can take, and says when it is done (DECISIONS "The screen driver paces the copies").
 - Hardware shared by several drivers, Claude's proposals, not agreed yet (for the defaults sheet): the I2C bus does one exchange at a time; Wi-Fi and Bluetooth, both on the C6, restart together.
 - After a kernel crash the normal calls can't be trusted. Three kinds have a few extra crash calls, which use no interrupts, locks or memory allocation and start the hardware again from zero: serial (send and receive bytes), disk (read and write sectors) and screen (show kshell's framebuffer). Only serial is guaranteed; the others answer "not available" if the board can't do it, and kshell goes on without them (DECISIONS "Crash calls in three kinds of drivers").
-- Still to be discussed: each kind's calls and standard settings, one kind at a time.
+- Still to be discussed: each kind's calls and standard settings, one kind at a time. Done: screen.
 - Built in, with all platform code in a folder per platform (DECISIONS). Folder names are Claude's proposal:
 
 ```
@@ -210,6 +210,29 @@ kernel/              portable: resources, common device parts, processes
 platform/esp32p4/    drivers and platform interface for the Nano
 platform/pc/         the same for the emulated version
 ```
+
+#### Screen
+
+The driver knows only a full-screen picture; windows, fonts and the mouse pointer belong to the layers above (DECISIONS "The screen driver's calls").
+
+| Call | What it does |
+|---|---|
+| List the modes | The sizes the monitor accepts, best first. On the Nano the driver learns them from the monitor (EDID) |
+| Set the mode | Size and number of framebuffers: one for the GUI, two for full-screen games |
+| New framebuffer | For the current mode; returns the address of the first pixel and the bytes per line. One byte per pixel: (x, y) is at `address + y * bytes_per_line + x` |
+| Free framebuffer | Gives it back |
+| Show a framebuffer | From the next frame on, so the picture never changes halfway. Games swap their two, kshell shows its own |
+| Set the palette | Some or all of the 256 colors, at the next frame |
+| Palette for a rectangle | For a game in a window; only one at a time |
+| Copy a rectangle | From any memory to a framebuffer; says when it is done |
+| Fill a rectangle | With one color; says when it is done |
+
+- The driver calls the kernel at every frame, so games and animations keep pace with the monitor.
+- Colors are given as 24-bit RGB; the driver rounds them to what it has (12 bits on the Nano).
+- The driver gets the framebuffers' memory from the kernel's memory function, so it is counted in one place.
+- `/dev/screen/pixels` is the framebuffer being shown.
+- Standard settings: `width`, `height`, `modes` (read-only), `palette`.
+- To define: kshell's framebuffer when it is opened or the kernel crashes in another mode, such as a full-screen game's.
 
 ### Programs
 
@@ -259,7 +282,7 @@ How it reaches things (Claude's proposal, shown to Andre):
 - If a call runs out of time (the kernel is stuck but didn't crash), kshell offers to switch to the crashed way.
 - **Display** (Claude's proposal): kshell has its own font, palette and framebuffer, reserved at start (518 KB of PSRAM at 960x540), so a crash needs no memory allocation. Opening it switches the video driver to that framebuffer, and closing it switches back, so the picture underneath is untouched. Its text drawing also serves the crash message and the start of the system.
 - To test: that the display survives a kernel crash. The palette is looked up by the CPU in the video's interrupt, so that interrupt has to keep running, or the video be started again.
-- To define: the commands, and the video driver's call to switch framebuffers.
+- To define: the commands.
 
 ### Log
 
