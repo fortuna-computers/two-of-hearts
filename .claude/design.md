@@ -235,7 +235,7 @@ The driver knows only a full-screen picture; windows, fonts and the mouse pointe
 - The driver calls the kernel at every frame, so games and animations keep pace with the monitor.
 - Colors are given as 24-bit RGB; the driver rounds them to what it has (12 bits on the Nano).
 - There is only one framebuffer, and it belongs to the driver, which gets its memory from the kernel's memory function, so it is counted in one place (DECISIONS "One framebuffer, shared with kshell").
-- Open: after a crash in a small mode, such as a game's, the framebuffer is too small for the GUI's mode and new memory can't be asked for. Claude's proposal, not agreed yet: the driver reserves the size of the largest mode at start, and a mode change only uses more or less of it.
+- After a crash in a small mode, such as a game's, kshell takes the memory it needs for the GUI's mode without asking for it, since no program will run again (Andre). Claude's proposal, not agreed yet: it takes it from the programs, never from the kernel's own data or the log, which are what one wants to look at; if it finds no piece big enough, it stays in the small mode.
 - `/dev/screen/pixels` is the framebuffer being shown.
 - Standard settings: `width`, `height`, `modes` (read-only), `palette`.
 - Kshell always uses the GUI's mode and draws on the same framebuffer. With a full-screen game running, opening it changes the mode, and closing it changes back; the kernel then has everything redrawn.
