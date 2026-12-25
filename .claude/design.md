@@ -197,12 +197,12 @@ To test early:
 - Data that arrives by itself (a key, serial bytes): the driver calls a function the kernel gave it at start, which puts the data in the kernel's queue and returns at once, so it can be called from an interrupt. If the queue is full the data is lost, and the kernel counts it and logs it. Network connections are the exception: the driver only says that something arrived, and the kernel fetches it when it has room (DECISIONS "Drivers hand over what arrives").
 - A driver has zero, one or more devices. It announces each one to the kernel when it appears, with its name (such as "Rii RK302"), and again when it goes away; the kernel makes and removes the resource. What a device sends says which device it came from. Fixed devices, such as the screen, are announced once, at start (DECISIONS "Drivers announce their devices").
 - No driver call waits forever: each ends with success or an error within a known time. The error says whether the request was bad or the device isn't answering. In the second case the kernel stops and starts the driver and, where repeating is harmless (sectors, but not serial bytes or sound), repeats the request once. If that fails too, the device is marked as failed, the log says why, and the program gets an error (DECISIONS "The kernel restarts a device that stops answering").
-  - To define: after a restart the driver announces its devices again, and the kernel has to recognize the same card, so that open files survive; if it is another card, they must not.
+  - Open files survive only a restart made by the kernel, and only if the card is the same ("Disk" below).
   - Claude's proposal, not agreed yet: `/dev/emulator` can make a device stop answering, to test this.
 - Copying a rectangle returns at once; the screen driver cuts it into pieces, sends them at the pace the video can take, and says when it is done (DECISIONS "The screen driver paces the copies").
 - Hardware shared by several drivers, Claude's proposals, not agreed yet (for the defaults sheet): the I2C bus does one exchange at a time; Wi-Fi and Bluetooth, both on the C6, restart together.
 - After a kernel crash the normal calls can't be trusted. Three kinds have a few extra crash calls, which use no interrupts, locks or memory allocation and start the hardware again from zero: serial (send and receive bytes), disk (read and write sectors) and screen (show kshell's framebuffer). Only serial is guaranteed; the others answer "not available" if the board can't do it, and kshell goes on without them (DECISIONS "Crash calls in three kinds of drivers").
-- Still to be discussed: each kind's calls and standard settings, one kind at a time. Done: screen, keyboard, mouse, sound.
+- Still to be discussed: each kind's calls and standard settings, one kind at a time. Done: screen, keyboard, mouse, sound, disk.
 - Built in, with all platform code in a folder per platform (DECISIONS). Folder names are Claude's proposal:
 
 ```
@@ -263,6 +263,25 @@ The driver plays one finished stream. The mixer, the synthesizer and the beep ar
 - 30 ms are kept ready, as in the test of 2.6; less was not measured.
 - Standard settings: `volume`, `mute`, `rate` and `channels` (read-only).
 - For the module: Ace's synthesizer (`../ace-of-clubs/kernel/audio/synth_core.c`, plain C with tests on the PC) can probably be reused.
+
+#### Disk
+
+Sectors only: numbered blocks of 512 bytes, with no idea of files. The FAT code sits above it (DECISIONS "The disk driver's calls").
+
+| Call | What it does |
+|---|---|
+| Check | Asks the card now whether it is there; if that changed, the driver announces the card or says it went away |
+| Describe | Sector size, number of sectors, whether it is read-only, the card's identity (maker, name, serial number), and whether it needs the regular check |
+| Read sectors | From sector N, so many, into memory. Waits until it is done |
+| Write sectors | The same, the other way |
+| Flush | Returns only when everything written is really on the card |
+| Crash calls | Read and write, without interrupts or locks |
+
+- Common code queues the requests of several programs; the driver sees one at a time.
+- Common code calls the check at start, about once a second while the card is idle, and after a read or write fails, to tell "there is no card" from "the card isn't answering"; only the second leads to a restart. The Nano's pin list shows no line that detects a card. USB sticks don't need the regular check, since USB tells when one is plugged in.
+- After a restart made by the kernel, the identity is compared: with the same card, open files go on; with another, they give an error. If the card was really out, its open files are lost even if the same card comes back, since a PC may have changed it.
+- Standard settings, all read-only: `size`, `name`, `serial`, `read_only`.
+- To test (task 2.11): how long the check takes, with a card and with the slot empty, and what it does to the video.
 
 ### Programs
 
