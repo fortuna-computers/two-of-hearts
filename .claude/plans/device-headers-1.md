@@ -9,7 +9,7 @@ What each call does and why: `design.md` "Screen", "Keyboard and mouse", "Disk",
 ## For every header
 
 - `XDriver` starts with `Driver common`, `XModule` with `DeviceModule common`. All functions return `Error` unless shown otherwise.
-- Each event has a `static inline` function that the driver calls, which does nothing without a module: `keyboard_key(d, key, pressed)` calls the module's `key`.
+- Each event has a `static inline` function that the driver calls, which does nothing without a module: `keyboard_key_event(d, key, pressed)` calls the module's `key_event`.
 - Each call with a `Device` has one too, for the modules: `keyboard_set_lights(d, lights)` finds the driver by `d->driver` and returns `ERROR_NOT_SUPPORTED` if the function is NULL (`drivers-common.md` or, once developed, `kernel/driver.h`). Calls without a `Device` (the disk's `check`, the crash calls) are made through the driver's struct.
 - Events marked (i) may come from an interrupt; the module's function returns at once and calls no driver.
 - "Optional" functions may be NULL. The others may not.
@@ -55,7 +55,7 @@ Error screen_set_palette(Device *, unsigned first, unsigned count, const Color *
 Error screen_set_rectangle_palette(Device *, const Rectangle *, const Color *colors);
 
 /* Optional. Starts copying pixels from any memory to a rectangle of a picture, and returns
-   at once. `from` must stay untouched until screen_drawn. Pixels beside the rectangle are
+   at once. `from` must stay untouched until screen_drawn_event. Pixels beside the rectangle are
    never disturbed, even if the CPU is drawing there. ERROR_BAD_REQUEST if a copy or fill is
    running, or if the rectangle goes outside the picture. */
 Error screen_copy(Device *, const uint8_t *from, uint32_t from_bytes_per_line,
@@ -68,11 +68,11 @@ Error screen_fill(Device *, unsigned picture, const Rectangle *, uint8_t color);
 
 /* A new frame is starting. It already uses every screen_show_picture and screen_set_palette
    that returned before this, so the picture no longer shown can be drawn on. */
-void screen_frame(Device *);
+void screen_frame_event(Device *);
 
 /* The copy or fill has ended. Comes exactly once for each one accepted, unless the device
    goes away. */
-void screen_drawn(Device *);
+void screen_drawn_event(Device *);
 
 /* ---- Crash call: a field of ScreenDriver, for kshell ---- */
 
@@ -87,8 +87,38 @@ On the Nano (for 5.x, not tested): the copying hardware bypasses the cache, whos
 
 ## `keyboard.h`, `mouse.h`
 
-- `KeyboardDriver`: `set_lights(d, unsigned lights)`, bits as in HID: `LIGHT_NUM_LOCK` 1, `LIGHT_CAPS_LOCK` 2, `LIGHT_SCROLL_LOCK` 4. Event `key(d, uint16_t key, bool pressed)` (i). Keys are those of HID's keyboard page.
-- `MouseDriver`: only `common`. Events, all (i): `moved(d, int x, int y)` (right and down are positive), `button(d, unsigned button, bool pressed)` (1 left, 2 right, 3 middle), `wheel(d, int steps)` (up is positive).
+Approved by Andre; the comments go in the headers as they are.
+
+```c
+/* ==== keyboard.h ==== */
+
+enum { LIGHT_NUM_LOCK = 1, LIGHT_CAPS_LOCK = 2, LIGHT_SCROLL_LOCK = 4 };
+
+/* Turns the keyboard's lights on or off: the sum of the LIGHT_ values that should be on.
+   A keyboard without lights returns ERROR_NOT_SUPPORTED. */
+Error keyboard_set_lights(Device *, unsigned lights);
+
+/* Event, possibly in an interrupt. A key went down or up. `key` is its number in the USB
+   standard (HID), which depends on its position and not on what is printed on it: 4 is the
+   key next to Caps Lock. Sent only when the key really changes, never repeated while held. */
+void keyboard_key_event(Device *, uint16_t key, bool pressed);
+
+/* ==== mouse.h ==== */
+
+/* The mouse has no calls, only events, all possibly in an interrupt. If the mouse reports a
+   movement and a click together, the movement is sent first. */
+
+/* The mouse moved this much since the last event. Right and down are positive. */
+void mouse_move_event(Device *, int x, int y);
+
+/* A button went down or up. 1 is left, 2 right, 3 middle; others follow from 4. */
+void mouse_button_event(Device *, unsigned button, bool pressed);
+
+/* The wheel turned this many steps. Up (away from the hand) is positive. */
+void mouse_wheel_event(Device *, int steps);
+```
+
+The driver does nothing about keys held when a device goes away: the module releases them.
 
 ## `disk.h`
 
@@ -115,8 +145,8 @@ typedef struct { uint32_t speed; uint8_t data_bits; Parity parity; uint8_t stop_
 typedef struct { uint32_t min_speed, max_speed; bool fixed; /* can't be changed */ } SerialInfo;
 ```
 
-- Driver: `describe(d, SerialInfo *, SerialSettings *now)`, `set(d, const SerialSettings *)`, `send(d, const void *, size_t)` (one piece at a time; the memory stays untouched until `sent`), `crash_serial_send(const void *, size_t)`, `crash_serial_receive(void *, size_t size, size_t *got)` (never waits; 0 bytes is OK).
-- Events, all (i): `received(d, const void *, size_t)`, `sent(d)`, `lost(d, unsigned bytes)` (lost in the hardware; the module counts its own).
+- Driver: `describe(d, SerialInfo *, SerialSettings *now)`, `set(d, const SerialSettings *)`, `send(d, const void *, size_t)` (one piece at a time; the memory stays untouched until `sent_event`), `crash_serial_send(const void *, size_t)`, `crash_serial_receive(void *, size_t size, size_t *got)` (never waits; 0 bytes is OK).
+- Events, all (i): `received_event(d, const void *, size_t)`, `sent_event(d)`, `lost_event(d, unsigned bytes)` (lost in the hardware; the module counts its own).
 
 ## Steps
 

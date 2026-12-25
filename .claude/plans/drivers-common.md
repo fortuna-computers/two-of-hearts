@@ -30,7 +30,7 @@ struct Device {
     Driver *driver;
     char name[48];           /* cut if longer */
     void *private;           /* the driver's */
-    void *module;            /* the kernel module's, set in its added() */
+    void *module;            /* the kernel module's, set in its added_event() */
     /* then the common part's own: users, gone, next */
 };
 ```
@@ -59,23 +59,25 @@ For kernel modules:
 | `Driver *driver_next(Driver *previous)` | Goes through the list; NULL gives the first |
 | `void driver_status(Driver *, DriverStatus *)` | State (stopped, starting, working, restarting, failed), the error, and the driver below that caused it |
 | `Error driver_begin(Driver *)`, `void driver_end(Driver *)` | Around every call that has no device. `ERROR_GONE` if it isn't working; never waits |
-| `Error device_begin(Device *)`, `void device_end(Device *)` | The same, around every call to a device. Works from the moment the device is announced, even while its driver's `start` still runs, so that `added` can use it |
+| `Error device_begin(Device *)`, `void device_end(Device *)` | The same, around every call to a device. Works from the moment the device is announced, even while its driver's `start` still runs, so that `added_event` can use it |
 | `Recovery recovery_begin(Driver *)` | Before the first try of a request |
 | `bool driver_retry(Recovery *, Error)` | After each try; true: try again. `ERROR_NO_ANSWER`: takes the next step and waits for it; false if the driver is now marked as failed. `ERROR_GONE`: if a restart was the reason, waits for it, and true if the driver works again; false at once if not. Anything else, `OK` too: false at once. False also when `drivers_stop` comes during a wait |
 | `Error driver_restart(Driver *)` | By hand, also for a failed one. If one below has failed, starts from the lowest failed |
 
-`DeviceModule` has `type`, `added(Device *)` and `removed(Device *, bool restarting)`. `device_module(const Device *)` (inline) returns the registered one, or NULL; it takes no lock, so events can use it from interrupts.
+`DeviceModule` has `type`, `added_event(Device *)` and `removed_event(Device *, bool restarting)`. `device_module(const Device *)` (inline) returns the registered one, or NULL; it takes no lock, so events can use it from interrupts.
 
 Each device type (5.2b, 5.2c) wraps these two structs, with the common one as first member, so the compiler checks every function without `void *`:
 
 ```c
 typedef struct { Driver common; Error (*set_lights)(Device *, unsigned); } KeyboardDriver;
-typedef struct { DeviceModule common; void (*key)(Device *, uint16_t key, bool pressed); } KeyboardModule;
+typedef struct { DeviceModule common; void (*key_event)(Device *, uint16_t key, bool pressed); } KeyboardModule;
 ```
 
 Each type's header also has a `static inline` function per call, which finds the driver from the device, so that no module casts: `keyboard_set_lights(d, lights)` calls `((KeyboardDriver *)d->driver)->set_lights(d, lights)`, or returns `ERROR_NOT_SUPPORTED` if that is NULL. It doesn't call `device_begin`: the module does, under its own lock.
 
 `platform_drivers` (`extern Driver *const platform_drivers[]`) is declared here too and defined in `platform/pc/drivers.c`, empty for now.
+
+A function called in response to an event has `_event` at the end of its name: the inline ones that drivers call (`keyboard_key_event`), the module's fields behind them (`key_event`, `added_event`), and those between drivers of one platform.
 
 ### How a module makes a request
 
@@ -84,7 +86,7 @@ It goes in `doc/`, because every module copies it:
 ```c
 Recovery r = recovery_begin(&disk->common);
 do {
-    lock(&module_lock);                 /* removed() takes it to forget the device */
+    lock(&module_lock);                 /* removed_event() takes it to forget the device */
     Device *d = current;
     e = d ? device_begin(d) : ERROR_GONE;
     unlock(&module_lock);               /* never held during a call to a driver */
@@ -103,18 +105,18 @@ A request that can't be repeated (serial, sound) calls `driver_retry` once, only
 - **The thread "drivers"** does all starts, stops and restarts, one request at a time. A request (`Driver *`, the start number seen, the waiting thread, done, `next`) is on the waiting thread's stack. Set `done` and call `thread_wake` both under the lock, so the request and the thread are still there.
 - **Start number:** each driver counts its starts, and `Recovery` holds the driver, the number seen and the step. A request whose number is old is already done: that makes one restart out of two callers' same fault. It still uses up a step of each caller.
 - **Steps:** step 0 restarts the driver alone (with those that use it), step 1 the one it uses, and so on down. If a start fails, go on to the next step at once. After the last: failed.
-- **A restart's group** is the driver and everything whose `uses` chain reaches it. For the whole group: state "restarting" (so `begin` gives `ERROR_GONE`), wait until no call is in progress, `stop` backwards in list order, remove the devices left (`removed(d, true)`), `start` in list order. A wait over 10 s is logged once, with the driver's name, and goes on.
+- **A restart's group** is the driver and everything whose `uses` chain reaches it. For the whole group: state "restarting" (so `begin` gives `ERROR_GONE`), wait until no call is in progress, `stop` backwards in list order, remove the devices left (`removed_event(d, true)`), `start` in list order. A wait over 10 s is logged once, with the driver's name, and goes on.
 - **A start whose `uses` isn't working** isn't tried: failed, because of the one below.
-- **Failed** drivers are stopped (if they had started) and have no devices (`removed(d, false)`). Those that use them fail too.
+- **Failed** drivers are stopped (if they had started) and have no devices (`removed_event(d, false)`). Those that use them fail too.
 - **`driver_ask_restart`** sets an atomic flag in the driver and wakes the thread. It goes through the same steps; asking again within 60 s of the last restart it asked for means failed, so a chip that keeps resetting doesn't loop for ever.
-- **`device_remove`** never waits: it takes the device out of the list, calls `removed`, and frees the memory when no call uses it any more (perhaps in `device_end`). This matters because the disk's `check` calls it from inside a call.
+- **`device_remove`** never waits: it takes the device out of the list, calls `removed_event`, and frees the memory when no call uses it any more (perhaps in `device_end`). This matters because the disk's `check` calls it from inside a call.
 - `device_add` on a driver that is stopped or failed logs an error and returns NULL.
-- `driver_retry` and `driver_restart` in the thread "drivers" would wait for itself: kernel crash. From `added` and `removed` they are forbidden in any thread (a driver's thread would wait for its own stop); only the first case is detected. A call in `added` that gets `ERROR_NO_ANSWER`: the module logs it and calls `driver_ask_restart`.
+- `driver_retry` and `driver_restart` in the thread "drivers" would wait for itself: kernel crash. From `added_event` and `removed_event` they are forbidden in any thread (a driver's thread would wait for its own stop); only the first case is detected. A call in `added_event` that gets `ERROR_NO_ANSWER`: the module logs it and calls `driver_ask_restart`.
 - **Log**, part `drivers`: `sd: started (12 ms)`, `sd: added SanDisk SC32G`, `sd: removed SanDisk SC32G`, `sd: ERROR: not answering, restarting`, `wifi: ERROR: failed: c6 failed`. No line for each request.
 
 ### What a driver must do (goes in `doc/`)
 
-- `device_add` only when the device is ready for calls: the module may use it at once, inside `added`.
+- `device_add` only when the device is ready for calls: the module may use it at once, inside `added_event`.
 - `start` announces what is already connected before it returns. If it fails, it leaves everything as before.
 - `stop` always works, and after it returns nothing more comes from the driver.
 - Every call ends within a known time.
@@ -137,12 +139,12 @@ A request that can't be repeated (serial, sound) calls `driver_retry` once, only
 
 - Start in order, stop backwards; stop twice; stop before start; an empty list.
 - One fails at start: the rest work; those that use it fail with the reason below; `driver_status` says both.
-- Fixed device: `added` comes before `drivers_start` returns. No module for a type: nothing breaks.
-- `added` calls the driver while `start` still runs: it works. The same call with no answer, then `driver_ask_restart`: the driver restarts after `start` ends.
+- Fixed device: `added_event` comes before `drivers_start` returns. No module for a type: nothing breaks.
+- `added_event` calls the driver while `start` still runs: it works. The same call with no answer, then `driver_ask_restart`: the driver restarts after `start` ends.
 - Two devices of one type, one removed: the other goes on. A name that is too long.
-- Removal while a call runs in another thread: `removed` comes at once and the memory is still valid until `device_end`.
+- Removal while a call runs in another thread: `removed_event` comes at once and the memory is still valid until `device_end`.
 - `device_remove` from inside a call to the same driver.
-- No answer once: step 0 only; the events are stop, `removed(restarting)`, start, `added`; the request works.
+- No answer once: step 0 only; the events are stop, `removed_event(restarting)`, start, `added_event`; the request works.
 - No answer until the one below restarts: a neighbour using the same one restarts too, in the right order; a driver outside the group doesn't.
 - No answer for ever: failed, `driver_retry` returns false, later `begin` gives `ERROR_GONE`; then `driver_restart` brings it back.
 - A restart where `start` fails: goes straight to the next step.

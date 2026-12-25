@@ -10,8 +10,8 @@ What each call does and why: `design.md` "Sound", "Network", "Wi-Fi control and 
 
 `SoundInfo`: `rate`, `channels`, `piece_frames` (240 on the Nano), `pieces` (how many it holds; 6 there, for 30 ms), all `unsigned`.
 
-- Driver: `describe(d, SoundInfo *)`, `set_playing(d, bool)`, `play(d, const int16_t *piece)` (the memory stays untouched until `finished`; `ERROR_BAD_REQUEST` if it already holds all it can), `set_volume(d, unsigned)` (0 to 100).
-- Events: `finished(d)` (i), `gap(d, unsigned frames)` (i), `volume_changed(d, unsigned)`.
+- Driver: `describe(d, SoundInfo *)`, `set_playing(d, bool)`, `play(d, const int16_t *piece)` (the memory stays untouched until `finished_event`; `ERROR_BAD_REQUEST` if it already holds all it can), `set_volume(d, unsigned)` (0 to 100).
+- Events: `finished_event(d)` (i), `gap_event(d, unsigned frames)` (i), `volume_changed_event(d, unsigned)`.
 
 ## `network.h`
 
@@ -37,7 +37,7 @@ typedef struct { char name[16]; bool connected, automatic; NetAddress address, g
 | `set_option(d, c, NetOption, int)`, `get_option(d, c, NetOption, int *)` | `NET_KEEPALIVE` for now |
 | `interfaces(d, NetInterface *list, unsigned size, unsigned *count)`, `set_interface(d, const NetInterface *)` | By name |
 
-Events: `found(owner, Error, const NetAddress *list, unsigned count, const char *name)`, `changed(owner, NetEvent, Error)` with `NET_CONNECTED`, `NET_VISITOR`, `NET_DATA`, `NET_ROOM`, `NET_FAILED`, and `interfaces_changed(d)`. The first two take the `Device` too, as first argument.
+Events: `found_event(owner, Error, const NetAddress *list, unsigned count, const char *name)`, `changed_event(owner, NetEvent, Error)` with `NET_CONNECTED`, `NET_VISITOR`, `NET_DATA`, `NET_ROOM`, `NET_FAILED`, and `interfaces_changed_event(d)`. The first two take the `Device` too, as first argument.
 
 Errors: `ERROR_NOTHING_NOW`, `ERROR_PORT_IN_USE`, `ERROR_REFUSED`, `ERROR_NOT_FOUND`, `ERROR_UNREACHABLE`, `ERROR_CONNECTION_LOST`.
 
@@ -45,13 +45,13 @@ Errors: `ERROR_NOTHING_NOW`, `ERROR_PORT_IN_USE`, `ERROR_REFUSED`, `ERROR_NOT_FO
 
 - `WifiNetwork`: `name[33]`, `int signal` (dBm), `bool needs_password`.
 - Driver: `set_on(d, bool)`, `set_country(d, const char *code)`, `search(d, bool)`, `join(d, const char *name, const char *password)` (NULL without one), `leave(d)`. `ERROR_RESTART_NEEDED` from `set_country`: the module then calls `driver_restart`.
-- Events: `nearby(d, const WifiNetwork *)`, `joined(d, Error)` (OK, `ERROR_WRONG_PASSWORD`, `ERROR_NOT_IN_RANGE`), `dropped(d)`.
+- Events: `nearby_event(d, const WifiNetwork *)`, `joined_event(d, Error)` (OK, `ERROR_WRONG_PASSWORD`, `ERROR_NOT_IN_RANGE`), `dropped_event(d)`.
 
 ## `bluetooth.h`
 
 - `BluetoothAddress`: `bytes[6]`, `bool random`. `BluetoothDevice`: address, `name[48]`, `DeviceType type`. `PairedDevice`: a `BluetoothDevice` and `keys[256]` with `keys_size`, bytes that only the driver understands.
 - Driver: `set_on(d, bool)`, `search(d, bool)`, `pair(d, const BluetoothAddress *)`, `accept(d, const PairedDevice *list, unsigned count)` (replaces the previous list), `disconnect(d, const BluetoothAddress *)`.
-- Events: `nearby(d, const BluetoothDevice *)`, `type_number(d, const BluetoothAddress *, uint32_t)` (6 digits, zeros in front), `paired(d, Error, const PairedDevice *)`.
+- Events: `nearby_event(d, const BluetoothDevice *)`, `type_number_event(d, const BluetoothAddress *, uint32_t)` (6 digits, zeros in front), `paired_event(d, Error, const PairedDevice *)`.
 - Before writing it, check in IDF's NimBLE (`ble_store.h`) that the keys of one device fit 256 bytes, and correct the number if not.
 
 ## `clock.h`, `storage.h`, `i2c.h`
