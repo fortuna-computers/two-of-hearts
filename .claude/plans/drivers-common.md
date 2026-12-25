@@ -15,7 +15,7 @@ const char *error_text(Error e);      /* "not answering"; every error has its te
 
 typedef enum { DEVICE_NONE /* only used by other drivers */, DEVICE_SCREEN, DEVICE_KEYBOARD,
     DEVICE_MOUSE, DEVICE_SOUND, DEVICE_DISK, DEVICE_SERIAL, DEVICE_NETWORK, DEVICE_WIFI,
-    DEVICE_BLUETOOTH, DEVICE_CLOCK, DEVICE_STORAGE, DEVICE_I2C, DEVICE_TYPES } DeviceType;
+    DEVICE_BLUETOOTH, DEVICE_RTC, DEVICE_NVRAM, DEVICE_I2C, DEVICE_TYPES } DeviceType;
 
 struct Driver {
     const char *name;
@@ -137,6 +137,7 @@ A request that can't be repeated (serial, sound) calls `driver_retry` once, only
 
 `test/kernel/drivers.c` (split it if it grows), with fake drivers whose `start`, `stop` and calls write to a list of events and fail on command:
 
+- Every error has its own text in `error_text`, and a number outside the list doesn't break it.
 - Start in order, stop backwards; stop twice; stop before start; an empty list.
 - One fails at start: the rest work; those that use it fail with the reason below; `driver_status` says both.
 - Fixed device: `added_event` comes before `drivers_start` returns. No module for a type: nothing breaks.

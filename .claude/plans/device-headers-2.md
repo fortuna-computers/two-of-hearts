@@ -1,10 +1,12 @@
-# Device types: sound, network, Wi-Fi, Bluetooth, clock, small storage, I2C (5.2c)
+# Device types: sound, network, Wi-Fi, Bluetooth, RTC, NVRAM, I2C (5.2c)
 
 **Goal:** the other headers in `kernel/devices/`. After 5.2b, which sets the pattern: read its headers and `test/kernel/devices.c` first. Used from 6.6 on.
 
 ## Decisions
 
-What each call does and why: `design.md` "Sound", "Network", "Wi-Fi control and Bluetooth control", "Clock, small storage and I2C bus", and the decisions named there. (i): may come from an interrupt. The other events come from threads.
+What each call does and why: `design.md` "Sound", "Network", "Wi-Fi control and Bluetooth control", "RTC, NVRAM and I2C bus", and the decisions named there.
+
+Where a section gives no structs, write them as in 5.2b's headers: `XDriver` with one field per call, `XEvents` with one per event.
 
 ## `sound.h`
 
@@ -322,12 +324,51 @@ void bluetooth_paired_event(Device *, Error, const BluetoothPairing *);
 
 A paired keyboard that connects is announced with `device_add` by its own driver. NimBLE's keys fit: two `struct ble_store_value_sec` (`ble_store.h`), under 90 bytes each.
 
-## `clock.h`, `storage.h`, `i2c.h`
+## `rtc.h`, `nvram.h`, `i2c.h`
 
-- `ClockDriver`: `read(d, int64_t *utc_us, bool *trusted)`, `set(d, int64_t utc_us)`; microseconds since 1970.
-- `StorageDriver`: `get(d, const char *name, void *, size_t size, size_t *got)`, `set(d, name, const void *, size_t)`, `remove(d, name)`. `STORAGE_VALUE_MAX` 4096, `STORAGE_NAME_MAX` 15 (the limit of NVS, IDF's store, without its final zero). `ERROR_STORAGE_NO_VALUE`, `ERROR_STORAGE_FULL`.
-- `I2cDriver`: `exchange(d, uint8_t address, const void *out, size_t out_size, void *in, size_t in_size)`; a size of 0 leaves that half out. An address where nobody answers is `ERROR_I2C_NOBODY`, not `ERROR_NO_ANSWER`: the bus works, so it isn't restarted.
-- `clock.h` must not hide the C library's names: call the file `clock_device.h` if an include finds the wrong one.
+Approved by Andre; the comments go in the headers as they are. None has events of its own: `RtcEvents`, `NvramEvents` and `I2cEvents` have only `common`.
+
+```c
+/* ======== rtc.h ======== */
+
+/* Reads the time, in UTC: microseconds since 1970. `trusted` is false if the clock may have
+   lost it, as after a power cut without a battery. Some clocks only count whole seconds. */
+Error rtc_read(Device *, int64_t *utc_us, bool *trusted);
+
+/* Sets the time. From then on it is trusted. */
+Error rtc_set(Device *, int64_t utc_us);
+
+
+/* ======== nvram.h ======== */
+
+enum { NVRAM_NAME_MAX = 15, NVRAM_VALUE_MAX = 4096 };        /* characters; bytes */
+
+/* Gets a value. `got` is its real size; if that is more than `size`, nothing is copied and it
+   returns ERROR_BAD_REQUEST. ERROR_NVRAM_NO_VALUE if there is none with this name. */
+Error nvram_get(Device *, const char *name, void *to, size_t size, size_t *got);
+
+/* Saves a value of 1 to NVRAM_VALUE_MAX bytes, replacing the old one. After OK it survives
+   a power cut; a power cut before that leaves the old value or the new one, never a mix.
+   ERROR_NVRAM_FULL. */
+Error nvram_set(Device *, const char *name, const void *from, size_t size);
+
+/* Removes a value. ERROR_NVRAM_NO_VALUE if there is none. */
+Error nvram_remove(Device *, const char *name);
+
+
+/* ======== i2c.h ======== */
+
+enum { I2C_SIZE_MAX = 4096 };
+
+/* One exchange with the chip at `address` (7 bits, without the read/write bit): sends
+   `out_size` bytes, then receives `in_size`, without letting anyone in between. A size of 0
+   leaves that half out; with both 0, it only asks whether someone is there.
+   ERROR_I2C_NOBODY if no chip answers at this address, or if it refuses a byte. */
+Error i2c_exchange(Device *, uint8_t address, const void *out, size_t out_size,
+                   void *in, size_t in_size);
+```
+
+15 characters is the limit of NVS, IDF's store. `ERROR_I2C_NOBODY` causes no restart, since the bus works; a stuck bus is `ERROR_NO_ANSWER`.
 
 ## Steps
 

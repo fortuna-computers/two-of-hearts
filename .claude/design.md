@@ -197,8 +197,8 @@ To test early:
 | Network | connections, looking up names, interfaces and their addresses | Wi-Fi, Ethernet |
 | Wi-Fi control | search, join, leave | C6 |
 | Bluetooth control | search, pair, forget | C6 |
-| Clock | read and set the time | the chip's clock or a DS3231 |
-| Small storage | small named values that survive power-off | internal flash |
+| RTC | read and set the time | the chip's clock or a DS3231 |
+| NVRAM | small named values that survive power-off | internal flash |
 | I2C bus | exchange bytes with an address | GPIO 7/8 |
 
 - Data that arrives by itself (a key, serial bytes): the driver calls a function the kernel gave it at start, which puts the data in the kernel's queue and returns at once, so it can be called from an interrupt. If the queue is full the data is lost, and the kernel counts it and logs it. Network connections are the exception: the driver only says that something arrived, and the kernel fetches it when it has room (DECISIONS "Drivers hand over what arrives").
@@ -355,22 +355,22 @@ They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
 | Pair | With an address. The driver says which number to type on the new keyboard, then whether it worked. Can be given up |
 | Set the paired peers | With their keys, so that they connect again by themselves. Those no longer in the list are disconnected, which is how one is forgotten |
 
-- Common code remembers known networks and paired devices, in the small storage. The keys of a pairing are bytes that only the driver understands, because NimBLE and other Bluetooth software keep them in different formats; name and address are readable.
+- Common code remembers known networks and paired devices, in the NVRAM. The keys of a pairing are bytes that only the driver understands, because NimBLE and other Bluetooth software keep them in different formats; name and address are readable.
 - Common code chooses the network at start (the strongest known one) and tries again when the connection drops, soon at first, then less often.
 - The drivers turn what keyboards and mice send (HID) into key numbers and movement. On the Nano, USB and Bluetooth share that source, which can be tested on the PC with recorded data.
 - A paired keyboard that connects is announced as an ordinary keyboard.
 - Standard settings: `on` for both (switches the radio off), `country` for Wi-Fi. `country` is set with the radio off: the module turns it off and on again around the change.
 
-#### Clock, small storage and I2C bus
+#### RTC, NVRAM and I2C bus
 
 | Device type | Calls |
 |---|---|
-| Clock | Read the time and set it, in UTC. It also says if the time can't be trusted, as after a power cut without a battery |
-| Small storage | Get, set and remove a small value by name, up to 4 KB each. A power cut during a write leaves the old value or the new one, never a mix |
+| RTC | Read the time and set it, in UTC. It also says if the time can't be trusted, as after a power cut without a battery |
+| NVRAM | Get, set and remove a small value by name, up to 4 KB each. A power cut during a write leaves the old value or the new one, never a mix |
 | I2C bus | Send bytes to an address, read from it, or both in one exchange |
 
 - Time zone and the time from the network are common code; the time since the start comes from `kernel/platform.h`.
-- The kernel writes to the small storage only when a value really changes, because writing to the Nano's flash may shift the picture (not tested with the code in PSRAM, `modules/kernel/video.md`).
+- The kernel writes to the NVRAM only when a value really changes, because writing to the Nano's flash may shift the picture (not tested with the code in PSRAM, `modules/kernel/video.md`).
 
 ### Programs
 
