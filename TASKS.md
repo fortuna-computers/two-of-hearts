@@ -60,7 +60,7 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 6.2a Programs on the PC: the platform calls that load a program, run it, stop it even when stuck, and catch its crash; test programs. After 6.1b. Plan: `.claude/plans/programs-platform.md`. | ✅ | M | Opus |
 | 6.2b The list of programs and the numbered kernel calls (exit, sleep, log), every number documented; `make run PROGRAM=hello`. After 6.2a, better after 5.2a. Plan: `.claude/plans/programs-kernel.md`. | ✅ | M | Opus |
 | 6.2c The build with memory checks, `make test-memory`. After 6.2b. Plan: `.claude/plans/programs-checks.md`. | ✅ | S | Opus |
-| 6.3b The optional SDL3 window, with keyboard and mouse, and the screen after a kernel crash. After 6.3a. Plan: `.claude/plans/emulator-window.md` (one question for Andre at its top). | ✅ | M | Opus |
+| 6.3b The optional SDL3 window, with keyboard and mouse, and the screen after a kernel crash. After 6.3a. Plan: `.claude/plans/emulator-window.md`. | ✅ | M | Opus |
 | 6.4 SD card as an image file. After 5.2b. | | | |
 | 6.5 SD card as a PC folder. After 6.4. | | | |
 | 6.6 The other devices: sound, network, Bluetooth, RTC, NVRAM. After 5.2c. | | | |

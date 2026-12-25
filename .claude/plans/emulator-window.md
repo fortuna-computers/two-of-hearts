@@ -2,12 +2,6 @@
 
 **Goal:** `make run WINDOW=1` opens an SDL3 window that shows the emulator's screen and gives it a keyboard and a mouse. Without the window everything runs the same. **After 6.3a.**
 
-## Ask Andre first
-
-One question is open; ask it before any code:
-
-- **A restart.** `design.md` "Emulator", item 11, says "in the same window", but `platform_restart` runs the program again with `execv` (`platform/pc/system.c`), which closes it. Claude's pick: the window closes and opens again at the same place and size. The alternative, a second process that owns the window and shares the screen's memory, is much more code.
-
 ## Decisions
 
 DECISIONS "The emulator's screen and window (6.3)", and "One emulator, with an optional SDL3 window".
@@ -15,6 +9,7 @@ DECISIONS "The emulator's screen and window (6.3)", and "One emulator, with an o
 ## Facts to build on
 
 - SDL's window calls must stay in one thread, the program's first. Today that thread waits in `sigwait` (`platform/pc/main.c`). With the window it runs SDL's loop instead and looks at the signals with `sigtimedwait` and a zero timeout, once each turn. Without the window `main.c` stays as it is.
+- `platform_restart` runs the program again with `execv` (`platform/pc/system.c`), which closes the window; the new program opens it again. Hand over its place and size in an environment variable, which `execv` keeps. Under Wayland a program can't choose its window's place: there, only the size.
 - SDL installs its own handlers for Ctrl-C: turn that off with `SDL_HINT_NO_SIGNAL_HANDLERS`.
 - The first thread isn't one of `thread_create`'s: it can take a `Lock` (`platform/pc/lock.c` tells threads apart by an address), but it has no `Thread`, so no `thread_sleep`.
 - `screen_snapshot()` (`platform/pc/pc.h`) gives the picture in red, green, blue. It allocates each time; measure before changing that. Its lock may be held by a thread that crashed, so never call it after a crash.
@@ -38,12 +33,13 @@ The nine defaults Andre approved are in the decision entry. Besides:
 - Ctrl+Shift+F11 and Ctrl+Alt+G are the window's: the F11 and the G never reach the keyboard driver, neither down nor up. The modifiers do.
 - Ctrl+Shift+F12 is for kshell, which doesn't exist: it goes through as ordinary keys.
 - The mouse sends nothing until it is captured, and the click that captures it isn't sent either.
+- A restart closes the window and opens it again, at the same place and size.
 - Before the first `screen_set_mode` the window is black, 960x540.
 
 ## Tests
 
 - `test/pc/input.c`, through the headers with a module of the test's own: a key down and up; repeated or unknown changes send nothing; `input_release_all` releases each held key and button once; lights set by the module are read back; a restart of the driver with a key held; nothing crashes while the driver is stopped.
-- `test/pc/window.sh`, with the `dummy` driver, skipped with a message if built without SDL3: starts with `--window`, takes a screenshot, ends with status 0 on Ctrl-C; a kernel crash prints as without the window. Closing, key and focus events: a small test program that puts them in SDL's queue with `SDL_PushEvent`.
+- `test/pc/window.sh`, with the `dummy` driver, skipped with a message if built without SDL3: starts with `--window`, takes a screenshot, ends with status 0 on Ctrl-C; a kernel crash prints as without the window. A restart opens the window again with the size it had. Closing, key and focus events: a small test program that puts them in SDL's queue with `SDL_PushEvent`.
 - A build without SDL3 (`make SDL3=`, in its own `BUILD`): compiles, and `--window` ends with status 2 and the message.
 - `make test` and `make test-threads`. SDL's own threads may give false reports there; if so, leave only `window.sh` out and say so in the page.
 - By hand, for Andre: how the capture of the mouse feels, resizing, and the lights in the title.

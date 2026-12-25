@@ -161,7 +161,7 @@ The smaller choices (DECISIONS "The emulator's defaults"):
 8. Screen: 960x540, with 800x600 and 848x480 as options; the window can be resized.
 9. Terminal: where the emulator was started shows the log, as the cable does; the PC link uses the socket.
 10. Kernel crash: the reason stays on the window until a restart; without the window, the emulator ends with an error, so tests notice.
-11. Restart: starts again from zero in the same window. Closing the window saves everything first; killing the emulator is a power cut.
+11. Restart: starts again from zero; the window closes and opens again at the same place and size. Closing the window saves everything first; killing the emulator is a power cut.
 12. Keys: Ctrl+Shift+F12 opens kshell (there is no BOOT button), Ctrl+Shift+F11 takes a screenshot.
 13. The SD card's folder: links are Linux symbolic links, executables have Linux's executable permission.
 14. Faults for tests: `/dev/emulator`, which exists only there, takes the card out, puts it back, makes a device stop answering or cuts the power.
