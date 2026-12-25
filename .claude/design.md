@@ -170,6 +170,7 @@ To test early:
 
 - A driver fills in the small interface of its kind of device; common kernel code turns it into a resource (DECISIONS "Small drivers").
 - Every driver, whatever its kind, also has a small common part: its name, start, stop, and its state (working, absent, or failed and why). The kernel starts them all from one list, which kshell can show, and any device can be restarted the same way (DECISIONS "A common part in every driver").
+- Drivers know nothing of the tree: which path a device gets, such as `/dev/keyboard`, is decided in the kernel modules above (DECISIONS "Drivers don't know resource paths").
 - Still to be discussed, in this order: the list of kinds; how data that arrives by itself (a key, a serial byte) gets from the driver to the kernel; devices that come and go; errors, and a device that stops answering; hardware shared by several drivers (the I2C bus, the C6, the limit on PSRAM copies during video); working after a kernel crash, for kshell; each kind's calls and standard settings.
 - Built in, with all platform code in a folder per platform (DECISIONS). Folder names are Claude's proposal:
 
@@ -234,6 +235,8 @@ How it reaches things (Claude's proposal, shown to Andre):
 `/dev/log`, in memory (such as the last 64 KB), saved to the SD card on a crash without the kernel's normal code (DECISIONS). Claude's proposal for the saving: at start the kernel makes sure `/sd/crash.log` exists, with its full size in one piece, and remembers where it is on the card; on a crash, a small separate routine writes straight there. It touches no FAT tables, so it can't damage the other files. Without a card, the reason is only on the screen and the cable. To test: that the card can be started again from a crashed kernel.
 
 ### Devices
+
+Open: the card's sectors as a block, `/dev/sd` (Andre's idea, 2026-12-24), below the files in `/sd`. To define: what happens when a program writes to it while `/sd` is in use.
 
 All decided, except what is marked "to define" or "to test":
 - `/dev/keyboard`: key events as short text (DECISIONS). To define: the list of two-letter codes (F10 to F12 need one that fits), and repeats while a key is held.
