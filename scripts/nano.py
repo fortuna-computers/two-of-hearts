@@ -26,9 +26,11 @@ BAUD = 3000000
 TESTS = ROOT / "test/nano/tests.txt"
 TESTS_BUILD = ROOT / "build/nano/tests"
 TESTS_ELF = TESTS_BUILD / "two-of-hearts-tests.elf"
+OS_ELF = ROOT / "build/nano/os/two-of-hearts.elf"
 
 START_S = 5  # from the reset until the board is ready
 TEST_S = 30
+SILENT_S = 1  # after a crash: a board that restarts is ready again sooner
 BATTERY_S = 300  # Andre's limit for all the tests, resets included
 
 
@@ -40,7 +42,14 @@ class Test:
     def __init__(self, line):
         self.name, self.file, *mark = line.split(None, 2)
         self.mark = mark[0].strip() if mark else ""
-        if self.mark not in ("", "fresh", "skip"):
+        self.expects = []
+        self.silent = SILENT_S
+        if self.mark.startswith("expects="):
+            self.expects = self.mark.removeprefix("expects=").split(" | ")
+            if found := re.fullmatch(r"silent for (\d+) s", self.expects[-1]):
+                self.silent = int(found[1])
+                self.expects.pop()
+        elif self.mark not in ("", "fresh", "skip"):
             raise Failure(f"{TESTS}: {self.name}: unknown mark: {self.mark}")
 
 
@@ -78,13 +87,39 @@ class Board:
         self.port.write(line.encode() + b"\n")
 
 
+def elf_hash(elf):
+    return hashlib.sha256(elf.read_bytes()).hexdigest() if elf.exists() else ""
+
+
+class Functions:
+    """Adds, after the addresses of a kernel crash, the functions they are in."""
+
+    def __init__(self):
+        self.program = None  # in the line before the addresses
+
+    def explain(self, line):
+        """What to show after this line."""
+        program, self.program = self.program, None
+        if found := re.search(r"^thread .*, program ([0-9a-f]+), called from:$", line):
+            self.program = found[1]
+        if not program:
+            return []
+        elf = next((e for e in (OS_ELF, TESTS_ELF) if elf_hash(e).startswith(program)), None)
+        if not elf:
+            return ["(no names: this program isn't the one in build/nano)"]
+        command = ["riscv32-esp-elf-addr2line", "-pfiaC", "-e", str(elf), *line.split()]
+        done = subprocess.run(command, capture_output=True, text=True)
+        return (done.stdout + done.stderr).replace(f"{ROOT}/", "").splitlines()
+
+
 def show_log(port):
     board = Board(port)
+    functions = Functions()
     board.reset()
     try:
         while True:
             if (line := board.line(time.monotonic() + 1)) is not None:
-                print(line, flush=True)
+                print("\n".join([line, *functions.explain(line)]), flush=True)
     except KeyboardInterrupt:
         print()
 
@@ -110,7 +145,7 @@ def flash(port):
 
 def open_board(port):
     """The board, just reset, with the tests that were built."""
-    wanted = hashlib.sha256(TESTS_ELF.read_bytes()).hexdigest()
+    wanted = elf_hash(TESTS_ELF)
     for flashed in (False, True):
         if flashed:
             flash(port)
@@ -129,22 +164,41 @@ def restart(board):
         raise Failure("the board doesn't get ready after a reset")
 
 
+def read_crash(board, test, output):
+    """Reads what follows the CRASH line, the last of output, until the board is silent. Returns why
+    it isn't what the test expects, or None."""
+    crash = output[-1].split("CRASH: ", 1)[-1]
+    after = []
+    functions = Functions()
+    limit = time.monotonic() + test.silent + 5
+    while (line := board.line(min(time.monotonic() + test.silent, limit))) is not None:
+        after += [line, *functions.explain(line)]
+    output += after
+    if not test.expects:
+        return "crashed"
+    if any("READY " in line for line in after):
+        return "the board restarted after the crash"
+    if time.monotonic() >= limit:
+        return "the board went on after the crash"
+    missing = [text for text in test.expects[:1] if text not in crash]
+    missing += [text for text in test.expects[1:] if text not in "\n".join(after)]
+    return f"without: {', '.join(missing)}" if missing else None
+
+
 def run_test(board, test, end):
     """Returns why it failed, or None, and what the board wrote. A board that is ready for another
     test has said so."""
     output = []
     deadline = min(time.monotonic() + TEST_S, end)
-    board.send(test.name)
+    board.send(test.name.replace(":", " "))
     while (line := board.line(deadline)) is not None:
         output.append(line)
         if line == "RESULT: ok":
-            return None, output
+            return "it didn't crash" if test.expects else None, output
         if line == "RESULT: failed":
             return "failed", output
         if "CRASH: " in line or any(crash in line for crash in CRASHES):
-            while (line := board.line(time.monotonic() + 0.5)) is not None and len(output) < 100:
-                output.append(line)
-            return "crashed", output
+            return read_crash(board, test, output), output
         if line.startswith("UNKNOWN "):
             return "the board doesn't know it", output
         if "READY " in line:
@@ -167,9 +221,9 @@ def run_tests(port, names):
             restart(board)
         problem, output = run_test(board, test, end)
         fresh = False
-        # After a RESULT line, the board gets ready by itself.
-        clean = problem in (None, "failed") and board.ready()
-        if problem is None and not clean:
+        # After a RESULT line the board gets ready by itself.
+        clean = bool(output) and output[-1].startswith("RESULT: ") and board.ready()
+        if problem is None and not clean and not test.expects:
             problem = "the board didn't get ready again"
         seconds = time.monotonic() - test_start
         if problem:
@@ -180,7 +234,7 @@ def run_tests(port, names):
         else:
             print(f"ok      {test.name} ({seconds:.1f} s)")
         sys.stdout.flush()
-        if not clean and left:
+        if not clean:
             restart(board)
             fresh = True
     board.close()

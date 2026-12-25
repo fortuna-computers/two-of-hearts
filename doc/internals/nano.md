@@ -40,6 +40,33 @@ but only when something is wrong.
   runs out.
 - **Misuse of an `IrqLock`** isn't noticed: run the code on the PC first.
 
+## Crashes
+
+Whatever goes wrong in the kernel is a kernel crash: a call of `kernel_crash`, a memory
+fault, an invalid instruction, a stack that ran out, the misuse of a `Lock`, an `abort` or a
+failed `assert` of IDF, and interrupts blocked for 0.8 s. Both cores stop, and stay so until
+a reset (the button, or `make nano-log`).
+
+```
+0.812 kernel: CRASH: memory fault at 0x8
+thread test, program 18118341a, called from:
+ 0x48012d34 0x48012fad 0x480094c1 0x48009eb3 0x4801c51f
+0x48012d34: write_to_8 at test/nano/crash.c:16
+0x48012fad: test_crash at test/nano/crash.c:135
+...
+Core  0 register dump:
+MEPC    : 0x48012d34  RA      : 0x48012fae  SP      : 0x48034950 ...
+```
+
+The board sends only the addresses, the latest first. `make nano-log` and `make nano-test`
+add the names, if the program with that number is still in `build/nano`. When the kernel
+itself called `kernel_crash`, the first ones are the crash code, and there are no registers.
+
+Of the registers, `MEPC` is the instruction that failed and `MTVAL` the address it wanted.
+The thread is `?` if FreeRTOS hadn't started yet.
+
+A crash while a line was being logged starts in the middle of that line.
+
 ## Tests
 
 ```sh
@@ -65,6 +92,12 @@ drivers  test/kernel/drivers.c   fresh
 
 - `fresh`: the board is reset before it.
 - `skip`: not for the board.
+- `expects=TEXT | TEXT...`: it must end in a kernel crash. The first text is in the `CRASH`
+  line, the others in what follows it, with the names of the functions. The board must then
+  stay silent for 1 second, or more: `silent for 15 s` as the last text.
+
+What follows a `:` in the name goes to the test as an argument: `crash:stack` runs the case
+`stack` of `test/nano/crash.c`.
 
 `test/platform/` and `test/kernel/` are the PC's tests too, and each file of theirs must be
 in the list. `test/nano/` is for what only the board has. A new test is a file with its own

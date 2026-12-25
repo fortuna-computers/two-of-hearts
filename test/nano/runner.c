@@ -1,4 +1,4 @@
-/* Runs the tests that the PC asks for by name, one line each. Before each one it says READY, with
+/* Runs the tests that the PC asks for, one line each: the name and perhaps an argument. Before each one it says READY, with
  * the first digits of the hash of the program, so that scripts/nano.py knows what is flashed. */
 #include "runner.h"
 
@@ -9,6 +9,8 @@
 #include "test.h"
 
 #define LINE_SIZE 128 /* what the serial port keeps by itself */
+
+const char *test_argument;
 
 static Thread *runner;
 static atomic_bool ended;
@@ -51,10 +53,15 @@ static void run_test(void *arg)
     test_exit(false);
 }
 
-static void run_named(const char *name)
+static void run_line(char *line)
 {
+    char *space = strchr(line, ' ');
+
+    if (space)
+        *space = '\0';
+    test_argument = space ? space + 1 : "";
     for (const Test *test = tests; test->name; test++) {
-        if (strcmp(test->name, name) != 0)
+        if (strcmp(test->name, line) != 0)
             continue;
         atomic_store(&ended, false);
         if (!thread_create("test", run_test, (void *)test, 16 * 1024, PRIORITY_NORMAL))
@@ -64,7 +71,7 @@ static void run_named(const char *name)
         return;
     }
     test_print("UNKNOWN ");
-    test_print(name);
+    test_print(line);
     test_print("\n");
 }
 
@@ -80,7 +87,7 @@ static void run(void *arg)
         test_print(esp_app_get_elf_sha256_str());
         test_print("\n");
         read_line(line);
-        run_named(line);
+        run_line(line);
     }
 }
 

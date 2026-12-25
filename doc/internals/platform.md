@@ -286,8 +286,9 @@ _Noreturn void platform_halt(void);
 ### Description
 
 Stops everything. The PC prints the thread and the functions that led here, then ends the
-emulator with `abort`: a shell sees status 134, and `gdb` stops there. The Nano stops both
-cores until a reset.
+emulator with `abort`: a shell sees status 134, and `gdb` stops there. The Nano prints
+the same, and the registers after a fault, then stops both cores until a reset: see
+[Nano](nano.md#crashes).
 
 ## Tests
 

@@ -96,6 +96,12 @@ Thread *thread_self(void)
     return pvTaskGetThreadLocalStoragePointer(NULL, OUR_INDEX);
 }
 
+const char *running_thread_name(void)
+{
+    /* FreeRTOS has a current task even before it starts, but nobody runs in it. */
+    return xTaskGetSchedulerState() == taskSCHEDULER_NOT_STARTED ? "?" : pcTaskGetName(NULL);
+}
+
 bool thread_sleep(uint32_t ms)
 {
     TickType_t ticks = ms;

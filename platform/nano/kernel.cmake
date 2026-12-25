@@ -2,8 +2,8 @@
 get_filename_component(NANO_ROOT ${CMAKE_CURRENT_LIST_DIR}/../.. ABSOLUTE)
 
 # The IDF components that platform/nano uses.
-set(NANO_REQUIRES bootloader_support esp_hal_uart esp_hw_support esp_psram esp_system esp_timer
-                  heap)
+set(NANO_REQUIRES bootloader_support esp_app_format esp_hal_uart esp_hal_wdt esp_hw_support esp_psram
+                  esp_system esp_timer heap riscv)
 
 # Adds to the component all but the two main.c. Call it after idf_component_register.
 function(nano_add_kernel)
@@ -15,4 +15,6 @@ function(nano_add_kernel)
         ${NANO_ROOT}/kernel ${NANO_ROOT}/platform/nano ${NANO_ROOT}/build/nano)
     # gnu17, not c17: IDF's headers use "asm".
     target_compile_options(${COMPONENT_LIB} PRIVATE -std=gnu17 -Wall -Wextra -Werror)
+    # fault.c has the function that takes its place.
+    target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")
 endfunction()

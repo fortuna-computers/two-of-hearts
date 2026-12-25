@@ -1,6 +1,9 @@
 # The board's tests, in the order they run: name, file, mark.
 #   fresh  the board is reset before it: drivers start only once
 #   skip   not for the board
+#   expects=TEXT | TEXT...  it must end in a kernel crash. The first text is in the CRASH line, the
+#          others anywhere after it. The board must then stay silent, for 1 s or "silent for N s"
+# What follows a ":" in the name is given to the test as an argument.
 # The drivers come last, since the devices need drivers that haven't started.
 lock                test/platform/lock.c
 memory              test/platform/memory.c
@@ -16,3 +19,13 @@ interrupt           test/nano/interrupt.c
 drivers             test/kernel/drivers.c               fresh
 drivers-early-stop  test/kernel/drivers-early-stop.c    fresh
 drivers-empty       test/kernel/drivers-empty.c         fresh
+crash:write         test/nano/crash.c   expects=memory fault at 0x8 | thread test, | write_to_8 at | silent for 15 s
+crash:jump          test/nano/crash.c   expects=at 0x0 | jump_to_null at
+crash:instruction   test/nano/crash.c   expects=invalid instruction at 0x | run_invalid_instruction at
+crash:stack         test/nano/crash.c   expects=stack overflow in thread small | use_all_stack at
+crash:abort         test/nano/crash.c   expects=abort() was called | thread test,
+crash:interrupts    test/nano/crash.c   expects=Interrupt wdt timeout on CPU0 | block_interrupts at
+crash:log           test/nano/crash.c   expects=memory fault at 0x8 | write_during_log at
+crash:core1         test/nano/crash.c   expects=memory fault at 0x8 | thread core1, | write_in_task at
+crash:relock        test/nano/crash.c   expects=lock: this thread already holds it | lock_twice at
+crash:unlock        test/nano/crash.c   expects=unlock: this thread doesn't hold it | thread other,

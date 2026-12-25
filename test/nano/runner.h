@@ -9,4 +9,7 @@ typedef struct {
 /* Made by CMake from tests.txt. The last one has no name. */
 extern const Test tests[];
 
+/* What follows the ":" in the test's name in tests.txt, or "". */
+extern const char *test_argument;
+
 #endif
