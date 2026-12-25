@@ -1,0 +1,18 @@
+# The kernel and the Nano's platform, for the two IDF projects: the OS and the test firmware.
+get_filename_component(NANO_ROOT ${CMAKE_CURRENT_LIST_DIR}/../.. ABSOLUTE)
+
+# The IDF components that platform/nano uses.
+set(NANO_REQUIRES bootloader_support esp_hal_uart esp_hw_support esp_psram esp_system esp_timer
+                  heap)
+
+# Adds to the component all but the two main.c. Call it after idf_component_register.
+function(nano_add_kernel)
+    file(GLOB sources CONFIGURE_DEPENDS ${NANO_ROOT}/kernel/*.c ${NANO_ROOT}/platform/nano/*.c)
+    list(REMOVE_ITEM sources ${NANO_ROOT}/kernel/main.c ${NANO_ROOT}/platform/nano/main.c)
+    target_sources(${COMPONENT_LIB} PRIVATE ${sources})
+    # version.h is in the last one: the Makefile writes it.
+    target_include_directories(${COMPONENT_LIB} PRIVATE
+        ${NANO_ROOT}/kernel ${NANO_ROOT}/platform/nano ${NANO_ROOT}/build/nano)
+    # gnu17, not c17: IDF's headers use "asm".
+    target_compile_options(${COMPONENT_LIB} PRIVATE -std=gnu17 -Wall -Wextra -Werror)
+endfunction()

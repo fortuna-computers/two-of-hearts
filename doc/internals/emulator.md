@@ -113,7 +113,7 @@ make test          # all of them
 make test-threads  # under ThreadSanitizer, without the crashes
 ```
 
-- `test/platform/`, `test/kernel/`: only common code, so they can also run on the board.
+- `test/platform/`, `test/kernel/`: only common code; they also run on the [board](nano.md#tests).
 - `test/pc/`: only for the PC.
 
 Each test is a program with its own `kernel_main`, or a script that runs such programs.

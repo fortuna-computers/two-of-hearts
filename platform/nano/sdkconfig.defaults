@@ -1,0 +1,27 @@
+# The OS's options, read after bringup/sdkconfig.common, which has the chip's facts.
+
+# Sleeps in steps of 1 ms.
+CONFIG_FREERTOS_HZ=1000
+# Index 0 is IDF's, 1 is thread.c's.
+CONFIG_FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES=2
+# Index 0 is pthread's, 1 is thread.c's.
+CONFIG_FREERTOS_THREAD_LOCAL_STORAGE_POINTERS=2
+
+# The log on the Type-C cable. Only the ROM's first lines are still at 115200.
+CONFIG_ESP_CONSOLE_UART_CUSTOM=y
+CONFIG_ESP_CONSOLE_UART_CUSTOM_NUM_0=y
+CONFIG_ESP_CONSOLE_UART_TX_GPIO=37
+CONFIG_ESP_CONSOLE_UART_RX_GPIO=38
+CONFIG_ESP_CONSOLE_UART_BAUDRATE=3000000
+# The log is ours; IDF speaks only when something is wrong.
+CONFIG_LOG_DEFAULT_LEVEL_WARN=y
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
+
+# Programs may calculate for as long as they like. The watchdog for interrupts stays.
+# CONFIG_ESP_TASK_WDT_EN is not set
+# A faster start.
+# CONFIG_SPIRAM_MEMTEST is not set
+
+# A kernel crash lists the functions that led to it.
+CONFIG_COMPILER_OPTIMIZATION_DEBUG=y
+CONFIG_ESP_SYSTEM_USE_FRAME_POINTER=y

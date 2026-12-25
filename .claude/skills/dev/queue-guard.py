@@ -11,7 +11,7 @@ import json
 import sys
 
 FOREGROUND = ("Run it in the foreground and wait for it: a plain Bash call with a timeout "
-              "of up to 3600000 ms (e.g. make board-test). ")
+              "of up to 3600000 ms (e.g. make nano-test). ")
 
 try:
     call = json.load(sys.stdin)

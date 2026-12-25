@@ -21,7 +21,7 @@ Make this session a TEST session: running the full test battery and reporting fa
   last pushed commit (`git pull` first), and say so in the report.
 
 ## Run
-- Full battery: host `make test`, `make examples-test` (the code examples in `doc/`; once 12.2a has added it), then the whole `make board-test` (~4 min).
+- Full battery: host `make test`, `make examples-test` (the code examples in `doc/`; once 12.2a has added it), then the whole `make nano-test` (at most 5 min).
 - Don't change code, programs, tests or build files, even to fix a failure.
 - Keep output short: record only the failing test names and the key lines (assertion,
   error), not logs.

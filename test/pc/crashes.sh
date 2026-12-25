@@ -35,7 +35,7 @@ expect_crash misuse wrong-order       'driver above must come after test'
 expect_crash crash call          'CRASH: reason 42'     crash_by_call
 expect_crash crash write-to-null 'memory fault at 0x0'  write_to_null
 expect_crash crash overflow      'memory fault at 0x'   use_all_stack
-expect_crash crash inside-log    'memory fault at 0x8'  log_info
+expect_crash crash inside-log    'memory fault at 0x10' log_info
 expect_crash crash two-at-once   'reason of thread'     crash_together
 
 if [ $failed -eq 0 ]; then echo 'RESULT: ok'; else echo 'RESULT: failed'; fi

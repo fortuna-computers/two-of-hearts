@@ -28,6 +28,7 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 
 ### 5. Kernel drivers (ESP32-P4) and interfaces
 
+- [x] 5.1a The platform interface on the Nano, over FreeRTOS, `platform/nano`: the kernel starts and logs on the cable (`make nano`, `nano-flash`, `nano-log`), and the platform and kernel tests run there, chosen and timed from the PC (`make nano-test`), `test/nano` and `scripts/nano.py`; described in `doc/internals/nano.md`; done 2026-12-25.
 - [x] 5.2a The drivers' common part: the list, start and stop, devices that come and go, restarts step by step after a failure, `kernel/driver.h`, `driver.c` and `device.c`, tested with fake drivers in `test/kernel/drivers.c`; described in `doc/internals/drivers.md`; done 2026-12-25.
 - [x] 5.2b The headers of screen, keyboard, mouse, disk and serial, `kernel/devices/`: what each driver and module fills in, and one inline function for each call and event; tested with fakes in `test/kernel/devices.c`; described in `doc/internals/drivers.md`; done 2026-12-25.
 - [x] 5.2c The headers of sound, network, Wi-Fi, Bluetooth, RTC, NVRAM and I2C, `kernel/devices/`, with their errors in `kernel/driver.h`; tested with fakes in `test/kernel/devices-network.c` and `devices-other.c`; described in `doc/internals/drivers.md`; done 2026-12-25.

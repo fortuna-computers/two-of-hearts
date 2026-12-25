@@ -36,10 +36,11 @@ void use_all_stack(int depth)
     sum += used[0];
 }
 
-/* The log reads the text with its lock held. */
+/* The log reads the text with its lock held. A multiple of 16, since ARM's strlen reads from one:
+ * the fault is then at the same address on every PC. */
 void fault_inside_log(void)
 {
-    const char *volatile nowhere = (const char *)8;
+    const char *volatile nowhere = (const char *)16;
 
     log_info("test", "text: %s", nowhere);
 }

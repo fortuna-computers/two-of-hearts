@@ -43,7 +43,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 5.1a The platform interface on the Nano, over FreeRTOS: the kernel starts, logs on the cable and passes the platform and kernel tests, chosen and timed from the PC (`make nano-test`). Needs only the cable. Plan: `.claude/plans/nano-platform.md`. | ✅ | L | Opus |
 | 5.1b Kernel crashes on the Nano: faults, stack overflows and IDF's aborts become our kernel crash. After 5.1a; needs only the cable. Plan: `.claude/plans/nano-crash.md`. | ✅ | M | Opus |
 | 5.1c Programs on the Nano: load, run, stop even when stuck, catch a crash. Starts with a trial of the stop. After 5.1b and 6.2b. Notes in `design.md` "Platforms". | | | Opus |
 | 5.3 Nano: serial driver, with its crash calls. After 5.1b and 5.2b. | | | |

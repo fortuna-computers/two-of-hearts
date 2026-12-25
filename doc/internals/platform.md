@@ -2,12 +2,13 @@
 
 What the kernel asks of the platform it runs on: threads, locks, time, memory and a few
 other things. The kernel is common code; each folder of `platform/` implements this
-header for one platform. Today there is one, `platform/pc`: the emulator, which runs the
-kernel as a Linux program.
+header for one platform: `platform/pc` is the [emulator](emulator.md), which runs the kernel
+as a Linux program, and `platform/nano` is the [board](nano.md).
 
 ```
 kernel/            common code, uses only platform.h
 platform/pc/       platform.h on Linux threads
+platform/nano/     platform.h on FreeRTOS
 ```
 
 The calls go one way, except for a few that the platform makes:
@@ -52,10 +53,11 @@ Starts a thread that calls `run(arg)`. The thread ends when `run` returns.
 
 ### Parameters
 
-- `name`: for debugging. The PC keeps 15 characters.
+- `name`: for debugging. Only 15 characters are kept.
 - `run`, `arg`: the function and its argument.
-- `stack`: in bytes. The PC gives at least 256 KB.
-- `priority`: `PRIORITY_LOW`, `PRIORITY_NORMAL` or `PRIORITY_HIGH`. The PC ignores it.
+- `stack`: in bytes. The PC gives at least 256 KB, the Nano what is asked.
+- `priority`: `PRIORITY_LOW`, `PRIORITY_NORMAL` or `PRIORITY_HIGH`. The PC ignores it;
+  on the Nano, a thread runs only while none of higher priority wants to.
 
 ### Return value
 
@@ -151,8 +153,8 @@ first, once.
 
 ### Notes
 
-Not recursive, and not from interrupts. Only the thread that took it may release it. The
-PC turns misuse into a kernel crash.
+Not recursive, and not from interrupts. Only the thread that took it may release it.
+Misuse is a kernel crash.
 
 ## irq_lock
 
@@ -176,7 +178,7 @@ Protects data that an interrupt also uses. Hold it for a few instructions on pla
 
 Until `irq_unlock`, no other call of this header is allowed: on a board it would hang or
 corrupt memory. The PC turns sleeping, waking, creating a thread, taking another lock,
-allocating and freeing into a kernel crash.
+allocating and freeing into a kernel crash. The Nano notices none of them.
 
 ## time_now_us
 
@@ -218,7 +220,8 @@ The block, aligned to 16 bytes, or NULL when there isn't enough.
 
 ### Notes
 
-The PC stops at 32 MB, what the Nano has. Thread stacks aren't counted.
+The PC stops at 32 MB, what the Nano has, and doesn't count the threads' stacks. On the Nano
+the stacks and the program itself are in the same 32 MB.
 
 ## random_bytes
 
@@ -246,7 +249,7 @@ void console_write(const char *text, size_t size);
 
 ### Description
 
-Writes to the terminal on the PC. It takes no lock and allocates nothing, so it also works
+Writes to the terminal on the PC, and to the Type-C cable on the Nano. It takes no lock and allocates nothing, so it also works
 after a crash.
 
 ### Parameters
@@ -283,9 +286,10 @@ _Noreturn void platform_halt(void);
 ### Description
 
 Stops everything. The PC prints the thread and the functions that led here, then ends the
-emulator with `abort`: a shell sees status 134, and `gdb` stops there.
+emulator with `abort`: a shell sees status 134, and `gdb` stops there. The Nano stops both
+cores until a reset.
 
 ## Tests
 
-`test/platform/` uses only this header, so every platform runs the same tests. On the PC, see
-[Emulator](emulator.md#tests).
+`test/platform/` uses only this header, so every platform runs the same tests: see
+[Emulator](emulator.md#tests) and [Nano](nano.md#tests).

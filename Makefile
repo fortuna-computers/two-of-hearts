@@ -1,7 +1,9 @@
-# Builds the emulator (the kernel as a Linux program) and its tests.
-# The board's build will be ESP-IDF's own, over the same kernel/.
+# Builds the emulator (the kernel as a Linux program) and its tests. The nano targets, at the
+# end, build the same kernel for the board, with ESP-IDF.
 
+SHELL  := /bin/bash
 BUILD  := build/pc
+NANO   := build/nano
 CFLAGS := -std=c17 -Wall -Wextra -Werror -g -Og -fno-omit-frame-pointer -pthread \
           -Ikernel -Iplatform/pc -Itest -I$(BUILD) $(SANITIZE)
 LDFLAGS := -pthread -rdynamic $(SANITIZE)
@@ -24,7 +26,8 @@ TEST_OBJECTS := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL)) $(BUILD)/test/pc/
 # Changes only when the version does, so that main.c isn't compiled every time.
 VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
 
-.PHONY: all run screenshot test test-threads run-thread-tests clean FORCE
+.PHONY: all run screenshot test test-threads run-thread-tests clean FORCE \
+        nano nano-tests nano-flash nano-log nano-test
 .SECONDARY:
 
 all: $(BUILD)/emulator
@@ -34,7 +37,7 @@ $(BUILD)/emulator: $(KERNEL)
 
 $(BUILD)/kernel/main.o: $(BUILD)/version.h
 
-$(BUILD)/version.h: FORCE
+$(BUILD)/version.h $(NANO)/version.h: FORCE
 	@mkdir -p $(@D)
 	@echo '#define VERSION "$(VERSION)"' | cmp -s - $@ || echo '#define VERSION "$(VERSION)"' > $@
 
@@ -64,6 +67,47 @@ test-threads:
 
 run-thread-tests: all $(TESTS) $(SCRIPTED)
 	@BUILD=$(BUILD) test/run.sh $(TESTS) $(SCRIPTS)
+
+# ---- The board. Only these need ESP-IDF ----
+
+IDF_PATH ?= $(HOME)/esp/esp-idf
+PORT     ?= /dev/ttyACM0
+ESPBAUD  ?= 3000000
+export IDF_PATH ESPBAUD
+export IDF_CCACHE_ENABLE = 1
+
+# Loading IDF takes a few seconds: skip it when the shell already has it.
+IDF_ENV = { command -v idf.py || . $(IDF_PATH)/export.sh; } > /dev/null
+
+empty :=
+space := $(empty) $(empty)
+NANO_OPTIONS := bringup/sdkconfig.common platform/nano/sdkconfig.defaults
+
+# $(call idf,PROJECT,FOLDER,ACTIONS): IDF's build tool. IDF keeps the options it has already
+# written, so they are deleted when ours are newer.
+idf = @$(IDF_ENV) && { \
+        for file in $(NANO_OPTIONS); do \
+            [ $$file -ot $(NANO)/$(2)/sdkconfig ] || rm -f $(NANO)/$(2)/sdkconfig; \
+        done; \
+        idf.py -C $(1) -B $(NANO)/$(2) -DSDKCONFIG=$(CURDIR)/$(NANO)/$(2)/sdkconfig \
+            -DSDKCONFIG_DEFAULTS="$(subst $(space),;,$(addprefix $(CURDIR)/,$(NANO_OPTIONS)))" $(3); }
+
+nano: $(NANO)/version.h
+	$(call idf,platform/nano,os,build)
+
+nano-flash: $(NANO)/version.h
+	$(call idf,platform/nano,os,-p $(PORT) flash)
+
+# Resets the board and shows its log until Ctrl-C.
+nano-log:
+	@$(IDF_ENV) && python scripts/nano.py --port $(PORT) log
+
+nano-tests: $(NANO)/version.h
+	$(call idf,test/nano,tests,build)
+
+# make nano-test TESTS="lock queue" runs only those, and all that start with these names.
+nano-test: nano-tests
+	@$(IDF_ENV) && python scripts/nano.py --port $(PORT) test $(TESTS)
 
 clean:
 	rm -rf build
