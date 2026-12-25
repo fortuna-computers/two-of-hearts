@@ -169,7 +169,8 @@ To test early:
 ### Drivers
 
 - A driver fills in the small interface of its kind of device; common kernel code turns it into a resource (DECISIONS "Small drivers").
-- Still to be written: the kinds, and each one's interface and standard settings.
+- Every driver, whatever its kind, also has a small common part: its name, start, stop, and its state (working, absent, or failed and why). The kernel starts them all from one list, which kshell can show, and any device can be restarted the same way (DECISIONS "A common part in every driver").
+- Still to be discussed, in this order: the list of kinds; how data that arrives by itself (a key, a serial byte) gets from the driver to the kernel; devices that come and go; errors, and a device that stops answering; hardware shared by several drivers (the I2C bus, the C6, the limit on PSRAM copies during video); working after a kernel crash, for kshell; each kind's calls and standard settings.
 - Built in, with all platform code in a folder per platform (DECISIONS). Folder names are Claude's proposal:
 
 ```
