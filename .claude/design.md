@@ -125,14 +125,15 @@ The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a
 The kernel running on the PC as a normal program (DECISIONS "The kernel also runs on the PC, emulated"). What it is for, in order (DECISIONS "What the emulator is for"): faster development, Claude debugging directly on it, perhaps a second development in parallel with the board's, and Andre trying how a feature feels.
 
 - **Programs** are compiled a second time, for the PC, and the emulator's kernel loads that version (DECISIONS "The emulator runs programs compiled for the PC").
+- **The window** is an option of the one emulator, made with SDL3 (DECISIONS "One emulator, with an optional SDL3 window"). Without it everything runs the same, and the screen is still in `/dev/screen/pixels`.
+- **Screenshots** must be easy for Claude to take, with or without the window, as image files it can show in the conversation (DECISIONS "Claude shows screenshots in the conversation"). Task 3.6.
 
 Open, in the order they are being discussed (since 2026-12-24):
-1. A window, no window, or both.
-2. How faithful it is: memory limits, speed, a program that crashes.
-3. The devices: SD card, `/rom`, settings kept in flash, sound, network, Bluetooth, clock.
-4. Starting, restarting, a kernel crash, kshell.
-5. Which machines it must run on.
-6. Two developments at once: `.claude/DEV.lock` allows only one today.
+1. How faithful it is: a program that crashes, memory limits, speed.
+2. The devices: SD card, `/rom`, settings kept in flash, sound, network, Bluetooth, clock.
+3. Starting, restarting, a kernel crash, kshell.
+4. Which machines it must run on.
+5. Two developments at once: `.claude/DEV.lock` allows only one today.
 
 ### Drivers
 
