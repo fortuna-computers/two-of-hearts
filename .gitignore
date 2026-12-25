@@ -67,3 +67,4 @@ sdkconfig.old
 .claude/NEXT.txt
 .claude/queue-logs/
 .claude/slack-webhook
+bringup/wifi/network.txt

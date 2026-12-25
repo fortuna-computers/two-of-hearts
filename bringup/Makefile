@@ -5,6 +5,7 @@
 #                         WAIT=300 gives a long test more than 15 seconds
 #   make serial           measures the Type-C port, after make flash T=serial
 #                         ARGS=--damage tests its checker instead
+#   make wifi             measures the Wi-Fi, after make flash T=wifi; ARGS=--damage too
 IDF_PATH ?= $(HOME)/esp/esp-idf
 PORT ?= /dev/ttyACM0
 WAIT ?= 15
@@ -20,7 +21,7 @@ export SDKCONFIG_DEFAULTS = $(CURDIR)/sdkconfig.common
 # Loading IDF takes a few seconds: skip it when the shell already has it.
 IDF_ENV = { command -v idf.py || . $(IDF_PATH)/export.sh; } > /dev/null
 
-.PHONY: build flash log serial check
+.PHONY: build flash log serial wifi check
 
 build: check
 	$(IDF_ENV) && idf.py -C $(T) build
@@ -33,6 +34,9 @@ log: check
 
 serial:
 	$(IDF_ENV) && python serial/pc.py $(PORT) $(ARGS)
+
+wifi:
+	$(IDF_ENV) && python wifi/pc.py $(PORT) $(ARGS)
 
 check:
 	@test -n "$(T)" -a -f "$(T)/CMakeLists.txt" || { echo "T must name a test folder: make build T=board" >&2; exit 2; }

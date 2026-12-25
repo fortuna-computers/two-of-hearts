@@ -15,7 +15,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 2.4b2 Wi-Fi: find networks, connect, speed. After 2.4b1; Andre first writes the network's name and password in a file. Plan: `.claude/plans/wifi.md`. | ✅ | M | Opus |
 | 2.4c Bluetooth LE keyboard (Rii RK302): pairing with a typed number, keys, and coming back by itself. Needs Andre there. Plan: `.claude/plans/ble-keyboard.md`. | ✅ | M | Opus |
 | 2.4d Wi-Fi and Bluetooth together with the microSD and the video. | | | |
 | 2.4e Bluetooth LE mouse, when Andre has one. | | | |
