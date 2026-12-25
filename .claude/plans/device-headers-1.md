@@ -10,6 +10,7 @@ What each call does and why: `design.md` "Screen", "Keyboard and mouse", "Disk",
 
 - `XDriver` starts with `Driver common`, `XModule` with `DeviceModule common`. All functions return `Error` unless shown otherwise.
 - Each event has a `static inline` function that the driver calls, which does nothing without a module: `keyboard_key(d, key, pressed)` calls the module's `key`.
+- Each call with a `Device` has one too, for the modules: `keyboard_set_lights(d, lights)` finds the driver by `d->driver` and returns `ERROR_NOT_SUPPORTED` if the function is NULL (`drivers-common.md` or, once developed, `kernel/driver.h`). Calls without a `Device` (the disk's `check`, the crash calls) are made through the driver's struct.
 - Events marked (i) may come from an interrupt; the module's function returns at once and calls no driver.
 - "Optional" functions may be NULL. The others may not.
 - Crash calls are optional except serial's, take no `Device`, and use no interrupts, locks or memory allocation. The first one starts the hardware again from zero.
@@ -73,7 +74,7 @@ typedef struct { uint32_t min_speed, max_speed; bool fixed; /* can't be changed 
 ## Steps
 
 1. The five headers. Each compiles alone.
-2. `test/kernel/devices.c`: for each type a fake driver and a fake module; every event arrives with its arguments, every call reaches the driver, and events without a module do nothing. Keep it plain: this checks that the shapes fit together, not behavior.
+2. `test/kernel/devices.c`: for each type a fake driver and a fake module; every event arrives with its arguments, every call reaches the driver through its inline function, a missing optional one gives `ERROR_NOT_SUPPORTED`, and events without a module do nothing. Keep it plain: this checks that the shapes fit together, not behavior.
 3. Documents: new `doc/internals/device-types.md`, a section for each type, with links in both READMEs; Code map in `.claude/modules/kernel/drivers.md`.
 
 `make test` and `make test-threads` must pass.

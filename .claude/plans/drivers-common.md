@@ -70,9 +70,11 @@ For kernel modules:
 Each device type (5.2b, 5.2c) wraps these two structs, with the common one as first member, so the compiler checks every function without `void *`:
 
 ```c
-typedef struct { Driver common; Error (*lights)(Device *, unsigned); } KeyboardDriver;
+typedef struct { Driver common; Error (*set_lights)(Device *, unsigned); } KeyboardDriver;
 typedef struct { DeviceModule common; void (*key)(Device *, uint16_t key, bool pressed); } KeyboardModule;
 ```
+
+Each type's header also has a `static inline` function per call, which finds the driver from the device, so that no module casts: `keyboard_set_lights(d, lights)` calls `((KeyboardDriver *)d->driver)->set_lights(d, lights)`, or returns `ERROR_NOT_SUPPORTED` if that is NULL. It doesn't call `device_begin`: the module does, under its own lock.
 
 `platform_drivers` (`extern Driver *const platform_drivers[]`) is declared here too and defined in `platform/pc/drivers.c`, empty for now.
 
@@ -88,7 +90,7 @@ do {
     e = d ? device_begin(d) : ERROR_GONE;
     unlock(&module_lock);               /* never held during a call to a driver */
     if (e == OK) {
-        e = disk->read(d, sector, count, buf);
+        e = disk_read(d, sector, count, buf);
         device_end(d);
     }
 } while ((e == ERROR_NO_ANSWER && driver_recover(&r)) || (e == ERROR_GONE && driver_wait(&r)));
