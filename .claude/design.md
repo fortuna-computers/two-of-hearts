@@ -251,7 +251,7 @@ The driver knows only a full-screen picture; windows, fonts and the mouse pointe
 
 The driver knows only which key moved, not what is printed on it (DECISIONS "Keyboard and mouse drivers send raw events").
 
-| Kind | From the driver to the kernel | From the kernel to the driver |
+| Device type | From the driver to the kernel | From the kernel to the driver |
 |---|---|---|
 | Keyboard | key number, pressed or released | turn the lights on or off (Caps Lock, Num Lock) |
 | Mouse | movement (x, y), button pressed or released, wheel | nothing |
@@ -359,7 +359,7 @@ They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
 
 #### Clock, small storage and I2C bus
 
-| Kind | Calls |
+| Device type | Calls |
 |---|---|
 | Clock | Read the time and set it, in UTC. It also says if the time can't be trusted, as after a power cut without a battery |
 | Small storage | Get, set and remove a small value by name, up to 4 KB each. A power cut during a write leaves the old value or the new one, never a mix |

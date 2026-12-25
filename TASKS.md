@@ -50,24 +50,24 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 5.2a The drivers' common part, `kernel/driver.h`: list, start and stop, devices, restart after a failure; tested on the PC with fake drivers. Before 6.3-6.6. Plan: `.claude/plans/drivers-common.md`. | ✅ | L | Opus |
 | 5.2b Device types' headers: screen, keyboard, mouse, disk, serial. After 5.2a, before 6.3 and 6.4. Plan: `.claude/plans/device-headers-1.md`. | ✅ | M | Sonnet |
 | 5.2c Device types' headers: sound, network, Wi-Fi, Bluetooth, clock, small storage, I2C. After 5.2b, before 6.6. Plan: `.claude/plans/device-headers-2.md`. | ✅ | M | Sonnet |
-| 5.3 Nano: serial driver, with its crash calls. After 5.1 and 5.2. | | | |
-| 5.4 Nano: I2C bus, clock and small storage. After 5.1 and 5.2. | | | |
+| 5.3 Nano: serial driver, with its crash calls. After 5.1 and 5.2b. | | | |
+| 5.4 Nano: I2C bus, clock and small storage. After 5.1 and 5.2c. | | | |
 | 5.5 Nano: screen driver, with paced copies and its crash call if the board can do it. After 5.4. | | | |
-| 5.6 Nano: disk driver for the microSD, with its crash calls if the board can do them. After 2.11, 5.1 and 5.2. | | | |
-| 5.7 Nano: keyboard and mouse over USB. After 2.5b, 5.1 and 5.2. | | | |
+| 5.6 Nano: disk driver for the microSD, with its crash calls if the board can do them. After 2.11, 5.1 and 5.2b. | | | |
+| 5.7 Nano: keyboard and mouse over USB. After 2.5b, 5.1 and 5.2b. | | | |
 | 5.8 Nano: Bluetooth control, with keyboard and mouse. After 2.4c and 5.7. | | | |
 | 5.9 Nano: sound driver. After 5.4. | | | |
-| 5.10 Nano: network and Wi-Fi control, over Wi-Fi and Ethernet. After 2.4d, 2.8b, 5.1 and 5.2. | | | |
+| 5.10 Nano: network and Wi-Fi control, over Wi-Fi and Ethernet. After 2.4d, 2.8b, 5.1 and 5.2c. | | | |
 
 ### 6. Emulator and its kernel drivers
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 6.2 Programs compiled for the PC: loading, ending one that is stuck, a crash that ends only that program; the build with memory checks. After the kernel's interfaces are designed; first tests in `design.md` "Emulator". | | | |
-| 6.3 Screen, keyboard and mouse, with the optional SDL3 window; screenshots. After 6.1b. | | | |
-| 6.4 SD card as an image file. After 6.1b. | | | |
+| 6.3 Screen, keyboard and mouse, with the optional SDL3 window; screenshots. After 5.2b. | | | |
+| 6.4 SD card as an image file. After 5.2b. | | | |
 | 6.5 SD card as a PC folder. After 6.4. | | | |
-| 6.6 The other devices: sound, network, Bluetooth, clock, settings kept in flash. After 6.1b. | | | |
+| 6.6 The other devices: sound, network, Bluetooth, clock, settings kept in flash. After 5.2c. | | | |
 | 6.7 `/dev/emulator`: faults for tests (card out and in, power cut). After 6.4. | | | |
 | 6.8 Board speed mode: screen copies and SD card at the board's measured speeds. After the window manager (section 12). | | | |
 | 6.9 Rules for two developments at once, with a lock only for the board: working agreement and skills. After 6.3. | | | Opus |
