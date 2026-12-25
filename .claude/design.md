@@ -183,7 +183,7 @@ To test early:
 | Screen | modes, framebuffer, palette, copy and fill rectangles | VGA |
 | Keyboard | keys pressed and released, lights | USB, Bluetooth |
 | Mouse | movement, buttons, wheel | USB, Bluetooth |
-| Sound | samples out and in, volume | ES8311 |
+| Sound | samples out, volume | ES8311 |
 | Disk | read and write sectors | microSD, later USB sticks |
 | File system | files and folders | none; the emulator's PC folder |
 | Serial | bytes in and out, speed | Type-C cable |
@@ -194,7 +194,7 @@ To test early:
 | Small storage | small named values that survive power-off | internal flash |
 | I2C bus | exchange bytes with an address | GPIO 7/8 |
 
-- Data that arrives by itself (a key, serial bytes, samples from the microphone): the driver calls a function the kernel gave it at start, which puts the data in the kernel's queue and returns at once, so it can be called from an interrupt. If the queue is full the data is lost, and the kernel counts it and logs it. Network connections are the exception: the driver only says that something arrived, and the kernel fetches it when it has room (DECISIONS "Drivers hand over what arrives").
+- Data that arrives by itself (a key, serial bytes): the driver calls a function the kernel gave it at start, which puts the data in the kernel's queue and returns at once, so it can be called from an interrupt. If the queue is full the data is lost, and the kernel counts it and logs it. Network connections are the exception: the driver only says that something arrived, and the kernel fetches it when it has room (DECISIONS "Drivers hand over what arrives").
 - A driver has zero, one or more devices. It announces each one to the kernel when it appears, with its name (such as "Rii RK302"), and again when it goes away; the kernel makes and removes the resource. What a device sends says which device it came from. Fixed devices, such as the screen, are announced once, at start (DECISIONS "Drivers announce their devices").
 - No driver call waits forever: each ends with success or an error within a known time. The error says whether the request was bad or the device isn't answering. In the second case the kernel stops and starts the driver and, where repeating is harmless (sectors, but not serial bytes or sound), repeats the request once. If that fails too, the device is marked as failed, the log says why, and the program gets an error (DECISIONS "The kernel restarts a device that stops answering").
   - To define: after a restart the driver announces its devices again, and the kernel has to recognize the same card, so that open files survive; if it is another card, they must not.
@@ -311,7 +311,7 @@ All decided, except what is marked "to define" or "to test":
 - A device with settings is a folder with its data and its `settings` (DECISIONS).
 - `/dev/bluetooth`: `nearby` and `paired` (DECISIONS). To test: that keyboards support confirming with a typed number, and how long to wait for a paired keyboard at start before searching for a new one.
 - `/net/wifi`: `nearby` and `known`, as Bluetooth (DECISIONS).
-- `/dev/audio`: the kernel mixes what several programs play (DECISIONS). To define: the sample format and rate, and converting programs that use another.
+- `/dev/audio`: the kernel mixes what several programs play: samples, synthesizer notes and the beep (DECISIONS "Sound: samples, a synthesizer and the beep"). To define: how programs play notes, with resources only; the sample format and rate, and converting programs that use another.
 
 ### Memory of a program
 
