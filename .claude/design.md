@@ -125,7 +125,7 @@ The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a
 - **The kshell button**: the platform tells the kernel "the user asked for kshell"; on the Nano it is BOOT (DECISIONS "The kshell button is in the platform interface"). To be added to `kernel/platform.h`.
 
 - **Memory protection** is a compile-time option (DECISIONS). The kernel says which areas a program may use; the platform enforces it. On the P4 that means program (user) mode and the PMP. ESP-IDF 6.1 appears to run everything in machine mode and already uses part of the PMP's list ("Memory of a program" below), so whether enough is left for programs is the first thing to test.
-- **Calls to the kernel** go through one gate: a trap when protection is on, a direct call when it is off.
+- **Calls to the kernel** go through one gate: a trap when protection is on, a direct call when it is off. Open, waiting for the kernel's interfaces (Andre, 2026-12-25): how a program says which call it wants. Claude's pick: one function with a fixed number per call, never reused, wrapped by the SDK; the other option is by name, connected when the program is loaded, as on Ace.
 
 ### Emulator
 
@@ -170,7 +170,12 @@ The smaller choices (DECISIONS "The emulator's defaults"):
 14. Faults for tests: `/dev/emulator`, which exists only there, takes the card out, puts it back, makes a device stop answering or cuts the power.
 
 To test early:
-- Ending a program that is stuck in a loop: its threads are the PC's, and Linux has no safe call to end one from outside.
+- Ending a program that is stuck in a loop, loading and memory checks: tried on 2026-12-25 in a scratch program on Andre's Pi, for 6.2 (nothing in the repository; how to build it is not agreed yet):
+  - **Ending works**: a signal to the thread, whose handler returns to kernel code with `siglongjmp`. If the thread is inside a kernel call, the handler does nothing and the gate leaves at the end of the call. 8,000 programs ended while calling the kernel in a loop, six runs, no hang. The thread must count as "in the kernel" until its way out (`sigsetjmp`) is set, or it hangs. Programs can't use Linux's C library: one ended while holding its locks would block the emulator.
+  - **Crashes work**: a bad write and a stack overflow end only that program; `addr2line` on the program's file gives the function and line.
+  - **Loading** with `dlopen` from a file in memory (`memfd_create`), opened as `/proc/<process number>/fd/<n>`. With `self` in the path, `gdb` hangs. Keep the descriptor open while the program runs: if its number is reused, two copies of a program share their variables. Link with `-nostdlib -Wl,-Bsymbolic -Wl,-z,now`; `RTLD_NOW`.
+  - **Memory checks**: GCC's `-fsanitize=address` doesn't start on the Pi (39-bit addresses). Instead, `-fsanitize=kernel-address --param asan-instrumentation-with-call-threshold=0 --param asan-stack=0 --param asan-globals=0` calls a function of ours before each access, which can check that the address belongs to the program. It found a write to the kernel's memory; a loop of only memory accesses ran about 15 times slower. It doesn't see errors inside the program's own memory.
+  - Under ThreadSanitizer a stuck loop can't be ended (it delays signals), so that test stays out of `make test-threads`.
 - `vfork` on the PC, as on the board ("Programs" below).
 
 ### Drivers
