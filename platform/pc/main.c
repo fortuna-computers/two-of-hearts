@@ -66,27 +66,33 @@ static void stop_and_exit(void *arg)
 
 int main(int argc, char **argv)
 {
-    sigset_t stop_signals;
+    sigset_t stop_signals, signals;
     int signal_number;
 
     system_init(argv);
-    folder_open(read_options(argc, argv));
 
-    /* Before any thread exists, so that all inherit it and only sigwait gets these. */
     sigemptyset(&stop_signals);
     sigaddset(&stop_signals, SIGINT);
     sigaddset(&stop_signals, SIGTERM);
-    pthread_sigmask(SIG_BLOCK, &stop_signals, NULL);
+    signals = stop_signals;
+    sigaddset(&signals, SIGUSR1); /* asks for a screenshot */
+    /* Before any thread exists, so that all inherit it and only sigwait gets these. */
+    pthread_sigmask(SIG_BLOCK, &signals, NULL);
+
+    /* Then the lock file has our number, and another process may signal it. */
+    folder_open(read_options(argc, argv));
 
     fault_init();
     log_init();
     drivers_init();
+    screen_init();
     log_info("platform", "PC, %d MB, folder %s", MEMORY_MB, folder_path());
 
     if (!thread_create("kernel", run_kernel, NULL, 0, PRIORITY_NORMAL))
         kernel_crash("cannot create the kernel's thread");
 
-    sigwait(&stop_signals, &signal_number);
+    while (sigwait(&signals, &signal_number) == 0 && signal_number == SIGUSR1)
+        screenshot_save();
 
     /* From here on, a second Ctrl-C ends the program at once. */
     signal(SIGINT, SIG_DFL);

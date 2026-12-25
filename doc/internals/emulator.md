@@ -2,7 +2,8 @@
 
 The kernel running on a Linux PC as an ordinary program. It is the same `kernel/` as on
 the board, over the PC's version of the [platform interface](platform.md), in
-`platform/pc/`. So far it starts, logs and stops; it has no devices or programs yet.
+`platform/pc/`. So far it has a [screen](#screen), but
+nothing that draws on it, and no other devices or programs.
 
 ## Starting and stopping
 
@@ -16,8 +17,11 @@ The [log](kernel-log.md) goes to the terminal:
 ```
 0.000 platform: PC, 32 MB, folder /home/ana/.two-of-hearts
 0.000 kernel: Two of Hearts 62afaea
+0.000 drivers: screen: added PC screen
+0.000 drivers: screen: started (0 ms)
 0.000 kernel: started
-^C1.426 kernel: stopped
+^C1.426 drivers: screen: removed PC screen
+1.426 kernel: stopped
 ```
 
 Ctrl-C, or SIGTERM, stops the [drivers](drivers.md) and then the emulator, with status 0. A second Ctrl-C while it is stopping
@@ -42,6 +46,35 @@ another. It is created if missing, but not the folders above it.
 The file `lock` in it holds the process number of the emulator that is using it. A second
 emulator in the same folder is refused, so to run several, give each its own. The lock
 ends with the program, also after `kill -9`; the file stays, and does no harm.
+
+## Screen
+
+The emulated screen is only memory, driven through `screen.h` as any other (see
+[Drivers](drivers.md)). It has every call of that header except the crash call.
+
+- Modes: 960x540, 800x600 and 848x480, with 256 colors and one or two pictures. The
+  monitor accepts them all.
+- Colors are rounded to 12 bits, as on the board.
+- There are 60 frames a second. A new palette or another picture shows from the next one.
+  A busy PC may lose frames.
+- The framebuffer counts towards the 32 MB. A mode change moves it, and first fills the
+  old one with 0xa5, so that code still reading the old address shows.
+- Copies and fills run at full speed.
+
+## Screenshots
+
+```sh
+make screenshot               # of the emulator in ~/.two-of-hearts
+make screenshot DIR=/tmp/two  # of the one in another folder
+```
+
+It prints the path of the picture: `screenshot.png` in the emulator's folder. It has one
+pixel for each pixel of the screen, and replaces the one before. It says so if no emulator
+is running there, or if no mode has been set yet.
+
+Without `make`: send SIGUSR1 to the process whose number is in the file `lock`. The file
+`screenshot.png` appears when complete; `screenshot.error` appears instead if there is no
+picture, with the reason.
 
 ## Crashes
 

@@ -13,17 +13,18 @@ object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
 KERNEL   := $(call object,$(wildcard kernel/*.c platform/pc/*.c))
 TESTS    := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
-              $(filter-out test/kernel/log.c,$(wildcard test/kernel/*.c)))
+              $(filter-out test/kernel/log.c,$(wildcard test/kernel/*.c)) \
+              test/pc/screen.c)
 # Run by the scripts in test/pc, each with its own checks.
 SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
-              test/pc/crash.c test/pc/restart.c)
-SCRIPTS  := test/pc/log.sh test/pc/emulator.sh
+              test/pc/crash.c test/pc/restart.c test/pc/picture.c)
+SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh
 TEST_OBJECTS := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL)) $(BUILD)/test/pc/end.o
 
 # Changes only when the version does, so that main.c isn't compiled every time.
 VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
 
-.PHONY: all run test test-threads run-thread-tests clean FORCE
+.PHONY: all run screenshot test test-threads run-thread-tests clean FORCE
 .SECONDARY:
 
 all: $(BUILD)/emulator
@@ -40,6 +41,10 @@ $(BUILD)/version.h: FORCE
 # make run DIR=<path> uses another folder than ~/.two-of-hearts.
 run: all
 	@$(BUILD)/emulator $(if $(DIR),--dir '$(DIR)')
+
+# make screenshot, with the same DIR, saves what a running emulator shows.
+screenshot:
+	@scripts/screenshot.sh $(if $(DIR),'$(DIR)')
 
 # Each test is a program with its own kernel_main.
 $(TESTS) $(SCRIPTED): %: %.o $(TEST_OBJECTS)
