@@ -122,6 +122,8 @@ The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a
     - `irq_lock` is `portENTER_CRITICAL_SAFE`, which works in threads and interrupts; `thread_wake` chooses the `FromISR` call with `xPortInIsrContext()`.
     - Stacks in PSRAM: `xTaskCreatePinnedToCoreWithCaps`.
 
+- **The kshell button**: the platform tells the kernel "the user asked for kshell"; on the Nano it is BOOT (DECISIONS "The kshell button is in the platform interface"). To be added to `kernel/platform.h`.
+
 - **Memory protection** is a compile-time option (DECISIONS). The kernel says which areas a program may use; the platform enforces it. On the P4 that means program (user) mode and the PMP. ESP-IDF 6.1 appears to run everything in machine mode and already uses part of the PMP's list ("Memory of a program" below), so whether enough is left for programs is the first thing to test.
 - **Calls to the kernel** go through one gate: a trap when protection is on, a direct call when it is off.
 
@@ -140,7 +142,7 @@ the Nano's hardware              emulated hardware, on Linux and SDL3
 
   What this asks of the interfaces, when they are written (section "Drivers"):
   - Storage needs two levels: sectors, a driver (the board's card and the image), and files, a kernel module above it with the common FAT code. The emulator's folder replaces both: it is a second file system, in `platform/pc/` because it calls Linux.
-  - Network: the common module uses socket calls, from lwIP on the board and from Linux on the emulator ("Network" below).
+  - Network: the driver offers connections, not a network card, since the emulator uses the PC's own.
   - The platform interface also covers what depends on the processor: the last step of loading a program, and catching its faults.
 - **Programs** are compiled a second time, for the PC, and the emulator's kernel loads that version (DECISIONS "The emulator runs programs compiled for the PC"). Each kernel refuses a program compiled for the other, with a clear message, such as "this program was compiled for the board".
 - **The window** is an option of the one emulator, made with SDL3 (DECISIONS "One emulator, with an optional SDL3 window"). Without it everything runs the same, and the screen is still in `/dev/screen/pixels`.
@@ -186,14 +188,14 @@ To test early:
 | Sound | samples out, volume | ES8311 |
 | Disk | read and write sectors | microSD, later USB sticks |
 | Serial | bytes in and out, speed | Type-C cable |
-| Network interface | is it connected, addresses | Wi-Fi, Ethernet |
+| Network | connections, looking up names, interfaces and their addresses | Wi-Fi, Ethernet |
 | Wi-Fi control | search, join, leave | C6 |
 | Bluetooth control | search, pair, forget | C6 |
 | Clock | read and set the time | the chip's clock or a DS3231 |
 | Small storage | small named values that survive power-off | internal flash |
 | I2C bus | exchange bytes with an address | GPIO 7/8 |
 
-- Data that arrives by itself (a key, serial bytes): the driver calls a function the kernel gave it at start, which puts the data in the kernel's queue and returns at once, so it can be called from an interrupt. If the queue is full the data is lost, and the kernel counts it and logs it. Network connections don't come through a driver ("Network" below) (DECISIONS "Drivers hand over what arrives").
+- Data that arrives by itself (a key, serial bytes): the driver calls a function the kernel gave it at start, which puts the data in the kernel's queue and returns at once, so it can be called from an interrupt. If the queue is full the data is lost, and the kernel counts it and logs it. Network connections are the exception: the driver only says that something arrived, and the kernel fetches it when it has room (DECISIONS "Drivers hand over what arrives").
 - A driver has zero, one or more devices. It announces each one to the kernel when it appears, with its name (such as "Rii RK302"), and again when it goes away; the kernel makes and removes the resource. What a device sends says which device it came from. Fixed devices, such as the screen, are announced once, at start (DECISIONS "Drivers announce their devices").
 - No driver call waits forever: each ends with success or an error within a known time. The error says whether the request was bad or the device isn't answering. In the second case the kernel stops and starts the driver and, where repeating is harmless (sectors, but not serial bytes or sound), repeats the request once. If that fails too, the device is marked as failed, the log says why, and the program gets an error (DECISIONS "The kernel restarts a device that stops answering").
   - Open files survive only a restart made by the kernel, and only if the card is the same ("Disk" below).
@@ -201,8 +203,8 @@ To test early:
 - Copying a rectangle returns at once; the screen driver cuts it into pieces, sends them at the pace the video can take, and says when it is done (DECISIONS "The screen driver paces the copies").
 - Hardware shared by several drivers, Claude's proposals, not agreed yet (for the defaults sheet): the I2C bus does one exchange at a time; Wi-Fi and Bluetooth, both on the C6, restart together.
 - After a kernel crash the normal calls can't be trusted. Three kinds have a few extra crash calls, which use no interrupts, locks or memory allocation and start the hardware again from zero: serial (send and receive bytes), disk (read and write sectors) and screen (show kshell's framebuffer). Only serial is guaranteed; the others answer "not available" if the board can't do it, and kshell goes on without them (DECISIONS "Crash calls in three kinds of drivers").
-- What goes in a driver (DECISIONS "What a driver is"): a thin layer of code that isn't shared, behind the same interface on every platform, through which the kernel modules reach the hardware. The test for each one: the Nano, a Pico W, an ESP32-S3, an STM32 and a PC booted directly. Code goes above the drivers only if all of them can share it; if even one can't, it goes in the driver. The emulator counts less, because it works differently.
-- Still to be discussed: each kind's calls and standard settings, one kind at a time. Done: screen, keyboard, mouse, sound, disk, serial, network interface, Wi-Fi control, Bluetooth control. Left: clock, small storage, I2C bus.
+- What goes in a driver (DECISIONS "What a driver is"): a thin layer of code that isn't shared, behind the same interface on every platform, through which the kernel modules reach the hardware. The test for each one: the Nano, a Pico W, an ESP32-S3, an STM32 and a PC booted directly. Code goes above the drivers only if all of them can share it; if even one can't, it goes in the driver. The emulator counts less, because it works differently. Drivers of different platforms may still share source files (USB HID, a DS3231, connections over socket calls); the kernel never sees it.
+- Still to be discussed: each kind's calls and standard settings, one kind at a time. Done: screen, keyboard, mouse, sound, disk, serial, network, Wi-Fi control, Bluetooth control. Left: clock, small storage, I2C bus.
 - Built in, with all platform code in a folder per platform (DECISIONS). Folder names are Claude's proposal:
 
 ```
@@ -223,10 +225,11 @@ The driver knows only a full-screen picture; windows, fonts and the mouse pointe
 | Free framebuffer | Gives it back |
 | Show a framebuffer | From the next frame on, so the picture never changes halfway. Games swap their two, kshell shows its own |
 | Set the palette | Some or all of the 256 colors, at the next frame |
-| Palette for a rectangle | For a game in a window; only one at a time |
-| Copy a rectangle | From any memory to a framebuffer; says when it is done |
-| Fill a rectangle | With one color; says when it is done |
+| Palette for a rectangle | Optional. For a game in a window; only one at a time |
+| Copy a rectangle | Optional. From any memory to a framebuffer; says when it is done |
+| Fill a rectangle | Optional. With one color; says when it is done |
 
+- Without the optional calls, common code copies and fills with the CPU, and a windowed game gets the nearest colors of the desktop's palette.
 - The driver calls the kernel at every frame, so games and animations keep pace with the monitor.
 - Colors are given as 24-bit RGB; the driver rounds them to what it has (12 bits on the Nano).
 - The driver gets the framebuffers' memory from the kernel's memory function, so it is counted in one place.
@@ -299,9 +302,26 @@ The driver only moves bytes; telling the log from the PC link's packets is the w
 - Received bytes that are lost are counted. At 3 Mbit/s, 300 bytes arrive per millisecond and the cable can't tell the PC to pause; the PC link's packets notice the loss and send again.
 - Standard settings: the four of "Set", and `lost` (read-only). In the emulator the port is a socket, so they can only be read.
 
-#### Network interface
+#### Network
 
-One call: which interfaces exist (Wi-Fi, Ethernet), whether each is connected, its addresses, and an automatic (DHCP) or fixed address. The driver tells the kernel when any of it changes. Connections and names are in the module ("Network" below).
+The driver includes TCP/IP, because platforms may use different software for it (DECISIONS "The network driver offers connections").
+
+| Call | What it does |
+|---|---|
+| Look up a name | The addresses of a name, or the name of an address |
+| Connect (TCP) | Starts a connection to an address and port |
+| Serve (TCP) | Takes a port; the driver announces each visitor |
+| Open (UDP) | Sends and receives messages, each with its address |
+| Send / receive | As much as fits or is there now; also says when the other side ended |
+| End sending | "I have nothing more to send", but still receives |
+| Close | Ends the connection |
+| Connection options | Such as `keepalive` |
+| Interfaces | Wi-Fi and Ethernet: connected or not, addresses, automatic (DHCP) or fixed address |
+
+- No call waits: each returns at once, and the driver says when a name was found, a connection opened, data arrived or there is room to send. Waiting and time limits are common code, so a program can give up at any moment.
+- Wi-Fi and Ethernet are one network to the programs; with both connected, Ethernet is used.
+- Encryption (HTTPS) is a library in the programs.
+- lwIP on the Nano and Linux on the emulator both have socket calls, so both drivers can share most of their source. To check: where the two differ (options, error numbers).
 
 #### Wi-Fi control and Bluetooth control
 
@@ -322,7 +342,7 @@ They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
 
 - Common code remembers known networks and paired devices, in the small storage. The keys of a pairing are bytes that only the driver understands, because NimBLE and other Bluetooth software keep them in different formats; name and address are readable.
 - Common code chooses the network at start (the strongest known one) and tries again when the connection drops, soon at first, then less often.
-- Common code turns what keyboards and mice send (HID) into key numbers and movement, for USB and Bluetooth. The emulator doesn't need it, but it can be tested on the PC with recorded data.
+- The drivers turn what keyboards and mice send (HID) into key numbers and movement. On the Nano, USB and Bluetooth share that source, which can be tested on the PC with recorded data.
 - A paired keyboard that connects is announced as an ordinary keyboard.
 - Standard settings: `on` for both (switches the radio off), `country` for Wi-Fi. On some hardware changing `country` needs a restart of the driver.
 
@@ -379,25 +399,6 @@ How it reaches things (Claude's proposal, shown to Andre):
 ### Log
 
 `/dev/log`, in memory (such as the last 64 KB), saved to the SD card on a crash without the kernel's normal code (DECISIONS). Claude's proposal for the saving: at start the kernel makes sure `/sd/crash.log` exists, with its full size in one piece, and remembers where it is on the card; on a crash, a small separate routine writes straight there. It touches no FAT tables, so it can't damage the other files. Without a card, the reason is only on the screen and the cable. To test: that the card can be started again from a crashed kernel.
-
-### Network
-
-A common kernel module, written over socket calls (`connect`, `send`, `recv`, ...), which lwIP offers on the Nano and Linux on the emulator (DECISIONS "The network is a common module over socket calls").
-
-```
-/net module                    common
-connections and names          common, written with socket calls
---------------------------------------------------------------
-lwIP (Nano)                    Linux (emulator)
-Wi-Fi and Ethernet drivers     the PC's network
-```
-
-- What it does: looks up names, connects and serves TCP, sends and receives UDP messages with their addresses, ends only the sending side, changes a connection's options.
-- Nothing in it holds up the kernel: waiting and time limits are common code, and a program can give up at any moment. What arrives stays in lwIP or Linux until the kernel has room, so TCP slows the other side down and nothing is lost.
-- Wi-Fi and Ethernet are one network to the programs; with both connected, Ethernet is used.
-- Encryption (HTTPS) is a library in the programs.
-- A platform without socket calls would compile lwIP in and write only the network card's driver.
-- To check when it is written: where lwIP and Linux differ (options, error numbers).
 
 ### File systems
 
