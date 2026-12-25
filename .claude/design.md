@@ -167,7 +167,7 @@ The smaller choices (DECISIONS "The emulator's defaults"):
 11. Restart: starts again from zero in the same window. Closing the window saves everything first; killing the emulator is a power cut.
 12. Keys: Ctrl+Shift+F12 opens kshell (there is no BOOT button), Ctrl+Shift+F11 takes a screenshot.
 13. The SD card's folder: links are Linux symbolic links, executables have Linux's executable permission.
-14. Faults for tests: `/dev/emulator`, which exists only there, takes the card out, puts it back or cuts the power.
+14. Faults for tests: `/dev/emulator`, which exists only there, takes the card out, puts it back, makes a device stop answering or cuts the power.
 
 To test early:
 - Ending a program that is stuck in a loop: its threads are the PC's, and Linux has no safe call to end one from outside.
@@ -199,18 +199,19 @@ To test early:
 - A driver has zero, one or more devices. It announces each one to the kernel when it appears, with its name (such as "Rii RK302"), and again when it goes away; the kernel makes and removes the resource. What a device sends says which device it came from. Fixed devices, such as the screen, are announced once, at start (DECISIONS "Drivers announce their devices").
 - No driver call waits forever: each ends with success or an error within a known time. The error says whether the request was bad or the device isn't answering. In the second case the kernel stops and starts the driver and, where repeating is harmless (sectors, but not serial bytes or sound), repeats the request once. If that fails too, the device is marked as failed, the log says why, and the program gets an error (DECISIONS "The kernel restarts a device that stops answering").
   - Open files survive only a restart made by the kernel, and only if the card is the same ("Disk" below).
-  - Claude's proposal, not agreed yet: `/dev/emulator` can make a device stop answering, to test this.
+  - `/dev/emulator` can make a device stop answering, to test this.
 - Copying a rectangle returns at once; the screen driver cuts it into pieces, sends them at the pace the video can take, and says when it is done (DECISIONS "The screen driver paces the copies").
-- Hardware shared by several drivers, Claude's proposals, not agreed yet (for the defaults sheet): the I2C bus does one exchange at a time; Wi-Fi and Bluetooth, both on the C6, restart together.
+- Hardware shared by several drivers: the I2C bus does one exchange at a time; Wi-Fi and Bluetooth restart together on the Nano, because both are on the C6.
+- Drivers start in the order of the platform's list, with the I2C bus before those that use it, and stop backwards. One that fails at start doesn't stop the computer: the log says so and the rest goes on, even without a screen.
 - After a kernel crash the normal calls can't be trusted. Three kinds have a few extra crash calls, which use no interrupts, locks or memory allocation and start the hardware again from zero: serial (send and receive bytes), disk (read and write sectors) and screen (show kshell's framebuffer). Only serial is guaranteed; the others answer "not available" if the board can't do it, and kshell goes on without them (DECISIONS "Crash calls in three kinds of drivers").
 - What goes in a driver (DECISIONS "What a driver is"): a thin layer of code that isn't shared, behind the same interface on every platform, through which the kernel modules reach the hardware. The test for each one: the Nano, a Pico W, an ESP32-S3, an STM32 and a PC booted directly. Code goes above the drivers only if all of them can share it; if even one can't, it goes in the driver. The emulator counts less, because it works differently. Drivers of different platforms may still share source files (USB HID, a DS3231, connections over socket calls); the kernel never sees it.
-- Still to be discussed: each kind's calls and standard settings, one kind at a time. Done: screen, keyboard, mouse, sound, disk, serial, network, Wi-Fi control, Bluetooth control. Left: clock, small storage, I2C bus.
-- Built in, with all platform code in a folder per platform (DECISIONS). Folder names are Claude's proposal:
+- Built in, with all platform code in a folder per platform (DECISIONS):
 
 ```
-kernel/              portable: resources, common device parts, processes
+kernel/              portable: resources, common device parts, processes, the drivers' interfaces (headers)
 platform/esp32p4/    drivers and platform interface for the Nano
 platform/pc/         the same for the emulated version
+platform/shared/     files used by the drivers of more than one platform
 ```
 
 #### Screen
@@ -235,7 +236,7 @@ The driver knows only a full-screen picture; windows, fonts and the mouse pointe
 - The driver gets the framebuffers' memory from the kernel's memory function, so it is counted in one place.
 - `/dev/screen/pixels` is the framebuffer being shown.
 - Standard settings: `width`, `height`, `modes` (read-only), `palette`.
-- To define: kshell's framebuffer when it is opened or the kernel crashes in another mode, such as a full-screen game's.
+- Kshell always uses the GUI's mode. With a full-screen game running, opening it changes the mode, and closing it changes back.
 
 #### Keyboard and mouse
 
@@ -265,6 +266,7 @@ The driver plays one finished stream. The mixer, the synthesizer and the beep ar
 - If the kernel is late, the driver plays silence and counts the gap, which goes to the log.
 - 30 ms are kept ready, as in the test of 2.6; less was not measured.
 - Standard settings: `volume`, `mute`, `rate` and `channels` (read-only).
+- If a button or knob changes the volume, the driver tells the kernel, so that `volume` shows the real value. Without volume in the hardware, the driver scales the samples itself.
 - For the module: Ace's synthesizer (`../ace-of-clubs/kernel/audio/synth_core.c`, plain C with tests on the PC) can probably be reused.
 
 #### Disk
@@ -345,6 +347,17 @@ They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
 - The drivers turn what keyboards and mice send (HID) into key numbers and movement. On the Nano, USB and Bluetooth share that source, which can be tested on the PC with recorded data.
 - A paired keyboard that connects is announced as an ordinary keyboard.
 - Standard settings: `on` for both (switches the radio off), `country` for Wi-Fi. On some hardware changing `country` needs a restart of the driver.
+
+#### Clock, small storage and I2C bus
+
+| Kind | Calls |
+|---|---|
+| Clock | Read the time and set it, in UTC. It also says if the time can't be trusted, as after a power cut without a battery |
+| Small storage | Get, set and remove a small value by name, up to 4 KB each. A power cut during a write leaves the old value or the new one, never a mix |
+| I2C bus | Send bytes to an address, read from it, or both in one exchange |
+
+- Time zone and the time from the network are common code; the time since the start comes from `kernel/platform.h`.
+- The kernel writes to the small storage only when a value really changes, because writing to the Nano's flash may shift the picture (not tested with the code in PSRAM, `modules/kernel/video.md`).
 
 ### Programs
 
