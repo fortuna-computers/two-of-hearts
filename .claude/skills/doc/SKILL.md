@@ -28,7 +28,7 @@ Make this session a DOCUMENTATION session: moving things around and adding snipp
 
 ## Typical work
 - Move text between documents, add a snippet to the right file, fix cross-references, tidy
-  `.claude/` after a development session (the `/wrapup` skill: STATUS handoff, decisions,
+  `.claude/` after a development session that didn't wrap up by itself (the `/wrapup` skill: STATUS handoff, decisions,
   OPEN_QUESTIONS, COVERAGE, moving implemented tasks from `TASKS.md` to `.claude/TASKS_DONE.md`).
 - Commit these as `Docs: ...`.
 - When a task adds or splits source files in a module that has a **Code map** (a section in

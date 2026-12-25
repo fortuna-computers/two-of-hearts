@@ -5,7 +5,9 @@ disable-model-invocation: true
 model: sonnet
 ---
 
-Run in a fresh session after a task's code commit. Arguments (optional): a commit or range to document. Default: every commit after the last one whose subject starts with `Docs:`.
+DEVELOP and DEVPLAN sessions follow this file by themselves when their work is pushed, for the commits of that session only: they skip step 1's search and use what they still have in context, including my answers in the conversation. DESIGN and PLAN sessions have their own shorter wrap-up, in their skills.
+
+By hand (`/wrapup`), for what a session left undone, such as one that died. Arguments (optional): a commit or range to document. Default: every commit after the last one whose subject starts with `Docs:`; leave out those whose decisions are already in the documents.
 
 1. **Find what to document.** `git log --oneline -15`, pick the commits, then for each read `git show --stat --format=%B <c>`. The message body's `Decisions:` and `Open questions:` sections are the source for those docs. Look at diffs only where needed (`git show <c> -- '*.h' 'test/board/*'`), not whole diffs.
 2. **Update, touching only what changed** (grep the big files, don't read them whole; edit in place):

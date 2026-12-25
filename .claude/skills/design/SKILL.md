@@ -49,5 +49,5 @@ The design is mine; you help me find it and write it down. The result is an agre
 ## End
 - A topic is finished only when I say so. When you have no more questions, say it, and give a short summary: what was decided, what stays open, the tasks added.
 - Before that summary, read the written design once as a stranger would: contradictions, gaps, and terms nobody defined. Bring me what you find.
-- Update `.claude/STATUS.md` only if the stage or what comes next changed.
+- **Wrap-up**, by yourself, without asking: when I say the topic is finished, before the summary, check that the documents hold everything this conversation settled: each decision with its reason, the points still open, the new tasks, older texts that a decision replaced, and `.claude/STATUS.md` if the stage or what comes next changed. Fix what is missing, then commit and push. Only this session's work: other sessions wrap up their own. Start the subject with `Design:`, never `Docs:`, which `/wrapup` takes as the mark of the last documented code commit.
 - For another topic, suggest `/clear` and a new `/design`.

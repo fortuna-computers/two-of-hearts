@@ -96,3 +96,4 @@ Make this session a PLAN session: organizing the tasks and planning each one. Fo
 ## Handoff
 - Touch `.claude/STATUS.md` only when planning changes what's next at the milestone level
   (never to list plan files: `TASKS.md` holds those).
+- **Wrap-up**, by yourself, without asking: after each plan is written, or when the tasks I asked for are organized, check that the documents hold everything this conversation settled: each decision with its reason, the provisional picks in `OPEN_QUESTIONS.md`, the task's row (plan name, Planned, Effort, splits), and `STATUS.md` as above. Fix what is missing, then commit and push. Only this session's work: other sessions wrap up their own. Start the subject with `Plan:`, never `Docs:`, which `/wrapup` takes as the mark of the last documented code commit.

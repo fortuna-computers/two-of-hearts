@@ -32,7 +32,7 @@ Starts only on my OK to the plan.
 - The plan in the conversation stands in for the plan file. Departing from it follows DEVELOP's rule: a design change is a question to me.
 - The ~45-minute limit counts from my OK, not from the session start.
 - Commit as DEVELOP does (tests, `Decisions:`/`Open questions:` body, `TASKS.md` row moved to `.claude/TASKS_DONE.md` if it was a task, `doc/` pages updated), plus the decision entry from phase 1 and any plan files for split-off subtasks.
-- After the push: delete `DEV.lock`, send the Slack message as DEVELOP says, and report the commit hash and test results. Say that a TEST session can run the full battery and `/wrapup` does the `Docs:` commit.
+- After the push: do the wrap-up as DEVELOP says, delete `DEV.lock`, send the Slack message as DEVELOP says, and report both commit hashes and the test results. Say that a TEST session can run the full battery.
 
 ## After the task
 One task per session. For another, suggest `/clear` and a new `/devplan`: the context of the first task only costs tokens.

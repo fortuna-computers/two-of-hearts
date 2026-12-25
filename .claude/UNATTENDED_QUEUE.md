@@ -90,7 +90,8 @@ exits at once with `[exited]`). Already inside tmux (`tmux new` refuses to nest)
    ```
    or drop the stash (`git stash drop stash@{N}`) and rerun the item in the next queue.
 4. A stash named `queue: leftover of <item>` means a session died mid-work: check it the same way.
-5. Hand the tree to TEST (`/test`) for the full battery, and run `/wrapup` for the `Docs:` commit.
+5. Hand the tree to TEST (`/test`) for the full battery. Each done item has already made its `Docs:` commit; run `/wrapup` only for
+   an item whose session died after its push.
 
 ## Stop it early
 
