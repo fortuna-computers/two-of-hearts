@@ -129,13 +129,15 @@ The kernel running on the PC as a normal program (DECISIONS "The kernel also run
 - **Screenshots** must be easy for Claude to take, with or without the window, as image files it can show in the conversation (DECISIONS "Claude shows screenshots in the conversation"). Task 3.6.
 - **A program that crashes** ends alone, as on the board with memory protection: the emulator logs its name and the source line, and tells its parent (DECISIONS "In the emulator, only the crashed program ends"). A fault in the kernel's own code is a kernel crash. Under `gdb` the emulator first stops at the fault. Not noticed: a program that writes into another's memory or the kernel's. A special build with the compiler's memory checks can find many of those; to test: that it works with programs loaded by our kernel.
 - **Speed**: full speed, always so in tests. Once the window manager exists, an optional "board speed" mode slows the copies to the screen and the SD card to what was measured on the board (DECISIONS "The emulator's board speed mode"). The processor's speed isn't imitated, so what feels fast there must still be judged on the board.
+- **The SD card** is either an image file of a whole FAT card, usually for tests, or an ordinary folder on the PC, usually for general use; chosen when the emulator starts (DECISIONS "The emulator's SD card: an image or a folder"). The image goes through the board's FAT code. The folder needs a file system of its own, which has to behave as `/sd` does: names ignore capitals, the same characters are refused, and links and executables exist.
 
 Open, in the order they are being discussed (since 2026-12-24):
-1. The devices: SD card, `/rom`, settings kept in flash, sound, network, Bluetooth, clock.
-2. Starting, restarting, a kernel crash, kshell.
-3. Memory limits.
-4. Which machines it must run on.
-5. Two developments at once: `.claude/DEV.lock` allows only one today.
+1. Which machines it must run on.
+2. Two developments at once: `.claude/DEV.lock` allows only one today.
+3. The other devices: `/rom`, settings kept in flash, sound, network, Bluetooth, clock.
+4. Starting, restarting, a kernel crash, kshell.
+5. Memory limits.
+6. How links and executables are marked in the SD card's folder.
 
 ### Drivers
 
