@@ -202,7 +202,7 @@ To test early:
 - Copying a rectangle returns at once; the screen driver cuts it into pieces, sends them at the pace the video can take, and says when it is done (DECISIONS "The screen driver paces the copies").
 - Hardware shared by several drivers, Claude's proposals, not agreed yet (for the defaults sheet): the I2C bus does one exchange at a time; Wi-Fi and Bluetooth, both on the C6, restart together.
 - After a kernel crash the normal calls can't be trusted. Three kinds have a few extra crash calls, which use no interrupts, locks or memory allocation and start the hardware again from zero: serial (send and receive bytes), disk (read and write sectors) and screen (show kshell's framebuffer). Only serial is guaranteed; the others answer "not available" if the board can't do it, and kshell goes on without them (DECISIONS "Crash calls in three kinds of drivers").
-- Still to be discussed: each kind's calls and standard settings, one kind at a time. Done: screen, keyboard, mouse.
+- Still to be discussed: each kind's calls and standard settings, one kind at a time. Done: screen, keyboard, mouse, sound.
 - Built in, with all platform code in a folder per platform (DECISIONS). Folder names are Claude's proposal:
 
 ```
@@ -246,6 +246,23 @@ The driver knows only which key moved, not what is printed on it (DECISIONS "Key
 - Key numbers are the USB standard's (HID): the key next to Caps Lock is 4, whatever its label.
 - Common code does the rest: characters (layout, Shift, Caps Lock, dead keys), repeats while a key is held, and releasing the held keys and buttons of a device that goes away.
 - Standard settings, applied by the common code: `layout`, `repeat_delay`, `repeat_rate` for the keyboard; `speed` for the mouse.
+
+#### Sound
+
+The driver plays one finished stream. The mixer, the synthesizer and the beep are in the kernel module above it (DECISIONS "The synthesizer and the beep are in the kernel module").
+
+| Call | What it does |
+|---|---|
+| Describe | The rate, channels and piece size the device wants: 48,000 samples/s, one channel, 5 ms (240 samples) on the Nano |
+| Start / stop playing | Switches the speaker's amplifier on and off |
+| Play a piece | Hands over the next piece and returns at once. The driver tells the kernel each time it finishes one, and a kernel thread mixes the next |
+| Set the volume | 0 to 100, done by the ES8311 on the Nano |
+
+- Samples are always 16 bits. Programs that use another rate or format are converted by common code, with the mixing.
+- If the kernel is late, the driver plays silence and counts the gap, which goes to the log.
+- 30 ms are kept ready, as in the test of 2.6; less was not measured.
+- Standard settings: `volume`, `mute`, `rate` and `channels` (read-only).
+- For the module: Ace's synthesizer (`../ace-of-clubs/kernel/audio/synth_core.c`, plain C with tests on the PC) can probably be reused.
 
 ### Programs
 
