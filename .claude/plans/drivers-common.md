@@ -55,7 +55,7 @@ For kernel modules:
 
 | Call | What it does |
 |---|---|
-| `void module_register(DeviceModule *)` | Before `drivers_start`. One per type; a second one is a kernel crash |
+| `void events_register(DeviceEvents *)` | Before `drivers_start`. One per type; a second one is a kernel crash |
 | `Driver *driver_next(Driver *previous)` | Goes through the list; NULL gives the first |
 | `void driver_status(Driver *, DriverStatus *)` | State (stopped, starting, working, restarting, failed), the error, and the driver below that caused it |
 | `Error driver_begin(Driver *)`, `void driver_end(Driver *)` | Around every call that has no device. `ERROR_GONE` if it isn't working; never waits |
@@ -64,13 +64,13 @@ For kernel modules:
 | `bool driver_retry(Recovery *, Error)` | After each try; true: try again. `ERROR_NO_ANSWER`: takes the next step and waits for it; false if the driver is now marked as failed. `ERROR_GONE`: if a restart was the reason, waits for it, and true if the driver works again; false at once if not. Anything else, `OK` too: false at once. False also when `drivers_stop` comes during a wait |
 | `Error driver_restart(Driver *)` | By hand, also for a failed one. If one below has failed, starts from the lowest failed |
 
-`DeviceModule` has `type`, `added_event(Device *)` and `removed_event(Device *, bool restarting)`. `device_module(const Device *)` (inline) returns the registered one, or NULL; it takes no lock, so events can use it from interrupts.
+`DeviceEvents` has `type`, `added_event(Device *)` and `removed_event(Device *, bool restarting)`. `device_events(const Device *)` (inline) returns the registered one, or NULL; it takes no lock, so events can use it from interrupts.
 
 Each device type (5.2b, 5.2c) wraps these two structs, with the common one as first member, so the compiler checks every function without `void *`:
 
 ```c
 typedef struct { Driver common; Error (*set_lights)(Device *, unsigned); } KeyboardDriver;
-typedef struct { DeviceModule common; void (*key_event)(Device *, uint16_t key, bool pressed); } KeyboardModule;
+typedef struct { DeviceEvents common; void (*key_event)(Device *, uint16_t key, bool pressed); } KeyboardEvents;
 ```
 
 Each type's header also has a `static inline` function per call, which finds the driver from the device, so that no module casts: `keyboard_set_lights(d, lights)` calls `((KeyboardDriver *)d->driver)->set_lights(d, lights)`, or returns `ERROR_NOT_SUPPORTED` if that is NULL. It doesn't call `device_begin`: the module does, under its own lock.

@@ -4,11 +4,11 @@
 
 ## Decisions
 
-What each call does and why: `design.md` "Screen", "Keyboard and mouse", "Disk", "Serial", and the decisions named there. The pattern (`XDriver`, `XModule`): `kernel/driver.h`. DECISIONS "Drivers: device types, layers and restarts (5.2)".
+What each call does and why: `design.md` "Screen", "Keyboard and mouse", "Disk", "Serial", and the decisions named there. The pattern (`XDriver`, `XEvents`): `kernel/driver.h`. DECISIONS "Drivers: device types, layers and restarts (5.2)".
 
 ## For every header
 
-- `XDriver` starts with `Driver common`, `XModule` with `DeviceModule common`. All functions return `Error` unless shown otherwise.
+- `XDriver` starts with `Driver common`, `XEvents` with `DeviceEvents common`. All functions return `Error` unless shown otherwise.
 - Each event has a `static inline` function that the driver calls, which does nothing without a module: `keyboard_key_event(d, key, pressed)` calls the module's `key_event`.
 - Each call with a `Device` has one too, for the modules: `keyboard_set_lights(d, lights)` finds the driver by `d->driver` and returns `ERROR_NOT_SUPPORTED` if the function is NULL (`drivers-common.md` or, once developed, `kernel/driver.h`). Calls without a `Device` (the disk's `check`, the crash calls) are made through the driver's struct.
 - Events marked (i) may come from an interrupt; the module's function returns at once and calls no driver.

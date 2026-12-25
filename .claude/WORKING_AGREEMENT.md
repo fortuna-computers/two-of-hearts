@@ -86,6 +86,8 @@ Apply these to all code Claude writes. If a request pulls against one, say so.
   and return or log a clear error right away.
 - **Separation: separate policy from mechanism.**
 - **Least Surprise: in interface design, always do the least surprising thing.**
+- **One name, one thing.** Never use the same name for two different things, in code, documents
+  or conversation. (My own rule, not Raymond's.)
 - **Representation: fold knowledge into data so program logic can be stupid and robust.**
 
 ## Coaching
