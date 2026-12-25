@@ -70,31 +70,130 @@ void sound_volume_changed_event(Device *, unsigned volume);
 
 ## `network.h`
 
+Approved by Andre; the comments go in the header as they are. `NetworkDriver` has one field for each call, `NetworkEvents` one for each event, named as in the other headers.
+
 ```c
-typedef struct { bool v6; uint8_t bytes[16]; /* 4 used in IPv4 */ uint16_t port; } NetAddress;
-typedef struct Connection Connection;   /* the driver's; TCP connection, TCP server or UDP */
-typedef struct { char name[16]; bool connected, automatic; NetAddress address, gateway, names; uint8_t prefix; } NetInterface;
+typedef struct {
+    bool v6;
+    uint8_t bytes[16];                /* the first 4 are used in IPv4 */
+    uint16_t port;                    /* 0 where a port makes no sense */
+} NetworkAddress;
+
+typedef struct NetworkConnection NetworkConnection;    /* the driver's own: TCP, TCP server or UDP */
+
+typedef struct {
+    char name[16];                    /* "wifi", "ethernet" */
+    bool connected;
+    bool automatic;                   /* gets its addresses from the network (DHCP) */
+    NetworkAddress address, gateway, name_server;
+    uint8_t prefix;                   /* size of the local network: 24 is 255.255.255.0 */
+} NetworkInterface;
+
+typedef enum { NETWORK_KEEPALIVE, NETWORK_NO_DELAY } NetworkOption;   /* both 0 or 1 */
+
+/* ---- Calls: from the module to the driver ----
+   None waits for the network, and none may be made from inside an event. `owner` is the
+   module's own pointer, given back in each event, so that it knows which connection, search
+   or ping the event is about. `out` is filled in before any event for that connection.
+   Too many connections: ERROR_NO_MEMORY. If the device goes away, its connections go with it:
+   the module doesn't close them. */
+
+/* Looks up the addresses of a name. The answer is an event. Each search needs its own owner. */
+Error network_find_address(Device *, const char *name, void *owner);
+
+/* Optional. The same, for the name of an address. */
+Error network_find_name(Device *, const NetworkAddress *, void *owner);
+
+/* Sends one ping with `size` bytes of data. The answer is an event. Repeating it, counting
+   and giving up after a while belong to the module or the program. Each needs its own owner. */
+Error network_ping(Device *, const NetworkAddress *to, unsigned size, void *owner);
+
+/* Gives up a search or a ping. No event comes for it after this returns. */
+Error network_cancel(Device *, void *owner);
+
+/* Starts a TCP connection. Ends with a connected event or a failed event. Until then, sending
+   and receiving give ERROR_NETWORK_TRY_LATER. */
+Error network_connect(Device *, const NetworkAddress *to, void *owner, NetworkConnection **out);
+
+/* Waits for visitors on a TCP port. ERROR_NETWORK_PORT_IN_USE, but not because of an old
+   connection of a server that ended a moment ago. */
+Error network_serve(Device *, uint16_t port, void *owner, NetworkConnection **out);
+
+/* Accepts the next visitor of a server: `out` is its connection, `from` who it is.
+   ERROR_NETWORK_TRY_LATER if there is none. */
+Error network_accept(Device *, NetworkConnection *server, void *owner,
+                     NetworkConnection **out, NetworkAddress *from);
+
+/* Opens a UDP port, for sending (also to the whole local network) and receiving.
+   Port 0: any free one. */
+Error network_open_udp(Device *, uint16_t port, void *owner, NetworkConnection **out);
+
+/* TCP. Sends or receives as much as is possible now; `sent` and `got` say how much.
+   ERROR_NETWORK_TRY_LATER if that is nothing. Receiving gives OK with `got` 0 when the
+   other side has ended. */
+Error network_send(Device *, NetworkConnection *, const void *from, size_t size, size_t *sent);
+Error network_receive(Device *, NetworkConnection *, void *to, size_t size, size_t *got);
+
+/* UDP. Sends or receives one whole message. If it doesn't fit in `size`, the rest is lost
+   and `got` has its real size. ERROR_NETWORK_TRY_LATER as above. */
+Error network_send_to(Device *, NetworkConnection *, const NetworkAddress *to,
+                      const void *from, size_t size);
+Error network_receive_from(Device *, NetworkConnection *, NetworkAddress *from,
+                           void *to, size_t size, size_t *got);
+
+/* TCP: "I have nothing more to send". Receiving goes on. */
+Error network_end_sending(Device *, NetworkConnection *);
+
+/* Ends any connection or server, and returns at once. What was already accepted for sending is
+   still sent; what wasn't read yet is lost. No event comes for it after this returns, and the
+   NetworkConnection is no longer valid. */
+Error network_close(Device *, NetworkConnection *);
+
+/* This side's address and port. */
+Error network_local_address(Device *, NetworkConnection *, NetworkAddress *out);
+
+Error network_set_option(Device *, NetworkConnection *, NetworkOption, int value);
+Error network_get_option(Device *, NetworkConnection *, NetworkOption, int *value);
+
+/* Lists the interfaces. Fills at most `size` entries; `count` gets how many exist. */
+Error network_interfaces(Device *, NetworkInterface *list, unsigned size, unsigned *count);
+
+/* Changes the addresses of the interface with this name, or makes them automatic. */
+Error network_set_interface(Device *, const NetworkInterface *);
+
+/* ---- Events: from the driver to the module, always from a thread ---- */
+
+/* A search ended. With an error, the list is empty or the name is NULL. Both are valid only
+   during the event. */
+void network_address_found_event(Device *, void *owner, Error, const NetworkAddress *list, unsigned count);
+void network_name_found_event(Device *, void *owner, Error, const char *name);
+
+/* The answer to a ping arrived, after this many microseconds. With an error, such as
+   ERROR_NETWORK_UNREACHABLE, nobody could be reached. If no answer ever comes, neither does
+   this event. */
+void network_ping_event(Device *, void *owner, Error, uint32_t microseconds);
+
+/* The TCP connection is open. */
+void network_connected_event(Device *, void *owner);
+
+/* The next three come for the first visitor or data, and whenever there may be something new
+   after a call answered ERROR_NETWORK_TRY_LATER. They can be a false alarm: the call then
+   answers ERROR_NETWORK_TRY_LATER again. The other side's end counts as data. */
+void network_visitor_event(Device *, void *owner);        /* call network_accept */
+void network_data_event(Device *, void *owner);           /* call network_receive or _receive_from */
+void network_room_event(Device *, void *owner);           /* there is room to send again */
+
+/* A TCP connection broke, or couldn't be opened; only network_close is left. A computer that
+   refuses gives ERROR_NETWORK_REFUSED. Never comes for UDP. */
+void network_failed_event(Device *, void *owner, Error);
+
+/* An interface was connected, disconnected or got another address. */
+void network_interfaces_changed_event(Device *);
 ```
 
-`owner` is the module's pointer, given back in each event. No call waits. After `close` returns, no event comes for that owner.
+Errors added to the list: `ERROR_NETWORK_` and `TRY_LATER`, `PORT_IN_USE`, `REFUSED`, `NOT_FOUND`, `UNREACHABLE`, `CONNECTION_LOST`.
 
-| Driver | |
-|---|---|
-| `find_address(d, const char *name, void *owner)`, `find_name(d, const NetAddress *, void *owner)` | Ends with an event |
-| `cancel_find(d, void *owner)` | No event comes after it |
-| `connect(d, const NetAddress *, void *owner, Connection **)` | |
-| `serve(d, uint16_t port, void *owner, Connection **)` | `ERROR_NETWORK_PORT_IN_USE` |
-| `accept(d, Connection *server, void *owner, Connection **, NetAddress *from)` | After `NET_VISITOR`. `ERROR_NETWORK_NOTHING_NOW` if there is none |
-| `open_udp(d, uint16_t port, void *owner, Connection **)` | 0: any free port |
-| `send(d, c, const void *, size_t, size_t *sent)`, `receive(d, c, void *, size_t, size_t *got)` | As much as fits or is there; `ERROR_NETWORK_NOTHING_NOW` if nothing; `receive` gives OK with 0 bytes when the other side ended |
-| `send_to(d, c, const NetAddress *, const void *, size_t)`, `receive_from(d, c, NetAddress *, void *, size_t, size_t *)` | UDP, whole messages |
-| `end_sending(d, c)`, `close(d, c)` | |
-| `set_option(d, c, NetOption, int)`, `get_option(d, c, NetOption, int *)` | `NET_KEEPALIVE` for now |
-| `interfaces(d, NetInterface *list, unsigned size, unsigned *count)`, `set_interface(d, const NetInterface *)` | By name |
-
-Events: `found_event(owner, Error, const NetAddress *list, unsigned count, const char *name)`, `changed_event(owner, NetEvent, Error)` with `NET_CONNECTED`, `NET_VISITOR`, `NET_DATA`, `NET_ROOM`, `NET_FAILED`, and `interfaces_changed_event(d)`. The first two take the `Device` too, as first argument.
-
-Errors: `ERROR_NETWORK_NOTHING_NOW`, `ERROR_NETWORK_PORT_IN_USE`, `ERROR_NETWORK_REFUSED`, `ERROR_NETWORK_NOT_FOUND`, `ERROR_NETWORK_UNREACHABLE`, `ERROR_NETWORK_CONNECTION_LOST`.
+For the drivers (from the sources of IDF 6.1.1, not run): lwIP says "connection reset" for a refused connection; its `getnameinfo` is declared without an implementation found, so `find_name` stays NULL at first; `recvmsg` returns a message's real size; `ping_sock.c` has a ping; 10 sockets by default (`LWIP_MAX_SOCKETS`). On Linux: ping works without root (`SOCK_DGRAM` with `IPPROTO_ICMP`, tried), a server's port needs `SO_REUSEADDR`, sending to the whole local network `SO_BROADCAST`.
 
 ## `wifi.h`
 

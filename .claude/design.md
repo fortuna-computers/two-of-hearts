@@ -320,19 +320,22 @@ The driver includes TCP/IP, because platforms may use different software for it 
 
 | Call | What it does |
 |---|---|
-| Look up a name | The addresses of a name, or the name of an address |
+| Look up a name | The addresses of a name, or (optional) the name of an address |
+| Ping | Sends one and says how long the answer took |
 | Connect (TCP) | Starts a connection to an address and port |
 | Serve (TCP) | Takes a port; the driver announces each visitor |
 | Open (UDP) | Sends and receives messages, each with its address |
 | Send / receive | As much as fits or is there now; also says when the other side ended |
 | End sending | "I have nothing more to send", but still receives |
 | Close | Ends the connection |
-| Connection options | Such as `keepalive` |
+| Connection options | `keepalive`, `no_delay` |
+| Local address | This side's address and port |
 | Interfaces | Wi-Fi and Ethernet: connected or not, addresses, automatic (DHCP) or fixed address |
 
 - No call waits: each returns at once, and the driver says when a name was found, a connection opened, data arrived or there is room to send. Waiting and time limits are common code, so a program can give up at any moment.
 - Wi-Fi and Ethernet are one network to the programs; with both connected, Ethernet is used.
 - Encryption (HTTPS) is a library in the programs.
+- Open: how programs reach ping, perhaps `/net/ping/example.com`. For when the network module is designed.
 - lwIP on the Nano and Linux on the emulator both have socket calls, so both drivers can share most of their source. To check: where the two differ (options, error numbers).
 
 #### Wi-Fi control and Bluetooth control

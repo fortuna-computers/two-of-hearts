@@ -10,4 +10,4 @@ Provisional choices made in code or tests, waiting for a decision. Design questi
 - **How many thread priorities does the kernel need?** (6.1a.) Provisional: three, low, normal and high, in `kernel/platform.h`. They do nothing on the PC, so the answer comes with the Nano (5.1) and with `priority` in `/proc/<number>/settings`.
 - **Media keys.** (5.2b.) Volume and similar keys are on another HID page than the ordinary ones. Provisional: `kernel/devices/keyboard.h` has only the keyboard page. Settled with 2.4c, when the Rii's keys are seen.
 - **The screen's crash call.** (5.2b.) Provisional: kshell gives the driver the memory for the GUI's mode, or none to keep the present framebuffer (`crash_screen_set_mode` in `kernel/devices/screen.h`). Settled when kshell is planned.
-- **IPv6.** (5.2c.) Provisional: `NetAddress` has room for it, but nothing has to support it.
+- **IPv6.** (5.2c.) Provisional: `NetworkAddress` has room for it, but nothing has to support it.
