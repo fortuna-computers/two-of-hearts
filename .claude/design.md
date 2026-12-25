@@ -228,10 +228,10 @@ The driver knows only a full-screen picture; windows, fonts and the mouse pointe
 
 | Call | What it does |
 |---|---|
-| List the modes | The sizes the hardware can produce, and for each whether the monitor accepts it, or that the monitor didn't say. On the Nano the driver asks the monitor (EDID) |
-| Set the mode | Size, and one picture (GUI) or two (full-screen games). The framebuffer grows or shrinks to fit, and may move: returns the address of the first pixel, the bytes per line and, with two pictures, where the second starts. One byte per pixel: (x, y) is at `address + y * bytes_per_line + x` |
+| List the modes | The sizes the hardware can produce, with how many colors (256 on the Nano), and for each whether the monitor accepts it, or that the monitor didn't say. On the Nano the driver asks the monitor (EDID) |
+| Set the mode | Size, colors, and one picture (GUI) or two (full-screen games). The framebuffer grows or shrinks to fit, and may move: returns the address of the first pixel, the bytes per line and, with two pictures, where the second starts. One byte per pixel: (x, y) is at `address + y * bytes_per_line + x` |
 | Show the other picture | With two: from the next frame on, so the picture never changes halfway |
-| Set the palette | Some or all of the 256 colors, at the next frame |
+| Set the palette | Some or all of the mode's colors (at most 256), at the next frame |
 | Crash call | Takes the framebuffer over for kshell, after a kernel crash; "not available" if the board can't |
 | Palette for a rectangle | Optional. For a game in a window; only one at a time |
 | Copy a rectangle | Optional. From any memory to a framebuffer; says when it is done |

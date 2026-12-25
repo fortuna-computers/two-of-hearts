@@ -17,26 +17,73 @@ What each call does and why: `design.md` "Screen", "Keyboard and mouse", "Disk",
 
 ## `screen.h`
 
+Approved by Andre call by call; the comments go in the header as they are. These are the inline functions; in `ScreenDriver` the fields have the same names without `screen_` (`set_mode`), except the crash call.
+
 ```c
 typedef enum { MONITOR_UNKNOWN, MONITOR_ACCEPTS, MONITOR_REFUSES } MonitorAnswer;
-typedef struct { uint16_t width, height; MonitorAnswer monitor; } ScreenMode;
+typedef struct {
+    uint16_t width, height;
+    uint16_t colors;          /* size of the palette, at most 256 */
+    MonitorAnswer monitor;
+} ScreenMode;
+/* One byte per pixel, a palette number: (x, y) is at pixels + y * bytes_per_line + x. */
 typedef struct { uint8_t *pixels; uint8_t *second; /* NULL with one picture */ uint32_t bytes_per_line; } Framebuffer;
 typedef struct { uint8_t red, green, blue; } Color;
 typedef struct { uint16_t x, y, width, height; } Rectangle;
+
+/* ---- Calls: from the module to the driver ---- */
+
+/* Lists the modes the hardware can produce, and for each whether the monitor accepts it.
+   Fills at most `size` entries; `count` gets how many exist, even if they didn't all fit. */
+Error screen_modes(Device *, ScreenMode *list, unsigned size, unsigned *count);
+
+/* Changes the mode, with 1 picture or 2 (to draw on one while the other is shown).
+   `out` gets the framebuffer's new address: the old one is no longer valid.
+   Ends a running copy or fill first. On an error, the old mode stays. */
+Error screen_set_mode(Device *, uint16_t width, uint16_t height, uint16_t colors,
+                      unsigned pictures, Framebuffer *out);
+
+/* With 2 pictures: shows picture 0 or 1 from the next frame on. */
+Error screen_show_picture(Device *, unsigned picture);
+
+/* Changes `count` colors of the palette, starting at `first`, at the next frame.
+   The driver rounds them to what the hardware has. ERROR_BAD_REQUEST beyond the mode's colors. */
+Error screen_set_palette(Device *, unsigned first, unsigned count, const Color *colors);
+
+/* Optional. Gives one rectangle of the screen its own palette, for a game in a window:
+   as many colors as the mode has. Only one rectangle at a time; NULL ends it. */
+Error screen_set_rectangle_palette(Device *, const Rectangle *, const Color *colors);
+
+/* Optional. Starts copying pixels from any memory to a rectangle of a picture, and returns
+   at once. `from` must stay untouched until screen_drawn. Pixels beside the rectangle are
+   never disturbed, even if the CPU is drawing there. ERROR_BAD_REQUEST if a copy or fill is
+   running, or if the rectangle goes outside the picture. */
+Error screen_copy(Device *, const uint8_t *from, uint32_t from_bytes_per_line,
+                  unsigned picture, const Rectangle *to);
+
+/* Optional. The same, but fills the rectangle with one color. */
+Error screen_fill(Device *, unsigned picture, const Rectangle *, uint8_t color);
+
+/* ---- Events: from the driver to the module, possibly in an interrupt ---- */
+
+/* A new frame is starting. It already uses every screen_show_picture and screen_set_palette
+   that returned before this, so the picture no longer shown can be drawn on. */
+void screen_frame(Device *);
+
+/* The copy or fill has ended. Comes exactly once for each one accepted, unless the device
+   goes away. */
+void screen_drawn(Device *);
+
+/* ---- Crash call: a field of ScreenDriver, for kshell ---- */
+
+/* Optional. After a kernel crash: starts the video again from zero in this mode, without
+   interrupts, locks or memory allocation. The framebuffer goes in `memory`, or stays where
+   it is if `memory` is NULL (ERROR_NO_MEMORY if it is too small for the mode). */
+Error (*crash_screen_set_mode)(uint16_t width, uint16_t height, uint16_t colors,
+                               void *memory, size_t size, Framebuffer *out);
 ```
 
-| Driver | |
-|---|---|
-| `modes(d, ScreenMode *list, unsigned size, unsigned *count)` | `count` is how many exist, also when they don't fit |
-| `set_mode(d, width, height, unsigned pictures, Framebuffer *out)` | 1 or 2 pictures. On an error the old mode stays |
-| `show(d, unsigned picture)` | 0 or 1 |
-| `set_palette(d, unsigned first, unsigned count, const Color *)` | |
-| `set_rectangle_palette(d, const Rectangle *, const Color *)` | Optional; 256 colors; a NULL rectangle ends it |
-| `copy(d, const uint8_t *from, uint32_t from_bytes_per_line, unsigned picture, const Rectangle *to)` | Optional; one copy or fill at a time |
-| `fill(d, unsigned picture, const Rectangle *, uint8_t color)` | Optional |
-| `crash_take(width, height, void *memory, size_t size, Framebuffer *out)` | Optional. NULL memory: the present framebuffer, or `ERROR_NO_MEMORY` if it is too small |
-
-Events: `frame(d)` (i), `drawn(d)` (i): the copy or fill ended.
+On the Nano (for 5.x, not tested): the copying hardware bypasses the cache, whose lines have 64 bytes, so the driver has to do a rectangle's edges another way, such as with the CPU.
 
 ## `keyboard.h`, `mouse.h`
 
@@ -56,7 +103,7 @@ typedef struct { uint32_t sector_size; uint64_t sectors; bool read_only;
 | `describe(d, DiskInfo *)` | |
 | `read(d, uint64_t sector, uint32_t count, void *)`, `write(d, sector, count, const void *)` | Any memory address: a driver that needs alignment copies. Beyond the end: `ERROR_BAD_REQUEST` |
 | `flush(d)` | |
-| `crash_read(sector, count, void *)`, `crash_write(sector, count, const void *)` | Optional |
+| `crash_disk_read(sector, count, void *)`, `crash_disk_write(sector, count, const void *)` | Optional |
 
 No events of its own.
 
@@ -68,7 +115,7 @@ typedef struct { uint32_t speed; uint8_t data_bits; Parity parity; uint8_t stop_
 typedef struct { uint32_t min_speed, max_speed; bool fixed; /* can't be changed */ } SerialInfo;
 ```
 
-- Driver: `describe(d, SerialInfo *, SerialSettings *now)`, `set(d, const SerialSettings *)`, `send(d, const void *, size_t)` (one piece at a time; the memory stays untouched until `sent`), `crash_send(const void *, size_t)`, `crash_receive(void *, size_t size, size_t *got)` (never waits; 0 bytes is OK).
+- Driver: `describe(d, SerialInfo *, SerialSettings *now)`, `set(d, const SerialSettings *)`, `send(d, const void *, size_t)` (one piece at a time; the memory stays untouched until `sent`), `crash_serial_send(const void *, size_t)`, `crash_serial_receive(void *, size_t size, size_t *got)` (never waits; 0 bytes is OK).
 - Events, all (i): `received(d, const void *, size_t)`, `sent(d)`, `lost(d, unsigned bytes)` (lost in the hardware; the module counts its own).
 
 ## Steps
