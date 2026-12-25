@@ -60,7 +60,7 @@ For kernel modules:
 | `Driver *driver_next(Driver *previous)` | Goes through the list; NULL gives the first |
 | `void driver_status(Driver *, DriverStatus *)` | State (stopped, starting, working, restarting, failed), the error, and the driver below that caused it |
 | `Error driver_begin(Driver *)`, `void driver_end(Driver *)` | Around every call that has no device. `ERROR_GONE` if it isn't working; never waits |
-| `Error device_begin(Device *)`, `void device_end(Device *)` | The same, around every call to a device |
+| `Error device_begin(Device *)`, `void device_end(Device *)` | The same, around every call to a device. Works from the moment the device is announced, even while its driver's `start` still runs, so that `added` can use it |
 | `Recovery recovery_begin(Driver *)` | Before the first try of a request |
 | `bool driver_recover(Recovery *)` | After `ERROR_NO_ANSWER`: takes the next step and waits for it. True: try again. False: the driver is marked as failed |
 | `bool driver_wait(Recovery *)` | After `ERROR_GONE`: true if a restart was the reason and the driver works again; false at once if not |
@@ -109,11 +109,12 @@ A request that can't be repeated (serial, sound) calls `driver_recover` once and
 - **`driver_ask_restart`** sets an atomic flag in the driver and wakes the thread. It goes through the same steps; asking again within 60 s of the last restart it asked for means failed, so a chip that keeps resetting doesn't loop for ever.
 - **`device_remove`** never waits: it takes the device out of the list, calls `removed`, and frees the memory when no call uses it any more (perhaps in `device_end`). This matters because the disk's `check` calls it from inside a call.
 - `device_add` on a driver that is stopped or failed logs an error and returns NULL.
-- `driver_recover`, `driver_wait`, `driver_restart` in the thread "drivers" would wait for itself: kernel crash. From `added` and `removed` they are forbidden in any thread (a driver's thread would wait for its own stop); only the first case is detected.
+- `driver_recover`, `driver_wait`, `driver_restart` in the thread "drivers" would wait for itself: kernel crash. From `added` and `removed` they are forbidden in any thread (a driver's thread would wait for its own stop); only the first case is detected. A call in `added` that gets `ERROR_NO_ANSWER`: the module logs it and calls `driver_ask_restart`.
 - **Log**, part `drivers`: `sd: started (12 ms)`, `sd: added SanDisk SC32G`, `sd: removed SanDisk SC32G`, `sd: ERROR: not answering, restarting`, `wifi: ERROR: failed: c6 failed`. No line for each request.
 
 ### What a driver must do (goes in `doc/`)
 
+- `device_add` only when the device is ready for calls: the module may use it at once, inside `added`.
 - `start` announces what is already connected before it returns. If it fails, it leaves everything as before.
 - `stop` always works, and after it returns nothing more comes from the driver.
 - Every call ends within a known time.
@@ -137,6 +138,7 @@ A request that can't be repeated (serial, sound) calls `driver_recover` once and
 - Start in order, stop backwards; stop twice; stop before start; an empty list.
 - One fails at start: the rest work; those that use it fail with the reason below; `driver_status` says both.
 - Fixed device: `added` comes before `drivers_start` returns. No module for a type: nothing breaks.
+- `added` calls the driver while `start` still runs: it works. The same call with no answer, then `driver_ask_restart`: the driver restarts after `start` ends.
 - Two devices of one type, one removed: the other goes on. A name that is too long.
 - Removal while a call runs in another thread: `removed` comes at once and the memory is still valid until `device_end`.
 - `device_remove` from inside a call to the same driver.
