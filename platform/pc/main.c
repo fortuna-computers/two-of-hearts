@@ -13,27 +13,36 @@
 static void print_usage(FILE *file)
 {
     fprintf(file,
-            "Usage: emulator [--dir PATH]\n"
+            "Usage: emulator [--dir PATH] [--window]\n"
             "Runs Two of Hearts on this PC. Ctrl-C stops it.\n"
             "  --dir PATH  the emulator's folder (~/.two-of-hearts)\n"
+            "  --window    opens a window, with keyboard and mouse\n"
             "  --help      shows this text\n");
 }
 
-/* Returns the folder, or NULL for the default one. */
-static const char *read_options(int argc, char **argv)
+typedef struct {
+    const char *folder; /* NULL for the default one */
+    bool window;
+} Options;
+
+static Options read_options(int argc, char **argv)
 {
     static const struct option options[] = {
         { "dir", required_argument, NULL, 'd' },
+        { "window", no_argument, NULL, 'w' },
         { "help", no_argument, NULL, 'h' },
         { NULL, 0, NULL, 0 },
     };
-    const char *folder = NULL;
+    Options chosen = { 0 };
     int option;
 
     while ((option = getopt_long(argc, argv, "", options, NULL)) != -1) {
         switch (option) {
         case 'd':
-            folder = optarg;
+            chosen.folder = optarg;
+            break;
+        case 'w':
+            chosen.window = true;
             break;
         case 'h':
             print_usage(stdout);
@@ -48,7 +57,7 @@ static const char *read_options(int argc, char **argv)
         print_usage(stderr);
         exit(2);
     }
-    return folder;
+    return chosen;
 }
 
 static void run_kernel(void *arg)
@@ -80,19 +89,28 @@ int main(int argc, char **argv)
     pthread_sigmask(SIG_BLOCK, &signals, NULL);
 
     /* Then the lock file has our number, and another process may signal it. */
-    folder_open(read_options(argc, argv));
+    Options chosen = read_options(argc, argv);
+    folder_open(chosen.folder);
+    if (chosen.window)
+        window_open(&signals);
 
     fault_init();
     log_init();
     drivers_init();
     screen_init();
+    input_init();
     log_info("platform", "PC, %d MB, folder %s", MEMORY_MB, folder_path());
 
     if (!thread_create("kernel", run_kernel, NULL, 0, PRIORITY_NORMAL))
         kernel_crash("cannot create the kernel's thread");
 
-    while (sigwait(&signals, &signal_number) == 0 && signal_number == SIGUSR1)
-        screenshot_save();
+    if (chosen.window) {
+        window_run();
+        window_close();
+    } else {
+        while (sigwait(&signals, &signal_number) == 0 && signal_number == SIGUSR1)
+            screenshot_save();
+    }
 
     /* From here on, a second Ctrl-C ends the program at once. */
     signal(SIGINT, SIG_DFL);

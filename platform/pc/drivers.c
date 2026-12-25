@@ -4,5 +4,7 @@
 
 Driver *const platform_drivers[] = {
     &screen_driver.common,
+    &keyboard_driver.common,
+    &mouse_driver.common,
     NULL,
 };

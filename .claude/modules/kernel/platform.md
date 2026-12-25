@@ -6,7 +6,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 
 | File | What it has |
 |---|---|
-| `Makefile` | The emulator, `make run`, `make screenshot`, `make test`, `make test-threads`; the board: `make nano`, `nano-flash`, `nano-log`, `nano-test` |
+| `Makefile` | The emulator, `make run` (`WINDOW=1`), `make screenshot`, `make test`, `make test-threads`; the board: `make nano`, `nano-flash`, `nano-log`, `nano-test` |
 | `kernel/platform.h` | The interface |
 | `kernel/kernel.h` | What the platform calls: `kernel_main`, `kernel_stop`, `kernel_crash`; and `kernel_restart` |
 | `kernel/main.c`, `stop.c`, `crash.c` | Those functions |
@@ -18,6 +18,8 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/pc/folder.c` | The emulator's folder and its lock |
 | `platform/pc/screen.c` | The screen driver, and `screen_snapshot`: what a monitor would show |
 | `platform/pc/screenshot.c`, `scripts/screenshot.sh` | Saves it as PNG when SIGUSR1 comes; `make screenshot` |
+| `platform/pc/input.c` | The keyboard and mouse drivers, moved by the `input_` calls of `pc.h` |
+| `platform/pc/window.c`, `window-none.c` | The SDL3 window; what replaces it in a build without SDL3 |
 | `platform/pc/fault.c` | Memory faults become kernel crashes |
 | `platform/nano/platform_types.h`, `nano.h` | The Nano's locks; what its files share |
 | `platform/nano/thread.c`, `lock.c`, `memory.c`, `system.c` | The calls of the interface, on FreeRTOS and IDF |
@@ -34,7 +36,9 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `test/pc/emulator.sh`, `restart.c` | The emulator as a program: start, stop, folder, options, restart |
 | `test/pc/screen.c` | The screen driver, through its header |
 | `test/pc/screenshot.sh`, `picture.c` | Screenshots of a test picture, compared with the same picture calculated in Python |
-| `test/pc/crashes.sh`, `misuse.c`, `crash.c` | What must end in a kernel crash |
+| `test/pc/input.c`, `input-events.h` | The keyboard and mouse drivers; a module that writes down their events |
+| `test/pc/window.sh`, `window.c` | The window on SDL's dummy display, with events put in its queue |
+| `test/pc/crashes.sh`, `misuse.c`, `crash.c` | What must end in a kernel crash, also with the window |
 | `test/pc/end.c` | How a test ends on the PC |
 
 ## Decisions

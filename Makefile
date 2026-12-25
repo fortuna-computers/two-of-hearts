@@ -11,16 +11,26 @@ LDFLAGS := -pthread -rdynamic $(SANITIZE)
 # Only the PC's own code may use Linux.
 $(BUILD)/platform/pc/%.o $(BUILD)/test/pc/%.o: CFLAGS += -D_GNU_SOURCE
 
+# The window needs SDL3. Without it (or with make SDL3=, in another BUILD) all the rest works.
+SDL3 := $(shell pkg-config --exists sdl3 2>/dev/null && echo sdl3)
+ifneq ($(SDL3),)
+SDL3_CFLAGS := $(shell pkg-config --cflags $(SDL3))
+SDL3_LIBS   := $(shell pkg-config --libs $(SDL3))
+endif
+NOT_BUILT := platform/pc/$(if $(SDL3),window-none.c,window.c)
+$(BUILD)/platform/pc/window.o $(BUILD)/test/pc/window.o: CFLAGS += $(SDL3_CFLAGS)
+
 object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
-KERNEL   := $(call object,$(wildcard kernel/*.c platform/pc/*.c))
+KERNEL   := $(call object,$(filter-out $(NOT_BUILT),$(wildcard kernel/*.c platform/pc/*.c)))
 TESTS    := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
               $(filter-out test/kernel/log.c,$(wildcard test/kernel/*.c)) \
-              test/pc/screen.c)
+              test/pc/screen.c test/pc/input.c)
 # Run by the scripts in test/pc, each with its own checks.
 SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
-              test/pc/crash.c test/pc/restart.c test/pc/picture.c)
-SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh
+              test/pc/crash.c test/pc/restart.c test/pc/picture.c \
+              $(if $(SDL3),test/pc/window.c))
+SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/window.sh
 TEST_OBJECTS := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL)) $(BUILD)/test/pc/end.o
 
 # Changes only when the version does, so that main.c isn't compiled every time.
@@ -33,7 +43,7 @@ VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
 all: $(BUILD)/emulator
 
 $(BUILD)/emulator: $(KERNEL)
-	$(CC) $(LDFLAGS) -o $@ $^
+	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
 
 $(BUILD)/kernel/main.o: $(BUILD)/version.h
 
@@ -41,9 +51,9 @@ $(BUILD)/version.h $(NANO)/version.h: FORCE
 	@mkdir -p $(@D)
 	@echo '#define VERSION "$(VERSION)"' | cmp -s - $@ || echo '#define VERSION "$(VERSION)"' > $@
 
-# make run DIR=<path> uses another folder than ~/.two-of-hearts.
+# make run DIR=<path> uses another folder than ~/.two-of-hearts; WINDOW=1 opens the window.
 run: all
-	@$(BUILD)/emulator $(if $(DIR),--dir '$(DIR)')
+	@$(BUILD)/emulator $(if $(DIR),--dir '$(DIR)') $(if $(WINDOW),--window)
 
 # make screenshot, with the same DIR, saves what a running emulator shows.
 screenshot:
@@ -51,7 +61,7 @@ screenshot:
 
 # Each test is a program with its own kernel_main.
 $(TESTS) $(SCRIPTED): %: %.o $(TEST_OBJECTS)
-	$(CC) $(LDFLAGS) -o $@ $^
+	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
 
 $(BUILD)/%.o: %.c Makefile
 	@mkdir -p $(@D)

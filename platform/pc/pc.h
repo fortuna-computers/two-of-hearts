@@ -2,10 +2,13 @@
 #ifndef PC_H
 #define PC_H
 
+#include <signal.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
+#include "devices/keyboard.h"
+#include "devices/mouse.h"
 #include "devices/screen.h"
 
 /* As much as the Nano has, so that running out can be tested. */
@@ -29,8 +32,14 @@ void fault_init(void);
 #define FAULT_STACK_SIZE (64 * 1024)
 void fault_stack_set(void *stack);
 
+/* After a kernel crash: stops every thread of thread_create but the one that calls, wherever it
+ * is. Its locks stay taken. No locks and no memory allocation. */
+void threads_freeze(void);
+
 /* The drivers, for the list in drivers.c. */
 extern ScreenDriver screen_driver;
+extern KeyboardDriver keyboard_driver;
+extern MouseDriver mouse_driver;
 
 /* Before anything else of the screen. */
 void screen_init(void);
@@ -43,8 +52,46 @@ typedef struct {
 } Snapshot;
 bool screen_snapshot(Snapshot *out);
 
+/* The same for the screen that crash_screen_set_mode started, without locks. False before it. */
+bool screen_crash_snapshot(Snapshot *out);
+
 /* Saves screenshot.png in the emulator's folder, or screenshot.error, with the reason.
  * Each one replaces both. */
 void screenshot_save(void);
+
+/* ---- The keyboard and the mouse (input.c). What happens while their driver is stopped is
+ * lost, and so is a change that changes nothing, such as releasing a key that isn't held. ---- */
+
+/* Before anything else of them. */
+void input_init(void);
+
+/* key is USB's number for it; others are ignored. */
+void input_key(unsigned key, bool pressed);
+void input_mouse_button(unsigned button, bool pressed); /* 1 left, 2 right, 3 middle */
+void input_mouse_move(int x, int y);
+void input_mouse_wheel(int steps);
+void input_release_all(void);
+
+/* The keyboard's lights that are on. */
+unsigned input_lights(void);
+
+/* ---- The window (window.c, or window-none.c without SDL3) ---- */
+
+/* The first thread calls these three. window_open ends the program with a message if it can't.
+ * signals: those that main.c blocked; window_run answers them. It returns when the window is
+ * closed or a signal asks to stop. */
+void window_open(const sigset_t *signals);
+void window_run(void);
+void window_close(void);
+
+/* The environment variable that tells a restarted emulator where its window was, and its text
+ * now, with the name. False without a window. */
+#define WINDOW_PLACE "TWO_OF_HEARTS_WINDOW"
+bool window_place(char *text, size_t size);
+
+/* After a kernel crash. The first one freezes the threads, and leaves the last picture on the
+ * window; the second waits until it is closed. Both do nothing without a window. */
+void window_crashed(void);
+void window_wait_closed(void);
 
 #endif

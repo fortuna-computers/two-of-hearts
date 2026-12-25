@@ -64,10 +64,30 @@ void console_write(const char *text, size_t size)
     }
 }
 
+/* The environment, plus where the window is. */
+static char **restart_environment(void)
+{
+    static char place[96];
+    size_t count = 0;
+
+    if (!window_place(place, sizeof place))
+        return environ;
+    while (environ[count])
+        count++;
+    /* A copy: setenv isn't safe while other threads run. */
+    char **copy = malloc((count + 2) * sizeof *copy);
+    if (!copy)
+        return environ;
+    memcpy(copy, environ, count * sizeof *copy);
+    copy[count] = place;
+    copy[count + 1] = NULL;
+    return copy;
+}
+
 /* Runs the whole program again. Open files must be O_CLOEXEC, or they stay open in it. */
 _Noreturn void platform_restart(void)
 {
-    execv("/proc/self/exe", arguments);
+    execve("/proc/self/exe", arguments, restart_environment());
     kernel_crash("cannot restart: %s", strerror(errno));
 }
 
@@ -94,7 +114,10 @@ _Noreturn void platform_halt(void)
 {
     static atomic_flag printed = ATOMIC_FLAG_INIT;
 
-    if (!atomic_flag_test_and_set(&printed)) /* printing may itself crash */
+    if (!atomic_flag_test_and_set(&printed)) { /* printing may itself crash */
         print_functions();
+        window_crashed();
+        window_wait_closed();
+    }
     abort(); /* ends with an error, and gdb stops here */
 }

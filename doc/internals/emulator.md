@@ -2,14 +2,15 @@
 
 The kernel running on a Linux PC as an ordinary program. It is the same `kernel/` as on
 the board, over the PC's version of the [platform interface](platform.md), in
-`platform/pc/`. So far it has a [screen](#screen), but
-nothing that draws on it, and no other devices or programs.
+`platform/pc/`. So far it has a [screen](#screen), a keyboard and a mouse, but nothing that
+uses them, and no other devices or programs.
 
 ## Starting and stopping
 
 ```sh
 make run               # builds and starts it
 make run DIR=/tmp/two  # with another folder
+make run WINDOW=1      # with a window
 ```
 
 The [log](kernel-log.md) goes to the terminal:
@@ -19,8 +20,14 @@ The [log](kernel-log.md) goes to the terminal:
 0.000 kernel: Two of Hearts 62afaea
 0.000 drivers: screen: added PC screen
 0.000 drivers: screen: started (0 ms)
+0.000 drivers: keyboard: added PC keyboard
+0.000 drivers: keyboard: started (0 ms)
+0.000 drivers: mouse: added PC mouse
+0.000 drivers: mouse: started (0 ms)
 0.000 kernel: started
-^C1.426 drivers: screen: removed PC screen
+^C1.426 drivers: mouse: removed PC mouse
+1.426 drivers: keyboard: removed PC keyboard
+1.426 drivers: screen: removed PC screen
 1.426 kernel: stopped
 ```
 
@@ -34,9 +41,11 @@ A restart runs the same program again from zero, with the same options and proce
 The program is `build/pc/emulator`.
 
 - `--dir PATH`: the emulator's folder.
+- `--window`: opens the [window](#window).
 - `--help`: shows the options.
 
-A wrong option ends it with status 2; a folder it can't use, with status 1.
+A wrong option ends it with status 2; a folder it can't use, with status 1. So does
+a window that can't open.
 
 ## The folder
 
@@ -50,7 +59,7 @@ ends with the program, also after `kill -9`; the file stays, and does no harm.
 ## Screen
 
 The emulated screen is only memory, driven through `screen.h` as any other (see
-[Drivers](drivers.md)). It has every call of that header except the crash call.
+[Drivers](drivers.md)). It has every call of that header.
 
 - Modes: 960x540, 800x600 and 848x480, with 256 colors and one or two pictures. The
   monitor accepts them all.
@@ -60,6 +69,32 @@ The emulated screen is only memory, driven through `screen.h` as any other (see
 - The framebuffer counts towards the 32 MB. A mode change moves it, and first fills the
   old one with 0xa5, so that code still reading the old address shows.
 - Copies and fills run at full speed.
+- `crash_screen_set_mode` keeps the palette.
+
+## Window
+
+`make run WINDOW=1`, or `--window`, shows the screen in a window and connects the PC's
+keyboard and mouse. Everything else is the same without it: the keyboard and the mouse
+also exist then, but nobody moves them.
+
+It needs SDL3 when the emulator is built. Without it, all the rest works, and `--window`
+ends with status 2 and says so. `make SDL3= BUILD=build/pc-no-sdl` builds without it on
+purpose.
+
+- It opens at twice the screen's size if that fits. Resizing it keeps the proportions,
+  with black borders. Before the first mode it is black.
+- **Keyboard**: the keys go to the emulator while the window has the focus. Losing it
+  releases the keys and buttons that are held.
+- **Mouse**: a click in the window captures it, and isn't sent. Ctrl+Alt+G or losing the
+  focus releases it. Until it is captured nothing is sent.
+- Ctrl+Shift+F11 takes a [screenshot](#screenshots). This key and the G of Ctrl+Alt+G
+  don't reach the emulator.
+- The keyboard's lights that are on show in the title: `[Num]`, `[Caps]`, `[Scroll]`.
+- Closing it stops the emulator, as Ctrl-C does.
+- A restart closes it and opens it again at the same place and size. Under Wayland, only
+  the size.
+- After a kernel crash the last picture stays, with the kernel's threads stopped, until
+  the window is closed or Ctrl-C. The status is 134, as without the window.
 
 ## Screenshots
 
@@ -118,5 +153,5 @@ make test-threads  # under ThreadSanitizer, without the crashes
 
 Each test is a program with its own `kernel_main`, or a script that runs such programs.
 They run all at once, each with an empty home folder, so they never touch
-`~/.two-of-hearts`. A test passes if it prints `RESULT: ok` and ends with status 0 within
+`~/.two-of-hearts`. The window's tests use an SDL display that nobody sees. A test passes if it prints `RESULT: ok` and ends with status 0 within
 30 seconds.

@@ -1,8 +1,14 @@
+#include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <pthread.h>
+#include <signal.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/syscall.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "kernel.h"
 #include "pc.h"
@@ -23,6 +29,46 @@ struct Thread {
 
 static _Thread_local Thread *self;
 
+/* ---- After a kernel crash ---- */
+
+#define FREEZE_SIGNAL SIGUSR2
+
+static atomic_bool frozen;
+
+/* The threads of Linux's libraries, such as those that draw the window, go on. */
+static void on_freeze(int number)
+{
+    (void)number;
+    while (self)
+        pause();
+}
+
+void threads_freeze(void)
+{
+    static _Alignas(struct dirent64) char entries[32768]; /* not on the stack: it may be what ran out */
+    struct sigaction action = { .sa_handler = on_freeze, .sa_flags = SA_RESTART };
+    pid_t process = getpid(), this_thread = gettid();
+    long size;
+
+    if (atomic_exchange(&frozen, true))
+        return;
+    sigaction(FREEZE_SIGNAL, &action, NULL);
+    /* Not opendir: it allocates memory. */
+    int fd = open("/proc/self/task", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    while (fd >= 0 && (size = syscall(SYS_getdents64, fd, entries, sizeof entries)) > 0)
+        for (long i = 0; i < size;) {
+            const struct dirent64 *entry = (const struct dirent64 *)&entries[i];
+            pid_t thread = atoi(entry->d_name); /* 0 for "." and ".." */
+
+            if (thread != 0 && thread != this_thread)
+                tgkill(process, thread, FREEZE_SIGNAL);
+            i += entry->d_reclen;
+        }
+    close(fd);
+}
+
+/* ---- The calls ---- */
+
 static void thread_free(Thread *t)
 {
     pthread_cond_destroy(&t->wake);
@@ -33,6 +79,8 @@ static void thread_free(Thread *t)
 static void *start(void *arg)
 {
     self = arg;
+    if (atomic_load(&frozen)) /* the signal may have come before self was known */
+        on_freeze(0);
     fault_stack_set(self->fault_stack);
     pthread_setname_np(pthread_self(), self->name);
     self->run(self->arg);

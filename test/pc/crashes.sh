@@ -38,5 +38,36 @@ expect_crash crash overflow      'memory fault at 0x'   use_all_stack
 expect_crash crash inside-log    'memory fault at 0x10' log_info
 expect_crash crash two-at-once   'reason of thread'     crash_together
 
+# expect_window_crash CASE TEXT [SIGNAL]: the same with the window. It stays open, with the kernel's
+# threads stopped, until it is closed (the program does it), or until SIGNAL.
+expect_window_crash() {
+    local output status
+    output=$(
+        SDL_VIDEO_DRIVER=dummy TEST_CASE=$1 TEST_NO_CLOSE=${3-} \
+            timeout -k 1 10 "$BUILD/test/pc/window" --window 2>&1 &
+        if [ -n "${3-}" ]; then
+            sleep 1.5
+            pkill -"$3" -P $!
+        fi
+        wait $!
+    )
+    status=$?
+    if [ $status -ne 134 ] || [[ $output != *"CRASH: $2"*'called from:'* ]] ||
+        [[ -z ${3-} && $output != *'threads stopped'* ]]; then
+        echo "window $1 ${3-}: failed: status $status, expected 134:"
+        echo "$output"
+        failed=1
+    fi
+}
+
+if [ -e "$BUILD/test/pc/window" ]; then
+    expect_window_crash crash           'in a thread'
+    expect_window_crash crash           'in a thread' TERM
+    expect_window_crash crash-in-event  'inside an event' TERM
+    expect_window_crash crash-in-event  'inside an event'
+    expect_window_crash crash-with-lock 'with a lock'
+    expect_window_crash crash-screen    'after the crash call'
+fi
+
 if [ $failed -eq 0 ]; then echo 'RESULT: ok'; else echo 'RESULT: failed'; fi
 exit $failed

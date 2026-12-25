@@ -288,6 +288,31 @@ static void test_restart(void)
     WAIT_FOR(atomic_load(&drawn) == before + 1);
 }
 
+/* Last: from then on the screen is the crash call's. */
+static void test_crash_call(void)
+{
+    static uint8_t memory[800 * 600];
+    ScreenDriver *s = &screen_driver;
+    Framebuffer f;
+
+    CHECK(s->crash_screen_set_mode(640, 480, 256, NULL, 0, &f) == ERROR_BAD_REQUEST);
+    CHECK(s->crash_screen_set_mode(960, 540, 256, NULL, 0, &f) == ERROR_NO_MEMORY); /* 800x600 */
+    CHECK(s->crash_screen_set_mode(800, 600, 256, memory, sizeof memory - 1, &f) ==
+          ERROR_NO_MEMORY);
+    CHECK(shown_red(0, 0) == -1);
+
+    /* In the old framebuffer, with the old palette. */
+    CHECK(s->crash_screen_set_mode(848, 480, 256, NULL, 0, &f) == OK);
+    f.pixels[0] = 0;
+    f.pixels[f.bytes_per_line + 1] = 5;
+    CHECK(shown_red(0, 0) == 0 && shown_red(1, 1) == 0x55);
+
+    CHECK(s->crash_screen_set_mode(800, 600, 256, memory, sizeof memory, &f) == OK);
+    CHECK(f.pixels == memory && !f.second && f.bytes_per_line == 800);
+    memory[800 * 600 - 1] = 5;
+    CHECK(shown_red(799, 599) == 0x55 && shown_red(0, 0) == 0);
+}
+
 void kernel_main(void)
 {
     lock_init(&module_lock);
@@ -299,10 +324,13 @@ void kernel_main(void)
     test_changes_at_a_frame();
     test_frame_rate();
     test_restart();
+    CHECK(screen_set_palette(get(), 5, 1, &(Color){ 0x55, 0, 0 }) == OK);
+    wait_for_frames(2);
     drivers_stop();
     CHECK(shown_red(0, 0) == -1);
     int before = atomic_load(&frames);
     thread_sleep(50);
     CHECK(atomic_load(&frames) == before);
+    test_crash_call();
     test_end();
 }

@@ -46,6 +46,11 @@ static Device *device;
 static Thread *thread; /* NULL when it isn't running */
 static Thread *stopper; /* waits for the thread to end, or NULL */
 
+/* The screen of after a kernel crash, which uses no lock. NULL before it. */
+static const ScreenMode *_Atomic crash_mode;
+static const uint8_t *crash_pixels;
+static Look crash_look;
+
 static size_t picture_size(const ScreenMode *m)
 {
     return (size_t)m->width * m->height;
@@ -249,37 +254,80 @@ static Error fill(Device *d, unsigned picture, const Rectangle *rectangle, uint8
     return start_job((Job){ .color = color, .picture = picture, .to = *rectangle });
 }
 
+/* ---- After a kernel crash. No locks: whoever holds one may never run again. ---- */
+
+static Error crash_set_mode(uint16_t width, uint16_t height, uint16_t colors, void *memory,
+                            size_t size, Framebuffer *out)
+{
+    const ScreenMode *wanted = find_mode(width, height, colors);
+
+    if (!wanted)
+        return ERROR_BAD_REQUEST;
+    if (!memory) {
+        memory = framebuffer.pixels;
+        size = mode ? picture_size(mode) * pictures : 0;
+    }
+    if (size < picture_size(wanted))
+        return ERROR_NO_MEMORY;
+
+    window_crashed(); /* before the change, so that only one thread is left */
+    atomic_store(&crash_mode, NULL);
+    crash_pixels = memory;
+    crash_look = (Look){ 0 };
+    memcpy(crash_look.palette, shown.palette, sizeof crash_look.palette);
+    atomic_store(&crash_mode, wanted);
+    *out = (Framebuffer){ .pixels = memory, .bytes_per_line = width };
+    return OK;
+}
+
 /* ---- For the emulator itself ---- */
 
 /* Not checked by ThreadSanitizer: like a monitor, it reads while programs may be drawing. */
 __attribute__((no_sanitize_thread))
-static void expand(uint8_t *rgb)
+static void expand(uint8_t *rgb, const ScreenMode *m, const uint8_t *p, const Look *look)
 {
-    const uint8_t *p = shown.picture == 0 ? framebuffer.pixels : framebuffer.second;
-    const Rectangle *r = &shown.rectangle;
+    const Rectangle *r = &look->rectangle;
 
-    for (unsigned y = 0; y < mode->height; y++)
-        for (unsigned x = 0; x < mode->width; x++) {
-            bool in_rectangle = shown.has_rectangle && x >= r->x && x < r->x + r->width &&
+    for (unsigned y = 0; y < m->height; y++)
+        for (unsigned x = 0; x < m->width; x++) {
+            bool in_rectangle = look->has_rectangle && x >= r->x && x < r->x + r->width &&
                                 y >= r->y && y < r->y + r->height;
-            const Color *c = &(in_rectangle ? shown.rectangle_palette : shown.palette)[*p++];
+            const Color *c = &(in_rectangle ? look->rectangle_palette : look->palette)[*p++];
             *rgb++ = c->red;
             *rgb++ = c->green;
             *rgb++ = c->blue;
         }
 }
 
+static bool take_snapshot(Snapshot *out, const ScreenMode *m, const uint8_t *picture,
+                          const Look *look)
+{
+    /* Linux's memory: this isn't part of the emulated computer. */
+    uint8_t *rgb = malloc(picture_size(m) * 3);
+
+    if (!rgb)
+        return false;
+    *out = (Snapshot){ .width = m->width, .height = m->height, .rgb = rgb };
+    expand(rgb, m, picture, look);
+    return true;
+}
+
+bool screen_crash_snapshot(Snapshot *out)
+{
+    const ScreenMode *m = atomic_load(&crash_mode);
+
+    return m && take_snapshot(out, m, crash_pixels, &crash_look);
+}
+
 bool screen_snapshot(Snapshot *out)
 {
+    if (atomic_load(&crash_mode))
+        return screen_crash_snapshot(out);
     lock(&screen_lock);
-    /* Linux's memory: this isn't part of the emulated computer. */
-    uint8_t *rgb = mode && thread ? malloc(picture_size(mode) * 3) : NULL;
-    if (rgb) {
-        *out = (Snapshot){ .width = mode->width, .height = mode->height, .rgb = rgb };
-        expand(rgb);
-    }
+    const uint8_t *picture = shown.picture == 0 ? framebuffer.pixels : framebuffer.second;
+    bool good = mode && thread && take_snapshot(out, mode, picture, &shown);
     unlock(&screen_lock);
-    return rgb != NULL;
+    return good;
 }
 
 void screen_init(void)
@@ -315,6 +363,7 @@ ScreenDriver screen_driver = {
     .set_rectangle_palette = set_rectangle_palette,
     .copy = copy,
     .fill = fill,
+    .crash_screen_set_mode = crash_set_mode,
 };
 
 static Error start(void)
