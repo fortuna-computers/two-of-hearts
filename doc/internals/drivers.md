@@ -105,8 +105,9 @@ still no answer           nothing below i2c: codec has failed
 - The same fault met by two threads makes one restart.
 - A driver that has failed is stopped and has no devices, as those that use it. It waits
   for [`driver_restart`](#driver_restart), or for a restart of the one below.
-- A driver whose hardware stopped by itself asks for a restart. If it asks again within 60
-  seconds of the last one, it has failed.
+- A driver whose hardware stopped by itself asks for a restart, which begins at step 0. If
+  it asks again within 60 seconds of the end of the last one, that one didn't help: it
+  takes the next step, and fails when there is none.
 
 The [log](kernel-log.md) tells it, with the part `drivers`:
 

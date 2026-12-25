@@ -10,7 +10,7 @@
 
 #define STACK 8192
 #define SLOW_CALL_MS 10000
-/* A driver that asks for a restart again this soon is taken as broken. */
+/* If a driver asks for a restart again this soon, the last one didn't help: the next step. */
 #define ASKED_AGAIN_US (60 * 1000000ull)
 
 Lock drivers_lock;
@@ -289,8 +289,8 @@ static void restart_by_hand(Driver *d)
         if (below->state.status.phase == DRIVER_FAILED)
             base = below;
     log_info("drivers", "%s: restarting by hand", base->name);
-    base->state.asked_before = false;
-    d->state.asked_before = false;
+    base->state.asked_step = 0;
+    d->state.asked_step = 0;
     restart_group(base);
     if (!atomic_load(&stopping))
         fail_unfinished();
@@ -324,14 +324,13 @@ static void handle_asked(Driver *d)
 {
     if (!works(d)) /* it is about its previous life */
         return;
-    if (d->state.asked_before && time_now_us() - d->state.asked_us < ASKED_AGAIN_US) {
+    if (d->state.asked_step > 0 && time_now_us() - d->state.asked_us < ASKED_AGAIN_US) {
         log_error("drivers", "%s: stopped by itself again too soon", d->name);
-        give_up(d);
-        return;
+    } else {
+        log_error("drivers", "%s: stopped by itself, restarting", d->name);
+        d->state.asked_step = 0;
     }
-    log_error("drivers", "%s: stopped by itself, restarting", d->name);
-    recover(d, 0);
-    d->state.asked_before = true;
+    d->state.asked_step = recover(d, d->state.asked_step);
     d->state.asked_us = time_now_us();
 }
 

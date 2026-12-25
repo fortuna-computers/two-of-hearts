@@ -78,7 +78,7 @@ typedef struct {
     unsigned calls;  /* in progress */
     Device *devices;
     atomic_bool asked; /* driver_ask_restart was called */
-    bool asked_before;
+    int asked_step;    /* the next step if it asks again soon; 0 if it never asked */
     uint64_t asked_us; /* when the last restart it asked for ended */
 } DriverState;
 

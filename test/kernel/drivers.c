@@ -443,6 +443,33 @@ static void test_restart_waits_for_call(void)
     EVENTS("codec.stop ~codec codec.start +codec");
 }
 
+/* Asking again soon goes one driver further down, and fails after the last. */
+static void test_ask_restart_again(void)
+{
+    unsigned before = starts(&rtc);
+
+    driver_ask_restart(&rtc.common);
+    WAIT_FOR(starts(&rtc) == before + 1 && has_status(&rtc, DRIVER_WORKING, OK, NULL));
+    EVENTS("rtc.stop ~rtc rtc.start +rtc");
+
+    driver_ask_restart(&rtc.common);
+    WAIT_FOR(starts(&rtc) == before + 2 && has_status(&codec, DRIVER_WORKING, OK, NULL));
+    EVENTS("codec.stop ~codec rtc.stop ~rtc bus.stop "
+           "bus.start rtc.start +rtc codec.start +codec");
+
+    driver_ask_restart(&rtc.common);
+    WAIT_FOR(has_status(&rtc, DRIVER_FAILED, ERROR_NO_ANSWER, NULL));
+    CHECK(driver_restart(&rtc.common) == OK);
+    CHECK(has_status(&bus, DRIVER_WORKING, OK, NULL));
+    EVENTS("rtc.stop -rtc rtc.start +rtc");
+
+    /* A restart by hand begins anew. */
+    driver_ask_restart(&rtc.common);
+    WAIT_FOR(starts(&rtc) == before + 4 && has_status(&rtc, DRIVER_WORKING, OK, NULL));
+    EVENTS("rtc.stop ~rtc rtc.start +rtc");
+}
+
+/* Nothing below the bus: the second time it fails. */
 static void test_ask_restart(void)
 {
     unsigned before = starts(&bus);
@@ -515,6 +542,7 @@ void kernel_main(void)
     test_one_restart_for_all();
     test_retry_answers();
     test_restart_waits_for_call();
+    test_ask_restart_again();
     test_ask_restart();
     test_stop_during_restart();
     test_end();
