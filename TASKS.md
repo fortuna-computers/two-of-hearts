@@ -39,9 +39,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 ### 4. Kshell and kshell terminal
 
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
-
 ### 5. Kernel drivers (ESP32-P4) and interfaces
 
 | Task | Planned | Effort | Model |
@@ -73,35 +70,14 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 ### 7. Kernel modules
 
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
-
 ### 8. POSIX layer
-
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
 
 ### 9. C compiler and SDK
 
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
-
 ### 10. Program libraries
-
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
 
 ### 11. Shell and terminal applications
 
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
-
 ### 12. Window manager
 
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
-
 ### 13. Graphical applications
-
-| Task | Planned | Effort | Model |
-|---|:-:|---|---|
