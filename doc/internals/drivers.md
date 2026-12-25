@@ -65,7 +65,7 @@ interrupt: the USB hardware has data
   usb_keyboard driver  finds which key changed
     keyboard_key_event(d, 4, true)         inline, kernel/devices/keyboard.h
       device_events(d)                     the struct the module registered
-        ->key_event(d, 4, true)            the module: puts it in a queue, wakes a thread
+        ->key_event(d, 4, true)            the module: queues it, wakes a thread
 interrupt ends
   the module's thread  turns key 4 into the letter "a"
 ```
@@ -131,8 +131,12 @@ Calls to drivers return an `Error`.
 | `ERROR_GONE` | The device or driver isn't there now | `driver_retry`: tries again if it was a restart |
 | `ERROR_NO_ANSWER` | The hardware doesn't answer | `driver_retry`: restarts the driver |
 | `ERROR_DISK_DAMAGED` | The disk can't read or write that sector | Gives it to the program |
+| `ERROR_NETWORK_TRY_LATER` | Nothing to send or receive now | Waits for the [event](#no-call-waits) |
 
-A module gives every error to `driver_retry`, which does nothing for the others.
+The others belong to one device type, and their header's section explains them.
+
+A module gives every error to `driver_retry`, which acts only on
+`ERROR_GONE` and `ERROR_NO_ANSWER`.
 
 ## Writing a driver
 
@@ -164,6 +168,13 @@ driver it uses.
 - [mouse.h](#mouseh): movement, buttons, wheel
 - [disk.h](#diskh): sectors
 - [serial.h](#serialh): bytes in and out
+- [sound.h](#soundh): one stream of samples, volume
+- [network.h](#networkh): names, TCP, UDP, ping, interfaces
+- [wifi.h](#wifih): searching, joining and leaving networks
+- [bluetooth.h](#bluetoothh): searching and pairing
+- [rtc.h](#rtch): the clock that goes on while the computer is off
+- [nvram.h](#nvramh): small values that survive power-off
+- [i2c.h](#i2ch): exchanges with the chips on a bus
 
 ## driver.h
 
@@ -831,7 +842,7 @@ typedef struct {
 
 typedef struct {
     uint32_t min_speed, max_speed;
-    bool fixed;            /* the settings can't be changed, as in the emulator */
+    bool fixed;            /* the settings can't be changed */
 } SerialInfo;
 ```
 
@@ -917,3 +928,862 @@ Crash calls, the only ones that aren't optional. The first starts the port again
 zero, with the settings it had. `crash_serial_send` returns when all the bytes were sent.
 `crash_serial_receive` gets those that have arrived, at most `size`, and never waits: `OK`
 with `got` 0 if there are none.
+
+## sound.h
+
+`kernel/devices/sound.h`. Plays one finished stream of 16-bit samples, handed over in
+pieces of a fixed size. Mixing, notes and other formats belong to the module.
+
+Calls: [`sound_describe`](#sound_describe), [`sound_set_playing`](#sound_set_playing),
+[`sound_play`](#sound_play), [`sound_set_volume`](#sound_set_volume).
+Events: [`sound_finished_event`](#sound_finished_event),
+[`sound_gap_event`](#sound_gap_event),
+[`sound_volume_changed_event`](#sound_volume_changed_event).
+
+### SoundInfo
+
+```c fragment
+typedef struct {
+    unsigned rate;          /* samples per second: 48,000 on the Nano */
+    unsigned channels;      /* 1 or 2; 1 on the Nano */
+    unsigned piece_samples; /* per channel: 240 on the Nano (5 ms) */
+    unsigned pieces;        /* that the driver holds: 6 on the Nano (30 ms) */
+} SoundInfo;
+```
+
+### sound_describe
+
+```c fragment
+Error sound_describe(Device *d, SoundInfo *info);
+```
+
+Gets the format the device wants. It never changes while the device exists.
+
+### sound_set_playing
+
+```c fragment
+Error sound_set_playing(Device *d, bool playing);
+```
+
+Starts or stops playing, and switches the speaker's amplifier on or off. Stopping is
+immediate: the pieces not played yet are dropped, each with its `sound_finished_event`.
+
+### sound_play
+
+```c fragment
+Error sound_play(Device *d, const int16_t *piece);
+```
+
+Hands over the next piece, and returns at once. A piece has `piece_samples` samples per
+channel; with 2 channels, left and right alternate. It stays untouched until its
+`sound_finished_event`.
+
+`ERROR_BAD_REQUEST` if not playing, or if the driver already holds all the pieces it can.
+
+The module fills the driver at the start, then hands over one piece for each that ends:
+
+```c fragment
+e = sound_set_playing(d, true);
+for (unsigned i = 0; e == OK && i < info.pieces; i++)
+    e = sound_play(d, mix_next_piece());
+while (e == OK && playing) {
+    wait_for_finished();     /* until sound_finished_event, or removed_event */
+    e = sound_play(d, mix_next_piece());
+}
+```
+
+### sound_set_volume
+
+```c fragment
+Error sound_set_volume(Device *d, unsigned volume);
+```
+
+Sets the volume, from 0 (silent) to 100. Works also while not playing.
+`ERROR_BAD_REQUEST` above 100.
+
+### sound_finished_event
+
+```c fragment
+void sound_finished_event(Device *d);
+```
+
+The oldest piece has ended, and its memory is free again. Comes exactly once for each
+piece accepted, in order, unless the device goes away. Possibly in an interrupt.
+
+### sound_gap_event
+
+```c fragment
+void sound_gap_event(Device *d, unsigned samples);
+```
+
+No piece was ready in time, so this many samples of silence were played instead. Possibly
+in an interrupt.
+
+### sound_volume_changed_event
+
+```c fragment
+void sound_volume_changed_event(Device *d, unsigned volume);
+```
+
+A button or knob on the device changed the volume. Not sent for `sound_set_volume`. From a
+thread.
+
+## network.h
+
+`kernel/devices/network.h`. Names, TCP, UDP and ping. TCP/IP itself is in the driver.
+Waiting, time limits and what programs see belong to the module.
+
+Names and ping: [`network_find_address`](#network_find_address),
+[`network_find_name`](#network_find_name), [`network_ping`](#network_ping),
+[`network_cancel`](#network_cancel).
+
+TCP: [`network_connect`](#network_connect), [`network_serve`](#network_serve),
+[`network_accept`](#network_accept), [`network_send`](#network_send) and
+`network_receive`, [`network_end_sending`](#network_end_sending).
+
+UDP: [`network_open_udp`](#network_open_udp), [`network_send_to`](#network_send_to) and
+`network_receive_from`.
+
+Both: [`network_close`](#network_close),
+[`network_local_address`](#network_local_address),
+[`network_set_option`](#network_set_option) and `network_get_option`.
+
+Interfaces: [`network_interfaces`](#network_interfaces),
+[`network_set_interface`](#network_set_interface).
+
+Events: [`network_address_found_event`](#network_address_found_event) and
+`network_name_found_event`, [`network_ping_event`](#network_ping_event),
+[`network_connected_event`](#network_connected_event),
+[`network_visitor_event`](#network_visitor_event), `network_data_event` and
+`network_room_event`, [`network_failed_event`](#network_failed_event),
+[`network_interfaces_changed_event`](#network_interfaces_changed_event).
+
+### No call waits
+
+Every call returns at once. What takes time ends with an event, always from a thread.
+
+- `owner` is the module's own pointer, given back in each event, so that it knows which
+  connection, search or ping the event is about.
+- `out` is filled in before any event for that connection.
+- An event function never makes a call. It notes what happened and wakes a thread.
+- Too many connections: `ERROR_NO_MEMORY`.
+- If the device goes away, its connections go with it: the module doesn't close them, and
+  the programs that used them get an error.
+
+Sending and receiving follow one rule: call until the answer is
+`ERROR_NETWORK_TRY_LATER`, then wait for the event.
+
+### A TCP connection, from beginning to end
+
+```
+module                                 driver
+network_connect             ------>
+                            <------    network_connected_event
+network_send   OK, sent 512 ------>
+network_send   TRY_LATER    ------>    its memory is full
+                            <------    network_room_event
+network_send   OK, sent 88  ------>
+network_end_sending         ------>
+                            <------    network_data_event
+network_receive OK, got 900 ------>
+network_receive TRY_LATER   ------>    nothing more for now
+                            <------    network_data_event
+network_receive OK, got 0   ------>    the other side has ended
+network_close               ------>
+```
+
+In the module's thread, with `wait_for_event` standing for its own waiting, with a time
+limit, until one of this connection's events has come:
+
+```c fragment
+NetworkConnection *c;
+size_t sent, got;
+
+e = network_connect(d, &address, request, &c);
+if (e != OK)
+    return e;
+
+/* Until it is connected, sending answers ERROR_NETWORK_TRY_LATER. */
+for (size_t done = 0; e == OK && done < size; ) {
+    e = network_send(d, c, data + done, size - done, &sent);
+    if (e == OK)
+        done += sent;
+    else if (e == ERROR_NETWORK_TRY_LATER)
+        e = wait_for_event(request); /* OK, or network_failed_event's error */
+}
+if (e == OK)
+    e = network_end_sending(d, c);
+
+while (e == OK) {
+    e = network_receive(d, c, buf, sizeof buf, &got);
+    if (e == OK && got == 0)
+        break;                       /* the other side has ended */
+    if (e == OK)
+        use(buf, got);
+    else if (e == ERROR_NETWORK_TRY_LATER)
+        e = wait_for_event(request);
+}
+network_close(d, c);                 /* also after an error */
+```
+
+### NetworkAddress
+
+```c fragment
+typedef struct {
+    bool v6;
+    uint8_t bytes[16];   /* the first 4 are used in IPv4 */
+    uint16_t port;       /* 0 where a port makes no sense */
+} NetworkAddress;
+```
+
+### NetworkConnection
+
+```c fragment
+typedef struct NetworkConnection NetworkConnection;
+```
+
+The driver's own: a TCP connection, a TCP server or a UDP port. The module only keeps the
+pointer.
+
+### NetworkInterface
+
+```c fragment
+typedef struct {
+    char name[16];       /* "wifi", "ethernet" */
+    bool connected;
+    bool automatic;      /* gets its addresses from the network (DHCP) */
+    NetworkAddress address, gateway, name_server;
+    uint8_t prefix;      /* size of the local network: 24 is 255.255.255.0 */
+} NetworkInterface;
+```
+
+### NetworkDriver and NetworkEvents
+
+The fields are the functions of this header. Only `find_name` is optional.
+
+### network_find_address
+
+```c fragment
+Error network_find_address(Device *d, const char *name, void *owner);
+```
+
+Looks up the addresses of a name. The answer is a `network_address_found_event`. Each
+search needs its own `owner`.
+
+### network_find_name
+
+```c fragment
+Error network_find_name(Device *d, const NetworkAddress *address, void *owner);
+```
+
+Optional. The same for the name of an address; the answer is a `network_name_found_event`.
+
+### network_ping
+
+```c fragment
+Error network_ping(Device *d, const NetworkAddress *to, unsigned size,
+                   void *owner);
+```
+
+Sends one ping with `size` bytes of data. The answer, if any, is a `network_ping_event`.
+Repeating it, counting, and giving up after a while belong to the module or the program.
+Each ping needs its own `owner`.
+
+### network_cancel
+
+```c fragment
+Error network_cancel(Device *d, void *owner);
+```
+
+Gives up a search or a ping. No event comes for it after this returns.
+
+### network_connect
+
+```c fragment
+Error network_connect(Device *d, const NetworkAddress *to, void *owner,
+                      NetworkConnection **out);
+```
+
+Starts a TCP connection. Ends with a `network_connected_event` or a
+`network_failed_event`. Until then, sending and receiving give `ERROR_NETWORK_TRY_LATER`.
+
+### network_serve
+
+```c fragment
+Error network_serve(Device *d, uint16_t port, void *owner,
+                    NetworkConnection **out);
+```
+
+Waits for visitors on a TCP port. Each one gives a `network_visitor_event`.
+
+`ERROR_NETWORK_PORT_IN_USE` if another server has the port, but not because of an old
+connection of a server that ended a moment ago.
+
+### network_accept
+
+```c fragment
+Error network_accept(Device *d, NetworkConnection *server, void *owner,
+                     NetworkConnection **out, NetworkAddress *from);
+```
+
+Accepts the next visitor of a server. `out` is its connection, whose events will have this
+`owner`, and `from` says who it is. `ERROR_NETWORK_TRY_LATER` if there is none.
+
+### network_open_udp
+
+```c fragment
+Error network_open_udp(Device *d, uint16_t port, void *owner,
+                       NetworkConnection **out);
+```
+
+Opens a UDP port, for sending, also to the whole local network, and receiving. Port 0
+takes any free one. `ERROR_NETWORK_PORT_IN_USE` if another has it.
+
+### network_send
+
+```c fragment
+Error network_send(Device *d, NetworkConnection *connection, const void *from,
+                   size_t size, size_t *sent);
+Error network_receive(Device *d, NetworkConnection *connection, void *to,
+                      size_t size, size_t *got);
+```
+
+TCP. Sends or receives as much as is possible now; `sent` and `got` say how much.
+
+- `ERROR_NETWORK_TRY_LATER`: nothing is possible now. A `network_room_event` or
+  `network_data_event` tells when to try again.
+- `ERROR_NETWORK_CONNECTION_LOST`: the connection broke.
+
+Receiving gives `OK` with `got` 0 when the other side has ended.
+
+### network_send_to
+
+```c fragment
+Error network_send_to(Device *d, NetworkConnection *connection,
+                      const NetworkAddress *to, const void *from, size_t size);
+Error network_receive_from(Device *d, NetworkConnection *connection,
+                           NetworkAddress *from, void *to, size_t size,
+                           size_t *got);
+```
+
+UDP. Sends or receives one whole message. If a message doesn't fit in `size`, the rest is
+lost and `got` has its real size. `ERROR_NETWORK_TRY_LATER` as in `network_send`.
+
+### network_end_sending
+
+```c fragment
+Error network_end_sending(Device *d, NetworkConnection *connection);
+```
+
+TCP: "I have nothing more to send". Receiving goes on.
+
+### network_close
+
+```c fragment
+Error network_close(Device *d, NetworkConnection *connection);
+```
+
+Ends any connection or server, and returns at once. What was already accepted for sending
+is still sent; what wasn't read yet is lost. No event comes for it after this returns, and
+`connection` is no longer valid.
+
+### network_local_address
+
+```c fragment
+Error network_local_address(Device *d, NetworkConnection *connection,
+                            NetworkAddress *out);
+```
+
+Gets this side's address and port, such as the port that `network_open_udp` chose.
+
+### network_set_option
+
+```c fragment
+Error network_set_option(Device *d, NetworkConnection *connection,
+                         NetworkOption option, int value);
+Error network_get_option(Device *d, NetworkConnection *connection,
+                         NetworkOption option, int *value);
+```
+
+The options, both 0 or 1:
+
+- `NETWORK_KEEPALIVE`: checks now and then whether the other side is still there.
+- `NETWORK_NO_DELAY`: sends small pieces at once, without waiting to join them.
+
+### network_interfaces
+
+```c fragment
+Error network_interfaces(Device *d, NetworkInterface *list, unsigned size,
+                         unsigned *count);
+```
+
+Lists the interfaces. Fills at most `size` entries; `count` gets how many exist.
+
+### network_set_interface
+
+```c fragment
+Error network_set_interface(Device *d, const NetworkInterface *interface);
+```
+
+Changes the addresses of the interface with this name, or makes them automatic.
+`ERROR_BAD_REQUEST` if there is none with this name.
+
+### network_address_found_event
+
+```c fragment
+void network_address_found_event(Device *d, void *owner, Error error,
+                                 const NetworkAddress *list, unsigned count);
+void network_name_found_event(Device *d, void *owner, Error error,
+                              const char *name);
+```
+
+A search ended. With an error, such as `ERROR_NETWORK_NOT_FOUND`, the list is empty or the
+name is NULL. Both are valid only during the event.
+
+### network_ping_event
+
+```c fragment
+void network_ping_event(Device *d, void *owner, Error error,
+                        uint32_t microseconds);
+```
+
+The answer to a ping arrived, after this many microseconds. With an error, such as
+`ERROR_NETWORK_UNREACHABLE`, nobody could be reached. If no answer ever comes, neither
+does this event.
+
+### network_connected_event
+
+```c fragment
+void network_connected_event(Device *d, void *owner);
+```
+
+The TCP connection is open.
+
+### network_visitor_event
+
+```c fragment
+void network_visitor_event(Device *d, void *owner); /* network_accept */
+void network_data_event(Device *d, void *owner);    /* network_receive */
+void network_room_event(Device *d, void *owner);    /* network_send */
+```
+
+Each says that the call beside it, or its UDP version, is worth making. They come for the
+first visitor or data, and whenever there may be something new after a call answered
+`ERROR_NETWORK_TRY_LATER`. They can be a false alarm: the call then gives the same answer
+again. The other side's end counts as data.
+
+### network_failed_event
+
+```c fragment
+void network_failed_event(Device *d, void *owner, Error error);
+```
+
+A TCP connection broke, or couldn't be opened; only `network_close` is left. Never comes
+for UDP.
+
+- `ERROR_NETWORK_REFUSED`: the computer is there, but nobody serves that port.
+- `ERROR_NETWORK_UNREACHABLE`: no way to that address.
+- `ERROR_NETWORK_CONNECTION_LOST`: it was open, and broke.
+
+### network_interfaces_changed_event
+
+```c fragment
+void network_interfaces_changed_event(Device *d);
+```
+
+An interface was connected, disconnected or got another address: call
+`network_interfaces`.
+
+## wifi.h
+
+`kernel/devices/wifi.h`. Searching, joining and leaving networks. Remembering networks,
+choosing one and trying again belong to the module. What goes through the network is in
+[network.h](#networkh).
+
+Calls: [`wifi_set_on`](#wifi_set_on), [`wifi_set_country`](#wifi_set_country),
+[`wifi_search`](#wifi_search), [`wifi_stop_search`](#wifi_stop_search),
+[`wifi_join`](#wifi_join), [`wifi_leave`](#wifi_leave), [`wifi_signal`](#wifi_signal).
+Events, always from a thread: [`wifi_nearby_event`](#wifi_nearby_event),
+[`wifi_search_ended_event`](#wifi_search_ended_event),
+[`wifi_joined_event`](#wifi_joined_event), [`wifi_dropped_event`](#wifi_dropped_event).
+
+The radio starts off. While it is off, all calls but the first two give
+`ERROR_BAD_REQUEST`.
+
+Joining a network, from the start:
+
+```c fragment
+e = wifi_set_country(d, "BR");       /* only while the radio is off */
+if (e == OK)
+    e = wifi_set_on(d, true);
+if (e == OK)
+    e = wifi_join(d, "home", password);
+if (e == OK)
+    e = wait_for_joined();           /* the error of wifi_joined_event */
+if (e == ERROR_WIFI_WRONG_PASSWORD)
+    ask_again();
+```
+
+After the `wifi_joined_event`, the address comes with a
+[`network_interfaces_changed_event`](#network_interfaces_changed_event).
+
+### WifiNetwork
+
+```c fragment
+typedef struct {
+    char name[33];
+    int signal;          /* in dBm: -40 is strong, -90 almost nothing */
+    bool needs_password;
+} WifiNetwork;
+```
+
+### wifi_set_on
+
+```c fragment
+Error wifi_set_on(Device *d, bool on);
+```
+
+Turns the radio on or off. Off also ends the search and leaves the network.
+
+### wifi_set_country
+
+```c fragment
+Error wifi_set_country(Device *d, const char *code);
+```
+
+Sets the country, which decides the channels allowed: two letters, such as "BR".
+`ERROR_BAD_REQUEST` while the radio is on: the module turns it off and on again around the
+change.
+
+### wifi_search
+
+```c fragment
+Error wifi_search(Device *d, unsigned seconds);
+```
+
+Searches for this many seconds, and returns at once. Each network found gives a
+`wifi_nearby_event`, and the end one `wifi_search_ended_event`. `ERROR_BAD_REQUEST` if a
+search is running, or if `seconds` is 0.
+
+### wifi_stop_search
+
+```c fragment
+Error wifi_stop_search(Device *d);
+```
+
+Ends the search now. No nearby or search ended event comes for it after this returns.
+Harmless if there is none.
+
+### wifi_join
+
+```c fragment
+Error wifi_join(Device *d, const char *name, const char *password);
+```
+
+Joins a network, leaving the present one, and returns at once. Ends with one
+`wifi_joined_event`. `password` is NULL if there is none. The network doesn't need to have
+been found by a search.
+
+### wifi_leave
+
+```c fragment
+Error wifi_leave(Device *d);
+```
+
+Leaves the network, or gives up joining. No joined or dropped event comes for it after
+this.
+
+### wifi_signal
+
+```c fragment
+Error wifi_signal(Device *d, int *signal);
+```
+
+The present signal of the joined network, in dBm. `ERROR_BAD_REQUEST` if there is none.
+
+### wifi_nearby_event
+
+```c fragment
+void wifi_nearby_event(Device *d, const WifiNetwork *network);
+```
+
+The search found a network, or found it again, perhaps with another signal. There is one
+event for all the access points with the same name, with the strongest signal. `network`
+is valid only during the event.
+
+### wifi_search_ended_event
+
+```c fragment
+void wifi_search_ended_event(Device *d);
+```
+
+The time is over. Every network in range was reported at least once, if the time was
+enough for all channels: about 3 seconds, an estimate not measured yet.
+
+### wifi_joined_event
+
+```c fragment
+void wifi_joined_event(Device *d, Error error);
+```
+
+Joining ended: `OK`, `ERROR_WIFI_WRONG_PASSWORD` or `ERROR_WIFI_NOT_IN_RANGE`. Comes
+within 30 seconds.
+
+### wifi_dropped_event
+
+```c fragment
+void wifi_dropped_event(Device *d);
+```
+
+The connection was lost. The driver doesn't try again: the module decides when.
+
+## bluetooth.h
+
+`kernel/devices/bluetooth.h`. Searching and pairing. A paired keyboard or mouse that
+connects is announced by its own driver, as an ordinary [keyboard](#keyboardh) or
+[mouse](#mouseh). Remembering the pairings belongs to the module.
+
+Calls: [`bluetooth_set_on`](#bluetooth_set_on),
+[`bluetooth_set_paired`](#bluetooth_set_paired), [`bluetooth_search`](#bluetooth_search),
+[`bluetooth_stop_search`](#bluetooth_stop_search), [`bluetooth_pair`](#bluetooth_pair),
+[`bluetooth_stop_pairing`](#bluetooth_stop_pairing).
+Events, always from a thread: [`bluetooth_nearby_event`](#bluetooth_nearby_event),
+[`bluetooth_search_ended_event`](#bluetooth_search_ended_event),
+[`bluetooth_type_number_event`](#bluetooth_type_number_event),
+[`bluetooth_paired_event`](#bluetooth_paired_event).
+
+The radio starts off. While it is off, all calls but the first two give
+`ERROR_BAD_REQUEST`.
+
+Pairing a keyboard:
+
+```
+module                                 driver
+bluetooth_search(d, 30)     ------>
+                            <------    bluetooth_nearby_event: "Rii RK302"
+bluetooth_stop_search       ------>
+bluetooth_pair(d, &address) ------>
+                            <------    bluetooth_type_number_event: 42317
+  shows "type 042317"                  the user types it on the new keyboard
+                            <------    bluetooth_paired_event: OK, the keys
+  saves the pairing
+bluetooth_set_paired        ------>    the whole list, with the new one
+                            <------    device_add, by the keyboard's driver
+```
+
+The `device_add` may also come before the `bluetooth_paired_event`.
+
+### BluetoothPeer
+
+```c fragment
+typedef struct {
+    uint8_t bytes[6];
+    bool random;         /* made up by the peer */
+} BluetoothAddress;
+
+typedef struct {
+    BluetoothAddress address;
+    char name[48];       /* empty if it doesn't say */
+    BluetoothKind kind;
+} BluetoothPeer;
+```
+
+Something with Bluetooth out there, not yet connected. `kind` is `BLUETOOTH_KEYBOARD`,
+`BLUETOOTH_MOUSE` or `BLUETOOTH_OTHER`.
+
+### BluetoothPairing
+
+```c fragment
+typedef struct {
+    BluetoothPeer peer;
+    uint16_t keys_size;
+    uint8_t keys[256];   /* only the driver understands them */
+} BluetoothPairing;
+```
+
+What must be kept so that a paired peer connects again.
+
+### bluetooth_set_on
+
+```c fragment
+Error bluetooth_set_on(Device *d, bool on);
+```
+
+Turns the radio on or off. Off also ends searching and pairing, and disconnects
+everything.
+
+### bluetooth_set_paired
+
+```c fragment
+Error bluetooth_set_paired(Device *d, const BluetoothPairing *list,
+                           unsigned count);
+```
+
+Gives the paired peers, replacing the previous list. The driver connects to them by itself
+whenever they appear, and disconnects those no longer in the list, which is how one is
+forgotten.
+
+### bluetooth_search
+
+```c fragment
+Error bluetooth_search(Device *d, unsigned seconds);
+```
+
+Searches for this many seconds, and returns at once. Ends with one
+`bluetooth_search_ended_event`. `ERROR_BAD_REQUEST` if a search is running, or if
+`seconds` is 0.
+
+### bluetooth_stop_search
+
+```c fragment
+Error bluetooth_stop_search(Device *d);
+```
+
+Ends the search now. No nearby or search ended event comes for it after this returns.
+Harmless if there is none.
+
+### bluetooth_pair
+
+```c fragment
+Error bluetooth_pair(Device *d, const BluetoothAddress *address);
+```
+
+Starts pairing with a peer found by a search. Ends with one `bluetooth_paired_event`,
+within 60 seconds. One at a time: otherwise `ERROR_BAD_REQUEST`.
+
+### bluetooth_stop_pairing
+
+```c fragment
+Error bluetooth_stop_pairing(Device *d);
+```
+
+Gives up pairing. No type number or paired event comes for it after this returns. Harmless
+if there is none.
+
+### bluetooth_nearby_event
+
+```c fragment
+void bluetooth_nearby_event(Device *d, const BluetoothPeer *peer);
+```
+
+The search found a peer, or learned more about it, such as its name. `peer` is valid only
+during the event.
+
+### bluetooth_search_ended_event
+
+```c fragment
+void bluetooth_search_ended_event(Device *d);
+```
+
+The search's time is over.
+
+### bluetooth_type_number_event
+
+```c fragment
+void bluetooth_type_number_event(Device *d, uint32_t number);
+```
+
+Show this number, to be typed on the new keyboard: always 6 digits, with zeros in front.
+Doesn't come for peers that can't type, such as a mouse.
+
+### bluetooth_paired_event
+
+```c fragment
+void bluetooth_paired_event(Device *d, Error error,
+                            const BluetoothPairing *pairing);
+```
+
+Pairing ended. With `OK`, `pairing` is what to keep, and the peer is already connected:
+the module adds it to the list of `bluetooth_set_paired`. It is valid only during the
+event. With an error, it is NULL.
+
+`ERROR_BLUETOOTH_NOT_PAIRED`: a wrong number, or a peer that refused or went away.
+
+## rtc.h
+
+`kernel/devices/rtc.h`. A clock that goes on while the computer is off. Time zones and the
+time from the network belong to the module. `RtcEvents` has only `common`.
+
+### rtc_read
+
+```c fragment
+Error rtc_read(Device *d, int64_t *utc_us, bool *trusted);
+```
+
+Reads the time, in UTC: microseconds since 1970. `trusted` is false if the clock may have
+lost it, as after a power cut without a battery. Some clocks only count whole seconds.
+
+### rtc_set
+
+```c fragment
+Error rtc_set(Device *d, int64_t utc_us);
+```
+
+Sets the time. From then on it is trusted.
+
+## nvram.h
+
+`kernel/devices/nvram.h`. Small named values that survive power-off. `NvramEvents` has only
+`common`.
+
+A name has 1 to `NVRAM_NAME_MAX` (15) characters, and a value 1 to `NVRAM_VALUE_MAX`
+(4096) bytes; others give `ERROR_BAD_REQUEST`. Write only what really changed: on the
+Nano, writing may disturb the picture.
+
+### nvram_get
+
+```c fragment
+Error nvram_get(Device *d, const char *name, void *to, size_t size,
+                size_t *got);
+```
+
+Gets a value. `got` is its real size.
+
+- `ERROR_NVRAM_NO_VALUE`: there is none with this name.
+- `ERROR_BAD_REQUEST`: it is larger than `size`. Nothing is copied.
+
+### nvram_set
+
+```c fragment
+Error nvram_set(Device *d, const char *name, const void *from, size_t size);
+```
+
+Saves a value, replacing the old one. After `OK` it survives a power cut; a power cut
+before that leaves the old value or the new one, never a mix. `ERROR_NVRAM_FULL` if there
+is no room.
+
+### nvram_remove
+
+```c fragment
+Error nvram_remove(Device *d, const char *name);
+```
+
+Removes a value. `ERROR_NVRAM_NO_VALUE` if there is none.
+
+## i2c.h
+
+`kernel/devices/i2c.h`. An I2C bus, for programs that talk to chips on it. Drivers of the
+same platform reach the bus's driver by name instead. `I2cEvents` has only `common`.
+
+### i2c_exchange
+
+```c fragment
+Error i2c_exchange(Device *d, uint8_t address, const void *out, size_t out_size,
+                   void *in, size_t in_size);
+```
+
+One exchange with the chip at `address` (7 bits, without the read/write bit): sends
+`out_size` bytes, then receives `in_size`, without letting anyone in between. A size of 0
+leaves that half out; with both 0, it only asks whether someone is there. Each is at most
+`I2C_SIZE_MAX` (4096); more gives `ERROR_BAD_REQUEST`.
+
+`ERROR_I2C_NOBODY` if no chip answers at this address, or if it refuses a byte. That
+causes no restart, since the bus works; a stuck bus is `ERROR_NO_ANSWER`.
+
+Most chips take the number of a register first. This reads 7 bytes from register 0:
+
+```c fragment
+uint8_t reg = 0, values[7];
+
+e = i2c_exchange(d, 0x68, &reg, 1, values, sizeof values);
+```
