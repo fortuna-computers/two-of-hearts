@@ -36,3 +36,15 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `test/pc/screenshot.sh`, `picture.c` | Screenshots of a test picture, compared with the same picture calculated in Python |
 | `test/pc/crashes.sh`, `misuse.c`, `crash.c` | What must end in a kernel crash |
 | `test/pc/end.c` | How a test ends on the PC |
+
+## Decisions
+
+- **2026-12-25, The Nano's files are compiled as gnu17 (5.1a).** IDF's headers use `asm`. The PC still checks the common code as C17.
+- **2026-12-25, `console_write` masks its core's interrupts while it fills the serial port's buffer (5.1a).** So two threads can't both use the same room.
+- **2026-12-25, The test firmware and the OS share the start and the sources (5.1a).** `nano_init` and `platform/nano/kernel.cmake`, so the tests run on what the OS runs.
+- **2026-12-25, A crash on the Nano prints its program's hash (5.1b).** So `nano.py` never names functions from the wrong ELF file.
+- **2026-12-25, The Nano prints return addresses one byte earlier, inside the call (5.1b).** The board knows which addresses are returns; `nano.py` looks them all up the same way.
+- **2026-12-25, A crash test expects several texts (5.1b).** `expects=` in `test/nano/tests.txt`, separated by ` | `, with `silent for N s` to check that a halted board doesn't restart.
+- **2026-12-25, The emulator frees an old framebuffer only when the screen driver starts again (6.3a).** The module may still be drawing when the driver stops.
+- **2026-12-25, The emulator blocks its signals before writing the lock file (6.3a).** A screenshot asked for too early can't end it.
+
