@@ -131,13 +131,23 @@ The kernel running on the PC as a normal program (DECISIONS "The kernel also run
 - **Speed**: full speed, always so in tests. Once the window manager exists, an optional "board speed" mode slows the copies to the screen and the SD card to what was measured on the board (DECISIONS "The emulator's board speed mode"). The processor's speed isn't imitated, so what feels fast there must still be judged on the board.
 - **The SD card** is either an image file of a whole FAT card, usually for tests, or an ordinary folder on the PC, usually for general use; chosen when the emulator starts (DECISIONS "The emulator's SD card: an image or a folder"). The image goes through the board's FAT code. The folder needs a file system of its own, which has to behave as `/sd` does: names ignore capitals, the same characters are refused, and links and executables exist.
 - **It runs on** any PC with Linux, ARM (Andre's Raspberry Pi 4) or Intel/AMD (DECISIONS "The emulator runs on Linux").
+- **Several emulators can run at once**, each with its own card, settings and socket (DECISIONS "Several emulators at once; only the board needs a lock").
 
-Open, in the order they are being discussed (since 2026-12-24):
-1. Two developments at once: `.claude/DEV.lock` allows only one today.
-2. The other devices: `/rom`, settings kept in flash, sound, network, Bluetooth, clock.
-3. Starting, restarting, a kernel crash, kshell.
-4. Memory limits.
-5. How links and executables are marked in the SD card's folder.
+Claude's proposal, not agreed yet (shown to Andre 2026-12-24 as a defaults sheet):
+1. `/rom`: the board's built-in files, with the programs compiled for the PC.
+2. Settings kept in flash: a file on the PC.
+3. Sound: the PC's speakers; without the window, played to nowhere at the right pace.
+4. Network: the PC's own connection; `/net/wifi` shows an invented network. Linux reserves the ports below 1024, so the emulator adds 8000 to them (80 becomes 8080) and says so in the log.
+5. Bluetooth: invented devices; the window's keyboard and mouse count as connected.
+6. Clock: starts from the PC's; setting it never changes the PC's.
+7. Memory: the same total as on the board, so running out can be tested.
+8. Screen: 960x540, with 800x600 and 848x480 as options; the window can be resized.
+9. Terminal: where the emulator was started shows the log, as the cable does; the PC link uses the socket.
+10. Kernel crash: the reason stays on the window until a restart; without the window, the emulator ends with an error, so tests notice.
+11. Restart: starts again from zero in the same window. Closing the window saves everything first; killing the emulator is a power cut.
+12. Keys: Ctrl+Shift+F12 opens kshell (there is no BOOT button), Ctrl+Shift+F11 takes a screenshot.
+13. The SD card's folder: links are Linux symbolic links, executables have Linux's executable permission.
+14. Faults for tests: `/dev/emulator`, which exists only there, takes the card out, puts it back or cuts the power.
 
 ### Drivers
 
