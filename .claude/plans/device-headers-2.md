@@ -256,10 +256,71 @@ The 3 seconds are an estimate; 2.4b2 can measure it on the board.
 
 ## `bluetooth.h`
 
-- `BluetoothAddress`: `bytes[6]`, `bool random`. `BluetoothDevice`: address, `name[48]`, `DeviceType type`. `PairedDevice`: a `BluetoothDevice` and `keys[256]` with `keys_size`, bytes that only the driver understands.
-- Driver: `set_on(d, bool)`, `search(d, bool)`, `pair(d, const BluetoothAddress *)`, `accept(d, const PairedDevice *list, unsigned count)` (replaces the previous list), `disconnect(d, const BluetoothAddress *)`.
-- Events: `nearby_event(d, const BluetoothDevice *)`, `type_number_event(d, const BluetoothAddress *, uint32_t)` (6 digits, zeros in front), `paired_event(d, Error, const PairedDevice *)`.
-- Before writing it, check in IDF's NimBLE (`ble_store.h`) that the keys of one device fit 256 bytes, and correct the number if not.
+Approved by Andre; the comments go in the header as they are. `BluetoothDriver` and `BluetoothEvents` have one field for each call and event.
+
+```c
+typedef struct { uint8_t bytes[6]; bool random; } BluetoothAddress;    /* random: made up by the peer */
+typedef enum { BLUETOOTH_KEYBOARD, BLUETOOTH_MOUSE, BLUETOOTH_OTHER } BluetoothKind;
+
+/* Something with Bluetooth out there, such as a keyboard. */
+typedef struct {
+    BluetoothAddress address;
+    char name[48];                    /* empty if it doesn't say */
+    BluetoothKind kind;
+} BluetoothPeer;
+
+/* What must be kept so that a paired peer connects again. */
+typedef struct {
+    BluetoothPeer peer;
+    uint16_t keys_size;
+    uint8_t keys[256];                /* only the driver understands them */
+} BluetoothPairing;
+
+/* ---- Calls: from the module to the driver ----
+   The radio starts off. While it is off, all but the first two give ERROR_BAD_REQUEST. */
+
+/* Turns the radio on or off. Off also ends searching and pairing, and disconnects everything. */
+Error bluetooth_set_on(Device *, bool on);
+
+/* Gives the paired peers, replacing the previous list. The driver connects to them by itself
+   whenever they appear, and disconnects those no longer in the list. */
+Error bluetooth_set_paired(Device *, const BluetoothPairing *list, unsigned count);
+
+/* Searches for this many seconds, and returns at once. Ends with one search ended event.
+   ERROR_BAD_REQUEST if a search is running, or if `seconds` is 0. */
+Error bluetooth_search(Device *, unsigned seconds);
+
+/* Ends the search now. No nearby or search ended event comes for it after this returns.
+   Harmless if there is none. */
+Error bluetooth_stop_search(Device *);
+
+/* Starts pairing with a peer found by a search. Ends with one paired event, within 60 s.
+   One at a time: otherwise ERROR_BAD_REQUEST. */
+Error bluetooth_pair(Device *, const BluetoothAddress *);
+
+/* Gives up pairing. No type number or paired event comes for it after this returns.
+   Harmless if there is none. */
+Error bluetooth_stop_pairing(Device *);
+
+/* ---- Events: from the driver to the module, always from a thread ---- */
+
+/* The search found a peer, or learned more about it, such as its name. */
+void bluetooth_nearby_event(Device *, const BluetoothPeer *);
+
+/* The search's time is over. */
+void bluetooth_search_ended_event(Device *);
+
+/* Show this number, to be typed on the new keyboard: always 6 digits, with zeros in front.
+   Doesn't come for peers that can't type, such as a mouse. */
+void bluetooth_type_number_event(Device *, uint32_t number);
+
+/* Pairing ended. With OK, `pairing` is what to keep, and the peer is already connected: the
+   module adds it to the list of bluetooth_set_paired. With an error, NULL.
+   ERROR_BLUETOOTH_NOT_PAIRED: a wrong number, or a peer that refused or went away. */
+void bluetooth_paired_event(Device *, Error, const BluetoothPairing *);
+```
+
+A paired keyboard that connects is announced with `device_add` by its own driver. NimBLE's keys fit: two `struct ble_store_value_sec` (`ble_store.h`), under 90 bytes each.
 
 ## `clock.h`, `storage.h`, `i2c.h`
 

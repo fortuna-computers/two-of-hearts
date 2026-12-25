@@ -351,10 +351,9 @@ They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
 
 | Bluetooth call | What it does |
 |---|---|
-| Start / stop searching | The driver announces each device: name, address, type (keyboard, mouse) |
-| Pair | With an address. The driver says which number to type on the new keyboard, then whether it worked |
-| Accept these devices | The paired ones, with their keys, so that they connect again by themselves |
-| Disconnect | Used when a device is forgotten |
+| Search | For some seconds, or until stopped. The driver announces each peer (what isn't connected yet isn't called a device): name, address, keyboard or mouse |
+| Pair | With an address. The driver says which number to type on the new keyboard, then whether it worked. Can be given up |
+| Set the paired peers | With their keys, so that they connect again by themselves. Those no longer in the list are disconnected, which is how one is forgotten |
 
 - Common code remembers known networks and paired devices, in the small storage. The keys of a pairing are bytes that only the driver understands, because NimBLE and other Bluetooth software keep them in different formats; name and address are readable.
 - Common code chooses the network at start (the strongest known one) and tries again when the connection drops, soon at first, then less often.
