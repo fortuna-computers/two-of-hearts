@@ -169,7 +169,7 @@ To test early:
 ### Drivers
 
 - A driver fills in the small interface of its kind of device; common kernel code turns it into a resource (DECISIONS "Small drivers").
-- Every driver, whatever its kind, also has a small common part: its name, start, stop, and its state (working, absent, or failed and why). The kernel starts them all from one list, which kshell can show, and any device can be restarted the same way (DECISIONS "A common part in every driver").
+- Every driver, whatever its kind, also has a small common part: its name, start, stop, and its state (working, or failed and why; a driver with nothing connected is working, with no devices). The kernel starts them all from one list, which kshell can show, and any device can be restarted the same way (DECISIONS "A common part in every driver").
 - Drivers know nothing of the tree: which path a device gets, such as `/dev/keyboard`, is decided in the kernel modules above (DECISIONS "Drivers don't know resource paths").
 - The kinds (DECISIONS "The kinds of drivers"):
 
@@ -190,7 +190,8 @@ To test early:
 | I2C bus | exchange bytes with an address | GPIO 7/8 |
 
 - Data that arrives by itself (a key, serial bytes, samples from the microphone): the driver calls a function the kernel gave it at start, which puts the data in the kernel's queue and returns at once, so it can be called from an interrupt. If the queue is full the data is lost, and the kernel counts it and logs it. Network connections are the exception: the driver only says that something arrived, and the kernel fetches it when it has room (DECISIONS "Drivers hand over what arrives").
-- Still to be discussed, in this order: devices that come and go; errors, and a device that stops answering; hardware shared by several drivers (the I2C bus, the C6, the limit on PSRAM copies during video); working after a kernel crash, for kshell; each kind's calls and standard settings.
+- A driver has zero, one or more devices. It announces each one to the kernel when it appears, with its name (such as "Rii RK302"), and again when it goes away; the kernel makes and removes the resource. What a device sends says which device it came from. Fixed devices, such as the screen, are announced once, at start (DECISIONS "Drivers announce their devices").
+- Still to be discussed, in this order: errors, and a device that stops answering; hardware shared by several drivers (the I2C bus, the C6, the limit on PSRAM copies during video); working after a kernel crash, for kshell; each kind's calls and standard settings.
 - Built in, with all platform code in a folder per platform (DECISIONS). Folder names are Claude's proposal:
 
 ```
