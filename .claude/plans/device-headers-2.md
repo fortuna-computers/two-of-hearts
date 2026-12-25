@@ -39,7 +39,7 @@ typedef struct { char name[16]; bool connected, automatic; NetAddress address, g
 
 Events: `found(owner, Error, const NetAddress *list, unsigned count, const char *name)`, `changed(owner, NetEvent, Error)` with `NET_CONNECTED`, `NET_VISITOR`, `NET_DATA`, `NET_ROOM`, `NET_FAILED`, and `interfaces_changed(d)`. The first two take the `Device` too, as first argument.
 
-Errors from `ERROR_OWN` on: `ERROR_NOTHING_NOW`, `ERROR_PORT_IN_USE`, `ERROR_REFUSED`, `ERROR_NOT_FOUND`, `ERROR_UNREACHABLE`, `ERROR_CONNECTION_LOST`.
+Errors: `ERROR_NOTHING_NOW`, `ERROR_PORT_IN_USE`, `ERROR_REFUSED`, `ERROR_NOT_FOUND`, `ERROR_UNREACHABLE`, `ERROR_CONNECTION_LOST`.
 
 ## `wifi.h`
 
@@ -63,7 +63,7 @@ Errors from `ERROR_OWN` on: `ERROR_NOTHING_NOW`, `ERROR_PORT_IN_USE`, `ERROR_REF
 
 ## Steps
 
-1. The seven headers.
+1. The seven headers. Their errors go in the list in `kernel/driver.h`, each with its text in `error_text`.
 2. `test/kernel/devices.c` gets the seven types (split it if it passes about 300 lines).
 3. Documents: `doc/internals/device-types.md`, and the Code map in `.claude/modules/kernel/drivers.md`.
 
