@@ -17,7 +17,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - Kernel design finished 2026-12-22 (Andre: "I believe so"): `design.md`, `DECISIONS.md`, `modules/kernel/posix.md`. Left for when it is built: small details ("To define") and what only the board can answer ("To test": memory protection, `vfork`, saving the log after a crash).
 
-- Emulator (the kernel on a Linux PC) designed 2026-12-24: `design.md` "Emulator", tasks 6.1-6.9. Nothing built.
+- Emulator (the kernel on a Linux PC): design finished 2026-12-24 (Andre). `design.md` "Emulator", tasks 6.1-6.9. Nothing built.
 
 ## Next
 - Design first (Andre, 2026-12-22): discuss and document, in this order: hardware, kernel, window manager, applications. Andre says when a stage is finished; don't start the next one before. No task planning yet, except for the bring-up. **Next stage: the window manager, but Andre doesn't want to discuss it yet (2026-12-22).** What he has said so far is in `design.md` "Window manager". Meanwhile, the hardware bring-up goes on (Andre, 2026-12-23). Planned and open: 2.4b2 (Wi-Fi), 2.4c (Bluetooth keyboard), 2.5b (USB devices through a hub; needs Andre there), 2.6b (sound with video and card). The clock (2.9): the cell waits for the result of 2.9a (OPEN_QUESTIONS). First question for the window manager: overlapping windows, tiles, or one program at a time.
