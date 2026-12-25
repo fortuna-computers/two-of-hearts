@@ -202,7 +202,7 @@ To test early:
 - Copying a rectangle returns at once; the screen driver cuts it into pieces, sends them at the pace the video can take, and says when it is done (DECISIONS "The screen driver paces the copies").
 - Hardware shared by several drivers, Claude's proposals, not agreed yet (for the defaults sheet): the I2C bus does one exchange at a time; Wi-Fi and Bluetooth, both on the C6, restart together.
 - After a kernel crash the normal calls can't be trusted. Three kinds have a few extra crash calls, which use no interrupts, locks or memory allocation and start the hardware again from zero: serial (send and receive bytes), disk (read and write sectors) and screen (show kshell's framebuffer). Only serial is guaranteed; the others answer "not available" if the board can't do it, and kshell goes on without them (DECISIONS "Crash calls in three kinds of drivers").
-- Still to be discussed: each kind's calls and standard settings, one kind at a time. Done: screen.
+- Still to be discussed: each kind's calls and standard settings, one kind at a time. Done: screen, keyboard, mouse.
 - Built in, with all platform code in a folder per platform (DECISIONS). Folder names are Claude's proposal:
 
 ```
@@ -233,6 +233,19 @@ The driver knows only a full-screen picture; windows, fonts and the mouse pointe
 - `/dev/screen/pixels` is the framebuffer being shown.
 - Standard settings: `width`, `height`, `modes` (read-only), `palette`.
 - To define: kshell's framebuffer when it is opened or the kernel crashes in another mode, such as a full-screen game's.
+
+#### Keyboard and mouse
+
+The driver knows only which key moved, not what is printed on it (DECISIONS "Keyboard and mouse drivers send raw events").
+
+| Kind | From the driver to the kernel | From the kernel to the driver |
+|---|---|---|
+| Keyboard | key number, pressed or released | turn the lights on or off (Caps Lock, Num Lock) |
+| Mouse | movement (x, y), button pressed or released, wheel | nothing |
+
+- Key numbers are the USB standard's (HID): the key next to Caps Lock is 4, whatever its label.
+- Common code does the rest: characters (layout, Shift, Caps Lock, dead keys), repeats while a key is held, and releasing the held keys and buttons of a device that goes away.
+- Standard settings, applied by the common code: `layout`, `repeat_delay`, `repeat_rate` for the keyboard; `speed` for the mouse.
 
 ### Programs
 
