@@ -201,7 +201,7 @@ To test early:
 - Copying a rectangle returns at once; the screen driver cuts it into pieces, sends them at the pace the video can take, and says when it is done (DECISIONS "The screen driver paces the copies").
 - Hardware shared by several drivers, Claude's proposals, not agreed yet (for the defaults sheet): the I2C bus does one exchange at a time; Wi-Fi and Bluetooth, both on the C6, restart together.
 - After a kernel crash the normal calls can't be trusted. Three kinds have a few extra crash calls, which use no interrupts, locks or memory allocation and start the hardware again from zero: serial (send and receive bytes), disk (read and write sectors) and screen (show kshell's framebuffer). Only serial is guaranteed; the others answer "not available" if the board can't do it, and kshell goes on without them (DECISIONS "Crash calls in three kinds of drivers").
-- Still to be discussed: each kind's calls and standard settings, one kind at a time. Done: screen, keyboard, mouse, sound, disk.
+- Still to be discussed: each kind's calls and standard settings, one kind at a time. Done: screen, keyboard, mouse, sound, disk, serial.
 - Built in, with all platform code in a folder per platform (DECISIONS). Folder names are Claude's proposal:
 
 ```
@@ -281,6 +281,22 @@ Sectors only: numbered blocks of 512 bytes, with no idea of files. The FAT code 
 - After a restart made by the kernel, the identity is compared: with the same card, open files go on; with another, they give an error. If the card was really out, its open files are lost even if the same card comes back, since a PC may have changed it.
 - Standard settings, all read-only: `size`, `name`, `serial`, `read_only`.
 - To test (task 2.11): how long the check takes, with a card and with the slot empty, and what it does to the video.
+
+#### Serial
+
+The driver only moves bytes; telling the log from the PC link's packets is the work of the module above (DECISIONS "The serial driver's calls").
+
+| Call | What it does |
+|---|---|
+| Describe | The speeds it accepts, and whether the settings can change |
+| Set | `speed`, `data_bits`, `parity`, `stop_bits` |
+| Send a piece | Returns at once; the driver says when it is done |
+| Received bytes | Handed over as they arrive |
+| Crash calls | Send and receive, without interrupts or locks |
+
+- The queue for sending is in common code; a program that sends too much sleeps until there is room (IDF's own send buffer spins instead, as noted under "USB" in the hardware facts).
+- Received bytes that are lost are counted. At 3 Mbit/s, 300 bytes arrive per millisecond and the cable can't tell the PC to pause; the PC link's packets notice the loss and send again.
+- Standard settings: the four of "Set", and `lost` (read-only). In the emulator the port is a socket, so they can only be read.
 
 ### Programs
 
