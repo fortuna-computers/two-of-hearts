@@ -21,7 +21,7 @@ typedef enum { DEVICE_NONE /* only used by other drivers */, DEVICE_SCREEN, DEVI
 struct Driver {
     const char *name;
     DeviceType type;
-    Driver *uses;            /* the driver below, or NULL */
+    Driver *uses;            /* the driver below that it can't work without, or NULL */
     Error (*start)(void);
     void (*stop)(void);
     DriverCommon common;     /* the common part's own; starts as zeros */
@@ -118,7 +118,8 @@ A request that can't be repeated (serial, sound) calls `driver_recover` once and
 - `stop` always works, and after it returns nothing more comes from the driver.
 - Every call ends within a known time.
 - A call may still run on a device just removed: keep what `private` points to valid until `stop`.
-- Drivers of one platform call each other by name; such a function must bear being called while its driver is stopped.
+- Drivers of one platform call each other by name; such a function must bear being called while its driver is stopped or restarting, and then returns an error.
+- `uses` names only a driver it can't work without. The screen asks the monitor over I2C but leaves `uses` NULL: a stuck bus must not cost the picture (it reports `MONITOR_UNKNOWN`).
 
 ## Steps
 
