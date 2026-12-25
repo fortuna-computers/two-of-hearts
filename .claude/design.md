@@ -140,7 +140,7 @@ the Nano's hardware              emulated hardware, on Linux and SDL3
 
   What this asks of the interfaces, when they are written (section "Drivers"):
   - Storage needs two levels: sectors, a driver (the board's card and the image), and files, a kernel module above it with the common FAT code. The emulator's folder replaces both: it is a second file system, in `platform/pc/` because it calls Linux.
-  - Network: connections, not a network card, since the emulator uses the PC's own.
+  - Network: the common module uses socket calls, from lwIP on the board and from Linux on the emulator ("Network" below).
   - The platform interface also covers what depends on the processor: the last step of loading a program, and catching its faults.
 - **Programs** are compiled a second time, for the PC, and the emulator's kernel loads that version (DECISIONS "The emulator runs programs compiled for the PC"). Each kernel refuses a program compiled for the other, with a clear message, such as "this program was compiled for the board".
 - **The window** is an option of the one emulator, made with SDL3 (DECISIONS "One emulator, with an optional SDL3 window"). Without it everything runs the same, and the screen is still in `/dev/screen/pixels`.
@@ -186,14 +186,14 @@ To test early:
 | Sound | samples out, volume | ES8311 |
 | Disk | read and write sectors | microSD, later USB sticks |
 | Serial | bytes in and out, speed | Type-C cable |
-| Network | connections, looking up names | Wi-Fi, Ethernet |
+| Network interface | is it connected, addresses | Wi-Fi, Ethernet |
 | Wi-Fi control | search, join, leave | C6 |
 | Bluetooth control | search, pair, forget | C6 |
 | Clock | read and set the time | the chip's clock or a DS3231 |
 | Small storage | small named values that survive power-off | internal flash |
 | I2C bus | exchange bytes with an address | GPIO 7/8 |
 
-- Data that arrives by itself (a key, serial bytes): the driver calls a function the kernel gave it at start, which puts the data in the kernel's queue and returns at once, so it can be called from an interrupt. If the queue is full the data is lost, and the kernel counts it and logs it. Network connections are the exception: the driver only says that something arrived, and the kernel fetches it when it has room (DECISIONS "Drivers hand over what arrives").
+- Data that arrives by itself (a key, serial bytes): the driver calls a function the kernel gave it at start, which puts the data in the kernel's queue and returns at once, so it can be called from an interrupt. If the queue is full the data is lost, and the kernel counts it and logs it. Network connections don't come through a driver ("Network" below) (DECISIONS "Drivers hand over what arrives").
 - A driver has zero, one or more devices. It announces each one to the kernel when it appears, with its name (such as "Rii RK302"), and again when it goes away; the kernel makes and removes the resource. What a device sends says which device it came from. Fixed devices, such as the screen, are announced once, at start (DECISIONS "Drivers announce their devices").
 - No driver call waits forever: each ends with success or an error within a known time. The error says whether the request was bad or the device isn't answering. In the second case the kernel stops and starts the driver and, where repeating is harmless (sectors, but not serial bytes or sound), repeats the request once. If that fails too, the device is marked as failed, the log says why, and the program gets an error (DECISIONS "The kernel restarts a device that stops answering").
   - Open files survive only a restart made by the kernel, and only if the card is the same ("Disk" below).
@@ -201,7 +201,8 @@ To test early:
 - Copying a rectangle returns at once; the screen driver cuts it into pieces, sends them at the pace the video can take, and says when it is done (DECISIONS "The screen driver paces the copies").
 - Hardware shared by several drivers, Claude's proposals, not agreed yet (for the defaults sheet): the I2C bus does one exchange at a time; Wi-Fi and Bluetooth, both on the C6, restart together.
 - After a kernel crash the normal calls can't be trusted. Three kinds have a few extra crash calls, which use no interrupts, locks or memory allocation and start the hardware again from zero: serial (send and receive bytes), disk (read and write sectors) and screen (show kshell's framebuffer). Only serial is guaranteed; the others answer "not available" if the board can't do it, and kshell goes on without them (DECISIONS "Crash calls in three kinds of drivers").
-- Still to be discussed: each kind's calls and standard settings, one kind at a time. Done: screen, keyboard, mouse, sound, disk, serial.
+- What goes in a driver: only what would have to be written again for another board. A useful test: would a port to the Pico W need this code again? If not, it is common code.
+- Still to be discussed: each kind's calls and standard settings, one kind at a time. Done: screen, keyboard, mouse, sound, disk, serial, network interface.
 - Built in, with all platform code in a folder per platform (DECISIONS). Folder names are Claude's proposal:
 
 ```
@@ -298,6 +299,10 @@ The driver only moves bytes; telling the log from the PC link's packets is the w
 - Received bytes that are lost are counted. At 3 Mbit/s, 300 bytes arrive per millisecond and the cable can't tell the PC to pause; the PC link's packets notice the loss and send again.
 - Standard settings: the four of "Set", and `lost` (read-only). In the emulator the port is a socket, so they can only be read.
 
+#### Network interface
+
+One call: which interfaces exist (Wi-Fi, Ethernet), whether each is connected, its addresses, and an automatic (DHCP) or fixed address. The driver tells the kernel when any of it changes. Connections and names are in the module ("Network" below).
+
 ### Programs
 
 C, compiled to files and loaded when run (DECISIONS).
@@ -351,6 +356,25 @@ How it reaches things (Claude's proposal, shown to Andre):
 ### Log
 
 `/dev/log`, in memory (such as the last 64 KB), saved to the SD card on a crash without the kernel's normal code (DECISIONS). Claude's proposal for the saving: at start the kernel makes sure `/sd/crash.log` exists, with its full size in one piece, and remembers where it is on the card; on a crash, a small separate routine writes straight there. It touches no FAT tables, so it can't damage the other files. Without a card, the reason is only on the screen and the cable. To test: that the card can be started again from a crashed kernel.
+
+### Network
+
+A common kernel module, written over socket calls (`connect`, `send`, `recv`, ...), which lwIP offers on the Nano and Linux on the emulator (DECISIONS "The network is a common module over socket calls").
+
+```
+/net module                    common
+connections and names          common, written with socket calls
+--------------------------------------------------------------
+lwIP (Nano)                    Linux (emulator)
+Wi-Fi and Ethernet drivers     the PC's network
+```
+
+- What it does: looks up names, connects and serves TCP, sends and receives UDP messages with their addresses, ends only the sending side, changes a connection's options.
+- Nothing in it holds up the kernel: waiting and time limits are common code, and a program can give up at any moment. What arrives stays in lwIP or Linux until the kernel has room, so TCP slows the other side down and nothing is lost.
+- Wi-Fi and Ethernet are one network to the programs; with both connected, Ethernet is used.
+- Encryption (HTTPS) is a library in the programs.
+- A platform without socket calls would compile lwIP in and write only the network card's driver.
+- To check when it is written: where lwIP and Linux differ (options, error numbers).
 
 ### File systems
 
