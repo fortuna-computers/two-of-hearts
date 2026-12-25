@@ -29,6 +29,7 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 ### 5. Kernel drivers (ESP32-P4) and interfaces
 
 - [x] 5.2a The drivers' common part: the list, start and stop, devices that come and go, restarts step by step after a failure, `kernel/driver.h`, `driver.c` and `device.c`, tested with fake drivers in `test/kernel/drivers.c`; described in `doc/internals/drivers.md`; done 2026-12-25.
+- [x] 5.2b The headers of screen, keyboard, mouse, disk and serial, `kernel/devices/`: what each driver and module fills in, and one inline function for each call and event; tested with fakes in `test/kernel/devices.c`; described in `doc/internals/drivers.md`; done 2026-12-25.
 
 ### 6. Emulator and its kernel drivers
 

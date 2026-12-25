@@ -1,0 +1,133 @@
+/* Screens: a full-screen picture with a palette.
+ * Full description: doc/internals/drivers.md */
+#ifndef DEVICES_SCREEN_H
+#define DEVICES_SCREEN_H
+
+#include "driver.h"
+
+typedef enum { MONITOR_UNKNOWN, MONITOR_ACCEPTS, MONITOR_REFUSES } MonitorAnswer;
+
+typedef struct {
+    uint16_t width, height;
+    uint16_t colors; /* size of the palette, at most 256 */
+    MonitorAnswer monitor;
+} ScreenMode;
+
+/* One byte per pixel, a palette number: (x, y) is at pixels + y * bytes_per_line + x. */
+typedef struct {
+    uint8_t *pixels;
+    uint8_t *second; /* NULL with one picture */
+    uint32_t bytes_per_line;
+} Framebuffer;
+
+typedef struct {
+    uint8_t red, green, blue;
+} Color;
+
+typedef struct {
+    uint16_t x, y, width, height;
+} Rectangle;
+
+/* ---- Filled in by the driver ---- */
+typedef struct {
+    Driver common;
+    Error (*modes)(Device *, ScreenMode *list, unsigned size, unsigned *count);
+    Error (*set_mode)(Device *, uint16_t width, uint16_t height, uint16_t colors,
+                      unsigned pictures, Framebuffer *out);
+    Error (*show_picture)(Device *, unsigned picture);
+    Error (*set_palette)(Device *, unsigned first, unsigned count, const Color *colors);
+
+    /* Optional. */
+    Error (*set_rectangle_palette)(Device *, const Rectangle *, const Color *colors);
+    Error (*copy)(Device *, const uint8_t *from, uint32_t from_bytes_per_line,
+                  unsigned picture, const Rectangle *to);
+    Error (*fill)(Device *, unsigned picture, const Rectangle *, uint8_t color);
+
+    /* Optional. After a kernel crash: starts the video again from zero in this mode, without
+     * interrupts, locks or memory allocation. The framebuffer goes in `memory`, or stays where
+     * it is if `memory` is NULL (ERROR_NO_MEMORY if it is too small for the mode). */
+    Error (*crash_screen_set_mode)(uint16_t width, uint16_t height, uint16_t colors,
+                                   void *memory, size_t size, Framebuffer *out);
+} ScreenDriver;
+
+/* ---- Filled in by the module ---- */
+typedef struct {
+    DeviceEvents common;
+    void (*frame_event)(Device *);
+    void (*drawn_event)(Device *);
+} ScreenEvents;
+
+/* ---- Calls: from the module to the driver ---- */
+
+/* Lists the modes the hardware can produce, and for each whether the monitor accepts it.
+ * Fills at most `size` entries; `count` gets how many exist, even if they didn't all fit. */
+static inline Error screen_modes(Device *d, ScreenMode *list, unsigned size, unsigned *count)
+{
+    return DEVICE_CALL(ScreenDriver, d, modes, (d, list, size, count));
+}
+
+/* Changes the mode, with 1 picture or 2 (to draw on one while the other is shown).
+ * `out` gets the framebuffer's new address: the old one is no longer valid.
+ * Ends a running copy or fill first. On an error, the old mode stays. */
+static inline Error screen_set_mode(Device *d, uint16_t width, uint16_t height, uint16_t colors,
+                                    unsigned pictures, Framebuffer *out)
+{
+    return DEVICE_CALL(ScreenDriver, d, set_mode, (d, width, height, colors, pictures, out));
+}
+
+/* With 2 pictures: shows picture 0 or 1 from the next frame on. */
+static inline Error screen_show_picture(Device *d, unsigned picture)
+{
+    return DEVICE_CALL(ScreenDriver, d, show_picture, (d, picture));
+}
+
+/* Changes `count` colors of the palette, starting at `first`, at the next frame.
+ * The driver rounds them to what the hardware has. ERROR_BAD_REQUEST beyond the mode's colors. */
+static inline Error screen_set_palette(Device *d, unsigned first, unsigned count,
+                                       const Color *colors)
+{
+    return DEVICE_CALL(ScreenDriver, d, set_palette, (d, first, count, colors));
+}
+
+/* Optional. Gives one rectangle of the screen its own palette, for a game in a window:
+ * as many colors as the mode has. Only one rectangle at a time; NULL ends it. */
+static inline Error screen_set_rectangle_palette(Device *d, const Rectangle *rectangle,
+                                                 const Color *colors)
+{
+    return DEVICE_CALL(ScreenDriver, d, set_rectangle_palette, (d, rectangle, colors));
+}
+
+/* Optional. Starts copying pixels from any memory to a rectangle of a picture, and returns
+ * at once. `from` must stay untouched until screen_drawn_event. Pixels beside the rectangle are
+ * never disturbed, even if the CPU is drawing there. ERROR_BAD_REQUEST if a copy or fill is
+ * running, or if the rectangle goes outside the picture. */
+static inline Error screen_copy(Device *d, const uint8_t *from, uint32_t from_bytes_per_line,
+                                unsigned picture, const Rectangle *to)
+{
+    return DEVICE_CALL(ScreenDriver, d, copy, (d, from, from_bytes_per_line, picture, to));
+}
+
+/* Optional. The same, but fills the rectangle with one color. */
+static inline Error screen_fill(Device *d, unsigned picture, const Rectangle *rectangle,
+                                uint8_t color)
+{
+    return DEVICE_CALL(ScreenDriver, d, fill, (d, picture, rectangle, color));
+}
+
+/* ---- Events: from the driver to the module, possibly in an interrupt ---- */
+
+/* A new frame is starting. It already uses every screen_show_picture and screen_set_palette
+ * that returned before this, so the picture no longer shown can be drawn on. */
+static inline void screen_frame_event(Device *d)
+{
+    DEVICE_EVENT(ScreenEvents, d, frame_event, (d));
+}
+
+/* The copy or fill has ended. Comes exactly once for each one accepted, unless the device
+ * goes away. */
+static inline void screen_drawn_event(Device *d)
+{
+    DEVICE_EVENT(ScreenEvents, d, drawn_event, (d));
+}
+
+#endif

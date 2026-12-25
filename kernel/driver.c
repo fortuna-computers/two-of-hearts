@@ -45,6 +45,7 @@ const char *error_text(Error e)
     case ERROR_NO_MEMORY: return "not enough memory";
     case ERROR_GONE: return "not there any more";
     case ERROR_NO_ANSWER: return "not answering";
+    case ERROR_DISK_DAMAGED: return "disk damaged there";
     }
     return "unknown error";
 }

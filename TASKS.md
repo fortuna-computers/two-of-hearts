@@ -47,7 +47,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 5.1 The platform interface on the Nano, over FreeRTOS: the kernel starts, logs on the cable and passes the emulator's platform tests. After 6.1b; needs the board. Notes in `design.md` "Platforms". | | | Opus |
-| 5.2b Device types' headers: screen, keyboard, mouse, disk, serial. After 5.2a, before 6.3 and 6.4. Plan: `.claude/plans/device-headers-1.md`. | ✅ | M | Sonnet |
 | 5.2c Device types' headers: sound, network, Wi-Fi, Bluetooth, RTC, NVRAM, I2C. After 5.2b, before 6.6. Plan: `.claude/plans/device-headers-2.md`. | ✅ | L | Sonnet |
 | 5.3 Nano: serial driver, with its crash calls. After 5.1 and 5.2b. | | | |
 | 5.4 Nano: I2C bus, RTC and NVRAM. After 5.1 and 5.2c. | | | |

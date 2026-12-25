@@ -17,6 +17,7 @@ typedef enum {
     ERROR_NO_MEMORY,
     ERROR_GONE,          /* the device or its driver isn't there now */
     ERROR_NO_ANSWER,     /* the hardware doesn't answer: the driver should be restarted */
+    ERROR_DISK_DAMAGED,  /* the disk answers, but can't read or write that sector */
 } Error;
 
 /* Such as "not answering". */
@@ -170,5 +171,18 @@ static inline DeviceEvents *device_events(const Device *d)
 {
     return registered_events[d->driver->type];
 }
+
+/* Calls a function of the driver's struct: DEVICE_CALL(DiskDriver, d, flush, (d)). */
+#define DEVICE_CALL(driver_type, d, function, arguments)     \
+    (((const driver_type *)(d)->driver)->function            \
+         ? ((const driver_type *)(d)->driver)->function arguments \
+         : ERROR_NOT_SUPPORTED)
+
+/* Calls a function of the module's struct, if there is a module. */
+#define DEVICE_EVENT(events_type, d, function, arguments)              \
+    do {                                                               \
+        if (device_events(d))                                          \
+            ((const events_type *)device_events(d))->function arguments; \
+    } while (0)
 
 #endif
