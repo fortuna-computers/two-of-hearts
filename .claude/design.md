@@ -124,14 +124,15 @@ The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a
 
 The kernel running on the PC as a normal program (DECISIONS "The kernel also runs on the PC, emulated"). What it is for, in order (DECISIONS "What the emulator is for"): faster development, Claude debugging directly on it, perhaps a second development in parallel with the board's, and Andre trying how a feature feels.
 
+- **Programs** are compiled a second time, for the PC, and the emulator's kernel loads that version (DECISIONS "The emulator runs programs compiled for the PC").
+
 Open, in the order they are being discussed (since 2026-12-24):
-1. How programs run: compiled for the PC, or the board's RISC-V files.
-2. A window, no window, or both.
-3. How faithful it is: memory limits, speed, a program that crashes.
-4. The devices: SD card, `/rom`, settings kept in flash, sound, network, Bluetooth, clock.
-5. Starting, restarting, a kernel crash, kshell.
-6. Which machines it must run on.
-7. Two developments at once: `.claude/DEV.lock` allows only one today.
+1. A window, no window, or both.
+2. How faithful it is: memory limits, speed, a program that crashes.
+3. The devices: SD card, `/rom`, settings kept in flash, sound, network, Bluetooth, clock.
+4. Starting, restarting, a kernel crash, kshell.
+5. Which machines it must run on.
+6. Two developments at once: `.claude/DEV.lock` allows only one today.
 
 ### Drivers
 
