@@ -28,6 +28,9 @@ Unattended DEVELOP (overnight queue, fresh context per item, skips what needs me
 limit): see `.claude/UNATTENDED_QUEUE.md`.
 
 ## Git (all sessions)
+- Start every session and every task with `git pull --rebase --autostash`, before reading the status,
+  tasks, plans or locks: other sessions push to `master` all the time (on 2026-12-25 a `/dev`
+  reported a missing plan that was already pushed).
 - Everyone commits and pushes straight to `master`. No branches, no PRs.
 - Commit and push after each piece of work, without asking.
 - DEVELOP and TEST commit everything in the tree (`git add -A`), including other sessions'
