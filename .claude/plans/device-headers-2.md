@@ -374,7 +374,7 @@ Error i2c_exchange(Device *, uint8_t address, const void *out, size_t out_size,
 
 1. The seven headers. Their errors go in the list in `kernel/driver.h`, each with its text in `error_text`.
 2. `test/kernel/devices.c` gets the seven types (split it if it passes about 300 lines).
-3. Documents: `doc/internals/device-types.md`, and the Code map in `.claude/modules/kernel/drivers.md`.
+3. Documents, as in 5.2b: `driver-sound.md`, `driver-network.md`, `driver-wifi.md`, `driver-bluetooth.md`, `driver-rtc.md`, `driver-nvram.md`, `driver-i2c.md` in `doc/internals/drivers/`, a section for every function, with links. Examples: a TCP connection from `network_connect` to `network_close` with the events and `ERROR_NETWORK_TRY_LATER`, joining a Wi-Fi network, pairing a keyboard. Also the Code map in `.claude/modules/kernel/drivers.md`.
 
 `make test` and `make test-threads` must pass.
 

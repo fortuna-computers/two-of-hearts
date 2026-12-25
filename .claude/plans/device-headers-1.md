@@ -249,7 +249,7 @@ void serial_lost_event(Device *, unsigned bytes);
 
 1. The five headers. Each compiles alone.
 2. `test/kernel/devices.c`: for each type a fake driver and a fake module; every event arrives with its arguments, every call reaches the driver through its inline function, a missing optional one gives `ERROR_NOT_SUPPORTED`, and events without a module do nothing. Keep it plain: this checks that the shapes fit together, not behavior.
-3. Documents: new `doc/internals/device-types.md`, a section for each type, with links in both READMEs; Code map in `.claude/modules/kernel/drivers.md`.
+3. Documents: in `doc/internals/drivers/`, one page per header: `driver-screen.md`, `driver-keyboard.md`, `driver-mouse.md`, `driver-disk.md`, `driver-serial.md` (the prefix keeps file names unique). By the header template of `.claude/DOCUMENTATION.md`: the types and the two structs, then a section for every call, event and crash call. Start from the header's comments and add what they can't hold: who calls it and from where, each error with its cause, and a short example where the use isn't obvious (two pictures, copying a rectangle, sending pieces). Links in the folder's README and in `doc/README.md`; Code map in `.claude/modules/kernel/drivers.md`.
 
 `make test` and `make test-threads` must pass.
 
