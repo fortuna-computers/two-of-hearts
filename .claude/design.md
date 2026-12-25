@@ -171,7 +171,25 @@ To test early:
 - A driver fills in the small interface of its kind of device; common kernel code turns it into a resource (DECISIONS "Small drivers").
 - Every driver, whatever its kind, also has a small common part: its name, start, stop, and its state (working, absent, or failed and why). The kernel starts them all from one list, which kshell can show, and any device can be restarted the same way (DECISIONS "A common part in every driver").
 - Drivers know nothing of the tree: which path a device gets, such as `/dev/keyboard`, is decided in the kernel modules above (DECISIONS "Drivers don't know resource paths").
-- Still to be discussed, in this order: the list of kinds; how data that arrives by itself (a key, a serial byte) gets from the driver to the kernel; devices that come and go; errors, and a device that stops answering; hardware shared by several drivers (the I2C bus, the C6, the limit on PSRAM copies during video); working after a kernel crash, for kshell; each kind's calls and standard settings.
+- The kinds (DECISIONS "The kinds of drivers"):
+
+| Kind | What it offers | On the Nano |
+|---|---|---|
+| Screen | modes, framebuffer, palette, copy and fill rectangles | VGA |
+| Keyboard | keys pressed and released, lights | USB, Bluetooth |
+| Mouse | movement, buttons, wheel | USB, Bluetooth |
+| Sound | samples out and in, volume | ES8311 |
+| Disk | read and write sectors | microSD, later USB sticks |
+| File system | files and folders | none; the emulator's PC folder |
+| Serial | bytes in and out, speed | Type-C cable |
+| Network | connections, looking up names | Wi-Fi, Ethernet |
+| Wi-Fi control | search, join, leave | C6 |
+| Bluetooth control | search, pair, forget | C6 |
+| Clock | read and set the time | the chip's clock or a DS3231 |
+| Small storage | small named values that survive power-off | internal flash |
+| I2C bus | exchange bytes with an address | GPIO 7/8 |
+
+- Still to be discussed, in this order: how data that arrives by itself (a key, a serial byte) gets from the driver to the kernel; devices that come and go; errors, and a device that stops answering; hardware shared by several drivers (the I2C bus, the C6, the limit on PSRAM copies during video); working after a kernel crash, for kshell; each kind's calls and standard settings.
 - Built in, with all platform code in a folder per platform (DECISIONS). Folder names are Claude's proposal:
 
 ```
