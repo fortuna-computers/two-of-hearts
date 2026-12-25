@@ -10,7 +10,7 @@ What each call does and why: `design.md` "Screen", "Keyboard and mouse", "Disk",
 
 - `XDriver` (filled in by the driver) starts with `Driver common`, `XEvents` (filled in by the module) with `DeviceEvents common`. Each header has, in this order and under these titles: types, the two structs, calls, events. All functions return `Error` unless shown otherwise.
 - Each event has a `static inline` function that the driver calls, which does nothing without a module: `keyboard_key_event(d, key, pressed)` calls the module's `key_event`.
-- Each call with a `Device` has one too, for the modules: `keyboard_set_lights(d, lights)` finds the driver by `d->driver` and returns `ERROR_NOT_SUPPORTED` if the function is NULL (`drivers-common.md` or, once developed, `kernel/driver.h`). Calls without a `Device` (the disk's `check`, the crash calls) are made through the driver's struct.
+- Each call with a `Device` has one too, for the modules: `keyboard_set_lights(d, lights)` finds the driver by `d->driver` and returns `ERROR_NOT_SUPPORTED` if the function is NULL (`kernel/driver.h`). Calls without a `Device` (the disk's `check`, the crash calls) are made through the driver's struct.
 - Event functions in a module return at once and never call a driver, also when the event comes from a thread: they note what happened and wake a thread.
 - "Optional" functions may be NULL. The others may not.
 - Crash calls are optional except serial's, take no `Device`, and use no interrupts, locks or memory allocation. The first one starts the hardware again from zero.

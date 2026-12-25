@@ -5,10 +5,10 @@
 /* The platform runs it in the first thread. */
 void kernel_main(void);
 
-/* The platform calls it before a clean end. */
+/* The platform calls it before a clean end, in a thread of thread_create, since it waits. */
 void kernel_stop(void);
 
-/* Starts the computer again from zero. */
+/* Starts the computer again from zero. Not from an interrupt. */
 _Noreturn void kernel_restart(void);
 
 /* For errors the kernel can't go on after. Says why, then halts. */

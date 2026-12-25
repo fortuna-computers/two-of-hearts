@@ -20,7 +20,7 @@ The [log](kernel-log.md) goes to the terminal:
 ^C1.426 kernel: stopped
 ```
 
-Ctrl-C, or SIGTERM, stops it cleanly, with status 0. A second Ctrl-C while it is stopping
+Ctrl-C, or SIGTERM, stops the [drivers](drivers.md) and then the emulator, with status 0. A second Ctrl-C while it is stopping
 ends it at once. `kill -9` is the power cut.
 
 A restart runs the same program again from zero, with the same options and process number.

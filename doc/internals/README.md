@@ -5,3 +5,4 @@ How Two of Hearts works inside, for whoever changes it.
 - [Platform interface](platform.md): what the kernel asks of the hardware or PC it runs on
 - [Emulator](emulator.md): the kernel as a Linux program: running it, crashes, tests
 - [Kernel log](kernel-log.md): the lines the kernel writes, and how to write one
+- [Drivers](drivers.md): how the kernel reaches the hardware, and every driver interface

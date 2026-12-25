@@ -541,6 +541,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 
 | Module | Summary |
 | --- | --- |
+| [Drivers](modules/kernel/drivers.md) | What all drivers share: the list, their devices, restarts. The interface of each device type. |
 | [Platform](modules/kernel/platform.md) | The platform interface and its version for the PC; the kernel's start, log and crash. |
 | [POSIX](modules/kernel/posix.md) | Every POSIX function checked against the kernel: what works, what the kernel lacks, what can't work. |
 | [Video](modules/kernel/video.md) | VGA output: pins, resistor DACs, palette, modes. |

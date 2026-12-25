@@ -2,6 +2,7 @@
  * TEST_CASE says which misuse; test/pc/crashes.sh runs them all. */
 #include <stdlib.h>
 
+#include "driver.h"
 #include "kernel.h"
 #include "test.h"
 
@@ -76,6 +77,48 @@ static void free_inside(void)
     mem_free(p);
 }
 
+static Error retry_in_start(void);
+
+static void stop_nothing(void)
+{
+}
+
+static Driver driver = {
+    .name = "test", .type = DEVICE_DISK, .start = retry_in_start, .stop = stop_nothing
+};
+
+/* start() runs in the thread "drivers". */
+static Error retry_in_start(void)
+{
+    Recovery r = recovery_begin(&driver);
+
+    driver_retry(&r, ERROR_NO_ANSWER);
+    return OK;
+}
+
+static void retry_in_drivers(void)
+{
+    static Driver *const list[] = { &driver, NULL };
+
+    drivers_start(list);
+}
+
+static void two_modules(void)
+{
+    static DeviceEvents one = { .type = DEVICE_DISK }, other = { .type = DEVICE_DISK };
+
+    events_register(&one);
+    events_register(&other);
+}
+
+static void wrong_order(void)
+{
+    static Driver above = { .name = "above", .uses = &driver };
+    static Driver *const list[] = { &above, &driver, NULL };
+
+    drivers_start(list);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -89,6 +132,9 @@ static const struct {
     { "create-inside", create_inside },
     { "alloc-inside", alloc_inside },
     { "free-inside", free_inside },
+    { "retry-in-drivers", retry_in_drivers },
+    { "two-modules", two_modules },
+    { "wrong-order", wrong_order },
 };
 
 void kernel_main(void)

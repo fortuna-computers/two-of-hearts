@@ -26,6 +26,10 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 - [x] 2.6b Sound together with the 960x540 video and the microSD card being read: no gaps, video within 77% of its time, once the I2S pins have the weakest drive strength, `bringup/sound-video`; results in `.claude/modules/kernel/video.md` "Bring-up" and `.claude/design.md` "Audio"; done 2026-12-24.
 - [x] 2.9a The P4's clock doesn't survive its reset line: held low for 5 s, the counter restarts, with the automatic battery switch or without it, so a cell probably can't keep the time on the unmodified Nano (a real power-off wasn't tried), `bringup/clock` (`reset_test.py` runs the test from the PC); results in `.claude/design.md` "Clock battery"; done 2026-12-24.
 
+### 5. Kernel drivers (ESP32-P4) and interfaces
+
+- [x] 5.2a The drivers' common part: the list, start and stop, devices that come and go, restarts step by step after a failure, `kernel/driver.h`, `driver.c` and `device.c`, tested with fake drivers in `test/kernel/drivers.c`; described in `doc/internals/drivers.md`; done 2026-12-25.
+
 ### 6. Emulator and its kernel drivers
 
 - [x] 6.1a The platform interface (threads, locks, time, memory, console, restart, halt), `kernel/platform.h`, and its version on Linux threads, `platform/pc`, with tests the Nano can run too, `test/platform`; described in `doc/internals/platform.md`; done 2026-12-25.

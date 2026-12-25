@@ -12,9 +12,10 @@ $(BUILD)/platform/pc/%.o $(BUILD)/test/pc/%.o: CFLAGS += -D_GNU_SOURCE
 object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
 KERNEL   := $(call object,$(wildcard kernel/*.c platform/pc/*.c))
-TESTS    := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c))
+TESTS    := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
+              $(filter-out test/kernel/log.c,$(wildcard test/kernel/*.c)))
 # Run by the scripts in test/pc, each with its own checks.
-SCRIPTED := $(patsubst %.c,$(BUILD)/%,$(wildcard test/kernel/*.c) test/pc/misuse.c \
+SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
               test/pc/crash.c test/pc/restart.c)
 SCRIPTS  := test/pc/log.sh test/pc/emulator.sh
 TEST_OBJECTS := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL)) $(BUILD)/test/pc/end.o

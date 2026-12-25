@@ -2,7 +2,9 @@
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 
+#include "driver.h"
 #include "kernel.h"
 #include "log.h"
 #include "pc.h"
@@ -55,6 +57,13 @@ static void run_kernel(void *arg)
     kernel_main();
 }
 
+static void stop_and_exit(void *arg)
+{
+    (void)arg;
+    kernel_stop();
+    exit(0);
+}
+
 int main(int argc, char **argv)
 {
     sigset_t stop_signals;
@@ -71,6 +80,7 @@ int main(int argc, char **argv)
 
     fault_init();
     log_init();
+    drivers_init();
     log_info("platform", "PC, %d MB, folder %s", MEMORY_MB, folder_path());
 
     if (!thread_create("kernel", run_kernel, NULL, 0, PRIORITY_NORMAL))
@@ -83,6 +93,9 @@ int main(int argc, char **argv)
     signal(SIGTERM, SIG_DFL);
     pthread_sigmask(SIG_UNBLOCK, &stop_signals, NULL);
 
-    kernel_stop();
-    exit(0);
+    /* Not here: stopping waits, and only the kernel's threads can. */
+    if (!thread_create("stop", stop_and_exit, NULL, 0, PRIORITY_NORMAL))
+        kernel_crash("cannot create the thread that stops the kernel");
+    for (;;)
+        pause();
 }
