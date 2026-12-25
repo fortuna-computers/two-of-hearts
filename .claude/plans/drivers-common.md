@@ -131,9 +131,9 @@ A request that can't be repeated (serial, sound) calls `driver_retry` once, only
 3. `kernel/stop.c`: `drivers_stop()` first, in `kernel_stop` and `kernel_restart`.
 4. `platform/pc/main.c`: `drivers_init()` after `log_init()`. `kernel_stop` now waits, and `thread_sleep` outside the kernel's threads is a kernel crash (`platform/pc/thread.c`, `thread_sleep`), so after `sigwait` create a kernel thread that runs `kernel_stop(); exit(0);` and let the first thread `pause()` in a loop. A second Ctrl-C must still end the program at once.
 5. `platform/pc/drivers.c`, and the tests below. `Makefile`: `kernel/*.c` and `platform/pc/*.c` are found by themselves; `test/kernel/*.c` is all in `SCRIPTED`, run by `log.sh`, so take `log.c` alone there and add the other `test/kernel/*.c` to `TESTS`.
-6. Documents: new folder `doc/internals/drivers/`, linked in both READMEs (Andre: all of 5.2's interfaces are documented in `doc/`):
-   - `README.md` (theory): drivers, devices and modules, who fills in which struct, a key press followed from the interrupt to the module, how a call and an event travel, restarts, the errors and what a module does with each, what a driver must do, how to write a driver. ASCII diagrams. Then the list of pages.
-   - `driver.md` (reference, `kernel/driver.h`): by the header template of `.claude/DOCUMENTATION.md`, a section for every function and struct, with the request pattern as the example of `driver_retry`.
+6. Documents: new page `doc/internals/drivers.md`, linked in both READMEs. It documents all of 5.2's interfaces on a single page (Andre; an exception to "one page per header"), and 5.2b and 5.2c add to it:
+   - First the theory: drivers, devices and modules, who fills in which struct, a key press followed from the interrupt to the module, how a call and an event travel, restarts, the errors and what a module does with each, what a driver must do, how to write a driver. ASCII diagrams.
+   - Then the reference: a list of the headers, linked to their sections; `## driver.h`, and in it a `###` section for every function and struct: synopsis, description, errors, notes, without the template's smaller headings. The request pattern is the example of `driver_retry`.
 
    Also `platform.md` (the platform also calls `drivers_init`, gives `platform_drivers`, and calls `kernel_stop` in a kernel thread); `emulator.md` if Ctrl-C's description changes. `.claude/modules/kernel/drivers.md` with a Code map, and its row in `design.md` "Modules".
 
