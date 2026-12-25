@@ -62,7 +62,9 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 6.2 Programs compiled for the PC: loading, ending one that is stuck, a crash that ends only that program; the build with memory checks. After the kernel's interfaces are designed; first tests in `design.md` "Emulator". | | | |
+| 6.2a Programs on the PC: the platform calls that load a program, run it, stop it even when stuck, and catch its crash; test programs. After 6.1b. Plan: `.claude/plans/programs-platform.md`. | ✅ | M | Opus |
+| 6.2b The list of programs and the numbered kernel calls (exit, sleep, log), every number documented; `make run PROGRAM=hello`. After 6.2a, better after 5.2a. Plan: `.claude/plans/programs-kernel.md`. | ✅ | M | Opus |
+| 6.2c The build with memory checks, `make test-memory`. After 6.2b. Plan: `.claude/plans/programs-checks.md`. | ✅ | S | Opus |
 | 6.3 Screen, keyboard and mouse, with the optional SDL3 window; screenshots. After 5.2b. | | | |
 | 6.4 SD card as an image file. After 5.2b. | | | |
 | 6.5 SD card as a PC folder. After 6.4. | | | |
