@@ -35,7 +35,7 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 3.4 PC tool, basic: open the port, show the log, reset the board, notice a restart. After 3.2. | | | |
 | 3.5 Link server: turns the PC's requests into the calls programs use. Also on the emulator, through a local socket. After 3.3 and the kernel's resources (section 7). | | | |
 | 3.6 PC tool, commands: copy files, run a program and get its output, screenshot, send keys, restart; only through paths. After 3.4 and 3.5. | | | |
-| 3.7 Test runner, on the board or the emulator; replaces Ace's test tools and updates the texts that name them. After 3.6. | | | |
+| 3.7 Test runner, on the board or the emulator, grown from 5.1a's; replaces Ace's test tools and updates the texts that name them. After 3.6. | | | |
 
 ### 4. Kshell and kshell terminal
 
@@ -43,15 +43,17 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 5.1 The platform interface on the Nano, over FreeRTOS: the kernel starts, logs on the cable and passes the emulator's platform tests. After 6.1b; needs the board. Notes in `design.md` "Platforms". | | | Opus |
-| 5.3 Nano: serial driver, with its crash calls. After 5.1 and 5.2b. | | | |
-| 5.4 Nano: I2C bus, RTC and NVRAM. After 5.1 and 5.2c. | | | |
+| 5.1a The platform interface on the Nano, over FreeRTOS: the kernel starts, logs on the cable and passes the platform and kernel tests, chosen and timed from the PC (`make nano-test`). Needs only the cable. Plan: `.claude/plans/nano-platform.md`. | ✅ | L | Opus |
+| 5.1b Kernel crashes on the Nano: faults, stack overflows and IDF's aborts become our kernel crash. After 5.1a; needs only the cable. Plan: `.claude/plans/nano-crash.md`. | ✅ | M | Opus |
+| 5.1c Programs on the Nano: load, run, stop even when stuck, catch a crash. Starts with a trial of the stop. After 5.1b and 6.2b. Notes in `design.md` "Platforms". | | | Opus |
+| 5.3 Nano: serial driver, with its crash calls. After 5.1b and 5.2b. | | | |
+| 5.4 Nano: I2C bus, RTC and NVRAM. After 5.1a and 5.2c. | | | |
 | 5.5 Nano: screen driver, with paced copies and its crash call if the board can do it. After 5.4. | | | |
-| 5.6 Nano: disk driver for the microSD, with its crash calls if the board can do them. After 2.11, 5.1 and 5.2b. | | | |
-| 5.7 Nano: keyboard and mouse over USB. After 2.5b, 5.1 and 5.2b. | | | |
+| 5.6 Nano: disk driver for the microSD, with its crash calls if the board can do them. After 2.11, 5.1b and 5.2b. | | | |
+| 5.7 Nano: keyboard and mouse over USB. After 2.5b, 5.1a and 5.2b. | | | |
 | 5.8 Nano: Bluetooth control, with keyboard and mouse. After 2.4c and 5.7. | | | |
 | 5.9 Nano: sound driver. After 5.4. | | | |
-| 5.10 Nano: network and Wi-Fi control, over Wi-Fi and Ethernet. After 2.4d, 2.8b, 5.1 and 5.2c. | | | |
+| 5.10 Nano: network and Wi-Fi control, over Wi-Fi and Ethernet. After 2.4d, 2.8b, 5.1a and 5.2c. | | | |
 
 ### 6. Emulator and its kernel drivers
 

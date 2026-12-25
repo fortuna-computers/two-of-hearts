@@ -116,11 +116,11 @@ List in DECISIONS "Chip features the kernel supports". What is known to need tho
 The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a PC that boots it directly must stay possible.
 
 - **Threads, locks and time** come from the platform, through a small interface, `kernel/platform.h` (DECISIONS "The platform interface"; the calls are in `doc/internals/platform.md`).
-  - Notes for the Nano's version (5.1), read in IDF 6.1.1 on 2026-12-25, nothing tried:
+  - Notes for the Nano's version (5.1a-5.1c), read in IDF 6.1.1 on 2026-12-25, nothing tried:
     - Sleep and wake are task notifications. IDF's own code uses index 0, so ours needs another: `CONFIG_FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES` 2.
     - `CONFIG_FREERTOS_HZ` is 100 by default, so sleeps would go in steps of 10 ms: use 1000, and round up.
     - `irq_lock` is `portENTER_CRITICAL_SAFE`, which works in threads and interrupts; `thread_wake` chooses the `FromISR` call with `xPortInIsrContext()`.
-    - Stacks in PSRAM: `xTaskCreatePinnedToCoreWithCaps`.
+    - Stacks in PSRAM: `xTaskCreateStaticPinnedToCore` with memory of ours (`plans/nano-platform.md`).
     - `code_stop` on a program stuck in a loop: `vTaskSuspend` works on a task running on the other core (it makes that core switch, `tasks.c`); making the task go back to kernel code means changing its saved registers, our own RISC-V code. Try it early.
 
 - **The kshell button**: the platform tells the kernel "the user asked for kshell"; on the Nano it is BOOT (DECISIONS "The kshell button is in the platform interface"). To be added to `kernel/platform.h`.
