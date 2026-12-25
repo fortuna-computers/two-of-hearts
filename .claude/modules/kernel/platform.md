@@ -51,4 +51,9 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 - **2026-12-25, A crash test expects several texts (5.1b).** `expects=` in `test/nano/tests.txt`, separated by ` | `, with `silent for N s` to check that a halted board doesn't restart.
 - **2026-12-25, The emulator frees an old framebuffer only when the screen driver starts again (6.3a).** The module may still be drawing when the driver stops.
 - **2026-12-25, The emulator blocks its signals before writing the lock file (6.3a).** A screenshot asked for too early can't end it.
-
+- **2026-12-25, After a crash with the window, only the kernel's threads are stopped (6.3b).** SDL's and the graphics driver's go on, since they draw the last picture. `crash_screen_set_mode` stops them too, so that kshell will be alone.
+- **2026-12-25, A signal takes the window's thread out of the kernel's code after a crash (6.3b).** It may be waiting for a lock that the crash left taken. Never from inside SDL: if SDL itself fails, the program just ends.
+- **2026-12-25, The thread that crashed waits for Ctrl-C (6.3b).** So that it works even if the window's thread hangs.
+- **2026-12-25, The window's place goes to the restarted program in a copy of the environment (6.3b).** `setenv` isn't safe while other threads run.
+- **2026-12-25, `screen_snapshot` still allocates each time (6.3b).** Measured: about 7 ms of CPU per frame at the PC's low clock, 4 of them the snapshot; it fits 60 frames a second. Giving SDL its own pixel format didn't lower the total.
+- **2026-12-25, `window.sh` stays in `make test-threads` (6.3b).** A suppression leaves out the false report about libdbus's own locks.
