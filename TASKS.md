@@ -50,6 +50,15 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
+| 6.1 Emulator, base: the kernel as a Linux program, with threads, locks and timers from the PC, the log on the terminal, and several running at once (`design.md` "Emulator"). | | | |
+| 6.2 Programs compiled for the PC: loading, ending one that is stuck, a crash that ends only that program; the build with memory checks. After 6.1. | | | |
+| 6.3 Screen, keyboard and mouse, with the optional SDL3 window; screenshots. After 6.1. | | | |
+| 6.4 SD card as an image file. After 6.1. | | | |
+| 6.5 SD card as a PC folder. After 6.4. | | | |
+| 6.6 The other devices: sound, network, Bluetooth, clock, settings kept in flash. After 6.1. | | | |
+| 6.7 `/dev/emulator`: faults for tests (card out and in, power cut). After 6.4. | | | |
+| 6.8 Board speed mode: screen copies and SD card at the board's measured speeds. After the window manager (section 12). | | | |
+| 6.9 Rules for two developments at once, with a lock only for the board: working agreement and skills. After 6.3. | | | Opus |
 
 ### 7. Kernel modules
 

@@ -17,6 +17,8 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - Kernel design finished 2026-12-22 (Andre: "I believe so"): `design.md`, `DECISIONS.md`, `modules/kernel/posix.md`. Left for when it is built: small details ("To define") and what only the board can answer ("To test": memory protection, `vfork`, saving the log after a crash).
 
+- Emulator (the kernel on a Linux PC) designed 2026-12-24: `design.md` "Emulator", tasks 6.1-6.9. Nothing built.
+
 ## Next
 - Design first (Andre, 2026-12-22): discuss and document, in this order: hardware, kernel, window manager, applications. Andre says when a stage is finished; don't start the next one before. No task planning yet, except for the bring-up. **Next stage: the window manager, but Andre doesn't want to discuss it yet (2026-12-22).** What he has said so far is in `design.md` "Window manager". Meanwhile, the hardware bring-up goes on (Andre, 2026-12-23). Planned and open: 2.4b2 (Wi-Fi), 2.4c (Bluetooth keyboard), 2.5b (USB devices through a hub; needs Andre there), 2.6b (sound with video and card). The clock (2.9): the cell waits for the result of 2.9a (OPEN_QUESTIONS). First question for the window manager: overlapping windows, tiles, or one program at a time.
 - For 2.10: a fault on the monitor's side of the shared I2C bus silences the codec too. Seen 2026-12-24 with the shifter's SCL wire on VGA pin 10 (a ground) instead of 15: with the cable in, SCL stayed low; with it out, all was well. The message of `308b72a`, which blames a short on P1 pin 5, is wrong. That the monitor answers at 0x50 was only probed; reading the EDID and the standby and no-power cases are still 2.10's.

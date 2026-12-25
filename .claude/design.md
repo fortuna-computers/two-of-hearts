@@ -133,7 +133,7 @@ The kernel running on the PC as a normal program (DECISIONS "The kernel also run
 - **It runs on** any PC with Linux, ARM (Andre's Raspberry Pi 4) or Intel/AMD (DECISIONS "The emulator runs on Linux").
 - **Several emulators can run at once**, each with its own card, settings and socket (DECISIONS "Several emulators at once; only the board needs a lock").
 
-Claude's proposal, not agreed yet (shown to Andre 2026-12-24 as a defaults sheet):
+The smaller choices (DECISIONS "The emulator's defaults"):
 1. `/rom`: the board's built-in files, with the programs compiled for the PC.
 2. Settings kept in flash: a file on the PC.
 3. Sound: the PC's speakers; without the window, played to nowhere at the right pace.
@@ -148,6 +148,10 @@ Claude's proposal, not agreed yet (shown to Andre 2026-12-24 as a defaults sheet
 12. Keys: Ctrl+Shift+F12 opens kshell (there is no BOOT button), Ctrl+Shift+F11 takes a screenshot.
 13. The SD card's folder: links are Linux symbolic links, executables have Linux's executable permission.
 14. Faults for tests: `/dev/emulator`, which exists only there, takes the card out, puts it back or cuts the power.
+
+To test early:
+- Ending a program that is stuck in a loop: its threads are the PC's, and Linux has no safe call to end one from outside.
+- `vfork` on the PC, as on the board ("Programs" below).
 
 ### Drivers
 
