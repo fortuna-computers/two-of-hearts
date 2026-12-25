@@ -189,7 +189,8 @@ To test early:
 | Small storage | small named values that survive power-off | internal flash |
 | I2C bus | exchange bytes with an address | GPIO 7/8 |
 
-- Still to be discussed, in this order: how data that arrives by itself (a key, a serial byte) gets from the driver to the kernel; devices that come and go; errors, and a device that stops answering; hardware shared by several drivers (the I2C bus, the C6, the limit on PSRAM copies during video); working after a kernel crash, for kshell; each kind's calls and standard settings.
+- Data that arrives by itself (a key, serial bytes, samples from the microphone): the driver calls a function the kernel gave it at start, which puts the data in the kernel's queue and returns at once, so it can be called from an interrupt. If the queue is full the data is lost, and the kernel counts it and logs it. Network connections are the exception: the driver only says that something arrived, and the kernel fetches it when it has room (DECISIONS "Drivers hand over what arrives").
+- Still to be discussed, in this order: devices that come and go; errors, and a device that stops answering; hardware shared by several drivers (the I2C bus, the C6, the limit on PSRAM copies during video); working after a kernel crash, for kshell; each kind's calls and standard settings.
 - Built in, with all platform code in a folder per platform (DECISIONS). Folder names are Claude's proposal:
 
 ```
