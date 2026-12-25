@@ -10,7 +10,7 @@ DECISIONS "Drivers: device types, layers and restarts (5.2)". Behavior: `design.
 
 ```c
 typedef enum { OK, ERROR_BAD_REQUEST, ERROR_NOT_SUPPORTED, ERROR_NO_MEMORY, ERROR_GONE,
-       ERROR_NO_ANSWER } Error;       /* the only list: 5.2c adds the errors of its device types here */
+       ERROR_NO_ANSWER } Error;       /* the only list: 5.2b and 5.2c add theirs here, as ERROR_DISK_DAMAGED */
 const char *error_text(Error e);      /* "not answering"; every error has its text */
 
 typedef enum { DEVICE_NONE /* only used by other drivers */, DEVICE_SCREEN, DEVICE_KEYBOARD,

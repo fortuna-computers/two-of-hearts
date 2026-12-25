@@ -28,10 +28,10 @@ typedef struct { char name[16]; bool connected, automatic; NetAddress address, g
 | `find_address(d, const char *name, void *owner)`, `find_name(d, const NetAddress *, void *owner)` | Ends with an event |
 | `cancel_find(d, void *owner)` | No event comes after it |
 | `connect(d, const NetAddress *, void *owner, Connection **)` | |
-| `serve(d, uint16_t port, void *owner, Connection **)` | `ERROR_PORT_IN_USE` |
-| `accept(d, Connection *server, void *owner, Connection **, NetAddress *from)` | After `NET_VISITOR`. `ERROR_NOTHING_NOW` if there is none |
+| `serve(d, uint16_t port, void *owner, Connection **)` | `ERROR_NETWORK_PORT_IN_USE` |
+| `accept(d, Connection *server, void *owner, Connection **, NetAddress *from)` | After `NET_VISITOR`. `ERROR_NETWORK_NOTHING_NOW` if there is none |
 | `open_udp(d, uint16_t port, void *owner, Connection **)` | 0: any free port |
-| `send(d, c, const void *, size_t, size_t *sent)`, `receive(d, c, void *, size_t, size_t *got)` | As much as fits or is there; `ERROR_NOTHING_NOW` if nothing; `receive` gives OK with 0 bytes when the other side ended |
+| `send(d, c, const void *, size_t, size_t *sent)`, `receive(d, c, void *, size_t, size_t *got)` | As much as fits or is there; `ERROR_NETWORK_NOTHING_NOW` if nothing; `receive` gives OK with 0 bytes when the other side ended |
 | `send_to(d, c, const NetAddress *, const void *, size_t)`, `receive_from(d, c, NetAddress *, void *, size_t, size_t *)` | UDP, whole messages |
 | `end_sending(d, c)`, `close(d, c)` | |
 | `set_option(d, c, NetOption, int)`, `get_option(d, c, NetOption, int *)` | `NET_KEEPALIVE` for now |
@@ -39,13 +39,13 @@ typedef struct { char name[16]; bool connected, automatic; NetAddress address, g
 
 Events: `found_event(owner, Error, const NetAddress *list, unsigned count, const char *name)`, `changed_event(owner, NetEvent, Error)` with `NET_CONNECTED`, `NET_VISITOR`, `NET_DATA`, `NET_ROOM`, `NET_FAILED`, and `interfaces_changed_event(d)`. The first two take the `Device` too, as first argument.
 
-Errors: `ERROR_NOTHING_NOW`, `ERROR_PORT_IN_USE`, `ERROR_REFUSED`, `ERROR_NOT_FOUND`, `ERROR_UNREACHABLE`, `ERROR_CONNECTION_LOST`.
+Errors: `ERROR_NETWORK_NOTHING_NOW`, `ERROR_NETWORK_PORT_IN_USE`, `ERROR_NETWORK_REFUSED`, `ERROR_NETWORK_NOT_FOUND`, `ERROR_NETWORK_UNREACHABLE`, `ERROR_NETWORK_CONNECTION_LOST`.
 
 ## `wifi.h`
 
 - `WifiNetwork`: `name[33]`, `int signal` (dBm), `bool needs_password`.
-- Driver: `set_on(d, bool)`, `set_country(d, const char *code)`, `search(d, bool)`, `join(d, const char *name, const char *password)` (NULL without one), `leave(d)`. `ERROR_RESTART_NEEDED` from `set_country`: the module then calls `driver_restart`.
-- Events: `nearby_event(d, const WifiNetwork *)`, `joined_event(d, Error)` (OK, `ERROR_WRONG_PASSWORD`, `ERROR_NOT_IN_RANGE`), `dropped_event(d)`.
+- Driver: `set_on(d, bool)`, `set_country(d, const char *code)`, `search(d, bool)`, `join(d, const char *name, const char *password)` (NULL without one), `leave(d)`. `ERROR_WIFI_RESTART_NEEDED` from `set_country`: the module then calls `driver_restart`.
+- Events: `nearby_event(d, const WifiNetwork *)`, `joined_event(d, Error)` (OK, `ERROR_WIFI_WRONG_PASSWORD`, `ERROR_WIFI_NOT_IN_RANGE`), `dropped_event(d)`.
 
 ## `bluetooth.h`
 
@@ -57,8 +57,8 @@ Errors: `ERROR_NOTHING_NOW`, `ERROR_PORT_IN_USE`, `ERROR_REFUSED`, `ERROR_NOT_FO
 ## `clock.h`, `storage.h`, `i2c.h`
 
 - `ClockDriver`: `read(d, int64_t *utc_us, bool *trusted)`, `set(d, int64_t utc_us)`; microseconds since 1970.
-- `StorageDriver`: `get(d, const char *name, void *, size_t size, size_t *got)`, `set(d, name, const void *, size_t)`, `remove(d, name)`. `STORAGE_VALUE_MAX` 4096, `STORAGE_NAME_MAX` 15 (the limit of NVS, IDF's store, without its final zero). `ERROR_NO_VALUE`, `ERROR_FULL`.
-- `I2cDriver`: `exchange(d, uint8_t address, const void *out, size_t out_size, void *in, size_t in_size)`; a size of 0 leaves that half out. An address where nobody answers is `ERROR_NOBODY`, not `ERROR_NO_ANSWER`: the bus works, so it isn't restarted.
+- `StorageDriver`: `get(d, const char *name, void *, size_t size, size_t *got)`, `set(d, name, const void *, size_t)`, `remove(d, name)`. `STORAGE_VALUE_MAX` 4096, `STORAGE_NAME_MAX` 15 (the limit of NVS, IDF's store, without its final zero). `ERROR_STORAGE_NO_VALUE`, `ERROR_STORAGE_FULL`.
+- `I2cDriver`: `exchange(d, uint8_t address, const void *out, size_t out_size, void *in, size_t in_size)`; a size of 0 leaves that half out. An address where nobody answers is `ERROR_I2C_NOBODY`, not `ERROR_NO_ANSWER`: the bus works, so it isn't restarted.
 - `clock.h` must not hide the C library's names: call the file `clock_device.h` if an include finds the wrong one.
 
 ## Steps

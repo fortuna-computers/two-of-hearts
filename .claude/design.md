@@ -294,7 +294,8 @@ Sectors only: numbered blocks of 512 bytes, with no idea of files. The FAT code 
 - Common code queues the requests of several programs; the driver sees one at a time.
 - Common code calls the check at start, about once a second while the card is idle, and after a read or write fails, to tell "there is no card" from "the card isn't answering"; only the second leads to a restart. The Nano's pin list shows no line that detects a card. USB sticks don't need the regular check, since USB tells when one is plugged in.
 - After a restart made by the kernel, the identity is compared: with the same card, open files go on; with another, they give an error. If the card was really out, its open files are lost even if the same card comes back, since a PC may have changed it.
-- Standard settings, all read-only: `size`, `name`, `serial`, `read_only`.
+- A sector that the card can't read or write gives the program an error, without a restart; the rest of the card goes on working.
+- Standard settings, all read-only: `size`, `name`, `serial_number`, `read_only`.
 - To test (task 2.11): how long the check takes, with a card and with the slot empty, and what it does to the video.
 
 #### Serial

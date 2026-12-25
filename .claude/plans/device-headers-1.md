@@ -8,7 +8,7 @@ What each call does and why: `design.md` "Screen", "Keyboard and mouse", "Disk",
 
 ## For every header
 
-- `XDriver` starts with `Driver common`, `XEvents` with `DeviceEvents common`. All functions return `Error` unless shown otherwise.
+- `XDriver` (filled in by the driver) starts with `Driver common`, `XEvents` (filled in by the module) with `DeviceEvents common`. Each header has, in this order and under these titles: types, the two structs, calls, events. All functions return `Error` unless shown otherwise.
 - Each event has a `static inline` function that the driver calls, which does nothing without a module: `keyboard_key_event(d, key, pressed)` calls the module's `key_event`.
 - Each call with a `Device` has one too, for the modules: `keyboard_set_lights(d, lights)` finds the driver by `d->driver` and returns `ERROR_NOT_SUPPORTED` if the function is NULL (`drivers-common.md` or, once developed, `kernel/driver.h`). Calls without a `Device` (the disk's `check`, the crash calls) are made through the driver's struct.
 - Events marked (i) may come from an interrupt; the module's function returns at once and calls no driver.
@@ -122,20 +122,60 @@ The driver does nothing about keys held when a device goes away: the module rele
 
 ## `disk.h`
 
+Approved by Andre; the comments go in the header as they are.
+
 ```c
-typedef struct { uint32_t sector_size; uint64_t sectors; bool read_only;
-                 char maker[16], name[32], serial[32]; } DiskInfo;
+typedef struct {
+    uint32_t sector_size;                 /* bytes, normally 512 */
+    uint64_t sectors;
+    bool read_only;
+    char maker[16], name[32], serial_number[32]; /* tell one card from another */
+} DiskInfo;
+
+/* ---- Filled in by the driver ---- */
+typedef struct {
+    Driver common;
+    Error (*describe)(Device *, DiskInfo *);
+    Error (*read)(Device *, uint64_t sector, uint32_t count, void *to);
+    Error (*write)(Device *, uint64_t sector, uint32_t count, const void *from);
+    Error (*flush)(Device *);
+
+    /* Optional. Asks now whether there is a card. If that changed, the driver calls device_add
+       or device_remove before returning. OK with an empty slot too. NULL: the hardware tells
+       by itself, as USB does. It has no Device, since an empty slot has none. */
+    Error (*check)(void);
+
+    /* Optional. After a kernel crash: as read and write, without interrupts, locks or memory
+       allocation. The first call starts the disk again from zero. */
+    Error (*crash_disk_read)(uint64_t sector, uint32_t count, void *to);
+    Error (*crash_disk_write)(uint64_t sector, uint32_t count, const void *from);
+} DiskDriver;
+
+/* ---- Filled in by the module ---- */
+typedef struct {
+    DeviceEvents common;                  /* a card was added or removed; no events of its own */
+} DiskEvents;
+
+/* ---- Calls: from the module to the driver, one at a time per disk ----
+   ERROR_DISK_DAMAGED: the disk answers, but can't read or write that sector. */
+
+/* Gets the disk's size and identity. */
+Error disk_describe(Device *, DiskInfo *);
+
+/* Reads `count` sectors, starting at `sector`. Returns when they are in `to`, which can be
+   any memory. ERROR_BAD_REQUEST beyond the end. After an error, `to` may be half filled. */
+Error disk_read(Device *, uint64_t sector, uint32_t count, void *to);
+
+/* Writes `count` sectors, starting at `sector`. The disk may still be saving them when this
+   returns: see disk_flush. ERROR_NOT_SUPPORTED if it is read-only. After an error, any of
+   these sectors may have the old or the new data. */
+Error disk_write(Device *, uint64_t sector, uint32_t count, const void *from);
+
+/* Returns when everything written so far would survive a power cut. */
+Error disk_flush(Device *);
 ```
 
-| Driver | |
-|---|---|
-| `check(void)` | Optional: NULL means that the hardware tells by itself, so no regular check. OK with an empty slot; `device_add` and `device_remove` say what changed. Called between `driver_begin` and `driver_end` |
-| `describe(d, DiskInfo *)` | |
-| `read(d, uint64_t sector, uint32_t count, void *)`, `write(d, sector, count, const void *)` | Any memory address: a driver that needs alignment copies. Beyond the end: `ERROR_BAD_REQUEST` |
-| `flush(d)` | |
-| `crash_disk_read(sector, count, void *)`, `crash_disk_write(sector, count, const void *)` | Optional |
-
-No events of its own.
+`check` is called between `driver_begin` and `driver_end`. A driver whose hardware needs aligned memory copies. Data spoiled on the wires: the driver tries again a few times before any error. `ERROR_DISK_DAMAGED` goes in the list in `kernel/driver.h`, with its text.
 
 ## `serial.h`
 
