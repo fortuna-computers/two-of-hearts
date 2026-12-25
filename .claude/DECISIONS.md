@@ -188,3 +188,4 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
 - **2026-12-24, `bringup/c6-update` sends only after a start by hand (2.4b1),** that is, power or the reset pin. Excluding only its own restart would let a crash or watchdog restart repeat the update forever.
 
 - **2026-12-24, The sounds for the ear start with BOOT (2.6a),** not right after the `RESULT` line, so that the board doesn't keep playing with nobody there.
+- **2026-12-24, What the emulator is for.** (Andre.) In order: (1) faster development, since tests on the board can take long; (2) Claude communicates with it and debugs directly on it; (3) maybe, two developments at the same time, one on the board and one on the emulator; (4) Andre gets the feel of a feature.

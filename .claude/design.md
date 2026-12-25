@@ -120,6 +120,19 @@ The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a
 - **Memory protection** is a compile-time option (DECISIONS). The kernel says which areas a program may use; the platform enforces it. On the P4 that means program (user) mode and the PMP. ESP-IDF 6.1 appears to run everything in machine mode and already uses part of the PMP's list ("Memory of a program" below), so whether enough is left for programs is the first thing to test.
 - **Calls to the kernel** go through one gate: a trap when protection is on, a direct call when it is off.
 
+### Emulator
+
+The kernel running on the PC as a normal program (DECISIONS "The kernel also runs on the PC, emulated"). What it is for, in order (DECISIONS "What the emulator is for"): faster development, Claude debugging directly on it, perhaps a second development in parallel with the board's, and Andre trying how a feature feels.
+
+Open, in the order they are being discussed (since 2026-12-24):
+1. How programs run: compiled for the PC, or the board's RISC-V files.
+2. A window, no window, or both.
+3. How faithful it is: memory limits, speed, a program that crashes.
+4. The devices: SD card, `/rom`, settings kept in flash, sound, network, Bluetooth, clock.
+5. Starting, restarting, a kernel crash, kshell.
+6. Which machines it must run on.
+7. Two developments at once: `.claude/DEV.lock` allows only one today.
+
 ### Drivers
 
 - A driver fills in the small interface of its kind of device; common kernel code turns it into a resource (DECISIONS "Small drivers").
