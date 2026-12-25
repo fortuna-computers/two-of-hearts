@@ -128,11 +128,12 @@ The kernel running on the PC as a normal program (DECISIONS "The kernel also run
 - **The window** is an option of the one emulator, made with SDL3 (DECISIONS "One emulator, with an optional SDL3 window"). Without it everything runs the same, and the screen is still in `/dev/screen/pixels`.
 - **Screenshots** must be easy for Claude to take, with or without the window, as image files it can show in the conversation (DECISIONS "Claude shows screenshots in the conversation"). Task 3.6.
 - **A program that crashes** ends alone, as on the board with memory protection: the emulator logs its name and the source line, and tells its parent (DECISIONS "In the emulator, only the crashed program ends"). A fault in the kernel's own code is a kernel crash. Under `gdb` the emulator first stops at the fault. Not noticed: a program that writes into another's memory or the kernel's. A special build with the compiler's memory checks can find many of those; to test: that it works with programs loaded by our kernel.
+- **Speed**: full speed, always so in tests. Once the window manager exists, an optional "board speed" mode slows the copies to the screen and the SD card to what was measured on the board (DECISIONS "The emulator's board speed mode"). The processor's speed isn't imitated, so what feels fast there must still be judged on the board.
 
 Open, in the order they are being discussed (since 2026-12-24):
-1. How faithful it is: speed, memory limits.
-2. The devices: SD card, `/rom`, settings kept in flash, sound, network, Bluetooth, clock.
-3. Starting, restarting, a kernel crash, kshell.
+1. The devices: SD card, `/rom`, settings kept in flash, sound, network, Bluetooth, clock.
+2. Starting, restarting, a kernel crash, kshell.
+3. Memory limits.
 4. Which machines it must run on.
 5. Two developments at once: `.claude/DEV.lock` allows only one today.
 
