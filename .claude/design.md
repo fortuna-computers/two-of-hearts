@@ -196,7 +196,8 @@ To test early:
   - Claude's proposal, not agreed yet: `/dev/emulator` can make a device stop answering, to test this.
 - Copying a rectangle returns at once; the screen driver cuts it into pieces, sends them at the pace the video can take, and says when it is done (DECISIONS "The screen driver paces the copies").
 - Hardware shared by several drivers, Claude's proposals, not agreed yet (for the defaults sheet): the I2C bus does one exchange at a time; Wi-Fi and Bluetooth, both on the C6, restart together.
-- Still to be discussed, in this order: working after a kernel crash, for kshell; each kind's calls and standard settings.
+- After a kernel crash the normal calls can't be trusted. Three kinds have a few extra crash calls, which use no interrupts, locks or memory allocation and start the hardware again from zero: serial (send and receive bytes), disk (read and write sectors) and screen (show kshell's framebuffer). Only serial is guaranteed; the others answer "not available" if the board can't do it, and kshell goes on without them (DECISIONS "Crash calls in three kinds of drivers").
+- Still to be discussed: each kind's calls and standard settings, one kind at a time.
 - Built in, with all platform code in a folder per platform (DECISIONS). Folder names are Claude's proposal:
 
 ```
@@ -245,7 +246,7 @@ How it reaches things (Claude's proposal, shown to Andre):
 |---|---|---|
 | Display | through the video driver | the same, if the video still runs or can be restarted |
 | Cable | through the serial driver | the serial driver's simple mode, without interrupts or FreeRTOS |
-| Keyboard | through its driver | maybe; the cable is the one to count on |
+| Keyboard | through its driver | not available; keys come from the PC, by the cable |
 | Resources | the kernel's calls, with a time limit | not available |
 | Kernel internals | reads its structures | the same, checking each pointer |
 | SD card | through the kernel | its own mount on the driver, read-only: the kernel may have left changes half done |
