@@ -23,14 +23,14 @@ struct Driver {
     Driver *uses;            /* the driver below that it can't work without, or NULL */
     Error (*start)(void);
     void (*stop)(void);
-    DriverCommon common;     /* the common part's own; starts as zeros */
+    DriverState state;       /* the common part's own; starts as zeros */
 };
 
 struct Device {
     Driver *driver;
     char name[48];           /* cut if longer */
-    void *private;           /* the driver's */
-    void *module;            /* the kernel module's, set in its added_event() */
+    void *driver_data;
+    void *module_data;       /* the module sets it in its added_event() */
     /* then the common part's own: users, gone, next */
 };
 ```
@@ -40,14 +40,14 @@ For the platform and the kernel's start:
 | Call | What it does |
 |---|---|
 | `void drivers_init(void)` | The platform calls it once, after `log_init` |
-| `void drivers_start(Driver *const list[])` | NULL ends the list. Creates the thread "drivers", which starts them in order; returns when all were tried |
+| `void drivers_start(Driver *const list[])` | NULL ends the list; a driver comes after the one it uses. The events are registered before. Creates the thread "drivers", which starts them in order; returns when all were tried |
 | `void drivers_stop(void)` | Stops the running ones backwards; returns when done. Harmless before `drivers_start` (which then starts nothing) or twice |
 
 For drivers:
 
 | Call | What it does |
 |---|---|
-| `Device *device_add(Driver *, const char *name, void *private)` | From threads only. NULL without memory (logged). The driver sends events only after it returns |
+| `Device *device_add(Driver *, const char *name, void *driver_data)` | From threads only. NULL without memory (logged). The driver sends events only after it returns |
 | `void device_remove(Device *)` | From threads only; the pointer is then invalid for the driver, which sends nothing more for it |
 | `void driver_ask_restart(Driver *)` | "My hardware stopped by itself." From threads and interrupts; returns at once |
 
@@ -57,7 +57,7 @@ For kernel modules:
 |---|---|
 | `void events_register(DeviceEvents *)` | Before `drivers_start`. One per type; a second one is a kernel crash |
 | `Driver *driver_next(Driver *previous)` | Goes through the list; NULL gives the first |
-| `void driver_status(Driver *, DriverStatus *)` | State (stopped, starting, working, restarting, failed), the error, and the driver below that caused it |
+| `void driver_status(Driver *, DriverStatus *)` | `phase` (a `DriverPhase`: stopped, starting, working, restarting, failed), the error, and the driver below that caused it |
 | `Error driver_begin(Driver *)`, `void driver_end(Driver *)` | Around every call that has no device. `ERROR_GONE` if it isn't working; never waits |
 | `Error device_begin(Device *)`, `void device_end(Device *)` | The same, around every call to a device. Works from the moment the device is announced, even while its driver's `start` still runs, so that `added_event` can use it |
 | `Recovery recovery_begin(Driver *)` | Before the first try of a request |
@@ -101,11 +101,11 @@ A request that can't be repeated (serial, sound) calls `driver_retry` once, only
 
 ## How it works
 
-- **One lock** (`Lock`) for the list, states, devices and requests. Never held while calling a driver or a module.
+- **One lock** (`Lock`) for the list, phases, devices and requests. Never held while calling a driver or a module.
 - **The thread "drivers"** does all starts, stops and restarts, one request at a time. A request (`Driver *`, the start number seen, the waiting thread, done, `next`) is on the waiting thread's stack. Set `done` and call `thread_wake` both under the lock, so the request and the thread are still there.
 - **Start number:** each driver counts its starts, and `Recovery` holds the driver, the number seen and the step. A request whose number is old is already done: that makes one restart out of two callers' same fault. It still uses up a step of each caller.
 - **Steps:** step 0 restarts the driver alone (with those that use it), step 1 the one it uses, and so on down. If a start fails, go on to the next step at once. After the last: failed.
-- **A restart's group** is the driver and everything whose `uses` chain reaches it. For the whole group: state "restarting" (so `begin` gives `ERROR_GONE`), wait until no call is in progress, `stop` backwards in list order, remove the devices left (`removed_event(d, true)`), `start` in list order. A wait over 10 s is logged once, with the driver's name, and goes on.
+- **A restart's group** is the driver and everything whose `uses` chain reaches it. For the whole group: phase "restarting" (so `begin` gives `ERROR_GONE`), wait until no call is in progress, `stop` backwards in list order, remove the devices left (`removed_event(d, true)`), `start` in list order. A wait over 10 s is logged once, with the driver's name, and goes on.
 - **A start whose `uses` isn't working** isn't tried: failed, because of the one below.
 - **Failed** drivers are stopped (if they had started) and have no devices (`removed_event(d, false)`). Those that use them fail too.
 - **`driver_ask_restart`** sets an atomic flag in the driver and wakes the thread. It goes through the same steps; asking again within 60 s of the last restart it asked for means failed, so a chip that keeps resetting doesn't loop for ever.
@@ -120,7 +120,7 @@ A request that can't be repeated (serial, sound) calls `driver_retry` once, only
 - `start` announces what is already connected before it returns. If it fails, it leaves everything as before.
 - `stop` always works, and after it returns nothing more comes from the driver.
 - Every call ends within a known time.
-- A call may still run on a device just removed: keep what `private` points to valid until `stop`.
+- A call may still run on a device just removed: keep what `driver_data` points to valid until `stop`.
 - Drivers of one platform call each other by name; such a function must bear being called while its driver is stopped or restarting, and then returns an error.
 - `uses` names only a driver it can't work without. The screen asks the monitor over I2C but leaves `uses` NULL: a stuck bus must not cost the picture (it reports `MONITOR_UNKNOWN`).
 
