@@ -61,8 +61,7 @@ For kernel modules:
 | `Error driver_begin(Driver *)`, `void driver_end(Driver *)` | Around every call that has no device. `ERROR_GONE` if it isn't working; never waits |
 | `Error device_begin(Device *)`, `void device_end(Device *)` | The same, around every call to a device. Works from the moment the device is announced, even while its driver's `start` still runs, so that `added` can use it |
 | `Recovery recovery_begin(Driver *)` | Before the first try of a request |
-| `bool driver_recover(Recovery *)` | After `ERROR_NO_ANSWER`: takes the next step and waits for it. True: try again. False: the driver is marked as failed |
-| `bool driver_wait(Recovery *)` | After `ERROR_GONE`: true if a restart was the reason and the driver works again; false at once if not |
+| `bool driver_retry(Recovery *, Error)` | After each try; true: try again. `ERROR_NO_ANSWER`: takes the next step and waits for it; false if the driver is now marked as failed. `ERROR_GONE`: if a restart was the reason, waits for it, and true if the driver works again; false at once if not. Anything else, `OK` too: false at once. False also when `drivers_stop` comes during a wait |
 | `Error driver_restart(Driver *)` | By hand, also for a failed one. If one below has failed, starts from the lowest failed |
 
 `DeviceModule` has `type`, `added(Device *)` and `removed(Device *, bool restarting)`. `device_module(const Device *)` (inline) returns the registered one, or NULL; it takes no lock, so events can use it from interrupts.
@@ -93,10 +92,10 @@ do {
         e = disk_read(d, sector, count, buf);
         device_end(d);
     }
-} while ((e == ERROR_NO_ANSWER && driver_recover(&r)) || (e == ERROR_GONE && driver_wait(&r)));
+} while (driver_retry(&r, e));
 ```
 
-A request that can't be repeated (serial, sound) calls `driver_recover` once and returns the error. Its module keeps the `Recovery` between requests and begins a new one after a call that works; that is how a success resets the count.
+A request that can't be repeated (serial, sound) calls `driver_retry` once, only after `ERROR_NO_ANSWER`, ignores its answer and returns the error. Its module keeps the `Recovery` between requests and begins a new one after a call that works; that is how a success resets the count.
 
 ## How it works
 
@@ -110,7 +109,7 @@ A request that can't be repeated (serial, sound) calls `driver_recover` once and
 - **`driver_ask_restart`** sets an atomic flag in the driver and wakes the thread. It goes through the same steps; asking again within 60 s of the last restart it asked for means failed, so a chip that keeps resetting doesn't loop for ever.
 - **`device_remove`** never waits: it takes the device out of the list, calls `removed`, and frees the memory when no call uses it any more (perhaps in `device_end`). This matters because the disk's `check` calls it from inside a call.
 - `device_add` on a driver that is stopped or failed logs an error and returns NULL.
-- `driver_recover`, `driver_wait`, `driver_restart` in the thread "drivers" would wait for itself: kernel crash. From `added` and `removed` they are forbidden in any thread (a driver's thread would wait for its own stop); only the first case is detected. A call in `added` that gets `ERROR_NO_ANSWER`: the module logs it and calls `driver_ask_restart`.
+- `driver_retry` and `driver_restart` in the thread "drivers" would wait for itself: kernel crash. From `added` and `removed` they are forbidden in any thread (a driver's thread would wait for its own stop); only the first case is detected. A call in `added` that gets `ERROR_NO_ANSWER`: the module logs it and calls `driver_ask_restart`.
 - **Log**, part `drivers`: `sd: started (12 ms)`, `sd: added SanDisk SC32G`, `sd: removed SanDisk SC32G`, `sd: ERROR: not answering, restarting`, `wifi: ERROR: failed: c6 failed`. No line for each request.
 
 ### What a driver must do (goes in `doc/`)
@@ -145,12 +144,12 @@ A request that can't be repeated (serial, sound) calls `driver_recover` once and
 - `device_remove` from inside a call to the same driver.
 - No answer once: step 0 only; the events are stop, `removed(restarting)`, start, `added`; the request works.
 - No answer until the one below restarts: a neighbour using the same one restarts too, in the right order; a driver outside the group doesn't.
-- No answer for ever: failed, `driver_recover` returns false, later `begin` gives `ERROR_GONE`; then `driver_restart` brings it back.
+- No answer for ever: failed, `driver_retry` returns false, later `begin` gives `ERROR_GONE`; then `driver_restart` brings it back.
 - A restart where `start` fails: goes straight to the next step.
-- Two threads with the same fault: one restart. A third thread gets `ERROR_GONE` meanwhile, and `driver_wait` returns true. After an ordinary removal, `driver_wait` returns false at once.
+- Two threads with the same fault: one restart. A third thread gets `ERROR_GONE` meanwhile, and `driver_retry` returns true. After an ordinary removal it returns false at once, as after `OK` and `ERROR_BAD_REQUEST`. `drivers_stop` during the wait: false.
 - The restart waits for a slow call to end.
 - `driver_ask_restart` from a thread: restarts the group; again at once: failed.
-- `test/pc/misuse.c`: `driver_recover` in the thread "drivers", and two modules of one type, are kernel crashes.
+- `test/pc/misuse.c`: `driver_retry` in the thread "drivers", and two modules of one type, are kernel crashes.
 - `test/pc/emulator.sh` still passes unchanged ("stopped" is the last line).
 
 `make test` and `make test-threads` must pass.
