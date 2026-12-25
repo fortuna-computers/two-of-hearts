@@ -1,0 +1,156 @@
+# The drivers' common part (5.2a)
+
+**Goal:** `kernel/driver.h` and `driver.c`: the kernel starts the platform's drivers from a list, knows their devices, restarts what stops answering and stops everything before the end. Tested on the PC with fake drivers; there is no real one yet (6.3 brings the first). The headers of the device types are 5.2b and 5.2c.
+
+## Decisions
+
+DECISIONS "Drivers: device types, layers and restarts (5.2)". Behavior: `design.md` "Drivers".
+
+## The interface, `kernel/driver.h`
+
+```c
+typedef int Error;     /* int, so that a device type can add its own from ERROR_OWN on */
+enum { OK, ERROR_BAD_REQUEST, ERROR_NOT_SUPPORTED, ERROR_NO_MEMORY, ERROR_GONE,
+       ERROR_NO_ANSWER, ERROR_OWN = 100 };
+const char *error_text(Error e);      /* "not answering"; "error 100" style for the types' own */
+
+typedef enum { DEVICE_NONE /* only used by other drivers */, DEVICE_SCREEN, DEVICE_KEYBOARD,
+    DEVICE_MOUSE, DEVICE_SOUND, DEVICE_DISK, DEVICE_SERIAL, DEVICE_NETWORK, DEVICE_WIFI,
+    DEVICE_BLUETOOTH, DEVICE_CLOCK, DEVICE_STORAGE, DEVICE_I2C, DEVICE_TYPES } DeviceType;
+
+struct Driver {
+    const char *name;
+    DeviceType type;
+    Driver *uses;            /* the driver below, or NULL */
+    Error (*start)(void);
+    void (*stop)(void);
+    DriverCommon common;     /* the common part's own; starts as zeros */
+};
+
+struct Device {
+    Driver *driver;
+    char name[48];           /* cut if longer */
+    void *private;           /* the driver's */
+    void *module;            /* the kernel module's, set in its added() */
+    /* then the common part's own: users, gone, next */
+};
+```
+
+For the platform and the kernel's start:
+
+| Call | What it does |
+|---|---|
+| `void drivers_init(void)` | The platform calls it once, after `log_init` |
+| `void drivers_start(Driver *const list[])` | NULL ends the list. Creates the thread "drivers", which starts them in order; returns when all were tried |
+| `void drivers_stop(void)` | Stops the running ones backwards; returns when done. Harmless before `drivers_start` (which then starts nothing) or twice |
+
+For drivers:
+
+| Call | What it does |
+|---|---|
+| `Device *device_add(Driver *, const char *name, void *private)` | From threads only. NULL without memory (logged). The driver sends events only after it returns |
+| `void device_remove(Device *)` | From threads only; the pointer is then invalid for the driver, which sends nothing more for it |
+| `void driver_ask_restart(Driver *)` | "My hardware stopped by itself." From threads and interrupts; returns at once |
+
+For kernel modules:
+
+| Call | What it does |
+|---|---|
+| `void module_register(DeviceModule *)` | Before `drivers_start`. One per type; a second one is a kernel crash |
+| `Driver *driver_next(Driver *previous)` | Goes through the list; NULL gives the first |
+| `void driver_status(Driver *, DriverStatus *)` | State (stopped, starting, working, restarting, failed), the error, and the driver below that caused it |
+| `Error driver_begin(Driver *)`, `void driver_end(Driver *)` | Around every call that has no device. `ERROR_GONE` if it isn't working; never waits |
+| `Error device_begin(Device *)`, `void device_end(Device *)` | The same, around every call to a device |
+| `Recovery recovery_begin(Driver *)` | Before the first try of a request |
+| `bool driver_recover(Recovery *)` | After `ERROR_NO_ANSWER`: takes the next step and waits for it. True: try again. False: the driver is marked as failed |
+| `bool driver_wait(Recovery *)` | After `ERROR_GONE`: true if a restart was the reason and the driver works again; false at once if not |
+| `Error driver_restart(Driver *)` | By hand, also for a failed one. If one below has failed, starts from the lowest failed |
+
+`DeviceModule` has `type`, `added(Device *)` and `removed(Device *, bool restarting)`. `device_module(const Device *)` (inline) returns the registered one, or NULL; it takes no lock, so events can use it from interrupts.
+
+Each device type (5.2b, 5.2c) wraps these two structs, with the common one as first member, so the compiler checks every function without `void *`:
+
+```c
+typedef struct { Driver common; Error (*lights)(Device *, unsigned); } KeyboardDriver;
+typedef struct { DeviceModule common; void (*key)(Device *, uint16_t key, bool pressed); } KeyboardModule;
+```
+
+`platform_drivers` (`extern Driver *const platform_drivers[]`) is declared here too and defined in `platform/pc/drivers.c`, empty for now.
+
+### How a module makes a request
+
+It goes in `doc/`, because every module copies it:
+
+```c
+Recovery r = recovery_begin(&disk->common);
+do {
+    lock(&module_lock);                 /* removed() takes it to forget the device */
+    Device *d = current;
+    e = d ? device_begin(d) : ERROR_GONE;
+    unlock(&module_lock);               /* never held during a call to a driver */
+    if (e == OK) {
+        e = disk->read(d, sector, count, buf);
+        device_end(d);
+    }
+} while ((e == ERROR_NO_ANSWER && driver_recover(&r)) || (e == ERROR_GONE && driver_wait(&r)));
+```
+
+A request that can't be repeated (serial, sound) calls `driver_recover` once and returns the error. Its module keeps the `Recovery` between requests and begins a new one after a call that works; that is how a success resets the count.
+
+## How it works
+
+- **One lock** (`Lock`) for the list, states, devices and requests. Never held while calling a driver or a module.
+- **The thread "drivers"** does all starts, stops and restarts, one request at a time. A request (`Driver *`, the start number seen, the waiting thread, done, `next`) is on the waiting thread's stack. Set `done` and call `thread_wake` both under the lock, so the request and the thread are still there.
+- **Start number:** each driver counts its starts, and `Recovery` holds the driver, the number seen and the step. A request whose number is old is already done: that makes one restart out of two callers' same fault. It still uses up a step of each caller.
+- **Steps:** step 0 restarts the driver alone (with those that use it), step 1 the one it uses, and so on down. If a start fails, go on to the next step at once. After the last: failed.
+- **A restart's group** is the driver and everything whose `uses` chain reaches it. For the whole group: state "restarting" (so `begin` gives `ERROR_GONE`), wait until no call is in progress, `stop` backwards in list order, remove the devices left (`removed(d, true)`), `start` in list order. A wait over 10 s is logged once, with the driver's name, and goes on.
+- **A start whose `uses` isn't working** isn't tried: failed, because of the one below.
+- **Failed** drivers are stopped (if they had started) and have no devices (`removed(d, false)`). Those that use them fail too.
+- **`driver_ask_restart`** sets an atomic flag in the driver and wakes the thread. It goes through the same steps; asking again within 60 s of the last restart it asked for means failed, so a chip that keeps resetting doesn't loop for ever.
+- **`device_remove`** never waits: it takes the device out of the list, calls `removed`, and frees the memory when no call uses it any more (perhaps in `device_end`). This matters because the disk's `check` calls it from inside a call.
+- `device_add` on a driver that is stopped or failed logs an error and returns NULL.
+- `driver_recover`, `driver_wait`, `driver_restart` in the thread "drivers" would wait for itself: kernel crash. From `added` and `removed` they are forbidden in any thread (a driver's thread would wait for its own stop); only the first case is detected.
+- **Log**, part `drivers`: `sd: started (12 ms)`, `sd: added SanDisk SC32G`, `sd: removed SanDisk SC32G`, `sd: ERROR: not answering, restarting`, `wifi: ERROR: failed: c6 failed`. No line for each request.
+
+### What a driver must do (goes in `doc/`)
+
+- `start` announces what is already connected before it returns. If it fails, it leaves everything as before.
+- `stop` always works, and after it returns nothing more comes from the driver.
+- Every call ends within a known time.
+- A call may still run on a device just removed: keep what `private` points to valid until `stop`.
+- Drivers of one platform call each other by name; such a function must bear being called while its driver is stopped.
+
+## Steps
+
+1. `kernel/driver.h`, `kernel/driver.c`. If `driver.c` passes about 400 lines, put the devices in `kernel/device.c`.
+2. `kernel/main.c`: `drivers_start(platform_drivers)` before "started".
+3. `kernel/stop.c`: `drivers_stop()` first, in `kernel_stop` and `kernel_restart`.
+4. `platform/pc/main.c`: `drivers_init()` after `log_init()`. `kernel_stop` now waits, and `thread_sleep` outside the kernel's threads is a kernel crash (`platform/pc/thread.c`, `thread_sleep`), so after `sigwait` create a kernel thread that runs `kernel_stop(); exit(0);` and let the first thread `pause()` in a loop. A second Ctrl-C must still end the program at once.
+5. `platform/pc/drivers.c`, and the tests below. `Makefile`: `kernel/*.c` and `platform/pc/*.c` are found by themselves; `test/kernel/*.c` is all in `SCRIPTED`, run by `log.sh`, so take `log.c` alone there and add the other `test/kernel/*.c` to `TESTS`.
+6. Documents: new `doc/internals/drivers.md` (interface, request pattern, driver's duties) and links in both READMEs; `platform.md` (the platform also calls `drivers_init`, gives `platform_drivers`, and calls `kernel_stop` in a kernel thread); `emulator.md` if Ctrl-C's description changes. `.claude/modules/kernel/drivers.md` with a Code map, and its row in `design.md` "Modules".
+
+## Tests
+
+`test/kernel/drivers.c` (split it if it grows), with fake drivers whose `start`, `stop` and calls write to a list of events and fail on command:
+
+- Start in order, stop backwards; stop twice; stop before start; an empty list.
+- One fails at start: the rest work; those that use it fail with the reason below; `driver_status` says both.
+- Fixed device: `added` comes before `drivers_start` returns. No module for a type: nothing breaks.
+- Two devices of one type, one removed: the other goes on. A name that is too long.
+- Removal while a call runs in another thread: `removed` comes at once and the memory is still valid until `device_end`.
+- `device_remove` from inside a call to the same driver.
+- No answer once: step 0 only; the events are stop, `removed(restarting)`, start, `added`; the request works.
+- No answer until the one below restarts: a neighbour using the same one restarts too, in the right order; a driver outside the group doesn't.
+- No answer for ever: failed, `driver_recover` returns false, later `begin` gives `ERROR_GONE`; then `driver_restart` brings it back.
+- A restart where `start` fails: goes straight to the next step.
+- Two threads with the same fault: one restart. A third thread gets `ERROR_GONE` meanwhile, and `driver_wait` returns true. After an ordinary removal, `driver_wait` returns false at once.
+- The restart waits for a slow call to end.
+- `driver_ask_restart` from a thread: restarts the group; again at once: failed.
+- `test/pc/misuse.c`: `driver_recover` in the thread "drivers", and two modules of one type, are kernel crashes.
+- `test/pc/emulator.sh` still passes unchanged ("stopped" is the last line).
+
+`make test` and `make test-threads` must pass.
+
+## Checked for the Nano
+
+Read from the design, nothing tried: `lock` is a FreeRTOS mutex and can't be used from interrupts, hence "threads only" for announcing. The Nano's drivers have to announce from their own tasks, not from an interrupt.

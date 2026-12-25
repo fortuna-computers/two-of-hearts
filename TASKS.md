@@ -47,7 +47,9 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 5.1 The platform interface on the Nano, over FreeRTOS: the kernel starts, logs on the cable and passes the emulator's platform tests. After 6.1b; needs the board. Notes in `design.md` "Platforms". | | | Opus |
-| 5.2 The drivers' interfaces: the headers in `kernel/`, and the common part (list, start and stop, announcing devices, restart after a failure), tested on the PC. Before 6.3-6.6 (`design.md` "Drivers"). | | | |
+| 5.2a The drivers' common part, `kernel/driver.h`: list, start and stop, devices, restart after a failure; tested on the PC with fake drivers. Before 6.3-6.6. Plan: `.claude/plans/drivers-common.md`. | ✅ | L | Opus |
+| 5.2b Device types' headers: screen, keyboard, mouse, disk, serial. After 5.2a, before 6.3 and 6.4. Plan: `.claude/plans/device-headers-1.md`. | ✅ | M | Sonnet |
+| 5.2c Device types' headers: sound, network, Wi-Fi, Bluetooth, clock, small storage, I2C. After 5.2b, before 6.6. Plan: `.claude/plans/device-headers-2.md`. | ✅ | M | Sonnet |
 | 5.3 Nano: serial driver, with its crash calls. After 5.1 and 5.2. | | | |
 | 5.4 Nano: I2C bus, clock and small storage. After 5.1 and 5.2. | | | |
 | 5.5 Nano: screen driver, with paced copies and its crash call if the board can do it. After 5.4. | | | |

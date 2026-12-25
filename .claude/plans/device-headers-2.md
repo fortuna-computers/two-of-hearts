@@ -1,0 +1,74 @@
+# Device types: sound, network, Wi-Fi, Bluetooth, clock, small storage, I2C (5.2c)
+
+**Goal:** the other headers in `kernel/devices/`. After 5.2b, which sets the pattern: read its headers and `test/kernel/devices.c` first. Used from 6.6 on.
+
+## Decisions
+
+What each call does and why: `design.md` "Sound", "Network", "Wi-Fi control and Bluetooth control", "Clock, small storage and I2C bus", and the decisions named there. (i): may come from an interrupt. The other events come from threads.
+
+## `sound.h`
+
+`SoundInfo`: `rate`, `channels`, `piece_frames` (240 on the Nano), `pieces` (how many it holds; 6 there, for 30 ms), all `unsigned`.
+
+- Driver: `describe(d, SoundInfo *)`, `set_playing(d, bool)`, `play(d, const int16_t *piece)` (the memory stays untouched until `finished`; `ERROR_BAD_REQUEST` if it already holds all it can), `set_volume(d, unsigned)` (0 to 100).
+- Events: `finished(d)` (i), `gap(d, unsigned frames)` (i), `volume_changed(d, unsigned)`.
+
+## `network.h`
+
+```c
+typedef struct { bool v6; uint8_t bytes[16]; /* 4 used in IPv4 */ uint16_t port; } NetAddress;
+typedef struct Connection Connection;   /* the driver's; TCP connection, TCP server or UDP */
+typedef struct { char name[16]; bool connected, automatic; NetAddress address, gateway, names; uint8_t prefix; } NetInterface;
+```
+
+`owner` is the module's pointer, given back in each event. No call waits. After `close` returns, no event comes for that owner.
+
+| Driver | |
+|---|---|
+| `find_address(d, const char *name, void *owner)`, `find_name(d, const NetAddress *, void *owner)` | Ends with an event |
+| `cancel_find(d, void *owner)` | No event comes after it |
+| `connect(d, const NetAddress *, void *owner, Connection **)` | |
+| `serve(d, uint16_t port, void *owner, Connection **)` | `ERROR_PORT_IN_USE` |
+| `accept(d, Connection *server, void *owner, Connection **, NetAddress *from)` | After `NET_VISITOR`. `ERROR_NOTHING_NOW` if there is none |
+| `open_udp(d, uint16_t port, void *owner, Connection **)` | 0: any free port |
+| `send(d, c, const void *, size_t, size_t *sent)`, `receive(d, c, void *, size_t, size_t *got)` | As much as fits or is there; `ERROR_NOTHING_NOW` if nothing; `receive` gives OK with 0 bytes when the other side ended |
+| `send_to(d, c, const NetAddress *, const void *, size_t)`, `receive_from(d, c, NetAddress *, void *, size_t, size_t *)` | UDP, whole messages |
+| `end_sending(d, c)`, `close(d, c)` | |
+| `set_option(d, c, NetOption, int)`, `get_option(d, c, NetOption, int *)` | `NET_KEEPALIVE` for now |
+| `interfaces(d, NetInterface *list, unsigned size, unsigned *count)`, `set_interface(d, const NetInterface *)` | By name |
+
+Events: `found(owner, Error, const NetAddress *list, unsigned count, const char *name)`, `changed(owner, NetEvent, Error)` with `NET_CONNECTED`, `NET_VISITOR`, `NET_DATA`, `NET_ROOM`, `NET_FAILED`, and `interfaces_changed(d)`. The first two take the `Device` too, as first argument.
+
+Errors from `ERROR_OWN` on: `ERROR_NOTHING_NOW`, `ERROR_PORT_IN_USE`, `ERROR_REFUSED`, `ERROR_NOT_FOUND`, `ERROR_UNREACHABLE`, `ERROR_CONNECTION_LOST`.
+
+## `wifi.h`
+
+- `WifiNetwork`: `name[33]`, `int signal` (dBm), `bool needs_password`.
+- Driver: `set_on(d, bool)`, `set_country(d, const char *code)`, `search(d, bool)`, `join(d, const char *name, const char *password)` (NULL without one), `leave(d)`. `ERROR_RESTART_NEEDED` from `set_country`: the module then calls `driver_restart`.
+- Events: `nearby(d, const WifiNetwork *)`, `joined(d, Error)` (OK, `ERROR_WRONG_PASSWORD`, `ERROR_NOT_IN_RANGE`), `dropped(d)`.
+
+## `bluetooth.h`
+
+- `BluetoothAddress`: `bytes[6]`, `bool random`. `BluetoothDevice`: address, `name[48]`, `DeviceType type`. `PairedDevice`: a `BluetoothDevice` and `keys[256]` with `keys_size`, bytes that only the driver understands.
+- Driver: `set_on(d, bool)`, `search(d, bool)`, `pair(d, const BluetoothAddress *)`, `accept(d, const PairedDevice *list, unsigned count)` (replaces the previous list), `disconnect(d, const BluetoothAddress *)`.
+- Events: `nearby(d, const BluetoothDevice *)`, `type_number(d, const BluetoothAddress *, uint32_t)` (6 digits, zeros in front), `paired(d, Error, const PairedDevice *)`.
+- Before writing it, check in IDF's NimBLE (`ble_store.h`) that the keys of one device fit 256 bytes, and correct the number if not.
+
+## `clock.h`, `storage.h`, `i2c.h`
+
+- `ClockDriver`: `read(d, int64_t *utc_us, bool *trusted)`, `set(d, int64_t utc_us)`; microseconds since 1970.
+- `StorageDriver`: `get(d, const char *name, void *, size_t size, size_t *got)`, `set(d, name, const void *, size_t)`, `remove(d, name)`. `STORAGE_VALUE_MAX` 4096, `STORAGE_NAME_MAX` 15 (the limit of NVS, IDF's store, without its final zero). `ERROR_NO_VALUE`, `ERROR_FULL`.
+- `I2cDriver`: `exchange(d, uint8_t address, const void *out, size_t out_size, void *in, size_t in_size)`; a size of 0 leaves that half out. An address where nobody answers is `ERROR_NOBODY`, not `ERROR_NO_ANSWER`: the bus works, so it isn't restarted.
+- `clock.h` must not hide the C library's names: call the file `clock_device.h` if an include finds the wrong one.
+
+## Steps
+
+1. The seven headers.
+2. `test/kernel/devices.c` gets the seven types (split it if it passes about 300 lines).
+3. Documents: `doc/internals/device-types.md`, and the Code map in `.claude/modules/kernel/drivers.md`.
+
+`make test` and `make test-threads` must pass.
+
+## Open
+
+In OPEN_QUESTIONS: "IPv6".

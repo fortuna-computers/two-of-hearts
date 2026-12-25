@@ -180,12 +180,13 @@ To test early:
 
 ### Drivers
 
-- A driver fills in the small interface of its kind of device; common kernel code turns it into a resource (DECISIONS "Small drivers").
-- Every driver, whatever its kind, also has a small common part: its name, start, stop, and its state (working, or failed and why; a driver with nothing connected is working, with no devices). The kernel starts them all from one list, which kshell can show, and any device can be restarted the same way (DECISIONS "A common part in every driver").
+- A driver fills in the small interface of its device type (screen, disk, ...); common kernel code turns it into a resource (DECISIONS "Small drivers").
+- Every driver, whatever its device type, also has a small common part: its name, start, stop, and its state (working, or failed and why; a driver with nothing connected is working, with no devices). The kernel starts them all from one list, which kshell can show, and any device can be restarted the same way (DECISIONS "A common part in every driver").
 - Drivers know nothing of the tree: which path a device gets, such as `/dev/keyboard`, is decided in the kernel modules above (DECISIONS "Drivers don't know resource paths").
-- The kinds (DECISIONS "The kinds of drivers"):
+- Hardware that several drivers share has its own driver, which the others use; on the Nano `c6` (under Wi-Fi and Bluetooth) and `usb`. Such a driver has no device type, the kernel modules never see it, and it and the drivers above call each other by name, in both directions. To the kernel, each driver says which one it uses (DECISIONS "Drivers: device types, layers and restarts (5.2)").
+- The device types (DECISIONS "The kinds of drivers"):
 
-| Kind | What it offers | On the Nano |
+| Device type | What it offers | On the Nano |
 |---|---|---|
 | Screen | modes, framebuffer, palette, copy and fill rectangles | VGA |
 | Keyboard | keys pressed and released, lights | USB, Bluetooth |
@@ -202,14 +203,15 @@ To test early:
 
 - Data that arrives by itself (a key, serial bytes): the driver calls a function the kernel gave it at start, which puts the data in the kernel's queue and returns at once, so it can be called from an interrupt. If the queue is full the data is lost, and the kernel counts it and logs it. Network connections are the exception: the driver only says that something arrived, and the kernel fetches it when it has room (DECISIONS "Drivers hand over what arrives").
 - A driver has zero, one or more devices. It announces each one to the kernel when it appears, with its name (such as "Rii RK302"), and again when it goes away; the kernel makes and removes the resource. What a device sends says which device it came from. Fixed devices, such as the screen, are announced once, at start (DECISIONS "Drivers announce their devices").
-- No driver call waits forever: each ends with success or an error within a known time. The error says whether the request was bad or the device isn't answering. In the second case the kernel stops and starts the driver and, where repeating is harmless (sectors, but not serial bytes or sound), repeats the request once. If that fails too, the device is marked as failed, the log says why, and the program gets an error (DECISIONS "The kernel restarts a device that stops answering").
+- No driver call waits forever: each ends with success or an error within a known time. The error says whether the request was bad or the device isn't answering. In the second case the kernel restarts the driver and, where repeating is harmless (sectors, but not serial bytes or sound), repeats the request. If it still doesn't answer, it does the same with the driver below, and everything that uses that one. If that fails too, the driver is marked as failed, the log says why, and the program gets an error (DECISIONS "The kernel restarts a device that stops answering").
+  - To the modules a restart looks like unplugging and plugging in again: the devices go away, marked "because of a restart", and are announced again.
   - A restarted driver has lost its settings (speed, volume, palette, screen mode): the kernel module remembers them and sets them again. What can't be put back, such as network connections, ends with an error for the programs using it.
   - Open files survive only a restart made by the kernel, and only if the card is the same ("Disk" below).
   - `/dev/emulator` can make a device stop answering, to test this.
 - Copying a rectangle returns at once; the screen driver cuts it into pieces, sends them at the pace the video can take, and says when it is done (DECISIONS "The screen driver paces the copies").
-- Hardware shared by several drivers: the I2C bus does one exchange at a time; Wi-Fi and Bluetooth restart together on the Nano, because both are on the C6.
+- Hardware shared by several drivers: the I2C bus does one exchange at a time; Wi-Fi and Bluetooth restart together on the Nano only when the fault is in the C6 below them.
 - Drivers start in the order of the platform's list, with the I2C bus before those that use it, and stop backwards. One that fails at start doesn't stop the computer: the log says so and the rest goes on, even without a screen.
-- After a kernel crash the normal calls can't be trusted. Three kinds have a few extra crash calls, which use no interrupts, locks or memory allocation and start the hardware again from zero: serial (send and receive bytes), disk (read and write sectors) and screen (take the framebuffer over for kshell). Only serial is guaranteed; the others answer "not available" if the board can't do it, and kshell goes on without them (DECISIONS "Crash calls in three kinds of drivers").
+- After a kernel crash the normal calls can't be trusted. Three device types have a few extra crash calls, which use no interrupts, locks or memory allocation and start the hardware again from zero: serial (send and receive bytes), disk (read and write sectors) and screen (take the framebuffer over for kshell). Only serial is guaranteed; the others answer "not available" if the board can't do it, and kshell goes on without them (DECISIONS "Crash calls in three kinds of drivers").
 - What goes in a driver (DECISIONS "What a driver is"): a thin layer of code that isn't shared, behind the same interface on every platform, through which the kernel modules reach the hardware. The test for each one: the Nano, a Pico W, an ESP32-S3, an STM32 and a PC booted directly. Code goes above the drivers only if all of them can share it; if even one can't, it goes in the driver. The emulator counts less, because it works differently. Drivers of different platforms may still share source files (USB HID, a DS3231, connections over socket calls); the kernel never sees it.
 - Built in, with all platform code in a folder per platform (DECISIONS):
 
@@ -282,8 +284,8 @@ Sectors only: numbered blocks of 512 bytes, with no idea of files. The FAT code 
 
 | Call | What it does |
 |---|---|
-| Check | Asks the card now whether it is there; if that changed, the driver announces the card or says it went away |
-| Describe | Sector size, number of sectors, whether it is read-only, the card's identity (maker, name, serial number), and whether it needs the regular check |
+| Check | Asks the card now whether it is there; if that changed, the driver announces the card or says it went away. Made to the driver, since an empty slot has no device; a driver without it needs no regular check |
+| Describe | Sector size, number of sectors, whether it is read-only, and the card's identity (maker, name, serial number) |
 | Read sectors | From sector N, so many, into memory. Waits until it is done |
 | Write sectors | The same, the other way |
 | Flush | Returns only when everything written is really on the card |
@@ -422,7 +424,7 @@ How it reaches things (Claude's proposal, shown to Andre):
 
 ### File systems
 
-A kernel module, not a kind of driver (DECISIONS "File systems are a module"). Claude's proposal, not agreed yet, for when the module is designed:
+A kernel module, not a device type (DECISIONS "File systems are a module"). Claude's proposal, not agreed yet, for when the module is designed:
 - The FAT code and the emulator's folder offer the same calls: describe (name, total and free space, read-only), list a folder, get an entry, change an entry (date, executable), create (file, folder, link), remove, rename or move within the card, open, close, read, write, resize, flush.
 - Written once, above both: removing an open file, several programs with the same file open, refusing the characters FAT doesn't allow, following links, moving between cards.
 - Ignoring capitals is left to each. On Linux the emulator's folder has to search for the name; if it holds both `A.txt` and `a.txt`, only one can be reached, and the log says so.
