@@ -344,9 +344,10 @@ They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
 
 | Wi-Fi call | What it does |
 |---|---|
-| Start / stop searching | The driver announces each network: name, signal strength, whether it needs a password |
+| Search | For some seconds, or until stopped. The driver announces each network: name, signal strength, whether it needs a password |
 | Join | With a name and password; later says "connected" or why not (wrong password, not found) |
 | Leave | Disconnects |
+| Signal | The strength of the joined network's signal now |
 
 | Bluetooth call | What it does |
 |---|---|
@@ -359,7 +360,7 @@ They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
 - Common code chooses the network at start (the strongest known one) and tries again when the connection drops, soon at first, then less often.
 - The drivers turn what keyboards and mice send (HID) into key numbers and movement. On the Nano, USB and Bluetooth share that source, which can be tested on the PC with recorded data.
 - A paired keyboard that connects is announced as an ordinary keyboard.
-- Standard settings: `on` for both (switches the radio off), `country` for Wi-Fi. On some hardware changing `country` needs a restart of the driver.
+- Standard settings: `on` for both (switches the radio off), `country` for Wi-Fi. `country` is set with the radio off: the module turns it off and on again around the change.
 
 #### Clock, small storage and I2C bus
 

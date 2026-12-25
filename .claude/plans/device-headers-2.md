@@ -197,9 +197,62 @@ For the drivers (from the sources of IDF 6.1.1, not run): lwIP says "connection 
 
 ## `wifi.h`
 
-- `WifiNetwork`: `name[33]`, `int signal` (dBm), `bool needs_password`.
-- Driver: `set_on(d, bool)`, `set_country(d, const char *code)`, `search(d, bool)`, `join(d, const char *name, const char *password)` (NULL without one), `leave(d)`. `ERROR_WIFI_RESTART_NEEDED` from `set_country`: the module then calls `driver_restart`.
-- Events: `nearby_event(d, const WifiNetwork *)`, `joined_event(d, Error)` (OK, `ERROR_WIFI_WRONG_PASSWORD`, `ERROR_WIFI_NOT_IN_RANGE`), `dropped_event(d)`.
+Approved by Andre; the comments go in the header as they are. `WifiDriver` and `WifiEvents` have one field for each call and event.
+
+```c
+typedef struct {
+    char name[33];
+    int signal;                       /* in dBm: -40 is strong, -90 almost nothing */
+    bool needs_password;
+} WifiNetwork;
+
+/* ---- Calls: from the module to the driver ----
+   The radio starts off. While it is off, all but the first two give ERROR_BAD_REQUEST. */
+
+/* Turns the radio on or off. Off also ends the search and leaves the network. */
+Error wifi_set_on(Device *, bool on);
+
+/* Sets the country, which decides the channels allowed: two letters, such as "BR".
+   ERROR_BAD_REQUEST while the radio is on. */
+Error wifi_set_country(Device *, const char *code);
+
+/* Searches for this many seconds, and returns at once. Ends with one search ended event.
+   ERROR_BAD_REQUEST if a search is running, or if `seconds` is 0. */
+Error wifi_search(Device *, unsigned seconds);
+
+/* Ends the search now. No nearby or search ended event comes for it after this returns.
+   Harmless if there is none. */
+Error wifi_stop_search(Device *);
+
+/* Joins a network, leaving the present one, and returns at once. Ends with one joined event.
+   `password` is NULL if there is none. It doesn't need to have been found by a search. */
+Error wifi_join(Device *, const char *name, const char *password);
+
+/* Leaves the network, or gives up joining. No joined or dropped event comes for it after this. */
+Error wifi_leave(Device *);
+
+/* The present signal of the joined network. ERROR_BAD_REQUEST if there is none. */
+Error wifi_signal(Device *, int *signal);
+
+/* ---- Events: from the driver to the module, always from a thread ---- */
+
+/* The search found a network, or found it again, perhaps with another signal. One event for
+   all the access points with the same name, with the strongest signal. */
+void wifi_nearby_event(Device *, const WifiNetwork *);
+
+/* The time is over. Every network in range was reported at least once, if the time was enough
+   for all channels (about 3 seconds). */
+void wifi_search_ended_event(Device *);
+
+/* Joining ended: OK, ERROR_WIFI_WRONG_PASSWORD or ERROR_WIFI_NOT_IN_RANGE. Comes within 30 s.
+   The address comes later, with network_interfaces_changed_event. */
+void wifi_joined_event(Device *, Error);
+
+/* The connection was lost. The driver doesn't try again: the module decides when. */
+void wifi_dropped_event(Device *);
+```
+
+The 3 seconds are an estimate; 2.4b2 can measure it on the board.
 
 ## `bluetooth.h`
 
