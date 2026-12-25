@@ -198,6 +198,7 @@ To test early:
 - Data that arrives by itself (a key, serial bytes): the driver calls a function the kernel gave it at start, which puts the data in the kernel's queue and returns at once, so it can be called from an interrupt. If the queue is full the data is lost, and the kernel counts it and logs it. Network connections are the exception: the driver only says that something arrived, and the kernel fetches it when it has room (DECISIONS "Drivers hand over what arrives").
 - A driver has zero, one or more devices. It announces each one to the kernel when it appears, with its name (such as "Rii RK302"), and again when it goes away; the kernel makes and removes the resource. What a device sends says which device it came from. Fixed devices, such as the screen, are announced once, at start (DECISIONS "Drivers announce their devices").
 - No driver call waits forever: each ends with success or an error within a known time. The error says whether the request was bad or the device isn't answering. In the second case the kernel stops and starts the driver and, where repeating is harmless (sectors, but not serial bytes or sound), repeats the request once. If that fails too, the device is marked as failed, the log says why, and the program gets an error (DECISIONS "The kernel restarts a device that stops answering").
+  - A restarted driver has lost its settings (speed, volume, palette, screen mode): the kernel module remembers them and sets them again. What can't be put back, such as network connections, ends with an error for the programs using it.
   - Open files survive only a restart made by the kernel, and only if the card is the same ("Disk" below).
   - `/dev/emulator` can make a device stop answering, to test this.
 - Copying a rectangle returns at once; the screen driver cuts it into pieces, sends them at the pace the video can take, and says when it is done (DECISIONS "The screen driver paces the copies").
@@ -220,7 +221,7 @@ The driver knows only a full-screen picture; windows, fonts and the mouse pointe
 
 | Call | What it does |
 |---|---|
-| List the modes | The sizes the monitor accepts, best first. On the Nano the driver learns them from the monitor (EDID) |
+| List the modes | The sizes the hardware can produce, and for each whether the monitor accepts it, or that the monitor didn't say. On the Nano the driver asks the monitor (EDID) |
 | Set the mode | Size and number of framebuffers: one for the GUI, two for full-screen games |
 | New framebuffer | For the current mode; returns the address of the first pixel and the bytes per line. One byte per pixel: (x, y) is at `address + y * bytes_per_line + x` |
 | Free framebuffer | Gives it back |
@@ -230,6 +231,7 @@ The driver knows only a full-screen picture; windows, fonts and the mouse pointe
 | Copy a rectangle | Optional. From any memory to a framebuffer; says when it is done |
 | Fill a rectangle | Optional. With one color; says when it is done |
 
+- The driver chooses nothing: the kernel module picks the mode, also when the monitor didn't say what it accepts (DECISIONS "Choices and settings belong to the module").
 - Without the optional calls, common code copies and fills with the CPU, and a windowed game gets the nearest colors of the desktop's palette.
 - The driver calls the kernel at every frame, so games and animations keep pace with the monitor.
 - Colors are given as 24-bit RGB; the driver rounds them to what it has (12 bits on the Nano).
