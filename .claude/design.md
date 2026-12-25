@@ -202,7 +202,7 @@ To test early:
 - Hardware shared by several drivers, Claude's proposals, not agreed yet (for the defaults sheet): the I2C bus does one exchange at a time; Wi-Fi and Bluetooth, both on the C6, restart together.
 - After a kernel crash the normal calls can't be trusted. Three kinds have a few extra crash calls, which use no interrupts, locks or memory allocation and start the hardware again from zero: serial (send and receive bytes), disk (read and write sectors) and screen (show kshell's framebuffer). Only serial is guaranteed; the others answer "not available" if the board can't do it, and kshell goes on without them (DECISIONS "Crash calls in three kinds of drivers").
 - What goes in a driver: only what would have to be written again for another board. A useful test: would a port to the Pico W need this code again? If not, it is common code.
-- Still to be discussed: each kind's calls and standard settings, one kind at a time. Done: screen, keyboard, mouse, sound, disk, serial, network interface.
+- Still to be discussed: each kind's calls and standard settings, one kind at a time. Done: screen, keyboard, mouse, sound, disk, serial, network interface, Wi-Fi control, Bluetooth control. Left: clock, small storage, I2C bus.
 - Built in, with all platform code in a folder per platform (DECISIONS). Folder names are Claude's proposal:
 
 ```
@@ -302,6 +302,29 @@ The driver only moves bytes; telling the log from the PC link's packets is the w
 #### Network interface
 
 One call: which interfaces exist (Wi-Fi, Ethernet), whether each is connected, its addresses, and an automatic (DHCP) or fixed address. The driver tells the kernel when any of it changes. Connections and names are in the module ("Network" below).
+
+#### Wi-Fi control and Bluetooth control
+
+They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
+
+| Wi-Fi call | What it does |
+|---|---|
+| Start / stop searching | The driver announces each network: name, signal strength, whether it needs a password |
+| Join | With a name and password; later says "connected" or why not (wrong password, not found) |
+| Leave | Disconnects |
+
+| Bluetooth call | What it does |
+|---|---|
+| Start / stop searching | The driver announces each device: name, address, type (keyboard, mouse) |
+| Pair | With an address. The driver says which number to type on the new keyboard, then whether it worked |
+| Accept these devices | The paired ones, with their keys, so that they connect again by themselves |
+| Disconnect | Used when a device is forgotten |
+
+- Common code remembers known networks and paired devices, in the small storage. The keys of a pairing are bytes that only the driver understands, because NimBLE and other Bluetooth software keep them in different formats; name and address are readable.
+- Common code chooses the network at start (the strongest known one) and tries again when the connection drops, soon at first, then less often.
+- Common code turns what keyboards and mice send (HID) into key numbers and movement, for USB and Bluetooth. The emulator doesn't need it, but it can be tested on the PC with recorded data.
+- A paired keyboard that connects is announced as an ordinary keyboard.
+- Standard settings: `on` for both (switches the radio off), `country` for Wi-Fi. On some hardware changing `country` needs a restart of the driver.
 
 ### Programs
 
