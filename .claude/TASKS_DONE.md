@@ -29,3 +29,4 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 ### 6. Emulator and its kernel drivers
 
 - [x] 6.1a The platform interface (threads, locks, time, memory, console, restart, halt), `kernel/platform.h`, and its version on Linux threads, `platform/pc`, with tests the Nano can run too, `test/platform`; described in `doc/internals/platform.md`; done 2026-12-25.
+- [x] 6.1b The emulator: the kernel as a Linux program (`make run`), with the log (`kernel/log.c`), kernel crashes and faults with the functions that led to them, Ctrl-C, restart, and a locked folder for each emulator, `platform/pc`; described in `doc/internals/emulator.md` and `kernel-log.md`; done 2026-12-25.

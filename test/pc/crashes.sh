@@ -4,14 +4,16 @@
 ulimit -c 0
 failed=0
 
-# expect_crash PROGRAM CASE TEXT: ends with 134 (abort) and one CRASH line containing TEXT.
+# expect_crash PROGRAM CASE TEXT [FUNCTION]: ends with 134 (abort) and one CRASH line containing
+# TEXT, and lists FUNCTION among those that led to it.
 expect_crash() {
     local output status lines
     output=$(TEST_CASE=$2 timeout 10 "$BUILD/test/pc/$1" 2>&1)
     status=$?
     lines=$(grep -a 'CRASH: ' <<<"$output")
-    if [ $status -ne 134 ] || [ "$(grep -c . <<<"$lines")" -ne 1 ] || [[ $lines != *"$3"* ]]; then
-        echo "$1 $2: failed: status $status, expected 134 and one CRASH line with \"$3\":"
+    if [ $status -ne 134 ] || [ "$(grep -c . <<<"$lines")" -ne 1 ] || [[ $lines != *"$3"* ]] ||
+        [[ $output != *"(${4-}"* ]]; then
+        echo "$1 $2: failed: status $status, expected 134 and one CRASH line with \"$3\"${4:+, from $4}:"
         echo "$output"
         failed=1
     fi
@@ -26,6 +28,12 @@ expect_crash misuse wake-inside       'thread_wake called while holding an irq_l
 expect_crash misuse create-inside     'thread_create called while holding an irq_lock'
 expect_crash misuse alloc-inside      'mem_alloc called while holding an irq_lock'
 expect_crash misuse free-inside       'mem_free called while holding an irq_lock'
+
+expect_crash crash call          'CRASH: reason 42'     crash_by_call
+expect_crash crash write-to-null 'memory fault at 0x0'  write_to_null
+expect_crash crash overflow      'memory fault at 0x'   use_all_stack
+expect_crash crash inside-log    'memory fault at 0x8'  log_info
+expect_crash crash two-at-once   'reason of thread'     crash_together
 
 if [ $failed -eq 0 ]; then echo 'RESULT: ok'; else echo 'RESULT: failed'; fi
 exit $failed

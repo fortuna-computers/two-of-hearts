@@ -1,9 +1,9 @@
 #include "kernel.h"
-#include "platform.h"
+#include "log.h"
+#include "version.h" /* the Makefile writes it */
 
 void kernel_main(void)
 {
-    static const char text[] = "Two of Hearts\n";
-
-    console_write(text, sizeof text - 1);
+    log_info("kernel", "Two of Hearts %s", VERSION);
+    log_info("kernel", "started");
 }

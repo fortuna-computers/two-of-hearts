@@ -4,3 +4,5 @@ The documentation of Two of Hearts, a homebrew computer with its own operating s
 
 - [Internals](internals/README.md): how the system works inside
   - [Platform interface](internals/platform.md)
+  - [Emulator](internals/emulator.md)
+  - [Kernel log](internals/kernel-log.md)

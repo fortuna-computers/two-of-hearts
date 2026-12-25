@@ -18,6 +18,7 @@ struct Thread {
     pthread_mutex_t mutex;
     pthread_cond_t wake;
     bool woken;
+    char fault_stack[FAULT_STACK_SIZE];
 };
 
 static _Thread_local Thread *self;
@@ -32,8 +33,10 @@ static void thread_free(Thread *t)
 static void *start(void *arg)
 {
     self = arg;
+    fault_stack_set(self->fault_stack);
     pthread_setname_np(pthread_self(), self->name);
     self->run(self->arg);
+    fault_stack_set(NULL);
     thread_free(self);
     return NULL;
 }

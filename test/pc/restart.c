@@ -1,0 +1,72 @@
+/* Restarts once. The first run leaves a mark in the folder; the second compares itself with it.
+ * test/pc/emulator.sh runs it, with --dir. */
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <sys/file.h>
+#include <unistd.h>
+
+#include "kernel.h"
+#include "pc.h"
+#include "test.h"
+
+#define FIRST_RUN_MS 500
+
+typedef struct {
+    pid_t process;
+    char options[1024];
+} Mark;
+
+static int open_in_folder(const char *name, int flags)
+{
+    char path[PATH_MAX];
+
+    snprintf(path, sizeof path, "%s/%s", folder_path(), name);
+    return open(path, flags | O_CLOEXEC, 0600);
+}
+
+static Mark describe_this_run(void)
+{
+    Mark mark = { .process = getpid() };
+    int fd = open("/proc/self/cmdline", O_RDONLY | O_CLOEXEC);
+
+    CHECK(fd >= 0 && read(fd, mark.options, sizeof mark.options) > 0);
+    close(fd);
+    return mark;
+}
+
+static void first_run(void)
+{
+    Mark mark = describe_this_run();
+    int fd = open_in_folder("mark", O_WRONLY | O_CREAT);
+
+    CHECK(fd >= 0 && write(fd, &mark, sizeof mark) == sizeof mark);
+    thread_sleep(FIRST_RUN_MS);
+    kernel_restart();
+}
+
+static void second_run(int fd)
+{
+    Mark now = describe_this_run(), before;
+
+    CHECK(time_now_us() < FIRST_RUN_MS * 1000);
+    CHECK(read(fd, &before, sizeof before) == sizeof before);
+    CHECK(now.process == before.process);
+    CHECK(memcmp(now.options, before.options, sizeof now.options) == 0);
+
+    /* Opened again, the lock file counts as someone else, even in the same process. */
+    int lock_fd = open_in_folder("lock", O_RDWR);
+    CHECK(lock_fd >= 0);
+    CHECK(flock(lock_fd, LOCK_EX | LOCK_NB) < 0 && errno == EWOULDBLOCK);
+    test_end();
+}
+
+void kernel_main(void)
+{
+    int fd = open_in_folder("mark", O_RDONLY);
+
+    if (fd < 0)
+        first_run();
+    else
+        second_run(fd);
+}

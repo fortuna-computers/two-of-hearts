@@ -4,8 +4,7 @@
 #include "pc.h"
 #include "platform.h"
 
-/* As much as the Nano has, so that running out can be tested. */
-#define MEMORY_LIMIT (32u * 1024 * 1024)
+#define MEMORY_LIMIT (MEMORY_MB * 1024u * 1024)
 
 /* Before each block. Its alignment keeps the block's at 16 bytes. */
 typedef struct {

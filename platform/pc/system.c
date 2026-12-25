@@ -1,4 +1,7 @@
 #include <errno.h>
+#include <execinfo.h>
+#include <pthread.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/random.h>
@@ -68,7 +71,30 @@ _Noreturn void platform_restart(void)
     kernel_crash("cannot restart: %s", strerror(errno));
 }
 
+/* Says which thread it was and the functions that led here. */
+static void print_functions(void)
+{
+    void *functions[32];
+    char name[16] = "?";
+
+    pthread_getname_np(pthread_self(), name, sizeof name);
+    console_write("thread ", 7);
+    console_write(name, strlen(name));
+    console_write(", called from:\n", 15);
+
+    /* These are return addresses. After a call that never returns, such as kernel_crash, that
+     * is already the next function, so look one byte earlier, inside the call. */
+    int count = backtrace(functions, 32);
+    for (int i = 0; i < count; i++)
+        functions[i] = (char *)functions[i] - 1;
+    backtrace_symbols_fd(functions, count, STDOUT_FILENO);
+}
+
 _Noreturn void platform_halt(void)
 {
+    static atomic_flag printed = ATOMIC_FLAG_INIT;
+
+    if (!atomic_flag_test_and_set(&printed)) /* printing may itself crash */
+        print_functions();
     abort(); /* ends with an error, and gdb stops here */
 }

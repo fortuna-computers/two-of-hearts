@@ -10,9 +10,11 @@ kernel/            common code, uses only platform.h
 platform/pc/       platform.h on Linux threads
 ```
 
-The calls go one way, except for two that the platform makes, in `kernel/kernel.h`:
-`kernel_main`, which it runs in the first thread, and `kernel_crash`, for errors the
-kernel can't go on after.
+The calls go one way, except for a few that the platform makes:
+- `log_init` ([log.h](kernel-log.md)), once, before anything logs;
+- `kernel_main` (`kernel/kernel.h`), in the first thread;
+- `kernel_stop`, before a clean end;
+- `kernel_crash`, for errors the kernel can't go on after, such as a memory fault.
 
 `Lock` and `IrqLock` are defined by the platform, in its `platform_types.h`.
 
@@ -257,7 +259,8 @@ _Noreturn void platform_restart(void);
 
 ### Description
 
-Restarts the computer. The PC runs the emulator's program again, with the same options and
+Restarts the computer. The kernel's own code calls `kernel_restart`, which logs it first.
+The PC runs the emulator's program again, with the same options and
 process number.
 
 ### Notes
@@ -275,14 +278,10 @@ _Noreturn void platform_halt(void);
 
 ### Description
 
-Stops everything. The PC ends the emulator with `abort`: a shell sees status 134, and
-`gdb` stops there.
+Stops everything. The PC prints the thread and the functions that led here, then ends the
+emulator with `abort`: a shell sees status 134, and `gdb` stops there.
 
 ## Tests
 
-`test/platform/` uses only this header, so every platform runs the same tests. On the PC:
-
-```sh
-make test          # these, and the misuse that must crash
-make test-threads  # these, under ThreadSanitizer
-```
+`test/platform/` uses only this header, so every platform runs the same tests. On the PC, see
+[Emulator](emulator.md#tests).
