@@ -194,7 +194,9 @@ To test early:
 - No driver call waits forever: each ends with success or an error within a known time. The error says whether the request was bad or the device isn't answering. In the second case the kernel stops and starts the driver and, where repeating is harmless (sectors, but not serial bytes or sound), repeats the request once. If that fails too, the device is marked as failed, the log says why, and the program gets an error (DECISIONS "The kernel restarts a device that stops answering").
   - To define: after a restart the driver announces its devices again, and the kernel has to recognize the same card, so that open files survive; if it is another card, they must not.
   - Claude's proposal, not agreed yet: `/dev/emulator` can make a device stop answering, to test this.
-- Still to be discussed, in this order: hardware shared by several drivers (the I2C bus, the C6, the limit on PSRAM copies during video); working after a kernel crash, for kshell; each kind's calls and standard settings.
+- Copying a rectangle returns at once; the screen driver cuts it into pieces, sends them at the pace the video can take, and says when it is done (DECISIONS "The screen driver paces the copies").
+- Hardware shared by several drivers, Claude's proposals, not agreed yet (for the defaults sheet): the I2C bus does one exchange at a time; Wi-Fi and Bluetooth, both on the C6, restart together.
+- Still to be discussed, in this order: working after a kernel crash, for kshell; each kind's calls and standard settings.
 - Built in, with all platform code in a folder per platform (DECISIONS). Folder names are Claude's proposal:
 
 ```
