@@ -124,7 +124,20 @@ The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a
 
 The kernel running on the PC as a normal program (DECISIONS "The kernel also runs on the PC, emulated"). What it is for, in order (DECISIONS "What the emulator is for"): faster development, Claude debugging directly on it, perhaps a second development in parallel with the board's, and Andre trying how a feature feels.
 
-- **Programs** are compiled a second time, for the PC, and the emulator's kernel loads that version (DECISIONS "The emulator runs programs compiled for the PC").
+- **What is common and what isn't** (DECISIONS "Only the drivers and the platform interface differ"). The same source code, compiled for each: the kernel's modules, the POSIX layer, the libraries and the applications. Written separately for the board and the emulator: the drivers and the platform interface, behind the same function signatures. The emulated hardware (screen, card, keyboard, ...) is part of the emulator, behind its drivers.
+
+```
+applications, POSIX layer, kernel modules     common source
+---------- the same function signatures ----------
+board's drivers and platform     emulator's drivers and platform
+the Nano's hardware              emulated hardware, on Linux and SDL3
+```
+
+  What this asks of the interfaces, when they are written (section "Drivers"):
+  - Storage needs two levels: sectors (the board's card and the image, with the common FAT code above) and files (the emulator's folder).
+  - Network: connections, not a network card, since the emulator uses the PC's own.
+  - The platform interface also covers what depends on the processor: the last step of loading a program, and catching its faults.
+- **Programs** are compiled a second time, for the PC, and the emulator's kernel loads that version (DECISIONS "The emulator runs programs compiled for the PC"). Each kernel refuses a program compiled for the other, with a clear message, such as "this program was compiled for the board".
 - **The window** is an option of the one emulator, made with SDL3 (DECISIONS "One emulator, with an optional SDL3 window"). Without it everything runs the same, and the screen is still in `/dev/screen/pixels`.
 - **Screenshots** must be easy for Claude to take, with or without the window, as image files it can show in the conversation (DECISIONS "Claude shows screenshots in the conversation"). Task 3.6.
 - **A program that crashes** ends alone, as on the board with memory protection: the emulator logs its name and the source line, and tells its parent (DECISIONS "In the emulator, only the crashed program ends"). A fault in the kernel's own code is a kernel crash. Under `gdb` the emulator first stops at the fault. Not noticed: a program that writes into another's memory or the kernel's. A special build with the compiler's memory checks can find many of those; to test: that it works with programs loaded by our kernel.
@@ -137,7 +150,7 @@ The smaller choices (DECISIONS "The emulator's defaults"):
 1. `/rom`: the board's built-in files, with the programs compiled for the PC.
 2. Settings kept in flash: a file on the PC.
 3. Sound: the PC's speakers; without the window, played to nowhere at the right pace.
-4. Network: the PC's own connection; `/net/wifi` shows an invented network. Linux reserves the ports below 1024, so the emulator adds 8000 to them (80 becomes 8080) and says so in the log.
+4. Network: the PC's own connection; `/net/wifi` shows an invented network. Linux reserves the ports below 1024, so the emulator adds 8000 to them (80 becomes 8080) and says so in the log. The number is an option at start, so that two emulators can serve the same port.
 5. Bluetooth: invented devices; the window's keyboard and mouse count as connected.
 6. Clock: starts from the PC's; setting it never changes the PC's.
 7. Memory: the same total as on the board, so running out can be tested.
