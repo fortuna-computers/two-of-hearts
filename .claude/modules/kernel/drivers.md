@@ -24,3 +24,12 @@ What all drivers share, and the interface of each device type. What it does: `do
 - **2026-12-25, Mistakes in using the drivers crash the kernel.** A list where a driver comes before the one it uses, a second `drivers_start`, or a module registered after it. The thread "drivers" never ends, so that waking it is always safe.
 - **2026-12-25, `DEVICE_CALL` and `DEVICE_EVENT`** (`kernel/driver.h`) make the inline functions, so the cast from the common struct is written once. Any call a driver leaves NULL answers `ERROR_NOT_SUPPORTED`, not only an optional one; a module must give all its event functions.
 - **2026-12-25, Callers' mistakes the approved comments left open** (a volume above 100, an NVRAM name or value of a wrong size, an I2C exchange over 4096 bytes, an unknown network interface or screen mode) are `ERROR_BAD_REQUEST`, so they never restart a driver.
+- **2026-12-25, The Nano's serial driver (5.3).** (Andre, Claude's picks.)
+  - Our own interrupt on IDF's register functions. Rejected: IDF's UART driver, which needs one more thread and copy to receive, and whose send call blocks.
+  - The log keeps writing directly to the port. During a piece its text goes into the middle, each write whole. Why: it must work before the driver, after it and in a crash; the real sharing is 3.3's.
+  - 9,600 to 5,000,000 bits per second, 3,000,000 at start. Changing it changes the log's speed too.
+  - `serial_lost_event` means "at least this many", and the Nano reports 1. Why: the chip says that it lost bytes, not how many.
+  - Bytes with wrong parity or framing are handed over as they came. Why: the PC link's packets have their own check.
+  - An empty piece is `ERROR_BAD_REQUEST`.
+  - The crash calls send by polling, and answer `ERROR_NO_ANSWER` when nothing leaves for 100 ms plus the time of a full FIFO.
+  - Tested with the chip's output joined to its input, so nobody and no new PC script is needed.

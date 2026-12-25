@@ -44,7 +44,7 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 5.1c Programs on the Nano: load, run, stop even when stuck, catch a crash. Starts with a trial of the stop. After 5.1b and 6.2b. Notes in `design.md` "Platforms". | | | Opus |
-| 5.3 Nano: serial driver, with its crash calls. After 5.1b and 5.2b. | | | |
+| 5.3 Nano: serial driver, with its crash calls. After 5.1b and 5.2b. Plan: `.claude/plans/nano-serial.md`. | ✅ | M | Opus |
 | 5.4 Nano: I2C bus, RTC and NVRAM. After 5.1a and 5.2c. | | | |
 | 5.5 Nano: screen driver, with paced copies and its crash call if the board can do it. After 5.4. | | | |
 | 5.6 Nano: disk driver for the microSD, with its crash calls if the board can do them. After 2.11, 5.1b and 5.2b. | | | |
