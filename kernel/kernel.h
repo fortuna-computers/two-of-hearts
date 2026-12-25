@@ -1,0 +1,12 @@
+/* What the platform calls in the common code. */
+#ifndef KERNEL_H
+#define KERNEL_H
+
+/* The platform runs it in the first thread. */
+void kernel_main(void);
+
+/* For errors the kernel can't go on after. Says why, then halts. */
+_Noreturn void kernel_crash(const char *format, ...)
+    __attribute__((format(printf, 1, 2)));
+
+#endif

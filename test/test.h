@@ -1,0 +1,42 @@
+/* The tests' only help. Uses nothing but platform.h, so that tests also run on the Nano. */
+#ifndef TEST_H
+#define TEST_H
+
+#include <stdatomic.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "platform.h"
+
+/* Ends the program; each platform has its own (test/pc/end.c). */
+_Noreturn void test_exit(bool ok);
+
+static atomic_int test_failures;
+
+static inline void test_print(const char *text)
+{
+    console_write(text, strlen(text));
+}
+
+static inline void test_check(bool ok, const char *file, int line, const char *condition)
+{
+    char text[256];
+
+    if (ok)
+        return;
+    atomic_fetch_add(&test_failures, 1);
+    snprintf(text, sizeof text, "%s:%d: failed: %s\n", file, line, condition);
+    test_print(text);
+}
+
+#define CHECK(condition) test_check((condition), __FILE__, __LINE__, #condition)
+
+static inline _Noreturn void test_end(void)
+{
+    bool ok = atomic_load(&test_failures) == 0;
+
+    test_print(ok ? "RESULT: ok\n" : "RESULT: failed\n");
+    test_exit(ok);
+}
+
+#endif

@@ -1,0 +1,6 @@
+# Two of Hearts
+
+The documentation of Two of Hearts, a homebrew computer with its own operating system.
+
+- [Internals](internals/README.md): how the system works inside
+  - [Platform interface](internals/platform.md)

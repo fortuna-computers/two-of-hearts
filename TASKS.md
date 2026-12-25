@@ -51,7 +51,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 6.1a Emulator, base: the platform interface (threads, locks, time, memory) and its version for the PC, with tests the Nano can run too. Plan: `.claude/plans/emulator-platform.md`. | ✅ | M | Opus |
 | 6.1b Emulator, base: the kernel starts as a Linux program, with the log on the terminal, kernel crashes, restart, and several at once. After 6.1a. Plan: `.claude/plans/emulator-start.md`. | ✅ | M | Opus |
 | 6.2 Programs compiled for the PC: loading, ending one that is stuck, a crash that ends only that program; the build with memory checks. After 6.1b. | | | |
 | 6.3 Screen, keyboard and mouse, with the optional SDL3 window; screenshots. After 6.1b. | | | |

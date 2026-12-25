@@ -1,0 +1,288 @@
+# platform.h
+
+What the kernel asks of the platform it runs on: threads, locks, time, memory and a few
+other things. The kernel is common code; each folder of `platform/` implements this
+header for one platform. Today there is one, `platform/pc`: the emulator, which runs the
+kernel as a Linux program.
+
+```
+kernel/            common code, uses only platform.h
+platform/pc/       platform.h on Linux threads
+```
+
+The calls go one way, except for two that the platform makes, in `kernel/kernel.h`:
+`kernel_main`, which it runs in the first thread, and `kernel_crash`, for errors the
+kernel can't go on after.
+
+`Lock` and `IrqLock` are defined by the platform, in its `platform_types.h`.
+
+## Functions
+
+- [`thread_create`](#thread_create): starts a thread.
+- [`thread_self`](#thread_self): the running thread.
+- [`thread_sleep`](#thread_sleep): waits to be woken, with a time limit.
+- [`thread_wake`](#thread_wake): wakes a thread.
+- [`lock`](#lock): the ordinary lock (with `lock_init`, `unlock`).
+- [`irq_lock`](#irq_lock): the lock for data shared with interrupts (with `irq_lock_init`, `irq_unlock`).
+- [`time_now_us`](#time_now_us): time since the start.
+- [`mem_alloc`](#mem_alloc): allocates memory (with `mem_free`).
+- [`random_bytes`](#random_bytes): random numbers.
+- [`console_write`](#console_write): writes where the log goes.
+- [`platform_restart`](#platform_restart): starts again from zero.
+- [`platform_halt`](#platform_halt): stops for good, after a crash.
+
+## thread_create
+
+### Synopsis
+
+```c fragment
+Thread *thread_create(const char *name, void (*run)(void *), void *arg,
+                      size_t stack, int priority);
+```
+
+### Description
+
+Starts a thread that calls `run(arg)`. The thread ends when `run` returns.
+
+### Parameters
+
+- `name`: for debugging. The PC keeps 15 characters.
+- `run`, `arg`: the function and its argument.
+- `stack`: in bytes. The PC gives at least 256 KB.
+- `priority`: `PRIORITY_LOW`, `PRIORITY_NORMAL` or `PRIORITY_HIGH`. The PC ignores it.
+
+### Return value
+
+The thread, or NULL if there is no memory.
+
+### Notes
+
+The `Thread *` is invalid once the thread has ended. Whoever may still wake it must know
+that it hasn't.
+
+## thread_self
+
+### Synopsis
+
+```c fragment
+Thread *thread_self(void);
+```
+
+### Description
+
+Tells which thread is running.
+
+### Return value
+
+The thread, or NULL in one that `thread_create` didn't make.
+
+## thread_sleep
+
+### Synopsis
+
+```c fragment
+bool thread_sleep(uint32_t ms);
+```
+
+### Description
+
+Stops the running thread until another one, or an interrupt, wakes it, or until the time
+runs out. A wake that came before the sleep makes it return at once; several count as one.
+
+### Parameters
+
+- `ms`: the limit in milliseconds. 0 only checks for a wake; `FOREVER` has no limit.
+
+### Return value
+
+True if woken, false if the time ran out. It never returns false before the time.
+
+### Notes
+
+A wake can be left over from an earlier wait. Always check again, in a loop, what you
+were waiting for:
+
+```c fragment
+while (!queue_get(&item))
+    thread_sleep(FOREVER);
+```
+
+## thread_wake
+
+### Synopsis
+
+```c fragment
+void thread_wake(Thread *t);
+```
+
+### Description
+
+Wakes `t`, or makes its next `thread_sleep` return at once. Works from any thread and from
+interrupts, but not between `irq_lock` and `irq_unlock`.
+
+### Parameters
+
+- `t`: a thread that hasn't ended.
+
+## lock
+
+### Synopsis
+
+```c fragment
+void lock_init(Lock *l);
+void lock(Lock *l);
+void unlock(Lock *l);
+```
+
+### Description
+
+`lock` waits until the lock is free and takes it; `unlock` releases it. `lock_init` comes
+first, once.
+
+### Parameters
+
+- `l`: the lock.
+
+### Notes
+
+Not recursive, and not from interrupts. Only the thread that took it may release it. The
+PC turns misuse into a kernel crash.
+
+## irq_lock
+
+### Synopsis
+
+```c fragment
+void irq_lock_init(IrqLock *l);
+void irq_lock(IrqLock *l);
+void irq_unlock(IrqLock *l);
+```
+
+### Description
+
+Protects data that an interrupt also uses. Hold it for a few instructions on plain memory.
+
+### Parameters
+
+- `l`: the lock.
+
+### Notes
+
+Until `irq_unlock`, no other call of this header is allowed: on a board it would hang or
+corrupt memory. The PC turns sleeping, waking, creating a thread, taking another lock,
+allocating and freeing into a kernel crash.
+
+## time_now_us
+
+### Synopsis
+
+```c fragment
+uint64_t time_now_us(void);
+```
+
+### Description
+
+Reads a clock that never goes back.
+
+### Return value
+
+Microseconds since the start.
+
+## mem_alloc
+
+### Synopsis
+
+```c fragment
+void *mem_alloc(size_t size);
+void mem_free(void *p);
+```
+
+### Description
+
+`mem_alloc` gives a block of memory with undefined contents; `mem_free` returns it.
+
+### Parameters
+
+- `size`: in bytes.
+- `p`: a block from `mem_alloc`, or NULL, which does nothing.
+
+### Return value
+
+The block, aligned to 16 bytes, or NULL when there isn't enough.
+
+### Notes
+
+The PC stops at 32 MB, what the Nano has. Thread stacks aren't counted.
+
+## random_bytes
+
+### Synopsis
+
+```c fragment
+void random_bytes(void *buf, size_t size);
+```
+
+### Description
+
+Fills a buffer with random bytes.
+
+### Parameters
+
+- `buf`, `size`: the buffer and its size in bytes.
+
+## console_write
+
+### Synopsis
+
+```c fragment
+void console_write(const char *text, size_t size);
+```
+
+### Description
+
+Writes to the terminal on the PC. It takes no lock and allocates nothing, so it also works
+after a crash.
+
+### Parameters
+
+- `text`, `size`: the bytes to write.
+
+## platform_restart
+
+### Synopsis
+
+```c fragment
+_Noreturn void platform_restart(void);
+```
+
+### Description
+
+Restarts the computer. The PC runs the emulator's program again, with the same options and
+process number.
+
+### Notes
+
+On the PC, every file the emulator opens needs `O_CLOEXEC`, or it stays open after the
+restart.
+
+## platform_halt
+
+### Synopsis
+
+```c fragment
+_Noreturn void platform_halt(void);
+```
+
+### Description
+
+Stops everything. The PC ends the emulator with `abort`: a shell sees status 134, and
+`gdb` stops there.
+
+## Tests
+
+`test/platform/` uses only this header, so every platform runs the same tests. On the PC:
+
+```sh
+make test          # these, and the misuse that must crash
+make test-threads  # these, under ThreadSanitizer
+```
