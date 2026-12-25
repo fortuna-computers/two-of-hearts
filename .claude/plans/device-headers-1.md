@@ -179,14 +179,71 @@ Error disk_flush(Device *);
 
 ## `serial.h`
 
+Approved by Andre; the comments go in the header as they are.
+
 ```c
 typedef enum { PARITY_NONE, PARITY_EVEN, PARITY_ODD } Parity;
-typedef struct { uint32_t speed; uint8_t data_bits; Parity parity; uint8_t stop_bits; } SerialSettings;
-typedef struct { uint32_t min_speed, max_speed; bool fixed; /* can't be changed */ } SerialInfo;
-```
+typedef struct {
+    uint32_t speed;                       /* bits per second */
+    uint8_t data_bits;                    /* 5 to 8 */
+    Parity parity;
+    uint8_t stop_bits;                    /* 1 or 2 */
+} SerialSettings;
+typedef struct {
+    uint32_t min_speed, max_speed;
+    bool fixed;                           /* the settings can't be changed, as in the emulator */
+} SerialInfo;
 
-- Driver: `describe(d, SerialInfo *, SerialSettings *now)`, `set(d, const SerialSettings *)`, `send(d, const void *, size_t)` (one piece at a time; the memory stays untouched until `sent_event`), `crash_serial_send(const void *, size_t)`, `crash_serial_receive(void *, size_t size, size_t *got)` (never waits; 0 bytes is OK).
-- Events, all (i): `received_event(d, const void *, size_t)`, `sent_event(d)`, `lost_event(d, unsigned bytes)` (lost in the hardware; the module counts its own).
+/* ---- Filled in by the driver ---- */
+typedef struct {
+    Driver common;
+    Error (*describe)(Device *, SerialInfo *, SerialSettings *now);
+    Error (*set)(Device *, const SerialSettings *);
+    Error (*send)(Device *, const void *from, size_t size);
+
+    /* Not optional. After a kernel crash: without interrupts, locks or memory allocation. The
+       first call starts the port again from zero, with the settings it had. */
+
+    /* Returns when all the bytes were sent. */
+    Error (*crash_serial_send)(const void *from, size_t size);
+    /* Gets the bytes that have arrived, at most `size`. Never waits: OK with `got` 0 if none. */
+    Error (*crash_serial_receive)(void *to, size_t size, size_t *got);
+} SerialDriver;
+
+/* ---- Filled in by the module ---- */
+typedef struct {
+    DeviceEvents common;
+    void (*received_event)(Device *, const void *bytes, size_t size);
+    void (*sent_event)(Device *);
+    void (*lost_event)(Device *, unsigned bytes);
+} SerialEvents;
+
+/* ---- Calls: from the module to the driver ---- */
+
+/* Gets what the port can do, and its present settings. */
+Error serial_describe(Device *, SerialInfo *, SerialSettings *now);
+
+/* Changes the settings. ERROR_NOT_SUPPORTED if they are fixed or the hardware can't do them.
+   ERROR_BAD_REQUEST while a piece is being sent. On an error, the old settings stay. */
+Error serial_set(Device *, const SerialSettings *);
+
+/* Starts sending a piece, and returns at once. `from` must stay untouched until
+   serial_sent_event. ERROR_BAD_REQUEST while another piece is being sent. */
+Error serial_send(Device *, const void *from, size_t size);
+
+/* ---- Events: from the driver to the module, possibly in an interrupt ---- */
+
+/* Bytes arrived. They are only valid during this call: the module copies them. */
+void serial_received_event(Device *, const void *bytes, size_t size);
+
+/* The whole piece has left through the port. Comes exactly once for each piece accepted,
+   unless the device goes away. */
+void serial_sent_event(Device *);
+
+/* The hardware lost this many bytes, because they weren't fetched in time. Bytes lost for
+   lack of room in the module's queue aren't included: the module counts those. */
+void serial_lost_event(Device *, unsigned bytes);
+```
 
 ## Steps
 
