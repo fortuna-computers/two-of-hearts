@@ -139,7 +139,7 @@ the Nano's hardware              emulated hardware, on Linux and SDL3
 ```
 
   What this asks of the interfaces, when they are written (section "Drivers"):
-  - Storage needs two levels: sectors (the board's card and the image, with the common FAT code above) and files (the emulator's folder).
+  - Storage needs two levels: sectors, a driver (the board's card and the image), and files, a kernel module above it with the common FAT code. The emulator's folder replaces both: it is a second file system, in `platform/pc/` because it calls Linux.
   - Network: connections, not a network card, since the emulator uses the PC's own.
   - The platform interface also covers what depends on the processor: the last step of loading a program, and catching its faults.
 - **Programs** are compiled a second time, for the PC, and the emulator's kernel loads that version (DECISIONS "The emulator runs programs compiled for the PC"). Each kernel refuses a program compiled for the other, with a clear message, such as "this program was compiled for the board".
@@ -185,7 +185,6 @@ To test early:
 | Mouse | movement, buttons, wheel | USB, Bluetooth |
 | Sound | samples out, volume | ES8311 |
 | Disk | read and write sectors | microSD, later USB sticks |
-| File system | files and folders | none; the emulator's PC folder |
 | Serial | bytes in and out, speed | Type-C cable |
 | Network | connections, looking up names | Wi-Fi, Ethernet |
 | Wi-Fi control | search, join, leave | C6 |
@@ -336,6 +335,13 @@ How it reaches things (Claude's proposal, shown to Andre):
 ### Log
 
 `/dev/log`, in memory (such as the last 64 KB), saved to the SD card on a crash without the kernel's normal code (DECISIONS). Claude's proposal for the saving: at start the kernel makes sure `/sd/crash.log` exists, with its full size in one piece, and remembers where it is on the card; on a crash, a small separate routine writes straight there. It touches no FAT tables, so it can't damage the other files. Without a card, the reason is only on the screen and the cable. To test: that the card can be started again from a crashed kernel.
+
+### File systems
+
+A kernel module, not a kind of driver (DECISIONS "File systems are a module"). Claude's proposal, not agreed yet, for when the module is designed:
+- The FAT code and the emulator's folder offer the same calls: describe (name, total and free space, read-only), list a folder, get an entry, change an entry (date, executable), create (file, folder, link), remove, rename or move within the card, open, close, read, write, resize, flush.
+- Written once, above both: removing an open file, several programs with the same file open, refusing the characters FAT doesn't allow, following links, moving between cards.
+- Ignoring capitals is left to each. On Linux the emulator's folder has to search for the name; if it holds both `A.txt` and `a.txt`, only one can be reached, and the log says so.
 
 ### Devices
 
