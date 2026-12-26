@@ -30,6 +30,11 @@ Every driver and kernel module as a `Part`, in one list. What it does: `doc/inte
   - Only numbers have limits; on another type they are a kernel crash. Why: they would silently do nothing.
   - A list item is read with its own results, `ItemStatus`, not an `Error`. Why: no existing error means "the list ended" (one name, one thing).
   - Drivers have no free row `uses`. Why: the name is two pointers away, which a row can't say. `part_problems` names the driver below that failed.
+- **2026-12-26, The actions, as built (4.1c).**
+  - At most 8 arguments; more is a kernel crash. Why: they are then on the stack, with no memory to allocate, also after a crash.
+  - More mistakes are kernel crashes than planned: an action without a name, and an argument that is a time, has no name, has the name of another, or has a mistake that a value can't have either. Why: such an action could never run, or not as meant.
+  - A module may have an action called `restart`. Why: only drivers get theirs for free.
+  - The answer to a wrong argument says what it must be, by its type and limits, whatever was wrong with it. Why: one text for each type is enough.
 
 ## Open
 

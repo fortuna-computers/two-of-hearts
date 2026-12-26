@@ -682,7 +682,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 | Module | Summary |
 | --- | --- |
 | [Drivers](modules/kernel/drivers.md) | What all drivers share: the list, their devices, restarts. The interface of each device type. |
-| [Parts](modules/kernel/parts.md) | Every driver and module in one list, with its status and counts of errors; later its values and actions. |
+| [Parts](modules/kernel/parts.md) | Every driver and module in one list, with its status, counts of errors, values and actions. |
 | [Platform](modules/kernel/platform.md) | The platform interface and its versions for the PC and the Nano; the kernel's start, log and crash. |
 | [POSIX](modules/kernel/posix.md) | Every POSIX function checked against the kernel: what works, what the kernel lacks, what can't work. |
 | [Programs](modules/kernel/programs.md) | The list of running programs and the numbered kernel calls; later part of `process`. |
