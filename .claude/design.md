@@ -476,7 +476,7 @@ Small choices:
 - `cp` and `mv` ask before replacing something; `rm` refuses a folder that isn't empty; `unset` of a key that doesn't exist or is read-only says so and changes nothing.
 - A command that can't work after a crash says so.
 - Typing: history with the arrows; Tab completes commands, paths, modules and values.
-- Output larger than the screen, from any command, opens in a mode like `less`, to move up and down in it (DECISIONS "Long output of any kshell command opens in the `less` mode").
+- Output larger than the screen, from any command, opens in a mode like `less`, to move up and down in it (DECISIONS "Long output of any kshell command opens in the `less` mode"). There, `/` followed by some text searches for it (Andre, 2026-12-26).
 
 How it reaches things (Claude's proposal, shown to Andre):
 
