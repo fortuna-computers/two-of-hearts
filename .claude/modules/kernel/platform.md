@@ -19,6 +19,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/pc/screen.c` | The screen driver, and `screen_snapshot`: what a monitor would show |
 | `platform/pc/screenshot.c`, `scripts/screenshot.sh` | Saves it as PNG when SIGUSR1 comes; `make screenshot` |
 | `platform/pc/input.c` | The keyboard and mouse drivers, moved by the `input_` calls of `pc.h` |
+| `platform/pc/network.c`, `network-thread.c`, `network_internal.h` | The network driver: the calls, the addresses and errors; the list of connections and the thread that sends the events |
 | `platform/pc/window.c`, `window-none.c` | The SDL3 window; what replaces it in a build without SDL3 |
 | `platform/pc/fault.c` | Faults end the program that made them, or become kernel crashes |
 | `platform/pc/code.c` | Programs: load, run, stop, whose memory it is, and where one crashed |
@@ -37,6 +38,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `test/kernel/log.c` | The log, also for every platform; `test/pc/log.sh` runs it and checks the terminal |
 | `test/pc/emulator.sh`, `restart.c` | The emulator as a program: start, stop, folder, options, restart |
 | `test/pc/screen.c` | The screen driver, through its header |
+| `test/pc/network.c` | The network driver, on `127.0.0.1` |
 | `test/pc/screenshot.sh`, `picture.c` | Screenshots of a test picture, compared with the same picture calculated in Python |
 | `test/pc/input.c`, `input-events.h` | The keyboard and mouse drivers; a module that writes down their events |
 | `test/pc/window.sh`, `window.c` | The window on SDL's dummy display, with events put in its queue |

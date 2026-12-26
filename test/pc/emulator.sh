@@ -165,6 +165,15 @@ wait_line text "program: ERROR: cannot start $tmp/text-file: not a program"
 stop $pid text INT
 refuse 2 'Usage:' --program
 
+for offset in 5 70000 x ''; do
+    refuse 2 "not a port offset: $offset" --dir "$tmp/second" --port-offset "$offset"
+done
+refuse 2 'Usage:' --port-offset
+for offset in 0 1023 64512; do
+    start offset --port-offset "$offset"
+    stop $pid offset INT
+done
+
 output=$(timeout 10 "$BUILD/test/pc/restart" --dir "$tmp/restart" 2>&1)
 status=$?
 if [ $status -ne 0 ] || [ "$(grep -c 'kernel: restarting$' <<<"$output")" -ne 1 ]; then

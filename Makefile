@@ -50,7 +50,7 @@ KERNEL   := $(call object,$(filter-out $(NOT_BUILT),$(wildcard kernel/*.c platfo
 TESTS    := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
               $(filter-out test/kernel/log.c,$(wildcard test/kernel/*.c)) \
               test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/rtc.c test/pc/nvram.c \
-              test/pc/sound.c test/pc/code.c)
+              test/pc/sound.c test/pc/network.c test/pc/code.c)
 # Not under ThreadSanitizer, which delays signals: a stuck program would never end.
 STUCK    := $(BUILD)/test/pc/stuck
 # Only with MEMORY_CHECKS.
@@ -82,10 +82,11 @@ $(BUILD)/version.h $(NANO)/version.h: FORCE
 
 # make run DIR=<path> uses another folder than ~/.two-of-hearts; WINDOW=1 opens the window;
 # CARD=<file> is the SD card; SOUND_FILE=<file> gets the sound; PROGRAM=<name> starts one of
-# test/programs.
+# test/programs; PORT_OFFSET=<n> is added to the low ports.
 run: all $(PROGRAM:%=$(BUILD)/test/programs/%.prog)
 	@$(BUILD)/emulator $(if $(DIR),--dir '$(DIR)') $(if $(CARD),--card '$(CARD)') \
 	    $(if $(SOUND_FILE),--sound-file '$(SOUND_FILE)') $(if $(WINDOW),--window) \
+	    $(if $(PORT_OFFSET),--port-offset '$(PORT_OFFSET)') \
 	    $(PROGRAM:%=--program '$(BUILD)/test/programs/%.prog')
 
 # make screenshot, with the same DIR, saves what a running emulator shows.

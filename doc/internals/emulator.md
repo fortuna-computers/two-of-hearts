@@ -3,8 +3,8 @@
 The kernel running on a Linux PC as an ordinary program. It is the same `kernel/` as on
 the board, over the PC's version of the [platform interface](platform.md), in
 `platform/pc/`. So far it has a [screen](#screen), a keyboard, a mouse, a
-[clock and NVRAM](#clock-and-nvram), [sound](#sound) and an [SD card](#sd-card), but nothing
-that uses them, and no other devices. It can start one [program](#programs), given in the
+[clock and NVRAM](#clock-and-nvram), [sound](#sound), an [SD card](#sd-card) and a
+[network](#network), but nothing that uses them, and no other devices. It can start one [program](#programs), given in the
 command line.
 
 ## Starting and stopping
@@ -16,6 +16,7 @@ make run WINDOW=1      # with a window
 make run CARD=card.img # with an SD card
 make run SOUND_FILE=sound.wav # writes the sound to a file
 make run PROGRAM=hello # starts a program
+make run PORT_OFFSET=9000 # moves the low network ports
 ```
 
 The [log](kernel-log.md) goes to the terminal:
@@ -36,8 +37,11 @@ The [log](kernel-log.md) goes to the terminal:
 0.000 drivers: sound: added PC sound
 0.000 drivers: sound: started (0 ms)
 0.000 drivers: sd: started (0 ms)
+0.000 drivers: network: added PC network
+0.000 drivers: network: started (0 ms)
 0.000 kernel: started
-^C1.426 drivers: sound: removed PC sound
+^C1.426 drivers: network: removed PC network
+1.426 drivers: sound: removed PC sound
 1.426 drivers: nvram: removed PC NVRAM
 1.426 drivers: rtc: removed PC clock
 1.426 drivers: mouse: removed PC mouse
@@ -59,6 +63,8 @@ The program is `build/pc/emulator`.
 - `--card FILE`: the image file that is the [SD card](#sd-card).
 - `--sound-file FILE`: also writes the [sound](#sound) to this WAV file.
 - `--program FILE`: starts this [program](#programs).
+- `--port-offset N`: what the [network](#network) adds to the ports 1 to 1023: 8000 if not
+  given, 0 for none, or 1023 to 64512.
 - `--window`: opens the [window](#window), and plays the sound on the PC's speakers.
 - `--help`: shows the options.
 
@@ -191,6 +197,34 @@ WAV file, with or without the window: with the volume and the gaps, but nothing 
 when nothing plays. It is replaced at each start, also after a restart of the emulator. After
 `kill -9` it is still a good file, up to a second short. If the disk is full, or at 2 GB, an
 error in the log says so and the file ends there.
+
+## Network
+
+Always there, driven through `network.h` as any other (see [Drivers](drivers.md#networkh)).
+TCP and UDP go through the PC's own network. So far it has no names, ping or interfaces
+(those calls answer `ERROR_NOT_SUPPORTED`), no IPv6, and it is always connected.
+
+- **It is reachable from outside.** A server or a UDP port listens on all the PC's
+  addresses, so other computers of the PC's network can reach it, as they would the board,
+  unless the PC's firewall stops them.
+- **Low ports.** Linux keeps the ports 1 to 1023 for the administrator, so 8000 is added to
+  them: a server on port 80 is on port 8080 of the PC, and the log says so:
+
+  ```
+  0.437 network: port 80 is port 8080 of the PC
+  ```
+
+  Connecting or sending to `127.x.x.x` adds it too, so a program finds a server of the same
+  emulator at port 80, and is told of port 80. Other addresses are never changed: port 80
+  of another computer is port 80. A browser on the PC uses `http://localhost:8080`.
+- A port of the emulator's 80 and its 8080 are the same port of the PC: the second one is
+  in use.
+- **Several emulators** can't serve the same port. Give each its own offset to run the same
+  server in all of them. An emulator reaches another's low port only with the same offset,
+  or by its real number.
+- At most 32 connections, servers and UDP ports at once.
+- After closing a connection, what was sent is still delivered, unless the other side sends
+  more meanwhile: Linux then resets the connection.
 
 ## Programs
 

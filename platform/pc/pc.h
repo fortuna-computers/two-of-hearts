@@ -13,6 +13,7 @@
 #include "devices/disk.h"
 #include "devices/keyboard.h"
 #include "devices/mouse.h"
+#include "devices/network.h"
 #include "devices/nvram.h"
 #include "devices/rtc.h"
 #include "devices/screen.h"
@@ -113,6 +114,7 @@ extern RtcDriver rtc_driver;
 extern NvramDriver nvram_driver;
 extern SoundDriver sound_driver;
 extern DiskDriver disk_driver; /* "sd" in the log */
+extern NetworkDriver network_driver;
 
 /* Before anything else of the screen. */
 void screen_init(void);
@@ -176,6 +178,10 @@ void start_program_file(const char *path);
 /* The file that is the SD card, or NULL for an empty slot. Before drivers_start. Ends the
  * program with a message if it can't be a card; a missing file is only an empty slot. */
 void disk_init(const char *path);
+
+/* The network (network.c). port_offset is added to the ports 1 to 1023, which Linux keeps for
+ * the administrator. Before drivers_start. */
+void network_init(unsigned port_offset);
 
 /* ---- The window (window.c, or window-none.c without SDL3) ---- */
 

@@ -14,13 +14,14 @@ static void print_usage(FILE *file)
 {
     fprintf(file,
             "Usage: emulator [--dir PATH] [--card FILE] [--sound-file FILE] [--window]\n"
-            "                [--program FILE]\n"
+            "                [--program FILE] [--port-offset N]\n"
             "Runs Two of Hearts on this PC. Ctrl-C stops it.\n"
             "  --dir PATH         the emulator's folder (~/.two-of-hearts)\n"
             "  --card FILE        the SD card, an image file (none)\n"
             "  --sound-file FILE  also writes the sound to this WAV file\n"
             "  --window           opens a window, with keyboard, mouse and sound\n"
             "  --program FILE     runs this program after the start\n"
+            "  --port-offset N    added to the ports 1 to 1023 (8000); 0 or 1023 to 64512\n"
             "  --help             shows this text\n");
 }
 
@@ -29,8 +30,23 @@ typedef struct {
     const char *card;   /* the image file, or NULL for an empty slot */
     const char *sound_file; /* or NULL */
     const char *program;    /* its file, or NULL */
+    unsigned port_offset;
     bool window;
 } Options;
+
+/* Ends the program if it is not a number that keeps every low port a high and valid one. */
+static unsigned read_port_offset(const char *text)
+{
+    char *end;
+    unsigned long value = strtoul(text, &end, 10);
+
+    if (text[0] >= '0' && text[0] <= '9' && *end == '\0' &&
+        (value == 0 || (value >= 1023 && value <= 64512)))
+        return (unsigned)value;
+    fprintf(stderr, "not a port offset: %s\n", text);
+    print_usage(stderr);
+    exit(2);
+}
 
 static Options read_options(int argc, char **argv)
 {
@@ -39,11 +55,12 @@ static Options read_options(int argc, char **argv)
         { "card", required_argument, NULL, 'c' },
         { "sound-file", required_argument, NULL, 's' },
         { "program", required_argument, NULL, 'p' },
+        { "port-offset", required_argument, NULL, 'o' },
         { "window", no_argument, NULL, 'w' },
         { "help", no_argument, NULL, 'h' },
         { NULL, 0, NULL, 0 },
     };
-    Options chosen = { 0 };
+    Options chosen = { .port_offset = 8000 };
     int option;
 
     while ((option = getopt_long(argc, argv, "", options, NULL)) != -1) {
@@ -59,6 +76,9 @@ static Options read_options(int argc, char **argv)
             break;
         case 'p':
             chosen.program = optarg;
+            break;
+        case 'o':
+            chosen.port_offset = read_port_offset(optarg);
             break;
         case 'w':
             chosen.window = true;
@@ -126,6 +146,7 @@ int main(int argc, char **argv)
     nvram_init();
     log_info("platform", "PC, %d MB, folder %s", MEMORY_MB, folder_path());
     disk_init(chosen.card);
+    network_init(chosen.port_offset);
     sound_init(chosen.sound_file);
     if (chosen.window)
         speaker_init();
