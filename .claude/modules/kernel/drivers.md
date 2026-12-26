@@ -93,3 +93,10 @@ What all drivers share, and the interface of each device type. What it does: `do
   - When the PC was too busy to end the pieces in time and none is waiting, the module gets one slot (5 ms) to deliver, without a gap event, and that slot isn't in the WAV file. Why: the module had no chance, and the file then has exactly the pieces and the gaps announced.
   - The first piece begins inside `sound_play`, not in the driver's thread. Why: a volume set right after it must not change it.
   - The window closes without `SDL_Quit`. Why: the drivers may still be playing.
+- **2026-12-26, Borrowing devices as built (4.2c).** Why it exists: DECISIONS "Kshell: how it is built (4.2)".
+  - Each device remembers who was told of it, and whether somebody is being told now. A driver that adds or removes one during a borrow never waits for that: the thread that is telling then also tells of the removal. Why: a driver may hold its own lock in `device_remove`, and waiting could be a deadlock.
+  - `DEVICE_EVENT` reads the table once. Why: between two reads a return could leave it without anyone.
+  - A module may register while its type is borrowed, before `drivers_start`. Why: the order in which the kernel's parts start then doesn't matter.
+  - Both calls also work after `drivers_stop` was called. Why: the borrower must have no device left after `devices_return`.
+  - Meanwhile `driver_retry` says false at once for the module's `ERROR_GONE`, instead of waiting. Why: the return may take minutes.
+  - A module knows its devices by its own list, not by `module_data`. Why: an event may come before `added_event`, with the other one's `module_data` still there.
