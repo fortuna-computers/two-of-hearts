@@ -14,10 +14,13 @@ log                 test/kernel/log.c
 devices             test/kernel/devices.c
 devices-network     test/kernel/devices-network.c
 devices-other       test/kernel/devices-other.c
+values              test/kernel/values.c
 cores               test/nano/cores.c
 interrupt           test/nano/interrupt.c
 programs            test/kernel/programs.c              skip
 parts               test/kernel/parts.c                 fresh
+part-values         test/kernel/part-values.c           fresh
+part-values-crashed test/kernel/part-values-crashed.c   fresh
 drivers             test/kernel/drivers.c               fresh
 drivers-early-stop  test/kernel/drivers-early-stop.c    fresh
 drivers-empty       test/kernel/drivers-empty.c         fresh

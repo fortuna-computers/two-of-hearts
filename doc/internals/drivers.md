@@ -150,6 +150,8 @@ driver it uses. Its name must be no other part's.
 
 - The common part keeps its status and counts its errors and restarts: the driver does
   nothing for that.
+- To show its values, such as its volume or its connections, it adds a
+  [table of values](parts.md#values) to its `part`.
 - `start` announces with `device_add` what is already connected, before it returns. If it
   fails, it leaves everything as before.
 - Call `device_add` only when the device is ready: the module may use it inside

@@ -41,7 +41,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 4.1b The values of a part: reading, changing, lists, and what looks wrong. After 4.1a. Plan: `.claude/plans/part-values.md`. | ✅ | M | Opus |
 | 4.1c The actions of a part, and the first real tables (the emulator's `sound`, `sd`, `network`). After 4.1b. Plan: `.claude/plans/part-actions.md`. | ✅ | M | Opus |
 | 4.2a Platform calls for looking inside the kernel: `console_read`, threads, memory, freeze; the first of two crashes is always whole. After 4.1a. Plan: `.claude/plans/kshell-platform.md`. | ✅ | M | Opus |
 | 4.2b Pausing the programs. After 4.1a. Plan: `.claude/plans/kshell-pause.md`. | ✅ | S | Opus |

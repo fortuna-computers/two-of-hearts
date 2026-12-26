@@ -25,13 +25,14 @@ static void add_locked(Part *part)
     for (; *last; last = &(*last)->next)
         if (strcmp((*last)->name, part->name) == 0)
             kernel_crash("two parts have the name %s", part->name);
+    part_check_values(part);
     *last = part;
 }
 
 void part_add_driver_locked(Part *part)
 {
-    add_locked(part);
     part->is_driver = true;
+    add_locked(part);
 }
 
 void parts_close_locked(void)
@@ -86,14 +87,14 @@ Part *part_find(const char *name)
 
 void part_status(Part *part, PartStatus *status)
 {
-    lock(&parts_lock);
+    bool locked = part_lock(&parts_lock);
     *status = part->status;
-    unlock(&parts_lock);
+    part_unlock(&parts_lock, locked);
 }
 
 void part_counts(Part *part, PartCounts *counts)
 {
-    lock(&parts_lock);
+    bool locked = part_lock(&parts_lock);
     *counts = part->counts;
-    unlock(&parts_lock);
+    part_unlock(&parts_lock, locked);
 }

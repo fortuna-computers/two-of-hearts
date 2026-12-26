@@ -29,6 +29,7 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 ### 4. Kshell and kshell terminal
 
 - [x] 4.1a Parts: every driver and module in one list, with its status and its counts of errors and restarts, `kernel/part.h` and `part.c`; the errors moved to `kernel/error.h`; tested in `test/kernel/parts.c`, `drivers.c` and `test/pc/crashes.sh`; described in `doc/internals/parts.md`; done 2026-12-26.
+- [x] 4.1b The values of a part: tables of values with types, limits, locks and lists, read, changed and checked by common functions, `kernel/value.h`, `value.c` and `part-values.c`; tested in `test/kernel/values.c`, `part-values.c`, `part-values-crashed.c` and `test/pc/crashes.sh`; described in `doc/internals/parts.md`; done 2026-12-26.
 
 ### 5. Kernel drivers (ESP32-P4) and interfaces
 

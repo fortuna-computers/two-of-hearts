@@ -173,6 +173,133 @@ static void fail_driver(void)
     part_set_failed(&quiet.part, ERROR_NO_ANSWER);
 }
 
+/* ---- Tables of values ---- */
+
+static unsigned number;
+
+static Error change_number(const ValueData *data)
+{
+    (void)data;
+    return OK;
+}
+
+static void register_values(const Value *values)
+{
+    static Part part = { .name = "part" };
+
+    part.values = values;
+    part_register(&part);
+}
+
+static void two_values(void)
+{
+    static const Value values[] = {
+        { "same", VALUE_UNSIGNED, .where = &number },
+        { "same", VALUE_UNSIGNED, .where = &number },
+        { 0 },
+    };
+
+    register_values(values);
+}
+
+static void value_no_name(void)
+{
+    static const Value values[] = { { .type = VALUE_UNSIGNED, .where = &number }, { 0 } };
+
+    register_values(values);
+}
+
+static void value_of_all(void)
+{
+    static const Value values[] = { { "errors", VALUE_UNSIGNED, .where = &number }, { 0 } };
+
+    register_values(values);
+}
+
+/* A module may have a value with this name, but not a driver. */
+static void value_of_drivers(void)
+{
+    static const Value values[] = { { "devices", VALUE_UNSIGNED, .where = &number }, { 0 } };
+
+    register_values(values);
+    quiet.part.values = values;
+    drivers_start(only_quiet);
+}
+
+static void two_ways_to_change(void)
+{
+    static const Value values[] = {
+        { "both", VALUE_UNSIGNED, &number, .writable = true, .change = change_number }, { 0 }
+    };
+
+    register_values(values);
+}
+
+static void value_no_names(void)
+{
+    static const Value values[] = { { "color", VALUE_NAMED, .where = &number }, { 0 } };
+
+    register_values(values);
+}
+
+static void writable_text(void)
+{
+    static char text[8];
+    static const Value values[] = { { "text", VALUE_TEXT, text, .writable = true }, { 0 } };
+
+    register_values(values);
+}
+
+static void limits_of_text(void)
+{
+    static char text[8];
+    static const Value values[] = { { "text", VALUE_TEXT, text, .max = 7 }, { 0 } };
+
+    register_values(values);
+}
+
+static void list_no_rows(void)
+{
+    static void *first;
+    static const Value values[] = { { "list", VALUE_LIST, .where = &first }, { 0 } };
+
+    register_values(values);
+}
+
+static void *first_item;
+
+static void register_list(const Value *item)
+{
+    static Value values[2] = { { "list", VALUE_LIST, .where = &first_item } };
+
+    values[0].item = item;
+    register_values(values);
+}
+
+static void list_in_list(void)
+{
+    static const Value inner[] = { { "number", VALUE_UNSIGNED, .offset = 0 }, { 0 } };
+    static const Value item[] = { { "inner", VALUE_LIST, .item = inner }, { 0 } };
+
+    register_list(item);
+}
+
+static void change_in_list(void)
+{
+    static const Value item[] = { { "number", VALUE_UNSIGNED, .writable = true }, { 0 } };
+
+    register_list(item);
+}
+
+static void two_in_item(void)
+{
+    static const Value item[] = {
+        { "number", VALUE_UNSIGNED, .offset = 0 }, { "number", VALUE_UNSIGNED, .offset = 4 }, { 0 }
+    };
+
+    register_list(item);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -195,6 +322,18 @@ static const struct {
     { "no-name", no_name },
     { "empty-name", empty_name },
     { "fail-driver", fail_driver },
+    { "two-values", two_values },
+    { "value-no-name", value_no_name },
+    { "value-of-all", value_of_all },
+    { "value-of-drivers", value_of_drivers },
+    { "two-ways-to-change", two_ways_to_change },
+    { "value-no-names", value_no_names },
+    { "writable-text", writable_text },
+    { "limits-of-text", limits_of_text },
+    { "list-no-rows", list_no_rows },
+    { "list-in-list", list_in_list },
+    { "change-in-list", change_in_list },
+    { "two-in-item", two_in_item },
 };
 
 void kernel_main(void)

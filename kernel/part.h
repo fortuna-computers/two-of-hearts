@@ -1,13 +1,16 @@
 /* Parts: every driver and kernel module, in one list, each with its status and the counts of its
- * errors and restarts.
+ * errors and restarts, and a table of its values.
  * Full description: doc/internals/parts.md */
 #ifndef PART_H
 #define PART_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "error.h"
+#include "platform.h"
+#include "value.h"
 
 typedef struct Part Part;
 
@@ -31,9 +34,11 @@ typedef struct {
     uint64_t last_error_us;    /* as time_now_us */
 } PartCounts;
 
-/* The part fills in only its name, which no other part has. */
+/* The part fills in its name, which no other part has, and if it has values, these two. */
 struct Part {
     const char *name;
+    Lock *lock;          /* covers the values, and is ready before the part is in the list; or NULL */
+    const Value *values; /* ends with a row of zeros; or NULL. No secrets, such as passwords */
     /* For the common part only (kernel/part.c, driver.c): */
     PartStatus status; /* starts as zeros, like all below */
     PartCounts counts;
@@ -63,5 +68,46 @@ Part *part_find(const char *name);
 
 void part_status(Part *part, PartStatus *status);
 void part_counts(Part *part, PartCounts *counts);
+
+/* One of a part's values. */
+typedef struct {
+    Part *part;
+    const Value *row;
+    void *where;
+    Lock *lock; /* or NULL */
+} PartValue;
+
+/* Number 0 is the first: its own, in the order of its table, then those that all parts have.
+ * False if there are no more. */
+bool part_value_at(Part *part, unsigned number, PartValue *value);
+
+/* False if it has none with this name. */
+bool part_value_find(Part *part, const char *name, PartValue *value);
+
+/* ERROR_BAD_REQUEST for a list. */
+Error part_value_read(const PartValue *value, ValueData *data);
+
+typedef enum {
+    ITEM_OK,
+    ITEM_NONE,     /* the list ended before it */
+    ITEM_TOO_MANY, /* the list goes on, but only its first PART_LIST_MAX items are read */
+} ItemStatus;
+#define PART_LIST_MAX 1000
+
+/* Reads item number 0, 1... of a list, all at once: data gets one ValueData for each of the
+ * first count rows of row->item. Between two calls the list may change. */
+ItemStatus part_value_item(const PartValue *list, unsigned number, ValueData *data, size_t count);
+
+/* ERROR_NOT_SUPPORTED: read-only. ERROR_BAD_REQUEST: another type, or outside min and max.
+ * ERROR_GONE: the driver isn't working. Or what the row's change returned. */
+Error part_value_change(const PartValue *value, const ValueData *data);
+
+/* What looks wrong in the part, one line for each thing, such as "sound: failed: not answering".
+ * Returns the length of it all, as snprintf: 0 if all is well, size or more if it was cut. */
+size_t part_problems(Part *part, char *text, size_t size);
+
+/* After a kernel crash: from now on the functions above take no lock, and only a writable value
+ * can be changed. There is no way back. */
+void parts_crashed(void);
 
 #endif

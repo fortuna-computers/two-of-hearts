@@ -1,11 +1,13 @@
 # Parts
 
 A **part** is a driver or a kernel module. All of them are in one list, each with its name,
-its status, and the counts of its errors and restarts, so that one piece of code can look at
-any of them.
+its status, the counts of its errors and restarts, and a table of its values, so that one
+piece of code can look at any of them.
 
 - [What counts as an error](#what-counts-as-an-error)
+- [Values](#values)
 - [part.h](#parth)
+- [value.h](#valueh)
 
 A [driver](drivers.md) is in the list when the drivers start; it does nothing for that. A
 module registers itself before:
@@ -42,6 +44,102 @@ counts tell. The [log](kernel-log.md) has the details of each error.
 
 A module counts its own with [`part_count_error`](#part_count_error).
 
+## Values
+
+A part can show what it has in memory, such as its volume or its open connections, in a
+table with one row for each value. Common code then reads, prints, checks and changes them,
+without knowing the part:
+
+```c fragment
+static const Value values[] = {
+    { "volume", VALUE_UNSIGNED, &volume, .max = 100,
+      .change = change_volume },
+    { "gaps", VALUE_UNSIGNED, &gaps, .normal_max = 100,
+      .help = "times that the sound ran out" },
+    { "connections", VALUE_LIST, &connections,
+      .next = offsetof(Connection, next), .item = connection_values },
+    { 0 },
+};
+
+static Part part = {
+    .name = "audio", .lock = &audio_lock, .values = values
+};
+```
+
+A row with only the first three fields must name the third (`.where = &gaps`), or the
+compiler warns that the others are missing.
+
+**No table shows a secret**, such as a Wi-Fi password or a Bluetooth key: programs will be
+able to read all of them.
+
+Every part has these rows without writing them: `state`, `error`, `errors`, `restarts`,
+`last_error` and `last_error_time`. A driver also has the list `devices`.
+
+A mistake in a table is a kernel crash when the part enters the list (for a driver, in
+`drivers_start`), with the names in the message: two equal names, also with a row that every
+part has; `writable` and `change` together; a `VALUE_NAMED` without names; and others.
+
+### Types
+
+| Type | In memory | As text |
+|---|---|---|
+| `VALUE_BOOL` | `bool` | `yes`, `no` |
+| `VALUE_INT`, `VALUE_UNSIGNED` | `int`, `unsigned` | `40` |
+| `VALUE_UNSIGNED16` | `uint16_t` | `40` |
+| `VALUE_INT64`, `VALUE_UNSIGNED64` | `int64_t`, `uint64_t` | `40` |
+| `VALUE_TEXT` | an array of `char` | the text |
+| `VALUE_TEXT_POINTER` | `const char *` | the text; empty if NULL |
+| `VALUE_ERROR` | `Error` | `not answering` |
+| `VALUE_TIME` | `uint64_t`, as `time_now_us`; 0: never | `3 min ago`, `never` |
+| `VALUE_NAMED` | an `enum` from 0 | its text in `names` |
+| `VALUE_LIST` | a pointer to the first item | |
+
+A text longer than 63 characters is cut when read, and ends with `...`.
+
+### Limits
+
+- `min` and `max` are what can be set, both included. Both 0: anything.
+- `normal_min` and `normal_max` say when a value looks wrong. 0 means no limit on that
+  side, so "none at all" can't be said.
+
+Only numbers have limits.
+
+### Locks
+
+`lock` in the `Part` covers all the values of its table, and is NULL if they need none.
+It must be ready before the part is in the list: for a driver, before `drivers_start`, not
+in its `start`. The common code holds it only to copy a value, or one item of a list.
+
+### Changing
+
+A value is read-only, unless its row has one of these:
+
+- `.writable = true`: a plain write to memory does no harm. It is done with the lock held,
+  and also works after a kernel crash. Not for texts, times and lists.
+- `.change`, a function that makes the change and returns an error or `OK`. It is called
+  **without** the lock, since it calls the part's normal functions, and programs may be
+  running. The value it gets is already inside `min` and `max`.
+
+For a driver, [`driver_begin`](drivers.md#driver_begin) and `driver_end` go around both, so
+it can't stop in the middle. For the same reason, `change` never calls `driver_retry` or
+`driver_restart`, which would wait for it to end.
+
+### Lists
+
+A linked list in memory. `where` is the address of the pointer to the first item, `next` the
+offset of the pointer to the next one, and `item` the rows of each item, which use `offset`:
+
+```c fragment
+static const Value connection_values[] = {
+    { "number", VALUE_INT, .offset = offsetof(Connection, number) },
+    { "failed", VALUE_BOOL, .offset = offsetof(Connection, failed) },
+    { 0 },
+};
+```
+
+Lists are read-only, and an item has no list inside. Only the first 1,000 items are read, so
+a list damaged by a crash can't trap the reader.
+
 ## part.h
 
 `kernel/part.h`.
@@ -50,13 +148,19 @@ For modules: [`Part`](#part), [`part_register`](#part_register),
 [`part_set_failed`](#part_set_failed), [`part_count_error`](#part_count_error).
 
 For who looks at the parts: [`part_next`](#part_next), [`part_find`](#part_find),
-[`part_status`](#part_status), [`part_counts`](#part_counts).
+[`part_status`](#part_status), [`part_counts`](#part_counts),
+[`part_problems`](#part_problems), [`parts_crashed`](#parts_crashed). For the values:
+[`part_value_at`](#part_value_at), [`part_value_find`](#part_value_find),
+[`part_value_read`](#part_value_read), [`part_value_item`](#part_value_item),
+[`part_value_change`](#part_value_change).
 
 ### Part
 
 ```c fragment
 struct Part {
     const char *name;
+    Lock *lock;
+    const Value *values;
     PartStatus status;
     PartCounts counts;
     bool is_driver;
@@ -64,8 +168,8 @@ struct Part {
 };
 ```
 
-The part fills in only `name`; the rest starts as zeros and belongs to the common part. The
-struct must stay. That of a driver is the first member of its
+The part fills in `name` and, if it has [values](#values), `lock` and `values`; the rest
+starts as zeros and belongs to the common part. The struct must stay. That of a driver is the first member of its
 [`Driver`](drivers.md#driver).
 
 ### part_register
@@ -140,3 +244,155 @@ void part_counts(Part *part, PartCounts *counts);
 
 Fills in `errors` and `restarts`, `last_error` (`OK` if there was none), and
 `last_error_us`, its time as [`time_now_us`](platform.md#time_now_us) gives it.
+
+### part_problems
+
+```c fragment
+size_t part_problems(Part *part, char *text, size_t size);
+```
+
+Writes what looks wrong in the part, one line for each thing:
+
+```
+sound: failed: not answering
+sound: error 2 min ago: not answering (3 since the computer started)
+sound: gaps is 140, normally at most 100
+```
+
+- An error is there for 10 minutes. Only the last one is known.
+- The values inside lists aren't checked.
+
+Returns the length of all the lines, as `snprintf`: 0 if all is well, and `size` or more if
+the text was cut.
+
+### parts_crashed
+
+```c fragment
+void parts_crashed(void);
+```
+
+For after a kernel crash, when a lock may never be released. From then on, the functions for
+who looks at the parts take no lock, and `part_value_change` only changes values that are
+`writable`. There is no way back.
+
+### part_value_at
+
+```c fragment
+typedef struct {
+    Part *part;
+    const Value *row;
+    void *where;    /* its address */
+    Lock *lock;     /* what covers it, or NULL */
+} PartValue;
+
+bool part_value_at(Part *part, unsigned number, PartValue *value);
+```
+
+Goes through the values of a part: number 0 is the first of its own table, and after those
+come the ones that every part has. False if there are no more.
+
+```c fragment
+for (unsigned i = 0; part_value_at(part, i, &value); i++)
+    show(&value);
+```
+
+### part_value_find
+
+```c fragment
+bool part_value_find(Part *part, const char *name, PartValue *value);
+```
+
+The value with this name. False if there is none.
+
+### part_value_read
+
+```c fragment
+Error part_value_read(const PartValue *value, ValueData *data);
+```
+
+Copies the value, with its lock held. `ERROR_BAD_REQUEST` if it is a list.
+
+### part_value_item
+
+```c fragment
+ItemStatus part_value_item(const PartValue *list, unsigned number,
+                           ValueData *data, size_t count);
+```
+
+Reads one item of a list, from number 0. `data` gets the first `count` values of the item,
+in the order of its rows, all copied at once: an item is never half old and half new.
+
+- `ITEM_OK`.
+- `ITEM_NONE`: the list ended before it.
+- `ITEM_TOO_MANY`: the list goes on after its first 1,000 items (`PART_LIST_MAX`), which
+  aren't read.
+
+The list may change between two calls, so an item may be missed or appear twice.
+
+### part_value_change
+
+```c fragment
+Error part_value_change(const PartValue *value, const ValueData *data);
+```
+
+[Changes](#changing) a value.
+
+- `ERROR_NOT_SUPPORTED`: it is read-only.
+- `ERROR_BAD_REQUEST`: `data` has another type, or is outside `min` and `max`.
+- `ERROR_GONE`: the driver isn't working.
+- Any other: what `change` returned.
+
+```c fragment
+e = value_from_text(value.row, "40", &data);
+if (e == OK)
+    e = part_value_change(&value, &data);
+```
+
+## value.h
+
+`kernel/value.h`: one value and its row, without parts. `Value` is the row, explained in
+[Values](#values). `ValueData` is a copy of a value: its `type`, and one of `boolean`,
+`number`, `unsigned_number`, `error` and `text`.
+
+### value_to_text
+
+```c fragment
+void value_to_text(const Value *row, const ValueData *data,
+                   char *text, size_t size);
+```
+
+Writes the value as in the table of [types](#types). `VALUE_TEXT_SIZE` bytes are enough. A
+`VALUE_NAMED` with no text for its number gives `unknown (7)`.
+
+### value_from_text
+
+```c fragment
+Error value_from_text(const Value *row, const char *text, ValueData *data);
+```
+
+The opposite. `VALUE_BOOL` also takes `true` and `false`.
+
+- `ERROR_BAD_REQUEST`: not a value of this type: something left over, a number too large for
+  the type, a sign on an unsigned, an unknown name, a text of more than 63 characters.
+- `ERROR_NOT_SUPPORTED`: a time or a list.
+
+It doesn't look at `min` and `max`: `value_allowed` does.
+
+### value_allowed and value_normal
+
+```c fragment
+bool value_allowed(const Value *row, const ValueData *data);
+bool value_normal(const Value *row, const ValueData *data);
+```
+
+Whether the value can be set, and whether it looks right ([Limits](#limits)).
+
+### value_read and value_write
+
+```c fragment
+void value_read(const Value *row, const void *where, ValueData *data);
+void value_write(const Value *row, void *where, const ValueData *data);
+```
+
+Between memory and a copy, without any lock or check. For a part's values, use
+`part_value_read` and `part_value_change`.

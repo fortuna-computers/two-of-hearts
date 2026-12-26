@@ -37,6 +37,18 @@ expect_crash misuse register-late     'part late registered after drivers_start'
 expect_crash misuse no-name           'a part has no name'
 expect_crash misuse empty-name        'a part has no name'
 expect_crash misuse fail-driver       'part_set_failed: quiet is a driver'
+expect_crash misuse two-values        'part part: two values have the name same'
+expect_crash misuse value-no-name     'part part: a value has no name'
+expect_crash misuse value-of-all      'part part: every part has a value errors already'
+expect_crash misuse value-of-drivers  'part quiet: every driver has a value devices already'
+expect_crash misuse two-ways-to-change 'value both is writable and also has change'
+expect_crash misuse value-no-names    'value color has no names'
+expect_crash misuse writable-text     "value text can't be writable, because of its type"
+expect_crash misuse limits-of-text    "value text has limits but isn't a number"
+expect_crash misuse list-no-rows      'value list is a list without the rows of its items'
+expect_crash misuse list-in-list      'value inner is a list inside a list'
+expect_crash misuse change-in-list    "value number is in a list, and can't be changed"
+expect_crash misuse two-in-item       'part part: two values have the name number'
 
 expect_crash crash call          'CRASH: reason 42'     crash_by_call
 expect_crash crash write-to-null 'memory fault at 0x0'  write_to_null
