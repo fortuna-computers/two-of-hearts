@@ -35,3 +35,10 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - The text of a command's arguments also says how many it accepts. Why: one place to say it, so help and check can't disagree.
   - Tab leaves words with quotes alone. Why: no name that it completes has spaces yet.
 - **2026-12-26, The end of the kernel turns the log's console on (4.2d).** `kernel_stop` and `kernel_restart` do it. Why: otherwise nothing would show while the computer stops with kshell open. The missed lines come after an empty line, since the cursor may be after the prompt.
+- **2026-12-26, The screen and the keyboards, as built (4.2e).**
+  - When the screen restarts with kshell open, the title, the end of the last output and the line are shown again in both places. Why: the size may have changed, and it is one path for both.
+  - `added_event` doesn't wake kshell's thread. Why: it looks every 10 ms anyway, since `console_read` can't wake it.
+  - All keyboards count as one. Why: Shift on one then works for another, with nothing to keep per keyboard.
+  - If the queue of key events fills, all held keys count as released. Why: a lost release would repeat a key for ever.
+  - The light of Num Lock is on while kshell is open. Why: the pad gives digits, so the light tells the truth.
+  - The font's data comes from the drawing, `fortuna.png` of the graphics card's repository, whose committed `fortuna.c` was older in `Z` and `[`.
