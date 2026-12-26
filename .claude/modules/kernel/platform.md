@@ -77,3 +77,9 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 - **2026-12-26, The memory checks leave an address in the first page to the processor (6.2c).** So a null pointer is reported as in the ordinary build.
 - **2026-12-26, When a program's stack runs out inside a function of the emulator that it had called, the crash names the program's function (6.2c).** Found with `backtrace`, in the ordinary build too. The checks use the program's stack, so it often runs out in them.
 - **2026-12-26, GCC doesn't check a variable used by its own name (6.2c).** Only through pointers and indexes. Accepted: in a real program it is always the program's own.
+- **2026-12-26, After a crash, `mem_info` on the Nano gives zeros if the other core was frozen holding a spinlock (4.2a).** It may be the heap's, and waiting for it would never end. The core that held it itself can take it again (IDF's `spinlock_acquire`).
+- **2026-12-26, `mem_accessible` on the Nano refuses writing to the program's code and constants, and the cache's part of the internal memory (4.2a).** IDF write-protects the first two in the PSRAM. `test/nano/accessible.c` tries every address it allows.
+- **2026-12-26, The Nano counts processor time in 64 bits (4.2a).** With FreeRTOS's default it starts again after 71 minutes.
+- **2026-12-26, The PC's terminal is put back as soon as the emulator starts to stop (4.2a).** A second Ctrl-C then ends it at once, with no chance to do it.
+- **2026-12-26, `console_read` reads nothing in the background (4.2a).** Linux would stop the emulator.
+- **2026-12-26, The lists of threads change with a single store (4.2a).** A crash may stop a thread in the middle of a change, and the list is then read without its lock.
