@@ -83,3 +83,6 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 - **2026-12-26, The PC's terminal is put back as soon as the emulator starts to stop (4.2a).** A second Ctrl-C then ends it at once, with no chance to do it.
 - **2026-12-26, `console_read` reads nothing in the background (4.2a).** Linux would stop the emulator.
 - **2026-12-26, The lists of threads change with a single store (4.2a).** A crash may stop a thread in the middle of a change, and the list is then read without its lock.
+- **2026-12-26, A paused program waits with `sigwait`, not `sigsuspend` (4.2b).** No signal handler then runs inside another. With `sigsuspend`, ThreadSanitizer left all signals blocked in the program, and its next fault ended the test.
+- **2026-12-26, The handler of SIGURG keeps `errno` (4.2b).** The wait of a pause changes it, and the signal may interrupt code that is about to read it.
+- **2026-12-26, `code_pause` waits with `nanosleep`, not `thread_sleep` (4.2b).** `thread_sleep` would use up a wake that the caller waits for.

@@ -23,3 +23,4 @@ The list of running programs and the numbered kernel calls: the base on which th
 - **2026-12-26, A program stays on the list until its ended event has returned (6.2b).** So `programs_stop` waits for the event too, and nothing of a program runs once the drivers stop. `program_stop` already answers false by then.
 - **2026-12-26, The first thing that ends a program is the one reported (6.2b).** A program stopped just before it calls exit is stopped, and the other way around. A fault of the processor is always told as a crash.
 - **2026-12-26, `programs_init` comes before the drivers start, and a stop before it still counts (6.2b).** Ctrl-C can come while the kernel starts, and `--program` must then start nothing.
+- **2026-12-26, A program that had crashed or called exit when the pause came still ends during it (4.2b).** Its event comes too. None of its own instructions runs any more, and holding it back would need code of its own.
