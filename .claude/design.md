@@ -430,9 +430,9 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Bein
 - **Taking the card out**: at any moment it is idle, with no eject (DECISIONS "The card can be pulled out without ejecting it").
 - **Power cuts**: a mark on the card and a message, no check at start; a repair program (DECISIONS "After a power cut the kernel says the card may need a repair, and doesn't check it").
 - **FAT**: FatFs (DECISIONS "The FAT code is FatFs, our own copy").
-- **Formats**: FAT and exFAT (DECISIONS "Cards in FAT and in exFAT").
+- **Formats**: FAT and exFAT (DECISIONS "Cards in FAT and in exFAT"), in the card's first partition that has one of them (DECISIONS "Only the first partition of a card that we can read").
 
-Open, in the order of the discussion: partitions, GPT and formatting; whether `/rom` and `/tmp` are file systems of this module; the calls to each file system and to the resources above; several programs using one file, and limits; errors (card full, pulled out during a write); `/dev/sd` while `/sd` is in use ("Devices" below).
+Open, in the order of the discussion: GPT and formatting (small choices, for the end); whether `/rom` and `/tmp` are file systems of this module; the calls to each file system and to the resources above; several programs using one file, and limits; errors (card full, pulled out during a write); `/dev/sd` while `/sd` is in use ("Devices" below).
 
 Claude's proposal for the calls, not agreed yet:
 - The FAT code and the emulator's folder offer the same calls: describe (name, total and free space, read-only), list a folder, get an entry, change an entry (date, executable), create (file, folder, link), remove, rename or move within the card, open, close, read, write, resize, flush.
