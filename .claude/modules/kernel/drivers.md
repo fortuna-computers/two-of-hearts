@@ -17,7 +17,10 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `test/kernel/drivers.c` | Everything with fake drivers, in one start and one stop |
 | `test/kernel/drivers-empty.c`, `drivers-early-stop.c` | An empty list; stop before start |
 | `test/kernel/devices.c`, `devices-network.c`, `devices-other.c`, `devices.h` | The device types' headers, with a fake driver and module for each |
+| `platform/pc/sound.c` | The emulator's sound: the pace, the volume and the WAV file |
+| `platform/pc/speaker.c`, `speaker-none.c` | The PC's speakers, with SDL3 and without it |
 | `test/pc/disk.c` | The emulator's SD card, taken out, swapped and damaged |
+| `test/pc/sound.c` | The emulator's sound, checked in its WAV file; `window.sh` runs it with speakers too |
 | `test/pc/rtc.c`, `nvram.c` | The emulator's clock and NVRAM, with restarts and files changed by hand |
 | `test/pc/misuse.c` | What must end in a kernel crash |
 

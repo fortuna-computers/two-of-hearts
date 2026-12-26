@@ -1,7 +1,7 @@
 #!/bin/bash
-# The emulator with its window, on SDL's "dummy" display, which nobody sees.
+# The emulator with its window, on SDL's "dummy" display and speakers, which nobody sees or hears.
 # Its crashes are in crashes.sh. BUILD is the folder with the compiled programs.
-export SDL_VIDEO_DRIVER=dummy
+export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy
 tmp=$(mktemp -d)
 failed=0
 trap 'kill -9 $(jobs -p) 2>/dev/null; rm -rf "$tmp"' EXIT
@@ -42,6 +42,27 @@ wait $pid
 status=$?
 [ $status -eq 0 ] && grep -q 'kernel: stopped$' "$tmp/picture.log" ||
     fail "Ctrl-C ended it with $status: $(cat "$tmp/picture.log")"
+
+grep -q 'sound: ERROR' "$tmp/picture.log" && fail "no speakers: $(cat "$tmp/picture.log")"
+
+# The sound's own test, now with the speakers.
+output=$(timeout 25 "$BUILD/test/pc/sound" --dir "$tmp/sound" --window 2>&1)
+status=$?
+[ $status -eq 0 ] && [[ $output != *'speakers'* ]] || fail "sound: status $status: $output"
+
+# A PC without speakers.
+SDL_AUDIO_DRIVER=nothing "$BUILD/emulator" --dir "$tmp/silent" --window >"$tmp/silent.log" 2>&1 &
+pid=$!
+for _ in $(seq 100); do
+    grep -q 'kernel: started$' "$tmp/silent.log" && break
+    sleep 0.05
+done
+kill -INT $pid
+wait $pid
+status=$?
+[ $status -eq 0 ] && grep -q 'kernel: stopped$' "$tmp/silent.log" &&
+    [ "$(grep -c "sound: ERROR: the PC's speakers can't be used: " "$tmp/silent.log")" -eq 1 ] ||
+    fail "without speakers: status $status: $(cat "$tmp/silent.log")"
 
 # Keys, mouse and focus; it ends by closing the window.
 output=$(TEST_CASE=events timeout 20 "$BUILD/test/pc/window" --dir "$tmp/events" --window 2>&1)

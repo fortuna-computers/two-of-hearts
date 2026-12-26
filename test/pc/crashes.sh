@@ -43,7 +43,7 @@ expect_crash crash two-at-once   'reason of thread'     crash_together
 expect_window_crash() {
     local output status
     output=$(
-        SDL_VIDEO_DRIVER=dummy TEST_CASE=$1 TEST_NO_CLOSE=${3-} \
+        SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TEST_CASE=$1 TEST_NO_CLOSE=${3-} \
             timeout -k 1 10 "$BUILD/test/pc/window" --window 2>&1 &
         if [ -n "${3-}" ]; then
             sleep 1.5

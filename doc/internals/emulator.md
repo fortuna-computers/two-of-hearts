@@ -3,8 +3,8 @@
 The kernel running on a Linux PC as an ordinary program. It is the same `kernel/` as on
 the board, over the PC's version of the [platform interface](platform.md), in
 `platform/pc/`. So far it has a [screen](#screen), a keyboard, a mouse, a
-[clock and NVRAM](#clock-and-nvram) and an [SD card](#sd-card), but nothing that uses them,
-and no other devices or programs.
+[clock and NVRAM](#clock-and-nvram), [sound](#sound) and an [SD card](#sd-card), but nothing
+that uses them, and no other devices or programs.
 
 ## Starting and stopping
 
@@ -13,6 +13,7 @@ make run               # builds and starts it
 make run DIR=/tmp/two  # with another folder
 make run WINDOW=1      # with a window
 make run CARD=card.img # with an SD card
+make run SOUND_FILE=sound.wav # writes the sound to a file
 ```
 
 The [log](kernel-log.md) goes to the terminal:
@@ -30,9 +31,12 @@ The [log](kernel-log.md) goes to the terminal:
 0.000 drivers: rtc: started (0 ms)
 0.000 drivers: nvram: added PC NVRAM
 0.000 drivers: nvram: started (0 ms)
+0.000 drivers: sound: added PC sound
+0.000 drivers: sound: started (0 ms)
 0.000 drivers: sd: started (0 ms)
 0.000 kernel: started
-^C1.426 drivers: nvram: removed PC NVRAM
+^C1.426 drivers: sound: removed PC sound
+1.426 drivers: nvram: removed PC NVRAM
 1.426 drivers: rtc: removed PC clock
 1.426 drivers: mouse: removed PC mouse
 1.426 drivers: keyboard: removed PC keyboard
@@ -51,10 +55,11 @@ The program is `build/pc/emulator`.
 
 - `--dir PATH`: the emulator's folder.
 - `--card FILE`: the image file that is the [SD card](#sd-card).
-- `--window`: opens the [window](#window).
+- `--sound-file FILE`: also writes the [sound](#sound) to this WAV file.
+- `--window`: opens the [window](#window), and plays the sound on the PC's speakers.
 - `--help`: shows the options.
 
-A wrong option ends it with status 2; a folder or a card it can't use, with
+A wrong option ends it with status 2; a folder, a card or a sound file it can't use, with
 status 1. So does a window that can't open.
 
 ## The folder
@@ -87,7 +92,7 @@ The emulated screen is only memory, driven through `screen.h` as any other (see
 ## Window
 
 `make run WINDOW=1`, or `--window`, shows the screen in a window and connects the PC's
-keyboard and mouse. Everything else is the same without it: the keyboard and the mouse
+keyboard, mouse and [speakers](#sound). Everything else is the same without it: the keyboard and the mouse
 also exist then, but nobody moves them.
 
 It needs SDL3 when the emulator is built. Without it, all the rest works, and `--window`
@@ -163,6 +168,27 @@ changed or deleted by hand at any time.
 - It is full at 16 KB, where each value counts 32 bytes more than its size.
 - `.new` is a value being saved. One left behind by a power cut does no harm.
 
+## Sound
+
+Always there, driven through `sound.h` as any other (see [Drivers](drivers.md#soundh)), with
+the Nano's format: 48,000 samples a second, one channel, pieces of 5 ms, of which it holds 6.
+
+- It plays on the PC's speakers with the [window](#window), and silently without it. The
+  pace is the same: it follows the PC's clock, not the speakers'.
+- What is heard comes some 30 ms later, so that a busy PC doesn't break the sound. As the
+  speakers' clock differs a little from the PC's, a piece may rarely be dropped, or 30 ms
+  of silence put in.
+- A PC without speakers is an error in the log, and the rest goes on.
+- If the PC was too busy to end the pieces in time, the module gets 5 ms to deliver the next
+  one before it counts as a gap.
+- A new volume counts from the next piece.
+
+`make run SOUND_FILE=sound.wav`, or `--sound-file sound.wav`, also writes what is played to a
+WAV file, with or without the window: with the volume and the gaps, but nothing for the time
+when nothing plays. It is replaced at each start, also after a restart of the emulator. After
+`kill -9` it is still a good file, up to a second short. If the disk is full, or at 2 GB, an
+error in the log says so and the file ends there.
+
 ## Screenshots
 
 ```sh
@@ -220,5 +246,6 @@ make test-threads  # under ThreadSanitizer, without the crashes
 
 Each test is a program with its own `kernel_main`, or a script that runs such programs.
 They run all at once, each with an empty home folder, so they never touch
-`~/.two-of-hearts`. The window's tests use an SDL display that nobody sees. A test passes if it prints `RESULT: ok` and ends with status 0 within
+`~/.two-of-hearts`. The window's tests use an SDL display that nobody sees, and speakers that
+nobody hears. A test passes if it prints `RESULT: ok` and ends with status 0 within
 30 seconds.

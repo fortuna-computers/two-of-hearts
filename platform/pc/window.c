@@ -180,7 +180,9 @@ void window_open(const sigset_t *wanted)
 void window_close(void)
 {
     atomic_store(&is_open, false);
-    SDL_Quit(); /* destroys the window and what belongs to it */
+    SDL_DestroyRenderer(renderer); /* and its texture */
+    SDL_DestroyWindow(window);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO); /* not SDL_Quit: the drivers may still be playing sound */
     if (atomic_load(&crashed)) /* it was waiting for the window to be closed */
         abort();
 }

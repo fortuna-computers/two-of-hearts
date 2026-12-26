@@ -11,21 +11,25 @@ LDFLAGS := -pthread -rdynamic $(SANITIZE)
 # Only the PC's own code may use Linux.
 $(BUILD)/platform/pc/%.o $(BUILD)/test/pc/%.o: CFLAGS += -D_GNU_SOURCE
 
-# The window needs SDL3. Without it (or with make SDL3=, in another BUILD) all the rest works.
+# The window and the speakers need SDL3. Without it (or with make SDL3=, in another BUILD) all
+# the rest works.
 SDL3 := $(shell pkg-config --exists sdl3 2>/dev/null && echo sdl3)
 ifneq ($(SDL3),)
 SDL3_CFLAGS := $(shell pkg-config --cflags $(SDL3))
 SDL3_LIBS   := $(shell pkg-config --libs $(SDL3))
 endif
-NOT_BUILT := platform/pc/$(if $(SDL3),window-none.c,window.c)
-$(BUILD)/platform/pc/window.o $(BUILD)/test/pc/window.o: CFLAGS += $(SDL3_CFLAGS)
+NOT_BUILT := $(if $(SDL3),platform/pc/window-none.c platform/pc/speaker-none.c,\
+               platform/pc/window.c platform/pc/speaker.c)
+$(addprefix $(BUILD)/,platform/pc/window.o platform/pc/speaker.o test/pc/window.o): \
+    CFLAGS += $(SDL3_CFLAGS)
 
 object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
 KERNEL   := $(call object,$(filter-out $(NOT_BUILT),$(wildcard kernel/*.c platform/pc/*.c)))
 TESTS    := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
               $(filter-out test/kernel/log.c,$(wildcard test/kernel/*.c)) \
-              test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/rtc.c test/pc/nvram.c)
+              test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/rtc.c test/pc/nvram.c \
+              test/pc/sound.c)
 # Run by the scripts in test/pc, each with its own checks.
 SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
               test/pc/crash.c test/pc/restart.c test/pc/picture.c \
@@ -52,10 +56,10 @@ $(BUILD)/version.h $(NANO)/version.h: FORCE
 	@echo '#define VERSION "$(VERSION)"' | cmp -s - $@ || echo '#define VERSION "$(VERSION)"' > $@
 
 # make run DIR=<path> uses another folder than ~/.two-of-hearts; WINDOW=1 opens the window;
-# CARD=<file> is the SD card.
+# CARD=<file> is the SD card; SOUND_FILE=<file> gets the sound.
 run: all
 	@$(BUILD)/emulator $(if $(DIR),--dir '$(DIR)') $(if $(CARD),--card '$(CARD)') \
-	    $(if $(WINDOW),--window)
+	    $(if $(SOUND_FILE),--sound-file '$(SOUND_FILE)') $(if $(WINDOW),--window)
 
 # make screenshot, with the same DIR, saves what a running emulator shows.
 screenshot:

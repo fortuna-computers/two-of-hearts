@@ -13,6 +13,7 @@
 #include "devices/nvram.h"
 #include "devices/rtc.h"
 #include "devices/screen.h"
+#include "devices/sound.h"
 
 /* As much as the Nano has, so that running out can be tested. */
 #define MEMORY_MB 32
@@ -54,6 +55,7 @@ extern KeyboardDriver keyboard_driver;
 extern MouseDriver mouse_driver;
 extern RtcDriver rtc_driver;
 extern NvramDriver nvram_driver;
+extern SoundDriver sound_driver;
 extern DiskDriver disk_driver; /* "sd" in the log */
 
 /* Before anything else of the screen. */
@@ -98,6 +100,19 @@ void rtc_init(void);
 void rtc_lose_time(void);
 
 void nvram_init(void);
+
+/* ---- Sound (sound.c) and the PC's speakers (speaker.c, or speaker-none.c without SDL3) ---- */
+
+/* Before drivers_start. file: a WAV file for what is played, or NULL. Ends the program with a
+ * message if it can't be written. */
+void sound_init(const char *file);
+
+/* After window_open. Without it, or if it fails, which is one line in the log, the others do
+ * nothing. */
+void speaker_init(void);
+void speaker_start(void);
+void speaker_play(const int16_t *samples, unsigned count);
+void speaker_stop(void); /* at once */
 
 /* The file that is the SD card, or NULL for an empty slot. Before drivers_start. Ends the
  * program with a message if it can't be a card; a missing file is only an empty slot. */

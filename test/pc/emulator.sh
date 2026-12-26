@@ -1,5 +1,6 @@
 #!/bin/bash
-# The emulator as a program: start, stop, its folder, two at once, options, the SD card, restart.
+# The emulator as a program: start, stop, its folder, two at once, options, the SD card, the
+# sound file, restart.
 # Always in temporary folders. BUILD is the folder with the compiled emulator.
 emulator=$BUILD/emulator
 tmp=$(mktemp -d)
@@ -109,6 +110,16 @@ refuse 1 "empty.img as the SD card: the file is empty" --dir "$tmp/second" --car
 refuse 1 "odd.img as the SD card: its size is not a multiple of 512 bytes" \
     --dir "$tmp/second" --card "$tmp/odd.img"
 refuse 2 'Usage:' --card
+
+# The sound file: nothing plays, so it has only its header.
+start sound --sound-file "$tmp/sound.wav"
+stop $pid sound INT
+printf 'RIFF\x24\0\0\0WAVEfmt \x10\0\0\0\1\0\1\0\x80\xbb\0\0\0\x77\1\0\2\0\x10\0data\0\0\0\0' |
+    cmp - "$tmp/sound.wav" || fail "not an empty WAV file"
+refuse 1 "cannot write $tmp/no/sound.wav: No such file" \
+    --dir "$tmp/second" --sound-file "$tmp/no/sound.wav"
+refuse 1 "cannot write /dev/full: No space left" --dir "$tmp/second" --sound-file /dev/full
+refuse 2 'Usage:' --sound-file
 
 output=$(timeout 10 "$BUILD/test/pc/restart" --dir "$tmp/restart" 2>&1)
 status=$?

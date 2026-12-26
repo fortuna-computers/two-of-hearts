@@ -153,6 +153,9 @@ driver it uses.
 - Every call ends within a known time.
 - A call may still be running on a device that was just removed: what `driver_data`
   points to stays valid until `stop`.
+- It may hold its own lock while it sends an event, so that the device can't go away in the
+  middle of one: an event function never calls a driver, and a module holds none of its
+  locks during a call.
 - A function that another driver calls may be called while its own is stopped or
   restarting. It then returns an error.
 - `uses` names only a driver it can't work without, because the two restart and fail

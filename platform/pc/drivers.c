@@ -8,6 +8,7 @@ Driver *const platform_drivers[] = {
     &mouse_driver.common,
     &rtc_driver.common,
     &nvram_driver.common,
+    &sound_driver.common,
     &disk_driver.common,
     NULL,
 };
