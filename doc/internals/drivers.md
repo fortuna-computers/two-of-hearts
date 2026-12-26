@@ -103,6 +103,8 @@ still no answer           nothing below i2c: codec has failed
   sets them again in `added_event`.
 - If a `start` fails, the next step comes at once.
 - The same fault met by two threads makes one restart.
+- Each fault adds to the driver's count of errors, and each restart to that of all drivers
+  restarted ([Parts](parts.md#what-counts-as-an-error)).
 - A driver that has failed is stopped and has no devices, as those that use it. It waits
   for [`driver_restart`](#driver_restart), or for a restart of the one below.
 - A driver whose hardware stopped by itself asks for a restart, which begins at step 0. If
@@ -137,13 +139,17 @@ Calls to drivers return an `Error`.
 The others belong to one device type, and their header's section explains them.
 
 A module gives every error to `driver_retry`, which acts only on
-`ERROR_GONE` and `ERROR_NO_ANSWER`.
+`ERROR_GONE` and `ERROR_NO_ANSWER`, and counts `ERROR_DISK_DAMAGED`.
+
+The list of errors and `error_text` are in `kernel/error.h`, which `driver.h` includes.
 
 ## Writing a driver
 
 Fill in the struct of its type and put `&driver.common` in the platform's list, after the
-driver it uses.
+driver it uses. Its name must be no other part's.
 
+- The common part keeps its status and counts its errors and restarts: the driver does
+  nothing for that.
 - `start` announces with `device_add` what is already connected, before it returns. If it
   fails, it leaves everything as before.
 - Call `device_add` only when the device is ready: the module may use it inside
@@ -192,7 +198,7 @@ For drivers: [`Driver`](#driver), [`device_add`](#device_add),
 
 For modules: [`Device`](#device), [`DeviceEvents`](#deviceevents),
 [`events_register`](#events_register), [`driver_next`](#driver_next),
-[`driver_status`](#driver_status), [`driver_begin`](#driver_begin),
+[`driver_begin`](#driver_begin),
 [`device_begin`](#device_begin), [`recovery_begin`](#recovery_begin),
 [`driver_retry`](#driver_retry), [`driver_restart`](#driver_restart),
 [`error_text`](#error_text).
@@ -204,7 +210,7 @@ For the headers of the device types: [`device_events`](#device_events),
 
 ```c fragment
 struct Driver {
-    const char *name;
+    Part part;
     DeviceType type;
     Driver *uses;
     Error (*start)(void);
@@ -214,7 +220,13 @@ struct Driver {
 ```
 
 What every driver has. It fills in all but `state`, which starts as zeros and belongs to
-the common part. `name` is what the log shows. `uses` is the driver below, or NULL.
+the common part. Of [`part`](parts.md#part), only the name, which the log shows:
+
+```c fragment
+.common = { .part = { .name = "sd" }, .type = DEVICE_DISK, ... }
+```
+
+`part` is the first member, so a `Part` with `is_driver` is also a `Driver`. `uses` is the driver below, or NULL.
 `start` and `stop` run in the thread "drivers".
 
 ### Device
@@ -255,7 +267,8 @@ thread. A call in `added_event` that gets `ERROR_NO_ANSWER` is followed by
 [`driver_ask_restart`](#driver_ask_restart).
 
 If a restart fails after `removed_event` said `restarting`, no other event comes. The
-module learns it from `driver_retry`, or from [`driver_status`](#driver_status).
+module learns it from `driver_retry`, or from
+[`part_status`](parts.md#part_status).
 
 ### drivers_init
 
@@ -274,7 +287,8 @@ void drivers_start(Driver *const list[]);
 Creates the thread "drivers", which starts the drivers of `list` in order, and returns
 when all were tried. NULL ends the list. Modules register before.
 
-A driver that comes before the one it uses is a kernel crash, as is a second call.
+A driver that comes before the one it uses is a kernel crash, as are a second call and a
+name that another part has.
 
 ### drivers_stop
 
@@ -340,19 +354,6 @@ for (Driver *d = driver_next(NULL); d; d = driver_next(d))
     show(d);
 ```
 
-### driver_status
-
-```c fragment
-void driver_status(Driver *driver, DriverStatus *status);
-```
-
-Fills in:
-
-- `phase`: `DRIVER_STOPPED`, `DRIVER_STARTING`, `DRIVER_WORKING`, `DRIVER_RESTARTING` or
-  `DRIVER_FAILED`. A driver with nothing connected is working.
-- `error`: why it failed.
-- `cause`: the driver below that failed first, or NULL if it was this one.
-
 ### driver_begin
 
 ```c fragment
@@ -394,7 +395,7 @@ After each try, with its error. True means: try again.
   if the driver has now failed.
 - `ERROR_GONE`: if a restart was the reason, waits for its end, and true if the driver
   works again. False at once if not.
-- Anything else, `OK` too: false at once.
+- Anything else, `OK` too: false at once. `ERROR_DISK_DAMAGED` is counted.
 
 Also false when `drivers_stop` comes during the wait. In the thread "drivers" it is a
 kernel crash.

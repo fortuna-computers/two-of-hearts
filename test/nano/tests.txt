@@ -17,6 +17,7 @@ devices-other       test/kernel/devices-other.c
 cores               test/nano/cores.c
 interrupt           test/nano/interrupt.c
 programs            test/kernel/programs.c              skip
+parts               test/kernel/parts.c                 fresh
 drivers             test/kernel/drivers.c               fresh
 drivers-early-stop  test/kernel/drivers-early-stop.c    fresh
 drivers-empty       test/kernel/drivers-empty.c         fresh

@@ -258,13 +258,13 @@ static void test_frame_rate(void)
 
 static void release_after_restart_began(void *arg)
 {
-    DriverStatus s;
+    PartStatus s;
 
     (void)arg;
     do {
         thread_sleep(1);
-        driver_status(&screen_driver.common, &s);
-    } while (s.phase != DRIVER_RESTARTING);
+        part_status(&screen_driver.common.part, &s);
+    } while (s.phase != PART_RESTARTING);
     thread_sleep(20);
     let_go();
 }

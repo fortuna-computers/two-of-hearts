@@ -1,0 +1,28 @@
+#include "error.h"
+
+/* The compiler complains here if an error has no text. */
+const char *error_text(Error e)
+{
+    switch (e) {
+    case OK: return "ok";
+    case ERROR_BAD_REQUEST: return "bad request";
+    case ERROR_NOT_SUPPORTED: return "not supported";
+    case ERROR_NO_MEMORY: return "not enough memory";
+    case ERROR_GONE: return "not there any more";
+    case ERROR_NO_ANSWER: return "not answering";
+    case ERROR_DISK_DAMAGED: return "disk damaged there";
+    case ERROR_NETWORK_TRY_LATER: return "nothing to do now, try later";
+    case ERROR_NETWORK_PORT_IN_USE: return "port in use";
+    case ERROR_NETWORK_REFUSED: return "connection refused";
+    case ERROR_NETWORK_NOT_FOUND: return "name not found";
+    case ERROR_NETWORK_UNREACHABLE: return "unreachable";
+    case ERROR_NETWORK_CONNECTION_LOST: return "connection lost";
+    case ERROR_WIFI_WRONG_PASSWORD: return "wrong password";
+    case ERROR_WIFI_NOT_IN_RANGE: return "network not in range";
+    case ERROR_BLUETOOTH_NOT_PAIRED: return "not paired";
+    case ERROR_NVRAM_NO_VALUE: return "no such value";
+    case ERROR_NVRAM_FULL: return "no room for the value";
+    case ERROR_I2C_NOBODY: return "no chip at this address";
+    }
+    return "unknown error";
+}

@@ -326,7 +326,7 @@ static void stop(void)
 }
 
 WifiDriver wifi_driver = {
-    .common = { .name = "wifi", .type = DEVICE_WIFI, .start = start, .stop = stop },
+    .common = { .part = { .name = "wifi" }, .type = DEVICE_WIFI, .start = start, .stop = stop },
     .set_on = set_on,
     .set_country = set_country,
     .search = start_search,

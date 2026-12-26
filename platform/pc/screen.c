@@ -355,7 +355,7 @@ static void stop(void)
 }
 
 ScreenDriver screen_driver = {
-    .common = { .name = "screen", .type = DEVICE_SCREEN, .start = start, .stop = stop },
+    .common = { .part = { .name = "screen" }, .type = DEVICE_SCREEN, .start = start, .stop = stop },
     .modes = list_modes,
     .set_mode = set_mode,
     .show_picture = show_picture,

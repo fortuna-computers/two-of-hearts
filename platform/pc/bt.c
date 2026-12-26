@@ -406,7 +406,7 @@ static void stop(void)
 }
 
 BluetoothDriver bt_driver = {
-    .common = { .name = "bt", .type = DEVICE_BLUETOOTH, .start = start, .stop = stop },
+    .common = { .part = { .name = "bt" }, .type = DEVICE_BLUETOOTH, .start = start, .stop = stop },
     .set_on = set_on,
     .set_paired = set_paired,
     .search = start_search,

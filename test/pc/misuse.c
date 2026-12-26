@@ -84,7 +84,7 @@ static void stop_nothing(void)
 }
 
 static Driver driver = {
-    .name = "test", .type = DEVICE_DISK, .start = retry_in_start, .stop = stop_nothing
+    .part = { .name = "test" }, .type = DEVICE_DISK, .start = retry_in_start, .stop = stop_nothing
 };
 
 /* start() runs in the thread "drivers". */
@@ -113,10 +113,64 @@ static void two_modules(void)
 
 static void wrong_order(void)
 {
-    static Driver above = { .name = "above", .uses = &driver };
+    static Driver above = { .part = { .name = "above" }, .uses = &driver };
     static Driver *const list[] = { &above, &driver, NULL };
 
     drivers_start(list);
+}
+
+static Error start_nothing(void)
+{
+    return OK;
+}
+
+static Driver quiet = {
+    .part = { .name = "quiet" }, .start = start_nothing, .stop = stop_nothing
+};
+static Driver *const only_quiet[] = { &quiet, NULL };
+
+static void two_parts(void)
+{
+    static Part one = { .name = "same" }, other = { .name = "same" };
+
+    part_register(&one);
+    part_register(&other);
+}
+
+static void name_of_driver(void)
+{
+    static Part part = { .name = "quiet" };
+
+    part_register(&part);
+    drivers_start(only_quiet);
+}
+
+static void register_late(void)
+{
+    static Part part = { .name = "late" };
+
+    drivers_start(only_quiet);
+    part_register(&part);
+}
+
+static void no_name(void)
+{
+    static Part part;
+
+    part_register(&part);
+}
+
+static void empty_name(void)
+{
+    static Part part = { .name = "" };
+
+    part_register(&part);
+}
+
+static void fail_driver(void)
+{
+    drivers_start(only_quiet);
+    part_set_failed(&quiet.part, ERROR_NO_ANSWER);
 }
 
 static const struct {
@@ -135,6 +189,12 @@ static const struct {
     { "retry-in-drivers", retry_in_drivers },
     { "two-modules", two_modules },
     { "wrong-order", wrong_order },
+    { "two-parts", two_parts },
+    { "name-of-driver", name_of_driver },
+    { "register-late", register_late },
+    { "no-name", no_name },
+    { "empty-name", empty_name },
+    { "fail-driver", fail_driver },
 };
 
 void kernel_main(void)

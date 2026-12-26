@@ -31,6 +31,12 @@ expect_crash misuse free-inside       'mem_free called while holding an irq_lock
 expect_crash misuse retry-in-drivers  'driver_retry called in the thread "drivers"'
 expect_crash misuse two-modules       'device type 5 already has a module'
 expect_crash misuse wrong-order       'driver above must come after test'
+expect_crash misuse two-parts         'two parts have the name same'
+expect_crash misuse name-of-driver    'two parts have the name quiet'
+expect_crash misuse register-late     'part late registered after drivers_start'
+expect_crash misuse no-name           'a part has no name'
+expect_crash misuse empty-name        'a part has no name'
+expect_crash misuse fail-driver       'part_set_failed: quiet is a driver'
 
 expect_crash crash call          'CRASH: reason 42'     crash_by_call
 expect_crash crash write-to-null 'memory fault at 0x0'  write_to_null

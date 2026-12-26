@@ -3,15 +3,12 @@
 #define DRIVER_INTERNAL_H
 
 #include "driver.h"
+#include "part_internal.h"
 #include "platform.h"
-
-/* Covers the list, the drivers' states and the devices. Never held while calling a driver or a
- * module. */
-extern Lock drivers_lock;
 
 bool drivers_started(void);
 
-/* With drivers_lock held. */
+/* With parts_lock held. */
 void driver_call_ended(Driver *driver);
 
 void devices_remove_all(Driver *driver, bool restarting);

@@ -41,7 +41,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 4.1a Parts: every driver and module in one list, with its status and its counts of errors and restarts. Plan: `.claude/plans/parts.md`. | ✅ | M | Opus |
 | 4.1b The values of a part: reading, changing, lists, and what looks wrong. After 4.1a. Plan: `.claude/plans/part-values.md`. | ✅ | M | Opus |
 | 4.1c The actions of a part, and the first real tables (the emulator's `sound`, `sd`, `network`). After 4.1b. Plan: `.claude/plans/part-actions.md`. | ✅ | M | Opus |
 | 4.2 Kshell itself, with everything that also works after a crash: screen and cable, typing, `check`, `log`, `show`, `set`, `do`, `ps`, `tasks`, `heap`, `ram`. Settles its two points in OPEN_QUESTIONS. After 4.1c; `ps` is complete only after 7.8. | | | |

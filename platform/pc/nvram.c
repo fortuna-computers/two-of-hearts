@@ -216,7 +216,7 @@ static Error start(void)
 static void stop(void) {} /* nothing runs by itself, and all is saved */
 
 NvramDriver nvram_driver = {
-    .common = { .name = "nvram", .type = DEVICE_NVRAM, .start = start, .stop = stop },
+    .common = { .part = { .name = "nvram" }, .type = DEVICE_NVRAM, .start = start, .stop = stop },
     .get = get,
     .set = set,
     .remove = remove_value,

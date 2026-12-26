@@ -172,7 +172,7 @@ static Error set_interface(Device *d, const NetworkInterface *interface)
 }
 
 static NetworkDriver network = {
-    .common = { .name = "network", .type = DEVICE_NETWORK },
+    .common = { .part = { .name = "network" }, .type = DEVICE_NETWORK },
     .find_address = find_address,
     .find_name = find_name,
     .ping = ping,
@@ -194,7 +194,7 @@ static NetworkDriver network = {
     .set_interface = set_interface,
 };
 static NetworkDriver simple_network = {
-    .common = { .name = "simple", .type = DEVICE_NETWORK },
+    .common = { .part = { .name = "simple" }, .type = DEVICE_NETWORK },
 };
 
 static void address_found_event(Device *d, void *o, Error e, const NetworkAddress *list,
@@ -351,7 +351,7 @@ static Error get_signal(Device *d, int *signal)
 }
 
 static WifiDriver wifi = {
-    .common = { .name = "wifi", .type = DEVICE_WIFI },
+    .common = { .part = { .name = "wifi" }, .type = DEVICE_WIFI },
     .set_on = set_on,
     .set_country = set_country,
     .search = search,
@@ -429,7 +429,7 @@ static Error stop_pairing(Device *d)
 }
 
 static BluetoothDriver bluetooth = {
-    .common = { .name = "bt", .type = DEVICE_BLUETOOTH },
+    .common = { .part = { .name = "bt" }, .type = DEVICE_BLUETOOTH },
     .set_on = set_on,
     .set_paired = set_paired,
     .search = search,

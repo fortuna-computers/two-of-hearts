@@ -15,7 +15,7 @@ static void stop(void)
 
 void kernel_main(void)
 {
-    static Driver driver = { .name = "test", .start = start, .stop = stop };
+    static Driver driver = { .part = { .name = "test" }, .start = start, .stop = stop };
     static Driver *const list[] = { &driver, NULL };
 
     drivers_stop();

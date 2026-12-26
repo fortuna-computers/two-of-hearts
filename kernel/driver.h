@@ -1,4 +1,4 @@
-/* The part that all drivers share: errors, the drivers' states, their devices, and restarts.
+/* The part that all drivers share: their states, their devices, and restarts.
  * kernel/devices/ has the interface of each device type.
  * Full description: doc/internals/drivers.md */
 #ifndef DRIVER_H
@@ -9,31 +9,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* The only list of errors: each device type adds its own here. */
-typedef enum {
-    OK,
-    ERROR_BAD_REQUEST,   /* the caller's mistake, such as a value out of range */
-    ERROR_NOT_SUPPORTED, /* this driver or device can't do it */
-    ERROR_NO_MEMORY,
-    ERROR_GONE,              /* the device or its driver isn't there now */
-    ERROR_NO_ANSWER,         /* the hardware doesn't answer: the driver should be restarted */
-    ERROR_DISK_DAMAGED,      /* the disk answers, but can't read or write that sector */
-    ERROR_NETWORK_TRY_LATER, /* nothing can be sent or received now; an event tells when */
-    ERROR_NETWORK_PORT_IN_USE,
-    ERROR_NETWORK_REFUSED,
-    ERROR_NETWORK_NOT_FOUND, /* no such name */
-    ERROR_NETWORK_UNREACHABLE,
-    ERROR_NETWORK_CONNECTION_LOST,
-    ERROR_WIFI_WRONG_PASSWORD,
-    ERROR_WIFI_NOT_IN_RANGE,
-    ERROR_BLUETOOTH_NOT_PAIRED,
-    ERROR_NVRAM_NO_VALUE,
-    ERROR_NVRAM_FULL,
-    ERROR_I2C_NOBODY, /* no chip at that address; the bus itself works */
-} Error;
-
-/* Such as "not answering". */
-const char *error_text(Error e);
+#include "error.h"
+#include "part.h"
 
 typedef enum {
     DEVICE_NONE, /* only used by other drivers; modules never see it */
@@ -55,23 +32,8 @@ typedef enum {
 typedef struct Driver Driver;
 typedef struct Device Device;
 
-typedef enum {
-    DRIVER_STOPPED,
-    DRIVER_STARTING, /* for the first time */
-    DRIVER_WORKING,
-    DRIVER_RESTARTING,
-    DRIVER_FAILED, /* until driver_restart */
-} DriverPhase;
-
-typedef struct {
-    DriverPhase phase;
-    Error error;   /* why it failed */
-    Driver *cause; /* the driver below that failed first, or NULL if it was this one */
-} DriverStatus;
-
 /* For the common part only (kernel/driver.c). */
 typedef struct {
-    DriverStatus status;
     bool running;    /* from before start() until stop() returns */
     bool open;       /* its devices accept calls */
     unsigned starts; /* how many times start() was called */
@@ -84,7 +46,7 @@ typedef struct {
 
 /* The driver fills in all but state. */
 struct Driver {
-    const char *name;
+    Part part; /* only its name; first, so that a driver's Part is also its Driver */
     DeviceType type;
     Driver *uses; /* the driver below that it can't work without, or NULL */
     Error (*start)(void);
@@ -145,8 +107,6 @@ void events_register(DeviceEvents *events);
 
 /* Goes through the list: NULL gives the first driver, and the last one gives NULL. */
 Driver *driver_next(Driver *previous);
-
-void driver_status(Driver *driver, DriverStatus *status);
 
 /* Around every call to a driver that has no device. ERROR_GONE if it isn't working. */
 Error driver_begin(Driver *driver);

@@ -310,7 +310,7 @@ static Error describe(Device *d, DiskInfo *info)
 }
 
 DiskDriver disk_driver = {
-    .common = { .name = "sd", .type = DEVICE_DISK, .start = start, .stop = stop },
+    .common = { .part = { .name = "sd" }, .type = DEVICE_DISK, .start = start, .stop = stop },
     .describe = describe,
     .read = read_sectors,
     .write = write_sectors,

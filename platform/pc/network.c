@@ -607,7 +607,7 @@ void network_init(unsigned offset)
 }
 
 NetworkDriver network_driver = {
-    .common = { .name = "network", .type = DEVICE_NETWORK, .start = network_start,
+    .common = { .part = { .name = "network" }, .type = DEVICE_NETWORK, .start = network_start,
                 .stop = network_stop },
     .find_address = network_names_find_address,
     .find_name = network_names_find_name,

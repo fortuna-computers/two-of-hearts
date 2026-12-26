@@ -79,7 +79,7 @@ static Error crash_screen_set_mode(uint16_t width, uint16_t height, uint16_t cou
 }
 
 static ScreenDriver screen = {
-    .common = { .name = "screen", .type = DEVICE_SCREEN },
+    .common = { .part = { .name = "screen" }, .type = DEVICE_SCREEN },
     .modes = modes,
     .set_mode = set_mode,
     .show_picture = show_picture,
@@ -92,7 +92,7 @@ static ScreenDriver screen = {
 
 /* Without the optional functions. */
 static ScreenDriver simple_screen = {
-    .common = { .name = "simple", .type = DEVICE_SCREEN },
+    .common = { .part = { .name = "simple" }, .type = DEVICE_SCREEN },
     .modes = modes,
     .set_mode = set_mode,
     .show_picture = show_picture,
@@ -149,11 +149,11 @@ static Error set_lights(Device *d, unsigned lights)
 }
 
 static KeyboardDriver keyboard = {
-    .common = { .name = "keyboard", .type = DEVICE_KEYBOARD },
+    .common = { .part = { .name = "keyboard" }, .type = DEVICE_KEYBOARD },
     .set_lights = set_lights,
 };
 static KeyboardDriver simple_keyboard = {
-    .common = { .name = "simple", .type = DEVICE_KEYBOARD },
+    .common = { .part = { .name = "simple" }, .type = DEVICE_KEYBOARD },
 };
 
 static void key_event(Device *d, uint16_t key, bool pressed)
@@ -181,7 +181,7 @@ static void test_keyboard(void)
 
 /* ---- Mouse ---- */
 
-static MouseDriver mouse = { .common = { .name = "mouse", .type = DEVICE_MOUSE } };
+static MouseDriver mouse = { .common = { .part = { .name = "mouse" }, .type = DEVICE_MOUSE } };
 
 static void move_event(Device *d, int x, int y) { NOTE("move %s %d %d", d->name, x, y); }
 static void wheel_event(Device *d, int steps) { NOTE("wheel %s %d", d->name, steps); }
@@ -244,7 +244,7 @@ static Error flush(Device *d)
 }
 
 static DiskDriver disk = {
-    .common = { .name = "disk", .type = DEVICE_DISK },
+    .common = { .part = { .name = "disk" }, .type = DEVICE_DISK },
     .describe = disk_info,
     .read = read,
     .write = write,
@@ -307,7 +307,7 @@ static Error crash_serial_receive(void *to, size_t size, size_t *got)
 }
 
 static SerialDriver serial = {
-    .common = { .name = "serial", .type = DEVICE_SERIAL },
+    .common = { .part = { .name = "serial" }, .type = DEVICE_SERIAL },
     .describe = serial_info,
     .set = set,
     .send = send,

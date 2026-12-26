@@ -43,6 +43,7 @@ typedef struct {
     atomic_bool slow_start;
     atomic_int calls;         /* running now */
     Device *added;
+    PartCounts seen; /* when the counts were last checked */
 } Fake;
 
 enum { ANSWERS, UNTIL_START, UNTIL_START_BELOW, FOR_EVER };
@@ -54,7 +55,7 @@ static Fake *const all[] = { &bus, &rtc, &codec, &disk, &bad, &above_bad, &wifi,
 
 static Error start(Fake *f)
 {
-    note("", f->common.name, ".start");
+    note("", f->common.part.name, ".start");
     while (atomic_load(&f->slow_start))
         thread_sleep(1);
     if (atomic_load(&f->failing_starts) > 0) {
@@ -76,14 +77,14 @@ static Error start(Fake *f)
 static void stop(Fake *f)
 {
     CHECK(atomic_load(&f->calls) == 0);
-    note("", f->common.name, ".stop");
+    note("", f->common.part.name, ".stop");
 }
 
 #define FAKE(id, the_type, below, the_device)                                    \
     static Error start_##id(void) { return start(&id); }                         \
     static void stop_##id(void) { stop(&id); }                                   \
     static Fake id = {                                                           \
-        .common = { .name = #id, .type = the_type, .uses = below,                \
+        .common = { .part = { .name = #id }, .type = the_type, .uses = below,    \
                     .start = start_##id, .stop = stop_##id },                    \
         .device = the_device,                                                    \
     }
@@ -170,13 +171,38 @@ static Error request(Fake *f)
 
 /* ---- Helpers ---- */
 
-static bool has_status(Fake *f, DriverPhase phase, Error error, Fake *cause)
+static bool has_status(Fake *f, PartPhase phase, Error error, Fake *cause)
 {
-    DriverStatus s;
+    PartStatus s;
 
-    driver_status(&f->common, &s);
-    return s.phase == phase && s.error == error && s.cause == (cause ? &cause->common : NULL);
+    part_status(&f->common.part, &s);
+    return s.phase == phase && s.error == error && s.cause == (cause ? &cause->common.part : NULL);
 }
+
+/* What was counted since the last check, as text: "codec 1/2" is 1 error and 2 restarts. */
+static void check_counts(int line, const char *expected)
+{
+    char found[256] = "", text[600];
+
+    for (size_t i = 0; i < FAKES; i++) {
+        PartCounts now;
+        size_t used = strlen(found);
+
+        part_counts(&all[i]->common.part, &now);
+        unsigned errors = now.errors - all[i]->seen.errors;
+        unsigned restarts = now.restarts - all[i]->seen.restarts;
+        if (errors || restarts)
+            snprintf(found + used, sizeof found - used, "%s%s %u/%u", used ? " " : "",
+                     all[i]->common.part.name, errors, restarts);
+        all[i]->seen = now;
+    }
+    if (strcmp(found, expected) != 0) {
+        snprintf(text, sizeof text, "expected: %s\nfound:    %s\n", expected, found);
+        test_print(text);
+        test_check(false, __FILE__, line, "counts");
+    }
+}
+#define COUNTS(expected) check_counts(__LINE__, expected)
 
 static unsigned starts(Fake *f)
 {
@@ -236,7 +262,8 @@ static void test_before_start(void)
     CHECK(driver_begin(&bus.common) == ERROR_GONE);
     CHECK(device_add(&bus.common, "early", NULL) == NULL);
     CHECK(driver_restart(&bus.common) == ERROR_GONE);
-    CHECK(has_status(&bus, DRIVER_STOPPED, OK, NULL));
+    CHECK(has_status(&bus, PART_STOPPED, OK, NULL));
+    COUNTS("");
 }
 
 static void test_start(void)
@@ -246,13 +273,13 @@ static void test_start(void)
     drivers_start(list);
 
     CHECK(current[DEVICE_RTC] && current[DEVICE_SOUND] && current[DEVICE_DISK]);
-    CHECK(has_status(&bus, DRIVER_WORKING, OK, NULL));
-    CHECK(has_status(&bad, DRIVER_FAILED, ERROR_NO_ANSWER, NULL));
-    CHECK(has_status(&above_bad, DRIVER_FAILED, ERROR_NO_ANSWER, &bad));
+    CHECK(has_status(&bus, PART_WORKING, OK, NULL));
+    CHECK(has_status(&bad, PART_FAILED, ERROR_NO_ANSWER, NULL));
+    CHECK(has_status(&above_bad, PART_FAILED, ERROR_NO_ANSWER, &bad));
     CHECK(device_add(&bad.common, "late", NULL) == NULL);
 
     /* A type without a module, and a name that is too long. */
-    CHECK(has_status(&wifi, DRIVER_WORKING, OK, NULL));
+    CHECK(has_status(&wifi, PART_WORKING, OK, NULL));
     CHECK(device_events(wifi.added) == NULL);
     CHECK(strlen(wifi.added->name) == sizeof wifi.added->name - 1);
     CHECK(strncmp(wifi.added->name, LONG_NAME, sizeof wifi.added->name - 1) == 0);
@@ -266,7 +293,7 @@ static void test_start(void)
 /* Its added_event got no answer and asked for a restart, twice: the second is too soon. */
 static void test_ask_during_start(void)
 {
-    WAIT_FOR(has_status(&screen, DRIVER_FAILED, ERROR_NO_ANSWER, NULL));
+    WAIT_FOR(has_status(&screen, PART_FAILED, ERROR_NO_ANSWER, NULL));
     CHECK(starts(&screen) == 2);
     atomic_store(&screen.silent, ANSWERS);
     CHECK(driver_restart(&screen.common) == OK); /* after it, the failure is all over */
@@ -274,6 +301,8 @@ static void test_ask_during_start(void)
            "wifi.start screen.start +screen "
            "screen.stop ~screen screen.start +screen screen.stop -screen "
            "screen.start +screen");
+    /* Nothing for above_bad, which was never started. */
+    COUNTS("bad 1/0 screen 2/2");
 }
 
 static void test_two_devices(void)
@@ -291,6 +320,7 @@ static void test_two_devices(void)
     current[DEVICE_DISK] = first;
     CHECK(request(&disk) == OK);
     EVENTS("+stick -stick");
+    COUNTS("");
 }
 
 static void test_removal_during_call(void)
@@ -308,6 +338,7 @@ static void test_removal_during_call(void)
     atomic_store(&disk.slow, false);
     WAIT_FOR(atomic_load(&job.done));
     CHECK(job.error == OK);
+    COUNTS("");
 }
 
 static void test_removal_inside_call(void)
@@ -323,6 +354,7 @@ static void test_removal_inside_call(void)
     EVENTS("+stick -stick");
     CHECK(driver_restart(&disk.common) == OK); /* brings the card back */
     EVENTS("disk.stop ~card disk.start +card");
+    COUNTS("disk 0/1");
 }
 
 static void test_no_answer_once(void)
@@ -330,6 +362,7 @@ static void test_no_answer_once(void)
     atomic_store(&codec.silent, UNTIL_START);
     CHECK(request(&codec) == OK);
     EVENTS("codec.stop ~codec codec.start +codec");
+    COUNTS("codec 1/1");
 }
 
 /* The fault is in the bus: the rtc, which uses it too, restarts, and the disk doesn't. */
@@ -340,15 +373,16 @@ static void test_fault_below(void)
     EVENTS("codec.stop ~codec codec.start +codec "
            "codec.stop ~codec rtc.stop ~rtc bus.stop "
            "bus.start rtc.start +rtc codec.start +codec");
+    COUNTS("bus 0/1 rtc 0/1 codec 1/2");
 }
 
 static void test_no_answer_ever(void)
 {
     atomic_store(&rtc.silent, FOR_EVER);
     CHECK(request(&rtc) == ERROR_NO_ANSWER);
-    CHECK(has_status(&rtc, DRIVER_FAILED, ERROR_NO_ANSWER, NULL));
-    CHECK(has_status(&bus, DRIVER_WORKING, OK, NULL));
-    CHECK(has_status(&codec, DRIVER_WORKING, OK, NULL));
+    CHECK(has_status(&rtc, PART_FAILED, ERROR_NO_ANSWER, NULL));
+    CHECK(has_status(&bus, PART_WORKING, OK, NULL));
+    CHECK(has_status(&codec, PART_WORKING, OK, NULL));
     CHECK(request(&rtc) == ERROR_GONE);
     CHECK(driver_begin(&rtc.common) == ERROR_GONE);
 
@@ -361,6 +395,7 @@ static void test_no_answer_ever(void)
     CHECK(driver_restart(&rtc.common) == OK);
     CHECK(request(&rtc) == OK);
     EVENTS("rtc.start +rtc");
+    COUNTS("bus 0/1 rtc 1/3 codec 0/1");
 }
 
 static void test_restart_that_fails(void)
@@ -370,20 +405,23 @@ static void test_restart_that_fails(void)
     CHECK(request(&codec) == OK);
     EVENTS("codec.stop ~codec codec.start "
            "rtc.stop ~rtc bus.stop bus.start rtc.start +rtc codec.start +codec");
+    COUNTS("bus 0/1 rtc 0/1 codec 2/2");
 
     /* The one below doesn't come back: all that use it fail, and by hand it goes first. */
     atomic_store(&codec.silent, UNTIL_START);
     atomic_store(&codec.failing_starts, 1);
     atomic_store(&bus.failing_starts, 2);
     CHECK(request(&codec) == ERROR_NO_ANSWER);
-    CHECK(has_status(&bus, DRIVER_FAILED, ERROR_NO_ANSWER, NULL));
-    CHECK(has_status(&rtc, DRIVER_FAILED, ERROR_NO_ANSWER, &bus));
-    CHECK(has_status(&codec, DRIVER_FAILED, ERROR_NO_ANSWER, &bus));
+    CHECK(has_status(&bus, PART_FAILED, ERROR_NO_ANSWER, NULL));
+    CHECK(has_status(&rtc, PART_FAILED, ERROR_NO_ANSWER, &bus));
+    CHECK(has_status(&codec, PART_FAILED, ERROR_NO_ANSWER, &bus));
     CHECK(driver_restart(&codec.common) == ERROR_NO_ANSWER);
     EVENTS("codec.stop ~codec codec.start rtc.stop ~rtc bus.stop bus.start bus.start");
+    COUNTS("bus 2/2 codec 2/1");
     atomic_store(&codec.failing_starts, 0);
     CHECK(driver_restart(&codec.common) == OK);
     EVENTS("bus.start rtc.start +rtc codec.start +codec");
+    COUNTS("bus 0/1 rtc 0/1 codec 0/1");
 }
 
 /* Two threads with the same fault, and a third that finds the driver restarting. */
@@ -398,7 +436,7 @@ static void test_one_restart_for_all(void)
     WAIT_FOR(atomic_load(&codec.calls) == 2);
     atomic_store(&codec.slow_start, true);
     atomic_store(&codec.slow, false);
-    WAIT_FOR(has_status(&codec, DRIVER_RESTARTING, OK, NULL));
+    WAIT_FOR(has_status(&codec, PART_RESTARTING, OK, NULL));
     in_thread(run_request, &third);
     thread_sleep(20);
     CHECK(!atomic_load(&first.done) && !atomic_load(&second.done) && !atomic_load(&third.done));
@@ -406,6 +444,7 @@ static void test_one_restart_for_all(void)
     WAIT_FOR(atomic_load(&first.done) && atomic_load(&second.done) && atomic_load(&third.done));
     CHECK(first.error == OK && second.error == OK && third.error == OK);
     EVENTS("codec.stop ~codec codec.start +codec");
+    COUNTS("codec 1/1");
 }
 
 static void test_retry_answers(void)
@@ -415,12 +454,26 @@ static void test_retry_answers(void)
     CHECK(!driver_retry(&r, OK));
     CHECK(!driver_retry(&r, ERROR_BAD_REQUEST));
     CHECK(!driver_retry(&r, ERROR_GONE)); /* no restart was the reason */
+    CHECK(!driver_retry(&r, ERROR_NETWORK_REFUSED));
+    COUNTS("");
 
     /* A restart that came and went between the request and the question. */
     CHECK(driver_restart(&codec.common) == OK);
     CHECK(driver_retry(&r, ERROR_GONE));
     CHECK(!driver_retry(&r, ERROR_GONE));
     EVENTS("codec.stop ~codec codec.start +codec");
+    COUNTS("codec 0/1");
+
+    PartCounts before, after;
+    r = recovery_begin(&disk.common);
+    part_counts(&disk.common.part, &before);
+    CHECK(before.last_error == OK);
+    uint64_t start_us = time_now_us();
+    CHECK(!driver_retry(&r, ERROR_DISK_DAMAGED));
+    part_counts(&disk.common.part, &after);
+    CHECK(after.last_error == ERROR_DISK_DAMAGED);
+    CHECK(after.last_error_us >= start_us && after.last_error_us <= time_now_us());
+    COUNTS("disk 1/0");
 }
 
 /* stop() itself checks that no call is running. */
@@ -432,15 +485,16 @@ static void test_restart_waits_for_call(void)
     in_thread(run_request, &job);
     WAIT_FOR(atomic_load(&codec.calls) == 1);
     driver_ask_restart(&codec.common);
-    WAIT_FOR(has_status(&codec, DRIVER_RESTARTING, OK, NULL));
+    WAIT_FOR(has_status(&codec, PART_RESTARTING, OK, NULL));
     thread_sleep(20);
     EVENTS("");
     CHECK(try(&codec) == ERROR_GONE);
     atomic_store(&codec.slow, false);
-    WAIT_FOR(has_status(&codec, DRIVER_WORKING, OK, NULL));
+    WAIT_FOR(has_status(&codec, PART_WORKING, OK, NULL));
     WAIT_FOR(atomic_load(&job.done));
     CHECK(job.error == OK);
     EVENTS("codec.stop ~codec codec.start +codec");
+    COUNTS("codec 1/1");
 }
 
 /* Asking again soon goes one driver further down, and fails after the last. */
@@ -449,24 +503,28 @@ static void test_ask_restart_again(void)
     unsigned before = starts(&rtc);
 
     driver_ask_restart(&rtc.common);
-    WAIT_FOR(starts(&rtc) == before + 1 && has_status(&rtc, DRIVER_WORKING, OK, NULL));
+    WAIT_FOR(starts(&rtc) == before + 1 && has_status(&rtc, PART_WORKING, OK, NULL));
     EVENTS("rtc.stop ~rtc rtc.start +rtc");
+    COUNTS("rtc 1/1");
 
     driver_ask_restart(&rtc.common);
-    WAIT_FOR(starts(&rtc) == before + 2 && has_status(&codec, DRIVER_WORKING, OK, NULL));
+    WAIT_FOR(starts(&rtc) == before + 2 && has_status(&codec, PART_WORKING, OK, NULL));
     EVENTS("codec.stop ~codec rtc.stop ~rtc bus.stop "
            "bus.start rtc.start +rtc codec.start +codec");
+    COUNTS("bus 0/1 rtc 1/1 codec 0/1");
 
     driver_ask_restart(&rtc.common);
-    WAIT_FOR(has_status(&rtc, DRIVER_FAILED, ERROR_NO_ANSWER, NULL));
+    WAIT_FOR(has_status(&rtc, PART_FAILED, ERROR_NO_ANSWER, NULL));
     CHECK(driver_restart(&rtc.common) == OK);
-    CHECK(has_status(&bus, DRIVER_WORKING, OK, NULL));
+    CHECK(has_status(&bus, PART_WORKING, OK, NULL));
     EVENTS("rtc.stop -rtc rtc.start +rtc");
+    COUNTS("rtc 1/1");
 
     /* A restart by hand begins anew. */
     driver_ask_restart(&rtc.common);
-    WAIT_FOR(starts(&rtc) == before + 4 && has_status(&rtc, DRIVER_WORKING, OK, NULL));
+    WAIT_FOR(starts(&rtc) == before + 4 && has_status(&rtc, PART_WORKING, OK, NULL));
     EVENTS("rtc.stop ~rtc rtc.start +rtc");
+    COUNTS("rtc 1/1");
 }
 
 /* Nothing below the bus: the second time it fails. */
@@ -475,16 +533,18 @@ static void test_ask_restart(void)
     unsigned before = starts(&bus);
 
     driver_ask_restart(&bus.common);
-    WAIT_FOR(starts(&bus) == before + 1 && has_status(&codec, DRIVER_WORKING, OK, NULL));
+    WAIT_FOR(starts(&bus) == before + 1 && has_status(&codec, PART_WORKING, OK, NULL));
     EVENTS("codec.stop ~codec rtc.stop ~rtc bus.stop "
            "bus.start rtc.start +rtc codec.start +codec");
+    COUNTS("bus 1/1 rtc 0/1 codec 0/1");
 
     driver_ask_restart(&bus.common);
-    WAIT_FOR(has_status(&bus, DRIVER_FAILED, ERROR_NO_ANSWER, NULL));
-    WAIT_FOR(has_status(&codec, DRIVER_FAILED, ERROR_NO_ANSWER, &bus));
+    WAIT_FOR(has_status(&bus, PART_FAILED, ERROR_NO_ANSWER, NULL));
+    WAIT_FOR(has_status(&codec, PART_FAILED, ERROR_NO_ANSWER, &bus));
     CHECK(driver_restart(&bus.common) == OK);
     EVENTS("codec.stop -codec rtc.stop -rtc bus.stop "
            "bus.start rtc.start +rtc codec.start +codec");
+    COUNTS("bus 1/1 rtc 0/1 codec 0/1");
 }
 
 static void test_stop_during_restart(void)
@@ -495,7 +555,7 @@ static void test_stop_during_restart(void)
     atomic_store(&disk.slow_start, true);
     atomic_store(&disk.silent, UNTIL_START);
     in_thread(run_request, &job);
-    WAIT_FOR(has_status(&disk, DRIVER_RESTARTING, OK, NULL));
+    WAIT_FOR(has_status(&disk, PART_RESTARTING, OK, NULL));
     in_thread(run_stop, &stopped);
     thread_sleep(20);
     CHECK(!atomic_load(&stopped));
@@ -507,12 +567,13 @@ static void test_stop_during_restart(void)
     EVENTS("disk.stop ~card disk.start +card "
            "screen.stop -screen wifi.stop disk.stop -card codec.stop -codec rtc.stop -rtc bus.stop");
 
-    CHECK(has_status(&bus, DRIVER_STOPPED, OK, NULL));
+    CHECK(has_status(&bus, PART_STOPPED, OK, NULL));
     CHECK(request(&codec) == ERROR_GONE);
     CHECK(driver_restart(&codec.common) == ERROR_GONE);
     driver_ask_restart(&codec.common);
     thread_sleep(20);
     EVENTS("");
+    COUNTS("disk 1/1");
 }
 
 void kernel_main(void)

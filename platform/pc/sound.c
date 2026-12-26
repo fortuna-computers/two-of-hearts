@@ -334,7 +334,7 @@ static Error start(void)
 }
 
 SoundDriver sound_driver = {
-    .common = { .name = "sound", .type = DEVICE_SOUND, .start = start, .stop = stop },
+    .common = { .part = { .name = "sound" }, .type = DEVICE_SOUND, .start = start, .stop = stop },
     .describe = describe,
     .set_playing = set_playing,
     .play = play,

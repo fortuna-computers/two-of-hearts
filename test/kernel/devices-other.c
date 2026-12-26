@@ -41,7 +41,7 @@ static Error set_volume(Device *d, unsigned volume)
 }
 
 static SoundDriver sound = {
-    .common = { .name = "sound", .type = DEVICE_SOUND },
+    .common = { .part = { .name = "sound" }, .type = DEVICE_SOUND },
     .describe = describe,
     .set_playing = set_playing,
     .play = play,
@@ -102,7 +102,7 @@ static Error set_time(Device *d, int64_t utc_us)
 }
 
 static RtcDriver rtc = {
-    .common = { .name = "rtc", .type = DEVICE_RTC }, .read = read_time, .set = set_time
+    .common = { .part = { .name = "rtc" }, .type = DEVICE_RTC }, .read = read_time, .set = set_time
 };
 static RtcEvents rtc_events = { .common = { .type = DEVICE_RTC } };
 
@@ -144,7 +144,7 @@ static Error remove_value(Device *d, const char *name)
 }
 
 static NvramDriver nvram = {
-    .common = { .name = "nvram", .type = DEVICE_NVRAM },
+    .common = { .part = { .name = "nvram" }, .type = DEVICE_NVRAM },
     .get = get,
     .set = set,
     .remove = remove_value,
@@ -174,7 +174,9 @@ static Error exchange(Device *d, uint8_t address, const void *out, size_t out_si
     return out ? OK : ERROR_I2C_NOBODY;
 }
 
-static I2cDriver i2c = { .common = { .name = "i2c", .type = DEVICE_I2C }, .exchange = exchange };
+static I2cDriver i2c = {
+    .common = { .part = { .name = "i2c" }, .type = DEVICE_I2C }, .exchange = exchange
+};
 static I2cEvents i2c_events = { .common = { .type = DEVICE_I2C } };
 
 static void test_i2c(void)

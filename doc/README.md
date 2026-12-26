@@ -8,5 +8,6 @@ The documentation of Two of Hearts, a homebrew computer with its own operating s
   - [Nano](internals/nano.md)
   - [Kernel log](internals/kernel-log.md)
   - [Drivers](internals/drivers.md)
+  - [Parts](internals/parts.md)
   - [Programs](internals/kernel-programs.md)
   - [Kernel calls](internals/calls.md)

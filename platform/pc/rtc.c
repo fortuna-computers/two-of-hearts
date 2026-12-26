@@ -154,7 +154,7 @@ static Error start(void)
 static void stop(void) {} /* nothing runs by itself, and all is saved */
 
 RtcDriver rtc_driver = {
-    .common = { .name = "rtc", .type = DEVICE_RTC, .start = start, .stop = stop },
+    .common = { .part = { .name = "rtc" }, .type = DEVICE_RTC, .start = start, .stop = stop },
     .read = read_time,
     .set = set_time,
 };
