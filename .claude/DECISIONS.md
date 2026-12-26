@@ -338,3 +338,4 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
   - Lists are linked lists, read-only, up to 1,000 items: a damaged one can't trap the reader.
   - Every part gets its state and counts for free, and every driver also its devices and `restart`.
   - Equal names, or registering a module after the drivers started, crash the kernel.
+- **2026-12-26, `/kernel`: a folder for each part, with `values` and `actions` (7.18).** (Andre.) `/kernel/sound/values` is a database, and `/kernel/sound/actions` is a stream: writing `restart` runs it. Why: looking and doing stay separate, and one read gives all the values. The cost: one more level in the path. Rejected: one database for each part, where setting the key `restart` runs the action (setting a key would sometimes do something instead of storing a value, and arguments and answers would have no place).

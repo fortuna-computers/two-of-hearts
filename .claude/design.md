@@ -525,7 +525,7 @@ Not in the list: the drivers' common part, the platform interface, the log and c
 
 Open:
 - `windows`: whether it also chooses who gets the input, or only delivers it to the window the WM chose; who draws the mouse pointer; how programs reach the keyboard and screen when no window is involved (full-screen games, no WM running).
-- `/kernel` (Claude's proposal, Andre liked it, 2026-12-26): a folder for each driver and module, `/kernel/sound/values` (a database) and `/kernel/sound/actions` (a stream: writing `restart` runs it). To define in its design: the module's name, how an action answers, how a program learns the limits and the help texts, lists in a database.
+- `/kernel` is mostly for debugging and testing, for example from a program in the GUI (Andre, 2026-12-26). A folder for each driver and module, with a database `values` and a stream `actions` (DECISIONS "`/kernel`: a folder for each part, with `values` and `actions`"). To define in its design: the module's name, how an action answers, how a program learns the limits and the help texts, lists in a database.
 - The PC link and kshell open resources but aren't programs: how `process` counts what they have open.
 
 ### The resource path resolver
