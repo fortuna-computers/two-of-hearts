@@ -64,7 +64,7 @@ Functions (37): `accept` `accept4` `aio_suspend` `clock_nanosleep` `cnd_timedwai
 
 What a program creates is in its `/proc` folder and disappears with it. POSIX queues, named semaphores, shared memory and named pipes stay, and any program finds them by name.
 
-Decided: `/share` holds them (DECISIONS "`/tmp` has only files, in a module `ramdisk`; the rest goes to `/share`"). To define: ported software names a pipe or a local socket with any path, often in `/tmp`; Claude's proposal: the library creates it in `/share` and a link to it at the path asked for. The library builds everything here on it, including locks on part of a file (a shared table) and local sockets (pairs of streams).
+Decided: `/share` holds them (DECISIONS "`/tmp` has only files, in a module `ramdisk`; the rest goes to `/share`"). To define: ported software names a pipe or a local socket with any path, often in `/tmp`; Claude's proposal, which Andre liked (2026-12-26): the library creates it in `/share` and a link to it at the path asked for. The library builds everything here on it, including locks on part of a file (a shared table) and local sockets (pairs of streams).
 
 Functions (29): `lockf` `mkfifo` `mkfifoat` `mknod` `mknodat` `mq_close` `mq_getattr` `mq_notify` `mq_open` `mq_receive` `mq_send` `mq_setattr` `mq_timedreceive` `mq_timedsend` `mq_unlink` `msgctl` `msgget` `msgrcv` `msgsnd` `sem_close` `sem_open` `sem_unlink` `semctl` `semget` `semop` `shmat` `shmctl` `shmdt` `shmget`
 

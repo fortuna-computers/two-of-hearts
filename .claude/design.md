@@ -428,9 +428,10 @@ How it reaches things (Claude's proposal, shown to Andre):
 It finds what a path points to and passes the call to the module that owns it (DECISIONS "Resources and files are different things, and the resolver finds what a path is"). Not designed yet: it needs its own DESIGN session. Work common to all resources that needs an owner, which isn't the resolver, whose only goal is finding (Claude's list, not agreed yet):
 - What is open: which program has what, and the position in each file; hands open resources to a new program; closes everything and releases the locks when a program ends; hides a removed resource until its last user closes it.
 - Between programs: the lock of every resource, and waiting for several at once.
-- In memory: the streams, blocks, mutexes and small databases that programs create in `/proc/<number>` and in `/share` (DECISIONS "`/tmp` has only files, in a module `ramdisk`; the rest goes to `/share`"). Claude's proposal: one module for both.
 - Copies and moves between different places, and their jobs. Perhaps a module of its own.
 - Databases as JSON text (Claude's proposal: a separate module).
+
+What programs create to communicate, in `/share` and in their `/proc` folders, belongs to the module `ipc` (DECISIONS "The module `ipc` owns what programs create to communicate"; "Communication between programs (IPC)" below).
 
 ### File systems
 
