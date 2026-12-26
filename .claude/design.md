@@ -438,8 +438,9 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `fs` | Files on the card, and mounting |
 | `ramdisk` | Files in `/tmp` |
 | `rom` | Read-only files in `/rom` |
-| `screen` | Choosing the video mode, the framebuffer, the palette, the kernel's part of the windows |
+| `screen` | Choosing the video mode, the framebuffer, the palette |
 | `input` | `/dev/keyboard`, `/dev/mouse`: joins all keyboards and mice, turns raw events into text |
+| `windows` | On top of `screen` and `input`: each window (frame) is an offscreen buffer; combines them in their z-order and draws them, manages damage, and who gets the input events |
 | `sound` | `/dev/audio`: mixer, synthesizer, beep |
 | `network` | `/net`: connections, names, Wi-Fi |
 | `bluetooth` | `/dev/bluetooth`: searching and pairing |
@@ -449,6 +450,7 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 Not in the list: the drivers' common part, the platform interface, the log and crash code (below the modules); kshell and the PC link (beside them).
 
 Open:
+- `windows`: whether it also chooses who gets the input, or only delivers it to the window the WM chose; who draws the mouse pointer; how programs reach the keyboard and screen when no window is involved (full-screen games, no WM running).
 - The PC link opens resources but isn't a program: how `process` counts what it has open.
 
 ### The resource path resolver
@@ -551,7 +553,7 @@ Split between the kernel and an application, which also manages the fonts (DECIS
 - **Input**: the kernel delivers keys and clicks to the right window; the WM chooses the focus and gets the clicks on title bars and its own shortcuts.
 - **Mouse pointer**: drawn by the kernel, so it stays smooth when the WM is busy.
 
-- **Offscreen window buffers** (Andre's idea, 2026-12-23: use the 2D acceleration for them). Each window's framebuffer (DECISIONS "Windows are split between the kernel and the WM") stays whole in PSRAM, and the kernel copies to the screen only the visible rectangles that changed. Moving or uncovering a window needs no redrawing by its program. The 2D-DMA would make the copies, with `memcpy` for small rectangles and as the fallback (measured in 2.2e, `modules/kernel/video.md` "Bring-up").
+- **Offscreen window buffers** (decided: DECISIONS "The module `windows`"; how they are copied is still a proposal. Andre's idea, 2026-12-23: use the 2D acceleration for them). Each window's framebuffer (DECISIONS "Windows are split between the kernel and the WM") stays whole in PSRAM, and the kernel copies to the screen only the visible rectangles that changed. Moving or uncovering a window needs no redrawing by its program. The 2D-DMA would make the copies, with `memcpy` for small rectangles and as the fallback (measured in 2.2e, `modules/kernel/video.md` "Bring-up").
   - Memory is no problem: a window of 960x540 takes 518 KB.
   - Speed is the limit. At 960x540 the 2D-DMA may copy up to 18 MB/s, in small pieces spread evenly (2.2e). By calculation, at that speed a 480x270 window takes 7 ms and the whole screen 29 ms, so only what changed is copied.
   - Dragging a 480x270 window at 60 steps/s works with the 2D-DMA (2.2e): 4.9 ms per step in pieces without pauses, no buffer late, but the slowest at 90.7% of its time, just over the 90% rule. Some tearing when the window is at the top of the screen. With `memcpy` lines come out wrong.

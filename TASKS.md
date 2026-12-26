@@ -87,7 +87,8 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.11 `disk`: `/dev/sd`, the raw card and its details. After 7.1 and 7.8. | | | Opus |
 | 7.7 `copy`: copies and moves between places, and their jobs. After 7.1, 7.2 and 7.8. | | | Opus |
 | 7.12 `input`: `/dev/keyboard` and `/dev/mouse`. After 7.8. | | | Opus |
-| 7.13 `screen`: video mode, framebuffer, palette. After 7.8 and 7.10. The kernel's part of the windows waits for the window manager's design (section 12). | | | Opus |
+| 7.13 `screen`: video mode, framebuffer, palette. After 7.8 and 7.10. | | | Opus |
+| 7.17 `windows`, on top of `screen` and `input`: offscreen buffers, z-order, drawing, damage, who gets the input. After 7.12 and 7.13. Its design goes with the window manager's (section 12). | | | Opus |
 | 7.14 `sound`: `/dev/audio`, mixer, synthesizer, beep. After 7.8 and 7.10. | | | Opus |
 | 7.15 `network`: `/net`, connections, names, Wi-Fi. After 6.6c2, 6.6d1, 7.8 and 7.10. | | | Opus |
 | 7.16 `bluetooth`: `/dev/bluetooth`, searching and pairing. After 6.6d2, 7.10 and 7.12. | | | Opus |
