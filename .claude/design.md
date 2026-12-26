@@ -416,6 +416,8 @@ What he would like it to do (Andre, 2026-12-26; the details are being designed):
 6. A command to read and write streams.
 7. A crude editor for databases.
 8. Not sure yet: call any function of a driver or module.
+9. Show memory, the heaps, the tasks and the processes, as Ace's kshell did.
+10. Look into one process, such as at its memory.
 
 How it reaches things (Claude's proposal, shown to Andre):
 
