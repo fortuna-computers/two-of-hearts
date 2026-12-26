@@ -636,15 +636,11 @@ static void test_wrong(void)
     static Events o;
     NetworkConnection *c;
     NetworkAddress to = local(0);
-    NetworkInterface interface;
-    unsigned n;
 
     CHECK(network_connect(current, &to, &o, &c) == ERROR_BAD_REQUEST);
     to.port = 1234;
     to.v6 = true;
     CHECK(network_connect(current, &to, &o, &c) == ERROR_NOT_SUPPORTED);
-    CHECK(network_find_address(current, "localhost", &o) == ERROR_NOT_SUPPORTED);
-    CHECK(network_interfaces(current, &interface, 1, &n) == ERROR_NOT_SUPPORTED);
 }
 
 static void test_restart(void)

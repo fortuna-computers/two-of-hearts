@@ -50,7 +50,8 @@ KERNEL   := $(call object,$(filter-out $(NOT_BUILT),$(wildcard kernel/*.c platfo
 TESTS    := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
               $(filter-out test/kernel/log.c,$(wildcard test/kernel/*.c)) \
               test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/rtc.c test/pc/nvram.c \
-              test/pc/sound.c test/pc/network.c test/pc/code.c)
+              test/pc/sound.c test/pc/network.c test/pc/network-names.c \
+              test/pc/code.c)
 # Not under ThreadSanitizer, which delays signals: a stuck program would never end.
 STUCK    := $(BUILD)/test/pc/stuck
 # Only with MEMORY_CHECKS.

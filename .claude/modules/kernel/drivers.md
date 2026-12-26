@@ -13,6 +13,9 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `kernel/devices/*.h` | Each type's two structs, calls and events |
 | `platform/pc/drivers.c` | The emulator's list of drivers |
 | `platform/pc/disk.c` | The emulator's SD card, an image file |
+| `platform/pc/network.c`, `network-thread.c`, `network_internal.h` | The emulator's network: the calls for TCP, UDP and ping; the list of connections and the thread that sends their events |
+| `platform/pc/network-names.c`, `network-interfaces.c` | Its names, a thread for each search; its two interfaces and the cable |
+| `test/pc/network.c`, `network-names.c` | TCP and UDP; names, ping, interfaces and the cable |
 | `platform/pc/rtc.c`, `nvram.c` | The emulator's clock and NVRAM, kept in its folder; `file_save` in `folder.c` writes their files |
 | `test/kernel/drivers.c` | Everything with fake drivers, in one start and one stop |
 | `test/kernel/drivers-empty.c`, `drivers-early-stop.c` | An empty list; stop before start |

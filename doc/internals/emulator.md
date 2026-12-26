@@ -201,8 +201,7 @@ error in the log says so and the file ends there.
 ## Network
 
 Always there, driven through `network.h` as any other (see [Drivers](drivers.md#networkh)).
-TCP and UDP go through the PC's own network. So far it has no names, ping or interfaces
-(those calls answer `ERROR_NOT_SUPPORTED`), no IPv6, and it is always connected.
+Names, TCP, UDP and ping go through the PC's own network. It has no IPv6.
 
 - **It is reachable from outside.** A server or a UDP port listens on all the PC's
   addresses, so other computers of the PC's network can reach it, as they would the board,
@@ -225,6 +224,46 @@ TCP and UDP go through the PC's own network. So far it has no names, ping or int
 - At most 32 connections, servers and UDP ports at once.
 - After closing a connection, what was sent is still delivered, unless the other side sends
   more meanwhile: Linux then resets the connection.
+
+### Names
+
+The PC resolves them, so `/etc/hosts` and its name servers count. A search gives at most 8
+IPv4 addresses. At most 8 searches at once, else `ERROR_NO_MEMORY`; one that was given up
+still counts until the PC has answered it.
+
+### Ping
+
+Linux allows pings without special rights only to the groups in
+`/proc/sys/net/ipv4/ping_group_range`. Where the emulator's isn't one of them, ping answers
+`ERROR_NOT_SUPPORTED` and the log names that file. A ping takes one of the 32 places until
+it is answered or cancelled.
+
+### Interfaces and the cable
+
+There are always two, `ethernet` and `wifi`, and both lead to the PC's connection.
+`ethernet` starts connected, `wifi` doesn't.
+
+- A connected one shows the PC's addresses: those of the interface of its default route,
+  the gateway and the first IPv4 name server. What the PC doesn't have is zeros, and so is
+  everything of a disconnected one.
+- A fixed address (`network_set_interface`) is only remembered and shown: nothing changes on
+  the PC or in where the traffic goes. A restart of the driver forgets it.
+- Tests connect and disconnect them with
+  `network_set_connected(NETWORK_ETHERNET, false)`, declared in `platform/pc/pc.h`. A
+  restart of the driver keeps this.
+
+With neither connected there is no connection, and only `127.x.x.x` can be reached:
+
+- TCP connections to other addresses break, with `ERROR_NETWORK_CONNECTION_LOST`, or
+  `ERROR_NETWORK_UNREACHABLE` if they weren't open yet, and so do pings. Calls on such a
+  connection answer `ERROR_NETWORK_CONNECTION_LOST`.
+- `connect`, `ping` and `send_to` to such an address answer `ERROR_NETWORK_UNREACHABLE`.
+- Names are unreachable too, except `localhost`, addresses written as names, and the name
+  of a `127.x.x.x` address.
+- Servers and UDP ports stay open and work again afterwards. Visitors and messages from
+  outside are thrown away.
+
+While one of the two is connected, losing the other changes nothing for the connections.
 
 ## Programs
 

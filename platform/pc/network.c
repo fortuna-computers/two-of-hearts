@@ -1,9 +1,11 @@
-/* The emulator's network: TCP and UDP through Linux's sockets. Here are the driver's calls,
- * the addresses and the errors; network-thread.c has the list of connections and the events. */
+/* The emulator's network: TCP, UDP and ping through Linux's sockets. Here are the driver's calls
+ * for them, the addresses and the errors. network-thread.c has the list of connections and the
+ * events, network-names.c the names, network-interfaces.c the interfaces and the cable. */
 #include "devices/network.h"
 
 #include <errno.h>
 #include <netinet/in.h>
+#include <netinet/ip_icmp.h>
 #include <netinet/tcp.h>
 #include <string.h>
 #include <sys/socket.h>
@@ -15,6 +17,7 @@
 #include "platform.h"
 
 #define SERVER_QUEUE 16
+#define PING_MAX 1472 /* what fits in one Ethernet frame */
 #define LAST_LOW_PORT 1023 /* Linux keeps these for the administrator */
 
 static unsigned port_offset;
@@ -108,6 +111,12 @@ static NetworkAddress sender(const struct sockaddr_in *s, bool udp)
     return a;
 }
 
+/* With the lock held. Without a connection only this PC can be reached. */
+static bool cut_off(const NetworkAddress *a)
+{
+    return !is_loopback(a) && !network_online();
+}
+
 /* ---- The calls: opening ---- */
 
 static int new_socket(int type)
@@ -132,9 +141,15 @@ static Error connect_to(Device *d, const NetworkAddress *to, void *owner, Networ
         return network_error(errno, "socket", 0);
 
     lock(&network_lock);
-    e = network_add(KIND_TCP, fd, owner, &c);
+    if (cut_off(to)) {
+        close(fd);
+        e = ERROR_NETWORK_UNREACHABLE;
+    } else {
+        e = network_add(KIND_TCP, fd, owner, &c);
+    }
     if (e == OK) {
         c->connecting = true;
+        c->outside = !is_loopback(to);
         /* EINTR: it goes on by itself, as with EINPROGRESS. */
         if (connect(fd, (struct sockaddr *)&address, sizeof address) != 0 &&
             errno != EINPROGRESS && errno != EINTR) {
@@ -197,6 +212,25 @@ static Error open_udp(Device *d, uint16_t port, void *owner, NetworkConnection *
     return open_port(KIND_UDP, port, owner, out);
 }
 
+/* With the lock held. The next visitor's socket, or -1 with errno. Those from outside that
+ * came without a connection are closed. */
+static int accept_one(int server, struct sockaddr_in *address)
+{
+    for (;;) {
+        socklen_t size = sizeof *address;
+        int fd = accept4(server, (struct sockaddr *)address, &size, SOCK_NONBLOCK | SOCK_CLOEXEC);
+
+        if (fd < 0 && (errno == EINTR || errno == ECONNABORTED))
+            continue;
+        if (fd < 0)
+            return fd;
+        NetworkAddress from = from_linux(address);
+        if (!cut_off(&from))
+            return fd;
+        close(fd);
+    }
+}
+
 static Error accept_visitor(Device *d, NetworkConnection *server, void *owner,
                             NetworkConnection **out, NetworkAddress *from)
 {
@@ -212,14 +246,11 @@ static Error accept_visitor(Device *d, NetworkConnection *server, void *owner,
     } else if (network_count == NETWORK_CONNECTIONS) {
         e = ERROR_NO_MEMORY; /* before accepting, so that the visitor stays */
     } else {
-        do {
-            socklen_t size = sizeof address;
-            fd = accept4(server->fd, (struct sockaddr *)&address, &size,
-                         SOCK_NONBLOCK | SOCK_CLOEXEC);
-        } while (fd < 0 && (errno == EINTR || errno == ECONNABORTED));
+        fd = accept_one(server->fd, &address);
         e = fd < 0 ? network_error(errno, "accept", 0) : network_add(KIND_TCP, fd, owner, &c);
         if (e == OK) {
             *from = sender(&address, false);
+            c->outside = !is_loopback(from);
             c->asked_port = server->asked_port;
             network_watch(c);
             *out = c;
@@ -317,6 +348,8 @@ static Error send_message(Device *d, NetworkConnection *c, const NetworkAddress 
     lock(&network_lock);
     if (c->kind != KIND_UDP) {
         e = ERROR_BAD_REQUEST;
+    } else if (cut_off(to)) {
+        e = ERROR_NETWORK_UNREACHABLE;
     } else {
         ssize_t n;
 
@@ -333,6 +366,22 @@ static Error send_message(Device *d, NetworkConnection *c, const NetworkAddress 
     return e;
 }
 
+bool network_discard_outside(const NetworkConnection *c)
+{
+    for (;;) {
+        struct sockaddr_in address;
+        socklen_t size = sizeof address;
+        char byte;
+
+        if (recvfrom(c->fd, &byte, 1, MSG_PEEK, (struct sockaddr *)&address, &size) < 0)
+            return false;
+        NetworkAddress from = from_linux(&address);
+        if (!cut_off(&from))
+            return true;
+        recv(c->fd, &byte, 1, 0);
+    }
+}
+
 static Error receive_message(Device *d, NetworkConnection *c, NetworkAddress *from, void *to,
                              size_t size, size_t *got)
 {
@@ -347,6 +396,7 @@ static Error receive_message(Device *d, NetworkConnection *c, NetworkAddress *fr
     } else {
         ssize_t n;
 
+        network_discard_outside(c);
         do {
             socklen_t address_size = sizeof address;
             /* MSG_TRUNC: the result is the message's real size, also when it was cut. */
@@ -403,7 +453,9 @@ static Error local_address(Device *d, NetworkConnection *c, NetworkAddress *out)
 
     (void)d;
     lock(&network_lock);
-    if (getsockname(c->fd, (struct sockaddr *)&address, &size) != 0) {
+    if (c->fd < 0) {
+        e = ERROR_NETWORK_CONNECTION_LOST;
+    } else if (getsockname(c->fd, (struct sockaddr *)&address, &size) != 0) {
         e = network_error(errno, "getsockname", 0);
     } else {
         *out = from_linux(&address);
@@ -438,6 +490,8 @@ static Error set_option(Device *d, NetworkConnection *c, NetworkOption option, i
     lock(&network_lock);
     if (c->kind != KIND_TCP || !linux_option(option, &level, &name) || (value != 0 && value != 1))
         e = ERROR_BAD_REQUEST;
+    else if (c->fd < 0)
+        e = ERROR_NETWORK_CONNECTION_LOST;
     else if (setsockopt(c->fd, level, name, &value, sizeof value) != 0)
         e = network_error(errno, "setsockopt", 0);
     unlock(&network_lock);
@@ -454,12 +508,94 @@ static Error get_option(Device *d, NetworkConnection *c, NetworkOption option, i
     lock(&network_lock);
     if (c->kind != KIND_TCP || !linux_option(option, &level, &name))
         e = ERROR_BAD_REQUEST;
+    else if (c->fd < 0)
+        e = ERROR_NETWORK_CONNECTION_LOST;
     else if (getsockopt(c->fd, level, name, &found, &size) != 0)
         e = network_error(errno, "getsockopt", 0);
     else
         *value = found != 0;
     unlock(&network_lock);
     return e;
+}
+
+/* ---- Ping ---- */
+
+/* With the lock held, which keeps the thread away until the time is noted. */
+static Error send_ping(NetworkConnection *c, unsigned size)
+{
+    /* Linux fills in the identifier and the checksum. */
+    static uint8_t message[sizeof(struct icmphdr) + PING_MAX] = { ICMP_ECHO };
+    ssize_t n;
+
+    c->sent_us = time_now_us();
+    do {
+        n = send(c->fd, message, sizeof(struct icmphdr) + size, MSG_NOSIGNAL);
+    } while (n < 0 && errno == EINTR);
+    return n < 0 ? network_error(errno, "ping", 0) : OK;
+}
+
+static Error ping(Device *d, const NetworkAddress *to, unsigned size, void *owner)
+{
+    static bool told_not_allowed;
+    const int on = 1;
+    NetworkConnection *c;
+    Error e = OK;
+
+    (void)d;
+    if (to->v6)
+        return ERROR_NOT_SUPPORTED;
+    if (size > PING_MAX)
+        return ERROR_BAD_REQUEST;
+
+    struct sockaddr_in address = to_linux(to);
+    address.sin_port = 0;
+
+    lock(&network_lock);
+    int fd = socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, IPPROTO_ICMP);
+    if (fd < 0 && (errno == EACCES || errno == EPERM)) {
+        if (!told_not_allowed)
+            log_error("network", "ping is not allowed: see /proc/sys/net/ipv4/ping_group_range");
+        told_not_allowed = true;
+        e = ERROR_NOT_SUPPORTED;
+    } else if (fd < 0) {
+        e = network_error(errno, "socket", 0);
+    } else if (cut_off(to)) {
+        close(fd);
+        e = ERROR_NETWORK_UNREACHABLE;
+    } else {
+        e = network_add(KIND_PING, fd, owner, &c);
+    }
+    if (e == OK) {
+        c->outside = !is_loopback(to);
+        /* IP_RECVERR: so that "unreachable" is told. */
+        if (setsockopt(fd, IPPROTO_IP, IP_RECVERR, &on, sizeof on) != 0 ||
+            connect(fd, (struct sockaddr *)&address, sizeof address) != 0) {
+            e = network_error(errno, "ping", 0);
+        } else {
+            network_watch(c);
+            e = send_ping(c, size);
+        }
+        if (e != OK)
+            network_drop(c);
+    }
+    unlock(&network_lock);
+    return e;
+}
+
+static Error cancel(Device *d, void *owner)
+{
+    NetworkConnection *next;
+
+    (void)d;
+    lock(&network_lock);
+    network_names_cancel(owner);
+    for (NetworkConnection *c = network_connections; c; c = next) {
+        next = c->next;
+        if (c->kind == KIND_PING && c->owner == owner)
+            network_drop(c);
+    }
+    unlock(&network_lock);
+    return OK;
 }
 
 /* ---- The driver ---- */
@@ -473,6 +609,10 @@ void network_init(unsigned offset)
 NetworkDriver network_driver = {
     .common = { .name = "network", .type = DEVICE_NETWORK, .start = network_start,
                 .stop = network_stop },
+    .find_address = network_names_find_address,
+    .find_name = network_names_find_name,
+    .ping = ping,
+    .cancel = cancel,
     .connect = connect_to,
     .serve = serve,
     .accept = accept_visitor,
@@ -486,4 +626,6 @@ NetworkDriver network_driver = {
     .local_address = local_address,
     .set_option = set_option,
     .get_option = get_option,
+    .interfaces = network_interfaces_list,
+    .set_interface = network_interfaces_set,
 };

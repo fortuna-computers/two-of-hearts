@@ -183,6 +183,11 @@ void disk_init(const char *path);
  * the administrator. Before drivers_start. */
 void network_init(unsigned port_offset);
 
+/* The cable, or the invented Wi-Fi's connection. Also while the driver is stopped. With neither
+ * connected only 127.x.x.x can be reached (network-interfaces.c). */
+typedef enum { NETWORK_ETHERNET, NETWORK_WIFI, NETWORK_INTERFACES } NetworkInterfaceNumber;
+void network_set_connected(NetworkInterfaceNumber, bool connected);
+
 /* ---- The window (window.c, or window-none.c without SDL3) ---- */
 
 /* The first thread calls these three. window_open ends the program with a message if it can't.
