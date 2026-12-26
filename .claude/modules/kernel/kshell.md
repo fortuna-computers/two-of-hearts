@@ -59,3 +59,12 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - `set` with more than two words says that a text with spaces needs quotes, so its usage ends in `TEXT...`. Why: the plain usage wouldn't tell what was wrong.
   - An item of a list shows at most 16 fields, and `check` looks at the stacks of at most 64 threads; both say so when there are more. Why: kshell allocates no memory, so the room is fixed.
   - The `check` of the opening runs in the second thread, as any command. Why: if a lock is stuck, 4.2h can then offer the crashed way there too.
+- **2026-12-26, The commands on the system, as built (4.2g).**
+  - `ps` shows the 64 newest programs and `tasks` 64 threads; both say how many more there are. Why: as for `check`, the room is fixed.
+  - Kshell sorts by itself. Why: `qsort` may allocate memory.
+- **2026-12-26, After a crash and when stuck, as built (4.2h).**
+  - `part_after_crash` is the only sign that says so, for kshell, the log and the list of programs. Why: one flag can't disagree with itself.
+  - What was typed before the question about something stuck is dropped. Why: it would be taken as the answer, and `c` crashes the kernel.
+  - The cable is opened before the rest, in the thread that reads it. Why: the question about a stuck opening needs it.
+  - Ctrl-D is as the command `exit`. Why: after a crash both must be refused in the same way.
+- **2026-12-26, `KSHELL_OPENS_FROM_CABLE` makes closed kshell look for Ctrl-\ (4.2i).** Set in `kernel.cmake`, only for the board. Why: on the PC the terminal makes a signal of it. Provisional until 3.3.

@@ -78,7 +78,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 - **2026-12-26, The memory checks leave an address in the first page to the processor (6.2c).** So a null pointer is reported as in the ordinary build.
 - **2026-12-26, When a program's stack runs out inside a function of the emulator that it had called, the crash names the program's function (6.2c).** Found with `backtrace`, in the ordinary build too. The checks use the program's stack, so it often runs out in them.
 - **2026-12-26, GCC doesn't check a variable used by its own name (6.2c).** Only through pointers and indexes. Accepted: in a real program it is always the program's own.
-- **2026-12-26, After a crash, `mem_info` on the Nano gives zeros if the other core was frozen holding a spinlock (4.2a).** It may be the heap's, and waiting for it would never end. The core that held it itself can take it again (IDF's `spinlock_acquire`).
+- **2026-12-26, After a crash, `mem_info` on the Nano gives zeros if the other core was frozen holding the heap's lock (4.2a, corrected in 4.2i).** Waiting for it would never end; the core that held it itself can take it again. The lock is read through IDF's private `heap_private.h`. Why: the count of critical sections, used first, changes just after the lock is taken, and about 1 in 22 crashes on core 1 hung there.
 - **2026-12-26, `mem_accessible` on the Nano refuses writing to the program's code and constants, and the cache's part of the internal memory (4.2a).** IDF write-protects the first two in the PSRAM. `test/nano/accessible.c` tries every address it allows.
 - **2026-12-26, The Nano counts processor time in 64 bits (4.2a).** With FreeRTOS's default it starts again after 71 minutes.
 - **2026-12-26, The PC's terminal is put back as soon as the emulator starts to stop (4.2a).** A second Ctrl-C then ends it at once, with no chance to do it.
@@ -87,3 +87,9 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 - **2026-12-26, A paused program waits with `sigwait`, not `sigsuspend` (4.2b).** No signal handler then runs inside another. With `sigsuspend`, ThreadSanitizer left all signals blocked in the program, and its next fault ended the test.
 - **2026-12-26, The handler of SIGURG keeps `errno` (4.2b).** The wait of a pause changes it, and the signal may interrupt code that is about to read it.
 - **2026-12-26, `code_pause` waits with `nanosleep`, not `thread_sleep` (4.2b).** `thread_sleep` would use up a wake that the caller waits for.
+- **2026-12-26, BOOT counts on release, after 20 ms (4.2i).** Why: the cable's chip pulls the pin for a moment when a program on the PC opens the port, and kshell opened. DTR alone, held longer, presses it from the PC.
+- **2026-12-26, `nano.py kshell` turns DTR and RTS off in one step (4.2i).** Why: Linux turns both on at the opening; one alone resets the board or presses BOOT.
+- **2026-12-26, After a crash the counter of `time_now_us` no longer stops with the other core (4.2i).** Why: kshell waits by looking at the time.
+- **2026-12-26, On the Nano kshell runs on its own static stack of 16 KB after a crash, and `restart` is then `esp_restart_noos` (4.2i).** Why: the thread's stack may have run out, and IDF's shutdown handlers may wait for a lock.
+- **2026-12-26, If the window's own thread crashes, kshell runs in it and keeps the window working (4.2h).** From `console_read`. Why: only that thread may use SDL.
+- **2026-12-26, Tests with `keys=` are followed by a reset (4.2i).** Why: kshell takes what arrives, and would take the name of the next test.
