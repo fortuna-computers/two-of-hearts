@@ -22,3 +22,13 @@ Every driver and kernel module as a `Part`, in one list. What it does: `doc/inte
 - **2026-12-26, What counts as one error, as built (4.1a).**
   - A request that takes several restarts to recover counts one error, at its first step. Why: it is one fault. A driver that stops by itself again counts again, since that is a new event.
   - `part_set_failed` counts nothing; a module calls `part_count_error` for that. Why: each function does one thing, and a module may fail because of a driver below, which has counted it already.
+- **2026-12-26, The values, as built (4.1b).**
+  - `writable` only for numbers, bools, errors and names. Why: a row doesn't say how large a text's array is, so a text needs `change`.
+  - Only numbers have limits; on another type they are a kernel crash. Why: they would silently do nothing.
+  - A list item is read with its own results, `ItemStatus`, not an `Error`. Why: no existing error means "the list ended" (one name, one thing).
+  - Drivers have no free row `uses`. Why: the name is two pointers away, which a row can't say. `part_problems` names the driver below that failed.
+
+## Open
+
+- After a crash, checking that an address is readable before following it (a list, a `VALUE_TEXT_POINTER`) needs a new platform call (4.2).
+- A `normal_max` of 0 ("no lost bytes at all") can't be said, since 0 means no limit. Add it when a value needs it.

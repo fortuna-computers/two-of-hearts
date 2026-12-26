@@ -37,7 +37,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-26: `introspection` (7.18) is designed: kernel calls for one debugging program in the GUI, in place of `/kernel` (`design.md` "The module `introspection`"). It can be planned once 4.1c is developed.
 
-- 2026-12-26: every driver and module is a `Part`, in one list, with its status and counts of errors and restarts (4.1a; `doc/internals/parts.md`). `part_status` replaces `driver_status`.
+- 2026-12-26: every driver and module is a `Part`, in one list, with its status and counts of errors and restarts (4.1a; `doc/internals/parts.md`). `part_status` replaces `driver_status`. Since 4.1b a part can have a table of its values, which common code reads, changes and checks (`parts.md` "Values"); no real driver has one yet.
 
 ## Next
 - **Kshell:** develop 4.1b and 4.1c, then 4.2a-4.2i, all planned. 4.2a-4.2c need neither 4.1b nor 4.1c. The kernel modules built from here on each need such a table, so they are best done before them.
