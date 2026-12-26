@@ -74,6 +74,9 @@ What all drivers share, and the interface of each device type. What it does: `do
   - Without a connection the thread also throws away UDP messages from outside. Why: left in Linux's queue, they would arrive once it is back.
   - The name of a `127.x.x.x` address is still looked up without a connection.
   - `set_interface` with `automatic` true ignores the other fields; a change to what is already set sends no event.
+- **2026-12-26, The emulator's Wi-Fi as built (6.6d1).**
+  - A search reports its first network after 100 ms, and one that was due before the search's end still comes when the thread is late. Why: every network is reported even on a busy PC.
+  - "left" is also logged when another join, off or a restart leaves a network. Why: the log then pairs every "joined".
 - **2026-12-25, The emulator's clock, NVRAM and sound as built (6.6a, 6.6b).**
   - A time set so far ahead that it runs past the largest number stays at that number.
   - The NVRAM's folder, if deleted by hand, is made again by a restart of the driver; until then saving answers `ERROR_NO_ANSWER`, which causes that restart. An empty file counts as no value, but `nvram_remove` deletes it and answers `OK`.
