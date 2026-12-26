@@ -165,6 +165,7 @@ int main(int argc, char **argv)
     }
 
     /* From here on, a second Ctrl-C ends the program at once. */
+    console_restore();
     signal(SIGINT, SIG_DFL);
     signal(SIGTERM, SIG_DFL);
     pthread_sigmask(SIG_UNBLOCK, &stop_signals, NULL);

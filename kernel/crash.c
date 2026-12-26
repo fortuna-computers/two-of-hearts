@@ -16,10 +16,11 @@ _Noreturn void kernel_crash(const char *format, ...)
         platform_halt();
     crashing = true;
 
-    /* Another thread is already crashing: let it finish its message. */
+    /* Another thread is already crashing, and is about to freeze this one. */
     if (atomic_flag_test_and_set(&taken))
         for (;;)
             time_now_us();
+    threads_freeze();
 
     va_list args;
     va_start(args, format);

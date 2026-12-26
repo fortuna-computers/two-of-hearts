@@ -38,6 +38,9 @@ but only when something is wrong.
 - **Stacks** have the size asked for, not more.
 - **An ended thread** keeps its memory until the next `thread_create`, or until `mem_alloc`
   runs out.
+- **Registers** are refused by [`mem_accessible`](platform.md#mem_accessible), since reading one
+  can change it. Of the rest it knows the internal memory, the PSRAM and what is mapped of the
+  flash, which is only for reading.
 - **Misuse of an `IrqLock`** isn't noticed: run the code on the PC first.
 
 ## Crashes

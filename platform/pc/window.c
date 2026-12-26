@@ -184,7 +184,7 @@ void window_close(void)
     SDL_DestroyWindow(window);
     SDL_QuitSubSystem(SDL_INIT_VIDEO); /* not SDL_Quit: the drivers may still be playing sound */
     if (atomic_load(&crashed)) /* it was waiting for the window to be closed */
-        abort();
+        end_crashed();
 }
 
 /* ---- Keyboard and mouse ---- */
@@ -370,10 +370,10 @@ static _Noreturn void show_after_crash(void)
 
         while (SDL_WaitEventTimeout(&e, 1000 / 60))
             if (asks_to_close(&e))
-                abort();
+                end_crashed();
         number = sigtimedwait(&signals, NULL, &(struct timespec){ 0 });
         if (number == SIGINT || number == SIGTERM)
-            abort();
+            end_crashed();
         if (screen_crash_snapshot(&s)) {
             update_texture(&s);
             free(s.rgb);

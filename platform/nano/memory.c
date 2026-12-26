@@ -1,4 +1,9 @@
+#include "esp_cpu.h"
 #include "esp_heap_caps.h"
+#include "esp_memory_utils.h"
+#include "freertos/FreeRTOS.h"
+#include "hal/mmu_hal.h"
+#include "hal/mmu_ll.h"
 #include "nano.h"
 #include "platform.h"
 
@@ -27,4 +32,88 @@ void *mem_alloc(size_t size)
 void mem_free(void *p)
 {
     heap_caps_free(p);
+}
+
+/* ---- Looking inside ---- */
+
+/* FreeRTOS has it (port.c), but in no header: how many spinlocks each core holds. */
+extern volatile UBaseType_t port_uxCriticalNesting[];
+
+/* The heap has a spinlock. The core that holds it can take it again, so a crash inside the heap
+ * is no trouble. But if the other core was frozen with it, waiting would never end. */
+void mem_info(MemInfo *info)
+{
+    multi_heap_info_t heap;
+
+    *info = (MemInfo){ 0 };
+    if (threads_frozen() && port_uxCriticalNesting[!esp_cpu_get_core_id()] > 0)
+        return;
+    heap_caps_get_info(&heap, MALLOC_CAP_SPIRAM);
+    info->total = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+    info->free = heap.total_free_bytes;
+    info->largest = heap.largest_free_block;
+}
+
+/* The program, copied to the PSRAM: first the code, then, in another page, the constants. The
+ * code that is in the internal memory is at its start. */
+extern const char _instruction_reserved_end[], _rodata_reserved_end[], _iram_text_end[];
+
+static uintptr_t page_end(const char *p)
+{
+    return ((uintptr_t)p + CONFIG_MMU_PAGE_SIZE - 1) / CONFIG_MMU_PAGE_SIZE * CONFIG_MMU_PAGE_SIZE;
+}
+
+/* A page of flash that some code has asked IDF to show in the memory. */
+static bool is_mapped_flash(uintptr_t p)
+{
+    if (p < SOC_DROM_LOW || p >= SOC_DROM_HIGH)
+        return false;
+
+    /* The answer comes in two steps, which no other thread may mix with its own. */
+    UBaseType_t before = portSET_INTERRUPT_MASK_FROM_ISR();
+    bool mapped = mmu_ll_check_entry_valid(MMU_LL_FLASH_MMU_ID,
+                                           mmu_ll_get_entry_id(MMU_LL_FLASH_MMU_ID, p));
+    portCLEAR_INTERRUPT_MASK_FROM_ISR(before);
+    return mapped;
+}
+
+/* Known from the map of the memory, not by trying: reading a register can change it. */
+static bool can_read(uintptr_t p)
+{
+    /* The start of the internal memory is the cache's. */
+    if (p >= SOC_DRAM_LOW + CONFIG_CACHE_L2_CACHE_SIZE && p < SOC_DRAM_HIGH)
+        return true;
+    if (p >= SOC_EXTRAM_LOW && p < page_end(_rodata_reserved_end))
+        return true;
+    return esp_ptr_external_ram((const void *)p) || is_mapped_flash(p);
+}
+
+static bool overlaps(uintptr_t start, uintptr_t last, uintptr_t from, uintptr_t end)
+{
+    return start < end && last >= from;
+}
+
+bool mem_accessible(const void *p, size_t size, bool write)
+{
+    const uintptr_t step = 4096; /* no hole is smaller */
+    uintptr_t start = (uintptr_t)p, last = start + size - 1;
+
+    if (size == 0)
+        return true;
+    if (last < start) /* it goes past the last address */
+        return false;
+    for (uintptr_t at = start;; at = at / step * step + step) {
+        if (!can_read(at))
+            return false;
+        if (at / step == last / step)
+            break;
+    }
+    if (!can_read(last))
+        return false;
+    return !write ||
+           !(overlaps(start, last, SOC_DROM_LOW, SOC_DROM_HIGH) ||
+             overlaps(start, last, SOC_DRAM_LOW, (uintptr_t)_iram_text_end) ||
+             overlaps(start, last, SOC_EXTRAM_LOW, (uintptr_t)_instruction_reserved_end) ||
+             overlaps(start, last, page_end(_instruction_reserved_end),
+                      (uintptr_t)_rodata_reserved_end));
 }

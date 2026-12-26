@@ -10,6 +10,7 @@ memory              test/platform/memory.c
 queue               test/platform/queue.c
 system              test/platform/system.c
 thread              test/platform/thread.c
+inside              test/platform/inside.c
 log                 test/kernel/log.c
 devices             test/kernel/devices.c
 devices-network     test/kernel/devices-network.c
@@ -17,6 +18,7 @@ devices-other       test/kernel/devices-other.c
 values              test/kernel/values.c
 cores               test/nano/cores.c
 interrupt           test/nano/interrupt.c
+accessible          test/nano/accessible.c
 programs            test/kernel/programs.c              skip
 parts               test/kernel/parts.c                 fresh
 part-values         test/kernel/part-values.c           fresh
@@ -35,3 +37,6 @@ crash:log           test/nano/crash.c   expects=memory fault at 0x8 | write_duri
 crash:core1         test/nano/crash.c   expects=memory fault at 0x8 | thread core1, | write_in_task at
 crash:relock        test/nano/crash.c   expects=lock: this thread already holds it | lock_twice at
 crash:unlock        test/nano/crash.c   expects=unlock: this thread doesn't hold it | thread other,
+crash:two           test/nano/crash.c   expects=the first of two | thread test, | crash_while_another_faults at | silent for 3 s
+crash:frozen        test/nano/crash.c   expects=0 checks failed | thread test, | look_after_freeze at | silent for 3 s
+crash:frozen-core1  test/nano/crash.c   expects=0 checks failed | thread core1, | look_after_freeze at | silent for 3 s

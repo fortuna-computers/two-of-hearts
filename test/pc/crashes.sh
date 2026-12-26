@@ -8,7 +8,7 @@ failed=0
 # TEXT, and lists FUNCTION among those that led to it.
 expect_crash() {
     local output status lines
-    output=$(TEST_CASE=$2 timeout 10 "$BUILD/test/pc/$1" 2>&1)
+    output=$(TEST_CASE=$2 timeout 10 "$BUILD/test/pc/$1" 2>&1 </dev/null)
     status=$?
     lines=$(grep -a 'CRASH: ' <<<"$output")
     if [ $status -ne 134 ] || [ "$(grep -c . <<<"$lines")" -ne 1 ] || [[ $lines != *"$3"* ]] ||
@@ -66,6 +66,7 @@ expect_crash crash overflow      'memory fault at 0x'   use_all_stack
 expect_crash crash inside-log    'memory fault at 0x10' log_info
 expect_crash crash in-call       'memory fault at 0x0'  fault_in_call
 expect_crash crash two-at-once   'reason of thread'     crash_together
+expect_crash crash frozen        'CRASH: 0 checks failed' look_after_freeze
 
 # expect_window_crash CASE TEXT [SIGNAL]: the same with the window. It stays open, with the kernel's
 # threads stopped, until it is closed (the program does it), or until SIGNAL.

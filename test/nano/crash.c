@@ -111,6 +111,82 @@ static void unlock_by_another(void)
     thread_sleep(FOREVER);
 }
 
+static void fault_soon(void *arg)
+{
+    (void)arg;
+    thread_sleep(1);
+    write_to_8();
+}
+
+/* The other thread wakes 2 ms after a tick, while this one is still printing: the text takes
+ * more than a millisecond to go out. */
+static void crash_while_another_faults(void)
+{
+    static char text[200];
+
+    memset(text, '.', sizeof text - 1);
+    thread_sleep(1); /* returns just after a tick */
+    uint64_t start_us = time_now_us();
+    thread_create("second", fault_soon, NULL, 4096, PRIORITY_HIGH);
+    while (time_now_us() - start_us < 1600)
+        ;
+    kernel_crash("the first of two %s", text);
+}
+
+static void allocate_without_pause(void *arg)
+{
+    (void)arg;
+    for (;;)
+        mem_free(mem_alloc(100));
+}
+
+/* All that must work after a crash, with the locks that the other threads may have. */
+static void look_after_freeze(void)
+{
+    static ThreadInfo list[32];
+    MemInfo memory;
+    char byte;
+    bool found = false;
+
+    threads_freeze();
+    size_t count = threads_list(list, 32);
+    CHECK(count > 0 && count <= 32);
+    for (size_t i = 0; i < count && i < 32; i++)
+        if (strcmp(list[i].name, "allocates") == 0)
+            found = list[i].thread && list[i].priority == PRIORITY_LOW &&
+                    list[i].stack == 4096 && list[i].stack_used > 0 &&
+                    list[i].stack_used < 4096 && list[i].cpu_us == CPU_TIME_UNKNOWN;
+    CHECK(found);
+    mem_info(&memory);
+    CHECK(memory.free <= memory.total);
+    CHECK(memory.total > 0 || xPortGetCoreID() == 1); /* there the heap may be in use */
+    CHECK(mem_accessible(&memory, sizeof memory, true));
+    CHECK(!mem_accessible(NULL, 1, false));
+    CHECK(console_read(&byte, 1) == 0);
+    kernel_crash("%d checks failed", atomic_load(&test_failures));
+}
+
+static void crash_frozen(void)
+{
+    thread_create("allocates", allocate_without_pause, NULL, 4096, PRIORITY_LOW);
+    thread_sleep(20);
+    look_after_freeze();
+}
+
+static void look_in_task(void *arg)
+{
+    (void)arg;
+    vTaskDelay(20);
+    look_after_freeze();
+}
+
+static void crash_frozen_on_core_1(void)
+{
+    thread_create("allocates", allocate_without_pause, NULL, 4096, PRIORITY_LOW);
+    xTaskCreatePinnedToCore(look_in_task, "core1", 4096, NULL, 8, NULL, 1);
+    thread_sleep(FOREVER);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -125,6 +201,9 @@ static const struct {
     { "core1", write_on_core_1 },
     { "relock", lock_twice },
     { "unlock", unlock_by_another },
+    { "two", crash_while_another_faults },
+    { "frozen", crash_frozen },
+    { "frozen-core1", crash_frozen_on_core_1 },
 };
 
 void kernel_main(void)

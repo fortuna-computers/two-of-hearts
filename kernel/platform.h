@@ -96,9 +96,39 @@ void random_bytes(void *buf, size_t size);
 /* Works after a crash too: takes no lock and allocates nothing. */
 void console_write(const char *text, size_t size);
 
+/* The bytes that have arrived on the console, at most size. Never waits: 0 if none. One thread
+ * at a time. Works after a crash too. */
+size_t console_read(char *buf, size_t size);
+
 _Noreturn void platform_restart(void);
 
 /* The end after a crash. */
 _Noreturn void platform_halt(void);
+
+/* ---- Looking inside the kernel. After threads_freeze these take no lock and allocate nothing ---- */
+
+#define CPU_TIME_UNKNOWN UINT64_MAX
+typedef struct {
+    const Thread *thread; /* NULL: not made by thread_create. Only to compare */
+    char name[16];
+    int priority;    /* PRIORITY_..., or 0 if thread is NULL */
+    uint64_t cpu_us; /* processor time since it started, or CPU_TIME_UNKNOWN */
+    size_t stack, stack_used; /* bytes; the most it has ever used. 0, 0: unknown */
+} ThreadInfo;
+
+/* Fills at most size entries and returns how many threads there are. */
+size_t threads_list(ThreadInfo *list, size_t size);
+
+typedef struct {
+    size_t total, free, largest; /* bytes; largest is the largest free piece */
+} MemInfo;
+void mem_info(MemInfo *info);
+
+/* Can all these bytes be read (or written) without a fault and without side effects? True for
+ * size 0. An answer for now: another thread may free the memory. */
+bool mem_accessible(const void *p, size_t size, bool write);
+
+/* After a crash: stops every other thread for good, wherever it is; its locks stay taken. */
+void threads_freeze(void);
 
 #endif

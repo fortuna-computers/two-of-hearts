@@ -84,8 +84,12 @@ struct Thread {
     void (*run)(void *);
     void *arg;
     char name[16]; /* Linux's limit */
+    int priority;
     size_t stack;  /* what was asked for */
     pthread_t id;  /* set by the thread itself */
+    _Atomic(Thread *) next; /* in the list of threads */
+    atomic_bool started;    /* id and the next two are set */
+    uintptr_t stack_start, stack_end; /* the real stack */
     pthread_mutex_t mutex;
     pthread_cond_t wake;
     bool woken;
@@ -104,9 +108,15 @@ void code_init(void);
  * return. */
 void code_fault(const Fault *fault);
 
-/* After a kernel crash: stops every thread of thread_create but the one that calls, wherever it
- * is. Its locks stay taken. No locks and no memory allocation. */
-void threads_freeze(void);
+/* True from the start of threads_freeze: no lock may be taken any more. */
+bool threads_frozen(void);
+
+/* Puts the terminal back as console_read found it, for good. Before the program ends in any way
+ * but exit. Works in a signal's handler. */
+void console_restore(void);
+
+/* The end after a kernel crash: with an error, and gdb stops here. */
+_Noreturn void end_crashed(void);
 
 /* The drivers, for the list in drivers.c. */
 extern ScreenDriver screen_driver;

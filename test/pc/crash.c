@@ -12,6 +12,7 @@ void use_all_stack(int depth);
 void fault_inside_log(void);
 void crash_together(void *number);
 long fault_in_call(void *context, long number, const long args[6]);
+void look_after_freeze(void);
 
 void crash_by_call(void)
 {
@@ -91,6 +92,40 @@ static void crash_in_call(void)
         code_run(code, fault_in_call, NULL, &end);
 }
 
+static void allocate_without_pause(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        mem_free(mem_alloc(100));
+        threads_list(NULL, 0);
+    }
+}
+
+/* All that must work after a crash, with the locks that the other thread may have. */
+void look_after_freeze(void)
+{
+    static ThreadInfo list[16];
+    static int variable;
+    MemInfo memory;
+    Thread *other = thread_create("other", allocate_without_pause, NULL, 4096, PRIORITY_LOW);
+    bool found = false;
+
+    thread_sleep(20);
+    threads_freeze();
+    size_t count = threads_list(list, 16);
+    for (size_t i = 0; i < count && i < 16; i++)
+        if (list[i].thread == other)
+            found = strcmp(list[i].name, "other") == 0 && list[i].priority == PRIORITY_LOW &&
+                    list[i].stack_used > 0 && list[i].cpu_us != CPU_TIME_UNKNOWN;
+    CHECK(found);
+    mem_info(&memory);
+    CHECK(memory.free > 0 && memory.free < memory.total);
+    CHECK(mem_accessible(&variable, sizeof variable, true));
+    CHECK(!mem_accessible(NULL, 1, false));
+    CHECK(console_read((char *)&variable, 1) == 0);
+    kernel_crash("%d checks failed", atomic_load(&test_failures));
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -101,6 +136,7 @@ static const struct {
     { "inside-log", fault_inside_log },
     { "in-call", crash_in_call },
     { "two-at-once", crash_two_at_once },
+    { "frozen", look_after_freeze },
 };
 
 void kernel_main(void)

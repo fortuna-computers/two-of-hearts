@@ -18,8 +18,7 @@
 #include "platform.h"
 #include "riscv/rvruntime-frames.h"
 
-/* IDF has these (esp_system/panic.c, fp_unwind.c), but in no header. */
-void esp_panic_handler_disable_timg_wdts(void);
+/* IDF has it (esp_system/fp_unwind.c), but in no header. */
 uint32_t esp_fp_get_callers(uint32_t frame, void **callers, void **stacks, uint32_t depth);
 
 void nano_init(void)
@@ -56,6 +55,17 @@ void console_write(const char *text, size_t size)
         text += piece;
         size -= piece;
     }
+}
+
+/* What the serial port has received and still keeps, at most 128 bytes. */
+size_t console_read(char *buf, size_t size)
+{
+    size_t arrived = uart_ll_get_rxfifo_len(&UART0);
+
+    if (size > arrived)
+        size = arrived;
+    uart_ll_read_rxfifo(&UART0, (uint8_t *)buf, size);
+    return size;
 }
 
 _Noreturn void platform_restart(void)
@@ -114,9 +124,7 @@ _Noreturn void platform_halt(void)
             print("\n");
         }
     }
-    (void)portSET_INTERRUPT_MASK_FROM_ISR();
-    esp_cpu_stall(!esp_cpu_get_core_id());
-    esp_panic_handler_disable_timg_wdts(); /* or the interrupts' watchdog would restart it */
+    threads_freeze();
     for (;;)
         ;
 }

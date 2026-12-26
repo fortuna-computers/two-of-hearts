@@ -25,6 +25,11 @@ static _Thread_local Thread *self;
 
 static atomic_bool frozen;
 
+bool threads_frozen(void)
+{
+    return atomic_load(&frozen);
+}
+
 /* The threads of Linux's libraries, such as those that draw the window, go on. */
 static void on_freeze(int number)
 {
@@ -59,6 +64,112 @@ void threads_freeze(void)
     close(fd);
 }
 
+/* ---- The list of threads ---- */
+
+/* A crash may stop a thread in the middle of a change, so each one is a single store, and the
+ * list is always whole. */
+static _Atomic(Thread *) threads;
+static pthread_mutex_t threads_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+static void list_add(Thread *t)
+{
+    pthread_mutex_lock(&threads_mutex);
+    atomic_store(&t->next, atomic_load(&threads));
+    atomic_store(&threads, t);
+    pthread_mutex_unlock(&threads_mutex);
+}
+
+static void list_remove(Thread *t)
+{
+    _Atomic(Thread *) *link = &threads;
+
+    pthread_mutex_lock(&threads_mutex);
+    while (atomic_load(link) != t)
+        link = &atomic_load(link)->next;
+    atomic_store(link, atomic_load(&t->next));
+    pthread_mutex_unlock(&threads_mutex);
+}
+
+/* What a stack has where nothing was ever written, as in FreeRTOS. */
+#define UNUSED UINT64_C(0xa5a5a5a5a5a5a5a5)
+/* Below the frame of the function that fills: what it may still use itself. */
+#define FILL_MARGIN 1024
+
+/* Not seen by ThreadSanitizer, here and in the next one: the stack is in use meanwhile. */
+__attribute__((noinline, no_sanitize("thread")))
+static void fill_stack(uintptr_t start)
+{
+    uintptr_t end = (uintptr_t)__builtin_frame_address(0) - FILL_MARGIN;
+
+    for (volatile uint64_t *p = (uint64_t *)start; (uintptr_t)(p + 1) <= end; p++)
+        *p = UNUSED;
+}
+
+__attribute__((noinline, no_sanitize("thread")))
+static size_t stack_used(uintptr_t start, uintptr_t end)
+{
+    const volatile uint64_t *p = (const uint64_t *)start;
+
+    while ((uintptr_t)p < end && *p == UNUSED)
+        p++;
+    return end - (uintptr_t)p;
+}
+
+/* The C library reuses the stacks of threads that have ended, so they aren't empty. */
+static void prepare_stack(Thread *t)
+{
+    pthread_attr_t attributes;
+    void *start;
+    size_t size;
+
+    if (pthread_getattr_np(pthread_self(), &attributes) != 0)
+        return; /* the size stays unknown */
+    pthread_attr_getstack(&attributes, &start, &size);
+    pthread_attr_destroy(&attributes);
+    fill_stack((uintptr_t)start);
+    t->stack_start = (uintptr_t)start;
+    t->stack_end = (uintptr_t)start + size;
+}
+
+static uint64_t cpu_time_us(const Thread *t)
+{
+    clockid_t clock;
+    struct timespec time;
+
+    if (pthread_getcpuclockid(t->id, &clock) != 0 || clock_gettime(clock, &time) != 0)
+        return CPU_TIME_UNKNOWN;
+    return (uint64_t)time.tv_sec * 1000000 + (uint64_t)time.tv_nsec / 1000;
+}
+
+static void describe(const Thread *t, ThreadInfo *info)
+{
+    *info = (ThreadInfo){ .thread = t, .priority = t->priority };
+    memcpy(info->name, t->name, sizeof info->name);
+    if (!atomic_load(&t->started))
+        return;
+    info->cpu_us = cpu_time_us(t);
+    info->stack = t->stack_end - t->stack_start;
+    info->stack_used = stack_used(t->stack_start, t->stack_end);
+}
+
+size_t threads_list(ThreadInfo *list, size_t size)
+{
+    bool locked = !threads_frozen();
+    size_t count = 0;
+
+    /* While it is locked no thread in the list can end. */
+    if (locked)
+        pthread_mutex_lock(&threads_mutex);
+    for (const Thread *t = atomic_load(&threads); t; t = atomic_load(&t->next)) {
+        if (count < size)
+            describe(t, &list[count]);
+        count++;
+    }
+    if (locked)
+        pthread_mutex_unlock(&threads_mutex);
+    return count;
+}
+
 /* ---- The calls ---- */
 
 static void thread_free(Thread *t)
@@ -77,7 +188,10 @@ static void *start(void *arg)
         on_freeze(0);
     fault_stack_set(self->fault_stack);
     pthread_setname_np(pthread_self(), self->name);
+    prepare_stack(self);
+    atomic_store(&self->started, true);
     self->run(self->arg);
+    list_remove(self);
     fault_stack_set(NULL);
     thread_free(self);
     return NULL;
@@ -86,7 +200,6 @@ static void *start(void *arg)
 Thread *thread_create(const char *name, void (*run)(void *), void *arg,
                       size_t stack, int priority)
 {
-    (void)priority; /* Linux shares the processor by itself */
     check_no_irq_lock("thread_create");
 
     Thread *t = calloc(1, sizeof *t);
@@ -97,6 +210,7 @@ Thread *thread_create(const char *name, void (*run)(void *), void *arg,
         return NULL;
     }
     t->stack = stack;
+    t->priority = priority; /* only to show it: Linux shares the processor by itself */
     t->run = run;
     t->arg = arg;
     strncpy(t->name, name, sizeof t->name - 1);
@@ -113,12 +227,14 @@ Thread *thread_create(const char *name, void (*run)(void *), void *arg,
     pthread_t id;
     pthread_attr_init(&attr);
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+    list_add(t); /* first, since it may end before pthread_create returns */
     int error = pthread_attr_setstacksize(&attr, stack > MIN_STACK ? stack : MIN_STACK);
     if (!error)
         error = pthread_create(&id, &attr, start, t);
     pthread_attr_destroy(&attr);
 
     if (error) {
+        list_remove(t);
         thread_free(t);
         return NULL;
     }

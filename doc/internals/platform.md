@@ -39,8 +39,13 @@ It also gives the list of its drivers, `platform_drivers` ([Drivers](drivers.md)
 - [`code_owns_memory`](#code_owns_memory): tells whether an address is the program's.
 - [`random_bytes`](#random_bytes): random numbers.
 - [`console_write`](#console_write): writes where the log goes.
+- [`console_read`](#console_read): reads what was typed there.
 - [`platform_restart`](#platform_restart): starts again from zero.
 - [`platform_halt`](#platform_halt): stops for good, after a crash.
+- [`threads_list`](#threads_list): describes the threads.
+- [`mem_info`](#mem_info): tells how much memory is free.
+- [`mem_accessible`](#mem_accessible): tells whether an address can be used.
+- [`threads_freeze`](#threads_freeze): stops the other threads, after a crash.
 
 ## thread_create
 
@@ -230,7 +235,8 @@ the kernel itself are in the same 32 MB.
 
 ## code_load
 
-Programs exist only on the PC so far: the Nano doesn't have these five calls yet.
+Programs run only on the PC so far. On the Nano `code_load` always answers
+`CODE_NOT_A_PROGRAM`, and the other four calls are kernel crashes.
 
 ### Synopsis
 
@@ -387,6 +393,37 @@ after a crash.
 
 - `text`, `size`: the bytes to write.
 
+## console_read
+
+### Synopsis
+
+```c fragment
+size_t console_read(char *buf, size_t size);
+```
+
+### Description
+
+Reads the bytes that have arrived from the terminal on the PC, or from the Type-C cable on the
+Nano. It never waits, and also works after a crash.
+
+### Parameters
+
+- `buf`, `size`: where they go, and the most it may read.
+
+### Return value
+
+How many bytes it read. 0 if there are none, and on the PC also at the end of the input.
+
+### Notes
+
+Only one thread at a time.
+
+On the PC, the first call changes the terminal: each key arrives at once, without Enter, and
+isn't shown. Ctrl-C still stops the emulator. The terminal is as before when the emulator ends,
+also after a crash. In the background nothing is read.
+
+The Nano keeps only the last bytes that nobody has read, at most 128.
+
 ## platform_restart
 
 ### Synopsis
@@ -420,6 +457,130 @@ Stops everything. The PC prints the thread and the functions that led here, then
 emulator with `abort`: a shell sees status 134, and `gdb` stops there. The Nano prints
 the same, and the registers after a fault, then stops both cores until a reset: see
 [Nano](nano.md#crashes).
+
+## threads_list
+
+### Synopsis
+
+```c fragment
+typedef struct {
+    const Thread *thread;
+    char name[16];
+    int priority;
+    uint64_t cpu_us;
+    size_t stack, stack_used;
+} ThreadInfo;
+
+size_t threads_list(ThreadInfo *list, size_t size);
+```
+
+### Description
+
+Describes the threads that haven't ended, in no particular order:
+
+- `thread`: NULL if `thread_create` didn't make it. Only to compare, since it may end at any
+  moment.
+- `name`
+- `priority`: `PRIORITY_...`, or 0 if `thread` is NULL.
+- `cpu_us`: the processor time it has used, or `CPU_TIME_UNKNOWN`.
+- `stack`, `stack_used`: the size of its stack and the most it has ever used, in bytes. Both 0
+  if unknown.
+
+### Parameters
+
+- `list`, `size`: the entries to fill, and how many there are.
+
+### Return value
+
+How many threads there are, even if they don't all fit.
+
+### Notes
+
+After `threads_freeze` it takes no lock and allocates nothing.
+
+The PC lists only the kernel's threads. `stack` is the real size there, not the one asked for.
+
+The Nano lists IDF's threads too. The time of a thread that is running counts only until it last
+got the processor. After `threads_freeze` it lists only the kernel's own, without their
+processor time.
+
+## mem_info
+
+### Synopsis
+
+```c fragment
+typedef struct {
+    size_t total, free, largest;
+} MemInfo;
+
+void mem_info(MemInfo *info);
+```
+
+### Description
+
+Tells how many bytes [`mem_alloc`](#mem_alloc) has in all, how many are free, and the size of
+the largest free piece.
+
+### Parameters
+
+- `info`: receives them.
+
+### Notes
+
+After `threads_freeze` it takes no lock that could be held for ever.
+
+On the PC `largest` is always the same as `free`. On the Nano all three are 0 after a crash if the
+other core was stopped while it held a spinlock, which may be the memory's.
+
+## mem_accessible
+
+### Synopsis
+
+```c fragment
+bool mem_accessible(const void *p, size_t size, bool write);
+```
+
+### Description
+
+Tells whether all these bytes can be read, or written, without a fault and without side effects.
+For code that follows addresses which may be damaged.
+
+### Parameters
+
+- `p`, `size`: the bytes. Any values are safe.
+- `write`: whether they will be written. Code and constants are then refused.
+
+### Return value
+
+True if they all can, and always for size 0.
+
+### Notes
+
+The answer is for now: another thread may free the memory. After `threads_freeze` it takes no
+lock.
+
+The Nano refuses the [registers](nano.md#differences-from-the-pc).
+
+## threads_freeze
+
+### Synopsis
+
+```c fragment
+void threads_freeze(void);
+```
+
+### Description
+
+Stops every other thread for good, wherever it is. The locks they hold stay taken. `kernel_crash`
+calls it before it writes anything, so that nothing disturbs its message. A second call does
+nothing.
+
+### Notes
+
+Only after a crash: there is no way back. From then on only the calls that say so work.
+
+On the PC the threads of Linux's libraries go on, such as those that draw the window. On the Nano
+the other core stops, and so do this one's interrupts.
 
 ## Tests
 
