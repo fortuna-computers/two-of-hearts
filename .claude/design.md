@@ -403,6 +403,20 @@ A kernel crash stops the computer and shows the reason on the screen and in the 
 
 A small shell beside the kernel, built on the driver interfaces; started by BOOT, through the PC link, or by a crash; shown on the display and the Type-C cable at once; the programs pause while it is open (DECISIONS). BOOT can't open it while Ethernet runs (GPIO 35); the PC link can.
 
+What it is for (Andre, 2026-12-26):
+1. To look into the kernel and the hardware.
+2. To find out when something is going wrong, and why.
+
+What he would like it to do (Andre, 2026-12-26; the details are being designed):
+1. List the kernel's drivers and modules.
+2. Show their current state.
+3. Change that state.
+4. Move around the resource paths, and open, edit, close, delete, copy and move resources.
+5. A crude editor for what is at a path.
+6. A command to read and write streams.
+7. A crude editor for databases.
+8. Not sure yet: call any function of a driver or module.
+
 How it reaches things (Claude's proposal, shown to Andre):
 
 | | Kernel alive | Kernel crashed |
