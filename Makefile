@@ -25,7 +25,7 @@ object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 KERNEL   := $(call object,$(filter-out $(NOT_BUILT),$(wildcard kernel/*.c platform/pc/*.c)))
 TESTS    := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
               $(filter-out test/kernel/log.c,$(wildcard test/kernel/*.c)) \
-              test/pc/screen.c test/pc/input.c test/pc/disk.c)
+              test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/rtc.c test/pc/nvram.c)
 # Run by the scripts in test/pc, each with its own checks.
 SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
               test/pc/crash.c test/pc/restart.c test/pc/picture.c \

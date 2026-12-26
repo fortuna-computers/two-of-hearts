@@ -77,3 +77,67 @@ const char *folder_path(void)
 {
     return folder;
 }
+
+/* ---- Files that survive a power cut ---- */
+
+/* Closes it in every case, keeping the errno of what failed first. */
+static bool finish(int fd, bool good)
+{
+    int error = errno;
+
+    if (good && fsync(fd) < 0) {
+        good = false;
+        error = errno;
+    }
+    close(fd);
+    errno = error;
+    return good;
+}
+
+bool folder_sync(const char *path)
+{
+    int fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+
+    return fd >= 0 && finish(fd, true);
+}
+
+static bool write_whole(int fd, const void *from, size_t size)
+{
+    const char *p = from;
+
+    while (size > 0) {
+        ssize_t n = write(fd, p, size);
+
+        if (n < 0 && errno == EINTR)
+            continue;
+        if (n < 0)
+            return false;
+        p += n;
+        size -= (size_t)n;
+    }
+    return true;
+}
+
+bool file_save(const char *path, const void *from, size_t size)
+{
+    char parent[PATH_MAX], unfinished[PATH_MAX];
+    int parent_length = (int)(strrchr(path, '/') - path);
+
+    if (snprintf(parent, sizeof parent, "%.*s", parent_length, path) >= (int)sizeof parent ||
+        snprintf(unfinished, sizeof unfinished, "%.*s/.new", parent_length, path) >=
+            (int)sizeof unfinished) {
+        errno = ENAMETOOLONG;
+        return false;
+    }
+    int fd = open(unfinished, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    if (fd < 0)
+        return false;
+    if (!finish(fd, write_whole(fd, from, size)) || rename(unfinished, path) < 0) {
+        int error = errno;
+
+        unlink(unfinished);
+        errno = error;
+        return false;
+    }
+    return folder_sync(parent);
+}

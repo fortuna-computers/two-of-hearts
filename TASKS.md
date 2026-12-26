@@ -61,7 +61,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 6.2b The list of programs and the numbered kernel calls (exit, sleep, log), every number documented; `make run PROGRAM=hello`. After 6.2a, better after 5.2a. Plan: `.claude/plans/programs-kernel.md`. | ✅ | M | Opus |
 | 6.2c The build with memory checks, `make test-memory`. After 6.2b. Plan: `.claude/plans/programs-checks.md`. | ✅ | S | Opus |
 | 6.5 SD card as a PC folder. After 6.4 and the file system module (section 7, not designed yet), whose FAT code it replaces. | | | |
-| 6.6a RTC and NVRAM, kept in the emulator's folder. After 5.2c. Plan: `.claude/plans/emulator-clock-nvram.md`. | ✅ | M | Opus |
 | 6.6b Sound: the PC's speakers with the window, and `--sound-file`. After 5.2c. Plan: `.claude/plans/emulator-sound.md`. | ✅ | M | Opus |
 | 6.6c1 Network: TCP and UDP through the PC. After 5.2c. Plan: `.claude/plans/emulator-network.md`. | ✅ | L | Opus |
 | 6.6c2 Network: names, ping, interfaces and the cable. After 6.6c1. Plan: `.claude/plans/emulator-network-names.md`. | ✅ | M | Opus |

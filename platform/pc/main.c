@@ -105,6 +105,8 @@ int main(int argc, char **argv)
     drivers_init();
     screen_init();
     input_init();
+    rtc_init();
+    nvram_init();
     log_info("platform", "PC, %d MB, folder %s", MEMORY_MB, folder_path());
     disk_init(chosen.card);
 

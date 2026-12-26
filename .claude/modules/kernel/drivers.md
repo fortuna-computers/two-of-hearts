@@ -13,10 +13,12 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `kernel/devices/*.h` | Each type's two structs, calls and events |
 | `platform/pc/drivers.c` | The emulator's list of drivers |
 | `platform/pc/disk.c` | The emulator's SD card, an image file |
+| `platform/pc/rtc.c`, `nvram.c` | The emulator's clock and NVRAM, kept in its folder; `file_save` in `folder.c` writes their files |
 | `test/kernel/drivers.c` | Everything with fake drivers, in one start and one stop |
 | `test/kernel/drivers-empty.c`, `drivers-early-stop.c` | An empty list; stop before start |
 | `test/kernel/devices.c`, `devices-network.c`, `devices-other.c`, `devices.h` | The device types' headers, with a fake driver and module for each |
 | `test/pc/disk.c` | The emulator's SD card, taken out, swapped and damaged |
+| `test/pc/rtc.c`, `nvram.c` | The emulator's clock and NVRAM, with restarts and files changed by hand |
 | `test/pc/misuse.c` | What must end in a kernel crash |
 
 ## Decisions

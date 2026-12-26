@@ -10,6 +10,8 @@
 #include "devices/disk.h"
 #include "devices/keyboard.h"
 #include "devices/mouse.h"
+#include "devices/nvram.h"
+#include "devices/rtc.h"
 #include "devices/screen.h"
 
 /* As much as the Nano has, so that running out can be tested. */
@@ -26,6 +28,15 @@ void check_no_irq_lock(const char *call);
 void folder_open(const char *path);
 const char *folder_path(void);
 
+/* Replaces the file with this path whole: after true it survives a power cut, and before that
+ * the old one or the new one is there, never a mix. False: errno says why. Two calls for the
+ * same folder must not run at once. */
+bool file_save(const char *path, const void *from, size_t size);
+
+/* After true, the files created in this folder and removed from it survive a power cut. False:
+ * errno says why. */
+bool folder_sync(const char *path);
+
 /* Turns the processor's faults into kernel crashes. */
 void fault_init(void);
 
@@ -41,6 +52,8 @@ void threads_freeze(void);
 extern ScreenDriver screen_driver;
 extern KeyboardDriver keyboard_driver;
 extern MouseDriver mouse_driver;
+extern RtcDriver rtc_driver;
+extern NvramDriver nvram_driver;
 extern DiskDriver disk_driver; /* "sd" in the log */
 
 /* Before anything else of the screen. */
@@ -76,6 +89,15 @@ void input_release_all(void);
 
 /* The keyboard's lights that are on. */
 unsigned input_lights(void);
+
+/* ---- The clock and the NVRAM. Their _init comes before anything else of them ---- */
+
+void rtc_init(void);
+
+/* A fault: as a power cut with an empty battery. */
+void rtc_lose_time(void);
+
+void nvram_init(void);
 
 /* The file that is the SD card, or NULL for an empty slot. Before drivers_start. Ends the
  * program with a message if it can't be a card; a missing file is only an empty slot. */

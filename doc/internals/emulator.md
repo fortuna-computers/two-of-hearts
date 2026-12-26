@@ -2,8 +2,9 @@
 
 The kernel running on a Linux PC as an ordinary program. It is the same `kernel/` as on
 the board, over the PC's version of the [platform interface](platform.md), in
-`platform/pc/`. So far it has a [screen](#screen), a keyboard, a mouse and an
-[SD card](#sd-card), but nothing that uses them, and no other devices or programs.
+`platform/pc/`. So far it has a [screen](#screen), a keyboard, a mouse, a
+[clock and NVRAM](#clock-and-nvram) and an [SD card](#sd-card), but nothing that uses them,
+and no other devices or programs.
 
 ## Starting and stopping
 
@@ -25,9 +26,15 @@ The [log](kernel-log.md) goes to the terminal:
 0.000 drivers: keyboard: started (0 ms)
 0.000 drivers: mouse: added PC mouse
 0.000 drivers: mouse: started (0 ms)
+0.000 drivers: rtc: added PC clock
+0.000 drivers: rtc: started (0 ms)
+0.000 drivers: nvram: added PC NVRAM
+0.000 drivers: nvram: started (0 ms)
 0.000 drivers: sd: started (0 ms)
 0.000 kernel: started
-^C1.426 drivers: mouse: removed PC mouse
+^C1.426 drivers: nvram: removed PC NVRAM
+1.426 drivers: rtc: removed PC clock
+1.426 drivers: mouse: removed PC mouse
 1.426 drivers: keyboard: removed PC keyboard
 1.426 drivers: screen: removed PC screen
 1.426 kernel: stopped
@@ -58,6 +65,9 @@ another. It is created if missing, but not the folders above it.
 The file `lock` in it holds the process number of the emulator that is using it. A second
 emulator in the same folder is refused, so to run several, give each its own. The lock
 ends with the program, also after `kill -9`; the file stays, and does no harm.
+
+It also has what the computer keeps while it is off: `rtc` and `nvram/` (see
+[Clock and NVRAM](#clock-and-nvram)). Deleting the folder gives a new computer.
 
 ## Screen
 
@@ -125,6 +135,33 @@ truncate -s 64M card.img
 
 Never mount the image on the PC while the emulator uses it: both would write to it, and
 destroy the files on it.
+
+## Clock and NVRAM
+
+Both are always there, driven through `rtc.h` and `nvram.h` as any other (see
+[Drivers](drivers.md#rtch)). What they hold is in the emulator's folder, so it survives a
+restart, the end of the emulator and `kill -9`.
+
+**The clock** is the PC's plus a difference. Setting it changes the difference, never the
+PC's clock. The file `rtc` has the difference in microseconds, then `trusted` or `lost`:
+
+```
+-815961600000000 trusted
+```
+
+- Without the file, it shows the PC's time, trusted.
+- With a file it can't use, the clock has lost its time: it starts at 2000-01-01 00:00 UTC,
+  not trusted, and an error in the log says why. The file stays as it is until the time is
+  set.
+
+**The NVRAM** is the folder `nvram/`, with one file for each value, which may be read,
+changed or deleted by hand at any time.
+
+- The file has the value's name. Bytes that aren't letters, digits, `_` or `-` become `%`
+  and two hexadecimal digits: the value `wifi/home` is in `wifi%2Fhome`.
+- An empty file counts as no value.
+- It is full at 16 KB, where each value counts 32 bytes more than its size.
+- `.new` is a value being saved. One left behind by a power cut does no harm.
 
 ## Screenshots
 
