@@ -421,6 +421,8 @@ What he would like it to do (Andre, 2026-12-26; the details are being designed):
 
 The list of drivers and modules shows for each its state, how many errors and restarts it had since start, and the last error with its time, such as `sd: working, 40 errors, 40 restarts, last: no answer, 3 min ago` (DECISIONS "Drivers and modules count their errors"). The drivers' common part, already built, doesn't count them yet.
 
+The details of a driver or module come from the table of its values (DECISIONS "Each driver and module has a table of its values"): `show sound` prints them, `set sound.volume 40` changes one (the names of the commands are examples). To define: how a table describes a list, such as the open files or connections.
+
 How it reaches things (Claude's proposal, shown to Andre):
 
 | | Kernel alive | Kernel crashed |
