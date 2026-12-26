@@ -1,12 +1,15 @@
 #include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "log.h"
+#include "part.h"
 #include "program_internal.h"
 
 #define PROGRAM_STACK (64 * 1024)
 #define SLOW_STOP_US 10000000
+#define MOST_LISTED 1000
 
 static Lock programs_lock; /* covers the list, the next two and part of each program */
 static Program *programs;
@@ -202,6 +205,31 @@ void programs_resume(void)
         if (!program->ended)
             code_resume(program->thread);
     unlock(&programs_lock);
+}
+
+/* ---- Looking ---- */
+
+size_t programs_list(ProgramInfo *list, size_t size)
+{
+    size_t count = 0;
+
+    if (!atomic_load(&initialized))
+        return 0;
+    bool locked = !part_after_crash(); /* then whoever holds it may never run again */
+    if (locked)
+        lock(&programs_lock);
+    for (const Program *p = programs;
+         p && count < MOST_LISTED && mem_accessible(p, sizeof *p, false); p = p->next, count++) {
+        if (count >= size)
+            continue;
+        list[count] = (ProgramInfo){
+            .number = p->number, .thread = p->thread, .ending = atomic_load(&p->ending)
+        };
+        memcpy(list[count].name, p->name, sizeof list[count].name - 1);
+    }
+    if (locked)
+        unlock(&programs_lock);
+    return count;
 }
 
 /* ---- Stopping ---- */

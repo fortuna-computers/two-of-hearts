@@ -319,6 +319,7 @@ the text was cut.
 
 ```c fragment
 void parts_crashed(void);
+bool part_after_crash(void); /* it was called */
 ```
 
 For after a kernel crash, when a lock may never be released. From then on, the functions for

@@ -5,20 +5,24 @@
 #define ROUNDS 10000
 
 static Thread *main_thread;
-static atomic_int done;
+static atomic_int done, wakes_sent;
 
 /* The last thing a helper thread does. The main thread never ends, so waking it is safe. */
 static void finish(void)
 {
     atomic_fetch_add(&done, 1);
     thread_wake(main_thread);
+    atomic_fetch_add(&wakes_sent, 1);
 }
 
 static void wait_for(int count)
 {
     while (atomic_load(&done) < count)
         thread_sleep(FOREVER);
+    while (atomic_load(&wakes_sent) < count) /* or one could come during the next test */
+        thread_sleep(1);
     atomic_store(&done, 0);
+    atomic_store(&wakes_sent, 0);
     thread_sleep(0); /* drops a wake left over */
 }
 

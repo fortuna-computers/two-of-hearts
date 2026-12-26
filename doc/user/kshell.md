@@ -16,6 +16,11 @@ check                       shows only what looks wrong
 show [PART[.VALUE]]         shows the drivers and modules, or one
 set PART.VALUE TEXT...      changes a value of a driver or module
 do PART [ACTION] [WORD...]  runs an action of a driver or module
+ps [NUMBER]                 shows the programs, or one
+tasks                       shows the kernel's threads and the programs'
+heap                        shows how much memory is free
+ram ADDRESS [BYTES]         shows what is in the memory
+wram ADDRESS BYTE...        changes up to 16 bytes of the memory
 log                         shows the kernel's log
 restart                     restarts the computer
 exit                        leaves kshell, and the programs go on
@@ -43,6 +48,12 @@ there were too many to keep, the oldest are missing, and a line says how many.
 | `set sound.volume 40` | changes a value |
 | `do sound` | lists the actions of one |
 | `do sound restart` | runs an action |
+| `ps` | lists the [programs](#programs-and-threads) |
+| `ps 12` | shows one |
+| `tasks` | lists the [threads](#programs-and-threads) |
+| `heap` | shows how much [memory](#memory) is free |
+| `ram 480010a0 64` | shows what is in the memory |
+| `wram 480010a0 1 ff` | changes it |
 | `log` | shows the kernel's log, from its end |
 | `restart` | stops everything and starts the computer again |
 | `exit` | leaves kshell |
@@ -83,6 +94,48 @@ after 1,000.
 for. A change lasts until the driver or the computer restarts.
 
 `do` prints the action's answer, or `ok`.
+
+## Programs and threads
+
+`ps` has a line for each program: its number, its name, the processor time it has used, and
+the most it has ever used of its stack, in bytes. `ending` marks one that was stopped, or ended
+itself, but isn't gone yet. `ps 12` shows the same for one program.
+
+```
+number  name                                     time  stack used
+     1  hello                                 0.013 s  9984 of 262144
+```
+
+`tasks` has a line for each thread, the kernel's and the programs', those with the most
+processor time first. `%` is that time as a part of the time since the start.
+
+```
+name             priority          time       %  stack used
+kshell-work      high           0.021 s     0.1  7920 of 262144
+```
+
+A `-` is something that isn't known. Each of the two shows at most 64, and says how many more
+there are.
+
+## Memory
+
+`heap` shows the memory for programs and for most of the kernel's data: all of it, what is free,
+and the largest free piece.
+
+`ram ADDRESS` shows 256 bytes, or as many as are asked for, up to 65536. The address is
+hexadecimal, and the number of bytes decimal, or hexadecimal with `0x`:
+
+```
+kshell> ram 480010a0 20
+480010a0  54 77 6f 20 6f 66 20 48 65 61 72 74 73 00 00 00  Two of Hearts...
+480010b0  00 00 00 01                                      ....
+```
+
+Where nothing can be read, the line says so. On the board that includes the registers.
+
+`wram ADDRESS BYTE...` writes up to 16 bytes, in hexadecimal, and shows them before and after.
+If one of them can't be written, such as in code and constants, none is. **Nothing else is
+checked**: a wrong byte in the wrong place crashes the computer.
 
 ## What looks wrong
 

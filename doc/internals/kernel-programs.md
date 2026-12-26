@@ -26,6 +26,7 @@ So far programs exist only on the [emulator](emulator.md#programs).
 - [`program_start`](#program_start): starts a program.
 - [`program_stop`](#program_stop): stops one.
 - [`programs_pause`](#programs_pause): pauses all (with `programs_resume`).
+- [`programs_list`](#programs_list): describes them.
 - [`programs_stop`](#programs_stop): stops all, before the computer stops.
 
 ## programs_init
@@ -126,6 +127,45 @@ Pausing twice is the same as once. Only after `programs_init`, and never in a pr
 
 A paused program can be stopped. One that had already crashed, or called exit, still ends
 during the pause, and its event comes.
+
+## programs_list
+
+### Synopsis
+
+```c fragment
+typedef struct {
+    int number;
+    char name[32];
+    const Thread *thread;
+    bool ending;
+} ProgramInfo;
+
+size_t programs_list(ProgramInfo *list, size_t size);
+```
+
+### Description
+
+Describes the programs that haven't ended, the newest first:
+
+- `number`, `name`: as in [`program_start`](#program_start).
+- `thread`: only to find it in [`threads_list`](platform.md#threads_list), which has its
+  processor time and its stack.
+- `ending`: it was stopped, or ended itself, and its last call or its event isn't over yet.
+
+### Parameters
+
+- `list`, `size`: the entries to fill, and how many there are.
+
+### Return value
+
+How many programs there are, even if they don't all fit. It stops counting at 1,000.
+
+### Notes
+
+After [`parts_crashed`](parts.md#parts_crashed) it takes no lock. If the list is damaged, it
+ends there: the programs after the damage are missing.
+
+Before `programs_init` there are none.
 
 ## programs_stop
 

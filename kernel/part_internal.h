@@ -30,9 +30,6 @@ const char *part_row_problem(const Value *row);
 /* NULL if there is none. rows may be NULL. */
 const Value *part_find_row(const Value *rows, const char *name);
 
-/* parts_crashed was called. */
-bool part_after_crash(void);
-
 /* For who looks at the parts: takes the lock, unless it is NULL or the kernel has crashed. Says
  * whether it did, for part_unlock. */
 bool part_lock(Lock *l);

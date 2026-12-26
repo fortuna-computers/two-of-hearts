@@ -32,6 +32,17 @@ bool program_stop(int number);
 void programs_pause(void);
 void programs_resume(void);
 
+typedef struct {
+    int number;
+    char name[32];
+    const Thread *thread; /* to find it in threads_list */
+    bool ending;
+} ProgramInfo;
+
+/* Fills at most size entries, the newest programs first, and returns how many programs there are,
+ * at most 1,000. After parts_crashed it takes no lock, and ends where the list is damaged. */
+size_t programs_list(ProgramInfo *list, size_t size);
+
 /* Ends all and waits. From then on, none starts: CODE_REFUSED. */
 void programs_stop(void);
 

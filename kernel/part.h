@@ -138,4 +138,7 @@ size_t part_problems(Part *part, char *text, size_t size);
  * can be changed and only an action with after_crash runs. There is no way back. */
 void parts_crashed(void);
 
+/* It was called. */
+bool part_after_crash(void);
+
 #endif

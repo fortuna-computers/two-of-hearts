@@ -285,6 +285,7 @@ extern const KshellCommand *const kshell_commands[];
 extern const KshellCommand basic_commands[]; /* commands-basic.c */
 extern const KshellCommand parts_commands[]; /* commands-parts.c */
 extern const KshellCommand check_commands[]; /* check.c */
+extern const KshellCommand system_commands[]; /* commands-system.c */
 
 #define MAX_WORDS (LINE_BYTES / 2 + 1)
 

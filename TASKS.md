@@ -41,7 +41,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 4.2g Kshell: `ps`, `tasks`, `heap`, `ram`, `wram`. After 4.2d; `ps` is complete only after 7.8. Plan: `.claude/plans/kshell-system.md`. | ✅ | S | Opus |
 | 4.2h Kshell after a crash, and when a command is stuck. After 4.2e, 4.2f and 4.2g. Plan: `.claude/plans/kshell-crash.md`. | ✅ | M | Opus |
 | 4.2i Kshell on the Nano, over the cable: BOOT, and after a crash. After 4.2h. Plan: `.claude/plans/kshell-nano.md`. | ✅ | S | Opus |
 | 4.3 Kshell's commands on resources, `run`, `kill` and the text editor. After 4.2, 7.1, 7.4, 7.5, 7.7 and 7.8. | | | |
