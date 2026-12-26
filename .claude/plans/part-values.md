@@ -68,7 +68,7 @@ Free rows, for every part: `state`, `error`, `errors`, `restarts`, `last_error`,
 - `make test`, `make test-threads`, `make test-memory`.
 
 ## Documentation
-`doc/internals/parts.md`: writing a table, each type, limits, locks, lists, the functions. `drivers.md` "Writing a driver": a pointer to it.
+`doc/internals/parts.md`: writing a table, each type, limits, locks, lists, the functions. Also the rule that no table shows a secret, such as a Wi-Fi password or a Bluetooth key. `drivers.md` "Writing a driver": a pointer to it.
 
 ## Open
 - Checking that an address is readable before following it, after a crash, needs a new platform call: 4.2.
