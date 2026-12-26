@@ -60,3 +60,8 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 - **2026-12-25, The window's place goes to the restarted program in a copy of the environment (6.3b).** `setenv` isn't safe while other threads run.
 - **2026-12-25, `screen_snapshot` still allocates each time (6.3b).** Measured: about 7 ms of CPU per frame at the PC's low clock, 4 of them the snapshot; it fits 60 frames a second. Giving SDL its own pixel format didn't lower the total.
 - **2026-12-25, `window.sh` stays in `make test-threads` (6.3b).** A suppression leaves out the false report about libdbus's own locks.
+- **2026-12-26, SIGURG stops a program on the PC (6.2a).** SIGUSR1 asks for a screenshot and is blocked in every thread, and SIGUSR2 freezes them after a crash. `gdb` lets SIGURG pass without stopping.
+- **2026-12-26, A program that crashed before its stop arrived ends as crashed (6.2a).** So the reason isn't lost. One that was just returning ends as stopped.
+- **2026-12-26, SIGTRAP is a fault too (6.2a).** GCC's `__builtin_trap` gives it on ARM, and it would end the emulator.
+- **2026-12-26, `code_owns_memory` refuses writing to what the loader makes read-only, such as tables of pointers (6.2a).** The kernel would crash writing there.
+- **2026-12-26, The signal that freezes the threads uses the fault stack and blocks SIGURG (6.2a).** The program may have used all of its stack, and a late stop would take the thread out of the freeze.
