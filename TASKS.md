@@ -39,6 +39,12 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 ### 4. Kshell and kshell terminal
 
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 4.1 Drivers and modules: the table of values and actions, with what is normal for a value, and the counts of errors and restarts in the common part. Design: `design.md` "Kshell". | | | |
+| 4.2 Kshell itself, with everything that also works after a crash: screen and cable, typing, `check`, `log`, `show`, `set`, `do`, `ps`, `tasks`, `heap`, `ram`. Settles its two points in OPEN_QUESTIONS. After 4.1; `ps` is complete only after 7.8. | | | |
+| 4.3 Kshell's commands on resources, `run`, `kill` and the text editor. After 4.2, 7.1, 7.4, 7.5, 7.7 and 7.8. | | | |
+
 ### 5. Kernel drivers (ESP32-P4) and interfaces
 
 | Task | Planned | Effort | Model |

@@ -407,7 +407,7 @@ What it is for (Andre, 2026-12-26):
 1. To look into the kernel and the hardware.
 2. To find out when something is going wrong, and why.
 
-What he would like it to do (Andre, 2026-12-26; the details are being designed):
+What he would like it to do (Andre, 2026-12-26):
 1. List the kernel's drivers and modules.
 2. Show their current state.
 3. Change that state.
@@ -421,19 +421,60 @@ What he would like it to do (Andre, 2026-12-26; the details are being designed):
 
 The list of drivers and modules shows for each its state, how many errors and restarts it had since start, and the last error with its time, such as `sd: working, 40 errors, 40 restarts, last: no answer, 3 min ago` (DECISIONS "Drivers and modules count their errors"). The drivers' common part, already built, doesn't count them yet.
 
-The details of a driver or module come from the table of its values (DECISIONS "Each driver and module has a table of its values"): `show sound` prints them, `set sound.volume 40` changes one. To define: how a table describes a list, such as the open files or connections.
+The details of a driver or module come from the table of its values (DECISIONS "Each driver and module has a table of its values"): `show sound` prints them, `set sound.volume 40` changes one. A row can be a list, such as the open files or connections: kshell follows it item by item.
 
-The same table lists the actions of the driver or module (DECISIONS "Drivers and modules offer named actions to kshell"): `do sd restart`, `do sound tone 440 500`. To define: which actions still work after a crash, since they run the module's code.
+The same table lists the actions of the driver or module (DECISIONS "Drivers and modules offer named actions to kshell"): `do sd restart`, `do sound tone 440 500`. After a crash only the actions marked as safe in the table work, since they run the module's code; none are at first.
 
 `check` prints only what looks wrong, and runs by itself when kshell opens. A row of a table can say what is normal for its value, such as "free memory: at least 1 MB" (DECISIONS "Kshell points at what looks wrong: `check`").
 
-`ps` lists the processes, and `ps 12` shows one in detail (DECISIONS "Kshell shows what a process is doing, not only its numbers"), with lines such as `thread 2: waiting 40 s for the lock of /share/list, held by process 15`. Claude's proposal, not agreed yet: also the address in the code where each thread is. A separate command shows what is in memory at any address, as `ram` did on Ace.
+`ps` lists the processes, and `ps 12` shows one in detail (DECISIONS "Kshell shows what a process is doing, not only its numbers"), with lines such as `thread 2: waiting 40 s for the lock of /share/list, held by process 15`. It also shows the address in the code where each thread is.
 
 Each command on a resource takes a path, and opens and closes it by itself: `read /sd/notes.txt`, `write /proc/12/signals stop` (DECISIONS "Kshell's commands on resources open and close by themselves").
 
-A crude full-screen text editor, `edit`, serves files and databases; a database appears as JSON, and a save with an error in it is refused, says the line, and stays in the editor. `set /settings/sound volume 40` changes one key of a database (DECISIONS "Kshell has one text editor, and `set` for a single value"). Another command deletes one key (Andre, 2026-12-26); Claude's proposal for its name, not agreed yet: `unset /settings/sound volume`.
+A crude full-screen text editor, `edit`, serves files and databases; a database appears as JSON, and a save with an error in it is refused, says the line, and stays in the editor. `set /settings/sound volume 40` changes one key of a database (DECISIONS "Kshell has one text editor, and `set` for a single value"). `unset /settings/sound volume` deletes one key.
 
-The programs are paused, but `run 2000` lets them go for 2000 milliseconds, and `run` until a key is pressed (DECISIONS "Kshell can let the programs run for a while"). To define: a program that draws straight to the screen, such as a full-screen game, would draw over kshell meanwhile.
+The programs are paused, but `run 2000` lets them go for 2000 milliseconds, and `run` until a key is pressed (DECISIONS "Kshell can let the programs run for a while"). A program that draws straight to the screen, such as a full-screen game, stays paused, and kshell says so.
+
+The commands (DECISIONS "Kshell's list of commands and small choices", "Kshell uses the Unix names where Unix has the same thing"):
+
+| Command | What it does | After a crash |
+|---|---|:-:|
+| `check` | shows only what looks wrong; also runs when kshell opens | yes |
+| `log` | shows the kernel's log | yes |
+| `show` | lists the drivers and modules, with state, errors and restarts | yes |
+| `show sound` | shows the values of one | yes |
+| `set sound.volume 40` | changes one of its values | only plain values |
+| `do sound tone 440 500` | runs one of its actions | only those marked safe |
+| `ps` | lists the processes | yes |
+| `ps 12` | shows one: memory, threads, what it waits for, what it has open | yes |
+| `kill 12` | ends a process, the same as `rm /proc/12` | no |
+| `run 2000`, `run` | lets the programs go for 2000 ms, or until a key is pressed | no |
+| `tasks` | lists the system's tasks: processor time, stack | yes |
+| `heap` | shows memory: total, free, largest free piece | yes |
+| `ram ADDRESS` | shows what is in memory | yes |
+| `wram ADDRESS BYTES` | changes what is in memory | yes |
+| `ls`, `cd` | lists a folder, moves to another | no |
+| `cp`, `mv`, `rm`, `mkdir` | copies, moves, removes, makes a folder | no |
+| `read PATH` | prints a file or what arrives in a stream | no |
+| `write PATH TEXT` | writes to a file or stream | no |
+| `edit PATH` | opens the text editor, for files and databases | no |
+| `set PATH KEY VALUE` | changes one key of a database | no |
+| `unset PATH KEY` | deletes one key of a database | no |
+| `date` | shows or sets the date and time | no |
+| `restart` | restarts the computer | yes |
+| `help` | lists the commands, or explains one | yes |
+| `exit` | leaves kshell, and the programs go on | no |
+
+Small choices:
+- `set sound.volume 40` changes only the running value, until a restart. To keep a change: `set /settings/sound volume 40`.
+- Kshell checks each address of a list and stops at a limit, so that a list damaged by a crash can't trap it. `ram` and `wram` check every address too.
+- `check`: "recent" errors are from the last 10 minutes, and waiting "too long" for a lock is over 5 seconds.
+- `read` on a stream prints what arrives until the stream ends or a key is pressed. It takes the messages, so the program won't get them.
+- `write` adds to the end of a file, and creates it if it doesn't exist.
+- `cp` and `mv` ask before replacing something; `rm` refuses a folder that isn't empty; `unset` of a key that doesn't exist or is read-only says so and changes nothing.
+- A command that can't work after a crash says so.
+- Typing: history with the arrows; Tab completes commands, paths, modules and values.
+- Long output stops at each full screen; a key continues, Ctrl-C ends it.
 
 How it reaches things (Claude's proposal, shown to Andre):
 
@@ -449,7 +490,6 @@ How it reaches things (Claude's proposal, shown to Andre):
 - If a call runs out of time (the kernel is stuck but didn't crash), kshell offers to switch to the crashed way.
 - **Display**: kshell draws on the system's framebuffer, whatever is on it. Opened normally, it changes to the GUI's mode if needed; on closing, the kernel changes back and has everything redrawn. After a crash it just takes the framebuffer (DECISIONS "One framebuffer, shared with kshell"). It has its own font and palette, so it depends on nothing else (Claude's proposal). Its text drawing also serves the crash message and the start of the system.
 - To test: that the display survives a kernel crash. The palette is looked up by the CPU in the video's interrupt, so that interrupt has to keep running, or the video be started again.
-- To define: the full list of commands. Their style is settled (DECISIONS "Kshell uses the Unix names where Unix has the same thing").
 
 ### Log
 
@@ -482,7 +522,7 @@ Not in the list: the drivers' common part, the platform interface, the log and c
 
 Open:
 - `windows`: whether it also chooses who gets the input, or only delivers it to the window the WM chose; who draws the mouse pointer; how programs reach the keyboard and screen when no window is involved (full-screen games, no WM running).
-- The PC link opens resources but isn't a program: how `process` counts what it has open.
+- The PC link and kshell open resources but aren't programs: how `process` counts what they have open.
 
 ### The resource path resolver
 
@@ -514,7 +554,7 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Desi
 - **Capitals** are ignored by each. On Linux the PC folder has to search for the name; if it holds both `A.txt` and `a.txt`, only one can be reached, and the log says so.
 - **The small choices**: DECISIONS "The file systems' small choices".
 
-Open, for the settings module: `/settings/mounts` isn't like the other settings. It isn't saved, the kernel changes it when a card comes or goes, and a change by a program must reach fs, which may refuse it (a file is open).
+Open, for the settings module: whether removing a key from a database in `/settings` brings back its default from `/rom` (kshell's `unset` expects it). Also, `/settings/mounts` isn't like the other settings. It isn't saved, the kernel changes it when a card comes or goes, and a change by a program must reach fs, which may refuse it (a file is open).
 
 ### Devices
 
