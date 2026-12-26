@@ -153,10 +153,10 @@ the Nano's hardware              emulated hardware, on Linux and SDL3
 The smaller choices (DECISIONS "The emulator's defaults"):
 1. `/rom`: the board's built-in files, with the programs compiled for the PC.
 2. Settings kept in flash: a file on the PC.
-3. Sound: the PC's speakers; without the window, played to nowhere at the right pace.
+3. Sound: the PC's speakers; without the window, played to nowhere at the right pace. It can also go to a WAV file (`modules/kernel/drivers.md` "The emulator's other devices (6.6)", also for 4 to 6).
 4. Network: the PC's own connection; `/net/wifi` shows an invented network. Linux reserves the ports below 1024, so the emulator adds 8000 to them (80 becomes 8080) and says so in the log. The number is an option at start, so that two emulators can serve the same port.
-5. Bluetooth: invented devices; the window's keyboard and mouse count as connected.
-6. Clock: starts from the PC's; setting it never changes the PC's.
+5. Bluetooth: invented devices. The window's keyboard and mouse are apart from it.
+6. Clock: the PC's plus a difference that is kept; setting it never changes the PC's.
 7. Memory: the same total as on the board, so running out can be tested.
 8. Screen: 960x540, with 800x600 and 848x480 as options; the window can be resized.
 9. Terminal: where the emulator was started shows the log, as the cable does; the PC link uses the socket.

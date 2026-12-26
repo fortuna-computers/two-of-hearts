@@ -46,3 +46,13 @@ What all drivers share, and the interface of each device type. What it does: `do
   - Writes go to the file at once, and a flush waits for Linux's disk. So `kill -9` loses nothing; losing unflushed writes, as a real power cut may, is 6.7's.
   - The serial number is the file's inode, so a copy is another card.
   - No crash calls until the task that saves the log on a crash.
+- **2026-12-25, The emulator's other devices (6.6).** (Andre, Claude's picks.)
+  - Two network interfaces: `ethernet`, a cable that is always in, and `wifi`, connected only while an invented network is joined (Andre). Both lead to the PC's connection. Why: the network works before any Wi-Fi module exists, and what programs do without a connection can still be tried. Rejected: Wi-Fi only; a network that ignores the Wi-Fi.
+  - With neither connected, open connections break at once and new ones are "unreachable"; `127.0.0.1` still works.
+  - Servers can be reached from the PC's network, as the board's. Ports below 1024 get 8000 added, `--port-offset` changes it; a connection to `127.x.x.x` gets it too, so that a program finds a server of the same emulator. Other addresses never change.
+  - The interfaces show the PC's addresses. A fixed address is only remembered and shown.
+  - The RTC is the PC's time plus a difference, kept in the emulator's folder. Why: a battery would keep it. Replaces "starts from the PC's" of "The emulator's defaults", which would forget it.
+  - NVRAM: a folder with one file per value. Why: they can be read and deleted by hand. Its total size has a limit, so that "full" can be tested.
+  - Sound has the Nano's format, and plays only with the window, always at the same pace. `--sound-file` writes it to a WAV file. Why: Claude and the tests can check it without hearing it. A PC without sound is a log line.
+  - Invented Wi-Fi networks, one for each result of joining. Invented Bluetooth keyboard, mouse and a peer that refuses; the keyboard "types" the number by itself. Paired, they are a second keyboard and mouse that only tests move. The window's own aren't Bluetooth (replaces "count as connected" of "The emulator's defaults").
+  - Faults are C functions in `pc.h`, for the tests now and `/dev/emulator` later (6.7).
