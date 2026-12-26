@@ -455,7 +455,7 @@ The commands (DECISIONS "Kshell's list of commands and small choices", "Kshell u
 | `wram ADDRESS BYTES` | changes what is in memory | yes |
 | `ls`, `cd` | lists a folder, moves to another | no |
 | `cp`, `mv`, `rm`, `mkdir` | copies, moves, removes, makes a folder | no |
-| `read PATH` | prints a file or what arrives in a stream | no |
+| `read PATH` | prints a file, or what is waiting in a stream | no |
 | `write PATH TEXT` | writes to a file or stream | no |
 | `edit PATH` | opens the text editor, for files and databases | no |
 | `set PATH KEY VALUE` | changes one key of a database | no |
@@ -469,7 +469,7 @@ Small choices:
 - `set sound.volume 40` changes only the running value, until a restart. To keep a change: `set /settings/sound volume 40`.
 - Kshell checks each address of a list and stops at a limit, so that a list damaged by a crash can't trap it. `ram` and `wram` check every address too.
 - `check`: "recent" errors are from the last 10 minutes, and waiting "too long" for a lock is over 5 seconds.
-- `read` on a stream prints what arrives until the stream ends or a key is pressed. It takes the messages, so the program won't get them.
+- `read` on a stream prints what is already in it and returns at once (DECISIONS "Kshell doesn't show a stream live"). It takes the messages, so the program won't get them.
 - `write` adds to the end of a file, and creates it if it doesn't exist.
 - `cp` and `mv` ask before replacing something; `rm` refuses a folder that isn't empty; `unset` of a key that doesn't exist or is read-only says so and changes nothing.
 - A command that can't work after a crash says so.
