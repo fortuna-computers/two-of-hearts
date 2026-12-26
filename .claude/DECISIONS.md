@@ -329,3 +329,12 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
   - The files and functions of the driver `bt` have its name too (`bt.c`, `bt_init`), since the module will want `bluetooth.c` and `bluetooth_init` in the same kernel (5.11).
   - The device types and their headers (`DEVICE_DISK`, `disk.h`, `DEVICE_BLUETOOTH`) keep their names.
   - Rejected: a prefix for drivers (`driver.sound`); one name for both, with two tables; drivers named after their hardware (`speaker`, `tcpip`, `ble`), Claude's pick.
+- **2026-12-26, Parts: one table for kshell and for programs (4.1).** (Andre.) Every driver and module fills in one struct, `Part`: name, lock, values, actions. It is the only standard way to look into the kernel, with two users: kshell reads the tables directly, also after a crash; later a module shows them to programs as resources in `/kernel` (7.18), for example for a program in the GUI (Andre's idea). Why: a new driver or module then appears in both without changing either. "Part" is the log's word for who is talking. The cost: any program can restart a driver, as there are no permissions; and the names in `/kernel` may change between versions, so ordinary programs use `/dev`, `/net` and `/settings`. Rejected: new kernel calls for it (Claude: everything else is a resource); kshell going through `/kernel` (it must work when the resources don't).
+  - An error is counted only when it is a fault of the part itself: no answer, stopped by itself, a failed start, a damaged disk. Why: `check` would warn about a wrong Wi-Fi password. Rejected: every error a call returns; every error line of the log.
+  - Restarts count for every driver restarted, the error only for the one at fault. Counts last until the computer restarts.
+  - A value is read-only unless its row has `change` (a function) or `writable` (a plain write, which also works after a crash). `check` warns outside `normal_min` and `normal_max`.
+  - The arguments of an action have a type and limits, as values, and are checked before it runs. It returns an `Error` and an optional line of text.
+  - `change` and the actions run without the part's lock, since they call the normal functions, and must be safe while programs run: kshell pauses them, `/kernel` doesn't.
+  - Lists are linked lists, read-only, up to 1,000 items: a damaged one can't trap the reader.
+  - Every part gets its state and counts for free, and every driver also its devices and `restart`.
+  - Equal names, or registering a module after the drivers started, crash the kernel.

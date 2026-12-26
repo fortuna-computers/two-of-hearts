@@ -41,8 +41,10 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 4.1 Drivers and modules: the table of values and actions, with what is normal for a value, and the counts of errors and restarts in the common part. Design: `design.md` "Kshell". | | | |
-| 4.2 Kshell itself, with everything that also works after a crash: screen and cable, typing, `check`, `log`, `show`, `set`, `do`, `ps`, `tasks`, `heap`, `ram`. Settles its two points in OPEN_QUESTIONS. After 4.1; `ps` is complete only after 7.8. | | | |
+| 4.1a Parts: every driver and module in one list, with its status and its counts of errors and restarts. Plan: `.claude/plans/parts.md`. | ✅ | M | Opus |
+| 4.1b The values of a part: reading, changing, lists, and what looks wrong. After 4.1a. Plan: `.claude/plans/part-values.md`. | ✅ | M | Opus |
+| 4.1c The actions of a part, and the first real tables (the emulator's `sound`, `sd`, `network`). After 4.1b. Plan: `.claude/plans/part-actions.md`. | ✅ | M | Opus |
+| 4.2 Kshell itself, with everything that also works after a crash: screen and cable, typing, `check`, `log`, `show`, `set`, `do`, `ps`, `tasks`, `heap`, `ram`. Settles its two points in OPEN_QUESTIONS. After 4.1c; `ps` is complete only after 7.8. | | | |
 | 4.3 Kshell's commands on resources, `run`, `kill` and the text editor. After 4.2, 7.1, 7.4, 7.5, 7.7 and 7.8. | | | |
 
 ### 5. Kernel drivers (ESP32-P4) and interfaces
@@ -90,6 +92,7 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.14 `audio`: `/dev/audio`, mixer, synthesizer, beep. After 7.8 and 7.10. | | | Opus |
 | 7.15 `net`: `/net`, connections, names, Wi-Fi. After 6.6c2, 6.6d1, 7.8 and 7.10. | | | Opus |
 | 7.16 `bluetooth`: `/dev/bluetooth`, searching and pairing. After 6.6d2, 7.10 and 7.12. | | | Opus |
+| 7.18 The module for `/kernel`: the values and actions of every driver and module as resources, so that programs, such as one in the GUI, can read and change them. DECISIONS "Parts: one table for kshell and for programs (4.1)". After 4.1c, 7.5 and 7.8. | | | Opus |
 
 ### 8. POSIX layer
 

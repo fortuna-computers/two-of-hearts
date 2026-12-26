@@ -419,7 +419,7 @@ What he would like it to do (Andre, 2026-12-26):
 9. Show memory, the heaps, the tasks and the processes, as Ace's kshell did.
 10. Look into one process, such as at its memory.
 
-The list of drivers and modules shows for each its state, how many errors and restarts it had since start, and the last error with its time, such as `sd: working, 40 errors, 40 restarts, last: no answer, 3 min ago` (DECISIONS "Drivers and modules count their errors"). The drivers' common part, already built, doesn't count them yet.
+The list of drivers and modules shows for each its state, how many errors and restarts it had since start, and the last error with its time, such as `sd: working, 40 errors, 40 restarts, last: no answer, 3 min ago` (DECISIONS "Drivers and modules count their errors"). Built by 4.1a.
 
 The details of a driver or module come from the table of its values (DECISIONS "Each driver and module has a table of its values"): `show sound` prints them, `set sound.volume 40` changes one. A row can be a list, such as the open files or connections: kshell follows it item by item.
 
@@ -518,12 +518,14 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `net` | `/net`: connections, names, Wi-Fi |
 | `bluetooth` | `/dev/bluetooth`: searching and pairing |
 | `storage` | `/dev/storage/sd`: the raw card and its details |
+| (no name yet) | `/kernel`: the values and actions of every driver and module, for programs (7.18) |
 | `system` | The small ones: `/dev/clock`, `power`, `random`, `null`, `log` |
 
 Not in the list: the drivers' common part, the platform interface, the log and crash code (below the modules); kshell and the PC link (beside them).
 
 Open:
 - `windows`: whether it also chooses who gets the input, or only delivers it to the window the WM chose; who draws the mouse pointer; how programs reach the keyboard and screen when no window is involved (full-screen games, no WM running).
+- `/kernel` (Claude's proposal, Andre liked it, 2026-12-26): a folder for each driver and module, `/kernel/sound/values` (a database) and `/kernel/sound/actions` (a stream: writing `restart` runs it). To define in its design: the module's name, how an action answers, how a program learns the limits and the help texts, lists in a database.
 - The PC link and kshell open resources but aren't programs: how `process` counts what they have open.
 
 ### The resource path resolver
