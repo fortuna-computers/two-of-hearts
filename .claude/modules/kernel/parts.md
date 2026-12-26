@@ -15,3 +15,7 @@ Every driver and kernel module as a `Part`, in one list. What it does: `doc/inte
 | `test/pc/misuse.c` | Equal or missing names, registering too late, `part_set_failed` on a driver |
 
 ## Decisions
+
+- **2026-12-26, What counts as one error, as built (4.1a).**
+  - A request that takes several restarts to recover counts one error, at its first step. Why: it is one fault. A driver that stops by itself again counts again, since that is a new event.
+  - `part_set_failed` counts nothing; a module calls `part_count_error` for that. Why: each function does one thing, and a module may fail because of a driver below, which has counted it already.
