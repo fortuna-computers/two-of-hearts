@@ -72,7 +72,7 @@ Functions (29): `lockf` `mkfifo` `mkfifoat` `mknod` `mknodat` `mq_close` `mq_get
 
 In POSIX a removed file goes on existing for those who have it open. Not defined for `db_remove`. `rmdir` must refuse a folder that isn't empty.
 
-Decided: the name disappears at once and the contents when the last user closes it; on FAT the kernel delays the real removal. To define: `db_remove` on a folder that isn't empty (Claude's proposal: it refuses, except for a process), and `rename` over a file that is open.
+Decided: the name disappears at once and the contents when the last user closes it; on FAT the kernel delays the real removal. A folder with something in it can't be removed, and a rename replaces the old file even if it is open (DECISIONS "The file systems' small choices").
 
 Functions (8): `remove` `rename` `renameat` `rmdir` `shm_unlink` `tmpfile` `unlink` `unlinkat`
 

@@ -447,12 +447,14 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Bein
 - **Formatting and repairing**: the programs `format` and `repair` (DECISIONS "Formatting and repairing a card are ordinary programs, `format` and `repair`").
 - **What it can do** (DECISIONS "What fs can do"), and `ramdisk`, the FAT code and the PC folder too:
   - Files: open, close, read or write at a position, write at the end, change the size, save to the card now.
-  - Names: create a file, folder or link; remove; rename or move within the card; list a folder; see the details (type, size, date, executable, where a link points); change the date or the executable mark.
+  - Names: create a file, folder or link; remove; rename or move within the card; list a folder; see the details (type, size, date, executable, read-only, where a link points); change the date and the executable and read-only marks.
   - The card: name, format, size, free space, read-only. fs also says when a card appears or goes away.
 - **What fs does above the FAT code and the PC folder**, once for both: saving after a second, exact dates, refused characters, removing an open file, two programs with one file, trying again after a driver restart.
-- **Capitals** are ignored by each. On Linux the PC folder has to search for the name; if it holds both `A.txt` and `a.txt`, only one can be reached, and the log says so (Claude's proposal, not agreed yet).
+- **Capitals** are ignored by each. On Linux the PC folder has to search for the name; if it holds both `A.txt` and `a.txt`, only one can be reached, and the log says so.
 
-Open: the small choices, shown to Andre in one sheet on 2026-12-26 (GPT, whether `/rom` belongs to fs, limits, errors when the card is full or pulled out during a write, how a removed open file is hidden).
+- **The small choices**: DECISIONS "The file systems' small choices".
+
+Open, for the settings module: `/settings/mounts` isn't like the other settings. It isn't saved, the kernel changes it when a card comes or goes, and a change by a program must reach fs, which may refuse it (a file is open).
 
 ### Devices
 

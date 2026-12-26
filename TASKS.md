@@ -60,7 +60,7 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 6.2a Programs on the PC: the platform calls that load a program, run it, stop it even when stuck, and catch its crash; test programs. After 6.1b. Plan: `.claude/plans/programs-platform.md`. | ✅ | M | Opus |
 | 6.2b The list of programs and the numbered kernel calls (exit, sleep, log), every number documented; `make run PROGRAM=hello`. After 6.2a, better after 5.2a. Plan: `.claude/plans/programs-kernel.md`. | ✅ | M | Opus |
 | 6.2c The build with memory checks, `make test-memory`. After 6.2b. Plan: `.claude/plans/programs-checks.md`. | ✅ | S | Opus |
-| 6.5 SD card as a PC folder. After 6.4 and the file system module (section 7, not designed yet), whose FAT code it replaces. | | | |
+| 6.5 SD card as a PC folder. After 7.1, whose FAT code it replaces. | | | |
 | 6.6c1 Network: TCP and UDP through the PC. After 5.2c. Plan: `.claude/plans/emulator-network.md`. | ✅ | L | Opus |
 | 6.6c2 Network: names, ping, interfaces and the cable. After 6.6c1. Plan: `.claude/plans/emulator-network-names.md`. | ✅ | M | Opus |
 | 6.6d1 Invented Wi-Fi. After 6.6c2. Plan: `.claude/plans/emulator-wifi.md`. | ✅ | M | Opus |
@@ -71,6 +71,15 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 ### 7. Kernel modules
 
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 7.1 fs, the files of the SD card: FatFs, mounting, and the rules for all files. After 6.4. Design: `design.md` "File systems". | | | Opus |
+| 7.2 `ramdisk`, the files of `/tmp`, with the same calls and tests as 7.1. | | | |
+| 7.3 `rom`, the read-only files of `/rom`: how they are built into the system and read. | | | |
+| 7.4 Design the resource path resolver, and who does the work common to all resources (what is open, locks, waiting, copies). | | | Opus |
+| 7.5 Design the module `database`: JSON and TOML. | | | Opus |
+| 7.6 Design the module `ipc`. After 7.4. | | | Opus |
+
 ### 8. POSIX layer
 
 ### 9. C compiler and SDK
@@ -78,6 +87,11 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 ### 10. Program libraries
 
 ### 11. Shell and terminal applications
+
+| Task | Planned | Effort | Model |
+|---|:-:|---|---|
+| 11.1 `format`: prepares a card as FAT32 or exFAT, through `/dev/sd`. After 7.1 and 7.4. | | | |
+| 11.2 `repair`: checks a FAT card and frees lost space, through `/dev/sd`. exFAT later. After 7.1 and 7.4. | | | |
 
 ### 12. Window manager
 
