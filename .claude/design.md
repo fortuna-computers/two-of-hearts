@@ -525,8 +525,20 @@ Not in the list: the drivers' common part, the platform interface, the log and c
 
 Open:
 - `windows`: whether it also chooses who gets the input, or only delivers it to the window the WM chose; who draws the mouse pointer; how programs reach the keyboard and screen when no window is involved (full-screen games, no WM running).
-- `introspection` (DECISIONS "The module `introspection`: kernel calls for debugging, not `/kernel`"): its functions. Claude's proposal, not agreed yet: list the parts; list a part's values, each with its limits, help and whether it looks wrong; read an item of a list; change a value, given as text; list the actions; run one, which returns an error and a line of text.
 - The PC link and kshell open resources but aren't programs: how `process` counts what they have open.
+
+### The module `introspection`
+
+Kernel calls with which one program in the GUI looks into the drivers and modules, for debugging and testing (DECISIONS "The module `introspection`: kernel calls for debugging, not `/kernel`"; task 7.18). It is a thin layer over the functions of the parts (DECISIONS "Parts: one table for kshell and for programs (4.1)"), which kshell calls directly. Agreed on 2026-12-26; the names are for its plan.
+
+- **The functions**: list the parts, with state and counts; list a part's values; read one item of a list, all its rows at once; change a value; list a part's actions; run one.
+- **Values are text** in both directions ("40", "yes", "3 min ago"). Each comes with its type, its limits, its help and whether it looks wrong, so that the program can draw a slider or a checkbox.
+- **Running an action** waits until it ends, and returns an error and an optional line of text.
+- **Changes aren't announced**: the program asks again when it wants, for example once a second.
+- **A list can change between two reads**: each item is whole, but one may be missed or appear twice.
+- **Version**: the program says which version of the structs it was compiled with, and the kernel refuses another one with a clear error.
+- **Its own header**, included on purpose. The header and the documentation say that it is for introspection and debugging, not for regular use; nothing enforces it.
+- **Only the tables of the parts**: processes are in `/proc` and the log in `/dev/log`.
 
 ### The resource path resolver
 

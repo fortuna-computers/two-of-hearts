@@ -35,6 +35,8 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-26: the emulator has invented Bluetooth, whose paired keyboard and mouse are a second device of their drivers (6.6d2; `doc/internals/emulator.md` "Bluetooth").
 
+- 2026-12-26: `introspection` (7.18) is designed: kernel calls for one debugging program in the GUI, in place of `/kernel` (`design.md` "The module `introspection`"). It can be planned once 4.1c is developed.
+
 ## Next
 - **Kshell:** develop 4.1a, 4.1b and 4.1c (planned), in this order. The kernel modules built from here on each need such a table, so they are best done before them.
 - **Files (2026-12-26):** 7.1 (fs) can be planned now, since 6.4 is done: Andre approves its header there. Programs can use files only after the resolver (7.4) and `process` (7.8) are designed and built. **Next to design: the resolver (7.4)**, starting with how it knows which module owns a path (`design.md`).
