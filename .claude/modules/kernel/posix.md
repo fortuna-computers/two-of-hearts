@@ -149,7 +149,7 @@ Functions (26): `chmod` `fchmod` `fchmodat` `getrlimit` `mmap` `mprotect` `munma
 
 ## Differences that remain in the functions that work
 
-- FAT (all in DECISIONS): capitals are ignored in names; the characters `: * ? " < > |` and `\` are an error; dates are in steps of 2 seconds, except for the last 512 files changed; files up to 4 GB. `/tmp` has none of these.
+- FAT (all in DECISIONS): capitals are ignored in names; the characters `: * ? " < > |` and `\` are an error; dates are in steps of 2 seconds, except for the last 512 files changed; files up to 4 GB (not on exFAT cards). `/tmp` has none of these.
 - One user: every question about users gives the same answer, and changing to another user is an error.
 - Between `vfork` and `exec`, `getpid` in the child may give the parent's number.
 
