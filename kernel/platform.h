@@ -39,6 +39,45 @@ void irq_lock_init(IrqLock *l);
 void irq_lock(IrqLock *l);
 void irq_unlock(IrqLock *l);
 
+/* ---- Programs ---- */
+
+/* A program in memory. */
+typedef struct Code Code;
+typedef enum { CODE_OK, CODE_NOT_A_PROGRAM, CODE_OTHER_PLATFORM, CODE_NO_MEMORY } CodeStatus;
+
+/* The gate: a program's only way into the kernel. */
+typedef long Gate(long number, long a, long b, long c, long d, long e, long f);
+
+/* The kernel's side of it. context is what code_run received. */
+typedef long GateHandler(void *context, long number, const long args[6]);
+
+typedef enum { CODE_FINISHED, CODE_CRASHED, CODE_STOPPED } CodeEndReason;
+typedef struct {
+    CodeEndReason reason;
+    int result;      /* CODE_FINISHED: what the program returned */
+    char what[48];   /* CODE_CRASHED: "write to 0x8" */
+    char where[128]; /* CODE_CRASHED: "crash, hello.c:5" */
+} CodeEnd;
+
+/* file is the whole program file, and may be freed afterwards. */
+CodeStatus code_load(const char *name, const void *file, size_t size, Code **code);
+
+/* Only when no thread is running it. */
+void code_unload(Code *code);
+
+/* Runs the program in this thread, which thread_create made. Returns when it is over. */
+void code_run(Code *code, GateHandler *handler, void *context, CodeEnd *end);
+
+/* Ends the code_run that t is in, or its next one, with CODE_STOPPED. A call to the kernel is
+ * woken, and ends first. t must not have ended; it may be this thread. */
+void code_stop(Thread *t);
+
+/* Only inside code_run: are all these bytes in the program's variables, code (not for writing)
+ * or this thread's stack? True for size 0. */
+bool code_owns_memory(const void *p, size_t size, bool write);
+
+/* ---- Others ---- */
+
 /* Since the start; never goes back. */
 uint64_t time_now_us(void);
 

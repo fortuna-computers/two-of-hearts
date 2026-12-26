@@ -2,7 +2,10 @@
 #ifndef PC_H
 #define PC_H
 
+#include <pthread.h>
+#include <setjmp.h>
 #include <signal.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -14,6 +17,7 @@
 #include "devices/rtc.h"
 #include "devices/screen.h"
 #include "devices/sound.h"
+#include "platform.h"
 
 /* As much as the Nano has, so that running out can be tested. */
 #define MEMORY_MB 32
@@ -38,12 +42,63 @@ bool file_save(const char *path, const void *from, size_t size);
  * errno says why. */
 bool folder_sync(const char *path);
 
-/* Turns the processor's faults into kernel crashes. */
+/* Counts memory that doesn't come from mem_alloc towards the limit. False if it doesn't fit. */
+bool memory_reserve(size_t size);
+void memory_release(size_t size);
+
+/* A fault of the processor. */
+typedef struct {
+    int signal;
+    uintptr_t address;     /* what it was reading or writing */
+    uintptr_t instruction; /* where it was, 0 if unknown */
+    enum { ACCESS_UNKNOWN, ACCESS_READ, ACCESS_WRITE } access;
+} Fault;
+
+/* Turns the processor's faults into the end of the program that made them (code.c), or into
+ * kernel crashes. */
 void fault_init(void);
 
 /* Where this thread handles faults, since its own stack may be what ran out. NULL: nowhere. */
 #define FAULT_STACK_SIZE (64 * 1024)
 void fault_stack_set(void *stack);
+
+/* What code.c keeps for each thread. in_program is true only while the program's own
+ * instructions run: only then may a signal's handler jump to way_out. */
+typedef struct {
+    sigjmp_buf way_out;
+    atomic_bool in_program;
+    atomic_bool stopping; /* changed with the thread's mutex held */
+    bool running;         /* inside code_run; needs the mutex */
+    Code *code;
+    GateHandler *handler;
+    void *context;
+    uintptr_t stack_start, stack_end; /* the program's part of the stack */
+    Fault fault;
+} ProgramState;
+
+struct Thread {
+    void (*run)(void *);
+    void *arg;
+    char name[16]; /* Linux's limit */
+    size_t stack;  /* what was asked for */
+    pthread_t id;  /* set by the thread itself */
+    pthread_mutex_t mutex;
+    pthread_cond_t wake;
+    bool woken;
+    ProgramState program;
+    char fault_stack[FAULT_STACK_SIZE];
+};
+
+/* Makes code_stop work. */
+void code_init(void);
+
+/* The signal that takes a thread out of its program. Linux itself hardly uses it, and gdb lets
+ * it pass without stopping. */
+#define STOP_SIGNAL SIGURG
+
+/* For a signal's handler: if this thread was running a program, ends it as crashed and doesn't
+ * return. */
+void code_fault(const Fault *fault);
 
 /* After a kernel crash: stops every thread of thread_create but the one that calls, wherever it
  * is. Its locks stay taken. No locks and no memory allocation. */

@@ -20,7 +20,8 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/pc/screenshot.c`, `scripts/screenshot.sh` | Saves it as PNG when SIGUSR1 comes; `make screenshot` |
 | `platform/pc/input.c` | The keyboard and mouse drivers, moved by the `input_` calls of `pc.h` |
 | `platform/pc/window.c`, `window-none.c` | The SDL3 window; what replaces it in a build without SDL3 |
-| `platform/pc/fault.c` | Memory faults become kernel crashes |
+| `platform/pc/fault.c` | Faults end the program that made them, or become kernel crashes |
+| `platform/pc/code.c` | Programs: load, run, stop, whose memory it is, and where one crashed |
 | `platform/nano/platform_types.h`, `nano.h` | The Nano's locks; what its files share |
 | `platform/nano/thread.c`, `lock.c`, `memory.c`, `system.c` | The calls of the interface, on FreeRTOS and IDF |
 | `platform/nano/fault.c` | Faults, stack overflows and IDF's aborts become kernel crashes |
@@ -39,7 +40,9 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `test/pc/input.c`, `input-events.h` | The keyboard and mouse drivers; a module that writes down their events |
 | `test/pc/window.sh`, `window.c` | The window on SDL's dummy display, with events put in its queue |
 | `test/pc/crashes.sh`, `misuse.c`, `crash.c` | What must end in a kernel crash, also with the window |
-| `test/pc/end.c` | How a test ends on the PC |
+| `test/programs/*.c` | The programs of the tests, one behavior each. `start.c` and `program.h` go into all: the start, the gate, the mark |
+| `test/pc/code.c`, `stuck.c`, `running.h` | Programs: loading, running, crashes, stops. `stuck.c` has what ThreadSanitizer can't run |
+| `test/pc/end.c`, `program-file.c` | How a test ends on the PC, and how it reads a program's file |
 
 ## Decisions
 

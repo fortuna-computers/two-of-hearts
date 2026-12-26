@@ -11,6 +11,10 @@
 /* Ends the program; each platform has its own (test/pc/end.c). */
 _Noreturn void test_exit(bool ok);
 
+/* The file of a program of test/programs, such as "answer", in memory; free it with mem_free. If it
+ * can't, ends the test. Each platform has its own too (test/pc/program-file.c). */
+void *program_file(const char *name, size_t *size);
+
 static atomic_int test_failures;
 
 static inline void test_print(const char *text)

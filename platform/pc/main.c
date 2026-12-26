@@ -107,6 +107,7 @@ int main(int argc, char **argv)
         window_open(&signals);
 
     fault_init();
+    code_init();
     log_init();
     drivers_init();
     screen_init();

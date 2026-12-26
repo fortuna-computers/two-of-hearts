@@ -36,6 +36,7 @@ expect_crash crash call          'CRASH: reason 42'     crash_by_call
 expect_crash crash write-to-null 'memory fault at 0x0'  write_to_null
 expect_crash crash overflow      'memory fault at 0x'   use_all_stack
 expect_crash crash inside-log    'memory fault at 0x10' log_info
+expect_crash crash in-call       'memory fault at 0x0'  fault_in_call
 expect_crash crash two-at-once   'reason of thread'     crash_together
 
 # expect_window_crash CASE TEXT [SIGNAL]: the same with the window. It stays open, with the kernel's

@@ -23,19 +23,33 @@ NOT_BUILT := $(if $(SDL3),platform/pc/window-none.c platform/pc/speaker-none.c,\
 $(addprefix $(BUILD)/,platform/pc/window.o platform/pc/speaker.o test/pc/window.o): \
     CFLAGS += $(SDL3_CFLAGS)
 
+# The test programs, which the emulator loads. Never with SANITIZE: two copies of a program at the
+# same address, one after the other, would be reported as threads without a lock.
+PROGRAM_CFLAGS  := -std=c17 -Wall -Wextra -Werror -g -Og -fno-omit-frame-pointer -fPIC \
+                   -fvisibility=hidden -ffreestanding
+PROGRAM_LDFLAGS := -nostdlib -shared -Wl,-Bsymbolic -Wl,-z,now -Wl,--no-undefined
+PROGRAM_START   := $(BUILD)/test/programs/start.o
+PROGRAMS := $(patsubst %.c,$(BUILD)/%.prog,$(filter-out %/start.c,$(wildcard test/programs/*.c)))
+
+$(BUILD)/test/programs/%.o: CFLAGS = $(PROGRAM_CFLAGS)
+# Or GCC would turn memcpy into a call to memcpy.
+$(PROGRAM_START): CFLAGS = $(PROGRAM_CFLAGS) -fno-builtin -fno-tree-loop-distribute-patterns
+
 object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
 KERNEL   := $(call object,$(filter-out $(NOT_BUILT),$(wildcard kernel/*.c platform/pc/*.c)))
 TESTS    := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
               $(filter-out test/kernel/log.c,$(wildcard test/kernel/*.c)) \
               test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/rtc.c test/pc/nvram.c \
-              test/pc/sound.c)
+              test/pc/sound.c test/pc/code.c)
+# Not under ThreadSanitizer, which delays signals: a stuck program would never end.
+STUCK    := $(BUILD)/test/pc/stuck
 # Run by the scripts in test/pc, each with its own checks.
 SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
               test/pc/crash.c test/pc/restart.c test/pc/picture.c \
               $(if $(SDL3),test/pc/window.c))
 SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/window.sh
-TEST_OBJECTS := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL)) $(BUILD)/test/pc/end.o
+TEST_OBJECTS := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL)) $(addprefix $(BUILD)/test/pc/,end.o program-file.o)
 
 # Changes only when the version does, so that main.c isn't compiled every time.
 VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
@@ -66,23 +80,29 @@ screenshot:
 	@scripts/screenshot.sh $(if $(DIR),'$(DIR)')
 
 # Each test is a program with its own kernel_main.
-$(TESTS) $(SCRIPTED): %: %.o $(TEST_OBJECTS)
+$(TESTS) $(STUCK) $(SCRIPTED): %: %.o $(TEST_OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
 
 $(BUILD)/%.o: %.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
 
-test: all $(TESTS) $(SCRIPTED)
-	@BUILD=$(BUILD) test/run.sh $(TESTS) $(SCRIPTS) test/pc/crashes.sh
+$(BUILD)/test/programs/%.prog: $(BUILD)/test/programs/%.o $(PROGRAM_START)
+	$(CC) $(PROGRAM_LDFLAGS) -o $@ $^
+
+# What the tests find in their environment.
+TEST_PATHS := BUILD=$(BUILD) PROGRAMS=$(BUILD)/test/programs
+
+test: all $(TESTS) $(STUCK) $(SCRIPTED) $(PROGRAMS)
+	@$(TEST_PATHS) test/run.sh $(TESTS) $(STUCK) $(SCRIPTS) test/pc/crashes.sh
 
 # The same under ThreadSanitizer, which finds data that two threads use without a lock.
 # Without the crashes, which it would report as its own.
 test-threads:
 	@$(MAKE) --no-print-directory BUILD=build/pc-threads SANITIZE=-fsanitize=thread run-thread-tests
 
-run-thread-tests: all $(TESTS) $(SCRIPTED)
-	@BUILD=$(BUILD) test/run.sh $(TESTS) $(SCRIPTS)
+run-thread-tests: all $(TESTS) $(SCRIPTED) $(PROGRAMS)
+	@$(TEST_PATHS) test/run.sh $(TESTS) $(SCRIPTS)
 
 # ---- The board. Only these need ESP-IDF ----
 

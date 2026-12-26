@@ -33,6 +33,10 @@ It also gives the list of its drivers, `platform_drivers` ([Drivers](drivers.md)
 - [`irq_lock`](#irq_lock): the lock for data shared with interrupts (with `irq_lock_init`, `irq_unlock`).
 - [`time_now_us`](#time_now_us): time since the start.
 - [`mem_alloc`](#mem_alloc): allocates memory (with `mem_free`).
+- [`code_load`](#code_load): puts a program in memory (with `code_unload`).
+- [`code_run`](#code_run): runs it until it is over.
+- [`code_stop`](#code_stop): ends it from outside.
+- [`code_owns_memory`](#code_owns_memory): tells whether an address is the program's.
 - [`random_bytes`](#random_bytes): random numbers.
 - [`console_write`](#console_write): writes where the log goes.
 - [`platform_restart`](#platform_restart): starts again from zero.
@@ -220,8 +224,133 @@ The block, aligned to 16 bytes, or NULL when there isn't enough.
 
 ### Notes
 
-The PC stops at 32 MB, what the Nano has, and doesn't count the threads' stacks. On the Nano
-the stacks and the program itself are in the same 32 MB.
+The PC stops at 32 MB, what the Nano has. The threads' stacks count, with the size that was
+asked for, and so do the code and variables of the loaded programs. On the Nano the stacks and
+the kernel itself are in the same 32 MB.
+
+## code_load
+
+Programs exist only on the PC so far: the Nano doesn't have these five calls yet.
+
+### Synopsis
+
+```c fragment
+CodeStatus code_load(const char *name, const void *file, size_t size,
+                     Code **code);
+void code_unload(Code *code);
+```
+
+### Description
+
+`code_load` makes a program ready to run from its file, which is whole in memory and may be
+freed afterwards. Each load is a separate copy, with its own variables. `code_unload` frees it.
+
+### Parameters
+
+- `name`: for debugging.
+- `file`, `size`: the program's file.
+- `code`: receives the program. Unchanged if it can't be loaded.
+
+### Return value
+
+- `CODE_OK`
+- `CODE_NOT_A_PROGRAM`: anything else than a whole file made for Two of Hearts, also a Linux
+  program or library.
+- `CODE_OTHER_PLATFORM`: a program for another processor.
+- `CODE_NO_MEMORY`: its code and variables don't fit.
+
+### Notes
+
+`code_unload` only when no thread is running it.
+
+## code_run
+
+### Synopsis
+
+```c fragment
+typedef long GateHandler(void *context, long number, const long args[6]);
+
+void code_run(Code *code, GateHandler *handler, void *context, CodeEnd *end);
+```
+
+### Description
+
+Runs the program in the current thread, and returns when it is over: it finished, crashed or
+was stopped. The thread goes on as before, and can run a program again.
+
+A program has only one way into the kernel, the **gate**: a function that it receives when it
+starts, called with a number and six values. Each call through it runs `handler`, in the same
+thread, whose result goes back to the program.
+
+### Parameters
+
+- `code`: the program. Run again without loading it again, its variables keep their values.
+- `handler`, `context`: who answers its calls, and the first argument for it.
+- `end`: how it ended. `reason` is one of:
+  - `CODE_FINISHED`: `result` is what its `main` returned.
+  - `CODE_CRASHED`: `what` says what it did, such as `write to 0x8`, and `where` the function
+    and line, such as `crash, hello.c:5`.
+  - `CODE_STOPPED`: by `code_stop`.
+
+### Notes
+
+Only in a thread that `thread_create` made, and not from a handler.
+
+A fault inside the handler is the kernel's, so it is a kernel crash. The handler uses the
+program's stack: if it runs out there, that is a kernel crash too.
+
+## code_stop
+
+### Synopsis
+
+```c fragment
+void code_stop(Thread *t);
+```
+
+### Description
+
+Ends the program that `t` is running, even one stuck in a loop: its `code_run` returns with
+`CODE_STOPPED`. It doesn't wait for that. If `t` isn't in `code_run`, its next one returns at
+once.
+
+If the program is inside a call to the kernel, `t` is woken, as with `thread_wake`, and the
+call ends first. So a stop never leaves a lock taken.
+
+### Parameters
+
+- `t`: a thread that hasn't ended. It may be the current one.
+
+### Notes
+
+Several stops count as one. A program that crashed before the stop arrived still ends as
+`CODE_CRASHED`.
+
+## code_owns_memory
+
+### Synopsis
+
+```c fragment
+bool code_owns_memory(const void *p, size_t size, bool write);
+```
+
+### Description
+
+Tells whether all these bytes belong to the program that this thread is running: its variables,
+its code and constants, or its stack. For a handler, before it uses an address that the program
+gave.
+
+### Parameters
+
+- `p`, `size`: the bytes. Any values are safe.
+- `write`: whether they will be written. Code and constants are then refused.
+
+### Return value
+
+True if they all do, and always for size 0.
+
+### Notes
+
+Outside `code_run` it is a kernel crash.
 
 ## random_bytes
 

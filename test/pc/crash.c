@@ -11,6 +11,7 @@ void write_to_null(void);
 void use_all_stack(int depth);
 void fault_inside_log(void);
 void crash_together(void *number);
+long fault_in_call(void *context, long number, const long args[6]);
 
 void crash_by_call(void)
 {
@@ -69,6 +70,27 @@ static void overflow(void)
     use_all_stack(0);
 }
 
+/* The program is running, but the fault is the kernel's. */
+long fault_in_call(void *context, long number, const long args[6])
+{
+    (void)context;
+    (void)number;
+    (void)args;
+    write_to_null();
+    return 0;
+}
+
+static void crash_in_call(void)
+{
+    size_t size;
+    void *file = program_file("call", &size);
+    Code *code;
+    CodeEnd end;
+
+    if (code_load("call", file, size, &code) == CODE_OK)
+        code_run(code, fault_in_call, NULL, &end);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -77,6 +99,7 @@ static const struct {
     { "write-to-null", write_to_null },
     { "overflow", overflow },
     { "inside-log", fault_inside_log },
+    { "in-call", crash_in_call },
     { "two-at-once", crash_two_at_once },
 };
 

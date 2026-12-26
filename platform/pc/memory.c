@@ -13,19 +13,31 @@ typedef struct {
 
 static atomic_size_t used;
 
+bool memory_reserve(size_t size)
+{
+    if (size > MEMORY_LIMIT)
+        return false;
+    if (atomic_fetch_add(&used, size) + size > MEMORY_LIMIT) {
+        atomic_fetch_sub(&used, size);
+        return false;
+    }
+    return true;
+}
+
+void memory_release(size_t size)
+{
+    atomic_fetch_sub(&used, size);
+}
+
 void *mem_alloc(size_t size)
 {
     check_no_irq_lock("mem_alloc");
-    if (size > MEMORY_LIMIT)
+    if (!memory_reserve(size))
         return NULL;
-    if (atomic_fetch_add(&used, size) + size > MEMORY_LIMIT) {
-        atomic_fetch_sub(&used, size);
-        return NULL;
-    }
 
     Header *h = malloc(sizeof *h + size);
     if (!h) {
-        atomic_fetch_sub(&used, size);
+        memory_release(size);
         return NULL;
     }
     h->size = size;
@@ -39,6 +51,6 @@ void mem_free(void *p)
         return;
 
     Header *h = (Header *)p - 1;
-    atomic_fetch_sub(&used, h->size);
+    memory_release(h->size);
     free(h);
 }

@@ -17,16 +17,6 @@
 /* Linux's C library needs far more stack than the Nano's. */
 #define MIN_STACK (256 * 1024)
 
-struct Thread {
-    void (*run)(void *);
-    void *arg;
-    char name[16]; /* Linux's limit */
-    pthread_mutex_t mutex;
-    pthread_cond_t wake;
-    bool woken;
-    char fault_stack[FAULT_STACK_SIZE];
-};
-
 static _Thread_local Thread *self;
 
 /* ---- After a kernel crash ---- */
@@ -46,12 +36,14 @@ static void on_freeze(int number)
 void threads_freeze(void)
 {
     static _Alignas(struct dirent64) char entries[32768]; /* not on the stack: it may be what ran out */
-    struct sigaction action = { .sa_handler = on_freeze, .sa_flags = SA_RESTART };
+    /* ONSTACK: a program may have used all of its stack. */
+    struct sigaction action = { .sa_handler = on_freeze, .sa_flags = SA_RESTART | SA_ONSTACK };
     pid_t process = getpid(), this_thread = gettid();
     long size;
 
     if (atomic_exchange(&frozen, true))
         return;
+    sigaddset(&action.sa_mask, STOP_SIGNAL); /* it would take the thread out of on_freeze */
     sigaction(FREEZE_SIGNAL, &action, NULL);
     /* Not opendir: it allocates memory. */
     int fd = open("/proc/self/task", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
@@ -73,12 +65,14 @@ static void thread_free(Thread *t)
 {
     pthread_cond_destroy(&t->wake);
     pthread_mutex_destroy(&t->mutex);
+    memory_release(t->stack);
     free(t);
 }
 
 static void *start(void *arg)
 {
     self = arg;
+    self->id = pthread_self();
     if (atomic_load(&frozen)) /* the signal may have come before self was known */
         on_freeze(0);
     fault_stack_set(self->fault_stack);
@@ -98,6 +92,11 @@ Thread *thread_create(const char *name, void (*run)(void *), void *arg,
     Thread *t = calloc(1, sizeof *t);
     if (!t)
         return NULL;
+    if (!memory_reserve(stack)) {
+        free(t);
+        return NULL;
+    }
+    t->stack = stack;
     t->run = run;
     t->arg = arg;
     strncpy(t->name, name, sizeof t->name - 1);

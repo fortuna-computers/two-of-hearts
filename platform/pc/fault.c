@@ -1,19 +1,51 @@
 #include <execinfo.h>
 #include <signal.h>
 #include <stdint.h>
+#include <ucontext.h>
 
 #include "kernel.h"
 #include "pc.h"
 
+/* Each processor tells in its own way where it was and whether it was writing. */
+static void read_context(const ucontext_t *context, Fault *fault)
+{
+#if defined(__aarch64__)
+    const unsigned char *record = context->uc_mcontext.__reserved;
+    const unsigned char *end = record + sizeof context->uc_mcontext.__reserved;
+
+    fault->instruction = context->uc_mcontext.pc;
+    while (record + sizeof(struct esr_context) <= end) {
+        const struct _aarch64_ctx *head = (const struct _aarch64_ctx *)record;
+
+        if (head->magic == ESR_MAGIC) {
+            bool write = ((const struct esr_context *)record)->esr & (1 << 6);
+            fault->access = write ? ACCESS_WRITE : ACCESS_READ;
+        }
+        if (head->magic == ESR_MAGIC || head->size == 0)
+            return;
+        record += head->size;
+    }
+#elif defined(__x86_64__)
+    fault->instruction = (uintptr_t)context->uc_mcontext.gregs[REG_RIP];
+    fault->access = context->uc_mcontext.gregs[REG_ERR] & 2 ? ACCESS_WRITE : ACCESS_READ;
+#else
+    (void)context;
+    (void)fault;
+#endif
+}
+
 static void on_fault(int signal, siginfo_t *info, void *context)
 {
     uintptr_t address = (uintptr_t)info->si_addr;
+    Fault fault = { .signal = signal, .address = address };
 
-    (void)context;
+    read_context(context, &fault);
+    code_fault(&fault);
     switch (signal) {
     case SIGFPE:
         kernel_crash("arithmetic fault at 0x%lx", (unsigned long)address);
     case SIGILL:
+    case SIGTRAP: /* what GCC puts where the code must never arrive, on ARM */
         kernel_crash("invalid instruction at 0x%lx", (unsigned long)address);
     default:
         kernel_crash("memory fault at 0x%lx", (unsigned long)address);
@@ -33,7 +65,7 @@ void fault_stack_set(void *stack)
 
 void fault_init(void)
 {
-    static const int signals[] = { SIGSEGV, SIGBUS, SIGFPE, SIGILL };
+    static const int signals[] = { SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGTRAP };
     static char main_stack[FAULT_STACK_SIZE];
     /* NODEFER: a fault inside the handler comes back here, and kernel_crash ends it. */
     struct sigaction action = {

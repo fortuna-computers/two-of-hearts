@@ -4,7 +4,8 @@ The kernel running on a Linux PC as an ordinary program. It is the same `kernel/
 the board, over the PC's version of the [platform interface](platform.md), in
 `platform/pc/`. So far it has a [screen](#screen), a keyboard, a mouse, a
 [clock and NVRAM](#clock-and-nvram), [sound](#sound) and an [SD card](#sd-card), but nothing
-that uses them, and no other devices or programs.
+that uses them, and no other devices. The platform can run [programs](#programs), but nothing
+starts them yet, except the tests.
 
 ## Starting and stopping
 
@@ -188,6 +189,23 @@ WAV file, with or without the window: with the volume and the gaps, but nothing 
 when nothing plays. It is replaced at each start, also after a restart of the emulator. After
 `kill -9` it is still a good file, up to a second short. If the disk is full, or at 2 GB, an
 error in the log says so and the file ends there.
+
+## Programs
+
+Programs run through the [platform interface](platform.md#code_run), each in a kernel thread,
+and are loaded by Linux's own loader. They are compiled for the PC's processor, without
+Linux's C library. Those in `test/programs/` are made by `make test`, one `.prog` file for each
+`.c`, in `build/pc/test/programs/`.
+
+- A program that crashes ends alone, and the emulator goes on. `addr2line` gives the function
+  and the line; without it there is only the position in the file, such as `position 0x284`.
+- Nothing stops a program from writing to the kernel's memory.
+- An integer division by zero gives 0 on ARM, without a crash, and is a crash on Intel.
+- The stack is at least 256 KB, so a program that needs more than it asked for may only fail on
+  the board.
+
+`gdb` knows the functions and variables of a program once it is loaded. It stops at a program's
+crash; `continue` goes on, and the emulator handles it.
 
 ## Screenshots
 
