@@ -421,7 +421,7 @@ What he would like it to do (Andre, 2026-12-26; the details are being designed):
 
 The list of drivers and modules shows for each its state, how many errors and restarts it had since start, and the last error with its time, such as `sd: working, 40 errors, 40 restarts, last: no answer, 3 min ago` (DECISIONS "Drivers and modules count their errors"). The drivers' common part, already built, doesn't count them yet.
 
-The details of a driver or module come from the table of its values (DECISIONS "Each driver and module has a table of its values"): `show sound` prints them, `set sound.volume 40` changes one (the names of the commands are examples). To define: how a table describes a list, such as the open files or connections.
+The details of a driver or module come from the table of its values (DECISIONS "Each driver and module has a table of its values"): `show sound` prints them, `set sound.volume 40` changes one. To define: how a table describes a list, such as the open files or connections.
 
 The same table lists the actions of the driver or module (DECISIONS "Drivers and modules offer named actions to kshell"): `do sd restart`, `do sound tone 440 500`. To define: which actions still work after a crash, since they run the module's code.
 
@@ -445,7 +445,7 @@ How it reaches things (Claude's proposal, shown to Andre):
 - If a call runs out of time (the kernel is stuck but didn't crash), kshell offers to switch to the crashed way.
 - **Display**: kshell draws on the system's framebuffer, whatever is on it. Opened normally, it changes to the GUI's mode if needed; on closing, the kernel changes back and has everything redrawn. After a crash it just takes the framebuffer (DECISIONS "One framebuffer, shared with kshell"). It has its own font and palette, so it depends on nothing else (Claude's proposal). Its text drawing also serves the crash message and the start of the system.
 - To test: that the display survives a kernel crash. The palette is looked up by the CPU in the video's interrupt, so that interrupt has to keep running, or the video be started again.
-- To define: the commands.
+- To define: the full list of commands. Their style is settled (DECISIONS "Kshell uses the Unix names where Unix has the same thing").
 
 ### Log
 
