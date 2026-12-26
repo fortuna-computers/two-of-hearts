@@ -46,3 +46,9 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - If the queue of key events fills, all held keys count as released. Why: a lost release would repeat a key for ever.
   - The light of Num Lock is on while kshell is open. Why: the pad gives digits, so the light tells the truth.
   - The font's data comes from the drawing, `fortuna.png` of the graphics card's repository, whose committed `fortuna.c` was older in `Z` and `[`.
+- **2026-12-26, The commands on drivers and modules, as built (4.2f).**
+  - The words for a value's limits are in `kernel/value.c`. Why: the answers of actions, `check` and kshell then say the same.
+  - For `set`, Tab gives `sound.` without a space, and only the parts with something to change. Why: `set sound` alone means nothing.
+  - `set` with more than two words says that a text with spaces needs quotes, so its usage ends in `TEXT...`. Why: the plain usage wouldn't tell what was wrong.
+  - An item of a list shows at most 16 fields, and `check` looks at the stacks of at most 64 threads; both say so when there are more. Why: kshell allocates no memory, so the room is fixed.
+  - The `check` of the opening runs in the second thread, as any command. Why: if a lock is stuck, 4.2h can then offer the crashed way there too.
