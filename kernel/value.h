@@ -58,10 +58,10 @@ struct Value {
     const Value *item; /* the rows of each item, with offset */
 };
 
-/* These take no lock. where is the value's address; none is for a VALUE_LIST. */
 /* How much of the memory value_read uses there. A text counts as one byte: it may end anywhere. */
 size_t value_size(ValueType type);
 
+/* These take no lock. where is the value's address; none is for a VALUE_LIST. */
 void value_read(const Value *row, const void *where, ValueData *data);
 void value_write(const Value *row, void *where, const ValueData *data);
 

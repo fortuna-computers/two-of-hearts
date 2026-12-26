@@ -1,4 +1,3 @@
-#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -6,13 +5,16 @@
 #include "driver.h"
 #include "esp_app_desc.h"
 #include "esp_cpu.h"
+#include "esp_private/hw_stack_guard.h"
 #include "esp_private/panic_internal.h"
 #include "esp_private/panic_reason.h"
+#include "esp_private/system_internal.h"
 #include "esp_psram.h"
 #include "esp_random.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "hal/uart_ll.h"
+#include "kernel.h"
 #include "log.h"
 #include "nano.h"
 #include "platform.h"
@@ -28,6 +30,7 @@ void nano_init(void)
     bootloader_random_enable();
     log_init();
     drivers_init();
+    button_init();
     log_info("platform", "Nano, %u MB", (unsigned)(esp_psram_get_size() / (1024 * 1024)));
 }
 
@@ -70,6 +73,10 @@ size_t console_read(char *buf, size_t size)
 
 _Noreturn void platform_restart(void)
 {
+    /* After a crash, without what other parts of IDF want to do first, since that may wait for a
+     * lock. This is how IDF itself restarts after a crash, with a watchdog in case it hangs. */
+    if (threads_frozen())
+        esp_restart_noos();
     esp_restart();
 }
 
@@ -113,18 +120,60 @@ static void print_functions(const RvExcFrame *fault)
     print("\n");
 }
 
+/* Silent until somebody at the PC presses a key: perhaps nobody is there. */
+static _Noreturn void run_kshell(void)
+{
+    char key;
+
+    while (console_read(&key, 1) == 1) /* what came before the crash */
+        ;
+    print("press a key for kshell\n");
+    while (console_read(&key, 1) == 0)
+        ;
+    kshell_crashed();
+    for (;;)
+        ;
+}
+
+/* Little may be left of the crashed thread's stack, or nothing. */
+static _Noreturn void run_kshell_on_new_stack(void)
+{
+    static _Alignas(16) char stack[16 * 1024];
+
+    esp_hw_stack_guard_monitor_stop(); /* it knows only the thread's stack */
+    /* The zeros end the list of functions, if kshell crashes too. */
+    __asm__ volatile("mv sp, %0\n"
+                     "li s0, 0\n"
+                     "li ra, 0\n"
+                     "jr %1"
+                     : : "r"(stack + sizeof stack), "r"(run_kshell));
+    __builtin_unreachable();
+}
+
+static void print_report(void)
+{
+    print_functions(fault_registers);
+    if (fault_registers) {
+        panic_print_registers(fault_registers, esp_cpu_get_core_id());
+        print("\n");
+    }
+}
+
 _Noreturn void platform_halt(void)
 {
-    static atomic_flag printed = ATOMIC_FLAG_INIT;
+    static enum { NOTHING_YET, PRINTING, IN_KSHELL, KSHELL_CRASHED } before;
 
-    if (!atomic_flag_test_and_set(&printed)) { /* printing may itself crash */
-        print_functions(fault_registers);
-        if (fault_registers) {
-            panic_print_registers(fault_registers, esp_cpu_get_core_id());
-            print("\n");
-        }
+    /* Each step may itself crash, and then comes here again. Only one thread is left. */
+    if (before == IN_KSHELL) {
+        before = KSHELL_CRASHED;
+        print("\nkshell crashed too\n");
+        print_report();
+    } else if (before == NOTHING_YET) {
+        before = PRINTING;
+        print_report();
+        before = IN_KSHELL;
+        run_kshell_on_new_stack();
     }
-    threads_freeze();
     for (;;)
         ;
 }

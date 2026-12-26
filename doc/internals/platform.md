@@ -487,7 +487,8 @@ _Noreturn void platform_halt(void);
 
 Stops everything. The PC prints the thread and the functions that led here. If somebody is at a
 terminal it then calls `kshell_crashed` ([kshell](kernel-kshell.md#after-a-kernel-crash)). It
-ends the emulator with `abort`: a shell sees status 134, and `gdb` stops there. The Nano prints
+ends the emulator with `abort`: a shell sees status 134, and `gdb` stops there. The Nano calls
+`kshell_crashed` when a key arrives over the cable. The Nano prints
 the same, and the registers after a fault, then stops both cores until a reset: see
 [Nano](nano.md#crashes).
 
@@ -563,7 +564,7 @@ the largest free piece.
 After `threads_freeze` it takes no lock that could be held for ever.
 
 On the PC `largest` is always the same as `free`. On the Nano all three are 0 after a crash if the
-other core was stopped while it held a spinlock, which may be the memory's.
+other core was stopped while it held the memory's lock.
 
 ## mem_accessible
 

@@ -303,13 +303,30 @@ static void run_session(void)
     run_in_other_thread(close_all, "closing", ASK_ON_CABLE);
 }
 
+/* Until somebody asks for kshell. */
+static void wait_asked(void)
+{
+#ifdef KSHELL_OPENS_FROM_CABLE
+    char byte;
+
+    while (!atomic_load(&asked)) {
+        while (console_read(&byte, 1) == 1)
+            if (byte == KEY_CTRL('\\'))
+                return;
+        thread_sleep(100);
+    }
+#else
+    while (!atomic_load(&asked))
+        thread_sleep(FOREVER);
+#endif
+}
+
 static void run_kshell(void *arg)
 {
     (void)arg;
     atomic_store(&kshell_thread, thread_self()); /* kshell_init may not have done it yet */
     for (;;) {
-        while (!atomic_load(&asked))
-            thread_sleep(FOREVER);
+        wait_asked();
         run_session();
     }
 }

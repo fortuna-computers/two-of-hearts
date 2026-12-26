@@ -1,19 +1,26 @@
-"""The Nano's log and tests, from the PC. Runs with ESP-IDF's Python, which has pyserial.
+"""The Nano's log, kshell and tests, from the PC. Runs with ESP-IDF's Python, which has pyserial.
 
 Usage: python nano.py [--port PORT] log
+       python nano.py [--port PORT] kshell
        python nano.py [--port PORT] test [NAME...]
-  log   resets the board and shows its log until Ctrl-C
-  test  runs the tests of test/nano/tests.txt whose names start with a NAME, or all of them;
-        flashes them first if the board has something else
+  log     resets the board and shows its log until Ctrl-C
+  kshell  shows what the board writes and sends it the keys, without a reset; Ctrl-] leaves
+  test    runs the tests of test/nano/tests.txt whose names start with a NAME, or all of them;
+          flashes them first if the board has something else
 
-`make nano-log` and `make nano-test` call it. Description: doc/internals/nano.md
+`make nano-log`, `make nano-kshell` and `make nano-test` call it. Description: doc/internals/nano.md
 """
 import argparse
+import fcntl
 import hashlib
+import os
 import pathlib
 import re
+import select
+import struct
 import subprocess
 import sys
+import termios
 import time
 
 import serial
@@ -30,6 +37,7 @@ OS_ELF = ROOT / "build/nano/os/two-of-hearts.elf"
 
 START_S = 5  # from the reset until the board is ready
 TEST_S = 30
+ANSWER_S = 5  # from a line typed in kshell to its answer; a restart takes the longest
 SILENT_S = 1  # after a crash: a board that restarts is ready again sooner
 BATTERY_S = 300  # Andre's limit for all the tests, resets included
 
@@ -43,6 +51,9 @@ class Test:
         self.name, self.file, *mark = line.split(None, 2)
         self.mark = mark[0].strip() if mark else ""
         self.expects = []
+        self.mark, _, keys = self.mark.partition("keys=")
+        self.mark = self.mark.strip()
+        self.keys = [pair.partition(" => ")[::2] for pair in keys.split(" | ")] if keys else []
         self.silent = SILENT_S
         if self.mark.startswith("expects="):
             self.expects = self.mark.removeprefix("expects=").split(" | ")
@@ -53,9 +64,25 @@ class Test:
             raise Failure(f"{TESTS}: {self.name}: unknown mark: {self.mark}")
 
 
+class QuietSerial(serial.Serial):
+    """Opens the port without a reset. DTR and RTS are wired to the reset and to BOOT: one alone
+    does something, and Linux turns both on when it opens the port. So both go off at once."""
+
+    def _update_dtr_state(self):
+        if self.is_open:
+            super()._update_dtr_state()
+        else:
+            lines = struct.pack("I", termios.TIOCM_DTR | termios.TIOCM_RTS)
+            fcntl.ioctl(self.fd, termios.TIOCMBIC, lines)
+
+    def _update_rts_state(self):
+        if self.is_open:
+            super()._update_rts_state()
+
+
 class Board:
-    def __init__(self, port):
-        self.port = serial.Serial(port, BAUD, timeout=0.05)
+    def __init__(self, port, serial_class=serial.Serial):
+        self.port = serial_class(port, BAUD, timeout=0.05)
         self.pending = b""
 
     def close(self):
@@ -82,6 +109,20 @@ class Board:
             if found := re.search(r"READY ([0-9a-f]+)$", line):
                 return found[1]
         return None
+
+    def wait(self, text, seconds):
+        """Reads until this text comes, without the terminal's codes. Returns what came before it,
+        or raises TimeoutError with all that came."""
+        deadline = time.monotonic() + seconds
+        while True:
+            plain = re.sub(rb"\x1b(\[[0-9;]*[A-Za-z]|[78])", b"", self.pending)
+            before, found, after = plain.partition(text.encode())
+            if found:
+                self.pending = after
+                return before.decode("utf-8", "replace")
+            if time.monotonic() >= deadline:
+                raise TimeoutError(plain.decode("utf-8", "replace"))
+            self.pending += self.port.read(self.port.in_waiting or 1)
 
     def send(self, line):
         self.port.write(line.encode() + b"\n")
@@ -121,6 +162,46 @@ def show_log(port):
             if (line := board.line(time.monotonic() + 1)) is not None:
                 print("\n".join([line, *functions.explain(line)]), flush=True)
     except KeyboardInterrupt:
+        print()
+
+
+def run_kshell(port):
+    """The terminal as it is, but each key goes at once to the board, also Ctrl-C."""
+    if not sys.stdin.isatty():
+        raise Failure("kshell needs a terminal")
+    board = Board(port, QuietSerial)
+    functions = Functions()
+    line = b""
+    before = termios.tcgetattr(sys.stdin)
+    raw = termios.tcgetattr(sys.stdin)
+    raw[0] &= ~(termios.ICRNL | termios.INLCR | termios.IXON)
+    raw[3] &= ~(termios.ICANON | termios.ECHO | termios.ISIG | termios.IEXTEN)
+    print("Ctrl-\\ or the button BOOT opens kshell; Ctrl-] leaves", flush=True)
+    termios.tcsetattr(sys.stdin, termios.TCSADRAIN, raw)
+    try:
+        while True:
+            ready, _, _ = select.select([sys.stdin, board.port], [], [])
+            if sys.stdin in ready:
+                keys = os.read(sys.stdin.fileno(), 64)
+                if not keys or b"\x1d" in keys:
+                    break
+                board.port.write(keys)
+            if board.port not in ready:
+                continue
+            *lines, rest = board.port.read(board.port.in_waiting or 1).split(b"\n")
+            for piece in lines:
+                line += piece
+                sys.stdout.buffer.write(piece + b"\n")
+                text = line.decode("utf-8", "replace").rstrip("\r")
+                for name in functions.explain(text):
+                    sys.stdout.buffer.write(name.encode() + b"\n")
+                line = b""
+            line += rest
+            sys.stdout.buffer.write(rest)
+            sys.stdout.buffer.flush()
+    finally:
+        termios.tcsetattr(sys.stdin, termios.TCSADRAIN, before)
+        board.close()
         print()
 
 
@@ -185,12 +266,34 @@ def read_crash(board, test, output):
     return f"without: {', '.join(missing)}" if missing else None
 
 
+def type_keys(board, test, output):
+    """Types the test's keys in kshell. Returns why an answer didn't come, or None."""
+    if test.expects:
+        board.port.write(b"\r")  # any key opens it after a crash
+    for keys, answer in test.keys:
+        shown = ""
+        try:
+            wanted = "kshell> "
+            shown = board.wait(wanted, ANSWER_S) + wanted
+            board.port.write(keys.encode() + b"\r")
+            wanted = answer
+            shown += board.wait(wanted, ANSWER_S) + wanted
+        except TimeoutError as e:
+            output += [*shown.splitlines(), *str(e).splitlines()]
+            return f"kshell: {keys}: no {wanted!r}"
+        output += shown.splitlines()
+    return None
+
+
 def run_test(board, test, end):
     """Returns why it failed, or None, and what the board wrote. A board that is ready for another
     test has said so."""
     output = []
     deadline = min(time.monotonic() + TEST_S, end)
     board.send(test.name.replace(":", " "))
+    if test.keys and not test.expects:
+        # The last answer is the test's result.
+        return type_keys(board, test, output), output
     while (line := board.line(deadline)) is not None:
         output.append(line)
         if line == "RESULT: ok":
@@ -198,7 +301,8 @@ def run_test(board, test, end):
         if line == "RESULT: failed":
             return "failed", output
         if "CRASH: " in line or any(crash in line for crash in CRASHES):
-            return read_crash(board, test, output), output
+            problem = read_crash(board, test, output)
+            return problem or type_keys(board, test, output), output
         if line.startswith("UNKNOWN "):
             return "the board doesn't know it", output
         if "READY " in line:
@@ -222,8 +326,9 @@ def run_tests(port, names):
         problem, output = run_test(board, test, end)
         fresh = False
         # After a RESULT line the board gets ready by itself.
-        clean = bool(output) and output[-1].startswith("RESULT: ") and board.ready()
-        if problem is None and not clean and not test.expects:
+        # Kshell would take the name of the next test.
+        clean = not test.keys and bool(output) and output[-1].startswith("RESULT: ") and board.ready()
+        if problem is None and not clean and not test.expects and not test.keys:
             problem = "the board didn't get ready again"
         seconds = time.monotonic() - test_start
         if problem:
@@ -250,15 +355,19 @@ def run_tests(port, names):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="The Nano's log and tests, from the PC.")
+    parser = argparse.ArgumentParser(description="The Nano's log, kshell and tests, from the PC.")
     parser.add_argument("--port", default="/dev/ttyACM0")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("log", help="reset the board and show its log until Ctrl-C")
+    commands.add_parser("kshell", help="use kshell on the board; Ctrl-] leaves")
     commands.add_parser("test", help="run the tests").add_argument("names", nargs="*", metavar="NAME")
     options = parser.parse_args()
     try:
         if options.command == "log":
             show_log(options.port)
+            return 0
+        if options.command == "kshell":
+            run_kshell(options.port)
             return 0
         return 0 if run_tests(options.port, options.names) else 1
     except (Failure, serial.SerialException) as e:

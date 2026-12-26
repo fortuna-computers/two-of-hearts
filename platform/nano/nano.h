@@ -7,6 +7,9 @@
 /* All that comes before the kernel's first thread. Call it once, from app_main. */
 void nano_init(void);
 
+/* From then on the button BOOT opens kshell. */
+void button_init(void);
+
 /* Frees the memory of the threads that have ended. */
 void threads_free_ended(void);
 

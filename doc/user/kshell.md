@@ -1,10 +1,11 @@
 # Kshell
 
 A small shell beside the kernel, to look inside the computer when something is wrong. While
-it is open the programs are paused; the kernel goes on. So far it works only in the
-[emulator](../internals/emulator.md).
+it is open the programs are paused; the kernel goes on.
 
-It shows the same on the computer's screen and in the terminal, and takes keys from both.
+In the [emulator](../internals/emulator.md) it shows the same on the computer's screen and in
+the terminal, and takes keys from both. On the [Nano](../internals/nano.md#kshell) so far it works
+only over the cable, in a terminal of the PC.
 
 ```
 Two of Hearts 62afaea, 0:12:31 since the start
@@ -29,7 +30,8 @@ kshell>
 
 ## Opening and closing
 
-- Press Ctrl-\ in the terminal, or Ctrl+Shift+F12 in the emulator's window.
+- In the emulator: Ctrl-\ in the terminal, or Ctrl+Shift+F12 in the window.
+- On the Nano: the button BOOT, or Ctrl-\ in `make nano-kshell`.
 - `exit`, or Ctrl-D on an empty line, closes it.
 
 The log doesn't show while kshell is open. On closing, the lines from meanwhile appear. If
@@ -38,7 +40,8 @@ there were too many to keep, the oldest are missing, and a line says how many.
 ## After a kernel crash
 
 When the kernel crashes in an emulator that was started from a terminal, kshell opens by itself,
-on the terminal and on the screen:
+on the terminal and on the screen. On the Nano it opens in `make nano-kshell` when a key is
+pressed.
 
 ```
 Two of Hearts 62afaea, 0:12:31 since the start
@@ -54,10 +57,11 @@ kshell>
   `wram`.
 - `exit`, most actions of `do` and most changes of `set` say `not after a crash`.
 - Where a list or a text was damaged, `show` says so.
-- `restart` starts the computer again. Ctrl-C, or closing the window, ends the emulator.
+- `restart` starts the computer again. In the emulator, Ctrl-C or closing the window ends it.
 - The functions that led to the crash are only in the terminal, above kshell.
 
-If kshell itself crashes, it says `kshell crashed too`, and the emulator ends.
+If kshell itself crashes, it says `kshell crashed too`. Then the emulator ends, and the Nano needs
+a reset.
 
 ## When something is stuck
 

@@ -14,6 +14,7 @@ to the PC. The rest of the `Makefile` works without IDF.
 make nano        # builds
 make nano-flash  # builds, flashes and starts it
 make nano-log    # resets the board and shows its log until Ctrl-C
+make nano-kshell # kshell on the board, without a reset
 ```
 
 `PORT` is the serial port, `/dev/ttyACM0` if not given: `make nano-log PORT=/dev/ttyACM1`.
@@ -26,6 +27,21 @@ make nano-log    # resets the board and shows its log until Ctrl-C
 
 The [log](kernel-log.md) goes out at 3 Mbit/s. IDF's own messages appear among its lines,
 but only when something is wrong.
+
+## Kshell
+
+`make nano-kshell` makes the terminal that of [kshell](../user/kshell.md) on the board. It shows
+what the board writes, with the names of the functions if it crashes, and sends each key at once.
+Ctrl-] leaves; kshell stays as it was.
+
+- The button BOOT opens kshell, when it is released. A press must take 20 ms, since the
+  cable's chip also pulls that pin for a moment whenever a program on the PC opens the port.
+- Ctrl-\ sent by the PC opens it too. While kshell is closed, its thread looks for it every
+  100 ms, and drops all else that arrives.
+- The board keeps only 128 bytes that kshell hasn't read yet, so a long text pasted while a
+  command runs is cut.
+
+BOOT is GPIO 35, which the Ethernet chip also uses.
 
 ## Differences from the PC
 
@@ -47,8 +63,13 @@ but only when something is wrong.
 
 Whatever goes wrong in the kernel is a kernel crash: a call of `kernel_crash`, a memory
 fault, an invalid instruction, a stack that ran out, the misuse of a `Lock`, an `abort` or a
-failed `assert` of IDF, and interrupts blocked for 0.8 s. Both cores stop, and stay so until
-a reset (the button, or `make nano-log`).
+failed `assert` of IDF, and interrupts blocked for 0.8 s. Both cores stop. The report ends with
+`press a key for kshell`, and then the board is silent. Any key sent over the cable, for example
+in `make nano-kshell`, opens [kshell](../user/kshell.md#after-a-kernel-crash) there. A reset (the
+button, or `make nano-log`) starts the board again, as does kshell's `restart`.
+
+Kshell then runs in the thread and on the core that crashed, but on a stack of its own of 16 KB,
+since the thread's may have run out. If kshell crashes too, it says so, and only a reset helps.
 
 ```
 0.812 kernel: CRASH: memory fault at 0x8
@@ -98,6 +119,10 @@ drivers  test/kernel/drivers.c   fresh
 - `expects=TEXT | TEXT...`: it must end in a kernel crash. The first text is in the `CRASH`
   line, the others in what follows it, with the names of the functions. The board must then
   stay silent for 1 second, or more: `silent for 15 s` as the last text.
+- `keys=TEXT => ANSWER | TEXT => ANSWER...`, alone or after another mark: the PC waits for
+  kshell's prompt, types each text and Enter, and the answer must come within 5 seconds. After a
+  crash it first presses a key. Without `expects=`, the last answer is the test's result line.
+  The board is reset after the test.
 
 What follows a `:` in the name goes to the test as an argument: `crash:stack` runs the case
 `stack` of `test/nano/crash.c`.

@@ -72,7 +72,7 @@ TEST_OBJECTS := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL)) $(addprefix $(BUI
 VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
 
 .PHONY: all run screenshot test test-threads run-thread-tests test-memory run-memory-tests \
-        clean FORCE nano nano-tests nano-flash nano-log nano-test
+        clean FORCE nano nano-tests nano-flash nano-log nano-kshell nano-test
 .SECONDARY:
 
 all: $(BUILD)/emulator
@@ -166,6 +166,10 @@ nano-flash: $(NANO)/version.h
 # Resets the board and shows its log until Ctrl-C.
 nano-log:
 	@$(IDF_ENV) && python scripts/nano.py --port $(PORT) log
+
+# Kshell on the board, from here. Doesn't reset it.
+nano-kshell:
+	@$(IDF_ENV) && python scripts/nano.py --port $(PORT) kshell
 
 nano-tests: $(NANO)/version.h
 	$(call idf,test/nano,tests,build)

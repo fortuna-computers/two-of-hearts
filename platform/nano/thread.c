@@ -3,8 +3,10 @@
 
 #include "esp_cpu.h"
 #include "esp_heap_caps.h"
+#include "esp_private/systimer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "hal/systimer_ll.h"
 #include "kernel.h"
 #include "nano.h"
 #include "platform.h"
@@ -174,6 +176,9 @@ void threads_freeze(void)
     if (atomic_exchange(&frozen, true))
         return;
     esp_panic_handler_disable_timg_wdts(); /* or the interrupts' watchdog would restart it */
+    /* The counter of time_now_us stops when a core does, unless told not to. */
+    for (uint32_t core = 0; core < 2; core++)
+        systimer_ll_counter_can_stall_by_cpu(&SYSTIMER, SYSTIMER_COUNTER_ESPTIMER, core, false);
     esp_cpu_stall(!esp_cpu_get_core_id());
 }
 

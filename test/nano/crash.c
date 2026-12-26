@@ -149,6 +149,10 @@ static void look_after_freeze(void)
     bool found = false;
 
     threads_freeze();
+    uint64_t start_us = time_now_us();
+    for (volatile int i = 0; i < 100000; i++)
+        ;
+    CHECK(time_now_us() > start_us);
     size_t count = threads_list(list, 32);
     CHECK(count > 0 && count <= 32);
     for (size_t i = 0; i < count && i < 32; i++)

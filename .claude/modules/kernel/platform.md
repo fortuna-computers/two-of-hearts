@@ -6,7 +6,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 
 | File | What it has |
 |---|---|
-| `Makefile` | The emulator, `make run` (`WINDOW=1`), `make screenshot`, `make test`, `make test-threads`, `make test-memory`; the board: `make nano`, `nano-flash`, `nano-log`, `nano-test` |
+| `Makefile` | The emulator, `make run` (`WINDOW=1`), `make screenshot`, `make test`, `make test-threads`, `make test-memory`; the board: `make nano`, `nano-flash`, `nano-log`, `nano-kshell`, `nano-test` |
 | `kernel/platform.h` | The interface |
 | `kernel/kernel.h` | What the platform calls: `kernel_main`, `kernel_stop`, `kernel_crash`; and `kernel_restart` |
 | `kernel/main.c`, `stop.c`, `crash.c` | Those functions |
@@ -27,11 +27,12 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/pc/checks.c` | The memory checks that programs call in `make test-memory` |
 | `platform/nano/platform_types.h`, `nano.h` | The Nano's locks; what its files share |
 | `platform/nano/thread.c`, `lock.c`, `memory.c`, `system.c` | The calls of the interface, on FreeRTOS and IDF |
+| `platform/nano/button.c` | BOOT opens kshell |
 | `platform/nano/code.c` | The calls for programs, which refuse until 5.1c |
 | `platform/nano/fault.c` | Faults, stack overflows and IDF's aborts become kernel crashes |
 | `platform/nano/main.c`, `drivers.c` | The start; the list of drivers, empty |
 | `platform/nano/kernel.cmake`, `sdkconfig.defaults` | The sources and IDF's options, for the OS and for the test firmware |
-| `scripts/nano.py` | From the PC: shows the log, runs the board's tests, names the functions of a crash |
+| `scripts/nano.py` | From the PC: shows the log, runs kshell and the board's tests, names the functions of a crash |
 | `test/nano/tests.txt`, `runner.c` | The list of the board's tests; runs the one the PC names |
 | `test/nano/cores.c`, `interrupt.c` | An `IrqLock` between the two cores; a real interrupt that wakes a thread |
 | `test/nano/accessible.c` | `mem_accessible` over the whole address space of the board |

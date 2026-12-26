@@ -7,6 +7,11 @@
 #include "nano.h"
 #include "platform.h"
 
+/* The heap's own headers, which expect this, for heap_locked_by_stopped_core. */
+#define MULTI_HEAP_FREERTOS
+#include "multi_heap_platform.h"
+#include "heap_private.h"
+
 #define MEMORY_SIZE (32u * 1024 * 1024)
 
 static void *alloc(size_t size)
@@ -39,14 +44,26 @@ void mem_free(void *p)
 /* FreeRTOS has it (port.c), but in no header: how many spinlocks each core holds. */
 extern volatile UBaseType_t port_uxCriticalNesting[];
 
-/* The heap has a spinlock. The core that holds it can take it again, so a crash inside the heap
- * is no trouble. But if the other core was frozen with it, waiting would never end. */
+/* Was the other core stopped while it held the lock of one of these heaps? This one can take it
+ * again even if it crashed inside the heap. */
+static bool heap_locked_by_stopped_core(void)
+{
+    const uint32_t mine = esp_cpu_get_core_id() == 0 ? SPINLOCK_OWNER_ID_0 : SPINLOCK_OWNER_ID_1;
+    const heap_t *heap;
+
+    SLIST_FOREACH(heap, &registered_heaps, next)
+        if (heap_caps_match(heap, MALLOC_CAP_SPIRAM) && heap->heap_mux.owner != SPINLOCK_FREE &&
+            heap->heap_mux.owner != mine)
+            return true;
+    return false;
+}
+
 void mem_info(MemInfo *info)
 {
     multi_heap_info_t heap;
 
     *info = (MemInfo){ 0 };
-    if (threads_frozen() && port_uxCriticalNesting[!esp_cpu_get_core_id()] > 0)
+    if (threads_frozen() && heap_locked_by_stopped_core())
         return;
     heap_caps_get_info(&heap, MALLOC_CAP_SPIRAM);
     info->total = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
