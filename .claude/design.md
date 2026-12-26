@@ -449,9 +449,9 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Bein
   - Files: open, close, read or write at a position, write at the end, change the size, save to the card now.
   - Names: create a file, folder or link; remove; rename or move within the card; list a folder; see the details (type, size, date, executable, read-only, where a link points); change the date and the executable and read-only marks.
   - The card: name, format, size, free space, read-only. fs also says when a card appears or goes away.
+- **Its header is stable** (DECISIONS "The header of fs is a stable interface").
 - **What fs does above the FAT code and the PC folder**, once for both: saving after a second, exact dates, refused characters, removing an open file, two programs with one file, trying again after a driver restart.
 - **Capitals** are ignored by each. On Linux the PC folder has to search for the name; if it holds both `A.txt` and `a.txt`, only one can be reached, and the log says so.
-
 - **The small choices**: DECISIONS "The file systems' small choices".
 
 Open, for the settings module: `/settings/mounts` isn't like the other settings. It isn't saved, the kernel changes it when a card comes or goes, and a change by a program must reach fs, which may refuse it (a file is open).
