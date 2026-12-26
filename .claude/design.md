@@ -415,13 +415,15 @@ What he would like it to do (Andre, 2026-12-26; the details are being designed):
 5. A crude editor for what is at a path.
 6. A command to read and write streams.
 7. A crude editor for databases.
-8. Not sure yet: call any function of a driver or module.
+8. Do what the functions of the drivers and modules offer, through higher-level commands.
 9. Show memory, the heaps, the tasks and the processes, as Ace's kshell did.
 10. Look into one process, such as at its memory.
 
 The list of drivers and modules shows for each its state, how many errors and restarts it had since start, and the last error with its time, such as `sd: working, 40 errors, 40 restarts, last: no answer, 3 min ago` (DECISIONS "Drivers and modules count their errors"). The drivers' common part, already built, doesn't count them yet.
 
 The details of a driver or module come from the table of its values (DECISIONS "Each driver and module has a table of its values"): `show sound` prints them, `set sound.volume 40` changes one (the names of the commands are examples). To define: how a table describes a list, such as the open files or connections.
+
+The same table lists the actions of the driver or module (DECISIONS "Drivers and modules offer named actions to kshell"): `do sd restart`, `do sound tone 440 500`. To define: which actions still work after a crash, since they run the module's code.
 
 How it reaches things (Claude's proposal, shown to Andre):
 
