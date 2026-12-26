@@ -16,7 +16,7 @@ In `pc.h`: `extern DiskDriver disk_driver;` (named `sd` in the log) and
 void disk_init(const char *path);
 ```
 
-- `disk_init` opens the card and keeps it open for `start`. The main program calls it after `log_init` and `folder_open`; a test calls it again in its `kernel_main`, with its own file.
+- `disk_init` opens the card and keeps it open for `start`. `main.c` calls it beside `input_init`, since it needs the log (with `--window`, a refusal closes the window that just opened); a test calls it again in its `kernel_main`, with its own file.
 - **Opening**, one function for `disk_init`, `start` and `check`: `O_RDWR | O_CLOEXEC | O_NONBLOCK` (so that a FIFO can't block it); on `EACCES` or `EROFS` again with `O_RDONLY`, and the card is read-only. Then `fstat`: an ordinary file, not empty, a multiple of 512 bytes. Then `flock(LOCK_EX | LOCK_NB)`, which works on a read-only file too. The size is read only here.
 - **What a failure does**: a missing file (`ENOENT`) is an empty slot, with one error line in the log at start (`disk_init`). Anything else ends the program with status 1 in `disk_init`, with a message on stderr like those of `folder.c`: the path and the reason. In `start` and `check` it is an empty slot, with an error line only when the reason differs from the last one, since `check` runs every second.
 - **`start`**: opens the card if it isn't open (a driver restart), and announces it. An empty slot is `OK`. **`stop`**: closes the file.
@@ -34,11 +34,11 @@ void disk_init(const char *path);
 
 ## Steps
 
-1. `disk.c`, `pc.h`, and `&disk_driver.common` in `platform/pc/drivers.c`, after the screen.
-2. `main.c`: `--card FILE`, in the usage text too. `read_options` returns only the folder today: make it fill a struct, unless 6.2b or 6.3b (which add options too) already did. `Makefile`: `make run CARD=<file>`, and the new test in `TESTS`, beside `test/pc/screen.c`.
+1. `disk.c`, `pc.h`, and `&disk_driver.common` in `platform/pc/drivers.c`, at the end of the list.
+2. `main.c`: `--card FILE`, in the usage text too. It goes in the struct `Options`. `Makefile`: `make run CARD=<file>`, and the new test in `TESTS`, beside `test/pc/screen.c`.
 3. The tests below; `make test` and `make test-threads`.
 4. Documents, same commit:
-   - `doc/internals/emulator.md`: the option, a section "SD card" (what it is, taking it out by moving the file, read-only, two emulators, when an image is refused), and the first paragraph, which says there are no other devices. How to create one: `truncate -s 64M card.img`, then `mkfs.fat -F 32 card.img` (try both first; `/usr/sbin` may not be in the PATH). Warn not to mount the image on the PC while the emulator uses it.
+   - `doc/internals/emulator.md`: the option, a section "SD card" (what it is, taking it out by moving the file, read-only, two emulators, when an image is refused), and the first paragraph, which lists the devices. How to create one: `truncate -s 64M card.img`, then `mkfs.fat -F 32 card.img` (try both first; `/usr/sbin` may not be in the PATH). Warn not to mount the image on the PC while the emulator uses it.
    - `modules/kernel/drivers.md`: the Code map.
 
 ## Tests
