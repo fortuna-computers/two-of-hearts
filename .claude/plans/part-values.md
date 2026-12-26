@@ -2,7 +2,7 @@
 
 **Goal:** a part describes its values in a table; common functions read, print, parse, change and check them. After 4.1a.
 
-**Decisions:** DECISIONS "Parts: one table for kshell and for programs (4.1)", "Each driver and module has a table of its values", "Kshell points at what looks wrong: `check`". Nothing here may mention or depend on kshell: programs will use the same functions through `/kernel` (7.18), while other programs run.
+**Decisions:** DECISIONS "Parts: one table for kshell and for programs (4.1)", "Each driver and module has a table of its values", "Kshell points at what looks wrong: `check`". Nothing here may mention or depend on kshell: a program will use the same functions through `introspection` (7.18), while other programs run.
 
 ## Interface
 
