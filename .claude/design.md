@@ -426,10 +426,11 @@ How it reaches things (Claude's proposal, shown to Andre):
 ### The resource path resolver
 
 It finds what a path points to and passes the call to the module that owns it (DECISIONS "Resources and files are different things, and the resolver finds what a path is"). Not designed yet: it needs its own DESIGN session. Work common to all resources that needs an owner, which isn't the resolver, whose only goal is finding (Claude's list, not agreed yet):
-- What is open: which program has what, and the position in each file; hands open resources to a new program; closes everything and releases the locks when a program ends; hides a removed resource until its last user closes it.
+- What is open: which program has what, and the position of each stream on a file; hands open resources to a new program; closes everything and releases the locks when a program ends; hides a removed resource until its last user closes it.
 - Between programs: the lock of every resource, and waiting for several at once.
 - Copies and moves between different places, and their jobs. Perhaps a module of its own.
-- Databases as JSON text (Claude's proposal: a separate module).
+
+Databases, and their JSON and TOML text, belong to the module `database`, above fs (DECISIONS "A module `database` converts between JSON and databases, and fs knows only bytes"). Not designed yet.
 
 What programs create to communicate, in `/share` and in their `/proc` folders, belongs to the module `ipc` (DECISIONS "The module `ipc` owns what programs create to communicate"; "Communication between programs (IPC)" below).
 
