@@ -57,7 +57,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 6.2b The list of programs and the numbered kernel calls (exit, sleep, log), every number documented; `make run PROGRAM=hello`. After 6.2a, better after 5.2a. Plan: `.claude/plans/programs-kernel.md`. | ✅ | M | Opus |
 | 6.2c The build with memory checks, `make test-memory`. After 6.2b. Plan: `.claude/plans/programs-checks.md`. | ✅ | S | Opus |
 | 6.5 SD card as a PC folder. After 7.1, whose FAT code it replaces. | | | |
 | 6.6c1 Network: TCP and UDP through the PC. After 5.2c. Plan: `.claude/plans/emulator-network.md`. | ✅ | L | Opus |

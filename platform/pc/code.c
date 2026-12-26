@@ -325,7 +325,7 @@ static void describe_place(const Code *code, uintptr_t instruction, char *where,
             in_code = true;
     }
     if (!in_code)
-        snprintf(where, size, "outside the program");
+        snprintf(where, size, "code outside the program");
     else if (ask_addr2line(code, instruction - code->base, answer, sizeof answer) &&
              sscanf(answer, "%63s %63s", function, line) == 2 && function[0] != '?')
         snprintf(where, size, "%s, %s", function, line);

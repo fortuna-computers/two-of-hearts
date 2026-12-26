@@ -595,4 +595,5 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 | [Drivers](modules/kernel/drivers.md) | What all drivers share: the list, their devices, restarts. The interface of each device type. |
 | [Platform](modules/kernel/platform.md) | The platform interface and its versions for the PC and the Nano; the kernel's start, log and crash. |
 | [POSIX](modules/kernel/posix.md) | Every POSIX function checked against the kernel: what works, what the kernel lacks, what can't work. |
+| [Programs](modules/kernel/programs.md) | The list of running programs and the numbered kernel calls; later part of `process`. |
 | [Video](modules/kernel/video.md) | VGA output: pins, resistor DACs, palette, modes. |

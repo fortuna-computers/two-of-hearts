@@ -43,7 +43,13 @@ void irq_unlock(IrqLock *l);
 
 /* A program in memory. */
 typedef struct Code Code;
-typedef enum { CODE_OK, CODE_NOT_A_PROGRAM, CODE_OTHER_PLATFORM, CODE_NO_MEMORY } CodeStatus;
+typedef enum {
+    CODE_OK,
+    CODE_NOT_A_PROGRAM,
+    CODE_OTHER_PLATFORM,
+    CODE_NO_MEMORY,
+    CODE_REFUSED, /* only from program_start: the computer is stopping */
+} CodeStatus;
 
 /* The gate: a program's only way into the kernel. */
 typedef long Gate(long number, long a, long b, long c, long d, long e, long f);

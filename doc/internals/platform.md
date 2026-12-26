@@ -259,6 +259,8 @@ freed afterwards. Each load is a separate copy, with its own variables. `code_un
 - `CODE_OTHER_PLATFORM`: a program for another processor.
 - `CODE_NO_MEMORY`: its code and variables don't fit.
 
+`CODE_REFUSED` is never its answer, only that of [`program_start`](kernel-programs.md).
+
 ### Notes
 
 `code_unload` only when no thread is running it.

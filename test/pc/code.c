@@ -308,7 +308,7 @@ static void test_crashes(void)
     check_crash("bad-write", "write to 0x8", "crash, bad-write.c:8");
     check_crash("bad-read", "read from 0x8", "crash, bad-read.c:8");
     check_crash("overflow", "write to 0x", "use_all_stack, overflow.c:");
-    check_crash("null-call", "read from 0x0", "outside the program");
+    check_crash("null-call", "read from 0x0", "code outside the program");
     check_crash("invalid", "invalid instruction", "main, invalid.c:4");
     CHECK(open_files() == files);
 

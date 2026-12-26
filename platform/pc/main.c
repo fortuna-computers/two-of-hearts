@@ -14,11 +14,13 @@ static void print_usage(FILE *file)
 {
     fprintf(file,
             "Usage: emulator [--dir PATH] [--card FILE] [--sound-file FILE] [--window]\n"
+            "                [--program FILE]\n"
             "Runs Two of Hearts on this PC. Ctrl-C stops it.\n"
             "  --dir PATH         the emulator's folder (~/.two-of-hearts)\n"
             "  --card FILE        the SD card, an image file (none)\n"
             "  --sound-file FILE  also writes the sound to this WAV file\n"
             "  --window           opens a window, with keyboard, mouse and sound\n"
+            "  --program FILE     runs this program after the start\n"
             "  --help             shows this text\n");
 }
 
@@ -26,6 +28,7 @@ typedef struct {
     const char *folder; /* NULL for the default one */
     const char *card;   /* the image file, or NULL for an empty slot */
     const char *sound_file; /* or NULL */
+    const char *program;    /* its file, or NULL */
     bool window;
 } Options;
 
@@ -35,6 +38,7 @@ static Options read_options(int argc, char **argv)
         { "dir", required_argument, NULL, 'd' },
         { "card", required_argument, NULL, 'c' },
         { "sound-file", required_argument, NULL, 's' },
+        { "program", required_argument, NULL, 'p' },
         { "window", no_argument, NULL, 'w' },
         { "help", no_argument, NULL, 'h' },
         { NULL, 0, NULL, 0 },
@@ -52,6 +56,9 @@ static Options read_options(int argc, char **argv)
             break;
         case 's':
             chosen.sound_file = optarg;
+            break;
+        case 'p':
+            chosen.program = optarg;
             break;
         case 'w':
             chosen.window = true;
@@ -74,8 +81,11 @@ static Options read_options(int argc, char **argv)
 
 static void run_kernel(void *arg)
 {
-    (void)arg;
+    const char *program = arg;
+
     kernel_main();
+    if (program)
+        start_program_file(program);
 }
 
 static void stop_and_exit(void *arg)
@@ -120,7 +130,7 @@ int main(int argc, char **argv)
     if (chosen.window)
         speaker_init();
 
-    if (!thread_create("kernel", run_kernel, NULL, 0, PRIORITY_NORMAL))
+    if (!thread_create("kernel", run_kernel, (void *)chosen.program, 0, PRIORITY_NORMAL))
         kernel_crash("cannot create the kernel's thread");
 
     if (chosen.window) {

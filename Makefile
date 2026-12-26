@@ -26,7 +26,7 @@ $(addprefix $(BUILD)/,platform/pc/window.o platform/pc/speaker.o test/pc/window.
 # The test programs, which the emulator loads. Never with SANITIZE: two copies of a program at the
 # same address, one after the other, would be reported as threads without a lock.
 PROGRAM_CFLAGS  := -std=c17 -Wall -Wextra -Werror -g -Og -fno-omit-frame-pointer -fPIC \
-                   -fvisibility=hidden -ffreestanding
+                   -fvisibility=hidden -ffreestanding -Ikernel
 PROGRAM_LDFLAGS := -nostdlib -shared -Wl,-Bsymbolic -Wl,-z,now -Wl,--no-undefined
 PROGRAM_START   := $(BUILD)/test/programs/start.o
 PROGRAMS := $(patsubst %.c,$(BUILD)/%.prog,$(filter-out %/start.c,$(wildcard test/programs/*.c)))
@@ -70,10 +70,12 @@ $(BUILD)/version.h $(NANO)/version.h: FORCE
 	@echo '#define VERSION "$(VERSION)"' | cmp -s - $@ || echo '#define VERSION "$(VERSION)"' > $@
 
 # make run DIR=<path> uses another folder than ~/.two-of-hearts; WINDOW=1 opens the window;
-# CARD=<file> is the SD card; SOUND_FILE=<file> gets the sound.
-run: all
+# CARD=<file> is the SD card; SOUND_FILE=<file> gets the sound; PROGRAM=<name> starts one of
+# test/programs.
+run: all $(PROGRAM:%=$(BUILD)/test/programs/%.prog)
 	@$(BUILD)/emulator $(if $(DIR),--dir '$(DIR)') $(if $(CARD),--card '$(CARD)') \
-	    $(if $(SOUND_FILE),--sound-file '$(SOUND_FILE)') $(if $(WINDOW),--window)
+	    $(if $(SOUND_FILE),--sound-file '$(SOUND_FILE)') $(if $(WINDOW),--window) \
+	    $(PROGRAM:%=--program '$(BUILD)/test/programs/%.prog')
 
 # make screenshot, with the same DIR, saves what a running emulator shows.
 screenshot:
@@ -91,10 +93,11 @@ $(BUILD)/test/programs/%.prog: $(BUILD)/test/programs/%.o $(PROGRAM_START)
 	$(CC) $(PROGRAM_LDFLAGS) -o $@ $^
 
 # What the tests find in their environment.
-TEST_PATHS := BUILD=$(BUILD) PROGRAMS=$(BUILD)/test/programs
+TEST_ENVIRONMENT := BUILD=$(BUILD) PROGRAMS=$(BUILD)/test/programs SANITIZE=$(SANITIZE)
 
 test: all $(TESTS) $(STUCK) $(SCRIPTED) $(PROGRAMS)
-	@$(TEST_PATHS) test/run.sh $(TESTS) $(STUCK) $(SCRIPTS) test/pc/crashes.sh
+	@$(TEST_ENVIRONMENT) test/run.sh $(TESTS) $(STUCK) $(SCRIPTS) test/pc/crashes.sh \
+	    test/pc/calls.sh
 
 # The same under ThreadSanitizer, which finds data that two threads use without a lock.
 # Without the crashes, which it would report as its own.
@@ -102,7 +105,7 @@ test-threads:
 	@$(MAKE) --no-print-directory BUILD=build/pc-threads SANITIZE=-fsanitize=thread run-thread-tests
 
 run-thread-tests: all $(TESTS) $(SCRIPTED) $(PROGRAMS)
-	@$(TEST_PATHS) test/run.sh $(TESTS) $(SCRIPTS)
+	@$(TEST_ENVIRONMENT) test/run.sh $(TESTS) $(SCRIPTS)
 
 # ---- The board. Only these need ESP-IDF ----
 

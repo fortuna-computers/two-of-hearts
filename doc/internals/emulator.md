@@ -4,8 +4,8 @@ The kernel running on a Linux PC as an ordinary program. It is the same `kernel/
 the board, over the PC's version of the [platform interface](platform.md), in
 `platform/pc/`. So far it has a [screen](#screen), a keyboard, a mouse, a
 [clock and NVRAM](#clock-and-nvram), [sound](#sound) and an [SD card](#sd-card), but nothing
-that uses them, and no other devices. The platform can run [programs](#programs), but nothing
-starts them yet, except the tests.
+that uses them, and no other devices. It can start one [program](#programs), given in the
+command line.
 
 ## Starting and stopping
 
@@ -15,6 +15,7 @@ make run DIR=/tmp/two  # with another folder
 make run WINDOW=1      # with a window
 make run CARD=card.img # with an SD card
 make run SOUND_FILE=sound.wav # writes the sound to a file
+make run PROGRAM=hello # starts a program
 ```
 
 The [log](kernel-log.md) goes to the terminal:
@@ -45,7 +46,7 @@ The [log](kernel-log.md) goes to the terminal:
 1.426 kernel: stopped
 ```
 
-Ctrl-C, or SIGTERM, stops the [drivers](drivers.md) and then the emulator, with status 0. A second Ctrl-C while it is stopping
+Ctrl-C, or SIGTERM, stops the programs, the [drivers](drivers.md) and then the emulator, with status 0. A second Ctrl-C while it is stopping
 ends it at once. `kill -9` is the power cut.
 
 A restart runs the same program again from zero, with the same options and process number.
@@ -57,6 +58,7 @@ The program is `build/pc/emulator`.
 - `--dir PATH`: the emulator's folder.
 - `--card FILE`: the image file that is the [SD card](#sd-card).
 - `--sound-file FILE`: also writes the [sound](#sound) to this WAV file.
+- `--program FILE`: starts this [program](#programs).
 - `--window`: opens the [window](#window), and plays the sound on the PC's speakers.
 - `--help`: shows the options.
 
@@ -196,6 +198,21 @@ Programs run through the [platform interface](platform.md#code_run), each in a k
 and are loaded by Linux's own loader. They are compiled for the PC's processor, without
 Linux's C library. Those in `test/programs/` are made by `make test`, one `.prog` file for each
 `.c`, in `build/pc/test/programs/`.
+
+Until there is a shell, one program can be started with the emulator. `make run PROGRAM=hello`
+builds and starts `test/programs/hello.c`; `--program FILE` starts any `.prog` file:
+
+```
+0.000 kernel: started
+0.001 hello: Hello from a program
+0.502 hello: Goodbye
+0.502 program: hello (1) finished, result 0
+```
+
+The emulator goes on when the program ends. If the file can't be read or isn't a program, the
+log says why, and the emulator goes on too. After a restart the program starts again. See
+[Programs](kernel-programs.md) for how the kernel runs it, and [Kernel calls](calls.md) for
+what it can ask.
 
 - A program that crashes ends alone, and the emulator goes on. `addr2line` gives the function
   and the line; without it there is only the position in the file, such as `position 0x284`.

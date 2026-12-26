@@ -4,5 +4,5 @@
 int main(void)
 {
     for (;;)
-        kernel_call(1, 0, 0, 0, 0, 0, 0);
+        sleep_ms(0);
 }

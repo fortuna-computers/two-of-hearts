@@ -169,6 +169,9 @@ void speaker_start(void);
 void speaker_play(const int16_t *samples, unsigned count);
 void speaker_stop(void); /* at once */
 
+/* Starts the program in this file and logs how it ends. After kernel_main, in its thread. */
+void start_program_file(const char *path);
+
 /* The file that is the SD card, or NULL for an empty slot. Before drivers_start. Ends the
  * program with a message if it can't be a card; a missing file is only an empty slot. */
 void disk_init(const char *path);

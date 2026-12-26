@@ -3,5 +3,5 @@
 
 int main(void)
 {
-    return (int)kernel_call(1, 0, 0, 0, 0, 0, 0);
+    return (int)kernel_call(CALL_SLEEP, 0, 0, 0, 0, 0, 0);
 }

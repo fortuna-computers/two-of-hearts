@@ -1,6 +1,7 @@
 /* Stopping programs that don't help. Not under ThreadSanitizer: it delays signals until the
  * thread calls something, so that a stuck program would never end. */
 #include "kernel.h"
+#include "program.h"
 #include "running.h"
 
 #define PAIRS 4
@@ -86,9 +87,44 @@ static void test_many(void)
     code_unload(looping);
 }
 
+/* ---- The same, through the list of programs ---- */
+
+static void on_end(int number, const ProgramEnd *end, void *arg)
+{
+    (void)number;
+    CHECK(end->reason == PROGRAM_STOPPED);
+    atomic_fetch_add((atomic_int *)arg, 1);
+}
+
+static void test_program_stop(void)
+{
+    size_t size;
+    void *file = program_file("stuck", &size);
+    atomic_int ended = 0;
+    int first, second;
+
+    CHECK(program_start("stuck", file, size, on_end, &ended, &first) == CODE_OK);
+    CHECK(program_start("stuck", file, size, on_end, &ended, &second) == CODE_OK);
+    mem_free(file);
+    thread_sleep(50);
+    CHECK(atomic_load(&ended) == 0);
+
+    CHECK(program_stop(first));
+    for (int i = 0; i < 1000 && atomic_load(&ended) == 0; i++)
+        thread_sleep(1);
+    CHECK(atomic_load(&ended) == 1);
+
+    uint64_t start_us = time_now_us();
+    programs_stop();
+    CHECK(atomic_load(&ended) == 2);
+    CHECK(time_now_us() - start_us < 1000000);
+}
+
 void kernel_main(void)
 {
+    programs_init();
     test_stuck();
     test_many();
+    test_program_stop();
     test_end();
 }

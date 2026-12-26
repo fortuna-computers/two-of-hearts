@@ -2,7 +2,33 @@
 #ifndef PROGRAM_H
 #define PROGRAM_H
 
+#include <stddef.h>
+#include <stdint.h>
+
+#include "calls.h"
+
+#define FOREVER UINT32_MAX
+
 /* Calls the kernel, through the gate. */
 long kernel_call(long number, long a, long b, long c, long d, long e, long f);
+
+static inline _Noreturn void program_exit(int result)
+{
+    kernel_call(CALL_EXIT, result, 0, 0, 0, 0, 0);
+    __builtin_unreachable();
+}
+
+static inline void sleep_ms(uint32_t ms)
+{
+    kernel_call(CALL_SLEEP, (long)ms, 0, 0, 0, 0, 0);
+}
+
+static inline void log_text(const char *text, size_t size)
+{
+    kernel_call(CALL_LOG, (long)text, (long)size, 0, 0, 0, 0);
+}
+
+/* A constant text, without its final zero. */
+#define LOG(text) log_text(text, sizeof text - 1)
 
 #endif

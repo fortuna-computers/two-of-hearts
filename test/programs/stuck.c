@@ -3,7 +3,7 @@
 
 int main(void)
 {
-    kernel_call(1, 0, 0, 0, 0, 0, 0);
+    sleep_ms(0);
     for (volatile unsigned i = 0;; i++)
         ;
 }

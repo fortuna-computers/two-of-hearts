@@ -1,7 +1,8 @@
 #!/bin/bash
 # The emulator as a program: start, stop, its folder, two at once, options, the SD card, the
-# sound file, restart.
-# Always in temporary folders. BUILD is the folder with the compiled emulator.
+# sound file, --program, restart.
+# Always in temporary folders. BUILD is the folder with the compiled emulator, PROGRAMS that of
+# the programs.
 emulator=$BUILD/emulator
 tmp=$(mktemp -d)
 failed=0
@@ -120,6 +121,49 @@ refuse 1 "cannot write $tmp/no/sound.wav: No such file" \
     --dir "$tmp/second" --sound-file "$tmp/no/sound.wav"
 refuse 1 "cannot write /dev/full: No space left" --dir "$tmp/second" --sound-file /dev/full
 refuse 2 'Usage:' --sound-file
+
+# wait_line NAME TEXT: a line of that log must end in TEXT.
+wait_line() {
+    for _ in $(seq 100); do
+        grep -qE "^[0-9]+\.[0-9]{3} $2\$" "$tmp/$1.log" && return
+        sleep 0.05
+    done
+    fail "$1: no \"$2\" in: $(cat "$tmp/$1.log")"
+}
+
+# --program
+start hello --program "$PROGRAMS/hello.prog"
+wait_line hello 'hello: Hello from a program'
+wait_line hello 'hello: Goodbye'
+wait_line hello 'program: hello \(1\) finished, result 0'
+kill -0 $pid || fail "the emulator ended with its program"
+stop $pid hello INT
+
+start crash --program "$PROGRAMS/bad-write.prog"
+wait_line crash 'program: ERROR: bad-write \(1\) crashed: write to 0x8, in .*'
+stop $pid crash INT
+
+start asleep --program "$PROGRAMS/sleep-forever.prog"
+wait_line asleep 'sleep-forever: sleeping'
+stop $pid asleep INT
+wait_line asleep 'program: sleep-forever \(1\) stopped'
+
+# ThreadSanitizer delays signals, so there a stuck program would never end.
+if [ -z "$SANITIZE" ]; then
+    start stuck --program "$PROGRAMS/stuck.prog"
+    sleep 0.2
+    stop $pid stuck INT
+    wait_line stuck 'program: stuck \(1\) stopped'
+fi
+
+echo 'This is only a text, long enough to have the header of a program inside.' >"$tmp/text-file"
+start no-program --program "$tmp/none.prog"
+wait_line no-program "program: ERROR: cannot start $tmp/none.prog: No such file or directory"
+stop $pid no-program INT
+start text --program "$tmp/text-file"
+wait_line text "program: ERROR: cannot start $tmp/text-file: not a program"
+stop $pid text INT
+refuse 2 'Usage:' --program
 
 output=$(timeout 10 "$BUILD/test/pc/restart" --dir "$tmp/restart" 2>&1)
 status=$?
