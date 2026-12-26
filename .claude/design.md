@@ -456,6 +456,7 @@ The commands (DECISIONS "Kshell's list of commands and small choices", "Kshell u
 | `ls`, `cd` | lists a folder, moves to another | no |
 | `cp`, `mv`, `rm`, `mkdir` | copies, moves, removes, makes a folder | no |
 | `read PATH` | prints a file, or what is waiting in a stream | no |
+| `hexdump PATH` | shows the bytes of a file, stream or block, in hexadecimal and as letters | no |
 | `write PATH TEXT` | writes to a file or stream | no |
 | `edit PATH` | opens the text editor, for files and databases | no |
 | `set PATH KEY VALUE` | changes one key of a database | no |
@@ -470,11 +471,12 @@ Small choices:
 - Kshell checks each address of a list and stops at a limit, so that a list damaged by a crash can't trap it. `ram` and `wram` check every address too.
 - `check`: "recent" errors are from the last 10 minutes, and waiting "too long" for a lock is over 5 seconds.
 - `read` on a stream prints what is already in it and returns at once (DECISIONS "Kshell doesn't show a stream live"). It takes the messages, so the program won't get them.
+- `read` refuses what isn't text, unless forced (DECISIONS "`read` is for text, `hexdump` for bytes"). Claude's proposals, not agreed yet: `read -f PATH` forces it, and `hexdump PATH START` begins at a position, for big things such as the card.
 - `write` adds to the end of a file, and creates it if it doesn't exist.
 - `cp` and `mv` ask before replacing something; `rm` refuses a folder that isn't empty; `unset` of a key that doesn't exist or is read-only says so and changes nothing.
 - A command that can't work after a crash says so.
 - Typing: history with the arrows; Tab completes commands, paths, modules and values.
-- Long output stops at each full screen; a key continues, Ctrl-C ends it.
+- Output of `read` and `hexdump` larger than the screen opens in a mode like `less`, to move up and down in it. For the other commands, long output stops at each full screen; a key continues, Ctrl-C ends it.
 
 How it reaches things (Claude's proposal, shown to Andre):
 
