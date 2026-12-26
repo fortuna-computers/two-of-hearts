@@ -1,5 +1,5 @@
 /* The emulator's keyboards and mice. The PC's always exist, and the window or a test moves them.
- * The paired ones are there while bluetooth.c has them connected, and only tests move them. */
+ * The paired ones are there while bt.c has them connected, and only tests move them. */
 #include "devices/keyboard.h"
 #include "devices/mouse.h"
 

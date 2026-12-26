@@ -17,7 +17,7 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `platform/pc/network-names.c`, `network-interfaces.c` | Its names, a thread for each search; its two interfaces and the cable |
 | `test/pc/network.c`, `network-names.c` | TCP and UDP; names, ping, interfaces and the cable |
 | `platform/pc/wifi.c`, `test/pc/wifi.c` | The emulator's invented Wi-Fi, which connects the network's `wifi` interface |
-| `platform/pc/bluetooth.c`, `test/pc/bluetooth.c` | The emulator's invented Bluetooth and its three peers |
+| `platform/pc/bt.c`, `test/pc/bt.c` | The emulator's invented Bluetooth and its three peers |
 | `platform/pc/input.c`, `test/pc/input.c`, `input-events.h` | The emulator's keyboards and mice: the PC's and the Bluetooth ones |
 | `platform/pc/rtc.c`, `nvram.c` | The emulator's clock and NVRAM, kept in its folder; `file_save` in `folder.c` writes their files |
 | `test/kernel/drivers.c` | Everything with fake drivers, in one start and one stop |
@@ -81,7 +81,7 @@ What all drivers share, and the interface of each device type. What it does: `do
   - "left" is also logged when another join, off or a restart leaves a network. Why: the log then pairs every "joined".
 - **2026-12-26, The emulator's Bluetooth as built (6.6d2).**
   - A connected peer still in the list, but with other keys, stays connected. Why: only one left out of the list is forgotten.
-  - `bluetooth_fail_next_pairing` is used up by the next pairing that starts, also if it is then stopped.
+  - `bt_fail_next_pairing` is used up by the next pairing that starts, also if it is then stopped.
   - A connected peer keeps its turn in a search, which passes without a report. Why: simplest.
   - `input_release_all` and `input_lights` are the PC's keyboard and mouse only. Why: the window uses them.
 - **2026-12-25, The emulator's clock, NVRAM and sound as built (6.6a, 6.6b).**

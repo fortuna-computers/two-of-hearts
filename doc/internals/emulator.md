@@ -315,7 +315,7 @@ Always there, driven through `bluetooth.h` as any other (see
   still works. An unknown address or wrong keys is a line in the log, and never connects.
 - A restart of the driver leaves the radio off, with an empty list.
 - Tests make the next pairing that starts fail, as with a wrong number, with
-  `bluetooth_fail_next_pairing()`.
+  `bt_fail_next_pairing()`.
 - The log tells each peer connected and disconnected.
 
 ## Programs

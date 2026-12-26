@@ -429,7 +429,7 @@ static Error stop_pairing(Device *d)
 }
 
 static BluetoothDriver bluetooth = {
-    .common = { .name = "bluetooth", .type = DEVICE_BLUETOOTH },
+    .common = { .name = "bt", .type = DEVICE_BLUETOOTH },
     .set_on = set_on,
     .set_paired = set_paired,
     .search = search,

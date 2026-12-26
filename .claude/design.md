@@ -431,7 +431,7 @@ The same table lists the actions of the driver or module (DECISIONS "Drivers and
 
 Each command on a resource takes a path, and opens and closes it by itself: `read /sd/notes.txt`, `write /proc/12/signals stop` (DECISIONS "Kshell's commands on resources open and close by themselves").
 
-A crude full-screen text editor, `edit`, serves files and databases; a database appears as JSON, and a save with an error in it is refused, says the line, and stays in the editor. `set /settings/sound volume 40` changes one key of a database (DECISIONS "Kshell has one text editor, and `set` for a single value"). `unset /settings/sound volume` deletes one key.
+A crude full-screen text editor, `edit`, serves files and databases; a database appears as JSON, and a save with an error in it is refused, says the line, and stays in the editor. `set /settings/audio volume 40` changes one key of a database (DECISIONS "Kshell has one text editor, and `set` for a single value"). `unset /settings/audio volume` deletes one key.
 
 The programs are paused, but `run 2000` lets them go for 2000 milliseconds, and `run` until a key is pressed (DECISIONS "Kshell can let the programs run for a while"). A program that draws straight to the screen, such as a full-screen game, stays paused, and kshell says so.
 
@@ -467,7 +467,7 @@ The commands (DECISIONS "Kshell's list of commands and small choices", "Kshell u
 | `exit` | leaves kshell, and the programs go on | no |
 
 Small choices:
-- `set sound.volume 40` changes only the running value, until a restart. To keep a change: `set /settings/sound volume 40`.
+- `set sound.volume 40` changes only the running value, until a restart. To keep a change: `set /settings/audio volume 40`.
 - Kshell checks each address of a list and stops at a limit, so that a list damaged by a crash can't trap it. `ram` and `wram` check every address too.
 - `check`: "recent" errors are from the last 10 minutes, and waiting "too long" for a lock is over 5 seconds.
 - `read` on a stream prints what is already in it and returns at once (DECISIONS "Kshell doesn't show a stream live"). It takes the messages, so the program won't get them.

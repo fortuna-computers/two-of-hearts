@@ -58,7 +58,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 5.8 Nano: Bluetooth control (the driver `bt`), with keyboard and mouse. After 2.4c and 5.7. | | | |
 | 5.9 Nano: sound driver. After 5.4. | | | |
 | 5.10 Nano: network and Wi-Fi control, over Wi-Fi and Ethernet. After 2.4d, 2.8b, 5.1a and 5.2c. | | | |
-| 5.11 The new names of drivers and modules (DECISIONS "Names of drivers and modules"), everywhere: modules `sound` -> `audio`, `network` -> `net`, `disk` -> `storage`; path `/dev/sd` -> `/dev/storage/sd`; driver `bluetooth` -> `bt`. The drivers `sound`, `network` and `sd`, the device types and their headers keep their names. `design.md` and `TASKS.md` have them since 2026-12-26; left: the driver `bt` in code, tests and `doc/`, and a search for the old module names and path in comments, `doc/` and `.claude/` (old DECISIONS entries stay as they are). After 6.6d2. | | S | Sonnet |
 
 ### 6. Emulator and its kernel drivers
 

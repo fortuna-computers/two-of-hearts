@@ -118,7 +118,7 @@ extern SoundDriver sound_driver;
 extern DiskDriver disk_driver; /* "sd" in the log */
 extern NetworkDriver network_driver;
 extern WifiDriver wifi_driver;
-extern BluetoothDriver bluetooth_driver;
+extern BluetoothDriver bt_driver;
 
 /* Before anything else of the screen. */
 void screen_init(void);
@@ -162,13 +162,13 @@ void input_connect_paired_mouse(bool connected);
 void input_paired_key(unsigned key, bool pressed);
 void input_paired_mouse_move(int x, int y);
 
-/* ---- The invented Bluetooth (bluetooth.c) ---- */
+/* ---- The invented Bluetooth (bt.c) ---- */
 
 /* Before anything else of it. */
-void bluetooth_init(void);
+void bt_init(void);
 
 /* A fault: the next pairing that starts ends as one with a wrong number. Once. */
-void bluetooth_fail_next_pairing(void);
+void bt_fail_next_pairing(void);
 
 /* ---- The clock and the NVRAM. Their _init comes before anything else of them ---- */
 

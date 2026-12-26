@@ -35,7 +35,7 @@ static const Invented invented[] = {
 
 /* Covers all below, and is held during the events and the calls to input.c, which never calls
  * back. */
-static Lock bluetooth_lock;
+static Lock bt_lock;
 static Device *device;
 static Thread *thread;  /* NULL when it isn't running */
 static Thread *stopper; /* waits for the thread to end, or NULL */
@@ -109,7 +109,7 @@ static void set_connected(int peer, bool connected)
     if (peers[peer].connected == connected)
         return;
     peers[peer].connected = connected;
-    log_info("bluetooth", "%s %s", invented[peer].name, connected ? "connected" : "disconnected");
+    log_info("bt", "%s %s", invented[peer].name, connected ? "connected" : "disconnected");
     invented[peer].connect(connected);
 }
 
@@ -123,7 +123,7 @@ static void follow_list(void)
         int peer = find_peer(&paired[i].peer.address);
 
         if (peer < 0) {
-            log_info("bluetooth", "paired: nothing has the address of \"%.*s\"",
+            log_info("bt", "paired: nothing has the address of \"%.*s\"",
                      (int)sizeof paired[i].peer.name, paired[i].peer.name);
             continue;
         }
@@ -131,7 +131,7 @@ static void follow_list(void)
         if (has_right_keys(peer, &paired[i]))
             right[peer] = true;
         else
-            log_info("bluetooth", "paired: wrong keys for %s", invented[peer].name);
+            log_info("bt", "paired: wrong keys for %s", invented[peer].name);
     }
     for (int i = 0; i < PEERS; i++) {
         if (peers[i].connected && !listed[i])
@@ -251,23 +251,23 @@ static uint64_t next_due_us(void)
     return due_us;
 }
 
-static void run_bluetooth(void *arg)
+static void run_bt(void *arg)
 {
     (void)arg;
-    lock(&bluetooth_lock);
+    lock(&bt_lock);
     while (!stopper) {
         uint64_t now_us = time_now_us();
 
         if (do_due(now_us))
             continue;
         uint64_t due_us = next_due_us();
-        unlock(&bluetooth_lock);
+        unlock(&bt_lock);
         thread_sleep(due_us == NOT_DUE ? FOREVER : (uint32_t)((due_us - now_us + 999) / 1000));
-        lock(&bluetooth_lock);
+        lock(&bt_lock);
     }
     thread = NULL;
     thread_wake(stopper);
-    unlock(&bluetooth_lock);
+    unlock(&bt_lock);
 }
 
 /* ---- The calls ---- */
@@ -282,7 +282,7 @@ static void wake(void)
 static Error set_on(Device *d, bool on)
 {
     (void)d;
-    lock(&bluetooth_lock);
+    lock(&bt_lock);
     if (on && !radio_on) {
         radio_on = true;
         follow_list();
@@ -290,7 +290,7 @@ static Error set_on(Device *d, bool on)
     } else if (!on && radio_on) {
         turn_off();
     }
-    unlock(&bluetooth_lock);
+    unlock(&bt_lock);
     return OK;
 }
 
@@ -301,20 +301,20 @@ static Error set_paired(Device *d, const BluetoothPairing *list, unsigned count)
         return ERROR_NO_MEMORY;
     if (count > 0 && !list)
         return ERROR_BAD_REQUEST;
-    lock(&bluetooth_lock);
+    lock(&bt_lock);
     if (count > 0)
         memcpy(paired, list, count * sizeof *list);
     paired_count = count;
     follow_list();
     wake();
-    unlock(&bluetooth_lock);
+    unlock(&bt_lock);
     return OK;
 }
 
 static Error start_search(Device *d, unsigned seconds)
 {
     (void)d;
-    lock(&bluetooth_lock);
+    lock(&bt_lock);
     bool good = radio_on && !search.running && seconds > 0;
     if (good) {
         uint64_t now_us = time_now_us();
@@ -326,25 +326,25 @@ static Error start_search(Device *d, unsigned seconds)
         search.next = 0;
         wake();
     }
-    unlock(&bluetooth_lock);
+    unlock(&bt_lock);
     return good ? OK : ERROR_BAD_REQUEST;
 }
 
 static Error stop_search(Device *d)
 {
     (void)d;
-    lock(&bluetooth_lock);
+    lock(&bt_lock);
     bool good = radio_on;
     if (good)
         search.running = false;
-    unlock(&bluetooth_lock);
+    unlock(&bt_lock);
     return good ? OK : ERROR_BAD_REQUEST;
 }
 
 static Error pair(Device *d, const BluetoothAddress *address)
 {
     (void)d;
-    lock(&bluetooth_lock);
+    lock(&bt_lock);
     int peer = address ? find_peer(address) : -1;
     bool good = radio_on && !pairing.running && peer >= 0 && peers[peer].found &&
                 !peers[peer].connected;
@@ -357,33 +357,33 @@ static Error pair(Device *d, const BluetoothAddress *address)
         pairing.due_us = time_now_us() + PAIR_US;
         wake();
     }
-    unlock(&bluetooth_lock);
+    unlock(&bt_lock);
     return good ? OK : ERROR_BAD_REQUEST;
 }
 
 static Error stop_pairing(Device *d)
 {
     (void)d;
-    lock(&bluetooth_lock);
+    lock(&bt_lock);
     bool good = radio_on;
     if (good)
         pairing.running = false;
-    unlock(&bluetooth_lock);
+    unlock(&bt_lock);
     return good ? OK : ERROR_BAD_REQUEST;
 }
 
 /* ---- For the emulator itself ---- */
 
-void bluetooth_init(void)
+void bt_init(void)
 {
-    lock_init(&bluetooth_lock);
+    lock_init(&bt_lock);
 }
 
-void bluetooth_fail_next_pairing(void)
+void bt_fail_next_pairing(void)
 {
-    lock(&bluetooth_lock);
+    lock(&bt_lock);
     fail_next = true;
-    unlock(&bluetooth_lock);
+    unlock(&bt_lock);
 }
 
 /* ---- Start and stop ---- */
@@ -392,21 +392,21 @@ static Error start(void);
 
 static void stop(void)
 {
-    lock(&bluetooth_lock);
+    lock(&bt_lock);
     turn_off();
     stopper = thread_self();
     wake();
     while (thread) {
-        unlock(&bluetooth_lock);
+        unlock(&bt_lock);
         thread_sleep(FOREVER);
-        lock(&bluetooth_lock);
+        lock(&bt_lock);
     }
     stopper = NULL;
-    unlock(&bluetooth_lock);
+    unlock(&bt_lock);
 }
 
-BluetoothDriver bluetooth_driver = {
-    .common = { .name = "bluetooth", .type = DEVICE_BLUETOOTH, .start = start, .stop = stop },
+BluetoothDriver bt_driver = {
+    .common = { .name = "bt", .type = DEVICE_BLUETOOTH, .start = start, .stop = stop },
     .set_on = set_on,
     .set_paired = set_paired,
     .search = start_search,
@@ -417,19 +417,19 @@ BluetoothDriver bluetooth_driver = {
 
 static Error start(void)
 {
-    lock(&bluetooth_lock);
+    lock(&bt_lock);
     paired_count = 0;
     turn_off(); /* also sets each peer's time to NOT_DUE before the first thread */
-    unlock(&bluetooth_lock);
+    unlock(&bt_lock);
 
-    device = device_add(&bluetooth_driver.common, "PC Bluetooth", NULL);
+    device = device_add(&bt_driver.common, "PC Bluetooth", NULL);
     if (!device)
         return ERROR_NO_MEMORY;
 
-    lock(&bluetooth_lock);
-    thread = thread_create("bluetooth", run_bluetooth, NULL, STACK, PRIORITY_HIGH);
+    lock(&bt_lock);
+    thread = thread_create("bt", run_bt, NULL, STACK, PRIORITY_HIGH);
     bool created = thread != NULL;
-    unlock(&bluetooth_lock);
+    unlock(&bt_lock);
     if (created)
         return OK;
     device_remove(device);

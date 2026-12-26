@@ -307,7 +307,7 @@ static void test_the_list(void)
     CHECK(keyboard_arrives());
 
     /* A restart loses the list; given again, they connect by themselves. */
-    CHECK(driver_restart(&bluetooth_driver.common) == OK && current);
+    CHECK(driver_restart(&bt_driver.common) == OK && current);
     CHECK(!is_there(&paired_keyboard) && !is_there(&paired_mouse));
     CHECK(bluetooth_set_on(current, true) == OK);
     CHECK(keyboard_stays_away());
@@ -347,7 +347,7 @@ static void test_stopping_and_failing(void)
     sleep_ms(MORE_THAN_A_PAIRING_MS);
     CHECK(now_seen().numbers == 1 && now_seen().pairings == 0 && !is_there(&paired_keyboard));
 
-    bluetooth_fail_next_pairing();
+    bt_fail_next_pairing();
     CHECK(pair(1) == OK);
     CHECK(wait_paired().error == ERROR_BLUETOOTH_NOT_PAIRED);
     CHECK(!is_there(&paired_mouse));

@@ -33,6 +33,7 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 - [x] 5.2a The drivers' common part: the list, start and stop, devices that come and go, restarts step by step after a failure, `kernel/driver.h`, `driver.c` and `device.c`, tested with fake drivers in `test/kernel/drivers.c`; described in `doc/internals/drivers.md`; done 2026-12-25.
 - [x] 5.2b The headers of screen, keyboard, mouse, disk and serial, `kernel/devices/`: what each driver and module fills in, and one inline function for each call and event; tested with fakes in `test/kernel/devices.c`; described in `doc/internals/drivers.md`; done 2026-12-25.
 - [x] 5.2c The headers of sound, network, Wi-Fi, Bluetooth, RTC, NVRAM and I2C, `kernel/devices/`, with their errors in `kernel/driver.h`; tested with fakes in `test/kernel/devices-network.c` and `devices-other.c`; described in `doc/internals/drivers.md`; done 2026-12-25.
+- [x] 5.11 The new names of drivers and modules everywhere: the driver `bt` (`platform/pc/bt.c`, `test/pc/bt.c`), and `/settings/audio` in the kshell design; the modules `audio`, `net` and `storage` have only their names so far; done 2026-12-26.
 
 ### 6. Emulator and its kernel drivers
 
