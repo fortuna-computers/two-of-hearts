@@ -31,9 +31,9 @@
 #   - MAX_ITEM_SECONDS passed: failed.
 # A PreToolUse hook (queue-guard.py) refuses background commands, Monitor and ScheduleWakeup,
 # so a session never ends its turn while its work still runs.
-# Before each item the driver checks the board (board_check below): a board that doesn't answer
-# is reset; if it still doesn't answer, the queue stops and the remaining items stay in NEXT.txt.
-# --no-board skips the check, for a queue run without the board on the bench.
+# With --board, the driver checks the board before each item (board_check below): a board that
+# doesn't answer is reset; if it still doesn't answer, the queue stops and the remaining items stay
+# in NEXT.txt. Off by default: the make targets it needs don't exist in this project yet.
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
@@ -45,17 +45,25 @@ die() {
     exit 1
 }
 
-MODEL_OVERRIDE= CHECK_DEPS=1 CHECK_BOARD=1
+MODEL_OVERRIDE= CHECK_DEPS=1 CHECK_BOARD=0
 while [ $# -gt 0 ]; do
     case $1 in
     --model) MODEL_OVERRIDE=${2:-}; shift 2 || break ;;
     --no-deps) CHECK_DEPS=0; shift ;;
-    --no-board) CHECK_BOARD=0; shift ;;
+    --board) CHECK_BOARD=1; shift ;;
     *) break ;;
     esac
 done
-[ $# -eq 0 ] || die "usage: $0 [--model M] [--no-deps] [--no-board]  (items come from .claude/NEXT.txt)"
+[ $# -eq 0 ] || die "usage: $0 [--model M] [--no-deps] [--board]  (items come from .claude/NEXT.txt)"
 [ -n "${TMUX:-}" ] || die "run it inside tmux (see .claude/UNATTENDED_QUEUE.md)"
+
+# A missing make target would look like a dead board, so tell them apart before starting.
+if [ "$CHECK_BOARD" = 1 ]; then
+    for target in board-test-off reset; do
+        make -n -C kernel "$target" >/dev/null 2>&1 ||
+            die "--board needs 'make $target' in kernel/, which doesn't exist or can't run; start without --board"
+    done
+fi
 
 LOCK=.claude/DEV.lock
 TEST_LOCK=.claude/TEST.lock

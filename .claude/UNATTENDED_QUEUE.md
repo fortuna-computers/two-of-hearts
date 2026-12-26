@@ -15,11 +15,12 @@ The rules each session follows: the Unattended section of `.claude/skills/dev/SK
 - The items are in `.claude/NEXT.txt` (see Start). Dependencies are added and ordered for you at start
   (below), but check what it added. An item that builds on a skipped one is skipped too.
 - Leave the board connected and free (no TEST session running): items wait at most 30 minutes for `TEST.lock`.
-- Before each item the driver checks the board (`make board-test-off`, which needs kshell to answer over the
+- The driver doesn't touch the board, unless started with `--board`. That option doesn't work in this project yet: it needs
+  `make board-test-off` and `make reset` in `kernel/`, and refuses to start without them. With it, before each item the driver checks the board (`make board-test-off`, which needs kshell to answer over the
   debug USB port, and leaves test mode off). If it doesn't answer, the driver resets it (`make reset`) and
   checks again; if it still doesn't answer, the **queue stops** (report entry `## Queue stopped`, Slack and push
   messages) and the remaining items stay in `NEXT.txt`. A `TEST.lock` left by the last item's session is removed
-  first; one held by another session skips the check. Start with `--no-board` for a queue run without the board.
+  first; one held by another session skips the check.
 
 ## Start
 
