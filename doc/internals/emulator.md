@@ -56,6 +56,9 @@ The [log](kernel-log.md) goes to the terminal:
 Ctrl-C, or SIGTERM, stops the programs, the [drivers](drivers.md) and then the emulator, with status 0. A second Ctrl-C while it is stopping
 ends it at once. `kill -9` is the power cut.
 
+Ctrl-\, or SIGQUIT, opens [kshell](../user/kshell.md) in the terminal. From a script,
+`kill -QUIT` does it, and kshell reads its commands from the standard input.
+
 A restart runs the same program again from zero, with the same options and process number.
 
 ## Options
@@ -117,8 +120,9 @@ purpose.
   releases the keys and buttons that are held.
 - **Mouse**: a click in the window captures it, and isn't sent. Ctrl+Alt+G or losing the
   focus releases it. Until it is captured nothing is sent.
-- Ctrl+Shift+F11 takes a [screenshot](#screenshots). This key and the G of Ctrl+Alt+G
-  don't reach the emulator.
+- Ctrl+Shift+F11 takes a [screenshot](#screenshots), and Ctrl+Shift+F12 opens
+  [kshell](../user/kshell.md) in the terminal. These keys and the G of Ctrl+Alt+G don't reach
+  the emulator.
 - The keyboard's lights that are on show in the title: `[Num]`, `[Caps]`, `[Scroll]`.
 - Closing it stops the emulator, as Ctrl-C does.
 - A restart closes it and opens it again at the same place and size. Under Wayland, only
@@ -418,7 +422,7 @@ make test-threads  # under ThreadSanitizer, without the crashes
 make test-memory   # with memory checks in the programs, without the kernel's crashes
 ```
 
-- `test/platform/`, `test/kernel/`: only common code; they also run on the [board](nano.md#tests).
+- `test/platform/`, `test/kernel/`, `test/kshell/`: only common code; they also run on the [board](nano.md#tests).
 - `test/pc/`: only for the PC.
 
 Each test is a program with its own `kernel_main`, or a script that runs such programs.

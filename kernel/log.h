@@ -4,6 +4,7 @@
 #define LOG_H
 
 #include <stdarg.h>
+#include <stdbool.h>
 #include <stddef.h>
 
 /* The longest line, without its newline. */
@@ -20,6 +21,10 @@ void log_error(const char *part, const char *format, ...)
 
 /* Copies the newest whole lines that fit and returns their size. Adds no final zero. */
 size_t log_read(char *buf, size_t size);
+
+/* While it is off, the lines only go to memory. On again, the console gets those it missed, as far
+ * as memory still has them. Crashes always go to it. */
+void log_set_console(bool on);
 
 /* Only for kernel_crash: takes no lock, since the thread that holds it may never run again. */
 void log_crash(const char *format, va_list args)

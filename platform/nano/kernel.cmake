@@ -7,12 +7,13 @@ set(NANO_REQUIRES bootloader_support esp_app_format esp_hal_uart esp_hal_wdt esp
 
 # Adds to the component all but the two main.c. Call it after idf_component_register.
 function(nano_add_kernel)
-    file(GLOB sources CONFIGURE_DEPENDS ${NANO_ROOT}/kernel/*.c ${NANO_ROOT}/platform/nano/*.c)
+    file(GLOB sources CONFIGURE_DEPENDS ${NANO_ROOT}/kernel/*.c ${NANO_ROOT}/kshell/*.c
+         ${NANO_ROOT}/platform/nano/*.c)
     list(REMOVE_ITEM sources ${NANO_ROOT}/kernel/main.c ${NANO_ROOT}/platform/nano/main.c)
     target_sources(${COMPONENT_LIB} PRIVATE ${sources})
     # version.h is in the last one: the Makefile writes it.
     target_include_directories(${COMPONENT_LIB} PRIVATE
-        ${NANO_ROOT}/kernel ${NANO_ROOT}/platform/nano ${NANO_ROOT}/build/nano)
+        ${NANO_ROOT}/kernel ${NANO_ROOT}/kshell ${NANO_ROOT}/platform/nano ${NANO_ROOT}/build/nano)
     # gnu17, not c17: IDF's headers use "asm".
     target_compile_options(${COMPONENT_LIB} PRIVATE -std=gnu17 -Wall -Wextra -Werror)
     # fault.c has the function that takes its place.

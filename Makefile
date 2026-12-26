@@ -6,7 +6,7 @@ BUILD  := build/pc
 comma  := ,
 NANO   := build/nano
 CFLAGS := -std=c17 -Wall -Wextra -Werror -g -Og -fno-omit-frame-pointer -pthread \
-          -Ikernel -Iplatform/pc -Itest -I$(BUILD) $(SANITIZE)
+          -Ikernel -Ikshell -Iplatform/pc -Itest -I$(BUILD) $(SANITIZE)
 LDFLAGS := -pthread -rdynamic $(SANITIZE)
 
 # Only the PC's own code may use Linux.
@@ -46,12 +46,14 @@ $(PROGRAM_START): CFLAGS = $(PROGRAM_CFLAGS) -fno-builtin -fno-tree-loop-distrib
 
 object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
-KERNEL   := $(call object,$(filter-out $(NOT_BUILT),$(wildcard kernel/*.c platform/pc/*.c)))
+KERNEL   := $(call object,$(filter-out $(NOT_BUILT),$(wildcard kernel/*.c kshell/*.c platform/pc/*.c)))
 TESTS    := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
               $(filter-out test/kernel/log.c,$(wildcard test/kernel/*.c)) \
+              $(wildcard test/kshell/*.c) \
               test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/rtc.c test/pc/nvram.c \
               test/pc/sound.c test/pc/network.c test/pc/network-names.c \
-              test/pc/wifi.c test/pc/bt.c test/pc/code.c test/pc/pause.c test/pc/console.c)
+              test/pc/wifi.c test/pc/bt.c test/pc/code.c test/pc/pause.c test/pc/console.c \
+              test/pc/kshell.c)
 # Not under ThreadSanitizer, which delays signals: a stuck program would never end.
 STUCK    := $(BUILD)/test/pc/stuck
 # Only with MEMORY_CHECKS.
@@ -63,7 +65,7 @@ SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
 SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/window.sh
 TEST_OBJECTS := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL)) $(addprefix $(BUILD)/test/pc/,end.o program-file.o)
 
-# Changes only when the version does, so that main.c isn't compiled every time.
+# Changes only when the version does, so that main.c and kshell.c aren't compiled every time.
 VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
 
 .PHONY: all run screenshot test test-threads run-thread-tests test-memory run-memory-tests \
@@ -75,7 +77,7 @@ all: $(BUILD)/emulator
 $(BUILD)/emulator: $(KERNEL)
 	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
 
-$(BUILD)/kernel/main.o: $(BUILD)/version.h
+$(BUILD)/kernel/main.o $(BUILD)/kshell/kshell.o: $(BUILD)/version.h
 
 $(BUILD)/version.h $(NANO)/version.h: FORCE
 	@mkdir -p $(@D)

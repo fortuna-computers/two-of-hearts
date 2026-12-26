@@ -1,0 +1,234 @@
+/* Shared by the files of kshell/ (and test/kshell) only. Nothing here allocates memory, and local
+ * variables stay small: the same code is to run after a crash, on what is left of a stack. */
+#ifndef KSHELL_INTERNAL_H
+#define KSHELL_INTERNAL_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "key.h"
+
+/* ---- UTF-8 (utf8.c) ---- */
+
+#define UTF8_INVALID UINT32_MAX
+
+/* The size of the character that begins with this byte, or 0 if none does. */
+size_t utf8_size(unsigned char first);
+
+/* Reads the first character of text, whose size isn't 0, and returns its bytes. An invalid one is
+ * UTF8_INVALID, of one byte. */
+size_t utf8_decode(const char *text, size_t size, uint32_t *character);
+
+/* At most 4 bytes, without a final zero. Returns how many. */
+size_t utf8_encode(uint32_t character, char *out);
+
+/* Where the characters beside this position begin. */
+size_t utf8_next(const char *text, size_t size, size_t at);
+size_t utf8_previous(const char *text, size_t at);
+
+/* ---- Colors ---- */
+
+/* The first 8 are the terminal's 30 to 37, the others its 90 to 97. */
+typedef enum {
+    COLOR_BLACK, COLOR_DARK_RED, COLOR_DARK_GREEN, COLOR_BROWN,
+    COLOR_DARK_BLUE, COLOR_DARK_MAGENTA, COLOR_DARK_CYAN, COLOR_LIGHT_GRAY,
+    COLOR_DARK_GRAY, COLOR_RED, COLOR_GREEN, COLOR_YELLOW,
+    COLOR_BLUE, COLOR_MAGENTA, COLOR_CYAN, COLOR_WHITE,
+} KshellColor;
+
+#define COLOR_NORMAL COLOR_LIGHT_GRAY
+#define COLOR_TITLE  COLOR_WHITE
+#define COLOR_DIM    COLOR_DARK_GRAY
+#define COLOR_ERROR  COLOR_RED
+#define COLOR_FOUND  COLOR_YELLOW
+
+/* ---- The cable (cable.c) ---- */
+
+/* Turns the bytes of a terminal into keys. All zeros at the start. */
+typedef struct {
+    enum { CABLE_TEXT, CABLE_ESCAPE, CABLE_CODE, CABLE_CODE_O } state;
+    unsigned numbers[2]; /* of the code: ESC [ 24 ; 80 R */
+    unsigned number;     /* which of them is being read; more are ignored */
+    char partial[4];     /* the beginning of a character */
+    size_t partial_size;
+    unsigned rows, columns; /* the last size that the terminal told, or 0 */
+} CableParser;
+
+/* True if this byte completed a key. */
+bool cable_parse(CableParser *p, unsigned char byte, KshellKey *key);
+
+/* After a while without bytes: true if there was an ESC alone. */
+bool cable_parse_silence(CableParser *p, KshellKey *key);
+
+/* One character, one column: false for control characters, and for those that a terminal shows in
+ * two columns or in none. */
+bool cable_can_show(uint32_t character);
+
+/* Asks the terminal for its size. */
+void cable_open(void);
+unsigned cable_columns(void);
+unsigned cable_rows(void);
+bool cable_read_key(KshellKey *key); /* never waits */
+
+/* What the terminal can't show becomes "?". '\n' goes to the start of the next line. */
+void cable_write(KshellColor color, const char *text, size_t size);
+void cable_move(unsigned column, unsigned row); /* from 0 */
+void cable_restart_line(void);                  /* empties it, and goes to its first column */
+void cable_move_in_line(unsigned column);
+
+/* ---- Where kshell shows (view.c) ---- */
+
+void view_open(void);
+unsigned view_columns(void);
+unsigned view_rows(void);
+KshellKey view_wait_key(void);
+
+/* As those of the cable. */
+void view_write(KshellColor color, const char *text, size_t size);
+void view_print(KshellColor color, const char *text); /* up to its zero */
+void view_move(unsigned column, unsigned row);
+void view_restart_line(void);
+void view_move_in_line(unsigned column);
+
+/* ---- The output of a command (output.c) ---- */
+
+#define OUTPUT_MAX (128 * 1024)
+
+/* For the commands. What doesn't fit is dropped, and the output's last line says so. */
+void kshell_print(KshellColor color, const char *format, ...)
+    __attribute__((format(printf, 2, 3)));
+
+/* The same with what fill writes, such as log_read. It returns the size. */
+void kshell_print_from(size_t (*fill)(char *buf, size_t size));
+
+/* The output is to be shown from its end, if it is longer than the screen. */
+void output_show_end(void);
+
+void output_clear(void);
+
+/* Ends the output's last line. From here on nothing can be added. */
+void output_finish(void);
+
+/* Text with colors: a byte from COLOR_MARK on changes the color of what follows. */
+typedef struct {
+    const char *text;
+    size_t size;
+    bool show_end;
+} OutputText;
+OutputText output_text(void);
+
+#define COLOR_MARK 0x10
+#define COLOR_MARKS 16
+static inline bool is_color_mark(char c)
+{
+    return c >= COLOR_MARK && c < COLOR_MARK + COLOR_MARKS;
+}
+
+/* Finds the end of the row of the screen that begins at from, and returns where the next one
+ * begins. from isn't the end of the text. */
+size_t text_row(const char *text, size_t size, size_t from, unsigned columns, size_t *end);
+unsigned text_count_rows(const char *text, size_t size, unsigned columns);
+
+/* Shows this part of a text, in its colors. */
+void text_show(const char *text, size_t from, size_t to);
+
+/* ---- The line being typed (line.c) ---- */
+
+#define LINE_BYTES 255
+typedef struct {
+    char text[LINE_BYTES + 1]; /* ends in a zero */
+    size_t size, cursor;
+    size_t first; /* the first byte that shows, when the line is wider than the screen */
+} KshellLine;
+
+void line_set(KshellLine *line, const char *text);
+
+/* At the cursor. False, and nothing changes, if it doesn't fit. */
+bool line_insert(KshellLine *line, const char *text, size_t size);
+
+/* True if the text changed. */
+bool line_key(KshellLine *line, KshellKey key);
+
+/* The part that shows in a width over 0: from first up to *end. Returns the cursor's column,
+ * which is less than width. */
+unsigned line_visible(KshellLine *line, unsigned width, size_t *end);
+
+/* Shows it in the present line of the screen, after a prompt. */
+void line_show(KshellLine *line, KshellColor color, const char *prompt);
+
+#define HISTORY_LINES 16
+typedef struct {
+    char lines[HISTORY_LINES][LINE_BYTES + 1];
+    unsigned newest, count;
+    unsigned browsing; /* 1: the newest one is in the line; 0: none */
+    char draft[LINE_BYTES + 1]; /* what was being typed before browsing */
+} KshellHistory;
+
+/* Not empty lines, nor one like the newest. */
+void history_add(KshellHistory *h, const char *text);
+void history_up(KshellHistory *h, KshellLine *line);
+void history_down(KshellHistory *h, KshellLine *line);
+
+/* The line changed: it is a new one, wherever it came from. */
+void history_changed(KshellHistory *h);
+
+/* ---- The less mode (less.c) ---- */
+
+typedef struct {
+    const char *text; /* with colors */
+    size_t size;
+    unsigned columns, page; /* page: the rows of text on the screen */
+    unsigned top, total;    /* in rows */
+    size_t found, found_end; /* what the last search found; equal: nothing */
+    bool typing;             /* what to search for */
+    KshellLine search;
+    const char *message; /* or NULL */
+} Less;
+
+/* rows and columns are the whole screen's. */
+void less_open(Less *less, const char *text, size_t size, unsigned columns, unsigned rows,
+               bool at_end);
+
+/* False if the key leaves. */
+bool less_key(Less *less, KshellKey key);
+
+void less_show(Less *less);
+
+/* ---- Commands (command.c) ---- */
+
+typedef struct {
+    const char *name;
+    const char *arguments; /* "NAME [BYTES]"; "BYTE..." is one or more, "[BYTE...]" any number */
+    const char *help;
+    bool after_crash; /* works then too */
+    void (*run)(unsigned count, char **words); /* without the command's name */
+    /* Candidate number n for the last word, which may be only begun; NULL after the last one, for
+     * which nothing needs to be checked. May be NULL. */
+    const char *(*complete)(unsigned count, char **words, unsigned n);
+} KshellCommand;
+
+/* A NULL ends the list of tables; a command without a name, each table. */
+typedef const KshellCommand *const *CommandTables;
+extern const KshellCommand *const kshell_commands[];
+extern const KshellCommand basic_commands[]; /* commands-basic.c */
+
+#define MAX_WORDS (LINE_BYTES / 2 + 1)
+
+/* Splits text, which is changed, and returns how many words. False: a quote doesn't end. */
+bool split_words(char *text, char *words[MAX_WORDS], unsigned *count);
+
+/* Its output, errors included, goes to kshell_print. */
+void command_run(CommandTables tables, const char *line);
+
+/* Tab. Completes the word at the cursor as far as its candidates agree. True if it had several and
+ * nothing could be added: then command_list prints them. */
+bool command_complete(CommandTables tables, KshellLine *line);
+void command_list(CommandTables tables, const KshellLine *line);
+
+/* ---- kshell.c ---- */
+
+/* After the present command. */
+void kshell_close(void);
+
+#endif

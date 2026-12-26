@@ -30,7 +30,8 @@ foreach(line IN LISTS lines)
     string(APPEND rows "    { \"${name}\", ${function} },\n")
 endforeach()
 
-file(GLOB common CONFIGURE_DEPENDS ${NANO_ROOT}/test/platform/*.c ${NANO_ROOT}/test/kernel/*.c)
+file(GLOB common CONFIGURE_DEPENDS ${NANO_ROOT}/test/platform/*.c ${NANO_ROOT}/test/kernel/*.c
+     ${NANO_ROOT}/test/kshell/*.c)
 foreach(file IN LISTS common)
     if(NOT file IN_LIST known)
         message(FATAL_ERROR "${file} isn't in ${list}")

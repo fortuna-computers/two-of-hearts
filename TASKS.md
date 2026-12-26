@@ -41,7 +41,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 4.2d Kshell in the emulator's terminal: typing, history, Tab, `less`, `help`, `log`, `restart`, `exit`. After 4.2a and 4.2b. Plan: `.claude/plans/kshell-terminal.md`. | ✅ | M | Opus |
 | 4.2e Kshell on the screen, with the keyboard. After 4.2c and 4.2d. Plan: `.claude/plans/kshell-screen.md`. | ✅ | M | Opus |
 | 4.2f Kshell: `show`, `set`, `do`, `check`. After 4.1c and 4.2d. Plan: `.claude/plans/kshell-parts.md`. | ✅ | M | Opus |
 | 4.2g Kshell: `ps`, `tasks`, `heap`, `ram`, `wram`. After 4.2d; `ps` is complete only after 7.8. Plan: `.claude/plans/kshell-system.md`. | ✅ | S | Opus |

@@ -10,3 +10,4 @@ How Two of Hearts works inside, for whoever changes it.
 - [Parts](parts.md): every driver and module in one list, with its status, errors, values and actions
 - [Programs](kernel-programs.md): starting, stopping and pausing programs, and how they ended
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
+- [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command

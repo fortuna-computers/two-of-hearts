@@ -15,7 +15,7 @@ static void print_usage(FILE *file)
     fprintf(file,
             "Usage: emulator [--dir PATH] [--card FILE] [--sound-file FILE] [--window]\n"
             "                [--program FILE] [--port-offset N]\n"
-            "Runs Two of Hearts on this PC. Ctrl-C stops it.\n"
+            "Runs Two of Hearts on this PC. Ctrl-C stops it, and Ctrl-\\ opens kshell.\n"
             "  --dir PATH         the emulator's folder (~/.two-of-hearts)\n"
             "  --card FILE        the SD card, an image file (none)\n"
             "  --sound-file FILE  also writes the sound to this WAV file\n"
@@ -127,6 +127,7 @@ int main(int argc, char **argv)
     sigaddset(&stop_signals, SIGTERM);
     signals = stop_signals;
     sigaddset(&signals, SIGUSR1); /* asks for a screenshot */
+    sigaddset(&signals, SIGQUIT); /* Ctrl-\: asks for kshell */
     /* Before any thread exists, so that all inherit it and only sigwait gets these. */
     pthread_sigmask(SIG_BLOCK, &signals, NULL);
 
@@ -160,8 +161,11 @@ int main(int argc, char **argv)
         window_run();
         window_close();
     } else {
-        while (sigwait(&signals, &signal_number) == 0 && signal_number == SIGUSR1)
-            screenshot_save();
+        while (sigwait(&signals, &signal_number) == 0 && !sigismember(&stop_signals, signal_number))
+            if (signal_number == SIGQUIT)
+                kshell_ask();
+            else
+                screenshot_save();
     }
 
     /* From here on, a second Ctrl-C ends the program at once. */

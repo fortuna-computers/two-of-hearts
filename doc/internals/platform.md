@@ -17,7 +17,8 @@ The calls go one way, except for a few that the platform makes:
 - `kernel_main` (`kernel/kernel.h`), in the first thread;
 - `kernel_stop`, before a clean end, in a thread made with `thread_create`, because it waits
   for the drivers to stop;
-- `kernel_crash`, for errors the kernel can't go on after, such as a memory fault.
+- `kernel_crash`, for errors the kernel can't go on after, such as a memory fault;
+- `kshell_ask`, when the user asks for [kshell](kernel-kshell.md), also from an interrupt.
 
 It also gives the list of its drivers, `platform_drivers` ([Drivers](drivers.md)).
 

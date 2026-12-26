@@ -11,6 +11,10 @@ void kernel_stop(void);
 /* Starts the computer again from zero. Not from an interrupt. */
 _Noreturn void kernel_restart(void);
 
+/* The user asked for kshell. Returns at once; also from interrupts. Nothing happens if it is
+ * open. Before kshell_init it counts too. */
+void kshell_ask(void);
+
 /* For errors the kernel can't go on after. Says why, then halts. */
 _Noreturn void kernel_crash(const char *format, ...)
     __attribute__((format(printf, 1, 2)));

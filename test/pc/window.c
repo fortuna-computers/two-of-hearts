@@ -92,7 +92,7 @@ static void test_keyboard(void)
     settle();
     CHECK_EVENTS("key 4 down\nkey 4 up\n");
 
-    /* The window's own keys; Ctrl+Shift+F12 isn't one. */
+    /* The window's own keys. */
     push_key(SDL_SCANCODE_F11, SDL_KMOD_LCTRL | SDL_KMOD_LSHIFT, true, false);
     push_key(SDL_SCANCODE_F11, SDL_KMOD_LCTRL | SDL_KMOD_LSHIFT, false, false);
     push_key(SDL_SCANCODE_G, SDL_KMOD_LCTRL | SDL_KMOD_LALT, true, false);
@@ -101,8 +101,10 @@ static void test_keyboard(void)
     push_key(SDL_SCANCODE_F12, 0, false, false);
     push_key(SDL_SCANCODE_F11, SDL_KMOD_LSHIFT, true, false);
     push_key(SDL_SCANCODE_F11, 0, false, false);
+    push_key(SDL_SCANCODE_F12, SDL_KMOD_LSHIFT, true, false);
+    push_key(SDL_SCANCODE_F12, 0, false, false);
     settle();
-    CHECK_EVENTS("key 69 down\nkey 69 up\nkey 68 down\nkey 68 up\n");
+    CHECK_EVENTS("key 68 down\nkey 68 up\nkey 69 down\nkey 69 up\n");
 
     CHECK(keyboard_set_lights(keyboard, LIGHT_CAPS_LOCK) == OK);
     settle();

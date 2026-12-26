@@ -92,6 +92,13 @@ static void save_screenshot(void)
     leave_kernel();
 }
 
+static void ask_for_kshell(void)
+{
+    enter_kernel();
+    kshell_ask();
+    leave_kernel();
+}
+
 /* ---- Opening and closing ---- */
 
 static _Noreturn void fail(const char *action)
@@ -215,6 +222,8 @@ static void handle_key_down(const SDL_KeyboardEvent *e)
         return;
     if (e->scancode == SDL_SCANCODE_F11 && ctrl && (e->mod & SDL_KMOD_SHIFT))
         save_screenshot();
+    else if (e->scancode == SDL_SCANCODE_F12 && ctrl && (e->mod & SDL_KMOD_SHIFT))
+        ask_for_kshell();
     else if (e->scancode == SDL_SCANCODE_G && ctrl && (e->mod & SDL_KMOD_ALT))
         capture_mouse(false);
     else
@@ -416,9 +425,12 @@ static bool asked_to_stop(void)
     int number;
 
     while ((number = sigtimedwait(&signals, NULL, &(struct timespec){ 0 })) > 0) {
-        if (number != SIGUSR1)
+        if (number == SIGQUIT)
+            ask_for_kshell();
+        else if (number == SIGUSR1)
+            save_screenshot();
+        else
             return true;
-        save_screenshot();
     }
     return false;
 }

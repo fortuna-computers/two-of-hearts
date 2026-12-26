@@ -19,6 +19,7 @@ The log uses a lock, so it can't be called from interrupts or while holding an `
 - [`log_info`](#log_info): logs what happened
 - [`log_error`](#log_error): logs what went wrong
 - [`log_read`](#log_read): copies the newest lines
+- [`log_set_console`](#log_set_console): keeps the lines off the console for a while
 - [`log_init`](#log_init): prepares the log
 - [`log_crash`](#log_crash): logs a kernel crash
 
@@ -74,6 +75,27 @@ Copies the newest lines that fit, oldest first. Only whole lines are copied.
 ### Return value
 
 How many bytes were copied. No zero is added at the end.
+
+## log_set_console
+
+### Synopsis
+
+```c fragment
+void log_set_console(bool on);
+```
+
+### Description
+
+While it is off, the lines only go to memory. When it is turned on again, the console gets an
+empty line and those it missed. If the memory no longer has them all, it gets the newest,
+after a line such as `(120 older lines were lost)`.
+
+[Kshell](kernel-kshell.md) turns it off while it is open. `kernel_stop` and `kernel_restart`
+turn it on. A kernel crash always goes to the console.
+
+### Parameters
+
+- `on`: `false` turns it off. Twice is the same as once.
 
 ## log_init
 

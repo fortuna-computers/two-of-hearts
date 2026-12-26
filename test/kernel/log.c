@@ -128,11 +128,34 @@ static void test_threads(void)
         thread_sleep(FOREVER);
 }
 
+/* log.sh checks what comes to the terminal, and when. */
+static void test_console_off(void)
+{
+    log_set_console(true); /* already on */
+    log_set_console(false);
+    log_info("test", "hidden 0");
+    log_set_console(false); /* twice is as once */
+    log_info("test", "hidden 1");
+    CHECK(strcmp(last_line(), "test: hidden 1") == 0);
+    test_print("MARK: on\n");
+    log_set_console(true);
+    log_info("test", "shown");
+
+    /* More than the memory has. */
+    log_set_console(false);
+    for (int i = 0; i < 4000; i++)
+        log_info("test", "many %d", i);
+    test_print("MARK: many\n");
+    log_set_console(true);
+    test_print("MARK: end\n");
+}
+
 void kernel_main(void)
 {
     test_format();
     test_longest_line();
     test_ring();
     test_threads();
+    test_console_off();
     test_end();
 }
