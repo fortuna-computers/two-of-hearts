@@ -367,28 +367,45 @@ static void show_lights(void)
 
 /* ---- After a kernel crash ---- */
 
-/* Shows the last picture, or kshell's, until the window is closed. No code that takes a lock. */
+/* One frame of it: the last picture, or kshell's, until the window is closed. No code that takes
+ * a lock. */
+static void show_crashed_frame(Sint32 wait_ms)
+{
+    SDL_Event e;
+    Snapshot s;
+
+    while (SDL_WaitEventTimeout(&e, wait_ms))
+        if (asks_to_close(&e))
+            end_crashed();
+    if (screen_crash_snapshot(&s)) {
+        update_texture(&s);
+        free(s.rgb);
+    }
+    draw(texture != NULL);
+}
+
 static _Noreturn void show_after_crash(void)
 {
     leave_kernel();
     SDL_SetWindowRelativeMouseMode(window, false);
     for (;;) {
-        SDL_Event e;
-        Snapshot s;
-        int number;
-
-        while (SDL_WaitEventTimeout(&e, 1000 / 60))
-            if (asks_to_close(&e))
-                end_crashed();
-        number = sigtimedwait(&signals, NULL, &(struct timespec){ 0 });
+        show_crashed_frame(1000 / 60);
+        int number = sigtimedwait(&signals, NULL, &(struct timespec){ 0 });
         if (number == SIGINT || number == SIGTERM)
             end_crashed();
-        if (screen_crash_snapshot(&s)) {
-            update_texture(&s);
-            free(s.rgb);
-        }
-        draw(texture != NULL);
     }
+}
+
+void window_work_crashed(void)
+{
+    static uint64_t next_ns;
+
+    /* Outside the kernel's code it was SDL that failed: it can't be used any more. */
+    if (!atomic_load(&is_open) || !pthread_equal(pthread_self(), window_thread) ||
+        !atomic_load(&in_kernel) || SDL_GetTicksNS() < next_ns)
+        return;
+    show_crashed_frame(0);
+    next_ns = SDL_GetTicksNS() + FRAME_NS;
 }
 
 void window_crashed(void)

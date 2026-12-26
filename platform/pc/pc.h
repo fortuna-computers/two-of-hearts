@@ -64,7 +64,7 @@ void fault_init(void);
 
 /* Where this thread handles faults, since its own stack may be what ran out. NULL: nowhere. */
 #define FAULT_STACK_SIZE (64 * 1024)
-void fault_stack_set(void *stack);
+void fault_stack_set(void *stack, size_t size);
 
 /* What code.c keeps for each thread. in_program is true only while the program's own
  * instructions run: only then may a signal's handler jump to way_out. */
@@ -116,6 +116,9 @@ bool threads_frozen(void);
 /* Puts the terminal back as console_read found it, for good. Before the program ends in any way
  * but exit. Works in a signal's handler. */
 void console_restore(void);
+
+/* After a kernel crash: is somebody at a terminal, who could use kshell? */
+bool console_has_user(void);
 
 /* The end after a kernel crash: with an error, and gdb stops here. */
 _Noreturn void end_crashed(void);
@@ -246,5 +249,9 @@ bool window_place(char *text, size_t size);
  * window; the second waits until it is closed. Both do nothing without a window. */
 void window_crashed(void);
 void window_wait_closed(void);
+
+/* While kshell runs after a crash of the window's own thread: call it often, in that thread, to
+ * keep the window working. In others it does nothing. */
+void window_work_crashed(void);
 
 #endif

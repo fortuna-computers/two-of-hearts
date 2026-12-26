@@ -102,7 +102,8 @@ The emulated screen is only memory, driven through `screen.h` as any other (see
 - The framebuffer counts towards the 32 MB. A mode change moves it, and first fills the
   old one with 0xa5, so that code still reading the old address shows.
 - Copies and fills run at full speed.
-- `crash_screen_set_mode` keeps the palette.
+- `crash_screen_set_mode` answers `ERROR_NO_MEMORY` too if the crash came while the framebuffer
+  was being changed.
 
 ## Window
 
@@ -127,8 +128,9 @@ purpose.
 - Closing it stops the emulator, as Ctrl-C does.
 - A restart closes it and opens it again at the same place and size. Under Wayland, only
   the size.
-- After a kernel crash the last picture stays, with the kernel's threads stopped, until
-  the window is closed or Ctrl-C. The status is 134, as without the window.
+- After a kernel crash the last picture stays, or [kshell's](../user/kshell.md#after-a-kernel-crash)
+  if there is a terminal, with the kernel's threads stopped, until the window is closed or
+  Ctrl-C. The status is 134, as without the window.
 
 ## SD card
 
@@ -387,7 +389,9 @@ picture, with the reason.
 ## Crashes
 
 A kernel crash logs the reason, then the thread and the functions that led to it, and ends
-the program with status 134. A memory fault, a stack that ran out and the misuse of a lock
+the program with status 134. If the standard input is a terminal, and the emulator is in its
+foreground, [kshell](../user/kshell.md#after-a-kernel-crash) opens first, until Ctrl-C. So tests
+and scripts, which have no terminal, end at once. A memory fault, a stack that ran out and the misuse of a lock
 are kernel crashes too.
 
 ```

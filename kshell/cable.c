@@ -190,7 +190,7 @@ void cable_open(void)
         if (read_byte_as_key(&early[early_count], &arrived))
             early_count++;
         else if (!arrived)
-            thread_sleep(1);
+            kshell_wait(1);
     }
     columns = rows = 0;
     /* A smaller one couldn't show the keys of the less mode, or anything at all. */

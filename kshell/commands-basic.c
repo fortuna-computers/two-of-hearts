@@ -1,6 +1,8 @@
 #include "internal.h"
 #include "kernel.h"
 #include "log.h"
+#include "part.h"
+#include "platform.h"
 
 static void run_log(unsigned count, char **words)
 {
@@ -14,6 +16,8 @@ static void run_restart(unsigned count, char **words)
 {
     (void)count;
     (void)words;
+    if (part_after_crash()) /* kernel_restart waits for threads that are frozen */
+        platform_restart();
     kernel_restart();
 }
 

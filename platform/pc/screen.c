@@ -256,27 +256,32 @@ static Error fill(Device *d, unsigned picture, const Rectangle *rectangle, uint8
 
 /* ---- After a kernel crash. No locks: whoever holds one may never run again. ---- */
 
-static Error crash_set_mode(uint16_t width, uint16_t height, uint16_t colors, void *memory,
+static Error crash_set_mode(ScreenMode *asked, const Color *palette, unsigned count, void *memory,
                             size_t size, Framebuffer *out)
 {
-    const ScreenMode *wanted = find_mode(width, height, colors);
+    const ScreenMode *wanted = asked->width == 0 ? mode :
+                               find_mode(asked->width, asked->height, asked->colors);
 
-    if (!wanted)
+    if (asked->width == 0 && !mode)
+        return ERROR_GONE;
+    if (!wanted || count > COLORS)
         return ERROR_BAD_REQUEST;
     if (!memory) {
         memory = framebuffer.pixels;
         size = mode ? picture_size(mode) * pictures : 0;
     }
-    if (size < picture_size(wanted))
+    /* The crash may also have come while the framebuffer was being changed. */
+    if (size < picture_size(wanted) || !mem_accessible(memory, picture_size(wanted), true))
         return ERROR_NO_MEMORY;
 
     window_crashed(); /* before the change, so that only one thread is left */
     atomic_store(&crash_mode, NULL);
     crash_pixels = memory;
     crash_look = (Look){ 0 };
-    memcpy(crash_look.palette, shown.palette, sizeof crash_look.palette);
+    copy_colors(crash_look.palette, palette, count);
     atomic_store(&crash_mode, wanted);
-    *out = (Framebuffer){ .pixels = memory, .bytes_per_line = width };
+    *asked = *wanted;
+    *out = (Framebuffer){ .pixels = memory, .bytes_per_line = wanted->width };
     return OK;
 }
 

@@ -74,7 +74,11 @@ void part_count_error(Part *part, Error e)
 
 Part *part_next(Part *previous)
 {
-    return previous ? previous->next : parts;
+    Part *next = previous ? previous->next : parts;
+
+    if (part_after_crash() && !mem_accessible(next, sizeof *next, false))
+        return NULL;
+    return next;
 }
 
 Part *part_find(const char *name)

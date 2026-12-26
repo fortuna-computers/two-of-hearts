@@ -140,13 +140,18 @@ bool keyboard_read_key(KshellKey *key); /* never waits */
 /* ---- Where kshell shows (view.c) ---- */
 
 void view_init(void);
-void view_open(void);
+void view_open(void); /* all but the cable, which has its own cable_open */
 void view_close(void);
 
 /* The smaller of the places that told their size. It can change with KEY_NEW_SCREEN. */
 unsigned view_columns(void);
 unsigned view_rows(void);
 KshellKey view_wait_key(void);
+bool view_read_key(KshellKey *key); /* never waits */
+
+/* In place of view_open after a kernel crash: from now on no lock and no device is used, and keys
+ * come only from the cable. framebuffer NULL: there is no screen. */
+void view_open_crashed(const Framebuffer *framebuffer, unsigned width, unsigned height);
 
 /* As those of the cable. */
 void view_write(KshellColor color, const char *text, size_t size);
@@ -304,5 +309,15 @@ void command_list(CommandTables tables, const KshellLine *line);
 
 /* After the present command. */
 void kshell_close(void);
+
+/* thread_sleep, also after a crash, when no thread can sleep. */
+void kshell_wait(uint32_t ms);
+
+/* From the title to the end of the session: runs "check", then the lines that are typed. After a
+ * crash it never ends. */
+void kshell_run(void (*show_title)(void));
+
+/* "Two of Hearts 62afaea, 0:12:31 since the start" */
+void kshell_show_version(void);
 
 #endif

@@ -325,6 +325,8 @@ bool part_after_crash(void); /* it was called */
 For after a kernel crash, when a lock may never be released. From then on, the functions for
 who looks at the parts take no lock, `part_value_change` only changes values that are
 `writable`, and `part_action_run` only runs actions with `after_crash`. There is no way back.
+Addresses in lists and texts are checked before they are used: a text that can't be read is
+`(damaged)`.
 
 ### part_value_at
 
@@ -377,6 +379,8 @@ in the order of its rows, all copied at once: an item is never half old and half
 - `ITEM_NONE`: the list ended before it.
 - `ITEM_TOO_MANY`: the list goes on after its first 1,000 items (`PART_LIST_MAX`), which
   aren't read.
+- `ITEM_DAMAGED`: only after [`parts_crashed`](#parts_crashed): the list goes to an address where
+  no item can be.
 
 The list may change between two calls, so an item may be missed or appear twice.
 

@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "internal.h"
+#include "part.h"
 
 /* ---- Words ---- */
 
@@ -104,6 +105,8 @@ void command_run(CommandTables tables, const char *line)
         kshell_print(COLOR_ERROR, "%s: no such command; help lists them\n", words[0]);
     else if (!right_count(command->arguments, count - 1))
         print_usage(COLOR_ERROR, command);
+    else if (part_after_crash() && !command->after_crash)
+        kshell_print(COLOR_ERROR, "%s: not after a crash\n", command->name);
     else
         command->run(count - 1, words + 1);
 }

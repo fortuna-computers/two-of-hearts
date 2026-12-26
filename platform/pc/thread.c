@@ -186,13 +186,13 @@ static void *start(void *arg)
     self->id = pthread_self();
     if (atomic_load(&frozen)) /* the signal may have come before self was known */
         on_freeze(0);
-    fault_stack_set(self->fault_stack);
+    fault_stack_set(self->fault_stack, sizeof self->fault_stack);
     pthread_setname_np(pthread_self(), self->name);
     prepare_stack(self);
     atomic_store(&self->started, true);
     self->run(self->arg);
     list_remove(self);
-    fault_stack_set(NULL);
+    fault_stack_set(NULL, 0);
     thread_free(self);
     return NULL;
 }

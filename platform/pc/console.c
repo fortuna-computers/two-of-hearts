@@ -1,9 +1,11 @@
 /* The console is the terminal the emulator was started from, or whatever took its place. */
 #include <errno.h>
 #include <poll.h>
+#include <signal.h>
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <termios.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "pc.h"
@@ -52,11 +54,32 @@ static void take_terminal(void)
     now.c_lflag &= ~(tcflag_t)(ICANON | ECHO);
     now.c_cc[VMIN] = 1;
     now.c_cc[VTIME] = 0;
-    atexit(console_restore);
+    if (!threads_frozen()) /* it takes a lock; and after a crash nothing ends with exit */
+        atexit(console_restore);
     atomic_store(&changed, true);
     tcsetattr(STDIN_FILENO, TCSANOW, &now);
     if (atomic_load(&ending)) /* console_restore may have come in between */
         tcsetattr(STDIN_FILENO, TCSANOW, &before);
+}
+
+bool console_has_user(void)
+{
+    return isatty(STDIN_FILENO) && in_foreground() && !atomic_load(&ending);
+}
+
+/* After a crash of the window's own thread, nobody else waits for the signals. */
+static void answer_signals(void)
+{
+    sigset_t signals;
+    int number;
+
+    sigemptyset(&signals);
+    sigaddset(&signals, SIGINT);
+    sigaddset(&signals, SIGTERM);
+    sigaddset(&signals, SIGQUIT); /* or it would open kshell after a restart */
+    while ((number = sigtimedwait(&signals, NULL, &(struct timespec){ 0 })) > 0)
+        if (number != SIGQUIT)
+            end_crashed();
 }
 
 size_t console_read(char *buf, size_t size)
@@ -64,6 +87,10 @@ size_t console_read(char *buf, size_t size)
     static bool called, is_terminal;
     struct pollfd input = { .fd = STDIN_FILENO, .events = POLLIN };
 
+    if (threads_frozen()) {
+        answer_signals();
+        window_work_crashed();
+    }
     if (!called)
         is_terminal = isatty(STDIN_FILENO);
     if (is_terminal && !in_foreground())

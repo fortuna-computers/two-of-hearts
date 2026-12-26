@@ -15,6 +15,10 @@ _Noreturn void kernel_restart(void);
  * open. Before kshell_init it counts too. */
 void kshell_ask(void);
 
+/* After a kernel crash the platform calls it, once, with the other threads frozen: kshell, on the
+ * console and what is left of the screen. If it returns, the platform halts. */
+void kshell_crashed(void);
+
 /* For errors the kernel can't go on after. Says why, then halts. */
 _Noreturn void kernel_crash(const char *format, ...)
     __attribute__((format(printf, 1, 2)));

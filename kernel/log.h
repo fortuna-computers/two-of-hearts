@@ -19,7 +19,8 @@ void log_info(const char *part, const char *format, ...)
 void log_error(const char *part, const char *format, ...)
     __attribute__((format(printf, 2, 3)));
 
-/* Copies the newest whole lines that fit and returns their size. Adds no final zero. */
+/* Copies the newest whole lines that fit and returns their size. Adds no final zero. After
+ * parts_crashed it takes no lock, and a line may be only half there. */
 size_t log_read(char *buf, size_t size);
 
 /* While it is off, the lines only go to memory. On again, the console gets those it missed, as far

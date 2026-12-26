@@ -355,27 +355,43 @@ static void test_borrow(void)
     CHECK(atomic_load(&borrower_frames) == frames_before);
 }
 
+static ScreenMode crash_mode;
+static Framebuffer crashed;
+
+static Error crash(uint16_t width, uint16_t height, void *memory, size_t size)
+{
+    static const Color palette[6] = { [5] = { 0x55, 0, 0 } };
+
+    crash_mode = (ScreenMode){ .width = width, .height = height, .colors = 256 };
+    return screen_driver.crash_screen_set_mode(&crash_mode, palette, 6, memory, size, &crashed);
+}
+
 /* Last: from then on the screen is the crash call's. */
 static void test_crash_call(void)
 {
     static uint8_t memory[800 * 600];
-    ScreenDriver *s = &screen_driver;
-    Framebuffer f;
 
-    CHECK(s->crash_screen_set_mode(640, 480, 256, NULL, 0, &f) == ERROR_BAD_REQUEST);
-    CHECK(s->crash_screen_set_mode(960, 540, 256, NULL, 0, &f) == ERROR_NO_MEMORY); /* 800x600 */
-    CHECK(s->crash_screen_set_mode(800, 600, 256, memory, sizeof memory - 1, &f) ==
-          ERROR_NO_MEMORY);
+    CHECK(crash(640, 480, NULL, 0) == ERROR_BAD_REQUEST);
+    CHECK(crash(960, 540, NULL, 0) == ERROR_NO_MEMORY); /* it is 800x600 */
+    CHECK(crash(800, 600, memory, sizeof memory - 1) == ERROR_NO_MEMORY);
+    CHECK(crash(800, 600, (void *)8, sizeof memory) == ERROR_NO_MEMORY);
     CHECK(shown_red(0, 0) == -1);
 
-    /* In the old framebuffer, with the old palette. */
-    CHECK(s->crash_screen_set_mode(848, 480, 256, NULL, 0, &f) == OK);
-    f.pixels[0] = 0;
-    f.pixels[f.bytes_per_line + 1] = 5;
+    /* In the old framebuffer. */
+    CHECK(crash(848, 480, NULL, 0) == OK);
+    crashed.pixels[0] = 0;
+    crashed.pixels[crashed.bytes_per_line + 1] = 5;
     CHECK(shown_red(0, 0) == 0 && shown_red(1, 1) == 0x55);
+    crashed.pixels[1] = 6; /* a color after those of the palette */
+    CHECK(shown_red(1, 0) == 0);
 
-    CHECK(s->crash_screen_set_mode(800, 600, 256, memory, sizeof memory, &f) == OK);
-    CHECK(f.pixels == memory && !f.second && f.bytes_per_line == 800);
+    /* In the mode it had. */
+    CHECK(crash(0, 0, NULL, 0) == OK);
+    CHECK(crash_mode.width == 800 && crash_mode.height == 600 && crash_mode.colors == 256);
+    CHECK(crashed.bytes_per_line == 800);
+
+    CHECK(crash(800, 600, memory, sizeof memory) == OK);
+    CHECK(crashed.pixels == memory && !crashed.second && crashed.bytes_per_line == 800);
     memory[800 * 600 - 1] = 5;
     CHECK(shown_red(799, 599) == 0x55 && shown_red(0, 0) == 0);
 }

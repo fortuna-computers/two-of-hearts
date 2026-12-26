@@ -18,6 +18,7 @@ The calls go one way, except for a few that the platform makes:
 - `kernel_stop`, before a clean end, in a thread made with `thread_create`, because it waits
   for the drivers to stop;
 - `kernel_crash`, for errors the kernel can't go on after, such as a memory fault;
+- `kshell_crashed`, in `platform_halt`, with the other threads frozen;
 - `kshell_ask`, when the user asks for [kshell](kernel-kshell.md), also from an interrupt.
 
 It also gives the list of its drivers, `platform_drivers` ([Drivers](drivers.md)).
@@ -451,7 +452,7 @@ Only one thread at a time.
 
 On the PC, the first call changes the terminal: each key arrives at once, without Enter, and
 isn't shown. Ctrl-C still stops the emulator. The terminal is as before when the emulator ends,
-also after a crash. In the background nothing is read.
+also after a crash. In the background nothing is read. After a crash it also answers Ctrl-C.
 
 The Nano keeps only the last bytes that nobody has read, at most 128.
 
@@ -484,8 +485,9 @@ _Noreturn void platform_halt(void);
 
 ### Description
 
-Stops everything. The PC prints the thread and the functions that led here, then ends the
-emulator with `abort`: a shell sees status 134, and `gdb` stops there. The Nano prints
+Stops everything. The PC prints the thread and the functions that led here. If somebody is at a
+terminal it then calls `kshell_crashed` ([kshell](kernel-kshell.md#after-a-kernel-crash)). It
+ends the emulator with `abort`: a shell sees status 134, and `gdb` stops there. The Nano prints
 the same, and the registers after a fault, then stops both cores until a reset: see
 [Nano](nano.md#crashes).
 

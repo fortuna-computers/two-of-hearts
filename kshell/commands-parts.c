@@ -143,6 +143,8 @@ static void show_list(const PartValue *list, int name_width, int value_width)
     }
     if (status == ITEM_TOO_MANY)
         kshell_print(COLOR_NORMAL, "      (it stops here, after %u)\n", count);
+    if (status == ITEM_DAMAGED)
+        kshell_print(COLOR_ERROR, "      the list is damaged after this\n");
 }
 
 /* "* volume  40  in percent". If the value isn't normal, also what would be. */
@@ -274,6 +276,8 @@ static const char *reason(Part *part, Error e)
     PartStatus status;
 
     part_status(part, &status);
+    if (e == ERROR_NOT_SUPPORTED && part_after_crash())
+        return "not after a crash";
     if (e == ERROR_GONE && part->is_driver && status.phase != PART_WORKING)
         return "the driver isn't working";
     return error_text(e);

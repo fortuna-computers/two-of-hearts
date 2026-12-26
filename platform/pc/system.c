@@ -54,15 +54,16 @@ void random_bytes(void *buf, size_t size)
 static char **restart_environment(void)
 {
     static char place[96];
+    /* A copy: setenv isn't safe while other threads run. Not from malloc, which may be locked for
+     * ever after a crash. */
+    static char *copy[4096];
     size_t count = 0;
 
     if (!window_place(place, sizeof place))
         return environ;
     while (environ[count])
         count++;
-    /* A copy: setenv isn't safe while other threads run. */
-    char **copy = malloc((count + 2) * sizeof *copy);
-    if (!copy)
+    if (count + 2 > sizeof copy / sizeof copy[0])
         return environ;
     memcpy(copy, environ, count * sizeof *copy);
     copy[count] = place;
@@ -105,11 +106,23 @@ _Noreturn void end_crashed(void)
 
 _Noreturn void platform_halt(void)
 {
-    static atomic_flag printed = ATOMIC_FLAG_INIT;
+    static enum { NOTHING_YET, PRINTING, IN_KSHELL, KSHELL_CRASHED } before;
 
-    if (!atomic_flag_test_and_set(&printed)) { /* printing may itself crash */
+    /* Each step may itself crash, and then comes here again. Only one thread is left. */
+    if (before == IN_KSHELL) {
+        static const char text[] = "\nkshell crashed too\n";
+
+        before = KSHELL_CRASHED;
+        console_write(text, sizeof text - 1);
+        print_functions();
+    } else if (before == NOTHING_YET) {
+        before = PRINTING;
         print_functions();
         window_crashed();
+        if (console_has_user()) {
+            before = IN_KSHELL;
+            kshell_crashed();
+        }
         window_wait_closed();
     }
     end_crashed();

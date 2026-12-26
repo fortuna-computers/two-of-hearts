@@ -162,10 +162,14 @@ int main(int argc, char **argv)
         window_close();
     } else {
         while (sigwait(&signals, &signal_number) == 0 && !sigismember(&stop_signals, signal_number))
-            if (signal_number == SIGQUIT)
+            if (threads_frozen()) /* these two take locks */
+                continue;
+            else if (signal_number == SIGQUIT)
                 kshell_ask();
             else
                 screenshot_save();
+        if (threads_frozen()) /* kshell is open, after a crash: nothing can be stopped cleanly */
+            end_crashed();
     }
 
     /* From here on, a second Ctrl-C ends the program at once. */

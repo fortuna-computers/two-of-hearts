@@ -70,11 +70,12 @@ static Error fill(Device *d, unsigned picture, const Rectangle *r, uint8_t color
     return OK;
 }
 
-static Error crash_screen_set_mode(uint16_t width, uint16_t height, uint16_t count, void *memory,
-                                   size_t size, Framebuffer *out)
+static Error crash_screen_set_mode(ScreenMode *mode, const Color *palette, unsigned count,
+                                   void *memory, size_t size, Framebuffer *out)
 {
     (void)out;
-    NOTE("crash %u %u %u %d %zu", width, height, count, memory == NULL, size);
+    NOTE("crash %u %u %d %u %d %zu", mode->width, mode->height, palette == colors, count,
+         memory == NULL, size);
     return ERROR_NO_MEMORY;
 }
 
@@ -125,8 +126,9 @@ static void test_screen(void)
     CALLS(screen_set_rectangle_palette(d, &rectangle, colors), OK, "set_rectangle_palette 4 3");
     CALLS(screen_copy(d, pixels, 640, 1, &rectangle), OK, "copy 1 640 1 3");
     CALLS(screen_fill(d, 1, &rectangle, 9), OK, "fill 1 1 9");
-    CALLS(screen.crash_screen_set_mode(800, 600, 256, NULL, 0, &framebuffer), ERROR_NO_MEMORY,
-          "crash 800 600 256 1 0");
+    mode = (ScreenMode){ 800, 600, 256, MONITOR_ACCEPTS };
+    CALLS(screen.crash_screen_set_mode(&mode, colors, 2, NULL, 0, &framebuffer), ERROR_NO_MEMORY,
+          "crash 800 600 1 2 1 0");
 
     CALLS(screen_show_picture(simple, 0), OK, "show_picture 0");
     CALLS(screen_set_rectangle_palette(simple, NULL, NULL), ERROR_NOT_SUPPORTED, "");

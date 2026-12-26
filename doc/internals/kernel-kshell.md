@@ -1,7 +1,8 @@
 # Kshell's code
 
 [Kshell](../user/kshell.md) is in `kshell/`, beside the kernel. It calls the kernel as any
-other code does; the kernel only calls `kshell_init`, and the platform `kshell_ask`.
+other code does; the kernel only calls `kshell_init`, and the platform `kshell_ask` and
+`kshell_crashed`.
 
 ## Opening
 
@@ -19,16 +20,36 @@ and kshell opens as soon as it can.
 
 Then the thread `kshell`:
 
-1. pauses the programs ([`programs_pause`](kernel-programs.md#programs_pause));
-2. turns off the log's console ([`log_set_console`](kernel-log.md#log_set_console));
-3. [borrows](drivers.md#borrowing) the screen and the keyboards, and asks the terminal for
-   its size;
+1. turns off the log's console ([`log_set_console`](kernel-log.md#log_set_console)), and asks
+   the terminal for its size;
+2. pauses the programs ([`programs_pause`](kernel-programs.md#programs_pause));
+3. [borrows](drivers.md#borrowing) the screen and the keyboards;
 4. runs `check`, then reads lines and runs them, until a command calls `kshell_close`;
 5. gives the screen and the keyboards back, turns the log's console on, and lets the programs
    go on.
 
-A command runs in `kshell-work`, while `kshell` waits. It shows nothing by itself: its output
+A command runs in `kshell-work`, while `kshell` waits, and so do steps 2, 3 and 5. After 5
+seconds `kshell` [asks](../user/kshell.md#when-something-is-stuck) whether to go on waiting. A
+command shows nothing by itself: its output
 is kept, and shown when it ends.
+
+## After a kernel crash
+
+```c fragment
+void kshell_crashed(void); /* kernel/kernel.h */
+```
+
+The platform calls it once, after its report, with the other threads frozen. `crash.c` calls
+[`parts_crashed`](parts.md#parts_crashed), takes the screen with
+[`crash_screen_set_mode`](drivers.md#crash_screen_set_mode), and runs the same loop, in the
+thread that crashed. `part_after_crash` is what tells the two ways apart:
+
+- Commands run in this thread, and only those that say they work after a crash.
+- Nothing takes a lock, allocates memory or sleeps: `kshell_wait` turns in a loop instead.
+- Nothing is borrowed, and keys come only from the cable.
+
+Kshell starts from zero, even if it was open, but keeps the history. It needs under 8 KB of
+stack, which `test/kshell/stack.c` checks, since the crashed thread may have little left.
 
 ## Parts
 
@@ -104,7 +125,8 @@ A new table also goes in `kshell_commands`, in `command.c`. The fields, in order
   `NAME` is one, `[NAME]` one or none, `BYTE...` one or more, `[BYTE...]` any number. With
   another number of words the command doesn't run, and its usage shows.
 - A line of help.
-- Whether it works after a crash. Nothing uses it yet.
+- Whether it works after a crash. Then it must take no lock, allocate nothing and not sleep, and
+  use [`mem_accessible`](platform.md#mem_accessible) before it follows an address.
 - The function. `words` doesn't have the command's name.
 - What Tab offers: a function that returns candidate number `n` for the last word, or NULL
   after the last one. NULL if there is nothing to offer. A candidate that ends in `.` is only

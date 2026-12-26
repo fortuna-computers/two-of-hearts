@@ -22,12 +22,16 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/commands-basic.c` | `log`, `restart`, `exit` |
 | `kshell/commands-parts.c` | `show`, `set`, `do` |
 | `kshell/commands-system.c` | `ps`, `tasks`, `heap`, `ram`, `wram` |
+| `kshell/crash.c` | After a kernel crash: finds the screen, shows the reason, and starts the same loop alone |
 | `kshell/check.c` | `check`: the parts, the free memory, the stacks |
 | `kernel/log.c` | `log_set_console` |
 | `test/kshell/*.c` | Each part alone, also on the board; `less.c` has the output too, and `line.c` UTF-8 |
 | `test/kshell/output.h` | Runs a command and compares its output, with what is in red |
 | `test/pc/kshell-parts.c` | `show`, `set`, `do` on the emulator's own drivers |
 | `test/pc/kshell-system.c` | `ps`, and `ram` where the memory ends |
+| `test/kshell/stack.c` | How much stack kshell needs |
+| `test/pc/kshell-crash.c` | After crashes of all kinds, and when something is stuck; each scenario with a computer of its own |
+| `test/pc/computer.h` | The user of a computer, through a pipe or a terminal, for the tests |
 | `test/pc/kshell.c` | The whole, through pipes and through a terminal |
 | `test/pc/kshell-screen.c` | The same on the screen and in the terminal, with the keyboard |
 

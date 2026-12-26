@@ -53,6 +53,26 @@ static void copy_text(char to[VALUE_TEXT_SIZE], const char *from)
     }
 }
 
+size_t value_size(ValueType type)
+{
+    switch (type) {
+    case VALUE_BOOL: return sizeof(bool);
+    case VALUE_INT:
+    case VALUE_NAMED: return sizeof(int);
+    case VALUE_UNSIGNED: return sizeof(unsigned);
+    case VALUE_UNSIGNED16: return sizeof(uint16_t);
+    case VALUE_INT64:
+    case VALUE_UNSIGNED64:
+    case VALUE_TIME: return sizeof(uint64_t);
+    case VALUE_TEXT: return 1;
+    case VALUE_TEXT_POINTER: return sizeof(char *);
+    case VALUE_ERROR: return sizeof(Error);
+    case VALUE_END:
+    case VALUE_LIST: break;
+    }
+    return 0;
+}
+
 void value_read(const Value *row, const void *where, ValueData *data)
 {
     data->type = row->type;

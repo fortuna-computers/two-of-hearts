@@ -105,6 +105,7 @@ typedef enum {
     ITEM_OK,
     ITEM_NONE,     /* the list ended before it */
     ITEM_TOO_MANY, /* the list goes on, but only its first PART_LIST_MAX items are read */
+    ITEM_DAMAGED,  /* only after a kernel crash: the list goes to where no item can be */
 } ItemStatus;
 #define PART_LIST_MAX 1000
 

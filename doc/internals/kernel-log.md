@@ -68,6 +68,8 @@ size_t log_read(char *buf, size_t size);
 
 Copies the newest lines that fit, oldest first. Only whole lines are copied.
 
+After [`parts_crashed`](parts.md#parts_crashed) it takes no lock, and a line may be only half there.
+
 ### Parameters
 
 - `buf`, `size`: where to copy, and its size in bytes.

@@ -57,6 +57,8 @@ TESTS    := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
               test/pc/kshell-system.c)
 # Not under ThreadSanitizer, which delays signals: a stuck program would never end.
 STUCK    := $(BUILD)/test/pc/stuck
+# Kernel crashes too: not under ThreadSanitizer, and the same with MEMORY_CHECKS.
+CRASHED  := $(BUILD)/test/pc/kshell-crash
 # Only with MEMORY_CHECKS.
 CHECKED  := $(BUILD)/test/pc/checks
 # Run by the scripts in test/pc, each with its own checks.
@@ -98,7 +100,7 @@ screenshot:
 	@scripts/screenshot.sh $(if $(DIR),'$(DIR)')
 
 # Each test is a program with its own kernel_main.
-$(TESTS) $(STUCK) $(CHECKED) $(SCRIPTED): %: %.o $(TEST_OBJECTS)
+$(TESTS) $(STUCK) $(CRASHED) $(CHECKED) $(SCRIPTED): %: %.o $(TEST_OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
 
 $(BUILD)/%.o: %.c Makefile
@@ -111,8 +113,8 @@ $(BUILD)/test/programs/%.prog: $(BUILD)/test/programs/%.o $(PROGRAM_START)
 # What the tests find in their environment.
 TEST_ENVIRONMENT := BUILD=$(BUILD) PROGRAMS=$(BUILD)/test/programs SANITIZE=$(SANITIZE)
 
-test: all $(TESTS) $(STUCK) $(SCRIPTED) $(PROGRAMS)
-	@$(TEST_ENVIRONMENT) test/run.sh $(TESTS) $(STUCK) $(SCRIPTS) test/pc/crashes.sh \
+test: all $(TESTS) $(STUCK) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
+	@$(TEST_ENVIRONMENT) test/run.sh $(TESTS) $(STUCK) $(CRASHED) $(SCRIPTS) test/pc/crashes.sh \
 	    test/pc/calls.sh
 
 # The same under ThreadSanitizer, which finds data that two threads use without a lock.

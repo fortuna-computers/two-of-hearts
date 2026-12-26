@@ -35,6 +35,46 @@ kshell>
 The log doesn't show while kshell is open. On closing, the lines from meanwhile appear. If
 there were too many to keep, the oldest are missing, and a line says how many.
 
+## After a kernel crash
+
+When the kernel crashes in an emulator that was started from a terminal, kshell opens by itself,
+on the terminal and on the screen:
+
+```
+Two of Hearts 62afaea, 0:12:31 since the start
+The kernel crashed: memory fault at 0x8
+In the thread sound
+All else has stopped. restart starts again; help lists the commands.
+Nothing looks wrong.
+kshell>
+```
+
+- The keys come only from the terminal.
+- All that only looks works: `show`, `check`, `log`, `ps`, `tasks`, `heap`, `ram`, and also
+  `wram`.
+- `exit`, most actions of `do` and most changes of `set` say `not after a crash`.
+- Where a list or a text was damaged, `show` says so.
+- `restart` starts the computer again. Ctrl-C, or closing the window, ends the emulator.
+- The functions that led to the crash are only in the terminal, above kshell.
+
+If kshell itself crashes, it says `kshell crashed too`, and the emulator ends.
+
+## When something is stuck
+
+If a command, or opening or closing kshell, takes over 5 seconds, a line asks what to do:
+
+```
+show is taking long. w waits 5 s more, c crashes the kernel to look inside
+```
+
+- `w` waits, and asks again after 5 seconds.
+- `c` is a [kernel crash](#after-a-kernel-crash). There kshell waits for nobody, so the command
+  that was stuck may work. The only way back is `restart`.
+- If it ends meanwhile, the question goes away.
+
+What was typed before the question appeared is lost. While kshell opens or closes, the question
+is only in the terminal.
+
 ## Commands
 
 | Command | What it does |

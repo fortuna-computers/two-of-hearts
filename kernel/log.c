@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "part.h"
 #include "platform.h"
 
 #define RING_SIZE (64 * 1024)
@@ -152,13 +153,16 @@ void log_set_console(bool on)
 
 size_t log_read(char *buf, size_t size)
 {
-    lock(&log_lock);
+    bool locked = !part_after_crash(); /* then whoever holds it may never run again */
+    if (locked)
+        lock(&log_lock);
 
     size_t from = whole_line(written > size ? written - size : 0);
     size_t copied = 0;
     while (from < written)
         buf[copied++] = ring[from++ % RING_SIZE];
 
-    unlock(&log_lock);
+    if (locked)
+        unlock(&log_lock);
     return copied;
 }

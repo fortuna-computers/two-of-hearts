@@ -4,10 +4,12 @@
 #include <inttypes.h>
 #include <stdatomic.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "internal.h"
 #include "kernel.h"
 #include "log.h"
+#include "part.h"
 #include "platform.h"
 #include "program.h"
 #include "version.h" /* the Makefile writes it */
@@ -37,9 +39,20 @@ void kshell_close(void)
     closing = true;
 }
 
-/* ---- Running a command, in a thread of its own: one that gets stuck doesn't stop kshell ---- */
+void kshell_wait(uint32_t ms)
+{
+    if (!part_after_crash()) {
+        thread_sleep(ms);
+        return;
+    }
+    uint64_t start = time_now_us();
+    while (time_now_us() - start < ms * 1000ull)
+        ;
+}
 
-static const char *command; /* what to run; the other thread waits meanwhile */
+/* ---- The other thread: what gets stuck in it doesn't stop kshell ---- */
+
+static void (*work)(void); /* what to run; the first thread waits meanwhile */
 static atomic_bool working;
 
 static void run_work(void *arg)
@@ -48,10 +61,78 @@ static void run_work(void *arg)
     for (;;) {
         while (!atomic_load(&working))
             thread_sleep(FOREVER);
-        command_run(kshell_commands, command);
+        work();
         atomic_store(&working, false);
         thread_wake(atomic_load(&kshell_thread));
     }
+}
+
+#define STUCK_US 5000000
+
+/* Where to ask about something stuck: the screen itself may be what is stuck. */
+typedef enum { ASK_ON_BOTH, ASK_ON_CABLE } AskWhere;
+
+static void show_question(AskWhere where, const char *name)
+{
+    static const char keys[] = "is taking long. w waits 5 s more, c crashes the kernel to look inside";
+    char text[128];
+    unsigned columns = where == ASK_ON_CABLE ? cable_columns() : view_columns();
+    int size = snprintf(text, sizeof text, "%s %s", name, keys);
+
+    if (columns == 0)
+        columns = 80;
+    if (size >= (int)columns) /* in one line, so that it can be erased */
+        size = (int)columns - 1;
+    if (where == ASK_ON_CABLE)
+        cable_write(COLOR_FOUND, text, (size_t)size);
+    else
+        view_write(COLOR_FOUND, text, (size_t)size);
+}
+
+static void erase_question(AskWhere where)
+{
+    if (where == ASK_ON_CABLE)
+        cable_restart_line();
+    else
+        view_restart_line();
+}
+
+static bool read_answer(AskWhere where, KshellKey *key)
+{
+    return where == ASK_ON_CABLE ? cable_read_key(key) : view_read_key(key);
+}
+
+/* Runs it in the other thread, and waits. After 5 s, asks what to do. */
+static void run_in_other_thread(void (*function)(void), const char *name, AskWhere where)
+{
+    uint64_t start = time_now_us();
+    bool asking = false;
+    KshellKey key;
+
+    work = function;
+    atomic_store(&working, true);
+    thread_wake(work_thread);
+    while (atomic_load(&working)) {
+        if (!asking && time_now_us() - start >= STUCK_US) {
+            while (read_answer(where, &key)) /* typed before the question: not an answer */
+                ;
+            show_question(where, name);
+            asking = true;
+        }
+        if (asking && read_answer(where, &key)) {
+            if (key == 'c')
+                kernel_crash("kshell: %s was stuck", name);
+            if (key == 'w') {
+                erase_question(where);
+                asking = false;
+                start = time_now_us();
+            }
+            continue;
+        }
+        thread_sleep(asking ? 10 : 100); /* the end of the work wakes it */
+    }
+    if (asking)
+        erase_question(where);
 }
 
 /* ---- Showing ---- */
@@ -86,19 +167,31 @@ static void show_output(void)
         text_show(output.text, 0, output.size);
 }
 
+static const char *command; /* for the other thread */
+
+static void run_present_command(void)
+{
+    command_run(kshell_commands, command);
+}
+
 /* From an empty output to its text on the screen. */
 static void run_command(const char *text)
 {
     output_clear();
     command = text;
-    atomic_store(&working, true);
-    thread_wake(work_thread);
-    while (atomic_load(&working))
-        thread_sleep(FOREVER);
+    if (part_after_crash()) {
+        run_present_command();
+    } else {
+        char name[32];
+
+        text += strspn(text, " ");
+        snprintf(name, sizeof name, "%.*s", (int)strcspn(text, " "), text);
+        run_in_other_thread(run_present_command, name, ASK_ON_BOTH);
+    }
     show_output();
 }
 
-static void show_title(void)
+void kshell_show_version(void)
 {
     uint64_t seconds = time_now_us() / 1000000;
     char text[128];
@@ -106,6 +199,11 @@ static void show_title(void)
     snprintf(text, sizeof text, "\nTwo of Hearts %s, %" PRIu64 ":%02u:%02u since the start\n",
              VERSION, seconds / 3600, (unsigned)(seconds / 60 % 60), (unsigned)(seconds % 60));
     view_print(COLOR_TITLE, text);
+}
+
+static void show_title(void)
+{
+    kshell_show_version();
     view_print(COLOR_DIM, "The programs are paused until exit. help lists the commands.\n");
 }
 
@@ -136,8 +234,8 @@ static void press_tab(bool again)
     show_output();
 }
 
-/* False: Ctrl-D in an empty line. */
-static bool read_line(void)
+/* Ctrl-D in an empty line is as the command exit. */
+static void read_line(void)
 {
     KshellKey key = 0, before;
 
@@ -162,28 +260,47 @@ static bool read_line(void)
             history_changed(&history);
     }
     view_print(COLOR_NORMAL, "\n");
-    history_add(&history, line.text);
-    return key == KEY_ENTER;
+    if (key == KEY_ENTER)
+        history_add(&history, line.text);
+    else
+        line_set(&line, "exit");
 }
 
 /* ---- */
 
-static void run_session(void)
+void kshell_run(void (*show)(void))
+{
+    show();
+    history_changed(&history);
+    run_command("check");
+    closing = false;
+    while (!closing) {
+        read_line();
+        run_command(line.text);
+    }
+}
+
+static void open_all(void)
 {
     programs_pause();
-    log_set_console(false);
     view_open();
-    show_title();
-    run_command("check");
+}
 
-    closing = false;
-    while (!closing && read_line())
-        run_command(line.text);
-
+static void close_all(void)
+{
     view_close();
     atomic_store(&asked, false); /* what was asked while it was open; from here on it counts */
     log_set_console(true);
     programs_resume();
+}
+
+static void run_session(void)
+{
+    log_set_console(false);
+    cable_open(); /* in this thread, the only one that reads the cable */
+    run_in_other_thread(open_all, "opening", ASK_ON_CABLE);
+    kshell_run(show_title);
+    run_in_other_thread(close_all, "closing", ASK_ON_CABLE);
 }
 
 static void run_kshell(void *arg)

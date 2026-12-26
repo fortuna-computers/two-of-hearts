@@ -52,11 +52,11 @@ static void on_fault(int signal, siginfo_t *info, void *context)
     }
 }
 
-void fault_stack_set(void *stack)
+void fault_stack_set(void *stack, size_t size)
 {
     stack_t s = {
         .ss_sp = stack,
-        .ss_size = FAULT_STACK_SIZE,
+        .ss_size = size,
         .ss_flags = stack ? 0 : SS_DISABLE,
     };
 
@@ -66,7 +66,8 @@ void fault_stack_set(void *stack)
 void fault_init(void)
 {
     static const int signals[] = { SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGTRAP };
-    static char main_stack[FAULT_STACK_SIZE];
+    /* Large, since the window may have to work on it (window_work_crashed). */
+    static char main_stack[1024 * 1024];
     /* NODEFER: a fault inside the handler comes back here, and kernel_crash ends it. */
     struct sigaction action = {
         .sa_sigaction = on_fault,
@@ -74,7 +75,7 @@ void fault_init(void)
     };
     void *unused[1];
 
-    fault_stack_set(main_stack);
+    fault_stack_set(main_stack, sizeof main_stack);
     for (size_t i = 0; i < sizeof signals / sizeof signals[0]; i++)
         sigaction(signals[i], &action, NULL);
 

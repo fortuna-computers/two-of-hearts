@@ -163,6 +163,44 @@ bool part_value_find(Part *part, const char *name, PartValue *value)
     return false;
 }
 
+/* ---- After a crash, addresses may be anything ---- */
+
+static bool text_accessible(const char *text)
+{
+    for (size_t i = 0; i < VALUE_TEXT_SIZE; i++) {
+        if (!mem_accessible(text + i, 1, false))
+            return false;
+        if (text[i] == '\0')
+            break;
+    }
+    return true;
+}
+
+static bool item_accessible(const Value *list, const char *item)
+{
+    if ((uintptr_t)item % _Alignof(char *) != 0 ||
+        !mem_accessible(item + list->next, sizeof(char *), false))
+        return false;
+    for (const Value *row = list->item; row->type != VALUE_END; row++)
+        if (!mem_accessible(item + row->offset, value_size(row->type), false))
+            return false;
+    return true;
+}
+
+static void read_value(const Value *row, const void *where, ValueData *data)
+{
+    if (part_after_crash() && row->type == VALUE_TEXT_POINTER) {
+        const char *text = *(const char *const *)where;
+
+        if (text && !text_accessible(text)) {
+            data->type = row->type;
+            strcpy(data->text, "(damaged)");
+            return;
+        }
+    }
+    value_read(row, where, data);
+}
+
 /* ---- Reading ---- */
 
 Error part_value_read(const PartValue *value, ValueData *data)
@@ -171,7 +209,7 @@ Error part_value_read(const PartValue *value, ValueData *data)
         return ERROR_BAD_REQUEST;
 
     bool locked = part_lock(value->lock);
-    value_read(value->row, value->where, data);
+    read_value(value->row, value->where, data);
     part_unlock(value->lock, locked);
     return OK;
 }
@@ -179,7 +217,7 @@ Error part_value_read(const PartValue *value, ValueData *data)
 static void read_item(const Value *rows, const char *item, ValueData *data, size_t count)
 {
     for (size_t i = 0; i < count && rows[i].type != VALUE_END; i++)
-        value_read(&rows[i], item + rows[i].offset, &data[i]);
+        read_value(&rows[i], item + rows[i].offset, &data[i]);
 }
 
 ItemStatus part_value_item(const PartValue *list, unsigned number, ValueData *data, size_t count)
@@ -191,10 +229,16 @@ ItemStatus part_value_item(const PartValue *list, unsigned number, ValueData *da
 
     bool locked = part_lock(list->lock);
     const char *item = *(char *const *)list->where;
-    for (unsigned i = 0; item && i < number && i < PART_LIST_MAX; i++)
+    bool damaged = false;
+    for (unsigned i = 0; item && i <= number && i < PART_LIST_MAX; i++) {
+        damaged = part_after_crash() && !item_accessible(row, item);
+        if (damaged || i == number)
+            break;
         item = *(char *const *)(item + row->next);
+    }
 
-    ItemStatus status = !item ? ITEM_NONE : number >= PART_LIST_MAX ? ITEM_TOO_MANY : ITEM_OK;
+    ItemStatus status = damaged ? ITEM_DAMAGED : !item ? ITEM_NONE :
+                        number >= PART_LIST_MAX ? ITEM_TOO_MANY : ITEM_OK;
     if (status == ITEM_OK)
         read_item(row->item, item, data, count);
     part_unlock(list->lock, locked);

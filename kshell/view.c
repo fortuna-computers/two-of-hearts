@@ -5,6 +5,7 @@
 #include "devices/screen.h"
 #include "internal.h"
 #include "log.h"
+#include "part.h"
 #include "platform.h"
 
 /* ---- The borrowed screen ---- */
@@ -15,6 +16,19 @@ static Device *screen;   /* the first that came, or NULL */
 static bool screen_new;  /* it came, and has no mode yet */
 static bool screen_open; /* display draws on it */
 static Display display;
+
+/* After a crash there is only one thread, and the lock may be taken for ever. */
+static void lock_screen(void)
+{
+    if (!part_after_crash())
+        lock(&screen_lock);
+}
+
+static void unlock_screen(void)
+{
+    if (!part_after_crash())
+        unlock(&screen_lock);
+}
 
 /* It runs in the thread "drivers", which must not wait for a mode to be set: view_wait_key will
  * see it in at most 10 ms. */
@@ -144,7 +158,6 @@ void view_open(void)
     devices_borrow(&borrower.common);
     take_new_screen(display_palette, true);
     keyboard_open();
-    cable_open();
 }
 
 void view_close(void)
@@ -152,6 +165,14 @@ void view_close(void)
     keyboard_close();
     devices_return(&borrower.common);
     prepare_screen();
+}
+
+void view_open_crashed(const Framebuffer *framebuffer, unsigned width, unsigned height)
+{
+    screen_open = framebuffer != NULL;
+    if (framebuffer)
+        display_open(&display, framebuffer, width, height);
+    cable_open();
 }
 
 /* ---- The size: what fits in both ---- */
@@ -168,41 +189,46 @@ static unsigned smaller(unsigned a, unsigned b, unsigned neither)
 
 unsigned view_columns(void)
 {
-    lock(&screen_lock);
+    lock_screen();
     unsigned columns = screen_open ? display.columns : 0;
-    unlock(&screen_lock);
+    unlock_screen();
     return smaller(columns, cable_columns(), 80);
 }
 
 unsigned view_rows(void)
 {
-    lock(&screen_lock);
+    lock_screen();
     unsigned rows = screen_open ? display.rows : 0;
-    unlock(&screen_lock);
+    unlock_screen();
     return smaller(rows, cable_rows(), 24);
 }
 
 /* ---- Keys and text ---- */
+
+bool view_read_key(KshellKey *key)
+{
+    return cable_read_key(key) || (!part_after_crash() && keyboard_read_key(key));
+}
 
 KshellKey view_wait_key(void)
 {
     KshellKey key;
 
     for (;;) {
-        if (take_new_screen(display_palette, true))
+        if (!part_after_crash() && take_new_screen(display_palette, true))
             return KEY_NEW_SCREEN;
-        if (cable_read_key(&key) || keyboard_read_key(&key))
+        if (view_read_key(&key))
             return key;
-        thread_sleep(10);
+        kshell_wait(10);
     }
 }
 
 void view_write(KshellColor color, const char *text, size_t size)
 {
-    lock(&screen_lock);
+    lock_screen();
     if (screen_open)
         display_write(&display, color, text, size);
-    unlock(&screen_lock);
+    unlock_screen();
     cable_write(color, text, size);
 }
 
@@ -213,27 +239,27 @@ void view_print(KshellColor color, const char *text)
 
 void view_move(unsigned column, unsigned row)
 {
-    lock(&screen_lock);
+    lock_screen();
     if (screen_open)
         display_move(&display, column, row);
-    unlock(&screen_lock);
+    unlock_screen();
     cable_move(column, row);
 }
 
 void view_restart_line(void)
 {
-    lock(&screen_lock);
+    lock_screen();
     if (screen_open)
         display_restart_line(&display);
-    unlock(&screen_lock);
+    unlock_screen();
     cable_restart_line();
 }
 
 void view_move_in_line(unsigned column)
 {
-    lock(&screen_lock);
+    lock_screen();
     if (screen_open)
         display_move_in_line(&display, column);
-    unlock(&screen_lock);
+    unlock_screen();
     cable_move_in_line(column);
 }

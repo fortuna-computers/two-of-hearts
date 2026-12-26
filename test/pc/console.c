@@ -157,6 +157,10 @@ static void test_terminal(const char *name, int times, int expected_signal)
         CHECK(!in_line_mode(terminal));
         CHECK(write(master, "k", 1) == 1);
     }
+    if (expected_signal) { /* kshell opens after a crash, until Ctrl-C */
+        CHECK(wait_for_text(master, "kshell> "));
+        CHECK(write(master, "\x03", 1) == 1);
+    }
 
     int status = wait_for_end(master, child);
     if (expected_signal)

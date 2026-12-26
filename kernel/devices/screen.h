@@ -43,10 +43,12 @@ typedef struct {
                   unsigned picture, const Rectangle *to);
     Error (*fill)(Device *, unsigned picture, const Rectangle *, uint8_t color);
 
-    /* Optional. After a kernel crash: starts the video again from zero in this mode, without
-     * interrupts, locks or memory allocation. The framebuffer goes in `memory`, or stays where
-     * it is if `memory` is NULL (ERROR_NO_MEMORY if it is too small for the mode). */
-    Error (*crash_screen_set_mode)(uint16_t width, uint16_t height, uint16_t colors,
+    /* Optional. After a kernel crash: starts the video again from zero, without interrupts,
+     * locks or memory allocation. mode->width 0: the mode it had, filled in on return. The first
+     * `count` colors of the palette are set, the others are black. The framebuffer goes in
+     * `memory`, or stays where it is if `memory` is NULL (ERROR_NO_MEMORY if it is too small for
+     * the mode). ERROR_GONE: no mode was set. */
+    Error (*crash_screen_set_mode)(ScreenMode *mode, const Color *palette, unsigned count,
                                    void *memory, size_t size, Framebuffer *out);
 } ScreenDriver;
 

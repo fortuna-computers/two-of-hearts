@@ -722,13 +722,19 @@ in an interrupt.
 ### crash_screen_set_mode
 
 ```c fragment
-Error (*crash_screen_set_mode)(uint16_t width, uint16_t height, uint16_t colors,
-                               void *memory, size_t size, Framebuffer *out);
+Error (*crash_screen_set_mode)(ScreenMode *mode, const Color *palette,
+                               unsigned count, void *memory, size_t size,
+                               Framebuffer *out);
 ```
 
-Optional crash call. Starts the video again from zero in this mode. The framebuffer goes
-in `memory`, of `size` bytes, or stays where it is if `memory` is NULL.
-`ERROR_NO_MEMORY` if it is too small for the mode.
+Optional crash call. Starts the video again from zero.
+
+- `mode`: with `width` 0 it is the mode that the screen had, and is filled in.
+- `palette`: the first `count` colors. The others are black.
+- `memory`: where the framebuffer goes, of `size` bytes. NULL: it stays where it is.
+
+`ERROR_NO_MEMORY` if the framebuffer is too small for the mode, and `ERROR_GONE` if `width` is
+0 and no mode was set.
 
 ## keyboard.h
 
