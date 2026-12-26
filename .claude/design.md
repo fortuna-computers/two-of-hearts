@@ -425,7 +425,7 @@ How it reaches things (Claude's proposal, shown to Andre):
 
 ### The kernel modules
 
-The modules above the drivers (DECISIONS "The list of kernel modules"):
+The modules above the drivers (DECISIONS "The list of kernel modules"). They are designed one by one, in the order of `TASKS.md` section 7:
 
 | Module | Responsibility |
 |---|---|
@@ -453,7 +453,9 @@ Open:
 
 ### The resource path resolver
 
-It finds what a path points to and passes the call to the module that owns it (DECISIONS "Resources and files are different things, and the resolver finds what a path is"). What is open, locks and waiting belong to `process`, not to it (DECISIONS "`process` keeps what each program has open"). Its details aren't designed yet (task 7.4). To define: who hides a removed resource until its last user closes it (fs and `ramdisk` do it for files).
+It finds what a path points to and passes the call to the module that owns it (DECISIONS "Resources and files are different things, and the resolver finds what a path is"). What is open, locks and waiting belong to `process`, not to it (DECISIONS "`process` keeps what each program has open"). Its details aren't designed yet (task 7.4). To define:
+- How it knows which module owns a path. Claude's proposal, not agreed yet: each module registers its paths, and takes them back when a card or a device goes away; the alternative is a fixed table in the resolver.
+- Who hides a removed resource until its last user closes it (fs and `ramdisk` do it for files).
 
 Databases, and their JSON and TOML text, belong to the module `database`, above fs (DECISIONS "A module `database` converts between JSON and databases, and fs knows only bytes"). Not designed yet.
 

@@ -71,15 +71,26 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 ### 7. Kernel modules
 
+One row per module, in the order to design and build them (not the order of the numbers, which never change). The responsibilities are in `design.md` "The kernel modules". Each module is designed first, in its own `/design`, then planned; `fs`, `ramdisk` and `rom` are already designed.
+
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 7.1 fs, the files of the SD card: FatFs, mounting, and the rules for all files. Starts with its header, which must be stable: Andre approves it in the planning. After 6.4. Design: `design.md` "File systems". | | | Opus |
 | 7.2 `ramdisk`, the files of `/tmp`, with the same calls and tests as 7.1. | | | |
 | 7.3 `rom`, the read-only files of `/rom`: how they are built into the system and read. | | | |
-| 7.4 Design the resource path resolver, and in `process` what each program has open: positions, locks, waiting (`design.md` "The kernel modules"). | | | Opus |
-| 7.5 Design the module `database`: JSON and TOML. | | | Opus |
-| 7.6 Design the module `ipc`. After 7.4. | | | Opus |
-| 7.7 Design the module `copy`: copies and moves between places, and their jobs. After 7.4. | | | Opus |
+| 7.4 `resolver`: finds which module owns a path. Everything that opens by path needs it. | | | Opus |
+| 7.5 `database`: keys and values in memory, JSON and TOML. Before `process`, whose folders and entries are databases. | | | Opus |
+| 7.8 `process`: `/proc`, programs, threads, memory, `signals`; what each program has open, locks and waiting. Large: may be designed in parts. After 6.2b, 7.4 and 7.5. | | | Opus |
+| 7.6 `ipc`: the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`. After 7.8. | | | Opus |
+| 7.9 `system`: `/dev/clock`, `power`, `random`, `null`, `log`. The simplest devices, so the first to try the way from a program to a device. After 7.8. | | | Opus |
+| 7.10 `settings`: `/settings`, its two layers, the secrets, and `/settings/mounts`. After 7.1, 7.3 and 7.5. | | | Opus |
+| 7.11 `disk`: `/dev/sd`, the raw card and its details. After 7.1 and 7.8. | | | Opus |
+| 7.7 `copy`: copies and moves between places, and their jobs. After 7.1, 7.2 and 7.8. | | | Opus |
+| 7.12 `input`: `/dev/keyboard` and `/dev/mouse`. After 7.8. | | | Opus |
+| 7.13 `screen`: video mode, framebuffer, palette. After 7.8 and 7.10. The kernel's part of the windows waits for the window manager's design (section 12). | | | Opus |
+| 7.14 `sound`: `/dev/audio`, mixer, synthesizer, beep. After 7.8 and 7.10. | | | Opus |
+| 7.15 `network`: `/net`, connections, names, Wi-Fi. After 6.6c2, 6.6d1, 7.8 and 7.10. | | | Opus |
+| 7.16 `bluetooth`: `/dev/bluetooth`, searching and pairing. After 6.6d2, 7.10 and 7.12. | | | Opus |
 
 ### 8. POSIX layer
 
@@ -91,8 +102,8 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 11.1 `format`: prepares a card as FAT32 or exFAT, through `/dev/sd/data`. After 7.1 and 7.4. | | | |
-| 11.2 `repair`: checks a FAT card and frees lost space, through `/dev/sd/data`. exFAT later. After 7.1 and 7.4. | | | |
+| 11.1 `format`: prepares a card as FAT32 or exFAT, through `/dev/sd/data`. After 7.11. | | | |
+| 11.2 `repair`: checks a FAT card and frees lost space, through `/dev/sd/data`. exFAT later. After 7.11. | | | |
 
 ### 12. Window manager
 
