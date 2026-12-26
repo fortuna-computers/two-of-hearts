@@ -92,7 +92,7 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.14 `audio`: `/dev/audio`, mixer, synthesizer, beep. After 7.8 and 7.10. | | | Opus |
 | 7.15 `net`: `/net`, connections, names, Wi-Fi. After 6.6c2, 6.6d1, 7.8 and 7.10. | | | Opus |
 | 7.16 `bluetooth`: `/dev/bluetooth`, searching and pairing. After 6.6d2, 7.10 and 7.12. | | | Opus |
-| 7.18 The module `introspection`: hidden kernel calls with which one program in the GUI, for debugging and testing, reads and changes the values of every driver and module and runs their actions. DECISIONS "The module `introspection`: hidden kernel calls, not `/kernel`". After 4.1c. | | | Opus |
+| 7.18 The module `introspection`: kernel calls with which one program in the GUI, for debugging and testing, reads and changes the values of every driver and module and runs their actions. DECISIONS "The module `introspection`: kernel calls for debugging, not `/kernel`". After 4.1c. | | | Opus |
 
 ### 8. POSIX layer
 

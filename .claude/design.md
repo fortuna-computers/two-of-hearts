@@ -518,14 +518,14 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `net` | `/net`: connections, names, Wi-Fi |
 | `bluetooth` | `/dev/bluetooth`: searching and pairing |
 | `storage` | `/dev/storage/sd`: the raw card and its details |
-| `introspection` | Hidden kernel calls that give the values and actions of every driver and module to one debugging program in the GUI (7.18) |
+| `introspection` | Kernel calls, for debugging only, that give the values and actions of every driver and module to one debugging program in the GUI (7.18) |
 | `system` | The small ones: `/dev/clock`, `power`, `random`, `null`, `log` |
 
 Not in the list: the drivers' common part, the platform interface, the log and crash code (below the modules); kshell and the PC link (beside them).
 
 Open:
 - `windows`: whether it also chooses who gets the input, or only delivers it to the window the WM chose; who draws the mouse pointer; how programs reach the keyboard and screen when no window is involved (full-screen games, no WM running).
-- `introspection` (DECISIONS "The module `introspection`: hidden kernel calls, not `/kernel`"): how hidden it is, and its functions. Claude's proposal, not agreed yet: list the parts; list a part's values, each with its limits, help and whether it looks wrong; read an item of a list; change a value, given as text; list the actions; run one, which returns an error and a line of text.
+- `introspection` (DECISIONS "The module `introspection`: kernel calls for debugging, not `/kernel`"): its functions. Claude's proposal, not agreed yet: list the parts; list a part's values, each with its limits, help and whether it looks wrong; read an item of a list; change a value, given as text; list the actions; run one, which returns an error and a line of text.
 - The PC link and kshell open resources but aren't programs: how `process` counts what they have open.
 
 ### The resource path resolver
