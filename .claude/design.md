@@ -425,6 +425,8 @@ The details of a driver or module come from the table of its values (DECISIONS "
 
 The same table lists the actions of the driver or module (DECISIONS "Drivers and modules offer named actions to kshell"): `do sd restart`, `do sound tone 440 500`. To define: which actions still work after a crash, since they run the module's code.
 
+The programs are paused, but `run 2000` lets them go for 2000 milliseconds, and `run` until a key is pressed (DECISIONS "Kshell can let the programs run for a while"). To define: a program that draws straight to the screen, such as a full-screen game, would draw over kshell meanwhile.
+
 How it reaches things (Claude's proposal, shown to Andre):
 
 | | Kernel alive | Kernel crashed |
