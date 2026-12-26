@@ -411,7 +411,7 @@ What he would like it to do (Andre, 2026-12-26; the details are being designed):
 1. List the kernel's drivers and modules.
 2. Show their current state.
 3. Change that state.
-4. Move around the resource paths, and open, edit, close, delete, copy and move resources.
+4. Move around the resource paths, and edit, delete, copy and move resources.
 5. A crude editor for what is at a path.
 6. A command to read and write streams.
 7. A crude editor for databases.
@@ -424,6 +424,8 @@ The list of drivers and modules shows for each its state, how many errors and re
 The details of a driver or module come from the table of its values (DECISIONS "Each driver and module has a table of its values"): `show sound` prints them, `set sound.volume 40` changes one (the names of the commands are examples). To define: how a table describes a list, such as the open files or connections.
 
 The same table lists the actions of the driver or module (DECISIONS "Drivers and modules offer named actions to kshell"): `do sd restart`, `do sound tone 440 500`. To define: which actions still work after a crash, since they run the module's code.
+
+Each command on a resource takes a path, and opens and closes it by itself: `read /sd/notes.txt`, `write /proc/12/signals stop` (DECISIONS "Kshell's commands on resources open and close by themselves").
 
 The programs are paused, but `run 2000` lets them go for 2000 milliseconds, and `run` until a key is pressed (DECISIONS "Kshell can let the programs run for a while"). To define: a program that draws straight to the screen, such as a full-screen game, would draw over kshell meanwhile.
 
