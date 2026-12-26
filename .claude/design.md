@@ -437,6 +437,7 @@ What programs create to communicate, in `/share` and in their `/proc` folders, b
 
 A kernel module, not a device type (DECISIONS "File systems are a module"). Being designed since 2026-12-25.
 
+- **What it has**: files on a storage device. Those in `/tmp` are in another module, `ramdisk` (DECISIONS "`ramdisk` is beside fs, not below it").
 - **Taking the card out**: at any moment it is idle, with no eject (DECISIONS "The card can be pulled out without ejecting it").
 - **Power cuts**: a mark on the card and a message, no check at start; a repair program (DECISIONS "After a power cut the kernel says the card may need a repair, and doesn't check it").
 - **FAT**: FatFs (DECISIONS "The FAT code is FatFs, our own copy").
