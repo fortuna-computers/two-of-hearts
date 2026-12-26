@@ -47,7 +47,7 @@ $(PROGRAM_START): CFLAGS = $(PROGRAM_CFLAGS) -fno-builtin -fno-tree-loop-distrib
 object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
 KERNEL   := $(call object,$(filter-out $(NOT_BUILT),$(wildcard kernel/*.c kshell/*.c platform/pc/*.c)))
-TESTS    := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
+PC_TESTS := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
               $(filter-out test/kernel/log.c,$(wildcard test/kernel/*.c)) \
               $(wildcard test/kshell/*.c) \
               test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/rtc.c test/pc/nvram.c \
@@ -100,7 +100,7 @@ screenshot:
 	@scripts/screenshot.sh $(if $(DIR),'$(DIR)')
 
 # Each test is a program with its own kernel_main.
-$(TESTS) $(STUCK) $(CRASHED) $(CHECKED) $(SCRIPTED): %: %.o $(TEST_OBJECTS)
+$(PC_TESTS) $(STUCK) $(CRASHED) $(CHECKED) $(SCRIPTED): %: %.o $(TEST_OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
 
 $(BUILD)/%.o: %.c Makefile
@@ -113,8 +113,8 @@ $(BUILD)/test/programs/%.prog: $(BUILD)/test/programs/%.o $(PROGRAM_START)
 # What the tests find in their environment.
 TEST_ENVIRONMENT := BUILD=$(BUILD) PROGRAMS=$(BUILD)/test/programs SANITIZE=$(SANITIZE)
 
-test: all $(TESTS) $(STUCK) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
-	@$(TEST_ENVIRONMENT) test/run.sh $(TESTS) $(STUCK) $(CRASHED) $(SCRIPTS) test/pc/crashes.sh \
+test: all $(PC_TESTS) $(STUCK) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
+	@$(TEST_ENVIRONMENT) test/run.sh $(PC_TESTS) $(STUCK) $(CRASHED) $(SCRIPTS) test/pc/crashes.sh \
 	    test/pc/calls.sh
 
 # The same under ThreadSanitizer, which finds data that two threads use without a lock.
@@ -122,16 +122,16 @@ test: all $(TESTS) $(STUCK) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
 test-threads:
 	@$(MAKE) --no-print-directory BUILD=build/pc-threads SANITIZE=-fsanitize=thread run-thread-tests
 
-run-thread-tests: all $(TESTS) $(SCRIPTED) $(PROGRAMS)
-	@$(TEST_ENVIRONMENT) test/run.sh $(TESTS) $(SCRIPTS)
+run-thread-tests: all $(PC_TESTS) $(SCRIPTED) $(PROGRAMS)
+	@$(TEST_ENVIRONMENT) test/run.sh $(PC_TESTS) $(SCRIPTS)
 
 # The same with programs that check each access to memory: one that isn't to their own is a crash.
 # Without the kernel's crashes, where nothing changes.
 test-memory:
 	@$(MAKE) --no-print-directory BUILD=build/pc-memory MEMORY_CHECKS=1 run-memory-tests
 
-run-memory-tests: all $(TESTS) $(STUCK) $(CHECKED) $(SCRIPTED) $(PROGRAMS)
-	@$(TEST_ENVIRONMENT) test/run.sh $(TESTS) $(STUCK) $(CHECKED) $(SCRIPTS) test/pc/calls.sh
+run-memory-tests: all $(PC_TESTS) $(STUCK) $(CHECKED) $(SCRIPTED) $(PROGRAMS)
+	@$(TEST_ENVIRONMENT) test/run.sh $(PC_TESTS) $(STUCK) $(CHECKED) $(SCRIPTS) test/pc/calls.sh
 
 # ---- The board. Only these need ESP-IDF ----
 
