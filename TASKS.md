@@ -43,7 +43,15 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 |---|:-:|---|---|
 | 4.1b The values of a part: reading, changing, lists, and what looks wrong. After 4.1a. Plan: `.claude/plans/part-values.md`. | ✅ | M | Opus |
 | 4.1c The actions of a part, and the first real tables (the emulator's `sound`, `sd`, `network`). After 4.1b. Plan: `.claude/plans/part-actions.md`. | ✅ | M | Opus |
-| 4.2 Kshell itself, with everything that also works after a crash: screen and cable, typing, `check`, `log`, `show`, `set`, `do`, `ps`, `tasks`, `heap`, `ram`. Settles its two points in OPEN_QUESTIONS. After 4.1c; `ps` is complete only after 7.8. | | | |
+| 4.2a Platform calls for looking inside the kernel: `console_read`, threads, memory, freeze; the first of two crashes is always whole. After 4.1a. Plan: `.claude/plans/kshell-platform.md`. | ✅ | M | Opus |
+| 4.2b Pausing the programs. After 4.1a. Plan: `.claude/plans/kshell-pause.md`. | ✅ | S | Opus |
+| 4.2c Borrowing devices from their module. After 4.1a. Plan: `.claude/plans/kshell-borrow.md`. | ✅ | S | Opus |
+| 4.2d Kshell in the emulator's terminal: typing, history, Tab, `less`, `help`, `log`, `restart`, `exit`. After 4.2a and 4.2b. Plan: `.claude/plans/kshell-terminal.md`. | ✅ | M | Opus |
+| 4.2e Kshell on the screen, with the keyboard. After 4.2c and 4.2d. Plan: `.claude/plans/kshell-screen.md`. | ✅ | M | Opus |
+| 4.2f Kshell: `show`, `set`, `do`, `check`. After 4.1c and 4.2d. Plan: `.claude/plans/kshell-parts.md`. | ✅ | M | Opus |
+| 4.2g Kshell: `ps`, `tasks`, `heap`, `ram`, `wram`. After 4.2d; `ps` is complete only after 7.8. Plan: `.claude/plans/kshell-system.md`. | ✅ | S | Opus |
+| 4.2h Kshell after a crash, and when a command is stuck. After 4.2e, 4.2f and 4.2g. Plan: `.claude/plans/kshell-crash.md`. | ✅ | M | Opus |
+| 4.2i Kshell on the Nano, over the cable: BOOT, and after a crash. After 4.2h. Plan: `.claude/plans/kshell-nano.md`. | ✅ | S | Opus |
 | 4.3 Kshell's commands on resources, `run`, `kill` and the text editor. After 4.2, 7.1, 7.4, 7.5, 7.7 and 7.8. | | | |
 
 ### 5. Kernel drivers (ESP32-P4) and interfaces
@@ -87,7 +95,7 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.11 `storage`: `/dev/storage/sd`, the raw card and its details. After 7.1 and 7.8. | | | Opus |
 | 7.7 `copy`: copies and moves between places, and their jobs. After 7.1, 7.2 and 7.8. | | | Opus |
 | 7.12 `input`: `/dev/keyboard` and `/dev/mouse`. After 7.8. | | | Opus |
-| 7.17 `windows`: `/dev/screen` (video mode, framebuffer, palette) and, on top of it and of `input`, the windows: offscreen buffers, z-order, drawing, damage, who gets the input. After 7.8, 7.10 and 7.12. `/dev/screen` can be designed and built first; the windows go with the window manager's design (section 12). Includes the former 7.13. | | | Opus |
+| 7.17 `windows`: `/dev/screen` (video mode, framebuffer, palette) and, on top of it and of `input`, the windows: offscreen buffers, z-order, drawing, damage, who gets the input. After 7.8, 7.10 and 7.12. `/dev/screen` can be designed and built first; the windows go with the window manager's design (section 12). Includes the former 7.13. Takes over setting the mode at the start from kshell (4.2e). | | | Opus |
 | 7.14 `audio`: `/dev/audio`, mixer, synthesizer, beep. After 7.8 and 7.10. | | | Opus |
 | 7.15 `net`: `/net`, connections, names, Wi-Fi. After 6.6c2, 6.6d1, 7.8 and 7.10. | | | Opus |
 | 7.16 `bluetooth`: `/dev/bluetooth`, searching and pairing. After 6.6d2, 7.10 and 7.12. | | | Opus |

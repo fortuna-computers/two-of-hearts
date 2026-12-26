@@ -118,8 +118,9 @@ The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a
 - **Threads, locks and time** come from the platform, through a small interface, `kernel/platform.h` (DECISIONS "The platform interface"; the calls are in `doc/internals/platform.md`).
   - Note for programs on the Nano (5.1c), read in IDF 6.1.1 on 2026-12-25, nothing tried:
     - `code_stop` on a program stuck in a loop: `vTaskSuspend` works on a task running on the other core (it makes that core switch, `tasks.c`); making the task go back to kernel code means changing its saved registers, our own RISC-V code. Try it early.
+    - `code_pause` and `code_resume` (4.2b) need the Nano's version too: probably `vTaskSuspend` as well, but only while the program's own instructions run, never inside a kernel call.
 
-- **The kshell button**: the platform tells the kernel "the user asked for kshell"; on the Nano it is BOOT (DECISIONS "The kshell button is in the platform interface"). To be added to `kernel/platform.h`.
+- **The kshell button**: the platform tells the kernel "the user asked for kshell"; on the Nano it is BOOT (DECISIONS "The kshell button is in the platform interface"). It calls `kshell_ask` (4.2d; BOOT in 4.2i).
 
 - **Memory protection** is a compile-time option (DECISIONS). The kernel says which areas a program may use; the platform enforces it. On the P4 that means program (user) mode and the PMP. ESP-IDF 6.1 appears to run everything in machine mode and already uses part of the PMP's list ("Memory of a program" below), so whether enough is left for programs is the first thing to test.
 - **Calls to the kernel** go through one gate: a trap when protection is on, a direct call when it is off. The program says which call it wants by number (DECISIONS "Programs and the gate (6.2)").
@@ -482,9 +483,9 @@ How it reaches things (DECISIONS "How kshell reaches things"):
 
 | | Kernel alive | Kernel crashed |
 |---|---|---|
-| Display | through the video driver | the same, if the video still runs or can be restarted |
-| Cable | through the serial driver | the serial driver's simple mode, without interrupts or FreeRTOS |
-| Keyboard | through its driver | not available; keys come from the PC, by the cable |
+| Display | through the video driver, borrowed from its module | its crash call, if the video still runs or can be restarted |
+| Cable | `console_write` and `console_read`, of the platform interface | the same |
+| Keyboard | through its driver, borrowed from its module | not available; keys come from the PC, by the cable |
 | Resources | the kernel's calls, with a time limit | not available |
 | Kernel internals | reads its structures | the same, checking each pointer |
 | SD card | through the kernel | not available (DECISIONS "After a crash, kshell doesn't read the card") |
