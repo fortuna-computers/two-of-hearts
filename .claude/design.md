@@ -425,6 +425,8 @@ The details of a driver or module come from the table of its values (DECISIONS "
 
 The same table lists the actions of the driver or module (DECISIONS "Drivers and modules offer named actions to kshell"): `do sd restart`, `do sound tone 440 500`. To define: which actions still work after a crash, since they run the module's code.
 
+`check` prints only what looks wrong, and runs by itself when kshell opens. A row of a table can say what is normal for its value, such as "free memory: at least 1 MB" (DECISIONS "Kshell points at what looks wrong: `check`").
+
 `ps` lists the processes, and `ps 12` shows one in detail (DECISIONS "Kshell shows what a process is doing, not only its numbers"), with lines such as `thread 2: waiting 40 s for the lock of /share/list, held by process 15`. Claude's proposal, not agreed yet: also the address in the code where each thread is. A separate command shows what is in memory at any address, as `ram` did on Ace.
 
 Each command on a resource takes a path, and opens and closes it by itself: `read /sd/notes.txt`, `write /proc/12/signals stop` (DECISIONS "Kshell's commands on resources open and close by themselves").
