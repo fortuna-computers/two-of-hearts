@@ -67,6 +67,12 @@ What all drivers share, and the interface of each device type. What it does: `do
 - **2026-12-26, The emulator's TCP and UDP as built (6.6c1).**
   - `send` after `end_sending` answers `ERROR_BAD_REQUEST`. Why: Linux answers it like a broken connection, which would also stop the receiving side, for a mistake of the caller.
   - `end_sending` while still connecting is kept and done once connected. Why: Linux's `shutdown` then would give the connection up.
+- **2026-12-26, The emulator's names, ping and cable as built (6.6c2).**
+  - A connection broken by the cable is reset. Why: what was still to be sent must not arrive through a pulled cable. Later calls on it, also for its address and options, answer `ERROR_NETWORK_CONNECTION_LOST`.
+  - `network_set_connected` marks the broken connections itself, and the thread only closes them and tells. Why: a cable put back at once must still break them.
+  - Without a connection the thread also throws away UDP messages from outside. Why: left in Linux's queue, they would arrive once it is back.
+  - The name of a `127.x.x.x` address is still looked up without a connection.
+  - `set_interface` with `automatic` true ignores the other fields; a change to what is already set sends no event.
 - **2026-12-25, The emulator's clock, NVRAM and sound as built (6.6a, 6.6b).**
   - A time set so far ahead that it runs past the largest number stays at that number.
   - The NVRAM's folder, if deleted by hand, is made again by a restart of the driver; until then saving answers `ERROR_NO_ANSWER`, which causes that restart. An empty file counts as no value, but `nvram_remove` deletes it and answers `OK`.
