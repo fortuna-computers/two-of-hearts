@@ -79,6 +79,11 @@ What all drivers share, and the interface of each device type. What it does: `do
 - **2026-12-26, The emulator's Wi-Fi as built (6.6d1).**
   - A search reports its first network after 100 ms, and one that was due before the search's end still comes when the thread is late. Why: every network is reported even on a busy PC.
   - "left" is also logged when another join, off or a restart leaves a network. Why: the log then pairs every "joined".
+- **2026-12-26, The emulator's Bluetooth as built (6.6d2).**
+  - A connected peer still in the list, but with other keys, stays connected. Why: only one left out of the list is forgotten.
+  - `bluetooth_fail_next_pairing` is used up by the next pairing that starts, also if it is then stopped.
+  - A connected peer keeps its turn in a search, which passes without a report. Why: simplest.
+  - `input_release_all` and `input_lights` are the PC's keyboard and mouse only. Why: the window uses them.
 - **2026-12-25, The emulator's clock, NVRAM and sound as built (6.6a, 6.6b).**
   - A time set so far ahead that it runs past the largest number stays at that number.
   - The NVRAM's folder, if deleted by hand, is made again by a restart of the driver; until then saving answers `ERROR_NO_ANSWER`, which causes that restart. An empty file counts as no value, but `nvram_remove` deletes it and answers `OK`.
