@@ -79,6 +79,7 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 7.4 Design the resource path resolver, and in `process` what each program has open: positions, locks, waiting (`design.md` "The kernel modules"). | | | Opus |
 | 7.5 Design the module `database`: JSON and TOML. | | | Opus |
 | 7.6 Design the module `ipc`. After 7.4. | | | Opus |
+| 7.7 Design the module `copy`: copies and moves between places, and their jobs. After 7.4. | | | Opus |
 
 ### 8. POSIX layer
 

@@ -434,6 +434,7 @@ The modules above the drivers (DECISIONS "The list of kernel modules"):
 | `ipc` | The streams, blocks, databases and mutexes that programs create, in `/share` and `/proc` |
 | `database` | Keys and values in memory; converts to and from JSON and TOML |
 | `settings` | `/settings`: the defaults from `/rom` plus the changes on the card; secrets in the flash |
+| `copy` | Copies and moves between places of different modules or cards, and the progress of those in the background (`/proc/<number>/jobs`) |
 | `fs` | Files on the card, and mounting |
 | `ramdisk` | Files in `/tmp` |
 | `rom` | Read-only files in `/rom` |
@@ -448,7 +449,6 @@ The modules above the drivers (DECISIONS "The list of kernel modules"):
 Not in the list: the drivers' common part, the platform interface, the log and crash code (below the modules); kshell and the PC link (beside them).
 
 Open:
-- Who copies and moves between different places, and runs the jobs: a module `jobs`, or part of another.
 - The PC link opens resources but isn't a program: how `process` counts what it has open.
 
 ### The resource path resolver

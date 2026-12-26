@@ -23,7 +23,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-25: the kernel runs on the Nano, with crash reports and its own tests (5.1a, 5.1b; `doc/internals/nano.md`). The emulator has a screen in memory, with screenshots (6.3a), and an optional window with keyboard and mouse (6.3b; `doc/internals/emulator.md` "Window"). Its SD card is an image file, sectors only (6.4; "SD card" there). It has a clock and NVRAM kept in its folder (6.6a) and sound, on the PC's speakers or into a WAV file (6.6b).
 
-- 2026-12-26: the design of fs, the module for the files of the card, is finished (Andre): `design.md` "File systems", tasks 7.1-7.3, 11.1, 11.2. It also split the kernel above the drivers into modules: the resource path resolver, `ipc`, `database`, `ramdisk`, `rom`. The first three still need their own design (7.4-7.6).
+- 2026-12-26: the design of fs, the module for the files of the card, is finished (Andre): `design.md` "File systems", tasks 7.1-7.3, 11.1, 11.2. It also split the kernel above the drivers into modules: the resource path resolver, `ipc`, `database`, `ramdisk`, `rom`. The first three still need their own design (7.4-7.6). Later the same day the whole list of kernel modules was settled (`design.md` "The kernel modules"), with `copy` as a new one (7.7).
 
 ## Next
 - **Files (2026-12-26):** 7.1 (fs) can be planned now, since 6.4 is done: Andre approves its header there. Programs can use files only after the resolver is designed (7.4) and built.
