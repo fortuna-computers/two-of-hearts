@@ -67,3 +67,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 - **2026-12-26, SIGTRAP is a fault too (6.2a).** GCC's `__builtin_trap` gives it on ARM, and it would end the emulator.
 - **2026-12-26, `code_owns_memory` refuses writing to what the loader makes read-only, such as tables of pointers (6.2a).** The kernel would crash writing there.
 - **2026-12-26, The signal that freezes the threads uses the fault stack and blocks SIGURG (6.2a).** The program may have used all of its stack, and a late stop would take the thread out of the freeze.
+- **2026-12-26, An access refused by the memory checks ends through a real memory fault, made on purpose (6.2c).** So it is handled on the stack for faults, since the program's may be nearly full, and `gdb` stops there. Rejected: a trap, which `gdb` doesn't pass on when continuing on ARM.
+- **2026-12-26, The memory checks leave an address in the first page to the processor (6.2c).** So a null pointer is reported as in the ordinary build.
+- **2026-12-26, When a program's stack runs out inside a function of the emulator that it had called, the crash names the program's function (6.2c).** Found with `backtrace`, in the ordinary build too. The checks use the program's stack, so it often runs out in them.
+- **2026-12-26, GCC doesn't check a variable used by its own name (6.2c).** Only through pointers and indexes. Accepted: in a real program it is always the program's own.
