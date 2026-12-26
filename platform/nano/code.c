@@ -38,6 +38,18 @@ void code_stop(Thread *t)
     refuse("code_stop");
 }
 
+void code_pause(Thread *t)
+{
+    (void)t;
+    refuse("code_pause");
+}
+
+void code_resume(Thread *t)
+{
+    (void)t;
+    refuse("code_resume");
+}
+
 bool code_owns_memory(const void *p, size_t size, bool write)
 {
     (void)p;

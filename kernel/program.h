@@ -1,4 +1,4 @@
-/* The programs that are running: starting and stopping them, and how they ended.
+/* The programs that are running: starting, stopping and pausing them, and how they ended.
  * Full description: doc/internals/kernel-programs.md */
 #ifndef PROGRAM_H
 #define PROGRAM_H
@@ -27,6 +27,10 @@ CodeStatus program_start(const char *name, const void *file, size_t size,
 
 /* Asks and returns at once. False if there is none with this number. */
 bool program_stop(int number);
+
+/* All programs, also those that start afterwards. Pausing twice is as once. */
+void programs_pause(void);
+void programs_resume(void);
 
 /* Ends all and waits. From then on, none starts: CODE_REFUSED. */
 void programs_stop(void);

@@ -1,7 +1,7 @@
 # program.h
 
-The programs that are running (`kernel/program.h`): starting them, stopping them, and telling
-how they ended. It is common code, over the [platform's](platform.md#code_load) calls that load
+The programs that are running (`kernel/program.h`): starting, stopping and pausing them, and
+telling how they ended. It is common code, over the [platform's](platform.md#code_load) calls that load
 and run a program. What programs ask of the kernel is in [Kernel calls](calls.md).
 
 Each program has a number, from 1 up, and a thread of its own with a stack of 64 KB. A number
@@ -25,6 +25,7 @@ So far programs exist only on the [emulator](emulator.md#programs).
 - [`programs_init`](#programs_init): prepares the list.
 - [`program_start`](#program_start): starts a program.
 - [`program_stop`](#program_stop): stops one.
+- [`programs_pause`](#programs_pause): pauses all (with `programs_resume`).
 - [`programs_stop`](#programs_stop): stops all, before the computer stops.
 
 ## programs_init
@@ -100,6 +101,31 @@ False if no program with this number is running.
 ### Notes
 
 A program that finishes or crashes by itself at the same moment may still be told as such.
+
+## programs_pause
+
+### Synopsis
+
+```c fragment
+void programs_pause(void);
+void programs_resume(void);
+```
+
+### Description
+
+`programs_pause` stops all programs where they are, until `programs_resume`. One that is inside
+a call to the kernel finishes the call first, without delaying `programs_pause`. A program
+started meanwhile waits before its first instruction.
+
+The kernel and the drivers go on, and so does the time: a program that sleeps for 1 second and
+is paused for 5 continues as soon as it may.
+
+### Notes
+
+Pausing twice is the same as once. Only after `programs_init`, and never in a program's thread.
+
+A paused program can be stopped. One that had already crashed, or called exit, still ends
+during the pause, and its event comes.
 
 ## programs_stop
 

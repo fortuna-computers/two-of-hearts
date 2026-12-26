@@ -1,4 +1,6 @@
 /* The list of programs and the kernel calls. A stuck program is in test/pc/stuck.c. */
+#include <stdlib.h>
+
 #include "log.h"
 #include "program.h"
 #include "test.h"
@@ -300,6 +302,90 @@ static void test_sleep(void)
     CHECK(time_now_us() - start_us >= 50000);
 }
 
+/* ---- Paused ---- */
+
+/* The last number that log-count logged, or -1. Also checks that none is missing. */
+static int last_count(const char *name)
+{
+    char text[32];
+    int last = -1;
+
+    int length = snprintf(text, sizeof text, " %s: count ", name);
+    log_text[log_read(log_text, sizeof log_text - 1)] = '\0';
+    for (const char *p = log_text; (p = strstr(p, text)); p += length) {
+        int count = atoi(p + length);
+
+        CHECK(last < 0 || count == last + 1);
+        last = count;
+    }
+    return last;
+}
+
+static void wait_count(const char *name, int count)
+{
+    while (last_count(name) < count)
+        thread_sleep(1);
+}
+
+static void test_paused(void)
+{
+    Started before, after, sleeping;
+
+    start_as(&before, "log-count", "before");
+    wait_count("before", 5);
+    programs_pause();
+    programs_pause(); /* twice is as once */
+    thread_sleep(20); /* a call may be ending */
+    int count = last_count("before");
+
+    start_as(&after, "log-count", "after");
+    thread_sleep(100);
+    CHECK(last_count("before") == count);
+    CHECK(last_count("after") == -1);
+
+    programs_resume();
+    wait_count("before", count + 5);
+    wait_count("after", 5);
+
+    /* The time goes on for a program that sleeps. */
+    start_as(&sleeping, "sleep-short", "sleeping");
+    thread_sleep(10);
+    programs_pause();
+    thread_sleep(150);
+    CHECK(atomic_load(&sleeping.events) == 0);
+    check_stop(&before); /* also while paused */
+    uint64_t start_us = time_now_us();
+    programs_resume();
+    wait_end(&sleeping);
+    CHECK(sleeping.end.reason == PROGRAM_FINISHED);
+    CHECK(time_now_us() - start_us < 45000);
+    check_stop(&after);
+
+    programs_pause(); /* with none */
+    programs_resume();
+}
+
+/* Pauses at any moment of a short life. */
+static void test_paused_at_the_end(void)
+{
+    unsigned time = 1;
+
+    for (int i = 0; i < 220; i++) {
+        bool crashes = i >= 200;
+        Started s;
+
+        start(&s, crashes ? "bad-write" : "answer");
+        time = time * 1103515245 + 12345;
+        uint64_t end = time_now_us() + (time >> 16) % 300;
+        while (time_now_us() < end)
+            ;
+        programs_pause();
+        programs_resume();
+        wait_end(&s);
+        CHECK(s.end.reason == (crashes ? PROGRAM_CRASHED : PROGRAM_FINISHED));
+    }
+}
+
 /* ---- The end of all ---- */
 
 static void test_stop_all(void)
@@ -343,6 +429,8 @@ void kernel_main(void)
     test_log(); /* before the log is full of other lines */
     test_many_at_once();
     test_sleep();
+    test_paused();
+    test_paused_at_the_end();
     test_stop_all();
     test_end();
 }

@@ -36,6 +36,7 @@ It also gives the list of its drivers, `platform_drivers` ([Drivers](drivers.md)
 - [`code_load`](#code_load): puts a program in memory (with `code_unload`).
 - [`code_run`](#code_run): runs it until it is over.
 - [`code_stop`](#code_stop): ends it from outside.
+- [`code_pause`](#code_pause): pauses it (with `code_resume`).
 - [`code_owns_memory`](#code_owns_memory): tells whether an address is the program's.
 - [`random_bytes`](#random_bytes): random numbers.
 - [`console_write`](#console_write): writes where the log goes.
@@ -236,7 +237,7 @@ the kernel itself are in the same 32 MB.
 ## code_load
 
 Programs run only on the PC so far. On the Nano `code_load` always answers
-`CODE_NOT_A_PROGRAM`, and the other four calls are kernel crashes.
+`CODE_NOT_A_PROGRAM`, and the other calls for programs are kernel crashes.
 
 ### Synopsis
 
@@ -332,6 +333,35 @@ call ends first. So a stop never leaves a lock taken.
 
 Several stops count as one. A program that crashed before the stop arrived still ends as
 `CODE_CRASHED`.
+
+## code_pause
+
+### Synopsis
+
+```c fragment
+void code_pause(Thread *t);
+void code_resume(Thread *t);
+```
+
+### Description
+
+`code_pause` stops the program that `t` is running, even one stuck in a loop, until
+`code_resume`. When it returns, none of the program's instructions is running. If `t` isn't in
+`code_run`, its next program waits before its first instruction.
+
+If the program is inside a call to the kernel, `code_pause` returns at once. The call goes on,
+and the program stops when the call ends. So a paused program never holds a lock of the kernel.
+
+### Parameters
+
+- `t`: a thread that hasn't ended, and not the current one.
+
+### Notes
+
+Several pauses count as one, and one `code_resume` ends them. `code_stop` also ends a paused
+program.
+
+The time goes on: a sleep that ends during the pause is over when the program continues.
 
 ## code_owns_memory
 

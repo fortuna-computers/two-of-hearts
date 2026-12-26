@@ -1,4 +1,4 @@
-/* Stopping programs that don't help. Not under ThreadSanitizer: it delays signals until the
+/* Stopping and pausing programs that don't help. Not under ThreadSanitizer: it delays signals until the
  * thread calls something, so that a stuck program would never end. */
 #include "kernel.h"
 #include "program.h"
@@ -41,6 +41,39 @@ static void test_stuck(void)
     CHECK(time_now_us() - start_us < 1000000);
     code_unload(code);
     code_unload(answer);
+}
+
+static void test_pause(void)
+{
+    Code *code = load("stuck");
+    atomic_int calls = 0;
+    ThreadInfo list[16];
+    uint64_t used[2] = { 0, 0 };
+    Running r;
+
+    start_running(&r, code, count_call, &calls);
+    wait_for_call(&calls);
+    thread_sleep(20);
+    code_pause(r.thread);
+    /* Paused, it uses no processor time. */
+    for (int i = 0; i < 2; i++) {
+        size_t count = threads_list(list, 16);
+
+        for (size_t j = 0; j < count && j < 16; j++)
+            if (list[j].thread == r.thread)
+                used[i] = list[j].cpu_us;
+        thread_sleep(100);
+    }
+    CHECK(used[0] > 0);
+    CHECK(used[1] - used[0] < 5000);
+
+    code_resume(r.thread);
+    thread_sleep(20);
+    code_pause(r.thread);
+    CHECK(!atomic_load(&r.over));
+    code_stop(r.thread);
+    CHECK(finish(&r).reason == CODE_STOPPED);
+    code_unload(code);
 }
 
 static Code *looping;
@@ -96,6 +129,16 @@ static void on_end(int number, const ProgramEnd *end, void *arg)
     atomic_fetch_add((atomic_int *)arg, 1);
 }
 
+static void start_program(const char *name, atomic_int *ended)
+{
+    size_t size;
+    void *file = program_file(name, &size);
+    int number;
+
+    CHECK(program_start(name, file, size, on_end, ended, &number) == CODE_OK);
+    mem_free(file);
+}
+
 static void test_program_stop(void)
 {
     size_t size;
@@ -114,9 +157,17 @@ static void test_program_stop(void)
         thread_sleep(1);
     CHECK(atomic_load(&ended) == 1);
 
+    /* The rest are paused. */
+    start_program("call-loop", &ended);
+    start_program("sleep-forever", &ended);
+    thread_sleep(20);
+    programs_pause();
+    start_program("stuck", &ended);
+    thread_sleep(20);
+
     uint64_t start_us = time_now_us();
     programs_stop();
-    CHECK(atomic_load(&ended) == 2);
+    CHECK(atomic_load(&ended) == 5);
     CHECK(time_now_us() - start_us < 1000000);
 }
 
@@ -124,6 +175,7 @@ void kernel_main(void)
 {
     programs_init();
     test_stuck();
+    test_pause();
     test_many();
     test_program_stop();
     test_end();

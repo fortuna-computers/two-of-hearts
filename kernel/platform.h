@@ -78,6 +78,12 @@ void code_run(Code *code, GateHandler *handler, void *context, CodeEnd *end);
  * woken, and ends first. t must not have ended; it may be this thread. */
 void code_stop(Thread *t);
 
+/* Stops the program that t runs, or its next one, until code_resume. When this returns, none of
+ * its instructions is running. A call to the kernel goes on, and then stops before returning to
+ * the program. code_stop still ends it. t must not have ended, and isn't this thread. */
+void code_pause(Thread *t);
+void code_resume(Thread *t);
+
 /* Only inside code_run: are all these bytes in the program's variables, code (not for writing)
  * or this thread's stack? True for size 0. */
 bool code_owns_memory(const void *p, size_t size, bool write);

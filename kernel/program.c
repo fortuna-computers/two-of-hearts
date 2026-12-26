@@ -8,9 +8,10 @@
 #define PROGRAM_STACK (64 * 1024)
 #define SLOW_STOP_US 10000000
 
-static Lock programs_lock; /* covers the list, last_number and part of each program */
+static Lock programs_lock; /* covers the list, the next two and part of each program */
 static Program *programs;
 static int last_number;
+static bool all_paused;
 static atomic_bool initialized;
 static atomic_bool stopping; /* programs_stop was called, perhaps before programs_init */
 
@@ -92,7 +93,7 @@ static void run_program(void *arg)
     code_unload(program->code);
 
     lock(&programs_lock);
-    program->ended = true; /* from here on, program_stop doesn't touch this thread */
+    program->ended = true; /* from here on, no other thread touches this thread */
     unlock(&programs_lock);
 
     ProgramEnd end = { 0 };
@@ -148,6 +149,8 @@ static CodeStatus launch(Program *program, int *number)
             program->next = programs;
             programs = program;
             *number = program->number;
+            if (all_paused) /* before it can run: it waits for the lock */
+                code_pause(program->thread);
         } else {
             status = CODE_NO_MEMORY;
         }
@@ -175,6 +178,30 @@ CodeStatus program_start(const char *name, const void *file, size_t size,
     }
     mem_free(program);
     return status;
+}
+
+/* ---- Pausing ---- */
+
+/* code_pause waits with the lock held, but never for a program that wants the lock: one that is
+ * in a call counts as paused. */
+void programs_pause(void)
+{
+    lock(&programs_lock);
+    all_paused = true;
+    for (Program *program = programs; program; program = program->next)
+        if (!program->ended)
+            code_pause(program->thread);
+    unlock(&programs_lock);
+}
+
+void programs_resume(void)
+{
+    lock(&programs_lock);
+    all_paused = false;
+    for (Program *program = programs; program; program = program->next)
+        if (!program->ended)
+            code_resume(program->thread);
+    unlock(&programs_lock);
 }
 
 /* ---- Stopping ---- */

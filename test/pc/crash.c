@@ -4,7 +4,7 @@
 
 #include "kernel.h"
 #include "log.h"
-#include "test.h"
+#include "running.h"
 
 void crash_by_call(void);
 void write_to_null(void);
@@ -13,6 +13,7 @@ void fault_inside_log(void);
 void crash_together(void *number);
 long fault_in_call(void *context, long number, const long args[6]);
 void look_after_freeze(void);
+void look_at_paused(void);
 
 void crash_by_call(void)
 {
@@ -126,6 +127,34 @@ void look_after_freeze(void)
     kernel_crash("%d checks failed", atomic_load(&test_failures));
 }
 
+static long count_call(void *context, long number, const long args[6])
+{
+    (void)number;
+    (void)args;
+    atomic_fetch_add((atomic_int *)context, 1);
+    return 0;
+}
+
+/* Frozen while paused, a program stays there whatever is asked of it. */
+void look_at_paused(void)
+{
+    static atomic_int calls;
+    static Running r;
+
+    start_running(&r, load("call-loop"), count_call, &calls);
+    thread_sleep(20);
+    code_pause(r.thread);
+    thread_sleep(20); /* a call may be ending */
+    int before = atomic_load(&calls);
+    threads_freeze();
+    code_resume(r.thread);
+    code_stop(r.thread);
+    thread_sleep(50);
+    CHECK(before > 0 && atomic_load(&calls) == before);
+    CHECK(!atomic_load(&r.over));
+    kernel_crash("%d checks failed", atomic_load(&test_failures));
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -137,6 +166,7 @@ static const struct {
     { "in-call", crash_in_call },
     { "two-at-once", crash_two_at_once },
     { "frozen", look_after_freeze },
+    { "paused", look_at_paused },
 };
 
 void kernel_main(void)

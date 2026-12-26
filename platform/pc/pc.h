@@ -72,6 +72,8 @@ typedef struct {
     sigjmp_buf way_out;
     atomic_bool in_program;
     atomic_bool stopping; /* changed with the thread's mutex held */
+    atomic_bool pausing;  /* the same; from code_pause to code_resume */
+    atomic_bool paused;   /* the thread waits in park */
     bool running;         /* inside code_run; needs the mutex */
     Code *code;
     GateHandler *handler;
@@ -97,10 +99,10 @@ struct Thread {
     char fault_stack[FAULT_STACK_SIZE];
 };
 
-/* Makes code_stop work. */
+/* Makes code_stop and code_pause work. */
 void code_init(void);
 
-/* The signal that takes a thread out of its program. Linux itself hardly uses it, and gdb lets
+/* The signal that takes a thread out of its program, or pauses it there. Linux itself hardly uses it, and gdb lets
  * it pass without stopping. */
 #define STOP_SIGNAL SIGURG
 

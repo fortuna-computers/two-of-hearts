@@ -118,7 +118,7 @@ The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a
 - **Threads, locks and time** come from the platform, through a small interface, `kernel/platform.h` (DECISIONS "The platform interface"; the calls are in `doc/internals/platform.md`).
   - Note for programs on the Nano (5.1c), read in IDF 6.1.1 on 2026-12-25, nothing tried:
     - `code_stop` on a program stuck in a loop: `vTaskSuspend` works on a task running on the other core (it makes that core switch, `tasks.c`); making the task go back to kernel code means changing its saved registers, our own RISC-V code. Try it early.
-    - `code_pause` and `code_resume` (4.2b) need the Nano's version too: probably `vTaskSuspend` as well, but only while the program's own instructions run, never inside a kernel call.
+    - `code_pause` and `code_resume` (4.2b) need the Nano's version too: probably `vTaskSuspend` as well, but only while the program's own instructions run, never inside a kernel call. `test/pc/pause.c` and `test/kernel/programs.c` say what it must do; until then both calls are kernel crashes on the Nano.
 
 - **The kshell button**: the platform tells the kernel "the user asked for kshell"; on the Nano it is BOOT (DECISIONS "The kshell button is in the platform interface"). It calls `kshell_ask` (4.2d; BOOT in 4.2i).
 

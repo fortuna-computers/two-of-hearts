@@ -19,7 +19,7 @@ struct Program {
     atomic_bool ending; /* every call that waits checks it in its loop, and returns if true */
 
     /* These need the lock of the list. */
-    bool ended;     /* its thread no longer accepts a stop */
+    bool ended;     /* its thread no longer accepts a stop or a pause */
     ProgramEnd end; /* once ending is true: what to report */
     char crash[96]; /* end.reason is PROGRAM_CRASHED: what it did */
 };

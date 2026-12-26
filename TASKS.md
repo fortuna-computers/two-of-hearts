@@ -41,7 +41,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 4.2b Pausing the programs. After 4.1a. Plan: `.claude/plans/kshell-pause.md`. | ✅ | S | Opus |
 | 4.2c Borrowing devices from their module. After 4.1a. Plan: `.claude/plans/kshell-borrow.md`. | ✅ | S | Opus |
 | 4.2d Kshell in the emulator's terminal: typing, history, Tab, `less`, `help`, `log`, `restart`, `exit`. After 4.2a and 4.2b. Plan: `.claude/plans/kshell-terminal.md`. | ✅ | M | Opus |
 | 4.2e Kshell on the screen, with the keyboard. After 4.2c and 4.2d. Plan: `.claude/plans/kshell-screen.md`. | ✅ | M | Opus |

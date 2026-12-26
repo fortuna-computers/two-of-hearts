@@ -6,7 +6,7 @@ The list of running programs and the numbered kernel calls: the base on which th
 
 | File | What it has |
 |---|---|
-| `kernel/program.h`, `program.c` | The list: starts and stops programs, and tells how they ended |
+| `kernel/program.h`, `program.c` | The list: starts, stops and pauses programs, and tells how they ended |
 | `kernel/calls.h` | The numbers of the calls; programs include it |
 | `kernel/calls.c` | The table from number to function, the calls, and the check of addresses (`program_memory_ok`) |
 | `kernel/program_internal.h` | Shared by those two `.c` only: `Program`, and how a call ends its program |

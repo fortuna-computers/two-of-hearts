@@ -13,6 +13,7 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "kernel.h"
@@ -365,7 +366,7 @@ static void describe_fault(const Fault *fault, char *what, size_t size)
     }
 }
 
-/* ---- Running and stopping ---- */
+/* ---- Running, stopping and pausing ---- */
 
 /* What sigsetjmp returns when the program didn't get to its end. */
 enum { WAY_STOPPED = 1, WAY_CRASHED };
@@ -376,13 +377,46 @@ static _Noreturn void leave(ProgramState *p, int way)
     siglongjmp(p->way_out, way);
 }
 
-/* A stop comes either before the check, which sees it, or after in_program is true, and then
- * its signal does the same. */
+/* Waits, before the program's next instruction, until it may go on. */
+static void park(ProgramState *p)
+{
+    sigset_t stop, before;
+    int number;
+
+    /* Blocked, so that a signal between the check and the wait isn't lost: sigwait takes it. Not
+     * sigsuspend, which would run the handler inside itself: ThreadSanitizer then leaves all
+     * signals blocked. */
+    sigemptyset(&stop);
+    sigaddset(&stop, STOP_SIGNAL);
+    pthread_sigmask(SIG_BLOCK, &stop, &before);
+
+    /* Checks again after paused is false: a code_pause that came in between may have seen it
+     * still true, and returned. */
+    do {
+        atomic_store(&p->paused, true);
+        while (atomic_load(&p->pausing) && !atomic_load(&p->stopping))
+            sigwait(&stop, &number);
+        atomic_store(&p->paused, false);
+    } while (atomic_load(&p->pausing) && !atomic_load(&p->stopping));
+
+    pthread_sigmask(SIG_SETMASK, &before, NULL);
+}
+
+/* Does what was asked of the program from outside. */
+static void obey(ProgramState *p)
+{
+    if (!atomic_load(&p->stopping) && atomic_load(&p->pausing))
+        park(p);
+    if (atomic_load(&p->stopping))
+        leave(p, WAY_STOPPED);
+}
+
+/* A stop or a pause comes either before the checks, which see it, or after in_program is true,
+ * and then its signal does the same. */
 static void enter_program(ProgramState *p)
 {
     atomic_store(&p->in_program, true);
-    if (atomic_load(&p->stopping))
-        leave(p, WAY_STOPPED);
+    obey(p);
 }
 
 static long gate(long number, long a, long b, long c, long d, long e, long f)
@@ -400,10 +434,12 @@ static long gate(long number, long a, long b, long c, long d, long e, long f)
 static void on_stop(int number)
 {
     Thread *t = thread_self();
+    int error = errno; /* of what the signal interrupted; the wait of a pause changes it */
 
     (void)number;
-    if (t && atomic_load(&t->program.in_program) && atomic_load(&t->program.stopping))
-        leave(&t->program, WAY_STOPPED);
+    if (t && atomic_load(&t->program.in_program))
+        obey(&t->program);
+    errno = error;
 }
 
 void code_init(void)
@@ -526,4 +562,30 @@ void code_stop(Thread *t)
     if (t->program.running)
         pthread_kill(t->id, STOP_SIGNAL);
     pthread_mutex_unlock(&t->mutex);
+}
+
+static void set_pausing(Thread *t, bool pausing)
+{
+    pthread_mutex_lock(&t->mutex); /* as in code_stop */
+    atomic_store(&t->program.pausing, pausing);
+    if (t->program.running)
+        pthread_kill(t->id, STOP_SIGNAL);
+    pthread_mutex_unlock(&t->mutex);
+}
+
+void code_pause(Thread *t)
+{
+    /* Not thread_sleep, which would use up a wake that the caller waits for. */
+    const struct timespec pause = { .tv_nsec = 1000000 };
+
+    check_no_irq_lock("code_pause");
+    set_pausing(t, true);
+    while (atomic_load(&t->program.in_program) && !atomic_load(&t->program.paused))
+        nanosleep(&pause, NULL);
+}
+
+void code_resume(Thread *t)
+{
+    check_no_irq_lock("code_resume");
+    set_pausing(t, false);
 }
