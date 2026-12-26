@@ -55,10 +55,10 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 5.5 Nano: screen driver, with paced copies and its crash call if the board can do it. After 5.4. | | | |
 | 5.6 Nano: disk driver for the microSD, with its crash calls if the board can do them. After 2.11, 5.1b and 5.2b. | | | |
 | 5.7 Nano: keyboard and mouse over USB. After 2.5b, 5.1a and 5.2b. | | | |
-| 5.8 Nano: Bluetooth control, with keyboard and mouse. After 2.4c and 5.7. | | | |
+| 5.8 Nano: Bluetooth control (the driver `bt`), with keyboard and mouse. After 2.4c and 5.7. | | | |
 | 5.9 Nano: sound driver. After 5.4. | | | |
 | 5.10 Nano: network and Wi-Fi control, over Wi-Fi and Ethernet. After 2.4d, 2.8b, 5.1a and 5.2c. | | | |
-| 5.11 Rename the driver `bluetooth` to `bt`, in the code, the tests and `doc/`. The device type and its header keep their names. After 6.6d2. Why: DECISIONS "Names of drivers and modules". | | S | Sonnet |
+| 5.11 Rename the driver `bluetooth` to `bt`, in the code, the tests and `doc/`. The device type and its header keep their names. After 6.6d2. Why: DECISIONS "Names of drivers and modules". Plan: `.claude/plans/rename-bt.md`. | ✅ | S | Sonnet |
 
 ### 6. Emulator and its kernel drivers
 
