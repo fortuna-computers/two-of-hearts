@@ -458,7 +458,7 @@ Open, for the settings module: `/settings/mounts` isn't like the other settings.
 
 ### Devices
 
-The card's sectors are a block, `/dev/sd`, below the files in `/sd` (Andre's idea, 2026-12-24), written only while `/sd` isn't mounted (DECISIONS "The raw card can be written only while its files are not mounted").
+The card's sectors are a block, `/dev/sd/data`, below the files in `/sd` (Andre's idea, 2026-12-24); its size, name and serial number are in `/dev/sd/settings`. It is written only while `/sd` isn't mounted (DECISIONS "The raw card can be written only while its files are not mounted").
 
 All decided, except what is marked "to define" or "to test":
 - `/dev/keyboard`: key events as short text (DECISIONS). To define: the list of two-letter codes (F10 to F12 need one that fits), and repeats while a key is held.

@@ -90,8 +90,8 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 11.1 `format`: prepares a card as FAT32 or exFAT, through `/dev/sd`. After 7.1 and 7.4. | | | |
-| 11.2 `repair`: checks a FAT card and frees lost space, through `/dev/sd`. exFAT later. After 7.1 and 7.4. | | | |
+| 11.1 `format`: prepares a card as FAT32 or exFAT, through `/dev/sd/data`. After 7.1 and 7.4. | | | |
+| 11.2 `repair`: checks a FAT card and frees lost space, through `/dev/sd/data`. exFAT later. After 7.1 and 7.4. | | | |
 
 ### 12. Window manager
 
