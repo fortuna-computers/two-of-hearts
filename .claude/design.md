@@ -429,7 +429,7 @@ Every resource call goes through it (DECISIONS "Every resource call goes through
 - Finding: receives the calls of the programs and the PC link; owns `/` and knows which module answers for each folder; follows links.
 - What is open: which program has what, and the position in each file; hands open resources to a new program; closes everything and releases the locks when a program ends; hides a removed resource until its last user closes it.
 - Between programs: the lock of every resource, and waiting for several at once.
-- In memory: the streams, blocks, mutexes and small databases that programs create in `/proc/<number>`. Perhaps a module of its own.
+- In memory: the streams, blocks, mutexes and small databases that programs create in `/proc/<number>` and in `/tmp` (that one agreed: DECISIONS "`/tmp` belongs to the tree module"). Perhaps a module of its own.
 - Copies and moves between different places, and their jobs. Perhaps a module of its own.
 - Not its work: files on a card (fs), devices and network (their modules), starting and ending programs, and JSON text (Claude's proposal: a separate module for databases).
 
@@ -442,7 +442,7 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Bein
 - **FAT**: FatFs (DECISIONS "The FAT code is FatFs, our own copy").
 - **Formats**: FAT and exFAT (DECISIONS "Cards in FAT and in exFAT"), in the card's first partition that has one of them (DECISIONS "Only the first partition of a card that we can read").
 
-Open, in the order of the discussion: GPT and formatting (small choices, for the end); whether `/rom` and `/tmp` are file systems of this module; the calls to each file system and to the resources above; several programs using one file, and limits; errors (card full, pulled out during a write); `/dev/sd` while `/sd` is in use ("Devices" below).
+Open, in the order of the discussion: GPT and formatting (small choices, for the end); whether `/rom` is a file system of this module (Claude's proposal: yes); the calls to each file system and to the resources above; several programs using one file, and limits; errors (card full, pulled out during a write); `/dev/sd` while `/sd` is in use ("Devices" below).
 
 Claude's proposal for the calls, not agreed yet:
 - The FAT code and the emulator's folder offer the same calls: describe (name, total and free space, read-only), list a folder, get an entry, change an entry (date, executable), create (file, folder, link), remove, rename or move within the card, open, close, read, write, resize, flush.
