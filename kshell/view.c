@@ -1,36 +1,208 @@
-/* All the places where kshell shows, as one. Now only the cable; the display comes with 4.2e. */
+/* All the places where kshell shows, as one: the display, whose screen it borrows while it is
+ * open, and the cable. Both get the same text. */
 #include <string.h>
 
+#include "devices/screen.h"
 #include "internal.h"
+#include "log.h"
 #include "platform.h"
+
+/* ---- The borrowed screen ---- */
+
+/* Held while drawing, so that the framebuffer can't go away in the middle. */
+static Lock screen_lock;
+static Device *screen;   /* the first that came, or NULL */
+static bool screen_new;  /* it came, and has no mode yet */
+static bool screen_open; /* display draws on it */
+static Display display;
+
+/* It runs in the thread "drivers", which must not wait for a mode to be set: view_wait_key will
+ * see it in at most 10 ms. */
+static void added_event(Device *d)
+{
+    lock(&screen_lock);
+    if (!screen) {
+        screen = d;
+        screen_new = true;
+    }
+    unlock(&screen_lock);
+}
+
+static void removed_event(Device *d, bool restarting)
+{
+    (void)restarting;
+    lock(&screen_lock);
+    if (screen == d) {
+        screen = NULL;
+        screen_new = screen_open = false;
+    }
+    unlock(&screen_lock);
+}
+
+static void ignore_event(Device *d)
+{
+    (void)d;
+}
+
+static ScreenEvents borrower = {
+    .common = { DEVICE_SCREEN, added_event, removed_event },
+    .frame_event = ignore_event,
+    .drawn_event = ignore_event,
+};
+
+typedef struct {
+    uint16_t width, height;
+} Size;
+
+static bool monitor_refuses(Device *d, Size size)
+{
+    ScreenMode modes[16];
+    unsigned count = 0;
+
+    if (screen_modes(d, modes, 16, &count) != OK)
+        return false; /* setting it will tell */
+    for (unsigned i = 0; i < count && i < 16; i++)
+        if (modes[i].width == size.width && modes[i].height == size.height &&
+            modes[i].colors == DISPLAY_COLORS)
+            return modes[i].monitor == MONITOR_REFUSES;
+    return false;
+}
+
+/* The first of the two modes that works, with this palette. */
+static Error set_mode(Device *d, const Color *palette, Size *size, Framebuffer *framebuffer)
+{
+    static const Size sizes[] = { { 960, 540 }, { 800, 600 } };
+    Error e = ERROR_NOT_SUPPORTED; /* the monitor refuses both */
+
+    for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        *size = sizes[i];
+        if (monitor_refuses(d, *size))
+            continue;
+        e = screen_set_mode(d, size->width, size->height, DISPLAY_COLORS, 1, framebuffer);
+        if (e == OK)
+            e = screen_set_palette(d, 0, DISPLAY_COLORS, palette);
+        if (e == OK)
+            break;
+    }
+    return e;
+}
+
+/* If the screen has just come, sets its mode, and returns true if that worked. The display then
+ * draws on it, unless it is only to be black. */
+static bool take_new_screen(const Color *palette, bool draw)
+{
+    Size size;
+    Framebuffer framebuffer;
+
+    lock(&screen_lock);
+    Device *d = screen_new ? screen : NULL;
+    screen_new = false;
+    if (d && device_begin(d) != OK)
+        d = NULL;
+    unlock(&screen_lock);
+    if (!d)
+        return false;
+
+    Error e = set_mode(d, palette, &size, &framebuffer);
+    if (e != OK && e != ERROR_GONE)
+        log_error("kshell", "%s: cannot set a mode: %s", d->name, error_text(e));
+    lock(&screen_lock);
+    bool good = e == OK && screen == d; /* it may have gone meanwhile, with its framebuffer */
+    if (good && draw) {
+        display_open(&display, &framebuffer, size.width, size.height);
+        screen_open = true;
+    }
+    unlock(&screen_lock);
+    device_end(d);
+    return good;
+}
+
+/* Until the module `windows` exists (7.17), which will take this over: a black screen in the
+ * mode of the GUI, so that a crash finds a framebuffer. */
+static void prepare_screen(void)
+{
+    static const Color black[DISPLAY_COLORS];
+
+    if (atomic_load(&registered_events[DEVICE_SCREEN])) /* it has a module */
+        return;
+    devices_borrow(&borrower.common);
+    take_new_screen(black, false);
+    devices_return(&borrower.common);
+}
+
+/* ---- Opening and closing ---- */
+
+void view_init(void)
+{
+    lock_init(&screen_lock);
+    keyboard_init();
+    prepare_screen();
+}
 
 void view_open(void)
 {
+    devices_borrow(&borrower.common);
+    take_new_screen(display_palette, true);
+    keyboard_open();
     cable_open();
 }
 
-/* Without an answer from the terminal, the size that most have. */
+void view_close(void)
+{
+    keyboard_close();
+    devices_return(&borrower.common);
+    prepare_screen();
+}
+
+/* ---- The size: what fits in both ---- */
+
+/* 0 is a place that doesn't count. */
+static unsigned smaller(unsigned a, unsigned b, unsigned neither)
+{
+    if (a == 0 && b == 0)
+        return neither;
+    if (a == 0 || b == 0)
+        return a + b;
+    return a < b ? a : b;
+}
+
 unsigned view_columns(void)
 {
-    return cable_columns() ? cable_columns() : 80;
+    lock(&screen_lock);
+    unsigned columns = screen_open ? display.columns : 0;
+    unlock(&screen_lock);
+    return smaller(columns, cable_columns(), 80);
 }
 
 unsigned view_rows(void)
 {
-    return cable_rows() ? cable_rows() : 24;
+    lock(&screen_lock);
+    unsigned rows = screen_open ? display.rows : 0;
+    unlock(&screen_lock);
+    return smaller(rows, cable_rows(), 24);
 }
+
+/* ---- Keys and text ---- */
 
 KshellKey view_wait_key(void)
 {
     KshellKey key;
 
-    while (!cable_read_key(&key))
+    for (;;) {
+        if (take_new_screen(display_palette, true))
+            return KEY_NEW_SCREEN;
+        if (cable_read_key(&key) || keyboard_read_key(&key))
+            return key;
         thread_sleep(10);
-    return key;
+    }
 }
 
 void view_write(KshellColor color, const char *text, size_t size)
 {
+    lock(&screen_lock);
+    if (screen_open)
+        display_write(&display, color, text, size);
+    unlock(&screen_lock);
     cable_write(color, text, size);
 }
 
@@ -41,15 +213,27 @@ void view_print(KshellColor color, const char *text)
 
 void view_move(unsigned column, unsigned row)
 {
+    lock(&screen_lock);
+    if (screen_open)
+        display_move(&display, column, row);
+    unlock(&screen_lock);
     cable_move(column, row);
 }
 
 void view_restart_line(void)
 {
+    lock(&screen_lock);
+    if (screen_open)
+        display_restart_line(&display);
+    unlock(&screen_lock);
     cable_restart_line();
 }
 
 void view_move_in_line(unsigned column)
 {
+    lock(&screen_lock);
+    if (screen_open)
+        display_move_in_line(&display, column);
+    unlock(&screen_lock);
     cable_move_in_line(column);
 }

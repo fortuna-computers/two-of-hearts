@@ -23,6 +23,7 @@ enum {
     KEY_END,
     KEY_PAGE_UP,
     KEY_PAGE_DOWN,
+    KEY_NEW_SCREEN, /* not a key: the display started again, empty, and all is to be shown again */
 };
 
 #endif

@@ -11,7 +11,10 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/key.h` | `KshellKey` |
 | `kshell/utf8.c` | Characters to bytes and back |
 | `kshell/cable.c` | The terminal: bytes to keys, its size, text and colors to codes |
-| `kshell/view.c` | All the places where it shows, as one; the display comes in 4.2e |
+| `kshell/font.c`, `font.h` | Fortuna 7x14 as constants, and the shape of a character |
+| `kshell/display.c` | The grid of characters in a framebuffer: write, move, scroll, cursor; the palette |
+| `kshell/keyboard.c` | The borrowed keyboards: movements of keys to `KshellKey`, layout, repeats, lights |
+| `kshell/view.c` | The display and the cable as one; borrows the screen, sets its mode, and leaves it black |
 | `kshell/output.c` | The 128 KB of a command's output, `kshell_print`, and its division into rows |
 | `kshell/less.c` | The mode for long output |
 | `kshell/line.c` | The line being typed, and the history |
@@ -20,6 +23,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kernel/log.c` | `log_set_console` |
 | `test/kshell/*.c` | Each part alone, also on the board; `less.c` has the output too, and `line.c` UTF-8 |
 | `test/pc/kshell.c` | The whole, through pipes and through a terminal |
+| `test/pc/kshell-screen.c` | The same on the screen and in the terminal, with the keyboard |
 
 ## Decisions
 

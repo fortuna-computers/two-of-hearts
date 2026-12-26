@@ -158,3 +158,13 @@ void text_show(const char *from_text, size_t from, size_t to)
         from = end;
     }
 }
+
+void text_show_end(const char *from_text, size_t text_size, unsigned columns, unsigned rows)
+{
+    unsigned total = text_count_rows(from_text, text_size, columns);
+    size_t from = 0, end;
+
+    for (; total > rows; total--)
+        from = text_row(from_text, text_size, from, columns, &end);
+    text_show(from_text, from, text_size);
+}

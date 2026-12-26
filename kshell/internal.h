@@ -7,6 +7,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "devices/screen.h"
+#include "font.h"
 #include "key.h"
 
 /* ---- UTF-8 (utf8.c) ---- */
@@ -77,9 +79,71 @@ void cable_move(unsigned column, unsigned row); /* from 0 */
 void cable_restart_line(void);                  /* empties it, and goes to its first column */
 void cable_move_in_line(unsigned column);
 
+/* ---- The display (display.c) ---- */
+
+#define DISPLAY_COLORS 256
+extern const Color display_palette[DISPLAY_COLORS];
+
+typedef struct {
+    uint8_t *pixels;
+    uint32_t bytes_per_line;
+    unsigned columns, rows;
+    unsigned column, row; /* the cursor; column == columns after a full row, as in a terminal */
+    uint8_t under_cursor[FONT_HEIGHT][FONT_WIDTH]; /* the cell that it covers */
+} Display;
+
+/* Empties a picture of this size, in which at least one character fits, and draws on it from here
+ * on. The mode needs DISPLAY_COLORS colors and the palette above. */
+void display_open(Display *d, const Framebuffer *framebuffer, unsigned width, unsigned height);
+
+/* As those of the cable. */
+void display_write(Display *d, KshellColor color, const char *text, size_t size);
+void display_move(Display *d, unsigned column, unsigned row);
+void display_restart_line(Display *d);
+void display_move_in_line(Display *d, unsigned column);
+
+/* ---- The keyboards (keyboard.c) ---- */
+
+typedef struct {
+    const void *keyboard; /* only to compare */
+    uint16_t key;         /* USB's number */
+} HeldKey;
+
+/* Turns the movements of keys, of all keyboards together, into what they mean. All zeros at the
+ * start. */
+#define KEYBOARD_HELD 16 /* with more held at once, the others do nothing */
+typedef struct {
+    HeldKey held[KEYBOARD_HELD];
+    unsigned held_count;
+    bool caps_lock;
+    bool repeating; /* the last key that meant something is still held */
+    HeldKey repeated;
+    KshellKey repeated_as;
+    uint64_t repeat_at_us;
+} KeyboardParser;
+
+/* True if this movement gives a key. */
+bool keyboard_parse(KeyboardParser *p, const void *keyboard, uint16_t key, bool pressed,
+                    uint64_t now_us, KshellKey *out);
+
+/* Releases all that this keyboard held, or all keyboards if NULL. */
+void keyboard_parse_gone(KeyboardParser *p, const void *keyboard);
+
+/* True if the held key gives one more by now. */
+bool keyboard_parse_time(KeyboardParser *p, uint64_t now_us, KshellKey *out);
+
+void keyboard_init(void);
+void keyboard_open(void); /* borrows them all */
+void keyboard_close(void);
+bool keyboard_read_key(KshellKey *key); /* never waits */
+
 /* ---- Where kshell shows (view.c) ---- */
 
+void view_init(void);
 void view_open(void);
+void view_close(void);
+
+/* The smaller of the places that told their size. It can change with KEY_NEW_SCREEN. */
 unsigned view_columns(void);
 unsigned view_rows(void);
 KshellKey view_wait_key(void);
@@ -132,6 +196,9 @@ unsigned text_count_rows(const char *text, size_t size, unsigned columns);
 
 /* Shows this part of a text, in its colors. */
 void text_show(const char *text, size_t from, size_t to);
+
+/* Shows its last rows, at most this many. */
+void text_show_end(const char *text, size_t size, unsigned columns, unsigned rows);
 
 /* ---- The line being typed (line.c) ---- */
 
@@ -189,6 +256,9 @@ typedef struct {
 /* rows and columns are the whole screen's. */
 void less_open(Less *less, const char *text, size_t size, unsigned columns, unsigned rows,
                bool at_end);
+
+/* The screen has another size now. What was at the top stays there, if it can. */
+void less_resize(Less *less, unsigned columns, unsigned rows);
 
 /* False if the key leaves. */
 bool less_key(Less *less, KshellKey key);

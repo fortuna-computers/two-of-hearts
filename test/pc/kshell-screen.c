@@ -1,0 +1,405 @@
+/* Kshell on the emulator's screen, with its keyboard. The test is also the terminal: what kshell
+ * writes to the standard output comes back through a pipe, and must be on the screen too. */
+#include <fcntl.h>
+#include <poll.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+#include "devices/keyboard.h"
+#include "devices/screen.h"
+#include "driver.h"
+#include "font.h"
+#include "internal.h"
+#include "kernel.h"
+#include "kshell.h"
+#include "log.h"
+#include "pc.h"
+#include "program.h"
+#include "test.h"
+
+/* ---- The terminal ---- */
+
+#define COLUMNS 137 /* those of 960x540 */
+#define ROWS 38
+
+static int to_kshell, from_kshell, real_output;
+
+/* That of test.h would write where kshell does. */
+static void check(bool ok, int line, const char *condition)
+{
+    if (ok)
+        return;
+    atomic_fetch_add(&test_failures, 1);
+    dprintf(real_output, "%s:%d: failed: %s\n", __FILE__, line, condition);
+}
+
+#undef CHECK
+#define CHECK(condition) check((condition), __LINE__, #condition)
+
+static const char *size_answer; /* what it says when asked for its size, or NULL */
+static uint32_t cells[ROWS][COLUMNS];
+static unsigned column, row;
+
+static void clear_terminal(void)
+{
+    for (unsigned y = 0; y < ROWS; y++)
+        for (unsigned x = 0; x < COLUMNS; x++)
+            cells[y][x] = ' ';
+    column = row = 0;
+}
+
+static void next_row(void)
+{
+    if (++row < ROWS)
+        return;
+    row = ROWS - 1;
+    memmove(cells[0], cells[1], sizeof cells - sizeof cells[0]);
+    for (unsigned x = 0; x < COLUMNS; x++)
+        cells[row][x] = ' ';
+}
+
+static void type(const char *text)
+{
+    CHECK(write(to_kshell, text, strlen(text)) == (ssize_t)strlen(text));
+}
+
+static void do_code(char letter, const unsigned numbers[2])
+{
+    static unsigned saved_column, saved_row;
+
+    switch (letter) {
+    case '7': saved_column = column; saved_row = row; break;
+    case '8': column = saved_column; row = saved_row; break;
+    case 'H': row = numbers[0] - 1; column = numbers[1] - 1; break;
+    case 'G': column = numbers[0] - 1; break;
+    case 'K':
+        for (unsigned x = column; x < COLUMNS; x++)
+            cells[row][x] = ' ';
+        break;
+    case 'n':
+        if (size_answer)
+            type(size_answer);
+        break;
+    case 'm': break;
+    default: CHECK(!"a code that kshell doesn't use");
+    }
+}
+
+/* Only ASCII is written in this test. */
+static void take_byte(char c)
+{
+    static enum { TEXT, ESCAPE, CODE } state;
+    static unsigned numbers[2], number;
+
+    if (state == ESCAPE) {
+        state = c == '[' ? CODE : TEXT;
+        numbers[0] = numbers[1] = number = 0;
+        if (c != '[')
+            do_code(c, numbers);
+    } else if (state == CODE) {
+        if (c >= '0' && c <= '9') {
+            if (number < 2)
+                numbers[number] = numbers[number] * 10 + (unsigned)(c - '0');
+        } else if (c == ';') {
+            number++;
+        } else {
+            state = TEXT;
+            do_code(c, numbers);
+        }
+    } else if (c == '\033') {
+        state = ESCAPE;
+    } else if (c == '\r') {
+        column = 0;
+    } else if (c == '\n') {
+        next_row();
+    } else {
+        if (column == COLUMNS) {
+            column = 0;
+            next_row();
+        }
+        cells[row][column++] = (unsigned char)c;
+    }
+}
+
+/* Takes what comes during this time. */
+static void listen_for(unsigned ms)
+{
+    struct pollfd input = { .fd = from_kshell, .events = POLLIN };
+    uint64_t end_us = time_now_us() + ms * 1000;
+    char bytes[4096];
+
+    for (uint64_t now_us; (now_us = time_now_us()) < end_us;) {
+        if (poll(&input, 1, (int)((end_us - now_us + 999) / 1000)) <= 0)
+            continue;
+        ssize_t count = read(from_kshell, bytes, sizeof bytes);
+        for (ssize_t i = 0; i < count; i++)
+            take_byte(bytes[i]);
+    }
+}
+
+/* The row that begins with this text, or -1. */
+static int find_row(const char *text)
+{
+    for (unsigned y = 0; y < ROWS; y++) {
+        unsigned x = 0;
+        while (text[x] && cells[y][x] == (unsigned char)text[x])
+            x++;
+        if (!text[x])
+            return (int)y;
+    }
+    return -1;
+}
+
+static void print_terminal(void)
+{
+    char text[COLUMNS + 2];
+
+    for (unsigned y = 0; y < ROWS; y++) {
+        for (unsigned x = 0; x < COLUMNS; x++)
+            text[x] = (char)cells[y][x];
+        text[COLUMNS] = '\n';
+        dprintf(real_output, "%.*s", COLUMNS + 1, text);
+    }
+}
+
+/* ---- The screen ---- */
+
+/* How many cells of the screen aren't what the terminal has, with the cursor at the same place. */
+static int count_differences(unsigned width, unsigned height)
+{
+    Snapshot s;
+    int wrong = 0;
+
+    if (!screen_snapshot(&s))
+        return -1;
+    if (s.width != width || s.height != height)
+        wrong = 1000000;
+    for (unsigned y = 0; wrong == 0 && y < ROWS * FONT_HEIGHT; y++)
+        for (unsigned x = 0; x < COLUMNS * FONT_WIDTH; x++) {
+            unsigned cx = x / FONT_WIDTH, cy = y / FONT_HEIGHT;
+            const uint8_t *shape = font_shape(cells[cy][cx]);
+            const uint8_t *rgb = s.rgb + (y * s.width + x) * 3;
+            bool ink = shape[y % FONT_HEIGHT] >> (7 - x % FONT_WIDTH) & 1;
+            bool drawn = rgb[0] || rgb[1] || rgb[2];
+            wrong += drawn != (ink != (cx == column && cy == row));
+        }
+    free(s.rgb);
+    return wrong;
+}
+
+/* Waits until the terminal has the text at the start of a row, and the screen shows the same. */
+static void check_same(const char *text, int line)
+{
+    uint64_t start = time_now_us();
+
+    do
+        listen_for(30); /* the screen's palette takes a frame */
+    while ((find_row(text) < 0 || count_differences(960, 540) != 0) &&
+           time_now_us() - start < 5000000);
+    if (find_row(text) >= 0 && count_differences(960, 540) == 0)
+        return;
+    print_terminal();
+    check(find_row(text) >= 0, line, text);
+    check(count_differences(960, 540) == 0, line, "the screen has the same");
+}
+
+#define SAME(text) check_same(text, __LINE__)
+
+/* Waits until less shows its page, whose last row is this one. */
+static void check_less(unsigned last_row, int line)
+{
+    uint64_t start = time_now_us();
+
+    while ((row != last_row || column < 60) && time_now_us() - start < 5000000)
+        listen_for(10);
+    check(row == last_row && column >= 60, line, "less is open");
+    check_same("", line);
+}
+
+#define LESS(last_row) check_less(last_row, __LINE__)
+
+/* ---- The keyboard ---- */
+
+static void tap(unsigned key)
+{
+    input_key(key, true);
+    input_key(key, false);
+}
+
+/* Small letters, spaces and ends of line. */
+static void press_keys(const char *text)
+{
+    for (; *text; text++)
+        tap(*text == ' ' ? 44 : *text == '\n' ? 40 : 4 + (unsigned)(*text - 'a'));
+}
+
+/* ---- The screen's module ---- */
+
+static atomic_int added, removed, restarts;
+
+static void added_event(Device *d)
+{
+    (void)d;
+    atomic_fetch_add(&added, 1);
+}
+
+static void removed_event(Device *d, bool restarting)
+{
+    (void)d;
+    atomic_fetch_add(&removed, 1);
+    atomic_fetch_add(&restarts, restarting);
+}
+
+static void ignore_event(Device *d)
+{
+    (void)d;
+}
+
+static ScreenEvents module = {
+    .common = { DEVICE_SCREEN, added_event, removed_event },
+    .frame_event = ignore_event,
+    .drawn_event = ignore_event,
+};
+
+static void wait_added(int wanted)
+{
+    for (int i = 0; i < 500 && atomic_load(&added) != wanted; i++)
+        listen_for(10);
+    CHECK(atomic_load(&added) == wanted);
+}
+
+/* ---- The tests ---- */
+
+static void test_open(void)
+{
+    CHECK(atomic_load(&added) == 1 && atomic_load(&removed) == 0); /* it has it from the start */
+    clear_terminal();
+    kshell_ask();
+    SAME("kshell> ");
+    CHECK(atomic_load(&removed) == 1 && atomic_load(&restarts) == 1 && atomic_load(&added) == 1);
+
+    press_keys("help\n");
+    SAME("exit ");
+    type("hel\t");
+    SAME("kshell> help ");
+    input_key(225, true); /* Shift */
+    press_keys("log");
+    input_key(225, false);
+    SAME("kshell> help LOG");
+    tap(80); /* Left */
+    tap(80);
+    SAME("kshell> help LOG");
+    tap(57); /* Caps Lock */
+    press_keys("x");
+    SAME("kshell> help LXOG");
+    CHECK(input_lights() == (LIGHT_CAPS_LOCK | LIGHT_NUM_LOCK));
+    tap(57);
+    press_keys("\n");
+    SAME("LXOG: ");
+    CHECK(input_lights() == LIGHT_NUM_LOCK);
+
+    input_key(27, true); /* x, held for 0.8 s */
+    listen_for(800);
+    CHECK(cells[row][8 + 4] == 'x');
+    input_key(27, false);
+    listen_for(50);
+    unsigned before = column;
+    listen_for(200);
+    CHECK(column == before && before > 8 + 4);
+    input_key(224, true); /* Ctrl-U */
+    press_keys("u");
+    input_key(224, false);
+    SAME("kshell> ");
+    CHECK(column == 8);
+}
+
+static void test_less(void)
+{
+    for (int i = 0; i < 300; i++)
+        log_info("test", "line %d of the log, which is longer than the screen", i);
+    press_keys("log\n");
+    LESS(ROWS - 1);
+    tap(74); /* Home */
+    SAME("1-37 of ");
+    tap(78); /* Page Down */
+    SAME("38-74 of ");
+
+    /* The screen starts again in the middle of it. */
+    CHECK(driver_restart(&screen_driver.common) == OK);
+    listen_for(100);
+    SAME("38-74 of ");
+    press_keys("q");
+    SAME("kshell> ");
+}
+
+/* It starts empty: what was there is shown again. */
+static void test_restart(void)
+{
+    press_keys("help log\n");
+    SAME("shows the kernel's log");
+    type("abc");
+    SAME("kshell> abc");
+    clear_terminal();
+    CHECK(driver_restart(&screen_driver.common) == OK);
+    SAME("kshell> abc");
+    CHECK(find_row("Two of Hearts ") == 1 && find_row("shows the kernel's log") >= 3);
+
+    CHECK(driver_restart(&keyboard_driver.common) == OK);
+    press_keys("d");
+    SAME("kshell> abcd");
+    input_connect_paired_keyboard(true);
+    input_paired_key(8, true);
+    input_connect_paired_keyboard(false); /* releases it */
+    listen_for(700);
+    SAME("kshell> abcde");
+    CHECK(column == 13);
+}
+
+static void test_close(void)
+{
+    CHECK(atomic_load(&added) == 1);
+    type("\x15" "exit\n");
+    wait_added(2);
+    CHECK(atomic_load(&removed) == 1);
+    press_keys("z"); /* goes nowhere */
+
+    size_answer = "\033[24;80R"; /* a smaller terminal limits both */
+    clear_terminal();
+    listen_for(100);
+    clear_terminal();
+    kshell_ask();
+    SAME("kshell> ");
+    CHECK(column == 8);
+    type("log\n");
+    LESS(23);
+    type("q" "exit\n");
+    wait_added(3);
+    CHECK(atomic_load(&removed) == 2 && atomic_load(&restarts) == 2);
+}
+
+void kernel_main(void)
+{
+    int in[2], out[2];
+
+    programs_init();
+    events_register(&module.common);
+    drivers_start(platform_drivers);
+
+    /* From here on, only kshell's text and the log go there. The log is quiet, but for opening and
+     * closing, when nothing is compared. */
+    real_output = dup(STDOUT_FILENO);
+    CHECK(pipe2(in, O_CLOEXEC) == 0 && pipe2(out, O_CLOEXEC) == 0);
+    dup2(in[0], STDIN_FILENO);
+    dup2(out[1], STDOUT_FILENO);
+    to_kshell = in[1];
+    from_kshell = out[0];
+    kshell_init();
+
+    test_open();
+    test_less();
+    test_restart();
+    test_close();
+
+    dup2(real_output, STDOUT_FILENO);
+    test_end();
+}

@@ -47,6 +47,16 @@ void less_open(Less *less, const char *text, size_t size, unsigned columns, unsi
         less->top = last_top(less);
 }
 
+void less_resize(Less *less, unsigned columns, unsigned rows)
+{
+    size_t at = row_start(less, less->top);
+
+    less->columns = columns;
+    less->page = rows - 1;
+    less->total = text_count_rows(less->text, less->size, columns);
+    move_to(less, row_of(less, at));
+}
+
 /* ---- Searching ---- */
 
 /* Where the wanted text ends if it is here, or 0. Changes of color inside it don't matter. */

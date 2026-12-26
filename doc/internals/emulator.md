@@ -56,7 +56,7 @@ The [log](kernel-log.md) goes to the terminal:
 Ctrl-C, or SIGTERM, stops the programs, the [drivers](drivers.md) and then the emulator, with status 0. A second Ctrl-C while it is stopping
 ends it at once. `kill -9` is the power cut.
 
-Ctrl-\, or SIGQUIT, opens [kshell](../user/kshell.md) in the terminal. From a script,
+Ctrl-\, or SIGQUIT, opens [kshell](../user/kshell.md). From a script,
 `kill -QUIT` does it, and kshell reads its commands from the standard input.
 
 A restart runs the same program again from zero, with the same options and process number.
@@ -121,7 +121,7 @@ purpose.
 - **Mouse**: a click in the window captures it, and isn't sent. Ctrl+Alt+G or losing the
   focus releases it. Until it is captured nothing is sent.
 - Ctrl+Shift+F11 takes a [screenshot](#screenshots), and Ctrl+Shift+F12 opens
-  [kshell](../user/kshell.md) in the terminal. These keys and the G of Ctrl+Alt+G don't reach
+  [kshell](../user/kshell.md). These keys and the G of Ctrl+Alt+G don't reach
   the emulator.
 - The keyboard's lights that are on show in the title: `[Num]`, `[Caps]`, `[Scroll]`.
 - Closing it stops the emulator, as Ctrl-C does.

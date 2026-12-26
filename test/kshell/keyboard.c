@@ -1,0 +1,180 @@
+/* From the movements of keys to what they mean. */
+#include "internal.h"
+#include "kernel.h"
+#include "test.h"
+
+enum { A = 4, B = 5, H = 11, Z = 29, ENTER = 40, CAPS_LOCK = 57, F1 = 58, LEFT = 80,
+       CTRL = 224, SHIFT, ALT, GUI, RIGHT_CTRL, RIGHT_SHIFT, RIGHT_ALT };
+
+static KeyboardParser parser;
+static const char one[1], two[1]; /* two keyboards */
+static uint64_t now;
+
+/* What it gives, or 0. */
+static KshellKey move_on(const void *keyboard, uint16_t key, bool pressed)
+{
+    KshellKey out;
+
+    return keyboard_parse(&parser, keyboard, key, pressed, now, &out) ? out : 0;
+}
+
+static KshellKey press(uint16_t key)
+{
+    return move_on(one, key, true);
+}
+
+static void release(uint16_t key)
+{
+    CHECK(move_on(one, key, false) == 0);
+}
+
+static KshellKey tap(uint16_t key)
+{
+    KshellKey got = press(key);
+
+    release(key);
+    return got;
+}
+
+static KshellKey wait_us(uint64_t us)
+{
+    KshellKey out;
+
+    now += us;
+    return keyboard_parse_time(&parser, now, &out) ? out : 0;
+}
+
+/* The keys from first on give these characters. */
+static void check_row(uint16_t first, const char *wanted, int line)
+{
+    for (; *wanted; wanted++)
+        test_check(tap(first++) == (KshellKey)*wanted, __FILE__, line, wanted);
+}
+
+#define ROW(first, wanted) check_row(first, wanted, __LINE__)
+
+static void test_layout(void)
+{
+    static const KshellKey others[] = { KEY_HOME, KEY_PAGE_UP, KEY_DELETE, KEY_END, KEY_PAGE_DOWN,
+                                        KEY_RIGHT, KEY_LEFT, KEY_DOWN, KEY_UP };
+
+    ROW(A, "abcdefghijklmnopqrstuvwxyz1234567890");
+    ROW(44, " -=[]\\\\;'`,./");
+    ROW(84, "/*-+");
+    ROW(89, "1234567890.\\");
+    ROW(103, "=");
+    for (int shift = 0; shift < 2; shift++) {
+        CHECK(tap(ENTER) == KEY_ENTER && tap(41) == KEY_ESCAPE && tap(42) == KEY_BACKSPACE &&
+              tap(43) == KEY_TAB && tap(88) == KEY_ENTER);
+        for (uint16_t i = 0; i < 9; i++)
+            CHECK(tap(74 + i) == others[i]);
+        CHECK(shift ? true : press(SHIFT) == 0);
+    }
+    ROW(A, "ABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$%^&*()");
+    ROW(44, " _+{}||:\"~<>?");
+    ROW(84, "/*-+");
+    ROW(89, "1234567890.|");
+    release(SHIFT);
+
+    for (uint16_t key = F1; key < 74; key++) /* F1 to F12, Print Screen, ... */
+        CHECK(tap(key) == 0);
+    CHECK(tap(83) == 0 && tap(101) == 0 && tap(104) == 0 && tap(231) == 0 && tap(65535) == 0);
+}
+
+static void test_modifiers(void)
+{
+    press(RIGHT_SHIFT);
+    CHECK(tap(A) == 'A');
+    press(SHIFT);
+    release(RIGHT_SHIFT);
+    CHECK(tap(A) == 'A'); /* the other one is still held */
+    release(SHIFT);
+    CHECK(tap(A) == 'a');
+
+    CHECK(tap(CAPS_LOCK) == 0 && parser.caps_lock);
+    CHECK(tap(A) == 'A' && tap(30) == '1');
+    press(SHIFT);
+    CHECK(tap(A) == 'a' && tap(30) == '!');
+    release(SHIFT);
+    CHECK(tap(CAPS_LOCK) == 0 && !parser.caps_lock);
+    CHECK(tap(A) == 'a');
+
+    press(CTRL);
+    CHECK(tap(A) == 1 && tap(Z) == 26 && tap(H) == 8);
+    CHECK(tap(30) == 0 && tap(LEFT) == KEY_LEFT);
+    press(SHIFT);
+    CHECK(tap(A) == 1);
+    release(SHIFT);
+    release(CTRL);
+    press(RIGHT_CTRL);
+    CHECK(tap(A) == 1);
+    release(RIGHT_CTRL);
+    for (uint16_t key = ALT; key <= RIGHT_ALT; key += RIGHT_ALT - ALT) {
+        press(key);
+        CHECK(tap(A) == 0 && tap(30) == 0 && tap(ENTER) == KEY_ENTER);
+        release(key);
+    }
+}
+
+static void test_repeat(void)
+{
+    CHECK(wait_us(10000000) == 0);
+    CHECK(press(A) == 'a');
+    CHECK(press(A) == 0); /* it was already down */
+    CHECK(wait_us(499999) == 0);
+    CHECK(wait_us(1) == 'a');
+    CHECK(wait_us(0) == 0);
+    int count = 0;
+    for (int i = 0; i < 100; i++) /* a second, looking every 10 ms as kshell does */
+        count += wait_us(10000) == 'a';
+    CHECK(count >= 29 && count <= 30);
+    CHECK(wait_us(5000000) == 'a'); /* once, not all of the 5 seconds */
+    CHECK(wait_us(0) == 0);
+
+    CHECK(press(B) == 'b'); /* two at once: the last one repeats */
+    release(A);
+    CHECK(wait_us(500000) == 'b');
+    CHECK(press(SHIFT) == 0);
+    CHECK(wait_us(40000) == 'b');
+    release(SHIFT);
+    CHECK(press(A) == 'a');
+    release(A);
+    CHECK(wait_us(1000000) == 0); /* the one before doesn't come back */
+    release(B);
+    CHECK(parser.held_count == 0);
+}
+
+static void test_keyboards(void)
+{
+    release(A); /* never pressed: somebody else had the keyboard then */
+    CHECK(parser.held_count == 0);
+
+    CHECK(move_on(one, SHIFT, true) == 0);
+    CHECK(move_on(two, A, true) == 'A');
+    CHECK(move_on(one, A, false) == 0); /* the other one's isn't released */
+    CHECK(wait_us(500000) == 'A');
+    keyboard_parse_gone(&parser, two);
+    CHECK(wait_us(1000000) == 0);
+    CHECK(move_on(two, A, true) == 'A');
+    keyboard_parse_gone(&parser, one);
+    CHECK(move_on(two, B, true) == 'b');
+    keyboard_parse_gone(&parser, NULL);
+    CHECK(parser.held_count == 0 && wait_us(1000000) == 0);
+
+    for (uint16_t key = A; key < A + KEYBOARD_HELD; key++)
+        CHECK(press(key) != 0);
+    CHECK(press(Z) == 0);
+    release(Z);
+    for (uint16_t key = A; key < A + KEYBOARD_HELD; key++)
+        release(key);
+    CHECK(tap(Z) == 'z');
+}
+
+void kernel_main(void)
+{
+    test_layout();
+    test_modifiers();
+    test_repeat();
+    test_keyboards();
+    test_end();
+}

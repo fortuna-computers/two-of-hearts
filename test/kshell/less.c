@@ -203,6 +203,23 @@ static void test_search(void)
     CHECK(less_key(&less, 'n') && less.top == top && !less.message);
 }
 
+/* The screen becomes narrower and lower, and back. */
+static void test_resize(void)
+{
+    static const char text[] = "0123456789\n0123456789\nabcdefghij\n1\n2\n3\n4\n5\n";
+
+    less_open(&less, text, sizeof text - 1, 20, 5, false);
+    less_key(&less, KEY_DOWN);
+    less_key(&less, KEY_DOWN);
+    CHECK(less.total == 8 && less.top == 2);
+    less_resize(&less, 5, 4);
+    CHECK(less.total == 11 && less.page == 3 && less.top == 4);
+    less_resize(&less, 20, 5);
+    CHECK(less.total == 8 && less.page == 4 && less.top == 2);
+    less_resize(&less, 20, 30);
+    CHECK(less.top == 0);
+}
+
 /* A row that wraps, and a color in the middle of what is searched. */
 static void test_search_in_colors(void)
 {
@@ -226,5 +243,6 @@ void kernel_main(void)
     test_moving();
     test_search();
     test_search_in_colors();
+    test_resize();
     test_end();
 }

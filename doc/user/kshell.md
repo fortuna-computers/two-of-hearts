@@ -2,7 +2,9 @@
 
 A small shell beside the kernel, to look inside the computer when something is wrong. While
 it is open the programs are paused; the kernel goes on. So far it works only in the
-[emulator](../internals/emulator.md), in the terminal.
+[emulator](../internals/emulator.md).
+
+It shows the same on the computer's screen and in the terminal, and takes keys from both.
 
 ```
 Two of Hearts 62afaea, 0:12:31 since the start
@@ -17,8 +19,7 @@ kshell>
 
 ## Opening and closing
 
-- Press Ctrl-\ in the terminal, or Ctrl+Shift+F12 in the emulator's window. What it shows,
-  and what you type, is always in the terminal.
+- Press Ctrl-\ in the terminal, or Ctrl+Shift+F12 in the emulator's window.
 - `exit`, or Ctrl-D on an empty line, closes it.
 
 The log doesn't show while kshell is open. On closing, the lines from meanwhile appear. If
@@ -35,6 +36,26 @@ there were too many to keep, the oldest are missing, and a line says how many.
 | `exit` | leaves kshell |
 
 A word with spaces goes between quotes: `"two words"`. Inside them, `\"` is a quote.
+
+## Screen
+
+The screen changes to 960x540, which has 137 columns and 38 rows. If the monitor doesn't
+accept that, it changes to 800x600 (114 columns, 42 rows). If that fails too, kshell is only
+in the terminal.
+
+The size is the smaller of the screen's and the terminal's, in columns and in rows, so in a
+terminal of 80x24 long output has pages of 24 rows on the screen too.
+
+If the screen's driver restarts, the screen starts empty, and the title, the last output and
+the line being typed are shown again, in both places.
+
+## Keyboard
+
+- All connected keyboards work, as if they were one. A mouse does nothing.
+- The layout is US, whatever is printed on the keys.
+- The numeric pad always gives digits: the light of Num Lock is on, and the key does nothing.
+- A key held for half a second repeats, 30 times a second.
+- Alt and the Windows key, with a character, give nothing.
 
 ## Typing
 
@@ -71,5 +92,8 @@ says so.
 ## Oddities
 
 - Characters that take two columns, such as Chinese ones and emoji, show as `?`.
-- A terminal that doesn't tell its size is taken as 80 columns by 24 rows. The size is only
-  asked when kshell opens.
+- A character that the screen's font doesn't have also shows as `?` there, but not in the
+  terminal.
+- A terminal that doesn't tell its size, or has less than 20 columns or 4 rows, doesn't
+  count for the size. With no screen either, it is taken as 80 columns by 24 rows. The size
+  is only asked when kshell opens.

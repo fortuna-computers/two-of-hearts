@@ -10,8 +10,8 @@ void kshell_init(void); /* kshell/kshell.h */
 void kshell_ask(void);  /* kernel/kernel.h */
 ```
 
-`kernel_main` calls `kshell_init` once, after `drivers_start`. It creates two threads,
-`kshell` and `kshell-work`, which sleep.
+`kernel_main` calls `kshell_init` once, after `drivers_start`. It prepares the
+[screen](#the-screen) and creates two threads, `kshell` and `kshell-work`, which sleep.
 
 The platform calls `kshell_ask` when the user asks for kshell. It returns at once, and also
 works in an interrupt. While kshell is open it does nothing. Before `kshell_init` it counts,
@@ -21,9 +21,11 @@ Then the thread `kshell`:
 
 1. pauses the programs ([`programs_pause`](kernel-programs.md#programs_pause));
 2. turns off the log's console ([`log_set_console`](kernel-log.md#log_set_console));
-3. asks the terminal for its size;
+3. [borrows](drivers.md#borrowing) the screen and the keyboards, and asks the terminal for
+   its size;
 4. reads lines and runs them, until a command calls `kshell_close`;
-5. turns the log's console on, and lets the programs go on.
+5. gives the screen and the keyboards back, turns the log's console on, and lets the programs
+   go on.
 
 A command runs in `kshell-work`, while `kshell` waits. It shows nothing by itself: its output
 is kept, and shown when it ends.
@@ -31,24 +33,50 @@ is kept, and shown when it ends.
 ## Parts
 
 ```
-bytes --> cable.c --> view.c --> kshell.c --> line.c, less.c
-          (keys)     (keys)         |
-                                    v
-                                command.c --> a command
-                                                 | kshell_print
-                                                 v
-codes <-- cable.c <-- view.c <-- kshell.c <-- output.c
+bytes ----> cable.c ----+
+                        +--> view.c --> kshell.c --> line.c, less.c
+keys -----> keyboard.c -+                  |
+                                           v
+                                       command.c --> a command
+                                                        | kshell_print
+                                                        v
+codes <---- cable.c <---+
+                        +--- view.c <-- kshell.c <-- output.c
+pixels <--- display.c <-+
 ```
 
 - `cable.c` turns the terminal's bytes into keys (`key.h`), and text with colors into its
   codes. It uses [`console_read`](platform.md#console_read) and
   [`console_write`](platform.md#console_write).
-- `view.c` is all the places where kshell shows, as one. Now there is only the cable.
+- `keyboard.c` borrows the keyboards and turns the movements of keys into keys. The events,
+  which may come in an interrupt, go through a queue of 64. If one is lost, all held keys
+  count as released.
+- `display.c` draws characters into a framebuffer, with the processor. It knows nothing of
+  devices. `font.c` has the font, Fortuna 7x14.
+- `view.c` is the two places where kshell shows, the display and the cable, as one. It
+  borrows the screen.
 - `output.c` keeps the output: at most 128 KB. A byte from 0x10 to 0x1f in it is the color of
   what follows.
 - `line.c`, `less.c` and the parsers keep their state in structs, so tests use them alone.
 
 Nothing in it allocates memory, and local variables are small.
+
+## The screen
+
+| When | Who has it | What it shows |
+|---|---|---|
+| kshell closed, with a module | the module | what the module wants |
+| kshell closed, no module | nobody | black, 960x540 |
+| kshell open | kshell | kshell |
+
+- `added_event` only notes the screen. The thread `kshell` sets the mode and the palette when
+  it opens, or when it next looks for a key, every 10 ms.
+- A screen that comes while kshell is open starts empty. `view_wait_key` then gives
+  `KEY_NEW_SCREEN`, for which `kshell.c` and `less.c` show everything again.
+- A lock is held while drawing, and `removed_event` takes it, so the framebuffer can't go
+  away in the middle.
+- With no module for the screen, `kshell_init` and the closing set the mode with a black
+  palette, so that a kernel crash finds a framebuffer.
 
 ## Adding a command
 

@@ -12,7 +12,7 @@ fail() {
 
 # start PROGRAM NAME TEXT: runs it in the folder $tmp/NAME, sets pid, waits until it prints TEXT.
 start() {
-    "$BUILD/$1" --dir "$tmp/$2" >"$tmp/$2.log" 2>&1 &
+    "$BUILD/$1" --dir "$tmp/$2" >"$tmp/$2.log" 2>&1 <&0 &
     pid=$!
     for _ in $(seq 100); do
         grep -q "$3" "$tmp/$2.log" && return
@@ -76,10 +76,38 @@ refuse picture-stopped 'no emulator is running'
 output=$(scripts/screenshot.sh "$tmp/picture" 2>&1) && fail "a screenshot after the end"
 [ -e "$tmp/picture/screenshot.png" ] || fail "the last picture was lost"
 
-start emulator empty 'kernel: started$'
-refuse empty 'no mode has been set'
+# check_screen WANTED: the emulator shows 960x540, and it is all black, or not.
+check_screen() {
+    scripts/screenshot.sh "$tmp/emulator" >/dev/null || fail "no screenshot of the emulator"
+    python3 - "$tmp/emulator/screenshot.png" "$1" <<'END' || fail "the screen isn't $1"
+import struct, sys, zlib
+
+data = open(sys.argv[1], 'rb').read()
+assert struct.unpack('>II', data[16:24]) == (960, 540), 'size'
+at = data.index(b'IDAT')
+size, = struct.unpack('>I', data[at - 4:at])
+black = not any(zlib.decompress(data[at + 4:at + 4 + size]))
+assert black == (sys.argv[2] == 'black'), 'colors'
+END
+}
+
+# The kernel leaves a black screen, for a crash; kshell shows on it, and leaves it black again.
+mkfifo "$tmp/keys"
+exec 3<>"$tmp/keys"
+start emulator emulator 'kernel: started$' <&3
+check_screen black
+kill -QUIT $pid
+for _ in $(seq 100); do
+    grep -q 'kshell> ' "$tmp/emulator.log" && break
+    sleep 0.05
+done
+sleep 0.1
+check_screen written
+echo exit >&3
+sleep 0.5
+check_screen black
 kill -INT $pid
-wait $pid || fail "didn't stop cleanly without a picture"
+wait $pid || fail "didn't stop cleanly after kshell"
 
 if [ $failed -eq 0 ]; then echo 'RESULT: ok'; else echo 'RESULT: failed'; fi
 exit $failed

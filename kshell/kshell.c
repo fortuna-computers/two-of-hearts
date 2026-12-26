@@ -66,13 +66,19 @@ static void run_line(void)
 static void show_in_less(const OutputText *output)
 {
     unsigned rows = view_rows();
+    KshellKey key;
 
     less_open(&less, output->text, output->size, view_columns(), rows, output->show_end);
     for (unsigned i = 1; i < rows; i++) /* what is on the screen goes up, instead of being lost */
         view_print(COLOR_NORMAL, "\n");
-    do
+    do {
         less_show(&less);
-    while (less_key(&less, view_wait_key()));
+        key = view_wait_key();
+        if (key == KEY_NEW_SCREEN) {
+            rows = view_rows();
+            less_resize(&less, view_columns(), rows);
+        }
+    } while (less_key(&less, key));
     view_move(0, rows - 1); /* the page stays, and the prompt comes below it */
     view_restart_line();
 }
@@ -96,6 +102,15 @@ static void show_title(void)
              VERSION, seconds / 3600, (unsigned)(seconds / 60 % 60), (unsigned)(seconds % 60));
     view_print(COLOR_TITLE, text);
     view_print(COLOR_DIM, "The programs are paused until exit. help lists the commands.\n");
+}
+
+/* All that a new screen lost, but the older commands. Below it comes the line being typed. */
+static void show_again(void)
+{
+    OutputText output = output_text();
+
+    show_title();
+    text_show_end(output.text, output.size, view_columns(), view_rows() - 1);
 }
 
 /* ---- Typing ---- */
@@ -134,6 +149,8 @@ static bool read_line(void)
             history_up(&history, &line);
         else if (key == KEY_DOWN)
             history_down(&history, &line);
+        else if (key == KEY_NEW_SCREEN)
+            show_again();
         else if (key == KEY_TAB)
             press_tab(before == KEY_TAB);
         else if (line_key(&line, key))
@@ -151,6 +168,7 @@ static void run_session(void)
     programs_pause();
     log_set_console(false);
     view_open();
+    output_clear();
     show_title();
 
     closing = false;
@@ -160,6 +178,8 @@ static void run_session(void)
         show_output();
     }
 
+    view_close();
+    atomic_store(&asked, false); /* what was asked while it was open; from here on it counts */
     log_set_console(true);
     programs_resume();
 }
@@ -172,12 +192,12 @@ static void run_kshell(void *arg)
         while (!atomic_load(&asked))
             thread_sleep(FOREVER);
         run_session();
-        atomic_store(&asked, false); /* also what was asked while it was open */
     }
 }
 
 void kshell_init(void)
 {
+    view_init();
     work_thread = thread_create("kshell-work", run_work, NULL, STACK, PRIORITY_HIGH);
     if (!work_thread || !thread_create("kshell", run_kshell, NULL, STACK, PRIORITY_HIGH))
         kernel_crash("cannot create kshell's threads");
