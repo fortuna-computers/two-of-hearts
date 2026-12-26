@@ -444,12 +444,15 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Bein
 - **FAT**: FatFs (DECISIONS "The FAT code is FatFs, our own copy").
 - **Formats**: FAT and exFAT (DECISIONS "Cards in FAT and in exFAT"), in the card's first partition that has one of them (DECISIONS "Only the first partition of a card that we can read").
 
-Open, in the order of the discussion: GPT and formatting (small choices, for the end); whether `/rom` is a file system of this module (Claude's proposal: yes); the calls to each file system and to the resources above; several programs using one file, and limits; errors (card full, pulled out during a write); `/dev/sd` while `/sd` is in use ("Devices" below).
+- **What it can do** (DECISIONS "What fs can do"), and `ramdisk`, the FAT code and the PC folder too:
+  - Files: open, close, read or write at a position, write at the end, change the size, save to the card now.
+  - Names: create a file, folder or link; remove; rename or move within the card; list a folder; see the details (type, size, date, executable, where a link points); change the date or the executable mark.
+  - The card: name, format, size, free space, read-only. fs also says when a card appears or goes away.
+- **What fs does above the FAT code and the PC folder**, once for both: saving after a second, exact dates, refused characters, removing an open file, two programs with one file, trying again after a driver restart.
+- **Capitals** are ignored by each. On Linux the PC folder has to search for the name; if it holds both `A.txt` and `a.txt`, only one can be reached, and the log says so (Claude's proposal, not agreed yet).
 
-Claude's proposal for the calls, not agreed yet:
-- The FAT code and the emulator's folder offer the same calls: describe (name, total and free space, read-only), list a folder, get an entry, change an entry (date, executable), create (file, folder, link), remove, rename or move within the card, open, close, read, write, resize, flush.
-- Written once, above both: removing an open file, several programs with the same file open, refusing the characters FAT doesn't allow, following links, moving between cards.
-- Ignoring capitals is left to each. On Linux the emulator's folder has to search for the name; if it holds both `A.txt` and `a.txt`, only one can be reached, and the log says so.
+Open: `/dev/sd` while `/sd` is in use ("Devices" below); how a card is formatted and repaired; small choices for the end (GPT, whether `/rom` belongs to fs, limits, errors when the card is full or pulled out during a write, how a removed open file is hidden).
+
 
 ### Devices
 
