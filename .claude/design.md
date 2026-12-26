@@ -84,7 +84,7 @@ The connectors, the level shifter and the other parts are in `pinout.md` "Parts 
 ```
 applications          (Ace's where they fit; new window manager)
 POSIX layer           thin
-resources             everything is a resource
+resources             everything is a resource (the tree module)
 drivers               one standard interface
 FreeRTOS, ESP-IDF     on the Nano; the PC's own when emulated
 ```
@@ -422,6 +422,16 @@ How it reaches things (Claude's proposal, shown to Andre):
 ### Log
 
 `/dev/log`, in memory (such as the last 64 KB), saved to the SD card on a crash without the kernel's normal code (DECISIONS). Claude's proposal for the saving: at start the kernel makes sure `/sd/crash.log` exists, with its full size in one piece, and remembers where it is on the card; on a crash, a small separate routine writes straight there. It touches no FAT tables, so it can't damage the other files. Without a card, the reason is only on the screen and the cable. To test: that the card can be started again from a crashed kernel.
+
+### The tree module
+
+Every resource call goes through it (DECISIONS "Every resource call goes through one module, `tree`"). Not designed yet: it needs its own DESIGN session. Claude's list of its work, shown to Andre on 2026-12-25, not agreed yet:
+- Finding: receives the calls of the programs and the PC link; owns `/` and knows which module answers for each folder; follows links.
+- What is open: which program has what, and the position in each file; hands open resources to a new program; closes everything and releases the locks when a program ends; hides a removed resource until its last user closes it.
+- Between programs: the lock of every resource, and waiting for several at once.
+- In memory: the streams, blocks, mutexes and small databases that programs create in `/proc/<number>`. Perhaps a module of its own.
+- Copies and moves between different places, and their jobs. Perhaps a module of its own.
+- Not its work: files on a card (fs), devices and network (their modules), starting and ending programs, and JSON text (Claude's proposal: a separate module for databases).
 
 ### File systems
 
