@@ -438,7 +438,7 @@ How it reaches things (Claude's proposal, shown to Andre):
 | Keyboard | through its driver | not available; keys come from the PC, by the cable |
 | Resources | the kernel's calls, with a time limit | not available |
 | Kernel internals | reads its structures | the same, checking each pointer |
-| SD card | through the kernel | its own mount on the driver, read-only: the kernel may have left changes half done |
+| SD card | through the kernel | not available (DECISIONS "After a crash, kshell doesn't read the card") |
 
 - If a call runs out of time (the kernel is stuck but didn't crash), kshell offers to switch to the crashed way.
 - **Display**: kshell draws on the system's framebuffer, whatever is on it. Opened normally, it changes to the GUI's mode if needed; on closing, the kernel changes back and has everything redrawn. After a crash it just takes the framebuffer (DECISIONS "One framebuffer, shared with kshell"). It has its own font and palette, so it depends on nothing else (Claude's proposal). Its text drawing also serves the crash message and the start of the system.
