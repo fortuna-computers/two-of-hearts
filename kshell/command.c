@@ -71,7 +71,8 @@ static bool right_count(const char *arguments, unsigned count)
         most++;
         if (arguments[0] != '[')
             least++;
-        if (memchr(arguments, '.', length)) /* "..." */
+        const char *many = strstr(arguments, "...");
+        if (many && many < arguments + length)
             most = MAX_WORDS;
         arguments += length;
         arguments += strspn(arguments, " ");
@@ -180,7 +181,7 @@ bool command_complete(CommandTables tables, KshellLine *line)
     }
     if (found == 0)
         return false;
-    if (found == 1)
+    if (found == 1 && common[strlen(common) - 1] != '.')
         strcat(common, " ");
     size_t more = strlen(common) - typed;
     if (more == 0)
@@ -203,6 +204,8 @@ void command_list(CommandTables tables, const KshellLine *line)
 
 /* ---- help ---- */
 
+#define HELP_COLUMN 26
+
 static void run_help(unsigned count, char **words)
 {
     const KshellCommand *command;
@@ -221,8 +224,8 @@ static void run_help(unsigned count, char **words)
         int used = (int)(strlen(command->name) + strlen(command->arguments)) + 1;
 
         kshell_print(COLOR_TITLE, "%s", command->name);
-        kshell_print(COLOR_NORMAL, " %s%*s  %s\n", command->arguments, used < 20 ? 20 - used : 0,
-                     "", command->help);
+        kshell_print(COLOR_NORMAL, " %s%*s  %s\n", command->arguments,
+                     used < HELP_COLUMN ? HELP_COLUMN - used : 0, "", command->help);
     }
 }
 
@@ -239,4 +242,6 @@ static const KshellCommand help_commands[] = {
     { 0 },
 };
 
-const KshellCommand *const kshell_commands[] = { help_commands, basic_commands, NULL };
+const KshellCommand *const kshell_commands[] = {
+    help_commands, check_commands, parts_commands, basic_commands, NULL
+};

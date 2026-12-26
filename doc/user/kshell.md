@@ -9,11 +9,16 @@ It shows the same on the computer's screen and in the terminal, and takes keys f
 ```
 Two of Hearts 62afaea, 0:12:31 since the start
 The programs are paused until exit. help lists the commands.
+Nothing looks wrong.
 kshell> help
-help [NAME]           lists the commands, or explains one
-log                   shows the kernel's log
-restart               restarts the computer
-exit                  leaves kshell, and the programs go on
+help [NAME]                 lists the commands, or explains one
+check                       shows only what looks wrong
+show [PART[.VALUE]]         shows the drivers and modules, or one
+set PART.VALUE TEXT...      changes a value of a driver or module
+do PART [ACTION] [WORD...]  runs an action of a driver or module
+log                         shows the kernel's log
+restart                     restarts the computer
+exit                        leaves kshell, and the programs go on
 kshell>
 ```
 
@@ -31,11 +36,70 @@ there were too many to keep, the oldest are missing, and a line says how many.
 |---|---|
 | `help` | lists the commands |
 | `help NAME` | explains one |
+| `check` | shows [only what looks wrong](#what-looks-wrong) |
+| `show` | lists the [drivers and modules](#drivers-and-modules) |
+| `show sound` | shows the values and actions of one |
+| `show sound.volume` | shows one value, and what it can be |
+| `set sound.volume 40` | changes a value |
+| `do sound` | lists the actions of one |
+| `do sound restart` | runs an action |
 | `log` | shows the kernel's log, from its end |
 | `restart` | stops everything and starts the computer again |
 | `exit` | leaves kshell |
 
 A word with spaces goes between quotes: `"two words"`. Inside them, `\"` is a quote.
+
+## Drivers and modules
+
+`show` has a line for each, drivers first, with its errors and restarts since the computer
+started. One that failed is in red, with the reason:
+
+```
+sound     working         0 errors      0 restarts
+sd        working        40 errors     40 restarts  last: not answering, 3 min ago
+wifi      failed          1 error       0 restarts  why: not answering  last: ...
+```
+
+`show sound` has a line for each value. `*` marks those that can be changed, and red those
+that don't look normal. Below them are the actions, as they are typed:
+
+```
+* volume           100      in percent, until the driver restarts
+  playing          no
+  gaps             140      normally at most 100; times that a piece was missing...
+  state            working
+  ...
+  devices          1 item   what it found
+      name PC sound
+
+  do sound restart  also one that has failed, and those that use it
+```
+
+Here `gaps` would be in red. Words in capitals after an action are its arguments; all
+are needed. A list, such as the open connections, shows one line for each item, and stops
+after 1,000.
+
+`set` prints the value read again after the change, which may not be exactly what was asked
+for. A change lasts until the driver or the computer restarts.
+
+`do` prints the action's answer, or `ok`.
+
+## What looks wrong
+
+`check` prints a line for each thing, in red, or `Nothing looks wrong.` It also runs by
+itself when kshell opens. It looks at:
+
+- drivers and modules that failed;
+- their errors of the last 10 minutes;
+- values that aren't normal, except inside lists;
+- the free memory, if under 1 MB;
+- the stacks of the kernel's threads, if one was ever over 90% full.
+
+```
+sd: error 3 min ago: not answering (40 since the computer started)
+memory: 812 KB free, normally at least 1024
+thread mixer: 95% of its stack used, 3891 of 4096 bytes
+```
 
 ## Screen
 
@@ -65,7 +129,7 @@ the line being typed are shown again, in both places.
 | Backspace, Delete | erase a character |
 | Ctrl-U | erases the line |
 | Up, Down | the last 16 lines, also from before kshell was closed |
-| Tab | completes the word |
+| Tab | completes the word: a command, a driver or module, a value, an action |
 | Tab again | shows what the word may be |
 
 A line has at most 255 bytes; what is typed after that is ignored.

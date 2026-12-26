@@ -480,6 +480,17 @@ bool value_normal(const Value *row, const ValueData *data);
 
 Whether the value can be set, and whether it looks right ([Limits](#limits)).
 
+### value_wanted and value_normal_limits
+
+```c fragment
+void value_wanted(const Value *row, char *text, size_t size);
+void value_normal_limits(const Value *row, char *text, size_t size);
+```
+
+The same limits in words, for messages: `a number from 0 to 100`, `yes or no` or
+`one of: slow fast`; and `normally at most 100`, or an empty text if the row has no such
+limit. Cut if longer than `size`.
+
 ### value_read and value_write
 
 ```c fragment

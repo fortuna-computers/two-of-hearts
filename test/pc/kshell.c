@@ -221,6 +221,7 @@ static void test_pipes(void)
 
     start_with_pipes();
     EXPECT(" since the start\n"); /* it was asked for before the start */
+    EXPECT("Nothing looks wrong.\n");
     EXPECT("kshell> ");
     type("exit\n");
     EXPECT("tick 20\n");
@@ -314,7 +315,7 @@ static void test_terminal(void)
     CHECK(tcgetattr(terminal, &before) == 0);
     to_computer = from_computer = master;
     start_computer(terminal, terminal);
-    size_answer = "he\033[10;60Rlp\n"; /* the user is typing meanwhile */
+    size_answer = "he\033[10;60Rlp exit\n"; /* the user is typing meanwhile */
 
     EXPECT("kshell> ");
     EXPECT("leaves kshell, and the programs go on\n");

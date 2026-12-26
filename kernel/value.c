@@ -145,6 +145,82 @@ bool value_normal(const Value *row, const ValueData *data)
            !(row->normal_max != 0 && above(data, row->normal_max));
 }
 
+/* The smallest and the largest number of the type. */
+static void type_limits(ValueType type, int64_t *min, uint64_t *max)
+{
+    *min = 0;
+    switch (type) {
+    case VALUE_INT: *min = INT_MIN; *max = INT_MAX; break;
+    case VALUE_INT64: *min = INT64_MIN; *max = INT64_MAX; break;
+    case VALUE_UNSIGNED: *max = UINT_MAX; break;
+    case VALUE_UNSIGNED16: *max = UINT16_MAX; break;
+    default: *max = UINT64_MAX; break;
+    }
+}
+
+static void number_wanted(const Value *row, char *text, size_t size)
+{
+    int64_t min;
+    uint64_t max;
+
+    type_limits(row->type, &min, &max);
+    if (row->min || row->max) {
+        if (row->min > min)
+            min = row->min;
+        /* A signed one below 0 can't go in max. */
+        if (row->max < 0) {
+            snprintf(text, size, "a number from %" PRId64 " to %" PRId64, min, row->max);
+            return;
+        }
+        if ((uint64_t)row->max < max)
+            max = (uint64_t)row->max;
+    }
+    snprintf(text, size, "a number from %" PRId64 " to %" PRIu64, min, max);
+}
+
+static void names_wanted(const Value *row, char *text, size_t size)
+{
+    size_t length = (size_t)snprintf(text, size, "one of:");
+
+    for (int i = 0; row->names[i] && length < size; i++)
+        length += (size_t)snprintf(text + length, size - length, " %s", row->names[i]);
+}
+
+void value_wanted(const Value *row, char *text, size_t size)
+{
+    switch (row->type) {
+    case VALUE_BOOL:
+        snprintf(text, size, "yes or no");
+        break;
+    case VALUE_NAMED:
+        names_wanted(row, text, size);
+        break;
+    case VALUE_TEXT:
+    case VALUE_TEXT_POINTER:
+        snprintf(text, size, "a text of at most %d characters", VALUE_TEXT_SIZE - 1);
+        break;
+    case VALUE_ERROR:
+        snprintf(text, size, "the text of an error");
+        break;
+    default:
+        number_wanted(row, text, size);
+        break;
+    }
+}
+
+void value_normal_limits(const Value *row, char *text, size_t size)
+{
+    if (row->normal_min && row->normal_max)
+        snprintf(text, size, "normally from %" PRId64 " to %" PRId64, row->normal_min,
+                 row->normal_max);
+    else if (row->normal_min)
+        snprintf(text, size, "normally at least %" PRId64, row->normal_min);
+    else if (row->normal_max)
+        snprintf(text, size, "normally at most %" PRId64, row->normal_max);
+    else if (size > 0)
+        text[0] = '\0';
+}
+
 /* ---- To text ---- */
 
 static void time_to_text(uint64_t us, char *text, size_t size)

@@ -109,7 +109,7 @@ static void test_run(void)
     check_run(tables, "sho", "sho: no such command; help lists them\n");
     check_run(tables, "show \"a", "a \" is missing at the end\n");
 
-    check_run(kshell_commands, "help", "help [NAME]           lists the commands");
+    check_run(kshell_commands, "help", "help [NAME]                 lists the commands");
     check_run(kshell_commands, "help log", "usage: log\nshows the kernel's log\n");
     check_run(kshell_commands, "help x", "x: no such command");
 }

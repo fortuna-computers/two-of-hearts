@@ -39,6 +39,7 @@ void kshell_close(void)
 
 /* ---- Running a command, in a thread of its own: one that gets stuck doesn't stop kshell ---- */
 
+static const char *command; /* what to run; the other thread waits meanwhile */
 static atomic_bool working;
 
 static void run_work(void *arg)
@@ -47,18 +48,10 @@ static void run_work(void *arg)
     for (;;) {
         while (!atomic_load(&working))
             thread_sleep(FOREVER);
-        command_run(kshell_commands, line.text);
+        command_run(kshell_commands, command);
         atomic_store(&working, false);
         thread_wake(atomic_load(&kshell_thread));
     }
-}
-
-static void run_line(void)
-{
-    atomic_store(&working, true);
-    thread_wake(work_thread);
-    while (atomic_load(&working))
-        thread_sleep(FOREVER);
 }
 
 /* ---- Showing ---- */
@@ -91,6 +84,18 @@ static void show_output(void)
         show_in_less(&output);
     else
         text_show(output.text, 0, output.size);
+}
+
+/* From an empty output to its text on the screen. */
+static void run_command(const char *text)
+{
+    output_clear();
+    command = text;
+    atomic_store(&working, true);
+    thread_wake(work_thread);
+    while (atomic_load(&working))
+        thread_sleep(FOREVER);
+    show_output();
 }
 
 static void show_title(void)
@@ -168,15 +173,12 @@ static void run_session(void)
     programs_pause();
     log_set_console(false);
     view_open();
-    output_clear();
     show_title();
+    run_command("check");
 
     closing = false;
-    while (!closing && read_line()) {
-        output_clear();
-        run_line();
-        show_output();
-    }
+    while (!closing && read_line())
+        run_command(line.text);
 
     view_close();
     atomic_store(&asked, false); /* what was asked while it was open; from here on it counts */

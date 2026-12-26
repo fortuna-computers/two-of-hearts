@@ -1,6 +1,4 @@
 /* The actions of the parts: their own tables, and those that every driver has. */
-#include <inttypes.h>
-#include <limits.h>
 #include <string.h>
 
 #include "driver.h"
@@ -99,64 +97,6 @@ void part_check_actions(const Part *part)
 
 /* ---- Running ---- */
 
-/* The smallest and the largest number of the type. */
-static void type_limits(ValueType type, int64_t *min, uint64_t *max)
-{
-    *min = 0;
-    switch (type) {
-    case VALUE_INT: *min = INT_MIN; *max = INT_MAX; break;
-    case VALUE_INT64: *min = INT64_MIN; *max = INT64_MAX; break;
-    case VALUE_UNSIGNED: *max = UINT_MAX; break;
-    case VALUE_UNSIGNED16: *max = UINT16_MAX; break;
-    default: *max = UINT64_MAX; break;
-    }
-}
-
-static void add_number_wanted(LongText *to, const Value *row)
-{
-    int64_t min;
-    uint64_t max;
-
-    type_limits(row->type, &min, &max);
-    if (row->min || row->max) {
-        if (row->min > min)
-            min = row->min;
-        /* A signed one below 0 can't go in max. */
-        if (row->max < 0) {
-            part_add_text(to, "a number from %" PRId64 " to %" PRId64, min, row->max);
-            return;
-        }
-        if ((uint64_t)row->max < max)
-            max = (uint64_t)row->max;
-    }
-    part_add_text(to, "a number from %" PRId64 " to %" PRIu64, min, max);
-}
-
-/* What the argument must be. */
-static void add_wanted(LongText *to, const Value *row)
-{
-    switch (row->type) {
-    case VALUE_BOOL:
-        part_add_text(to, "yes or no");
-        break;
-    case VALUE_NAMED:
-        part_add_text(to, "one of:");
-        for (int i = 0; row->names[i]; i++)
-            part_add_text(to, " %s", row->names[i]);
-        break;
-    case VALUE_TEXT:
-    case VALUE_TEXT_POINTER:
-        part_add_text(to, "a text of at most %d characters", VALUE_TEXT_SIZE - 1);
-        break;
-    case VALUE_ERROR:
-        part_add_text(to, "the text of an error");
-        break;
-    default:
-        add_number_wanted(to, row);
-        break;
-    }
-}
-
 /* From text to data. If it can't, the answer says why. */
 static Error read_arguments(const Action *action, const char *const arguments[], unsigned count,
                             ValueData *data, LongText *answer)
@@ -175,8 +115,9 @@ static Error read_arguments(const Action *action, const char *const arguments[],
 
         if (value_from_text(row, arguments[i], &data[i]) == OK && value_allowed(row, &data[i]))
             continue;
-        part_add_text(answer, "%s must be ", row->name);
-        add_wanted(answer, row);
+        char wanted[256];
+        value_wanted(row, wanted, sizeof wanted);
+        part_add_text(answer, "%s must be %s", row->name, wanted);
         return ERROR_BAD_REQUEST;
     }
     return OK;

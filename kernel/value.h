@@ -75,6 +75,13 @@ bool value_allowed(const Value *row, const ValueData *data);
 /* Inside normal_min and normal_max. */
 bool value_normal(const Value *row, const ValueData *data);
 
+/* What value_allowed wants, such as "a number from 0 to 100", "yes or no" or "one of: tcp udp".
+ * Cut if longer than size. */
+void value_wanted(const Value *row, char *text, size_t size);
+
+/* What value_normal wants, such as "normally at most 100". Empty if the row doesn't say. */
+void value_normal_limits(const Value *row, char *text, size_t size);
+
 /* The types that have limits. */
 bool value_is_number(ValueType type);
 

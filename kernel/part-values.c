@@ -1,5 +1,4 @@
 /* The values of the parts: their own tables, and the rows that every part has. */
-#include <inttypes.h>
 #include <assert.h>
 #include <stdarg.h>
 #include <stdatomic.h>
@@ -292,16 +291,9 @@ static void add_value(LongText *lines, const PartValue *value)
 
     if (part_value_read(value, &data) != OK || value_normal(row, &data))
         return;
-    if (row->normal_min && row->normal_max)
-        snprintf(limits, sizeof limits, "from %" PRId64 " to %" PRId64, row->normal_min,
-                 row->normal_max);
-    else if (row->normal_min)
-        snprintf(limits, sizeof limits, "at least %" PRId64, row->normal_min);
-    else
-        snprintf(limits, sizeof limits, "at most %" PRId64, row->normal_max);
+    value_normal_limits(row, limits, sizeof limits);
     value_to_text(row, &data, text, sizeof text);
-    part_add_text(lines, "%s: %s is %s, normally %s\n", value->part->name, row->name, text,
-                  limits);
+    part_add_text(lines, "%s: %s is %s, %s\n", value->part->name, row->name, text, limits);
 }
 
 size_t part_problems(Part *part, char *text, size_t size)

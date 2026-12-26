@@ -274,7 +274,8 @@ typedef struct {
     bool after_crash; /* works then too */
     void (*run)(unsigned count, char **words); /* without the command's name */
     /* Candidate number n for the last word, which may be only begun; NULL after the last one, for
-     * which nothing needs to be checked. May be NULL. */
+     * which nothing needs to be checked. One that ends in "." is only the beginning of a word. It
+     * is used before the next call. May be NULL. */
     const char *(*complete)(unsigned count, char **words, unsigned n);
 } KshellCommand;
 
@@ -282,6 +283,8 @@ typedef struct {
 typedef const KshellCommand *const *CommandTables;
 extern const KshellCommand *const kshell_commands[];
 extern const KshellCommand basic_commands[]; /* commands-basic.c */
+extern const KshellCommand parts_commands[]; /* commands-parts.c */
+extern const KshellCommand check_commands[]; /* check.c */
 
 #define MAX_WORDS (LINE_BYTES / 2 + 1)
 

@@ -20,8 +20,12 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/line.c` | The line being typed, and the history |
 | `kshell/command.c` | The tables of commands, words, Tab, `help` |
 | `kshell/commands-basic.c` | `log`, `restart`, `exit` |
+| `kshell/commands-parts.c` | `show`, `set`, `do` |
+| `kshell/check.c` | `check`: the parts, the free memory, the stacks |
 | `kernel/log.c` | `log_set_console` |
 | `test/kshell/*.c` | Each part alone, also on the board; `less.c` has the output too, and `line.c` UTF-8 |
+| `test/kshell/output.h` | Runs a command and compares its output, with what is in red |
+| `test/pc/kshell-parts.c` | `show`, `set`, `do` on the emulator's own drivers |
 | `test/pc/kshell.c` | The whole, through pipes and through a terminal |
 | `test/pc/kshell-screen.c` | The same on the screen and in the terminal, with the keyboard |
 

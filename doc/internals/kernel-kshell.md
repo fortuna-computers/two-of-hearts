@@ -23,7 +23,7 @@ Then the thread `kshell`:
 2. turns off the log's console ([`log_set_console`](kernel-log.md#log_set_console));
 3. [borrows](drivers.md#borrowing) the screen and the keyboards, and asks the terminal for
    its size;
-4. reads lines and runs them, until a command calls `kshell_close`;
+4. runs `check`, then reads lines and runs them, until a command calls `kshell_close`;
 5. gives the screen and the keyboards back, turns the log's console on, and lets the programs
    go on.
 
@@ -107,6 +107,16 @@ A new table also goes in `kshell_commands`, in `command.c`. The fields, in order
 - Whether it works after a crash. Nothing uses it yet.
 - The function. `words` doesn't have the command's name.
 - What Tab offers: a function that returns candidate number `n` for the last word, or NULL
-  after the last one. NULL if there is nothing to offer.
+  after the last one. NULL if there is nothing to offer. A candidate that ends in `.` is only
+  the beginning of a word, so no space follows it.
 
 An error is printed too, with `COLOR_ERROR`.
+
+The commands on drivers and modules, in `commands-parts.c`, know none of them: they use the
+tables of [parts](parts.md), so a new value or action appears by itself.
+
+## Adding a check
+
+`check` goes through the table `checks`, in `check.c`. Each function prints what it finds, a
+line for each thing, and returns whether there was anything. What looks wrong in one part is
+in [`part_problems`](parts.md#part_problems), not here.
