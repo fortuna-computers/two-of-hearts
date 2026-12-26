@@ -20,3 +20,14 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kernel/log.c` | `log_set_console` |
 | `test/kshell/*.c` | Each part alone, also on the board; `less.c` has the output too, and `line.c` UTF-8 |
 | `test/pc/kshell.c` | The whole, through pipes and through a terminal |
+
+## Decisions
+
+- **2026-12-26, The terminal, as built (4.2d).**
+  - One character is always one column: those of two columns or of none (Chinese, emoji, joining accents) show as `?`. Why: the line, the rows of `less` and later the display's grid count characters.
+  - The colors are reset after each piece of text. Why: the emulator may end at any moment, and the terminal must be clean then.
+  - A terminal smaller than 20x4 is taken as one that didn't answer. Why: the prompt and the `less` mode need some room.
+- **2026-12-26, The commands, as built (4.2d).**
+  - The text of a command's arguments also says how many it accepts. Why: one place to say it, so help and check can't disagree.
+  - Tab leaves words with quotes alone. Why: no name that it completes has spaces yet.
+- **2026-12-26, The end of the kernel turns the log's console on (4.2d).** `kernel_stop` and `kernel_restart` do it. Why: otherwise nothing would show while the computer stops with kshell open. The missed lines come after an empty line, since the cursor may be after the prompt.
