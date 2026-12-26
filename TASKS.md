@@ -60,10 +60,10 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 6.2a Programs on the PC: the platform calls that load a program, run it, stop it even when stuck, and catch its crash; test programs. After 6.1b. Plan: `.claude/plans/programs-platform.md`. | ✅ | M | Opus |
 | 6.2b The list of programs and the numbered kernel calls (exit, sleep, log), every number documented; `make run PROGRAM=hello`. After 6.2a, better after 5.2a. Plan: `.claude/plans/programs-kernel.md`. | ✅ | M | Opus |
 | 6.2c The build with memory checks, `make test-memory`. After 6.2b. Plan: `.claude/plans/programs-checks.md`. | ✅ | S | Opus |
-| 6.4 SD card as an image file. After 5.2b. | | | |
-| 6.5 SD card as a PC folder. After 6.4. | | | |
+| 6.4 SD card as an image file: the disk driver, sectors only. After 5.2b. Plan: `.claude/plans/emulator-card.md`. | ✅ | M | Opus |
+| 6.5 SD card as a PC folder. After 6.4 and the file system module (section 7, not designed yet), whose FAT code it replaces. | | | |
 | 6.6 The other devices: sound, network, Bluetooth, RTC, NVRAM. After 5.2c. | | | |
-| 6.7 `/dev/emulator`: faults for tests (card out and in, power cut). After 6.4. | | | |
+| 6.7 `/dev/emulator`: faults for tests (card out and in, power cut, which also loses what wasn't flushed to the card). After 6.4. | | | |
 | 6.8 Board speed mode: screen copies and SD card at the board's measured speeds. After the window manager (section 12). | | | |
 | 6.9 Rules for two developments at once, with a lock only for the board: working agreement and skills. After 6.3b. | | | Opus |
 
