@@ -1,5 +1,5 @@
 #!/bin/bash
-# The emulator as a program: start, stop, its folder, two at once, options, restart.
+# The emulator as a program: start, stop, its folder, two at once, options, the SD card, restart.
 # Always in temporary folders. BUILD is the folder with the compiled emulator.
 emulator=$BUILD/emulator
 tmp=$(mktemp -d)
@@ -11,9 +11,10 @@ fail() {
     failed=1
 }
 
-# start NAME: runs one in the folder $tmp/NAME, sets pid, and waits until the kernel has started.
+# start NAME OPTION...: runs one in the folder $tmp/NAME, sets pid, and waits until the kernel has
+# started.
 start() {
-    "$emulator" --dir "$tmp/$1" >"$tmp/$1.log" 2>&1 &
+    "$emulator" --dir "$tmp/$1" "${@:2}" >"$tmp/$1.log" 2>&1 &
     pid=$!
     for _ in $(seq 100); do
         grep -q 'kernel: started$' "$tmp/$1.log" && return
@@ -74,6 +75,40 @@ refuse 2 'Usage:' --unknown
 refuse 2 'Usage:' --dir
 refuse 2 'unexpected argument: extra' extra
 refuse 0 'Usage:' --help
+
+# The SD card. A refused one is tried in a folder of its own, since the first emulator is running.
+card=$tmp/card.img
+truncate -s 1M "$card"
+truncate -s 1000 "$tmp/odd.img"
+: >"$tmp/empty.img"
+
+start no-card
+grep -q 'sd: added' "$tmp/no-card.log" && fail "a card without --card"
+grep -q 'ERROR' "$tmp/no-card.log" && fail "an error without --card"
+stop $pid no-card INT
+
+start missing --card "$tmp/none.img"
+grep -qF "sd: ERROR: $tmp/none.img doesn't exist: the slot is empty" "$tmp/missing.log" ||
+    fail "no line about the missing card"
+stop $pid missing INT
+
+start card --card "$card"
+first=$pid
+grep -q 'drivers: sd: added PC card card.img$' "$tmp/card.log" || fail "the card wasn't added"
+refuse 1 "cannot use $card as the SD card: already in use by another emulator" \
+    --dir "$tmp/second" --card "$card"
+kill -0 $first || fail "the first one ended when its card was refused to a second"
+kill -9 $first
+wait $first 2>/dev/null
+start card --card "$card"
+grep -q 'drivers: sd: added PC card card.img$' "$tmp/card.log" || fail "no card after kill -9"
+stop $pid card INT
+
+refuse 1 "cannot use $tmp as the SD card: Is a directory" --dir "$tmp/second" --card "$tmp"
+refuse 1 "empty.img as the SD card: the file is empty" --dir "$tmp/second" --card "$tmp/empty.img"
+refuse 1 "odd.img as the SD card: its size is not a multiple of 512 bytes" \
+    --dir "$tmp/second" --card "$tmp/odd.img"
+refuse 2 'Usage:' --card
 
 output=$(timeout 10 "$BUILD/test/pc/restart" --dir "$tmp/restart" 2>&1)
 status=$?

@@ -13,15 +13,17 @@
 static void print_usage(FILE *file)
 {
     fprintf(file,
-            "Usage: emulator [--dir PATH] [--window]\n"
+            "Usage: emulator [--dir PATH] [--card FILE] [--window]\n"
             "Runs Two of Hearts on this PC. Ctrl-C stops it.\n"
-            "  --dir PATH  the emulator's folder (~/.two-of-hearts)\n"
-            "  --window    opens a window, with keyboard and mouse\n"
-            "  --help      shows this text\n");
+            "  --dir PATH   the emulator's folder (~/.two-of-hearts)\n"
+            "  --card FILE  the SD card, an image file (none)\n"
+            "  --window     opens a window, with keyboard and mouse\n"
+            "  --help       shows this text\n");
 }
 
 typedef struct {
     const char *folder; /* NULL for the default one */
+    const char *card;   /* the image file, or NULL for an empty slot */
     bool window;
 } Options;
 
@@ -29,6 +31,7 @@ static Options read_options(int argc, char **argv)
 {
     static const struct option options[] = {
         { "dir", required_argument, NULL, 'd' },
+        { "card", required_argument, NULL, 'c' },
         { "window", no_argument, NULL, 'w' },
         { "help", no_argument, NULL, 'h' },
         { NULL, 0, NULL, 0 },
@@ -40,6 +43,9 @@ static Options read_options(int argc, char **argv)
         switch (option) {
         case 'd':
             chosen.folder = optarg;
+            break;
+        case 'c':
+            chosen.card = optarg;
             break;
         case 'w':
             chosen.window = true;
@@ -100,6 +106,7 @@ int main(int argc, char **argv)
     screen_init();
     input_init();
     log_info("platform", "PC, %d MB, folder %s", MEMORY_MB, folder_path());
+    disk_init(chosen.card);
 
     if (!thread_create("kernel", run_kernel, NULL, 0, PRIORITY_NORMAL))
         kernel_crash("cannot create the kernel's thread");

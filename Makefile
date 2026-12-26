@@ -25,7 +25,7 @@ object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 KERNEL   := $(call object,$(filter-out $(NOT_BUILT),$(wildcard kernel/*.c platform/pc/*.c)))
 TESTS    := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
               $(filter-out test/kernel/log.c,$(wildcard test/kernel/*.c)) \
-              test/pc/screen.c test/pc/input.c)
+              test/pc/screen.c test/pc/input.c test/pc/disk.c)
 # Run by the scripts in test/pc, each with its own checks.
 SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
               test/pc/crash.c test/pc/restart.c test/pc/picture.c \
@@ -51,9 +51,11 @@ $(BUILD)/version.h $(NANO)/version.h: FORCE
 	@mkdir -p $(@D)
 	@echo '#define VERSION "$(VERSION)"' | cmp -s - $@ || echo '#define VERSION "$(VERSION)"' > $@
 
-# make run DIR=<path> uses another folder than ~/.two-of-hearts; WINDOW=1 opens the window.
+# make run DIR=<path> uses another folder than ~/.two-of-hearts; WINDOW=1 opens the window;
+# CARD=<file> is the SD card.
 run: all
-	@$(BUILD)/emulator $(if $(DIR),--dir '$(DIR)') $(if $(WINDOW),--window)
+	@$(BUILD)/emulator $(if $(DIR),--dir '$(DIR)') $(if $(CARD),--card '$(CARD)') \
+	    $(if $(WINDOW),--window)
 
 # make screenshot, with the same DIR, saves what a running emulator shows.
 screenshot:

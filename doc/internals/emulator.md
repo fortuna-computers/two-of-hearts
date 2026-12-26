@@ -2,8 +2,8 @@
 
 The kernel running on a Linux PC as an ordinary program. It is the same `kernel/` as on
 the board, over the PC's version of the [platform interface](platform.md), in
-`platform/pc/`. So far it has a [screen](#screen), a keyboard and a mouse, but nothing that
-uses them, and no other devices or programs.
+`platform/pc/`. So far it has a [screen](#screen), a keyboard, a mouse and an
+[SD card](#sd-card), but nothing that uses them, and no other devices or programs.
 
 ## Starting and stopping
 
@@ -11,6 +11,7 @@ uses them, and no other devices or programs.
 make run               # builds and starts it
 make run DIR=/tmp/two  # with another folder
 make run WINDOW=1      # with a window
+make run CARD=card.img # with an SD card
 ```
 
 The [log](kernel-log.md) goes to the terminal:
@@ -24,6 +25,7 @@ The [log](kernel-log.md) goes to the terminal:
 0.000 drivers: keyboard: started (0 ms)
 0.000 drivers: mouse: added PC mouse
 0.000 drivers: mouse: started (0 ms)
+0.000 drivers: sd: started (0 ms)
 0.000 kernel: started
 ^C1.426 drivers: mouse: removed PC mouse
 1.426 drivers: keyboard: removed PC keyboard
@@ -41,11 +43,12 @@ A restart runs the same program again from zero, with the same options and proce
 The program is `build/pc/emulator`.
 
 - `--dir PATH`: the emulator's folder.
+- `--card FILE`: the image file that is the [SD card](#sd-card).
 - `--window`: opens the [window](#window).
 - `--help`: shows the options.
 
-A wrong option ends it with status 2; a folder it can't use, with status 1. So does
-a window that can't open.
+A wrong option ends it with status 2; a folder or a card it can't use, with
+status 1. So does a window that can't open.
 
 ## The folder
 
@@ -95,6 +98,33 @@ purpose.
   the size.
 - After a kernel crash the last picture stays, with the kernel's threads stopped, until
   the window is closed or Ctrl-C. The status is 134, as without the window.
+
+## SD card
+
+`make run CARD=card.img`, or `--card card.img`, puts in a card whose sectors are in that
+file, driven through `disk.h` as any other (see [Drivers](drivers.md#diskh)). Without it
+the slot is empty. Nothing reads the files on the card yet.
+
+The emulator doesn't create or format images. Linux does:
+
+```sh
+truncate -s 64M card.img
+/usr/sbin/mkfs.fat -F 32 card.img
+```
+
+- **Taking it out**: move or rename the file. A file that comes to that path is a card put
+  in. If it is another file, it is another card: the serial number is the file's inode, so
+  a copy is another card too.
+- **Read-only**: a file without write permission is a read-only card.
+- **Writing** changes the file at once, so `kill -9` loses nothing. A flush waits for the
+  PC's disk.
+- **Refused**, with status 1: anything but an ordinary file, an empty one, a size that isn't
+  a multiple of 512 bytes, or an image that another emulator is using. If it comes to the
+  slot later, the slot stays empty and the log says why.
+- If the file doesn't exist, the emulator starts with an empty slot and an error in the log.
+
+Never mount the image on the PC while the emulator uses it: both would write to it, and
+destroy the files on it.
 
 ## Screenshots
 

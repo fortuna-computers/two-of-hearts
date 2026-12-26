@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "devices/disk.h"
 #include "devices/keyboard.h"
 #include "devices/mouse.h"
 #include "devices/screen.h"
@@ -40,6 +41,7 @@ void threads_freeze(void);
 extern ScreenDriver screen_driver;
 extern KeyboardDriver keyboard_driver;
 extern MouseDriver mouse_driver;
+extern DiskDriver disk_driver; /* "sd" in the log */
 
 /* Before anything else of the screen. */
 void screen_init(void);
@@ -74,6 +76,10 @@ void input_release_all(void);
 
 /* The keyboard's lights that are on. */
 unsigned input_lights(void);
+
+/* The file that is the SD card, or NULL for an empty slot. Before drivers_start. Ends the
+ * program with a message if it can't be a card; a missing file is only an empty slot. */
+void disk_init(const char *path);
 
 /* ---- The window (window.c, or window-none.c without SDL3) ---- */
 
