@@ -443,7 +443,6 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Bein
 - **Power cuts**: a mark on the card and a message, no check at start; a repair program (DECISIONS "After a power cut the kernel says the card may need a repair, and doesn't check it").
 - **FAT**: FatFs (DECISIONS "The FAT code is FatFs, our own copy").
 - **Formats**: FAT and exFAT (DECISIONS "Cards in FAT and in exFAT"), in the card's first partition that has one of them (DECISIONS "Only the first partition of a card that we can read").
-
 - **What it can do** (DECISIONS "What fs can do"), and `ramdisk`, the FAT code and the PC folder too:
   - Files: open, close, read or write at a position, write at the end, change the size, save to the card now.
   - Names: create a file, folder or link; remove; rename or move within the card; list a folder; see the details (type, size, date, executable, where a link points); change the date or the executable mark.
@@ -451,12 +450,11 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Bein
 - **What fs does above the FAT code and the PC folder**, once for both: saving after a second, exact dates, refused characters, removing an open file, two programs with one file, trying again after a driver restart.
 - **Capitals** are ignored by each. On Linux the PC folder has to search for the name; if it holds both `A.txt` and `a.txt`, only one can be reached, and the log says so (Claude's proposal, not agreed yet).
 
-Open: `/dev/sd` while `/sd` is in use ("Devices" below); how a card is formatted and repaired; small choices for the end (GPT, whether `/rom` belongs to fs, limits, errors when the card is full or pulled out during a write, how a removed open file is hidden).
-
+Open: how a card is mounted and unmounted by hand; how a card is formatted and repaired; small choices for the end (GPT, whether `/rom` belongs to fs, limits, errors when the card is full or pulled out during a write, how a removed open file is hidden).
 
 ### Devices
 
-Open: the card's sectors as a block, `/dev/sd` (Andre's idea, 2026-12-24), below the files in `/sd`. To define: what happens when a program writes to it while `/sd` is in use.
+The card's sectors are a block, `/dev/sd`, below the files in `/sd` (Andre's idea, 2026-12-24), written only while `/sd` isn't mounted (DECISIONS "The raw card can be written only while its files are not mounted").
 
 All decided, except what is marked "to define" or "to test":
 - `/dev/keyboard`: key events as short text (DECISIONS). To define: the list of two-letter codes (F10 to F12 need one that fits), and repeats while a key is held.
