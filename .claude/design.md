@@ -401,7 +401,7 @@ A kernel crash stops the computer and shows the reason on the screen and in the 
 
 ### Kshell
 
-A small shell beside the kernel, built on the driver interfaces; started by BOOT, through the PC link, or by a crash; shown on the display and the Type-C cable at once; the programs pause while it is open (DECISIONS). BOOT can't open it while Ethernet runs (GPIO 35); the PC link can.
+A small shell beside the kernel, built on the driver interfaces; started by BOOT, through the PC link, or by a crash; shown on the display and the Type-C cable at once; the programs pause while it is open (DECISIONS). Design finished 2026-12-26 (Andre). BOOT can't open it while Ethernet runs (GPIO 35); the PC link can.
 
 What it is for (Andre, 2026-12-26):
 1. To look into the kernel and the hardware.
@@ -471,14 +471,14 @@ Small choices:
 - Kshell checks each address of a list and stops at a limit, so that a list damaged by a crash can't trap it. `ram` and `wram` check every address too.
 - `check`: "recent" errors are from the last 10 minutes, and waiting "too long" for a lock is over 5 seconds.
 - `read` on a stream prints what is already in it and returns at once (DECISIONS "Kshell doesn't show a stream live"). It takes the messages, so the program won't get them.
-- `read` refuses what isn't text, unless forced (DECISIONS "`read` is for text, `hexdump` for bytes"). Claude's proposals, not agreed yet: `read -f PATH` forces it, and `hexdump PATH START` begins at a position, for big things such as the card.
+- `read` refuses what isn't text, unless forced (DECISIONS "`read` is for text, `hexdump` for bytes"). `read -f PATH` forces it. `hexdump PATH START` begins at a position, for big things such as the card.
 - `write` adds to the end of a file, and creates it if it doesn't exist.
 - `cp` and `mv` ask before replacing something; `rm` refuses a folder that isn't empty; `unset` of a key that doesn't exist or is read-only says so and changes nothing.
 - A command that can't work after a crash says so.
 - Typing: history with the arrows; Tab completes commands, paths, modules and values.
 - Output larger than the screen, from any command, opens in a mode like `less`, to move up and down in it (DECISIONS "Long output of any kshell command opens in the `less` mode"). There, `/` followed by some text searches for it (Andre, 2026-12-26).
 
-How it reaches things (Claude's proposal, shown to Andre):
+How it reaches things (DECISIONS "How kshell reaches things"):
 
 | | Kernel alive | Kernel crashed |
 |---|---|---|
@@ -490,7 +490,7 @@ How it reaches things (Claude's proposal, shown to Andre):
 | SD card | through the kernel | not available (DECISIONS "After a crash, kshell doesn't read the card") |
 
 - If a call runs out of time (the kernel is stuck but didn't crash), kshell offers to switch to the crashed way.
-- **Display**: kshell draws on the system's framebuffer, whatever is on it. Opened normally, it changes to the GUI's mode if needed; on closing, the kernel changes back and has everything redrawn. After a crash it just takes the framebuffer (DECISIONS "One framebuffer, shared with kshell"). It has its own font and palette, so it depends on nothing else (Claude's proposal). Its text drawing also serves the crash message and the start of the system.
+- **Display**: kshell draws on the system's framebuffer, whatever is on it. Opened normally, it changes to the GUI's mode if needed; on closing, the kernel changes back and has everything redrawn. After a crash it just takes the framebuffer (DECISIONS "One framebuffer, shared with kshell"). It has its own font and palette, so it depends on nothing else. Its text drawing also serves the crash message and the start of the system.
 - To test: that the display survives a kernel crash. The palette is looked up by the CPU in the video's interrupt, so that interrupt has to keep running, or the video be started again.
 
 ### Log
