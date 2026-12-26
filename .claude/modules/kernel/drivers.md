@@ -61,3 +61,9 @@ What all drivers share, and the interface of each device type. What it does: `do
   - Sound has the Nano's format, and plays only with the window, always at the same pace. `--sound-file` writes it to a WAV file. Why: Claude and the tests can check it without hearing it. A PC without sound is a log line.
   - Invented Wi-Fi networks, one for each result of joining. Invented Bluetooth keyboard, mouse and a peer that refuses; the keyboard "types" the number by itself. Paired, they are a second keyboard and mouse that only tests move. The window's own aren't Bluetooth (replaces "count as connected" of "The emulator's defaults").
   - Faults are C functions in `pc.h`, for the tests now and `/dev/emulator` later (6.7).
+- **2026-12-25, The emulator's clock, NVRAM and sound as built (6.6a, 6.6b).**
+  - A time set so far ahead that it runs past the largest number stays at that number.
+  - The NVRAM's folder, if deleted by hand, is made again by a restart of the driver; until then saving answers `ERROR_NO_ANSWER`, which causes that restart. An empty file counts as no value, but `nvram_remove` deletes it and answers `OK`.
+  - When the PC was too busy to end the pieces in time and none is waiting, the module gets one slot (5 ms) to deliver, without a gap event, and that slot isn't in the WAV file. Why: the module had no chance, and the file then has exactly the pieces and the gaps announced.
+  - The first piece begins inside `sound_play`, not in the driver's thread. Why: a volume set right after it must not change it.
+  - The window closes without `SDL_Quit`. Why: the drivers may still be playing.
