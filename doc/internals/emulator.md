@@ -216,7 +216,8 @@ what it can ask.
 
 - A program that crashes ends alone, and the emulator goes on. `addr2line` gives the function
   and the line; without it there is only the position in the file, such as `position 0x284`.
-- Nothing stops a program from writing to the kernel's memory.
+- Nothing stops a program from writing to the kernel's memory, except in
+  [`make test-memory`](#memory-checks).
 - An integer division by zero gives 0 on ARM, without a crash, and is a crash on Intel.
 - The stack is at least 256 KB, so a program that needs more than it asked for may only fail on
   the board.
@@ -274,6 +275,7 @@ gdb -ex run build/pc/emulator
 ```sh
 make test          # all of them
 make test-threads  # under ThreadSanitizer, without the crashes
+make test-memory   # with memory checks in the programs, without the kernel's crashes
 ```
 
 - `test/platform/`, `test/kernel/`: only common code; they also run on the [board](nano.md#tests).
@@ -284,3 +286,27 @@ They run all at once, each with an empty home folder, so they never touch
 `~/.two-of-hearts`. The window's tests use an SDL display that nobody sees, and speakers that
 nobody hears. A test passes if it prints `RESULT: ok` and ends with status 0 within
 30 seconds.
+
+### Memory checks
+
+`make test-memory` compiles the programs so that they check each access to memory before
+making it. One that touches memory that isn't its own ends as a crash, even if Linux would
+let it:
+
+```
+crashed: write to 0x5581f20510: not the program's memory, in fill, draw.c:12
+```
+
+Its own are its variables, its constants (only to read) and its stack, as in
+[`code_owns_memory`](platform.md#code_owns_memory). The kernel is compiled as always.
+
+- It finds a program that touches the kernel's memory or another program's, writes to a
+  constant, or goes past the end of all its variables.
+- It doesn't find one that goes past the end of an array but stays inside its own memory.
+- Memory accesses are about 15 times slower.
+
+To run one program with the checks:
+
+```sh
+make run PROGRAM=hello BUILD=build/pc-memory MEMORY_CHECKS=1
+```

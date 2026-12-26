@@ -2,6 +2,7 @@
 #include <dlfcn.h>
 #include <elf.h>
 #include <errno.h>
+#include <execinfo.h>
 #include <fcntl.h>
 #include <link.h>
 #include <poll.h>
@@ -24,6 +25,7 @@ struct Code {
     int file; /* open until the end: if its number were reused, two copies would share variables */
     int (*entry)(Gate *);
     size_t memory; /* counted towards the limit */
+    uintptr_t page; /* Linux's size of a page */
     uintptr_t base; /* add it to the file's addresses */
     size_t count;
     ElfW(Phdr) segments[];
@@ -170,6 +172,7 @@ CodeStatus code_load(const char *name, const void *file, size_t size, Code **out
     if (!code)
         return CODE_NO_MEMORY;
     code->file = -1;
+    code->page = (uintptr_t)sysconf(_SC_PAGESIZE);
     code->count = header.e_phnum;
     memcpy(code->segments, (const char *)file + header.e_phoff, segments_size);
 
@@ -210,7 +213,7 @@ static bool inside(uintptr_t p, size_t size, uintptr_t start, uintptr_t end)
 /* The loader makes some variables read-only once it has filled them in, in whole pages. */
 static bool touches_read_only(const Code *code, uintptr_t p, size_t size)
 {
-    uintptr_t page = (uintptr_t)sysconf(_SC_PAGESIZE);
+    uintptr_t page = code->page;
 
     for (size_t i = 0; i < code->count; i++) {
         const ElfW(Phdr) *s = &code->segments[i];
@@ -223,6 +226,7 @@ static bool touches_read_only(const Code *code, uintptr_t p, size_t size)
     return false;
 }
 
+/* Also called by checks.c, under its rules. */
 bool code_owns_memory(const void *pointer, size_t size, bool write)
 {
     const Thread *t = thread_self();
@@ -311,20 +315,24 @@ static bool ask_addr2line(const Code *code, uintptr_t offset, char *answer, size
     return complete;
 }
 
-static void describe_place(const Code *code, uintptr_t instruction, char *where, size_t size)
+static bool in_code(const Code *code, uintptr_t instruction)
 {
-    char answer[256], function[64], line[64];
-    bool in_code = false;
-
     for (size_t i = 0; i < code->count; i++) {
         const ElfW(Phdr) *s = &code->segments[i];
         uintptr_t start = code->base + s->p_vaddr;
 
         if (s->p_type == PT_LOAD && (s->p_flags & PF_X) &&
             inside(instruction, 1, start, start + s->p_memsz))
-            in_code = true;
+            return true;
     }
-    if (!in_code)
+    return false;
+}
+
+static void describe_place(const Code *code, uintptr_t instruction, char *where, size_t size)
+{
+    char answer[256], function[64], line[64];
+
+    if (!in_code(code, instruction))
         snprintf(where, size, "code outside the program");
     else if (ask_addr2line(code, instruction - code->base, answer, sizeof answer) &&
              sscanf(answer, "%63s %63s", function, line) == 2 && function[0] != '?')
@@ -339,6 +347,11 @@ static void describe_fault(const Fault *fault, char *what, size_t size)
         [ACCESS_UNKNOWN] = "access to", [ACCESS_READ] = "read from", [ACCESS_WRITE] = "write to"
     };
 
+    if (fault->refused) {
+        snprintf(what, size, "%s 0x%lx: not the program's memory", accesses[fault->access],
+                 (unsigned long)fault->address);
+        return;
+    }
     switch (fault->signal) {
     case SIGFPE:
         snprintf(what, size, "arithmetic error");
@@ -401,14 +414,35 @@ void code_init(void)
     sigaction(STOP_SIGNAL, &action, NULL);
 }
 
+/* The program's stack ran out in a function of ours that it had called: finds that call. */
+static void find_call(const Code *code, Fault *fault)
+{
+    void *callers[16];
+    int count = backtrace(callers, 16);
+
+    for (int i = 0; i < count; i++)
+        if (in_code(code, (uintptr_t)callers[i] - 1)) {
+            fault->instruction = (uintptr_t)callers[i] - 1;
+            return;
+        }
+}
+
 void code_fault(const Fault *fault)
 {
     Thread *t = thread_self();
 
     if (!t || !atomic_load(&t->program.in_program))
         return;
-    t->program.fault = *fault;
-    leave(&t->program, WAY_CRASHED);
+
+    ProgramState *p = &t->program;
+    atomic_store(&p->in_program, false); /* no stop may interrupt backtrace */
+    if (!p->fault.refused) {
+        p->fault = *fault;
+        if (fault->address < p->stack_start && p->stack_start - fault->address <= p->code->page &&
+            !in_code(p->code, fault->instruction))
+            find_call(p->code, &p->fault);
+    }
+    leave(p, WAY_CRASHED);
 }
 
 /* The part of this thread's stack below its caller, code_run. */
@@ -452,6 +486,7 @@ void code_run(Code *code, GateHandler *handler, void *context, CodeEnd *end)
     p->code = code;
     p->handler = handler;
     p->context = context;
+    p->fault = (Fault){ 0 };
     find_stack(p, (uintptr_t)__builtin_frame_address(0));
 
     /* The way out must be set before in_program is true, or a stop would jump nowhere. */

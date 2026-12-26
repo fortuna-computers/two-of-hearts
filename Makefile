@@ -3,6 +3,7 @@
 
 SHELL  := /bin/bash
 BUILD  := build/pc
+comma  := ,
 NANO   := build/nano
 CFLAGS := -std=c17 -Wall -Wextra -Werror -g -Og -fno-omit-frame-pointer -pthread \
           -Ikernel -Iplatform/pc -Itest -I$(BUILD) $(SANITIZE)
@@ -28,8 +29,16 @@ $(addprefix $(BUILD)/,platform/pc/window.o platform/pc/speaker.o test/pc/window.
 PROGRAM_CFLAGS  := -std=c17 -Wall -Wextra -Werror -g -Og -fno-omit-frame-pointer -fPIC \
                    -fvisibility=hidden -ffreestanding -Ikernel
 PROGRAM_LDFLAGS := -nostdlib -shared -Wl,-Bsymbolic -Wl,-z,now -Wl,--no-undefined
+ifneq ($(MEMORY_CHECKS),)
+# Before each access, a call to platform/pc/checks.c. The program finds it only when loaded.
+PROGRAM_CFLAGS  += -fsanitize=kernel-address --param asan-instrumentation-with-call-threshold=0 \
+                   --param asan-stack=0 --param asan-globals=0
+PROGRAM_LDFLAGS := $(filter-out -Wl$(comma)--no-undefined,$(PROGRAM_LDFLAGS))
+endif
 PROGRAM_START   := $(BUILD)/test/programs/start.o
-PROGRAMS := $(patsubst %.c,$(BUILD)/%.prog,$(filter-out %/start.c,$(wildcard test/programs/*.c)))
+# checked.c can only be linked, and only makes sense, with MEMORY_CHECKS.
+PROGRAMS := $(patsubst %.c,$(BUILD)/%.prog,$(filter-out %/start.c \
+              $(if $(MEMORY_CHECKS),,%/checked.c),$(wildcard test/programs/*.c)))
 
 $(BUILD)/test/programs/%.o: CFLAGS = $(PROGRAM_CFLAGS)
 # Or GCC would turn memcpy into a call to memcpy.
@@ -44,6 +53,8 @@ TESTS    := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
               test/pc/sound.c test/pc/code.c)
 # Not under ThreadSanitizer, which delays signals: a stuck program would never end.
 STUCK    := $(BUILD)/test/pc/stuck
+# Only with MEMORY_CHECKS.
+CHECKED  := $(BUILD)/test/pc/checks
 # Run by the scripts in test/pc, each with its own checks.
 SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
               test/pc/crash.c test/pc/restart.c test/pc/picture.c \
@@ -54,8 +65,8 @@ TEST_OBJECTS := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL)) $(addprefix $(BUI
 # Changes only when the version does, so that main.c isn't compiled every time.
 VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
 
-.PHONY: all run screenshot test test-threads run-thread-tests clean FORCE \
-        nano nano-tests nano-flash nano-log nano-test
+.PHONY: all run screenshot test test-threads run-thread-tests test-memory run-memory-tests \
+        clean FORCE nano nano-tests nano-flash nano-log nano-test
 .SECONDARY:
 
 all: $(BUILD)/emulator
@@ -82,7 +93,7 @@ screenshot:
 	@scripts/screenshot.sh $(if $(DIR),'$(DIR)')
 
 # Each test is a program with its own kernel_main.
-$(TESTS) $(STUCK) $(SCRIPTED): %: %.o $(TEST_OBJECTS)
+$(TESTS) $(STUCK) $(CHECKED) $(SCRIPTED): %: %.o $(TEST_OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
 
 $(BUILD)/%.o: %.c Makefile
@@ -106,6 +117,14 @@ test-threads:
 
 run-thread-tests: all $(TESTS) $(SCRIPTED) $(PROGRAMS)
 	@$(TEST_ENVIRONMENT) test/run.sh $(TESTS) $(SCRIPTS)
+
+# The same with programs that check each access to memory: one that isn't to their own is a crash.
+# Without the kernel's crashes, where nothing changes.
+test-memory:
+	@$(MAKE) --no-print-directory BUILD=build/pc-memory MEMORY_CHECKS=1 run-memory-tests
+
+run-memory-tests: all $(TESTS) $(STUCK) $(CHECKED) $(SCRIPTED) $(PROGRAMS)
+	@$(TEST_ENVIRONMENT) test/run.sh $(TESTS) $(STUCK) $(CHECKED) $(SCRIPTS) test/pc/calls.sh
 
 # ---- The board. Only these need ESP-IDF ----
 

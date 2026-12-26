@@ -13,6 +13,7 @@ The list of running programs and the numbered kernel calls: the base on which th
 | `platform/pc/start-program.c` | The emulator's `--program`: reads the file, starts it, logs its end |
 | `test/programs/program.h` | The calls as functions, for the test programs, until the SDK |
 | `test/programs/hello.c` | The example of `make run PROGRAM=hello` |
+| `platform/pc/code.c`, `code_owns_memory` | Whose memory it is. A call that gives a program more memory must tell it, or `make test-memory` refuses that memory |
 | `test/kernel/programs.c` | The list and the calls; only common code, but not for the board yet (`skip`) |
 | `test/pc/stuck.c` | Stuck programs, also through the list |
 | `test/pc/calls.sh` | `calls.h` and `doc/internals/calls.md` must agree |

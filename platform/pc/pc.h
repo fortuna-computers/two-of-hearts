@@ -46,12 +46,13 @@ bool folder_sync(const char *path);
 bool memory_reserve(size_t size);
 void memory_release(size_t size);
 
-/* A fault of the processor. */
+/* A fault of the processor, or an access that checks.c refused. */
 typedef struct {
     int signal;
     uintptr_t address;     /* what it was reading or writing */
     uintptr_t instruction; /* where it was, 0 if unknown */
     enum { ACCESS_UNKNOWN, ACCESS_READ, ACCESS_WRITE } access;
+    bool refused; /* by checks.c: the processor would have allowed it */
 } Fault;
 
 /* Turns the processor's faults into the end of the program that made them (code.c), or into

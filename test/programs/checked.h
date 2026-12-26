@@ -1,0 +1,17 @@
+/* Between the program checked.c and its test, test/pc/checks.c. */
+#ifndef CHECKED_H
+#define CHECKED_H
+
+/* The program's calls. */
+enum { CHECKED_ASK_WHAT = 1, CHECKED_ASK_ADDRESS, CHECKED_ASK_STACK, CHECKED_SHOW };
+
+/* The answers to CHECKED_ASK_WHAT. */
+enum {
+    WRITE_OUTSIDE, READ_OUTSIDE,
+    WRITE_1, WRITE_2, WRITE_4, WRITE_8, WRITE_WHOLE,
+    READ_1, READ_2, READ_4, READ_8, READ_WHOLE,
+    WRITE_LAST_BYTE, WRITE_NEXT_BYTE, WRITE_ACROSS, WRITE_CONSTANT,
+    USE_OWN_MEMORY, WRITE_FOREVER, FILL_STACK, LEAVE_STACK, SHOW_VARIABLE
+};
+
+#endif

@@ -61,7 +61,7 @@ typedef enum { CODE_FINISHED, CODE_CRASHED, CODE_STOPPED } CodeEndReason;
 typedef struct {
     CodeEndReason reason;
     int result;      /* CODE_FINISHED: what the program returned */
-    char what[48];   /* CODE_CRASHED: "write to 0x8" */
+    char what[64];   /* CODE_CRASHED: "write to 0x8" */
     char where[128]; /* CODE_CRASHED: "crash, hello.c:5" */
 } CodeEnd;
 
