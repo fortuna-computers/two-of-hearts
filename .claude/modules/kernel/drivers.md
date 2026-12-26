@@ -42,7 +42,7 @@ What all drivers share, and the interface of each device type. What it does: `do
   - Moving or renaming the file takes the card out; a file back at that path puts one in. Why: it works as a real slot, and 6.7 can build on it.
   - A missing file at start is an empty slot with an error in the log. Rejected: refusing to start, because a restart with the card out must work. A file that can't be a card (not an ordinary file, empty, not a multiple of 512 bytes) is refused.
   - A second emulator with the same image is refused. Why: both writing would destroy the card.
-  - A file without write permission is a read-only card.
+  - A file without write permission is a read-only card. A call on a card already swapped is `ERROR_GONE` even if it is a write to a read-only one. Why: read-only is known only of the card that is in now.
   - Writes go to the file at once, and a flush waits for Linux's disk. So `kill -9` loses nothing; losing unflushed writes, as a real power cut may, is 6.7's.
   - The serial number is the file's inode, so a copy is another card.
   - No crash calls until the task that saves the log on a crash.
