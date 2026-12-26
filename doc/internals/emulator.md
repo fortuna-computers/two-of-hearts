@@ -3,9 +3,9 @@
 The kernel running on a Linux PC as an ordinary program. It is the same `kernel/` as on
 the board, over the PC's version of the [platform interface](platform.md), in
 `platform/pc/`. So far it has a [screen](#screen), a keyboard, a mouse, a
-[clock and NVRAM](#clock-and-nvram), [sound](#sound), an [SD card](#sd-card) and a
-[network](#network), but nothing that uses them, and no other devices. It can start one [program](#programs), given in the
-command line.
+[clock and NVRAM](#clock-and-nvram), [sound](#sound), an [SD card](#sd-card), a
+[network](#network) and [Wi-Fi](#wi-fi), but nothing that uses them, and no other devices. It
+can start one [program](#programs), given in the command line.
 
 ## Starting and stopping
 
@@ -39,8 +39,11 @@ The [log](kernel-log.md) goes to the terminal:
 0.000 drivers: sd: started (0 ms)
 0.000 drivers: network: added PC network
 0.000 drivers: network: started (0 ms)
+0.000 drivers: wifi: added PC Wi-Fi
+0.000 drivers: wifi: started (0 ms)
 0.000 kernel: started
-^C1.426 drivers: network: removed PC network
+^C1.426 drivers: wifi: removed PC Wi-Fi
+1.426 drivers: network: removed PC network
 1.426 drivers: sound: removed PC sound
 1.426 drivers: nvram: removed PC NVRAM
 1.426 drivers: rtc: removed PC clock
@@ -248,7 +251,7 @@ There are always two, `ethernet` and `wifi`, and both lead to the PC's connectio
   everything of a disconnected one.
 - A fixed address (`network_set_interface`) is only remembered and shown: nothing changes on
   the PC or in where the traffic goes. A restart of the driver forgets it.
-- Tests connect and disconnect them with
+- [Wi-Fi](#wi-fi) connects and disconnects `wifi`. Tests do it to either one with
   `network_set_connected(NETWORK_ETHERNET, false)`, declared in `platform/pc/pc.h`. A
   restart of the driver keeps this.
 
@@ -264,6 +267,30 @@ With neither connected there is no connection, and only `127.x.x.x` can be reach
   outside are thrown away.
 
 While one of the two is connected, losing the other changes nothing for the connections.
+
+## Wi-Fi
+
+Always there, driven through `wifi.h` as any other (see [Drivers](drivers.md#wifih)). The
+networks are invented, one for each result of joining:
+
+| Name | Signal | Joining |
+|---|---|---|
+| `Hearts` | -45 | password `twoofhearts` |
+| `Cafe` | -65 | no password; one that is given is ignored |
+| `Neighbor` | -85 | every password is wrong |
+
+Another password for `Hearts`, or none, is `ERROR_WIFI_WRONG_PASSWORD`, and any other name
+is `ERROR_WIFI_NOT_IN_RANGE`.
+
+- Joining takes half a second, and leaves the present network at once. Joining a network
+  connects the [interface](#interfaces-and-the-cable) `wifi`, just after `joined_event`;
+  leaving it, turning the radio off or losing it disconnects it.
+- A search finds one network each 100 ms, in the table's order, and all of them again every
+  second. Their signal varies by up to 3 dB.
+- The country must be two capital letters. Nothing depends on it.
+- A restart of the driver leaves the radio off, without a country.
+- Tests lose the joined network with `wifi_drop()`, declared in `platform/pc/pc.h`.
+- The log tells each network joined, left and dropped, never a password.
 
 ## Programs
 

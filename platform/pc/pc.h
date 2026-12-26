@@ -18,6 +18,7 @@
 #include "devices/rtc.h"
 #include "devices/screen.h"
 #include "devices/sound.h"
+#include "devices/wifi.h"
 #include "platform.h"
 
 /* As much as the Nano has, so that running out can be tested. */
@@ -115,6 +116,7 @@ extern NvramDriver nvram_driver;
 extern SoundDriver sound_driver;
 extern DiskDriver disk_driver; /* "sd" in the log */
 extern NetworkDriver network_driver;
+extern WifiDriver wifi_driver;
 
 /* Before anything else of the screen. */
 void screen_init(void);
@@ -187,6 +189,14 @@ void network_init(unsigned port_offset);
  * connected only 127.x.x.x can be reached (network-interfaces.c). */
 typedef enum { NETWORK_ETHERNET, NETWORK_WIFI, NETWORK_INTERFACES } NetworkInterfaceNumber;
 void network_set_connected(NetworkInterfaceNumber, bool connected);
+
+/* ---- The invented Wi-Fi (wifi.c) ---- */
+
+/* Before anything else of it. */
+void wifi_init(void);
+
+/* A fault: the joined network is lost. Harmless when none is joined. */
+void wifi_drop(void);
 
 /* ---- The window (window.c, or window-none.c without SDL3) ---- */
 

@@ -11,5 +11,6 @@ Driver *const platform_drivers[] = {
     &sound_driver.common,
     &disk_driver.common,
     &network_driver.common,
+    &wifi_driver.common,
     NULL,
 };

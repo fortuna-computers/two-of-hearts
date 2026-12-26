@@ -147,6 +147,7 @@ int main(int argc, char **argv)
     log_info("platform", "PC, %d MB, folder %s", MEMORY_MB, folder_path());
     disk_init(chosen.card);
     network_init(chosen.port_offset);
+    wifi_init();
     sound_init(chosen.sound_file);
     if (chosen.window)
         speaker_init();

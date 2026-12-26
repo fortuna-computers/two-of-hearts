@@ -16,6 +16,7 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `platform/pc/network.c`, `network-thread.c`, `network_internal.h` | The emulator's network: the calls for TCP, UDP and ping; the list of connections and the thread that sends their events |
 | `platform/pc/network-names.c`, `network-interfaces.c` | Its names, a thread for each search; its two interfaces and the cable |
 | `test/pc/network.c`, `network-names.c` | TCP and UDP; names, ping, interfaces and the cable |
+| `platform/pc/wifi.c`, `test/pc/wifi.c` | The emulator's invented Wi-Fi, which connects the network's `wifi` interface |
 | `platform/pc/rtc.c`, `nvram.c` | The emulator's clock and NVRAM, kept in its folder; `file_save` in `folder.c` writes their files |
 | `test/kernel/drivers.c` | Everything with fake drivers, in one start and one stop |
 | `test/kernel/drivers-empty.c`, `drivers-early-stop.c` | An empty list; stop before start |
