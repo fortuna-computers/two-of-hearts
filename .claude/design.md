@@ -438,9 +438,8 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `fs` | Files on the card, and mounting |
 | `ramdisk` | Files in `/tmp` |
 | `rom` | Read-only files in `/rom` |
-| `screen` | Choosing the video mode, the framebuffer, the palette |
 | `input` | `/dev/keyboard`, `/dev/mouse`: joins all keyboards and mice, turns raw events into text |
-| `windows` | On top of `screen` and `input`: each window (frame) is an offscreen buffer; combines them in their z-order and draws them, manages damage, and who gets the input events |
+| `windows` | `/dev/screen`: choosing the video mode, the framebuffer, the palette. On top of it and of `input`, the windows: each one (frame) is an offscreen buffer; combines them in their z-order and draws them, manages damage, and who gets the input events |
 | `sound` | `/dev/audio`: mixer, synthesizer, beep |
 | `network` | `/net`: connections, names, Wi-Fi |
 | `bluetooth` | `/dev/bluetooth`: searching and pairing |
