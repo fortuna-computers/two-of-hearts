@@ -64,7 +64,7 @@ Functions (37): `accept` `accept4` `aio_suspend` `clock_nanosleep` `cnd_timedwai
 
 What a program creates is in its `/proc` folder and disappears with it. POSIX queues, named semaphores, shared memory and named pipes stay, and any program finds them by name.
 
-Decided: `/tmp` holds resources of any type, not only files. The library builds everything here on it, including locks on part of a file (a shared table) and local sockets (pairs of streams).
+Decided: `/share` holds them (DECISIONS "`/tmp` has only files, in a module `ramdisk`; the rest goes to `/share`"). To define: ported software names a pipe or a local socket with any path, often in `/tmp`; Claude's proposal: the library creates it in `/share` and a link to it at the path asked for. The library builds everything here on it, including locks on part of a file (a shared table) and local sockets (pairs of streams).
 
 Functions (29): `lockf` `mkfifo` `mkfifoat` `mknod` `mknodat` `mq_close` `mq_getattr` `mq_notify` `mq_open` `mq_receive` `mq_send` `mq_setattr` `mq_timedreceive` `mq_timedsend` `mq_unlink` `msgctl` `msgget` `msgrcv` `msgsnd` `sem_close` `sem_open` `sem_unlink` `semctl` `semget` `semop` `shmat` `shmctl` `shmdt` `shmget`
 
@@ -134,7 +134,7 @@ Functions (17): `aligned_alloc` `calloc` `clock_getres` `clock_gettime` `dladdr`
 
 ## Only partly
 
-- **`mmap`, `mprotect`**: the common uses work, on blocks (Andre). Shared memory (`shm_open` and `mmap`) is a block in `/tmp`, mapped by each program; memory of one's own is a piece of memory; a file is a block too, read into memory once, shared by every program that maps it, and written back on `msync` or when it is unmapped. What doesn't work needs an MMU: choosing the address (`MAP_FIXED`), mapping a file bigger than the free memory, and protecting single pages (`mprotect`).
+- **`mmap`, `mprotect`**: the common uses work, on blocks (Andre). Shared memory (`shm_open` and `mmap`) is a block in `/share`, mapped by each program; memory of one's own is a piece of memory; a file is a block too, read into memory once, shared by every program that maps it, and written back on `msync` or when it is unmapped. What doesn't work needs an MMU: choosing the address (`MAP_FIXED`), mapping a file bigger than the free memory, and protecting single pages (`mprotect`).
 - **Permissions**: only "executable" and "read-only" are kept; the rest is accepted and forgotten (DECISIONS).
 - **Scheduling policies, priority ceilings, limits (`setrlimit`)**: simple priorities and a memory limit exist; the rest gives an error (DECISIONS).
 - **`pthread_atfork`** is accepted but never used, since `fork` doesn't exist. **`sigaltstack`** needs addition 3. **`sockatmark`**: urgent data is probably missing in the network library (not checked).
