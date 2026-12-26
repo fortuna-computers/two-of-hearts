@@ -32,7 +32,8 @@ static inline Error keyboard_set_lights(Device *d, unsigned lights)
 
 /* A key went down or up. `key` is its number in the USB standard (HID), which depends on its
  * position and not on what is printed on it: 4 is the key next to Caps Lock. Sent only when the
- * key really changes, never repeated while held. */
+ * key really changes, never repeated while held. Ignore the release of a key that you didn't see
+ * pressed: somebody else had the keyboard then. */
 static inline void keyboard_key_event(Device *d, uint16_t key, bool pressed)
 {
     DEVICE_EVENT(KeyboardEvents, d, key_event, (d, key, pressed));

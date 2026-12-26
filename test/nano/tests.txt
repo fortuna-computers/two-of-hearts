@@ -25,6 +25,7 @@ part-values         test/kernel/part-values.c           fresh
 part-values-crashed test/kernel/part-values-crashed.c   fresh
 part-actions        test/kernel/part-actions.c          fresh
 drivers             test/kernel/drivers.c               fresh
+borrow              test/kernel/borrow.c                fresh
 drivers-early-stop  test/kernel/drivers-early-stop.c    fresh
 drivers-empty       test/kernel/drivers-empty.c         fresh
 crash:write         test/nano/crash.c   expects=memory fault at 0x8 | thread test, | write_to_8 at | silent for 15 s

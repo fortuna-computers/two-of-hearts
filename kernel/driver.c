@@ -24,8 +24,11 @@ static atomic_bool stopping;                /* drivers_stop was called */
 /* What other threads ask of the thread "drivers". It is on the stack of the one that waits. */
 typedef struct Request Request;
 struct Request {
-    enum { REQUEST_START, REQUEST_STOP, REQUEST_RETRY, REQUEST_WAIT, REQUEST_RESTART } what;
-    Recovery recovery; /* for the last three */
+    enum { REQUEST_START, REQUEST_STOP, REQUEST_RETRY, REQUEST_WAIT, REQUEST_RESTART,
+           REQUEST_GIVE } what;
+    Recovery recovery; /* for retry, wait and restart */
+    DeviceType type;      /* for give */
+    DeviceEvents *events; /* for give */
     bool works;        /* the answer: that driver is working */
     bool done;
     Thread *thread;
@@ -273,10 +276,30 @@ static void restart_by_hand(Driver *d)
         fail_unfinished();
 }
 
+static void give(DeviceType type, DeviceEvents *events)
+{
+    lock(&parts_lock); /* device_add looks at it with the lock */
+    atomic_store(&registered_events[type], events);
+    unlock(&parts_lock);
+    for (int i = 0; drivers[i]; i++)
+        if (drivers[i]->type == type)
+            devices_give(drivers[i], events);
+}
+
+/* These are done even after drivers_stop was called. */
+static bool always_done(const Request *r)
+{
+    return r->what == REQUEST_STOP || r->what == REQUEST_GIVE;
+}
+
 static void handle(Request *r)
 {
     if (r->what == REQUEST_STOP) {
         stop_group(NULL, PART_STOPPED);
+        return;
+    }
+    if (r->what == REQUEST_GIVE) {
+        give(r->type, r->events);
         return;
     }
     if (atomic_load(&stopping))
@@ -293,6 +316,7 @@ static void handle(Request *r)
         break;
     case REQUEST_WAIT: /* the restart it waits for ended before this request's turn */
     case REQUEST_STOP:
+    case REQUEST_GIVE:
         break;
     }
 }
@@ -372,7 +396,7 @@ static void ask(Request *r)
 {
     lock(&parts_lock);
     Thread *thread = atomic_load(&drivers_thread);
-    if (!thread || (atomic_load(&stopping) && r->what != REQUEST_STOP)) {
+    if (!thread || (atomic_load(&stopping) && !always_done(r))) {
         unlock(&parts_lock);
         return;
     }
@@ -390,8 +414,7 @@ static void ask(Request *r)
     unlock(&parts_lock);
 }
 
-/* That thread would wait for itself. */
-static void check_other_thread(const char *call)
+void check_other_thread(const char *call)
 {
     Thread *self = thread_self();
 
@@ -459,6 +482,24 @@ bool drivers_started(void)
     return atomic_load(&drivers_thread) != NULL;
 }
 
+void drivers_wake(void)
+{
+    thread_wake(atomic_load(&drivers_thread));
+}
+
+void drivers_give(DeviceType type, DeviceEvents *events)
+{
+    Request r = { .what = REQUEST_GIVE, .type = type, .events = events };
+
+    lock(&parts_lock); /* so that drivers_start comes before or after */
+    bool started = drivers_started();
+    if (!started) /* there are no devices yet */
+        atomic_store(&registered_events[type], events);
+    unlock(&parts_lock);
+    if (started)
+        ask(&r);
+}
+
 /* May run in an interrupt: no lock. */
 void driver_ask_restart(Driver *driver)
 {
@@ -506,7 +547,7 @@ void driver_call_ended(Driver *driver)
     if (driver->state.calls == 0)
         kernel_crash("driver %s: a call ended that hadn't begun", driver->part.name);
     if (--driver->state.calls == 0 && !driver->state.open)
-        thread_wake(atomic_load(&drivers_thread)); /* it may be in wait_for_calls() */
+        drivers_wake(); /* it may be in wait_for_calls() */
 }
 
 Recovery recovery_begin(Driver *driver)

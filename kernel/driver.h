@@ -31,6 +31,7 @@ typedef enum {
 
 typedef struct Driver Driver;
 typedef struct Device Device;
+typedef struct DeviceEvents DeviceEvents;
 
 /* For the common part only (kernel/driver.c). */
 typedef struct {
@@ -62,16 +63,20 @@ struct Device {
     /* For the common part only: */
     unsigned users; /* the calls in progress, plus one until it is removed */
     bool gone;      /* accepts no more calls */
+    DeviceEvents *told; /* who was told that it is there, or NULL */
+    bool telling;       /* an added_event() or removed_event() of it may be running */
+    bool removed;       /* out of the driver's list */
+    bool awaited;       /* the thread "drivers" waits for a call or a telling to end */
     Device *next;
 };
 
 /* What a kernel module gives to hear about the devices of one type. */
-typedef struct {
+struct DeviceEvents {
     DeviceType type;
     void (*added_event)(Device *);
     /* restarting: its driver is being restarted, and will probably announce it again. */
     void (*removed_event)(Device *, bool restarting);
-} DeviceEvents;
+};
 
 /* ---- For the platform and the kernel's start ---- */
 
@@ -105,6 +110,14 @@ void driver_ask_restart(Driver *driver);
 /* Before drivers_start, and only one for each type. */
 void events_register(DeviceEvents *events);
 
+/* Gives all devices of borrower->type, now and later, to borrower instead of their module, which
+ * sees them go away "restarting". Works with no module too. Only one borrower for each type at a
+ * time. Never from added_event() or removed_event(). */
+void devices_borrow(DeviceEvents *borrower);
+
+/* Gives them back: the borrower sees them go away, and the module sees them added. */
+void devices_return(DeviceEvents *borrower);
+
 /* Goes through the list: NULL gives the first driver, and the last one gives NULL. */
 Driver *driver_next(Driver *previous);
 
@@ -135,13 +148,13 @@ Error driver_restart(Driver *driver);
 
 /* ---- For the headers of the device types ---- */
 
-/* Set by events_register. */
-extern DeviceEvents *registered_events[DEVICE_TYPES];
+/* Who hears of each type: its module, or who borrowed the devices. */
+extern _Atomic(DeviceEvents *) registered_events[DEVICE_TYPES];
 
-/* The module's functions for this device, or NULL. Also from interrupts. */
+/* The functions of who hears of this device, or NULL. Also from interrupts. */
 static inline DeviceEvents *device_events(const Device *d)
 {
-    return registered_events[d->driver->type];
+    return atomic_load(&registered_events[d->driver->type]);
 }
 
 /* Calls a function of the driver's struct: DEVICE_CALL(DiskDriver, d, flush, (d)). */
@@ -150,11 +163,13 @@ static inline DeviceEvents *device_events(const Device *d)
          ? ((const driver_type *)(d)->driver)->function arguments \
          : ERROR_NOT_SUPPORTED)
 
-/* Calls a function of the module's struct, if there is a module. */
+/* Calls a function of the module's struct, if there is a module. Looks for it only once, since a
+ * borrower may come or go at any moment. */
 #define DEVICE_EVENT(events_type, d, function, arguments)              \
     do {                                                               \
-        if (device_events(d))                                          \
-            ((const events_type *)device_events(d))->function arguments; \
+        const events_type *events_ = (const events_type *)device_events(d); \
+        if (events_)                                                   \
+            events_->function arguments;                               \
     } while (0)
 
 #endif

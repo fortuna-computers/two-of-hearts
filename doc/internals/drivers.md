@@ -8,6 +8,7 @@ they work, then each header.
 - [A key press, from the interrupt to the module](#a-key-press-from-the-interrupt-to-the-module)
 - [Calls](#calls)
 - [Restarts](#restarts)
+- [Borrowing](#borrowing)
 - [Errors](#errors)
 - [Writing a driver](#writing-a-driver)
 - [Headers](#headers)
@@ -64,7 +65,8 @@ interrupt: the USB hardware has data
   usb driver           reads it, sees that it came from the keyboard
   usb_keyboard driver  finds which key changed
     keyboard_key_event(d, 4, true)         inline, kernel/devices/keyboard.h
-      device_events(d)                     the struct the module registered
+      device_events(d)                     the struct the module registered,
+                                           or that of a borrower
         ->key_event(d, 4, true)            the module: queues it, wakes a thread
 interrupt ends
   the module's thread  turns key 4 into the letter "a"
@@ -111,7 +113,17 @@ still no answer           nothing below i2c: codec has failed
   it asks again within 60 seconds of the end of the last one, that one didn't help: it
   takes the next step, and fails when there is none.
 
-The [log](kernel-log.md) tells it, with the part `drivers`:
+An event may be running on another thread, or in an interrupt, when `removed_event` is
+called, and since [borrowing](#borrowing) one may also come for a device that somebody else
+had. So every module:
+
+- Ignores an event of a device that it wasn't given, or no longer has. It knows its devices
+  by its own list, not by `module_data`, which may still be somebody else's.
+- Ignores the release of a key or button that it didn't see pressed, and the end of a copy
+  that it didn't start.
+- Takes a lock in `removed_event` that covers what its events use.
+
+The [log](kernel-log.md) tells of a restart, with the part `drivers`:
 
 ```
 0.310 drivers: sd: added SanDisk SC32G
@@ -120,6 +132,34 @@ The [log](kernel-log.md) tells it, with the part `drivers`:
 8.127 drivers: sd: removed SanDisk SC32G
 8.139 drivers: ERROR: sd: failed: not answering
 ```
+
+## Borrowing
+
+Other kernel code can take all devices of a type from their module for a while, and give
+them back:
+
+```c fragment
+static KeyboardEvents borrower = {
+    .common = { DEVICE_KEYBOARD, added_event, removed_event },
+    .key_event = key_event,
+};
+
+devices_borrow(&borrower.common);    /* added_event for each keyboard */
+...
+devices_return(&borrower.common);    /* removed_event for each */
+```
+
+- The borrower follows the same rules as a module.
+- To the module it looks like a restart: `removed_event`, with `restarting` true, and
+  `added_event` when the devices come back. Meanwhile it has none, and its requests get
+  `ERROR_GONE`, for which `driver_retry` says false at once.
+- One device at a time changes hands: the old one hears that it is gone, its calls in
+  progress end, `module_data` becomes NULL, and the new one gets it.
+- A device that comes, goes or restarts meanwhile is told to the borrower only.
+- The driver isn't restarted. It keeps its settings, such as the mode or the lights, so each
+  side sets its own in `added_event`. A copy that was running may still end, and its event
+  goes to the new one.
+- It also works for a type that has no module, no driver or no device.
 
 ## Errors
 
@@ -200,7 +240,8 @@ For drivers: [`Driver`](#driver), [`device_add`](#device_add),
 [`device_remove`](#device_remove), [`driver_ask_restart`](#driver_ask_restart).
 
 For modules: [`Device`](#device), [`DeviceEvents`](#deviceevents),
-[`events_register`](#events_register), [`driver_next`](#driver_next),
+[`events_register`](#events_register), [`devices_borrow`](#devices_borrow),
+[`devices_return`](#devices_return), [`driver_next`](#driver_next),
 [`driver_begin`](#driver_begin),
 [`device_begin`](#device_begin), [`recovery_begin`](#recovery_begin),
 [`driver_retry`](#driver_retry), [`driver_restart`](#driver_restart),
@@ -261,12 +302,13 @@ What a module gives to hear about the devices of a type. Both functions are need
 
 - `added_event`: the device is there and accepts calls.
 - `removed_event`: it is gone; the pointer is invalid for the module once this returns,
-  except for calls in progress, until their `device_end`. `restarting` says that its
-  driver is being restarted and will probably announce it again.
+  except for calls in progress, until their `device_end`. `restarting` says that it will
+  probably be announced again: its driver is being restarted, or somebody
+  [borrows](#borrowing) it.
 
-Both run in the thread that announced the device: a driver's own, or "drivers". Neither
-may call `driver_retry`, `driver_restart` or `drivers_stop`, which would wait for that
-thread. A call in `added_event` that gets `ERROR_NO_ANSWER` is followed by
+Both run in a thread of the driver, or in "drivers". Neither may call `driver_retry`,
+`driver_restart`, `drivers_stop`, `devices_borrow` or `devices_return`, which would wait for
+that thread. A call in `added_event` that gets `ERROR_NO_ANSWER` is followed by
 [`driver_ask_restart`](#driver_ask_restart).
 
 If a restart fails after `removed_event` said `restarting`, no other event comes. The
@@ -321,7 +363,8 @@ void device_remove(Device *d);
 ```
 
 Says that the device is gone. It calls `removed_event` and doesn't wait for calls in
-progress, so a driver can use it inside a call. The pointer is then invalid for the
+progress, so a driver can use it inside a call. If the module is just being told of the
+device by another thread, that thread calls `removed_event` right after. The pointer is then invalid for the
 driver. From threads only.
 
 The devices left after a `stop` are removed by the common part.
@@ -343,6 +386,30 @@ void events_register(DeviceEvents *events);
 
 Registers a module for the type in `events->type`. The struct must stay. Only before
 `drivers_start` and once for each type; anything else is a kernel crash.
+
+### devices_borrow
+
+```c fragment
+void devices_borrow(DeviceEvents *borrower);
+```
+
+Gives all devices of the type in `borrower->type`, now and later, to `borrower` instead of
+their module ([Borrowing](#borrowing)). Returns when done: a restart in progress ends first.
+Before `drivers_start` it also works, and the devices then come to the borrower.
+
+A type that is already borrowed is a kernel crash, as is a call in the thread "drivers".
+
+### devices_return
+
+```c fragment
+void devices_return(DeviceEvents *borrower);
+```
+
+Gives them back to the module, and returns when done. An event of the borrower may still be
+running on another thread, so its struct must stay. Also works after `drivers_stop`.
+
+Returning what this one didn't borrow is a kernel crash, as is a call in the thread
+"drivers".
 
 ### driver_next
 
@@ -450,8 +517,8 @@ The error in words, such as "not answering", for the log.
 static inline DeviceEvents *device_events(const Device *d);
 ```
 
-The struct that the module of this device's type registered, or NULL. It takes no lock, so
-it also works in interrupts.
+The struct of who hears of this device's type: its module, or the borrower. NULL if there
+is none. It takes no lock, so it also works in interrupts, and the next call may give another.
 
 ### DEVICE_CALL
 
@@ -689,6 +756,9 @@ void keyboard_key_event(Device *d, uint16_t key, bool pressed);
 A key went down or up. `key` is its number in the USB standard (HID), which depends on its
 position and not on what is printed on it: 4 is the key next to Caps Lock. Sent only when
 the key really changes, never repeated while it is held. Possibly in an interrupt.
+
+The release of a key may come without its press, which somebody else got
+([Restarts](#restarts)): ignore it.
 
 ## mouse.h
 

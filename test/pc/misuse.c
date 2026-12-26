@@ -111,6 +111,55 @@ static void two_modules(void)
     events_register(&other);
 }
 
+static DeviceEvents borrower = { .type = DEVICE_DISK }, other_borrower = { .type = DEVICE_DISK };
+
+static void borrow_twice(void)
+{
+    devices_borrow(&borrower);
+    devices_borrow(&other_borrower);
+}
+
+static void return_of_another(void)
+{
+    devices_borrow(&borrower);
+    devices_return(&other_borrower);
+}
+
+static void return_of_nobody(void)
+{
+    devices_return(&borrower);
+}
+
+static void borrow_no_type(void)
+{
+    static DeviceEvents none = { .type = DEVICE_NONE };
+
+    devices_borrow(&none);
+}
+
+static void return_no_type(void)
+{
+    static DeviceEvents wrong = { .type = (DeviceType)99 };
+
+    devices_return(&wrong);
+}
+
+static Error borrow_in_start(void)
+{
+    devices_borrow(&borrower);
+    return OK;
+}
+
+static void borrow_in_drivers(void)
+{
+    static Driver borrowing = {
+        .part = { .name = "borrowing" }, .start = borrow_in_start, .stop = stop_nothing
+    };
+    static Driver *const list[] = { &borrowing, NULL };
+
+    drivers_start(list);
+}
+
 static void wrong_order(void)
 {
     static Driver above = { .part = { .name = "above" }, .uses = &driver };
@@ -431,6 +480,12 @@ static const struct {
     { "free-inside", free_inside },
     { "retry-in-drivers", retry_in_drivers },
     { "two-modules", two_modules },
+    { "borrow-twice", borrow_twice },
+    { "return-of-another", return_of_another },
+    { "return-of-nobody", return_of_nobody },
+    { "borrow-no-type", borrow_no_type },
+    { "return-no-type", return_no_type },
+    { "borrow-in-drivers", borrow_in_drivers },
     { "wrong-order", wrong_order },
     { "two-parts", two_parts },
     { "name-of-driver", name_of_driver },

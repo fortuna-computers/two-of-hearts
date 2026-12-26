@@ -8,7 +8,7 @@ What all drivers share, and the interface of each device type. What it does: `do
 |---|---|
 | `kernel/driver.h` | The interface: `Driver`, `Device`, `DeviceEvents`, and the calls for the platform, the drivers and the modules |
 | `kernel/driver.c` | The thread "drivers": starts, stops, restarts and their steps, and the requests of other threads |
-| `kernel/device.c` | Devices that come and go, and the calls to them; the modules' table |
+| `kernel/device.c` | Devices that come and go, and the calls to them; the modules' table, and who borrowed their devices |
 | `kernel/driver_internal.h` | Shared by those two only |
 | `kernel/error.h`, `error.c` | The errors and their texts |
 | `kernel/part.h`, `part.c` | The status and counts of each driver, and the lock of all this: [Parts](parts.md) |
@@ -23,6 +23,7 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `platform/pc/input.c`, `test/pc/input.c`, `input-events.h` | The emulator's keyboards and mice: the PC's and the Bluetooth ones |
 | `platform/pc/rtc.c`, `nvram.c` | The emulator's clock and NVRAM, kept in its folder; `file_save` in `folder.c` writes their files |
 | `test/kernel/drivers.c` | Everything with fake drivers, in one start and one stop, with what each case counts |
+| `test/kernel/borrow.c` | Borrowing devices, also while they come, go and restart |
 | `test/kernel/drivers-empty.c`, `drivers-early-stop.c` | An empty list; stop before start |
 | `test/kernel/devices.c`, `devices-network.c`, `devices-other.c`, `devices.h` | The device types' headers, with a fake driver and module for each |
 | `platform/pc/sound.c` | The emulator's sound: the pace, the volume and the WAV file |

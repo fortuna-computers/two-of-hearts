@@ -288,6 +288,73 @@ static void test_restart(void)
     WAIT_FOR(atomic_load(&drawn) == before + 1);
 }
 
+/* ---- Somebody who borrows the screen while the module is copying ---- */
+
+static atomic_int borrower_frames, borrower_drawn;
+static Device *_Atomic borrowed;
+static Framebuffer borrower_framebuffer;
+
+static void borrower_added_event(Device *d)
+{
+    CHECK(screen_set_mode(d, 960, 540, 256, 1, &borrower_framebuffer) == OK);
+    atomic_store(&borrowed, d);
+}
+
+static void borrower_removed_event(Device *d, bool restarting)
+{
+    CHECK(d == atomic_load(&borrowed) && restarting);
+    atomic_store(&borrowed, NULL);
+}
+
+static void borrower_frame_event(Device *d)
+{
+    if (d == atomic_load(&borrowed))
+        atomic_fetch_add(&borrower_frames, 1);
+}
+
+/* Also of the module's fill, which it didn't ask for. */
+static void borrower_drawn_event(Device *d)
+{
+    (void)d;
+    atomic_fetch_add(&borrower_drawn, 1);
+}
+
+static ScreenEvents borrower = {
+    .common = { DEVICE_SCREEN, borrower_added_event, borrower_removed_event },
+    .frame_event = borrower_frame_event,
+    .drawn_event = borrower_drawn_event,
+};
+
+static void test_borrow(void)
+{
+    static uint8_t from[800 * 540];
+    Rectangle r = { 0, 0, 800, 540 };
+    int drawn_before = atomic_load(&drawn);
+
+    memset(from, 3, sizeof from);
+    hold(); /* the module's frame event still runs, and its copy waits behind it */
+    CHECK(screen_copy(get(), from, 800, 0, &r) == OK);
+    devices_borrow(&borrower.common);
+    Device *d = atomic_load(&borrowed);
+    CHECK(d != NULL && get() == NULL);
+    CHECK(borrower_framebuffer.pixels[0] == 0); /* the copy went to the old picture */
+    let_go();
+    WAIT_FOR(atomic_load(&borrower_frames) > 1);
+    CHECK(atomic_load(&drawn) == drawn_before && atomic_load(&borrower_drawn) == 1);
+    CHECK(borrower_framebuffer.pixels[0] == 0);
+    CHECK(screen_fill(d, 0, &r, 3) == OK);
+    WAIT_FOR(atomic_load(&borrower_drawn) == 2);
+    CHECK(borrower_framebuffer.pixels[0] == 3);
+
+    /* The module sets its mode again and fills, as after a restart. */
+    devices_return(&borrower.common);
+    CHECK(get() == d && atomic_load(&borrowed) == NULL);
+    WAIT_FOR(atomic_load(&drawn) == drawn_before + 1);
+    int frames_before = atomic_load(&borrower_frames);
+    wait_for_frames(2);
+    CHECK(atomic_load(&borrower_frames) == frames_before);
+}
+
 /* Last: from then on the screen is the crash call's. */
 static void test_crash_call(void)
 {
@@ -324,6 +391,7 @@ void kernel_main(void)
     test_changes_at_a_frame();
     test_frame_rate();
     test_restart();
+    test_borrow();
     CHECK(screen_set_palette(get(), 5, 1, &(Color){ 0x55, 0, 0 }) == OK);
     wait_for_frames(2);
     drivers_stop();
