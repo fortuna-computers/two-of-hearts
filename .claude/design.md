@@ -427,6 +427,8 @@ The same table lists the actions of the driver or module (DECISIONS "Drivers and
 
 Each command on a resource takes a path, and opens and closes it by itself: `read /sd/notes.txt`, `write /proc/12/signals stop` (DECISIONS "Kshell's commands on resources open and close by themselves").
 
+A crude full-screen text editor, `edit`, serves files and databases; a database appears as JSON, and a save with an error in it is refused, says the line, and stays in the editor. `set /settings/sound volume 40` changes one key of a database (DECISIONS "Kshell has one text editor, and `set` for a single value").
+
 The programs are paused, but `run 2000` lets them go for 2000 milliseconds, and `run` until a key is pressed (DECISIONS "Kshell can let the programs run for a while"). To define: a program that draws straight to the screen, such as a full-screen game, would draw over kshell meanwhile.
 
 How it reaches things (Claude's proposal, shown to Andre):
