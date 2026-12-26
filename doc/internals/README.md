@@ -7,6 +7,6 @@ How Two of Hearts works inside, for whoever changes it.
 - [Nano](nano.md): the kernel on the board: building, flashing, tests
 - [Kernel log](kernel-log.md): the lines the kernel writes, and how to write one
 - [Drivers](drivers.md): how the kernel reaches the hardware, and every driver interface
-- [Parts](parts.md): every driver and module in one list, with its status, errors and values
+- [Parts](parts.md): every driver and module in one list, with its status, errors, values and actions
 - [Programs](kernel-programs.md): starting and stopping programs, and how they ended
 - [Kernel calls](calls.md): what programs ask of the kernel, by number

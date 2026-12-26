@@ -150,6 +150,9 @@ truncate -s 64M card.img
   slot later, the slot stays empty and the log says why.
 - If the file doesn't exist, the emulator starts with an empty slot and an error in the log.
 
+The driver `sd` has these [values](parts.md#values): `sectors` (0 without a card) and
+`read_only`.
+
 Never mount the image on the PC while the emulator uses it: both would write to it, and
 destroy the files on it.
 
@@ -201,6 +204,14 @@ when nothing plays. It is replaced at each start, also after a restart of the em
 `kill -9` it is still a good file, up to a second short. If the disk is full, or at 2 GB, an
 error in the log says so and the file ends there.
 
+The driver `sound` has these [values](parts.md#values):
+
+- `volume`, from 0 to 100, which can be changed. That lasts until the driver restarts, and
+  the module isn't told.
+- `playing`.
+- `gaps`: how many times a piece was missing since the driver started. More than 100 looks
+  wrong.
+
 ## Network
 
 Always there, driven through `network.h` as any other (see [Drivers](drivers.md#networkh)).
@@ -225,6 +236,9 @@ Names, TCP, UDP and ping go through the PC's own network. It has no IPv6.
   server in all of them. An emulator reaches another's low port only with the same offset,
   or by its real number.
 - At most 32 connections, servers and UDP ports at once.
+- The driver `network` has one [value](parts.md#values), the list `connections`: all of the
+  above and the pings, each with its `number`, `kind` (`tcp`, `server`, `udp`, `ping`),
+  `port` (this side's, as asked for; 0: chosen by Linux), `connecting` and `failed`.
 - After closing a connection, what was sent is still delivered, unless the other side sends
   more meanwhile: Linux then resets the connection.
 

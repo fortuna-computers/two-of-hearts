@@ -155,22 +155,36 @@ static void test_read_and_write(void)
     CHECK(stat(card, &s) == 0 && s.st_size == sizeof expected);
 }
 
+static bool values_are(uint64_t sectors, bool read_only)
+{
+    PartValue value;
+    ValueData data;
+
+    CHECK(part_value_find(&disk_driver.common.part, "sectors", &value));
+    CHECK(part_value_read(&value, &data) == OK);
+    if (data.unsigned_number != sectors)
+        return false;
+    CHECK(part_value_find(&disk_driver.common.part, "read_only", &value));
+    CHECK(part_value_read(&value, &data) == OK);
+    return data.boolean == read_only;
+}
+
 static void test_out_and_in(void)
 {
     DiskInfo before, after;
     uint8_t data[SECTOR];
 
-    CHECK(check_changes(0, 0));
+    CHECK(check_changes(0, 0) && values_are(SECTORS, false));
     CHECK(disk_describe(current, &before) == OK);
     CHECK(rename(card, away) == 0);
     CHECK(disk_read(current, 0, 1, data) == ERROR_NO_ANSWER);
     CHECK(disk_write(current, 0, 1, data) == ERROR_NO_ANSWER);
     CHECK(disk_flush(current) == ERROR_NO_ANSWER);
-    CHECK(check_changes(1, 0) && !was_restarting && !current);
+    CHECK(check_changes(1, 0) && !was_restarting && !current && values_are(0, false));
     CHECK(check_changes(0, 0));
     CHECK(driver_restart(&disk_driver.common) == OK && !current);
     CHECK(rename(away, card) == 0);
-    CHECK(check_changes(0, 1) && first_read == OK);
+    CHECK(check_changes(0, 1) && first_read == OK && values_are(SECTORS, false));
     CHECK(disk_describe(current, &after) == OK);
     CHECK(strcmp(before.serial_number, after.serial_number) == 0);
 }
@@ -239,7 +253,7 @@ static void test_read_only(void)
     create(other, SECTORS * SECTOR);
     CHECK(chmod(other, 0400) == 0 && rename(other, card) == 0);
     CHECK(check_changes(1, 1));
-    CHECK(disk_describe(current, &info) == OK && info.read_only);
+    CHECK(disk_describe(current, &info) == OK && info.read_only && values_are(SECTORS, true));
     CHECK(disk_write(current, 0, 1, data) == ERROR_NOT_SUPPORTED);
     CHECK(disk_write(current, SECTORS, 1, data) == ERROR_NOT_SUPPORTED);
     CHECK(disk_read(current, 0, 1, data) == OK && disk_flush(current) == OK);

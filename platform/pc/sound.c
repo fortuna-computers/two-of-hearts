@@ -24,6 +24,7 @@
 static Lock sound_lock;
 static bool playing;
 static unsigned volume;
+static unsigned gaps; /* since the driver started */
 static const int16_t *pieces[PIECES]; /* a ring; the oldest one is playing */
 static unsigned oldest, held;
 static Device *device;
@@ -160,6 +161,7 @@ static void begin_gap(Device *d)
     static const int16_t silence[PIECE_SAMPLES];
 
     slot_has_piece = false;
+    gaps++;
     put_out(silence);
     sound_gap_event(d, PIECE_SAMPLES);
 }
@@ -315,6 +317,7 @@ static Error start(void)
 {
     lock(&sound_lock);
     volume = 100;
+    gaps = 0;
     unlock(&sound_lock);
 
     Device *d = device_add(&sound_driver.common, "PC sound", NULL);
@@ -333,8 +336,24 @@ static Error start(void)
     return ERROR_NO_MEMORY;
 }
 
+/* The module isn't told. */
+static Error change_volume(const ValueData *data)
+{
+    return set_volume(NULL, (unsigned)data->unsigned_number);
+}
+
+static const Value values[] = {
+    { "volume", VALUE_UNSIGNED, &volume, .max = 100, .change = change_volume,
+      .help = "in percent, until the driver restarts" },
+    { "playing", VALUE_BOOL, .where = &playing },
+    { "gaps", VALUE_UNSIGNED, .where = &gaps, .normal_max = 100,
+      .help = "times that a piece was missing, since the driver started" },
+    { 0 },
+};
+
 SoundDriver sound_driver = {
-    .common = { .part = { .name = "sound" }, .type = DEVICE_SOUND, .start = start, .stop = stop },
+    .common = { .part = { .name = "sound", .lock = &sound_lock, .values = values },
+                .type = DEVICE_SOUND, .start = start, .stop = stop },
     .describe = describe,
     .set_playing = set_playing,
     .play = play,

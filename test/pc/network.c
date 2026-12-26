@@ -643,6 +643,60 @@ static void test_wrong(void)
     CHECK(network_connect(current, &to, &o, &c) == ERROR_NOT_SUPPORTED);
 }
 
+/* ---- The driver's list ---- */
+
+enum { NUMBER, KIND, PORT, CONNECTING, FAILED, ROWS };
+
+static ItemStatus read_connection(unsigned number, ValueData data[ROWS])
+{
+    PartValue list = { 0 };
+
+    CHECK(part_value_find(&network_driver.common.part, "connections", &list));
+    return part_value_item(&list, number, data, ROWS);
+}
+
+static bool connection_is(const ValueData data[ROWS], const char *kind, uint16_t port, bool failed)
+{
+    PartValue list = { 0 };
+    char text[VALUE_TEXT_SIZE];
+
+    part_value_find(&network_driver.common.part, "connections", &list);
+    value_to_text(&list.row->item[KIND], &data[KIND], text, sizeof text);
+    return strcmp(text, kind) == 0 && data[PORT].unsigned_number == port &&
+           !data[CONNECTING].boolean && data[FAILED].boolean == failed;
+}
+
+static void test_list(void)
+{
+    static Events s, a, b, u;
+    NetworkConnection *server = NULL, *c, *d, *udp = NULL;
+    ValueData found[4][ROWS] = { 0 };
+
+    CHECK(read_connection(0, found[0]) == ITEM_NONE);
+    CHECK(network_serve(current, 80, &s, &server) == OK);
+    if (!connect_pair(server, 80, &s, &c, &a, &d, &b))
+        return;
+    CHECK(network_open_udp(current, 0, &u, &udp) == OK);
+
+    /* The newest first. */
+    for (unsigned i = 0; i < 4; i++)
+        CHECK(read_connection(i, found[i]) == ITEM_OK);
+    CHECK(read_connection(4, found[0]) == ITEM_NONE);
+    CHECK(connection_is(found[0], "udp", 0, false));
+    CHECK(connection_is(found[1], "tcp", 80, false)); /* accepted: the server's port */
+    CHECK(connection_is(found[2], "tcp", 0, false));
+    CHECK(connection_is(found[3], "server", 80, false));
+    for (unsigned i = 0; i < 3; i++)
+        CHECK(found[i][NUMBER].unsigned_number > found[i + 1][NUMBER].unsigned_number);
+
+    close_it(udp, &u);
+    close_it(d, &b);
+    close_it(c, &a);
+    CHECK(read_connection(0, found[0]) == ITEM_OK && connection_is(found[0], "server", 80, false));
+    close_it(server, &s);
+    CHECK(read_connection(0, found[0]) == ITEM_NONE);
+}
+
 static void test_restart(void)
 {
     static Events s, a, b, after, u;
@@ -702,6 +756,7 @@ void kernel_main(void)
     test_offset(offset);
     test_too_many();
     test_wrong();
+    test_list();
     test_restart();
     drivers_stop();
     CHECK(!current);

@@ -21,6 +21,7 @@ programs            test/kernel/programs.c              skip
 parts               test/kernel/parts.c                 fresh
 part-values         test/kernel/part-values.c           fresh
 part-values-crashed test/kernel/part-values-crashed.c   fresh
+part-actions        test/kernel/part-actions.c          fresh
 drivers             test/kernel/drivers.c               fresh
 drivers-early-stop  test/kernel/drivers-early-stop.c    fresh
 drivers-empty       test/kernel/drivers-empty.c         fresh

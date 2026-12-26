@@ -25,7 +25,7 @@ static Lock card_lock;
 static int file = -1; /* the card that is in, or -1 */
 static dev_t file_device;
 static ino_t file_inode;
-static uint64_t sectors;
+static uint64_t sectors; /* 0 without a card */
 static bool read_only;
 static Device *device; /* NULL also between opening the card and announcing it */
 
@@ -49,6 +49,8 @@ static void close_card(void)
     if (file >= 0)
         close(file);
     file = -1;
+    sectors = 0;
+    read_only = false;
 }
 
 /* Why this open file can't be a card, or NULL if it can. */
@@ -309,8 +311,15 @@ static Error describe(Device *d, DiskInfo *info)
     return present ? OK : ERROR_GONE;
 }
 
+static const Value values[] = {
+    { "sectors", VALUE_UNSIGNED64, .where = &sectors, .help = "of 512 bytes; 0 without a card" },
+    { "read_only", VALUE_BOOL, .where = &read_only },
+    { 0 },
+};
+
 DiskDriver disk_driver = {
-    .common = { .part = { .name = "sd" }, .type = DEVICE_DISK, .start = start, .stop = stop },
+    .common = { .part = { .name = "sd", .lock = &card_lock, .values = values },
+                .type = DEVICE_DISK, .start = start, .stop = stop },
     .describe = describe,
     .read = read_sectors,
     .write = write_sectors,

@@ -1,11 +1,12 @@
 # Parts
 
 A **part** is a driver or a kernel module. All of them are in one list, each with its name,
-its status, the counts of its errors and restarts, and a table of its values, so that one
-piece of code can look at any of them.
+its status, the counts of its errors and restarts, a table of its values and one of its
+actions, so that one piece of code can look at any of them and command it.
 
 - [What counts as an error](#what-counts-as-an-error)
 - [Values](#values)
+- [Actions](#actions)
 - [part.h](#parth)
 - [value.h](#valueh)
 
@@ -140,6 +141,52 @@ static const Value connection_values[] = {
 Lists are read-only, and an item has no list inside. Only the first 1,000 items are read, so
 a list damaged by a crash can't trap the reader.
 
+## Actions
+
+A part can be told to do something by its name, such as to restart. The table has one row
+for each action, and common code finds them, checks their arguments and runs them:
+
+```c fragment
+static const Value tone_arguments[] = {
+    { "frequency", .type = VALUE_UNSIGNED, .min = 20, .max = 20000 },
+    { "milliseconds", .type = VALUE_UNSIGNED, .max = 5000 },
+    { 0 },
+};
+
+static const Action actions[] = {
+    { "tone", tone_arguments, "plays a test tone", .run = play_tone },
+    { 0 },
+};
+
+static Part part = { .name = "audio", .actions = actions };
+```
+
+- `arguments` has a row for each argument, with the same [types](#types) and limits as a
+  value, or is NULL. Times and lists can't be arguments. All are needed, at most 8
+  (`ACTION_ARGUMENTS_MAX`).
+- `help` is one line, or NULL.
+- `after_crash`: it also runs after a kernel crash, so it takes no lock and trusts nothing.
+
+```c fragment
+Error (*run)(Part *, const ValueData *arguments, char *answer, size_t size);
+```
+
+- It gets one `ValueData` for each argument, already checked.
+- `answer` is empty, and may get one line of text of up to `size` bytes, also with an error.
+  `size` may be 0.
+- It is called without the part's lock, maybe by several threads at once and while programs
+  run, and ends within a known time.
+- For a driver, [`driver_begin`](drivers.md#driver_begin) and `driver_end` go around it, so
+  it can't stop in the middle. For the same reason, it never calls `driver_retry` or
+  `driver_restart`.
+
+Every driver has the action `restart` without writing it: it calls
+[`driver_restart`](drivers.md#driver_restart), also on a driver that has failed.
+
+A mistake in the table is a kernel crash when the part enters the list: two equal names, or
+one that every driver has; no `run`; an argument without a name, of a type that can't be
+made from text, or with another mistake that a value can't have.
+
 ## part.h
 
 `kernel/part.h`.
@@ -152,7 +199,9 @@ For who looks at the parts: [`part_next`](#part_next), [`part_find`](#part_find)
 [`part_problems`](#part_problems), [`parts_crashed`](#parts_crashed). For the values:
 [`part_value_at`](#part_value_at), [`part_value_find`](#part_value_find),
 [`part_value_read`](#part_value_read), [`part_value_item`](#part_value_item),
-[`part_value_change`](#part_value_change).
+[`part_value_change`](#part_value_change). For the actions:
+[`part_action_at`](#part_action_at), [`part_action_find`](#part_action_find),
+[`part_action_run`](#part_action_run).
 
 ### Part
 
@@ -161,6 +210,7 @@ struct Part {
     const char *name;
     Lock *lock;
     const Value *values;
+    const Action *actions;
     PartStatus status;
     PartCounts counts;
     bool is_driver;
@@ -168,8 +218,8 @@ struct Part {
 };
 ```
 
-The part fills in `name` and, if it has [values](#values), `lock` and `values`; the rest
-starts as zeros and belongs to the common part. The struct must stay. That of a driver is the first member of its
+The part fills in `name` and, if it has [values](#values), `lock` and `values`, and if it has
+[actions](#actions), `actions`; the rest starts as zeros and belongs to the common part. The struct must stay. That of a driver is the first member of its
 [`Driver`](drivers.md#driver).
 
 ### part_register
@@ -272,8 +322,8 @@ void parts_crashed(void);
 ```
 
 For after a kernel crash, when a lock may never be released. From then on, the functions for
-who looks at the parts take no lock, and `part_value_change` only changes values that are
-`writable`. There is no way back.
+who looks at the parts take no lock, `part_value_change` only changes values that are
+`writable`, and `part_action_run` only runs actions with `after_crash`. There is no way back.
 
 ### part_value_at
 
@@ -346,6 +396,49 @@ Error part_value_change(const PartValue *value, const ValueData *data);
 e = value_from_text(value.row, "40", &data);
 if (e == OK)
     e = part_value_change(&value, &data);
+```
+
+### part_action_at
+
+```c fragment
+const Action *part_action_at(Part *part, unsigned number);
+```
+
+Goes through the actions of a part: number 0 is the first of its own table, and after those
+comes `restart`, for a driver. NULL if there are no more.
+
+### part_action_find
+
+```c fragment
+const Action *part_action_find(Part *part, const char *name);
+```
+
+The action with this name, or NULL.
+
+### part_action_run
+
+```c fragment
+Error part_action_run(Part *part, const Action *action,
+                      const char *const arguments[], unsigned count,
+                      char *answer, size_t size);
+```
+
+Runs one of the part's actions, with `count` arguments as text, and waits until it ends.
+Never from `added_event` or `removed_event`. `answer` gets a line of text, or an empty one.
+It may be NULL if `size` is 0.
+
+- `ERROR_BAD_REQUEST`: a wrong argument, or a wrong number of them. The action didn't run,
+  and `answer` says why: `percent must be a number from 0 to 100`.
+- `ERROR_NOT_SUPPORTED`: the kernel has crashed, and the action isn't for that.
+- `ERROR_GONE`: the driver isn't working. Not for `restart`.
+- Any other: what the action returned.
+
+```c fragment
+const char *const arguments[] = { "440", "500" };
+
+action = part_action_find(part, "tone");
+if (action)
+    e = part_action_run(part, action, arguments, 2, answer, sizeof answer);
 ```
 
 ## value.h

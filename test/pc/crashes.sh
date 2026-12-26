@@ -49,6 +49,16 @@ expect_crash misuse list-no-rows      'value list is a list without the rows of 
 expect_crash misuse list-in-list      'value inner is a list inside a list'
 expect_crash misuse change-in-list    "value number is in a list, and can't be changed"
 expect_crash misuse two-in-item       'part part: two values have the name number'
+expect_crash misuse two-actions       'part part: two actions have the name same'
+expect_crash misuse action-no-name    'part part: an action has no name'
+expect_crash misuse action-of-drivers 'part quiet: every driver has an action restart already'
+expect_crash misuse action-no-function 'part part: action act has no function'
+expect_crash misuse argument-list     "action act: argument list has a type that can't be made from text"
+expect_crash misuse argument-time     "action act: argument when has a type that can't be made from text"
+expect_crash misuse argument-no-name  'action act: an argument has no name'
+expect_crash misuse argument-no-names 'action act: argument color has no names'
+expect_crash misuse two-arguments     'action act: argument same is there twice'
+expect_crash misuse many-arguments    'action act has more than 8 arguments'
 
 expect_crash crash call          'CRASH: reason 42'     crash_by_call
 expect_crash crash write-to-null 'memory fault at 0x0'  write_to_null

@@ -296,6 +296,58 @@ static void test_header_while_playing(void)
     CHECK(sound_set_playing(current, false) == OK);
 }
 
+static PartValue value_of(const char *name)
+{
+    PartValue value = { 0 };
+
+    CHECK(part_value_find(&sound_driver.common.part, name, &value));
+    return value;
+}
+
+static uint64_t read_value(const char *name)
+{
+    PartValue value = value_of(name);
+    ValueData data = { 0 };
+
+    CHECK(part_value_read(&value, &data) == OK);
+    return data.type == VALUE_BOOL ? data.boolean : data.unsigned_number;
+}
+
+static Error change_volume(unsigned volume)
+{
+    PartValue value = value_of("volume");
+
+    return part_value_change(&value, &(ValueData){ .type = VALUE_UNSIGNED,
+                                                   .unsigned_number = volume });
+}
+
+static void test_values(void)
+{
+    static int16_t piece[SAMPLES] = { 1000, -1000 };
+    int16_t found[SAMPLES];
+
+    CHECK(read_value("volume") == 100 && !read_value("playing"));
+    CHECK(change_volume(50) == OK && read_value("volume") == 50);
+    play_one(piece, found);
+    CHECK(found[0] == 500 && found[1] == -500);
+    CHECK(change_volume(101) == ERROR_BAD_REQUEST && read_value("volume") == 50);
+    CHECK(sound_set_volume(current, 100) == OK && read_value("volume") == 100);
+
+    uint64_t gaps_before = read_value("gaps");
+    begin();
+    CHECK(read_value("playing"));
+    CHECK(sound_play(current, pieces[0]) == OK);
+    uint64_t end_us = time_now_us() + 5000000;
+    while (atomic_load(&gaps) < 3 && time_now_us() < end_us)
+        thread_sleep(10);
+    CHECK(sound_set_playing(current, false) == OK);
+    CHECK(atomic_load(&gaps) >= 3);
+    CHECK(read_value("gaps") == gaps_before + (uint64_t)atomic_load(&gaps));
+
+    CHECK(change_volume(50) == OK && driver_restart(&sound_driver.common) == OK);
+    CHECK(read_value("volume") == 100 && read_value("gaps") == 0);
+}
+
 static void test_restart(void)
 {
     static int16_t loud[SAMPLES] = { 32767, -32768 };
@@ -335,6 +387,7 @@ void kernel_main(void)
     test_gap();
     test_volume();
     test_header_while_playing();
+    test_values();
     test_restart();
     drivers_stop();
     CHECK(!current);

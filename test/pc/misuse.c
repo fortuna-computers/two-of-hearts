@@ -300,6 +300,122 @@ static void two_in_item(void)
     register_list(item);
 }
 
+/* ---- Tables of actions ---- */
+
+static Error do_nothing(Part *part, const ValueData *arguments, char *answer, size_t size)
+{
+    (void)part;
+    (void)arguments;
+    (void)answer;
+    (void)size;
+    return OK;
+}
+
+static void register_actions(const Action *actions)
+{
+    static Part part = { .name = "part" };
+
+    part.actions = actions;
+    part_register(&part);
+}
+
+static void register_arguments(const Value *arguments)
+{
+    static Action actions[2] = { { "act", .run = do_nothing } };
+
+    actions[0].arguments = arguments;
+    register_actions(actions);
+}
+
+static void two_actions(void)
+{
+    static const Action actions[] = {
+        { "same", .run = do_nothing }, { "same", .run = do_nothing }, { 0 }
+    };
+
+    register_actions(actions);
+}
+
+static void action_no_name(void)
+{
+    static const Action actions[] = { { "", .run = do_nothing }, { 0 } };
+
+    register_actions(actions);
+}
+
+/* A module may have an action with this name, but not a driver. */
+static void action_of_drivers(void)
+{
+    static const Action actions[] = { { "restart", .run = do_nothing }, { 0 } };
+
+    register_actions(actions);
+    quiet.part.actions = actions;
+    drivers_start(only_quiet);
+}
+
+static void action_no_function(void)
+{
+    static const Action actions[] = { { "act", .help = "does nothing" }, { 0 } };
+
+    register_actions(actions);
+}
+
+static void argument_list(void)
+{
+    static const Value item[] = { { "number", VALUE_UNSIGNED, .offset = 0 }, { 0 } };
+    static const Value arguments[] = { { "list", VALUE_LIST, .item = item }, { 0 } };
+
+    register_arguments(arguments);
+}
+
+static void argument_time(void)
+{
+    static const Value arguments[] = { { "when", .type = VALUE_TIME }, { 0 } };
+
+    register_arguments(arguments);
+}
+
+static void argument_no_name(void)
+{
+    static const Value arguments[] = { { .type = VALUE_BOOL }, { 0 } };
+
+    register_arguments(arguments);
+}
+
+static void argument_no_names(void)
+{
+    static const Value arguments[] = { { "color", .type = VALUE_NAMED }, { 0 } };
+
+    register_arguments(arguments);
+}
+
+static void two_arguments(void)
+{
+    static const Value arguments[] = {
+        { "same", .type = VALUE_BOOL }, { "same", .type = VALUE_INT }, { 0 }
+    };
+
+    register_arguments(arguments);
+}
+
+static void many_arguments(void)
+{
+    static const Value arguments[] = {
+        { "a", .type = VALUE_INT },
+        { "b", .type = VALUE_INT },
+        { "c", .type = VALUE_INT },
+        { "d", .type = VALUE_INT },
+        { "e", .type = VALUE_INT },
+        { "f", .type = VALUE_INT },
+        { "g", .type = VALUE_INT },
+        { "h", .type = VALUE_INT },
+        { "i", .type = VALUE_INT },
+        { 0 }
+    };
+
+    register_arguments(arguments);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -334,6 +450,16 @@ static const struct {
     { "list-in-list", list_in_list },
     { "change-in-list", change_in_list },
     { "two-in-item", two_in_item },
+    { "two-actions", two_actions },
+    { "action-no-name", action_no_name },
+    { "action-of-drivers", action_of_drivers },
+    { "action-no-function", action_no_function },
+    { "argument-list", argument_list },
+    { "argument-time", argument_time },
+    { "argument-no-name", argument_no_name },
+    { "argument-no-names", argument_no_names },
+    { "two-arguments", two_arguments },
+    { "many-arguments", many_arguments },
 };
 
 void kernel_main(void)

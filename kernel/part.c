@@ -26,6 +26,7 @@ static void add_locked(Part *part)
         if (strcmp((*last)->name, part->name) == 0)
             kernel_crash("two parts have the name %s", part->name);
     part_check_values(part);
+    part_check_actions(part);
     *last = part;
 }
 

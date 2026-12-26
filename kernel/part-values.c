@@ -47,7 +47,7 @@ static const Value driver_values[] = {
 
 /* ---- Checking a table ---- */
 
-static const Value *find_row(const Value *rows, const char *name)
+const Value *part_find_row(const Value *rows, const char *name)
 {
     for (; rows && rows->type != VALUE_END; rows++)
         if (strcmp(rows->name, name) == 0)
@@ -55,25 +55,22 @@ static const Value *find_row(const Value *rows, const char *name)
     return NULL;
 }
 
-static void check_row(const Part *part, const Value *row)
+const char *part_row_problem(const Value *row)
 {
-    const char *problem = NULL;
-
     if (row->writable && row->change)
-        problem = "is writable and also has change";
-    else if (row->type == VALUE_NAMED && !row->names)
-        problem = "has no names";
-    else if (row->type == VALUE_LIST && !row->item)
-        problem = "is a list without the rows of its items";
-    else if (row->type == VALUE_LIST && (row->writable || row->change))
-        problem = "is a list, which can't be changed";
-    else if (row->writable && !value_can_write(row->type))
-        problem = "can't be writable, because of its type";
-    else if (!value_is_number(row->type) &&
-             (row->min || row->max || row->normal_min || row->normal_max))
-        problem = "has limits but isn't a number";
-    if (problem)
-        kernel_crash("part %s: value %s %s", part->name, row->name, problem);
+        return "is writable and also has change";
+    if (row->type == VALUE_NAMED && !row->names)
+        return "has no names";
+    if (row->type == VALUE_LIST && !row->item)
+        return "is a list without the rows of its items";
+    if (row->type == VALUE_LIST && (row->writable || row->change))
+        return "is a list, which can't be changed";
+    if (row->writable && !value_can_write(row->type))
+        return "can't be writable, because of its type";
+    if (!value_is_number(row->type) &&
+        (row->min || row->max || row->normal_min || row->normal_max))
+        return "has limits but isn't a number";
+    return NULL;
 }
 
 static void check_item_row(const Part *part, const Value *row)
@@ -89,16 +86,18 @@ static void check_table(const Part *part, const Value *rows, bool of_item)
     for (const Value *row = rows; row && row->type != VALUE_END; row++) {
         if (!row->name || !row->name[0])
             kernel_crash("part %s: a value has no name", part->name);
-        if (find_row(rows, row->name) != row)
+        if (part_find_row(rows, row->name) != row)
             kernel_crash("part %s: two values have the name %s", part->name, row->name);
-        check_row(part, row);
+        const char *problem = part_row_problem(row);
+        if (problem)
+            kernel_crash("part %s: value %s %s", part->name, row->name, problem);
         if (of_item) {
             check_item_row(part, row);
             continue;
         }
-        if (find_row(common_values, row->name))
+        if (part_find_row(common_values, row->name))
             kernel_crash("part %s: every part has a value %s already", part->name, row->name);
-        if (part->is_driver && find_row(driver_values, row->name))
+        if (part->is_driver && part_find_row(driver_values, row->name))
             kernel_crash("part %s: every driver has a value %s already", part->name, row->name);
         if (row->type == VALUE_LIST)
             check_table(part, row->item, true);
@@ -117,9 +116,14 @@ void parts_crashed(void)
     atomic_store(&crashed, true);
 }
 
+bool part_after_crash(void)
+{
+    return atomic_load(&crashed);
+}
+
 bool part_lock(Lock *l)
 {
-    if (!l || atomic_load(&crashed))
+    if (!l || part_after_crash())
         return false;
     lock(l);
     return true;
@@ -218,7 +222,7 @@ Error part_value_change(const PartValue *value, const ValueData *data)
         return ERROR_NOT_SUPPORTED;
     if (!value_allowed(row, data))
         return ERROR_BAD_REQUEST;
-    if (atomic_load(&crashed)) {
+    if (part_after_crash()) {
         if (!row->writable)
             return ERROR_NOT_SUPPORTED;
         write_locked(value, data);
@@ -238,28 +242,20 @@ Error part_value_change(const PartValue *value, const ValueData *data)
 
 /* ---- What looks wrong ---- */
 
-typedef struct {
-    char *text;
-    size_t size, length; /* length: of all, also what didn't fit */
-} Lines;
-
-static void add_line(Lines *lines, const char *format, ...)
-    __attribute__((format(printf, 2, 3)));
-
-static void add_line(Lines *lines, const char *format, ...)
+void part_add_text(LongText *to, const char *format, ...)
 {
-    bool room = lines->length < lines->size;
+    bool room = to->length < to->size;
     va_list args;
 
     va_start(args, format);
-    int length = vsnprintf(room ? lines->text + lines->length : NULL,
-                           room ? lines->size - lines->length : 0, format, args);
+    int length = vsnprintf(room ? to->text + to->length : NULL, room ? to->size - to->length : 0,
+                           format, args);
     va_end(args);
     if (length > 0)
-        lines->length += (size_t)length;
+        to->length += (size_t)length;
 }
 
-static void add_status(Lines *lines, Part *part)
+static void add_status(LongText *lines, Part *part)
 {
     PartStatus status;
 
@@ -267,12 +263,12 @@ static void add_status(Lines *lines, Part *part)
     if (status.phase != PART_FAILED)
         return;
     if (status.cause)
-        add_line(lines, "%s: failed: %s failed\n", part->name, status.cause->name);
+        part_add_text(lines, "%s: failed: %s failed\n", part->name, status.cause->name);
     else
-        add_line(lines, "%s: failed: %s\n", part->name, error_text(status.error));
+        part_add_text(lines, "%s: failed: %s\n", part->name, error_text(status.error));
 }
 
-static void add_recent_error(Lines *lines, Part *part)
+static void add_recent_error(LongText *lines, Part *part)
 {
     static const Value time_row = { .name = "last_error_time", .type = VALUE_TIME };
     PartCounts counts;
@@ -284,11 +280,11 @@ static void add_recent_error(Lines *lines, Part *part)
     value_to_text(&time_row,
                   &(ValueData){ .type = VALUE_TIME, .unsigned_number = counts.last_error_us },
                   when, sizeof when);
-    add_line(lines, "%s: error %s: %s (%u since the computer started)\n", part->name, when,
-             error_text(counts.last_error), counts.errors);
+    part_add_text(lines, "%s: error %s: %s (%u since the computer started)\n", part->name, when,
+                  error_text(counts.last_error), counts.errors);
 }
 
-static void add_value(Lines *lines, const PartValue *value)
+static void add_value(LongText *lines, const PartValue *value)
 {
     const Value *row = value->row;
     ValueData data;
@@ -304,12 +300,13 @@ static void add_value(Lines *lines, const PartValue *value)
     else
         snprintf(limits, sizeof limits, "at most %" PRId64, row->normal_max);
     value_to_text(row, &data, text, sizeof text);
-    add_line(lines, "%s: %s is %s, normally %s\n", value->part->name, row->name, text, limits);
+    part_add_text(lines, "%s: %s is %s, normally %s\n", value->part->name, row->name, text,
+                  limits);
 }
 
 size_t part_problems(Part *part, char *text, size_t size)
 {
-    Lines lines = { .text = text, .size = size };
+    LongText lines = { .text = text, .size = size };
     PartValue value;
 
     if (size > 0)

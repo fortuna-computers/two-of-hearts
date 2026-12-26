@@ -1,4 +1,5 @@
-/* The values after a kernel crash: no locks, and only plain writes. There is no way back, so it is
+/* The values and actions after a kernel crash: no locks, only plain writes, and only the actions
+ * that say so. There is no way back, so it is
  * a test of its own. */
 #include "part.h"
 
@@ -33,7 +34,27 @@ static const Value values[] = {
     { 0 },
 };
 
-static Part module = { .name = "module", .lock = &module_lock, .values = values };
+static int runs;
+
+static Error run(Part *part, const ValueData *arguments, char *answer, size_t size)
+{
+    (void)part;
+    runs++;
+    snprintf(answer, size, "%llu", (unsigned long long)arguments[0].unsigned_number);
+    return OK;
+}
+
+static const Value arguments[] = { { "number", VALUE_UNSIGNED, .max = 9 }, { 0 } };
+
+static const Action actions[] = {
+    { "normal", arguments, .run = run },
+    { "safe", arguments, .run = run, .after_crash = true },
+    { 0 },
+};
+
+static Part module = {
+    .name = "module", .lock = &module_lock, .values = values, .actions = actions
+};
 
 static Error start(void)
 {
@@ -45,8 +66,8 @@ static void stop(void)
 }
 
 static Driver driver = {
-    .part = { .name = "driver", .lock = &module_lock, .values = values }, .start = start,
-    .stop = stop
+    .part = { .name = "driver", .lock = &module_lock, .values = values, .actions = actions },
+    .start = start, .stop = stop
 };
 static Driver *const list[] = { &driver, NULL };
 
@@ -59,6 +80,23 @@ static void hold_lock(void *arg)
     atomic_store(&held, true);
     for (;;)
         thread_sleep(FOREVER);
+}
+
+static Error act(Part *part, const char *name, const char *number, char *answer, size_t size)
+{
+    return part_action_run(part, part_action_find(part, name), &number, 1, answer, size);
+}
+
+static void test_actions(Part *part)
+{
+    char answer[40];
+
+    runs = 0;
+    CHECK(act(part, "normal", "4", answer, sizeof answer) == ERROR_NOT_SUPPORTED);
+    CHECK(runs == 0 && answer[0] == '\0');
+    CHECK(act(part, "safe", "4", answer, sizeof answer) == OK);
+    CHECK(runs == 1 && strcmp(answer, "4") == 0);
+    CHECK(act(part, "safe", "10", answer, sizeof answer) == ERROR_BAD_REQUEST && runs == 1);
 }
 
 static void test_part(Part *part)
@@ -101,5 +139,9 @@ void kernel_main(void)
     parts_crashed();
     test_part(&module);
     test_part(&driver.part);
+    test_actions(&module);
+    test_actions(&driver.part);
+    CHECK(part_action_run(&driver.part, part_action_find(&driver.part, "restart"), NULL, 0, NULL,
+                          0) == ERROR_NOT_SUPPORTED);
     test_end();
 }

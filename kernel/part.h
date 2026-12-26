@@ -1,5 +1,5 @@
 /* Parts: every driver and kernel module, in one list, each with its status and the counts of its
- * errors and restarts, and a table of its values.
+ * errors and restarts, a table of its values, and one of its actions.
  * Full description: doc/internals/parts.md */
 #ifndef PART_H
 #define PART_H
@@ -34,11 +34,25 @@ typedef struct {
     uint64_t last_error_us;    /* as time_now_us */
 } PartCounts;
 
-/* The part fills in its name, which no other part has, and if it has values, these two. */
+/* Something that a part can be told to do by name, such as "restart". */
+typedef struct {
+    const char *name;       /* NULL ends the table */
+    const Value *arguments; /* rows with name, type, min, max, names and help; or NULL: none */
+    const char *help;       /* one line, or NULL */
+    /* Called without the part's lock, maybe by several threads at once and while programs run.
+     * It gets one ValueData for each argument, already checked, and ends within a known time.
+     * answer is empty, and may get one line of text. */
+    Error (*run)(Part *, const ValueData *arguments, char *answer, size_t size);
+    bool after_crash; /* also runs after a kernel crash: it takes no lock and trusts nothing */
+} Action;
+#define ACTION_ARGUMENTS_MAX 8
+
+/* The part fills in its name, which no other part has, and what it has of the next three. */
 struct Part {
     const char *name;
-    Lock *lock;          /* covers the values, and is ready before the part is in the list; or NULL */
-    const Value *values; /* ends with a row of zeros; or NULL. No secrets, such as passwords */
+    Lock *lock;            /* covers the values; ready before the part is in the list; or NULL */
+    const Value *values;   /* ends with a row of zeros; or NULL. No secrets, such as passwords */
+    const Action *actions; /* ends with a row of zeros; or NULL */
     /* For the common part only (kernel/part.c, driver.c): */
     PartStatus status; /* starts as zeros, like all below */
     PartCounts counts;
@@ -102,12 +116,26 @@ ItemStatus part_value_item(const PartValue *list, unsigned number, ValueData *da
  * ERROR_GONE: the driver isn't working. Or what the row's change returned. */
 Error part_value_change(const PartValue *value, const ValueData *data);
 
+/* Number 0 is the first: its own, in the order of its table, then those that all drivers have.
+ * NULL if there are no more. */
+const Action *part_action_at(Part *part, unsigned number);
+
+/* NULL if it has none with this name. */
+const Action *part_action_find(Part *part, const char *name);
+
+/* Runs one of the part's actions and waits until it ends. All its arguments are needed, as text.
+ * ERROR_BAD_REQUEST: a wrong argument, or a wrong number of them; answer says which and why.
+ * ERROR_GONE: the driver isn't working. ERROR_NOT_SUPPORTED: not after a kernel crash. Or what
+ * the action returned. Never from added_event() or removed_event(). */
+Error part_action_run(Part *part, const Action *action, const char *const arguments[],
+                      unsigned count, char *answer, size_t size);
+
 /* What looks wrong in the part, one line for each thing, such as "sound: failed: not answering".
  * Returns the length of it all, as snprintf: 0 if all is well, size or more if it was cut. */
 size_t part_problems(Part *part, char *text, size_t size);
 
 /* After a kernel crash: from now on the functions above take no lock, and only a writable value
- * can be changed. There is no way back. */
+ * can be changed and only an action with after_crash runs. There is no way back. */
 void parts_crashed(void);
 
 #endif

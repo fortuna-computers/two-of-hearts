@@ -606,9 +606,30 @@ void network_init(unsigned offset)
     port_offset = offset;
 }
 
+static const char *const kind_names[] = {
+    [KIND_TCP] = "tcp", [KIND_SERVER] = "server", [KIND_UDP] = "udp", [KIND_PING] = "ping", NULL,
+};
+
+static const Value connection_values[] = {
+    { "number", VALUE_UNSIGNED64, .offset = offsetof(NetworkConnection, number) },
+    { "kind", VALUE_NAMED, .offset = offsetof(NetworkConnection, kind), .names = kind_names },
+    { "port", VALUE_UNSIGNED16, .offset = offsetof(NetworkConnection, asked_port),
+      .help = "this side's; 0: chosen by Linux" },
+    { "connecting", VALUE_BOOL, .offset = offsetof(NetworkConnection, connecting) },
+    { "failed", VALUE_BOOL, .offset = offsetof(NetworkConnection, failed) },
+    { 0 },
+};
+
+static const Value values[] = {
+    { "connections", VALUE_LIST, .where = &network_connections,
+      .next = offsetof(NetworkConnection, next), .item = connection_values,
+      .help = "also servers, UDP ports and pings" },
+    { 0 },
+};
+
 NetworkDriver network_driver = {
-    .common = { .part = { .name = "network" }, .type = DEVICE_NETWORK, .start = network_start,
-                .stop = network_stop },
+    .common = { .part = { .name = "network", .lock = &network_lock, .values = values },
+                .type = DEVICE_NETWORK, .start = network_start, .stop = network_stop },
     .find_address = network_names_find_address,
     .find_name = network_names_find_name,
     .ping = ping,
