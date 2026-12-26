@@ -332,7 +332,7 @@ The driver includes TCP/IP, because platforms may use different software for it 
 - No call waits: each returns at once, and the driver says when a name was found, a connection opened, data arrived or there is room to send. Waiting and time limits are common code, so a program can give up at any moment.
 - Wi-Fi and Ethernet are one network to the programs; with both connected, Ethernet is used.
 - Encryption (HTTPS) is a library in the programs.
-- Open: how programs reach ping, perhaps `/net/ping/example.com`. For when the network module is designed.
+- Open: how programs reach ping, perhaps `/net/ping/example.com`. For when the module `net` is designed.
 - lwIP on the Nano and Linux on the emulator both have socket calls, so both drivers can share most of their source. To check: where the two differ (options, error numbers).
 
 #### Wi-Fi control and Bluetooth control
@@ -423,7 +423,7 @@ The list of drivers and modules shows for each its state, how many errors and re
 
 The details of a driver or module come from the table of its values (DECISIONS "Each driver and module has a table of its values"): `show sound` prints them, `set sound.volume 40` changes one. A row can be a list, such as the open files or connections: kshell follows it item by item.
 
-The same table lists the actions of the driver or module (DECISIONS "Drivers and modules offer named actions to kshell"): `do sd restart`, `do sound tone 440 500`. After a crash only the actions marked as safe in the table work, since they run the module's code; none are at first.
+The same table lists the actions of the driver or module (DECISIONS "Drivers and modules offer named actions to kshell"): `do sd restart`, `do audio tone 440 500`. After a crash only the actions marked as safe in the table work, since they run the module's code; none are at first.
 
 `check` prints only what looks wrong, and runs by itself when kshell opens. A row of a table can say what is normal for its value, such as "free memory: at least 1 MB" (DECISIONS "Kshell points at what looks wrong: `check`").
 
@@ -444,7 +444,7 @@ The commands (DECISIONS "Kshell's list of commands and small choices", "Kshell u
 | `show` | lists the drivers and modules, with state, errors and restarts | yes |
 | `show sound` | shows the values of one | yes |
 | `set sound.volume 40` | changes one of its values | only plain values |
-| `do sound tone 440 500` | runs one of its actions | only those marked safe |
+| `do audio tone 440 500` | runs one of its actions | only those marked safe |
 | `ps` | lists the processes | yes |
 | `ps 12` | shows one: memory, threads, what it waits for, what it has open | yes |
 | `kill 12` | ends a process, the same as `rm /proc/12` | no |
@@ -499,7 +499,7 @@ How it reaches things (DECISIONS "How kshell reaches things"):
 
 ### The kernel modules
 
-The modules above the drivers (DECISIONS "The list of kernel modules"). They are designed one by one, in the order of `TASKS.md` section 7:
+The modules above the drivers (DECISIONS "The list of kernel modules"). They are designed one by one, in the order of `TASKS.md` section 7. No driver has the name of a module (DECISIONS "Names of drivers and modules"):
 
 | Module | Responsibility |
 |---|---|
@@ -514,10 +514,10 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `rom` | Read-only files in `/rom` |
 | `input` | `/dev/keyboard`, `/dev/mouse`: joins all keyboards and mice, turns raw events into text |
 | `windows` | `/dev/screen`: choosing the video mode, the framebuffer, the palette. On top of it and of `input`, the windows: each one (frame) is an offscreen buffer; combines them in their z-order and draws them, manages damage, and who gets the input events |
-| `sound` | `/dev/audio`: mixer, synthesizer, beep |
-| `network` | `/net`: connections, names, Wi-Fi |
+| `audio` | `/dev/audio`: mixer, synthesizer, beep |
+| `net` | `/net`: connections, names, Wi-Fi |
 | `bluetooth` | `/dev/bluetooth`: searching and pairing |
-| `disk` | `/dev/sd`: the raw card and its details |
+| `storage` | `/dev/storage/sd`: the raw card and its details |
 | `system` | The small ones: `/dev/clock`, `power`, `random`, `null`, `log` |
 
 Not in the list: the drivers' common part, the platform interface, the log and crash code (below the modules); kshell and the PC link (beside them).
@@ -545,7 +545,7 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Desi
 - **Power cuts**: a mark on the card and a message, no check at start; a repair program (DECISIONS "After a power cut the kernel says the card may need a repair, and doesn't check it").
 - **FAT**: FatFs (DECISIONS "The FAT code is FatFs, our own copy").
 - **Formats**: FAT and exFAT (DECISIONS "Cards in FAT and in exFAT"), in the card's first partition that has one of them (DECISIONS "Only the first partition of a card that we can read").
-- **Mounting**: by itself, when a card is put in and at startup (DECISIONS "Cards are mounted and unmounted by themselves"). `/settings/mounts` (DECISIONS "What is mounted is in `/settings/mounts`") has an entry for each mounted folder, with the card it comes from: `{ "/sd": "/dev/sd" }`. By hand: removing the entry, or adding it.
+- **Mounting**: by itself, when a card is put in and at startup (DECISIONS "Cards are mounted and unmounted by themselves"). `/settings/mounts` (DECISIONS "What is mounted is in `/settings/mounts`") has an entry for each mounted folder, with the card it comes from: `{ "/sd": "/dev/storage/sd" }`. By hand: removing the entry, or adding it.
 - **Formatting and repairing**: the programs `format` and `repair` (DECISIONS "Formatting and repairing a card are ordinary programs, `format` and `repair`").
 - **What it can do** (DECISIONS "What fs can do"), and `ramdisk`, the FAT code and the PC folder too:
   - Files: open, close, read or write at a position, write at the end, change the size, save to the card now.
@@ -560,7 +560,7 @@ Open, for the settings module: whether removing a key from a database in `/setti
 
 ### Devices
 
-The card's sectors are a block, `/dev/sd/data`, below the files in `/sd` (Andre's idea, 2026-12-24); its size, name and serial number are in `/dev/sd/settings`. It is written only while `/sd` isn't mounted (DECISIONS "The raw card can be written only while its files are not mounted").
+The card's sectors are a block, `/dev/storage/sd/data`, below the files in `/sd` (Andre's idea, 2026-12-24); its size, name and serial number are in `/dev/storage/sd/settings`. It is written only while `/sd` isn't mounted (DECISIONS "The raw card can be written only while its files are not mounted").
 
 All decided, except what is marked "to define" or "to test":
 - `/dev/keyboard`: key events as short text (DECISIONS). To define: the list of two-letter codes (F10 to F12 need one that fits), and repeats while a key is held.

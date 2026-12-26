@@ -58,6 +58,7 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 5.8 Nano: Bluetooth control, with keyboard and mouse. After 2.4c and 5.7. | | | |
 | 5.9 Nano: sound driver. After 5.4. | | | |
 | 5.10 Nano: network and Wi-Fi control, over Wi-Fi and Ethernet. After 2.4d, 2.8b, 5.1a and 5.2c. | | | |
+| 5.11 Rename the driver `bluetooth` to `bt`, in the code, the tests and `doc/`. The device type and its header keep their names. After 6.6d2. Why: DECISIONS "Names of drivers and modules". | | S | Sonnet |
 
 ### 6. Emulator and its kernel drivers
 
@@ -84,12 +85,12 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.6 `ipc`: the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`. After 7.8. | | | Opus |
 | 7.9 `system`: `/dev/clock`, `power`, `random`, `null`, `log`. The simplest devices, so the first to try the way from a program to a device. After 7.8. | | | Opus |
 | 7.10 `settings`: `/settings`, its two layers, the secrets, and `/settings/mounts`. After 7.1, 7.3 and 7.5. | | | Opus |
-| 7.11 `disk`: `/dev/sd`, the raw card and its details. After 7.1 and 7.8. | | | Opus |
+| 7.11 `storage`: `/dev/storage/sd`, the raw card and its details. After 7.1 and 7.8. | | | Opus |
 | 7.7 `copy`: copies and moves between places, and their jobs. After 7.1, 7.2 and 7.8. | | | Opus |
 | 7.12 `input`: `/dev/keyboard` and `/dev/mouse`. After 7.8. | | | Opus |
 | 7.17 `windows`: `/dev/screen` (video mode, framebuffer, palette) and, on top of it and of `input`, the windows: offscreen buffers, z-order, drawing, damage, who gets the input. After 7.8, 7.10 and 7.12. `/dev/screen` can be designed and built first; the windows go with the window manager's design (section 12). Includes the former 7.13. | | | Opus |
-| 7.14 `sound`: `/dev/audio`, mixer, synthesizer, beep. After 7.8 and 7.10. | | | Opus |
-| 7.15 `network`: `/net`, connections, names, Wi-Fi. After 6.6c2, 6.6d1, 7.8 and 7.10. | | | Opus |
+| 7.14 `audio`: `/dev/audio`, mixer, synthesizer, beep. After 7.8 and 7.10. | | | Opus |
+| 7.15 `net`: `/net`, connections, names, Wi-Fi. After 6.6c2, 6.6d1, 7.8 and 7.10. | | | Opus |
 | 7.16 `bluetooth`: `/dev/bluetooth`, searching and pairing. After 6.6d2, 7.10 and 7.12. | | | Opus |
 
 ### 8. POSIX layer
@@ -102,8 +103,8 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 11.1 `format`: prepares a card as FAT32 or exFAT, through `/dev/sd/data`. After 7.11. | | | |
-| 11.2 `repair`: checks a FAT card and frees lost space, through `/dev/sd/data`. exFAT later. After 7.11. | | | |
+| 11.1 `format`: prepares a card as FAT32 or exFAT, through `/dev/storage/sd/data`. After 7.11. | | | |
+| 11.2 `repair`: checks a FAT card and frees lost space, through `/dev/storage/sd/data`. exFAT later. After 7.11. | | | |
 
 ### 12. Window manager
 
