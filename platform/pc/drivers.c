@@ -12,5 +12,6 @@ Driver *const platform_drivers[] = {
     &disk_driver.common,
     &network_driver.common,
     &wifi_driver.common,
+    &bluetooth_driver.common,
     NULL,
 };

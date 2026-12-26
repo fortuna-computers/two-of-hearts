@@ -4,7 +4,7 @@ The kernel running on a Linux PC as an ordinary program. It is the same `kernel/
 the board, over the PC's version of the [platform interface](platform.md), in
 `platform/pc/`. So far it has a [screen](#screen), a keyboard, a mouse, a
 [clock and NVRAM](#clock-and-nvram), [sound](#sound), an [SD card](#sd-card), a
-[network](#network) and [Wi-Fi](#wi-fi), but nothing that uses them, and no other devices. It
+[network](#network), [Wi-Fi](#wi-fi) and [Bluetooth](#bluetooth), but nothing that uses them, and no other devices. It
 can start one [program](#programs), given in the command line.
 
 ## Starting and stopping
@@ -291,6 +291,32 @@ is `ERROR_WIFI_NOT_IN_RANGE`.
 - A restart of the driver leaves the radio off, without a country.
 - Tests lose the joined network with `wifi_drop()`, declared in `platform/pc/pc.h`.
 - The log tells each network joined, left and dropped, never a password.
+
+## Bluetooth
+
+Always there, driven through `bluetooth.h` as any other (see
+[Drivers](drivers.md#bluetoothh)). The peers are invented:
+
+| Name | Address | Kind | Pairing |
+|---|---|---|---|
+| `Test keyboard` | `02:00:00:00:00:01` | keyboard | a number after 0.5 s, which it "types" by itself in 2 s |
+| `Test mouse` | `02:00:00:00:00:02` | mouse | done in 0.5 s, without a number |
+| `Test speaker` | `02:00:00:00:00:03` | other | `ERROR_BLUETOOTH_NOT_PAIRED` after 0.5 s |
+
+- A search reports one peer each 100 ms, first without its name and then with it, and all
+  of them again every second. Connected peers aren't reported.
+- Only a peer that a search has found since the radio was turned on can be paired, and not
+  while it is connected.
+- A paired keyboard or mouse is a second device of its driver, `Test keyboard` or
+  `Test mouse`, besides the PC's. The window moves only the PC's. Tests use
+  `input_paired_key` and `input_paired_mouse_move`, declared in `platform/pc/pc.h`.
+- The list of `bluetooth_set_paired` holds 16 pairings. A peer in it connects 0.5 s after
+  the radio is on. Its keys are the same in every run, so a pairing kept from an earlier one
+  still works. An unknown address or wrong keys is a line in the log, and never connects.
+- A restart of the driver leaves the radio off, with an empty list.
+- Tests make the next pairing that starts fail, as with a wrong number, with
+  `bluetooth_fail_next_pairing()`.
+- The log tells each peer connected and disconnected.
 
 ## Programs
 

@@ -10,6 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "devices/bluetooth.h"
 #include "devices/disk.h"
 #include "devices/keyboard.h"
 #include "devices/mouse.h"
@@ -117,6 +118,7 @@ extern SoundDriver sound_driver;
 extern DiskDriver disk_driver; /* "sd" in the log */
 extern NetworkDriver network_driver;
 extern WifiDriver wifi_driver;
+extern BluetoothDriver bluetooth_driver;
 
 /* Before anything else of the screen. */
 void screen_init(void);
@@ -149,8 +151,24 @@ void input_mouse_move(int x, int y);
 void input_mouse_wheel(int steps);
 void input_release_all(void);
 
-/* The keyboard's lights that are on. */
+/* The PC keyboard's lights that are on. */
 unsigned input_lights(void);
+
+/* The Bluetooth keyboard and mouse. Also while their drivers are stopped: they appear when
+ * those start again. */
+void input_connect_paired_keyboard(bool connected);
+void input_connect_paired_mouse(bool connected);
+/* Lost while it isn't connected. */
+void input_paired_key(unsigned key, bool pressed);
+void input_paired_mouse_move(int x, int y);
+
+/* ---- The invented Bluetooth (bluetooth.c) ---- */
+
+/* Before anything else of it. */
+void bluetooth_init(void);
+
+/* A fault: the next pairing that starts ends as one with a wrong number. Once. */
+void bluetooth_fail_next_pairing(void);
 
 /* ---- The clock and the NVRAM. Their _init comes before anything else of them ---- */
 

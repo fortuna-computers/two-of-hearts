@@ -148,6 +148,7 @@ int main(int argc, char **argv)
     disk_init(chosen.card);
     network_init(chosen.port_offset);
     wifi_init();
+    bluetooth_init();
     sound_init(chosen.sound_file);
     if (chosen.window)
         speaker_init();

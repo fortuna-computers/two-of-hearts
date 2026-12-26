@@ -65,7 +65,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 6.5 SD card as a PC folder. After 7.1, whose FAT code it replaces. | | | |
-| 6.6d2 Invented Bluetooth, with a second keyboard and mouse. After 5.2c. Plan: `.claude/plans/emulator-bluetooth.md`. | ✅ | M | Opus |
 | 6.7 `/dev/emulator`: faults for tests (card out and in, power cut, which also loses what wasn't flushed to the card). After 6.4. | | | |
 | 6.8 Board speed mode: screen copies and SD card at the board's measured speeds. After the window manager (section 12). | | | |
 | 6.9 Rules for two developments at once, with a lock only for the board: working agreement and skills. After 6.3b. | | | Opus |

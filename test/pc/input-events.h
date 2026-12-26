@@ -11,6 +11,7 @@
 static Lock events_lock;
 static char events_text[4096];
 static Device *keyboard, *mouse;
+static Device *paired_keyboard, *paired_mouse; /* their events start with "paired " */
 static void (*on_key)(uint16_t key); /* also called for each key that goes down */
 
 #define WRITE_DOWN(...)                                                        \
@@ -21,18 +22,23 @@ static void (*on_key)(uint16_t key); /* also called for each key that goes down 
         unlock(&events_lock);                                                  \
     } while (0)
 
+/* "" for the PC's, "paired " for the other; any other device fails. */
+static const char *which(Device *d, Device *pc, Device *paired)
+{
+    CHECK(d == pc || d == paired);
+    return d == paired ? "paired " : "";
+}
+
 static void key_event(Device *d, uint16_t key, bool pressed)
 {
-    CHECK(d == keyboard);
-    WRITE_DOWN("key %d %s\n", key, pressed ? "down" : "up");
+    WRITE_DOWN("%skey %d %s\n", which(d, keyboard, paired_keyboard), key, pressed ? "down" : "up");
     if (pressed && on_key)
         on_key(key);
 }
 
 static void move_event(Device *d, int x, int y)
 {
-    CHECK(d == mouse);
-    WRITE_DOWN("move %d %d\n", x, y);
+    WRITE_DOWN("%smove %d %d\n", which(d, mouse, paired_mouse), x, y);
 }
 
 static void button_event(Device *d, unsigned button, bool pressed)
@@ -47,12 +53,35 @@ static void wheel_event(Device *d, int steps)
     WRITE_DOWN("wheel %d\n", steps);
 }
 
-static void keyboard_added(Device *d) { keyboard = d; }
-static void mouse_added(Device *d) { mouse = d; }
+static bool is_paired(Device *d)
+{
+    return strncmp(d->name, "Test", 4) == 0;
+}
+
+/* events_lock covers the writes, so that a test can ask whether a paired one is there while a
+ * driver's thread adds or removes it. */
+static void set_pointer(Device **pointer, Device *d)
+{
+    lock(&events_lock);
+    *pointer = d;
+    unlock(&events_lock);
+}
+
+static void keyboard_added(Device *d) { set_pointer(is_paired(d) ? &paired_keyboard : &keyboard, d); }
+static void mouse_added(Device *d) { set_pointer(is_paired(d) ? &paired_mouse : &mouse, d); }
 static void removed(Device *d, bool restarting)
 {
-    (void)d;
     (void)restarting;
+    if (is_paired(d))
+        set_pointer(d->driver->type == DEVICE_KEYBOARD ? &paired_keyboard : &paired_mouse, NULL);
+}
+
+static inline bool is_there(Device *const *pointer)
+{
+    lock(&events_lock);
+    bool there = *pointer != NULL;
+    unlock(&events_lock);
+    return there;
 }
 
 static KeyboardEvents keyboard_events = {
