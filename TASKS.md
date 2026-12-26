@@ -76,7 +76,7 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 7.1 fs, the files of the SD card: FatFs, mounting, and the rules for all files. Starts with its header, which must be stable: Andre approves it in the planning. After 6.4. Design: `design.md` "File systems". | | | Opus |
 | 7.2 `ramdisk`, the files of `/tmp`, with the same calls and tests as 7.1. | | | |
 | 7.3 `rom`, the read-only files of `/rom`: how they are built into the system and read. | | | |
-| 7.4 Design the resource path resolver, and who does the work common to all resources (what is open, locks, waiting, copies). | | | Opus |
+| 7.4 Design the resource path resolver, and in `process` what each program has open: positions, locks, waiting (`design.md` "The kernel modules"). | | | Opus |
 | 7.5 Design the module `database`: JSON and TOML. | | | Opus |
 | 7.6 Design the module `ipc`. After 7.4. | | | Opus |
 

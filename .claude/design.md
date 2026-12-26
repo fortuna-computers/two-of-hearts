@@ -423,12 +423,37 @@ How it reaches things (Claude's proposal, shown to Andre):
 
 `/dev/log`, in memory (such as the last 64 KB), saved to the SD card on a crash without the kernel's normal code (DECISIONS). Claude's proposal for the saving: at start the kernel makes sure `/sd/crash.log` exists, with its full size in one piece, and remembers where it is on the card; on a crash, a small separate routine writes straight there. It touches no FAT tables, so it can't damage the other files. Without a card, the reason is only on the screen and the cable. To test: that the card can be started again from a crashed kernel.
 
+### The kernel modules
+
+The modules above the drivers (DECISIONS "The list of kernel modules"):
+
+| Module | Responsibility |
+|---|---|
+| `resolver` | Finds which module owns a path; follows links; lists `/` |
+| `process` | `/proc`: starting and ending programs, threads, memory, `signals`, pause, registered names. Also what each program has open: positions, locks, waiting for several at once, closing everything when it ends |
+| `ipc` | The streams, blocks, databases and mutexes that programs create, in `/share` and `/proc` |
+| `database` | Keys and values in memory; converts to and from JSON and TOML |
+| `settings` | `/settings`: the defaults from `/rom` plus the changes on the card; secrets in the flash |
+| `fs` | Files on the card, and mounting |
+| `ramdisk` | Files in `/tmp` |
+| `rom` | Read-only files in `/rom` |
+| `screen` | Choosing the video mode, the framebuffer, the palette, the kernel's part of the windows |
+| `input` | `/dev/keyboard`, `/dev/mouse`: joins all keyboards and mice, turns raw events into text |
+| `sound` | `/dev/audio`: mixer, synthesizer, beep |
+| `network` | `/net`: connections, names, Wi-Fi |
+| `bluetooth` | `/dev/bluetooth`: searching and pairing |
+| `disk` | `/dev/sd`: the raw card and its details |
+| `system` | The small ones: `/dev/clock`, `power`, `random`, `null`, `log` |
+
+Not in the list: the drivers' common part, the platform interface, the log and crash code (below the modules); kshell and the PC link (beside them).
+
+Open:
+- Who copies and moves between different places, and runs the jobs: a module `jobs`, or part of another.
+- The PC link opens resources but isn't a program: how `process` counts what it has open.
+
 ### The resource path resolver
 
-It finds what a path points to and passes the call to the module that owns it (DECISIONS "Resources and files are different things, and the resolver finds what a path is"). Not designed yet: it needs its own DESIGN session. Work common to all resources that needs an owner, which isn't the resolver, whose only goal is finding (Claude's list, not agreed yet):
-- What is open: which program has what, and the position of each stream on a file; hands open resources to a new program; closes everything and releases the locks when a program ends; hides a removed resource until its last user closes it.
-- Between programs: the lock of every resource, and waiting for several at once.
-- Copies and moves between different places, and their jobs. Perhaps a module of its own.
+It finds what a path points to and passes the call to the module that owns it (DECISIONS "Resources and files are different things, and the resolver finds what a path is"). What is open, locks and waiting belong to `process`, not to it (DECISIONS "`process` keeps what each program has open"). Its details aren't designed yet (task 7.4). To define: who hides a removed resource until its last user closes it (fs and `ramdisk` do it for files).
 
 Databases, and their JSON and TOML text, belong to the module `database`, above fs (DECISIONS "A module `database` converts between JSON and databases, and fs knows only bytes"). Not designed yet.
 
