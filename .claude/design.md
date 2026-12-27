@@ -508,8 +508,8 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 |---|---|
 | `resolver` | Finds which module owns a path; follows links; lists `/` |
 | `process` | `/proc`: starting and ending programs, threads, memory, `signals`, pause, registered names. Also what each program has open: positions, locks, waiting for several at once, closing everything when it ends |
-| `ipc` | The streams, blocks, databases and mutexes that programs create, in `/share` and `/proc` |
-| `database` | Keys and values in memory; converts to and from JSON and TOML |
+| `ipc` | The names and owners of the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`; their contents are in `view` |
+| `view` | Streams, blocks and databases, the three ways to see what is there, in a file or in memory; converts databases to and from JSON and TOML. Between `resolver` and the other modules |
 | `settings` | `/settings`: the defaults from `/rom` plus the changes on the card; secrets in the flash |
 | `copy` | Copies and moves between places of different modules or cards, and the progress of those in the background (`/proc/<number>/jobs`) |
 | `fs` | Files on the card, and mounting |
@@ -551,10 +551,10 @@ It finds what a path points to and passes the call to the module that owns it (D
 
 - **Who owns a path**: each module registers its paths, and takes them back when they go away, such as `/sd` with its card (DECISIONS "Modules register their paths with the resolver").
 - **How deep**: at any depth, such as `/dev/audio`, but never inside a path that already has an owner. A folder without an owner, such as `/` or `/dev`, is listed by the resolver (DECISIONS "A path is registered at any depth, but never inside another's").
-- **What is registered**: a path and a struct of functions, of one kind for all modules, in terms of resources (streams, blocks, databases). Common code, written once, turns any `Volume` into it, so fs, `ramdisk` and `rom` stay as they are (DECISIONS "All modules register the same kind of struct"). That code is in the module for the three types, an expansion of `database` (DECISIONS "One module for streams, blocks and databases").
+- **What is registered**: a path and a struct of functions, of one kind for all modules, in terms of resources (streams, blocks, databases). Common code, written once, turns any `Volume` into it, so fs, `ramdisk` and `rom` stay as they are (DECISIONS "All modules register the same kind of struct"). That code is in the module `view` (DECISIONS "One module for streams, blocks and databases").
+- **The way of a call**: program, `resolver`, `view`, module (DECISIONS "The module is called `view`, between the resolver and the others").
 
 To define:
-- The name of the module for the three types, which replaces `database` here and in the list of modules.
 - The calls in the struct that modules register, and what the resolver gives back.
 - Links: relative ones, loops, and when the link itself is wanted.
 - Small rules for paths: `..`, `//`, capitals.
@@ -562,7 +562,7 @@ To define:
 - What kshell shows of it.
 - Who hides a removed resource until its last user closes it (fs and `ramdisk` do it for files).
 
-Databases, and their JSON and TOML text, belong to the module `database`, above fs (DECISIONS "A module `database` converts between JSON and databases, and fs knows only bytes"). Not designed yet.
+Databases, and their JSON and TOML text, belong to the module `view`, above fs (DECISIONS "One module for streams, blocks and databases"), task 7.5. Not designed yet.
 
 What programs create to communicate, in `/share` and in their `/proc` folders, belongs to the module `ipc` (DECISIONS "The module `ipc` owns what programs create to communicate"; "Communication between programs (IPC)" below).
 
