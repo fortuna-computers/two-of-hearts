@@ -54,7 +54,7 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 | 5.7b Nano: the driver `usb`, alone, also stopped and started. Ends with a report to Andre. Plan: `.claude/plans/usb-driver.md`. | 3.7a2, the hub with keyboard and mouse plugged in | ✅ | ✅ | M | Opus |
 | 5.7c Nano: the drivers `usb_keyboard` and `usb_mouse`. Plan: `.claude/plans/usb-input.md`. | 5.7a, 5.7b, Andre | ✅ | ✅ | M | Opus |
 | 5.8 Nano: Bluetooth control (the driver `bt`), with keyboard and mouse. | 5.7 | ✅ | | | |
-| 5.9 Nano: sound driver. | 5.4 | ✅ | | | |
+| 5.9 Nano: the driver `sound`, over I2S and the ES8311, and its action `tone`, also in the emulator. Plan: `.claude/plans/sound-nano.md`. | 5.4a | ✅ | ✅ | M | Opus |
 | 5.10 Nano: network and Wi-Fi control, over Wi-Fi and Ethernet. | 2.8b | ✅ | | | |
 
 ### 6. Emulator and its kernel drivers

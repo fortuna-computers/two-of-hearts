@@ -115,3 +115,12 @@ What all drivers share, and the interface of each device type. What it does: `do
   - Keyboards use the boot protocol: at most six keys at once besides the modifiers. Why: it is the same on every keyboard.
   - Failed transfers restart the driver above first, then `usb`, where every USB device goes and comes back.
   - `usb` opens the interfaces and keeps them open while the drivers above restart. Why: the library can't open one again after closing it, until it is unplugged.
+- **2026-12-27, The Nano's sound (5.9).** (Andre; the smaller ones are Claude's picks that he approved.)
+  - The ES8311 is set up by our own code, a table of register values taken from `esp_codec_dev` 1.6.2, which worked in 2.6. Why: the library ignores some failed writes (`es8311_set_fs` always answers OK), and the restarts need to see them; we have one chip and one format. Rejected: the library, 770 lines for this chip plus its framework. Settles what DECISIONS "Codec software in the tests: Espressif's (2.6)" left open.
+  - The clock is 160 MHz at 48,000 samples/s. Why: the video holds the APLL, Andre heard no difference, and 2.6b had no gaps with it.
+  - The volume 0 is silent, 1 to 100 go evenly in dB from about -50 to 0. Why: it is the scale that Andre listened to in 2.6. It is 100 at start, until the module sets it.
+  - The signal to the codec always runs, with silence when nothing plays; only the amplifier is switched. Why: so it was in 2.6, without clicks. The cost: 200 short interrupts a second.
+  - `sound_play` copies the piece at once into one of 7 buffers, one more than the pieces held. Why: the module can be about 25 ms late, and in a gap there is still room for 6.
+  - A kernel crash switches the amplifier off. Why: the hardware would repeat the last 35 ms until the restart.
+  - The action `tone` plays 1 kHz for half a second, and is refused while something plays. Why: to try the speaker without a program. The module isn't told.
+  - The test listens with a second I2S port of the P4. Why: the driver then needs no code for tests. Never tried before.
