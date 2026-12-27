@@ -79,7 +79,7 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.10 `settings`: `/settings`, its two layers, the secrets, and `/settings/mounts`. After 7.1, 7.3 and 7.5. | | | | Opus |
 | 7.11 `storage`: `/dev/storage/sd`, the raw card and its details. After 7.1 and 7.8. | ✅ | | | Opus |
 | 7.7 `copy`: copies and moves between places, and their jobs. After 7.1, 7.2 and 7.8. | ✅ | | | Opus |
-| 7.12 `input`: `/dev/keyboard` and `/dev/mouse`. After 7.8. | ✅ | | | Opus |
+| 7.12 `input`: `/dev/keyboard` and `/dev/mouse`, also written by the PC (3.8), with positions for the mouse. After 7.8. | ✅ | | | Opus |
 | 7.17 `windows`: `/dev/screen` (video mode, framebuffer, palette) and, on top of it and of `input`, the windows: offscreen buffers, z-order, drawing, damage, who gets the input. After 7.8, 7.10 and 7.12. `/dev/screen` can be designed and built first; the windows go with the window manager's design (section 12). Includes the former 7.13. Takes over setting the mode at the start from kshell (4.2e). | | | | Opus |
 | 7.14 `audio`: `/dev/audio`, mixer, synthesizer, beep. After 7.8 and 7.10. | | | | Opus |
 | 7.15 `net`: `/net`, connections, names, Wi-Fi. After 6.6c2, 6.6d1, 7.8 and 7.10. | | | | Opus |

@@ -593,7 +593,7 @@ The card's sectors are a block, `/dev/storage/sd/data`, below the files in `/sd`
 
 All decided, except what is marked "to define" or "to test":
 - `/dev/keyboard`: key events as short text (DECISIONS). To define: the list of two-letter codes (F10 to F12 need one that fits), and repeats while a key is held.
-- `/dev/mouse`: one short text message per event (DECISIONS).
+- `/dev/mouse`: one short text message per event (DECISIONS), with steps or, for tests, a position (DECISIONS "The mouse can also give a position").
 - A device with settings is a folder with its data and its `settings` (DECISIONS).
 - `/dev/bluetooth`: `nearby` and `paired` (DECISIONS). To test: that keyboards support confirming with a typed number, and how long to wait for a paired keyboard at start before searching for a new one.
 - `/dev/i2c` and `/dev/serial` (DECISIONS "Programs reach the I2C bus and the serial port"). To define: what is inside each; how a program names a chip, and whether it may talk to those that a driver uses (codec, monitor); how `/dev/serial` shares the Type-C cable with the log, kshell and the PC link (3.3).
@@ -639,7 +639,6 @@ The PC reaches the whole tree over the Type-C cable, with the calls programs use
 **Goal, from 3.8** (Andre, 2026-12-27; DECISIONS "Tests over the PC link do everything a user can do"): tests on the PC do everything a user can, with keyboard and mouse, and look into all of the system: the kernel, the WM, the applications. The protocol gets a document of its own (DECISIONS "The PC link's protocol has its own document").
 
 Open (3.8), in this order:
-- How keys and mouse events from the PC enter the system.
 - Whether the rest of the design below stays: the two states of the cable, the owner of the port, log text and packets, the protocol.
 - What Claude uses after a crash, when no link answers: probably still kshell from a script.
 - Whether "almost all tests" includes the kernel's own tests, now firmwares that report in the log (5.1a).
@@ -647,7 +646,9 @@ Open (3.8), in this order:
 Settled in 3.8:
 - **What it carries**: the calls a program can make, those for resources and those of the module `introspection` (DECISIONS "The PC can make the calls a program can make").
 - **Its place**: almost all tests use it; kshell is mostly a tool for the user (DECISIONS "The PC link is for tests, kshell for the user").
-- **Looking into applications and the WM**: the GUI library in each program gives its list of widgets: kind, text, place, state. A test finds a widget there and clicks its place with a real mouse event. What is only drawn is compared by screenshot (DECISIONS "Tests find widgets by name, and click them with the mouse"). How the list reaches the PC is left for the WM or the widget library ("Window manager" below).
+- **Looking into applications and the WM**: the GUI library in each program gives its list of widgets: kind, text, place, state. A test finds a widget there and clicks its place with a real mouse event. What is only drawn is compared by screenshot (DECISIONS "Tests find widgets by name, and click them with the mouse").
+- **Keys and mouse**: the PC writes the events to `/dev/keyboard` and `/dev/mouse`, and they go on as those of real devices. `@412 230` puts the pointer at a position (DECISIONS "The mouse can also give a position").
+- How the list of widgets reaches the PC is left for the WM or the widget library ("Window manager" below).
 
 What it is for, as said before 3.8 (Andre, 2026-12-27): running tests, using kshell, reading the log, and Claude finding and solving problems. The log needs nothing of its own: it is text on the cable as it happens, and `/dev/log` or kshell's `log` for what came before.
 
