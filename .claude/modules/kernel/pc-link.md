@@ -20,6 +20,8 @@ Each task adds its files.
 | `scripts/pc_link/port.py` | The Nano's port, opened without a reset; needs `pyserial` (3.5b) |
 | `scripts/pc_link/functions.py` | The names of functions in a crash report (3.6a2; the Nano's, 3.5b) |
 | `scripts/pc-link.py` | The tool: `log`, `show`, `set`, `do`, `restart`, `test` (3.6a2), `kshell` (3.6b2), and `--nano` with `reset` (3.5b) |
+| `scripts/pc_link/terminal.py` | The tool's command `kshell` without commands: this terminal becomes that of kshell (3.7a2) |
+| `scripts/pc_link/board_tests.py` | The board's tests: flashing, resets, the marks of `test/tests.txt` (3.7a2) |
 | `test/pc/pc-link-tool.sh` | Tests of the tool, with emulators |
 | `test/pc/pc-link.py` | Tests of the Python package, with emulators and with an invented board; with `--nano`, on the board |
 | `test/kernel/pc-link-packet.c` | Tests of the packets, on the PC and the Nano |
@@ -54,7 +56,7 @@ Each task adds its files.
   - On the Nano an interrupt keeps what arrives in 4 KB, since the port holds only 0.4 ms of it.
   - The socket is always there, in the daily build too. `pc-link` is a part, with values.
   - The tool is `scripts/pc-link.py`, with kshell's words (`show`, `set`, `do`). A second one stops and says who is using that computer.
-  - `nano.py` goes away with 3.7a2; the names of the `make` targets stay.
+  - `nano.py` went away with 3.7a2; the names of the `make` targets stay.
 - **2026-12-27, Two limits of the packet code (3.2a).** (Claude.) `packet_build` returns 0 for too much data, since this code has no log to complain in. A packet with a good CRC-32 but more data than the largest is damaged: with many zeros it can fit on the line, and its user has no room for it.
 - **2026-12-27, Small choices of the connection (3.2b).** (Claude.)
   - The answer to a CHECK sends again only messages that were sent before that CHECK. Why: one that left after the question isn't lost, and would be sent twice for nothing. The plan compared with all that was sent.

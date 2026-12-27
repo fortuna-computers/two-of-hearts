@@ -87,6 +87,12 @@ def _check_command(command):
         raise ValueError(f"a command of kshell can't have control characters: {command!r}")
 
 
+def make_plain(line):
+    """Kshell writes for a terminal: without its codes, and only the last state of a line that it
+    drew again and again."""
+    return re.sub(r"\x1b(\[[0-9;?]*[A-Za-z]|[78])", "", line).rpartition("\r")[2]
+
+
 def _now_us():
     return time.monotonic_ns() // 1000
 
@@ -179,9 +185,10 @@ class Link:
                 self._waiting.pop(number, None)
         return self._read_answer(waiting, answer_type)
 
-    def wait_log(self, text, seconds=REQUEST_S, after=0):
+    def wait_log(self, text, seconds=REQUEST_S, after=0, after_crash=False):
         """Waits for a line with this text, and returns it. Looks also at those that came before,
-        except the first `after` ones: len(link.log) for only new ones."""
+        except the first `after` ones: len(link.log) for only new ones. after_crash: goes on after
+        a crash, for what kshell shows then."""
         found = []
 
         def look():
@@ -198,7 +205,8 @@ class Link:
 
         look.next = after
         with self._changed:
-            self._wait(look, seconds, f"no {text!r} in the log", while_paused=True)
+            self._wait(look, seconds, f"no {text!r} in the log", while_paused=True,
+                       even_crashed=not after_crash)
         return found[0]
 
     def follow_log(self):

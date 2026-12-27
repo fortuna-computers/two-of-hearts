@@ -44,7 +44,7 @@ report() {
     failed=1
     echo "FAILED  $1:"
     if grep -q '^FAILED' "$logs/$1.log"; then
-        grep -aE '^FAILED|: failed: |stopped after|^nano.py' "$logs/$1.log"
+        grep -aE '^FAILED|: failed: |^stopped' "$logs/$1.log"
         echo "all of it: $logs/$1.log"
     else
         tail -30 "$logs/$1.log"
@@ -70,7 +70,7 @@ echo
 for suite in $pc_suites $board_suite; do
     if [ -n "${built[$suite]}" ]; then
         flashed=$(grep '^flashed in' "$logs/$suite.log")
-        result=$(grep -E '^(all [0-9]+ passed|[0-9]+ of [0-9]+ failed|stopped after)' "$logs/$suite.log" | tail -1)
+        result=$(grep -E '^(all [0-9]+ passed|[0-9]+ of [0-9]+ failed|stopped)' "$logs/$suite.log" | tail -1)
         printf '%-13s %s (built in %s s%s)\n' $suite "${result:-no result}" "${built[$suite]}" "${flashed:+, $flashed}"
     else
         printf '%-13s not built\n' $suite

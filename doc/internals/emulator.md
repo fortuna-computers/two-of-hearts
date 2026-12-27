@@ -555,13 +555,14 @@ stack, and in its checks it must allow for one part more, `pc-link`, in the list
 
 `build/pc/emulator-tests` is an emulator with the whole OS and the kernel's own tests. It takes the
 same options. It starts only the [PC link](pc-link.md), says `tests: waiting for the PC`, and does
-nothing more by itself. The PC then asks, with these actions of the part `pc-link`:
+nothing more by itself. The [board](nano.md#tests) has the same, with other tests. The PC then asks,
+with these actions of the part `pc-link`:
 
 | Action | |
 |---|---|
 | `test NAME ARGUMENT` | Runs one of the tests, and ends with it. The argument may be empty |
 | `start` | Starts the rest of the OS, as in the daily build |
-| `end` | Ends the emulator at once, with status 0. The PC gets no answer |
+| `end` | Only in the emulator: ends it at once, with status 0. The PC gets no answer |
 
 - `test` gives `ERROR_TEST_FAILED` if a check failed: the log says which. It gives
   `ERROR_BAD_REQUEST`, with the reason, if there is no such test or another one is running.
@@ -569,7 +570,7 @@ nothing more by itself. The PC then asks, with these actions of the part `pc-lin
 - While `test` or `start` runs, ask for nothing else: the list of parts may be changing.
 - After a test, its thread and its memory stay. One that needs an empty start needs a new emulator.
 - A test may call `parts_crashed`, and then no action works any more. The emulator then ends, with
-  status 0, when the PC disconnects.
+  status 0, when the PC disconnects. The board needs a reset.
 
 ```python
 with Emulator.start("build/pc/emulator-tests", "/tmp/two", ["--no-card"]) as computer:

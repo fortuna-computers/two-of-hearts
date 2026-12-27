@@ -20,11 +20,13 @@ make nano-kshell # kshell on the board, without a reset
 `PORT` is the serial port, `/dev/ttyACM0` if not given: `make nano-log PORT=/dev/ttyACM1`.
 
 ```
-0.002 platform: Nano, 32 MB
+0.002 platform: Nano, 32 MB, program 8b2a6ea62
 0.002 kernel: Two of Hearts 0826e80
 0.003 rom: 1 file, 315 bytes, version 0826e80
 0.004 kernel: started
 ```
+
+`program` has the first digits of the program's hash, by which the PC knows what is flashed.
 
 The [log](kernel-log.md) goes out at 3 Mbit/s. IDF's own messages appear among its lines,
 but only when something is wrong.
@@ -109,6 +111,10 @@ failed `assert` of IDF, and interrupts blocked for 0.8 s. Both cores stop. The r
 in `make nano-kshell`, opens [kshell](../user/kshell.md#after-a-kernel-crash) there. A reset (the
 button, or `make nano-log`) starts the board again, as does kshell's `restart`.
 
+The report is written on the stack of the thread that crashed. When that one has run out, it goes on
+into 2 KB below it, which every thread has only for this: they aren't in the size that kshell shows. A
+function with more local variables than that can still damage the free memory.
+
 Kshell then runs in the thread and on the core that crashed, but on a stack of its own of 16 KB,
 since the thread's may have run out. If kshell crashes too, it says so, and only a reset helps.
 
@@ -140,14 +146,27 @@ make nano-test TESTS="lock dev"    # those whose names start with "lock" or "dev
 make test-all                      # all of them, and the PC's at the same time
 ```
 
-It builds one program with all the tests, flashes it if the board has another (a change in the
-tests' image of `/rom` makes another too), and sends the
-name of each test over the cable. The tests run one after the other without a reset. The
-board is reset only before a test that asks for it, and after one that crashes, restarts the
-board or gives no result within 30 seconds. For each failed test, what it wrote is shown.
+The first two are `scripts/pc-link.py --nano test` ([PC tool](../user/pc-link.md#test)), in the
+Python of ESP-IDF, which can flash.
 
-All the tests together may take 5 minutes, resets included, building and flashing not. When they pass that, the run
-stops and fails, and says which tests are missing.
+All the tests are in one program, the board's [test build](emulator.md#the-test-build): the same as
+the emulator's, but without the action `end`, and with the tests of `test/nano/` in place of those
+that need programs or a card. It is flashed only if the board has another program (a change in the
+tests' image of `/rom` makes another too). The PC asks for each test over the
+[PC link](#the-pc-link), one after the other. The board is reset only at the start, before a test
+that asks for it, and after one that crashes, uses kshell, restarts the board or gives no result
+within 30 seconds. For each failed test, what the board wrote is shown.
+
+All the tests together may take 5 minutes, resets included, building and flashing not. When they pass
+that, the run stops and fails, and says which tests are missing.
+
+To look into the test build by hand, start the rest of the OS first:
+
+```sh
+scripts/pc-link.py --nano reset
+scripts/pc-link.py --nano do pc-link start
+scripts/pc-link.py --nano show
+```
 
 The tests are listed in `test/tests.txt`, in the order they run, with a mark if they
 need one:
@@ -164,8 +183,8 @@ drivers  test/kernel/drivers.c   fresh
   stay silent for 1 second, or more: `silent for 15 s` as the last text.
 - `keys=TEXT => ANSWER | TEXT => ANSWER...`, alone or after another mark: the PC waits for
   kshell's prompt, types each text and Enter, and the answer must come within 5 seconds. After a
-  crash it first presses a key. Without `expects=`, the last answer is the test's result line.
-  The board is reset after the test.
+  crash it first presses a key. Without `expects=`, the last answer is the test's result line, since
+  the link is paused while kshell is open. The board is reset after the test.
 
 What follows a `:` in the name goes to the test as an argument: `crash:stack` runs the case
 `stack` of `test/nano/crash.c`.

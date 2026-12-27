@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Looks into a running emulator, or the Nano: its log, and its drivers and modules, with the same
-words as kshell. Its programs go on running. It also runs the kernel's own tests, each in a new
-emulator. Description: doc/user/pc-link.md"""
+words as kshell. Its programs go on running. It also opens kshell there, and runs the kernel's own
+tests, each in a new emulator, or on the Nano. Description: doc/user/pc-link.md"""
 import argparse
 import concurrent.futures
 import contextlib
 import os
 import pathlib
-import re
 import subprocess
 import sys
 import tempfile
@@ -15,8 +14,12 @@ import time
 
 try:
     from pc_link import Crashed, Emulator, InUse, LinkEnded, LinkError, Nano, Refused, TimeLimit
+    from pc_link import board_tests
     from pc_link.computer import DEFAULT_FOLDER, DEFAULT_PORT
+    from pc_link.functions import EmulatorFunctions, NanoFunctions
     from pc_link.library import NUMBERS, ROOT
+    from pc_link.link import make_plain
+    from pc_link.terminal import run_terminal
 except ImportError as error:  # it says what to do, such as to run make
     sys.exit(str(error))
 
@@ -252,6 +255,9 @@ def run_restart(options):
 def run_reset(options):
     if not options.nano:
         raise Failure("only the Nano has a reset, with --nano; for an emulator, restart")
+    if options.log:
+        follow_log(options, lambda: Nano.start(options.port))
+        return
     with Nano.start(options.port) as board:
         try:
             board.link.open(RESTART_S)
@@ -261,12 +267,6 @@ def run_reset(options):
 
 
 # ---- log ----
-
-def make_plain(line):
-    """Kshell writes for a terminal: without its codes, and only the last state of a line that it
-    drew again and again."""
-    return re.sub(r"\x1b(\[[0-9;?]*[A-Za-z]|[78])", "", line).rpartition("\r")[2]
-
 
 def show_log(computer, name):
     """Until the link ends. Returns what to say then."""
@@ -291,10 +291,11 @@ def join_again(options):
             pass
 
 
-def run_log(options):
+def follow_log(options, connect_first):
+    """Until Ctrl-C, also after a restart. connect_first makes the first connection."""
     name = "board" if options.nano else "emulator"
     try:
-        computer = connect(options)
+        computer = connect_first()
         while True:
             with computer:
                 end = show_log(computer, name)
@@ -303,6 +304,10 @@ def run_log(options):
             print("-- connected again --", flush=True)
     except KeyboardInterrupt:
         pass
+
+
+def run_log(options):
+    follow_log(options, lambda: connect(options))
 
 
 # ---- kshell ----
@@ -319,7 +324,7 @@ def closing_kshell(computer):
     computer.close_kshell()
 
 
-def run_kshell(options):
+def run_commands(options):
     for command in options.commands[:-1]:
         if command.split() in (["exit"], ["restart"]):
             raise Failure(f"{command.strip()} must be the last command")
@@ -332,6 +337,29 @@ def run_kshell(options):
             except TimeLimit as error:
                 where = "make nano-kshell" if options.nano else "the emulator's terminal"
                 raise Failure(f"{error}; it may be waiting for an answer: look in {where}") from None
+
+
+def use_kshell(options):
+    """In this terminal, until Ctrl-]."""
+    if not sys.stdin.isatty():
+        raise Failure("without commands, kshell needs a terminal")
+    if options.nano:
+        line = Nano.open_line(options.port)
+        functions, opens = NanoFunctions(), "Ctrl-\\ or the button BOOT opens"
+    else:
+        line = Emulator.open_line(options.dir)
+        functions, opens = EmulatorFunctions(line.process()), "Ctrl-\\ opens"
+    with contextlib.closing(line):
+        print(f"{opens} kshell; Ctrl-] leaves", flush=True)
+        if not run_terminal(line, functions):
+            raise Failure("the cable is gone" if options.nano else "the emulator ended or restarted")
+
+
+def run_kshell(options):
+    if options.commands:
+        run_commands(options)
+    else:
+        use_kshell(options)
 
 
 # ---- test ----
@@ -381,9 +409,17 @@ def run_one_test(program, folder, name, limit):
 
 
 def run_test(options):
-    """Several at once, in one process, but shown in the order of the names."""
     if options.nano:
-        raise Failure("the board's tests run with make nano-test")
+        if not board_tests.run_tests(options.port, options.names):
+            raise Failure("not all passed")
+    elif options.names:
+        run_emulator_tests(options)
+    else:
+        raise Failure("which tests? They are in test/tests.txt")
+
+
+def run_emulator_tests(options):
+    """Several at once, in one process, but shown in the order of the names."""
 
     def run(i, name):
         try:
@@ -435,20 +471,24 @@ def read_options():
     command.add_argument("texts", metavar="TEXT", nargs="*")
     command.set_defaults(run=run_do)
 
-    command = commands.add_parser("kshell", help="run commands of kshell, each one argument; the "
-                                  "programs are paused meanwhile")
-    command.add_argument("commands", metavar="COMMAND", nargs="+")
+    command = commands.add_parser("kshell", help="run commands of kshell, each one argument, or "
+                                  "use it in this terminal, where Ctrl-] leaves; the programs are "
+                                  "paused meanwhile")
+    command.add_argument("commands", metavar="COMMAND", nargs="*")
     command.set_defaults(run=run_kshell)
 
     command = commands.add_parser("restart", help="restart the computer, and wait for it")
     command.set_defaults(run=run_restart)
 
     command = commands.add_parser("reset", help="pull the Nano's reset line, and wait for it")
+    command.add_argument("--log", action="store_true",
+                         help="show the log from its first line, until Ctrl-C")
     command.set_defaults(run=run_reset)
 
     command = commands.add_parser("test", help="run some of the kernel's own tests, listed in "
-                                  "test/tests.txt, each in a new emulator")
-    command.add_argument("names", metavar="NAME", nargs="+")
+                                  "test/tests.txt, each in a new emulator, or on the Nano")
+    command.add_argument("names", metavar="NAME", nargs="*",
+                         help="a test; on the Nano, all that start with it, or all without any")
     command.add_argument("--program", metavar="FILE", type=pathlib.Path,
                          default=ROOT / "build/pc/emulator-tests",
                          help="the emulator with the tests (default: %(default)s)")

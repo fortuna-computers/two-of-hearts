@@ -17,14 +17,18 @@
 #define OUR_INDEX 1
 /* From 4 to 12, below IDF's own tasks. */
 #define IDF_PRIORITY(priority) ((UBaseType_t)(priority) * 4)
+/* Below each stack, never used in normal running: after a stack overflow the crash code goes on
+ * using the same stack, about 1.1 KB more, which would damage the heap that kshell then reads. */
+#define SPARE 2048
 
 struct Thread {
     StaticTask_t tcb;
     TaskHandle_t task;
     void (*run)(void *);
     void *arg;
+    uint8_t *memory; /* the spare, then the stack */
     void *stack;
-    size_t stack_size;
+    size_t stack_size; /* without the spare, so that an overflow is still seen */
     int priority;
     _Atomic(Thread *) next; /* in one of the two lists */
 };
@@ -51,7 +55,7 @@ static void remove_living(Thread *t)
 
 static void thread_free(Thread *t)
 {
-    heap_caps_free(t->stack);
+    heap_caps_free(t->memory);
     heap_caps_free(t);
 }
 
@@ -104,11 +108,12 @@ Thread *thread_create(const char *name, void (*run)(void *), void *arg,
     stack = (stack + 15) & ~(size_t)15;
     t->run = run;
     t->arg = arg;
-    t->stack = mem_alloc(stack);
-    if (!t->stack) {
+    t->memory = mem_alloc(SPARE + stack);
+    if (!t->memory) {
         thread_free(t);
         return NULL;
     }
+    t->stack = t->memory + SPARE;
     t->stack_size = stack;
     t->priority = priority;
     /* Its return value comes too late: the thread may already be running, and even gone. */

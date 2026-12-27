@@ -30,7 +30,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `test/pc/kshell-parts.c` | `show`, `set`, `do` on the emulator's own drivers |
 | `test/pc/kshell-system.c` | `ps`, and `ram` where the memory ends |
 | `test/kshell/stack.c` | How much stack kshell needs |
-| `test/nano/kshell.c` | On the board: opened by an interrupt, typed in by `scripts/nano.py` |
+| `test/nano/kshell.c` | On the board: opened by an interrupt, typed in by `scripts/pc_link/board_tests.py` |
 | `test/pc/kshell-crash.c` | After crashes of all kinds, and when something is stuck; each scenario with a computer of its own |
 | `test/pc/computer.h` | The user of a computer, through a pipe or a terminal, for the tests |
 | `test/pc/kshell.c` | The whole, through pipes and through a terminal |

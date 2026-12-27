@@ -1,13 +1,13 @@
-/* What must end in a kernel crash: one case per run, named by the argument. tests.txt says what
+/* What must end in a kernel crash: one case per run, named by the argument. test/tests.txt says what
  * each one must show. */
 #include <stdlib.h>
 
+#include "build/tests.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "kernel.h"
 #include "log.h"
 #include "pc-link/packet.h"
-#include "runner.h"
 #include "test.h"
 
 static void write_to_8(void)

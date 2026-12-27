@@ -34,10 +34,9 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/nano/fault.c` | Faults, stack overflows and IDF's aborts become kernel crashes |
 | `platform/nano/main.c`, `drivers.c` | The start; the list of drivers, empty |
 | `platform/nano/kernel.cmake`, `sdkconfig.defaults` | The sources and IDF's options, for the OS and for the test firmware |
-| `scripts/nano.py` | From the PC: shows the log, runs kshell and the board's tests, names the functions of a crash |
 | `test/tests.txt`, `test/make-table.py` | The list of the kernel's own tests; makes the table of the test build, and checks that no file is missing |
-| `test/build/main.c`, `tests.h`, `fails.c` | The test build, so far only in the emulator: its start, its actions, a test that goes wrong on purpose (3.7a1) |
-| `test/nano/runner.c` | The board's: runs the test the PC names, until 3.7a2 |
+| `test/build/main.c`, `tests.h`, `fails.c` | The test build, in the emulator and on the board: its start, its actions, a test that goes wrong on purpose (3.7a1) |
+| `test/nano/main/CMakeLists.txt` | The board's test build, with the table from `make-table.py --nano` (3.7a2) |
 | `test/nano/cores.c`, `interrupt.c` | An `IrqLock` between the two cores; a real interrupt that wakes a thread |
 | `test/nano/console.c` | What arrives over the cable, also after the port overflowed (3.5b) |
 | `test/nano/accessible.c` | `mem_accessible` over the whole address space of the board |
@@ -65,8 +64,8 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 - **2026-12-25, The Nano's files are compiled as gnu17 (5.1a).** IDF's headers use `asm`. The PC still checks the common code as C17.
 - **2026-12-25, `console_write` masks its core's interrupts while it fills the serial port's buffer (5.1a).** So two threads can't both use the same room.
 - **2026-12-25, The test firmware and the OS share the start and the sources (5.1a).** `nano_init` and `platform/nano/kernel.cmake`, so the tests run on what the OS runs.
-- **2026-12-25, A crash on the Nano prints its program's hash (5.1b).** So `nano.py` never names functions from the wrong ELF file.
-- **2026-12-25, The Nano prints return addresses one byte earlier, inside the call (5.1b).** The board knows which addresses are returns; `nano.py` looks them all up the same way.
+- **2026-12-25, A crash on the Nano prints its program's hash (5.1b).** So the PC tool never names functions from the wrong ELF file.
+- **2026-12-25, The Nano prints return addresses one byte earlier, inside the call (5.1b).** The board knows which addresses are returns; the PC tool looks them all up the same way.
 - **2026-12-25, A crash test expects several texts (5.1b).** `expects=` in `test/tests.txt`, separated by ` | `, with `silent for N s` to check that a halted board doesn't restart.
 - **2026-12-25, The emulator frees an old framebuffer only when the screen driver starts again (6.3a).** The module may still be drawing when the driver stops.
 - **2026-12-25, The emulator blocks its signals before writing the lock file (6.3a).** A screenshot asked for too early can't end it.
@@ -95,7 +94,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 - **2026-12-26, The handler of SIGURG keeps `errno` (4.2b).** The wait of a pause changes it, and the signal may interrupt code that is about to read it.
 - **2026-12-26, `code_pause` waits with `nanosleep`, not `thread_sleep` (4.2b).** `thread_sleep` would use up a wake that the caller waits for.
 - **2026-12-26, BOOT counts on release, after 20 ms (4.2i).** Why: the cable's chip pulls the pin for a moment when a program on the PC opens the port, and kshell opened. DTR alone, held longer, presses it from the PC.
-- **2026-12-26, `nano.py kshell` turns DTR and RTS off in one step (4.2i).** Why: Linux turns both on at the opening; one alone resets the board or presses BOOT.
+- **2026-12-26, The PC tool's `kshell` turns DTR and RTS off in one step (4.2i).** Why: Linux turns both on at the opening; one alone resets the board or presses BOOT.
 - **2026-12-26, After a crash the counter of `time_now_us` no longer stops with the other core (4.2i).** Why: kshell waits by looking at the time.
 - **2026-12-26, On the Nano kshell runs on its own static stack of 16 KB after a crash, and `restart` is then `esp_restart_noos` (4.2i).** Why: the thread's stack may have run out, and IDF's shutdown handlers may wait for a lock.
 - **2026-12-26, If the window's own thread crashes, kshell runs in it and keeps the window working (4.2h).** From `console_read`. Why: only that thread may use SDL.

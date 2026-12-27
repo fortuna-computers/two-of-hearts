@@ -1,6 +1,7 @@
 /* The cable. What arrives: the interrupt keeps it, and an overflow of the port doesn't stop it for
  * good. What link_write sends: all of it, while its thread sleeps.
- * The chip joins the output to the input, so nobody needs to type; the PC sees it too. */
+ * The chip joins the output to the input, so nobody needs to type; the PC sees it too.
+ * The PC link reads the cable as well, so it pauses meanwhile. */
 #include <stdatomic.h>
 #include <string.h>
 
@@ -8,6 +9,7 @@
 #include "hal/uart_ll.h"
 #include "kernel.h"
 #include "log.h"
+#include "pc-link/pc-link.h"
 #include "platform.h"
 #include "test.h"
 
@@ -154,10 +156,12 @@ void kernel_main(void)
     for (size_t i = 0; i < MANY; i++)
         sent[i] = i == MANY - 1 ? '\n' : (char)('a' + i % 23);
 
+    pc_link_pause();
     test_arriving();
     test_sizes();
     test_time_of_others();
     test_wake_stays();
     test_log_line_waits();
+    pc_link_resume();
     test_end();
 }

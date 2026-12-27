@@ -31,7 +31,9 @@ void nano_init(void)
     console_init();
     drivers_init();
     button_init();
-    log_info("platform", "Nano, %u MB", (unsigned)(esp_psram_get_size() / (1024 * 1024)));
+    /* The PC tool compares the program's hash with what was built, to know whether to flash. */
+    log_info("platform", "Nano, %u MB, program %s",
+             (unsigned)(esp_psram_get_size() / (1024 * 1024)), esp_app_get_elf_sha256_str());
     rom_partition_find();
 }
 
@@ -67,8 +69,8 @@ static void print_address(uintptr_t address)
     print(text);
 }
 
-/* Says which thread it was and the functions that led here, as addresses: scripts/nano.py turns
- * them into names, with the program that has this hash. */
+/* Says which thread it was and the functions that led here, as addresses: scripts/pc-link.py
+ * turns them into names, with the program that has this hash. */
 static void print_functions(const RvExcFrame *fault)
 {
     void *callers[32];

@@ -51,15 +51,15 @@ ramdisk-shared      test/kernel/ramdisk-shared.c        fresh
 rom                 test/kernel/rom.c                   fresh
 drivers-early-stop  test/kernel/drivers-early-stop.c    fresh
 drivers-empty       test/kernel/drivers-empty.c         fresh
-crash:write         test/nano/crash.c   expects=memory fault at 0x8 | thread test, | write_to_8 at | silent for 15 s keys=log => CRASH: memory fault at 0x8 | tasks => test  | ram 0 => can't be read | restart => READY
+crash:write         test/nano/crash.c   expects=memory fault at 0x8 | thread test, | write_to_8 at | silent for 15 s keys=log => CRASH: memory fault at 0x8 | tasks => test  | ram 0 => can't be read | restart => Two of Hearts
 crash:jump          test/nano/crash.c   expects=at 0x0 | jump_to_null at
 crash:instruction   test/nano/crash.c   expects=invalid instruction at 0x | run_invalid_instruction at
-crash:stack         test/nano/crash.c   expects=stack overflow in thread small | use_all_stack at keys=log => CRASH: stack overflow in thread small | tasks => small  | ram 0 => can't be read | restart => READY
+crash:stack         test/nano/crash.c   expects=stack overflow in thread small | use_all_stack at keys=log => CRASH: stack overflow in thread small | heap => largest free piece | tasks => small  | ram 0 => can't be read | restart => Two of Hearts
 crash:abort         test/nano/crash.c   expects=abort() was called | thread test,
 crash:interrupts    test/nano/crash.c   expects=Interrupt wdt timeout on CPU0 | block_interrupts at
 crash:log           test/nano/crash.c   expects=memory fault at 0x8 | write_during_log at
 crash:sending       test/nano/crash.c   expects=memory fault at 0x8 | thread test, | write_during_packet at
-crash:core1         test/nano/crash.c   expects=memory fault at 0x8 | thread core1, | write_in_task at keys=heap => largest free piece | restart => READY
+crash:core1         test/nano/crash.c   expects=memory fault at 0x8 | thread core1, | write_in_task at keys=heap => largest free piece | restart => Two of Hearts
 crash:relock        test/nano/crash.c   expects=lock: this thread already holds it | lock_twice at
 crash:unlock        test/nano/crash.c   expects=unlock: this thread doesn't hold it | thread other,
 crash:two           test/nano/crash.c   expects=the first of two | thread test, | crash_while_another_faults at | silent for 3 s

@@ -8,7 +8,9 @@ need an emulator or a line."""
 import ctypes
 import os
 import pathlib
+import pty
 import re
+import select
 import signal
 import socket
 import subprocess
@@ -331,6 +333,10 @@ def test_kshell_after_crash(folder):
             check("kernel: CRASH: reason 42\n" in computer.kshell("log", SOON_S), "log")
         computer.close_kshell()
         check("fake " in computer.kshell("show", SOON_S), "it stays open")
+        before = len(computer.log)
+        computer.type("help log\r")
+        computer.wait_log("shows the kernel's log", SOON_S, before, after_crash=True)
+        catch(Crashed, computer.wait_log, "never", SOON_S)
         catch(Crashed, computer.part, "fake")
     check(computer.process.returncode == -signal.SIGABRT, computer.process.returncode)
 
@@ -420,6 +426,49 @@ def test_tool(folder):
     left = [path.parent.name for path in pathlib.Path("/proc").glob("[0-9]*/cmdline")
             if folder.encode() in read_or_nothing(path)]
     check(not left, f"emulators that go on: {left}")
+
+
+def test_terminal(folder):
+    """The command kshell without commands: this script is the user, at a terminal."""
+    def wait(text):
+        nonlocal shown
+        limit = time.monotonic() + SOON_S
+        while text not in shown:
+            if not select.select([user], [], [], max(limit - time.monotonic(), 0))[0]:
+                raise AssertionError(f"no {text!r} in {shown!r}")
+            shown += os.read(user, 4096)
+        shown = shown.partition(text)[2]
+
+    shown = b""
+    user, terminal = pty.openpty()
+    os.mkdir(folder)
+    with open(f"{folder}/output", "wb") as output:
+        emulator = subprocess.Popen([EMULATOR, "--dir", folder, "--no-card"],
+                                    stdin=subprocess.DEVNULL, stdout=output, stderr=output)
+    tool = None
+    try:
+        Emulator.join(folder, seconds=SOON_S).close()
+        tool = subprocess.Popen([TOOL, "--dir", folder, "kshell"], stdin=terminal, stdout=terminal,
+                                stderr=terminal)
+        wait(b"Ctrl-] leaves")
+        check("in use by process" in str(catch(InUse, Emulator.join, folder)), "it has the lock")
+        os.write(user, b"\x1c")
+        wait(b"kshell> ")
+        os.write(user, b"help log\r")
+        wait(b"shows the kernel's log")
+        os.write(user, b"exit\r")
+        wait(b"exit")
+        os.write(user, b"\x1d")
+        check(tool.wait(SOON_S) == 0, tool.returncode)
+        with Emulator.join(folder, seconds=SOON_S) as computer:
+            check(computer.part("sound").name == "sound", "kshell closed, and the emulator goes on")
+    finally:
+        for process in (tool, emulator):
+            if process:
+                process.kill()
+                process.wait()
+        os.close(user)
+        os.close(terminal)
 
 
 def read_or_nothing(path):
@@ -771,7 +820,7 @@ def test_nano(port):
 
 WITH_FOLDER = [test_one_emulator, test_in_use, test_killed, test_restart, test_bad_start, test_crash,
                test_kshell_script, test_kshell_after_crash,
-               test_whole_os, test_tests, test_tool]
+               test_whole_os, test_tests, test_tool, test_terminal]
 WITHOUT = [test_structs, test_restart_while_paused, test_time_limit, test_crash_on_a_cable,
            test_crashed_before, test_kshell_of_a_crashed_board, test_kshell_late_answers,
            test_kshell_never_answers, test_kshell_ends,

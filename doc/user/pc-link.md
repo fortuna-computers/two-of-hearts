@@ -13,6 +13,7 @@ scripts/pc-link.py do sound              # the actions of one
 scripts/pc-link.py do sound restart      # runs an action
 scripts/pc-link.py log                   # the log, until Ctrl-C
 scripts/pc-link.py kshell "show fs"      # runs a command of kshell
+scripts/pc-link.py kshell                # kshell there, in this terminal
 scripts/pc-link.py restart               # restarts the computer
 scripts/pc-link.py test lock             # runs a test of the kernel, in a new emulator
 ```
@@ -39,13 +40,14 @@ gives another port than `/dev/ttyACM0`. All the commands are the same, and there
 ```sh
 scripts/pc-link.py --nano show
 scripts/pc-link.py --nano --port /dev/ttyACM1 log
-scripts/pc-link.py --nano reset     # pulls the reset line, and waits until the board answers
+scripts/pc-link.py --nano reset        # pulls the reset line, and waits until the board answers
+scripts/pc-link.py --nano reset --log  # shows the log from the first line, until Ctrl-C
 ```
 
 - `reset` works also when the board is stuck or has crashed. `restart` asks the board to do it.
 - It needs `pyserial`, in the Python that runs it.
-- Don't use the port with `make nano-kshell` or `make nano-log` at the same time: each would get a part
-  of what the board writes.
+- `make nano-log` is `reset --log`, `make nano-kshell` is `kshell`, and `make nano-test` builds the
+  tests and is `test`. They use the Python of ESP-IDF, which has `pyserial`.
 - `log` goes on by itself when the board restarts, and shows all from the first line.
 - If the board had crashed before the command, it says so. `kshell log` then shows why.
 - The names of the functions in a crash need the program that is on the board in `build/nano`.
@@ -121,6 +123,13 @@ It also works after the kernel has crashed, and then leaves kshell open. That is
 emulator with a terminal. One without a terminal ends after a crash as soon as nobody is connected, so
 only the [script](../internals/pc-tool.md#kshell) that was connected can look.
 
+Without commands, `kshell` makes this terminal that of kshell there. It shows all that the computer
+writes, with the names of the functions if it crashes, and sends each key at once, also Ctrl-C.
+
+- Ctrl-\ opens kshell, and on the Nano so does the button BOOT.
+- Ctrl-] leaves. Kshell stays as it was: if it is open, the programs stay paused.
+- It doesn't restart the computer. When the emulator ends or the cable is gone, it says so and ends.
+
 ## Crashes
 
 If the kernel crashes during another command, the command shows the report, and ends with status 1.
@@ -151,16 +160,24 @@ RESULT: ok
 - Each test gets a new emulator with a temporary folder, so `--dir` doesn't count. As many run at once as the PC has cores.
 - For one that fails, what the emulator wrote is shown. A crash is a failure, with its report.
 - What follows a `:` in a name goes to the test as an argument.
+- `test` without a name does nothing here.
 - `--limit SECONDS`: the most that each may take, 150 if not given.
 - `--program FILE`: another [test build](../internals/emulator.md#the-test-build), such as
   `build/pc-threads/emulator-tests`.
+
+With `--nano` they run on the board, one after the other, and it flashes them first if needed
+([Nano](../internals/nano.md#tests)). `make nano-test` builds them and does this.
+
+- A name stands for all the tests that start with it. Without names, all of them run.
+- Flashing needs the Python of ESP-IDF.
+- `--limit` and `--program` don't count.
 
 ## Status
 
 | Status | When |
 |---|---|
 | 0 | it was done; also `log` after Ctrl-C |
-| 1 | it was refused, the kernel crashed, or nobody answers |
+| 1 | it was refused, a test failed, the kernel crashed, or nobody answers |
 | 2 | wrong arguments |
 
 The reasons go to the standard error output.

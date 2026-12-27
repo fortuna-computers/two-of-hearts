@@ -87,7 +87,8 @@ the crash the link sends no more packets, only what `type` sends. If the board h
   first; after `join`, only those written since. What kshell shows is there too.
 - `computer.wait_log(text, seconds=30, after=0)` waits for a line that contains `text`, and returns
   it. A line that had already come counts. For only new ones, take `after=len(computer.log)` before
-  doing what causes the line.
+  doing what causes the line. After a crash it raises `Crashed`, unless `after_crash=True`, for what
+  kshell shows then.
 - `computer.follow_log()` gives each line as it comes, first those that had already come. After the
   last one it raises `Crashed`, when the report is complete, or `LinkEnded`.
 
@@ -163,8 +164,8 @@ When the kernel crashes or the link ends, every call that is waiting ends at onc
 exception, and so does each one made later. The object doesn't connect again: make another.
 
 A crash is noticed by its line in the log, `kernel: CRASH: `. The report is that line and what
-follows, until nothing comes for 0.5 s or the link closes. Kshell is then open, so `type` still
-works, until `close`.
+follows, until nothing comes for 0.5 s or the link closes. Kshell can then be used: `type` still
+works until `close`, and `wait_log` with `after_crash=True`.
 
 `computer.functions.explain(line)` gives the lines to show after one of the report: the name of the
 function, when the report has only its address. Call it before `close`, since for an emulator it reads
@@ -178,7 +179,7 @@ Only one script at a time can use a computer. Each takes a lock, a file in `$XDG
 command line of the process that holds it. Linux frees the lock when that process ends, also after
 `kill -9`; the file stays, and does no harm.
 
-Programs that aren't made with this package, such as `socat` and `make nano-kshell`, don't take the lock. If one is
+Programs that aren't made with this package, such as `socat`, don't take the lock. If one is
 connected, requests end with `LinkEnded`, after 5 s without an answer.
 
 ## How it works
@@ -189,6 +190,8 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
 | `link.py` | `Link`: requests and text over any line, and the exceptions |
 | `port.py` | The Nano's serial port. Only this one needs `pyserial` |
 | `functions.py` | `EmulatorFunctions` and `NanoFunctions`: names for the addresses in a crash report |
+| `terminal.py` | The tool's command `kshell`: the bytes of the line, without a `Link` |
+| `board_tests.py` | The tool's `--nano test`: flashing, resets, and the marks of `test/tests.txt` |
 | `structs.py` | The structs of the messages, in Python |
 | `library.py` | Loads `libpc-link.so`; `PC_LINK_LIBRARY` gives another path |
 | `library.c` | The part of that library that isn't the kernel's |

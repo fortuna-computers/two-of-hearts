@@ -74,10 +74,11 @@ class Computer:
         """All the complete lines that have come."""
         return self.link.log
 
-    def wait_log(self, text, seconds=REQUEST_S, after=0):
+    def wait_log(self, text, seconds=REQUEST_S, after=0, after_crash=False):
         """Waits for a line with this text, and returns it. Looks also at those that came before,
-        except the first `after` ones: len(computer.log) for only new ones."""
-        return self.link.wait_log(text, seconds, after)
+        except the first `after` ones: len(computer.log) for only new ones. after_crash: goes on
+        after a crash, for what kshell shows then."""
+        return self.link.wait_log(text, seconds, after, after_crash)
 
     def follow_log(self):
         """Gives each complete line as it comes, first those that had already come. After the last
@@ -326,8 +327,10 @@ class Emulator(Computer):
         folder = os.path.abspath(os.path.expanduser(folder))
         return _try_until(lambda limit: cls._join_now(folder, limit), seconds)
 
-    @classmethod
-    def _join_now(cls, folder, answer_limit):
+    @staticmethod
+    def open_line(folder=DEFAULT_FOLDER):
+        """Only the line to the emulator that has this folder, without a Link: for a terminal."""
+        folder = os.path.abspath(os.path.expanduser(folder))
         user_lock = _UserLock(f"{folder}/link")
         try:
             line = _Socket(folder)
@@ -335,6 +338,11 @@ class Emulator(Computer):
             user_lock.free()
             raise LinkEnded(f"no emulator is running in {folder}") from error
         line.user_lock = user_lock
+        return line
+
+    @classmethod
+    def _join_now(cls, folder, answer_limit):
+        line = cls.open_line(folder)
         number = line.process()
         link = Link(line)
         # The first connection after a restart may still reach the old socket, which closes.
@@ -372,8 +380,9 @@ class Nano(Computer):
         is restarting, or in use."""
         return _try_until(lambda limit: cls._connect(port, limit), seconds)
 
-    @classmethod
-    def _connect(cls, port, answer_limit=None, reset=False):
+    @staticmethod
+    def open_line(port=DEFAULT_PORT):
+        """Only the line to the board, without a Link and without a reset: for a terminal."""
         try:
             from .port import Cable
         except ImportError as error:
@@ -386,6 +395,11 @@ class Nano(Computer):
             user_lock.free()
             raise LinkEnded(f"no board at {port}: {error.strerror or error}") from error
         cable.user_lock = user_lock
+        return cable
+
+    @classmethod
+    def _connect(cls, port, answer_limit=None, reset=False):
+        cable = cls.open_line(port)
         if reset:
             cable.reset()
         link = Link(cable, crashed_before="the board has crashed; make nano-kshell shows why")
