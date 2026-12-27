@@ -1,3 +1,1 @@
-# Test failures
-
-All green at b3a0ec2 (2026-12-26): `make test` 53, `make test-threads` 49, `make test-memory` 52, `make nano-test` 45.
+All green at 2f010e2 (2026-12-27): `make test` 67, `make test-threads` 61, `make test-memory` 66, `make nano-test` 50. `make examples-test` not run: the target does not exist yet (12.2a).
