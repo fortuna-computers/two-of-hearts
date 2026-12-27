@@ -92,6 +92,11 @@ Each task adds its files.
 - **2026-12-27, Small choices of sending by interrupt (3.3).** (Claude.)
   - `link_write` puts the first bytes in the port itself. Why: a packet of up to 128 bytes then needs no interrupt and no sleep.
   - The wake that it leaves for its caller, so that none is lost, also ends the caller's next `thread_sleep` at once. The link only looks once more for nothing; a test that sleeps for a measured time must use the wake up first.
+- **2026-12-27, The board's tests over the link (3.7a2).** (Claude.)
+  - `make nano-log` is one command, `reset --log`. Why: with `reset` and then `log` the first lines would be lost.
+  - The interactive `kshell` takes the lock of the PC tool. Why: a second program is told who uses the computer, instead of getting a part of the text.
+  - `crash:stack` also runs kshell's `heap`. Why: it walks the free memory that the overflow used to damage.
+  - After a crash the tests wait for "Two of Hearts" from a restart. Why: nothing says READY any more.
 
 ## Measured on the cable (3.5b and 3.3, 2026-12-27)
 
