@@ -2,7 +2,17 @@
 
 Goal: the board's tests over the link, with the same build and list as the emulator's, and `nano.py` gone. After 3.7a1 and 3.5b.
 
-Decisions: as 3.7a1; DECISIONS "The board's tests: at most 5 minutes".
+Decisions: as 3.7a1; DECISIONS "The board's tests: at most 5 minutes"; `modules/kernel/platform.md` "Spare memory below each stack".
+
+## Start from the branch `skipped/3.7a2`
+
+The queue built this plan twice on 2026-12-27 and stopped at one test, `crash:stack` (`QUEUE_REPORT.md`, the two entries 3.7a2). Don't build it again: `git merge --squash skipped/3.7a2`, the more complete one, with its documents. `skipped/3.7a2-2` is only for comparison.
+- `master` went on (3.3, 3.6b1, 3.6b2), so expect conflicts: `pc-link.md` (module), `scripts/pc-link.py`, `scripts/pc_link/link.py`, `test/nano/console.c`, `test/nano/crash.c`, `test/tests.txt`, and `plans/nano-serial.md`, which stays deleted.
+- 3.6b2 came first, so this task joins the two commands `kshell`: with commands it runs them, without any it is the interactive one.
+
+## The spare memory below each stack
+
+Part of this task, in `platform/nano/thread.c`. `Thread` gets `uint8_t *memory`; `thread_create` allocates `SPARE + stack` there, with `#define SPARE 2048`, and sets `t->stack = t->memory + SPARE`; `thread_free` frees `t->memory`. `stack_size` stays without the spare, so FreeRTOS and the crash report still see the overflow. 512 bytes weren't enough.
 
 ## The build
 
@@ -31,6 +41,7 @@ Decisions: as 3.7a1; DECISIONS "The board's tests: at most 5 minutes".
 
 ## Tests
 
+- `crash:stack` passes, and kshell's `heap` works after it. Also `crash:core1`, `thread` and `memory`.
 - All of the board's tests, with the names that ran before. The time: on 2026-12-27 they took 75 s and 22 s to flash. If it is much longer, find out why before the commit, and write both times in it.
 - `start` on the board, then `show`: all parts working.
 - `make nano-test TESTS=crash`, and with a name that doesn't exist.
