@@ -8,7 +8,9 @@
 
 #include "devices/disk.h"
 #include "fs/card.h"
+#include "fs/dates.h"
 #include "fs/fat.h"
+#include "fs/files.h"
 #include "fs/partition.h"
 #include "kernel.h"
 #include "log.h"
@@ -32,7 +34,7 @@ struct Event {
 struct Mounting {
     Card card;
     Volume *volume; /* of fs: what the events tell */
-    Volume *fat;    /* NULL after unmounting */
+    Volume *fat, *files; /* the second is above the first. NULL after unmounting */
     bool measured;  /* its free space is known, so asking again is fast */
     Event mounted, unmounted;
 };
@@ -44,8 +46,8 @@ struct Open {
         File file;
         Folder folder;
     };
-    File *fat_file; /* one of these two */
-    Folder *fat_folder;
+    File *file_below; /* one of these two */
+    Folder *folder_below;
     Open *next, **link; /* in the slot's list, while there is something below */
 };
 
@@ -241,14 +243,14 @@ static Error close_below(Slot *s, Open *o)
 {
     Error e = OK;
 
-    if (!o->fat_file && !o->fat_folder)
+    if (!o->file_below && !o->folder_below)
         return ERROR_GONE;
-    if (o->fat_file)
-        e = file_close(o->fat_file);
+    if (o->file_below)
+        e = file_close(o->file_below);
     else
-        folder_close(o->fat_folder);
-    o->fat_file = NULL;
-    o->fat_folder = NULL;
+        folder_close(o->folder_below);
+    o->file_below = NULL;
+    o->folder_below = NULL;
     *o->link = o->next;
     if (o->next)
         o->next->link = o->link;
@@ -283,7 +285,16 @@ static Error mount_below(Slot *s, Mounting *m, char *reason, size_t size)
     lock(&fat_lock);
     e = fat_mount(&m->card.sectors, &m->fat);
     unlock(&fat_lock);
-    if (e == OK && partition.others > 0)
+    if (e != OK)
+        return e;
+    e = files_mount(m->fat, s->name, m->card.sectors.read_only, &m->files);
+    if (e != OK) {
+        lock(&fat_lock);
+        fat_unmount(m->fat);
+        unlock(&fat_lock);
+        return e;
+    }
+    if (partition.others > 0)
         log_info("fs", "%s: ignored %u other partition%s", s->name, partition.others,
                  partition.others == 1 ? "" : "s");
     return e;
@@ -338,10 +349,11 @@ static void unmount_card(Slot *s)
 
     while (s->open)
         close_below(s, s->open);
+    files_unmount(m->files); /* nothing is open, so these two can't fail */
     lock(&fat_lock);
-    fat_unmount(m->fat); /* nothing is open, so it can't fail */
+    fat_unmount(m->fat);
     unlock(&fat_lock);
-    m->fat = NULL;
+    m->fat = m->files = NULL;
     s->mounting = NULL;
 
     lock(&fs_lock);
@@ -360,7 +372,7 @@ static void unmount_gone(Slot *s)
 /* The size and the free space, from below. */
 static Error measure(Slot *s, VolumeInfo *info)
 {
-    Error e = volume_info(s->mounting->fat, info);
+    Error e = volume_info(s->mounting->files, info);
 
     if (e != OK)
         return e;
@@ -579,13 +591,18 @@ static Error end(Slot *s, Error e)
     return e;
 }
 
-/* The same after a call that may change the free space. */
-static Error end_change(Slot *s, Error e)
+/* After a call that may change the free space. For the values only: an error isn't that call's. */
+static void measure_again(Slot *s)
 {
     VolumeInfo info;
 
     if (s->mounting->measured)
-        measure(s, &info); /* for the values only: an error isn't this call's */
+        measure(s, &info);
+}
+
+static Error end_change(Slot *s, Error e)
+{
+    measure_again(s);
     return end(s, e);
 }
 
@@ -599,7 +616,7 @@ static Error begin_open(Open *o)
     Slot *s = slot_of(o);
     Error e = begin(s);
 
-    if (e == OK && !o->fat_file && !o->fat_folder) { /* of an earlier card */
+    if (e == OK && !o->file_below && !o->folder_below) { /* of an earlier card */
         unlock(&s->lock);
         e = ERROR_GONE;
     }
@@ -608,7 +625,7 @@ static Error begin_open(Open *o)
 
 static Volume *below(Volume *v)
 {
-    return ((Slot *)v)->mounting->fat;
+    return ((Slot *)v)->mounting->files;
 }
 
 /* A new Open, or NULL without memory. */
@@ -629,7 +646,7 @@ static Error open_file(Volume *v, const char *path, unsigned how, File **file)
     if (e != OK)
         return e;
     Open *o = make_open(v);
-    e = o ? volume_open(below(v), path, how, &o->fat_file) : ERROR_NO_MEMORY;
+    e = o ? volume_open(below(v), path, how, &o->file_below) : ERROR_NO_MEMORY;
     if (e == OK) {
         add_open(s, o);
         *file = &o->file;
@@ -644,7 +661,7 @@ static Error read_file(File *f, uint64_t position, void *to, size_t size, size_t
     Open *o = (Open *)f;
     Error e = begin_open(o);
 
-    return e == OK ? end(slot_of(o), file_read(o->fat_file, position, to, size, got)) : e;
+    return e == OK ? end(slot_of(o), file_read(o->file_below, position, to, size, got)) : e;
 }
 
 static Error write_file(File *f, uint64_t position, const void *from, size_t size,
@@ -653,7 +670,7 @@ static Error write_file(File *f, uint64_t position, const void *from, size_t siz
     Open *o = (Open *)f;
     Error e = begin_open(o);
 
-    return e == OK ? end_change(slot_of(o), file_write(o->fat_file, position, from, size, written))
+    return e == OK ? end_change(slot_of(o), file_write(o->file_below, position, from, size, written))
                    : e;
 }
 
@@ -662,7 +679,7 @@ static Error append_to_file(File *f, const void *from, size_t size, size_t *writ
     Open *o = (Open *)f;
     Error e = begin_open(o);
 
-    return e == OK ? end_change(slot_of(o), file_append(o->fat_file, from, size, written)) : e;
+    return e == OK ? end_change(slot_of(o), file_append(o->file_below, from, size, written)) : e;
 }
 
 static Error set_file_size(File *f, uint64_t size)
@@ -670,7 +687,7 @@ static Error set_file_size(File *f, uint64_t size)
     Open *o = (Open *)f;
     Error e = begin_open(o);
 
-    return e == OK ? end_change(slot_of(o), file_set_size(o->fat_file, size)) : e;
+    return e == OK ? end_change(slot_of(o), file_set_size(o->file_below, size)) : e;
 }
 
 static Error flush_file(File *f)
@@ -678,7 +695,7 @@ static Error flush_file(File *f)
     Open *o = (Open *)f;
     Error e = begin_open(o);
 
-    return e == OK ? end(slot_of(o), file_flush(o->fat_file)) : e;
+    return e == OK ? end(slot_of(o), file_flush(o->file_below)) : e;
 }
 
 static Error info_of_file(File *f, FileInfo *info)
@@ -686,7 +703,7 @@ static Error info_of_file(File *f, FileInfo *info)
     Open *o = (Open *)f;
     Error e = begin_open(o);
 
-    return e == OK ? end(slot_of(o), file_info(o->fat_file, info)) : e;
+    return e == OK ? end(slot_of(o), file_info(o->file_below, info)) : e;
 }
 
 /* These two work without the card too. */
@@ -698,6 +715,8 @@ static Error close_open(Open *o)
     Error e = close_below(s, o);
     if (!is_card_in(s))
         e = ERROR_GONE;
+    else if (e != ERROR_GONE) /* a removed file goes with its last user */
+        measure_again(s);
     unlock(&s->lock);
     mem_free(o);
     return e;
@@ -721,7 +740,7 @@ static Error open_folder(Volume *v, const char *path, Folder **folder)
     if (e != OK)
         return e;
     Open *o = make_open(v);
-    e = o ? volume_open_folder(below(v), path, &o->fat_folder) : ERROR_NO_MEMORY;
+    e = o ? volume_open_folder(below(v), path, &o->folder_below) : ERROR_NO_MEMORY;
     if (e == OK) {
         add_open(s, o);
         *folder = &o->folder;
@@ -736,7 +755,7 @@ static Error next_in_folder(Folder *f, char name[FILE_NAME_SIZE], FileInfo *info
     Open *o = (Open *)f;
     Error e = begin_open(o);
 
-    return e == OK ? end(slot_of(o), folder_next(o->fat_folder, name, info)) : e;
+    return e == OK ? end(slot_of(o), folder_next(o->folder_below, name, info)) : e;
 }
 
 static Error info_by_path(Volume *v, const char *path, FileInfo *info)
@@ -829,6 +848,7 @@ void fs_init(void)
 {
     lock_init(&fs_lock);
     lock_init(&fat_lock);
+    dates_init();
     for (int i = 0; i < SLOTS; i++) {
         Slot *s = &slots[i];
 

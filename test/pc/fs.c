@@ -144,6 +144,46 @@ static void test_unreadable(void)
     CHECK(count_in_log(line) == 1 && !fs_next(NULL));
 }
 
+/* A value of the first volume that `show fs` lists. */
+static uint64_t volume_value(unsigned number)
+{
+    ValueData data[6];
+    PartValue value;
+
+    CHECK(part_value_find(part_find("fs"), "volumes", &value));
+    CHECK(part_value_item(&value, 0, data, 6) == ITEM_OK);
+    return data[number].unsigned_number;
+}
+#define FREE volume_value(3)
+#define OPEN_FILES volume_value(5)
+
+/* A file removed while two have it open, and the same card after a kill in that moment. */
+static void test_removed(Volume *v)
+{
+    static uint8_t data[200000];
+    File *reader, *writer;
+    size_t done;
+
+    CHANGE("mv -f first.img card.img", 0, 1);
+    WAIT_FOR(FREE > 0);
+    uint64_t before = FREE;
+    CHECK(volume_open(v, "gone", OPEN_WRITE | OPEN_NEW, &writer) == OK);
+    CHECK(volume_open(v, "GONE", OPEN_READ, &reader) == OK && OPEN_FILES == 2);
+    CHECK(file_write(writer, 0, data, sizeof data, &done) == OK);
+    CHECK(volume_remove(v, "gone") == OK && volume_look(v, "gone") == ERROR_FILE_NOT_FOUND);
+    CHECK(file_close(writer) == OK && OPEN_FILES == 1 && fs_unmount(v) == ERROR_FILE_OPEN);
+    CHECK(before - FREE >= sizeof data);
+    run("cp card.img killed.img");
+    CHECK(file_close(reader) == OK && OPEN_FILES == 0);
+    CHECK(before - FREE < 2000); /* only the hidden folder is left */
+
+    CHANGE("mv card.img first.img && mv killed.img card.img", 1, 1);
+    WAIT_FOR(FREE > 0);
+    CHECK(before - FREE < 2000 && volume_has(v, "which", "first"));
+    CHANGE("mv card.img killed.img", 1, 0);
+    run("fsck.fat -n killed.img && rm killed.img");
+}
+
 /* ---- The clock ---- */
 
 #define NOW (INT64_C(1782000001) * 1000000 + 999999) /* 2026-06-21 00:00:01.999999 UTC */
@@ -162,6 +202,12 @@ static int64_t date_of(Volume *v, const char *path)
     return info.changed;
 }
 
+/* Exact dates are forgotten. */
+static void remount(Volume *v)
+{
+    CHECK(fs_unmount(v) == OK && fs_mount(v) == OK);
+}
+
 static void test_clock(Volume *v)
 {
     static const FileChanges first = { .set_changed = true, .changed = INT64_MIN };
@@ -175,16 +221,19 @@ static void test_clock(Volume *v)
     volume_set_clock(now, -180);
     CHECK(volume_now() == NOW && volume_minutes_east() == -180);
     volume_put(v, "in Brazil", "x");
-    CHECK(date_of(v, "in Brazil") == even);
+    CHECK(date_of(v, "in Brazil") == NOW);
     CHECK(volume_open(v, "in Brazil", OPEN_WRITE | OPEN_EMPTY, &file) == OK);
-    CHECK(file_info(file, &info) == OK && info.changed == even && file_close(file) == OK);
-    CHECK(volume_create_folder(v, "folder") == OK && date_of(v, "folder") == even);
+    CHECK(file_info(file, &info) == OK && info.changed == NOW && file_close(file) == OK);
+    CHECK(volume_create_folder(v, "folder") == OK && date_of(v, "folder") == NOW);
+    remount(v); /* from here on, the card's dates */
+    CHECK(date_of(v, "in Brazil") == even && date_of(v, "folder") == even);
 
     /* The card has the local time, 21:00 of the day before. */
     volume_set_clock(now, 0);
     CHECK(date_of(v, "in Brazil") == even - HOURS(3));
     volume_set_clock(now, 330);
     volume_put(v, "in India", "x");
+    remount(v);
     CHECK(date_of(v, "in India") == even);
     CHECK(volume_change(v, "in India", &first) == OK && volume_look(v, "in India") == OK);
     CHECK(date_of(v, "in India") == INT64_C(315532800) * 1000000 - HOURS(5) - HOURS(1) / 2);
@@ -220,6 +269,7 @@ void kernel_main(void)
         test_by_hand(v);
         test_read_only(v);
         test_unreadable();
+        test_removed(v);
         test_clock(v);
         CHECK(fs_unmount(v) == OK);
     }

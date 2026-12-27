@@ -2,7 +2,9 @@
  * Reading: the test puts volume_content in the volume by its own means, and then calls
  * volume_test_reading.
  * Writing: volume_test_opening, _writing, _names, _changes and _full, in any order, each once on
- * one volume. They leave a few files. */
+ * one volume. They leave a few files.
+ * Files that are open: volume_test_open_files and, if several threads may call the volume,
+ * volume_test_appends. */
 #ifndef TEST_VOLUME_H
 #define TEST_VOLUME_H
 
@@ -763,6 +765,303 @@ static inline void volume_test_full(Volume *v)
     CHECK(file_close(full) == OK && file_close(other) == OK);
     CHECK(volume_create_link(v, "full/link", "x") == OK);
     CHECK(volume_remove(v, "full/large") == OK && volume_remove(v, "full/other") == OK);
+}
+
+/* ---- Files that are open ---- */
+
+/* Does this open file have this text? */
+static inline bool volume_reads(File *file, const char *text)
+{
+    char data[200];
+    size_t got = 0;
+    FileInfo info;
+
+    return file_read(file, 0, data, sizeof data, &got) == OK && got == strlen(text) &&
+           memcmp(data, text, got) == 0 && file_info(file, &info) == OK && info.size == got;
+}
+
+static inline void volume_append(File *file, const char *text)
+{
+    size_t written;
+
+    CHECK(file_append(file, text, strlen(text), &written) == OK && written == strlen(text));
+}
+
+/* How many things a list of this folder gives; `size` is of the one called `name`. */
+static inline unsigned volume_count(Volume *v, const char *path, const char *name, uint64_t *size)
+{
+    static char found[FILE_NAME_SIZE];
+    unsigned count = 0;
+    FileInfo info;
+    Folder *folder;
+
+    *size = UINT64_MAX;
+    CHECK(volume_open_folder(v, path, &folder) == OK);
+    if (!folder)
+        return 0;
+    while (folder_next(folder, found, &info) == OK && found[0]) {
+        if (strcmp(found, name) == 0)
+            *size = info.size;
+        count++;
+    }
+    folder_close(folder);
+    return count;
+}
+
+/* A reader, and then a writer of the same file. */
+static inline void volume_test_two_users(Volume *v)
+{
+    File *reader, *writer, *third;
+    FileInfo info, by_path;
+    uint64_t size;
+    size_t written;
+
+    volume_put(v, "open/two", "one");
+    CHECK(volume_open(v, "open/two", OPEN_READ, &reader) == OK && volume_reads(reader, "one"));
+    CHECK(volume_open(v, "open/two", OPEN_WRITE, &writer) == OK);
+    volume_append(writer, " two");
+    CHECK(volume_reads(reader, "one two") && volume_reads(writer, "one two"));
+    CHECK(file_append(reader, "x", 1, &written) == ERROR_FILE_READ_ONLY && written == 0);
+    CHECK(file_set_size(reader, 0) == ERROR_FILE_READ_ONLY);
+
+    /* What isn't saved yet is seen by path and in a list. */
+    CHECK(file_info(reader, &info) == OK && volume_file_info(v, "open/two", &by_path) == OK);
+    CHECK(by_path.size == 7 && by_path.id == info.id && by_path.changed == info.changed);
+    CHECK(volume_count(v, "open", "two", &size) == 1 && size == 7);
+
+    CHECK(volume_open(v, "open/two", OPEN_WRITE | OPEN_CREATE, &third) == OK);
+    CHECK(file_write(third, 0, "ONE", 3, &written) == OK && volume_reads(reader, "ONE two"));
+    CHECK(volume_try_open(v, "open/two", OPEN_WRITE | OPEN_NEW) == ERROR_FILE_EXISTS);
+    CHECK(file_close(writer) == OK && volume_reads(reader, "ONE two"));
+    volume_append(third, "!");
+    CHECK(volume_try_open(v, "open/two", OPEN_WRITE | OPEN_EMPTY) == OK);
+    CHECK(volume_reads(reader, "") && volume_reads(third, ""));
+    volume_append(third, "again");
+    CHECK(file_close(third) == OK && volume_reads(reader, "again"));
+    CHECK(file_close(reader) == OK && volume_has(v, "open/two", "again"));
+    CHECK(volume_remove(v, "open/two") == OK);
+}
+
+static inline void volume_test_removed_open(Volume *v)
+{
+    File *reader, *writer, *other;
+    uint64_t size;
+
+    volume_put(v, "open/removed", "old");
+    CHECK(volume_open(v, "open/removed", OPEN_WRITE, &writer) == OK);
+    CHECK(volume_open(v, "open/removed", OPEN_READ, &reader) == OK);
+    volume_append(writer, " one");
+    CHECK(volume_remove(v, "open/removed") == OK);
+    CHECK(volume_look(v, "open/removed") == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_try_open(v, "open/removed", OPEN_READ) == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_count(v, "open", "removed", &size) == 0);
+    volume_append(writer, " here");
+    CHECK(volume_reads(reader, "old one here"));
+
+    CHECK(volume_open(v, "open/removed", OPEN_WRITE | OPEN_NEW, &other) == OK);
+    volume_append(other, "new");
+    CHECK(volume_reads(reader, "old one here") && volume_has(v, "open/removed", "new"));
+    CHECK(volume_remove(v, "open/removed") == OK); /* a second one, at the same time */
+    CHECK(file_close(writer) == OK && volume_reads(reader, "old one here"));
+    CHECK(volume_reads(other, "new") && file_close(other) == OK && file_close(reader) == OK);
+
+    /* The folder of a file that was removed can go too. */
+    CHECK(volume_create_folder(v, "open/folder") == OK);
+    volume_put(v, "open/folder/file", "text");
+    CHECK(volume_open(v, "open/folder/file", OPEN_READ, &reader) == OK);
+    CHECK(volume_remove(v, "open/folder") == ERROR_FILE_NOT_EMPTY);
+    CHECK(volume_remove(v, "open/folder/file") == OK && volume_remove(v, "open/folder") == OK);
+    CHECK(volume_reads(reader, "text") && file_close(reader) == OK);
+}
+
+static inline void volume_test_renamed_open(Volume *v)
+{
+    File *reader, *writer;
+    FileInfo info, by_path;
+
+    volume_put(v, "open/before", "a");
+    CHECK(volume_open(v, "open/before", OPEN_READ, &reader) == OK);
+    CHECK(volume_open(v, "open/before", OPEN_WRITE, &writer) == OK);
+    volume_append(writer, "b");
+    CHECK(volume_rename(v, "open/before", "open/after") == OK);
+    volume_append(writer, "c");
+    CHECK(volume_reads(reader, "abc") && volume_look(v, "open/before") == ERROR_FILE_NOT_FOUND);
+    CHECK(file_info(reader, &info) == OK && volume_file_info(v, "open/after", &by_path) == OK &&
+          info.id == by_path.id && by_path.size == 3);
+
+    /* The folder too, with what is open deeper. */
+    CHECK(volume_create_folder(v, "open/x") == OK && volume_create_folder(v, "open/x/y") == OK);
+    CHECK(volume_rename(v, "open/after", "open/x/y/file") == OK);
+    CHECK(volume_rename(v, "open/x", "open/a longer name") == OK);
+    volume_append(writer, "d");
+    CHECK(volume_rename(v, "open/a longer name/y", "open/y") == OK);
+    volume_append(writer, "e");
+    CHECK(volume_reads(reader, "abcde") && volume_has(v, "open/y/file", "abcde"));
+
+    /* These fail, and the file goes on. */
+    CHECK(volume_rename(v, "open/y/file", "open/none/file") == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_rename(v, "open/y/file", "open/a:b") == ERROR_FILE_BAD_NAME);
+    CHECK(volume_rename(v, "open/y/file", "open/a longer name") == ERROR_FILE_IS_FOLDER);
+    CHECK(volume_rename(v, "open/y", "open/y/z") == ERROR_BAD_REQUEST);
+    CHECK(volume_rename(v, "open", "open/y/z") == ERROR_BAD_REQUEST);
+    volume_append(writer, "f");
+    CHECK(file_close(writer) == OK && volume_reads(reader, "abcdef"));
+    CHECK(file_close(reader) == OK && volume_has(v, "open/y/file", "abcdef"));
+    CHECK(volume_remove(v, "open/y/file") == OK && volume_remove(v, "open/y") == OK);
+    CHECK(volume_remove(v, "open/a longer name") == OK);
+}
+
+static inline void volume_test_replaced_open(Volume *v)
+{
+    static const FileChanges protect = { .set_read_only = true, .read_only = true };
+    static const FileChanges unprotect = { .set_read_only = true };
+    File *old, *new;
+    uint64_t size;
+
+    volume_put(v, "open/old", "old");
+    volume_put(v, "open/new", "new");
+    CHECK(volume_open(v, "open/old", OPEN_WRITE, &old) == OK);
+    CHECK(volume_open(v, "open/new", OPEN_WRITE, &new) == OK);
+    CHECK(volume_rename(v, "open/new", "open/old") == OK);
+    volume_append(old, " 1");
+    volume_append(new, " 2");
+    CHECK(volume_reads(old, "old 1") && volume_reads(new, "new 2"));
+    CHECK(volume_has(v, "open/old", "new 2") && volume_count(v, "open", "old", &size) == 1);
+    CHECK(file_close(old) == OK && volume_has(v, "open/old", "new 2"));
+
+    /* The marks count for who opens it later. */
+    CHECK(volume_change(v, "open/old", &protect) == OK);
+    volume_append(new, "!");
+    CHECK(volume_try_open(v, "open/old", OPEN_WRITE) == ERROR_FILE_READ_ONLY);
+    CHECK(volume_remove(v, "open/old") == ERROR_FILE_READ_ONLY);
+    CHECK(volume_rename(v, "open/old", "open/kept") == OK);
+    volume_append(new, "!");
+    CHECK(volume_reads(new, "new 2!!"));
+    CHECK(volume_try_open(v, "open/kept", OPEN_WRITE | OPEN_EMPTY) == ERROR_FILE_READ_ONLY);
+    CHECK(volume_change(v, "open/kept", &unprotect) == OK && file_close(new) == OK);
+    CHECK(volume_has(v, "open/kept", "new 2!!") && volume_remove(v, "open/kept") == OK);
+}
+
+/* Folders that change while they are listed. */
+static inline void volume_test_listed(Volume *v)
+{
+    static char name[FILE_NAME_SIZE];
+    char path[40];
+    bool seen[20] = { false };
+    FileInfo info;
+    Folder *list, *ended;
+
+    CHECK(volume_create_folder(v, "open/listed") == OK);
+    for (int i = 0; i < 20; i++) {
+        snprintf(path, sizeof path, "open/listed/%d", i);
+        volume_put(v, path, "x");
+    }
+    CHECK(volume_create_link(v, "open/listed/link", "0") == OK);
+    CHECK(volume_open_folder(v, "open/listed", &list) == OK);
+    for (int i = 0; i < 21; i++) {
+        int n = 20;
+
+        CHECK(folder_next(list, name, &info) == OK && name[0]);
+        if (strcmp(name, "link") == 0) {
+            CHECK(info.type == FILE_LINK);
+        } else {
+            CHECK(sscanf(name, "%d", &n) == 1 && n >= 0 && n < 20 && !seen[n] && info.size == 1);
+            if (n >= 0 && n < 20)
+                seen[n] = true;
+        }
+        if (i == 7)
+            CHECK(volume_rename(v, "open/listed", "open/moved") == OK);
+    }
+    CHECK(folder_next(list, name, &info) == OK && !name[0]);
+    folder_close(list);
+
+    CHECK(volume_open_folder(v, "open/moved", &list) == OK);
+    for (int i = 0; i < 21; i++) { /* removes each one that it gets */
+        CHECK(folder_next(list, name, &info) == OK && name[0]);
+        snprintf(path, sizeof path, "open/moved/%.20s", name);
+        CHECK(volume_remove(v, path) == OK);
+    }
+    volume_put(v, "open/moved/one more", "x");
+    CHECK(volume_remove(v, "open/moved/one more") == OK);
+    CHECK(volume_open_folder(v, "open/moved", &ended) == OK);
+    CHECK(volume_remove(v, "open/moved") == OK);
+    CHECK(folder_next(list, name, &info) == OK && !name[0]);
+    CHECK(folder_next(ended, name, &info) == OK && !name[0]);
+    volume_put(v, "open/other", "x"); /* takes the space of the folder */
+    CHECK(folder_next(ended, name, &info) == OK && !name[0]);
+    CHECK(volume_remove(v, "open/other") == OK);
+    folder_close(list);
+    folder_close(ended);
+}
+
+static inline void volume_test_open_files(Volume *v)
+{
+    CHECK(volume_create_folder(v, "open") == OK);
+    volume_test_two_users(v);
+    volume_test_removed_open(v);
+    volume_test_renamed_open(v);
+    volume_test_replaced_open(v);
+    volume_test_listed(v);
+    CHECK(volume_remove(v, "open") == OK); /* nothing was left in it */
+}
+
+#define APPENDERS 4
+#define APPENDED 200 /* lines of each one */
+
+typedef struct {
+    Volume *volume;
+    int number;
+    atomic_bool done;
+} Appender;
+
+static inline void volume_append_lines(void *arg)
+{
+    Appender *a = arg;
+    char line[40];
+    File *file;
+
+    for (int i = 0; i < APPENDED; i++) {
+        if (i % 50 == 0)
+            CHECK(volume_open(a->volume, "appended", OPEN_WRITE | OPEN_CREATE, &file) == OK);
+        snprintf(line, sizeof line, "thread %d line %3d\n", a->number, i);
+        volume_append(file, line);
+        if (i % 50 == 49)
+            CHECK(file_close(file) == OK);
+    }
+    atomic_store(&a->done, true);
+}
+
+/* Several threads write at the end of one file: no line is lost or mixed. */
+static inline void volume_test_appends(Volume *v)
+{
+    static Appender appenders[APPENDERS];
+    int next[APPENDERS] = { 0 }, number, line;
+    char text[20] = "";
+    size_t got;
+    File *file;
+
+    for (int i = 0; i < APPENDERS; i++) {
+        appenders[i].volume = v;
+        appenders[i].number = i;
+        atomic_store(&appenders[i].done, false);
+        CHECK(thread_create("appender", volume_append_lines, &appenders[i], 16384,
+                            PRIORITY_NORMAL) != NULL);
+    }
+    for (int i = 0; i < APPENDERS; i++)
+        while (!atomic_load(&appenders[i].done))
+            thread_sleep(1);
+    CHECK(volume_open(v, "appended", OPEN_READ, &file) == OK);
+    for (int i = 0; i < APPENDERS * APPENDED; i++) {
+        bool right = file_read(file, (uint64_t)i * 18, text, 18, &got) == OK && got == 18 &&
+                     sscanf(text, "thread %d line %d\n", &number, &line) == 2 && number >= 0 &&
+                     number < APPENDERS && line == next[number]++;
+
+        CHECK(right);
+        if (!right)
+            break;
+    }
+    CHECK(file_read(file, APPENDERS * APPENDED * 18, text, 1, &got) == OK && got == 0);
+    CHECK(file_close(file) == OK && volume_remove(v, "appended") == OK);
 }
 
 #endif

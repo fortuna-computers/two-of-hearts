@@ -60,6 +60,8 @@ PC_TESTS := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
               test/pc/wifi.c test/pc/bt.c test/pc/code.c test/pc/pause.c test/pc/console.c \
               test/pc/kshell.c test/pc/kshell-screen.c test/pc/kshell-parts.c \
               test/pc/kshell-system.c)
+# Not under ThreadSanitizer: it has one thread, and there it would take the time of the others.
+FILES    := $(BUILD)/test/pc/files
 # Not under ThreadSanitizer, which delays signals: a stuck program would never end.
 STUCK    := $(BUILD)/test/pc/stuck
 # Kernel crashes too: not under ThreadSanitizer, and the same with MEMORY_CHECKS.
@@ -105,7 +107,7 @@ screenshot:
 	@scripts/screenshot.sh $(if $(DIR),'$(DIR)')
 
 # Each test is a program with its own kernel_main.
-$(PC_TESTS) $(STUCK) $(CRASHED) $(CHECKED) $(SCRIPTED): %: %.o $(TEST_OBJECTS)
+$(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(CHECKED) $(SCRIPTED): %: %.o $(TEST_OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
 
 $(BUILD)/%.o: %.c Makefile
@@ -118,8 +120,8 @@ $(BUILD)/test/programs/%.prog: $(BUILD)/test/programs/%.o $(PROGRAM_START)
 # What the tests find in their environment.
 TEST_ENVIRONMENT := BUILD=$(BUILD) PROGRAMS=$(BUILD)/test/programs SANITIZE=$(SANITIZE)
 
-test: all $(PC_TESTS) $(STUCK) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
-	@$(TEST_ENVIRONMENT) test/run.sh $(PC_TESTS) $(STUCK) $(CRASHED) $(SCRIPTS) test/pc/crashes.sh \
+test: all $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
+	@$(TEST_ENVIRONMENT) test/run.sh $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(SCRIPTS) test/pc/crashes.sh \
 	    test/pc/calls.sh
 
 # The same under ThreadSanitizer, which finds data that two threads use without a lock.
@@ -135,8 +137,8 @@ run-thread-tests: all $(PC_TESTS) $(SCRIPTED) $(PROGRAMS)
 test-memory:
 	@$(MAKE) --no-print-directory BUILD=build/pc-memory MEMORY_CHECKS=1 run-memory-tests
 
-run-memory-tests: all $(PC_TESTS) $(STUCK) $(CHECKED) $(SCRIPTED) $(PROGRAMS)
-	@$(TEST_ENVIRONMENT) test/run.sh $(PC_TESTS) $(STUCK) $(CHECKED) $(SCRIPTS) test/pc/calls.sh
+run-memory-tests: all $(PC_TESTS) $(FILES) $(STUCK) $(CHECKED) $(SCRIPTED) $(PROGRAMS)
+	@$(TEST_ENVIRONMENT) test/run.sh $(PC_TESTS) $(FILES) $(STUCK) $(CHECKED) $(SCRIPTS) test/pc/calls.sh
 
 # ---- The board. Only these need ESP-IDF ----
 

@@ -1,0 +1,22 @@
+/* What every volume of fs does with files that are open, above whatever keeps them (the FAT code):
+ * several users of one file, removing and renaming an open one, exact dates. How it behaves:
+ * doc/internals/volume.md; how it is done: doc/internals/fs.md */
+#ifndef FS_FILES_H
+#define FS_FILES_H
+
+#include "volume.h"
+
+/* In the main folder: where files go that are removed while open. Whoever keeps the files hides it
+ * from other systems when it is created. */
+#define REMOVED_FOLDER ".removed"
+
+/* Makes a volume above this one, which from then on is used only through it, and empties its
+ * REMOVED_FOLDER, unless it is read-only. name is for the log, and must stay.
+ * The calls of the new volume come one at a time. After dates_init. */
+Error files_mount(Volume *below, const char *name, bool read_only, Volume **volume);
+
+/* Frees it, but not the one below. ERROR_FILE_OPEN, and nothing done, if a file or folder is
+ * open. */
+Error files_unmount(Volume *volume);
+
+#endif

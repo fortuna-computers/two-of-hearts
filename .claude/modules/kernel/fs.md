@@ -9,6 +9,8 @@ Files on the card, and mounting. What it must do and its general decisions: `des
 | `kernel/volume.h` | The interface of all file systems: the calls, inline, and what an implementation fills in |
 | `kernel/volume.c` | The clock and the time zone of all volumes |
 | `kernel/fs.h`, `kernel/fs/fs.c` | The module: names and cards, mounting, its thread, events, values and actions, and the calls of `volume.h` with their locks |
+| `kernel/fs/files.h`, `files.c` | A volume above the FAT code: files with several users, removed or renamed while open, `.removed` |
+| `kernel/fs/dates.h`, `dates.c` | The exact dates of the last 512 changed |
 | `kernel/fs/card.h`, `card.c` | A card as `Sectors`, over its driver; `fs_lock` |
 | `kernel/fs/sectors.h` | `Sectors`, what the FAT code reads and writes |
 | `kernel/fs/partition.h`, `partition.c` | Finding the partition with files, in MBR and GPT |
@@ -17,7 +19,8 @@ Files on the card, and mounting. What it must do and its general decisions: `des
 | `third_party/fatfs/` | FatFs with its author's patches; ours is only `ffconf.h` (its README) |
 | `test/kernel/volume.h` | The tests that any `Volume` must pass |
 | `test/kernel/fs-cards.c`, `fs-writing.c`, `memory-cards.h` | The module with up to 5 cards in memory; the shared tests through it |
-| `test/pc/fs.c` | The module with the emulator's card: taken out, swapped, read-only; dates |
+| `test/pc/fs.c` | The module with the emulator's card: taken out, swapped, read-only; removed while open; dates |
+| `test/pc/files.c` | `files.c` and `dates.c` on images of each format, with writes that fail |
 | `test/pc/image.h` | An image file as `Sectors`, and running the PC's tools |
 | `test/pc/partition.c` | Partition tables |
 | `test/pc/fat.c`, `test/pc/fat-write.c` | The FAT code on images of each format: reading, and writing |

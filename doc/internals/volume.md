@@ -7,6 +7,7 @@ their errors are the same.
 - [What is built](#what-is-built)
 - [Paths](#paths)
 - [Links](#links)
+- [Files that are open](#files-that-are-open)
 - [Errors](#errors)
 - [Calls](#calls)
 - [Making a volume](#making-a-volume)
@@ -15,8 +16,9 @@ their errors are the same.
 ## What is built
 
 The FAT code (`kernel/fs/fat.h`) makes volumes from a disk's sectors, and the module
-[fs](fs.md) uses it to mount the cards. Both have every call, but they need care with files
-that are open ([The FAT code](#the-fat-code)).
+[fs](fs.md) uses it to mount the cards. Both have every call. What is said here of
+[files that are open](#files-that-are-open) is true of fs; the FAT code alone needs
+[care](#the-fat-code) with them.
 
 ## Paths
 
@@ -38,6 +40,21 @@ A link is a small file with the path of something else. A volume never follows o
 - In every other call, and in the middle of any path, it is `ERROR_FILE_IS_LINK`. But a call
   that only creates (`OPEN_NEW`, `volume_create_folder`, `volume_create_link`) gives
   `ERROR_FILE_EXISTS`, as for anything else that is there.
+
+## Files that are open
+
+- **Several users.** A file may be opened many times, by any of its names. All see each
+  change at once, also by path; the last write wins. Each `file_append` goes in whole at
+  the end.
+- **Removing** an open file takes away its name, which is free for another file. Those who
+  have it open go on reading and writing, and its space comes back with the last
+  `file_close`. A file that is replaced by `volume_rename` goes the same way.
+- **Renaming** it, or a folder above it, changes nothing for who has it open.
+- **The `read_only` mark** counts for who opens it later. Who was writing goes on.
+- **A folder that is being listed** may be renamed, and the list goes on. If it is removed,
+  the list ends. What is created or renamed inside it meanwhile may be in the list or not.
+
+If the disk fails while an open file is moved, all its users may get that error from then on.
 
 ## Errors
 
@@ -92,7 +109,8 @@ typedef struct {
 ```
 
 - `size`: in bytes. Of a link, that of its target; of a folder, 0.
-- `changed`: microseconds since 1970, UTC.
+- `changed`: microseconds since 1970, UTC. Exact for the
+  [last files changed](fs.md#exact-dates); a card has only steps of 2 seconds.
 - `id`: two paths with the same `id` are the same file. It may change when the file is
   renamed. Never 0, except from `folder_next`, which doesn't look for it.
 
@@ -300,6 +318,10 @@ The inline calls already check `how`, and set `*file`, `*folder`, `*got`, `*writ
 
 The date of what changes is `volume_now()`, and `volume_minutes_east()` is the time zone.
 
+What to do with files that are open is in [Files that are open](#files-that-are-open). A
+volume that has them right on its own does it all; one like the FAT code gets it from
+[`files_mount`](fs.md#files-that-are-open).
+
 `test/kernel/volume.h` has the tests that every volume must pass. Its first comment says how
 to call them.
 
@@ -317,12 +339,15 @@ by ChaN. It reads a [`Sectors`](#sectors), and not a device.
 - At most 4 volumes at once. `fat_unmount` with something open is `ERROR_FILE_OPEN`.
 - One call at a time for each volume, and one `fat_mount` or `fat_unmount` at a time for all.
 - **Files that are open.** Don't open one again if either is for writing, and don't remove,
-  rename, replace or change it by its path: nothing checks it, and the card would be
-  damaged. By path, an open file has its old size and date until `file_flush` or
-  `file_close`.
+  rename or replace it: nothing checks it, and the card would be damaged. It may be changed
+  by its path after `file_flush`, but `file_info` keeps the old details. By path, an open
+  file has its old size and date until `file_flush` or `file_close`.
 - A file has at most 4 GB less one byte, except on exFAT.
 - `volume_rename` removes what is at `to` before it renames: a power cut in between loses it.
 - After a failed write some space may be lost, until the card is repaired.
+- A rename that fails is undone. Only a folder may be left with both names, if the disk
+  failed between the two writes.
+- A folder created as `.removed` in the main folder gets the hidden mark.
 - FAT has no links and no executables, so two of its marks are used: a hidden file is a
   link if it has one line of text, of 1 to 1,023 bytes, without a line end; any other hidden
   file is an ordinary one. A "system" file is executable.

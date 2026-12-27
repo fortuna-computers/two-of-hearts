@@ -18,6 +18,8 @@ void kernel_main(void)
         volume_test_writing(v);
         volume_test_names(v);
         volume_test_changes(v);
+        volume_test_open_files(v);
+        volume_test_appends(v);
         volume_test_full(v);
         /* The same after mounting it again. */
         CHECK(fs_unmount(v) == OK && fs_mount(v) == OK);

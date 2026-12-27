@@ -7,6 +7,7 @@
 #include "ff.h"
 #include "diskio.h" /* needs the types of ff.h */
 #include "fs/fat-date.h"
+#include "fs/files.h"
 #include "fs/partition.h"
 #include "platform.h"
 
@@ -448,6 +449,8 @@ static Error create_folder(Volume *volume, const char *path)
         e = to_error(v, f_getfree(fat_path, &free, &fatfs));
     if (e == OK)
         e = free < 3 ? ERROR_FILE_NO_SPACE : to_error_of_new(v, f_mkdir(fat_path));
+    if (e == OK && strcmp(path, REMOVED_FOLDER) == 0)
+        e = to_error(v, f_chmod(fat_path, AM_HID, AM_HID));
     mem_free(fat_path);
     return e;
 }
@@ -543,9 +546,45 @@ static Error make_room(FatVolume *v, const char *to_path, const FileInfo *from, 
     return remove_found(v, to_path, to);
 }
 
+/* Removes a file's second name, but not its content, which is of the first. */
+static void remove_second_name(FatVolume *v, const char *fat_path)
+{
+    FIL *f = &v->probe;
+    FRESULT result = f_open(f, fat_path, FA_WRITE);
+
+    if (result == FR_OK) {
+        f->obj.sclust = 0;
+        f->obj.objsize = 0;
+        f->obj.stat = 0;
+        f->flag |= FIL_CHANGED;
+        result = f_close(f);
+    }
+    if (result == FR_OK)
+        result = f_unlink(fat_path);
+    to_error(v, result); /* the error of the rename is the one that counts */
+}
+
+/* FatFs writes the new name and then removes the old one. When one of these writes fails it may
+ * have both, or only the new one: undoes it, or ends it. A folder with both stays so. */
+static Error settle_rename(FatVolume *v, const char *from_path, const char *to_path, Error e)
+{
+    FRESULT from = f_stat(from_path, &v->found), to = f_stat(to_path, &v->found);
+
+    to_error(v, FR_OK); /* forgets the errors of these two */
+    if (to != FR_OK)
+        return e;
+    if (from == FR_NO_FILE)
+        return to_error(v, f_chmod(to_path, 0, 0)); /* changes nothing, but writes what is left */
+    if (from == FR_OK && !(v->found.fattrib & AM_DIR))
+        remove_second_name(v, to_path);
+    return e;
+}
+
 static Error rename_found(FatVolume *v, char *from_path, char *to_path)
 {
     FileInfo from, to;
+    FRESULT result;
+    bool is_same;
     Error e = find_with_id(v, from_path, &from);
 
     if (e == OK && from.type == FILE_FOLDER)
@@ -555,12 +594,14 @@ static Error rename_found(FatVolume *v, char *from_path, char *to_path)
     if (strcmp(from_path, to_path) == 0) /* FatFs would replace a long name with this short one */
         return v->sectors->read_only ? ERROR_FILE_READ_ONLY : OK;
     e = find_with_id(v, to_path, &to);
-    /* The same one: only other capitals. */
-    if (e == OK && to.id != from.id)
+    is_same = e == OK && to.id == from.id; /* only other capitals */
+    if (e == OK && !is_same)
         e = make_room(v, to_path, &from, &to);
     if (e != OK && e != ERROR_FILE_NOT_FOUND)
         return e;
-    return to_error_of_new(v, f_rename(from_path, to_path));
+    result = f_rename(from_path, to_path);
+    e = to_error_of_new(v, result);
+    return result == FR_DISK_ERR && !is_same ? settle_rename(v, from_path, to_path, e) : e;
 }
 
 static Error rename_path(Volume *volume, const char *from, const char *to)
