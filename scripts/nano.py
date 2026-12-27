@@ -219,9 +219,11 @@ def flash(port):
     print("flashing the tests", flush=True)
     command = [sys.executable, "-m", "esptool", "--chip", "esp32p4", "--port", port, "--baud", str(BAUD),
                "--before", "default-reset", "--after", "hard-reset", "write-flash", "@flash_args"]
+    start = time.monotonic()
     done = subprocess.run(command, cwd=TESTS_BUILD, capture_output=True, text=True)
     if done.returncode != 0:
         raise Failure(f"flashing failed:\n{done.stdout}{done.stderr}")
+    print(f"flashed in {time.monotonic() - start:.0f} s", flush=True)
 
 
 def open_board(port):

@@ -427,6 +427,7 @@ gdb -ex run build/pc/emulator
 make test          # all of them
 make test-threads  # under ThreadSanitizer, without the crashes
 make test-memory   # with memory checks in the programs, without the kernel's crashes
+make test-all      # these three and the board's
 ```
 
 - `test/platform/`, `test/kernel/`, `test/kshell/`: only common code; they also run on the [board](nano.md#tests).
@@ -439,6 +440,28 @@ nobody hears. Those of the card's files make images with `mkfs.fat`, `mkfs.exfat
 and `sfdisk`, and check them with `fsck` (Debian's `dosfstools`, `exfatprogs`, `e2fsprogs` and
 `fdisk`). `test/make-rom.sh` makes the files of the [image](rom.md) that `rom`'s test reads. A test
 passes if it prints `RESULT: ok` and ends with status 0 within 150 seconds: the limits are long, so that a busy PC reaches none.
+The last line says how long the tests took, without the compiling.
+
+### All the suites
+
+`make test-all` builds every suite first. Then it runs the PC's one after the other and, at the
+same time, the [board's](nano.md#tests), which must be connected. A suite that fails or doesn't
+build doesn't stop the others. It shows the tests that failed and ends with the times:
+
+```
+test          all 67 passed, 22 s (built in 3 s)
+test-threads  all 61 passed, 37 s (built in 2 s)
+test-memory   all 66 passed, 21 s (built in 2 s)
+nano-test     all 50 passed, 75 s (built in 13 s, flashed in 22 s)
+testing 115 s, building 25 s, total 140 s
+```
+
+- The seconds after `passed` are only of the tests.
+- `testing` is from the first suite's start to the last one's end, so it has the flashing too.
+- All that each suite wrote is in `build/test-all/`, in `<suite>.build` and `<suite>.log`.
+
+`make` compiles on all the cores. `make -j1` compiles one file at a time.
+Run `make clean` by itself: together with another target, both would run at the same time.
 
 ### Memory checks
 

@@ -6,7 +6,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 
 | File | What it has |
 |---|---|
-| `Makefile` | The emulator, `make run` (`WINDOW=1`), `make screenshot`, `make test`, `make test-threads`, `make test-memory`; the board: `make nano`, `nano-flash`, `nano-log`, `nano-kshell`, `nano-test` |
+| `Makefile` | The emulator, `make run` (`WINDOW=1`), `make screenshot`, `make test`, `make test-threads`, `make test-memory`, `make test-all`; the board: `make nano`, `nano-flash`, `nano-log`, `nano-kshell`, `nano-test` |
 | `kernel/platform.h` | The interface |
 | `kernel/kernel.h` | What the platform calls: `kernel_main`, `kernel_stop`, `kernel_crash`; and `kernel_restart` |
 | `kernel/main.c`, `stop.c`, `crash.c` | Those functions |
@@ -38,6 +38,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `test/nano/accessible.c` | `mem_accessible` over the whole address space of the board |
 | `test/nano/crash.c` | What must end in a kernel crash on the board, one case per run |
 | `test/test.h`, `test/run.sh` | `CHECK`, `test_end`; runs the tests, all at once, with a time limit |
+| `test/all.sh` | `make test-all`: builds all the suites, runs them with the board's at the same time, and gives the times |
 | `test/platform/*.c` | Tests for every platform, each a program with its own `kernel_main` |
 | `test/pc/console.c` | `console_read`, with a pipe and with a terminal |
 | `test/kernel/log.c` | The log, also for every platform; `test/pc/log.sh` runs it and checks the terminal |

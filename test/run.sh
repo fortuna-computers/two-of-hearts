@@ -1,6 +1,7 @@
 #!/bin/bash
 # run.sh PROGRAM...: runs the tests, all at once, and prints one line for each, plus the output of
-# those that fail. A test passes if it ends with 0 and prints "RESULT: ok" within the time limit.
+# those that fail, and how long they took. A test passes if it ends with 0 and prints "RESULT: ok"
+# within the time limit.
 # Each one gets an empty home folder, so that no test touches the real ~/.two-of-hearts.
 # Only for what hangs: longer than SOON_US in test.h, and a busy PC needs several times the usual.
 limit=150
@@ -32,7 +33,7 @@ for program in "$@"; do
 done
 
 if [ $failed -ne 0 ]; then
-    echo "$failed of $# failed"
+    echo "$failed of $# failed, $SECONDS s"
     exit 1
 fi
-echo "all $# passed"
+echo "all $# passed, $SECONDS s"

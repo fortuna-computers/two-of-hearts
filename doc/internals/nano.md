@@ -116,6 +116,7 @@ A crash while a line was being logged starts in the middle of that line.
 ```sh
 make nano-test                     # all of them
 make nano-test TESTS="lock dev"    # those whose names start with "lock" or "dev"
+make test-all                      # all of them, and the PC's at the same time
 ```
 
 It builds one program with all the tests, flashes it if the board has another (a change in the
@@ -124,7 +125,7 @@ name of each test over the cable. The tests run one after the other without a re
 board is reset only before a test that asks for it, and after one that crashes, restarts the
 board or gives no result within 30 seconds. For each failed test, what it wrote is shown.
 
-All the tests together may take 5 minutes, resets included. When they pass that, the run
+All the tests together may take 5 minutes, resets included, building and flashing not. When they pass that, the run
 stops and fails, and says which tests are missing.
 
 The tests are listed in `test/nano/tests.txt`, in the order they run, with a mark if they

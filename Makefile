@@ -2,6 +2,12 @@
 # end, build the same kernel for the board, with ESP-IDF.
 
 SHELL  := /bin/bash
+
+# On all the cores, unless the command line says how many (make -j1).
+ifeq ($(filter -j% --jobserver%,$(MAKEFLAGS)),)
+MAKEFLAGS += -j$(shell nproc)
+endif
+
 BUILD  := build/pc
 comma  := ,
 NANO   := build/nano
@@ -80,6 +86,7 @@ TEST_OBJECTS := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL)) $(addprefix $(BUI
 VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
 
 .PHONY: all run screenshot test test-threads run-thread-tests test-memory run-memory-tests \
+        test-all test-build thread-tests test-threads-build memory-tests test-memory-build \
         clean FORCE nano nano-tests nano-flash nano-log nano-kshell nano-test
 .SECONDARY:
 
@@ -143,25 +150,46 @@ TEST_FILES := $(BUILD)/test/kernel/rom.img
 # What the tests find in their environment.
 TEST_ENVIRONMENT := BUILD=$(BUILD) PROGRAMS=$(BUILD)/test/programs SANITIZE=$(SANITIZE)
 
-test: all $(TEST_FILES) $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
+# Each suite has a target that only builds it, so that test-all can time the two apart.
+test-build: all $(TEST_FILES) $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
+
+test: test-build
 	@$(TEST_ENVIRONMENT) test/run.sh $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(SCRIPTS) test/pc/crashes.sh \
 	    test/pc/calls.sh
 
 # The same under ThreadSanitizer, which finds data that two threads use without a lock.
 # Without the crashes, which it would report as its own.
-test-threads:
-	@$(MAKE) --no-print-directory BUILD=build/pc-threads SANITIZE=-fsanitize=thread run-thread-tests
+THREADS := --no-print-directory BUILD=build/pc-threads SANITIZE=-fsanitize=thread
 
-run-thread-tests: all $(TEST_FILES) $(PC_TESTS) $(SCRIPTED) $(PROGRAMS)
+test-threads:
+	@$(MAKE) $(THREADS) run-thread-tests
+
+test-threads-build:
+	@$(MAKE) $(THREADS) thread-tests
+
+thread-tests: all $(TEST_FILES) $(PC_TESTS) $(SCRIPTED) $(PROGRAMS)
+
+run-thread-tests: thread-tests
 	@$(TEST_ENVIRONMENT) test/run.sh $(PC_TESTS) $(SCRIPTS)
 
 # The same with programs that check each access to memory: one that isn't to their own is a crash.
 # Without the kernel's crashes, where nothing changes.
-test-memory:
-	@$(MAKE) --no-print-directory BUILD=build/pc-memory MEMORY_CHECKS=1 run-memory-tests
+MEMORY := --no-print-directory BUILD=build/pc-memory MEMORY_CHECKS=1
 
-run-memory-tests: all $(TEST_FILES) $(PC_TESTS) $(FILES) $(STUCK) $(CHECKED) $(SCRIPTED) $(PROGRAMS)
+test-memory:
+	@$(MAKE) $(MEMORY) run-memory-tests
+
+test-memory-build:
+	@$(MAKE) $(MEMORY) memory-tests
+
+memory-tests: all $(TEST_FILES) $(PC_TESTS) $(FILES) $(STUCK) $(CHECKED) $(SCRIPTED) $(PROGRAMS)
+
+run-memory-tests: memory-tests
 	@$(TEST_ENVIRONMENT) test/run.sh $(PC_TESTS) $(FILES) $(STUCK) $(CHECKED) $(SCRIPTS) test/pc/calls.sh
+
+# All the suites, the board's too, with the times of building and of testing apart.
+test-all:
+	@test/all.sh
 
 # ---- The board. Only these need ESP-IDF ----
 
