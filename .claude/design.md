@@ -509,7 +509,7 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `resolver` | Finds which module owns a path; follows links; lists `/` |
 | `process` | `/proc`: starting and ending programs, threads, memory, `signals`, pause, registered names. Also what each program has open: positions, locks, waiting for several at once, closing everything when it ends |
 | `ipc` | The names and owners of the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`; their contents are in `view` |
-| `view` | Streams, blocks and databases, the three ways to see what is there, in a file or in memory; converts databases to and from JSON and TOML. Between `resolver` and the other modules |
+| `view` | Streams, blocks and databases, the three ways to read and change what is there, in a file or in memory; converts databases to and from JSON and TOML. Between `resolver` and the other modules |
 | `settings` | `/settings`: the defaults from `/rom` plus the changes on the card; secrets in the flash |
 | `copy` | Copies and moves between places of different modules or cards, and the progress of those in the background (`/proc/<number>/jobs`) |
 | `fs` | Files on the card, and mounting |

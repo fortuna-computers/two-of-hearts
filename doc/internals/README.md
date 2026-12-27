@@ -7,8 +7,8 @@ of the other kernel modules. The ones in the lower row use the drivers, which us
 
 Programs reach everything by a path, and the resolver finds which module answers for it:
 opening `/sd/song.mp3` reaches `fs`, and `/dev/audio` reaches `audio`. Between them is
-`view`: it shows what is there as a stream, a block or a database, whichever the program asks
-for. The modules in the lower row are the ones that use a driver.
+`view`: through it a program reads and changes what is there, as a stream, a block or a
+database, whichever it asks for. The modules in the lower row are the ones that use a driver.
 
 An arrow goes from who asks to who answers; events, such as a key press or a card put in, go
 the other way. The modules also use each other, as `windows` uses `input`, which isn't drawn.
