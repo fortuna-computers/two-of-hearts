@@ -106,5 +106,5 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - The marks are the owner's permissions. Unlike on a card, nothing can be created or removed in a read-only folder.
   - What the PC changes appears at once, with its exact date. So fs's table of exact dates isn't used for it. (Claude, while planning: the table would hide the date of a file edited on the PC.)
   - Dates come from the emulator's clock, not the PC's, as in every volume.
-  - It can't be taken out, only unmounted by hand. Why: an image already tests that; so the card faults of 6.7 need an image.
+  - It can't be taken out, only unmounted by hand. Why: an image already tests that; so tests that take the card out need an image.
   - Writes go to Linux at once, with no "not finished" mark and no repair. A second emulator with the same folder is refused. The free space is the PC's; a folder without write permission is a read-only card.

@@ -172,7 +172,7 @@ The smaller choices (DECISIONS "The emulator's defaults"):
 11. Restart: starts again from zero; the window closes and opens again at the same place and size. Closing the window saves everything first; killing the emulator is a power cut.
 12. Keys: Ctrl+Shift+F12 opens kshell (there is no BOOT button), Ctrl+Shift+F11 takes a screenshot.
 13. The SD card's folder: links are Linux symbolic links, executables have Linux's executable permission.
-14. Faults for tests: `/dev/emulator`, which exists only there, takes the card out, puts it back, makes a device stop answering or cuts the power.
+14. Faults for tests: caused from outside, with nothing for it in the emulator (DECISIONS "No `/dev/emulator`: tests cause faults from outside").
 
 To test early:
 - Ending a program that is stuck in a loop, loading and memory checks: tried on 2026-12-25 in a scratch program on Andre's Pi, for 6.2 (nothing in the repository; planned in 6.2a-6.2c):
@@ -212,7 +212,7 @@ To test early:
   - To the modules a restart looks like unplugging and plugging in again: the devices go away, marked "because of a restart", and are announced again.
   - A restarted driver has lost its settings (speed, volume, palette, screen mode): the kernel module remembers them and sets them again. What can't be put back, such as network connections, ends with an error for the programs using it.
   - Open files survive only a restart made by the kernel, and only if the card is the same ("Disk" below).
-  - `/dev/emulator` can make a device stop answering, to test this.
+  - Tested with fake drivers that stop answering (`test/kernel/drivers.c`).
 - Copying a rectangle returns at once; the screen driver cuts it into pieces, sends them at the pace the video can take, and says when it is done (DECISIONS "The screen driver paces the copies").
 - Hardware shared by several drivers: the I2C bus does one exchange at a time; Wi-Fi and Bluetooth restart together on the Nano only when the fault is in the C6 below them.
 - Drivers start in the order of the platform's list, with the I2C bus before those that use it, and stop backwards. One that fails at start doesn't stop the computer: the log says so and the rest goes on, even without a screen.
@@ -662,7 +662,9 @@ What a test does, and how:
 | Set the clock | `/dev/clock` |
 | Restart | "restart" to `/dev/power` |
 | Restart when it is stuck | from outside: the PC pulls the board's reset line, or kills the emulator and starts it again |
-| Take the card out, make a device stop answering, cut the power | `/dev/emulator`, only in the emulator |
+| Take the card out, put it back | only in the emulator, with an image as the card: the PC moves the file away and back |
+| Cut the power | only in the emulator: the PC kills it and starts it again |
+| Make a device stop answering | a kernel test with fake drivers (DECISIONS "No `/dev/emulator`: tests cause faults from outside") |
 
 Tests (the points without a reference: DECISIONS "The PC link's last choices"):
 - **One way to run them**: the PC asks for a test, it runs on the Nano or in the emulator, and the PC gets its result or looks for it with `introspection`. A test that is better run from the PC does its steps from there; whoever writes it chooses (DECISIONS "The PC link asks for a test, and the board runs it").
