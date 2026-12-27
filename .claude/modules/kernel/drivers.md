@@ -124,3 +124,13 @@ What all drivers share, and the interface of each device type. What it does: `do
   - A kernel crash switches the amplifier off. Why: the hardware would repeat the last 35 ms until the restart.
   - The action `tone` plays 1 kHz for half a second, and is refused while something plays. Why: to try the speaker without a program. The module isn't told.
   - The test listens with a second I2S port of the P4. Why: the driver then needs no code for tests. Never tried before.
+- **2026-12-27, Bluetooth keyboard and mouse (5.8).** (Andre; the smaller ones are Claude's picks that he approved.)
+  - `BluetoothPeer` has the signal, and `bluetooth_pair` says whether the number is required; without it, the driver undoes the pairing. Why: the rule that a keyboard which can't type the number must be close (DECISIONS) is the module's, written once for all platforms. It requires the number unless the peer is close or the user chose it in the settings. Rejected: each driver applying the rule.
+  - Until the module `bluetooth` (7.16), Bluetooth keyboards work only in the tests, with a stand-in for the module. Rejected: a provisional module that pairs from kshell, mostly thrown away later.
+  - Four drivers: `c6`, `bt` on it, `bt_keyboard` and `bt_mouse` on `bt`. Why: as USB's.
+  - The computer's start doesn't wait for the C6 (about 2 s): Bluetooth appears when it is ready. An exception to "`start` announces what is already connected", as USB.
+  - A stop that doesn't end in time leaves the driver failed until the computer restarts. Why: Espressif's hung once after a failed connection, and the rest must go on.
+  - The OS never updates the C6's firmware: with a wrong version the log names `bringup/c6-update`.
+  - 8 paired peers, 4 connected at once.
+  - NimBLE can't search and wait for paired peers at once: a paired one heard during a search pauses it.
+  - Only the module keeps the keys; NimBLE's saving in the flash is off. Why: two lists could disagree.

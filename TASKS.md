@@ -15,6 +15,7 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
 | 2.4e Bluetooth LE mouse, when Andre has one. | Andre | ✅ | ✅ | | |
+| 2.4f The RK302's signal near and far, and how to keep the Wi-Fi fast with it connected. Plan: `.claude/plans/radio-measure.md`. | Andre | ✅ | ✅ | S | Opus |
 | 2.8a Ethernet alone: a link and data at 100 Mbit/s over a cable to the Raspberry Pi, unplugging, and BOOT after it stops. Plan: `.claude/plans/eth.md`. | Andre | ✅ | ✅ | M | Opus |
 | 2.8b Ethernet together with the 960x540 video. Plan: `.claude/plans/eth-video.md`. | 2.8a, Andre | ✅ | ✅ | M | Opus |
 | 2.9b The time survives power-off: with an ML2032 on the battery connector, or a DS3231 module on the Qwiic connector. | Andre | ✅ | | | |
@@ -53,7 +54,12 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 | 5.6 Nano: disk driver for the microSD, with its crash calls if the board can do them. | 2.11 | ✅ | ✅ | | |
 | 5.7b Nano: the driver `usb`, alone, also stopped and started. Ends with a report to Andre. Plan: `.claude/plans/usb-driver.md`. | 3.7a2, the hub with keyboard and mouse plugged in | ✅ | ✅ | M | Opus |
 | 5.7c Nano: the drivers `usb_keyboard` and `usb_mouse`. Plan: `.claude/plans/usb-input.md`. | 5.7a, 5.7b, Andre | ✅ | ✅ | M | Opus |
-| 5.8 Nano: Bluetooth control (the driver `bt`), with keyboard and mouse. | 5.7 | ✅ | | | |
+| 5.8a Bluetooth interface: the signal, and pairing that requires the number; also in the emulator. Plan: `.claude/plans/bt-interface.md`. | | ✅ | ✅ | S | Opus |
+| 5.8b Nano: the driver `c6`, alone, also stopped and started. Ends with a report to Andre. Plan: `.claude/plans/c6.md`. | 3.7a2 | ✅ | ✅ | M | Opus |
+| 5.8c Nano: the driver `bt`: radio on and off, and search. Plan: `.claude/plans/bt-search.md`. | 5.8a, 5.8b | ✅ | ✅ | M | Opus |
+| 5.8d Nano: `bt` pairs, and paired peers come back. Plan: `.claude/plans/bt-pairing.md`. | 5.8c, Andre | ✅ | ✅ | M | Opus |
+| 5.8e Nano: the driver `bt_keyboard`. Plan: `.claude/plans/bt-keyboard.md`. | 5.7a, 5.8d, Andre | ✅ | ✅ | M | Opus |
+| 5.8f Nano: the driver `bt_mouse`. Plan: `.claude/plans/bt-mouse.md`. | 5.8e, a Bluetooth LE mouse, Andre | ✅ | ✅ | S | Opus |
 | 5.9 Nano: the driver `sound`, over I2S and the ES8311, and its action `tone`, also in the emulator. Plan: `.claude/plans/sound-nano.md`. | 5.4a | ✅ | ✅ | M | Opus |
 | 5.10 Nano: network and Wi-Fi control, over Wi-Fi and Ethernet. | 2.8b | ✅ | | | |
 
