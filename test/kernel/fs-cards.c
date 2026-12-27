@@ -286,26 +286,31 @@ static void test_taken_out(void)
     HEARD(2, "-2 +2");
 }
 
-/* Free memory once all is calm. */
-static size_t free_memory(size_t expected)
+/* Waits up to 1 s for at least that much. */
+static size_t free_memory(size_t wanted)
 {
     MemInfo info;
 
     for (int i = 0; i < 1000; i++) {
         mem_info(&info);
-        if (info.free == expected)
+        if (info.free >= wanted)
             break;
         thread_sleep(1);
     }
     return info.free;
 }
 
+#define SWAPS 100
+
 static void test_swaps(void)
 {
-    size_t before = free_memory(0);
+    size_t before = free_memory(SIZE_MAX); /* the whole second, for what is still being freed */
+    /* The Nano's heap may count a few bytes less when the same blocks lie elsewhere. The smallest
+     * block, lost in every swap, would be more than this. */
+    size_t enough = before - SWAPS * 8;
 
     atomic_store(&quiet, true);
-    for (int i = 0; i < 100; i++) {
+    for (int i = 0; i < SWAPS; i++) {
         File *file;
         Folder *folder;
         unsigned heard = count_heard();
@@ -321,8 +326,8 @@ static void test_swaps(void)
         WAIT_FOR(count_heard() == heard + 2);
     }
     atomic_store(&quiet, false);
-    HEARD(200, "");
-    CHECK(free_memory(before) == before);
+    HEARD(2 * SWAPS, "");
+    CHECK(free_memory(enough) >= enough);
 }
 
 static void test_by_hand(void)
