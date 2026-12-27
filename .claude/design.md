@@ -553,10 +553,11 @@ It finds what a path points to and passes the call to the module that owns it (D
 - **How deep**: at any depth, such as `/dev/audio`, but never inside a path that already has an owner. A folder without an owner, such as `/` or `/dev`, is listed by the resolver (DECISIONS "A path is registered at any depth, but never inside another's").
 - **What is registered**: a path and a struct of functions, of one kind for all modules, in terms of resources (streams, blocks, databases). Common code, written once, turns any `Volume` into it, so fs, `ramdisk` and `rom` stay as they are (DECISIONS "All modules register the same kind of struct"). That code is in the module `view` (DECISIONS "One module for streams, blocks and databases").
 - **The way of a call**: program, `resolver`, `view`, module (DECISIONS "The module is called `view`, between the resolver and the others").
+- **Links**: opening a path follows them, also in the middle of it; the entries of a folder show the link itself, with `to`, so removing, renaming and `ls -l` never follow one (DECISIONS "Opening follows links, a folder's entries show them").
 
 To define:
 - The calls in the struct that modules register, and what the resolver gives back.
-- Links: relative ones, loops, and when the link itself is wanted.
+- Links: relative ones and loops.
 - Small rules for paths: `..`, `//`, capitals.
 - Moves between two modules.
 - What kshell shows of it.
