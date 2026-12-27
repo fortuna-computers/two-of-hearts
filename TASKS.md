@@ -99,7 +99,7 @@ One row per module, in the order to design and build them (not the order of the 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 11.1 `format`: prepares a card as FAT32 or exFAT, through `/dev/storage/sd/data`. After 7.11. | | | |
-| 11.2 `repair`: checks a FAT card and frees lost space, through `/dev/storage/sd/data`. exFAT later. After 7.11. | | | |
+| 11.2 `repair`: checks a FAT card and frees lost space, through `/dev/storage/sd/data`. exFAT later, with its half-written names (`modules/kernel/fs.md`). After 7.11. | | | |
 
 ### 12. Window manager
 
