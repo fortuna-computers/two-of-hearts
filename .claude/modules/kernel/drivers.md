@@ -91,3 +91,12 @@ What all drivers share, and the interface of each device type. What it does: `do
   - Both calls also work after `drivers_stop` was called. Why: the borrower must have no device left after `devices_return`.
   - Meanwhile `driver_retry` says false at once for the module's `ERROR_GONE`, instead of waiting. Why: the return may take minutes.
   - A module knows its devices by its own list, not by `module_data`. Why: an event may come before `added_event`, with the other one's `module_data` still there.
+- **2026-12-27, The Nano's I2C bus, RTC and NVRAM (5.4).** (Andre; the smaller ones are Claude's picks that he approved.)
+  - The RTC is the P4's own clock for now, and says that the time can't be trusted after a reset or a power cut. Why: small, testable without parts, and `system` (7.9) gets a real clock. If 2.9b brings a DS3231, only the inside of the driver changes. Rejected: no `rtc` on the Nano until then.
+  - The NVRAM uses IDF's NVS (`nvs_flash`). Why: it spreads the wear, survives power cuts, and our limits fit it. Rejected: a format of our own, more code for the hardest part.
+  - 100 kHz for every chip on the I2C bus. Why: the EDID needs it, and the codec works at it.
+  - A bus held low that the driver can't free makes it fail, with the line's name in the log, until a restart by hand. The rest of the computer goes on.
+  - `do i2c_bus scan` lists the addresses that answer. Why: for what is plugged into the Qwiic connector.
+  - A lost time starts at 2000-01-01, as in the emulator.
+  - An unreadable NVRAM is never erased by itself: the log says why, and `do nvram erase` empties it. The driver then runs without a device instead of failing, because a failed driver runs no action but `restart`.
+  - The emulator's NVRAM stays at 16 KB. Why: less than the Nano's 64, so what fits there fits on the board.
