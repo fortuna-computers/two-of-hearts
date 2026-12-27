@@ -96,7 +96,7 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 1. Video output: settled (`modules/kernel/video.md`).
 2. Code base: settled (DECISIONS "New kernel, in layers").
 3. The kernel: finished (Andre, 2026-12-22). Small details are marked "To define" below and in `modules/kernel/posix.md`.
-4. The USB link to the PC: the Type-C port (DECISIONS). It exposes the whole tree ("PC link" below). Open: the packet format.
+4. The USB link to the PC: the Type-C port (DECISIONS). It exposes the whole tree ("PC link" below).
 5. Input: BLE and USB, wired devices through an external hub (DECISIONS).
 6. **Next stage**, not started. The window manager: how windows are arranged; how programs use the WM's fonts; the palette policy; text windows (the terminal folder is decided). Notes in "Window manager" below.
 7. Dumb terminal: removed (DECISIONS "No dumb terminal and no text mode").
@@ -634,7 +634,7 @@ Open:
 
 The PC reaches the whole tree over the Type-C cable, with the calls programs use (DECISIONS).
 
-What it is for (Andre, 2026-12-27): running tests, using kshell, reading the log, and Claude finding and solving problems. Claude looks into the kernel with kshell run from a script, and into everything else through resources (DECISIONS "Claude debugs with kshell from a script"). The log needs nothing of its own: it is text on the cable as it happens, and `/dev/log` or kshell's `log` for what came before. The protocol is being designed (task 3.1).
+What it is for (Andre, 2026-12-27): running tests, using kshell, reading the log, and Claude finding and solving problems. Claude looks into the kernel with kshell run from a script, and into everything else through resources (DECISIONS "Claude debugs with kshell from a script"). The log needs nothing of its own: it is text on the cable as it happens, and `/dev/log` or kshell's `log` for what came before.
 
 It must never need a special command (DECISIONS). Programs are started by creating an entry in `/proc` (DECISIONS), for example:
 
@@ -647,7 +647,37 @@ Pipes are streams the shell creates in its own folder (DECISIONS). To define:
 
 The board is restarted by writing "restart" to `/dev/power` (DECISIONS).
 
-The log is plain text on the cable and the link's data goes in packets between it (DECISIONS). Open: the packet format, and how a damaged packet is noticed and sent again.
+#### The protocol
+
+Task 3.1. The numbers and the points without a reference are Claude's picks, which Andre agreed to (DECISIONS "The PC link's small choices").
+
+What is on the cable:
+- **Text and packets**: the log is plain text, and so are kshell's text and keys; the link's data goes in packets between them (DECISIONS "The Type-C cable carries plain text, with the PC link in packets", "Kshell stays plain text on the cable").
+- **A packet** starts and ends with a zero byte. Its inside is encoded with COBS, which leaves no zeros in it, and text never has one. It carries up to 4 KB of data (about 14 ms on the cable) and ends with a CRC-32.
+- **Half a packet**: if nothing more of it comes for 100 ms, it is dropped and what follows is text again, so a crash in the middle of a packet doesn't hide its report.
+
+Lost packets and pace:
+- Packets are numbered and confirmed. A missing or damaged one is sent again, and none is acted on twice, so a resend never starts a program twice.
+- At most 32 KB may be on the way without confirmation, in each direction. The board always has room for that much.
+
+The connection:
+- **One PC program at a time** (DECISIONS "One PC program at a time on the cable").
+- **Hello**: the PC tool starts with a packet that has its version of the protocol, without resetting the board. Another version gets a clear error. A new hello closes whatever an earlier tool left open. Watching the log or using kshell needs no hello, and the board sends no packets before one.
+- **Signs of life**: when idle, each side sends one every second. After 5 s of silence the other is considered gone.
+- **The PC is gone**: the board closes what it had open and ends the programs it started, except those started to stay (DECISIONS "Programs started from the PC end with the link").
+- **The board restarts or crashes**: the PC tool says so, shows the crash report and ends with an error. It doesn't resume.
+
+Requests:
+- Each is one of the calls programs use, with a number that its answer repeats; answers come in any order (DECISIONS "The PC link takes several requests at once, numbered"). At most 32 are open at once; one more gets an error.
+- **While kshell is open** the link goes on answering. The programs are paused, so a request that waits for one keeps waiting.
+- Nothing is compressed: a full screenshot takes about 2 s.
+
+The emulator uses the same packets and code, over its local socket.
+
+For the plans:
+- 3.2: a packet of an earlier connection, still on the way, must not be taken for one of the new.
+- 3.3: while kshell asks what to do about something stuck, packets must not reach it as keys (`c` crashes the kernel). After a crash all that arrives is a key, so a hello opens kshell, which is harmless: its text tells the PC tool what happened.
+- 3.5: the requests, one by one, follow the programs' calls, decided in the plan of 7.4 and 7.5; how long a program has to stop before it is stopped by force.
 
 ### Window manager
 
