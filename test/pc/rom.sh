@@ -67,6 +67,17 @@ pack "$tmp/target-fits" "$tmp/target-fits.img"
 refuse "good.img: not a folder" --version 1 "$good" "$tmp/refused.img"
 refuse "No such file" --version 1 "$tmp/none" "$tmp/refused.img"
 refuse "needs --version" "$tree" "$tmp/refused.img"
+refuse "needs --version" --version 1 --version-from "$tmp/version.h" "$tree" "$tmp/refused.img"
+
+# What the Nano's build uses.
+echo '#define VERSION "1.0"' >"$tmp/version.h"
+"$make_rom" --version-from "$tmp/version.h" --max-size "$(printf '0x%x' "$size")" \
+    --header "$tmp/table.h" "$tree" "$tmp/from-header.img" || fail "can't pack as the Nano's build does"
+cmp "$good" "$tmp/from-header.img" || fail "--version-from gives another image"
+crc=$(od -An -tx4 --endian=little -j60 -N4 "$good" | tr -d ' ')
+grep -q "^#define ROM_TABLE_CRC 0x${crc}u$" "$tmp/table.h" || fail "--header: $(cat "$tmp/table.h")"
+echo '#define OTHER "1.0"' >"$tmp/version.h"
+refuse "version.h: has no VERSION" --version-from "$tmp/version.h" "$tree" "$tmp/refused.img"
 
 # ---- Bad images ----
 

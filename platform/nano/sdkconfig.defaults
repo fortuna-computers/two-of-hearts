@@ -32,3 +32,7 @@ CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
 # A kernel crash lists the functions that led to it.
 CONFIG_COMPILER_OPTIMIZATION_DEBUG=y
 CONFIG_ESP_SYSTEM_USE_FRAME_POINTER=y
+
+# Seen from the project's folder: platform/nano or test/nano.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="../../platform/nano/partitions.csv"

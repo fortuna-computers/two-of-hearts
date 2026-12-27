@@ -1,0 +1,5 @@
+# The flash, 16 MB: the OS and the tests. What each one is: doc/internals/nano.md "The flash".
+# Name,   Type, SubType, Offset,   Size
+nvs,      data, nvs,     0x10000,  0x10000
+kernel,   app,  factory, 0x20000,  0x200000
+rom,      data, 0x40,    0x220000, 0xDE0000

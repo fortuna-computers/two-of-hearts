@@ -2,6 +2,11 @@ include(${CMAKE_CURRENT_LIST_DIR}/../../../platform/nano/kernel.cmake)
 idf_component_register(SRCS "../runner.c"
                        PRIV_REQUIRES ${NANO_REQUIRES} esp_app_format esp_driver_gptimer)
 nano_add_kernel()
+# The Makefile makes the files. The header is there because nano.py flashes only when the program
+# is another: with it, another image makes another program.
+nano_add_rom(${NANO_ROOT}/build/nano/test/rom ${CMAKE_CURRENT_BINARY_DIR}/rom-table.h)
+add_dependencies(${COMPONENT_LIB} rom_image)
+target_include_directories(${COMPONENT_LIB} PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_include_directories(${COMPONENT_LIB} PRIVATE ${NANO_ROOT}/test ${NANO_ROOT}/test/nano)
 
 # The tests of tests.txt, and the table that gives the runner their names and functions.

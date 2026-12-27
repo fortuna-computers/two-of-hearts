@@ -72,7 +72,6 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 7.3b `rom` on the Nano: the flash partitions, flashing the image, reading it, and how fast. Needs the board connected. After 7.3a. Plan: `.claude/plans/rom-nano.md`. | ✅ | S | Opus |
 | 7.4 `resolver`: finds which module owns a path. Everything that opens by path needs it. | | | Opus |
 | 7.5 `database`: keys and values in memory, JSON and TOML. Before `process`, whose folders and entries are databases. | | | Opus |
 | 7.8 `process`: `/proc`, programs, threads, memory, `signals`; what each program has open, locks and waiting. Large: may be designed in parts. After 6.2b, 7.4 and 7.5. | | | Opus |

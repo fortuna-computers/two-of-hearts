@@ -479,8 +479,9 @@ it at once.
 ### Return value
 
 - `OK`
-- `ERROR_GONE`: there is no image. On the Nano always, for now.
-- `ERROR_BAD_REQUEST`: some are past its end. Nothing is copied.
+- `ERROR_GONE`: there is no image, or on the Nano no partition for it.
+- `ERROR_BAD_REQUEST`: some are past its end, or on the Nano past the end of its partition.
+  Nothing is copied.
 - `ERROR_NO_ANSWER`: reading failed.
 
 ### Notes

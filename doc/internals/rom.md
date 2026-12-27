@@ -4,8 +4,7 @@ The files of `/rom`, which come with the system and can only be read (`kernel/ro
 are packed into one file, the image. What can be done with them is in [Volumes](volume.md):
 rom gives one `Volume`, called `rom`, which is always there.
 
-Nobody uses it yet: programs reach it when the kernel can find what a path leads to. The Nano
-has no place for the image yet, so there `rom` is a part that failed.
+Nobody uses it yet: programs reach it when the kernel can find what a path leads to.
 
 - [Adding a file](#adding-a-file)
 - [The script](#the-script)
@@ -18,7 +17,7 @@ has no place for the image yet, so there `rom` is a part that failed.
 ## Adding a file
 
 Put it in the folder `rom/` of the repository, which has the tree of `/rom`, then run `make`
-and start the emulator again.
+and start the emulator again. For the Nano, run `make nano-flash`.
 
 - The date is that of the PC's file. So is the executable mark, from the owner's permission.
 - A link stays a link, with the same target.
@@ -26,6 +25,7 @@ and start the emulator again.
 
 `make` writes the image to `build/pc/rom.img`, beside the emulator, which finds it there.
 `make run ROM=<file>` uses another one. A running emulator keeps the image it started with.
+On the Nano it is in [a partition of the flash](nano.md#the-flash), which has room for 13.9 MB.
 
 ## The script
 
@@ -35,6 +35,10 @@ scripts/make-rom.py --list rom.img             # checks one and prints its files
 ```
 
 - `--max-size BYTES` refuses to make a larger one.
+- `--version-from FILE`, in place of `--version`, takes it from the `version.h` that `make`
+  writes.
+- `--header FILE` also writes a C header with the image's `table_crc`, as `ROM_TABLE_CRC`. The
+  tests use it to check that they have the image they were built with.
 - If nothing changed, the image isn't written.
 - It refuses, naming the file, anything but files, folders and links, a name that isn't UTF-8
   or has more than 255 characters, and a link's target of more than 1,023 bytes.
@@ -88,6 +92,8 @@ file, at most 1 MB in all. Contents are read from the image each time, with
   `OPEN_WRITE`, is `ERROR_FILE_READ_ONLY`, whatever the path.
 - `id` is the entry's number plus 1.
 - There is no lock, since nothing changes after `rom_init`.
+- On the Nano, 300,000 bytes take 40 ms in calls of 4 KB and 36 ms in larger ones: 7.5 to
+  8.3 MB/s, without video.
 
 ## When the image is bad
 

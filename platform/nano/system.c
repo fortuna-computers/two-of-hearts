@@ -32,6 +32,7 @@ void nano_init(void)
     drivers_init();
     button_init();
     log_info("platform", "Nano, %u MB", (unsigned)(esp_psram_get_size() / (1024 * 1024)));
+    rom_partition_find();
 }
 
 uint64_t time_now_us(void)

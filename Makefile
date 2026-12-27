@@ -102,10 +102,14 @@ $(BUILD)/rom.img: FORCE
 # The tests' own, beside the programs of test/kernel, which find it there.
 $(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made FORCE
 	@mkdir -p $(@D)
-	@scripts/make-rom.py --version '$(VERSION)' $(BUILD)/test/rom $@
+	@scripts/make-rom.py --version '$(VERSION)' --header $(BUILD)/rom-table.h $(BUILD)/test/rom $@
 
-$(BUILD)/test/rom.made: test/make-rom.sh
-	test/make-rom.sh $(BUILD)/test/rom
+# Written with the image. The test checks that it has the image it was built for.
+$(BUILD)/rom-table.h: $(BUILD)/test/kernel/rom.img ;
+$(BUILD)/test/kernel/rom.o: $(BUILD)/rom-table.h
+
+$(BUILD)/test/rom.made $(NANO)/test/rom.made: test/make-rom.sh
+	test/make-rom.sh $(@D)/rom
 	@touch $@
 
 # make run DIR=<path> uses another folder than ~/.two-of-hearts; WINDOW=1 opens the window;
@@ -197,7 +201,7 @@ nano-log:
 nano-kshell:
 	@$(IDF_ENV) && python scripts/nano.py --port $(PORT) kshell
 
-nano-tests: $(NANO)/version.h
+nano-tests: $(NANO)/version.h $(NANO)/test/rom.made
 	$(call idf,test/nano,tests,build)
 
 # make nano-test TESTS="lock queue" runs only those, and all that start with these names.

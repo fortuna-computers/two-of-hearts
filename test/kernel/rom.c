@@ -1,7 +1,9 @@
 /* The files of /rom, from the image of test/make-rom.sh. */
 #include "rom.h"
 
+#include "log.h"
 #include "part.h"
+#include "rom-table.h" /* made with the image */
 
 #define VOLUME_FROM_LINUX
 #include "volume.h" /* the tests' own, beside this file */
@@ -142,10 +144,35 @@ static void test_platform(void)
 {
     size_t size = (size_t)read_value("size");
     char magic[4], last[2];
+    uint32_t table_crc;
 
     CHECK(platform_rom_read(0, magic, 4) == OK && memcmp(magic, "2ROM", 4) == 0);
+    CHECK(platform_rom_read(60, &table_crc, 4) == OK && table_crc == ROM_TABLE_CRC);
     CHECK(platform_rom_read(size - 1, last, 1) == OK);
     CHECK(platform_rom_read(0, magic, 0) == OK);
+}
+
+/* Only for the log: how fast the image is read, in calls of several sizes. */
+static void measure_reading(void)
+{
+    static const size_t pieces[] = { 4096, 65536, LARGE };
+    uint8_t *data = malloc(LARGE);
+    File *file;
+    size_t got;
+
+    CHECK(volume_open(v, "300000.bin", OPEN_READ, &file) == OK);
+    for (size_t i = 0; i < sizeof pieces / sizeof pieces[0]; i++) {
+        uint64_t start = time_now_us();
+
+        for (size_t at = 0; at < LARGE; at += got)
+            CHECK(file_read(file, at, data + at, pieces[i], &got) == OK && got > 0);
+        uint64_t took = time_now_us() - start;
+        CHECK(volume_bytes_are_right(data, 0, LARGE));
+        log_info("test", "%u bytes in calls of %u: %u us", LARGE, (unsigned)pieces[i],
+                 (unsigned)took);
+    }
+    CHECK(file_close(file) == OK);
+    free(data);
 }
 
 /* ---- Several threads ---- */
@@ -219,7 +246,10 @@ static void test_verify(void)
 
 void kernel_main(void)
 {
+    uint64_t start = time_now_us();
+
     rom_init();
+    log_info("test", "rom_init: %u us", (unsigned)(time_now_us() - start));
     v = rom_volume();
     volume_test_reading(v, MORE);
     test_dates();
@@ -227,6 +257,7 @@ void kernel_main(void)
     test_sizes();
     test_read_only();
     test_platform();
+    measure_reading();
     test_threads();
     test_verify();
     test_end();

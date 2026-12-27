@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 """Packs a folder into the image of /rom, or shows what an image has.
 
-Usage: make-rom.py --version TEXT [--max-size BYTES] FOLDER IMAGE
+Usage: make-rom.py --version TEXT [--max-size BYTES] [--header FILE] FOLDER IMAGE
+       make-rom.py --version-from FILE [...] FOLDER IMAGE
        make-rom.py --list IMAGE
   --version   the version of the build, which the kernel compares with its own
+  --version-from  takes it from the version.h that the Makefile writes
   --max-size  refuses to make a larger image
+  --header    also writes a C header with the image's checksum, ROM_TABLE_CRC, so that a program
+              can be built for one image
   --list      checks an image and prints its files
 
-The Makefile calls it. The format is described in doc/internals/rom.md, and kernel/rom.c reads it.
+The Makefile and platform/nano/kernel.cmake call it. The format is described in doc/internals/rom.md, and kernel/rom.c reads it.
 """
 import argparse
 import datetime
 import os
+import re
 import stat
 import struct
 import sys
@@ -111,10 +116,23 @@ def make_image(entries, version):
     return header + CRC.pack(zlib.crc32(header + table)) + table + contents
 
 
-def write_if_changed(path, image):
+def read_version(path):
+    with open(path, encoding="utf-8") as file:
+        found = re.search(r'^#define VERSION "(.+)"$', file.read(), re.MULTILINE)
+    if not found:
+        raise Refused(f"{path}: has no VERSION")
+    return found[1]
+
+
+def make_header(image):
+    crc, = CRC.unpack_from(image, HEADER.size)
+    return f"/* Made by make-rom.py. */\n#define ROM_TABLE_CRC 0x{crc:08x}u\n".encode()
+
+
+def write_if_changed(path, content):
     try:
         with open(path, "rb") as file:
-            if file.read() == image:
+            if file.read() == content:
                 return
     except FileNotFoundError:
         pass
@@ -122,7 +140,7 @@ def write_if_changed(path, image):
     temporary = f"{path}.{os.getpid()}.tmp"
     try:
         with open(temporary, "wb") as file:
-            file.write(image)
+            file.write(content)
         os.replace(temporary, path)
     except OSError:
         if os.path.exists(temporary):
@@ -171,11 +189,14 @@ def list_image(path):
 def main():
     parser = argparse.ArgumentParser(description="Packs a folder into the image of /rom.")
     parser.add_argument("--version")
-    parser.add_argument("--max-size", type=int)
+    parser.add_argument("--version-from", metavar="FILE")
+    parser.add_argument("--max-size", type=lambda text: int(text, 0))  # IDF gives it in hex
+    parser.add_argument("--header", metavar="FILE")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("paths", nargs="+", metavar="FOLDER IMAGE")
     options = parser.parse_args()
-    if len(options.paths) != (1 if options.list else 2) or options.list == bool(options.version):
+    versions = bool(options.version) + bool(options.version_from)
+    if (len(options.paths), versions) != ((1, 0) if options.list else (2, 1)):
         parser.error("needs --version TEXT FOLDER IMAGE, or --list IMAGE")
 
     try:
@@ -183,11 +204,14 @@ def main():
             list_image(options.paths[0])
             return
         folder, path = options.paths
-        image = make_image(read_folder(os.fsencode(folder)), options.version)
+        version = options.version or read_version(options.version_from)
+        image = make_image(read_folder(os.fsencode(folder)), version)
         if options.max_size is not None and len(image) > options.max_size:
             raise Refused(f"{folder}: its image would have {len(image)} bytes, "
                           f"and at most {options.max_size} fit")
         write_if_changed(path, image)
+        if options.header:
+            write_if_changed(options.header, make_header(image))
     except (Refused, OSError) as error:
         sys.exit(f"make-rom.py: {error}")
 

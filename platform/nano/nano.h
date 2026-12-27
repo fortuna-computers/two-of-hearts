@@ -10,6 +10,10 @@ void nano_init(void);
 /* From then on the button BOOT opens kshell. */
 void button_init(void);
 
+/* Finds the place of the image of /rom in the flash. Only at the start: it maps a part of the
+ * flash for a moment (see rom.c). */
+void rom_partition_find(void);
+
 /* Frees the memory of the threads that have ended. */
 void threads_free_ended(void);
 

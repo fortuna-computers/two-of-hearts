@@ -2,7 +2,7 @@
 get_filename_component(NANO_ROOT ${CMAKE_CURRENT_LIST_DIR}/../.. ABSOLUTE)
 
 # The IDF components that platform/nano uses.
-set(NANO_REQUIRES bootloader_support esp_app_format esp_driver_gpio esp_hal_systimer esp_hal_uart esp_hal_wdt esp_hw_support esp_psram
+set(NANO_REQUIRES bootloader_support esp_app_format esp_driver_gpio esp_hal_systimer esp_hal_uart esp_hal_wdt esp_hw_support esp_partition esp_psram
                   esp_system esp_timer heap riscv)
 
 # Adds to the component all but the two main.c. Call it after idf_component_register.
@@ -27,4 +27,21 @@ function(nano_add_kernel)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE KSHELL_OPENS_FROM_CABLE)
     # fault.c has the function that takes its place.
     target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")
+endfunction()
+
+# Packs `folder` into the image of /rom at each build, and flashes it with the program. With a
+# second argument, a header, the image's checksum goes there (see make-rom.py).
+# Call it after nano_add_kernel.
+function(nano_add_rom folder)
+    set(image ${CMAKE_BINARY_DIR}/rom.img)
+    if(ARGN)
+        set(header --header ${ARGN})
+    endif()
+    partition_table_get_partition_info(size "--partition-name rom" "size")
+    add_custom_target(rom_image ALL
+        COMMAND ${NANO_ROOT}/scripts/make-rom.py --version-from ${NANO_ROOT}/build/nano/version.h
+                --max-size ${size} ${header} ${folder} ${image}
+        BYPRODUCTS ${image} ${ARGN}
+        VERBATIM)
+    esp_partition_register_target(rom ${image} FLASH_IN_PROJECT ALWAYS_PLAINTEXT DEPENDS rom_image)
 endfunction()

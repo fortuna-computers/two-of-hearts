@@ -9,7 +9,8 @@ The read-only files of `/rom`. Its interface is `Volume` (`fs.md`). Its place am
 | `kernel/rom.h`, `kernel/rom.c` | All of the module: the image's table, paths, the calls of `volume.h`, its values and `verify` |
 | `scripts/make-rom.py` | Packs a folder into an image; `--list` checks one |
 | `platform/pc/rom.c` | `platform_rom_read` and `--rom`, over a file |
-| `platform/nano/rom.c` | Only "there is none", until 7.3b |
+| `platform/nano/rom.c`, `partitions.csv` | `platform_rom_read` over the flash partition `rom`; how the flash is divided |
+| `platform/nano/kernel.cmake` | `nano_add_rom`: makes the image in the Nano's builds, and flashes it |
 | `rom/` | The files of `/rom` |
 | `test/make-rom.sh` | Makes the files of the tests' image |
 | `test/kernel/rom.c` | The shared reading tests of `volume.h`, names, dates, read-only, threads, `verify` |

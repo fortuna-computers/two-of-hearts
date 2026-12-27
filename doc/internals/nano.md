@@ -12,7 +12,7 @@ to the PC. The rest of the `Makefile` works without IDF.
 
 ```sh
 make nano        # builds
-make nano-flash  # builds, flashes and starts it
+make nano-flash  # builds, flashes it with the files of /rom, and starts it
 make nano-log    # resets the board and shows its log until Ctrl-C
 make nano-kshell # kshell on the board, without a reset
 ```
@@ -22,13 +22,31 @@ make nano-kshell # kshell on the board, without a reset
 ```
 0.002 platform: Nano, 32 MB
 0.002 kernel: Two of Hearts 0826e80
-0.002 rom: ERROR: there is no image (on the Nano: run make nano-flash)
-0.003 kernel: started
+0.003 rom: 1 file, 315 bytes, version 0826e80
+0.004 kernel: started
 ```
 
 The [log](kernel-log.md) goes out at 3 Mbit/s. IDF's own messages appear among its lines,
-but only when something is wrong. The error of [rom](rom.md) is expected for now: the flash has
-no place for its image yet.
+but only when something is wrong.
+
+## The flash
+
+The 16 MB are divided by `platform/nano/partitions.csv`, the same for the OS and the tests:
+
+| Partition | Starts at | Size | |
+|---|---|---|---|
+| | 0 | 64 KB | what starts the chip, and this table |
+| `nvs` | 0x10000 | 64 KB | for the NVRAM; nothing uses it yet |
+| `kernel` | 0x20000 | 2 MB | the kernel, copied to PSRAM at the start |
+| `rom` | 0x220000 | 13.9 MB | the [image of `/rom`](rom.md#the-image) |
+
+- The kernel must fit in its 2 MB, or the build fails. That limit is a decision of Andre's: don't
+  enlarge the partition, ask.
+- Each build packs the image, the OS from `rom/` and the tests from what `test/make-rom.sh`
+  makes, and fails if it doesn't fit. `make nano-flash` writes both the kernel and the image.
+- The image is only read by [`platform_rom_read`](platform.md#platform_rom_read), and never
+  mapped into memory: while a part of the flash is mapped, each write to the flash stops both
+  cores.
 
 ## Kshell
 
@@ -100,7 +118,8 @@ make nano-test                     # all of them
 make nano-test TESTS="lock dev"    # those whose names start with "lock" or "dev"
 ```
 
-It builds one program with all the tests, flashes it if the board has another, and sends the
+It builds one program with all the tests, flashes it if the board has another (a change in the
+tests' image of `/rom` makes another too), and sends the
 name of each test over the cable. The tests run one after the other without a reset. The
 board is reset only before a test that asks for it, and after one that crashes, restarts the
 board or gives no result within 30 seconds. For each failed test, what it wrote is shown.
