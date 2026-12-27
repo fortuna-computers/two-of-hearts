@@ -8,6 +8,8 @@
 #   make wifi             measures the Wi-Fi, after make flash T=wifi; ARGS=--damage too
 #   make together         measures it with the card, the video and a Bluetooth keyboard in use, after
 #                         make flash T=radio-together; ARGS=8 gives each case 8 s only
+#   make eth              measures the Ethernet, over a cable to the Raspberry Pi, after make flash
+#                         T=eth; ARGS=--damage too, and ARGS=cable to unplug it and press BOOT
 IDF_PATH ?= $(HOME)/esp/esp-idf
 PORT ?= /dev/ttyACM0
 WAIT ?= 15
@@ -23,7 +25,7 @@ export SDKCONFIG_DEFAULTS = $(CURDIR)/sdkconfig.common
 # Loading IDF takes a few seconds: skip it when the shell already has it.
 IDF_ENV = { command -v idf.py || . $(IDF_PATH)/export.sh; } > /dev/null
 
-.PHONY: build flash log serial wifi together check
+.PHONY: build flash log serial wifi together eth check
 
 build: check
 	$(IDF_ENV) && idf.py -C $(T) build
@@ -42,6 +44,9 @@ wifi:
 
 together:
 	$(IDF_ENV) && python radio-together/measure.py $(PORT) $(ARGS)
+
+eth:
+	$(IDF_ENV) && python eth/measure.py $(PORT) $(ARGS)
 
 check:
 	@test -n "$(T)" -a -f "$(T)/CMakeLists.txt" || { echo "T must name a test folder: make build T=board" >&2; exit 2; }

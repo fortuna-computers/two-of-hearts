@@ -46,7 +46,7 @@ Pins still without a use: GPIO 24, 25, 36, 46 and GPIO 6 (once the C6 is known t
 |---|---|
 | 9-13 | sound codec, I2S (DIN 9, LRCK 10, DOUT 11, BCK 12, MCLK 13; the codec's names) |
 | 14-19 | C6, SDIO (D0 14, D1 15, D2 16, D3 17, CLK 18, CMD 19; its reset, 54, is on the header) |
-| 28-31, 34, 35, 49-52 | Ethernet; 35 is also the BOOT button (opens the kernel monitor, except while Ethernet runs) |
+| 28-31, 34, 35, 49-52 | Ethernet (MDC 31, MDIO 52, clock from the PHY 50, TX_EN 49, TXD0 34, TXD1 35, CRS_DV 28, RXD0 29, RXD1 30, PHY reset 51); 35 is also the BOOT button (opens the kernel monitor, except while Ethernet runs) |
 | 39-44 | microSD (D0 39, D1 40, D2 41, D3 42, CLK 43, CMD 44) |
 
 ## Parts and modules

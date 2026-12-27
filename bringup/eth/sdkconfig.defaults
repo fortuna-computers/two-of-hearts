@@ -1,0 +1,11 @@
+# Core 1 will be the video's.
+CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y
+
+# The default window, 5760 bytes, is far too small for 100 Mbit/s.
+CONFIG_LWIP_TCP_WND_DEFAULT=65535
+CONFIG_LWIP_TCP_SND_BUF_DEFAULT=65535
+CONFIG_LWIP_TCP_RECVMBOX_SIZE=64
+
+# At full speed the network leaves core 0 no idle time for the 10 s of a run, and the watchdog's
+# report in the log would disturb the measurement.
+# CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0 is not set
