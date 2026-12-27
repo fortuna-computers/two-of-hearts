@@ -43,7 +43,7 @@ file (a leaf of the tree).
   made from `internals.svg` beside it (Andre, 2026-12-27: an image, with arrows; one drawn
   with text looked bad). Kept simple: arrows from programs to the resolver, from it to `view`, from
   there to the other modules as one group, and from each module to its driver, not between modules
-  (Andre). Whoever builds a module, a driver or a part of userland edits the
+  (Andre), except `pc-link`, at the top beside `resolver` and `view`, with an arrow to the resolver, one to the group, and one that comes from outside, since programs can't use it. Whoever builds a module, a driver or a part of userland edits the
   SVG in the same commit (dashed border: not built) and makes the PNG again:
   `chromium --headless --hide-scrollbars --window-size=<width>,<height>
   --screenshot=<full path>/internals.png file://<full path>/internals.svg`, with the size

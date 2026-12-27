@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1692" height="1212" viewBox="0 0 1692 1212">
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1212" viewBox="0 0 1800 1212">
 <style>
 text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 .band { font-size: 17px; font-weight: bold; letter-spacing: 1.5px; text-anchor: middle; }
@@ -11,7 +11,7 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 .arrow { fill: none; stroke: #374151; stroke-width: 2; stroke-linejoin: round; marker-end: url(#head); }
 </style>
 <defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#374151"/></marker></defs>
-<rect width="1692" height="1212" fill="#fff"/>
+<rect width="1800" height="1212" fill="#fff"/>
 <rect x="30" y="30" width="1632" height="176" rx="18" fill="#f3edfb"/>
 <text transform="translate(63 118) rotate(-90)" class="band" fill="#7c4dbe">USERLAND</text>
 <rect x="30" y="242" width="1632" height="556" rx="18" fill="#e9f2fc"/>
@@ -32,17 +32,26 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <polyline points="1440,106 1440,138" class="arrow"/>
 <rect x="1264.0" y="140" width="352.0" height="44" rx="10" stroke-width="2" fill="#fff" stroke="#7c4dbe" stroke-dasharray="6 4"/>
 <text x="1440.0" y="168" class="name" fill="#1f2937">POSIX layer</text>
-<polyline points="1440,184 1440,264" class="arrow"/>
+<polyline points="1308,184 1308,264" class="arrow"/>
 <polyline points="1228,79 1262,79" class="arrow"/>
 <text x="288.0" y="232" class="label" text-anchor="start">kernel calls</text>
-<rect x="100" y="266" width="1516" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="858.0" y="303" class="name" fill="#1f2937">resolver</text>
-<text x="858.0" y="325" class="sub" fill="#5b6472">finds the module that answers for each path</text>
-<polyline points="858,346 858,368" class="arrow"/>
-<rect x="100" y="370" width="1516" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="858.0" y="407" class="name" fill="#1f2937">view</text>
-<text x="858.0" y="429" class="sub" fill="#5b6472">view/update resource as stream, block or database</text>
-<polyline points="858,450 858,492" class="arrow"/>
+<rect x="100" y="266" width="1250" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
+<text x="725" y="303" class="name" fill="#1f2937">resolver</text>
+<text x="725" y="325" class="sub" fill="#5b6472">finds the module that answers for each path</text>
+<polyline points="725,346 725,368" class="arrow"/>
+<rect x="100" y="370" width="1250" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
+<text x="725" y="407" class="name" fill="#1f2937">view</text>
+<text x="725" y="429" class="sub" fill="#5b6472">view/update resource as stream, block or database</text>
+<polyline points="725,450 725,492" class="arrow"/>
+<rect x="1390" y="266" width="226" height="184" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
+<text x="1503" y="345" class="name" fill="#1f2937">pc-link</text>
+<text x="1503" y="367" class="sub" fill="#5b6472">makes calls for the PC,</text>
+<text x="1503" y="387" class="sub" fill="#5b6472">and runs tests</text>
+<polyline points="1390,306 1352,306" class="arrow"/>
+<polyline points="1770,358 1618,358" class="arrow"/>
+<text x="1722" y="326" class="label" text-anchor="middle">tests,</text>
+<text x="1722" y="346" class="label" text-anchor="middle">from a PC</text>
+<polyline points="1503,450 1503,492" class="arrow"/>
 <rect x="100" y="512" width="236" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
 <text x="218" y="549" class="name" fill="#1f2937">process</text>
 <text x="218" y="571" class="sub" fill="#5b6472"><tspan class="path">/proc</tspan></text>

@@ -3,7 +3,7 @@
 How Two of Hearts works inside, for whoever changes it.
 
 ![Diagram: programs call the resolver, which passes each call to the view, and that to one
-of the other kernel modules. The ones in the lower row use the drivers, which use the hardware](img/internals.png)
+of the other kernel modules. The module pc-link is beside the resolver and the view, and calls the resolver too; only a PC, from outside, uses it. The ones in the lower row use the drivers, which use the hardware](img/internals.png)
 
 Programs reach everything by a path, and the resolver finds which module answers for it:
 opening `/sd/song.mp3` reaches `fs`, and `/dev/audio` reaches `audio`. Between them is
@@ -13,6 +13,11 @@ database, whichever it asks for. The modules in the lower row are the ones that 
 An arrow goes from who asks to who answers; events, such as a key press or a card put in, go
 the other way. The modules also use each other, as `windows` uses `input`, which isn't drawn.
 `introspection` has no path: it is only for debugging the system.
+
+`pc-link` is at the top too, beside `resolver` and `view`: it makes, for a program on the PC, the calls
+that a program here can make, mostly to run tests. For paths it asks the resolver; it
+reaches `introspection`, and the serial port under it, directly. Its arrow comes from outside
+because programs can't use it: only the PC does, over the cable or, in the emulator, a socket.
 
 The diagram shows the whole design. What has a dashed border isn't built yet, and may
 still change. The filled drivers are those of the [emulator](emulator.md); the
