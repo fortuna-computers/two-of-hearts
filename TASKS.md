@@ -88,6 +88,8 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.15 `net`: `/net`, connections, names, Wi-Fi. After 6.6c2, 6.6d1, 7.8 and 7.10. | | | Opus |
 | 7.16 `bluetooth`: `/dev/bluetooth`, searching and pairing. After 6.6d2, 7.10 and 7.12. | | | Opus |
 | 7.18 The module `introspection`: kernel calls with which one program in the GUI, for debugging and testing, reads and changes the values of every driver and module and runs their actions. DECISIONS "The module `introspection`: kernel calls for debugging, not `/kernel`". After 4.1c. | | | Opus |
+| 7.21 `i2c`: `/dev/i2c`, the I2C bus for programs. After 5.4 and 7.8. | | | Opus |
+| 7.22 `serial`: `/dev/serial`, the serial port for programs. After 3.3, 5.3 and 7.8. | | | Opus |
 
 ### 8. POSIX layer
 

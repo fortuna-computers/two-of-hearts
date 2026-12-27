@@ -522,6 +522,8 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `bluetooth` | `/dev/bluetooth`: searching and pairing |
 | `storage` | `/dev/storage/sd`: the raw card and its details |
 | `introspection` | Kernel calls, for debugging only, that give the values and actions of every driver and module to one debugging program in the GUI (7.18) |
+| `i2c` | `/dev/i2c`: exchanges with the chips on the bus, for programs. Its driver is `i2c_bus` |
+| `serial` | `/dev/serial`: the bytes and settings of the serial port, for programs. Its driver is `uart` |
 | `system` | The small ones: `/dev/clock`, `power`, `random`, `null`, `log` |
 
 Not in the list: the drivers' common part, the platform interface, the log and crash code (below the modules); kshell and the PC link (beside them).
@@ -593,6 +595,7 @@ All decided, except what is marked "to define" or "to test":
 - `/dev/mouse`: one short text message per event (DECISIONS).
 - A device with settings is a folder with its data and its `settings` (DECISIONS).
 - `/dev/bluetooth`: `nearby` and `paired` (DECISIONS). To test: that keyboards support confirming with a typed number, and how long to wait for a paired keyboard at start before searching for a new one.
+- `/dev/i2c` and `/dev/serial` (DECISIONS "Programs reach the I2C bus and the serial port"). To define: what is inside each; how a program names a chip, and whether it may talk to those that a driver uses (codec, monitor); how `/dev/serial` shares the Type-C cable with the log, kshell and the PC link (3.3).
 - `/net/wifi`: `nearby` and `known`, as Bluetooth (DECISIONS).
 - `/dev/audio`: the kernel mixes what several programs play: samples, synthesizer notes and the beep (DECISIONS "Sound: samples, a synthesizer and the beep"). To define: how programs play notes, with resources only; the sample format and rate, and converting programs that use another.
 
