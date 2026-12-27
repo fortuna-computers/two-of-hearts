@@ -63,7 +63,6 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 6.5b SD card as a PC folder, and the default one. Plan: `.claude/plans/card-folder.md`. | 6.5a | ✅ | ✅ | M | Opus |
 | 6.8 Board speed mode: screen copies and SD card at the board's measured speeds. | the window manager | ✅ | ✅ | | |
 
 ### 7. Kernel modules

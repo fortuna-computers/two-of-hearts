@@ -241,7 +241,7 @@ void fs_add_volume(Volume *below);
 ```
 
 `fs_start` mounts this volume as `sd`, in place of the first card. It is for the emulator, whose
-card can be a folder; nothing uses it yet. Files are opened, removed and renamed through fs as on
+card can be [a folder](emulator.md#a-folder). Files are opened, removed and renamed through fs as on
 a card, and it is unmounted and mounted by hand in the same way. It can't be taken out, has no
 "not finished" mark, and never needs a repair.
 

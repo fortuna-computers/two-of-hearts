@@ -17,9 +17,10 @@ their errors are the same.
 
 The FAT code (`kernel/fs/fat.h`) makes volumes from a disk's sectors, and the module
 [fs](fs.md) uses it to mount the cards. The module [ramdisk](ramdisk.md) has one volume in
-memory, and [rom](rom.md) one of files that can only be read. All have every call. What is said here of
-[files that are open](#files-that-are-open) is true of all three modules; the FAT code alone
-needs [care](#the-fat-code) with them.
+memory, and [rom](rom.md) one of files that can only be read. The emulator has one more, for a card
+that is [a folder of the PC](emulator.md#a-folder). All have every call. What is said here of
+[files that are open](#files-that-are-open) is true of all three modules; the FAT code and
+the PC folder alone need [care](#the-fat-code) with them.
 
 ## Paths
 
@@ -30,12 +31,13 @@ needs [care](#the-fat-code) with them.
 
 The rest depends on the volume:
 
-| | Cards | Memory | `/rom` |
-|---|---|---|---|
-| Control characters, `\ : * ? " < > \|` | `ERROR_FILE_BAD_NAME` | allowed | allowed |
-| A dot or a space at the end | not found; to create it, `ERROR_FILE_BAD_NAME` | allowed | allowed |
-| Not valid UTF-8 | | `ERROR_FILE_BAD_NAME` | not found |
-| `A.txt` and `a.txt` | the same file | two files | two files |
+| | Cards | PC folder | Memory | `/rom` |
+|---|---|---|---|---|
+| Control characters, `\ : * ? " < > \|` | `ERROR_FILE_BAD_NAME` | as cards | allowed | allowed |
+| A dot or a space at the end | not found; to create it, `ERROR_FILE_BAD_NAME` | as cards | allowed | allowed |
+| Not valid UTF-8 | | `ERROR_FILE_BAD_NAME` | `ERROR_FILE_BAD_NAME` | not found |
+| More than 255 bytes | allowed | `ERROR_FILE_BAD_NAME` | allowed | allowed |
+| `A.txt` and `a.txt` | the same file | the same file | two files | two files |
 
 `id` in [`FileInfo`](#fileinfo) tells whether two paths are the same file.
 
@@ -223,6 +225,8 @@ Memory keeps any date, exact.
 - `read_only`: the file can't be opened for writing, removed or replaced. It can still be
   renamed, and changed by this call.
 - `executable`, on a folder: `ERROR_NOT_SUPPORTED`.
+- In a PC folder, any mark on a link: `ERROR_NOT_SUPPORTED`. And in a `read_only` folder nothing
+  can be created, removed or renamed (`ERROR_FILE_READ_ONLY`).
 - `""` is `ERROR_BAD_REQUEST`.
 
 ### volume_create_folder

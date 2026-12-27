@@ -8,7 +8,7 @@ failed=0
 # TEXT, and lists FUNCTION among those that led to it.
 expect_crash() {
     local output status lines
-    output=$(TEST_CASE=$2 timeout 60 "$BUILD/test/pc/$1" 2>&1 </dev/null)
+    output=$(TEST_CASE=$2 timeout 60 "$BUILD/test/pc/$1" --no-card 2>&1 </dev/null)
     status=$?
     lines=$(grep -a 'CRASH: ' <<<"$output")
     if [ $status -ne 134 ] || [ "$(grep -c . <<<"$lines")" -ne 1 ] || [[ $lines != *"$3"* ]] ||

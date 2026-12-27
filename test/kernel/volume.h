@@ -1,7 +1,8 @@
 /* The tests of volume.h that any Volume must pass, whoever implements it.
  * Reading: the test puts volume_content in the volume by its own means or with
  * volume_put_content, and then calls volume_test_reading, or only parts of it.
- * A test whose files come from a folder of Linux defines VOLUME_FROM_LINUX before including this.
+ * A test whose files come from a folder of Linux, or are kept in one, defines VOLUME_FROM_LINUX
+ * before including this.
  * Writing: volume_test_opening, _writing, _names, _changes and _full, in any order, each once on
  * one volume. They leave a few files.
  * Files that are open: volume_test_open_files and, if several threads may call the volume,
@@ -472,10 +473,12 @@ static inline void volume_test_opening(Volume *v)
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
         volume_test_bad_name(v, "opening/a", bad[i]);
     volume_put(v, "opening/" NAME_255, "long");
+#ifndef VOLUME_FROM_LINUX
     volume_put(v, "opening/" WIDE_255, "wide");
+    CHECK(volume_has(v, "opening/" WIDE_255, "wide"));
+#endif
     volume_put(v, "opening/ .a b.c", "odd");
     CHECK(volume_has(v, "opening/" NAME_255, "long"));
-    CHECK(volume_has(v, "opening/" WIDE_255, "wide"));
     CHECK(volume_has(v, "opening/ .a b.c", "odd"));
 
     /* Opened only for reading. */

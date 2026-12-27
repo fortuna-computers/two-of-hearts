@@ -85,9 +85,10 @@ PATH=$PATH:/usr/sbin:/sbin mkfs.fat "$card" >/dev/null
 truncate -s 1000 "$tmp/odd.img"
 : >"$tmp/empty.img"
 
-start no-card
-grep -q 'sd: added' "$tmp/no-card.log" && fail "a card without --card"
-grep -q 'ERROR' "$tmp/no-card.log" && fail "an error without --card"
+start no-card --no-card
+grep -qE 'sd: (added|the card)|fs: sd' "$tmp/no-card.log" && fail "a card with --no-card"
+grep -q 'ERROR' "$tmp/no-card.log" && fail "an error with --no-card"
+[ -e "$tmp/no-card/sd" ] && fail "--no-card made the folder sd"
 stop $pid no-card INT
 
 start missing --card "$tmp/none.img"
@@ -113,7 +114,41 @@ stop $pid card INT
 grep -q 'fs: sd: mounted, FAT12, ' "$tmp/card.log" || fail "the card wasn't mounted"
 grep -q 'fs: sd: unmounted: its card is gone$' "$tmp/card.log" || fail "the card wasn't unmounted"
 
-refuse 1 "cannot use $tmp as the SD card: Is a directory" --dir "$tmp/second" --card "$tmp"
+# A folder as the card: by default, sd in the emulator's own folder.
+# wait_folder NAME: it is mounted.
+wait_folder() {
+    for _ in $(seq 1200); do
+        grep -q 'fs: sd: mounted, folder, ' "$tmp/$1.log" && return
+        sleep 0.05
+    done
+    fail "$1: the folder wasn't mounted: $(cat "$tmp/$1.log")"
+}
+start default
+wait_folder default
+grep -qF "sd: the card is the folder $tmp/default/sd" "$tmp/default.log" || fail "no line on the folder"
+grep -q 'ERROR' "$tmp/default.log" && fail "an error with the default folder"
+[ "$(stat -c %a "$tmp/default/sd")" = 700 ] || fail "the folder sd isn't only the user's"
+echo kept >"$tmp/default/sd/file"
+stop $pid default INT
+start default
+wait_folder default
+stop $pid default INT
+[ "$(cat "$tmp/default/sd/file")" = kept ] || fail "the file in the folder sd wasn't kept"
+
+mkdir "$tmp/files"
+start folder --card "$tmp/files"
+first=$pid
+wait_folder folder
+[ -e "$tmp/folder/sd" ] && fail "--card made the folder sd"
+refuse 1 "cannot use $tmp/files as the SD card: already in use by another emulator" \
+    --dir "$tmp/second" --card "$tmp/files"
+kill -0 $first || fail "the first one ended when its folder was refused to a second"
+stop $first folder INT
+mkdir "$tmp/blocked"
+touch "$tmp/blocked/sd"
+refuse 1 "cannot use $tmp/blocked/sd as the SD card: Not a directory" --dir "$tmp/blocked"
+refuse 2 'Usage:' --card "$tmp/files" --no-card
+
 refuse 1 "empty.img as the SD card: the file is empty" --dir "$tmp/second" --card "$tmp/empty.img"
 refuse 1 "odd.img as the SD card: its size is not a multiple of 512 bytes" \
     --dir "$tmp/second" --card "$tmp/odd.img"

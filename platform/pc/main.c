@@ -1,10 +1,15 @@
+#include <errno.h>
 #include <getopt.h>
+#include <limits.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "driver.h"
+#include "fs.h"
 #include "kernel.h"
 #include "log.h"
 #include "pc.h"
@@ -13,11 +18,12 @@
 static void print_usage(FILE *file)
 {
     fprintf(file,
-            "Usage: emulator [--dir PATH] [--card FILE] [--rom FILE] [--sound-file FILE]\n"
-            "                [--window] [--program FILE] [--port-offset N]\n"
+            "Usage: emulator [--dir PATH] [--card PATH | --no-card] [--rom FILE]\n"
+            "                [--sound-file FILE] [--window] [--program FILE] [--port-offset N]\n"
             "Runs Two of Hearts on this PC. Ctrl-C stops it, and Ctrl-\\ opens kshell.\n"
             "  --dir PATH         the emulator's folder (~/.two-of-hearts)\n"
-            "  --card FILE        the SD card, an image file (none)\n"
+            "  --card PATH        the SD card, a folder or an image file (sd, in the emulator's folder)\n"
+            "  --no-card          starts without an SD card\n"
             "  --rom FILE         the image with the files of /rom (rom.img, beside this program)\n"
             "  --sound-file FILE  also writes the sound to this WAV file\n"
             "  --window           opens a window, with keyboard, mouse and sound\n"
@@ -28,7 +34,8 @@ static void print_usage(FILE *file)
 
 typedef struct {
     const char *folder; /* NULL for the default one */
-    const char *card;   /* the image file, or NULL for an empty slot */
+    const char *card;   /* a folder or an image file, or NULL for the default folder */
+    bool no_card;
     const char *rom;    /* the image of /rom, or NULL for the usual one */
     const char *sound_file; /* or NULL */
     const char *program;    /* its file, or NULL */
@@ -55,6 +62,7 @@ static Options read_options(int argc, char **argv)
     static const struct option options[] = {
         { "dir", required_argument, NULL, 'd' },
         { "card", required_argument, NULL, 'c' },
+        { "no-card", no_argument, NULL, 'n' },
         { "rom", required_argument, NULL, 'r' },
         { "sound-file", required_argument, NULL, 's' },
         { "program", required_argument, NULL, 'p' },
@@ -73,6 +81,9 @@ static Options read_options(int argc, char **argv)
             break;
         case 'c':
             chosen.card = optarg;
+            break;
+        case 'n':
+            chosen.no_card = true;
             break;
         case 'r':
             chosen.rom = optarg;
@@ -102,7 +113,49 @@ static Options read_options(int argc, char **argv)
         print_usage(stderr);
         exit(2);
     }
+    if (chosen.card && chosen.no_card) {
+        fprintf(stderr, "--card and --no-card exclude each other\n");
+        print_usage(stderr);
+        exit(2);
+    }
     return chosen;
+}
+
+static _Noreturn void refuse_card(const char *path, const char *reason)
+{
+    fprintf(stderr, "cannot use %s as the SD card: %s\n", path, reason);
+    exit(1);
+}
+
+static void put_in_folder(const char *path)
+{
+    const char *reason;
+    Volume *volume = card_folder_open(path, &reason);
+
+    if (!volume)
+        refuse_card(path, reason);
+    disk_init(NULL);
+    fs_add_volume(volume);
+    log_info("sd", "the card is the folder %s", path);
+}
+
+static void put_in_card(const Options *chosen)
+{
+    char path[PATH_MAX];
+    struct stat s;
+
+    if (chosen->no_card) {
+        disk_init(NULL);
+    } else if (!chosen->card) {
+        snprintf(path, sizeof path, "%s/sd", folder_path());
+        if (mkdir(path, 0700) < 0 && errno != EEXIST)
+            refuse_card(path, strerror(errno));
+        put_in_folder(path);
+    } else if (stat(chosen->card, &s) == 0 && S_ISDIR(s.st_mode)) {
+        put_in_folder(chosen->card);
+    } else {
+        disk_init(chosen->card);
+    }
 }
 
 static void run_kernel(void *arg)
@@ -153,7 +206,7 @@ int main(int argc, char **argv)
     rtc_init();
     nvram_init();
     log_info("platform", "PC, %d MB, folder %s", MEMORY_MB, folder_path());
-    disk_init(chosen.card);
+    put_in_card(&chosen);
     rom_image_open(chosen.rom);
     network_init(chosen.port_offset);
     wifi_init();

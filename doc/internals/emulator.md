@@ -13,7 +13,8 @@ can start one [program](#programs), given in the command line.
 make run               # builds and starts it
 make run DIR=/tmp/two  # with another folder
 make run WINDOW=1      # with a window
-make run CARD=card.img # with an SD card
+make run CARD=files    # with another folder as the SD card, or an image
+make run NO_CARD=1     # without an SD card
 make run ROM=other.img # with other files in /rom
 make run SOUND_FILE=sound.wav # writes the sound to a file
 make run PROGRAM=hello # starts a program
@@ -25,6 +26,7 @@ The [log](kernel-log.md) goes to the terminal:
 ```
 0.000 platform: PC, 32 MB, folder /home/ana/.two-of-hearts
 0.000 kernel: Two of Hearts 62afaea
+0.000 sd: the card is the folder /home/ana/.two-of-hearts/sd
 0.000 rom: 1 file, 315 bytes, version 62afaea
 0.000 drivers: screen: added PC screen
 0.000 drivers: screen: started (0 ms)
@@ -43,6 +45,7 @@ The [log](kernel-log.md) goes to the terminal:
 0.000 drivers: network: started (0 ms)
 0.000 drivers: wifi: added PC Wi-Fi
 0.000 drivers: wifi: started (0 ms)
+0.000 fs: sd: mounted, folder, 117 GB
 0.000 kernel: started
 ^C1.426 drivers: wifi: removed PC Wi-Fi
 1.426 drivers: network: removed PC network
@@ -68,7 +71,9 @@ A restart runs the same program again from zero, with the same options and proce
 The program is `build/pc/emulator`.
 
 - `--dir PATH`: the emulator's folder.
-- `--card FILE`: the image file that is the [SD card](#sd-card).
+- `--card PATH`: the folder or the image file that is the [SD card](#sd-card). Without it, the
+  folder `sd` in the emulator's folder.
+- `--no-card`: no SD card. Not together with `--card`.
 - `--rom FILE`: the [image of `/rom`](rom.md). Without it, `rom.img` beside the program.
 - `--sound-file FILE`: also writes the [sound](#sound) to this WAV file.
 - `--program FILE`: starts this [program](#programs).
@@ -92,7 +97,8 @@ ends with the program, also after `kill -9`; the file stays, and does no harm.
 The file `link` is a socket, the emulator's [cable](#the-link).
 
 It also has what the computer keeps while it is off: `rtc` and `nvram/` (see
-[Clock and NVRAM](#clock-and-nvram)). Deleting the folder gives a new computer.
+[Clock and NVRAM](#clock-and-nvram)), and `sd/`, the files of the [SD card](#sd-card). Deleting
+the folder gives a new computer, and deletes those files too.
 
 ## The link
 
@@ -163,9 +169,56 @@ purpose.
 
 ## SD card
 
+The card is a folder of the PC or an image file, and the module [fs](fs.md) mounts it as `sd`:
+
+| Command | Card |
+|---|---|
+| `make run` | the folder `sd` in the emulator's folder, made if missing |
+| `make run CARD=files` | another folder, which must exist |
+| `make run CARD=card.img` | an image |
+| `make run NO_CARD=1` | none |
+
+### A folder
+
+Its files are ordinary files of the PC, which anybody may read and change there while the
+emulator runs. What is changed on either side is seen at once on the other.
+
+It behaves as a card, so capitals don't matter and the same names are refused
+([Paths](volume.md#paths)). `platform/pc/card-folder.c` does it, as a [volume](volume.md) of its
+own. What is different:
+
+- **There are no sectors**, so the driver `sd` has an empty slot. What needs a real card needs an
+  image.
+- **It can't be taken out**, only unmounted by hand, and never needs a repair.
+- **Links** are symbolic links. The emulator never follows one by itself, so none leads a program
+  out of the folder. They can't have marks (`ERROR_NOT_SUPPORTED`).
+- **The marks** are the PC's permissions: `read_only` is a file that its owner can't write, and
+  `executable` one that its owner can execute.
+- In a folder with the mark `read_only` nothing can be created, removed or renamed.
+- If the emulator can't write to the card's folder itself, the card is read-only.
+- **Names** have at most 255 bytes, so fewer than 255 letters if some have accents.
+- **Dates** are exact, and come from the emulator's clock. Only the date of a folder also changes,
+  to the PC's time, when something is created, removed or renamed in it.
+- **The free space** is that of the PC's disk.
+- **Two files that differ only in capitals**, which only the PC can make: a list shows the first
+  in the order of their bytes, and each can be opened by its exact name.
+- **Hidden**: names that a card can't have, and what isn't a file, a folder or a link. A folder
+  with only such things isn't empty.
+
+The log says once what is hidden or not in lists:
+
+```
+0.504 sd: "a:b" can't be used: a card can't have this name
+0.504 sd: "two" isn't in lists: "TWO" differs from it only in capitals
+```
+
+Only one emulator at a time can use a folder. A folder that can't be used ends the emulator with
+status 1.
+
+### An image
+
 `make run CARD=card.img`, or `--card card.img`, puts in a card whose sectors are in that
-file, driven through `disk.h` as any other (see [Drivers](drivers.md#diskh)). Without it
-the slot is empty. The module [fs](fs.md) mounts it as `sd`.
+file, driven through `disk.h` as any other (see [Drivers](drivers.md#diskh)).
 
 The emulator doesn't create or format images. Linux does:
 
@@ -180,7 +233,7 @@ truncate -s 64M card.img
 - **Read-only**: a file without write permission is a read-only card.
 - **Writing** changes the file at once, so `kill -9` loses nothing. A flush waits for the
   PC's disk.
-- **Refused**, with status 1: anything but an ordinary file, an empty one, a size that isn't
+- **Refused**, with status 1: anything but an ordinary file or a folder, an empty one, a size that isn't
   a multiple of 512 bytes, or an image that another emulator is using. If it comes to the
   slot later, the slot stays empty and the log says why.
 - If the file doesn't exist, the emulator starts with an empty slot and an error in the log.
@@ -463,7 +516,8 @@ make test-all      # these three and the board's
 
 Each test is a program with its own `kernel_main`, or a script that runs such programs.
 They run all at once, each with an empty home folder, so they never touch
-`~/.two-of-hearts`. The window's tests use an SDL display that nobody sees, and speakers that
+`~/.two-of-hearts`. They start with `--no-card`, and those that need a card put it in themselves: do the
+same when you run one by hand. The window's tests use an SDL display that nobody sees, and speakers that
 nobody hears. Those of the card's files make images with `mkfs.fat`, `mkfs.exfat`, `mkfs.ext4`
 and `sfdisk`, and check them with `fsck` (Debian's `dosfstools`, `exfatprogs`, `e2fsprogs` and
 `fdisk`). `test/make-rom.sh` makes the files of the [image](rom.md) that `rom`'s test reads. A test

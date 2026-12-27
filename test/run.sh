@@ -3,6 +3,7 @@
 # those that fail, and how long they took. A test passes if it ends with 0 and prints "RESULT: ok"
 # within the time limit.
 # Each one gets an empty home folder, so that no test touches the real ~/.two-of-hearts.
+# Without a card, which each test puts in by itself, if it needs one. The scripts ignore it.
 # Only for what hangs: longer than SOON_US in test.h, and a busy PC needs several times the usual.
 limit=150
 failed=0
@@ -13,7 +14,7 @@ pids=()
 for program in "$@"; do
     n=${#pids[@]}
     mkdir "$tmp/home$n"
-    HOME=$tmp/home$n timeout $limit "$program" >"$tmp/output$n" 2>&1 &
+    HOME=$tmp/home$n timeout $limit "$program" --no-card >"$tmp/output$n" 2>&1 &
     pids+=($!)
 done
 

@@ -61,7 +61,7 @@ KERNEL   := $(call object,$(filter-out $(NOT_BUILT),\
 PC_TESTS := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
               $(filter-out test/kernel/log.c,$(wildcard test/kernel/*.c)) \
               $(wildcard test/kshell/*.c) \
-              test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/partition.c test/pc/fat.c \
+              test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/card-folder.c test/pc/partition.c test/pc/fat.c \
               test/pc/fat-write.c test/pc/fs-saving.c test/pc/fs.c test/pc/rtc.c test/pc/nvram.c \
               test/pc/sound.c test/pc/network.c test/pc/network-names.c \
               test/pc/wifi.c test/pc/bt.c test/pc/code.c test/pc/pause.c test/pc/console.c \
@@ -122,11 +122,12 @@ $(BUILD)/test/rom.made $(NANO)/test/rom.made: test/make-rom.sh
 	@touch $@
 
 # make run DIR=<path> uses another folder than ~/.two-of-hearts; WINDOW=1 opens the window;
-# CARD=<file> is the SD card; ROM=<file> is another image of /rom;
+# CARD=<path> is the SD card, a folder or an image, in place of the folder sd in DIR; NO_CARD=1
+# starts without one; ROM=<file> is another image of /rom;
 # SOUND_FILE=<file> gets the sound; PROGRAM=<name> starts one of test/programs; PORT_OFFSET=<n> is
 # added to the low ports.
 run: all $(PROGRAM:%=$(BUILD)/test/programs/%.prog)
-	@$(BUILD)/emulator $(if $(DIR),--dir '$(DIR)') $(if $(CARD),--card '$(CARD)') \
+	@$(BUILD)/emulator $(if $(DIR),--dir '$(DIR)') $(if $(CARD),--card '$(CARD)') $(if $(NO_CARD),--no-card) \
 	    $(if $(ROM),--rom '$(ROM)') $(if $(SOUND_FILE),--sound-file '$(SOUND_FILE)') $(if $(WINDOW),--window) \
 	    $(if $(PORT_OFFSET),--port-offset '$(PORT_OFFSET)') \
 	    $(PROGRAM:%=--program '$(BUILD)/test/programs/%.prog')

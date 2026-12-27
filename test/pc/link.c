@@ -332,7 +332,10 @@ static void test_long_path(void)
     start_with_pipes();
     int fd = connect_to(folder);
     CHECK(write(fd, "e", 1) == 1);
-    CHECK(receives(fd, "e"));
+    /* Its log comes too, if it was still starting. The echo is the last thing. */
+    char answer[4096];
+    size_t size = receive(fd, answer, sizeof answer);
+    CHECK(size > 0 && size < sizeof answer && answer[size - 1] == 'e');
     CHECK(is_closed(fd));
     close(fd);
     int status = wait_end();
