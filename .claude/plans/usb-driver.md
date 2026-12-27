@@ -2,7 +2,7 @@
 
 Goal: the USB-A port works inside the OS: `usb` finds keyboards and mice, reads their reports, and can be stopped and started. No keys reach the kernel yet (5.7c). **It ends with a report to Andre**, before 5.7c.
 
-Needs the hub in the Nano's USB-A port, with the keyboard and mouse of 2.5b on it. After 3.7a2.
+Needs the hub in the Nano's USB-A port, with the keyboard and mouse of 2.5b on it: plugged in (Andre, 2026-12-27). After 3.7a2.
 
 Decisions: `modules/kernel/drivers.md` "USB keyboard and mouse (5.7)". Facts measured in 2.5b: `design.md` "Slow devices behind a hub". What the library does, below, was read in the source of `espressif/usb` 1.7.0 and `usb_host_hid` 1.3.0; stopping was never tried.
 
