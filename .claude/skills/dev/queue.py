@@ -125,8 +125,12 @@ def parse_dev_lock(text):
 
 
 def is_part(part, task):
-    """Whether part is task or a part of it: 7.5a and 7.5a2 are parts of 7.5, 7.50 isn't."""
-    return re.fullmatch(re.escape(task) + r"(?:[a-z]\d*)*", part) is not None
+    """Whether part is task or a part of it: 7.5a and 7.5a2 are parts of 7.5, 7.50 isn't.
+
+    7.5a2 is also a part of 7.5a: a number may follow a letter, but not another number.
+    """
+    number = r"\d*" if task[-1].isalpha() else ""
+    return re.fullmatch(re.escape(task) + number + r"(?:[a-z]\d*)*", part) is not None
 
 
 def is_done(task, open_tasks, done_tasks):

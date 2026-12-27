@@ -53,6 +53,8 @@ class WhatStarts(unittest.TestCase):
         self.assertFalse(q.is_done("7.5", ["7.5b"], ["7.5a"]), "split, one part open")
         self.assertTrue(q.is_done("7.5", [], ["7.5a", "7.5b1", "7.5b2"]), "split, all done")
         self.assertFalse(q.is_done("7.5a", ["7.5a2"], ["7.5a1"]), "a part that was split again")
+        self.assertTrue(q.is_done("7.5a", [], ["7.5a1", "7.5a2"]), "that part, all done")
+        self.assertFalse(q.is_done("7.5a1", [], ["7.5a12"]))
         self.assertFalse(q.is_done("7.5", [], ["7.50"]))
         self.assertTrue(q.is_done("7.5", ["7.50"], ["7.5"]))
         self.assertFalse(q.is_done("9.9", [], ["7.5"]), "exists nowhere")
