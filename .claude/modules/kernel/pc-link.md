@@ -25,3 +25,14 @@ The board's side of the PC link, and the packet code that both sides use. The wh
   - A "goodbye" packet, so that a normal end is noticed at once.
   - Half a packet cut by a crash: the PC side throws away the broken part and shows the text after it. The board's side throws all of it away, because there text is keys for kshell.
   - The tests also run on the Nano, except the long one with random damage.
+- **2026-12-27, In the emulator the socket is the whole cable (3.5a).** (Andre.) The socket in its folder carries the packets, a copy of the log, and kshell's text and keys; the terminal goes on working as before. Why: the PC tool is the same for the emulator and the Nano, it can look into any emulator that runs, and what is tested there is what runs on the board: text and packets mixed, a crash in the middle of a packet, the pause. The cost: a little more code in the emulator's console. Rejected: only packets, with separate code in the tool for the emulator's log, crashes and kshell.
+- **2026-12-27, The PC tool is in Python, with the packet code in C (3.6a).** (Andre.) Python loads the C code as a library (`ctypes`); the tests that run from the PC are in Python too. Why: a step of a test is one short line, nothing is compiled, and flashing and the names of functions already were in Python. No new dependency. The cost: the structs of `introspection.h` are described a second time, so they are compared with the C ones when loaded. Rejected: C, where tests with texts, processes and time limits get long.
+- **2026-12-27, Small choices of the module and the tool (3.5a, 3.5b, 3.6a, 3.7a).** (Claude's picks, Andre agreed.)
+  - A request is its number, the number of the kernel call and the bytes a program would give; an answer is the number, the error and the bytes.
+  - One thread for the link and four that carry out requests, so that a slow action doesn't stop the others.
+  - Two new platform calls, `link_read` and `link_write`. Log and packets use the same lock.
+  - Kshell tells `pc-link` to pause and to go on, and `pc-link` notices Ctrl-\ on the cable. If it breaks, BOOT still opens kshell.
+  - On the Nano an interrupt keeps what arrives in 4 KB, since the port holds only 0.4 ms of it. The driver `uart` takes the interrupt over.
+  - The socket is always there, in the daily build too. `pc-link` is a part, with values.
+  - The tool is `scripts/pc-link.py`, with kshell's words (`show`, `set`, `do`). A second one stops and says who is using that computer.
+  - `nano.py` goes away with 3.7a2; the names of the `make` targets stay.

@@ -30,10 +30,13 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 |---|---|:-:|:-:|---|---|
 | 3.2a Packets: built, checked, and separated from the log text around them. Starts `doc/internals/pc-link.md`, to which each later task adds. Plan: `.claude/plans/pc-link-packets.md`. | | ✅ | ✅ | M | Opus |
 | 3.2b The connection: hello, confirming, resending, silence, pause; tested with a line that damages data. Plan: `.claude/plans/pc-link-connection.md`. | 3.2a | ✅ | ✅ | M | Opus |
-| 3.5a The module `pc-link`, in the emulator, over a local socket: numbered requests, with the calls of `introspection` (values, actions, restart). | 3.2b, 7.18 | ✅ | | | Opus |
-| 3.6a The PC tool's base: connects, shows the log and crash reports, reads and changes values, runs actions. Its plan chooses the language, of the tool and of the tests that run from the PC. | 3.5a | ✅ | | | Opus |
-| 3.5b `pc-link` on the Nano, over the cable, without the driver `uart`: with `console_read` and `console_write`, as tests with fake drivers need. | 3.5a | ✅ | | | Opus |
-| 3.7a The one test build and its runner, in the emulator and on the Nano: the kernel's tests become actions of `pc-link` (DECISIONS "One test build, with the whole OS and the kernel's tests"). Replaces the tests of `nano.py`. | 3.5b, 3.6a | ✅ | | | Opus |
+| 3.5a1 The emulator's cable: a socket in its folder, with the log and kshell, ready for packets. Plan: `.claude/plans/pc-link-socket.md`. | | ✅ | ✅ | M | Opus |
+| 3.5a2 The module `pc-link`, in the emulator: numbered requests, with the calls of `introspection` (values, actions, restart). Plan: `.claude/plans/pc-link-module.md`. | 3.2b, 3.5a1, 7.18 | ✅ | ✅ | M | Opus |
+| 3.6a1 The connection from Python: a package for scripts and tests, with the packet code in C. Plan: `.claude/plans/pc-link-python.md`. | 3.5a2 | ✅ | ✅ | M | Opus |
+| 3.6a2 The PC tool `scripts/pc-link.py`: shows the log and crash reports, reads and changes values, runs actions. Plan: `.claude/plans/pc-link-tool.md`. | 3.6a1 | ✅ | ✅ | M | Opus |
+| 3.5b `pc-link` on the Nano, over the cable, without the driver `uart`; and the PC tool with it. Starts with a short trial of the packets on the cable. Plan: `.claude/plans/pc-link-nano.md`. | 3.5a2, 3.6a2 | ✅ | ✅ | M | Opus |
+| 3.7a1 The one test build, in the emulator: the kernel's tests become actions of `pc-link`, and `make test` runs them so. Plan: `.claude/plans/test-build.md`. | 3.6a2 | ✅ | ✅ | M | Opus |
+| 3.7a2 The one test build, on the Nano. Replaces `nano.py`. Plan: `.claude/plans/test-build-nano.md`. | 3.5b, 3.7a1 | ✅ | ✅ | M | Opus |
 | 3.6b PC tool: runs kshell commands from a script, also after a crash. | 3.6a | ✅ | | | |
 | 3.3 The module `serial`, owner of the port on the Nano: log and packets go out at full speed without mixing, and what arrives goes to `pc-link` or to kshell. | 3.5b, 5.3 | ✅ | | | Opus |
 | 3.5c `pc-link`: the calls for resources, by path. What the PC opened or started ends with the link. | 3.5a, 7.4, 7.5, 7.8 | ✅ | | | Opus |

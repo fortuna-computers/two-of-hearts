@@ -686,7 +686,7 @@ What a test does, and how:
 
 Tests (the points without a reference: DECISIONS "The PC link's last choices"):
 - **One way to run them**: the PC asks for a test, it runs on the Nano or in the emulator, and the PC gets its result or looks for it with `introspection`. A test that is better run from the PC does its steps from there; whoever writes it chooses (DECISIONS "The PC link asks for a test, and the board runs it").
-- **One test build**: the whole OS with the kernel's own tests inside, flashed once. For a test that needs fake drivers the PC restarts it, and it starts without the real ones. The build for daily use has no tests, but it has `pc-link` (DECISIONS "One test build, with the whole OS and the kernel's tests", "The build for daily use has `pc-link` too"). The link then uses `console_read` and `console_write`, as kshell does, without the driver `uart`.
+- **One test build**: the whole OS with the kernel's own tests inside, flashed once. It starts only the link, and waits for the PC to ask for a test or for the rest of the OS (DECISIONS "The test build starts only the link, and waits"). The build for daily use has no tests, but it has `pc-link` (DECISIONS "One test build, with the whole OS and the kernel's tests", "The build for daily use has `pc-link` too"). The link then uses `console_read` and `console_write`, as kshell does, without the driver `uart`.
 - **The answer** to a kernel test says whether it passed, with one line of text; details go to the log.
 - **Speed** (Andre: the tests must be fast): test programs are copied to `/tmp`, without flashing; the board compares a picture by itself, and sends it only when it is wrong; tests wait for events, never for a fixed time; the board restarts only for tests that need it. The limits stay: DECISIONS "The board's tests: at most 5 minutes" and "The whole battery in under 5 minutes, with the board's tests at the same time as the PC's". On 2026-12-27 the board's 50 tests took 75 s, plus 22 s to flash.
 - **After a crash** the link is dead: the PC tool shows the crash report, and Claude looks further with kshell commands from a script.
@@ -728,13 +728,11 @@ Requests:
 - **While kshell is open** the link stands still, and goes on when it closes (DECISIONS "The cable is in one of two states"). The board says so with a packet first, so the PC doesn't take the silence for the end.
 - Nothing is compressed: a full screenshot takes about 2 s.
 
-The emulator uses the same packets and code, over its local socket.
+The emulator uses the same packets and code, over its local socket, which carries all that the cable does (`modules/kernel/pc-link.md` "In the emulator the socket is the whole cable").
 
 For the plans:
-- 3.3: measure the CRC-32 with both directions full. The module `serial` owns the port, and a log line waits for the packet that is leaving (DECISIONS "The module `serial` owns the serial port", "Log text waits for the packet that is leaving"). While kshell asks what to do about something stuck, packets must not reach it as keys (`c` crashes the kernel): the reader of 3.2a, used alone, takes them out. The same for 3.5b. After a crash all that arrives is a key, so a hello opens kshell, which is harmless: its text tells the PC tool what happened.
+- 3.3: measure the CRC-32 with both directions full. The module `serial` owns the port, and a log line waits for the packet that is leaving (DECISIONS "The module `serial` owns the serial port", "Log text waits for the packet that is leaving"). While kshell asks what to do about something stuck, packets must not reach it as keys (`c` crashes the kernel): the reader of 3.2a, used alone, takes them out. After a crash all that arrives is a key, so a hello opens kshell, which is harmless: its text tells the PC tool what happened.
 - 3.5c: the requests, one by one, follow the programs' calls, decided in the plan of 7.4 and 7.5; how long a program has to stop before it is stopped by force.
-- 3.6a: the language of the tool and of the tests that run from the PC (`modules/kernel/pc-link.md` "One packet code, in C, for both ends"). A board that restarts while kshell is open never ends the pause: the tool must notice it in the text.
-- 3.7a: a test that never answers needs a time limit on the PC, and then a restart.
 
 ### Window manager
 
