@@ -10,11 +10,14 @@ Each task adds its files.
 |---|---|
 | `kernel/pc-link/packet.[ch]` | Packets: building them, and the reader that separates them from text (3.2a) |
 | `kernel/pc-link/connection.[ch]` | The connection: opening, confirming, sending again, silence, pause (3.2b) |
+| `kernel/pc-link/pc-link.[ch]` | The module: the thread of the link, the part, the pause for kshell (3.5a2) |
+| `kernel/pc-link/requests.[ch]` | The PC's open requests, and the four threads that carry them out (3.5a2) |
 | `kernel/crc32.[ch]` | The CRC-32, for the packets and `rom.c` |
 | `test/kernel/pc-link-packet.c` | Tests of the packets, on the PC and the Nano |
 | `test/kernel/pc-link-connection.c` | Tests of the connection, on both |
 | `test/kernel/pc-link-line.h` | Two sides, the line between them and an invented clock, for the tests |
 | `test/pc/pc-link-noise.c` | Random runs over a line that damages data, only on the PC |
+| `test/pc/pc-link.c` | Tests of the module, with a PC in the same program; `emulator.sh` uses it to restart an emulator |
 
 ## Decisions
 

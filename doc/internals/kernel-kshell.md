@@ -20,13 +20,14 @@ and kshell opens as soon as it can.
 
 Then the thread `kshell`:
 
-1. turns off the log's console ([`log_set_console`](kernel-log.md#log_set_console)), and asks
-   the terminal for its size;
+1. turns off the log's console ([`log_set_console`](kernel-log.md#log_set_console)), pauses the
+   PC link ([`pc_link_pause`](pc-link.md#pc_link_pause-pc_link_resume)), since both read the
+   same bytes, and asks the terminal for its size;
 2. pauses the programs ([`programs_pause`](kernel-programs.md#programs_pause));
 3. [borrows](drivers.md#borrowing) the screen and the keyboards;
 4. runs `check`, then reads lines and runs them, until a command calls `kshell_close`;
 5. gives the screen and the keyboards back, turns the log's console on, and lets the programs
-   go on.
+   and the PC link go on.
 
 A command runs in `kshell-work`, while `kshell` waits, and so do steps 2, 3 and 5. After 5
 seconds `kshell` [asks](../user/kshell.md#when-something-is-stuck) whether to go on waiting. A

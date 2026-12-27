@@ -20,6 +20,7 @@ The log uses a lock, so it can't be called from interrupts or while holding an `
 - [`log_error`](#log_error): logs what went wrong
 - [`log_read`](#log_read): copies the newest lines
 - [`log_set_console`](#log_set_console): keeps the lines off the console for a while
+- [`log_write_packet`](#log_write_packet): writes a packet of the PC link between the lines
 - [`log_init`](#log_init): prepares the log
 - [`log_crash`](#log_crash): logs a kernel crash
 
@@ -98,6 +99,24 @@ turn it on. A kernel crash always goes to the console.
 ### Parameters
 
 - `on`: `false` turns it off. Twice is the same as once.
+
+## log_write_packet
+
+### Synopsis
+
+```c fragment
+void log_write_packet(const void *bytes, size_t size);
+```
+
+### Description
+
+Writes a packet of the [PC link](pc-link.md), with [`link_write`](platform.md#link_write), so
+that it never lands inside a line. It isn't kept in memory, and `log_set_console` doesn't stop
+it.
+
+### Parameters
+
+- `bytes`, `size`: the whole packet.
 
 ## log_init
 

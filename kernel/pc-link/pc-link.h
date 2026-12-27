@@ -1,0 +1,22 @@
+/* The board's side of the PC link: a program on the PC asks for kernel calls, and gets their
+ * answers. Over link_read and link_write of platform.h.
+ * Full description: doc/internals/pc-link.md */
+#ifndef PC_LINK_H
+#define PC_LINK_H
+
+#include "part.h"
+
+/* Registers the part, and takes all the memory. actions: more of them for the part, ending with a
+ * row of zeros, for the test build; or NULL. Once, before drivers_start. */
+void pc_link_init(const Action *actions);
+
+/* From now on it answers. Once, when the list of parts no longer changes: after drivers_start. */
+void pc_link_start(void);
+
+/* For kshell, while it is open: nothing is read from the link, and nothing written. The pause
+ * returns when the PC has been told, or after 1 s. A request that a thread has begun goes on.
+ * Before pc_link_start they only say how the link will start; without pc_link_init, nothing. */
+void pc_link_pause(void);
+void pc_link_resume(void);
+
+#endif

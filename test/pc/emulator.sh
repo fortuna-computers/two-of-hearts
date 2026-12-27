@@ -222,5 +222,14 @@ if [ $status -ne 0 ] || [ "$(grep -c 'kernel: restarting$' <<<"$output")" -ne 1 
     fail "restart ended with $status: $output"
 fi
 
+# Restarted over the PC link, by a program that is only its PC.
+start linked --no-card
+output=$(PC_LINK_FOLDER=$tmp/linked timeout 60 "$BUILD/test/pc/pc-link" --dir "$tmp/link-user" --no-card 2>&1) ||
+    fail "the PC of the link: $output"
+wait_line linked 'pc-link: PC gone: said goodbye'
+[ "$(grep -c 'kernel: started$' "$tmp/linked.log")" -eq 2 ] || fail "the link didn't restart it once"
+grep -q ERROR "$tmp/linked.log" && fail "an error in: $(cat "$tmp/linked.log")"
+stop $pid linked INT
+
 if [ $failed -eq 0 ]; then echo 'RESULT: ok'; else echo 'RESULT: failed'; fi
 exit $failed

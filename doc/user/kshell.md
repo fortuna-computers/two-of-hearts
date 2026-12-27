@@ -30,7 +30,8 @@ kshell>
 
 ## Opening and closing
 
-- In the emulator: Ctrl-\ in the terminal, or Ctrl+Shift+F12 in the window.
+- In the emulator: Ctrl-\ in the terminal or over its [socket](../internals/emulator.md#the-link),
+  or Ctrl+Shift+F12 in the window.
 - On the Nano: the button BOOT, or Ctrl-\ in `make nano-kshell`.
 - `exit`, or Ctrl-D on an empty line, closes it.
 

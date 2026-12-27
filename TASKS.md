@@ -27,7 +27,6 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 3.5a2 The module `pc-link`, in the emulator: numbered requests, with the calls of `introspection` (values, actions, restart). Plan: `.claude/plans/pc-link-module.md`. | 3.2b, 3.5a1, 7.18 | ✅ | ✅ | M | Opus |
 | 3.6a1 The connection from Python: a package for scripts and tests, with the packet code in C. Plan: `.claude/plans/pc-link-python.md`. | 3.5a2 | ✅ | ✅ | M | Opus |
 | 3.6a2 The PC tool `scripts/pc-link.py`: shows the log and crash reports, reads and changes values, runs actions. Plan: `.claude/plans/pc-link-tool.md`. | 3.6a1 | ✅ | ✅ | M | Opus |
 | 3.5b `pc-link` on the Nano, over the cable, without the driver `uart`; and the PC tool with it. Starts with a short trial of the packets on the cable. Plan: `.claude/plans/pc-link-nano.md`. | 3.5a2, 3.6a2 | ✅ | ✅ | M | Opus |

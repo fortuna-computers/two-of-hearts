@@ -4,6 +4,7 @@
 #include "driver.h"
 #include "fs.h"
 #include "kshell.h"
+#include "pc-link/pc-link.h"
 #include "pc.h"
 #include "program.h"
 #include "ramdisk.h"
@@ -145,9 +146,11 @@ void kernel_main(void)
     fs_init();
     ramdisk_init();
     rom_init();
+    pc_link_init(NULL);
     drivers_start(platform_drivers);
     fs_start();
     kshell_init();
+    pc_link_start();
 
     test_all_fits();
     test_programs();

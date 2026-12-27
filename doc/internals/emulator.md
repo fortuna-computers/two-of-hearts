@@ -103,7 +103,8 @@ the folder gives a new computer, and deletes those files too.
 ## The link
 
 The socket `link` in the emulator's folder is what the Type-C cable is on the board: a program
-on the PC connects to it to follow the log and to use kshell. It is always there.
+on the PC connects to it to follow the log, to use kshell, and to make [requests](pc-link.md) to
+the kernel. It is always there.
 
 ```sh
 socat - UNIX:$HOME/.two-of-hearts/link
@@ -111,10 +112,11 @@ socat - UNIX:$HOME/.two-of-hearts/link
 
 - **From the emulator** comes all that the terminal shows from then on, also the report of a
   crash. What was written before isn't repeated.
-- **To the emulator** go keys, as those typed in the terminal. Only an open
-  [kshell](../user/kshell.md) reads them so far, and nothing in the socket opens it: use
-  Ctrl-\ in the terminal, or `kill -QUIT`.
-- What the kernel writes with [`link_write`](platform.md#link_write) goes only there.
+- **To the emulator** go keys, as those typed in the terminal. Ctrl-\ opens
+  [kshell](../user/kshell.md), and an open kshell reads the others. (`socat` as above sends
+  only whole lines, and Ctrl-\ ends it instead.)
+- **The packets of the [PC link](pc-link.md)** go both ways between that text, and never show in
+  the terminal. A program that doesn't use them gets none.
 - **One user at a time.** Another one can connect, but gets nothing until the first leaves.
 - **A user who doesn't read** is cut off after a second, so that it never stops the kernel. That
   is once the socket is full, usually with some hundred KB.

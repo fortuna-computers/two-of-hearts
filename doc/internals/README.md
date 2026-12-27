@@ -43,7 +43,7 @@ at the end of the page.
 - [Parts](parts.md): every driver and module in one list, with its status, errors, values and actions
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command
-- [PC link](pc-link.md): how a program on a PC talks to the kernel; only its packets and connection yet
+- [PC link](pc-link.md): how a program on a PC talks to the kernel; only in the emulator yet
 
 ## Headers
 
@@ -76,6 +76,7 @@ The common code above the drivers.
 - [ramdisk.h](ramdisk.md): the files of `/tmp`
 - [rom.h](rom.md): the files of `/rom`, and their image
 - [introspection.h](introspection.md): only for debugging: the state, values and actions of the drivers and modules, for programs
+- [pc-link.h](pc-link.md#pc-linkh): the board's side of the PC link
 
 ### Other headers
 

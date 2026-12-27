@@ -5,15 +5,19 @@ mostly to run tests, and to look into the running system. The same cable carries
 [kshell](../user/kshell.md) as plain text, so what the link sends goes in packets between the
 text.
 
-Only the code that both sides use exists yet, and nothing calls it: the packets
-(`kernel/pc-link/packet.h`), and the connection (`connection.h` beside it), which sends
-messages in them again until they arrive. This page has what is needed to write another
-program that understands them.
+In the kernel it is the module `pc-link`. It works in the [emulator](emulator.md#the-link) so far,
+not yet on the Nano, and the program for the PC doesn't exist yet. This page has what is needed
+to write one, from the bytes on the cable up to the requests, and then the reference of the C
+code. Both sides can use the same code for the packets (`kernel/pc-link/packet.h`) and for the
+connection (`connection.h` beside it), which sends messages again until they arrive.
 
 - [A packet](#a-packet)
 - [Examples](#examples-byte-by-byte)
 - [Finding packets among text](#finding-packets-among-text)
 - [The connection](#the-connection): types of packets, opening, messages, silence, pause
+- [Requests](#requests): what the messages say
+- [The module](#the-module): its values and actions
+- [pc-link.h](#pc-linkh)
 - [packet.h](#packeth)
 - [connection.h](#connectionh)
 
@@ -253,6 +257,140 @@ ever.
 
 When several packets are due: GOODBYE; HELLO, WELCOME or REFUSED; PAUSE; STATUS; messages;
 CHECK; CONFIRM.
+
+## Requests
+
+Each message of the PC is a request, and each message of the board the answer to one. A request
+is a [kernel call](calls.md), with what a program would give it. So far there is one call, 4,
+[`introspect`](introspection.md): it looks into the drivers and modules, changes their values
+and runs their actions.
+
+A request, with little-endian numbers:
+
+| Offset | Field | |
+|---|---|---|
+| 0 | `number` | 32 bits, chosen by the PC. Not that of a request that is still open |
+| 4 | `call` | 32 bits: 4 |
+| 8 | `version` | 32 bits: `INTROSPECTION_VERSION`, now 1 |
+| 12 | `operation` | 32 bits: of `introspection.h` |
+| 16 | | an `IntrospectionRequest`. What is missing at its end counts as zeros |
+
+Its answer:
+
+| Offset | Field | |
+|---|---|---|
+| 0 | `number` | 32 bits: that of the request |
+| 4 | `error` | 32 bits: what the call returned, a number of `kernel/error.h`; 0 is OK |
+| 8 | | the struct of the operation's answer, whole, also with most errors |
+
+Nothing comes after `error` in these cases:
+
+| `error` | |
+|---|---|
+| `ERROR_OTHER_VERSION` | `version` isn't the kernel's |
+| `ERROR_BAD_REQUEST` | there is no such operation, or 32 requests were already open |
+| `ERROR_NOT_SUPPORTED` | the PC can't make this call |
+
+- At most 32 requests may be open, sent and not answered.
+- Four are carried out at the same time, and they begin in the order they came. Answers come in
+  any order: a slow action doesn't hold back the others, unless four are slow.
+- When the connection ends, the requests that haven't begun are forgotten. Those that have go on
+  to their end, and nobody gets their answers.
+- A message shorter than 16 bytes gets no answer, only a line in the log.
+
+An example, the description of the driver `sound`. The request, a message of 22 bytes:
+
+```
+07 00 00 00        number 7
+04 00 00 00        call 4, introspect
+01 00 00 00        version 1
+01 00 00 00        operation 1, INTROSPECTION_PART
+73 6f 75 6e 64 00  the field part: "sound". The rest is zeros
+```
+
+The answer has 344 bytes:
+
+```
+07 00 00 00        number 7
+00 00 00 00        OK
+73 6f 75 6e 64 00  the field name of IntrospectionPart: "sound"
+...                the other 330 bytes of the struct
+```
+
+## The module
+
+`pc-link` is a [part](parts.md), with these values, all only to read:
+
+| Value | |
+|---|---|
+| `connected` | a program on the PC is there |
+| `requests` | how many are open now |
+| `answered` | how many were answered since the start |
+| `damaged` | broken packets that arrived |
+| `resent` | messages to the PC that were sent again |
+| `missed` | how many times a message of the PC was found missing |
+
+Its action `restart` restarts the computer. The PC gets a GOODBYE, and no answer. In the
+emulator the socket then closes, and a program that connects at once may still reach the old
+one, which closes too: it has to try again.
+
+The log says `PC connected`, and `PC gone:` with the reason: `said goodbye`, `silent` or
+`another version`.
+
+Text that the PC sends outside the packets is keys. While kshell is closed only Ctrl-\ (the byte
+`1c`) counts, and opens it. While kshell is open the link is [paused](#pause): the cable or socket
+is kshell's alone.
+
+How it works inside:
+
+- The thread `pc-link` is the only one that uses the `Connection`, in the loop of
+  [connection.h](#connectionh). There is no event for bytes that arrive, so it looks for them
+  every 10 ms, and every 1 ms until 100 ms after the last ones.
+- Four threads, `pc-link-work`, carry out the requests (`requests.c`).
+- Packets go out with the log's lock ([`log_write_packet`](kernel-log.md#log_write_packet)), so
+  they never land inside a line.
+- All the memory, about 350 KB, is taken at the start.
+
+## pc-link.h
+
+`kernel/pc-link/pc-link.h` starts the module and pauses it.
+
+- [`pc_link_init`](#pc_link_init): registers it
+- [`pc_link_start`](#pc_link_start): from then on it answers
+- [`pc_link_pause`, `pc_link_resume`](#pc_link_pause-pc_link_resume): keep it off the cable
+
+### pc_link_init
+
+```c fragment
+void pc_link_init(const Action *actions);
+```
+
+Registers the part and takes all the memory. Once, before `drivers_start`. `actions` are more
+[actions](parts.md#actions) for the part, besides `restart`, in a table that ends with a row of
+zeros; or NULL.
+
+### pc_link_start
+
+```c fragment
+void pc_link_start(void);
+```
+
+Creates the threads. Once, and only when the list of parts no longer changes, so after
+`drivers_start`. On the Nano nobody calls it yet.
+
+### pc_link_pause, pc_link_resume
+
+```c fragment
+void pc_link_pause(void);
+void pc_link_resume(void);
+```
+
+Only for kshell. After `pc_link_pause` nothing is read from the link. It returns when the PC has
+been told, or after 1 s if that isn't possible. Requests that have begun go on, and their
+answers wait for `pc_link_resume`.
+
+Before `pc_link_start` they return at once, and the link starts paused if the last one was
+`pc_link_pause`. Without `pc_link_init` they do nothing.
 
 ## packet.h
 

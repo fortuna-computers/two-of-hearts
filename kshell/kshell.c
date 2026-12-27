@@ -10,6 +10,7 @@
 #include "kernel.h"
 #include "log.h"
 #include "part.h"
+#include "pc-link/pc-link.h"
 #include "platform.h"
 #include "program.h"
 #include "version.h" /* the Makefile writes it */
@@ -297,10 +298,12 @@ static void close_all(void)
 static void run_session(void)
 {
     log_set_console(false);
+    pc_link_pause();
     cable_open(); /* in this thread, the only one that reads the cable */
     run_in_other_thread(open_all, "opening", ASK_ON_CABLE);
     kshell_run(show_title);
     run_in_other_thread(close_all, "closing", ASK_ON_CABLE);
+    pc_link_resume();
 }
 
 /* Until somebody asks for kshell. */

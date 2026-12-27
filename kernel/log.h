@@ -27,6 +27,10 @@ size_t log_read(char *buf, size_t size);
  * as memory still has them. Crashes always go to it. */
 void log_set_console(bool on);
 
+/* Writes a packet of the PC link, whole, between two lines. It goes neither to memory nor to the
+ * terminal, and also while the console is off. */
+void log_write_packet(const void *bytes, size_t size);
+
 /* Only for kernel_crash: takes no lock, since the thread that holds it may never run again. */
 void log_crash(const char *format, va_list args)
     __attribute__((format(printf, 1, 0)));
