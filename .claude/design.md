@@ -551,9 +551,11 @@ It finds what a path points to and passes the call to the module that owns it (D
 
 - **Who owns a path**: each module registers its paths, and takes them back when they go away, such as `/sd` with its card (DECISIONS "Modules register their paths with the resolver").
 - **How deep**: at any depth, such as `/dev/audio`, but never inside a path that already has an owner. A folder without an owner, such as `/` or `/dev`, is listed by the resolver (DECISIONS "A path is registered at any depth, but never inside another's").
+- **What is registered**: a path and a struct of functions, of one kind for all modules, in terms of resources (streams, blocks, databases). Common code, written once, turns any `Volume` into it, so fs, `ramdisk` and `rom` stay as they are (DECISIONS "All modules register the same kind of struct").
 
 To define:
-- What every module offers to the resolver, and what the resolver gives back.
+- Where the common code that turns a `Volume` into resources lives.
+- The calls in the struct that modules register, and what the resolver gives back.
 - Links: relative ones, loops, and when the link itself is wanted.
 - Small rules for paths: `..`, `//`, capitals.
 - Moves between two modules.
