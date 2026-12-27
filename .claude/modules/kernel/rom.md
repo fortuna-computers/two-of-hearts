@@ -38,3 +38,8 @@ The read-only files of `/rom`. Its interface is `Volume` (`fs.md`). Its place am
   - The start also reads the image's last byte. Why: an image that was cut is noticed there, not when a file is read.
   - The message about a missing or blank image is the same on both platforms, with "(on the Nano: run make nano-flash)". Why: common code doesn't ask where it runs.
   - The warning about another version is an ordinary line that starts with "warning:". Why: the log has only two kinds of line, and this isn't an error.
+- **2026-12-27, Choices made while building the Nano's side (7.3b).** (Claude's.)
+  - `make-rom.py` takes the version from `version.h` (`--version-from`). Why: given to CMake, each new version would configure the build again.
+  - The tests' program has the checksum of its image. Why: `nano.py` flashes only when the program is another, so a change in only the image would be missed.
+  - "Past the end" is the partition's end on the Nano. Why: the platform doesn't know the image's format.
+- **2026-12-27, Reading by a call is fast enough (7.3b).** Measured on the Nano, without video, through `file_read`, three times each: 300,000 bytes take 40 ms in calls of 4 KB (7.5 MB/s), 36.5 of 64 KB and 36.3 all at once (8.3 MB/s); `rom_init` takes 13.9 ms with the tests' 1,036 files. The plan's limit for telling Andre was 2 MB/s, so mapping during a long read wasn't tried.
