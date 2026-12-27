@@ -68,7 +68,9 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 | 6.5a fs mounts a volume that isn't a disk: `fs_add_volume`. Plan: `.claude/plans/fs-add-volume.md`. | ✅ | ✅ | S | Opus |
 | 6.5b SD card as a PC folder, and the default one. After 6.5a. Plan: `.claude/plans/card-folder.md`. | ✅ | ✅ | M | Opus |
 | 6.8 Board speed mode: screen copies and SD card at the board's measured speeds. After the window manager (section 12). | ✅ | ✅ | | |
-| 6.9 Rules for two developments at once, with a lock only for the board: working agreement and skills. After 6.3b. | ✅ | | | Opus |
+| 6.9a Parallel developments, the rules: the column `Needs` in this file, one lock for the board from any folder (`scripts/board-lock.sh`), working agreement and skills. Plan: `.claude/plans/parallel-rules.md`. | ✅ | ✅ | S | Sonnet |
+| 6.9b Trial: two unattended Claude sessions at once, each in a worktree. Needs Andre near. Plan: `.claude/plans/parallel-trial.md`. | ✅ | ✅ | S | Sonnet |
+| 6.9c The queue runs up to three sessions at once, each in a worktree, and starts by itself every task that is ready. After 6.9a and 6.9b. Plan: `.claude/plans/parallel-queue.md`. | ✅ | ✅ | M | Opus |
 
 ### 7. Kernel modules
 
