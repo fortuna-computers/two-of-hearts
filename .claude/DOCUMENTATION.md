@@ -38,6 +38,9 @@ file (a leaf of the tree).
   under "Headers", with a link to the section.
   "Headers" has three groups: "Drivers" (`driver.h` and the device types), "Modules" (those
   of `design.md` "The kernel modules") and "Other headers".
+- After the index, `doc/README.md` has a diagram of the whole system, "Two of Hearts
+  internals". Whoever builds a module, a driver or a part of userland updates its `*` marks
+  and the list below it, in the same commit.
 - File names are short, lowercase, with `-` between words, and **unique across `doc/`**
   (`README.md` excepted), so search by name (9.12) finds one page. Where names would
   clash, prefix them: `ace-fs.md` (the program header `ace/fs.h`), `kernel-fs.md` (the
@@ -49,7 +52,8 @@ file (a leaf of the tree).
 
 Pages must look right in the Markdown view widget as well as on GitHub:
 - No raw HTML (it is shown as text) and no Mermaid.
-- Diagrams are ASCII art in code blocks.
+- Diagrams are drawn with text in code blocks: ASCII, or the box-drawing characters (`┌─┐│`),
+  which Fortuna has too.
 - Images go in an `img/` folder next to the page. For now the Help app shows only their
   alt text as a placeholder, so always write alt text that is useful on its own.
 - Screenshots are taken with `kernel/tools/screenshot.py` (12.3), which saves each shot
