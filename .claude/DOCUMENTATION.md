@@ -41,8 +41,9 @@ file (a leaf of the tree).
   of `design.md` "The kernel modules") and "Other headers".
 - `doc/internals/README.md` starts with a diagram of the whole system, `img/internals.png`,
   made from `internals.svg` beside it (Andre, 2026-12-27: an image, with arrows; one drawn
-  with text looked bad). Whoever builds a module, a driver or a part of userland edits the
-  SVG in the same commit (dashed border: not built; dotted arrow: not decided) and makes the PNG again:
+  with text looked bad). Kept simple: arrows only between layers and from each module to its
+  driver, not between modules (Andre). Whoever builds a module, a driver or a part of userland edits the
+  SVG in the same commit (dashed border: not built) and makes the PNG again:
   `chromium --headless --hide-scrollbars --window-size=<width>,<height>
   --screenshot=<full path>/internals.png file://<full path>/internals.svg`, with the size
   that the SVG has.
