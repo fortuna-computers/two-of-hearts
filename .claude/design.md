@@ -521,7 +521,7 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `net` | `/net`: connections, names, Wi-Fi |
 | `bluetooth` | `/dev/bluetooth`: searching and pairing |
 | `storage` | `/dev/storage/sd`: the raw card and its details |
-| `introspection` | Kernel calls, for debugging only, that give the values and actions of every driver and module to one debugging program in the GUI (7.18) |
+| `introspection` | Kernel calls, for debugging only, that give the values and actions of every driver and module to one debugging program in the GUI and to the PC link (7.18) |
 | `i2c` | `/dev/i2c`: exchanges with the chips on the bus, for programs. Its driver is `i2c_bus` |
 | `serial` | `/dev/serial`: the bytes and settings of the serial port, for programs. Its driver is `uart` |
 | `system` | The small ones: `/dev/clock`, `power`, `random`, `null`, `log` |
@@ -534,7 +534,7 @@ Open:
 
 ### The module `introspection`
 
-Kernel calls with which one program in the GUI looks into the drivers and modules, for debugging and testing (DECISIONS "The module `introspection`: kernel calls for debugging, not `/kernel`"; task 7.18). It is a thin layer over the functions of the parts (DECISIONS "Parts: one table for kshell and for programs (4.1)"), which kshell calls directly. Agreed on 2026-12-26; the names are for its plan.
+Kernel calls with which one program in the GUI, and the PC over its link, look into the drivers and modules, for debugging and testing (DECISIONS "The PC can make the calls a program can make"; DECISIONS "The module `introspection`: kernel calls for debugging, not `/kernel`"; task 7.18). It is a thin layer over the functions of the parts (DECISIONS "Parts: one table for kshell and for programs (4.1)"), which kshell calls directly. Agreed on 2026-12-26; the names are for its plan.
 
 - **The functions**: list the parts, with state and counts; list a part's values; read one item of a list, all its rows at once; change a value; list a part's actions; run one.
 - **Values are text** in both directions ("40", "yes", "3 min ago"). Each comes with its type, its limits, its help and whether it looks wrong, so that the program can draw a slider or a checkbox.
@@ -639,14 +639,19 @@ The PC reaches the whole tree over the Type-C cable, with the calls programs use
 **Goal, from 3.8** (Andre, 2026-12-27; DECISIONS "Tests over the PC link do everything a user can do"): tests on the PC do everything a user can, with keyboard and mouse, and look into all of the system: the kernel, the WM, the applications. The protocol gets a document of its own (DECISIONS "The PC link's protocol has its own document").
 
 Open (3.8), in this order:
-- How the link reaches the kernel's values and actions. It goes against two older decisions, "The PC link needs nothing but resources" and "Claude debugs with kshell from a script".
 - What a test sees of the WM and of an application, and who gives it.
 - How keys and mouse events from the PC enter the system.
 - Whether the rest of the design below stays: the two states of the cable, the owner of the port, log text and packets, the protocol.
+- What Claude uses after a crash, when no link answers: probably still kshell from a script.
+- Whether "almost all tests" includes the kernel's own tests, now firmwares that report in the log (5.1a).
 
-What it is for, as said before 3.8 (Andre, 2026-12-27): running tests, using kshell, reading the log, and Claude finding and solving problems. Claude looks into the kernel with kshell run from a script, and into everything else through resources (DECISIONS "Claude debugs with kshell from a script"). The log needs nothing of its own: it is text on the cable as it happens, and `/dev/log` or kshell's `log` for what came before.
+Settled in 3.8:
+- **What it carries**: the calls a program can make, those for resources and those of the module `introspection` (DECISIONS "The PC can make the calls a program can make").
+- **Its place**: almost all tests use it; kshell is mostly a tool for the user (DECISIONS "The PC link is for tests, kshell for the user").
 
-It must never need a special command (DECISIONS). Programs are started by creating an entry in `/proc` (DECISIONS), for example:
+What it is for, as said before 3.8 (Andre, 2026-12-27): running tests, using kshell, reading the log, and Claude finding and solving problems. The log needs nothing of its own: it is text on the cable as it happens, and `/dev/log` or kshell's `log` for what came before.
+
+It never has a command that only the PC can use. Programs are started by creating an entry in `/proc` (DECISIONS), for example:
 
 ```json
 { "program": "/rom/player", "args": ["song.mp3"], "folder": "/sd/music", "env": { "PATH": "/rom:/sd/bin" }, "input": "/dev/null", "output": "/sd/log.txt", "error": "/sd/errors.txt" }

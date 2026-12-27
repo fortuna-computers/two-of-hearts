@@ -35,7 +35,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-26: the emulator has invented Bluetooth, whose paired keyboard and mouse are a second device of their drivers (6.6d2; `doc/internals/emulator.md` "Bluetooth").
 
-- 2026-12-26: `introspection` (7.18) is designed: kernel calls for one debugging program in the GUI, in place of `/kernel` (`design.md` "The module `introspection`"). It can be planned now.
+- 2026-12-26: `introspection` (7.18) is designed: kernel calls for one debugging program in the GUI (and, since 2026-12-27, for the PC link), in place of `/kernel` (`design.md` "The module `introspection`"). It can be planned now.
 
 - 2026-12-26: every driver and module is a `Part`, in one list, with its status and counts of errors and restarts (4.1a; `doc/internals/parts.md`). `part_status` replaces `driver_status`. Since 4.1b a part can have a table of its values, which common code reads, changes and checks (`parts.md` "Values"). Since 4.1c it can also have actions, run by name (`parts.md` "Actions"), with `restart` for every driver, and the emulator's `sound`, `sd` and `network` have the first real tables of values.
 
