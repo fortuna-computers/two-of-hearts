@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1692" height="1184" viewBox="0 0 1692 1184">
+<svg xmlns="http://www.w3.org/2000/svg" width="1692" height="1112" viewBox="0 0 1692 1112">
 <style>
 text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 .band { font-size: 17px; font-weight: bold; letter-spacing: 1.5px; text-anchor: middle; }
@@ -10,14 +10,12 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 .arrow { fill: none; stroke: #374151; stroke-width: 2; stroke-linejoin: round; marker-end: url(#head); }
 </style>
 <defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#374151"/></marker></defs>
-<rect width="1692" height="1184" fill="#fff"/>
+<rect width="1692" height="1112" fill="#fff"/>
 <rect x="30" y="30" width="1632" height="176" rx="18" fill="#f3edfb"/>
 <text transform="translate(63 118) rotate(-90)" class="band" fill="#7c4dbe">USERLAND</text>
-<rect x="30" y="242" width="1632" height="464" rx="18" fill="#e9f2fc"/>
-<text transform="translate(63 474) rotate(-90)" class="band" fill="#1f6fc4">KERNEL MODULES</text>
-<rect x="84" y="266" width="1548" height="112" rx="14" fill="#d3e4f8"/>
-<rect x="84" y="418" width="1548" height="112" rx="14" fill="#d3e4f8"/>
-<rect x="84" y="570" width="1548" height="112" rx="14" fill="#d3e4f8"/>
+<rect x="30" y="242" width="1632" height="392" rx="18" fill="#e9f2fc"/>
+<text transform="translate(63 438) rotate(-90)" class="band" fill="#1f6fc4">KERNEL MODULES</text>
+<rect x="84" y="390" width="1548" height="220" rx="14" fill="#d3e4f8"/>
 <rect x="100.0" y="52" width="352.0" height="132" rx="10" stroke-width="2" fill="#fff" stroke="#7c4dbe" stroke-dasharray="6 4"/>
 <text x="276.0" y="124" class="name" fill="#1f2937">window manager</text>
 <polyline points="276,184 276,264" class="arrow"/>
@@ -36,109 +34,108 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <polyline points="1440,184 1440,264" class="arrow"/>
 <polyline points="1228,79 1262,79" class="arrow"/>
 <text x="288.0" y="232" class="label" text-anchor="start">kernel calls</text>
-<rect x="100.0" y="282" width="492.0" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="346.0" y="319" class="name" fill="#1f2937">resolver</text>
-<text x="346.0" y="341" class="sub" fill="#5b6472">finds the module of each path</text>
-<rect x="612.0" y="282" width="492.0" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="858.0" y="319" class="name" fill="#1f2937">process</text>
-<text x="858.0" y="341" class="sub" fill="#5b6472"><tspan class="path">/proc</tspan>  programs, what they have open</text>
-<rect x="1124.0" y="282" width="492.0" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="1370.0" y="319" class="name" fill="#1f2937">introspection</text>
-<text x="1370.0" y="341" class="sub" fill="#5b6472">looks into every part, for debugging</text>
-<rect x="100.0" y="434" width="287.2" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="243.6" y="471" class="name" fill="#1f2937">database</text>
-<text x="243.6" y="493" class="sub" fill="#5b6472">keys and values, JSON, TOML</text>
-<rect x="407.2" y="434" width="287.2" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="550.8" y="471" class="name" fill="#1f2937">ipc</text>
-<text x="550.8" y="493" class="sub" fill="#5b6472"><tspan class="path">/share</tspan></text>
-<rect x="714.4" y="434" width="287.2" height="80" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
-<text x="858.0" y="471" class="name" fill="#fff">ramdisk</text>
-<text x="858.0" y="493" class="sub" fill="#fff"><tspan class="path on">/tmp</tspan></text>
-<rect x="1021.5999999999999" y="434" width="287.2" height="80" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
-<text x="1165.1999999999998" y="471" class="name" fill="#fff">rom</text>
-<text x="1165.1999999999998" y="493" class="sub" fill="#fff"><tspan class="path on">/rom</tspan></text>
-<rect x="1328.8" y="434" width="287.2" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="1472.3999999999999" y="471" class="name" fill="#1f2937">copy</text>
-<text x="1472.3999999999999" y="493" class="sub" fill="#5b6472">copies between modules</text>
-<rect x="100.0" y="586" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="175.33333333333331" y="623" class="name" fill="#1f2937">windows</text>
-<text x="175.33333333333331" y="645" class="sub" fill="#5b6472"><tspan class="path">/dev/screen</tspan></text>
-<rect x="270.66666666666663" y="586" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="345.99999999999994" y="623" class="name" fill="#1f2937">input</text>
-<text x="345.99999999999994" y="645" class="sub" fill="#5b6472"><tspan class="path">/dev/keyboard…</tspan></text>
-<rect x="441.3333333333333" y="586" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="516.6666666666666" y="623" class="name" fill="#1f2937">audio</text>
-<text x="516.6666666666666" y="645" class="sub" fill="#5b6472"><tspan class="path">/dev/audio</tspan></text>
-<rect x="612.0" y="586" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="687.3333333333334" y="623" class="name" fill="#1f2937">system</text>
-<text x="687.3333333333334" y="645" class="sub" fill="#5b6472"><tspan class="path">/dev/clock…</tspan></text>
-<rect x="782.6666666666666" y="586" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="858.0" y="623" class="name" fill="#1f2937">settings</text>
-<text x="858.0" y="645" class="sub" fill="#5b6472"><tspan class="path">/settings</tspan></text>
-<rect x="953.3333333333333" y="586" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="1028.6666666666665" y="623" class="name" fill="#1f2937">net</text>
-<text x="1028.6666666666665" y="645" class="sub" fill="#5b6472"><tspan class="path">/net</tspan></text>
-<rect x="1124.0" y="586" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="1199.3333333333333" y="623" class="name" fill="#1f2937">bluetooth</text>
-<text x="1199.3333333333333" y="645" class="sub" fill="#5b6472"><tspan class="path">/dev/bluetooth</tspan></text>
-<rect x="1294.6666666666665" y="586" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
-<text x="1369.9999999999998" y="623" class="name" fill="#fff">fs</text>
-<text x="1369.9999999999998" y="645" class="sub" fill="#fff"><tspan class="path on">/sd</tspan></text>
-<rect x="1465.3333333333333" y="586" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="1540.6666666666665" y="623" class="name" fill="#1f2937">storage</text>
-<text x="1540.6666666666665" y="645" class="sub" fill="#5b6472"><tspan class="path">/dev/storage</tspan></text>
-<polyline points="858,378 858,416" class="arrow"/>
-<polyline points="397.2,378 397.2,568" class="arrow"/>
-<rect x="30" y="750" width="1632" height="206" rx="18" fill="#fdf0e7"/>
-<text transform="translate(63 853) rotate(-90)" class="band" fill="#c2571a">DRIVERS</text>
-<rect x="100.0" y="774.0" width="150.66666666666666" height="76.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
-<text x="175.33333333333331" y="818" class="name" fill="#fff">screen</text>
-<rect x="270.66666666666663" y="774.0" width="150.66666666666666" height="34.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
-<text x="345.99999999999994" y="797" class="name" fill="#fff">keyboard</text>
-<rect x="270.66666666666663" y="816.0" width="150.66666666666666" height="34.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
-<text x="345.99999999999994" y="839" class="name" fill="#fff">mouse</text>
-<rect x="441.3333333333333" y="774.0" width="150.66666666666666" height="76.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
-<text x="516.6666666666666" y="818" class="name" fill="#fff">sound</text>
-<rect x="612.0" y="774.0" width="150.66666666666666" height="76.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
-<text x="687.3333333333334" y="818" class="name" fill="#fff">rtc</text>
-<rect x="782.6666666666666" y="774.0" width="150.66666666666666" height="76.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
-<text x="858.0" y="818" class="name" fill="#fff">nvram</text>
-<rect x="953.3333333333333" y="774.0" width="150.66666666666666" height="34.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
-<text x="1028.6666666666665" y="797" class="name" fill="#fff">network</text>
-<rect x="953.3333333333333" y="816.0" width="150.66666666666666" height="34.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
-<text x="1028.6666666666665" y="839" class="name" fill="#fff">wifi</text>
-<rect x="1124.0" y="774.0" width="150.66666666666666" height="76.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
-<text x="1199.3333333333333" y="818" class="name" fill="#fff">bt</text>
-<rect x="1294.6666666666665" y="774" width="321.3333333333335" height="76" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
-<text x="1455.3333333333333" y="809" class="name" fill="#fff">sd</text>
-<text x="1455.3333333333333" y="831" class="sub" fill="#fff">the card, by sectors</text>
-<polyline points="175.333,666 175.333,772" class="arrow"/>
-<polyline points="346,666 346,772" class="arrow"/>
-<polyline points="516.667,666 516.667,772" class="arrow"/>
-<polyline points="687.333,666 687.333,772" class="arrow"/>
-<polyline points="858,666 858,772" class="arrow"/>
-<polyline points="1028.67,666 1028.67,772" class="arrow"/>
-<polyline points="1199.33,666 1199.33,772" class="arrow"/>
-<polyline points="1370,666 1370,772" class="arrow"/>
-<polyline points="1540.67,666 1540.67,772" class="arrow"/>
-<rect x="100.0" y="874" width="748.0" height="56" rx="10" stroke-width="2" fill="#fff" stroke="#c2571a" stroke-dasharray="6 4"/>
-<text x="474.0" y="899" class="name" fill="#1f2937">i2c</text>
-<text x="474.0" y="921" class="sub" fill="#5b6472">the bus of some chips on the board</text>
-<rect x="868.0" y="874" width="748.0" height="56" rx="10" stroke-width="2" fill="#fff" stroke="#c2571a" stroke-dasharray="6 4"/>
-<text x="1242.0" y="899" class="name" fill="#1f2937">serial</text>
-<text x="1242.0" y="921" class="sub" fill="#5b6472">bytes over the cable</text>
-<rect x="30" y="986" width="1632" height="136" rx="18" fill="#eef0f3"/>
-<text transform="translate(63 1054) rotate(-90)" class="band" fill="#4b5563">HARDWARE</text>
-<rect x="100.0" y="1026" width="748.0" height="56" rx="10" stroke-width="2" fill="#4b5563" stroke="#4b5563"/>
-<text x="474.0" y="1060" class="name" fill="#fff">Nano (ESP32-P4)</text>
-<rect x="868.0" y="1026" width="748.0" height="56" rx="10" stroke-width="2" fill="#4b5563" stroke="#4b5563"/>
-<text x="1242.0" y="1060" class="name" fill="#fff">Linux PC, with the emulator</text>
-<rect x="60" y="1141" width="34" height="20" rx="5" fill="#4b5563"/>
-<text x="104" y="1156" class="label" text-anchor="start">built (drivers: in the emulator)</text>
-<rect x="400" y="1141" width="34" height="20" rx="5" fill="#fff" stroke="#4b5563" stroke-width="2" stroke-dasharray="5 3"/>
-<text x="444" y="1156" class="label" text-anchor="start">planned, not built yet</text>
-<polyline points="690,1151 732,1151" class="arrow"/>
-<text x="746" y="1156" class="label" text-anchor="start">uses</text>
-<text x="840" y="1156" class="path">/path</text>
-<text x="894" y="1156" class="label" text-anchor="start">the paths that the module answers for</text>
+<rect x="100" y="266" width="1516" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
+<text x="858.0" y="303" class="name" fill="#1f2937">resolver</text>
+<text x="858.0" y="325" class="sub" fill="#5b6472">finds the module that answers for each path</text>
+<polyline points="858,346 858,388" class="arrow"/>
+<rect x="100.0" y="408" width="199.42857142857142" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
+<text x="199.71428571428572" y="445" class="name" fill="#1f2937">process</text>
+<text x="199.71428571428572" y="467" class="sub" fill="#5b6472"><tspan class="path">/proc</tspan></text>
+<rect x="319.42857142857144" y="408" width="199.42857142857142" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
+<text x="419.14285714285717" y="445" class="name" fill="#1f2937">ipc</text>
+<text x="419.14285714285717" y="467" class="sub" fill="#5b6472"><tspan class="path">/share</tspan></text>
+<rect x="538.8571428571429" y="408" width="199.42857142857142" height="80" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
+<text x="638.5714285714286" y="445" class="name" fill="#fff">ramdisk</text>
+<text x="638.5714285714286" y="467" class="sub" fill="#fff"><tspan class="path on">/tmp</tspan></text>
+<rect x="758.2857142857142" y="408" width="199.42857142857142" height="80" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
+<text x="857.9999999999999" y="445" class="name" fill="#fff">rom</text>
+<text x="857.9999999999999" y="467" class="sub" fill="#fff"><tspan class="path on">/rom</tspan></text>
+<rect x="977.7142857142857" y="408" width="199.42857142857142" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
+<text x="1077.4285714285713" y="445" class="name" fill="#1f2937">database</text>
+<text x="1077.4285714285713" y="467" class="sub" fill="#5b6472">keys and values</text>
+<rect x="1197.142857142857" y="408" width="199.42857142857142" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
+<text x="1296.857142857143" y="445" class="name" fill="#1f2937">copy</text>
+<text x="1296.857142857143" y="467" class="sub" fill="#5b6472">between modules</text>
+<rect x="1416.5714285714284" y="408" width="199.42857142857142" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
+<text x="1516.2857142857142" y="445" class="name" fill="#1f2937">introspection</text>
+<text x="1516.2857142857142" y="467" class="sub" fill="#5b6472">only for debugging</text>
+<rect x="100.0" y="512" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
+<text x="175.33333333333331" y="549" class="name" fill="#1f2937">windows</text>
+<text x="175.33333333333331" y="571" class="sub" fill="#5b6472"><tspan class="path">/dev/screen</tspan></text>
+<rect x="270.66666666666663" y="512" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
+<text x="345.99999999999994" y="549" class="name" fill="#1f2937">input</text>
+<text x="345.99999999999994" y="571" class="sub" fill="#5b6472"><tspan class="path">/dev/keyboard…</tspan></text>
+<rect x="441.3333333333333" y="512" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
+<text x="516.6666666666666" y="549" class="name" fill="#1f2937">audio</text>
+<text x="516.6666666666666" y="571" class="sub" fill="#5b6472"><tspan class="path">/dev/audio</tspan></text>
+<rect x="612.0" y="512" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
+<text x="687.3333333333334" y="549" class="name" fill="#1f2937">system</text>
+<text x="687.3333333333334" y="571" class="sub" fill="#5b6472"><tspan class="path">/dev/clock…</tspan></text>
+<rect x="782.6666666666666" y="512" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
+<text x="858.0" y="549" class="name" fill="#1f2937">settings</text>
+<text x="858.0" y="571" class="sub" fill="#5b6472"><tspan class="path">/settings</tspan></text>
+<rect x="953.3333333333333" y="512" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
+<text x="1028.6666666666665" y="549" class="name" fill="#1f2937">net</text>
+<text x="1028.6666666666665" y="571" class="sub" fill="#5b6472"><tspan class="path">/net</tspan></text>
+<rect x="1124.0" y="512" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
+<text x="1199.3333333333333" y="549" class="name" fill="#1f2937">bluetooth</text>
+<text x="1199.3333333333333" y="571" class="sub" fill="#5b6472"><tspan class="path">/dev/bluetooth</tspan></text>
+<rect x="1294.6666666666665" y="512" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
+<text x="1369.9999999999998" y="549" class="name" fill="#fff">fs</text>
+<text x="1369.9999999999998" y="571" class="sub" fill="#fff"><tspan class="path on">/sd</tspan></text>
+<rect x="1465.3333333333333" y="512" width="150.66666666666666" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
+<text x="1540.6666666666665" y="549" class="name" fill="#1f2937">storage</text>
+<text x="1540.6666666666665" y="571" class="sub" fill="#5b6472"><tspan class="path">/dev/storage</tspan></text>
+<rect x="30" y="678" width="1632" height="206" rx="18" fill="#fdf0e7"/>
+<text transform="translate(63 781) rotate(-90)" class="band" fill="#c2571a">DRIVERS</text>
+<rect x="100.0" y="702.0" width="150.66666666666666" height="76.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
+<text x="175.33333333333331" y="746" class="name" fill="#fff">screen</text>
+<rect x="270.66666666666663" y="702.0" width="150.66666666666666" height="34.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
+<text x="345.99999999999994" y="725" class="name" fill="#fff">keyboard</text>
+<rect x="270.66666666666663" y="744.0" width="150.66666666666666" height="34.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
+<text x="345.99999999999994" y="767" class="name" fill="#fff">mouse</text>
+<rect x="441.3333333333333" y="702.0" width="150.66666666666666" height="76.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
+<text x="516.6666666666666" y="746" class="name" fill="#fff">sound</text>
+<rect x="612.0" y="702.0" width="150.66666666666666" height="76.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
+<text x="687.3333333333334" y="746" class="name" fill="#fff">rtc</text>
+<rect x="782.6666666666666" y="702.0" width="150.66666666666666" height="76.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
+<text x="858.0" y="746" class="name" fill="#fff">nvram</text>
+<rect x="953.3333333333333" y="702.0" width="150.66666666666666" height="34.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
+<text x="1028.6666666666665" y="725" class="name" fill="#fff">network</text>
+<rect x="953.3333333333333" y="744.0" width="150.66666666666666" height="34.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
+<text x="1028.6666666666665" y="767" class="name" fill="#fff">wifi</text>
+<rect x="1124.0" y="702.0" width="150.66666666666666" height="76.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
+<text x="1199.3333333333333" y="746" class="name" fill="#fff">bt</text>
+<rect x="1294.6666666666665" y="702" width="321.3333333333335" height="76" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
+<text x="1455.3333333333333" y="737" class="name" fill="#fff">sd</text>
+<text x="1455.3333333333333" y="759" class="sub" fill="#fff">the card, by sectors</text>
+<polyline points="175.333,592 175.333,700" class="arrow"/>
+<polyline points="346,592 346,700" class="arrow"/>
+<polyline points="516.667,592 516.667,700" class="arrow"/>
+<polyline points="687.333,592 687.333,700" class="arrow"/>
+<polyline points="858,592 858,700" class="arrow"/>
+<polyline points="1028.67,592 1028.67,700" class="arrow"/>
+<polyline points="1199.33,592 1199.33,700" class="arrow"/>
+<polyline points="1370,592 1370,700" class="arrow"/>
+<polyline points="1540.67,592 1540.67,700" class="arrow"/>
+<rect x="100.0" y="802" width="748.0" height="56" rx="10" stroke-width="2" fill="#fff" stroke="#c2571a" stroke-dasharray="6 4"/>
+<text x="474.0" y="827" class="name" fill="#1f2937">i2c</text>
+<text x="474.0" y="849" class="sub" fill="#5b6472">the bus of some chips on the board</text>
+<rect x="868.0" y="802" width="748.0" height="56" rx="10" stroke-width="2" fill="#fff" stroke="#c2571a" stroke-dasharray="6 4"/>
+<text x="1242.0" y="827" class="name" fill="#1f2937">serial</text>
+<text x="1242.0" y="849" class="sub" fill="#5b6472">bytes over the cable</text>
+<rect x="30" y="914" width="1632" height="136" rx="18" fill="#eef0f3"/>
+<text transform="translate(63 982) rotate(-90)" class="band" fill="#4b5563">HARDWARE</text>
+<rect x="100.0" y="954" width="748.0" height="56" rx="10" stroke-width="2" fill="#4b5563" stroke="#4b5563"/>
+<text x="474.0" y="988" class="name" fill="#fff">Nano (ESP32-P4)</text>
+<rect x="868.0" y="954" width="748.0" height="56" rx="10" stroke-width="2" fill="#4b5563" stroke="#4b5563"/>
+<text x="1242.0" y="988" class="name" fill="#fff">Linux PC, with the emulator</text>
+<rect x="60" y="1069" width="34" height="20" rx="5" fill="#4b5563"/>
+<text x="104" y="1084" class="label" text-anchor="start">built (drivers: in the emulator)</text>
+<rect x="400" y="1069" width="34" height="20" rx="5" fill="#fff" stroke="#4b5563" stroke-width="2" stroke-dasharray="5 3"/>
+<text x="444" y="1084" class="label" text-anchor="start">planned, not built yet</text>
+<polyline points="690,1079 732,1079" class="arrow"/>
+<text x="746" y="1084" class="label" text-anchor="start">uses</text>
+<text x="840" y="1084" class="path">/path</text>
+<text x="894" y="1084" class="label" text-anchor="start">the paths that the module answers for</text>
 </svg>

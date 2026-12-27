@@ -2,19 +2,16 @@
 
 How Two of Hearts works inside, for whoever changes it.
 
-![Diagram: programs call the top layer of kernel modules, which uses the middle and the lower
-layers. Each module of the lower layer uses its driver](img/internals.png)
+![Diagram: programs call the resolver, which passes each call to one of the other kernel
+modules. Nine of these use the drivers](img/internals.png)
 
-The kernel's modules are in three layers:
-- **Top**: what programs call. The resolver finds which module answers for a path, `process`
-  keeps what each program has open, and `introspection` is only for debugging.
-- **Middle**: the modules that use no driver.
-- **Lower**: the modules that use the drivers.
+Programs reach everything by a path, and the resolver finds which module answers for it:
+opening `/sd/song.mp3` reaches `fs`, and `/dev/audio` reaches `audio`. The modules in the lower
+row are the ones that use a driver.
 
-Programs reach nearly everything by a path: opening `/sd/song.mp3` reaches `fs`, and
-`/dev/audio` reaches `audio`. An arrow goes from who asks to who answers; events, such as a key
-press or a card put in, go the other way. Modules of the middle and lower layers also use each
-other, as `windows` uses `input`, which isn't drawn.
+An arrow goes from who asks to who answers; events, such as a key press or a card put in, go
+the other way. The modules also use each other, as `windows` uses `input`, which isn't drawn.
+`introspection` has no path: it is only for debugging the system.
 
 The diagram shows the whole design. What has a dashed border isn't built yet, and may
 still change. The filled drivers are those of the [emulator](emulator.md); the
