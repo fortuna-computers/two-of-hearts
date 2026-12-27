@@ -6,6 +6,8 @@
 #   make serial           measures the Type-C port, after make flash T=serial
 #                         ARGS=--damage tests its checker instead
 #   make wifi             measures the Wi-Fi, after make flash T=wifi; ARGS=--damage too
+#   make together         measures it with the card, the video and a Bluetooth keyboard in use, after
+#                         make flash T=radio-together; ARGS=8 gives each case 8 s only
 IDF_PATH ?= $(HOME)/esp/esp-idf
 PORT ?= /dev/ttyACM0
 WAIT ?= 15
@@ -21,7 +23,7 @@ export SDKCONFIG_DEFAULTS = $(CURDIR)/sdkconfig.common
 # Loading IDF takes a few seconds: skip it when the shell already has it.
 IDF_ENV = { command -v idf.py || . $(IDF_PATH)/export.sh; } > /dev/null
 
-.PHONY: build flash log serial wifi check
+.PHONY: build flash log serial wifi together check
 
 build: check
 	$(IDF_ENV) && idf.py -C $(T) build
@@ -37,6 +39,9 @@ serial:
 
 wifi:
 	$(IDF_ENV) && python wifi/pc.py $(PORT) $(ARGS)
+
+together:
+	$(IDF_ENV) && python radio-together/measure.py $(PORT) $(ARGS)
 
 check:
 	@test -n "$(T)" -a -f "$(T)/CMakeLists.txt" || { echo "T must name a test folder: make build T=board" >&2; exit 2; }

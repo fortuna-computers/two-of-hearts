@@ -179,7 +179,7 @@ def report(name, sent, received, wrong, seconds, must_be_fast):
     return not problems
 
 
-def transfer(address, commands, stream, direction, seconds, damaged=False):
+def transfer(address, commands, stream, direction, seconds, damaged=False, slow_fails=True):
     """One run. True if it passes."""
     commands.send(f"RUN {direction} {seconds}")
     commands.answer("GO")
@@ -203,12 +203,12 @@ def transfer(address, commands, stream, direction, seconds, damaged=False):
         # The board answers after reading to the end, so this includes emptying the buffers.
         took = time.monotonic() - start
     print(f"{direction}, {seconds} s", flush=True)
-    single = direction != "both"
+    must_be_fast = slow_fails and direction != "both"
     ok = True
     if direction != "receive":
-        ok = report("to PC", board_sent, receiver.bytes, receiver.wrong, took, single)
+        ok = report("to PC", board_sent, receiver.bytes, receiver.wrong, took, must_be_fast)
     if direction != "send":
-        ok = report("to board", sender.bytes, board_received, board_wrong, took, single) and ok
+        ok = report("to board", sender.bytes, board_received, board_wrong, took, must_be_fast) and ok
     return ok
 
 
