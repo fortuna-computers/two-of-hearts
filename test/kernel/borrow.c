@@ -125,8 +125,8 @@ static KeyboardEvents borrower_events = {
 /* These types have no module. */
 static DeviceEvents mouse_borrower = { DEVICE_MOUSE, borrower_added, borrower_removed };
 static DeviceEvents sound_borrower = { DEVICE_SOUND, borrower_added, borrower_removed };
-static DeviceEvents serial_borrower = { DEVICE_SERIAL, borrower_added, borrower_removed };
 static DeviceEvents rtc_borrower = { DEVICE_RTC, borrower_added, borrower_removed };
+static DeviceEvents nvram_borrower = { DEVICE_NVRAM, borrower_added, borrower_removed };
 
 /* ---- The drivers ---- */
 
@@ -134,7 +134,7 @@ static Device *left, *right, *mouse, *sound;
 static atomic_bool slow_start;
 static atomic_bool sound_fails = true;
 
-static Driver keyboard_driver, mouse_driver, sound_driver, serial_driver;
+static Driver keyboard_driver, mouse_driver, sound_driver, rtc_driver;
 
 static Error start_keyboard(void)
 {
@@ -159,7 +159,7 @@ static Error start_sound(void)
     return OK;
 }
 
-static Error start_serial(void)
+static Error start_rtc(void)
 {
     return OK;
 }
@@ -177,10 +177,10 @@ static Driver mouse_driver = {
 static Driver sound_driver = {
     .part = { .name = "sound" }, .type = DEVICE_SOUND, .start = start_sound, .stop = stop
 };
-static Driver serial_driver = {
-    .part = { .name = "serial" }, .type = DEVICE_SERIAL, .start = start_serial, .stop = stop
+static Driver rtc_driver = {
+    .part = { .name = "rtc" }, .type = DEVICE_RTC, .start = start_rtc, .stop = stop
 };
-static Driver *const list[] = { &keyboard_driver, &mouse_driver, &sound_driver, &serial_driver,
+static Driver *const list[] = { &keyboard_driver, &mouse_driver, &sound_driver, &rtc_driver,
                                 NULL };
 
 /* ---- Helpers ---- */
@@ -262,10 +262,10 @@ static void test_no_module(void)
 
 static void test_no_device(void)
 {
-    devices_borrow(&rtc_borrower); /* not even a driver */
-    devices_borrow(&serial_borrower);
-    devices_return(&serial_borrower);
+    devices_borrow(&nvram_borrower); /* not even a driver */
+    devices_borrow(&rtc_borrower);
     devices_return(&rtc_borrower);
+    devices_return(&nvram_borrower);
 
     /* A driver that has failed, and comes back while borrowed. */
     devices_borrow(&sound_borrower);

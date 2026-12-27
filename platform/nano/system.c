@@ -28,7 +28,7 @@ void nano_init(void)
      * the ADC, which nothing else needs. */
     bootloader_random_enable();
     log_init();
-    console_receive_on();
+    console_init();
     drivers_init();
     button_init();
     log_info("platform", "Nano, %u MB", (unsigned)(esp_psram_get_size() / (1024 * 1024)));

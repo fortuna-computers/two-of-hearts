@@ -114,7 +114,8 @@ size_t console_read(char *buf, size_t size);
  * another one is in console_read: on both platforms these two take from the same bytes. */
 size_t link_read(void *buf, size_t size);
 
-/* Whole, or not at all if nobody is there. The caller keeps the log out meanwhile. */
+/* Whole, or not at all if nobody is there. The caller keeps the log out meanwhile. The thread may
+ * sleep: never from an interrupt or with an IrqLock. One thread at a time. */
 void link_write(const void *bytes, size_t size);
 
 /* Copies bytes of the image of /rom. ERROR_GONE: there is none. ERROR_BAD_REQUEST: past its end.

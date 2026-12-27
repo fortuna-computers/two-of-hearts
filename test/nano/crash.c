@@ -6,6 +6,7 @@
 #include "freertos/task.h"
 #include "kernel.h"
 #include "log.h"
+#include "pc-link/packet.h"
 #include "runner.h"
 #include "test.h"
 
@@ -72,6 +73,24 @@ static void log_without_pause(void *arg)
 static void write_during_log(void)
 {
     thread_create("log", log_without_pause, NULL, 4096, PRIORITY_NORMAL);
+    thread_sleep(20);
+    write_to_8();
+}
+
+static void send_without_pause(void *arg)
+{
+    static uint8_t data[4000], packet[PACKET_SIZE_MAX];
+    static const PacketHeader header = { .type = 5 };
+
+    (void)arg;
+    size_t size = packet_build(&header, data, sizeof data, packet);
+    for (;;)
+        log_write_packet(packet, size);
+}
+
+static void write_during_packet(void)
+{
+    thread_create("sends", send_without_pause, NULL, 4096, PRIORITY_NORMAL);
     thread_sleep(20);
     write_to_8();
 }
@@ -203,6 +222,7 @@ static const struct {
     { "abort", abort },
     { "interrupts", block_interrupts },
     { "log", write_during_log },
+    { "sending", write_during_packet },
     { "core1", write_on_core_1 },
     { "relock", lock_twice },
     { "unlock", unlock_by_another },

@@ -503,8 +503,9 @@ void link_write(const void *bytes, size_t size);
 
 ### Description
 
-Writes to the PC link only: in the emulator nothing shows in the terminal. On the Nano it is the
-same as `console_write`. It also works after a crash.
+Writes to the PC link only: in the emulator nothing shows in the terminal. On the Nano the bytes go
+to the same cable as those of `console_write`, but the thread sleeps while they go out
+([The PC link](nano.md#the-pc-link)). It also works after a crash.
 
 ### Parameters
 
@@ -516,6 +517,10 @@ All of it is sent, or nothing if nobody is there. If the user leaves meanwhile, 
 for a second, the rest is lost.
 
 The caller must keep the log out meanwhile, or a line may come in the middle.
+
+It may sleep, so never call it from an interrupt or with an `IrqLock`. Only one thread at a time.
+A wake that comes meanwhile isn't lost, but the next [`thread_sleep`](#thread_sleep) may return at once
+without one.
 
 ## platform_rom_read
 

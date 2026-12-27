@@ -16,7 +16,7 @@ the other way. The modules also use each other, as `windows` uses `input`, which
 
 `pc-link` is at the top too, beside `resolver` and `view`: it makes, for a program on the PC, the calls
 that a program here can make, mostly to run tests. For paths it asks the resolver; it
-reaches `introspection`, and the serial port under it, directly. Its arrow comes from outside
+reaches `introspection` directly, and the cable without a driver. Its arrow comes from outside
 because programs can't use it: only the PC does, over the cable or, in the emulator, a socket.
 
 The diagram shows the whole design. What has a dashed border isn't built yet, and may
@@ -60,7 +60,6 @@ What all drivers share, and one header for each type of device.
 - [keyboard.h](drivers.md#keyboardh): keys, lights
 - [mouse.h](drivers.md#mouseh): movement, buttons, wheel
 - [disk.h](drivers.md#diskh): sectors
-- [serial.h](drivers.md#serialh): bytes in and out
 - [sound.h](drivers.md#soundh): one stream of samples, volume
 - [network.h](drivers.md#networkh): names, TCP, UDP, ping, interfaces
 - [wifi.h](drivers.md#wifih): searching, joining and leaving networks

@@ -28,7 +28,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/pc/checks.c` | The memory checks that programs call in `make test-memory` |
 | `platform/nano/platform_types.h`, `nano.h` | The Nano's locks; what its files share |
 | `platform/nano/thread.c`, `lock.c`, `memory.c`, `system.c` | The calls of the interface, on FreeRTOS and IDF |
-| `platform/nano/console.c` | The cable: writing, the interrupt that keeps 4 KB of what arrives, `link_read` and `link_write` (3.5b) |
+| `platform/nano/console.c` | The cable: writing, the interrupt that keeps 4 KB of what arrives (3.5b) and sends the packets of `link_write` (3.3), `link_read` |
 | `platform/nano/button.c` | BOOT opens kshell |
 | `platform/nano/code.c` | The calls for programs, which refuse until 5.1c |
 | `platform/nano/fault.c` | Faults, stack overflows and IDF's aborts become kernel crashes |

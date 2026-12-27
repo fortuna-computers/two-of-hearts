@@ -228,7 +228,6 @@ driver it uses. Its name must be no other part's.
 - [keyboard.h](#keyboardh): keys, lights
 - [mouse.h](#mouseh): movement, buttons, wheel
 - [disk.h](#diskh): sectors
-- [serial.h](#serialh): bytes in and out
 - [sound.h](#soundh): one stream of samples, volume
 - [network.h](#networkh): names, TCP, UDP, ping, interfaces
 - [wifi.h](#wifih): searching, joining and leaving networks
@@ -494,7 +493,7 @@ do {
 } while (driver_retry(&r, e));
 ```
 
-Some requests can't be repeated, such as sending serial bytes or sound. Their module calls
+Some requests can't be repeated, such as playing sound. Their module calls
 `driver_retry` once, only after `ERROR_NO_ANSWER`, ignores the answer and returns the
 error. It keeps the `Recovery` from one request to the next, and begins a new one after a
 call that works.
@@ -911,115 +910,6 @@ Error (*crash_disk_write)(uint64_t sector, uint32_t count, const void *from);
 ```
 
 Optional crash calls: as `disk_read` and `disk_write`.
-
-## serial.h
-
-`kernel/devices/serial.h`. Bytes in and out. The queues, and telling the log from other
-data, belong to the module.
-
-Calls: [`serial_describe`](#serial_describe), [`serial_set`](#serial_set),
-[`serial_send`](#serial_send). Events: [`serial_received_event`](#serial_received_event),
-[`serial_sent_event`](#serial_sent_event), [`serial_lost_event`](#serial_lost_event).
-Crash calls: [`crash_serial_send`](#crash_serial_send).
-
-### SerialSettings and SerialInfo
-
-```c fragment
-typedef struct {
-    uint32_t speed;        /* bits per second */
-    uint8_t data_bits;     /* 5 to 8 */
-    Parity parity;         /* PARITY_NONE, PARITY_EVEN or PARITY_ODD */
-    uint8_t stop_bits;     /* 1 or 2 */
-} SerialSettings;
-
-typedef struct {
-    uint32_t min_speed, max_speed;
-    bool fixed;            /* the settings can't be changed */
-} SerialInfo;
-```
-
-### serial_describe
-
-```c fragment
-Error serial_describe(Device *d, SerialInfo *info, SerialSettings *now);
-```
-
-Gets what the port can do, and its present settings.
-
-### serial_set
-
-```c fragment
-Error serial_set(Device *d, const SerialSettings *settings);
-```
-
-Changes the settings.
-
-- `ERROR_NOT_SUPPORTED`: they are fixed, or the hardware can't do them.
-- `ERROR_BAD_REQUEST`: a piece is being sent.
-
-On an error, the old settings stay.
-
-### serial_send
-
-```c fragment
-Error serial_send(Device *d, const void *from, size_t size);
-```
-
-Starts sending a piece, and returns at once. `from` stays untouched until
-`serial_sent_event`. `ERROR_BAD_REQUEST` while another piece is being sent.
-
-To send more, wait for one piece before the next:
-
-```c fragment
-while (e == OK && (size = next_piece(&from)) > 0) {
-    e = serial_send(d, from, size);
-    if (e == OK)
-        wait_for_sent();     /* until serial_sent_event, or removed_event */
-}
-```
-
-Sending isn't repeated after an error, because part of the piece may have left:
-[`driver_retry`](#driver_retry) says what the module does then.
-
-### serial_received_event
-
-```c fragment
-void serial_received_event(Device *d, const void *bytes, size_t size);
-```
-
-Bytes arrived. They are valid only during this call: the module copies them. Possibly in
-an interrupt.
-
-### serial_sent_event
-
-```c fragment
-void serial_sent_event(Device *d);
-```
-
-The whole piece has left through the port. Comes exactly once for each piece accepted,
-unless the device goes away. Possibly in an interrupt.
-
-### serial_lost_event
-
-```c fragment
-void serial_lost_event(Device *d, unsigned bytes);
-```
-
-The hardware lost this many bytes, because they weren't fetched in time. Bytes lost for
-lack of room in the module's queue aren't included: the module counts those. Possibly in
-an interrupt.
-
-### crash_serial_send
-
-```c fragment
-Error (*crash_serial_send)(const void *from, size_t size);
-Error (*crash_serial_receive)(void *to, size_t size, size_t *got);
-```
-
-Crash calls, the only ones that aren't optional. The first starts the port again from
-zero, with the settings it had. `crash_serial_send` returns when all the bytes were sent.
-`crash_serial_receive` gets those that have arrived, at most `size`, and never waits: `OK`
-with `got` 0 if there are none.
 
 ## sound.h
 

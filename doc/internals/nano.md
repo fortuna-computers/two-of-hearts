@@ -75,12 +75,14 @@ and so is all that the port holds when it overflows, as when interrupts are mask
 link sends lost packets again; lost keys stay lost. After a crash no interrupt comes, and
 [`console_read`](platform.md#console_read) takes the bytes from the port itself.
 
-While the board sends, a thread of high priority waits for the port, so many requests take a large
-part of core 0's time.
+The same interrupt sends the packets: [`link_write`](platform.md#link_write) fills the port and
+sleeps, and the interrupt fills it again each time fewer than 32 bytes are left. A log line that
+comes meanwhile waits for the packet, at most 14 ms. If the port sends nothing for a second, it is a
+kernel crash, `the cable stopped sending`. A crash cuts the packet off, and its report comes right
+after. Log lines and kshell's text are sent without the interrupt: `console_write` waits for the
+port, and works at any time.
 
-A driver that needs the port's interrupt for itself calls `console_receive_off` and
-`console_receive_on` (`platform/nano/nano.h`). In between, `console_read` has only what the port
-holds.
+No driver has the port, and programs can't use it: it is only for the log, kshell and the link.
 
 ## Differences from the PC
 

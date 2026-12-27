@@ -1,4 +1,4 @@
-/* The headers of screen, keyboard, mouse, disk and serial, with a fake driver and module. */
+/* The headers of screen, keyboard, mouse and disk, with a fake driver and module. */
 #include "devices.h"
 
 #include <inttypes.h>
@@ -7,7 +7,6 @@
 #include "devices/keyboard.h"
 #include "devices/mouse.h"
 #include "devices/screen.h"
-#include "devices/serial.h"
 #include "kernel.h"
 
 /* ---- Screen ---- */
@@ -269,100 +268,11 @@ static void test_disk(void)
     CHECK(!disk.check && !disk.crash_disk_read && !disk.crash_disk_write);
 }
 
-/* ---- Serial ---- */
-
-static Error serial_info(Device *d, SerialInfo *info, SerialSettings *now)
-{
-    (void)d;
-    NOTE("describe");
-    *info = (SerialInfo){ .min_speed = 300, .max_speed = 3000000 };
-    *now = (SerialSettings){ 115200, 8, PARITY_NONE, 1 };
-    return OK;
-}
-
-static Error set(Device *d, const SerialSettings *s)
-{
-    (void)d;
-    NOTE("set %" PRIu32 " %u %d %u", s->speed, s->data_bits, s->parity, s->stop_bits);
-    return OK;
-}
-
-static Error send(Device *d, const void *from, size_t size)
-{
-    (void)d;
-    NOTE("send %.*s", (int)size, (const char *)from);
-    return OK;
-}
-
-static Error crash_serial_send(const void *from, size_t size)
-{
-    NOTE("crash send %.*s", (int)size, (const char *)from);
-    return OK;
-}
-
-static Error crash_serial_receive(void *to, size_t size, size_t *got)
-{
-    (void)to;
-    NOTE("crash receive %zu", size);
-    *got = 0;
-    return OK;
-}
-
-static SerialDriver serial = {
-    .common = { .part = { .name = "serial" }, .type = DEVICE_SERIAL },
-    .describe = serial_info,
-    .set = set,
-    .send = send,
-    .crash_serial_send = crash_serial_send,
-    .crash_serial_receive = crash_serial_receive,
-};
-
-static void received_event(Device *d, const void *bytes, size_t size)
-{
-    NOTE("received %s %.*s", d->name, (int)size, (const char *)bytes);
-}
-static void sent_event(Device *d) { NOTE("sent %s", d->name); }
-static void lost_event(Device *d, unsigned bytes) { NOTE("lost %s %u", d->name, bytes); }
-
-static SerialEvents serial_events = {
-    .common = { .type = DEVICE_SERIAL },
-    .received_event = received_event,
-    .sent_event = sent_event,
-    .lost_event = lost_event,
-};
-
-static void test_serial(void)
-{
-    Device device = { .driver = &serial.common, .name = "A" }, *d = &device;
-    SerialInfo info;
-    SerialSettings now;
-    char buf[8];
-    size_t got = 1;
-
-    CALLS(serial_describe(d, &info, &now), OK, "describe");
-    CHECK(info.max_speed == 3000000 && !info.fixed && now.speed == 115200);
-    now.parity = PARITY_ODD;
-    CALLS(serial_set(d, &now), OK, "set 115200 8 2 1");
-    CALLS(serial_send(d, "hello", 4), OK, "send hell");
-    CALLS(serial.crash_serial_send("hello", 5), OK, "crash send hello");
-    CALLS(serial.crash_serial_receive(buf, sizeof buf, &got), OK, "crash receive 8");
-    CHECK(got == 0);
-
-    NOTES(serial_received_event(d, "abc", 3), "");
-    NOTES(serial_sent_event(d), "");
-    NOTES(serial_lost_event(d, 1), "");
-    events_register(&serial_events.common);
-    NOTES(serial_received_event(d, "abc", 2), "received A ab");
-    NOTES(serial_sent_event(d), "sent A");
-    NOTES(serial_lost_event(d, 300), "lost A 300");
-}
-
 void kernel_main(void)
 {
     test_screen();
     test_keyboard();
     test_mouse();
     test_disk();
-    test_serial();
     test_end();
 }

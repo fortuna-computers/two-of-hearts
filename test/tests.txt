@@ -58,6 +58,7 @@ crash:stack         test/nano/crash.c   expects=stack overflow in thread small |
 crash:abort         test/nano/crash.c   expects=abort() was called | thread test,
 crash:interrupts    test/nano/crash.c   expects=Interrupt wdt timeout on CPU0 | block_interrupts at
 crash:log           test/nano/crash.c   expects=memory fault at 0x8 | write_during_log at
+crash:sending       test/nano/crash.c   expects=memory fault at 0x8 | thread test, | write_during_packet at
 crash:core1         test/nano/crash.c   expects=memory fault at 0x8 | thread core1, | write_in_task at keys=heap => largest free piece | restart => READY
 crash:relock        test/nano/crash.c   expects=lock: this thread already holds it | lock_twice at
 crash:unlock        test/nano/crash.c   expects=unlock: this thread doesn't hold it | thread other,
