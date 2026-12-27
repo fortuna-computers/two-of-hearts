@@ -1,6 +1,6 @@
 # Tasks
 
-The roadmap: open tasks only, one table per numbered section. Designed: ✅ when the design is done, or none is needed (only major items need one); empty: a `/design` session comes first. Planned: ✅ when a plan exists in `.claude/plans/` (the row names it), or none is needed because Claude can work everything out without Andre; empty: a `/planning` or `/devplan` session comes first. Never Planned without Designed. Effort: S/M/L, set when a plan is written. Model: the recommended one to develop the task with. Task numbers never change. When a task is implemented, its row moves to `.claude/TASKS_DONE.md` under the same section heading. Keep rows short.
+The roadmap: open tasks only, one table per numbered section. Designed: ✅ when the design is done, or none is needed (only major items need one); empty: a `/design` session comes first. Planned: ✅ when a plan exists in `.claude/plans/` (the row names it), or none is needed because Claude can work everything out without Andre; empty: a `/planning` or `/devplan` session comes first. Never Planned without Designed. A task whose main choices are in DECISIONS, or in the design of the task it comes after, needs no design of its own: its plan session settles the rest. Effort: S/M/L, set when a plan is written. Model: the recommended one to develop the task with. Task numbers never change. When a task is implemented, its row moves to `.claude/TASKS_DONE.md` under the same section heading. Keep rows short.
 
 ### 1. Design
 
@@ -29,9 +29,9 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | Task | Designed | Planned | Effort | Model |
 |---|:-:|:-:|---|---|
 | 3.1 Design the PC link's protocol: packets, damaged or lost ones, several requests at once, flow control, sharing the cable with kshell and how the PC opens it. After 2.5a. | | | | Opus |
-| 3.2 Packet code: portable C that builds packets, separates them from the log text, checks and resends them; tested on the PC with damaged data. After 3.1. | | | | |
-| 3.3 The serial port's owner on the board: log and packets go out without mixing; what arrives goes to the link or to kshell. After 3.2 and the serial driver (section 5). | | | | |
-| 3.5 Link server: turns the PC's requests into the calls programs use. Also on the emulator, through a local socket. After 3.3 and the kernel's resources (section 7). | | | | |
+| 3.2 Packet code: portable C that builds packets, separates them from the log text, checks and resends them; tested on the PC with damaged data. After 3.1. | ✅ | ✅ | | |
+| 3.3 The serial port's owner on the board: log and packets go out without mixing; what arrives goes to the link or to kshell. After 3.2 and the serial driver (section 5). | ✅ | | | |
+| 3.5 Link server: turns the PC's requests into the calls programs use. Also on the emulator, through a local socket. After 3.3 and the kernel's resources (section 7). | ✅ | | | |
 | 3.6 PC tool, commands: copy files, run a program and get its output, screenshot, send keys, restart; only through paths. Grown from `scripts/nano.py`. After 3.5. | ✅ | | | |
 | 3.7 Test runner, on the board or the emulator, grown from 5.1a's; replaces Ace's test tools and updates the texts that name them. After 3.6. | ✅ | | | |
 
@@ -73,19 +73,19 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.4 `resolver`: finds which module owns a path. Everything that opens by path needs it. Designed; plan it with `view` (7.5): they share the struct that modules register. | ✅ | | | Opus |
 | 7.5 `view`: streams, blocks and databases, in files of any volume or in memory; TOML and JSON. Designed: `modules/kernel/view.md`. Before `process`, whose folders and entries are databases. | ✅ | | | Opus |
 | 7.8 `process`: `/proc`, programs, threads, memory, `signals`; what each program has open, locks and waiting. Large: may be designed in parts. After 6.2b, 7.4 and 7.5. | | | | Opus |
-| 7.6 `ipc`: the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`. After 7.8. | | | | Opus |
+| 7.6 `ipc`: the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`. After 7.8. | ✅ | | | Opus |
 | 7.9 `system`: `/dev/clock`, `power`, `random`, `null`, `log`. The simplest devices, so the first to try the way from a program to a device. After 7.8. | ✅ | | | Opus |
 | 7.10 `settings`: `/settings`, its two layers, the secrets, and `/settings/mounts`. After 7.1, 7.3 and 7.5. | | | | Opus |
 | 7.11 `storage`: `/dev/storage/sd`, the raw card and its details. After 7.1 and 7.8. | ✅ | | | Opus |
-| 7.7 `copy`: copies and moves between places, and their jobs. After 7.1, 7.2 and 7.8. | | | | Opus |
-| 7.12 `input`: `/dev/keyboard` and `/dev/mouse`. After 7.8. | | | | Opus |
+| 7.7 `copy`: copies and moves between places, and their jobs. After 7.1, 7.2 and 7.8. | ✅ | | | Opus |
+| 7.12 `input`: `/dev/keyboard` and `/dev/mouse`. After 7.8. | ✅ | | | Opus |
 | 7.17 `windows`: `/dev/screen` (video mode, framebuffer, palette) and, on top of it and of `input`, the windows: offscreen buffers, z-order, drawing, damage, who gets the input. After 7.8, 7.10 and 7.12. `/dev/screen` can be designed and built first; the windows go with the window manager's design (section 12). Includes the former 7.13. Takes over setting the mode at the start from kshell (4.2e). | | | | Opus |
 | 7.14 `audio`: `/dev/audio`, mixer, synthesizer, beep. After 7.8 and 7.10. | | | | Opus |
 | 7.15 `net`: `/net`, connections, names, Wi-Fi. After 6.6c2, 6.6d1, 7.8 and 7.10. | | | | Opus |
-| 7.16 `bluetooth`: `/dev/bluetooth`, searching and pairing. After 6.6d2, 7.10 and 7.12. | | | | Opus |
+| 7.16 `bluetooth`: `/dev/bluetooth`, searching and pairing. After 6.6d2, 7.10 and 7.12. | ✅ | | | Opus |
 | 7.18 The module `introspection`: kernel calls with which one program in the GUI, for debugging and testing, reads and changes the values of every driver and module and runs their actions. DECISIONS "The module `introspection`: kernel calls for debugging, not `/kernel`". After 4.1c. | ✅ | | | Opus |
-| 7.21 `i2c`: `/dev/i2c`, the I2C bus for programs. After 5.4 and 7.8. | | | | Opus |
-| 7.22 `serial`: `/dev/serial`, the serial port for programs. After 3.3, 5.3 and 7.8. | | | | Opus |
+| 7.21 `i2c`: `/dev/i2c`, the I2C bus for programs. After 5.4 and 7.8. | ✅ | | | Opus |
+| 7.22 `serial`: `/dev/serial`, the serial port for programs. After 3.3, 5.3 and 7.8. | ✅ | | | Opus |
 
 ### 8. POSIX layer
 
