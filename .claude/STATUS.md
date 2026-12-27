@@ -67,6 +67,8 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-27: the PC's tests are reliable on a busy PC, and `kshell-crash` is fixed (429b255): `make test` and `make test-memory` pass with 24 busy loops on 4 cores. **The next `/test` must run `thread`, `inside` and `part-actions` on the board**: they and `test.h` changed without a board run or a build for it (Andre's OK). `make test-threads` still has to run on a PC whose ThreadSanitizer works (OPEN_QUESTIONS): with glibc 2.44, 6 tests fail for that alone. The tests of the card's files need `exfatprogs`.
 
+- 2026-12-27: `mem_free_size()` is in `platform.h` and `ramdisk` uses it (7.20), but **its Nano side was never compiled or run** (no ESP-IDF on that PC). On a PC with ESP-IDF and the Nano: the row 7.20 of `TASKS.md`, before or with the next `/test`.
+
 ## Next
 - **Kshell:** the next part, 4.3, waits for the resources (section 7). The kernel modules built from here on each need a table of values and actions (4.1).
 - **Files (2026-12-26):** 7.1 (fs) is done, on the PC only. Of the two questions about power cuts, the rename is fixed (7.19, 2026-12-27), and exFAT waits for `repair` (11.2). `ramdisk` (7.2) is done, on both. `rom` (7.3) is done, on both. The card as a PC folder (6.5) can be done now. Programs can use files only after the resolver (7.4) and `process` (7.8) are designed and built. The resolver (7.4) is designed (2026-12-27; `design.md` "The resource path resolver"). **Next to design: `view` (7.5)**, streams, blocks and databases, which replaces the module `database`, and with it the struct that modules register; 7.4 is planned after that.
