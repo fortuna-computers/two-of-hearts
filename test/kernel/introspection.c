@@ -221,17 +221,24 @@ static bool same(const char *found, const char *expected)
 
 /* ---- Going through everything ---- */
 
+/* 1 in the test build, where the part pc-link comes before those of this test. */
+static uint32_t first_part(void)
+{
+    return part_find("pc-link") ? 1 : 0;
+}
+
 static void test_parts(void)
 {
     static const char *const names[] = { "module", NAME_40_CUT, "good", "bad", "above" };
 
     for (uint32_t i = 0; i < 5; i++) {
-        CHECK(ASK(PART, part, .number = i) == OK && same(part.a.name, names[i]));
+        CHECK(ASK(PART, part, .number = first_part() + i) == OK && same(part.a.name, names[i]));
         CHECK(part.a.is_driver == (i >= 2));
     }
     CHECK(ASK(PART, part, .part = "good", .number = 77) == OK && same(part.a.name, "good"));
     CHECK(ASK(PART, part, .part = NAME_40_CUT) == ERROR_NOT_FOUND);
-    CHECK(ASK(PART, part, .number = 5) == ERROR_NOT_FOUND && is_zero(&part.a, sizeof part.a));
+    CHECK(ASK(PART, part, .number = first_part() + 5) == ERROR_NOT_FOUND &&
+          is_zero(&part.a, sizeof part.a));
     CHECK(ASK(PART, part, .number = UINT32_MAX) == ERROR_NOT_FOUND);
     CHECK(ASK(PART, part, .part = "modul") == ERROR_NOT_FOUND);
 
@@ -517,7 +524,7 @@ static void test_wrong_requests(void)
     CHECK(ask_sizes(INTROSPECTION_VALUE, &request, offsetof(IntrospectionRequest, texts),
                     sizeof value.a) == OK && same(value.a.field.name, "volume"));
     CHECK(introspect(INTROSPECTION_VERSION, INTROSPECTION_PART, NULL, 0, &part, sizeof part.a) ==
-          OK && same(part.a.name, "module"));
+          OK && same(part.a.name, first_part() == 0 ? "module" : "pc-link"));
 
     request.texts_count = 9;
     CHECK(ask_sizes(INTROSPECTION_VALUE, &request, sizeof request, sizeof value.a) ==

@@ -176,9 +176,10 @@ Calls to drivers return an `Error`.
 | `ERROR_DISK_DAMAGED` | The disk can't read or write that sector | Gives it to the program |
 | `ERROR_NETWORK_TRY_LATER` | Nothing to send or receive now | Waits for the [event](#no-call-waits) |
 
-Two never come from a driver, only from [introspection](introspection.md): `ERROR_NOT_FOUND`
-(nothing with this name or number) and `ERROR_OTHER_VERSION` (the program was compiled for other
-structs).
+Three never come from a driver, only from [introspection](introspection.md): `ERROR_NOT_FOUND`
+(nothing with this name or number), `ERROR_OTHER_VERSION` (the program was compiled for other
+structs) and `ERROR_TEST_FAILED` (one of the kernel's tests, in the
+[test build](emulator.md#the-test-build)).
 
 The others belong to one device type, and their header's section explains them; `ERROR_FILE_`
 ones are of files ([Volumes](volume.md#errors)).

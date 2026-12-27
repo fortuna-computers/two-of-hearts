@@ -101,7 +101,8 @@ static const Action module_actions[] = {
 static Part module = {
     .name = "module", .lock = &module_lock, .values = module_values, .actions = module_actions
 };
-static Part bare = { .name = "bare" };
+/* Its name is as long as pc-link, so that the columns are the same with and without that part. */
+static Part bare = { .name = "without" };
 
 /* ---- The drivers ---- */
 
@@ -148,12 +149,12 @@ static void test_show_all(void)
     good.part.counts = (PartCounts){ 40, 41, ERROR_DISK_DAMAGED, minutes_ago(3) };
     bad.part.counts.last_error_us = minutes_ago(2);
     PRINTS("show",
-           "good    working        40 errors     41 restarts  last: disk damaged there, 3 min ago\n"
-           "!bad     failed          1 error       0 restarts  why: not answering"
+           "good     working        40 errors     41 restarts  last: disk damaged there, 3 min ago\n"
+           "!bad      failed          1 error       0 restarts  why: not answering"
            "  last: not answering, 2 min ago\n"
-           "!above   failed          0 errors      0 restarts  why: bad failed\n"
-           "module  working         0 errors      0 restarts\n"
-           "bare    working         0 errors      0 restarts\n");
+           "!above    failed          0 errors      0 restarts  why: bad failed\n"
+           "module   working         0 errors      0 restarts\n"
+           "without  working         0 errors      0 restarts\n");
     good.part.counts = (PartCounts){ 0 };
 }
 
@@ -169,7 +170,7 @@ static void test_show_one(void)
 {
     static Item second = { 8, 1, NULL }, first = { 7, 0, &second };
 
-    PRINTS("show bare", COMMON_ROWS);
+    PRINTS("show without", COMMON_ROWS);
     PRINTS("show good", "* speed            1\n"
                         COMMON_ROWS
                         "  devices          0 items  what it found\n"
@@ -288,9 +289,9 @@ static void test_do(void)
     PRINTS("do module", "  do module tone FREQUENCY HOW  plays a test tone\n"
                         "  do module nothing\n");
     PRINTS("do good", "  do good restart  also one that has failed, and those that use it\n");
-    PRINTS("do bare", "bare has no actions\n");
+    PRINTS("do without", "without has no actions\n");
     PRINTS("do module sing", "!module has no action \"sing\"; do module lists them\n");
-    PRINTS("do bare restart", "!bare has no action \"restart\"; do bare lists them\n");
+    PRINTS("do without restart", "!without has no action \"restart\"; do without lists them\n");
     PRINTS("do other restart", "!other: no such driver or module; show lists them\n");
     PRINTS("do good.restart", "!an action goes after a space: do good restart\n");
     PRINTS("do", "!usage: do PART [ACTION] [WORD...]\n");
@@ -400,6 +401,16 @@ static void test_what_looks_wrong(void)
 
 /* ---- Tab ---- */
 
+/* From a list of names, as remove_link_line does from lines. */
+static void remove_link_name(char *text)
+{
+    static const char name[] = "pc-link  ";
+    char *start = strstr(text, name);
+
+    if (start)
+        memmove(start, start + strlen(name), strlen(start + strlen(name)) + 1);
+}
+
 /* several: what the second Tab would list. */
 static void check_tab(const char *before, const char *after, const char *several, int number)
 {
@@ -414,15 +425,17 @@ static void check_tab(const char *before, const char *after, const char *several
     output_clear();
     command_list(kshell_commands, &line);
     OutputText output = output_text();
-    test_check(output.size == strlen(several) && memcmp(output.text, several, output.size) == 0,
-               __FILE__, number, "the list");
+    char list[512];
+    snprintf(list, sizeof list, "%.*s", (int)output.size, output.text);
+    remove_link_name(list);
+    test_check(strcmp(list, several) == 0, __FILE__, number, "the list");
 }
 
 #define TAB(before, after, several) check_tab(before, after, several, __LINE__)
 
 static void test_tab(void)
 {
-    TAB("show ", "show ", "good  bad  above  module  bare  \n");
+    TAB("show ", "show ", "good  bad  above  module  without  \n");
     TAB("show m", "show module ", NULL);
     TAB("show module.", "show module.", "module.volume  module.level  module.mode  module.mute  "
         "module.title  module.gaps  module.items  module.state  module.error  module.errors  "
@@ -442,7 +455,7 @@ static void test_tab(void)
     TAB("set module.state ", "set module.state ", NULL);
     TAB("set module.mode slow ", "set module.mode slow ", NULL);
 
-    TAB("do ", "do ", "good  bad  above  module  bare  \n");
+    TAB("do ", "do ", "good  bad  above  module  without  \n");
     TAB("do g", "do good ", NULL);
     TAB("do good ", "do good restart ", NULL);
     TAB("do module ", "do module ", "tone  nothing  \n");

@@ -13,6 +13,7 @@ scripts/pc-link.py do sound              # the actions of one
 scripts/pc-link.py do sound restart      # runs an action
 scripts/pc-link.py log                   # the log, until Ctrl-C
 scripts/pc-link.py restart               # restarts the computer
+scripts/pc-link.py test lock             # runs a test of the kernel, in a new emulator
 ```
 
 It needs what `make` builds, from the same version as the emulator.
@@ -102,6 +103,24 @@ build/pc/emulator(+0x11de3) [0x5556cc1de3]
 ## restart
 
 It restarts the computer, and ends when it answers again, or after 10 s with an error.
+
+## test
+
+It runs some of the kernel's own tests, which `test/tests.txt` lists. It needs `make test-build`.
+
+```
+$ scripts/pc-link.py test lock queue
+ok      lock
+ok      queue
+RESULT: ok
+```
+
+- Each test gets a new emulator with a temporary folder, so `--dir` doesn't count. As many run at once as the PC has cores.
+- For one that fails, what the emulator wrote is shown. A crash is a failure, with its report.
+- What follows a `:` in a name goes to the test as an argument.
+- `--limit SECONDS`: the most that each may take, 150 if not given.
+- `--program FILE`: another [test build](../internals/emulator.md#the-test-build), such as
+  `build/pc-threads/emulator-tests`.
 
 ## Status
 

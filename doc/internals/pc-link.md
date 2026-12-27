@@ -334,6 +334,9 @@ Its action `restart` restarts the computer. The PC gets a GOODBYE, and no answer
 emulator the socket then closes, and a program that connects at once may still reach the old
 one, which closes too: it has to try again.
 
+In the [test build](emulator.md#the-test-build) it has more actions: `test`, `start` and, in the
+emulator, `end`.
+
 The log says `PC connected`, and `PC gone:` with the reason: `said goodbye`, `silent` or
 `another version`.
 
@@ -376,7 +379,7 @@ void pc_link_start(void);
 ```
 
 Creates the threads. Once, and only when the list of parts no longer changes, so after
-`drivers_start`.
+`drivers_start`. In the test build it comes before, so the PC must wait while the OS starts.
 
 ### pc_link_pause, pc_link_resume
 

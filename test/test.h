@@ -8,7 +8,7 @@
 
 #include "platform.h"
 
-/* Ends the program; each platform has its own (test/pc/end.c). */
+/* Ends the test; each build has its own (test/build/main.c, test/pc/end.c). */
 _Noreturn void test_exit(bool ok);
 
 /* The file of a program of test/programs, such as "answer", in memory; free it with mem_free. If it
@@ -17,10 +17,9 @@ void *program_file(const char *name, size_t *size);
 
 static atomic_int test_failures;
 
-static inline void test_print(const char *text)
-{
-    console_write(text, strlen(text));
-}
+/* Writes on the console. Each build has its own: in the test build it never lands inside a packet
+ * of the PC link. */
+void test_print(const char *text);
 
 static inline void test_check(bool ok, const char *file, int line, const char *condition)
 {

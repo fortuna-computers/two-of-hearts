@@ -9,7 +9,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `Makefile` | The emulator, `make run` (`WINDOW=1`), `make screenshot`, `make test`, `make test-threads`, `make test-memory`, `make test-all`; the board: `make nano`, `nano-flash`, `nano-log`, `nano-kshell`, `nano-test` |
 | `kernel/platform.h` | The interface |
 | `kernel/kernel.h` | What the platform calls: `kernel_main`, `kernel_stop`, `kernel_crash`; and `kernel_restart` |
-| `kernel/main.c`, `stop.c`, `crash.c` | Those functions |
+| `kernel/main.c`, `start.c`, `stop.c`, `crash.c` | Those functions; `start.c` starts all but the link, for both builds |
 | `kernel/log.h`, `log.c` | The log: lines, the 64 KB in memory |
 | `platform/pc/platform_types.h` | `Lock`, `IrqLock` |
 | `platform/pc/pc.h` | Shared by the files of `platform/pc` only |
@@ -35,14 +35,16 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/nano/main.c`, `drivers.c` | The start; the list of drivers, empty |
 | `platform/nano/kernel.cmake`, `sdkconfig.defaults` | The sources and IDF's options, for the OS and for the test firmware |
 | `scripts/nano.py` | From the PC: shows the log, runs kshell and the board's tests, names the functions of a crash |
-| `test/nano/tests.txt`, `runner.c` | The list of the board's tests; runs the one the PC names |
+| `test/tests.txt`, `test/make-table.py` | The list of the kernel's own tests; makes the table of the test build, and checks that no file is missing |
+| `test/build/main.c`, `tests.h`, `fails.c` | The test build, so far only in the emulator: its start, its actions, a test that goes wrong on purpose (3.7a1) |
+| `test/nano/runner.c` | The board's: runs the test the PC names, until 3.7a2 |
 | `test/nano/cores.c`, `interrupt.c` | An `IrqLock` between the two cores; a real interrupt that wakes a thread |
 | `test/nano/console.c` | What arrives over the cable, also after the port overflowed (3.5b) |
 | `test/nano/accessible.c` | `mem_accessible` over the whole address space of the board |
 | `test/nano/crash.c` | What must end in a kernel crash on the board, one case per run |
 | `test/test.h`, `test/run.sh` | `CHECK`, `test_end`; runs the tests, all at once, with a time limit |
 | `test/all.sh` | `make test-all`: builds all the suites, runs them with the board's at the same time, and gives the times |
-| `test/platform/*.c` | Tests for every platform, each a program with its own `kernel_main` |
+| `test/platform/*.c` | Tests for every platform, each with its own `kernel_main`, which the build renames |
 | `test/pc/console.c` | `console_read`, with a pipe and with a terminal |
 | `test/pc/link.c`, `link-user.h` | The link: its users, one after the other, the log, one who doesn't read; how a test connects |
 | `test/kernel/log.c` | The log, also for every platform; `test/pc/log.sh` runs it and checks the terminal |
@@ -65,7 +67,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 - **2026-12-25, The test firmware and the OS share the start and the sources (5.1a).** `nano_init` and `platform/nano/kernel.cmake`, so the tests run on what the OS runs.
 - **2026-12-25, A crash on the Nano prints its program's hash (5.1b).** So `nano.py` never names functions from the wrong ELF file.
 - **2026-12-25, The Nano prints return addresses one byte earlier, inside the call (5.1b).** The board knows which addresses are returns; `nano.py` looks them all up the same way.
-- **2026-12-25, A crash test expects several texts (5.1b).** `expects=` in `test/nano/tests.txt`, separated by ` | `, with `silent for N s` to check that a halted board doesn't restart.
+- **2026-12-25, A crash test expects several texts (5.1b).** `expects=` in `test/tests.txt`, separated by ` | `, with `silent for N s` to check that a halted board doesn't restart.
 - **2026-12-25, The emulator frees an old framebuffer only when the screen driver starts again (6.3a).** The module may still be drawing when the driver stops.
 - **2026-12-25, The emulator blocks its signals before writing the lock file (6.3a).** A screenshot asked for too early can't end it.
 - **2026-12-25, After a crash with the window, only the kernel's threads are stopped (6.3b).** SDL's and the graphics driver's go on, since they draw the last picture. `crash_screen_set_mode` stops them too, so that kshell will be alone.

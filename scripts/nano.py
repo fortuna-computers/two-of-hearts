@@ -5,7 +5,7 @@ Usage: python nano.py [--port PORT] log
        python nano.py [--port PORT] test [NAME...]
   log     resets the board and shows its log until Ctrl-C
   kshell  shows what the board writes and sends it the keys, without a reset; Ctrl-] leaves
-  test    runs the tests of test/nano/tests.txt whose names start with a NAME, or all of them;
+  test    runs the tests of test/tests.txt whose names start with a NAME, or all of them;
           flashes them first if the board has something else
 
 It needs build/pc/libpc-link.so, which make builds: `make nano-log`, `make nano-kshell` and
@@ -29,7 +29,7 @@ from log import CRASHES, reset  # noqa: E402
 from pc_link.functions import TESTS_ELF, NanoFunctions, elf_hash  # noqa: E402
 from pc_link.port import BAUD, QuietSerial  # noqa: E402
 
-TESTS = ROOT / "test/nano/tests.txt"
+TESTS = ROOT / "test/tests.txt"
 TESTS_BUILD = ROOT / "build/nano/tests"
 
 START_S = 5  # from the reset until the board is ready

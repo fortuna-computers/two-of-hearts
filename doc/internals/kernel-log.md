@@ -21,6 +21,7 @@ The log uses a lock, so it can't be called from interrupts or while holding an `
 - [`log_read`](#log_read): copies the newest lines
 - [`log_set_console`](#log_set_console): keeps the lines off the console for a while
 - [`log_write_packet`](#log_write_packet): writes a packet of the PC link between the lines
+- [`log_write_text`](#log_write_text): writes what a test says between the lines
 - [`log_init`](#log_init): prepares the log
 - [`log_crash`](#log_crash): logs a kernel crash
 
@@ -117,6 +118,24 @@ it.
 ### Parameters
 
 - `bytes`, `size`: the whole packet.
+
+## log_write_text
+
+### Synopsis
+
+```c fragment
+void log_write_text(const char *text, size_t size);
+```
+
+### Description
+
+For the tests. Writes a text on the console as it is, so that it lands neither inside a line nor
+inside a packet of the [PC link](pc-link.md). It isn't kept in memory, and `log_set_console` doesn't
+stop it. After `parts_crashed` it takes no lock.
+
+### Parameters
+
+- `text`, `size`: the text, without its final zero.
 
 ## log_init
 

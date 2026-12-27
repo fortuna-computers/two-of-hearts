@@ -31,6 +31,11 @@ void log_set_console(bool on);
  * terminal, and also while the console is off. */
 void log_write_packet(const void *bytes, size_t size);
 
+/* For the tests: writes text on the console, between two lines and never inside a packet. It isn't
+ * kept in memory, and also goes out while the console is off. After parts_crashed it takes no
+ * lock. */
+void log_write_text(const char *text, size_t size);
+
 /* Only for kernel_crash: takes no lock, since the thread that holds it may never run again. */
 void log_crash(const char *format, va_list args)
     __attribute__((format(printf, 1, 0)));

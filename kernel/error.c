@@ -37,6 +37,7 @@ const char *error_text(Error e)
     case ERROR_FILE_DAMAGED: return "file system damaged";
     case ERROR_NOT_FOUND: return "no such thing";
     case ERROR_OTHER_VERSION: return "made for another version";
+    case ERROR_TEST_FAILED: return "the test failed";
     }
     return "unknown error";
 }

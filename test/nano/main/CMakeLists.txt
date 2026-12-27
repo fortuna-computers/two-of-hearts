@@ -11,7 +11,7 @@ target_include_directories(${COMPONENT_LIB} PRIVATE ${NANO_ROOT}/test ${NANO_ROO
 
 # The tests of tests.txt, and the table that gives the runner their names and functions.
 # In each file, kernel_main gets the test's name.
-set(list ${NANO_ROOT}/test/nano/tests.txt)
+set(list ${NANO_ROOT}/test/tests.txt)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${list})
 file(STRINGS ${list} lines REGEX "^[^#]")
 set(known "")

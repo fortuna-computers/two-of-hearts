@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
-"""Looks into a running emulator, or the Nano: its log, and its drivers and modules, with the same words as kshell.
-Its programs go on running. Description: doc/user/pc-link.md"""
+"""Looks into a running emulator, or the Nano: its log, and its drivers and modules, with the same
+words as kshell. Its programs go on running. It also runs the kernel's own tests, each in a new
+emulator. Description: doc/user/pc-link.md"""
 import argparse
+import concurrent.futures
 import contextlib
 import os
+import pathlib
 import re
+import subprocess
 import sys
+import tempfile
 import time
 
 try:
     from pc_link import Crashed, Emulator, InUse, LinkEnded, LinkError, Nano, Refused
     from pc_link.computer import DEFAULT_FOLDER, DEFAULT_PORT
-    from pc_link.library import NUMBERS
+    from pc_link.library import NUMBERS, ROOT
 except ImportError as error:  # it says what to do, such as to run make
     sys.exit(str(error))
 
@@ -20,6 +25,10 @@ CHOICE = NUMBERS["INTROSPECTION_CHOICE"]
 
 LOOK_AGAIN_S = 0.5  # for a computer that is gone
 RESTART_S = 10
+TEST_S = 150  # only for what hangs: a busy PC needs several times the usual
+END_S = 10
+# Not all: they would all wait for this one process, and with ThreadSanitizer fill a small memory.
+TESTS_AT_ONCE = os.cpu_count()
 WIDEST_VALUE = 20  # of the column: a longer text only moves its own help
 
 
@@ -296,6 +305,78 @@ def run_log(options):
         pass
 
 
+# ---- test ----
+
+def read_log(computer, crashed):
+    """The lines that the emulator wrote."""
+    log = "\n".join(computer.log)
+    if crashed:
+        log = log.partition(crashed.report.partition("\n")[0])[0] + explain_crash(computer, crashed.report)
+    return [make_plain(line) for line in log.splitlines()]
+
+
+def end_emulator(computer):
+    """With its action end, so that it can still say what it found at its end, as with
+    ThreadSanitizer. Returns what went wrong, or ""."""
+    try:
+        computer.run("pc-link", "end", seconds=END_S)
+    except LinkEnded:
+        pass
+    except Refused:  # after a test that called parts_crashed: it ends when nobody is connected
+        computer.link.close()
+    try:
+        status = computer.process.wait(END_S)
+    except subprocess.TimeoutExpired:
+        return f"the emulator didn't end in {END_S} s"
+    return f"the emulator ended with status {status}" if status else ""
+
+
+def run_one_test(program, folder, name, limit):
+    """Returns nothing if it passed, or the lines to show."""
+    name, _, argument = name.partition(":")
+    options = ["--no-card", "--rom", str(program.parent / "test/kernel/rom.img")]
+    crashed = None
+    with Emulator.start(program, folder, options, seconds=limit) as computer:
+        try:
+            computer.run("pc-link", "test", name, argument, seconds=limit)
+            problem = end_emulator(computer)
+        except Crashed as error:
+            crashed, problem = error, "the kernel crashed"
+        except LinkError as error:
+            problem = f"{error.text}: {error.said}" if isinstance(error, Refused) else str(error)
+        lines = [*read_log(computer, crashed), problem] if problem else []
+        # Not with a signal that it would answer: stopping needs what may never have started.
+        if not crashed:
+            computer.process.kill()
+    return lines
+
+
+def run_test(options):
+    """Several at once, in one process, but shown in the order of the names."""
+    if options.nano:
+        raise Failure("the board's tests run with make nano-test")
+
+    def run(i, name):
+        try:
+            return run_one_test(options.program.resolve(), f"{folder}/{i}", name, options.limit)
+        except Exception as error:  # such as no emulator there
+            return [f"{type(error).__name__}: {error}"]
+
+    failed = 0
+    with tempfile.TemporaryDirectory() as folder, \
+            concurrent.futures.ThreadPoolExecutor(TESTS_AT_ONCE) as pool:
+        os.environ["XDG_RUNTIME_DIR"] = folder  # where the file that says who uses it stays behind
+        for name, lines in zip(options.names, pool.map(run, *zip(*enumerate(options.names)))):
+            print(f"{'FAILED' if lines else 'ok    '}  {name}")
+            for line in lines:
+                print(f"        {line}")
+            sys.stdout.flush()
+            failed += bool(lines)
+    print("RESULT: failed" if failed else "RESULT: ok")
+    if failed:
+        raise Failure(f"{failed} of {len(options.names)} failed")
+
+
 # ---- The command line ----
 
 def read_options():
@@ -330,6 +411,16 @@ def read_options():
 
     command = commands.add_parser("reset", help="pull the Nano's reset line, and wait for it")
     command.set_defaults(run=run_reset)
+
+    command = commands.add_parser("test", help="run some of the kernel's own tests, listed in "
+                                  "test/tests.txt, each in a new emulator")
+    command.add_argument("names", metavar="NAME", nargs="+")
+    command.add_argument("--program", metavar="FILE", type=pathlib.Path,
+                         default=ROOT / "build/pc/emulator-tests",
+                         help="the emulator with the tests (default: %(default)s)")
+    command.add_argument("--limit", metavar="SECONDS", type=float, default=TEST_S,
+                         help="for each test (default: %(default)s)")
+    command.set_defaults(run=run_test)
     return parser.parse_args()
 
 

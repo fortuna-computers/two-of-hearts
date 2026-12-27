@@ -39,7 +39,7 @@ void programs_init(void);
 
 ### Description
 
-`kernel_main` calls it once, before any program starts.
+`kernel_start` calls it once, before any program starts.
 
 ## program_start
 

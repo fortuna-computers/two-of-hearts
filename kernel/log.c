@@ -94,6 +94,17 @@ void log_write_packet(const void *bytes, size_t size)
     unlock(&log_lock);
 }
 
+void log_write_text(const char *text, size_t size)
+{
+    bool locked = !part_after_crash(); /* then whoever holds it may never run again */
+
+    if (locked)
+        lock(&log_lock);
+    console_write(text, size);
+    if (locked)
+        unlock(&log_lock);
+}
+
 void log_crash(const char *format, va_list args)
 {
     static Line line; /* its own: the crash may have come while log_line used the other */

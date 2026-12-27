@@ -515,18 +515,64 @@ make test-memory   # with memory checks in the programs, without the kernel's cr
 make test-all      # these three and the board's
 ```
 
-- `test/platform/`, `test/kernel/`, `test/kshell/`: only common code; they also run on the [board](nano.md#tests).
-- `test/pc/`: only for the PC.
+There are two kinds:
 
-Each test is a program with its own `kernel_main`, or a script that runs such programs.
-They run all at once, each with an empty home folder, so they never touch
+- **The kernel's own tests**, in `test/platform/`, `test/kernel/` and `test/kshell/`: only common
+  code. They also run on the [board](nano.md#tests). `test/tests.txt` lists them, and they are all
+  in one program, [the test build](#the-test-build).
+- **The emulator's**, in `test/pc/`: only for the PC. Each is a program with its own `kernel_main`,
+  or a script that runs such programs.
+
+They run all at once, but of the first kind only as many as the PC has cores, each with an empty
+home folder, so they never touch
 `~/.two-of-hearts`. They start with `--no-card`, and those that need a card put it in themselves: do the
-same when you run one by hand. The window's tests use an SDL display that nobody sees, and speakers that
+same when you run one of the second kind by hand. The window's tests use an SDL display that nobody sees, and speakers that
 nobody hears. Those of the card's files make images with `mkfs.fat`, `mkfs.exfat`, `mkfs.ext4`
 and `sfdisk`, and check them with `fsck` (Debian's `dosfstools`, `exfatprogs`, `e2fsprogs` and
 `fdisk`). `test/make-rom.sh` makes the files of the [image](rom.md) that `rom`'s test reads. A test
 passes if it prints `RESULT: ok` and ends with status 0 within 150 seconds: the limits are long, so that a busy PC reaches none.
 The last line says how long the tests took, without the compiling.
+
+To run some of the kernel's own tests by hand, each in a new emulator:
+
+```sh
+make test-build
+scripts/pc-link.py test lock kshell-line
+```
+
+A new one is a file with a `kernel_main` that ends with `test_end()`, and a line in
+`test/tests.txt`. The build fails if the line is missing. The new file has a thread with 16 KB of
+stack, and in its checks it must allow for one part more, `pc-link`, in the list of
+[parts](parts.md). `test/test.h` has `CHECK` and the rest. A new one of the emulator's is a file in
+`test/pc/`, and its name in the `Makefile`.
+
+### The test build
+
+`build/pc/emulator-tests` is an emulator with the whole OS and the kernel's own tests. It takes the
+same options. It starts only the [PC link](pc-link.md), says `tests: waiting for the PC`, and does
+nothing more by itself. The PC then asks, with these actions of the part `pc-link`:
+
+| Action | |
+|---|---|
+| `test NAME ARGUMENT` | Runs one of the tests, and ends with it. The argument may be empty |
+| `start` | Starts the rest of the OS, as in the daily build |
+| `end` | Ends the emulator at once, with status 0. The PC gets no answer |
+
+- `test` gives `ERROR_TEST_FAILED` if a check failed: the log says which. It gives
+  `ERROR_BAD_REQUEST`, with the reason, if there is no such test or another one is running.
+- `start` gives `ERROR_BAD_REQUEST`, with the reason, the second time and after any test.
+- While `test` or `start` runs, ask for nothing else: the list of parts may be changing.
+- After a test, its thread and its memory stay. One that needs an empty start needs a new emulator.
+- A test may call `parts_crashed`, and then no action works any more. The emulator then ends, with
+  status 0, when the PC disconnects.
+
+```python
+with Emulator.start("build/pc/emulator-tests", "/tmp/two", ["--no-card"]) as computer:
+    computer.run("pc-link", "test", "lock", "")
+```
+
+In each file the build gives `kernel_main` another name, after its path, such as
+`test_kshell_line`. `test/make-table.py` makes the table of names and functions from the list.
 
 ### All the suites
 

@@ -231,7 +231,7 @@ void fs_init(void);
 void fs_start(void);
 ```
 
-`kernel_main` calls the first before `drivers_start`, and the second after it. When
+`kernel_start` calls the first before `drivers_start`, and the second after it. When
 `fs_start` returns, the cards that were in are mounted.
 
 ### fs_add_volume

@@ -27,6 +27,8 @@ from pc_link.structs import (AnswerStart, IntrospectionPart, IntrospectionReques
 
 BUILD = os.environ.get("BUILD", "build/pc")
 EMULATOR = f"{BUILD}/emulator"
+TEST_BUILD = f"{BUILD}/emulator-tests"
+TOOL = pathlib.Path(__file__).resolve().parent.parent.parent / "scripts/pc-link.py"
 CRASHER = f"{BUILD}/test/pc/pc-link"  # its part "fake" has the actions crash and wait
 SOON_S = 60  # only what never comes reaches it: see SOON_US in test.h
 
@@ -275,6 +277,100 @@ def test_crash(folder):
     check(computer.process.returncode == -signal.SIGABRT, computer.process.returncode)
 
 
+# ---- The test build ----
+
+def start_test_build(folder):
+    computer = Emulator.start(TEST_BUILD, folder, ["--no-card"], seconds=SOON_S)
+    try:
+        computer.wait_log("tests: waiting for the PC", seconds=SOON_S)
+    except BaseException:
+        computer.close()
+        raise
+    return computer
+
+
+def act(computer, *words):
+    return computer.run("pc-link", *words, seconds=SOON_S)
+
+
+def refusal(computer, *words):
+    error = catch(Refused, act, computer, *words)
+    return error.name, error.said
+
+
+def test_whole_os(folder):
+    with start_test_build(folder) as computer:
+        check([part.name for part in computer.parts()] == ["pc-link"], "nothing else has started")
+        act(computer, "start")
+        parts = list(computer.parts())
+        check({"sound", "network", "fs", "pc-link"} <= {part.name for part in parts}, parts)
+        for part in parts:
+            check(part.state == "working" and not part.failed, f"{part.name}: {part.state}")
+        check(refusal(computer, "start") == ("ERROR_BAD_REQUEST", "the OS has already started"),
+              "start twice")
+    check(computer.process.returncode == 0, f"it ended with {computer.process.returncode}")
+
+
+def test_tests(folder):
+    with start_test_build(folder) as computer:
+        check(refusal(computer, "test", "nobody", "") == ("ERROR_BAD_REQUEST", "no test nobody"),
+              "an unknown one")
+        check(refusal(computer, "test", "fails", "check") == ("ERROR_TEST_FAILED", "see the log"),
+              "one that fails")
+        computer.wait_log("test/build/fails.c:", seconds=SOON_S)
+        act(computer, "test", "lock", "")
+        never = InThread(computer.run, "pc-link", "test", "fails", "never", seconds=SOON_S)
+        computer.wait_log("waiting for ever", seconds=SOON_S)
+        check(refusal(computer, "test", "lock", "") ==
+              ("ERROR_BAD_REQUEST", "another test is running"), "two at once")
+        check(refusal(computer, "start") ==
+              ("ERROR_BAD_REQUEST", "a test has run: restart first"), "start after a test")
+        catch(LinkEnded, act, computer, "end")
+        check(isinstance(never.result(), LinkEnded), never.result())
+        check(computer.process.wait(SOON_S) == 0, "the status of end")
+
+
+def run_tool(folder, *words):
+    """Its status and what it wrote. Its emulators have their folders in this one."""
+    done = subprocess.run([TOOL, "test", "--program", TEST_BUILD, *words], capture_output=True,
+                          text=True, timeout=SOON_S,
+                          env={**os.environ, "TMPDIR": folder})
+    return done.returncode, done.stdout
+
+
+def test_tool(folder):
+    """One call after the other, for the PC's memory."""
+    def expect(status, texts, *words):
+        found, output = run_tool(folder, *words)
+        check(found == status, f"{words}: ended with {found}: {output}")
+        for text in texts:
+            check(text in output, f"{words}: no {text!r} in {output}")
+
+    os.mkdir(folder)
+    expect(0, ["ok      lock\nok      queue\nRESULT: ok\n"], "lock", "queue")
+    expect(1, ["FAILED  fails:check\n", "failed: 1 + 1 == 3\n", "  the test failed: see the log\n",
+               "\nok      lock\n",
+               "FAILED  fails:crash\n", "kernel: CRASH: the test asked for it\n",
+               "  the kernel crashed\n",
+               "FAILED  fails:return\n", "  the test returned without test_end\n",
+               "FAILED  nobody\n", "  bad request: no test nobody\nRESULT: failed\n"],
+           "fails:check", "lock", "fails:crash", "fails:return", "nobody")
+    if not os.environ.get("SANITIZE"):  # with it, a busy PC may take the report as complete too soon
+        expect(1, ["run_test at test/build/main.c:"], "fails:crash")
+    expect(1, ["FAILED  fails:never\n", "  waiting for ever\n", "got no answer in 5.0 s\n"],
+           "--limit", "5", "fails:never")
+    left = [path.parent.name for path in pathlib.Path("/proc").glob("[0-9]*/cmdline")
+            if folder.encode() in read_or_nothing(path)]
+    check(not left, f"emulators that go on: {left}")
+
+
+def read_or_nothing(path):
+    try:
+        return path.read_bytes()
+    except OSError:  # that process has just ended
+        return b""
+
+
 # ---- With a line whose other side is this script ----
 
 class Line:
@@ -502,7 +598,8 @@ def test_nano(port):
     check("no board at" in str(catch(LinkEnded, Nano.join, "/dev/nobody")), "no such port")
 
 
-WITH_FOLDER = [test_one_emulator, test_in_use, test_killed, test_restart, test_bad_start, test_crash]
+WITH_FOLDER = [test_one_emulator, test_in_use, test_killed, test_restart, test_bad_start, test_crash,
+               test_whole_os, test_tests, test_tool]
 WITHOUT = [test_structs, test_restart_while_paused, test_time_limit, test_crash_on_a_cable,
            test_crashed_before,
            test_nobody_and_other_version]

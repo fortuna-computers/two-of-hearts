@@ -150,6 +150,25 @@ static int find_row(const char *text)
     return -1;
 }
 
+/* Waits until the terminal has this, anywhere and maybe cut by the end of a row. */
+static void wait_text(const char *text)
+{
+    uint64_t start = time_now_us();
+    unsigned size = (unsigned)strlen(text);
+
+    while (time_now_us() - start < SOON_US) {
+        listen_for(10);
+        for (unsigned i = 0; i + size <= ROWS * COLUMNS; i++) {
+            unsigned same = 0;
+            while (same < size && (&cells[0][0])[i + same] == (unsigned char)text[same])
+                same++;
+            if (same == size)
+                return;
+        }
+    }
+    CHECK(!"the text came");
+}
+
 static void print_terminal(void)
 {
     char text[COLUMNS + 2];
@@ -359,6 +378,8 @@ static void test_restart(void)
     CHECK(column == 13);
 }
 
+#define CLOSED "kshell has closed"
+
 static void test_close(void)
 {
     CHECK(atomic_load(&added) == 1);
@@ -368,8 +389,8 @@ static void test_close(void)
     press_keys("z"); /* goes nowhere */
 
     size_answer = "\033[24;80R"; /* a smaller terminal limits both */
-    clear_terminal();
-    listen_for(100);
+    log_info("test", "%s", CLOSED); /* after all that kshell still writes when it closes */
+    wait_text(CLOSED);
     clear_terminal();
     kshell_ask();
     SAME("kshell> ");

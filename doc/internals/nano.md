@@ -147,7 +147,7 @@ board or gives no result within 30 seconds. For each failed test, what it wrote 
 All the tests together may take 5 minutes, resets included, building and flashing not. When they pass that, the run
 stops and fails, and says which tests are missing.
 
-The tests are listed in `test/nano/tests.txt`, in the order they run, with a mark if they
+The tests are listed in `test/tests.txt`, in the order they run, with a mark if they
 need one:
 
 ```
@@ -168,7 +168,7 @@ drivers  test/kernel/drivers.c   fresh
 What follows a `:` in the name goes to the test as an argument: `crash:stack` runs the case
 `stack` of `test/nano/crash.c`.
 
-`test/platform/` and `test/kernel/` are the PC's tests too, and each file of theirs must be
+`test/platform/`, `test/kernel/` and `test/kshell/` are the PC's tests too, and each file of theirs must be
 in the list. `test/nano/` is for what only the board has. A new test is a file with its own
 `kernel_main`, as on the PC, and a line in the list.
 

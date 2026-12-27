@@ -135,7 +135,7 @@ And one action: `do rom verify` reads all the contents and compares their checks
 void rom_init(void);
 ```
 
-Reads the image's table and registers the part. `kernel_main` calls it once, before
+Reads the image's table and registers the part. `kernel_start` calls it once, before
 `drivers_start`.
 
 ### rom_volume

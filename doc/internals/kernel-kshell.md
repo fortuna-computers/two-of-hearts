@@ -11,7 +11,7 @@ void kshell_init(void); /* kshell/kshell.h */
 void kshell_ask(void);  /* kernel/kernel.h */
 ```
 
-`kernel_main` calls `kshell_init` once, after `drivers_start`. It prepares the
+`kernel_start` calls `kshell_init` once, after `drivers_start`. It prepares the
 [screen](#the-screen) and creates two threads, `kshell` and `kshell-work`, which sleep.
 
 The platform calls `kshell_ask` when the user asks for kshell. It returns at once, and also

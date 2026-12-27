@@ -8,6 +8,21 @@
 /* What the last line printed, with its colors. */
 static OutputText last_output;
 
+/* The test build has a part more than the tests make, pc-link. Takes its line out of the text. */
+static inline void remove_link_line(char *text)
+{
+    static const char name[] = "pc-link ";
+    char *line = text;
+
+    while (line && strncmp(line, name, strlen(name)) != 0) {
+        line = strchr(line, '\n');
+        line = line ? line + 1 : NULL;
+    }
+    char *end = line ? strchr(line, '\n') : NULL;
+    if (end)
+        memmove(line, end + 1, strlen(end + 1) + 1);
+}
+
 /* In the text, a line that is all in red begins with "!", which isn't printed. Without a part in
  * red anywhere else. */
 static inline void run_and_compare(const char *command, const char *wanted, int line)
@@ -32,6 +47,7 @@ static inline void run_and_compare(const char *command, const char *wanted, int 
         text[size++] = c;
     }
     text[size] = '\0';
+    remove_link_line(text);
     if (!wanted || strcmp(text, wanted) == 0)
         return;
     test_check(false, __FILE__, line, command);

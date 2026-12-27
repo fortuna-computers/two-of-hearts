@@ -58,10 +58,7 @@ object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 KERNEL   := $(call object,$(filter-out $(NOT_BUILT),\
               $(wildcard kernel/*.c kernel/fs/*.c kernel/pc-link/*.c kshell/*.c platform/pc/*.c \
                 third_party/fatfs/*.c)))
-PC_TESTS := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
-              $(filter-out test/kernel/log.c,$(wildcard test/kernel/*.c)) \
-              $(wildcard test/kshell/*.c) \
-              test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/card-folder.c test/pc/partition.c test/pc/fat.c \
+PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/card-folder.c test/pc/partition.c test/pc/fat.c \
               test/pc/fat-write.c test/pc/fs-saving.c test/pc/fs.c test/pc/rtc.c test/pc/nvram.c \
               test/pc/sound.c test/pc/network.c test/pc/network-names.c \
               test/pc/wifi.c test/pc/bt.c test/pc/code.c test/pc/pause.c test/pc/console.c \
@@ -82,7 +79,16 @@ SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
               $(if $(SDL3),test/pc/window.c))
 SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/window.sh \
             test/pc/rom.sh test/pc/pc-link.py test/pc/pc-link-tool.sh
-TEST_OBJECTS := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL)) $(addprefix $(BUILD)/test/pc/,end.o program-file.o)
+KERNEL_WITHOUT_MAIN := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL))
+TEST_OBJECTS := $(KERNEL_WITHOUT_MAIN) $(addprefix $(BUILD)/test/pc/,end.o program-file.o)
+
+# The kernel's own tests are all in one emulator, the test build, which runs the one that the PC
+# asks for. test/tests.txt lists them, and make-table.py checks that no file is missing there.
+TEST_BUILD   := $(BUILD)/emulator-tests
+BUILD_TESTS  := $(patsubst %.c,$(BUILD)/test-build/%.o,$(wildcard test/platform/*.c test/kernel/*.c \
+                  test/kshell/*.c) test/build/fails.c)
+# For test/run.sh. Only for recipes, after the build, which has already failed if the list is wrong.
+BUILD_NAMES   = $$(test/make-table.py --names | sed 's/^/test:/')
 
 # Changes only when the version does, so that main.c, rom.c and kshell.c aren't compiled every time.
 VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
@@ -110,7 +116,7 @@ $(BUILD)/library/%.o: %.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
 
-$(BUILD)/kernel/main.o $(BUILD)/kernel/rom.o $(BUILD)/kshell/kshell.o: $(BUILD)/version.h
+$(addprefix $(BUILD)/,kernel/main.o test/build/main.o kernel/rom.o kshell/kshell.o): $(BUILD)/version.h
 
 $(BUILD)/version.h $(NANO)/version.h: FORCE
 	@mkdir -p $(@D)
@@ -121,14 +127,14 @@ $(BUILD)/rom.img: FORCE
 	@mkdir -p $(@D)
 	@scripts/make-rom.py --version '$(VERSION)' rom $@
 
-# The tests' own, beside the programs of test/kernel, which find it there.
+# The tests' own, for the test build.
 $(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made FORCE
 	@mkdir -p $(@D)
 	@scripts/make-rom.py --version '$(VERSION)' --header $(BUILD)/rom-table.h $(BUILD)/test/rom $@
 
 # Written with the image. The test checks that it has the image it was built for.
 $(BUILD)/rom-table.h: $(BUILD)/test/kernel/rom.img ;
-$(BUILD)/test/kernel/rom.o: $(BUILD)/rom-table.h
+$(BUILD)/test-build/test/kernel/rom.o: $(BUILD)/rom-table.h
 
 $(BUILD)/test/rom.made $(NANO)/test/rom.made: test/make-rom.sh
 	test/make-rom.sh $(@D)/rom
@@ -153,6 +159,22 @@ screenshot:
 $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(CHECKED) $(SCRIPTED): %: %.o $(TEST_OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
 
+$(TEST_BUILD): $(BUILD)/test/build/main.o $(BUILD)/test-build/tests.o $(BUILD_TESTS) \
+               $(BUILD)/test/pc/program-file.o $(KERNEL_WITHOUT_MAIN)
+	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
+
+# In each file kernel_main gets a name after its path, as in make-table.py.
+$(BUILD)/test-build/%.o: %.c Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -Dkernel_main=$(subst /,_,$(subst -,_,$*)) -MMD -MP -c -o $@ $<
+
+$(BUILD)/test-build/tests.o: $(BUILD)/test-build/tests.c
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+$(BUILD)/test-build/tests.c: test/tests.txt test/make-table.py Makefile $(BUILD_TESTS)
+	@mkdir -p $(@D)
+	test/make-table.py $@
+
 $(BUILD)/%.o: %.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
@@ -168,10 +190,10 @@ TEST_ENVIRONMENT := BUILD=$(BUILD) PROGRAMS=$(BUILD)/test/programs SANITIZE=$(SA
                     PC_LINK_LIBRARY=$(BUILD)/libpc-link.so
 
 # Each suite has a target that only builds it, so that test-all can time the two apart.
-test-build: all $(TEST_FILES) $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
+test-build: all $(TEST_FILES) $(TEST_BUILD) $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
 
 test: test-build
-	@$(TEST_ENVIRONMENT) test/run.sh $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(SCRIPTS) test/pc/crashes.sh \
+	@$(TEST_ENVIRONMENT) test/run.sh $(BUILD_NAMES) $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(SCRIPTS) test/pc/crashes.sh \
 	    test/pc/calls.sh
 
 # The same under ThreadSanitizer, which finds data that two threads use without a lock.
@@ -184,10 +206,10 @@ test-threads:
 test-threads-build:
 	@$(MAKE) $(THREADS) thread-tests
 
-thread-tests: all $(TEST_FILES) $(PC_TESTS) $(SCRIPTED) $(PROGRAMS)
+thread-tests: all $(TEST_FILES) $(TEST_BUILD) $(PC_TESTS) $(SCRIPTED) $(PROGRAMS)
 
 run-thread-tests: thread-tests
-	@$(TEST_ENVIRONMENT) test/run.sh $(PC_TESTS) $(SCRIPTS)
+	@$(TEST_ENVIRONMENT) test/run.sh $(BUILD_NAMES) $(PC_TESTS) $(SCRIPTS)
 
 # The same with programs that check each access to memory: one that isn't to their own is a crash.
 # Without the kernel's crashes, where nothing changes.
@@ -199,10 +221,10 @@ test-memory:
 test-memory-build:
 	@$(MAKE) $(MEMORY) memory-tests
 
-memory-tests: all $(TEST_FILES) $(PC_TESTS) $(FILES) $(STUCK) $(CHECKED) $(SCRIPTED) $(PROGRAMS)
+memory-tests: all $(TEST_FILES) $(TEST_BUILD) $(PC_TESTS) $(FILES) $(STUCK) $(CHECKED) $(SCRIPTED) $(PROGRAMS)
 
 run-memory-tests: memory-tests
-	@$(TEST_ENVIRONMENT) test/run.sh $(PC_TESTS) $(FILES) $(STUCK) $(CHECKED) $(SCRIPTS) test/pc/calls.sh
+	@$(TEST_ENVIRONMENT) test/run.sh $(BUILD_NAMES) $(PC_TESTS) $(FILES) $(STUCK) $(CHECKED) $(SCRIPTS) test/pc/calls.sh
 
 # All the suites, the board's too, with the times of building and of testing apart.
 test-all:

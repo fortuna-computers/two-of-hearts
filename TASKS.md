@@ -27,7 +27,6 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 3.7a1 The one test build, in the emulator: the kernel's tests become actions of `pc-link`, and `make test` runs them so. Plan: `.claude/plans/test-build.md`. | 3.6a2 | ✅ | ✅ | M | Opus |
 | 3.7a2 The one test build, on the Nano. Replaces `nano.py`. Plan: `.claude/plans/test-build-nano.md`. | 3.5b, 3.7a1 | ✅ | ✅ | M | Opus |
 | 3.6b PC tool: runs kshell commands from a script, also after a crash. | 3.6a | ✅ | | | |
 | 3.3 The module `serial`, owner of the port on the Nano: log and packets go out at full speed without mixing, and what arrives goes to `pc-link` or to kshell. | 3.5b, 5.3 | ✅ | | | Opus |

@@ -14,6 +14,11 @@ const char *test_argument;
 static Thread *runner;
 static atomic_bool ended;
 
+void test_print(const char *text)
+{
+    console_write(text, strlen(text));
+}
+
 /* The thread stays: a helper of the test may still be about to wake it. Until the next reset,
  * each test leaves a few KB behind. */
 _Noreturn void test_exit(bool ok)

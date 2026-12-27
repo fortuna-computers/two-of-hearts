@@ -75,7 +75,7 @@ The [part](parts.md) `ramdisk` has these values, for kshell's `show ramdisk`:
 void ramdisk_init(void);
 ```
 
-Makes the volume, empty, and registers the part. `kernel_main` calls it once, before
+Makes the volume, empty, and registers the part. `kernel_start` calls it once, before
 `drivers_start`.
 
 ### ramdisk_volume

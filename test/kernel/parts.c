@@ -60,22 +60,31 @@ static void test_module(void)
     CHECK(has_status(&second, PART_WORKING, OK) && has_counts(&second, 0, OK));
 }
 
+/* As part_next, but without the part that only the test build has at this moment. */
+static Part *next_part(Part *part)
+{
+    do
+        part = part_next(part);
+    while (part && strcmp(part->name, "pc-link") == 0);
+    return part;
+}
+
 static void test_list(void)
 {
     Part *const expected[] = { &first, &second, &good.part, &bad.part };
     Part *part = NULL;
 
     for (size_t i = 0; i < sizeof expected / sizeof expected[0]; i++) {
-        CHECK((part = part_next(part)) == expected[i]);
+        CHECK((part = next_part(part)) == expected[i]);
         CHECK(part_find(expected[i]->name) == expected[i]);
     }
-    CHECK(part_next(part) == NULL);
+    CHECK(next_part(part) == NULL);
     CHECK(part_find("goo") == NULL && part_find("") == NULL);
 }
 
 void kernel_main(void)
 {
-    CHECK(part_next(NULL) == NULL && part_find("first") == NULL);
+    CHECK(next_part(NULL) == NULL && part_find("first") == NULL);
     test_module();
     drivers_start(list);
     test_list();
