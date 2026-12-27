@@ -243,7 +243,7 @@ To test early:
 kernel/              portable: resources, common device parts, processes, the drivers' interfaces (headers)
 platform/esp32p4/    drivers and platform interface for the Nano
 platform/pc/         the same for the emulated version
-platform/shared/     files used by the drivers of more than one platform
+platform/shared/     files used by the drivers of more than one platform or connection
 ```
 
 #### Screen

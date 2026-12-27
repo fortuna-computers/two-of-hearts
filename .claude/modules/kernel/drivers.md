@@ -103,6 +103,10 @@ What all drivers share, and the interface of each device type. What it does: `do
   - A lost time starts at 2000-01-01, as in the emulator.
   - An unreadable NVRAM is never erased by itself: the log says why, and `do nvram erase` empties it. The driver then runs without a device instead of failing, because a failed driver runs no action but `restart`.
   - The emulator's NVRAM stays at 16 KB. Why: less than the Nano's 64, so what fits there fits on the board.
+- **2026-12-27, Reading HID reports (5.7a).**
+  - A keyboard's reports are read without their number, a mouse's with it. Why: so did the bring-up, one over Bluetooth and the other over USB (OPEN_QUESTIONS "A Bluetooth mouse's report number").
+  - A key that a report has twice, or a modifier among the ordinary keys, is pressed only once. Why: the interface promises an event only when a key changes.
+  - `test/pc/hid.c` puts each description and report right before a page that can't be touched. Why: `make test-memory` checks only the programs' accesses, and AddressSanitizer doesn't start on the Raspberry Pi.
 - **2026-12-27, USB keyboard and mouse (5.7).** (Andre; the smaller ones are Claude's picks that he approved.)
   - The OS uses Espressif's `espressif/usb` 1.7.0 and `espressif/usb_host_hid` 1.3.0, as the test of 2.5b. Why: everything asked of them worked there, with 39 KB of internal RAM, and they stay inside three drivers, so they can be changed later. The costs: the whole port at 12 Mbit/s, two bits of the chip set by our code, and a few of their internal errors crash the kernel. Rejected: TinyUSB, which says it can keep the hub at 480 Mbit/s, but was never tried here; worth it only for fast USB sticks on the keyboard's hub.
   - IDF downloads them at the first build, with exact versions in the repository. Rejected: a copy in `third_party/`, as FatFs.
