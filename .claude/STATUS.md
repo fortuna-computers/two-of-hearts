@@ -75,7 +75,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-27: `.claude/skills/dev/queue.py` replaces `queue.sh` (6.9c; `UNATTENDED_QUEUE.md`), `TASKS.md` has the column `Needs`, and the board's lock is taken with `scripts/board-lock.sh` (6.9a). Tried on the Raspberry Pi with 3.2a and 6.5a at once: both pushed, in 13 and 16 minutes.
 
-- 2026-12-27: a keyboard and a mouse work through a USB hub on the USB-A port, also after unplugging (2.5b, `bringup/usb-host`; `design.md` "Slow devices behind a hub"), with two bits of the chip that IDF doesn't set. Before 5.7, Andre decides whether the OS uses Espressif's USB libraries too (OPEN_QUESTIONS).
+- 2026-12-27: a keyboard and a mouse work through a USB hub on the USB-A port, also after unplugging (2.5b, `bringup/usb-host`; `design.md` "Slow devices behind a hub"), with two bits of the chip that IDF doesn't set. The OS uses Espressif's USB libraries too (Andre; `modules/kernel/drivers.md`).
 
 - 2026-12-27: the PC link's packets are built, and found again among text and damage (3.2a; `doc/internals/pc-link.md`). Nothing sends them yet.
 

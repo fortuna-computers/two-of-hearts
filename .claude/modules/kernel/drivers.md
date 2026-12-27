@@ -100,3 +100,11 @@ What all drivers share, and the interface of each device type. What it does: `do
   - A lost time starts at 2000-01-01, as in the emulator.
   - An unreadable NVRAM is never erased by itself: the log says why, and `do nvram erase` empties it. The driver then runs without a device instead of failing, because a failed driver runs no action but `restart`.
   - The emulator's NVRAM stays at 16 KB. Why: less than the Nano's 64, so what fits there fits on the board.
+- **2026-12-27, USB keyboard and mouse (5.7).** (Andre; the smaller ones are Claude's picks that he approved.)
+  - The OS uses Espressif's `espressif/usb` 1.7.0 and `espressif/usb_host_hid` 1.3.0, as the test of 2.5b. Why: everything asked of them worked there, with 39 KB of internal RAM, and they stay inside three drivers, so they can be changed later. The costs: the whole port at 12 Mbit/s, two bits of the chip set by our code, and a few of their internal errors crash the kernel. Rejected: TinyUSB, which says it can keep the hub at 480 Mbit/s, but was never tried here; worth it only for fast USB sticks on the keyboard's hub.
+  - IDF downloads them at the first build, with exact versions in the repository. Rejected: a copy in `third_party/`, as FatFs.
+  - The start doesn't wait for USB devices: they appear about a second later, as if just plugged in. This is an exception to "`start` announces what is already connected". Why: finding them takes that long, and the computer may have none.
+  - Only interfaces that declare themselves a keyboard or mouse count; a device that is both appears as both. Anything else is ignored, with a line in the log.
+  - Keyboards use the boot protocol: at most six keys at once besides the modifiers. Why: it is the same on every keyboard.
+  - Failed transfers restart the driver above first, then `usb`, where every USB device goes and comes back.
+  - `usb` opens the interfaces and keeps them open while the drivers above restart. Why: the library can't open one again after closing it, until it is unplugged.
