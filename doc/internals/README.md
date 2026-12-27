@@ -3,11 +3,16 @@
 How Two of Hearts works inside, for whoever changes it.
 
 ![Diagram: programs call the kernel, and only ported software does it through the POSIX
-layer. In the kernel, process and resolver find the module that owns each path, and the modules use the drivers, which use the
-hardware](img/internals.png)
+layer. In the kernel, the resolver passes each path to the module that has it, and the modules
+use each other and the drivers, which use the hardware](img/internals.png)
 
 An arrow goes from who asks to who answers. Events, such as a key press or a card put in, go
-the other way.
+the other way. A dotted arrow is expected, but not decided.
+
+Programs reach nearly everything by a path, and the path in a module's box says which ones it
+answers for: opening `/sd/song.mp3` reaches `fs`, and `/dev/audio` reaches `audio`. The
+resolver finds the module, so it uses all of those with a path; only its arrow to `process` is
+drawn. `introspection` looks into every module and driver, also without arrows.
 
 The diagram shows the whole design. What has a dashed border isn't built yet, so its arrows may
 still change. The filled drivers are those of the [emulator](emulator.md); the
