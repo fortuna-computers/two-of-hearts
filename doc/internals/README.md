@@ -2,19 +2,21 @@
 
 How Two of Hearts works inside, for whoever changes it.
 
-![Diagram: programs call the kernel, and only ported software does it through the POSIX
-layer. In the kernel, the resolver passes each path to the module that has it, and the modules
-use each other and the drivers, which use the hardware](img/internals.png)
+![Diagram: programs call the top layer of kernel modules, which uses the middle and the lower
+layers. Each module of the lower layer uses its driver](img/internals.png)
 
-An arrow goes from who asks to who answers. Events, such as a key press or a card put in, go
-the other way. A dotted arrow is expected, but not decided.
+The kernel's modules are in three layers:
+- **Top**: what programs call. The resolver finds which module answers for a path, `process`
+  keeps what each program has open, and `introspection` is only for debugging.
+- **Middle**: the modules that use no driver.
+- **Lower**: the modules that use the drivers.
 
-Programs reach nearly everything by a path, and the path in a module's box says which ones it
-answers for: opening `/sd/song.mp3` reaches `fs`, and `/dev/audio` reaches `audio`. The
-resolver finds the module, so it uses all of those with a path; only its arrow to `process` is
-drawn. `introspection` looks into every module and driver, also without arrows.
+Programs reach nearly everything by a path: opening `/sd/song.mp3` reaches `fs`, and
+`/dev/audio` reaches `audio`. An arrow goes from who asks to who answers; events, such as a key
+press or a card put in, go the other way. Modules of the middle and lower layers also use each
+other, as `windows` uses `input`, which isn't drawn.
 
-The diagram shows the whole design. What has a dashed border isn't built yet, so its arrows may
+The diagram shows the whole design. What has a dashed border isn't built yet, and may
 still change. The filled drivers are those of the [emulator](emulator.md); the
 [Nano](nano.md) has none yet. Of the userland, only small test programs exist, in the emulator.
 
