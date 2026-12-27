@@ -58,3 +58,11 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - A file that would grow by more than the whole card is refused at once. Why: finding out by writing zeros would fill the card first.
   - Renaming a path to itself does nothing. Why: with a short name, FatFs would throw the long one away.
   - The FAT code doesn't check whether a file is open. Why: fs has to know it anyway, to share it (7.1d).
+- **2026-12-26, How the module works (7.1c).** (Claude, while developing.) Threads and locks: `doc/internals/fs.md`.
+  - `volume.h` also has `volume_minutes_east`, beside `volume_now`. Why: whoever implements a volume needs the time zone for its dates.
+  - Events wait in a queue that any thread may empty, and nobody waits for them. Why: a module may call fs from inside an event, and the others must still hear all in order.
+  - In a swap, the old card's `unmounted_event` is told before the new one is mounted. Why: both have the same `Volume`.
+  - `fs_mount` on what is mounted is `OK`: the caller has what it wanted.
+  - The log says "mounted" once the free space is known. Why: only then the FAT code tells the format; asking earlier needs a new call in `fat.h`.
+  - A card that can't be mounted makes the part `fs` failed. Why: it is the only way for `check` to show something that isn't a number.
+  - The driver's `check` runs with the volume's lock. Why: a disk gets one call at a time.
