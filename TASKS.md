@@ -18,7 +18,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | 2.8a Ethernet alone: a link and data at 100 Mbit/s over a cable to the Raspberry Pi, unplugging, and BOOT after it stops. Plan: `.claude/plans/eth.md`. | Andre | ✅ | ✅ | M | Opus |
 | 2.8b Ethernet together with the 960x540 video. Plan: `.claude/plans/eth-video.md`. | 2.8a, Andre | ✅ | ✅ | M | Opus |
 | 2.9b The time survives power-off: with an ML2032 on the battery connector, or a DS3231 module on the Qwiic connector. | Andre | ✅ | | | |
-| 2.10 The I2C connection to the monitor over the VGA connector (DDC, through the level shifter): read its EDID. Andre wires it, and is there at the end. Plan: `.claude/plans/ddc.md`. | Andre | ✅ | ✅ | S | Opus |
 | 2.11 The check for a card in the microSD slot: how long it takes with a card and with the slot empty, and with the 960x540 video (`design.md` "Disk"). Andre takes the card out. | Andre | ✅ | ✅ | | |
 
 ### 3. PC link and test tools

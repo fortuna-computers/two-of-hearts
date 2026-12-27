@@ -81,6 +81,8 @@ The usual 4-channel board; the order of its pins varies, so go by the printed na
 
 LV and HV must not be swapped: the P4's pins take only 3.3 V.
 
+Tried with two monitors (2.10): the module's own pull-ups are enough, with no resistors added.
+
 ### VGA connector
 
 | Pin | Signal | Goes to |

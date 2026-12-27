@@ -28,6 +28,7 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 - [x] 2.6a Sound through the ES8311 and the speaker, clean from three clocks and with no gaps, checked with the board's microphone and by Andre's ear, `bringup/sound`; the pick is 160 MHz at 48,000 samples/s (`.claude/OPEN_QUESTIONS.md`); results in `.claude/design.md` "Audio"; done 2026-12-24.
 - [x] 2.6b Sound together with the 960x540 video and the microSD card being read: no gaps, video within 77% of its time, once the I2S pins have the weakest drive strength, `bringup/sound-video`; results in `.claude/modules/kernel/video.md` "Bring-up" and `.claude/design.md` "Audio"; done 2026-12-24.
 - [x] 2.9a The P4's clock doesn't survive its reset line: held low for 5 s, the counter restarts, with the automatic battery switch or without it, so a cell probably can't keep the time on the unmodified Nano (a real power-off wasn't tried), `bringup/clock` (`reset_test.py` runs the test from the PC); results in `.claude/design.md` "Clock battery"; done 2026-12-24.
+- [x] 2.10 The monitor's EDID read over the VGA cable, through the level shifter: every reading good at 100, 50 and 20 kHz on the Dell P2422H and the A1703-T, and the codec on the same bus never disturbed with the monitor off, without power or unplugged, `bringup/ddc`; results in `.claude/design.md` "Monitor DDC"; done 2026-12-27.
 
 ### 3. PC link and test tools
 
