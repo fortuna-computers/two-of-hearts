@@ -31,6 +31,11 @@ file (a leaf of the tree).
 - `doc/README.md`, the landing page, also lists **every page** as one nested list (the
   folder READMEs' lists, in their order). A new page goes in its folder's README and in
   that tree, in the same commit.
+- The indexes keep the two kinds of page apart (Andre, 2026-12-27): descriptions in words,
+  and the reference of headers. In internals they are the groups "How it works" and
+  "Headers", in the folder's README and in `doc/README.md`. A header is listed by its name
+  (`fs.h`). A page with both kinds is listed as a description, and each of its headers
+  under "Headers", with a link to the section.
 - File names are short, lowercase, with `-` between words, and **unique across `doc/`**
   (`README.md` excepted), so search by name (9.12) finds one page. Where names would
   clash, prefix them: `ace-fs.md` (the program header `ace/fs.h`), `kernel-fs.md` (the
