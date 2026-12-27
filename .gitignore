@@ -66,5 +66,8 @@ sdkconfig.old
 .claude/QUEUE_REPORT.md
 .claude/NEXT.txt
 .claude/queue-logs/
+.claude/queue-max
+.claude/queue-running
+.claude/queue-tried.json
 .claude/slack-webhook
 bringup/wifi/network.txt

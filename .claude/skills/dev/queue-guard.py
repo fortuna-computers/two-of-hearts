@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse hook for unattended queue sessions (queue.sh sets it up).
+"""PreToolUse hook for unattended queue sessions (queue.py sets it up).
 
 Refuses every way a session could end its turn while work is still running:
 a background Bash command or agent, Monitor and ScheduleWakeup. The driver takes

@@ -24,8 +24,8 @@ Follow the skill and never act outside the track.
 Hand-off between tracks: DESIGN settles how a part should be and adds tasks -> PLAN writes `.claude/plans/<topic>.md` -> DEVELOP implements it and
 hands the tree to TEST (I start it; the board is shared through `TEST.lock`) -> TEST reports in `.claude/FAILURE.md`.
 
-Unattended DEVELOP (overnight queue, fresh context per item, skips what needs me, waits out the usage
-limit): see `.claude/UNATTENDED_QUEUE.md`.
+Unattended DEVELOP (a queue that starts every task that is ready, up to three at once, each in a worktree
+and a fresh context; it skips what needs me and waits out the usage limit): see `.claude/UNATTENDED_QUEUE.md`.
 
 ## Git (all sessions)
 - **Always pull first.** The first command of every session and every task is
@@ -39,7 +39,8 @@ limit): see `.claude/UNATTENDED_QUEUE.md`.
 - DESIGN, PLAN and DOCUMENTATION sessions commit only their own files (`git add .claude TASKS.md doc`),
   never `git add -A`, and never commit code while `.claude/DEV.lock` exists: the tree may hold
   a running development's untested code (24b4dc8 swept one into a Docs commit on 2026-12-13).
-- Before pushing, `git pull --rebase --autostash` If it conflicts, stop and tell me.
+- Before pushing, `git pull --rebase --autostash` If it conflicts, stop and tell me
+  (unattended sessions resolve it: `/dev`, "Unattended").
 - Never commit broken code: tests must pass first. A doc-only commit needs no test run.
 - Code, comments, docs and commit messages are in English, even when we talk in Portuguese.
 
@@ -47,8 +48,9 @@ limit): see `.claude/UNATTENDED_QUEUE.md`.
 - **Documents** (specs, design notes, roadmap, status, decisions, open questions, plans) may be
   changed by any number of sessions in parallel, but only by DESIGN, PLAN and DOCUMENTATION sessions,
   plus the narrow exceptions in the other tracks' skills.
-- **Development** (changing code, programs, tests or build files) is never parallel: it is
-  guarded by `.claude/DEV.lock`. **The board** is guarded by `.claude/TEST.lock`,
+- **Development** (changing code, programs, tests or build files) with me there is one at a time, in the
+  main folder, guarded by `.claude/DEV.lock`. The queue's unattended sessions run beside it, each in
+  its own git worktree, never in the main folder; `.claude/queue-running` lists their tasks. **The board** is guarded by `.claude/TEST.lock`,
   one for all the worktrees, taken and released only with `scripts/board-lock.sh`. The `/dev` and
   `/test` skills say how to take and release them.
 - A lock someone else holds, even one left by a session that ended, is removed only with my OK.
