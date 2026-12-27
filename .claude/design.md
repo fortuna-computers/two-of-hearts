@@ -557,30 +557,13 @@ It finds what a path points to and passes the call to the module that owns it (D
 - **The small choices**: DECISIONS "The resolver's small choices". They cover relative links, loops, `..`, length, capitals, cards, and `show resolver` in kshell.
 - **Removing what is open**: the name goes at once, the contents with the last user (DECISIONS "Removing something that is open"). The volumes do it for files, and `view` for what it keeps in memory.
 - **Moves between two modules** belong to `copy`: a move works on two open folders, not on paths.
-
-For the design of `view` (7.5):
-- The calls in the struct that modules register. Any module must be able to answer "this is a link, and it leads to this path", as `process` for `/proc/player/1`; the resolver then follows it.
-
+- **A link**: any module can answer "this is a link to that path", as `process` for `/proc/player/1`, and the resolver follows it.
 
 What programs create to communicate, in `/share` and in their `/proc` folders, belongs to the module `ipc` (DECISIONS "The module `ipc` owns what programs create to communicate"; "Communication between programs (IPC)" below).
 
 ### The module `view`
 
-Streams, blocks and databases, and the JSON and TOML text of databases (DECISIONS "One module for streams, blocks and databases"). Task 7.5. Being designed (since 2026-12-27).
-
-- **A file open as a database and as text at once**: the text is the database as it is now, with what wasn't flushed yet (DECISIONS "Text of an open database shows it as it is now"). If the text saved isn't valid, the save fails with the line, and nothing changes (DECISIONS "Invalid text saved over an open database is refused").
-- **A file being written as text can't be opened as a database**: an error, "being written"; if it is only being read, it opens (DECISIONS "A file being written as text can't be opened as a database").
-- **Values inside values**: a key is a path with slashes, `db_get(db, "players/1/name")`, in every database, folders too (`song.mp3/size`) (DECISIONS "A key is a path with slashes").
-- **Types**: one call per type to read and one to change, such as `db_get_int(db, "score", &score)`; another type there is an error, and a call tells the type of a value (DECISIONS "One call per type of value"). The list of calls is still to be made.
-- **Waiting for a change**: on the whole database or on one key with all that is inside it; the program hears only that something changed, and reads again (DECISIONS "Waiting for a change in a database").
-- **TOML or JSON**: a file whose name ends in `.json` is JSON, any other is TOML, on the card and for every program that opens it as text (DECISIONS "The name of a file says if it is TOML or JSON"). A database that isn't a file, such as `/proc/12/info`, is TOML too (DECISIONS "A database that isn't a file is TOML when opened as text"). All of TOML is accepted; its dates are read as text (DECISIONS "All of TOML, with dates read as text"). `null` exists only in JSON files; storing one anywhere else is an error (DECISIONS "`null` exists only in JSON files").
-- **Comments**: under a key `"#"` in the same part as what they explain, `window/#/width`; ordinary `#` lines in a TOML file (DECISIONS "A comment is inside the part of what it explains").
-- **A program that crashes**: its changes that weren't flushed don't go to the card (DECISIONS "A crash doesn't save a database").
-- **Several readers of a stream**: each message to one of them (the default), or all messages to everyone, as chosen by whoever creates it (DECISIONS "Two kinds of stream: one reader each, or everyone").
-- **The end of a stream**: it stays open without writers, unless it was created as a pipe, which ends with its last writer (DECISIONS "A stream ends with its writers only if it was created so").
-- **Databases of the modules**, such as `/proc/12/info`: kept in `view`; the module fills them in, and can give a function to refresh them before a read and one to refuse or carry out a change (DECISIONS "A module's databases are in `view`, with two functions from the module").
-
-Open: where a new reader of an "everyone" stream starts; whether `block_open_as` is still needed, to see a database in the other format; whether a program stopped from outside counts as a crash; how `~` in a file name is written in a key (JSON Pointer writes it `~0`); the details of databases, TOML and comments, streams, blocks; the struct that modules register.
+Streams, blocks and databases, and the TOML and JSON text of databases. Task 7.5; its design is in `modules/kernel/view.md`.
 
 ### File systems
 
@@ -645,7 +628,6 @@ A program's folder (DECISIONS), as sketched so far:
 If it registers a name/id such as `player/1`, `/proc/player/1` is a link to `/proc/12` for as long as it runs (DECISIONS).
 
 Open:
-- The maximum size of a stream's queue, and who sets it.
 - Links (a name that leads to a resource elsewhere) exist in the kernel's folders and on the card; there, FAT's "hidden" mark is a link and "system" an executable (DECISIONS). Some computers leave hidden files of their own on a card (macOS does): a hidden file whose content isn't a path has to be treated as an ordinary file.
 
 ### PC link
@@ -688,7 +670,7 @@ A resource's types (stream, block, database) are ways to see the same data (DECI
 
 ```
 stream     stream_open  stream_close  stream_read  stream_write
-block      block_open   block_open_as  block_close   block_read(pos)  block_write(pos)  block_size  block_resize  block_map
+block      block_open   block_close   block_read(pos)  block_write(pos)  block_size  block_resize  block_map
 database   db_open      db_close      db_get  db_set  db_update  db_list  db_remove  db_create  db_rename  db_move  db_copy
 any        res_info(path)             res_wait (handles of any type)  res_lock  res_unlock  res_flush
 ```
@@ -705,8 +687,8 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
   - An open file has a position, kept by the kernel and shared by every program it was handed to (DECISIONS). A file opened again starts at the beginning. To define: the calls that read, write and move at that position, as `block_read` and `block_write` take one of their own.
   - `db_open` on a file that isn't valid TOML or JSON, whichever its name says, fails and says at which line.
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
-  - On the FAT card a database is its TOML or JSON file, written whole on close or on `res_flush` (DECISIONS). A flush also writes the changes other programs made to the same database; those of a program that crashes aren't saved by the crash (DECISIONS "A crash doesn't save a database"). It is written as a new file first and then swapped in, so that a power cut never leaves half a file (Claude's proposal; FAT can't swap in one step, so opening a database has to recover from a cut between the two).
-  - Comments are data, under the key `"#"` (DECISIONS). To define: a TOML comment that isn't above any key, such as at the end of the file or inside a list, and one at the end of a line.
+  - On the FAT card a database is its TOML or JSON file, written whole on close or on `res_flush` (DECISIONS). A flush also writes the changes other programs made to the same database; those of a program that crashes aren't saved by the crash (DECISIONS "A crash doesn't save a database"). How it is saved: `modules/kernel/view.md`.
+  - Comments are data, under the key `"#"` (DECISIONS). Those in other places: `modules/kernel/view.md`.
 
 ## Modules
 
@@ -721,4 +703,5 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 | [Programs](modules/kernel/programs.md) | The list of running programs and the numbered kernel calls; later part of `process`. |
 | [ramdisk](modules/kernel/ramdisk.md) | The files of `/tmp`, in memory. |
 | [rom](modules/kernel/rom.md) | The read-only files of `/rom`, in an image in the flash. |
+| [view](modules/kernel/view.md) | Streams, blocks and databases, in files or in memory; TOML and JSON. |
 | [Video](modules/kernel/video.md) | VGA output: pins, resistor DACs, palette, modes. |

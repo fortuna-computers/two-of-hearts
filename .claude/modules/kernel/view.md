@@ -1,0 +1,56 @@
+# view
+
+Streams, blocks and databases: the three ways to read and change what is there, in a file or in memory, and the TOML and JSON text of databases. Between `resolver` and the other modules (DECISIONS "One module for streams, blocks and databases"). Task 7.5. Being designed (since 2026-12-27), not built.
+
+The choices without a reference are in "The small choices", below.
+
+## Databases
+
+- **A file open as a database and as text at once**: the text is the database as it is now, with what wasn't flushed yet (DECISIONS "Text of an open database shows it as it is now"). If the text saved isn't valid, the save fails with the line, and nothing changes (DECISIONS "Invalid text saved over an open database is refused").
+- **A file being written as text can't be opened as a database**: an error, "being written"; if it is only being read, it opens (DECISIONS "A file being written as text can't be opened as a database").
+- **Values inside values**: a key is a path with slashes, `db_get(db, "players/1/name")`, in every database, folders too (`song.mp3/size`) (DECISIONS "A key is a path with slashes").
+- **Types**: one call per type to read and one to change, such as `db_get_int(db, "score", &score)`; another type there is an error, and a call tells the type of a value (DECISIONS "One call per type of value"). The list of calls is still to be made.
+- **Waiting for a change**: on the whole database or on one key with all that is inside it; the program hears only that something changed, and reads again (DECISIONS "Waiting for a change in a database").
+- **TOML or JSON**: a file whose name ends in `.json` is JSON, any other is TOML, on the card and for every program that opens it as text (DECISIONS "The name of a file says if it is TOML or JSON"). A database that isn't a file, such as `/proc/12/info`, is TOML too (DECISIONS "A database that isn't a file is TOML when opened as text"). All of TOML is accepted; its dates are read as text (DECISIONS "All of TOML, with dates read as text"). `null` exists only in JSON files; storing one anywhere else is an error (DECISIONS "`null` exists only in JSON files").
+- **Comments**: under a key `"#"` in the same part as what they explain, `window/#/width`; ordinary `#` lines in a TOML file (DECISIONS "A comment is inside the part of what it explains").
+- **A program that crashes**: its changes that weren't flushed don't go to the card (DECISIONS "A crash doesn't save a database").
+- **Saving**: the new text goes to a file beside the old one, then takes its place. After a power cut there is the old version or the new one, never half; opening the database puts right a cut between the two steps. A database that nobody changed isn't written.
+- **Layout**: a save keeps the order of the keys and the comments, not blank lines and spacing. New keys go at the end of their part.
+- **Comments in odd places** (TOML): one at the end of a line moves above it, one inside a list joins the list's comment, one at the end of the file stays there.
+- **Refused files**, with the line: a key that appears twice, a whole number too big for 64 bits.
+- **Limits**: 1 MB of text, 32 levels deep; opening fails if it would leave less than 2 MB of memory free, as in `ramdisk`.
+- **Special keys**: `players/-` adds at the end of a list. `~` in a key is written `~0`, as in JSON Pointer.
+- **A program stopped by force** counts as a crash: nothing is saved. One asked to stop can save first.
+
+## Streams
+
+- **Several readers of a stream**: each message to one of them (the default), or all messages to everyone, as chosen by whoever creates it (DECISIONS "Two kinds of stream: one reader each, or everyone").
+- **The end of a stream**: it stays open without writers, unless it was created as a pipe, which ends with its last writer (DECISIONS "A stream ends with its writers only if it was created so").
+- **The queue**: 4 KB, unless the creator asks for another size, up to 1 MB.
+- **Nobody reading**: writing to a pipe whose readers are gone is an error. In other streams of the "one reader each" kind, messages wait for a reader.
+- **A new reader of an "everyone" stream** gets only new messages, unless the creator chose to start with those still kept, as `/dev/log` does.
+
+## Blocks
+
+- **Size**: a block in memory can grow or shrink, but not while a program has it mapped.
+- **A mapped file**: programs that read or write it with calls see the same data as those that mapped it.
+
+## What modules give
+
+- **Files**: a `Volume`; common code here turns it into resources (DECISIONS "All modules register the same kind of struct").
+- **Events**: the module puts them in a stream kept here.
+- **Databases of the modules**, such as `/proc/12/info`: kept in `view`; the module fills them in, and can give a function to refresh them before a read and one to refuse or carry out a change (DECISIONS "A module's databases are in `view`, with two functions from the module").
+- **Changes**: the module tells `view` when its values change, and `view` wakes those waiting.
+- **Links**: any module can answer "this is a link to that path", and the resolver follows it.
+
+## Decisions
+
+Those about what programs see are in DECISIONS, marked (7.5).
+
+- **2026-12-27, The small choices (7.5).** (Claude's picks, Andre agreed.) Everything above without a reference. `block_open_as` goes away: the name of a file decides its format. This file is `view`'s own.
+
+## Open design questions
+
+- The calls, exactly: those of programs, and the struct that modules register.
+- What happens to an open database when its file is renamed or moved: a save swaps files by name, and the format follows the name.
+- When a save swaps the files, the new one needs the marks (executable, read-only) of the old one.
