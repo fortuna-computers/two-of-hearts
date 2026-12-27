@@ -88,6 +88,16 @@ class Computer:
         """Types in kshell. "\\x1c", Ctrl-\\, opens it."""
         self.link.type(keys)
 
+    def kshell(self, command, seconds=REQUEST_S):
+        """Runs a command of kshell, such as "show fs", and returns its answer. Opens kshell if
+        needed, and leaves it open: the programs are paused until close_kshell. Works also after a
+        crash."""
+        return self.link.kshell(command, seconds)
+
+    def close_kshell(self):
+        """Closes kshell if it was `kshell` that opened it, unless the kernel has crashed."""
+        self.link.close_kshell()
+
     # ---- The parts ----
 
     def _ask(self, operation, answer_type, seconds=REQUEST_S, **request):

@@ -8,6 +8,7 @@ need an emulator or a line."""
 import ctypes
 import os
 import pathlib
+import re
 import signal
 import socket
 import subprocess
@@ -277,6 +278,63 @@ def test_crash(folder):
     check(computer.process.returncode == -signal.SIGABRT, computer.process.returncode)
 
 
+# ---- Commands of kshell ----
+
+def test_kshell_script(folder):
+    with start(folder) as computer:
+        names = [part.name for part in computer.parts()]
+        while len(computer.log) < 120:
+            computer.run("sound", "restart", seconds=SOON_S)
+        for wrong in ("x" * 256, "show\nshow", "\x1c"):
+            catch(ValueError, computer.kshell, wrong)
+        check(not computer.link.paused, "nothing was sent for those")
+
+        # Opened by the call.
+        before = len(computer.log)
+        answer = computer.kshell("show", SOON_S)
+        check(sorted(line.split()[0] for line in answer.splitlines()) == sorted(names), answer)
+        log = computer.kshell("log", SOON_S)
+        lines = log.splitlines()
+        check(len(lines) >= 100 and lines == computer.log[:before][-len(lines):], log)
+        check(computer.kshell("nonsense", SOON_S) ==
+              "nonsense: no such command; help lists them\n", "an unknown one")
+        check(computer.link.paused, "it stays open")
+        computer.close_kshell()
+        check(computer.part("sound").name == "sound", "a request after closing")
+        computer.close_kshell()  # again does nothing
+
+        # Opened by somebody else.
+        before = len(computer.log)
+        computer.type("\x1c")
+        computer.wait_log("kshell> ", seconds=SOON_S, after=before)
+        check(computer.kshell("show", SOON_S).count("\n") == len(names), "the parts")
+        computer.close_kshell()
+        before = len(computer.log)
+        computer.type("show\r")
+        shown = computer.kshell("show", SOON_S).splitlines()
+        plain = [re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", line) for line in computer.log[before:]]
+        check(all(plain.count(line) == 2 for line in shown), f"{shown} in {plain}")
+        check(computer.kshell("exit", SOON_S) == "", "exit")
+        check(computer.part("sound").name == "sound", "a request after exit")
+
+        check(computer.kshell("restart", SOON_S) == "", "restart")
+        catch(LinkEnded, computer.part, "sound")
+        with Emulator.join(folder, seconds=SOON_S) as again:
+            check(again.part("sound").restarts == 0, "it restarted")
+
+
+def test_kshell_after_crash(folder):
+    with start_crasher(folder) as computer:
+        catch(Crashed, computer.run, "fake", "crash", seconds=SOON_S)
+        for _ in range(2):
+            check("fake " in computer.kshell("show", SOON_S), "show")
+            check("kernel: CRASH: reason 42\n" in computer.kshell("log", SOON_S), "log")
+        computer.close_kshell()
+        check("fake " in computer.kshell("show", SOON_S), "it stays open")
+        catch(Crashed, computer.part, "fake")
+    check(computer.process.returncode == -signal.SIGABRT, computer.process.returncode)
+
+
 # ---- The test build ----
 
 def start_test_build(folder):
@@ -498,6 +556,9 @@ def test_crash_on_a_cable():
     time.sleep(1.5)  # longer than from one sign of life to the next
     link.type("x")
     link.close()
+    limit = time.monotonic() + SOON_S
+    while board.received == before and time.monotonic() < limit:  # it stops without reading the rest
+        time.sleep(0.01)
     board.end()
     check(board.received == before + 1, f"{board.received - before} bytes after the crash")
 
@@ -519,6 +580,111 @@ def test_crashed_before():
         pass
     link.close()
     there.close()
+
+
+class CableKshell(threading.Thread):
+    """Kshell on a cable: gives each command to answer(command), which returns the bytes to write.
+    A key of Ctrl-\\ is the command "\\x1c"."""
+
+    def __init__(self, end, answer):
+        super().__init__(daemon=True)
+        self._socket, self._answer = end, answer
+        self.commands = []
+        self.start()
+
+    def run(self):
+        keys = b""
+        while more := self._socket.recv(4096):
+            keys += more
+            while found := re.match(rb"\x1c|\x01([^\r]*)\r", keys):
+                keys = keys[found.end():]
+                command = "\x1c" if found[1] is None else found[1].decode()
+                self.commands.append(command)
+                self._socket.sendall(self._answer(command))
+
+
+def make_answer(command, text=""):
+    return f"\r\n\x02{command}\n{text}\x03\n".encode()
+
+
+def make_kshell(answer, **options):
+    here, there = socket.socketpair()
+    return Link(Line(here), **options), CableKshell(there, answer)
+
+
+def test_kshell_of_a_crashed_board():
+    """It had crashed before. The first key opens kshell, and is lost."""
+    title = b"\x1b[1m\nTwo of Hearts 1, 0:00:01 since the start\n\x1b[31mThe kernel crashed: 7\n"
+    log = "1.0 kernel: Two of Hearts 1\n2.0 kernel: CRASH: reason 7\n"
+    link, kshell = make_kshell(
+        lambda command: title if len(kshell.commands) == 1 else b"" if command == "\x1c" else
+        make_answer(command, log if command else ""), crashed_before="it has crashed")
+    for _ in range(2):
+        check(link.kshell("log", SOON_S) == log, "the log")
+    time.sleep(1)  # longer than a crash report takes to be complete
+    check(link.kshell("log", SOON_S) == log, "the marks in the log don't count")
+    link.close_kshell()
+    check("exit" not in kshell.commands, kshell.commands)
+    link.close()
+
+
+def test_kshell_late_answers():
+    """All the keys of the opening are answered at once, and then what a stuck command left."""
+    opened = []
+
+    def answer(command):
+        if command == "\x1c":
+            return b""
+        if not opened:
+            if kshell.commands.count("") < 4:
+                return b""
+            opened.append(True)
+            return b"The programs are paused until exit.\n" + 4 * make_answer("")
+        return b"" if command == "stuck" else make_answer(command, command + "!\n" if command else "")
+
+    link, kshell = make_kshell(answer)
+    check(link.kshell("one", SOON_S) == "one!\n", "not the late ones")
+    check("'stuck'" in str(catch(TimeLimit, link.kshell, "stuck", 0.2)), "no answer")
+    check(link.kshell("two", SOON_S) == "two!\n", "the next one")
+    check(kshell.commands[-3:] == ["stuck", "", "two"], kshell.commands)
+    link.close_kshell()
+    check(kshell.commands[-1] == "exit", kshell.commands)
+    link.close()
+
+
+def test_kshell_never_answers():
+    link, kshell = make_kshell(lambda command: b"")
+    begin = time.monotonic()
+    check("didn't open" in str(catch(TimeLimit, link.kshell, "check", 1)), "no answer")
+    check(1 <= time.monotonic() - begin < 5 or os.environ.get("SANITIZE"), "its time")
+    check("check" not in kshell.commands, "a c would crash the kernel")
+    link.close()
+
+
+def test_kshell_ends():
+    """The kernel crashes during a command, and then restarts from kshell, on a cable."""
+    def answer(command):
+        if command == "crash":
+            return b"\r\x1b[Kkshell> \x1b[0m\x1b[9G1.0 kernel: CRASH: reason 7\nthread x\n"
+        if command.strip() == "restart":
+            return b"rst:0x1\n0.0 kernel: Two of Hearts 1\n"
+        return make_answer(command)
+
+    link, kshell = make_kshell(answer)
+    check(link.kshell("show", SOON_S) == "", "it was open")
+    error = catch(Crashed, link.kshell, "crash", SOON_S)
+    check(error.report == "1.0 kernel: CRASH: reason 7\nthread x", error.report)
+    check(link.kshell("show", SOON_S) == "", "after the crash")
+    check(link.kshell(" restart ", SOON_S) == "", "restart")
+    check("restarted" in str(catch(LinkEnded, link.kshell, "show", SOON_S)), "over")
+    link.close_kshell()
+    check(kshell.commands[-1] == " restart ", kshell.commands)
+    link.close()
+
+    link, kshell = make_kshell(answer)
+    check(link.kshell("restart", SOON_S) == "", "without a crash")
+    check("restarted" in str(catch(LinkEnded, ask, link)), "over")
+    link.close()
 
 
 def test_nobody_and_other_version():
@@ -585,6 +751,11 @@ def test_nano(port):
         test_many_threads(board)
         test_idle(board)
         test_kshell(board)
+        names = [part.name for part in board.parts()]
+        shown = [line.split()[0] for line in board.kshell("show").splitlines()]
+        check(sorted(shown) == sorted(names), shown)
+        check("kernel: started\n" in board.kshell("log"), "the log")
+        board.close_kshell()
         check(f"process {os.getpid()}: " in str(catch(InUse, Nano.join, port)), "ours")
         for name in ("damaged", "resent", "missed"):
             check(board.value(f"pc-link.{name}").text == "0", f"{name} on the board")
@@ -599,9 +770,11 @@ def test_nano(port):
 
 
 WITH_FOLDER = [test_one_emulator, test_in_use, test_killed, test_restart, test_bad_start, test_crash,
+               test_kshell_script, test_kshell_after_crash,
                test_whole_os, test_tests, test_tool]
 WITHOUT = [test_structs, test_restart_while_paused, test_time_limit, test_crash_on_a_cable,
-           test_crashed_before,
+           test_crashed_before, test_kshell_of_a_crashed_board, test_kshell_late_answers,
+           test_kshell_never_answers, test_kshell_ends,
            test_nobody_and_other_version]
 
 

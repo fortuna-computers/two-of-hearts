@@ -14,7 +14,7 @@ import tempfile
 import time
 
 try:
-    from pc_link import Crashed, Emulator, InUse, LinkEnded, LinkError, Nano, Refused
+    from pc_link import Crashed, Emulator, InUse, LinkEnded, LinkError, Nano, Refused, TimeLimit
     from pc_link.computer import DEFAULT_FOLDER, DEFAULT_PORT
     from pc_link.library import NUMBERS, ROOT
 except ImportError as error:  # it says what to do, such as to run make
@@ -305,6 +305,35 @@ def run_log(options):
         pass
 
 
+# ---- kshell ----
+
+@contextlib.contextmanager
+def closing_kshell(computer):
+    """Also after an error, whose reason stays the one to show, or Ctrl-C."""
+    try:
+        yield
+    except BaseException:
+        with contextlib.suppress(LinkError):
+            computer.close_kshell()
+        raise
+    computer.close_kshell()
+
+
+def run_kshell(options):
+    for command in options.commands[:-1]:
+        if command.split() in (["exit"], ["restart"]):
+            raise Failure(f"{command.strip()} must be the last command")
+    with join(options) as computer, closing_kshell(computer):
+        for command in options.commands:
+            if len(options.commands) > 1:
+                print(f"kshell> {command}")
+            try:
+                print(computer.kshell(command), end="", flush=True)
+            except TimeLimit as error:
+                where = "make nano-kshell" if options.nano else "the emulator's terminal"
+                raise Failure(f"{error}; it may be waiting for an answer: look in {where}") from None
+
+
 # ---- test ----
 
 def read_log(computer, crashed):
@@ -405,6 +434,11 @@ def read_options():
     command.add_argument("action", metavar="ACTION", nargs="?")
     command.add_argument("texts", metavar="TEXT", nargs="*")
     command.set_defaults(run=run_do)
+
+    command = commands.add_parser("kshell", help="run commands of kshell, each one argument; the "
+                                  "programs are paused meanwhile")
+    command.add_argument("commands", metavar="COMMAND", nargs="+")
+    command.set_defaults(run=run_kshell)
 
     command = commands.add_parser("restart", help="restart the computer, and wait for it")
     command.set_defaults(run=run_restart)

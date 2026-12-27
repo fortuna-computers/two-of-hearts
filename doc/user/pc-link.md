@@ -12,6 +12,7 @@ scripts/pc-link.py set sound.volume 40   # changes a value
 scripts/pc-link.py do sound              # the actions of one
 scripts/pc-link.py do sound restart      # runs an action
 scripts/pc-link.py log                   # the log, until Ctrl-C
+scripts/pc-link.py kshell "show fs"      # runs a command of kshell
 scripts/pc-link.py restart               # restarts the computer
 scripts/pc-link.py test lock             # runs a test of the kernel, in a new emulator
 ```
@@ -46,8 +47,7 @@ scripts/pc-link.py --nano reset     # pulls the reset line, and waits until the 
 - Don't use the port with `make nano-kshell` or `make nano-log` at the same time: each would get a part
   of what the board writes.
 - `log` goes on by itself when the board restarts, and shows all from the first line.
-- If the board had crashed before the command, it says so. `make nano-kshell` then shows why, with
-  kshell's command `log`.
+- If the board had crashed before the command, it says so. `kshell log` then shows why.
 - The names of the functions in a crash need the program that is on the board in `build/nano`.
 
 ## show, set and do
@@ -87,6 +87,39 @@ What is shown in kshell comes too, without its colors.
 
 After a crash it shows the report and leaves the emulator, so that one without a terminal can end. One
 with a terminal stays in kshell there, and the log connects to it again.
+
+## kshell
+
+It runs commands of [kshell](kshell.md#commands) and shows their answers, whole and without colors.
+Each argument is one command:
+
+```
+$ scripts/pc-link.py kshell "help log" heap
+kshell> help log
+usage: log
+shows the kernel's log
+kshell> heap
+total                 33554432 bytes    32.0 MB
+free                  32494636 bytes    30.9 MB
+largest free piece    32494636 bytes    30.9 MB
+```
+
+With only one command, there is no line with its name.
+
+- **The programs are paused meanwhile.** At the end, also after an error or Ctrl-C, kshell closes and
+  they go on. If kshell was already open, it stays open.
+- `exit` and `restart` can only be the last command. `restart` doesn't wait until the computer
+  answers again.
+- If kshell answers with an error, the status is still 0: the command ran.
+- A command has 30 s. After that it may be kshell that waits for an answer, about
+  [something stuck](kshell.md#when-something-is-stuck): look in `make nano-kshell`, or in the
+  emulator's terminal.
+- After `kill -9`, or if something stuck keeps kshell from closing, it stays open and the programs
+  paused. `kshell exit` closes it.
+
+It also works after the kernel has crashed, and then leaves kshell open. That is for the Nano, and an
+emulator with a terminal. One without a terminal ends after a crash as soon as nobody is connected, so
+only the [script](../internals/pc-tool.md#kshell) that was connected can look.
 
 ## Crashes
 

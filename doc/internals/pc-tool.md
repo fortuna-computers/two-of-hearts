@@ -79,7 +79,7 @@ The board stays as it is after a crash, and there only kshell reads the cable, w
 the crash the link sends no more packets, only what `type` sends. If the board had crashed before
 `join`, the first request opens kshell there, and ends with `Crashed`, whose report is then only
 `the board has crashed; make nano-kshell shows why`. If kshell was already open, it ends with
-`LinkEnded` after 5 s.
+`LinkEnded` after 5 s. [`kshell`](#kshell) makes no request, and works there.
 
 ## The log
 
@@ -116,6 +116,27 @@ Every request has a limit of 30 s; `change` and `run` take another with `seconds
 action may still be going on in the computer, and its answer is ignored.
 
 ## Kshell
+
+```python
+print(computer.kshell("show fs"))
+computer.close_kshell()
+```
+
+- **`computer.kshell(command, seconds=30)`** runs a command of [kshell](../user/kshell.md) and returns
+  its answer: whole lines, without colors. It opens kshell if needed, which may take up to 10 s more,
+  and leaves it open, so the programs stay paused. A command has at most 255 bytes and no control
+  characters, or it is a `ValueError`. Without an answer in time it raises `TimeLimit`.
+- **`computer.close_kshell()`** closes it, only if it was `kshell` that opened it. After a crash it
+  does nothing.
+- After `kshell("exit")` the next command opens it again. `kshell("restart")` returns an empty text
+  when the computer restarts. The object is then over, as with every restart.
+- Both work after a crash, when all else raises `Crashed`: `kshell("log")`. If the kernel crashes
+  during the command, it raises `Crashed`, and the next one works. A board that had crashed
+  before `join` works too.
+
+How the two sides talk is in [kernel-kshell.md](kernel-kshell.md#commands-from-a-script).
+
+To act as a person instead:
 
 `computer.type("\x1c")` opens [kshell](../user/kshell.md), and then `type("show fs\r")` types in
 it. What it shows comes in the log; `wait_log("kshell> ")` finds its prompt.

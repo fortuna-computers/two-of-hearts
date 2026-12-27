@@ -2,11 +2,13 @@
 import collections
 import ctypes
 import os
+import re
 import secrets
 import select
 import threading
 import time
 import traceback
+import unicodedata
 
 from .library import NUMBERS, TextFunction, library
 from .structs import AnswerStart, Connection, IntrospectionText, RequestStart
@@ -18,6 +20,15 @@ LOG_FILE_MS = 50  # how often a log in a file is looked at
 CRASH_MARK = "kernel: CRASH: "
 START_MARK = "kernel: Two of Hearts "
 KSHELL_CRASHED_MARK = b"The kernel crashed: "  # in its title
+KSHELL_OPENED_MARK = "The programs are paused"  # in its title, when the kernel hasn't crashed
+
+# A command from a script: doc/internals/kernel-kshell.md
+KSHELL_OPEN_KEY = "\x1c"
+COMMAND_START, COMMAND_END = "\x01", "\r"
+ANSWER_START, ANSWER_END = "\x02", "\x03"
+COMMAND_MAX = 255  # bytes
+KSHELL_LOOK_S = 0.5  # an open kshell answers in this time
+KSHELL_OPEN_S = 10  # opening may wait 5 s for something stuck
 
 CLOSED = NUMBERS["CONNECTION_CLOSED"]
 OPENING = NUMBERS["CONNECTION_OPENING"]
@@ -69,6 +80,13 @@ class _Waiting:
         self.data = b""
 
 
+def _check_command(command):
+    if len(command.encode()) > COMMAND_MAX:
+        raise ValueError(f"a command of kshell has at most {COMMAND_MAX} bytes: {command!r}")
+    if any(unicodedata.category(character) == "Cc" for character in command):
+        raise ValueError(f"a command of kshell can't have control characters: {command!r}")
+
+
 def _now_us():
     return time.monotonic_ns() // 1000
 
@@ -107,7 +125,16 @@ class Link:
         self._paused_s = 0.0  # in all the pauses that have ended
         self._paused_since = None
         self._thread_ended = False
+        self._answer = None  # of kshell, not complete yet: its command and its lines
+        self._answers = []  # the complete ones since the last command
+        self._title_shown = False  # of a kshell that opened after our key
+        self._restart_wanted = False
+        self._restarted = False
         self.resent = self.missed = 0  # of connection.h, to read
+
+        self._kshell_lock = threading.Lock()  # one command at a time; covers these two
+        self._kshell_found = False  # it is open, and answers
+        self._kshell_asked = False  # we sent the key that opens it
 
         # Only the thread uses these.
         self._opened = False
@@ -200,6 +227,27 @@ class Link:
             self._keys += keys.encode()
         self._wake_thread()
 
+    def kshell(self, command, seconds=REQUEST_S):
+        """Runs a command of kshell, and returns its answer. Opens kshell if needed, and leaves it
+        open. Works also after a crash."""
+        _check_command(command)
+        with self._kshell_lock:
+            return self._run_command(command, seconds)
+
+    def close_kshell(self):
+        """Closes kshell if it was `kshell` that opened it. After a crash, or when the link has
+        ended, does nothing."""
+        with self._kshell_lock:
+            with self._changed:
+                if self._end or not self._kshell_asked:
+                    return
+            # It may still be opening, or busy with a command that nobody waits for any more.
+            self._find_kshell(KSHELL_OPEN_S)
+            with self._changed:
+                ours = self._title_shown
+            if ours:
+                self._run_command("exit", REQUEST_S)
+
     @property
     def paused(self):
         """Kshell is open: requests wait until it closes."""
@@ -213,14 +261,91 @@ class Link:
         self._wake_thread()
         self._thread.join()
 
+    # ---- Kshell, with its lock ----
+
+    def _run_command(self, command, seconds):
+        words = command.split()
+        with self._changed:
+            after_crash = self._has_crashed()
+        self._find_kshell(min(seconds, KSHELL_OPEN_S), after_crash)
+        # Without an answer, the next command looks again first: kshell may then be asking what to
+        # do with a stuck one, and a "c" in the command would crash the kernel.
+        self._kshell_found = False
+        if words == ["restart"]:
+            return self._run_restart(command, seconds, after_crash)
+        answer = self._ask_kshell(command, seconds, after_crash)
+        if words == ["exit"]:
+            self._kshell_asked = False
+        else:
+            self._kshell_found = True
+        return answer
+
+    def _find_kshell(self, seconds, after_crash=False):
+        """Until it answers an empty command. Opens it if it doesn't soon."""
+        if self._kshell_found:
+            return
+        limit = time.monotonic() + seconds
+        if not self._answers_soon(after_crash):
+            with self._changed:
+                if not self._kshell_asked:
+                    self._title_shown = False  # an older one, closed since
+                self._kshell_asked = True
+            self.type(KSHELL_OPEN_KEY)
+            while not self._answers_soon(after_crash):
+                if time.monotonic() >= limit:
+                    raise TimeLimit(f"kshell didn't open in {seconds} s")
+        self._kshell_found = True
+
+    def _answers_soon(self, after_crash):
+        try:
+            self._ask_kshell("", KSHELL_LOOK_S, after_crash)
+            return True
+        except TimeLimit:
+            return False
+
+    def _send_command(self, command):
+        with self._changed:
+            self._answers.clear()
+        self.type(COMMAND_START + command + COMMAND_END)
+
+    def _find_answer(self, command):
+        """The late ones of empty commands may come before it."""
+        return next((lines for one, lines in self._answers if one == command), None)
+
+    def _ask_kshell(self, command, seconds, after_crash):
+        self._send_command(command)
+        with self._changed:
+            self._wait(lambda: self._find_answer(command) is not None, seconds,
+                       f"kshell didn't answer {command!r}", while_paused=True,
+                       even_crashed=not after_crash)
+            return "".join(line + "\n" for line in self._find_answer(command))
+
+    def _run_restart(self, command, seconds, after_crash):
+        """Instead of an answer, the end of the link, or on a cable the first line of the kernel."""
+        def is_over():
+            return self._restarted or self._thread_ended or \
+                (self._end is not None and self._end[0] is LinkEnded)
+
+        with self._changed:
+            self._restart_wanted = True
+        self._send_command(command)
+        with self._changed:
+            self._wait(is_over, seconds, "the computer didn't restart", while_paused=True,
+                       even_crashed=not after_crash)
+            self._end = (LinkEnded, "the computer restarted")
+        return ""
+
     # ---- Waiting, with the lock ----
+
+    def _has_crashed(self):
+        return self._end is not None and self._end[0] is Crashed
 
     def _want_open(self):
         self._open_wanted = True
         self._wake_thread()
 
     def _raise_end(self, even_crashed=True):
-        if self._end and (even_crashed or self._end[0] is not Crashed or self._thread_ended):
+        if self._end and (even_crashed or not self._has_crashed() or self._thread_ended):
             kind, *arguments = self._end
             raise kind(*arguments)
 
@@ -228,13 +353,13 @@ class Link:
         now = time.monotonic()
         return self._paused_s + (now - self._paused_since if self._paused_since else 0)
 
-    def _wait(self, is_done, seconds, complaint, while_paused=False):
+    def _wait(self, is_done, seconds, complaint, while_paused=False, even_crashed=True):
         """Until is_done, or an exception. The time of the pauses doesn't count, unless
-        while_paused."""
+        while_paused. Without even_crashed a crash ends it only when the line closes."""
         start = time.monotonic()
         paused_before = self._paused_total()
         while not is_done():
-            self._raise_end()
+            self._raise_end(even_crashed)
             left = start + seconds - time.monotonic()
             if not while_paused:
                 left += self._paused_total() - paused_before
@@ -365,6 +490,7 @@ class Link:
             for line in lines:
                 self._add_line(line.decode("utf-8", "replace").rstrip("\r"))
             crashed_before = (self._crashed_before and self._state == OPENING and
+                              self._answer is None and
                               KSHELL_CRASHED_MARK in b"\n".join([*lines, self._last_line]))
             self._changed.notify_all()
         if crashed_before:
@@ -373,12 +499,30 @@ class Link:
 
     def _add_line(self, line):
         self._lines.append(line)
+        if self._take_kshell_line(line):  # such as the log, with the marks of an old crash
+            return
+        if self._kshell_asked and KSHELL_OPENED_MARK in line:
+            self._title_shown = True
         if CRASH_MARK in line and self._crash_line is None and not self._end:
             self._crash_line = len(self._lines) - 1
             self._crashed = True
         # On a cable nothing else tells that it restarted while kshell was open.
-        if START_MARK in line and self._state == PAUSED:
+        if START_MARK in line and (self._state == PAUSED or self._restart_wanted):
+            self._restarted = True
             self._finish(LinkEnded, "the computer restarted")
+
+    def _take_kshell_line(self, line):
+        """True if it is of an answer to a script's command."""
+        if line.startswith(ANSWER_START):
+            self._answer = (line[len(ANSWER_START):], [])
+        elif self._answer is None:
+            return False
+        elif line == ANSWER_END:
+            self._answers.append(self._answer)
+            self._answer = None
+        else:
+            self._answer[1].append(line)
+        return True
 
     def _take_answers(self):
         message, size = ctypes.c_void_p(), ctypes.c_size_t()
@@ -454,6 +598,8 @@ class Link:
     def _finish_crash(self):
         with self._changed:
             report = self._lines[self._crash_line:]
+            # When kshell is open, its prompt is before it in the same line.
+            report[0] = re.sub(rf".*?([0-9.]*\s*{CRASH_MARK})", r"\1", report[0], count=1)
             if self._last_line:
                 report.append(self._last_line.decode("utf-8", "replace"))
         self._crash_line = None

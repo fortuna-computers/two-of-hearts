@@ -15,11 +15,11 @@ Each task adds its files.
 | `kernel/crc32.[ch]` | The CRC-32, for the packets and `rom.c` |
 | `scripts/pc_link/library.[c,py]` | The packet code as a library for Python, with tables of the structs and numbers of the C headers (3.6a1) |
 | `scripts/pc_link/structs.py` | The structs in Python, compared with those tables (3.6a1) |
-| `scripts/pc_link/link.py` | `Link`: the PC's thread, requests, text, crashes; the exceptions (3.6a1) |
+| `scripts/pc_link/link.py` | `Link`: the PC's thread, requests, text, crashes, commands of kshell (3.6b2); the exceptions (3.6a1) |
 | `scripts/pc_link/computer.py` | `Computer`, `Emulator` and `Nano` (3.5b), what scripts use; the lock for one user (3.6a1) |
 | `scripts/pc_link/port.py` | The Nano's port, opened without a reset; needs `pyserial` (3.5b) |
 | `scripts/pc_link/functions.py` | The names of functions in a crash report (3.6a2; the Nano's, 3.5b) |
-| `scripts/pc-link.py` | The tool: `log`, `show`, `set`, `do`, `restart`, `test` (3.6a2), and `--nano` with `reset` (3.5b) |
+| `scripts/pc-link.py` | The tool: `log`, `show`, `set`, `do`, `restart`, `test` (3.6a2), `kshell` (3.6b2), and `--nano` with `reset` (3.5b) |
 | `test/pc/pc-link-tool.sh` | Tests of the tool, with emulators |
 | `test/pc/pc-link.py` | Tests of the Python package, with emulators and with an invented board; with `--nano`, on the board |
 | `test/kernel/pc-link-packet.c` | Tests of the packets, on the PC and the Nano |

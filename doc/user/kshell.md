@@ -35,6 +35,8 @@ kshell>
 - On the Nano: the button BOOT, or Ctrl-\ in `make nano-kshell`.
 - `exit`, or Ctrl-D on an empty line, closes it.
 
+[scripts/pc-link.py](pc-link.md#kshell) runs its commands from a terminal or a script of the PC.
+
 The log doesn't show while kshell is open. On closing, the lines from meanwhile appear. If
 there were too many to keep, the oldest are missing, and a line says how many.
 

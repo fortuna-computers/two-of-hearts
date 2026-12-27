@@ -225,6 +225,16 @@ static Error run_wait(Part *part, const ValueData *arguments, char *answer, size
     return OK;
 }
 
+/* Longer than kshell waits before it asks what to do. */
+static Error run_doze(Part *part, const ValueData *arguments, char *answer, size_t size)
+{
+    (void)part;
+    (void)arguments;
+    thread_sleep(6000);
+    snprintf(answer, size, "dozed");
+    return OK;
+}
+
 static Error run_crash(Part *part, const ValueData *arguments, char *answer, size_t size)
 {
     (void)part;
@@ -236,6 +246,7 @@ static Error run_crash(Part *part, const ValueData *arguments, char *answer, siz
 
 static const Action fake_actions[] = {
     { "wait", .run = run_wait },
+    { "doze", .run = run_doze },
     { "crash", .run = run_crash },
     { 0 },
 };

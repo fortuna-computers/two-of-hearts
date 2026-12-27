@@ -127,6 +127,36 @@ printf 'exit\r' >&9
 exec 9>&-
 end INT 0
 
+# Commands of kshell. After each the programs run again: show is answered.
+start commands test/pc/pc-link
+commands=(--dir "$tmp/commands")
+try 2 'usage:' "${commands[@]}" kshell
+try 0 'fake  *working  *0 errors  *0 restarts' "${commands[@]}" kshell show
+grep -q 'kshell>' <<<"$output" && fail "a title for only one command: $output"
+try 0 'fake  *working .*' "${commands[@]}" show
+try 0 'kshell> help log' "${commands[@]}" kshell 'help log' nonsense
+[ "$(tail -n 2 <<<"$output")" = $'kshell> nonsense\nnonsense: no such command; help lists them' ] ||
+    fail "not both answers: $output"
+try 0 'fake  *working .*' "${commands[@]}" show
+try 1 '^exit must be the last command$' "${commands[@]}" kshell show exit show
+try 1 '^restart must be the last command$' "${commands[@]}" kshell restart show
+try 1 "can't have control characters" "${commands[@]}" kshell $'show\nshow'
+try 0 'kshell> exit' "${commands[@]}" kshell heap exit
+try 0 'fake  *working .*' "${commands[@]}" show
+
+# Ctrl-C while kshell runs one, which takes so long that kshell asks what to do.
+count=$(grep -c 'The programs are paused' "$tmp/commands.log")
+env --default-signal=INT "$tool" "${commands[@]}" kshell 'do fake doze' >"$tmp/shown" 2>&1 &
+slow=$!
+wait_text commands.log 'The programs are paused' $((count + 1))
+sleep 1
+kill -INT $slow
+wait $slow
+status=$?
+[ $status -eq 130 ] || fail "kshell ended with $status on Ctrl-C: $(cat "$tmp/shown")"
+try 0 'fake  *working .*' "${commands[@]}" show
+end INT 0
+
 # The log, while emulators end and start in the same folder. A shell's background programs ignore
 # SIGINT, unless env says otherwise.
 start one
@@ -173,6 +203,15 @@ if [ -z "$SANITIZE" ]; then
     wait $pid
     status=$?
     [ $status -eq 134 ] || fail "the crashed one ended with $status"
+
+    # One that a command of kshell causes, after another one.
+    start crashed test/pc/pc-link
+    timeout 60 "$tool" --dir "$tmp/crashed" kshell 'help log' 'do fake crash' >"$tmp/output" 2>"$tmp/errors"
+    status=$?
+    [ $status -eq 1 ] || fail "a crash in kshell: ended with $status"
+    grep -q 'kernel: CRASH: reason 42$' "$tmp/errors" || fail "no report: $(cat "$tmp/errors")"
+    grep -q "shows the kernel's log" "$tmp/output" || fail "no first answer: $(cat "$tmp/output")"
+    wait $pid
 fi
 
 kill -INT $log
