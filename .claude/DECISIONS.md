@@ -420,3 +420,4 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
   - After a crash the PC tool shows the report, and Claude uses kshell from a script: the link needs a kernel that works.
   - In tests with fake drivers the link uses the port calls that kshell uses. Slower, but only a request and an answer pass.
   - Speed: test programs in `/tmp` without flashing, pictures compared on the board, waiting for events and not for a fixed time, a restart only where needed.
+- **2026-12-27, The build for daily use has `pc-link` too (3.8).** (Andre.) Only the kernel's own tests are left out. Why: files, screenshots and a look into the system that is really in use, also when something goes wrong in the middle of it. The cost: a little memory, and whoever has the cable controls the computer, as they already do with flashing and kshell.
