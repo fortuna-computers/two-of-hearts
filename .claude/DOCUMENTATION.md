@@ -36,6 +36,8 @@ file (a leaf of the tree).
   "Headers", in the folder's README and in `doc/README.md`. A header is listed by its name
   (`fs.h`). A page with both kinds is listed as a description, and each of its headers
   under "Headers", with a link to the section.
+  "Headers" has three groups: "Drivers" (`driver.h` and the device types), "Modules" (those
+  of `design.md` "The kernel modules") and "Other headers".
 - File names are short, lowercase, with `-` between words, and **unique across `doc/`**
   (`README.md` excepted), so search by name (9.12) finds one page. Where names would
   clash, prefix them: `ace-fs.md` (the program header `ace/fs.h`), `kernel-fs.md` (the
