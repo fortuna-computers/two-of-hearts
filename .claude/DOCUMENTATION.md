@@ -28,19 +28,24 @@ file (a leaf of the tree).
 - Every folder has a `README.md`: a short introduction and an **ordered list of links**
   to its children (pages and subfolders). The order of that list is the order shown in
   the Help app's tree, and GitHub shows it as the folder's landing page.
-- `doc/README.md`, the landing page, also lists **every page** as one nested list (the
-  folder READMEs' lists, in their order). A new page goes in its folder's README and in
-  that tree, in the same commit.
+- `doc/README.md`, the landing page, also lists every page of the user documentation, and
+  only links to the internals, whose pages are listed in their own README (Andre,
+  2026-12-27). A new page goes in its folder's README, and a user page on the landing page
+  too, in the same commit.
 - The indexes keep the two kinds of page apart (Andre, 2026-12-27): descriptions in words,
   and the reference of headers. In internals they are the groups "How it works" and
-  "Headers", in the folder's README and in `doc/README.md`. A header is listed by its name
+  "Headers", in the folder's README. A header is listed by its name
   (`fs.h`). A page with both kinds is listed as a description, and each of its headers
   under "Headers", with a link to the section.
   "Headers" has three groups: "Drivers" (`driver.h` and the device types), "Modules" (those
   of `design.md` "The kernel modules") and "Other headers".
-- After the index, `doc/README.md` has a diagram of the whole system, "Two of Hearts
-  internals". Whoever builds a module, a driver or a part of userland updates its `*` marks
-  and the list below it, in the same commit.
+- `doc/internals/README.md` starts with a diagram of the whole system, `img/internals.png`,
+  made from `internals.svg` beside it (Andre, 2026-12-27: an image, with arrows; one drawn
+  with text looked bad). Whoever builds a module, a driver or a part of userland edits the
+  SVG in the same commit (dashed: not built) and makes the PNG again:
+  `chromium --headless --hide-scrollbars --window-size=<width>,<height>
+  --screenshot=<full path>/internals.png file://<full path>/internals.svg`, with the size
+  that the SVG has.
 - File names are short, lowercase, with `-` between words, and **unique across `doc/`**
   (`README.md` excepted), so search by name (9.12) finds one page. Where names would
   clash, prefix them: `ace-fs.md` (the program header `ace/fs.h`), `kernel-fs.md` (the
@@ -52,8 +57,7 @@ file (a leaf of the tree).
 
 Pages must look right in the Markdown view widget as well as on GitHub:
 - No raw HTML (it is shown as text) and no Mermaid.
-- Diagrams are drawn with text in code blocks: ASCII, or the box-drawing characters (`┌─┐│`),
-  which Fortuna has too.
+- Small diagrams are ASCII art in code blocks; a large one is an image.
 - Images go in an `img/` folder next to the page. For now the Help app shows only their
   alt text as a placeholder, so always write alt text that is useful on its own.
 - Screenshots are taken with `kernel/tools/screenshot.py` (12.3), which saves each shot
