@@ -1,4 +1,4 @@
-"""The PC's side of the PC link: connects to an emulator, and makes requests to its kernel.
+"""The PC's side of the PC link: connects to an emulator or to the Nano, and makes requests to its kernel.
 
     from pc_link import Emulator
 
@@ -7,8 +7,8 @@
 
 Description: doc/internals/pc-tool.md
 """
-from .computer import Computer, Emulator
+from .computer import Computer, Emulator, Nano
 from .link import Crashed, InUse, Link, LinkEnded, LinkError, OtherVersion, Refused, TimeLimit
 
-__all__ = ["Computer", "Crashed", "Emulator", "InUse", "Link", "LinkEnded", "LinkError",
+__all__ = ["Computer", "Crashed", "Emulator", "InUse", "Link", "LinkEnded", "LinkError", "Nano",
            "OtherVersion", "Refused", "TimeLimit"]

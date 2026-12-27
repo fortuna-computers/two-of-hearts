@@ -3,12 +3,11 @@
 #include "runner.h"
 
 #include "esp_app_desc.h"
-#include "hal/uart_ll.h"
 #include "kernel.h"
 #include "nano.h"
 #include "test.h"
 
-#define LINE_SIZE 128 /* what the serial port keeps by itself */
+#define LINE_SIZE 128
 
 const char *test_argument;
 
@@ -31,15 +30,14 @@ static void read_line(char line[LINE_SIZE])
     size_t size = 0;
 
     for (;;) {
-        while (uart_ll_get_rxfifo_len(&UART0) == 0)
-            thread_sleep(10);
+        char byte;
 
-        uint8_t byte;
-        uart_ll_read_rxfifo(&UART0, &byte, 1);
+        while (console_read(&byte, 1) == 0)
+            thread_sleep(10);
         if (byte == '\n')
             break;
         if (size < LINE_SIZE - 1)
-            line[size++] = (char)byte;
+            line[size++] = byte;
     }
     line[size] = '\0';
 }
@@ -81,7 +79,8 @@ static void run(void *arg)
 
     (void)arg;
     runner = thread_self();
-    uart_ll_rxfifo_rst(&UART0);
+    while (console_read(line, sizeof line) > 0) /* what came before the reset */
+        ;
     for (;;) {
         test_print("READY ");
         test_print(esp_app_get_elf_sha256_str());

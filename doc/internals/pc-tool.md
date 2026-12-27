@@ -1,14 +1,15 @@
 # PC scripts
 
 The Python package `scripts/pc_link`, with which a script or a test on the PC starts or joins an
-[emulator](emulator.md), follows its log, and looks into its kernel over the [PC link](pc-link.md).
-It doesn't reach the Nano yet. [scripts/pc-link.py](../user/pc-link.md) is made with it.
+[emulator](emulator.md), or uses the [Nano](nano.md), follows its log, and looks into its kernel over
+the [PC link](pc-link.md). [scripts/pc-link.py](../user/pc-link.md) is made with it.
 
-It needs only Python's standard library, and `make`, which builds the packet code: the kernel's
+It needs only Python's standard library, for the Nano also `pyserial`, and `make`, which builds the packet code: the kernel's
 own C files, in `build/pc/libpc-link.so`.
 
 - [A script](#a-script)
 - [Starting and joining](#starting-and-joining)
+- [The Nano](#the-nano)
 - [The log](#the-log)
 - [Parts, values and actions](#parts-values-and-actions)
 - [Kshell](#kshell)
@@ -57,6 +58,28 @@ except LinkEnded:
 with Emulator.join(folder, seconds=10) as computer:
     ...
 ```
+
+## The Nano
+
+```python
+from pc_link import Nano
+
+with Nano.join() as board:
+    print(board.part("fs").state)
+```
+
+- **`Nano.join(port="/dev/ttyACM0", seconds=0)`** connects to the board as it is, without a reset.
+  `seconds` is as in `Emulator.join`.
+- **`Nano.start(port="/dev/ttyACM0")`** resets it first, so its log is whole. It returns at once: wait
+  for `kernel: started`.
+
+All else is the same as with an emulator, but `close` always leaves the board running.
+
+The board stays as it is after a crash, and there every byte is a key for kshell. So after the line of
+the crash the link sends no more packets, only what `type` sends. If the board had crashed before
+`join`, the first request opens kshell there, and ends with `Crashed`, whose report is then only
+`the board has crashed; make nano-kshell shows why`. If kshell was already open, it ends with
+`LinkEnded` after 5 s.
 
 ## The log
 
@@ -123,26 +146,28 @@ follows, until nothing comes for 0.5 s or the link closes. Kshell is then open, 
 works, until `close`.
 
 `computer.functions.explain(line)` gives the lines to show after one of the report: the name of the
-function, when the report has only its address. Call it before `close`, since it reads the program
-from the emulator's process. It needs `addr2line`.
+function, when the report has only its address. Call it before `close`, since for an emulator it reads
+the program from its process. It needs `addr2line`; for the Nano that of ESP-IDF, which it finds
+without loading IDF, and the same program in `build/nano`.
 
 ## One user
 
 Only one script at a time can use a computer. Each takes a lock, a file in `$XDG_RUNTIME_DIR`, or in
-`/tmp`, whose name comes from the real path of the emulator's socket. The file has the number and the
+`/tmp`, whose name comes from the real path of the emulator's socket or of the board's port. The file has the number and the
 command line of the process that holds it. Linux frees the lock when that process ends, also after
 `kill -9`; the file stays, and does no harm.
 
-Programs that aren't made with this package, such as `socat`, don't take the lock. If one is
+Programs that aren't made with this package, such as `socat` and `make nano-kshell`, don't take the lock. If one is
 connected, requests end with `LinkEnded`, after 5 s without an answer.
 
 ## How it works
 
 | File | What it has |
 |---|---|
-| `computer.py` | `Emulator`, and `Computer`, what doesn't depend on the kind |
+| `computer.py` | `Emulator`, `Nano`, and `Computer`, what doesn't depend on the kind |
 | `link.py` | `Link`: requests and text over any line, and the exceptions |
-| `functions.py` | `EmulatorFunctions`: names for the addresses in a crash report |
+| `port.py` | The Nano's serial port. Only this one needs `pyserial` |
+| `functions.py` | `EmulatorFunctions` and `NanoFunctions`: names for the addresses in a crash report |
 | `structs.py` | The structs of the messages, in Python |
 | `library.py` | Loads `libpc-link.so`; `PC_LINK_LIBRARY` gives another path |
 | `library.c` | The part of that library that isn't the kernel's |
@@ -150,8 +175,8 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
 - **A thread for each link** does all the reading and writing, in the loop of
   [connection.h](pc-link.md#connectionh), so the connection stays alive while the script does
   something else. The other threads leave their requests in a queue and wake it.
-- **The line** is any object with `fileno`, `read`, `write` and `close`, so the same `Link` can work
-  over a cable. `read` gives nothing only when the other side has closed the line.
+- **The line** is any object with `fileno`, `read`, `write` and `close`, so the same `Link` works
+  over a socket and a cable. `read` gives nothing only when the other side has closed the line.
 - **After `start`** the log is read from a file that gets the emulator's output, because the socket
   has only what is written after the connection. The packets go over the socket all the same.
 - **The structs are written twice**, in C and in Python. `library.c` has a table with the place and
@@ -162,4 +187,4 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
 - **A restart while kshell is open** can't be noticed by the packets, so on a cable the first line
   of the kernel, `kernel: Two of Hearts `, ends the link.
 
-The tests are in `test/pc/pc-link.py`, and those of the tool in `test/pc/pc-link-tool.sh`.
+The tests are in `test/pc/pc-link.py`, also for the Nano with [`--nano`](nano.md#tests), and those of the tool in `test/pc/pc-link-tool.sh`.

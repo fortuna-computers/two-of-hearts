@@ -239,18 +239,18 @@ nano-flash: $(NANO)/version.h
 	$(call idf,platform/nano,os,-p $(PORT) flash)
 
 # Resets the board and shows its log until Ctrl-C.
-nano-log:
+nano-log: $(BUILD)/libpc-link.so
 	@$(IDF_ENV) && python scripts/nano.py --port $(PORT) log
 
 # Kshell on the board, from here. Doesn't reset it.
-nano-kshell:
+nano-kshell: $(BUILD)/libpc-link.so
 	@$(IDF_ENV) && python scripts/nano.py --port $(PORT) kshell
 
 nano-tests: $(NANO)/version.h $(NANO)/test/rom.made
 	$(call idf,test/nano,tests,build)
 
 # make nano-test TESTS="lock queue" runs only those, and all that start with these names.
-nano-test: nano-tests
+nano-test: nano-tests $(BUILD)/libpc-link.so
 	@$(IDF_ENV) && python scripts/nano.py --port $(PORT) test $(TESTS)
 
 clean:

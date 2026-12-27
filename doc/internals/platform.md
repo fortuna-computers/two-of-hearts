@@ -464,7 +464,8 @@ also after a crash. In the background nothing is read from it. After a crash it 
 Ctrl-C, and ends the emulator when the link's user leaves and nobody else is there
 ([Crashes](emulator.md#crashes)).
 
-The Nano keeps only the last bytes that nobody has read, at most 128.
+The Nano keeps at most 4 KB that nobody has read, and 128 bytes after a crash. What doesn't fit is lost
+([The PC link](nano.md#the-pc-link)).
 
 ## link_read
 

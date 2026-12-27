@@ -20,8 +20,6 @@ void kernel_main(void)
     drivers_start(platform_drivers);
     fs_start();
     kshell_init();
-#ifndef KSHELL_OPENS_FROM_CABLE /* there, until 3.5b, closed kshell is the one that reads the cable */
     pc_link_start();
-#endif
     log_info("kernel", "started");
 }

@@ -309,19 +309,8 @@ static void run_session(void)
 /* Until somebody asks for kshell. */
 static void wait_asked(void)
 {
-#ifdef KSHELL_OPENS_FROM_CABLE
-    char byte;
-
-    while (!atomic_load(&asked)) {
-        while (console_read(&byte, 1) == 1)
-            if (byte == KEY_CTRL('\\'))
-                return;
-        thread_sleep(100);
-    }
-#else
     while (!atomic_load(&asked))
         thread_sleep(FOREVER);
-#endif
 }
 
 static void run_kshell(void *arg)

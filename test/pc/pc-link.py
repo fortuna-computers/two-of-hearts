@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """The package scripts/pc_link, with real emulators, and with a line whose other side is this script.
 
-BUILD is the folder with the compiled emulator. The emulators' folders are temporary."""
+BUILD is the folder with the compiled emulator. The emulators' folders are temporary.
+
+With --nano [PORT], instead, the board, which must have the OS (make nano-flash): all that doesn't
+need an emulator or a line."""
 import ctypes
 import os
 import pathlib
@@ -15,13 +18,14 @@ import time
 import traceback
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "scripts"))
-from pc_link import (Crashed, Emulator, InUse, Link, LinkEnded, OtherVersion,  # noqa: E402
+from pc_link import (Crashed, Emulator, InUse, Link, LinkEnded, Nano, OtherVersion,  # noqa: E402
                      Refused, TimeLimit)
+from pc_link.computer import DEFAULT_PORT  # noqa: E402
 from pc_link.library import FIELDS, NUMBERS, TextFunction, library  # noqa: E402
 from pc_link.structs import (AnswerStart, IntrospectionPart, IntrospectionRequest,  # noqa: E402
                              find_difference)
 
-BUILD = os.environ["BUILD"]
+BUILD = os.environ.get("BUILD", "build/pc")
 EMULATOR = f"{BUILD}/emulator"
 CRASHER = f"{BUILD}/test/pc/pc-link"  # its part "fake" has the actions crash and wait
 SOON_S = 60  # only what never comes reaches it: see SOON_US in test.h
@@ -94,11 +98,11 @@ def test_example(computer):
     catch(TimeLimit, computer.wait_log, "kernel: started", seconds=0.1, after=size)
 
 
-def test_everything(computer):
-    computer.wait_log("fs: sd: mounted", seconds=SOON_S)
+def test_everything(computer, names):
+    """names: of some of the parts. Returns how many items all the lists have."""
     items = 0
     parts = list(computer.parts())
-    check({"sound", "fs", "pc-link"} <= {part.name for part in parts}, "the parts")
+    check(names <= {part.name for part in parts}, "the parts")
     for part in parts:
         check(computer.part(part.name).name == part.name, part.name)
         check(part.state == "working" and not part.failed, f"{part.name}: {part.state}")
@@ -112,7 +116,7 @@ def test_everything(computer):
         for action in computer.actions(part.name):
             check(computer.action(part.name, action.name) == action, action.name)
             check(len(action.arguments) == action.arguments_count, action.name)
-    check(items > 0, "no list has an item")
+    return items
 
 
 def test_refused(computer):
@@ -131,7 +135,7 @@ def test_refused(computer):
 
 def test_many_threads(computer):
     def ask():
-        return sum(computer.part("sound").name == "sound" for _ in range(100))
+        return sum(computer.part("fs").name == "fs" for _ in range(100))
 
     threads = [InThread(ask) for _ in range(20)]
     results = [thread.result() for thread in threads]
@@ -154,20 +158,21 @@ def test_kshell(computer):
     check(computer.link.paused, "paused")
     # Its time is much shorter than the pause.
     waiting = InThread(lambda: computer.link.request(
-        NUMBERS["INTROSPECTION_PART"], IntrospectionRequest(part=b"sound"), IntrospectionPart,
+        NUMBERS["INTROSPECTION_PART"], IntrospectionRequest(part=b"fs"), IntrospectionPart,
         seconds=5))
     time.sleep(6)
     check(waiting.is_alive(), "the request waits")
     computer.type("exit\r")
     answer = waiting.result()
-    check(isinstance(answer, IntrospectionPart) and answer.name == b"sound", answer)
+    check(isinstance(answer, IntrospectionPart) and answer.name == b"fs", answer)
     check(not computer.link.paused, "not paused")
 
 
 def test_one_emulator(folder):
     with start(folder, options=()) as computer:
         test_example(computer)
-        test_everything(computer)
+        computer.wait_log("fs: sd: mounted", seconds=SOON_S)
+        check(test_everything(computer, {"sound", "fs", "pc-link"}) > 0, "no list has an item")
         test_refused(computer)
         test_many_threads(computer)
         test_idle(computer)
@@ -290,6 +295,7 @@ class Board(threading.Thread):
         self._connection = library.library_connection_new(NUMBERS["CONNECTION_BOARD"], self._text)
         self._work = []  # calls for the thread, which alone uses the connection
         self._ending = False
+        self.received = 0  # bytes
         self._crashed = False  # then it sends no more packets, only what write gives it
         end.settimeout(0.01)
         self.start()
@@ -320,6 +326,7 @@ class Board(threading.Thread):
                 data = self._socket.recv(65536)
             except TimeoutError:
                 data = b""
+            self.received += len(data)
             now_us = time.monotonic_ns() // 1000
             library.connection_received(c, data, len(data), now_us)
             while library.connection_message(c, ctypes.byref(message), ctypes.byref(size)):
@@ -390,8 +397,32 @@ def test_crash_on_a_cable():
     error = waiting.result()
     check(isinstance(error, Crashed) and error.report.endswith("kernel: CRASH: reason 7\nthread kernel, called from:\n12 34"),
           repr(error))
+    # There kshell would take a packet for keys.
+    before = board.received
+    time.sleep(1.5)  # longer than from one sign of life to the next
+    link.type("x")
     link.close()
     board.end()
+    check(board.received == before + 1, f"{board.received - before} bytes after the crash")
+
+
+def test_crashed_before():
+    """The first packet opens kshell there, which takes the others for keys."""
+    here, there = socket.socketpair()
+    link = Link(Line(here), crashed_before="it has crashed")
+    waiting = InThread(ask, link)
+    there.recv(4096)
+    there.sendall(b"\x1b[0mTwo of Hearts 1\n\x1b[31mThe kernel crashed: reason 7")
+    error = waiting.result()
+    check(isinstance(error, Crashed) and error.report == "it has crashed", repr(error))
+    there.settimeout(0.5)
+    try:
+        there.recv(4096)  # one may have been on its way
+        check(not there.recv(4096), "packets go on")
+    except TimeoutError:
+        pass
+    link.close()
+    there.close()
 
 
 def test_nobody_and_other_version():
@@ -446,8 +477,34 @@ def test_structs():
           find_difference(larger))
 
 
+# ---- The board ----
+
+def test_nano(port):
+    with Nano.start(port) as board:
+        board.wait_log("kernel: started", seconds=5)
+        check("kernel: Two of Hearts " in "\n".join(board.log), "the log is whole")
+        test_everything(board, {"fs", "pc-link"})
+        check(catch(Refused, board.part, "nobody").name == "ERROR_NOT_FOUND", "no such part")
+        check(catch(Refused, board.change, "pc-link.damaged", "1").name != "", "can't be changed")
+        test_many_threads(board)
+        test_idle(board)
+        test_kshell(board)
+        check(f"process {os.getpid()}: " in str(catch(InUse, Nano.join, port)), "ours")
+        for name in ("damaged", "resent", "missed"):
+            check(board.value(f"pc-link.{name}").text == "0", f"{name} on the board")
+        check(board.link.missed == board.link.resent == 0, "nothing was lost here")
+    for _ in range(3):
+        with Nano.join(port, seconds=5) as board:
+            error = catch(LinkEnded, board.run, "pc-link", "restart")
+            check("said goodbye" in str(error), error)
+    with Nano.join(port, seconds=5) as board:
+        check(int(board.value("pc-link.answered").text) < 10, "it restarted")
+    check("no board at" in str(catch(LinkEnded, Nano.join, "/dev/nobody")), "no such port")
+
+
 WITH_FOLDER = [test_one_emulator, test_in_use, test_killed, test_restart, test_bad_start, test_crash]
 WITHOUT = [test_structs, test_restart_while_paused, test_time_limit, test_crash_on_a_cable,
+           test_crashed_before,
            test_nobody_and_other_version]
 
 
@@ -457,11 +514,14 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         os.environ["XDG_RUNTIME_DIR"] = tmp
         tests = {}
-        for test in WITH_FOLDER:
-            folder = f"{tmp}/{test.__name__}"
-            tests[test] = InThread(guard, test, folder)
-        for test in WITHOUT:
-            tests[test] = InThread(guard, test)
+        if sys.argv[1:2] == ["--nano"]:
+            tests[test_nano] = InThread(guard, test_nano, (sys.argv[2:] or [DEFAULT_PORT])[0])
+        else:
+            for test in WITH_FOLDER:
+                folder = f"{tmp}/{test.__name__}"
+                tests[test] = InThread(guard, test, folder)
+            for test in WITHOUT:
+                tests[test] = InThread(guard, test)
         for test, thread in tests.items():
             thread.join(120)
             if thread.is_alive():

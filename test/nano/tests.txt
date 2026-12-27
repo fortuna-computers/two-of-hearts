@@ -28,6 +28,7 @@ kshell-display      test/kshell/display.c
 kshell-keyboard     test/kshell/keyboard.c
 cores               test/nano/cores.c
 interrupt           test/nano/interrupt.c
+console             test/nano/console.c
 accessible          test/nano/accessible.c
 programs            test/kernel/programs.c              skip
 kshell              test/nano/kshell.c                  fresh keys=heap => largest free piece | set typed.number 7 => RESULT: ok

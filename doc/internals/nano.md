@@ -56,12 +56,31 @@ Ctrl-] leaves; kshell stays as it was.
 
 - The button BOOT opens kshell, when it is released. A press must take 20 ms, since the
   cable's chip also pulls that pin for a moment whenever a program on the PC opens the port.
-- Ctrl-\ sent by the PC opens it too. While kshell is closed, its thread looks for it every
-  100 ms, and drops all else that arrives.
-- The board keeps only 128 bytes that kshell hasn't read yet, so a long text pasted while a
+- Ctrl-\ sent by the PC opens it too. While kshell is closed, [`pc-link`](pc-link.md#the-module)
+  looks for it, and drops all other text that arrives.
+- The board keeps at most 4 KB that kshell hasn't read yet, so a longer text pasted while a
   command runs is cut.
 
 BOOT is GPIO 35, which the Ethernet chip also uses.
+
+## The PC link
+
+`scripts/pc-link.py --nano` looks into the running board over the same cable, and restarts it
+([PC tool](../user/pc-link.md)); a script does the same with [`Nano`](pc-tool.md#the-nano). The
+[packets](pc-link.md) go between the lines of the log.
+
+An interrupt moves what arrives from the port, which holds only 128 bytes (0.4 ms at full speed), to a
+buffer of 4 KB in the internal memory (`platform/nano/console.c`). What doesn't fit there is lost,
+and so is all that the port holds when it overflows, as when interrupts are masked for long. The
+link sends lost packets again; lost keys stay lost. After a crash no interrupt comes, and
+[`console_read`](platform.md#console_read) takes the bytes from the port itself.
+
+While the board sends, a thread of high priority waits for the port, so many requests take a large
+part of core 0's time.
+
+A driver that needs the port's interrupt for itself calls `console_receive_off` and
+`console_receive_on` (`platform/nano/nano.h`). In between, `console_read` has only what the port
+holds.
 
 ## Differences from the PC
 
@@ -152,6 +171,9 @@ What follows a `:` in the name goes to the test as an argument: `crash:stack` ru
 `test/platform/` and `test/kernel/` are the PC's tests too, and each file of theirs must be
 in the list. `test/nano/` is for what only the board has. A new test is a file with its own
 `kernel_main`, as on the PC, and a line in the list.
+
+`python3 test/pc/pc-link.py --nano [PORT]` tests the PC link on the board. It isn't in the list,
+since it needs the OS there, and not the tests: run `make nano-flash` first.
 
 A test leaves its thread and its global variables behind, so it can't count on starting from
 zero, unless it is `fresh`.

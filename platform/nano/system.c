@@ -13,7 +13,6 @@
 #include "esp_random.h"
 #include "esp_system.h"
 #include "esp_timer.h"
-#include "hal/uart_ll.h"
 #include "kernel.h"
 #include "log.h"
 #include "nano.h"
@@ -29,6 +28,7 @@ void nano_init(void)
      * the ADC, which nothing else needs. */
     bootloader_random_enable();
     log_init();
+    console_receive_on();
     drivers_init();
     button_init();
     log_info("platform", "Nano, %u MB", (unsigned)(esp_psram_get_size() / (1024 * 1024)));
@@ -43,43 +43,6 @@ uint64_t time_now_us(void)
 void random_bytes(void *buf, size_t size)
 {
     esp_fill_random(buf, size);
-}
-
-void console_write(const char *text, size_t size)
-{
-    while (size > 0) {
-        /* No thread may use the room that this one has just seen. Both cores never write at
-         * once: the kernel's threads are all on one. */
-        UBaseType_t before = portSET_INTERRUPT_MASK_FROM_ISR();
-        size_t piece = uart_ll_get_txfifo_len(&UART0);
-        if (piece > size)
-            piece = size;
-        uart_ll_write_txfifo(&UART0, (const uint8_t *)text, piece);
-        portCLEAR_INTERRUPT_MASK_FROM_ISR(before);
-        text += piece;
-        size -= piece;
-    }
-}
-
-/* What the serial port has received and still keeps, at most 128 bytes. */
-size_t console_read(char *buf, size_t size)
-{
-    size_t arrived = uart_ll_get_rxfifo_len(&UART0);
-
-    if (size > arrived)
-        size = arrived;
-    uart_ll_read_rxfifo(&UART0, (uint8_t *)buf, size);
-    return size;
-}
-
-size_t link_read(void *buf, size_t size)
-{
-    return console_read(buf, size);
-}
-
-void link_write(const void *bytes, size_t size)
-{
-    console_write(bytes, size);
 }
 
 _Noreturn void platform_restart(void)

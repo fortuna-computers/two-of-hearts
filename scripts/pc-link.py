@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Looks into a running emulator: its log, and its drivers and modules, with the same words as kshell.
+"""Looks into a running emulator, or the Nano: its log, and its drivers and modules, with the same words as kshell.
 Its programs go on running. Description: doc/user/pc-link.md"""
 import argparse
 import contextlib
@@ -9,8 +9,8 @@ import sys
 import time
 
 try:
-    from pc_link import Crashed, Emulator, InUse, LinkEnded, LinkError, Refused
-    from pc_link.computer import DEFAULT_FOLDER
+    from pc_link import Crashed, Emulator, InUse, LinkEnded, LinkError, Nano, Refused
+    from pc_link.computer import DEFAULT_FOLDER, DEFAULT_PORT
     from pc_link.library import NUMBERS
 except ImportError as error:  # it says what to do, such as to run make
     sys.exit(str(error))
@@ -18,7 +18,7 @@ except ImportError as error:  # it says what to do, such as to run make
 LIST = NUMBERS["INTROSPECTION_LIST"]
 CHOICE = NUMBERS["INTROSPECTION_CHOICE"]
 
-LOOK_AGAIN_S = 0.5  # for an emulator that has ended
+LOOK_AGAIN_S = 0.5  # for a computer that is gone
 RESTART_S = 10
 WIDEST_VALUE = 20  # of the column: a longer text only moves its own help
 
@@ -38,10 +38,16 @@ def explain_crash(computer, report):
     return "\n".join(lines)
 
 
+def connect(options, seconds=0):
+    if options.nano:
+        return Nano.join(options.port, seconds)
+    return Emulator.join(options.dir, seconds)
+
+
 @contextlib.contextmanager
-def join(folder, seconds=0):
+def join(options, seconds=0):
     """For all but the log: a crash is a Failure with the report."""
-    with Emulator.join(folder, seconds) as computer:
+    with connect(options, seconds) as computer:
         try:
             yield computer
         except Crashed as error:  # here the functions' names can still be found
@@ -153,7 +159,7 @@ def show_one_value(computer, part, name):
 
 
 def run_show(options):
-    with join(options.dir) as computer:
+    with join(options) as computer:
         if options.name is None:
             show_parts(computer)
             return
@@ -176,7 +182,7 @@ def explain_refusal(computer, part, error):
 
 
 def run_set(options):
-    with join(options.dir) as computer:
+    with join(options) as computer:
         part, dot, name = options.name.partition(".")
         find_part(computer, part)
         if not dot:
@@ -202,7 +208,7 @@ def list_actions(computer, part):
 
 
 def run_do(options):
-    with join(options.dir) as computer:
+    with join(options) as computer:
         part, dot, value = options.part.partition(".")
         find_part(computer, part)
         if dot:
@@ -221,17 +227,28 @@ def run_do(options):
             raise Failure(f"{reason}: {error.said}" if error.said else reason) from None
 
 
-# ---- restart ----
+# ---- restart and reset ----
 
 def run_restart(options):
-    with join(options.dir) as computer:
+    with join(options) as computer:
         computer.part("pc-link")  # an end of the link before this isn't the restart
         try:
             computer.run("pc-link", "restart")
         except LinkEnded:
             pass
-    with join(options.dir, seconds=RESTART_S):
+    with join(options, seconds=RESTART_S):
         print("restarted")
+
+
+def run_reset(options):
+    if not options.nano:
+        raise Failure("only the Nano has a reset, with --nano; for an emulator, restart")
+    with Nano.start(options.port) as board:
+        try:
+            board.link.open(RESTART_S)
+        except LinkError as error:
+            raise Failure(f"it was reset, but doesn't answer: {error}") from None
+    print("restarted")
 
 
 # ---- log ----
@@ -242,7 +259,7 @@ def make_plain(line):
     return re.sub(r"\x1b(\[[0-9;?]*[A-Za-z]|[78])", "", line).rpartition("\r")[2]
 
 
-def show_log(computer):
+def show_log(computer, name):
     """Until the link ends. Returns what to say then."""
     try:
         for line in computer.follow_log():
@@ -250,28 +267,30 @@ def show_log(computer):
                 print(one, flush=True)
     except Crashed:
         # Leaving lets it end, if it has no terminal.
-        return "the emulator crashed"
+        return f"the {name} crashed"
     except LinkEnded:
-        return "the emulator ended or restarted"
+        # A restart of the board doesn't end the link.
+        return "the cable is gone" if name == "board" else "the emulator ended or restarted"
 
 
-def join_again(folder):
+def join_again(options):
     while True:
         time.sleep(LOOK_AGAIN_S)
         try:
-            return Emulator.join(folder)
+            return connect(options)
         except (InUse, LinkEnded):  # InUse: by another command, which is soon done
             pass
 
 
 def run_log(options):
+    name = "board" if options.nano else "emulator"
     try:
-        computer = Emulator.join(options.dir)
+        computer = connect(options)
         while True:
             with computer:
-                end = show_log(computer)
+                end = show_log(computer, name)
             print(f"-- {end}; waiting for it --", flush=True)
-            computer = join_again(options.dir)
+            computer = join_again(options)
             print("-- connected again --", flush=True)
     except KeyboardInterrupt:
         pass
@@ -280,9 +299,12 @@ def run_log(options):
 # ---- The command line ----
 
 def read_options():
-    parser = argparse.ArgumentParser(description="Looks into a running emulator.")
+    parser = argparse.ArgumentParser(description="Looks into a running emulator, or the Nano.")
     parser.add_argument("--dir", metavar="FOLDER", default=DEFAULT_FOLDER,
                         help="the emulator's folder (default: %(default)s)")
+    parser.add_argument("--nano", action="store_true", help="the board, in place of an emulator")
+    parser.add_argument("--port", default=DEFAULT_PORT,
+                        help="the board's serial port (default: %(default)s)")
     commands = parser.add_subparsers(metavar="COMMAND", required=True)
 
     command = commands.add_parser("log", help="show the log from now on, until Ctrl-C")
@@ -305,6 +327,9 @@ def read_options():
 
     command = commands.add_parser("restart", help="restart the computer, and wait for it")
     command.set_defaults(run=run_restart)
+
+    command = commands.add_parser("reset", help="pull the Nano's reset line, and wait for it")
+    command.set_defaults(run=run_reset)
     return parser.parse_args()
 
 

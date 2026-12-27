@@ -5,8 +5,8 @@ mostly to run tests, and to look into the running system. The same cable carries
 [kshell](../user/kshell.md) as plain text, so what the link sends goes in packets between the
 text.
 
-In the kernel it is the module `pc-link`. It works in the [emulator](emulator.md#the-link) so far,
-not yet on the Nano. On the PC, a Python package makes the requests: [PC scripts](pc-tool.md).
+In the kernel it is the module `pc-link`, in the [emulator](emulator.md#the-link) and on the
+[Nano](nano.md#the-pc-link). On the PC, a Python package makes the requests: [PC scripts](pc-tool.md).
 This page has what is needed to write another program like it, from the bytes on the cable up to
 the requests, and then the reference of the C code. Both sides can use the same code for the packets (`kernel/pc-link/packet.h`) and for the
 connection (`connection.h` beside it), which sends messages again until they arrive.
@@ -376,7 +376,7 @@ void pc_link_start(void);
 ```
 
 Creates the threads. Once, and only when the list of parts no longer changes, so after
-`drivers_start`. On the Nano nobody calls it yet.
+`drivers_start`.
 
 ### pc_link_pause, pc_link_resume
 

@@ -28,6 +28,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/pc/checks.c` | The memory checks that programs call in `make test-memory` |
 | `platform/nano/platform_types.h`, `nano.h` | The Nano's locks; what its files share |
 | `platform/nano/thread.c`, `lock.c`, `memory.c`, `system.c` | The calls of the interface, on FreeRTOS and IDF |
+| `platform/nano/console.c` | The cable: writing, the interrupt that keeps 4 KB of what arrives, `link_read` and `link_write` (3.5b) |
 | `platform/nano/button.c` | BOOT opens kshell |
 | `platform/nano/code.c` | The calls for programs, which refuse until 5.1c |
 | `platform/nano/fault.c` | Faults, stack overflows and IDF's aborts become kernel crashes |
@@ -36,6 +37,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `scripts/nano.py` | From the PC: shows the log, runs kshell and the board's tests, names the functions of a crash |
 | `test/nano/tests.txt`, `runner.c` | The list of the board's tests; runs the one the PC names |
 | `test/nano/cores.c`, `interrupt.c` | An `IrqLock` between the two cores; a real interrupt that wakes a thread |
+| `test/nano/console.c` | What arrives over the cable, also after the port overflowed (3.5b) |
 | `test/nano/accessible.c` | `mem_accessible` over the whole address space of the board |
 | `test/nano/crash.c` | What must end in a kernel crash on the board, one case per run |
 | `test/test.h`, `test/run.sh` | `CHECK`, `test_end`; runs the tests, all at once, with a time limit |

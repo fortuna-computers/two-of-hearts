@@ -8,16 +8,14 @@ Usage: python nano.py [--port PORT] log
   test    runs the tests of test/nano/tests.txt whose names start with a NAME, or all of them;
           flashes them first if the board has something else
 
-`make nano-log`, `make nano-kshell` and `make nano-test` call it. Description: doc/internals/nano.md
+It needs build/pc/libpc-link.so, which make builds: `make nano-log`, `make nano-kshell` and
+`make nano-test` do, and then call it. Description: doc/internals/nano.md
 """
 import argparse
-import fcntl
-import hashlib
 import os
 import pathlib
 import re
 import select
-import struct
 import subprocess
 import sys
 import termios
@@ -28,12 +26,11 @@ import serial
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "bringup"))
 from log import CRASHES, reset  # noqa: E402
+from pc_link.functions import TESTS_ELF, NanoFunctions, elf_hash  # noqa: E402
+from pc_link.port import BAUD, QuietSerial  # noqa: E402
 
-BAUD = 3000000
 TESTS = ROOT / "test/nano/tests.txt"
 TESTS_BUILD = ROOT / "build/nano/tests"
-TESTS_ELF = TESTS_BUILD / "two-of-hearts-tests.elf"
-OS_ELF = ROOT / "build/nano/os/two-of-hearts.elf"
 
 START_S = 5  # from the reset until the board is ready
 TEST_S = 30
@@ -62,22 +59,6 @@ class Test:
                 self.expects.pop()
         elif self.mark not in ("", "fresh", "skip"):
             raise Failure(f"{TESTS}: {self.name}: unknown mark: {self.mark}")
-
-
-class QuietSerial(serial.Serial):
-    """Opens the port without a reset. DTR and RTS are wired to the reset and to BOOT: one alone
-    does something, and Linux turns both on when it opens the port. So both go off at once."""
-
-    def _update_dtr_state(self):
-        if self.is_open:
-            super()._update_dtr_state()
-        else:
-            lines = struct.pack("I", termios.TIOCM_DTR | termios.TIOCM_RTS)
-            fcntl.ioctl(self.fd, termios.TIOCMBIC, lines)
-
-    def _update_rts_state(self):
-        if self.is_open:
-            super()._update_rts_state()
 
 
 class Board:
@@ -128,34 +109,9 @@ class Board:
         self.port.write(line.encode() + b"\n")
 
 
-def elf_hash(elf):
-    return hashlib.sha256(elf.read_bytes()).hexdigest() if elf.exists() else ""
-
-
-class Functions:
-    """Adds, after the addresses of a kernel crash, the functions they are in."""
-
-    def __init__(self):
-        self.program = None  # in the line before the addresses
-
-    def explain(self, line):
-        """What to show after this line."""
-        program, self.program = self.program, None
-        if found := re.search(r"^thread .*, program ([0-9a-f]+), called from:$", line):
-            self.program = found[1]
-        if not program:
-            return []
-        elf = next((e for e in (OS_ELF, TESTS_ELF) if elf_hash(e).startswith(program)), None)
-        if not elf:
-            return ["(no names: this program isn't the one in build/nano)"]
-        command = ["riscv32-esp-elf-addr2line", "-pfiaC", "-e", str(elf), *line.split()]
-        done = subprocess.run(command, capture_output=True, text=True)
-        return (done.stdout + done.stderr).replace(f"{ROOT}/", "").splitlines()
-
-
 def show_log(port):
     board = Board(port)
-    functions = Functions()
+    functions = NanoFunctions()
     board.reset()
     try:
         while True:
@@ -170,7 +126,7 @@ def run_kshell(port):
     if not sys.stdin.isatty():
         raise Failure("kshell needs a terminal")
     board = Board(port, QuietSerial)
-    functions = Functions()
+    functions = NanoFunctions()
     line = b""
     before = termios.tcgetattr(sys.stdin)
     raw = termios.tcgetattr(sys.stdin)
@@ -252,7 +208,7 @@ def read_crash(board, test, output):
     it isn't what the test expects, or None."""
     crash = output[-1].split("CRASH: ", 1)[-1]
     after = []
-    functions = Functions()
+    functions = NanoFunctions()
     limit = time.monotonic() + test.silent + 5
     while (line := board.line(min(time.monotonic() + test.silent, limit))) is not None:
         after += [line, *functions.explain(line)]

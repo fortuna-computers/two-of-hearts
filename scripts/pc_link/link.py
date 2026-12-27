@@ -17,6 +17,7 @@ LOG_FILE_MS = 50  # how often a log in a file is looked at
 
 CRASH_MARK = "kernel: CRASH: "
 START_MARK = "kernel: Two of Hearts "
+KSHELL_CRASHED_MARK = b"The kernel crashed: "  # in its title
 
 CLOSED = NUMBERS["CONNECTION_CLOSED"]
 OPENING = NUMBERS["CONNECTION_OPENING"]
@@ -79,13 +80,17 @@ class Link:
     log_file: the number of an open file to which all the computer's text goes too. Then the text is
     taken from there, since the line only has what was written after the connection.
 
+    crashed_before: the report of the Crashed for a computer that had crashed before the connection,
+    where the first bytes open kshell. Without it nothing is said about that.
+
     A thread of its own does all the work with the line, so that the connection stays alive whatever
     the script is doing. All the methods can be used from several threads."""
 
-    def __init__(self, line, log_file=None):
+    def __init__(self, line, log_file=None, crashed_before=None):
         self._line = line
         self._log_file = log_file
         self._log_position = 0
+        self._crashed_before = crashed_before
         self._wake = os.eventfd(0, os.EFD_CLOEXEC | os.EFD_NONBLOCK)
 
         self._changed = threading.Condition()  # covers what follows, down to the thread's own
@@ -108,6 +113,7 @@ class Link:
         self._opened = False
         self._sent = set()  # numbers without an answer: the computer has a limit for them
         self._crash_line = None  # where the report begins in _lines
+        self._crashed = False  # then a packet would only be keys for kshell
         self._last_text = 0.0
         self._line_closed = False
         self._text_function = TextFunction(self._take_line_text)  # C keeps no reference to it
@@ -358,12 +364,18 @@ class Link:
             *lines, self._last_line = (self._last_line + more).split(b"\n")
             for line in lines:
                 self._add_line(line.decode("utf-8", "replace").rstrip("\r"))
+            crashed_before = (self._crashed_before and self._state == OPENING and
+                              KSHELL_CRASHED_MARK in b"\n".join([*lines, self._last_line]))
             self._changed.notify_all()
+        if crashed_before:
+            self._crashed = True
+            self._finish(Crashed, self._crashed_before)
 
     def _add_line(self, line):
         self._lines.append(line)
         if CRASH_MARK in line and self._crash_line is None and not self._end:
             self._crash_line = len(self._lines) - 1
+            self._crashed = True
         # On a cable nothing else tells that it restarted while kshell was open.
         if START_MARK in line and self._state == PAUSED:
             self._finish(LinkEnded, "the computer restarted")
@@ -428,7 +440,8 @@ class Link:
     def _write_packets(self):
         packet = ctypes.c_void_p()
         while size := library.connection_next(self._connection, ctypes.byref(packet), _now_us()):
-            self._write(ctypes.string_at(packet, size))
+            if not self._crashed:
+                self._write(ctypes.string_at(packet, size))
 
     def _write(self, data):
         if not data:

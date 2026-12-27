@@ -9,13 +9,14 @@ import subprocess
 import tempfile
 import time
 
-from .functions import EmulatorFunctions
+from .functions import EmulatorFunctions, NanoFunctions
 from .library import NUMBERS
-from .link import REQUEST_S, InUse, Link, LinkEnded, Refused, TimeLimit
+from .link import REQUEST_S, InUse, Link, LinkEnded, LinkError, Refused, TimeLimit
 from .structs import (IntrospectionAction, IntrospectionItem, IntrospectionPart,
                       IntrospectionRequest, IntrospectionText, IntrospectionValue, to_python)
 
 DEFAULT_FOLDER = "~/.two-of-hearts"
+DEFAULT_PORT = "/dev/ttyACM0"
 START_S = 30
 STOP_S = 10  # after SIGTERM, before SIGKILL
 LOOK_AGAIN_S = 0.02
@@ -191,6 +192,29 @@ class _UserLock:
             self._file = None
 
 
+def _try_until(join_now, seconds):
+    """What join_now returns. It gets the time limit for an answer, or None if seconds is 0."""
+    limit = time.monotonic() + seconds
+    while True:
+        try:
+            return join_now(limit if seconds else None)
+        except (InUse, LinkEnded):
+            if time.monotonic() >= limit:
+                raise
+        time.sleep(LOOK_AGAIN_S)
+
+
+def _wait_answer(link, limit):
+    """Until the computer answers. Without a limit it isn't asked. On a failure closes the link."""
+    if limit is None:
+        return
+    try:
+        link.open(max(limit - time.monotonic(), LOOK_AGAIN_S))
+    except BaseException:
+        link.close()
+        raise
+
+
 class _Socket:
     """The line to an emulator."""
 
@@ -290,14 +314,7 @@ class Emulator(Computer):
         """Connects to the emulator that has this folder, which goes on after close. With seconds,
         waits so long until it answers: for one that is starting or restarting, or in use."""
         folder = os.path.abspath(os.path.expanduser(folder))
-        limit = time.monotonic() + seconds
-        while True:
-            try:
-                return cls._join_now(folder, limit if seconds else None)
-            except (InUse, LinkEnded):
-                if time.monotonic() >= limit:
-                    raise
-            time.sleep(LOOK_AGAIN_S)
+        return _try_until(lambda limit: cls._join_now(folder, limit), seconds)
 
     @classmethod
     def _join_now(cls, folder, answer_limit):
@@ -310,13 +327,8 @@ class Emulator(Computer):
         line.user_lock = user_lock
         number = line.process()
         link = Link(line)
-        if answer_limit is not None:
-            # The first connection after a restart may still reach the old socket, which closes.
-            try:
-                link.open(max(answer_limit - time.monotonic(), LOOK_AGAIN_S))
-            except BaseException:
-                link.close()
-                raise
+        # The first connection after a restart may still reach the old socket, which closes.
+        _wait_answer(link, answer_limit)
         return cls(link, number)
 
     def close(self):
@@ -331,3 +343,41 @@ class Emulator(Computer):
                 self.process.wait()
         if self._output:
             self._output.close()
+
+
+class Nano(Computer):
+    """The board, over the Type-C cable. Made with start or join. close leaves it running."""
+
+    def __init__(self, link):
+        super().__init__(link, NanoFunctions())
+
+    @classmethod
+    def start(cls, port=DEFAULT_PORT):
+        """Resets the board. Its log is whole, from the first line."""
+        return cls._connect(port, reset=True)
+
+    @classmethod
+    def join(cls, port=DEFAULT_PORT, seconds=0):
+        """Connects to the board as it is. With seconds, waits so long until it answers: for one that
+        is restarting, or in use."""
+        return _try_until(lambda limit: cls._connect(port, limit), seconds)
+
+    @classmethod
+    def _connect(cls, port, answer_limit=None, reset=False):
+        try:
+            from .port import Cable
+        except ImportError as error:
+            raise LinkError(f"the Nano needs pyserial, which this Python doesn't have: {error}") \
+                from error
+        user_lock = _UserLock(port)
+        try:
+            cable = Cable(port)
+        except OSError as error:
+            user_lock.free()
+            raise LinkEnded(f"no board at {port}: {error.strerror or error}") from error
+        cable.user_lock = user_lock
+        if reset:
+            cable.reset()
+        link = Link(cable, crashed_before="the board has crashed; make nano-kshell shows why")
+        _wait_answer(link, answer_limit)
+        return cls(link)

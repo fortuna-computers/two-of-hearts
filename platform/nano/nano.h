@@ -7,6 +7,12 @@
 /* All that comes before the kernel's first thread. Call it once, from app_main. */
 void nano_init(void);
 
+/* From then on an interrupt keeps the last 4 KB that arrived over the cable, for console_read, which
+ * otherwise has only the 128 bytes of the port. The driver `uart` turns it off while it runs, since
+ * it needs the interrupt itself. Only from a thread on core 0. */
+void console_receive_on(void);
+void console_receive_off(void);
+
 /* From then on the button BOOT opens kshell. */
 void button_init(void);
 

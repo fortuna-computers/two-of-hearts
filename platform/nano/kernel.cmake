@@ -23,8 +23,6 @@ function(nano_add_kernel)
     target_include_directories(${COMPONENT_LIB} PRIVATE ${heap})
     # gnu17, not c17: IDF's headers use "asm".
     target_compile_options(${COMPONENT_LIB} PRIVATE -std=gnu17 -Wall -Wextra -Werror)
-    # Until the PC link exists (3.3), Ctrl-\\ sent by the PC opens kshell.
-    target_compile_definitions(${COMPONENT_LIB} PRIVATE KSHELL_OPENS_FROM_CABLE)
     # fault.c has the function that takes its place.
     target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")
 endfunction()
