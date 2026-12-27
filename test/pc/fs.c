@@ -1,0 +1,230 @@
+/* The module fs on the emulator's SD card: the test moves the card's file away and puts others in
+ * its place, and fs finds out by itself. */
+#include "fs.h"
+
+#include <sys/stat.h>
+
+#include "../kernel/volume.h"
+#include "devices/disk.h"
+#include "image.h"
+#include "log.h"
+#include "pc.h"
+
+#define WAIT_FOR(condition) \
+    while (!(condition))    \
+    thread_sleep(1)
+
+static atomic_int mounted, unmounted;
+static _Atomic(Volume *) last;
+
+static void mounted_event(Volume *v)
+{
+    CHECK(atomic_load(&mounted) == atomic_load(&unmounted));
+    atomic_store(&last, v);
+    atomic_fetch_add(&mounted, 1);
+}
+
+static void unmounted_event(Volume *v)
+{
+    CHECK(v == atomic_load(&last) && volume_look(v, "") == ERROR_GONE);
+    atomic_fetch_add(&unmounted, 1);
+}
+
+static MountEvents events = { mounted_event, unmounted_event };
+
+/* Does this in the folder, and waits until so many cards went and came. */
+#define CHANGE(command, leave, come)                                                      \
+    do {                                                                                  \
+        int gone = atomic_load(&unmounted) + (leave), in = atomic_load(&mounted) + (come); \
+        run(command);                                                                     \
+        WAIT_FOR(atomic_load(&unmounted) == gone && atomic_load(&mounted) == in);         \
+    } while (0)
+
+static int count_in_log(const char *text)
+{
+    static char log[64 * 1024 + 1];
+    int count = 0;
+
+    log[log_read(log, sizeof log - 1)] = '\0';
+    for (const char *at = log; (at = strstr(at, text)); at++)
+        count++;
+    return count;
+}
+
+static void test_start(Volume *v)
+{
+    VolumeInfo info;
+
+    CHECK(v && atomic_load(&mounted) == 1 && atomic_load(&last) == v && !fs_next(v));
+    CHECK(volume_info(v, &info) == OK && strcmp(info.name, "sd") == 0 &&
+          strcmp(info.format, "FAT32") == 0 && !info.read_only);
+    WAIT_FOR(count_in_log("fs: sd: mounted, FAT32, 39 MB\n") == 1);
+    volume_put(v, "which", "first");
+}
+
+static void test_out_and_in(Volume *v)
+{
+    CHANGE("mv card.img first.img", 1, 0);
+    CHECK(!fs_next(NULL) && volume_look(v, "which") == ERROR_GONE);
+    CHECK(count_in_log("fs: sd: unmounted: its card is gone\n") == 1);
+    CHANGE("mv first.img card.img", 0, 1);
+    CHECK(fs_next(NULL) == v && volume_has(v, "which", "first"));
+}
+
+/* Between two checks: fs never sees an empty slot. */
+static void test_swap(Volume *v)
+{
+    VolumeInfo info;
+
+    CHANGE("ln card.img first.img && mv second.img card.img", 1, 1);
+    CHECK(fs_next(NULL) == v && volume_look(v, "which") == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_info(v, &info) == OK && strcmp(info.format, "exFAT") == 0);
+    WAIT_FOR(count_in_log("fs: sd: ignored 1 other partition\n") == 1);
+    volume_put(v, "which", "second");
+}
+
+/* Without waiting for the next check: the driver doesn't answer, is restarted, and has no card. */
+static void test_out_while_open(Volume *v)
+{
+    static uint8_t data[200000];
+    File *file;
+    Folder *root;
+    size_t done;
+    int gone = atomic_load(&unmounted) + 1;
+
+    CHECK(volume_open(v, "large", OPEN_WRITE | OPEN_NEW, &file) == OK);
+    CHECK(file_write(file, 0, data, sizeof data, &done) == OK && file_flush(file) == OK);
+    CHECK(volume_open_folder(v, "", &root) == OK);
+    run("mv card.img second.img");
+    CHECK(file_read(file, 0, data, sizeof data, &done) == ERROR_GONE);
+    WAIT_FOR(atomic_load(&unmounted) == gone);
+    CHECK(file_append(file, "x", 1, &done) == ERROR_GONE);
+    CHANGE("mv second.img card.img", 0, 1);
+    CHECK(file_read(file, 0, data, sizeof data, &done) == ERROR_GONE);
+    CHECK(file_close(file) == ERROR_GONE);
+    folder_close(root);
+    CHECK(volume_has(v, "which", "second"));
+}
+
+static void test_by_hand(Volume *v)
+{
+    int before = atomic_load(&mounted);
+
+    CHECK(fs_unmount(v) == OK && !fs_next(NULL) && volume_look(v, "") == ERROR_GONE);
+    thread_sleep(1200); /* the checks don't mount it again */
+    CHECK(atomic_load(&mounted) == before && !fs_next(NULL));
+    CHECK(fs_mount(v) == OK && fs_next(NULL) == v && volume_has(v, "which", "second"));
+    CHECK(atomic_load(&mounted) == before + 1);
+
+    /* Taking it out and putting it in does. */
+    CHECK(fs_unmount(v) == OK);
+    CHANGE("rm card.img && cp first.img card.img", 0, 1);
+    CHECK(volume_has(v, "which", "first"));
+}
+
+static void test_read_only(Volume *v)
+{
+    VolumeInfo info;
+
+    CHANGE("cp first.img other.img && chmod 400 other.img && mv -f other.img card.img", 1, 1);
+    CHECK(volume_info(v, &info) == OK && info.read_only && volume_has(v, "which", "first"));
+    CHECK(volume_create_folder(v, "a") == ERROR_FILE_READ_ONLY);
+    CHECK(volume_try_open(v, "which", OPEN_WRITE) == ERROR_FILE_READ_ONLY);
+    CHECK(volume_remove(v, "which") == ERROR_FILE_READ_ONLY);
+    WAIT_FOR(count_in_log("fs: sd: mounted, FAT32, 39 MB, read-only\n") == 1);
+}
+
+static void test_unreadable(void)
+{
+    const char *line = "fs: ERROR: sd: can't be mounted: no FAT, exFAT or partition table\n";
+
+    CHANGE("truncate -s 1M other.img && mv -f other.img card.img", 1, 0);
+    WAIT_FOR(count_in_log(line) == 1);
+    thread_sleep(2200); /* two checks */
+    CHECK(count_in_log(line) == 1 && !fs_next(NULL));
+}
+
+/* ---- The clock ---- */
+
+#define NOW (INT64_C(1782000001) * 1000000 + 999999) /* 2026-06-21 00:00:01.999999 UTC */
+#define HOURS(n) ((n) * INT64_C(3600000000))
+
+static int64_t now(void)
+{
+    return NOW;
+}
+
+static int64_t date_of(Volume *v, const char *path)
+{
+    FileInfo info;
+
+    CHECK(volume_file_info(v, path, &info) == OK);
+    return info.changed;
+}
+
+static void test_clock(Volume *v)
+{
+    static const FileChanges first = { .set_changed = true, .changed = INT64_MIN };
+    static const FileChanges last_date = { .set_changed = true, .changed = INT64_MAX };
+    const int64_t even = INT64_C(1782000000) * 1000000; /* cards count in steps of 2 seconds */
+    FileInfo info;
+    File *file;
+
+    CHANGE("mv -f first.img card.img", 0, 1);
+    CHECK(date_of(v, "which") == INT64_C(1767225600) * 1000000); /* there was no clock */
+    volume_set_clock(now, -180);
+    CHECK(volume_now() == NOW && volume_minutes_east() == -180);
+    volume_put(v, "in Brazil", "x");
+    CHECK(date_of(v, "in Brazil") == even);
+    CHECK(volume_open(v, "in Brazil", OPEN_WRITE | OPEN_EMPTY, &file) == OK);
+    CHECK(file_info(file, &info) == OK && info.changed == even && file_close(file) == OK);
+    CHECK(volume_create_folder(v, "folder") == OK && date_of(v, "folder") == even);
+
+    /* The card has the local time, 21:00 of the day before. */
+    volume_set_clock(now, 0);
+    CHECK(date_of(v, "in Brazil") == even - HOURS(3));
+    volume_set_clock(now, 330);
+    volume_put(v, "in India", "x");
+    CHECK(date_of(v, "in India") == even);
+    CHECK(volume_change(v, "in India", &first) == OK && volume_look(v, "in India") == OK);
+    CHECK(date_of(v, "in India") == INT64_C(315532800) * 1000000 - HOURS(5) - HOURS(1) / 2);
+    CHECK(volume_change(v, "in India", &last_date) == OK);
+    CHECK(date_of(v, "in India") == INT64_C(4354819198) * 1000000 - HOURS(5) - HOURS(1) / 2);
+    volume_set_clock(now, 0);
+}
+
+void kernel_main(void)
+{
+    static char path[100];
+
+    images_begin();
+    run("truncate -s 40M card.img && mkfs.fat -F 32 -s 1 card.img");
+    /* The second one has two partitions. */
+    run("truncate -s 20M part.img && mkfs.exfat part.img && truncate -s 1M second.img && "
+        "cat part.img >>second.img && truncate -s 22M second.img && "
+        "printf 'label: dos\\nstart=2048, size=40960, type=7\\nstart=43008, size=1000, type=83\\n'"
+        " | sfdisk second.img && rm part.img");
+    snprintf(path, sizeof path, "%s/card.img", folder);
+    disk_init(path);
+
+    fs_init();
+    fs_register(&events);
+    drivers_start(platform_drivers);
+    fs_start();
+    Volume *v = fs_next(NULL);
+    test_start(v);
+    if (v) {
+        test_out_and_in(v);
+        test_swap(v);
+        test_out_while_open(v);
+        test_by_hand(v);
+        test_read_only(v);
+        test_unreadable();
+        test_clock(v);
+        CHECK(fs_unmount(v) == OK);
+    }
+    drivers_stop();
+    run("fsck.fat -n card.img");
+    images_end();
+    test_end();
+}

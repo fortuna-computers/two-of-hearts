@@ -14,9 +14,9 @@ their errors are the same.
 
 ## What is built
 
-Today only the FAT code (`kernel/fs/fat.h`) makes volumes. It has every call, but it needs
-care with files that are open ([The FAT code](#the-fat-code)). The kernel doesn't mount
-cards yet: only the tests do.
+The FAT code (`kernel/fs/fat.h`) makes volumes from a disk's sectors, and the module
+[fs](fs.md) uses it to mount the cards. Both have every call, but they need care with files
+that are open ([The FAT code](#the-fat-code)).
 
 ## Paths
 
@@ -77,6 +77,7 @@ From threads only.
 - Folders: [`volume_open_folder`](#volume_open_folder), [`folder_next`](#folder_next),
   [`folder_close`](#folder_close)
 - The volume: [`volume_info`](#volume_info)
+- The clock of all volumes: [`volume_set_clock`](#volume_set_clock)
 
 ### FileInfo
 
@@ -276,6 +277,18 @@ The volume's `format` (such as `exFAT`), `size` and `free` in bytes, and `read_o
 `name` is for the module that mounts it; from the FAT code it is empty. The free space may
 take long the first time, since the whole table may have to be read.
 
+### volume_set_clock
+
+```c fragment
+void volume_set_clock(int64_t (*now)(void), int minutes_east);
+```
+
+Gives all volumes the time and the time zone. `now` returns microseconds since 1970, UTC, and
+may be called by any thread. `minutes_east` is for the dates on cards, which are in local
+time: -180 in Brazil. Until it is called, what changes gets 2026-01-01, and the zone is UTC.
+
+Nobody calls it yet.
+
 ## Making a volume
 
 Fill in a `VolumeFunctions` with one function for each call; a NULL gives
@@ -284,6 +297,8 @@ set `volume` in the last two.
 
 The inline calls already check `how`, and set `*file`, `*folder`, `*got`, `*written` and
 `name` to nothing before your function runs.
+
+The date of what changes is `volume_now()`, and `volume_minutes_east()` is the time zone.
 
 `test/kernel/volume.h` has the tests that every volume must pass. Its first comment says how
 to call them.
@@ -311,8 +326,8 @@ by ChaN. It reads a [`Sectors`](#sectors), and not a device.
 - FAT has no links and no executables, so two of its marks are used: a hidden file is a
   link if it has one line of text, of 1 to 1,023 bytes, without a line end; any other hidden
   file is an ordinary one. A "system" file is executable.
-- Dates on the card are taken as UTC for now. One that was never set is 1980-01-01. Until the
-  kernel has a clock, what changes gets 2026-01-01.
+- Dates on the card are in local time, with the zone of
+  [`volume_set_clock`](#volume_set_clock). One that was never set is 1980-01-01.
 
 ### Sectors
 

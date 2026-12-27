@@ -136,7 +136,7 @@ purpose.
 
 `make run CARD=card.img`, or `--card card.img`, puts in a card whose sectors are in that
 file, driven through `disk.h` as any other (see [Drivers](drivers.md#diskh)). Without it
-the slot is empty. Nothing reads the files on the card yet.
+the slot is empty. The module [fs](fs.md) mounts it as `sd`.
 
 The emulator doesn't create or format images. Linux does:
 

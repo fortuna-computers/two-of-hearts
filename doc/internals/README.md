@@ -9,6 +9,7 @@ How Two of Hearts works inside, for whoever changes it.
 - [Drivers](drivers.md): how the kernel reaches the hardware, and every driver interface
 - [Parts](parts.md): every driver and module in one list, with its status, errors, values and actions
 - [Volumes](volume.md): files and folders: the interface of all file systems, and the FAT code
+- [Cards](fs.md): the module `fs`, which mounts the cards by itself
 - [Programs](kernel-programs.md): starting, stopping and pausing programs, and how they ended
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command

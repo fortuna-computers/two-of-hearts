@@ -81,6 +81,7 @@ refuse 0 'Usage:' --help
 # The SD card. A refused one is tried in a folder of its own, since the first emulator is running.
 card=$tmp/card.img
 truncate -s 1M "$card"
+PATH=$PATH:/usr/sbin:/sbin mkfs.fat "$card" >/dev/null
 truncate -s 1000 "$tmp/odd.img"
 : >"$tmp/empty.img"
 
@@ -104,7 +105,13 @@ kill -9 $first
 wait $first 2>/dev/null
 start card --card "$card"
 grep -q 'drivers: sd: added PC card card.img$' "$tmp/card.log" || fail "no card after kill -9"
+for _ in $(seq 100); do
+    grep -q 'fs: sd: mounted, FAT12, ' "$tmp/card.log" && break
+    sleep 0.05
+done
 stop $pid card INT
+grep -q 'fs: sd: mounted, FAT12, ' "$tmp/card.log" || fail "the card wasn't mounted"
+grep -q 'fs: sd: unmounted: its card is gone$' "$tmp/card.log" || fail "the card wasn't unmounted"
 
 refuse 1 "cannot use $tmp as the SD card: Is a directory" --dir "$tmp/second" --card "$tmp"
 refuse 1 "empty.img as the SD card: the file is empty" --dir "$tmp/second" --card "$tmp/empty.img"

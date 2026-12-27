@@ -72,7 +72,6 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 7.1c fs: the module, which mounts cards by itself, with its values and actions. After 7.1b. Plan: `.claude/plans/fs-mount.md`. | ✅ | M | Opus |
 | 7.1d fs: several users of one file; removing and renaming an open one; exact dates. After 7.1c. Plan: `.claude/plans/fs-open-files.md`. | ✅ | M | Opus |
 | 7.1e fs: saving by itself, the "not finished" mark, driver restarts, a card pulled out. After 7.1d. Plan: `.claude/plans/fs-saving.md`. | ✅ | L | Opus |
 | 7.2 `ramdisk`, the files of `/tmp`, with the same calls and tests as 7.1. After 7.1d. Plan: `.claude/plans/ramdisk.md`. | ✅ | M | Opus |

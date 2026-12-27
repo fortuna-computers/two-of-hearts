@@ -102,10 +102,26 @@ DRESULT disk_ioctl(BYTE drive, BYTE command, void *argument)
     return e == OK ? RES_OK : RES_ERROR;
 }
 
-/* The date of changes. 2026-01-01 until there is a clock (7.1c). */
+/* Cards have the local time. */
+static uint32_t to_card_date(int64_t time)
+{
+    int64_t east = volume_minutes_east() * INT64_C(60000000);
+
+    /* So far from any date of a card, the zone changes nothing. */
+    if (east > 0 ? time > INT64_MAX - east : time < INT64_MIN - east)
+        east = 0;
+    return to_fat_date(time + east);
+}
+
+static int64_t from_card_date(uint32_t date)
+{
+    return from_fat_date(date) - volume_minutes_east() * INT64_C(60000000);
+}
+
+/* The date of changes. */
 DWORD get_fattime(void)
 {
-    return to_fat_date(INT64_C(1767225600) * 1000000);
+    return to_card_date(volume_now());
 }
 
 void *ff_memalloc(UINT size)
@@ -258,7 +274,7 @@ static Error fill_info(FatVolume *v, const char *fat_path, FileInfo *info)
     *info = (FileInfo){
         .type = is_folder ? FILE_FOLDER : FILE_ORDINARY,
         .size = is_folder ? 0 : f->fsize,
-        .changed = from_fat_date((uint32_t)f->fdate << 16 | f->ftime),
+        .changed = from_card_date((uint32_t)f->fdate << 16 | f->ftime),
         .executable = !is_folder && (f->fattrib & AM_SYS),
         .read_only = f->fattrib & AM_RDO,
     };
@@ -300,7 +316,7 @@ static Error find(FatVolume *v, char *fat_path, FileInfo *info)
     FRESULT result;
 
     if (!fat_path[2]) { /* the main folder, which has no entry anywhere */
-        *info = (FileInfo){ .type = FILE_FOLDER, .changed = from_fat_date(0) };
+        *info = (FileInfo){ .type = FILE_FOLDER, .changed = from_card_date(0) };
         return OK;
     }
     result = f_stat(fat_path, &v->found);
@@ -405,7 +421,7 @@ static Error change(Volume *volume, const char *path, const FileChanges *changes
     if (e == OK && which)
         e = to_error(v, f_chmod(fat_path, marks, which));
     if (e == OK && changes->set_changed) {
-        uint32_t date = to_fat_date(changes->changed);
+        uint32_t date = to_card_date(changes->changed);
 
         v->found.fdate = (WORD)(date >> 16);
         v->found.ftime = (WORD)date;
@@ -608,7 +624,7 @@ static void forget_error(FIL *fil)
 /* After a call that changes the file. What it did before an error has to be saved too. */
 static Error end_change(FatVolume *v, FatFile *f, FRESULT result)
 {
-    f->info.changed = from_fat_date(get_fattime());
+    f->info.changed = from_card_date(get_fattime());
     f->fil.flag |= FIL_CHANGED;
     if (result != FR_OK)
         forget_error(&f->fil);
@@ -688,7 +704,7 @@ static Error open_found(FatVolume *v, FatFile *f, const char *fat_path, unsigned
 
     if (is_new) {
         e = to_error_of_new(v, f_open(&f->fil, fat_path, mode | FA_CREATE_NEW));
-        f->info = (FileInfo){ .type = FILE_ORDINARY, .changed = from_fat_date(get_fattime()) };
+        f->info = (FileInfo){ .type = FILE_ORDINARY, .changed = from_card_date(get_fattime()) };
     } else {
         e = to_error(v, f_open(&f->fil, fat_path, mode));
         /* Not by FatFs's FA_CREATE_ALWAYS, which clears the marks. */

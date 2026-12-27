@@ -12,6 +12,7 @@ The documentation of Two of Hearts, a homebrew computer with its own operating s
   - [Drivers](internals/drivers.md)
   - [Parts](internals/parts.md)
   - [Volumes](internals/volume.md)
+  - [Cards](internals/fs.md)
   - [Programs](internals/kernel-programs.md)
   - [Kernel calls](internals/calls.md)
   - [Kshell's code](internals/kernel-kshell.md)
