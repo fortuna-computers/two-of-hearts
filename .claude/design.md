@@ -145,13 +145,11 @@ List in DECISIONS "Chip features the kernel supports". What is known to need tho
 The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a PC that boots it directly must stay possible.
 
 - **Threads, locks and time** come from the platform, through a small interface, `kernel/platform.h` (DECISIONS "The platform interface"; the calls are in `doc/internals/platform.md`).
-  - Note for programs on the Nano (5.1c), read in IDF 6.1.1 on 2026-12-25, nothing tried:
-    - `code_stop` on a program stuck in a loop: `vTaskSuspend` works on a task running on the other core (it makes that core switch, `tasks.c`); making the task go back to kernel code means changing its saved registers, our own RISC-V code. Try it early.
-    - `code_pause` and `code_resume` (4.2b) need the Nano's version too: probably `vTaskSuspend` as well, but only while the program's own instructions run, never inside a kernel call. `test/pc/pause.c` and `test/kernel/programs.c` say what it must do; until then both calls are kernel crashes on the Nano.
+  - Programs on the Nano are planned in 5.1c1 to 5.1c3: how a program is stopped and paused there is in `plans/programs-nano-stop.md` (read in IDF, not tried).
 
 - **The kshell button**: the platform tells the kernel "the user asked for kshell"; on the Nano it is BOOT (DECISIONS "The kshell button is in the platform interface"). It calls `kshell_ask` (4.2d; BOOT in 4.2i).
 
-- **Memory protection** is a compile-time option (DECISIONS). The kernel says which areas a program may use; the platform enforces it. On the P4 that means program (user) mode and the PMP. ESP-IDF 6.1 appears to run everything in machine mode and already uses part of the PMP's list ("Memory of a program" below), so whether enough is left for programs is the first thing to test.
+- **Memory protection** is a compile-time option (DECISIONS). The kernel says which areas a program may use; the platform enforces it. On the P4 that means program (user) mode and the PMP. ESP-IDF 6.1 runs everything in machine mode and already uses part of the PMP's list ("Memory of a program" below). The trial is 5.1d1.
 - **Calls to the kernel** go through one gate: a trap when protection is on, a direct call when it is off. The program says which call it wants by number (DECISIONS "Programs and the gate (6.2)").
 
 ### Emulator
@@ -618,9 +616,9 @@ All decided, except what is marked "to define" or "to test":
 
 A program starts with 64 KB and grows in pieces, each twice the one before (DECISIONS). Shared blocks are apart.
 
-To test early, with memory protection:
+To test in 5.1d1, with memory protection:
 - How many PMP entries are left for us. Only the running program's pieces need one each (sizes that are powers of two, aligned, fit one entry), swapped when the kernel switches programs. ESP-IDF 6.1 (`cpu_region_protect.c`) uses entries up to 15 on chips before revision 3. From revision 3 it goes up to 30, but leaves 8, 9 and 14 to 26 empty if its own memory protection (`CONFIG_ESP_SYSTEM_MEMPROT`) is off; with it on, it fills nearly all of them, up to 31.
-- The order of the entries: the first match wins, so ESP-IDF's own entry that opens all of the PSRAM must not come before ours.
+- The order of the entries: the first match wins, and ESP-IDF's are locked, so they hold for programs too. Those that open the internal memory (4 to 9) and the registers (27) come before any free one, so its list has to be replaced by ours (read 2026-12-27; `plans/protection-trial.md`).
 - If there are too few: programs that need a lot start with a bigger first piece, or only the kernel is protected (DECISIONS), which needs very few entries.
 
 ### Communication between programs (IPC)
