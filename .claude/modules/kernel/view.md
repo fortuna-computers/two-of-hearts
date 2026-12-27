@@ -15,6 +15,7 @@ The choices without a reference are in "The small choices", below.
 - **Comments**: under a key `"#"` in the same part as what they explain, `window/#/width`; ordinary `#` lines in a TOML file (DECISIONS "A comment is inside the part of what it explains").
 - **A program that crashes**: its changes that weren't flushed don't go to the card (DECISIONS "A crash doesn't save a database").
 - **Saving**: the new text goes to a file beside the old one, then takes its place. After a power cut there is the old version or the new one, never half; opening the database puts right a cut between the two steps. A database that nobody changed isn't written.
+- **A file renamed or moved while open as a database**: the save goes to its new name, in the format of that name; the same when a folder above it is renamed (Decisions, "A save follows a renamed file"). If the file was removed, a save doesn't bring it back (DECISIONS "Removing something that is open").
 - **Layout**: a save keeps the order of the keys and the comments, not blank lines and spacing. New keys go at the end of their part.
 - **Comments in odd places** (TOML): one at the end of a line moves above it, one inside a list joins the list's comment, one at the end of the file stays there.
 - **Refused files**, with the line: a key that appears twice, a whole number too big for 64 bits.
@@ -48,9 +49,9 @@ The choices without a reference are in "The small choices", below.
 Those about what programs see are in DECISIONS, marked (7.5).
 
 - **2026-12-27, The small choices (7.5).** (Claude's picks, Andre agreed.) Everything above without a reference. `block_open_as` goes away: the name of a file decides its format. This file is `view`'s own.
+- **2026-12-27, A save follows a renamed file (7.5).** (Andre.) `game.toml` renamed to `old.toml` while a program has it as a database is saved as `old.toml`; renamed to `game.json`, the next save writes JSON. Why: open files already behave so, and every rename passes through `view`, as a change of a key in a folder. The cost: `view` updates its open databases on every rename, of the folders above too. Rejected: saving to the old name, which would bring the file back; refusing the rename.
 
 ## Open design questions
 
 - The calls, exactly: those of programs, and the struct that modules register.
-- What happens to an open database when its file is renamed or moved: a save swaps files by name, and the format follows the name.
 - When a save swaps the files, the new one needs the marks (executable, read-only) of the old one.
