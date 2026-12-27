@@ -434,7 +434,7 @@ The same table lists the actions of the driver or module (DECISIONS "Drivers and
 
 Each command on a resource takes a path, and opens and closes it by itself: `read /sd/notes.txt`, `write /proc/12/signals stop` (DECISIONS "Kshell's commands on resources open and close by themselves").
 
-A crude full-screen text editor, `edit`, serves files and databases; a database appears as JSON, and a save with an error in it is refused, says the line, and stays in the editor. `set /settings/audio volume 40` changes one key of a database (DECISIONS "Kshell has one text editor, and `set` for a single value"). `unset /settings/audio volume` deletes one key.
+A crude full-screen text editor, `edit`, serves files and databases; a database appears as TOML or JSON, by its name (DECISIONS "The name of a file says if it is TOML or JSON"), and a save with an error in it is refused, says the line, and stays in the editor. `set /settings/audio volume 40` changes one key of a database (DECISIONS "Kshell has one text editor, and `set` for a single value"). `unset /settings/audio volume` deletes one key.
 
 The programs are paused, but `run 2000` lets them go for 2000 milliseconds, and `run` until a key is pressed (DECISIONS "Kshell can let the programs run for a while"). A program that draws straight to the screen, such as a full-screen game, stays paused, and kshell says so.
 
@@ -573,10 +573,10 @@ Streams, blocks and databases, and the JSON and TOML text of databases (DECISION
 - **Values inside values**: a key is a path with slashes, `db_get(db, "players/1/name")`, in every database, folders too (`song.mp3/size`) (DECISIONS "A key is a path with slashes").
 - **Types**: one call per type to read and one to change, such as `db_get_int(db, "score", &score)`; another type there is an error, and a call tells the type of a value (DECISIONS "One call per type of value"). The list of calls is still to be made.
 - **Waiting for a change**: on the whole database or on one key with all that is inside it; the program hears only that something changed, and reads again (DECISIONS "Waiting for a change in a database").
-- **TOML**: only for programs that ask with `block_open_as`; ported programs see JSON, for now (DECISIONS "Ported programs see databases as JSON").
+- **TOML or JSON**: a file whose name ends in `.json` is JSON, any other is TOML, on the card and for every program that opens it as text (DECISIONS "The name of a file says if it is TOML or JSON").
 - **A program that crashes**: its changes that weren't flushed don't go to the card (DECISIONS "A crash doesn't save a database").
 
-Open: whether a program stopped from outside counts as a crash; how `~` in a file name is written in a key (JSON Pointer writes it `~0`); the details of databases, TOML and comments, streams, blocks; the struct that modules register.
+Open: the text of a database that isn't a file, such as `/proc/12/info` (TOML too, by the same rule? Claude's proposal, not agreed yet); whether `block_open_as` is still needed, to see a database in the other format; whether a program stopped from outside counts as a crash; how `~` in a file name is written in a key (JSON Pointer writes it `~0`); the details of databases, TOML and comments, streams, blocks; the struct that modules register.
 
 ### File systems
 
@@ -694,16 +694,15 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 - **Folders** are databases (DECISIONS). `db_create` makes a new name in one (DECISIONS). It must be able to fail if the name exists, in one step, for POSIX's `O_EXCL`. `db_rename(db, old, new)` renames a key (DECISIONS); POSIX's `rename` needs it to replace an existing name in the same step. `db_move` moves a whole pair to another database (DECISIONS). Between two storage devices it copies and then removes, and it can run as a job (DECISIONS); to define: what a finished or failed job shows, how long it stays, and what happens to it when its program ends. The entry of a resource describes it (type, size, date; DECISIONS), not its contents. POSIX promises that a rename or move is one step; FAT can't fully guarantee it in a power cut.
 - **Names**: files, devices and running programs share one tree (DECISIONS). The kernel owns `/`, with `/proc`, `/sd`, `/rom`, `/tmp`, `/share`, `/dev`, `/settings` and `/net` (DECISIONS); more are added as the design goes. Open: whether windows are in it too. Links such as `/bin` can give POSIX software the paths it expects. Programs can't create them in `/` (DECISIONS "The resolver's small choices"), so the kernel would register them at the start; which ones is left for the POSIX layer (Andre, 2026-12-27). To look at later: flash encryption.
 
-`db_update` sets several keys at once, all or nothing. The kernel turns a database into JSON text and back (DECISIONS).
-- **POSIX**: `read` and `write` use the block at the descriptor's position if there is one, else the stream. A database therefore opens in an editor such as vi as its JSON text, which is what `block_open` gives (DECISIONS "TOML is a view").
+`db_update` sets several keys at once, all or nothing. The kernel turns a database into TOML or JSON text and back (DECISIONS).
+- **POSIX**: `read` and `write` use the block at the descriptor's position if there is one, else the stream. A database therefore opens in an editor such as vi as its text, TOML or JSON (DECISIONS "The name of a file says if it is TOML or JSON").
 - **Files** open as a stream, a block or a database (DECISIONS). Claude's proposals that follow from it:
   - A file's database is its *contents*. Its size, date and marks are in its entry in the folder (DECISIONS); that is POSIX's `stat`. Whether `res_info` is still needed is to be seen.
   - An open file has a position, kept by the kernel and shared by every program it was handed to (DECISIONS). A file opened again starts at the beginning. To define: the calls that read, write and move at that position, as `block_read` and `block_write` take one of their own.
-  - `db_open` on a file that isn't valid JSON fails and says at which line.
+  - `db_open` on a file that isn't valid TOML or JSON, whichever its name says, fails and says at which line.
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
-  - On the FAT card a database is its JSON file, written whole on close or on `res_flush` (DECISIONS). A flush also writes the changes other programs made to the same database; those of a program that crashes aren't saved by the crash (DECISIONS "A crash doesn't save a database"). It is written as a new file first and then swapped in, so that a power cut never leaves half a file (Claude's proposal; FAT can't swap in one step, so opening a database has to recover from a cut between the two).
+  - On the FAT card a database is its TOML or JSON file, written whole on close or on `res_flush` (DECISIONS). A flush also writes the changes other programs made to the same database; those of a program that crashes aren't saved by the crash (DECISIONS "A crash doesn't save a database"). It is written as a new file first and then swapped in, so that a power cut never leaves half a file (Claude's proposal; FAT can't swap in one step, so opening a database has to recover from a cut between the two).
   - Comments are data, under the key `"#"` (DECISIONS). To define: comments inside nested parts, and a TOML comment that isn't above any key, such as at the end of the file.
-  - The card holds JSON; TOML is a view chosen with `block_open_as` (DECISIONS). To define: `stream_open_as`, the same for streams, so that `cat` can show TOML. POSIX programs such as vi see JSON (DECISIONS "Ported programs see databases as JSON").
 
 ## Modules
 
