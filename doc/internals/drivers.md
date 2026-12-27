@@ -93,8 +93,8 @@ again. If that didn't help, it restarts the driver below, and then the one below
 
 ```
 codec doesn't answer      step 0: restart codec
-still no answer           step 1: restart i2c, with all that use it (codec, rtc)
-still no answer           nothing below i2c: codec has failed
+still no answer           step 1: restart i2c_bus, with all that use it (codec, rtc)
+still no answer           nothing below i2c_bus: codec has failed
 ```
 
 - The thread "drivers" does all starts, stops and restarts, one at a time.

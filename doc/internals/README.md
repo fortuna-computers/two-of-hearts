@@ -3,7 +3,7 @@
 How Two of Hearts works inside, for whoever changes it.
 
 ![Diagram: programs call the resolver, which passes each call to one of the other kernel
-modules. Nine of these use the drivers](img/internals.png)
+modules. The ones in the lower row use the drivers, which use the hardware](img/internals.png)
 
 Programs reach everything by a path, and the resolver finds which module answers for it:
 opening `/sd/song.mp3` reaches `fs`, and `/dev/audio` reaches `audio`. The modules in the lower
