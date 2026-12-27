@@ -134,3 +134,16 @@ What all drivers share, and the interface of each device type. What it does: `do
   - 8 paired peers, 4 connected at once.
   - NimBLE can't search and wait for paired peers at once: a paired one heard during a search pauses it.
   - Only the module keeps the keys; NimBLE's saving in the flash is off. Why: two lists could disagree.
+- **2026-12-27, Network and Wi-Fi on the Nano (5.10).** (Andre; the smaller ones are Claude's picks that he approved.)
+  - The driver `network` uses lwIP's own callbacks. Why: they are almost exactly our events, with no extra threads and one copy of the data less. Rejected: socket calls, to share code with the emulator: lwIP has no `epoll`, and the waiting, names and ping, the harder half, would have to be rewritten on both sides. What is shared is the tests.
+  - Ethernet takes GPIO 35 only while a cable is in, so BOOT opens kshell whenever there is none. Why: Wi-Fi is used most of the time. The cost: the pin changes hands at each plugging, which is untried. Rejected: Ethernet always on, where BOOT never works; a setting to turn Ethernet on, one more call and one more step for the user.
+  - Wi-Fi comes before Ethernet. Why: it needs nobody at the board.
+  - The start doesn't wait for the C6, which takes 1.9 s: Wi-Fi appears later, as USB devices do.
+  - A C6 with other firmware makes `c6` fail, and the log names `bringup/c6-update`. The OS never updates it by itself.
+  - If the link to the C6 can't be stopped, `c6` stays failed until the computer restarts.
+  - Losing the Wi-Fi or the cable breaks its connections at once. Why: lwIP does so when the address goes, and the emulator does too.
+  - With a cable plugged in while on Wi-Fi, open connections stay on Wi-Fi and new ones use Ethernet.
+  - Open networks, or WPA2 and newer; WEP and WPA are refused.
+  - 32 connections, as in the emulator, and 4 name searches at once, lwIP's default. No names of addresses (`find_name`): lwIP can't do it.
+  - The tests use the network of `bringup/wifi/network.txt`, which goes only into the test build; without the file they are skipped.
+  - The speed is only reported. Why: `make wifi` itself is now below its limit, for an unknown reason (OPEN_QUESTIONS).

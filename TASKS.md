@@ -60,7 +60,12 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 | 5.8e Nano: the driver `bt_keyboard`. Plan: `.claude/plans/bt-keyboard.md`. | 5.7a, 5.8d, Andre | ✅ | ✅ | M | Opus |
 | 5.8f Nano: the driver `bt_mouse`. Plan: `.claude/plans/bt-mouse.md`. | 5.8e, a Bluetooth LE mouse, Andre | ✅ | ✅ | S | Opus |
 | 5.9 Nano: the driver `sound`, over I2S and the ES8311, and its action `tone`, also in the emulator. Plan: `.claude/plans/sound-nano.md`. | 5.4a | ✅ | ✅ | M | Opus |
-| 5.10 Nano: network and Wi-Fi control, over Wi-Fi and Ethernet. | 2.8b | ✅ | | | |
+| 5.10a The link to the C6: a trial of stopping and restarting it, also when the C6 is dead. Ends with a report to Andre. Plan: `.claude/plans/c6-restart.md`. | | ✅ | ✅ | S | Opus |
+| 5.10b Nano: the driver `network` over lwIP: TCP and UDP. Plan: `.claude/plans/network-lwip.md`. | 3.7a2 | ✅ | ✅ | L | Opus |
+| 5.10c Nano: names, ping and interfaces of `network`. Plan: `.claude/plans/network-names.md`. | 5.10b | ✅ | ✅ | M | Opus |
+| 5.10d Nano: the drivers `c6` and `wifi`. Plan: `.claude/plans/wifi-driver.md`. | 5.10a, 5.10c | ✅ | ✅ | L | Opus |
+| 5.10e The network's speed through the OS, over Wi-Fi. Plan: `.claude/plans/network-speed.md`. | 5.10d | ✅ | ✅ | S | Opus |
+| 5.10f Nano: Ethernet, with BOOT working while no cable is in. Plan: `.claude/plans/ethernet-driver.md`. | 2.8b, 5.10c, Andre | ✅ | ✅ | M | Opus |
 
 ### 6. Emulator and its kernel drivers
 
