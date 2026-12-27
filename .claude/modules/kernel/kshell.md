@@ -75,3 +75,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - The tool's status says whether the commands ran, not whether kshell answered with an error. Why: kshell's commands have no result of their own.
   - The answer repeats the command. Why: the tool asks "are you there?" several times while kshell opens, and a late answer mustn't be taken for the next one.
 - **2026-12-27, Kshell drops the packets that reach it (3.6b).** (Claude's pick, Andre agreed.) It uses the packet reader itself, on what `console_read` gives. Why: a PC program that connects while kshell is open left odd keys in the line, in the worst case an Enter or `c`, which crashes the kernel when something is stuck. Rejected: `pc-link` passing on what it reads, since kshell must work when `pc-link` is broken. On a crashed Nano a packet still opens kshell, which does no harm.
+- **2026-12-27, Commands from a script, as built (3.6b1).**
+  - In the less mode the script's line is read to its end and dropped. Why: its Enter would run what a person had half typed.
+  - The question about something stuck first empties the line. Why: with a script's command, a person's line may be there.
+  - After an answer kshell forgets that output. Why: a screen that starts again would show it.

@@ -99,6 +99,8 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-27: the kernel's own tests are in one emulator, the test build, and each is asked for over the link (3.7a1; `doc/internals/emulator.md` "The test build"). By hand: `scripts/pc-link.py test NAME...`. The list is `test/tests.txt`. On the board they still run through `nano.py` (3.7a2). `make test-threads` fails now and then on the Raspberry Pi, for short fixed times in some tests (OPEN_QUESTIONS).
 
+- 2026-12-27: kshell answers a script (3.6b1; `doc/internals/kernel-kshell.md` "Commands from a script"): a line that begins with the byte 01 gets its output as plain text between marks, only on the cable, also after a crash. Packets of the PC link that arrive while kshell is open are no longer keys. The PC's side is 3.6b2, now ready.
+
 ## Next
 - **Kshell:** the next part, 4.3, waits for the resources (section 7). The kernel modules built from here on each need a table of values and actions (4.1).
 - **PC link (2026-12-27):** the design is finished (Andre; 3.8, `design.md` "PC link"): almost all tests will go over it, through a new kernel module, `pc-link`. `TASKS.md` section 3 has its tasks in the order to build them. **Next: `/dev` of 3.7a2 (the test build on the Nano), ready.** 3.7a1, the same in the emulator, is done. Everything up to 3.7a2, the new way to run the tests, is planned, and `introspection` (7.18) is done. 3.2b (the connection), 3.5a1 (the emulator's socket), 3.5a2 (the module, in the emulator), 3.5b (the Nano), 3.6a1 (the Python package) and 3.6a2 (the tool) are done too. None of it needs the resources. Left for the WM or the widget library: how a test gets the list of widgets.
