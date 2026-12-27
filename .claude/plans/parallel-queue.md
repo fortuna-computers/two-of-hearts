@@ -6,7 +6,15 @@ Decisions: DECISIONS "Parallel developments (6.9)". Needs 6.9a (the column `Need
 
 ## Found by the trial
 
-(6.9b writes here. Read it first: it wins over the text below.)
+The trial's answers (2026-12-27):
+
+- No dialog about trusting the folders appeared, although only the main folder was accepted before.
+- The Stop hook and `queue-guard.py` ran, and the marker appeared in the main folder.
+- The transcripts are where expected: `~/.claude/projects/` with the worktree's path, `/` replaced by `-`.
+- The mode `auto` lets a session write in the main folder's `.claude/queue-logs/`.
+- `make test` in both worktrees at once passed, all 67: 42 s and 47 s with the whole build, 21 s without.
+- The memory tools showed this project's memories in one session; in the other the memory server couldn't be reached. An unattended session must not depend on them.
+- Commit and `git pull --rebase` worked in the worktree with nothing refused: `queue-1` tracks `origin/master`, which had nothing new, so no real rebase was tried. `git pull` warns that `origin` redirects to `github.com/fortuna-computers/two-of-hearts.git`.
 
 ## What stays from `queue.sh`
 
