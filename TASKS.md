@@ -73,6 +73,7 @@ One row per module, in the order to design and build them (not the order of the 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
 | 7.19 fs: at the mount of a card with the "not finished" mark, take away the names in `.removed` without freeing their space, so that a rename cut by a power loss can't destroy a file. `modules/kernel/fs.md` "After a power cut, `.removed` loses only its names". | | | |
+| 7.20 `mem_free_size()` in `platform.h`, on the PC and the Nano, used by `ramdisk` in place of `mem_info`; measure the writes again. `modules/kernel/ramdisk.md` "`platform.h` gets `mem_free_size()`". | | | |
 | 7.4 `resolver`: finds which module owns a path. Everything that opens by path needs it. | | | Opus |
 | 7.5 `database`: keys and values in memory, JSON and TOML. Before `process`, whose folders and entries are databases. | | | Opus |
 | 7.8 `process`: `/proc`, programs, threads, memory, `signals`; what each program has open, locks and waiting. Large: may be designed in parts. After 6.2b, 7.4 and 7.5. | | | Opus |
