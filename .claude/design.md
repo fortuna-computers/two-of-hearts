@@ -640,30 +640,36 @@ Open:
 
 ### PC link
 
-**Being discussed again (Andre, 2026-12-27; task 3.8).** Don't build from this section until then.
+With it, tests on a PC do everything a user can, with keyboard and mouse, and look into all of the system: the kernel, the WM, the applications (DECISIONS "Tests over the PC link do everything a user can do"). It goes over the Type-C cable or, in the emulator, a socket. Designed again on 2026-12-27 (3.8); not finished until Andre says so.
 
-The PC reaches the whole tree over the Type-C cable, with the calls programs use (DECISIONS).
-
-**Goal, from 3.8** (Andre, 2026-12-27; DECISIONS "Tests over the PC link do everything a user can do"): tests on the PC do everything a user can, with keyboard and mouse, and look into all of the system: the kernel, the WM, the applications. The protocol gets a document of its own (DECISIONS "The PC link's protocol has its own document").
-
-Open (3.8), in this order:
-- Whether the rest of the design below stays: the owner of the port, log text and packets, the protocol.
-- What Claude uses after a crash, when no link answers: probably still kshell from a script.
-- How the PC asks for one of the kernel's own tests. Claude's proposal, not agreed yet: an action of `pc-link`, which only the test build has, so that it is a call like the others.
-
-Settled in 3.8:
 - **What it carries**: the calls a program can make, those for resources and those of the module `introspection` (DECISIONS "The PC can make the calls a program can make").
-- **Its place**: almost all tests use it; kshell is mostly a tool for the user (DECISIONS "The PC link is for tests, kshell for the user").
-- **Looking into applications and the WM**: the GUI library in each program gives its list of widgets: kind, text, place, state. A test finds a widget there and clicks its place with a real mouse event. What is only drawn is compared by screenshot (DECISIONS "Tests find widgets by name, and click them with the mouse").
-- **One way to run tests**: the PC asks for a test over the link, it runs on the Nano or in the emulator, and the PC gets its result or looks for it with `introspection`. A test that is better run from the PC does its steps from there; whoever writes it chooses (DECISIONS "The PC link asks for a test, and the board runs it").
-- **The tests must be fast** (Andre, 2026-12-27). The limits stay: DECISIONS "The board's tests: at most 5 minutes" and "The whole battery in under 5 minutes, with the board's tests at the same time as the PC's". Today the board's 50 tests take 75 s, plus 22 s to flash (`doc/internals/emulator.md` "All the suites"). Claude's proposals, not agreed yet: a test that is a program is copied to `/tmp` over the link, without flashing; the board checks a picture by itself, and sends it (about 2 s) only when it is wrong; tests wait for an event, never for a fixed time; the board is reset only for tests that need it.
-- **One test build**: the whole OS with the kernel's own tests inside, flashed once. For a test that needs fake drivers the PC restarts it, and it starts without the real ones; the link has to work then too. The build for daily use has no tests (DECISIONS "One test build, with the whole OS and the kernel's tests").
-- **The module `pc-link`**, at the top of the kernel's modules, at the same level as `resolver` and `view`, is the board's side of all this, reading files and restarting included (DECISIONS "The PC link is a kernel module, `pc-link`").
-- **Kshell and the link** share the cable as decided in 3.3: while kshell is open the link waits (DECISIONS "The cable is in one of two states").
-- **Keys and mouse**: the PC writes the events to `/dev/keyboard` and `/dev/mouse`, and they go on as those of real devices. `@412 230` puts the pointer at a position (DECISIONS "The mouse can also give a position").
-- How the list of widgets reaches the PC is left for the WM or the widget library ("Window manager" below).
+- **Its place**: almost all tests use it, and Claude looks into the running system with it; kshell is mostly a tool for the user (DECISIONS "The PC link is for tests, kshell for the user").
+- **The module `pc-link`** is the board's side. It is at the top of the kernel's modules, at the same level as `resolver` and `view`, and programs can't use it (DECISIONS "The PC link is a kernel module, `pc-link`"; the diagram in `doc/internals/README.md`).
+- **The protocol's document** will be `doc/internals/pc-link.md` (DECISIONS "The PC link's protocol has its own document").
 
-What it is for, as said before 3.8 (Andre, 2026-12-27): running tests, using kshell, reading the log, and Claude finding and solving problems. The log needs nothing of its own: it is text on the cable as it happens, and `/dev/log` or kshell's `log` for what came before.
+What a test does, and how:
+
+| A test wants to | How |
+|---|---|
+| Read, write, list and remove files | paths, such as `/sd/song.mp3` |
+| Start a program, feed it input, read its output, stop it | `/proc` |
+| Type and use the mouse | `/dev/keyboard`, `/dev/mouse`; `@412 230` puts the pointer at a position (DECISIONS "The mouse can also give a position") |
+| See the screen | `/dev/screen/pixels` |
+| Find buttons and fields | the list of widgets that the GUI library in each program gives; the click is a real mouse event (DECISIONS "Tests find widgets by name, and click them with the mouse"). How the list reaches the PC is left for the WM or the widget library ("Window manager" below) |
+| See or change the kernel's inner values, run its actions | `introspection` |
+| Run one of the kernel's own tests | an action of `pc-link`, only in the test build |
+| Read the log | text on the cable as it happens; `/dev/log` for earlier lines |
+| Set the clock | `/dev/clock` |
+| Restart | "restart" to `/dev/power` |
+| Restart when it is stuck | from outside: the PC pulls the board's reset line, or kills the emulator and starts it again |
+| Take the card out, make a device stop answering, cut the power | `/dev/emulator`, only in the emulator |
+
+Tests (the points without a reference: DECISIONS "The PC link's last choices"):
+- **One way to run them**: the PC asks for a test, it runs on the Nano or in the emulator, and the PC gets its result or looks for it with `introspection`. A test that is better run from the PC does its steps from there; whoever writes it chooses (DECISIONS "The PC link asks for a test, and the board runs it").
+- **One test build**: the whole OS with the kernel's own tests inside, flashed once. For a test that needs fake drivers the PC restarts it, and it starts without the real ones. The build for daily use has no tests (DECISIONS "One test build, with the whole OS and the kernel's tests"). The link then uses `console_read` and `console_write`, as kshell does, without the driver `uart`.
+- **The answer** to a kernel test says whether it passed, with one line of text; details go to the log.
+- **Speed** (Andre: the tests must be fast): test programs are copied to `/tmp`, without flashing; the board compares a picture by itself, and sends it only when it is wrong; tests wait for events, never for a fixed time; the board restarts only for tests that need it. The limits stay: DECISIONS "The board's tests: at most 5 minutes" and "The whole battery in under 5 minutes, with the board's tests at the same time as the PC's". On 2026-12-27 the board's 50 tests took 75 s, plus 22 s to flash.
+- **After a crash** the link is dead: the PC tool shows the crash report, and Claude looks further with kshell commands from a script.
 
 It never has a command that only the PC can use. Programs are started by creating an entry in `/proc` (DECISIONS), for example:
 
@@ -705,8 +711,9 @@ The emulator uses the same packets and code, over its local socket.
 
 For the plans:
 - 3.2: a packet of an earlier connection, still on the way, must not be taken for one of the new.
-- 3.3: while kshell asks what to do about something stuck, packets must not reach it as keys (`c` crashes the kernel). After a crash all that arrives is a key, so a hello opens kshell, which is harmless: its text tells the PC tool what happened.
-- 3.5: the requests, one by one, follow the programs' calls, decided in the plan of 7.4 and 7.5; how long a program has to stop before it is stopped by force.
+- 3.3: the module `serial` owns the port, and a log line waits for the packet that is leaving (DECISIONS "The module `serial` owns the serial port", "Log text waits for the packet that is leaving"). While kshell asks what to do about something stuck, packets must not reach it as keys (`c` crashes the kernel). After a crash all that arrives is a key, so a hello opens kshell, which is harmless: its text tells the PC tool what happened.
+- 3.5: the calls of `introspection` and the kernel's own tests need no resources, so `pc-link` with only those could be built before section 7 is finished. The requests, one by one, follow the programs' calls, decided in the plan of 7.4 and 7.5; how long a program has to stop before it is stopped by force.
+- 3.7: a test that never answers needs a time limit on the PC, and then a restart.
 
 ### Window manager
 
