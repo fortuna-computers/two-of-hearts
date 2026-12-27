@@ -1,0 +1,24 @@
+# fs
+
+Files on the card, and mounting. What it must do and its general decisions: `design.md` "File systems" and the DECISIONS entries named there. The Code map is added by 7.1a, and each later task adds its files.
+
+## Decisions
+
+- **2026-12-26, The interface of all file systems is `Volume` (7.1).** (Andre.) A `Volume` is one mounted set of files, such as `/sd` or `/tmp`: a struct of functions, called with a path inside it. fs, `ramdisk`, the FAT code and the emulator's PC folder each fill one in. Why: callers don't know which they use, the same tests run on all, and the resolver needs no list of modules. Rejected: functions of each module with the whole path; the name `FS`, tried and dropped, since `fs` is already the module. Programs never see it: they only have resources.
+- **2026-12-26, The calls of `volume.h` (7.1).** (Andre approved the signatures.)
+  - Each read and write says its position. Why: `process` keeps the positions.
+  - Creating a file is part of opening it. Why: two programs can't both believe they created it.
+  - Writing at the end is a call of its own. Why: two programs writing to one log don't overwrite each other.
+  - Links aren't followed: a path with one gives `ERROR_FILE_IS_LINK`, and the resolver then looks for it. Why: ordinary paths cost nothing extra.
+  - Writing past the end fills the gap with zeros, as in POSIX.
+  - `FileInfo` has an `id`, equal for two paths of the same file. Why: on FAT, `A.txt`, `a.txt` and a short name (`ATXT~1`) can be one file, and opening it twice would destroy data; POSIX's `stat` needs it too.
+- **2026-12-26, A `Volume` is never freed (7.1).** (Andre.) It belongs to the name `/sd`, not to the card: without a card its calls give `ERROR_GONE`, and the next card uses the same one. `/sd2` is made only when two cards are in at once. What belongs to one card is freed when it is unmounted. A `File` belongs to its card: after that goes it only gives `ERROR_GONE`, even if the card comes back, until it is closed. Why: a card can go away in the middle of any call, and nobody has to count who holds the pointer. Rejected: one for each card put in, freed by its last user.
+- **2026-12-26, Small choices of fs (7.1).** (Andre, Claude's picks.)
+  - Refused names: `\ : * ? " < > |`, control characters, and a space or dot at the end. Why: FAT can't have the first ones, and FatFs silently drops the last.
+  - A file with the read-only mark can't be removed or replaced until the mark is cleared, as on Windows.
+  - A link is a "hidden" file with one line of text, up to 1,023 bytes; any other hidden file is ordinary. Why: macOS and Windows leave hidden files of their own.
+  - Saving happens one second after the last write, and at least every 5 seconds. Why: a program that never stops writing would never be saved.
+  - At most 4 cards at once. Why: FatFs has a fixed limit; a fifth is only logged.
+  - We find the partition, and FatFs sees only that part of the card. Why: its own search needs another configuration for GPT.
+  - FatFs is R0.16 from its author's site, in `third_party/fatfs/`. Why: ESP-IDF's copy is modified.
+  - The tests run on the PC, with images made by `mkfs.fat` and `mkfs.exfat` and checked by `fsck`. The Nano only compiles fs until 5.6.

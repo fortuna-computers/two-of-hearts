@@ -566,7 +566,7 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Desi
   - Files: open, close, read or write at a position, write at the end, change the size, save to the card now.
   - Names: create a file, folder or link; remove; rename or move within the card; list a folder; see the details (type, size, date, executable, read-only, where a link points); change the date and the executable and read-only marks.
   - The card: name, format, size, free space, read-only. fs also says when a card appears or goes away.
-- **Its header is stable** (DECISIONS "The header of fs is a stable interface").
+- **Its header is stable** (DECISIONS "The header of fs is a stable interface"): `volume.h`, for every file system, and `fs.h`, for mounting (`modules/kernel/fs.md`).
 - **What fs does above the FAT code and the PC folder**, once for both: saving after a second, exact dates, refused characters, removing an open file, two programs with one file, trying again after a driver restart.
 - **Capitals** are ignored by each. On Linux the PC folder has to search for the name; if it holds both `A.txt` and `a.txt`, only one can be reached, and the log says so.
 - **The small choices**: DECISIONS "The file systems' small choices".
@@ -682,6 +682,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 | Module | Summary |
 | --- | --- |
 | [Drivers](modules/kernel/drivers.md) | What all drivers share: the list, their devices, restarts. The interface of each device type. |
+| [fs](modules/kernel/fs.md) | Files on the card and mounting; `Volume`, the interface of all file systems. |
 | [Kshell](modules/kernel/kshell.md) | The small shell beside the kernel: the terminal, typing, the `less` mode, the commands. |
 | [Parts](modules/kernel/parts.md) | Every driver and module in one list, with its status, counts of errors, values and actions. |
 | [Platform](modules/kernel/platform.md) | The platform interface and its versions for the PC and the Nano; the kernel's start, log and crash. |

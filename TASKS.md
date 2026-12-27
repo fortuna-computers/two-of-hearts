@@ -72,7 +72,11 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 7.1 fs, the files of the SD card: FatFs, mounting, and the rules for all files. Starts with its header, which must be stable: Andre approves it in the planning. After 6.4. Design: `design.md` "File systems". | | | Opus |
+| 7.1a `volume.h`, the interface of all file systems; FatFs; finding the partition; reading files and folders. After 6.4. Plan: `.claude/plans/fs-read.md`. | ✅ | M | Opus |
+| 7.1b fs: writing, all the other calls of `volume.h`, on the FAT code. After 7.1a. Plan: `.claude/plans/fs-write.md`. | ✅ | M | Opus |
+| 7.1c fs: the module, which mounts cards by itself, with its values and actions. After 7.1b. Plan: `.claude/plans/fs-mount.md`. | ✅ | M | Opus |
+| 7.1d fs: several users of one file; removing and renaming an open one; exact dates. After 7.1c. Plan: `.claude/plans/fs-open-files.md`. | ✅ | M | Opus |
+| 7.1e fs: saving by itself, the "not finished" mark, driver restarts, a card pulled out. After 7.1d. Plan: `.claude/plans/fs-saving.md`. | ✅ | L | Opus |
 | 7.2 `ramdisk`, the files of `/tmp`, with the same calls and tests as 7.1. | | | |
 | 7.3 `rom`, the read-only files of `/rom`: how they are built into the system and read. | | | |
 | 7.4 `resolver`: finds which module owns a path. Everything that opens by path needs it. | | | Opus |
