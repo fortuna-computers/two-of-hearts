@@ -578,6 +578,7 @@ Streams, blocks and databases, and the JSON and TOML text of databases (DECISION
 - **A program that crashes**: its changes that weren't flushed don't go to the card (DECISIONS "A crash doesn't save a database").
 - **Several readers of a stream**: each message to one of them (the default), or all messages to everyone, as chosen by whoever creates it (DECISIONS "Two kinds of stream: one reader each, or everyone").
 - **The end of a stream**: it stays open without writers, unless it was created as a pipe, which ends with its last writer (DECISIONS "A stream ends with its writers only if it was created so").
+- **Databases of the modules**, such as `/proc/12/info`: kept in `view`; the module fills them in, and can give a function to refresh them before a read and one to refuse or carry out a change (DECISIONS "A module's databases are in `view`, with two functions from the module").
 
 Open: where a new reader of an "everyone" stream starts; whether `block_open_as` is still needed, to see a database in the other format; whether a program stopped from outside counts as a crash; how `~` in a file name is written in a key (JSON Pointer writes it `~0`); the details of databases, TOML and comments, streams, blocks; the struct that modules register.
 
