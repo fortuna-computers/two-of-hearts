@@ -27,7 +27,6 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 3.2a Packets: built, checked, and separated from the log text around them. Starts `doc/internals/pc-link.md`, to which each later task adds. Plan: `.claude/plans/pc-link-packets.md`. | | ✅ | ✅ | M | Opus |
 | 3.2b The connection: hello, confirming, resending, silence, pause; tested with a line that damages data. Plan: `.claude/plans/pc-link-connection.md`. | 3.2a | ✅ | ✅ | M | Opus |
 | 3.5a1 The emulator's cable: a socket in its folder, with the log and kshell, ready for packets. Plan: `.claude/plans/pc-link-socket.md`. | | ✅ | ✅ | M | Opus |
 | 3.5a2 The module `pc-link`, in the emulator: numbered requests, with the calls of `introspection` (values, actions, restart). Plan: `.claude/plans/pc-link-module.md`. | 3.2b, 3.5a1, 7.18 | ✅ | ✅ | M | Opus |

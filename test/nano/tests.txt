@@ -18,6 +18,7 @@ devices             test/kernel/devices.c
 devices-network     test/kernel/devices-network.c
 devices-other       test/kernel/devices-other.c
 values              test/kernel/values.c
+pc-link-packet      test/kernel/pc-link-packet.c
 kshell-line         test/kshell/line.c
 kshell-less         test/kshell/less.c
 kshell-command      test/kshell/command.c

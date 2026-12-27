@@ -56,7 +56,8 @@ $(PROGRAM_START): CFLAGS = $(PROGRAM_CFLAGS) -fno-builtin -fno-tree-loop-distrib
 object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
 KERNEL   := $(call object,$(filter-out $(NOT_BUILT),\
-              $(wildcard kernel/*.c kernel/fs/*.c kshell/*.c platform/pc/*.c third_party/fatfs/*.c)))
+              $(wildcard kernel/*.c kernel/fs/*.c kernel/pc-link/*.c kshell/*.c platform/pc/*.c \
+                third_party/fatfs/*.c)))
 PC_TESTS := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
               $(filter-out test/kernel/log.c,$(wildcard test/kernel/*.c)) \
               $(wildcard test/kshell/*.c) \

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "crc32.h"
 #include "log.h"
 #include "part.h"
 #include "platform.h"
@@ -55,20 +56,6 @@ static const char *names;
 static unsigned files; /* with folders and links, without /rom itself */
 
 static Part part;
-
-/* As zlib's: 0 to start, and then what the last call gave. */
-static uint32_t crc32(uint32_t crc, const void *data, size_t size)
-{
-    const uint8_t *bytes = data;
-
-    crc = ~crc;
-    for (size_t i = 0; i < size; i++) {
-        crc ^= bytes[i];
-        for (int bit = 0; bit < 8; bit++)
-            crc = crc >> 1 ^ (crc & 1 ? 0xedb88320 : 0);
-    }
-    return ~crc;
-}
 
 /* ---- Finding ---- */
 

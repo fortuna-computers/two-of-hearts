@@ -8,6 +8,9 @@ The board's side of the PC link, and the packet code that both sides use. The wh
 
 | File | What it has |
 |---|---|
+| `kernel/pc-link/packet.[ch]` | Packets: building them, and the reader that separates them from text (3.2a) |
+| `kernel/crc32.[ch]` | The CRC-32, for the packets and `rom.c` |
+| `test/kernel/pc-link-packet.c` | Tests of the packets, on the PC and the Nano |
 
 ## Decisions
 
