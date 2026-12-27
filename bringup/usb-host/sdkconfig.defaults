@@ -1,0 +1,6 @@
+# Hubs are off by default.
+CONFIG_USB_HOST_HUBS_SUPPORTED=y
+# The library refuses a device whose configuration descriptor is longer; keyboards with extra keys
+# can pass the default of 256.
+CONFIG_USB_HOST_CONTROL_TRANSFER_MAX_SIZE=1024
+CONFIG_FREERTOS_HZ=1000
