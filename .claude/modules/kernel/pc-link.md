@@ -44,3 +44,8 @@ Each task adds its files.
   - The tool is `scripts/pc-link.py`, with kshell's words (`show`, `set`, `do`). A second one stops and says who is using that computer.
   - `nano.py` goes away with 3.7a2; the names of the `make` targets stay.
 - **2026-12-27, Two limits of the packet code (3.2a).** (Claude.) `packet_build` returns 0 for too much data, since this code has no log to complain in. A packet with a good CRC-32 but more data than the largest is damaged: with many zeros it can fit on the line, and its user has no room for it.
+- **2026-12-27, Small choices of the connection (3.2b).** (Claude.)
+  - The answer to a CHECK sends again only messages that were sent before that CHECK. Why: one that left after the question isn't lost, and would be sent twice for nothing. The plan compared with all that was sent.
+  - The packet that ends our own pause goes even if the other side is paused too. Why: otherwise two sides that had both paused would wait for each other.
+  - Our own pause outlives the connection. Why: a PC program that says hello while kshell is open must not get packets on kshell's screen; it is answered when kshell closes.
+  - `connection_wait_ms` never gives more than 1 s. Why: callers need no case for "wait for ever".
