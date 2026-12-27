@@ -573,6 +573,7 @@ Streams, blocks and databases, and the JSON and TOML text of databases (DECISION
 - **Values inside values**: a key is a path with slashes, `db_get(db, "players/1/name")`, in every database, folders too (`song.mp3/size`) (DECISIONS "A key is a path with slashes").
 - **Types**: one call per type to read and one to change, such as `db_get_int(db, "score", &score)`; another type there is an error, and a call tells the type of a value (DECISIONS "One call per type of value"). The list of calls is still to be made.
 - **Waiting for a change**: on the whole database or on one key with all that is inside it; the program hears only that something changed, and reads again (DECISIONS "Waiting for a change in a database").
+- **TOML**: only for programs that ask with `block_open_as`; ported programs see JSON, for now (DECISIONS "Ported programs see databases as JSON").
 - **A program that crashes**: its changes that weren't flushed don't go to the card (DECISIONS "A crash doesn't save a database").
 
 Open: whether a program stopped from outside counts as a crash; how `~` in a file name is written in a key (JSON Pointer writes it `~0`); the details of databases, TOML and comments, streams, blocks; the struct that modules register.
@@ -702,7 +703,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
   - On the FAT card a database is its JSON file, written whole on close or on `res_flush` (DECISIONS). A flush also writes the changes other programs made to the same database; those of a program that crashes aren't saved by the crash (DECISIONS "A crash doesn't save a database"). It is written as a new file first and then swapped in, so that a power cut never leaves half a file (Claude's proposal; FAT can't swap in one step, so opening a database has to recover from a cut between the two).
   - Comments are data, under the key `"#"` (DECISIONS). To define: comments inside nested parts, and a TOML comment that isn't above any key, such as at the end of the file.
-  - The card holds JSON; TOML is a view chosen with `block_open_as` (DECISIONS). To define: `stream_open_as`, the same for streams, so that `cat` can show TOML; and how POSIX programs such as vi ask for the TOML view.
+  - The card holds JSON; TOML is a view chosen with `block_open_as` (DECISIONS). To define: `stream_open_as`, the same for streams, so that `cat` can show TOML. POSIX programs such as vi see JSON (DECISIONS "Ported programs see databases as JSON").
 
 ## Modules
 
