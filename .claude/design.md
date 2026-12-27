@@ -568,9 +568,9 @@ What programs create to communicate, in `/share` and in their `/proc` folders, b
 
 Streams, blocks and databases, and the JSON and TOML text of databases (DECISIONS "One module for streams, blocks and databases"). Task 7.5. Being designed (since 2026-12-27).
 
-- **A file open as a database and as text at once**: the text is the database as it is now, with what wasn't flushed yet (DECISIONS "Text of an open database shows it as it is now").
+- **A file open as a database and as text at once**: the text is the database as it is now, with what wasn't flushed yet (DECISIONS "Text of an open database shows it as it is now"). If the text saved isn't valid, the save fails with the line, and nothing changes (DECISIONS "Invalid text saved over an open database is refused").
 
-Open: text that isn't valid JSON when it is saved over an open database; a file opened as text first and as a database later; the details of databases, TOML and comments, streams, blocks, waiting for a change; the struct that modules register.
+Open: a file opened as text first and as a database later; the details of databases, TOML and comments, streams, blocks, waiting for a change; the struct that modules register.
 
 ### File systems
 
