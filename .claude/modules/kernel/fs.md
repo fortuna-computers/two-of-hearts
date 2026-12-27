@@ -37,3 +37,9 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - We find the partition, and FatFs sees only that part of the card. Why: its own search needs another configuration for GPT.
   - FatFs is R0.16 from its author's site, in `third_party/fatfs/`. Why: ESP-IDF's copy is modified.
   - The tests run on the PC, with images made by `mkfs.fat` and `mkfs.exfat` and checked by `fsck`. The Nano only compiles fs until 5.6.
+- **2026-12-26, How the FAT code reads (7.1a).** (Claude, while developing.)
+  - `fat_mount` finds the partition itself; whoever wants the number of other partitions, or why there is none, calls `partition_find` too. Why: the approved `fat_mount` has no place for them, and reading the table twice costs nothing.
+  - What decides is a partition's first sector; primary partitions come before logical ones.
+  - A name that ends in a dot or a space isn't found. Why: FatFs drops the ending, and would open another file.
+  - After a read error the same read may be tried again, with FatFs's error mark and buffer cleared; a list that failed keeps giving the error. Why: FatFs would refuse the file for ever, and would say that the list ended.
+  - A file with a size and no content is `ERROR_FILE_DAMAGED`. Why: `f_lseek` would give it a cluster, writing on the card during a read.
