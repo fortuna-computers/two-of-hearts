@@ -690,12 +690,13 @@ Task 3.1. The numbers and the points without a reference are Claude's picks, whi
 
 What is on the cable:
 - **Text and packets**: the log is plain text, and so are kshell's text and keys; the link's data goes in packets between them (DECISIONS "The Type-C cable carries plain text, with the PC link in packets", "Kshell stays plain text on the cable").
-- **A packet** starts and ends with a zero byte. Its inside is encoded with COBS, which leaves no zeros in it, and text never has one. It carries up to 4 KB of data (about 14 ms on the cable) and ends with a CRC-32.
-- **Half a packet**: if nothing more of it comes for 100 ms, it is dropped and what follows is text again, so a crash in the middle of a packet doesn't hide its report.
+- **A packet** starts and ends with a zero byte. Its inside is encoded with COBS, which leaves no zeros in it, and text never has one. It carries one message, up to 4 KB and 128 bytes for the request (about 14 ms on the cable), and ends with a CRC-32.
+- **Half a packet**: if nothing more of it comes for 100 ms, it is dropped and what follows is text again, so a crash in the middle of a packet doesn't hide its report: the PC side shows the text that came right after the broken part.
 
 Lost packets and pace:
 - Packets are numbered and confirmed. A missing or damaged one is sent again, and none is acted on twice, so a resend never starts a program twice.
-- At most 32 KB may be on the way without confirmation, in each direction. The board always has room for that much.
+- At most 8 packets may be on the way without confirmation, in each direction. Both sides always have room for that many. A packet is confirmed when its message is taken, so a slow receiver slows the sender down.
+- How: `modules/kernel/pc-link.md` "Small choices of the packet code".
 
 The connection:
 - **One PC program at a time** (DECISIONS "One PC program at a time on the cable").
@@ -706,16 +707,16 @@ The connection:
 
 Requests:
 - Each is one of the calls programs use, with a number that its answer repeats; answers come in any order (DECISIONS "The PC link takes several requests at once, numbered"). At most 32 are open at once; one more gets an error.
-- **While kshell is open** the link stands still, and goes on when it closes (DECISIONS "The cable is in one of two states").
+- **While kshell is open** the link stands still, and goes on when it closes (DECISIONS "The cable is in one of two states"). The board says so with a packet first, so the PC doesn't take the silence for the end.
 - Nothing is compressed: a full screenshot takes about 2 s.
 
 The emulator uses the same packets and code, over its local socket.
 
 For the plans:
-- 3.2: a packet of an earlier connection, still on the way, must not be taken for one of the new.
-- 3.3: the module `serial` owns the port, and a log line waits for the packet that is leaving (DECISIONS "The module `serial` owns the serial port", "Log text waits for the packet that is leaving"). While kshell asks what to do about something stuck, packets must not reach it as keys (`c` crashes the kernel). After a crash all that arrives is a key, so a hello opens kshell, which is harmless: its text tells the PC tool what happened.
-- 3.5: the calls of `introspection` and the kernel's own tests need no resources, so `pc-link` with only those could be built before section 7 is finished. The requests, one by one, follow the programs' calls, decided in the plan of 7.4 and 7.5; how long a program has to stop before it is stopped by force.
-- 3.7: a test that never answers needs a time limit on the PC, and then a restart.
+- 3.3: measure the CRC-32 with both directions full. The module `serial` owns the port, and a log line waits for the packet that is leaving (DECISIONS "The module `serial` owns the serial port", "Log text waits for the packet that is leaving"). While kshell asks what to do about something stuck, packets must not reach it as keys (`c` crashes the kernel): the reader of 3.2a, used alone, takes them out. The same for 3.5b. After a crash all that arrives is a key, so a hello opens kshell, which is harmless: its text tells the PC tool what happened.
+- 3.5c: the requests, one by one, follow the programs' calls, decided in the plan of 7.4 and 7.5; how long a program has to stop before it is stopped by force.
+- 3.6a: the language of the tool and of the tests that run from the PC (`modules/kernel/pc-link.md` "One packet code, in C, for both ends"). A board that restarts while kshell is open never ends the pause: the tool must notice it in the text.
+- 3.7a: a test that never answers needs a time limit on the PC, and then a restart.
 
 ### Window manager
 
@@ -771,6 +772,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 | [Kshell](modules/kernel/kshell.md) | The small shell beside the kernel: the terminal, typing, the `less` mode, the commands. |
 | [Parts](modules/kernel/parts.md) | Every driver and module in one list, with its status, counts of errors, values and actions. |
 | [Platform](modules/kernel/platform.md) | The platform interface and its versions for the PC and the Nano; the kernel's start, log and crash. |
+| [pc-link](modules/kernel/pc-link.md) | The PC link: the packet code that both sides use, and the board's side. |
 | [POSIX](modules/kernel/posix.md) | Every POSIX function checked against the kernel: what works, what the kernel lacks, what can't work. |
 | [Programs](modules/kernel/programs.md) | The list of running programs and the numbered kernel calls; later part of `process`. |
 | [ramdisk](modules/kernel/ramdisk.md) | The files of `/tmp`, in memory. |

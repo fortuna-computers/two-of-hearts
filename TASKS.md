@@ -25,13 +25,21 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 ### 3. PC link and test tools
 
+In the order to build them. 3.2a to 3.7a need no resources, so they can come before the rest of section 7.
+
 | Task | Designed | Planned | Effort | Model |
 |---|:-:|:-:|---|---|
-| 3.2 Packet code: portable C that builds packets, separates them from the log text, checks and resends them; tested on the PC with damaged data. `design.md` "The protocol". Starts the protocol's document, `doc/internals/pc-link.md`; 3.3 and 3.5 add to it. | ✅ | | | |
-| 3.3 The serial port's owner on the board: log and packets go out without mixing; what arrives goes to the link or to kshell. After 3.2 and the serial driver (section 5). | ✅ | | | |
-| 3.5 The kernel module `pc-link`: turns the PC's requests into the calls programs use, those of `introspection` (7.18) included. Also on the emulator, through a local socket. After 3.3 and the kernel's resources (section 7). | ✅ | | | |
-| 3.6 PC tool, commands: copy files, run a program and get its output, screenshot, send keys and mouse events, restart, read and change the kernel's values, run a test; only through the calls a program can make. Also kshell commands from a script. Grown from `scripts/nano.py`. After 3.5. | ✅ | | | |
-| 3.7 Test runner, on the board or the emulator, grown from 5.1a's, with the one test build (DECISIONS "One test build, with the whole OS and the kernel's tests"); replaces Ace's test tools and updates the texts that name them. After 3.6. | ✅ | | | |
+| 3.2a Packets: built, checked, and separated from the log text around them. Starts `doc/internals/pc-link.md`, to which each later task adds. Plan: `.claude/plans/pc-link-packets.md`. | ✅ | ✅ | M | Opus |
+| 3.2b The connection: hello, confirming, resending, silence, pause; tested with a line that damages data. After 3.2a. Plan: `.claude/plans/pc-link-connection.md`. | ✅ | ✅ | M | Opus |
+| 3.5a The module `pc-link`, in the emulator, over a local socket: numbered requests, with the calls of `introspection` (values, actions, restart). After 3.2b and 7.18. | ✅ | | | Opus |
+| 3.6a The PC tool's base: connects, shows the log and crash reports, reads and changes values, runs actions. Its plan chooses the language, of the tool and of the tests that run from the PC. After 3.5a. | ✅ | | | Opus |
+| 3.5b `pc-link` on the Nano, over the cable, without the driver `uart`: with `console_read` and `console_write`, as tests with fake drivers need. After 3.5a. | ✅ | | | Opus |
+| 3.7a The one test build and its runner, in the emulator and on the Nano: the kernel's tests become actions of `pc-link` (DECISIONS "One test build, with the whole OS and the kernel's tests"). Replaces the tests of `nano.py`. After 3.5b and 3.6a. | ✅ | | | Opus |
+| 3.6b PC tool: runs kshell commands from a script, also after a crash. After 3.6a. | ✅ | | | |
+| 3.3 The module `serial`, owner of the port on the Nano: log and packets go out at full speed without mixing, and what arrives goes to `pc-link` or to kshell. After 3.5b and 5.3. | ✅ | | | Opus |
+| 3.5c `pc-link`: the calls for resources, by path. What the PC opened or started ends with the link. After 3.5a, 7.4, 7.5 and 7.8. | ✅ | | | Opus |
+| 3.6c PC tool: copies files, runs a program and gets its output, takes screenshots, sends keys and mouse events. After 3.5c, and for the last two 7.12 and the module `windows` (7.17). | ✅ | | | |
+| 3.7b Tests that use the system as a user does, step by step from the PC. Replaces Ace's test tools and updates the texts that name them. After 3.6c and 3.7a. | ✅ | | | |
 
 ### 4. Kshell and kshell terminal
 
