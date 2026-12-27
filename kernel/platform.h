@@ -107,6 +107,16 @@ void console_write(const char *text, size_t size);
  * at a time. Works after a crash too. */
 size_t console_read(char *buf, size_t size);
 
+/* The PC link's bytes: the console's port on the Nano, a socket in the emulator. Both calls work
+ * after a crash too. */
+
+/* What has arrived, at most size. Never waits: 0 if none. One thread at a time, and never while
+ * another one is in console_read: on both platforms these two take from the same bytes. */
+size_t link_read(void *buf, size_t size);
+
+/* Whole, or not at all if nobody is there. The caller keeps the log out meanwhile. */
+void link_write(const void *bytes, size_t size);
+
 /* Copies bytes of the image of /rom. ERROR_GONE: there is none. ERROR_BAD_REQUEST: past its end.
  * ERROR_NO_ANSWER: reading failed. From threads only, many at once. */
 Error platform_rom_read(size_t offset, void *to, size_t size);

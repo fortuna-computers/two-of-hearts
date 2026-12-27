@@ -40,7 +40,8 @@ there were too many to keep, the oldest are missing, and a line says how many.
 ## After a kernel crash
 
 When the kernel crashes in an emulator that was started from a terminal, kshell opens by itself,
-on the terminal and on the screen. On the Nano it opens in `make nano-kshell` when a key is
+on the terminal and on the screen. It also does if a program is connected to the emulator's
+[link](../internals/emulator.md#the-link). On the Nano it opens in `make nano-kshell` when a key is
 pressed.
 
 ```
@@ -52,7 +53,7 @@ Nothing looks wrong.
 kshell>
 ```
 
-- The keys come only from the terminal.
+- The keys come only from the terminal or the link.
 - All that only looks works: `show`, `check`, `log`, `ps`, `tasks`, `heap`, `ram`, and also
   `wram`.
 - `exit`, most actions of `do` and most changes of `set` say `not after a crash`.

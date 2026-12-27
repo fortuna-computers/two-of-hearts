@@ -140,6 +140,7 @@ int main(int argc, char **argv)
     /* Then the lock file has our number, and another process may signal it. */
     Options chosen = read_options(argc, argv);
     folder_open(chosen.folder);
+    link_open();
     if (chosen.window)
         window_open(&signals);
 

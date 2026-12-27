@@ -7,6 +7,7 @@
 #include "internal.h"
 #include "kernel.h"
 #include "kshell.h"
+#include "link-user.h"
 #include "log.h"
 #include "part.h"
 #include "part_internal.h"
@@ -216,6 +217,12 @@ static void crash_with_watcher(void)
     crash_by_call();
 }
 
+static void crash_with_link(void)
+{
+    WAIT_SOON(link_has_user());
+    crash_by_call();
+}
+
 static void run_crash(void *arg)
 {
     void (*const *crash)(void) = arg;
@@ -414,6 +421,28 @@ static void use_no_terminal(void)
     close_pipes();
 }
 
+/* The user is only at the link, and sees and types there. */
+static void use_link(void)
+{
+    char folder[512];
+
+    start_with_pipes();
+    size_answer = wide;
+    snprintf(folder, sizeof folder, "%s/computer0/.two-of-hearts", getenv("HOME"));
+    int link = connect_to(folder), input = to_computer, output = from_computer;
+    to_computer = from_computer = link;
+    try_commands("reason 42");
+    CHECK(waitpid(computer, NULL, WNOHANG) == 0);
+
+    close(link);
+    to_computer = input;
+    from_computer = output;
+    int status = wait_end();
+    CHECK(WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT);
+    CHECK(strstr(text, "crashed too") == NULL);
+    close_pipes();
+}
+
 static void use_picture(void)
 {
     size_answer = wide;
@@ -565,6 +594,7 @@ static const Scenario scenarios[] = {
     { "window", use_window, NULL, false },
     { "window-thread", use_window_thread, NULL, false },
     { "no-terminal", use_no_terminal, crash_by_call, false },
+    { "link", use_link, crash_with_link, false },
     { "stuck-action", use_stuck_action, run_ask, false },
     { "slow-action", use_slow_action, run_ask, false },
     { "lock-held", use_lock_held, open_with_lock_held, false },

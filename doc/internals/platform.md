@@ -43,6 +43,8 @@ It also gives the list of its drivers, `platform_drivers` ([Drivers](drivers.md)
 - [`random_bytes`](#random_bytes): random numbers.
 - [`console_write`](#console_write): writes where the log goes.
 - [`console_read`](#console_read): reads what was typed there.
+- [`link_read`](#link_read): reads what came over the PC link.
+- [`link_write`](#link_write): writes only there.
 - [`platform_rom_read`](#platform_rom_read): reads the image of `/rom`.
 - [`platform_restart`](#platform_restart): starts again from zero.
 - [`platform_halt`](#platform_halt): stops for good, after a crash.
@@ -423,6 +425,9 @@ void console_write(const char *text, size_t size);
 Writes to the terminal on the PC, and to the Type-C cable on the Nano. It takes no lock and allocates nothing, so it also works
 after a crash.
 
+On the PC the user of the [link](emulator.md#the-link) gets the same bytes. If that one doesn't
+read, a call may take a second, once.
+
 ### Parameters
 
 - `text`, `size`: the bytes to write.
@@ -438,7 +443,8 @@ size_t console_read(char *buf, size_t size);
 ### Description
 
 Reads the bytes that have arrived from the terminal on the PC, or from the Type-C cable on the
-Nano. It never waits, and also works after a crash.
+Nano. It never waits, and also works after a crash. On the PC, when the terminal has none, it
+reads those of the [link](emulator.md#the-link).
 
 ### Parameters
 
@@ -454,9 +460,61 @@ Only one thread at a time.
 
 On the PC, the first call changes the terminal: each key arrives at once, without Enter, and
 isn't shown. Ctrl-C still stops the emulator. The terminal is as before when the emulator ends,
-also after a crash. In the background nothing is read. After a crash it also answers Ctrl-C.
+also after a crash. In the background nothing is read from it. After a crash it also answers
+Ctrl-C, and ends the emulator when the link's user leaves and nobody else is there
+([Crashes](emulator.md#crashes)).
 
 The Nano keeps only the last bytes that nobody has read, at most 128.
+
+## link_read
+
+### Synopsis
+
+```c fragment
+size_t link_read(void *buf, size_t size);
+```
+
+### Description
+
+Reads the bytes that have arrived over the PC link: the Type-C cable on the Nano, the
+[socket](emulator.md#the-link) in the emulator. It never waits, and also works after a crash.
+
+### Parameters
+
+- `buf`, `size`: where they go, and the most it may read.
+
+### Return value
+
+How many bytes it read. 0 if there are none, or nobody is there.
+
+### Notes
+
+Only one thread at a time, and never while another one is in `console_read`: both take from the
+same bytes.
+
+## link_write
+
+### Synopsis
+
+```c fragment
+void link_write(const void *bytes, size_t size);
+```
+
+### Description
+
+Writes to the PC link only: in the emulator nothing shows in the terminal. On the Nano it is the
+same as `console_write`. It also works after a crash.
+
+### Parameters
+
+- `bytes`, `size`: what to write.
+
+### Notes
+
+All of it is sent, or nothing if nobody is there. If the user leaves meanwhile, or doesn't read
+for a second, the rest is lost.
+
+The caller must keep the log out meanwhile, or a line may come in the middle.
 
 ## platform_rom_read
 

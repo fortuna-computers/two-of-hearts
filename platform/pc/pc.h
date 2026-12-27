@@ -45,6 +45,16 @@ bool file_save(const char *path, const void *from, size_t size);
  * errno says why. */
 bool folder_sync(const char *path);
 
+/* ---- The PC link's socket (link.c), besides the calls of platform.h ---- */
+
+/* After folder_open. Ends the program with a message if it can't. */
+void link_open(void);
+
+/* For console_write: the same as link_write, but if the user has left it goes to the next one. */
+void link_copy(const char *text, size_t size);
+
+bool link_has_user(void);
+
 /* Counts memory that doesn't come from mem_alloc towards the limit. False if it doesn't fit. */
 bool memory_reserve(size_t size);
 void memory_release(size_t size);
@@ -117,7 +127,7 @@ bool threads_frozen(void);
  * but exit. Works in a signal's handler. */
 void console_restore(void);
 
-/* After a kernel crash: is somebody at a terminal, who could use kshell? */
+/* After a kernel crash: is somebody at a terminal or at the link, who could use kshell? */
 bool console_has_user(void);
 
 /* The end after a kernel crash: with an error, and gdb stops here. */
@@ -243,6 +253,7 @@ void wifi_drop(void);
 void window_open(const sigset_t *signals);
 void window_run(void);
 void window_close(void);
+bool window_is_open(void); /* any thread, also after a crash */
 
 /* The environment variable that tells a restarted emulator where its window was, and its text
  * now, with the name. False without a window. */

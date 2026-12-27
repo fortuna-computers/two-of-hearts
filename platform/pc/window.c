@@ -118,6 +118,11 @@ static void remember_place(void)
     pthread_mutex_unlock(&place_mutex);
 }
 
+bool window_is_open(void)
+{
+    return atomic_load(&is_open);
+}
+
 bool window_place(char *text, size_t size)
 {
     if (!atomic_load(&is_open))

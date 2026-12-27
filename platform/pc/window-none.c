@@ -14,6 +14,7 @@ void window_open(const sigset_t *signals)
 /* Without window_open there is never a window. */
 void window_run(void) {}
 void window_close(void) {}
+bool window_is_open(void) { return false; }
 void window_crashed(void) {}
 void window_wait_closed(void) {}
 void window_work_crashed(void) {}

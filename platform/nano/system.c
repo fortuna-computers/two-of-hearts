@@ -72,6 +72,16 @@ size_t console_read(char *buf, size_t size)
     return size;
 }
 
+size_t link_read(void *buf, size_t size)
+{
+    return console_read(buf, size);
+}
+
+void link_write(const void *bytes, size_t size)
+{
+    console_write(bytes, size);
+}
+
 _Noreturn void platform_restart(void)
 {
     /* After a crash, without what other parts of IDF want to do first, since that may wait for a

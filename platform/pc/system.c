@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <execinfo.h>
+#include <fcntl.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdlib.h>
@@ -79,6 +80,24 @@ _Noreturn void platform_restart(void)
     kernel_crash("cannot restart: %s", strerror(errno));
 }
 
+/* Linux writes their names only into a file, and the console is more than one. */
+static void write_functions(void **functions, int count)
+{
+    char text[1024];
+    ssize_t n;
+    int ends[2];
+
+    if (pipe2(ends, O_CLOEXEC | O_NONBLOCK) < 0) {
+        backtrace_symbols_fd(functions, count, STDOUT_FILENO);
+        return;
+    }
+    backtrace_symbols_fd(functions, count, ends[1]); /* a pipe has room for far more than this */
+    close(ends[1]);
+    while ((n = read(ends[0], text, sizeof text)) > 0)
+        console_write(text, (size_t)n);
+    close(ends[0]);
+}
+
 /* Says which thread it was and the functions that led here. */
 static void print_functions(void)
 {
@@ -95,7 +114,7 @@ static void print_functions(void)
     int count = backtrace(functions, 32);
     for (int i = 0; i < count; i++)
         functions[i] = (char *)functions[i] - 1;
-    backtrace_symbols_fd(functions, count, STDOUT_FILENO);
+    write_functions(functions, count);
 }
 
 _Noreturn void end_crashed(void)

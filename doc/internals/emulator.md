@@ -89,8 +89,34 @@ The file `lock` in it holds the process number of the emulator that is using it.
 emulator in the same folder is refused, so to run several, give each its own. The lock
 ends with the program, also after `kill -9`; the file stays, and does no harm.
 
+The file `link` is a socket, the emulator's [cable](#the-link).
+
 It also has what the computer keeps while it is off: `rtc` and `nvram/` (see
 [Clock and NVRAM](#clock-and-nvram)). Deleting the folder gives a new computer.
+
+## The link
+
+The socket `link` in the emulator's folder is what the Type-C cable is on the board: a program
+on the PC connects to it to follow the log and to use kshell. It is always there.
+
+```sh
+socat - UNIX:$HOME/.two-of-hearts/link
+```
+
+- **From the emulator** comes all that the terminal shows from then on, also the report of a
+  crash. What was written before isn't repeated.
+- **To the emulator** go keys, as those typed in the terminal. Only an open
+  [kshell](../user/kshell.md) reads them so far, and nothing in the socket opens it: use
+  Ctrl-\ in the terminal, or `kill -QUIT`.
+- What the kernel writes with [`link_write`](platform.md#link_write) goes only there.
+- **One user at a time.** Another one can connect, but gets nothing until the first leaves.
+- **A user who doesn't read** is cut off after a second, so that it never stops the kernel. That
+  is once the socket is full, usually with some hundred KB.
+- Only the PC's user who started the emulator can connect.
+- A restart of the emulator closes the connection. The file stays after the end, and refuses
+  connections; the next start replaces it.
+
+If the socket can't be made, the emulator doesn't start, and ends with status 1.
 
 ## Screen
 
@@ -393,8 +419,10 @@ picture, with the reason.
 
 A kernel crash logs the reason, then the thread and the functions that led to it, and ends
 the program with status 134. If the standard input is a terminal, and the emulator is in its
-foreground, [kshell](../user/kshell.md#after-a-kernel-crash) opens first, until Ctrl-C. So tests
-and scripts, which have no terminal, end at once. A memory fault, a stack that ran out and the misuse of a lock
+foreground, or if somebody is connected to the [link](#the-link),
+[kshell](../user/kshell.md#after-a-kernel-crash) opens first, until Ctrl-C. Without a terminal
+and a window, it is only until the link's user leaves. So tests and scripts, which have neither,
+end at once. A memory fault, a stack that ran out and the misuse of a lock
 are kernel crashes too.
 
 ```

@@ -15,6 +15,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/pc/pc.h` | Shared by the files of `platform/pc` only |
 | `platform/pc/thread.c`, `lock.c`, `memory.c`, `system.c` | The calls of the interface; `thread.c` also has the list of threads and the freeze, `memory.c` whether an address can be used |
 | `platform/pc/console.c` | The terminal: writing, reading keys, putting it back at the end |
+| `platform/pc/link.c` | The emulator's cable: the socket `link` in its folder, with `link_read` and `link_write` (3.5a1) |
 | `platform/pc/main.c` | Options, signals, start and stop |
 | `platform/pc/folder.c` | The emulator's folder and its lock |
 | `platform/pc/screen.c` | The screen driver, and `screen_snapshot`: what a monitor would show |
@@ -41,6 +42,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `test/all.sh` | `make test-all`: builds all the suites, runs them with the board's at the same time, and gives the times |
 | `test/platform/*.c` | Tests for every platform, each a program with its own `kernel_main` |
 | `test/pc/console.c` | `console_read`, with a pipe and with a terminal |
+| `test/pc/link.c`, `link-user.h` | The link: its users, one after the other, the log, one who doesn't read; how a test connects |
 | `test/kernel/log.c` | The log, also for every platform; `test/pc/log.sh` runs it and checks the terminal |
 | `test/pc/emulator.sh`, `restart.c` | The emulator as a program: start, stop, folder, options, restart |
 | `test/pc/screen.c` | The screen driver, through its header |

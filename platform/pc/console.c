@@ -1,4 +1,5 @@
-/* The console is the terminal the emulator was started from, or whatever took its place. */
+/* The console is the terminal the emulator was started from, or whatever took its place, and with
+ * it the user of the PC link's socket (link.c), who sees and types the same. */
 #include <errno.h>
 #include <poll.h>
 #include <signal.h>
@@ -11,7 +12,7 @@
 #include "pc.h"
 #include "platform.h"
 
-void console_write(const char *text, size_t size)
+static void write_to_terminal(const char *text, size_t size)
 {
     while (size > 0) {
         ssize_t n = write(STDOUT_FILENO, text, size);
@@ -23,6 +24,12 @@ void console_write(const char *text, size_t size)
         text += n;
         size -= (size_t)n;
     }
+}
+
+void console_write(const char *text, size_t size)
+{
+    write_to_terminal(text, size);
+    link_copy(text, size);
 }
 
 static struct termios before; /* how the terminal was */
@@ -62,9 +69,27 @@ static void take_terminal(void)
         tcsetattr(STDIN_FILENO, TCSANOW, &before);
 }
 
-bool console_has_user(void)
+static bool terminal_has_user(void)
 {
     return isatty(STDIN_FILENO) && in_foreground() && !atomic_load(&ending);
+}
+
+bool console_has_user(void)
+{
+    return terminal_has_user() || link_has_user();
+}
+
+/* After a crash, when kshell was only for the link's user, and that one has left. */
+static void end_if_alone(void)
+{
+    static bool had_terminal; /* it may be in the background now, and come back */
+    static bool had_link;
+
+    had_terminal = had_terminal || terminal_has_user();
+    if (link_has_user())
+        had_link = true;
+    else if (had_link && !had_terminal && !window_is_open())
+        end_crashed();
 }
 
 /* After a crash of the window's own thread, nobody else waits for the signals. */
@@ -82,15 +107,11 @@ static void answer_signals(void)
             end_crashed();
 }
 
-size_t console_read(char *buf, size_t size)
+static size_t read_terminal(char *buf, size_t size)
 {
     static bool called, is_terminal;
     struct pollfd input = { .fd = STDIN_FILENO, .events = POLLIN };
 
-    if (threads_frozen()) {
-        answer_signals();
-        window_work_crashed();
-    }
     if (!called)
         is_terminal = isatty(STDIN_FILENO);
     if (is_terminal && !in_foreground())
@@ -103,4 +124,15 @@ size_t console_read(char *buf, size_t size)
         return 0;
     ssize_t n = read(STDIN_FILENO, buf, size);
     return n > 0 ? (size_t)n : 0;
+}
+
+size_t console_read(char *buf, size_t size)
+{
+    if (threads_frozen()) {
+        answer_signals();
+        window_work_crashed();
+        end_if_alone();
+    }
+    size_t n = read_terminal(buf, size);
+    return n > 0 ? n : link_read(buf, size);
 }
