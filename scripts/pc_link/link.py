@@ -168,6 +168,19 @@ class Link:
             self._wait(look, seconds, f"no {text!r} in the log", while_paused=True)
         return found[0]
 
+    def follow_log(self):
+        """Gives each complete line, first those that had already come. After the last one, raises
+        what ended the link."""
+        count = 0
+        while True:
+            with self._changed:
+                self._changed.wait_for(lambda: len(self._lines) > count or self._end)
+                more = self._lines[count:]
+                if not more:
+                    self._raise_end()
+            yield from more
+            count += len(more)
+
     @property
     def log(self):
         """All the complete lines that have come."""
@@ -393,8 +406,8 @@ class Link:
                          f"{c.other_version} of the PC link, and this program version "
                          f"{NUMBERS['CONNECTION_VERSION']}")
         elif c.end == NUMBERS["CONNECTION_SILENT"]:
-            self._finish(LinkEnded, "the computer never answered" if before == OPENING
-                         else "the computer is silent")
+            self._finish(LinkEnded, "the computer never answered; is kshell open there?"
+                         if before == OPENING else "the computer is silent")
         elif not self._closing:
             self._finish(LinkEnded, "the computer said goodbye")
 

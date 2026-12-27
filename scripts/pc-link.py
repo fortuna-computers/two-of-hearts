@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""Looks into a running emulator: its log, and its drivers and modules, with the same words as kshell.
+Its programs go on running. Description: doc/user/pc-link.md"""
+import argparse
+import contextlib
+import os
+import re
+import sys
+import time
+
+try:
+    from pc_link import Crashed, Emulator, InUse, LinkEnded, LinkError, Refused
+    from pc_link.computer import DEFAULT_FOLDER
+    from pc_link.library import NUMBERS
+except ImportError as error:  # it says what to do, such as to run make
+    sys.exit(str(error))
+
+LIST = NUMBERS["INTROSPECTION_LIST"]
+CHOICE = NUMBERS["INTROSPECTION_CHOICE"]
+
+LOOK_AGAIN_S = 0.5  # for an emulator that has ended
+RESTART_S = 10
+WIDEST_VALUE = 20  # of the column: a longer text only moves its own help
+
+
+class Failure(Exception):
+    """What was asked for can't be done. Ends the script with status 1."""
+
+
+# ---- Joining ----
+
+def explain_crash(computer, report):
+    lines = []
+    for line in report.splitlines():
+        if line.startswith("\x1b"):  # kshell opens after it, and what it shows is no help here
+            break
+        lines += [line, *computer.functions.explain(line)]
+    return "\n".join(lines)
+
+
+@contextlib.contextmanager
+def join(folder, seconds=0):
+    """For all but the log: a crash is a Failure with the report."""
+    with Emulator.join(folder, seconds) as computer:
+        try:
+            yield computer
+        except Crashed as error:  # here the functions' names can still be found
+            raise Failure(explain_crash(computer, error.report)) from None
+
+
+# ---- Finding ----
+
+def find_part(computer, name):
+    try:
+        return computer.part(name)
+    except (Refused, ValueError):  # ValueError: empty, or longer than any name
+        raise Failure(f"{name}: no such driver or module; show lists them") from None
+
+
+def find_value(computer, part, name):
+    try:
+        return computer.value(f"{part}.{name}")
+    except (Refused, ValueError):
+        raise Failure(f'{part} has no value "{name}"; show {part} lists them') from None
+
+
+# ---- show ----
+
+def count(number, what):
+    return f"{number:5} {what}{' ' if number == 1 else 's'}"
+
+
+def show_parts(computer):
+    parts = sorted(computer.parts(), key=lambda part: not part.is_driver)
+    width = max(len(part.name) for part in parts)
+    for part in parts:
+        line = (f"{part.name:{width}}  {part.state:10}  {count(part.errors, 'error')}  "
+                f"{count(part.restarts, 'restart')}")
+        if part.failed:
+            line += f"  why: {part.cause} failed" if part.cause else f"  why: {part.error}"
+        if part.errors:
+            line += f"  last: {part.last_error}, {part.last_error_time}"
+        print(line.rstrip())
+
+
+def read_items(computer, path):
+    """The items of a list, and whether there are more than the kernel gives."""
+    items = []
+    try:
+        for item in computer.items(path):
+            items.append(item)
+    except Refused as error:
+        if error.name != "ERROR_NOT_SUPPORTED":
+            raise
+        return items, True
+    return items, False
+
+
+def show_list(computer, part, field, name_width, value_width):
+    items, more = read_items(computer, f"{part}.{field.name}")
+    text = f"{'more than ' if more else ''}{len(items)} item{'' if len(items) == 1 else 's'}"
+    print(f"  {field.name:{name_width}}  {text:{value_width}}  {field.help}".rstrip())
+    for item in items:
+        fields = [f"{one.name} {one.text}" for one in item.fields]
+        print("      " + ", ".join(fields + ["..."] * item.more))
+    if more:
+        print(f"      (it stops here, after {len(items)})")
+
+
+def show_value(computer, part, value, name_width=0, value_width=0):
+    """Such as "* volume  40  in percent". If the value isn't normal, also what would be."""
+    field = value.field
+    if field.type == LIST:
+        show_list(computer, part, field, name_width, value_width)
+        return
+    notes = [] if value.normal else [value.normal_limits]
+    if field.help:
+        notes.append(field.help)
+    print(f"{'*' if value.can_change else ' '} {field.name:{name_width}}  "
+          f"{value.text:{value_width}}  {'; '.join(notes)}".rstrip())
+
+
+def describe_action(part, action):
+    """Such as "  do audio tone FREQUENCY MILLISECONDS  plays a tone"."""
+    words = ["  do", part, action.name, *(argument.name.upper() for argument in action.arguments)]
+    return " ".join(words) + (f"  {action.help}" if action.help else "")
+
+
+def show_part(computer, part):
+    values = list(computer.values(part))
+    name_width = max((len(value.field.name) for value in values), default=0)
+    value_width = max((len(value.text) for value in values), default=0)
+    for value in values:
+        show_value(computer, part, value, name_width, min(value_width, WIDEST_VALUE))
+    actions = list(computer.actions(part))
+    if actions:
+        print()
+    for action in actions:
+        print(describe_action(part, action))
+
+
+def show_one_value(computer, part, name):
+    value = find_value(computer, part, name)
+    show_value(computer, part, value)
+    if value.field.type == LIST:
+        return
+    wanted = value.field.wanted
+    if value.field.type == CHOICE:
+        wanted = "one of: " + wanted.replace("\n", " ")
+    print(f"  it can be set to {wanted}" if value.can_change else "  it can't be set")
+    if value.normal_limits:
+        print(f"  {value.normal_limits}")
+
+
+def run_show(options):
+    with join(options.dir) as computer:
+        if options.name is None:
+            show_parts(computer)
+            return
+        part, dot, value = options.name.partition(".")
+        find_part(computer, part)
+        if dot:
+            show_one_value(computer, part, value)
+        else:
+            show_part(computer, part)
+
+
+# ---- set and do ----
+
+def explain_refusal(computer, part, error):
+    if error.name == "ERROR_GONE":
+        found = computer.part(part)
+        if found.is_driver and found.state != "working":
+            return "the driver isn't working"
+    return error.text
+
+
+def run_set(options):
+    with join(options.dir) as computer:
+        part, dot, name = options.name.partition(".")
+        find_part(computer, part)
+        if not dot:
+            raise Failure(f"which value of {part}? show {part} lists them")
+        if not find_value(computer, part, name).can_change:
+            raise Failure(f"{options.name} can't be set")
+        try:
+            text = computer.change(options.name, options.text)
+        except Refused as error:
+            if error.said.startswith(f"{name} must be "):
+                raise Failure(f"{part}.{error.said}") from None
+            reason = explain_refusal(computer, part, error)
+            raise Failure(f"{options.name} wasn't set: {reason}") from None
+        print(f"{options.name} is {text}")
+
+
+def list_actions(computer, part):
+    actions = list(computer.actions(part))
+    for action in actions:
+        print(describe_action(part, action))
+    if not actions:
+        print(f"{part} has no actions")
+
+
+def run_do(options):
+    with join(options.dir) as computer:
+        part, dot, value = options.part.partition(".")
+        find_part(computer, part)
+        if dot:
+            raise Failure(f"an action goes after a space: do {part} {value}")
+        if options.action is None:
+            list_actions(computer, part)
+            return
+        try:
+            computer.action(part, options.action)
+        except (Refused, ValueError):
+            raise Failure(f'{part} has no action "{options.action}"; do {part} lists them') from None
+        try:
+            print(computer.run(part, options.action, *options.texts) or "ok")
+        except Refused as error:
+            reason = explain_refusal(computer, part, error)
+            raise Failure(f"{reason}: {error.said}" if error.said else reason) from None
+
+
+# ---- restart ----
+
+def run_restart(options):
+    with join(options.dir) as computer:
+        computer.part("pc-link")  # an end of the link before this isn't the restart
+        try:
+            computer.run("pc-link", "restart")
+        except LinkEnded:
+            pass
+    with join(options.dir, seconds=RESTART_S):
+        print("restarted")
+
+
+# ---- log ----
+
+def make_plain(line):
+    """Kshell writes for a terminal: without its codes, and only the last state of a line that it
+    drew again and again."""
+    return re.sub(r"\x1b(\[[0-9;?]*[A-Za-z]|[78])", "", line).rpartition("\r")[2]
+
+
+def show_log(computer):
+    """Until the link ends. Returns what to say then."""
+    try:
+        for line in computer.follow_log():
+            for one in [make_plain(line), *computer.functions.explain(line)]:
+                print(one, flush=True)
+    except Crashed:
+        # Leaving lets it end, if it has no terminal.
+        return "the emulator crashed"
+    except LinkEnded:
+        return "the emulator ended or restarted"
+
+
+def join_again(folder):
+    while True:
+        time.sleep(LOOK_AGAIN_S)
+        try:
+            return Emulator.join(folder)
+        except (InUse, LinkEnded):  # InUse: by another command, which is soon done
+            pass
+
+
+def run_log(options):
+    try:
+        computer = Emulator.join(options.dir)
+        while True:
+            with computer:
+                end = show_log(computer)
+            print(f"-- {end}; waiting for it --", flush=True)
+            computer = join_again(options.dir)
+            print("-- connected again --", flush=True)
+    except KeyboardInterrupt:
+        pass
+
+
+# ---- The command line ----
+
+def read_options():
+    parser = argparse.ArgumentParser(description="Looks into a running emulator.")
+    parser.add_argument("--dir", metavar="FOLDER", default=DEFAULT_FOLDER,
+                        help="the emulator's folder (default: %(default)s)")
+    commands = parser.add_subparsers(metavar="COMMAND", required=True)
+
+    command = commands.add_parser("log", help="show the log from now on, until Ctrl-C")
+    command.set_defaults(run=run_log)
+
+    command = commands.add_parser("show", help="show the drivers and modules, or one")
+    command.add_argument("name", metavar="PART[.VALUE]", nargs="?")
+    command.set_defaults(run=run_show)
+
+    command = commands.add_parser("set", help="change a value of a driver or module")
+    command.add_argument("name", metavar="PART.VALUE")
+    command.add_argument("text", metavar="TEXT")
+    command.set_defaults(run=run_set)
+
+    command = commands.add_parser("do", help="run an action of a driver or module, or list them")
+    command.add_argument("part", metavar="PART")
+    command.add_argument("action", metavar="ACTION", nargs="?")
+    command.add_argument("texts", metavar="TEXT", nargs="*")
+    command.set_defaults(run=run_do)
+
+    command = commands.add_parser("restart", help="restart the computer, and wait for it")
+    command.set_defaults(run=run_restart)
+    return parser.parse_args()
+
+
+def main():
+    options = read_options()
+    try:
+        options.run(options)
+        sys.stdout.flush()
+        return 0
+    except (Failure, LinkError, ValueError) as error:
+        print(error, file=sys.stderr)
+    except BrokenPipeError:  # such as with head
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+    except KeyboardInterrupt:
+        return 130
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

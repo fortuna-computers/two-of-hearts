@@ -105,6 +105,8 @@ the folder gives a new computer, and deletes those files too.
 The socket `link` in the emulator's folder is what the Type-C cable is on the board: a program
 on the PC connects to it to follow the log, to use kshell, and to make [requests](pc-link.md) to
 the kernel. It is always there.
+[scripts/pc-link.py](../user/pc-link.md) is such a program, and so are [scripts](pc-tool.md) made with
+its package. By hand:
 
 ```sh
 socat - UNIX:$HOME/.two-of-hearts/link
@@ -492,7 +494,7 @@ build/pc/emulator(write_to_null+0xf) [0x562959e404ff]
 ```
 
 The first lines are the crash code itself. `static` functions appear only as an address;
-this gives their name and line:
+[scripts/pc-link.py](../user/pc-link.md) adds their names, and this gives one:
 
 ```sh
 addr2line -f -e build/pc/emulator 0x2c76

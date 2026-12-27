@@ -1,0 +1,165 @@
+#!/bin/bash
+# The PC tool, scripts/pc-link.py, with real emulators.
+# Always in temporary folders. BUILD is the folder with the compiled emulator.
+tool=$(dirname "$0")/../../scripts/pc-link.py
+tmp=$(mktemp -d)
+failed=0
+trap 'kill -9 $(jobs -p) 2>/dev/null; rm -rf "$tmp"' EXIT
+export HOME=$tmp XDG_RUNTIME_DIR=$tmp
+unset PYTHONUNBUFFERED
+
+fail() {
+    echo "failed: $1"
+    failed=1
+}
+
+# start NAME [PROGRAM]: runs one in the folder $tmp/NAME, sets pid, and waits until the kernel has
+# started. TEST_CASE is for test/pc/pc-link, whose part "fake" can crash.
+start() {
+    TEST_CASE=computer "$BUILD/${2-emulator}" --dir "$tmp/$1" --no-card >"$tmp/$1.log" 2>&1 </dev/null &
+    pid=$!
+    wait_text "$1.log" 'kernel: started$'
+}
+
+# wait_text FILE PATTERN [COUNT]: until so many lines have it.
+wait_text() {
+    for _ in $(seq 1200); do
+        [ "$(grep -c -- "$2" "$tmp/$1")" -ge "${3-1}" ] && return
+        sleep 0.05
+    done
+    fail "no \"$2\" in $1: $(cat "$tmp/$1")"
+}
+
+# try STATUS TEXT ARGUMENT...: the tool ends with STATUS, and has a line that is TEXT, a pattern. It
+# is in the errors if STATUS isn't 0, and then nothing is in the output. Sets output.
+try() {
+    local wanted=$1 text=$2 status
+    shift 2
+    timeout 60 "$tool" "$@" >"$tmp/output" 2>"$tmp/errors"
+    status=$?
+    output=$(cat "$tmp/output")
+    local errors=$(cat "$tmp/errors")
+    [ $status -eq "$wanted" ] || fail "$*: ended with $status, expected $wanted: $output $errors"
+    if [ "$wanted" -eq 0 ]; then
+        [ -z "$errors" ] || fail "$*: errors: $errors"
+        grep -qxe "$text" "$tmp/output" || fail "$*: no \"$text\" in: $output"
+    else
+        [ -z "$output" ] || fail "$*: output: $output"
+        grep -qe "$text" "$tmp/errors" || fail "$*: no \"$text\" in: $errors"
+    fi
+}
+
+try 1 "^no emulator is running in $tmp/.two-of-hearts$" show
+try 1 "^no emulator is running in $tmp/nobody$" --dir "$tmp/nobody" log
+try 2 'usage:'
+try 2 'invalid choice' jump
+try 2 'usage:' set sound.volume
+try 2 'usage:' show sound volume
+
+start one
+one=(--dir "$tmp/one")
+
+try 0 'sound  *working  *0 errors  *0 restarts' "${one[@]}" show
+for part in sound network fs pc-link ramdisk; do
+    [ "$(grep -c "^$part  " <<<"$output")" -eq 1 ] || fail "not one line for $part: $output"
+done
+[ "$(grep -n '^sound ' <<<"$output" | cut -d: -f1)" -lt "$(grep -n '^fs ' <<<"$output" | cut -d: -f1)" ] ||
+    fail "the drivers aren't first: $output"
+
+try 0 '\* volume  *100  *in percent.*' "${one[@]}" show sound
+grep -qx '  devices  *1 item  .*' <<<"$output" || fail "no list: $output"
+grep -qx '      name PC sound' <<<"$output" || fail "no item: $output"
+grep -qx '  do sound restart  .*' <<<"$output" || fail "no action: $output"
+try 0 '  it can be set to a number from 0 to 100' "${one[@]}" show sound.volume
+try 0 "  it can't be set" "${one[@]}" show sound.state
+try 0 '      name PC sound' "${one[@]}" show sound.devices
+
+try 0 'sound.volume is 40' "${one[@]}" set sound.volume 40
+try 0 '\* volume  40  .*' "${one[@]}" show sound.volume
+try 1 '^sound.volume must be a number from 0 to 100$' "${one[@]}" set sound.volume 400
+try 1 '^sound.volume must be a number from 0 to 100$' "${one[@]}" set sound.volume -- -1
+try 1 "^sound.state can't be set$" "${one[@]}" set sound.state x
+try 1 '^which value of sound? show sound lists them$' "${one[@]}" set sound 40
+try 1 '^nobody: no such driver or module; show lists them$' "${one[@]}" show nobody
+try 1 '^nobody: no such driver or module; show lists them$' "${one[@]}" set nobody.x 1
+try 1 '^sound has no value "x"; show sound lists them$' "${one[@]}" show sound.x
+try 1 '^sound has no value ""; show sound lists them$' "${one[@]}" show sound.
+
+try 0 '  do sound restart  .*' "${one[@]}" do sound
+try 0 'ok' "${one[@]}" do sound restart
+try 0 'sound  *working  *0 errors  *1 restart' "${one[@]}" show
+try 1 '^sound has no action "jump"; do sound lists them$' "${one[@]}" do sound jump
+try 1 '^an action goes after a space: do sound restart$' "${one[@]}" do sound.restart
+try 1 '^bad request: restart needs 0 arguments, not 1' "${one[@]}" do sound restart now
+
+try 0 restarted "${one[@]}" restart
+try 0 restarted "${one[@]}" restart
+wait_text one.log 'kernel: started$' 3
+try 0 'sound  *working  *0 errors  *0 restarts' "${one[@]}" show
+
+# A reader that leaves early isn't an error with a traceback.
+"$tool" "${one[@]}" show 2>"$tmp/errors" | head -c 1 >/dev/null
+grep -q . "$tmp/errors" && fail "with head: $(cat "$tmp/errors")"
+
+# end SIGNAL STATUS: the emulator gets SIGNAL, and must end so.
+end() {
+    local status
+    kill -"$1" $pid
+    wait $pid
+    status=$?
+    [ $status -eq "$2" ] || fail "the emulator ended with $status, expected $2"
+}
+
+end INT 0
+
+# The log, while emulators end and start in the same folder. A shell's background programs ignore
+# SIGINT, unless env says otherwise.
+start one
+env --default-signal=INT "$tool" "${one[@]}" log >"$tmp/shown" 2>&1 &
+log=$!
+for _ in $(seq 1200); do
+    timeout 60 "$tool" "${one[@]}" show >/dev/null 2>"$tmp/errors" || break
+    sleep 0.05
+done
+grep -q "in use by process $log: " "$tmp/errors" || fail "a second one: $(cat "$tmp/errors")"
+end INT 0
+wait_text shown '^-- the emulator ended or restarted; waiting for it --$'
+start one
+wait_text shown '^-- connected again --$'
+end INT 0
+wait_text shown '^-- the emulator ended or restarted; waiting for it --$' 2
+[ "$(grep -c 'kernel: stopped$' "$tmp/shown")" -eq 2 ] || fail "not both: $(cat "$tmp/shown")"
+
+# Crashes: not under ThreadSanitizer, which would report them as its own.
+if [ -z "$SANITIZE" ]; then
+    start one
+    wait_text shown '^-- connected again --$' 2
+    end SEGV 134
+    wait_text shown '^-- the emulator crashed; waiting for it --$'
+    grep -q 'kernel: CRASH: memory fault' "$tmp/shown" || fail "no crash: $(cat "$tmp/shown")"
+    grep -qE '^    [a-z_]+ at platform/pc/system.c:[0-9]+$' "$tmp/shown" ||
+        fail "no names in: $(cat "$tmp/shown")"
+    grep -q $'\e' "$tmp/shown" && fail "codes of the terminal in: $(cat "$tmp/shown")"
+    start one
+    wait_text shown '^-- connected again --$' 3
+    end INT 0
+
+    # One that a command causes. run_crash is static.
+    start crashed test/pc/pc-link
+    try 1 'kernel: CRASH: reason 42$' --dir "$tmp/crashed" do fake crash
+    errors=$(cat "$tmp/errors")
+    [[ $errors == *'called from:'* && $errors == *$'\n    run_crash at test/pc/pc-link.c:'* ]] ||
+        fail "no names: $errors"
+    [[ $errors == *kshell* || $errors == *$'\e'* ]] && fail "more than the report: $errors"
+    wait $pid
+    status=$?
+    [ $status -eq 134 ] || fail "the crashed one ended with $status"
+fi
+
+kill -INT $log
+wait $log
+status=$?
+[ $status -eq 0 ] || fail "the log ended with $status on Ctrl-C"
+
+if [ $failed -eq 0 ]; then echo 'RESULT: ok'; else echo 'RESULT: failed'; fi
+exit $failed

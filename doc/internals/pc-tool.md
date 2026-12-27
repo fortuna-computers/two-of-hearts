@@ -2,7 +2,7 @@
 
 The Python package `scripts/pc_link`, with which a script or a test on the PC starts or joins an
 [emulator](emulator.md), follows its log, and looks into its kernel over the [PC link](pc-link.md).
-It doesn't reach the Nano yet.
+It doesn't reach the Nano yet. [scripts/pc-link.py](../user/pc-link.md) is made with it.
 
 It needs only Python's standard library, and `make`, which builds the packet code: the kernel's
 own C files, in `build/pc/libpc-link.so`.
@@ -65,6 +65,8 @@ with Emulator.join(folder, seconds=10) as computer:
 - `computer.wait_log(text, seconds=30, after=0)` waits for a line that contains `text`, and returns
   it. A line that had already come counts. For only new ones, take `after=len(computer.log)` before
   doing what causes the line.
+- `computer.follow_log()` gives each line as it comes, first those that had already come. After the
+  last one it raises `Crashed`, when the report is complete, or `LinkEnded`.
 
 The log doesn't disturb anything: the connection for requests is only opened by the first request.
 
@@ -120,6 +122,10 @@ A crash is noticed by its line in the log, `kernel: CRASH: `. The report is that
 follows, until nothing comes for 0.5 s or the link closes. Kshell is then open, so `type` still
 works, until `close`.
 
+`computer.functions.explain(line)` gives the lines to show after one of the report: the name of the
+function, when the report has only its address. Call it before `close`, since it reads the program
+from the emulator's process. It needs `addr2line`.
+
 ## One user
 
 Only one script at a time can use a computer. Each takes a lock, a file in `$XDG_RUNTIME_DIR`, or in
@@ -136,6 +142,7 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
 |---|---|
 | `computer.py` | `Emulator`, and `Computer`, what doesn't depend on the kind |
 | `link.py` | `Link`: requests and text over any line, and the exceptions |
+| `functions.py` | `EmulatorFunctions`: names for the addresses in a crash report |
 | `structs.py` | The structs of the messages, in Python |
 | `library.py` | Loads `libpc-link.so`; `PC_LINK_LIBRARY` gives another path |
 | `library.c` | The part of that library that isn't the kernel's |
@@ -155,4 +162,4 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
 - **A restart while kshell is open** can't be noticed by the packets, so on a cable the first line
   of the kernel, `kernel: Two of Hearts `, ends the link.
 
-The tests are in `test/pc/pc-link.py`.
+The tests are in `test/pc/pc-link.py`, and those of the tool in `test/pc/pc-link-tool.sh`.

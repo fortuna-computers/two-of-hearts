@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import time
 
+from .functions import EmulatorFunctions
 from .library import NUMBERS
 from .link import REQUEST_S, InUse, Link, LinkEnded, Refused, TimeLimit
 from .structs import (IntrospectionAction, IntrospectionItem, IntrospectionPart,
@@ -50,8 +51,10 @@ class Computer:
     """What is the same for all. The answers are the structs of introspection.h, as plain objects
     with the same names, whose texts are str."""
 
-    def __init__(self, link):
+    def __init__(self, link, functions):
+        """functions: with explain(line), which gives the names missing in a crash report."""
         self.link = link
+        self.functions = functions
 
     def __enter__(self):
         return self
@@ -74,6 +77,11 @@ class Computer:
         """Waits for a line with this text, and returns it. Looks also at those that came before,
         except the first `after` ones: len(computer.log) for only new ones."""
         return self.link.wait_log(text, seconds, after)
+
+    def follow_log(self):
+        """Gives each complete line as it comes, first those that had already come. After the last
+        one, raises what ended the link: Crashed when the report is complete, or LinkEnded."""
+        return self.link.follow_log()
 
     def type(self, keys):
         """Types in kshell. "\\x1c", Ctrl-\\, opens it."""
@@ -226,8 +234,9 @@ class _Socket:
 class Emulator(Computer):
     """Made with start or join."""
 
-    def __init__(self, link, process=None, output=None):
-        super().__init__(link)
+    def __init__(self, link, number, process=None, output=None):
+        """number: of the emulator's process."""
+        super().__init__(link, EmulatorFunctions(number))
         self.process = process  # a subprocess.Popen, only after start
         self._output = output
 
@@ -253,7 +262,7 @@ class Emulator(Computer):
             user_lock.free()
             raise
         line.user_lock = user_lock
-        return cls(Link(line, output.fileno()), process, output)
+        return cls(Link(line, output.fileno()), process.pid, process, output)
 
     @staticmethod
     def _connect_to_process(process, folder, output, seconds):
@@ -299,6 +308,7 @@ class Emulator(Computer):
             user_lock.free()
             raise LinkEnded(f"no emulator is running in {folder}") from error
         line.user_lock = user_lock
+        number = line.process()
         link = Link(line)
         if answer_limit is not None:
             # The first connection after a restart may still reach the old socket, which closes.
@@ -307,7 +317,7 @@ class Emulator(Computer):
             except BaseException:
                 link.close()
                 raise
-        return cls(link)
+        return cls(link, number)
 
     def close(self):
         """After start it also stops the emulator; process.returncode then says how it ended."""

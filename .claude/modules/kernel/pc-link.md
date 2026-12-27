@@ -17,6 +17,9 @@ Each task adds its files.
 | `scripts/pc_link/structs.py` | The structs in Python, compared with those tables (3.6a1) |
 | `scripts/pc_link/link.py` | `Link`: the PC's thread, requests, text, crashes; the exceptions (3.6a1) |
 | `scripts/pc_link/computer.py` | `Computer` and `Emulator`, what scripts use; the lock for one user (3.6a1) |
+| `scripts/pc_link/functions.py` | The names of functions in a crash report (3.6a2) |
+| `scripts/pc-link.py` | The tool: `log`, `show`, `set`, `do`, `restart` (3.6a2) |
+| `test/pc/pc-link-tool.sh` | Tests of the tool, with emulators |
 | `test/pc/pc-link.py` | Tests of the Python package, with emulators and with an invented board |
 | `test/kernel/pc-link-packet.c` | Tests of the packets, on the PC and the Nano |
 | `test/kernel/pc-link-connection.c` | Tests of the connection, on both |
