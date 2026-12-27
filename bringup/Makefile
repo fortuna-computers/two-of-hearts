@@ -10,6 +10,8 @@
 #                         make flash T=radio-together; ARGS=8 gives each case 8 s only
 #   make eth              measures the Ethernet, over a cable to the Raspberry Pi, after make flash
 #                         T=eth; ARGS=--damage too, and ARGS=cable to unplug it and press BOOT
+#   make eth-video        measures it with the video in use, after make flash T=eth-video;
+#                         ARGS=look shows shapes instead of noise, for the eye
 IDF_PATH ?= $(HOME)/esp/esp-idf
 PORT ?= /dev/ttyACM0
 WAIT ?= 15
@@ -25,7 +27,7 @@ export SDKCONFIG_DEFAULTS = $(CURDIR)/sdkconfig.common
 # Loading IDF takes a few seconds: skip it when the shell already has it.
 IDF_ENV = { command -v idf.py || . $(IDF_PATH)/export.sh; } > /dev/null
 
-.PHONY: build flash log serial wifi together eth check
+.PHONY: build flash log serial wifi together eth eth-video check
 
 build: check
 	$(IDF_ENV) && idf.py -C $(T) build
@@ -47,6 +49,9 @@ together:
 
 eth:
 	$(IDF_ENV) && python eth/measure.py $(PORT) $(ARGS)
+
+eth-video:
+	$(IDF_ENV) && python eth-video/measure.py $(PORT) $(ARGS)
 
 check:
 	@test -n "$(T)" -a -f "$(T)/CMakeLists.txt" || { echo "T must name a test folder: make build T=board" >&2; exit 2; }
