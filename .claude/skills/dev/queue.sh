@@ -170,7 +170,7 @@ You check task dependencies for the unattended dev queue of this repository. Use
 optionally followed by a note (free text after a space), or a free-text instruction (a line not starting with
 a task number).
 
-For each task item, find the tasks it depends on: its row in TASKS.md Part 1 and its parent row ("after X",
+For each task item, find the tasks it depends on: its row in TASKS.md Part 1 (above all the column Needs) and its parent row ("after X",
 "needs X", "Order: a1 -> a2 -> b"), and the dependency lines of its plan file in .claude/plans/ (the row names
 it). A task number without a part (e.g. 9.4g) stands for all its parts, in their order. Follow dependencies
 recursively. A dependency counts as done when it is in TASKS.md Part 2 (done tasks), its row says it is done,

@@ -48,7 +48,8 @@ limit): see `.claude/UNATTENDED_QUEUE.md`.
   changed by any number of sessions in parallel, but only by DESIGN, PLAN and DOCUMENTATION sessions,
   plus the narrow exceptions in the other tracks' skills.
 - **Development** (changing code, programs, tests or build files) is never parallel: it is
-  guarded by `.claude/DEV.lock`. **The board** is guarded by `.claude/TEST.lock`. The `/dev` and
+  guarded by `.claude/DEV.lock`. **The board** is guarded by `.claude/TEST.lock`,
+  one for all the worktrees, taken and released only with `scripts/board-lock.sh`. The `/dev` and
   `/test` skills say how to take and release them.
 - A lock someone else holds, even one left by a session that ended, is removed only with my OK.
 

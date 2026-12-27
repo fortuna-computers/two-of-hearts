@@ -76,6 +76,7 @@ Make this session a PLAN session: organizing the tasks and planning each one. Fo
 - Set the task's Effort column in `TASKS.md`: S (under ~300 lines of code with tests),
   M (300-900), L (900-1,500; above that, split).
 - Annotate the task in `TASKS.md` with the plan file name (CLAUDE.md describes how) and mark it ✅ in Planned. New and split-off rows get Designed and Planned as the top of `TASKS.md` says.
+- Fill the row's `Needs` column too, for new and changed rows, with `Andre` only when a session can't do the task alone: it is what lets the queue start the task by itself.
 - A DEVELOP session develops it and deletes the plan file in the same commit (git history
   keeps it); its decisions and open questions are carried by that commit message.
 - A request for another project (e.g. the graphics card) is written as a prompt in

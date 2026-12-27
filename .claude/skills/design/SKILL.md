@@ -44,7 +44,7 @@ The design is mine; you help me find it and write it down. The result is an agre
 - When a decision replaces an older one, update every text that states the old one.
 
 ## Tasks
-- You may add rows to `TASKS.md` for work the design reveals: the right section, the next free number, one or two lines, Effort empty, Designed and Planned as the top of `TASKS.md` says. Splitting and planning them is `/planning`'s work.
+- You may add rows to `TASKS.md` for work the design reveals: the right section, the next free number, one or two lines, Effort empty, Designed and Planned as the top of `TASKS.md` says. Fill its `Needs` too, with `Andre` only when a session can't do the task alone: it is what lets the queue start the task by itself. Splitting and planning them is `/planning`'s work.
 - Tell me which rows you added. Never renumber tasks.
 
 ## End

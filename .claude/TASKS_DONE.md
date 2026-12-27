@@ -73,6 +73,7 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 - [x] 6.6c2 The rest of the emulator's network: names, ping, the `ethernet` and `wifi` interfaces and a connection that can be cut (`network_set_connected`), `platform/pc/network-names.c` and `network-interfaces.c`; tested in `test/pc/network-names.c`; described in `doc/internals/emulator.md` "Network"; done 2026-12-26.
 - [x] 6.6d1 The emulator's invented Wi-Fi: the driver `wifi` with three networks, one for each result of joining, which connects the network's `wifi` interface, and a dropped connection for tests (`wifi_drop`), `platform/pc/wifi.c`; tested in `test/pc/wifi.c`; described in `doc/internals/emulator.md` "Wi-Fi"; done 2026-12-26.
 - [x] 6.6d2 The emulator's invented Bluetooth: the driver `bluetooth` with a keyboard, a mouse and a speaker that refuses, `platform/pc/bluetooth.c`; a paired keyboard or mouse is a second device that tests move (`platform/pc/input.c`); tested in `test/pc/bluetooth.c` and `input.c`; described in `doc/internals/emulator.md` "Bluetooth"; done 2026-12-26.
+- [x] 6.9a Parallel developments, the rules: the column `Needs` in `TASKS.md`, one lock for the board from any worktree, `scripts/board-lock.sh`, and the skills and working agreement that use them; done 2026-12-27.
 
 ### 7. Kernel modules
 

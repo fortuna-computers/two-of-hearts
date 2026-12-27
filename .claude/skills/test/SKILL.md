@@ -11,12 +11,13 @@ Make this session a TEST session: running the full test battery and reporting fa
 
 ## Start
 1. Run `git pull --rebase --autostash` before reading anything else (I may have worked on another computer), then read `.claude/STATUS.md`.
-2. Check `.claude/TEST.lock`: if it exists, DEVELOP (or another session) is using the board. Do not proceed: show its content and propose deleting it; delete it only if I confirm (a lock left by a session that ended is still a lock).
+2. Check `.claude/TEST.lock` (`scripts/board-lock.sh show`): if it isn't `free`, DEVELOP (or another session) is using the board. Do not proceed: show its content and propose deleting it; delete it only if I confirm (a lock left by a session that ended is still a lock).
 3. The model is Haiku: if this session runs another one, say so in one line and suggest `/model <name>`; don't block.
 4. Without arguments, start the full battery right away: don't ask and don't wait for me. With arguments (`$ARGUMENTS`), do what they say instead.
 
 ## Locks
-- Take `.claude/TEST.lock` (time, commit under test) just before `make test-all`, which uses the board. Lock files
+- Take `.claude/TEST.lock` just before `make test-all`, which uses the board, with
+  `scripts/board-lock.sh take "test <commit under test>"`, and hold it for the whole run. Lock files
   are never committed (`.gitignore`).
 - Don't touch `.claude/DEV.lock`. If it exists, development is running in parallel: test the
   last pushed commit (`git pull` first), and say so in the report.
@@ -35,10 +36,10 @@ Make this session a TEST session: running the full test battery and reporting fa
 - All green: replace the file's content with a one-line "all green at <commit>".
 - Commit and push `FAILURE.md` (documents are allowed at any point).
 - **Test mode left on.** After a board run that was killed, or that ended with `TEST MODE IS STILL ON`, run `make board-test-off` (in `kernel/`) before releasing `TEST.lock`. If that fails too, say so in the report.
-- **Delete `TEST.lock` last** (`rm .claude/TEST.lock`), then tell me the result (below). Do it in every
+- **Release `TEST.lock` last** (`scripts/board-lock.sh release "test <commit>"`, the same words as when you took it), then tell me the result (below). Do it in every
   outcome: all green, failures, a run that aborted or hit a timeout, a stuck board. A stale
   lock blocks DEVELOP from the board, so never end the session with it still
-  there. Before saying you're done, check that the file is gone (`ls .claude/TEST.lock`).
+  there. Before saying you're done, check that it is `free` (`scripts/board-lock.sh show`).
 - **Tell me in the conversation**, always, besides `FAILURE.md`:
   - what failed: each test, its suite, one line on what went wrong, and whether it is a flake or real; or "all green";
   - how long it took: first the test time of each suite (the seconds after `passed`) and the `testing` total; then, on a line of its own, building and flashing, and the total wait. Say so if the total wait passes 5 minutes, my goal;

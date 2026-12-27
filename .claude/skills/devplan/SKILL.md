@@ -28,7 +28,7 @@ The session has two phases, run in order. Each follows its track's skill, read i
 
 ## Phase 2: develop
 Starts only on my OK to the plan.
-- Take `.claude/DEV.lock` (task and start time) before the first code change. If it exists, stop, show it, and wait: never delete it without my OK.
+- Take `.claude/DEV.lock` (its form: "Locks" in the DEVELOP rules) before the first code change. If it exists, stop, show it, and wait: never delete it without my OK.
 - The plan in the conversation stands in for the plan file. Departing from it follows DEVELOP's rule: a design change is a question to me.
 - The ~45-minute limit counts from my OK, not from the session start.
 - Commit as DEVELOP does (tests, `Decisions:`/`Open questions:` body, `TASKS.md` row moved to `.claude/TASKS_DONE.md` if it was a task, `doc/` pages updated), plus the decision entry from phase 1 and any plan files for split-off subtasks.
