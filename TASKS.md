@@ -67,8 +67,7 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 | 6.5a fs mounts a volume that isn't a disk: `fs_add_volume`. Plan: `.claude/plans/fs-add-volume.md`. | | ✅ | ✅ | S | Opus |
 | 6.5b SD card as a PC folder, and the default one. Plan: `.claude/plans/card-folder.md`. | 6.5a | ✅ | ✅ | M | Opus |
 | 6.8 Board speed mode: screen copies and SD card at the board's measured speeds. | the window manager | ✅ | ✅ | | |
-| 6.9b Trial: two unattended Claude sessions at once, each in a worktree. Plan: `.claude/plans/parallel-trial.md`. | Andre | ✅ | ✅ | S | Sonnet |
-| 6.9c The queue runs up to three sessions at once, each in a worktree, and starts by itself every task that is ready. Plan: `.claude/plans/parallel-queue.md`. | 6.9a, 6.9b | ✅ | ✅ | M | Opus |
+| 6.9c The queue runs up to three sessions at once, each in a worktree, and starts by itself every task that is ready. Plan: `.claude/plans/parallel-queue.md`. | | ✅ | ✅ | M | Opus |
 
 ### 7. Kernel modules
 
