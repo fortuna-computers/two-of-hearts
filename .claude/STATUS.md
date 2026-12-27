@@ -71,7 +71,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-27: `make test-all` runs the whole battery, the board's at the same time as the PC's: 4 min 49 s with everything to compile, 1 min 48 s with nothing (`doc/internals/emulator.md` "All the suites"). `/test` uses it and reports test time apart from build time.
 
-- 2026-12-27: a Bluetooth keyboard works through the C6 (2.4c, `bringup/ble-keyboard`): pairing, keys, Caps Lock light, coming back by itself. It can't type a number to confirm the pairing, and the key that wakes it is lost (`design.md` "Radio"). Andre decides how to avoid a neighbor's keyboard (OPEN_QUESTIONS), before 5.8.
+- 2026-12-27: a Bluetooth keyboard works through the C6 (2.4c, `bringup/ble-keyboard`): pairing, keys, Caps Lock light, coming back by itself. It can't type a number to confirm the pairing, and the key that wakes it is lost (`design.md` "Radio"). So one that can't type it must be held close (DECISIONS); how strong its signal must be is to be measured before 5.8 (OPEN_QUESTIONS).
 
 ## Next
 - **Kshell:** the next part, 4.3, waits for the resources (section 7). The kernel modules built from here on each need a table of values and actions (4.1).
