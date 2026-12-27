@@ -65,9 +65,11 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-27: `rom`, the files of `/rom`, is built in the emulator (7.3a; `doc/internals/rom.md`): the folder `rom/` becomes an image. Since 7.3b also on the Nano: the flash has partitions (`doc/internals/nano.md` "The flash"), and `make nano-flash` writes the image too. The kernel is now at another address of the flash: 20 of the board's tests ran after that (`rom`, `accessible`, `drivers`, `log`, `system`, `crash`), so the next `/test` should run them all. In `make test-threads`, `programs` failed once and then passed alone 4 of 4.
 
-- 2026-12-27: the PC's tests are reliable on a busy PC, and `kshell-crash` is fixed (429b255): `make test` and `make test-memory` pass with 24 busy loops on 4 cores. **The next `/test` must run `thread`, `inside` and `part-actions` on the board**: they and `test.h` changed without a board run or a build for it (Andre's OK). `make test-threads` still has to run on a PC whose ThreadSanitizer works (OPEN_QUESTIONS): with glibc 2.44, 6 tests fail for that alone. The tests of the card's files need `exfatprogs`.
+- 2026-12-27: the PC's tests are reliable on a busy PC, and `kshell-crash` is fixed (429b255): `make test` and `make test-memory` pass with 24 busy loops on 4 cores. The board's tests and `make test-threads` have passed since, on the Raspberry Pi; with glibc 2.44, 6 tests of `test-threads` fail for that alone (OPEN_QUESTIONS). The tests of the card's files need `exfatprogs`.
 
-- 2026-12-27: `mem_free_size()` is in `platform.h` and `ramdisk` uses it (7.20), but **its Nano side was never compiled or run** (no ESP-IDF on that PC). On a PC with ESP-IDF and the Nano: the row 7.20 of `TASKS.md`, before or with the next `/test`.
+- 2026-12-27: `mem_free_size()` runs on the Nano too (7.20): writing 1 MB to `/tmp` takes 14.7 ms, before 24.4.
+
+- 2026-12-27: `make test-all` runs the whole battery, the board's at the same time as the PC's: 4 min 49 s with everything to compile, 1 min 48 s with nothing (`doc/internals/emulator.md` "All the suites"). `/test` uses it and reports test time apart from build time.
 
 ## Next
 - **Kshell:** the next part, 4.3, waits for the resources (section 7). The kernel modules built from here on each need a table of values and actions (4.1).
