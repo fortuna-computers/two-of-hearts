@@ -12,7 +12,14 @@ typedef struct {
     atomic_bool slow; /* each read takes a while */
     Device *device;   /* NULL: not put in */
     bool inserted_at_start;
+    int serial;
 } Memory;
+
+/* Faults, for the tests that want them. */
+static atomic_int unanswered;     /* so many calls get no answer */
+static atomic_uint bad_sector;    /* writing it fails, unless 0 */
+static atomic_bool start_fails;
+static void (*when_stopped)(void); /* or NULL. Called once, while the driver is stopped */
 
 static Memory cards[6]; /* those that the test makes */
 #define CARDS (sizeof cards / sizeof cards[0])
@@ -23,6 +30,8 @@ static Error describe(Device *d, DiskInfo *info)
 
     *info = (DiskInfo){ .sector_size = c->sector_size, .sectors = c->sectors,
                         .read_only = c->read_only };
+    snprintf(info->serial_number, sizeof info->serial_number, "%d",
+             (int)(c - cards) * 100 + c->serial);
     return OK;
 }
 
@@ -31,12 +40,23 @@ static bool is_inside(const Memory *c, uint64_t sector, uint32_t count)
     return sector < c->sectors && count <= c->sectors - sector;
 }
 
+static bool has_answer(void)
+{
+    int left = atomic_load(&unanswered);
+
+    if (left > 0)
+        atomic_store(&unanswered, left - 1);
+    return left == 0;
+}
+
 static Error read_memory(Device *d, uint64_t sector, uint32_t count, void *to)
 {
     Memory *c = d->driver_data;
 
     if (atomic_load(&c->slow))
         thread_sleep(20);
+    if (!has_answer())
+        return ERROR_NO_ANSWER;
     if (!is_inside(c, sector, count))
         return ERROR_BAD_REQUEST;
     memcpy(to, c->data + sector * 512, count * 512);
@@ -47,6 +67,12 @@ static Error write_memory(Device *d, uint64_t sector, uint32_t count, const void
 {
     Memory *c = d->driver_data;
 
+    unsigned bad = atomic_load(&bad_sector);
+
+    if (!has_answer())
+        return ERROR_NO_ANSWER;
+    if (bad && bad >= sector && bad < sector + count)
+        return ERROR_DISK_DAMAGED;
     if (c->read_only)
         return ERROR_NOT_SUPPORTED;
     if (!is_inside(c, sector, count))
@@ -62,7 +88,12 @@ static Error flush(Device *d)
 }
 
 static Error start(void);
-static void stop(void) {}
+static void stop(void)
+{
+    if (when_stopped)
+        when_stopped();
+    when_stopped = NULL;
+}
 
 static DiskDriver driver = {
     .common = { .part = { .name = "cards" }, .type = DEVICE_DISK, .start = start, .stop = stop },
@@ -89,6 +120,8 @@ static inline void take_out(Memory *c)
 /* Those that are in when it stops come back. */
 static Error start(void)
 {
+    if (atomic_load(&start_fails))
+        return ERROR_NO_ANSWER;
     for (size_t i = 0; i < CARDS; i++)
         if (cards[i].device || cards[i].inserted_at_start)
             put_in(&cards[i]);

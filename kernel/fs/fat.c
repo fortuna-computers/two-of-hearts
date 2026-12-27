@@ -28,6 +28,21 @@ typedef struct {
     unsigned open;         /* files and folders */
     FATFS fatfs;
 
+    bool unsaved;      /* something was written since the last fat_finish */
+    bool unflushed;    /* the same, since the last flush */
+    bool marked;       /* the card has the "not finished" mark */
+    bool needs_repair; /* the mark has to stay */
+    LBA_t mark_sector; /* 0-based, as FatFs counts; its copy is `fatfs.fsize` later */
+    unsigned mark_byte;
+    BYTE mark_bit;     /* 0: this format has no mark */
+    bool mark_is_zero; /* the bit is 0 while the card isn't finished */
+
+    /* The last sector of the table that FatFs wrote, not on the card yet: see disk_write. */
+    bool has_table, table_has_copy;
+    LBA_t table_sector;
+    BYTE table[SECTOR_SIZE];
+    BYTE marking[SECTOR_SIZE]; /* a sector on its way to the card, with the right mark */
+
     /* For one call at a time. Here because threads' stacks are small. */
     FILINFO found;
     FIL probe;
@@ -66,27 +81,177 @@ DSTATUS disk_initialize(BYTE drive)
     return disk_status(drive);
 }
 
-DRESULT disk_read(BYTE drive, BYTE *to, LBA_t sector, UINT count)
+static Error read_card(FatVolume *v, LBA_t sector, UINT count, void *to)
 {
-    FatVolume *v = mounted[drive];
-    Error e = is_inside(v, sector, count) ? v->sectors->read(v->sectors, v->first + sector, count, to)
-                                          : ERROR_FILE_DAMAGED;
+    return is_inside(v, sector, count) ? v->sectors->read(v->sectors, v->first + sector, count, to)
+                                       : ERROR_FILE_DAMAGED;
+}
 
+static Error flush_card(FatVolume *v)
+{
+    Error e = v->unflushed ? v->sectors->flush(v->sectors) : OK;
+
+    if (e == OK)
+        v->unflushed = false;
+    return e;
+}
+
+/* ---- The "not finished" mark, a bit of the card. FatFs knows nothing of it, and may write an old
+ * copy of its sector at any time ---- */
+
+static bool has_mark(const FatVolume *v, LBA_t sector)
+{
+    bool has_copy = v->fatfs.fs_type != FS_EXFAT && v->fatfs.n_fats == 2;
+
+    return v->mark_bit &&
+           (sector == v->mark_sector || (has_copy && sector == v->mark_sector + v->fatfs.fsize));
+}
+
+/* Writes with the mark as it must be now. */
+static Error write_marked(FatVolume *v, LBA_t sector, UINT count, const BYTE *from)
+{
+    if (!is_inside(v, sector, count))
+        return ERROR_FILE_DAMAGED;
+    if (count == 1 && has_mark(v, sector)) {
+        memmove(v->marking, from, SECTOR_SIZE);
+        if (v->marked != v->mark_is_zero)
+            v->marking[v->mark_byte] |= v->mark_bit;
+        else
+            v->marking[v->mark_byte] &= (BYTE)~v->mark_bit;
+        from = v->marking;
+    }
+    v->unflushed = true; /* also after an error: some of it may be written */
+    return v->sectors->write(v->sectors, v->first + sector, count, from);
+}
+
+/* Returns when it is on the card, so that nothing else comes before it. */
+static Error set_mark(FatVolume *v, bool on)
+{
+    Error e = OK;
+
+    if (v->marked == on)
+        return OK;
+    if (!v->mark_bit) {
+        v->marked = on;
+        return OK;
+    }
+    v->marked = on;
+    for (LBA_t sector = v->mark_sector; e == OK && has_mark(v, sector); sector += v->fatfs.fsize) {
+        e = read_card(v, sector, 1, v->marking);
+        if (e == OK)
+            e = write_marked(v, sector, 1, v->marking);
+        if (v->fatfs.fs_type == FS_EXFAT)
+            break;
+    }
+    if (e == OK)
+        e = flush_card(v);
+    if (e != OK) /* on or off, the next try writes it again */
+        v->marked = !on;
+    return e;
+}
+
+/* At mounting. */
+static Error find_mark(FatVolume *v)
+{
+    bool is_exfat = v->fatfs.fs_type == FS_EXFAT;
+
+    if (v->fatfs.fs_type == FS_FAT12)
+        return OK;
+    v->mark_sector = is_exfat ? v->fatfs.volbase : v->fatfs.fatbase;
+    v->mark_byte = is_exfat ? 106 : v->fatfs.fs_type == FS_FAT32 ? 7 : 3;
+    v->mark_bit = is_exfat ? 0x02 : v->fatfs.fs_type == FS_FAT32 ? 0x08 : 0x80;
+    v->mark_is_zero = !is_exfat;
+    Error e = read_card(v, v->mark_sector, 1, v->marking);
+    if (e == OK)
+        v->marked = v->needs_repair =
+            !(v->marking[v->mark_byte] & v->mark_bit) == v->mark_is_zero;
+    return e;
+}
+
+/* ---- The order of writes. Whenever the power goes, the card may only have used space that belongs
+ * to nobody, never a file with what is another's. FatFs mostly writes in such an order, but the
+ * disk may change it until the next flush. So each sector with entries or the table waits for a
+ * flush of all before it.
+ * One thing FatFs does in the wrong order: a folder that grows gets its new cluster before that is
+ * emptied. So the last sector of the table waits here until the next sector of that kind, or the
+ * next flush. What a file contains may overtake it: its entry is written later ---- */
+
+static Error write_card(FatVolume *v, LBA_t sector, UINT count, const BYTE *from)
+{
+    Error e = set_mark(v, true);
+
+    if (e != OK)
+        return e;
+    v->unsaved = true;
+    return write_marked(v, sector, count, from);
+}
+
+/* After all that was written before. */
+static Error write_table(FatVolume *v)
+{
+    Error e;
+
+    if (!v->has_table)
+        return OK;
+    e = flush_card(v);
+    if (e == OK)
+        e = write_card(v, v->table_sector, 1, v->table);
+    if (e == OK && v->table_has_copy)
+        e = write_card(v, v->table_sector + v->fatfs.fsize, 1, v->table);
+    if (e == OK)
+        v->has_table = false;
+    return e;
+}
+
+static Error write_ordered(FatVolume *v, LBA_t sector, const BYTE *from)
+{
+    bool is_table = sector - v->fatfs.fatbase < v->fatfs.fsize;
+    Error e = is_table && v->has_table && v->table_sector == sector ? OK : write_table(v);
+
+    if (e != OK)
+        return e;
+    if (is_table) {
+        memcpy(v->table, from, SECTOR_SIZE);
+        v->table_sector = sector;
+        v->has_table = v->unsaved = true;
+        v->table_has_copy = v->fatfs.n_fats == 2;
+        return OK;
+    }
+    e = flush_card(v);
+    return e == OK ? write_card(v, sector, 1, from) : e;
+}
+
+static DRESULT to_result(FatVolume *v, Error e)
+{
     if (e != OK)
         v->disk_error = e;
     return e == OK ? RES_OK : RES_ERROR;
 }
 
+DRESULT disk_read(BYTE drive, BYTE *to, LBA_t sector, UINT count)
+{
+    FatVolume *v = mounted[drive];
+
+    if (v->has_table && count == 1 && sector == v->table_sector) {
+        memcpy(to, v->table, SECTOR_SIZE);
+        return RES_OK;
+    }
+    return to_result(v, read_card(v, sector, count, to));
+}
+
 DRESULT disk_write(BYTE drive, const BYTE *from, LBA_t sector, UINT count)
 {
     FatVolume *v = mounted[drive];
-    Error e = is_inside(v, sector, count)
-                  ? v->sectors->write(v->sectors, v->first + sector, count, from)
-                  : ERROR_FILE_DAMAGED;
 
-    if (e != OK)
-        v->disk_error = e;
-    return e == OK ? RES_OK : RES_ERROR;
+    if (from == v->fatfs.win) {
+        /* FatFs's copy of the table, which it writes right after the first. write_table does it. */
+        if (v->fatfs.n_fats == 2 &&
+            sector - v->fatfs.fatbase - v->fatfs.fsize < v->fatfs.fsize)
+            return RES_OK;
+        if (v->fatfs.wflag) /* not so when it empties a cluster, nor for its summary */
+            return to_result(v, write_ordered(v, sector, from));
+    }
+    return to_result(v, write_card(v, sector, count, from));
 }
 
 DRESULT disk_ioctl(BYTE drive, BYTE command, void *argument)
@@ -97,10 +262,8 @@ DRESULT disk_ioctl(BYTE drive, BYTE command, void *argument)
     (void)argument;
     if (command != CTRL_SYNC)
         return RES_PARERR;
-    e = v->sectors->flush(v->sectors);
-    if (e != OK)
-        v->disk_error = e;
-    return e == OK ? RES_OK : RES_ERROR;
+    e = write_table(v);
+    return to_result(v, e == OK ? flush_card(v) : e);
 }
 
 /* Cards have the local time. */
@@ -706,10 +869,32 @@ static Error write_bytes(FatVolume *v, FatFile *f, uint64_t position, const void
     return OK;
 }
 
+/* FatFs frees the space at once, but the entry on the card would lead to it until the next save,
+ * and it may get another file's content. So the entry is cut first. */
+static FRESULT cut_entry(FIL *fil, uint64_t size)
+{
+    FFOBJID whole = fil->obj;
+    FRESULT result;
+
+    fil->obj.objsize = size;
+    if (size == 0) {
+        fil->obj.sclust = 0;
+        fil->obj.stat = 0;
+        fil->obj.n_frag = 0;
+    }
+    fil->flag |= FIL_CHANGED;
+    result = f_sync(fil);
+    whole.n_frag = fil->obj.n_frag && size ? fil->obj.n_frag : 0;
+    fil->obj = whole;
+    return result;
+}
+
 static Error cut(FatVolume *v, FatFile *f, uint64_t size)
 {
     FRESULT result = f_lseek(&f->fil, size);
 
+    if (result == FR_OK && size < f_size(&f->fil))
+        result = cut_entry(&f->fil, size);
     if (result == FR_OK)
         result = f_truncate(&f->fil);
     return end_change(v, f, result);
@@ -876,7 +1061,9 @@ static Error flush_file(File *file)
     FatVolume *v = (FatVolume *)file->volume;
     Error e = save(v, (FatFile *)file);
 
-    return e == OK ? v->sectors->flush(v->sectors) : e;
+    if (e == OK)
+        e = write_table(v);
+    return e == OK ? flush_card(v) : e;
 }
 
 static Error info_of_file(File *file, FileInfo *info)
@@ -1019,6 +1206,8 @@ Error fat_mount(Sectors *sectors, Volume **volume)
     mounted[drive] = v;
     write_fat_path(v, "", path);
     e = to_error(v, f_mount(&v->fatfs, path, 1));
+    if (e == OK)
+        e = find_mark(v);
     if (e != OK) {
         fat_unmount(&v->volume);
         return e;
@@ -1039,4 +1228,41 @@ Error fat_unmount(Volume *volume)
     mounted[v->drive] = NULL;
     mem_free(v);
     return OK;
+}
+
+bool fat_is_unsaved(const Volume *volume)
+{
+    const FatVolume *v = (const FatVolume *)volume;
+
+    return v->unsaved || v->fatfs.wflag;
+}
+
+bool fat_needs_repair(const Volume *volume)
+{
+    return ((const FatVolume *)volume)->needs_repair;
+}
+
+Error fat_finish(Volume *volume)
+{
+    FatVolume *v = (FatVolume *)volume;
+    Error e = OK;
+
+    if (!fat_is_unsaved(volume))
+        return OK;
+    if (v->fatfs.wflag) { /* left by a call that failed */
+        e = write_ordered(v, v->fatfs.winsect, v->fatfs.win);
+        if (e == OK)
+            v->fatfs.wflag = 0;
+    }
+    if (e == OK)
+        e = write_table(v);
+    if (e == OK)
+        e = flush_card(v);
+    if (e == OK && v->sectors->lost)
+        v->needs_repair = true;
+    if (e == OK && !v->needs_repair)
+        e = set_mark(v, false);
+    if (e == OK)
+        v->unsaved = false;
+    return e;
 }

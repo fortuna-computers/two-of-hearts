@@ -15,6 +15,7 @@ typedef struct Sectors Sectors;
 struct Sectors {
     uint64_t count;
     bool read_only;
+    bool lost; /* some of what was written may not be there, and nobody knows what */
     Error (*read)(Sectors *, uint64_t sector, uint32_t count, void *to);
     Error (*write)(Sectors *, uint64_t sector, uint32_t count, const void *from);
     Error (*flush)(Sectors *);

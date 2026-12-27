@@ -30,7 +30,7 @@ static bool make_written(Written *w, const char *size, const char *make, const c
 
 static void end_written(Written *w)
 {
-    CHECK(fat_unmount(w->volume) == OK);
+    CHECK(fat_finish(w->volume) == OK && fat_unmount(w->volume) == OK);
     image_close(&w->image);
     run("%s written.img", w->check);
 }

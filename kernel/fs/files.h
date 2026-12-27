@@ -15,6 +15,13 @@
  * The calls of the new volume come one at a time. After dates_init. */
 Error files_mount(Volume *below, const char *name, bool read_only, Volume **volume);
 
+/* Saves all files with changes. The first error; each file's own is also given once, by its next
+ * write, flush or close. */
+Error files_save(Volume *volume);
+
+/* How many have changes that aren't saved. */
+unsigned files_unsaved(const Volume *volume);
+
 /* Frees it, but not the one below. ERROR_FILE_OPEN, and nothing done, if a file or folder is
  * open. */
 Error files_unmount(Volume *volume);

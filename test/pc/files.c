@@ -31,7 +31,7 @@ static void mount(Card *c, const char *name)
 
 static void unmount(Card *c)
 {
-    CHECK(files_unmount(c->volume) == OK && fat_unmount(c->fat) == OK);
+    CHECK(files_unmount(c->volume) == OK && fat_finish(c->fat) == OK && fat_unmount(c->fat) == OK);
     image_close(&c->image);
 }
 
@@ -159,7 +159,10 @@ static void test_removed_folder(Card *c, bool is_exfat)
     CHECK(volume_count(copy.fat, ".removed", "", &size) == 0);
     CHECK(free_space(copy.volume) >= before + sizeof data && volume_has(copy.volume, "a file", "x"));
     unmount(&copy);
-    run(is_exfat ? "fsck.exfat -n copy.img" : "fsck.fat -n copy.img");
+    /* The mark of a card that wasn't finished stays, but nothing else is wrong. */
+    run(is_exfat ? "fsck.exfat -n copy.img"
+                 : "fsck.fat -n copy.img >found; grep 'copy.img: .* clusters' found && "
+                   "! grep -i 'share\\|truncat\\|unused' found");
     run("rm copy.img");
 
     CHECK(free_space(v) == before && file_close(file) == OK);

@@ -6,14 +6,17 @@ files is in [Volumes](volume.md): fs gives a `Volume` for each card.
 
 - [Cards and names](#cards-and-names)
 - [A card that goes away](#a-card-that-goes-away)
+- [Restarts of the driver](#restarts-of-the-driver)
+- [Saving](#saving)
+- [The "not finished" mark](#the-not-finished-mark)
 - [Files that are open](#files-that-are-open)
 - [Exact dates](#exact-dates)
 - [Looking and commanding](#looking-and-commanding)
 - [Threads and locks](#threads-and-locks)
 - [Functions](#functions)
 
-**Not built yet:** saving by itself, and going on after a restart of the disk's driver, which
-now counts as taking the card out and putting it in.
+What is written is [saved by itself](#saving) about a second later, and a card that wasn't
+finished [has a mark](#the-not-finished-mark).
 
 ## Cards and names
 
@@ -42,8 +45,74 @@ if the same card comes back, and still has to be closed. `file_close` then gives
 `ERROR_GONE` too.
 
 A driver with [`check`](drivers.md#check) can't tell by itself. fs asks it once a second,
-when its disk was idle for that second. A call on a card that was just pulled out gets no
-answer; the driver is restarted, finds no card, and the call gives `ERROR_GONE`.
+when its disk was idle for that second, and also when a call gets no answer: if the card is
+out, the call gives `ERROR_GONE` without a restart of the driver.
+
+## Restarts of the driver
+
+A driver that doesn't answer is restarted, and announces its cards again. fs compares the
+maker, name, serial number, sector size and number of sectors:
+
+- The same card: the call in progress goes on by itself, files stay open, and no
+  [event](#mountevents) is told. A card unmounted by hand stays unmounted.
+- Another card, no card when the driver works again, or a driver that failed: the old one is
+  gone, as if taken out. Another is mounted as a new one.
+
+So a driver must announce its cards inside `start`. When one of several cards of a driver is
+swapped during a restart, another of them may count as gone too.
+
+What the disk had not saved yet when its driver was restarted may be lost, and fs can't know
+what. If something was written since the last flush, the log says so and the card keeps its
+mark.
+
+## Saving
+
+The thread `fs` saves a card 1 second after its last change, and at the latest 5 seconds
+after the first one that wasn't saved. Creating, removing and renaming are changes too. It
+flushes each changed file, then the card, and takes the mark off. So a card that was idle for
+a moment can be pulled out.
+
+If a file can't be saved, the log says so once, and so does its next write, flush or close,
+which then gives the error (a write does nothing else). fs tries again every 5 seconds. The
+other files are saved.
+
+`file_flush` saves one file at once. The mark still goes off only with the next saving.
+
+## The "not finished" mark
+
+A bit on the card that says that something was being written, which Windows uses too. FatFs
+doesn't know it; `kernel/fs/fat.c` puts it on before the first write after a rest, and takes
+it off after saving.
+
+| Format | Where | While unfinished |
+|---|---|---|
+| FAT12 | none | |
+| FAT16 | entry 1 of the table, bit 15 | 0 |
+| FAT32 | entry 1 of the table, bit 27 | 0 |
+| exFAT | byte 106 of the first sector, bit 1 | 1 |
+
+A card that has it when it is mounted was cut in the middle of something. It is used as any
+other, but the mark stays, whatever is saved later, until a repair:
+
+```
+fs: ERROR: sd: was not finished when it was last used, and may need a repair
+```
+
+### What a power cut leaves
+
+At most used space that belongs to no file, with these exceptions:
+
+- A rename between two folders, or to a name in another sector, may leave both names, with
+  the same content. See also [`.removed`](#files-that-are-open).
+- On exFAT, a name whose entries take two sectors may be left half written. That file can't
+  be found then, also if it was an old one whose size was being saved.
+
+For this the order of writes matters, and a disk may change it until a flush. So `fat.c`
+flushes before each sector of a folder or of the table. It also changes FatFs's order twice:
+
+- A folder that grows gets its new cluster before FatFs empties it. So the last sector of the
+  table waits in memory until the next sector of that kind, or the next flush.
+- A file that is cut has its entry saved with the new size before its space is freed.
 
 ## Files that are open
 
@@ -73,10 +142,12 @@ fat.c     FAT and exFAT, one user for each file
 Error files_mount(Volume *below, const char *name, bool read_only,
                   Volume **volume);
 Error files_unmount(Volume *volume);
+Error files_save(Volume *volume);
+unsigned files_unsaved(const Volume *volume);
 ```
 
 The volume below must be used only through the new one, one call at a time. `name` is for
-the log.
+the log. `files_save` saves the changed files, and `files_unsaved` counts them.
 
 ## Exact dates
 
@@ -95,13 +166,17 @@ meanwhile, a list may show the card's date until the next change.
 
 The [part](parts.md) `fs` has two lists:
 
-- `volumes`: what is mounted, with `name`, `format`, `size` and `free` in bytes, `read_only`
-  and `open_files`, the number of users, where open folders count too. Reading them never waits for a card, so
+- `volumes`: what is mounted, with `name`, `format`, `size` and `free` in bytes, `read_only`,
+  `open_files`, the number of users, where open folders count too, `unsaved`, the number of
+  files with changes that aren't saved, and `needs_repair`. Reading them never waits for a card, so
   `free` is what was last seen.
 - `problems`: the cards that are in and can't be mounted, with the `reason`. While there is
   one, the part has failed, so that kshell's `check` shows it. The other cards work.
 
-Its actions are `mount` and `unmount`, with the name: `do fs unmount sd`.
+The value `no_repair_needed` counts which of the names `sd` to `sd4` need no repair, with or
+without a card. It is normally 4; if it is less, `check` shows it.
+
+Its actions are `mount`, `unmount` and `save`, with the name: `do fs unmount sd`.
 
 ## Threads and locks
 
@@ -117,7 +192,7 @@ other.
 
 `added_event` and `removed_event` run in a thread for which a call may be waiting with the
 volume's lock, so they take only `fs_lock`, note what happened and wake the thread `fs`. That
-thread mounts, unmounts, asks for the free space, and calls `check`.
+thread mounts, unmounts, saves, asks for the free space, and calls `check`.
 
 [Events](#mountevents) are told without any lock, by whoever mounted or unmounted. If a
 thread is already telling some, it goes on with the new ones, and the other doesn't wait.
@@ -128,6 +203,7 @@ thread is already telling some, it goes on with the new ones, and the other does
 ## Functions
 
 - [`fs_init`, `fs_start`](#fs_init-and-fs_start): for the kernel's start
+- [`fs_stop`](#fs_stop): for its end
 - [`MountEvents`, `fs_register`](#mountevents): hearing about cards
 - [`fs_next`](#fs_next): what is mounted
 - [`fs_unmount`](#fs_unmount), [`fs_mount`](#fs_mount): by hand
@@ -141,6 +217,16 @@ void fs_start(void);
 
 `kernel_main` calls the first before `drivers_start`, and the second after it. When
 `fs_start` returns, the cards that were in are mounted.
+
+### fs_stop
+
+```c fragment
+void fs_stop(void);
+```
+
+Saves all cards and takes their marks off. `kernel_stop` and `kernel_restart` call it, after
+the programs were stopped and before the drivers are. The cards stay mounted. An error is
+only logged.
 
 ### MountEvents
 
@@ -183,7 +269,8 @@ for (Volume *v = fs_next(NULL); v; v = fs_next(v))
 Error fs_unmount(Volume *volume);
 ```
 
-Unmounts a card that stays in. It is mounted again by `fs_mount`, or when a card is put in,
+Saves a card that stays in, and unmounts it. If it can't be saved, it is unmounted all the
+same, and keeps its mark. It is mounted again by `fs_mount`, or when a card is put in,
 this one too. Meanwhile its calls are `ERROR_GONE` and `fs_next` doesn't give it: keep the
 pointer.
 

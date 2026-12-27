@@ -330,6 +330,9 @@ to call them.
 ```c fragment
 Error fat_mount(Sectors *sectors, Volume **volume);
 Error fat_unmount(Volume *volume);
+Error fat_finish(Volume *volume);
+bool fat_is_unsaved(const Volume *volume);
+bool fat_needs_repair(const Volume *volume);
 ```
 
 `kernel/fs/fat.h`: FAT12, FAT16, FAT32 and exFAT, with
@@ -342,6 +345,10 @@ by ChaN. It reads a [`Sectors`](#sectors), and not a device.
   rename or replace it: nothing checks it, and the card would be damaged. It may be changed
   by its path after `file_flush`, but `file_info` keeps the old details. By path, an open
   file has its old size and date until `file_flush` or `file_close`.
+- `fat_finish` saves the card and takes off its
+  ["not finished" mark](fs.md#the-not-finished-mark), which the first write puts on. Call it
+  before `fat_unmount`, and flush the files open for writing before it. `fat_is_unsaved`: is
+  it needed? `fat_needs_repair`: the mark was there at the mounting, or `lost` was set.
 - A file has at most 4 GB less one byte, except on exFAT.
 - `volume_rename` removes what is at `to` before it renames: a power cut in between loses it.
 - After a failed write some space may be lost, until the card is repaired.
@@ -358,7 +365,8 @@ by ChaN. It reads a [`Sectors`](#sectors), and not a device.
 
 `kernel/fs/sectors.h`: how many sectors of 512 bytes there are, whether they are read-only,
 and the functions `read`, `write` and `flush`, which mean the same as those of
-[disk.h](drivers.md#diskh).
+[disk.h](drivers.md#diskh). Whoever fills it in sets `lost` when something that was written
+may not be there.
 
 ### partition_find
 

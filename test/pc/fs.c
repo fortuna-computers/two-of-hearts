@@ -51,6 +51,16 @@ static int count_in_log(const char *text)
     return count;
 }
 
+/* By hand, as `do fs save sd`. */
+static void save(void)
+{
+    const char *name = "sd";
+    Part *part = part_find("fs");
+    char answer[100];
+
+    CHECK(part_action_run(part, part_action_find(part, "save"), &name, 1, answer, 100) == OK);
+}
+
 static void test_start(Volume *v)
 {
     VolumeInfo info;
@@ -60,6 +70,7 @@ static void test_start(Volume *v)
           strcmp(info.format, "FAT32") == 0 && !info.read_only);
     WAIT_FOR(count_in_log("fs: sd: mounted, FAT32, 39 MB\n") == 1);
     volume_put(v, "which", "first");
+    save();
 }
 
 static void test_out_and_in(Volume *v)
@@ -177,11 +188,14 @@ static void test_removed(Volume *v)
     CHECK(file_close(reader) == OK && OPEN_FILES == 0);
     CHECK(before - FREE < 2000); /* only the hidden folder is left */
 
+    save();
     CHANGE("mv card.img first.img && mv killed.img card.img", 1, 1);
     WAIT_FOR(FREE > 0);
     CHECK(before - FREE < 2000 && volume_has(v, "which", "first"));
     CHANGE("mv card.img killed.img", 1, 0);
-    run("fsck.fat -n killed.img && rm killed.img");
+    /* The mark stays, but nothing else is wrong. */
+    run("fsck.fat -n killed.img >found; grep 'Dirty bit' found && "
+        "! grep -i 'share\\|truncat\\|unused' found && rm killed.img");
 }
 
 /* ---- The clock ---- */

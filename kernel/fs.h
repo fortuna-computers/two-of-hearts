@@ -17,6 +17,9 @@ typedef struct {
     void (*unmounted_event)(Volume *); /* also when its card was taken out */
 } MountEvents;
 
+/* Saves all that is mounted, for when the computer stops: after the programs, before the drivers. */
+void fs_stop(void);
+
 /* Before drivers_start; several may register. */
 void fs_register(MountEvents *events);
 

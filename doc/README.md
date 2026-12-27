@@ -3,6 +3,7 @@
 The documentation of Two of Hearts, a homebrew computer with its own operating system.
 
 - [User documentation](user/README.md): how to use it
+  - [SD cards](user/cards.md)
   - [Kshell](user/kshell.md)
 - [Internals](internals/README.md): how the system works inside
   - [Platform interface](internals/platform.md)

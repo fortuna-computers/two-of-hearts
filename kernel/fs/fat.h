@@ -13,6 +13,17 @@
  * after file_flush, but file_info doesn't notice. fs/files.h takes care of all this. */
 Error fat_mount(Sectors *sectors, Volume **volume);
 
+/* Saves the card, but not the files that are open to write: flush those first. Then takes off its
+ * "not finished" mark, which the first write put on. */
+Error fat_finish(Volume *volume);
+
+/* Was something written since fat_finish, or since the mounting? */
+bool fat_is_unsaved(const Volume *volume);
+
+/* It had the mark when it was mounted, or its Sectors lost something since. The mark stays. FAT12
+ * has none. */
+bool fat_needs_repair(const Volume *volume);
+
 /* Frees the volume. ERROR_FILE_OPEN, and nothing done, if a file or folder is open. */
 Error fat_unmount(Volume *volume);
 

@@ -1,0 +1,35 @@
+# SD cards
+
+Cards with FAT or exFAT, as they are sold, work without preparing anything. A card is ready a
+moment after it is put in.
+
+## Taking a card out
+
+There is nothing to do first: wait until about a second after the last writing, then take it
+out. The computer saves by itself what was written. A program that never stops writing is
+saved every 5 seconds.
+
+If the card is taken out during a write, or the power goes, the end of what was being written
+may be lost. Programs that had files open on the card get an error, also if the same card comes
+back.
+
+## "May need a repair"
+
+```
+fs: ERROR: sd: was not finished when it was last used, and may need a repair
+```
+
+The card was taken out, or the power went, while something was being written. The files can
+be used, but some space may be lost: used, and of no file. In rare cases a file that was being
+renamed has two names; don't remove either of them before the repair.
+
+There is no repair program here yet. On a PC, Windows offers to repair the card when it is put
+in, and on Linux use `fsck.fat` or `fsck.exfat`. Until then the message comes back each time.
+
+[Kshell](kshell.md) says it too, in `check`:
+
+```
+fs: no_repair_needed is 3, normally at least 4
+```
+
+`show fs` says which card it is.

@@ -33,6 +33,8 @@ struct Shared {
     unsigned users;
     bool writable; /* below: since the first who writes */
     bool changed;  /* and not saved yet */
+    Error save_error;  /* of files_save, for the next who writes, flushes or closes; or OK */
+    bool save_failed;  /* files_save failed and the file wasn't saved since: said only once */
     bool removed;  /* it is in REMOVED_FOLDER, until the last user closes it */
     Shared *next;
 };
@@ -190,9 +192,18 @@ static Error save(Files *v, Shared *s)
         return s->failed;
     Error e = file_flush(s->below);
     if (e == OK && s->changed) {
-        s->changed = false;
+        s->changed = s->save_failed = false;
         dates_set(v->below, s->info.id, s->info.changed, volume_now());
     }
+    return e;
+}
+
+/* e, or else what files_save left. */
+static Error take_save_error(Shared *s, Error e)
+{
+    if (e == OK)
+        e = s->save_error;
+    s->save_error = OK;
     return e;
 }
 
@@ -330,7 +341,7 @@ static Error open_shared(Files *v, const char *path, unsigned how, Shared **shar
 static Error end_shared(Files *v, Shared *s)
 {
     Shared **link = &v->files;
-    Error e = s->changed ? save(v, s) : s->failed;
+    Error e = take_save_error(s, s->changed ? save(v, s) : s->failed);
 
     if (e != OK) /* the date on the card may be a newer one */
         dates_forget(v->below, s->info.id);
@@ -383,7 +394,7 @@ static Error close_file(File *file)
     mem_free(user);
     if (--s->users == 0)
         return end_shared(v, s);
-    return wrote ? save_changes(v, s) : OK;
+    return wrote ? take_save_error(s, save_changes(v, s)) : OK;
 }
 
 static Error read_file(File *file, uint64_t position, void *to, size_t size, size_t *got)
@@ -399,7 +410,7 @@ static Error begin_change(File *file, Shared **s)
     User *user = (User *)file;
 
     *s = user->shared;
-    return user->may_write ? (*s)->failed : ERROR_FILE_READ_ONLY;
+    return user->may_write ? take_save_error(*s, (*s)->failed) : ERROR_FILE_READ_ONLY;
 }
 
 /* After an error something may have changed too. */
@@ -451,7 +462,10 @@ static Error set_file_size(File *file, uint64_t size)
 
 static Error flush_file(File *file)
 {
-    return save((Files *)file->volume, ((User *)file)->shared);
+    User *user = (User *)file;
+    Error e = save((Files *)file->volume, user->shared);
+
+    return user->may_write ? take_save_error(user->shared, e) : e;
 }
 
 static Error info_of_file(File *file, FileInfo *info)
@@ -1050,6 +1064,36 @@ Error files_mount(Volume *below, const char *name, bool read_only, Volume **volu
     }
     *volume = &v->volume;
     return OK;
+}
+
+Error files_save(Volume *volume)
+{
+    Files *v = (Files *)volume;
+    Error first = OK;
+
+    for (Shared *s = v->files; s; s = s->next) {
+        Error e = save_changes(v, s);
+
+        if (e == OK)
+            continue;
+        if (first == OK)
+            first = e;
+        if (!s->save_failed && e != ERROR_GONE) {
+            log_error("fs", "%s: can't save %s: %s", v->name, s->path, error_text(e));
+            s->save_error = e;
+            s->save_failed = true;
+        }
+    }
+    return first;
+}
+
+unsigned files_unsaved(const Volume *volume)
+{
+    unsigned count = 0;
+
+    for (const Shared *s = ((const Files *)volume)->files; s; s = s->next)
+        count += s->changed;
+    return count;
 }
 
 Error files_unmount(Volume *volume)

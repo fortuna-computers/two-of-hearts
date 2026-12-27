@@ -188,9 +188,11 @@ static void test_names(void)
     put_in(&cards[4]);
     HEARD(1, "+2"); /* the free name, and the same Volume */
     take_out(&cards[4]);
+    HEARD(1, "-2");
     take_out(&cards[2]);
+    HEARD(1, "-3");
     take_out(&cards[3]);
-    HEARD(3, "-2 -3 -4");
+    HEARD(1, "-4");
     CHECK(fs_next(NULL) == volumes[0] && fs_next(volumes[0]) == NULL);
 }
 
@@ -269,7 +271,8 @@ static void read_until_gone(void *arg)
     while ((e = file_read(file, 0, data, 20000, &got)) == OK)
         atomic_fetch_add(&reads, 1);
     CHECK(e == ERROR_GONE);
-    CHECK(file_close(file) == ERROR_GONE);
+    e = file_close(file); /* OK: the driver's call ended a moment before fs heard of the card */
+    CHECK(e == ERROR_GONE || e == OK);
     mem_free(data);
     atomic_store(&reads, -1);
 }
@@ -373,12 +376,14 @@ static void test_by_hand(void)
     put_in(&cards[1]);
     HEARD(2, "-2 +2");
 
-    /* Until 7.1e, a restart of the driver is as taking all out. */
-    atomic_store(&quiet, true); /* the order depends on the threads */
+    /* A restart of the driver isn't seen, and what was unmounted by hand stays so. */
+    CHECK(fs_unmount(volumes[1]) == OK);
+    HEARD(1, "-2");
     CHECK(driver_restart(&driver.common) == OK);
-    HEARD(4, "");
-    atomic_store(&quiet, false);
-    CHECK(volume_look(volumes[0], "") == OK && volume_look(volumes[1], "") == OK);
+    thread_sleep(100);
+    CHECK(volume_look(volumes[0], "") == OK && volume_look(volumes[1], "") == ERROR_GONE);
+    CHECK(fs_mount(volumes[1]) == OK);
+    HEARD(1, "+2");
 }
 
 static void test_inside_event(void)

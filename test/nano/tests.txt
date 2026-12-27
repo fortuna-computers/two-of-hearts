@@ -39,6 +39,7 @@ part-actions        test/kernel/part-actions.c          fresh
 drivers             test/kernel/drivers.c               fresh
 borrow              test/kernel/borrow.c                fresh
 fs-cards            test/kernel/fs-cards.c              fresh
+fs-restart          test/kernel/fs-restart.c            fresh
 fs-writing          test/kernel/fs-writing.c            skip
 drivers-early-stop  test/kernel/drivers-early-stop.c    fresh
 drivers-empty       test/kernel/drivers-empty.c         fresh

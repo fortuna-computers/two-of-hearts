@@ -3,6 +3,7 @@
 #include "fs.h"
 
 #include <inttypes.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -19,6 +20,12 @@
 #define LISTENERS 8
 #define STACK 8192
 #define CHECK_MS 1000 /* between two questions whether there is a card */
+#define WAITING_MS 50 /* between two looks at a driver that is being restarted */
+
+/* When what was written is saved. A program that never stops writing is saved too. */
+#define SAVE_AFTER_LAST_US (1 * UINT64_C(1000000))
+#define SAVE_AFTER_FIRST_US (5 * UINT64_C(1000000))
+#define SAVE_AGAIN_US (5 * UINT64_C(1000000)) /* after it failed */
 
 typedef struct Mounting Mounting;
 
@@ -35,6 +42,7 @@ struct Mounting {
     Card card;
     Volume *volume; /* of fs: what the events tell */
     Volume *fat, *files; /* the second is above the first. NULL after unmounting */
+    bool save_failed; /* the log says so */
     bool measured;  /* its free space is known, so asking again is fast */
     Event mounted, unmounted;
 };
@@ -72,22 +80,28 @@ struct Slot {
     uint64_t size, free; /* as last seen; 0 until measured */
     bool read_only;
     unsigned open_count;
+    unsigned unsaved;   /* files */
+    bool needs_repair;
+    uint64_t save_us;   /* when to save; 0: nothing to save */
+    uint64_t changed_us; /* the first change since the last save */
     Slot *next; /* in mounted_slots or in problem_slots */
 };
 
 Lock fs_lock;
 static Slot slots[SLOTS];
 static Slot *mounted_slots, *problem_slots; /* for the values */
+static unsigned no_repair_needed = SLOTS;   /* counts what is right, since a limit can't be 0 */
 static Event *events, **last_event = &events;
 static bool telling; /* a thread is telling the events */
 static Thread *fs_thread;
+static bool changed; /* there is work for it. It may be in a call that takes its waking */
 
 /* FatFs has a few variables for all volumes, which only mounting and unmounting change. */
 static Lock fat_lock;
 
 static MountEvents *listeners[LISTENERS]; /* complete before the drivers start */
 static unsigned listener_count;
-static bool started;
+static atomic_bool started;
 
 static void removed_event(Device *d, bool restarting);
 static void added_event(Device *d);
@@ -100,6 +114,8 @@ static const Value volume_values[] = {
     { "free", VALUE_UNSIGNED64, .offset = offsetof(Slot, free) },
     { "read_only", VALUE_BOOL, .offset = offsetof(Slot, read_only) },
     { "open_files", VALUE_UNSIGNED, .offset = offsetof(Slot, open_count) },
+    { "unsaved", VALUE_UNSIGNED, .offset = offsetof(Slot, unsaved) },
+    { "needs_repair", VALUE_BOOL, .offset = offsetof(Slot, needs_repair) },
     { 0 },
 };
 
@@ -114,11 +130,14 @@ static const Value values[] = {
       .item = volume_values, .help = "what is mounted; sizes in bytes, open folders count too" },
     { "problems", VALUE_LIST, .where = &problem_slots, .next = offsetof(Slot, next),
       .item = problem_values, .help = "cards that can't be mounted" },
+    { "no_repair_needed", VALUE_UNSIGNED, .where = &no_repair_needed, .normal_min = SLOTS,
+      .help = "how many of sd to sd4 need no repair; without a card too" },
     { 0 },
 };
 
 static Error run_mount(Part *part, const ValueData *arguments, char *answer, size_t size);
 static Error run_unmount(Part *part, const ValueData *arguments, char *answer, size_t size);
+static Error run_save(Part *part, const ValueData *arguments, char *answer, size_t size);
 
 static const Value action_arguments[] = {
     { "name", VALUE_TEXT, .help = "such as sd" },
@@ -129,6 +148,7 @@ static const Action actions[] = {
     { "mount", action_arguments, "the card that is in, after unmount or a problem",
       .run = run_mount },
     { "unmount", action_arguments, "until mount, or until a card is put in", .run = run_unmount },
+    { "save", action_arguments, "now what was written, without waiting", .run = run_save },
     { 0 },
 };
 
@@ -136,13 +156,15 @@ static Part part = { .name = "fs", .lock = &fs_lock, .values = values, .actions 
 
 /* ---- What others see. With fs_lock held ---- */
 
-/* After any change of mounted or problem. */
+/* After any change of mounted, problem or needs_repair. */
 static void update_lists(void)
 {
     Slot **mounted = &mounted_slots, **problem = &problem_slots;
     Error failed = OK;
 
+    no_repair_needed = SLOTS;
     for (Slot *s = slots; s < slots + SLOTS; s++) {
+        no_repair_needed -= s->mounted && s->needs_repair;
         if (s->mounted) {
             *mounted = s;
             mounted = &s->next;
@@ -180,23 +202,77 @@ static void wake_thread(void)
 {
     lock(&fs_lock);
     Thread *t = fs_thread;
+    changed = true;
     unlock(&fs_lock);
     if (t) /* or fs_start will see the card */
         thread_wake(t);
 }
 
-static void added_event(Device *d)
+/* The card in this place, or the one that it waits for, is gone. With fs_lock held. */
+static void lose_card(Slot *s)
 {
-    Slot *s = slots;
+    s->place.device = NULL;
+    s->place.waiting = s->place.known = false;
+    s->untried = false;
+    hide(s, ": its card is gone");
+}
+
+/* Where a card belongs that its driver just announced, or NULL. With fs_lock held. info: NULL if
+ * the driver can't tell it. */
+static Slot *place_for(const Device *d, const DiskInfo *info, bool *is_same)
+{
+    Slot *waiting = NULL, *empty = NULL;
+
+    for (Slot *s = slots; s < slots + SLOTS; s++) {
+        if (s->place.waiting && s->place.driver == d->driver) {
+            *is_same = info && card_is_same(info, &s->place.info);
+            if (*is_same)
+                return s;
+            if (!waiting)
+                waiting = s;
+        } else if (!s->place.device && !s->place.waiting && !empty) {
+            empty = s;
+        }
+    }
+    *is_same = false;
+    return waiting ? waiting : empty;
+}
+
+static bool is_waiting_for(const Driver *d)
+{
+    bool waiting = false;
 
     lock(&fs_lock);
-    while (s < slots + SLOTS && s->place.device)
-        s++;
-    bool found = s < slots + SLOTS;
+    for (Slot *s = slots; s < slots + SLOTS; s++)
+        waiting |= s->place.waiting && s->place.driver == d;
+    unlock(&fs_lock);
+    return waiting;
+}
+
+static void added_event(Device *d)
+{
+    DiskInfo info;
+    bool is_same, described = false;
+
+    /* Nobody else uses this device yet, so its driver still gets one call at a time. */
+    if (is_waiting_for(d->driver) && device_begin(d) == OK) {
+        described = disk_describe(d, &info) == OK;
+        device_end(d);
+    }
+    lock(&fs_lock);
+    Slot *s = place_for(d, described ? &info : NULL, &is_same);
+    bool found = s != NULL;
+    if (found && !is_same) {
+        if (s->place.waiting)
+            lose_card(s);
+        s->place.number++;
+        s->place.restarts = 0;
+        s->untried = true;
+    }
     if (found) {
         s->place.device = d;
-        s->place.number++;
-        s->untried = true;
+        s->place.driver = d->driver;
+        s->place.waiting = false;
     }
     unlock(&fs_lock);
     if (found)
@@ -207,16 +283,40 @@ static void added_event(Device *d)
 
 static void removed_event(Device *d, bool restarting)
 {
-    (void)restarting; /* until 7.1e it is the same as taking the card out */
     lock(&fs_lock);
     for (Slot *s = slots; s < slots + SLOTS; s++)
         if (s->place.device == d) {
-            s->place.device = NULL;
-            s->untried = false;
-            hide(s, ": its card is gone");
+            if (restarting && s->place.known) {
+                s->place.device = NULL;
+                s->place.waiting = true;
+                s->place.restarts++;
+            } else {
+                lose_card(s);
+            }
         }
     unlock(&fs_lock);
     wake_thread();
+}
+
+/* Ends the waiting for cards that didn't come back with their driver. True: some still may. */
+static bool stop_waiting(void)
+{
+    bool waiting = false;
+
+    lock(&fs_lock);
+    for (Slot *s = slots; s < slots + SLOTS; s++) {
+        PartStatus status;
+
+        if (!s->place.waiting)
+            continue;
+        part_status(&s->place.driver->part, &status);
+        if (status.phase == PART_RESTARTING)
+            waiting = true;
+        else
+            lose_card(s);
+    }
+    unlock(&fs_lock);
+    return waiting;
 }
 
 /* ---- What is open. With the volume's lock held ---- */
@@ -255,6 +355,56 @@ static Error close_below(Slot *s, Open *o)
     if (o->next)
         o->next->link = o->link;
     show_open_count(s, -1);
+    return e;
+}
+
+/* ---- Saving. With the volume's lock held ---- */
+
+/* After any call that may have written on the card: when to save it, and the values. */
+static void plan_save(Slot *s)
+{
+    const Mounting *m = s->mounting;
+    unsigned unsaved = files_unsaved(m->files);
+    bool needed = unsaved > 0 || fat_is_unsaved(m->fat);
+    uint64_t now = time_now_us();
+
+    lock(&fs_lock);
+    bool is_first = needed && s->save_us == 0;
+    if (is_first)
+        s->changed_us = now;
+    s->save_us = !needed ? 0
+                 : now + SAVE_AFTER_LAST_US < s->changed_us + SAVE_AFTER_FIRST_US
+                     ? now + SAVE_AFTER_LAST_US
+                     : s->changed_us + SAVE_AFTER_FIRST_US;
+    s->unsaved = unsaved;
+    unlock(&fs_lock);
+    if (is_first)
+        wake_thread();
+}
+
+static Error save_card(Slot *s)
+{
+    Mounting *m = s->mounting;
+    bool before = fat_needs_repair(m->fat);
+    Error e = files_save(m->files), finish_error = OK;
+
+    if (e == OK) /* or the mark stays on */
+        e = finish_error = fat_finish(m->fat);
+    plan_save(s);
+    lock(&fs_lock);
+    if (e != OK && s->save_us) {
+        s->changed_us = time_now_us();
+        s->save_us = s->changed_us + SAVE_AGAIN_US;
+    }
+    s->needs_repair = fat_needs_repair(m->fat);
+    update_lists();
+    if (s->needs_repair && !before)
+        log_error("fs", "%s: its driver was restarted during a write: something may be lost, and "
+                        "the card may need a repair", s->name);
+    if (finish_error != OK && finish_error != ERROR_GONE && !m->save_failed)
+        log_error("fs", "%s: can't be saved: %s", s->name, error_text(finish_error));
+    m->save_failed = finish_error != OK;
+    unlock(&fs_lock);
     return e;
 }
 
@@ -318,7 +468,7 @@ static Error mount_card(Slot *s)
     }
 
     lock(&fs_lock);
-    bool in = s->place.device && s->place.number == number;
+    bool in = (s->place.device || s->place.waiting) && s->place.number == number;
     if (e == OK) {
         s->mounting = m;
         s->mounted = in; /* if not, fs's thread unmounts it soon */
@@ -327,6 +477,12 @@ static Error mount_card(Slot *s)
         s->format[0] = '\0';
         s->size = s->free = 0;
         s->read_only = m->card.sectors.read_only;
+        s->unsaved = 0;
+        s->save_us = 0;
+        s->needs_repair = fat_needs_repair(m->fat);
+        if (s->needs_repair)
+            log_error("fs", "%s: was not finished when it was last used, and may need a repair",
+                      s->name);
         add_event(&m->mounted, m);
     } else if (in) {
         s->problem = e;
@@ -339,6 +495,8 @@ static Error mount_card(Slot *s)
     unlock(&fs_lock);
     if (e != OK)
         mem_free(m);
+    else
+        plan_save(s); /* what a power cut left was removed */
     return e;
 }
 
@@ -358,6 +516,8 @@ static void unmount_card(Slot *s)
 
     lock(&fs_lock);
     hide(s, "");
+    s->save_us = 0;
+    s->unsaved = 0;
     add_event(&m->unmounted, m);
     unlock(&fs_lock);
 }
@@ -481,6 +641,35 @@ static void measure_new(void)
     }
 }
 
+/* Saves what is due. Returns how long until the next, or FOREVER. */
+static uint32_t save_cards(void)
+{
+    uint32_t wait = FOREVER;
+
+    for (Slot *s = slots; s < slots + SLOTS; s++) {
+        for (int i = 0; i < 2; i++) { /* the second time only for when to save next */
+            uint64_t now = time_now_us();
+
+            lock(&fs_lock);
+            uint64_t save_us = s->save_us;
+            unlock(&fs_lock);
+            if (save_us == 0)
+                break;
+            if (save_us > now) {
+                uint32_t ms = (uint32_t)((save_us - now + 999) / 1000);
+
+                wait = ms < wait ? ms : wait;
+                break;
+            }
+            lock(&s->lock);
+            if (s->mounting && is_card_in(s))
+                save_card(s);
+            unlock(&s->lock);
+        }
+    }
+    return wait;
+}
+
 /* The slot with a card of this driver, or NULL. busy_ms: how long until its disk was idle for the
  * time between two checks, or 0. */
 static Slot *find_slot(const Driver *d, uint32_t *busy_ms)
@@ -565,9 +754,22 @@ static void run(void *arg)
     fs_thread = thread_self();
     unlock(&fs_lock);
     for (;;) {
+        lock(&fs_lock);
+        changed = false;
+        unlock(&fs_lock);
+        bool waiting = stop_waiting();
         follow_cards();
         measure_new();
-        thread_sleep(check_disks());
+        uint32_t ms = check_disks(), save_ms = save_cards();
+        if (save_ms < ms)
+            ms = save_ms;
+        if (waiting && ms > WAITING_MS)
+            ms = WAITING_MS;
+        lock(&fs_lock);
+        bool again = changed;
+        unlock(&fs_lock);
+        if (!again)
+            thread_sleep(ms);
     }
 }
 
@@ -585,6 +787,8 @@ static Error begin(Slot *s)
 
 static Error end(Slot *s, Error e)
 {
+    if (e != OK)
+        stop_waiting(); /* its driver may have failed for good, or come back without it */
     if (e != OK && !is_card_in(s)) /* whatever it looked like from below */
         e = ERROR_GONE;
     unlock(&s->lock);
@@ -603,6 +807,7 @@ static void measure_again(Slot *s)
 static Error end_change(Slot *s, Error e)
 {
     measure_again(s);
+    plan_save(s);
     return end(s, e);
 }
 
@@ -695,7 +900,7 @@ static Error flush_file(File *f)
     Open *o = (Open *)f;
     Error e = begin_open(o);
 
-    return e == OK ? end(slot_of(o), file_flush(o->file_below)) : e;
+    return e == OK ? end_change(slot_of(o), file_flush(o->file_below)) : e;
 }
 
 static Error info_of_file(File *f, FileInfo *info)
@@ -715,8 +920,10 @@ static Error close_open(Open *o)
     Error e = close_below(s, o);
     if (!is_card_in(s))
         e = ERROR_GONE;
-    else if (e != ERROR_GONE) /* a removed file goes with its last user */
+    else if (e != ERROR_GONE) { /* a removed file goes with its last user */
         measure_again(s);
+        plan_save(s);
+    }
     unlock(&s->lock);
     mem_free(o);
     return e;
@@ -747,7 +954,7 @@ static Error open_folder(Volume *v, const char *path, Folder **folder)
     } else {
         mem_free(o);
     }
-    return end(s, e);
+    return end_change(s, e); /* it saves the files that are there */
 }
 
 static Error next_in_folder(Folder *f, char name[FILE_NAME_SIZE], FileInfo *info)
@@ -769,7 +976,7 @@ static Error change(Volume *v, const char *path, const FileChanges *changes)
 {
     Error e = begin((Slot *)v);
 
-    return e == OK ? end((Slot *)v, volume_change(below(v), path, changes)) : e;
+    return e == OK ? end_change((Slot *)v, volume_change(below(v), path, changes)) : e;
 }
 
 static Error create_folder(Volume *v, const char *path)
@@ -865,7 +1072,7 @@ void fs_init(void)
 
 void fs_register(MountEvents *new_events)
 {
-    if (started)
+    if (atomic_load(&started))
         kernel_crash("fs_register called after fs_start");
     if (listener_count == LISTENERS)
         kernel_crash("fs_register: more than %d", LISTENERS);
@@ -874,10 +1081,22 @@ void fs_register(MountEvents *new_events)
 
 void fs_start(void)
 {
-    started = true;
+    atomic_store(&started, true);
     follow_cards();
     if (!thread_create("fs", run, NULL, STACK, PRIORITY_NORMAL))
         kernel_crash("no memory for the thread fs");
+}
+
+void fs_stop(void)
+{
+    if (!atomic_load(&started)) /* the kernel may stop while it starts */
+        return;
+    for (Slot *s = slots; s < slots + SLOTS; s++) {
+        lock(&s->lock);
+        if (s->mounting && is_card_in(s))
+            save_card(s); /* the log has its error */
+        unlock(&s->lock);
+    }
 }
 
 Volume *fs_next(Volume *previous)
@@ -900,6 +1119,8 @@ Error fs_unmount(Volume *volume)
         return e;
     if (s->open)
         e = ERROR_FILE_OPEN;
+    else if (save_card(s) == ERROR_GONE) /* after another error the mark stays on the card */
+        e = ERROR_GONE;
     else
         unmount_card(s);
     unlock(&s->lock);
@@ -965,4 +1186,17 @@ static Error run_unmount(Part *p, const ValueData *arguments, char *answer, size
     if (e == ERROR_GONE)
         snprintf(answer, size, "%s isn't mounted", s->name);
     return e;
+}
+
+static Error run_save(Part *p, const ValueData *arguments, char *answer, size_t size)
+{
+    Slot *s = slot_by_name(arguments[0].text, answer, size);
+
+    (void)p;
+    if (!s)
+        return ERROR_BAD_REQUEST;
+    Error e = begin(s);
+    if (e == ERROR_GONE)
+        snprintf(answer, size, "%s isn't mounted", s->name);
+    return e == OK ? end(s, save_card(s)) : e;
 }

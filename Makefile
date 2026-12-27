@@ -55,13 +55,13 @@ PC_TESTS := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
               $(filter-out test/kernel/log.c,$(wildcard test/kernel/*.c)) \
               $(wildcard test/kshell/*.c) \
               test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/partition.c test/pc/fat.c \
-              test/pc/fat-write.c test/pc/fs.c test/pc/rtc.c test/pc/nvram.c \
+              test/pc/fat-write.c test/pc/fs-saving.c test/pc/fs.c test/pc/rtc.c test/pc/nvram.c \
               test/pc/sound.c test/pc/network.c test/pc/network-names.c \
               test/pc/wifi.c test/pc/bt.c test/pc/code.c test/pc/pause.c test/pc/console.c \
               test/pc/kshell.c test/pc/kshell-screen.c test/pc/kshell-parts.c \
               test/pc/kshell-system.c)
-# Not under ThreadSanitizer: it has one thread, and there it would take the time of the others.
-FILES    := $(BUILD)/test/pc/files
+# Not under ThreadSanitizer: they have one thread, and there would take the time of the others.
+FILES    := $(BUILD)/test/pc/files $(BUILD)/test/pc/fs-cuts
 # Not under ThreadSanitizer, which delays signals: a stuck program would never end.
 STUCK    := $(BUILD)/test/pc/stuck
 # Kernel crashes too: not under ThreadSanitizer, and the same with MEMORY_CHECKS.

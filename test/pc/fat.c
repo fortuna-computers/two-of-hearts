@@ -217,7 +217,7 @@ static void test_format(const char *format, const char *size, const char *make, 
     if (!v)
         return;
     put_content();
-    CHECK(fat_unmount(v) == OK);
+    CHECK(fat_finish(v) == OK && fat_unmount(v) == OK);
     image_close(&image);
     run("%s files.img", check);
     test_mounted("files.img", format, true);
