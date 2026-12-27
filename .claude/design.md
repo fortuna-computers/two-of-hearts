@@ -639,7 +639,6 @@ The PC reaches the whole tree over the Type-C cable, with the calls programs use
 **Goal, from 3.8** (Andre, 2026-12-27; DECISIONS "Tests over the PC link do everything a user can do"): tests on the PC do everything a user can, with keyboard and mouse, and look into all of the system: the kernel, the WM, the applications. The protocol gets a document of its own (DECISIONS "The PC link's protocol has its own document").
 
 Open (3.8), in this order:
-- How the list of widgets gets from a program to the PC.
 - How keys and mouse events from the PC enter the system.
 - Whether the rest of the design below stays: the two states of the cable, the owner of the port, log text and packets, the protocol.
 - What Claude uses after a crash, when no link answers: probably still kshell from a script.
@@ -648,7 +647,7 @@ Open (3.8), in this order:
 Settled in 3.8:
 - **What it carries**: the calls a program can make, those for resources and those of the module `introspection` (DECISIONS "The PC can make the calls a program can make").
 - **Its place**: almost all tests use it; kshell is mostly a tool for the user (DECISIONS "The PC link is for tests, kshell for the user").
-- **Looking into applications and the WM**: the GUI library in each program gives its list of widgets: kind, text, place, state. A test finds a widget there and clicks its place with a real mouse event. What is only drawn is compared by screenshot (DECISIONS "Tests find widgets by name, and click them with the mouse").
+- **Looking into applications and the WM**: the GUI library in each program gives its list of widgets: kind, text, place, state. A test finds a widget there and clicks its place with a real mouse event. What is only drawn is compared by screenshot (DECISIONS "Tests find widgets by name, and click them with the mouse"). How the list reaches the PC is left for the WM or the widget library ("Window manager" below).
 
 What it is for, as said before 3.8 (Andre, 2026-12-27): running tests, using kshell, reading the log, and Claude finding and solving problems. The log needs nothing of its own: it is text on the cable as it happens, and `/dev/log` or kshell's `log` for what came before.
 
@@ -708,6 +707,8 @@ Split between the kernel and an application, which also manages the fonts (DECIS
   - Speed is the limit. At 960x540 the 2D-DMA may copy up to 18 MB/s, in small pieces spread evenly (2.2e). By calculation, at that speed a 480x270 window takes 7 ms and the whole screen 29 ms, so only what changed is copied.
   - Dragging a 480x270 window at 60 steps/s works with the 2D-DMA (2.2e): 4.9 ms per step in pieces without pauses, no buffer late, but the slowest at 90.7% of its time, just over the 90% rule. Some tearing when the window is at the top of the screen. With `memcpy` lines come out wrong.
   - A game at 2x in a window (18.4 MB/s at 60 frames/s) doesn't fit: the palette lookup would read it directly from its own buffer and double it (`modules/kernel/video.md` "Open design questions").
+
+- **How a test on the PC gets the list of widgets** of a program or of the WM (DECISIONS "Tests find widgets by name, and click them with the mouse"): to design with the WM or the widget library (Andre, 2026-12-27). Andre likes this idea, not decided: the library creates a stream in the program's folder, such as `/proc/12/widgets`, and answers a question written there between two events, with the list of that moment. It costs almost nothing while nobody asks, and no answer means that the window is frozen. The alternative: a database there, always kept up to date, which can be read even when the program is stuck.
 
 ### Resources: notes for the discussion
 
