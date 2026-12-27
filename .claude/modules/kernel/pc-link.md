@@ -4,7 +4,7 @@ The board's side of the PC link, and the packet code that both sides use. The wh
 
 ## Code map
 
-3.2a creates it, and each later task adds its files.
+Each task adds its files.
 
 | File | What it has |
 |---|---|
@@ -39,3 +39,4 @@ The board's side of the PC link, and the packet code that both sides use. The wh
   - The socket is always there, in the daily build too. `pc-link` is a part, with values.
   - The tool is `scripts/pc-link.py`, with kshell's words (`show`, `set`, `do`). A second one stops and says who is using that computer.
   - `nano.py` goes away with 3.7a2; the names of the `make` targets stay.
+- **2026-12-27, Two limits of the packet code (3.2a).** (Claude.) `packet_build` returns 0 for too much data, since this code has no log to complain in. A packet with a good CRC-32 but more data than the largest is damaged: with many zeros it can fit on the line, and its user has no room for it.
