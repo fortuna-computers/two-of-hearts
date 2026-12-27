@@ -17,11 +17,12 @@ typedef struct {
     BluetoothAddress address;
     char name[48]; /* empty if it doesn't say */
     BluetoothKind kind;
+    int8_t signal; /* the last one heard in this search, in dBm, such as -60; 0 if not known */
 } BluetoothPeer;
 
 /* What must be kept so that a paired peer connects again. */
 typedef struct {
-    BluetoothPeer peer;
+    BluetoothPeer peer; /* its signal means nothing here */
     uint16_t keys_size;
     uint8_t keys[256]; /* only the driver understands them */
 } BluetoothPairing;
@@ -33,7 +34,7 @@ typedef struct {
     Error (*set_paired)(Device *, const BluetoothPairing *list, unsigned count);
     Error (*search)(Device *, unsigned seconds);
     Error (*stop_search)(Device *);
-    Error (*pair)(Device *, const BluetoothAddress *);
+    Error (*pair)(Device *, const BluetoothAddress *, bool number_required);
     Error (*stop_pairing)(Device *);
 } BluetoothDriver;
 
@@ -78,10 +79,14 @@ static inline Error bluetooth_stop_search(Device *d)
 }
 
 /* Starts pairing with a peer found by a search. Ends with one paired event, within 60 s.
- * One at a time: otherwise ERROR_BAD_REQUEST. */
-static inline Error bluetooth_pair(Device *d, const BluetoothAddress *address)
+ * One at a time: otherwise ERROR_BAD_REQUEST.
+ * With `number_required`, a pairing that ends without the number confirmed is undone: nothing is
+ * kept, the peer is disconnected, and no keyboard or mouse appears. Without it, the number is
+ * still shown if the peer can type it. */
+static inline Error bluetooth_pair(Device *d, const BluetoothAddress *address,
+                                   bool number_required)
 {
-    return DEVICE_CALL(BluetoothDriver, d, pair, (d, address));
+    return DEVICE_CALL(BluetoothDriver, d, pair, (d, address, number_required));
 }
 
 /* Gives up pairing. No type number or paired event comes for it after this returns.
@@ -113,8 +118,10 @@ static inline void bluetooth_type_number_event(Device *d, uint32_t number)
 }
 
 /* Pairing ended. With OK, `pairing` is what to keep, and the peer is already connected: the
- * module adds it to the list of bluetooth_set_paired. With an error, NULL.
- * ERROR_BLUETOOTH_NOT_PAIRED: a wrong number, or a peer that refused or went away. */
+ * module adds it to the list of bluetooth_set_paired. Its address is the peer's permanent one,
+ * which may differ from the one it was found with: keep this one. With an error, NULL.
+ * ERROR_BLUETOOTH_NOT_PAIRED: a wrong number, or a peer that refused or went away.
+ * ERROR_BLUETOOTH_NO_NUMBER: the number was required, and the peer paired only without it. */
 static inline void bluetooth_paired_event(Device *d, Error error,
                                           const BluetoothPairing *pairing)
 {

@@ -179,10 +179,12 @@ void input_release_all(void);
 /* The PC keyboard's lights that are on. */
 unsigned input_lights(void);
 
-/* The Bluetooth keyboard and mouse. Also while their drivers are stopped: they appear when
+/* The Bluetooth keyboards and mouse. Also while their drivers are stopped: they appear when
  * those start again. */
 void input_connect_paired_keyboard(bool connected);
 void input_connect_paired_mouse(bool connected);
+/* A second Bluetooth keyboard, on which nothing types. */
+void input_connect_simple_keyboard(bool connected);
 /* Lost while it isn't connected. */
 void input_paired_key(unsigned key, bool pressed);
 void input_paired_mouse_move(int x, int y);

@@ -403,19 +403,24 @@ is `ERROR_WIFI_NOT_IN_RANGE`.
 Always there, driven through `bluetooth.h` as any other (see
 [Drivers](drivers.md#bluetoothh)). The peers are invented:
 
-| Name | Address | Kind | Pairing |
-|---|---|---|---|
-| `Test keyboard` | `02:00:00:00:00:01` | keyboard | a number after 0.5 s, which it "types" by itself in 2 s |
-| `Test mouse` | `02:00:00:00:00:02` | mouse | done in 0.5 s, without a number |
-| `Test speaker` | `02:00:00:00:00:03` | other | `ERROR_BLUETOOTH_NOT_PAIRED` after 0.5 s |
+| Name | Address | Kind | Signal | Pairing |
+|---|---|---|---|---|
+| `Test keyboard` | `02:00:00:00:00:01` | keyboard | -50 | a number after 0.5 s, which it "types" by itself in 2 s |
+| `Test mouse` | `02:00:00:00:00:02` | mouse | -60 | done in 0.5 s, without a number |
+| `Test speaker` | `02:00:00:00:00:03` | other | -70 | `ERROR_BLUETOOTH_NOT_PAIRED` after 0.5 s |
+| `Test simple keyboard` | `02:00:00:00:00:04` | keyboard | -30 | as the mouse: it can't type a number |
+
+When the number is required, the mouse and the simple keyboard end with
+`ERROR_BLUETOOTH_NO_NUMBER` after 0.5 s, and don't connect.
 
 - A search reports one peer each 100 ms, first without its name and then with it, and all
   of them again every second. Connected peers aren't reported.
 - Only a peer that a search has found since the radio was turned on can be paired, and not
   while it is connected.
-- A paired keyboard or mouse is a second device of its driver, `Test keyboard` or
-  `Test mouse`, besides the PC's. The window moves only the PC's. Tests use
-  `input_paired_key` and `input_paired_mouse_move`, declared in `platform/pc/pc.h`.
+- A paired keyboard or mouse is another device of its driver, with the peer's name,
+  besides the PC's. The window moves only the PC's. Tests use `input_paired_key` and
+  `input_paired_mouse_move`, declared in `platform/pc/pc.h`, for `Test keyboard` and
+  `Test mouse`. Nothing types on `Test simple keyboard`.
 - The list of `bluetooth_set_paired` holds 16 pairings. A peer in it connects 0.5 s after
   the radio is on. Its keys are the same in every run, so a pairing kept from an earlier one
   still works. An unknown address or wrong keys is a line in the log, and never connects.

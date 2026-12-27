@@ -22,6 +22,8 @@ static void (*on_key)(uint16_t key); /* also called for each key that goes down 
         unlock(&events_lock);                                                  \
     } while (0)
 
+static Device *simple_keyboard; /* the paired one on which nothing types */
+
 /* "" for the PC's, "paired " for the other; any other device fails. */
 static const char *which(Device *d, Device *pc, Device *paired)
 {
@@ -67,13 +69,21 @@ static void set_pointer(Device **pointer, Device *d)
     unlock(&events_lock);
 }
 
-static void keyboard_added(Device *d) { set_pointer(is_paired(d) ? &paired_keyboard : &keyboard, d); }
-static void mouse_added(Device *d) { set_pointer(is_paired(d) ? &paired_mouse : &mouse, d); }
+static Device **pointer_of(Device *d)
+{
+    if (d->driver->type == DEVICE_MOUSE)
+        return is_paired(d) ? &paired_mouse : &mouse;
+    if (strcmp(d->name, "Test simple keyboard") == 0)
+        return &simple_keyboard;
+    return is_paired(d) ? &paired_keyboard : &keyboard;
+}
+
+static void added(Device *d) { set_pointer(pointer_of(d), d); }
 static void removed(Device *d, bool restarting)
 {
     (void)restarting;
     if (is_paired(d))
-        set_pointer(d->driver->type == DEVICE_KEYBOARD ? &paired_keyboard : &paired_mouse, NULL);
+        set_pointer(pointer_of(d), NULL);
 }
 
 static inline bool is_there(Device *const *pointer)
@@ -85,11 +95,11 @@ static inline bool is_there(Device *const *pointer)
 }
 
 static KeyboardEvents keyboard_events = {
-    .common = { DEVICE_KEYBOARD, keyboard_added, removed },
+    .common = { DEVICE_KEYBOARD, added, removed },
     .key_event = key_event,
 };
 static MouseEvents mouse_events = {
-    .common = { DEVICE_MOUSE, mouse_added, removed },
+    .common = { DEVICE_MOUSE, added, removed },
     .move_event = move_event,
     .button_event = button_event,
     .wheel_event = wheel_event,

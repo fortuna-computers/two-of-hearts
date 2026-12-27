@@ -1,5 +1,5 @@
-/* The emulator's Bluetooth: three invented peers. A paired keyboard or mouse that connects
- * appears as a second device of its own driver (input.c). */
+/* The emulator's Bluetooth: four invented peers. A paired keyboard or mouse that connects
+ * appears as another device of its own driver (input.c). */
 #include "devices/bluetooth.h"
 
 #include <stdio.h>
@@ -22,13 +22,16 @@
 typedef struct {
     const char *name;
     BluetoothKind kind;
+    int8_t signal;
+    bool types_number;
     void (*connect)(bool connected); /* NULL: it never pairs */
 } Invented;
 
 static const Invented invented[] = {
-    { "Test keyboard", BLUETOOTH_KEYBOARD, input_connect_paired_keyboard },
-    { "Test mouse", BLUETOOTH_MOUSE, input_connect_paired_mouse },
-    { "Test speaker", BLUETOOTH_OTHER, NULL },
+    { "Test keyboard", BLUETOOTH_KEYBOARD, -50, true, input_connect_paired_keyboard },
+    { "Test mouse", BLUETOOTH_MOUSE, -60, false, input_connect_paired_mouse },
+    { "Test speaker", BLUETOOTH_OTHER, -70, false, NULL },
+    { "Test simple keyboard", BLUETOOTH_KEYBOARD, -30, false, input_connect_simple_keyboard },
 };
 #define PEERS ((int)(sizeof invented / sizeof invented[0]))
 #define REPORTS (2 * PEERS) /* each one without its name and then with it */
@@ -58,7 +61,7 @@ static struct {
 } search;
 
 static struct {
-    bool running, typing, fails;
+    bool running, typing, fails, number_required;
     int peer;
     uint64_t due_us;
 } pairing;
@@ -68,7 +71,8 @@ static struct {
 static BluetoothPeer describe(int peer)
 {
     BluetoothPeer p = { .address = { .bytes = { 2, 0, 0, 0, 0, (uint8_t)(peer + 1) } },
-                        .kind = invented[peer].kind };
+                        .kind = invented[peer].kind,
+                        .signal = invented[peer].signal };
 
     strcpy(p.name, invented[peer].name);
     return p;
@@ -189,6 +193,10 @@ static void end_pairing(void)
         bluetooth_paired_event(device, ERROR_BLUETOOTH_NOT_PAIRED, NULL);
         return;
     }
+    if (pairing.number_required && !invented[peer].types_number) {
+        bluetooth_paired_event(device, ERROR_BLUETOOTH_NO_NUMBER, NULL);
+        return;
+    }
     make_keys(peer, &result);
     set_connected(peer, true);
     bluetooth_paired_event(device, OK, &result);
@@ -196,7 +204,7 @@ static void end_pairing(void)
 
 static void continue_pairing(void)
 {
-    if (invented[pairing.peer].kind != BLUETOOTH_KEYBOARD || pairing.typing) {
+    if (!invented[pairing.peer].types_number || pairing.typing) {
         end_pairing();
         return;
     }
@@ -341,7 +349,7 @@ static Error stop_search(Device *d)
     return good ? OK : ERROR_BAD_REQUEST;
 }
 
-static Error pair(Device *d, const BluetoothAddress *address)
+static Error pair(Device *d, const BluetoothAddress *address, bool number_required)
 {
     (void)d;
     lock(&bt_lock);
@@ -351,6 +359,7 @@ static Error pair(Device *d, const BluetoothAddress *address)
     if (good) {
         pairing.running = true;
         pairing.typing = false;
+        pairing.number_required = number_required;
         pairing.fails = fail_next;
         fail_next = false;
         pairing.peer = peer;

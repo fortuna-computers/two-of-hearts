@@ -54,7 +54,6 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 | 5.6 Nano: disk driver for the microSD, with its crash calls if the board can do them. | 2.11 | ✅ | ✅ | | |
 | 5.7b Nano: the driver `usb`, alone, also stopped and started. Ends with a report to Andre. Plan: `.claude/plans/usb-driver.md`. | 3.7a2, the hub with keyboard and mouse plugged in | ✅ | ✅ | M | Opus |
 | 5.7c Nano: the drivers `usb_keyboard` and `usb_mouse`. Plan: `.claude/plans/usb-input.md`. | 5.7a, 5.7b, Andre | ✅ | ✅ | M | Opus |
-| 5.8a Bluetooth interface: the signal, and pairing that requires the number; also in the emulator. Plan: `.claude/plans/bt-interface.md`. | | ✅ | ✅ | S | Opus |
 | 5.8b Nano: the driver `c6`, alone, also stopped and started. Ends with a report to Andre. Plan: `.claude/plans/c6.md`. | 3.7a2 | ✅ | ✅ | M | Opus |
 | 5.8c Nano: the driver `bt`: radio on and off, and search. Plan: `.claude/plans/bt-search.md`. | 5.8a, 5.8b | ✅ | ✅ | M | Opus |
 | 5.8d Nano: `bt` pairs, and paired peers come back. Plan: `.claude/plans/bt-pairing.md`. | 5.8c, Andre | ✅ | ✅ | M | Opus |

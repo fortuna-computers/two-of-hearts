@@ -414,10 +414,10 @@ static Error set_paired(Device *d, const BluetoothPairing *list, unsigned count)
     return OK;
 }
 
-static Error pair(Device *d, const BluetoothAddress *a)
+static Error pair(Device *d, const BluetoothAddress *a, bool number_required)
 {
     (void)d;
-    NOTE("pair %u %d", a->bytes[5], a->random);
+    NOTE("pair %u %d %d", a->bytes[5], a->random, number_required);
     return OK;
 }
 
@@ -440,7 +440,7 @@ static BluetoothDriver bluetooth = {
 
 static void peer_nearby_event(Device *d, const BluetoothPeer *p)
 {
-    NOTE("nearby %s %s %d", d->name, p->name, p->kind == BLUETOOTH_KEYBOARD);
+    NOTE("nearby %s %s %d %d", d->name, p->name, p->kind == BLUETOOTH_KEYBOARD, p->signal);
 }
 static void type_number_event(Device *d, uint32_t number)
 {
@@ -462,7 +462,7 @@ static BluetoothEvents bluetooth_events = {
 static void test_bluetooth(void)
 {
     static const BluetoothPairing rii = {
-        .peer = { { { 1, 2, 3, 4, 5, 6 }, true }, "Rii RK302", BLUETOOTH_KEYBOARD },
+        .peer = { { { 1, 2, 3, 4, 5, 6 }, true }, "Rii RK302", BLUETOOTH_KEYBOARD, -60 },
         .keys_size = 90,
     };
     Device device = { .driver = &bluetooth.common, .name = "B" }, *d = &device;
@@ -471,7 +471,8 @@ static void test_bluetooth(void)
     CALLS(bluetooth_set_paired(d, &rii, 1), OK, "set_paired Rii RK302 1");
     CALLS(bluetooth_search(d, 10), OK, "search B 10");
     CALLS(bluetooth_stop_search(d), OK, "stop_search B");
-    CALLS(bluetooth_pair(d, &rii.peer.address), OK, "pair 6 1");
+    CALLS(bluetooth_pair(d, &rii.peer.address, true), OK, "pair 6 1 1");
+    CALLS(bluetooth_pair(d, &rii.peer.address, false), OK, "pair 6 1 0");
     CALLS(bluetooth_stop_pairing(d), OK, "stop_pairing");
 
     NOTES(bluetooth_nearby_event(d, &rii.peer), "");
@@ -479,7 +480,7 @@ static void test_bluetooth(void)
     NOTES(bluetooth_type_number_event(d, 1), "");
     NOTES(bluetooth_paired_event(d, OK, &rii), "");
     events_register(&bluetooth_events.common);
-    NOTES(bluetooth_nearby_event(d, &rii.peer), "nearby B Rii RK302 1");
+    NOTES(bluetooth_nearby_event(d, &rii.peer), "nearby B Rii RK302 1 -60");
     NOTES(bluetooth_search_ended_event(d), "search_ended B");
     NOTES(bluetooth_type_number_event(d, 1234), "type_number B 001234");
     NOTES(bluetooth_paired_event(d, OK, &rii), "paired B 1 90");

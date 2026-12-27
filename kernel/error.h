@@ -40,6 +40,7 @@ typedef enum {
     ERROR_NOT_FOUND,    /* nothing with this name or number */
     ERROR_OTHER_VERSION, /* the caller was compiled for another version of the kernel's structs */
     ERROR_TEST_FAILED,   /* only in the test build: one of the kernel's own tests */
+    ERROR_BLUETOOTH_NO_NUMBER, /* the number was required, and the peer can't type it */
 } Error;
 
 /* Such as "not answering". */

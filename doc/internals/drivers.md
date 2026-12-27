@@ -1552,7 +1552,7 @@ module                                 driver
 bluetooth_search(d, 30)     ------>
                             <------    bluetooth_nearby_event: "Rii RK302"
 bluetooth_stop_search       ------>
-bluetooth_pair(d, &address) ------>
+bluetooth_pair(d, &a, true) ------>
                             <------    bluetooth_type_number_event: 42317
   shows "type 042317"                  the user types it on the new keyboard
                             <------    bluetooth_paired_event: OK, the keys
@@ -1575,11 +1575,13 @@ typedef struct {
     BluetoothAddress address;
     char name[48];       /* empty if it doesn't say */
     BluetoothKind kind;
+    int8_t signal;       /* in dBm, such as -60; 0 if not known */
 } BluetoothPeer;
 ```
 
 Something with Bluetooth out there, not yet connected. `kind` is `BLUETOOTH_KEYBOARD`,
-`BLUETOOTH_MOUSE` or `BLUETOOTH_OTHER`.
+`BLUETOOTH_MOUSE` or `BLUETOOTH_OTHER`. `signal` is the last one heard in this search: the
+closer to 0, the stronger.
 
 ### BluetoothPairing
 
@@ -1591,7 +1593,8 @@ typedef struct {
 } BluetoothPairing;
 ```
 
-What must be kept so that a paired peer connects again.
+What must be kept so that a paired peer connects again. The `signal` of its `peer` means
+nothing.
 
 ### bluetooth_set_on
 
@@ -1635,11 +1638,17 @@ Harmless if there is none.
 ### bluetooth_pair
 
 ```c fragment
-Error bluetooth_pair(Device *d, const BluetoothAddress *address);
+Error bluetooth_pair(Device *d, const BluetoothAddress *address,
+                     bool number_required);
 ```
 
 Starts pairing with a peer found by a search. Ends with one `bluetooth_paired_event`,
 within 60 seconds. One at a time: otherwise `ERROR_BAD_REQUEST`.
+
+Typing a number proves that the peer is the one in the user's hands. With
+`number_required`, a pairing that ends without the number confirmed is undone: nothing is
+kept, the peer is disconnected, no keyboard or mouse appears, and the event brings
+`ERROR_BLUETOOTH_NO_NUMBER`. Without it, the number is still shown if the peer can type it.
 
 ### bluetooth_stop_pairing
 
@@ -1687,7 +1696,11 @@ Pairing ended. With `OK`, `pairing` is what to keep, and the peer is already con
 the module adds it to the list of `bluetooth_set_paired`. It is valid only during the
 event. With an error, it is NULL.
 
-`ERROR_BLUETOOTH_NOT_PAIRED`: a wrong number, or a peer that refused or went away.
+The address in it is the peer's permanent one, which may differ from the one it was found
+with. This is the one to keep.
+
+- `ERROR_BLUETOOTH_NOT_PAIRED`: a wrong number, or a peer that refused or went away.
+- `ERROR_BLUETOOTH_NO_NUMBER`: the number was required, and the peer paired only without it.
 
 ## rtc.h
 

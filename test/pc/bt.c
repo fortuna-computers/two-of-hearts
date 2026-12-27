@@ -1,4 +1,4 @@
-/* The emulator's invented Bluetooth, through bluetooth.h, and the second keyboard and mouse.
+/* The emulator's invented Bluetooth, through bluetooth.h, and the paired keyboards and mouse.
  * The test's thread is the module of all three. */
 #include "devices/bluetooth.h"
 
@@ -10,12 +10,16 @@
 #define WAIT_MS 8000
 #define MORE_THAN_A_CONNECT_MS 700
 #define MORE_THAN_A_PAIRING_MS 3000
-#define PEERS 3
+#define PEERS 4
 #define NOTHING_YET (-1)
 
-static const char *const names[PEERS] = { "Test keyboard", "Test mouse", "Test speaker" };
+static const char *const names[PEERS] = { "Test keyboard", "Test mouse", "Test speaker",
+                                         "Test simple keyboard" };
 static const BluetoothKind kinds[PEERS] = { BLUETOOTH_KEYBOARD, BLUETOOTH_MOUSE,
-                                            BLUETOOTH_OTHER };
+                                            BLUETOOTH_OTHER, BLUETOOTH_KEYBOARD };
+static const int8_t signals[PEERS] = { -50, -60, -70, -30 };
+/* Where input-events.h says whether each one is connected. The speaker never is. */
+static Device **const devices[PEERS] = { &paired_keyboard, &paired_mouse, NULL, &simple_keyboard };
 
 /* What came from the driver. `seen_lock` covers it: the events come from its thread. */
 typedef struct {
@@ -52,7 +56,7 @@ static void nearby_event(Device *d, const BluetoothPeer *peer)
 
     (void)d;
     CHECK(i >= 0 && i < PEERS && !peer->address.random && peer->address.bytes[0] == 2);
-    CHECK(peer->kind == kinds[i]);
+    CHECK(peer->kind == kinds[i] && peer->signal == signals[i]);
     lock(&seen_lock);
     if (!peer->name[0]) {
         seen.unnamed[i]++;
@@ -90,8 +94,7 @@ static void paired_event(Device *d, Error error, const BluetoothPairing *pairing
     seen.error = error;
     if (pairing) {
         seen.pairing = *pairing;
-        seen.connected_at_event = is_there(pairing->peer.kind == BLUETOOTH_KEYBOARD ? &paired_keyboard
-                                                                             : &paired_mouse);
+        seen.connected_at_event = is_there(devices[pairing->peer.address.bytes[5] - 1]);
     }
     unlock(&seen_lock);
 }
@@ -134,12 +137,17 @@ static BluetoothAddress address(int peer)
     return (BluetoothAddress){ .bytes = { 2, 0, 0, 0, 0, (uint8_t)(peer + 1) } };
 }
 
-static Error pair(int peer)
+static Error pair_with(int peer, bool number_required)
 {
     BluetoothAddress a = address(peer);
 
     forget();
-    return bluetooth_pair(current, &a);
+    return bluetooth_pair(current, &a, number_required);
+}
+
+static Error pair(int peer)
+{
+    return pair_with(peer, false);
 }
 
 static void wait_search_end(void)
@@ -217,7 +225,7 @@ static void test_off(void)
     CHECK(strcmp(current->name, "PC Bluetooth") == 0);
     CHECK(bluetooth_search(current, 1) == ERROR_BAD_REQUEST);
     CHECK(bluetooth_stop_search(current) == ERROR_BAD_REQUEST);
-    CHECK(bluetooth_pair(current, &a) == ERROR_BAD_REQUEST);
+    CHECK(bluetooth_pair(current, &a, false) == ERROR_BAD_REQUEST);
     CHECK(bluetooth_stop_pairing(current) == ERROR_BAD_REQUEST);
     CHECK(bluetooth_set_paired(current, NULL, 0) == OK);
     CHECK(bluetooth_set_on(current, false) == OK);
@@ -255,7 +263,7 @@ static void test_pairing(void)
 {
     static const BluetoothAddress nobody = { .bytes = { 2, 0, 0, 0, 0, 9 } };
 
-    CHECK(bluetooth_pair(current, &nobody) == ERROR_BAD_REQUEST);
+    CHECK(bluetooth_pair(current, &nobody, false) == ERROR_BAD_REQUEST);
     CHECK(pair(0) == OK);
     CHECK(pair(1) == ERROR_BAD_REQUEST); /* one at a time */
     Seen s = wait_paired();
@@ -358,13 +366,44 @@ static void test_stopping_and_failing(void)
     forget();
     CHECK(bluetooth_search(current, 1) == OK);
     BluetoothAddress a = address(0);
-    CHECK(bluetooth_pair(current, &a) == OK);
+    CHECK(bluetooth_pair(current, &a, false) == OK);
     CHECK(bluetooth_set_on(current, false) == OK);
     Seen before = now_seen();
     sleep_ms(1200);
     Seen s = now_seen();
     CHECK(memcmp(s.unnamed, before.unnamed, sizeof s.unnamed) == 0);
     CHECK(s.ended == 0 && s.numbers == 0 && s.pairings == 0);
+}
+
+/* Needs a radio that is off, and nobody paired. */
+static void test_required_number(void)
+{
+    static const int without_number[] = { 1, 3 };
+
+    CHECK(bluetooth_set_on(current, true) == OK);
+    search_all();
+    for (int i = 0; i < 2; i++) {
+        int peer = without_number[i];
+
+        CHECK(pair_with(peer, true) == OK);
+        Seen s = wait_paired();
+        CHECK(s.numbers == 0 && s.error == ERROR_BLUETOOTH_NO_NUMBER);
+        sleep_ms(MORE_THAN_A_CONNECT_MS);
+        CHECK(!is_there(devices[peer]));
+
+        CHECK(pair_with(peer, false) == OK);
+        s = wait_paired();
+        CHECK(s.numbers == 0 && s.error == OK && s.connected_at_event);
+        CHECK(strcmp(s.pairing.peer.name, names[peer]) == 0);
+    }
+
+    CHECK(pair_with(0, true) == OK);
+    Seen s = wait_paired();
+    CHECK(s.numbers == 1 && s.error == OK && s.connected_at_event);
+    CHECK(is_there(&paired_keyboard) && is_there(&simple_keyboard));
+
+    CHECK(bluetooth_set_on(current, false) == OK);
+    CHECK(!is_there(&paired_keyboard) && !is_there(&simple_keyboard) && !is_there(&paired_mouse));
 }
 
 void kernel_main(void)
@@ -378,6 +417,7 @@ void kernel_main(void)
     test_pairing();
     test_the_list();
     test_stopping_and_failing();
+    test_required_number();
     drivers_stop();
     CHECK(!current);
     test_end();

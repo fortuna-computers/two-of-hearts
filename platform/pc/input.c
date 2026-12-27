@@ -13,7 +13,8 @@
 #define LAST_KEY 231
 #define BUTTONS 32
 
-enum { PC, PAIRED, KINDS };
+/* Indexes of the two tables below. */
+enum { PC, PAIRED, MICE, SIMPLE = MICE, KEYBOARDS };
 
 /* `connected` is whether there is one; `device` is NULL also while the driver is stopped. */
 typedef struct {
@@ -31,9 +32,10 @@ typedef struct {
     bool held_buttons[BUTTONS + 1]; /* from 1 */
 } Mouse;
 
-static Keyboard keyboards[KINDS] = { { .name = "PC keyboard", .connected = true },
-                                     { .name = "Test keyboard" } };
-static Mouse mice[KINDS] = { { .name = "PC mouse", .connected = true }, { .name = "Test mouse" } };
+static Keyboard keyboards[KEYBOARDS] = { { .name = "PC keyboard", .connected = true },
+                                         { .name = "Test keyboard" },
+                                         { .name = "Test simple keyboard" } };
+static Mouse mice[MICE] = { { .name = "PC mouse", .connected = true }, { .name = "Test mouse" } };
 
 /* Who adds and removes devices: held during the whole of each start, stop and connect, or the
  * common part and a disconnection could both remove one. Covers `connected` and the two
@@ -190,10 +192,10 @@ static Device *forget_mouse(Mouse *m)
     return d;
 }
 
-void input_connect_paired_keyboard(bool connected)
-{
-    Keyboard *k = &keyboards[PAIRED];
+/* ---- Connecting ---- */
 
+static void connect_keyboard(Keyboard *k, bool connected)
+{
     lock(&connection_lock);
     if (k->connected != connected) {
         k->connected = connected;
@@ -206,6 +208,16 @@ void input_connect_paired_keyboard(bool connected)
         }
     }
     unlock(&connection_lock);
+}
+
+void input_connect_paired_keyboard(bool connected)
+{
+    connect_keyboard(&keyboards[PAIRED], connected);
+}
+
+void input_connect_simple_keyboard(bool connected)
+{
+    connect_keyboard(&keyboards[SIMPLE], connected);
 }
 
 void input_connect_paired_mouse(bool connected)
@@ -243,12 +255,12 @@ static Error start_keyboard(void)
     Error e = OK;
 
     lock(&connection_lock);
-    for (int i = 0; i < KINDS && e == OK; i++)
+    for (int i = 0; i < KEYBOARDS && e == OK; i++)
         if (keyboards[i].connected)
             e = add_keyboard(&keyboards[i]);
     keyboard_started = e == OK;
     if (e != OK) /* leaves everything as before */
-        for (int i = 0; i < KINDS; i++) {
+        for (int i = 0; i < KEYBOARDS; i++) {
             Device *d = forget_keyboard(&keyboards[i]);
             if (d)
                 device_remove(d);
@@ -262,12 +274,12 @@ static Error start_mouse(void)
     Error e = OK;
 
     lock(&connection_lock);
-    for (int i = 0; i < KINDS && e == OK; i++)
+    for (int i = 0; i < MICE && e == OK; i++)
         if (mice[i].connected)
             e = add_mouse(&mice[i]);
     mouse_started = e == OK;
     if (e != OK)
-        for (int i = 0; i < KINDS; i++) {
+        for (int i = 0; i < MICE; i++) {
             Device *d = forget_mouse(&mice[i]);
             if (d)
                 device_remove(d);
@@ -280,7 +292,7 @@ static void stop_keyboard(void)
 {
     lock(&connection_lock);
     keyboard_started = false;
-    for (int i = 0; i < KINDS; i++)
+    for (int i = 0; i < KEYBOARDS; i++)
         forget_keyboard(&keyboards[i]);
     unlock(&connection_lock);
 }
@@ -289,7 +301,7 @@ static void stop_mouse(void)
 {
     lock(&connection_lock);
     mouse_started = false;
-    for (int i = 0; i < KINDS; i++)
+    for (int i = 0; i < MICE; i++)
         forget_mouse(&mice[i]);
     unlock(&connection_lock);
 }
