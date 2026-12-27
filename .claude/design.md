@@ -632,6 +632,8 @@ Open:
 
 ### PC link
 
+**Being discussed again (Andre, 2026-12-27; task 3.8).** Don't build from this section until then.
+
 The PC reaches the whole tree over the Type-C cable, with the calls programs use (DECISIONS).
 
 What it is for (Andre, 2026-12-27): running tests, using kshell, reading the log, and Claude finding and solving problems. Claude looks into the kernel with kshell run from a script, and into everything else through resources (DECISIONS "Claude debugs with kshell from a script"). The log needs nothing of its own: it is text on the cable as it happens, and `/dev/log` or kshell's `log` for what came before.
@@ -669,7 +671,7 @@ The connection:
 
 Requests:
 - Each is one of the calls programs use, with a number that its answer repeats; answers come in any order (DECISIONS "The PC link takes several requests at once, numbered"). At most 32 are open at once; one more gets an error.
-- **While kshell is open** the link goes on answering. The programs are paused, so a request that waits for one keeps waiting.
+- **While kshell is open** the link stands still, and goes on when it closes (DECISIONS "The cable is in one of two states").
 - Nothing is compressed: a full screenshot takes about 2 s.
 
 The emulator uses the same packets and code, over its local socket.

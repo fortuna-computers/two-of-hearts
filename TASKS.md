@@ -28,11 +28,12 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Designed | Planned | Effort | Model |
 |---|:-:|:-:|---|---|
-| 3.2 Packet code: portable C that builds packets, separates them from the log text, checks and resends them; tested on the PC with damaged data. `design.md` "The protocol". | ✅ | ✅ | | |
-| 3.3 The serial port's owner on the board: log and packets go out without mixing; what arrives goes to the link or to kshell. After 3.2 and the serial driver (section 5). | ✅ | | | |
-| 3.5 Link server: turns the PC's requests into the calls programs use. Also on the emulator, through a local socket. After 3.3 and the kernel's resources (section 7). | ✅ | | | |
-| 3.6 PC tool, commands: copy files, run a program and get its output, screenshot, send keys, restart; only through paths. Also kshell commands from a script. Grown from `scripts/nano.py`. After 3.5. | ✅ | | | |
-| 3.7 Test runner, on the board or the emulator, grown from 5.1a's; replaces Ace's test tools and updates the texts that name them. After 3.6. | ✅ | | | |
+| 3.8 Discuss the PC link's design again, from its goal on (Andre, 2026-12-27: he had misunderstood it). Before all others here. Starting points: `design.md` "PC link", DECISIONS "The cable is in one of two states", OPEN_QUESTIONS "A command `upload` in kshell". | | | | Opus |
+| 3.2 Packet code: portable C that builds packets, separates them from the log text, checks and resends them; tested on the PC with damaged data. `design.md` "The protocol". | | | | |
+| 3.3 The serial port's owner on the board: log and packets go out without mixing; what arrives goes to the link or to kshell. After 3.2 and the serial driver (section 5). | | | | |
+| 3.5 Link server: turns the PC's requests into the calls programs use. Also on the emulator, through a local socket. After 3.3 and the kernel's resources (section 7). | | | | |
+| 3.6 PC tool, commands: copy files, run a program and get its output, screenshot, send keys, restart; only through paths. Also kshell commands from a script. Grown from `scripts/nano.py`. After 3.5. | | | | |
+| 3.7 Test runner, on the board or the emulator, grown from 5.1a's; replaces Ace's test tools and updates the texts that name them. After 3.6. | | | | |
 
 ### 4. Kshell and kshell terminal
 

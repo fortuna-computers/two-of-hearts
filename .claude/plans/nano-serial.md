@@ -59,5 +59,5 @@ On the board, `make nano-test TESTS="uart log system crash"`; the full battery i
 
 ## Left open
 
-- How log and packets share the cable for good: 3.3.
+- How log and packets share the cable for good: 3.3, after 3.8. Agreed so far (DECISIONS "Log text waits for the packet that is leaving", "The cable is in one of two states"): text will wait for the end of a piece instead of going into it, and kshell will take the port from the driver while it is open. Until then, `console_read` finds nothing while the driver runs, so kshell gets no keys from the cable: ask Andre before step 4 puts the driver in the OS's list.
 - The driver together with the video: when the screen driver exists (5.5).
