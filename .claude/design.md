@@ -636,7 +636,15 @@ Open:
 
 The PC reaches the whole tree over the Type-C cable, with the calls programs use (DECISIONS).
 
-What it is for (Andre, 2026-12-27): running tests, using kshell, reading the log, and Claude finding and solving problems. Claude looks into the kernel with kshell run from a script, and into everything else through resources (DECISIONS "Claude debugs with kshell from a script"). The log needs nothing of its own: it is text on the cable as it happens, and `/dev/log` or kshell's `log` for what came before.
+**Goal, from 3.8** (Andre, 2026-12-27; DECISIONS "Tests over the PC link do everything a user can do"): tests on the PC do everything a user can, with keyboard and mouse, and look into all of the system: the kernel, the WM, the applications. The protocol gets a document of its own (DECISIONS "The PC link's protocol has its own document").
+
+Open (3.8), in this order:
+- How the link reaches the kernel's values and actions. It goes against two older decisions, "The PC link needs nothing but resources" and "Claude debugs with kshell from a script".
+- What a test sees of the WM and of an application, and who gives it.
+- How keys and mouse events from the PC enter the system.
+- Whether the rest of the design below stays: the two states of the cable, the owner of the port, log text and packets, the protocol.
+
+What it is for, as said before 3.8 (Andre, 2026-12-27): running tests, using kshell, reading the log, and Claude finding and solving problems. Claude looks into the kernel with kshell run from a script, and into everything else through resources (DECISIONS "Claude debugs with kshell from a script"). The log needs nothing of its own: it is text on the cable as it happens, and `/dev/log` or kshell's `log` for what came before.
 
 It must never need a special command (DECISIONS). Programs are started by creating an entry in `/proc` (DECISIONS), for example:
 
