@@ -99,7 +99,7 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - An empty folder that was replaced stays in `.removed`, hidden, until `repair`. Why: FatFs can't take away a folder's name without freeing its space, and we don't edit `ff.c`. The cost is one cluster.
   - The FAT code decides, in one function that `files_mount` receives. Why: `files.c` works above any volume and knows nothing of marks.
 - **2026-12-27, `repair` mends half-written names on exFAT (11.2, not built yet).** (Andre, Claude's pick.) A name whose entries take two sectors is written in two writes, and a power cut between them leaves it unreadable: its file can't be found, though the content is still there. `fs-cuts.c` saw it with new names; for an old file whose size changes it follows from the code (`store_xdir`). fs stays as it is, and `repair` rebuilds such names where it can, when it learns exFAT. Why: it is rare, and FAT doesn't have it. Rejected: accepting the loss.
-- **2026-12-27, The emulator's card as a PC folder (6.5, not built yet).** (Andre, Claude's picks.) A `Volume` in `platform/pc/`, below `files.c` as the FAT code is.
+- **2026-12-27, The emulator's card as a PC folder (6.5).** (Andre, Claude's picks.) A `Volume` in `platform/pc/`, below `files.c` as the FAT code is.
   - fs gets it with one new call, `void fs_add_volume(Volume *below)`, which only the emulator uses. Why: the smallest way, and the Nano doesn't change. Rejected: a function in `platform.h`, which the Nano would need only to answer "none"; a device type for volumes, with a driver for one user.
   - With a folder there is no raw card: no `/dev/storage/sd`, and `format` and `repair` need an image. Why: a folder has no sectors. Rejected: inventing them from the files, as QEMU's `vvfat`; much code, and a mistake would destroy files on the PC.
   - `--card` takes an image or a folder. Without it, `/sd` is the folder `sd` in the emulator's folder, so files are kept between runs; `--no-card` is the empty slot.
@@ -115,3 +115,9 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - The slot of `sd` keeps the pointer, and `fs_init` leaves it as it is. Why: `platform/pc/main.c` runs before `fs_init`.
   - It is a kernel crash too if a card already has the name `sd`. Why: that card would be lost without a word. So it is called before `drivers_start`, a little earlier than the header asks.
   - Its test isn't for the board. Why: only the emulator calls it.
+- **2026-12-27, How the card as a PC folder works (6.5b).** (Claude, while developing.)
+  - The tests' programs start with `--no-card`. Why: all of them have the emulator's `main`, which would give fs the default folder, and those of fs put in their own card.
+  - Only a gap before a write, and the growth of `file_set_size`, is compared with the free space. Why: `volume.h` says that what fitted of a write stays.
+  - `card-folder.c` refuses to move a folder with something in it to `.removed`. Why: `files.c` moves there a folder that is replaced, having seen nothing in it, but it may have hidden things, which would disappear from where the user put them.
+  - A file that replaces another gets the capitals that were asked for. Why: it is what a rename says.
+  - Something hidden counts with other capitals too. Why: beside a FIFO `fifo`, a new `FIFO` would be the same name on a card.
