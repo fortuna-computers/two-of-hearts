@@ -232,6 +232,7 @@ static void test_writing(const char *format, const char *size, const char *make,
     if (!make_written(&w, size, make, check))
         return;
     volume_test_opening(w.volume);
+    volume_test_card_names(w.volume);
     if (!check_written(&w))
         return;
     volume_test_writing(w.volume);

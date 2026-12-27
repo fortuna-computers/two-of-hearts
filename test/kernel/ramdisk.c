@@ -1,0 +1,432 @@
+/* What only the volume in memory has: its names, its memory and its limit. */
+#include "ramdisk.h"
+
+#include "log.h"
+#include "part.h"
+#include "volume.h" /* the tests' own, beside this file */
+
+#define PIECE 4096
+#define MB (1024 * 1024)
+
+static Volume *v;
+
+static uint64_t read_value(const char *name)
+{
+    ValueData data = { 0 };
+    PartValue value;
+
+    CHECK(part_value_find(part_find("ramdisk"), name, &value));
+    CHECK(part_value_read(&value, &data) == OK);
+    return data.unsigned_number;
+}
+
+static void set_keep_free(size_t bytes)
+{
+    ValueData data = { .type = VALUE_UNSIGNED, .unsigned_number = bytes };
+    PartValue value;
+
+    CHECK(part_value_find(part_find("ramdisk"), "keep_free", &value));
+    CHECK(part_value_change(&value, &data) == OK);
+}
+
+static size_t free_memory(void)
+{
+    MemInfo info;
+
+    mem_info(&info);
+    return info.free;
+}
+
+static File *open_new(const char *path)
+{
+    File *file;
+
+    CHECK(volume_open(v, path, OPEN_WRITE | OPEN_NEW, &file) == OK);
+    return file;
+}
+
+/* So that new memory isn't zeros by chance. */
+static void dirty_memory(void)
+{
+    enum { BLOCKS = 100 };
+    void *blocks[BLOCKS];
+
+    for (int i = 0; i < BLOCKS; i++) {
+        blocks[i] = mem_alloc(PIECE);
+        if (blocks[i])
+            memset(blocks[i], 0xa5, PIECE);
+    }
+    for (int i = 0; i < BLOCKS; i++)
+        mem_free(blocks[i]);
+}
+
+static bool all_zeros(File *file, size_t position, size_t end)
+{
+    uint8_t data[512];
+    size_t got;
+
+    for (; position < end; position += got) {
+        size_t size = end - position < sizeof data ? end - position : sizeof data;
+
+        if (file_read(file, position, data, size, &got) != OK || got != size)
+            return false;
+        for (size_t i = 0; i < size; i++)
+            if (data[i])
+                return false;
+    }
+    return true;
+}
+
+/* ---- Names ---- */
+
+static void test_names(void)
+{
+    static const char *const good[] = { "a:b", "a*b?", "a\\b", "\"<>|", "a.", "a ", "...", " ",
+                                        "a\nb\x01\x7f", "\xf4\x8f\xbf\xbf" };
+    static const char *const bad[] = { "a\xff", "\x80", "\xc3", "\xc0\xaf", "\xe0\x80\x80",
+                                       "\xed\xa0\x80", "\xf0\x80\x80\x80", "\xf4\x90\x80\x80",
+                                       "\xe3\x81", "folder\xc3/a" };
+    char longest[FILE_NAME_SIZE] = "";
+    uint64_t size;
+
+    volume_put(v, "A.txt", "1");
+    volume_put(v, "a.txt", "2");
+    CHECK(volume_has(v, "A.txt", "1") && volume_has(v, "a.txt", "2"));
+    CHECK(volume_rename(v, "a.txt", "A.TXT") == OK && volume_has(v, "A.txt", "1"));
+    CHECK(volume_look(v, "a.txt") == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_remove(v, "A.txt") == OK && volume_remove(v, "A.TXT") == OK);
+
+    for (size_t i = 0; i < sizeof good / sizeof good[0]; i++) {
+        volume_put(v, good[i], good[i]);
+        CHECK(volume_has(v, good[i], good[i]));
+        CHECK(volume_count(v, "", good[i], &size) == 1 && size == strlen(good[i]));
+        CHECK(volume_remove(v, good[i]) == OK);
+    }
+    volume_put(v, "file", "");
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
+        volume_test_bad_name(v, "file", bad[i]);
+
+    /* As on a card, an emoji counts as two. */
+    for (int i = 0; i < 127; i++)
+        strcat(longest, "😀");
+    strcat(longest, "a");
+    volume_put(v, longest, "x");
+    CHECK(volume_count(v, "", longest, &size) == 2 && size == 1);
+    CHECK(volume_remove(v, longest) == OK);
+    strcat(longest, "a");
+    volume_test_bad_name(v, "file", longest);
+    CHECK(volume_remove(v, "file") == OK);
+}
+
+/* ---- Pieces ---- */
+
+static void test_sizes(void)
+{
+    static const size_t sizes[] = { 1, PIECE - 1, PIECE, PIECE + 1, 5 * PIECE, 300 * PIECE + 7 };
+
+    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        size_t size = sizes[i], got, written, pieces = (size + PIECE - 1) / PIECE;
+        uint8_t *data = malloc(size), *read = malloc(size + 1);
+        File *file = open_new("sizes");
+
+        for (size_t n = 0; n < size; n++)
+            data[n] = volume_byte(n);
+        CHECK(file_write(file, 0, data, size, &written) == OK && written == size);
+        CHECK(read_value("used") == pieces * PIECE && read_value("files") == 1);
+        CHECK(file_read(file, 0, read, size + 1, &got) == OK && got == size &&
+              memcmp(read, data, size) == 0);
+
+        /* The same, little by little. */
+        CHECK(file_set_size(file, 0) == OK && read_value("used") == 0);
+        for (size_t at = 0; at < size; at += written) {
+            size_t part = size - at < 1000 ? size - at : 1000;
+
+            CHECK(file_append(file, data + at, part, &written) == OK && written == part);
+            if (written != part)
+                break;
+        }
+        CHECK(read_value("used") == pieces * PIECE);
+        CHECK(file_read(file, 0, read, size + 1, &got) == OK && got == size &&
+              memcmp(read, data, size) == 0);
+        CHECK(file_close(file) == OK && volume_remove(v, "sizes") == OK);
+        CHECK(read_value("used") == 0 && read_value("files") == 0);
+        free(data);
+        free(read);
+    }
+}
+
+static void test_zeros(void)
+{
+    uint8_t data[1000];
+    size_t written;
+    File *file = open_new("zeros");
+
+    memset(data, 0xff, sizeof data);
+    dirty_memory();
+    CHECK(file_set_size(file, 20 * PIECE + 5) == OK && all_zeros(file, 0, 20 * PIECE + 5));
+    for (size_t at = 0; at < 20 * PIECE; at += sizeof data)
+        CHECK(file_write(file, at, data, sizeof data, &written) == OK);
+
+    CHECK(file_set_size(file, 10) == OK); /* what was cut doesn't come back */
+    CHECK(read_value("used") == PIECE);
+    dirty_memory();
+    CHECK(file_set_size(file, 3 * PIECE) == OK && all_zeros(file, 10, 3 * PIECE));
+    CHECK(file_set_size(file, 10) == OK);
+    dirty_memory();
+    CHECK(file_write(file, 5 * PIECE + 100, "x", 1, &written) == OK && written == 1);
+    CHECK(all_zeros(file, 10, 5 * PIECE + 100));
+    CHECK(file_close(file) == OK && volume_remove(v, "zeros") == OK);
+}
+
+static void test_too_big(void)
+{
+    size_t written;
+    File *file = open_new("big");
+
+    CHECK(file_write(file, UINT64_MAX, "xy", 2, &written) == ERROR_FILE_TOO_BIG && written == 0);
+    if (SIZE_MAX < UINT64_MAX)
+        CHECK(file_set_size(file, (uint64_t)SIZE_MAX + 1) == ERROR_FILE_TOO_BIG);
+    CHECK(file_set_size(file, SIZE_MAX) == ERROR_FILE_NO_SPACE);
+    CHECK(volume_reads(file, ""));
+    CHECK(file_close(file) == OK && volume_remove(v, "big") == OK);
+}
+
+/* ---- Memory that comes back ---- */
+
+static void test_memory(void)
+{
+    size_t before = free_memory(), written;
+    char path[40];
+    File *file, *other;
+    Folder *folder;
+
+    CHECK(volume_create_folder(v, "memory") == OK);
+    for (int i = 0; i < 1000; i++) {
+        snprintf(path, sizeof path, "memory/%d", i);
+        volume_put(v, path, path);
+    }
+    CHECK(read_value("files") == 1001 && read_value("used") == 1000 * PIECE);
+    for (int i = 0; i < 1000; i++) {
+        snprintf(path, sizeof path, "memory/%d", i);
+        CHECK(volume_remove(v, path) == OK);
+    }
+    CHECK(volume_create_link(v, "memory/link", "x") == OK);
+    CHECK(volume_rename(v, "memory/link", "memory/another") == OK);
+    CHECK(volume_remove(v, "memory/another") == OK);
+    CHECK(volume_remove(v, "memory") == OK);
+    CHECK(free_memory() == before && read_value("used") == 0);
+
+    /* Removed or replaced while open: with the last user. */
+    file = open_new("removed");
+    CHECK(file_set_size(file, 100 * PIECE) == OK);
+    CHECK(volume_open(v, "removed", OPEN_READ, &other) == OK);
+    CHECK(volume_remove(v, "removed") == OK && read_value("files") == 0);
+    CHECK(file_append(file, "x", 1, &written) == OK && read_value("used") == 101 * PIECE);
+    CHECK(file_close(file) == OK && read_value("used") == 101 * PIECE);
+    CHECK(file_close(other) == OK && read_value("used") == 0 && free_memory() == before);
+
+    file = open_new("replaced");
+    CHECK(file_set_size(file, PIECE) == OK);
+    volume_put(v, "new", "");
+    CHECK(volume_rename(v, "new", "replaced") == OK && read_value("used") == PIECE);
+    CHECK(file_close(file) == OK && read_value("used") == 0);
+    CHECK(volume_remove(v, "replaced") == OK);
+
+    CHECK(volume_create_folder(v, "folder") == OK);
+    CHECK(volume_open_folder(v, "folder", &folder) == OK && volume_remove(v, "folder") == OK);
+    folder_close(folder);
+    CHECK(free_memory() == before);
+}
+
+/* ---- Lists ---- */
+
+/* While it is listed, each odd one is removed, each multiple of 4 gets another name, and new ones
+ * come from outside. */
+static void test_list(void)
+{
+    enum { COUNT = 40 };
+    static char name[FILE_NAME_SIZE];
+    int seen[COUNT] = { 0 }, given = 0, n;
+    char path[40], to[40];
+    FileInfo info;
+    Folder *list;
+
+    CHECK(volume_create_folder(v, "list") == OK && volume_create_folder(v, "outside") == OK);
+    volume_put(v, "outside/old", ""); /* older than all those of the list */
+    for (int i = 0; i < COUNT; i++) {
+        snprintf(path, sizeof path, "list/%d", i);
+        volume_put(v, path, "");
+    }
+    CHECK(volume_open_folder(v, "list", &list) == OK);
+    while (folder_next(list, name, &info) == OK && name[0] && given++ < 3 * COUNT) {
+        CHECK(info.id == 0 && info.type == FILE_ORDINARY);
+        if (sscanf(name, "%d", &n) == 1 && n >= 0 && n < COUNT)
+            seen[n]++;
+        if (given == 5) {
+            for (int i = 1; i < COUNT; i += 2) {
+                snprintf(path, sizeof path, "list/%d", i);
+                CHECK(volume_remove(v, path) == OK);
+            }
+            for (int i = 0; i < COUNT; i += 4) {
+                snprintf(path, sizeof path, "list/%d", i);
+                snprintf(to, sizeof to, "list/%d renamed", i);
+                CHECK(volume_rename(v, path, to) == OK);
+            }
+            CHECK(volume_rename(v, "outside/old", "list/100") == OK);
+            volume_put(v, "list/101", "");
+        }
+    }
+    for (int i = 0; i < COUNT; i++)
+        CHECK(seen[i] == (i % 2 == 0 || i < 5)); /* the first five came before */
+    CHECK(given == COUNT / 2 + 2 + 2); /* also 1 and 3, and the two new ones */
+    folder_close(list);
+
+    CHECK(volume_open_folder(v, "list", &list) == OK);
+    while (folder_next(list, name, &info) == OK && name[0]) {
+        snprintf(path, sizeof path, "list/%.30s", name);
+        CHECK(volume_remove(v, path) == OK);
+    }
+    folder_close(list);
+    CHECK(volume_remove(v, "list") == OK && volume_remove(v, "outside") == OK);
+}
+
+/* ---- The limit ---- */
+
+static void test_limit(void)
+{
+    const size_t room = 50 * PIECE;
+    uint8_t *data = malloc(2 * room);
+    VolumeInfo info;
+    FileInfo before;
+    size_t written;
+    File *file = open_new("limit"), *other;
+    size_t was = (size_t)read_value("keep_free");
+
+    CHECK(was == 2 * MB);
+    memset(data, 1, 2 * room);
+    CHECK(file_append(file, data, 10, &written) == OK);
+    set_keep_free(free_memory() - room);
+    CHECK(volume_info(v, &info) == OK && strcmp(info.name, "tmp") == 0 &&
+          strcmp(info.format, "RAM") == 0 && !info.read_only);
+    CHECK(info.free <= room && info.free > room - PIECE && info.size == info.free + PIECE);
+
+    /* A gap, or a size, that doesn't fit changes nothing. */
+    CHECK(file_write(file, 2 * room, "x", 1, &written) == ERROR_FILE_NO_SPACE && written == 0);
+    CHECK(file_set_size(file, 2 * room) == ERROR_FILE_NO_SPACE);
+    CHECK(file_info(file, &before) == OK && before.size == 10 && read_value("used") == PIECE);
+
+    /* What fits stays, and memory is left as asked. */
+    CHECK(file_append(file, data, 2 * room, &written) == ERROR_FILE_NO_SPACE);
+    CHECK(written > room - 3 * PIECE && written < room + PIECE);
+    CHECK(file_info(file, &before) == OK && before.size == 10 + written);
+    CHECK(free_memory() >= read_value("keep_free"));
+    CHECK(file_append(file, "x", 1, &written) == ERROR_FILE_NO_SPACE && written == 0);
+    CHECK(file_write(file, 0, data, 100, &written) == OK && written == 100); /* no new memory */
+
+    set_keep_free(free_memory());
+    CHECK(volume_info(v, &info) == OK && info.free == 0);
+    CHECK(volume_create_folder(v, "folder") == ERROR_FILE_NO_SPACE);
+    CHECK(volume_create_link(v, "link", "x") == ERROR_FILE_NO_SPACE);
+    CHECK(volume_open(v, "new", OPEN_WRITE | OPEN_CREATE, &other) == ERROR_FILE_NO_SPACE);
+    CHECK(volume_look(v, "new") == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_rename(v, "limit", "renamed") == OK); /* no limit for a name */
+
+    CHECK(file_close(file) == OK && volume_remove(v, "renamed") == OK);
+    volume_put(v, "new", "it works again");
+    CHECK(volume_has(v, "new", "it works again") && volume_remove(v, "new") == OK);
+    set_keep_free(was);
+    free(data);
+}
+
+/* ---- Several threads ---- */
+
+#define WORKERS 4
+
+typedef struct {
+    int number;
+    atomic_bool done;
+} Worker;
+
+static void work(void *arg)
+{
+    Worker *w = arg;
+    char folder[20], path[40], moved[40], text[40];
+    uint64_t size;
+
+    snprintf(folder, sizeof folder, "worker%d", w->number);
+    CHECK(volume_create_folder(v, folder) == OK);
+    for (int i = 0; i < 100; i++) {
+        snprintf(path, sizeof path, "%s/%d", folder, i % 7);
+        snprintf(moved, sizeof moved, "%s's", folder);
+        snprintf(text, sizeof text, "worker %d wrote %d", w->number, i);
+        volume_put(v, path, text);
+        CHECK(volume_has(v, path, text));
+        CHECK(volume_rename(v, path, moved) == OK && volume_has(v, moved, text));
+        CHECK(volume_try_folder(v, "") == OK && volume_count(v, folder, "", &size) == 0);
+        CHECK(volume_remove(v, moved) == OK);
+    }
+    CHECK(volume_remove(v, folder) == OK);
+    atomic_store(&w->done, true);
+}
+
+static void test_threads(void)
+{
+    static Worker workers[WORKERS];
+
+    for (int i = 0; i < WORKERS; i++) {
+        workers[i].number = i;
+        CHECK(thread_create("worker", work, &workers[i], 16384, PRIORITY_NORMAL) != NULL);
+    }
+    for (int i = 0; i < WORKERS; i++)
+        while (!atomic_load(&workers[i].done))
+            thread_sleep(1);
+    CHECK(read_value("files") == 0 && read_value("used") == 0);
+}
+
+/* ---- Speed ---- */
+
+/* For the log only: how long 1 MB takes, and how much of it is mem_info. */
+static void measure(void)
+{
+    uint8_t *data = malloc(PIECE);
+    uint64_t start, writing, reading, looking = 0;
+    File *file = open_new("speed");
+    size_t done;
+
+    memset(data, 1, PIECE);
+    start = time_now_us();
+    for (size_t at = 0; at < MB; at += PIECE)
+        CHECK(file_append(file, data, PIECE, &done) == OK);
+    writing = time_now_us() - start;
+    start = time_now_us();
+    for (size_t at = 0; at < MB; at += PIECE)
+        CHECK(file_read(file, at, data, PIECE, &done) == OK && done == PIECE);
+    reading = time_now_us() - start;
+    CHECK(file_set_size(file, 0) == OK);
+    for (size_t at = 0; at < MB; at += PIECE) { /* as many blocks each time as in the writing */
+        start = time_now_us();
+        free_memory();
+        looking += time_now_us() - start;
+        CHECK(file_append(file, data, PIECE, &done) == OK);
+    }
+    log_info("test", "1 MB: written in %u us, %u of them in mem_info; read in %u us",
+             (unsigned)writing, (unsigned)looking, (unsigned)reading);
+    CHECK(file_close(file) == OK && volume_remove(v, "speed") == OK);
+    free(data);
+}
+
+void kernel_main(void)
+{
+    ramdisk_init();
+    v = ramdisk_volume();
+    test_names();
+    test_sizes();
+    test_zeros();
+    test_too_big();
+    test_memory();
+    test_list();
+    test_limit();
+    measure();
+    test_threads(); /* last: the memory of a thread may come back later */
+    test_end();
+}

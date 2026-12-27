@@ -16,20 +16,28 @@ their errors are the same.
 ## What is built
 
 The FAT code (`kernel/fs/fat.h`) makes volumes from a disk's sectors, and the module
-[fs](fs.md) uses it to mount the cards. Both have every call. What is said here of
-[files that are open](#files-that-are-open) is true of fs; the FAT code alone needs
-[care](#the-fat-code) with them.
+[fs](fs.md) uses it to mount the cards. The module [ramdisk](ramdisk.md) has one volume in
+memory. All have every call. What is said here of
+[files that are open](#files-that-are-open) is true of fs and ramdisk; the FAT code alone
+needs [care](#the-fat-code) with them.
 
 ## Paths
 
 - A path is relative to the volume: UTF-8, with `/` between names and none at the start or
   end. `""` is the volume's own folder.
-- `.` and `..` are `ERROR_FILE_BAD_NAME`, as are an empty name, control characters,
-  `\ : * ? " < > |`, and a name of more than 255 characters (UTF-16 units, so an emoji
-  counts as two).
-- A name that ends in a dot or a space is `ERROR_FILE_NOT_FOUND`, since there can't be one,
-  or `ERROR_FILE_BAD_NAME` when it would be created.
-- On a card, `A.txt` and `a.txt` are the same file. `id` in [`FileInfo`](#fileinfo) tells.
+- `.` and `..` are `ERROR_FILE_BAD_NAME`, as are an empty name and one of more than 255
+  characters (UTF-16 units, so an emoji counts as two).
+
+The rest depends on the volume:
+
+| | Cards | Memory |
+|---|---|---|
+| Control characters, `\ : * ? " < > \|` | `ERROR_FILE_BAD_NAME` | allowed |
+| A dot or a space at the end | not found; to create it, `ERROR_FILE_BAD_NAME` | allowed |
+| Not valid UTF-8 | | `ERROR_FILE_BAD_NAME` |
+| `A.txt` and `a.txt` | the same file | two files |
+
+`id` in [`FileInfo`](#fileinfo) tells whether two paths are the same file.
 
 ## Links
 
@@ -110,7 +118,8 @@ typedef struct {
 
 - `size`: in bytes. Of a link, that of its target; of a folder, 0.
 - `changed`: microseconds since 1970, UTC. Exact for the
-  [last files changed](fs.md#exact-dates); a card has only steps of 2 seconds.
+  [last files changed](fs.md#exact-dates) on a card, which has only steps of 2 seconds, and
+  always in memory.
 - `id`: two paths with the same `id` are the same file. It may change when the file is
   renamed. Never 0, except from `folder_next`, which doesn't look for it.
 
@@ -175,7 +184,7 @@ Cuts the file, or makes it grow with zeros. If they don't fit, its size stays as
 Error file_flush(File *f);
 ```
 
-When it returns `OK`, what was written would survive a power cut.
+When it returns `OK`, what was written would survive a power cut. In memory it does nothing.
 
 ### file_info
 
@@ -209,6 +218,7 @@ Error volume_change(Volume *v, const char *path, const FileChanges *changes);
 
 Changes the date and the marks of a file, folder or link: those whose `set_` field is true.
 A card keeps dates from 1980 to 2107, in steps of 2 seconds; others become the nearest one.
+Memory keeps any date, exact.
 
 - `read_only`: the file can't be opened for writing, removed or replaced. It can still be
   renamed, and changed by this call.
@@ -302,7 +312,7 @@ void volume_set_clock(int64_t (*now)(void), int minutes_east);
 ```
 
 Gives all volumes the time and the time zone. `now` returns microseconds since 1970, UTC, and
-may be called by any thread. `minutes_east` is for the dates on cards, which are in local
+may be called by any thread, also while a volume has its lock. `minutes_east` is for the dates on cards, which are in local
 time: -180 in Brazil. Until it is called, what changes gets 2026-01-01, and the zone is UTC.
 
 Nobody calls it yet.

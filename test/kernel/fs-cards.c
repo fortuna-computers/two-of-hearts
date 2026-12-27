@@ -132,38 +132,6 @@ static bool fs_failed(Error e)
 
 /* The files of volume_content, but not the thousand of the folder "many": they are slow, and
  * test/pc/fat.c has them. */
-static void put_content(Volume *v)
-{
-    const size_t size = 100000;
-    uint8_t *data = mem_alloc(size); /* the board has no room for a static one */
-    static const FileChanges executable = { .set_executable = true, .executable = true };
-    static const FileChanges read_only = { .set_read_only = true, .read_only = true };
-    size_t written;
-    File *file;
-
-    CHECK(data != NULL);
-    for (size_t i = 0; i < size; i++)
-        data[i] = volume_byte(i);
-    for (size_t i = 0; i < VOLUME_CONTENTS; i++) {
-        const VolumeContent *c = &volume_content[i];
-
-        if (c->type == FILE_FOLDER) {
-            CHECK(volume_create_folder(v, c->path) == OK);
-        } else if (c->type == FILE_LINK) {
-            CHECK(volume_create_link(v, c->path, c->target) == OK);
-        } else {
-            CHECK(volume_open(v, c->path, OPEN_WRITE | OPEN_NEW, &file) == OK);
-            CHECK(file_write(file, 0, data, c->size, &written) == OK && written == c->size);
-            CHECK(file_close(file) == OK);
-        }
-        if (c->executable)
-            CHECK(volume_change(v, c->path, &executable) == OK);
-        if (c->read_only)
-            CHECK(volume_change(v, c->path, &read_only) == OK);
-    }
-    mem_free(data);
-}
-
 static void test_names(void)
 {
     unsigned count = 0;
@@ -198,9 +166,10 @@ static void test_names(void)
 
 static void test_reading(void)
 {
-    put_content(volumes[0]);
+    volume_put_content(volumes[0]);
     volume_test_content(volumes[0]);
     volume_test_paths(volumes[0]);
+    volume_test_card_paths(volumes[0]);
     volume_test_list(volumes[0], "", 0);
     volume_test_list(volumes[0], "folder", 0);
     volume_test_list(volumes[0], "folder/nothing", 0);

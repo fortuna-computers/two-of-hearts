@@ -314,6 +314,7 @@ static void test_format(const char *size, const char *make, bool is_exfat, bool 
     run("truncate -s %s card.img && %s card.img", size, make);
     mount(&c, "card.img");
     volume_test_opening(c.volume);
+    volume_test_card_names(c.volume);
     volume_test_names(c.volume);
     volume_test_changes(c.volume);
     volume_test_open_files(c.volume);

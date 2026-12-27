@@ -15,6 +15,7 @@ void kernel_main(void)
     CHECK(v != NULL);
     if (v) {
         volume_test_opening(v);
+        volume_test_card_names(v);
         volume_test_writing(v);
         volume_test_names(v);
         volume_test_changes(v);

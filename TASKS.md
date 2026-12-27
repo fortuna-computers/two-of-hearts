@@ -72,7 +72,6 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 7.2 `ramdisk`, the files of `/tmp`, with the same calls and tests as 7.1. After 7.1d. Plan: `.claude/plans/ramdisk.md`. | ✅ | M | Opus |
 | 7.3a `rom`, the read-only files of `/rom`: the script that packs them into an image, the module, and the emulator. After 7.1b. Plan: `.claude/plans/rom.md`. | ✅ | M | Opus |
 | 7.3b `rom` on the Nano: the flash partitions, flashing the image, reading it, and how fast. Needs the board connected. After 7.3a. Plan: `.claude/plans/rom-nano.md`. | ✅ | S | Opus |
 | 7.4 `resolver`: finds which module owns a path. Everything that opens by path needs it. | | | Opus |

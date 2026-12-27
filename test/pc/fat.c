@@ -195,6 +195,7 @@ static void test_mounted(const char *name, const char *format, bool all)
     test_fat_only(v, format);
     if (all) {
         volume_test_reading(v, MORE);
+        volume_test_card_paths(v);
         test_read_errors(v, &image);
     } else {
         volume_test_list(v, "", MORE);
