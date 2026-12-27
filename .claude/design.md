@@ -560,11 +560,17 @@ It finds what a path points to and passes the call to the module that owns it (D
 
 For the design of `view` (7.5):
 - The calls in the struct that modules register. Any module must be able to answer "this is a link, and it leads to this path", as `process` for `/proc/player/1`; the resolver then follows it.
-- What happens when one program has a file open as a database and another as text.
 
-Databases, and their JSON and TOML text, belong to the module `view`, above fs (DECISIONS "One module for streams, blocks and databases"), task 7.5. Not designed yet.
 
 What programs create to communicate, in `/share` and in their `/proc` folders, belongs to the module `ipc` (DECISIONS "The module `ipc` owns what programs create to communicate"; "Communication between programs (IPC)" below).
+
+### The module `view`
+
+Streams, blocks and databases, and the JSON and TOML text of databases (DECISIONS "One module for streams, blocks and databases"). Task 7.5. Being designed (since 2026-12-27).
+
+- **A file open as a database and as text at once**: the text is the database as it is now, with what wasn't flushed yet (DECISIONS "Text of an open database shows it as it is now").
+
+Open: text that isn't valid JSON when it is saved over an open database; a file opened as text first and as a database later; the details of databases, TOML and comments, streams, blocks, waiting for a change; the struct that modules register.
 
 ### File systems
 
