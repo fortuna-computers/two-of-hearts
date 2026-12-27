@@ -18,13 +18,18 @@ void    fs_register(MountEvents *);   /* before drivers_start; several may regis
 Volume *fs_next(Volume *previous);    /* the mounted ones; NULL gives the first */
 Error   fs_unmount(Volume *);         /* ERROR_FILE_OPEN if a file is open */
 Error   fs_mount(Volume *);           /* after fs_unmount, without taking the card out */
-
-/* Microseconds since 1970, UTC. minutes_east: the time zone. Until it is called, changed files get
- * 2026-01-01. */
-void fs_set_clock(int64_t (*now)(void), int minutes_east);
 ```
 
-Andre approved all but `fs_init`, `fs_start` and `fs_set_clock`'s form. After a hand `fs_unmount`, `fs_next` no longer gives the volume; the caller keeps the pointer for `fs_mount`.
+And in `volume.h`, with a small `kernel/volume.c`, since `ramdisk` (7.2) uses it too:
+
+```c
+/* Microseconds since 1970, UTC. minutes_east: the time zone, for the dates on cards.
+ * Until it is called, changed files get 2026-01-01. */
+void volume_set_clock(int64_t (*now)(void), int minutes_east);
+int64_t volume_now(void);             /* for whoever implements a Volume */
+```
+
+Andre approved all but `fs_init`, `fs_start` and `volume_now`. After a hand `fs_unmount`, `fs_next` no longer gives the volume; the caller keeps the pointer for `fs_mount`.
 
 ## What the code needs
 

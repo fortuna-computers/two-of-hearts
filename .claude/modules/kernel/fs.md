@@ -19,6 +19,7 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - A file with the read-only mark can't be removed or replaced until the mark is cleared, as on Windows.
   - A link is a "hidden" file with one line of text, up to 1,023 bytes; any other hidden file is ordinary. Why: macOS and Windows leave hidden files of their own.
   - Saving happens one second after the last write, and at least every 5 seconds. Why: a program that never stops writing would never be saved.
+  - The clock and the time zone are given to `volume.h`, not to fs. Why: `ramdisk` needs the time too, and doesn't depend on fs.
   - At most 4 cards at once. Why: FatFs has a fixed limit; a fifth is only logged.
   - We find the partition, and FatFs sees only that part of the card. Why: its own search needs another configuration for GPT.
   - FatFs is R0.16 from its author's site, in `third_party/fatfs/`. Why: ESP-IDF's copy is modified.

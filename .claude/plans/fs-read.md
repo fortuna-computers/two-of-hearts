@@ -69,7 +69,7 @@ typedef struct {              /* only what has its set_ field true is changed */
   - It has no positions of its own in our interface: `f_lseek` before each read. A position past the end reads 0 bytes.
   - Marks: hidden = perhaps a link (read the file to decide; only hidden files cost that), system = executable, read-only.
   - `id`: FAT, sector and offset of the folder entry (`dir_sect`, `dir_ptr` minus the window's start); exFAT, `obj.c_scl` and `obj.c_ofs`. By path, open the file for reading to get it. Check that both exFAT fields are set for an empty file too. Folders: their first cluster with the top bit on; `""` has cluster 0.
-  - Dates: local time to UTC with the time zone, in minutes, 0 for now (`fs_set_clock` comes in 7.1c). A date of 0 gives 1980-01-01.
+  - Dates: local time to UTC with the time zone, in minutes, 0 for now (`volume_set_clock` comes in 7.1c). A date of 0 gives 1980-01-01.
 - FatFs isn't compiled with our `-Wall -Wextra -Werror`.
 - Build: `Makefile` (`KERNEL`, `-I`) and `platform/nano/kernel.cmake` (its `GLOB` and include folders) get `kernel/fs/*.c` and `third_party/fatfs/*.c`.
 

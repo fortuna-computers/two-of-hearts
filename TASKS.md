@@ -77,7 +77,7 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.1c fs: the module, which mounts cards by itself, with its values and actions. After 7.1b. Plan: `.claude/plans/fs-mount.md`. | ✅ | M | Opus |
 | 7.1d fs: several users of one file; removing and renaming an open one; exact dates. After 7.1c. Plan: `.claude/plans/fs-open-files.md`. | ✅ | M | Opus |
 | 7.1e fs: saving by itself, the "not finished" mark, driver restarts, a card pulled out. After 7.1d. Plan: `.claude/plans/fs-saving.md`. | ✅ | L | Opus |
-| 7.2 `ramdisk`, the files of `/tmp`, with the same calls and tests as 7.1. | | | |
+| 7.2 `ramdisk`, the files of `/tmp`, with the same calls and tests as 7.1. After 7.1d. Plan: `.claude/plans/ramdisk.md`. | ✅ | M | Opus |
 | 7.3 `rom`, the read-only files of `/rom`: how they are built into the system and read. | | | |
 | 7.4 `resolver`: finds which module owns a path. Everything that opens by path needs it. | | | Opus |
 | 7.5 `database`: keys and values in memory, JSON and TOML. Before `process`, whose folders and entries are databases. | | | Opus |
