@@ -576,8 +576,9 @@ Streams, blocks and databases, and the JSON and TOML text of databases (DECISION
 - **TOML or JSON**: a file whose name ends in `.json` is JSON, any other is TOML, on the card and for every program that opens it as text (DECISIONS "The name of a file says if it is TOML or JSON"). A database that isn't a file, such as `/proc/12/info`, is TOML too (DECISIONS "A database that isn't a file is TOML when opened as text"). All of TOML is accepted; its dates are read as text (DECISIONS "All of TOML, with dates read as text"). `null` exists only in JSON files; storing one anywhere else is an error (DECISIONS "`null` exists only in JSON files").
 - **Comments**: under a key `"#"` in the same part as what they explain, `window/#/width`; ordinary `#` lines in a TOML file (DECISIONS "A comment is inside the part of what it explains").
 - **A program that crashes**: its changes that weren't flushed don't go to the card (DECISIONS "A crash doesn't save a database").
+- **Several readers of a stream**: each message to one of them (the default), or all messages to everyone, as chosen by whoever creates it (DECISIONS "Two kinds of stream: one reader each, or everyone").
 
-Open: whether `block_open_as` is still needed, to see a database in the other format; whether a program stopped from outside counts as a crash; how `~` in a file name is written in a key (JSON Pointer writes it `~0`); the details of databases, TOML and comments, streams, blocks; the struct that modules register.
+Open: where a new reader of an "everyone" stream starts; whether `block_open_as` is still needed, to see a database in the other format; whether a program stopped from outside counts as a crash; how `~` in a file name is written in a key (JSON Pointer writes it `~0`); the details of databases, TOML and comments, streams, blocks; the struct that modules register.
 
 ### File systems
 
