@@ -178,6 +178,14 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 ## Open design questions
 
+- **Video on another board (offboard), which the CPU can't write to directly.** Raised by Andre, 2026-12-27; he leans towards the direction below but leaves it open, to discuss again. Nothing here is decided, and the entries "The screen driver's calls" and "One framebuffer, shared with kshell" (DECISIONS) still hold.
+  - The problem: `set_mode` in `kernel/devices/screen.h` must return the address of a framebuffer. A card over SPI has none to give, and may be too slow to send every frame.
+  - The direction: only pixels cross the link, never drawing commands (as DECISIONS "Windows are split between the kernel and the WM"). The basic call becomes "show these pixels in this rectangle"; direct access to the framebuffer becomes optional, for full-screen games on the Nano. Optional calls to fill a rectangle and to move one within the screen (scrolling, dragging). The driver says how fast its link is.
+  - The link: designed for 1 MB/s or more, so SPI (1 bit) at 10 MHz at least; 4-bit SPI at 20 MHz (10 MB/s) is comfortable. Plus a "ready" line from the card.
+  - The GUI's smallest modes (Andre): 640x480 with 16 colors, or 320x240 with 256. Whole screen, by calculation: 154 KB and 77 KB, so 123 and 61 ms at 10 MHz, 15 and 8 ms at 4-bit 20 MHz.
+  - Boards Andre has in mind: WROOM, ESP32-S3, RP2040, RP2350, ESP32-C3, ESP32-C6, STM32F411, perhaps ESP8266. Claude's estimates, neither measured nor checked in the datasheets: RAM limits them more than the link; S3 (with PSRAM) and RP2350 are the best, the F411 has RAM only for 320x240, the C3 is poor and the ESP8266 unsuitable.
+  - Still to discuss: how kshell draws and the crash call works without a framebuffer; reading `/dev/screen/pixels` (a copy in the computer's RAM, or the card sends it back); two pictures for games; the system palette with 16 colors; windows and dialogs that fit 320x240.
+  - Best settled before 5.5 is planned and before `/dev/screen` (7.17) is designed: today only the emulator's driver and kshell use the interface.
 - **Where the settings of the old Ctrl+F12 menu go**: the terminal's (font, cursor, colors, bell), the monitor's shape, the keyboard layout, Wi-Fi and Bluetooth pairing. Applications in the GUI; with the window manager. The first Bluetooth keyboard needs a way to be paired without one.
 - **The signal that carries each game mode.** Claude's pick: 640x480 on 4:3 (320x240 at 2x; 320x180 at 2x with bars). On widescreen, the GUI's signal: at 960x540, 320x180 at 3x fills it and 320x240 at 2x has bars all around; at 848x480 both go at 2x, with bars. Check on the monitor.
 - **Writing to the internal flash shifts the picture (2.2c2).** Either the OS restarts the video after each write, or the code runs from PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`), which can leave the cache on during the writes, for more PSRAM traffic. Not tried.

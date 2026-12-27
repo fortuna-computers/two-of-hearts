@@ -50,7 +50,7 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 | 5.4a Nano: the driver `i2c_bus`. Plan: `.claude/plans/i2c-bus.md`. | 3.7a2 | ✅ | ✅ | S | Opus |
 | 5.4b Nano: the driver `rtc`, over the chip's own clock. Plan: `.claude/plans/rtc-nano.md`. | 3.7a2 | ✅ | ✅ | S | Opus |
 | 5.4c Nano: the driver `nvram`, over IDF's NVS. Plan: `.claude/plans/nvram-nano.md`. | 3.7a2 | ✅ | ✅ | S | Opus |
-| 5.5 Nano: screen driver, with paced copies and its crash call if the board can do it. After 5.7c, also tries a USB mouse being plugged in during the video (OPEN_QUESTIONS). | 5.4 | ✅ | | | |
+| 5.5 Nano: screen driver, with paced copies and its crash call if the board can do it. After 5.7c, also tries a USB mouse being plugged in during the video (OPEN_QUESTIONS). First settle "Video on another board" (`modules/kernel/video.md`, open questions). | 5.4 | ✅ | | | |
 | 5.6 Nano: disk driver for the microSD, with its crash calls if the board can do them. | 2.11 | ✅ | ✅ | | |
 | 5.7b Nano: the driver `usb`, alone, also stopped and started. Ends with a report to Andre. Plan: `.claude/plans/usb-driver.md`. | 3.7a2, the hub with keyboard and mouse plugged in | ✅ | ✅ | M | Opus |
 | 5.7c Nano: the drivers `usb_keyboard` and `usb_mouse`. Plan: `.claude/plans/usb-input.md`. | 5.7a, 5.7b, Andre | ✅ | ✅ | M | Opus |
@@ -87,7 +87,7 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.11 `storage`: `/dev/storage/sd`, the raw card and its details. | 7.8 | ✅ | | | Opus |
 | 7.7 `copy`: copies and moves between places, and their jobs. | 7.8 | ✅ | | | Opus |
 | 7.12 `input`: `/dev/keyboard` and `/dev/mouse`, also written by the PC (3.8), with positions for the mouse. | 7.8 | ✅ | | | Opus |
-| 7.17 `windows`: `/dev/screen` (video mode, framebuffer, palette) and, on top of it and of `input`, the windows: offscreen buffers, z-order, drawing, damage, who gets the input. `/dev/screen` can be designed and built first; the windows go with the window manager's design (section 12). Includes the former 7.13. Takes over setting the mode at the start from kshell (4.2e). | 7.8, 7.10, 7.12 | | | | Opus |
+| 7.17 `windows`: `/dev/screen` (video mode, framebuffer, palette) and, on top of it and of `input`, the windows: offscreen buffers, z-order, drawing, damage, who gets the input. `/dev/screen` can be designed and built first; the windows go with the window manager's design (section 12). Includes the former 7.13. Takes over setting the mode at the start from kshell (4.2e). First settle "Video on another board" (`modules/kernel/video.md`, open questions). | 7.8, 7.10, 7.12 | | | | Opus |
 | 7.14 `audio`: `/dev/audio`, mixer, synthesizer, beep. | 7.8, 7.10 | | | | Opus |
 | 7.15 `net`: `/net`, connections, names, Wi-Fi. | 7.8, 7.10 | | | | Opus |
 | 7.16 `bluetooth`: `/dev/bluetooth`, searching and pairing. | 7.10, 7.12 | ✅ | | | Opus |
