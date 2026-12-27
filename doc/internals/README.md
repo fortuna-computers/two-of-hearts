@@ -19,14 +19,39 @@ end of the page.
 The reference of the kernel's C headers: what each is for, how it behaves, and its functions
 one by one.
 
+### Drivers
+
+What all drivers share, and one header for each type of device.
+
+- [driver.h](drivers.md#driverh): what all drivers share
+- [screen.h](drivers.md#screenh): modes, palette, copying rectangles
+- [keyboard.h](drivers.md#keyboardh): keys, lights
+- [mouse.h](drivers.md#mouseh): movement, buttons, wheel
+- [disk.h](drivers.md#diskh): sectors
+- [serial.h](drivers.md#serialh): bytes in and out
+- [sound.h](drivers.md#soundh): one stream of samples, volume
+- [network.h](drivers.md#networkh): names, TCP, UDP, ping, interfaces
+- [wifi.h](drivers.md#wifih): searching, joining and leaving networks
+- [bluetooth.h](drivers.md#bluetoothh): searching and pairing
+- [rtc.h](drivers.md#rtch): the clock that goes on while the computer is off
+- [nvram.h](drivers.md#nvramh): small values that survive power-off
+- [i2c.h](drivers.md#i2ch): exchanges with the chips on a bus
+
+### Modules
+
+The common code above the drivers.
+
+- [fs.h](fs.md): the files of the cards, which it mounts by itself
+- [ramdisk.h](ramdisk.md): the files of `/tmp`
+- [rom.h](rom.md): the files of `/rom`, and their image
+
+### Other headers
+
+What the drivers and modules are built on, and the programs.
+
 - [platform.h](platform.md): what the kernel asks of the hardware or PC it runs on
 - [log.h](kernel-log.md): the lines the kernel writes, and how to write one
-- [driver.h and the device types](drivers.md#headers): every driver interface, such as
-  `screen.h` and `disk.h`
 - [part.h](parts.md#parth): registering a driver or module, its status and its actions
 - [value.h](parts.md#valueh): the tables of values
 - [volume.h](volume.md): files and folders: the interface of all file systems, and the FAT code
-- [fs.h](fs.md): the module `fs`, which mounts the cards by itself
-- [ramdisk.h](ramdisk.md): the module `ramdisk`, with the files of `/tmp`
-- [rom.h](rom.md): the module `rom`, with the files of `/rom`, and their image
 - [program.h](kernel-programs.md): starting, stopping and pausing programs, and how they ended

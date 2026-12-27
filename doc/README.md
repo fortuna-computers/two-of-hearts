@@ -18,13 +18,28 @@ is for, and its functions one by one.
     - [Kernel calls](internals/calls.md)
     - [Kshell's code](internals/kernel-kshell.md)
   - [Headers](internals/README.md#headers): the reference, by header
-    - [platform.h](internals/platform.md): the hardware or PC below the kernel
-    - [log.h](internals/kernel-log.md): the kernel log
-    - [driver.h and the device types](internals/drivers.md#headers)
-    - [part.h](internals/parts.md#parth) and [value.h](internals/parts.md#valueh): drivers and
-      modules in one list
-    - [volume.h](internals/volume.md): files and folders
-    - [fs.h](internals/fs.md): the files of the cards
-    - [ramdisk.h](internals/ramdisk.md): the files of `/tmp`
-    - [rom.h](internals/rom.md): the files of `/rom`
-    - [program.h](internals/kernel-programs.md): the running programs
+    - [Drivers](internals/README.md#drivers)
+      - [driver.h](internals/drivers.md#driverh): what all drivers share
+      - [screen.h](internals/drivers.md#screenh): modes, palette, copying rectangles
+      - [keyboard.h](internals/drivers.md#keyboardh): keys, lights
+      - [mouse.h](internals/drivers.md#mouseh): movement, buttons, wheel
+      - [disk.h](internals/drivers.md#diskh): sectors
+      - [serial.h](internals/drivers.md#serialh): bytes in and out
+      - [sound.h](internals/drivers.md#soundh): one stream of samples, volume
+      - [network.h](internals/drivers.md#networkh): names, TCP, UDP, ping, interfaces
+      - [wifi.h](internals/drivers.md#wifih): searching, joining and leaving networks
+      - [bluetooth.h](internals/drivers.md#bluetoothh): searching and pairing
+      - [rtc.h](internals/drivers.md#rtch): the clock that goes on while the computer is off
+      - [nvram.h](internals/drivers.md#nvramh): small values that survive power-off
+      - [i2c.h](internals/drivers.md#i2ch): exchanges with the chips on a bus
+    - [Modules](internals/README.md#modules)
+      - [fs.h](internals/fs.md): the files of the cards
+      - [ramdisk.h](internals/ramdisk.md): the files of `/tmp`
+      - [rom.h](internals/rom.md): the files of `/rom`
+    - [Other headers](internals/README.md#other-headers)
+      - [platform.h](internals/platform.md): the hardware or PC below the kernel
+      - [log.h](internals/kernel-log.md): the kernel log
+      - [part.h](internals/parts.md#parth): drivers and modules in one list
+      - [value.h](internals/parts.md#valueh): the tables of their values
+      - [volume.h](internals/volume.md): files and folders, in any file system
+      - [program.h](internals/kernel-programs.md): the running programs
