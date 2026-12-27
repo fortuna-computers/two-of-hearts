@@ -1,0 +1,141 @@
+# rom.h
+
+The files of `/rom`, which come with the system and can only be read (`kernel/rom.h`). They
+are packed into one file, the image. What can be done with them is in [Volumes](volume.md):
+rom gives one `Volume`, called `rom`, which is always there.
+
+Nobody uses it yet: programs reach it when the kernel can find what a path leads to. The Nano
+has no place for the image yet, so there `rom` is a part that failed.
+
+- [Adding a file](#adding-a-file)
+- [The script](#the-script)
+- [The image](#the-image)
+- [Reading](#reading)
+- [When the image is bad](#when-the-image-is-bad)
+- [Looking and commanding](#looking-and-commanding)
+- [Functions](#functions)
+
+## Adding a file
+
+Put it in the folder `rom/` of the repository, which has the tree of `/rom`, then run `make`
+and start the emulator again.
+
+- The date is that of the PC's file. So is the executable mark, from the owner's permission.
+- A link stays a link, with the same target.
+- What starts with a dot is left out.
+
+`make` writes the image to `build/pc/rom.img`, beside the emulator, which finds it there.
+`make run ROM=<file>` uses another one. A running emulator keeps the image it started with.
+
+## The script
+
+```sh
+scripts/make-rom.py --version 1.0 rom rom.img  # makes an image
+scripts/make-rom.py --list rom.img             # checks one and prints its files
+```
+
+- `--max-size BYTES` refuses to make a larger one.
+- If nothing changed, the image isn't written.
+- It refuses, naming the file, anything but files, folders and links, a name that isn't UTF-8
+  or has more than 255 characters, and a link's target of more than 1,023 bytes.
+
+## The image
+
+The header, the entries, the names and the contents, in this order. Numbers are
+little-endian.
+
+The header has 64 bytes:
+
+| Offset | Field | |
+|---|---|---|
+| 0 | `magic` | the bytes `2ROM` |
+| 4 | `format` | 1 |
+| 8 | `image_size` | bytes of all of it |
+| 12 | `count` | entries, at least 1 |
+| 16 | `names_size` | bytes of the names |
+| 20 | `contents_crc` | of all after the names |
+| 24 | `version` | of the build: 36 bytes, text ended by zeros |
+| 60 | `table_crc` | of the 60 bytes above, the entries and the names |
+
+Both checksums are CRC-32, as zlib's.
+
+Each entry has 24 bytes:
+
+| Offset | Field | |
+|---|---|---|
+| 0 | `changed` | 64 bits, microseconds since 1970, UTC |
+| 8 | `name` | where its name starts in the names |
+| 12 | `start` | where its content starts in the image |
+| 16 | `size` | bytes |
+| 20 | `type` | one byte: 0 file, 1 folder, 2 link |
+| 21 | `executable` | one byte, 0 or 1 |
+| 22 | | zeros |
+
+- Entry 0 is `/rom` itself, with an empty name.
+- Of a folder, `start` is the number of its first child, and `size` how many it has. They are
+  together, sorted by the bytes of their names.
+- A name ends with a zero. A link's content is its target, without one.
+- Contents start at multiples of 4.
+
+## Reading
+
+`rom_init` puts the entries and names in memory, for good: 24 bytes and the name for each
+file, at most 1 MB in all. Contents are read from the image each time, with
+[`platform_rom_read`](platform.md#platform_rom_read).
+
+- A name is found by halving, so large folders are fast. Capitals matter.
+- Everything has the mark `read_only`. A call that would change something, or opening with
+  `OPEN_WRITE`, is `ERROR_FILE_READ_ONLY`, whatever the path.
+- `id` is the entry's number plus 1.
+- There is no lock, since nothing changes after `rom_init`.
+
+## When the image is bad
+
+The system starts anyway. The log says why, the part `rom` has failed, so kshell's `check`
+shows it, and every call of the volume is `ERROR_GONE`.
+
+| The log says | |
+|---|---|
+| there is no image | the emulator found no `rom.img` beside it |
+| the image is blank | the flash was never written |
+| that isn't an image of /rom | another file, or one shorter than the header |
+| the image has another format | made by another version of the script |
+| the image is damaged | its table, its sizes or its end |
+| the image can't be read | the flash or the PC's disk failed |
+
+At the start only the table is checked. `do rom verify` checks the contents too.
+
+If the image and the kernel come from different builds, the log has a warning with both
+versions, and `rom` works.
+
+## Looking and commanding
+
+The [part](parts.md) `rom` has these values, for kshell's `show rom`:
+
+| Value | |
+|---|---|
+| `files` | how many there are, with folders and links |
+| `size` | bytes of the image |
+| `version` | of the build that made it; at most 35 bytes |
+
+And one action: `do rom verify` reads all the contents and compares their checksum. It answers
+`12 files, all good`, or `damaged`.
+
+## Functions
+
+### rom_init
+
+```c fragment
+void rom_init(void);
+```
+
+Reads the image's table and registers the part. `kernel_main` calls it once, before
+`drivers_start`.
+
+### rom_volume
+
+```c fragment
+Volume *rom_volume(void);
+```
+
+The volume, always the same one, also without a good image.

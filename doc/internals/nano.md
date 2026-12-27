@@ -22,11 +22,13 @@ make nano-kshell # kshell on the board, without a reset
 ```
 0.002 platform: Nano, 32 MB
 0.002 kernel: Two of Hearts 0826e80
-0.002 kernel: started
+0.002 rom: ERROR: there is no image (on the Nano: run make nano-flash)
+0.003 kernel: started
 ```
 
 The [log](kernel-log.md) goes out at 3 Mbit/s. IDF's own messages appear among its lines,
-but only when something is wrong.
+but only when something is wrong. The error of [rom](rom.md) is expected for now: the flash has
+no place for its image yet.
 
 ## Kshell
 

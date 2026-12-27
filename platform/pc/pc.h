@@ -214,6 +214,10 @@ void start_program_file(const char *path);
  * program with a message if it can't be a card; a missing file is only an empty slot. */
 void disk_init(const char *path);
 
+/* The image of /rom, or NULL for rom.img beside the running program, which may be missing. Before
+ * kernel_main. Ends the program with a message if the file that was named can't be opened. */
+void rom_image_open(const char *path);
+
 /* The network (network.c). port_offset is added to the ports 1 to 1023, which Linux keeps for
  * the administrator. Before drivers_start. */
 void network_init(unsigned port_offset);

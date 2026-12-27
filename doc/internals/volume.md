@@ -17,8 +17,8 @@ their errors are the same.
 
 The FAT code (`kernel/fs/fat.h`) makes volumes from a disk's sectors, and the module
 [fs](fs.md) uses it to mount the cards. The module [ramdisk](ramdisk.md) has one volume in
-memory. All have every call. What is said here of
-[files that are open](#files-that-are-open) is true of fs and ramdisk; the FAT code alone
+memory, and [rom](rom.md) one of files that can only be read. All have every call. What is said here of
+[files that are open](#files-that-are-open) is true of all three modules; the FAT code alone
 needs [care](#the-fat-code) with them.
 
 ## Paths
@@ -30,12 +30,12 @@ needs [care](#the-fat-code) with them.
 
 The rest depends on the volume:
 
-| | Cards | Memory |
-|---|---|---|
-| Control characters, `\ : * ? " < > \|` | `ERROR_FILE_BAD_NAME` | allowed |
-| A dot or a space at the end | not found; to create it, `ERROR_FILE_BAD_NAME` | allowed |
-| Not valid UTF-8 | | `ERROR_FILE_BAD_NAME` |
-| `A.txt` and `a.txt` | the same file | two files |
+| | Cards | Memory | `/rom` |
+|---|---|---|---|
+| Control characters, `\ : * ? " < > \|` | `ERROR_FILE_BAD_NAME` | allowed | allowed |
+| A dot or a space at the end | not found; to create it, `ERROR_FILE_BAD_NAME` | allowed | allowed |
+| Not valid UTF-8 | | `ERROR_FILE_BAD_NAME` | not found |
+| `A.txt` and `a.txt` | the same file | two files | two files |
 
 `id` in [`FileInfo`](#fileinfo) tells whether two paths are the same file.
 

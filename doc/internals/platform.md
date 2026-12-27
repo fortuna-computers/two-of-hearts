@@ -43,6 +43,7 @@ It also gives the list of its drivers, `platform_drivers` ([Drivers](drivers.md)
 - [`random_bytes`](#random_bytes): random numbers.
 - [`console_write`](#console_write): writes where the log goes.
 - [`console_read`](#console_read): reads what was typed there.
+- [`platform_rom_read`](#platform_rom_read): reads the image of `/rom`.
 - [`platform_restart`](#platform_restart): starts again from zero.
 - [`platform_halt`](#platform_halt): stops for good, after a crash.
 - [`threads_list`](#threads_list): describes the threads.
@@ -455,6 +456,36 @@ isn't shown. Ctrl-C still stops the emulator. The terminal is as before when the
 also after a crash. In the background nothing is read. After a crash it also answers Ctrl-C.
 
 The Nano keeps only the last bytes that nobody has read, at most 128.
+
+## platform_rom_read
+
+### Synopsis
+
+```c fragment
+Error platform_rom_read(size_t offset, void *to, size_t size);
+```
+
+### Description
+
+Copies bytes of the [image of `/rom`](rom.md#the-image). From threads only, and many may call
+it at once.
+
+### Parameters
+
+- `offset`: where they start in the image.
+- `to`: receives them.
+- `size`: how many.
+
+### Return value
+
+- `OK`
+- `ERROR_GONE`: there is no image. On the Nano always, for now.
+- `ERROR_BAD_REQUEST`: some are past its end. Nothing is copied.
+- `ERROR_NO_ANSWER`: reading failed.
+
+### Notes
+
+The image never changes while the kernel runs.
 
 ## platform_restart
 

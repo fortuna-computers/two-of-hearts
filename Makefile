@@ -72,33 +72,49 @@ CHECKED  := $(BUILD)/test/pc/checks
 SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
               test/pc/crash.c test/pc/restart.c test/pc/picture.c \
               $(if $(SDL3),test/pc/window.c))
-SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/window.sh
+SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/window.sh \
+            test/pc/rom.sh
 TEST_OBJECTS := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL)) $(addprefix $(BUILD)/test/pc/,end.o program-file.o)
 
-# Changes only when the version does, so that main.c and kshell.c aren't compiled every time.
+# Changes only when the version does, so that main.c, rom.c and kshell.c aren't compiled every time.
 VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
 
 .PHONY: all run screenshot test test-threads run-thread-tests test-memory run-memory-tests \
         clean FORCE nano nano-tests nano-flash nano-log nano-kshell nano-test
 .SECONDARY:
 
-all: $(BUILD)/emulator
+all: $(BUILD)/emulator $(BUILD)/rom.img
 
 $(BUILD)/emulator: $(KERNEL)
 	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
 
-$(BUILD)/kernel/main.o $(BUILD)/kshell/kshell.o: $(BUILD)/version.h
+$(BUILD)/kernel/main.o $(BUILD)/kernel/rom.o $(BUILD)/kshell/kshell.o: $(BUILD)/version.h
 
 $(BUILD)/version.h $(NANO)/version.h: FORCE
 	@mkdir -p $(@D)
 	@echo '#define VERSION "$(VERSION)"' | cmp -s - $@ || echo '#define VERSION "$(VERSION)"' > $@
 
+# The files of /rom. Made every time, but the script writes it only if something changed.
+$(BUILD)/rom.img: FORCE
+	@mkdir -p $(@D)
+	@scripts/make-rom.py --version '$(VERSION)' rom $@
+
+# The tests' own, beside the programs of test/kernel, which find it there.
+$(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made FORCE
+	@mkdir -p $(@D)
+	@scripts/make-rom.py --version '$(VERSION)' $(BUILD)/test/rom $@
+
+$(BUILD)/test/rom.made: test/make-rom.sh
+	test/make-rom.sh $(BUILD)/test/rom
+	@touch $@
+
 # make run DIR=<path> uses another folder than ~/.two-of-hearts; WINDOW=1 opens the window;
-# CARD=<file> is the SD card; SOUND_FILE=<file> gets the sound; PROGRAM=<name> starts one of
-# test/programs; PORT_OFFSET=<n> is added to the low ports.
+# CARD=<file> is the SD card; ROM=<file> is another image of /rom;
+# SOUND_FILE=<file> gets the sound; PROGRAM=<name> starts one of test/programs; PORT_OFFSET=<n> is
+# added to the low ports.
 run: all $(PROGRAM:%=$(BUILD)/test/programs/%.prog)
 	@$(BUILD)/emulator $(if $(DIR),--dir '$(DIR)') $(if $(CARD),--card '$(CARD)') \
-	    $(if $(SOUND_FILE),--sound-file '$(SOUND_FILE)') $(if $(WINDOW),--window) \
+	    $(if $(ROM),--rom '$(ROM)') $(if $(SOUND_FILE),--sound-file '$(SOUND_FILE)') $(if $(WINDOW),--window) \
 	    $(if $(PORT_OFFSET),--port-offset '$(PORT_OFFSET)') \
 	    $(PROGRAM:%=--program '$(BUILD)/test/programs/%.prog')
 
@@ -117,10 +133,13 @@ $(BUILD)/%.o: %.c Makefile
 $(BUILD)/test/programs/%.prog: $(BUILD)/test/programs/%.o $(PROGRAM_START)
 	$(CC) $(PROGRAM_LDFLAGS) -o $@ $^
 
+# The files that they need, besides the programs.
+TEST_FILES := $(BUILD)/test/kernel/rom.img
+
 # What the tests find in their environment.
 TEST_ENVIRONMENT := BUILD=$(BUILD) PROGRAMS=$(BUILD)/test/programs SANITIZE=$(SANITIZE)
 
-test: all $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
+test: all $(TEST_FILES) $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
 	@$(TEST_ENVIRONMENT) test/run.sh $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(SCRIPTS) test/pc/crashes.sh \
 	    test/pc/calls.sh
 
@@ -129,7 +148,7 @@ test: all $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
 test-threads:
 	@$(MAKE) --no-print-directory BUILD=build/pc-threads SANITIZE=-fsanitize=thread run-thread-tests
 
-run-thread-tests: all $(PC_TESTS) $(SCRIPTED) $(PROGRAMS)
+run-thread-tests: all $(TEST_FILES) $(PC_TESTS) $(SCRIPTED) $(PROGRAMS)
 	@$(TEST_ENVIRONMENT) test/run.sh $(PC_TESTS) $(SCRIPTS)
 
 # The same with programs that check each access to memory: one that isn't to their own is a crash.
@@ -137,7 +156,7 @@ run-thread-tests: all $(PC_TESTS) $(SCRIPTED) $(PROGRAMS)
 test-memory:
 	@$(MAKE) --no-print-directory BUILD=build/pc-memory MEMORY_CHECKS=1 run-memory-tests
 
-run-memory-tests: all $(PC_TESTS) $(FILES) $(STUCK) $(CHECKED) $(SCRIPTED) $(PROGRAMS)
+run-memory-tests: all $(TEST_FILES) $(PC_TESTS) $(FILES) $(STUCK) $(CHECKED) $(SCRIPTED) $(PROGRAMS)
 	@$(TEST_ENVIRONMENT) test/run.sh $(PC_TESTS) $(FILES) $(STUCK) $(CHECKED) $(SCRIPTS) test/pc/calls.sh
 
 # ---- The board. Only these need ESP-IDF ----

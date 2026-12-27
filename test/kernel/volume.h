@@ -1,6 +1,7 @@
 /* The tests of volume.h that any Volume must pass, whoever implements it.
  * Reading: the test puts volume_content in the volume by its own means or with
  * volume_put_content, and then calls volume_test_reading, or only parts of it.
+ * A test whose files come from a folder of Linux defines VOLUME_FROM_LINUX before including this.
  * Writing: volume_test_opening, _writing, _names, _changes and _full, in any order, each once on
  * one volume. They leave a few files.
  * Files that are open: volume_test_open_files and, if several threads may call the volume,
@@ -45,7 +46,9 @@ static const VolumeContent volume_content[] = {
     { "Ação é ñ.txt", FILE_ORDINARY, .size = 30 },
     { "😀.txt", FILE_ORDINARY, .size = 31 },
     { NAME_255, FILE_ORDINARY, .size = 32 },
+#ifndef VOLUME_FROM_LINUX /* whose names have at most 255 bytes */
     { WIDE_255, FILE_ORDINARY, .size = 33 },
+#endif
     { "folder", .type = FILE_FOLDER },
     { "folder/nothing", .type = FILE_FOLDER },
     { "folder/inside.txt", FILE_ORDINARY, .size = 600 },
@@ -99,6 +102,7 @@ static inline void volume_test_file(Volume *v, const VolumeContent *c)
     static const size_t pieces[] = { 1, 7, 511, 512, 513, 5000 };
     uint8_t *data = malloc(c->size + 10);
     FileInfo by_path, by_file;
+    VolumeInfo volume;
     File *file;
     size_t got;
 
@@ -109,7 +113,9 @@ static inline void volume_test_file(Volume *v, const VolumeContent *c)
     }
     CHECK(volume_file_info(v, c->path, &by_path) == OK && file_info(file, &by_file) == OK);
     CHECK(by_file.type == FILE_ORDINARY && by_file.size == c->size &&
-          by_file.executable == c->executable && by_file.read_only == c->read_only);
+          by_file.executable == c->executable);
+    CHECK(volume_info(v, &volume) == OK);
+    CHECK(by_file.read_only == (c->read_only || volume.read_only));
     CHECK(by_file.id == by_path.id && by_file.id != 0 && by_file.changed == by_path.changed);
 
     CHECK(file_read(file, 0, data, c->size + 10, &got) == OK && got == c->size);

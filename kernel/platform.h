@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "error.h"
 #include "platform_types.h" /* Lock and IrqLock, from the platform's folder */
 
 #define FOREVER UINT32_MAX
@@ -105,6 +106,10 @@ void console_write(const char *text, size_t size);
 /* The bytes that have arrived on the console, at most size. Never waits: 0 if none. One thread
  * at a time. Works after a crash too. */
 size_t console_read(char *buf, size_t size);
+
+/* Copies bytes of the image of /rom. ERROR_GONE: there is none. ERROR_BAD_REQUEST: past its end.
+ * ERROR_NO_ANSWER: reading failed. From threads only, many at once. */
+Error platform_rom_read(size_t offset, void *to, size_t size);
 
 _Noreturn void platform_restart(void);
 

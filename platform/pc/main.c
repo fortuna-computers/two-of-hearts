@@ -13,11 +13,12 @@
 static void print_usage(FILE *file)
 {
     fprintf(file,
-            "Usage: emulator [--dir PATH] [--card FILE] [--sound-file FILE] [--window]\n"
-            "                [--program FILE] [--port-offset N]\n"
+            "Usage: emulator [--dir PATH] [--card FILE] [--rom FILE] [--sound-file FILE]\n"
+            "                [--window] [--program FILE] [--port-offset N]\n"
             "Runs Two of Hearts on this PC. Ctrl-C stops it, and Ctrl-\\ opens kshell.\n"
             "  --dir PATH         the emulator's folder (~/.two-of-hearts)\n"
             "  --card FILE        the SD card, an image file (none)\n"
+            "  --rom FILE         the image with the files of /rom (rom.img, beside this program)\n"
             "  --sound-file FILE  also writes the sound to this WAV file\n"
             "  --window           opens a window, with keyboard, mouse and sound\n"
             "  --program FILE     runs this program after the start\n"
@@ -28,6 +29,7 @@ static void print_usage(FILE *file)
 typedef struct {
     const char *folder; /* NULL for the default one */
     const char *card;   /* the image file, or NULL for an empty slot */
+    const char *rom;    /* the image of /rom, or NULL for the usual one */
     const char *sound_file; /* or NULL */
     const char *program;    /* its file, or NULL */
     unsigned port_offset;
@@ -53,6 +55,7 @@ static Options read_options(int argc, char **argv)
     static const struct option options[] = {
         { "dir", required_argument, NULL, 'd' },
         { "card", required_argument, NULL, 'c' },
+        { "rom", required_argument, NULL, 'r' },
         { "sound-file", required_argument, NULL, 's' },
         { "program", required_argument, NULL, 'p' },
         { "port-offset", required_argument, NULL, 'o' },
@@ -70,6 +73,9 @@ static Options read_options(int argc, char **argv)
             break;
         case 'c':
             chosen.card = optarg;
+            break;
+        case 'r':
+            chosen.rom = optarg;
             break;
         case 's':
             chosen.sound_file = optarg;
@@ -147,6 +153,7 @@ int main(int argc, char **argv)
     nvram_init();
     log_info("platform", "PC, %d MB, folder %s", MEMORY_MB, folder_path());
     disk_init(chosen.card);
+    rom_image_open(chosen.rom);
     network_init(chosen.port_offset);
     wifi_init();
     bt_init();

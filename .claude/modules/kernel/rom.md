@@ -1,6 +1,19 @@
 # rom
 
-The read-only files of `/rom`. Its interface is `Volume` (`fs.md`). Its place among the modules: DECISIONS "The file systems' small choices". The Code map is added by 7.3a.
+The read-only files of `/rom`. Its interface is `Volume` (`fs.md`). Its place among the modules: DECISIONS "The file systems' small choices". What it does: `doc/internals/rom.md`.
+
+## Code map
+
+| File | What it has |
+|---|---|
+| `kernel/rom.h`, `kernel/rom.c` | All of the module: the image's table, paths, the calls of `volume.h`, its values and `verify` |
+| `scripts/make-rom.py` | Packs a folder into an image; `--list` checks one |
+| `platform/pc/rom.c` | `platform_rom_read` and `--rom`, over a file |
+| `platform/nano/rom.c` | Only "there is none", until 7.3b |
+| `rom/` | The files of `/rom` |
+| `test/make-rom.sh` | Makes the files of the tests' image |
+| `test/kernel/rom.c` | The shared reading tests of `volume.h`, names, dates, read-only, threads, `verify` |
+| `test/pc/rom.sh` | The script's refusals, and the emulator with bad images |
 
 ## Decisions
 

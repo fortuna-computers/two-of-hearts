@@ -14,6 +14,7 @@ make run               # builds and starts it
 make run DIR=/tmp/two  # with another folder
 make run WINDOW=1      # with a window
 make run CARD=card.img # with an SD card
+make run ROM=other.img # with other files in /rom
 make run SOUND_FILE=sound.wav # writes the sound to a file
 make run PROGRAM=hello # starts a program
 make run PORT_OFFSET=9000 # moves the low network ports
@@ -24,6 +25,7 @@ The [log](kernel-log.md) goes to the terminal:
 ```
 0.000 platform: PC, 32 MB, folder /home/ana/.two-of-hearts
 0.000 kernel: Two of Hearts 62afaea
+0.000 rom: 1 file, 315 bytes, version 62afaea
 0.000 drivers: screen: added PC screen
 0.000 drivers: screen: started (0 ms)
 0.000 drivers: keyboard: added PC keyboard
@@ -67,6 +69,7 @@ The program is `build/pc/emulator`.
 
 - `--dir PATH`: the emulator's folder.
 - `--card FILE`: the image file that is the [SD card](#sd-card).
+- `--rom FILE`: the [image of `/rom`](rom.md). Without it, `rom.img` beside the program.
 - `--sound-file FILE`: also writes the [sound](#sound) to this WAV file.
 - `--program FILE`: starts this [program](#programs).
 - `--port-offset N`: what the [network](#network) adds to the ports 1 to 1023: 8000 if not
@@ -74,8 +77,8 @@ The program is `build/pc/emulator`.
 - `--window`: opens the [window](#window), and plays the sound on the PC's speakers.
 - `--help`: shows the options.
 
-A wrong option ends it with status 2; a folder, a card or a sound file it can't use, with
-status 1. So does a window that can't open.
+A wrong option ends it with status 2; a folder, a card, an image of `/rom` or a sound file it
+can't use, with status 1. So does a window that can't open.
 
 ## The folder
 
@@ -434,8 +437,8 @@ They run all at once, each with an empty home folder, so they never touch
 `~/.two-of-hearts`. The window's tests use an SDL display that nobody sees, and speakers that
 nobody hears. Those of the card's files make images with `mkfs.fat`, `mkfs.exfat`, `mkfs.ext4`
 and `sfdisk`, and check them with `fsck` (Debian's `dosfstools`, `exfatprogs`, `e2fsprogs` and
-`fdisk`). A test passes if it prints `RESULT: ok` and ends with status 0 within
-30 seconds.
+`fdisk`). `test/make-rom.sh` makes the files of the [image](rom.md) that `rom`'s test reads. A test
+passes if it prints `RESULT: ok` and ends with status 0 within 30 seconds.
 
 ### Memory checks
 
