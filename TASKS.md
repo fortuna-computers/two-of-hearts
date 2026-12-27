@@ -74,7 +74,7 @@ One row per module, in the order to design and build them (not the order of the 
 |---|:-:|---|---|
 | 7.19 fs: at the mount of a card with the "not finished" mark, take away the names in `.removed` without freeing their space, so that a rename cut by a power loss can't destroy a file. `modules/kernel/fs.md` "After a power cut, `.removed` loses only its names". Plan: `.claude/plans/fs-removed-names.md`. | ✅ | S | Opus |
 | 7.20 `mem_free_size()` in `platform.h`, on the PC and the Nano, used by `ramdisk` in place of `mem_info`; measure the writes again. `modules/kernel/ramdisk.md` "`platform.h` gets `mem_free_size()`". Plan: `.claude/plans/mem-free-size.md`. | ✅ | S | Sonnet |
-| 7.4 `resolver`: finds which module owns a path. Everything that opens by path needs it. | | | Opus |
+| 7.4 `resolver`: finds which module owns a path. Everything that opens by path needs it. Designed; plan it after the design of `view` (7.5), which defines the struct that modules register. | | | Opus |
 | 7.5 `view`: streams, blocks and databases, in files of any volume or in memory; JSON and TOML. Before `process`, whose folders and entries are databases. | | | Opus |
 | 7.8 `process`: `/proc`, programs, threads, memory, `signals`; what each program has open, locks and waiting. Large: may be designed in parts. After 6.2b, 7.4 and 7.5. | | | Opus |
 | 7.6 `ipc`: the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`. After 7.8. | | | Opus |
