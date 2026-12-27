@@ -88,7 +88,7 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.14 `audio`: `/dev/audio`, mixer, synthesizer, beep. | 7.8, 7.10 | | | | Opus |
 | 7.15 `net`: `/net`, connections, names, Wi-Fi. | 7.8, 7.10 | | | | Opus |
 | 7.16 `bluetooth`: `/dev/bluetooth`, searching and pairing. | 7.10, 7.12 | ✅ | | | Opus |
-| 7.18 The module `introspection`: kernel calls with which one program in the GUI, and the PC link (3.8), for debugging and testing, read and change the values of every driver and module and run their actions. DECISIONS "The module `introspection`: kernel calls for debugging, not `/kernel`". | | ✅ | | | Opus |
+| 7.18 The module `introspection`: kernel calls with which one program in the GUI, and the PC link (3.8), for debugging and testing, read and change the values of every driver and module and run their actions. DECISIONS "The module `introspection`: kernel calls for debugging, not `/kernel`". Plan: `.claude/plans/introspection.md`. | | ✅ | ✅ | M | Opus |
 | 7.21 `i2c`: `/dev/i2c`, the I2C bus for programs. | 5.4, 7.8 | ✅ | | | Opus |
 | 7.22 `serial`: `/dev/serial`, the serial port for programs. | 3.3, 5.3, 7.8 | ✅ | | | Opus |
 

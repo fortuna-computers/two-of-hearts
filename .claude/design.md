@@ -567,6 +567,7 @@ Kernel calls with which one program in the GUI, and the PC over its link, look i
 - **Changes aren't announced**: the program asks again when it wants, for example once a second.
 - **A list can change between two reads**: each item is whole, but one may be missed or appear twice.
 - **Version**: the program says which version of the structs it was compiled with, and the kernel refuses another one with a clear error.
+- **Requests and answers are flat structs**, the same bytes for a program and over the cable; the small choices too: `modules/kernel/introspection.md`.
 - **Its own header**, included on purpose. The header and the documentation say that it is for introspection and debugging, not for regular use; nothing enforces it.
 - **Only the tables of the parts**: processes are in `/proc` and the log in `/dev/log`.
 
@@ -786,6 +787,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 | --- | --- |
 | [Drivers](modules/kernel/drivers.md) | What all drivers share: the list, their devices, restarts. The interface of each device type. |
 | [fs](modules/kernel/fs.md) | Files on the card and mounting; `Volume`, the interface of all file systems. |
+| [introspection](modules/kernel/introspection.md) | Kernel calls for debugging: the values and actions of every part, for one program and the PC link. |
 | [Kshell](modules/kernel/kshell.md) | The small shell beside the kernel: the terminal, typing, the `less` mode, the commands. |
 | [Parts](modules/kernel/parts.md) | Every driver and module in one list, with its status, counts of errors, values and actions. |
 | [Platform](modules/kernel/platform.md) | The platform interface and its versions for the PC and the Nano; the kernel's start, log and crash. |
