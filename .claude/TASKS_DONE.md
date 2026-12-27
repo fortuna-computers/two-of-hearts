@@ -30,6 +30,7 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 ### 3. PC link and test tools
 
 - [x] 3.1 Design of the PC link's protocol: packets, lost ones, several requests at once, pace, kshell on the same cable, and what happens when either side goes away (finished 2026-12-27; `.claude/design.md` "PC link", DECISIONS marked (3.1)).
+- [x] 3.8 The PC link's design again, from its goal on: tests over the link do all a user can and look into the whole system; the kernel module `pc-link`; one test build (finished 2026-12-27; `.claude/design.md` "PC link", DECISIONS marked (3.8)).
 
 ### 4. Kshell and kshell terminal
 

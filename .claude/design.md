@@ -640,7 +640,7 @@ Open:
 
 ### PC link
 
-With it, tests on a PC do everything a user can, with keyboard and mouse, and look into all of the system: the kernel, the WM, the applications (DECISIONS "Tests over the PC link do everything a user can do"). It goes over the Type-C cable or, in the emulator, a socket. Designed again on 2026-12-27 (3.8); not finished until Andre says so.
+With it, tests on a PC do everything a user can, with keyboard and mouse, and look into all of the system: the kernel, the WM, the applications (DECISIONS "Tests over the PC link do everything a user can do"). It goes over the Type-C cable or, in the emulator, a socket. Design finished 2026-12-27 (Andre; 3.8).
 
 - **What it carries**: the calls a program can make, those for resources and those of the module `introspection` (DECISIONS "The PC can make the calls a program can make").
 - **Its place**: almost all tests use it, and Claude looks into the running system with it; kshell is mostly a tool for the user (DECISIONS "The PC link is for tests, kshell for the user").
