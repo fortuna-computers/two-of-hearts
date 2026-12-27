@@ -13,7 +13,7 @@ typedef enum { FILE_ORDINARY, FILE_FOLDER, FILE_LINK } FileType;
 typedef struct {
     FileType type;
     uint64_t size;            /* bytes; 0 for a folder */
-    int64_t changed;          /* seconds since 1970, UTC */
+    int64_t changed;          /* microseconds since 1970, UTC */
     bool executable, read_only;
     uint64_t id;              /* equal: the same file. May change on a rename. 0 from folder_next */
 } FileInfo;
@@ -48,7 +48,8 @@ Error volume_info(Volume *, VolumeInfo *);
 typedef struct { char name[8], format[8]; uint64_t size, free; bool read_only; } VolumeInfo;
 typedef struct {              /* only what has its set_ field true is changed */
     bool set_changed, set_executable, set_read_only;
-    int64_t changed; bool executable, read_only;
+    int64_t changed;          /* as in FileInfo */
+    bool executable, read_only;
 } FileChanges;
 ```
 

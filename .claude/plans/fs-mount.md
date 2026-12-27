@@ -19,7 +19,7 @@ Volume *fs_next(Volume *previous);    /* the mounted ones; NULL gives the first 
 Error   fs_unmount(Volume *);         /* ERROR_FILE_OPEN if a file is open */
 Error   fs_mount(Volume *);           /* after fs_unmount, without taking the card out */
 
-/* Seconds since 1970, UTC. minutes_east: the time zone. Until it is called, changed files get
+/* Microseconds since 1970, UTC. minutes_east: the time zone. Until it is called, changed files get
  * 2026-01-01. */
 void fs_set_clock(int64_t (*now)(void), int minutes_east);
 ```

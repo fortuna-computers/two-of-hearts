@@ -11,6 +11,7 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - Writing at the end is a call of its own. Why: two programs writing to one log don't overwrite each other.
   - Links aren't followed: a path with one gives `ERROR_FILE_IS_LINK`, and the resolver then looks for it. Why: ordinary paths cost nothing extra.
   - Writing past the end fills the gap with zeros, as in POSIX.
+  - Dates are in microseconds since 1970, UTC. Why: `make` must see a change made in the same second (DECISIONS "Exact dates for the last 512 files changed"). Rejected: seconds, approved first by mistake; nanoseconds, which our clock doesn't measure.
   - `FileInfo` has an `id`, equal for two paths of the same file. Why: on FAT, `A.txt`, `a.txt` and a short name (`ATXT~1`) can be one file, and opening it twice would destroy data; POSIX's `stat` needs it too.
 - **2026-12-26, A `Volume` is never freed (7.1).** (Andre.) It belongs to the name `/sd`, not to the card: without a card its calls give `ERROR_GONE`, and the next card uses the same one. `/sd2` is made only when two cards are in at once. What belongs to one card is freed when it is unmounted. A `File` belongs to its card: after that goes it only gives `ERROR_GONE`, even if the card comes back, until it is closed. Why: a card can go away in the middle of any call, and nobody has to count who holds the pointer. Rejected: one for each card put in, freed by its last user.
 - **2026-12-26, Small choices of fs (7.1).** (Andre, Claude's picks.)
