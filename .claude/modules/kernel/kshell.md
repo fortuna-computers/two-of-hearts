@@ -79,3 +79,6 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - In the less mode the script's line is read to its end and dropped. Why: its Enter would run what a person had half typed.
   - The question about something stuck first empties the line. Why: with a script's command, a person's line may be there.
   - After an answer kshell forgets that output. Why: a screen that starts again would show it.
+- **2026-12-27, The PC tool's kshell commands, as built (3.6b2).**
+  - Whether the script opened kshell is known from its title, which comes only when it opens. Why: the plan took "no answer in 0.5 s" for that, and would have closed the kshell of a person on a slow computer or in the less mode.
+  - After a command without an answer, the next one first looks whether kshell answers. Why: kshell may be asking about something stuck, where a `c` in the command crashes the kernel.
