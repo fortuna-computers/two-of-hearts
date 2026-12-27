@@ -67,4 +67,4 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - What was typed before the question about something stuck is dropped. Why: it would be taken as the answer, and `c` crashes the kernel.
   - The cable is opened before the rest, in the thread that reads it. Why: the question about a stuck opening needs it.
   - Ctrl-D is as the command `exit`. Why: after a crash both must be refused in the same way.
-- **2026-12-26, `KSHELL_OPENS_FROM_CABLE` makes closed kshell look for Ctrl-\ (4.2i).** Set in `kernel.cmake`, only for the board. Why: on the PC the terminal makes a signal of it. Provisional until 3.3.
+- **2026-12-26, `KSHELL_OPENS_FROM_CABLE` makes closed kshell look for Ctrl-\ (4.2i).** Set in `kernel.cmake`, only for the board. Why: on the PC the terminal makes a signal of it. The key is settled (DECISIONS "Kshell stays plain text on the cable"); how it is read is provisional until 3.3.
