@@ -11,6 +11,7 @@
 
 #define PACKET_DATA_MAX 4224 /* a piece of 4 KB, and 128 bytes for the request */
 #define PACKET_SIZE_MAX 4260 /* on the cable */
+#define PACKET_QUIET_US 100000 /* when nothing more comes for so long, half a packet is given up */
 
 typedef struct {
     uint8_t type; /* 1 to 7 */
@@ -44,7 +45,7 @@ void packet_reader_init(PacketReader *r, const PacketReaderUser *user, void *con
 /* The bytes that arrived. */
 void packet_reader_add(PacketReader *r, const void *bytes, size_t size, uint64_t now_us);
 
-/* Nothing more had arrived by now: after 100 ms, half a packet is given up. */
+/* Nothing more had arrived by now: after PACKET_QUIET_US, half a packet is given up. */
 void packet_reader_quiet(PacketReader *r, uint64_t now_us);
 
 #endif

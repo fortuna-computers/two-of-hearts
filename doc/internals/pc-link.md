@@ -5,13 +5,17 @@ mostly to run tests, and to look into the running system. The same cable carries
 [kshell](../user/kshell.md) as plain text, so what the link sends goes in packets between the
 text.
 
-Only the packets exist yet (`kernel/pc-link/packet.h`), and nothing sends them. This page has
-what is needed to write another program that understands them.
+Only the code that both sides use exists yet, and nothing calls it: the packets
+(`kernel/pc-link/packet.h`), and the connection (`connection.h` beside it), which sends
+messages in them again until they arrive. This page has what is needed to write another
+program that understands them.
 
 - [A packet](#a-packet)
 - [Examples](#examples-byte-by-byte)
 - [Finding packets among text](#finding-packets-among-text)
+- [The connection](#the-connection): types of packets, opening, messages, silence, pause
 - [packet.h](#packeth)
+- [connection.h](#connectionh)
 
 ## A packet
 
@@ -121,6 +125,135 @@ One lost byte costs at most one packet. If it is the zero that ends a packet, an
 packet comes right behind, the first one is good, and the second is taken for text: its first
 zero was used as the end of the first.
 
+## The connection
+
+The two sides are the PC and the board (or the emulator). The PC opens the connection, and then
+both send messages, which arrive once and in order, even if the line damages or loses some.
+The board sends nothing before the PC has spoken.
+
+### Types of packets
+
+`number` is 0 where the table doesn't mention it. `confirmed` is how many messages of this
+connection the sender of the packet has taken, and 0 in REFUSED.
+
+| Type | Name | From | Contents |
+|---|---|---|---|
+| 1 | HELLO | PC | data: the version of the protocol, 32 bits, now 1 |
+| 2 | WELCOME | board | data: the same version. Answers each HELLO |
+| 3 | REFUSED | board | data: the board's version, when the PC's is another |
+| 4 | MESSAGE | both | `number`: 0 for the first of the connection, then 1, 2...; data: the message |
+| 5 | CONFIRM | both | nothing but `confirmed`. Also the sign of life |
+| 6 | STATUS | both | `number`: the message expected next; data: 32 bits, the number of the CHECK that it answers, or 0 when a message was missed |
+| 7 | CONTROL | both | `number` says which: 1 CHECK, with its own number from 1 on as data, 32 bits; 2 PAUSE; 3 GOODBYE |
+
+The header, HELLO and REFUSED stay as they are in all versions, so that any two versions can
+tell that they differ.
+
+These are ignored, as if they hadn't arrived: a packet of an unknown type, one with a wrong
+size of data, and one of another connection, except a HELLO.
+
+### Opening
+
+The PC chooses a random number for the connection, not 0, and every packet has it. It sends a
+HELLO each 200 ms, until an answer comes or 5 s have passed. Meanwhile it ignores all but
+WELCOME and REFUSED.
+
+```
+PC                              board
+ | HELLO ---------> (lost)        |
+ |                                |
+ | HELLO, 200 ms later ---------> | open
+ | <--------------------- WELCOME |
+ | open                           |
+ | MESSAGE 0 -------------------> |
+ | <----------- CONFIRM (1 taken) |
+```
+
+What the board does with a HELLO:
+
+- Of its version, with another number than the open connection's, or when none is open: a new
+  connection. The old one is forgotten, with the messages that nobody had taken.
+- With the number of the open connection: only WELCOME again, since the first was lost.
+- Of another version: it closes what was open and answers REFUSED.
+
+### Messages
+
+At most 8 messages may be on the way in each direction, not yet confirmed. A message is
+confirmed when the receiver takes it, not when it arrives, so a slow receiver slows the sender
+down. Any packet confirms, with its field `confirmed`. A CONFIRM is only sent when there is
+nothing else to send.
+
+A receiver takes only the message that it expects:
+
+- An earlier one is a repetition, and is ignored.
+- A later one means that something was lost. It is ignored too, and the receiver sends a STATUS
+  with 0, once, until the expected one arrives. The sender goes back to that message, and sends
+  it and all after it again.
+
+```
+PC                              board
+ | MESSAGE 4 ------> (lost)       |
+ | MESSAGE 5 -------------------> | expected 4
+ | <------------ STATUS (4, to 0) |
+ | MESSAGE 4 -------------------> |
+ | MESSAGE 5 -------------------> |
+ | <----------- CONFIRM (6 taken) |
+```
+
+If the last message is lost, nothing comes after it to show that. So after 200 ms without news
+of messages that it sent, the sender asks with a CHECK, and again each 200 ms. News is a
+`confirmed` that grew, a STATUS, or a message sent. The receiver answers with a STATUS that has
+the number of the CHECK:
+
+```
+PC                              board
+ | MESSAGE 7 ------> (lost)       |
+ |                                |
+ | CHECK 1, 200 ms later -------> |
+ | <------------ STATUS (7, to 1) |
+ | MESSAGE 7 -------------------> |
+```
+
+Bytes never overtake each other on the line, so the answer is exact for all that was sent
+before the CHECK. The sender goes back only if a message sent before it is missing. If all
+arrived, the receiver is just slow, and nothing is sent again. An answer to an older CHECK is
+ignored, and so is one that comes after the sender has already gone back.
+
+### Silence and the end
+
+- A side that has sent nothing for 1 s sends a CONFIRM, as a sign of life.
+- A side that gets no packet of the connection for 5 s closes it, and sends nothing more.
+- GOODBYE closes it at once, on both sides.
+
+Messages that had arrived before the end can still be taken.
+
+### Pause
+
+PAUSE says that its sender will neither read nor write for a while, however long. The board
+sends it before kshell opens on the cable. The other side then sends nothing and doesn't count
+the silence. Any other packet ends the pause, and all the times count from then.
+
+```
+PC                              board
+ | <----------------------- PAUSE |
+ | MESSAGE 9 (on the way) --> (lost)
+ |                                |  kshell is open
+ | <--------------------- CONFIRM |  it closed
+ | CHECK 1, 200 ms later -------> |
+ | <------------ STATUS (9, to 1) |
+ | MESSAGE 9 -------------------> |
+```
+
+The one packet that a paused side sends is a GOODBYE. Both sides can pause at the same time:
+each pause ends by itself, and the side that ends its own says so with one CONFIRM even if the
+other is still paused. If that CONFIRM is lost, and the other side's was too, both wait for
+ever.
+
+### The order of what is sent
+
+When several packets are due: GOODBYE; HELLO, WELCOME or REFUSED; PAUSE; STATUS; messages;
+CHECK; CONFIRM.
+
 ## packet.h
 
 `kernel/pc-link/packet.h` builds packets and finds those that arrive. It only calculates: it
@@ -195,5 +328,153 @@ void packet_reader_quiet(PacketReader *r, uint64_t now_us);
 ```
 
 Tells the reader that nothing more had arrived by `now_us`. Only here is a piece given up for
-silence, 100 ms after the last bytes. Until it is called, text that follows a lone zero is not
+silence, 100 ms (`PACKET_QUIET_US`) after the last bytes. Until it is called, text that follows a lone zero is not
 handed over.
+
+## connection.h
+
+`kernel/pc-link/connection.h` is one side of a [connection](#the-connection). Like `packet.h`,
+it only calculates, and a program on the PC can be built with it. It has no lock: its caller
+makes sure that two threads never use the same `Connection` at once.
+
+- [`connection_init`](#connection_init): prepares a side
+- [`connection_open`](#connection_open), [`connection_close`](#connection_close): begin and end
+- [`connection_received`](#connection_received): gives it the bytes that arrived
+- [`connection_next`](#connection_next): the next packet to write
+- [`connection_wait_ms`](#connection_wait_ms): how long the caller may wait
+- [`connection_send`](#connection_send): sends a message
+- [`connection_message`, `connection_taken`](#connection_message-connection_taken): the messages
+  that arrived
+- [`connection_pause`, `connection_resume`](#connection_pause-connection_resume): the pause
+
+The caller allocates the `Connection`, about 77 KB, and may read these fields of it:
+
+| Field | |
+|---|---|
+| `state` | `CONNECTION_CLOSED`, `CONNECTION_OPENING` (only the PC, until the board answers), `CONNECTION_OPEN` or `CONNECTION_PAUSED`, by either side |
+| `end` | Why it is closed: `CONNECTION_NEVER_OPENED`, `CONNECTION_SAID_GOODBYE` (either side), `CONNECTION_SILENT` or `CONNECTION_OTHER_VERSION` |
+| `other_version` | The other side's version, in the last case |
+| `id` | The number of the last connection. When it changes on the board, a new PC program took the place of the old |
+| `resent` | How many messages were sent again, since `connection_init` |
+| `missed` | How many times a message of the other side was found missing, since then too |
+
+The caller's loop, where `line_read` and `line_write` stand for a cable or a socket:
+
+```c fragment
+for (;;) {
+    size = line_read(bytes, sizeof bytes,
+                     connection_wait_ms(c, time_now_us()));
+    /* Also with 0 bytes. */
+    connection_received(c, bytes, size, time_now_us());
+
+    while (connection_message(c, &message, &message_size)) {
+        use(message, message_size);
+        connection_taken(c);
+    }
+    while ((size = connection_next(c, &packet, time_now_us())) > 0)
+        line_write(packet, size);
+}
+```
+
+If another thread calls `connection_send` or another function that gives something to send, it
+must also wake this loop.
+
+### connection_init
+
+```c fragment
+void connection_init(Connection *c, ConnectionSide side,
+                     void (*text)(void *context,
+                                  const char *text, size_t size),
+                     void *context);
+```
+
+Prepares a side, `CONNECTION_PC` or `CONNECTION_BOARD`, closed. `text` gets what arrives
+outside the packets, during `connection_received`, whatever the state, with `context`.
+
+### connection_open
+
+```c fragment
+void connection_open(Connection *c, uint32_t id, uint64_t now_us);
+```
+
+Only for the PC's side. Begins a connection and forgets an earlier one, without a goodbye. `id`
+is a random number, not 0. The state is `CONNECTION_OPENING` until the board answers. The
+board's side opens by itself.
+
+In all functions `now_us` is the present time in microseconds, from any clock that never goes
+back.
+
+### connection_close
+
+```c fragment
+void connection_close(Connection *c);
+```
+
+Closes it. The next packet of `connection_next` is the goodbye. Messages that weren't confirmed
+may be lost. Does nothing if it is closed.
+
+### connection_received
+
+```c fragment
+void connection_received(Connection *c, const void *bytes,
+                         size_t size, uint64_t now_us);
+```
+
+Gives it the bytes that arrived, as many or as few as there are. With `size` 0 it says that
+nothing had arrived by now, and only then is the silence judged. So a caller that comes late
+to read what had arrived doesn't lose the connection, and one with nothing to give must call it
+too.
+
+### connection_next
+
+```c fragment
+size_t connection_next(Connection *c, const void **bytes,
+                       uint64_t now_us);
+```
+
+Gives the next packet to write, whole, and its size, or 0 when there is nothing to send now.
+The packet is valid until the next call. It counts as sent.
+
+### connection_wait_ms
+
+```c fragment
+uint32_t connection_wait_ms(const Connection *c, uint64_t now_us);
+```
+
+The most time that the caller may wait before it calls `connection_received` and
+`connection_next` again, if nothing arrives and nothing is sent. Never more than 1,000 ms.
+
+### connection_send
+
+```c fragment
+bool connection_send(Connection *c, const void *data,
+                     size_t size);
+```
+
+Copies a message, of 0 to `PACKET_DATA_MAX` bytes (4,224), to be sent. Works during a pause
+too. Returns false if the connection isn't open, if 8 messages (`CONNECTION_MESSAGES`) are
+waiting to be confirmed, or if it is too large.
+
+### connection_message, connection_taken
+
+```c fragment
+bool connection_message(const Connection *c, const void **data,
+                        size_t *size);
+void connection_taken(Connection *c);
+```
+
+`connection_message` gives the oldest message that arrived, or returns false. It stays the same
+until `connection_taken`, which confirms it, or until another connection opens. A caller that
+releases its lock between the two compares `id` before it calls `connection_taken`.
+
+### connection_pause, connection_resume
+
+```c fragment
+void connection_pause(Connection *c);
+void connection_resume(Connection *c, uint64_t now_us);
+```
+
+After `connection_pause` the pause is the next packet, and then `connection_next` gives nothing
+but a goodbye until `connection_resume`. This holds also when no connection is open: a PC
+program that comes during the pause is answered after it. `connection_open` ends the pause of
+the PC's side.

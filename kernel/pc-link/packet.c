@@ -7,7 +7,6 @@
 #define HEADER_SIZE 13
 #define CRC_SIZE 4
 #define GROUP_MAX 255 /* COBS: the count and 254 bytes without a zero */
-#define QUIET_US 100000
 
 static void put_u32(uint8_t *to, uint32_t n)
 {
@@ -216,6 +215,6 @@ void packet_reader_add(PacketReader *r, const void *bytes, size_t size, uint64_t
 
 void packet_reader_quiet(PacketReader *r, uint64_t now_us)
 {
-    if (r->in_piece && now_us >= r->last_us + QUIET_US)
+    if (r->in_piece && now_us >= r->last_us + PACKET_QUIET_US)
         give_up_piece(r);
 }

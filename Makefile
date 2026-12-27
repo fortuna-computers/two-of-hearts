@@ -69,7 +69,7 @@ PC_TESTS := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
               test/pc/kshell.c test/pc/kshell-screen.c test/pc/kshell-parts.c \
               test/pc/kshell-system.c)
 # Not under ThreadSanitizer: they have one thread, and there would take the time of the others.
-FILES    := $(BUILD)/test/pc/files $(BUILD)/test/pc/fs-cuts
+FILES    := $(BUILD)/test/pc/files $(BUILD)/test/pc/fs-cuts $(BUILD)/test/pc/pc-link-noise
 # Not under ThreadSanitizer, which delays signals: a stuck program would never end.
 STUCK    := $(BUILD)/test/pc/stuck
 # Kernel crashes too: not under ThreadSanitizer, and the same with MEMORY_CHECKS.

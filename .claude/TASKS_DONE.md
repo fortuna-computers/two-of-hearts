@@ -35,6 +35,7 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 - [x] 3.8 The PC link's design again, from its goal on: tests over the link do all a user can and look into the whole system; the kernel module `pc-link`; one test build (finished 2026-12-27; `.claude/design.md` "PC link", DECISIONS marked (3.8)).
 - [x] 3.2a The PC link's packets: building them, and separating those that arrive from the text and the damage around them (`kernel/pc-link/packet.c`), with the CRC-32 now in `kernel/crc32.c`; tested in `test/kernel/pc-link-packet.c`, also on the Nano; described in `doc/internals/pc-link.md`; done 2026-12-27.
 - [x] 3.5a1 The emulator's cable: the socket `link` in its folder (`platform/pc/link.c`), with a copy of the log, kshell's text and keys, and `link_read` and `link_write` of `kernel/platform.h` for the packets (on the Nano they are the console's calls until 3.5b); kshell opens there after a crash without a terminal; tests in `test/pc/link.c` and `kshell-crash.c`; `doc/internals/emulator.md` "The link", `platform.md`; done 2026-12-27.
+- [x] 3.2b The PC link's connection: hello, confirming, sending again, silence, pause and goodbye (`kernel/pc-link/connection.c`); tested in `test/kernel/pc-link-connection.c`, also on the Nano, and with random damage in `test/pc/pc-link-noise.c`; described in `doc/internals/pc-link.md`; done 2026-12-27.
 
 ### 4. Kshell and kshell terminal
 

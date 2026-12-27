@@ -43,7 +43,7 @@ at the end of the page.
 - [Parts](parts.md): every driver and module in one list, with its status, errors, values and actions
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command
-- [PC link](pc-link.md): how a program on a PC talks to the kernel; only its packets yet
+- [PC link](pc-link.md): how a program on a PC talks to the kernel; only its packets and connection yet
 
 ## Headers
 
@@ -87,3 +87,4 @@ What the drivers and modules are built on, and the programs.
 - [volume.h](volume.md): files and folders: the interface of all file systems, and the FAT code
 - [program.h](kernel-programs.md): starting, stopping and pausing programs, and how they ended
 - [packet.h](pc-link.md#packeth): the packets of the PC link: building and finding them
+- [connection.h](pc-link.md#connectionh): the PC link's connection: messages that arrive once and in order

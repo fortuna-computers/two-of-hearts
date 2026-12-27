@@ -9,8 +9,12 @@ Each task adds its files.
 | File | What it has |
 |---|---|
 | `kernel/pc-link/packet.[ch]` | Packets: building them, and the reader that separates them from text (3.2a) |
+| `kernel/pc-link/connection.[ch]` | The connection: opening, confirming, sending again, silence, pause (3.2b) |
 | `kernel/crc32.[ch]` | The CRC-32, for the packets and `rom.c` |
 | `test/kernel/pc-link-packet.c` | Tests of the packets, on the PC and the Nano |
+| `test/kernel/pc-link-connection.c` | Tests of the connection, on both |
+| `test/kernel/pc-link-line.h` | Two sides, the line between them and an invented clock, for the tests |
+| `test/pc/pc-link-noise.c` | Random runs over a line that damages data, only on the PC |
 
 ## Decisions
 
