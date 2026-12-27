@@ -82,6 +82,11 @@ Each task adds its files.
   - `Nano.start` resets the board. Why: like `Emulator.start`, it gives the whole log.
   - The port is in `port.py`, not in `computer.py` as planned. Why: only it needs `pyserial`, so the emulator works without it.
 - **2026-12-27, The times of the connection stay: 200 ms, 1 s, 5 s (3.2b, 3.5b).** (Claude.) Measured on the cable at 3 Mbit/s, below.
+- **2026-12-27, Small choices of the test build (3.7a1).** (Claude.)
+  - One `pc-link.py` runs all the `test:NAME` of `run.sh`, as many at once as there are cores. The plan had one process for each. Why: 39 Pythons, and as many emulators waiting for them, filled the Raspberry Pi's memory in `make test-threads`; it swapped, and tests failed for their time limits.
+  - After a test that calls `parts_crashed`, `introspect` refuses every action, `end` too. The emulator then ends by itself, with `exit`, when the PC leaves. Why: ThreadSanitizer must still say what it found.
+  - `kernel_main` of each test is renamed after its file's path. Why: the Makefile and `make-table.py` need nothing from each other.
+  - `start` is refused after a test; a test after `start` is not.
 
 ## Measured on the cable (3.5b, 2026-12-27)
 
