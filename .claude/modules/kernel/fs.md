@@ -65,7 +65,7 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - Renaming a path to itself does nothing. Why: with a short name, FatFs would throw the long one away.
   - The FAT code doesn't check whether a file is open. Why: fs has to know it anyway, to share it (7.1d).
 - **2026-12-26, How the module works (7.1c).** (Claude, while developing.) Threads and locks: `doc/internals/fs.md`.
-  - `volume.h` also has `volume_minutes_east`, beside `volume_now`. Why: whoever implements a volume needs the time zone for its dates.
+  - `volume.h` also has `volume_minutes_east`, beside `volume_now`. (Approved by Andre, 2026-12-27.) Why: whoever implements a volume needs the time zone for its dates.
   - Events wait in a queue that any thread may empty, and nobody waits for them. Why: a module may call fs from inside an event, and the others must still hear all in order.
   - In a swap, the old card's `unmounted_event` is told before the new one is mounted. Why: both have the same `Volume`.
   - `fs_mount` on what is mounted is `OK`: the caller has what it wanted.
