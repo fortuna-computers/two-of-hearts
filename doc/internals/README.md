@@ -44,6 +44,7 @@ at the end of the page.
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command
 - [PC link](pc-link.md): how a program on a PC talks to the kernel; only in the emulator yet
+- [PC scripts](pc-tool.md): the Python package with which scripts and tests use the PC link
 
 ## Headers
 

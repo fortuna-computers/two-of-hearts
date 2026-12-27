@@ -1,0 +1,441 @@
+"""A connection to a computer over a line: its text, and requests to its kernel."""
+import collections
+import ctypes
+import os
+import secrets
+import select
+import threading
+import time
+import traceback
+
+from .library import NUMBERS, TextFunction, library
+from .structs import AnswerStart, Connection, IntrospectionText, RequestStart
+
+REQUEST_S = 30  # the time limit of a request, unless the caller gives another
+CRASH_QUIET_S = 0.5  # after so long without text, a crash report is complete
+LOG_FILE_MS = 50  # how often a log in a file is looked at
+
+CRASH_MARK = "kernel: CRASH: "
+START_MARK = "kernel: Two of Hearts "
+
+CLOSED = NUMBERS["CONNECTION_CLOSED"]
+OPENING = NUMBERS["CONNECTION_OPENING"]
+PAUSED = NUMBERS["CONNECTION_PAUSED"]
+
+
+class LinkError(Exception):
+    """All the errors of this package."""
+
+
+class Refused(LinkError):
+    """The kernel answered with an error. name: such as "ERROR_NOT_FOUND"; text: the same in words;
+    said: the reason that the kernel gave, which may be empty."""
+
+    def __init__(self, name, text, said):
+        super().__init__(said or text)
+        self.name, self.text, self.said = name, text, said
+
+
+class Crashed(LinkError):
+    """The kernel crashed. report: all that it wrote about it."""
+
+    def __init__(self, report):
+        super().__init__(report)
+        self.report = report
+
+
+class LinkEnded(LinkError):
+    """Nobody answers there any more, or nobody ever did."""
+
+
+class OtherVersion(LinkError):
+    """The computer was built from another version of the kernel's headers than this library."""
+
+
+class InUse(LinkError):
+    """Another program is using that computer."""
+
+
+class TimeLimit(LinkError):
+    """What was waited for didn't come in time."""
+
+
+class _Waiting:
+    """A request without an answer yet."""
+
+    def __init__(self):
+        self.error = None  # a number of error.h, when the answer has come
+        self.data = b""
+
+
+def _now_us():
+    return time.monotonic_ns() // 1000
+
+
+class Link:
+    """line: anything with fileno(), read(size), which gives b"" when the other side has closed it,
+    write(bytes), which writes them all, and close(). It is the Link's from now on.
+
+    log_file: the number of an open file to which all the computer's text goes too. Then the text is
+    taken from there, since the line only has what was written after the connection.
+
+    A thread of its own does all the work with the line, so that the connection stays alive whatever
+    the script is doing. All the methods can be used from several threads."""
+
+    def __init__(self, line, log_file=None):
+        self._line = line
+        self._log_file = log_file
+        self._log_position = 0
+        self._wake = os.eventfd(0, os.EFD_CLOEXEC | os.EFD_NONBLOCK)
+
+        self._changed = threading.Condition()  # covers what follows, down to the thread's own
+        self._lines = []
+        self._last_line = b""  # not complete yet
+        self._open_wanted = False
+        self._closing = False
+        self._state = CLOSED
+        self._end = None  # the class of the exception, and what it takes
+        self._requests = collections.deque()  # number and message of those not sent yet
+        self._waiting = {}  # by number
+        self._last_number = 0
+        self._keys = b""
+        self._paused_s = 0.0  # in all the pauses that have ended
+        self._paused_since = None
+        self._thread_ended = False
+        self.resent = self.missed = 0  # of connection.h, to read
+
+        # Only the thread uses these.
+        self._opened = False
+        self._sent = set()  # numbers without an answer: the computer has a limit for them
+        self._crash_line = None  # where the report begins in _lines
+        self._last_text = 0.0
+        self._line_closed = False
+        self._text_function = TextFunction(self._take_line_text)  # C keeps no reference to it
+        self._connection = library.library_connection_new(NUMBERS["CONNECTION_PC"],
+                                                          self._text_function)
+        if not self._connection:
+            raise MemoryError
+        self._thread = threading.Thread(target=self._run, name="pc-link", daemon=True)
+        self._thread.start()
+
+    # ---- For scripts ----
+
+    def open(self, seconds=REQUEST_S):
+        """Waits until the computer answers. Requests do this by themselves."""
+        with self._changed:
+            self._want_open()
+            self._wait(lambda: self._state not in (CLOSED, OPENING), seconds,
+                       "the computer didn't answer")
+
+    def request(self, operation, request, answer_type, seconds=REQUEST_S):
+        """Makes the kernel call introspect. Returns the answer, an answer_type."""
+        waiting = _Waiting()
+        with self._changed:
+            self._last_number = self._last_number % 0xffffffff + 1
+            number = self._last_number
+            start = RequestStart(number, NUMBERS["CALL_INTROSPECT"],
+                                 NUMBERS["INTROSPECTION_VERSION"], operation)
+            self._raise_end()
+            self._waiting[number] = waiting
+            self._requests.append((number, bytes(start) + bytes(request)))
+            try:
+                self._want_open()
+                self._wait(lambda: waiting.error is not None, seconds,
+                           "a request got no answer")
+            finally:
+                self._waiting.pop(number, None)
+        return self._read_answer(waiting, answer_type)
+
+    def wait_log(self, text, seconds=REQUEST_S, after=0):
+        """Waits for a line with this text, and returns it. Looks also at those that came before,
+        except the first `after` ones: len(link.log) for only new ones."""
+        found = []
+
+        def look():
+            for i in range(look.next, len(self._lines)):
+                if text in self._lines[i]:
+                    found.append(self._lines[i])
+                    return True
+            look.next = max(look.next, len(self._lines))
+            # The last one too, such as a prompt.
+            last = self._last_line.decode("utf-8", "replace")
+            if len(self._lines) >= after and text in last:
+                found.append(last)
+            return bool(found)
+
+        look.next = after
+        with self._changed:
+            self._wait(look, seconds, f"no {text!r} in the log", while_paused=True)
+        return found[0]
+
+    @property
+    def log(self):
+        """All the complete lines that have come."""
+        with self._changed:
+            return list(self._lines)
+
+    def type(self, keys):
+        """Sends keys, as text outside the packets: "\\x1c" opens kshell, which reads the others."""
+        with self._changed:
+            self._raise_end(even_crashed=False)  # after a crash kshell may be open
+            self._keys += keys.encode()
+        self._wake_thread()
+
+    @property
+    def paused(self):
+        """Kshell is open: requests wait until it closes."""
+        with self._changed:
+            return self._state == PAUSED
+
+    def close(self):
+        """Says goodbye and closes the line. Again does nothing."""
+        with self._changed:
+            self._closing = True
+        self._wake_thread()
+        self._thread.join()
+
+    # ---- Waiting, with the lock ----
+
+    def _want_open(self):
+        self._open_wanted = True
+        self._wake_thread()
+
+    def _raise_end(self, even_crashed=True):
+        if self._end and (even_crashed or self._end[0] is not Crashed or self._thread_ended):
+            kind, *arguments = self._end
+            raise kind(*arguments)
+
+    def _paused_total(self):
+        now = time.monotonic()
+        return self._paused_s + (now - self._paused_since if self._paused_since else 0)
+
+    def _wait(self, is_done, seconds, complaint, while_paused=False):
+        """Until is_done, or an exception. The time of the pauses doesn't count, unless
+        while_paused."""
+        start = time.monotonic()
+        paused_before = self._paused_total()
+        while not is_done():
+            self._raise_end()
+            left = start + seconds - time.monotonic()
+            if not while_paused:
+                left += self._paused_total() - paused_before
+            if left <= 0:
+                raise TimeLimit(f"{complaint} in {seconds} s")
+            self._changed.wait(left)
+
+    @staticmethod
+    def _read_answer(waiting, answer_type):
+        name = library.library_error_name(waiting.error)
+        if name == b"OK":
+            if len(waiting.data) != ctypes.sizeof(answer_type):
+                raise LinkEnded(f"an answer has {len(waiting.data)} bytes, "
+                                f"not {ctypes.sizeof(answer_type)}")
+            return answer_type.from_buffer_copy(waiting.data)
+        if name == b"ERROR_OTHER_VERSION":
+            raise OtherVersion("the computer has another version of introspection.h than "
+                               f"{NUMBERS['INTROSPECTION_VERSION']}, the one here")
+        said = ""
+        if answer_type is IntrospectionText and waiting.data:
+            said = answer_type.from_buffer_copy(waiting.data).text.decode("utf-8", "replace")
+        raise Refused(name.decode() if name else f"error {waiting.error}",
+                      library.error_text(waiting.error).decode(), said)
+
+    # ---- The thread ----
+
+    def _wake_thread(self):
+        with self._changed:
+            if not self._thread_ended:  # then the number may be another file's
+                os.eventfd_write(self._wake, 1)
+
+    def _run(self):
+        try:
+            while not self._line_closed and self._turn():
+                pass
+            self._finish(LinkEnded, "this script closed the link")
+        except Exception as error:  # nobody would hear of it, and all would wait
+            traceback.print_exc()
+            self._finish(LinkEnded, f"an error in the thread of the link: {error!r}")
+        finally:
+            with self._changed:
+                self._thread_ended = True
+                os.close(self._wake)
+                self._changed.notify_all()
+            library.library_connection_free(self._connection)
+            self._line.close()
+
+    def _turn(self):
+        """False when it was the last one."""
+        self._read_line(self._time_to_wait_ms())
+        if self._log_file is not None:
+            self._read_log_file()
+        if self._crash_line is not None and \
+                time.monotonic() - self._last_text >= CRASH_QUIET_S:
+            self._finish_crash()
+        self._take_answers()
+
+        with self._changed:
+            closing = self._closing
+            keys, self._keys = self._keys, b""
+            open_wanted = self._open_wanted and not self._opened and not self._end
+        if open_wanted:
+            self._opened = True
+            library.connection_open(self._connection, secrets.randbelow(0xffffffff) + 1, _now_us())
+        if closing:
+            library.connection_close(self._connection)
+        self._notice_state()
+        self._send_requests()
+        self._write(keys)
+        self._write_packets()
+        return not closing
+
+    def _time_to_wait_ms(self):
+        wait_ms = library.connection_wait_ms(self._connection, _now_us())
+        if self._log_file is not None:
+            wait_ms = min(wait_ms, LOG_FILE_MS)
+        if self._crash_line is not None:
+            left = self._last_text + CRASH_QUIET_S - time.monotonic()
+            wait_ms = min(wait_ms, max(0, int(left * 1000) + 1))
+        return wait_ms
+
+    def _read_line(self, wait_ms):
+        poll = select.poll()
+        poll.register(self._line.fileno(), select.POLLIN)
+        poll.register(self._wake, select.POLLIN)
+        ready = {number for number, _ in poll.poll(wait_ms)}
+        if self._wake in ready:
+            os.eventfd_read(self._wake)
+
+        arrived = b""
+        if self._line.fileno() in ready:
+            try:
+                arrived = self._line.read(65536)
+            except OSError:
+                pass
+            self._line_closed = not arrived
+        library.connection_received(self._connection, arrived, len(arrived), _now_us())
+        if self._line_closed:
+            self._read_last()
+
+    def _read_last(self):
+        """Nothing more will come, so what the packet code still keeps is text, or nothing."""
+        later_us = _now_us() + 1_000_000
+        library.connection_received(self._connection, b"", 0, later_us)
+        if self._log_file is not None:
+            self._read_log_file()
+        self._take_answers()
+        if self._crash_line is not None:
+            self._finish_crash()
+        self._notice_state()  # it may have said goodbye
+        # Often the reason, as when the emulator refuses its card.
+        last = f"; its last line: {self._lines[-1]}" if self._lines else ""
+        self._finish(LinkEnded, f"the computer closed the link{last}")
+
+    def _read_log_file(self):
+        while more := os.pread(self._log_file, 65536, self._log_position):
+            self._log_position += len(more)
+            self._add_text(more)
+
+    def _take_line_text(self, _context, start, size):
+        if self._log_file is None:
+            self._add_text(ctypes.string_at(start, size))
+
+    def _add_text(self, more):
+        self._last_text = time.monotonic()
+        with self._changed:
+            *lines, self._last_line = (self._last_line + more).split(b"\n")
+            for line in lines:
+                self._add_line(line.decode("utf-8", "replace").rstrip("\r"))
+            self._changed.notify_all()
+
+    def _add_line(self, line):
+        self._lines.append(line)
+        if CRASH_MARK in line and self._crash_line is None and not self._end:
+            self._crash_line = len(self._lines) - 1
+        # On a cable nothing else tells that it restarted while kshell was open.
+        if START_MARK in line and self._state == PAUSED:
+            self._finish(LinkEnded, "the computer restarted")
+
+    def _take_answers(self):
+        message, size = ctypes.c_void_p(), ctypes.c_size_t()
+        while library.connection_message(self._connection, ctypes.byref(message),
+                                         ctypes.byref(size)):
+            data = ctypes.string_at(message, size.value)
+            library.connection_taken(self._connection)
+            if len(data) < ctypes.sizeof(AnswerStart):
+                raise ValueError(f"an answer of {len(data)} bytes")
+            start = AnswerStart.from_buffer_copy(data)
+            self._sent.discard(start.number)
+            with self._changed:
+                # Nobody waits for it after a time limit.
+                if waiting := self._waiting.get(start.number):
+                    waiting.data = data[ctypes.sizeof(AnswerStart):]
+                    waiting.error = start.error
+                    self._changed.notify_all()
+
+    def _notice_state(self):
+        c = Connection.from_address(self._connection)
+        with self._changed:
+            self.resent, self.missed = c.resent, c.missed
+            before, self._state = self._state, c.state
+            if c.state == before:
+                return
+            if c.state == PAUSED:
+                self._paused_since = time.monotonic()
+            elif before == PAUSED:
+                self._paused_s = self._paused_total()
+                self._paused_since = None
+            self._changed.notify_all()
+        # A crash comes before the silence that follows it.
+        if c.state != CLOSED or self._crash_line is not None:
+            return
+        if c.end == NUMBERS["CONNECTION_OTHER_VERSION"]:
+            self._finish(OtherVersion, "the computer has version "
+                         f"{c.other_version} of the PC link, and this program version "
+                         f"{NUMBERS['CONNECTION_VERSION']}")
+        elif c.end == NUMBERS["CONNECTION_SILENT"]:
+            self._finish(LinkEnded, "the computer never answered" if before == OPENING
+                         else "the computer is silent")
+        elif not self._closing:
+            self._finish(LinkEnded, "the computer said goodbye")
+
+    def _send_requests(self):
+        while len(self._sent) < NUMBERS["REQUESTS_MAX"]:
+            with self._changed:
+                # Not those that nobody waits for any more.
+                while self._requests and self._requests[0][0] not in self._waiting:
+                    self._requests.popleft()
+                if not self._requests:
+                    return
+                number, message = self._requests[0]
+                if not library.connection_send(self._connection, message, len(message)):
+                    return
+                self._requests.popleft()
+            self._sent.add(number)
+
+    def _write_packets(self):
+        packet = ctypes.c_void_p()
+        while size := library.connection_next(self._connection, ctypes.byref(packet), _now_us()):
+            self._write(ctypes.string_at(packet, size))
+
+    def _write(self, data):
+        if not data:
+            return
+        try:
+            self._line.write(data)
+        except OSError:
+            pass  # it is closed: the next read says so, after what had still arrived
+
+    def _finish_crash(self):
+        with self._changed:
+            report = self._lines[self._crash_line:]
+            if self._last_line:
+                report.append(self._last_line.decode("utf-8", "replace"))
+        self._crash_line = None
+        self._finish(Crashed, "\n".join(report))
+
+    def _finish(self, kind, reason):
+        """The first reason stays. The thread goes on, for the text, until the line closes."""
+        with self._changed:
+            if not self._end:
+                self._end = (kind, reason)
+            self._changed.notify_all()

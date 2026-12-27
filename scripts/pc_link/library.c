@@ -1,0 +1,196 @@
+/* What Python needs from the C side, besides the functions of connection.h: a Connection, and
+ * tables with the layout of the structs and the numbers of the headers, so that structs.py is
+ * checked against them and repeats no number. The Makefile makes build/pc/libpc-link.so of it.
+ * Full description: doc/internals/pc-tool.md */
+#include <stdlib.h>
+
+#include "calls.h"
+#include "introspection.h"
+#include "pc-link/connection.h"
+#include "pc-link/requests.h"
+
+Connection *library_connection_new(ConnectionSide side,
+                                   void (*text)(void *context, const char *text, size_t size))
+{
+    Connection *c = malloc(sizeof *c);
+
+    if (c)
+        connection_init(c, side, text, NULL);
+    return c;
+}
+
+void library_connection_free(Connection *c)
+{
+    free(c);
+}
+
+/* Such as "ERROR_NOT_FOUND", or NULL. The compiler complains here if one is missing. */
+const char *library_error_name(Error e)
+{
+#define NAME(error) case error: return #error
+    switch (e) {
+    NAME(OK);
+    NAME(ERROR_BAD_REQUEST);
+    NAME(ERROR_NOT_SUPPORTED);
+    NAME(ERROR_NO_MEMORY);
+    NAME(ERROR_GONE);
+    NAME(ERROR_NO_ANSWER);
+    NAME(ERROR_DISK_DAMAGED);
+    NAME(ERROR_NETWORK_TRY_LATER);
+    NAME(ERROR_NETWORK_PORT_IN_USE);
+    NAME(ERROR_NETWORK_REFUSED);
+    NAME(ERROR_NETWORK_NOT_FOUND);
+    NAME(ERROR_NETWORK_UNREACHABLE);
+    NAME(ERROR_NETWORK_CONNECTION_LOST);
+    NAME(ERROR_WIFI_WRONG_PASSWORD);
+    NAME(ERROR_WIFI_NOT_IN_RANGE);
+    NAME(ERROR_BLUETOOTH_NOT_PAIRED);
+    NAME(ERROR_NVRAM_NO_VALUE);
+    NAME(ERROR_NVRAM_FULL);
+    NAME(ERROR_I2C_NOBODY);
+    NAME(ERROR_FILE_NOT_FOUND);
+    NAME(ERROR_FILE_EXISTS);
+    NAME(ERROR_FILE_IS_LINK);
+    NAME(ERROR_FILE_IS_FOLDER);
+    NAME(ERROR_FILE_NOT_FOLDER);
+    NAME(ERROR_FILE_NOT_EMPTY);
+    NAME(ERROR_FILE_BAD_NAME);
+    NAME(ERROR_FILE_READ_ONLY);
+    NAME(ERROR_FILE_OPEN);
+    NAME(ERROR_FILE_NO_SPACE);
+    NAME(ERROR_FILE_TOO_BIG);
+    NAME(ERROR_FILE_DAMAGED);
+    NAME(ERROR_NOT_FOUND);
+    NAME(ERROR_OTHER_VERSION);
+    }
+#undef NAME
+    return NULL;
+}
+
+/* Both tables end with a row of zeros. */
+
+typedef struct {
+    const char *name;
+    uint32_t value;
+} LibraryNumber;
+
+#define NUMBER(name) { #name, name }
+
+const LibraryNumber library_numbers[] = {
+    NUMBER(INTROSPECTION_VERSION),
+    NUMBER(INTROSPECTION_PART),
+    NUMBER(INTROSPECTION_VALUE),
+    NUMBER(INTROSPECTION_ITEM),
+    NUMBER(INTROSPECTION_ACTION),
+    NUMBER(INTROSPECTION_CHANGE),
+    NUMBER(INTROSPECTION_RUN),
+    NUMBER(INTROSPECTION_BOOL),
+    NUMBER(INTROSPECTION_NUMBER),
+    NUMBER(INTROSPECTION_TEXT),
+    NUMBER(INTROSPECTION_CHOICE),
+    NUMBER(INTROSPECTION_ERROR),
+    NUMBER(INTROSPECTION_TIME),
+    NUMBER(INTROSPECTION_LIST),
+    NUMBER(CALL_INTROSPECT),
+    NUMBER(REQUESTS_MAX),
+    NUMBER(CONNECTION_VERSION),
+    NUMBER(CONNECTION_PC),
+    NUMBER(CONNECTION_BOARD),
+    NUMBER(CONNECTION_CLOSED),
+    NUMBER(CONNECTION_OPENING),
+    NUMBER(CONNECTION_OPEN),
+    NUMBER(CONNECTION_PAUSED),
+    NUMBER(CONNECTION_NEVER_OPENED),
+    NUMBER(CONNECTION_SAID_GOODBYE),
+    NUMBER(CONNECTION_SILENT),
+    NUMBER(CONNECTION_OTHER_VERSION),
+    { 0 },
+};
+
+typedef struct {
+    const char *in, *field; /* field: NULL for the whole struct */
+    uint32_t offset, size;
+} LibraryField;
+
+#define WHOLE(type) { #type, NULL, 0, sizeof(type) }
+#define FIELD(type, field) { #type, #field, offsetof(type, field), sizeof(((type *)0)->field) }
+/* The fields of an item are a struct without a name. */
+#define ITEM_FIELD(field)                                                         \
+    { "IntrospectionItemField", #field,                                           \
+      offsetof(IntrospectionItem, fields[0].field) - offsetof(IntrospectionItem, fields), \
+      sizeof(((IntrospectionItem *)0)->fields[0].field) }
+
+const LibraryField library_fields[] = {
+    WHOLE(IntrospectionRequest),
+    FIELD(IntrospectionRequest, part),
+    FIELD(IntrospectionRequest, name),
+    FIELD(IntrospectionRequest, number),
+    FIELD(IntrospectionRequest, item),
+    FIELD(IntrospectionRequest, texts_count),
+    FIELD(IntrospectionRequest, texts),
+
+    WHOLE(IntrospectionField),
+    FIELD(IntrospectionField, min),
+    FIELD(IntrospectionField, max),
+    FIELD(IntrospectionField, name),
+    FIELD(IntrospectionField, help),
+    FIELD(IntrospectionField, wanted),
+    FIELD(IntrospectionField, type),
+    FIELD(IntrospectionField, reserved),
+
+    WHOLE(IntrospectionPart),
+    FIELD(IntrospectionPart, name),
+    FIELD(IntrospectionPart, cause),
+    FIELD(IntrospectionPart, state),
+    FIELD(IntrospectionPart, error),
+    FIELD(IntrospectionPart, last_error),
+    FIELD(IntrospectionPart, last_error_time),
+    FIELD(IntrospectionPart, is_driver),
+    FIELD(IntrospectionPart, failed),
+    FIELD(IntrospectionPart, errors),
+    FIELD(IntrospectionPart, restarts),
+
+    WHOLE(IntrospectionValue),
+    FIELD(IntrospectionValue, field),
+    FIELD(IntrospectionValue, text),
+    FIELD(IntrospectionValue, normal_limits),
+    FIELD(IntrospectionValue, can_change),
+    FIELD(IntrospectionValue, normal),
+
+    { "IntrospectionItemField", NULL, 0, sizeof(((IntrospectionItem *)0)->fields[0]) },
+    ITEM_FIELD(name),
+    ITEM_FIELD(text),
+    WHOLE(IntrospectionItem),
+    FIELD(IntrospectionItem, count),
+    FIELD(IntrospectionItem, more),
+    FIELD(IntrospectionItem, fields),
+
+    WHOLE(IntrospectionAction),
+    FIELD(IntrospectionAction, name),
+    FIELD(IntrospectionAction, help),
+    FIELD(IntrospectionAction, arguments_count),
+    FIELD(IntrospectionAction, reserved),
+    FIELD(IntrospectionAction, arguments),
+
+    WHOLE(IntrospectionText),
+    FIELD(IntrospectionText, text),
+
+    WHOLE(RequestStart),
+    FIELD(RequestStart, number),
+    FIELD(RequestStart, call),
+    FIELD(RequestStart, version),
+    FIELD(RequestStart, operation),
+
+    WHOLE(AnswerStart),
+    FIELD(AnswerStart, number),
+    FIELD(AnswerStart, error),
+
+    /* Python knows only its first fields. */
+    FIELD(Connection, state),
+    FIELD(Connection, end),
+    FIELD(Connection, other_version),
+    FIELD(Connection, id),
+    FIELD(Connection, resent),
+    FIELD(Connection, missed),
+    { 0 },
+};

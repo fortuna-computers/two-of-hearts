@@ -1,0 +1,485 @@
+#!/usr/bin/env python3
+"""The package scripts/pc_link, with real emulators, and with a line whose other side is this script.
+
+BUILD is the folder with the compiled emulator. The emulators' folders are temporary."""
+import ctypes
+import os
+import pathlib
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import traceback
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "scripts"))
+from pc_link import (Crashed, Emulator, InUse, Link, LinkEnded, OtherVersion,  # noqa: E402
+                     Refused, TimeLimit)
+from pc_link.library import FIELDS, NUMBERS, TextFunction, library  # noqa: E402
+from pc_link.structs import (AnswerStart, IntrospectionPart, IntrospectionRequest,  # noqa: E402
+                             find_difference)
+
+BUILD = os.environ["BUILD"]
+EMULATOR = f"{BUILD}/emulator"
+CRASHER = f"{BUILD}/test/pc/pc-link"  # its part "fake" has the actions crash and wait
+SOON_S = 60  # only what never comes reaches it: see SOON_US in test.h
+
+failures = 0
+
+
+def check(condition, what):
+    global failures
+    if not condition:
+        failures += 1
+        caller = sys._getframe(1)
+        print(f"{caller.f_code.co_filename}:{caller.f_lineno}: failed: {what}", flush=True)
+
+
+def catch(kind, function, *arguments, **options):
+    """The exception of this kind that the call must raise."""
+    try:
+        result = function(*arguments, **options)
+    except kind as error:
+        return error
+    raise AssertionError(f"no {kind.__name__}, but {result!r}")
+
+
+class InThread(threading.Thread):
+    """A call in another thread; result() is what it returned, or the exception."""
+
+    def __init__(self, function, *arguments, **options):
+        super().__init__(daemon=True)
+        self._call = lambda: function(*arguments, **options)
+        self._result = None
+        self.start()
+
+    def run(self):
+        try:
+            self._result = self._call()
+        except Exception as error:
+            self._result = error
+
+    def result(self):
+        self.join(SOON_S)
+        if self.is_alive():
+            raise AssertionError("a thread didn't end")
+        return self._result
+
+
+def start(folder, program=EMULATOR, options=("--no-card",), **others):
+    computer = Emulator.start(program, folder, options, seconds=SOON_S, **others)
+    try:
+        computer.wait_log("kernel: started", seconds=SOON_S)
+    except BaseException:
+        computer.close()
+        raise
+    return computer
+
+
+def start_crasher(folder):
+    return start(folder, CRASHER, environment={"TEST_CASE": "computer"})
+
+
+# ---- With one emulator ----
+
+def test_example(computer):
+    check("kernel: Two of Hearts " in "\n".join(computer.log), "the log is whole")
+    check(computer.change("sound.volume", "40", seconds=SOON_S) == "40", "the new value")
+    check(computer.value("sound.volume").text == "40", "the value stays")
+    computer.run("sound", "restart", seconds=SOON_S)
+    check(computer.part("sound").restarts == 1, "it was restarted")
+    size = len(computer.log)
+    catch(TimeLimit, computer.wait_log, "kernel: started", seconds=0.1, after=size)
+
+
+def test_everything(computer):
+    computer.wait_log("fs: sd: mounted", seconds=SOON_S)
+    items = 0
+    parts = list(computer.parts())
+    check({"sound", "fs", "pc-link"} <= {part.name for part in parts}, "the parts")
+    for part in parts:
+        check(computer.part(part.name).name == part.name, part.name)
+        check(part.state == "working" and not part.failed, f"{part.name}: {part.state}")
+        for value in computer.values(part.name):
+            path = f"{part.name}.{value.field.name}"
+            check(computer.value(path).field == value.field, path)
+            if value.field.type == NUMBERS["INTROSPECTION_LIST"]:
+                for item in computer.items(path):
+                    items += 1
+                    check(item.count == len(item.fields) and item.fields[0].name, f"{path}: {item}")
+        for action in computer.actions(part.name):
+            check(computer.action(part.name, action.name) == action, action.name)
+            check(len(action.arguments) == action.arguments_count, action.name)
+    check(items > 0, "no list has an item")
+
+
+def test_refused(computer):
+    error = catch(Refused, computer.change, "sound.volume", "400")
+    check(error.name == "ERROR_BAD_REQUEST" and error.text == "bad request", error.name)
+    check("must be a number from 0 to 100" in error.said and str(error) == error.said, error.said)
+    for call in (lambda: computer.part("nobody"), lambda: computer.value("sound.nothing"),
+                 lambda: list(computer.values("nobody")), lambda: list(computer.actions("nobody")),
+                 lambda: list(computer.items("fs.nothing")), lambda: computer.run("sound", "jump")):
+        check(catch(Refused, call).name == "ERROR_NOT_FOUND", "a name that doesn't exist")
+    for call in (lambda: computer.value("sound"), lambda: computer.part("x" * 32),
+                 lambda: computer.part(""), lambda: computer.change("sound.volume", "4" * 64),
+                 lambda: computer.run("sound", "restart", *"123456789")):
+        catch(ValueError, call)
+
+
+def test_many_threads(computer):
+    def ask():
+        return sum(computer.part("sound").name == "sound" for _ in range(100))
+
+    threads = [InThread(ask) for _ in range(20)]
+    results = [thread.result() for thread in threads]
+    check(results == [100] * 20, results)
+
+
+def test_idle(computer):
+    time.sleep(7)
+    check(computer.value("pc-link.connected").text == "yes", "still connected")
+    check("PC gone" not in "\n".join(computer.log), "it never left")
+
+
+def test_kshell(computer):
+    before = len(computer.log)
+    computer.type("\x1c")
+    computer.wait_log("kshell> ", seconds=SOON_S, after=before)
+    limit = time.monotonic() + SOON_S
+    while not computer.link.paused and time.monotonic() < limit:
+        time.sleep(0.01)
+    check(computer.link.paused, "paused")
+    # Its time is much shorter than the pause.
+    waiting = InThread(lambda: computer.link.request(
+        NUMBERS["INTROSPECTION_PART"], IntrospectionRequest(part=b"sound"), IntrospectionPart,
+        seconds=5))
+    time.sleep(6)
+    check(waiting.is_alive(), "the request waits")
+    computer.type("exit\r")
+    answer = waiting.result()
+    check(isinstance(answer, IntrospectionPart) and answer.name == b"sound", answer)
+    check(not computer.link.paused, "not paused")
+
+
+def test_one_emulator(folder):
+    with start(folder, options=()) as computer:
+        test_example(computer)
+        test_everything(computer)
+        test_refused(computer)
+        test_many_threads(computer)
+        test_idle(computer)
+        test_kshell(computer)
+        check(computer.link.missed == 0, "nothing was lost")
+    check(computer.process.returncode == 0, f"it ended with {computer.process.returncode}")
+    catch(LinkEnded, computer.part, "sound")
+
+
+# ---- Beginnings and ends ----
+
+def test_in_use(folder):
+    script = ("import sys, time; sys.path.insert(0, sys.argv[1])\n"
+              "from pc_link import Emulator\n"
+              "computer = Emulator.join(sys.argv[2], seconds=60)\n"
+              "print('joined', flush=True); time.sleep(1000)\n")
+    with start(folder) as computer:
+        check(f"process {os.getpid()}: " in str(catch(InUse, Emulator.join, folder)), "ours")
+        computer.link.close()
+        first = subprocess.Popen([sys.executable, "-c", script, sys.path[0], folder],
+                                 stdout=subprocess.PIPE)
+        try:
+            check(first.stdout.readline() == b"joined\n", "the other one joined")
+            error = catch(InUse, Emulator.join, folder)
+            check(f"in use by process {first.pid}: " in str(error), error)
+        finally:
+            first.kill()
+            first.wait()
+            first.stdout.close()
+        with Emulator.join(folder, seconds=SOON_S) as again:
+            check(again.part("sound").name == "sound", "after kill -9")
+        check(computer.process.poll() is None, "join leaves it running")
+
+
+def test_killed(folder):
+    with start(folder) as computer:
+        computer.part("sound")
+        waiting = InThread(computer.wait_log, "this never comes", seconds=SOON_S)
+        computer.process.kill()
+        killed = time.monotonic()
+        check(isinstance(waiting.result(), LinkEnded), waiting.result())
+        seconds = time.monotonic() - killed
+        check(seconds < 1 or os.environ.get("SANITIZE"), f"noticed after {seconds:.1f} s")
+        catch(LinkEnded, computer.part, "sound")
+        catch(LinkEnded, computer.type, "x")
+    check("no emulator is running in" in str(catch(LinkEnded, Emulator.join, folder)), "nobody")
+
+
+def test_restart(folder):
+    def restart(user):
+        user.part("sound")
+        error = catch(LinkEnded, user.run, "pc-link", "restart", seconds=SOON_S)
+        check("said goodbye" in str(error), error)
+
+    with start(folder) as computer:
+        restart(computer)
+        for _ in range(3):
+            with Emulator.join(folder, seconds=SOON_S) as user:
+                restart(user)
+        with Emulator.join(folder, seconds=SOON_S) as user:
+            check(user.part("sound").restarts == 0, "a new computer")
+    check(computer.process.returncode == 0, f"it ended with {computer.process.returncode}")
+
+
+def test_bad_start(folder):
+    empty = pathlib.Path(folder + ".img")
+    empty.touch()
+    for options, reason in (["--unknown"], "unrecognized option"), (["--card", empty], "SD card: the"):
+        # It may end before or after the connection.
+        error = catch(LinkEnded, start, folder, options=options)
+        check(reason in str(error), error)
+    with start(folder):
+        # Not through the lock, which would refuse it first.
+        other = subprocess.run([EMULATOR, "--dir", folder], capture_output=True, text=True)
+        check("already in use" in other.stderr, other.stderr)
+
+
+def test_crash(folder):
+    with start_crasher(folder) as computer:
+        waiting = InThread(computer.run, "fake", "wait", seconds=SOON_S)
+        in_log = InThread(computer.wait_log, "this never comes", seconds=SOON_S)
+        while int(computer.value("pc-link.requests").text) < 2:
+            time.sleep(0.01)
+        errors = [catch(Crashed, computer.run, "fake", "crash", seconds=SOON_S),
+                  waiting.result(), in_log.result(), catch(Crashed, computer.part, "sound")]
+        for error in errors:
+            check(isinstance(error, Crashed), error)
+            check("kernel: CRASH: reason 42" in error.report.splitlines()[0], error.report)
+            check("called from:" in error.report and "kernel_crash" in error.report, error.report)
+        check(computer.process.poll() is None, "it goes on until we leave")
+        # Kshell is open.
+        computer.type("\r")
+        computer.type("help\r")
+        limit = time.monotonic() + SOON_S
+        while not any("restart" in line for line in computer.log[-40:]):
+            if time.monotonic() > limit:
+                check(False, computer.log[-40:])
+                break
+            time.sleep(0.01)
+    check(computer.process.returncode == -signal.SIGABRT, computer.process.returncode)
+
+
+# ---- With a line whose other side is this script ----
+
+class Line:
+    def __init__(self, end):
+        self._socket = end
+        self.fileno, self.read = end.fileno, end.recv
+        self.write, self.close = end.sendall, end.close
+
+
+class Board(threading.Thread):
+    """The board's side: answers every request with the operation's zeros, or not at all."""
+
+    def __init__(self, end, answers=True):
+        super().__init__(daemon=True)
+        self._socket = end
+        self._answers = answers
+        self._text = TextFunction(lambda *_: None)
+        self._connection = library.library_connection_new(NUMBERS["CONNECTION_BOARD"], self._text)
+        self._work = []  # calls for the thread, which alone uses the connection
+        self._ending = False
+        self._crashed = False  # then it sends no more packets, only what write gives it
+        end.settimeout(0.01)
+        self.start()
+
+    def do(self, function, *arguments):
+        self._work.append((function, arguments))
+
+    def pause(self):
+        self.do(library.connection_pause, self._connection)
+
+    def write(self, text):
+        self.do(self._socket.sendall, text)
+
+    def crash(self):
+        self.do(setattr, self, "_crashed", True)
+
+    def end(self):
+        self._ending = True
+        self.join()
+        self._socket.close()
+        library.library_connection_free(self._connection)
+
+    def run(self):
+        c = self._connection
+        message, size = ctypes.c_void_p(), ctypes.c_size_t()
+        while not self._ending:
+            try:
+                data = self._socket.recv(65536)
+            except TimeoutError:
+                data = b""
+            now_us = time.monotonic_ns() // 1000
+            library.connection_received(c, data, len(data), now_us)
+            while library.connection_message(c, ctypes.byref(message), ctypes.byref(size)):
+                number = AnswerStart.from_buffer_copy(ctypes.string_at(message, 8)).number
+                library.connection_taken(c)
+                if self._answers:
+                    answer = bytes(AnswerStart(number, 0)) + bytes(IntrospectionPart())
+                    library.connection_send(c, answer, len(answer))
+            work, self._work = self._work, []
+            for function, arguments in work:
+                function(*arguments)
+            while not self._crashed and (packet_size := library.connection_next(c, ctypes.byref(message), now_us)):
+                try:
+                    self._socket.sendall(ctypes.string_at(message, packet_size))
+                except OSError:
+                    return
+
+
+def ask(link, seconds=SOON_S):
+    return link.request(NUMBERS["INTROSPECTION_PART"], IntrospectionRequest(), IntrospectionPart,
+                        seconds)
+
+
+def make_line(**options):
+    here, there = socket.socketpair()
+    return Link(Line(here)), Board(there, **options)
+
+
+def test_restart_while_paused():
+    link, board = make_line()
+    ask(link)
+    board.write(b"0.000 kernel: Two of Hearts 1\n")  # not paused: nothing happens
+    link.wait_log("Two of Hearts 1", seconds=SOON_S)
+    ask(link)
+    board.pause()
+    waiting = InThread(ask, link)
+    while not link.paused:
+        time.sleep(0.01)
+    board.write(b"0.000 kernel: Two of Hearts 2\n")
+    check(isinstance(waiting.result(), LinkEnded), waiting.result())
+    check("restarted" in str(waiting.result()), waiting.result())
+    link.close()
+    board.end()
+
+
+def test_time_limit():
+    link, board = make_line(answers=False)
+    link.open(seconds=SOON_S)
+    begin = time.monotonic()
+    catch(TimeLimit, ask, link, 0.3)
+    check(time.monotonic() - begin >= 0.3, "not before its time")
+    link.close()
+    check("closed the link" in str(catch(LinkEnded, ask, link)), "closed")
+    link.close()  # again
+    board.end()
+
+
+def test_crash_on_a_cable():
+    """Nothing closes there. The report comes in pieces, and right after half a packet."""
+    link, board = make_line()
+    ask(link)
+    board.crash()
+    waiting = InThread(ask, link)
+    board.write(b"\0\x05\x01\x02")
+    board.write(b"1.000 kernel: CRASH: reason")
+    time.sleep(0.2)
+    board.write(b" 7\nthread kernel, called from:\n12 34\n")
+    error = waiting.result()
+    check(isinstance(error, Crashed) and error.report.endswith("kernel: CRASH: reason 7\nthread kernel, called from:\n12 34"),
+          repr(error))
+    link.close()
+    board.end()
+
+
+def test_nobody_and_other_version():
+    here, there = socket.socketpair()
+    link = Link(Line(here))
+    check("never answered" in str(catch(LinkEnded, ask, link)), "nobody answers")
+    link.close()
+    there.close()
+
+    # Type 3, REFUSED, with version 9, is made here for the number of the connection in the HELLO.
+    here, there = socket.socketpair()
+    link = Link(Line(here))
+    waiting = InThread(ask, link)
+    refuse(there)
+    check(isinstance(waiting.result(), OtherVersion), waiting.result())
+    check("version 9" in str(waiting.result()), waiting.result())
+    link.close()
+    there.close()
+
+
+def refuse(end):
+    import zlib
+
+    def from_cobs(piece):
+        contents = bytearray()
+        while piece:
+            count = piece[0]
+            contents += piece[1:count] + (b"\0" if count < 255 else b"")
+            piece = piece[count:]
+        return bytes(contents[:-1])
+
+    hello = from_cobs(end.recv(4096).split(b"\0")[1])
+    contents = b"\3" + hello[1:5] + bytes(8) + b"\x09\0\0\0"
+    contents += zlib.crc32(contents).to_bytes(4, "little")
+    end.sendall(b"\0" + b"".join(bytes([len(group) + 1]) + group
+                                 for group in contents.split(b"\0")) + b"\0")
+
+
+def test_structs():
+    check(find_difference(FIELDS) is None, "all match")
+    moved = [(struct, field, offset + 4 * (field == "failed"), size)
+             for struct, field, offset, size in FIELDS]
+    check(str(find_difference(moved)).startswith("IntrospectionPart.failed is at 328 "),
+          find_difference(moved))
+    without = [row for row in FIELDS if row[1] != "failed"]
+    check(find_difference(without) == "IntrospectionPart.failed is only in Python",
+          find_difference(without))
+    more = [*FIELDS, ("IntrospectionPart", "color", 336, 4)]
+    check(find_difference(more) == "IntrospectionPart.color is only in C", find_difference(more))
+    larger = [(struct, field, offset, size + (field is None)) for struct, field, offset, size in FIELDS]
+    check(find_difference(larger) == "IntrospectionRequest has 589 bytes in C and 588 in Python",
+          find_difference(larger))
+
+
+WITH_FOLDER = [test_one_emulator, test_in_use, test_killed, test_restart, test_bad_start, test_crash]
+WITHOUT = [test_structs, test_restart_while_paused, test_time_limit, test_crash_on_a_cable,
+           test_nobody_and_other_version]
+
+
+def main():
+    """All at once: most of them only wait."""
+    global failures
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["XDG_RUNTIME_DIR"] = tmp
+        tests = {}
+        for test in WITH_FOLDER:
+            folder = f"{tmp}/{test.__name__}"
+            tests[test] = InThread(guard, test, folder)
+        for test in WITHOUT:
+            tests[test] = InThread(guard, test)
+        for test, thread in tests.items():
+            thread.join(120)
+            if thread.is_alive():
+                failures += 1
+                print(f"{test.__name__} didn't end")
+    print("RESULT: failed" if failures else "RESULT: ok", flush=True)
+    sys.stdout.flush()
+    os._exit(1 if failures else 0)  # a thread that hangs doesn't keep it
+
+
+def guard(test, *arguments):
+    global failures
+    try:
+        test(*arguments)
+    except BaseException:
+        failures += 1
+        print(f"{test.__name__}:\n{traceback.format_exc()}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

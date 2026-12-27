@@ -6,9 +6,9 @@ mostly to run tests, and to look into the running system. The same cable carries
 text.
 
 In the kernel it is the module `pc-link`. It works in the [emulator](emulator.md#the-link) so far,
-not yet on the Nano, and the program for the PC doesn't exist yet. This page has what is needed
-to write one, from the bytes on the cable up to the requests, and then the reference of the C
-code. Both sides can use the same code for the packets (`kernel/pc-link/packet.h`) and for the
+not yet on the Nano. On the PC, a Python package makes the requests: [PC scripts](pc-tool.md).
+This page has what is needed to write another program like it, from the bytes on the cable up to
+the requests, and then the reference of the C code. Both sides can use the same code for the packets (`kernel/pc-link/packet.h`) and for the
 connection (`connection.h` beside it), which sends messages again until they arrive.
 
 - [A packet](#a-packet)

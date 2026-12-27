@@ -81,7 +81,7 @@ SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
               test/pc/crash.c test/pc/restart.c test/pc/picture.c \
               $(if $(SDL3),test/pc/window.c))
 SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/window.sh \
-            test/pc/rom.sh
+            test/pc/rom.sh test/pc/pc-link.py
 TEST_OBJECTS := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL)) $(addprefix $(BUILD)/test/pc/,end.o program-file.o)
 
 # Changes only when the version does, so that main.c, rom.c and kshell.c aren't compiled every time.
@@ -92,10 +92,23 @@ VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
         clean FORCE nano nano-tests nano-flash nano-log nano-kshell nano-test
 .SECONDARY:
 
-all: $(BUILD)/emulator $(BUILD)/rom.img
+all: $(BUILD)/emulator $(BUILD)/rom.img $(BUILD)/libpc-link.so
 
 $(BUILD)/emulator: $(KERNEL)
 	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
+
+# The packet code for Python (scripts/pc_link), which isn't built with SANITIZE. -Bsymbolic: Python
+# may have another crc32, zlib's.
+LIBRARY := $(addprefix $(BUILD)/library/,kernel/pc-link/packet.o kernel/pc-link/connection.o \
+             kernel/crc32.o kernel/error.o scripts/pc_link/library.o)
+$(LIBRARY): CFLAGS := $(filter-out $(SANITIZE),$(CFLAGS)) -fPIC
+
+$(BUILD)/libpc-link.so: $(LIBRARY)
+	$(CC) -shared -Wl,-Bsymbolic -o $@ $^
+
+$(BUILD)/library/%.o: %.c Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
 
 $(BUILD)/kernel/main.o $(BUILD)/kernel/rom.o $(BUILD)/kshell/kshell.o: $(BUILD)/version.h
 
@@ -151,7 +164,8 @@ $(BUILD)/test/programs/%.prog: $(BUILD)/test/programs/%.o $(PROGRAM_START)
 TEST_FILES := $(BUILD)/test/kernel/rom.img
 
 # What the tests find in their environment.
-TEST_ENVIRONMENT := BUILD=$(BUILD) PROGRAMS=$(BUILD)/test/programs SANITIZE=$(SANITIZE)
+TEST_ENVIRONMENT := BUILD=$(BUILD) PROGRAMS=$(BUILD)/test/programs SANITIZE=$(SANITIZE) \
+                    PC_LINK_LIBRARY=$(BUILD)/libpc-link.so
 
 # Each suite has a target that only builds it, so that test-all can time the two apart.
 test-build: all $(TEST_FILES) $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(SCRIPTED) $(PROGRAMS)

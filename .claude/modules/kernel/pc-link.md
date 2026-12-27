@@ -13,11 +13,16 @@ Each task adds its files.
 | `kernel/pc-link/pc-link.[ch]` | The module: the thread of the link, the part, the pause for kshell (3.5a2) |
 | `kernel/pc-link/requests.[ch]` | The PC's open requests, and the four threads that carry them out (3.5a2) |
 | `kernel/crc32.[ch]` | The CRC-32, for the packets and `rom.c` |
+| `scripts/pc_link/library.[c,py]` | The packet code as a library for Python, with tables of the structs and numbers of the C headers (3.6a1) |
+| `scripts/pc_link/structs.py` | The structs in Python, compared with those tables (3.6a1) |
+| `scripts/pc_link/link.py` | `Link`: the PC's thread, requests, text, crashes; the exceptions (3.6a1) |
+| `scripts/pc_link/computer.py` | `Computer` and `Emulator`, what scripts use; the lock for one user (3.6a1) |
+| `test/pc/pc-link.py` | Tests of the Python package, with emulators and with an invented board |
 | `test/kernel/pc-link-packet.c` | Tests of the packets, on the PC and the Nano |
 | `test/kernel/pc-link-connection.c` | Tests of the connection, on both |
 | `test/kernel/pc-link-line.h` | Two sides, the line between them and an invented clock, for the tests |
 | `test/pc/pc-link-noise.c` | Random runs over a line that damages data, only on the PC |
-| `test/pc/pc-link.c` | Tests of the module, with a PC in the same program; `emulator.sh` uses it to restart an emulator |
+| `test/pc/pc-link.c` | Tests of the module, with a PC in the same program; `emulator.sh` uses it to restart an emulator, and `pc-link.py` as a computer that crashes |
 
 ## Decisions
 

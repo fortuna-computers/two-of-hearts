@@ -1,6 +1,7 @@
 /* The module pc-link, whose PC is this program too: a thread of the kernel, over the socket.
  * With PC_LINK_FOLDER it is only a PC, and restarts the emulator that has that folder
- * (test/pc/emulator.sh). */
+ * (test/pc/emulator.sh). With TEST_CASE=computer it is only a computer, whose part "fake" can crash
+ * (test/pc/pc-link.py). */
 #include <errno.h>
 #include <poll.h>
 #include <stdlib.h>
@@ -9,6 +10,7 @@
 #include "driver.h"
 #include "fs.h"
 #include "introspection.h"
+#include "kernel.h"
 #include "kshell.h"
 #include "link-user.h"
 #include "log.h"
@@ -223,7 +225,20 @@ static Error run_wait(Part *part, const ValueData *arguments, char *answer, size
     return OK;
 }
 
-static const Action fake_actions[] = { { "wait", .run = run_wait }, { 0 } };
+static Error run_crash(Part *part, const ValueData *arguments, char *answer, size_t size)
+{
+    (void)part;
+    (void)arguments;
+    (void)answer;
+    (void)size;
+    kernel_crash("reason %d", 42);
+}
+
+static const Action fake_actions[] = {
+    { "wait", .run = run_wait },
+    { "crash", .run = run_crash },
+    { 0 },
+};
 static Part fake = { .name = "fake", .actions = fake_actions };
 
 /* One more of pc-link itself, as the tests of the test build will be. */
@@ -577,6 +592,9 @@ void kernel_main(void)
     fs_start();
     kshell_init();
     pc_link_start();
+    log_info("kernel", "started");
+    if (getenv("TEST_CASE")) /* another program is the PC, and ends this one */
+        return;
 
     connect_pc(folder_path());
     CHECK(connection.state == CONNECTION_OPEN);
