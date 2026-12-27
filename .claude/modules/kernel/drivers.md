@@ -51,7 +51,7 @@ What all drivers share, and the interface of each device type. What it does: `do
   - Tested with the chip's output joined to its input, so nobody and no new PC script is needed.
 - **2026-12-25, The emulator's SD card as an image (6.4).** (Andre, Claude's picks.)
   - Only the disk driver, with one card. `/sd` comes with the file system module.
-  - `--card FILE`, `make run CARD=FILE`; without it the slot is empty. A default card may come with 6.5.
+  - `--card FILE`, `make run CARD=FILE`; without it the slot is empty. (Changed by 6.5: `fs.md` "The emulator's card as a PC folder".)
   - The emulator never creates or formats an image. Why: Linux's `truncate` and `mkfs.fat` do it.
   - Moving or renaming the file takes the card out; a file back at that path puts one in. Why: it works as a real slot, and 6.7 can build on it.
   - A missing file at start is an empty slot with an error in the log. Rejected: refusing to start, because a restart with the card out must work. A file that can't be a card (not an ordinary file, empty, not a multiple of 512 bytes) is refused.

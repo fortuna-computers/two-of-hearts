@@ -96,3 +96,15 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - An empty folder that was replaced stays in `.removed`, hidden, until `repair`. Why: FatFs can't take away a folder's name without freeing its space, and we don't edit `ff.c`. The cost is one cluster.
   - The FAT code decides, in one function that `files_mount` receives. Why: `files.c` works above any volume and knows nothing of marks.
 - **2026-12-27, `repair` mends half-written names on exFAT (11.2, not built yet).** (Andre, Claude's pick.) A name whose entries take two sectors is written in two writes, and a power cut between them leaves it unreadable: its file can't be found, though the content is still there. `fs-cuts.c` saw it with new names; for an old file whose size changes it follows from the code (`store_xdir`). fs stays as it is, and `repair` rebuilds such names where it can, when it learns exFAT. Why: it is rare, and FAT doesn't have it. Rejected: accepting the loss.
+- **2026-12-27, The emulator's card as a PC folder (6.5, not built yet).** (Andre, Claude's picks.) A `Volume` in `platform/pc/`, below `files.c` as the FAT code is.
+  - fs gets it with one new call, `void fs_add_volume(Volume *below)`, which only the emulator uses. Why: the smallest way, and the Nano doesn't change. Rejected: a function in `platform.h`, which the Nano would need only to answer "none"; a device type for volumes, with a driver for one user.
+  - With a folder there is no raw card: no `/dev/storage/sd`, and `format` and `repair` need an image. Why: a folder has no sectors. Rejected: inventing them from the files, as QEMU's `vvfat`; much code, and a mistake would destroy files on the PC.
+  - `--card` takes an image or a folder. Without it, `/sd` is the folder `sd` in the emulator's folder, so files are kept between runs; `--no-card` is the empty slot.
+  - Capitals are compared with FatFs's table. An exact name wins; if two differ only in capitals, a list shows one, and the log says so.
+  - What a card can't have (names, sockets and the like) is hidden, and logged once. Names have at most 255 bytes, Linux's limit.
+  - Links are symbolic links, never followed by the emulator. Why: a link must not lead a program out of the folder. They can't have marks, since Linux has none for them.
+  - The marks are the owner's permissions. Unlike on a card, nothing can be created or removed in a read-only folder.
+  - What the PC changes appears at once, with its exact date. So fs's table of exact dates isn't used for it. (Claude, while planning: the table would hide the date of a file edited on the PC.)
+  - Dates come from the emulator's clock, not the PC's, as in every volume.
+  - It can't be taken out, only unmounted by hand. Why: an image already tests that; so the card faults of 6.7 need an image.
+  - Writes go to Linux at once, with no "not finished" mark and no repair. A second emulator with the same folder is refused. The free space is the PC's; a folder without write permission is a read-only card.
