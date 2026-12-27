@@ -641,12 +641,13 @@ The PC reaches the whole tree over the Type-C cable, with the calls programs use
 Open (3.8), in this order:
 - Whether the rest of the design below stays: the two states of the cable, the owner of the port, log text and packets, the protocol.
 - What Claude uses after a crash, when no link answers: probably still kshell from a script.
-- Whether "almost all tests" includes the kernel's own tests, now firmwares that report in the log (5.1a).
+- Where the tests of the kernel's insides are: in a test build of the OS, as now (5.1a), or in the normal OS; and how the PC asks for one.
 
 Settled in 3.8:
 - **What it carries**: the calls a program can make, those for resources and those of the module `introspection` (DECISIONS "The PC can make the calls a program can make").
 - **Its place**: almost all tests use it; kshell is mostly a tool for the user (DECISIONS "The PC link is for tests, kshell for the user").
 - **Looking into applications and the WM**: the GUI library in each program gives its list of widgets: kind, text, place, state. A test finds a widget there and clicks its place with a real mouse event. What is only drawn is compared by screenshot (DECISIONS "Tests find widgets by name, and click them with the mouse").
+- **One way to run tests**: the PC asks for a test over the link, it runs on the Nano or in the emulator, and the PC gets its result or looks for it with `introspection`. A test that is better run from the PC does its steps from there; whoever writes it chooses (DECISIONS "The PC link asks for a test, and the board runs it").
 - **Keys and mouse**: the PC writes the events to `/dev/keyboard` and `/dev/mouse`, and they go on as those of real devices. `@412 230` puts the pointer at a position (DECISIONS "The mouse can also give a position").
 - How the list of widgets reaches the PC is left for the WM or the widget library ("Window manager" below).
 
