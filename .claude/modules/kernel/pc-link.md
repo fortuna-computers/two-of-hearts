@@ -61,3 +61,9 @@ Each task adds its files.
   - A pause asked for before `pc_link_start` counts: the link then starts paused. The plan had it do nothing. Why: kshell can be asked for before `kshell_init`, and the link would start reading under an open kshell.
   - The thread reads the link while holding the lock that covers the pause. Why: once kshell has asked, nothing more is read here, even if the PC couldn't be told within 1 s.
   - After the goodbye of the action `restart` the link stops for good. Why: a PC that says hello meanwhile would only be cut off.
+- **2026-12-27, Small choices of the Python package (3.6a1).** (Claude.)
+  - After `Emulator.start` the log comes from a file with the emulator's output, not from the socket. Why: the socket misses what is written before the connection, and a script could wait for ever for `kernel: started`.
+  - `Emulator.join` takes a time limit, and with it tries until the emulator answers. Why: right after a restart the first connection may still reach the old socket, which closes.
+  - The lock for one user is freed when the line closes. Why: after a restart the same script can join again, while its old object still exists.
+  - Python takes the numbers of the headers and the names of the errors from tables in `library.c`. Why: only the structs are written twice, and those are compared.
+  - `wait_log` looks at the whole log unless told from which line on. Why: the line may have come before the call.
