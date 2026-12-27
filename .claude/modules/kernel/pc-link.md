@@ -52,3 +52,7 @@ Each task adds its files.
   - The packet that ends our own pause goes even if the other side is paused too. Why: otherwise two sides that had both paused would wait for each other.
   - Our own pause outlives the connection. Why: a PC program that says hello while kshell is open must not get packets on kshell's screen; it is answered when kshell closes.
   - `connection_wait_ms` never gives more than 1 s. Why: callers need no case for "wait for ever".
+- **2026-12-27, Small choices of the module (3.5a2).** (Claude.)
+  - A pause asked for before `pc_link_start` counts: the link then starts paused. The plan had it do nothing. Why: kshell can be asked for before `kshell_init`, and the link would start reading under an open kshell.
+  - The thread reads the link while holding the lock that covers the pause. Why: once kshell has asked, nothing more is read here, even if the PC couldn't be told within 1 s.
+  - After the goodbye of the action `restart` the link stops for good. Why: a PC that says hello meanwhile would only be cut off.
