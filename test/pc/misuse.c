@@ -3,6 +3,7 @@
 #include <stdlib.h>
 
 #include "driver.h"
+#include "fs.h"
 #include "kernel.h"
 #include "test.h"
 
@@ -465,6 +466,24 @@ static void many_arguments(void)
     register_arguments(arguments);
 }
 
+static void add_volume_twice(void)
+{
+    static Volume volume;
+
+    fs_add_volume(&volume);
+    fs_add_volume(&volume);
+}
+
+static void add_volume_late(void)
+{
+    static Volume volume;
+
+    fs_init();
+    drivers_start(only_quiet);
+    fs_start();
+    fs_add_volume(&volume);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -515,6 +534,8 @@ static const struct {
     { "argument-no-names", argument_no_names },
     { "two-arguments", two_arguments },
     { "many-arguments", many_arguments },
+    { "add-volume-twice", add_volume_twice },
+    { "add-volume-late", add_volume_late },
 };
 
 void kernel_main(void)

@@ -158,7 +158,8 @@ static void record(void)
 
     image.sectors.write = record_write;
     image.sectors.flush = record_flush;
-    CHECK(fat_mount(&image.sectors, &fat) == OK && files_mount(fat, "sd", fat_remove_left, &v) == OK);
+    CHECK(fat_mount(&image.sectors, &fat) == OK);
+    CHECK(files_mount(fat, "sd", fat_remove_left, false, &v) == OK);
     for (step = 0; step < STEPS; step++) {
         memcpy(expected[step + 1], expected[step], sizeof expected[0]);
         do_step(v, &steps[step], expected[step], expected[step + 1]);
@@ -319,7 +320,7 @@ static void check_cut(unsigned cut, bool in_order)
             if (cut == finished_at[i] && in_order && (fat_needs_repair(fat) || state != 0))
                 fail(cut, in_order, "it should be finished");
         uint64_t free_before = info.free;
-        CHECK(files_mount(fat, "sd", fat_remove_left, &v) == OK);
+        CHECK(files_mount(fat, "sd", fat_remove_left, false, &v) == OK);
         /* Another name may lead to what was in .removed, so its space stays in use. */
         CHECK(volume_info(v, &info) == OK);
         if ((fat_needs_repair(fat) || strcmp(info.format, "FAT12") == 0) &&

@@ -39,9 +39,11 @@ struct Event {
 /* One card, from its mounting until everybody knows that it was unmounted. The two events are here
  * so that telling them never needs memory. */
 struct Mounting {
-    Card card;
+    Card card;      /* unused for an added volume */
     Volume *volume; /* of fs: what the events tell */
-    Volume *fat, *files; /* the second is above the first. NULL after unmounting */
+    Volume *fat;    /* NULL for an added volume, and after unmounting */
+    Volume *files;  /* above fat, or above the added volume. NULL after unmounting */
+    bool read_only;
     bool save_failed; /* the log says so */
     bool measured;  /* its free space is known, so asking again is fast */
     Event mounted, unmounted;
@@ -63,6 +65,7 @@ struct Open {
 typedef struct Slot Slot;
 struct Slot {
     Volume volume;
+    Volume *added; /* of fs_add_volume: always here, in place of cards. Or NULL */
 
     /* The volume's lock, held during a whole call. It covers these: */
     Lock lock;
@@ -71,7 +74,7 @@ struct Slot {
 
     /* fs_lock covers all below. */
     Place place;
-    bool untried;     /* a new card, which nobody has tried to mount */
+    bool untried;     /* a new card, or the added volume, which nobody has tried to mount */
     bool mounted;     /* false from the moment that its card goes */
     bool logged;      /* the log says that it is mounted */
     Error problem;    /* why the card that is in can't be mounted, or OK */
@@ -230,7 +233,7 @@ static Slot *place_for(const Device *d, const DiskInfo *info, bool *is_same)
                 return s;
             if (!waiting)
                 waiting = s;
-        } else if (!s->place.device && !s->place.waiting && !empty) {
+        } else if (!s->added && !s->place.device && !s->place.waiting && !empty) {
             empty = s;
         }
     }
@@ -278,7 +281,8 @@ static void added_event(Device *d)
     if (found)
         wake_thread();
     else
-        log_error("fs", "%s is ignored: there are %d cards already", d->name, SLOTS);
+        log_error("fs", "%s is ignored: there are %d cards already", d->name,
+                  slots[0].added ? SLOTS - 1 : SLOTS);
 }
 
 static void removed_event(Device *d, bool restarting)
@@ -358,6 +362,23 @@ static Error close_below(Slot *s, Open *o)
     return e;
 }
 
+/* ---- What only a card has: an added volume writes at once, and has no mark ---- */
+
+static bool is_unsaved(const Mounting *m)
+{
+    return m->fat && fat_is_unsaved(m->fat);
+}
+
+static bool needs_repair(const Mounting *m)
+{
+    return m->fat && fat_needs_repair(m->fat);
+}
+
+static Error finish(Mounting *m)
+{
+    return m->fat ? fat_finish(m->fat) : OK;
+}
+
 /* ---- Saving. With the volume's lock held ---- */
 
 /* After any call that may have written on the card: when to save it, and the values. */
@@ -365,7 +386,7 @@ static void plan_save(Slot *s)
 {
     const Mounting *m = s->mounting;
     unsigned unsaved = files_unsaved(m->files);
-    bool needed = unsaved > 0 || fat_is_unsaved(m->fat);
+    bool needed = unsaved > 0 || is_unsaved(m);
     uint64_t now = time_now_us();
 
     lock(&fs_lock);
@@ -385,18 +406,18 @@ static void plan_save(Slot *s)
 static Error save_card(Slot *s)
 {
     Mounting *m = s->mounting;
-    bool before = fat_needs_repair(m->fat);
+    bool before = needs_repair(m);
     Error e = files_save(m->files), finish_error = OK;
 
     if (e == OK) /* or the mark stays on */
-        e = finish_error = fat_finish(m->fat);
+        e = finish_error = finish(m);
     plan_save(s);
     lock(&fs_lock);
     if (e != OK && s->save_us) {
         s->changed_us = time_now_us();
         s->save_us = s->changed_us + SAVE_AGAIN_US;
     }
-    s->needs_repair = fat_needs_repair(m->fat);
+    s->needs_repair = needs_repair(m);
     update_lists();
     if (s->needs_repair && !before)
         log_error("fs", "%s: its driver was restarted during a write: something may be lost, and "
@@ -410,16 +431,28 @@ static Error save_card(Slot *s)
 
 /* ---- Mounting. With the volume's lock held ---- */
 
+/* An added volume can't be taken out. */
 static bool is_card_in(const Slot *s)
 {
     lock(&fs_lock);
-    bool in = s->mounting && card_is_in(&s->mounting->card);
+    bool in = s->mounting && (s->added || card_is_in(&s->mounting->card));
     unlock(&fs_lock);
     return in;
 }
 
+static Error mount_added(Slot *s, Mounting *m)
+{
+    VolumeInfo info;
+    Error e = volume_info(s->added, &info);
+
+    if (e != OK)
+        return e;
+    m->read_only = info.read_only;
+    return files_mount(s->added, s->name, m->read_only ? NULL : volume_remove, true, &m->files);
+}
+
 /* reason: only after an error, and empty if the error says it all. */
-static Error mount_below(Slot *s, Mounting *m, char *reason, size_t size)
+static Error mount_fat(Slot *s, Mounting *m, char *reason, size_t size)
 {
     Partition partition;
     Error e = card_open(&m->card, &s->place, reason, size);
@@ -437,8 +470,8 @@ static Error mount_below(Slot *s, Mounting *m, char *reason, size_t size)
     unlock(&fat_lock);
     if (e != OK)
         return e;
-    e = files_mount(m->fat, s->name, m->card.sectors.read_only ? NULL : fat_remove_left,
-                    &m->files);
+    m->read_only = m->card.sectors.read_only;
+    e = files_mount(m->fat, s->name, m->read_only ? NULL : fat_remove_left, false, &m->files);
     if (e != OK) {
         lock(&fat_lock);
         fat_unmount(m->fat);
@@ -465,11 +498,12 @@ static Error mount_card(Slot *s)
 
     if (m) {
         *m = (Mounting){ .volume = &s->volume };
-        e = mount_below(s, m, reason, sizeof reason);
+        e = s->added ? mount_added(s, m) : mount_fat(s, m, reason, sizeof reason);
     }
 
     lock(&fs_lock);
-    bool in = (s->place.device || s->place.waiting) && s->place.number == number;
+    bool in = s->added ||
+              ((s->place.device || s->place.waiting) && s->place.number == number);
     if (e == OK) {
         s->mounting = m;
         s->mounted = in; /* if not, fs's thread unmounts it soon */
@@ -477,10 +511,10 @@ static Error mount_card(Slot *s)
         s->problem = OK;
         s->format[0] = '\0';
         s->size = s->free = 0;
-        s->read_only = m->card.sectors.read_only;
+        s->read_only = m->read_only;
         s->unsaved = 0;
         s->save_us = 0;
-        s->needs_repair = fat_needs_repair(m->fat);
+        s->needs_repair = needs_repair(m);
         if (s->needs_repair)
             log_error("fs", "%s: was not finished when it was last used, and may need a repair",
                       s->name);
@@ -509,9 +543,11 @@ static void unmount_card(Slot *s)
     while (s->open)
         close_below(s, s->open);
     files_unmount(m->files); /* nothing is open, so these two can't fail */
-    lock(&fat_lock);
-    fat_unmount(m->fat);
-    unlock(&fat_lock);
+    if (m->fat) {
+        lock(&fat_lock);
+        fat_unmount(m->fat);
+        unlock(&fat_lock);
+    }
     m->fat = m->files = NULL;
     s->mounting = NULL;
 
@@ -1071,6 +1107,17 @@ void fs_init(void)
     events_register(&disk_events.common);
 }
 
+/* May run before fs_init, which must leave this as it is. */
+void fs_add_volume(Volume *below)
+{
+    if (atomic_load(&started) || slots[0].place.device)
+        kernel_crash("fs_add_volume called too late");
+    if (slots[0].added)
+        kernel_crash("fs_add_volume called twice");
+    slots[0].added = below;
+    slots[0].untried = true;
+}
+
 void fs_register(MountEvents *new_events)
 {
     if (atomic_load(&started))
@@ -1153,7 +1200,7 @@ static Slot *slot_by_name(const char *name, char *answer, size_t size)
 
     lock(&fs_lock);
     for (Slot *s = slots; s < slots + SLOTS; s++)
-        if (s->place.device && strcmp(s->name, name) == 0)
+        if ((s->added || s->place.device) && strcmp(s->name, name) == 0)
             found = s;
     unlock(&fs_lock);
     if (!found)

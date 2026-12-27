@@ -19,6 +19,7 @@ Files on the card, and mounting. What it must do and its general decisions: `des
 | `third_party/fatfs/` | FatFs with its author's patches; ours is only `ffconf.h` (its README) |
 | `test/kernel/volume.h` | The tests that any `Volume` must pass |
 | `test/kernel/fs-cards.c`, `fs-writing.c`, `memory-cards.h` | The module with up to 5 cards in memory; the shared tests through it |
+| `test/kernel/fs-added.c` | `fs_add_volume`, with `ramdisk`'s volume as `sd`: the shared tests, dates changed below, cards beside it |
 | `test/pc/fs.c` | The module with the emulator's card: taken out, swapped, read-only; removed while open; dates |
 | `test/kernel/fs-restart.c` | Restarts of the driver, cards swapped or pulled out, a damaged sector, `fs_stop` |
 | `test/pc/fs-saving.c` | Saving by itself, on the emulator's card, checked with `fsck` |

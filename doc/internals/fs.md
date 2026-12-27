@@ -24,6 +24,8 @@ finished [has a mark](#the-not-finished-mark).
   ignored, and the log says so.
 - One card gives one volume: its first partition with FAT or exFAT.
 - A name keeps its `Volume` for ever: the next card with that name has the same pointer.
+- `sd` can be a volume that isn't on a card, given with [`fs_add_volume`](#fs_add_volume). The
+  first card is then `sd2`, and there are at most three.
 
 ```
 fs: sd: ignored 1 other partition
@@ -123,7 +125,7 @@ as a volume of its own between fs and the FAT code, or whatever else keeps the f
 ```
 fs.c      names, cards, locks
 files.c   files that are open, exact dates
-fat.c     FAT and exFAT, one user for each file
+fat.c     FAT and exFAT, one user for each file; or the volume of fs_add_volume
 ```
 
 - Below, each file is open once, for reading until the first who writes. Its `id` tells
@@ -148,7 +150,7 @@ fat.c     FAT and exFAT, one user for each file
 ```c fragment
 Error files_mount(Volume *below, const char *name,
                   Error (*remove_left)(Volume *below, const char *path),
-                  Volume **volume);
+                  bool has_exact_dates, Volume **volume);
 Error files_unmount(Volume *volume);
 Error files_save(Volume *volume);
 unsigned files_unsaved(const Volume *volume);
@@ -156,7 +158,8 @@ unsigned files_unsaved(const Volume *volume);
 
 The volume below must be used only through the new one, one call at a time. `name` is for
 the log. `remove_left` removes each thing that a power cut left in `.removed`; it is NULL if
-the card is read-only. `files_save` saves the changed files, and `files_unsaved` counts them.
+the card is read-only. With `has_exact_dates` the [dates](#exact-dates) always come from below.
+`files_save` saves the changed files, and `files_unsaved` counts them.
 
 ## Exact dates
 
@@ -170,6 +173,9 @@ may be later.
 A list has no ids. So for each thing whose date on the card may be one of those, it is looked
 for by its path, which makes a list slower just after many changes. If the time zone changes
 meanwhile, a list may show the card's date until the next change.
+
+A volume of [`fs_add_volume`](#fs_add_volume) keeps exact dates itself, so none of this is used
+for it. A date changed there by others is seen at once, also of an open file.
 
 ## Looking and commanding
 
@@ -212,6 +218,7 @@ thread is already telling some, it goes on with the new ones, and the other does
 ## Functions
 
 - [`fs_init`, `fs_start`](#fs_init-and-fs_start): for the kernel's start
+- [`fs_add_volume`](#fs_add_volume): `sd` without a card
 - [`fs_stop`](#fs_stop): for its end
 - [`MountEvents`, `fs_register`](#mountevents): hearing about cards
 - [`fs_next`](#fs_next): what is mounted
@@ -226,6 +233,26 @@ void fs_start(void);
 
 `kernel_main` calls the first before `drivers_start`, and the second after it. When
 `fs_start` returns, the cards that were in are mounted.
+
+### fs_add_volume
+
+```c fragment
+void fs_add_volume(Volume *below);
+```
+
+`fs_start` mounts this volume as `sd`, in place of the first card. It is for the emulator, whose
+card can be a folder; nothing uses it yet. Files are opened, removed and renamed through fs as on
+a card, and it is unmounted and mounted by hand in the same way. It can't be taken out, has no
+"not finished" mark, and never needs a repair.
+
+The volume must:
+
+- keep exact dates, from [`volume_now`](volume.md#making-a-volume)
+- write at once, so that only `file_flush` is needed to save a file
+- stay for ever, and be changed by the rest of the kernel only through fs
+
+Its calls come one at a time. Call it once, before a card can come: before `drivers_start`, and
+even before `fs_init`. A second call, or one that comes too late, is a kernel crash.
 
 ### fs_stop
 

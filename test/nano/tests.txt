@@ -42,6 +42,7 @@ borrow              test/kernel/borrow.c                fresh
 fs-cards            test/kernel/fs-cards.c              fresh
 fs-restart          test/kernel/fs-restart.c            fresh
 fs-writing          test/kernel/fs-writing.c            skip
+fs-added            test/kernel/fs-added.c              skip
 ramdisk             test/kernel/ramdisk.c               fresh
 ramdisk-shared      test/kernel/ramdisk-shared.c        fresh
 rom                 test/kernel/rom.c                   fresh

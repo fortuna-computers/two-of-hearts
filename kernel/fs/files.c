@@ -16,6 +16,7 @@ typedef struct {
     Volume volume;
     Volume *below;
     const char *name;
+    bool has_exact_dates;   /* below, so dates.c isn't used */
     Shared *files;          /* open */
     Listed *folders;        /* open */
     uint64_t removed_id;    /* of REMOVED_FOLDER; 0 while there is none */
@@ -64,6 +65,43 @@ struct Listed {
     char *path, *new_path; /* as in Shared. With room for a name after it */
     Listed *next;
 };
+
+/* ---- Exact dates, for a volume that doesn't keep them ---- */
+
+static void set_date(const Files *v, uint64_t id, int64_t changed, int64_t saved)
+{
+    if (!v->has_exact_dates)
+        dates_set(v->below, id, changed, saved);
+}
+
+static void get_date(const Files *v, uint64_t id, int64_t *changed)
+{
+    if (!v->has_exact_dates)
+        dates_get(v->below, id, changed);
+}
+
+static bool may_have_date(const Files *v, int64_t on_card)
+{
+    return !v->has_exact_dates && dates_may_have(v->below, on_card);
+}
+
+static void move_date(const Files *v, uint64_t old_id, uint64_t new_id)
+{
+    if (!v->has_exact_dates)
+        dates_move(v->below, old_id, new_id);
+}
+
+static void forget_date(const Files *v, uint64_t id)
+{
+    if (!v->has_exact_dates)
+        dates_forget(v->below, id);
+}
+
+static void forget_all_dates(const Files *v)
+{
+    if (!v->has_exact_dates)
+        dates_forget_all(v->below);
+}
 
 /* ---- Paths ---- */
 
@@ -155,13 +193,17 @@ static Shared *find_shared(const Files *v, const FileInfo *info)
     return NULL;
 }
 
-static void get_shared_info(const Shared *s, FileInfo *info)
+/* info has what is known without asking the open file. */
+static void get_shared_info(const Files *v, const Shared *s, FileInfo *info)
 {
-    FileInfo below;
-    uint64_t size = info->size;
+    FileInfo below = *info;
 
+    if (s->below && file_info(s->below, &below) != OK)
+        below = *info;
     *info = s->info;
-    info->size = s->below && file_info(s->below, &below) == OK ? below.size : size;
+    info->size = below.size;
+    if (v->has_exact_dates)
+        info->changed = below.changed;
 }
 
 /* What the card doesn't know: of an open file, and exact dates. info has its id. */
@@ -170,9 +212,9 @@ static void correct_info(const Files *v, FileInfo *info)
     const Shared *s = find_shared(v, info);
 
     if (s)
-        get_shared_info(s, info);
+        get_shared_info(v, s, info);
     else
-        dates_get(v->below, info->id, &info->changed);
+        get_date(v, info->id, &info->changed);
 }
 
 /* What is at this path was created, by a call that began at `started`. */
@@ -181,7 +223,7 @@ static void set_date_of_new(Files *v, const char *path, int64_t started)
     FileInfo info;
 
     if (volume_file_info(v->below, path, &info) == OK)
-        dates_set(v->below, info.id, started, volume_now());
+        set_date(v, info.id, started, volume_now());
 }
 
 /* ---- Files that are open ---- */
@@ -193,7 +235,7 @@ static Error save(Files *v, Shared *s)
     Error e = file_flush(s->below);
     if (e == OK && s->changed) {
         s->changed = s->save_failed = false;
-        dates_set(v->below, s->info.id, s->info.changed, volume_now());
+        set_date(v, s->info.id, s->info.changed, volume_now());
     }
     return e;
 }
@@ -280,7 +322,7 @@ static Error make_shared(Files *v, const char *path, File *below, Shared **share
         return e;
     }
     *s = (Shared){ .below = below, .path = copy, .info = info, .next = v->files };
-    dates_get(v->below, info.id, &s->info.changed);
+    get_date(v, info.id, &s->info.changed);
     v->files = s;
     *shared = s;
     return OK;
@@ -344,12 +386,12 @@ static Error end_shared(Files *v, Shared *s)
     Error e = take_save_error(s, s->changed ? save(v, s) : s->failed);
 
     if (e != OK) /* the date on the card may be a newer one */
-        dates_forget(v->below, s->info.id);
+        forget_date(v, s->info.id);
     close_below(s);
     if (s->removed) {
         Error remove_error = volume_remove(v->below, s->path);
 
-        dates_forget(v->below, s->info.id);
+        forget_date(v, s->info.id);
         if (remove_error != OK && remove_error != ERROR_GONE)
             log_error("fs", "%s: %s stays until the next mount: %s", v->name, s->path,
                       error_text(remove_error));
@@ -474,8 +516,9 @@ static Error info_of_file(File *file, FileInfo *info)
 
     if (!s->below)
         return s->failed;
+    *info = s->info;
     info->size = 0;
-    get_shared_info(s, info);
+    get_shared_info((Files *)file->volume, s, info);
     return OK;
 }
 
@@ -600,7 +643,7 @@ static void correct_listed_info(Files *v, Listed *f, const char *name, FileInfo 
     size_t length = strlen(f->path);
     FileInfo by_path;
 
-    if (!dates_may_have(v->below, info->changed))
+    if (!may_have_date(v, info->changed))
         return;
     snprintf(f->path + length, 1 + FILE_NAME_SIZE, "%s%s", length ? "/" : "", name);
     if (volume_file_info(v->below, f->path, &by_path) == OK) {
@@ -732,7 +775,7 @@ static Error move(Files *v, const char *from, const char *to, FileInfo *info)
 
     e = volume_rename(v->below, from, to);
     if (e == OK && volume_file_info(v->below, to, &after) == OK) {
-        dates_move(v->below, info->id, after.id);
+        move_date(v, info->id, after.id);
         info->id = after.id;
     }
     for (Shared *s = v->files; s; s = s->next) {
@@ -786,7 +829,7 @@ static Error move_to_removed(Files *v, const char *path, FileInfo *info, Removed
 /* What was removed is known by nobody any more. */
 static void forget(Files *v, const FileInfo *info)
 {
-    dates_forget(v->below, info->id);
+    forget_date(v, info->id);
     if (info->type != FILE_FOLDER)
         return;
     for (Listed *f = v->folders; f; f = f->next)
@@ -858,9 +901,9 @@ static Error change(Volume *volume, const char *path, const FileChanges *changes
         return e;
     e = volume_change(v->below, path, changes);
     if (e == OK && changes->set_changed)
-        dates_forget(v->below, info.id);
+        forget_date(v, info.id);
     if (s && volume_file_info(v->below, path, &info) == OK) {
-        dates_get(v->below, info.id, &info.changed);
+        get_date(v, info.id, &info.changed);
         s->info = info;
     }
     return e;
@@ -1049,14 +1092,16 @@ static const VolumeFunctions functions = {
 };
 
 Error files_mount(Volume *below, const char *name,
-                  Error (*remove_left)(Volume *below, const char *path), Volume **volume)
+                  Error (*remove_left)(Volume *below, const char *path), bool has_exact_dates,
+                  Volume **volume)
 {
     Files *v = mem_alloc(sizeof *v);
 
     *volume = NULL;
     if (!v)
         return ERROR_NO_MEMORY;
-    *v = (Files){ .volume.functions = &functions, .below = below, .name = name };
+    *v = (Files){ .volume.functions = &functions, .below = below, .name = name,
+                  .has_exact_dates = has_exact_dates };
     if (remove_left) {
         Error e = empty_removed_folder(v, remove_left);
 
@@ -1103,7 +1148,7 @@ Error files_unmount(Volume *volume)
 
     if (v->files || v->folders)
         return ERROR_FILE_OPEN;
-    dates_forget_all(v->below);
+    forget_all_dates(v);
     mem_free(v);
     return OK;
 }

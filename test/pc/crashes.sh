@@ -65,6 +65,8 @@ expect_crash misuse argument-no-name  'action act: an argument has no name'
 expect_crash misuse argument-no-names 'action act: argument color has no names'
 expect_crash misuse two-arguments     'action act: argument same is there twice'
 expect_crash misuse many-arguments    'action act has more than 8 arguments'
+expect_crash misuse add-volume-twice  'fs_add_volume called twice'
+expect_crash misuse add-volume-late   'fs_add_volume called too late'
 
 expect_crash crash call          'CRASH: reason 42'     crash_by_call
 expect_crash crash write-to-null 'memory fault at 0x0'  write_to_null

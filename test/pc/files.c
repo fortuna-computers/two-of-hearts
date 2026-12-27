@@ -26,7 +26,7 @@ static void mount(Card *c, const char *name)
 {
     image_open(&c->image, name);
     CHECK(fat_mount(&c->image.sectors, &c->fat) == OK);
-    CHECK(files_mount(c->fat, "sd", volume_remove, &c->volume) == OK);
+    CHECK(files_mount(c->fat, "sd", volume_remove, false, &c->volume) == OK);
 }
 
 static void unmount(Card *c)
