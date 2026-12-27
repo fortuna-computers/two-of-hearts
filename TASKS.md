@@ -67,7 +67,6 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 |---|---|:-:|:-:|---|---|
 | 6.5b SD card as a PC folder, and the default one. Plan: `.claude/plans/card-folder.md`. | 6.5a | ✅ | ✅ | M | Opus |
 | 6.8 Board speed mode: screen copies and SD card at the board's measured speeds. | the window manager | ✅ | ✅ | | |
-| 6.9c The queue runs up to three sessions at once, each in a worktree, and starts by itself every task that is ready. Built; left: its trial on the Raspberry Pi with two real tasks. Plan: `.claude/plans/parallel-queue.md`. | Andre | ✅ | ✅ | M | Opus |
 
 ### 7. Kernel modules
 

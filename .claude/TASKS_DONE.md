@@ -78,6 +78,7 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 - [x] 6.6d2 The emulator's invented Bluetooth: the driver `bluetooth` with a keyboard, a mouse and a speaker that refuses, `platform/pc/bluetooth.c`; a paired keyboard or mouse is a second device that tests move (`platform/pc/input.c`); tested in `test/pc/bluetooth.c` and `input.c`; described in `doc/internals/emulator.md` "Bluetooth"; done 2026-12-26.
 - [x] 6.9a Parallel developments, the rules: the column `Needs` in `TASKS.md`, one lock for the board from any worktree, `scripts/board-lock.sh`, and the skills and working agreement that use them; done 2026-12-27.
 - [x] 6.9b Trial: two unattended Claude sessions at once, each in a worktree, built, tested, committed and pushed without a dialog or a refusal; done 2026-12-27.
+- [x] 6.9c The queue that develops every ready task, up to three at once, each in a worktree, `.claude/skills/dev/queue.py` (tests: `test_queue.py`), in place of `queue.sh`; described in `.claude/UNATTENDED_QUEUE.md`; tried on the Raspberry Pi with 3.2a and 6.5a at once; done 2026-12-27.
 
 ### 7. Kernel modules
 
