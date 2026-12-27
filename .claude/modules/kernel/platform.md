@@ -96,3 +96,8 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 - **2026-12-26, On the Nano kshell runs on its own static stack of 16 KB after a crash, and `restart` is then `esp_restart_noos` (4.2i).** Why: the thread's stack may have run out, and IDF's shutdown handlers may wait for a lock.
 - **2026-12-26, If the window's own thread crashes, kshell runs in it and keeps the window working (4.2h).** From `console_read`. Why: only that thread may use SDL.
 - **2026-12-26, Tests with `keys=` are followed by a reset (4.2i).** Why: kshell takes what arrives, and would take the name of the next test.
+- **2026-12-27, Each user of the emulator's link has a file descriptor of a fixed pair (3.5a1).** When one leaves, a socket that isn't connected takes its place. Why: no lock can be taken, since it must work after a crash, and a thread that is late with a write then reaches neither the next user nor another file.
+- **2026-12-27, A line of the log goes to whoever is at the link, bytes of `link_write` only to the one they were for (3.5a1).** If that one has just left, the line goes to the next user and the bytes are lost. Why: a packet belongs to one connection.
+- **2026-12-27, The names of a crash's functions go through a pipe (3.5a1).** Linux writes them only into a file, and the link's user must get the whole report.
+- **2026-12-27, Only the Linux user who started the emulator can connect to the link (3.5a1).** Why: whoever connects can do anything to that computer.
+- **2026-12-27, After a crash, the emulator ends with the link's last user only if there was one and no terminal (3.5a1).** Why: a terminal's emulator in the background may come back.
