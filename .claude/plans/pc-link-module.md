@@ -62,7 +62,7 @@ Files: `pc-link.c` (the thread, the part, pause), `requests.c` with `requests.h`
 1. `log_write_packet`; `requests.c`; `pc-link.c`; `main.c`.
 2. Kshell's pause.
 3. The tests.
-4. Documents: `pc-link.md` (the messages, with one request and its answer byte by byte; the reference of `pc-link.h`; it is no longer "only packets"), `kernel-log.md`, `kernel-kshell.md` (the pause), `emulator.md` "The link", `README.md` ("Modules"; the diagram's box, as in 7.18's plan). The Code map.
+4. Documents: `pc-link.md` (the messages, with one request and its answer byte by byte; the reference of `pc-link.h`; it is no longer "only packets"), `kernel-log.md`, `kernel-kshell.md` (the pause), `emulator.md` "The link", `README.md` ("Modules"; the diagram's box loses its dashed border, as `DOCUMENTATION.md` says). The Code map.
 
 ## Tests
 

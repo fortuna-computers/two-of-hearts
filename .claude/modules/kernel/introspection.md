@@ -24,3 +24,8 @@ Kernel calls for debugging: the values and actions of all parts, for one program
   - What isn't normal comes marked, with the reason as text. No operation checks everything.
   - Nothing works after a crash: kshell reads the tables itself.
   - It isn't a part: it keeps nothing that could be shown.
+- **2026-12-27, Small choices of the code (7.18).** (Claude.)
+  - An answer at an address where its struct can't be is `ERROR_BAD_REQUEST`, as a wrong size is: the kernel would write 64-bit numbers there.
+  - All 8 texts of a request must end with a zero, also those that `texts_count` doesn't count: what isn't used is zero, so anything else is a mistake.
+  - A refused change always says why in its answer, so that a program needn't make the sentence.
+  - In the test programs `introspect` is in `start.c`, not in `program.h`: `introspection.h` already declares it, for the kernel and programs alike.
