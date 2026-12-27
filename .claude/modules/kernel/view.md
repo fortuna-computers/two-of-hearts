@@ -1,6 +1,6 @@
 # view
 
-Streams, blocks and databases: the three ways to read and change what is there, in a file or in memory, and the TOML and JSON text of databases. Between `resolver` and the other modules (DECISIONS "One module for streams, blocks and databases"). Task 7.5. Being designed (since 2026-12-27), not built.
+Streams, blocks and databases: the three ways to read and change what is there, in a file or in memory, and the TOML and JSON text of databases. Between `resolver` and the other modules (DECISIONS "One module for streams, blocks and databases"). Task 7.5. Design finished 2026-12-27 (Andre), not built.
 
 The choices without a reference are in "The small choices", below.
 
@@ -53,5 +53,6 @@ Those about what programs see are in DECISIONS, marked (7.5).
 
 ## Open design questions
 
-- The calls, exactly: those of programs, and the struct that modules register.
+For `/planning`:
+- The calls, exactly: those of programs, and the struct that modules register. They are interfaces between modules, so Andre decides them.
 - When a save swaps the files, the new one needs the marks (executable, read-only) of the old one.

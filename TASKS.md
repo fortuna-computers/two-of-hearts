@@ -72,8 +72,8 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 7.4 `resolver`: finds which module owns a path. Everything that opens by path needs it. Designed; plan it after the design of `view` (7.5), which defines the struct that modules register. | | | Opus |
-| 7.5 `view`: streams, blocks and databases, in files of any volume or in memory; JSON and TOML. Before `process`, whose folders and entries are databases. | | | Opus |
+| 7.4 `resolver`: finds which module owns a path. Everything that opens by path needs it. Designed; plan it with `view` (7.5): they share the struct that modules register. | | | Opus |
+| 7.5 `view`: streams, blocks and databases, in files of any volume or in memory; TOML and JSON. Designed: `modules/kernel/view.md`. Before `process`, whose folders and entries are databases. | | | Opus |
 | 7.8 `process`: `/proc`, programs, threads, memory, `signals`; what each program has open, locks and waiting. Large: may be designed in parts. After 6.2b, 7.4 and 7.5. | | | Opus |
 | 7.6 `ipc`: the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`. After 7.8. | | | Opus |
 | 7.9 `system`: `/dev/clock`, `power`, `random`, `null`, `log`. The simplest devices, so the first to try the way from a program to a device. After 7.8. | | | Opus |
