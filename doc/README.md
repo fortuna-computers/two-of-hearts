@@ -43,3 +43,53 @@ is for, and its functions one by one.
       - [value.h](internals/parts.md#valueh): the tables of their values
       - [volume.h](internals/volume.md): files and folders, in any file system
       - [program.h](internals/kernel-programs.md): the running programs
+
+## Two of Hearts internals
+
+Programs reach the hardware through the kernel only. Its modules turn the devices into what
+programs use, and each driver works for one type of device. In the diagram, `windows` to
+`system` are each right above the drivers they use.
+
+```
+┌─ USERLAND ─────────────────────────────────────────────────────────────────┐
+│  ┌────────────────┬─────────────────┬─────────────────┬─────────────────┐  │
+│  │ window manager │      shell      │  applications   │      games      │  │
+│  ├────────────────┴─────────────────┴─────────────────┴─────────────────┤  │
+│  │                             POSIX layer                              │  │
+│  └──────────────────────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────┬──────────────────────────────────────┘
+                                      │  kernel calls, by number
+┌─ KERNEL ────────────────────────────┴──────────────────────────────────────┐
+│  MODULES                                                                   │
+│  ┌───────────┬───────────┬───────────┬───────────┬───────────┬──────────┐  │
+│  │ resolver  │  process  │    ipc    │ database  │ settings  │   copy   │  │
+│  ├───────────┴───────────┼───────────┴──────────┬┴───────────┴──────────┤  │
+│  │       ramdisk *       │        rom *         │     introspection     │  │
+│  ├─────────┬──────────┬──┴─────┬─────────┬──────┴────┬─────────┬────────┤  │
+│  │ windows │  input   │ audio  │   net   │ bluetooth │  fs *   │ system │  │
+│  │         │          │        │         │           │ storage │        │  │
+│  └─────────┴──────────┴────────┴─────────┴───────────┴─────────┴────────┘  │
+│                                                                            │
+│  DRIVERS                                                                   │
+│  ┌─────────┬──────────┬────────┬─────────┬───────────┬─────────┬────────┐  │
+│  │ screen  │ keyboard │ sound  │ network │    bt     │   sd    │  rtc   │  │
+│  │         │  mouse   │        │  wifi   │           │         │        │  │
+│  ├─────────┴──────────┴──┬─────┴─────────┴──────┬────┴─────────┴────────┤  │
+│  │         nvram         │        serial        │          i2c          │  │
+│  └───────────────────────┴──────────────────────┴───────────────────────┘  │
+└─────────────────────────────────────┬──────────────────────────────────────┘
+                                      │  platform.h, and each driver's own code
+┌─ HARDWARE ──────────────────────────┴──────────────────────────────────────┐
+│          the Nano (ESP32-P4)   or   a Linux PC, with the emulator          │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+This is the whole design, and part of it isn't built yet:
+- **Modules**: the ones with `*` are built.
+- **Drivers**: the [emulator](internals/emulator.md) has all but `serial` and `i2c`. The
+  [Nano](internals/nano.md) has none yet.
+- **Userland**: nothing of it is built. The emulator runs small test programs, which call the
+  kernel directly.
+
+[Kshell](user/kshell.md) isn't in the diagram: it is beside the kernel, for when something is
+wrong, and needs no program to work.
