@@ -1,6 +1,24 @@
-# Internals
+# Two of Hearts internals
 
 How Two of Hearts works inside, for whoever changes it.
+
+![Diagram: programs use the POSIX layer, which calls the kernel. In the kernel, process and
+resolver find the module that owns each path, and the modules use the drivers, which use the
+hardware](img/internals.png)
+
+An arrow goes from who asks to who answers. Events, such as a key press or a card put in, go
+the other way.
+
+The diagram shows the whole design. What has a dashed border isn't built yet, so its arrows may
+still change. The filled drivers are those of the [emulator](emulator.md); the
+[Nano](nano.md) has none yet. Small test programs run in the emulator, and call the kernel
+without the POSIX layer.
+
+[Kshell](../user/kshell.md) isn't in the diagram: it is beside the kernel, for when something is
+wrong, and needs no program to work.
+
+There are two kinds of page: [How it works](#how-it-works) describes in words, and
+[Headers](#headers) is the reference, function by function.
 
 ## How it works
 
