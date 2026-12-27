@@ -224,6 +224,52 @@ static void test_write_errors(Written *w)
     CHECK(!failed && failing > 10);
 }
 
+/* What fat_remove_left does with each thing, on a card mounted with the mark or without it. */
+static void test_removing_left(const char *size, const char *make, const char *check, bool marked)
+{
+    static const FileChanges read_only = { .set_read_only = true, .read_only = true };
+    static char data[50000];
+    bool keeps = marked || strstr(make, "-F 12");
+    Written w, copy;
+    VolumeInfo before, after;
+    size_t written;
+    File *file;
+
+    if (!make_written(&w, size, make, check))
+        return;
+    CHECK(volume_open(w.volume, "file", OPEN_WRITE | OPEN_NEW, &file) == OK);
+    CHECK(file_append(file, data, sizeof data, &written) == OK && file_close(file) == OK);
+    CHECK(volume_create_folder(w.volume, "folder") == OK);
+    volume_put(w.volume, "empty", "");
+    volume_put(w.volume, "kept", "1");
+    CHECK(volume_change(w.volume, "kept", &read_only) == OK);
+    if (marked) /* as a cut would leave it: the mark is still on */
+        run("cp written.img left.img");
+    CHECK(fat_finish(w.volume) == OK && fat_unmount(w.volume) == OK);
+    image_close(&w.image);
+    if (!marked)
+        run("cp written.img left.img");
+
+    image_open(&copy.image, "left.img");
+    CHECK(fat_mount(&copy.image.sectors, &copy.volume) == OK);
+    CHECK(fat_needs_repair(copy.volume) == (marked && !strstr(make, "-F 12")));
+    CHECK(volume_info(copy.volume, &before) == OK);
+    CHECK(fat_remove_left(copy.volume, "file") == OK);
+    CHECK(volume_look(copy.volume, "file") == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_info(copy.volume, &after) == OK);
+    CHECK(keeps ? after.free == before.free : after.free > before.free);
+    CHECK(fat_remove_left(copy.volume, "folder") == OK);
+    CHECK(volume_look(copy.volume, "folder") == (keeps ? OK : ERROR_FILE_NOT_FOUND));
+    CHECK(fat_remove_left(copy.volume, "empty") == OK);
+    CHECK(volume_look(copy.volume, "empty") == ERROR_FILE_NOT_FOUND);
+    CHECK(fat_remove_left(copy.volume, "kept") == ERROR_FILE_READ_ONLY);
+    CHECK(volume_has(copy.volume, "kept", "1"));
+    CHECK(fat_remove_left(copy.volume, "nothing") == ERROR_FILE_NOT_FOUND);
+    CHECK(fat_unmount(copy.volume) == OK);
+    image_close(&copy.image);
+    run("rm written.img left.img");
+}
+
 static void test_writing(const char *format, const char *size, const char *make, const char *check)
 {
     bool is_exfat = strcmp(format, "exFAT") == 0;
@@ -333,6 +379,12 @@ void kernel_main(void)
     test_writing("FAT32", "40M", "mkfs.fat -F 32 -s 1", "fsck.fat -n");
     test_writing("exFAT", "20M", "mkfs.exfat", "fsck.exfat -n");
     test_writing("exFAT", "5M", "mkfs.exfat -c 512", "fsck.exfat -n");
+    for (int marked = 0; marked < 2; marked++) {
+        test_removing_left("8M", "mkfs.fat -F 12 -s 8", "fsck.fat -n", marked);
+        test_removing_left("20M", "mkfs.fat -F 16", "fsck.fat -n", marked);
+        test_removing_left("40M", "mkfs.fat -F 32 -s 1", "fsck.fat -n", marked);
+        test_removing_left("20M", "mkfs.exfat", "fsck.exfat -n", marked);
+    }
     test_largest_file(false);
     test_largest_file(true);
     images_end();

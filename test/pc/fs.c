@@ -191,11 +191,29 @@ static void test_removed(Volume *v)
     save();
     CHANGE("mv card.img first.img && mv killed.img card.img", 1, 1);
     WAIT_FOR(FREE > 0);
-    CHECK(before - FREE < 2000 && volume_has(v, "which", "first"));
+    /* The mark was on, so the space of the removed file stays in use. */
+    CHECK(before - FREE >= sizeof data && volume_has(v, "which", "first"));
     CHANGE("mv card.img killed.img", 1, 0);
-    /* The mark stays, but nothing else is wrong. */
     run("fsck.fat -n killed.img >found; grep 'Dirty bit' found && "
-        "! grep -i 'share\\|truncat\\|unused' found && rm killed.img");
+        "! grep -i 'share\\|truncat' found && rm killed.img");
+
+    /* Without the mark, as after a save, the mount frees it. */
+    CHANGE("mv -f first.img card.img", 0, 1);
+    WAIT_FOR(FREE > 0);
+    before = FREE;
+    CHECK(volume_open(v, "gone", OPEN_WRITE | OPEN_NEW, &writer) == OK);
+    CHECK(file_write(writer, 0, data, sizeof data, &done) == OK);
+    CHECK(volume_remove(v, "gone") == OK);
+    save();
+    run("cp card.img killed.img");
+    CHECK(file_close(writer) == OK && OPEN_FILES == 0);
+    save();
+    CHANGE("mv card.img first.img && mv killed.img card.img", 1, 1);
+    WAIT_FOR(FREE > 0);
+    CHECK(before - FREE < 2000 && volume_has(v, "which", "first"));
+    save(); /* emptying .removed wrote */
+    CHANGE("mv card.img killed.img", 1, 0);
+    run("fsck.fat -n killed.img && rm killed.img");
 }
 
 /* ---- The clock ---- */

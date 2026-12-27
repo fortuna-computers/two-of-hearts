@@ -158,7 +158,7 @@ static void record(void)
 
     image.sectors.write = record_write;
     image.sectors.flush = record_flush;
-    CHECK(fat_mount(&image.sectors, &fat) == OK && files_mount(fat, "sd", false, &v) == OK);
+    CHECK(fat_mount(&image.sectors, &fat) == OK && files_mount(fat, "sd", fat_remove_left, &v) == OK);
     for (step = 0; step < STEPS; step++) {
         memcpy(expected[step + 1], expected[step], sizeof expected[0]);
         do_step(v, &steps[step], expected[step], expected[step + 1]);
@@ -270,6 +270,29 @@ static void fail(unsigned cut, bool in_order, const char *what)
     CHECK(false);
 }
 
+/* The files of a step that takes a name away, cut at any place in it. */
+static void check_removed_or_renamed(unsigned cut, bool in_order, Volume *v, int now)
+{
+    const Step *s = &steps[now];
+
+    if (s->what == REMOVE_OPEN) {
+        if (!has_content(v, names[s->name], expected[now][s->name]) &&
+            !has_content(v, names[s->name], (Content){ 0 }))
+            fail(cut, in_order, "the removed file is damaged");
+    } else if (s->what == RENAME) {
+        Content moved = expected[now][s->name], old = expected[now][s->to], none = { 0 };
+        bool at_from = has_content(v, names[s->name], moved);
+        bool at_to = has_content(v, names[s->to], moved);
+
+        if (!at_from && !at_to)
+            fail(cut, in_order, "the renamed file is lost");
+        if (!at_from && !has_content(v, names[s->name], none))
+            fail(cut, in_order, "the old name is damaged");
+        if (!at_to && !has_content(v, names[s->to], old) && !has_content(v, names[s->to], none))
+            fail(cut, in_order, "the new name is damaged");
+    }
+}
+
 static void check_cut(unsigned cut, bool in_order)
 {
     int now = cut < write_count ? writes[cut].step : STEPS - 1;
@@ -295,7 +318,14 @@ static void check_cut(unsigned cut, bool in_order)
         for (int i = 0; i < STEPS; i++)
             if (cut == finished_at[i] && in_order && (fat_needs_repair(fat) || state != 0))
                 fail(cut, in_order, "it should be finished");
-        CHECK(files_mount(fat, "sd", false, &v) == OK);
+        uint64_t free_before = info.free;
+        CHECK(files_mount(fat, "sd", fat_remove_left, &v) == OK);
+        /* Another name may lead to what was in .removed, so its space stays in use. */
+        CHECK(volume_info(v, &info) == OK);
+        if ((fat_needs_repair(fat) || strcmp(info.format, "FAT12") == 0) &&
+            info.free != free_before)
+            fail(cut, in_order, "space was freed");
+        check_removed_or_renamed(cut, in_order, v, now);
         for (int i = 0; i < NAMES; i++)
             if (memcmp(&expected[now][i], &expected[now + 1][i], sizeof(Content)) == 0 &&
                 !has_content(v, names[i], expected[now][i]))

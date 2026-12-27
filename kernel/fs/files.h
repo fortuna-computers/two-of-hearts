@@ -11,9 +11,11 @@
 #define REMOVED_FOLDER ".removed"
 
 /* Makes a volume above this one, which from then on is used only through it, and empties its
- * REMOVED_FOLDER, unless it is read-only. name is for the log, and must stay.
+ * REMOVED_FOLDER. name is for the log, and must stay.
+ * remove_left: how to remove what a power cut left in REMOVED_FOLDER; NULL if the card is read-only.
  * The calls of the new volume come one at a time. After dates_init. */
-Error files_mount(Volume *below, const char *name, bool read_only, Volume **volume);
+Error files_mount(Volume *below, const char *name,
+                  Error (*remove_left)(Volume *below, const char *path), Volume **volume);
 
 /* Saves all files with changes. The first error; each file's own is also given once, by its next
  * write, flush or close. */

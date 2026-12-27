@@ -710,7 +710,7 @@ static Error make_room(FatVolume *v, const char *to_path, const FileInfo *from, 
 }
 
 /* Removes a file's second name, but not its content, which is of the first. */
-static void remove_second_name(FatVolume *v, const char *fat_path)
+static Error remove_second_name(FatVolume *v, const char *fat_path)
 {
     FIL *f = &v->probe;
     FRESULT result = f_open(f, fat_path, FA_WRITE);
@@ -724,7 +724,29 @@ static void remove_second_name(FatVolume *v, const char *fat_path)
     }
     if (result == FR_OK)
         result = f_unlink(fat_path);
-    to_error(v, result); /* the error of the rename is the one that counts */
+    return to_error(v, result);
+}
+
+Error fat_remove_left(Volume *volume, const char *path)
+{
+    FatVolume *v = (FatVolume *)volume;
+    FileInfo info;
+    char *fat_path;
+    Error e = make_fat_path(v, path, &fat_path);
+
+    if (e != OK)
+        return e;
+    e = find(v, fat_path, &info);
+    if (e == OK) {
+        if (v->mark_bit && !v->needs_repair)
+            e = remove_found(v, fat_path, &info);
+        else if (info.read_only)
+            e = ERROR_FILE_READ_ONLY;
+        else if (info.type != FILE_FOLDER)
+            e = remove_second_name(v, fat_path);
+    }
+    mem_free(fat_path);
+    return e;
 }
 
 /* FatFs writes the new name and then removes the old one. When one of these writes fails it may
@@ -739,7 +761,7 @@ static Error settle_rename(FatVolume *v, const char *from_path, const char *to_p
     if (from == FR_NO_FILE)
         return to_error(v, f_chmod(to_path, 0, 0)); /* changes nothing, but writes what is left */
     if (from == FR_OK && !(v->found.fattrib & AM_DIR))
-        remove_second_name(v, to_path);
+        remove_second_name(v, to_path); /* the error of the rename is the one that counts */
     return e;
 }
 

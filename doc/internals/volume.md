@@ -343,6 +343,7 @@ Error fat_unmount(Volume *volume);
 Error fat_finish(Volume *volume);
 bool fat_is_unsaved(const Volume *volume);
 bool fat_needs_repair(const Volume *volume);
+Error fat_remove_left(Volume *volume, const char *path);
 ```
 
 `kernel/fs/fat.h`: FAT12, FAT16, FAT32 and exFAT, with
@@ -359,6 +360,10 @@ by ChaN. It reads a [`Sectors`](#sectors), and not a device.
   ["not finished" mark](fs.md#the-not-finished-mark), which the first write puts on. Call it
   before `fat_unmount`, and flush the files open for writing before it. `fat_is_unsaved`: is
   it needed? `fat_needs_repair`: the mark was there at the mounting, or `lost` was set.
+- `fat_remove_left` removes what a power cut left in `.removed`. If `fat_needs_repair`, or on
+  FAT12, another name may lead to the same content: only a file's name goes, its space stays
+  in use until a repair, and a folder stays as it is, which is also `OK`. Otherwise it is
+  `volume_remove`.
 - A file has at most 4 GB less one byte, except on exFAT.
 - `volume_rename` removes what is at `to` before it renames: a power cut in between loses it.
 - After a failed write some space may be lost, until the card is repaired.

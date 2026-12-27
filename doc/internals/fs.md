@@ -92,7 +92,8 @@ it off after saving.
 | exFAT | byte 106 of the first sector, bit 1 | 1 |
 
 A card that has it when it is mounted was cut in the middle of something. It is used as any
-other, but the mark stays, whatever is saved later, until a repair:
+other, but the mark stays, whatever is saved later, until a repair, so every later mount treats
+it as cut ([`.removed`](#files-that-are-open)):
 
 ```
 fs: ERROR: sd: was not finished when it was last used, and may need a repair
@@ -103,7 +104,7 @@ fs: ERROR: sd: was not finished when it was last used, and may need a repair
 At most used space that belongs to no file, with these exceptions:
 
 - A rename between two folders, or to a name in another sector, may leave both names, with
-  the same content. See also [`.removed`](#files-that-are-open).
+  the same content.
 - On exFAT, a name whose entries take two sectors may be left half written. That file can't
   be found then, also if it was an old one whose size was being saved.
 
@@ -130,16 +131,23 @@ fat.c     FAT and exFAT, one user for each file
 - To move an open file it is saved, closed, renamed and opened again.
 - A file removed while open goes to `.removed`, in the main folder, until its last user
   closes it. Nobody sees that folder: a path into it is `ERROR_FILE_NOT_FOUND`, and creating
-  it is `ERROR_FILE_BAD_NAME`. What a power cut leaves there is removed at the next mount.
+  it is `ERROR_FILE_BAD_NAME`.
 - A file that is replaced goes there too, open or not, until the new one has its name. So
   a power cut doesn't lose both, but on a full card, where `.removed` can't be created, it
   is `ERROR_FILE_NO_SPACE`.
 - FatFs renames in two writes: the new name, then the old one goes. A power cut between them
-  leaves both names with the same content. If one of them is in `.removed`, the next mount
-  frees that content, though the other name still leads to it.
+  leaves both names with the same content, and one of them may be in `.removed`.
+- So the next mount, unless the card is read-only, empties `.removed` with
+  [`fat_remove_left`](volume.md#the-fat-code):
+
+| The card | A file in `.removed` | An empty folder there |
+|---|---|---|
+| had no mark | is removed | is removed |
+| had the mark, or is FAT12, which has none | loses its name, and its space stays in use until a repair | stays, hidden, until a repair |
 
 ```c fragment
-Error files_mount(Volume *below, const char *name, bool read_only,
+Error files_mount(Volume *below, const char *name,
+                  Error (*remove_left)(Volume *below, const char *path),
                   Volume **volume);
 Error files_unmount(Volume *volume);
 Error files_save(Volume *volume);
@@ -147,7 +155,8 @@ unsigned files_unsaved(const Volume *volume);
 ```
 
 The volume below must be used only through the new one, one call at a time. `name` is for
-the log. `files_save` saves the changed files, and `files_unsaved` counts them.
+the log. `remove_left` removes each thing that a power cut left in `.removed`; it is NULL if
+the card is read-only. `files_save` saves the changed files, and `files_unsaved` counts them.
 
 ## Exact dates
 

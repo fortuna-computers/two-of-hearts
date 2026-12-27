@@ -437,7 +437,8 @@ static Error mount_below(Slot *s, Mounting *m, char *reason, size_t size)
     unlock(&fat_lock);
     if (e != OK)
         return e;
-    e = files_mount(m->fat, s->name, m->card.sectors.read_only, &m->files);
+    e = files_mount(m->fat, s->name, m->card.sectors.read_only ? NULL : fat_remove_left,
+                    &m->files);
     if (e != OK) {
         lock(&fat_lock);
         fat_unmount(m->fat);

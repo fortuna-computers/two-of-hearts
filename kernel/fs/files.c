@@ -795,7 +795,7 @@ static void forget(Files *v, const FileInfo *info)
 }
 
 /* What a power cut left there. */
-static Error empty_removed_folder(Files *v)
+static Error empty_removed_folder(Files *v, Error (*remove_left)(Volume *below, const char *path))
 {
     Folder *folder;
     FileInfo info;
@@ -815,7 +815,7 @@ static Error empty_removed_folder(Files *v)
 
         while ((e = folder_next(folder, v->entry, &info)) == OK && v->entry[0]) {
             strcpy(path + sizeof REMOVED_FOLDER, v->entry);
-            Error one = volume_remove(v->below, path);
+            Error one = remove_left(v->below, path);
             if (one != OK)
                 remove_error = one;
         }
@@ -1048,7 +1048,8 @@ static const VolumeFunctions functions = {
     .info = get_info,
 };
 
-Error files_mount(Volume *below, const char *name, bool read_only, Volume **volume)
+Error files_mount(Volume *below, const char *name,
+                  Error (*remove_left)(Volume *below, const char *path), Volume **volume)
 {
     Files *v = mem_alloc(sizeof *v);
 
@@ -1056,8 +1057,8 @@ Error files_mount(Volume *below, const char *name, bool read_only, Volume **volu
     if (!v)
         return ERROR_NO_MEMORY;
     *v = (Files){ .volume.functions = &functions, .below = below, .name = name };
-    if (!read_only) {
-        Error e = empty_removed_folder(v);
+    if (remove_left) {
+        Error e = empty_removed_folder(v, remove_left);
 
         if (e != OK)
             log_error("fs", "%s: can't empty " REMOVED_FOLDER ": %s", name, error_text(e));

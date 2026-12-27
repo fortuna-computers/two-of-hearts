@@ -24,6 +24,12 @@ bool fat_is_unsaved(const Volume *volume);
  * has none. */
 bool fat_needs_repair(const Volume *volume);
 
+/* For what a power cut left in REMOVED_FOLDER. If the card had the mark when it was mounted, or is
+ * FAT12, which has none, another name may lead to the same content: then only the name goes, its
+ * space stays in use until a repair, and a folder stays as it is, which is also OK. Otherwise the
+ * same as volume_remove. */
+Error fat_remove_left(Volume *volume, const char *path);
+
 /* Frees the volume. ERROR_FILE_OPEN, and nothing done, if a file or folder is open. */
 Error fat_unmount(Volume *volume);
 
