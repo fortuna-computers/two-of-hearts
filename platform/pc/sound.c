@@ -40,16 +40,19 @@ static bool slot_has_piece; /* the present one, or else it is silent */
 
 /* ---- The WAV file. All with the lock held ---- */
 
+/* Letters without a NUL at the end. GCC 15 warns of them if not told. */
+#define NOT_STRING __attribute__((nonstring))
+
 /* As it is in the file: Linux's processors have the same byte order. */
 typedef struct {
-    char riff[4];
+    NOT_STRING char riff[4];
     uint32_t riff_size; /* what follows it */
-    char wave_fmt[8];
+    NOT_STRING char wave_fmt[8];
     uint32_t format_size;
     uint16_t format, channels;
     uint32_t rate, bytes_per_second;
     uint16_t bytes_per_sample, bits;
-    char data[4];
+    NOT_STRING char data[4];
     uint32_t data_size;
 } WavHeader;
 _Static_assert(sizeof(WavHeader) == 44, "the header has no gaps");
