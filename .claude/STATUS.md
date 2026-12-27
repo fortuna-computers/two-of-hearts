@@ -109,6 +109,8 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-27: the computer reads the monitor's EDID over the VGA cable, and the codec, on the same bus, is never disturbed by turning the monitor off or unplugging it (2.10, `bringup/ddc`; `design.md` "Monitor DDC"). The OS must free the bus at start. How it chooses 960x540 is an open question in `modules/kernel/video.md`. The board was left with this test in its flash: `make nano-flash` puts the kernel back.
 
+- 2026-12-27: `bluetooth.h` has each peer's signal, and pairing can require the number (5.8a; `doc/internals/drivers.md` "bluetooth.h"). The emulator has a fourth peer, a keyboard that can't type the number (`emulator.md` "Bluetooth"). The Nano's side is 5.8b-5.8f.
+
 ## Next
 - **Kshell:** the next part, 4.3, waits for the resources (section 7). The kernel modules built from here on each need a table of values and actions (4.1).
 - **PC link (2026-12-27):** the design is finished (Andre; 3.8, `design.md` "PC link"): almost all tests will go over it, through a new kernel module, `pc-link`. `TASKS.md` section 3 has its tasks in the order to build them. **Next: `/dev` of 3.7a2 (the test build on the Nano), ready.** 3.7a1, the same in the emulator, is done. Everything up to 3.7a2, the new way to run the tests, is planned, and `introspection` (7.18) is done. 3.2b (the connection), 3.5a1 (the emulator's socket), 3.5a2 (the module, in the emulator), 3.5b (the Nano), 3.6a1 (the Python package) and 3.6a2 (the tool) are done too. None of it needs the resources. Left for the WM or the widget library: how a test gets the list of widgets.
