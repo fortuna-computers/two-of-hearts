@@ -42,7 +42,7 @@ file (a leaf of the tree).
 - `doc/internals/README.md` starts with a diagram of the whole system, `img/internals.png`,
   made from `internals.svg` beside it (Andre, 2026-12-27: an image, with arrows; one drawn
   with text looked bad). Whoever builds a module, a driver or a part of userland edits the
-  SVG in the same commit (dashed: not built) and makes the PNG again:
+  SVG in the same commit (dashed border: not built; dotted arrow: not decided) and makes the PNG again:
   `chromium --headless --hide-scrollbars --window-size=<width>,<height>
   --screenshot=<full path>/internals.png file://<full path>/internals.svg`, with the size
   that the SVG has.
