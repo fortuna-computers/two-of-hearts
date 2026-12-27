@@ -689,4 +689,5 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 | [POSIX](modules/kernel/posix.md) | Every POSIX function checked against the kernel: what works, what the kernel lacks, what can't work. |
 | [Programs](modules/kernel/programs.md) | The list of running programs and the numbered kernel calls; later part of `process`. |
 | [ramdisk](modules/kernel/ramdisk.md) | The files of `/tmp`, in memory. |
+| [rom](modules/kernel/rom.md) | The read-only files of `/rom`, in an image in the flash. |
 | [Video](modules/kernel/video.md) | VGA output: pins, resistor DACs, palette, modes. |

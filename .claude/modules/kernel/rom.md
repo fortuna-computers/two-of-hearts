@@ -1,0 +1,20 @@
+# rom
+
+The read-only files of `/rom`. Its interface is `Volume` (`fs.md`). Its place among the modules: DECISIONS "The file systems' small choices". The Code map is added by 7.3a.
+
+## Decisions
+
+- **2026-12-26, `/rom` is an image in a flash partition of its own (7.3).** (Andre.) The build packs the files into one image, and `make nano-flash` writes it beside the kernel. Why: the kernel is copied whole to PSRAM at start (DECISIONS "The code is stored in flash and runs from PSRAM"), so files inside it would take RAM all the time. Rejected: the files inside the kernel, as constants.
+- **2026-12-26, The kernel stays under 2 MB (7.3).** (Andre; Claude's pick was 4.) Its partition has 2 MB, so the build fails above that. Then tell Andre: don't enlarge the partition. It had 260 KB on that day. The NVRAM gets 64 KB, and `/rom` the rest, 13.9 MB.
+- **2026-12-26, The image has our own format (7.3).** (Andre.) A header, a table and the files, each in one piece, written by a script on the PC. Why: little code in the kernel, with capitals, links and executables. Rejected: a FAT image (`rom` would depend on fs's FAT code, and have FAT's names); Linux's `romfs` (no dates) and SquashFS (a large reader, and a new tool).
+- **2026-12-26, The emulator reads the same kind of image (7.3).** (Andre.) Why: the code of `rom` is the same on both, so its faults show on the PC. The cost: a changed file needs `make` and a restart of the emulator. Rejected: a folder on the PC, a second implementation.
+- **2026-12-26, The flash is read by a call, never mapped into memory for good (7.3).** (Andre; replaces, minutes later, a function that gave the image's address.) `platform_rom_read` copies bytes. Why: while a part of the flash is mapped without a limit in time, ESP-IDF turns off the cache and stops both cores at each write to the flash, so saving a setting could shift the picture (read in IDF 6.1.1, `spi_flash_os_func_app.c` `spi1_start` and `spi_flash_mmap.h` `SPI_FLASH_MMAP_FLAG_BLOCKS_WRITE`; not measured). The cost: programs and fonts are copied to memory before use.
+- **2026-12-26, Small choices of `rom` (7.3).** (Andre, Claude's picks.)
+  - The files come from the folder `rom/` of the repository, with the tree of `/rom`. Programs will be added by the build, directly in `/rom`.
+  - No compression. The header has a format number, so it can come later.
+  - Names as in `/tmp`: capitals matter, up to 255 characters. PC files that start with a dot are left out.
+  - The executable mark, links and dates are those of the PC's files.
+  - Without a good image the system starts anyway, and `rom` is a failed part. Why: kshell can then say what is wrong.
+  - At start only the table's checksum is tested; the action `verify` reads all. Why: a faster start.
+  - A kernel and an image of different versions only give a warning. Refusing can come with the SDK, when the kernel calls get a version.
+  - The board's tests have the same partitions, and an image of their own.
