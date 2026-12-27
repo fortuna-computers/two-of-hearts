@@ -26,6 +26,10 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 - [x] 2.6b Sound together with the 960x540 video and the microSD card being read: no gaps, video within 77% of its time, once the I2S pins have the weakest drive strength, `bringup/sound-video`; results in `.claude/modules/kernel/video.md` "Bring-up" and `.claude/design.md` "Audio"; done 2026-12-24.
 - [x] 2.9a The P4's clock doesn't survive its reset line: held low for 5 s, the counter restarts, with the automatic battery switch or without it, so a cell probably can't keep the time on the unmodified Nano (a real power-off wasn't tried), `bringup/clock` (`reset_test.py` runs the test from the PC); results in `.claude/design.md` "Clock battery"; done 2026-12-24.
 
+### 3. PC link and test tools
+
+- [x] 3.1 Design of the PC link's protocol: packets, lost ones, several requests at once, pace, kshell on the same cable, and what happens when either side goes away (finished 2026-12-27; `.claude/design.md` "PC link", DECISIONS marked (3.1)).
+
 ### 4. Kshell and kshell terminal
 
 - [x] 4.1a Parts: every driver and module in one list, with its status and its counts of errors and restarts, `kernel/part.h` and `part.c`; the errors moved to `kernel/error.h`; tested in `test/kernel/parts.c`, `drivers.c` and `test/pc/crashes.sh`; described in `doc/internals/parts.md`; done 2026-12-26.
