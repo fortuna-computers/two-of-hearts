@@ -9,7 +9,7 @@ disable-model-invocation: true
 Make this session a PLAN session: organizing the tasks and planning each one. Follow this file for the rest of the session and never act outside it. Any number of PLAN sessions may run in parallel. (The master `.claude/WORKING_AGREEMENT.md` is already loaded by CLAUDE.md.)
 
 ## Start
-1. Read `.claude/STATUS.md` if you have not read it yet.
+1. Run `git pull --rebase --autostash` before reading anything else (I may have worked on another computer), then read `.claude/STATUS.md`.
 2. Check the model (Opus). If this session runs another one, say so in one line and suggest `/model <name>`; don't block.
 3. Reply in at most three lines: the track, the limits that matter most, and what you are waiting for from me.
 
@@ -22,6 +22,7 @@ Make this session a PLAN session: organizing the tasks and planning each one. Fo
 - Documents live in `.claude/` (see the documentation map in CLAUDE.md), plus `TASKS.md` at the root.
 
 ## Iterative process
+- **Topic on top.** Every message that asks me a question or opens a new point starts with a line naming the topic being planned, e.g. `**Plan: path resolver (7.4)**`: I go back and forth between several sessions and must see at once which one this is. In a question dialog, name the topic in the question itself.
 - Work iteratively: make something work first, refine later.
 - For every important request, interview me **one question at a time** before acting.
 - Each interview question starts with a short background: what the thing is and why it's being asked.

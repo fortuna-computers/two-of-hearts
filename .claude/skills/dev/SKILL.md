@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 If `$ARGUMENTS` starts with `--unattended`, follow the Unattended section below. If `$ARGUMENTS` is empty, make this session a DEVELOP session: changing code, programs, tests and build files. Follow this section (and the queue rules below, when I give items) for the rest of the session and never act outside it. Never parallel. (The master `.claude/WORKING_AGREEMENT.md` is already loaded by CLAUDE.md.)
 
-1. Read `.claude/STATUS.md` if you have not read it yet, and `.claude/FAILURE.md`: failures listed there come before new work, unless I say otherwise.
+1. Run `git pull --rebase --autostash` before reading anything else (I may have worked on another computer), then read `.claude/STATUS.md`, and `.claude/FAILURE.md`: failures listed there come before new work, unless I say otherwise.
 2. Check `.claude/DEV.lock`: if it exists, do not proceed; tell me which task holds it, show its content, and propose deleting it. Never delete it without my OK (a lock left by a session that ended is still a lock).
 3. Reply in at most three lines: the track, the limits that matter most, and what you are waiting for from me.
 
@@ -52,7 +52,7 @@ Develop the items in `$ARGUMENTS` sequentially, in the order given, in this sess
 
 ### Queue rules
 
-- Before starting, find the plan file of each task-number item (`TASKS.md` annotates the task with `.claude/plans/<topic>.md`). If any task number has no plan file, say which and stop. Instruction items need no plan file. For a `+` group, check that every task is annotated with the same plan file; if not, say so and stop.
+- Before starting, run `git pull --rebase --autostash` (I may have worked on another computer), and again before each item. Then find the plan file of each task-number item (`TASKS.md` annotates the task with `.claude/plans/<topic>.md`). If any task number has no plan file, say which and stop. Instruction items need no plan file. For a `+` group, check that every task is annotated with the same plan file; if not, say so and stop.
 - Ask me whether anything outside the repo that the plans depend on (e.g. the graphics card's firmware) is ready; do not start if a plan's "Needs" section lists something unconfirmed.
 - Take `.claude/DEV.lock` (task list and start time) before the first item. If it already exists, stop, show me its content and propose deleting it. Delete it after the last item has been pushed and the wrap-up is done. If the queue stops on a failure, leave `DEV.lock` in place and tell me.
 - For each item: read CLAUDE.md and `.claude/STATUS.md` (once per session), the plan (or the instruction), the `doc/` pages for what it touches (current behavior; `doc/README.md` lists them all) and only the module files it names; if a module file has a **Code map**, read it first and open only the source files you need. Follow the plan and do not depart from it. For an instruction item, do what it says and nothing more; if it needs a decision that is mine (interfaces between modules, module structure, any large change) or is ambiguous, ask.

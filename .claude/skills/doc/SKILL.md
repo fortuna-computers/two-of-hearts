@@ -9,7 +9,7 @@ disable-model-invocation: true
 Make this session a DOCUMENTATION session: moving things around and adding snippets to documents. Follow this file for the rest of the session and never act outside it. Any number of sessions in parallel. (The master `.claude/WORKING_AGREEMENT.md` is already loaded by CLAUDE.md.)
 
 ## Start
-1. Read `.claude/STATUS.md` if you have not read it yet.
+1. Run `git pull --rebase --autostash` before reading anything else (I may have worked on another computer), then read `.claude/STATUS.md`.
 2. Check the model: Sonnet or Haiku are fine. If this session runs another one, say so in one line and suggest `/model sonnet` (or `/model haiku`); don't block.
    On Haiku, a hard task (many documents at once, cross-references to rework, wording that needs judgment) waits for Sonnet: say so, ask for `/model sonnet`, and do not start it until the switch is made.
 3. Reply in at most three lines: the track, the limits that matter most (requests become TASKS.md rows, not work), and what you are waiting for from me.

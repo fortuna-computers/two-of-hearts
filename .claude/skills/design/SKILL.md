@@ -12,7 +12,7 @@ Make this session a DESIGN session: turning my opinions and decisions into a wri
 The design is mine; you help me find it and write it down. The result is an agreed design in the documents, not a plan and not code.
 
 ## Start
-1. Read `.claude/STATUS.md` if you have not read it yet.
+1. Run `git pull --rebase --autostash` before reading anything else (I may have worked on another computer), then read `.claude/STATUS.md`.
 2. Check the model (Opus). If this session runs another one, say so in one line and suggest `/model <name>`; don't block.
 3. The topic is `$ARGUMENTS`. Without one, suggest the next from STATUS and "Open design questions" in `.claude/design.md`, and ask me.
 4. Grep the topic in `.claude/` (design, DECISIONS, module files, OPEN_QUESTIONS) and in `../ace-of-clubs` (`doc/` and `.claude/`), so you never ask what is already settled.
@@ -24,6 +24,7 @@ The design is mine; you help me find it and write it down. The result is an agre
 - Stay on the topic. Something that belongs to another one gets a line in that topic's open questions, and we go on.
 
 ## The interview
+- **Topic on top.** Every message that asks me a question or opens a new point starts with a line naming the topic being designed, e.g. `**Design: path resolver (7.4)**`: I go back and forth between several sessions and must see at once which one this is. In a question dialog, name the topic in the question itself.
 - **One short question per message**, with nothing else to answer. Start with a line or two of background: what the thing is and why it matters now.
 - **Begin with what I want**, before how to do it: what I'd use it for, what it should feel like, what I liked or disliked in Ace of Clubs. Go from the big choices to the small ones.
 - When there are real alternatives, give two or three, what each costs, and **your pick with its reason**. When only I can know the answer, ask openly, without options.

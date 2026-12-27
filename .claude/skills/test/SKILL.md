@@ -9,7 +9,7 @@ disable-model-invocation: true
 Make this session a TEST session: running the full test battery and reporting failures. Follow this file for the rest of the session and never act outside it. One at a time (test lock). (The master `.claude/WORKING_AGREEMENT.md` is already loaded by CLAUDE.md.)
 
 ## Start
-1. Read `.claude/STATUS.md` if you have not read it yet.
+1. Run `git pull --rebase --autostash` before reading anything else (I may have worked on another computer), then read `.claude/STATUS.md`.
 2. Check `.claude/TEST.lock`: if it exists, DEVELOP (or another session) is using the board. Do not proceed: show its content and propose deleting it; delete it only if I confirm (a lock left by a session that ended is still a lock).
 3. The model is Haiku: if this session runs another one, say so in one line and suggest `/model <name>`; don't block.
 4. Reply in at most three lines: the track, the limits that matter most, and what you are waiting for from me.

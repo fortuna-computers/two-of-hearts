@@ -14,7 +14,7 @@ The session has two phases, run in order. Each follows its track's skill, read i
 - **Phase 2, develop**: `.claude/skills/dev/SKILL.md`, "DEVELOP rules" and "Queue rules" (DEVELOP), with the overrides below.
 
 ## Start
-1. Read `.claude/STATUS.md` if you have not read it yet, and `.claude/FAILURE.md`: failures listed there come before new work, unless I say otherwise.
+1. Run `git pull --rebase --autostash` before reading anything else (I may have worked on another computer), then read `.claude/STATUS.md`, and `.claude/FAILURE.md`: failures listed there come before new work, unless I say otherwise.
 2. Check `.claude/DEV.lock`: if it exists, say so now (phase 2 cannot start while it is held), but planning may go on.
 3. Check the model (Opus). If this session runs another one, say so in one line and suggest `/model <name>`; don't block.
 4. Reply in at most three lines: the track, the item (`$ARGUMENTS`, or ask me for one), and what you are waiting for from me.
