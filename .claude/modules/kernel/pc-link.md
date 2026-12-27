@@ -87,8 +87,11 @@ Each task adds its files.
   - After a test that calls `parts_crashed`, `introspect` refuses every action, `end` too. The emulator then ends by itself, with `exit`, when the PC leaves. Why: ThreadSanitizer must still say what it found.
   - `kernel_main` of each test is renamed after its file's path. Why: the Makefile and `make-table.py` need nothing from each other.
   - `start` is refused after a test; a test after `start` is not.
+- **2026-12-27, Small choices of sending by interrupt (3.3).** (Claude.)
+  - `link_write` puts the first bytes in the port itself. Why: a packet of up to 128 bytes then needs no interrupt and no sleep.
+  - The wake that it leaves for its caller, so that none is lost, also ends the caller's next `thread_sleep` at once. The link only looks once more for nothing; a test that sleeps for a measured time must use the wake up first.
 
-## Measured on the cable (3.5b, 2026-12-27)
+## Measured on the cable (3.5b and 3.3, 2026-12-27)
 
 On the Raspberry Pi, with other sessions' work beside it.
 
@@ -102,3 +105,17 @@ On the Raspberry Pi, with other sessions' work beside it.
 | Free internal memory | about 337.5 KB before, 332.5 KB with the link |
 
 One more run of 5 minutes ended after 2 with "the computer is silent": the PC had run out of memory, with the kernel killing programs, and stood still for longer than the 5 s.
+
+Before and after 3.3, when sending by interrupt replaced waiting for the port:
+
+| | before | after |
+|---|---|---|
+| `pc-link`'s part of core 0, requests one after the other | 63% | 45% |
+| The same, 32 open | 92% | 47% |
+| A request, one after the other | median 4.9 ms, at most 9 | median 5.0 ms, at most 21 |
+| About 1,000 requests, 32 open, three times | 2.8 to 3.0 s | 2.5 to 4.3 s |
+
+After it:
+- The interrupt takes about 6% of core 0 while packets go out without pause.
+- The CRC-32 takes 0.26 us a byte: about 10% of core 0 with 32 requests open, which is 136 KB/s to the PC and 225 KB/s to the board.
+- 5 minutes with 8 requests open and 4,639 log lines among them: 109,624 answered, all lines whole; damaged, resent and missed: 0.

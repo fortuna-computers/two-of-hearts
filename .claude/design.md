@@ -218,7 +218,6 @@ To test early:
 | Mouse | movement, buttons, wheel | USB, Bluetooth |
 | Sound | samples out, volume | ES8311 |
 | Disk | read and write sectors | microSD, later USB sticks |
-| Serial | bytes in and out, speed | Type-C cable |
 | Network | connections, looking up names, interfaces and their addresses | Wi-Fi, Ethernet |
 | Wi-Fi control | search, join, leave | C6 |
 | Bluetooth control | search, pair, forget | C6 |
