@@ -46,12 +46,16 @@ static void finish_calculation(Running *r, Calculation *c)
     CHECK(atomic_load(&c->wrong) == 0);
 }
 
-/* A call that was running when the pause came may still end. */
+/* A call that was running when the pause came may still end, on a busy PC some time later. */
 static void check_still(Calculation *c)
 {
-    thread_sleep(20);
-    int calls = atomic_load(&c->calls);
-    thread_sleep(100);
+    uint64_t start_us = time_now_us();
+    int calls;
+
+    do {
+        calls = atomic_load(&c->calls);
+        thread_sleep(100);
+    } while (atomic_load(&c->calls) != calls && time_now_us() - start_us < SOON_US);
     CHECK(atomic_load(&c->calls) == calls);
 }
 

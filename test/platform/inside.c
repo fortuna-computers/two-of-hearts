@@ -5,7 +5,6 @@
 
 #define KB 1024
 #define MB (1024 * KB)
-#define LIMIT_US 10000000 /* a busy PC may be slow */
 #define MOST 64
 
 /* Fills info with the thread of this name. False if there is none. */
@@ -42,7 +41,7 @@ static void wait_until_gone(const char *name)
     uint64_t start_us = time_now_us();
     ThreadInfo info;
 
-    while (find(name, &info) && time_now_us() - start_us < LIMIT_US)
+    while (find(name, &info) && time_now_us() - start_us < SOON_US)
         thread_sleep(5);
     CHECK(!find(name, &info));
 }
@@ -119,7 +118,7 @@ static void test_processor_time(void)
         thread_sleep(10);
         CHECK(find("busy", &busy));
         CHECK(busy.cpu_us != CPU_TIME_UNKNOWN);
-    } while (busy.cpu_us < 100000 && time_now_us() - start_us < LIMIT_US);
+    } while (busy.cpu_us < 100000 && time_now_us() - start_us < SOON_US);
     CHECK(busy.cpu_us >= 100000);
     CHECK(busy.cpu_us <= time_now_us() - start_us);
     CHECK(find("idle", &idle));
@@ -160,7 +159,7 @@ static void test_stack(void)
         CHECK(find("flat", &flat));
         CHECK(find("deep", &deep));
     } while ((flat.stack_used == 0 || deep.stack_used < 8 * KB) &&
-             time_now_us() - start_us < LIMIT_US);
+             time_now_us() - start_us < SOON_US);
     CHECK(flat.stack >= 32 * KB);
     CHECK(deep.stack == flat.stack);
     CHECK(flat.stack_used > 0);

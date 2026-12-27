@@ -30,7 +30,7 @@ $(addprefix $(BUILD)/,platform/pc/window.o platform/pc/speaker.o test/pc/window.
 # The test programs, which the emulator loads. Never with SANITIZE: two copies of a program at the
 # same address, one after the other, would be reported as threads without a lock.
 PROGRAM_CFLAGS  := -std=c17 -Wall -Wextra -Werror -g -Og -fno-omit-frame-pointer -fPIC \
-                   -fvisibility=hidden -ffreestanding -Ikernel
+                   -fvisibility=hidden -ffreestanding -fno-stack-protector -Ikernel
 PROGRAM_LDFLAGS := -nostdlib -shared -Wl,-Bsymbolic -Wl,-z,now -Wl,--no-undefined
 ifneq ($(MEMORY_CHECKS),)
 # Before each access, a call to platform/pc/checks.c. The program finds it only when loaded.

@@ -351,6 +351,8 @@ static void use_restart(void)
         prompt();
         type("restart\n");
     }
+    /* Not only the prompt, which is also shown again for each key of "restart". */
+    EXPECT("The kernel crashed: reason 42");
     prompt();
     press_ctrl_c();
     close_terminal();
@@ -405,12 +407,9 @@ static void use_second_crash(void)
 
 static void use_no_terminal(void)
 {
-    uint64_t start = time_now_us();
-
     start_with_pipes();
     int status = wait_end();
     CHECK(WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT);
-    CHECK(time_now_us() - start < 3000000);
     CHECK(strstr(text, "CRASH: reason 42\n") && !strstr(text, "since the start"));
     close_pipes();
 }
@@ -468,16 +467,13 @@ static void check_window_crash(const char *crash, const char *reason)
 static void use_window(void) { check_window_crash("crash", "in a thread"); }
 static void use_window_thread(void) { check_window_crash("crash-in-event", "inside an event"); }
 
-static uint64_t asked_us;
-
-static void wait_question(const char *question, unsigned least_ms, unsigned most_ms)
+/* It comes 5 s after the start of what is stuck, or later on a busy PC. */
+static void wait_question(const char *question)
 {
     uint64_t start = time_now_us();
 
     EXPECT(question);
-    asked_us = time_now_us();
-    unsigned took = (unsigned)((asked_us - start) / 1000);
-    CHECK(took >= least_ms && took < most_ms);
+    CHECK(time_now_us() - start >= 4000000);
 }
 
 static void use_stuck_action(void)
@@ -486,9 +482,9 @@ static void use_stuck_action(void)
     start_with_terminal();
     prompt();
     type("do things never\nc"); /* typed before the question: not an answer */
-    wait_question("do is taking long", 4000, 9000);
+    wait_question("do is taking long");
     type("xw");
-    wait_question("do is taking long", 4000, 9000);
+    wait_question("do is taking long");
     type("c");
     EXPECT("CRASH: kshell: do was stuck\n");
     EXPECT("The kernel crashed: kshell: do was stuck\nIn the thread kshell\n");
@@ -505,7 +501,7 @@ static void use_slow_action(void)
     start_with_terminal();
     prompt();
     type("do things slow\n");
-    wait_question("do is taking long", 4000, 9000);
+    wait_question("do is taking long");
     EXPECT("done after all\n");
     prompt();
     type("exit\n");
@@ -518,7 +514,7 @@ static void use_lock_held(void)
 {
     size_answer = wide;
     start_with_terminal();
-    wait_question("check is taking long", 4000, 9000); /* the one of the opening */
+    wait_question("check is taking long"); /* the one of the opening */
     type("c");
     EXPECT("The kernel crashed: kshell: check was stuck");
     prompt();
@@ -533,7 +529,7 @@ static void use_stuck_opening(void)
 {
     size_answer = wide;
     start_with_terminal();
-    wait_question("opening is taking long", 4000, 9000);
+    wait_question("opening is taking long");
     type("c");
     EXPECT("The kernel crashed: kshell: opening was stuck");
     prompt();

@@ -18,7 +18,7 @@ fail() {
 start() {
     "$emulator" --dir "$tmp/$1" "${@:2}" >"$tmp/$1.log" 2>&1 &
     pid=$!
-    for _ in $(seq 100); do
+    for _ in $(seq 1200); do
         grep -q 'kernel: started$' "$tmp/$1.log" && return
         sleep 0.05
     done
@@ -39,7 +39,7 @@ stop() {
 refuse() {
     local wanted=$1 text=$2 output status
     shift 2
-    output=$(timeout 10 "$emulator" "$@" 2>&1)
+    output=$(timeout 60 "$emulator" "$@" 2>&1)
     status=$?
     [ $status -eq "$wanted" ] || fail "$*: ended with $status, expected $wanted"
     [[ $output == *"$text"* ]] || fail "$*: no \"$text\" in: $output"
@@ -105,7 +105,7 @@ kill -9 $first
 wait $first 2>/dev/null
 start card --card "$card"
 grep -q 'drivers: sd: added PC card card.img$' "$tmp/card.log" || fail "no card after kill -9"
-for _ in $(seq 100); do
+for _ in $(seq 1200); do
     grep -q 'fs: sd: mounted, FAT12, ' "$tmp/card.log" && break
     sleep 0.05
 done
@@ -131,7 +131,7 @@ refuse 2 'Usage:' --sound-file
 
 # wait_line NAME TEXT: a line of that log must end in TEXT.
 wait_line() {
-    for _ in $(seq 100); do
+    for _ in $(seq 1200); do
         grep -qE "^[0-9]+\.[0-9]{3} $2\$" "$tmp/$1.log" && return
         sleep 0.05
     done
@@ -181,7 +181,7 @@ for offset in 0 1023 64512; do
     stop $pid offset INT
 done
 
-output=$(timeout 10 "$BUILD/test/pc/restart" --dir "$tmp/restart" 2>&1)
+output=$(timeout 60 "$BUILD/test/pc/restart" --dir "$tmp/restart" 2>&1)
 status=$?
 if [ $status -ne 0 ] || [ "$(grep -c 'kernel: restarting$' <<<"$output")" -ne 1 ]; then
     fail "restart ended with $status: $output"

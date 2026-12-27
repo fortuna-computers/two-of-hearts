@@ -3,7 +3,9 @@
 
 int main(void)
 {
+    volatile unsigned count = 0;
+
     sleep_ms(0);
-    for (volatile unsigned i = 0;; i++)
-        ;
+    for (;;)
+        count = count + 1;
 }

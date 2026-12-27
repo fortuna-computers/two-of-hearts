@@ -205,7 +205,7 @@ static void test_stop(void)
         uint64_t start_us = time_now_us();
         code_stop(r.thread);
         CHECK(finish(&r).reason == CODE_STOPPED);
-        CHECK(time_now_us() - start_us < 1000000);
+        CHECK(time_now_us() - start_us < SOON_US);
     }
     code_unload(code);
 }

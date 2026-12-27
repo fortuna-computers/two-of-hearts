@@ -64,8 +64,7 @@ static Error meet(Part *part, const ValueData *arguments, char *answer, size_t s
     (void)answer;
     (void)size;
     atomic_fetch_add(&inside, 1);
-    for (int i = 0; atomic_load(&inside) < 2 && i < 2000; i++)
-        thread_sleep(1);
+    WAIT_SOON(atomic_load(&inside) == 2);
     return atomic_load(&inside) == 2 ? OK : ERROR_NO_ANSWER;
 }
 
@@ -261,8 +260,7 @@ static void test_two_threads(void)
     atomic_store(&second_result, -1);
     CHECK(thread_create("second", run_meet, NULL, 8192, PRIORITY_NORMAL) != NULL);
     CHECK(run_bare(&module, "meet") == OK);
-    for (int i = 0; atomic_load(&second_result) == -1 && i < 3000; i++)
-        thread_sleep(1);
+    WAIT_SOON(atomic_load(&second_result) != -1);
     CHECK(atomic_load(&second_result) == OK);
 }
 

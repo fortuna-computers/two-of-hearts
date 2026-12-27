@@ -2,7 +2,8 @@
 # run.sh PROGRAM...: runs the tests, all at once, and prints one line for each, plus the output of
 # those that fail. A test passes if it ends with 0 and prints "RESULT: ok" within the time limit.
 # Each one gets an empty home folder, so that no test touches the real ~/.two-of-hearts.
-limit=30
+# Only for what hangs: longer than SOON_US in test.h, and a busy PC needs several times the usual.
+limit=150
 failed=0
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

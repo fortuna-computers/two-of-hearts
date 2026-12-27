@@ -438,7 +438,7 @@ They run all at once, each with an empty home folder, so they never touch
 nobody hears. Those of the card's files make images with `mkfs.fat`, `mkfs.exfat`, `mkfs.ext4`
 and `sfdisk`, and check them with `fsck` (Debian's `dosfstools`, `exfatprogs`, `e2fsprogs` and
 `fdisk`). `test/make-rom.sh` makes the files of the [image](rom.md) that `rom`'s test reads. A test
-passes if it prints `RESULT: ok` and ends with status 0 within 30 seconds.
+passes if it prints `RESULT: ok` and ends with status 0 within 150 seconds: the limits are long, so that a busy PC reaches none.
 
 ### Memory checks
 

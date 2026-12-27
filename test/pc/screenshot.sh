@@ -14,7 +14,7 @@ fail() {
 start() {
     "$BUILD/$1" --dir "$tmp/$2" >"$tmp/$2.log" 2>&1 <&0 &
     pid=$!
-    for _ in $(seq 100); do
+    for _ in $(seq 1200); do
         grep -q "$3" "$tmp/$2.log" && return
         sleep 0.05
     done
@@ -97,7 +97,7 @@ exec 3<>"$tmp/keys"
 start emulator emulator 'kernel: started$' <&3
 check_screen black
 kill -QUIT $pid
-for _ in $(seq 100); do
+for _ in $(seq 1200); do
     grep -q 'kshell> ' "$tmp/emulator.log" && break
     sleep 0.05
 done

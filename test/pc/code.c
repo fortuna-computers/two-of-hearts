@@ -178,8 +178,7 @@ static void test_stack_counts(void)
     CHECK(memory_left() == loaded - 65536);
     finish(&r);
     code_unload(code);
-    for (int i = 0; i < 1000 && memory_left() != before; i++)
-        thread_sleep(1); /* the thread is still ending */
+    WAIT_SOON(memory_left() == before); /* the thread is still ending */
     CHECK(memory_left() == before);
 }
 

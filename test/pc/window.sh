@@ -17,7 +17,7 @@ finish() {
 }
 
 if [ ! -e "$BUILD/test/pc/window" ]; then
-    output=$(timeout 10 "$BUILD/emulator" --dir "$tmp/none" --window 2>&1)
+    output=$(timeout 60 "$BUILD/emulator" --dir "$tmp/none" --window 2>&1)
     status=$?
     [ $status -eq 2 ] && [[ $output == *'built without SDL3'* ]] ||
         fail "without SDL3, --window ended with $status: $output"
@@ -32,7 +32,7 @@ export TSAN_OPTIONS="suppressions=$tmp/suppressions print_suppressions=0"
 # A screenshot, then Ctrl-C.
 "$BUILD/test/pc/picture" --dir "$tmp/picture" --window >"$tmp/picture.log" 2>&1 &
 pid=$!
-for _ in $(seq 100); do
+for _ in $(seq 1200); do
     grep -q 'picture ready' "$tmp/picture.log" && break
     sleep 0.05
 done
@@ -46,14 +46,14 @@ status=$?
 grep -q 'sound: ERROR' "$tmp/picture.log" && fail "no speakers: $(cat "$tmp/picture.log")"
 
 # The sound's own test, now with the speakers.
-output=$(timeout 25 "$BUILD/test/pc/sound" --dir "$tmp/sound" --window 2>&1)
+output=$(timeout 60 "$BUILD/test/pc/sound" --dir "$tmp/sound" --window 2>&1)
 status=$?
 [ $status -eq 0 ] && [[ $output != *'speakers'* ]] || fail "sound: status $status: $output"
 
 # A PC without speakers.
 SDL_AUDIO_DRIVER=nothing "$BUILD/emulator" --dir "$tmp/silent" --window >"$tmp/silent.log" 2>&1 &
 pid=$!
-for _ in $(seq 100); do
+for _ in $(seq 1200); do
     grep -q 'kernel: started$' "$tmp/silent.log" && break
     sleep 0.05
 done
@@ -65,12 +65,12 @@ status=$?
     fail "without speakers: status $status: $(cat "$tmp/silent.log")"
 
 # Keys, mouse and focus; it ends by closing the window.
-output=$(TEST_CASE=events timeout 20 "$BUILD/test/pc/window" --dir "$tmp/events" --window 2>&1)
+output=$(TEST_CASE=events timeout 60 "$BUILD/test/pc/window" --dir "$tmp/events" --window 2>&1)
 status=$?
 [ $status -eq 0 ] && [[ $output == *'kernel: stopped' ]] || fail "events: status $status: $output"
 [[ $output == *'no screenshot: '* ]] || fail "Ctrl+Shift+F11 asked for no screenshot: $output"
 
-output=$(TEST_CASE=restart timeout 20 "$BUILD/test/pc/window" --dir "$tmp/restart" --window 2>&1)
+output=$(TEST_CASE=restart timeout 60 "$BUILD/test/pc/window" --dir "$tmp/restart" --window 2>&1)
 status=$?
 [ $status -eq 0 ] && [ "$(grep -c 'kernel: restarting$' <<<"$output")" -eq 1 ] ||
     fail "restart: status $status: $output"

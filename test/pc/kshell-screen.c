@@ -191,16 +191,18 @@ static int count_differences(unsigned width, unsigned height)
 static void check_same(const char *text, int line)
 {
     uint64_t start = time_now_us();
+    bool has_text, same;
 
-    do
+    do {
         listen_for(30); /* the screen's palette takes a frame */
-    while ((find_row(text) < 0 || count_differences(960, 540) != 0) &&
-           time_now_us() - start < 5000000);
-    if (find_row(text) >= 0 && count_differences(960, 540) == 0)
-        return;
+        has_text = find_row(text) >= 0;
+        same = count_differences(960, 540) == 0;
+        if (has_text && same)
+            return;
+    } while (time_now_us() - start < SOON_US);
     print_terminal();
-    check(find_row(text) >= 0, line, text);
-    check(count_differences(960, 540) == 0, line, "the screen has the same");
+    check(has_text, line, text);
+    check(same, line, "the screen has the same");
 }
 
 #define SAME(text) check_same(text, __LINE__)
@@ -210,7 +212,7 @@ static void check_less(unsigned last_row, int line)
 {
     uint64_t start = time_now_us();
 
-    while ((row != last_row || column < 60) && time_now_us() - start < 5000000)
+    while ((row != last_row || column < 60) && time_now_us() - start < SOON_US)
         listen_for(10);
     check(row == last_row && column >= 60, line, "less is open");
     check_same("", line);
@@ -263,7 +265,9 @@ static ScreenEvents module = {
 
 static void wait_added(int wanted)
 {
-    for (int i = 0; i < 500 && atomic_load(&added) != wanted; i++)
+    uint64_t start = time_now_us();
+
+    while (atomic_load(&added) != wanted && time_now_us() - start < SOON_US)
         listen_for(10);
     CHECK(atomic_load(&added) == wanted);
 }

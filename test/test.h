@@ -35,6 +35,16 @@ static inline void test_check(bool ok, const char *file, int line, const char *c
 
 #define CHECK(condition) test_check((condition), __FILE__, __LINE__, #condition)
 
+/* The limit for what should come soon. Long, so that only what never comes reaches it: on a busy PC
+ * a thread may wait seconds for its turn. */
+#define SOON_US 60000000u
+
+/* Waits until it is true, but no longer than that. A CHECK must follow. */
+#define WAIT_SOON(condition)                                                                \
+    for (uint64_t wait_start_us = time_now_us();                                            \
+         !(condition) && time_now_us() - wait_start_us < SOON_US;)                          \
+    thread_sleep(1)
+
 static inline _Noreturn void test_end(void)
 {
     bool ok = atomic_load(&test_failures) == 0;

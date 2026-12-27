@@ -108,7 +108,7 @@ static inline void check_expect(const char *wanted, int line)
     char *found;
 
     while (!(found = strstr(text + seen, wanted)))
-        if (time_now_us() - start > 10000000 || !read_more(10000)) {
+        if (time_now_us() - start > SOON_US || !read_more(SOON_US / 1000)) {
             test_check(false, __FILE__, line, wanted);
             test_print(text + (text_size > 2000 ? text_size - 2000 : 0));
             kill(computer, SIGKILL);

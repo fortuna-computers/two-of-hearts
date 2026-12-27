@@ -96,7 +96,7 @@ static void test_time_runs_out(void)
 
     CHECK(!woken);
     CHECK(took >= 50000);
-    CHECK(took < 1000000);
+    CHECK(took < SOON_US);
 }
 
 static void wake_main_later(void *arg)

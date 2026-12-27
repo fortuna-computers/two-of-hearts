@@ -8,7 +8,7 @@ failed=0
 # TEXT, and lists FUNCTION among those that led to it.
 expect_crash() {
     local output status lines
-    output=$(TEST_CASE=$2 timeout 10 "$BUILD/test/pc/$1" 2>&1 </dev/null)
+    output=$(TEST_CASE=$2 timeout 60 "$BUILD/test/pc/$1" 2>&1 </dev/null)
     status=$?
     lines=$(grep -a 'CRASH: ' <<<"$output")
     if [ $status -ne 134 ] || [ "$(grep -c . <<<"$lines")" -ne 1 ] || [[ $lines != *"$3"* ]] ||
@@ -81,7 +81,7 @@ expect_window_crash() {
     local output status
     output=$(
         SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TEST_CASE=$1 TEST_NO_CLOSE=${3-} \
-            timeout -k 1 10 "$BUILD/test/pc/window" --window 2>&1 &
+            timeout -k 1 60 "$BUILD/test/pc/window" --window 2>&1 &
         if [ -n "${3-}" ]; then
             sleep 1.5
             pkill -"$3" -P $!

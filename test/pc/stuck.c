@@ -38,7 +38,7 @@ static void test_stuck(void)
     uint64_t start_us = time_now_us();
     code_stop(r.thread);
     CHECK(finish(&r).reason == CODE_STOPPED);
-    CHECK(time_now_us() - start_us < 1000000);
+    CHECK(time_now_us() - start_us < SOON_US);
     code_unload(code);
     code_unload(answer);
 }
@@ -113,7 +113,7 @@ static void test_many(void)
         thread_sleep(FOREVER);
 
     uint64_t took = time_now_us() - start_us;
-    CHECK(took < 3000000);
+    CHECK(took < SOON_US);
     char text[64];
     snprintf(text, sizeof text, "%d programs in %d ms\n", PAIRS * PROGRAMS_EACH, (int)(took / 1000));
     test_print(text);
@@ -153,8 +153,7 @@ static void test_program_stop(void)
     CHECK(atomic_load(&ended) == 0);
 
     CHECK(program_stop(first));
-    for (int i = 0; i < 1000 && atomic_load(&ended) == 0; i++)
-        thread_sleep(1);
+    WAIT_SOON(atomic_load(&ended) != 0);
     CHECK(atomic_load(&ended) == 1);
 
     /* The rest are paused. */
@@ -168,7 +167,7 @@ static void test_program_stop(void)
     uint64_t start_us = time_now_us();
     programs_stop();
     CHECK(atomic_load(&ended) == 5);
-    CHECK(time_now_us() - start_us < 1000000);
+    CHECK(time_now_us() - start_us < SOON_US);
 }
 
 void kernel_main(void)

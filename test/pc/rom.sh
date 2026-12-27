@@ -113,7 +113,7 @@ start() {
 
 # wait_for NAME TEXT: until its output has the text.
 wait_for() {
-    for _ in $(seq 200); do
+    for _ in $(seq 1200); do
         grep -qF "$2" "$tmp/$1.log" && return
         sleep 0.05
     done
@@ -126,11 +126,11 @@ says() {
     grep -qF "rom: ERROR: $2" "$tmp/$1.log" || fail "$1: no \"$2\" in: $(cat "$tmp/$1.log")"
 }
 
-output=$(timeout 10 "$emulator" --dir "$tmp/missing.dir" --rom "$tmp/none.img" 2>&1)
+output=$(timeout 60 "$emulator" --dir "$tmp/missing.dir" --rom "$tmp/none.img" 2>&1)
 [ $? -eq 1 ] || fail "a missing image: the emulator didn't end with 1"
 [[ $output == *"cannot use $tmp/none.img as the image of /rom: No such file"* ]] ||
     fail "a missing image: $output"
-output=$(timeout 10 "$emulator" --dir "$tmp/missing.dir" --rom "$tmp" 2>&1)
+output=$(timeout 60 "$emulator" --dir "$tmp/missing.dir" --rom "$tmp" 2>&1)
 [[ $output == *"as the image of /rom: not an ordinary file"* ]] || fail "a folder: $output"
 
 for name in empty short cut cut-table zeros blank text format table header sizes other-version; do

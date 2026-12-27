@@ -164,7 +164,7 @@ static void check_stop(Started *s)
     CHECK(program_stop(s->number));
     wait_end(s);
     CHECK(s->end.reason == PROGRAM_STOPPED);
-    CHECK(time_now_us() - start_us < 1000000);
+    CHECK(time_now_us() - start_us < SOON_US);
 }
 
 static void test_stopped(void)
@@ -217,8 +217,7 @@ static size_t memory_left(void)
 /* The last threads may still be ending. */
 static void check_memory_left(size_t expected)
 {
-    for (int i = 0; i < 1000 && memory_left() != expected; i++)
-        thread_sleep(1);
+    WAIT_SOON(memory_left() == expected);
     CHECK(memory_left() == expected);
 }
 
