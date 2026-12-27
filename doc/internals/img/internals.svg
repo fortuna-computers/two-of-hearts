@@ -41,7 +41,7 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <polyline points="858,346 858,368" class="arrow"/>
 <rect x="100" y="370" width="1516" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
 <text x="858.0" y="407" class="name" fill="#1f2937">view</text>
-<text x="858.0" y="429" class="sub" fill="#5b6472">reads and changes what is there, as a stream, a block or a database</text>
+<text x="858.0" y="429" class="sub" fill="#5b6472">view/update resource as stream, block or database</text>
 <polyline points="858,450 858,492" class="arrow"/>
 <rect x="100" y="512" width="236" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
 <text x="218" y="549" class="name" fill="#1f2937">process</text>
