@@ -31,3 +31,9 @@ The read-only files of `/rom`. Its interface is `Volume` (`fs.md`). Its place am
   - At start only the table's checksum is tested; the action `verify` reads all. Why: a faster start.
   - A kernel and an image of different versions only give a warning. Refusing can come with the SDK, when the kernel calls get a version.
   - The board's tests have the same partitions, and an image of their own.
+- **2026-12-27, Choices made while building it (7.3a).** (Claude's.)
+  - A name that isn't valid UTF-8 is not found, while in `/tmp` it is a bad name. Why: nothing can be created in `/rom`, so checking it would only add code.
+  - A call that would change something is "read-only" whatever its path, also one that doesn't exist.
+  - The start also reads the image's last byte. Why: an image that was cut is noticed there, not when a file is read.
+  - The message about a missing or blank image is the same on both platforms, with "(on the Nano: run make nano-flash)". Why: common code doesn't ask where it runs.
+  - The warning about another version is an ordinary line that starts with "warning:". Why: the log has only two kinds of line, and this isn't an error.
