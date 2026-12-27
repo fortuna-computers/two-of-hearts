@@ -35,6 +35,8 @@ const char *error_text(Error e)
     case ERROR_FILE_NO_SPACE: return "no space left";
     case ERROR_FILE_TOO_BIG: return "file too big";
     case ERROR_FILE_DAMAGED: return "file system damaged";
+    case ERROR_NOT_FOUND: return "no such thing";
+    case ERROR_OTHER_VERSION: return "made for another version";
     }
     return "unknown error";
 }

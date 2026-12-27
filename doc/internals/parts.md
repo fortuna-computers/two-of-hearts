@@ -70,8 +70,10 @@ static Part part = {
 A row with only the first three fields must name the third (`.where = &gaps`), or the
 compiler warns that the others are missing.
 
-**No table shows a secret**, such as a Wi-Fi password or a Bluetooth key: programs will be
-able to read all of them.
+**No table shows a secret**, such as a Wi-Fi password or a Bluetooth key: programs can read all
+of them, through [introspection](introspection.md). There, the name of a part, value, action or
+argument has at most 31 characters, and a help text 127; `test/pc/introspection.c` fails if one of
+the emulator's is longer.
 
 Every part has these rows without writing them: `state`, `error`, `errors`, `restarts`,
 `last_error` and `last_error_time`. A driver also has the list `devices`.

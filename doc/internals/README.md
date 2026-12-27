@@ -75,6 +75,7 @@ The common code above the drivers.
 - [fs.h](fs.md): the files of the cards, which it mounts by itself
 - [ramdisk.h](ramdisk.md): the files of `/tmp`
 - [rom.h](rom.md): the files of `/rom`, and their image
+- [introspection.h](introspection.md): only for debugging: the state, values and actions of the drivers and modules, for programs
 
 ### Other headers
 

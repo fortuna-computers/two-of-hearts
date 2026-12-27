@@ -1,6 +1,7 @@
 /* The kernel's side of the gate: what each numbered call does. */
 #include "calls.h"
 
+#include "introspection.h"
 #include "log.h"
 #include "program_internal.h"
 
@@ -35,6 +36,20 @@ static long call_log(Program *program, const long args[6])
     return 0;
 }
 
+static long call_introspect(Program *program, const long args[6])
+{
+    const void *request = (const void *)args[2];
+    size_t request_size = (size_t)args[3];
+    void *answer = (void *)args[4];
+    size_t answer_size = (size_t)args[5];
+
+    if (!program_memory_ok(program, request, request_size, false) ||
+        !program_memory_ok(program, answer, answer_size, true))
+        return 0;
+    return introspect((uint32_t)args[0], (uint32_t)args[1], request, request_size, answer,
+                      answer_size);
+}
+
 static const struct {
     const char *name;
     long (*run)(Program *program, const long args[6]);
@@ -42,6 +57,7 @@ static const struct {
     [CALL_EXIT] = { "exit", call_exit },
     [CALL_SLEEP] = { "sleep", call_sleep },
     [CALL_LOG] = { "log", call_log },
+    [CALL_INTROSPECT] = { "introspect", call_introspect },
 };
 
 long call_handle(void *context, long number, const long args[6])

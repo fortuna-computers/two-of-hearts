@@ -3,7 +3,8 @@
 #ifndef ERROR_H
 #define ERROR_H
 
-/* The only list of errors: each device type and module adds its own here. */
+/* The only list of errors: each device type and module adds its own here. New ones go at the end:
+ * the numbers reach programs and the PC. */
 typedef enum {
     OK,
     ERROR_BAD_REQUEST,   /* the caller's mistake, such as a value out of range */
@@ -36,6 +37,8 @@ typedef enum {
     ERROR_FILE_NO_SPACE,
     ERROR_FILE_TOO_BIG,
     ERROR_FILE_DAMAGED, /* the file system contradicts itself */
+    ERROR_NOT_FOUND,    /* nothing with this name or number */
+    ERROR_OTHER_VERSION, /* the caller was compiled for another version of the kernel's structs */
 } Error;
 
 /* Such as "not answering". */

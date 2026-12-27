@@ -1,6 +1,7 @@
 /* Linked into every program: where it starts, its way into the kernel, and its mark. */
 #include <stddef.h>
 
+#include "introspection.h"
 #include "program.h"
 
 typedef long Gate(long number, long a, long b, long c, long d, long e, long f);
@@ -18,6 +19,13 @@ __attribute__((visibility("default"))) int program_entry(Gate *kernel_gate)
 long kernel_call(long number, long a, long b, long c, long d, long e, long f)
 {
     return gate(number, a, b, c, d, e, f);
+}
+
+Error introspect(uint32_t version, uint32_t operation, const void *request, size_t request_size,
+                 void *answer, size_t answer_size)
+{
+    return (Error)kernel_call(CALL_INTROSPECT, (long)version, (long)operation, (long)request,
+                              (long)request_size, (long)answer, (long)answer_size);
 }
 
 /* An ELF note without content, by which the loader knows our programs. */

@@ -67,9 +67,9 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <rect x="1124" y="512" width="236" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
 <text x="1242" y="549" class="name" fill="#1f2937">copy</text>
 <text x="1242" y="571" class="sub" fill="#5b6472">between modules</text>
-<rect x="1380" y="512" width="236" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="1498" y="549" class="name" fill="#1f2937">introspection</text>
-<text x="1498" y="571" class="sub" fill="#5b6472">only for debugging</text>
+<rect x="1380" y="512" width="236" height="80" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
+<text x="1498" y="549" class="name" fill="#fff">introspection</text>
+<text x="1498" y="571" class="sub" fill="#fff">only for debugging</text>
 <rect x="100" y="616" width="125.091" height="140" rx="10" stroke="#1f6fc4" stroke-width="2" fill="#fff" stroke-dasharray="6 4"/>
 <text x="162.545" y="646" class="name" fill="#1f2937">windows</text>
 <text x="162.545" y="669" text-anchor="middle" class="path small">/dev/screen</text>

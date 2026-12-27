@@ -34,6 +34,7 @@ since programs already compiled have them inside.
 | 1 | [exit](#call-1-exit) | ends the program |
 | 2 | [sleep](#call-2-sleep) | waits |
 | 3 | [log](#call-3-log) | writes a line in the log |
+| 4 | [introspect](#call-4-introspect) | looks into a driver or module, only for debugging |
 
 An unknown number ends the program as a crash, with the number in the log:
 
@@ -99,3 +100,17 @@ is talking. Temporary: `/dev/log` will replace it.
 
 As every line of the log, it is cut at 256 bytes, name included, and its control characters
 become `?`.
+
+## Call 4: introspect
+
+Describes a driver or kernel module, changes one of its values or runs one of its actions.
+Only for introspection and debugging, not for regular use. The structs, the operations and all
+the rules are in [Introspection](introspection.md).
+
+- Arguments: the version of the structs, the operation, the request's address and size, the
+  answer's address and size.
+- Result: an [`Error`](drivers.md#errors), `OK` if it worked.
+- Errors: a bad address ends the program. All else is told in the result, also another
+  version, so that the program can say what is wrong.
+
+If a program is stopped while it runs an action, it ends when the action does.

@@ -1,13 +1,17 @@
 # introspection
 
-Kernel calls for debugging: the values and actions of all parts, for one program in the GUI and for the PC link. Design: `design.md` "The module `introspection`". Reference, from 7.18 on: `doc/internals/introspection.md`.
+Kernel calls for debugging: the values and actions of all parts, for one program in the GUI and for the PC link. Design: `design.md` "The module `introspection`". Reference: `doc/internals/introspection.md`.
 
 ## Code map
 
-7.18 creates it.
-
 | File | What it has |
 |---|---|
+| `kernel/introspection.h` | the structs, for the kernel, programs and the PC |
+| `kernel/introspection.c` | `introspect`: checks the request, then one function for each operation, over `part.h` |
+| `kernel/calls.c` | `call_introspect`: checks the addresses that a program gives |
+| `test/programs/start.c` | `introspect` for programs, until the SDK exists |
+| `test/kernel/introspection.c` | all the operations and refusals, on fake parts; also on the board |
+| `test/pc/introspection.c` | the emulator's real parts fit in the structs; the programs `test/programs/introspect*.c` |
 
 ## Decisions
 

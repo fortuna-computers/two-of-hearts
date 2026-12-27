@@ -38,6 +38,7 @@ kshell-stack        test/kshell/stack.c                 fresh
 part-values         test/kernel/part-values.c           fresh
 part-values-crashed test/kernel/part-values-crashed.c   fresh
 part-actions        test/kernel/part-actions.c          fresh
+introspection       test/kernel/introspection.c         fresh
 drivers             test/kernel/drivers.c               fresh
 borrow              test/kernel/borrow.c                fresh
 fs-cards            test/kernel/fs-cards.c              fresh

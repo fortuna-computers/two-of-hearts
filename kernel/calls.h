@@ -7,6 +7,7 @@ enum {
     CALL_EXIT = 1,
     CALL_SLEEP = 2,
     CALL_LOG = 3,
+    CALL_INTROSPECT = 4,
 };
 
 #endif
