@@ -45,3 +45,11 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - A name that ends in a dot or a space isn't found. Why: FatFs drops the ending, and would open another file.
   - After a read error the same read may be tried again, with FatFs's error mark and buffer cleared; a list that failed keeps giving the error. Why: FatFs would refuse the file for ever, and would say that the list ended.
   - A file with a size and no content is `ERROR_FILE_DAMAGED`. Why: `f_lseek` would give it a cluster, writing on the card during a read.
+- **2026-12-26, How the FAT code writes (7.1b).** (Claude, while developing.)
+  - A call that only creates (`OPEN_NEW`, a new folder or link) gives `ERROR_FILE_EXISTS` for whatever is there, a link too. Why: POSIX does so, and a program that wants a new file must not end up writing through a link.
+  - `OPEN_EMPTY` opens and cuts. Why: FatFs's own way (`FA_CREATE_ALWAYS`) clears the marks, so a program compiled again would stop being executable.
+  - After a failed write the same call may be tried again. For that, `fat.c` sets two marks of `FIL.flag` that `ff.c` keeps to itself. Why: FatFs forgets, after some errors, that it has something to save, and a later flush would say `OK` without writing. Check them when FatFs is updated.
+  - On exFAT a new folder needs 3 free clusters. Why: when the folder above can't grow, `f_mkdir` (R0.16) gives back the cluster with an `FFOBJID` that it never filled in, and may free those of other files. Found by reading the code, not seen happening. We don't edit `ff.c`.
+  - A file that would grow by more than the whole card is refused at once. Why: finding out by writing zeros would fill the card first.
+  - Renaming a path to itself does nothing. Why: with a short name, FatFs would throw the long one away.
+  - The FAT code doesn't check whether a file is open. Why: fs has to know it anyway, to share it (7.1d).
