@@ -70,3 +70,8 @@ Each task adds its files.
   - The lock for one user is freed when the line closes. Why: after a restart the same script can join again, while its old object still exists.
   - Python takes the numbers of the headers and the names of the errors from tables in `library.c`. Why: only the structs are written twice, and those are compared.
   - `wait_log` looks at the whole log unless told from which line on. Why: the line may have come before the call.
+- **2026-12-27, Small choices of the tool (3.6a2).** (Claude.)
+  - After a crash `log` leaves the emulator when the report is complete, then waits for one in the same folder. Why: without a terminal a crashed emulator stays only for whoever is connected, so staying would keep the folder taken.
+  - The names of `static` functions come from the file that the emulator's process runs (`/proc/<number>/exe`). Why: it is the right one also after another build.
+  - A name goes on a line of its own after the address. Why: the Nano's names (3.5b) also come after a line, so both can have the same call, `explain`.
+  - `log` says "ended or restarted". Why: the socket closes the same way in both.
