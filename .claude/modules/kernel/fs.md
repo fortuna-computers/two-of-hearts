@@ -1,6 +1,19 @@
 # fs
 
-Files on the card, and mounting. What it must do and its general decisions: `design.md` "File systems" and the DECISIONS entries named there. The Code map is added by 7.1a, and each later task adds its files.
+Files on the card, and mounting. What it must do and its general decisions: `design.md` "File systems" and the DECISIONS entries named there.
+
+## Code map
+
+| File | What it has |
+|---|---|
+| `kernel/volume.h` | The interface of all file systems: the calls, inline, and what an implementation fills in |
+| `kernel/fs/sectors.h` | `Sectors`, what the FAT code reads and writes |
+| `kernel/fs/partition.h`, `partition.c` | Finding the partition with files, in MBR and GPT |
+| `kernel/fs/fat.h`, `fat.c` | `volume.h` on FatFs: mounting, FatFs's disk functions, errors, dates, links, ids |
+| `third_party/fatfs/` | FatFs with its author's patches; ours is only `ffconf.h` (its README) |
+| `test/kernel/volume.h` | The tests that any `Volume` must pass |
+| `test/pc/image.h` | An image file as `Sectors`, and running the PC's tools |
+| `test/pc/partition.c`, `test/pc/fat.c` | Partition tables; the FAT code on images of each format |
 
 ## Decisions
 

@@ -432,7 +432,9 @@ make test-memory   # with memory checks in the programs, without the kernel's cr
 Each test is a program with its own `kernel_main`, or a script that runs such programs.
 They run all at once, each with an empty home folder, so they never touch
 `~/.two-of-hearts`. The window's tests use an SDL display that nobody sees, and speakers that
-nobody hears. A test passes if it prints `RESULT: ok` and ends with status 0 within
+nobody hears. Those of the card's files make images with `mkfs.fat`, `mkfs.exfat`, `mkfs.ext4`
+and `sfdisk`, and check them with `fsck` (Debian's `dosfstools`, `exfatprogs`, `e2fsprogs` and
+`fdisk`). A test passes if it prints `RESULT: ok` and ends with status 0 within
 30 seconds.
 
 ### Memory checks

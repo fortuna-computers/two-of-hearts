@@ -23,6 +23,18 @@ const char *error_text(Error e)
     case ERROR_NVRAM_NO_VALUE: return "no such value";
     case ERROR_NVRAM_FULL: return "no room for the value";
     case ERROR_I2C_NOBODY: return "no chip at this address";
+    case ERROR_FILE_NOT_FOUND: return "no such file or folder";
+    case ERROR_FILE_EXISTS: return "already exists";
+    case ERROR_FILE_IS_LINK: return "is a link";
+    case ERROR_FILE_IS_FOLDER: return "is a folder";
+    case ERROR_FILE_NOT_FOLDER: return "not a folder";
+    case ERROR_FILE_NOT_EMPTY: return "folder not empty";
+    case ERROR_FILE_BAD_NAME: return "bad name";
+    case ERROR_FILE_READ_ONLY: return "read-only";
+    case ERROR_FILE_OPEN: return "file open";
+    case ERROR_FILE_NO_SPACE: return "no space left";
+    case ERROR_FILE_TOO_BIG: return "file too big";
+    case ERROR_FILE_DAMAGED: return "file system damaged";
     }
     return "unknown error";
 }

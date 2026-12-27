@@ -3,7 +3,7 @@
 #ifndef ERROR_H
 #define ERROR_H
 
-/* The only list of errors: each device type adds its own here. */
+/* The only list of errors: each device type and module adds its own here. */
 typedef enum {
     OK,
     ERROR_BAD_REQUEST,   /* the caller's mistake, such as a value out of range */
@@ -24,6 +24,18 @@ typedef enum {
     ERROR_NVRAM_NO_VALUE,
     ERROR_NVRAM_FULL,
     ERROR_I2C_NOBODY, /* no chip at that address; the bus itself works */
+    ERROR_FILE_NOT_FOUND,
+    ERROR_FILE_EXISTS,
+    ERROR_FILE_IS_LINK, /* the path has a link where only the resolver may follow it */
+    ERROR_FILE_IS_FOLDER,
+    ERROR_FILE_NOT_FOLDER,
+    ERROR_FILE_NOT_EMPTY,
+    ERROR_FILE_BAD_NAME,
+    ERROR_FILE_READ_ONLY, /* its mark, a read-only card, or opened only for reading */
+    ERROR_FILE_OPEN,
+    ERROR_FILE_NO_SPACE,
+    ERROR_FILE_TOO_BIG,
+    ERROR_FILE_DAMAGED, /* the file system contradicts itself */
 } Error;
 
 /* Such as "not answering". */

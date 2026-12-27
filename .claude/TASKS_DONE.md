@@ -66,3 +66,7 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 - [x] 6.6c2 The rest of the emulator's network: names, ping, the `ethernet` and `wifi` interfaces and a connection that can be cut (`network_set_connected`), `platform/pc/network-names.c` and `network-interfaces.c`; tested in `test/pc/network-names.c`; described in `doc/internals/emulator.md` "Network"; done 2026-12-26.
 - [x] 6.6d1 The emulator's invented Wi-Fi: the driver `wifi` with three networks, one for each result of joining, which connects the network's `wifi` interface, and a dropped connection for tests (`wifi_drop`), `platform/pc/wifi.c`; tested in `test/pc/wifi.c`; described in `doc/internals/emulator.md` "Wi-Fi"; done 2026-12-26.
 - [x] 6.6d2 The emulator's invented Bluetooth: the driver `bluetooth` with a keyboard, a mouse and a speaker that refuses, `platform/pc/bluetooth.c`; a paired keyboard or mouse is a second device that tests move (`platform/pc/input.c`); tested in `test/pc/bluetooth.c` and `input.c`; described in `doc/internals/emulator.md` "Bluetooth"; done 2026-12-26.
+
+### 7. Kernel modules
+
+- [x] 7.1a `volume.h`, the interface of all file systems (`kernel/volume.h`), and reading FAT12, FAT16, FAT32 and exFAT behind it with FatFs R0.16 (`kernel/fs/`, `third_party/fatfs/`), in the first readable partition of an MBR or GPT; shared tests in `test/kernel/volume.h`; `doc/internals/volume.md`; done 2026-12-26.

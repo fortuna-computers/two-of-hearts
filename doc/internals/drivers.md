@@ -176,7 +176,8 @@ Calls to drivers return an `Error`.
 | `ERROR_DISK_DAMAGED` | The disk can't read or write that sector | Gives it to the program |
 | `ERROR_NETWORK_TRY_LATER` | Nothing to send or receive now | Waits for the [event](#no-call-waits) |
 
-The others belong to one device type, and their header's section explains them.
+The others belong to one device type, and their header's section explains them; `ERROR_FILE_`
+ones are of files ([Volumes](volume.md#errors)).
 
 A module gives every error to `driver_retry`, which acts only on
 `ERROR_GONE` and `ERROR_NO_ANSWER`, and counts `ERROR_DISK_DAMAGED`.

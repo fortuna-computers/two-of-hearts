@@ -6,11 +6,14 @@ BUILD  := build/pc
 comma  := ,
 NANO   := build/nano
 CFLAGS := -std=c17 -Wall -Wextra -Werror -g -Og -fno-omit-frame-pointer -pthread \
-          -Ikernel -Ikshell -Iplatform/pc -Itest -I$(BUILD) $(SANITIZE)
+          -Ikernel -Ikshell -Iplatform/pc -Ithird_party/fatfs -Itest -I$(BUILD) $(SANITIZE)
 LDFLAGS := -pthread -rdynamic $(SANITIZE)
 
 # Only the PC's own code may use Linux.
 $(BUILD)/platform/pc/%.o $(BUILD)/test/pc/%.o: CFLAGS += -D_GNU_SOURCE
+
+# Others' code, which isn't written for our warnings.
+$(BUILD)/third_party/%.o: CFLAGS += -w
 
 # The window and the speakers need SDL3. Without it (or with make SDL3=, in another BUILD) all
 # the rest works.
@@ -46,11 +49,13 @@ $(PROGRAM_START): CFLAGS = $(PROGRAM_CFLAGS) -fno-builtin -fno-tree-loop-distrib
 
 object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
-KERNEL   := $(call object,$(filter-out $(NOT_BUILT),$(wildcard kernel/*.c kshell/*.c platform/pc/*.c)))
+KERNEL   := $(call object,$(filter-out $(NOT_BUILT),\
+              $(wildcard kernel/*.c kernel/fs/*.c kshell/*.c platform/pc/*.c third_party/fatfs/*.c)))
 PC_TESTS := $(patsubst %.c,$(BUILD)/%,$(wildcard test/platform/*.c) \
               $(filter-out test/kernel/log.c,$(wildcard test/kernel/*.c)) \
               $(wildcard test/kshell/*.c) \
-              test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/rtc.c test/pc/nvram.c \
+              test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/partition.c test/pc/fat.c \
+              test/pc/rtc.c test/pc/nvram.c \
               test/pc/sound.c test/pc/network.c test/pc/network-names.c \
               test/pc/wifi.c test/pc/bt.c test/pc/code.c test/pc/pause.c test/pc/console.c \
               test/pc/kshell.c test/pc/kshell-screen.c test/pc/kshell-parts.c \
