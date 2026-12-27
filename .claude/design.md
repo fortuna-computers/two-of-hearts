@@ -571,8 +571,9 @@ Streams, blocks and databases, and the JSON and TOML text of databases (DECISION
 - **A file open as a database and as text at once**: the text is the database as it is now, with what wasn't flushed yet (DECISIONS "Text of an open database shows it as it is now"). If the text saved isn't valid, the save fails with the line, and nothing changes (DECISIONS "Invalid text saved over an open database is refused").
 - **A file being written as text can't be opened as a database**: an error, "being written"; if it is only being read, it opens (DECISIONS "A file being written as text can't be opened as a database").
 - **Values inside values**: a key is a path with slashes, `db_get(db, "players/1/name")`, in every database, folders too (`song.mp3/size`) (DECISIONS "A key is a path with slashes").
+- **A program that crashes**: its changes that weren't flushed don't go to the card (DECISIONS "A crash doesn't save a database").
 
-Open: how `~` in a file name is written in a key (JSON Pointer writes it `~0`); the details of databases, TOML and comments, streams, blocks, waiting for a change; the struct that modules register.
+Open: whether a program stopped from outside counts as a crash; how `~` in a file name is written in a key (JSON Pointer writes it `~0`); the details of databases, TOML and comments, streams, blocks, waiting for a change; the struct that modules register.
 
 ### File systems
 
@@ -697,7 +698,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
   - An open file has a position, kept by the kernel and shared by every program it was handed to (DECISIONS). A file opened again starts at the beginning. To define: the calls that read, write and move at that position, as `block_read` and `block_write` take one of their own.
   - `db_open` on a file that isn't valid JSON fails and says at which line.
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
-  - On the FAT card a database is its JSON file, written whole on close or on `res_flush` (DECISIONS). To define: a flush also writes the changes other programs made to the same database, and a program that dies has its databases closed by the kernel, so its unfinished changes would be saved. It is written as a new file first and then swapped in, so that a power cut never leaves half a file (Claude's proposal; FAT can't swap in one step, so opening a database has to recover from a cut between the two).
+  - On the FAT card a database is its JSON file, written whole on close or on `res_flush` (DECISIONS). A flush also writes the changes other programs made to the same database; those of a program that crashes aren't saved by the crash (DECISIONS "A crash doesn't save a database"). It is written as a new file first and then swapped in, so that a power cut never leaves half a file (Claude's proposal; FAT can't swap in one step, so opening a database has to recover from a cut between the two).
   - Comments are data, under the key `"#"` (DECISIONS). To define: comments inside nested parts, and a TOML comment that isn't above any key, such as at the end of the file.
   - The card holds JSON; TOML is a view chosen with `block_open_as` (DECISIONS). To define: `stream_open_as`, the same for streams, so that `cat` can show TOML; and how POSIX programs such as vi ask for the TOML view.
 
