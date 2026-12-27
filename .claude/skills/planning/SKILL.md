@@ -14,7 +14,7 @@ Make this session a PLAN session: organizing the tasks and planning each one. Fo
 3. Reply in at most three lines: the track, the limits that matter most, and what you are waiting for from me.
 
 ## Limits
-- A part of the system whose design isn't settled yet goes to a DESIGN session (`/design`) first;
+- A part of the system whose design isn't settled yet (no ✅ in the Designed column of `TASKS.md`) goes to a DESIGN session (`/design`) first;
   here, only the design details a task needs.
 - **Documents only.** Never change code, programs, tests or build files, not even a small
   part, not even when I ask for a plan. Commit and push documents at any point; no tests
@@ -75,7 +75,7 @@ Make this session a PLAN session: organizing the tasks and planning each one. Fo
   its files to that map in its own commit. Plans for such tasks list this as a step.
 - Set the task's Effort column in `TASKS.md`: S (under ~300 lines of code with tests),
   M (300-900), L (900-1,500; above that, split).
-- Annotate the task in `TASKS.md` with the plan file name (CLAUDE.md describes how).
+- Annotate the task in `TASKS.md` with the plan file name (CLAUDE.md describes how) and mark it ✅ in Planned. New and split-off rows get Designed and Planned as the top of `TASKS.md` says.
 - A DEVELOP session develops it and deletes the plan file in the same commit (git history
   keeps it); its decisions and open questions are carried by that commit message.
 - A request for another project (e.g. the graphics card) is written as a prompt in

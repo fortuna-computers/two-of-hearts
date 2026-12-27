@@ -15,7 +15,7 @@ If `$ARGUMENTS` starts with `--unattended`, follow the Unattended section below.
 
 ### DEVELOP rules (also for the queue below)
 
-- **Input**: only a pre-planned task (a plan file in `.claude/plans/`) or a clear instruction of what to do. If neither exists, stop and tell me to plan it in a PLAN session (`/planning`).
+- **Input**: only a pre-planned task (a plan file in `.claude/plans/`), a task marked ✅ in both Designed and Planned in `TASKS.md` whose row names no plan file (it needs none: work from the row and the documents on its topic), or a clear instruction of what to do. If none of these exists, stop and tell me to plan it in a PLAN session (`/planning`).
 - **This session develops**, with its own model and context. No subagents: keeping everything in context is fine, and the work stays visible to me. The model is whatever this session runs; if it looks wrong for the task, say so in one line (`/model <name>`), don't block.
 - **Design changes need my OK.** If the work reveals something the plan doesn't settle or a change of design (interfaces, structure, anything large), stop and ask me. Never decide it on my behalf. A change outside the plan (e.g. 12.3b's rewrite of the kernel's `gfx.c` reader) is a question to me, never a quiet fix.
 - **Time limit.** No commit after ~45 minutes of work on a task: stop and report to me what is done, what blocks, and the options. Don't keep digging.
@@ -48,12 +48,12 @@ Develop the items in `$ARGUMENTS` sequentially, in the order given, in this sess
 
 ### Arguments
 
-- An item is either a task number (e.g. `8.10`, developed from its plan file) or an instruction in double quotes (e.g. `"fix the ping timeout in nc"`, developed from the instruction alone, with no plan file). Example: `/dev 8.10 "fix the ping timeout" 8.12`.
+- An item is either a task number (e.g. `8.10`, developed from its plan file, or from its row if it needs none) or an instruction in double quotes (e.g. `"fix the ping timeout in nc"`, developed from the instruction alone, with no plan file). Example: `/dev 8.10 "fix the ping timeout" 8.12`.
 - Consecutive task numbers that share one plan file can be joined with `+` (e.g. `/dev 9.2.2+9.2.3 9.2.4`): developed in order, one commit per task, the shared plan file deleted in the last commit.
 
 ### Queue rules
 
-- Before starting, run `git pull --rebase --autostash` (I may have worked on another computer), and again before each item. Then find the plan file of each task-number item (`TASKS.md` annotates the task with `.claude/plans/<topic>.md`). If any task number has no plan file, say which and stop. Instruction items need no plan file. For a `+` group, check that every task is annotated with the same plan file; if not, say so and stop.
+- Before starting, run `git pull --rebase --autostash` (I may have worked on another computer), and again before each item. Then find the plan file of each task-number item (`TASKS.md` annotates the task with `.claude/plans/<topic>.md`). If any task number has no plan file and isn't marked ✅ in both Designed and Planned, say which and stop. Instruction items need no plan file. For a `+` group, check that every task is annotated with the same plan file; if not, say so and stop.
 - Ask me whether anything outside the repo that the plans depend on (e.g. the graphics card's firmware) is ready; do not start if a plan's "Needs" section lists something unconfirmed.
 - Take `.claude/DEV.lock` (task list and start time) before the first item that changes more than documents. If it already exists, stop, show me its content and propose deleting it. Delete it after the last item has been pushed and the wrap-up is done. If the queue stops on a failure, leave `DEV.lock` in place and tell me.
 - For each item: read CLAUDE.md and `.claude/STATUS.md` (once per session), the plan (or the instruction), the `doc/` pages for what it touches (current behavior; `doc/README.md` lists them all) and only the module files it names; if a module file has a **Code map**, read it first and open only the source files you need. Follow the plan and do not depart from it. For an instruction item, do what it says and nothing more; if it needs a decision that is mine (interfaces between modules, module structure, any large change) or is ambiguous, ask.

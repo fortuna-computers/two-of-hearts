@@ -17,7 +17,7 @@ Make this session a DOCUMENTATION session: moving things around and adding snipp
 ## Rules
 - **A request to do something is a task to record, not to execute.** When I ask for a feature,
   fix or change (anything beyond a document edit), add it as a row to `TASKS.md`, in the
-  right section with the next free number (Planned, Effort and Model empty; a long text goes to
+  right section with the next free number (Designed and Planned as the top of `TASKS.md` says, Effort and Model empty; a long text goes to
   `.claude/TASK_NOTES.md`), commit, and reply with the task number. Don't investigate code,
   plan or implement it. Only do the work itself when I explicitly ask for a document edit.
 - Documents only (`.claude/`, `TASKS.md`): never code, programs, tests or build files.

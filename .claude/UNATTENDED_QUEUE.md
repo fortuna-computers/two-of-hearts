@@ -9,7 +9,8 @@ The rules each session follows: the Unattended section of `.claude/skills/dev/SK
 ## Before starting
 
 - No `.claude/DEV.lock`, and a clean working tree (`git status`): the script refuses otherwise.
-- Every task-number item has a plan file annotated in `TASKS.md` (unplanned items are skipped).
+- Every task-number item has a plan file annotated in `TASKS.md`, or is marked ✅ in both Designed and
+  Planned there because it needs none (other items are skipped).
 - Anything outside the repo that a plan's "Needs" lists (e.g. graphics card firmware) is done, and that
   is written in the plan, `STATUS.md` or `TASKS.md`. Nobody will be asked, so an unconfirmed need is a skip.
 - The items are in `.claude/NEXT.txt` (see Start). Dependencies are added and ordered for you at start

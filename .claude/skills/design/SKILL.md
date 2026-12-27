@@ -44,11 +44,11 @@ The design is mine; you help me find it and write it down. The result is an agre
 - When a decision replaces an older one, update every text that states the old one.
 
 ## Tasks
-- You may add rows to `TASKS.md` for work the design reveals: the right section, the next free number, one or two lines, Planned and Effort empty. Splitting and planning them is `/planning`'s work.
+- You may add rows to `TASKS.md` for work the design reveals: the right section, the next free number, one or two lines, Effort empty, Designed and Planned as the top of `TASKS.md` says. Splitting and planning them is `/planning`'s work.
 - Tell me which rows you added. Never renumber tasks.
 
 ## End
-- A topic is finished only when I say so. When you have no more questions, say it, and give a short summary: what was decided, what stays open, the tasks added.
+- A topic is finished only when I say so; then mark its rows ✅ in the Designed column of `TASKS.md`. When you have no more questions, say it, and give a short summary: what was decided, what stays open, the tasks added.
 - Before that summary, read the written design once as a stranger would: contradictions, gaps, and terms nobody defined. Bring me what you find.
 - **Wrap-up**, by yourself, without asking: when I say the topic is finished, before the summary, check that the documents hold everything this conversation settled: each decision with its reason, the points still open, the new tasks, older texts that a decision replaced, and `.claude/STATUS.md` if the stage or what comes next changed. Fix what is missing, then commit and push. Only this session's work: other sessions wrap up their own. Start the subject with `Design:`, never `Docs:`, which `/wrapup` takes as the mark of the last documented code commit.
 - For another topic, suggest `/clear` and a new `/design`.
