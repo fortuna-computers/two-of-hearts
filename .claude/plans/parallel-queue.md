@@ -4,6 +4,15 @@ Goal: `.claude/skills/dev/queue.py` replaces `queue.sh`. It runs until stopped, 
 
 Decisions: DECISIONS "Parallel developments (6.9)". Needs 6.9a (the column `Needs`, `board-lock.sh`, the form of `DEV.lock`) and 6.9b.
 
+## What is left
+
+The queue, its tests, the skills and the documents are done (f043e97, 18c14f9). Left is the last line of "Tests", on the Raspberry Pi, where the queue always runs (DECISIONS). With Andre there:
+
+1. `python3 .claude/skills/dev/test_queue.py`: it was only run on the PC. It needs tmux, pgrep and Python 3.10.
+2. `echo 2 > .claude/queue-max`, and two small tasks in `NEXT.txt`, with Andre's OK on which (on 2026-12-27 he agreed to 6.5a and 3.2a). Start the queue as `UNATTENDED_QUEUE.md` says. When both run, `echo 0 > .claude/queue-max`, so that nothing else starts.
+3. Look at what 6.9b saw only on the PC: whether a dialog about trusting the folders appears, and how long `make test` takes in two folders at once. Also whether the Claude app shows the names `queue 1: ...` and `queue 2: ...`.
+4. At the end: delete `queue-max` and this plan, and move 6.9c to `TASKS_DONE.md`.
+
 ## Found by the trial
 
 The trial's answers (2026-12-27):

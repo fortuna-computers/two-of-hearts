@@ -7,6 +7,8 @@ working in the main folder meanwhile. An item that needs you is skipped. When th
 queue waits for the reset and continues. Why it works this way: DECISIONS "Parallel developments (6.9)".
 The rules each session follows: the Unattended section of `.claude/skills/dev/SKILL.md`.
 
+**Run it on the Raspberry Pi**, the computer that the Nano is connected to: many tasks need tests on the board.
+
 ## Start and stop
 
 ```
