@@ -356,3 +356,4 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
     - Output goes to a buffer of 128 KB set aside from the start, so that it works after a crash; more is cut. Replaces taking free memory for it.
     - `check` warns under 1 MB of free memory and over 90% of a stack. After 5 s a stuck command offers the crashed way.
     - `ps` shows only what the kernel knows today; the rest comes with `process` (7.8).
+- **2026-12-27, Modules register their paths with the resolver.** (Andre.) At start each module tells the resolver which paths are its own; fs does it when a card comes in, and takes it back when the card goes. Why: the resolver knows no module and doesn't change with a new one, and a card is no exception. The cost: no single place in the code shows the whole tree. Rejected: a fixed table in the resolver.
