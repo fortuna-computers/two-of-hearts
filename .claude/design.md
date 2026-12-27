@@ -83,7 +83,7 @@ The connectors, the level shifter and the other parts are in `pinout.md` "Parts 
 
 ```
 applications          (Ace's where they fit; new window manager)
-POSIX layer           thin
+POSIX layer           thin; beside the applications, only for ported software
 resources             everything is a resource; the resolver finds what a path is
 drivers               one standard interface
 FreeRTOS, ESP-IDF     on the Nano; the PC's own when emulated
@@ -381,6 +381,8 @@ C, compiled to files and loaded when run (DECISIONS).
   - A full `fork` would need an MMU per process, which the P4 lacks, or swapping both copies in and out of the same memory (as the first Unix did with the disk). Kept as a later option.
 
 ### POSIX layer
+
+Only for ported programs and libraries; what is written for this system never uses it (DECISIONS "The POSIX layer is only for ported software"). Open: what our own C programs use for what isn't a kernel call, such as `printf`, `malloc` and `strlen`.
 
 All POSIX functions were checked against this design: `modules/kernel/posix.md`. It led to 14 additions to the kernel, all decided (DECISIONS), each with small details still to define.
 
