@@ -53,7 +53,6 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 | 5.4c Nano: the driver `nvram`, over IDF's NVS. Plan: `.claude/plans/nvram-nano.md`. | 3.7a2 | ✅ | ✅ | S | Opus |
 | 5.5 Nano: screen driver, with paced copies and its crash call if the board can do it. After 5.7c, also tries a USB mouse being plugged in during the video (OPEN_QUESTIONS). | 5.4 | ✅ | | | |
 | 5.6 Nano: disk driver for the microSD, with its crash calls if the board can do them. | 2.11 | ✅ | ✅ | | |
-| 5.7a From the reports of keyboards and mice (HID) to events, for USB and Bluetooth, tested on the PC. Plan: `.claude/plans/hid-parsers.md`. | | ✅ | ✅ | M | Opus |
 | 5.7b Nano: the driver `usb`, alone, also stopped and started. Ends with a report to Andre. Plan: `.claude/plans/usb-driver.md`. | 3.7a2, the hub with keyboard and mouse plugged in | ✅ | ✅ | M | Opus |
 | 5.7c Nano: the drivers `usb_keyboard` and `usb_mouse`. Plan: `.claude/plans/usb-input.md`. | 5.7a, 5.7b, Andre | ✅ | ✅ | M | Opus |
 | 5.8 Nano: Bluetooth control (the driver `bt`), with keyboard and mouse. | 5.7 | ✅ | | | |

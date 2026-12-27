@@ -62,7 +62,7 @@ PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/screen.c test/pc/input.c test/pc/d
               test/pc/fat-write.c test/pc/fs-saving.c test/pc/fs.c test/pc/rtc.c test/pc/nvram.c \
               test/pc/sound.c test/pc/network.c test/pc/network-names.c \
               test/pc/wifi.c test/pc/bt.c test/pc/code.c test/pc/pause.c test/pc/console.c \
-              test/pc/link.c test/pc/pc-link.c test/pc/introspection.c \
+              test/pc/link.c test/pc/pc-link.c test/pc/introspection.c test/pc/hid.c \
               test/pc/kshell.c test/pc/kshell-screen.c test/pc/kshell-parts.c \
               test/pc/kshell-system.c test/pc/kshell-cable.c test/pc/kshell-script.c)
 # Not under ThreadSanitizer: they have one thread, and there would take the time of the others.
@@ -158,6 +158,10 @@ screenshot:
 # Each test is a program with its own kernel_main.
 $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(CHECKED) $(SCRIPTED): %: %.o $(TEST_OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
+
+# What only the Nano's drivers use, tested here.
+$(BUILD)/test/pc/hid: $(call object,$(wildcard platform/shared/*.c))
+$(BUILD)/test/pc/hid.o: CFLAGS += -Iplatform/shared
 
 $(TEST_BUILD): $(BUILD)/test/build/main.o $(BUILD)/test-build/tests.o $(BUILD_TESTS) \
                $(BUILD)/test/pc/program-file.o $(KERNEL_WITHOUT_MAIN)

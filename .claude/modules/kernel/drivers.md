@@ -32,6 +32,9 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `test/pc/sound.c` | The emulator's sound, checked in its WAV file; `window.sh` runs it with speakers too |
 | `test/pc/rtc.c`, `nvram.c` | The emulator's clock and NVRAM, with restarts and files changed by hand |
 | `test/pc/misuse.c` | What must end in a kernel crash |
+| `platform/shared/hid-keyboard.h`, `.c`, `hid-mouse.h`, `.c` | From the reports of a USB or Bluetooth keyboard or mouse to events; only the Nano's drivers will use them |
+| `platform/shared/hid-item.h`, `.c` | The items of a report description, for those two |
+| `test/pc/hid.c` | Both, with the standard's descriptions, others by hand and random ones |
 
 ## Decisions
 

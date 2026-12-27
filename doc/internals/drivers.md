@@ -220,6 +220,14 @@ driver it uses. Its name must be no other part's.
 - `device_add` and `device_remove` work from threads only; data events and
   `driver_ask_restart` also from interrupts.
 
+`platform/shared/` has code for the drivers of more than one platform or connection.
+`hid-keyboard.h` and `hid-mouse.h` turn the reports of a USB or Bluetooth keyboard or mouse
+into events. They find where each value is in the report from the device's description; a
+keyboard can use the fixed layout of the boot protocol instead. The driver keeps one
+`HidKeyboard` or `HidMouse` for each device and holds the lock that keeps the device there
+during each report. A keyboard's report is given without its number, a mouse's with it, if
+it has one.
+
 ## Headers
 
 - [driver.h](#driverh): the part that all drivers share

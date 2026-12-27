@@ -8,16 +8,17 @@ set(NANO_REQUIRES bootloader_support esp_app_format esp_driver_gpio esp_hal_syst
 # Adds to the component all but the two main.c. Call it after idf_component_register.
 function(nano_add_kernel)
     file(GLOB sources CONFIGURE_DEPENDS ${NANO_ROOT}/kernel/*.c ${NANO_ROOT}/kernel/fs/*.c
-         ${NANO_ROOT}/kernel/pc-link/*.c ${NANO_ROOT}/kshell/*.c ${NANO_ROOT}/platform/nano/*.c)
+         ${NANO_ROOT}/kernel/pc-link/*.c ${NANO_ROOT}/kshell/*.c ${NANO_ROOT}/platform/nano/*.c
+         ${NANO_ROOT}/platform/shared/*.c)
     file(GLOB others CONFIGURE_DEPENDS ${NANO_ROOT}/third_party/fatfs/*.c)
     list(REMOVE_ITEM sources ${NANO_ROOT}/kernel/main.c ${NANO_ROOT}/platform/nano/main.c)
     target_sources(${COMPONENT_LIB} PRIVATE ${sources} ${others})
     # Others' code, which isn't written for our warnings.
     set_source_files_properties(${others} PROPERTIES COMPILE_OPTIONS -w)
-    # version.h is in the last one: the Makefile writes it.
+    # build/nano has version.h, which the Makefile writes.
     target_include_directories(${COMPONENT_LIB} PRIVATE
-        ${NANO_ROOT}/kernel ${NANO_ROOT}/kshell ${NANO_ROOT}/platform/nano ${NANO_ROOT}/build/nano
-        ${NANO_ROOT}/third_party/fatfs)
+        ${NANO_ROOT}/kernel ${NANO_ROOT}/kshell ${NANO_ROOT}/platform/nano ${NANO_ROOT}/platform/shared
+        ${NANO_ROOT}/build/nano ${NANO_ROOT}/third_party/fatfs)
     # For heap_private.h: whether a crash left the heap locked is in no public header.
     idf_component_get_property(heap heap COMPONENT_DIR)
     target_include_directories(${COMPONENT_LIB} PRIVATE ${heap})

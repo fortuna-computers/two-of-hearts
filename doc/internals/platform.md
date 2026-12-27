@@ -9,6 +9,7 @@ as a Linux program, and `platform/nano` is the [board](nano.md).
 kernel/            common code, uses only platform.h
 platform/pc/       platform.h on Linux threads
 platform/nano/     platform.h on FreeRTOS
+platform/shared/   code for the drivers of more than one platform (drivers.md)
 ```
 
 The calls go one way, except for a few that the platform makes:
