@@ -95,7 +95,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-27: `scripts/pc-link.py` looks into a running emulator, with kshell's words, while its programs go on (3.6a2; `doc/user/pc-link.md`). A crash comes with the names of the functions. While kshell is open there, nothing answers it (OPEN_QUESTIONS).
 
-- 2026-12-27: the PC link works on the Nano over the cable (3.5b; `doc/internals/nano.md` "The PC link"): `scripts/pc-link.py --nano` with all its commands and `reset`, and `Nano` in the Python package. 5 minutes of requests with log lines among them lost and damaged nothing, also with a busy PC. `test/pc/pc-link.py --nano` tests it, by hand after `make nano-flash`, until 3.7a2. When the driver `uart` (5.3) runs, the link gets no bytes until 3.3.
+- 2026-12-27: the PC link works on the Nano over the cable (3.5b; `doc/internals/nano.md` "The PC link"): `scripts/pc-link.py --nano` with all its commands and `reset`, and `Nano` in the Python package. 5 minutes of requests with log lines among them lost and damaged nothing, also with a busy PC. `test/pc/pc-link.py --nano` tests it, by hand after `make nano-flash`, until 3.7a2.
 
 - 2026-12-27: the kernel's own tests are in one emulator, the test build, and each is asked for over the link (3.7a1; `doc/internals/emulator.md` "The test build"). By hand: `scripts/pc-link.py test NAME...`. The list is `test/tests.txt`. On the board they still run through `nano.py` (3.7a2). `make test-threads` fails now and then on the Raspberry Pi, for short fixed times in some tests (OPEN_QUESTIONS).
 

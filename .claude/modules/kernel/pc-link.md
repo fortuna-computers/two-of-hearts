@@ -51,7 +51,7 @@ Each task adds its files.
   - One thread for the link and four that carry out requests, so that a slow action doesn't stop the others.
   - Two new platform calls, `link_read` and `link_write`. Log and packets use the same lock.
   - Kshell tells `pc-link` to pause and to go on, and `pc-link` notices Ctrl-\ on the cable. If it breaks, BOOT still opens kshell.
-  - On the Nano an interrupt keeps what arrives in 4 KB, since the port holds only 0.4 ms of it. The driver `uart` takes the interrupt over.
+  - On the Nano an interrupt keeps what arrives in 4 KB, since the port holds only 0.4 ms of it.
   - The socket is always there, in the daily build too. `pc-link` is a part, with values.
   - The tool is `scripts/pc-link.py`, with kshell's words (`show`, `set`, `do`). A second one stops and says who is using that computer.
   - `nano.py` goes away with 3.7a2; the names of the `make` targets stay.

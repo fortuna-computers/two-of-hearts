@@ -68,3 +68,10 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - The cable is opened before the rest, in the thread that reads it. Why: the question about a stuck opening needs it.
   - Ctrl-D is as the command `exit`. Why: after a crash both must be refused in the same way.
 - **2026-12-27, `pc-link` notices Ctrl-\ on the Nano too (3.5b).** Closed kshell no longer reads the cable. Replaces `KSHELL_OPENS_FROM_CABLE` of 4.2i.
+- **2026-12-27, Commands from a script (3.6b).** (Andre.) A line that begins with the byte 0x01 comes from a script: kshell answers it whole, without colors or pages, between marks. Why: a script knows where an answer ends, and a change in kshell's look breaks nothing. It stays text, so any serial terminal still works, and it works after a crash. Rejected: a tool that acts as a person, presses Page Down, removes the codes and waits for the prompt. Smaller choices (Claude's picks, Andre agreed):
+  - The tool's command is `kshell COMMAND...`; without commands it is the interactive one (3.7a2). In Python, `computer.kshell(command)`.
+  - The tool closes kshell only if it opened it, and never after a crash.
+  - A script's commands don't show on the computer's screen and aren't in the history.
+  - The tool's status says whether the commands ran, not whether kshell answered with an error. Why: kshell's commands have no result of their own.
+  - The answer repeats the command. Why: the tool asks "are you there?" several times while kshell opens, and a late answer mustn't be taken for the next one.
+- **2026-12-27, Kshell drops the packets that reach it (3.6b).** (Claude's pick, Andre agreed.) It uses the packet reader itself, on what `console_read` gives. Why: a PC program that connects while kshell is open left odd keys in the line, in the worst case an Enter or `c`, which crashes the kernel when something is stuck. Rejected: `pc-link` passing on what it reads, since kshell must work when `pc-link` is broken. On a crashed Nano a packet still opens kshell, which does no harm.

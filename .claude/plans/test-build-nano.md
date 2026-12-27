@@ -20,7 +20,7 @@ Decisions: as 3.7a1; DECISIONS "The board's tests: at most 5 minutes".
 - Limits: 30 s for a test, 300 s for all; then it stops and says which are missing.
 - The same lines as today (`ok`, `FAILED`, `all N passed, S s`, `flashed in`): `test/all.sh` reads them.
 
-`nano.py` is removed: `make nano-log` is `pc-link.py --nano reset` with `log`, `make nano-kshell` a new command `kshell` of the tool (`run_kshell`, moved, also for the emulator's socket), `make nano-test` the command above. The names of the targets and `TESTS=` stay. It still runs in IDF's Python, for `esptool`.
+`nano.py` is removed: `make nano-log` is `pc-link.py --nano reset` with `log`, `make nano-kshell` a new command `kshell` of the tool (`run_kshell`, moved, also for the emulator's socket; with commands after it, `kshell` is 3.6b2's: whichever comes second joins the two), `make nano-test` the command above. The names of the targets and `TESTS=` stay. It still runs in IDF's Python, for `esptool`.
 
 ## Steps
 

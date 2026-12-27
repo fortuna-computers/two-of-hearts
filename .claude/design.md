@@ -228,9 +228,9 @@ To test early:
 | NVRAM | small named values that survive power-off | internal flash |
 | I2C bus | exchange bytes with an address | GPIO 7/8 |
 
-- Data that arrives by itself (a key, serial bytes): the driver calls a function the kernel gave it at start, which puts the data in the kernel's queue and returns at once, so it can be called from an interrupt. If the queue is full the data is lost, and the kernel counts it and logs it. Network connections are the exception: the driver only says that something arrived, and the kernel fetches it when it has room (DECISIONS "Drivers hand over what arrives").
+- Data that arrives by itself (a key, a mouse's movement): the driver calls a function the kernel gave it at start, which puts the data in the kernel's queue and returns at once, so it can be called from an interrupt. If the queue is full the data is lost, and the kernel counts it and logs it. Network connections are the exception: the driver only says that something arrived, and the kernel fetches it when it has room (DECISIONS "Drivers hand over what arrives").
 - A driver has zero, one or more devices. It announces each one to the kernel when it appears, with its name (such as "Rii RK302"), and again when it goes away; the kernel makes and removes the resource. What a device sends says which device it came from. Fixed devices, such as the screen, are announced once, at start (DECISIONS "Drivers announce their devices").
-- No driver call waits forever: each ends with success or an error within a known time. The error says whether the request was bad or the device isn't answering. In the second case the kernel restarts the driver and, where repeating is harmless (sectors, but not serial bytes or sound), repeats the request. If it still doesn't answer, it does the same with the driver below, and everything that uses that one. If that fails too, the driver is marked as failed, the log says why, and the program gets an error (DECISIONS "The kernel restarts a device that stops answering").
+- No driver call waits forever: each ends with success or an error within a known time. The error says whether the request was bad or the device isn't answering. In the second case the kernel restarts the driver and, where repeating is harmless (sectors, but not sound), repeats the request. If it still doesn't answer, it does the same with the driver below, and everything that uses that one. If that fails too, the driver is marked as failed, the log says why, and the program gets an error (DECISIONS "The kernel restarts a device that stops answering").
   - To the modules a restart looks like unplugging and plugging in again: the devices go away, marked "because of a restart", and are announced again.
   - A restarted driver has lost its settings (speed, volume, palette, screen mode): the kernel module remembers them and sets them again. What can't be put back, such as network connections, ends with an error for the programs using it.
   - Open files survive only a restart made by the kernel, and only if the card is the same ("Disk" below).
@@ -238,7 +238,7 @@ To test early:
 - Copying a rectangle returns at once; the screen driver cuts it into pieces, sends them at the pace the video can take, and says when it is done (DECISIONS "The screen driver paces the copies").
 - Hardware shared by several drivers: the I2C bus does one exchange at a time; Wi-Fi and Bluetooth restart together on the Nano only when the fault is in the C6 below them.
 - Drivers start in the order of the platform's list, with the I2C bus before those that use it, and stop backwards. One that fails at start doesn't stop the computer: the log says so and the rest goes on, even without a screen.
-- After a kernel crash the normal calls can't be trusted. Three device types have a few extra crash calls, which use no interrupts, locks or memory allocation and start the hardware again from zero: serial (send and receive bytes), disk (read and write sectors) and screen (take the framebuffer over for kshell). Only serial is guaranteed; the others answer "not available" if the board can't do it, and kshell goes on without them (DECISIONS "Crash calls in three kinds of drivers").
+- After a kernel crash the normal calls can't be trusted. Two device types have a few extra crash calls, which use no interrupts, locks or memory allocation and start the hardware again from zero: disk (read and write sectors) and screen (take the framebuffer over for kshell). They answer "not available" if the board can't do it, and kshell goes on without them (DECISIONS "Crash calls in three kinds of drivers"). The cable has no driver: `console_read` and `console_write` always work (DECISIONS "The cable is only for kshell and the PC link (3.3)").
 - What goes in a driver (DECISIONS "What a driver is"): a thin layer of code that isn't shared, behind the same interface on every platform, through which the kernel modules reach the hardware. The test for each one: the Nano, a Pico W, an ESP32-S3, an STM32 and a PC booted directly. Code goes above the drivers only if all of them can share it; if even one can't, it goes in the driver. The emulator counts less, because it works differently. Drivers of different platforms may still share source files (USB HID, a DS3231, connections over socket calls); the kernel never sees it.
 - Built in, with all platform code in a folder per platform (DECISIONS):
 
@@ -324,22 +324,6 @@ Sectors only: numbered blocks of 512 bytes, with no idea of files. The FAT code 
 - A sector that the card can't read or write gives the program an error, without a restart; the rest of the card goes on working.
 - Standard settings, all read-only: `size`, `name`, `serial_number`, `read_only`.
 - To test (task 2.11): how long the check takes, with a card and with the slot empty, and what it does to the video.
-
-#### Serial
-
-The driver only moves bytes; telling the log from the PC link's packets is the work of the module above (DECISIONS "The serial driver's calls").
-
-| Call | What it does |
-|---|---|
-| Describe | The speeds it accepts, and whether the settings can change |
-| Set | `speed`, `data_bits`, `parity`, `stop_bits` |
-| Send a piece | Returns at once; the driver says when it is done |
-| Received bytes | Handed over as they arrive |
-| Crash calls | Send and receive, without interrupts or locks |
-
-- The queue for sending is in common code; a program that sends too much sleeps until there is room (IDF's own send buffer spins instead, as noted under "USB" in the hardware facts).
-- Received bytes that are lost are counted. At 3 Mbit/s, 300 bytes arrive per millisecond and the cable can't tell the PC to pause; the PC link's packets notice the loss and send again.
-- Standard settings: the four of "Set", and `lost` (read-only). In the emulator the port is a socket, so they can only be read.
 
 #### Network
 
@@ -552,9 +536,8 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `storage` | `/dev/storage/sd`: the raw card and its details |
 | `introspection` | Kernel calls, for debugging only, that give the values and actions of every driver and module to one debugging program in the GUI and to the PC link (7.18) |
 | `i2c` | `/dev/i2c`: exchanges with the chips on the bus, for programs. Its driver is `i2c_bus` |
-| `serial` | `/dev/serial`: the bytes and settings of the serial port, for programs. Its driver is `uart` |
 | `system` | The small ones: `/dev/clock`, `power`, `random`, `null`, `log` |
-| `pc-link` | The board's side of the PC link: carries out the calls that the PC asks for, and runs tests ("PC link" below; section 3 of `TASKS.md`). Over `serial`, or a socket in the emulator |
+| `pc-link` | The board's side of the PC link: carries out the calls that the PC asks for, and runs tests ("PC link" below; section 3 of `TASKS.md`). Over the Type-C cable, or a socket in the emulator |
 
 Not in the list: the drivers' common part, the platform interface, the log and crash code (below the modules); kshell (beside them).
 
@@ -627,7 +610,7 @@ All decided, except what is marked "to define" or "to test":
 - `/dev/mouse`: one short text message per event (DECISIONS), with steps or, for tests, a position (DECISIONS "The mouse can also give a position").
 - A device with settings is a folder with its data and its `settings` (DECISIONS).
 - `/dev/bluetooth`: `nearby` and `paired` (DECISIONS). Tested with one keyboard (2.4c, "Radio"): the RK302 can't confirm with a typed number, so it must be held close (DECISIONS "A keyboard that can't type the number must be close"). At start, an awake paired keyboard is back about 5 s after the reset, but one that sleeps comes only when a key is pressed, and that key is lost. So the wait before searching for a new one can be short, but the screen must also ask for a key on the paired one. How long: to decide.
-- `/dev/i2c` and `/dev/serial` (DECISIONS "Programs reach the I2C bus and the serial port"). To define: what is inside each; how a program names a chip, and whether it may talk to those that a driver uses (codec, monitor); how `/dev/serial` shares the Type-C cable with the log, kshell and the PC link (3.3).
+- `/dev/i2c` (DECISIONS "Programs reach the I2C bus and the serial port"). To define: what is inside; how a program names a chip, and whether it may talk to those that a driver uses (codec, monitor).
 - `/net/wifi`: `nearby` and `known`, as Bluetooth (DECISIONS).
 - `/dev/audio`: the kernel mixes what several programs play: samples, synthesizer notes and the beep (DECISIONS "Sound: samples, a synthesizer and the beep"). To define: how programs play notes, with resources only; the sample format and rate, and converting programs that use another.
 
@@ -691,7 +674,7 @@ What a test does, and how:
 
 Tests (the points without a reference: DECISIONS "The PC link's last choices"):
 - **One way to run them**: the PC asks for a test, it runs on the Nano or in the emulator, and the PC gets its result or looks for it with `introspection`. A test that is better run from the PC does its steps from there; whoever writes it chooses (DECISIONS "The PC link asks for a test, and the board runs it").
-- **One test build**: the whole OS with the kernel's own tests inside, flashed once. It starts only the link, and waits for the PC to ask for a test or for the rest of the OS (DECISIONS "The test build starts only the link, and waits"). The build for daily use has no tests, but it has `pc-link` (DECISIONS "One test build, with the whole OS and the kernel's tests", "The build for daily use has `pc-link` too"). The link then uses `console_read` and `console_write`, as kshell does, without the driver `uart`.
+- **One test build**: the whole OS with the kernel's own tests inside, flashed once. It starts only the link, and waits for the PC to ask for a test or for the rest of the OS (DECISIONS "The test build starts only the link, and waits"). The build for daily use has no tests, but it has `pc-link` (DECISIONS "One test build, with the whole OS and the kernel's tests", "The build for daily use has `pc-link` too").
 - **The answer** to a kernel test says whether it passed, with one line of text; details go to the log.
 - **Speed** (Andre: the tests must be fast): test programs are copied to `/tmp`, without flashing; the board compares a picture by itself, and sends it only when it is wrong; tests wait for events, never for a fixed time; the board restarts only for tests that need it. The limits stay: DECISIONS "The board's tests: at most 5 minutes" and "The whole battery in under 5 minutes, with the board's tests at the same time as the PC's". On 2026-12-27 the board's 50 tests took 75 s, plus 22 s to flash.
 - **After a crash** the link is dead: the PC tool shows the crash report, and Claude looks further with kshell commands from a script.
@@ -736,7 +719,6 @@ Requests:
 The emulator uses the same packets and code, over its local socket, which carries all that the cable does (`modules/kernel/pc-link.md` "In the emulator the socket is the whole cable").
 
 For the plans:
-- 3.3: measure the CRC-32 with both directions full. The module `serial` owns the port, and a log line waits for the packet that is leaving (DECISIONS "The module `serial` owns the serial port", "Log text waits for the packet that is leaving"). While kshell asks what to do about something stuck, packets must not reach it as keys (`c` crashes the kernel): the reader of 3.2a, used alone, takes them out. After a crash all that arrives is a key, so a hello opens kshell, which is harmless: its text tells the PC tool what happened.
 - 3.5c: the requests, one by one, follow the programs' calls, decided in the plan of 7.4 and 7.5; how long a program has to stop before it is stopped by force.
 
 ### Window manager
