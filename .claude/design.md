@@ -571,6 +571,7 @@ Streams, blocks and databases, and the JSON and TOML text of databases (DECISION
 - **A file open as a database and as text at once**: the text is the database as it is now, with what wasn't flushed yet (DECISIONS "Text of an open database shows it as it is now"). If the text saved isn't valid, the save fails with the line, and nothing changes (DECISIONS "Invalid text saved over an open database is refused").
 - **A file being written as text can't be opened as a database**: an error, "being written"; if it is only being read, it opens (DECISIONS "A file being written as text can't be opened as a database").
 - **Values inside values**: a key is a path with slashes, `db_get(db, "players/1/name")`, in every database, folders too (`song.mp3/size`) (DECISIONS "A key is a path with slashes").
+- **Types**: one call per type to read and one to change, such as `db_get_int(db, "score", &score)`; another type there is an error, and a call tells the type of a value (DECISIONS "One call per type of value"). The list of calls is still to be made.
 - **A program that crashes**: its changes that weren't flushed don't go to the card (DECISIONS "A crash doesn't save a database").
 
 Open: whether a program stopped from outside counts as a crash; how `~` in a file name is written in a key (JSON Pointer writes it `~0`); the details of databases, TOML and comments, streams, blocks, waiting for a change; the struct that modules register.
