@@ -59,11 +59,13 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-26: a file can have several users, and be removed, renamed or replaced while it is open; the dates of the last 512 changed are exact (7.1d; `doc/internals/volume.md` "Files that are open", `fs.md`).
 
-- 2026-12-26: fs is finished (7.1e): it saves by itself, so an idle card can be pulled out; a card that was cut has a mark, and the log says so; open files go on after a restart of the driver (`doc/internals/fs.md`, `doc/user/cards.md`). A new disk driver must announce its cards inside `start`. `kshell-crash`, `stuck` and `pause` fail now and then on a busy PC: run them alone.
+- 2026-12-26: fs is finished (7.1e): it saves by itself, so an idle card can be pulled out; a card that was cut has a mark, and the log says so; open files go on after a restart of the driver (`doc/internals/fs.md`, `doc/user/cards.md`). A new disk driver must announce its cards inside `start`.
 
-- 2026-12-27: `ramdisk`, the files of `/tmp`, is built, on the PC and the Nano (7.2; `doc/internals/ramdisk.md`). The shared tests of `volume.h` run on both. In the full `make test`, `stuck` now fails nearly always (3.1 s, limit 3.0), and in `make test-threads` so do `fat-write` and `emulator.sh` (limit 30 s): the suites run all their programs at once. Alone they pass.
+- 2026-12-27: `ramdisk`, the files of `/tmp`, is built, on the PC and the Nano (7.2; `doc/internals/ramdisk.md`). The shared tests of `volume.h` run on both.
 
 - 2026-12-27: `rom`, the files of `/rom`, is built in the emulator (7.3a; `doc/internals/rom.md`): the folder `rom/` becomes an image. Since 7.3b also on the Nano: the flash has partitions (`doc/internals/nano.md` "The flash"), and `make nano-flash` writes the image too. The kernel is now at another address of the flash: 20 of the board's tests ran after that (`rom`, `accessible`, `drivers`, `log`, `system`, `crash`), so the next `/test` should run them all. In `make test-threads`, `programs` failed once and then passed alone 4 of 4.
+
+- 2026-12-27: the PC's tests are reliable on a busy PC, and `kshell-crash` is fixed (429b255): `make test` and `make test-memory` pass with 24 busy loops on 4 cores. **The next `/test` must run `thread`, `inside` and `part-actions` on the board**: they and `test.h` changed without a board run or a build for it (Andre's OK). `make test-threads` still has to run on a PC whose ThreadSanitizer works (OPEN_QUESTIONS): with glibc 2.44, 6 tests fail for that alone. The tests of the card's files need `exfatprogs`.
 
 ## Next
 - **Kshell:** the next part, 4.3, waits for the resources (section 7). The kernel modules built from here on each need a table of values and actions (4.1).
