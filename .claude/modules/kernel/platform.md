@@ -103,3 +103,5 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 - **2026-12-27, The names of a crash's functions go through a pipe (3.5a1).** Linux writes them only into a file, and the link's user must get the whole report.
 - **2026-12-27, Only the Linux user who started the emulator can connect to the link (3.5a1).** Why: whoever connects can do anything to that computer.
 - **2026-12-27, After a crash, the emulator ends with the link's last user only if there was one and no terminal (3.5a1).** Why: a terminal's emulator in the background may come back.
+- **2026-12-27, When the Nano's port overflows it is reset, and what it held is lost (3.5b).** Why: without that it receives nothing more, seen after interrupts were masked for 50 ms; the PC link sends the packets again.
+- **2026-12-27, The buffer of the Nano's console has no lock, only core 0's interrupts masked (3.5b).** Why: a crash could find the lock taken. All that use it are on core 0.

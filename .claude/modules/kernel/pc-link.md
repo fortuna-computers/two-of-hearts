@@ -76,3 +76,24 @@ Each task adds its files.
   - The names of `static` functions come from the file that the emulator's process runs (`/proc/<number>/exe`). Why: it is the right one also after another build.
   - A name goes on a line of its own after the address. Why: the Nano's names (3.5b) also come after a line, so both can have the same call, `explain`.
   - `log` says "ended or restarted". Why: the socket closes the same way in both.
+- **2026-12-27, Small choices of the link on the Nano (3.5b).** (Claude.)
+  - After a crash the PC's side sends no more packets. Why: on a cable each one is a key; even the goodbye opened kshell there.
+  - A board that had crashed before is recognized by the title of kshell, which the first packet opens. It is a `Crashed` and not a `LinkEnded`. Why: `join` with a time limit tries again after a `LinkEnded`, and each try types into kshell.
+  - `Nano.start` resets the board. Why: like `Emulator.start`, it gives the whole log.
+  - The port is in `port.py`, not in `computer.py` as planned. Why: only it needs `pyserial`, so the emulator works without it.
+- **2026-12-27, The times of the connection stay: 200 ms, 1 s, 5 s (3.2b, 3.5b).** (Claude.) Measured on the cable at 3 Mbit/s, below.
+
+## Measured on the cable (3.5b, 2026-12-27)
+
+On the Raspberry Pi, with other sessions' work beside it.
+
+| | |
+|---|---|
+| A request, one after the other | median 5 to 12 ms, at most 64 ms |
+| 1,000 requests, 32 open | 2.8 to 6.2 s |
+| 5 minutes of requests, with 5,470 log lines among them | 72,100 answered; damaged, resent and missed: 0 |
+| The same with 24 busy loops on the PC, 5,300 lines | 42,800 answered; 0, 0, 0 |
+| Interrupts masked for 50 ms, 30 times, with 8 requests always open | all answered; the board missed messages 20 times, the PC sent 220 again |
+| Free internal memory | about 337.5 KB before, 332.5 KB with the link |
+
+One more run of 5 minutes ended after 2 with "the computer is silent": the PC had run out of memory, with the kernel killing programs, and stood still for longer than the 5 s.
