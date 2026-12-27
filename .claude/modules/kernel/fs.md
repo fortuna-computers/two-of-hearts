@@ -81,3 +81,13 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - A rename that fails is undone or ended in `fat.c`. Why: FatFs may leave a file with two names, and removing one would free the content of the other.
   - Who had a file open to write goes on after it gets the read-only mark, as in POSIX.
   - `test/pc/files.c` isn't in `make test-threads`. Why: it has one thread, and its CPU time there made other tests pass their 30 s.
+- **2026-12-26, How saving, power cuts and restarts work (7.1e).** (Claude, while developing.) What it does: `doc/internals/fs.md` "Restarts of the driver", "Saving", "The not finished mark".
+  - `fat.c` flushes before each sector of a folder or of the table. Why: a disk may change the order of writes until a flush, and without this the test with missing writes loses files. The cost: more flushes, not measured on a real card yet (5.6).
+  - The last sector of the table waits in memory. Why: FatFs links a folder's new cluster before emptying it, and a cut there would show old data as names. We don't edit `ff.c`.
+  - A file that is cut has its entry saved before its space is freed. Why: otherwise the old entry could lead to another file's new content.
+  - If the driver restarted with something not flushed, the mark stays on. Why: nobody knows what was lost; keeping copies of all that isn't flushed would cost memory.
+  - A failed saving is tried every 5 seconds and logged once. Why: the disk may recover, and a broken one must not fill the log.
+  - `fs_unmount` unmounts even if the card can't be saved. Why: a broken card could never be unmounted; its mark tells.
+  - A card unmounted by hand stays so after a restart of the driver. Why: `repair` may be writing to it.
+  - `fs_stop` leaves the cards mounted. Why: a later write puts the mark on again, which is right.
+  - fs's thread has a note that there is work, besides being woken. Why: a call of its own that waits for a driver takes the waking. That made `fs-cards` wait for ever.
