@@ -1,24 +1,19 @@
-# Nano: the drivers `c6` and `wifi` (5.10d)
+# Nano: the driver `wifi` (5.10d)
 
-Goal: the OS searches and joins Wi-Fi networks, and the driver `network` works over them. After 5.10a and 5.10c.
+Goal: the OS searches and joins Wi-Fi networks, and the driver `network` works over them. After 5.8b (the driver `c6`) and 5.10c.
 
-Decisions: `modules/kernel/drivers.md` "Network and Wi-Fi on the Nano (5.10)"; DECISIONS "Radio software: Espressif's esp_hosted (2.4)". Interface: `kernel/devices/wifi.h`, `doc/internals/drivers.md` "wifi.h". What works is in `bringup/wifi/main/net.c`: start there. Read first what 5.10a found (`design.md` "Radio", "Stopping").
+Decisions: `modules/kernel/drivers.md` "Network and Wi-Fi on the Nano (5.10)"; DECISIONS "Radio software: Espressif's esp_hosted (2.4)". Interface: `kernel/devices/wifi.h`, `doc/internals/drivers.md` "wifi.h". What works is in `bringup/wifi/main/net.c`: start there. The driver `c6`: `platform/nano/c6.h`, `doc/internals/nano.md` "The C6"; what stopping it showed: `design.md` "Radio".
 
 ## Build
 
-- `espressif/esp_hosted` `==3.1.0` in the `idf_component.yml` of both IDF projects, as 5.7b's plan does for USB (one file, a symbolic link; if it exists already, add the line). `NANO_REQUIRES`: `esp_hosted`, `esp_wifi`.
-- From `bringup/wifi/sdkconfig.defaults`: the `ESP_HOSTED` and `WIFI_RMT` lines, with their comments.
+- `NANO_REQUIRES`: `esp_wifi`. The library `esp_hosted` is there since 5.8b.
+- From `bringup/wifi/sdkconfig.defaults`: `CONFIG_ESP_HOSTED_HOST_FEAT_WIFI` and the `WIFI_RMT` lines, with their comments.
 - The library's log: `eh_wifi` at WARN, or it prints the network's name.
 
-## `platform/nano/c6.c`: the driver `c6` (`DEVICE_NONE`)
+## In `platform/nano/c6.c`
 
-- `start` makes the thread `c6` and returns at once: the C6 takes 1.9 s. The thread connects, checks the version, and calls `wifi_c6_ready()`. `bt` (5.8) will get a call of its own.
-- Another version than 3.1.0, or none told: the log says `the C6 has firmware X, not 3.1.0: run bringup/c6-update`, then as a failed connection.
-- A failed connection: `driver_ask_restart(&c6_driver)`. The second failure within 60 s makes the driver fail, by the common rule.
-- A dead link (`EH_HOST_EVENT_TRANSPORT_FAILURE`, and `EH_HOST_EVENT_CP_INIT` when we didn't start the C6 just now): `driver_ask_restart`. An event during our own start or stop doesn't count.
-- `stop`: waits for the thread's connection to end, then `eh_host_deinit` in a helper task, for at most 10 s. If it doesn't return: the log says that only a restart of the computer helps, and every later `start` answers `ERROR_NO_ANSWER`. If 5.10a found a way that avoids this, use it.
-- Values: `state` (starting, ready, stuck), `firmware`, `restarts_failed` if useful.
-- The SDMMC controller is shared with the card (slot 0, the `sd` driver of 5.6): never `sdmmc_host_deinit` from here.
+- It calls `wifi_c6_ready()` once the link is ready, as `bt_c6_ready()` (5.8c). With wrong firmware it never comes, and there is no Wi-Fi device.
+- `EH_HOST_EVENT_CP_INIT`, when we didn't start the C6 just now, means that it restarted by itself: `driver_ask_restart(&c6_driver)`, if 5.8b doesn't do it.
 
 ## `platform/nano/wifi.c`: the driver `wifi`, which uses `c6`
 
@@ -36,7 +31,7 @@ Decisions: `modules/kernel/drivers.md` "Network and Wi-Fi on the Nano (5.10)"; D
 
 ## Steps
 
-1. The build and `c6` alone; `do c6 restart` 5 times over the PC link. **If the link can't come up in the OS, though 5.10a worked, stop and report.**
+1. The build; `do c6 restart` 5 times over the PC link still works, now with Wi-Fi in it. **If not, stop and report.**
 2. `wifi`: on, search. 3. Join, leave, drop, with `network`. 4. The test. 5. Internal RAM before, after start and after joining, in the decision entry.
 
 ## Test: `test/nano/wifi.c`
@@ -54,7 +49,7 @@ Then all of the board's tests, and `make test-all`. The whole list must stay und
 
 ## Documents
 
-- `doc/internals/nano.md`: sections "The C6" and "Wi-Fi": when it appears, the firmware, security accepted, the values, the first build's download, the test's file.
+- `doc/internals/nano.md`: section "Wi-Fi": when it appears, security accepted, the values, the test's file.
 - `doc/internals/drivers.md` "wifi.h" only if something there is wrong. `drivers.md`, Code map. `design.md` "Radio": what was measured.
 
 ## Open

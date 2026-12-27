@@ -349,7 +349,7 @@ The driver includes TCP/IP, because platforms may use different software for it 
 - Wi-Fi and Ethernet are one network to the programs; with both connected, Ethernet is used.
 - Encryption (HTTPS) is a library in the programs.
 - Open: how programs reach ping, perhaps `/net/ping/example.com`. For when the module `net` is designed.
-- lwIP on the Nano and Linux on the emulator both have socket calls, so both drivers can share most of their source. To check: where the two differ (options, error numbers).
+- The Nano's driver uses lwIP's callbacks, the emulator's uses Linux's sockets; they share the tests, not the source (`modules/kernel/drivers.md` "Network and Wi-Fi on the Nano (5.10)").
 
 #### Wi-Fi control and Bluetooth control
 
@@ -419,7 +419,7 @@ A kernel crash stops the computer and shows the reason on the screen and in the 
 
 ### Kshell
 
-A small shell beside the kernel, built on the driver interfaces; started by BOOT, through the PC link, or by a crash; shown on the display and the Type-C cable at once; the programs pause while it is open (DECISIONS). Design finished 2026-12-26 (Andre). BOOT can't open it while Ethernet runs (GPIO 35); the PC link can.
+A small shell beside the kernel, built on the driver interfaces; started by BOOT, through the PC link, or by a crash; shown on the display and the Type-C cable at once; the programs pause while it is open (DECISIONS). Design finished 2026-12-26 (Andre). BOOT can't open it while an Ethernet cable is in (GPIO 35); the PC link can.
 
 What it is for (Andre, 2026-12-26):
 1. To look into the kernel and the hardware.

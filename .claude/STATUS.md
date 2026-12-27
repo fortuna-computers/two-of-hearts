@@ -71,7 +71,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-27: a Bluetooth keyboard works through the C6 (2.4c, `bringup/ble-keyboard`): pairing, keys, Caps Lock light, coming back by itself. It can't type a number to confirm the pairing, and the key that wakes it is lost (`design.md` "Radio"). So one that can't type it must be held close (DECISIONS); how strong its signal must be is to be measured before 5.8 (OPEN_QUESTIONS).
 
-- 2026-12-27: Wi-Fi, a Bluetooth keyboard, the card and the video work at the same time (2.4d, `bringup/radio-together`): data right, nothing lost, video in time. But the connected keyboard slows the Wi-Fi to 0.3-0.7 MB/s (`design.md` "Radio"; OPEN_QUESTIONS, to look into before 5.8 and 5.10).
+- 2026-12-27: Wi-Fi, a Bluetooth keyboard, the card and the video work at the same time (2.4d, `bringup/radio-together`): data right, nothing lost, video in time. But the connected keyboard slows the Wi-Fi to 0.3-0.7 MB/s (`design.md` "Radio"; OPEN_QUESTIONS, to be measured in 2.4f).
 
 - 2026-12-27: `.claude/skills/dev/queue.py` replaces `queue.sh` (6.9c; `UNATTENDED_QUEUE.md`), `TASKS.md` has the column `Needs`, and the board's lock is taken with `scripts/board-lock.sh` (6.9a). Tried on the Raspberry Pi with 3.2a and 6.5a at once: both pushed, in 13 and 16 minutes.
 
