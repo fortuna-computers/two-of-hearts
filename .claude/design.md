@@ -525,12 +525,13 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `i2c` | `/dev/i2c`: exchanges with the chips on the bus, for programs. Its driver is `i2c_bus` |
 | `serial` | `/dev/serial`: the bytes and settings of the serial port, for programs. Its driver is `uart` |
 | `system` | The small ones: `/dev/clock`, `power`, `random`, `null`, `log` |
+| `pc-link` | The board's side of the PC link: carries out the calls that the PC asks for, and runs tests ("PC link" below; section 3 of `TASKS.md`). Over `serial`, or a socket in the emulator |
 
-Not in the list: the drivers' common part, the platform interface, the log and crash code (below the modules); kshell and the PC link (beside them).
+Not in the list: the drivers' common part, the platform interface, the log and crash code (below the modules); kshell (beside them).
 
 Open:
 - `windows`: whether it also chooses who gets the input, or only delivers it to the window the WM chose; who draws the mouse pointer; how programs reach the keyboard and screen when no window is involved (full-screen games, no WM running).
-- The PC link and kshell open resources but aren't programs: how `process` counts what they have open.
+- `pc-link` and kshell open resources but aren't programs: how `process` counts what they have open.
 
 ### The module `introspection`
 
@@ -641,7 +642,8 @@ The PC reaches the whole tree over the Type-C cable, with the calls programs use
 Open (3.8), in this order:
 - Whether the rest of the design below stays: the two states of the cable, the owner of the port, log text and packets, the protocol.
 - What Claude uses after a crash, when no link answers: probably still kshell from a script.
-- Where the tests of the kernel's insides are: in a test build of the OS, as now (5.1a), or in the normal OS; and how the PC asks for one.
+- How the PC asks for one of the kernel's own tests. Claude's proposal, not agreed yet: an action of `pc-link`, which only the test build has, so that it is a call like the others.
+- What else a test needs that the calls don't give.
 
 Settled in 3.8:
 - **What it carries**: the calls a program can make, those for resources and those of the module `introspection` (DECISIONS "The PC can make the calls a program can make").
@@ -649,6 +651,8 @@ Settled in 3.8:
 - **Looking into applications and the WM**: the GUI library in each program gives its list of widgets: kind, text, place, state. A test finds a widget there and clicks its place with a real mouse event. What is only drawn is compared by screenshot (DECISIONS "Tests find widgets by name, and click them with the mouse").
 - **One way to run tests**: the PC asks for a test over the link, it runs on the Nano or in the emulator, and the PC gets its result or looks for it with `introspection`. A test that is better run from the PC does its steps from there; whoever writes it chooses (DECISIONS "The PC link asks for a test, and the board runs it").
 - **The tests must be fast** (Andre, 2026-12-27). The limits stay: DECISIONS "The board's tests: at most 5 minutes" and "The whole battery in under 5 minutes, with the board's tests at the same time as the PC's". Today the board's 50 tests take 75 s, plus 22 s to flash (`doc/internals/emulator.md` "All the suites"). Claude's proposals, not agreed yet: a test that is a program is copied to `/tmp` over the link, without flashing; the board checks a picture by itself, and sends it (about 2 s) only when it is wrong; tests wait for an event, never for a fixed time; the board is reset only for tests that need it.
+- **One test build**: the whole OS with the kernel's own tests inside, flashed once. For a test that needs fake drivers the PC restarts it, and it starts without the real ones; the link has to work then too. The build for daily use has no tests (DECISIONS "One test build, with the whole OS and the kernel's tests").
+- **The module `pc-link`** of the kernel is the board's side of all this, reading files and restarting included (DECISIONS "The PC link is a kernel module, `pc-link`").
 - **Keys and mouse**: the PC writes the events to `/dev/keyboard` and `/dev/mouse`, and they go on as those of real devices. `@412 230` puts the pointer at a position (DECISIONS "The mouse can also give a position").
 - How the list of widgets reaches the PC is left for the WM or the widget library ("Window manager" below).
 
