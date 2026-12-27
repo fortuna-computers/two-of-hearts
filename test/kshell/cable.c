@@ -29,6 +29,7 @@ static void test_text(void)
     KEYS("aZ ~", 'a', 'Z', ' ', '~');
     KEYS("\r\n\t\b\x7f", KEY_ENTER, KEY_ENTER, KEY_TAB, KEY_BACKSPACE, KEY_BACKSPACE);
     KEYS("\x04\x15", KEY_CTRL('D'), KEY_CTRL('U'));
+    KEYS("\001z", KEY_SCRIPT, 'z');
     KEYS("\u00e3\u20ac\U0001f600", 0xe3, 0x20ac, 0x1f600);
     NO_KEYS("\xc3"); /* cut in two */
     KEYS("\xa3", 0xe3);

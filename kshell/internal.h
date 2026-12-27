@@ -79,6 +79,9 @@ void cable_move(unsigned column, unsigned row); /* from 0 */
 void cable_restart_line(void);                  /* empties it, and goes to its first column */
 void cable_move_in_line(unsigned column);
 
+/* The answer to a script: its command and the output, between marks and without colors. */
+void cable_answer(const char *command, const char *text, size_t size);
+
 /* ---- The display (display.c) ---- */
 
 #define DISPLAY_COLORS 256

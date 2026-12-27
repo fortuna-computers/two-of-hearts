@@ -135,6 +135,8 @@ static void type_search(Less *less, KshellKey key)
 bool less_key(Less *less, KshellKey key)
 {
     less->message = NULL;
+    if (key == KEY_SCRIPT)
+        return false;
     if (less->typing) {
         type_search(less, key);
         return true;

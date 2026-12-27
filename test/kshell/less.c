@@ -146,6 +146,7 @@ static void test_moving(void)
     CHECK(less_key(&less, 'x') && less.top == 0);
     CHECK(!less_key(&less, 'q'));
     CHECK(!less_key(&less, KEY_ESCAPE));
+    CHECK(!less_key(&less, KEY_SCRIPT));
 
     open_lines(100, true);
     CHECK(less.top == 91);
@@ -197,6 +198,7 @@ static void test_search(void)
 
     /* ESC only leaves the search; Enter alone searches for nothing. */
     CHECK(less_key(&less, '/') && less_key(&less, 'q') && less_key(&less, KEY_BACKSPACE));
+    CHECK(!less_key(&less, KEY_SCRIPT)); /* also while typing */
     CHECK(less_key(&less, KEY_ESCAPE) && !less.typing);
     unsigned top = less.top;
     type("");

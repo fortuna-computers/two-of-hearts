@@ -75,7 +75,7 @@ with Nano.join() as board:
 
 All else is the same as with an emulator, but `close` always leaves the board running.
 
-The board stays as it is after a crash, and there every byte is a key for kshell. So after the line of
+The board stays as it is after a crash, and there only kshell reads the cable, which drops packets. So after the line of
 the crash the link sends no more packets, only what `type` sends. If the board had crashed before
 `join`, the first request opens kshell there, and ends with `Crashed`, whose report is then only
 `the board has crashed; make nano-kshell shows why`. If kshell was already open, it ends with

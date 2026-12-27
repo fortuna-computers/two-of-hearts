@@ -342,7 +342,7 @@ The log says `PC connected`, and `PC gone:` with the reason: `said goodbye`, `si
 
 Text that the PC sends outside the packets is keys. While kshell is closed only Ctrl-\ (the byte
 `1c`) counts, and opens it. While kshell is open the link is [paused](#pause): the cable or socket
-is kshell's alone.
+is kshell's alone, which drops the packets that still arrive.
 
 How it works inside:
 

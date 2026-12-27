@@ -69,7 +69,8 @@ pixels <--- display.c <-+
 
 - `cable.c` turns the terminal's bytes into keys (`key.h`), and text with colors into its
   codes. It uses [`console_read`](platform.md#console_read) and
-  [`console_write`](platform.md#console_write).
+  [`console_write`](platform.md#console_write). It drops the packets of the
+  [PC link](pc-link.md#finding-packets-among-text) that arrive among the keys.
 - `keyboard.c` borrows the keyboards and turns the movements of keys into keys. The events,
   which may come in an interrupt, go through a queue of 64. If one is lost, all held keys
   count as released.
@@ -82,6 +83,33 @@ pixels <--- display.c <-+
 - `line.c`, `less.c` and the parsers keep their state in structs, so tests use them alone.
 
 Nothing in it allocates memory, and local variables are small.
+
+## Commands from a script
+
+A program on the other end of the cable, or of the emulator's [link](emulator.md#the-link), can give
+kshell a command and get the whole answer as plain text. It works after a crash too. The program
+sends the byte `01`, the command and `\r`:
+
+```
+01 "show fs" 0d
+```
+
+and gets the command again and its output, between the bytes `02` and `03`:
+
+```
+0d 0a 02 "show fs" 0a   the lines of the output, each with 0a at its end   03 0a
+```
+
+- The output has no colors, no pages and no `\r`, and never one of these three bytes.
+- An empty command gets `0d 0a 02 0a 03 0a`: a way to ask whether kshell is open.
+- The answer comes when the command has ended, all at once. If that takes over 5 seconds, the
+  [question](../user/kshell.md#when-something-is-stuck) comes before it.
+- What doesn't fit in 255 bytes is dropped. The command in the answer shows it.
+- Only the cable gets the answer: the screen doesn't show it, and the command isn't in the history.
+  A line that a person is typing stays, and is shown again after the answer.
+- In the less mode the line only leaves that mode, and gets no answer. It may also be lost in the
+  first tenth of a second after kshell opens. So first send empty commands until one is answered.
+- After the byte `01`, a second without a key gives the line up.
 
 ## The screen
 

@@ -85,6 +85,8 @@ static void do_code(char letter, const unsigned numbers[2])
     }
 }
 
+static int answers; /* to a script */
+
 /* Only ASCII is written in this test. */
 static void take_byte(char c)
 {
@@ -106,6 +108,8 @@ static void take_byte(char c)
             state = TEXT;
             do_code(c, numbers);
         }
+    } else if (c == '\003') {
+        answers++;
     } else if (c == '\033') {
         state = ESCAPE;
     } else if (c == '\r') {
@@ -378,6 +382,41 @@ static void test_restart(void)
     CHECK(column == 13);
 }
 
+/* The screen doesn't show it, not even when it starts again. */
+static void test_script(void)
+{
+    static uint32_t cells_before[ROWS][COLUMNS];
+    unsigned column_before = column, row_before = row;
+    uint64_t start = time_now_us();
+    Snapshot s, after;
+
+    SAME("kshell> abcde");
+    CHECK(screen_snapshot(&s));
+    memcpy(cells_before, cells, sizeof cells);
+    type("\001help set\r");
+    while (answers == 0 && time_now_us() - start < SOON_US)
+        listen_for(10);
+    CHECK(answers == 1);
+    wait_text("changes a value"); /* not at the start of a row, since the answer has no '\r' */
+    listen_for(200); /* the line typed before is shown again */
+    CHECK(find_row("kshell> abcde") >= 0);
+
+    memcpy(cells, cells_before, sizeof cells);
+    column = column_before;
+    row = row_before;
+    SAME("kshell> abcde");
+    CHECK(screen_snapshot(&after));
+    CHECK(s.width == after.width && s.height == after.height &&
+          memcmp(s.rgb, after.rgb, s.width * s.height * 3) == 0);
+    free(s.rgb);
+    free(after.rgb);
+
+    clear_terminal();
+    CHECK(driver_restart(&screen_driver.common) == OK);
+    SAME("kshell> abcde");
+    CHECK(find_row("changes a value") < 0); /* here it would be */
+}
+
 #define CLOSED "kshell has closed"
 
 static void test_close(void)
@@ -423,6 +462,7 @@ void kernel_main(void)
     test_open();
     test_less();
     test_restart();
+    test_script();
     test_close();
 
     dup2(real_output, STDOUT_FILENO);

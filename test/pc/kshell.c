@@ -110,8 +110,9 @@ static void test_pipes(void)
     size_t closed = seen;
     CHECK(strstr(text + open, "since the start") == NULL);
 
-    /* The lines from meanwhile, once, and only the kernel's. */
-    for (int i = 0; i < 50; i++)
+    /* The lines from meanwhile, once. The program's own end a little after the first ones, when
+     * kshell has asked for the terminal's size: 60 ticks at most. */
+    for (int i = 0; i < 100; i++)
         EXPECT("test: tick ");
     EXPECT("log-count: count ");
     EXPECT("\n");

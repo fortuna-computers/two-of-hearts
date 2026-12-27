@@ -3,10 +3,15 @@
 #include <string.h>
 
 #include "internal.h"
+#include "pc-link/packet.h"
 #include "platform.h"
 
 #define SILENCE_US 50000  /* after it, an ESC was the key and not the start of a code */
-#define ANSWER_US  200000 /* how long the terminal may take to tell its size */
+#define ANSWER_US  300000 /* how long the terminal may take to tell its size; its answer only counts
+                           * after PACKET_QUIET_US, see start_reading */
+#define SCRIPT_BYTE 0x01
+#define ANSWER_START "\x02"
+#define ANSWER_END "\x03"
 
 /* ---- Keys ---- */
 
@@ -37,6 +42,8 @@ static bool parse_text(CableParser *p, unsigned char byte, KshellKey *key)
     switch (byte) {
     case 0:
         return false;
+    case SCRIPT_BYTE:
+        return give(key, KEY_SCRIPT);
     case '\r':
     case '\n':
         return give(key, KEY_ENTER);
@@ -137,6 +144,64 @@ bool cable_parse_silence(CableParser *p, KshellKey *key)
     return give(key, KEY_ESCAPE);
 }
 
+/* ---- The bytes, without the packets of the PC link ---- */
+
+static PacketReader reader;
+static char queue[512]; /* the text among them; what doesn't fit is dropped */
+static size_t queue_size, queue_read;
+
+static void ignore_packet(void *context, const PacketHeader *header, const void *data, size_t size)
+{
+    (void)context;
+    (void)header;
+    (void)data;
+    (void)size;
+}
+
+static void keep_text(void *context, const char *text, size_t size)
+{
+    size_t room = sizeof queue - queue_size;
+
+    (void)context;
+    if (size > room)
+        size = room;
+    memcpy(queue + queue_size, text, size);
+    queue_size += size;
+}
+
+/* The PC link may have read the first half of a packet before its pause. After this zero the rest
+ * is a broken packet, and not keys. */
+static void start_reading(void)
+{
+    static const PacketReaderUser user = { .packet = ignore_packet, .text = keep_text };
+
+    queue_size = queue_read = 0;
+    packet_reader_init(&reader, &user, NULL);
+    packet_reader_add(&reader, "", 1, time_now_us());
+}
+
+static bool read_byte(char *byte)
+{
+    char bytes[64];
+    size_t size = 1;
+
+    if (queue_read == queue_size)
+        queue_read = queue_size = 0;
+    while (queue_size == 0 && size > 0) {
+        size = console_read(bytes, sizeof bytes);
+        if (size > 0)
+            packet_reader_add(&reader, bytes, size, time_now_us());
+        else
+            packet_reader_quiet(&reader, time_now_us());
+    }
+    if (queue_size == 0)
+        return false;
+    *byte = queue[queue_read++];
+    return true;
+}
+
+/* ---- Reading keys ---- */
+
 static CableParser parser;
 static uint64_t last_byte_us;
 static KshellKey early[64]; /* typed before the terminal told its size */
@@ -146,7 +211,7 @@ static bool read_byte_as_key(KshellKey *key, bool *arrived)
 {
     char byte;
 
-    *arrived = console_read(&byte, 1) == 1;
+    *arrived = read_byte(&byte);
     if (!*arrived)
         return time_now_us() - last_byte_us > SILENCE_US && cable_parse_silence(&parser, key);
     last_byte_us = time_now_us();
@@ -180,6 +245,7 @@ void cable_open(void)
 {
     uint64_t start = time_now_us();
 
+    start_reading();
     parser = (CableParser){ 0 };
     early_count = early_read = 0;
     send("\0337\033[999;999H\033[6n\0338"); /* back to where it was, at the end */
@@ -276,6 +342,20 @@ void cable_write(KshellColor color, const char *text, size_t size)
         text += length;
         size -= length;
     }
+}
+
+void cable_answer(const char *command, const char *text, size_t size)
+{
+    send("\r\n" ANSWER_START);
+    send(command);
+    send("\n");
+    for (size_t from = 0, to; from < size; from = to + 1) {
+        for (to = from; to < size && !is_color_mark(text[to]); to++)
+            ;
+        if (to > from)
+            console_write(text + from, to - from);
+    }
+    send(ANSWER_END "\n");
 }
 
 void cable_move(unsigned column, unsigned row)

@@ -67,7 +67,7 @@ sound.volume must be a number from 0 to 100
   `set PART.VALUE -- -x`.
 - A command waits at most 30 s for an answer. An action may still be going on after that.
 - While kshell is open there, nothing answers. The command ends after 5 s and says so.
-  It also leaves some odd characters in the line that is being typed in kshell: Ctrl-U erases them.
+  The line that is being typed in kshell doesn't change.
 
 ## log
 

@@ -13,10 +13,10 @@ fail() {
     failed=1
 }
 
-# start NAME [PROGRAM]: runs one in the folder $tmp/NAME, sets pid, and waits until the kernel has
-# started. TEST_CASE is for test/pc/pc-link, whose part "fake" can crash.
+# start NAME [PROGRAM]: runs one in the folder $tmp/NAME, with the file $input as its keys, sets pid,
+# and waits until the kernel has started. TEST_CASE is for test/pc/pc-link, whose part "fake" can crash.
 start() {
-    TEST_CASE=computer "$BUILD/${2-emulator}" --dir "$tmp/$1" --no-card >"$tmp/$1.log" 2>&1 </dev/null &
+    TEST_CASE=computer "$BUILD/${2-emulator}" --dir "$tmp/$1" --no-card >"$tmp/$1.log" 2>&1 <"${input:-/dev/null}" &
     pid=$!
     wait_text "$1.log" 'kernel: started$'
 }
@@ -110,6 +110,21 @@ end() {
     [ $status -eq "$2" ] || fail "the emulator ended with $status, expected $2"
 }
 
+end INT 0
+
+# While kshell is open nothing answers, and what the tool sends isn't keys there.
+mkfifo "$tmp/keys"
+exec 9<>"$tmp/keys"
+input=$tmp/keys start typed
+kill -QUIT $pid
+wait_text typed.log 'kshell> '
+printf 'help lo' >&9
+wait_text typed.log 'help lo'
+try 1 'is kshell open there?' --dir "$tmp/typed" show
+printf 'g\r' >&9
+wait_text typed.log "shows the kernel's log"
+printf 'exit\r' >&9
+exec 9>&-
 end INT 0
 
 # The log, while emulators end and start in the same folder. A shell's background programs ignore

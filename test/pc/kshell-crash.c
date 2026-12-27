@@ -386,6 +386,35 @@ static void use_damaged(void)
     close_terminal();
 }
 
+/* The whole answer to a script, without what is around it. */
+static void ask_as_script(const char *command)
+{
+    char line[128];
+
+    snprintf(line, sizeof line, "\001%s\r", command);
+    type(line);
+    snprintf(line, sizeof line, "\n\002%s\n", command);
+    EXPECT(line);
+}
+
+static void use_script(void)
+{
+    size_answer = wide;
+    start_with_terminal();
+    EXPECT("The kernel crashed: ");
+    prompt();
+    type("abc");
+    ask_as_script("");
+    EXPECT("\003\nkshell> abc");
+    ask_as_script("show");
+    EXPECT("things ");
+    EXPECT("\003\nkshell> abc");
+    ask_as_script("exit");
+    EXPECT("exit: not after a crash\n\003\nkshell> abc");
+    press_ctrl_c();
+    close_terminal();
+}
+
 /* No driver has started, and kshell_init was never called. */
 static void use_no_screen(void)
 {
@@ -539,6 +568,20 @@ static void use_slow_action(void)
     close_terminal();
 }
 
+static void use_slow_script(void)
+{
+    size_answer = wide;
+    start_with_terminal();
+    prompt();
+    type("abc\001do things slow\r");
+    wait_question("do is taking long");
+    EXPECT("\n\002do things slow\ndone after all\n\003\nkshell> abc");
+    type("\025exit\n"); /* after Ctrl-U */
+    kill(computer, SIGINT);
+    check_end();
+    close_terminal();
+}
+
 static void use_lock_held(void)
 {
     size_answer = wide;
@@ -586,6 +629,8 @@ static const Scenario scenarios[] = {
     { "overflow", use_overflow, overflow, false },
     { "inside-log", use_inside_log, fault_inside_log, false },
     { "parts-lock", use_null, crash_with_parts_lock, false },
+    { "script", use_script, crash_by_call, false },
+    { "script-parts-lock", use_script, crash_with_parts_lock, false },
     { "restart", use_restart, crash_by_call, false },
     { "damaged", use_damaged, crash_with_damage, false },
     { "no-screen", use_no_screen, crash_by_call, true },
@@ -597,6 +642,7 @@ static const Scenario scenarios[] = {
     { "link", use_link, crash_with_link, false },
     { "stuck-action", use_stuck_action, run_ask, false },
     { "slow-action", use_slow_action, run_ask, false },
+    { "slow-script", use_slow_script, run_ask, false },
     { "lock-held", use_lock_held, open_with_lock_held, false },
     { "stuck-opening", use_stuck_opening, run_ask, false },
 };

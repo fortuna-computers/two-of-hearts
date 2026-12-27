@@ -493,7 +493,7 @@ def test_crash_on_a_cable():
     error = waiting.result()
     check(isinstance(error, Crashed) and error.report.endswith("kernel: CRASH: reason 7\nthread kernel, called from:\n12 34"),
           repr(error))
-    # There kshell would take a packet for keys.
+    # There only kshell reads, and it would drop a packet.
     before = board.received
     time.sleep(1.5)  # longer than from one sign of life to the next
     link.type("x")
@@ -503,7 +503,7 @@ def test_crash_on_a_cable():
 
 
 def test_crashed_before():
-    """The first packet opens kshell there, which takes the others for keys."""
+    """The first packet opens kshell there, which drops the others."""
     here, there = socket.socketpair()
     link = Link(Line(here), crashed_before="it has crashed")
     waiting = InThread(ask, link)

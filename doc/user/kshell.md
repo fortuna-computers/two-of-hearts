@@ -254,6 +254,8 @@ says so.
 
 ## Oddities
 
+- Ctrl-A in a terminal starts a [command from a script](../internals/kernel-kshell.md#commands-from-a-script):
+  what is typed next doesn't show, until Enter or a second without keys.
 - Characters that take two columns, such as Chinese ones and emoji, show as `?`.
 - A character that the screen's font doesn't have also shows as `?` there, but not in the
   terminal.

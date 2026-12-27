@@ -24,6 +24,7 @@ enum {
     KEY_PAGE_UP,
     KEY_PAGE_DOWN,
     KEY_NEW_SCREEN, /* not a key: the display started again, empty, and all is to be shown again */
+    KEY_SCRIPT, /* neither: what follows on the cable, up to KEY_ENTER, is a script's command */
 };
 
 #endif

@@ -25,6 +25,7 @@ static bool closing; /* changed by a command, while the other thread waits for i
 
 static KshellHistory history;
 static KshellLine line;
+static KshellLine script_line; /* apart, so that what a person is typing stays */
 static Less less;
 
 void kshell_ask(void)
@@ -73,6 +74,14 @@ static void run_work(void *arg)
 /* Where to ask about something stuck: the screen itself may be what is stuck. */
 typedef enum { ASK_ON_BOTH, ASK_ON_CABLE } AskWhere;
 
+static void erase_question(AskWhere where)
+{
+    if (where == ASK_ON_CABLE)
+        cable_restart_line();
+    else
+        view_restart_line();
+}
+
 static void show_question(AskWhere where, const char *name)
 {
     static const char keys[] = "is taking long. w waits 5 s more, c crashes the kernel to look inside";
@@ -84,18 +93,11 @@ static void show_question(AskWhere where, const char *name)
         columns = 80;
     if (size >= (int)columns) /* in one line, so that it can be erased */
         size = (int)columns - 1;
+    erase_question(where); /* a line half typed, if a script gave the command */
     if (where == ASK_ON_CABLE)
         cable_write(COLOR_FOUND, text, (size_t)size);
     else
         view_write(COLOR_FOUND, text, (size_t)size);
-}
-
-static void erase_question(AskWhere where)
-{
-    if (where == ASK_ON_CABLE)
-        cable_restart_line();
-    else
-        view_restart_line();
 }
 
 static bool read_answer(AskWhere where, KshellKey *key)
@@ -136,6 +138,30 @@ static void run_in_other_thread(void (*function)(void), const char *name, AskWhe
         erase_question(where);
 }
 
+/* ---- The line of a script ---- */
+
+#define SCRIPT_SILENCE_US 1000000 /* then it was a person, who pressed Ctrl-A */
+
+/* After KEY_SCRIPT, reads the rest into script_line, without showing it. False: it didn't end. */
+static bool read_script_line(void)
+{
+    uint64_t last_us = time_now_us();
+    KshellKey key;
+
+    line_set(&script_line, "");
+    while (time_now_us() - last_us < SCRIPT_SILENCE_US) {
+        if (!cable_read_key(&key)) {
+            kshell_wait(1);
+            continue;
+        }
+        if (key == KEY_ENTER)
+            return true;
+        line_key(&script_line, key);
+        last_us = time_now_us();
+    }
+    return false;
+}
+
 /* ---- Showing ---- */
 
 static void show_in_less(const OutputText *output)
@@ -153,6 +179,8 @@ static void show_in_less(const OutputText *output)
             rows = view_rows();
             less_resize(&less, view_columns(), rows);
         }
+        if (key == KEY_SCRIPT) /* it only leaves: the script asks again */
+            read_script_line();
     } while (less_key(&less, key));
     view_move(0, rows - 1); /* the page stays, and the prompt comes below it */
     view_restart_line();
@@ -175,8 +203,8 @@ static void run_present_command(void)
     command_run(kshell_commands, command);
 }
 
-/* From an empty output to its text on the screen. */
-static void run_command(const char *text)
+/* From an empty output to a finished one. */
+static void fill_output(const char *text)
 {
     output_clear();
     command = text;
@@ -189,7 +217,24 @@ static void run_command(const char *text)
         snprintf(name, sizeof name, "%.*s", (int)strcspn(text, " "), text);
         run_in_other_thread(run_present_command, name, ASK_ON_BOTH);
     }
+    output_finish();
+}
+
+static void run_command(const char *text)
+{
+    fill_output(text);
     show_output();
+}
+
+/* After KEY_SCRIPT. Only the cable gets the answer. */
+static void answer_script(void)
+{
+    if (!read_script_line())
+        return;
+    fill_output(script_line.text);
+    OutputText output = output_text();
+    cable_answer(script_line.text, output.text, output.size);
+    output_clear(); /* or a new screen would show it */
 }
 
 void kshell_show_version(void)
@@ -235,8 +280,8 @@ static void press_tab(bool again)
     show_output();
 }
 
-/* Ctrl-D in an empty line is as the command exit. */
-static void read_line(void)
+/* Ctrl-D in an empty line is as the command exit. False if a script closed kshell meanwhile. */
+static bool read_line(void)
 {
     KshellKey key = 0, before;
 
@@ -255,16 +300,21 @@ static void read_line(void)
             history_down(&history, &line);
         else if (key == KEY_NEW_SCREEN)
             show_again();
+        else if (key == KEY_SCRIPT)
+            answer_script();
         else if (key == KEY_TAB)
             press_tab(before == KEY_TAB);
         else if (line_key(&line, key))
             history_changed(&history);
+        if (closing)
+            return false;
     }
     view_print(COLOR_NORMAL, "\n");
     if (key == KEY_ENTER)
         history_add(&history, line.text);
     else
         line_set(&line, "exit");
+    return true;
 }
 
 /* ---- */
@@ -276,8 +326,8 @@ void kshell_run(void (*show)(void))
     run_command("check");
     closing = false;
     while (!closing) {
-        read_line();
-        run_command(line.text);
+        if (read_line())
+            run_command(line.text);
     }
 }
 
