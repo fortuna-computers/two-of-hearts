@@ -171,7 +171,9 @@ def end(outcome):
 
 def push(change):
     while True:
-        git("fetch", "-q"); git("reset", "-q", "--hard", "origin/master")
+        while git("fetch", "-q", check=False).returncode != 0:   # another session was fetching
+            time.sleep(0.1)
+        git("reset", "-q", "--hard", "origin/master")
         change(); git("add", "-A"); git("commit", "-qm", item)
         if git("push", "-q", "origin", "HEAD:master", check=False).returncode == 0:
             return
@@ -210,7 +212,8 @@ elif note == "conflict":
     push(lambda: Path("both.txt").write_text("theirs\n"))
     git("reset", "-q", "--hard", base)
     Path("both.txt").write_text("mine\n"); git("add", "-A"); git("commit", "-qm", "mine")
-    assert git("pull", "--rebase", "origin", "master", check=False).returncode != 0
+    while not git("status", "--porcelain").stdout.startswith("AA"):
+        git("pull", "--rebase", "origin", "master", check=False)
     end("SKIPPED: a conflict")
 elif item.startswith("hang"):
     Path("hanging.txt").write_text("half\n")
@@ -365,9 +368,11 @@ class WholeQueue(unittest.TestCase):
         subprocess.run([*self.TMUX, "rename-session", "-t", "q", "old"], check=True)
         self.start_queue()
         self.wait(lambda: "skipped/hang-on-2" in self.branches(), "the killed queue's work is saved")
-        self.wait(lambda: self.text("main/.claude/queue-running") == "1 hang on\n", "it starts again")
-        windows = subprocess.run([*self.TMUX, "list-windows", "-a", "-F", "#{@queue}"], capture_output=True, text=True).stdout
-        self.assertEqual(windows.split(), [str(self.main)], "one session, the new one")
+        windows = lambda: subprocess.run([*self.TMUX, "list-windows", "-a", "-F", "#{@queue}"],
+                                         capture_output=True, text=True).stdout.split()
+        self.wait(lambda: "in slot 1" in self.text("main/.claude/queue-logs/driver.log").rsplit("queue started", 1)[1],
+                  "it starts again")
+        self.assertEqual(windows(), [str(self.main)], "one session, the new one")
 
 
 if __name__ == "__main__":

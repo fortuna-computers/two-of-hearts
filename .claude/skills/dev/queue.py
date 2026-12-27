@@ -233,6 +233,7 @@ LIMIT_FALLBACK_WAIT = seconds("LIMIT_FALLBACK_WAIT", 1200)   # when the reset ti
 LIMIT_MARGIN = seconds("LIMIT_MARGIN", 120)
 MAX_ITEM = seconds("MAX_ITEM", 4 * 3600)     # of work, without the waits for the usage limit
 MAX_ERROR_RETRIES = 3
+FETCH_TRIES = 5
 MAX_SESSIONS = 3
 BASH_MAX_MS = "3600000"     # the longest foreground command; background ones are refused
 CLAUDE = os.environ.get("QUEUE_CLAUDE", "claude")
@@ -357,9 +358,18 @@ def slot_folder(slot):
     return MAIN.with_name(f"{MAIN.name}-queue-{slot}")
 
 
+def fetch():
+    """The worktrees share their refs, so a fetch fails when a session fetches or pushes just then."""
+    for _ in range(FETCH_TRIES - 1):
+        if succeeds("git", "fetch", "-q", "origin", cwd=MAIN):
+            return
+        time.sleep(1)
+    run("git", "fetch", "-q", "origin", cwd=MAIN)
+
+
 def prepare_slot(slot):
     folder = slot_folder(slot)
-    run("git", "fetch", "-q", "origin", cwd=MAIN)
+    fetch()
     if not folder.exists():
         run("git", "worktree", "prune", cwd=MAIN)
         run("git", "worktree", "add", "-B", f"queue-{slot}", folder, "origin/master", cwd=MAIN)
@@ -643,8 +653,10 @@ class Queue:
         if time.time() - self.fetched < FETCH_EVERY:
             return
         self.fetched = time.time()
-        if not succeeds("git", "fetch", "-q", "origin", cwd=MAIN):
-            log("git fetch failed; going on with what was fetched before")
+        try:
+            fetch()
+        except CommandError as e:
+            log(f"going on with what was fetched before: {e}")
 
     def situation(self):
         return look([s.item for s in self.sessions.values()])
