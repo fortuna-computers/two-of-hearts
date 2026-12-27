@@ -647,7 +647,7 @@ The PC reaches the whole tree over the Type-C cable, with the calls programs use
 **Goal, from 3.8** (Andre, 2026-12-27; DECISIONS "Tests over the PC link do everything a user can do"): tests on the PC do everything a user can, with keyboard and mouse, and look into all of the system: the kernel, the WM, the applications. The protocol gets a document of its own (DECISIONS "The PC link's protocol has its own document").
 
 Open (3.8), in this order:
-- Whether the rest of the design below stays: the two states of the cable, the owner of the port, log text and packets, the protocol.
+- Whether the rest of the design below stays: the owner of the port, log text and packets, the protocol.
 - What Claude uses after a crash, when no link answers: probably still kshell from a script.
 - How the PC asks for one of the kernel's own tests. Claude's proposal, not agreed yet: an action of `pc-link`, which only the test build has, so that it is a call like the others.
 
@@ -659,6 +659,7 @@ Settled in 3.8:
 - **The tests must be fast** (Andre, 2026-12-27). The limits stay: DECISIONS "The board's tests: at most 5 minutes" and "The whole battery in under 5 minutes, with the board's tests at the same time as the PC's". Today the board's 50 tests take 75 s, plus 22 s to flash (`doc/internals/emulator.md` "All the suites"). Claude's proposals, not agreed yet: a test that is a program is copied to `/tmp` over the link, without flashing; the board checks a picture by itself, and sends it (about 2 s) only when it is wrong; tests wait for an event, never for a fixed time; the board is reset only for tests that need it.
 - **One test build**: the whole OS with the kernel's own tests inside, flashed once. For a test that needs fake drivers the PC restarts it, and it starts without the real ones; the link has to work then too. The build for daily use has no tests (DECISIONS "One test build, with the whole OS and the kernel's tests").
 - **The module `pc-link`**, at the top of the kernel's modules, at the same level as `resolver` and `view`, is the board's side of all this, reading files and restarting included (DECISIONS "The PC link is a kernel module, `pc-link`").
+- **Kshell and the link** share the cable as decided in 3.3: while kshell is open the link waits (DECISIONS "The cable is in one of two states").
 - **Keys and mouse**: the PC writes the events to `/dev/keyboard` and `/dev/mouse`, and they go on as those of real devices. `@412 230` puts the pointer at a position (DECISIONS "The mouse can also give a position").
 - How the list of widgets reaches the PC is left for the WM or the widget library ("Window manager" below).
 
