@@ -164,6 +164,18 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - No buffer late or over 90%, no frame lost, no picture shifted, and the file's data right.
    - Andre: video and sound seem stable in the items for the ear, with the ramps on the Dell.
 
+10. 2.8b, done 2026-12-27 (`bringup/eth-video`): the 960x540 video while core 0 sends and receives over Ethernet at full speed, 20 s per case (idle 10 s), code in PSRAM. The slowest buffer, in % of its 296.3 us, in the runs whose log was kept:
+
+   | Case | Noise | Lines and shapes | Network |
+   |---|---|---|---|
+   | no data | 74.0%, 74.4%, 73.1% | 72.8% | - |
+   | the Nano sends | 79.7%, 79.8%, 79.5% | 79.8% | 10.4 MB/s |
+   | the Nano receives | 89.8%, 86.7%, 85.3% | 84.8% | 6.8-7.7 MB/s |
+   | both | 85.6% | 86.9% | 9.7-9.8 and 0.2-0.4 MB/s |
+
+   - No buffer late or over 90%, no frame lost, no picture shifted. But receiving leaves almost no margin, and it wasn't tried together with the card or with copies of PSRAM (OPEN_QUESTIONS).
+   - On the monitor (Andre), with lines and shapes: fine all the time.
+
 ## Decisions
 
 - **2026-12-23, The VGA picture test checks its own wiring (2.2b).** (Andre.) All 12 color lines are soldered before the test. At every start, before video, the firmware looks for shorts, so two outputs never fight; with the monitor's cable out it also finds open lines, because the four resistors of a color meet at the connector. One screen area per GPIO, changed with BOOT, shows swapped lines and wrong resistors, which only an eye can judge. Rejected: one color first, then the others.

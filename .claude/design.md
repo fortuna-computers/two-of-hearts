@@ -69,6 +69,12 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
   - **Before switching the card off**, GPIO 39-44 become inputs without pull-ups, or they would feed it through its data lines.
   - **Together with the 960x540 video** (measured 2026-12-23, `bringup/sd-video`, 40 MHz, blocks of 64 KB, 60 s each): reading 16.4 MB/s and writing 11.4 with the buffer in internal RAM, 16.3 and 8.2 in PSRAM, all data right and the video within its time, but only with the code running from PSRAM (DECISIONS "The code is stored in flash and runs from PSRAM"). Switching the card off and on doesn't disturb the video either.
 - **Network**: 100 Mbit Ethernet (IP101).
+  - **Alone** (measured 2026-12-27, `bringup/eth` and `make eth`, over a cable to the Raspberry Pi, TCP): 11.1-11.4 MB/s from the Nano and 7.9-8.3 to it; both at once, 10.4-10.6 and only 0.3-0.5 (OPEN_QUESTIONS). No wrong byte, no error counted by the Pi. Ping 0.15-0.2 ms. IDF's generic PHY driver is enough: the PHY answers at address 1 (registers 2 and 3: 0x0243, 0x0C54), and the link is up about 3 s after the start.
+  - **Settings**: `bringup/eth/sdkconfig.defaults` (lwIP's windows and mailbox), IDF's own Ethernet buffers, everything on core 0. At full speed core 0 has no idle time for over 5 s, so IDF's watchdog of the idle task complains; it is off in the test.
+  - **RAM**: 31 KB of internal RAM once started. A stop gives back 17 KB; the rest is what lwIP and the events take once. Starting again leaks nothing, but each closed connection holds a little for 2 minutes.
+  - **The cable**: unplugged and plugged back three times, the data went on each time. Without a cable at the start, the driver just waits (registers 0 and 1: 0x3100, 0x7849).
+  - **BOOT**: works again after Ethernet stops, but only once the MAC object is deleted (`mac->del()`), which `esp_eth_driver_uninstall()` doesn't do. Then Ethernet starts again.
+  - **Together with the 960x540 video** (measured 2026-12-27, `bringup/eth-video`): 10.4 MB/s from the Nano, 6.8-7.7 to it, both at once 9.7-9.8 and 0.2-0.4. No late buffer, but little margin while receiving (`modules/kernel/video.md` "Bring-up").
 - **Clock**: 32.768 kHz crystal (GPIO 0/1) and a header for a rechargeable RTC battery.
 - **I2C**: GPIO 7 (SDA) and 8 (SCL), shared by the codec and the DSI and CSI connectors.
 - **Free GPIOs**: the header has 28, but 10 already have a job: 0/1 (32 kHz crystal), 6 and 54 (C6), 7/8 (I2C), 37/38 (UART0), 45 (microSD power switch), 53 (amplifier). Left: 18, of which VGA takes 14 (`modules/kernel/video.md`). **Left after VGA, all free: 24, 25, 36 and 46.** GPIO 36 is a strapping pin with a pull-up, read only when BOOT is held at reset (it must be high for download mode).
@@ -141,7 +147,7 @@ Discussed in this order: hardware, kernel, window manager, applications; Andre s
 List in DECISIONS "Chip features the kernel supports". What is known to need thought:
 
 - **High-speed USB**: excludes keyboards and mice behind the hub (Espressif's host has no transaction translator). `fsls_only` is set when the host is installed, so the kernel has to choose a speed, or reinstall the host to change it.
-- **Ethernet**: shares GPIO 35 with BOOT; the tests drive its PHY with IDF's generic driver (DECISIONS "Ethernet driver in the tests").
+- **Ethernet**: shares GPIO 35 with BOOT; IDF's generic driver works for its PHY (DECISIONS "Ethernet driver in the tests"; "Network" above).
 - **PPA**: IDF 6.1's driver has no 8-bit palette format, but on revision 3 it can fill rectangles in 8-bit gray, which our indexes can pass for; scaling (bilinear) and blending would mix indexes. The 2D-DMA copies rectangles of 8-bit pixels. Both work during the video (2.2e, `modules/kernel/video.md` "Bring-up"); the copy uses a private IDF header (`esp_private/async_memcpy_dma2d.h`).
 - **JPEG**: works in RGB, YUV or gray, not palette indexes.
 
