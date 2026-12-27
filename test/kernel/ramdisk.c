@@ -31,10 +31,7 @@ static void set_keep_free(size_t bytes)
 
 static size_t free_memory(void)
 {
-    MemInfo info;
-
-    mem_info(&info);
-    return info.free;
+    return mem_free_size();
 }
 
 static File *open_new(const char *path)
@@ -385,7 +382,7 @@ static void test_threads(void)
 
 /* ---- Speed ---- */
 
-/* For the log only: how long 1 MB takes, and how much of it is mem_info. */
+/* For the log only: how long 1 MB takes, and how much of it is mem_free_size. */
 static void measure(void)
 {
     uint8_t *data = malloc(PIECE);
@@ -409,7 +406,7 @@ static void measure(void)
         looking += time_now_us() - start;
         CHECK(file_append(file, data, PIECE, &done) == OK);
     }
-    log_info("test", "1 MB: written in %u us, %u of them in mem_info; read in %u us",
+    log_info("test", "1 MB: written in %u us, %u of them in mem_free_size; read in %u us",
              (unsigned)writing, (unsigned)looking, (unsigned)reading);
     CHECK(file_close(file) == OK && volume_remove(v, "speed") == OK);
     free(data);

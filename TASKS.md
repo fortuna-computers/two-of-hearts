@@ -72,7 +72,7 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Planned | Effort | Model |
 |---|:-:|---|---|
-| 7.20 `mem_free_size()` in `platform.h`, on the PC and the Nano, used by `ramdisk` in place of `mem_info`; measure the writes again. `modules/kernel/ramdisk.md` "`platform.h` gets `mem_free_size()`". Plan: `.claude/plans/mem-free-size.md`. | ✅ | S | Sonnet |
+| 7.20 `mem_free_size()`, what is left (the code is written): on a PC with ESP-IDF and the Nano, build it, run `make nano-test TESTS="inside crash ramdisk"`, and put the new time of 1 MB written in `doc/internals/ramdisk.md` and `modules/kernel/ramdisk.md` (before: 24.4 ms, 10.5 of them in `mem_info`). | | S | Sonnet |
 | 7.4 `resolver`: finds which module owns a path. Everything that opens by path needs it. Designed; plan it after the design of `view` (7.5), which defines the struct that modules register. | | | Opus |
 | 7.5 `view`: streams, blocks and databases, in files of any volume or in memory; JSON and TOML. Before `process`, whose folders and entries are databases. | | | Opus |
 | 7.8 `process`: `/proc`, programs, threads, memory, `signals`; what each program has open, locks and waiting. Large: may be designed in parts. After 6.2b, 7.4 and 7.5. | | | Opus |

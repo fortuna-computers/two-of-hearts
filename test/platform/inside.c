@@ -51,11 +51,15 @@ static void test_memory(void)
     MemInfo before, during, after;
 
     mem_info(&before);
+    size_t size_before = mem_free_size();
     void *block = mem_alloc(MB);
     mem_info(&during);
+    size_t size_during = mem_free_size();
     mem_free(block);
     mem_info(&after);
+    size_t size_after = mem_free_size();
 
+    CHECK(size_before == before.free && size_during == during.free && size_after == after.free);
     CHECK(block != NULL);
     CHECK(before.total > 24 * MB);
     CHECK(before.total <= 32 * MB);

@@ -121,6 +121,7 @@ void look_after_freeze(void)
     CHECK(found);
     mem_info(&memory);
     CHECK(memory.free > 0 && memory.free < memory.total);
+    CHECK(mem_free_size() == memory.free);
     CHECK(mem_accessible(&variable, sizeof variable, true));
     CHECK(!mem_accessible(NULL, 1, false));
     CHECK(console_read((char *)&variable, 1) == 0);

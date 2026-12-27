@@ -48,6 +48,7 @@ It also gives the list of its drivers, `platform_drivers` ([Drivers](drivers.md)
 - [`platform_halt`](#platform_halt): stops for good, after a crash.
 - [`threads_list`](#threads_list): describes the threads.
 - [`mem_info`](#mem_info): tells how much memory is free.
+- [`mem_free_size`](#mem_free_size): only the free bytes, quickly.
 - [`mem_accessible`](#mem_accessible): tells whether an address can be used.
 - [`threads_freeze`](#threads_freeze): stops the other threads, after a crash.
 
@@ -597,6 +598,27 @@ After `threads_freeze` it takes no lock that could be held for ever.
 
 On the PC `largest` is always the same as `free`. On the Nano all three are 0 after a crash if the
 other core was stopped while it held the memory's lock.
+
+## mem_free_size
+
+### Synopsis
+
+```c fragment
+size_t mem_free_size(void);
+```
+
+### Description
+
+The same number as `free` of [`mem_info`](#mem_info), but quick: on the Nano, `mem_info` goes
+through every block of the heap, and this only adds up counters.
+
+### Return value
+
+The free bytes.
+
+### Notes
+
+It takes no lock, so after a crash it gives the number even where `mem_info` gives zeros.
 
 ## mem_accessible
 

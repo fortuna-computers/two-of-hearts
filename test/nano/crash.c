@@ -164,6 +164,7 @@ static void look_after_freeze(void)
     mem_info(&memory);
     CHECK(memory.free <= memory.total);
     CHECK(memory.total > 0 || xPortGetCoreID() == 1); /* there the heap may be in use */
+    CHECK(mem_free_size() > 0 && mem_free_size() < 32 * 1024 * 1024); /* on either core */
     CHECK(mem_accessible(&memory, sizeof memory, true));
     CHECK(!mem_accessible(NULL, 1, false));
     CHECK(console_read(&byte, 1) == 0);

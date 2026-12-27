@@ -37,16 +37,8 @@ it, is `ERROR_FILE_NO_SPACE`. So a big file can't stop programs from starting.
 - A program may take memory at the same moment as a write, which may then leave a little
   less.
 
-Each call that needs memory asks [`mem_info`](platform.md#mem_info) once how much is free. On the Nano
-that goes through every block of the heap. Measured there, in calls of 4 KB:
-
-| 1 MB | Time |
-|---|---|
-| Written | 24 ms, 10 of them in `mem_info` |
-| Read | 10 ms |
-
-The more blocks there are, the longer `mem_info` takes: larger files are written more slowly.
-Larger calls ask less often.
+Each call that needs memory asks [`mem_free_size`](platform.md#mem_free_size) once how much
+is free. The speed on the Nano has not been measured since.
 
 ## How it is kept
 

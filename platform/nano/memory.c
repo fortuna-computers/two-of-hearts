@@ -58,6 +58,12 @@ static bool heap_locked_by_stopped_core(void)
     return false;
 }
 
+size_t mem_free_size(void)
+{
+    /* Only adds up counters, without a lock: no need to care for a stopped core. */
+    return heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+}
+
 void mem_info(MemInfo *info)
 {
     multi_heap_info_t heap;

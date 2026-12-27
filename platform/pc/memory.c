@@ -61,12 +61,17 @@ void mem_free(void *p)
 
 /* ---- Looking inside ---- */
 
-void mem_info(MemInfo *info)
+size_t mem_free_size(void)
 {
     size_t now = atomic_load(&used); /* a refused memory_reserve is in it for a moment */
 
+    return now < MEMORY_LIMIT ? MEMORY_LIMIT - now : 0;
+}
+
+void mem_info(MemInfo *info)
+{
     info->total = MEMORY_LIMIT;
-    info->free = now < MEMORY_LIMIT ? MEMORY_LIMIT - now : 0;
+    info->free = mem_free_size();
     info->largest = info->free; /* Linux has no fragmentation to show */
 }
 

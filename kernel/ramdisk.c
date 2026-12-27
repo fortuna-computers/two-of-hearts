@@ -65,14 +65,13 @@ static unsigned keep_free = KEEP_FREE;
 
 /* ---- Memory ---- */
 
-/* How much /tmp may still take. On the Nano this goes through the whole heap, so it is asked only
- * once for each call that needs memory. */
+/* How much /tmp may still take. Asked only once for each call that needs memory, since
+ * count_that_fits needs a single answer. */
 static uint64_t available(void)
 {
-    MemInfo memory;
+    size_t free = mem_free_size();
 
-    mem_info(&memory);
-    return memory.free > keep_free ? memory.free - keep_free : 0;
+    return free > keep_free ? free - keep_free : 0;
 }
 
 static size_t pieces_for(size_t size)

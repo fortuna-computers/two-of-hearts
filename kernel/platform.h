@@ -134,6 +134,8 @@ typedef struct {
     size_t total, free, largest; /* bytes; largest is the largest free piece */
 } MemInfo;
 void mem_info(MemInfo *info);
+/* The same as MemInfo's free, but quick: mem_info goes through the whole heap on the Nano. */
+size_t mem_free_size(void);
 
 /* Can all these bytes be read (or written) without a fault and without side effects? True for
  * size 0. An answer for now: another thread may free the memory. */
