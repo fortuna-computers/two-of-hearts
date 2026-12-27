@@ -25,6 +25,23 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
     - Coming back, never pairing again: three times out of three after being switched off and on, and 4.8 s after a reset of the board, 3.5 of them to start the C6 and NimBLE (the keyboard was awake; whether it needed a key to come back wasn't noted).
     - Sleep: it leaves 10 min after the last key (595 s, seen once), and a key brings it back, encrypted 0.4 s after the connection. That key is lost (seen once); the next one arrives.
     - It takes 126 KB of internal RAM once connected, the link to the C6 included. No loss after three reconnections.
+  - **All together** (measured 2026-12-27, `bringup/radio-together` and `make together`): the 960x540 video, the card at 40 MHz on the same SDMMC controller, Wi-Fi, and the RK302 connected. One run of 6 minutes: no wrong byte, no lost connection, no late video buffer. MB/s; "from" and "to" are the Nano's:
+
+    | Card | Bluetooth | Wi-Fi from | Wi-Fi to | Card | Slowest video buffer |
+    |---|---|---|---|---|---|
+    | idle | keyboard | 0.38 | 0.60 | - | 91.3% |
+    | writing | keyboard | - | 0.69 | 9.9 | 93.0% |
+    | reading | keyboard | 0.67 | - | 11.6 | 80.1% |
+    | reading | keyboard | 0.29 | 0.29 | 11.4 | 90.5% |
+    | writing | keyboard | 0.51 | 0.38 | 9.6 | 89.7% |
+    | idle | keyboard, searching | 0.51 | 0.53 | - | 88.5% |
+    | reading | keyboard, searching | 0.57 | 0.36 | 10.6 | 93.1% |
+
+    - **The keyboard slows the Wi-Fi most, not the card or the video.** In a short run without it (8 s per case), sending while the card is read gave 2.4 and receiving while it is written 0.8; the Wi-Fi alone gave 2.7 and 1.3 just after that run, and 3.7 and 1.5 after the long one. The keyboard was asked for its name ten times a second, so part of the loss may be the test's (OPEN_QUESTIONS).
+    - A search without a keyboard connected slows it too: 0.4-0.8 each way (8 s). With one connected it changes little more.
+    - The keyboard answers in 50-100 ms on average, 230 at worst.
+    - Reading includes checking every byte, so its speed can't be compared with `bringup/sd-video`'s. That firmware's own buffers were at most 79% with the card in internal RAM: the radio takes some of the video's margin.
+    - Internal RAM: 281 KB free with everything on, 169 at the lowest.
   - After a failed connection (seen with a wrong D0 pin), the library's `eh_host_deinit()` never returned, while its receive task kept logging errors. Trying again without restarting the board is therefore not known to work.
 - **Display**: no video output, only MIPI-DSI, 2 lanes, on a 15-pin Raspberry Pi 4 style connector. The DSI bridge takes RGB888, RGB565, YUV422 or gray, no palette. The PPA has palette (CLUT) RAM in hardware, but IDF 6.1's driver doesn't support it (`ppa_blend.c:199`).
 - **USB**: Type-C is a USB-UART bridge (CH343P, whose RTS and DTR reset the chip and enter download mode) on UART0 (GPIO 37/38, also on the header), used for flashing and the PC link; it can also power the board. A transistor (Q2) lets its 5 V into the board but nothing back out to the PC. Type-A is the high-speed OTG port. GPIO 24/25 are the chip's USB Serial/JTAG by default; we use them as plain pins.

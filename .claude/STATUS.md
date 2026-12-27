@@ -73,6 +73,8 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-27: a Bluetooth keyboard works through the C6 (2.4c, `bringup/ble-keyboard`): pairing, keys, Caps Lock light, coming back by itself. It can't type a number to confirm the pairing, and the key that wakes it is lost (`design.md` "Radio"). So one that can't type it must be held close (DECISIONS); how strong its signal must be is to be measured before 5.8 (OPEN_QUESTIONS).
 
+- 2026-12-27: Wi-Fi, a Bluetooth keyboard, the card and the video work at the same time (2.4d, `bringup/radio-together`): data right, nothing lost, video in time. But the connected keyboard slows the Wi-Fi to 0.3-0.7 MB/s (`design.md` "Radio"; OPEN_QUESTIONS, to look into before 5.8 and 5.10).
+
 ## Next
 - **Kshell:** the next part, 4.3, waits for the resources (section 7). The kernel modules built from here on each need a table of values and actions (4.1).
 - **PC link (2026-12-27):** the design is finished (Andre; 3.8, `design.md` "PC link"): almost all tests will go over it, through a new kernel module, `pc-link`. `TASKS.md` section 3 has its tasks in the order to build them. **Next: `/dev` of 3.2a, then 3.2b**, the packet code, both planned, on the PC. Then `introspection` (7.18) and `pc-link` in the emulator (3.5a); everything up to 3.7a, the new test runner, can come before the resources. Left for the WM or the widget library: how a test gets the list of widgets.
