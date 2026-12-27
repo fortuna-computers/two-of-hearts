@@ -109,3 +109,7 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - Dates come from the emulator's clock, not the PC's, as in every volume.
   - It can't be taken out, only unmounted by hand. Why: an image already tests that; so tests that take the card out need an image.
   - Writes go to Linux at once, with no "not finished" mark and no repair. A second emulator with the same folder is refused. The free space is the PC's; a folder without write permission is a read-only card.
+- **2026-12-27, How `fs_add_volume` works (6.5a).** (Claude, while developing.)
+  - The slot of `sd` keeps the pointer, and `fs_init` leaves it as it is. Why: `platform/pc/main.c` runs before `fs_init`.
+  - It is a kernel crash too if a card already has the name `sd`. Why: that card would be lost without a word. So it is called before `drivers_start`, a little earlier than the header asks.
+  - Its test isn't for the board. Why: only the emulator calls it.
