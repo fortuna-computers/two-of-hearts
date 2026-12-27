@@ -577,6 +577,7 @@ Streams, blocks and databases, and the JSON and TOML text of databases (DECISION
 - **Comments**: under a key `"#"` in the same part as what they explain, `window/#/width`; ordinary `#` lines in a TOML file (DECISIONS "A comment is inside the part of what it explains").
 - **A program that crashes**: its changes that weren't flushed don't go to the card (DECISIONS "A crash doesn't save a database").
 - **Several readers of a stream**: each message to one of them (the default), or all messages to everyone, as chosen by whoever creates it (DECISIONS "Two kinds of stream: one reader each, or everyone").
+- **The end of a stream**: it stays open without writers, unless it was created as a pipe, which ends with its last writer (DECISIONS "A stream ends with its writers only if it was created so").
 
 Open: where a new reader of an "everyone" stream starts; whether `block_open_as` is still needed, to see a database in the other format; whether a program stopped from outside counts as a crash; how `~` in a file name is written in a key (JSON Pointer writes it `~0`); the details of databases, TOML and comments, streams, blocks; the struct that modules register.
 
