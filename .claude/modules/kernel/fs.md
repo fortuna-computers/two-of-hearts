@@ -69,3 +69,12 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - The log says "mounted" once the free space is known. Why: only then the FAT code tells the format; asking earlier needs a new call in `fat.h`.
   - A card that can't be mounted makes the part `fs` failed. Why: it is the only way for `check` to show something that isn't a number.
   - The driver's `check` runs with the volume's lock. Why: a disk gets one call at a time.
+- **2026-12-26, How files that are open work (7.1d).** (Claude, while developing.) What it does: `doc/internals/fs.md` "Files that are open", "Exact dates".
+  - `files.c` is itself a `Volume`, above any other. Why: fs keeps only cards and locks, the PC folder (6.5) can use it, and it is tested without cards.
+  - Paths are compared by the `id` of their folders, not by their text. Why: a folder has other names too, with other capitals or short ones.
+  - A list of a folder that is renamed goes on: the rest of it is read into memory before the rename. Why: the FAT code's list needs the folder's path. Rejected: ending the list, which would hide files without saying so.
+  - The table of dates also keeps when each file was saved. Why: the card gets that date, not that of the change, and a list has only the card's to compare.
+  - The FAT code marks `.removed` as hidden when it is created. Why: `volume.h` has no call for that mark, and only FAT needs it.
+  - A rename that fails is undone or ended in `fat.c`. Why: FatFs may leave a file with two names, and removing one would free the content of the other.
+  - Who had a file open to write goes on after it gets the read-only mark, as in POSIX.
+  - `test/pc/files.c` isn't in `make test-threads`. Why: it has one thread, and its CPU time there made other tests pass their 30 s.
