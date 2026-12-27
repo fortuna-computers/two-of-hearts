@@ -634,6 +634,8 @@ Open:
 
 The PC reaches the whole tree over the Type-C cable, with the calls programs use (DECISIONS).
 
+What it is for (Andre, 2026-12-27): running tests, using kshell, reading the log, and Claude finding and solving problems. Claude looks into the kernel with kshell run from a script, and into everything else through resources (DECISIONS "Claude debugs with kshell from a script"). The log needs nothing of its own: it is text on the cable as it happens, and `/dev/log` or kshell's `log` for what came before. The protocol is being designed (task 3.1).
+
 It must never need a special command (DECISIONS). Programs are started by creating an entry in `/proc` (DECISIONS), for example:
 
 ```json
