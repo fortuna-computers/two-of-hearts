@@ -1,12 +1,12 @@
 # Tasks
 
-The roadmap: open tasks only, one table per numbered section. Designed: ✅ when the design is done, or none is needed (only major items need one); empty: a `/design` session comes first. Planned: ✅ when a plan exists in `.claude/plans/` (the row names it), or none is needed because Claude can work everything out without Andre; empty: a `/planning` or `/devplan` session comes first. Effort: S/M/L, set when a plan is written. Model: the recommended one to develop the task with. Task numbers never change. When a task is implemented, its row moves to `.claude/TASKS_DONE.md` under the same section heading. Keep rows short.
+The roadmap: open tasks only, one table per numbered section. Designed: ✅ when the design is done, or none is needed (only major items need one); empty: a `/design` session comes first. Planned: ✅ when a plan exists in `.claude/plans/` (the row names it), or none is needed because Claude can work everything out without Andre; empty: a `/planning` or `/devplan` session comes first. Never Planned without Designed. Effort: S/M/L, set when a plan is written. Model: the recommended one to develop the task with. Task numbers never change. When a task is implemented, its row moves to `.claude/TASKS_DONE.md` under the same section heading. Keep rows short.
 
 ### 1. Design
 
 | Task | Designed | Planned | Effort | Model |
 |---|:-:|:-:|---|---|
-| 1.1 Design interview: the open design questions in `.claude/design.md`. Hardware is finished; left: window manager, applications. | | ✅ | | Opus |
+| 1.1 Design interview: the open design questions in `.claude/design.md`. Hardware is finished; left: window manager, applications. | | | | Opus |
 
 ### 2. Hardware bring-up
 
@@ -28,7 +28,7 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 
 | Task | Designed | Planned | Effort | Model |
 |---|:-:|:-:|---|---|
-| 3.1 Design the PC link's protocol: packets, damaged or lost ones, several requests at once, flow control, sharing the cable with kshell and how the PC opens it. After 2.5a. | | ✅ | | Opus |
+| 3.1 Design the PC link's protocol: packets, damaged or lost ones, several requests at once, flow control, sharing the cable with kshell and how the PC opens it. After 2.5a. | | | | Opus |
 | 3.2 Packet code: portable C that builds packets, separates them from the log text, checks and resends them; tested on the PC with damaged data. After 3.1. | | | | |
 | 3.3 The serial port's owner on the board: log and packets go out without mixing; what arrives goes to the link or to kshell. After 3.2 and the serial driver (section 5). | | | | |
 | 3.5 Link server: turns the PC's requests into the calls programs use. Also on the emulator, through a local socket. After 3.3 and the kernel's resources (section 7). | | | | |
