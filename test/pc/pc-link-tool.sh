@@ -115,10 +115,14 @@ end INT 0
 # The log, while emulators end and start in the same folder. A shell's background programs ignore
 # SIGINT, unless env says otherwise.
 start one
-env --default-signal=INT "$tool" "${one[@]}" log >"$tmp/shown" 2>&1 &
-log=$!
+start_log() {
+    env --default-signal=INT "$tool" "${one[@]}" log >"$tmp/shown" 2>&1 &
+    log=$!
+}
+start_log
 for _ in $(seq 1200); do
     timeout 60 "$tool" "${one[@]}" show >/dev/null 2>"$tmp/errors" || break
+    kill -0 $log 2>/dev/null || start_log # it found the emulator in use by that show
     sleep 0.05
 done
 grep -q "in use by process $log: " "$tmp/errors" || fail "a second one: $(cat "$tmp/errors")"
