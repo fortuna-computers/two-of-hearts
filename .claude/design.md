@@ -548,9 +548,9 @@ Kernel calls with which one program in the GUI looks into the drivers and module
 It finds what a path points to and passes the call to the module that owns it (DECISIONS "Resources and files are different things, and the resolver finds what a path is"). What is open, locks and waiting belong to `process`, not to it (DECISIONS "`process` keeps what each program has open"). Its design is in progress (task 7.4).
 
 - **Who owns a path**: each module registers its paths, and takes them back when they go away, such as `/sd` with its card (DECISIONS "Modules register their paths with the resolver").
+- **How deep**: at any depth, such as `/dev/audio`, but never inside a path that already has an owner. A folder without an owner, such as `/` or `/dev`, is listed by the resolver (DECISIONS "A path is registered at any depth, but never inside another's").
 
 To define:
-- Whether a module registers only top names (`/sd`) or also deeper ones (`/dev/audio`), and who lists `/dev`.
 - What every module offers to the resolver, and what the resolver gives back.
 - Links: relative ones, loops, and when the link itself is wanted.
 - Small rules for paths: `..`, `//`, capitals.
@@ -582,7 +582,7 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Desi
 - **Capitals** are ignored by each. On Linux the PC folder has to search for the name; if it holds both `A.txt` and `a.txt`, only one can be reached, and the log says so.
 - **The small choices**: DECISIONS "The file systems' small choices".
 
-Open, for the settings module: whether removing a key from a database in `/settings` brings back its default from `/rom` (kshell's `unset` expects it). Also, `/settings/mounts` isn't like the other settings. It isn't saved, the kernel changes it when a card comes or goes, and a change by a program must reach fs, which may refuse it (a file is open).
+Open, for the settings module: whether removing a key from a database in `/settings` brings back its default from `/rom` (kshell's `unset` expects it). Also, `/settings/mounts` isn't like the other settings. It isn't saved, the kernel changes it when a card comes or goes, and a change by a program must reach fs, which may refuse it (a file is open). fs can't own a path inside `/settings` (DECISIONS "A path is registered at any depth, but never inside another's"): either `settings` passes it on, or it moves out, for example to `/mounts` (Andre, 2026-12-27: it may move if necessary).
 
 ### Devices
 
