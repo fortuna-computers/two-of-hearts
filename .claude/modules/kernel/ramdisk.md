@@ -19,3 +19,8 @@ The files of `/tmp`, in memory. Its interface is `Volume` (`fs.md`). Its general
   - A file is kept in pieces of 4 KB. Why: one solid block would be copied each time it grows, and may find no free space large enough. The cost: the smallest file uses 4 KB.
   - A gap takes real memory, unlike Unix's holes. Why: few programs need them, and a later write inside the file can't fail for lack of space.
   - One lock for all of `/tmp`. Why: its calls only copy memory.
+- **2026-12-27, Choices made while building it (7.2).** (Claude's.)
+  - A name has at most 255 UTF-16 units, as on a card. Why: it then always fits in `FILE_NAME_SIZE`; counting characters, 255 emojis wouldn't.
+  - A new name in the same folder keeps the `id`; only a move to another folder gives a new one. Why: a list that is going on then gives each file once.
+  - Renaming doesn't follow `keep_free`. Why: it takes almost nothing, and is useful with `/tmp` full.
+  - What is in the last piece after the end of the file is garbage, and is cleared when the file grows. Why: one place does it, for new pieces and for what a cut left.
