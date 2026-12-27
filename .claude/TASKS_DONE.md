@@ -70,3 +70,4 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 ### 7. Kernel modules
 
 - [x] 7.1a `volume.h`, the interface of all file systems (`kernel/volume.h`), and reading FAT12, FAT16, FAT32 and exFAT behind it with FatFs R0.16 (`kernel/fs/`, `third_party/fatfs/`), in the first readable partition of an MBR or GPT; shared tests in `test/kernel/volume.h`; `doc/internals/volume.md`; done 2026-12-26.
+- [x] 7.1b fs: writing, all the other calls of `volume.h`, on the FAT code (`kernel/fs/fat.c`, `fat-date.c`), on FAT12, FAT16, FAT32 and exFAT; shared tests in `test/kernel/volume.h`, the others in `test/pc/fat-write.c`, with `fsck` after each group; `doc/internals/volume.md`; done 2026-12-26.

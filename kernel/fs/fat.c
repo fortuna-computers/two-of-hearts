@@ -6,12 +6,17 @@
 
 #include "ff.h"
 #include "diskio.h" /* needs the types of ff.h */
+#include "fs/fat-date.h"
 #include "fs/partition.h"
 #include "platform.h"
 
 #define MAX_LINK 1023 /* bytes of its target */
-#define READ_MAX (1u << 30) /* bytes in one f_read, which counts in 32 bits */
+#define PART_MAX (1u << 30) /* bytes in one f_read or f_write, which count in 32 bits */
 #define FOLDER_ID (1ull << 63)
+
+/* Marks of FIL.flag that ff.c keeps to itself. We need them after an error. */
+#define FIL_CHANGED 0x40   /* FA_MODIFIED: f_sync has something to do */
+#define FIL_UNWRITTEN 0x80 /* FA_DIRTY: its buffer has what isn't on the card yet */
 
 typedef struct {
     Volume volume;
@@ -31,7 +36,7 @@ typedef struct {
 typedef struct {
     File file;
     FIL fil;
-    FileInfo info; /* when it was opened */
+    FileInfo info; /* all but the size, which fil has */
 } FatFile;
 
 typedef struct {
@@ -100,7 +105,7 @@ DRESULT disk_ioctl(BYTE drive, BYTE command, void *argument)
 /* The date of changes. 2026-01-01 until there is a clock (7.1c). */
 DWORD get_fattime(void)
 {
-    return (DWORD)(2026 - 1980) << 25 | 1u << 21 | 1u << 16;
+    return to_fat_date(INT64_C(1767225600) * 1000000);
 }
 
 void *ff_memalloc(UINT size)
@@ -113,7 +118,7 @@ void ff_memfree(void *memory)
     mem_free(memory);
 }
 
-/* ---- Results, dates, paths ---- */
+/* ---- Results and paths ---- */
 
 static Error to_error(FatVolume *v, FRESULT result)
 {
@@ -136,22 +141,12 @@ static Error to_error(FatVolume *v, FRESULT result)
     }
 }
 
-/* On the card: local time, for now UTC. A day or month 0, as in a date never set, counts as 1. */
-static int64_t from_fat_date(WORD date, WORD time)
+/* When something new gets an entry in a folder, FatFs says "denied" if it doesn't fit. */
+static Error to_error_of_new(FatVolume *v, FRESULT result)
 {
-    static const uint16_t days_before[] = { 0,   31,  59,  90,  120, 151,
-                                            181, 212, 243, 273, 304, 334 };
-    unsigned years = date >> 9, month = date >> 5 & 15, day = date & 31;
-    unsigned days;
+    Error e = to_error(v, result);
 
-    month = month < 1 ? 1 : month > 12 ? 12 : month;
-    day = day < 1 ? 1 : day;
-    /* 1980 is a leap year; 2100 isn't. */
-    days = 3652 + years * 365 + (years + 3) / 4 - (years > 120) + days_before[month - 1] + day - 1;
-    if (month > 2 && years % 4 == 0 && years != 120)
-        days++;
-    return (days * INT64_C(86400) + (time >> 11) * 3600 + (time >> 5 & 63) * 60 + (time & 31) * 2) *
-           1000000;
+    return result == FR_DENIED ? ERROR_FILE_NO_SPACE : e;
 }
 
 /* FatFs reads some paths in its own way: "\" as "/", a control character as the end, and "a." as
@@ -206,6 +201,16 @@ static Error make_fat_path(const FatVolume *v, const char *path, char **fat_path
     return OK;
 }
 
+/* For the path of something new. FatFs refuses the characters that a name can't have, and one that
+ * is too long. */
+static Error check_new_path(const char *path)
+{
+    size_t length = strlen(path);
+
+    return length && (path[length - 1] == '.' || path[length - 1] == ' ') ? ERROR_FILE_BAD_NAME
+                                                                          : OK;
+}
+
 /* ---- Finding ---- */
 
 static uint64_t id_of_file(const FatVolume *v, const FIL *fil)
@@ -214,6 +219,14 @@ static uint64_t id_of_file(const FatVolume *v, const FIL *fil)
     if (v->fatfs.fs_type == FS_EXFAT)
         return (uint64_t)fil->obj.c_scl << 32 | fil->obj.c_ofs | 1;
     return (uint64_t)fil->dir_sect * SECTOR_SIZE + (uint64_t)(fil->dir_ptr - v->fatfs.win) + 1;
+}
+
+static bool is_target(const char *text, size_t size)
+{
+    for (size_t i = 0; i < size; i++)
+        if ((unsigned char)text[i] < ' ' || text[i] == 0x7f)
+            return false;
+    return size > 0 && size <= MAX_LINK;
 }
 
 /* Is this hidden file a link? Leaves its target in v->target. */
@@ -232,10 +245,7 @@ static Error check_link(FatVolume *v, const char *fat_path, bool *is_link)
     if (e != OK)
         return e;
     v->target[size] = '\0';
-    for (UINT i = 0; i < size; i++)
-        if ((unsigned char)v->target[i] < ' ' || v->target[i] == 0x7f)
-            return OK;
-    *is_link = size > 0;
+    *is_link = is_target(v->target, size);
     return OK;
 }
 
@@ -248,7 +258,7 @@ static Error fill_info(FatVolume *v, const char *fat_path, FileInfo *info)
     *info = (FileInfo){
         .type = is_folder ? FILE_FOLDER : FILE_ORDINARY,
         .size = is_folder ? 0 : f->fsize,
-        .changed = from_fat_date(f->fdate, f->ftime),
+        .changed = from_fat_date((uint32_t)f->fdate << 16 | f->ftime),
         .executable = !is_folder && (f->fattrib & AM_SYS),
         .read_only = f->fattrib & AM_RDO,
     };
@@ -290,7 +300,7 @@ static Error find(FatVolume *v, char *fat_path, FileInfo *info)
     FRESULT result;
 
     if (!fat_path[2]) { /* the main folder, which has no entry anywhere */
-        *info = (FileInfo){ .type = FILE_FOLDER, .changed = from_fat_date(0, 0) };
+        *info = (FileInfo){ .type = FILE_FOLDER, .changed = from_fat_date(0) };
         return OK;
     }
     result = f_stat(fat_path, &v->found);
@@ -317,6 +327,30 @@ static Error find_id(FatVolume *v, const char *fat_path, FileInfo *info)
     return to_error(v, result);
 }
 
+static Error find_with_id(FatVolume *v, char *fat_path, FileInfo *info)
+{
+    Error e = find(v, fat_path, info);
+
+    return e == OK ? find_id(v, fat_path, info) : e;
+}
+
+/* For something new: OK if there is nothing at this path. Then free *fat_path with mem_free. */
+static Error find_free(FatVolume *v, const char *path, char **fat_path)
+{
+    FileInfo info;
+    Error e = check_new_path(path);
+
+    if (e == OK)
+        e = make_fat_path(v, path, fat_path);
+    if (e != OK)
+        return e;
+    e = find(v, *fat_path, &info);
+    if (e == ERROR_FILE_NOT_FOUND)
+        return OK;
+    mem_free(*fat_path);
+    return e == OK ? ERROR_FILE_EXISTS : e;
+}
+
 /* ---- volume.h: by path ---- */
 
 static Error info_by_path(Volume *volume, const char *path, FileInfo *info)
@@ -327,9 +361,7 @@ static Error info_by_path(Volume *volume, const char *path, FileInfo *info)
 
     if (e != OK)
         return e;
-    e = find(v, fat_path, info);
-    if (e == OK)
-        e = find_id(v, fat_path, info);
+    e = find_with_id(v, fat_path, info);
     mem_free(fat_path);
     return e;
 }
@@ -351,6 +383,190 @@ static Error read_link(Volume *volume, const char *path, char *target, size_t si
         return ERROR_BAD_REQUEST;
     memcpy(target, v->target, (size_t)info.size + 1);
     return OK;
+}
+
+static Error change(Volume *volume, const char *path, const FileChanges *changes)
+{
+    FatVolume *v = (FatVolume *)volume;
+    BYTE marks = (changes->executable ? AM_SYS : 0) | (changes->read_only ? AM_RDO : 0);
+    BYTE which = (changes->set_executable ? AM_SYS : 0) | (changes->set_read_only ? AM_RDO : 0);
+    FileInfo info;
+    char *fat_path;
+    Error e;
+
+    if (!*path)
+        return ERROR_BAD_REQUEST;
+    e = make_fat_path(v, path, &fat_path);
+    if (e != OK)
+        return e;
+    e = find(v, fat_path, &info);
+    if (e == OK && info.type == FILE_FOLDER && changes->set_executable)
+        e = ERROR_NOT_SUPPORTED;
+    if (e == OK && which)
+        e = to_error(v, f_chmod(fat_path, marks, which));
+    if (e == OK && changes->set_changed) {
+        uint32_t date = to_fat_date(changes->changed);
+
+        v->found.fdate = (WORD)(date >> 16);
+        v->found.ftime = (WORD)date;
+        e = to_error(v, f_utime(fat_path, &v->found));
+    }
+    mem_free(fat_path);
+    return e;
+}
+
+static Error create_folder(Volume *volume, const char *path)
+{
+    FatVolume *v = (FatVolume *)volume;
+    char *fat_path;
+    DWORD free = UINT32_MAX;
+    FATFS *fatfs;
+    Error e = find_free(v, path, &fat_path);
+
+    if (e != OK)
+        return e;
+    /* When the folder above has to grow and can't, on exFAT f_mkdir gives back the new one's
+     * cluster with an FFOBJID that it never filled in, and may free those of other files. So
+     * there must be enough for both: the entry of a name takes at most 2 clusters. */
+    if (v->fatfs.fs_type == FS_EXFAT)
+        e = to_error(v, f_getfree(fat_path, &free, &fatfs));
+    if (e == OK)
+        e = free < 3 ? ERROR_FILE_NO_SPACE : to_error_of_new(v, f_mkdir(fat_path));
+    mem_free(fat_path);
+    return e;
+}
+
+static Error create_link(Volume *volume, const char *path, const char *target)
+{
+    FatVolume *v = (FatVolume *)volume;
+    size_t size = strlen(target);
+    UINT written = 0;
+    char *fat_path;
+    Error e, close_error;
+
+    if (!is_target(target, size))
+        return ERROR_BAD_REQUEST;
+    e = find_free(v, path, &fat_path);
+    if (e != OK)
+        return e;
+    e = to_error_of_new(v, f_open(&v->probe, fat_path, FA_WRITE | FA_CREATE_NEW));
+    if (e == OK) {
+        e = to_error(v, f_write(&v->probe, target, (UINT)size, &written));
+        if (e == OK && written < size)
+            e = ERROR_FILE_NO_SPACE;
+        close_error = to_error(v, f_close(&v->probe));
+        if (e == OK)
+            e = close_error;
+        if (e == OK)
+            e = to_error(v, f_chmod(fat_path, AM_HID, AM_HID));
+        if (e != OK)
+            to_error(v, f_unlink(fat_path)); /* the first error is the one that counts */
+    }
+    mem_free(fat_path);
+    return e;
+}
+
+/* info: of what is there. */
+static Error remove_found(FatVolume *v, const char *fat_path, const FileInfo *info)
+{
+    FRESULT result;
+    Error e;
+
+    if (info->read_only)
+        return ERROR_FILE_READ_ONLY;
+    result = f_unlink(fat_path);
+    e = to_error(v, result);
+    return result == FR_DENIED ? ERROR_FILE_NOT_EMPTY : e;
+}
+
+static Error remove_path(Volume *volume, const char *path)
+{
+    FatVolume *v = (FatVolume *)volume;
+    FileInfo info;
+    char *fat_path;
+    Error e;
+
+    if (!*path)
+        return ERROR_BAD_REQUEST;
+    e = make_fat_path(v, path, &fat_path);
+    if (e != OK)
+        return e;
+    e = find(v, fat_path, &info);
+    if (e == OK)
+        e = remove_found(v, fat_path, &info);
+    mem_free(fat_path);
+    return e;
+}
+
+/* ERROR_BAD_REQUEST if one of the folders above fat_path is the one with this id: a folder moved
+ * into itself would be lost, and FatFs doesn't notice. */
+static Error check_not_inside(FatVolume *v, char *fat_path, uint64_t id)
+{
+    for (char *slash = fat_path; (slash = strchr(slash, '/')); slash++) {
+        FileInfo info;
+        Error e;
+
+        *slash = '\0';
+        e = find_with_id(v, fat_path, &info);
+        *slash = '/';
+        if (e != OK)
+            return e;
+        if (info.id == id)
+            return ERROR_BAD_REQUEST;
+    }
+    return OK;
+}
+
+/* Removes what is at `to`, if `from` may replace it. */
+static Error make_room(FatVolume *v, const char *to_path, const FileInfo *from, const FileInfo *to)
+{
+    if (from->type == FILE_FOLDER && to->type != FILE_FOLDER)
+        return ERROR_FILE_NOT_FOLDER;
+    if (from->type != FILE_FOLDER && to->type == FILE_FOLDER)
+        return ERROR_FILE_IS_FOLDER;
+    return remove_found(v, to_path, to);
+}
+
+static Error rename_found(FatVolume *v, char *from_path, char *to_path)
+{
+    FileInfo from, to;
+    Error e = find_with_id(v, from_path, &from);
+
+    if (e == OK && from.type == FILE_FOLDER)
+        e = check_not_inside(v, to_path, from.id);
+    if (e != OK)
+        return e;
+    if (strcmp(from_path, to_path) == 0) /* FatFs would replace a long name with this short one */
+        return v->sectors->read_only ? ERROR_FILE_READ_ONLY : OK;
+    e = find_with_id(v, to_path, &to);
+    /* The same one: only other capitals. */
+    if (e == OK && to.id != from.id)
+        e = make_room(v, to_path, &from, &to);
+    if (e != OK && e != ERROR_FILE_NOT_FOUND)
+        return e;
+    return to_error_of_new(v, f_rename(from_path, to_path));
+}
+
+static Error rename_path(Volume *volume, const char *from, const char *to)
+{
+    FatVolume *v = (FatVolume *)volume;
+    char *from_path, *to_path;
+    Error e;
+
+    if (!*from || !*to)
+        return ERROR_BAD_REQUEST;
+    e = check_new_path(to);
+    if (e == OK)
+        e = make_fat_path(v, from, &from_path);
+    if (e != OK)
+        return e;
+    e = make_fat_path(v, to, &to_path);
+    if (e == OK) {
+        e = rename_found(v, from_path, to_path);
+        mem_free(to_path);
+    }
+    mem_free(from_path);
+    return e;
 }
 
 static Error get_info(Volume *volume, VolumeInfo *info)
@@ -380,35 +596,147 @@ static Error get_info(Volume *volume, VolumeInfo *info)
 
 /* ---- volume.h: files ---- */
 
+/* FatFs refuses a file after any error, but the next call may work. */
+static void forget_error(FIL *fil)
+{
+    fil->err = 0;
+    fil->fptr = 0;
+    if (!(fil->flag & FIL_UNWRITTEN))
+        fil->sect = 0; /* the failed call may have spoiled the buffer */
+}
+
+/* After a call that changes the file. What it did before an error has to be saved too. */
+static Error end_change(FatVolume *v, FatFile *f, FRESULT result)
+{
+    f->info.changed = from_fat_date(get_fattime());
+    f->fil.flag |= FIL_CHANGED;
+    if (result != FR_OK)
+        forget_error(&f->fil);
+    return to_error(v, result);
+}
+
+/* May bytes up to `end` be written? */
+static Error check_write(const FatVolume *v, const FatFile *f, uint64_t end)
+{
+    if (!(f->fil.flag & FA_WRITE))
+        return ERROR_FILE_READ_ONLY;
+    if (v->fatfs.fs_type != FS_EXFAT && end > UINT32_MAX)
+        return ERROR_FILE_TOO_BIG;
+    if (f_size(&f->fil) && f->fil.obj.sclust == 0)
+        return ERROR_FILE_DAMAGED;
+    return OK;
+}
+
+/* From a position that isn't past the end. */
+static Error write_bytes(FatVolume *v, FatFile *f, uint64_t position, const void *from, size_t size,
+                         size_t *written)
+{
+    while (*written < size) {
+        size_t left = size - *written;
+        UINT part = left < PART_MAX ? (UINT)left : PART_MAX, done = 0;
+        FRESULT result = f_lseek(&f->fil, position + *written);
+        Error e;
+
+        if (result == FR_OK)
+            result = f_write(&f->fil, (const char *)from + *written, part, &done);
+        *written += done;
+        e = end_change(v, f, result);
+        if (e != OK)
+            return e;
+        if (done != part)
+            return ERROR_FILE_NO_SPACE;
+    }
+    return OK;
+}
+
+static Error cut(FatVolume *v, FatFile *f, uint64_t size)
+{
+    FRESULT result = f_lseek(&f->fil, size);
+
+    if (result == FR_OK)
+        result = f_truncate(&f->fil);
+    return end_change(v, f, result);
+}
+
+/* With zeros: FatFs would leave what was on the card. All of it, or nothing. */
+static Error grow(FatVolume *v, FatFile *f, uint64_t size)
+{
+    static const uint8_t zeros[8 * SECTOR_SIZE];
+    uint64_t old = f_size(&f->fil), at = old;
+    Error e = OK;
+
+    if ((size - old) / SECTOR_SIZE > v->count) /* don't fill the whole card to find out */
+        return ERROR_FILE_NO_SPACE;
+    while (e == OK && at < size) {
+        size_t part = sizeof zeros - at % SECTOR_SIZE, written = 0;
+
+        if (part > size - at)
+            part = (size_t)(size - at);
+        e = write_bytes(v, f, at, zeros, part, &written);
+        at += written;
+    }
+    if (e != OK)
+        cut(v, f, old); /* the first error is the one that counts */
+    return e;
+}
+
+/* The file of `find`, or a new one if `is_new`. */
+static Error open_found(FatVolume *v, FatFile *f, const char *fat_path, unsigned how, bool is_new)
+{
+    BYTE mode = how & OPEN_WRITE ? FA_READ | FA_WRITE : FA_READ;
+    Error e;
+
+    if (is_new) {
+        e = to_error_of_new(v, f_open(&f->fil, fat_path, mode | FA_CREATE_NEW));
+        f->info = (FileInfo){ .type = FILE_ORDINARY, .changed = from_fat_date(get_fattime()) };
+    } else {
+        e = to_error(v, f_open(&f->fil, fat_path, mode));
+        /* Not by FatFs's FA_CREATE_ALWAYS, which clears the marks. */
+        if (e == OK && (how & OPEN_EMPTY)) {
+            e = cut(v, f, 0);
+            if (e != OK)
+                to_error(v, f_close(&f->fil));
+        }
+    }
+    if (e == OK)
+        f->info.id = id_of_file(v, &f->fil);
+    return e;
+}
+
 static Error open_file(Volume *volume, const char *path, unsigned how, File **file)
 {
     FatVolume *v = (FatVolume *)volume;
+    bool is_new = false;
     FatFile *f;
-    FileInfo info;
     char *fat_path;
-    Error e;
+    Error e = how & (OPEN_CREATE | OPEN_NEW) ? check_new_path(path) : OK;
 
-    if (how != OPEN_READ)
-        return ERROR_NOT_SUPPORTED; /* until 7.1b */
-    e = make_fat_path(v, path, &fat_path);
+    if (e == OK)
+        e = make_fat_path(v, path, &fat_path);
     if (e != OK)
         return e;
-    e = find(v, fat_path, &info);
-    if (e == OK && info.type != FILE_ORDINARY)
-        e = info.type == FILE_LINK ? ERROR_FILE_IS_LINK : ERROR_FILE_IS_FOLDER;
-    f = e == OK ? mem_alloc(sizeof *f) : NULL;
-    if (e == OK && !f)
-        e = ERROR_NO_MEMORY;
+    f = mem_alloc(sizeof *f);
+    if (!f) {
+        mem_free(fat_path);
+        return ERROR_NO_MEMORY;
+    }
+    e = find(v, fat_path, &f->info);
+    if (e == ERROR_FILE_NOT_FOUND && (how & (OPEN_CREATE | OPEN_NEW))) {
+        is_new = true;
+        e = OK;
+    } else if (e == OK && (how & OPEN_NEW)) {
+        e = ERROR_FILE_EXISTS;
+    } else if (e == OK && f->info.type != FILE_ORDINARY) {
+        e = f->info.type == FILE_LINK ? ERROR_FILE_IS_LINK : ERROR_FILE_IS_FOLDER;
+    }
     if (e == OK)
-        e = to_error(v, f_open(&f->fil, fat_path, FA_READ));
+        e = open_found(v, f, fat_path, how, is_new);
     mem_free(fat_path);
     if (e != OK) {
         mem_free(f);
         return e;
     }
     f->file.volume = volume;
-    f->info = info;
-    f->info.id = id_of_file(v, &f->fil);
     v->open++;
     *file = &f->file;
     return OK;
@@ -429,17 +757,14 @@ static Error read_file(File *file, uint64_t position, void *to, size_t size, siz
         return ERROR_FILE_DAMAGED;
     while (*got < size) {
         size_t left = size - *got;
-        UINT part = left < READ_MAX ? (UINT)left : READ_MAX, done = 0;
+        UINT part = left < PART_MAX ? (UINT)left : PART_MAX, done = 0;
         FRESULT result = f_lseek(fil, position + *got);
 
         if (result == FR_OK)
             result = f_read(fil, (char *)to + *got, part, &done);
         *got += done;
         if (result != FR_OK) {
-            /* FatFs would refuse this file from now on, but the next read may work. */
-            fil->err = 0;
-            fil->fptr = 0;
-            fil->sect = 0;
+            forget_error(fil);
             return to_error(v, result);
         }
         if (done != part)
@@ -448,9 +773,59 @@ static Error read_file(File *file, uint64_t position, void *to, size_t size, siz
     return OK;
 }
 
+static Error write_file(File *file, uint64_t position, const void *from, size_t size,
+                        size_t *written)
+{
+    FatVolume *v = (FatVolume *)file->volume;
+    FatFile *f = (FatFile *)file;
+    Error e = check_write(v, f, position > UINT64_MAX - size ? UINT64_MAX : position + size);
+
+    if (e == OK && position > UINT64_MAX - size)
+        e = ERROR_FILE_TOO_BIG;
+    if (e == OK && size && position > f_size(&f->fil))
+        e = grow(v, f, position);
+    return e == OK ? write_bytes(v, f, position, from, size, written) : e;
+}
+
+static Error append_to_file(File *file, const void *from, size_t size, size_t *written)
+{
+    return write_file(file, f_size(&((FatFile *)file)->fil), from, size, written);
+}
+
+static Error set_file_size(File *file, uint64_t size)
+{
+    FatVolume *v = (FatVolume *)file->volume;
+    FatFile *f = (FatFile *)file;
+    uint64_t old = f_size(&f->fil);
+    Error e = check_write(v, f, size);
+
+    if (e != OK || size == old)
+        return e;
+    return size > old ? grow(v, f, size) : cut(v, f, size);
+}
+
+/* Also tells FatFs again that there is something to save, which it forgets after some errors. */
+static Error save(FatVolume *v, FatFile *f)
+{
+    FRESULT result = f_sync(&f->fil);
+
+    if (result != FR_OK)
+        f->fil.flag |= FIL_CHANGED;
+    return to_error(v, result);
+}
+
+static Error flush_file(File *file)
+{
+    FatVolume *v = (FatVolume *)file->volume;
+    Error e = save(v, (FatFile *)file);
+
+    return e == OK ? v->sectors->flush(v->sectors) : e;
+}
+
 static Error info_of_file(File *file, FileInfo *info)
 {
     *info = ((FatFile *)file)->info;
+    info->size = f_size(&((FatFile *)file)->fil);
     return OK;
 }
 
@@ -540,10 +915,19 @@ static void close_folder(Folder *folder)
 static const VolumeFunctions functions = {
     .open = open_file,
     .file_read = read_file,
+    .file_write = write_file,
+    .file_append = append_to_file,
+    .file_set_size = set_file_size,
+    .file_flush = flush_file,
     .file_info = info_of_file,
     .file_close = close_file,
     .info_by_path = info_by_path,
+    .change = change,
+    .create_folder = create_folder,
+    .create_link = create_link,
     .read_link = read_link,
+    .remove = remove_path,
+    .rename = rename_path,
     .open_folder = open_folder,
     .folder_next = next_in_folder,
     .folder_close = close_folder,

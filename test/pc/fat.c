@@ -1,5 +1,5 @@
-/* The FAT code, on images of each format made by the PC's tools. The files are put in with FatFs
- * itself, and fsck says whether the image is right. */
+/* The FAT code reading, on images of each format made by the PC's tools. The files are put in with
+ * FatFs itself, and fsck says whether the image is right. */
 #include "fs/fat.h"
 
 #include "../kernel/volume.h"

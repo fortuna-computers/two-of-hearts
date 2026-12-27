@@ -18,6 +18,7 @@ typedef struct {
     int fd;
     uint64_t bad;    /* reading this sector fails, unless 0 */
     unsigned writes; /* how many were asked */
+    unsigned failing_write; /* this one of them fails, unless 0 */
 } Image;
 
 static inline Error image_read(Sectors *s, uint64_t sector, uint32_t count, void *to)
@@ -41,6 +42,8 @@ static inline Error image_write(Sectors *s, uint64_t sector, uint32_t count, con
     size_t size = (size_t)count * SECTOR_SIZE;
 
     image->writes++;
+    if (image->writes == image->failing_write)
+        return ERROR_DISK_DAMAGED;
     if (sector >= s->count || count > s->count - sector)
         return ERROR_BAD_REQUEST;
     return pwrite(image->fd, from, size, (off_t)(sector * SECTOR_SIZE)) == (ssize_t)size

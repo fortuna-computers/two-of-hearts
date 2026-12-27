@@ -9,11 +9,13 @@ Files on the card, and mounting. What it must do and its general decisions: `des
 | `kernel/volume.h` | The interface of all file systems: the calls, inline, and what an implementation fills in |
 | `kernel/fs/sectors.h` | `Sectors`, what the FAT code reads and writes |
 | `kernel/fs/partition.h`, `partition.c` | Finding the partition with files, in MBR and GPT |
-| `kernel/fs/fat.h`, `fat.c` | `volume.h` on FatFs: mounting, FatFs's disk functions, errors, dates, links, ids |
+| `kernel/fs/fat.h`, `fat.c` | `volume.h` on FatFs: mounting, FatFs's disk functions, errors, links, ids |
+| `kernel/fs/fat-date.h`, `fat-date.c` | The dates of FAT and exFAT |
 | `third_party/fatfs/` | FatFs with its author's patches; ours is only `ffconf.h` (its README) |
 | `test/kernel/volume.h` | The tests that any `Volume` must pass |
 | `test/pc/image.h` | An image file as `Sectors`, and running the PC's tools |
-| `test/pc/partition.c`, `test/pc/fat.c` | Partition tables; the FAT code on images of each format |
+| `test/pc/partition.c` | Partition tables |
+| `test/pc/fat.c`, `test/pc/fat-write.c` | The FAT code on images of each format: reading, and writing |
 
 ## Decisions
 

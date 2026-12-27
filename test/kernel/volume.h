@@ -1,5 +1,8 @@
-/* The tests of volume.h that any Volume must pass, whoever implements it. The test puts
- * volume_content in the volume by its own means, and then calls volume_test_reading. */
+/* The tests of volume.h that any Volume must pass, whoever implements it.
+ * Reading: the test puts volume_content in the volume by its own means, and then calls
+ * volume_test_reading.
+ * Writing: volume_test_opening, _writing, _names, _changes and _full, in any order, each once on
+ * one volume. They leave a few files. */
 #ifndef TEST_VOLUME_H
 #define TEST_VOLUME_H
 
@@ -296,6 +299,470 @@ static inline void volume_test_reading(Volume *v, unsigned more)
     volume_test_list(v, "folder/deeper", 0);
     volume_test_list(v, "folder/nothing", 0);
     volume_test_many(v);
+}
+
+/* ---- Writing ---- */
+
+static inline void volume_put(Volume *v, const char *path, const char *text)
+{
+    File *file;
+    size_t written;
+
+    CHECK(volume_open(v, path, OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY, &file) == OK);
+    if (!file)
+        return;
+    CHECK(file_write(file, 0, text, strlen(text), &written) == OK && written == strlen(text));
+    CHECK(file_close(file) == OK);
+}
+
+static inline bool volume_has(Volume *v, const char *path, const char *text)
+{
+    char data[200];
+    size_t got = 0;
+    File *file;
+    Error e;
+
+    if (volume_open(v, path, OPEN_READ, &file) != OK)
+        return false;
+    e = file_read(file, 0, data, sizeof data, &got);
+    CHECK(file_close(file) == OK);
+    return e == OK && got == strlen(text) && memcmp(data, text, got) == 0;
+}
+
+static inline Error volume_look(Volume *v, const char *path)
+{
+    FileInfo info;
+
+    return volume_file_info(v, path, &info);
+}
+
+static inline bool volume_is(Volume *v, const char *path, FileType type)
+{
+    FileInfo info;
+
+    return volume_file_info(v, path, &info) == OK && info.type == type;
+}
+
+static inline void volume_test_opening(Volume *v)
+{
+    static const char *const bad[] = { "a.", "a ", "a..", " ", "a:b", "a*b", "a?", "a\"", "a<",
+                                       "a>",
+                                       "a|", "a\\b", "a\n", "a\x7f", "..", ".", "/a", "a/", "",
+                                       NAME_255 "f", WIDE_255 "f", "opening/a." };
+    enum { NEW = OPEN_WRITE | OPEN_NEW, CREATE = OPEN_WRITE | OPEN_CREATE,
+           EMPTY = OPEN_WRITE | OPEN_EMPTY };
+    FileInfo before, info;
+    File *file;
+    size_t written;
+
+    CHECK(volume_create_folder(v, "opening") == OK);
+    CHECK(volume_create_folder(v, "opening") == ERROR_FILE_EXISTS);
+    CHECK(volume_try_open(v, "opening/a", OPEN_WRITE) == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_try_open(v, "opening/a", EMPTY) == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_open(v, "opening/a", NEW, &file) == OK);
+    CHECK(file_info(file, &before) == OK && before.type == FILE_ORDINARY && before.size == 0 &&
+          !before.executable && !before.read_only && before.id != 0);
+    CHECK(file_write(file, 0, "hello", 5, &written) == OK && written == 5);
+    CHECK(file_info(file, &info) == OK && info.size == 5 && info.id == before.id);
+    CHECK(file_flush(file) == OK);
+    CHECK(volume_file_info(v, "opening/a", &before) == OK && before.size == 5 &&
+          before.id == info.id && before.changed == info.changed);
+    CHECK(file_close(file) == OK);
+
+    CHECK(volume_try_open(v, "opening/a", NEW) == ERROR_FILE_EXISTS);
+    CHECK(volume_try_open(v, "opening/a", CREATE) == OK && volume_has(v, "opening/a", "hello"));
+    CHECK(volume_try_open(v, "opening/a", OPEN_WRITE) == OK && volume_has(v, "opening/a", "hello"));
+    CHECK(volume_try_open(v, "opening/a", CREATE | EMPTY) == OK && volume_has(v, "opening/a", ""));
+    CHECK(volume_try_open(v, "opening/b", CREATE) == OK && volume_has(v, "opening/b", ""));
+
+    CHECK(volume_try_open(v, "opening", OPEN_WRITE) == ERROR_FILE_IS_FOLDER);
+    CHECK(volume_try_open(v, "opening", CREATE) == ERROR_FILE_IS_FOLDER);
+    CHECK(volume_try_open(v, "opening", NEW) == ERROR_FILE_EXISTS);
+    CHECK(volume_try_open(v, "opening/a/b", CREATE) == ERROR_FILE_NOT_FOLDER);
+    CHECK(volume_try_open(v, "opening/none/b", CREATE) == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_create_folder(v, "opening/a/b") == ERROR_FILE_NOT_FOLDER);
+    CHECK(volume_create_folder(v, "opening/none/b") == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_create_link(v, "opening/none/b", "x") == ERROR_FILE_NOT_FOUND);
+
+    CHECK(volume_create_link(v, "opening/link", "a") == OK);
+    CHECK(volume_try_open(v, "opening/link", OPEN_WRITE) == ERROR_FILE_IS_LINK);
+    CHECK(volume_try_open(v, "opening/link", CREATE | EMPTY) == ERROR_FILE_IS_LINK);
+    CHECK(volume_try_open(v, "opening/link", NEW) == ERROR_FILE_EXISTS);
+    CHECK(volume_try_open(v, "opening/link/b", CREATE) == ERROR_FILE_IS_LINK);
+
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        Error expected = *bad[i] ? ERROR_FILE_BAD_NAME : ERROR_FILE_EXISTS;
+
+        CHECK(volume_try_open(v, bad[i], NEW) == expected);
+        CHECK(volume_create_folder(v, bad[i]) == expected);
+        CHECK(volume_create_link(v, bad[i], "x") == expected);
+        CHECK(volume_rename(v, "opening/a", bad[i]) ==
+              (*bad[i] ? ERROR_FILE_BAD_NAME : ERROR_BAD_REQUEST));
+    }
+    volume_put(v, "opening/" NAME_255, "long");
+    volume_put(v, "opening/" WIDE_255, "wide");
+    volume_put(v, "opening/ .a b.c", "odd");
+    CHECK(volume_has(v, "opening/" NAME_255, "long"));
+    CHECK(volume_has(v, "opening/" WIDE_255, "wide"));
+    CHECK(volume_has(v, "opening/ .a b.c", "odd"));
+
+    /* Opened only for reading. */
+    CHECK(volume_open(v, "opening/a", OPEN_READ, &file) == OK);
+    CHECK(file_write(file, 0, "x", 1, &written) == ERROR_FILE_READ_ONLY && written == 0);
+    CHECK(file_append(file, "x", 1, &written) == ERROR_FILE_READ_ONLY && written == 0);
+    CHECK(file_set_size(file, 10) == ERROR_FILE_READ_ONLY);
+    CHECK(file_flush(file) == OK && file_close(file) == OK);
+    CHECK(volume_has(v, "opening/a", ""));
+}
+
+/* What a file must have, kept in memory too. */
+typedef struct {
+    char path[30];
+    File *file;
+    uint8_t *data;
+    size_t size;
+} VolumeCopy;
+#define VOLUME_COPY_MAX 150000
+
+static inline void volume_check_copy(VolumeCopy *c)
+{
+    static uint8_t data[VOLUME_COPY_MAX + 1];
+    FileInfo info;
+    size_t got;
+
+    CHECK(file_info(c->file, &info) == OK && info.size == c->size);
+    CHECK(file_read(c->file, 0, data, sizeof data, &got) == OK && got == c->size &&
+          memcmp(data, c->data, got) == 0);
+}
+
+static inline void volume_copy_write(VolumeCopy *c, size_t position, const uint8_t *from,
+                                     size_t size)
+{
+    size_t written;
+
+    CHECK(file_write(c->file, position, from, size, &written) == OK && written == size);
+    if (!size)
+        return;
+    if (position > c->size)
+        memset(c->data + c->size, 0, position - c->size);
+    memcpy(c->data + position, from, size);
+    if (position + size > c->size)
+        c->size = position + size;
+}
+
+static inline void volume_copy_set_size(VolumeCopy *c, size_t size)
+{
+    CHECK(file_set_size(c->file, size) == OK);
+    if (size > c->size)
+        memset(c->data + c->size, 0, size - c->size);
+    c->size = size;
+}
+
+static inline unsigned volume_random(void)
+{
+    static uint32_t state = 12345;
+
+    state = state * 1664525 + 1013904223;
+    return state >> 8;
+}
+
+/* Three files, so that their pieces mix on the card. */
+static inline void volume_test_writing(Volume *v)
+{
+    static uint8_t data[20000];
+    VolumeCopy copies[3];
+
+    for (size_t i = 0; i < sizeof data; i++)
+        data[i] = (uint8_t)(volume_byte(i) | 1); /* never 0, to tell from a gap */
+    for (int i = 0; i < 3; i++) {
+        VolumeCopy *c = &copies[i];
+
+        snprintf(c->path, sizeof c->path, "written%d", i);
+        c->size = 0;
+        c->data = malloc(VOLUME_COPY_MAX);
+        CHECK(volume_open(v, c->path, OPEN_WRITE | OPEN_NEW, &c->file) == OK);
+        if (!c->file)
+            return;
+        volume_copy_write(c, 700, data, 0); /* nothing: no gap either */
+        volume_check_copy(c);
+        volume_copy_write(c, 700, data, 300); /* a gap at the start */
+        volume_copy_write(c, 0, data, 10);
+        volume_copy_write(c, 500, data + 1, 100);
+        volume_copy_write(c, 1000, data, 5000);
+        volume_copy_write(c, 30000, data, 1); /* a long one */
+        volume_check_copy(c);
+        volume_copy_set_size(c, 30000);
+        volume_copy_set_size(c, 512);
+        volume_copy_set_size(c, 40000); /* what was cut doesn't come back */
+        volume_check_copy(c);
+        volume_copy_set_size(c, 0);
+        volume_copy_set_size(c, 1);
+        volume_check_copy(c);
+    }
+    for (int n = 0; n < 1500; n++) {
+        VolumeCopy *c = &copies[volume_random() % 3];
+        size_t size = volume_random() % (n % 4 ? 1500 : sizeof data);
+        size_t position = volume_random() % (c->size + 3000);
+        const uint8_t *from = data + volume_random() % (sizeof data - size);
+        size_t written;
+
+        switch (volume_random() % 8) {
+        case 0:
+        case 1:
+        case 2:
+            if (position + size <= VOLUME_COPY_MAX)
+                volume_copy_write(c, position, from, size);
+            break;
+        case 3:
+        case 4:
+            if (c->size + size <= VOLUME_COPY_MAX) {
+                CHECK(file_append(c->file, from, size, &written) == OK && written == size);
+                memcpy(c->data + c->size, from, size);
+                c->size += size;
+            }
+            break;
+        case 5:
+            volume_copy_set_size(c, position < VOLUME_COPY_MAX ? position : 0);
+            break;
+        case 6:
+            CHECK(file_flush(c->file) == OK);
+            break;
+        case 7:
+            CHECK(file_close(c->file) == OK);
+            CHECK(volume_open(v, c->path, OPEN_WRITE, &c->file) == OK);
+            if (!c->file)
+                return;
+        }
+        volume_check_copy(c);
+    }
+    for (int i = 0; i < 3; i++) {
+        volume_check_copy(&copies[i]);
+        CHECK(file_close(copies[i].file) == OK);
+        CHECK(volume_open(v, copies[i].path, OPEN_READ, &copies[i].file) == OK);
+        volume_check_copy(&copies[i]);
+        CHECK(file_close(copies[i].file) == OK);
+        free(copies[i].data);
+    }
+}
+
+/* Folders, links, removing and renaming. */
+static inline void volume_test_names(Volume *v)
+{
+    static const FileChanges protect = { .set_read_only = true, .read_only = true };
+    static const FileChanges unprotect = { .set_read_only = true };
+    char target[1025];
+    FileInfo info;
+
+    CHECK(volume_create_folder(v, "names") == OK && volume_create_folder(v, "names/one") == OK);
+    CHECK(volume_create_folder(v, "names/one/two") == OK);
+    CHECK(volume_is(v, "names/one/two", FILE_FOLDER));
+    volume_put(v, "names/a", "a");
+    volume_put(v, "names/one/b", "b");
+
+    /* Links. */
+    CHECK(volume_create_link(v, "names/link", "../ação") == OK);
+    CHECK(volume_is(v, "names/link", FILE_LINK));
+    CHECK(volume_read_link(v, "names/link", target, sizeof target) == OK &&
+          strcmp(target, "../ação") == 0);
+    CHECK(volume_create_link(v, "names/link", "x") == ERROR_FILE_EXISTS);
+    CHECK(volume_create_link(v, "names/a", "x") == ERROR_FILE_EXISTS);
+    CHECK(volume_create_folder(v, "names/link") == ERROR_FILE_EXISTS);
+    CHECK(volume_create_link(v, "names/bad", "") == ERROR_BAD_REQUEST);
+    CHECK(volume_create_link(v, "names/bad", "a\nb") == ERROR_BAD_REQUEST);
+    memset(target, 'x', 1024);
+    target[1024] = '\0';
+    CHECK(volume_create_link(v, "names/bad", target) == ERROR_BAD_REQUEST);
+    CHECK(volume_look(v, "names/bad") == ERROR_FILE_NOT_FOUND);
+    target[1023] = '\0';
+    CHECK(volume_create_link(v, "names/longest", target) == OK);
+    CHECK(volume_file_info(v, "names/longest", &info) == OK && info.type == FILE_LINK &&
+          info.size == 1023);
+
+    /* Removing. */
+    CHECK(volume_remove(v, "") == ERROR_BAD_REQUEST);
+    CHECK(volume_remove(v, "names/none") == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_remove(v, "names/a/b") == ERROR_FILE_NOT_FOLDER);
+    CHECK(volume_remove(v, "names/link/b") == ERROR_FILE_IS_LINK);
+    CHECK(volume_remove(v, "names/one") == ERROR_FILE_NOT_EMPTY);
+    CHECK(volume_remove(v, "names/one/two") == OK && volume_remove(v, "names/longest") == OK);
+    CHECK(volume_look(v, "names/one/two") == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_look(v, "names/longest") == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_change(v, "names/a", &protect) == OK);
+    CHECK(volume_remove(v, "names/a") == ERROR_FILE_READ_ONLY);
+    CHECK(volume_try_open(v, "names/a", OPEN_WRITE) == ERROR_FILE_READ_ONLY);
+    CHECK(volume_try_open(v, "names/a", OPEN_WRITE | OPEN_EMPTY) == ERROR_FILE_READ_ONLY);
+    CHECK(volume_rename(v, "names/one/b", "names/a") == ERROR_FILE_READ_ONLY);
+    CHECK(volume_rename(v, "names/a", "names/kept") == OK); /* its name isn't protected */
+    CHECK(volume_file_info(v, "names/kept", &info) == OK && info.read_only);
+    CHECK(volume_change(v, "names/kept", &unprotect) == OK && volume_remove(v, "names/kept") == OK);
+
+    /* Renaming. */
+    volume_put(v, "names/a", "a");
+    CHECK(volume_rename(v, "", "names/x") == ERROR_BAD_REQUEST);
+    CHECK(volume_rename(v, "names/none", "names/x") == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_rename(v, "names/a", "names/none/x") == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_rename(v, "names/a", "names/one/b/x") == ERROR_FILE_NOT_FOLDER);
+    CHECK(volume_rename(v, "names/a", "names/link/x") == ERROR_FILE_IS_LINK);
+    CHECK(volume_rename(v, "names/a", "names/a") == OK && volume_has(v, "names/a", "a"));
+    CHECK(volume_rename(v, "names/a", "names/A longer name.text") == OK);
+    CHECK(volume_look(v, "names/a") == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_rename(v, "names/A longer name.text", "names/one/a") == OK);
+    CHECK(volume_has(v, "names/one/a", "a"));
+    CHECK(volume_rename(v, "names/one/a", "names/one/b") == OK); /* replaces */
+    CHECK(volume_has(v, "names/one/b", "a") && volume_look(v, "names/one/a") != OK);
+    CHECK(volume_rename(v, "names/link", "names/one/link") == OK);
+    CHECK(volume_read_link(v, "names/one/link", target, sizeof target) == OK &&
+          strcmp(target, "../ação") == 0);
+    volume_put(v, "names/c", "c");
+    CHECK(volume_rename(v, "names/c", "names/one/link") == OK); /* a file replaces a link */
+    CHECK(volume_has(v, "names/one/link", "c"));
+
+    CHECK(volume_create_folder(v, "names/empty") == OK);
+    CHECK(volume_rename(v, "names/one/b", "names/empty") == ERROR_FILE_IS_FOLDER);
+    CHECK(volume_rename(v, "names/empty", "names/one/b") == ERROR_FILE_NOT_FOLDER);
+    CHECK(volume_rename(v, "names/empty", "names/one") == ERROR_FILE_NOT_EMPTY);
+    CHECK(volume_rename(v, "names/one", "names/one/x") == ERROR_BAD_REQUEST);
+    CHECK(volume_rename(v, "names", "names/one/x") == ERROR_BAD_REQUEST);
+    CHECK(volume_rename(v, "names/one", "names") == ERROR_FILE_NOT_EMPTY);
+    CHECK(volume_rename(v, "names/one", "names/empty") == OK); /* with what it has */
+    CHECK(volume_has(v, "names/empty/b", "a") && volume_look(v, "names/one") != OK);
+    CHECK(volume_rename(v, "names/empty", "moved") == OK); /* to another folder, and back */
+    CHECK(volume_has(v, "moved/b", "a"));
+    CHECK(volume_rename(v, "moved", "names/moved") == OK);
+    CHECK(volume_has(v, "names/moved/b", "a") && volume_has(v, "names/moved/link", "c"));
+
+    /* A folder that grows and gets empty again. */
+    CHECK(volume_create_folder(v, "names/many") == OK);
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; i < 300; i++) {
+            char path[60];
+
+            snprintf(path, sizeof path, "names/many/a file with a long name %d", i);
+            if (pass == 0)
+                volume_put(v, path, path);
+            else
+                CHECK(volume_has(v, path, path) && volume_remove(v, path) == OK);
+        }
+    CHECK(volume_remove(v, "names/many") == OK);
+}
+
+#define VOLUME_DATE (INT64_C(1709214358) * 1000000) /* 2024-02-29 13:45:58 */
+
+/* volume_test_changed checks them, now or after mounting it again. */
+static inline void volume_test_changed(Volume *v)
+{
+    FileInfo info;
+
+    CHECK(volume_file_info(v, "changes/file", &info) == OK && info.type == FILE_ORDINARY &&
+          info.executable && info.read_only && info.changed == VOLUME_DATE && info.size == 4);
+    CHECK(volume_file_info(v, "changes/folder", &info) == OK && info.type == FILE_FOLDER &&
+          info.read_only && info.changed == VOLUME_DATE);
+    CHECK(volume_file_info(v, "changes/link", &info) == OK && info.type == FILE_LINK &&
+          info.changed == VOLUME_DATE);
+    CHECK(volume_file_info(v, "changes/emptied", &info) == OK && info.type == FILE_ORDINARY &&
+          info.executable && info.size == 0);
+}
+
+static inline void volume_test_changes(Volume *v)
+{
+    static const FileChanges none = { .executable = true, .read_only = true, .changed = 5 };
+    static const FileChanges date = { .set_changed = true, .changed = VOLUME_DATE };
+    static const FileChanges executable = { .set_executable = true, .executable = true };
+    static const FileChanges read_only = { .set_read_only = true, .read_only = true };
+    FileInfo before, after;
+
+    CHECK(volume_create_folder(v, "changes") == OK);
+    CHECK(volume_create_folder(v, "changes/folder") == OK);
+    CHECK(volume_create_link(v, "changes/link", "file") == OK);
+    volume_put(v, "changes/file", "text");
+    volume_put(v, "changes/emptied", "text");
+
+    CHECK(volume_change(v, "", &date) == ERROR_BAD_REQUEST);
+    CHECK(volume_change(v, "changes/none", &date) == ERROR_FILE_NOT_FOUND);
+    CHECK(volume_change(v, "changes/folder", &executable) == ERROR_NOT_SUPPORTED);
+    CHECK(volume_file_info(v, "changes/file", &before) == OK);
+    CHECK(volume_change(v, "changes/file", &none) == OK);
+    CHECK(volume_file_info(v, "changes/file", &after) == OK && !after.executable &&
+          !after.read_only && after.changed == before.changed);
+
+    CHECK(volume_change(v, "changes/emptied", &executable) == OK);
+    CHECK(volume_try_open(v, "changes/emptied", OPEN_WRITE | OPEN_EMPTY) == OK);
+    CHECK(volume_change(v, "changes/file", &executable) == OK);
+    CHECK(volume_change(v, "changes/file", &read_only) == OK);
+    CHECK(volume_change(v, "changes/file", &date) == OK); /* even if it is read-only */
+    CHECK(volume_change(v, "changes/folder", &read_only) == OK);
+    CHECK(volume_change(v, "changes/folder", &date) == OK);
+    CHECK(volume_change(v, "changes/link", &date) == OK);
+    volume_test_changed(v);
+}
+
+/* Fills the volume. More than 100 KB must be free. */
+static inline void volume_test_full(Volume *v)
+{
+    static uint8_t data[50000], read[50000];
+    FileInfo before, after;
+    VolumeInfo volume;
+    File *full, *other;
+    size_t written, got;
+    Error e = OK;
+    unsigned folders = 0;
+    char path[40];
+
+    for (size_t i = 0; i < sizeof data; i++)
+        data[i] = (uint8_t)(volume_byte(i) | 1);
+    CHECK(volume_create_folder(v, "full") == OK);
+    CHECK(volume_open(v, "full/other", OPEN_WRITE | OPEN_NEW, &other) == OK);
+    CHECK(file_write(other, 0, data, 700, &written) == OK);
+    CHECK(volume_open(v, "full/large", OPEN_WRITE | OPEN_NEW, &full) == OK);
+    CHECK(file_append(full, data, 10, &written) == OK && file_info(full, &before) == OK);
+
+    /* A gap that doesn't fit: nothing changes. */
+    CHECK(file_write(full, UINT64_C(1) << 31, "x", 1, &written) == ERROR_FILE_NO_SPACE &&
+          written == 0);
+    CHECK(volume_info(v, &volume) == OK && file_set_size(full, volume.size) == ERROR_FILE_NO_SPACE);
+    CHECK(file_info(full, &after) == OK && after.size == before.size);
+
+    while (e == OK) {
+        CHECK(file_info(full, &before) == OK);
+        e = file_append(full, data, sizeof data, &written);
+        CHECK(e == OK ? written == sizeof data : e == ERROR_FILE_NO_SPACE);
+    }
+    /* What fitted stays. */
+    CHECK(written < sizeof data && file_info(full, &after) == OK &&
+          after.size == before.size + written);
+    CHECK(file_read(full, before.size, read, sizeof read, &got) == OK && got == written &&
+          memcmp(read, data, got) == 0);
+    CHECK(file_append(full, data, 1, &written) == ERROR_FILE_NO_SPACE &&
+          written == 0);
+    CHECK(file_set_size(full, after.size + 100000) == ERROR_FILE_NO_SPACE);
+    CHECK(file_write(other, 100000, data, 1, &written) == ERROR_FILE_NO_SPACE && written == 0);
+    CHECK(file_info(other, &before) == OK && before.size == 700);
+    CHECK(file_write(other, 100, data, 600, &written) == OK && written == 600); /* no new space */
+    CHECK(file_flush(full) == OK && file_flush(other) == OK);
+
+    do {
+        snprintf(path, sizeof path, "full/folder%u", folders);
+        e = volume_create_folder(v, path);
+        if (e == OK)
+            CHECK(volume_is(v, path, FILE_FOLDER));
+    } while (e == OK && ++folders < 1000);
+    CHECK(e == ERROR_FILE_NO_SPACE && volume_look(v, path) == ERROR_FILE_NOT_FOUND);
+    e = volume_create_link(v, "full/link", "x");
+    CHECK(e == ERROR_FILE_NO_SPACE && volume_look(v, "full/link") == ERROR_FILE_NOT_FOUND);
+    CHECK(!volume_has(v, "full/large", ""));
+
+    /* Space given back can be used, all of it. */
+    CHECK(file_set_size(full, 10) == OK);
+    CHECK(file_set_size(other, 100000) == OK);
+    CHECK(file_read(other, 700, read, sizeof read, &got) == OK && got == sizeof read);
+    for (size_t i = 0; i < got; i++)
+        if (read[i] != 0) {
+            CHECK(false);
+            break;
+        }
+    CHECK(file_close(full) == OK && file_close(other) == OK);
+    CHECK(volume_create_link(v, "full/link", "x") == OK);
+    CHECK(volume_remove(v, "full/large") == OK && volume_remove(v, "full/other") == OK);
 }
 
 #endif
