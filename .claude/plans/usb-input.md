@@ -8,6 +8,12 @@ Decisions: `modules/kernel/drivers.md` "USB keyboard and mouse (5.7)". Read `doc
 
 `platform/nano/usb-keyboard.c`, `usb-mouse.c`; both `uses = &usb_driver`; in `drivers.c` right after it. The kernel names are `usb_keyboard` and `usb_mouse`.
 
+## Left by 5.7b
+
+- `platform/nano/usb.c` starts the reports in `open_interface`, and only counts them in `interface_event`. A stop of `usb` waits until no device is being added, so it takes up to 1.3 s (`modules/kernel/drivers.md`).
+- `usb_reports_start` and `_stop` have only been called from the thread `usb`: called from the thread "drivers", they may meet `usb-hid` closing the same interface.
+- Record one real report of each device for `test/pc/hid.c` (OPEN_QUESTIONS).
+
 ## Between `usb` and the two
 
 Calls by name (`usb.h`), as DECISIONS "Drivers: device types, layers and restarts (5.2)" says. For each of the two:
