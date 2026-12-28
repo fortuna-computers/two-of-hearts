@@ -3,6 +3,10 @@
 #define NANO_H
 
 #include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "devices/i2c.h"
 
 /* All that comes before the kernel's first thread. Call it once, from app_main. */
 void nano_init(void);
@@ -18,6 +22,20 @@ void button_init(void);
 /* Finds the place of the image of /rom in the flash. Only at the start: it maps a part of the
  * flash for a moment (see rom.c). */
 void rom_partition_find(void);
+
+/* ---- The drivers, for the list in drivers.c and for those above them ---- */
+
+extern I2cDriver i2c_bus_driver;
+
+/* Once, before drivers_start. */
+void i2c_bus_init(void);
+
+/* i2c_exchange, for the drivers of the chips on the bus. From threads only; many at once take
+ * turns. ERROR_GONE while i2c_bus is stopped. */
+Error i2c_bus_exchange(uint8_t address, const void *out, size_t out_size, void *in,
+                       size_t in_size);
+
+/* ---- Threads and crashes ---- */
 
 /* Frees the memory of the threads that have ended. */
 void threads_free_ended(void);

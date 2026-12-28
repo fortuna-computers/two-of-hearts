@@ -49,6 +49,7 @@ fs-added            test/kernel/fs-added.c              skip
 ramdisk             test/kernel/ramdisk.c               fresh
 ramdisk-shared      test/kernel/ramdisk-shared.c        fresh
 rom                 test/kernel/rom.c                   fresh
+i2c                 test/nano/i2c.c                     fresh
 drivers-early-stop  test/kernel/drivers-early-stop.c    fresh
 drivers-empty       test/kernel/drivers-empty.c         fresh
 crash:write         test/nano/crash.c   expects=memory fault at 0x8 | thread test, | write_to_8 at | silent for 15 s keys=log => CRASH: memory fault at 0x8 | tasks => test  | ram 0 => can't be read | restart => Two of Hearts

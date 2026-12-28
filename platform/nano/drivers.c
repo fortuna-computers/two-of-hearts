@@ -1,6 +1,7 @@
 /* The Nano's drivers, in the order they start. */
-#include "driver.h"
+#include "nano.h"
 
 Driver *const platform_drivers[] = {
+    &i2c_bus_driver.common,
     NULL,
 };

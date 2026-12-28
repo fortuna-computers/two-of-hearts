@@ -3,7 +3,8 @@
 The kernel on the board, a Waveshare ESP32-P4-Nano. It is the same `kernel/` as in the
 [emulator](emulator.md), over the Nano's version of the
 [platform interface](platform.md), in `platform/nano/`. That version uses FreeRTOS and the
-rest of ESP-IDF. So far there are no drivers and no programs.
+rest of ESP-IDF. So far its only driver is that of the
+[I2C bus](#the-i2c-bus), and it can't run programs.
 
 ## Building and running
 
@@ -23,7 +24,9 @@ make nano-kshell # kshell on the board, without a reset
 0.002 platform: Nano, 32 MB, program 8b2a6ea62
 0.002 kernel: Two of Hearts 0826e80
 0.003 rom: 1 file, 315 bytes, version 0826e80
-0.004 kernel: started
+0.006 drivers: i2c_bus: added I2C bus
+0.006 drivers: i2c_bus: started (2 ms)
+0.007 kernel: started
 ```
 
 `program` has the first digits of the program's hash, by which the PC knows what is flashed.
@@ -85,6 +88,37 @@ after. Log lines and kshell's text are sent without the interrupt: `console_writ
 port, and works at any time.
 
 No driver has the port, and programs can't use it: it is only for the log, kshell and the link.
+
+## The I2C bus
+
+The driver `i2c_bus` (`platform/nano/i2c_bus.c`) has the bus of the sound chip (the codec, at
+address 0x18), the monitor's EDID (0x50) and the Qwiic connector: SDA is GPIO 7 and SCL GPIO 8,
+at 100 kHz for every chip. Modules use it through [`i2c.h`](drivers.md#i2ch).
+
+A driver of a chip on the bus calls it by name, from a thread, and names `i2c_bus_driver` in
+its `uses` if it can't work without the bus (`platform/nano/nano.h`):
+
+```c fragment
+Error i2c_bus_exchange(uint8_t address, const void *out, size_t out_size,
+                       void *in, size_t in_size);
+```
+
+It is [`i2c_exchange`](drivers.md#i2c_exchange) without the device, with the same errors, and
+`ERROR_GONE` while the driver is stopped. One exchange runs at a time; others wait for their turn.
+Each byte takes 90 us, and one that fails ends at most a fraction of a second after that.
+
+- **A stuck bus.** An exchange that ends too late, or leaves a line low, gives `ERROR_NO_ANSWER`,
+  and the log has the levels of both lines. A chip that a reset interrupted in the middle of a
+  reading may hold SDA low: each start of the driver sends the clocks that free it. If a line is
+  still low, the log names it, and the driver fails until `do i2c_bus restart`. The rest of the
+  computer goes on.
+- **`do i2c_bus scan`** lists the addresses that answer, from 0x08 to 0x77, or says `nobody`. If they
+  don't fit in the answer, the log has them all. A monitor may answer at more than 0x50:
+
+```
+kshell> do i2c_bus scan
+0x18 0x37 0x49 0x50 0x51 0x52 0x53 0x54 0x55 0x56 0x57 0x59
+```
 
 ## Differences from the PC
 

@@ -30,6 +30,7 @@ void nano_init(void)
     log_init();
     console_init();
     drivers_init();
+    i2c_bus_init();
     button_init();
     /* The PC tool compares the program's hash with what was built, to know whether to flash. */
     log_info("platform", "Nano, %u MB, program %s",
