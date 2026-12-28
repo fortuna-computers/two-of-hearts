@@ -67,8 +67,12 @@ void resolver_changed(Resource *resource, const char *key);
 - **The type is a text** (DECISIONS "A new device needs no change in the resolver"). A few known types have a place of their own, such as `process` in `/proc`; any other goes under `/dev` with its own name, so `audio` is `/dev/audio`. Everything registers this way, also what isn't a device:
 
 ```c
-void resolver_add(const char *type, const ResourceCalls *calls, void *instance);   /* what it returns isn't settled */
+Place *resolver_add(const char *type, const ResourceCalls *calls, void *instance);
+void resolver_mount(Place *device, const ResourceCalls *calls, void *instance);
+void resolver_remove(Place *place);        /* the device, and what is mounted from it */
 ```
+
+- **The files of a device** (Decisions, "`resolver_mount` puts the files of a device beside `/dev`"): `resolver_mount` puts those of `/dev/sd2` in `/sd2`, and those of `/dev/usb` in `/usb`, so no module sees a path or a number.
 
 - **A second device of a type gets the next number**: `/dev/thermometer`, then `/dev/thermometer2`. The resolver chooses it, and the module doesn't know its own path (Andre).
 - **Modules start by themselves**, with `MODULE(thermometer_init)` in their own file (DECISIONS "A module announces itself with `MODULE`"). An `init` only registers.
@@ -78,7 +82,7 @@ To settle, in this order:
 1. (Settled, above.) Left: the name of that struct. `Resource` is already, in `res_wait` and `res_lock` (`view.md`), what a program has open.
 2. The callbacks, with their signatures: what `read` answers when there is nothing now, whether `write` gets the position too, where a new reader starts and how it hears that it lost something, mapping a block, writing at the end of a file in one step (`OPEN_END`), links. (Databases, and who waits in a stream: settled, above.)
 3. Files: the code that fs, `ramdisk` and `rom` would otherwise write three times, such as reading the changes of `update`; what fs uses inside, between its common code and the FAT code or the emulator's PC folder; the clock and time zone, now in `volume.h`. (What a file gives: settled, above.)
-4. How the files of `/dev/sd2` get to `/sd2`, without fs knowing the number; which number is given after one is removed. The list of known types.
+4. How fs gets the `Place` of the card, which another module registered; which number is given after one is removed. The list of known types.
 5. (Settled, above: what isn't a device registers in the same way.)
 6. A device that goes away while it is open, or during a callback.
 7. Threads: what is left. Claude's proposal, not agreed yet: any number of `list` and `get` at the same time; the resolver holds none of its internal locks during a callback; `resolver_ready` only counts and wakes, so a module may call it with its own lock held; if that count changed since before a `read`, the resolver reads again instead of sleeping.
@@ -143,6 +147,8 @@ What it does: `doc/internals/resolver.md`.
 - **2026-12-28, `list` gives the details too (7.4, 7.5).** (Andre.) Why: on a FAT card the name, size and date of a file are together, so one pass gives everything; asking for each file would search the folder again each time, and `ls -l` or a file manager would be very slow in a big folder. The cost: a parameter that settings don't use, and about 1 MB while a folder of 10,000 files is listed (estimated). Replaces, in DECISIONS "A module registers a table of its keys, with callbacks", the listing of files one name at a time. Rejected: only names.
 
 - **2026-12-28, Programs subscribe to changes (7.4, 7.5a).** (Andre asked for a subscription; the stream is Claude's proposal, which he agreed to.) `db_subscribe` gives a stream, which holds one message at most: "something changed". Why: a program waits only for streams, so `res_wait` needs no kind of wait for changes, no key and no number of the last change seen; a change before the program looks isn't lost, since the message stays there; and several quick changes wake it once. The cost: a call that a module can forget. Replaces `WAIT_CHANGE` and "The program keeps the last change it saw" (`view.md`). Rejected: programs polling (Claude's pick just before); a function of the program that the kernel calls, as Unix's signals (it would run while the program is in the middle of something else).
+
+- **2026-12-28, `resolver_mount` puts the files of a device beside `/dev` (7.4).** (Andre: `/sd` is the mountpoint of `/dev/sd`; the call is Claude's proposal, which he agreed to.) The path is the device's, without `/dev`. Why: the files of a card always have its number, and a new kind of storage needs no change in the resolver. The cost: a function only for what has files. Rejected: a module asking for a number (Claude's proposal; a module doesn't know its own path).
 
 ## Open design questions
 
