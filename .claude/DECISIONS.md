@@ -506,3 +506,4 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
   - Secrets that can't be decrypted (a card from another computer, an erased NVRAM): `/settings/secrets` is empty and the log says why; the first save renames the old file to `secrets.old`.
   - Known networks are added and forgotten in `/net/wifi/known`; `net` saves them, with their passwords, in `/settings/secrets`.
   - Comments in the user's file are kept; those of the file in `/rom/settings` are shown too, to explain each setting.
+- **2026-12-28, A module saves a setting after 2 seconds without changes (7.10).** (Andre.) The change takes effect at once; only the save waits. A rule for every kernel module that saves its settings. Why: holding the volume key changes the value many times, and each save writes the whole file of `/settings/system`. The cost: a power cut within the 2 seconds loses the change. Rejected: saving at every change.
