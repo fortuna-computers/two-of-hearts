@@ -5,9 +5,6 @@
 
 #include "resolver/db-node.h"
 
-/* The largest text, in both directions. */
-#define DB_TEXT_MAX (1024 * 1024)
-
 /* Always leaves keep_free bytes of memory free. bad_line: from 1, for ERROR_BAD_TEXT; otherwise 0. */
 Error json_read(const char *text, size_t size, size_t keep_free, Node **root, int *bad_line);
 

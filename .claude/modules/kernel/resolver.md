@@ -17,14 +17,16 @@ The choices without a reference are in Decisions, "The small choices".
 | `kernel/resolver/db-node.h`, `db-node.c` | `Node`: one value with what is inside it; its limit of memory |
 | `kernel/resolver/db-memory.h`, `db-memory.c` | `MemoryDatabase`: reading, and changes all at once |
 | `kernel/resolver/json.h`, `json.c` | JSON text |
+| `kernel/resolver/toml.h`, `toml-read.c`, `toml-write.c` | TOML text, with the comments |
+| `kernel/resolver/text-value.h`, `text-value.c` | What JSON and TOML have in common: digits, escapes, `TextWriter` |
 | `kernel/clock.h`, `clock.c` | The date and time, and the time zone |
 | `kernel/module.h`, `module.c`, `platform/nano/linker.lf`, `scripts/check-modules.sh` | `MODULE`: the list, how the Nano's linker keeps it, and the check that it is whole |
 | `kernel/utilities/queue.h`, `queue.c` | `Queue` |
 | `test/kernel/resolver.c` | A module of the test's own and links in `ramdisk`; several threads |
 | `test/kernel/resource-files.h` | The files of a module, through its resources, for the shared tests of `test/kernel/file-tests.h` |
 | `test/kernel/resolver-cards.c`, `queue.c` | The paths of the cards; `Queue` |
-| `test/kernel/db-memory.c`, `json.c` | Databases in memory; JSON |
-| `test/pc/database-text.py`, `database-text.c` | Random JSON documents, compared with Python's `json` |
+| `test/kernel/db-memory.c`, `json.c`, `toml.c` | Databases in memory; JSON; TOML |
+| `test/pc/database-text.py`, `database-text.c` | Random JSON and TOML documents, compared with Python's `json` and `tomllib` |
 | `test/pc/misuse.c`, `crashes.sh` | Each mistake that is a kernel crash |
 
 What it does: `doc/internals/resolver.md`, `database.md`.

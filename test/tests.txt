@@ -24,6 +24,7 @@ values              test/kernel/values.c
 utilities-queue     test/kernel/queue.c
 db-memory           test/kernel/db-memory.c
 json                test/kernel/json.c
+toml                test/kernel/toml.c
 pc-link-packet      test/kernel/pc-link-packet.c
 pc-link-connection  test/kernel/pc-link-connection.c
 kshell-line         test/kshell/line.c

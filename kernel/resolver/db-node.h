@@ -9,6 +9,9 @@
 /* How deep values can be; the root is at level 0. */
 #define DB_LEVELS 32
 
+/* The largest text of a database, read or written. */
+#define DB_TEXT_MAX (1024 * 1024)
+
 typedef struct Node Node;
 typedef struct NodeTable NodeTable;
 

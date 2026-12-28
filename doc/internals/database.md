@@ -1,16 +1,18 @@
 # Databases
 
 Values with names, as in a TOML or JSON file, kept in memory (`kernel/resolver/`). Built so far: the values and
-their changes, and JSON text to and from them. This part knows nothing of paths, files or programs.
+their changes, and JSON and TOML text to and from them. This part knows nothing of paths, files or programs.
 
 - [Values](#values)
 - [Keys](#keys)
 - [Changes](#changes)
 - [JSON](#json)
+- [TOML](#toml)
 - [Limits](#limits)
 - [db-memory.h](#db-memoryh)
 - [db-node.h](#db-nodeh)
 - [json.h](#jsonh)
+- [toml.h](#tomlh)
 - [db-key.h](#db-keyh)
 
 ## Values
@@ -76,6 +78,54 @@ ones, below 2.2e-308, may be written with other digits on the Nano than on the P
 comments, so they are left out.
 
 The Nano reads 85 KB in 83 ms, and writes them in 31 ms.
+
+## TOML
+
+All of [TOML 1.0](https://toml.io/en/v1.0.0) is read. Also:
+- An empty text is an empty object. A byte order mark at the start is skipped.
+- A date or time is checked, and becomes the text that is in the file: `born = 1979-05-27` gives
+  `"1979-05-27"`. The next save writes it with quotes.
+- Of a text of several lines, each line end becomes a single line feed.
+
+What isn't valid is `ERROR_BAD_TEXT`, with its line. So are, as in JSON, a whole number that doesn't fit in 64
+bits, a decimal too large for a `double`, a text with a zero, and more than 32 levels.
+
+### Comments
+
+A comment belongs to a key. It is kept without its `#` and without one space after it.
+
+| Where it is | Of what |
+|---|---|
+| The lines above a key, `[part]` or `[[item]]`, also with blank lines between | That key, part or item, as one comment of several lines |
+| At the end of the line of a key or header | The same, after those above it |
+| Inside a list, or after its `]` | The list's key. In a list inside a list, the key of the outer one |
+| After the last key of a part, before the next header | What that header defines |
+| At the end of the file | The root, whose key is `""` |
+
+The comment of `[a.b]` is of `a/b`, also if nothing else defines `a`.
+
+### What a save changes
+
+The values, their order and the comments stay. The layout is made again:
+- In each object the simple values come first, and then the parts, each group in its own order.
+- An object is a part, `[a.b]`, also if it was written as `a.b.c = 1` or `a.b = {c = 1}`. The header is left out
+  if the object has only other parts in it and no comment.
+- A list with only objects in it, and at least one, is `[[a.b]]` for each. Any other list is in one line, and so
+  are the objects in it: `[1, { x = 2 }]`.
+- Comments go above their key or header, as `# line`, and that of the root at the end. What is inside a list in
+  one line has no line for its comment, so that joins the comment of the key. The list of `[[a]]` has none
+  either: its comment goes to its first item.
+- There is one blank line before each header, and none elsewhere.
+- A text is in `"`, or in `"""` if it has a line end and at least 60 characters, and isn't inside a list. A name
+  is without quotes if it has only `A-Za-z0-9_-`.
+- Decimals are as in JSON, and also `inf`, `-inf` and `nan`.
+
+What was saved once stays the same, byte by byte, at the next save.
+
+A null can't be written, nor a root that isn't an object: `ERROR_NOT_SUPPORTED`.
+
+The Nano reads 989 KB, with 20,000 keys, in 0.88 s, and writes them in 0.4 s. In memory they take
+2.7 MB.
 
 ## Limits
 
@@ -168,6 +218,29 @@ Error json_write(const Node *root, char **text, size_t *size);
 
 The text, which the caller frees, without a final zero. A decimal that is infinite or not a number is
 `ERROR_NOT_SUPPORTED`. After an error `*text` is NULL.
+
+## toml.h
+
+### toml_read
+
+```c fragment
+Error toml_read(const char *text, size_t size, size_t keep_free, Node **root,
+                int *bad_line);
+```
+
+The [values of a text](#toml), with their comments, as [`json_read`](#json_read).
+
+### toml_write
+
+```c fragment
+Error toml_write(const Node *root, char **text, size_t *size);
+```
+
+The text with the comments, as [`json_write`](#json_write). A null, or a root that isn't an object, is
+`ERROR_NOT_SUPPORTED`. An empty object is a text of size 0, which is freed too.
+
+What the two formats have in common, such as reading digits and writing a text that grows, is in
+`kernel/resolver/text-value.h`, only for them.
 
 ## db-key.h
 
