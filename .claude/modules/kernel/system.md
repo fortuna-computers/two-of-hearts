@@ -1,0 +1,27 @@
+# system
+
+The small devices, in one module: `/dev/clock`, `/dev/power`, `/dev/random`, `/dev/null`, `/dev/log`. And the log itself (`kernel/log.c`), which `/dev/log` shows. Tasks 7.9a (the log's thread), 7.9b (the first four devices), 7.9c (`/dev/log`, reading), 7.9d (programs use all five).
+
+## Code map
+
+| File | What it has |
+|---|---|
+| `kernel/log.h`, `log.c` | The log: lines in memory and on the console |
+| `kernel/clock.h`, `clock.c` | The date and time, and the time zone, for whoever keeps files |
+
+## Decisions
+
+- **2026-12-28, Logging only writes to memory; a thread sends the lines to the cable (7.9a).** (Andre: logs should have the least possible impact on performance; the thread is Claude's proposal.) Why: on the Nano `log_info` wrote to the cable by itself, with the log's lock. The port holds 128 bytes, so a thread that logs more kept the processor busy for about 3.3 µs per byte (calculated from 3 Mbit/s, not measured), and the others that log waited for it. The cost: in a freeze without a crash the last lines may never leave; if lines come faster than the cable takes them, the oldest are skipped there, with a note. A crash, a stop and a restart send what is waiting first. Rejected: each line on the cable before `log_info` returns.
+- **2026-12-28, The kernel puts the program's name on what it writes to `/dev/log` (7.9d).** (Andre.) From the thread that writes, since a module's `write` runs in it. Why: every line has the right name, also from `echo hi > /dev/log`, for one lookup without a search. The cost: `system` asks `process` whose thread it is. Rejected: the program writes its own name, and one that forgets leaves lines without an owner.
+- **2026-12-28, `/dev/clock` gives the time as text and as a number (7.9b).** (Andre.) `time`, as the dates of files, and `time_us`, microseconds since 1970, both in UTC; either can be set. Why: the text is readable and set by hand, the number is ready for calculations and POSIX. The cost: two keys for one thing, so a flush that sets both is refused.
+- **2026-12-28, The time zone is only in `/settings/system` (7.10).** (Andre.) Why: one place, kept through a restart like every other setting. The cost: UTC until 7.10, which then calls `clock_set_zone`. Rejected: a key of `/dev/clock`, which would need a memory of its own.
+- **2026-12-28, The small choices (7.9).** (Claude's picks, Andre agreed.)
+  - The log's thread sleeps while the port is busy, through a new platform call, `console_send`.
+  - `trusted`, a key of `/dev/clock` that only tells: false after a power cut, until the time is set.
+  - The clock chip is read only when it appears, and the kernel counts from there. Why: dating a file must be fast, and takes no lock of a driver. Without a chip the time starts at 2026-01-01.
+  - Files changed while the time isn't trusted get what the clock says, the year 2000 after a power cut.
+  - `/dev/power` accepts only `restart`, with or without a newline. The write returns, then the computer restarts, by another thread. Why: the restart waits for the programs to end, and the one that asked is one of them. Of two restarts at once, only the first counts.
+  - `/dev/random` gives any amount, from the platform's `random_bytes`, and can't be written.
+  - `/dev/log` gives the lines still in memory, then the new ones, always whole. The position counts bytes, not lines as in the first design. Why: the memory is found by byte, so nothing is searched.
+  - The log's thread wakes the readers of `/dev/log`, not whoever logs. Why: they don't slow logging down.
+  - Each line of a text written to `/dev/log` is a line of the log, also without a newline at the end; empty ones are ignored.

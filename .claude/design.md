@@ -559,7 +559,7 @@ How it reaches things (DECISIONS "How kshell reaches things"):
 
 ### Log
 
-`/dev/log`, in memory (such as the last 64 KB), saved to the SD card on a crash without the kernel's normal code (DECISIONS). Claude's proposal for the saving: at start the kernel makes sure `/sd/crash.log` exists, with its full size in one piece, and remembers where it is on the card; on a crash, a small separate routine writes straight there. It touches no FAT tables, so it can't damage the other files. Without a card, the reason is only on the screen and the cable. To test: that the card can be started again from a crashed kernel.
+`/dev/log`, in memory (such as the last 64 KB; `modules/kernel/system.md`), saved to the SD card on a crash without the kernel's normal code (DECISIONS). Claude's proposal for the saving: at start the kernel makes sure `/sd/crash.log` exists, with its full size in one piece, and remembers where it is on the card; on a crash, a small separate routine writes straight there. It touches no FAT tables, so it can't damage the other files. Without a card, the reason is only on the screen and the cable. To test: that the card can be started again from a crashed kernel.
 
 ### The kernel modules
 
