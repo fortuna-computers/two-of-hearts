@@ -58,10 +58,16 @@ typedef struct {
 Error names_add(Names *names, const char *name, const Details *details);
 ```
 
+- **A value that changes by itself**, such as the volume with its key on the keyboard: the module calls `resolver_changed`, and the resolver tells those who subscribed (`db_subscribe`, in `view.md`; Decisions, "Programs subscribe to changes"). It isn't needed after an `update`:
+
+```c
+void resolver_changed(Resource *resource, const char *key);
+```
+
 To settle, in this order:
 
 1. (Settled, above.) Left: the name of that struct. `Resource` is already, in `res_wait` and `res_lock` (`view.md`), what a program has open.
-2. The callbacks, with their signatures: what `read` answers when there is nothing now, whether `write` gets the position too, where a new reader starts and how it hears that it lost something, mapping a block, writing at the end of a file in one step (`OPEN_END`), links, and the notice that something changed. (Databases, and who waits in a stream: settled, above.)
+2. The callbacks, with their signatures: what `read` answers when there is nothing now, whether `write` gets the position too, where a new reader starts and how it hears that it lost something, mapping a block, writing at the end of a file in one step (`OPEN_END`), links. (Databases, and who waits in a stream: settled, above.)
 3. Files: the code that fs, `ramdisk` and `rom` would otherwise write three times, such as reading the changes of `update`; what fs uses inside, between its common code and the FAT code or the emulator's PC folder; the clock and time zone, now in `volume.h`. (What a file gives: settled, above.)
 4. The types that register, their paths, and the numbers of a second device, which should stay the same after a restart.
 5. What isn't a device: `/proc`, `/share`, `/settings`, `/net`.
@@ -125,6 +131,8 @@ What it does: `doc/internals/resolver.md`.
 - **2026-12-28, No volumes: each card is an instance of fs (7.1-7.4).** (Andre.) `Volume`, the interface of all file systems, goes away, and a card registers with the resolver like any device. Why: a volume was the same idea as the resolver, a list of functions that each module fills in, so there were two languages for one job. The cost: fs, `ramdisk`, `rom`, the emulator's PC folder and their tests, all built, change. Replaces "The interface of all file systems is `Volume`" (`fs.md`). Rejected: a module `files` between the resolver and the three (Claude's first pick); one shared list of callbacks above the volumes (his second).
 
 - **2026-12-28, `list` gives the details too (7.4, 7.5).** (Andre.) Why: on a FAT card the name, size and date of a file are together, so one pass gives everything; asking for each file would search the folder again each time, and `ls -l` or a file manager would be very slow in a big folder. The cost: a parameter that settings don't use, and about 1 MB while a folder of 10,000 files is listed (estimated). Replaces, in DECISIONS "A module registers a table of its keys, with callbacks", the listing of files one name at a time. Rejected: only names.
+
+- **2026-12-28, Programs subscribe to changes (7.4, 7.5a).** (Andre asked for a subscription; the stream is Claude's proposal, which he agreed to.) `db_subscribe` gives a stream, which holds one message at most: "something changed". Why: a program waits only for streams, so `res_wait` needs no kind of wait for changes, no key and no number of the last change seen; a change before the program looks isn't lost, since the message stays there; and several quick changes wake it once. The cost: a call that a module can forget. Replaces `WAIT_CHANGE` and "The program keeps the last change it saw" (`view.md`). Rejected: programs polling (Claude's pick just before); a function of the program that the kernel calls, as Unix's signals (it would run while the program is in the middle of something else).
 
 ## Open design questions
 
