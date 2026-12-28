@@ -164,3 +164,7 @@ What all drivers share, and the interface of each device type. What it does: `do
   - 32 connections, as in the emulator, and 4 name searches at once, lwIP's default. No names of addresses (`find_name`): lwIP can't do it.
   - The tests use the network of `bringup/wifi/network.txt`, which goes only into the test build; without the file they are skipped.
   - The speed is only reported. Why: `make wifi` itself is now below its limit, for an unknown reason (OPEN_QUESTIONS).
+- **2026-12-27, How the Nano's disk driver is built (5.6).** (Claude's.)
+  - The SDMMC controller, shared with the C6, is never deleted: the linker replaces `sd_host_del_controller`. Why: closing the card's slot for a new card could delete it while `c6` adds its own. Rejected: a lock in both drivers, which `c6` can't hold around the library's stop, since that may never end.
+  - A card that stops answering is switched off and on before it is told apart from a removed one, so a stuck card comes back with a restart of the driver.
+  - The crash calls use the controller's DMA, polled. Why: on this chip, reading the FIFO with the CPU takes nothing out of it.
