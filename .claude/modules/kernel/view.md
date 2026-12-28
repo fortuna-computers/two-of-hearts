@@ -187,7 +187,7 @@ Error res_flush(Resource *resource, int *bad_line);    /* bad_line can be NULL *
 ```
 
   - Text that isn't valid, saved over an open database, gives `ERROR_BAD_TEXT` and its line. Closing refuses it too, without the line.
-- **How a module gets the changes** (Andre, 2026-12-27; Decisions, "One `change` callback for each table"):
+- **How a module gets the changes** (Andre, 2026-12-27; Decisions, "One `change` callback for each table"). Replaced on 2026-12-28 by the callback `update` of each resource: `resolver.md` "The new design".
 
 ```c
 Error (*change)(int item, const DbChange *changes);    /* takes all or refuses all; ends with { 0 } */
@@ -232,7 +232,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
 - **2026-12-27, The program keeps the last change it saw (7.5a).** (Andre.) In `Wait`, as a number the kernel updates. Why: a change between reading and waiting isn't missed, and one thread's wait doesn't hide it from another. The cost: a counter in the kernel, and a wake now and then for a change elsewhere in the database. Rejected: the open database remembers it (two threads that share it take changes from each other).
 - **2026-12-27, Only `res_flush` gives the bad line of a save (7.5a).** (Andre.) Why: a program that wants to fix the text and try again saves before closing anyway, since closing always closes; the close calls stay simple. The cost: every other `res_flush` passes a `NULL`. Rejected: `bad_line` in `stream_close` and `block_close` too.
 - **2026-12-27, Changes are seen by others after the flush (7.5a).** (Andre.) In every database: files, modules, folders, `/share`. Why: one rule; nobody sees or saves another's half-made change, and those of a program that crashes simply disappear. The cost: a list of changes for each open database until its flush, and programs that share data through a database must flush. Rejected: files showing each change at once, as decided on 2026-12-22, and modules only at the flush (two rules).
-- **2026-12-27, One `change` callback for each table (7.5a).** (Andre.) It gets all the changes of a flush. Why: one flush, one call, one answer. The cost: the module looks for its keys in a list. Rejected: a `set` callback in each row, which could accept one key and refuse the next.
+- **2026-12-27, One `change` callback for each table (7.5a).** (Andre. Since 2026-12-28 it is `update`, one for each resource: `resolver.md`.) It gets all the changes of a flush. Why: one flush, one call, one answer. The cost: the module looks for its keys in a list. Rejected: a `set` callback in each row, which could accept one key and refuse the next.
 - **2026-12-27, A move happens at the flush of the database it leaves (7.5a).** (Andre.) Why: one rule for every change, and one flush does both sides, so the value is never left out of both; after a power cut between two files it may be in both. The cost: the program must remember which of the two to flush. Rejected: `db_move` acting at once (the only change that couldn't wait, and unclear for a key with changes not flushed).
 - **2026-12-27, The small choices of the database calls (7.5a).** (Claude's picks, Andre agreed.)
   - `DbValue`, `DbType` and `DB_INT`..., since `Value` is taken by `kernel/value.h`.

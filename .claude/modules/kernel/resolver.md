@@ -11,10 +11,18 @@ Settled:
 - **Which thing a call is about**: the module's `open` callback gets the path inside the module (`settings` for `/dev/audio/settings`) and gives back a pointer to the resource that is there (Decisions, "`open` gives a pointer").
 - **Each resource has its own callbacks**: `/dev/audio` and `/dev/audio/settings` are two resources of `audio`, each a struct with its type and its functions, so a function never asks which one it is about. What a program opened (`db`) points to the resource; two programs that open the same one have a `db` each, with their own changes not flushed, and both point to the same resource (Decisions, "Each resource has its own callbacks").
 
+- **A database of a module has three callbacks** (Decisions, "A database has `list`, `get` and `update`"). The resolver makes every call of programs, and the TOML text, from them. Without `update` it is read-only; a folder can have only `list`:
+
+```c
+Error (*list)(Resource *resource, const char *inside, Names *names);   /* names_add for each key; "": the whole database */
+Error (*get)(Resource *resource, const char *key, DbValue *value);
+Error (*update)(Resource *resource, const DbChange *changes);          /* at a flush: takes all or refuses all; ends with { 0 } */
+```
+
 To settle, in this order:
 
 1. (Settled, above.) Left: the name of that struct. `Resource` is already, in `res_wait` and `res_lock` (`view.md`), what a program has open.
-2. The callbacks, with their signatures: databases, streams, blocks, links, and the notice that something changed.
+2. The callbacks, with their signatures: streams, blocks, links, and the notice that something changed. (Databases: settled, above.)
 3. Files: whether a `Volume` stays apart, with common code that turns it into the callbacks.
 4. The types that register, their paths, and the numbers of a second device, which should stay the same after a restart.
 5. What isn't a device: `/proc`, `/share`, `/settings`, `/net`.
@@ -62,6 +70,8 @@ What it does: `doc/internals/resolver.md`.
 - **2026-12-28, `open` gives a pointer (7.4, 7.5).** (Andre.) The other callbacks get it back. Why: the path is understood once, in one function, and a file isn't searched on the card again at each read. What it points to must stay valid until the module's `close`, also if the thing itself is gone, such as a program that ended: the callbacks then answer with an error. Replaces "A callback is told which item by a number, never a pointer" (DECISIONS "A module registers a table of its keys, with callbacks"), from when modules weren't told of opens and closes. Rejected: a number chosen by the module (Claude's pick); the path in every call.
 
 - **2026-12-28, Each resource has its own callbacks (7.4, 7.5).** (Andre: a path is a resource, and what is open already points to it.) Why: no number or name to say which one, and each function knows only its own resource. The cost: a struct for each resource. Rejected: one set of callbacks for the whole module, which looks at each call for the resource it is about (Claude's first proposal).
+
+- **2026-12-28, A database has `list`, `get` and `update` (7.4, 7.5).** (Andre; he chose the name `update`, which replaces `change`.) Why: a module writes three functions, and the resolver makes the rest from them. The cost: values read one after the other can be from slightly different moments, and without a table of rows only the module knows which keys are read-only and of what type, so that error comes from the flush, not from the call that sets the value. Rejected: one function that gives all the values at once (reading one key would work out all of them).
 
 ## Open design questions
 
