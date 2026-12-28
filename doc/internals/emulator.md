@@ -296,6 +296,9 @@ when nothing plays. It is replaced at each start, also after a restart of the em
 `kill -9` it is still a good file, up to a second short. If the disk is full, or at 2 GB, an
 error in the log says so and the file ends there.
 
+`do sound tone` plays 1 kHz for half a second, also into the file, or says `something is playing`.
+The module isn't told, and its calls wait until the tone ends.
+
 The driver `sound` has these [values](parts.md#values):
 
 - `volume`, from 0 to 100, which can be changed. That lasts until the driver restarts, and

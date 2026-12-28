@@ -18,7 +18,7 @@ LDFLAGS := -pthread -rdynamic $(SANITIZE)
 # Only the PC's own code may use Linux.
 $(BUILD)/platform/pc/%.o $(BUILD)/test/pc/%.o: CFLAGS += -D_GNU_SOURCE
 
-$(BUILD)/platform/pc/code.o: CFLAGS += -Iplatform/shared
+$(BUILD)/platform/pc/code.o $(BUILD)/platform/pc/sound.o $(BUILD)/test/pc/sound.o: CFLAGS += -Iplatform/shared
 
 # Others' code, which isn't written for our warnings.
 $(BUILD)/third_party/%.o: CFLAGS += -w
@@ -59,7 +59,7 @@ object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
 KERNEL   := $(call object,$(filter-out $(NOT_BUILT),\
               $(wildcard kernel/*.c kernel/fs/*.c kernel/pc-link/*.c kshell/*.c platform/pc/*.c \
-                third_party/fatfs/*.c) platform/shared/elf-check.c))
+                third_party/fatfs/*.c) platform/shared/elf-check.c platform/shared/tone.c))
 PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/card-folder.c test/pc/partition.c test/pc/fat.c \
               test/pc/fat-write.c test/pc/fs-saving.c test/pc/fs.c test/pc/rtc.c test/pc/nvram.c \
               test/pc/sound.c test/pc/network.c test/pc/network-names.c \

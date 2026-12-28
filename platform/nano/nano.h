@@ -11,6 +11,7 @@
 #include "devices/i2c.h"
 #include "devices/nvram.h"
 #include "devices/rtc.h"
+#include "devices/sound.h"
 
 #include "elf-check.h"
 #include "freertos/FreeRTOS.h"
@@ -116,11 +117,13 @@ void rom_partition_find(void);
 extern I2cDriver i2c_bus_driver;
 extern RtcDriver rtc_driver;
 extern NvramDriver nvram_driver;
+extern SoundDriver sound_driver;
 
 /* Once, before drivers_start. */
 void i2c_bus_init(void);
 void rtc_driver_init(void); /* IDF has an rtc_init */
 void nvram_init(void);
+void sound_driver_init(void);
 
 /* i2c_exchange, for the drivers of the chips on the bus. From threads only; many at once take
  * turns. ERROR_GONE while i2c_bus is stopped. */
@@ -137,6 +140,9 @@ Thread *threads_find(bool (*wanted)(const Thread *));
 
 /* The running thread, or "?" before FreeRTOS starts. Works in a crash. */
 const char *running_thread_name(void);
+
+/* Switches the speaker off. For threads_freeze only. */
+void sound_silence_crashed(void);
 
 /* True from the start of threads_freeze: no lock may be taken any more. */
 bool threads_frozen(void);

@@ -8,6 +8,7 @@
 
 #include "pc.h"
 #include "test.h"
+#include "tone.h"
 
 #define SAMPLES 240 /* in a piece */
 #define HELD 6
@@ -348,6 +349,46 @@ static void test_values(void)
     CHECK(read_value("volume") == 100 && read_value("gaps") == 0);
 }
 
+static Error run_tone(char *answer, size_t size)
+{
+    Part *part = &sound_driver.common.part;
+    const Action *tone = part_action_find(part, "tone");
+
+    CHECK(tone != NULL);
+    return part_action_run(part, tone, NULL, 0, answer, size);
+}
+
+static void test_tone(void)
+{
+    int16_t turn[48];
+    char answer[64];
+    size_t before = count_samples();
+    int finished_before = atomic_load(&finished), gaps_before = atomic_load(&gaps);
+
+    CHECK(sound_set_volume(current, 50) == OK);
+    uint64_t start_us = time_now_us();
+    CHECK(run_tone(answer, sizeof answer) == OK);
+    CHECK(time_now_us() - start_us >= 495000);
+    CHECK(sound_set_volume(current, 100) == OK);
+    CHECK(atomic_load(&finished) == finished_before && atomic_load(&gaps) == gaps_before);
+
+    Wav wav = read_wav();
+    CHECK(wav.count == before + 24000);
+    tone_fill(turn, 48);
+    CHECK(turn[12] == 8192 && turn[24] == 0 && turn[36] == -8192);
+    int wrong = 0;
+    for (size_t i = before; i < wav.count; i++)
+        wrong += wav.samples[i] != turn[(i - before) % 48] / 2;
+    CHECK(wrong == 0);
+    free(wav.samples);
+
+    begin();
+    CHECK(run_tone(answer, sizeof answer) == ERROR_BAD_REQUEST);
+    CHECK(strcmp(answer, "something is playing") == 0);
+    CHECK(sound_set_playing(current, false) == OK);
+    CHECK(count_samples() == before + 24000);
+}
+
 static void test_restart(void)
 {
     static int16_t loud[SAMPLES] = { 32767, -32768 };
@@ -388,6 +429,7 @@ void kernel_main(void)
     test_volume();
     test_header_while_playing();
     test_values();
+    test_tone();
     test_restart();
     drivers_stop();
     CHECK(!current);

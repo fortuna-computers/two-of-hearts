@@ -3,10 +3,12 @@
 #include <stdlib.h>
 
 #include "build/tests.h"
+#include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "kernel.h"
 #include "log.h"
+#include "nano.h"
 #include "pc-link/packet.h"
 #include "running.h"
 
@@ -223,6 +225,60 @@ static void crash_frozen_on_core_1(void)
     thread_sleep(FOREVER);
 }
 
+/* ---- */
+
+static void ignore_added(Device *d)
+{
+    (void)d;
+}
+
+static void ignore_removed(Device *d, bool restarting)
+{
+    (void)d;
+    (void)restarting;
+}
+
+static void ignore_finished(Device *d)
+{
+    (void)d;
+}
+
+static void ignore_gap(Device *d, unsigned samples)
+{
+    (void)d;
+    (void)samples;
+}
+
+static bool amplifier_is_on(void)
+{
+    return gpio_get_level(GPIO_NUM_53) == 1;
+}
+
+/* What a crash does first. Whether the speaker is then off can't be asked after a real one. */
+static void crash_while_playing(void)
+{
+    static SoundEvents events = { .common = { DEVICE_SOUND, ignore_added, ignore_removed },
+                                  .finished_event = ignore_finished,
+                                  .gap_event = ignore_gap };
+    static Driver *const list[] = { &i2c_bus_driver.common, &sound_driver.common, NULL };
+    static int16_t piece[240];
+
+    events_register(&events.common);
+    drivers_start(list);
+    Device *d = sound_driver.common.state.devices;
+    CHECK(d != NULL);
+    if (!d)
+        test_end();
+    CHECK(gpio_input_enable(GPIO_NUM_53) == ESP_OK); /* to read back what is driven */
+    CHECK(sound_set_volume(d, 0) == OK);
+    CHECK(!amplifier_is_on());
+    CHECK(sound_set_playing(d, true) == OK && sound_play(d, piece) == OK);
+    CHECK(amplifier_is_on());
+    threads_freeze();
+    CHECK(!amplifier_is_on());
+    kernel_crash("%d checks failed", atomic_load(&test_failures));
+}
+
 /* ---- What a program can't be blamed for ---- */
 
 static long fault_in_handler(void *context, long number, const long args[6])
@@ -279,6 +335,7 @@ static const struct {
     { "two", crash_while_another_faults },
     { "frozen", crash_frozen },
     { "frozen-core1", crash_frozen_on_core_1 },
+    { "sound", crash_while_playing },
     { "handler", crash_in_handler },
     { "handler-stack", crash_in_handler_stack },
     { "far-overflow", overflow_far },

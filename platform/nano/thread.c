@@ -180,6 +180,7 @@ void threads_freeze(void)
     for (uint32_t core = 0; core < 2; core++)
         systimer_ll_counter_can_stall_by_cpu(&SYSTIMER, SYSTIMER_COUNTER_ESPTIMER, core, false);
     esp_cpu_stall(!esp_cpu_get_core_id());
+    sound_silence_crashed();
 }
 
 static Thread *find(_Atomic(Thread *) *list, TaskHandle_t task)

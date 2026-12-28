@@ -4,7 +4,7 @@ The kernel on the board, a Waveshare ESP32-P4-Nano. It is the same `kernel/` as 
 [emulator](emulator.md), over the Nano's version of the
 [platform interface](platform.md), in `platform/nano/`. That version uses FreeRTOS and the
 rest of ESP-IDF. So far its only drivers are those of the
-[I2C bus](#the-i2c-bus), the [clock](#the-clock), the [NVRAM](#nvram), the [USB port](#usb), the
+[I2C bus](#the-i2c-bus), the [sound](#sound), the [clock](#the-clock), the [NVRAM](#nvram), the [USB port](#usb), the
 [microSD card](#the-microsd-card) and the [C6](#the-c6), the chip with the radio.
 
 ## Building and running
@@ -129,6 +129,42 @@ Each byte takes 90 us, and one that fails ends at most a fraction of a second af
 kshell> do i2c_bus scan
 0x18 0x37 0x49 0x50 0x51 0x52 0x53 0x54 0x55 0x56 0x57 0x59
 ```
+
+## Sound
+
+The driver `sound` (`platform/nano/sound.c`) plays on the board's speaker, through
+[`sound.h`](drivers.md#soundh): 48,000 samples a second of 16 bits, one channel, in pieces of 240
+(5 ms), of which it holds 6. The samples go over I2S to the codec, an ES8311, and from it to the
+speaker's amplifier. `platform/nano/es8311.c` sets the codec up over the
+[I2C bus](#the-i2c-bus), which the driver uses.
+
+| Pin | |
+|---|---|
+| GPIO 13, 12, 10 | the clocks: MCLK (12.288 MHz), BCK, WS |
+| GPIO 9 | the samples, the same on both sides |
+| GPIO 11 | what the codec sends back, for the test only: left the microphone, right a copy of what it plays |
+| GPIO 53 | the amplifier, on when high |
+
+- **The signal to the codec never stops**, with silence when nothing plays. `sound_set_playing`
+  only switches the amplifier. The clocks come from the 160 MHz, since the video needs the APLL.
+- **Buffers.** `sound_play` copies the piece into one of 7 buffers, which the DMA plays in a circle.
+  An interrupt at the end of each one tells the module that a piece ended or was missing. The DMA
+  reads the start of a buffer up to 0.4 ms early, so a piece that comes in the last 0.6 ms of a gap
+  waits inside `sound_play` for the next buffer.
+- **Volume.** 0 is silent, and 1 to 100 go evenly from -49.5 to 0 dB. `sound_set_volume` answers
+  `ERROR_NO_ANSWER` if the codec doesn't, and the volume stays as it was. A start, also after a
+  restart, sets it to 100.
+- **A kernel crash** switches the amplifier off first of all, or the last 35 ms would repeat until
+  the restart.
+- **The other four pins are driven as weakly as they can be**: with the default strength, they
+  disturbed the I2C lines on the perfboard, and two of three exchanges failed.
+
+The values are [the emulator's](emulator.md#sound): `volume`, `playing` and `gaps`.
+`do sound tone` plays 1 kHz for half a second at a quarter of the full scale, to try the speaker,
+and says `something is playing` instead if so. The module isn't told, and its calls wait until the
+tone ends.
+
+The test `sound` listens with the chip's second I2S port, on the same pins.
 
 ## The clock
 

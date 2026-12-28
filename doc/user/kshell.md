@@ -131,6 +131,7 @@ that don't look normal. Below them are the actions, as they are typed:
   devices          1 item   what it found
       name PC sound
 
+  do sound tone  plays 1 kHz for half a second
   do sound restart  also one that has failed, and those that use it
 ```
 

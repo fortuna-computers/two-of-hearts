@@ -12,6 +12,7 @@
 #include "log.h"
 #include "pc.h"
 #include "platform.h"
+#include "tone.h"
 
 #define RATE 48000
 #define PIECE_SAMPLES 240
@@ -148,15 +149,19 @@ static void put_out(const int16_t *samples)
     write_samples(samples);
 }
 
-static void begin_piece(void)
+static void put_out_piece(const int16_t *piece)
 {
-    const int16_t *piece = pieces[oldest];
     int16_t samples[PIECE_SAMPLES];
 
     for (unsigned i = 0; i < PIECE_SAMPLES; i++)
         samples[i] = (int16_t)(piece[i] * (int)volume / 100);
-    slot_has_piece = true;
     put_out(samples);
+}
+
+static void begin_piece(void)
+{
+    slot_has_piece = true;
+    put_out_piece(pieces[oldest]);
 }
 
 static void begin_gap(Device *d)
@@ -297,6 +302,41 @@ static Error set_volume(Device *d, unsigned wanted)
     return OK;
 }
 
+/* ---- The action tone ---- */
+
+/* With the lock held, so the module's calls wait. Its time isn't the time line's: no piece ends and
+ * nothing is a gap. */
+static void play_tone(void)
+{
+    int16_t piece[PIECE_SAMPLES]; /* whole turns, so it can repeat */
+    uint64_t next_us = time_now_us();
+
+    tone_fill(piece, PIECE_SAMPLES);
+    speaker_start();
+    for (unsigned i = 0; i < TONE_MS * 1000 / PIECE_US; i++) {
+        put_out_piece(piece);
+        next_us += PIECE_US;
+        for (uint64_t now_us; (now_us = time_now_us()) < next_us;)
+            thread_sleep((uint32_t)((next_us - now_us + 999) / 1000));
+    }
+    silence_all();
+}
+
+static Error run_tone(Part *part, const ValueData *arguments, char *answer, size_t size)
+{
+    (void)part;
+    (void)arguments;
+    lock(&sound_lock);
+    bool free = !playing;
+    if (free)
+        play_tone();
+    unlock(&sound_lock);
+    if (free)
+        return OK;
+    snprintf(answer, size, "something is playing");
+    return ERROR_BAD_REQUEST;
+}
+
 /* ---- Start and stop ---- */
 
 static void stop(void)
@@ -354,8 +394,14 @@ static const Value values[] = {
     { 0 },
 };
 
+static const Action actions[] = {
+    { "tone", .run = run_tone, .help = "plays 1 kHz for half a second" },
+    { 0 },
+};
+
 SoundDriver sound_driver = {
-    .common = { .part = { .name = "sound", .lock = &sound_lock, .values = values },
+    .common = { .part = { .name = "sound", .lock = &sound_lock, .values = values,
+                          .actions = actions },
                 .type = DEVICE_SOUND, .start = start, .stop = stop },
     .describe = describe,
     .set_playing = set_playing,
