@@ -1,22 +1,22 @@
 # view
 
-Streams, blocks and databases: the three ways to read and change what is there, in a file or in memory, and the TOML and JSON text of databases. Between `resolver` and the other modules (DECISIONS "One module for streams, blocks and databases"). Tasks 7.5a (databases) and 7.5b (streams and blocks). Design finished 2026-12-27 (Andre), not built.
+Streams, blocks and databases: the three ways to read and change what is there, in a file or in memory, and the TOML and JSON text of databases. Between `resolver` and the other modules (DECISIONS "One module for streams, blocks and databases"). Tasks 7.5a (databases) and 7.5b (streams and blocks). Not built. The calls were designed again on 2026-12-27.
 
 The choices without a reference are in "The small choices", below.
 
 ## Databases
 
-**Being revisited (Andre, 2026-12-27: "I'll likely want to revisit the whole thing").** His requirements, which win over what is below wherever they differ:
+**The requirements** (Andre, 2026-12-27):
 1. A database supports what JSON and TOML support. What only TOML has, such as comments, is a special property of a key, and isn't visible in JSON. Dates and `null` stay as already decided (text; only in JSON files).
 2. The calls: open and close the database, read the value of a key, set the value of a key, go through the values.
 
 - **A file open as a database and as text at once**: the text is the database as last flushed (Decisions, "Changes are seen by others after the flush"). If the text saved isn't valid, the save fails with the line, and nothing changes (DECISIONS "Invalid text saved over an open database is refused").
 - **A file being written as text can't be opened as a database**: an error, "being written"; if it is only being read, it opens (DECISIONS "A file being written as text can't be opened as a database").
-- **Values inside values**: a key is a path with slashes, `db_get(db, "players/1/name")`, in every database, folders too (`song.mp3/size`) (DECISIONS "A key is a path with slashes").
-- **Types**: one call per type to read and one to change, such as `db_get_int(db, "score", &score)`; another type there is an error, and a call tells the type of a value (DECISIONS "One call per type of value"). The list of calls is still to be made.
+- **Values inside values**: a key is a path with slashes, `players/1/name`, in every database, folders too (`song.mp3/size`) (DECISIONS "A key is a path with slashes").
+- **Types**: one call per type to read and one to change, such as `db_get_int(db, "score", &score)`; another type there is an error, and a call tells the type of a value (DECISIONS "One call per type of value").
 - **Waiting for a change**: on the whole database or on one key with all that is inside it; the program hears only that something changed, and reads again (DECISIONS "Waiting for a change in a database").
 - **TOML or JSON**: a file whose name ends in `.json` is JSON, any other is TOML, on the card and for every program that opens it as text (DECISIONS "The name of a file says if it is TOML or JSON"). A database that isn't a file, such as `/proc/12/info`, is TOML too (DECISIONS "A database that isn't a file is TOML when opened as text"). All of TOML is accepted; its dates are read as text (DECISIONS "All of TOML, with dates read as text"). `null` exists only in JSON files; storing one anywhere else is an error (DECISIONS "`null` exists only in JSON files").
-- **Comments**: a property of the key they explain, written as ordinary `#` lines in TOML and not visible in JSON (requirement 1, above). `db_get_comment` and `db_set_comment` read and change it ("The calls of programs, agreed so far").
+- **Comments**: a property of the key they explain, written as ordinary `#` lines in TOML and not visible in JSON (requirement 1, above). `db_get_comment` and `db_set_comment` read and change it ("The calls of programs").
 - **A program that crashes**: its changes that weren't flushed disappear (DECISIONS "A crash doesn't save a database").
 - **Saving**: the new text goes to a file beside the old one, then takes its place. After a power cut there is the old version or the new one, never half; opening the database puts right a cut between the two steps. A database that nobody changed isn't written.
 - **A file renamed or moved while open as a database**: the save goes to its new name, in the format of that name; the same when a folder above it is renamed (Decisions, "A save follows a renamed file"). If the file was removed, a save doesn't bring it back (DECISIONS "Removing something that is open").
@@ -51,11 +51,11 @@ The choices without a reference are in "The small choices", below.
 
 - **Files**: a `Volume`; common code here turns it into resources (DECISIONS "All modules register the same kind of struct").
 - **Events**: the module puts them in a stream kept here.
-- **Databases of the modules**, such as `/proc/12/info`: the module has the values and answers for them; `view` asks it on each read and change (DECISIONS "Whoever owns the data answers for it"). How: DECISIONS "A module registers a table of its keys, with callbacks".
+- **Databases of the modules**, such as `/proc/12/info`: the module has the values and answers for them; `view` asks it on each read, and gives it the changes of each flush (DECISIONS "Whoever owns the data answers for it"; Decisions, "A flush is a commit"). How: DECISIONS "A module registers a table of its keys, with callbacks".
 - **Changes**: the module tells `view` when its values change, and `view` wakes those waiting.
 - **Links**: any module can answer "this is a link to that path", and the resolver follows it.
 
-## The calls of programs, agreed so far
+## The calls of programs
 
 To move to the plan when it is written, and from there to `doc/`.
 
@@ -63,28 +63,28 @@ To move to the plan when it is written, and from there to `doc/`.
 
 ```c
 typedef struct {
-    ItemType type;
+    DbType type;
     bool boolean;
     int64_t integer;
     double decimal;
     char *text;            /* the program's memory, for texts */
     size_t text_size;
-} Value;
+} DbValue;
 
 Error db_keys_start(Database *db, const char *inside, Keys **keys);     /* "" for the whole database */
-Error db_keys_next(Keys *keys, char *name, size_t size, Value *value);  /* name can be NULL */
+Error db_keys_next(Keys *keys, char *name, size_t size, DbValue *value);  /* name can be NULL */
 Error db_keys_enter(Keys *keys, Keys **inside);                         /* into the list or object just given */
 void  db_keys_end(Keys *keys);
 ```
 
-  - The items of a list come in order; their names are their positions, from `0`. After the last one, `db_keys_next` gives an error of its own (its name: for the plan).
+  - The items of a list come in order; their names are their positions, from `0`. After the last one, `db_keys_next` gives `ERROR_KEYS_END`.
   - A name or text that doesn't fit is an error, and the place doesn't move. The kernel never gives back a pointer to its own memory.
   - The listing holds the database by itself: it goes on after `db_close(db)`, and the kernel ends it when the program ends. Two threads may share one `Keys`: each value goes to one of them. What is removed meanwhile is skipped in a module's folder; in a folder of files it may or may not appear.
   - In a folder each value is an object (`type`, `size`...), which `ls -l` reads with `db_keys_enter`, without searching the folder again.
 - **Creating lists and objects, and removing** (Andre, 2026-12-27; Decisions, "`db_set_empty` and `db_remove`"):
 
 ```c
-Error db_set_empty(Database *db, const char *key, ItemType type);  /* ITEM_LIST or ITEM_OBJECT */
+Error db_set_empty(Database *db, const char *key, DbType type);  /* DB_LIST or DB_OBJECT */
 Error db_remove(Database *db, const char *key);                    /* with all that is inside it */
 ```
 
@@ -104,7 +104,7 @@ Error db_set_comment(Database *db, const char *key, const char *text);   /* NULL
 Error db_open(const char *path, unsigned how, Database **db, int *bad_line);
 Error db_close(Database *db);
 
-Error db_get_type(Database *db, const char *key, ItemType *type);
+Error db_get_type(Database *db, const char *key, DbType *type);
 Error db_get_bool(Database *db, const char *key, bool *value);
 Error db_get_int(Database *db, const char *key, int64_t *value);
 Error db_get_decimal(Database *db, const char *key, double *value);
@@ -124,7 +124,7 @@ Error db_set_text(Database *db, const char *key, const char *value);
   - Closing saves what changed. It always closes; an error means that the save failed.
 - **Changing several keys at once** (Andre, 2026-12-27; Decisions, "A flush is a commit"): one at a time, then `res_flush`, which gives them all to the module that owns the database and says whether it took them, or refused. There is no `db_update`.
 - **Who sees a change** (Andre, 2026-12-27; Decisions, "Changes are seen by others after the flush"): before the flush, only who reads through the same open database; after it, everyone. If two flushes change the same key, the last wins; different keys are both kept. Two threads that share one open database share its changes, so each opens its own.
-- **Creating a folder, link, stream or block in memory** (Andre, 2026-12-27; Decisions, "Things in a folder are created as objects"): `db_set_empty(folder, "music", ITEM_OBJECT)`, then its keys, such as `music/type = "link"` and `music/to = "/sd2/music"`, then `res_flush`. The owner of the folder reads `type`, and creates it or refuses; a name that exists is `ERROR_FILE_EXISTS` there, while an ordinary database replaces the value. Files are created by opening them.
+- **Creating a folder, link, stream or block in memory** (Andre, 2026-12-27; Decisions, "Things in a folder are created as objects"): `db_set_empty(folder, "music", DB_OBJECT)`, then its keys, such as `music/type = "link"` and `music/to = "/sd2/music"`, then `res_flush`. The owner of the folder reads `type`, and creates it or refuses; a name that exists is `ERROR_FILE_EXISTS` there, while an ordinary database replaces the value. Files are created by opening them.
 - **Renaming and moving** (Andre, 2026-12-27; Decisions, "`db_move` renames and moves"):
 
 ```c
@@ -134,8 +134,7 @@ Error db_move(Database *from, const char *key, Database *to, const char *new_key
   - Renaming is moving to a new name in the same database. Without `replace`, a name that exists is an error; with it, the moved one takes its place. Either way in one step.
   - It happens at the flush of `from`, for both sides, and an error comes from there (Decisions, "A move happens at the flush of the database it leaves"). `to` needs no flush, and may be closed before. Between two files, the one that receives is saved first.
   - Between two cards the data must be copied: that, its progress and `db_copy` are for the design of the module `copy`.
-- **Claude's proposals, not agreed yet** (2026-12-27): a text with a zero character makes the file refused, with its line; an empty key is written `~2` in a path.
-- **Streams and blocks** (Andre, 2026-12-27; what each does: "Streams", "Blocks" and "The small choices of streams and blocks"):
+- **Streams and blocks** (Andre, 2026-12-27; what each does: "Streams", "Blocks" and, in Decisions, "The small choices of streams and blocks"):
 
 ```c
 Error stream_open(const char *path, unsigned how, Stream **stream);
@@ -184,9 +183,12 @@ Error (*change)(int item, const DbChange *changes);    /* takes all or refuses a
 
   - `view` checks first: a read-only key or a wrong type is refused by the call that sets it. Without `change`, `view` writes the variables of the table itself, all together, with the module's lock.
   - If the module refuses, the changes stay in the open database, to be corrected and flushed again; closing throws them away.
-- **Claude's proposal, not agreed yet** (2026-12-27): the names `Value` and `ITEM_` above become `DbValue` and `DB_`, since the kernel already has a `Value` (`kernel/value.h`).
-- **Claude's proposal, not agreed yet** (2026-12-27): a lock belongs to a thread, not to the open resource.
-- **Left for 7.5a**: the small choices, asked on 2026-12-27.
+- **Locking** (Andre, 2026-12-27), by a thread, for any resource:
+
+```c
+Error res_lock(Resource *resource, uint32_t limit_ms, bool *last_holder_died);
+Error res_unlock(Resource *resource);
+```
 
 ## Decisions
 
@@ -220,8 +222,18 @@ Those about what programs see are in DECISIONS, marked (7.5).
 - **2026-12-27, Changes are seen by others after the flush (7.5a).** (Andre.) In every database: files, modules, folders, `/share`. Why: one rule; nobody sees or saves another's half-made change, and those of a program that crashes simply disappear. The cost: a list of changes for each open database until its flush, and programs that share data through a database must flush. Rejected: files showing each change at once, as decided on 2026-12-22, and modules only at the flush (two rules).
 - **2026-12-27, One `change` callback for each table (7.5a).** (Andre.) It gets all the changes of a flush. Why: one flush, one call, one answer. The cost: the module looks for its keys in a list. Rejected: a `set` callback in each row, which could accept one key and refuse the next.
 - **2026-12-27, A move happens at the flush of the database it leaves (7.5a).** (Andre.) Why: one rule for every change, and one flush does both sides, so the value is never left out of both; after a power cut between two files it may be in both. The cost: the program must remember which of the two to flush. Rejected: `db_move` acting at once (the only change that couldn't wait, and unclear for a key with changes not flushed).
+- **2026-12-27, The small choices of the database calls (7.5a).** (Claude's picks, Andre agreed.)
+  - `DbValue`, `DbType` and `DB_INT`..., since `Value` is taken by `kernel/value.h`.
+  - `ERROR_WRONG_TYPE` for a get of another type, `ERROR_KEYS_END` after the last value of a listing, `ERROR_BAD_TEXT` for invalid TOML or JSON.
+  - An empty key is `~2` in a path, beside `~0` for `~` and `~1` for `/`. A text with a zero character makes the file refused, with its line.
+  - No call for the length of a list: a program counts the items.
+  - A listing shows the database as whoever opened it sees it, with their changes not flushed yet.
+  - Removing a folder that isn't empty is refused at the flush, with `ERROR_FILE_NOT_EMPTY`; in a file, an object goes with all that is inside it.
+  - Each `DbChange` says whether the key is set, removed or moved.
+  - A lock belongs to the thread that took it, so two threads with the same open resource also keep each other out.
+  - To read a value and then change it, or to use positions of a shared list, the lock covers the flush too.
 
 ## Open design questions
 
-- The calls of databases (7.5a), in a `/design` session: "The calls of programs, agreed so far".
+- The database calls have no time limit, but a read of `/net/names/example.com` waits for the network, and every call that can wait takes one (DECISIONS). Asked on 2026-12-27.
 - When a save swaps the files, the new one needs the marks (executable, read-only) of the old one.
