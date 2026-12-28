@@ -9,6 +9,7 @@
 #include "platform.h"
 #include "resolver.h"
 #include "resolver/folder.h"
+#include "utilities/utf8.h"
 
 #define PIECE_SIZE 4096
 #define FIRST_CAPACITY 4 /* pieces, in the first table of a file */
@@ -268,24 +269,6 @@ static void fill_details(const Entry *e, Details *details)
 
 /* ---- Paths ---- */
 
-/* The size in UTF-8 of the character that starts here, or 0 if it isn't one. The final zero stops
- * it, since it can't be in the middle of one. */
-static size_t character_size(const char *text)
-{
-    const unsigned char *c = (const unsigned char *)text;
-    size_t size = c[0] < 0x80 ? 1 : c[0] < 0xc2 ? 0 : c[0] < 0xe0 ? 2 : c[0] < 0xf0 ? 3
-                : c[0] < 0xf5 ? 4 : 0;
-
-    for (size_t i = 1; i < size; i++)
-        if ((c[i] & 0xc0) != 0x80)
-            return 0;
-    if ((c[0] == 0xe0 && c[1] < 0xa0) || (c[0] == 0xf0 && c[1] < 0x90)) /* could be shorter */
-        return 0;
-    if ((c[0] == 0xed && c[1] >= 0xa0) || (c[0] == 0xf4 && c[1] >= 0x90)) /* not in Unicode */
-        return 0;
-    return size;
-}
-
 static bool is_name(const char *name, size_t length)
 {
     size_t units = 0;
@@ -294,12 +277,12 @@ static bool is_name(const char *name, size_t length)
         (length == 2 && name[0] == '.' && name[1] == '.'))
         return false;
     for (size_t at = 0; at < length;) {
-        size_t size = character_size(name + at);
+        uint32_t character;
 
-        if (size == 0)
+        at += utf8_decode(name + at, length - at, &character);
+        if (character == UTF8_INVALID)
             return false;
-        units += size == 4 ? 2 : 1;
-        at += size;
+        units += character > 0xffff ? 2 : 1;
     }
     return units <= NAME_MAX_UNITS;
 }

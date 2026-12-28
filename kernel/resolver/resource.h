@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include "error.h"
+#include "resolver/db-value.h"
 
 typedef enum {
     RESOURCE_DATABASE,
@@ -29,35 +30,6 @@ enum {
     OPEN_EMPTY = 8,
     OPEN_END = 16,
 };
-
-typedef struct Resource Resource;
-
-typedef enum { DB_NULL, DB_BOOL, DB_INT, DB_DECIMAL, DB_TEXT, DB_LIST, DB_OBJECT } DbType;
-
-typedef struct {
-    DbType type;
-    bool boolean;
-    int64_t integer;
-    double decimal;
-    char *text; /* memory of who asks. With text_size 0 it isn't written */
-    size_t text_size;
-} DbValue;
-
-/* `get` answers with a text. ERROR_BAD_REQUEST if it and its zero don't fit; text_size is then what
- * they need. */
-Error db_value_set_text(DbValue *value, const char *text);
-
-typedef enum { DB_SET = 1, DB_REMOVE, DB_MOVE } DbAction;
-
-/* One of the changes of `update`. In keys, "~1" is a "/" inside a name, and "~0" a "~". */
-typedef struct {
-    DbAction action; /* 0 ends the list */
-    const char *key;
-    DbValue value;       /* DB_SET. DB_LIST or DB_OBJECT: an empty one */
-    Resource *to;        /* DB_MOVE: the folder it goes to, of the same device. Maybe the same */
-    const char *new_key; /* DB_MOVE */
-    bool replace;        /* DB_MOVE: may take the place of another */
-} DbChange;
 
 /* What `list` tells of each name. */
 typedef struct {

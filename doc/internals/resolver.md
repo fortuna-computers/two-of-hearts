@@ -159,7 +159,7 @@ struct Resource {
 };
 ```
 
-What is at a path (`kernel/resolver/resource.h`). The module fills in the functions that this one has, and
+What is at a path (`kernel/resolver/resource.h`; its values and changes are in `db-value.h`). The module fills in the functions that this one has, and
 leaves the others NULL. It belongs to the module, and must stay until its `close`. To keep more about each
 one, make it the first member of a larger struct.
 
@@ -201,7 +201,7 @@ if it and its zero don't fit, it is `ERROR_BAD_REQUEST`, and `text_size` says ho
 
 ```c fragment
 typedef struct {
-    DbAction action; /* DB_SET, DB_REMOVE, DB_MOVE; 0 ends the list */
+    DbAction action; /* DB_SET, DB_REMOVE, DB_MOVE, DB_COMMENT; 0 ends the list */
     const char *key;
     DbValue value;
     Resource *to;
@@ -216,7 +216,9 @@ first is made.
 - `DB_SET`: gives `key` the `value`. A list or object is an empty one.
 - `DB_MOVE`: `key` goes to the folder `to`, of the same device, as `new_key`. `replace`: it may take the place of
   what is there.
-- In a key, a `/` inside a name is written `~1`, and a `~` is `~0`.
+- `DB_COMMENT`: `value.text` becomes the comment of `key`; NULL removes it. Only [databases in memory](database.md#changes)
+  take it so far; a folder answers `ERROR_NOT_SUPPORTED`.
+- A `/` or a `~` inside a name is written in another way: see [Keys](database.md#keys).
 
 ### OpenCall
 

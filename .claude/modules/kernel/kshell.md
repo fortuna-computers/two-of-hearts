@@ -9,7 +9,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/kshell.h`, `kshell.c` | `kshell_init`, `kshell_ask` (declared in `kernel/kernel.h`); the two threads, opening and closing, reading a line, showing the output |
 | `kshell/internal.h` | What the files below share |
 | `kshell/key.h` | `KshellKey` |
-| `kshell/utf8.c` | Characters to bytes and back |
+| `kernel/utilities/utf8.h`, `utf8.c` | Characters to bytes and back |
 | `kshell/cable.c` | The terminal: bytes to keys, without the PC link's packets; its size; text and colors to codes; the answer to a script |
 | `kshell/font.c`, `font.h` | Fortuna 7x14 as constants, and the shape of a character |
 | `kshell/display.c` | The grid of characters in a framebuffer: write, move, scroll, cursor; the palette |

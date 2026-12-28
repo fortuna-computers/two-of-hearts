@@ -75,10 +75,10 @@ CRASHED  := $(BUILD)/test/pc/kshell-crash
 CHECKED  := $(BUILD)/test/pc/checks
 # Run by the scripts in test/pc, each with its own checks.
 SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
-              test/pc/crash.c test/pc/restart.c test/pc/picture.c \
+              test/pc/crash.c test/pc/restart.c test/pc/picture.c test/pc/database-text.c \
               $(if $(SDL3),test/pc/window.c))
 SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/window.sh \
-            test/pc/rom.sh test/pc/pc-link.py test/pc/pc-link-tool.sh
+            test/pc/rom.sh test/pc/pc-link.py test/pc/pc-link-tool.sh test/pc/database-text.py
 KERNEL_WITHOUT_MAIN := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL))
 TEST_OBJECTS := $(KERNEL_WITHOUT_MAIN) $(addprefix $(BUILD)/test/pc/,end.o program-file.o)
 

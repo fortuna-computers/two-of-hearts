@@ -12,15 +12,22 @@ The choices without a reference are in Decisions, "The small choices".
 | `kernel/resolver/places.c`, `places.h` | What is registered, the path each one gets, what is open and how many times, removing; its own folders; the part |
 | `kernel/resolver/paths.c` | Cleaning a path, the walk, links; the action `find` |
 | `kernel/resolver/folder.h`, `folder.c` | What modules with files share: the values of a folder, reading the changes of `update`, dates as text |
+| `kernel/resolver/db-value.h` | The values and changes of a database |
+| `kernel/resolver/db-key.h`, `db-key.c` | The names of a key |
+| `kernel/resolver/db-node.h`, `db-node.c` | `Node`: one value with what is inside it; its limit of memory |
+| `kernel/resolver/db-memory.h`, `db-memory.c` | `MemoryDatabase`: reading, and changes all at once |
+| `kernel/resolver/json.h`, `json.c` | JSON text |
 | `kernel/clock.h`, `clock.c` | The date and time, and the time zone |
 | `kernel/module.h`, `module.c`, `platform/nano/linker.lf`, `scripts/check-modules.sh` | `MODULE`: the list, how the Nano's linker keeps it, and the check that it is whole |
 | `kernel/utilities/queue.h`, `queue.c` | `Queue` |
 | `test/kernel/resolver.c` | A module of the test's own and links in `ramdisk`; several threads |
 | `test/kernel/resource-files.h` | The files of a module, through its resources, for the shared tests of `test/kernel/file-tests.h` |
 | `test/kernel/resolver-cards.c`, `queue.c` | The paths of the cards; `Queue` |
+| `test/kernel/db-memory.c`, `json.c` | Databases in memory; JSON |
+| `test/pc/database-text.py`, `database-text.c` | Random JSON documents, compared with Python's `json` |
 | `test/pc/misuse.c`, `crashes.sh` | Each mistake that is a kernel crash |
 
-What it does: `doc/internals/resolver.md`.
+What it does: `doc/internals/resolver.md`, `database.md`.
 
 ## How a module gives what it has
 

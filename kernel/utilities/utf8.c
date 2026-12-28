@@ -1,4 +1,4 @@
-#include "internal.h"
+#include "utilities/utf8.h"
 
 size_t utf8_size(unsigned char first)
 {
@@ -82,4 +82,13 @@ size_t utf8_previous(const char *text, size_t at)
     for (int i = 0; i < 3 && at > 0 && is_continuation(text[at]); i++)
         at--;
     return at;
+}
+
+bool utf8_valid(const char *text, size_t size)
+{
+    uint32_t character = 0;
+
+    for (size_t at = 0; at < size && character != UTF8_INVALID;)
+        at += utf8_decode(text + at, size - at, &character);
+    return character != UTF8_INVALID;
 }

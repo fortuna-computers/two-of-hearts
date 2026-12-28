@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "resolver/db-key.h"
+
 #define SECOND INT64_C(1000000)
 #define DAY (86400 * SECOND)
 
@@ -77,37 +79,13 @@ bool folder_date_from_text(const char *text, int64_t *date)
 
 /* ---- Keys ---- */
 
-/* Up to the end of the text or the first "/". *after is what follows it, or NULL. */
-static Error read_name(const char *key, char *name, const char **after)
-{
-    size_t length = 0;
-
-    for (; *key && *key != '/'; key++) {
-        char c = *key;
-
-        if (c == '~') {
-            c = *++key == '0' ? '~' : *key == '1' ? '/' : '\0';
-            if (!c)
-                return ERROR_FILE_BAD_NAME;
-        }
-        if (length == NAME_SIZE - 1 || c == '/') /* no file has it in its name */
-            return ERROR_FILE_BAD_NAME;
-        name[length++] = c;
-    }
-    name[length] = '\0';
-    *after = *key ? key + 1 : NULL;
-    return length > 0 ? OK : ERROR_FILE_BAD_NAME;
-}
-
 Error folder_split(const char *key, char *name, const char **field)
 {
-    Error e = read_name(key, name, field);
-
-    if (e == OK && !*field)
-        *field = "";
-    else if (e == OK && (!**field || strchr(*field, '/')))
-        e = ERROR_NOT_FOUND;
-    return e;
+    /* No file has an empty name, or one with a "/". */
+    if (db_key_next(&key, name, NAME_SIZE) != OK || !*name || strchr(name, '/'))
+        return ERROR_FILE_BAD_NAME;
+    *field = key ? key : "";
+    return key && (!*key || strchr(key, '/')) ? ERROR_NOT_FOUND : OK;
 }
 
 /* ---- Details ---- */
@@ -263,6 +241,8 @@ Error folder_next_change(const DbChange **changes, FolderChange *c)
     memset(c, 0, sizeof *c);
     if (!now->action)
         return OK;
+    if (now->action == DB_COMMENT)
+        return ERROR_NOT_SUPPORTED;
     Error e = folder_split(now->key, c->name, &field);
     if (e != OK)
         return e == ERROR_NOT_FOUND ? ERROR_BAD_REQUEST : e;

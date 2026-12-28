@@ -65,6 +65,9 @@ const char *library_error_name(Error e)
     NAME(ERROR_TEST_FAILED);
     NAME(ERROR_BLUETOOTH_NO_NUMBER);
     NAME(ERROR_FILE_TOO_MANY_LINKS);
+    NAME(ERROR_WRONG_TYPE);
+    NAME(ERROR_KEYS_END);
+    NAME(ERROR_BAD_TEXT);
     }
 #undef NAME
     return NULL;

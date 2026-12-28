@@ -58,6 +58,7 @@ at the end of the page.
 - [Emulator](emulator.md): the kernel as a Linux program: running it, crashes, tests
 - [Nano](nano.md): the kernel on the board: building, flashing, tests
 - [Drivers](drivers.md): how the kernel reaches the hardware, and how to write a driver
+- [Databases](database.md): values with keys, their changes, and JSON
 - [Parts](parts.md): every driver and module in one list, with its status, errors, values and actions
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command
@@ -104,8 +105,9 @@ What the drivers and modules are built on, and the programs.
 - [platform.h](platform.md): what the kernel asks of the hardware or PC it runs on
 - [log.h](kernel-log.md): the lines the kernel writes, and how to write one
 - [part.h](parts.md#parth): registering a driver or module, its status and its actions
-- [utilities/queue.h](utilities.md): code that drivers and modules share: a queue
+- [utilities/queue.h](utilities.md): code that drivers and modules share: a queue; `utf8.h` too
 - [value.h](parts.md#valueh): the tables of values
+- [resolver/db-memory.h](database.md#db-memoryh): a database in memory; `db-node.h`, `db-key.h` and `json.h` too
 - [resolver/folder.h](folder.md): files and folders, as any module gives them
 - [clock.h](clock.md): the date and time
 - [fs/tree.h](tree.md): only inside fs: who keeps the files of a card, and the FAT code

@@ -62,7 +62,6 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 7.5a1 Databases in memory, in `resolver`: keys, lists, changes, comments; JSON text. Plan: `.claude/plans/database-memory.md`. | | ✅ | ✅ | L | Opus |
 | 7.5a2 TOML text, with comments. Plan: `.claude/plans/database-toml.md`. | 7.5a1 | ✅ | ✅ | M | Opus |
 | 7.5a3 The `db_` calls, on databases of modules and folders. Plan: `.claude/plans/database-calls.md`. | 7.5a1 | ✅ | ✅ | M | Opus |
 | 7.5a4 Going through a database, and `db_move`. Plan: `.claude/plans/database-keys.md`. | 7.5a3 | ✅ | ✅ | M | Opus |

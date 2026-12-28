@@ -42,6 +42,9 @@ typedef enum {
     ERROR_TEST_FAILED,   /* only in the test build: one of the kernel's own tests */
     ERROR_BLUETOOTH_NO_NUMBER, /* the number was required, and the peer can't type it */
     ERROR_FILE_TOO_MANY_LINKS, /* the path goes through more than 8, maybe in a circle */
+    ERROR_WRONG_TYPE, /* the value is of another type */
+    ERROR_KEYS_END,   /* after the last value of a listing */
+    ERROR_BAD_TEXT,   /* the text isn't valid TOML or JSON */
 } Error;
 
 /* Such as "not answering". */

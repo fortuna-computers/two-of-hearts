@@ -40,6 +40,9 @@ const char *error_text(Error e)
     case ERROR_TEST_FAILED: return "the test failed";
     case ERROR_BLUETOOTH_NO_NUMBER: return "paired only without a number";
     case ERROR_FILE_TOO_MANY_LINKS: return "too many links";
+    case ERROR_WRONG_TYPE: return "of another type";
+    case ERROR_KEYS_END: return "no more values";
+    case ERROR_BAD_TEXT: return "not valid TOML or JSON";
     }
     return "unknown error";
 }
