@@ -48,13 +48,14 @@ The choices without a reference are in "The small choices", below.
 
 To move to the plan when it is written, and from there to `doc/`.
 
-- **Listing** (Andre, 2026-12-27): each listing is a thing of its own, so that two threads, or two loops, with the same open folder don't take names from each other (Andre noticed it):
-  - `Error db_list(Database *db, List **list);` starts one.
-  - `Error list_next(List *list, char *name, size_t size, Entry *entry);` gives the next key, or the name `""` after the last. `entry` may be `NULL`: only the name. A name that doesn't fit is an error, and the place doesn't move.
-  - `void list_close(List *list);` also frees the names that a module gave. The kernel does it when a program ends without.
-  - `Entry`: `type`, `size`, `changed`, `executable`, `read_only`, `id`, as `FileInfo`; 0 for what the thing doesn't have. A link's target isn't in it: `db_get_text(db, "music/to", ...)`. Why the entry comes with the name: `ls -l` of a folder with many files would otherwise search the folder once for each file.
-  - `Entry` is to be replaced: it knows about files, against DECISIONS "The database calls don't know what a key means".
-  - Rejected: `db_next(db, ...)` with the place kept in the open database.
+- **Going through the keys** of any database, folders included (Andre, 2026-12-27). Each listing is a thing of its own, so that two threads, or two loops, with the same open database don't take names from each other:
+  - `Error db_keys_start(Database *db, Keys **keys);`
+  - `Error db_keys_next(Keys *keys, char *name, size_t size, Item *wanted);` gives the next key, or the name `""` after the last. A name that doesn't fit is an error, and the place doesn't move.
+  - `void db_keys_end(Keys *keys);` also frees the names that a module gave. The kernel does it when a program ends without.
+  - `wanted`: the keys wanted from inside each value, such as `type` and `size`, ended by a row of zeros; or `NULL`, only the name. The call fills in the values and marks the missing ones. The space for a text is the program's (`.text`, `.text_size`): the kernel never gives back a pointer to its own memory. Why they come with the name: `ls -l` of a folder with many files would otherwise search the folder once for each file.
+  - The listing holds the database by itself: it goes on after `db_close(db)`. Two threads may share one `Keys`: each name goes to one of them. What is removed meanwhile is skipped in a module's folder; in a folder of files it may or may not appear.
+  - Rejected: `db_next(db, ...)` with the place kept in the open database; a struct `Entry` with the size and marks of a file ("The database calls don't know what a key means"); the names `list_next`, `list_close` ("list" is a type of value).
+- **Adding a key** (the idea is Andre's; the signature isn't approved yet): `db_add(db, "music", items)`, with the same `Item`, an error if the key exists.
 
 ## Decisions
 
