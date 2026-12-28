@@ -684,7 +684,7 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Desi
 - **Capitals** are ignored by each. On Linux the PC folder has to search for the name; if it holds both `A.txt` and `a.txt`, a list shows only one, the other is reached only by its exact name, and the log says so.
 - **The small choices**: DECISIONS "The file systems' small choices".
 
-Open, for the settings module: whether removing a key from a database in `/settings` brings back its default from `/rom` (kshell's `unset` expects it). Also, `/settings/mounts` isn't like the other settings. It isn't saved, the kernel changes it when a card comes or goes, and a change by a program must reach fs, which may refuse it (a file is open). fs can't own a path inside `/settings` (DECISIONS "A path is registered at any depth, but never inside another's"): either `settings` passes it on, or it moves out, for example to `/mounts` (Andre, 2026-12-27: it may move if necessary).
+Open, for the settings module: `/settings/mounts` isn't like the other settings. It isn't saved, the kernel changes it when a card comes or goes, and a change by a program must reach fs, which may refuse it (a file is open). fs can't own a path inside `/settings` (DECISIONS "A path is registered at any depth, but never inside another's"): either `settings` passes it on, or it moves out, for example to `/mounts` (Andre, 2026-12-27: it may move if necessary).
 
 ### Settings
 
@@ -692,13 +692,13 @@ The module `settings` (7.10), being designed since 2026-12-28.
 
 - **What there is** (DECISIONS "`/settings/system` is for the kernel, the rest for programs"): `/settings/system` has the settings of all the kernel modules; every other database in `/settings` belongs to a program, such as `/settings/editor`.
 - **Where they are kept** (DECISIONS "Settings are kept in two folders, `/rom/settings` and `/sd/settings`"): the defaults in `/rom/settings`, and in `/sd/settings` only the fields the user changed. Each database in `/settings` is made from the two files with its name.
+- **Changing**: `set` writes the user's value, `unset` removes it, and the default comes back if there is one (DECISIONS "`unset` brings back the default").
 - **No secrets**: the Wi-Fi password is a setting like any other (DECISIONS "No secret settings"). `net` reads it and gives it to the driver when joining; the ESP keeps no copy (`WIFI_STORAGE_RAM`), so `settings` has no special case for it.
 - **Not a setting**: the keys of paired Bluetooth devices, which `bluetooth` keeps in the NVRAM ("Wi-Fi control and Bluetooth control").
 
 Open:
 - Inside `/settings/system`, one part for each module (`[audio]`, key `audio/volume`): Claude's proposal, not agreed yet. The examples of kshell in this file already use it.
 - How the settings in a device's folder (`/dev/audio/settings`) relate to those in `/settings/system`: whether a change there is still there after a restart.
-- Whether removing a key brings back its default.
 - How the known networks in `/settings/system` relate to `/net/wifi/known`, where a program adds and forgets them.
 - What else is left: a file changed directly on the card, who checks a value and who hears of a change, programs that aren't in the ROM, the card missing or full, `mounts`, comments.
 
