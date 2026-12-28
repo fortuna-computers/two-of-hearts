@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include "devices/i2c.h"
+#include "devices/rtc.h"
 
 /* All that comes before the kernel's first thread. Call it once, from app_main. */
 void nano_init(void);
@@ -26,9 +27,11 @@ void rom_partition_find(void);
 /* ---- The drivers, for the list in drivers.c and for those above them ---- */
 
 extern I2cDriver i2c_bus_driver;
+extern RtcDriver rtc_driver;
 
 /* Once, before drivers_start. */
 void i2c_bus_init(void);
+void rtc_driver_init(void); /* IDF has an rtc_init */
 
 /* i2c_exchange, for the drivers of the chips on the bus. From threads only; many at once take
  * turns. ERROR_GONE while i2c_bus is stopped. */

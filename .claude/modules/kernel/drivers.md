@@ -36,6 +36,7 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `platform/shared/hid-item.h`, `.c` | The items of a report description, for those two |
 | `platform/nano/drivers.c` | The Nano's list of drivers |
 | `platform/nano/i2c_bus.c`, `test/nano/i2c.c` | The Nano's I2C bus, tested with the codec; `i2c_bus_exchange` in `nano.h` is for the drivers above it |
+| `platform/nano/rtc.c`, `test/nano/rtc.c` | The Nano's clock, the chip's own, tested through a restart by software |
 | `test/pc/hid.c` | Both, with the standard's descriptions, others by hand and random ones |
 
 ## Decisions

@@ -39,7 +39,7 @@ class Test:
             if found := re.fullmatch(r"silent for (\d+) s", self.expects[-1]):
                 self.silent = int(found[1])
                 self.expects.pop()
-        elif self.mark not in ("", "fresh", "skip"):
+        elif self.mark not in ("", "fresh", "restarted", "skip"):
             raise LinkError(f"{LIST}: {self.name}: unknown mark: {self.mark}")
 
 
@@ -209,7 +209,7 @@ class Battery:
     def __init__(self, port):
         self.port = port
         self.board = None  # when it needs a reset
-        self.fresh = False  # no test has run since the reset
+        self.fresh = False  # no test has run since the reset or restart
         self.pool = concurrent.futures.ThreadPoolExecutor(1)
 
     def drop(self):
@@ -230,10 +230,25 @@ class Battery:
             raise LinkError(f"stopped: after a reset: {error}") from error
         self.fresh = True
 
+    def restart(self):
+        """By software, which keeps what a reset erases."""
+        try:
+            self.board.run("pc-link", "restart")
+        except LinkEnded:
+            pass
+        self.drop()
+        try:
+            self.board = Nano.join(self.port, START_S)
+        except LinkError as error:
+            raise LinkError(f"stopped: after a restart: {error}") from error
+        self.fresh = True
+
     def run(self, test, end):
         """Returns what went wrong, or None, and what the board wrote."""
         if not self.board or (test.mark == "fresh" and not self.fresh):
             self.reset()
+        if test.mark == "restarted":
+            self.restart()
         while True:
             first = len(self.board.log)
             seconds = max(min(TEST_S, end - time.monotonic()), 0.1)

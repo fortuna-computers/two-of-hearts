@@ -1722,7 +1722,8 @@ lost it, as after a power cut without a battery. Some clocks only count whole se
 Error rtc_set(Device *d, int64_t utc_us);
 ```
 
-Sets the time. From then on it is trusted.
+Sets the time. From then on it is trusted. A time before 1970 is `ERROR_BAD_REQUEST` on the Nano;
+the emulator takes it.
 
 ## nvram.h
 

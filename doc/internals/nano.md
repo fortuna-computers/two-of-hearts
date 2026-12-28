@@ -3,8 +3,8 @@
 The kernel on the board, a Waveshare ESP32-P4-Nano. It is the same `kernel/` as in the
 [emulator](emulator.md), over the Nano's version of the
 [platform interface](platform.md), in `platform/nano/`. That version uses FreeRTOS and the
-rest of ESP-IDF. So far its only driver is that of the
-[I2C bus](#the-i2c-bus), and it can't run programs.
+rest of ESP-IDF. So far its only drivers are those of the
+[I2C bus](#the-i2c-bus) and the [clock](#the-clock), and it can't run programs.
 
 ## Building and running
 
@@ -26,6 +26,9 @@ make nano-kshell # kshell on the board, without a reset
 0.003 rom: 1 file, 315 bytes, version 0826e80
 0.006 drivers: i2c_bus: added I2C bus
 0.006 drivers: i2c_bus: started (2 ms)
+0.006 rtc: the time is lost, until it is set
+0.006 drivers: rtc: added P4 clock
+0.006 drivers: rtc: started (0 ms)
 0.007 kernel: started
 ```
 
@@ -120,6 +123,22 @@ kshell> do i2c_bus scan
 0x18 0x37 0x49 0x50 0x51 0x52 0x53 0x54 0x55 0x56 0x57 0x59
 ```
 
+## The clock
+
+The driver `rtc` (`platform/nano/rtc.c`) has the chip's own clock, through
+[`rtc.h`](drivers.md#rtch). It has no battery:
+
+| | The time |
+|---|---|
+| a restart by software: kshell's `restart`, that of the PC link, also after a crash | goes on |
+| a restart of the driver | goes on |
+| the RESET button, `make nano-log`, `scripts/pc-link.py --nano reset`, flashing | is lost |
+| no power | is lost |
+
+A clock that lost its time starts at 2000-01-01 00:00 UTC, `rtc_read` says that it isn't trusted,
+and the log has `the time is lost, until it is set`. It can't be set to a time before 1970
+(`ERROR_BAD_REQUEST`).
+
 ## Differences from the PC
 
 - **Threads.** All of the kernel's run on core 0; core 1 is for the video. A thread of
@@ -211,6 +230,7 @@ drivers  test/kernel/drivers.c   fresh
 ```
 
 - `fresh`: the board is reset before it.
+- `restarted`: the board is restarted by software before it, which keeps what a reset erases.
 - `skip`: not for the board.
 - `expects=TEXT | TEXT...`: it must end in a kernel crash. The first text is in the `CRASH`
   line, the others in what follows it, with the names of the functions. The board must then

@@ -44,7 +44,6 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 | 5.1c3 Programs on the Nano: stop, even when stuck, and pause. Starts with a trial of the stop. Plan: `.claude/plans/programs-nano-stop.md`. | 5.1c2 | ✅ | ✅ | M | Opus |
 | 5.1d1 Memory protection: a trial on the board, which ends with a report to Andre. Plan: `.claude/plans/protection-trial.md`. | 5.1c3 | ✅ | ✅ | M | Opus |
 | 5.1d2 Memory protection for programs on the Nano, if the trial works. Plan: `.claude/plans/protection.md`. | 5.1d1, Andre | ✅ | ✅ | M | Opus |
-| 5.4b Nano: the driver `rtc`, over the chip's own clock. Plan: `.claude/plans/rtc-nano.md`. | 3.7a2 | ✅ | ✅ | S | Opus |
 | 5.4c Nano: the driver `nvram`, over IDF's NVS. Plan: `.claude/plans/nvram-nano.md`. | 3.7a2 | ✅ | ✅ | S | Opus |
 | 5.5 Nano: screen driver, with paced copies and its crash call if the board can do it. After 5.7c, also tries a USB mouse being plugged in during the video (OPEN_QUESTIONS). First settle "Video on another board" (`modules/kernel/video.md`, open questions). | 5.4 | ✅ | | | |
 | 5.6 Nano: disk driver for the microSD, with its crash calls if the board can do them. | 2.11 | ✅ | ✅ | | |
