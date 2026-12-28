@@ -83,18 +83,28 @@ void resolver_remove(Place *place);        /* the device, and what is mounted fr
 
 - **A device that goes away while in use** (Decisions, "`resolver_remove` waits until nobody uses the device"): `resolver_remove` takes its paths out of the tree, makes new calls give `ERROR_GONE`, wakes those waiting with the same error, waits for the callbacks still running, and calls the `close` of each open resource. After it returns, no function of the module is called for that device, and its memory can be freed. Programs keep what they opened, which gives `ERROR_GONE` until they close it. Never called with a lock held that a callback takes.
 
-To settle, in this order:
+- **For whoever writes a module** (Decisions, "The small choices of the new design"):
+  - The same thing gives the same pointer: two programs that open `song.mp3` get the same `Resource`. The resolver counts them and calls `close` when the last one closes. Turns depend on it.
+  - `read` with nothing to give now, and `write` without room, return `ERROR_NOTHING_NOW`, and the resolver waits.
+  - A reader of `/dev/log` that fell behind gets `ERROR_STREAM_LOST` once, and its position moves to the oldest line that still exists.
+  - A link is a resource of type `RESOURCE_LINK`, and `target` says where it leads. `map` is for what is already in memory, such as the screen; a file is read into memory by the resolver.
+  - The resolver holds none of its own locks during a callback. `resolver_ready` and `resolver_changed` only take note and wake, so a module may call them with its lock held. What arrives between a `read` and the sleep isn't lost: the resolver counts the calls to `resolver_ready`, and reads again if the count changed.
+  - Any number of `list` and `get` can run at the same time.
 
-1. (Settled, above.) Left: the name of that struct. `Resource` is already, in `res_wait` and `res_lock` (`view.md`), what a program has open.
-2. The callbacks, with their signatures: what `read` answers when there is nothing now, whether `write` gets the position too, where a new reader starts and how it hears that it lost something, mapping a block, writing at the end of a file in one step (`OPEN_END`), links. (Databases, and who waits in a stream: settled, above.)
-3. Files: the code that fs, `ramdisk` and `rom` would otherwise write three times, such as reading the changes of `update`; what fs uses inside, between its common code and the FAT code or the emulator's PC folder; the clock and time zone, now in `volume.h`. (What a file gives: settled, above.)
-4. How fs gets the `Place` of the card, which another module registered; which number is given after one is removed. The list of known types.
-5. (Settled, above: what isn't a device registers in the same way.)
-6. (Settled, above.)
-7. Threads: what is left. Claude's proposal, not agreed yet: any number of `list` and `get` at the same time; the resolver holds none of its internal locks during a callback; `resolver_ready` only counts and wakes, so a module may call it with its own lock held; if that count changed since before a `read`, the resolver reads again instead of sleeping.
-8. What is kept by `process` and `ipc`, and what by the resolver. With `Queue`, `ipc` could keep the pipes and streams of programs itself.
-9. The borders inside the module: paths, streams, blocks, databases, TOML and JSON.
-10. The drivers, which today start in the order of a list (`platform/*/drivers.c`), against the principle that the order doesn't matter. A driver already says which one it `uses`, so the common part can work out the order; `sd` before `c6`, because of the SDMMC controller, is only in the order of the list.
+```c
+Error (*target)(Resource *resource, char *path, size_t size);
+Error (*map)(Resource *resource, void **memory);
+void (*close)(Resource *resource);
+```
+
+- **Inside the resolver**: the known types are `process`, `settings`, `net`, `share`, `tmp` and `rom`, each directly under `/` (`process` as `/proc`). A new device gets the lowest free number. `OPEN_END` asks for the size and writes there, in the same turn. The code is in `kernel/resolver/`, one file each for paths, streams, blocks, databases, TOML and JSON; the last two don't know that resources exist.
+- **Around it**: what each program has open stays in `process`; the resolver doesn't know what a program is. The order of the drivers comes from what each one `uses`, not from the order of the list; today `sd` must come before `c6`, because of the SDMMC controller, and only the list says so. `Resource` is what is at a path; what a program has open, in `res_wait` and `res_lock`, is a `Handle`.
+
+To settle:
+
+1. `DbChange`, what `update` gets, with its fields; also for a move between two folders or two modules.
+
+For the plan: what fs uses inside, between its common code and the FAT code or the emulator's PC folder, now that there is no `Volume`; the clock and time zone, now in `volume.h`; the code that fs and `ramdisk` would both write, such as reading the changes of `update` (kernel utilities); how fs gets the `Place` of the card, which `storage` registered.
 
 ## Code map
 
@@ -159,6 +169,8 @@ What it does: `doc/internals/resolver.md`.
 - **2026-12-28, Only `open` is registered (7.4).** (Andre.) Why: each resource brings its own functions, so saying which resource is at a path is all that is left for the module. The cost: a second function that isn't about a resource would change `resolver_add` for all. Rejected: a struct of callbacks with a single member.
 
 - **2026-12-28, `resolver_remove` waits until nobody uses the device (7.4).** (Andre.) Why: a module can free its memory right after, with no state of "half gone". It is short because modules never wait. The cost: a module that calls it holding a lock that its callbacks take freezes. Rejected: returning at once and telling the module later.
+
+- **2026-12-28, The small choices of the new design (7.4, 7.5).** (Claude's picks, Andre agreed.) In "The new design": from "For whoever writes a module" to "Around it".
 
 ## Open design questions
 

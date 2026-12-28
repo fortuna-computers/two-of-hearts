@@ -169,7 +169,7 @@ Error block_map(Block *block, void **memory);
 
 ```c
 typedef struct {
-    Resource *resource;    /* RES(x): a Stream */
+    Handle *handle;        /* HANDLE(x): a Stream */
     WaitFor wanted;        /* WAIT_READ or WAIT_WRITE */
     bool ready;            /* filled in */
 } Wait;
@@ -187,7 +187,7 @@ Error db_subscribe(Database *db, const char *key, Stream **changes);   /* this k
 - **Saving now**, for any resource (Andre, 2026-12-27; Decisions, "Only `res_flush` gives the bad line of a save"):
 
 ```c
-Error res_flush(Resource *resource, int *bad_line);    /* bad_line can be NULL */
+Error res_flush(Handle *handle, int *bad_line);    /* bad_line can be NULL */
 ```
 
   - Text that isn't valid, saved over an open database, gives `ERROR_BAD_TEXT` and its line. Closing refuses it too, without the line.
@@ -202,8 +202,8 @@ Error (*change)(int item, const DbChange *changes);    /* takes all or refuses a
 - **Locking** (Andre, 2026-12-27), by a thread, for any resource:
 
 ```c
-Error res_lock(Resource *resource, uint32_t limit_ms, bool *last_holder_died);
-Error res_unlock(Resource *resource);
+Error res_lock(Handle *handle, uint32_t limit_ms, bool *last_holder_died);
+Error res_unlock(Handle *handle);
 ```
 
 ## Decisions
