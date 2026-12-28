@@ -6,7 +6,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 
 | File | What it has |
 |---|---|
-| `Makefile` | The emulator, `make run` (`WINDOW=1`), `make screenshot`, `make test`, `make test-threads`, `make test-memory`, `make test-all`; the board: `make nano`, `nano-flash`, `nano-log`, `nano-kshell`, `nano-test` |
+| `Makefile` | The emulator, `make run` (`WINDOW=1`), `make screenshot`, `make test`, `make test-threads`, `make test-memory`, `make test-small`, `make test-all`; the board: `make nano`, `nano-flash`, `nano-log`, `nano-kshell`, `nano-test` |
 | `kernel/platform.h` | The interface |
 | `kernel/kernel.h` | What the platform calls: `kernel_main`, `kernel_stop`, `kernel_crash`; and `kernel_restart` |
 | `kernel/main.c`, `start.c`, `stop.c`, `crash.c` | Those functions; `start.c` starts all but the link, for both builds |
@@ -46,6 +46,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `test/nano/accessible.c` | `mem_accessible` over the whole address space of the board |
 | `test/nano/crash.c` | What must end in a kernel crash on the board, one case per run |
 | `test/test.h`, `test/run.sh` | `CHECK`, `test_end`; runs the tests, all at once, with a time limit |
+| `test/small/platform_limits.h`, `memory.c`, `memory.sh`, `budget.txt`, `works.py` | `make test-small`: the limits of a small microcontroller, the kernel's memory against its budget, and that all works with them (7.27b) |
 | `test/all.sh` | `make test-all`: builds all the suites, runs them with the board's at the same time, and gives the times |
 | `test/platform/*.c` | Tests for every platform, each with its own `kernel_main`, which the build renames |
 | `test/pc/console.c` | `console_read`, with a pipe and with a terminal |

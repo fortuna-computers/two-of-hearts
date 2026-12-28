@@ -23,7 +23,7 @@ Make this session a TEST session: running the full test battery and reporting fa
   last pushed commit (`git pull` first), and say so in the report.
 
 ## Run
-- Full battery: `make test-all`, as one foreground call with a timeout of 10 min. It builds `make test`, `make test-threads`, `make test-memory` and `make nano-test`, then runs them, the board's at the same time as the PC's. A suite that fails doesn't stop the others. (12.2a adds `make examples-test`, the code examples in `doc/`, to `test/all.sh`.)
+- Full battery: `make test-all`, as one foreground call with a timeout of 10 min. It builds `make test`, `make test-threads`, `make test-memory`, `make test-small` and `make nano-test`, then runs them, the board's at the same time as the PC's. A suite that fails doesn't stop the others. (12.2a adds `make examples-test`, the code examples in `doc/`, to `test/all.sh`.)
 - Its last lines have the times: copy them, don't time anything yourself. Test time and build time are never added up as "how long the tests took".
 - Don't change code, programs, tests or build files, even to fix a failure.
 - Keep output short: record only the failing test names and the key lines (assertion,

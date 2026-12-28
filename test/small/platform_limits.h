@@ -1,0 +1,38 @@
+/* How much memory the kernel and kshell may use in the emulator of `make test-small`: about what a
+ * small microcontroller, such as a Pico W, could give them.
+ * Only plain numbers, and no includes. Full description: doc/internals/platform.md */
+#ifndef PLATFORM_LIMITS_H
+#define PLATFORM_LIMITS_H
+
+/* ---- Buffers ---- */
+
+#define LOG_SIZE (4 * 1024)           /* the newest lines of the log; a power of two */
+#define KSHELL_OUTPUT_SIZE (4 * 1024) /* the output of one command; whole KB */
+#define KSHELL_PROBLEMS_SIZE 512      /* what "check" tells of one driver or module */
+#define KSHELL_HISTORY_LINES 4        /* the commands that kshell remembers, 256 bytes each */
+#define KSHELL_THREADS 16             /* the most that a command of kshell lists */
+#define KSHELL_PROGRAMS 16            /* the same */
+#define PC_LINK_READ_SIZE 512         /* what the PC link takes from the cable at once */
+#define EXACT_DATES 32                /* the changed files of cards whose exact date is kept */
+
+/* ---- Threads ----
+ * The most that each stack used on the Nano (2026-12-28), times 1.5, in whole KB and at least 2.
+ * Before measuring: kshell by hand and from a script, the PC link, the card unmounted, mounted
+ * and saved, and the drivers restarted. The emulator can't show that a stack is too small: Linux
+ * gives each thread 256 KB, whatever it asks for. */
+
+#define DRIVERS_STACK_SIZE (2 * 1024)      /* used 1320 bytes */
+#define FS_STACK_SIZE (4 * 1024)           /* 2608 */
+#define KSHELL_STACK_SIZE (2 * 1024)       /* 824 */
+#define KSHELL_WORK_STACK_SIZE (7 * 1024)  /* 4104; the thread that runs the commands */
+#define PC_LINK_STACK_SIZE (2 * 1024)      /* 632 */
+#define PC_LINK_WORK_STACK_SIZE (8 * 1024) /* 5048; an action may start drivers */
+#define PC_LINK_WORK_THREADS 1             /* the requests of the PC carried out at once */
+#define PROGRAM_STACK_SIZE (8 * 1024)      /* a program's main thread; not measured */
+
+/* ---- Free memory ---- */
+
+#define MEMORY_KEPT_FREE (16 * 1024) /* what the files of /tmp must leave */
+#define MEMORY_WARNING (16 * 1024)   /* under this, "check" says so */
+
+#endif

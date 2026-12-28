@@ -522,7 +522,8 @@ gdb -ex run build/pc/emulator
 make test          # all of them
 make test-threads  # under ThreadSanitizer, without the crashes and the stuck programs
 make test-memory   # with memory checks in the programs, without the kernel's crashes
-make test-all      # these three and the board's
+make test-small    # with the memory of a small microcontroller, and its budget
+make test-all      # these four and the board's
 ```
 
 There are two kinds:
@@ -595,8 +596,9 @@ build doesn't stop the others. It shows the tests that failed and ends with the 
 test          all 67 passed, 22 s (built in 3 s)
 test-threads  all 61 passed, 37 s (built in 2 s)
 test-memory   all 66 passed, 21 s (built in 2 s)
+test-small    all 2 passed, 2 s (built in 1 s)
 nano-test     all 50 passed, 75 s (built in 13 s, flashed in 22 s)
-testing 115 s, building 25 s, total 140 s
+testing 117 s, building 26 s, total 143 s
 ```
 
 - The seconds after `passed` are only of the tests.
@@ -629,3 +631,30 @@ To run one program with the checks:
 ```sh
 make run PROGRAM=hello BUILD=build/pc-memory MEMORY_CHECKS=1
 ```
+
+### The memory budget
+
+`make test-small` builds the emulator, in `build/pc-small`, with the limits of a small
+microcontroller such as a Pico W: those of `test/small/platform_limits.h`, in place of
+[the emulator's own](platform.md#platform_limitsh). It has two tests.
+
+`test/small/memory.sh` measures the memory of the idle kernel with a FAT32 card mounted, and fails if
+it is more than the number of KB in `test/small/budget.txt`:
+
+```
+memory: 150 KB of 165 (static 43, stacks and heap 107)
+```
+
+- `static` is the variables of `kernel/`, `kshell/` and `third_party/`.
+- `stacks and heap` is what is allocated from the start on, each stack with the size asked for.
+- It doesn't count the platform and its drivers, FreeRTOS, or programs. Pointers have 64 bits here, so
+  a microcontroller needs a little less.
+
+When it fails it also lists the 10 largest variables. Then use less memory: only Andre raises
+the budget.
+
+`test/small/works.py` checks that this emulator still works: a program, the card, eight requests at
+once over the [PC link](pc-link.md), [kshell](kernel-kshell.md), and restarts of the card's driver
+and of the computer. It can't show that a stack is too small, because Linux gives each thread at
+least 256 KB. The stacks' sizes come from what the Nano uses, which is in the comments of the file
+with the limits.

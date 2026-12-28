@@ -8,14 +8,15 @@ unset MAKEFLAGS MFLAGS MAKELEVEL  # of the make that called: each make here has 
 # Once here, instead of in each make for the board. Without IDF, the board's build says so.
 . "$IDF_PATH/export.sh" >/dev/null 2>&1
 
-pc_suites="test test-threads test-memory"
+pc_suites="test test-threads test-memory test-small"
 board_suite=nano-test
 logs=build/test-all
 rm -rf "$logs"
 mkdir -p "$logs"
 
 declare -A build_target=([test]=test-build [test-threads]=test-threads-build
-                         [test-memory]=test-memory-build [nano-test]=nano-tests)
+                         [test-memory]=test-memory-build [test-small]=test-small-build
+                         [nano-test]=nano-tests)
 declare -A built  # the seconds each build took; none if it failed
 failed=0
 

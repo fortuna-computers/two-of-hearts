@@ -11,12 +11,13 @@ endif
 BUILD  := build/pc
 comma  := ,
 NANO   := build/nano
+# LIMITS is a folder with another platform_limits.h, found before platform/pc's.
 CFLAGS := -std=c17 -Wall -Wextra -Werror -g -Og -fno-omit-frame-pointer -pthread \
-          -Ikernel -Ikshell -Iplatform/pc -Ithird_party/fatfs -Itest -I$(BUILD) $(SANITIZE)
+          $(LIMITS:%=-I%) -Ikernel -Ikshell -Iplatform/pc -Ithird_party/fatfs -Itest -I$(BUILD) $(SANITIZE)
 LDFLAGS := -pthread -rdynamic $(SANITIZE)
 
 # Only the PC's own code may use Linux.
-$(BUILD)/platform/pc/%.o $(BUILD)/test/pc/%.o: CFLAGS += -D_GNU_SOURCE
+$(BUILD)/platform/pc/%.o $(BUILD)/test/pc/%.o $(BUILD)/test/small/%.o: CFLAGS += -D_GNU_SOURCE
 
 $(BUILD)/platform/pc/code.o $(BUILD)/platform/pc/sound.o $(BUILD)/test/pc/sound.o: CFLAGS += -Iplatform/shared
 
@@ -79,6 +80,8 @@ SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
               $(if $(SDL3),test/pc/window.c))
 SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/window.sh \
             test/pc/rom.sh test/pc/pc-link.py test/pc/pc-link-tool.sh test/pc/database-text.py
+# Only with the small LIMITS. Run by test/small/memory.sh.
+MEASURED := $(BUILD)/test/small/memory
 KERNEL_WITHOUT_MAIN := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL))
 TEST_OBJECTS := $(KERNEL_WITHOUT_MAIN) $(addprefix $(BUILD)/test/pc/,end.o program-file.o)
 
@@ -95,6 +98,7 @@ THREAD_NAMES  = $$(test/make-table.py --names-threads | sed 's/^/test:/')
 VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
 
 .PHONY: all run screenshot test test-threads run-thread-tests test-memory run-memory-tests \
+        test-small run-small-tests small-tests test-small-build \
         test-all test-build thread-tests test-threads-build memory-tests test-memory-build \
         clean FORCE nano nano-tests nano-flash nano-log nano-kshell nano-test
 .SECONDARY:
@@ -157,7 +161,7 @@ screenshot:
 	@scripts/screenshot.sh $(if $(DIR),'$(DIR)')
 
 # Each test is a program with its own kernel_main.
-$(PC_TESTS) $(FILES) $(CRASHED) $(CHECKED) $(SCRIPTED): %: %.o $(TEST_OBJECTS)
+$(PC_TESTS) $(FILES) $(CRASHED) $(CHECKED) $(SCRIPTED) $(MEASURED): %: %.o $(TEST_OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
 
 # What only the Nano's drivers use, tested here.
@@ -230,6 +234,21 @@ memory-tests: all $(TEST_FILES) $(TEST_BUILD) $(PC_TESTS) $(FILES) $(CHECKED) $(
 
 run-memory-tests: memory-tests
 	@$(TEST_ENVIRONMENT) test/run.sh $(BUILD_NAMES) $(PC_TESTS) $(FILES) $(CHECKED) $(SCRIPTS) test/pc/calls.sh
+
+# Whether the kernel works with the memory of a small microcontroller, and stays within its budget.
+SMALL := --no-print-directory BUILD=build/pc-small LIMITS=test/small
+
+test-small:
+	@$(MAKE) $(SMALL) run-small-tests
+
+test-small-build:
+	@$(MAKE) $(SMALL) small-tests
+
+small-tests: all $(MEASURED) $(BUILD)/test/programs/hello.prog
+
+run-small-tests: small-tests
+	@$(TEST_ENVIRONMENT) KERNEL_OBJECTS='$(filter-out $(BUILD)/platform/%,$(KERNEL))' \
+	    test/run.sh test/small/memory.sh test/small/works.py
 
 # All the suites, the board's too, with the times of building and of testing apart.
 test-all:

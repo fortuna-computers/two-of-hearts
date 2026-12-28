@@ -1,7 +1,7 @@
 #!/bin/bash
 # run.sh TEST...: runs the tests, all at once, and prints one line for each, plus the output of
-# those that fail, and how long they took. A test passes if it ends with 0 and prints "RESULT: ok"
-# within the time limit.
+# those that fail, and how long they took. Of one that passes, only the lines that begin with
+# "memory: ". A test passes if it ends with 0 and prints "RESULT: ok" within the time limit.
 # A TEST is a program, or test:NAME for one of test/tests.txt. One scripts/pc-link.py runs all of
 # those, each in an emulator of its own, the program emulator-tests of the folder BUILD.
 # Each one gets an empty home folder, so that no test touches the real ~/.two-of-hearts.
@@ -47,6 +47,7 @@ for program in "${programs[@]}"; do
     status=$?
     if [ $status -eq 0 ] && grep -qax 'RESULT: ok' "$tmp/output$n"; then
         echo "ok      $program"
+        grep -a '^memory: ' "$tmp/output$n" | sed 's/^/        /'
     else
         echo "FAILED  $program (status $status)"
         sed 's/^/        /' "$tmp/output$n"

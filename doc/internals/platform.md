@@ -741,7 +741,8 @@ the other core stops, and so do this one's interrupts.
 
 How much memory the kernel and kshell may use: the sizes of their large buffers and of their
 threads' stacks, and the memory that must stay free. Each platform has its own file, with all these
-names, so a new platform writes one too. The emulator has the same values as the Nano.
+names, so a new platform writes one too. The emulator has the same values as the Nano, except in
+[`make test-small`](emulator.md#the-memory-budget), whose small ones are in `test/small/`.
 
 | Name | What it is | PC and Nano |
 |---|---|---|
@@ -764,7 +765,7 @@ names, so a new platform writes one too. The emulator has the same values as the
 | `MEMORY_WARNING` | under this much free memory, `check` says so | 1 MB |
 
 In new code of `kernel/` and `kshell/`, a stack, or a buffer of 1 KB or more kept for good, gets its
-size there. Sizes that belong to a format or a protocol, such as a packet's, and those of names and
+size there, in all three files. Sizes that belong to a format or a protocol, such as a packet's, and those of names and
 paths, stay in the common code. So does what only one platform has, in its own files.
 
 The file has only `#define`s of plain numbers and includes nothing. Who uses a limit includes it;
