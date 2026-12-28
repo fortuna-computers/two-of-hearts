@@ -555,7 +555,7 @@ The commands (DECISIONS "Kshell's list of commands and small choices", "Kshell u
 | `exit` | leaves kshell, and the programs go on | no |
 
 Small choices:
-- `set sound.volume 40` changes only the running value, until a restart. To keep a change: `set /settings/system audio/volume 40`.
+- `set sound.volume 40` changes only the running value, until a restart. To keep a change: `set /dev/audio/settings volume 40`, which `audio` saves.
 - Kshell checks each address of a list and stops at a limit, so that a list damaged by a crash can't trap it. `ram` and `wram` check every address too.
 - `check`: "recent" errors are from the last 10 minutes, and waiting "too long" for a lock is over 5 seconds.
 - `read` on a stream prints what is already in it and returns at once (DECISIONS "Kshell doesn't show a stream live"). It takes the messages, so the program won't get them.
@@ -691,16 +691,17 @@ The module `settings` (7.10), being designed since 2026-12-28.
 - **What there is** (DECISIONS "`/settings/system` is for the kernel, the rest for programs"): `/settings/system` has the settings of all the kernel modules; every other database in `/settings` belongs to a program, such as `/settings/editor`, except `/settings/secrets`, which all share.
 - **Where they are kept** (DECISIONS "Settings are kept in two folders, `/rom/settings` and `/sd/settings`"): the defaults in `/rom/settings`, and in `/sd/settings` only the fields the user changed. Each database in `/settings` is made from the two files with its name.
 - **Changing**: `set` writes the user's value, `unset` removes it, and the default comes back if there is one (DECISIONS "`unset` brings back the default").
-- **Devices** (DECISIONS "`/dev` is now, `/settings` is for good"): a change in `/dev/audio/settings` takes effect at once and lasts until a restart; one in `/settings/system` takes effect at once and is saved.
+- **Kernel modules** (DECISIONS "A module reads and saves its own settings"): each reads its part of `/settings/system` at startup and brings a value out of range back into it. A change in `/dev/audio/settings` goes to `audio`, which limits it, applies it and saves it. Each module decides which of its settings are saved: the volume is, a video mode that a game switched to is not. `settings` checks nothing.
 - **Secrets** (DECISIONS "`/settings/secrets` is encrypted on the card"): `/settings/secrets` is a database like the others for programs, which see the real values; only its file in `/sd/settings` is encrypted. The kernel makes a random key on first use and keeps it in the NVRAM. It protects a card that is lost, copied or read on a PC; not against someone who has the whole computer, nor against a program running on it.
 - **The Wi-Fi password** is in `/settings/secrets`. `net` reads it and gives it to the driver when joining; the ESP keeps no copy (`WIFI_STORAGE_RAM`), so `settings` has no special case for it.
 - **Not a setting**: the keys of paired Bluetooth devices, which `bluetooth` keeps in the NVRAM ("Wi-Fi control and Bluetooth control").
 
 Open:
 - Inside `/settings/system`, one part for each module (`[audio]`, key `audio/volume`): Claude's proposal, not agreed yet. The examples of kshell in this file already use it.
+- Whether a change made directly in `/settings/system` takes effect at once or at the next start. The time zone is only there, with no key in `/dev/clock` (`modules/kernel/system.md`).
 - What happens to a secrets file that can't be decrypted: the card came from another computer, or the NVRAM was erased.
 - How the known networks, with their passwords in `/settings/secrets`, relate to `/net/wifi/known`, where a program adds and forgets them.
-- What else is left: a file changed directly on the card, who checks a value and who hears of a change, programs that aren't in the ROM, the card missing or full, comments.
+- What else is left: a file changed directly on the card, programs that aren't in the ROM, the card missing or full, comments.
 
 ### Devices
 
