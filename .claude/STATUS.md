@@ -71,7 +71,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-27: a Bluetooth keyboard works through the C6 (2.4c, `bringup/ble-keyboard`): pairing, keys, Caps Lock light, coming back by itself. It can't type a number to confirm the pairing, and the key that wakes it is lost (`design.md` "Radio"). So one that can't type it must be held close (DECISIONS); how strong its signal must be is to be measured before 5.8 (OPEN_QUESTIONS).
 
-- 2026-12-27: Wi-Fi, a Bluetooth keyboard, the card and the video work at the same time (2.4d, `bringup/radio-together`): data right, nothing lost, video in time. But the connected keyboard slows the Wi-Fi to 0.3-0.7 MB/s (`design.md` "Radio"; OPEN_QUESTIONS, to be measured in 2.4f).
+- 2026-12-27: Wi-Fi, a Bluetooth keyboard, the card and the video work at the same time (2.4d, `bringup/radio-together`): data right, nothing lost, video in time. But the connected keyboard slows the Wi-Fi to 0.3-0.7 MB/s (`design.md` "Radio"; 2.4f, below).
 
 - 2026-12-27: `.claude/skills/dev/queue.py` replaces `queue.sh` (6.9c; `UNATTENDED_QUEUE.md`), `TASKS.md` has the column `Needs`, and the board's lock is taken with `scripts/board-lock.sh` (6.9a). Tried on the Raspberry Pi with 3.2a and 6.5a at once: both pushed, in 13 and 16 minutes.
 
@@ -128,6 +128,8 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 - 2026-12-27: the Nano finds the keyboards and mice of its USB-A port, also behind a hub (5.7b; `doc/internals/nano.md` "USB"), but no key reaches the kernel until 5.7c. Stopping and starting the library works, 20 restarts of 20 and 60 stops while it was finding devices; a restart brings the keyboard back in about a second. With it 15.7 KB of internal RAM are used. A report for Andre is in the queue's report. The board was left with the OS.
 
 - 2026-12-27: the check for a card in the slot is measured (2.11, `bringup/card-check`; `design.md` "Disk"): 0.03 ms with a started card, 1.2 ms with the slot empty, and the video doesn't notice it, nor a card that goes in or out. The disk driver (5.6) is ready for `/dev`; read OPEN_QUESTIONS "How the Nano's disk driver looks for a card" first.
+
+- 2026-12-27: the RK302's signal and its cost to the Wi-Fi are measured (2.4f, `bringup/ble-keyboard` with `MODE=signal`, `make together-keyboard`; `design.md` "Radio"): the limit to pair without a number can be -60 dBm, and with a keyboard connected the Wi-Fi sends about 1 MB/s whatever the connection's interval (both in OPEN_QUESTIONS). The board was left with `bringup/radio-together`: `make nano-flash` puts the OS back.
 
 ## Next
 - **Kshell:** the next part, 4.3, waits for the resources (section 7). The kernel modules built from here on each need a table of values and actions (4.1).

@@ -42,6 +42,19 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
     - The keyboard answers in 50-100 ms on average, 230 at worst.
     - Reading includes checking every byte, so its speed can't be compared with `bringup/sd-video`'s. That firmware's own buffers were at most 79% with the card in internal RAM: the radio takes some of the video's margin.
     - Internal RAM: 281 KB free with everything on, 169 at the lowest.
+  - **The keyboard's signal** (measured 2026-12-27, `make flash T=ble-keyboard MODE=signal` in `bringup/`): the RK302 in pairing mode sends about 70 advertisements a second. Averages of one second: -53.5 to -55 dBm touching the computer, -67 to -74 about 1 m away. Single ones: -51 to -57 and -63 to -83. Held one way only, in one room.
+  - **The Wi-Fi with the keyboard connected** (measured 2026-12-27, `make together-keyboard`): card idle, video on, no search, 10 s each way. MB/s, two rounds, and the average ping:
+
+    | Case | Wi-Fi from | Wi-Fi to | Ping, ms |
+    |---|---|---|---|
+    | no keyboard (once, at the end) | 2.66 | 1.24 | 10 |
+    | connected: every 15 ms, may skip 9 turns, its own choice | 0.97, 1.15 | 0.62, 0.74 | 35, 29 |
+    | the same, asked for its name ten times a second | 0.97, 1.15 | 0.72, 0.64 | 35, 30 |
+    | every 50 ms | 1.18, 1.13 | 0.80, 0.72 | 30, 53 |
+    | every 15 ms, may skip 20 | 1.06, 1.02 | 0.64, 0.71 | 30, 29 |
+
+    - **The connection itself costs it, whatever its interval.** Probably the C6 gives Bluetooth a fixed share of the radio's time while anything is connected (not checked). A run just before gave 2.72 and 0.74 without the keyboard, 0.67-1.08 and 0.53-0.65 with it.
+    - The keyboard asks for its own interval soon after connecting, and again when it is changed. NimBLE accepts by itself; the test refuses, and the keyboard stays.
   - After a failed connection (seen with a wrong D0 pin), the library's `eh_host_deinit()` never returned, while its receive task kept logging errors. Trying again without restarting the board is therefore not known to work.
 - **Display**: no video output, only MIPI-DSI, 2 lanes, on a 15-pin Raspberry Pi 4 style connector. The DSI bridge takes RGB888, RGB565, YUV422 or gray, no palette. The PPA has palette (CLUT) RAM in hardware, but IDF 6.1's driver doesn't support it (`ppa_blend.c:199`).
 - **USB**: Type-C is a USB-UART bridge (CH343P, whose RTS and DTR reset the chip and enter download mode) on UART0 (GPIO 37/38, also on the header), used for flashing and the PC link; it can also power the board. A transistor (Q2) lets its 5 V into the board but nothing back out to the PC. Type-A is the high-speed OTG port. GPIO 24/25 are the chip's USB Serial/JTAG by default; we use them as plain pins.
