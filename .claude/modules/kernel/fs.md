@@ -37,7 +37,7 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - Inside fs the old interface stays, as `FileTree`. Why: the FAT code, the PC folder and `files.c` still need one between them, and their tests of power cuts run below the module.
   - A file has one `Open`, and one `File` below, for all who opened it: opened to read, and again when the first one writes. Why: the resolver needs the same pointer for the same file, and a file with the mark `read_only` can't be opened to write.
   - An open folder or link is a `Held` of `files.c`, which keeps its path after a rename. Why: FatFs has nothing that stays with a folder.
-  - `fs_next`, `fs_mount`, `fs_unmount` and the events use the card's name. Why: no `FileTree` leaves fs, and with the name one has the path. `fs_name` is gone.
+  - `fs_next`, `fs_mount`, `fs_unmount` and the events use the card's name. Why: no `FileTree` leaves fs, and with the name one has the path. `fs_name` is gone. So whoever formats a card that could never be mounted can mount it, which was an open question (7.1c).
   - The resolver is told with a lock of its own, before the events. Why: after `fs_mount` the path must be there, even while another thread is in a slow event.
   - `list` takes the card's lock for each name. Why: who gets the names may use the card.
   - The value `volumes` of the part is now `mounted`.

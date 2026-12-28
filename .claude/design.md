@@ -822,7 +822,7 @@ A flush applies all the changes, or none (`modules/kernel/resolver.md` "A flush 
 | Module | Summary |
 | --- | --- |
 | [Drivers](modules/kernel/drivers.md) | What all drivers share: the list, their devices, restarts. The interface of each device type. |
-| [fs](modules/kernel/fs.md) | Files on the card and mounting; `Volume`, the interface of all file systems. |
+| [fs](modules/kernel/fs.md) | Files on the cards, each card an instance with its own path, and mounting. |
 | [introspection](modules/kernel/introspection.md) | Kernel calls for debugging: the values and actions of every part, for one program and the PC link. |
 | [Kshell](modules/kernel/kshell.md) | The small shell beside the kernel: the terminal, typing, the `less` mode, the commands. |
 | [Parts](modules/kernel/parts.md) | Every driver and module in one list, with its status, counts of errors, values and actions. |
