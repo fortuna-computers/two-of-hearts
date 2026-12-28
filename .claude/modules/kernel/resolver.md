@@ -467,6 +467,15 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - Once a dotted key has used a table that only the way to a header had made, no header can define it. Why: the specification isn't clear, and Python's `tomllib` does the same.
   - How each table was defined is in a table of hashes of the reader. Why: a `Node` stays small, and this matters only during the reading.
 
+- **2026-12-28, Small choices while building the database calls (7.5a3).** (Claude's.)
+  - The values copied from a module are made with the changes that would create them, in one update with the change itself. Why: a call that fails leaves nothing behind, and nothing is recursive.
+  - Copying them doesn't hold `updating`; what goes away in the middle is left out. Why: a call that only sets never waits for another's flush to a slow card.
+  - `get` of `""` may answer `ERROR_NOT_FOUND` for an object. Why: a module with fixed keys needs no case for it.
+  - A folder with only `list`, such as `/` and `/dev`, answers the get calls from the details of `list`.
+  - The key `""` of a folder can't be changed, an error of the call. Why: a folder is changed in the one that it is in.
+  - An item added with `-` isn't replaced by setting its position; if the module refuses it, only `db_undo` takes it back. Why: another flush may have moved the positions.
+  - After the device went away, `db_flush` is `ERROR_GONE` also without changes.
+
 ## Open design questions
 
 - Links that the kernel registers, such as `/bin`: a known path that isn't a module's. For the POSIX layer.
