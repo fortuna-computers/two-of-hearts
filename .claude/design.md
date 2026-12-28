@@ -686,7 +686,7 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Desi
 
 ### Settings
 
-The module `settings` (7.10), being designed since 2026-12-28.
+The module `settings` (7.10). Design finished 2026-12-28 (Andre).
 
 - **What there is** (DECISIONS "`/settings/system` is for the kernel, the rest for programs"): `/settings/system` has the settings of all the kernel modules; every other database in `/settings` belongs to a program, such as `/settings/editor`, except `/settings/secrets`, which all share.
 - **Where they are kept** (DECISIONS "Settings are kept in two folders, `/rom/settings` and `/sd/settings`"): the defaults in `/rom/settings`, and in `/sd/settings` only the fields the user changed. Each database in `/settings` is made from the two files with its name.
