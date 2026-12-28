@@ -19,15 +19,23 @@ Error (*get)(Resource *resource, const char *key, DbValue *value);
 Error (*update)(Resource *resource, const DbChange *changes);          /* at a flush: takes all or refuses all; ends with { 0 } */
 ```
 
+- **A stream of a module has `read` and `write`, which never wait** (Decisions, "Modules never wait"). They do what is possible now; the resolver puts the program to sleep, with its time limit, and tries again when the module calls `resolver_ready`:
+
+```c
+Error (*read)(Resource *resource, void *to, size_t size, size_t *got);
+Error (*write)(Resource *resource, const void *from, size_t size, size_t *written);
+void resolver_ready(Resource *resource);     /* the module calls it: something to read, or room to write */
+```
+
 To settle, in this order:
 
 1. (Settled, above.) Left: the name of that struct. `Resource` is already, in `res_wait` and `res_lock` (`view.md`), what a program has open.
-2. The callbacks, with their signatures: streams, blocks, links, and the notice that something changed. (Databases: settled, above.)
+2. The callbacks, with their signatures: what `read` answers when there is nothing now, streams whose queue the resolver keeps (events, pipes), blocks, links, and the notice that something changed. (Databases, and who waits in a stream: settled, above.)
 3. Files: whether a `Volume` stays apart, with common code that turns it into the callbacks.
 4. The types that register, their paths, and the numbers of a second device, which should stay the same after a restart.
 5. What isn't a device: `/proc`, `/share`, `/settings`, `/net`.
 6. A device that goes away while it is open, or during a callback.
-7. Threads: which locks are held during a callback.
+7. Threads (being discussed): which callbacks can run at the same time, which locks are held during them, what arrives between a `read` and the sleep.
 8. What is kept by `process` and `ipc`, and what by the resolver.
 9. The borders inside the module: paths, streams, blocks, databases, TOML and JSON.
 
@@ -72,6 +80,8 @@ What it does: `doc/internals/resolver.md`.
 - **2026-12-28, Each resource has its own callbacks (7.4, 7.5).** (Andre: a path is a resource, and what is open already points to it.) Why: no number or name to say which one, and each function knows only its own resource. The cost: a struct for each resource. Rejected: one set of callbacks for the whole module, which looks at each call for the resource it is about (Claude's first proposal).
 
 - **2026-12-28, A database has `list`, `get` and `update` (7.4, 7.5).** (Andre; he chose the name `update`, which replaces `change`.) Why: a module writes three functions, and the resolver makes the rest from them. The cost: values read one after the other can be from slightly different moments, and without a table of rows only the module knows which keys are read-only and of what type, so that error comes from the flush, not from the call that sets the value. Rejected: one function that gives all the values at once (reading one key would work out all of them).
+
+- **2026-12-28, Modules never wait (7.4, 7.5).** (Andre.) The resolver does the sleeping, for every stream. Why: time limits, `res_wait` on several resources and a program stopped while it waits are written once. The cost: a module that forgets `resolver_ready` leaves programs asleep until their time limit. Rejected: a `read` that waits inside the module, with a time limit (no good way to wait for two modules at once).
 
 ## Open design questions
 
