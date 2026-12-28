@@ -631,16 +631,16 @@ Kernel calls with which one program in the GUI, and the PC over its link, look i
 
 ### The module `process`
 
-Task 7.8. Design finished 2026-12-28 (Andre). Its folders: "Communication between programs (IPC)" below.
+Tasks 7.8a1 to 7.8e5. Design finished 2026-12-28 (Andre); the calls and the later decisions: `modules/kernel/process.md`. Its folders: "Communication between programs (IPC)" below.
 
-- **Starting a program**: `process_start(&description, &number)` (DECISIONS "A program is started by a call of its own"). The description has the program's path, `args`, `folder`, `env`, and what it is handed, by path or already open, each with a name: the standard `input`, `output` and `error`, and any others. The program or thread asks for each by its name (DECISIONS "What is handed over has a name"). Pipes are streams that the shell creates in its own folder (DECISIONS).
+- **Starting a program**: `process_start(&description, &number)` (DECISIONS "A program is started by a call of its own"). The description has the program's path, `args`, `folder`, `env`, and what it inherits: resources that the parent has open, each with a label: the standard `input`, `output` and `error`, and any others. The program asks for each by its label (`modules/kernel/process.md` "Inherited resources are a label and something open"). Pipes are streams that the shell creates in its own folder (DECISIONS).
 - **When its parent ends**, a program goes on, with `parent` 0, unless it was started with `ends_with_parent` (DECISIONS "Programs go on when their parent ends, unless started with `ends_with_parent`").
 - **`signals`** is there from the start; until the program opens it, "stop" ends the program directly (DECISIONS "Every program has `signals` from the start").
 - **Signals are for the whole program**, never for one thread (DECISIONS "Only the whole program gets signals, not one thread").
 - **Who reads `signals`**: the basic C library, which gives the program functions to wait for a child and to choose what "stop" does (DECISIONS "`signals` is one for the program, and the C library reads it").
 - **Ending a program**: "stop" in its `signals` asks, and removing its folder ends it at once. The kernel follows a "stop" with force, after 2 seconds, only for `ends_with_parent` (DECISIONS ""stop" is only a request").
 - **A thread** ends when its function returns or with its program, never by force alone (DECISIONS "One thread can't be ended by force").
-- **Threads**: `thread_start` has no pointer to data (DECISIONS "Starting a thread takes resources, not a pointer"). The end of the main function ends the program.
+- **Threads**: `thread_start` gives the thread's function a pointer (`modules/kernel/process.md` "A thread gets a pointer, not a list of resources"). The end of the main function ends the program.
 - **`pc-link`** has a number and a folder, with `signals`, so the PC is a parent like any other; kshell isn't a process (DECISIONS "`pc-link` has a folder in `/proc`, kshell doesn't").
 - **Memory**: `memory_more` gives the next piece; at most 12 areas with memory protection.
 - **The small choices**: `ended`'s forms, `process_replace`, `process_register`, the keys of `info` and `settings`, limits (DECISIONS "The small choices of `process`").
