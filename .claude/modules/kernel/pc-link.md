@@ -97,6 +97,12 @@ Each task adds its files.
   - The interactive `kshell` takes the lock of the PC tool. Why: a second program is told who uses the computer, instead of getting a part of the text.
   - `crash:stack` also runs kshell's `heap`. Why: it walks the free memory that the overflow used to damage.
   - After a crash the tests wait for "Two of Hearts" from a restart. Why: nothing says READY any more.
+- **2026-12-28, The memory of a request (3.9).** (Claude's picks, Andre agreed.)
+  - Without memory for it, a request is refused at once with `ERROR_NO_MEMORY`. Why: if it waited, the PC would see only silence.
+  - It always takes the full 8.3 KB, for the largest request and the largest answer. Why: once accepted, its answer can't fail for lack of memory. Rejected: the exact sizes, a few KB less for a few milliseconds.
+  - It is freed when the answer is in the connection, before it goes out. Why: tests that compare the free memory see equal numbers.
+  - At most 32 stay open. Why: it limits the memory, to 265 KB.
+  - A list in order of arrival replaces the table. Why: the first that waits is the oldest.
 
 ## Measured on the cable (3.5b and 3.3, 2026-12-27)
 
