@@ -102,6 +102,7 @@ What all drivers share, and the interface of each device type. What it does: `do
   - 100 kHz for every chip on the I2C bus. Why: the EDID needs it, and the codec works at it.
   - A bus held low that the driver can't free makes it fail, with the line's name in the log, until a restart by hand. The rest of the computer goes on.
   - `do i2c_bus scan` lists the addresses that answer. Why: for what is plugged into the Qwiic connector.
+  - What is read over I2C goes straight to the caller's memory, also in PSRAM (5.4a). Why: IDF asks for internal RAM only with `CONFIG_I2C_ISR_IRAM_SAFE`, which is off; `test/nano/i2c.c` reads into both.
   - A lost time starts at 2000-01-01, as in the emulator.
   - An unreadable NVRAM is never erased by itself: the log says why, and `do nvram erase` empties it. The driver then runs without a device instead of failing, because a failed driver runs no action but `restart`.
   - The emulator's NVRAM stays at 16 KB. Why: less than the Nano's 64, so what fits there fits on the board.
