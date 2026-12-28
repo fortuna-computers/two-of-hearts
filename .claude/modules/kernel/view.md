@@ -175,9 +175,17 @@ Error res_flush(Resource *resource, int *bad_line);    /* bad_line can be NULL *
 ```
 
   - Text that isn't valid, saved over an open database, gives `ERROR_BAD_TEXT` and its line. Closing refuses it too, without the line.
-- **Claude's proposals for modules, not agreed yet** (2026-12-27): a table has one callback, `change(int item, const DbChange *changes)`, which gets all the changes of a flush, all or nothing, already checked for name, type and read-only; without it `view` writes the variables itself. The names `Value` and `ITEM_` get the prefix `Db`/`DB_`, since the kernel already has a `Value` (`kernel/value.h`).
+- **How a module gets the changes** (Andre, 2026-12-27; Decisions, "One `change` callback for each table"):
+
+```c
+Error (*change)(int item, const DbChange *changes);    /* takes all or refuses all; ends with { 0 } */
+```
+
+  - `view` checks first: a read-only key or a wrong type is refused by the call that sets it. Without `change`, `view` writes the variables of the table itself, all together, with the module's lock.
+  - If the module refuses, the changes stay in the open database, to be corrected and flushed again; closing throws them away.
+- **Claude's proposal, not agreed yet** (2026-12-27): the names `Value` and `ITEM_` above become `DbValue` and `DB_`, since the kernel already has a `Value` (`kernel/value.h`).
 - **Claude's proposal, not agreed yet** (2026-12-27): a lock belongs to a thread, not to the open resource.
-- **Left for 7.5a**: the callbacks of the modules that receive these changes. Each checked for threads (DECISIONS "The calls for resources are safe with threads").
+- **Left for 7.5a**: when `db_move` takes effect, now that a flush is a commit; how a `DbChange` says that a key is removed or moved.
 
 ## Decisions
 
@@ -209,6 +217,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
 - **2026-12-27, The program keeps the last change it saw (7.5a).** (Andre.) In `Wait`, as a number the kernel updates. Why: a change between reading and waiting isn't missed, and one thread's wait doesn't hide it from another. The cost: a counter in the kernel, and a wake now and then for a change elsewhere in the database. Rejected: the open database remembers it (two threads that share it take changes from each other).
 - **2026-12-27, Only `res_flush` gives the bad line of a save (7.5a).** (Andre.) Why: a program that wants to fix the text and try again saves before closing anyway, since closing always closes; the close calls stay simple. The cost: every other `res_flush` passes a `NULL`. Rejected: `bad_line` in `stream_close` and `block_close` too.
 - **2026-12-27, Changes are seen by others after the flush (7.5a).** (Andre.) In every database: files, modules, folders, `/share`. Why: one rule; nobody sees or saves another's half-made change, and those of a program that crashes simply disappear. The cost: a list of changes for each open database until its flush, and programs that share data through a database must flush. Rejected: files showing each change at once, as decided on 2026-12-22, and modules only at the flush (two rules).
+- **2026-12-27, One `change` callback for each table (7.5a).** (Andre.) It gets all the changes of a flush. Why: one flush, one call, one answer. The cost: the module looks for its keys in a list. Rejected: a `set` callback in each row, which could accept one key and refuse the next.
 
 ## Open design questions
 
