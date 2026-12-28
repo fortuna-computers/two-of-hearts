@@ -32,7 +32,7 @@ Functions (4): `popen` `posix_spawn` `posix_spawnp` `system`
 
 `exec` keeps the process number, the parent and the open files. Creating an entry always gives a new number. `env`, `nice` and the shell's `exec` do this.
 
-Decided: a process can replace its program and keep the number. To define: how, since programs no longer start by an entry in `/proc` (`design.md` "The module `process`").
+Decided: a process can replace its program and keep the number. With `process_replace` (DECISIONS "The small choices of `process`").
 
 Functions (7): `execl` `execle` `execlp` `execv` `execve` `execvp` `fexecve`
 
@@ -40,7 +40,7 @@ Functions (7): `execl` `execle` `execlp` `execv` `execve` `execvp` `fexecve`
 
 A POSIX signal runs a function of the program at once, even in the middle of a calculation. `signals` is only seen when the program reads it.
 
-Decided: a program can give a function with its `signals`; when a message arrives, the kernel interrupts the main thread and runs it. A program that sets no handler doesn't open its `signals`, and ending it directly is what POSIX does by default. Not for one thread (DECISIONS "Only the whole program gets signals, not one thread"), so `pthread_kill` doesn't work, and `pthread_cancel` only when the thread next calls the library. To define: that the kernel never interrupts a thread inside one of its own calls, but makes a waiting call return early.
+Decided: a program can give a function with its `signals`; when a message arrives, the kernel interrupts the main thread and runs it. A program that sets no handler doesn't open its `signals`, and ending it directly is what POSIX does by default. Not for one thread (DECISIONS "Only the whole program gets signals, not one thread"), so `pthread_kill` doesn't work, and `pthread_cancel` only when the thread next calls the library. The kernel never interrupts a thread inside one of its own calls, but makes a waiting call return early.
 
 Functions (12): `alarm` `kill` `killpg` `pthread_cancel` `pthread_kill` `pthread_setcanceltype` `sigaction` `siglongjmp` `signal` `sigqueue` `timer_create` `timer_settime`
 
@@ -48,7 +48,7 @@ Functions (12): `alarm` `kill` `killpg` `pthread_cancel` `pthread_kill` `pthread
 
 `waitpid` and the shell's `fg` and `bg` expect that a program can be paused and continued. The kernel can only end one. The way a program ended by a signal has to reach the parent too.
 
-Decided: creating `/proc/12/pause` pauses, removing it continues; the parent gets `paused` and `continued` in its `signals`. To define: how `ended` says that a signal ended the program, and which.
+Decided: creating `/proc/12/pause` pauses, removing it continues; the parent gets `paused` and `continued` in its `signals`. A program ended by a signal is `ended 12 stopped`; which signal, only the library could say.
 
 Functions (3): `wait` `waitid` `waitpid`
 

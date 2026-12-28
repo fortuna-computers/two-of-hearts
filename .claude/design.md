@@ -614,7 +614,6 @@ Not in the list: the kernel utilities, reusable code for drivers and modules (DE
 
 Open:
 - `windows`: whether it also chooses who gets the input, or only delivers it to the window the WM chose; who draws the mouse pointer; how programs reach the keyboard and screen when no window is involved (full-screen games, no WM running).
-- `pc-link` and kshell open resources but aren't programs: how `process` counts what they have open.
 
 ### The module `introspection`
 
@@ -641,15 +640,14 @@ Task 7.8, being designed since 2026-12-28. Its folders: "Communication between p
 - **Who reads `signals`**: the basic C library, which gives the program functions to wait for a child and to choose what "stop" does (DECISIONS "`signals` is one for the program, and the C library reads it").
 - **Ending a program**: "stop" in its `signals` asks, and removing its folder ends it at once. The kernel follows a "stop" with force, after 2 seconds, only for `ends_with_parent` (DECISIONS ""stop" is only a request").
 - **A thread** ends when its function returns or with its program, never by force alone (DECISIONS "One thread can't be ended by force").
+- **Threads**: `thread_start` has no pointer to data (DECISIONS "Starting a thread takes resources, not a pointer"). The end of the main function ends the program.
+- **Memory**: `memory_more` gives the next piece; at most 12 areas with memory protection.
+- **The small choices**: `ended`'s forms, `process_replace`, `process_register`, the keys of `info` and `settings`, limits (DECISIONS "The small choices of `process`").
 
 Open:
-- Ending: what `ended` says after a stop. Whether `pc-link` uses `ends_with_parent` for what the PC starts (Claude's proposal, not agreed yet).
-- `signals`: the details of the function that interrupts the program, such as what a call that was waiting returns.
-- Turning into another program (`exec`): decided as a new description written to its own entry, which no longer exists as such. How `vfork` fits: it may need nothing from the kernel, if the library runs the child's few steps inside the parent and `exec` starts the program (to check in the early test).
-- Threads: starting one; waiting for its end; what the end of the main one means.
-- Memory: asking for the next piece, mapped blocks with memory protection, loading code while running.
-- How what `pc-link` and kshell open is counted.
-- The keys of `info` and `settings`, and the limits.
+- How the PC hears that a program it started has ended: `pc-link` has no folder in `/proc`, so no `signals`. The same for `run` in kshell.
+- How `vfork` fits. It may need nothing from the kernel, if the library runs the child's few steps inside the parent and `process_start` starts the program (to check in the early test).
+- Loading code while running (plugins, a compiler): with the compiler (section 9).
 
 ### The resource path resolver
 
@@ -726,7 +724,7 @@ A program's folder (DECISIONS), as sketched so far:
 
 ```
 /proc/12/
-    info        database   name, state, memory, parent, processor time (read-only)
+    info        database   name, path, state, memory, parent, cpu (read-only)
     settings    database   priority, memory limit
     pause       empty      present while the program is paused; creating it pauses, removing it continues
     signals     stream     "stop", "ended 14 0": same format for all programs; always there
