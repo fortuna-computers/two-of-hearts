@@ -698,12 +698,7 @@ The module `settings` (7.10), being designed since 2026-12-28.
 - **Secrets** (DECISIONS "`/settings/secrets` is encrypted on the card"): `/settings/secrets` is a database like the others for programs, which see the real values; only its file in `/sd/settings` is encrypted. The kernel makes a random key on first use and keeps it in the NVRAM. It protects a card that is lost, copied or read on a PC; not against someone who has the whole computer, nor against a program running on it.
 - **The Wi-Fi password** is in `/settings/secrets`. `net` reads it and gives it to the driver when joining; the ESP keeps no copy (`WIFI_STORAGE_RAM`), so `settings` has no special case for it.
 - **Not a setting**: the keys of paired Bluetooth devices, which `bluetooth` keeps in the NVRAM ("Wi-Fi control and Bluetooth control").
-
-Open:
-- Inside `/settings/system`, one part for each module (`[audio]`, key `audio/volume`): Claude's proposal, not agreed yet. The examples of kshell in this file already use it.
-- What happens to a secrets file that can't be decrypted: the card came from another computer, or the NVRAM was erased.
-- How the known networks, with their passwords in `/settings/secrets`, relate to `/net/wifi/known`, where a program adds and forgets them.
-- What else is left: a file changed directly on the card, the card full, comments.
+- **The small choices**: DECISIONS "The small choices of `settings`": the parts of `/settings/system`, file names, combining the two files, mistakes in a file, the start, secrets that can't be decrypted, known networks, comments.
 
 ### Devices
 
