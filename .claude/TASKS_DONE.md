@@ -31,6 +31,7 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 - [x] 2.8b Ethernet at full speed together with the 960x540 video: no late buffer (the slowest 89.8% of its time, while receiving), no wrong byte, and a still picture (Andre), `bringup/eth-video` and `make eth-video`; results in `.claude/modules/kernel/video.md` "Bring-up" and `.claude/design.md` "Network"; done 2026-12-27.
 - [x] 2.9a The P4's clock doesn't survive its reset line: held low for 5 s, the counter restarts, with the automatic battery switch or without it, so a cell probably can't keep the time on the unmodified Nano (a real power-off wasn't tried), `bringup/clock` (`reset_test.py` runs the test from the PC); results in `.claude/design.md` "Clock battery"; done 2026-12-24.
 - [x] 2.10 The monitor's EDID read over the VGA cable, through the level shifter: every reading good at 100, 50 and 20 kHz on the Dell P2422H and the A1703-T, and the codec on the same bus never disturbed with the monitor off, without power or unplugged, `bringup/ddc`; results in `.claude/design.md` "Monitor DDC"; done 2026-12-27.
+- [x] 2.11 The check for a card in the microSD slot: 0.03 ms for a started card, 1.2 ms for an empty slot, and neither the check nor a card that goes in or out disturbs the 960x540 video, `bringup/card-check`; results in `.claude/design.md` "Disk"; done 2026-12-27.
 
 ### 3. PC link and test tools
 

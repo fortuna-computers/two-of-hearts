@@ -1,0 +1,2 @@
+# As the OS has it: IDF's waits between commands to the card are counted in ticks.
+CONFIG_FREERTOS_HZ=1000
