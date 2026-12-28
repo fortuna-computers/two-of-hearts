@@ -45,11 +45,24 @@ Error (*flush)(Resource *resource);
 
 - **There are no volumes** (Decisions, "No volumes: each card is an instance of fs"). Each card is one instance of fs, attached to a path of its own (`/sd`, `/sd2`), and gives the resolver's callbacks directly. So do `ramdisk` for `/tmp` and `rom` for `/rom`.
 
+- **`list` can give the details of each name** (Decisions, "`list` gives the details too"): fs has them from the same pass over the folder; a database such as the settings of `audio` passes `NULL`, and the resolver uses `get` for the values:
+
+```c
+typedef struct {
+    ResourceType type;              /* folder, file, link, stream... */
+    uint64_t size;
+    int64_t changed;                /* date and time */
+    bool executable, read_only;
+} Details;
+
+Error names_add(Names *names, const char *name, const Details *details);
+```
+
 To settle, in this order:
 
 1. (Settled, above.) Left: the name of that struct. `Resource` is already, in `res_wait` and `res_lock` (`view.md`), what a program has open.
 2. The callbacks, with their signatures: what `read` answers when there is nothing now, whether `write` gets the position too, where a new reader starts and how it hears that it lost something, mapping a block, writing at the end of a file in one step (`OPEN_END`), links, and the notice that something changed. (Databases, and who waits in a stream: settled, above.)
-3. Files: the code that fs, `ramdisk` and `rom` would otherwise write three times, such as reading the changes of `update`; what fs uses inside, between its common code and the FAT code or the emulator's PC folder; the clock and time zone, now in `volume.h`; listing a folder of 10,000 files, and `ls -l` without searching the folder for each one. (What a file gives: settled, above.)
+3. Files: the code that fs, `ramdisk` and `rom` would otherwise write three times, such as reading the changes of `update`; what fs uses inside, between its common code and the FAT code or the emulator's PC folder; the clock and time zone, now in `volume.h`. (What a file gives: settled, above.)
 4. The types that register, their paths, and the numbers of a second device, which should stay the same after a restart.
 5. What isn't a device: `/proc`, `/share`, `/settings`, `/net`.
 6. A device that goes away while it is open, or during a callback.
@@ -110,6 +123,8 @@ What it does: `doc/internals/resolver.md`.
 - **2026-12-28, A file is a block, and the resolver makes the rest (7.4, 7.5).** (Andre.) Why: whoever can read and write any part of a file has all that a stream and a database need, so fs, `ramdisk` and `rom` know nothing of those, and TOML and JSON are in one place. The functions of `kernel/volume.h` are already almost these. The cost: none of the three can do a stream faster in its own way. Rejected: stream callbacks for files too, the same code three times.
 
 - **2026-12-28, No volumes: each card is an instance of fs (7.1-7.4).** (Andre.) `Volume`, the interface of all file systems, goes away, and a card registers with the resolver like any device. Why: a volume was the same idea as the resolver, a list of functions that each module fills in, so there were two languages for one job. The cost: fs, `ramdisk`, `rom`, the emulator's PC folder and their tests, all built, change. Replaces "The interface of all file systems is `Volume`" (`fs.md`). Rejected: a module `files` between the resolver and the three (Claude's first pick); one shared list of callbacks above the volumes (his second).
+
+- **2026-12-28, `list` gives the details too (7.4, 7.5).** (Andre.) Why: on a FAT card the name, size and date of a file are together, so one pass gives everything; asking for each file would search the folder again each time, and `ls -l` or a file manager would be very slow in a big folder. The cost: a parameter that settings don't use, and about 1 MB while a folder of 10,000 files is listed (estimated). Replaces, in DECISIONS "A module registers a table of its keys, with callbacks", the listing of files one name at a time. Rejected: only names.
 
 ## Open design questions
 
