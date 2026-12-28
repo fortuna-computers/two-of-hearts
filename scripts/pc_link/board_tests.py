@@ -19,6 +19,7 @@ FLASH_BAUD = 3000000
 START_S = 5  # from a reset until the board answers
 TEST_S = 30
 ANSWER_S = 5  # from a line typed in kshell to its answer; a restart takes the longest
+BEFORE = "before: "  # of an expected text: it comes before the CRASH line
 SILENT_S = 1  # after a crash: a board that restarts writes again sooner
 GOES_ON_S = 5  # so much longer, a board that still writes will not stop
 ALL_S = 300  # Andre's limit for all the tests, resets included
@@ -134,13 +135,14 @@ def judge_crash(board, test, first):
     silent = wait_silence(board, test.silent)
     output = read_output(board, first)
     start = next(i for i, line in enumerate(output) if CRASH_MARK in line)
-    crash, after = output[start], "\n".join(output[start + 1:])
+    before, crash, after = "\n".join(output[:start]), output[start], "\n".join(output[start + 1:])
     if START_MARK in after:
         return "the board restarted after the crash"
     if not silent:
         return "the board went on after the crash"
     missing = [text for text in test.expects[:1] if text not in crash]
-    missing += [text for text in test.expects[1:] if text not in after]
+    missing += [text for text in test.expects[1:]
+                if text.removeprefix(BEFORE) not in (before if text.startswith(BEFORE) else after)]
     return f"without: {', '.join(missing)}" if missing else None
 
 

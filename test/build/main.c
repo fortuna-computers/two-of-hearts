@@ -102,6 +102,7 @@ static Error run_end(Part *part, const ValueData *arguments, char *answer, size_
     (void)arguments;
     (void)answer;
     (void)size;
+    log_drain();
     exit(0);
 }
 
@@ -112,6 +113,7 @@ static void end_when_alone(void *arg)
     (void)arg;
     while (link_has_user())
         thread_sleep(10);
+    log_drain();
     exit(0);
 }
 #endif
@@ -188,6 +190,7 @@ void kernel_main(void)
     log_info("kernel", "Two of Hearts %s", VERSION);
     lock_init(&state_lock);
     pc_link_init(actions);
+    log_start();
+    log_info("tests", "waiting for the PC"); /* before a test, which may look at the last line */
     pc_link_start();
-    log_info("tests", "waiting for the PC");
 }

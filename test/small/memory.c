@@ -6,6 +6,7 @@
 #include "driver.h"
 #include "fs.h"
 #include "kernel.h"
+#include "log.h"
 #include "pc-link/pc-link.h"
 #include "pc.h"
 
@@ -40,6 +41,7 @@ void kernel_main(void)
 
     mem_info(&before);
     pc_link_init(NULL); /* as kernel/main.c */
+    log_start();
     kernel_start(drivers);
     pc_link_start();
     WAIT_SOON(fs_next(NULL));

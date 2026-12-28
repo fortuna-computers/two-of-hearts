@@ -222,6 +222,12 @@ status=$?
 if [ $status -ne 0 ] || [ "$(grep -c 'kernel: restarting$' <<<"$output")" -ne 1 ]; then
     fail "restart ended with $status: $output"
 fi
+# What was logged just before is all there.
+for before in restart stop; do
+    [ "$(sed -nE "s/^[0-9.]+ test: $before ([0-9]+)\$/\1/p" <<<"$output")" = "$(seq 0 99)" ] ||
+        fail "lines missing before the $before: $output"
+done
+grep -q 'kernel: stopped$' <<<"$(tail -1 <<<"$output")" || fail "the last line isn't there: $output"
 
 # Restarted over the PC link, by a program that is only its PC.
 start linked --no-card

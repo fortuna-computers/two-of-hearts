@@ -44,6 +44,7 @@ kernel may use is in its [`platform_limits.h`](#platform_limitsh).
 - [`code_owns_memory`](#code_owns_memory): tells whether an address is the program's.
 - [`random_bytes`](#random_bytes): random numbers.
 - [`console_write`](#console_write): writes where the log goes.
+- [`console_send`](#console_send): the same, but sleeps while the port is busy.
 - [`console_read`](#console_read): reads what was typed there.
 - [`link_read`](#link_read): reads what came over the PC link.
 - [`link_write`](#link_write): writes only there.
@@ -435,6 +436,29 @@ read, a call may take a second, once.
 
 - `text`, `size`: the bytes to write.
 
+## console_send
+
+### Synopsis
+
+```c fragment
+void console_send(const char *text, size_t size);
+```
+
+### Description
+
+Writes the same as `console_write`, but on the Nano the thread sleeps while the bytes go out, so that
+others can run. The [log](kernel-log.md) uses it.
+
+### Parameters
+
+- `text`, `size`: the bytes to write.
+
+### Notes
+
+It may sleep, so never call it from an interrupt or with an `IrqLock`. Only one thread at a time,
+counting those in [`link_write`](#link_write). As there, the next [`thread_sleep`](#thread_sleep) may return
+at once without a wake.
+
 ## console_read
 
 ### Synopsis
@@ -521,8 +545,8 @@ for a second, the rest is lost.
 
 The caller must keep the log out meanwhile, or a line may come in the middle.
 
-It may sleep, so never call it from an interrupt or with an `IrqLock`. Only one thread at a time.
-A wake that comes meanwhile isn't lost, but the next [`thread_sleep`](#thread_sleep) may return at once
+It may sleep, so never call it from an interrupt or with an `IrqLock`. Only one thread at a time,
+counting those in [`console_send`](#console_send). A wake that comes meanwhile isn't lost, but the next [`thread_sleep`](#thread_sleep) may return at once
 without one.
 
 ## platform_rom_read
@@ -757,6 +781,7 @@ names, so a new platform writes one too. The emulator has the same values as the
 | `FS_STACK_SIZE` | of `fs` | 8 KB |
 | `KSHELL_STACK_SIZE` | of `kshell` | 16 KB |
 | `KSHELL_WORK_STACK_SIZE` | of `kshell-work`, which runs the commands | 16 KB |
+| `LOG_STACK_SIZE` | of `log` | 4 KB |
 | `PC_LINK_STACK_SIZE` | of `pc-link` | 16 KB |
 | `PC_LINK_WORK_STACK_SIZE` | of each `pc-link-work` | 16 KB |
 | `PC_LINK_WORK_THREADS` | how many `pc-link-work` there are: the requests carried out at once | 4 |

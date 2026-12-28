@@ -104,6 +104,10 @@ void random_bytes(void *buf, size_t size);
 /* Works after a crash too: takes no lock and allocates nothing. */
 void console_write(const char *text, size_t size);
 
+/* As console_write, but the thread sleeps while the port is busy: never from an interrupt or with
+ * an IrqLock. One thread at a time, those in link_write included. */
+void console_send(const char *text, size_t size);
+
 /* The bytes that have arrived on the console, at most size. Never waits: 0 if none. One thread
  * at a time. Works after a crash too. */
 size_t console_read(char *buf, size_t size);
@@ -116,7 +120,8 @@ size_t console_read(char *buf, size_t size);
 size_t link_read(void *buf, size_t size);
 
 /* Whole, or not at all if nobody is there. The caller keeps the log out meanwhile. The thread may
- * sleep: never from an interrupt or with an IrqLock. One thread at a time. */
+ * sleep: never from an interrupt or with an IrqLock. One thread at a time, those in console_send
+ * included. */
 void link_write(const void *bytes, size_t size);
 
 /* Copies bytes of the image of /rom. ERROR_GONE: there is none. ERROR_BAD_REQUEST: past its end.

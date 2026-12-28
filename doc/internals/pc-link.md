@@ -351,8 +351,8 @@ How it works inside:
   [connection.h](#connectionh). There is no event for bytes that arrive, so it looks for them
   every 10 ms, and every 1 ms until 100 ms after the last ones.
 - Four threads, `pc-link-work`, carry out the requests (`requests.c`).
-- Packets go out with the log's lock ([`log_write_packet`](kernel-log.md#log_write_packet)), so
-  they never land inside a line.
+- Packets go out through the log ([`log_write_packet`](kernel-log.md#log_write_packet)), so
+  they never land inside a line. Each waits for the line that is leaving, and for no other.
 - The memory of the connection, 75 KB, and of the five stacks, 80 KB, is taken at the start. Each
   request takes 8.3 KB when it arrives, enough for its answer too, and gives it back before the
   answer goes out.

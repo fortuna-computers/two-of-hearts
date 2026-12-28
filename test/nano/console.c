@@ -15,7 +15,7 @@
 
 #define MANY 3000 /* more than the port holds, less than the 4 KB */
 
-static char sent[MANY], got[2 * MANY];
+static char sent[MANY], got[2 * MANY + 1];
 
 /* CHECK prints, so only when the output is alone again. */
 static void set_joined(bool joined)
@@ -116,6 +116,7 @@ static void test_time_of_others(void)
     log_info("test", "the others got %u%% of the time while %u ms of packets went out", percent,
              (unsigned)(sending_us / 1000));
     CHECK(percent > 50);
+    log_drain(); /* the next one also uses link_write */
 }
 
 /* A wake for the caller isn't used up by the wait in link_write. */
@@ -151,17 +152,55 @@ static void test_log_line_waits(void)
     CHECK(size > sizeof end && memcmp(got + size - (sizeof end - 1), end, sizeof end - 1) == 0);
 }
 
+/* A packet waits for one line at most, and comes between two. */
+static void test_packet_in_burst(void)
+{
+    enum { LINES = 20, PACKET = 1000 };
+    const char *packet = sent + MANY - PACKET;
+
+    log_drain();
+    set_joined(true);
+    for (int i = 0; i < LINES; i++)
+        log_info("test", "burst %2d ..................................................", i);
+    thread_sleep(1); /* some have left */
+    log_write_packet(packet, PACKET);
+    log_drain();
+    size_t size = read_all();
+    set_joined(false);
+
+    char *found = memmem(got, size, packet, PACKET);
+    CHECK(found != NULL);
+    if (!found)
+        return;
+    CHECK(found > got && found[-1] == '\n' && found + PACKET < got + size);
+    memmove(found, found + PACKET, size - PACKET - (size_t)(found - got));
+    got[size - PACKET] = '\0';
+    char *line = got;
+    for (int i = 0; i < LINES; i++) {
+        int number = -1;
+
+        CHECK(sscanf(line, "%*u.%*3u test: burst %d", &number) == 1 && number == i);
+        line = strchr(line, '\n');
+        CHECK(line != NULL);
+        if (!line++)
+            return;
+    }
+    CHECK(*line == '\0');
+}
+
 void kernel_main(void)
 {
     for (size_t i = 0; i < MANY; i++)
         sent[i] = i == MANY - 1 ? '\n' : (char)('a' + i % 23);
 
     pc_link_pause();
+    log_drain(); /* nothing else may be leaving */
     test_arriving();
     test_sizes();
     test_time_of_others();
     test_wake_stays();
     test_log_line_waits();
+    test_packet_in_burst();
     pc_link_resume();
     test_end();
 }

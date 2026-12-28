@@ -32,6 +32,11 @@ void console_write(const char *text, size_t size)
     link_copy(text, size);
 }
 
+void console_send(const char *text, size_t size)
+{
+    console_write(text, size); /* Linux makes the thread sleep */
+}
+
 static struct termios before; /* how the terminal was */
 static atomic_bool changed;   /* before is set, and the terminal is ours */
 static atomic_bool ending;

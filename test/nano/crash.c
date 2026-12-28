@@ -91,6 +91,35 @@ static void write_during_log(void)
     write_to_8();
 }
 
+/* tests.txt says which must come before the crash. */
+static void log_lines(void)
+{
+    for (int i = 0; i < 100; i++)
+        log_info("test", "waiting %d.", i);
+}
+
+static void write_after_lines(void)
+{
+    log_lines();
+    write_to_8();
+}
+
+/* With the lock of the log's memory. */
+static void crash_in_log_after_lines(void)
+{
+    const char *volatile nowhere = (const char *)8;
+
+    log_lines();
+    log_info("test", "text: %s", nowhere);
+}
+
+/* With the lock of the cable. */
+static void crash_in_packet_after_lines(void)
+{
+    log_lines();
+    log_write_packet((const void *)8, 10);
+}
+
 static void send_without_pause(void *arg)
 {
     static uint8_t data[4000], packet[PACKET_SIZE_MAX];
@@ -322,6 +351,9 @@ static const struct {
     { "abort", abort },
     { "interrupts", block_interrupts },
     { "log", write_during_log },
+    { "lines", write_after_lines },
+    { "lines-log", crash_in_log_after_lines },
+    { "lines-packet", crash_in_packet_after_lines },
     { "sending", write_during_packet },
     { "core1", write_on_core_1 },
     { "relock", lock_twice },

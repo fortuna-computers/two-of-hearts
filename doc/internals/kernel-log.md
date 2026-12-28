@@ -1,8 +1,8 @@
 # log.h
 
-The kernel's log (`kernel/log.h`): what happened, one line per call. Lines go to the
-console and to memory, which keeps the last 64 KB, the platform's
-[`LOG_SIZE`](platform.md#platform_limitsh).
+The kernel's log (`kernel/log.h`): what happened, one line per call. A call only writes the line
+to memory, which keeps the last 64 KB, the platform's [`LOG_SIZE`](platform.md#platform_limitsh); a
+thread sends it from there to the console.
 
 ```
 12.345 kernel: started
@@ -15,15 +15,35 @@ is always one line.
 
 The log uses a lock, so it can't be called from interrupts or while holding an `irq_lock`.
 
+## When a line reaches the console
+
+The thread `log` has `PRIORITY_LOW`. It sends one whole line at a time, so a packet of the
+[PC link](pc-link.md) waits for one line at most, and it sleeps while the port is busy.
+
+- **Whoever logs doesn't wait for the console.** On the Nano a call with a line of 80 characters takes
+  24 to 27 µs, 30 at most, alone or in a burst of 100. Such a line needs 270 µs on the cable.
+- **On the Nano a line leaves only when no thread of higher priority wants to run.** While one keeps
+  the processor busy, the lines wait in memory.
+- **Lines may be lost on the console**, when more than 64 KB wait. It then gets the oldest that is
+  left, after a line such as `(120 older lines were lost)`.
+- **At a stop, a restart or a kernel crash** the lines that wait are sent first. In a crash the line
+  that was leaving may come twice.
+- **If the computer freezes without a crash**, the lines that wait never leave.
+
+Before [`log_start`](#log_start), each call sends its own line and returns when the console has it.
+What ESP-IDF writes by itself doesn't pass through the log.
+
 ## Functions
 
 - [`log_info`](#log_info): logs what happened
 - [`log_error`](#log_error): logs what went wrong
+- [`log_drain`](#log_drain): waits until the console has all
 - [`log_read`](#log_read): copies the newest lines
 - [`log_set_console`](#log_set_console): keeps the lines off the console for a while
 - [`log_write_packet`](#log_write_packet): writes a packet of the PC link between the lines
 - [`log_write_text`](#log_write_text): writes what a test says between the lines
 - [`log_init`](#log_init): prepares the log
+- [`log_start`](#log_start): starts its thread
 - [`log_crash`](#log_crash): logs a kernel crash
 
 ## log_info
@@ -59,6 +79,20 @@ The same as `log_info`, with `ERROR:` before the text.
 
 As in `log_info`.
 
+## log_drain
+
+### Synopsis
+
+```c fragment
+void log_drain(void);
+```
+
+### Description
+
+Sends the lines that wait, in the thread that calls it, and returns when the console has all that
+came before the call. For who is about to end or restart the computer: `kernel_stop` and
+`kernel_restart` do it last. While the console is off it returns at once.
+
 ## log_read
 
 ### Synopsis
@@ -91,12 +125,12 @@ void log_set_console(bool on);
 
 ### Description
 
-While it is off, the lines only go to memory. When it is turned on again, the console gets an
-empty line and those it missed. If the memory no longer has them all, it gets the newest,
+While it is off, the lines only go to memory. When the call returns, no line is on its way any more.
+When it is turned on again, the console gets an empty line and then, from the thread, those it missed. If the memory no longer has them all, it gets the newest,
 after a line such as `(120 older lines were lost)`.
 
 [Kshell](kernel-kshell.md) turns it off while it is open. `kernel_stop` and `kernel_restart`
-turn it on. A kernel crash always goes to the console.
+turn it on. A kernel crash always goes to the console, after the lines that it missed.
 
 ### Parameters
 
@@ -130,9 +164,9 @@ void log_write_text(const char *text, size_t size);
 
 ### Description
 
-For the tests. Writes a text on the console as it is, so that it lands neither inside a line nor
-inside a packet of the [PC link](pc-link.md). It isn't kept in memory, and `log_set_console` doesn't
-stop it. After `parts_crashed` it takes no lock.
+For the tests. Writes a text on the console as it is, after the lines that came before it, and neither
+inside a line nor inside a packet of the [PC link](pc-link.md). It isn't kept in memory, and `log_set_console` doesn't
+stop it. After `parts_crashed` it takes no lock, and doesn't wait for the lines.
 
 ### Parameters
 
@@ -150,6 +184,19 @@ void log_init(void);
 
 The platform calls it once, before anything logs.
 
+## log_start
+
+### Synopsis
+
+```c fragment
+void log_start(void);
+```
+
+### Description
+
+Starts the thread `log`. `kernel_main` calls it once, right after `pc_link_init`. If there is no memory
+for the thread, it is a kernel crash.
+
 ## log_crash
 
 ### Synopsis
@@ -160,8 +207,8 @@ void log_crash(const char *format, va_list args);
 
 ### Description
 
-Only for `kernel_crash`: logs a line with `CRASH:` without taking the lock, since the
-thread that holds it may never run again.
+Only for `kernel_crash`: sends the lines that wait, then a line with `CRASH:`. It takes no lock, since
+the thread that holds it may never run again.
 
 ### Parameters
 

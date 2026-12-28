@@ -89,7 +89,6 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.8e5 `pc-link` in `/proc`. Plan: `.claude/plans/process-pc-link.md`. | 7.8b5, 7.8c2, 7.8c3 | ✅ | ✅ | S | Opus |
 | 7.6a `ipc`: `/shared`, the streams, blocks and databases that programs create, by name. Decisions of all of 7.6: `modules/kernel/ipc.md`. Plan: `.claude/plans/ipc-shared.md`. | 7.5a6, 7.5b3, 7.5b4 | ✅ | ✅ | L | Opus |
 | 7.6b `/proc/12/shared` and that of each thread, which end with the program or thread. Plan: `.claude/plans/ipc-programs.md`. | 7.6a, 7.8c2, 7.8d2, 7.8e2 | ✅ | ✅ | M | Opus |
-| 7.9a The log writes only to memory, and a thread sends it to the cable. Plan: `.claude/plans/log-thread.md`. | | ✅ | ✅ | M | Opus |
 | 7.9b `system`: `/dev/clock`, `power`, `random` and `null`; files get real dates. Plan: `.claude/plans/system-devices.md`. | 7.27a | ✅ | ✅ | M | Opus |
 | 7.9c `system`: reading `/dev/log`. Plan: `.claude/plans/log-device.md`. | 7.5b, 7.9a, 7.9b | ✅ | ✅ | S | Opus |
 | 7.9d `system`: a program uses the five devices, the first to try the way from a program to a device; writing to `/dev/log`, with the program's name, replaces the call `log`. Decisions: `modules/kernel/system.md`. | 7.8, 7.9c | ✅ | | | Opus |

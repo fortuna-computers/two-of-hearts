@@ -90,11 +90,12 @@ and so is all that the port holds when it overflows, as when interrupts are mask
 link sends lost packets again; lost keys stay lost. After a crash no interrupt comes, and
 [`console_read`](platform.md#console_read) takes the bytes from the port itself.
 
-The same interrupt sends the packets: [`link_write`](platform.md#link_write) fills the port and
-sleeps, and the interrupt fills it again each time fewer than 32 bytes are left. A log line that
-comes meanwhile waits for the packet, at most 14 ms. If the port sends nothing for a second, it is a
-kernel crash, `the cable stopped sending`. A crash cuts the packet off, and its report comes right
-after. Log lines and kshell's text are sent without the interrupt: `console_write` waits for the
+The same interrupt sends the packets and the log's lines: [`link_write`](platform.md#link_write) and
+[`console_send`](platform.md#console_send) fill the port and sleep, and the interrupt fills it again each
+time fewer than 32 bytes are left. A log line waits in memory for the packet that is leaving, at most
+14 ms, and a packet for the line, at most 1 ms. If the port sends nothing for a second, it is a
+kernel crash, `the cable stopped sending`. A crash cuts the packet or line off; the log's lines that wait come right
+after, then its report. A crash and kshell write without the interrupt: `console_write` waits for the
 port, and works at any time.
 
 No driver has the port, and programs can't use it: it is only for the log, kshell and the link.
@@ -582,7 +583,8 @@ drivers  test/kernel/drivers.c   fresh
 - `not-threads`, alone or before another mark: not for [`make test-threads`](emulator.md#tests). The board
   ignores it.
 - `expects=TEXT | TEXT...`: it must end in a kernel crash. The first text is in the `CRASH`
-  line, the others in what follows it, with the names of the functions. The board must then
+  line, the others in what follows it, with the names of the functions, or in what came before it if
+  they start with `before: `. The board must then
   stay silent for 1 second, or more: `silent for 15 s` as the last text.
 - `keys=TEXT => ANSWER | TEXT => ANSWER...`, alone or after another mark: the PC waits for
   kshell's prompt, types each text and Enter, and the answer must come within 5 seconds. After a

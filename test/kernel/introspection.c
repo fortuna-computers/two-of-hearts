@@ -2,6 +2,7 @@
 #include "introspection.h"
 
 #include "driver.h"
+#include "log.h"
 #include "test.h"
 
 #define NAME_40 "a-name-of-40-characters-which-is-too-lon"
@@ -602,6 +603,7 @@ static void test_threads(void)
 /* The last one: there is no way back. */
 static void test_crashed(void)
 {
+    log_drain(); /* from here on test_print doesn't wait for the lines */
     parts_crashed();
     CHECK(ASK(PART, part) == ERROR_NOT_SUPPORTED && is_zero(&part.a, sizeof part.a));
     CHECK(CHANGE("module", "level", "1") == ERROR_NOT_SUPPORTED && level == -3);

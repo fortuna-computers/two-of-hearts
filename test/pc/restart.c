@@ -3,10 +3,12 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <stdlib.h>
 #include <sys/file.h>
 #include <unistd.h>
 
 #include "kernel.h"
+#include "log.h"
 #include "pc.h"
 #include "test.h"
 
@@ -35,6 +37,14 @@ static Mark describe_this_run(void)
     return mark;
 }
 
+/* emulator.sh checks that they all come before the end. */
+static void log_lines(const char *before)
+{
+    log_start();
+    for (int i = 0; i < 100; i++)
+        log_info("test", "%s %d", before, i);
+}
+
 static void first_run(void)
 {
     Mark mark = describe_this_run();
@@ -42,6 +52,7 @@ static void first_run(void)
 
     CHECK(fd >= 0 && write(fd, &mark, sizeof mark) == sizeof mark);
     thread_sleep(FIRST_RUN_MS);
+    log_lines("restart");
     kernel_restart();
 }
 
@@ -58,7 +69,9 @@ static void second_run(int fd)
     int lock_fd = open_in_folder("lock", O_RDWR);
     CHECK(lock_fd >= 0);
     CHECK(flock(lock_fd, LOCK_EX | LOCK_NB) < 0 && errno == EWOULDBLOCK);
-    test_end();
+    log_lines("stop");
+    kernel_stop();
+    exit(atomic_load(&test_failures) != 0); /* not test_end, which would send what waits */
 }
 
 void kernel_main(void)

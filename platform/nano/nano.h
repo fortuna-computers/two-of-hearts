@@ -108,8 +108,8 @@ void protection_init(void);
 void nano_init(void);
 
 /* From then on an interrupt keeps up to 4 KB that arrived over the cable, for console_read, which
- * otherwise has only the 128 bytes of the port, and sends the packets of link_write. Call it once,
- * on core 0. */
+ * otherwise has only the 128 bytes of the port, and sends what console_send and link_write get.
+ * Call it once, on core 0. */
 void console_init(void);
 
 /* From then on the button BOOT opens kshell. */

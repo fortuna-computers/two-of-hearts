@@ -25,6 +25,7 @@
 #define FS_STACK_SIZE (4 * 1024)           /* 2608 */
 #define KSHELL_STACK_SIZE (2 * 1024)       /* 824 */
 #define KSHELL_WORK_STACK_SIZE (7 * 1024)  /* 4104; the thread that runs the commands */
+#define LOG_STACK_SIZE (2 * 1024)          /* 512 */
 #define PC_LINK_STACK_SIZE (2 * 1024)      /* 632 */
 #define PC_LINK_WORK_STACK_SIZE (8 * 1024) /* 5048; an action may start drivers */
 #define PC_LINK_WORK_THREADS 1             /* the requests of the PC carried out at once */

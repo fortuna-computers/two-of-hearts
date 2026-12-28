@@ -4,7 +4,7 @@
 #   skip   not for the board
 #   not-threads  not for make test-threads. Another mark may follow it
 #   expects=TEXT | TEXT...  it must end in a kernel crash. The first text is in the CRASH line, the
-#          others anywhere after it. The board must then stay silent, for 1 s or "silent for N s"
+#          others anywhere after it, or before it if they start with "before: ". The board must then stay silent, for 1 s or "silent for N s"
 #   keys=TEXT => ANSWER | TEXT => ANSWER...  after any other mark. The PC types each TEXT and Enter
 #          in kshell, and the ANSWER must come. In a crash kshell opens first, after the silence
 # What follows a ":" in the name is given to the test as an argument.
@@ -36,6 +36,7 @@ kshell-keyboard     test/kshell/keyboard.c
 cores               test/nano/cores.c
 interrupt           test/nano/interrupt.c
 console             test/nano/console.c
+log-speed           test/nano/log-speed.c
 accessible          test/nano/accessible.c
 program             test/nano/program.c
 protection          test/nano/protection.c
@@ -90,6 +91,9 @@ crash:stack         test/nano/crash.c   expects=stack overflow in thread small |
 crash:abort         test/nano/crash.c   expects=abort() was called | thread test,
 crash:interrupts    test/nano/crash.c   expects=Interrupt wdt timeout on CPU0 | block_interrupts at
 crash:log           test/nano/crash.c   expects=memory fault at 0x8 | write_during_log at
+crash:lines         test/nano/crash.c   expects=memory fault at 0x8 | before: waiting 0. | before: waiting 50. | before: waiting 99. | write_after_lines at
+crash:lines-log     test/nano/crash.c   expects=memory fault at 0x8 | before: waiting 0. | before: waiting 50. | before: waiting 99. | thread test,
+crash:lines-packet  test/nano/crash.c   expects=memory fault at 0x8 | before: waiting 0. | before: waiting 50. | before: waiting 99. | crash_in_packet_after_lines at
 crash:sending       test/nano/crash.c   expects=memory fault at 0x8 | thread test, | write_during_packet at
 crash:core1         test/nano/crash.c   expects=memory fault at 0x8 | thread core1, | write_in_task at keys=heap => largest free piece | restart => Two of Hearts
 crash:relock        test/nano/crash.c   expects=lock: this thread already holds it | lock_twice at

@@ -2,12 +2,14 @@
 #include "log.h"
 
 #include <ctype.h>
+#include <stdlib.h>
 
 #include "kernel.h"
 #include "test.h"
 
 #define THREADS 4
 #define LINES 1000
+#define BURST 20000 /* several times what the memory has */
 
 #define TEXT_SIZE (64 * 1024 + 1)
 static char *text; /* not an array: the board's tests share its small internal memory */
@@ -110,8 +112,11 @@ static atomic_int done;
 
 static void log_many(void *arg)
 {
-    for (int i = 0; i < LINES; i++)
+    for (int i = 0; i < LINES; i++) {
         log_info("test", "thread %d line %d", *(int *)arg, i);
+        if (i % 100 == 99) /* or some may be lost before the log's thread gets to them */
+            log_drain();
+    }
     atomic_fetch_add(&done, 1);
     thread_wake(main_thread);
 }
@@ -129,6 +134,16 @@ static void test_threads(void)
         thread_sleep(FOREVER);
 }
 
+/* log.sh checks that they come in this order. */
+static void test_text_after_lines(void)
+{
+    for (int i = 0; i < 100; i++)
+        log_info("test", "early %d", i);
+    test_print("MARK: early\n");
+    log_drain(); /* nothing to send */
+    log_drain();
+}
+
 /* log.sh checks what comes to the terminal, and when. */
 static void test_console_off(void)
 {
@@ -141,6 +156,7 @@ static void test_console_off(void)
     test_print("MARK: on\n");
     log_set_console(true);
     log_info("test", "shown");
+    log_drain();
 
     /* More than the memory has. */
     log_set_console(false);
@@ -151,14 +167,32 @@ static void test_console_off(void)
     test_print("MARK: end\n");
 }
 
+/* log.sh doesn't read meanwhile, and then counts the lines and those that were lost. */
+static void test_burst(void)
+{
+    for (int i = 0; i < BURST; i++)
+        log_info("test", "burst %d", i);
+}
+
+/* In the test build the log's thread has already started. Alone, TEST_CASE says what to do: thread
+ * starts it, and burst also tests only that. */
 void kernel_main(void)
 {
+    const char *wanted = getenv("TEST_CASE");
+
+    if (wanted)
+        log_start();
+    if (wanted && strcmp(wanted, "burst") == 0) {
+        test_burst();
+        test_end();
+    }
     text = mem_alloc(TEXT_SIZE);
     CHECK(text != NULL);
     test_format();
     test_longest_line();
     test_ring();
     test_threads();
+    test_text_after_lines();
     test_console_off();
     test_end();
 }

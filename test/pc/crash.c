@@ -10,6 +10,8 @@ void crash_by_call(void);
 void write_to_null(void);
 void use_all_stack(int depth);
 void fault_inside_log(void);
+void crash_after_lines(void);
+void crash_inside_log_after_lines(void);
 void crash_together(void *number);
 long fault_in_call(void *context, long number, const long args[6]);
 void look_after_freeze(void);
@@ -46,6 +48,27 @@ void fault_inside_log(void)
     const char *volatile nowhere = (const char *)16;
 
     log_info("test", "text: %s", nowhere);
+}
+
+/* The log's thread can't have sent them all. crashes.sh looks for them. */
+static void log_lines(void)
+{
+    log_start();
+    for (int i = 0; i < 100; i++)
+        log_info("test", "waiting %d", i);
+}
+
+void crash_after_lines(void)
+{
+    log_lines();
+    kernel_crash("after the lines");
+}
+
+/* With the lock of the log's memory. */
+void crash_inside_log_after_lines(void)
+{
+    log_lines();
+    fault_inside_log();
 }
 
 static atomic_int ready;
@@ -164,6 +187,8 @@ static const struct {
     { "write-to-null", write_to_null },
     { "overflow", overflow },
     { "inside-log", fault_inside_log },
+    { "lines", crash_after_lines },
+    { "lines-inside-log", crash_inside_log_after_lines },
     { "in-call", crash_in_call },
     { "two-at-once", crash_two_at_once },
     { "frozen", look_after_freeze },

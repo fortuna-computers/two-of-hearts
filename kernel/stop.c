@@ -12,6 +12,7 @@ void kernel_stop(void)
     fs_stop();
     drivers_stop();
     log_info("kernel", "stopped");
+    log_drain();
 }
 
 _Noreturn void kernel_restart(void)
@@ -21,5 +22,6 @@ _Noreturn void kernel_restart(void)
     fs_stop();
     drivers_stop();
     log_info("kernel", "restarting");
+    log_drain();
     platform_restart();
 }

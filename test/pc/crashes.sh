@@ -19,6 +19,18 @@ expect_crash() {
     fi
 }
 
+# expect_lines CASE: the 100 lines of the program crash come before its CRASH line. The one that was
+# leaving may come twice.
+expect_lines() {
+    local output
+    output=$(TEST_CASE=$1 timeout 60 "$BUILD/test/pc/crash" --no-card 2>&1 </dev/null)
+    if [ "$(sed -nE '/CRASH: /q; s/^[0-9.]+ test: waiting ([0-9]+)$/\1/p' <<<"$output" | uniq)" != "$(seq 0 99)" ]; then
+        echo "crash $1: failed: not all the lines before the CRASH line:"
+        echo "$output"
+        failed=1
+    fi
+}
+
 expect_crash misuse lock-twice        'lock: this thread already holds it'
 expect_crash misuse unlock-by-another "unlock: this thread doesn't hold it"
 expect_crash misuse irq-lock-twice    'irq_lock called while holding an irq_lock'
@@ -83,6 +95,10 @@ expect_crash crash call          'CRASH: reason 42'     crash_by_call
 expect_crash crash write-to-null 'memory fault at 0x0'  write_to_null
 expect_crash crash overflow      'memory fault at 0x'   use_all_stack
 expect_crash crash inside-log    'memory fault at 0x10' log_info
+expect_crash crash lines         'CRASH: after the lines' crash_after_lines
+expect_crash crash lines-inside-log 'memory fault at 0x10' log_info
+expect_lines lines
+expect_lines lines-inside-log
 expect_crash crash in-call       'memory fault at 0x0'  fault_in_call
 expect_crash crash two-at-once   'reason of thread'     crash_together
 expect_crash crash frozen        'CRASH: 0 checks failed' look_after_freeze

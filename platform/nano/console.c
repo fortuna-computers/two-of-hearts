@@ -1,7 +1,7 @@
 /* The Type-C cable, UART0, for the log, kshell and the PC link. The port holds only 128 bytes in
  * each direction, 0.4 ms at full speed, so an interrupt moves what arrives to a larger buffer, and
- * fills the port with the packet that is leaving. All of it works in a crash too, when no interrupt
- * comes any more. */
+ * fills the port with the line or packet that is leaving. All of it works in a crash too, when no
+ * interrupt comes any more. */
 #include <stdint.h>
 
 #include "esp_intr_alloc.h"
@@ -26,7 +26,7 @@
 static uint8_t received[RECEIVED_SIZE];
 static uint32_t arrived, taken;
 
-/* What link_write hasn't given to the port yet, and the thread that waits for that. Changed only
+/* What console_send hasn't given to the port yet, and the thread that waits for that. Changed only
  * with the interrupts masked. */
 static struct {
     const uint8_t *next;
@@ -152,21 +152,21 @@ static void wait_until_sent(void)
             left = sending.left;
             moved_us = time_now_us();
         } else if (time_now_us() - moved_us >= STUCK_US) {
-            /* Or the lock of the log would stay taken for ever, in silence. */
+            /* Or the lock of the cable would stay taken for ever, in silence. */
             kernel_crash("the cable stopped sending");
         }
     }
 }
 
-void link_write(const void *bytes, size_t size)
+void console_send(const char *text, size_t size)
 {
     if (!can_sleep()) {
-        console_write(bytes, size);
+        console_write(text, size);
         return;
     }
 
     UBaseType_t before = portSET_INTERRUPT_MASK_FROM_ISR();
-    sending.next = bytes;
+    sending.next = (const uint8_t *)text;
     sending.left = size;
     sending.thread = thread_self();
     send_more();
@@ -180,4 +180,9 @@ void link_write(const void *bytes, size_t size)
         /* The wait may have used up a wake that was for the caller. One too many does no harm. */
         thread_wake(thread_self());
     }
+}
+
+void link_write(const void *bytes, size_t size)
+{
+    console_send(bytes, size);
 }

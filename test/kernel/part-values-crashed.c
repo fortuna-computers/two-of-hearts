@@ -4,6 +4,7 @@
 #include "part.h"
 
 #include "driver.h"
+#include "log.h"
 #include "test.h"
 
 typedef struct Item Item;
@@ -136,6 +137,7 @@ void kernel_main(void)
     while (!atomic_load(&held))
         thread_sleep(1);
 
+    log_drain(); /* from here on test_print doesn't wait for the lines */
     parts_crashed();
     test_part(&module);
     test_part(&driver.part);
