@@ -1754,7 +1754,7 @@ Error nvram_set(Device *d, const char *name, const void *from, size_t size);
 
 Saves a value, replacing the old one. After `OK` it survives a power cut; a power cut
 before that leaves the old value or the new one, never a mix. `ERROR_NVRAM_FULL` if there
-is no room.
+is no room. Replacing a value may need room for both, the old one and the new one.
 
 ### nvram_remove
 

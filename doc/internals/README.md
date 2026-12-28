@@ -21,7 +21,7 @@ because programs can't use it: only the PC does, over the cable or, in the emula
 
 The diagram shows the whole design. What has a dashed border isn't built yet, and may
 still change. The filled drivers are those of the [emulator](emulator.md); the
-[Nano](nano.md) has only those of the I2C bus and the clock. Of the userland, only small test programs exist, in the emulator.
+[Nano](nano.md) has only those of the I2C bus, the clock and the NVRAM. Of the userland, only small test programs exist, in the emulator.
 
 The POSIX layer is only for software ported from other systems. The system's own programs call
 the kernel directly, and use POSIX only inside a ported library.

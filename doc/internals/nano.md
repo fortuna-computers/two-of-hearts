@@ -4,7 +4,12 @@ The kernel on the board, a Waveshare ESP32-P4-Nano. It is the same `kernel/` as 
 [emulator](emulator.md), over the Nano's version of the
 [platform interface](platform.md), in `platform/nano/`. That version uses FreeRTOS and the
 rest of ESP-IDF. So far its only drivers are those of the
+<<<<<<< HEAD
 [I2C bus](#the-i2c-bus) and the [clock](#the-clock).
+=======
+[I2C bus](#the-i2c-bus), the [clock](#the-clock) and the [NVRAM](#nvram), and it can't run
+programs.
+>>>>>>> cdbb61d (The Nano's NVRAM: the driver nvram, over IDF's NVS (5.4c))
 
 ## Building and running
 
@@ -29,7 +34,9 @@ make nano-kshell # kshell on the board, without a reset
 0.006 rtc: the time is lost, until it is set
 0.006 drivers: rtc: added P4 clock
 0.006 drivers: rtc: started (0 ms)
-0.007 kernel: started
+0.009 drivers: nvram: added flash NVRAM
+0.009 drivers: nvram: started (2 ms)
+0.010 kernel: started
 ```
 
 `program` has the first digits of the program's hash, by which the PC knows what is flashed.
@@ -44,7 +51,7 @@ The 16 MB are divided by `platform/nano/partitions.csv`, the same for the OS and
 | Partition | Starts at | Size | |
 |---|---|---|---|
 | | 0 | 64 KB | what starts the chip, and this table |
-| `nvs` | 0x10000 | 64 KB | for the NVRAM; nothing uses it yet |
+| `nvs` | 0x10000 | 64 KB | the values of the [NVRAM](#nvram) |
 | `kernel` | 0x20000 | 2 MB | the kernel, copied to PSRAM at the start |
 | `rom` | 0x220000 | 13.9 MB | the [image of `/rom`](rom.md#the-image) |
 
@@ -184,6 +191,29 @@ IDF, must keep that in mind: `gate.h` has the places of the fields, checked when
 The kernel's code and constants can't be written, on both cores: that is a memory fault. The rest of the
 PSRAM can be written and also run, since programs are loaded there. `platform/nano/protection.c` sets this
 in place of IDF, which would let nothing run from the free PSRAM.
+
+## NVRAM
+
+The driver `nvram` (`platform/nano/nvram.c`) keeps the values of [`nvram.h`](drivers.md#nvramh)
+in the flash partition `nvs`, with IDF's library NVS. They stay after a reset, a power cut, and
+`make nano-flash`.
+
+- **Room.** 53 values of 1000 bytes fit. Each takes 32 bytes for every 32 or part of them, and
+  64 more.
+- **Time.** Of 200 changes of 1000 bytes, the average took about 25 ms, reading back included, and
+  the slowest 69 ms: now and then NVS must first free a part of the flash.
+- **An NVRAM that can't be read**, such as one written by a newer version of NVS. The driver starts,
+  but without a device, so modules find no NVRAM. The log says why, and nothing in the flash
+  changes:
+
+```
+0.007 nvram: ERROR: cannot be used: ESP_ERR_NVS_NEW_VERSION_FOUND; "do nvram erase" empties it
+```
+
+- **`do nvram erase`** forgets all values, at any time, and there is no way back. The device is
+  removed, and comes back empty.
+
+The board's tests use this same partition, with names that begin with `test-`, and remove them.
 
 ## Differences from the PC
 

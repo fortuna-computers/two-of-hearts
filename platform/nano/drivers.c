@@ -4,5 +4,6 @@
 Driver *const platform_drivers[] = {
     &i2c_bus_driver.common,
     &rtc_driver.common,
+    &nvram_driver.common,
     NULL,
 };

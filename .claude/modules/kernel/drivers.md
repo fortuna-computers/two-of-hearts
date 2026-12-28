@@ -37,6 +37,8 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `platform/nano/drivers.c` | The Nano's list of drivers |
 | `platform/nano/i2c_bus.c`, `test/nano/i2c.c` | The Nano's I2C bus, tested with the codec; `i2c_bus_exchange` in `nano.h` is for the drivers above it |
 | `platform/nano/rtc.c`, `test/nano/rtc.c` | The Nano's clock, the chip's own, tested through a restart by software |
+| `platform/nano/nvram.c`, `test/nano/nvram.c` | The Nano's NVRAM, over IDF's NVS, tested in the board's real one |
+| `test/nvram-common.h` | What the tests of both NVRAMs share |
 | `test/pc/hid.c` | Both, with the standard's descriptions, others by hand and random ones |
 
 ## Decisions
@@ -107,6 +109,7 @@ What all drivers share, and the interface of each device type. What it does: `do
   - What is read over I2C goes straight to the caller's memory, also in PSRAM (5.4a). Why: IDF asks for internal RAM only with `CONFIG_I2C_ISR_IRAM_SAFE`, which is off; `test/nano/i2c.c` reads into both.
   - A lost time starts at 2000-01-01, as in the emulator.
   - An unreadable NVRAM is never erased by itself: the log says why, and `do nvram erase` empties it. The driver then runs without a device instead of failing, because a failed driver runs no action but `restart`.
+  - A second lock covers a whole `erase` (5.4c). Why: two at once, from kshell and the PC link, would add two devices, and the lock of the calls can't be held while a device is added.
   - The emulator's NVRAM stays at 16 KB. Why: less than the Nano's 64, so what fits there fits on the board.
 - **2026-12-27, Reading HID reports (5.7a).**
   - A keyboard's reports are read without their number, a mouse's with it. Why: so did the bring-up, one over Bluetooth and the other over USB (OPEN_QUESTIONS "A Bluetooth mouse's report number").
