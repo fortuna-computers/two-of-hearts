@@ -99,7 +99,7 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - If the driver restarted with something not flushed, the mark stays on. Why: nobody knows what was lost; keeping copies of all that isn't flushed would cost memory.
   - A failed saving is tried every 5 seconds and logged once. Why: the disk may recover, and a broken one must not fill the log.
   - `fs_unmount` unmounts even if the card can't be saved. Why: a broken card could never be unmounted; its mark tells.
-  - A card unmounted by hand stays so after a restart of the driver. Why: `repair` may be writing to it.
+  - A card unmounted by hand stays so after a restart of the driver. Why: someone may be writing to the raw card (when decided, `repair`, which since 2026-12-28 ends the OS instead).
   - `fs_stop` leaves the cards mounted. Why: a later write puts the mark on again, which is right.
   - fs's thread has a note that there is work, besides being woken. Why: a call of its own that waits for a driver takes the waking. That made `fs-cards` wait for ever.
 - **2026-12-27, After a power cut, `.removed` loses only its names (7.19).** (Andre, Claude's pick.) On a card that has the "not finished" mark when it is mounted, the names in `.removed` are taken away without freeing their space; `repair` (11.2) frees it later. Without the mark, they are removed as now. Why: FatFs renames in two writes, so a cut between them leaves two names for the same content, and freeing it through the one in `.removed` destroys the file that the other still leads to. The worst is then lost space. The mark stays until a repair, so every later mount does the same.

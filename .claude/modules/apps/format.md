@@ -4,10 +4,6 @@ Kshell's command that prepares a card as FAT32 or exFAT. General decisions: DECI
 
 Two parts, both in `kshell/`: the formatting code (11.1a), which knows only sectors, and the command around it (11.1b), which asks for confirmation, ends the OS (DECISIONS "`format` and `repair` end the operating system"), gives the code the card's sectors and talks to the user. Why: the first can be tested alone, on images.
 
-## Open design questions
-
-- The small choices of the commands (Claude's proposals, being discussed).
-
 ## Decisions
 
 - **2026-12-28, The formatting code (11.1a).** (Andre, Claude's picks.)
@@ -21,3 +17,11 @@ Two parts, both in `kshell/`: the formatting code (11.1a), which knows only sect
   - Files start at a multiple of 4 MB (FAT32) or 16 MB (exFAT). Why: flash is erased in large blocks, and writes that match them are faster.
   - Refused: a card too small for the format, or of 2 TB or more. Why: the partition table and our FatFs count sectors in 32 bits.
   - No name (label) for the card. Why: `f_mkfs` doesn't write one. Another task if Andre wants it.
+- **2026-12-28, The small choices of `format` and `repair` (11.1b, 11.2).** (Andre, Claude's picks.)
+  - `format sd` chooses the format by size; `format sd fat32` and `format sd exfat` force one.
+  - The question shows the card's size, format and name, and says that the computer will restart afterwards.
+  - `format` needs the word `yes`, `repair` only `y`. Why: `format` erases everything.
+  - `-y` skips the question, as in `format -y sd`. Why: tests and scripts.
+  - Before the question: no card, a read-only one, a PC folder in the emulator, or one that `repair` doesn't know yet (exFAT) is an error, and the OS goes on.
+  - They show their progress, and can't be cancelled.
+  - `repair` stops at an error, says what it had already fixed, and leaves the "not finished" mark.
