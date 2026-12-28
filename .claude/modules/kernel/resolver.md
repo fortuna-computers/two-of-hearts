@@ -1,6 +1,6 @@
 # resolver
 
-The heart of the kernel: programs reach everything by a path, as a stream, a block or a database, and the resolver finds the module that has it and calls it. The common work is here, so that modules stay small. It joins the old `resolver` and `view` (DECISIONS "`resolver` and `view` are one module"). Tasks 7.4, 7.23 and 7.24 (finding, registering, files), 7.5a1 to 7.5a6 (databases), 7.5b (streams and blocks), 7.5c (what databases need of streams). Design finished on 2026-12-28 (Andre).
+The heart of the kernel: programs reach everything by a path, as a stream, a block or a database, and the resolver finds the module that has it and calls it. The common work is here, so that modules stay small. It joins the old `resolver` and `view` (DECISIONS "`resolver` and `view` are one module"). Tasks 7.4, 7.23 and 7.24 (finding, registering, files), 7.5a1 to 7.5a6 (databases), 7.5b1 to 7.5b4 (streams and blocks), 7.5c (what databases need of streams). Design finished on 2026-12-28 (Andre).
 
 The choices without a reference are in Decisions, "The small choices".
 
@@ -36,7 +36,7 @@ Error (*update)(Resource *resource, const DbChange *changes);          /* at a f
 - **A stream of a module has `read` and `write`, which never wait** (Decisions, "Modules never wait"). They do what is possible now; the resolver puts the program to sleep, with its time limit, and tries again when the module calls `resolver_ready`:
 
 ```c
-Error (*read)(Resource *resource, uint64_t *position, void *to, size_t size, size_t *got);
+Error (*read)(Resource *resource, uint64_t *position, void *to, size_t size, size_t *got, char *sender);
 Error (*write)(Resource *resource, const void *from, size_t size, size_t *written);
 void resolver_ready(Resource *resource);     /* the module calls it: something to read, or room to write */
 ```
@@ -92,7 +92,7 @@ void resolver_remove(Place *place);        /* the device, and what is mounted fr
   - `read` with nothing to give now, and `write` without room, return `ERROR_NOTHING_NOW`, and the resolver waits.
   - A reader of `/dev/log` that fell behind gets `ERROR_STREAM_LOST` once, and its position moves to the oldest line that still exists.
   - A link is a resource of type `RESOURCE_LINK`, and `target` says where it leads. `map` is for what is already in memory, such as the screen; a file is read into memory by the resolver.
-  - The resolver holds none of its own locks during a callback. `resolver_ready` and `resolver_changed` only take note and wake, so a module may call them with its lock held. What arrives between a `read` and the sleep isn't lost: the resolver counts the calls to `resolver_ready`, and reads again if the count changed.
+  - The resolver holds none of its own locks during a callback. `resolver_ready` and `resolver_changed` only take note and wake, so a module may call them with its lock held. What arrives between a `read` and the sleep isn't lost: the thread is in the list of those waiting before it reads, and `resolver_ready` marks it (7.5b1).
   - Any number of `list` and `get` can run at the same time.
 
 ```c
@@ -247,6 +247,7 @@ Error db_move(Database *from, const char *key, Database *to, const char *new_key
 Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limit_ms);
 Error stream_close(Stream *stream);
 Error stream_read(Stream *stream, void *to, size_t size, size_t *got, uint32_t limit_ms);
+Error stream_read_from(Stream *stream, void *to, size_t size, size_t *got, char *sender, size_t sender_size, uint32_t limit_ms);
 Error stream_write(Stream *stream, const void *from, size_t size, size_t *written, uint32_t limit_ms);
 Error stream_move(Stream *stream, int64_t distance, MoveFrom from, uint64_t *position);
 
@@ -406,6 +407,22 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - Until `copy` (7.7), moving files between two devices is "not supported".
   - An action of the resolver, `do resolver get PATH KEY`. Why: no program can try the calls before `process`.
   - What needs streams became 7.5c.
+
+- **2026-12-28, `stream_read_from` says who sent a message (7.5b).** (Andre.) A second call, which also gives the sender as text: `"12"` for a program, `"10.0.0.5:53"` in UDP. Why: nearly every read is of something without a sender, so `stream_read` stays short; one text serves programs and the network; POSIX has `read` and `recvfrom` in the same way. The cost: one more call, and a program that wants the number converts it. Rejected: more parameters in `stream_read`.
+
+- **2026-12-28, The plan of streams and blocks (7.5b).** (Claude's picks, Andre agreed, except where it says otherwise.)
+  - A pipe opened with `OPEN_WRITE` can only be written. Why: `OPEN_WRITE` also reads elsewhere, and the writer would count as a reader and never learn that the real one is gone.
+  - A pipe ends, or says that nobody reads, only after it had a first writer or reader. Why: otherwise whichever program starts first gets an error.
+  - Only messages have a sender. Why: one read of plain bytes can mix several writers.
+  - A message over the stream's maximum, or a maximum over the queue, is a bad request.
+  - A module's `read` gets a place for the sender, 64 bytes. For UDP.
+  - Answering a UDP sender, and the time limit of a slow open, wait for `net` (7.15).
+  - A mapped file is read into memory once, and written back at a flush and when the last program that mapped it closes it, also after a crash. Why: unlike a database, there is no half-made change to throw away. It must leave 2 MB free, and can't change size meanwhile.
+  - Closing a stream ends the calls that wait on it, with `ERROR_GONE`.
+  - `res_lock` goes to `process` (7.8), which knows who holds what; `res_wait` and `res_flush` are built there over `stream_wait` and the flush of each type.
+  - An action, `do resolver read PATH`. Why: no program can try the calls before `process`.
+  - Not in what Andre saw, chosen while writing the plan: a module's `read` or `write` with NULL instead of memory only says whether it could, and takes nothing. Why: `res_wait` must ask without taking a message.
+  - The same: a save of a mapped file writes only the pieces that differ. Why: the kernel can't see writes through a pointer, and an unchanged file should keep its date.
 
 ## Open design questions
 
