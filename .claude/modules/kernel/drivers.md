@@ -100,6 +100,7 @@ What all drivers share, and the interface of each device type. What it does: `do
 - **2026-12-27, The Nano's I2C bus, RTC and NVRAM (5.4).** (Andre; the smaller ones are Claude's picks that he approved.)
   - The RTC is the P4's own clock for now, and says that the time can't be trusted after a reset or a power cut. Why: small, testable without parts, and `system` (7.9) gets a real clock. If 2.9b brings a DS3231, only the inside of the driver changes. Rejected: no `rtc` on the Nano until then.
   - The NVRAM uses IDF's NVS (`nvs_flash`). Why: it spreads the wear, survives power cuts, and our limits fit it. Rejected: a format of our own, more code for the hardest part.
+  - Whether the time was set is a mark in `LP_STORE0`, a register that a reset erases together with the time (5.4b). Why: after a reset IDF's clock just starts again from 0, and nothing else says so. A restart by software puts the time off by less than 9 ms, all that the measurement could tell.
   - 100 kHz for every chip on the I2C bus. Why: the EDID needs it, and the codec works at it.
   - A bus held low that the driver can't free makes it fail, with the line's name in the log, until a restart by hand. The rest of the computer goes on.
   - `do i2c_bus scan` lists the addresses that answer. Why: for what is plugged into the Qwiic connector.
