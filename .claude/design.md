@@ -794,7 +794,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 - **POSIX**: `read` and `write` use the block at the descriptor's position if there is one, else the stream. A database therefore opens in an editor such as vi as its text, TOML or JSON (DECISIONS "The name of a file says if it is TOML or JSON").
 - **Files** open as a stream, a block or a database (DECISIONS). Claude's proposals that follow from it:
   - A file's database is its *contents*. Its size, date and marks are in its entry in the folder (DECISIONS); that is POSIX's `stat`. Whether `res_info` is still needed is to be seen.
-  - An open file has a position, kept by the kernel and shared by every program it was handed to (DECISIONS). A file opened again starts at the beginning. To define: the calls that read, write and move at that position, as `block_read` and `block_write` take one of their own.
+  - An open file has a position, kept by the kernel and shared by every program it was handed to (DECISIONS). A file opened again starts at the beginning. Only an open stream has it (`modules/kernel/view.md` "Only streams have a position"). To define: the call that moves it.
   - `db_open` on a file that isn't valid TOML or JSON, whichever its name says, fails and says at which line.
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
   - On the FAT card a database is its TOML or JSON file, written whole on close or on `res_flush` (DECISIONS). A flush also writes the changes other programs made to the same database; those of a program that crashes aren't saved by the crash (DECISIONS "A crash doesn't save a database"). How it is saved: `modules/kernel/view.md`.

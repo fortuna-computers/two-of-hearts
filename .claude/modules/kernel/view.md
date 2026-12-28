@@ -25,6 +25,7 @@ The choices without a reference are in "The small choices", below.
 
 ## Streams
 
+- **A file as a stream**: read or written from start to end; the kernel keeps the position, and each call uses and moves it in one step, so two threads never get the same piece (Decisions, "Only streams have a position").
 - **Several readers of a stream**: each message to one of them (the default), or all messages to everyone, as chosen by whoever creates it (DECISIONS "Two kinds of stream: one reader each, or everyone").
 - **The end of a stream**: it stays open without writers, unless it was created as a pipe, which ends with its last writer (DECISIONS "A stream ends with its writers only if it was created so").
 - **The queue**: 4 KB, unless the creator asks for another size, up to 1 MB.
@@ -33,6 +34,7 @@ The choices without a reference are in "The small choices", below.
 
 ## Blocks
 
+- **No position**: each read or write says where (Decisions, "Only streams have a position").
 - **Size**: a block in memory can grow or shrink, but not while a program has it mapped.
 - **A mapped file**: programs that read or write it with calls see the same data as those that mapped it.
 
@@ -67,6 +69,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
 
 - **2026-12-27, The small choices (7.5).** (Claude's picks, Andre agreed.) Everything above without a reference. `block_open_as` goes away: the name of a file decides its format. This file is `view`'s own.
 - **2026-12-27, A save follows a renamed file (7.5).** (Andre.) `game.toml` renamed to `old.toml` while a program has it as a database is saved as `old.toml`; renamed to `game.json`, the next save writes JSON. Why: open files already behave so, and every rename passes through `view`, as a change of a key in a folder. The cost: `view` updates its open databases on every rename, of the folders above too. Rejected: saving to the old name, which would bring the file back; refusing the rename.
+- **2026-12-27, Only streams have a position (7.5b).** (Andre.) A file open as a stream has the position that is shared with the programs it is handed to; one open as a block has none, and each call says where. Why: `cat` uses the same loop for a file, a pipe or a connection, and threads that read parts of a block have nothing to share. The cost: a program that wants both opens the file twice, and POSIX's `lseek` needs a call that moves the position of a stream, an error on a pipe. Rejected: blocks with a position too, as in POSIX (two ways to read a block).
 
 ## Open design questions
 
