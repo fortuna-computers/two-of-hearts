@@ -129,3 +129,9 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - `card-folder.c` refuses to move a folder with something in it to `.removed`. Why: `files.c` moves there a folder that is replaced, having seen nothing in it, but it may have hidden things, which would disappear from where the user put them.
   - A file that replaces another gets the capitals that were asked for. Why: it is what a rename says.
   - Something hidden counts with other capitals too. Why: beside a FIFO `fifo`, a new `FIFO` would be the same name on a card.
+- **2026-12-28, How the contents of a file are replaced (7.5a5).** (Claude, while developing the plan; why it is done so: `resolver.md` "A module replaces the contents of a file".)
+  - The name of an open file comes from a list of its folder (`real_name` in `fat.c`, `tree_real_name` in `tree.h`). Why: FatFs's `f_stat` gives back the name with the capitals it was asked for. A short name, or other capitals outside ASCII, are found by the file's id, tried only on those of the same size and date.
+  - On exFAT the free space is checked before anything is written. Why: FatFs can't free all of a new content that is in pieces before its entry is written, so a full card would lose space.
+  - On FAT32 the entry is saved once more after the old space is freed. Why: FatFs writes the card's count of free space only when it saves something, and `fsck` found it wrong.
+  - If only freeing the old space fails, the call is `OK` and the log says that space was lost. Why: the file has its new contents, and an error would say that it doesn't.
+  - `fs-cuts` accepts a half-written number in the table of FAT12. Why: there a number may be in two sectors; it was of a new content that no file had yet.
