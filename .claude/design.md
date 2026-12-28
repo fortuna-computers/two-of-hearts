@@ -519,7 +519,7 @@ The same table lists the actions of the driver or module (DECISIONS "Drivers and
 
 Each command on a resource takes a path, and opens and closes it by itself: `read /sd/notes.txt`, `write /proc/12/signals stop` (DECISIONS "Kshell's commands on resources open and close by themselves").
 
-A crude full-screen text editor, `edit`, serves files and databases; a database appears as TOML or JSON, by its name (DECISIONS "The name of a file says if it is TOML or JSON"), and a save with an error in it is refused, says the line, and stays in the editor. `set /settings/audio volume 40` changes one key of a database (DECISIONS "Kshell has one text editor, and `set` for a single value"). `unset /settings/audio volume` deletes one key.
+A crude full-screen text editor, `edit`, serves files and databases; a database appears as TOML or JSON, by its name (DECISIONS "The name of a file says if it is TOML or JSON"), and a save with an error in it is refused, says the line, and stays in the editor. `set /settings/system audio/volume 40` changes one key of a database (DECISIONS "Kshell has one text editor, and `set` for a single value"). `unset /settings/system audio/volume` deletes one key.
 
 The programs are paused, but `run 2000` lets them go for 2000 milliseconds, and `run` until a key is pressed (DECISIONS "Kshell can let the programs run for a while"). A program that draws straight to the screen, such as a full-screen game, stays paused, and kshell says so.
 
@@ -555,7 +555,7 @@ The commands (DECISIONS "Kshell's list of commands and small choices", "Kshell u
 | `exit` | leaves kshell, and the programs go on | no |
 
 Small choices:
-- `set sound.volume 40` changes only the running value, until a restart. To keep a change: `set /settings/audio volume 40`.
+- `set sound.volume 40` changes only the running value, until a restart. To keep a change: `set /settings/system audio/volume 40`.
 - Kshell checks each address of a list and stops at a limit, so that a list damaged by a crash can't trap it. `ram` and `wram` check every address too.
 - `check`: "recent" errors are from the last 10 minutes, and waiting "too long" for a lock is over 5 seconds.
 - `read` on a stream prints what is already in it and returns at once (DECISIONS "Kshell doesn't show a stream live"). It takes the messages, so the program won't get them.
@@ -594,7 +594,7 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `resolver` | Where programs reach everything, by a path, as a stream, a block or a database. Gives each module its path, finds what is at a path, follows links, lists `/` and `/dev`, and calls the module that has the thing. Also the common work: databases to and from TOML and JSON, changes not flushed yet, waiting, turns between threads |
 | `process` | `/proc`: starting and ending programs, threads, memory, `signals`, pause, registered names. Also what each program has open: positions, locks, waiting for several at once, closing everything when it ends |
 | `ipc` | The streams, blocks, databases and mutexes that programs create, in `/share` and `/proc` |
-| `settings` | `/settings`: the defaults from `/rom` plus the changes on the card; secrets in the flash |
+| `settings` | `/settings`: the defaults from `/rom/settings` plus the changes in `/sd/settings`; secrets in the flash ("Settings" below) |
 | `copy` | Copies and moves between places of different modules or cards, and the progress of those in the background (`/proc/<number>/jobs`) |
 | `fs` | Files on the card, and mounting |
 | `ramdisk` | Files in `/tmp` |
@@ -685,6 +685,20 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Desi
 - **The small choices**: DECISIONS "The file systems' small choices".
 
 Open, for the settings module: whether removing a key from a database in `/settings` brings back its default from `/rom` (kshell's `unset` expects it). Also, `/settings/mounts` isn't like the other settings. It isn't saved, the kernel changes it when a card comes or goes, and a change by a program must reach fs, which may refuse it (a file is open). fs can't own a path inside `/settings` (DECISIONS "A path is registered at any depth, but never inside another's"): either `settings` passes it on, or it moves out, for example to `/mounts` (Andre, 2026-12-27: it may move if necessary).
+
+### Settings
+
+The module `settings` (7.10), being designed since 2026-12-28.
+
+- **What there is** (DECISIONS "`/settings/system` is for the kernel, the rest for programs"): `/settings/system` has the settings of all the kernel modules; every other database in `/settings` belongs to a program, such as `/settings/editor`.
+- **Where they are kept** (DECISIONS "Settings are kept in two folders, `/rom/settings` and `/sd/settings`"): the defaults in `/rom/settings`, and in `/sd/settings` only the fields the user changed. Each database in `/settings` is made from the two files with its name.
+- **Secrets** are in the ESP's flash, write-only (DECISIONS "Secret settings are write-only").
+
+Open:
+- Inside `/settings/system`, one part for each module (`[audio]`, key `audio/volume`): Claude's proposal, not agreed yet. The examples of kshell in this file already use it.
+- How the settings in a device's folder (`/dev/audio/settings`) relate to those in `/settings/system`: whether a change there is still there after a restart.
+- Whether removing a key brings back its default.
+- What else is left: a file changed directly on the card, who checks a value and who hears of a change, programs that aren't in the ROM, secrets, the card missing or full, `mounts`, comments.
 
 ### Devices
 
