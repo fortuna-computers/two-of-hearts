@@ -776,11 +776,9 @@ Split between the kernel and an application, which also manages the fonts (DECIS
 A resource's types (stream, block, database) are ways to see the same data (DECISIONS). Claude's proposals, not agreed yet:
 
 - **It says what it is.** Each resource declares which of the three it has, and anyone can ask. An operation on a type it lacks fails with one clear error.
-- **Draft of the calls** (names provisional). Each type has its own open, close and handle type (DECISIONS), so the C compiler catches a stream call on a block:
+- **Draft of the calls** (names provisional; those of streams and blocks are settled, in `modules/kernel/view.md`). Each type has its own open, close and handle type (DECISIONS), so the C compiler catches a stream call on a block:
 
 ```
-stream     stream_open  stream_close  stream_read  stream_write
-block      block_open   block_close   block_read(pos)  block_write(pos)  block_size  block_resize  block_map
 database   db_open      db_close      db_get  db_set  db_update  db_list  db_remove  db_create  db_rename  db_move  db_copy
 any        res_info(path)             res_wait (handles of any type)  res_lock  res_unlock  res_flush
 ```
@@ -794,7 +792,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 - **POSIX**: `read` and `write` use the block at the descriptor's position if there is one, else the stream. A database therefore opens in an editor such as vi as its text, TOML or JSON (DECISIONS "The name of a file says if it is TOML or JSON").
 - **Files** open as a stream, a block or a database (DECISIONS). Claude's proposals that follow from it:
   - A file's database is its *contents*. Its size, date and marks are in its entry in the folder (DECISIONS); that is POSIX's `stat`. Whether `res_info` is still needed is to be seen.
-  - An open file has a position, kept by the kernel and shared by every program it was handed to (DECISIONS). A file opened again starts at the beginning. Only an open stream has it (`modules/kernel/view.md` "Only streams have a position"). To define: the call that moves it.
+  - An open file has a position, kept by the kernel and shared by every program it was handed to (DECISIONS). A file opened again starts at the beginning. Only an open stream has it (`modules/kernel/view.md` "Only streams have a position"). `stream_move` moves it.
   - `db_open` on a file that isn't valid TOML or JSON, whichever its name says, fails and says at which line.
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
   - On the FAT card a database is its TOML or JSON file, written whole on close or on `res_flush` (DECISIONS). A flush also writes the changes other programs made to the same database; those of a program that crashes aren't saved by the crash (DECISIONS "A crash doesn't save a database"). How it is saved: `modules/kernel/view.md`.

@@ -66,6 +66,29 @@ To move to the plan when it is written, and from there to `doc/`.
   - Adds a key whose value has these items; an error if the key exists. `key` can be a path in a plain database (`players/3`). `items` is the same `Item` as in `db_keys_next`, each with its type (`{ "to", ITEM_TEXT, .text = "/sd2/music" }`), so that the number 0 isn't taken for an empty item.
   - All or nothing: the owner gets the whole value at once. Checking that the key is free and adding it are one step. The kernel copies `items` before using them.
   - A simple value is still `db_set_int(db, "score", 50)`, which creates a missing key.
+- **Streams and blocks** (Andre, 2026-12-27; what each does: "Streams", "Blocks" and "The small choices of streams and blocks"):
+
+```c
+Error stream_open(const char *path, unsigned how, Stream **stream);
+Error stream_close(Stream *stream);
+Error stream_read(Stream *stream, void *to, size_t size, size_t *got, uint32_t limit_ms);
+Error stream_write(Stream *stream, const void *from, size_t size, size_t *written, uint32_t limit_ms);
+Error stream_move(Stream *stream, int64_t distance, MoveFrom from, uint64_t *position);
+
+Error block_open(const char *path, unsigned how, Block **block);
+Error block_close(Block *block);
+Error block_read(Block *block, uint64_t position, void *to, size_t size, size_t *got);
+Error block_write(Block *block, uint64_t position, const void *from, size_t size, size_t *written);
+Error block_size(Block *block, uint64_t *size);
+Error block_resize(Block *block, uint64_t size);
+Error block_map(Block *block, void **memory);
+```
+
+  `how` is made of `OPEN_READ`, `OPEN_WRITE`, `OPEN_CREATE`, `OPEN_NEW`, `OPEN_EMPTY` and `OPEN_END`. `block_write` takes `AT_END` as a position.
+- **Threads: Claude's proposals, not agreed yet** (2026-12-27), for 7.5a:
+  - Waiting for a change: the program keeps the number of the last change it saw, so that one between reading and waiting isn't missed, and one thread's wait doesn't clear it for another.
+  - A call that reads several keys in one step, as `db_update` changes them; `db_move` and `db_copy` say whether to replace what exists; a separate call adds to a list and returns the position.
+  - A lock belongs to a thread, not to the open resource.
 - **Left for the `/design` session of 7.5a**: `db_add` as above; the calls that read and change each type; changing several keys at once (`db_update`); removing, renaming, moving; waiting for a change; how the line of an invalid file comes back; the callbacks of the modules that receive these changes, and who owns the memory of a text that a `get` returns. Each checked for threads (DECISIONS "The calls for resources are safe with threads").
 
 ## Decisions
@@ -80,9 +103,17 @@ Those about what programs see are in DECISIONS, marked (7.5).
 - **2026-12-27, A write to a stream is one piece (7.5b).** (Andre.) Of any size, also bigger than the queue. Why: the program needs no loop to send the rest, and what two threads write never mixes. The cost: a short write can wait long behind a big one with a slow reader. Rejected: as in POSIX, only short writes kept whole, and a long one that takes a part and returns `OK`.
 - **2026-12-27, Opening can create a file (7.5b).** (Andre.) `stream_open` and `block_open`, with `OPEN_CREATE` or `OPEN_NEW`. Why: saving a file is one line instead of four, and nobody can remove it between the two steps; a file needs nothing but its name, while a stream or a link needs more. The cost: two ways to create a file, since adding it to the folder still works. Changes "A resource is created in its parent, then opened" for files only. Rejected: a helper in the C library that does both steps (the gap stays).
 - **2026-12-27, A mapping lasts until the block is closed (7.5b).** (Andre.) Why: one thing to remember, and one part of a program can't take the memory from another without closing the block itself. The kernel doesn't see the uses of the pointer, so a program must be done with it in all its threads before closing. In the POSIX library `mmap` opens a block of its own and `munmap` closes it. The cost: to free the memory of a mapped file, a program closes it and opens it again. Rejected: `block_unmap`, with the maps counted.
+- **2026-12-27, The small choices of streams and blocks (7.5b).** (Claude's picks, Andre agreed.)
+  - `stream_move` moves the position of a file, from `FROM_START`, `FROM_HERE` or `FROM_END`, and says where it is; on anything else it is an error.
+  - `stream_read` waits for the first byte or message, not for `size` bytes.
+  - A message too long for the reader: `ERROR_STREAM_MESSAGE_TOO_LONG`, `got` has its length, and it stays in the stream.
+  - Time limits are in milliseconds, 0 or `FOREVER`; the error is `ERROR_TIME_LIMIT`. The block calls have none.
+  - `block_read` past the end is `OK` with fewer bytes, or 0. `block_write` past the end makes the block bigger, with zeros in the gap; an error if it is mapped.
+  - Closing always closes, even if the save fails, and says so. To try again, a program calls `res_flush` before closing.
+  - `got`, `written` and `position` can be `NULL`.
+  - The entry that creates a stream: `type = "stream"`, `readers` (`"one"` or `"everyone"`), `pipe`, `message` (the largest, 0 for plain bytes), `queue`, `keep` (new readers of an "everyone" stream start with the messages still kept). Only `type` is required. For a block in memory: `type = "block"` and `size`.
 
 ## Open design questions
 
-For `/planning`:
-- The calls of streams and blocks, exactly (7.5b). They are interfaces between modules, so Andre decides them. Those of databases: "The calls of programs, agreed so far".
+- The calls of databases (7.5a), in a `/design` session: "The calls of programs, agreed so far".
 - When a save swaps the files, the new one needs the marks (executable, read-only) of the old one.
