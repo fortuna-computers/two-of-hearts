@@ -165,6 +165,8 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-28: how much memory the kernel and kshell may use is in `platform_limits.h`, one in each platform's folder (7.27a; `doc/internals/platform.md` "platform_limits.h"), with the values it had. A new stack, or buffer of 1 KB or more kept for good, gets its size there. The board was left with the test build: `make nano-flash` puts the OS back.
 
+- 2026-12-28: `make test-small`, also in `make test-all`, checks the kernel's memory against a budget that only Andre raises (7.27b; `doc/internals/emulator.md` "The memory budget"): the idle kernel with small limits takes 150 KB of 165. A new limit goes in `test/small/platform_limits.h` too. The board was left with the OS.
+
 ## Next
 - By hand, for Andre (5.9): `scripts/pc-link.py --nano do sound tone` at volumes 30 and 100 (`set sound.volume 30`): no click or hiss before and after; then `do sound restart` while it sounds.
 - By hand, for Andre (5.6): with the OS on the board, take the card out and put it in, watching `show sd`, `show fs`, the log, and the monitor for a blink of blue when there is video (`design.md` "Disk").
