@@ -27,6 +27,8 @@ Error (*write)(Resource *resource, const void *from, size_t size, size_t *writte
 void resolver_ready(Resource *resource);     /* the module calls it: something to read, or room to write */
 ```
 
+- **Threads take turns in the resolver** (Decisions, "The resolver makes threads take turns"): for each resource, one `read` at a time, one `write` at a time and one `update` at a time. A `read` and a `write` can run together, and the callbacks run in the thread of whoever called. A module still needs its own lock for what its own threads use too.
+
 To settle, in this order:
 
 1. (Settled, above.) Left: the name of that struct. `Resource` is already, in `res_wait` and `res_lock` (`view.md`), what a program has open.
@@ -35,7 +37,7 @@ To settle, in this order:
 4. The types that register, their paths, and the numbers of a second device, which should stay the same after a restart.
 5. What isn't a device: `/proc`, `/share`, `/settings`, `/net`.
 6. A device that goes away while it is open, or during a callback.
-7. Threads (being discussed): which callbacks can run at the same time, which locks are held during them, what arrives between a `read` and the sleep.
+7. Threads: what is left. Claude's proposal, not agreed yet: any number of `list` and `get` at the same time; the resolver holds none of its internal locks during a callback; `resolver_ready` only counts and wakes, so a module may call it with its own lock held; if that count changed since before a `read`, the resolver reads again instead of sleeping.
 8. What is kept by `process` and `ipc`, and what by the resolver.
 9. The borders inside the module: paths, streams, blocks, databases, TOML and JSON.
 
@@ -82,6 +84,8 @@ What it does: `doc/internals/resolver.md`.
 - **2026-12-28, A database has `list`, `get` and `update` (7.4, 7.5).** (Andre; he chose the name `update`, which replaces `change`.) Why: a module writes three functions, and the resolver makes the rest from them. The cost: values read one after the other can be from slightly different moments, and without a table of rows only the module knows which keys are read-only and of what type, so that error comes from the flush, not from the call that sets the value. Rejected: one function that gives all the values at once (reading one key would work out all of them).
 
 - **2026-12-28, Modules never wait (7.4, 7.5).** (Andre.) The resolver does the sleeping, for every stream. Why: time limits, `res_wait` on several resources and a program stopped while it waits are written once. The cost: a module that forgets `resolver_ready` leaves programs asleep until their time limit. Rejected: a `read` that waits inside the module, with a time limit (no good way to wait for two modules at once).
+
+- **2026-12-28, The resolver makes threads take turns (7.4, 7.5).** (Andre.) The second thread that writes to a resource waits until the first one's piece is all in; the same for two reads and two flushes. Why: "A write to a stream is one piece" (`view.md`) needs it, and it is written once, so a new module can't forget it. The cost: a slow write holds up the others on that resource, each until its time limit. Rejected: each module doing it.
 
 ## Open design questions
 
