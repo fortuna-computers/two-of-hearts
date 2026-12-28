@@ -6,8 +6,8 @@
 
 #include "part.h"
 
-/* Registers the part, and takes all the memory. actions: more of them for the part, ending with a
- * row of zeros, for the test build; or NULL. Once, before drivers_start. */
+/* Registers the part, and takes the connection's memory. actions: more of them for the part, ending
+ * with a row of zeros, for the test build; or NULL. Once, before drivers_start. */
 void pc_link_init(const Action *actions);
 
 /* From now on it answers. Once, when the list of parts no longer changes: after drivers_start. */

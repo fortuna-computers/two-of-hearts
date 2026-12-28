@@ -16,24 +16,24 @@ static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "the messages are copie
 static_assert(sizeof(AnswerStart) % 8 == 0, "the struct after it must be aligned");
 
 typedef enum {
-    FREE,
     WAITING,
     RUNNING,  /* only its thread uses it, without the lock */
     FINISHED, /* only the thread of pc-link.c uses it, without the lock */
 } State;
 
-typedef struct {
+typedef struct Request {
+    struct Request *next;
     State state;
     uint32_t connection;
-    uint64_t order; /* they begin in the order they came */
     size_t request_size, answer_size;
     _Alignas(8) uint8_t request[PACKET_DATA_MAX];
     _Alignas(8) uint8_t answer[PACKET_DATA_MAX];
-} Place;
+} Request;
 
-static Lock requests_lock; /* covers all below, but what State says */
-static Place *places;
-static uint64_t last_order;
+static Lock requests_lock; /* covers the list and each state */
+/* In the order they came. Only the thread of pc-link.c adds and removes, so it may walk the list
+ * without the lock. */
+static Request *first;
 static Thread *threads[THREADS]; /* set before the first request */
 static void (*tell_finished)(void);
 
@@ -41,11 +41,6 @@ void requests_init(void (*finished)(void))
 {
     lock_init(&requests_lock);
     tell_finished = finished;
-    places = mem_alloc(REQUESTS_MAX * sizeof *places);
-    if (!places)
-        kernel_crash("no memory for the requests of the PC link");
-    for (unsigned i = 0; i < REQUESTS_MAX; i++)
-        places[i].state = FREE;
 }
 
 /* ---- Carrying out ---- */
@@ -63,56 +58,55 @@ static Error run_introspect(const RequestStart *start, const void *request, size
     return e;
 }
 
-static void run(Place *place)
+static void run(Request *request)
 {
     RequestStart start;
     AnswerStart answer;
     size_t size = 0;
 
-    memcpy(&start, place->request, sizeof start);
+    memcpy(&start, request->request, sizeof start);
     answer.number = start.number;
     if (start.call == CALL_INTROSPECT)
-        answer.error = run_introspect(&start, place->request + sizeof start,
-                                      place->request_size - sizeof start,
-                                      place->answer + sizeof answer, &size);
+        answer.error = run_introspect(&start, request->request + sizeof start,
+                                      request->request_size - sizeof start,
+                                      request->answer + sizeof answer, &size);
     else
         answer.error = ERROR_NOT_SUPPORTED;
-    memcpy(place->answer, &answer, sizeof answer);
-    place->answer_size = sizeof answer + size;
+    memcpy(request->answer, &answer, sizeof answer);
+    request->answer_size = sizeof answer + size;
 }
 
 /* The oldest one that waits, or NULL. */
-static Place *begin_next(void)
+static Request *begin_next(void)
 {
-    Place *next = NULL;
-
     lock(&requests_lock);
-    for (Place *p = places; p < places + REQUESTS_MAX; p++)
-        if (p->state == WAITING && (!next || p->order < next->order))
-            next = p;
+    Request *next = first;
+    while (next && next->state != WAITING)
+        next = next->next;
     if (next)
         next->state = RUNNING;
     unlock(&requests_lock);
     return next;
 }
 
-static void set_state(Place *place, State state)
+/* From here on the request is the link's, which may free it at once. */
+static void set_finished(Request *request)
 {
     lock(&requests_lock);
-    place->state = state;
+    request->state = FINISHED;
     unlock(&requests_lock);
 }
 
 static void run_requests(void *arg)
 {
-    Place *place;
+    Request *request;
 
     (void)arg;
     for (;;) {
-        while (!(place = begin_next()))
+        while (!(request = begin_next()))
             thread_sleep(FOREVER);
-        run(place);
-        set_state(place, FINISHED);
+        run(request);
+        set_finished(request);
         tell_finished();
     }
 }
@@ -128,54 +122,75 @@ void requests_start(void)
 
 /* ---- For the thread of the link ---- */
 
-bool requests_add(uint32_t connection, const void *message, size_t size)
+Error requests_add(uint32_t connection, const void *message, size_t size)
 {
-    Place *place = places;
+    if (requests_open() == REQUESTS_MAX)
+        return ERROR_BAD_REQUEST;
+    Request *request = mem_alloc(sizeof *request);
+    if (!request)
+        return ERROR_NO_MEMORY;
+    request->next = NULL;
+    request->state = WAITING;
+    request->connection = connection;
+    request->request_size = size;
+    memcpy(request->request, message, size);
 
     lock(&requests_lock);
-    while (place < places + REQUESTS_MAX && place->state != FREE)
-        place++;
-    if (place == places + REQUESTS_MAX) {
-        unlock(&requests_lock);
-        return false;
-    }
-    place->connection = connection;
-    place->order = ++last_order;
-    place->request_size = size;
-    memcpy(place->request, message, size);
-    place->state = WAITING;
+    Request **end = &first;
+    while (*end)
+        end = &(*end)->next;
+    *end = request;
     unlock(&requests_lock);
 
     for (unsigned i = 0; i < THREADS; i++) /* one of them will take it */
         thread_wake(threads[i]);
-    return true;
+    return OK;
 }
 
 void requests_forget(void)
 {
-    lock(&requests_lock);
-    for (Place *p = places; p < places + REQUESTS_MAX; p++)
-        if (p->state == WAITING)
-            p->state = FREE;
-    unlock(&requests_lock);
+    Request **place = &first;
+
+    while (*place) {
+        Request *request = *place;
+
+        lock(&requests_lock);
+        bool waits = request->state == WAITING;
+        if (waits)
+            *place = request->next;
+        unlock(&requests_lock);
+        if (waits)
+            mem_free(request);
+        else
+            place = &request->next;
+    }
 }
 
-static bool is_finished(const Place *place)
+static bool is_finished(const Request *request)
 {
     lock(&requests_lock);
-    bool finished = place->state == FINISHED;
+    bool finished = request->state == FINISHED;
     unlock(&requests_lock);
     return finished;
 }
 
 void requests_send(uint32_t connection, bool (*send)(const void *answer, size_t size))
 {
-    for (Place *p = places; p < places + REQUESTS_MAX; p++) {
-        if (!is_finished(p))
+    Request **place = &first;
+
+    while (*place) {
+        Request *request = *place;
+
+        if (!is_finished(request)) {
+            place = &request->next;
             continue;
-        if (p->connection == connection && !send(p->answer, p->answer_size))
+        }
+        if (request->connection == connection && !send(request->answer, request->answer_size))
             return;
-        set_state(p, FREE);
+        lock(&requests_lock);
+        *place = request->next;
+        unlock(&requests_lock);
+        mem_free(request);
     }
 }
 
@@ -183,9 +198,7 @@ unsigned requests_open(void)
 {
     unsigned count = 0;
 
-    lock(&requests_lock);
-    for (const Place *p = places; p < places + REQUESTS_MAX; p++)
-        count += p->state != FREE;
-    unlock(&requests_lock);
+    for (const Request *r = first; r; r = r->next)
+        count++;
     return count;
 }

@@ -132,3 +132,10 @@ After it:
 - The interrupt takes about 6% of core 0 while packets go out without pause.
 - The CRC-32 takes 0.26 us a byte: about 10% of core 0 with 32 requests open, which is 136 KB/s to the PC and 225 KB/s to the board.
 - 5 minutes with 8 requests open and 4,639 log lines among them: 109,624 answered, all lines whole; damaged, resent and missed: 0.
+
+Before and after 3.9, when a request's memory came to be taken as it arrives (2026-12-28, the OS on the board, one after the other):
+
+| | before | after |
+|---|---|---|
+| Free PSRAM with no request open (`heap`) | 32,115,224 bytes | 32,386,332 bytes: 265 KB more. The same after 5,000 requests |
+| 1,000 requests, 32 open, five times | 2.45 to 2.87 s, median 2.48 | 2.46 to 2.90 s, median 2.88 |

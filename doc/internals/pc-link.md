@@ -289,6 +289,7 @@ Nothing comes after `error` in these cases:
 |---|---|
 | `ERROR_OTHER_VERSION` | `version` isn't the kernel's |
 | `ERROR_BAD_REQUEST` | there is no such operation, or 32 requests were already open |
+| `ERROR_NO_MEMORY` | there was no memory for the request, which was not carried out |
 | `ERROR_NOT_SUPPORTED` | the PC can't make this call |
 
 - At most 32 requests may be open, sent and not answered.
@@ -352,7 +353,9 @@ How it works inside:
 - Four threads, `pc-link-work`, carry out the requests (`requests.c`).
 - Packets go out with the log's lock ([`log_write_packet`](kernel-log.md#log_write_packet)), so
   they never land inside a line.
-- All the memory, about 350 KB, is taken at the start.
+- The memory of the connection, 75 KB, and of the five stacks, 80 KB, is taken at the start. Each
+  request takes 8.3 KB when it arrives, enough for its answer too, and gives it back before the
+  answer goes out.
 
 ## pc-link.h
 
@@ -368,9 +371,9 @@ How it works inside:
 void pc_link_init(const Action *actions);
 ```
 
-Registers the part and takes all the memory. Once, before `drivers_start`. `actions` are more
-[actions](parts.md#actions) for the part, besides `restart`, in a table that ends with a row of
-zeros; or NULL.
+Registers the part and takes the memory of the connection. Once, before `drivers_start`.
+`actions` are more [actions](parts.md#actions) for the part, besides `restart`, in a table that
+ends with a row of zeros; or NULL.
 
 ### pc_link_start
 

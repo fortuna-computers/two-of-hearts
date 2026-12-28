@@ -197,6 +197,13 @@ static int link_value(const char *name)
     return value.row->type == VALUE_BOOL ? data.boolean : (int)data.unsigned_number;
 }
 
+/* All were answered, or forgotten, so none has memory. */
+static void check_all_freed(size_t free_before)
+{
+    STEP_UNTIL(link_value("requests") == 0);
+    CHECK(mem_free_size() == free_before);
+}
+
 static bool logged(const char *line)
 {
     static char log[64 * 1024 + 1];
@@ -379,6 +386,7 @@ static void test_documented_example(void)
 
 static void test_many_at_once(void)
 {
+    size_t free_before = mem_free_size();
     uint32_t slow = ask_run("fake", "wait");
 
     answers_count = 0;
@@ -389,11 +397,45 @@ static void test_many_at_once(void)
     atomic_store(&let_go, 1);
     const Answer *answer = wait_answer(slow);
     CHECK(answer->start.error == OK && strcmp((const char *)answer->data, "waited") == 0);
+    check_all_freed(free_before);
+}
+
+/* A request has its memory from when it arrives, for its answer too. Others that find none are
+ * refused, and the connection goes on. */
+static void test_memory_full(void)
+{
+    size_t free_before = mem_free_size();
+
+    uint32_t slow = ask_run("fake", "wait");
+    STEP_UNTIL(atomic_load(&waiting) == 1);
+    STEP_UNTIL(link_value("requests") == 1);
+    size_t taken = free_before - mem_free_size();
+    CHECK(taken > 8 * 1024 && taken < 9 * 1024);
+
+    void *rest = mem_alloc(mem_free_size() - 4 * 1024);
+    CHECK(rest);
+    const Answer *answer = wait_answer(ask_part("sound"));
+    CHECK(answer->start.error == ERROR_NO_MEMORY && answer->size == 0);
+    atomic_store(&let_go, 1);
+    answer = wait_answer(slow);
+    CHECK(answer->start.error == OK && answer->size == sizeof(IntrospectionText));
+    CHECK(strcmp((const char *)answer->data, "waited") == 0);
+    STEP_UNTIL(link_value("requests") == 0);
+    mem_free(rest);
+
+    rest = mem_alloc(mem_free_size() - 4 * 1024); /* now with no request open */
+    CHECK(rest);
+    CHECK(wait_answer(ask_part("sound"))->start.error == ERROR_NO_MEMORY);
+    CHECK(connection.state == CONNECTION_OPEN);
+    mem_free(rest);
+    CHECK(wait_answer(ask_part("sound"))->start.error == OK);
+    check_all_freed(free_before);
 }
 
 /* All the threads busy, for longer than the silence that ends a connection. */
 static void test_all_places_taken(void)
 {
+    size_t free_before = mem_free_size();
     uint32_t next = 0;
 
     answers_count = 0;
@@ -417,7 +459,7 @@ static void test_all_places_taken(void)
     CHECK(wait_answer(next)->start.error == OK);
     atomic_store(&let_go, 3);
     STEP_UNTIL(answers_count == REQUESTS_MAX + 1);
-    STEP_UNTIL(link_value("requests") == 0);
+    check_all_freed(free_before);
 }
 
 #define LINES 1000
@@ -468,6 +510,7 @@ static void test_log_between_packets(void)
 static void test_next_pc(void)
 {
     static const char gone[] = "pc-link: PC gone: said goodbye\n";
+    size_t free_before = mem_free_size();
 
     CHECK(!logged(gone));
     for (int i = 0; i < 4; i++)
@@ -485,7 +528,7 @@ static void test_next_pc(void)
     connect_pc(folder_path());
     CHECK(connection.state == CONNECTION_OPEN && link_value("connected"));
     atomic_store(&let_go, 4);
-    STEP_UNTIL(link_value("requests") == 0);
+    check_all_freed(free_before);
     step_for(100);
     CHECK(answers_count == 0 && link_value("answered") == answered);
     CHECK(atomic_load(&waiting) == 0);
@@ -616,6 +659,7 @@ void kernel_main(void)
     test_wrong_requests();
     test_documented_example();
     test_many_at_once();
+    test_memory_full();
     test_all_places_taken();
     test_log_between_packets();
     test_next_pc();

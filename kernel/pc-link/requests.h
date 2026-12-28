@@ -26,15 +26,16 @@ typedef struct {
     uint32_t error; /* an Error */
 } AnswerStart;
 
-/* Takes all the memory. finished is called from another thread, when there is an answer. */
+/* Once, before the others. finished is called from another thread, when there is an answer. */
 void requests_init(void (*finished)(void));
 
 /* Creates the threads. */
 void requests_start(void);
 
-/* Copies a message, of at least sizeof(RequestStart) bytes. connection says whose it is. False if
- * REQUESTS_MAX are open. */
-bool requests_add(uint32_t connection, const void *message, size_t size);
+/* Copies a message, of at least sizeof(RequestStart) bytes. connection says whose it is. The
+ * memory for it and its answer is taken here, and freed when the answer is sent or dropped.
+ * ERROR_BAD_REQUEST if REQUESTS_MAX are open, ERROR_NO_MEMORY if there isn't enough. */
+Error requests_add(uint32_t connection, const void *message, size_t size);
 
 /* Forgets those that no thread has begun. */
 void requests_forget(void);

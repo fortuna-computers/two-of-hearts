@@ -161,9 +161,9 @@ static bool send_answer(const void *answer, size_t size)
 }
 
 /* False if there is no room to say it now. */
-static bool refuse(const void *message)
+static bool refuse(const void *message, Error error)
 {
-    AnswerStart answer = { .error = ERROR_BAD_REQUEST };
+    AnswerStart answer = { .error = error };
 
     memcpy(&answer.number, message, sizeof answer.number);
     return send_answer(&answer, sizeof answer);
@@ -175,11 +175,15 @@ static void take_requests(void)
     size_t size;
 
     while (connection_message(connection, &message, &size)) {
+        Error e = OK;
+
         if (!is_live())
             ; /* nobody waits for the answer */
         else if (size < sizeof(RequestStart))
             log_error("pc-link", "a request of %zu bytes is too short", size);
-        else if (!requests_add(connection->id, message, size) && !refuse(message))
+        else
+            e = requests_add(connection->id, message, size);
+        if (e != OK && !refuse(message, e))
             return; /* it waits there */
         connection_taken(connection);
     }
