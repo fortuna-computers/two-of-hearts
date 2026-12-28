@@ -156,7 +156,7 @@ List in DECISIONS "Chip features the kernel supports". What is known to need tho
 The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a PC that boots it directly must stay possible.
 
 - **Threads, locks and time** come from the platform, through a small interface, `kernel/platform.h` (DECISIONS "The platform interface"; the calls are in `doc/internals/platform.md`).
-  - Programs on the Nano are planned in 5.1c1 to 5.1c3: how a program is stopped and paused there is in `plans/programs-nano-stop.md` (read in IDF, not tried).
+  - Programs run on the Nano (5.1c1); their crashes (5.1c2) and stops (5.1c3) are planned: how a program is stopped and paused there is in `plans/programs-nano-stop.md` (read in IDF, not tried).
 
 - **The kshell button**: the platform tells the kernel "the user asked for kshell"; on the Nano it is BOOT (DECISIONS "The kshell button is in the platform interface"). It calls `kshell_ask` (4.2d; BOOT in 4.2i).
 
