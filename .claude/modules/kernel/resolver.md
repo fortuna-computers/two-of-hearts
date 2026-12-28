@@ -1,6 +1,6 @@
 # resolver
 
-The heart of the kernel: programs reach everything by a path, as a stream, a block or a database, and the resolver finds the module that has it and calls it. The common work is here, so that modules stay small. It joins the old `resolver` and `view` (DECISIONS "`resolver` and `view` are one module"). Tasks 7.4, 7.23 and 7.24 (finding, registering, files), 7.5a (databases), 7.5b (streams and blocks). Design finished on 2026-12-28 (Andre).
+The heart of the kernel: programs reach everything by a path, as a stream, a block or a database, and the resolver finds the module that has it and calls it. The common work is here, so that modules stay small. It joins the old `resolver` and `view` (DECISIONS "`resolver` and `view` are one module"). Tasks 7.4, 7.23 and 7.24 (finding, registering, files), 7.5a1 to 7.5a6 (databases), 7.5b (streams and blocks), 7.5c (what databases need of streams). Design finished on 2026-12-28 (Andre).
 
 The choices without a reference are in Decisions, "The small choices".
 
@@ -43,7 +43,7 @@ void resolver_ready(Resource *resource);     /* the module calls it: something t
 - **Threads take turns in the resolver** (Decisions, "The resolver makes threads take turns"): for each resource, one `read` at a time, one `write` at a time and one `update` at a time. A `read` and a `write` can run together, and the callbacks run in the thread of whoever called. A module still needs its own lock for what its own threads use too.
 - **Events, such as keys, are kept by the module** (Decisions, "A module keeps its own events"), in memory of its own with its own limit, and its `read` gives them. A `Queue`, from the kernel utilities (DECISIONS "Kernel utilities"), does it for the modules that want it; it knows nothing of the resolver. So all streams of modules are of one kind.
 - **The resolver keeps a position for each open stream** and gives it to `read`, which moves it forward (Decisions, "The resolver keeps the position of each reader"). It starts at 0 and the module says what it counts: lines in `/dev/log`, bytes in a file. A keyboard or a connection ignores it.
-- **A file gives only the callbacks of a block** (Decisions, "A file is a block, and the resolver makes the rest"). The resolver makes the stream from them, with the position it keeps, and the database, by reading the whole file and, at a flush, writing a new one that takes the place of the old:
+- **A file gives only the callbacks of a block** (Decisions, "A file is a block, and the resolver makes the rest"). The resolver makes the stream from them, with the position it keeps, and the database, by reading the whole file and, at a flush, giving the module the new contents with `replace` (Decisions, "A module replaces the contents of a file"):
 
 ```c
 Error (*read_at)(Resource *resource, uint64_t position, void *to, size_t size, size_t *got);
@@ -51,6 +51,8 @@ Error (*write_at)(Resource *resource, uint64_t position, const void *from, size_
 Error (*size)(Resource *resource, uint64_t *size);
 Error (*resize)(Resource *resource, uint64_t size);
 Error (*flush)(Resource *resource);
+Error (*replace)(Resource *resource, const void *from, size_t size);   /* all the contents, or nothing; on the disk when it returns */
+Error (*name)(Resource *resource, char *name);                         /* its name now; ERROR_NOT_FOUND after it was removed */
 ```
 - **There are no volumes** (Decisions, "No volumes: each card is an instance of fs"). Each card is one instance of fs, attached to a path of its own (`/sd`, `/sd2`), and gives the resolver's callbacks directly. So do `ramdisk` for `/tmp` and `rom` for `/rom`.
 - **`list` can give the details of each name** (Decisions, "`list` gives the details too"): fs has them from the same pass over the folder; a database such as the settings of `audio` passes `NULL`, and the resolver uses `get` for the values:
@@ -117,8 +119,6 @@ typedef struct {
 
   A module gets a `DB_MOVE` only when both folders are its own and of the same instance, such as one card. Any other move is a copy and a removal ("The calls of programs", `db_move`).
 
-For the plan: the file that a save of a database writes takes the marks (executable, read-only) of the old one.
-
 ## Databases
 
 **The requirements** (Andre, 2026-12-27):
@@ -133,7 +133,7 @@ For the plan: the file that a save of a database writes takes the marks (executa
 - **TOML or JSON**: a file whose name ends in `.json` is JSON, any other is TOML, on the card and for every program that opens it as text (DECISIONS "The name of a file says if it is TOML or JSON"). A database that isn't a file, such as `/proc/12/info`, is TOML too (DECISIONS "A database that isn't a file is TOML when opened as text"). All of TOML is accepted; its dates are read as text (DECISIONS "All of TOML, with dates read as text"). `null` exists only in JSON files; storing one anywhere else is an error (DECISIONS "`null` exists only in JSON files").
 - **Comments**: a property of the key they explain, written as ordinary `#` lines in TOML and not visible in JSON (requirement 1, above). `db_get_comment` and `db_set_comment` read and change it ("The calls of programs").
 - **A program that crashes**: its changes that weren't flushed disappear (DECISIONS "A crash doesn't save a database").
-- **Saving**: the new text goes to a file beside the old one, then takes its place. After a power cut there is the old version or the new one, never half; opening the database puts right a cut between the two steps. A database that nobody changed isn't written.
+- **Saving**: the module replaces the contents of the file, all or nothing (Decisions, "A module replaces the contents of a file"). After a power cut there is the old version or the new one, never half. A database that nobody changed isn't written.
 - **A file renamed or moved while open as a database**: the save goes to its new name, in the format of that name; the same when a folder above it is renamed (Decisions, "A save follows a renamed file"). If the file was removed, a save doesn't bring it back (DECISIONS "Removing something that is open").
 - **Layout**: a save keeps the order of the keys and the comments, not blank lines and spacing. New keys go at the end of their part.
 - **Comments in odd places** (TOML): one at the end of a line moves above it, one inside a list joins the list's comment, one at the end of the file stays there.
@@ -391,6 +391,21 @@ Those about what programs see are in DECISIONS, marked (7.5).
 - **2026-12-28, The small choices of the new design (7.4, 7.5).** (Claude's picks, Andre agreed.) In "How a module gives what it has": from "For whoever writes a module" to "Around it".
 
 - **2026-12-28, `DbChange` (7.4, 7.5a).** (Andre.) One struct for the three kinds of change. Why: the list keeps the order in which the program made them, and no module deals with a folder that isn't its own. The cost: three fields only for moves. Rejected: a list for each kind.
+
+- **2026-12-28, A module replaces the contents of a file (7.5a).** (Andre.) A file has a function `replace`, which gives it all its new contents or changes nothing, also in a power cut. The resolver uses it to save a database. Why: the file stays the same `Resource`, with its name and marks, so nothing has to be opened again nor followed; and FAT needs no second file: the new contents go to free space, one write of the file's entry leads to them, and the old space is then freed. A cut leaves at most lost space, as elsewhere in fs. The cost: one more function in fs, the FAT code, the PC folder and `ramdisk`; on exFAT, an entry that takes two sectors keeps the risk that it has today. Replaces the second file beside the old one, moved over it. Rejected: that, done by the resolver with the functions that exist (the move leaves another `Resource`, while others have the old one open, and a cut leaves a file behind).
+
+- **2026-12-28, The plan of the databases (7.5a).** (Claude's picks, Andre agreed.)
+  - Our own code for JSON and TOML. Why: the usual libraries lose the comments, and cJSON turns big whole numbers into decimals.
+  - A file has a function `name`, its name now. Why: after a rename the format may be another.
+  - Of what isn't flushed, the resolver keeps a copy of only the first-level keys that were changed. Why: creating a link in a folder of 10,000 files doesn't copy the folder.
+  - A refused flush keeps the changes, and setting the same key again replaces the earlier value. `db_undo` forgets them all. Why: a full card or a wrong value can be put right without doing all again.
+  - `db_abandon`, only for the kernel, closes without saving, for a program that crashed.
+  - Comments are only in files, through an optional function `get_comment` and the change `DB_COMMENT`, which no module gets unless it has that function. `settings` (7.10) may want it.
+  - An empty file is an empty database, in both formats.
+  - TOML 1.0. In each part the simple values are written before the parts inside it, since TOML can't do otherwise; the rest keeps its order. Tests compare with Python's `json` and `tomllib`.
+  - Until `copy` (7.7), moving files between two devices is "not supported".
+  - An action of the resolver, `do resolver get PATH KEY`. Why: no program can try the calls before `process`.
+  - What needs streams became 7.5c.
 
 ## Open design questions
 

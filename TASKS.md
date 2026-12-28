@@ -64,8 +64,14 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 7.5a Databases, in `resolver`: the calls of programs, on databases of modules, files or memory; TOML and JSON; `db_subscribe`. Design: `modules/kernel/resolver.md`. | | ✅ | | | Opus |
+| 7.5a1 Databases in memory, in `resolver`: keys, lists, changes, comments; JSON text. Plan: `.claude/plans/database-memory.md`. | | ✅ | ✅ | L | Opus |
+| 7.5a2 TOML text, with comments. Plan: `.claude/plans/database-toml.md`. | 7.5a1 | ✅ | ✅ | M | Opus |
+| 7.5a3 The `db_` calls, on databases of modules and folders. Plan: `.claude/plans/database-calls.md`. | 7.5a1 | ✅ | ✅ | M | Opus |
+| 7.5a4 Going through a database, and `db_move`. Plan: `.claude/plans/database-keys.md`. | 7.5a3 | ✅ | ✅ | M | Opus |
+| 7.5a5 `replace` and `name` of files, in fs, `ramdisk` and `rom`. Plan: `.claude/plans/file-replace.md`. | | ✅ | ✅ | M | Opus |
+| 7.5a6 Files as databases, shared and saved. Plan: `.claude/plans/database-files.md`. | 7.5a2, 7.5a4, 7.5a5 | ✅ | ✅ | M | Opus |
 | 7.5b Streams and blocks, in `resolver`, of modules, files or memory; `res_wait`. Design: as 7.5a. | | ✅ | | | Opus |
+| 7.5c Databases with streams: `db_subscribe`; a database opened and saved as text; a file open as text for writing can't be opened as a database. Design: `modules/kernel/resolver.md`. | 7.5a, 7.5b | ✅ | | | Opus |
 | 7.8 `process`: `/proc`, programs, threads, memory, `signals`; what each program has open, locks and waiting. Its folders and entries are databases of `resolver` (7.5). Large: may be designed in parts. | 7.4, 7.5 | | | | Opus |
 | 7.6 `ipc`: the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`. | 7.8 | ✅ | | | Opus |
 | 7.9 `system`: `/dev/clock`, `power`, `random`, `null`, `log`. The simplest devices, so the first to try the way from a program to a device. | 7.8 | ✅ | | | Opus |

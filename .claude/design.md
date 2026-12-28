@@ -608,7 +608,7 @@ Kernel calls with which one program in the GUI, and the PC over its link, look i
 
 ### The resource path resolver
 
-Programs reach everything through it (DECISIONS "`resolver` and `view` are one module"). Tasks 7.4, 7.23, 7.24, 7.5a and 7.5b; the design, with all the calls: `modules/kernel/resolver.md`. Finished 2026-12-28 (Andre). In short:
+Programs reach everything through it (DECISIONS "`resolver` and `view` are one module"). Tasks 7.4, 7.23, 7.24 and 7.5; the design, with all the calls: `modules/kernel/resolver.md`. Finished 2026-12-28 (Andre). In short:
 
 - **A module registers** a text, its type, and its function `open`. The resolver chooses the path: `/dev/audio`, or `/dev/audio2` for a second one; a few known types have their own place, such as `/proc`. A new device needs no change in the resolver (DECISIONS).
 - **Each thing at a path is a resource**, a struct with its type and the functions of the module for it. The way of an open: the program calls `process`, which asks the resolver; the resolver calls the module's `open`, and after that the functions of the resource.
