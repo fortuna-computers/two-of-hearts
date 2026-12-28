@@ -33,6 +33,17 @@ Files on the card, and mounting. What it must do and its general decisions: `des
 
 ## Decisions
 
+- **2026-12-28, The raw card is in fs, and only read (7.11).** (Andre: his idea to put it in fs, and only reading.)
+  - There is no module `storage`: fs gives `/dev/sd/data` and `/dev/sd/settings`. Why: it already registers `/dev/sd`, reads the sectors across restarts of the driver, has the card's lock and knows its details; another module would need new calls to ask for all that.
+  - Programs can't write to it. Why: `format` and `repair`, the reason for writing, are now commands of kshell that don't use it; without writers, fs needs no rule about mounting while someone writes, and no program can erase a card. The cost: writing a card's image is done on the PC. It can be added later without changing those who read. Replaces DECISIONS "The raw card can be written only while its files are not mounted".
+  - The small choices (Andre, Claude's picks):
+    - `settings` has `name`, `maker`, `serial_number`, `size` in bytes and `read_only`, and none can be changed.
+    - `data` is read from any byte, in any amount. Why: programs needn't know about sectors.
+    - While `/sd` is mounted, a read gives what is on the card, without what fs hasn't saved. For an exact copy, unmount first. Why: reading never makes fs write.
+    - Long reads go in pieces of 64 KB. Why: files on the same card get their turn.
+    - A card that isn't mounted, or has no format, has both too.
+    - After the card is taken out, what was open is `ERROR_GONE`, also if the same card comes back; a restart of the driver isn't noticed. Why: as with files.
+    - With a PC folder as the card, `/dev/sd` is empty: no `settings` either. Why: a folder has no maker or serial number.
 - **2026-12-28, How fs gives its files as resources (7.24).** (Claude, while developing.) It replaces the `Volume` of the entries below: what was `volume.h` is `kernel/fs/tree.h`, and `fs_add_volume` is `fs_add_tree`.
   - Inside fs the old interface stays, as `FileTree`. Why: the FAT code, the PC folder and `files.c` still need one between them, and their tests of power cuts run below the module.
   - A file has one `Open`, and one `File` below, for all who opened it: opened to read, and again when the first one writes. Why: the resolver needs the same pointer for the same file, and a file with the mark `read_only` can't be opened to write.

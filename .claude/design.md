@@ -598,7 +598,7 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `ipc` | The streams, blocks, databases and mutexes that programs create, in `/share` and `/proc` |
 | `settings` | `/settings`: the defaults from `/rom/settings` plus the changes in `/sd/settings` ("Settings" below) |
 | `copy` | Copies and moves between places of different modules or cards, and the progress of those in the background (`/proc/<number>/jobs`) |
-| `fs` | Files on the card, and mounting |
+| `fs` | Files on the card, and mounting; `/dev/sd`: the raw card and its details, only to read |
 | `ramdisk` | Files in `/tmp` |
 | `rom` | Read-only files in `/rom` |
 | `input` | `/dev/keyboard`, `/dev/mouse`: joins all keyboards and mice, turns raw events into text |
@@ -606,7 +606,6 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `audio` | `/dev/audio`: mixer, synthesizer, beep |
 | `net` | `/net`: connections, names, Wi-Fi |
 | `bluetooth` | `/dev/bluetooth`: searching and pairing |
-| `storage` | `/dev/sd`: the raw card and its details |
 | `introspection` | Kernel calls, for debugging only, that give the values and actions of every driver and module to one debugging program in the GUI and to the PC link (7.18) |
 | `i2c` | `/dev/i2c`: exchanges with the chips on the bus, for programs. Its driver is `i2c_bus` |
 | `system` | The small ones: `/dev/clock`, `power`, `random`, `null`, `log` |
@@ -704,7 +703,7 @@ The module `settings` (7.10). Design finished 2026-12-28 (Andre). What the plans
 
 ### Devices
 
-The card's sectors are a block, `/dev/sd/data`, below the files in `/sd` (Andre's idea, 2026-12-24); its size, name and serial number are in `/dev/sd/settings`. It is written only while `/sd` isn't mounted (DECISIONS "The raw card can be written only while its files are not mounted").
+The card's sectors are a block, `/dev/sd/data`, below the files in `/sd` (Andre's idea, 2026-12-24); its size, name and serial number are in `/dev/sd/settings`. Both are only read (`modules/kernel/fs.md` "The raw card is in fs, and only read (7.11)").
 
 All decided, except what is marked "to define" or "to test":
 - `/dev/keyboard`: key events as short text (DECISIONS). To define: the list of two-letter codes (F10 to F12 need one that fits), and repeats while a key is held.

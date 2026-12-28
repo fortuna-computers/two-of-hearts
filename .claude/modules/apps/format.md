@@ -1,6 +1,6 @@
 # format
 
-Kshell's command that prepares a card as FAT32 or exFAT. General decisions: DECISIONS "No `/mounts`: `format` and `repair` are commands of kshell", "The raw card can be written only while its files are not mounted".
+Kshell's command that prepares a card as FAT32 or exFAT. General decisions: DECISIONS "No `/mounts`: `format` and `repair` are commands of kshell".
 
 Two parts, both in `kshell/`: the formatting code (11.1a), which knows only sectors, and the command around it (11.1b), which asks for confirmation, ends the OS (DECISIONS "`format` and `repair` end the operating system"), gives the code the card's sectors and talks to the user. Why: the first can be tested alone, on images.
 
