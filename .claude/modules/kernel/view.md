@@ -122,18 +122,8 @@ Error db_set_text(Database *db, const char *key, const char *value);
   - `db_get_decimal` also reads a whole number; `db_get_int` refuses a decimal.
   - A text is copied to the program's memory; one that doesn't fit is an error, and `needed` says its size.
   - Closing saves what changed. It always closes; an error means that the save failed.
-- **Changing several keys at once** (Andre, 2026-12-27; Decisions, "`db_update` stays"), all or nothing:
-
-```c
-typedef struct {
-    const char *key;
-    Value value;
-} Change;
-
-Error db_update(Database *db, const Change *changes);   /* ends with { 0 } */
-```
-
-- **Creating a folder, link, stream or block in memory** (Andre, 2026-12-27; Decisions, "Things in a folder are created with `db_update`"): one `db_update` with the name as an object and its keys, such as `music`, `music/type = "link"`, `music/to = "/sd2/music"`. The owner of the folder reads `type`, and creates it or refuses; a name that exists is `ERROR_FILE_EXISTS` there, while an ordinary database replaces the value. Files are created by opening them.
+- **Changing several keys at once** (Andre, 2026-12-27; Decisions, "A flush is a commit"): one at a time, then `res_flush`, which gives them all to the module that owns the database and says whether it took them, or refused. There is no `db_update`.
+- **Creating a folder, link, stream or block in memory** (Andre, 2026-12-27; Decisions, "Things in a folder are created as objects"): `db_set_empty(folder, "music", ITEM_OBJECT)`, then its keys, such as `music/type = "link"` and `music/to = "/sd2/music"`, then `res_flush`. The owner of the folder reads `type`, and creates it or refuses; a name that exists is `ERROR_FILE_EXISTS` there, while an ordinary database replaces the value. Files are created by opening them.
 - **Renaming and moving** (Andre, 2026-12-27; Decisions, "`db_move` renames and moves"):
 
 ```c
@@ -184,6 +174,7 @@ Error res_flush(Resource *resource, int *bad_line);    /* bad_line can be NULL *
 ```
 
   - Text that isn't valid, saved over an open database, gives `ERROR_BAD_TEXT` and its line. Closing refuses it too, without the line.
+- **Claude's proposals for modules, not agreed yet** (2026-12-27): a table has one callback, `change(int item, const DbChange *changes)`, which gets all the changes of a flush, all or nothing, already checked for name, type and read-only; without it `view` writes the variables itself. The names `Value` and `ITEM_` get the prefix `Db`/`DB_`, since the kernel already has a `Value` (`kernel/value.h`).
 - **Claude's proposal, not agreed yet** (2026-12-27): a lock belongs to a thread, not to the open resource.
 - **Left for 7.5a**: the callbacks of the modules that receive these changes. Each checked for threads (DECISIONS "The calls for resources are safe with threads").
 
@@ -211,8 +202,8 @@ Those about what programs see are in DECISIONS, marked (7.5).
 - **2026-12-27, Going through a database gives the values (7.5a).** (Andre.) `db_keys_next` gives each value with its name, and `db_keys_enter` goes into a list or object just given. Why: a loop over an array needs no position made as text and no search from the top for each item. Jumping to one item still uses a path, `scores/17`, and a list is kept as a table, so any item is found as fast as the first. Still one kernel call per item: many numbers belong in a block. Replaces the list of wanted keys in `db_keys_next`. Rejected, unless measured to be needed: calls that take the position as a number (twice as many calls).
 - **2026-12-27, `db_set_empty` and `db_remove` (7.5a).** (Andre.) Why: without the first no program can write `[]` or `{}`, and lists and objects are always created on purpose, so `a/0` is never guessed to be one or the other; without the second a key can't be taken out, since TOML has no `null`. The cost: a call for each new level of a nested value.
 - **2026-12-27, Programs read and change comments (7.5a).** (Andre.) With two calls, by the key the comment explains. Why: a comment is a property of its key, and a program that doesn't care never meets one. The cost: a TOML file renamed to `.json` loses its comments at the next save. Rejected: no calls, with comments only for who edits the text.
-- **2026-12-27, `db_update` stays (7.5a).** (Andre.) Why: some keys only make sense together, such as the width and height of the screen, and POSIX's `tcsetattr` changes several settings in one call; two threads can't leave a mix. The cost: a module whose settings depend on each other must receive several changes together. Rejected: leaving it out until something needs it.
-- **2026-12-27, Things in a folder are created with `db_update` (7.5a).** (Andre.) Why: a folder is a database, the call already exists, and all or nothing means nobody sees a link without its target. The cost: long to write, and a misspelled key is noticed only when the program runs; the C library can have helpers such as `create_link`, unknown to the kernel. Rejected: `db_add`, a second way to do nearly the same.
+- **2026-12-27, Things in a folder are created as objects (7.5a).** (Andre.) With the ordinary calls, then a flush. Why: a folder is a database, and nobody sees a link without its target before the flush. The cost: long to write, and a misspelled key is noticed only when the program runs; the C library can have helpers such as `create_link`, unknown to the kernel. Rejected: `db_add`, a call only for this.
+- **2026-12-27, A flush is a commit (7.5a).** (Andre.) In a database of a module, changes are made one value at a time, and the module gets them all, and accepts or refuses, at `res_flush` (or at the close). Why: keys that only make sense together, such as the width and height of the screen, need no call of their own, and it works like a file, where the flush is what saves. The cost: nothing happens until the flush, and an error comes from it, not from the call that set the value. Replaces `db_update`, agreed earlier the same day. Rejected: each change going to the module at once (Claude's pick).
 - **2026-12-27, `db_move` renames and moves (7.5a).** (Andre.) One call, with `replace`. Why: one behaviour to write and test, and it is POSIX's `rename`; checking and moving are one step, so a file another thread has just created is never overwritten by accident. The cost: a plain rename names the folder twice. Rejected: `db_rename` beside it.
 - **2026-12-27, The program keeps the last change it saw (7.5a).** (Andre.) In `Wait`, as a number the kernel updates. Why: a change between reading and waiting isn't missed, and one thread's wait doesn't hide it from another. The cost: a counter in the kernel, and a wake now and then for a change elsewhere in the database. Rejected: the open database remembers it (two threads that share it take changes from each other).
 - **2026-12-27, Only `res_flush` gives the bad line of a save (7.5a).** (Andre.) Why: a program that wants to fix the text and try again saves before closing anyway, since closing always closes; the close calls stay simple. The cost: every other `res_flush` passes a `NULL`. Rejected: `bad_line` in `stream_close` and `block_close` too.
