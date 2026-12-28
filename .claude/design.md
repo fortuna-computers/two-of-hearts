@@ -624,6 +624,21 @@ Kernel calls with which one program in the GUI, and the PC over its link, look i
 - **Its own header**, included on purpose. The header and the documentation say that it is for introspection and debugging, not for regular use; nothing enforces it.
 - **Only the tables of the parts**: processes are in `/proc` and the log in `/dev/log`.
 
+### The module `process`
+
+Task 7.8, being designed since 2026-12-28. Its folders: "Communication between programs (IPC)" below.
+
+- **Starting a program**: `process_start(&description, &number)` (DECISIONS "A program is started by a call of its own"). The description has the program's path, `args`, `folder`, `env`, and what it is handed, by path or already open: `input`, `output`, `error` and any others. Pipes are streams that the shell creates in its own folder (DECISIONS).
+
+Open:
+- Ending: "stop" and then force; what `ended` says after a stop; the children of a program that has ended.
+- `signals`: the function that interrupts the program; signals to one thread.
+- Turning into another program (`exec`): decided as a new description written to its own entry, which no longer exists as such. How `vfork` fits: it may need nothing from the kernel, if the library runs the child's few steps inside the parent and `exec` starts the program (to check in the early test).
+- Threads: starting, ending, waiting for one; what the end of the main one means.
+- Memory: asking for the next piece, mapped blocks with memory protection, loading code while running.
+- Locks whose holder died; how what `pc-link` and kshell open is counted.
+- The keys of `info` and `settings`, and the limits.
+
 ### The resource path resolver
 
 Programs reach everything through it (DECISIONS "`resolver` and `view` are one module"). Tasks 7.4, 7.23, 7.24 and 7.5; the design, with all the calls: `modules/kernel/resolver.md`. Finished 2026-12-28 (Andre). In short:
@@ -728,7 +743,7 @@ What a test does, and how:
 | A test wants to | How |
 |---|---|
 | Read, write, list and remove files | paths, such as `/sd/song.mp3` |
-| Start a program, feed it input, read its output, stop it | `/proc` |
+| Start a program, feed it input, read its output, stop it | `process_start`, then `/proc` |
 | Type and use the mouse | `/dev/keyboard`, `/dev/mouse`; `@412 230` puts the pointer at a position (DECISIONS "The mouse can also give a position") |
 | See the screen | `/dev/screen/pixels` |
 | Find buttons and fields | the list of widgets that the GUI library in each program gives; the click is a real mouse event (DECISIONS "Tests find widgets by name, and click them with the mouse"). How the list reaches the PC is left for the WM or the widget library ("Window manager" below) |
@@ -749,15 +764,7 @@ Tests (the points without a reference: DECISIONS "The PC link's last choices"):
 - **Speed** (Andre: the tests must be fast): test programs are copied to `/tmp`, without flashing; the board compares a picture by itself, and sends it only when it is wrong; tests wait for events, never for a fixed time; the board restarts only for tests that need it. The limits stay: DECISIONS "The board's tests: at most 5 minutes" and "The whole battery in under 5 minutes, with the board's tests at the same time as the PC's". On 2026-12-27 the board's 50 tests took 75 s, plus 22 s to flash.
 - **After a crash** the link is dead: the PC tool shows the crash report, and Claude looks further with kshell commands from a script.
 
-It never has a command that only the PC can use. Programs are started by creating an entry in `/proc` (DECISIONS), for example:
-
-```json
-{ "program": "/rom/player", "args": ["song.mp3"], "folder": "/sd/music", "env": { "PATH": "/rom:/sd/bin" }, "input": "/dev/null", "output": "/sd/log.txt", "error": "/sd/errors.txt" }
-```
-
-Pipes are streams the shell creates in its own folder (DECISIONS). To define:
-- How the entry is made with the calls of databases (`modules/kernel/resolver.md`), for `process` (7.8): how the program gets the number the kernel picked, since the name of the new entry isn't known before, and how it hands over a resource it has open, since a value can't be one.
-- How `vfork` fits. It may need nothing from the kernel: the library runs the child's few steps inside the parent, and `exec` creates the entry (to check in the early test).
+It never has a command that only the PC can use. It starts programs with the same call as programs do ("The module `process`", above).
 
 The board is restarted by writing "restart" to `/dev/power` (DECISIONS).
 

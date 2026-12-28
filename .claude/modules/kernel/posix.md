@@ -22,9 +22,9 @@ All 14 were decided with Andre on 2026-12-22 (DECISIONS). What is still to defin
 
 ### 1. Handing over what is already open
 
-The entry that starts a program names its `input`, `output` and `error` by path, so each is opened again, from the start of the file. In POSIX a program and the ones it starts share the open file and its position: in `(date; ls) > out.txt`, `ls` writes after `date`. With paths, `ls` would write over it. POSIX also hands over any number of open files, not three.
+The description that starts a program names its `input`, `output` and `error` by path, so each is opened again, from the start of the file. In POSIX a program and the ones it starts share the open file and its position: in `(date; ls) > out.txt`, `ls` writes after `date`. With paths, `ls` would write over it. POSIX also hands over any number of open files, not three.
 
-Decided: an entry can also hand over a resource the parent has open, under any name or number, and the position belongs to the open resource in the kernel, shared by whoever holds it. Only a stream has a position (`resolver.md` "Only streams have a position"), so a file is handed over as one. From the PC, paths are still enough.
+Decided: the description can also hand over a resource the parent has open, under any name or number, and the position belongs to the open resource in the kernel, shared by whoever holds it. Only a stream has a position (`resolver.md` "Only streams have a position"), so a file is handed over as one. From the PC, paths are still enough.
 
 Functions (4): `popen` `posix_spawn` `posix_spawnp` `system`
 
@@ -32,7 +32,7 @@ Functions (4): `popen` `posix_spawn` `posix_spawnp` `system`
 
 `exec` keeps the process number, the parent and the open files. Creating an entry always gives a new number. `env`, `nice` and the shell's `exec` do this.
 
-Decided: writing a new description to the process's own entry replaces its program and keeps the number.
+Decided: a process can replace its program and keep the number. To define: how, since programs no longer start by an entry in `/proc` (`design.md` "The module `process`").
 
 Functions (7): `execl` `execle` `execlp` `execv` `execve` `execvp` `fexecve`
 
@@ -112,7 +112,7 @@ Functions (17): `bind` `getaddrinfo` `getnameinfo` `getpeername` `getsockname` `
 
 Editors such as vi turn off echo and line editing, ask for the size of the window, and talk to the terminal even when `output` is a file. A program only gets plain streams.
 
-Decided: a terminal is a standard folder with `input`, `output` and `settings` (size, echo, line editing). To define: how a program knows its terminal (perhaps a `terminal` line in the entry that starts it); and which programs Ctrl-C reaches. The last with the window manager.
+Decided: a terminal is a standard folder with `input`, `output` and `settings` (size, echo, line editing). To define: how a program knows its terminal (perhaps a `terminal` line in the description that starts it); and which programs Ctrl-C reaches. The last with the window manager.
 
 Functions (20): `ctermid` `grantpt` `isatty` `posix_openpt` `ptsname` `ptsname_r` `tcdrain` `tcflow` `tcflush` `tcgetattr` `tcgetpgrp` `tcgetsid` `tcgetwinsize` `tcsendbreak` `tcsetattr` `tcsetpgrp` `tcsetwinsize` `ttyname` `ttyname_r` `unlockpt`
 
