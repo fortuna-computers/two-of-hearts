@@ -1,7 +1,6 @@
-/* Programs: loading, running, crashing and stopping them. Only the reading of their files and the
- * counting of descriptors are the PC's. What ThreadSanitizer can't run is in stuck.c. */
+/* Programs, what test/platform/code.c doesn't have: Linux's files, crashes and stops. What
+ * ThreadSanitizer can't run is in stuck.c. */
 #include <dirent.h>
-#include <elf.h>
 #include <stdlib.h>
 
 #include "kernel.h"
@@ -53,46 +52,6 @@ static CodeStatus try_load(const void *file, size_t size)
     return status;
 }
 
-static void test_not_programs(void)
-{
-    static const char script[] = "#!/bin/sh\necho This is only a text, longer than a header of ELF.\n";
-    size_t size;
-    char *file = program_file("answer", &size);
-
-    CHECK(try_load(file, size) == CODE_OK);
-    CHECK(try_load(file, 0) == CODE_NOT_A_PROGRAM);
-    CHECK(try_load(script, sizeof script) == CODE_NOT_A_PROGRAM);
-    CHECK(try_load(file, 10) == CODE_NOT_A_PROGRAM);
-    CHECK(try_load(file, sizeof(Elf64_Ehdr) - 1) == CODE_NOT_A_PROGRAM);
-    CHECK(try_load(file, sizeof(Elf64_Ehdr)) == CODE_NOT_A_PROGRAM);
-    CHECK(try_load(file, 700) == CODE_NOT_A_PROGRAM);
-    /* Cut near the end, only what the loader doesn't need may be missing. No cut may crash. */
-    for (size_t cut = 0; cut < size; cut += 97) {
-        char *part = malloc(cut + 1); /* exact, so that reading past it can be noticed */
-        memcpy(part, file, cut);
-        CodeStatus status = try_load(part, cut);
-        CHECK(status == CODE_NOT_A_PROGRAM || status == CODE_OK);
-        free(part);
-    }
-
-    ((Elf64_Ehdr *)file)->e_machine = EM_RISCV;
-    CHECK(try_load(file, size) == CODE_OTHER_PLATFORM);
-    ((Elf64_Ehdr *)file)->e_machine = EM_NONE;
-    CHECK(try_load(file, size) == CODE_OTHER_PLATFORM);
-    mem_free(file);
-
-    file = program_file("answer", &size);
-    int marks = 0;
-    for (size_t i = 0; i + 12 <= size; i++)
-        if (memcmp(file + i, "TwoOfHearts", 12) == 0) {
-            file[i] = 'X';
-            marks++;
-        }
-    CHECK(marks > 0);
-    CHECK(try_load(file, size) == CODE_NOT_A_PROGRAM);
-    mem_free(file);
-}
-
 /* Linux's own: this program, and a library. */
 static void check_linux_file(const char *path)
 {
@@ -136,17 +95,6 @@ static void test_linux_files(void)
     check_linux_file(library);
 }
 
-static void test_too_big(void)
-{
-    size_t before = memory_left();
-    size_t size;
-    void *file = program_file("big", &size);
-
-    CHECK(try_load(file, size) == CODE_NO_MEMORY);
-    mem_free(file);
-    CHECK(memory_left() == before);
-}
-
 static void test_nothing_left_behind(void)
 {
     size_t size;
@@ -180,77 +128,6 @@ static void test_stack_counts(void)
     code_unload(code);
     WAIT_SOON(memory_left() == before); /* the thread is still ending */
     CHECK(memory_left() == before);
-}
-
-/* ---- Running ---- */
-
-static CodeEnd run(Code *code, GateHandler *handler, void *context)
-{
-    Running r;
-
-    start_running(&r, code, handler, context);
-    return finish(&r);
-}
-
-static void check_finished(CodeEnd end, int result)
-{
-    CHECK(end.reason == CODE_FINISHED);
-    CHECK(end.result == result);
-}
-
-static void test_results(void)
-{
-    Code *answer = load("answer"), *one = load("count"), *other = load("count");
-
-    check_finished(run(answer, NULL, NULL), 42);
-    check_finished(run(one, NULL, NULL), 11);
-    check_finished(run(one, NULL, NULL), 12);
-    check_finished(run(other, NULL, NULL), 11); /* another copy has its own variables */
-    check_finished(run(one, NULL, NULL), 13);
-    code_unload(one);
-    check_finished(run(other, NULL, NULL), 12);
-    code_unload(other);
-    code_unload(answer);
-}
-
-static long check_arguments(void *context, long number, const long args[6])
-{
-    static const long expected[6] = { 1, -2, 3000000000, -4, 0, -6 };
-
-    CHECK(number == -7);
-    CHECK(memcmp(args, expected, sizeof expected) == 0);
-    ++*(int *)context;
-    return -3000000000;
-}
-
-static void test_gate(void)
-{
-    Code *code = load("arguments");
-    int calls = 0;
-
-    check_finished(run(code, check_arguments, &calls), 1);
-    CHECK(calls == 1);
-    code_unload(code);
-}
-
-static long answer_memory(void *context, long number, const long args[6])
-{
-    char mine;
-
-    (void)number;
-    CHECK(!code_owns_memory(context, 1, false)); /* the kernel's */
-    CHECK(!code_owns_memory(thread_self(), 1, false));
-    CHECK(code_owns_memory(&mine, 0, true));
-    return code_owns_memory((const void *)args[0], (size_t)args[1], args[2] != 0);
-}
-
-static void test_memory(void)
-{
-    static int kernel_variable;
-    Code *code = load("memory");
-
-    check_finished(run(code, answer_memory, &kernel_variable), 0);
-    code_unload(code);
 }
 
 /* ---- Crashes ---- */
@@ -423,24 +300,12 @@ static void test_call_ends_first(void)
     code_unload(code);
 }
 
-static long stop_myself(void *context, long number, const long args[6])
+static long take_no_time(void *context, long number, const long args[6])
 {
     (void)context;
     (void)number;
     (void)args;
-    atomic_fetch_add(&calls, 1);
-    code_stop(thread_self());
     return 0;
-}
-
-static void test_stop_oneself(void)
-{
-    Code *code = load("call-loop");
-
-    atomic_store(&calls, 0);
-    CHECK(run(code, stop_myself, NULL).reason == CODE_STOPPED);
-    CHECK(atomic_load(&calls) == 1);
-    code_unload(code);
 }
 
 static void test_stop_before_start(void)
@@ -450,7 +315,7 @@ static void test_stop_before_start(void)
 
     /* The thread may or may not have reached code_run. */
     for (int i = 0; i < 100; i++) {
-        start_running(&r, code, answer_memory, NULL);
+        start_running(&r, code, take_no_time, NULL);
         code_stop(r.thread);
         CHECK(finish(&r).reason == CODE_STOPPED);
     }
@@ -472,20 +337,14 @@ static void test_stop_after_the_end(void)
 
 void kernel_main(void)
 {
-    test_not_programs();
     test_linux_files();
-    test_too_big();
     test_nothing_left_behind();
     test_stack_counts();
-    test_results();
-    test_gate();
-    test_memory();
     test_crashes();
     test_no_addr2line();
     test_same_thread();
     test_stop_in_call();
     test_call_ends_first();
-    test_stop_oneself();
     test_stop_before_start();
     test_stop_after_the_end();
     test_end();

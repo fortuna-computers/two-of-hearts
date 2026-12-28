@@ -18,7 +18,8 @@ A program ends in one of three ways:
 
 Nothing is kept of a program that ended: whoever started it is told by an event, once.
 
-So far programs exist only on the [emulator](emulator.md#programs).
+On the [emulator](emulator.md#programs) all of this works. On the [Nano](nano.md#programs) programs run
+and exit, but so far a crash of theirs stops the whole computer, and they can't be stopped or paused.
 
 ## Functions
 

@@ -9,8 +9,8 @@
 #include "volume.h" /* the tests' own, beside this file */
 
 /* In the main folder, besides volume_content: 4095.bin, 4096.bin, 4097.bin, 300000.bin, A.txt,
- * a.txt and sorting. */
-#define MORE 7
+ * a.txt, sorting and programs, which is empty in the emulator. */
+#define MORE 8
 #define LARGE 300000
 #define SECOND INT64_C(1000000)
 
@@ -226,6 +226,20 @@ static void test_threads(void)
     CHECK(file_close(file) == OK);
 }
 
+static unsigned count_programs(void)
+{
+    char name[FILE_NAME_SIZE];
+    unsigned count = 0;
+    FileInfo info;
+    Folder *folder;
+
+    CHECK(volume_open_folder(v, "programs", &folder) == OK);
+    while (folder_next(folder, name, &info) == OK && name[0])
+        count++;
+    folder_close(folder);
+    return count;
+}
+
 static void test_verify(void)
 {
     char answer[64], expected[64];
@@ -234,7 +248,7 @@ static void test_verify(void)
     PartCounts counts;
 
     /* 1000 in many, and all the others. */
-    CHECK(read_value("files") == VOLUME_CONTENTS + MANY + MORE + 10);
+    CHECK(read_value("files") == VOLUME_CONTENTS + MANY + MORE + 10 + count_programs());
     snprintf(expected, sizeof expected, "%u files, all good", (unsigned)read_value("files"));
     CHECK(part_action_run(part, part_action_find(part, "verify"), NULL, 0, answer,
                           sizeof answer) == OK);

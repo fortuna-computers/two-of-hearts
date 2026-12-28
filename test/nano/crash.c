@@ -17,6 +17,18 @@ static void write_to_8(void)
     *nowhere = 1;
 }
 
+static void write_to_code(void)
+{
+    *(volatile uint16_t *)(uintptr_t)write_to_8 = 0;
+}
+
+static void write_to_constant(void)
+{
+    static const volatile int constant = 5;
+
+    *(volatile int *)&constant = 6;
+}
+
 static void jump_to_null(void)
 {
     void (*volatile nowhere)(void) = NULL;
@@ -216,6 +228,8 @@ static const struct {
     void (*run)(void);
 } cases[] = {
     { "write", write_to_8 },
+    { "code", write_to_code },
+    { "constant", write_to_constant },
     { "jump", jump_to_null },
     { "instruction", run_invalid_instruction },
     { "stack", overflow_small_stack },

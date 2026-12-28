@@ -38,7 +38,7 @@ static long answer(void *context, long number, const long args[6])
     return 0;
 }
 
-static CodeEnd run(int what, void *address)
+static CodeEnd run_checked(int what, void *address)
 {
     Code *code = load("checked");
     Orders orders = { .what = what, .address = address };
@@ -71,7 +71,7 @@ static void check_crashed(const CodeEnd *end, const char *what, const char *wher
 
 static void check_refused(int what, void *address, const char *access, const char *where)
 {
-    CodeEnd end = run(what, address);
+    CodeEnd end = run_checked(what, address);
     char text[64];
 
     snprintf(text, sizeof text, "%s 0x%lx: not the program's memory", access,
@@ -106,7 +106,7 @@ static void test_sizes(void)
 /* The end of its variables, where Linux still has the rest of the page. */
 static void test_edges(void)
 {
-    CodeEnd end = run(WRITE_LAST_BYTE, NULL);
+    CodeEnd end = run_checked(WRITE_LAST_BYTE, NULL);
 
     CHECK(end.reason == CODE_FINISHED);
     static const struct {
@@ -118,7 +118,7 @@ static void test_edges(void)
         { WRITE_CONSTANT, "write_1, checked.c:" },
     };
     for (size_t i = 0; i < sizeof wrong / sizeof wrong[0]; i++) {
-        end = run(wrong[i].what, NULL);
+        end = run_checked(wrong[i].what, NULL);
         CHECK(end.reason == CODE_CRASHED);
         CHECK(starts_with(end.what, "write to 0x"));
         CHECK(strstr(end.what, ": not the program's memory") != NULL);
@@ -149,7 +149,7 @@ static void test_other_program(void)
 
 static void test_no_false_alarm(void)
 {
-    CodeEnd end = run(USE_OWN_MEMORY, NULL);
+    CodeEnd end = run_checked(USE_OWN_MEMORY, NULL);
 
     CHECK(end.reason == CODE_FINISHED);
     CHECK(end.result == 0);
@@ -162,24 +162,24 @@ static void test_no_false_alarm(void)
 /* As without the checks. */
 static void test_null(void)
 {
-    CodeEnd end = run(WRITE_4, NULL);
+    CodeEnd end = run_checked(WRITE_4, NULL);
 
     check_crashed(&end, "write to 0x0", "write_4, checked.c:");
-    end = run(READ_8, NULL);
+    end = run_checked(READ_8, NULL);
     check_crashed(&end, "read from 0x0", "read_8, checked.c:");
 }
 
 /* The checks use the program's stack. */
 static void test_little_stack(void)
 {
-    CodeEnd end = run(FILL_STACK, NULL);
+    CodeEnd end = run_checked(FILL_STACK, NULL);
 
     CHECK(end.reason == CODE_CRASHED);
     CHECK(starts_with(end.what, "write to 0x"));
     CHECK(starts_with(end.where, "fill_stack, checked.c:"));
 
     for (long left = 16; left <= 1024; left += 16) {
-        end = run(LEAVE_STACK, (void *)left);
+        end = run_checked(LEAVE_STACK, (void *)left);
         CHECK(end.reason == CODE_CRASHED);
         CHECK(starts_with(end.what, "write to 0x"));
         CHECK(starts_with(end.where, "leave_stack, checked.c:"));

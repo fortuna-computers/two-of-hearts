@@ -1,6 +1,5 @@
 /* Programs: Linux's own loader puts them in memory, and signals bring their threads back. */
 #include <dlfcn.h>
-#include <elf.h>
 #include <errno.h>
 #include <execinfo.h>
 #include <fcntl.h>
@@ -16,6 +15,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "elf-check.h"
 #include "kernel.h"
 #include "log.h"
 #include "pc.h"
@@ -34,66 +34,8 @@ struct Code {
 
 /* ---- Loading ---- */
 
-/* The mark of our programs, an ELF note; test/programs/start.c puts it there. */
-#define MARK_NAME "TwoOfHearts"
-#define MARK_TYPE 1
-
 /* The emulator's own header, which the linker names: programs must be for the same processor. */
 extern const ElfW(Ehdr) __ehdr_start __attribute__((visibility("hidden")));
-
-static bool has_mark(const char *file, const ElfW(Phdr) *segment)
-{
-    size_t align = segment->p_align == 8 ? 8 : 4;
-    size_t left = segment->p_filesz;
-    const char *p = file + segment->p_offset;
-    ElfW(Nhdr) note;
-
-    while (left >= sizeof note) {
-        memcpy(&note, p, sizeof note);
-        size_t name_end = sizeof note + (size_t)note.n_namesz;
-        size_t content = (name_end + align - 1) / align * align;
-        size_t next = (content + note.n_descsz + align - 1) / align * align;
-
-        if (note.n_type == MARK_TYPE && note.n_namesz == sizeof MARK_NAME && name_end <= left &&
-            memcmp(p + sizeof note, MARK_NAME, sizeof MARK_NAME) == 0)
-            return true;
-        if (next >= left)
-            break;
-        p += next;
-        left -= next;
-    }
-    return false;
-}
-
-/* dlopen trusts the file, and a cut one would be a fault, so everything is checked before it. */
-static CodeStatus check(const char *file, size_t size, ElfW(Ehdr) *header)
-{
-    size_t machine_end = offsetof(ElfW(Ehdr), e_machine) + sizeof header->e_machine;
-    bool marked = false;
-
-    if (size < machine_end || memcmp(file, ELFMAG, SELFMAG) != 0)
-        return CODE_NOT_A_PROGRAM;
-    memset(header, 0, sizeof *header);
-    memcpy(header, file, size < sizeof *header ? size : sizeof *header);
-    if (header->e_machine != __ehdr_start.e_machine) /* at the same place in 32 and 64 bits */
-        return CODE_OTHER_PLATFORM;
-    if (size < sizeof *header || header->e_ident[EI_CLASS] != __ehdr_start.e_ident[EI_CLASS] ||
-        header->e_type != ET_DYN || header->e_phentsize != sizeof(ElfW(Phdr)) ||
-        header->e_phnum == 0 || header->e_phoff > size ||
-        header->e_phnum > (size - header->e_phoff) / sizeof(ElfW(Phdr)))
-        return CODE_NOT_A_PROGRAM;
-
-    for (size_t i = 0; i < header->e_phnum; i++) {
-        ElfW(Phdr) segment;
-
-        memcpy(&segment, file + header->e_phoff + i * sizeof segment, sizeof segment);
-        if (segment.p_offset > size || segment.p_filesz > size - segment.p_offset)
-            return CODE_NOT_A_PROGRAM;
-        if (segment.p_type == PT_NOTE && has_mark(file, &segment))
-            marked = true;
-    }
-    return marked ? CODE_OK : CODE_NOT_A_PROGRAM;
-}
 
 /* Counts the segments' memory. False if it doesn't fit. */
 static bool reserve(Code *code)
@@ -161,10 +103,11 @@ static CodeStatus open_library(const char *name, Code *code)
 
 CodeStatus code_load(const char *name, const void *file, size_t size, Code **out)
 {
-    ElfW(Ehdr) header;
+    ElfHeader header;
 
     check_no_irq_lock("code_load");
-    CodeStatus status = check(file, size, &header);
+    /* dlopen trusts the file, and a cut one would be a fault, so everything is checked before. */
+    CodeStatus status = elf_check(file, size, __ehdr_start.e_machine, &header);
     if (status != CODE_OK)
         return status;
 

@@ -9,7 +9,7 @@ int main(void)
 
     while (length > 0) {
         unsigned sum = 1;
-        double fraction = 1;
+        float fraction = 1;
 
         for (long i = 0; i < length; i++) {
             sum = sum * 1103515245 + 12345;

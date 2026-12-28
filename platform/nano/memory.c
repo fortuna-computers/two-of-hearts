@@ -138,5 +138,5 @@ bool mem_accessible(const void *p, size_t size, bool write)
              overlaps(start, last, SOC_DRAM_LOW, (uintptr_t)_iram_text_end) ||
              overlaps(start, last, SOC_EXTRAM_LOW, (uintptr_t)_instruction_reserved_end) ||
              overlaps(start, last, page_end(_instruction_reserved_end),
-                      (uintptr_t)_rodata_reserved_end));
+                      page_end(_rodata_reserved_end)));
 }

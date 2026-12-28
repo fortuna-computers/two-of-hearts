@@ -243,8 +243,7 @@ the kernel itself are in the same 32 MB.
 
 ## code_load
 
-Programs run only on the PC so far. On the Nano `code_load` always answers
-`CODE_NOT_A_PROGRAM`, and the other calls for programs are kernel crashes.
+How the Nano does this and the next calls is in [Nano](nano.md#programs), with what it can't do yet.
 
 ### Synopsis
 
@@ -271,7 +270,7 @@ freed afterwards. Each load is a separate copy, with its own variables. `code_un
 - `CODE_NOT_A_PROGRAM`: anything else than a whole file made for Two of Hearts, also a Linux
   program or library.
 - `CODE_OTHER_PLATFORM`: a program for another processor.
-- `CODE_NO_MEMORY`: its code and variables don't fit.
+- `CODE_NO_MEMORY`: its code and variables don't fit, or on the Nano the stack for its calls.
 
 `CODE_REFUSED` is never its answer, only that of [`program_start`](kernel-programs.md).
 
@@ -312,8 +311,9 @@ thread, whose result goes back to the program.
 
 Only in a thread that `thread_create` made, and not from a handler.
 
-A fault inside the handler is the kernel's, so it is a kernel crash. The handler uses the
-program's stack: if it runs out there, that is a kernel crash too.
+A fault inside the handler is the kernel's, so it is a kernel crash. So is a stack that runs out
+there: on the PC the handler uses the program's stack, on the Nano another one, of 16 KB, that only the
+calls of this program use. Only one thread at a time can run a `Code`.
 
 ## code_stop
 

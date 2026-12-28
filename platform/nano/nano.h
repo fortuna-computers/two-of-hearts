@@ -2,12 +2,76 @@
 #ifndef NANO_H
 #define NANO_H
 
+#include <setjmp.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
 #include "devices/i2c.h"
 #include "devices/rtc.h"
+
+#include "elf-check.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "platform.h"
+
+/* Below each stack, never used in normal running: after a stack overflow the crash code goes on
+ * using the same stack, about 1.1 KB more, which would damage the heap that kshell then reads. */
+#define SPARE 2048
+
+/* What FreeRTOS fills new stacks with. It checks that the lowest 16 bytes still have it. */
+#define STACK_FILL 0xa5
+
+typedef struct {
+    uintptr_t low, high;
+} StackLimits;
+
+/* The program that a thread is running. gate.S knows the places of the fields, by gate.h. */
+typedef struct {
+    StackLimits own;     /* the thread's whole stack, as FreeRTOS had it */
+    StackLimits program; /* the part of it that is the program's */
+    StackLimits kernel;  /* another one, only for the program's calls to the kernel */
+    uintptr_t own_sp, own_tp; /* of program_call */
+    uintptr_t program_sp;     /* during a call to the kernel */
+    GateHandler *handler;
+    void *context;
+    atomic_bool in_program; /* its instructions are running, not the kernel's */
+    atomic_bool stopping;
+    jmp_buf way_out; /* back to code_run */
+    Code *code;      /* NULL: none */
+} ProgramState;
+
+struct Thread {
+    StaticTask_t tcb; /* first: gate.S takes FreeRTOS's current task for the Thread */
+    ProgramState program;
+    TaskHandle_t task;
+    void (*run)(void *);
+    void *arg;
+    uint8_t *memory; /* the spare, then the stack */
+    void *stack;
+    size_t stack_size; /* without the spare, so that an overflow is still seen */
+    int priority;
+    _Atomic(Thread *) next; /* in one of the two lists */
+};
+
+#define KERNEL_STACK_SIZE (16 * 1024)
+
+struct Code {
+    int (*entry)(Gate *);
+    uint8_t *block;    /* from mem_alloc, with the segments inside */
+    uint8_t *kernel_stack; /* the spare, then KERNEL_STACK_SIZE bytes */
+    uintptr_t base;    /* add it to the file's addresses */
+    size_t count;
+    ElfSegment segments[];
+};
+
+/* The most that the program's calls to the kernel have used of their stack, in bytes. */
+size_t code_kernel_stack_used(const Code *code);
+
+/* Keeps the kernel's own code and constants in the PSRAM from being written, on both cores. The
+ * rest of the PSRAM can be written and run: programs are loaded there. */
+void protection_init(void);
 
 /* All that comes before the kernel's first thread. Call it once, from app_main. */
 void nano_init(void);

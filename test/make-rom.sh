@@ -16,6 +16,7 @@ sys.stdout.buffer.write(bytes((i * 7 + i // 512 + i // 65536) & 255 for i in ran
 put() { head -c "$2" 300000.bin >"$1"; }
 
 mkdir -p folder/nothing folder/deeper many sorting/a
+mkdir programs # the Makefile puts the board's test programs there
 name_of_255=$(printf '0123456789%.0s' {1..25})abcde
 put empty.txt 0
 put one 1

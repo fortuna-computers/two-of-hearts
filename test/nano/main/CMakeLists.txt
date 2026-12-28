@@ -24,7 +24,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
 
 # In each file kernel_main gets a name after its path, as in make-table.py.
 make_table(--files files)
-foreach(file IN LISTS files ITEMS test/build/fails.c)
+foreach(file IN LISTS files ITEMS test/build/fails.c test/nano/program-file.c)
     string(REGEX REPLACE "[/-]" "_" function ${file})
     string(REGEX REPLACE "\\.c$" "" function ${function})
     target_sources(${COMPONENT_LIB} PRIVATE ${NANO_ROOT}/${file})

@@ -29,6 +29,10 @@ CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
 # A faster start.
 # CONFIG_SPIRAM_MEMTEST is not set
 
+# IDF would forbid running code from all the free PSRAM, where programs are loaded. protection.c
+# does the rest of what this option does.
+# CONFIG_SPIRAM_PRE_CONFIGURE_MEMORY_PROTECTION is not set
+
 # A kernel crash lists the functions that led to it.
 CONFIG_COMPILER_OPTIMIZATION_DEBUG=y
 CONFIG_ESP_SYSTEM_USE_FRAME_POINTER=y

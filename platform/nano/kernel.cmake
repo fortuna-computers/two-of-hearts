@@ -2,13 +2,13 @@
 get_filename_component(NANO_ROOT ${CMAKE_CURRENT_LIST_DIR}/../.. ABSOLUTE)
 
 # The IDF components that platform/nano uses.
-set(NANO_REQUIRES bootloader_support esp_app_format esp_driver_gpio esp_driver_i2c esp_hal_systimer esp_hal_uart esp_hal_wdt esp_hw_support esp_partition esp_psram
+set(NANO_REQUIRES bootloader_support esp_app_format esp_driver_gpio esp_driver_i2c esp_hal_systimer esp_hal_uart esp_hal_wdt esp_hw_support esp_mm esp_partition esp_psram
                   esp_system esp_timer heap riscv)
 
 # Adds to the component all but the two main.c. Call it after idf_component_register.
 function(nano_add_kernel)
     file(GLOB sources CONFIGURE_DEPENDS ${NANO_ROOT}/kernel/*.c ${NANO_ROOT}/kernel/fs/*.c
-         ${NANO_ROOT}/kernel/pc-link/*.c ${NANO_ROOT}/kshell/*.c ${NANO_ROOT}/platform/nano/*.c
+         ${NANO_ROOT}/kernel/pc-link/*.c ${NANO_ROOT}/kshell/*.c ${NANO_ROOT}/platform/nano/*.c ${NANO_ROOT}/platform/nano/*.S
          ${NANO_ROOT}/platform/shared/*.c)
     file(GLOB others CONFIGURE_DEPENDS ${NANO_ROOT}/third_party/fatfs/*.c)
     list(REMOVE_ITEM sources ${NANO_ROOT}/kernel/main.c ${NANO_ROOT}/platform/nano/main.c)

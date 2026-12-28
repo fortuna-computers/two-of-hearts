@@ -16,7 +16,7 @@ static long check_calculation(void *context, long number, const long args[6])
 {
     Calculation *c = context;
     unsigned sum = 1;
-    double fraction = 1;
+    float fraction = 1;
 
     for (long i = 0; i < args[0]; i++) {
         sum = sum * 1103515245 + 12345;

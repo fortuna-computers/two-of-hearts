@@ -24,6 +24,7 @@ uint32_t esp_fp_get_callers(uint32_t frame, void **callers, void **stacks, uint3
 
 void nano_init(void)
 {
+    protection_init();
     /* Without this source of noise the numbers are only pseudo-random. It stays on: it uses
      * the ADC, which nothing else needs. */
     bootloader_random_enable();

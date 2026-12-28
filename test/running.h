@@ -65,4 +65,18 @@ static inline CodeEnd finish(Running *r)
     return end;
 }
 
+static inline CodeEnd run(Code *code, GateHandler *handler, void *context)
+{
+    Running r;
+
+    start_running(&r, code, handler, context);
+    return finish(&r);
+}
+
+static inline void check_finished(CodeEnd end, int result)
+{
+    CHECK(end.reason == CODE_FINISHED);
+    CHECK(end.result == result);
+}
+
 #endif

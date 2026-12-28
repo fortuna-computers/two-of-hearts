@@ -18,6 +18,8 @@ LDFLAGS := -pthread -rdynamic $(SANITIZE)
 # Only the PC's own code may use Linux.
 $(BUILD)/platform/pc/%.o $(BUILD)/test/pc/%.o: CFLAGS += -D_GNU_SOURCE
 
+$(BUILD)/platform/pc/code.o: CFLAGS += -Iplatform/shared
+
 # Others' code, which isn't written for our warnings.
 $(BUILD)/third_party/%.o: CFLAGS += -w
 
@@ -57,7 +59,7 @@ object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
 KERNEL   := $(call object,$(filter-out $(NOT_BUILT),\
               $(wildcard kernel/*.c kernel/fs/*.c kernel/pc-link/*.c kshell/*.c platform/pc/*.c \
-                third_party/fatfs/*.c)))
+                third_party/fatfs/*.c) platform/shared/elf-check.c))
 PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/card-folder.c test/pc/partition.c test/pc/fat.c \
               test/pc/fat-write.c test/pc/fs-saving.c test/pc/fs.c test/pc/rtc.c test/pc/nvram.c \
               test/pc/sound.c test/pc/network.c test/pc/network-names.c \
@@ -272,7 +274,35 @@ nano-log: $(BUILD)/libpc-link.so
 nano-kshell: $(BUILD)/libpc-link.so
 	@$(IDF_ENV) && python scripts/pc-link.py --nano --port $(PORT) kshell
 
-nano-tests: $(NANO)/version.h $(NANO)/test/rom.made
+# The test programs for the board, linked like the PC's. relro, because this linker doesn't do it
+# unless told: what only the loader fills in can then be told from the variables.
+NANO_PROGRAMS   := $(patsubst test/programs/%.c,$(NANO)/programs/%.prog,\
+                     $(filter-out %/start.c %/checked.c,$(wildcard test/programs/*.c)))
+NANO_PROGRAM_CC := riscv32-esp-elf-gcc -march=rv32imafc_zicsr_zifencei -mabi=ilp32f
+
+$(NANO)/programs/%.o: test/programs/%.c
+	$(NANO_PROGRAM_CC) $(PROGRAM_CFLAGS) $(if $(filter start,$*),-fno-builtin -fno-tree-loop-distribute-patterns) -c -o $@ $<
+
+$(NANO)/programs/%.prog: $(NANO)/programs/%.o $(NANO)/programs/start.o
+	$(NANO_PROGRAM_CC) $(PROGRAM_LDFLAGS) -Wl,-z,relro -o $@ $^
+
+# Another make, so that IDF is loaded once for all of them.
+.PHONY: nano-programs
+nano-programs: $(NANO_PROGRAMS)
+
+$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] kernel/*.h)
+	@rm -rf $(NANO)/programs && mkdir -p $(NANO)/programs
+	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-programs
+	@touch $@
+
+# Into the tests' image of /rom, always with the same date, so that only a change makes another.
+$(NANO)/test/programs.made: $(NANO)/test/rom.made $(NANO)/programs.made
+	@rm -f $(@D)/rom/programs/*
+	@cp $(NANO)/programs/*.prog $(@D)/rom/programs
+	@TZ=UTC touch -d '2026-01-02 03:04:05' $(@D)/rom/programs/* $(@D)/rom/programs $(@D)/rom
+	@touch $@
+
+nano-tests: $(NANO)/version.h $(NANO)/test/programs.made
 	$(call idf,test/nano,tests,build)
 
 # make nano-test TESTS="lock queue" runs only those, and all that start with these names.

@@ -4,7 +4,7 @@ The kernel on the board, a Waveshare ESP32-P4-Nano. It is the same `kernel/` as 
 [emulator](emulator.md), over the Nano's version of the
 [platform interface](platform.md), in `platform/nano/`. That version uses FreeRTOS and the
 rest of ESP-IDF. So far its only drivers are those of the
-[I2C bus](#the-i2c-bus) and the [clock](#the-clock), and it can't run programs.
+[I2C bus](#the-i2c-bus) and the [clock](#the-clock).
 
 ## Building and running
 
@@ -138,6 +138,52 @@ The driver `rtc` (`platform/nano/rtc.c`) has the chip's own clock, through
 A clock that lost its time starts at 2000-01-01 00:00 UTC, `rtc_read` says that it isn't trusted,
 and the log has `the time is lost, until it is set`. It can't be set to a time before 1970
 (`ERROR_BAD_REQUEST`).
+## Programs
+
+`platform/nano/load.c` puts a program in memory, and `code.c` and `gate.S` run it. So far:
+
+- A program that crashes stops the whole computer, with a [kernel crash](#crashes).
+- [`code_stop`](platform.md#code_stop) works only from the program's own thread, which is how a program
+  exits. On another thread it is a kernel crash, and so are `code_pause` and `code_resume`.
+- Nothing keeps a program from writing to the kernel's variables.
+
+A program is an ELF file of 32 bits for RISC-V, linked as `make nano-tests` links those of
+`test/programs/` into `build/nano/programs/`. Nothing in it is believed before it is checked.
+
+### Loading
+
+All the segments go into one block of the PSRAM, with the distances between them that the file asks
+for. Then the addresses in the variables are corrected, and the code is moved from the data's cache to
+where both cores can run it. The linker must leave only corrections of the type `R_RISCV_RELATIVE`;
+any other is `CODE_NOT_A_PROGRAM`, with its number in the log. A variable can be aligned to at most
+128 bytes. A program linked with the compiler's own library may need another type: operations with
+`double` do, while `float` has its own instructions.
+
+### The two stacks
+
+| Stack | Used by | Size |
+|---|---|---|
+| the thread's | the program | what `thread_create` was asked for |
+| the kernel's | the program's calls | 16 KB for each program, and 2 KB spare below |
+
+The gate changes from one to the other, so a call works even when the program's stack is nearly full.
+The lowest part of the thread's stack, about 1.5 KB, isn't the program's: 1 KB is for its registers
+after an overflow, and the rest is where FreeRTOS saves the registers of floating point and of the other
+coprocessors.
+
+A call that does nothing takes 0.6 us. A line of the log with a number in floating point uses 740
+bytes of the kernel's stack.
+
+FreeRTOS finds the limits of a stack, for the guard that notices an overflow, and that save area in
+its struct of the task. So the gate changes these too, and copies the head of the save area to the end
+of the other stack, all with interrupts masked. Whoever changes `gate.S`, or takes another version of
+IDF, must keep that in mind: `gate.h` has the places of the fields, checked when `code.c` is compiled.
+
+### What is protected
+
+The kernel's code and constants can't be written, on both cores: that is a memory fault. The rest of the
+PSRAM can be written and also run, since programs are loaded there. `platform/nano/protection.c` sets this
+in place of IDF, which would let nothing run from the free PSRAM.
 
 ## Differences from the PC
 
@@ -204,7 +250,8 @@ Python of ESP-IDF, which can flash.
 
 All the tests are in one program, the board's [test build](emulator.md#the-test-build): the same as
 the emulator's, but without the action `end`, and with the tests of `test/nano/` in place of those
-that need programs or a card. It is flashed only if the board has another program (a change in the
+that need a card, or programs that crash or are stopped. The test programs are in its image of
+`/rom`, in the folder `programs`. It is flashed only if the board has another program (a change in the
 tests' image of `/rom` makes another too). The PC asks for each test over the
 [PC link](#the-pc-link), one after the other. The board is reset only at the start, before a test
 that asks for it, and after one that crashes, uses kshell, restarts the board or gives no result

@@ -1,0 +1,179 @@
+/* Loading and running programs that behave. How they crash is in test/pc/code.c. */
+#include <limits.h>
+#include <stdlib.h>
+
+#include "running.h"
+
+/* Of an ELF file: how long its header is, and where the number of the processor starts. */
+#define HEADER_SIZE (sizeof(long) == 4 ? 52 : 64)
+#define MACHINE 18
+#define OTHER_MACHINE 40 /* ARM, of 32 bits */
+
+/* ---- Loading ---- */
+
+static CodeStatus try_load(const void *file, size_t size)
+{
+    Code *code = NULL;
+    CodeStatus status = code_load("test", file, size, &code);
+
+    CHECK((status == CODE_OK) == (code != NULL));
+    if (code)
+        code_unload(code);
+    return status;
+}
+
+static void test_not_programs(void)
+{
+    static const char script[] = "#!/bin/sh\necho This is only a text, longer than a header of ELF.\n";
+    size_t size;
+    char *file = program_file("answer", &size);
+
+    CHECK(try_load(file, size) == CODE_OK);
+    CHECK(try_load(file, 0) == CODE_NOT_A_PROGRAM);
+    CHECK(try_load(script, sizeof script) == CODE_NOT_A_PROGRAM);
+    CHECK(try_load(file, 10) == CODE_NOT_A_PROGRAM);
+    CHECK(try_load(file, HEADER_SIZE - 1) == CODE_NOT_A_PROGRAM);
+    CHECK(try_load(file, HEADER_SIZE) == CODE_NOT_A_PROGRAM);
+    CHECK(try_load(file, 700) == CODE_NOT_A_PROGRAM);
+    /* Cut near the end, only what the loader doesn't need may be missing. No cut may crash. */
+    for (size_t cut = 0; cut < size; cut += 97) {
+        char *part = malloc(cut + 1); /* exact, so that reading past it can be noticed */
+        memcpy(part, file, cut);
+        CodeStatus status = try_load(part, cut);
+        CHECK(status == CODE_NOT_A_PROGRAM || status == CODE_OK);
+        free(part);
+    }
+
+    file[MACHINE] = OTHER_MACHINE;
+    CHECK(try_load(file, size) == CODE_OTHER_PLATFORM);
+    file[MACHINE] = 0;
+    CHECK(try_load(file, size) == CODE_OTHER_PLATFORM);
+    mem_free(file);
+
+    file = program_file("answer", &size);
+    int marks = 0;
+    for (size_t i = 0; i + 12 <= size; i++)
+        if (memcmp(file + i, "TwoOfHearts", 12) == 0) {
+            file[i] = 'X';
+            marks++;
+        }
+    CHECK(marks > 0);
+    CHECK(try_load(file, size) == CODE_NOT_A_PROGRAM);
+    mem_free(file);
+}
+
+static void test_too_big(void)
+{
+    size_t size;
+    void *file = program_file("big", &size);
+
+    CHECK(try_load(file, size) == CODE_NO_MEMORY); /* frees what threads that ended had */
+    size_t before = mem_free_size();
+    CHECK(try_load(file, size) == CODE_NO_MEMORY);
+    CHECK(mem_free_size() == before);
+    mem_free(file);
+}
+
+static void test_nothing_left_behind(void)
+{
+    size_t size;
+    void *file = program_file("memory", &size);
+    size_t before = mem_free_size();
+    Code *code;
+
+    CHECK(code_load("memory", file, size, &code) == CODE_OK);
+    CHECK(before - mem_free_size() >= 100000); /* its variables count */
+    code_unload(code);
+    for (int i = 0; i < 100; i++)
+        CHECK(try_load(file, size) == CODE_OK);
+    CHECK(mem_free_size() == before);
+    mem_free(file);
+}
+
+/* ---- Running ---- */
+
+static void test_results(void)
+{
+    Code *answer = load("answer"), *one = load("count"), *other = load("count");
+
+    check_finished(run(answer, NULL, NULL), 42);
+    check_finished(run(one, NULL, NULL), 11);
+    check_finished(run(one, NULL, NULL), 12);
+    check_finished(run(other, NULL, NULL), 11); /* another copy has its own variables */
+    check_finished(run(one, NULL, NULL), 13);
+    code_unload(one);
+    check_finished(run(other, NULL, NULL), 12);
+    code_unload(other);
+    code_unload(answer);
+}
+
+static long check_arguments(void *context, long number, const long args[6])
+{
+    static const long expected[6] = { 1, -2, LONG_MAX, -4, 0, -6 };
+
+    CHECK(number == -7);
+    CHECK(memcmp(args, expected, sizeof expected) == 0);
+    ++*(int *)context;
+    return LONG_MIN;
+}
+
+static void test_gate(void)
+{
+    Code *code = load("arguments");
+    int calls = 0;
+
+    check_finished(run(code, check_arguments, &calls), 1);
+    CHECK(calls == 1);
+    code_unload(code);
+}
+
+static long answer_memory(void *context, long number, const long args[6])
+{
+    char mine;
+
+    (void)number;
+    CHECK(!code_owns_memory(context, 1, false)); /* the kernel's */
+    CHECK(!code_owns_memory(thread_self(), 1, false));
+    CHECK(code_owns_memory(&mine, 0, true));
+    return code_owns_memory((const void *)args[0], (size_t)args[1], args[2] != 0);
+}
+
+static void test_memory(void)
+{
+    static int kernel_variable;
+    Code *code = load("memory");
+
+    check_finished(run(code, answer_memory, &kernel_variable), 0);
+    code_unload(code);
+}
+
+static long stop_myself(void *context, long number, const long args[6])
+{
+    (void)number;
+    (void)args;
+    ++*(int *)context;
+    code_stop(thread_self());
+    return 0;
+}
+
+static void test_stop_oneself(void)
+{
+    Code *code = load("call-loop");
+    int calls = 0;
+
+    CHECK(run(code, stop_myself, &calls).reason == CODE_STOPPED);
+    CHECK(calls == 1);
+    code_unload(code);
+}
+
+void kernel_main(void)
+{
+    test_not_programs();
+    test_too_big();
+    test_nothing_left_behind();
+    test_results();
+    test_gate();
+    test_memory();
+    test_stop_oneself();
+    test_end();
+}

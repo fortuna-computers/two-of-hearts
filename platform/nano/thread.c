@@ -17,21 +17,6 @@
 #define OUR_INDEX 1
 /* From 4 to 12, below IDF's own tasks. */
 #define IDF_PRIORITY(priority) ((UBaseType_t)(priority) * 4)
-/* Below each stack, never used in normal running: after a stack overflow the crash code goes on
- * using the same stack, about 1.1 KB more, which would damage the heap that kshell then reads. */
-#define SPARE 2048
-
-struct Thread {
-    StaticTask_t tcb;
-    TaskHandle_t task;
-    void (*run)(void *);
-    void *arg;
-    uint8_t *memory; /* the spare, then the stack */
-    void *stack;
-    size_t stack_size; /* without the spare, so that an overflow is still seen */
-    int priority;
-    _Atomic(Thread *) next; /* in one of the two lists */
-};
 
 /* A crash may stop a thread in the middle of a change, so each one is a single store, and the
  * lists are always whole. */
@@ -196,15 +181,18 @@ static Thread *find(_Atomic(Thread *) *list, TaskHandle_t task)
     return t;
 }
 
-/* The most it has ever used: FreeRTOS fills new stacks with this byte. */
+/* The most it has ever used. At the bottom FreeRTOS may have put what it saves of the
+ * coprocessors, and then moves the start in its struct; while a program runs, gate.S changes that
+ * struct, and own is what it was. */
 static size_t stack_used(const Thread *t)
 {
-    const volatile uint8_t *stack = t->stack;
-    size_t unused = 0;
+    const volatile uint8_t *end = (const uint8_t *)t->stack + t->stack_size;
+    const volatile uint8_t *p =
+        t->program.code ? (const uint8_t *)t->program.own.low : (const uint8_t *)t->tcb.pxDummy6;
 
-    while (unused < t->stack_size && stack[unused] == 0xa5)
-        unused++;
-    return t->stack_size - unused;
+    while (p < end && *p == STACK_FILL)
+        p++;
+    return (size_t)(end - p);
 }
 
 /* Only our threads, without FreeRTOS, whose functions take its lock. */
@@ -234,7 +222,7 @@ static void describe(const TaskStatus_t *task, const Thread *t, ThreadInfo *info
     if (t) { /* FreeRTOS doesn't tell the size of a stack: only ours is known */
         info->priority = t->priority;
         info->stack = t->stack_size;
-        info->stack_used = t->stack_size - task->usStackHighWaterMark;
+        info->stack_used = stack_used(t);
     }
 }
 

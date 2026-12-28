@@ -39,7 +39,6 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 5.1c1 Programs on the Nano: load and run, with a stack of the kernel's own for each. Plan: `.claude/plans/programs-nano-load.md`. | 3.7a2 | ✅ | ✅ | L | Opus |
 | 5.1c2 Programs on the Nano: a crash ends only the program. Plan: `.claude/plans/programs-nano-crash.md`. | 5.1c1 | ✅ | ✅ | M | Opus |
 | 5.1c3 Programs on the Nano: stop, even when stuck, and pause. Starts with a trial of the stop. Plan: `.claude/plans/programs-nano-stop.md`. | 5.1c2 | ✅ | ✅ | M | Opus |
 | 5.1d1 Memory protection: a trial on the board, which ends with a report to Andre. Plan: `.claude/plans/protection-trial.md`. | 5.1c3 | ✅ | ✅ | M | Opus |
