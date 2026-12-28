@@ -68,6 +68,24 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
     - No connection fell and no byte was wrong in any of them. `coex_disable()` is internal to IDF (`private/esp_coexist_internal.h`), not a public setting.
     - Typing without slices during transfers (`make together-typing`, Andre, seeing the text): 452 keys in 10 lines; the 3 lines that differ hold only what look like typing mistakes, corrected with Backspace. No connection fell. Meanwhile 2.9 MB/s from the Nano and 2.35 to it. A first try, typed blind, missed one `x`, perhaps not pressed.
   - **Receiving takes the video's margin** (measured 2026-12-28, usual firmware of the C6, no keyboard connected, 12 s each, two rounds): the worst buffer of the video took 80% of its time while sending, 91.4 and 93.8% while receiving (1.4 MB/s), 86-89% with both. In the typing test, at 2.35 MB/s, 99.3%, with 19 buffers over our limit of 90% in 113 s. None was ever late.
+  - **What was tried to keep that margin** (2.13, measured 2026-12-28, `make together-video`, no keyboard, card idle): 3 rounds of receiving for 20 s with each setting, and the base again after every two. "Over" counts the buffers over 90% of their time, of about 195,000.
+
+    | Change | To the board, MB/s | Worst buffer, % | Over |
+    |---|---|---|---|
+    | none, first run | 1.66, 1.67, 2.03 | 94.9, 92.5, 90.4 | 6 |
+    | threads with no core of their own on core 0 | 2.14, 1.81, 2.50 | 96.7, 95.0, 94.8 | 27 |
+    | L2 cache of 256 KB, for 131 KB of internal RAM | 2.39, 2.73, 2.86 | 98.3, 95.9, 95.4 | 30 |
+    | none, second run | 2.77, 2.89, 2.40 | 97.6, 95.2, 98.6 | 28 |
+    | lwIP keeps 4 packets after a lost one, the old limit | 1.37, 1.32, 2.04 | 88.3, 88.4, 93.0 | 3 |
+    | lwIP's code in internal RAM, for 32 KB | 3.19, 3.12, 1.95 | 94.3, 94.0, 95.8 | 14 |
+    | none, third run | 2.43, 3.36, 3.75 | 95.1, 93.6, 96.7 | 31 |
+    | TCP window of 32 KB, half | 2.90, 2.81, 2.86 | 92.2, 95.9, 94.2 | 15 |
+    | lwIP in internal RAM and half the window, 5 minutes | 1.88, 2.06, 1.71, 1.41, 1.13 | 95.0, 100.6, 96.0, 94.6, 93.5 | 52, one of them late |
+
+    - None passes. Only receiving under about 1.4 MB/s stayed within 90%, in two rounds; at 1.1 and 1.4 MB/s, in the long run, it didn't. With no data the worst buffer took 75-77%, sending at 3.2-3.4 MB/s 79-80%.
+    - The base alone varies from 90 to 99%, so small gains can't be seen in these numbers.
+    - The late buffer is the first one seen with a network: its 10 lines were ready 1.6 us after their time, in one frame of 18,076. No frame was lost, the picture didn't shift and no byte was wrong.
+    - In all of them the worst buffers while receiving started at most 4 us late, so it is the lookup that gets slower. It is not the C6's threads on the video's core, nor an L2 cache that is too small. What is left, not proven, is the PSRAM itself, busy with the packets.
   - **Receiving, and lwIP's limit after a lost packet** (measured 2026-12-28, the Wi-Fi alone): by default lwIP keeps only 4 packets after a lost one and throws the rest away (`CONFIG_LWIP_TCP_OOSEQ_MAX_PBUFS=4`), so they are sent again. Without the limit (0), 3.2 MB/s on average instead of 2.2, six runs each, and a fourth to a fifth of the packets sent again. It is off in `bringup/wifi/sdkconfig.defaults`. Then `make wifi` gave 3.7 from the Nano and 3.1 to it. Sending slower from the PC didn't help.
   - **Stopping the link** (measured 2026-12-27, the driver `c6`, 5.8b): `eh_host_deinit()` and a new connection work, 20 times of 20: 11 ms to stop, 1.86 s to be ready again, no memory lost. Also when the C6 fell silent after it was ready. The link alone takes 87 KB of internal RAM.
   - After a connection in which the C6 never spoke, `eh_host_deinit()` never returns, every time: the library's thread `sdio_write` waits for the C6's first message without looking whether it should end (`eh_host_bus_sdio.c:1138`, 3.1.0). Only a restart of the computer, or a change of the library, helps.
