@@ -132,6 +132,7 @@ Error db_move(Database *from, const char *key, Database *to, const char *new_key
 ```
 
   - Renaming is moving to a new name in the same database. Without `replace`, a name that exists is an error; with it, the moved one takes its place. Either way in one step.
+  - It happens at the flush of `from`, for both sides, and an error comes from there (Decisions, "A move happens at the flush of the database it leaves"). `to` needs no flush, and may be closed before. Between two files, the one that receives is saved first.
   - Between two cards the data must be copied: that, its progress and `db_copy` are for the design of the module `copy`.
 - **Claude's proposals, not agreed yet** (2026-12-27): a text with a zero character makes the file refused, with its line; an empty key is written `~2` in a path.
 - **Streams and blocks** (Andre, 2026-12-27; what each does: "Streams", "Blocks" and "The small choices of streams and blocks"):
@@ -185,7 +186,7 @@ Error (*change)(int item, const DbChange *changes);    /* takes all or refuses a
   - If the module refuses, the changes stay in the open database, to be corrected and flushed again; closing throws them away.
 - **Claude's proposal, not agreed yet** (2026-12-27): the names `Value` and `ITEM_` above become `DbValue` and `DB_`, since the kernel already has a `Value` (`kernel/value.h`).
 - **Claude's proposal, not agreed yet** (2026-12-27): a lock belongs to a thread, not to the open resource.
-- **Left for 7.5a**: when `db_move` takes effect, now that a flush is a commit; how a `DbChange` says that a key is removed or moved.
+- **Left for 7.5a**: the small choices, asked on 2026-12-27.
 
 ## Decisions
 
@@ -218,6 +219,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
 - **2026-12-27, Only `res_flush` gives the bad line of a save (7.5a).** (Andre.) Why: a program that wants to fix the text and try again saves before closing anyway, since closing always closes; the close calls stay simple. The cost: every other `res_flush` passes a `NULL`. Rejected: `bad_line` in `stream_close` and `block_close` too.
 - **2026-12-27, Changes are seen by others after the flush (7.5a).** (Andre.) In every database: files, modules, folders, `/share`. Why: one rule; nobody sees or saves another's half-made change, and those of a program that crashes simply disappear. The cost: a list of changes for each open database until its flush, and programs that share data through a database must flush. Rejected: files showing each change at once, as decided on 2026-12-22, and modules only at the flush (two rules).
 - **2026-12-27, One `change` callback for each table (7.5a).** (Andre.) It gets all the changes of a flush. Why: one flush, one call, one answer. The cost: the module looks for its keys in a list. Rejected: a `set` callback in each row, which could accept one key and refuse the next.
+- **2026-12-27, A move happens at the flush of the database it leaves (7.5a).** (Andre.) Why: one rule for every change, and one flush does both sides, so the value is never left out of both; after a power cut between two files it may be in both. The cost: the program must remember which of the two to flush. Rejected: `db_move` acting at once (the only change that couldn't wait, and unclear for a key with changes not flushed).
 
 ## Open design questions
 
