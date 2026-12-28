@@ -31,6 +31,13 @@ What it does: `doc/internals/resolver.md`.
   - A path that leads to a value, such as `/dev/keyboard/settings/repeat_ms`, is found as anything else, and opening it is refused by who opens.
   - `/` and `/dev` can't be listed until 7.5a, which defines the callback that lists.
 
+- **2026-12-28, Choices made while building it (7.4).** (Claude's.)
+  - A path registered where a folder of the resolver was left hides that folder. Why: the folders stay for ever, so the alternative was a crash for a path that is free.
+  - At most 64 folders of its own, as with the paths.
+  - A path is too long as soon as it passes 1,023 bytes while it is cleaned, also if a later `..` would shorten it. Why: one buffer, and the same rule for the path given and for one that a link makes.
+  - A link in a table, and a `find` that says `OK` and gives nothing, crash the kernel with the path. Why: both are mistakes of a module.
+  - The action `find` doesn't show an item that is 0, nor the numbers of the resolver's own folders.
+
 ## Open design questions
 
 - A folder's number in `find` is one `int`. For `/proc/12/threads/2` it has to say both program and thread, so the numbers of threads must be different in all programs, or be put together from both. For the design of `process` (7.8).
