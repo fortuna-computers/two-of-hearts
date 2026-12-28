@@ -147,6 +147,11 @@ What all drivers share, and the interface of each device type. What it does: `do
   - 8 paired peers, 4 connected at once.
   - NimBLE can't search and wait for paired peers at once: a paired one heard during a search pauses it.
   - Only the module keeps the keys; NimBLE's saving in the flash is off. Why: two lists could disagree.
+- **2026-12-27, How the driver `c6` is built (5.8b).** (Claude's, where the plan didn't work or didn't say.)
+  - Its value is `link`, not `state`: every part already has a `state`, and a second one is a kernel crash. The same holds for the values in the plans of `bt` (5.8c) and `wifi` (5.10d).
+  - `console_write`, `console_read` and `mem_free` get another name for the linker, on the Nano only (`platform/nano/kernel.cmake`). Why: IDF's `vfs`, which `esp_hosted` needs, has functions with the first two names, and lwIP one with the third, so 5.10b would have met it too. Rejected: turning `vfs` off, since IDF then puts lwIP's sockets in its place.
+  - `esp_hosted`'s own Wi-Fi is off (`CONFIG_ESP_HOSTED_HOST_FEAT_WIFI`) until `wifi` (5.10d), which turns it on.
+  - Large buffers of the board's tests come from `mem_alloc`. Why: all the tests' global variables are in the test build at once, and left 50 KB of internal RAM, too little for the link.
 - **2026-12-27, Network and Wi-Fi on the Nano (5.10).** (Andre; the smaller ones are Claude's picks that he approved.)
   - The driver `network` uses lwIP's own callbacks. Why: they are almost exactly our events, with no extra threads and one copy of the data less. Rejected: socket calls, to share code with the emulator: lwIP has no `epoll`, and the waiting, names and ping, the harder half, would have to be rewritten on both sides. What is shared is the tests.
   - Ethernet takes GPIO 35 only while a cable is in, so BOOT opens kshell whenever there is none. Why: Wi-Fi is used most of the time. The cost: the pin changes hands at each plugging, which is untried. Rejected: Ethernet always on, where BOOT never works; a setting to turn Ethernet on, one more call and one more step for the user.
