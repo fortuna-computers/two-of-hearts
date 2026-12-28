@@ -40,7 +40,7 @@ Functions (7): `execl` `execle` `execlp` `execv` `execve` `execvp` `fexecve`
 
 A POSIX signal runs a function of the program at once, even in the middle of a calculation. `signals` is only seen when the program reads it.
 
-Decided: a program can give a function with its `signals`; when a message arrives, the kernel interrupts the main thread and runs it. A program that sets no handler doesn't open its `signals`, and ending it directly is what POSIX does by default. To define: signals for one thread (`pthread_kill`, `pthread_cancel`), perhaps a `signals` in the thread's own folder; and that the kernel never interrupts a thread inside one of its own calls, but makes a waiting call return early.
+Decided: a program can give a function with its `signals`; when a message arrives, the kernel interrupts the main thread and runs it. A program that sets no handler doesn't open its `signals`, and ending it directly is what POSIX does by default. Not for one thread (DECISIONS "Only the whole program gets signals, not one thread"), so `pthread_kill` doesn't work, and `pthread_cancel` only when the thread next calls the library. To define: that the kernel never interrupts a thread inside one of its own calls, but makes a waiting call return early.
 
 Functions (12): `alarm` `kill` `killpg` `pthread_cancel` `pthread_kill` `pthread_setcanceltype` `sigaction` `siglongjmp` `signal` `sigqueue` `timer_create` `timer_settime`
 
