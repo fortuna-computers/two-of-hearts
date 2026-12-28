@@ -6,6 +6,10 @@ The choices without a reference are in "The small choices", below.
 
 ## Databases
 
+**Being revisited (Andre, 2026-12-27: "I'll likely want to revisit the whole thing").** His requirements, which win over what is below wherever they differ:
+1. A database supports what JSON and TOML support. What only TOML has, such as comments, is a special property of a key, and isn't visible in JSON. Dates and `null` stay as already decided (text; only in JSON files).
+2. The calls: open and close the database, read the value of a key, set the value of a key, go through the values.
+
 - **A file open as a database and as text at once**: the text is the database as it is now, with what wasn't flushed yet (DECISIONS "Text of an open database shows it as it is now"). If the text saved isn't valid, the save fails with the line, and nothing changes (DECISIONS "Invalid text saved over an open database is refused").
 - **A file being written as text can't be opened as a database**: an error, "being written"; if it is only being read, it opens (DECISIONS "A file being written as text can't be opened as a database").
 - **Values inside values**: a key is a path with slashes, `db_get(db, "players/1/name")`, in every database, folders too (`song.mp3/size`) (DECISIONS "A key is a path with slashes").
