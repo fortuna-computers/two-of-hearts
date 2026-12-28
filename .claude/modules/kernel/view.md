@@ -81,7 +81,15 @@ void  db_keys_end(Keys *keys);
   - A name or text that doesn't fit is an error, and the place doesn't move. The kernel never gives back a pointer to its own memory.
   - The listing holds the database by itself: it goes on after `db_close(db)`, and the kernel ends it when the program ends. Two threads may share one `Keys`: each value goes to one of them. What is removed meanwhile is skipped in a module's folder; in a folder of files it may or may not appear.
   - In a folder each value is an object (`type`, `size`...), which `ls -l` reads with `db_keys_enter`, without searching the folder again.
-- **The other calls of databases: Claude's proposals, not agreed yet** (2026-12-27): `db_open(path, how, &db, &bad_line)`, `db_close`, `db_get_type`, `db_get_` and `db_set_` for each type, `db_set_empty(db, key, ITEM_LIST or ITEM_OBJECT)`, `db_remove(db, key)`. With them every JSON document can be built, except a text with a zero character (the file would be refused, with its line) and whole numbers over 64 bits; an empty key would be written `~2` in a path. `db_add`, `db_update`, `db_move` and `db_copy` are set aside until Andre wants them; how things are created in a folder waits for that.
+- **Creating lists and objects, and removing** (Andre, 2026-12-27; Decisions, "`db_set_empty` and `db_remove`"):
+
+```c
+Error db_set_empty(Database *db, const char *key, ItemType type);  /* ITEM_LIST or ITEM_OBJECT */
+Error db_remove(Database *db, const char *key);                    /* with all that is inside it */
+```
+
+  - Setting a value inside a list or object that doesn't exist is an error. After a removal from a list, the later items move down. In a folder, removing a key removes the file.
+- **The other calls of databases: Claude's proposals, not agreed yet** (2026-12-27): `db_open(path, how, &db, &bad_line)`, `db_close`, `db_get_type`, `db_get_` and `db_set_` for each type. With them and the two above, every JSON document can be built, except a text with a zero character (the file would be refused, with its line) and whole numbers over 64 bits; an empty key would be written `~2` in a path. `db_add`, `db_update`, `db_move` and `db_copy` are set aside until Andre wants them; how things are created in a folder waits for that.
 - **Streams and blocks** (Andre, 2026-12-27; what each does: "Streams", "Blocks" and "The small choices of streams and blocks"):
 
 ```c
@@ -129,6 +137,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - `got`, `written` and `position` can be `NULL`.
   - The entry that creates a stream: `type = "stream"`, `readers` (`"one"` or `"everyone"`), `pipe`, `message` (the largest, 0 for plain bytes), `queue`, `keep` (new readers of an "everyone" stream start with the messages still kept). Only `type` is required. For a block in memory: `type = "block"` and `size`.
 - **2026-12-27, Going through a database gives the values (7.5a).** (Andre.) `db_keys_next` gives each value with its name, and `db_keys_enter` goes into a list or object just given. Why: a loop over an array needs no position made as text and no search from the top for each item. Jumping to one item still uses a path, `scores/17`, and a list is kept as a table, so any item is found as fast as the first. Still one kernel call per item: many numbers belong in a block. Replaces the list of wanted keys in `db_keys_next`. Rejected, unless measured to be needed: calls that take the position as a number (twice as many calls).
+- **2026-12-27, `db_set_empty` and `db_remove` (7.5a).** (Andre.) Why: without the first no program can write `[]` or `{}`, and lists and objects are always created on purpose, so `a/0` is never guessed to be one or the other; without the second a key can't be taken out, since TOML has no `null`. The cost: a call for each new level of a nested value.
 
 ## Open design questions
 
