@@ -14,7 +14,7 @@ Decisions: `modules/kernel/platform.md` "Memory protection on the Nano (5.1d)".
 4. **Entering**: the gate's way back, and the first entry, by `mret` in user mode. A program's `main` that returns must come back by a call too: `program_entry` returns to an address in the program's own memory, a few instructions that the loader puts there and that call the gate with a number of its own.
 5. **The gate**: the address that the program receives as its gate is also in its memory: `ecall` and `ret`. The numbers and arguments in `a0` to `a6`, as in a direct call, so that `start.c` doesn't change. In `__wrap_xt_unhandled_exception`, `mcause` 8 while `in_program`: `mepc` becomes the gate of 5.1c1 and the mode machine. Those instructions are one page of ours, the same for all, readable and runnable by every program: one entry.
 6. **Crashes**: the table of 5.1c2 already covers it: `write to 0x4ff40000`.
-7. **Stop and pause** (5.1c3): the frame of a program in user mode has its mode in `mstatus`, which the switch restores: `leave_program` must run in machine mode, so change that in the frame too, or where FreeRTOS keeps it. The trial's question 5 shows where.
+7. **Stop and pause** (5.1c3): the frame of a program in user mode has its mode in `mstatus`, which the switch restores: `leave_program_stopped` and `leave_program_crashed` must run in machine mode, so change that in the frame too, or where FreeRTOS keeps it. The trial's question 5 shows where.
 8. The wild stack pointer: what the trial found, if it was small enough.
 
 ## Tests
