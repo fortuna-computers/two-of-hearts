@@ -1,0 +1,221 @@
+# stream.h
+
+Reads and writes what is at a path as a stream, with time limits (`kernel/stream.h`). It is for the kernel:
+programs can't use it yet. What gives the bytes or messages is a [resource](resolver.md#resource) of some
+module.
+
+So far it opens only what modules give as a stream, not files. No module of the OS gives one yet.
+
+- [Bytes and messages](#bytes-and-messages)
+- [Waiting](#waiting)
+- [Turns](#turns)
+- [Writing a module with a stream](#writing-a-module-with-a-stream)
+- [Errors](#errors)
+- [Functions](#functions)
+- [Inside: waits.h](#inside-waitsh)
+
+## Bytes and messages
+
+The module decides which of the two its stream has.
+
+- **Bytes**: a read gives what there is, up to the size asked, wherever it was cut when written.
+- **Messages**: a read gives one, whole. One that is too long for the reader stays in the stream, and the
+  read says how long it is. A message can be empty: that is `OK` with 0 bytes, and not the end.
+
+The module also decides what several readers get: each message goes to one of them, or all go to everyone. For
+the second kind, each open stream has a position of its own. A reader that falls behind gets
+`ERROR_STREAM_LOST` once, and goes on from the oldest that is left.
+
+## Waiting
+
+Every call that can wait has `limit_ms`:
+
+| `limit_ms` | |
+|---|---|
+| 0 | tries once, and never sleeps |
+| a number | waits at least that long before `ERROR_TIME_LIMIT` |
+| `FOREVER` | no limit |
+
+Only threads of [`thread_create`](platform.md) can sleep: in any other, a limit that isn't 0 is a kernel
+crash when it would have to wait.
+
+A wait ends early when:
+
+- the device goes away: `ERROR_GONE`;
+- another thread closes the stream: `ERROR_GONE`;
+- the program of the thread is being stopped: `ERROR_STOPPED`, which the program never sees.
+
+## Turns
+
+For each resource, however many times it is open, one thread reads at a time, and one writes.
+
+- A write keeps its turn until all of it is in, also while it waits for room, so two writes never mix. The
+  others wait in order of arrival, each within its own limit.
+- A read has its turn only while it looks, not while it waits. With a limit of 0, if another thread is
+  looking at that moment, the answer is `ERROR_TIME_LIMIT`, even if there is something.
+
+A read and a write don't stop each other.
+
+## Writing a module with a stream
+
+A module never waits: it does what is possible now, or says `ERROR_NOTHING_NOW`. When that changes, it calls
+[`resolver_ready`](resolver.md#resolver_ready). This one gives each key to one reader, and has no `write`:
+
+```c fragment
+static Lock keys_lock;
+static char keys_memory[64];
+static Queue keys; /* queue_init(&keys, keys_memory, 1, sizeof keys_memory) */
+
+static Error read_keys(Resource *resource, uint64_t *position, void *to, size_t size,
+                       size_t *got, char *sender)
+{
+    Error e = OK;
+
+    lock(&keys_lock);
+    if (keys.count == 0)
+        e = ERROR_NOTHING_NOW;
+    else if (to) /* or else it is only a question */
+        while (*got < size && queue_take(&keys, (char *)to + *got))
+            (*got)++;
+    unlock(&keys_lock);
+    return e;
+}
+
+static Resource keys_resource = { .type = RESOURCE_STREAM, .read = read_keys };
+
+/* In the module's own thread. */
+static void key_pressed(char key)
+{
+    lock(&keys_lock);
+    queue_add(&keys, &key); /* if it is full, the key is lost */
+    unlock(&keys_lock);
+    resolver_ready(&keys_resource);
+}
+```
+
+A module that forgets `resolver_ready` leaves its readers asleep until their limit.
+
+### read
+
+- `*got` is 0 and `sender` is `""` when it is called. `sender` has `SENDER_SIZE` (64) bytes, or is NULL if
+  nobody asks.
+- `position` starts at 0 when the stream is opened. The module says what it counts, and moves it; most
+  ignore it.
+- `to` NULL is a question, from [`stream_wait`](#stream_wait): `OK` if there is something, or else what a
+  read would say. It takes nothing, and a change of the position is thrown away.
+- `ERROR_STREAM_MESSAGE_TOO_LONG`: `*got` is the length, and the message stays.
+- `ERROR_STREAM_LOST`: the position is now that of the oldest that is left.
+
+### write
+
+- Takes what fits, and says how much in `*written`. It is called again with the rest. `OK` with nothing
+  taken is a kernel crash, since it would never end.
+- A message is taken whole or not at all.
+- Size 0 is an empty message. In a stream of bytes, `OK` is enough.
+- `from` NULL is a question: `OK` if there is room, for the largest message.
+
+## Errors
+
+Besides those of [`resolver_open`](resolver.md#resolver_open) and the module's own:
+
+| Error | |
+|---|---|
+| `ERROR_TIME_LIMIT` | the limit passed |
+| `ERROR_STREAM_END` | nothing more will come. Each read says it again |
+| `ERROR_STREAM_LOST` | this reader fell behind. Only once each time |
+| `ERROR_STREAM_MESSAGE_TOO_LONG` | for the memory given |
+| `ERROR_GONE` | the device went away, or the stream was closed |
+| `ERROR_STOPPED` | the program is being stopped |
+| `ERROR_FILE_READ_ONLY` | a write, and it was opened without `OPEN_WRITE` |
+| `ERROR_NOT_SUPPORTED` | the module's stream can't be read, or written |
+| `ERROR_BAD_REQUEST` | no memory given for a size that isn't 0 |
+
+## Functions
+
+### stream_open
+
+```c fragment
+Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limit_ms);
+```
+
+`how` is that of [`resolver_open`](resolver.md#resolver_open). `OPEN_EMPTY` and `OPEN_END` do nothing in a
+stream of a module. A database, folder or block is `ERROR_WRONG_TYPE`; a file is `ERROR_NOT_SUPPORTED` for
+now. `limit_ms` does nothing yet. After an error `*stream` is NULL.
+
+### stream_close
+
+```c fragment
+Error stream_close(Stream *stream);
+```
+
+Ends the calls that other threads have in progress on it, with `ERROR_GONE`, and waits for them. No call may
+begin on it from then on.
+
+### stream_read
+
+```c fragment
+Error stream_read(Stream *stream, void *to, size_t size, size_t *got, uint32_t limit_ms);
+```
+
+Waits for the first byte or message, and gives what there is: it doesn't wait for `size` bytes. `got` can be
+NULL.
+
+### stream_read_from
+
+```c fragment
+Error stream_read_from(Stream *stream, void *to, size_t size, size_t *got, char *sender,
+                       size_t sender_size, uint32_t limit_ms);
+```
+
+The same, and says who sent the message, as a text such as `10.0.0.5:53`, or `""` if the module doesn't say.
+With a `sender_size` under `SENDER_SIZE` it is `ERROR_BAD_REQUEST`, and nothing is taken.
+
+### stream_write
+
+```c fragment
+Error stream_write(Stream *stream, const void *from, size_t size, size_t *written,
+                   uint32_t limit_ms);
+```
+
+Returns when all is in. After an error `*written`, which can be NULL, says how much went in; that stays in the
+stream.
+
+### stream_wait
+
+```c fragment
+typedef enum { WAIT_READ, WAIT_WRITE } WaitFor;
+typedef struct {
+    Stream *stream;
+    WaitFor wanted;
+    bool ready; /* filled in */
+} StreamWait;
+
+Error stream_wait(StreamWait *waits, int count, uint32_t limit_ms);
+```
+
+Waits until at least one of them has something to read, or room, and marks all that do. It takes nothing, so
+another thread may still get there first.
+
+- One whose read or write would give an error is ready too: that call then says which. This includes a device
+  that went away.
+- If one of the streams is closed meanwhile, the whole call is `ERROR_GONE`.
+- With `count` 0 it only sleeps, until `ERROR_TIME_LIMIT`.
+
+```c fragment
+StreamWait waits[] = { { keyboard, WAIT_READ }, { network, WAIT_READ } };
+
+if (stream_wait(waits, 2, 1000) == OK && waits[0].ready)
+    stream_read(keyboard, text, sizeof text, &got, 0);
+```
+
+## Inside: waits.h
+
+`kernel/resolver/waits.h` has one list of all the threads that wait, and the turns, under one lock. A thread
+puts itself in the list before it tries, so what arrives between the try and the sleep marks it as woken, and
+it tries again instead of sleeping.
+
+It is woken by `resolver_ready`, the end of a turn that it was refused, `resolver_remove` and `stream_close`.
+Then it looks again, since another thread may have been faster.
+
+`waits_set_stopped` gives the function that says whether the program of a thread is being stopped, asked
+before each sleep. Whoever stops the program wakes the thread. Nothing gives one yet.

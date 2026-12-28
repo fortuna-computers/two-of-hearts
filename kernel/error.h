@@ -45,6 +45,12 @@ typedef enum {
     ERROR_WRONG_TYPE, /* the value is of another type */
     ERROR_KEYS_END,   /* after the last value of a listing */
     ERROR_BAD_TEXT,   /* the text isn't valid TOML or JSON */
+    ERROR_NOTHING_NOW, /* only from a module: nothing to read, or no room, now */
+    ERROR_TIME_LIMIT,
+    ERROR_STREAM_END,
+    ERROR_STREAM_LOST, /* this reader fell behind, and what it hadn't read is gone */
+    ERROR_STREAM_MESSAGE_TOO_LONG, /* for the reader's memory; it is still in the stream */
+    ERROR_STOPPED, /* the program is being stopped; it never sees this */
 } Error;
 
 /* Such as "not answering". */

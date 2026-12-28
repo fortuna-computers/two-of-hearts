@@ -11,6 +11,8 @@ The choices without a reference are in Decisions, "The small choices".
 | `kernel/resolver.h`, `kernel/resolver/resource.h` | What modules and the kernel use |
 | `kernel/resolver/places.c`, `places.h` | What is registered, the path each one gets, what is open and how many times, removing; its own folders; the part |
 | `kernel/resolver/paths.c` | Cleaning a path, the walk, links; the action `find` |
+| `kernel/stream.h`, `kernel/resolver/stream.c` | The calls for streams; the action `read` |
+| `kernel/resolver/waits.h`, `waits.c` | Who waits for a stream, and the turns |
 | `kernel/resolver/folder.h`, `folder.c` | What modules with files share: the values of a folder, reading the changes of `update`, dates as text |
 | `kernel/resolver/db-value.h` | The values and changes of a database |
 | `kernel/resolver/db-key.h`, `db-key.c` | The names of a key |
@@ -25,6 +27,7 @@ The choices without a reference are in Decisions, "The small choices".
 | `kernel/module.h`, `module.c`, `platform/nano/linker.lf`, `scripts/check-modules.sh` | `MODULE`: the list, how the Nano's linker keeps it, and the check that it is whole |
 | `kernel/utilities/queue.h`, `queue.c` | `Queue` |
 | `test/kernel/resolver.c` | A module of the test's own and links in `ramdisk`; several threads |
+| `test/kernel/streams.c` | Streams of a module of the test's own: limits, turns, waiting, ending while somebody waits, many threads |
 | `test/kernel/resource-files.h` | The files of a module, through its resources, for the shared tests of `test/kernel/file-tests.h` |
 | `test/kernel/resolver-cards.c`, `queue.c` | The paths of the cards; `Queue` |
 | `test/kernel/database.c` | The `db_` calls, on modules of the test's own and `/tmp`; a device that goes away; threads |
@@ -32,7 +35,7 @@ The choices without a reference are in Decisions, "The small choices".
 | `test/pc/database-text.py`, `database-text.c` | Random JSON and TOML documents, compared with Python's `json` and `tomllib` |
 | `test/pc/misuse.c`, `crashes.sh` | Each mistake that is a kernel crash |
 
-What it does: `doc/internals/resolver.md`, `database.md`.
+What it does: `doc/internals/resolver.md`, `stream.md`, `database.md`.
 
 ## How a module gives what it has
 

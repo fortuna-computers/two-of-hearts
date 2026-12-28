@@ -1,0 +1,52 @@
+/* Reading and writing what is at a path as a stream, with time limits. For the kernel, which checks
+ * what comes from programs. Full description: doc/internals/stream.md */
+#ifndef STREAM_H
+#define STREAM_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "error.h"
+#include "resolver/resource.h" /* OPEN_READ and the others, SENDER_SIZE */
+
+typedef struct Stream Stream;
+
+/* limit_ms, in all of these: 0 tries once, FOREVER has no limit; else ERROR_TIME_LIMIT. Only 0 in
+ * a thread that thread_create didn't make. ERROR_GONE: the device went away, or another thread
+ * closed the stream. ERROR_STOPPED: the program of this thread is being stopped. */
+
+/* how: as in resolver_open, with its errors. ERROR_WRONG_TYPE: it isn't a stream.
+ * ERROR_NOT_SUPPORTED: a file, for now. limit_ms does nothing yet. After an error *stream is NULL. */
+Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limit_ms);
+
+/* Ends the calls that are in progress on it, and waits for them. No other may begin. */
+Error stream_close(Stream *stream);
+
+/* Waits for the first byte, or a message, and gives what there is. got can be NULL.
+ * ERROR_STREAM_END: each time. ERROR_STREAM_LOST: once, and the next read goes on from the oldest
+ * that is left. ERROR_STREAM_MESSAGE_TOO_LONG: *got is its length, and it stays. */
+Error stream_read(Stream *stream, void *to, size_t size, size_t *got, uint32_t limit_ms);
+
+/* The same, with who sent the message, or "". ERROR_BAD_REQUEST: sender_size is less than
+ * SENDER_SIZE. */
+Error stream_read_from(Stream *stream, void *to, size_t size, size_t *got, char *sender,
+                       size_t sender_size, uint32_t limit_ms);
+
+/* Returns when all is in, and nobody else writes in the middle. After an error *written, which can
+ * be NULL, says how much went in. ERROR_FILE_READ_ONLY: opened without OPEN_WRITE. */
+Error stream_write(Stream *stream, const void *from, size_t size, size_t *written,
+                   uint32_t limit_ms);
+
+typedef enum { WAIT_READ, WAIT_WRITE } WaitFor;
+typedef struct {
+    Stream *stream;
+    WaitFor wanted;
+    bool ready; /* filled in */
+} StreamWait;
+
+/* Until at least one is ready, and marks all that are; takes nothing from them. One whose call
+ * would give an error is ready too. With count 0 it only sleeps. */
+Error stream_wait(StreamWait *waits, int count, uint32_t limit_ms);
+
+#endif

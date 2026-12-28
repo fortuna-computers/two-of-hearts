@@ -1,0 +1,371 @@
+/* Streams, for the kernel and later programs: turns, time limits, and waiting for modules, which
+ * never wait themselves. */
+#include "stream.h"
+
+#include <stdatomic.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "kernel.h"
+#include "platform.h"
+#include "resolver/places.h"
+#include "resolver/waits.h"
+#include "utilities/utf8.h"
+
+#define CLOSE_MS 1 /* between two looks at the calls that stream_close waits for */
+
+struct Stream {
+    OpenResource *open;
+    const Resource *resource; /* only to compare: its device may be gone */
+    unsigned how;
+    uint64_t position; /* used with the reading turn */
+    atomic_uint calls; /* inside it now */
+    atomic_bool closed;
+};
+
+void resolver_ready(Resource *resource)
+{
+    waits_wake(resource);
+}
+
+/* ---- Opening and closing ---- */
+
+static Error check_type(ResourceType type)
+{
+    switch (type) {
+    case RESOURCE_STREAM: return OK;
+    case RESOURCE_FILE: return ERROR_NOT_SUPPORTED;
+    default: return ERROR_WRONG_TYPE;
+    }
+}
+
+Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limit_ms)
+{
+    Stream *s = mem_alloc(sizeof *s);
+    OpenResource *open;
+    Resource *resource;
+
+    (void)limit_ms;
+    *stream = NULL;
+    if (!s)
+        return ERROR_NO_MEMORY;
+    Error e = resolver_open(path, how, &open);
+    if (e != OK) {
+        mem_free(s);
+        return e;
+    }
+    e = resolver_begin(open, &resource);
+    if (e == OK) {
+        e = check_type(resource->type);
+        resolver_end(open);
+    }
+    if (e != OK) {
+        resolver_close(open);
+        mem_free(s);
+        return e;
+    }
+    *s = (Stream){ .open = open, .resource = resource, .how = how };
+    *stream = s;
+    return OK;
+}
+
+Error stream_close(Stream *s)
+{
+    atomic_store(&s->closed, true);
+    waits_wake(s->resource);
+    while (atomic_load(&s->calls) > 0)
+        thread_sleep(CLOSE_MS);
+    resolver_close(s->open);
+    mem_free(s);
+    return OK;
+}
+
+/* Around each call. After stream_leave the stream may be gone. */
+static void stream_enter(Stream *s)
+{
+    atomic_fetch_add(&s->calls, 1);
+}
+
+static void stream_leave(Stream *s)
+{
+    atomic_fetch_sub(&s->calls, 1);
+}
+
+/* resolver_begin, for one try. */
+static Error begin_try(Stream *s, Resource **resource)
+{
+    return atomic_load(&s->closed) ? ERROR_GONE : resolver_begin(s->open, resource);
+}
+
+/* ---- Reading ---- */
+
+/* to NULL: only asks. ERROR_NOTHING_NOW also if another thread has the turn. */
+static Error try_read(Stream *s, Waiter *waiter, int item, void *to, size_t size, size_t *got,
+                      char *sender)
+{
+    bool *turn = &places_turns(s->open)->reading;
+    Resource *resource;
+    Error e = begin_try(s, &resource);
+
+    if (e != OK)
+        return e;
+    if (!resource->read) {
+        e = ERROR_NOT_SUPPORTED;
+    } else if (!turn_take(turn, waiter, item)) {
+        e = ERROR_NOTHING_NOW;
+    } else {
+        uint64_t position = s->position;
+
+        *got = 0;
+        if (sender)
+            sender[0] = '\0';
+        e = resource->read(resource, &position, to, size, got, sender);
+        if (to)
+            s->position = position;
+        turn_end(turn);
+    }
+    resolver_end(s->open);
+    return e;
+}
+
+static Error read_stream(Stream *s, void *to, size_t size, size_t *got, char *sender,
+                         uint32_t limit_ms)
+{
+    WaitItem item = { .resource = s->resource };
+    Waiter waiter;
+    size_t count = 0;
+    Error e;
+
+    if (got)
+        *got = 0;
+    if (!to && size > 0)
+        return ERROR_BAD_REQUEST;
+    stream_enter(s);
+    waits_begin(&waiter, &item, 1, limit_ms);
+    do
+        e = try_read(s, &waiter, 0, to ? to : &(char){ 0 }, size, &count, sender);
+    while (e == ERROR_NOTHING_NOW && (e = waits_sleep(&waiter)) == OK);
+    waits_end(&waiter);
+    stream_leave(s);
+    if (got && (e == OK || e == ERROR_STREAM_MESSAGE_TOO_LONG))
+        *got = count;
+    return e;
+}
+
+Error stream_read(Stream *stream, void *to, size_t size, size_t *got, uint32_t limit_ms)
+{
+    return read_stream(stream, to, size, got, NULL, limit_ms);
+}
+
+Error stream_read_from(Stream *stream, void *to, size_t size, size_t *got, char *sender,
+                       size_t sender_size, uint32_t limit_ms)
+{
+    if (sender && sender_size < SENDER_SIZE) {
+        if (got)
+            *got = 0;
+        return ERROR_BAD_REQUEST;
+    }
+    return read_stream(stream, to, size, got, sender, limit_ms);
+}
+
+/* ---- Writing ---- */
+
+/* What one stream_write has to do. */
+typedef struct {
+    const char *from;
+    size_t size, done;
+    bool has_turn; /* from its first byte to its last, also while it sleeps */
+} Piece;
+
+static Error check_write(const Stream *s, const Resource *resource)
+{
+    if (!(s->how & OPEN_WRITE))
+        return ERROR_FILE_READ_ONLY;
+    return resource->write ? OK : ERROR_NOT_SUPPORTED;
+}
+
+/* One call to the module. */
+static Error try_write(Stream *s, Waiter *waiter, Piece *p)
+{
+    size_t left = p->size - p->done, written = 0;
+    Resource *resource;
+    Error e = begin_try(s, &resource);
+
+    if (e != OK)
+        return e;
+    e = check_write(s, resource);
+    if (e == OK && !p->has_turn) {
+        p->has_turn = turn_take(&places_turns(s->open)->writing, waiter, 0);
+        e = p->has_turn ? OK : ERROR_NOTHING_NOW;
+    }
+    if (e == OK) {
+        e = resource->write(resource, p->from + p->done, left, &written);
+        if (written > left || (e == OK && written == 0 && left > 0))
+            kernel_crash("stream_write: the module said %s, and took %zu bytes of %zu",
+                         error_text(e), written, left);
+        p->done += written;
+    }
+    resolver_end(s->open);
+    return e;
+}
+
+Error stream_write(Stream *s, const void *from, size_t size, size_t *written, uint32_t limit_ms)
+{
+    Piece piece = { .from = from ? from : "", .size = size };
+    WaitItem item = { .resource = s->resource };
+    Waiter waiter;
+    Error e;
+
+    if (written)
+        *written = 0;
+    if (!from && size > 0)
+        return ERROR_BAD_REQUEST;
+    stream_enter(s);
+    waits_begin(&waiter, &item, 1, limit_ms);
+    for (;;) {
+        e = try_write(s, &waiter, &piece);
+        if (e == OK && piece.done == size)
+            break;
+        if (e == ERROR_NOTHING_NOW)
+            e = waits_sleep(&waiter);
+        if (e != OK)
+            break;
+    }
+    if (piece.has_turn)
+        turn_end(&places_turns(s->open)->writing);
+    waits_end(&waiter);
+    stream_leave(s);
+    if (written)
+        *written = piece.done;
+    return e;
+}
+
+/* ---- Waiting for several ---- */
+
+static Error ask_room(Stream *s, Waiter *waiter, int item)
+{
+    bool *turn = &places_turns(s->open)->writing;
+    Resource *resource;
+    Error e = begin_try(s, &resource);
+
+    if (e != OK)
+        return e;
+    e = check_write(s, resource);
+    if (e == OK) {
+        if (turn_take(turn, waiter, item)) {
+            e = resource->write(resource, NULL, 0, &(size_t){ 0 });
+            turn_end(turn);
+        } else {
+            e = ERROR_NOTHING_NOW;
+        }
+    }
+    resolver_end(s->open);
+    return e;
+}
+
+/* Marks those that are ready. ERROR_NOTHING_NOW if none is; ERROR_GONE if one was closed, since
+ * nobody may use it again to learn that. */
+static Error ask_all(StreamWait *waits, int count, Waiter *waiter)
+{
+    Error result = ERROR_NOTHING_NOW;
+
+    for (int i = 0; i < count; i++) {
+        Stream *s = waits[i].stream;
+        Error e = waits[i].wanted == WAIT_WRITE
+                      ? ask_room(s, waiter, i)
+                      : try_read(s, waiter, i, NULL, 0, &(size_t){ 0 }, NULL);
+
+        waits[i].ready = e != ERROR_NOTHING_NOW;
+        if (waits[i].ready)
+            result = OK;
+    }
+    for (int i = 0; i < count; i++)
+        if (atomic_load(&waits[i].stream->closed))
+            result = ERROR_GONE;
+    return result;
+}
+
+Error stream_wait(StreamWait *waits, int count, uint32_t limit_ms)
+{
+    WaitItem *items = NULL;
+    Waiter waiter;
+    Error e;
+
+    if (count < 0)
+        return ERROR_BAD_REQUEST;
+    if (count > 0) {
+        items = mem_alloc((size_t)count * sizeof *items);
+        if (!items)
+            return ERROR_NO_MEMORY;
+    }
+    for (int i = 0; i < count; i++) {
+        stream_enter(waits[i].stream);
+        items[i] = (WaitItem){ .resource = waits[i].stream->resource };
+    }
+    waits_begin(&waiter, items, count, limit_ms);
+    do
+        e = ask_all(waits, count, &waiter);
+    while (e == ERROR_NOTHING_NOW && (e = waits_sleep(&waiter)) == OK);
+    waits_end(&waiter);
+    for (int i = 0; i < count; i++)
+        stream_leave(waits[i].stream);
+    mem_free(items);
+    return e;
+}
+
+/* ---- The action read ---- */
+
+/* As text in one line: what isn't, as \x1b. Ends with "..." if it doesn't fit. */
+static void show_bytes(const char *bytes, size_t count, char *answer, size_t size)
+{
+    size_t used = 0, cut = 0; /* cut: the last place with room for the "..." */
+
+    for (size_t i = 0; i < count;) {
+        uint32_t character;
+        size_t length = utf8_decode(bytes + i, count - i, &character);
+        bool is_text = character != UTF8_INVALID && character >= 0x20 &&
+                       !(character >= 0x7f && character < 0xa0);
+        char shown[8];
+
+        if (is_text) {
+            memcpy(shown, bytes + i, length);
+            shown[length] = '\0';
+        } else {
+            length = 1;
+            snprintf(shown, sizeof shown, "\\x%02x", (unsigned)(unsigned char)bytes[i]);
+        }
+        if (used + sizeof "..." <= size)
+            cut = used;
+        if (used + strlen(shown) >= size) {
+            snprintf(answer + cut, size - cut, "...");
+            return;
+        }
+        strcpy(answer + used, shown);
+        used += strlen(shown);
+        i += length;
+    }
+}
+
+Error stream_read_action(Part *part, const ValueData *arguments, char *answer, size_t size)
+{
+    char bytes[256];
+    size_t got;
+    Stream *stream;
+    Error e = stream_open(arguments[0].text, OPEN_READ, &stream, 0);
+
+    (void)part;
+    if (e != OK)
+        return e;
+    e = stream_read(stream, bytes, size < sizeof bytes ? size : sizeof bytes, &got, 0);
+    stream_close(stream);
+    if (e == ERROR_STREAM_MESSAGE_TOO_LONG)
+        snprintf(answer, size, "it has %zu bytes", got);
+    if (e == OK && got == 0)
+        snprintf(answer, size, "an empty message");
+    else if (e == OK)
+        show_bytes(bytes, got, answer, size);
+    if (e != ERROR_TIME_LIMIT)
+        return e;
+    snprintf(answer, size, "nothing now");
+    return OK;
+}

@@ -11,6 +11,7 @@
 #include "resolver/db-value.h"
 
 #define NAME_SIZE 766 /* 255 characters in UTF-8, and the final zero */
+#define SENDER_SIZE 64 /* who sent a message, with the final zero */
 
 typedef enum {
     RESOURCE_DATABASE,
@@ -70,8 +71,17 @@ struct Resource {
     /* Checks all the changes before it makes the first. */
     Error (*update)(Resource *resource, const DbChange *changes);
 
-    /* A stream. ERROR_NOTHING_NOW: nothing to read, or no room, now. */
-    Error (*read)(Resource *resource, uint64_t *position, void *to, size_t size, size_t *got);
+    /* A stream. ERROR_NOTHING_NOW: nothing to read, or no room, now; the module calls
+     * resolver_ready when that changes. One read and one write at a time.
+     * position: this reader's, 0 at first; the module says what it counts, and moves it.
+     * ERROR_STREAM_LOST: it was moved to the oldest that is left. ERROR_STREAM_MESSAGE_TOO_LONG:
+     * *got is its length, and it stays. sender: SENDER_SIZE bytes, "" at first; NULL if nobody
+     * asks. to NULL is a question: takes nothing, and OK if there is something, or else what a read
+     * would say. */
+    Error (*read)(Resource *resource, uint64_t *position, void *to, size_t size, size_t *got,
+                  char *sender);
+    /* Takes what fits, at least 1 byte, and is called again with the rest; a message is taken whole
+     * or not at all. from NULL is a question: OK if there is room, for the largest message. */
     Error (*write)(Resource *resource, const void *from, size_t size, size_t *written);
 
     /* A block or file. Fewer bytes than asked: its end. */

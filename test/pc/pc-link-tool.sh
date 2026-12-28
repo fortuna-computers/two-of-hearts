@@ -90,6 +90,7 @@ try 1 'no such file or folder' "${one[@]}" do resolver find /nothing
 try 0 'object: .*tmp.*' "${one[@]}" do resolver get / /
 try 0 '"folder"' "${one[@]}" do resolver get / tmp/type
 try 1 'no such thing' "${one[@]}" do resolver get /tmp nothing
+try 1 'of another type' "${one[@]}" do resolver read /tmp
 
 try 0 '  do sound restart  .*' "${one[@]}" do sound
 try 0 'ok' "${one[@]}" do sound restart

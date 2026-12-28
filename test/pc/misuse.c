@@ -7,6 +7,7 @@
 #include "fs/tree.h"
 #include "kernel.h"
 #include "resolver.h"
+#include "stream.h"
 #include "test.h"
 
 static Lock plain;
@@ -555,6 +556,38 @@ static void open_gives_nothing(void)
     resolver_open("/dev/card/name", 0, &open);
 }
 
+static Error take_nothing(Resource *resource, const void *from, size_t size, size_t *written)
+{
+    (void)resource;
+    (void)from;
+    (void)size;
+    (void)written;
+    return OK;
+}
+
+static Error open_taking_nothing(void *instance, const char *inside, unsigned how,
+                                 Resource **resource)
+{
+    static Resource stream = { .type = RESOURCE_STREAM, .write = take_nothing };
+
+    (void)instance;
+    (void)inside;
+    (void)how;
+    *resource = &stream;
+    return OK;
+}
+
+static void write_takes_nothing(void)
+{
+    Stream *stream;
+
+    resolver_init();
+    resolver_add("card", open_taking_nothing, NULL);
+    stream_open("/dev/card", OPEN_WRITE, &stream, 0);
+    stream_write(stream, "", 0, NULL, 0); /* an empty message may be */
+    stream_write(stream, "abc", 3, NULL, 0);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -616,6 +649,7 @@ static const struct {
     { "mount-taken", mount_taken },
     { "remove-twice", remove_twice },
     { "open-gives-nothing", open_gives_nothing },
+    { "write-takes-nothing", write_takes_nothing },
 };
 
 void kernel_main(void)

@@ -67,7 +67,6 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.27b `make test-small`: the emulator with the limits of a Pico; it fails if the kernel uses more memory than its budget. Plan: `.claude/plans/memory-test.md`. | 7.27a | ✅ | ✅ | M | Opus |
 | 7.5a4 Going through a database, and `db_move`. Plan: `.claude/plans/database-keys.md`. | 7.5a3 | ✅ | ✅ | M | Opus |
 | 7.5a6 Files as databases, shared and saved. Plan: `.claude/plans/database-files.md`. | 7.5a2, 7.5a4, 7.5a5, 7.27a | ✅ | ✅ | M | Opus |
-| 7.5b1 Streams of modules, and waiting: `stream_open`, reading, writing, `resolver_ready`, `stream_wait`. Plan: `.claude/plans/streams-modules.md`. | | ✅ | ✅ | M | Opus |
 | 7.5b2 Files as streams and blocks. Plan: `.claude/plans/files-as-streams.md`. | 7.5b1 | ✅ | ✅ | M | Opus |
 | 7.5b3 Streams in memory, pipes included. Plan: `.claude/plans/streams-memory.md`. | 7.5b1, 7.27a | ✅ | ✅ | M | Opus |
 | 7.5b4 Blocks in memory, and mapping, also of files. Plan: `.claude/plans/blocks-memory.md`. | 7.5b2, 7.27a | ✅ | ✅ | M | Opus |

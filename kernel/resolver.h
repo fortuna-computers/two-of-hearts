@@ -32,6 +32,10 @@ void resolver_mount(Place *device, OpenCall *open, void *instance);
  * with a lock that they take. */
 void resolver_remove(Place *place);
 
+/* A stream has something to read, or room to write. Also with a lock of the module held; not from
+ * interrupts. */
+void resolver_ready(Resource *resource);
+
 /* ---- For the kernel ---- */
 
 /* Something that is open. It stays until it was closed as many times as opened, also without its

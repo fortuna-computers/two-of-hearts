@@ -4,9 +4,9 @@ Finds what is at a path, whichever module has it (`kernel/resolver.h`). A module
 type of what it has, and a function that opens what is inside; the resolver chooses the path. What the
 module gives are [resources](#resource), each with its own functions.
 
-Built so far: registering, finding and opening, and reading and changing
-[databases and folders](database.md#who-sees-a-change) by path. Streams, blocks and files aren't, and no
-program reaches anything by path yet.
+Built so far, for the kernel: registering, finding, opening, reading and changing
+[databases and folders](database.md#who-sees-a-change) by path, and [streams](stream.md) of modules. Blocks
+and files aren't. Programs don't have these calls yet, so none reaches anything by path.
 
 - [Writing a module](#writing-a-module)
 - [Which path it gets](#which-path-it-gets)
@@ -139,6 +139,17 @@ kshell> do resolver get /tmp a.txt
 object: type, size, date, executable, read_only
 ```
 
+Its action `read` takes what a [stream](stream.md) has now: one message, or up to 256 bytes. It never waits,
+and what it shows is gone for the other readers, unless the stream is for everyone. What isn't text is shown
+as `\x1b`, and `...` ends what doesn't fit.
+
+```
+kshell> do resolver read /dev/keyboard
+nothing now
+```
+
+(An example: `/dev/keyboard` isn't built yet.)
+
 ## For modules
 
 ### MODULE
@@ -182,7 +193,7 @@ None of the functions waits for something to happen, and all may run in any thre
 | `get` | database, folder | one value. Without it, those of a folder come from the details of `list`. The key `""` is asked of a database: `DB_LIST` if it is a list, and `ERROR_NOT_FOUND` is as good as `DB_OBJECT` |
 | `get_comment` | database | the comment of a key, only of who keeps them; as [`db_memory_get_comment`](database.md#db_memory_get) |
 | `update` | database, folder | takes a list of [changes](#dbchange); without it, it is read-only. One at a time for each resource |
-| `read`, `write` | stream | what is possible now |
+| `read`, `write` | stream | what is possible now, or `ERROR_NOTHING_NOW`: [Writing a module with a stream](stream.md#writing-a-module-with-a-stream) |
 | `read_at`, `write_at` | block, file | at this position |
 | `size`, `resize`, `flush` | block, file | |
 | `map` | block | its memory, if it is there already |
@@ -191,7 +202,7 @@ None of the functions waits for something to happen, and all may run in any thre
 | `target` | link | where it leads |
 | `close` | any | the last one that had it open closed it. Can be NULL |
 
-The resolver calls only `target`, `close` and those of databases and folders so far.
+The resolver calls only `target`, `close`, and those of databases, folders and streams so far.
 
 ### DbValue
 
@@ -275,6 +286,15 @@ void resolver_remove(Place *place);
 
 See [A device that goes away](#a-device-that-goes-away). Never inside a function of the module, nor with a
 lock that one of them takes: it would wait for ever. The `Place` is no longer valid.
+
+### resolver_ready
+
+```c fragment
+void resolver_ready(Resource *resource);
+```
+
+This stream has something to read, or room to write: the threads that [wait](stream.md#waiting) for it try
+again. It only wakes them, so the module may hold its own lock. Not from interrupts.
 
 ### names_add
 

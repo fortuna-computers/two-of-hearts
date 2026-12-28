@@ -7,6 +7,7 @@
 #include "kernel.h"
 #include "part.h"
 #include "platform.h"
+#include "resolver/waits.h"
 
 #define PATH_SIZE 48 /* "/dev/", the longest type, its number */
 #define TYPE_MAX 32
@@ -35,6 +36,7 @@ struct OpenResource {
     Place *place;       /* NULL: the device is gone */
     Resource *resource; /* NULL: and it was closed */
     unsigned opens;
+    Turns turns;        /* covered by the lock of waits.c */
     OpenResource *next; /* of the same place */
     Lock updating;
 };
@@ -208,6 +210,8 @@ void resolver_remove(Place *place)
         kernel_crash("resolver_remove: it isn't there");
     *link = place->next;
     place->gone = true;
+    for (OpenResource *o = place->open; o; o = o->next)
+        waits_wake(o->resource);
     while (place->calls > 0) {
         unlock(&places_lock);
         thread_sleep(WAIT_MS);
@@ -357,6 +361,11 @@ Lock *places_updating(OpenResource *o)
     return &o->updating;
 }
 
+Turns *places_turns(OpenResource *o)
+{
+    return &o->turns;
+}
+
 /* ---- The part ---- */
 
 static const Value place_values[] = {
@@ -373,7 +382,7 @@ static const Value values[] = {
     { 0 },
 };
 
-static const Value find_arguments[] = {
+static const Value path_arguments[] = {
     { "path", VALUE_TEXT, .help = "such as /tmp" },
     { 0 },
 };
@@ -385,8 +394,9 @@ static const Value get_arguments[] = {
 };
 
 static const Action actions[] = {
-    { "find", find_arguments, "says what is at a path", .run = paths_find },
+    { "find", path_arguments, "says what is at a path", .run = paths_find },
     { "get", get_arguments, "says what a key of a database or folder has", .run = database_show },
+    { "read", path_arguments, "takes what a stream has now", .run = stream_read_action },
     { 0 },
 };
 
@@ -398,5 +408,6 @@ void resolver_init(void)
 {
     lock_init(&places_lock);
     lock_init(&own.turn);
+    waits_init();
     part_register(&part);
 }

@@ -43,6 +43,12 @@ const char *error_text(Error e)
     case ERROR_WRONG_TYPE: return "of another type";
     case ERROR_KEYS_END: return "no more values";
     case ERROR_BAD_TEXT: return "not valid TOML or JSON";
+    case ERROR_NOTHING_NOW: return "nothing now";
+    case ERROR_TIME_LIMIT: return "took too long";
+    case ERROR_STREAM_END: return "the stream ended";
+    case ERROR_STREAM_LOST: return "older messages were lost";
+    case ERROR_STREAM_MESSAGE_TOO_LONG: return "message too long";
+    case ERROR_STOPPED: return "the program is being stopped";
     }
     return "unknown error";
 }

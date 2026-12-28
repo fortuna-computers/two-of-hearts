@@ -13,10 +13,19 @@ Error places_open(const char *path, unsigned how, OpenResource **open, size_t *f
  * resolver_begin. */
 Lock *places_updating(OpenResource *open);
 
+/* Who is reading and who is writing it: one at a time, see waits.h. It stays while it is open. */
+typedef struct {
+    bool reading, writing;
+} Turns;
+Turns *places_turns(OpenResource *open);
+
 /* The action find: says what is at a path, and where its links lead. */
 Error paths_find(Part *part, const ValueData *arguments, char *answer, size_t size);
 
 /* The action get: says what a key of a database or folder has. */
 Error database_show(Part *part, const ValueData *arguments, char *answer, size_t size);
+
+/* The action read: takes what a stream has now. */
+Error stream_read_action(Part *part, const ValueData *arguments, char *answer, size_t size);
 
 #endif
