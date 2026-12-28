@@ -53,8 +53,22 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
     | every 50 ms | 1.18, 1.13 | 0.80, 0.72 | 30, 53 |
     | every 15 ms, may skip 20 | 1.06, 1.02 | 0.64, 0.71 | 30, 29 |
 
-    - **The connection itself costs it, whatever its interval.** Probably the C6 gives Bluetooth a fixed share of the radio's time while anything is connected (not checked). A run just before gave 2.72 and 0.74 without the keyboard, 0.67-1.08 and 0.53-0.65 with it.
+    - **The connection itself costs it, whatever its interval.** The C6's fixed slices of the radio's time cause it (next item). A run just before gave 2.72 and 0.74 without the keyboard, 0.67-1.08 and 0.53-0.65 with it.
     - The keyboard asks for its own interval soon after connecting, and again when it is changed. NimBLE accepts by itself; the test refuses, and the keyboard stays.
+  - **How the C6 shares its radio** (measured 2026-12-28, `make together-share`, with a trial firmware of the C6, `MODE=trial`): the keyboard connected and asked ten times a second, video on, 8 s each way, two rounds.
+
+    | Sharing | Bluetooth's slice | Wi-Fi from, MB/s | Ping, ms | Keyboard's slowest answer, ms |
+    |---|---|---|---|---|
+    | the usual | 50% | 0.80, 1.11 | 25, 26 | 187, 201 |
+    | `ESP_COEX_PREFER_WIFI` | 50%: it changes nothing | 0.89, 0.99 | 25, 27 | 185, 230 |
+    | Bluetooth on standby (`ESP_COEX_BLE_ST_MESH_STANDBY`) | 20% | 1.66, 1.94 | 14, 14 | 213, 206 |
+    | no slices (`coex_disable()`) | none | 2.39, 1.82 | 7, 7 | 170, 142 |
+    | the usual, no keyboard | none | 2.70 | 7 | |
+
+    - No connection fell and no byte was wrong in any of them. `coex_disable()` is internal to IDF (`private/esp_coexist_internal.h`), not a public setting.
+    - Typing without slices during transfers (`make together-typing`): 311 keys, 5 of 7 lines right. An `x` was missing in one, and Andre, who typed without seeing the text, may have missed it. So it is not proven that no key gets lost.
+    - The video in those 5 minutes: no buffer late, one at 93.2% of its time, over our limit of 90%.
+  - **Receiving, and lwIP's limit after a lost packet** (measured 2026-12-28, the Wi-Fi alone): by default lwIP keeps only 4 packets after a lost one and throws the rest away (`CONFIG_LWIP_TCP_OOSEQ_MAX_PBUFS=4`), so they are sent again. Without the limit (0), 3.2 MB/s on average instead of 2.2, six runs each, and a fourth to a fifth of the packets sent again. It is off in `bringup/wifi/sdkconfig.defaults`. Then `make wifi` gave 3.7 from the Nano and 3.1 to it. Sending slower from the PC didn't help.
   - **Stopping the link** (measured 2026-12-27, the driver `c6`, 5.8b): `eh_host_deinit()` and a new connection work, 20 times of 20: 11 ms to stop, 1.86 s to be ready again, no memory lost. Also when the C6 fell silent after it was ready. The link alone takes 87 KB of internal RAM.
   - After a connection in which the C6 never spoke, `eh_host_deinit()` never returns, every time: the library's thread `sdio_write` waits for the C6's first message without looking whether it should end (`eh_host_bus_sdio.c:1138`, 3.1.0). Only a restart of the computer, or a change of the library, helps.
 - **Display**: no video output, only MIPI-DSI, 2 lanes, on a 15-pin Raspberry Pi 4 style connector. The DSI bridge takes RGB888, RGB565, YUV422 or gray, no palette. The PPA has palette (CLUT) RAM in hardware, but IDF 6.1's driver doesn't support it (`ppa_blend.c:199`).
