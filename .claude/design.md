@@ -468,7 +468,7 @@ All POSIX functions were checked against this design: `modules/kernel/posix.md`.
 A library outside the kernel (DECISIONS). What it keeps for itself, since the kernel won't: file descriptor numbers, `errno`. What it needs from the kernel, both decided:
 
 - **What a new program receives**: only what its parent hands over (DECISIONS). The library hands over all the descriptors POSIX says are inherited.
-- **Stopping another program**: "stop" sent to its `signals` stream asks it to finish; removing its folder ends it. Ctrl-C does the first if `signals` exists, otherwise the second (DECISIONS). The library builds POSIX signals on this (`modules/kernel/posix.md`, addition 3).
+- **Stopping another program**: "stop" sent to its `signals` stream asks it to finish; removing its folder ends it. Ctrl-C sends "stop", which ends the program directly if it never opened its `signals` (DECISIONS "Every program has `signals` from the start"). The library builds POSIX signals on this (`modules/kernel/posix.md`, addition 3).
 
 ### Threads
 
@@ -630,10 +630,11 @@ Task 7.8, being designed since 2026-12-28. Its folders: "Communication between p
 
 - **Starting a program**: `process_start(&description, &number)` (DECISIONS "A program is started by a call of its own"). The description has the program's path, `args`, `folder`, `env`, and what it is handed, by path or already open: `input`, `output`, `error` and any others. Pipes are streams that the shell creates in its own folder (DECISIONS).
 - **When its parent ends**, a program goes on, with `parent` 0, unless it was started with `ends_with_parent` (DECISIONS "Programs go on when their parent ends, unless started with `ends_with_parent`").
+- **`signals`** is there from the start; until the program opens it, "stop" ends the program directly (DECISIONS "Every program has `signals` from the start").
 - **Ending a program**: "stop" in its `signals` asks, and removing its folder ends it at once. The kernel follows a "stop" with force, after 2 seconds, only for `ends_with_parent` (DECISIONS ""stop" is only a request").
 
 Open:
-- Ending: how the parent learns of it, also without `signals` or with several threads; what `ended` says after a stop. Whether `pc-link` uses `ends_with_parent` for what the PC starts (Claude's proposal, not agreed yet).
+- Ending: how a parent with several threads learns of it (Claude's proposal, not agreed yet: a call `process_wait`, beside `signals`); what `ended` says after a stop. Whether `pc-link` uses `ends_with_parent` for what the PC starts (Claude's proposal, not agreed yet).
 - `signals`: the function that interrupts the program; signals to one thread.
 - Turning into another program (`exec`): decided as a new description written to its own entry, which no longer exists as such. How `vfork` fits: it may need nothing from the kernel, if the library runs the child's few steps inside the parent and `exec` starts the program (to check in the early test).
 - Threads: starting, ending, waiting for one; what the end of the main one means.
@@ -719,7 +720,7 @@ A program's folder (DECISIONS), as sketched so far:
     info        database   name, state, memory, parent, processor time (read-only)
     settings    database   priority, memory limit
     pause       empty      present while the program is paused; creating it pauses, removing it continues
-    signals     stream     "stop", "ended 14 0": same format for all programs; only if the program creates it
+    signals     stream     "stop", "ended 14 0": same format for all programs; always there
     windows     database   an example of a resource the program created
     pixels      block      another one: shared memory
     jobs/1      database   a copy or move in progress: from, to, done, total
