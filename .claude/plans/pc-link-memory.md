@@ -15,6 +15,9 @@ Not here: the connection (75 KB), the five stacks (80 KB) and where the limits a
    - `requests_send`: a finished one is taken out of the list and freed after `send` accepted it, or at once if it is of another connection. Take `next` before freeing. `requests_forget`: takes out and frees the ones that wait. `mem_free` outside the lock.
    - `requests_open` counts the list. `requests_init` allocates nothing any more; correct its comment, and that of `pc_link_init` in `pc-link.h` ("takes all the memory": now only the connection's).
 2. `kernel/pc-link/pc-link.c`: `refuse(message, error)` sends the error of `requests_add`. If it has no room, the message waits where it is, as now, and the next turn tries `requests_add` again.
+3. If `test/small/budget.txt` exists (7.27b): `make test-small`, then lower the number to what it now measures plus 10%. If it doesn't, nothing: 7.27b measures with this change in.
+
+If 7.27a came first, `THREADS` and `STACK` of `requests.c` are in `platform_limits.h`. `REQUESTS_MAX` stays in `requests.h`: the PC's tool uses it too.
 
 `send_answer` only copies the answer into the connection, and the packets go out later in the same loop (`run_link`), so the memory is free before the PC sees the answer. Tests that compare `mem_free_size()` exactly (`test/nano/program.c`) depend on it: they run inside a request of their own, whose memory doesn't change meanwhile.
 
