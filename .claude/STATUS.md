@@ -137,7 +137,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-27: the Nano has the disk driver `sd` (5.6; `doc/internals/nano.md` "The microSD card"), with its crash calls, and `fs` mounts the card in the OS. Not tried: the card taken out and put in, and the crash calls after a real kernel crash. The board was left with the OS.
 
-- 2026-12-27: memory protection works on the board, in a trial (5.1d1, `bringup/protection`; `design.md` "Memory of a program"): a program in user mode reaches only its own memory, and a call takes 0.35 us. Andre agreed on 2026-12-28 to build all of it (`modules/kernel/platform.md` "Memory protection after the trial (5.1d2)"), so 5.1d2 is ready for `/dev`. Whoever develops it reads those results first: they add to its plan our own vectors and the module of permissions. The board was left with `bringup/protection`: `make nano-flash` puts the OS back.
+- 2026-12-28: programs on the Nano touch only their own memory (5.1d2; `doc/internals/nano.md` "Memory protection"; the trial is `bringup/protection`). `PROTECTION=0` builds without it. All of the board's tests ran on the code of 7.24 too: all pass but `rtc` and `sound`, which fail without this change as well (OPEN_QUESTIONS). The board was left with the test build: `make nano-flash` puts the OS back.
 
 - 2026-12-28: the Nano has sound, the driver `sound` (5.9; `doc/internals/nano.md` "Sound"), and `do sound tone` plays 1 kHz for half a second, also in the emulator. All drivers run together in the OS. The board was left with the OS.
 
