@@ -9,7 +9,14 @@
  * path of who has it: what is after it is inside the module. */
 Error places_open(const char *path, unsigned how, OpenResource **open, size_t *from);
 
+/* Held around each update of what is open: one at a time for each resource. Taken before
+ * resolver_begin. */
+Lock *places_updating(OpenResource *open);
+
 /* The action find: says what is at a path, and where its links lead. */
 Error paths_find(Part *part, const ValueData *arguments, char *answer, size_t size);
+
+/* The action get: says what a key of a database or folder has. */
+Error database_show(Part *part, const ValueData *arguments, char *answer, size_t size);
 
 #endif

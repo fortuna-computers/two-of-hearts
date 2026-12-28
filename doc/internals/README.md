@@ -58,7 +58,7 @@ at the end of the page.
 - [Emulator](emulator.md): the kernel as a Linux program: running it, crashes, tests
 - [Nano](nano.md): the kernel on the board: building, flashing, tests
 - [Drivers](drivers.md): how the kernel reaches the hardware, and how to write a driver
-- [Databases](database.md): values with keys, their changes, and JSON and TOML
+- [Databases](database.md): values with keys, reading and changing them by path, and JSON and TOML text
 - [Parts](parts.md): every driver and module in one list, with its status, errors, values and actions
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command
@@ -95,6 +95,7 @@ The common code above the drivers.
 - [ramdisk.h](ramdisk.md): the files of `/tmp`
 - [rom.h](rom.md): the files of `/rom`, and their image
 - [resolver.h](resolver.md): finds what is at a path, and how a module registers what it has; `module.h` and `resolver/resource.h` too
+- [database.h](database.md#databaseh): reads and changes the values of a module or folder
 - [introspection.h](introspection.md): only for debugging: the state, values and actions of the drivers and modules, for programs
 - [pc-link.h](pc-link.md#pc-linkh): the board's side of the PC link
 

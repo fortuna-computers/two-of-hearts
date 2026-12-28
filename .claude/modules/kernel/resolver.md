@@ -19,12 +19,15 @@ The choices without a reference are in Decisions, "The small choices".
 | `kernel/resolver/json.h`, `json.c` | JSON text |
 | `kernel/resolver/toml.h`, `toml-read.c`, `toml-write.c` | TOML text, with the comments |
 | `kernel/resolver/text-value.h`, `text-value.c` | What JSON and TOML have in common: digits, escapes, `TextWriter` |
+| `kernel/database.h`, `kernel/resolver/database.c` | The `db_` calls: types, rules, locks; the action `get` |
+| `kernel/resolver/db-overlay.h`, `db-overlay.c` | What was changed and not flushed: the list for `update`, and the values copied from the module |
 | `kernel/clock.h`, `clock.c` | The date and time, and the time zone |
 | `kernel/module.h`, `module.c`, `platform/nano/linker.lf`, `scripts/check-modules.sh` | `MODULE`: the list, how the Nano's linker keeps it, and the check that it is whole |
 | `kernel/utilities/queue.h`, `queue.c` | `Queue` |
 | `test/kernel/resolver.c` | A module of the test's own and links in `ramdisk`; several threads |
 | `test/kernel/resource-files.h` | The files of a module, through its resources, for the shared tests of `test/kernel/file-tests.h` |
 | `test/kernel/resolver-cards.c`, `queue.c` | The paths of the cards; `Queue` |
+| `test/kernel/database.c` | The `db_` calls, on modules of the test's own and `/tmp`; a device that goes away; threads |
 | `test/kernel/db-memory.c`, `json.c`, `toml.c` | Databases in memory; JSON; TOML |
 | `test/pc/database-text.py`, `database-text.c` | Random JSON and TOML documents, compared with Python's `json` and `tomllib` |
 | `test/pc/misuse.c`, `crashes.sh` | Each mistake that is a kernel crash |

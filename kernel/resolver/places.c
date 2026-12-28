@@ -36,6 +36,7 @@ struct OpenResource {
     Resource *resource; /* NULL: and it was closed */
     unsigned opens;
     OpenResource *next; /* of the same place */
+    Lock updating;
 };
 
 /* The known types. All others are in /dev. */
@@ -260,6 +261,7 @@ static OpenResource *add_open(Place *p, Resource *resource, OpenResource *new)
         o = o->next;
     if (!o) {
         *new = (OpenResource){ .place = p, .resource = resource, .next = p->open };
+        lock_init(&new->updating);
         o = p->open = new;
         p->open_count++;
     }
@@ -350,6 +352,11 @@ void resolver_end(OpenResource *o)
     end_place(o->place); /* it can't go away during a call */
 }
 
+Lock *places_updating(OpenResource *o)
+{
+    return &o->updating;
+}
+
 /* ---- The part ---- */
 
 static const Value place_values[] = {
@@ -371,8 +378,15 @@ static const Value find_arguments[] = {
     { 0 },
 };
 
+static const Value get_arguments[] = {
+    { "path", VALUE_TEXT, .help = "a database or folder, such as /tmp" },
+    { "key", VALUE_TEXT, .help = "such as a.txt/size; / for all of it" },
+    { 0 },
+};
+
 static const Action actions[] = {
     { "find", find_arguments, "says what is at a path", .run = paths_find },
+    { "get", get_arguments, "says what a key of a database or folder has", .run = database_show },
     { 0 },
 };
 

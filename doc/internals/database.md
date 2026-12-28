@@ -1,14 +1,18 @@
 # Databases
 
-Values with names, as in a TOML or JSON file, kept in memory (`kernel/resolver/`). Built so far: the values and
-their changes, and JSON and TOML text to and from them. This part knows nothing of paths, files or programs.
+Values with names, as in a TOML or JSON file. The first half of this page is about the values, and about reading and
+changing those of any module or folder, by its path. Only the kernel can do it so far, not programs, and files
+can't be opened as databases yet. The second half, from [db-memory.h](#db-memoryh) on, is what the kernel
+builds them with: values kept in memory, and JSON and TOML text.
 
 - [Values](#values)
 - [Keys](#keys)
 - [Changes](#changes)
+- [Who sees a change](#who-sees-a-change)
 - [JSON](#json)
 - [TOML](#toml)
 - [Limits](#limits)
+- [database.h](#databaseh)
 - [db-memory.h](#db-memoryh)
 - [db-node.h](#db-nodeh)
 - [json.h](#jsonh)
@@ -59,6 +63,37 @@ In a list:
 - After a removal, the later items move down.
 - A move first takes the value out. Then it goes before the item that has the new position now. Nothing is
   replaced.
+
+## Who sees a change
+
+Whoever opens a database with [`db_open`](#db_open) changes it one value at a time, and then flushes:
+
+```c fragment
+Database *db;
+
+if (db_open("/dev/screen/settings", OPEN_WRITE, &db, NULL, 0) == OK) {
+    db_set_int(db, "width", 800);
+    db_set_int(db, "height", 600);
+    e = db_close(db); /* flushes: the module takes both, or refuses both */
+}
+```
+
+- Before the flush, only who reads through the same `Database` sees the change. After it, everybody does.
+- If two flushes change the same key, the last one wins. Different keys are both kept.
+- A mistake that can be seen in the values, such as a missing key, is an error of the call that makes it.
+  What only the module knows, such as a range, or a name that exists in a folder, is an error of the flush.
+- A flush that is refused keeps the changes. Setting the same key again takes the place of the earlier value, so a
+  wrong one can be corrected; not one that was added with `-`, nor one set before a later removal, or a later new
+  list or object. [`db_undo`](#db_flush) forgets them all.
+- What a change touches is copied from the module, with all that is under the same first name: for
+  `players/1/name`, all of `players`. Until the flush, that `Database` doesn't see what others change there.
+- On a card, `A.txt` and `a.txt` are the same file, but not before the flush: a change of one isn't seen by the
+  other name.
+
+After the device went away, every call is `ERROR_GONE`, but for `db_undo` and `db_abandon`. `db_close` then
+returns it only if there were changes, which are lost.
+
+In kshell, `get` of the [resolver](resolver.md#looking-and-commanding) shows a value.
 
 ## JSON
 
@@ -133,6 +168,81 @@ The Nano reads 989 KB, with 20,000 keys, in 0.88 s, and writes them in 0.4 s. In
 - 1 MB of text, read or written: `ERROR_FILE_TOO_BIG`.
 - Whoever reads a text says how much memory must stay free. If it wouldn't, nothing is read, and the error is
   `ERROR_NO_MEMORY`. The free memory is looked at once for every 64 KB taken, so a little less may stay.
+
+## database.h
+
+The calls on databases and folders (`kernel/database.h`), from threads only. Several threads can use one
+`Database`, and then share its changes: each should open its own.
+
+### db_open
+
+```c fragment
+Error db_open(const char *path, unsigned how, Database **db, int *bad_line, uint32_t limit_ms);
+Error db_close(Database *db);
+void db_abandon(Database *db);
+```
+
+`how` is `OPEN_READ` or `OPEN_WRITE`, which can read too. `OPEN_CREATE` does nothing if the thing exists, and
+`OPEN_NEW` is an error then. `*bad_line` is always 0, and `limit_ms` has no effect, for now. After an error `*db` is
+NULL. The errors are those of [`resolver_open`](resolver.md#resolver_open), and:
+
+- `ERROR_WRONG_TYPE`: it is a stream or a block.
+- `ERROR_NOT_SUPPORTED`: it is a file.
+- `ERROR_BAD_REQUEST`: also `OPEN_EMPTY` and `OPEN_END`.
+
+`db_close` flushes, and always closes: after an error the changes are lost. `db_abandon` closes without saving, for a
+program that crashed.
+
+### db_flush
+
+```c fragment
+Error db_flush(Database *db);
+void db_undo(Database *db);
+```
+
+Gives the module all the changes, in the order in which they were made, or forgets them. The error of a flush is what
+the module answered. Without changes the module isn't called. Of each resource there is one update at a time;
+another flush waits.
+
+### db_get_int
+
+```c fragment
+Error db_get_type(Database *db, const char *key, DbType *type);
+Error db_get_bool(Database *db, const char *key, bool *value);
+Error db_get_int(Database *db, const char *key, int64_t *value);
+Error db_get_decimal(Database *db, const char *key, double *value);
+Error db_get_text(Database *db, const char *key, char *text, size_t size, size_t *needed);
+Error db_get_comment(Database *db, const char *key, char *text, size_t size, size_t *needed);
+```
+
+After any error the variable is as it was, so it can hold the value to use when there is none.
+
+- `ERROR_NOT_FOUND`: no such key. `ERROR_WRONG_TYPE`: the value has another type; only `db_get_decimal` also
+  takes a whole number.
+- A text that doesn't fit with its zero is `ERROR_BAD_REQUEST`. `*needed` is how many bytes they need, also then;
+  `needed` can be NULL.
+- A comment that isn't there is an empty text.
+
+### db_set_int
+
+```c fragment
+Error db_set_null(Database *db, const char *key);
+Error db_set_bool(Database *db, const char *key, bool value);
+Error db_set_int(Database *db, const char *key, int64_t value);
+Error db_set_decimal(Database *db, const char *key, double value);
+Error db_set_text(Database *db, const char *key, const char *value);
+Error db_set_empty(Database *db, const char *key, DbType type);
+Error db_set_comment(Database *db, const char *key, const char *text);
+Error db_remove(Database *db, const char *key);
+```
+
+They make the [changes](#changes) of those names, with the same errors. `db_set_empty` makes an empty `DB_LIST` or
+`DB_OBJECT`. A NULL comment removes it. Also:
+
+- `ERROR_FILE_READ_ONLY`: it was opened to read, or its module has no `update`.
+- `ERROR_NOT_SUPPORTED`: a null, or a comment where the module keeps none.
+- `ERROR_BAD_REQUEST`: a decimal that is infinite or not a number, a text that isn't UTF-8, or the key `""` of a
+  folder.
 
 ## db-memory.h
 

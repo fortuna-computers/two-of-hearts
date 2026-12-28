@@ -59,9 +59,14 @@ static inline Error names_add(Names *names, const char *name, const Details *det
 struct Resource {
     ResourceType type;
 
-    /* A database or folder. inside: "" for all of it. list and get may run several at once. */
+    /* A database or folder. inside: "" for all of it. list and get may run several at once. The key
+     * "" of a database is asked too: ERROR_NOT_FOUND is as good as DB_OBJECT. */
     Error (*list)(Resource *resource, const char *inside, Names *names);
     Error (*get)(Resource *resource, const char *key, DbValue *value);
+    /* Only of who keeps comments; without it, update never gets a DB_COMMENT. An empty text if there
+     * is none. ERROR_BAD_REQUEST: it and its zero don't fit in size. *needed is what they need. */
+    Error (*get_comment)(Resource *resource, const char *key, char *text, size_t size,
+                         size_t *needed);
     /* Checks all the changes before it makes the first. */
     Error (*update)(Resource *resource, const DbChange *changes);
 

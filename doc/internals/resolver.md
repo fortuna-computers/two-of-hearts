@@ -4,8 +4,9 @@ Finds what is at a path, whichever module has it (`kernel/resolver.h`). A module
 type of what it has, and a function that opens what is inside; the resolver chooses the path. What the
 module gives are [resources](#resource), each with its own functions.
 
-Built so far: registering, finding and opening. The calls with which programs read and write what they
-opened aren't, so no program reaches anything by path yet.
+Built so far: registering, finding and opening, and reading and changing
+[databases and folders](database.md#who-sees-a-change) by path. Streams, blocks and files aren't, and no
+program reaches anything by path yet.
 
 - [Writing a module](#writing-a-module)
 - [Which path it gets](#which-path-it-gets)
@@ -128,6 +129,16 @@ kshell> do resolver find /dev
 /dev: folder
 ```
 
+Its action `get` says what a [key](database.md#keys) of a database or folder has. A text is in quotes, and a list
+or object is shown with its names; the key `/` is all of it:
+
+```
+kshell> do resolver get /tmp a.txt/size
+12
+kshell> do resolver get /tmp a.txt
+object: type, size, date, executable, read_only
+```
+
 ## For modules
 
 ### MODULE
@@ -168,8 +179,9 @@ None of the functions waits for something to happen, and all may run in any thre
 | Function | Of | Does |
 |---|---|---|
 | `list` | database, folder | gives each name to [`names_add`](#names_add) |
-| `get` | database, folder | one value |
-| `update` | database, folder | takes a list of [changes](#dbchange); without it, it is read-only |
+| `get` | database, folder | one value. Without it, those of a folder come from the details of `list`. The key `""` is asked of a database: `DB_LIST` if it is a list, and `ERROR_NOT_FOUND` is as good as `DB_OBJECT` |
+| `get_comment` | database | the comment of a key, only of who keeps them; as [`db_memory_get_comment`](database.md#db_memory_get) |
+| `update` | database, folder | takes a list of [changes](#dbchange); without it, it is read-only. One at a time for each resource |
 | `read`, `write` | stream | what is possible now |
 | `read_at`, `write_at` | block, file | at this position |
 | `size`, `resize`, `flush` | block, file | |
@@ -179,7 +191,7 @@ None of the functions waits for something to happen, and all may run in any thre
 | `target` | link | where it leads |
 | `close` | any | the last one that had it open closed it. Can be NULL |
 
-The resolver calls only `target`, `close`, and its own `list` so far.
+The resolver calls only `target`, `close` and those of databases and folders so far.
 
 ### DbValue
 
@@ -218,8 +230,8 @@ first is made.
 - `DB_SET`: gives `key` the `value`. A list or object is an empty one.
 - `DB_MOVE`: `key` goes to the folder `to`, of the same device, as `new_key`. `replace`: it may take the place of
   what is there.
-- `DB_COMMENT`: `value.text` becomes the comment of `key`; NULL removes it. Only [databases in memory](database.md#changes)
-  take it so far; a folder answers `ERROR_NOT_SUPPORTED`.
+- `DB_COMMENT`: `value.text` becomes the comment of `key`; NULL removes it. Only a module
+  with `get_comment` gets it.
 - A `/` or a `~` inside a name is written in another way: see [Keys](database.md#keys).
 
 ### OpenCall
