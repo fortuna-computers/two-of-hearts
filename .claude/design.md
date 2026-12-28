@@ -432,7 +432,7 @@ They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
 | Pair | With an address, and whether the number is required. The driver says which number to type on the new keyboard, then whether it worked. Can be given up |
 | Set the paired peers | With their keys, so that they connect again by themselves. Those no longer in the list are disconnected, which is how one is forgotten |
 
-- Common code remembers the paired devices, in the NVRAM; the known networks, with their passwords, are settings since 2026-12-28 (DECISIONS "No secret settings"). The keys of a pairing are bytes that only the driver understands, because NimBLE and other Bluetooth software keep them in different formats; name and address are readable.
+- Common code remembers the paired devices, in the NVRAM; the known networks, with their passwords, are settings since 2026-12-28 (DECISIONS "`/settings/secrets` is encrypted on the card"). The keys of a pairing are bytes that only the driver understands, because NimBLE and other Bluetooth software keep them in different formats; name and address are readable.
 - Common code chooses the network at start (the strongest known one) and tries again when the connection drops, soon at first, then less often.
 - The drivers turn what keyboards and mice send (HID) into key numbers and movement. On the Nano, USB and Bluetooth share that source, which can be tested on the PC with recorded data.
 - A paired keyboard that connects is announced as an ordinary keyboard.
@@ -688,16 +688,18 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Desi
 
 The module `settings` (7.10), being designed since 2026-12-28.
 
-- **What there is** (DECISIONS "`/settings/system` is for the kernel, the rest for programs"): `/settings/system` has the settings of all the kernel modules; every other database in `/settings` belongs to a program, such as `/settings/editor`.
+- **What there is** (DECISIONS "`/settings/system` is for the kernel, the rest for programs"): `/settings/system` has the settings of all the kernel modules; every other database in `/settings` belongs to a program, such as `/settings/editor`, except `/settings/secrets`, which all share.
 - **Where they are kept** (DECISIONS "Settings are kept in two folders, `/rom/settings` and `/sd/settings`"): the defaults in `/rom/settings`, and in `/sd/settings` only the fields the user changed. Each database in `/settings` is made from the two files with its name.
 - **Changing**: `set` writes the user's value, `unset` removes it, and the default comes back if there is one (DECISIONS "`unset` brings back the default").
-- **No secrets**: the Wi-Fi password is a setting like any other (DECISIONS "No secret settings"). `net` reads it and gives it to the driver when joining; the ESP keeps no copy (`WIFI_STORAGE_RAM`), so `settings` has no special case for it.
+- **Secrets** (DECISIONS "`/settings/secrets` is encrypted on the card"): `/settings/secrets` is a database like the others for programs, which see the real values; only its file in `/sd/settings` is encrypted. The kernel makes a random key on first use and keeps it in the NVRAM. It protects a card that is lost, copied or read on a PC; not against someone who has the whole computer, nor against a program running on it.
+- **The Wi-Fi password** is in `/settings/secrets`. `net` reads it and gives it to the driver when joining; the ESP keeps no copy (`WIFI_STORAGE_RAM`), so `settings` has no special case for it.
 - **Not a setting**: the keys of paired Bluetooth devices, which `bluetooth` keeps in the NVRAM ("Wi-Fi control and Bluetooth control").
 
 Open:
 - Inside `/settings/system`, one part for each module (`[audio]`, key `audio/volume`): Claude's proposal, not agreed yet. The examples of kshell in this file already use it.
 - How the settings in a device's folder (`/dev/audio/settings`) relate to those in `/settings/system`: whether a change there is still there after a restart.
-- How the known networks in `/settings/system` relate to `/net/wifi/known`, where a program adds and forgets them.
+- What happens to a secrets file that can't be decrypted: the card came from another computer, or the NVRAM was erased.
+- How the known networks, with their passwords in `/settings/secrets`, relate to `/net/wifi/known`, where a program adds and forgets them.
 - What else is left: a file changed directly on the card, who checks a value and who hears of a change, programs that aren't in the ROM, the card missing or full, comments.
 
 ### Devices
