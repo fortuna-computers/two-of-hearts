@@ -101,7 +101,6 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.10a `settings`: `/settings` with its two layers, `/rom/settings` and `/sd/settings`. Decisions of all of 7.10: `modules/kernel/settings.md`, and `design.md` "Settings". Plan: `.claude/plans/settings-layers.md`. | 7.5c3 | ✅ | ✅ | L | Opus |
 | 7.10b `/settings/secrets`, encrypted on the card with Monocypher. Plan: `.claude/plans/settings-secrets.md`. | 7.10a | ✅ | ✅ | M | Opus |
 | 7.10c What kernel modules use to read and save their settings, and the time zone in `system`. Plan: `.claude/plans/settings-modules.md`. | 7.9b, 7.10a | ✅ | ✅ | M | Opus |
-| 7.26 `/mounts`: the database of fs with the mounted cards; removing or adding an entry unmounts or mounts (`design.md` "File systems"). | 7.5 | | | | |
 | 7.11 `storage`: `/dev/sd`, the raw card and its details. | 7.8 | ✅ | | | Opus |
 | 7.7 `copy`: copies and moves between places, and their jobs. | 7.8 | ✅ | | | Opus |
 | 7.12 `input`: `/dev/keyboard` and `/dev/mouse`, also written by the PC (3.8), with positions for the mouse. | 7.8 | ✅ | | | Opus |
@@ -129,9 +128,9 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 11.1a `format`, the formatting code: writes an empty FAT32 or exFAT on a card's sectors, tested on images. Plan: `.claude/plans/format.md`. | | ✅ | ✅ | S | Opus |
-| 11.1b `format`, the program: opens `/dev/sd/data`, unmounts and mounts the card, talks to the user. | 11.1a, 7.26, 7.11, the C library of our programs | ✅ | | | |
-| 11.2 `repair`: checks a FAT card and frees lost space, through `/dev/sd/data`. exFAT later, with its half-written names (`modules/kernel/fs.md`). | 7.26, 7.11, the C library of our programs | ✅ | | | |
+| 11.1a `format`, the formatting code: writes an empty FAT32 or exFAT on a card's sectors, tested on images. `.claude/plans/format.md` was written for a program: revise it for `kshell/` first. | | ✅ | | S | Opus |
+| 11.1b `format`, the command of kshell: unmounts the card, formats it, mounts it, talks to the user. One open question in `modules/apps/format.md`. | 11.1a | | | | |
+| 11.2 `repair`, a command of kshell: checks a FAT card and frees lost space. exFAT later, with its half-written names (`modules/kernel/fs.md`). The open question of 11.1b is its too. | | | | | |
 
 ### 12. Window manager
 

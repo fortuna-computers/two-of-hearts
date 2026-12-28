@@ -1,14 +1,18 @@
 # format
 
-The program that prepares a card as FAT32 or exFAT, through `/dev/sd/data`. General decisions: DECISIONS "Formatting and repairing a card are ordinary programs, `format` and `repair`", "The raw card can be written only while its files are not mounted".
+Kshell's command that prepares a card as FAT32 or exFAT. General decisions: DECISIONS "No `/mounts`: `format` and `repair` are commands of kshell", "The raw card can be written only while its files are not mounted".
 
-Two parts: the formatting code (11.1a), which knows only sectors, and the program around it (11.1b), which opens the card, unmounts and mounts it, and talks to the user. Why: the first can be built and tested on the PC before programs can open anything.
+Two parts, both in `kshell/`: the formatting code (11.1a), which knows only sectors, and the command around it (11.1b), which unmounts the card, gives the code its sectors, mounts it again and talks to the user. Why: the first can be tested alone, on images.
+
+## Open design questions
+
+- What `format` and `repair` do when a paused program has a file open on the card. fs refuses to unmount then (DECISIONS "The file systems' small choices").
 
 ## Decisions
 
 - **2026-12-28, The formatting code (11.1a).** (Andre, Claude's picks.)
-  - It is FatFs's `f_mkfs`, from the same `third_party/fatfs/`, compiled a second time with formatting on. Why: one copy of the source, and the kernel's doesn't grow.
-  - It gets the card as functions and uses no kernel code. Why: the tests give it an image, the program gives it `/dev/sd/data`.
+  - It is FatFs's `f_mkfs`, from the same `third_party/fatfs/`, compiled a second time with formatting on. Why: one copy of the source. (Chosen when `format` was a program; now that its code is linked with the kernel, the plan session looks at it again.)
+  - It gets the card as functions and uses no kernel code. Why: the tests give it an image, the command gives it the card.
   - Without a choice, up to 32 GB is FAT32 and above is exFAT. Why: as cards are sold.
   - The whole card becomes one partition, in an MBR table; other partitions are lost. Why: fs uses only one.
   - It is quick: old contents aren't erased, and bad sectors aren't searched for.

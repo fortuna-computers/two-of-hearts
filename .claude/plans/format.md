@@ -1,5 +1,7 @@
 # `format`: the formatting code (11.1a)
 
+**Not ready (2026-12-28):** `format` is now a command of kshell, with its code in `kshell/` (DECISIONS "No `/mounts`: `format` and `repair` are commands of kshell"). A `/planning` session must revise the places, the second copy of FatFs and the build below; what is written on the card doesn't change.
+
 Goal: a function that writes an empty FAT32 or exFAT file system on a card, given as three functions, with its tests on image files on the PC. The program around it is 11.1b, not this task: nothing here opens a path, prints or reads arguments.
 
 Decisions: `modules/apps/format.md` "The formatting code (11.1a)"; DECISIONS "Programs are in `programs/`, one folder each".
