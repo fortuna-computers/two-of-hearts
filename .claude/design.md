@@ -459,9 +459,17 @@ C, compiled to files and loaded when run (DECISIONS).
   - What it can't do: parent and child both running on after `fork` (some servers, a shell's background subshells). Those still need changes. A child that waits for its paused parent would hang, so the kernel should detect that or it must be documented.
   - A full `fork` would need an MMU per process, which the P4 lacks, or swapping both copies in and out of the same memory (as the first Unix did with the disk). Kept as a later option.
 
+### Our C library
+
+The programs written for this system get a C library of our own: equivalent to POSIX's `unistd.h` and its companions, but simpler (Andre, 2026-12-28). A major task, 9.1, not designed yet. What other designs already leave to it:
+- Reading `signals`: waiting for a certain child, choosing what "stop" does, keeping the messages meant for another thread (DECISIONS "`signals` is one for the program, and the C library reads it").
+
+Open:
+- What it has; whether the POSIX layer is built on it or beside it; where `printf`, `malloc` and `strlen` come from.
+
 ### POSIX layer
 
-Only for ported programs and libraries; what is written for this system never uses it (DECISIONS "The POSIX layer is only for ported software"). Open: what our own C programs use for what isn't a kernel call, such as `printf`, `malloc` and `strlen`.
+Only for ported programs and libraries; what is written for this system never uses it (DECISIONS "The POSIX layer is only for ported software"). Our own programs use "Our C library", above.
 
 All POSIX functions were checked against this design: `modules/kernel/posix.md`. It led to 14 additions to the kernel, all decided (DECISIONS), each with small details still to define.
 

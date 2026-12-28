@@ -97,6 +97,10 @@ One row per module, in the order to design and build them (not the order of the 
 
 ### 9. C compiler and SDK
 
+| Task | Needs | Designed | Planned | Effort | Model |
+|---|---|:-:|:-:|---|---|
+| 9.1 Our own C library, for the programs written for this system: what `unistd.h` and its companions do in POSIX, but simpler. Large. Notes: `design.md` "Our C library". | 7.8 | | | | Opus |
+
 ### 10. Program libraries
 
 ### 11. Shell and terminal applications
