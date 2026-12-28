@@ -19,7 +19,7 @@ Decisions: DECISIONS "Memory limits belong to the platform (7.27, 3.9)".
 | `PC_LINK_STACK_SIZE` | 16 KB | `STACK`, `kernel/pc-link/pc-link.c` |
 | `PC_LINK_WORK_STACK_SIZE` | 16 KB | `STACK`, `kernel/pc-link/requests.c` |
 | `PC_LINK_WORK_THREADS` | 4 | `THREADS`, `kernel/pc-link/requests.c` |
-| `PROGRAM_STACK_SIZE` | 64 KB | `PROGRAM_STACK`, `kernel/program.c` |
+| `PROGRAM_STACK_SIZE` | 64 KB | `PROGRAM_STACK`, `kernel/process/process.c` |
 | `EXACT_DATES` | 512 | `DATES`, `kernel/fs/dates.c` |
 | `MEMORY_KEPT_FREE` | 2 MB | `KEEP_FREE`, `kernel/ramdisk.c` |
 | `MEMORY_WARNING` | 1 MB | `LEAST_FREE`, `kshell/check.c` |

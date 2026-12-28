@@ -36,7 +36,7 @@ Any of the six before `settings_start`, or `settings_register` after it: kernel 
 - **Waiting saves**: a list with the key, a copy of the value and when it is due, under a lock of its own, held only to look at the list, never during a save. The same key again replaces the value and starts the 2 seconds again. The reads look there first, so a module reads what it has just saved.
 - **The thread** sleeps until the next is due, and saves all that are due in one flush. It leaves out a value equal to the present one. A part that doesn't exist (`audio`) is created with `db_set_empty`. An error: one line, `settings: audio/volume not saved: no card to save the settings on`, then `db_undo`, and it is forgotten.
 - Taking the values out of the list and saving them is done with a second lock, `saving`, which `settings_stop` takes too: so a stop waits for a save that is running.
-- **`settings_stop`** saves at once all that waits, due or not. In `kernel_stop` and `kernel_restart` (`kernel/stop.c`), after `programs_stop` and before `fs_stop`. Without `settings_start` it does nothing. A later save is ignored.
+- **`settings_stop`** saves at once all that waits, due or not. In `kernel_stop` and `kernel_restart` (`kernel/stop.c`), after `processes_end` and before `fs_stop`. Without `settings_start` it does nothing. A later save is ignored.
 - No memory for an entry: a line in the log.
 
 ## The time zone (`kernel/system.c`)
