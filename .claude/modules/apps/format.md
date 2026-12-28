@@ -7,7 +7,6 @@ Two parts, both in `kshell/`: the formatting code (11.1a), which knows only sect
 ## Open design questions
 
 - Whether they also work after a kernel crash.
-- What is saved before the OS ends: changes that fs hasn't written to the card yet.
 
 ## Decisions
 
