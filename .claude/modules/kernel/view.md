@@ -133,7 +133,7 @@ Error db_move(Database *from, const char *key, Database *to, const char *new_key
 
   - Renaming is moving to a new name in the same database. Without `replace`, a name that exists is an error; with it, the moved one takes its place. Either way in one step.
   - It happens at the flush of `from`, for both sides, and an error comes from there (Decisions, "A move happens at the flush of the database it leaves"). `to` needs no flush, and may be closed before. Between two files, the one that receives is saved first.
-  - Between two cards it is the same call (DECISIONS "`db_move` works the same between storage devices"; Andre confirmed it on 2026-12-27, instead of a separate call in the module `copy`). The data is copied, then the original removed. `db_copy` is for the design of `copy`.
+  - Between two cards it is the same call (DECISIONS "`db_move` works the same between storage devices"; Andre confirmed it on 2026-12-27, instead of a separate call in the module `copy`). The data is copied, then the original removed. The flush waits for the copy; meanwhile a job in the program's folder shows it, and removing the job cancels the move (Decisions, "A flush waits for a long move, and a job shows it"). `db_copy` is for the design of `copy`.
 - **Streams and blocks** (Andre, 2026-12-27; what each does: "Streams", "Blocks" and, in Decisions, "The small choices of streams and blocks"):
 
 ```c
@@ -233,9 +233,9 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - A lock belongs to the thread that took it, so two threads with the same open resource also keep each other out.
   - To read a value and then change it, or to use positions of a shared list, the lock covers the flush too.
 - **2026-12-27, Opening takes a time limit (7.5a, 7.5b).** (Andre.) `db_open` and `stream_open` have `limit_ms`. Why: every call that can wait takes one (DECISIONS): opening `/net/names/example.com` asks the network, and opening `/net/tcp/example.com:80` connects. The lookup is done by the open, so the calls that read values have no limit. The cost: one more parameter in every open. `block_open` has none, since files and memory don't wait. Rejected: a limit chosen by the module (Claude's pick).
+- **2026-12-27, A flush waits for a long move, and a job shows it (7.5a).** (Andre.) `res_flush` returns when the file is on the other card. Meanwhile `/proc/12/jobs/1` has its progress, for another thread or any other program; removing that entry cancels, the flush returns an error, and the original stays. Why: a simple program needs nothing special, and no call gets a parameter. The cost: a program that must stay responsive flushes in a thread of its own. Replaces, for moves, the option of "Copies and moves can run as jobs" that returns at once with a number. Rejected: that option as a flag of `res_flush` (it would return before the changes are done).
 
 ## Open design questions
 
-- **A move between two cards takes minutes**, and happens at `res_flush`: how a program sees its progress, cancels it or goes on meanwhile (DECISIONS "Copies and moves can run as jobs").
 - **The modules' side**: the exact callbacks that give a value (`get`) and list the names of a folder (`list`), and the call with which a module says that its values changed. They are interfaces between modules, so Andre decides them. `/` and `/dev` can't be listed before (`modules/kernel/resolver.md`).
 - When a save swaps the files, the new one needs the marks (executable, read-only) of the old one.
