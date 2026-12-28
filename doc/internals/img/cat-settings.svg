@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1290" viewBox="0 0 1500 1290">
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1270" viewBox="0 0 1500 1270">
 <style>
 text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 .name { font-size: 19px; font-weight: bold; text-anchor: middle; }
@@ -16,20 +16,16 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#374151"/></marker>
 <marker id="ghead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2b7a3d"/></marker>
 </defs>
-<rect width="1500" height="1290" fill="#fff"/>
-<line x1="150" y1="86" x2="150" y2="1270" class="life"/>
-<rect x="35" y="24" width="230" height="62" rx="10" fill="#f3edfb" stroke="#7c4dbe" stroke-width="2"/><text x="150" y="50" class="name" fill="#1f2937">cat</text><text x="150" y="72" class="sub" fill="#1f2937">the program</text>
-<line x1="480" y1="86" x2="480" y2="1270" class="life"/>
-<rect x="365" y="24" width="230" height="62" rx="10" fill="#e9f2fc" stroke="#1f6fc4" stroke-width="2"/><text x="480" y="50" class="name" fill="#1f2937">process</text><text x="480" y="72" class="sub" fill="#1f2937">what each program has open</text>
-<line x1="810" y1="86" x2="810" y2="1270" class="life"/>
+<rect width="1500" height="1270" fill="#fff"/>
+<line x1="230" y1="86" x2="230" y2="1255" class="life"/>
+<rect x="115" y="24" width="230" height="62" rx="10" fill="#f3edfb" stroke="#7c4dbe" stroke-width="2"/><text x="230" y="50" class="name" fill="#1f2937">cat</text><text x="230" y="72" class="sub" fill="#1f2937">the program</text>
+<line x1="810" y1="86" x2="810" y2="1255" class="life"/>
 <rect x="695" y="24" width="230" height="62" rx="10" fill="#1f6fc4" stroke="#1f6fc4" stroke-width="2"/><text x="810" y="50" class="name" fill="#fff">resolver</text><text x="810" y="72" class="sub" fill="#fff">paths, and the common work</text>
-<line x1="1240" y1="86" x2="1240" y2="1270" class="life"/>
+<line x1="1240" y1="86" x2="1240" y2="1255" class="life"/>
 <rect x="1125" y="24" width="230" height="62" rx="10" fill="#e9f2fc" stroke="#1f6fc4" stroke-width="2"/><text x="1240" y="50" class="name" fill="#1f2937">audio</text><text x="1240" y="72" class="sub" fill="#1f2937">/dev/audio</text>
 <rect x="20" y="104" width="1460" height="30" rx="6" fill="#f3f4f6"/><text x="34" y="125" class="phase">1. cat opens the path</text>
-<polyline points="156,176 474,176" class="arrow"/>
-<rect x="144.25" y="150" width="341.5" height="18" fill="#fff"/><text x="315.0" y="164" class="call">stream_open("/dev/audio/settings", ...)</text>
-<polyline points="486,210 804,210" class="arrow"/>
-<rect x="572.0" y="184" width="146.0" height="18" fill="#fff"/><text x="645.0" y="198" class="call">stream_open(...)</text>
+<polyline points="236,194 804,194" class="arrow"/>
+<rect x="349.2" y="168" width="341.5" height="18" fill="#fff"/><text x="520" y="182" class="call">stream_open("/dev/audio/settings", ...)</text>
 <rect x="645.0" y="224" width="330" height="54" rx="6" fill="#fff7df" stroke="#d9a400"/>
 <text x="810" y="245" class="note">"/dev/audio" is of the module audio;</text>
 <text x="810" y="265" class="note">what is left of the path is "settings"</text>
@@ -59,26 +55,23 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <text x="810" y="747" class="note">the text is ready:</text>
 <text x="810" y="767" class="note code">volume = 45</text>
 <text x="810" y="787" class="note code">mute = false</text>
-<polyline points="804,836 486,836" class="ret"/>
-<rect x="597.5" y="810" width="95.0" height="18" fill="#fff"/><text x="645.0" y="824" class="back">OK, stream</text>
-<rect x="360.0" y="848" width="240" height="34" rx="6" fill="#fff7df" stroke="#d9a400"/>
-<text x="480" y="869" class="note">notes that cat has it open</text>
-<polyline points="474,912 156,912" class="ret"/>
-<rect x="267.5" y="886" width="95.0" height="18" fill="#fff"/><text x="315.0" y="900" class="back">OK, stream</text>
+<polyline points="804,836 236,836" class="ret"/>
+<rect x="472.5" y="810" width="95.0" height="18" fill="#fff"/><text x="520" y="824" class="back">OK, stream</text>
+<rect x="345" y="850" width="350" height="54" rx="6" fill="#e9f2fc" stroke="#1f6fc4"/>
+<text x="520" y="871" class="note">the module process remembers it, to close it</text>
+<text x="520" y="891" class="note">if cat ends without doing so</text>
 <rect x="20" y="930" width="1460" height="30" rx="6" fill="#f3f4f6"/><text x="34" y="951" class="phase">2. cat reads until the end</text>
-<polyline points="156,1002 804,1002" class="arrow"/>
-<rect x="275.25" y="976" width="409.5" height="18" fill="#fff"/><text x="480.0" y="990" class="call">stream_read(stream, buffer, 512, &amp;got, FOREVER)</text>
-<polyline points="804,1036 156,1036" class="ret"/>
-<rect x="283.75" y="1010" width="392.5" height="18" fill="#fff"/><text x="480.0" y="1024" class="back">OK, got = 25: cat writes them to the terminal</text>
-<polyline points="156,1080 804,1080" class="arrow"/>
-<rect x="275.25" y="1054" width="409.5" height="18" fill="#fff"/><text x="480.0" y="1068" class="call">stream_read(stream, buffer, 512, &amp;got, FOREVER)</text>
-<polyline points="804,1114 156,1114" class="ret"/>
-<rect x="407.0" y="1088" width="146.0" height="18" fill="#fff"/><text x="480.0" y="1102" class="back">ERROR_STREAM_END</text>
+<polyline points="236,1002 804,1002" class="arrow"/>
+<rect x="315.2" y="976" width="409.5" height="18" fill="#fff"/><text x="520" y="990" class="call">stream_read(stream, buffer, 512, &amp;got, FOREVER)</text>
+<polyline points="804,1036 236,1036" class="ret"/>
+<rect x="323.8" y="1010" width="392.5" height="18" fill="#fff"/><text x="520" y="1024" class="back">OK, got = 25: cat writes them to the terminal</text>
+<polyline points="236,1080 804,1080" class="arrow"/>
+<rect x="315.2" y="1054" width="409.5" height="18" fill="#fff"/><text x="520" y="1068" class="call">stream_read(stream, buffer, 512, &amp;got, FOREVER)</text>
+<polyline points="804,1114 236,1114" class="ret"/>
+<rect x="447.0" y="1088" width="146.0" height="18" fill="#fff"/><text x="520" y="1102" class="back">ERROR_STREAM_END</text>
 <rect x="20" y="1132" width="1460" height="30" rx="6" fill="#f3f4f6"/><text x="34" y="1153" class="phase">3. cat closes it</text>
-<polyline points="156,1204 474,1204" class="arrow"/>
-<rect x="225.0" y="1178" width="180.0" height="18" fill="#fff"/><text x="315.0" y="1192" class="call">stream_close(stream)</text>
-<polyline points="486,1236 804,1236" class="arrow"/>
-<rect x="555.0" y="1210" width="180.0" height="18" fill="#fff"/><text x="645.0" y="1224" class="call">stream_close(stream)</text>
-<rect x="645.0" y="1246" width="330" height="34" rx="6" fill="#fff7df" stroke="#d9a400"/>
-<text x="810" y="1267" class="note">frees the text; audio has no close to call</text>
+<polyline points="236,1204 804,1204" class="arrow"/>
+<rect x="430.0" y="1178" width="180.0" height="18" fill="#fff"/><text x="520" y="1192" class="call">stream_close(stream)</text>
+<rect x="645.0" y="1220" width="330" height="34" rx="6" fill="#fff7df" stroke="#d9a400"/>
+<text x="810" y="1241" class="note">frees the text; audio has no close to call</text>
 </svg>

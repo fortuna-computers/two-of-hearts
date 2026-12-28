@@ -34,12 +34,14 @@ wrong, and needs no program to work.
 
 What happens in `cat /dev/audio/settings`, call by call. It is the design: opening by path isn't built yet.
 
-![Diagram of the calls. cat calls stream_open, which goes through process to the resolver. The resolver finds
+![Diagram of the calls. cat calls stream_open, which reaches the resolver. The resolver finds
 that /dev/audio is of the module audio and calls its open with "settings". Since that is a database and cat
 wants a stream, the resolver calls list and then get for volume and mute, and writes them as TOML text. cat
 then calls stream_read, which gives the text, and again, which gives ERROR_STREAM_END, and
 stream_close](img/cat-settings.png)
 
+- `process` keeps the list of what each program has open, so it sees every open and close. It isn't in the
+  path of the data, and the resolver doesn't know what a program is.
 - `audio` knows only its values. It never sees the path before `settings`, nor the TOML text.
 - The text is made once, when it is opened, so a change of the volume halfway doesn't mix two versions.
 - The names after `settings.` are the functions that `audio` put in that resource.
