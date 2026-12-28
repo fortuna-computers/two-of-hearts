@@ -4,12 +4,7 @@ The kernel on the board, a Waveshare ESP32-P4-Nano. It is the same `kernel/` as 
 [emulator](emulator.md), over the Nano's version of the
 [platform interface](platform.md), in `platform/nano/`. That version uses FreeRTOS and the
 rest of ESP-IDF. So far its only drivers are those of the
-<<<<<<< HEAD
-[I2C bus](#the-i2c-bus) and the [clock](#the-clock).
-=======
-[I2C bus](#the-i2c-bus), the [clock](#the-clock) and the [NVRAM](#nvram), and it can't run
-programs.
->>>>>>> cdbb61d (The Nano's NVRAM: the driver nvram, over IDF's NVS (5.4c))
+[I2C bus](#the-i2c-bus), the [clock](#the-clock) and the [NVRAM](#nvram).
 
 ## Building and running
 

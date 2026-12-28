@@ -119,7 +119,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-27: the Nano has a clock, `rtc`, the chip's own (5.4b; `doc/internals/nano.md` "The clock"): the time goes on through a restart by software, and is lost, and says so, after a reset or a power cut. A test of the board can ask for a restart by software before it, with the mark `restarted`. The board was left with the test build: `make nano-flash` puts the OS back.
 
-- 2026-12-27: the Nano has NVRAM, `nvram`, over IDF's NVS (5.4c; `doc/internals/nano.md` "NVRAM"): 53 values of 1000 bytes fit, and a save takes up to 69 ms. One that can't be read has no device until `do nvram erase`. Nothing uses it yet. With it 5.4 is finished. The board was left with the OS.
+- 2026-12-27: the Nano has NVRAM, `nvram`, over IDF's NVS (5.4c; `doc/internals/nano.md` "NVRAM"): 53 values of 1000 bytes fit, and a save takes up to 69 ms. One that can't be read has no device until `do nvram erase`. Nothing uses it yet. With it 5.4 is finished. The board was left with the test build: `make nano-flash` puts the OS back.
 
 - 2026-12-27: programs that behave run on the Nano (5.1c1; `doc/internals/nano.md` "Programs"), with a stack of the kernel's own for their calls. A crash of one still stops the computer (5.1c2), and one can't be stopped from outside or paused (5.1c3). Before 5.1c2, read OPEN_QUESTIONS "The lowest bytes of a program's stack". This and 5.4c used the board in turns, so it may have the test build: `make nano-flash` puts the OS back.
 

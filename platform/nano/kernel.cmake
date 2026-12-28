@@ -2,13 +2,8 @@
 get_filename_component(NANO_ROOT ${CMAKE_CURRENT_LIST_DIR}/../.. ABSOLUTE)
 
 # The IDF components that platform/nano uses.
-<<<<<<< HEAD
 set(NANO_REQUIRES bootloader_support esp_app_format esp_driver_gpio esp_driver_i2c esp_hal_systimer esp_hal_uart esp_hal_wdt esp_hw_support esp_mm esp_partition esp_psram
-                  esp_system esp_timer heap riscv)
-=======
-set(NANO_REQUIRES bootloader_support esp_app_format esp_driver_gpio esp_driver_i2c esp_hal_systimer esp_hal_uart esp_hal_wdt esp_hw_support esp_partition esp_psram
                   esp_system esp_timer heap nvs_flash riscv)
->>>>>>> cdbb61d (The Nano's NVRAM: the driver nvram, over IDF's NVS (5.4c))
 
 # Adds to the component all but the two main.c. Call it after idf_component_register.
 function(nano_add_kernel)
