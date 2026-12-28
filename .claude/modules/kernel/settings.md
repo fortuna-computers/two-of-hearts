@@ -1,0 +1,23 @@
+# settings
+
+`/settings`: what the user wants the computer and its programs to do, kept through restarts. Defaults come from `/rom/settings`, the user's values are in `/sd/settings`. Tasks 7.10a (the two layers), 7.10b (`/settings/secrets`), 7.10c (what kernel modules use, and the time zone).
+
+The design is in `design.md` "Settings", and its decisions in DECISIONS, the entries with (7.10). Here only what came with the plans.
+
+## Decisions
+
+- **2026-12-28, Monocypher encrypts the secrets (7.10b).** (Andre.) Version 4.0.3 in `third_party/monocypher`, `crypto_aead_lock` and `crypto_aead_unlock`. Why: one C file with a free license, the same code on the Nano and in the emulator, and its seal tells a wrong key or a damaged file from a good one. The cost: one more library to keep. Rejected: mbedTLS (comes with IDF, but is large, has two versions to keep in step, and must be installed wherever the emulator runs); our own code (mistakes in encryption don't show in tests).
+- **2026-12-28, Kernel modules use seven functions of `settings` (7.10c).** (Andre.) `settings_register`, and a read and a late save for numbers, true/false and text. Why: the start and the 2 seconds of waiting are written once; a module has no timer and knows nothing of files. The cost: a save that fails can only go to the log, since the call has returned. Rejected: each module using the `db_` calls with a timer of its own.
+- **2026-12-28, The plan of `settings` (7.10).** (Claude's picks, Andre agreed.)
+  - The time zone is `time_zone = "-03:00"` under `[system]`, a fixed difference from UTC, without summer time. The default is `"+00:00"`.
+  - Names in `/settings`: letters without accents, digits, `-`, `_` and `.`; capitals count as small letters. Why: a FAT card doesn't tell them apart, so one file would be two databases.
+  - Listing `/settings` gives the names in either folder, and always `system` and `secrets`.
+  - In the folder `/settings` a database can only be removed, which brings its defaults back.
+  - A file is read into memory and closed. Why: `system` always has `/settings/system` open, and a card with an open file can't be unmounted.
+  - A file changed directly in `/sd/settings` is seen the next time that somebody opens its database in `/settings`.
+  - Links in `/sd/settings` are ignored. Why: one could lead back to `/settings`.
+  - `unset` of a key that has only its default does nothing, and isn't an error.
+  - Changing an item of a default list copies the whole list to the card.
+  - Without a card, saving is a new error, "no card to save the settings on".
+  - A late save that fails goes to the log and isn't tried again; the module keeps its value until the restart.
+  - The key of the secrets is made at the first save, not at the first read. If the NVRAM fails, so does the save.

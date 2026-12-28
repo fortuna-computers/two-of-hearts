@@ -25,7 +25,7 @@ Decisions: `modules/kernel/system.md`. How a module gives resources: `doc/intern
 
 ### `kernel/clock.h`
 
-- `clock_set(now, minutes_east)` splits: `clock_set_source(now)`, which `system_init` calls, and `clock_set_zone(minutes_east)`, for `settings` (7.10). Tests that use `clock_set` change with it (`test/pc/files.c`, `card-folder.c`, `fs.c`).
+- `clock_set(now, minutes_east)` splits: `clock_set_source(now)`, which `system_init` calls, and `clock_set_zone(minutes_east)`, for the time zone (7.10c). Tests that use `clock_set` change with it (`test/pc/files.c`, `card-folder.c`, `fs.c`).
 - `test/pc/fs.c:258` and `fat.c:115` expect 2026-01-01 without a clock: that stays so where nobody calls `clock_set_source`.
 
 ### power, a stream

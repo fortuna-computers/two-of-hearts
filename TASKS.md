@@ -101,7 +101,9 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.9b `system`: `/dev/clock`, `power`, `random` and `null`; files get real dates. Plan: `.claude/plans/system-devices.md`. | | ✅ | ✅ | M | Opus |
 | 7.9c `system`: reading `/dev/log`. Plan: `.claude/plans/log-device.md`. | 7.5b, 7.9a, 7.9b | ✅ | ✅ | S | Opus |
 | 7.9d `system`: a program uses the five devices, the first to try the way from a program to a device; writing to `/dev/log`, with the program's name, replaces the call `log`. Decisions: `modules/kernel/system.md`. | 7.8, 7.9c | ✅ | | | Opus |
-| 7.10 `settings`: `/settings`, its two layers, and `/settings/secrets`, encrypted on the card. With it, `system` reads the time zone and waits for its changes (`modules/kernel/system.md`). Design: `design.md` "Settings". | 7.5 | ✅ | | | Opus |
+| 7.10a `settings`: `/settings` with its two layers, `/rom/settings` and `/sd/settings`. Decisions of all of 7.10: `modules/kernel/settings.md`, and `design.md` "Settings". Plan: `.claude/plans/settings-layers.md`. | 7.5c3 | ✅ | ✅ | L | Opus |
+| 7.10b `/settings/secrets`, encrypted on the card with Monocypher. Plan: `.claude/plans/settings-secrets.md`. | 7.10a | ✅ | ✅ | M | Opus |
+| 7.10c What kernel modules use to read and save their settings, and the time zone in `system`. Plan: `.claude/plans/settings-modules.md`. | 7.9b, 7.10a | ✅ | ✅ | M | Opus |
 | 7.26 `/mounts`: the database of fs with the mounted cards; removing or adding an entry unmounts or mounts (`design.md` "File systems"). First settle what it shows for a PC folder (OPEN_QUESTIONS). | 7.5 | | | | |
 | 7.11 `storage`: `/dev/sd`, the raw card and its details. | 7.8 | ✅ | | | Opus |
 | 7.7 `copy`: copies and moves between places, and their jobs. | 7.8 | ✅ | | | Opus |

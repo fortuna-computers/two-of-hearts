@@ -686,7 +686,7 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Desi
 
 ### Settings
 
-The module `settings` (7.10). Design finished 2026-12-28 (Andre).
+The module `settings` (7.10). Design finished 2026-12-28 (Andre). What the plans added, such as the functions for kernel modules and the library that encrypts: `modules/kernel/settings.md`.
 
 - **What there is** (DECISIONS "`/settings/system` is for the kernel, the rest for programs"): `/settings/system` has the settings of all the kernel modules; every other database in `/settings` belongs to a program, such as `/settings/editor`, except `/settings/secrets`, which all share.
 - **Where they are kept** (DECISIONS "Settings are kept in two folders, `/rom/settings` and `/sd/settings`"): the defaults in `/rom/settings`, and in `/sd/settings` only the fields the user changed. Each database in `/settings` is made from the two files with its name.
@@ -883,4 +883,5 @@ A flush applies all the changes, or none (`modules/kernel/resolver.md` "A flush 
 | [ramdisk](modules/kernel/ramdisk.md) | The files of `/tmp`, in memory. |
 | [resolver](modules/kernel/resolver.md) | How programs reach everything by a path: finding it, streams, blocks, databases, TOML and JSON, and how a module gives what it has. |
 | [rom](modules/kernel/rom.md) | The read-only files of `/rom`, in an image in the flash. |
+| [settings](modules/kernel/settings.md) | `/settings`: the defaults and the user's values, the encrypted secrets, and what kernel modules use to read and save theirs. |
 | [Video](modules/kernel/video.md) | VGA output: pins, resistor DACs, palette, modes. |
