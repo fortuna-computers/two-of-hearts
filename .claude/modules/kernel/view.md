@@ -44,6 +44,12 @@ The choices without a reference are in "The small choices", below.
 - **Changes**: the module tells `view` when its values change, and `view` wakes those waiting.
 - **Links**: any module can answer "this is a link to that path", and the resolver follows it.
 
+## The calls of programs, agreed so far
+
+To move to the plan when it is written, and from there to `doc/`.
+
+- **Listing** (Andre, 2026-12-27): `Error db_next(Database *db, char *name, size_t size, Entry *entry);` gives the next key, or the name `""` after the last. `entry` may be `NULL`: only the name. A name that doesn't fit is an error, and the place doesn't move. `db_rewind(db)` starts again. `Entry`: `type`, `size`, `changed`, `executable`, `read_only`, `id`, as `FileInfo`; 0 for what the thing doesn't have. A link's target isn't in it: `db_get_text(db, "music/to", ...)`. Why the entry comes with the name: `ls -l` of a folder with many files would otherwise search the folder once for each file.
+
 ## Decisions
 
 Those about what programs see are in DECISIONS, marked (7.5).
