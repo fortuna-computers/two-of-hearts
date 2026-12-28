@@ -41,13 +41,16 @@ file (a leaf of the tree).
   of `design.md` "The kernel modules") and "Other headers".
 - `doc/internals/README.md` starts with a diagram of the whole system, `img/internals.png`,
   made from `internals.svg` beside it (Andre, 2026-12-27: an image, with arrows; one drawn
-  with text looked bad). Kept simple: arrows from programs to the resolver, from it to `view`, from
-  there to the other modules as one group, and from each module to its driver, not between modules
-  (Andre), except `pc-link`, at the top beside `resolver` and `view`, with an arrow to the resolver, one to the group, and one that comes from outside, since programs can't use it. Whoever builds a module, a driver or a part of userland edits the
+  with text looked bad). Kept simple: arrows from programs to the resolver, from it to
+  the other modules as one group, and from each module to its driver, not between modules
+  (Andre), except `pc-link`, at the top beside `resolver`, with an arrow to the resolver, one to the group, and one that comes from outside, since programs can't use it. Whoever builds a module, a driver or a part of userland edits the
   SVG in the same commit (dashed border: not built) and makes the PNG again:
   `chromium --headless --hide-scrollbars --window-size=<width>,<height>
   --screenshot=<full path>/internals.png file://<full path>/internals.svg`, with the size
   that the SVG has.
+- The same README has a second diagram, `img/cat-settings.png`, made in the same way: the calls of
+  `cat /dev/audio/settings`, from the program to the module (Andre, 2026-12-28). Whoever changes one of
+  those calls edits it.
 - File names are short, lowercase, with `-` between words, and **unique across `doc/`**
   (`README.md` excepted), so search by name (9.12) finds one page. Where names would
   clash, prefix them: `ace-fs.md` (the program header `ace/fs.h`), `kernel-fs.md` (the

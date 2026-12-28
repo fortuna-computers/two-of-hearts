@@ -153,7 +153,7 @@ The connectors, the level shifter and the other parts are in `pinout.md` "Parts 
 applications          (Ace's where they fit; new window manager)
 POSIX layer           thin; beside the applications, only for ported software
 resources             everything is a resource; the resolver finds what a path is.
-                      `pc-link`, beside `resolver` and `view`, makes the calls the PC asks for
+                      `pc-link`, beside `resolver`, makes the calls the PC asks for
 drivers               one standard interface
 FreeRTOS, ESP-IDF     on the Nano; the PC's own when emulated
 ```
@@ -567,10 +567,9 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 
 | Module | Responsibility |
 |---|---|
-| `resolver` | Gives each module its path, finds what is at a path, follows links, lists `/`. Since 2026-12-28 it also has the work of `view`, below (DECISIONS "`resolver` and `view` are one module") |
+| `resolver` | Where programs reach everything, by a path, as a stream, a block or a database. Gives each module its path, finds what is at a path, follows links, lists `/` and `/dev`, and calls the module that has the thing. Also the common work: databases to and from TOML and JSON, changes not flushed yet, waiting, turns between threads |
 | `process` | `/proc`: starting and ending programs, threads, memory, `signals`, pause, registered names. Also what each program has open: positions, locks, waiting for several at once, closing everything when it ends |
-| `ipc` | The names and owners of the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`; their contents are in `view` |
-| `view` | Streams, blocks and databases, the three ways to read and change what is there, in a file or in memory; converts databases to and from JSON and TOML. Between `resolver` and the other modules |
+| `ipc` | The streams, blocks, databases and mutexes that programs create, in `/share` and `/proc` |
 | `settings` | `/settings`: the defaults from `/rom` plus the changes on the card; secrets in the flash |
 | `copy` | Copies and moves between places of different modules or cards, and the progress of those in the background (`/proc/<number>/jobs`) |
 | `fs` | Files on the card, and mounting |
@@ -609,25 +608,18 @@ Kernel calls with which one program in the GUI, and the PC over its link, look i
 
 ### The resource path resolver
 
-**Being designed again since 2026-12-28**, as one module with `view`: `modules/kernel/resolver.md` "The new design". Until then, below is what is built.
+Programs reach everything through it (DECISIONS "`resolver` and `view` are one module"). Tasks 7.4, 7.23, 7.24, 7.5a and 7.5b; the design, with all the calls: `modules/kernel/resolver.md`. Finished 2026-12-28 (Andre). In short:
 
-It finds what a path points to, and whoever asked then opens it with `view` (DECISIONS "The resolver only finds"). What is open, locks and waiting belong to `process`, not to it (DECISIONS "`process` keeps what each program has open"). Task 7.4; its interface and small choices: `modules/kernel/resolver.md`. Design finished 2026-12-27 (Andre).
-
-- **Who owns a path**: each module registers its paths, and takes them back when they go away, such as `/sd` with its card (DECISIONS "Modules register their paths with the resolver").
-- **How deep**: at any depth, such as `/dev/audio`, but never inside a path that already has an owner. A folder without an owner, such as `/` or `/dev`, is listed by the resolver (DECISIONS "A path is registered at any depth, but never inside another's").
-- **What is registered**: a path and what is there, described by a row of a table (DECISIONS "A module registers a table of its keys, with callbacks"). For files it is a `Volume`, so fs, `ramdisk` and `rom` stay as they are; the code for them is in `view`.
-- **The way of an open**: the program calls `process`, which asks `resolver` what is there and then `view` to open it; `view` calls the module when it needs it.
-- **Links**: opening a path follows them, also in the middle of it; the entries of a folder show the link itself, with `to`, so removing, renaming and `ls -l` never follow one (DECISIONS "Opening follows links, a folder's entries show them").
-- **The small choices**: DECISIONS "The resolver's small choices". They cover relative links, loops, `..`, length, capitals, cards, and `show resolver` in kshell.
-- **Removing what is open**: the name goes at once, the contents with the last user (DECISIONS "Removing something that is open"). The volumes do it for files, and `view` for what it keeps in memory.
+- **A module registers** a text, its type, and its function `open`. The resolver chooses the path: `/dev/audio`, or `/dev/audio2` for a second one; a few known types have their own place, such as `/proc`. A new device needs no change in the resolver (DECISIONS).
+- **Each thing at a path is a resource**, a struct with its type and the functions of the module for it. The way of an open: the program calls `process`, which asks the resolver; the resolver calls the module's `open`, and after that the functions of the resource.
+- **Files**: each card is an instance of fs. `/dev/sd` is the card, and `/sd` its files, mounted from it (DECISIONS "`/dev/sd` is the card, `/sd` its files"). A file gives only the calls of a block; the resolver makes the stream and the database from them.
+- **What is open, locks and waiting** for each program belong to `process` (DECISIONS "`process` keeps what each program has open").
+- **Links**: opening a path follows them, also in the middle of it; the entries of a folder show the link itself, with `to`, so removing, renaming and `ls -l` never follow one (DECISIONS "Opening follows links, a folder's entries show them"). Any module can answer "this is a link to that path", as `process` for `/proc/player/1`.
+- **The small choices**: DECISIONS "The resolver's small choices": relative links, loops, `..`, length, capitals.
+- **Removing what is open**: the name goes at once, the contents with the last user (DECISIONS "Removing something that is open").
 - **Moves between two modules** belong to `copy`: a move works on two open folders, not on paths.
-- **A link**: any module can answer "this is a link to that path", as `process` for `/proc/player/1`, and the resolver follows it.
 
 What programs create to communicate, in `/share` and in their `/proc` folders, belongs to the module `ipc` (DECISIONS "The module `ipc` owns what programs create to communicate"; "Communication between programs (IPC)" below).
-
-### The module `view`
-
-Streams, blocks and databases, and the TOML and JSON text of databases. Task 7.5; its design is in `modules/kernel/view.md`.
 
 ### File systems
 
@@ -710,7 +702,7 @@ With it, tests on a PC do everything a user can, with keyboard and mouse, and lo
 
 - **What it carries**: the calls a program can make, those for resources and those of the module `introspection` (DECISIONS "The PC can make the calls a program can make").
 - **Its place**: almost all tests use it, and Claude looks into the running system with it; kshell is mostly a tool for the user (DECISIONS "The PC link is for tests, kshell for the user").
-- **The module `pc-link`** is the board's side. It is at the top of the kernel's modules, at the same level as `resolver` and `view`, and programs can't use it (DECISIONS "The PC link is a kernel module, `pc-link`"; the diagram in `doc/internals/README.md`).
+- **The module `pc-link`** is the board's side. It is at the top of the kernel's modules, beside `resolver`, and programs can't use it (DECISIONS "The PC link is a kernel module, `pc-link`"; the diagram in `doc/internals/README.md`).
 - **The protocol's document** will be `doc/internals/pc-link.md` (DECISIONS "The PC link's protocol has its own document").
 
 What a test does, and how:
@@ -746,7 +738,7 @@ It never has a command that only the PC can use. Programs are started by creatin
 ```
 
 Pipes are streams the shell creates in its own folder (DECISIONS). To define:
-- How the entry is made with the calls of databases (`modules/kernel/view.md`), for `process` (7.8): how the program gets the number the kernel picked, since the name of the new entry isn't known before, and how it hands over a resource it has open, since a value can't be one.
+- How the entry is made with the calls of databases (`modules/kernel/resolver.md`), for `process` (7.8): how the program gets the number the kernel picked, since the name of the new entry isn't known before, and how it hands over a resource it has open, since a value can't be one.
 - How `vfork` fits. It may need nothing from the kernel: the library runs the child's few steps inside the parent, and `exec` creates the entry (to check in the early test).
 
 The board is restarted by writing "restart" to `/dev/power` (DECISIONS).
@@ -803,7 +795,7 @@ Split between the kernel and an application, which also manages the fonts (DECIS
 A resource's types (stream, block, database) are ways to see the same data (DECISIONS). Claude's proposals, not agreed yet:
 
 - **It says what it is.** Each resource declares which of the three it has, and anyone can ask. An operation on a type it lacks fails with one clear error.
-- **The calls** are settled, in `modules/kernel/view.md` "The calls of programs", except the two below. Each type has its own open, close and handle type (DECISIONS), so the C compiler catches a stream call on a block:
+- **The calls** are settled, in `modules/kernel/resolver.md` "The calls of programs", except the two below. Each type has its own open, close and handle type (DECISIONS), so the C compiler catches a stream call on a block:
 
 ```
 database   db_copy
@@ -812,18 +804,18 @@ any        res_info(path)
 
 - **From an open stream to its settings**: they are separate resources (DECISIONS), but POSIX's `tcsetattr`, `setsockopt` and `ioctl` get an open descriptor and no path. The library remembers the path of each descriptor, including those a program was started with, and finds the settings from it.
 - **POSIX settings calls are translations**: `tcsetattr`'s fixed structure becomes changes of the matching keys and one `res_flush`, all or nothing. Settings POSIX has no call for are reached with the `db_` calls.
-- **Folders** are databases (DECISIONS). `db_set_empty` and a flush make a new name in one, and opening makes a file (`modules/kernel/view.md`). `db_move` renames a key, or moves it to another database, and can replace what exists in the same step, as POSIX's `rename` needs (`modules/kernel/view.md`). Between two storage devices it copies and then removes (DECISIONS); the flush waits for it, and a job shows it (`modules/kernel/view.md`); to define: what a finished or failed job shows, how long it stays, and what happens to it when its program ends. The entry of a resource describes it (type, size, date; DECISIONS), not its contents. POSIX promises that a rename or move is one step; FAT can't fully guarantee it in a power cut.
+- **Folders** are databases (DECISIONS). `db_set_empty` and a flush make a new name in one, and opening makes a file (`modules/kernel/resolver.md`). `db_move` renames a key, or moves it to another database, and can replace what exists in the same step, as POSIX's `rename` needs (`modules/kernel/resolver.md`). Between two storage devices it copies and then removes (DECISIONS); the flush waits for it, and a job shows it (`modules/kernel/resolver.md`); to define: what a finished or failed job shows, how long it stays, and what happens to it when its program ends. The entry of a resource describes it (type, size, date; DECISIONS), not its contents. POSIX promises that a rename or move is one step; FAT can't fully guarantee it in a power cut.
 - **Names**: files, devices and running programs share one tree (DECISIONS). The kernel owns `/`, with `/proc`, `/sd`, `/rom`, `/tmp`, `/share`, `/dev`, `/settings` and `/net` (DECISIONS); more are added as the design goes. Open: whether windows are in it too. Links such as `/bin` can give POSIX software the paths it expects. Programs can't create them in `/` (DECISIONS "The resolver's small choices"), so the kernel would register them at the start; which ones is left for the POSIX layer (Andre, 2026-12-27). To look at later: flash encryption.
 
-A flush applies all the changes, or none (`modules/kernel/view.md` "A flush is a commit"). The kernel turns a database into TOML or JSON text and back (DECISIONS).
+A flush applies all the changes, or none (`modules/kernel/resolver.md` "A flush is a commit"). The kernel turns a database into TOML or JSON text and back (DECISIONS).
 - **POSIX**: `read`, `write` and `lseek` use the stream, which has the position; `pread`, `pwrite` and `mmap` a block of the same file, which the library opens when it needs it. A database therefore opens in an editor such as vi as its text, TOML or JSON (DECISIONS "The name of a file says if it is TOML or JSON").
 - **Files** open as a stream, a block or a database (DECISIONS). Claude's proposals that follow from it:
   - A file's database is its *contents*. Its size, date and marks are in its entry in the folder (DECISIONS); that is POSIX's `stat`. Whether `res_info` is still needed is to be seen.
-  - An open file has a position, kept by the kernel and shared by every program it was handed to (DECISIONS). A file opened again starts at the beginning. Only an open stream has it (`modules/kernel/view.md` "Only streams have a position"). `stream_move` moves it.
+  - An open file has a position, kept by the kernel and shared by every program it was handed to (DECISIONS). A file opened again starts at the beginning. Only an open stream has it (`modules/kernel/resolver.md` "Only streams have a position"). `stream_move` moves it.
   - `db_open` on a file that isn't valid TOML or JSON, whichever its name says, fails and says at which line.
   - The kernel reads and writes the text. Programs that open the same file share one database, each with its own changes until its flush (DECISIONS).
-  - On the FAT card a database is its TOML or JSON file, written whole on close or on `res_flush` (DECISIONS). A flush writes only the changes made through that open database, and others see them from then on (`modules/kernel/view.md` "Changes are seen by others after the flush"). How it is saved: `modules/kernel/view.md`.
-  - A comment is a property of its key, not visible in JSON (`modules/kernel/view.md` "Databases").
+  - On the FAT card a database is its TOML or JSON file, written whole on close or on `res_flush` (DECISIONS). A flush writes only the changes made through that open database, and others see them from then on (`modules/kernel/resolver.md` "Changes are seen by others after the flush"). How it is saved: `modules/kernel/resolver.md`.
+  - A comment is a property of its key, not visible in JSON (`modules/kernel/resolver.md` "Databases").
 
 ## Modules
 
@@ -839,7 +831,6 @@ A flush applies all the changes, or none (`modules/kernel/view.md` "A flush is a
 | [POSIX](modules/kernel/posix.md) | Every POSIX function checked against the kernel: what works, what the kernel lacks, what can't work. |
 | [Programs](modules/kernel/programs.md) | The list of running programs and the numbered kernel calls; later part of `process`. |
 | [ramdisk](modules/kernel/ramdisk.md) | The files of `/tmp`, in memory. |
-| [resolver](modules/kernel/resolver.md) | Finds what a path points to: the modules' tables, files, links. |
+| [resolver](modules/kernel/resolver.md) | How programs reach everything by a path: finding it, streams, blocks, databases, TOML and JSON, and how a module gives what it has. |
 | [rom](modules/kernel/rom.md) | The read-only files of `/rom`, in an image in the flash. |
-| [view](modules/kernel/view.md) | Streams, blocks and databases, in files or in memory; TOML and JSON. |
 | [Video](modules/kernel/video.md) | VGA output: pins, resistor DACs, palette, modes. |

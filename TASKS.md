@@ -64,11 +64,11 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 7.23 The new `resolver`: a module registers with its type as a text and its `open`; `MODULE`; `resolver_mount`, `resolver_remove`; finding a path and links as today. Replaces the tables of `Row`s of 7.4. Also the kernel utilities, with `Queue`. Design: `modules/kernel/resolver.md` "The new design". | 7.4 | | | | Opus |
-| 7.24 No volumes: each card is an instance of fs, and fs, `ramdisk`, `rom` and the emulator's PC folder give the callbacks of the resolver; their tests too. Design: `modules/kernel/resolver.md`. | 7.23 | | | | Opus |
-| 7.25 Drivers without a list of types nor an order: the type of a driver is a text, and what each one `uses` gives the order. Design: `modules/kernel/resolver.md` "Around it"; DECISIONS "The type of a driver is a text too". | | | | | |
-| 7.5a Databases, in `resolver`: the calls of programs, on databases of modules, files or memory; TOML and JSON; `db_subscribe`. Design: the calls in `modules/kernel/view.md`, the modules' side in `modules/kernel/resolver.md` "The new design". | 7.23, 7.24 | | | | Opus |
-| 7.5b Streams and blocks, in `resolver`, of modules, files or memory; `res_wait`. Design: as 7.5a. | 7.23, 7.24 | | | | Opus |
+| 7.23 The new `resolver`: a module registers with its type as a text and its `open`; `MODULE`; `resolver_mount`, `resolver_remove`; finding a path and links as today. Replaces the tables of `Row`s of 7.4. Also the kernel utilities, with `Queue`. Design: `modules/kernel/resolver.md` "How a module gives what it has". | 7.4 | ✅ | | | Opus |
+| 7.24 No volumes: each card is an instance of fs, and fs, `ramdisk`, `rom` and the emulator's PC folder give the callbacks of the resolver; their tests too. Design: `modules/kernel/resolver.md`. | 7.23 | ✅ | | | Opus |
+| 7.25 Drivers without a list of types nor an order: the type of a driver is a text, and what each one `uses` gives the order. Design: `modules/kernel/resolver.md` "Around it"; DECISIONS "The type of a driver is a text too". | | ✅ | | | |
+| 7.5a Databases, in `resolver`: the calls of programs, on databases of modules, files or memory; TOML and JSON; `db_subscribe`. Design: `modules/kernel/resolver.md`. | 7.23, 7.24 | ✅ | | | Opus |
+| 7.5b Streams and blocks, in `resolver`, of modules, files or memory; `res_wait`. Design: as 7.5a. | 7.23, 7.24 | ✅ | | | Opus |
 | 7.8 `process`: `/proc`, programs, threads, memory, `signals`; what each program has open, locks and waiting. Its folders and entries are databases of `resolver` (7.5). Large: may be designed in parts. | 7.4, 7.5 | | | | Opus |
 | 7.6 `ipc`: the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`. | 7.8 | ✅ | | | Opus |
 | 7.9 `system`: `/dev/clock`, `power`, `random`, `null`, `log`. The simplest devices, so the first to try the way from a program to a device. | 7.8 | ✅ | | | Opus |

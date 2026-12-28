@@ -1,16 +1,24 @@
 # resolver
 
-Finds what a path points to: the first step of everything that is opened by path. Task 7.4. Its design: `design.md` "The resource path resolver", with the general decisions named there.
+The heart of the kernel: programs reach everything by a path, as a stream, a block or a database, and the resolver finds the module that has it and calls it. The common work is here, so that modules stay small. It joins the old `resolver` and `view` (DECISIONS "`resolver` and `view` are one module"). Tasks 7.4, 7.23 and 7.24 (finding, registering, files), 7.5a (databases), 7.5b (streams and blocks). Design finished on 2026-12-28 (Andre).
 
-## The new design
+The choices without a reference are in Decisions, "The small choices".
 
-In progress since 2026-12-28 (Andre): `resolver` and `view` become one module, `resolver` (DECISIONS "`resolver` and `view` are one module"). What is built, and the rest of this file, is still the design of 2026-12-27. The calls of programs in `view.md` stay; that file joins this one when the design is finished.
+## Code map
 
-Settled:
+| File | What it has |
+|---|---|
+| `kernel/resolver.h`, `kernel/resolver.c` | All of the module: the registered paths and its own folders, cleaning a path, the walk, links, the part with its list and action |
+| `kernel/view.h` | `Row` and `Found`, which it uses (`view.md`) |
+| `test/kernel/resolver.c` | Tables of the test's own and links in `ramdisk`; several threads |
+| `test/pc/misuse.c`, `crashes.sh` | Each mistake that is a kernel crash |
+
+What it does: `doc/internals/resolver.md`.
+
+## How a module gives what it has
 
 - **Which thing a call is about**: the module's `open` callback gets the path inside the module (`settings` for `/dev/audio/settings`) and gives back a pointer to the resource that is there (Decisions, "`open` gives a pointer").
 - **Each resource has its own callbacks**: `/dev/audio` and `/dev/audio/settings` are two resources of `audio`, each a struct with its type and its functions, so a function never asks which one it is about. What a program opened (`db`) points to the resource; two programs that open the same one have a `db` each, with their own changes not flushed, and both point to the same resource (Decisions, "Each resource has its own callbacks").
-
 - **A database of a module has three callbacks** (Decisions, "A database has `list`, `get` and `update`"). The resolver makes every call of programs, and the TOML text, from them. Without `update` it is read-only; a folder can have only `list`:
 
 ```c
@@ -18,7 +26,6 @@ Error (*list)(Resource *resource, const char *inside, Names *names);   /* names_
 Error (*get)(Resource *resource, const char *key, DbValue *value);
 Error (*update)(Resource *resource, const DbChange *changes);          /* at a flush: takes all or refuses all; ends with { 0 } */
 ```
-
 - **A stream of a module has `read` and `write`, which never wait** (Decisions, "Modules never wait"). They do what is possible now; the resolver puts the program to sleep, with its time limit, and tries again when the module calls `resolver_ready`:
 
 ```c
@@ -26,13 +33,9 @@ Error (*read)(Resource *resource, uint64_t *position, void *to, size_t size, siz
 Error (*write)(Resource *resource, const void *from, size_t size, size_t *written);
 void resolver_ready(Resource *resource);     /* the module calls it: something to read, or room to write */
 ```
-
 - **Threads take turns in the resolver** (Decisions, "The resolver makes threads take turns"): for each resource, one `read` at a time, one `write` at a time and one `update` at a time. A `read` and a `write` can run together, and the callbacks run in the thread of whoever called. A module still needs its own lock for what its own threads use too.
-
 - **Events, such as keys, are kept by the module** (Decisions, "A module keeps its own events"), in memory of its own with its own limit, and its `read` gives them. A `Queue`, from the kernel utilities (DECISIONS "Kernel utilities"), does it for the modules that want it; it knows nothing of the resolver. So all streams of modules are of one kind.
-
 - **The resolver keeps a position for each open stream** and gives it to `read`, which moves it forward (Decisions, "The resolver keeps the position of each reader"). It starts at 0 and the module says what it counts: lines in `/dev/log`, bytes in a file. A keyboard or a connection ignores it.
-
 - **A file gives only the callbacks of a block** (Decisions, "A file is a block, and the resolver makes the rest"). The resolver makes the stream from them, with the position it keeps, and the database, by reading the whole file and, at a flush, writing a new one that takes the place of the old:
 
 ```c
@@ -42,9 +45,7 @@ Error (*size)(Resource *resource, uint64_t *size);
 Error (*resize)(Resource *resource, uint64_t size);
 Error (*flush)(Resource *resource);
 ```
-
 - **There are no volumes** (Decisions, "No volumes: each card is an instance of fs"). Each card is one instance of fs, attached to a path of its own (`/sd`, `/sd2`), and gives the resolver's callbacks directly. So do `ramdisk` for `/tmp` and `rom` for `/rom`.
-
 - **`list` can give the details of each name** (Decisions, "`list` gives the details too"): fs has them from the same pass over the folder; a database such as the settings of `audio` passes `NULL`, and the resolver uses `get` for the values:
 
 ```c
@@ -57,13 +58,11 @@ typedef struct {
 
 Error names_add(Names *names, const char *name, const Details *details);
 ```
-
-- **A value that changes by itself**, such as the volume with its key on the keyboard: the module calls `resolver_changed`, and the resolver tells those who subscribed (`db_subscribe`, in `view.md`; Decisions, "Programs subscribe to changes"). It isn't needed after an `update`:
+- **A value that changes by itself**, such as the volume with its key on the keyboard: the module calls `resolver_changed`, and the resolver tells those who subscribed (`db_subscribe`, below; Decisions, "Programs subscribe to changes"). It isn't needed after an `update`:
 
 ```c
 void resolver_changed(Resource *resource, const char *key);
 ```
-
 - **The type is a text** (DECISIONS "A new device needs no change in the resolver"). A few known types have a place of their own, such as `process` in `/proc`; any other goes under `/dev` with its own name, so `audio` is `/dev/audio`. Everything registers this way, also what isn't a device:
 
 ```c
@@ -74,15 +73,11 @@ Place *resolver_add(const char *type, OpenCall *open, void *instance);
 void resolver_mount(Place *device, OpenCall *open, void *instance);
 void resolver_remove(Place *place);        /* the device, and what is mounted from it */
 ```
-
 - **A module registers with only its `open`** (Decisions, "Only `open` is registered"); all other callbacks, with an optional `close`, are in each resource.
 - **The files of a device** (Decisions, "`resolver_mount` puts the files of a device beside `/dev`"): `resolver_mount` puts those of `/dev/sd2` in `/sd2`, and those of `/dev/usb` in `/usb`, so no module sees a path or a number.
-
 - **A second device of a type gets the next number**: `/dev/thermometer`, then `/dev/thermometer2`. The resolver chooses it, and the module doesn't know its own path (Andre).
 - **Modules start by themselves**, with `MODULE(thermometer_init)` in their own file (DECISIONS "A module announces itself with `MODULE`"). An `init` only registers.
-
 - **A device that goes away while in use** (Decisions, "`resolver_remove` waits until nobody uses the device"): `resolver_remove` takes its paths out of the tree, makes new calls give `ERROR_GONE`, wakes those waiting with the same error, waits for the callbacks still running, and calls the `close` of each open resource. After it returns, no function of the module is called for that device, and its memory can be freed. Programs keep what they opened, which gives `ERROR_GONE` until they close it. Never called with a lock held that a callback takes.
-
 - **For whoever writes a module** (Decisions, "The small choices of the new design"):
   - The same thing gives the same pointer: two programs that open `song.mp3` get the same `Resource`. The resolver counts them and calls `close` when the last one closes. Turns depend on it.
   - `read` with nothing to give now, and `write` without room, return `ERROR_NOTHING_NOW`, and the resolver waits.
@@ -96,10 +91,8 @@ Error (*target)(Resource *resource, char *path, size_t size);
 Error (*map)(Resource *resource, void **memory);
 void (*close)(Resource *resource);
 ```
-
 - **Inside the resolver**: the known types are `process`, `settings`, `net`, `share`, `tmp` and `rom`, each directly under `/` (`process` as `/proc`). A new device gets the lowest free number. `OPEN_END` asks for the size and writes there, in the same turn. The code is in `kernel/resolver/`, one file each for paths, streams, blocks, databases, TOML and JSON; the last two don't know that resources exist.
 - **Around it**: what each program has open stays in `process`; the resolver doesn't know what a program is. The order of the drivers comes from what each one `uses`, not from the order of the list; today `sd` must come before `c6`, because of the SDMMC controller, and only the list says so. `Resource` is what is at a path; what a program has open, in `res_wait` and `res_lock`, is a `Handle`.
-
 - **What `update` gets** (Decisions, "`DbChange`"), in the order in which the program made the changes:
 
 ```c
@@ -115,23 +108,228 @@ typedef struct {
 } DbChange;
 ```
 
-  A module gets a `DB_MOVE` only when both folders are its own and of the same instance, such as one card. Any other move is a copy and a removal (`view.md`, `db_move`).
+  A module gets a `DB_MOVE` only when both folders are its own and of the same instance, such as one card. Any other move is a copy and a removal ("The calls of programs", `db_move`).
 
 For the plan: the file that a save of a database writes takes the marks (executable, read-only) of the old one; what fs uses inside, between its common code and the FAT code or the emulator's PC folder, now that there is no `Volume`; the clock and time zone, now in `volume.h`; the code that fs and `ramdisk` would both write, such as reading the changes of `update` (kernel utilities); how fs gets the `Place` of the card, which `storage` registered.
 
-## Code map
+## Databases
 
-| File | What it has |
-|---|---|
-| `kernel/resolver.h`, `kernel/resolver.c` | All of the module: the registered paths and its own folders, cleaning a path, the walk, links, the part with its list and action |
-| `kernel/view.h` | `Row` and `Found`, which it uses (`view.md`) |
-| `test/kernel/resolver.c` | Tables of the test's own and links in `ramdisk`; several threads |
-| `test/pc/misuse.c`, `crashes.sh` | Each mistake that is a kernel crash |
+**The requirements** (Andre, 2026-12-27):
+1. A database supports what JSON and TOML support. What only TOML has, such as comments, is a special property of a key, and isn't visible in JSON. Dates and `null` stay as already decided (text; only in JSON files).
+2. The calls: open and close the database, read the value of a key, set the value of a key, go through the values.
 
-What it does: `doc/internals/resolver.md`.
+- **A file open as a database and as text at once**: the text is the database as last flushed (Decisions, "Changes are seen by others after the flush"). If the text saved isn't valid, the save fails with the line, and nothing changes (DECISIONS "Invalid text saved over an open database is refused").
+- **A file being written as text can't be opened as a database**: an error, "being written"; if it is only being read, it opens (DECISIONS "A file being written as text can't be opened as a database").
+- **Values inside values**: a key is a path with slashes, `players/1/name`, in every database, folders too (`song.mp3/size`) (DECISIONS "A key is a path with slashes").
+- **Types**: one call per type to read and one to change, such as `db_get_int(db, "score", &score)`; another type there is an error, and a call tells the type of a value (DECISIONS "One call per type of value").
+- **Waiting for a change**: on the whole database or on one key with all that is inside it, with `db_subscribe`; the program hears only that something changed, and reads again (DECISIONS "Waiting for a change in a database").
+- **TOML or JSON**: a file whose name ends in `.json` is JSON, any other is TOML, on the card and for every program that opens it as text (DECISIONS "The name of a file says if it is TOML or JSON"). A database that isn't a file, such as `/proc/12/info`, is TOML too (DECISIONS "A database that isn't a file is TOML when opened as text"). All of TOML is accepted; its dates are read as text (DECISIONS "All of TOML, with dates read as text"). `null` exists only in JSON files; storing one anywhere else is an error (DECISIONS "`null` exists only in JSON files").
+- **Comments**: a property of the key they explain, written as ordinary `#` lines in TOML and not visible in JSON (requirement 1, above). `db_get_comment` and `db_set_comment` read and change it ("The calls of programs").
+- **A program that crashes**: its changes that weren't flushed disappear (DECISIONS "A crash doesn't save a database").
+- **Saving**: the new text goes to a file beside the old one, then takes its place. After a power cut there is the old version or the new one, never half; opening the database puts right a cut between the two steps. A database that nobody changed isn't written.
+- **A file renamed or moved while open as a database**: the save goes to its new name, in the format of that name; the same when a folder above it is renamed (Decisions, "A save follows a renamed file"). If the file was removed, a save doesn't bring it back (DECISIONS "Removing something that is open").
+- **Layout**: a save keeps the order of the keys and the comments, not blank lines and spacing. New keys go at the end of their part.
+- **Comments in odd places** (TOML): one at the end of a line moves above it, one inside a list joins the list's comment, one at the end of the file stays there.
+- **Refused files**, with the line: a key that appears twice, a whole number too big for 64 bits.
+- **Limits**: 1 MB of text, 32 levels deep; opening fails if it would leave less than 2 MB of memory free, as in `ramdisk`.
+- **Special keys**: `players/-` adds at the end of a list. `~` in a key is written `~0`, as in JSON Pointer.
+- **A program stopped by force** counts as a crash: nothing is saved. One asked to stop can save first.
+
+## Streams
+
+- **A file as a stream**: read or written from start to end; the kernel keeps the position, and each call uses and moves it in one step, so two threads never get the same piece (Decisions, "Only streams have a position").
+- **Writing a file as a stream**: `OPEN_WRITE | OPEN_EMPTY` empties it first, `OPEN_WRITE | OPEN_END` always writes at the end, finding it and writing in one step, and `OPEN_WRITE` alone writes from the start over what is there. On a pipe or a device the two flags do nothing (Decisions, "Three ways to write a file as a stream").
+- **Creating a file**: `stream_open` and `block_open` take `OPEN_CREATE` (creates it if missing) and `OPEN_NEW` (an error if it exists), in one step. Only files: a stream, a block in memory or a link is added to its folder, then opened (Decisions, "Opening can create a file").
+- **Several readers of a stream**: each message to one of them (the default), or all messages to everyone, as chosen by whoever creates it (DECISIONS "Two kinds of stream: one reader each, or everyone").
+- **Reading at the end** gives `ERROR_STREAM_END`, to every thread that reads, and again each time; if a file has grown since, the read gives the new part (Decisions, "The end of a stream is a result of its own").
+- **When a stream ends**: it stays open without writers, unless it was created as a pipe, which ends with its last writer (DECISIONS "A stream ends with its writers only if it was created so").
+- **A write is one piece**: it returns when everything is in, and no other write gets in the middle; writers take turns, each within its time limit. If it fails partway, it says how much went in, which stays there; a message goes in whole or not at all (Decisions, "A write to a stream is one piece").
+- **The queue**: 4 KB, unless the creator asks for another size, up to 1 MB.
+- **Nobody reading**: writing to a pipe whose readers are gone is an error. In other streams of the "one reader each" kind, messages wait for a reader.
+- **A new reader of an "everyone" stream** gets only new messages, unless the creator chose to start with those still kept, as `/dev/log` does.
+
+## Blocks
+
+- **No position**: each read or write says where (Decisions, "Only streams have a position").
+- **Size**: a block in memory can grow or shrink, but not while a program has it mapped.
+- **Mapping**: `block_map` gives a pointer to the contents, valid until the block is closed; there is no `block_unmap`. Programs that map the same block see the same memory, freed when the last of them closes it (Decisions, "A mapping lasts until the block is closed").
+- **A mapped file**: programs that read or write it with calls see the same data as those that mapped it.
+
+## The calls of programs
+
+To move to the plan when it is written, and from there to `doc/`.
+
+- **Going through the values** of any database, folders included (Andre, 2026-12-27; Decisions, "Going through a database gives the values"). Each listing is a thing of its own, so two loops, or two threads, don't take values from each other:
+
+```c
+typedef struct {
+    DbType type;
+    bool boolean;
+    int64_t integer;
+    double decimal;
+    char *text;            /* the program's memory, for texts */
+    size_t text_size;
+} DbValue;
+
+Error db_keys_start(Database *db, const char *inside, Keys **keys);     /* "" for the whole database */
+Error db_keys_next(Keys *keys, char *name, size_t size, DbValue *value);  /* name can be NULL */
+Error db_keys_enter(Keys *keys, Keys **inside);                         /* into the list or object just given */
+void  db_keys_end(Keys *keys);
+```
+
+  - The items of a list come in order; their names are their positions, from `0`. After the last one, `db_keys_next` gives `ERROR_KEYS_END`.
+  - A name or text that doesn't fit is an error, and the place doesn't move. The kernel never gives back a pointer to its own memory.
+  - The listing holds the database by itself: it goes on after `db_close(db)`, and the kernel ends it when the program ends. Two threads may share one `Keys`: each value goes to one of them. What is removed meanwhile is skipped in a module's folder; in a folder of files it may or may not appear.
+  - In a folder each value is an object (`type`, `size`...), which `ls -l` reads with `db_keys_enter`, without searching the folder again.
+- **Creating lists and objects, and removing** (Andre, 2026-12-27; Decisions, "`db_set_empty` and `db_remove`"):
+
+```c
+Error db_set_empty(Database *db, const char *key, DbType type);  /* DB_LIST or DB_OBJECT */
+Error db_remove(Database *db, const char *key);                    /* with all that is inside it */
+```
+
+  - Setting a value inside a list or object that doesn't exist is an error. After a removal from a list, the later items move down. In a folder, removing a key removes the file.
+- **Comments** (Andre, 2026-12-27; Decisions, "Programs read and change comments"):
+
+```c
+Error db_get_comment(Database *db, const char *key, char *text, size_t size, size_t *needed);
+Error db_set_comment(Database *db, const char *key, const char *text);   /* NULL removes it */
+```
+
+  - Several lines are several `#` lines. Going through the values never shows a comment. A new value keeps the comment of its key; removing the key removes it.
+  - In a `.json` file `db_set_comment` is an error, and `db_get_comment` gives an empty text.
+- **Opening, closing, reading and setting** (Andre, 2026-12-27):
+
+```c
+Error db_open(const char *path, unsigned how, Database **db, int *bad_line, uint32_t limit_ms);
+Error db_close(Database *db);
+
+Error db_get_type(Database *db, const char *key, DbType *type);
+Error db_get_bool(Database *db, const char *key, bool *value);
+Error db_get_int(Database *db, const char *key, int64_t *value);
+Error db_get_decimal(Database *db, const char *key, double *value);
+Error db_get_text(Database *db, const char *key, char *text, size_t size, size_t *needed);
+
+Error db_set_null(Database *db, const char *key);
+Error db_set_bool(Database *db, const char *key, bool value);
+Error db_set_int(Database *db, const char *key, int64_t value);
+Error db_set_decimal(Database *db, const char *key, double value);
+Error db_set_text(Database *db, const char *key, const char *value);
+```
+
+  - `how` is as for streams; `OPEN_CREATE` makes a new, empty database. If the file isn't valid, the open fails and `bad_line` says where. An open that waits, such as that of `/net/names/example.com`, ends with `ERROR_TIME_LIMIT`; the get calls then don't wait (Decisions, "Opening takes a time limit").
+  - Reading a key that doesn't exist gives `ERROR_NOT_FOUND` and leaves the variable as it was, so it can hold the default. Setting a key creates it, and may change its type.
+  - `db_get_decimal` also reads a whole number; `db_get_int` refuses a decimal.
+  - A text is copied to the program's memory; one that doesn't fit is an error, and `needed` says its size.
+  - Closing saves what changed. It always closes; an error means that the save failed.
+- **Changing several keys at once** (Andre, 2026-12-27; Decisions, "A flush is a commit"): one at a time, then `res_flush`, which gives them all to the module that owns the database and says whether it took them, or refused. There is no `db_update`.
+- **Who sees a change** (Andre, 2026-12-27; Decisions, "Changes are seen by others after the flush"): before the flush, only who reads through the same open database; after it, everyone. If two flushes change the same key, the last wins; different keys are both kept. Two threads that share one open database share its changes, so each opens its own.
+- **Creating a folder, link, stream or block in memory** (Andre, 2026-12-27; Decisions, "Things in a folder are created as objects"): `db_set_empty(folder, "music", DB_OBJECT)`, then its keys, such as `music/type = "link"` and `music/to = "/sd2/music"`, then `res_flush`. The owner of the folder reads `type`, and creates it or refuses; a name that exists is `ERROR_FILE_EXISTS` there, while an ordinary database replaces the value. Files are created by opening them.
+- **Renaming and moving** (Andre, 2026-12-27; Decisions, "`db_move` renames and moves"):
+
+```c
+Error db_move(Database *from, const char *key, Database *to, const char *new_key, bool replace);
+```
+
+  - Renaming is moving to a new name in the same database. Without `replace`, a name that exists is an error; with it, the moved one takes its place. Either way in one step.
+  - It happens at the flush of `from`, for both sides, and an error comes from there (Decisions, "A move happens at the flush of the database it leaves"). `to` needs no flush, and may be closed before. Between two files, the one that receives is saved first.
+  - Between two cards it is the same call (DECISIONS "`db_move` works the same between storage devices"; Andre confirmed it on 2026-12-27, instead of a separate call in the module `copy`). The data is copied, then the original removed. The flush waits for the copy; meanwhile a job in the program's folder shows it, and removing the job cancels the move (Decisions, "A flush waits for a long move, and a job shows it"). `db_copy` is for the design of `copy`.
+- **Streams and blocks** (Andre, 2026-12-27; what each does: "Streams", "Blocks" and, in Decisions, "The small choices of streams and blocks"):
+
+```c
+Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limit_ms);
+Error stream_close(Stream *stream);
+Error stream_read(Stream *stream, void *to, size_t size, size_t *got, uint32_t limit_ms);
+Error stream_write(Stream *stream, const void *from, size_t size, size_t *written, uint32_t limit_ms);
+Error stream_move(Stream *stream, int64_t distance, MoveFrom from, uint64_t *position);
+
+Error block_open(const char *path, unsigned how, Block **block);
+Error block_close(Block *block);
+Error block_read(Block *block, uint64_t position, void *to, size_t size, size_t *got);
+Error block_write(Block *block, uint64_t position, const void *from, size_t size, size_t *written);
+Error block_size(Block *block, uint64_t *size);
+Error block_resize(Block *block, uint64_t size);
+Error block_map(Block *block, void **memory);
+```
+
+  `how` is made of `OPEN_READ`, `OPEN_WRITE`, `OPEN_CREATE`, `OPEN_NEW`, `OPEN_EMPTY` and `OPEN_END`. `block_write` takes `AT_END` as a position.
+- **Waiting** for several streams (Andre, 2026-12-27; without changes in databases since 2026-12-28):
+
+```c
+typedef struct {
+    Handle *handle;        /* HANDLE(x): a Stream */
+    WaitFor wanted;        /* WAIT_READ or WAIT_WRITE */
+    bool ready;            /* filled in */
+} Wait;
+
+Error res_wait(Wait *waits, int count, uint32_t limit_ms);
+```
+
+- **Hearing of changes in a database** (Andre, 2026-12-28; Decisions, "Programs subscribe to changes"):
+
+```c
+Error db_subscribe(Database *db, const char *key, Stream **changes);   /* this key and all inside it; "" = everything */
+```
+
+  - The stream holds one message at most, "something changed", also if there were several changes. The program subscribes first and reads the values after, so it misses nothing. It closes the stream to end the subscription.
+- **Saving now**, for any resource (Andre, 2026-12-27; Decisions, "Only `res_flush` gives the bad line of a save"):
+
+```c
+Error res_flush(Handle *handle, int *bad_line);    /* bad_line can be NULL */
+```
+
+  - Text that isn't valid, saved over an open database, gives `ERROR_BAD_TEXT` and its line. Closing refuses it too, without the line.
+- **Locking** (Andre, 2026-12-27), by a thread, for any resource:
+
+```c
+Error res_lock(Handle *handle, uint32_t limit_ms, bool *last_holder_died);
+Error res_unlock(Handle *handle);
+```
 
 ## Decisions
 
+Those about what programs see are in DECISIONS, marked (7.5).
+
+- **2026-12-27, The small choices (7.5).** (Claude's picks, Andre agreed.) Everything above without a reference. `block_open_as` goes away: the name of a file decides its format. 
+- **2026-12-27, A save follows a renamed file (7.5).** (Andre.) `game.toml` renamed to `old.toml` while a program has it as a database is saved as `old.toml`; renamed to `game.json`, the next save writes JSON. Why: open files already behave so, and every rename passes through `view`, as a change of a key in a folder. The cost: `view` updates its open databases on every rename, of the folders above too. Rejected: saving to the old name, which would bring the file back; refusing the rename.
+- **2026-12-27, Only streams have a position (7.5b).** (Andre.) A file open as a stream has the position that is shared with the programs it is handed to; one open as a block has none, and each call says where. Why: `cat` uses the same loop for a file, a pipe or a connection, and threads that read parts of a block have nothing to share. The cost: a program that wants both opens the file twice, and POSIX's `lseek` needs a call that moves the position of a stream, an error on a pipe. Rejected: blocks with a position too, as in POSIX (two ways to read a block).
+- **2026-12-27, Three ways to write a file as a stream (7.5b).** (Andre.) The program says when opening whether to empty the file, to write at the end, or, with neither, to write from the start and keep the rest. Why: they are the three of POSIX, and the shell's `>` and `>>` work with any path. The cost: a program that forgets `OPEN_EMPTY` can leave the end of the old file after the new text. Rejected: `OPEN_WRITE` alone empties, with a flag to keep (forgetting it loses the whole file).
+- **2026-12-27, The end of a stream is a result of its own (7.5b).** (Andre.) `stream_read` returns `ERROR_STREAM_END` at the end of a file, or of a pipe whose last writer closed it. Why: it can't be mistaken for an empty message, which UDP allows, and a loop has one condition. The cost: something normal comes as an `Error`, and the POSIX library turns it into 0. Rejected: `OK` with 0 bytes, as in POSIX.
+- **2026-12-27, A write to a stream is one piece (7.5b).** (Andre.) Of any size, also bigger than the queue. Why: the program needs no loop to send the rest, and what two threads write never mixes. The cost: a short write can wait long behind a big one with a slow reader. Rejected: as in POSIX, only short writes kept whole, and a long one that takes a part and returns `OK`.
+- **2026-12-27, Opening can create a file (7.5b).** (Andre.) `stream_open` and `block_open`, with `OPEN_CREATE` or `OPEN_NEW`. Why: saving a file is one line instead of four, and nobody can remove it between the two steps; a file needs nothing but its name, while a stream or a link needs more. The cost: two ways to create a file, since adding it to the folder still works. Changes "A resource is created in its parent, then opened" for files only. Rejected: a helper in the C library that does both steps (the gap stays).
+- **2026-12-27, A mapping lasts until the block is closed (7.5b).** (Andre.) Why: one thing to remember, and one part of a program can't take the memory from another without closing the block itself. The kernel doesn't see the uses of the pointer, so a program must be done with it in all its threads before closing. In the POSIX library `mmap` opens a block of its own and `munmap` closes it. The cost: to free the memory of a mapped file, a program closes it and opens it again. Rejected: `block_unmap`, with the maps counted.
+- **2026-12-27, The small choices of streams and blocks (7.5b).** (Claude's picks, Andre agreed.)
+  - `stream_move` moves the position of a file, from `FROM_START`, `FROM_HERE` or `FROM_END`, and says where it is; on anything else it is an error.
+  - `stream_read` waits for the first byte or message, not for `size` bytes.
+  - A message too long for the reader: `ERROR_STREAM_MESSAGE_TOO_LONG`, `got` has its length, and it stays in the stream.
+  - Time limits are in milliseconds, 0 or `FOREVER`; the error is `ERROR_TIME_LIMIT`. The block calls have none.
+  - `block_read` past the end is `OK` with fewer bytes, or 0. `block_write` past the end makes the block bigger, with zeros in the gap; an error if it is mapped.
+  - Closing always closes, even if the save fails, and says so. To try again, a program calls `res_flush` before closing.
+  - `got`, `written` and `position` can be `NULL`.
+  - The entry that creates a stream: `type = "stream"`, `readers` (`"one"` or `"everyone"`), `pipe`, `message` (the largest, 0 for plain bytes), `queue`, `keep` (new readers of an "everyone" stream start with the messages still kept). Only `type` is required. For a block in memory: `type = "block"` and `size`.
+- **2026-12-27, Going through a database gives the values (7.5a).** (Andre.) `db_keys_next` gives each value with its name, and `db_keys_enter` goes into a list or object just given. Why: a loop over an array needs no position made as text and no search from the top for each item. Jumping to one item still uses a path, `scores/17`, and a list is kept as a table, so any item is found as fast as the first. Still one kernel call per item: many numbers belong in a block. Replaces the list of wanted keys in `db_keys_next`. Rejected, unless measured to be needed: calls that take the position as a number (twice as many calls).
+- **2026-12-27, `db_set_empty` and `db_remove` (7.5a).** (Andre.) Why: without the first no program can write `[]` or `{}`, and lists and objects are always created on purpose, so `a/0` is never guessed to be one or the other; without the second a key can't be taken out, since TOML has no `null`. The cost: a call for each new level of a nested value.
+- **2026-12-27, Programs read and change comments (7.5a).** (Andre.) With two calls, by the key the comment explains. Why: a comment is a property of its key, and a program that doesn't care never meets one. The cost: a TOML file renamed to `.json` loses its comments at the next save. Rejected: no calls, with comments only for who edits the text.
+- **2026-12-27, Things in a folder are created as objects (7.5a).** (Andre.) With the ordinary calls, then a flush. Why: a folder is a database, and nobody sees a link without its target before the flush. The cost: long to write, and a misspelled key is noticed only when the program runs; the C library can have helpers such as `create_link`, unknown to the kernel. Rejected: `db_add`, a call only for this.
+- **2026-12-27, A flush is a commit (7.5a).** (Andre.) In a database of a module, changes are made one value at a time, and the module gets them all, and accepts or refuses, at `res_flush` (or at the close). Why: keys that only make sense together, such as the width and height of the screen, need no call of their own, and it works like a file, where the flush is what saves. The cost: nothing happens until the flush, and an error comes from it, not from the call that set the value. Replaces `db_update`, agreed earlier the same day. Rejected: each change going to the module at once (Claude's pick).
+- **2026-12-27, `db_move` renames and moves (7.5a).** (Andre.) One call, with `replace`. Why: one behaviour to write and test, and it is POSIX's `rename`; checking and moving are one step, so a file another thread has just created is never overwritten by accident. The cost: a plain rename names the folder twice. Rejected: `db_rename` beside it.
+- **2026-12-27, The program keeps the last change it saw (7.5a).** (Andre. Replaced on 2026-12-28: "Programs subscribe to changes".) In `Wait`, as a number the kernel updates. Why: a change between reading and waiting isn't missed, and one thread's wait doesn't hide it from another. The cost: a counter in the kernel, and a wake now and then for a change elsewhere in the database. Rejected: the open database remembers it (two threads that share it take changes from each other).
+- **2026-12-27, Only `res_flush` gives the bad line of a save (7.5a).** (Andre.) Why: a program that wants to fix the text and try again saves before closing anyway, since closing always closes; the close calls stay simple. The cost: every other `res_flush` passes a `NULL`. Rejected: `bad_line` in `stream_close` and `block_close` too.
+- **2026-12-27, Changes are seen by others after the flush (7.5a).** (Andre.) In every database: files, modules, folders, `/share`. Why: one rule; nobody sees or saves another's half-made change, and those of a program that crashes simply disappear. The cost: a list of changes for each open database until its flush, and programs that share data through a database must flush. Rejected: files showing each change at once, as decided on 2026-12-22, and modules only at the flush (two rules).
+- **2026-12-27, One `change` callback for each table (7.5a).** (Andre. Since 2026-12-28 it is `update`, one for each resource: "A database has `list`, `get` and `update`".) It gets all the changes of a flush. Why: one flush, one call, one answer. The cost: the module looks for its keys in a list. Rejected: a `set` callback in each row, which could accept one key and refuse the next.
+- **2026-12-27, A move happens at the flush of the database it leaves (7.5a).** (Andre.) Why: one rule for every change, and one flush does both sides, so the value is never left out of both; after a power cut between two files it may be in both. The cost: the program must remember which of the two to flush. Rejected: `db_move` acting at once (the only change that couldn't wait, and unclear for a key with changes not flushed).
+- **2026-12-27, The small choices of the database calls (7.5a).** (Claude's picks, Andre agreed.)
+  - `DbValue`, `DbType` and `DB_INT`..., since `Value` is taken by `kernel/value.h`.
+  - `ERROR_WRONG_TYPE` for a get of another type, `ERROR_KEYS_END` after the last value of a listing, `ERROR_BAD_TEXT` for invalid TOML or JSON.
+  - An empty key is `~2` in a path, beside `~0` for `~` and `~1` for `/`. A text with a zero character makes the file refused, with its line.
+  - No call for the length of a list: a program counts the items.
+  - A listing shows the database as whoever opened it sees it, with their changes not flushed yet.
+  - Removing a folder that isn't empty is refused at the flush, with `ERROR_FILE_NOT_EMPTY`; in a file, an object goes with all that is inside it.
+  - Each `DbChange` says whether the key is set, removed or moved.
+  - A lock belongs to the thread that took it, so two threads with the same open resource also keep each other out.
+  - To read a value and then change it, or to use positions of a shared list, the lock covers the flush too.
+- **2026-12-27, Opening takes a time limit (7.5a, 7.5b).** (Andre.) `db_open` and `stream_open` have `limit_ms`. Why: every call that can wait takes one (DECISIONS): opening `/net/names/example.com` asks the network, and opening `/net/tcp/example.com:80` connects. The lookup is done by the open, so the calls that read values have no limit. The cost: one more parameter in every open. `block_open` has none, since files and memory don't wait. Rejected: a limit chosen by the module (Claude's pick).
+- **2026-12-27, A flush waits for a long move, and a job shows it (7.5a).** (Andre.) `res_flush` returns when the file is on the other card. Meanwhile `/proc/12/jobs/1` has its progress, for another thread or any other program; removing that entry cancels, the flush returns an error, and the original stays. Why: a simple program needs nothing special, and no call gets a parameter. The cost: a program that must stay responsive flushes in a thread of its own. Replaces, for moves, the option of "Copies and moves can run as jobs" that returns at once with a number. Rejected: that option as a flag of `res_flush` (it would return before the changes are done).
 - **2026-12-27, The interface of `resolver`, and what it needs of `view` (7.4).** (Andre approved each call.)
   - `resolver_add(path, row)`, `resolver_remove(path)` for the modules; `resolver_find(path, &found)` for `process`, `pc-link` and kshell. A mistake in `resolver_add` is a kernel crash, so it returns nothing.
   - What is registered stays in memory for ever. Why: a card can be pulled out just after its path was found, and nobody then uses freed memory. The cost: what comes and goes, such as programs, is inside a folder with `find`, not registered one by one.
@@ -163,7 +361,7 @@ What it does: `doc/internals/resolver.md`.
 
 - **2026-12-28, Modules never wait (7.4, 7.5).** (Andre.) The resolver does the sleeping, for every stream. Why: time limits, `res_wait` on several resources and a program stopped while it waits are written once. The cost: a module that forgets `resolver_ready` leaves programs asleep until their time limit. Rejected: a `read` that waits inside the module, with a time limit (no good way to wait for two modules at once).
 
-- **2026-12-28, The resolver makes threads take turns (7.4, 7.5).** (Andre.) The second thread that writes to a resource waits until the first one's piece is all in; the same for two reads and two flushes. Why: "A write to a stream is one piece" (`view.md`) needs it, and it is written once, so a new module can't forget it. The cost: a slow write holds up the others on that resource, each until its time limit. Rejected: each module doing it.
+- **2026-12-28, The resolver makes threads take turns (7.4, 7.5).** (Andre.) The second thread that writes to a resource waits until the first one's piece is all in; the same for two reads and two flushes. Why: "A write to a stream is one piece" needs it, and it is written once, so a new module can't forget it. The cost: a slow write holds up the others on that resource, each until its time limit. Rejected: each module doing it.
 
 - **2026-12-28, A module keeps its own events (7.4, 7.5).** (Andre.) Why: only the module knows what to do when there are too many: drop the oldest, refuse, join two mouse movements into one; and the memory of the resolver can't grow because of a module. It also leaves one kind of stream. The cost: a few more lines in each module with events. Replaces, in DECISIONS "Whoever owns the data answers for it", the events kept in `view`. Rejected: `resolver_send`, with a queue of fixed size in the resolver (Claude's pick).
 
@@ -175,7 +373,7 @@ What it does: `doc/internals/resolver.md`.
 
 - **2026-12-28, `list` gives the details too (7.4, 7.5).** (Andre.) Why: on a FAT card the name, size and date of a file are together, so one pass gives everything; asking for each file would search the folder again each time, and `ls -l` or a file manager would be very slow in a big folder. The cost: a parameter that settings don't use, and about 1 MB while a folder of 10,000 files is listed (estimated). Replaces, in DECISIONS "A module registers a table of its keys, with callbacks", the listing of files one name at a time. Rejected: only names.
 
-- **2026-12-28, Programs subscribe to changes (7.4, 7.5a).** (Andre asked for a subscription; the stream is Claude's proposal, which he agreed to.) `db_subscribe` gives a stream, which holds one message at most: "something changed". Why: a program waits only for streams, so `res_wait` needs no kind of wait for changes, no key and no number of the last change seen; a change before the program looks isn't lost, since the message stays there; and several quick changes wake it once. The cost: a call that a module can forget. Replaces `WAIT_CHANGE` and "The program keeps the last change it saw" (`view.md`). Rejected: programs polling (Claude's pick just before); a function of the program that the kernel calls, as Unix's signals (it would run while the program is in the middle of something else).
+- **2026-12-28, Programs subscribe to changes (7.4, 7.5a).** (Andre asked for a subscription; the stream is Claude's proposal, which he agreed to.) `db_subscribe` gives a stream, which holds one message at most: "something changed". Why: a program waits only for streams, so `res_wait` needs no kind of wait for changes, no key and no number of the last change seen; a change before the program looks isn't lost, since the message stays there; and several quick changes wake it once. The cost: a call that a module can forget. Replaces `WAIT_CHANGE` and "The program keeps the last change it saw". Rejected: programs polling (Claude's pick just before); a function of the program that the kernel calls, as Unix's signals (it would run while the program is in the middle of something else).
 
 - **2026-12-28, `resolver_mount` puts the files of a device beside `/dev` (7.4).** (Andre: `/sd` is the mountpoint of `/dev/sd`; the call is Claude's proposal, which he agreed to.) The path is the device's, without `/dev`. Why: the files of a card always have its number, and a new kind of storage needs no change in the resolver. The cost: a function only for what has files. Rejected: a module asking for a number (Claude's proposal; a module doesn't know its own path).
 
@@ -183,7 +381,7 @@ What it does: `doc/internals/resolver.md`.
 
 - **2026-12-28, `resolver_remove` waits until nobody uses the device (7.4).** (Andre.) Why: a module can free its memory right after, with no state of "half gone". It is short because modules never wait. The cost: a module that calls it holding a lock that its callbacks take freezes. Rejected: returning at once and telling the module later.
 
-- **2026-12-28, The small choices of the new design (7.4, 7.5).** (Claude's picks, Andre agreed.) In "The new design": from "For whoever writes a module" to "Around it".
+- **2026-12-28, The small choices of the new design (7.4, 7.5).** (Claude's picks, Andre agreed.) In "How a module gives what it has": from "For whoever writes a module" to "Around it".
 
 - **2026-12-28, `DbChange` (7.4, 7.5a).** (Andre.) One struct for the three kinds of change. Why: the list keeps the order in which the program made them, and no module deals with a folder that isn't its own. The cost: three fields only for moves. Rejected: a list for each kind.
 

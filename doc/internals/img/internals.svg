@@ -35,19 +35,16 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <polyline points="1308,184 1308,264" class="arrow"/>
 <polyline points="1228,79 1262,79" class="arrow"/>
 <text x="288.0" y="232" class="label" text-anchor="start">kernel calls</text>
-<rect x="100" y="266" width="1250" height="80" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
-<text x="725" y="303" class="name" fill="#fff">resolver</text>
-<text x="725" y="325" class="sub" fill="#fff">finds the module that answers for each path</text>
-<polyline points="725,346 725,368" class="arrow"/>
-<rect x="100" y="370" width="1250" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="725" y="407" class="name" fill="#1f2937">view</text>
-<text x="725" y="429" class="sub" fill="#5b6472">view/update resource as stream, block or database</text>
+<rect x="100" y="266" width="1250" height="184" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
+<text x="725" y="336" class="name" fill="#fff">resolver</text>
+<text x="725" y="364" class="sub" fill="#fff">finds the module that has what is at a path, and calls it</text>
+<text x="725" y="388" class="sub" fill="#fff">read and change anything as a stream, a block or a database</text>
 <polyline points="725,450 725,492" class="arrow"/>
 <rect x="1390" y="266" width="226" height="184" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
 <text x="1503" y="345" class="name" fill="#fff">pc-link</text>
 <text x="1503" y="367" class="sub" fill="#fff">makes calls for the PC,</text>
 <text x="1503" y="387" class="sub" fill="#fff">and runs tests</text>
-<polyline points="1390,306 1352,306" class="arrow"/>
+<polyline points="1390,358 1352,358" class="arrow"/>
 <polyline points="1770,358 1618,358" class="arrow"/>
 <text x="1722" y="326" class="label" text-anchor="middle">tests,</text>
 <text x="1722" y="346" class="label" text-anchor="middle">from a PC</text>
@@ -104,7 +101,7 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <text x="1393.5" y="669" text-anchor="middle" class="path small on">/sd</text>
 <rect x="1477" y="616" width="139" height="140" rx="10" stroke="#1f6fc4" stroke-width="2" fill="#fff" stroke-dasharray="6 4"/>
 <text x="1546.5" y="646" class="name" fill="#1f2937">storage</text>
-<text x="1546.5" y="669" text-anchor="middle" class="path small">/dev/storage</text>
+<text x="1546.5" y="669" text-anchor="middle" class="path small">/dev/sd</text>
 <rect x="30" y="842" width="1632" height="124" rx="18" fill="#fdf0e7"/>
 <text transform="translate(63 904) rotate(-90)" class="band" fill="#c2571a">DRIVERS</text>
 <rect x="100" y="866" width="139" height="76.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>

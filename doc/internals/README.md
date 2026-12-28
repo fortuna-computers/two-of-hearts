@@ -2,25 +2,26 @@
 
 How Two of Hearts works inside, for whoever changes it.
 
-![Diagram: programs find what is at a path with the resolver, and use it through the view, which calls one
-of the other kernel modules. The module pc-link is beside the resolver and the view, and calls the resolver too; only a PC, from outside, uses it. The ones in the lower row use the drivers, which use the hardware](img/internals.png)
+![Diagram: programs reach everything through the resolver, which calls one of the other kernel modules. The
+module pc-link is beside the resolver and uses it too; only a PC, from outside, uses pc-link. The modules in
+the lower row use the drivers, which use the hardware](img/internals.png)
 
-Programs reach everything by a path. The resolver only finds what is there and which module
-answers for it: `/sd/song.mp3` is of `fs`, and `/dev/audio` of `audio`. Then `view` opens
-it: through it a program reads and changes what is there, as a stream, a block or a
-database, whichever it asks for. The modules in the lower row are the ones that use a driver.
+Programs reach everything by a path, through the resolver. It finds which module has what is there:
+`/sd/song.mp3` is of `fs`, and `/dev/audio` of `audio`. Then it calls the module, so that the program reads
+and changes what is there as a stream, a block or a database, whichever it asks for. The modules in the
+lower row are the ones that use a driver.
 
 An arrow goes from who asks to who answers; events, such as a key press or a card put in, go
 the other way. The modules also use each other, as `windows` uses `input`, which isn't drawn.
 `introspection` has no path: it is only for debugging the system.
 
-`pc-link` is at the top too, beside `resolver` and `view`: it makes, for a program on the PC, the calls
+`pc-link` is at the top too, beside the resolver: it makes, for a program on the PC, the calls
 that a program here can make, mostly to run tests. For paths it asks the resolver; it
 reaches `introspection` directly, and the cable without a driver. Its arrow comes from outside
 because programs can't use it: only the PC does, over the cable or, in the emulator, a socket.
 
 The diagram shows the whole design. What has a dashed border isn't built yet, and may
-still change. The filled drivers are those of the [emulator](emulator.md); the
+still change. Of the resolver, only finding what is at a path is built. The filled drivers are those of the [emulator](emulator.md); the
 [Nano](nano.md) has only those of the I2C bus, the clock and the NVRAM. Of the userland, only small test programs exist, in the emulator.
 
 The POSIX layer is only for software ported from other systems. The system's own programs call
@@ -28,6 +29,21 @@ the kernel directly, and use POSIX only inside a ported library.
 
 [Kshell](../user/kshell.md) isn't in the diagram: it is beside the kernel, for when something is
 wrong, and needs no program to work.
+
+## From a program to a module
+
+What happens in `cat /dev/audio/settings`, call by call. It is the design: opening by path isn't built yet.
+
+![Diagram of the calls. cat calls stream_open, which goes through process to the resolver. The resolver finds
+that /dev/audio is of the module audio and calls its open with "settings". Since that is a database and cat
+wants a stream, the resolver calls list and then get for volume and mute, and writes them as TOML text. cat
+then calls stream_read, which gives the text, and again, which gives ERROR_STREAM_END, and
+stream_close](img/cat-settings.png)
+
+- `audio` knows only its values. It never sees the path before `settings`, nor the TOML text.
+- The text is made once, when it is opened, so a change of the volume halfway doesn't mix two versions.
+- The names after `settings.` are the functions that `audio` put in that resource.
+- For brevity, `audio` has only two settings here.
 
 There are two kinds of page: [How it works](#how-it-works) describes in words, and
 [Headers](#headers) is the reference, function by function.
