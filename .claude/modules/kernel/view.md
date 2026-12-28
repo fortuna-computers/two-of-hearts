@@ -59,17 +59,29 @@ The choices without a reference are in "The small choices", below.
 
 To move to the plan when it is written, and from there to `doc/`.
 
-- **Going through the keys** of any database, folders included (Andre, 2026-12-27). Each listing is a thing of its own, so that two threads, or two loops, with the same open database don't take names from each other:
-  - `Error db_keys_start(Database *db, Keys **keys);`
-  - `Error db_keys_next(Keys *keys, char *name, size_t size, Item *wanted);` gives the next key, or the name `""` after the last. A name that doesn't fit is an error, and the place doesn't move.
-  - `void db_keys_end(Keys *keys);` also frees the names that a module gave. The kernel does it when a program ends without.
-  - `wanted`: the keys wanted from inside each value, such as `type` and `size`, ended by a row of zeros; or `NULL`, only the name. The call fills in the values and marks the missing ones. The space for a text is the program's (`.text`, `.text_size`): the kernel never gives back a pointer to its own memory. Why they come with the name: `ls -l` of a folder with many files would otherwise search the folder once for each file.
-  - The listing holds the database by itself: it goes on after `db_close(db)`. Two threads may share one `Keys`: each name goes to one of them. What is removed meanwhile is skipped in a module's folder; in a folder of files it may or may not appear.
-  - Rejected: `db_next(db, ...)` with the place kept in the open database; a struct `Entry` with the size and marks of a file ("The database calls don't know what a key means"); the names `list_next`, `list_close` ("list" is a type of value).
-- **Adding a key**: the idea is Andre's, the signature is Claude's proposal, not approved yet: `Error db_add(Database *db, const char *key, const Item *items);`
-  - Adds a key whose value has these items; an error if the key exists. `key` can be a path in a plain database (`players/3`). `items` is the same `Item` as in `db_keys_next`, each with its type (`{ "to", ITEM_TEXT, .text = "/sd2/music" }`), so that the number 0 isn't taken for an empty item.
-  - All or nothing: the owner gets the whole value at once. Checking that the key is free and adding it are one step. The kernel copies `items` before using them.
-  - A simple value is still `db_set_int(db, "score", 50)`, which creates a missing key.
+- **Going through the values** of any database, folders included (Andre, 2026-12-27; Decisions, "Going through a database gives the values"). Each listing is a thing of its own, so two loops, or two threads, don't take values from each other:
+
+```c
+typedef struct {
+    ItemType type;
+    bool boolean;
+    int64_t integer;
+    double decimal;
+    char *text;            /* the program's memory, for texts */
+    size_t text_size;
+} Value;
+
+Error db_keys_start(Database *db, const char *inside, Keys **keys);     /* "" for the whole database */
+Error db_keys_next(Keys *keys, char *name, size_t size, Value *value);  /* name can be NULL */
+Error db_keys_enter(Keys *keys, Keys **inside);                         /* into the list or object just given */
+void  db_keys_end(Keys *keys);
+```
+
+  - The items of a list come in order; their names are their positions, from `0`. After the last one, `db_keys_next` gives an error of its own (its name: for the plan).
+  - A name or text that doesn't fit is an error, and the place doesn't move. The kernel never gives back a pointer to its own memory.
+  - The listing holds the database by itself: it goes on after `db_close(db)`, and the kernel ends it when the program ends. Two threads may share one `Keys`: each value goes to one of them. What is removed meanwhile is skipped in a module's folder; in a folder of files it may or may not appear.
+  - In a folder each value is an object (`type`, `size`...), which `ls -l` reads with `db_keys_enter`, without searching the folder again.
+- **The other calls of databases: Claude's proposals, not agreed yet** (2026-12-27): `db_open(path, how, &db, &bad_line)`, `db_close`, `db_get_type`, `db_get_` and `db_set_` for each type, `db_set_empty(db, key, ITEM_LIST or ITEM_OBJECT)`, `db_remove(db, key)`. With them every JSON document can be built, except a text with a zero character (the file would be refused, with its line) and whole numbers over 64 bits; an empty key would be written `~2` in a path. `db_add`, `db_update`, `db_move` and `db_copy` are set aside until Andre wants them; how things are created in a folder waits for that.
 - **Streams and blocks** (Andre, 2026-12-27; what each does: "Streams", "Blocks" and "The small choices of streams and blocks"):
 
 ```c
@@ -116,6 +128,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - Closing always closes, even if the save fails, and says so. To try again, a program calls `res_flush` before closing.
   - `got`, `written` and `position` can be `NULL`.
   - The entry that creates a stream: `type = "stream"`, `readers` (`"one"` or `"everyone"`), `pipe`, `message` (the largest, 0 for plain bytes), `queue`, `keep` (new readers of an "everyone" stream start with the messages still kept). Only `type` is required. For a block in memory: `type = "block"` and `size`.
+- **2026-12-27, Going through a database gives the values (7.5a).** (Andre.) `db_keys_next` gives each value with its name, and `db_keys_enter` goes into a list or object just given. Why: a loop over an array needs no position made as text and no search from the top for each item. Jumping to one item still uses a path, `scores/17`, and a list is kept as a table, so any item is found as fast as the first. Still one kernel call per item: many numbers belong in a block. Replaces the list of wanted keys in `db_keys_next`. Rejected, unless measured to be needed: calls that take the position as a number (twice as many calls).
 
 ## Open design questions
 
