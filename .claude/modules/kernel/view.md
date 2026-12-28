@@ -16,7 +16,7 @@ The choices without a reference are in "The small choices", below.
 - **Types**: one call per type to read and one to change, such as `db_get_int(db, "score", &score)`; another type there is an error, and a call tells the type of a value (DECISIONS "One call per type of value"). The list of calls is still to be made.
 - **Waiting for a change**: on the whole database or on one key with all that is inside it; the program hears only that something changed, and reads again (DECISIONS "Waiting for a change in a database").
 - **TOML or JSON**: a file whose name ends in `.json` is JSON, any other is TOML, on the card and for every program that opens it as text (DECISIONS "The name of a file says if it is TOML or JSON"). A database that isn't a file, such as `/proc/12/info`, is TOML too (DECISIONS "A database that isn't a file is TOML when opened as text"). All of TOML is accepted; its dates are read as text (DECISIONS "All of TOML, with dates read as text"). `null` exists only in JSON files; storing one anywhere else is an error (DECISIONS "`null` exists only in JSON files").
-- **Comments**: a property of the key they explain, written as ordinary `#` lines in TOML and not visible in JSON (requirement 1, above). How a program reads and changes one: to define.
+- **Comments**: a property of the key they explain, written as ordinary `#` lines in TOML and not visible in JSON (requirement 1, above). `db_get_comment` and `db_set_comment` read and change it ("The calls of programs, agreed so far").
 - **A program that crashes**: its changes that weren't flushed don't go to the card (DECISIONS "A crash doesn't save a database").
 - **Saving**: the new text goes to a file beside the old one, then takes its place. After a power cut there is the old version or the new one, never half; opening the database puts right a cut between the two steps. A database that nobody changed isn't written.
 - **A file renamed or moved while open as a database**: the save goes to its new name, in the format of that name; the same when a folder above it is renamed (Decisions, "A save follows a renamed file"). If the file was removed, a save doesn't bring it back (DECISIONS "Removing something that is open").
@@ -89,6 +89,15 @@ Error db_remove(Database *db, const char *key);                    /* with all t
 ```
 
   - Setting a value inside a list or object that doesn't exist is an error. After a removal from a list, the later items move down. In a folder, removing a key removes the file.
+- **Comments** (Andre, 2026-12-27; Decisions, "Programs read and change comments"):
+
+```c
+Error db_get_comment(Database *db, const char *key, char *text, size_t size, size_t *needed);
+Error db_set_comment(Database *db, const char *key, const char *text);   /* NULL removes it */
+```
+
+  - Several lines are several `#` lines. Going through the values never shows a comment. A new value keeps the comment of its key; removing the key removes it.
+  - In a `.json` file `db_set_comment` is an error, and `db_get_comment` gives an empty text.
 - **The other calls of databases: Claude's proposals, not agreed yet** (2026-12-27): `db_open(path, how, &db, &bad_line)`, `db_close`, `db_get_type`, `db_get_` and `db_set_` for each type. With them and the two above, every JSON document can be built, except a text with a zero character (the file would be refused, with its line) and whole numbers over 64 bits; an empty key would be written `~2` in a path. `db_add`, `db_update`, `db_move` and `db_copy` are set aside until Andre wants them; how things are created in a folder waits for that.
 - **Streams and blocks** (Andre, 2026-12-27; what each does: "Streams", "Blocks" and "The small choices of streams and blocks"):
 
@@ -138,6 +147,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - The entry that creates a stream: `type = "stream"`, `readers` (`"one"` or `"everyone"`), `pipe`, `message` (the largest, 0 for plain bytes), `queue`, `keep` (new readers of an "everyone" stream start with the messages still kept). Only `type` is required. For a block in memory: `type = "block"` and `size`.
 - **2026-12-27, Going through a database gives the values (7.5a).** (Andre.) `db_keys_next` gives each value with its name, and `db_keys_enter` goes into a list or object just given. Why: a loop over an array needs no position made as text and no search from the top for each item. Jumping to one item still uses a path, `scores/17`, and a list is kept as a table, so any item is found as fast as the first. Still one kernel call per item: many numbers belong in a block. Replaces the list of wanted keys in `db_keys_next`. Rejected, unless measured to be needed: calls that take the position as a number (twice as many calls).
 - **2026-12-27, `db_set_empty` and `db_remove` (7.5a).** (Andre.) Why: without the first no program can write `[]` or `{}`, and lists and objects are always created on purpose, so `a/0` is never guessed to be one or the other; without the second a key can't be taken out, since TOML has no `null`. The cost: a call for each new level of a nested value.
+- **2026-12-27, Programs read and change comments (7.5a).** (Andre.) With two calls, by the key the comment explains. Why: a comment is a property of its key, and a program that doesn't care never meets one. The cost: a TOML file renamed to `.json` loses its comments at the next save. Rejected: no calls, with comments only for who edits the text.
 
 ## Open design questions
 
