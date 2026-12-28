@@ -81,6 +81,8 @@ void resolver_remove(Place *place);        /* the device, and what is mounted fr
 - **A second device of a type gets the next number**: `/dev/thermometer`, then `/dev/thermometer2`. The resolver chooses it, and the module doesn't know its own path (Andre).
 - **Modules start by themselves**, with `MODULE(thermometer_init)` in their own file (DECISIONS "A module announces itself with `MODULE`"). An `init` only registers.
 
+- **A device that goes away while in use** (Decisions, "`resolver_remove` waits until nobody uses the device"): `resolver_remove` takes its paths out of the tree, makes new calls give `ERROR_GONE`, wakes those waiting with the same error, waits for the callbacks still running, and calls the `close` of each open resource. After it returns, no function of the module is called for that device, and its memory can be freed. Programs keep what they opened, which gives `ERROR_GONE` until they close it. Never called with a lock held that a callback takes.
+
 To settle, in this order:
 
 1. (Settled, above.) Left: the name of that struct. `Resource` is already, in `res_wait` and `res_lock` (`view.md`), what a program has open.
@@ -88,7 +90,7 @@ To settle, in this order:
 3. Files: the code that fs, `ramdisk` and `rom` would otherwise write three times, such as reading the changes of `update`; what fs uses inside, between its common code and the FAT code or the emulator's PC folder; the clock and time zone, now in `volume.h`. (What a file gives: settled, above.)
 4. How fs gets the `Place` of the card, which another module registered; which number is given after one is removed. The list of known types.
 5. (Settled, above: what isn't a device registers in the same way.)
-6. A device that goes away while it is open, or during a callback.
+6. (Settled, above.)
 7. Threads: what is left. Claude's proposal, not agreed yet: any number of `list` and `get` at the same time; the resolver holds none of its internal locks during a callback; `resolver_ready` only counts and wakes, so a module may call it with its own lock held; if that count changed since before a `read`, the resolver reads again instead of sleeping.
 8. What is kept by `process` and `ipc`, and what by the resolver. With `Queue`, `ipc` could keep the pipes and streams of programs itself.
 9. The borders inside the module: paths, streams, blocks, databases, TOML and JSON.
@@ -155,6 +157,8 @@ What it does: `doc/internals/resolver.md`.
 - **2026-12-28, `resolver_mount` puts the files of a device beside `/dev` (7.4).** (Andre: `/sd` is the mountpoint of `/dev/sd`; the call is Claude's proposal, which he agreed to.) The path is the device's, without `/dev`. Why: the files of a card always have its number, and a new kind of storage needs no change in the resolver. The cost: a function only for what has files. Rejected: a module asking for a number (Claude's proposal; a module doesn't know its own path).
 
 - **2026-12-28, Only `open` is registered (7.4).** (Andre.) Why: each resource brings its own functions, so saying which resource is at a path is all that is left for the module. The cost: a second function that isn't about a resource would change `resolver_add` for all. Rejected: a struct of callbacks with a single member.
+
+- **2026-12-28, `resolver_remove` waits until nobody uses the device (7.4).** (Andre.) Why: a module can free its memory right after, with no state of "half gone". It is short because modules never wait. The cost: a module that calls it holding a lock that its callbacks take freezes. Rejected: returning at once and telling the module later.
 
 ## Open design questions
 
