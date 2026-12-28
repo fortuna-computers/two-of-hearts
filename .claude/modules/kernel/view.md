@@ -162,10 +162,23 @@ Error block_map(Block *block, void **memory);
 ```
 
   `how` is made of `OPEN_READ`, `OPEN_WRITE`, `OPEN_CREATE`, `OPEN_NEW`, `OPEN_EMPTY` and `OPEN_END`. `block_write` takes `AT_END` as a position.
-- **Threads: Claude's proposals, not agreed yet** (2026-12-27), for 7.5a:
-  - Waiting for a change: the program keeps the number of the last change it saw, so that one between reading and waiting isn't missed, and one thread's wait doesn't clear it for another.
-  - A lock belongs to a thread, not to the open resource.
-- **Left for 7.5a**: waiting for a change; how the line of an invalid text comes back when it is saved over an open database; the callbacks of the modules that receive these changes. Each checked for threads (DECISIONS "The calls for resources are safe with threads").
+- **Waiting** for several resources, of any type (Andre, 2026-12-27; Decisions, "The program keeps the last change it saw"):
+
+```c
+typedef struct {
+    Resource *resource;    /* RES(x): a Database, Stream or Block */
+    WaitFor wanted;        /* WAIT_READ, WAIT_WRITE or WAIT_CHANGE */
+    const char *key;       /* WAIT_CHANGE: this key and all inside it; NULL = everything */
+    uint64_t seen;         /* WAIT_CHANGE: the last change seen; the kernel updates it */
+    bool ready;            /* filled in */
+} Wait;
+
+Error res_wait(Wait *waits, int count, uint32_t limit_ms);
+```
+
+  - `seen` starts at 0, so the first wait for a change returns at once. It may also return for a change elsewhere in the same database.
+- **Claude's proposal, not agreed yet** (2026-12-27): a lock belongs to a thread, not to the open resource.
+- **Left for 7.5a**: how the line of an invalid text comes back when it is saved over an open database; the callbacks of the modules that receive these changes. Each checked for threads (DECISIONS "The calls for resources are safe with threads").
 
 ## Decisions
 
@@ -194,6 +207,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
 - **2026-12-27, `db_update` stays (7.5a).** (Andre.) Why: some keys only make sense together, such as the width and height of the screen, and POSIX's `tcsetattr` changes several settings in one call; two threads can't leave a mix. The cost: a module whose settings depend on each other must receive several changes together. Rejected: leaving it out until something needs it.
 - **2026-12-27, Things in a folder are created with `db_update` (7.5a).** (Andre.) Why: a folder is a database, the call already exists, and all or nothing means nobody sees a link without its target. The cost: long to write, and a misspelled key is noticed only when the program runs; the C library can have helpers such as `create_link`, unknown to the kernel. Rejected: `db_add`, a second way to do nearly the same.
 - **2026-12-27, `db_move` renames and moves (7.5a).** (Andre.) One call, with `replace`. Why: one behaviour to write and test, and it is POSIX's `rename`; checking and moving are one step, so a file another thread has just created is never overwritten by accident. The cost: a plain rename names the folder twice. Rejected: `db_rename` beside it.
+- **2026-12-27, The program keeps the last change it saw (7.5a).** (Andre.) In `Wait`, as a number the kernel updates. Why: a change between reading and waiting isn't missed, and one thread's wait doesn't hide it from another. The cost: a counter in the kernel, and a wake now and then for a change elsewhere in the database. Rejected: the open database remembers it (two threads that share it take changes from each other).
 
 ## Open design questions
 
