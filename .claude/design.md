@@ -549,8 +549,8 @@ The commands (DECISIONS "Kshell's list of commands and small choices", "Kshell u
 | `edit PATH` | opens the text editor, for files and databases | no |
 | `set PATH KEY VALUE` | changes one key of a database | no |
 | `unset PATH KEY` | deletes one key of a database | no |
-| `format sd` | erases a card and prepares it as FAT32 or exFAT | no |
-| `repair sd` | checks a card and frees lost space | no |
+| `format sd` | asks, ends the OS, then erases a card and prepares it as FAT32 or exFAT | open |
+| `repair sd` | asks, ends the OS, then checks a card and frees lost space | open |
 | `date` | shows or sets the date and time | no |
 | `restart` | restarts the computer | yes |
 | `help` | lists the commands, or explains one | yes |
@@ -676,7 +676,7 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Desi
 - **FAT**: FatFs (DECISIONS "The FAT code is FatFs, our own copy").
 - **Formats**: FAT and exFAT (DECISIONS "Cards in FAT and in exFAT"), in the card's first partition that has one of them (DECISIONS "Only the first partition of a card that we can read").
 - **Mounting**: by itself, when a card is put in and at startup (DECISIONS "Cards are mounted and unmounted by themselves"). By hand only in kshell. Programs can't mount or unmount; they see what is mounted in `/` (DECISIONS "No `/mounts`: `format` and `repair` are commands of kshell").
-- **Formatting and repairing**: the commands `format` and `repair` of kshell (DECISIONS "No `/mounts`: `format` and `repair` are commands of kshell").
+- **Formatting and repairing**: the commands `format` and `repair` of kshell (DECISIONS "No `/mounts`: `format` and `repair` are commands of kshell"). After a confirmation they end the OS (DECISIONS "`format` and `repair` end the operating system").
 - **What it can do** (DECISIONS "What fs can do"), and `ramdisk`, the FAT code and the PC folder too:
   - Files: open, close, read or write at a position, write at the end, change the size, save to the card now.
   - Names: create a file, folder or link; remove; rename or move within the card; list a folder; see the details (type, size, date, executable, read-only, where a link points); change the date and the executable and read-only marks.
