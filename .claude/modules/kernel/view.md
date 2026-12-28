@@ -40,7 +40,7 @@ The choices without a reference are in "The small choices", below.
 
 - **Files**: a `Volume`; common code here turns it into resources (DECISIONS "All modules register the same kind of struct").
 - **Events**: the module puts them in a stream kept here.
-- **Databases of the modules**, such as `/proc/12/info`: kept in `view`; the module fills them in, and can give a function to refresh them before a read and one to refuse or carry out a change (DECISIONS "A module's databases are in `view`, with two functions from the module").
+- **Databases of the modules**, such as `/proc/12/info`: the module has the values and answers for them; `view` asks it on each read and change (DECISIONS "Whoever owns the data answers for it"). With which functions: being planned.
 - **Changes**: the module tells `view` when its values change, and `view` wakes those waiting.
 - **Links**: any module can answer "this is a link to that path", and the resolver follows it.
 
