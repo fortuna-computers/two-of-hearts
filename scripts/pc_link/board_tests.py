@@ -30,7 +30,7 @@ class Test:
     def __init__(self, line):
         self.name, _, *mark = line.split(None, 2)
         mark, _, keys = "".join(mark).partition("keys=")
-        self.mark = mark.strip()
+        self.mark = mark.removeprefix("not-threads").strip()  # that one is for the PC
         self.keys = [pair.partition(" => ")[::2] for pair in keys.split(" | ")] if keys else []
         self.expects = []
         self.silent = SILENT_S

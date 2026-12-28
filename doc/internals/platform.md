@@ -243,7 +243,7 @@ the kernel itself are in the same 32 MB.
 
 ## code_load
 
-How the Nano does this and the next calls is in [Nano](nano.md#programs), with what it can't do yet.
+How the Nano does this and the next calls is in [Nano](nano.md#programs).
 
 ### Synopsis
 

@@ -515,7 +515,7 @@ gdb -ex run build/pc/emulator
 
 ```sh
 make test          # all of them
-make test-threads  # under ThreadSanitizer, without the crashes
+make test-threads  # under ThreadSanitizer, without the crashes and the stuck programs
 make test-memory   # with memory checks in the programs, without the kernel's crashes
 make test-all      # these three and the board's
 ```

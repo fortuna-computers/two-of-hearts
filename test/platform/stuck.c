@@ -76,13 +76,13 @@ static void test_pause(void)
     code_unload(code);
 }
 
-static Code *looping;
 static Thread *main_thread;
 static atomic_int pairs_done;
 
 static void stop_many(void *arg)
 {
     unsigned time = *(unsigned *)arg;
+    Code *looping = load("call-loop"); /* a copy runs in one thread at a time */
 
     for (int i = 0; i < PROGRAMS_EACH; i++) {
         atomic_int calls = 0;
@@ -96,6 +96,7 @@ static void stop_many(void *arg)
         code_stop(r.thread);
         CHECK(finish(&r).reason == CODE_STOPPED);
     }
+    code_unload(looping);
     atomic_fetch_add(&pairs_done, 1);
     thread_wake(main_thread);
 }
@@ -105,7 +106,6 @@ static void test_many(void)
     static unsigned seeds[PAIRS] = { 1, 2, 3, 4 };
     uint64_t start_us = time_now_us();
 
-    looping = load("call-loop");
     main_thread = thread_self();
     for (int i = 0; i < PAIRS; i++)
         CHECK(thread_create("stopper", stop_many, &seeds[i], 65536, PRIORITY_NORMAL) != NULL);
@@ -117,7 +117,6 @@ static void test_many(void)
     char text[64];
     snprintf(text, sizeof text, "%d programs in %d ms\n", PAIRS * PROGRAMS_EACH, (int)(took / 1000));
     test_print(text);
-    code_unload(looping);
 }
 
 /* ---- The same, through the list of programs ---- */

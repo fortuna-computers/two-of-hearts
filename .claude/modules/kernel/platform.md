@@ -31,7 +31,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/nano/console.c` | The cable: writing, the interrupt that keeps 4 KB of what arrives (3.5b) and sends the packets of `link_write` (3.3), `link_read` |
 | `platform/nano/button.c` | BOOT opens kshell |
 | `platform/shared/elf-check.c` | Whether a file is a program of ours, for both platforms |
-| `platform/nano/load.c`, `code.c`, `gate.S`, `gate.h` | Programs: loading, running, the changes of stack (5.1c1), and how one that crashed leaves (5.1c2). Stops of other threads and pauses refuse until 5.1c3 |
+| `platform/nano/load.c`, `code.c`, `gate.S`, `gate.h` | Programs: loading, running, the changes of stack (5.1c1), how one that crashed leaves (5.1c2), stops and pauses (5.1c3) |
 | `platform/nano/protection.c` | The kernel's code and constants in the PSRAM can't be written |
 | `platform/nano/fault.c` | Faults and stack overflows go to `code.c` if a program made them; the others, and IDF's aborts, become kernel crashes |
 | `platform/nano/main.c`, `drivers.c` | The start; the list of drivers, empty |
@@ -57,9 +57,10 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `test/pc/window.sh`, `window.c` | The window on SDL's dummy display, with events put in its queue |
 | `test/pc/crashes.sh`, `misuse.c`, `crash.c` | What must end in a kernel crash, also with the window |
 | `test/programs/*.c` | The programs of the tests, one behavior each. `start.c` and `program.h` go into all: the start, the gate, the mark |
-| `test/platform/code.c`, `test/running.h` | Programs that behave and that crash, on both platforms |
+| `test/platform/code.c`, `pause.c`, `stuck.c`, `test/running.h` | Programs that behave, that crash, that are stopped and paused, on both platforms. `stuck.c` has what ThreadSanitizer can't run (`not-threads` in `tests.txt`) |
+| `test/nano/kshell-program.c` | Kshell on the board with a stuck program: paused while it is open, and then it goes on |
 | `test/nano/program.c`, `program-file.c` | Damaged files, the cache, the stacks and overflows, on the board; how a test gets a program from `/rom` |
-| `test/pc/code.c`, `pause.c`, `stuck.c` | Programs on the PC: stops, pauses, what a crash needs of Linux. `stuck.c` has what ThreadSanitizer can't run |
+| `test/pc/code.c` | Programs on the PC: Linux's files, and what a crash needs of Linux |
 | `test/pc/checks.c`, `test/programs/checked.c`, `checked.h` | The memory checks, only in `make test-memory` |
 | `test/pc/end.c`, `program-file.c` | How a test ends on the PC, and how it reads a program's file |
 

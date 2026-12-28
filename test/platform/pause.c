@@ -194,6 +194,56 @@ static void test_wake_kept(void)
     code_unload(code);
 }
 
+typedef struct {
+    atomic_bool go, leaving; /* the first call */
+    atomic_int calls;
+    atomic_bool woken; /* the second one found the wake */
+} Wake;
+
+static long wait_for_go(void *context, long number, const long args[6])
+{
+    Wake *w = context;
+
+    (void)number;
+    (void)args;
+    int call = atomic_fetch_add(&w->calls, 1) + 1;
+    if (call == 1) {
+        while (!atomic_load(&w->go))
+            thread_sleep(1);
+        atomic_store(&w->leaving, true);
+    } else if (call == 2) {
+        atomic_store(&w->woken, thread_sleep(0));
+    }
+    return 0;
+}
+
+/* A wake of the paused thread doesn't end the pause, and its next thread_sleep gets it. */
+static void test_wake_while_paused(void)
+{
+    Code *code = load("call-loop");
+    Wake w = { 0 };
+    Running r;
+
+    start_running(&r, code, wait_for_go, &w);
+    while (atomic_load(&w.calls) == 0)
+        thread_sleep(1);
+    code_pause(r.thread);
+    atomic_store(&w.go, true);
+    while (!atomic_load(&w.leaving))
+        thread_sleep(1);
+    thread_sleep(20);
+    thread_wake(r.thread);
+    thread_sleep(50);
+    CHECK(atomic_load(&w.calls) == 1);
+    code_resume(r.thread);
+    while (atomic_load(&w.calls) < 3)
+        thread_sleep(1);
+    CHECK(atomic_load(&w.woken));
+    code_stop(r.thread);
+    CHECK(finish(&r).reason == CODE_STOPPED);
+    code_unload(code);
+}
+
 void kernel_main(void)
 {
     test_pause();
@@ -203,5 +253,6 @@ void kernel_main(void)
     test_stop_paused();
     test_pause_before_start();
     test_wake_kept();
+    test_wake_while_paused();
     test_end();
 }

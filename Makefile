@@ -63,14 +63,12 @@ KERNEL   := $(call object,$(filter-out $(NOT_BUILT),\
 PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/card-folder.c test/pc/partition.c test/pc/fat.c \
               test/pc/fat-write.c test/pc/fs-saving.c test/pc/fs.c test/pc/rtc.c test/pc/nvram.c \
               test/pc/sound.c test/pc/network.c test/pc/network-names.c \
-              test/pc/wifi.c test/pc/bt.c test/pc/code.c test/pc/pause.c test/pc/console.c \
+              test/pc/wifi.c test/pc/bt.c test/pc/code.c test/pc/console.c \
               test/pc/link.c test/pc/pc-link.c test/pc/introspection.c test/pc/hid.c \
               test/pc/kshell.c test/pc/kshell-screen.c test/pc/kshell-parts.c \
               test/pc/kshell-system.c test/pc/kshell-cable.c test/pc/kshell-script.c)
 # Not under ThreadSanitizer: they have one thread, and there would take the time of the others.
 FILES    := $(BUILD)/test/pc/files $(BUILD)/test/pc/fs-cuts $(BUILD)/test/pc/pc-link-noise
-# Not under ThreadSanitizer, which delays signals: a stuck program would never end.
-STUCK    := $(BUILD)/test/pc/stuck
 # Kernel crashes too: not under ThreadSanitizer, and the same with MEMORY_CHECKS.
 CRASHED  := $(BUILD)/test/pc/kshell-crash
 # Only with MEMORY_CHECKS.
@@ -91,6 +89,7 @@ BUILD_TESTS  := $(patsubst %.c,$(BUILD)/test-build/%.o,$(wildcard test/platform/
                   test/kshell/*.c) test/build/fails.c)
 # For test/run.sh. Only for recipes, after the build, which has already failed if the list is wrong.
 BUILD_NAMES   = $$(test/make-table.py --names | sed 's/^/test:/')
+THREAD_NAMES  = $$(test/make-table.py --names-threads | sed 's/^/test:/')
 
 # Changes only when the version does, so that main.c, rom.c and kshell.c aren't compiled every time.
 VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
@@ -158,7 +157,7 @@ screenshot:
 	@scripts/screenshot.sh $(if $(DIR),'$(DIR)')
 
 # Each test is a program with its own kernel_main.
-$(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(CHECKED) $(SCRIPTED): %: %.o $(TEST_OBJECTS)
+$(PC_TESTS) $(FILES) $(CRASHED) $(CHECKED) $(SCRIPTED): %: %.o $(TEST_OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
 
 # What only the Nano's drivers use, tested here.
@@ -196,10 +195,10 @@ TEST_ENVIRONMENT := BUILD=$(BUILD) PROGRAMS=$(BUILD)/test/programs SANITIZE=$(SA
                     PC_LINK_LIBRARY=$(BUILD)/libpc-link.so
 
 # Each suite has a target that only builds it, so that test-all can time the two apart.
-test-build: all $(TEST_FILES) $(TEST_BUILD) $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
+test-build: all $(TEST_FILES) $(TEST_BUILD) $(PC_TESTS) $(FILES) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
 
 test: test-build
-	@$(TEST_ENVIRONMENT) test/run.sh $(BUILD_NAMES) $(PC_TESTS) $(FILES) $(STUCK) $(CRASHED) $(SCRIPTS) test/pc/crashes.sh \
+	@$(TEST_ENVIRONMENT) test/run.sh $(BUILD_NAMES) $(PC_TESTS) $(FILES) $(CRASHED) $(SCRIPTS) test/pc/crashes.sh \
 	    test/pc/calls.sh
 
 # The same under ThreadSanitizer, which finds data that two threads use without a lock.
@@ -215,7 +214,7 @@ test-threads-build:
 thread-tests: all $(TEST_FILES) $(TEST_BUILD) $(PC_TESTS) $(SCRIPTED) $(PROGRAMS)
 
 run-thread-tests: thread-tests
-	@$(TEST_ENVIRONMENT) test/run.sh $(BUILD_NAMES) $(PC_TESTS) $(SCRIPTS)
+	@$(TEST_ENVIRONMENT) test/run.sh $(THREAD_NAMES) $(PC_TESTS) $(SCRIPTS)
 
 # The same with programs that check each access to memory: one that isn't to their own is a crash.
 # Without the kernel's crashes, where nothing changes.
@@ -227,10 +226,10 @@ test-memory:
 test-memory-build:
 	@$(MAKE) $(MEMORY) memory-tests
 
-memory-tests: all $(TEST_FILES) $(TEST_BUILD) $(PC_TESTS) $(FILES) $(STUCK) $(CHECKED) $(SCRIPTED) $(PROGRAMS)
+memory-tests: all $(TEST_FILES) $(TEST_BUILD) $(PC_TESTS) $(FILES) $(CHECKED) $(SCRIPTED) $(PROGRAMS)
 
 run-memory-tests: memory-tests
-	@$(TEST_ENVIRONMENT) test/run.sh $(BUILD_NAMES) $(PC_TESTS) $(FILES) $(STUCK) $(CHECKED) $(SCRIPTS) test/pc/calls.sh
+	@$(TEST_ENVIRONMENT) test/run.sh $(BUILD_NAMES) $(PC_TESTS) $(FILES) $(CHECKED) $(SCRIPTS) test/pc/calls.sh
 
 # All the suites, the board's too, with the times of building and of testing apart.
 test-all:

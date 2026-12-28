@@ -1,4 +1,4 @@
-/* Introspection of the emulator's own drivers and the kernel's modules, also from a program. */
+/* Introspection of the emulator's own drivers and the kernel's modules: all of it fits. */
 #include "introspection.h"
 
 #include "driver.h"
@@ -92,53 +92,6 @@ static void test_all_fits(void)
     CHECK(request.number > 5);
 }
 
-/* ---- Programs ---- */
-
-static ProgramEnd program_end;
-static atomic_bool ended;
-
-static void on_end(int number, const ProgramEnd *end, void *arg)
-{
-    (void)number;
-    (void)arg;
-    program_end = *end;
-    atomic_store(&ended, true);
-}
-
-static void run(const char *name)
-{
-    size_t size;
-    void *file = program_file(name, &size);
-    int number;
-
-    atomic_store(&ended, false);
-    CodeStatus status = program_start(name, file, size, on_end, NULL, &number);
-    mem_free(file);
-    CHECK(status == CODE_OK);
-    if (status != CODE_OK)
-        test_end();
-    WAIT_SOON(atomic_load(&ended));
-    CHECK(atomic_load(&ended));
-    if (!atomic_load(&ended))
-        test_end();
-}
-
-static void test_programs(void)
-{
-    char text[40];
-
-    run("introspect");
-    CHECK(program_end.reason == PROGRAM_FINISHED && program_end.result == 0);
-    if (program_end.result != 0) {
-        snprintf(text, sizeof text, "step %d failed\n", program_end.result);
-        test_print(text);
-    }
-    run("introspect-bad-request");
-    CHECK(program_end.reason == PROGRAM_CRASHED);
-    run("introspect-bad-answer");
-    CHECK(program_end.reason == PROGRAM_CRASHED);
-}
-
 /* As kernel/main.c. */
 void kernel_main(void)
 {
@@ -153,7 +106,5 @@ void kernel_main(void)
     pc_link_start();
 
     test_all_fits();
-    test_programs();
-    programs_stop();
     test_end();
 }

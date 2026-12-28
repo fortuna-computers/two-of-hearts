@@ -24,6 +24,7 @@ _Static_assert(offsetof(Thread, program.handler) == HANDLER, "gate.h");
 _Static_assert(offsetof(Thread, program.context) == CONTEXT, "gate.h");
 _Static_assert(offsetof(Thread, program.in_program) == IN_PROGRAM, "gate.h");
 _Static_assert(offsetof(Thread, program.stopping) == STOPPING, "gate.h");
+_Static_assert(offsetof(Thread, program.pausing) == PAUSING, "gate.h");
 _Static_assert(offsetof(Thread, program.crash_overflow) == CRASH_OVERFLOW, "gate.h");
 _Static_assert(offsetof(Thread, program.crash_instruction) == CRASH_INSTRUCTION, "gate.h");
 _Static_assert(offsetof(Thread, program.way_out) == WAY_OUT, "gate.h");
@@ -32,7 +33,10 @@ _Static_assert(((sizeof(RvCoprocSaveArea) + 15) & ~15u) == SAVE_AREA, "gate.h");
 /* gate.S */
 int program_call(int (*entry)(Gate *), Gate *gate);
 long program_gate(long number, long a, long b, long c, long d, long e, long f);
-void leave_program(void); /* never called: only a place to go on */
+void wait_paused(void); /* called from there */
+/* Never called: only places to go on. */
+void leave_program_stopped(void);
+void leave_program_crashed(void);
 
 /* FreeRTOS has it (port.c), but in no header: the save area of a coprocessor's registers. */
 RvCoprocSaveArea *pxPortGetCoprocArea(StaticTask_t *task, bool allocate, int coproc);
@@ -111,28 +115,37 @@ static ProgramState *IRAM_ATTR interrupted_program(const RvExcFrame *frame)
     return &t->program;
 }
 
-/* The running program goes on in leave_program, with interrupts still masked. */
+/* The running program goes on in leave_program_crashed, with interrupts still masked. */
 static void IRAM_ATTR take_out(ProgramState *p, RvExcFrame *frame)
 {
     atomic_store(&p->in_program, false);
-    frame->mepc = (uintptr_t)leave_program;
+    frame->mepc = (uintptr_t)leave_program_crashed;
     RV_CLEAR_CSR(mstatus, MSTATUS_MPIE);
     /* Now, since the other core gets the guard's interrupt too, until it is cleared. */
     assist_debug_hal_sp_mon_disable(0);
     clear_guard();
 }
 
-/* The same for one whose registers an interrupt has saved: it leaves when its turn comes. */
-static void IRAM_ATTR take_out_saved(Thread *t)
+/* The registers of a thread that isn't running: an interrupt has saved them. */
+static RvExcFrame *IRAM_ATTR saved_registers(const Thread *t)
 {
-    RvExcFrame *frame = (RvExcFrame *)t->tcb.pxDummy1; /* pxTopOfStack */
+    return (RvExcFrame *)t->tcb.pxDummy1; /* pxTopOfStack */
+}
 
-    t->program.crash_overflow = true;
-    t->program.crash_instruction = frame->mepc;
+/* A program that isn't running goes on in way_out when its turn comes. */
+static void IRAM_ATTR take_out_saved(Thread *t, void (*way_out)(void))
+{
     atomic_store(&t->program.in_program, false);
-    frame->mepc = (uintptr_t)leave_program;
+    saved_registers(t)->mepc = (uintptr_t)way_out;
     /* Until it leaves, the reserve is part of its stack, or the guard would stop it again. */
     t->tcb.pxDummy6 = (void *)t->program.own.low;
+}
+
+static void IRAM_ATTR take_out_overflowed(Thread *t)
+{
+    t->program.crash_overflow = true;
+    t->program.crash_instruction = saved_registers(t)->mepc;
+    take_out_saved(t, leave_program_crashed);
 }
 
 bool IRAM_ATTR code_fault(void *frame)
@@ -179,7 +192,7 @@ bool IRAM_ATTR code_overflow(void *frame)
     Thread *t = threads_find(saved_too_low);
     if (!t)
         return false;
-    take_out_saved(t);
+    take_out_overflowed(t);
     clear_guard();
     return true;
 }
@@ -191,7 +204,7 @@ bool code_stack_full(Thread *t)
     if (!atomic_load(&t->program.in_program) || at < t->program.own.low ||
         at >= t->program.program.high)
         return false;
-    take_out_saved(t);
+    take_out_overflowed(t);
     return true;
 }
 
@@ -272,6 +285,8 @@ void code_run(Code *code, GateHandler *handler, void *context, CodeEnd *end)
         end->reason = CODE_STOPPED;
         return;
     }
+    if (atomic_exchange(&code->running, true))
+        kernel_crash("code_run: another thread is running this copy of the program");
 
     p->code = code;
     p->handler = handler;
@@ -291,6 +306,7 @@ void code_run(Code *code, GateHandler *handler, void *context, CodeEnd *end)
         describe_crash(p, end);
     }
     p->code = NULL;
+    atomic_store(&code->running, false);
 
     /* The stop came as the program was returning. A crash is still told. */
     if (atomic_exchange(&p->stopping, false) && end->reason != CODE_CRASHED)
@@ -345,30 +361,79 @@ bool code_owns_memory(const void *pointer, size_t size, bool write)
     return false;
 }
 
-/* ---- Stopping and pausing: until 5.1c3, only a stop by the program's own thread ---- */
+/* ---- Stopping and pausing ----
+ *
+ * Asked for by other threads. They share the program's core, so while one of them runs, the program
+ * doesn't, and with interrupts masked that stays so. */
 
-static _Noreturn void refuse(const char *call)
+static portMUX_TYPE asking_lock = portMUX_INITIALIZER_UNLOCKED;
+
+static void begin_asking(const char *call)
 {
-    kernel_crash("%s: the Nano can't do it yet", call);
+    if (xPortGetCoreID() != 0)
+        kernel_crash("%s called on core 1", call);
+    portENTER_CRITICAL(&asking_lock);
 }
 
-/* In a call to the kernel, whose gate then doesn't go back to the program. */
+/* Any change of thread that the calls to FreeRTOS asked for happens here. */
+static void end_asking(void)
+{
+    portEXIT_CRITICAL(&asking_lock);
+}
+
+static void end_suspension(Thread *t)
+{
+    if (t->program.suspended) {
+        t->program.suspended = false;
+        vTaskResume(t->task);
+    }
+}
+
+/* In a call to the kernel, the gate then doesn't go back to the program. */
 void code_stop(Thread *t)
 {
-    if (t != thread_self())
-        refuse("code_stop on another thread");
+    begin_asking("code_stop");
     atomic_store(&t->program.stopping, true);
-    thread_wake(t);
+    if (atomic_load(&t->program.in_program))
+        take_out_saved(t, leave_program_stopped);
+    else
+        thread_wake(t);
+    end_suspension(t);
+    end_asking();
 }
 
+/* In a call to the kernel, the gate suspends the thread, in wait_paused. */
 void code_pause(Thread *t)
 {
-    (void)t;
-    refuse("code_pause");
+    ProgramState *p = &t->program;
+
+    begin_asking("code_pause");
+    atomic_store(&p->pausing, true);
+    if (atomic_load(&p->in_program) && !p->suspended) {
+        p->suspended = true;
+        vTaskSuspend(t->task);
+    }
+    end_asking();
 }
 
 void code_resume(Thread *t)
 {
-    (void)t;
-    refuse("code_resume");
+    begin_asking("code_resume");
+    atomic_store(&t->program.pausing, false);
+    end_suspension(t);
+    end_asking();
+}
+
+/* For gate.S, which then checks again: another pause may have come since. A wake of the thread
+ * doesn't end the wait, and stays for its next thread_sleep. */
+void wait_paused(void)
+{
+    ProgramState *p = &thread_self()->program;
+
+    begin_asking("wait_paused");
+    if (atomic_load(&p->pausing) && !atomic_load(&p->stopping)) {
+        p->suspended = true;
+        vTaskSuspend(NULL);
+    }
+    end_asking();
 }

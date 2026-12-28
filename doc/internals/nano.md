@@ -148,11 +148,8 @@ and the log has `the time is lost, until it is set`. It can't be set to a time b
 
 ## Programs
 
-`platform/nano/load.c` puts a program in memory, and `code.c` and `gate.S` run it. So far:
-
-- [`code_stop`](platform.md#code_stop) works only from the program's own thread, which is how a program
-  exits. On another thread it is a kernel crash, and so are `code_pause` and `code_resume`.
-- Nothing keeps a program from writing to the kernel's variables.
+`platform/nano/load.c` puts a program in memory, and `code.c` and `gate.S` run, stop and pause it. So
+far nothing keeps a program from writing to the kernel's variables.
 
 A program is an ELF file of 32 bits for RISC-V, linked as `make nano-tests` links those of
 `test/programs/` into `build/nano/programs/`. Nothing in it is believed before it is checked.
@@ -203,7 +200,7 @@ A fault of the processor, or a stack that ran out, ends only the program: `code_
 
 The processor saves the registers on the stack in use and calls IDF's handler, before which the linker
 puts ours (`fault.c`). If the program's own instructions were running, `code.c` changes the saved
-place, so that the thread goes on in `leave_program` (`gate.S`), which returns to `code_run`.
+place, so that the thread goes on in `leave_program_crashed` (`gate.S`), which returns to `code_run`.
 Otherwise it is a [kernel crash](#crashes), also when the fault is in a call that the program made.
 
 A stack overflow can be noticed in three ways:
@@ -221,6 +218,28 @@ What still damages the kernel, or stops the computer:
   are saved outside the stack, so it is a kernel crash. So is a wrong number in `sp`, which may even
   fail again without end.
 - An access that the cache refuses, and interrupts that the program itself masks.
+
+### Stopping and pausing
+
+A program shares core 0 with whoever stops or pauses it, so at that moment it isn't running: an
+interrupt has saved its registers on its stack. That is why a program stuck in a loop can be stopped
+too.
+
+| Where the program is | [`code_stop`](platform.md#code_stop) | [`code_pause`](platform.md#code_pause) |
+|---|---|---|
+| in its own instructions | changes the saved place, so that the thread goes on in `leave_program_stopped` (`gate.S`), which returns to `code_run` | FreeRTOS suspends the thread |
+| in a call to the kernel | wakes the thread; at the end of the call the gate leaves | at the end of the call the gate suspends its own thread |
+| not started yet | `program_call` (`gate.S`) returns at once | `program_call` suspends its own thread |
+
+- The gate and `program_call` look for a stop or a pause with interrupts masked, in the same step that
+  enters the program, so none is missed.
+- A thread that waits for ever in `thread_sleep` also looks suspended to FreeRTOS. `suspended`, in the
+  thread's struct, says which ones a pause suspended: only those are resumed.
+- `code_stop`, `code_pause` and `code_resume` called on core 1 are a kernel crash, since the program may be
+  running at that moment. So is a second thread that runs the same `Code`: it would use the same kernel's
+  stack.
+- A stopped program leaves when its thread gets its turn, which never comes while a thread of higher
+  priority uses all of the processor's time.
 
 ### What is protected
 
@@ -427,7 +446,7 @@ Python of ESP-IDF, which can flash.
 
 All the tests are in one program, the board's [test build](emulator.md#the-test-build): the same as
 the emulator's, but without the action `end`, and with the tests of `test/nano/` in place of those
-that need a card, or programs that are stopped from outside. The test programs are in its image of
+that need a card. The test programs are in its image of
 `/rom`, in the folder `programs`. It is flashed only if the board has another program (a change in the
 tests' image of `/rom` makes another too). The PC asks for each test over the
 [PC link](#the-pc-link), one after the other. The board is reset only at the start, before a test
@@ -456,6 +475,8 @@ drivers  test/kernel/drivers.c   fresh
 - `fresh`: the board is reset before it.
 - `restarted`: the board is restarted by software before it, which keeps what a reset erases.
 - `skip`: not for the board.
+- `not-threads`, alone or before another mark: not for [`make test-threads`](emulator.md#tests). The board
+  ignores it.
 - `expects=TEXT | TEXT...`: it must end in a kernel crash. The first text is in the `CRASH`
   line, the others in what follows it, with the names of the functions. The board must then
   stay silent for 1 second, or more: `silent for 15 s` as the last text.

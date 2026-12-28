@@ -2,6 +2,7 @@
 #   fresh  the board is reset before it: drivers start only once
 #   restarted  the board is restarted by software before it, which keeps what a reset erases
 #   skip   not for the board
+#   not-threads  not for make test-threads. Another mark may follow it
 #   expects=TEXT | TEXT...  it must end in a kernel crash. The first text is in the CRASH line, the
 #          others anywhere after it. The board must then stay silent, for 1 s or "silent for N s"
 #   keys=TEXT => ANSWER | TEXT => ANSWER...  after any other mark. The PC types each TEXT and Enter
@@ -33,8 +34,11 @@ interrupt           test/nano/interrupt.c
 console             test/nano/console.c
 accessible          test/nano/accessible.c
 program             test/nano/program.c
-programs            test/kernel/programs.c              skip
+pause               test/platform/pause.c
+stuck               test/platform/stuck.c               not-threads fresh
+programs            test/kernel/programs.c              fresh
 kshell              test/nano/kshell.c                  fresh keys=heap => largest free piece | set typed.number 7 => RESULT: ok
+kshell-program      test/nano/kshell-program.c          fresh keys=ps => stuck | do typed measure => it is paused | exit => RESULT: ok
 parts               test/kernel/parts.c                 fresh
 kshell-system       test/kshell/system.c
 kshell-parts        test/kshell/parts.c                 fresh
@@ -43,6 +47,7 @@ part-values         test/kernel/part-values.c           fresh
 part-values-crashed test/kernel/part-values-crashed.c   fresh
 part-actions        test/kernel/part-actions.c          fresh
 introspection       test/kernel/introspection.c         fresh
+introspection-programs test/kernel/introspection-programs.c fresh
 drivers             test/kernel/drivers.c               fresh
 borrow              test/kernel/borrow.c                fresh
 fs-cards            test/kernel/fs-cards.c              fresh

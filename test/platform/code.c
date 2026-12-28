@@ -1,4 +1,5 @@
-/* Loading and running programs, and how they crash. Stops from outside are in test/pc/code.c. */
+/* Loading and running programs, how they crash, and stops of those that call the kernel. The others
+ * are in stuck.c. */
 #include <limits.h>
 #include <stdlib.h>
 
@@ -264,6 +265,100 @@ static void test_same_thread(void)
         thread_sleep(FOREVER);
 }
 
+/* ---- Stops ---- */
+
+/* As a call that waits will do: it ends when woken. */
+static long wait_for_wake(void *context, long number, const long args[6])
+{
+    (void)context;
+    (void)number;
+    (void)args;
+    atomic_fetch_add(&calls, 1);
+    thread_sleep(FOREVER);
+    return 0;
+}
+
+static void test_stop_in_call(void)
+{
+    Code *code = load("call");
+    Running r;
+
+    for (int stops = 1; stops <= 2; stops++) {
+        atomic_store(&calls, 0);
+        start_running(&r, code, wait_for_wake, NULL);
+        wait_for_call();
+        for (int i = 0; i < stops; i++)
+            code_stop(r.thread);
+        CHECK(finish(&r).reason == CODE_STOPPED);
+    }
+    code_unload(code);
+}
+
+/* Ignores the wake, as a call that is writing to the card would. */
+static long take_200_ms(void *context, long number, const long args[6])
+{
+    uint64_t end = time_now_us() + 200000;
+
+    (void)number;
+    (void)args;
+    atomic_fetch_add(&calls, 1);
+    while (time_now_us() < end)
+        thread_sleep(10);
+    atomic_store((atomic_bool *)context, true);
+    return 0;
+}
+
+static void test_call_ends_first(void)
+{
+    Code *code = load("call-loop");
+    atomic_bool complete = false;
+    Running r;
+
+    atomic_store(&calls, 0);
+    start_running(&r, code, take_200_ms, &complete);
+    wait_for_call();
+    code_stop(r.thread);
+    CHECK(finish(&r).reason == CODE_STOPPED);
+    CHECK(atomic_load(&complete));
+    CHECK(atomic_load(&calls) == 1);
+    code_unload(code);
+}
+
+static long take_no_time(void *context, long number, const long args[6])
+{
+    (void)context;
+    (void)number;
+    (void)args;
+    return 0;
+}
+
+static void test_stop_before_start(void)
+{
+    Code *code = load("call-loop");
+    Running r;
+
+    /* The thread may or may not have reached code_run. */
+    for (int i = 0; i < 100; i++) {
+        start_running(&r, code, take_no_time, NULL);
+        code_stop(r.thread);
+        CHECK(finish(&r).reason == CODE_STOPPED);
+    }
+    code_unload(code);
+}
+
+static void test_stop_after_the_end(void)
+{
+    Code *code = load("answer");
+    Running r;
+
+    start_running(&r, code, NULL, NULL);
+    while (!atomic_load(&r.over))
+        thread_sleep(FOREVER);
+    code_stop(r.thread);
+    check_finished(finish(&r), 42);
+    code_unload(code);
+}
+
 void kernel_main(void)
 {
     test_not_programs();
@@ -275,5 +370,9 @@ void kernel_main(void)
     test_stop_oneself();
     test_crashes();
     test_same_thread();
+    test_stop_in_call();
+    test_call_ends_first();
+    test_stop_before_start();
+    test_stop_after_the_end();
     test_end();
 }

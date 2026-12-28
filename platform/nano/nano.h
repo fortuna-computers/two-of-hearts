@@ -39,6 +39,8 @@ typedef struct {
     void *context;
     atomic_bool in_program; /* its instructions are running, not the kernel's */
     atomic_bool stopping;
+    atomic_bool pausing;
+    bool suspended; /* by a pause. A thread that waits for ever looks the same to FreeRTOS */
     /* How it crashed, written before it leaves: its stack ran out, or the processor's numbers. */
     bool crash_overflow;
     uintptr_t crash_instruction;
@@ -68,6 +70,7 @@ struct Code {
     uint8_t *block;    /* from mem_alloc, with the segments inside */
     uint8_t *kernel_stack; /* the spare, then KERNEL_STACK_SIZE bytes */
     uintptr_t base;    /* add it to the file's addresses */
+    atomic_bool running; /* in some thread, which uses kernel_stack */
     size_t count;
     ElfSegment segments[];
 };

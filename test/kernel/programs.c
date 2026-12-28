@@ -1,4 +1,4 @@
-/* The list of programs and the kernel calls. A stuck program is in test/pc/stuck.c. */
+/* The list of programs and the kernel calls. A stuck program is in test/platform/stuck.c. */
 #include <stdlib.h>
 
 #include "log.h"
@@ -67,7 +67,9 @@ static void check_result(const char *name, int result)
 
 /* ---- The log ---- */
 
-static char log_text[64 * 1024 + 1];
+#define LOG_TEXT_SIZE (64 * 1024 + 1)
+
+static char *log_text; /* not a plain array: the Nano's internal memory has no room for it */
 
 /* How many lines of the log end in this text. */
 static int count_lines(const char *text)
@@ -75,20 +77,25 @@ static int count_lines(const char *text)
     size_t length = strlen(text);
     int count = 0;
 
-    log_text[log_read(log_text, sizeof log_text - 1)] = '\0';
+    log_text[log_read(log_text, LOG_TEXT_SIZE - 1)] = '\0';
     for (const char *p = log_text; (p = strstr(p, text)); p += length)
         if (p[length] == '\n')
             count++;
     return count;
 }
 
-/* The same, with the program's name and number in the middle of the line. */
-static int count_crashes(const char *name, int number, const char *reason)
+/* Whether the log tells this crash once. On the board only the start of the reason is known: it
+ * ends in a position in the program, which the PC tool explains. */
+static bool crash_logged(const char *name, int number, const char *reason, bool whole)
 {
     char text[200];
 
     snprintf(text, sizeof text, " program: ERROR: %s (%d) crashed: %s", name, number, reason);
-    return count_lines(text);
+    if (whole)
+        return count_lines(text) == 1;
+    log_text[log_read(log_text, LOG_TEXT_SIZE - 1)] = '\0';
+    const char *found = strstr(log_text, text);
+    return found && !strstr(found + 1, text);
 }
 
 static void wait_line(const char *text)
@@ -117,14 +124,14 @@ static void test_not_started(void)
 
 /* ---- Crashed ---- */
 
-static void check_crash(const char *name, const char *reason)
+static void check_crash(const char *name, const char *reason, bool whole)
 {
     Started s;
 
     start(&s, name);
     wait_end(&s);
     CHECK(s.end.reason == PROGRAM_CRASHED);
-    CHECK(count_crashes(name, s.number, reason) == 1);
+    CHECK(crash_logged(name, s.number, reason, whole));
     char text[64];
     snprintf(text, sizeof text, " %s: still here", name);
     CHECK(count_lines(text) == 0);
@@ -137,11 +144,15 @@ static void test_crashed(void)
     start_as(&other, "sleep-forever", "other");
     wait_line(" other: sleeping");
 
-    check_crash("bad-write", "write to 0x8, in crash, bad-write.c:8");
-    check_crash("log-bad-address", "bad address 0x8 in call 3 (log)");
-    check_crash("call-unknown", "unknown call 77");
-    check_crash("call-zero", "unknown call 0");
-    check_crash("call-negative", "unknown call -1");
+#ifdef ESP_PLATFORM
+    check_crash("bad-write", "write to 0x8, in position 0x", false);
+#else
+    check_crash("bad-write", "write to 0x8, in crash, bad-write.c:8", true);
+#endif
+    check_crash("log-bad-address", "bad address 0x8 in call 3 (log)", true);
+    check_crash("call-unknown", "unknown call 77", true);
+    check_crash("call-zero", "unknown call 0", true);
+    check_crash("call-negative", "unknown call -1", true);
 
     Started s;
     start(&s, "log-too-long");
@@ -310,7 +321,7 @@ static int last_count(const char *name)
     int last = -1;
 
     int length = snprintf(text, sizeof text, " %s: count ", name);
-    log_text[log_read(log_text, sizeof log_text - 1)] = '\0';
+    log_text[log_read(log_text, LOG_TEXT_SIZE - 1)] = '\0';
     for (const char *p = log_text; (p = strstr(p, text)); p += length) {
         int count = atoi(p + length);
 
@@ -419,6 +430,10 @@ static void test_stop_all(void)
 
 void kernel_main(void)
 {
+    log_text = mem_alloc(LOG_TEXT_SIZE);
+    CHECK(log_text != NULL);
+    if (!log_text)
+        test_end();
     programs_init();
     test_finished();
     test_not_started();

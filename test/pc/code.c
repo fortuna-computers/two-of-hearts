@@ -1,6 +1,4 @@
-/* Programs, what test/platform/code.c doesn't have: Linux's files, what a crash needs of Linux, and stops of
- * other threads. What
- * ThreadSanitizer can't run is in stuck.c. */
+/* Programs, what test/platform/code.c doesn't have: Linux's files, and what a crash needs of Linux. */
 #include <dirent.h>
 #include <stdlib.h>
 
@@ -146,117 +144,11 @@ static void test_no_addr2line(void)
     free(path);
 }
 
-/* ---- Stops ---- */
-
-static atomic_int calls;
-
-static void wait_for_call(void)
-{
-    while (atomic_load(&calls) == 0)
-        thread_sleep(1);
-}
-
-/* As a call that waits will do: it ends when woken. */
-static long wait_for_wake(void *context, long number, const long args[6])
-{
-    (void)context;
-    (void)number;
-    (void)args;
-    atomic_fetch_add(&calls, 1);
-    thread_sleep(FOREVER);
-    return 0;
-}
-
-static void test_stop_in_call(void)
-{
-    Code *code = load("call");
-    Running r;
-
-    for (int stops = 1; stops <= 2; stops++) {
-        atomic_store(&calls, 0);
-        start_running(&r, code, wait_for_wake, NULL);
-        wait_for_call();
-        for (int i = 0; i < stops; i++)
-            code_stop(r.thread);
-        CHECK(finish(&r).reason == CODE_STOPPED);
-    }
-    code_unload(code);
-}
-
-/* Ignores the wake, as a call that is writing to the card would. */
-static long take_200_ms(void *context, long number, const long args[6])
-{
-    uint64_t end = time_now_us() + 200000;
-
-    (void)number;
-    (void)args;
-    atomic_fetch_add(&calls, 1);
-    while (time_now_us() < end)
-        thread_sleep(10);
-    atomic_store((atomic_bool *)context, true);
-    return 0;
-}
-
-static void test_call_ends_first(void)
-{
-    Code *code = load("call-loop");
-    atomic_bool complete = false;
-    Running r;
-
-    atomic_store(&calls, 0);
-    start_running(&r, code, take_200_ms, &complete);
-    wait_for_call();
-    code_stop(r.thread);
-    CHECK(finish(&r).reason == CODE_STOPPED);
-    CHECK(atomic_load(&complete));
-    CHECK(atomic_load(&calls) == 1);
-    code_unload(code);
-}
-
-static long take_no_time(void *context, long number, const long args[6])
-{
-    (void)context;
-    (void)number;
-    (void)args;
-    return 0;
-}
-
-static void test_stop_before_start(void)
-{
-    Code *code = load("call-loop");
-    Running r;
-
-    /* The thread may or may not have reached code_run. */
-    for (int i = 0; i < 100; i++) {
-        start_running(&r, code, take_no_time, NULL);
-        code_stop(r.thread);
-        CHECK(finish(&r).reason == CODE_STOPPED);
-    }
-    code_unload(code);
-}
-
-static void test_stop_after_the_end(void)
-{
-    Code *code = load("answer");
-    Running r;
-
-    start_running(&r, code, NULL, NULL);
-    while (!atomic_load(&r.over))
-        thread_sleep(FOREVER);
-    code_stop(r.thread);
-    check_finished(finish(&r), 42);
-    code_unload(code);
-}
-
 void kernel_main(void)
 {
     test_linux_files();
     test_nothing_left_behind();
     test_stack_counts();
     test_no_addr2line();
-    test_stop_in_call();
-    test_call_ends_first();
-    test_stop_before_start();
-    test_stop_after_the_end();
     test_end();
 }

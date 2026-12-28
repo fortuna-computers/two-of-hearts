@@ -72,7 +72,8 @@ CodeStatus code_load(const char *name, const void *file, size_t size, Code **cod
 /* Only when no thread is running it. */
 void code_unload(Code *code);
 
-/* Runs the program in this thread, which thread_create made. Returns when it is over. */
+/* Runs the program in this thread, which thread_create made. Returns when it is over. One thread
+ * at a time: for the same program twice, load it twice. */
 void code_run(Code *code, GateHandler *handler, void *context, CodeEnd *end);
 
 /* Ends the code_run that t is in, or its next one, with CODE_STOPPED. A call to the kernel is

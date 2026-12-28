@@ -11,7 +11,8 @@ Kernel calls for debugging: the values and actions of all parts, for one program
 | `kernel/calls.c` | `call_introspect`: checks the addresses that a program gives |
 | `test/programs/start.c` | `introspect` for programs, until the SDK exists |
 | `test/kernel/introspection.c` | all the operations and refusals, on fake parts; also on the board |
-| `test/pc/introspection.c` | the emulator's real parts fit in the structs; the programs `test/programs/introspect*.c` |
+| `test/pc/introspection.c` | the emulator's real parts fit in the structs |
+| `test/kernel/introspection-programs.c` | the programs `test/programs/introspect*.c`, with a driver that isn't real; also on the board |
 
 ## Decisions
 

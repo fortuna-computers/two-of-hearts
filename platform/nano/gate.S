@@ -56,7 +56,8 @@
     .section .text
 
 /* int program_call(int (*entry)(Gate *), Gate *gate): calls entry(gate) in the part of this
- * thread's stack below here, whose end it writes in the thread. */
+ * thread's stack below here, whose end it writes in the thread. If a stop has come, it doesn't, and
+ * what it returns means nothing. A pause that has come is waited for first. */
     .global program_call
     .type program_call, @function
 program_call:
@@ -64,7 +65,14 @@ program_call:
     sw ra, 12(sp)
     sw s0, 8(sp)
     addi s0, sp, 16 /* so that a crash report finds the callers */
+    sw a0, 4(sp)
+    sw a1, 0(sp)
+enter:
     begin_change
+    lbu t1, STOPPING(t0)
+    bnez t1, not_entered
+    lbu t1, PAUSING(t0)
+    bnez t1, wait_to_enter
     andi t1, sp, -128
     sw t1, (PROGRAM_STACK + 4)(t0)
     sw sp, OWN_SP(t0)
@@ -84,11 +92,19 @@ program_call:
     kernel_registers
     change_limits PROGRAM_STACK, OWN_STACK
     lw sp, OWN_SP(t0)
+not_entered:
     end_change
     lw ra, 12(sp)
     lw s0, 8(sp)
     addi sp, sp, 16
     ret
+
+wait_to_enter:
+    end_change
+    call wait_paused
+    lw a0, 4(sp)
+    lw a1, 0(sp)
+    j enter
     .size program_call, . - program_call
 
 /* The Gate that programs get. Calls handler(context, number, args) on the kernel's stack. */
@@ -119,10 +135,15 @@ program_gate:
     end_change
 
     jalr t6
+    sw a0, 24(sp)
 
+go_back:
     begin_change
     lbu t1, STOPPING(t0)
     bnez t1, leave_stopped
+    lbu t1, PAUSING(t0)
+    bnez t1, wait_to_go_back
+    lw a0, 24(sp)
     lw ra, 44(sp)
     lw s0, 40(sp)
     change_limits KERNEL_STACK, PROGRAM_STACK
@@ -131,6 +152,11 @@ program_gate:
     sb t1, IN_PROGRAM(t0)
     end_change
     ret
+
+wait_to_go_back:
+    end_change
+    call wait_paused
+    j go_back
 
 /* Back to code_run, which ends the change: sp is the thread's own again only after longjmp. */
 leave_stopped:
@@ -146,21 +172,30 @@ overflowed:
     sb t1, CRASH_OVERFLOW(t0)
     addi t1, ra, -2 /* inside the instruction that called */
     sw t1, CRASH_INSTRUCTION(t0)
-    j leave_crashed
+    li a1, WAY_CRASHED
+    j leave_change_begun
     .size program_gate, . - program_gate
 
 /* Where a program goes on, in place of its next instruction, when code.c has taken it out: with
- * any sp, and with interrupts masked or not. */
-    .global leave_program
-    .type leave_program, @function
-leave_program:
+ * any sp, and with interrupts masked or not. One for each way. */
+    .global leave_program_stopped
+    .type leave_program_stopped, @function
+leave_program_stopped:
+    li a1, WAY_STOPPED
+    j leave
+    .size leave_program_stopped, . - leave_program_stopped
+
+    .global leave_program_crashed
+    .type leave_program_crashed, @function
+leave_program_crashed:
+    li a1, WAY_CRASHED
+leave:
     begin_change
-leave_crashed:
+leave_change_begun:
     lw sp, (KERNEL_STACK + 4)(t0) /* empty, since the program was running */
     addi sp, sp, -SAVE_AREA
     kernel_registers
     change_limits PROGRAM_STACK, OWN_STACK
     addi a0, t0, WAY_OUT
-    li a1, WAY_CRASHED
     call longjmp
-    .size leave_program, . - leave_program
+    .size leave_program_crashed, . - leave_program_crashed
