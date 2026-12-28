@@ -795,7 +795,7 @@ A flush applies all the changes, or none (`modules/kernel/view.md` "A flush is a
   - An open file has a position, kept by the kernel and shared by every program it was handed to (DECISIONS). A file opened again starts at the beginning. Only an open stream has it (`modules/kernel/view.md` "Only streams have a position"). `stream_move` moves it.
   - `db_open` on a file that isn't valid TOML or JSON, whichever its name says, fails and says at which line.
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
-  - On the FAT card a database is its TOML or JSON file, written whole on close or on `res_flush` (DECISIONS). A flush also writes the changes other programs made to the same database; those of a program that crashes aren't saved by the crash (DECISIONS "A crash doesn't save a database"). How it is saved: `modules/kernel/view.md`.
+  - On the FAT card a database is its TOML or JSON file, written whole on close or on `res_flush` (DECISIONS). A flush writes only the changes made through that open database, and others see them from then on (`modules/kernel/view.md` "Changes are seen by others after the flush"). How it is saved: `modules/kernel/view.md`.
   - A comment is a property of its key, not visible in JSON (`modules/kernel/view.md` "Databases").
 
 ## Modules
