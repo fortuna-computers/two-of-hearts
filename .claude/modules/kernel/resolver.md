@@ -33,11 +33,21 @@ void resolver_ready(Resource *resource);     /* the module calls it: something t
 
 - **The resolver keeps a position for each open stream** and gives it to `read`, which moves it forward (Decisions, "The resolver keeps the position of each reader"). It starts at 0 and the module says what it counts: lines in `/dev/log`, bytes in a file. A keyboard or a connection ignores it.
 
+- **A file gives only the callbacks of a block** (Decisions, "A file is a block, and the resolver makes the rest"). The resolver makes the stream from them, with the position it keeps, and the database, by reading the whole file and, at a flush, writing a new one that takes the place of the old:
+
+```c
+Error (*read_at)(Resource *resource, uint64_t position, void *to, size_t size, size_t *got);
+Error (*write_at)(Resource *resource, uint64_t position, const void *from, size_t size, size_t *written);
+Error (*size)(Resource *resource, uint64_t *size);
+Error (*resize)(Resource *resource, uint64_t size);
+Error (*flush)(Resource *resource);
+```
+
 To settle, in this order:
 
 1. (Settled, above.) Left: the name of that struct. `Resource` is already, in `res_wait` and `res_lock` (`view.md`), what a program has open.
-2. The callbacks, with their signatures: what `read` answers when there is nothing now, whether `write` gets the position too, where a new reader starts and how it hears that it lost something, blocks, links, and the notice that something changed. (Databases, and who waits in a stream: settled, above.)
-3. Files: whether a `Volume` stays apart, with common code that turns it into the callbacks.
+2. The callbacks, with their signatures: what `read` answers when there is nothing now, whether `write` gets the position too, where a new reader starts and how it hears that it lost something, mapping a block, writing at the end of a file in one step (`OPEN_END`), links, and the notice that something changed. (Databases, and who waits in a stream: settled, above.)
+3. Files: who turns a `Volume` (fs, `ramdisk`, `rom`) into resources; listing a folder of 10,000 files, and `ls -l` without searching the folder for each one. (What a file gives: settled, above.)
 4. The types that register, their paths, and the numbers of a second device, which should stay the same after a restart.
 5. What isn't a device: `/proc`, `/share`, `/settings`, `/net`.
 6. A device that goes away while it is open, or during a callback.
@@ -94,6 +104,8 @@ What it does: `doc/internals/resolver.md`.
 - **2026-12-28, A module keeps its own events (7.4, 7.5).** (Andre.) Why: only the module knows what to do when there are too many: drop the oldest, refuse, join two mouse movements into one; and the memory of the resolver can't grow because of a module. It also leaves one kind of stream. The cost: a few more lines in each module with events. Replaces, in DECISIONS "Whoever owns the data answers for it", the events kept in `view`. Rejected: `resolver_send`, with a queue of fixed size in the resolver (Claude's pick).
 
 - **2026-12-28, The resolver keeps the position of each reader (7.4, 7.5).** (Andre.) Why: in `/dev/log` every reader gets every line, and in a file each program is at its own place; the resolver already knows who has the stream open, so it is written once, and `resolver_ready` is called once for all the readers. The cost: a parameter that many modules ignore. Rejected: the module keeps a list of its readers, or gives each one a resource of its own.
+
+- **2026-12-28, A file is a block, and the resolver makes the rest (7.4, 7.5).** (Andre.) Why: whoever can read and write any part of a file has all that a stream and a database need, so fs, `ramdisk` and `rom` know nothing of those, and TOML and JSON are in one place. The functions of `kernel/volume.h` are already almost these. The cost: none of the three can do a stream faster in its own way. Rejected: stream callbacks for files too, the same code three times.
 
 ## Open design questions
 
