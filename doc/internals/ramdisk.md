@@ -1,10 +1,8 @@
 # ramdisk.h
 
 The files of `/tmp`, in memory (`kernel/ramdisk.h`). They last until somebody removes them or
-the computer restarts. What can be done with them is in [Volumes](volume.md): ramdisk gives
-one `Volume`, called `tmp`, which is always there.
-
-The [resolver](resolver.md) finds its files at `/tmp`. Programs can't open anything by path yet.
+the computer restarts. The [resolver](resolver.md) finds them, and what can be done with them is in
+[Files and folders](folder.md). Programs can't open anything by path yet.
 
 - [Memory](#memory)
 - [The limit](#the-limit)
@@ -32,8 +30,7 @@ it, is `ERROR_FILE_NO_SPACE`. So a big file can't stop programs from starting.
 
 - A write puts in what fits. A gap or a new size that doesn't fit changes nothing.
 - New files, folders and links follow the limit too. A new name for one that exists doesn't.
-- The free space of `volume_info` is the free memory less `keep_free`, so it changes as
-  programs start and end. The size is that and the pieces in use.
+- The free space is the free memory less `keep_free`, so it changes as programs start and end.
 - A program may take memory at the same moment as a write, which may then leave a little
   less.
 
@@ -48,14 +45,15 @@ their `id`.
 
 - An `id` is a counter, never used twice. What moves to another folder gets a new one, and
   goes to the end of the list there. A new name in the same folder changes nothing else.
-- An open `Folder` remembers only the last `id` that it gave. The next one is the first with
-  a larger `id`, whatever was removed meanwhile.
-- An open file points to its entry, so renaming doesn't matter to it.
+- A list goes by the last `id` that it gave. The next one is the first with a larger `id`,
+  whatever was removed meanwhile.
+- The [resource](resolver.md#resource) of an open file is in its entry, so a new name doesn't matter to it.
+  An entry that is removed while open is freed when the resolver closes it.
 
 Finding a name compares it with each one in the folder, so folders with thousands of files
 are slow.
 
-One lock covers everything, during each whole call.
+One lock covers everything, during each whole call. A list lets it go between two names.
 
 ## Looking and commanding
 
@@ -75,13 +73,12 @@ The [part](parts.md) `ramdisk` has these values, for kshell's `show ramdisk`:
 void ramdisk_init(void);
 ```
 
-Makes the volume, empty, and registers the part. `kernel_start` calls it once, before
-`drivers_start`.
+Registers `/tmp`, empty, and the part. [`MODULE`](resolver.md#module) has the kernel call it.
 
-### ramdisk_volume
+### ramdisk_free
 
 ```c fragment
-Volume *ramdisk_volume(void);
+uint64_t ramdisk_free(void);
 ```
 
-The volume, always the same one.
+How many bytes still fit.

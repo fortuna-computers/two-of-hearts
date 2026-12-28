@@ -1,14 +1,14 @@
 # ramdisk
 
-The files of `/tmp`, in memory. Its interface is `Volume` (`fs.md`). Its general decisions: DECISIONS "`/tmp` has only files, in a module `ramdisk`..." and "`ramdisk` is beside fs, not below it". What it does: `doc/internals/ramdisk.md`.
+The files of `/tmp`, in memory. It gives the resolver's callbacks (`resolver.md`). Its general decisions: DECISIONS "`/tmp` has only files, in a module `ramdisk`..." and "`ramdisk` is beside fs, not below it". What it does: `doc/internals/ramdisk.md`.
 
 ## Code map
 
 | File | What it has |
 |---|---|
-| `kernel/ramdisk.h`, `kernel/ramdisk.c` | All of the module: memory, entries, paths, the calls of `volume.h`, its values |
-| `test/kernel/ramdisk-shared.c` | The tests that any volume must pass (`test/kernel/volume.h`) |
-| `test/kernel/ramdisk.c` | What only this one has: names, pieces, memory given back, the limit, its speed |
+| `kernel/ramdisk.h`, `kernel/ramdisk.c` | All of the module: memory, entries, paths, the functions of its resources, its values |
+| `test/kernel/ramdisk-shared.c` | The tests that all files must pass (`test/kernel/volume.h`, through `resource-files.h`) |
+| `test/kernel/ramdisk.c` | What only this one has: names, pieces, memory given back, a folder changed while listed, the folder as a database, the limit, its speed |
 
 ## Decisions
 

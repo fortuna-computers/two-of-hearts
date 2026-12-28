@@ -169,7 +169,7 @@ None of the functions waits for something to happen, and all may run in any thre
 |---|---|---|
 | `list` | database, folder | gives each name to [`names_add`](#names_add) |
 | `get` | database, folder | one value |
-| `update` | database, folder | takes a list of changes, all or none; without it, it is read-only |
+| `update` | database, folder | takes a list of [changes](#dbchange); without it, it is read-only |
 | `read`, `write` | stream | what is possible now |
 | `read_at`, `write_at` | block, file | at this position |
 | `size`, `resize`, `flush` | block, file | |
@@ -178,6 +178,45 @@ None of the functions waits for something to happen, and all may run in any thre
 | `close` | any | the last one that had it open closed it. Can be NULL |
 
 The resolver calls only `target`, `close`, and its own `list` so far.
+
+### DbValue
+
+```c fragment
+typedef struct {
+    DbType type; /* DB_NULL, DB_BOOL, DB_INT, DB_DECIMAL, DB_TEXT, DB_LIST, DB_OBJECT */
+    bool boolean;
+    int64_t integer;
+    double decimal;
+    char *text;
+    size_t text_size;
+} DbValue;
+
+Error db_value_set_text(DbValue *value, const char *text);
+```
+
+What `get` answers. Who asks gives the memory of `text` and its size. `db_value_set_text` answers with a text:
+if it and its zero don't fit, it is `ERROR_BAD_REQUEST`, and `text_size` says how much they need.
+
+### DbChange
+
+```c fragment
+typedef struct {
+    DbAction action; /* DB_SET, DB_REMOVE, DB_MOVE; 0 ends the list */
+    const char *key;
+    DbValue value;
+    Resource *to;
+    const char *new_key;
+    bool replace;
+} DbChange;
+```
+
+One of the changes that `update` takes, in the order in which they were made. All are checked before the
+first is made.
+
+- `DB_SET`: gives `key` the `value`. A list or object is an empty one.
+- `DB_MOVE`: `key` goes to the folder `to`, of the same device, as `new_key`. `replace`: it may take the place of
+  what is there.
+- In a key, a `/` inside a name is written `~1`, and a `~` is `~0`.
 
 ### OpenCall
 
@@ -190,7 +229,7 @@ The function that a module registers.
 
 - `instance`: what it gave when it registered, such as the struct of one card.
 - `inside`: the path after that of the module, clean; `""` is its own folder.
-- `how`: `OPEN_READ` and [the others](volume.md#volume_open).
+- `how`: `OPEN_READ` and [the others](#resolver_open).
 - `ERROR_FILE_NOT_FOUND`: nothing has that name. `ERROR_FILE_IS_LINK`: see [Links](#links).
 - `OK` without a resource is a kernel crash.
 
@@ -256,8 +295,18 @@ Error resolver_open(const char *path, unsigned how, OpenResource **open);
 ```
 
 From threads only, and it may wait for a card. It uses about 2 KB of the stack. After an error `*open` is
-NULL:
+NULL.
 
+`how` is `OPEN_READ`, or `OPEN_WRITE`, which can read too, with any of these:
+
+- `OPEN_CREATE`: creates the file if it is missing.
+- `OPEN_NEW`: creates it; `ERROR_FILE_EXISTS` if anything is there.
+- `OPEN_EMPTY`: cuts it to size 0. Its marks stay.
+- `OPEN_END`: each write goes to the end. For the calls of programs, not for modules.
+
+The errors:
+
+- `ERROR_BAD_REQUEST`: one of these without `OPEN_WRITE`.
 - `ERROR_FILE_NOT_FOUND`: nothing has that name.
 - `ERROR_FILE_NOT_FOLDER`: there are names after something that isn't a folder.
 - `ERROR_FILE_BAD_NAME`: it doesn't begin with `/`, or is too long, maybe because of a link; or

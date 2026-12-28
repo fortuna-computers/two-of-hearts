@@ -10,7 +10,7 @@
 #include "part.h"
 #include "platform.h"
 #include "resolver.h"
-#include "volume-open.h"
+#include "resolver/folder.h"
 #include "version.h" /* the Makefile writes it */
 
 #define FORMAT 1
@@ -36,28 +36,28 @@ typedef struct {
     uint32_t name;  /* where it starts in the names */
     uint32_t start; /* of the content, in the image. A folder: the number of its first child */
     uint32_t size;  /* bytes. A folder: how many children, which are together and sorted */
-    uint8_t type;   /* a FileType */
+    uint8_t type;   /* below */
     uint8_t executable;
     uint8_t unused[2];
 } Entry;
 _Static_assert(sizeof(Entry) == 24, "the image's entries");
-_Static_assert(FILE_ORDINARY == 0 && FILE_FOLDER == 1 && FILE_LINK == 2, "the image's types");
+enum { TYPE_FILE, TYPE_FOLDER, TYPE_LINK }; /* in the image */
 
-typedef struct {
-    File file;
+/* An entry that is open. */
+typedef struct OpenEntry OpenEntry;
+struct OpenEntry {
+    Resource resource;
     const Entry *entry;
-} OpenFile;
-
-typedef struct {
-    Folder folder;
-    const Entry *next, *end;
-} List;
+    OpenEntry *next;
+};
 
 /* All of this stays the same after rom_init, so there is no lock. */
 static Header header;        /* zeros without a good image */
 static const Entry *entries; /* number 0 is /rom itself. NULL: there is no good image */
 static const char *names;
 static unsigned files; /* with folders and links, without /rom itself */
+
+static OpenEntry *open_entries; /* only of open_inside and close_entry, which take turns */
 
 static Part part;
 
@@ -131,8 +131,8 @@ static Error find(const char *path, const Entry **found)
     while (*path) {
         size_t length = strcspn(path, "/");
 
-        if (entry->type != FILE_FOLDER)
-            return entry->type == FILE_LINK ? ERROR_FILE_IS_LINK : ERROR_FILE_NOT_FOLDER;
+        if (entry->type != TYPE_FOLDER)
+            return entry->type == TYPE_LINK ? ERROR_FILE_IS_LINK : ERROR_FILE_NOT_FOLDER;
         entry = find_in_folder(entry, path, length);
         if (!entry)
             return ERROR_FILE_NOT_FOUND;
@@ -144,14 +144,17 @@ static Error find(const char *path, const Entry **found)
     return OK;
 }
 
-static void fill_info(const Entry *e, FileInfo *info)
+static void fill_details(const Entry *e, Details *details)
 {
-    *info = (FileInfo){ .type = (FileType)e->type,
-                        .size = e->type == FILE_FOLDER ? 0 : e->size,
-                        .changed = e->changed,
-                        .executable = e->executable,
-                        .read_only = true,
-                        .id = (uint64_t)(e - entries) + 1 };
+    static const ResourceType types[] = { [TYPE_FILE] = RESOURCE_FILE,
+                                          [TYPE_FOLDER] = RESOURCE_FOLDER,
+                                          [TYPE_LINK] = RESOURCE_LINK };
+
+    *details = (Details){ .type = types[e->type],
+                          .size = e->type == TYPE_FOLDER ? 0 : e->size,
+                          .changed = e->changed,
+                          .executable = e->executable,
+                          .read_only = true };
 }
 
 /* ---- Reading ---- */
@@ -165,29 +168,16 @@ static Error read_image(size_t offset, void *to, size_t size)
     return e;
 }
 
-static Error open_file(Volume *volume, const char *path, unsigned how, File **file)
+static const Entry *entry_of(Resource *resource)
 {
-    const Entry *entry;
-
-    if (entries && (how & OPEN_WRITE))
-        return ERROR_FILE_READ_ONLY;
-    Error e = find(path, &entry);
-    if (e != OK)
-        return e;
-    if (entry->type != FILE_ORDINARY)
-        return entry->type == FILE_LINK ? ERROR_FILE_IS_LINK : ERROR_FILE_IS_FOLDER;
-    OpenFile *open = mem_alloc(sizeof *open);
-    if (!open)
-        return ERROR_NO_MEMORY;
-    *open = (OpenFile){ .file.volume = volume, .entry = entry };
-    *file = &open->file;
-    return OK;
+    return ((OpenEntry *)resource)->entry;
 }
 
-static Error read_file(File *file, uint64_t position, void *to, size_t size, size_t *got)
+static Error read_file(Resource *resource, uint64_t position, void *to, size_t size, size_t *got)
 {
-    const Entry *entry = ((OpenFile *)file)->entry;
+    const Entry *entry = entry_of(resource);
 
+    *got = 0;
     if (position >= entry->size || size == 0)
         return OK;
     if (size > entry->size - position)
@@ -198,165 +188,130 @@ static Error read_file(File *file, uint64_t position, void *to, size_t size, siz
     return e;
 }
 
-static Error info_of_file(File *file, FileInfo *info)
+static Error size_of_file(Resource *resource, uint64_t *size)
 {
-    fill_info(((OpenFile *)file)->entry, info);
+    *size = entry_of(resource)->size;
     return OK;
 }
 
-/* There is never anything to save. */
-static Error flush_file(File *file)
+static Error read_target_of(const Entry *entry, char *target, size_t size)
 {
-    (void)file;
-    return OK;
-}
-
-static Error close_file(File *file)
-{
-    mem_free(file);
-    return OK;
-}
-
-static Error info_by_path(Volume *volume, const char *path, FileInfo *info)
-{
-    const Entry *entry;
-    Error e = find(path, &entry);
-
-    (void)volume;
-    if (e == OK)
-        fill_info(entry, info);
-    return e;
-}
-
-static Error read_link(Volume *volume, const char *path, char *target, size_t size)
-{
-    const Entry *entry;
-    Error e = find(path, &entry);
-
-    (void)volume;
-    if (e != OK)
-        return e;
-    if (entry->type != FILE_LINK || entry->size >= size)
+    if (entry->size >= size)
         return ERROR_BAD_REQUEST;
-    e = read_image(entry->start, target, entry->size);
+    Error e = read_image(entry->start, target, entry->size);
     target[e == OK ? entry->size : 0] = '\0';
     return e;
 }
 
-static Error open_folder(Volume *volume, const char *path, Folder **folder)
+static Error read_target(Resource *resource, char *path, size_t size)
+{
+    return read_target_of(entry_of(resource), path, size);
+}
+
+/* The one with the name of this key. field: what comes after it. */
+static Error look(const Entry *folder, const char *key, const Entry **entry, const char **field)
+{
+    char *name = mem_alloc(NAME_SIZE);
+
+    if (!name)
+        return ERROR_NO_MEMORY;
+    Error e = folder_split(key, name, field);
+    if (e == OK) {
+        *entry = find_in_folder(folder, name, strlen(name));
+        e = *entry ? OK : ERROR_NOT_FOUND;
+    }
+    mem_free(name);
+    return e;
+}
+
+static Error list_folder(Resource *resource, const char *inside, Names *names)
+{
+    const Entry *folder = entry_of(resource), *entry;
+    const char *field;
+    Details details;
+    Error e = OK;
+
+    if (*inside) {
+        e = look(folder, inside, &entry, &field);
+        if (e != OK || *field)
+            return e == OK ? ERROR_NOT_FOUND : e;
+        fill_details(entry, &details);
+        return folder_list_fields(&details, names);
+    }
+    for (uint32_t i = 0; i < folder->size && e == OK; i++) {
+        entry = &entries[folder->start + i];
+        fill_details(entry, &details);
+        e = names_add(names, name_of(entry), &details);
+    }
+    return e;
+}
+
+static Error get_in_folder(Resource *resource, const char *key, DbValue *value)
 {
     const Entry *entry;
-    Error e = find(path, &entry);
+    const char *field;
+    Details details;
+    Error e = look(entry_of(resource), key, &entry, &field);
 
     if (e != OK)
         return e;
-    if (entry->type != FILE_FOLDER)
-        return entry->type == FILE_LINK ? ERROR_FILE_IS_LINK : ERROR_FILE_NOT_FOLDER;
-    List *list = mem_alloc(sizeof *list);
-    if (!list)
+    fill_details(entry, &details);
+    if (entry->type != TYPE_LINK || strcmp(field, "to") != 0)
+        return folder_get(&details, NULL, field, value);
+    char *target = mem_alloc(TARGET_SIZE);
+    if (!target)
         return ERROR_NO_MEMORY;
-    *list = (List){ .folder.volume = volume, .next = entries + entry->start,
-                    .end = entries + entry->start + entry->size };
-    *folder = &list->folder;
+    e = read_target_of(entry, target, TARGET_SIZE);
+    if (e == OK)
+        e = folder_get(&details, target, field, value);
+    mem_free(target);
+    return e;
+}
+
+/* ---- Opening ---- */
+
+static void close_entry(Resource *resource)
+{
+    OpenEntry **link = &open_entries;
+
+    while (&(*link)->resource != resource)
+        link = &(*link)->next;
+    *link = (*link)->next;
+    mem_free(resource);
+}
+
+static Error open_inside(void *instance, const char *inside, unsigned how, Resource **resource)
+{
+    /* Nothing that changes anything, so all is read-only. */
+    static const Resource kinds[] = {
+        [TYPE_FILE] = { .type = RESOURCE_FILE, .read_at = read_file, .size = size_of_file,
+                        .close = close_entry },
+        [TYPE_FOLDER] = { .type = RESOURCE_FOLDER, .list = list_folder, .get = get_in_folder,
+                          .close = close_entry },
+        [TYPE_LINK] = { .type = RESOURCE_LINK, .target = read_target, .close = close_entry },
+    };
+    const Entry *entry;
+    Error e = find(inside, &entry);
+
+    (void)instance;
+    if (entries && (how & OPEN_WRITE) &&
+        (e == ERROR_FILE_NOT_FOUND || (e == OK && entry->type == TYPE_FILE)))
+        return ERROR_FILE_READ_ONLY;
+    if (e != OK)
+        return e;
+    OpenEntry *o = open_entries;
+    while (o && o->entry != entry)
+        o = o->next;
+    if (!o) {
+        o = mem_alloc(sizeof *o);
+        if (!o)
+            return ERROR_NO_MEMORY;
+        *o = (OpenEntry){ .resource = kinds[entry->type], .entry = entry, .next = open_entries };
+        open_entries = o;
+    }
+    *resource = &o->resource;
     return OK;
 }
-
-static Error next_in_folder(Folder *folder, char name[FILE_NAME_SIZE], FileInfo *info)
-{
-    List *list = (List *)folder;
-
-    if (list->next == list->end)
-        return OK;
-    snprintf(name, FILE_NAME_SIZE, "%s", name_of(list->next));
-    fill_info(list->next, info);
-    info->id = 0;
-    list->next++;
-    return OK;
-}
-
-static void close_folder(Folder *folder)
-{
-    mem_free(folder);
-}
-
-static Error get_info(Volume *volume, VolumeInfo *info)
-{
-    (void)volume;
-    if (!entries)
-        return ERROR_GONE;
-    *info = (VolumeInfo){ .name = "rom", .format = "ROM", .size = header.image_size,
-                          .read_only = true };
-    return OK;
-}
-
-/* ---- What would change something ---- */
-
-static Error refuse(void)
-{
-    return entries ? ERROR_FILE_READ_ONLY : ERROR_GONE;
-}
-
-static Error write_file(File *file, uint64_t position, const void *from, size_t size,
-                        size_t *written)
-{
-    (void)file, (void)position, (void)from, (void)size, (void)written;
-    return refuse();
-}
-
-static Error append_to_file(File *file, const void *from, size_t size, size_t *written)
-{
-    (void)file, (void)from, (void)size, (void)written;
-    return refuse();
-}
-
-static Error set_file_size(File *file, uint64_t size)
-{
-    (void)file, (void)size;
-    return refuse();
-}
-
-static Error change(Volume *volume, const char *path, const FileChanges *changes)
-{
-    (void)volume, (void)path, (void)changes;
-    return refuse();
-}
-
-/* For the calls with one path, and with two. */
-static Error refuse_path(Volume *volume, const char *path)
-{
-    (void)volume, (void)path;
-    return refuse();
-}
-
-static Error refuse_two(Volume *volume, const char *one, const char *other)
-{
-    (void)volume, (void)one, (void)other;
-    return refuse();
-}
-
-static const VolumeFunctions functions = {
-    .open = open_file,
-    .file_read = read_file,
-    .file_write = write_file,
-    .file_append = append_to_file,
-    .file_set_size = set_file_size,
-    .file_flush = flush_file,
-    .file_info = info_of_file,
-    .file_close = close_file,
-    .info_by_path = info_by_path,
-    .change = change,
-    .create_folder = refuse_path,
-    .create_link = refuse_two,
-    .read_link = read_link,
-    .remove = refuse_path,
-    .rename = refuse_two,
-    .open_folder = open_folder,
-    .folder_next = next_in_folder,
-    .folder_close = close_folder,
-    .info = get_info,
-};
-
-static Volume rom = { &functions };
 
 /* ---- The part ---- */
 
@@ -491,7 +446,7 @@ void rom_init(void)
     const char *problem = load(&e);
 
     part_register(&part);
-    if (!resolver_add("rom", volume_open_resource, &rom))
+    if (!resolver_add("rom", open_inside, NULL))
         kernel_crash("no memory for /rom");
     if (problem) {
         log_error("rom", "%s", problem);
@@ -507,8 +462,3 @@ void rom_init(void)
 }
 
 MODULE(rom_init);
-
-Volume *rom_volume(void)
-{
-    return &rom;
-}

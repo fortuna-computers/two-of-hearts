@@ -251,8 +251,8 @@ static void test_clock(Volume *v)
 
     CHANGE("mv -f first.img card.img", 0, 1);
     CHECK(date_of(v, "which") == INT64_C(1767225600) * 1000000); /* there was no clock */
-    volume_set_clock(now, -180);
-    CHECK(volume_now() == NOW && volume_minutes_east() == -180);
+    clock_set(now, -180);
+    CHECK(clock_now() == NOW && clock_minutes_east() == -180);
     volume_put(v, "in Brazil", "x");
     CHECK(date_of(v, "in Brazil") == NOW);
     CHECK(volume_open(v, "in Brazil", OPEN_WRITE | OPEN_EMPTY, &file) == OK);
@@ -262,9 +262,9 @@ static void test_clock(Volume *v)
     CHECK(date_of(v, "in Brazil") == even && date_of(v, "folder") == even);
 
     /* The card has the local time, 21:00 of the day before. */
-    volume_set_clock(now, 0);
+    clock_set(now, 0);
     CHECK(date_of(v, "in Brazil") == even - HOURS(3));
-    volume_set_clock(now, 330);
+    clock_set(now, 330);
     volume_put(v, "in India", "x");
     remount(v);
     CHECK(date_of(v, "in India") == even);
@@ -272,7 +272,7 @@ static void test_clock(Volume *v)
     CHECK(date_of(v, "in India") == INT64_C(315532800) * 1000000 - HOURS(5) - HOURS(1) / 2);
     CHECK(volume_change(v, "in India", &last_date) == OK);
     CHECK(date_of(v, "in India") == INT64_C(4354819198) * 1000000 - HOURS(5) - HOURS(1) / 2);
-    volume_set_clock(now, 0);
+    clock_set(now, 0);
 }
 
 void kernel_main(void)

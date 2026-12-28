@@ -223,7 +223,7 @@ static void set_date_of_new(Files *v, const char *path, int64_t started)
     FileInfo info;
 
     if (volume_file_info(v->below, path, &info) == OK)
-        set_date(v, info.id, started, volume_now());
+        set_date(v, info.id, started, clock_now());
 }
 
 /* ---- Files that are open ---- */
@@ -235,7 +235,7 @@ static Error save(Files *v, Shared *s)
     Error e = file_flush(s->below);
     if (e == OK && s->changed) {
         s->changed = s->save_failed = false;
-        set_date(v, s->info.id, s->info.changed, volume_now());
+        set_date(v, s->info.id, s->info.changed, clock_now());
     }
     return e;
 }
@@ -302,7 +302,7 @@ static Error open_to_write(Files *v, Shared *s, unsigned how)
         open_below(v, s, 0);
     } else if (how & OPEN_EMPTY) {
         s->changed = true;
-        s->info.changed = volume_now();
+        s->info.changed = clock_now();
     }
     return e;
 }
@@ -331,7 +331,7 @@ static Error make_shared(Files *v, const char *path, File *below, Shared **share
 /* Opens a file that nobody has open. */
 static Error open_first(Files *v, const char *path, unsigned how, bool is_new, Shared **shared)
 {
-    int64_t started = volume_now();
+    int64_t started = clock_now();
     File *below;
     Error e = volume_open(v->below, path, how, &below);
 
@@ -460,7 +460,7 @@ static Error end_change(Shared *s, Error e, bool changed)
 {
     if (changed || (e != OK && e != ERROR_FILE_TOO_BIG)) {
         s->changed = true;
-        s->info.changed = volume_now();
+        s->info.changed = clock_now();
     }
     return e;
 }
@@ -912,7 +912,7 @@ static Error change(Volume *volume, const char *path, const FileChanges *changes
 static Error create_folder(Volume *volume, const char *path)
 {
     Files *v = (Files *)volume;
-    int64_t started = volume_now();
+    int64_t started = clock_now();
     Error e = check_new_path(v, path);
 
     if (e == OK)
@@ -925,7 +925,7 @@ static Error create_folder(Volume *volume, const char *path)
 static Error create_link(Volume *volume, const char *path, const char *target)
 {
     Files *v = (Files *)volume;
-    int64_t started = volume_now();
+    int64_t started = clock_now();
     Error e = check_new_path(v, path);
 
     if (e == OK)

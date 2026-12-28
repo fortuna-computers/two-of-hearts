@@ -269,7 +269,7 @@ DRESULT disk_ioctl(BYTE drive, BYTE command, void *argument)
 /* Cards have the local time. */
 static uint32_t to_card_date(int64_t time)
 {
-    int64_t east = volume_minutes_east() * INT64_C(60000000);
+    int64_t east = clock_minutes_east() * INT64_C(60000000);
 
     /* So far from any date of a card, the zone changes nothing. */
     if (east > 0 ? time > INT64_MAX - east : time < INT64_MIN - east)
@@ -279,13 +279,13 @@ static uint32_t to_card_date(int64_t time)
 
 static int64_t from_card_date(uint32_t date)
 {
-    return from_fat_date(date) - volume_minutes_east() * INT64_C(60000000);
+    return from_fat_date(date) - clock_minutes_east() * INT64_C(60000000);
 }
 
 /* The date of changes. */
 DWORD get_fattime(void)
 {
-    return to_card_date(volume_now());
+    return to_card_date(clock_now());
 }
 
 void *ff_memalloc(UINT size)

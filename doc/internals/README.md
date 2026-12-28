@@ -106,7 +106,9 @@ What the drivers and modules are built on, and the programs.
 - [part.h](parts.md#parth): registering a driver or module, its status and its actions
 - [utilities/queue.h](utilities.md): code that drivers and modules share: a queue
 - [value.h](parts.md#valueh): the tables of values
-- [volume.h](volume.md): files and folders: the interface of all file systems, and the FAT code
+- [resolver/folder.h](folder.md): files and folders, as any module gives them
+- [clock.h](clock.md): the date and time
+- [volume.h](volume.md): the files of a card below fs, and the FAT code
 - [program.h](kernel-programs.md): starting, stopping and pausing programs, and how they ended
 - [packet.h](pc-link.md#packeth): the packets of the PC link: building and finding them
 - [connection.h](pc-link.md#connectionh): the PC link's connection: messages that arrive once and in order

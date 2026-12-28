@@ -3,12 +3,12 @@
 #ifndef RAMDISK_H
 #define RAMDISK_H
 
-#include "volume.h"
+#include <stdint.h>
 
-/* Makes the volume "tmp", empty, and registers the part "ramdisk". Before drivers_start. */
+/* Registers /tmp, empty, and the part "ramdisk". Before drivers_start. */
 void ramdisk_init(void);
 
-/* Always the same one, and always there: /tmp is never unmounted. */
-Volume *ramdisk_volume(void);
+/* How many bytes still fit. */
+uint64_t ramdisk_free(void);
 
 #endif

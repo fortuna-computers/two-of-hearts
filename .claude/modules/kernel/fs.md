@@ -7,7 +7,6 @@ Files on the card, and mounting. What it must do and its general decisions: `des
 | File | What it has |
 |---|---|
 | `kernel/volume.h` | The interface of all file systems: the calls, inline, and what an implementation fills in |
-| `kernel/volume.c` | The clock and the time zone of all volumes |
 | `kernel/fs.h`, `kernel/fs/fs.c` | The module: names and cards, mounting, saving, its thread, events, values and actions, and the calls of `volume.h` with their locks |
 | `kernel/fs/files.h`, `files.c` | A volume above the FAT code: files with several users, removed or renamed while open, `.removed` |
 | `kernel/fs/dates.h`, `dates.c` | The exact dates of the last 512 changed |

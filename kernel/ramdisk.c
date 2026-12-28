@@ -2,32 +2,32 @@
 
 #include <string.h>
 
+#include "clock.h"
 #include "kernel.h"
 #include "module.h"
 #include "part.h"
 #include "platform.h"
 #include "resolver.h"
-#include "volume-open.h"
+#include "resolver/folder.h"
 
 #define PIECE_SIZE 4096
 #define FIRST_CAPACITY 4 /* pieces, in the first table of a file */
 #define BLOCK_COST 16    /* what the heap itself uses for each block, about */
-#define NAME_MAX_UNITS 255 /* in UTF-16, as on a card. In UTF-8 it always fits in FILE_NAME_SIZE */
-#define TARGET_MAX 1023
+#define NAME_MAX_UNITS 255 /* in UTF-16, as on a card. In UTF-8 it always fits in NAME_SIZE */
 #define KEEP_FREE (2u * 1024 * 1024)
 
 /* A file, folder or link. */
 typedef struct Entry Entry;
 struct Entry {
+    Resource resource;      /* first: who gets one gets its Entry */
     Entry *folder;          /* NULL: the main one, or it was removed */
     Entry *next, *previous; /* in its folder, in the order of id */
     char *name;
     uint64_t id; /* never used twice */
     int64_t changed;
-    FileType type;
     bool executable, read_only;
-    bool removed;   /* freed when nobody has it open */
-    unsigned users; /* how many have it open */
+    bool removed; /* freed when nobody has it open */
+    bool open;
 
     size_t size; /* of a file, or of a link's target */
     /* A file: always as many pieces as its size needs. What is in the last one after the end of the
@@ -37,20 +37,6 @@ struct Entry {
     char *target;           /* a link */
     Entry *first, *last;    /* a folder */
 };
-
-/* One user of a file. */
-typedef struct {
-    File file;
-    Entry *entry;
-    bool may_write;
-} User;
-
-/* One list of a folder. */
-typedef struct {
-    Folder folder;
-    Entry *entry;
-    uint64_t last_id; /* the last one given: the next is the first with a larger id */
-} List;
 
 /* What a path leads to. */
 typedef struct {
@@ -237,8 +223,10 @@ static void take_from_folder(Entry *e)
     e->folder = e->next = e->previous = NULL;
 }
 
+static void set_functions(Resource *resource, ResourceType type);
+
 /* target: of a link, or NULL. */
-static Error make_entry(const Found *place, FileType type, const char *target, Entry **made)
+static Error make_entry(const Found *place, ResourceType type, const char *target, Entry **made)
 {
     size_t target_size = target ? strlen(target) : 0;
 
@@ -253,8 +241,9 @@ static Error make_entry(const Found *place, FileType type, const char *target, E
         mem_free(e);
         return ERROR_FILE_NO_SPACE;
     }
-    *e = (Entry){ .name = name, .id = ++last_id, .changed = volume_now(), .type = type,
+    *e = (Entry){ .name = name, .id = ++last_id, .changed = clock_now(),
                   .size = target_size, .target = target_copy };
+    set_functions(&e->resource, type);
     put_in_folder(e, place->folder);
     files++;
     *made = e;
@@ -267,21 +256,14 @@ static void remove_entry(Entry *e)
     take_from_folder(e);
     files--;
     e->removed = true;
-    if (e->users == 0)
+    if (!e->open)
         free_entry(e);
 }
 
-/* One of its users closed it. */
-static void leave_entry(Entry *e)
+static void fill_details(const Entry *e, Details *details)
 {
-    if (--e->users == 0 && e->removed)
-        free_entry(e);
-}
-
-static void fill_info(const Entry *e, FileInfo *info)
-{
-    *info = (FileInfo){ .type = e->type, .size = e->size, .changed = e->changed,
-                        .executable = e->executable, .read_only = e->read_only, .id = e->id };
+    *details = (Details){ .type = e->resource.type, .size = e->size, .changed = e->changed,
+                          .executable = e->executable, .read_only = e->read_only };
 }
 
 /* ---- Paths ---- */
@@ -362,42 +344,18 @@ static Error find_place(const char *path, Found *place)
             return OK;
         if (!place->entry)
             return ERROR_FILE_NOT_FOUND;
-        if (place->entry->type != FILE_FOLDER)
-            return place->entry->type == FILE_LINK ? ERROR_FILE_IS_LINK : ERROR_FILE_NOT_FOLDER;
+        if (place->entry->resource.type != RESOURCE_FOLDER)
+            return place->entry->resource.type == RESOURCE_LINK ? ERROR_FILE_IS_LINK : ERROR_FILE_NOT_FOLDER;
         path += place->length + 1;
     }
 }
 
-static Error find(const char *path, Entry **entry)
+static Entry *entry_of(Resource *resource)
 {
-    Found place;
-    Error e = find_place(path, &place);
-
-    *entry = place.entry;
-    return e == OK && !place.entry ? ERROR_FILE_NOT_FOUND : e;
+    return (Entry *)resource;
 }
 
-/* ---- Files ---- */
-
-static Error find_to_open(const char *path, unsigned how, Entry **entry)
-{
-    Found place;
-    Error e = find_place(path, &place);
-
-    if (e != OK)
-        return e;
-    if (!place.entry)
-        return how & (OPEN_CREATE | OPEN_NEW) ? make_entry(&place, FILE_ORDINARY, NULL, entry)
-                                              : ERROR_FILE_NOT_FOUND;
-    if (how & OPEN_NEW)
-        return ERROR_FILE_EXISTS;
-    if (place.entry->type != FILE_ORDINARY)
-        return place.entry->type == FILE_LINK ? ERROR_FILE_IS_LINK : ERROR_FILE_IS_FOLDER;
-    if ((how & OPEN_WRITE) && place.entry->read_only)
-        return ERROR_FILE_READ_ONLY;
-    *entry = place.entry;
-    return OK;
-}
+/* ---- Files. The functions of each resource ---- */
 
 static void cut(Entry *entry, size_t size)
 {
@@ -405,46 +363,12 @@ static void cut(Entry *entry, size_t size)
     drop_pieces(entry, pieces_for(size));
 }
 
-static Error open_file(Volume *volume, const char *path, unsigned how, File **file)
+static Error read_file(Resource *resource, uint64_t position, void *to, size_t size, size_t *got)
 {
-    User *user = mem_alloc(sizeof *user);
-    Entry *entry;
-
-    if (!user)
-        return ERROR_NO_MEMORY;
-    lock(&ramdisk_lock);
-    Error e = find_to_open(path, how, &entry);
-    if (e == OK) {
-        entry->users++;
-        if (how & OPEN_EMPTY) {
-            cut(entry, 0);
-            entry->changed = volume_now();
-        }
-    }
-    unlock(&ramdisk_lock);
-    if (e != OK) {
-        mem_free(user);
-        return e;
-    }
-    *user = (User){ .file.volume = volume, .entry = entry, .may_write = how & OPEN_WRITE };
-    *file = &user->file;
-    return OK;
-}
-
-static Error close_file(File *file)
-{
-    lock(&ramdisk_lock);
-    leave_entry(((User *)file)->entry);
-    unlock(&ramdisk_lock);
-    mem_free(file);
-    return OK;
-}
-
-static Error read_file(File *file, uint64_t position, void *to, size_t size, size_t *got)
-{
-    const Entry *entry = ((User *)file)->entry;
+    const Entry *entry = entry_of(resource);
     uint8_t *next = to;
 
+    *got = 0;
     lock(&ramdisk_lock);
     if (position < entry->size) {
         size_t at = (size_t)position, together;
@@ -481,34 +405,27 @@ static Error write_bytes(Entry *entry, uint64_t position, const uint8_t *from, s
         uint8_t *bytes = bytes_at(entry, at, end, &together);
         memcpy(bytes, from, together);
     }
-    entry->changed = volume_now();
+    entry->changed = clock_now();
     *written = end - start;
     return *written < size ? ERROR_FILE_NO_SPACE : OK;
 }
 
-static Error write_file(File *file, uint64_t position, const void *from, size_t size,
+static Error write_file(Resource *resource, uint64_t position, const void *from, size_t size,
                         size_t *written)
 {
-    const User *user = (User *)file;
-
-    if (!user->may_write)
-        return ERROR_FILE_READ_ONLY;
+    *written = 0;
     lock(&ramdisk_lock);
-    Error e = write_bytes(user->entry, position, from, size, written);
+    Error e = write_bytes(entry_of(resource), position, from, size, written);
     unlock(&ramdisk_lock);
     return e;
 }
 
-static Error append_to_file(File *file, const void *from, size_t size, size_t *written)
+static Error size_of_file(Resource *resource, uint64_t *size)
 {
-    const User *user = (User *)file;
-
-    if (!user->may_write)
-        return ERROR_FILE_READ_ONLY;
     lock(&ramdisk_lock);
-    Error e = write_bytes(user->entry, user->entry->size, from, size, written);
+    *size = entry_of(resource)->size;
     unlock(&ramdisk_lock);
-    return e;
+    return OK;
 }
 
 /* With the lock. */
@@ -529,147 +446,126 @@ static Error set_size(Entry *entry, uint64_t size)
         fill_with_zeros(entry, entry->size, got);
         entry->size = got;
     }
-    entry->changed = volume_now();
+    entry->changed = clock_now();
     return OK;
 }
 
-static Error set_file_size(File *file, uint64_t size)
+static Error resize_file(Resource *resource, uint64_t size)
 {
-    const User *user = (User *)file;
-
-    if (!user->may_write)
-        return ERROR_FILE_READ_ONLY;
     lock(&ramdisk_lock);
-    Error e = set_size(user->entry, size);
+    Error e = set_size(entry_of(resource), size);
     unlock(&ramdisk_lock);
     return e;
 }
 
 /* Nothing survives a power cut here. */
-static Error flush_file(File *file)
+static Error flush_file(Resource *resource)
 {
-    (void)file;
+    (void)resource;
     return OK;
 }
 
-static Error info_of_file(File *file, FileInfo *info)
+/* A link's target never changes, so this needs no lock. */
+static Error read_target(Resource *resource, char *path, size_t size)
 {
-    lock(&ramdisk_lock);
-    fill_info(((User *)file)->entry, info);
-    unlock(&ramdisk_lock);
-    return OK;
-}
+    const Entry *entry = entry_of(resource);
 
-/* ---- By path ---- */
-
-static Error info_by_path(Volume *volume, const char *path, FileInfo *info)
-{
-    Entry *entry;
-
-    (void)volume;
-    lock(&ramdisk_lock);
-    Error e = find(path, &entry);
-    if (e == OK)
-        fill_info(entry, info);
-    unlock(&ramdisk_lock);
-    return e;
-}
-
-static Error change(Volume *volume, const char *path, const FileChanges *changes)
-{
-    Entry *entry;
-
-    (void)volume;
-    if (!*path)
+    if (entry->size >= size)
         return ERROR_BAD_REQUEST;
+    memcpy(path, entry->target, entry->size + 1);
+    return OK;
+}
+
+/* ---- Folders ---- */
+
+/* The one with the next id. In the order of id, so that what is added or removed meanwhile doesn't
+ * make a name come twice. False: there are no more. */
+static bool next_in_folder(const Entry *folder, uint64_t *last, char *name, Details *details)
+{
     lock(&ramdisk_lock);
-    Error e = find(path, &entry);
-    if (e == OK && entry->type == FILE_FOLDER && changes->set_executable)
-        e = ERROR_NOT_SUPPORTED;
-    if (e == OK) {
-        if (changes->set_changed)
-            entry->changed = changes->changed;
-        if (changes->set_executable)
-            entry->executable = changes->executable;
-        if (changes->set_read_only)
-            entry->read_only = changes->read_only;
+    const Entry *e = folder->first; /* none in a folder that was removed */
+    while (e && e->id <= *last)
+        e = e->next;
+    if (e) {
+        *last = e->id;
+        strcpy(name, e->name);
+        fill_details(e, details);
     }
     unlock(&ramdisk_lock);
+    return e != NULL;
+}
+
+static Error list_all(const Entry *folder, char *name, Names *names)
+{
+    uint64_t last = 0;
+    Details details;
+    Error e = OK;
+
+    while (e == OK && next_in_folder(folder, &last, name, &details))
+        e = names_add(names, name, &details);
     return e;
 }
 
-static Error create(const char *path, FileType type, const char *target)
+/* The one with the name of this key. target: for TARGET_SIZE bytes, empty if it isn't a link. */
+static Error look(const Entry *folder, const char *key, char *name, const char **field,
+                  Details *details, char *target)
 {
-    Entry *made;
-    Found place;
+    Error e = folder_split(key, name, field);
 
+    if (e != OK)
+        return e;
     lock(&ramdisk_lock);
-    Error e = find_place(path, &place);
-    if (e == OK)
-        e = place.entry ? ERROR_FILE_EXISTS : make_entry(&place, type, target, &made);
+    const Entry *entry = find_in_folder(folder, name, strlen(name));
+    if (entry) {
+        fill_details(entry, details);
+        strcpy(target, entry->target ? entry->target : "");
+    }
     unlock(&ramdisk_lock);
+    return entry ? OK : ERROR_NOT_FOUND;
+}
+
+static Error list_folder(Resource *resource, const char *inside, Names *names)
+{
+    char *memory = mem_alloc(NAME_SIZE + TARGET_SIZE);
+    const char *field;
+    Details details;
+    Error e;
+
+    if (!memory)
+        return ERROR_NO_MEMORY;
+    if (!*inside) {
+        e = list_all(entry_of(resource), memory, names);
+    } else {
+        e = look(entry_of(resource), inside, memory, &field, &details, memory + NAME_SIZE);
+        if (e == OK)
+            e = *field ? ERROR_NOT_FOUND : folder_list_fields(&details, names);
+    }
+    mem_free(memory);
     return e;
 }
 
-static Error create_folder(Volume *volume, const char *path)
+static Error get_in_folder(Resource *resource, const char *key, DbValue *value)
 {
-    (void)volume;
-    return create(path, FILE_FOLDER, NULL);
-}
+    char *memory = mem_alloc(NAME_SIZE + TARGET_SIZE), *target = memory + NAME_SIZE;
+    const char *field;
+    Details details;
 
-static bool is_target(const char *text)
-{
-    size_t size = 0;
-
-    for (; text[size]; size++)
-        if (size == TARGET_MAX || (unsigned char)text[size] < ' ' || text[size] == 0x7f)
-            return false;
-    return size > 0;
-}
-
-static Error create_link(Volume *volume, const char *path, const char *target)
-{
-    (void)volume;
-    return is_target(target) ? create(path, FILE_LINK, target) : ERROR_BAD_REQUEST;
-}
-
-static Error read_link(Volume *volume, const char *path, char *target, size_t size)
-{
-    Entry *entry;
-
-    (void)volume;
-    lock(&ramdisk_lock);
-    Error e = find(path, &entry);
-    if (e == OK && (entry->type != FILE_LINK || entry->size >= size))
-        e = ERROR_BAD_REQUEST;
+    if (!memory)
+        return ERROR_NO_MEMORY;
+    Error e = look(entry_of(resource), key, memory, &field, &details, target);
     if (e == OK)
-        memcpy(target, entry->target, entry->size + 1);
-    unlock(&ramdisk_lock);
+        e = folder_get(&details, *target ? target : NULL, field, value);
+    mem_free(memory);
     return e;
 }
+
+/* ---- Changing a folder. With the lock ---- */
 
 static Error check_remove(const Entry *entry)
 {
     if (entry->read_only)
         return ERROR_FILE_READ_ONLY;
     return entry->first ? ERROR_FILE_NOT_EMPTY : OK;
-}
-
-static Error remove_path(Volume *volume, const char *path)
-{
-    Entry *entry;
-
-    (void)volume;
-    if (!*path)
-        return ERROR_BAD_REQUEST;
-    lock(&ramdisk_lock);
-    Error e = find(path, &entry);
-    if (e == OK)
-        e = check_remove(entry);
-    if (e == OK)
-        remove_entry(entry);
-    unlock(&ramdisk_lock);
-    return e;
 }
 
 /* May this entry go to that place? */
@@ -680,9 +576,9 @@ static Error check_rename(const Entry *entry, const Found *to)
             return ERROR_BAD_REQUEST;
     if (!to->entry || to->entry == entry)
         return OK;
-    if (entry->type == FILE_FOLDER && to->entry->type != FILE_FOLDER)
+    if (entry->resource.type == RESOURCE_FOLDER && to->entry->resource.type != RESOURCE_FOLDER)
         return ERROR_FILE_NOT_FOLDER;
-    if (entry->type != FILE_FOLDER && to->entry->type == FILE_FOLDER)
+    if (entry->resource.type != RESOURCE_FOLDER && to->entry->resource.type == RESOURCE_FOLDER)
         return ERROR_FILE_IS_FOLDER;
     return check_remove(to->entry);
 }
@@ -709,111 +605,192 @@ static Error rename_entry(Entry *entry, const Found *to)
     return OK;
 }
 
-static Error rename_path(Volume *volume, const char *from, const char *to)
+/* What has this name in a folder, or would. */
+static Found place_in(Entry *folder, const char *name)
+{
+    size_t length = strlen(name);
+
+    return (Found){ .folder = folder, .name = name, .length = length,
+                    .entry = find_in_folder(folder, name, length) };
+}
+
+static void edit(Entry *entry, const FolderChange *c)
+{
+    if (c->set_date)
+        entry->changed = c->date;
+    if (c->set_executable)
+        entry->executable = c->executable;
+    if (c->set_read_only)
+        entry->read_only = c->read_only;
+}
+
+/* As it would be done now. A name that an earlier change of the list is about isn't looked at. */
+static Error check_change(Entry *folder, const FolderChange *c, const DbChange *first,
+                          const DbChange *now)
+{
+    if (!is_name(c->name, strlen(c->name)))
+        return ERROR_FILE_BAD_NAME;
+    if (folder->removed)
+        return ERROR_FILE_NOT_FOUND;
+    if (folder_changes_name(first, now, c->name))
+        return OK;
+
+    Found at = place_in(folder, c->name);
+    if (c->action == FOLDER_CREATE) {
+        if (at.entry)
+            return ERROR_FILE_EXISTS;
+        return c->type == RESOURCE_FOLDER && c->set_executable ? ERROR_NOT_SUPPORTED : OK;
+    }
+    if (!at.entry)
+        return ERROR_FILE_NOT_FOUND;
+    if (c->action == FOLDER_REMOVE)
+        return check_remove(at.entry);
+    if (c->action == FOLDER_EDIT)
+        return at.entry->resource.type == RESOURCE_FOLDER && c->set_executable
+                   ? ERROR_NOT_SUPPORTED : OK;
+
+    if (!is_name(c->new_name, strlen(c->new_name)))
+        return ERROR_FILE_BAD_NAME;
+    if (entry_of(c->to)->removed)
+        return ERROR_FILE_NOT_FOUND;
+    if (folder_changes_name(first, now, c->new_name))
+        return OK;
+    Found to = place_in(entry_of(c->to), c->new_name);
+    if (to.entry && to.entry != at.entry && !c->replace)
+        return ERROR_FILE_EXISTS;
+    return check_rename(at.entry, &to);
+}
+
+static Error make_change(Entry *folder, const FolderChange *c)
+{
+    Found at = place_in(folder, c->name);
+
+    if (c->action == FOLDER_CREATE) {
+        Error e = at.entry ? ERROR_FILE_EXISTS : make_entry(&at, c->type, c->target, &at.entry);
+        if (e == OK)
+            edit(at.entry, c);
+        return e;
+    }
+    if (!at.entry)
+        return ERROR_FILE_NOT_FOUND;
+    if (c->action == FOLDER_EDIT) {
+        edit(at.entry, c);
+        return OK;
+    }
+    if (c->action == FOLDER_REMOVE) {
+        Error e = check_remove(at.entry);
+        if (e == OK)
+            remove_entry(at.entry);
+        return e;
+    }
+    Found to = place_in(entry_of(c->to), c->new_name);
+    if (to.entry && to.entry != at.entry && !c->replace)
+        return ERROR_FILE_EXISTS;
+    return rename_entry(at.entry, &to);
+}
+
+static Error update_folder(Resource *resource, const DbChange *changes)
+{
+    FolderChange *c = mem_alloc(sizeof *c);
+    Entry *folder = entry_of(resource);
+    Error e = OK;
+
+    if (!c)
+        return ERROR_NO_MEMORY;
+    lock(&ramdisk_lock);
+    for (int making = 0; making < 2 && e == OK; making++) {
+        const DbChange *next = changes, *now;
+
+        do {
+            now = next;
+            e = folder_next_change(&next, c);
+            if (e == OK && c->action != FOLDER_END)
+                e = making ? make_change(folder, c) : check_change(folder, c, changes, now);
+        } while (e == OK && c->action != FOLDER_END);
+    }
+    unlock(&ramdisk_lock);
+    mem_free(c);
+    return e;
+}
+
+/* ---- Opening ---- */
+
+/* The resolver has nobody with it open any more. */
+static void close_entry(Resource *resource)
+{
+    Entry *entry = entry_of(resource);
+
+    lock(&ramdisk_lock);
+    entry->open = false;
+    if (entry->removed)
+        free_entry(entry);
+    unlock(&ramdisk_lock);
+}
+
+static void set_functions(Resource *resource, ResourceType type)
+{
+    static const Resource file = { .type = RESOURCE_FILE, .read_at = read_file,
+                                   .write_at = write_file, .size = size_of_file,
+                                   .resize = resize_file, .flush = flush_file,
+                                   .close = close_entry };
+    static const Resource folder = { .type = RESOURCE_FOLDER, .list = list_folder,
+                                     .get = get_in_folder, .update = update_folder,
+                                     .close = close_entry };
+    static const Resource link = { .type = RESOURCE_LINK, .target = read_target,
+                                   .close = close_entry };
+
+    *resource = type == RESOURCE_FILE ? file : type == RESOURCE_FOLDER ? folder : link;
+}
+
+/* With the lock. */
+static Error find_to_open(const char *path, unsigned how, Entry **entry)
+{
+    Found place;
+    Error e = find_place(path, &place);
+
+    *entry = place.entry;
+    if (e != OK)
+        return e;
+    if (!place.entry)
+        return how & (OPEN_CREATE | OPEN_NEW) ? make_entry(&place, RESOURCE_FILE, NULL, entry)
+                                              : ERROR_FILE_NOT_FOUND;
+    if (how & OPEN_NEW)
+        return ERROR_FILE_EXISTS;
+    if (place.entry->resource.type != RESOURCE_FILE)
+        return OK;
+    if ((how & OPEN_WRITE) && place.entry->read_only)
+        return ERROR_FILE_READ_ONLY;
+    if (how & OPEN_EMPTY) {
+        cut(place.entry, 0);
+        place.entry->changed = clock_now();
+    }
+    return OK;
+}
+
+static Error open_inside(void *instance, const char *inside, unsigned how, Resource **resource)
 {
     Entry *entry;
-    Found place;
 
-    (void)volume;
-    if (!*from || !*to)
-        return ERROR_BAD_REQUEST;
+    (void)instance;
     lock(&ramdisk_lock);
-    Error e = find(from, &entry);
-    if (e == OK)
-        e = find_place(to, &place);
-    if (e == OK)
-        e = rename_entry(entry, &place);
+    Error e = find_to_open(inside, how, &entry);
+    if (e == OK) {
+        entry->open = true;
+        *resource = &entry->resource;
+    }
     unlock(&ramdisk_lock);
     return e;
 }
 
-/* ---- Folders ---- */
+/* ---- The part ---- */
 
-static Error open_folder(Volume *volume, const char *path, Folder **folder)
-{
-    List *list = mem_alloc(sizeof *list);
-    Entry *entry;
-
-    if (!list)
-        return ERROR_NO_MEMORY;
-    lock(&ramdisk_lock);
-    Error e = find(path, &entry);
-    if (e == OK && entry->type != FILE_FOLDER)
-        e = entry->type == FILE_LINK ? ERROR_FILE_IS_LINK : ERROR_FILE_NOT_FOLDER;
-    if (e == OK)
-        entry->users++;
-    unlock(&ramdisk_lock);
-    if (e != OK) {
-        mem_free(list);
-        return e;
-    }
-    *list = (List){ .folder.volume = volume, .entry = entry };
-    *folder = &list->folder;
-    return OK;
-}
-
-static Error next_in_folder(Folder *folder, char name[FILE_NAME_SIZE], FileInfo *info)
-{
-    List *list = (List *)folder;
-
-    lock(&ramdisk_lock);
-    const Entry *e = list->entry->first; /* none in a folder that was removed */
-    while (e && e->id <= list->last_id)
-        e = e->next;
-    if (e) {
-        list->last_id = e->id;
-        strcpy(name, e->name);
-        fill_info(e, info);
-        info->id = 0;
-    }
-    unlock(&ramdisk_lock);
-    return OK;
-}
-
-static void close_folder(Folder *folder)
+uint64_t ramdisk_free(void)
 {
     lock(&ramdisk_lock);
-    leave_entry(((List *)folder)->entry);
+    uint64_t bytes = available();
     unlock(&ramdisk_lock);
-    mem_free(folder);
+    return bytes;
 }
-
-/* ---- The volume ---- */
-
-static Error get_info(Volume *volume, VolumeInfo *info)
-{
-    (void)volume;
-    *info = (VolumeInfo){ .name = "tmp", .format = "RAM" };
-    lock(&ramdisk_lock);
-    info->free = available();
-    info->size = info->free + used;
-    unlock(&ramdisk_lock);
-    return OK;
-}
-
-static const VolumeFunctions functions = {
-    .open = open_file,
-    .file_read = read_file,
-    .file_write = write_file,
-    .file_append = append_to_file,
-    .file_set_size = set_file_size,
-    .file_flush = flush_file,
-    .file_info = info_of_file,
-    .file_close = close_file,
-    .info_by_path = info_by_path,
-    .change = change,
-    .create_folder = create_folder,
-    .create_link = create_link,
-    .read_link = read_link,
-    .remove = remove_path,
-    .rename = rename_path,
-    .open_folder = open_folder,
-    .folder_next = next_in_folder,
-    .folder_close = close_folder,
-    .info = get_info,
-};
-
-static Volume tmp = { &functions };
 
 static const Value values[] = {
     { "files", VALUE_UNSIGNED, &files, .help = "with folders and links" },
@@ -828,15 +805,11 @@ static Part part = { .name = "ramdisk", .lock = &ramdisk_lock, .values = values 
 void ramdisk_init(void)
 {
     lock_init(&ramdisk_lock);
-    main_folder = (Entry){ .type = FILE_FOLDER, .id = ++last_id, .changed = volume_now() };
+    main_folder = (Entry){ .id = ++last_id, .changed = clock_now() };
+    set_functions(&main_folder.resource, RESOURCE_FOLDER);
     part_register(&part);
-    if (!resolver_add("tmp", volume_open_resource, &tmp))
+    if (!resolver_add("tmp", open_inside, NULL))
         kernel_crash("no memory for /tmp");
 }
 
 MODULE(ramdisk_init);
-
-Volume *ramdisk_volume(void)
-{
-    return &tmp;
-}

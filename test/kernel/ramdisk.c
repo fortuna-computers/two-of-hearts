@@ -4,6 +4,7 @@
 #include "log.h"
 #include "part.h"
 #include "resolver.h"
+#include "resource-files.h"
 #include "volume.h" /* the tests' own, beside this file */
 
 #define PIECE 4096
@@ -238,16 +239,70 @@ static void test_memory(void)
 
 /* ---- Lists ---- */
 
-/* While it is listed, each odd one is removed, each multiple of 4 gets another name, and new ones
+#define COUNT 40
+
+typedef struct {
+    Names names; /* first: list gives it back */
+    int seen[COUNT];
+    int given;
+} Listing;
+
+/* After the fifth name, each odd one is removed, each multiple of 4 gets another name, and new ones
  * come from outside. */
+static void change_list(void)
+{
+    char path[40], to[40];
+
+    for (int i = 1; i < COUNT; i += 2) {
+        snprintf(path, sizeof path, "list/%d", i);
+        CHECK(volume_remove(v, path) == OK);
+    }
+    for (int i = 0; i < COUNT; i += 4) {
+        snprintf(path, sizeof path, "list/%d", i);
+        snprintf(to, sizeof to, "list/%d renamed", i);
+        CHECK(volume_rename(v, path, to) == OK);
+    }
+    CHECK(volume_rename(v, "outside/old", "list/100") == OK);
+    volume_put(v, "list/101", "");
+}
+
+static Error count_name(Names *names, const char *name, const Details *details)
+{
+    Listing *l = (Listing *)names;
+    int n;
+
+    CHECK(details->type == RESOURCE_FILE);
+    if (sscanf(name, "%d", &n) == 1 && n >= 0 && n < COUNT)
+        l->seen[n]++;
+    if (++l->given == 5)
+        change_list();
+    return OK;
+}
+
+static Error remove_name(Names *names, const char *name, const Details *details)
+{
+    char path[40];
+
+    (void)names, (void)details;
+    snprintf(path, sizeof path, "list/%.30s", name);
+    CHECK(volume_remove(v, path) == OK);
+    return OK;
+}
+
+static Error stop_there(Names *names, const char *name, const Details *details)
+{
+    (void)names, (void)name, (void)details;
+    return ERROR_GONE;
+}
+
+/* What changes a folder while it is listed. */
 static void test_list(void)
 {
-    enum { COUNT = 40 };
-    static char name[FILE_NAME_SIZE];
-    int seen[COUNT] = { 0 }, given = 0, n;
-    char path[40], to[40];
-    FileInfo info;
-    Folder *list;
+    Listing listing = { .names.add = count_name };
+    Names removing = { remove_name }, stopping = { stop_there };
+    OpenResource *open;
+    Resource *list;
+    char path[40];
 
     CHECK(volume_create_folder(v, "list") == OK && volume_create_folder(v, "outside") == OK);
     volume_put(v, "outside/old", ""); /* older than all those of the list */
@@ -255,37 +310,132 @@ static void test_list(void)
         snprintf(path, sizeof path, "list/%d", i);
         volume_put(v, path, "");
     }
-    CHECK(volume_open_folder(v, "list", &list) == OK);
-    while (folder_next(list, name, &info) == OK && name[0] && given++ < 3 * COUNT) {
-        CHECK(info.id == 0 && info.type == FILE_ORDINARY);
-        if (sscanf(name, "%d", &n) == 1 && n >= 0 && n < COUNT)
-            seen[n]++;
-        if (given == 5) {
-            for (int i = 1; i < COUNT; i += 2) {
-                snprintf(path, sizeof path, "list/%d", i);
-                CHECK(volume_remove(v, path) == OK);
-            }
-            for (int i = 0; i < COUNT; i += 4) {
-                snprintf(path, sizeof path, "list/%d", i);
-                snprintf(to, sizeof to, "list/%d renamed", i);
-                CHECK(volume_rename(v, path, to) == OK);
-            }
-            CHECK(volume_rename(v, "outside/old", "list/100") == OK);
-            volume_put(v, "list/101", "");
-        }
-    }
+    CHECK(resolver_open("/tmp/list", OPEN_READ, &open) == OK);
+    CHECK(resolver_begin(open, &list) == OK);
+    CHECK(list->list(list, "", &listing.names) == OK);
     for (int i = 0; i < COUNT; i++)
-        CHECK(seen[i] == (i % 2 == 0 || i < 5)); /* the first five came before */
-    CHECK(given == COUNT / 2 + 2 + 2); /* also 1 and 3, and the two new ones */
-    folder_close(list);
-
-    CHECK(volume_open_folder(v, "list", &list) == OK);
-    while (folder_next(list, name, &info) == OK && name[0]) {
-        snprintf(path, sizeof path, "list/%.30s", name);
-        CHECK(volume_remove(v, path) == OK);
-    }
-    folder_close(list);
+        CHECK(listing.seen[i] == (i % 2 == 0 || i < 5)); /* the first five came before */
+    CHECK(listing.given == COUNT / 2 + 2 + 2); /* also 1 and 3, and the two new ones */
+    CHECK(list->list(list, "", &stopping) == ERROR_GONE);
+    CHECK(list->list(list, "", &removing) == OK);
+    resolver_end(open);
+    resolver_close(open);
     CHECK(volume_remove(v, "list") == OK && volume_remove(v, "outside") == OK);
+}
+
+/* ---- The folder as a database ---- */
+
+static Resource *folder; /* /tmp/db, while its tests run */
+
+static bool text_is(const char *key, const char *expected)
+{
+    char text[40];
+    DbValue value = { .text = text, .text_size = sizeof text };
+
+    return folder->get(folder, key, &value) == OK && value.type == DB_TEXT &&
+           strcmp(text, expected) == 0 && value.text_size == strlen(expected) + 1;
+}
+
+static DbChange set_text(const char *key, const char *text)
+{
+    return (DbChange){ .action = DB_SET, .key = key,
+                       .value = { .type = DB_TEXT, .text = (char *)text } };
+}
+
+static DbChange set_empty(const char *key)
+{
+    return (DbChange){ .action = DB_SET, .key = key, .value.type = DB_OBJECT };
+}
+
+static DbChange set_bool(const char *key, bool boolean)
+{
+    return (DbChange){ .action = DB_SET, .key = key,
+                       .value = { .type = DB_BOOL, .boolean = boolean } };
+}
+
+#define UPDATE(...) folder->update(folder, (DbChange[]){ __VA_ARGS__, { 0 } })
+
+static void test_values(void)
+{
+    char small[3] = "";
+    DbValue value = { .text = small, .text_size = sizeof small };
+
+    volume_put(v, "db/a~b", "12345");
+    CHECK(text_is("a~0b/type", "file") && text_is("link/type", "link") && text_is("link/to", "x"));
+    CHECK(folder->get(folder, "a~0b/size", &value) == OK && value.type == DB_INT &&
+          value.integer == 5);
+    CHECK(folder->get(folder, "a~0b", &value) == OK && value.type == DB_OBJECT);
+    CHECK(folder->get(folder, "none", &value) == ERROR_NOT_FOUND);
+    CHECK(folder->get(folder, "a~0b/to", &value) == ERROR_NOT_FOUND);
+    CHECK(folder->get(folder, "link/size", &value) == ERROR_NOT_FOUND);
+    CHECK(folder->get(folder, "a~0b/size/x", &value) == ERROR_NOT_FOUND);
+    CHECK(folder->get(folder, "a~b", &value) == ERROR_FILE_BAD_NAME);
+    /* A text that doesn't fit says how much it needs. */
+    value.text_size = sizeof small;
+    CHECK(folder->get(folder, "link/type", &value) == ERROR_BAD_REQUEST && value.text_size == 5);
+
+    CHECK(UPDATE(set_text("a~0b/date", "2024-02-29T23:59:58.25Z")) == OK);
+    CHECK(text_is("a~0b/date", "2024-02-29T23:59:58.250000Z"));
+    CHECK(UPDATE(set_text("a~0b/date", "2023-02-29T00:00:00Z")) == ERROR_BAD_REQUEST);
+    CHECK(UPDATE(set_text("a~0b/date", "yesterday")) == ERROR_BAD_REQUEST);
+    CHECK(UPDATE(set_text("a~0b/size", "1")) == ERROR_BAD_REQUEST);
+    CHECK(UPDATE(set_text("a~0b/executable", "true")) == ERROR_BAD_REQUEST);
+    CHECK(UPDATE(set_bool("none/executable", true)) == ERROR_FILE_NOT_FOUND);
+}
+
+/* What several changes together do, and that one bad change leaves all as it was. */
+static void test_updates(void)
+{
+    DbValue value = { 0 };
+
+    CHECK(UPDATE(set_empty("new"), set_text("new/type", "folder"), set_empty("other"),
+                 set_text("other/to", "/sd"), set_text("other/type", "link"),
+                 set_bool("a~0b/executable", true), set_bool("a~0b/read_only", true)) == OK);
+    CHECK(text_is("new/type", "folder") && text_is("other/to", "/sd"));
+    CHECK(folder->get(folder, "a~0b/executable", &value) == OK && value.boolean);
+    CHECK(folder->get(folder, "a~0b/read_only", &value) == OK && value.boolean);
+
+    CHECK(UPDATE({ .action = DB_REMOVE, .key = "new" }, set_text("other/size", "1")) ==
+          ERROR_BAD_REQUEST);
+    CHECK(UPDATE({ .action = DB_REMOVE, .key = "new" }, { .action = DB_REMOVE, .key = "none" }) ==
+          ERROR_FILE_NOT_FOUND);
+    CHECK(UPDATE({ .action = DB_REMOVE, .key = "new" }, { .action = DB_REMOVE, .key = "a~0b" }) ==
+          ERROR_FILE_READ_ONLY);
+    CHECK(text_is("new/type", "folder"));
+
+    CHECK(UPDATE(set_empty("new"), set_text("new/type", "folder")) == ERROR_FILE_EXISTS);
+    CHECK(UPDATE(set_empty("x")) == ERROR_BAD_REQUEST);
+    CHECK(UPDATE(set_empty("x"), set_text("x/type", "link")) == ERROR_BAD_REQUEST);
+    CHECK(UPDATE(set_empty("x"), set_text("x/type", "file")) == ERROR_NOT_SUPPORTED);
+
+    /* A removed name can be used again, and what was created can be moved. */
+    CHECK(UPDATE({ .action = DB_REMOVE, .key = "new" }, set_empty("new"),
+                 set_text("new/type", "link"), set_text("new/to", "y"),
+                 { .action = DB_MOVE, .key = "new", .to = folder, .new_key = "moved" }) == OK);
+    CHECK(text_is("moved/to", "y") && folder->get(folder, "new", &value) == ERROR_NOT_FOUND);
+    CHECK(UPDATE({ .action = DB_MOVE, .key = "moved", .to = folder, .new_key = "other" }) ==
+          ERROR_FILE_EXISTS);
+    CHECK(UPDATE({ .action = DB_MOVE, .key = "moved", .to = folder, .new_key = "other",
+                   .replace = true }) == OK && text_is("other/to", "y"));
+}
+
+static void test_database(void)
+{
+    OpenResource *open;
+
+    CHECK(volume_create_folder(v, "db") == OK && volume_create_link(v, "db/link", "x") == OK);
+    CHECK(resolver_open("/tmp/db", OPEN_READ, &open) == OK && resolver_begin(open, &folder) == OK);
+    test_values();
+    test_updates();
+    CHECK(UPDATE(set_bool("a~0b/read_only", false)) == OK);
+    CHECK(UPDATE({ .action = DB_REMOVE, .key = "a~0b" }, { .action = DB_REMOVE, .key = "other" },
+                 { .action = DB_REMOVE, .key = "link" }) == OK);
+
+    /* A folder that was removed while open has nothing, and takes nothing. */
+    CHECK(volume_remove(v, "db") == OK);
+    CHECK(UPDATE(set_empty("x"), set_text("x/type", "folder")) == ERROR_FILE_NOT_FOUND);
+    resolver_end(open);
+    resolver_close(open);
 }
 
 /* ---- The limit ---- */
@@ -294,7 +444,6 @@ static void test_limit(void)
 {
     const size_t room = 50 * PIECE;
     uint8_t *data = malloc(2 * room);
-    VolumeInfo info;
     FileInfo before;
     size_t written;
     File *file = open_new("limit"), *other;
@@ -304,9 +453,8 @@ static void test_limit(void)
     memset(data, 1, 2 * room);
     CHECK(file_append(file, data, 10, &written) == OK);
     set_keep_free(free_memory() - room);
-    CHECK(volume_info(v, &info) == OK && strcmp(info.name, "tmp") == 0 &&
-          strcmp(info.format, "RAM") == 0 && !info.read_only);
-    CHECK(info.free <= room && info.free > room - PIECE && info.size == info.free + PIECE);
+    uint64_t left = ramdisk_free();
+    CHECK(left <= room && left > room - PIECE);
 
     /* A gap, or a size, that doesn't fit changes nothing. */
     CHECK(file_write(file, 2 * room, "x", 1, &written) == ERROR_FILE_NO_SPACE && written == 0);
@@ -322,7 +470,7 @@ static void test_limit(void)
     CHECK(file_write(file, 0, data, 100, &written) == OK && written == 100); /* no new memory */
 
     set_keep_free(free_memory());
-    CHECK(volume_info(v, &info) == OK && info.free == 0);
+    CHECK(ramdisk_free() == 0);
     CHECK(volume_create_folder(v, "folder") == ERROR_FILE_NO_SPACE);
     CHECK(volume_create_link(v, "link", "x") == ERROR_FILE_NO_SPACE);
     CHECK(volume_open(v, "new", OPEN_WRITE | OPEN_CREATE, &other) == ERROR_FILE_NO_SPACE);
@@ -415,15 +563,18 @@ static void measure(void)
 
 void kernel_main(void)
 {
+    static ResourceFiles resources;
+
     resolver_init();
     ramdisk_init();
-    v = ramdisk_volume();
+    v = resource_files(&resources, "/tmp", ramdisk_free);
     test_names();
     test_sizes();
     test_zeros();
     test_too_big();
     test_memory();
     test_list();
+    test_database();
     test_limit();
     measure();
     test_threads(); /* last: the memory of a thread may come back later */

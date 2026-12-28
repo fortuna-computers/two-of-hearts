@@ -3,8 +3,8 @@
 
 #include "part.h"
 #include "ramdisk.h"
+#include "resource-files.h"
 #include "test.h"
-#include "volume.h"
 
 #define LONGEST 1023
 
@@ -102,7 +102,9 @@ static Resource disk = { .type = RESOURCE_BLOCK };
 
 static Volume *tmp(void)
 {
-    return ramdisk_volume();
+    static ResourceFiles files;
+
+    return files.root ? &files.volume : resource_files(&files, "/tmp", ramdisk_free);
 }
 
 static void check_error(int line, const char *path, Error expected)
@@ -189,6 +191,18 @@ static void put_link(const char *path, const char *target)
 }
 
 /* ---- Tests ---- */
+
+static void test_how(void)
+{
+    static const unsigned bad[] = { OPEN_CREATE, OPEN_NEW, OPEN_EMPTY, OPEN_END, 32 | OPEN_WRITE };
+    OpenResource *open;
+
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
+        CHECK(resolver_open("/tmp/how", bad[i], &open) == ERROR_BAD_REQUEST && !open);
+    CHECK(resolver_open("/tmp/how", OPEN_WRITE | OPEN_CREATE | OPEN_END, &open) == OK);
+    resolver_close(open);
+    CHECK(volume_remove(tmp(), "how") == OK);
+}
 
 static void test_module(void)
 {
@@ -629,6 +643,7 @@ void kernel_main(void)
     CHECK(resolver_add("fake", open_fake, fakes) != NULL);
     CHECK(resolver_add("mouse", open_simple, &mouse) != NULL);
     test_module();
+    test_how();
     test_own_folders();
     test_files();
     test_cleaning();

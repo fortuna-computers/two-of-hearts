@@ -4,7 +4,6 @@
 
 #include "part.h"
 #include "places.h"
-#include "volume.h"
 
 #define LINKS 8      /* followed for one path */
 #define LONGEST 1023 /* bytes of a path */
@@ -146,6 +145,10 @@ Error resolver_open(const char *path, unsigned how, OpenResource **open)
 {
     Path p;
 
+    *open = NULL;
+    if (how > (OPEN_WRITE | OPEN_CREATE | OPEN_NEW | OPEN_EMPTY | OPEN_END) ||
+        (how && !(how & OPEN_WRITE)))
+        return ERROR_BAD_REQUEST;
     return open_path(&p, path, how, open);
 }
 

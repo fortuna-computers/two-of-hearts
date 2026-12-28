@@ -4,6 +4,7 @@
 #include "fs.h"
 #include "memory-cards.h"
 #include "ramdisk.h"
+#include "resource-files.h"
 #include "rom.h"
 
 /* OK, or the error of opening it. */
@@ -52,6 +53,7 @@ static void test_fixed(void)
 
 static void test_card(void)
 {
+    static ResourceFiles files;
     ResourceType type;
     OpenResource *open;
     Resource *resource;
@@ -67,7 +69,7 @@ static void test_card(void)
     CHECK(volume_open(sd, "music/a.mp3", OPEN_WRITE | OPEN_NEW, &file) == OK);
     CHECK(file_close(file) == OK);
     CHECK(volume_create_link(sd, "songs", "music") == OK);
-    CHECK(volume_create_link(ramdisk_volume(), "card", "/sd/songs") == OK);
+    CHECK(volume_create_link(resource_files(&files, "/tmp", ramdisk_free), "card", "/sd/songs") == OK);
     CHECK(is("/sd/music/a.mp3", RESOURCE_FILE) && is("/sd/songs/a.mp3", RESOURCE_FILE));
     CHECK(is("/tmp/card/a.mp3", RESOURCE_FILE));
     CHECK(look("/sd/none", &type) == ERROR_FILE_NOT_FOUND);

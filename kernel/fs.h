@@ -9,7 +9,7 @@
 void fs_init(void);
 
 /* Mounts this volume as sd, in place of the first card: for the emulator, whose card can be a
- * folder. It must keep exact dates (volume_now) and write at once; its calls come one at a time.
+ * folder. It must keep exact dates (clock_now) and write at once; its calls come one at a time.
  * Once, before fs_start, also before fs_init. It must stay. */
 void fs_add_volume(Volume *below);
 

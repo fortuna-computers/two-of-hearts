@@ -252,7 +252,7 @@ static void date_file(int fd)
 {
     struct timespec times[2];
 
-    to_times(volume_now(), times);
+    to_times(clock_now(), times);
     (void)!futimens(fd, times);
 }
 
@@ -260,7 +260,7 @@ static void date_place(const Found *p)
 {
     struct timespec times[2];
 
-    to_times(volume_now(), times);
+    to_times(clock_now(), times);
     (void)!utimensat(p->folder, p->name, times, AT_SYMLINK_NOFOLLOW);
 }
 

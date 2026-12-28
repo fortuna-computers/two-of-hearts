@@ -340,7 +340,7 @@ void kernel_main(void)
 {
     images_begin();
     dates_init();
-    volume_set_clock(now, 0);
+    clock_set(now, 0);
     test_format("8M", "mkfs.fat -F 12 -s 8", false, true);
     test_format("20M", "mkfs.fat -F 16", false, false);
     test_format("40M", "mkfs.fat -F 32 -s 1", false, false);

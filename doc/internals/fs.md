@@ -248,7 +248,7 @@ a card, and it is unmounted and mounted by hand in the same way. It can't be tak
 
 The volume must:
 
-- keep exact dates, from [`volume_now`](volume.md#making-a-volume)
+- keep exact dates, from [`clock_now`](clock.md#clock_now)
 - write at once, so that only `file_flush` is needed to save a file
 - stay for ever, and be changed by the rest of the kernel only through fs
 

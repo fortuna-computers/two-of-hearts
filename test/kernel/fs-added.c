@@ -3,6 +3,7 @@
 #include "memory-cards.h"
 #include "ramdisk.h"
 #include "resolver.h"
+#include "resource-files.h"
 #include "volume.h" /* the tests' own, beside this file */
 
 #define WAIT_FOR(condition) \
@@ -194,10 +195,12 @@ static void test_stop(void)
 
 void kernel_main(void)
 {
+    static ResourceFiles files;
+
     make_card(&cards[0], 1000, 1);
     resolver_init();
     ramdisk_init();
-    below = ramdisk_volume();
+    below = resource_files(&files, "/tmp", ramdisk_free);
     CHECK(volume_create_folder(below, ".removed") == OK);
     volume_put(below, ".removed/7", "left");
 

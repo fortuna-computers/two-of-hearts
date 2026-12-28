@@ -7,6 +7,7 @@
 #include "rom-table.h" /* made with the image */
 
 #define VOLUME_FROM_LINUX
+#include "resource-files.h"
 #include "volume.h" /* the tests' own, beside this file */
 
 /* In the main folder, besides volume_content: 4095.bin, 4096.bin, 4097.bin, 300000.bin, A.txt,
@@ -33,8 +34,7 @@ static void test_dates(void)
         const char *path;
         int64_t changed;
     } dates[] = {
-        { "", 1767323045 * SECOND }, /* 2026-01-02 03:04:05 */
-        { "many/file7.txt", 1767323045 * SECOND },
+        { "many/file7.txt", 1767323045 * SECOND }, /* 2026-01-02 03:04:05 */
         { "one", -SECOND / 2 }, /* before 1970 */
         { "folder/inside.txt", 1709214358 * SECOND + 123456 },
         { "link", 2219900889 * SECOND }, /* the link's own; more than 32 bits */
@@ -110,7 +110,6 @@ static void test_read_only(void)
     static const unsigned writing[] = { OPEN_WRITE, OPEN_WRITE | OPEN_CREATE,
                                         OPEN_WRITE | OPEN_NEW, OPEN_WRITE | OPEN_EMPTY };
     FileInfo before, after;
-    VolumeInfo info;
     size_t written = 1;
     File *file;
 
@@ -133,12 +132,10 @@ static void test_read_only(void)
 
     CHECK(volume_look(v, "new") == ERROR_FILE_NOT_FOUND && volume_has(v, "a.txt", "small"));
     CHECK(volume_file_info(v, "a.txt", &after) == OK && after.changed == before.changed &&
-          after.id == before.id && after.size == before.size);
+          after.size == before.size);
     CHECK(volume_is(v, "folder/nothing", FILE_FOLDER));
 
-    CHECK(volume_info(v, &info) == OK && strcmp(info.name, "rom") == 0 &&
-          strcmp(info.format, "ROM") == 0 && info.free == 0 && info.read_only &&
-          info.size == read_value("size") && info.size > LARGE);
+    CHECK(read_value("size") > LARGE);
 }
 
 static void test_platform(void)
@@ -261,12 +258,13 @@ static void test_verify(void)
 
 void kernel_main(void)
 {
+    static ResourceFiles resources;
     uint64_t start = time_now_us();
 
     resolver_init();
     rom_init();
     log_info("test", "rom_init: %u us", (unsigned)(time_now_us() - start));
-    v = rom_volume();
+    v = resource_files(&resources, "/rom", NULL);
     volume_test_reading(v, MORE);
     test_dates();
     test_names();

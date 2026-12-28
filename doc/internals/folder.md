@@ -1,0 +1,162 @@
+# resolver/folder.h
+
+Files and folders as [resources](resolver.md#resource), the same for every module that has them:
+[ramdisk](ramdisk.md) for `/tmp` and [rom](rom.md) for `/rom`. The cards don't do this yet: they are still
+[volumes](volume.md). `kernel/resolver/folder.h` has the code that these modules share.
+
+- [Names](#names)
+- [Links](#links)
+- [A folder as a database](#a-folder-as-a-database)
+- [Changing a folder](#changing-a-folder)
+- [Files that are open](#files-that-are-open)
+- [Errors](#errors)
+- [Functions](#functions)
+
+## Names
+
+The path that a module gets has `/` between names and none at the start or end; `""` is its own folder. An
+empty name, `.`, `..`, and one of more than 255 characters (UTF-16 units, so an emoji counts as two) are
+`ERROR_FILE_BAD_NAME`. The rest depends on the module:
+
+| | Cards | PC folder | `/tmp` | `/rom` |
+|---|---|---|---|---|
+| Control characters, `\ : * ? " < > \|` | `ERROR_FILE_BAD_NAME` | as cards | allowed | allowed |
+| A dot or a space at the end | not found; to create it, `ERROR_FILE_BAD_NAME` | as cards | allowed | allowed |
+| Not valid UTF-8 | | `ERROR_FILE_BAD_NAME` | `ERROR_FILE_BAD_NAME` | not found |
+| More than 255 bytes | allowed | `ERROR_FILE_BAD_NAME` | allowed | allowed |
+| `A.txt` and `a.txt` | the same file | the same file | two files | two files |
+
+## Links
+
+A link is a small thing with the path of something else, of 1 to 1,023 bytes without control characters. It
+doesn't have to lead to anything. A module never follows one: the [resolver](resolver.md#links) does.
+
+## A folder as a database
+
+`list` of a folder gives the names in it, with their details. Each name is an object, whose values describe
+the thing:
+
+| Key | | Of | Can be changed |
+|---|---|---|---|
+| `song.mp3/type` | `"file"`, `"folder"` or `"link"` | all | |
+| `song.mp3/size` | bytes | files | by writing in it |
+| `song.mp3/date` | when it was changed, such as `"2026-12-28T12:34:56.789012Z"`, in UTC | all | yes |
+| `song.mp3/executable` | true or false | files | yes |
+| `song.mp3/read_only` | true or false | all | yes |
+| `song.mp3/to` | where it leads | links | |
+
+In a key, a `~` of a name is written `~0`. A missing name or value is `ERROR_NOT_FOUND`.
+
+A date may have no fraction of a second, or a shorter one. It goes from the year 1 to 9999.
+
+## Changing a folder
+
+`update` takes the changes in the order in which they were made:
+
+- **Create** a folder or a link: the name as an empty object, then its values, one after the other:
+  `music` = {}, `music/type` = `"link"`, `music/to` = `"/sd2/music"`. A name that exists is
+  `ERROR_FILE_EXISTS`. A file is created by [opening](#files-that-are-open) it, so the type `"file"` is
+  `ERROR_NOT_SUPPORTED`.
+- **Change** the date or a mark. Another value is `ERROR_BAD_REQUEST`, and `executable` of a folder is
+  `ERROR_NOT_SUPPORTED`.
+- **Remove** a file, a link or an empty folder.
+- **Move** to another name, to another folder of the same device, or both. What is there is replaced only
+  if the change says so: a file or link by a file or link, an empty folder by a folder. A folder can't go
+  inside itself.
+
+What has the mark `read_only` can't be opened to write, removed or replaced. It can be moved, and
+the mark can be taken off.
+
+All changes are checked before the first is made, so a mistake in one of them leaves all as it was. What
+can't be known before, such as a full memory, stops at that change, and the earlier ones stay. A change of
+a name that an earlier one is about is checked only when its turn comes.
+
+A folder that was removed while it is open has nothing in it, and takes no changes.
+
+## Files that are open
+
+How it is opened is in [`resolver_open`](resolver.md#resolver_open). In a module:
+
+- Everybody who opens one file has the same resource. All see each change at once; the last write wins.
+- **Removing** an open file takes away its name, which is free for another. Those who have it open go on
+  reading and writing, and its space comes back when the last one closes it. So does a file that is
+  replaced.
+- **Moving** it, or a folder above it, changes nothing for who has it open.
+- **A folder that is being listed** can be changed. What was there all the time comes once.
+- A write past the end fills the gap with zeros; if it doesn't fit, nothing changes. If the space ends
+  in the middle, what fitted stays, `*written` says how much, and the error is `ERROR_FILE_NO_SPACE`.
+
+## Errors
+
+| Error | Meaning |
+|---|---|
+| `ERROR_BAD_REQUEST` | A mistake of the caller |
+| `ERROR_NOT_FOUND` | `get` and `list`: no such name or value |
+| `ERROR_FILE_NOT_FOUND` | Nothing there, or a folder of the path is missing |
+| `ERROR_FILE_EXISTS` | Something is already there, of any type |
+| `ERROR_FILE_NOT_FOLDER` | It is a file, or one is in the middle of the path |
+| `ERROR_FILE_IS_FOLDER` | A folder can't be replaced by a file |
+| `ERROR_FILE_IS_LINK` | A link is in the middle of the path |
+| `ERROR_FILE_NOT_EMPTY` | The folder has something in it |
+| `ERROR_FILE_BAD_NAME` | See [Names](#names) |
+| `ERROR_FILE_READ_ONLY` | The device, or the mark |
+| `ERROR_FILE_NO_SPACE` | The device is full |
+| `ERROR_FILE_TOO_BIG` | More bytes than a file can have there |
+
+## Functions
+
+For a module that has files. None of them keeps anything.
+
+### folder_split
+
+```c fragment
+Error folder_split(const char *key, char *name, const char **field);
+```
+
+`song.mp3/size` is the name `song.mp3`, without `~0`, and the field `size`; a key without `/` has the field
+`""`. `name` has `NAME_SIZE` bytes. A key with a third part is `ERROR_NOT_FOUND`.
+
+### folder_get
+
+```c fragment
+Error folder_get(const Details *details, const char *target, const char *field,
+                 DbValue *value);
+```
+
+The answer to `get`, from the [details](resolver.md#names_add) of the thing. `target` is where a link leads,
+or NULL.
+
+### folder_list_fields
+
+```c fragment
+Error folder_list_fields(const Details *details, Names *names);
+```
+
+The answer to `list` of one name: `type`, `size` and the others that it has.
+
+### folder_next_change
+
+```c fragment
+Error folder_next_change(const DbChange **changes, FolderChange *change);
+```
+
+Reads the next thing to do, which may take several changes, and moves `*changes` after it. After the last
+one its `action` is `FOLDER_END`. A `FolderChange` has more than 1.5 KB, so it isn't for the stack.
+
+### folder_changes_name
+
+```c fragment
+bool folder_changes_name(const DbChange *first, const DbChange *end, const char *name);
+```
+
+Is one of the changes before `end` about this name? Then what is there now doesn't tell whether a later
+change is right.
+
+### folder_date_to_text
+
+```c fragment
+void folder_date_to_text(int64_t date, char text[DATE_SIZE]);
+bool folder_date_from_text(const char *text, int64_t *date);
+```
+
+Between microseconds since 1970, UTC, and the text of `date`. False if it isn't a date.

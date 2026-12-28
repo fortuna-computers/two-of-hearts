@@ -473,7 +473,7 @@ void kernel_main(void)
 
     images_begin();
     run("mkdir sd");
-    volume_set_clock(now, 0);
+    clock_set(now, 0);
     Volume *below = card_folder_open(path_on_pc(""), &reason);
     CHECK(below != NULL);
     if (!below)

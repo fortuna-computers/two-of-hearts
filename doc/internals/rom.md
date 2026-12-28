@@ -1,10 +1,8 @@
 # rom.h
 
 The files of `/rom`, which come with the system and can only be read (`kernel/rom.h`). They
-are packed into one file, the image. What can be done with them is in [Volumes](volume.md):
-rom gives one `Volume`, called `rom`, which is always there.
-
-The [resolver](resolver.md) finds its files at `/rom`. Programs can't open anything by path yet.
+are packed into one file, the image. The [resolver](resolver.md) finds them, and what can be done
+with them is in [Files and folders](folder.md). Programs can't open anything by path yet.
 
 - [Adding a file](#adding-a-file)
 - [The script](#the-script)
@@ -88,17 +86,17 @@ file, at most 1 MB in all. Contents are read from the image each time, with
 [`platform_rom_read`](platform.md#platform_rom_read).
 
 - A name is found by halving, so large folders are fast. Capitals matter.
-- Everything has the mark `read_only`. A call that would change something, or opening with
-  `OPEN_WRITE`, is `ERROR_FILE_READ_ONLY`, whatever the path.
-- `id` is the entry's number plus 1.
-- There is no lock, since nothing changes after `rom_init`.
+- Everything has the mark `read_only`, and nothing has the functions that would change it. Opening a file
+  with `OPEN_WRITE`, or creating one, is `ERROR_FILE_READ_ONLY`.
+- The files never change after `rom_init`, so reading has no lock. The list of what is open needs none
+  either: `open` and `close` take turns.
 - On the Nano, 300,000 bytes take 40 ms in calls of 4 KB and 36 ms in larger ones: 7.5 to
   8.3 MB/s, without video.
 
 ## When the image is bad
 
 The system starts anyway. The log says why, the part `rom` has failed, so kshell's `check`
-shows it, and every call of the volume is `ERROR_GONE`.
+shows it, and opening anything in `/rom` is `ERROR_GONE`.
 
 | The log says | |
 |---|---|
@@ -135,13 +133,5 @@ And one action: `do rom verify` reads all the contents and compares their checks
 void rom_init(void);
 ```
 
-Reads the image's table and registers the part. `kernel_start` calls it once, before
-`drivers_start`.
-
-### rom_volume
-
-```c fragment
-Volume *rom_volume(void);
-```
-
-The volume, always the same one, also without a good image.
+Reads the image's table, and registers `/rom` and the part. [`MODULE`](resolver.md#module) has the
+kernel call it.

@@ -1,7 +1,8 @@
-/* The tests that any Volume must pass, on the one in memory. */
+/* The tests that all files must pass, on those in memory. */
 #include "ramdisk.h"
 #include "resolver.h"
 
+#include "resource-files.h"
 #include "volume.h" /* the tests' own, beside this file */
 
 static void put_many(Volume *v)
@@ -17,10 +18,12 @@ static void put_many(Volume *v)
 
 void kernel_main(void)
 {
+    static ResourceFiles files;
+
     resolver_init();
     ramdisk_init();
 
-    Volume *v = ramdisk_volume();
+    Volume *v = resource_files(&files, "/tmp", ramdisk_free);
     volume_put_content(v);
     put_many(v);
     volume_test_reading(v, 0);

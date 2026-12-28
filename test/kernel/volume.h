@@ -15,7 +15,7 @@
 #include <stdlib.h>
 
 #include "test.h"
-#include "volume.h"
+#include "../../kernel/volume.h" /* not this file, which has the same name */
 
 /* Files in the folder "many", named "file0.txt" and so on; each has its number. */
 #define MANY 1000
@@ -174,12 +174,17 @@ static inline void volume_test_content(Volume *v)
             CHECK(volume_try_open(v, c->path, OPEN_READ) == ERROR_FILE_IS_LINK);
             CHECK(volume_try_folder(v, c->path) == ERROR_FILE_IS_LINK);
         }
-        /* Two different ones never have the same id. */
-        for (size_t j = 0; j < i; j++) {
+        /* While one is open, no other has its id. */
+        File *file = NULL;
+        if (c->type == FILE_ORDINARY)
+            CHECK(volume_open(v, c->path, OPEN_READ, &file) == OK && file_info(file, &info) == OK);
+        for (size_t j = 0; file && j < VOLUME_CONTENTS; j++) {
             FileInfo other;
             CHECK(volume_file_info(v, volume_content[j].path, &other) == OK &&
-                  other.id != info.id);
+                  (other.id == info.id) == (j == i));
         }
+        if (file)
+            CHECK(file_close(file) == OK);
     }
 }
 

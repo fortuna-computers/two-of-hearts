@@ -1,12 +1,12 @@
 # rom
 
-The read-only files of `/rom`. Its interface is `Volume` (`fs.md`). Its place among the modules: DECISIONS "The file systems' small choices". What it does: `doc/internals/rom.md`.
+The read-only files of `/rom`. It gives the resolver's callbacks (`resolver.md`). Its place among the modules: DECISIONS "The file systems' small choices". What it does: `doc/internals/rom.md`.
 
 ## Code map
 
 | File | What it has |
 |---|---|
-| `kernel/rom.h`, `kernel/rom.c` | All of the module: the image's table, paths, the calls of `volume.h`, its values and `verify` |
+| `kernel/rom.h`, `kernel/rom.c` | All of the module: the image's table, paths, the functions of its resources, its values and `verify` |
 | `scripts/make-rom.py` | Packs a folder into an image; `--list` checks one |
 | `platform/pc/rom.c` | `platform_rom_read` and `--rom`, over a file |
 | `platform/nano/rom.c`, `partitions.csv` | `platform_rom_read` over the flash partition `rom`; how the flash is divided |

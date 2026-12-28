@@ -1,8 +1,7 @@
 # volume.h
 
-The interface of all file systems (`kernel/volume.h`). A `Volume` is one mounted set of
-files, such as those of a card. Whoever uses it doesn't know what is below: the calls and
-their errors are the same.
+The interface between fs and what keeps the files of a card (`kernel/volume.h`). A `Volume` is one mounted
+set of files. It goes away soon: the module will give its files as [ramdisk](ramdisk.md) does.
 
 - [What is built](#what-is-built)
 - [Paths](#paths)
@@ -16,10 +15,9 @@ their errors are the same.
 ## What is built
 
 The FAT code (`kernel/fs/fat.h`) makes volumes from a disk's sectors, and the module
-[fs](fs.md) uses it to mount the cards. The module [ramdisk](ramdisk.md) has one volume in
-memory, and [rom](rom.md) one of files that can only be read. The emulator has one more, for a card
-that is [a folder of the PC](emulator.md#a-folder). All have every call. What is said here of
-[files that are open](#files-that-are-open) is true of all three modules; the FAT code and
+[fs](fs.md) uses it to mount the cards. The emulator has one more, for a card
+that is [a folder of the PC](emulator.md#a-folder). Both have every call. What is said here of
+[files that are open](#files-that-are-open) is true of fs; the FAT code and
 the PC folder alone need [care](#the-fat-code) with them.
 
 ## Paths
@@ -29,15 +27,7 @@ the PC folder alone need [care](#the-fat-code) with them.
 - `.` and `..` are `ERROR_FILE_BAD_NAME`, as are an empty name and one of more than 255
   characters (UTF-16 units, so an emoji counts as two).
 
-The rest depends on the volume:
-
-| | Cards | PC folder | Memory | `/rom` |
-|---|---|---|---|---|
-| Control characters, `\ : * ? " < > \|` | `ERROR_FILE_BAD_NAME` | as cards | allowed | allowed |
-| A dot or a space at the end | not found; to create it, `ERROR_FILE_BAD_NAME` | as cards | allowed | allowed |
-| Not valid UTF-8 | | `ERROR_FILE_BAD_NAME` | `ERROR_FILE_BAD_NAME` | not found |
-| More than 255 bytes | allowed | `ERROR_FILE_BAD_NAME` | allowed | allowed |
-| `A.txt` and `a.txt` | the same file | the same file | two files | two files |
+The rest depends on the volume: [Names](folder.md#names).
 
 `id` in [`FileInfo`](#fileinfo) tells whether two paths are the same file.
 
@@ -105,7 +95,6 @@ From threads only.
 - Folders: [`volume_open_folder`](#volume_open_folder), [`folder_next`](#folder_next),
   [`folder_close`](#folder_close)
 - The volume: [`volume_info`](#volume_info)
-- The clock of all volumes: [`volume_set_clock`](#volume_set_clock)
 
 ### FileInfo
 
@@ -121,8 +110,7 @@ typedef struct {
 
 - `size`: in bytes. Of a link, that of its target; of a folder, 0.
 - `changed`: microseconds since 1970, UTC. Exact for the
-  [last files changed](fs.md#exact-dates) on a card, which has only steps of 2 seconds, and
-  always in memory.
+  [last files changed](fs.md#exact-dates) on a card, which has only steps of 2 seconds.
 - `id`: two paths with the same `id` are the same file. It may change when the file is
   renamed. Never 0, except from `folder_next`, which doesn't look for it.
 
@@ -187,7 +175,7 @@ Cuts the file, or makes it grow with zeros. If they don't fit, its size stays as
 Error file_flush(File *f);
 ```
 
-When it returns `OK`, what was written would survive a power cut. In memory it does nothing.
+When it returns `OK`, what was written would survive a power cut.
 
 ### file_info
 
@@ -221,7 +209,6 @@ Error volume_change(Volume *v, const char *path, const FileChanges *changes);
 
 Changes the date and the marks of a file, folder or link: those whose `set_` field is true.
 A card keeps dates from 1980 to 2107, in steps of 2 seconds; others become the nearest one.
-Memory keeps any date, exact.
 
 - `read_only`: the file can't be opened for writing, removed or replaced. It can still be
   renamed, and changed by this call.
@@ -310,18 +297,6 @@ The volume's `format` (such as `exFAT`), `size` and `free` in bytes, and `read_o
 `name` is for the module that mounts it; from the FAT code it is empty. The free space may
 take long the first time, since the whole table may have to be read.
 
-### volume_set_clock
-
-```c fragment
-void volume_set_clock(int64_t (*now)(void), int minutes_east);
-```
-
-Gives all volumes the time and the time zone. `now` returns microseconds since 1970, UTC, and
-may be called by any thread, also while a volume has its lock. `minutes_east` is for the dates on cards, which are in local
-time: -180 in Brazil. Until it is called, what changes gets 2026-01-01, and the zone is UTC.
-
-Nobody calls it yet.
-
 ## Making a volume
 
 Fill in a `VolumeFunctions` with one function for each call; a NULL gives
@@ -331,7 +306,7 @@ set `volume` in the last two.
 The inline calls already check `how`, and set `*file`, `*folder`, `*got`, `*written` and
 `name` to nothing before your function runs.
 
-The date of what changes is `volume_now()`, and `volume_minutes_east()` is the time zone.
+The date of what changes comes from [`clock_now`](clock.md#clock_now).
 
 What to do with files that are open is in [Files that are open](#files-that-are-open). A
 volume that has them right on its own does it all; one like the FAT code gets it from
@@ -379,7 +354,7 @@ by ChaN. It reads a [`Sectors`](#sectors), and not a device.
   link if it has one line of text, of 1 to 1,023 bytes, without a line end; any other hidden
   file is an ordinary one. A "system" file is executable.
 - Dates on the card are in local time, with the zone of
-  [`volume_set_clock`](#volume_set_clock). One that was never set is 1980-01-01.
+  [`clock_set`](clock.md#clock_set). One that was never set is 1980-01-01.
 
 ### Sectors
 

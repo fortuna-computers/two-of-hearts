@@ -15,8 +15,9 @@ static _Noreturn void give_up(const char *path)
 void *program_file(const char *name, size_t *size)
 {
     char path[64];
-    FileInfo info;
-    File *file;
+    OpenResource *open;
+    Resource *file;
+    uint64_t length;
     size_t got = 0;
 
     /* The test build starts only the PC link. */
@@ -24,15 +25,16 @@ void *program_file(const char *name, size_t *size)
         resolver_init();
     if (!part_find("rom"))
         rom_init();
-    snprintf(path, sizeof path, "programs/%s.prog", name);
-    if (volume_file_info(rom_volume(), path, &info) != OK ||
-        volume_open(rom_volume(), path, OPEN_READ, &file) != OK)
+    snprintf(path, sizeof path, "/rom/programs/%s.prog", name);
+    if (resolver_open(path, OPEN_READ, &open) != OK || resolver_begin(open, &file) != OK)
         give_up(path);
-    void *content = mem_alloc((size_t)info.size);
-    if (!content || file_read(file, 0, content, (size_t)info.size, &got) != OK ||
-        got != info.size)
+    if (file->type != RESOURCE_FILE || file->size(file, &length) != OK)
         give_up(path);
-    file_close(file);
+    void *content = mem_alloc((size_t)length);
+    if (!content || file->read_at(file, 0, content, (size_t)length, &got) != OK || got != length)
+        give_up(path);
+    resolver_end(open);
+    resolver_close(open);
     *size = got;
     return content;
 }

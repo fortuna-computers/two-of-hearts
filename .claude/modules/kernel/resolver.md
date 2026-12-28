@@ -11,10 +11,13 @@ The choices without a reference are in Decisions, "The small choices".
 | `kernel/resolver.h`, `kernel/resolver/resource.h` | What modules and the kernel use |
 | `kernel/resolver/places.c`, `places.h` | What is registered, the path each one gets, what is open and how many times, removing; its own folders; the part |
 | `kernel/resolver/paths.c` | Cleaning a path, the walk, links; the action `find` |
+| `kernel/resolver/folder.h`, `folder.c` | What modules with files share: the values of a folder, reading the changes of `update`, dates as text |
+| `kernel/clock.h`, `clock.c` | The date and time, and the time zone |
 | `kernel/module.h`, `module.c`, `platform/nano/linker.lf`, `scripts/check-modules.sh` | `MODULE`: the list, how the Nano's linker keeps it, and the check that it is whole |
 | `kernel/utilities/queue.h`, `queue.c` | `Queue` |
-| `kernel/volume-open.c`, `volume-open.h` | Until 7.24: the files of a `Volume` as resources |
+| `kernel/volume-open.c`, `volume-open.h` | Until fs is changed (7.24): the files of a `Volume` as resources |
 | `test/kernel/resolver.c` | A module of the test's own and links in `ramdisk`; several threads |
+| `test/kernel/resource-files.h` | The files of a module, through its resources, for the shared tests of `test/kernel/volume.h` |
 | `test/kernel/resolver-cards.c`, `queue.c` | The paths of the cards; `Queue` |
 | `test/pc/misuse.c`, `crashes.sh` | Each mistake that is a kernel crash |
 

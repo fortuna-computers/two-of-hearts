@@ -18,9 +18,46 @@ typedef enum {
     RESOURCE_LINK,
 } ResourceType;
 
+/* How something is opened. CREATE: a file, if missing. NEW: a file, and an error if there is
+ * something. EMPTY: cut to size 0. END: always write there. The last four need WRITE, which can read
+ * too. */
+enum {
+    OPEN_READ = 0,
+    OPEN_WRITE = 1,
+    OPEN_CREATE = 2,
+    OPEN_NEW = 4,
+    OPEN_EMPTY = 8,
+    OPEN_END = 16,
+};
+
 typedef struct Resource Resource;
-typedef struct DbValue DbValue;
-typedef struct DbChange DbChange;
+
+typedef enum { DB_NULL, DB_BOOL, DB_INT, DB_DECIMAL, DB_TEXT, DB_LIST, DB_OBJECT } DbType;
+
+typedef struct {
+    DbType type;
+    bool boolean;
+    int64_t integer;
+    double decimal;
+    char *text; /* memory of who asks. With text_size 0 it isn't written */
+    size_t text_size;
+} DbValue;
+
+/* `get` answers with a text. ERROR_BAD_REQUEST if it and its zero don't fit; text_size is then what
+ * they need. */
+Error db_value_set_text(DbValue *value, const char *text);
+
+typedef enum { DB_SET = 1, DB_REMOVE, DB_MOVE } DbAction;
+
+/* One of the changes of `update`. In keys, "~1" is a "/" inside a name, and "~0" a "~". */
+typedef struct {
+    DbAction action; /* 0 ends the list */
+    const char *key;
+    DbValue value;       /* DB_SET. DB_LIST or DB_OBJECT: an empty one */
+    Resource *to;        /* DB_MOVE: the folder it goes to, of the same device. Maybe the same */
+    const char *new_key; /* DB_MOVE */
+    bool replace;        /* DB_MOVE: may take the place of another */
+} DbChange;
 
 /* What `list` tells of each name. */
 typedef struct {
@@ -51,7 +88,7 @@ struct Resource {
     /* A database or folder. inside: "" for all of it. list and get may run several at once. */
     Error (*list)(Resource *resource, const char *inside, Names *names);
     Error (*get)(Resource *resource, const char *key, DbValue *value);
-    /* Takes all the changes or none. */
+    /* Checks all the changes before it makes the first. */
     Error (*update)(Resource *resource, const DbChange *changes);
 
     /* A stream. ERROR_NOTHING_NOW: nothing to read, or no room, now. */

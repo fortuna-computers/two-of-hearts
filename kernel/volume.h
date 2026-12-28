@@ -7,7 +7,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "clock.h"
 #include "error.h"
+#include "resolver/resource.h" /* OPEN_READ and the others */
 
 typedef enum { FILE_ORDINARY, FILE_FOLDER, FILE_LINK } FileType;
 
@@ -32,20 +34,6 @@ typedef struct { /* only what has its set_ field true is changed */
     int64_t changed; /* as in FileInfo */
     bool executable, read_only;
 } FileChanges;
-
-/* CREATE: if missing. NEW: create, an error if it exists. EMPTY: cut to size 0.
- * The last three need WRITE, or ERROR_BAD_REQUEST. WRITE can read too. */
-enum { OPEN_READ = 0, OPEN_WRITE = 1, OPEN_CREATE = 2, OPEN_NEW = 4, OPEN_EMPTY = 8 };
-
-/* ---- The clock ---- */
-
-/* now gives microseconds since 1970, UTC. minutes_east: the time zone, for the dates on cards.
- * Until it is called, what changes gets 2026-01-01. */
-void volume_set_clock(int64_t (*now)(void), int minutes_east);
-
-/* For whoever implements a volume: what volume_set_clock got. */
-int64_t volume_now(void);
-int volume_minutes_east(void);
 
 /* ---- Filled in by whoever implements a volume ----
  * Each of these is the first member of a struct of its own. */

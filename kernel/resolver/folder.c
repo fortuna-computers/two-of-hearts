@@ -1,0 +1,305 @@
+#include "resolver/folder.h"
+
+#include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
+
+#define SECOND INT64_C(1000000)
+#define DAY (86400 * SECOND)
+
+Error db_value_set_text(DbValue *value, const char *text)
+{
+    size_t size = strlen(text) + 1;
+    bool fits = size <= value->text_size;
+
+    value->type = DB_TEXT;
+    if (fits)
+        memcpy(value->text, text, size);
+    value->text_size = size;
+    return fits ? OK : ERROR_BAD_REQUEST;
+}
+
+/* ---- Dates ---- */
+
+/* Days since 1970-01-01; years that begin in March make the leap day the last one. */
+static int64_t days_of(int year, int month, int day)
+{
+    int64_t y = year - (month <= 2);
+    int64_t from_march = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1;
+
+    return y * 365 + y / 4 - y / 100 + y / 400 + from_march - 719468;
+}
+
+/* From the year 1 until 9999; what is outside gets the nearest. */
+void folder_date_to_text(int64_t date, char text[DATE_SIZE])
+{
+    int64_t first = days_of(1, 1, 1), last = days_of(10000, 1, 1) * DAY - 1;
+    int month = 1;
+
+    date = date < first * DAY ? first * DAY : date > last ? last : date;
+    int64_t rest = (date % DAY + DAY) % DAY, days = (date - rest) / DAY;
+    int year = 1 + (int)((days - first) / 366); /* never too far, and at most some years behind */
+    while (days_of(year + 1, 1, 1) <= days)
+        year++;
+    while (month < 12 && days_of(year, month + 1, 1) <= days)
+        month++;
+    int day = (int)(days - days_of(year, month, 1)) + 1, seconds = (int)(rest / SECOND);
+    snprintf(text, DATE_SIZE, "%04u-%02u-%02uT%02u:%02u:%02u.%06uZ", (unsigned)year % 10000,
+             (unsigned)month % 100, (unsigned)day % 100, (unsigned)seconds / 3600 % 100,
+             (unsigned)seconds / 60 % 60, (unsigned)seconds % 60, (unsigned)(rest % SECOND));
+}
+
+/* The fraction can be missing, or have fewer digits. */
+bool folder_date_from_text(const char *text, int64_t *date)
+{
+    int year, month, day, hour, minute, second, length = 0;
+    int64_t fraction = 0, unit = SECOND;
+
+    if (strspn(text, "0123456789-:T.Z") != strlen(text) ||
+        sscanf(text, "%4d-%2d-%2dT%2d:%2d:%2d%n", &year, &month, &day, &hour, &minute, &second,
+               &length) != 6 || length != 19)
+        return false;
+    text += length;
+    if (*text == '.')
+        for (text++; *text >= '0' && *text <= '9'; text++) {
+            unit /= 10;
+            fraction += unit * (*text - '0');
+        }
+    if (strcmp(text, "Z") != 0 || year < 1 || month < 1 || month > 12 || day < 1 ||
+        hour > 23 || minute > 59 || second > 59)
+        return false;
+    int64_t days = days_of(year, month, day);
+    if (days >= (month == 12 ? days_of(year + 1, 1, 1) : days_of(year, month + 1, 1)))
+        return false;
+    *date = days * DAY + (hour * INT64_C(3600) + minute * 60 + second) * SECOND + fraction;
+    return true;
+}
+
+/* ---- Keys ---- */
+
+/* Up to the end of the text or the first "/". *after is what follows it, or NULL. */
+static Error read_name(const char *key, char *name, const char **after)
+{
+    size_t length = 0;
+
+    for (; *key && *key != '/'; key++) {
+        char c = *key;
+
+        if (c == '~') {
+            c = *++key == '0' ? '~' : *key == '1' ? '/' : '\0';
+            if (!c)
+                return ERROR_FILE_BAD_NAME;
+        }
+        if (length == NAME_SIZE - 1 || c == '/') /* no file has it in its name */
+            return ERROR_FILE_BAD_NAME;
+        name[length++] = c;
+    }
+    name[length] = '\0';
+    *after = *key ? key + 1 : NULL;
+    return length > 0 ? OK : ERROR_FILE_BAD_NAME;
+}
+
+Error folder_split(const char *key, char *name, const char **field)
+{
+    Error e = read_name(key, name, field);
+
+    if (e == OK && !*field)
+        *field = "";
+    else if (e == OK && (!**field || strchr(*field, '/')))
+        e = ERROR_NOT_FOUND;
+    return e;
+}
+
+/* ---- Details ---- */
+
+static const char *type_name(ResourceType type)
+{
+    return type == RESOURCE_FOLDER ? "folder" : type == RESOURCE_LINK ? "link" : "file";
+}
+
+static Error give_bool(DbValue *value, bool boolean)
+{
+    value->type = DB_BOOL;
+    value->boolean = boolean;
+    return OK;
+}
+
+Error folder_get(const Details *details, const char *target, const char *field, DbValue *value)
+{
+    char date[DATE_SIZE];
+
+    if (!*field) {
+        value->type = DB_OBJECT;
+        return OK;
+    }
+    if (strcmp(field, "type") == 0)
+        return db_value_set_text(value, type_name(details->type));
+    if (strcmp(field, "date") == 0) {
+        folder_date_to_text(details->changed, date);
+        return db_value_set_text(value, date);
+    }
+    if (strcmp(field, "read_only") == 0)
+        return give_bool(value, details->read_only);
+    if (strcmp(field, "to") == 0 && target)
+        return db_value_set_text(value, target);
+    if (details->type == RESOURCE_FILE) {
+        if (strcmp(field, "executable") == 0)
+            return give_bool(value, details->executable);
+        if (strcmp(field, "size") == 0) {
+            value->type = DB_INT;
+            value->integer = (int64_t)details->size;
+            return OK;
+        }
+    }
+    return ERROR_NOT_FOUND;
+}
+
+Error folder_list_fields(const Details *details, Names *names)
+{
+    static const struct {
+        const char *name;
+        bool file, folder, link; /* who has it */
+    } fields[] = {
+        { "type", true, true, true },        { "size", true, false, false },
+        { "date", true, true, true },        { "executable", true, false, false },
+        { "read_only", true, true, true },   { "to", false, false, true },
+    };
+    Error e = OK;
+
+    for (size_t i = 0; i < sizeof fields / sizeof fields[0] && e == OK; i++)
+        if (details->type == RESOURCE_FOLDER ? fields[i].folder
+            : details->type == RESOURCE_LINK ? fields[i].link : fields[i].file)
+            e = names_add(names, fields[i].name, NULL);
+    return e;
+}
+
+/* ---- Changes ---- */
+
+static Error read_bool(const DbValue *value, bool *set, bool *to)
+{
+    *set = true;
+    *to = value->boolean;
+    return value->type == DB_BOOL ? OK : ERROR_BAD_REQUEST;
+}
+
+/* One of the values of what is created or changed. */
+static Error set_field(FolderChange *c, const char *field, const DbValue *value)
+{
+    bool creating = c->action == FOLDER_CREATE;
+
+    if (strcmp(field, "executable") == 0)
+        return read_bool(value, &c->set_executable, &c->executable);
+    if (strcmp(field, "read_only") == 0)
+        return read_bool(value, &c->set_read_only, &c->read_only);
+    if (value->type != DB_TEXT)
+        return ERROR_BAD_REQUEST;
+    if (strcmp(field, "date") == 0) {
+        c->set_date = true;
+        return folder_date_from_text(value->text, &c->date) ? OK : ERROR_BAD_REQUEST;
+    }
+    if (creating && strcmp(field, "to") == 0) {
+        c->target = value->text;
+        return OK;
+    }
+    if (creating && strcmp(field, "type") == 0) {
+        c->type = strcmp(value->text, "folder") == 0 ? RESOURCE_FOLDER : RESOURCE_LINK;
+        return c->type == RESOURCE_FOLDER || strcmp(value->text, "link") == 0
+                   ? OK : ERROR_NOT_SUPPORTED; /* files are created by opening them */
+    }
+    return ERROR_BAD_REQUEST; /* fixed, or no such thing */
+}
+
+static bool is_link_target(const char *text)
+{
+    size_t size = 0;
+
+    for (; text[size]; size++)
+        if (size == TARGET_SIZE - 1 || (unsigned char)text[size] < ' ' || text[size] == 0x7f)
+            return false;
+    return size > 0;
+}
+
+static Error check_new(const FolderChange *c, bool has_type)
+{
+    if (!has_type)
+        return ERROR_BAD_REQUEST;
+    if (c->type == RESOURCE_LINK)
+        return c->target && is_link_target(c->target) ? OK : ERROR_BAD_REQUEST;
+    return c->target ? ERROR_BAD_REQUEST : OK;
+}
+
+/* All that is set of one name, one after the other. */
+static Error read_values(const DbChange **changes, FolderChange *c, const char *field)
+{
+    bool has_type = false;
+    char *name = c->new_name; /* free here: only a move has it */
+    Error e = OK;
+
+    if (*field) {
+        c->action = FOLDER_EDIT;
+    } else {
+        if ((*changes)->value.type != DB_OBJECT)
+            return ERROR_BAD_REQUEST;
+        c->action = FOLDER_CREATE;
+        (*changes)++;
+    }
+    for (; e == OK && (*changes)->action == DB_SET; (*changes)++) {
+        e = folder_split((*changes)->key, name, &field);
+        if (e == OK && (!*field || strcmp(name, c->name) != 0))
+            break; /* of the next one */
+        if (e == OK)
+            e = set_field(c, field, &(*changes)->value);
+        has_type |= strcmp(field, "type") == 0;
+    }
+    c->new_name[0] = '\0';
+    return e == OK && c->action == FOLDER_CREATE ? check_new(c, has_type) : e;
+}
+
+Error folder_next_change(const DbChange **changes, FolderChange *c)
+{
+    const DbChange *now = *changes;
+    const char *field;
+
+    memset(c, 0, sizeof *c);
+    if (!now->action)
+        return OK;
+    Error e = folder_split(now->key, c->name, &field);
+    if (e != OK)
+        return e == ERROR_NOT_FOUND ? ERROR_BAD_REQUEST : e;
+    if (now->action == DB_SET)
+        return read_values(changes, c, field);
+    if (*field)
+        return ERROR_BAD_REQUEST;
+    (*changes)++;
+    c->action = FOLDER_REMOVE;
+    if (now->action == DB_REMOVE)
+        return OK;
+    c->action = FOLDER_MOVE;
+    c->to = now->to;
+    c->replace = now->replace;
+    e = folder_split(now->new_key, c->new_name, &field);
+    return e == OK && *field ? ERROR_FILE_BAD_NAME : e;
+}
+
+/* The name of a key without its "~", compared as it is read. */
+static bool key_is_of(const char *key, const char *name)
+{
+    for (; *key && *key != '/'; key++, name++) {
+        char c = *key;
+
+        if (c == '~' && key[1])
+            c = *++key == '0' ? '~' : '/';
+        if (c != *name)
+            return false;
+    }
+    return !*name;
+}
+
+bool folder_changes_name(const DbChange *first, const DbChange *end, const char *name)
+{
+    for (; first < end; first++)
+        if (key_is_of(first->key, name) ||
+            (first->action == DB_MOVE && key_is_of(first->new_key, name)))
+            return true;
+    return false;
+}
