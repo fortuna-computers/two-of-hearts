@@ -581,7 +581,7 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `audio` | `/dev/audio`: mixer, synthesizer, beep |
 | `net` | `/net`: connections, names, Wi-Fi |
 | `bluetooth` | `/dev/bluetooth`: searching and pairing |
-| `storage` | `/dev/storage/sd`: the raw card and its details |
+| `storage` | `/dev/sd`: the raw card and its details |
 | `introspection` | Kernel calls, for debugging only, that give the values and actions of every driver and module to one debugging program in the GUI and to the PC link (7.18) |
 | `i2c` | `/dev/i2c`: exchanges with the chips on the bus, for programs. Its driver is `i2c_bus` |
 | `system` | The small ones: `/dev/clock`, `power`, `random`, `null`, `log` |
@@ -638,7 +638,7 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Desi
 - **Power cuts**: a mark on the card and a message, no check at start; a repair program (DECISIONS "After a power cut the kernel says the card may need a repair, and doesn't check it").
 - **FAT**: FatFs (DECISIONS "The FAT code is FatFs, our own copy").
 - **Formats**: FAT and exFAT (DECISIONS "Cards in FAT and in exFAT"), in the card's first partition that has one of them (DECISIONS "Only the first partition of a card that we can read").
-- **Mounting**: by itself, when a card is put in and at startup (DECISIONS "Cards are mounted and unmounted by themselves"). `/settings/mounts` (DECISIONS "What is mounted is in `/settings/mounts`") has an entry for each mounted folder, with the card it comes from: `{ "/sd": "/dev/storage/sd" }`. By hand: removing the entry, or adding it.
+- **Mounting**: by itself, when a card is put in and at startup (DECISIONS "Cards are mounted and unmounted by themselves"). `/settings/mounts` (DECISIONS "What is mounted is in `/settings/mounts`") has an entry for each mounted folder, with the card it comes from: `{ "/sd": "/dev/sd" }`. By hand: removing the entry, or adding it.
 - **Formatting and repairing**: the programs `format` and `repair` (DECISIONS "Formatting and repairing a card are ordinary programs, `format` and `repair`").
 - **What it can do** (DECISIONS "What fs can do"), and `ramdisk`, the FAT code and the PC folder too:
   - Files: open, close, read or write at a position, write at the end, change the size, save to the card now.
@@ -653,7 +653,7 @@ Open, for the settings module: whether removing a key from a database in `/setti
 
 ### Devices
 
-The card's sectors are a block, `/dev/storage/sd/data`, below the files in `/sd` (Andre's idea, 2026-12-24); its size, name and serial number are in `/dev/storage/sd/settings`. It is written only while `/sd` isn't mounted (DECISIONS "The raw card can be written only while its files are not mounted").
+The card's sectors are a block, `/dev/sd/data`, below the files in `/sd` (Andre's idea, 2026-12-24); its size, name and serial number are in `/dev/sd/settings`. It is written only while `/sd` isn't mounted (DECISIONS "The raw card can be written only while its files are not mounted").
 
 All decided, except what is marked "to define" or "to test":
 - `/dev/keyboard`: key events as short text (DECISIONS). To define: the list of two-letter codes (F10 to F12 need one that fits), and repeats while a key is held.

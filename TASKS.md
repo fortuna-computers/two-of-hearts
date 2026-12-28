@@ -68,7 +68,7 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.6 `ipc`: the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`. | 7.8 | ✅ | | | Opus |
 | 7.9 `system`: `/dev/clock`, `power`, `random`, `null`, `log`. The simplest devices, so the first to try the way from a program to a device. | 7.8 | ✅ | | | Opus |
 | 7.10 `settings`: `/settings`, its two layers, the secrets, and `/settings/mounts`. | 7.5 | | | | Opus |
-| 7.11 `storage`: `/dev/storage/sd`, the raw card and its details. | 7.8 | ✅ | | | Opus |
+| 7.11 `storage`: `/dev/sd`, the raw card and its details. | 7.8 | ✅ | | | Opus |
 | 7.7 `copy`: copies and moves between places, and their jobs. | 7.8 | ✅ | | | Opus |
 | 7.12 `input`: `/dev/keyboard` and `/dev/mouse`, also written by the PC (3.8), with positions for the mouse. | 7.8 | ✅ | | | Opus |
 | 7.17 `windows`: `/dev/screen` (video mode, framebuffer, palette) and, on top of it and of `input`, the windows: offscreen buffers, z-order, drawing, damage, who gets the input. `/dev/screen` can be designed and built first; the windows go with the window manager's design (section 12). Includes the former 7.13. Takes over setting the mode at the start from kshell (4.2e). First settle "Video on another board" (`modules/kernel/video.md`, open questions). | 7.8, 7.10, 7.12 | | | | Opus |
@@ -87,8 +87,8 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 11.1 `format`: prepares a card as FAT32 or exFAT, through `/dev/storage/sd/data`. | 7.11 | ✅ | | | |
-| 11.2 `repair`: checks a FAT card and frees lost space, through `/dev/storage/sd/data`. exFAT later, with its half-written names (`modules/kernel/fs.md`). | 7.11 | ✅ | | | |
+| 11.1 `format`: prepares a card as FAT32 or exFAT, through `/dev/sd/data`. | 7.11 | ✅ | | | |
+| 11.2 `repair`: checks a FAT card and frees lost space, through `/dev/sd/data`. exFAT later, with its half-written names (`modules/kernel/fs.md`). | 7.11 | ✅ | | | |
 
 ### 12. Window manager
 
