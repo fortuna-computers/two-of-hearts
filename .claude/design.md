@@ -515,7 +515,7 @@ The same table lists the actions of the driver or module (DECISIONS "Drivers and
 
 `check` prints only what looks wrong, and runs by itself when kshell opens. A row of a table can say what is normal for its value, such as "free memory: at least 1 MB" (DECISIONS "Kshell points at what looks wrong: `check`").
 
-`ps` lists the processes, and `ps 12` shows one in detail (DECISIONS "Kshell shows what a process is doing, not only its numbers"), with lines such as `thread 2: waiting 40 s for the lock of /share/list, held by process 15`. It also shows the address in the code where each thread is.
+`ps` lists the processes, and `ps 12` shows one in detail (DECISIONS "Kshell shows what a process is doing, not only its numbers"), with lines such as `thread 2: waiting 40 s for the lock of /shared/list, held by process 15`. It also shows the address in the code where each thread is.
 
 Each command on a resource takes a path, and opens and closes it by itself: `read /sd/notes.txt`, `write /proc/12/signals stop` (DECISIONS "Kshell's commands on resources open and close by themselves").
 
@@ -595,7 +595,7 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 |---|---|
 | `resolver` | Where programs reach everything, by a path, as a stream, a block or a database. Gives each module its path, finds what is at a path, follows links, lists `/` and `/dev`, and calls the module that has the thing. Also the common work: databases to and from TOML and JSON, changes not flushed yet, waiting, turns between threads |
 | `process` | `/proc`: starting and ending programs, threads, memory, `signals`, pause, registered names. Also what each program has open: positions, locks, waiting for several at once, closing everything when it ends |
-| `ipc` | The streams, blocks, databases and mutexes that programs create, in `/share` and `/proc` |
+| `ipc` | The streams, blocks, databases and mutexes that programs create, in `/shared` and `/proc` |
 | `settings` | `/settings`: the defaults from `/rom/settings` plus the changes in `/sd/settings` ("Settings" below) |
 | `copy` | Copies and moves between places of different modules or cards, and the progress of those in the background (`/proc/<number>/jobs`) |
 | `fs` | Files on the card, and mounting; `/dev/sd`: the raw card and its details, only to read |
@@ -663,7 +663,7 @@ Programs reach everything through it (DECISIONS "`resolver` and `view` are one m
 - **Removing what is open**: the name goes at once, the contents with the last user (DECISIONS "Removing something that is open").
 - **Moves between two modules** belong to `copy`: a move works on two open folders, not on paths.
 
-What programs create to communicate, in `/share` and in their `/proc` folders, belongs to the module `ipc` (DECISIONS "The module `ipc` owns what programs create to communicate"; "Communication between programs (IPC)" below).
+What programs create to communicate, in `/shared` and in the folder `shared` of each program and thread, belongs to the module `ipc` (`modules/kernel/ipc.md`; DECISIONS "The module `ipc` owns what programs create to communicate"; "Communication between programs (IPC)" below).
 
 ### File systems
 
@@ -743,10 +743,11 @@ A program's folder (DECISIONS), as sketched so far:
     settings    database   priority, memory limit
     pause       empty      present while the program is paused; creating it pauses, removing it continues
     signals     stream     "stop", "ended 14 0": same format for all programs; always there
-    windows     database   an example of a resource the program created
-    pixels      block      another one: shared memory
+    shared/                what the program created (`modules/kernel/ipc.md`), such as
+        windows database
+        pixels  block      shared memory
     jobs/1      database   a copy or move in progress: from, to, done, total
-    threads/2/             a thread's folder, with the resources and locks it creates
+    threads/2/             a thread's folder, with a `shared` of its own
 ```
 
 If it registers a name/id such as `player/1`, `/proc/player/1` is a link to `/proc/12` for as long as it runs (DECISIONS).
@@ -855,7 +856,7 @@ any        res_info(path)
 - **From an open stream to its settings**: they are separate resources (DECISIONS), but POSIX's `tcsetattr`, `setsockopt` and `ioctl` get an open descriptor and no path. The library remembers the path of each descriptor, including those a program was started with, and finds the settings from it.
 - **POSIX settings calls are translations**: `tcsetattr`'s fixed structure becomes changes of the matching keys and one `res_flush`, all or nothing. Settings POSIX has no call for are reached with the `db_` calls.
 - **Folders** are databases (DECISIONS). `db_set_empty` and a flush make a new name in one, and opening makes a file (`modules/kernel/resolver.md`). `db_move` renames a key, or moves it to another database, and can replace what exists in the same step, as POSIX's `rename` needs (`modules/kernel/resolver.md`). Between two storage devices it copies and then removes (DECISIONS); the flush waits for it, and a job shows it (`modules/kernel/resolver.md`); to define: what a finished or failed job shows, how long it stays, and what happens to it when its program ends. The entry of a resource describes it (type, size, date; DECISIONS), not its contents. POSIX promises that a rename or move is one step; FAT can't fully guarantee it in a power cut.
-- **Names**: files, devices and running programs share one tree (DECISIONS). The kernel owns `/`, with `/proc`, `/sd`, `/rom`, `/tmp`, `/share`, `/dev`, `/settings` and `/net` (DECISIONS); more are added as the design goes. Open: whether windows are in it too. Links such as `/bin` can give POSIX software the paths it expects. Programs can't create them in `/` (DECISIONS "The resolver's small choices"), so the kernel would register them at the start; which ones is left for the POSIX layer (Andre, 2026-12-27). To look at later: flash encryption.
+- **Names**: files, devices and running programs share one tree (DECISIONS). The kernel owns `/`, with `/proc`, `/sd`, `/rom`, `/tmp`, `/shared`, `/dev`, `/settings` and `/net` (DECISIONS); more are added as the design goes. Open: whether windows are in it too. Links such as `/bin` can give POSIX software the paths it expects. Programs can't create them in `/` (DECISIONS "The resolver's small choices"), so the kernel would register them at the start; which ones is left for the POSIX layer (Andre, 2026-12-27). To look at later: flash encryption.
 
 A flush applies all the changes, or none (`modules/kernel/resolver.md` "A flush is a commit"). The kernel turns a database into TOML or JSON text and back (DECISIONS).
 - **POSIX**: `read`, `write` and `lseek` use the stream, which has the position; `pread`, `pwrite` and `mmap` a block of the same file, which the library opens when it needs it. A database therefore opens in an editor such as vi as its text, TOML or JSON (DECISIONS "The name of a file says if it is TOML or JSON").

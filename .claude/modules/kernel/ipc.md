@@ -1,0 +1,37 @@
+# ipc
+
+The module `ipc` (tasks 7.6a and 7.6b): the names and owners of the streams, blocks and databases that programs create to communicate. Their contents are the resolver's (`resolver.md` "Streams", "Blocks", "Databases"). The design: DECISIONS "The module `ipc` owns what programs create to communicate".
+
+```
+/shared/                      stays until somebody removes it, or a restart
+/proc/12/shared/              what program 12 created; ends with it
+/proc/12/threads/2/shared/    what its thread 2 created; ends with the thread
+```
+
+## Code map
+
+Begun by 7.6a.
+
+## Decisions
+
+- **2026-12-28, A mutex that stands alone is an empty block (7.6).** (Andre.) A program creates `type = "block"`, `size = 0`, opens it with `block_open` and uses `res_lock`. Why: every resource already has a lock, so the kernel needs nothing new, while none of the open calls could open a mutex. The cost: the name "block" doesn't say that it's a mutex; the C library can hide it with a small `mutex_create`. Rejected: `type = "mutex"` with a call `mutex_open` (a fourth type, with no data); no such mutexes.
+
+- **2026-12-28, A program's streams end with it, except pipes (7.6).** (Andre.) When a program ends, whoever has open a stream of its `shared` gets `ERROR_GONE`, also in the middle of a wait, and messages not yet read are lost. Pipes go on, since they end with their last writer or reader: `ls | more` survives the shell that created the pipe. Blocks and databases go on until their last user closes them. Nothing of this touches `/shared`, which belongs to no program. Why: a client learns at once that its server is gone, instead of writing to a queue that nobody reads. The cost: two behaviours. Rejected: all go on for those who have them open, as removed files do.
+
+- **2026-12-28, What a program creates is in `/proc/12/shared` (7.6).** (Andre's idea.) Not directly in `/proc/12`, where the kernel has `info`, `settings`, `signals`, `pause` and `threads`. The same for a thread. Why: the two kinds of names never clash, not even with names that the kernel gets later; and `process` only knows that `shared` exists, so the interface has three functions. The cost: a longer path. Rejected: one folder, with `process` passing to `ipc` the names it doesn't know (it would join two lists and divide the changes), or with `ipc` having all of it (`pause` would be a special case there).
+
+- **2026-12-28, `/share` is now `/shared` (7.6).** (Andre.) Why: one word for one idea, what programs created to communicate, of the whole system or of one program.
+
+- **2026-12-28, The small choices of `ipc` (7.6).** (Claude's picks, Andre agreed.)
+  - Folders and links are allowed in every `shared`. Why: the POSIX library can use names with folders.
+  - Names are as in `/tmp`: 255 characters, and `A` isn't `a`.
+  - A listing shows `type`, `date` (of the creation) and the options it was created with. None can be changed, but the size of a block, with `block_resize`.
+  - A database is created empty, and filled after it is opened. It keeps comments, and has at most 1 MB as text.
+  - Renaming works inside one `shared`, its folders included. To another one it is `ERROR_NOT_SUPPORTED`. Why: the thing would change owner.
+  - Removing by hand takes only the name; those who have it open go on. Only the end of the program or thread gives `ERROR_GONE`.
+  - A folder that isn't empty can't be removed.
+  - Any program can create in the `shared` of another; it ends with the program whose folder it is.
+  - After `process_replace` the program's `shared` stays. Why: the number stays.
+  - `signals` of a program that ended is `ERROR_GONE` too.
+  - `OPEN_CREATE` of a missing name is `ERROR_NOT_SUPPORTED`. Why: it creates files, which belong in `/tmp`.
+  - No largest number of things; creating leaves `MEMORY_KEPT_FREE` free.

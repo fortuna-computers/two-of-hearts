@@ -21,4 +21,4 @@ The numbers: it takes one, usually 1. Tests that expect the first program to be 
 
 ## Documents
 
-`process.md`, `pc-link.md`. Code map. `STATUS.md`: `process` is built, but for 7.8e4; what waited for it: `ipc` (7.6), 3.5c, 4.3, 7.9d.
+`process.md`, `pc-link.md`. Code map. `STATUS.md`: `process` is built, but for 7.8e4; what waited for it: `ipc` for programs (7.6b), 3.5c, 4.3, 7.9d.

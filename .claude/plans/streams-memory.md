@@ -1,6 +1,6 @@
 # Streams in memory (7.5b3)
 
-Goal: the streams that programs will create, pipes included: a queue in memory that the resolver manages. `ipc` (7.6) and `process` (`signals`, 7.8) will create them. After 7.5b1.
+Goal: the streams that programs will create, pipes included: a queue in memory that the resolver manages. `ipc` (7.6a) and `process` (`signals`, 7.8) will create them. After 7.5b1.
 
 Decisions: DECISIONS "Two kinds of stream: one reader each, or everyone", "A stream ends with its writers only if it was created so", "Messages are streams that keep boundaries", "The kernel says who sent a message"; `modules/kernel/resolver.md` "Streams", "A write to a stream is one piece", "The plan of streams and blocks (7.5b)".
 
