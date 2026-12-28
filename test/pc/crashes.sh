@@ -65,8 +65,8 @@ expect_crash misuse argument-no-name  'action act: an argument has no name'
 expect_crash misuse argument-no-names 'action act: argument color has no names'
 expect_crash misuse two-arguments     'action act: argument same is there twice'
 expect_crash misuse many-arguments    'action act has more than 8 arguments'
-expect_crash misuse add-volume-twice  'fs_add_volume called twice'
-expect_crash misuse add-volume-late   'fs_add_volume called too late'
+expect_crash misuse add-tree-twice  'fs_add_tree called twice'
+expect_crash misuse add-tree-late   'fs_add_tree called too late'
 expect_crash misuse type-empty        'resolver_add: "" can'"'t be a type"
 expect_crash misuse type-with-slash   'resolver_add: "sd/data" can'"'t be a type"
 expect_crash misuse type-with-dot     'resolver_add: ".." can'"'t be a type"

@@ -5,23 +5,23 @@
 #include <string.h>
 #include <strings.h>
 
+#include "clock.h"
 #include "fs/dates.h"
 #include "log.h"
 #include "platform.h"
 
 typedef struct Shared Shared;
-typedef struct Listed Listed;
 
 typedef struct {
-    Volume volume;
-    Volume *below;
+    FileTree tree;
+    FileTree *below;
     const char *name;
     bool has_exact_dates;   /* below, so dates.c isn't used */
     Shared *files;          /* open */
-    Listed *folders;        /* open */
+    Held *held;             /* folders and links that are open */
     uint64_t removed_id;    /* of REMOVED_FOLDER; 0 while there is none */
     unsigned removed_count; /* the last name given there */
-    char entry[FILE_NAME_SIZE]; /* for one call at a time: threads' stacks are small */
+    char entry[NAME_SIZE]; /* for one call at a time: threads' stacks are small */
 } Files;
 
 /* A file that is open, once for all its users. */
@@ -56,17 +56,24 @@ struct Entry {
 };
 
 /* A folder that is being listed. */
-struct Listed {
+typedef struct {
     Folder folder;
+    Held *held;
     Folder *below; /* NULL: only `rest` is left, and then `failed`, or the end if that is OK */
     Entry *rest;
     Error failed;
-    uint64_t id; /* 0 after it was removed */
+} Listed;
+
+struct Held {
+    FileTree *tree;
+    FileType type;
+    uint64_t id;           /* 0 after it was removed */
     char *path, *new_path; /* as in Shared. With room for a name after it */
-    Listed *next;
+    Listed *listed;        /* or NULL */
+    Held *next;
 };
 
-/* ---- Exact dates, for a volume that doesn't keep them ---- */
+/* ---- Exact dates, for a tree that doesn't keep them ---- */
 
 static void set_date(const Files *v, uint64_t id, int64_t changed, int64_t saved)
 {
@@ -121,7 +128,7 @@ static Error find_folder_id(Files *v, char *path, size_t length, uint64_t *id)
     FileInfo info;
 
     path[length] = '\0';
-    Error e = volume_file_info(v->below, path, &info);
+    Error e = tree_file_info(v->below, path, &info);
     path[length] = after;
     *id = e == OK ? info.id : 0;
     return e;
@@ -222,7 +229,7 @@ static void set_date_of_new(Files *v, const char *path, int64_t started)
 {
     FileInfo info;
 
-    if (volume_file_info(v->below, path, &info) == OK)
+    if (tree_file_info(v->below, path, &info) == OK)
         set_date(v, info.id, started, clock_now());
 }
 
@@ -256,7 +263,7 @@ static Error save_changes(Files *v, Shared *s)
 
 static Error set_read_only(Files *v, const char *path, bool read_only)
 {
-    return volume_change(v->below, path,
+    return tree_change(v->below, path,
                          &(FileChanges){ .set_read_only = true, .read_only = read_only });
 }
 
@@ -269,7 +276,7 @@ static void open_below(Files *v, Shared *s, unsigned how)
 
     s->failed = marked ? set_read_only(v, s->path, false) : OK;
     if (s->failed == OK)
-        s->failed = volume_open(v->below, s->path, (s->writable ? OPEN_WRITE : OPEN_READ) | how,
+        s->failed = tree_open(v->below, s->path, (s->writable ? OPEN_WRITE : OPEN_READ) | how,
                                 &s->below);
     if (marked)
         set_read_only(v, s->path, true);
@@ -333,7 +340,7 @@ static Error open_first(Files *v, const char *path, unsigned how, bool is_new, S
 {
     int64_t started = clock_now();
     File *below;
-    Error e = volume_open(v->below, path, how, &below);
+    Error e = tree_open(v->below, path, how, &below);
 
     if (e == OK)
         e = make_shared(v, path, below, shared);
@@ -356,7 +363,7 @@ static Error open_shared(Files *v, const char *path, unsigned how, Shared **shar
 
     if (how & OPEN_NEW)
         return open_first(v, path, how, true, shared);
-    Error e = volume_open(v->below, path, OPEN_READ, &below);
+    Error e = tree_open(v->below, path, OPEN_READ, &below);
     if (e == ERROR_FILE_NOT_FOUND && (how & OPEN_CREATE))
         return open_first(v, path, how, true, shared);
     if (e != OK)
@@ -389,7 +396,7 @@ static Error end_shared(Files *v, Shared *s)
         forget_date(v, s->info.id);
     close_below(s);
     if (s->removed) {
-        Error remove_error = volume_remove(v->below, s->path);
+        Error remove_error = tree_remove(v->below, s->path);
 
         forget_date(v, s->info.id);
         if (remove_error != OK && remove_error != ERROR_GONE)
@@ -404,9 +411,9 @@ static Error end_shared(Files *v, Shared *s)
     return e;
 }
 
-static Error open_file(Volume *volume, const char *path, unsigned how, File **file)
+static Error open_file(FileTree *tree, const char *path, unsigned how, File **file)
 {
-    Files *v = (Files *)volume;
+    Files *v = (Files *)tree;
     Shared *s;
     Error e = how & (OPEN_CREATE | OPEN_NEW) ? check_new_path(v, path) : check_path(v, path);
 
@@ -421,14 +428,14 @@ static Error open_file(Volume *volume, const char *path, unsigned how, File **fi
         return e;
     }
     s->users++;
-    *user = (User){ .file.volume = volume, .shared = s, .may_write = how & OPEN_WRITE };
+    *user = (User){ .file.tree = tree, .shared = s, .may_write = how & OPEN_WRITE };
     *file = &user->file;
     return OK;
 }
 
 static Error close_file(File *file)
 {
-    Files *v = (Files *)file->volume;
+    Files *v = (Files *)file->tree;
     User *user = (User *)file;
     Shared *s = user->shared;
     bool wrote = user->may_write;
@@ -477,17 +484,6 @@ static Error write_file(File *file, uint64_t position, const void *from, size_t 
     return end_change(s, e, *written > 0);
 }
 
-static Error append_to_file(File *file, const void *from, size_t size, size_t *written)
-{
-    Shared *s;
-    Error e = begin_change(file, &s);
-
-    if (e != OK)
-        return e;
-    e = file_append(s->below, from, size, written);
-    return end_change(s, e, *written > 0);
-}
-
 static Error set_file_size(File *file, uint64_t size)
 {
     FileInfo before;
@@ -505,7 +501,7 @@ static Error set_file_size(File *file, uint64_t size)
 static Error flush_file(File *file)
 {
     User *user = (User *)file;
-    Error e = save((Files *)file->volume, user->shared);
+    Error e = save((Files *)file->tree, user->shared);
 
     return user->may_write ? take_save_error(user->shared, e) : e;
 }
@@ -518,16 +514,69 @@ static Error info_of_file(File *file, FileInfo *info)
         return s->failed;
     *info = s->info;
     info->size = 0;
-    get_shared_info((Files *)file->volume, s, info);
+    get_shared_info((Files *)file->tree, s, info);
     return OK;
 }
 
-/* ---- Folders that are listed ---- */
+/* ---- Folders and links that are open ---- */
 
 /* With room for the name of what is in it. */
 static char *copy_folder_path(const char *path)
 {
-    return copy_path(path, 1 + FILE_NAME_SIZE);
+    return copy_path(path, 1 + NAME_SIZE);
+}
+
+Error files_hold(FileTree *tree, const char *path, Held **held)
+{
+    Files *v = (Files *)tree;
+    FileInfo info;
+    Error e = check_path(v, path);
+
+    if (e == OK)
+        e = tree_file_info(v->below, path, &info);
+    if (e != OK)
+        return e;
+    Held *h = mem_alloc(sizeof *h);
+    char *copy = copy_folder_path(path);
+    if (!h || !copy) {
+        mem_free(copy);
+        mem_free(h);
+        return ERROR_NO_MEMORY;
+    }
+    *h = (Held){ .tree = tree, .type = info.type, .id = info.id, .path = copy, .next = v->held };
+    v->held = h;
+    *held = h;
+    return OK;
+}
+
+void files_release(Held *h)
+{
+    Held **link = &((Files *)h->tree)->held;
+
+    while (*link != h)
+        link = &(*link)->next;
+    *link = h->next;
+    mem_free(h->path);
+    mem_free(h);
+}
+
+uint64_t files_held_id(const Held *h)
+{
+    return h->id;
+}
+
+const char *files_held_path(const Held *h)
+{
+    return h->id ? h->path : NULL;
+}
+
+char *files_path_inside(const Held *h, const char *name)
+{
+    char *path = h->id ? mem_alloc(strlen(h->path) + 1 + strlen(name) + 1) : NULL;
+
+    if (path)
+        sprintf(path, "%s%s%s", h->path, *h->path ? "/" : "", name);
+    return path;
 }
 
 static void free_rest(Listed *f)
@@ -548,7 +597,6 @@ static void end_list(Listed *f)
         folder_close(f->below);
     f->below = NULL;
     f->failed = OK;
-    f->id = 0;
 }
 
 /* Reads the rest of the list, because the folder will have another path. */
@@ -592,35 +640,31 @@ static void save_files_in(Files *v, uint64_t folder_id)
     }
 }
 
-static Error open_folder(Volume *volume, const char *path, Folder **folder)
+static Error open_folder(FileTree *tree, const char *path, Folder **folder)
 {
-    Files *v = (Files *)volume;
-    FileInfo info;
-    Error e = check_path(v, path);
+    Files *v = (Files *)tree;
+    Held *held;
+    Error e = files_hold(tree, path, &held);
 
-    if (e == OK)
-        e = volume_file_info(v->below, path, &info);
     if (e != OK)
         return e;
-    if (info.type == FILE_FOLDER)
-        save_files_in(v, info.id);
+    if (held->type == FILE_FOLDER)
+        save_files_in(v, held->id);
     Listed *f = mem_alloc(sizeof *f);
-    char *copy = copy_folder_path(path);
     Folder *below = NULL;
-    e = f && copy ? volume_open_folder(v->below, path, &below) : ERROR_NO_MEMORY;
+    e = f ? tree_open_folder(v->below, path, &below) : ERROR_NO_MEMORY;
     if (e != OK) {
-        mem_free(copy);
+        files_release(held);
         mem_free(f);
         return e;
     }
-    *f = (Listed){ .folder.volume = volume, .below = below, .id = info.id, .path = copy,
-                   .next = v->folders };
-    v->folders = f;
+    *f = (Listed){ .folder.tree = tree, .held = held, .below = below };
+    held->listed = f;
     *folder = &f->folder;
     return OK;
 }
 
-static Error next_below(Listed *f, char name[FILE_NAME_SIZE], FileInfo *info)
+static Error next_below(Listed *f, char name[NAME_SIZE], FileInfo *info)
 {
     Entry *entry = f->rest;
 
@@ -638,45 +682,42 @@ static Error next_below(Listed *f, char name[FILE_NAME_SIZE], FileInfo *info)
 }
 
 /* A list has no ids, so what may have another date is asked for by its path. */
-static void correct_listed_info(Files *v, Listed *f, const char *name, FileInfo *info)
+static void correct_listed_info(Files *v, char *path, const char *name, FileInfo *info)
 {
-    size_t length = strlen(f->path);
+    size_t length = strlen(path);
     FileInfo by_path;
 
     if (!may_have_date(v, info->changed))
         return;
-    snprintf(f->path + length, 1 + FILE_NAME_SIZE, "%s%s", length ? "/" : "", name);
-    if (volume_file_info(v->below, f->path, &by_path) == OK) {
+    snprintf(path + length, 1 + NAME_SIZE, "%s%s", length ? "/" : "", name);
+    if (tree_file_info(v->below, path, &by_path) == OK) {
         correct_info(v, &by_path);
         *info = by_path;
         info->id = 0;
     }
-    f->path[length] = '\0';
+    path[length] = '\0';
 }
 
-static Error next_in_folder(Folder *folder, char name[FILE_NAME_SIZE], FileInfo *info)
+static Error next_in_folder(Folder *folder, char name[NAME_SIZE], FileInfo *info)
 {
-    Files *v = (Files *)folder->volume;
+    Files *v = (Files *)folder->tree;
     Listed *f = (Listed *)folder;
     Error e;
 
     do {
         e = next_below(f, name, info);
-    } while (e == OK && !f->path[0] && strcasecmp(name, REMOVED_FOLDER) == 0);
+    } while (e == OK && !f->held->path[0] && strcasecmp(name, REMOVED_FOLDER) == 0);
     if (e == OK && name[0])
-        correct_listed_info(v, f, name, info);
+        correct_listed_info(v, f->held->path, name, info);
     return e;
 }
 
 static void close_folder(Folder *folder)
 {
-    Listed *f = (Listed *)folder, **link = &((Files *)folder->volume)->folders;
+    Listed *f = (Listed *)folder;
 
     end_list(f);
-    while (*link != f)
-        link = &(*link)->next;
-    *link = f->next;
-    mem_free(f->path);
+    files_release(f->held);
     mem_free(f);
 }
 
@@ -719,16 +760,20 @@ static Error prepare_move(Files *v, const char *to, const FileInfo *info)
         if (e != OK)
             return e;
     }
-    for (Listed *f = is_folder ? v->folders : NULL; f; f = f->next) {
+    for (Held *h = v->held; h; h = h->next) {
         size_t length = 0;
-        Error e = f->id ? find_in_path(v, f->path, info->id, &length) : OK;
+        Error e = OK;
 
+        if (h->id == info->id)
+            length = strlen(h->path);
+        else if (h->id && is_folder)
+            e = find_in_path(v, h->path, info->id, &length);
         if (e != OK)
             return e;
         if (length == 0)
             continue;
-        f->new_path = change_path(f->path, length, to, 1 + FILE_NAME_SIZE);
-        if (!f->new_path)
+        h->new_path = change_path(h->path, length, to, 1 + NAME_SIZE);
+        if (!h->new_path)
             return ERROR_NO_MEMORY;
     }
     return OK;
@@ -751,8 +796,8 @@ static void drop_new_paths(Files *v)
 {
     for (Shared *s = v->files; s; s = s->next)
         end_new_path(&s->path, &s->new_path, false);
-    for (Listed *f = v->folders; f; f = f->next)
-        end_new_path(&f->path, &f->new_path, false);
+    for (Held *h = v->held; h; h = h->next)
+        end_new_path(&h->path, &h->new_path, false);
 }
 
 /* Renames, with what is open there or below. There must be nothing at `to`, except the same thing
@@ -769,12 +814,12 @@ static Error move(Files *v, const char *from, const char *to, FileInfo *info)
     for (Shared *s = v->files; s; s = s->next)
         if (s->new_path)
             close_below(s);
-    for (Listed *f = v->folders; f; f = f->next)
-        if (f->new_path)
-            read_rest(v, f);
+    for (Held *h = v->held; h; h = h->next)
+        if (h->new_path && h->listed)
+            read_rest(v, h->listed);
 
-    e = volume_rename(v->below, from, to);
-    if (e == OK && volume_file_info(v->below, to, &after) == OK) {
+    e = tree_rename(v->below, from, to);
+    if (e == OK && tree_file_info(v->below, to, &after) == OK) {
         move_date(v, info->id, after.id);
         info->id = after.id;
     }
@@ -785,9 +830,13 @@ static Error move(Files *v, const char *from, const char *to, FileInfo *info)
         if (s->failed == OK)
             open_below(v, s, 0);
     }
-    for (Listed *f = v->folders; f; f = f->next)
-        if (f->new_path)
-            end_new_path(&f->path, &f->new_path, e == OK);
+    for (Held *h = v->held; h; h = h->next) {
+        if (!h->new_path)
+            continue;
+        end_new_path(&h->path, &h->new_path, e == OK);
+        if (e == OK && tree_file_info(v->below, h->path, &after) == OK)
+            h->id = after.id;
+    }
     return e;
 }
 
@@ -796,12 +845,12 @@ static Error move(Files *v, const char *from, const char *to, FileInfo *info)
 static Error make_removed_folder(Files *v)
 {
     FileInfo info;
-    Error e = volume_file_info(v->below, REMOVED_FOLDER, &info);
+    Error e = tree_file_info(v->below, REMOVED_FOLDER, &info);
 
     if (e == ERROR_FILE_NOT_FOUND) {
-        e = volume_create_folder(v->below, REMOVED_FOLDER);
+        e = tree_create_folder(v->below, REMOVED_FOLDER);
         if (e == OK)
-            e = volume_file_info(v->below, REMOVED_FOLDER, &info);
+            e = tree_file_info(v->below, REMOVED_FOLDER, &info);
     }
     if (e != OK)
         return e;
@@ -821,7 +870,7 @@ static Error move_to_removed(Files *v, const char *path, FileInfo *info, Removed
 
     while (e == OK) { /* some may be left, if they couldn't be removed at the mount */
         snprintf(removed, sizeof(RemovedPath), REMOVED_FOLDER "/%u", ++v->removed_count);
-        e = volume_file_info(v->below, removed, &there);
+        e = tree_file_info(v->below, removed, &there);
     }
     return e == ERROR_FILE_NOT_FOUND ? move(v, path, removed, info) : e;
 }
@@ -830,19 +879,21 @@ static Error move_to_removed(Files *v, const char *path, FileInfo *info, Removed
 static void forget(Files *v, const FileInfo *info)
 {
     forget_date(v, info->id);
-    if (info->type != FILE_FOLDER)
-        return;
-    for (Listed *f = v->folders; f; f = f->next)
-        if (f->id == info->id)
-            end_list(f);
+    for (Held *h = v->held; h; h = h->next) {
+        if (h->id != info->id)
+            continue;
+        h->id = 0;
+        if (h->listed)
+            end_list(h->listed);
+    }
 }
 
 /* What a power cut left there. */
-static Error empty_removed_folder(Files *v, Error (*remove_left)(Volume *below, const char *path))
+static Error empty_removed_folder(Files *v, Error (*remove_left)(FileTree *below, const char *path))
 {
     Folder *folder;
     FileInfo info;
-    Error e = volume_file_info(v->below, REMOVED_FOLDER, &info);
+    Error e = tree_file_info(v->below, REMOVED_FOLDER, &info);
 
     if (e == ERROR_FILE_NOT_FOUND)
         return OK;
@@ -852,7 +903,7 @@ static Error empty_removed_folder(Files *v, Error (*remove_left)(Volume *below, 
         return e;
     v->removed_id = info.id;
     char *path = copy_folder_path(REMOVED_FOLDER "/");
-    e = path ? volume_open_folder(v->below, REMOVED_FOLDER, &folder) : ERROR_NO_MEMORY;
+    e = path ? tree_open_folder(v->below, REMOVED_FOLDER, &folder) : ERROR_NO_MEMORY;
     if (e == OK) {
         Error remove_error = OK;
 
@@ -872,26 +923,26 @@ static Error empty_removed_folder(Files *v, Error (*remove_left)(Volume *below, 
 
 /* ---- By path ---- */
 
-static Error info_by_path(Volume *volume, const char *path, FileInfo *info)
+static Error info_by_path(FileTree *tree, const char *path, FileInfo *info)
 {
-    Files *v = (Files *)volume;
+    Files *v = (Files *)tree;
     Error e = check_path(v, path);
 
     if (e == OK)
-        e = volume_file_info(v->below, path, info);
+        e = tree_file_info(v->below, path, info);
     if (e == OK)
         correct_info(v, info);
     return e;
 }
 
-static Error change(Volume *volume, const char *path, const FileChanges *changes)
+static Error change(FileTree *tree, const char *path, const FileChanges *changes)
 {
-    Files *v = (Files *)volume;
+    Files *v = (Files *)tree;
     FileInfo info;
     Error e = *path ? check_path(v, path) : ERROR_BAD_REQUEST;
 
     if (e == OK)
-        e = volume_file_info(v->below, path, &info);
+        e = tree_file_info(v->below, path, &info);
     if (e != OK)
         return e;
     Shared *s = find_shared(v, &info);
@@ -899,64 +950,64 @@ static Error change(Volume *volume, const char *path, const FileChanges *changes
         e = save_changes(v, s);
     if (e != OK)
         return e;
-    e = volume_change(v->below, path, changes);
+    e = tree_change(v->below, path, changes);
     if (e == OK && changes->set_changed)
         forget_date(v, info.id);
-    if (s && volume_file_info(v->below, path, &info) == OK) {
+    if (s && tree_file_info(v->below, path, &info) == OK) {
         get_date(v, info.id, &info.changed);
         s->info = info;
     }
     return e;
 }
 
-static Error create_folder(Volume *volume, const char *path)
+static Error create_folder(FileTree *tree, const char *path)
 {
-    Files *v = (Files *)volume;
+    Files *v = (Files *)tree;
     int64_t started = clock_now();
     Error e = check_new_path(v, path);
 
     if (e == OK)
-        e = volume_create_folder(v->below, path);
+        e = tree_create_folder(v->below, path);
     if (e == OK)
         set_date_of_new(v, path, started);
     return e;
 }
 
-static Error create_link(Volume *volume, const char *path, const char *target)
+static Error create_link(FileTree *tree, const char *path, const char *target)
 {
-    Files *v = (Files *)volume;
+    Files *v = (Files *)tree;
     int64_t started = clock_now();
     Error e = check_new_path(v, path);
 
     if (e == OK)
-        e = volume_create_link(v->below, path, target);
+        e = tree_create_link(v->below, path, target);
     if (e == OK)
         set_date_of_new(v, path, started);
     return e;
 }
 
-static Error read_link(Volume *volume, const char *path, char *target, size_t size)
+static Error read_link(FileTree *tree, const char *path, char *target, size_t size)
 {
-    Files *v = (Files *)volume;
+    Files *v = (Files *)tree;
     Error e = check_path(v, path);
 
-    return e == OK ? volume_read_link(v->below, path, target, size) : e;
+    return e == OK ? tree_read_link(v->below, path, target, size) : e;
 }
 
-static Error remove_path(Volume *volume, const char *path)
+static Error remove_path(FileTree *tree, const char *path)
 {
-    Files *v = (Files *)volume;
+    Files *v = (Files *)tree;
     RemovedPath removed;
     FileInfo info;
     Error e = *path ? check_path(v, path) : ERROR_BAD_REQUEST;
 
     if (e == OK)
-        e = volume_file_info(v->below, path, &info);
+        e = tree_file_info(v->below, path, &info);
     if (e != OK)
         return e;
     Shared *s = find_shared(v, &info);
     if (!s) {
-        e = volume_remove(v->below, path);
+        e = tree_remove(v->below, path);
         if (e == OK)
             forget(v, &info);
         return e;
@@ -973,7 +1024,7 @@ static Error check_empty(Files *v, const char *path)
 {
     Folder *folder;
     FileInfo info;
-    Error e = volume_open_folder(v->below, path, &folder);
+    Error e = tree_open_folder(v->below, path, &folder);
 
     if (e != OK)
         return e;
@@ -982,19 +1033,29 @@ static Error check_empty(Files *v, const char *path)
     return e == OK && v->entry[0] ? ERROR_FILE_NOT_EMPTY : e;
 }
 
+/* A folder can't go inside itself. */
+static Error check_outside(Files *v, const FileInfo *folder, const char *to)
+{
+    const char *slash = strrchr(to, '/');
+    size_t length;
+    char *path = copy_path(to, 0);
+
+    if (!path)
+        return ERROR_NO_MEMORY;
+    path[slash ? slash - to : 0] = '\0'; /* what is at `to` may be missing */
+    Error e = find_in_path(v, path, folder->id, &length);
+    mem_free(path);
+    return e == OK && length > 0 ? ERROR_BAD_REQUEST : e;
+}
+
 /* May what is at `to` be replaced? */
 static Error check_replace(Files *v, const FileInfo *from, const char *to_path, const FileInfo *to)
 {
     if (from->type == FILE_FOLDER) {
-        size_t length;
-        char *path = copy_path(to_path, 0);
-        Error e = path ? find_in_path(v, path, from->id, &length) : ERROR_NO_MEMORY;
+        Error e = check_outside(v, from, to_path);
 
-        mem_free(path);
         if (e != OK)
             return e;
-        if (length > 0) /* it would be inside itself */
-            return ERROR_BAD_REQUEST;
         if (to->type != FILE_FOLDER)
             return ERROR_FILE_NOT_FOLDER;
     } else if (to->type == FILE_FOLDER) {
@@ -1003,6 +1064,40 @@ static Error check_replace(Files *v, const FileInfo *from, const char *to_path, 
     if (to->read_only)
         return ERROR_FILE_READ_ONLY;
     return to->type == FILE_FOLDER ? check_empty(v, to_path) : OK;
+}
+
+/* A link, or an ordinary file that may be open, needs no more than its mark. */
+Error files_check_remove(FileTree *tree, const char *path)
+{
+    Files *v = (Files *)tree;
+    FileInfo info;
+    Error e = check_path(v, path);
+
+    if (e == OK)
+        e = tree_file_info(v->below, path, &info);
+    if (e == OK && info.read_only)
+        e = ERROR_FILE_READ_ONLY;
+    return e == OK && info.type == FILE_FOLDER ? check_empty(v, path) : e;
+}
+
+Error files_check_rename(FileTree *tree, const char *from, const char *to, bool replace)
+{
+    Files *v = (Files *)tree;
+    FileInfo from_info, to_info;
+    Error e = check_new_path(v, to);
+
+    if (e == OK)
+        e = check_path(v, from);
+    if (e == OK)
+        e = tree_file_info(v->below, from, &from_info);
+    if (e != OK)
+        return e;
+    e = tree_file_info(v->below, to, &to_info);
+    if (e == ERROR_FILE_NOT_FOUND)
+        return from_info.type == FILE_FOLDER ? check_outside(v, &from_info, to) : OK;
+    if (e != OK || to_info.id == from_info.id)
+        return e;
+    return replace ? check_replace(v, &from_info, to, &to_info) : ERROR_FILE_EXISTS;
 }
 
 /* The old one is kept until the new one is in its place, so that a power cut never loses both. */
@@ -1021,7 +1116,7 @@ static Error replace(Files *v, const char *from, FileInfo *from_info, const char
     if (e != OK) {
         FileInfo there; /* a failed rename may leave a folder with both names */
 
-        old_error = volume_file_info(v->below, to, &there);
+        old_error = tree_file_info(v->below, to, &there);
         if (old_error == OK)
             old_error = ERROR_FILE_EXISTS;
         else if (old_error == ERROR_FILE_NOT_FOUND)
@@ -1035,7 +1130,7 @@ static Error replace(Files *v, const char *from, FileInfo *from_info, const char
         s->removed = true;
         return OK;
     }
-    old_error = volume_remove(v->below, removed);
+    old_error = tree_remove(v->below, removed);
     if (old_error == OK)
         forget(v, to_info);
     else
@@ -1044,36 +1139,35 @@ static Error replace(Files *v, const char *from, FileInfo *from_info, const char
     return OK;
 }
 
-static Error rename_path(Volume *volume, const char *from, const char *to)
+static Error rename_path(FileTree *tree, const char *from, const char *to)
 {
-    Files *v = (Files *)volume;
+    Files *v = (Files *)tree;
     FileInfo from_info, to_info;
     Error e = *from && *to ? check_new_path(v, to) : ERROR_BAD_REQUEST;
 
     if (e == OK)
         e = check_path(v, from);
     if (e == OK)
-        e = volume_file_info(v->below, from, &from_info);
+        e = tree_file_info(v->below, from, &from_info);
     if (e != OK)
         return e;
-    e = volume_file_info(v->below, to, &to_info);
+    e = tree_file_info(v->below, to, &to_info);
     if (e == ERROR_FILE_NOT_FOUND || (e == OK && to_info.id == from_info.id))
         return move(v, from, to, &from_info);
     return e == OK ? replace(v, from, &from_info, to, &to_info) : e;
 }
 
-static Error get_info(Volume *volume, VolumeInfo *info)
+static Error get_info(FileTree *tree, TreeInfo *info)
 {
-    return volume_info(((Files *)volume)->below, info);
+    return tree_info(((Files *)tree)->below, info);
 }
 
 /* ---- Mounting ---- */
 
-static const VolumeFunctions functions = {
+static const TreeFunctions functions = {
     .open = open_file,
     .file_read = read_file,
     .file_write = write_file,
-    .file_append = append_to_file,
     .file_set_size = set_file_size,
     .file_flush = flush_file,
     .file_info = info_of_file,
@@ -1091,16 +1185,16 @@ static const VolumeFunctions functions = {
     .info = get_info,
 };
 
-Error files_mount(Volume *below, const char *name,
-                  Error (*remove_left)(Volume *below, const char *path), bool has_exact_dates,
-                  Volume **volume)
+Error files_mount(FileTree *below, const char *name,
+                  Error (*remove_left)(FileTree *below, const char *path), bool has_exact_dates,
+                  FileTree **tree)
 {
     Files *v = mem_alloc(sizeof *v);
 
-    *volume = NULL;
+    *tree = NULL;
     if (!v)
         return ERROR_NO_MEMORY;
-    *v = (Files){ .volume.functions = &functions, .below = below, .name = name,
+    *v = (Files){ .tree.functions = &functions, .below = below, .name = name,
                   .has_exact_dates = has_exact_dates };
     if (remove_left) {
         Error e = empty_removed_folder(v, remove_left);
@@ -1108,13 +1202,13 @@ Error files_mount(Volume *below, const char *name,
         if (e != OK)
             log_error("fs", "%s: can't empty " REMOVED_FOLDER ": %s", name, error_text(e));
     }
-    *volume = &v->volume;
+    *tree = &v->tree;
     return OK;
 }
 
-Error files_save(Volume *volume)
+Error files_save(FileTree *tree)
 {
-    Files *v = (Files *)volume;
+    Files *v = (Files *)tree;
     Error first = OK;
 
     for (Shared *s = v->files; s; s = s->next) {
@@ -1133,20 +1227,20 @@ Error files_save(Volume *volume)
     return first;
 }
 
-unsigned files_unsaved(const Volume *volume)
+unsigned files_unsaved(const FileTree *tree)
 {
     unsigned count = 0;
 
-    for (const Shared *s = ((const Files *)volume)->files; s; s = s->next)
+    for (const Shared *s = ((const Files *)tree)->files; s; s = s->next)
         count += s->changed;
     return count;
 }
 
-Error files_unmount(Volume *volume)
+Error files_unmount(FileTree *tree)
 {
-    Files *v = (Files *)volume;
+    Files *v = (Files *)tree;
 
-    if (v->files || v->folders)
+    if (v->files || v->held)
         return ERROR_FILE_OPEN;
     forget_all_dates(v);
     mem_free(v);

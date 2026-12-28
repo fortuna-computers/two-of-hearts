@@ -4,6 +4,7 @@
 
 #include "driver.h"
 #include "fs.h"
+#include "fs/tree.h"
 #include "kernel.h"
 #include "resolver.h"
 #include "test.h"
@@ -467,23 +468,23 @@ static void many_arguments(void)
     register_arguments(arguments);
 }
 
-static void add_volume_twice(void)
+static void add_tree_twice(void)
 {
-    static Volume volume;
+    static FileTree tree;
 
-    fs_add_volume(&volume);
-    fs_add_volume(&volume);
+    fs_add_tree(&tree);
+    fs_add_tree(&tree);
 }
 
-static void add_volume_late(void)
+static void add_tree_late(void)
 {
-    static Volume volume;
+    static FileTree tree;
 
     resolver_init();
     fs_init();
     drivers_start(only_quiet);
     fs_start();
-    fs_add_volume(&volume);
+    fs_add_tree(&tree);
 }
 
 /* ---- The resolver ---- */
@@ -604,8 +605,8 @@ static const struct {
     { "argument-no-names", argument_no_names },
     { "two-arguments", two_arguments },
     { "many-arguments", many_arguments },
-    { "add-volume-twice", add_volume_twice },
-    { "add-volume-late", add_volume_late },
+    { "add-tree-twice", add_tree_twice },
+    { "add-tree-late", add_tree_late },
     { "type-empty", type_empty },
     { "type-with-slash", type_with_slash },
     { "type-with-dot", type_with_dot },

@@ -1,7 +1,7 @@
-/* The files that a module gives the resolver, such as those of /tmp, as a Volume, so that they pass
- * the tests of volume.h. Each call goes through the functions of the resources.
+/* The files that a module gives the resolver, such as those of /tmp, as a FileTree, so that they pass
+ * the tests of tree.h. Each call goes through the functions of the resources.
  * What programs will ask of the resolver itself (7.5) is done here: who opened only to read can't
- * write, and what is at the end is found and written in one turn. */
+ * write. */
 #ifndef RESOURCE_FILES_H
 #define RESOURCE_FILES_H
 
@@ -9,13 +9,13 @@
 
 #include "resolver/folder.h"
 #include "resolver/places.h"
-#include "volume.h"
+#include "file-tests.h"
 
 typedef struct {
-    Volume volume;
-    const char *root; /* such as "/tmp" */
+    FileTree tree;
+    const char *root;       /* such as "/tmp" */
     uint64_t (*free)(void); /* or NULL: it is read-only */
-    Lock turn;
+    Error (*info)(FileTree *, TreeInfo *); /* or NULL: from free */
 } ResourceFiles;
 
 typedef struct {
@@ -39,6 +39,8 @@ typedef struct {
 
 typedef struct {
     Folder folder;
+    OpenResource *open;
+    bool listed; /* only once the first name is asked for */
     NameList list;
 } ResourceFolder;
 
@@ -49,7 +51,7 @@ static inline FileType resource_file_type(ResourceType type)
 }
 
 /* Without following links, and with its functions ready to be called. */
-static inline Error resource_begin(Volume *v, const char *path, size_t length, unsigned how,
+static inline Error resource_begin(FileTree *v, const char *path, size_t length, unsigned how,
                                    OpenResource **open, Resource **resource)
 {
     const char *root = ((ResourceFiles *)v)->root;
@@ -79,7 +81,7 @@ static inline void resource_end(OpenResource *open)
 }
 
 /* The folder that the path is in. *key is the path's last name, as a key; to free. */
-static inline Error resource_begin_folder(Volume *v, const char *path, OpenResource **open,
+static inline Error resource_begin_folder(FileTree *v, const char *path, OpenResource **open,
                                           Resource **folder, char **key)
 {
     const char *slash = strrchr(path, '/'), *name = slash ? slash + 1 : path;
@@ -116,7 +118,7 @@ static inline Error resource_get(Resource *folder, const char *name, const char 
     return e == ERROR_NOT_FOUND ? ERROR_FILE_NOT_FOUND : e;
 }
 
-static inline Error resource_info_by_path(Volume *v, const char *path, FileInfo *info)
+static inline Error resource_info_by_path(FileTree *v, const char *path, FileInfo *info)
 {
     OpenResource *open, *folder_open;
     Resource *resource, *folder;
@@ -153,7 +155,7 @@ static inline Error resource_info_by_path(Volume *v, const char *path, FileInfo 
 
 /* ---- Files ---- */
 
-static inline Error resource_open_file(Volume *v, const char *path, unsigned how, File **file)
+static inline Error resource_open_file(FileTree *v, const char *path, unsigned how, File **file)
 {
     OpenResource *open;
     Resource *resource;
@@ -168,7 +170,7 @@ static inline Error resource_open_file(Volume *v, const char *path, unsigned how
     }
     resolver_end(open);
     ResourceFile *f = malloc(sizeof *f + strlen(path) + 1);
-    *f = (ResourceFile){ .file.volume = v, .open = open, .may_write = how & OPEN_WRITE };
+    *f = (ResourceFile){ .file.tree = v, .open = open, .may_write = how & OPEN_WRITE };
     strcpy(f->path, path);
     *file = &f->file;
     return OK;
@@ -208,35 +210,18 @@ static inline Error resource_begin_write(ResourceFile *f, Resource **resource)
     return f->may_write ? resolver_begin(f->open, resource) : ERROR_FILE_READ_ONLY;
 }
 
-static inline Error resource_write_at(File *file, bool at_end, uint64_t position, const void *from,
-                                      size_t size, size_t *written)
-{
-    ResourceFile *f = (ResourceFile *)file;
-    ResourceFiles *files = (ResourceFiles *)file->volume;
-    Resource *resource;
-    Error e = resource_begin_write(f, &resource);
-
-    if (e != OK)
-        return e;
-    lock(&files->turn);
-    if (at_end)
-        e = resource->size(resource, &position);
-    if (e == OK)
-        e = resource->write_at(resource, position, from, size, written);
-    unlock(&files->turn);
-    resolver_end(f->open);
-    return e;
-}
-
 static inline Error resource_write(File *file, uint64_t position, const void *from, size_t size,
                                    size_t *written)
 {
-    return resource_write_at(file, false, position, from, size, written);
-}
+    ResourceFile *f = (ResourceFile *)file;
+    Resource *resource;
+    Error e = resource_begin_write(f, &resource);
 
-static inline Error resource_append(File *file, const void *from, size_t size, size_t *written)
-{
-    return resource_write_at(file, true, 0, from, size, written);
+    if (e == OK) {
+        e = resource->write_at(resource, position, from, size, written);
+        resolver_end(f->open);
+    }
+    return e;
 }
 
 static inline Error resource_set_size(File *file, uint64_t size)
@@ -278,7 +263,7 @@ static inline Error resource_info_of_file(File *file, FileInfo *info)
         return e;
     *info = (FileInfo){ .type = FILE_ORDINARY, .id = (uintptr_t)resource };
     e = resource->size(resource, &info->size);
-    if (e == OK && resource_info_by_path(file->volume, f->path, &by_path) == OK &&
+    if (e == OK && resource_info_by_path(file->tree, f->path, &by_path) == OK &&
         by_path.id == info->id) {
         by_path.size = info->size;
         *info = by_path;
@@ -303,7 +288,7 @@ static inline Error resource_add_name(Names *names, const char *name, const Deta
     return OK;
 }
 
-static inline Error resource_open_folder(Volume *v, const char *path, Folder **folder)
+static inline Error resource_open_folder(FileTree *v, const char *path, Folder **folder)
 {
     OpenResource *open;
     Resource *resource;
@@ -313,50 +298,58 @@ static inline Error resource_open_folder(Volume *v, const char *path, Folder **f
         return e;
     if (resource->type != RESOURCE_FOLDER) {
         e = resource->type == RESOURCE_LINK ? ERROR_FILE_IS_LINK : ERROR_FILE_NOT_FOLDER;
-    } else {
-        ResourceFolder *f = malloc(sizeof *f);
-        *f = (ResourceFolder){ .folder.volume = v, .list.names.add = resource_add_name };
-        f->list.last = &f->list.first;
-        e = resource->list(resource, "", &f->list.names);
-        *folder = &f->folder;
-        if (e != OK) {
-            folder_close(*folder);
-            *folder = NULL;
-        }
+        resource_end(open);
+        return e;
     }
-    resource_end(open);
-    return e;
+    ResourceFolder *f = malloc(sizeof *f);
+    *f = (ResourceFolder){ .folder.tree = v, .open = open, .list.names.add = resource_add_name };
+    f->list.last = &f->list.first;
+    *folder = &f->folder;
+    resolver_end(open);
+    return OK;
 }
 
-/* The names as they were when it was opened. */
-static inline Error resource_next(Folder *folder, char name[FILE_NAME_SIZE], FileInfo *info)
+/* The names as they were when the first was asked for. */
+static inline Error resource_next(Folder *folder, char name[NAME_SIZE], FileInfo *info)
 {
     ResourceFolder *f = (ResourceFolder *)folder;
-    ListedName *n = f->list.first;
+    Resource *resource;
+    Error e = resolver_begin(f->open, &resource);
 
-    if (n) {
+    if (e != OK)
+        return e;
+    if (!f->listed)
+        e = resource->list(resource, "", &f->list.names);
+    f->listed = true;
+    resolver_end(f->open);
+    ListedName *n = f->list.first;
+    if (e == OK && n) {
         strcpy(name, n->name);
         *info = n->info;
         f->list.first = n->next;
         free(n);
     }
-    return OK;
+    return e;
 }
 
 static inline void resource_close_folder(Folder *folder)
 {
-    char name[FILE_NAME_SIZE];
-    FileInfo info;
+    ResourceFolder *f = (ResourceFolder *)folder;
 
-    while (((ResourceFolder *)folder)->list.first)
-        resource_next(folder, name, &info);
-    free(folder);
+    while (f->list.first) {
+        ListedName *next = f->list.first->next;
+
+        free(f->list.first);
+        f->list.first = next;
+    }
+    resolver_close(f->open);
+    free(f);
 }
 
 /* ---- Changes ---- */
 
 /* `changes`, whose keys are what comes after the name, or NULL; at most 3. */
-static inline Error resource_update(Volume *v, const char *path, const DbChange *changes)
+static inline Error resource_update(FileTree *v, const char *path, const DbChange *changes)
 {
     DbChange full[4] = { 0 };
     OpenResource *open;
@@ -389,7 +382,7 @@ static inline DbValue resource_text(const char *text)
     return (DbValue){ .type = DB_TEXT, .text = (char *)text };
 }
 
-static inline Error resource_change(Volume *v, const char *path, const FileChanges *changes)
+static inline Error resource_change(FileTree *v, const char *path, const FileChanges *changes)
 {
     DbChange list[4] = { 0 };
     char date[DATE_SIZE];
@@ -407,7 +400,7 @@ static inline Error resource_change(Volume *v, const char *path, const FileChang
     return resource_update(v, path, list);
 }
 
-static inline Error resource_create_folder(Volume *v, const char *path)
+static inline Error resource_create_folder(FileTree *v, const char *path)
 {
     if (!*path)
         return ERROR_FILE_EXISTS;
@@ -418,7 +411,7 @@ static inline Error resource_create_folder(Volume *v, const char *path)
     });
 }
 
-static inline Error resource_create_link(Volume *v, const char *path, const char *target)
+static inline Error resource_create_link(FileTree *v, const char *path, const char *target)
 {
     if (!*path)
         return ERROR_FILE_EXISTS;
@@ -430,7 +423,7 @@ static inline Error resource_create_link(Volume *v, const char *path, const char
     });
 }
 
-static inline Error resource_read_link(Volume *v, const char *path, char *target, size_t size)
+static inline Error resource_read_link(FileTree *v, const char *path, char *target, size_t size)
 {
     OpenResource *open;
     Resource *resource;
@@ -444,12 +437,12 @@ static inline Error resource_read_link(Volume *v, const char *path, char *target
     return e;
 }
 
-static inline Error resource_remove(Volume *v, const char *path)
+static inline Error resource_remove(FileTree *v, const char *path)
 {
     return resource_update(v, path, (DbChange[]){ { .action = DB_REMOVE }, { 0 } });
 }
 
-static inline Error resource_rename(Volume *v, const char *from, const char *to)
+static inline Error resource_rename(FileTree *v, const char *from, const char *to)
 {
     OpenResource *open;
     Resource *folder;
@@ -469,11 +462,13 @@ static inline Error resource_rename(Volume *v, const char *from, const char *to)
     return e;
 }
 
-static inline Error resource_volume_info(Volume *v, VolumeInfo *info)
+static inline Error resource_volume_info(FileTree *v, TreeInfo *info)
 {
     ResourceFiles *files = (ResourceFiles *)v;
 
-    *info = (VolumeInfo){ .read_only = !files->free };
+    if (files->info)
+        return files->info(v, info);
+    *info = (TreeInfo){ .read_only = !files->free };
     if (files->free) {
         info->free = files->free();
         info->size = info->free + 1024 * 1024; /* only certainly more than fits */
@@ -481,34 +476,32 @@ static inline Error resource_volume_info(Volume *v, VolumeInfo *info)
     return OK;
 }
 
-/* free: how many bytes still fit; NULL if it is read-only. */
-static inline Volume *resource_files(ResourceFiles *files, const char *root, uint64_t (*free)(void))
-{
-    static const VolumeFunctions functions = {
-        .open = resource_open_file,
-        .file_read = resource_read,
-        .file_write = resource_write,
-        .file_append = resource_append,
-        .file_set_size = resource_set_size,
-        .file_flush = resource_flush,
-        .file_info = resource_info_of_file,
-        .file_close = resource_close_file,
-        .info_by_path = resource_info_by_path,
-        .change = resource_change,
-        .create_folder = resource_create_folder,
-        .create_link = resource_create_link,
-        .read_link = resource_read_link,
-        .remove = resource_remove,
-        .rename = resource_rename,
-        .open_folder = resource_open_folder,
-        .folder_next = resource_next,
-        .folder_close = resource_close_folder,
-        .info = resource_volume_info,
-    };
+static const TreeFunctions resource_functions = {
+    .open = resource_open_file,
+    .file_read = resource_read,
+    .file_write = resource_write,
+    .file_set_size = resource_set_size,
+    .file_flush = resource_flush,
+    .file_info = resource_info_of_file,
+    .file_close = resource_close_file,
+    .info_by_path = resource_info_by_path,
+    .change = resource_change,
+    .create_folder = resource_create_folder,
+    .create_link = resource_create_link,
+    .read_link = resource_read_link,
+    .remove = resource_remove,
+    .rename = resource_rename,
+    .open_folder = resource_open_folder,
+    .folder_next = resource_next,
+    .folder_close = resource_close_folder,
+    .info = resource_volume_info,
+};
 
-    *files = (ResourceFiles){ .volume.functions = &functions, .root = root, .free = free };
-    lock_init(&files->turn);
-    return &files->volume;
+/* free: how many bytes still fit; NULL if it is read-only. */
+static inline FileTree *resource_files(ResourceFiles *files, const char *root, uint64_t (*free)(void))
+{
+    *files = (ResourceFiles){ .tree.functions = &resource_functions, .root = root, .free = free };
+    return &files->tree;
 }
 
 #endif

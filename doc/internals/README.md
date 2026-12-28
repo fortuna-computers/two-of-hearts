@@ -108,7 +108,7 @@ What the drivers and modules are built on, and the programs.
 - [value.h](parts.md#valueh): the tables of values
 - [resolver/folder.h](folder.md): files and folders, as any module gives them
 - [clock.h](clock.md): the date and time
-- [volume.h](volume.md): the files of a card below fs, and the FAT code
+- [fs/tree.h](tree.md): only inside fs: who keeps the files of a card, and the FAT code
 - [program.h](kernel-programs.md): starting, stopping and pausing programs, and how they ended
 - [packet.h](pc-link.md#packeth): the packets of the PC link: building and finding them
 - [connection.h](pc-link.md#connectionh): the PC link's connection: messages that arrive once and in order

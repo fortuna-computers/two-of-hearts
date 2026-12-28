@@ -2,7 +2,7 @@
  * FatFs itself, and fsck says whether the image is right. */
 #include "fs/fat.h"
 
-#include "../kernel/volume.h"
+#include "../kernel/file-tests.h"
 #include "ff.h"
 #include "image.h"
 
@@ -20,7 +20,7 @@ static const Hidden hidden[] = {
 #define LONGEST_LINK "longest link" /* 1,023 bytes */
 #define MORE (HIDDEN + 2)           /* that one, and "dated" */
 
-/* The first volume mounted is FatFs's drive 0. */
+/* The first tree mounted is FatFs's drive 0. */
 static const char *fat_path(const char *path)
 {
     static char text[2000];
@@ -49,9 +49,9 @@ static void put_content(void)
                       .ftime = 13 << 11 | 45 << 5 | 58 / 2 };
 
     for (size_t i = 0; i < sizeof data; i++)
-        data[i] = volume_byte(i);
-    for (size_t i = 0; i < VOLUME_CONTENTS; i++) {
-        const VolumeContent *c = &volume_content[i];
+        data[i] = tree_byte(i);
+    for (size_t i = 0; i < TREE_CONTENTS; i++) {
+        const TreeContent *c = &tree_content[i];
 
         if (c->type == FILE_FOLDER)
             CHECK(f_mkdir(fat_path(c->path)) == FR_OK);
@@ -74,54 +74,54 @@ static void put_content(void)
     CHECK(f_utime(fat_path("dated"), &dated) == FR_OK);
 }
 
-static bool same_file(Volume *v, const char *a, const char *b)
+static bool same_file(FileTree *v, const char *a, const char *b)
 {
     FileInfo one, two;
 
-    return volume_file_info(v, a, &one) == OK && volume_file_info(v, b, &two) == OK &&
+    return tree_file_info(v, a, &one) == OK && tree_file_info(v, b, &two) == OK &&
            one.id == two.id && one.size == two.size;
 }
 
-static void test_fat_only(Volume *v, const char *format)
+static void test_fat_only(FileTree *v, const char *format)
 {
     FileInfo info, other;
-    VolumeInfo volume;
+    TreeInfo tree;
     File *file;
     char target[1024];
 
     for (size_t i = 0; i < HIDDEN; i++) {
-        CHECK(volume_file_info(v, hidden[i].path, &info) == OK && info.type == FILE_ORDINARY &&
+        CHECK(tree_file_info(v, hidden[i].path, &info) == OK && info.type == FILE_ORDINARY &&
               info.size == hidden[i].size);
-        CHECK(volume_try_open(v, hidden[i].path, OPEN_READ) == OK);
+        CHECK(tree_try_open(v, hidden[i].path, OPEN_READ) == OK);
     }
-    CHECK(volume_file_info(v, LONGEST_LINK, &info) == OK && info.type == FILE_LINK);
-    CHECK(volume_read_link(v, LONGEST_LINK, target, sizeof target) == OK &&
+    CHECK(tree_file_info(v, LONGEST_LINK, &info) == OK && info.type == FILE_LINK);
+    CHECK(tree_read_link(v, LONGEST_LINK, target, sizeof target) == OK &&
           strlen(target) == 1023);
 
     CHECK(same_file(v, "large.bin", "LARGE.Bin"));
     CHECK(same_file(v, "Ação é ñ.txt", "aÇÃO É Ñ.TXT"));
     CHECK(same_file(v, "folder/deeper", "FOLDER/Deeper"));
     CHECK(same_file(v, "empty.txt", "EMPTY.TXT"));
-    CHECK(volume_open(v, "Folder/INSIDE.txt", OPEN_READ, &file) == OK);
-    CHECK(file_info(file, &info) == OK && volume_file_info(v, "folder/inside.txt", &other) == OK &&
+    CHECK(tree_open(v, "Folder/INSIDE.txt", OPEN_READ, &file) == OK);
+    CHECK(file_info(file, &info) == OK && tree_file_info(v, "folder/inside.txt", &other) == OK &&
           info.id == other.id);
     CHECK(file_close(file) == OK);
     if (strcmp(format, "exFAT") != 0)
         CHECK(same_file(v, "sector and one.bin", "SECTOR~1.BIN"));
 
-    CHECK(volume_file_info(v, "dated", &info) == OK &&
+    CHECK(tree_file_info(v, "dated", &info) == OK &&
           info.changed == INT64_C(1709214358) * 1000000); /* 2024-02-29 13:45:58 */
-    CHECK(volume_file_info(v, "one", &info) == OK &&
+    CHECK(tree_file_info(v, "one", &info) == OK &&
           info.changed == INT64_C(1767225600) * 1000000); /* 2026-01-01 */
-    CHECK(volume_file_info(v, "", &info) == OK &&
+    CHECK(tree_file_info(v, "", &info) == OK &&
           info.changed == INT64_C(315532800) * 1000000); /* 1980-01-01 */
 
-    CHECK(volume_info(v, &volume) == OK && strcmp(volume.format, format) == 0);
-    CHECK(volume.free > 0 && volume.free < volume.size && !volume.read_only);
+    CHECK(tree_info(v, &tree) == OK && strcmp(tree.format, format) == 0);
+    CHECK(tree.free > 0 && tree.free < tree.size && !tree.read_only);
 }
 
 /* Every byte of it is read again after an error, so nothing old was kept. */
-static void test_read_errors(Volume *v, Image *image)
+static void test_read_errors(FileTree *v, Image *image)
 {
     uint8_t *data = malloc(100000);
     unsigned failed = 0;
@@ -129,32 +129,32 @@ static void test_read_errors(Volume *v, Image *image)
     size_t got;
     uint64_t sector, end = image->sectors.count;
 
-    CHECK(volume_open(v, "large.bin", OPEN_READ, &file) == OK);
+    CHECK(tree_open(v, "large.bin", OPEN_READ, &file) == OK);
     /* Where the middle of the file is: the sector with these bytes. */
     for (sector = 0; sector < end; sector++) {
         CHECK(image_read(&image->sectors, sector, 1, data) == OK);
-        if (volume_bytes_are_right(data, 60 * 512, 512))
+        if (tree_bytes_are_right(data, 60 * 512, 512))
             break;
     }
     CHECK(sector < end);
     image->bad = sector;
     CHECK(file_read(file, 0, data, 100000, &got) == ERROR_DISK_DAMAGED);
-    CHECK(got <= 60 * 512 && volume_bytes_are_right(data, 0, got));
+    CHECK(got <= 60 * 512 && tree_bytes_are_right(data, 0, got));
     /* The sector before it is in FatFs's buffer, which the failed read spoils. */
     CHECK(file_read(file, 59 * 512 + 100, data, 10, &got) == OK && got == 10);
     CHECK(file_read(file, 60 * 512 + 100, data, 10, &got) == ERROR_DISK_DAMAGED && got == 0);
     CHECK(file_read(file, 59 * 512 + 100, data, 10, &got) == OK && got == 10 &&
-          volume_bytes_are_right(data, 59 * 512 + 100, 10));
+          tree_bytes_are_right(data, 59 * 512 + 100, 10));
     image->bad = 0;
     CHECK(file_read(file, 60 * 512 + 100, data, 10, &got) == OK && got == 10 &&
-          volume_bytes_are_right(data, 60 * 512 + 100, 10));
+          tree_bytes_are_right(data, 60 * 512 + 100, 10));
     CHECK(file_read(file, 0, data, 100000, &got) == OK && got == 100000 &&
-          volume_bytes_are_right(data, 0, got));
+          tree_bytes_are_right(data, 0, got));
     CHECK(file_close(file) == OK);
 
     /* Any sector that a list needs: an error, never a list that ends early. */
     for (uint64_t bad = 0; bad < end && failed < 3; bad++) {
-        static char name[FILE_NAME_SIZE];
+        static char name[NAME_SIZE];
         FileInfo info;
         Folder *many;
         unsigned count = 0;
@@ -165,7 +165,7 @@ static void test_read_errors(Volume *v, Image *image)
         if (!memmem(data, 512, "\x2e\0t\0x\0t\0", 8) && !memmem(data, 512, "FILE", 4))
             continue;
         image->bad = bad;
-        if (volume_open_folder(v, "many", &many) == OK) {
+        if (tree_open_folder(v, "many", &many) == OK) {
             while ((e = folder_next(many, name, &info)) == OK && name[0])
                 count++;
             CHECK(e == OK ? count == MANY : e == ERROR_DISK_DAMAGED);
@@ -185,7 +185,7 @@ static void test_read_errors(Volume *v, Image *image)
 static void test_mounted(const char *name, const char *format, bool all)
 {
     Image image;
-    Volume *v;
+    FileTree *v;
     File *file;
 
     image_open(&image, name);
@@ -194,14 +194,14 @@ static void test_mounted(const char *name, const char *format, bool all)
         return;
     test_fat_only(v, format);
     if (all) {
-        volume_test_reading(v, MORE);
-        volume_test_card_paths(v);
+        tree_test_reading(v, MORE);
+        tree_test_card_paths(v);
         test_read_errors(v, &image);
     } else {
-        volume_test_list(v, "", MORE);
-        volume_test_many(v);
+        tree_test_list(v, "", MORE);
+        tree_test_many(v);
     }
-    CHECK(volume_open(v, "one", OPEN_READ, &file) == OK && fat_unmount(v) == ERROR_FILE_OPEN);
+    CHECK(tree_open(v, "one", OPEN_READ, &file) == OK && fat_unmount(v) == ERROR_FILE_OPEN);
     CHECK(file_close(file) == OK && fat_unmount(v) == OK);
     CHECK(image.writes == 0);
     image_close(&image);
@@ -210,7 +210,7 @@ static void test_mounted(const char *name, const char *format, bool all)
 static void test_format(const char *format, const char *size, const char *make, const char *check)
 {
     Image image;
-    Volume *v;
+    FileTree *v;
 
     run("truncate -s %s files.img && %s files.img", size, make);
     image_open(&image, "files.img");
@@ -235,28 +235,28 @@ static void test_format(const char *format, const char *size, const char *make, 
 static void test_mounting(void)
 {
     Image images[5];
-    Volume *volumes[5];
-    VolumeInfo info;
+    FileTree *trees[5];
+    TreeInfo info;
 
     run("truncate -s 1M small.img; mkfs.fat small.img");
     for (int i = 0; i < 5; i++) {
         image_open(&images[i], "small.img");
-        CHECK(fat_mount(&images[i].sectors, &volumes[i]) == (i < 4 ? OK : ERROR_BAD_REQUEST));
+        CHECK(fat_mount(&images[i].sectors, &trees[i]) == (i < 4 ? OK : ERROR_BAD_REQUEST));
     }
-    CHECK(!volumes[4] && fat_unmount(volumes[1]) == OK);
+    CHECK(!trees[4] && fat_unmount(trees[1]) == OK);
     images[4].sectors.read_only = true;
-    CHECK(fat_mount(&images[4].sectors, &volumes[1]) == OK);
-    CHECK(volume_info(volumes[1], &info) == OK && info.read_only);
+    CHECK(fat_mount(&images[4].sectors, &trees[1]) == OK);
+    CHECK(tree_info(trees[1], &info) == OK && info.read_only);
     for (int i = 0; i < 4; i++)
-        CHECK(fat_unmount(volumes[i]) == OK);
+        CHECK(fat_unmount(trees[i]) == OK);
 
     /* The table of FAT is said to be larger than the card (CVE-2026-6682). */
     run("cp small.img bad.img; printf '\\377\\377' | dd of=bad.img bs=1 seek=22 conv=notrunc");
     image_close(&images[0]);
     image_open(&images[0], "bad.img");
-    CHECK(fat_mount(&images[0].sectors, &volumes[0]) == ERROR_FILE_DAMAGED && !volumes[0]);
+    CHECK(fat_mount(&images[0].sectors, &trees[0]) == ERROR_FILE_DAMAGED && !trees[0]);
     CHECK(pwrite(images[0].fd, "\0", 1, 510) == 1);
-    CHECK(fat_mount(&images[0].sectors, &volumes[0]) == ERROR_NOT_SUPPORTED && !volumes[0]);
+    CHECK(fat_mount(&images[0].sectors, &trees[0]) == ERROR_NOT_SUPPORTED && !trees[0]);
     for (int i = 0; i < 5; i++)
         image_close(&images[i]);
 }

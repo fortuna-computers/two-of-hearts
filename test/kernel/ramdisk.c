@@ -1,16 +1,17 @@
-/* What only the volume in memory has: its names, its memory and its limit. */
+/* What only the tree in memory has: its names, its memory and its limit. */
 #include "ramdisk.h"
 
 #include "log.h"
 #include "part.h"
 #include "resolver.h"
+#include "folder-tests.h"
 #include "resource-files.h"
-#include "volume.h" /* the tests' own, beside this file */
+#include "file-tests.h"
 
 #define PIECE 4096
 #define MB (1024 * 1024)
 
-static Volume *v;
+static FileTree *v;
 
 static uint64_t read_value(const char *name)
 {
@@ -40,7 +41,7 @@ static File *open_new(const char *path)
 {
     File *file;
 
-    CHECK(volume_open(v, path, OPEN_WRITE | OPEN_NEW, &file) == OK);
+    CHECK(tree_open(v, path, OPEN_WRITE | OPEN_NEW, &file) == OK);
     return file;
 }
 
@@ -85,36 +86,36 @@ static void test_names(void)
     static const char *const bad[] = { "a\xff", "\x80", "\xc3", "\xc0\xaf", "\xe0\x80\x80",
                                        "\xed\xa0\x80", "\xf0\x80\x80\x80", "\xf4\x90\x80\x80",
                                        "\xe3\x81", "folder\xc3/a" };
-    char longest[FILE_NAME_SIZE] = "";
+    char longest[NAME_SIZE] = "";
     uint64_t size;
 
-    volume_put(v, "A.txt", "1");
-    volume_put(v, "a.txt", "2");
-    CHECK(volume_has(v, "A.txt", "1") && volume_has(v, "a.txt", "2"));
-    CHECK(volume_rename(v, "a.txt", "A.TXT") == OK && volume_has(v, "A.txt", "1"));
-    CHECK(volume_look(v, "a.txt") == ERROR_FILE_NOT_FOUND);
-    CHECK(volume_remove(v, "A.txt") == OK && volume_remove(v, "A.TXT") == OK);
+    tree_put(v, "A.txt", "1");
+    tree_put(v, "a.txt", "2");
+    CHECK(tree_has(v, "A.txt", "1") && tree_has(v, "a.txt", "2"));
+    CHECK(tree_rename(v, "a.txt", "A.TXT") == OK && tree_has(v, "A.txt", "1"));
+    CHECK(tree_look(v, "a.txt") == ERROR_FILE_NOT_FOUND);
+    CHECK(tree_remove(v, "A.txt") == OK && tree_remove(v, "A.TXT") == OK);
 
     for (size_t i = 0; i < sizeof good / sizeof good[0]; i++) {
-        volume_put(v, good[i], good[i]);
-        CHECK(volume_has(v, good[i], good[i]));
-        CHECK(volume_count(v, "", good[i], &size) == 1 && size == strlen(good[i]));
-        CHECK(volume_remove(v, good[i]) == OK);
+        tree_put(v, good[i], good[i]);
+        CHECK(tree_has(v, good[i], good[i]));
+        CHECK(tree_count(v, "", good[i], &size) == 1 && size == strlen(good[i]));
+        CHECK(tree_remove(v, good[i]) == OK);
     }
-    volume_put(v, "file", "");
+    tree_put(v, "file", "");
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
-        volume_test_bad_name(v, "file", bad[i]);
+        tree_test_bad_name(v, "file", bad[i]);
 
     /* As on a card, an emoji counts as two. */
     for (int i = 0; i < 127; i++)
         strcat(longest, "😀");
     strcat(longest, "a");
-    volume_put(v, longest, "x");
-    CHECK(volume_count(v, "", longest, &size) == 2 && size == 1);
-    CHECK(volume_remove(v, longest) == OK);
+    tree_put(v, longest, "x");
+    CHECK(tree_count(v, "", longest, &size) == 2 && size == 1);
+    CHECK(tree_remove(v, longest) == OK);
     strcat(longest, "a");
-    volume_test_bad_name(v, "file", longest);
-    CHECK(volume_remove(v, "file") == OK);
+    tree_test_bad_name(v, "file", longest);
+    CHECK(tree_remove(v, "file") == OK);
 }
 
 /* ---- Pieces ---- */
@@ -129,7 +130,7 @@ static void test_sizes(void)
         File *file = open_new("sizes");
 
         for (size_t n = 0; n < size; n++)
-            data[n] = volume_byte(n);
+            data[n] = tree_byte(n);
         CHECK(file_write(file, 0, data, size, &written) == OK && written == size);
         CHECK(read_value("used") == pieces * PIECE && read_value("files") == 1);
         CHECK(file_read(file, 0, read, size + 1, &got) == OK && got == size &&
@@ -147,7 +148,7 @@ static void test_sizes(void)
         CHECK(read_value("used") == pieces * PIECE);
         CHECK(file_read(file, 0, read, size + 1, &got) == OK && got == size &&
               memcmp(read, data, size) == 0);
-        CHECK(file_close(file) == OK && volume_remove(v, "sizes") == OK);
+        CHECK(file_close(file) == OK && tree_remove(v, "sizes") == OK);
         CHECK(read_value("used") == 0 && read_value("files") == 0);
         free(data);
         free(read);
@@ -174,7 +175,7 @@ static void test_zeros(void)
     dirty_memory();
     CHECK(file_write(file, 5 * PIECE + 100, "x", 1, &written) == OK && written == 1);
     CHECK(all_zeros(file, 10, 5 * PIECE + 100));
-    CHECK(file_close(file) == OK && volume_remove(v, "zeros") == OK);
+    CHECK(file_close(file) == OK && tree_remove(v, "zeros") == OK);
 }
 
 static void test_too_big(void)
@@ -186,8 +187,8 @@ static void test_too_big(void)
     if (SIZE_MAX < UINT64_MAX)
         CHECK(file_set_size(file, (uint64_t)SIZE_MAX + 1) == ERROR_FILE_TOO_BIG);
     CHECK(file_set_size(file, SIZE_MAX) == ERROR_FILE_NO_SPACE);
-    CHECK(volume_reads(file, ""));
-    CHECK(file_close(file) == OK && volume_remove(v, "big") == OK);
+    CHECK(tree_reads(file, ""));
+    CHECK(file_close(file) == OK && tree_remove(v, "big") == OK);
 }
 
 /* ---- Memory that comes back ---- */
@@ -199,40 +200,40 @@ static void test_memory(void)
     File *file, *other;
     Folder *folder;
 
-    CHECK(volume_create_folder(v, "memory") == OK);
+    CHECK(tree_create_folder(v, "memory") == OK);
     for (int i = 0; i < 1000; i++) {
         snprintf(path, sizeof path, "memory/%d", i);
-        volume_put(v, path, path);
+        tree_put(v, path, path);
     }
     CHECK(read_value("files") == 1001 && read_value("used") == 1000 * PIECE);
     for (int i = 0; i < 1000; i++) {
         snprintf(path, sizeof path, "memory/%d", i);
-        CHECK(volume_remove(v, path) == OK);
+        CHECK(tree_remove(v, path) == OK);
     }
-    CHECK(volume_create_link(v, "memory/link", "x") == OK);
-    CHECK(volume_rename(v, "memory/link", "memory/another") == OK);
-    CHECK(volume_remove(v, "memory/another") == OK);
-    CHECK(volume_remove(v, "memory") == OK);
+    CHECK(tree_create_link(v, "memory/link", "x") == OK);
+    CHECK(tree_rename(v, "memory/link", "memory/another") == OK);
+    CHECK(tree_remove(v, "memory/another") == OK);
+    CHECK(tree_remove(v, "memory") == OK);
     CHECK(free_memory() == before && read_value("used") == 0);
 
     /* Removed or replaced while open: with the last user. */
     file = open_new("removed");
     CHECK(file_set_size(file, 100 * PIECE) == OK);
-    CHECK(volume_open(v, "removed", OPEN_READ, &other) == OK);
-    CHECK(volume_remove(v, "removed") == OK && read_value("files") == 0);
+    CHECK(tree_open(v, "removed", OPEN_READ, &other) == OK);
+    CHECK(tree_remove(v, "removed") == OK && read_value("files") == 0);
     CHECK(file_append(file, "x", 1, &written) == OK && read_value("used") == 101 * PIECE);
     CHECK(file_close(file) == OK && read_value("used") == 101 * PIECE);
     CHECK(file_close(other) == OK && read_value("used") == 0 && free_memory() == before);
 
     file = open_new("replaced");
     CHECK(file_set_size(file, PIECE) == OK);
-    volume_put(v, "new", "");
-    CHECK(volume_rename(v, "new", "replaced") == OK && read_value("used") == PIECE);
+    tree_put(v, "new", "");
+    CHECK(tree_rename(v, "new", "replaced") == OK && read_value("used") == PIECE);
     CHECK(file_close(file) == OK && read_value("used") == 0);
-    CHECK(volume_remove(v, "replaced") == OK);
+    CHECK(tree_remove(v, "replaced") == OK);
 
-    CHECK(volume_create_folder(v, "folder") == OK);
-    CHECK(volume_open_folder(v, "folder", &folder) == OK && volume_remove(v, "folder") == OK);
+    CHECK(tree_create_folder(v, "folder") == OK);
+    CHECK(tree_open_folder(v, "folder", &folder) == OK && tree_remove(v, "folder") == OK);
     folder_close(folder);
     CHECK(free_memory() == before);
 }
@@ -255,15 +256,15 @@ static void change_list(void)
 
     for (int i = 1; i < COUNT; i += 2) {
         snprintf(path, sizeof path, "list/%d", i);
-        CHECK(volume_remove(v, path) == OK);
+        CHECK(tree_remove(v, path) == OK);
     }
     for (int i = 0; i < COUNT; i += 4) {
         snprintf(path, sizeof path, "list/%d", i);
         snprintf(to, sizeof to, "list/%d renamed", i);
-        CHECK(volume_rename(v, path, to) == OK);
+        CHECK(tree_rename(v, path, to) == OK);
     }
-    CHECK(volume_rename(v, "outside/old", "list/100") == OK);
-    volume_put(v, "list/101", "");
+    CHECK(tree_rename(v, "outside/old", "list/100") == OK);
+    tree_put(v, "list/101", "");
 }
 
 static Error count_name(Names *names, const char *name, const Details *details)
@@ -285,7 +286,7 @@ static Error remove_name(Names *names, const char *name, const Details *details)
 
     (void)names, (void)details;
     snprintf(path, sizeof path, "list/%.30s", name);
-    CHECK(volume_remove(v, path) == OK);
+    CHECK(tree_remove(v, path) == OK);
     return OK;
 }
 
@@ -304,11 +305,11 @@ static void test_list(void)
     Resource *list;
     char path[40];
 
-    CHECK(volume_create_folder(v, "list") == OK && volume_create_folder(v, "outside") == OK);
-    volume_put(v, "outside/old", ""); /* older than all those of the list */
+    CHECK(tree_create_folder(v, "list") == OK && tree_create_folder(v, "outside") == OK);
+    tree_put(v, "outside/old", ""); /* older than all those of the list */
     for (int i = 0; i < COUNT; i++) {
         snprintf(path, sizeof path, "list/%d", i);
-        volume_put(v, path, "");
+        tree_put(v, path, "");
     }
     CHECK(resolver_open("/tmp/list", OPEN_READ, &open) == OK);
     CHECK(resolver_begin(open, &list) == OK);
@@ -320,122 +321,28 @@ static void test_list(void)
     CHECK(list->list(list, "", &removing) == OK);
     resolver_end(open);
     resolver_close(open);
-    CHECK(volume_remove(v, "list") == OK && volume_remove(v, "outside") == OK);
+    CHECK(tree_remove(v, "list") == OK && tree_remove(v, "outside") == OK);
 }
 
-/* ---- The folder as a database ---- */
-
-static Resource *folder; /* /tmp/db, while its tests run */
-
-static bool text_is(const char *key, const char *expected)
+static void test_dates(void)
 {
-    char text[40];
-    DbValue value = { .text = text, .text_size = sizeof text };
+    char text[DATE_SIZE];
+    int64_t date;
 
-    return folder->get(folder, key, &value) == OK && value.type == DB_TEXT &&
-           strcmp(text, expected) == 0 && value.text_size == strlen(expected) + 1;
-}
-
-static DbChange set_text(const char *key, const char *text)
-{
-    return (DbChange){ .action = DB_SET, .key = key,
-                       .value = { .type = DB_TEXT, .text = (char *)text } };
-}
-
-static DbChange set_empty(const char *key)
-{
-    return (DbChange){ .action = DB_SET, .key = key, .value.type = DB_OBJECT };
-}
-
-static DbChange set_bool(const char *key, bool boolean)
-{
-    return (DbChange){ .action = DB_SET, .key = key,
-                       .value = { .type = DB_BOOL, .boolean = boolean } };
-}
-
-#define UPDATE(...) folder->update(folder, (DbChange[]){ __VA_ARGS__, { 0 } })
-
-static void test_values(void)
-{
-    char small[3] = "";
-    DbValue value = { .text = small, .text_size = sizeof small };
-
-    volume_put(v, "db/a~b", "12345");
-    CHECK(text_is("a~0b/type", "file") && text_is("link/type", "link") && text_is("link/to", "x"));
-    CHECK(folder->get(folder, "a~0b/size", &value) == OK && value.type == DB_INT &&
-          value.integer == 5);
-    CHECK(folder->get(folder, "a~0b", &value) == OK && value.type == DB_OBJECT);
-    CHECK(folder->get(folder, "none", &value) == ERROR_NOT_FOUND);
-    CHECK(folder->get(folder, "a~0b/to", &value) == ERROR_NOT_FOUND);
-    CHECK(folder->get(folder, "link/size", &value) == ERROR_NOT_FOUND);
-    CHECK(folder->get(folder, "a~0b/size/x", &value) == ERROR_NOT_FOUND);
-    CHECK(folder->get(folder, "a~b", &value) == ERROR_FILE_BAD_NAME);
-    /* A text that doesn't fit says how much it needs. */
-    value.text_size = sizeof small;
-    CHECK(folder->get(folder, "link/type", &value) == ERROR_BAD_REQUEST && value.text_size == 5);
-
-    CHECK(UPDATE(set_text("a~0b/date", "2024-02-29T23:59:58.25Z")) == OK);
-    CHECK(text_is("a~0b/date", "2024-02-29T23:59:58.250000Z"));
-    CHECK(UPDATE(set_text("a~0b/date", "2023-02-29T00:00:00Z")) == ERROR_BAD_REQUEST);
-    CHECK(UPDATE(set_text("a~0b/date", "yesterday")) == ERROR_BAD_REQUEST);
-    CHECK(UPDATE(set_text("a~0b/size", "1")) == ERROR_BAD_REQUEST);
-    CHECK(UPDATE(set_text("a~0b/executable", "true")) == ERROR_BAD_REQUEST);
-    CHECK(UPDATE(set_bool("none/executable", true)) == ERROR_FILE_NOT_FOUND);
-}
-
-/* What several changes together do, and that one bad change leaves all as it was. */
-static void test_updates(void)
-{
-    DbValue value = { 0 };
-
-    CHECK(UPDATE(set_empty("new"), set_text("new/type", "folder"), set_empty("other"),
-                 set_text("other/to", "/sd"), set_text("other/type", "link"),
-                 set_bool("a~0b/executable", true), set_bool("a~0b/read_only", true)) == OK);
-    CHECK(text_is("new/type", "folder") && text_is("other/to", "/sd"));
-    CHECK(folder->get(folder, "a~0b/executable", &value) == OK && value.boolean);
-    CHECK(folder->get(folder, "a~0b/read_only", &value) == OK && value.boolean);
-
-    CHECK(UPDATE({ .action = DB_REMOVE, .key = "new" }, set_text("other/size", "1")) ==
-          ERROR_BAD_REQUEST);
-    CHECK(UPDATE({ .action = DB_REMOVE, .key = "new" }, { .action = DB_REMOVE, .key = "none" }) ==
-          ERROR_FILE_NOT_FOUND);
-    CHECK(UPDATE({ .action = DB_REMOVE, .key = "new" }, { .action = DB_REMOVE, .key = "a~0b" }) ==
-          ERROR_FILE_READ_ONLY);
-    CHECK(text_is("new/type", "folder"));
-
-    CHECK(UPDATE(set_empty("new"), set_text("new/type", "folder")) == ERROR_FILE_EXISTS);
-    CHECK(UPDATE(set_empty("x")) == ERROR_BAD_REQUEST);
-    CHECK(UPDATE(set_empty("x"), set_text("x/type", "link")) == ERROR_BAD_REQUEST);
-    CHECK(UPDATE(set_empty("x"), set_text("x/type", "file")) == ERROR_NOT_SUPPORTED);
-
-    /* A removed name can be used again, and what was created can be moved. */
-    CHECK(UPDATE({ .action = DB_REMOVE, .key = "new" }, set_empty("new"),
-                 set_text("new/type", "link"), set_text("new/to", "y"),
-                 { .action = DB_MOVE, .key = "new", .to = folder, .new_key = "moved" }) == OK);
-    CHECK(text_is("moved/to", "y") && folder->get(folder, "new", &value) == ERROR_NOT_FOUND);
-    CHECK(UPDATE({ .action = DB_MOVE, .key = "moved", .to = folder, .new_key = "other" }) ==
-          ERROR_FILE_EXISTS);
-    CHECK(UPDATE({ .action = DB_MOVE, .key = "moved", .to = folder, .new_key = "other",
-                   .replace = true }) == OK && text_is("other/to", "y"));
-}
-
-static void test_database(void)
-{
-    OpenResource *open;
-
-    CHECK(volume_create_folder(v, "db") == OK && volume_create_link(v, "db/link", "x") == OK);
-    CHECK(resolver_open("/tmp/db", OPEN_READ, &open) == OK && resolver_begin(open, &folder) == OK);
-    test_values();
-    test_updates();
-    CHECK(UPDATE(set_bool("a~0b/read_only", false)) == OK);
-    CHECK(UPDATE({ .action = DB_REMOVE, .key = "a~0b" }, { .action = DB_REMOVE, .key = "other" },
-                 { .action = DB_REMOVE, .key = "link" }) == OK);
-
-    /* A folder that was removed while open has nothing, and takes nothing. */
-    CHECK(volume_remove(v, "db") == OK);
-    CHECK(UPDATE(set_empty("x"), set_text("x/type", "folder")) == ERROR_FILE_NOT_FOUND);
-    resolver_end(open);
-    resolver_close(open);
+    CHECK(folder_date_from_text("2024-02-29T23:59:58.25Z", &date));
+    CHECK(date == INT64_C(1709251198250000));
+    folder_date_to_text(date, text);
+    CHECK(strcmp(text, "2024-02-29T23:59:58.250000Z") == 0);
+    CHECK(folder_date_from_text("0001-01-01T00:00:00Z", &date) && date < 0);
+    folder_date_to_text(date - 1, text); /* the nearest that can be written */
+    CHECK(strcmp(text, "0001-01-01T00:00:00.000000Z") == 0);
+    folder_date_to_text(-1, text);
+    CHECK(strcmp(text, "1969-12-31T23:59:59.999999Z") == 0);
+    folder_date_to_text(INT64_MAX, text);
+    CHECK(strcmp(text, "9999-12-31T23:59:59.999999Z") == 0);
+    CHECK(folder_date_from_text(text, &date));
+    CHECK(!folder_date_from_text("2024-13-01T00:00:00Z", &date));
+    CHECK(!folder_date_from_text("2024-01-01", &date));
 }
 
 /* ---- The limit ---- */
@@ -471,15 +378,15 @@ static void test_limit(void)
 
     set_keep_free(free_memory());
     CHECK(ramdisk_free() == 0);
-    CHECK(volume_create_folder(v, "folder") == ERROR_FILE_NO_SPACE);
-    CHECK(volume_create_link(v, "link", "x") == ERROR_FILE_NO_SPACE);
-    CHECK(volume_open(v, "new", OPEN_WRITE | OPEN_CREATE, &other) == ERROR_FILE_NO_SPACE);
-    CHECK(volume_look(v, "new") == ERROR_FILE_NOT_FOUND);
-    CHECK(volume_rename(v, "limit", "renamed") == OK); /* no limit for a name */
+    CHECK(tree_create_folder(v, "folder") == ERROR_FILE_NO_SPACE);
+    CHECK(tree_create_link(v, "link", "x") == ERROR_FILE_NO_SPACE);
+    CHECK(tree_open(v, "new", OPEN_WRITE | OPEN_CREATE, &other) == ERROR_FILE_NO_SPACE);
+    CHECK(tree_look(v, "new") == ERROR_FILE_NOT_FOUND);
+    CHECK(tree_rename(v, "limit", "renamed") == OK); /* no limit for a name */
 
-    CHECK(file_close(file) == OK && volume_remove(v, "renamed") == OK);
-    volume_put(v, "new", "it works again");
-    CHECK(volume_has(v, "new", "it works again") && volume_remove(v, "new") == OK);
+    CHECK(file_close(file) == OK && tree_remove(v, "renamed") == OK);
+    tree_put(v, "new", "it works again");
+    CHECK(tree_has(v, "new", "it works again") && tree_remove(v, "new") == OK);
     set_keep_free(was);
     free(data);
 }
@@ -500,18 +407,18 @@ static void work(void *arg)
     uint64_t size;
 
     snprintf(folder, sizeof folder, "worker%d", w->number);
-    CHECK(volume_create_folder(v, folder) == OK);
+    CHECK(tree_create_folder(v, folder) == OK);
     for (int i = 0; i < 100; i++) {
         snprintf(path, sizeof path, "%s/%d", folder, i % 7);
         snprintf(moved, sizeof moved, "%s's", folder);
         snprintf(text, sizeof text, "worker %d wrote %d", w->number, i);
-        volume_put(v, path, text);
-        CHECK(volume_has(v, path, text));
-        CHECK(volume_rename(v, path, moved) == OK && volume_has(v, moved, text));
-        CHECK(volume_try_folder(v, "") == OK && volume_count(v, folder, "", &size) == 0);
-        CHECK(volume_remove(v, moved) == OK);
+        tree_put(v, path, text);
+        CHECK(tree_has(v, path, text));
+        CHECK(tree_rename(v, path, moved) == OK && tree_has(v, moved, text));
+        CHECK(tree_try_folder(v, "") == OK && tree_count(v, folder, "", &size) == 0);
+        CHECK(tree_remove(v, moved) == OK);
     }
-    CHECK(volume_remove(v, folder) == OK);
+    CHECK(tree_remove(v, folder) == OK);
     atomic_store(&w->done, true);
 }
 
@@ -557,7 +464,7 @@ static void measure(void)
     }
     log_info("test", "1 MB: written in %u us, %u of them in mem_free_size; read in %u us",
              (unsigned)writing, (unsigned)looking, (unsigned)reading);
-    CHECK(file_close(file) == OK && volume_remove(v, "speed") == OK);
+    CHECK(file_close(file) == OK && tree_remove(v, "speed") == OK);
     free(data);
 }
 
@@ -574,7 +481,8 @@ void kernel_main(void)
     test_too_big();
     test_memory();
     test_list();
-    test_database();
+    test_dates();
+    folder_test_database(v, "/tmp/db");
     test_limit();
     measure();
     test_threads(); /* last: the memory of a thread may come back later */

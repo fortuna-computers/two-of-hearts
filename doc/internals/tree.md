@@ -1,100 +1,49 @@
-# volume.h
+# fs/tree.h
 
-The interface between fs and what keeps the files of a card (`kernel/volume.h`). A `Volume` is one mounted
-set of files. It goes away soon: the module will give its files as [ramdisk](ramdisk.md) does.
+Only inside [fs](fs.md): the interface between its common code and what keeps the files of one card
+(`kernel/fs/tree.h`). A `FileTree` is one mounted set of files. The rest of the kernel never sees one: it has
+[resources](folder.md).
 
 - [What is built](#what-is-built)
-- [Paths](#paths)
-- [Links](#links)
-- [Files that are open](#files-that-are-open)
-- [Errors](#errors)
+- [Paths and links](#paths-and-links)
 - [Calls](#calls)
-- [Making a volume](#making-a-volume)
+- [Making a tree](#making-a-tree)
 - [The FAT code](#the-fat-code)
 
 ## What is built
 
-The FAT code (`kernel/fs/fat.h`) makes volumes from a disk's sectors, and the module
-[fs](fs.md) uses it to mount the cards. The emulator has one more, for a card
-that is [a folder of the PC](emulator.md#a-folder). Both have every call. What is said here of
-[files that are open](#files-that-are-open) is true of fs; the FAT code and
-the PC folder alone need [care](#the-fat-code) with them.
+- The FAT code (`kernel/fs/fat.h`) makes a tree from a disk's sectors.
+- The emulator has one for a card that is [a folder of the PC](emulator.md#a-folder).
+- `kernel/fs/files.c` makes one above another, and adds what these two lack: [files that are
+  open](fs.md#files-that-are-open) several times, or removed and renamed meanwhile. Without it they need
+  [care](#the-fat-code).
 
-## Paths
+## Paths and links
 
-- A path is relative to the volume: UTF-8, with `/` between names and none at the start or
-  end. `""` is the volume's own folder.
-- `.` and `..` are `ERROR_FILE_BAD_NAME`, as are an empty name and one of more than 255
-  characters (UTF-16 units, so an emoji counts as two).
+- A path is relative to the tree: UTF-8, with `/` between names and none at the start or
+  end. `""` is its own folder. Which names are accepted is in [Names](folder.md#names).
+- As the last name, `tree_file_info`, `tree_read_link`, `tree_change`, `tree_remove` and `tree_rename` act on a
+  link itself. In every other call, and in the middle of any path, it is `ERROR_FILE_IS_LINK`. But a call
+  that only creates (`OPEN_NEW`, `tree_create_folder`, `tree_create_link`) gives `ERROR_FILE_EXISTS`, as for
+  anything else that is there.
 
-The rest depends on the volume: [Names](folder.md#names).
-
-`id` in [`FileInfo`](#fileinfo) tells whether two paths are the same file.
-
-## Links
-
-A link is a small file with the path of something else. A volume never follows one: the
-[resolver](resolver.md#links) does, before the volume is used. In a volume:
-
-- As the last name, `volume_file_info`, `volume_read_link`, `volume_change`,
-  `volume_remove` and `volume_rename` act on the link itself.
-- In every other call, and in the middle of any path, it is `ERROR_FILE_IS_LINK`. But a call
-  that only creates (`OPEN_NEW`, `volume_create_folder`, `volume_create_link`) gives
-  `ERROR_FILE_EXISTS`, as for anything else that is there.
-
-## Files that are open
-
-- **Several users.** A file may be opened many times, by any of its names. All see each
-  change at once, also by path; the last write wins. Each `file_append` goes in whole at
-  the end.
-- **Removing** an open file takes away its name, which is free for another file. Those who
-  have it open go on reading and writing, and its space comes back with the last
-  `file_close`. A file that is replaced by `volume_rename` goes the same way.
-- **Renaming** it, or a folder above it, changes nothing for who has it open.
-- **The `read_only` mark** counts for who opens it later. Who was writing goes on.
-- **A folder that is being listed** may be renamed, and the list goes on. If it is removed,
-  the list ends. What is created or renamed inside it meanwhile may be in the list or not.
-
-If the disk fails while an open file is moved, all its users may get that error from then on.
-
-## Errors
-
-| Error | Meaning |
-|---|---|
-| `ERROR_BAD_REQUEST` | A mistake of the caller |
-| `ERROR_NOT_SUPPORTED` | This volume doesn't have the call |
-| `ERROR_NO_MEMORY` | Not enough memory |
-| `ERROR_FILE_NOT_FOUND` | Nothing there, or a folder of the path is missing |
-| `ERROR_FILE_EXISTS` | Something is already there, of any type |
-| `ERROR_FILE_NOT_FOLDER` | It is a file, or one is in the middle of the path |
-| `ERROR_FILE_IS_FOLDER` | A folder can't be opened as a file |
-| `ERROR_FILE_IS_LINK` | See [Links](#links) |
-| `ERROR_FILE_NOT_EMPTY` | The folder has something in it |
-| `ERROR_FILE_BAD_NAME` | See [Paths](#paths) |
-| `ERROR_FILE_READ_ONLY` | The volume, the file's mark, or a file opened only to read |
-| `ERROR_FILE_NO_SPACE` | The volume, or its main folder, is full |
-| `ERROR_FILE_TOO_BIG` | More bytes than a file can have there |
-| `ERROR_FILE_OPEN` | Not while a file or folder is open |
-| `ERROR_FILE_DAMAGED` | The file system contradicts itself |
-
-Those of the disk below, such as `ERROR_DISK_DAMAGED`, come through as they are. After one
-from a `File`, the same call may be tried again.
+The [errors](folder.md#errors) are those of the resources. Those of the disk below, such as
+`ERROR_DISK_DAMAGED`, come through as they are. After one from a `File`, the same call may be tried again.
 
 ## Calls
 
 From threads only.
 
-- Files: [`volume_open`](#volume_open), [`file_read`](#file_read),
-  [`file_write`](#file_write), [`file_append`](#file_append),
-  [`file_set_size`](#file_set_size), [`file_flush`](#file_flush),
+- Files: [`tree_open`](#tree_open), [`file_read`](#file_read),
+  [`file_write`](#file_write), [`file_set_size`](#file_set_size), [`file_flush`](#file_flush),
   [`file_info`](#file_info), [`file_close`](#file_close)
-- By path: [`volume_file_info`](#volume_file_info), [`volume_change`](#volume_change),
-  [`volume_create_folder`](#volume_create_folder),
-  [`volume_create_link`](#volume_create_link), [`volume_read_link`](#volume_read_link),
-  [`volume_remove`](#volume_remove), [`volume_rename`](#volume_rename)
-- Folders: [`volume_open_folder`](#volume_open_folder), [`folder_next`](#folder_next),
+- By path: [`tree_file_info`](#tree_file_info), [`tree_change`](#tree_change),
+  [`tree_create_folder`](#tree_create_folder),
+  [`tree_create_link`](#tree_create_link), [`tree_read_link`](#tree_read_link),
+  [`tree_remove`](#tree_remove), [`tree_rename`](#tree_rename)
+- Folders: [`tree_open_folder`](#tree_open_folder), [`folder_next`](#folder_next),
   [`folder_close`](#folder_close)
-- The volume: [`volume_info`](#volume_info)
+- The tree: [`tree_info`](#tree_info)
 
 ### FileInfo
 
@@ -114,10 +63,10 @@ typedef struct {
 - `id`: two paths with the same `id` are the same file. It may change when the file is
   renamed. Never 0, except from `folder_next`, which doesn't look for it.
 
-### volume_open
+### tree_open
 
 ```c fragment
-Error volume_open(Volume *v, const char *path, unsigned how, File **file);
+Error tree_open(FileTree *v, const char *path, unsigned how, File **file);
 ```
 
 Opens an ordinary file. `how` is `OPEN_READ`, or `OPEN_WRITE`, which can read too, with any
@@ -149,17 +98,9 @@ Error file_write(File *f, uint64_t position, const void *from, size_t size,
 Writes at any position. Past the end, the gap is filled with zeros; if it doesn't fit,
 nothing changes. With `size` 0 there is no gap either.
 
-If the volume gets full in the middle, what fitted stays: `*written` says how much, and the
+If the tree gets full in the middle, what fitted stays: `*written` says how much, and the
 error is `ERROR_FILE_NO_SPACE`. After any other error, `*written` bytes were written too.
 `ERROR_FILE_TOO_BIG` writes nothing.
-
-### file_append
-
-```c fragment
-Error file_append(File *f, const void *from, size_t size, size_t *written);
-```
-
-The same, at the end of the file.
 
 ### file_set_size
 
@@ -193,18 +134,18 @@ Error file_close(File *f);
 
 Always closes. An error is of the last save.
 
-### volume_file_info
+### tree_file_info
 
 ```c fragment
-Error volume_file_info(Volume *v, const char *path, FileInfo *info);
+Error tree_file_info(FileTree *v, const char *path, FileInfo *info);
 ```
 
 The details of a file, a folder or a link.
 
-### volume_change
+### tree_change
 
 ```c fragment
-Error volume_change(Volume *v, const char *path, const FileChanges *changes);
+Error tree_change(FileTree *v, const char *path, const FileChanges *changes);
 ```
 
 Changes the date and the marks of a file, folder or link: those whose `set_` field is true.
@@ -217,44 +158,44 @@ A card keeps dates from 1980 to 2107, in steps of 2 seconds; others become the n
   can be created, removed or renamed (`ERROR_FILE_READ_ONLY`).
 - `""` is `ERROR_BAD_REQUEST`.
 
-### volume_create_folder
+### tree_create_folder
 
 ```c fragment
-Error volume_create_folder(Volume *v, const char *path);
+Error tree_create_folder(FileTree *v, const char *path);
 ```
 
 The folder above must exist.
 
-### volume_create_link
+### tree_create_link
 
 ```c fragment
-Error volume_create_link(Volume *v, const char *path, const char *target);
+Error tree_create_link(FileTree *v, const char *path, const char *target);
 ```
 
 `target` has 1 to 1,023 bytes, without control characters, or it is `ERROR_BAD_REQUEST`.
 It doesn't have to exist.
 
-### volume_read_link
+### tree_read_link
 
 ```c fragment
-Error volume_read_link(Volume *v, const char *path, char *target, size_t size);
+Error tree_read_link(FileTree *v, const char *path, char *target, size_t size);
 ```
 
 Copies where a link leads, with a final zero. A target has at most 1,023 bytes.
 `ERROR_BAD_REQUEST` if it doesn't fit, or if this isn't a link.
 
-### volume_remove
+### tree_remove
 
 ```c fragment
-Error volume_remove(Volume *v, const char *path);
+Error tree_remove(FileTree *v, const char *path);
 ```
 
 Removes a file, a link or an empty folder. `""` is `ERROR_BAD_REQUEST`.
 
-### volume_rename
+### tree_rename
 
 ```c fragment
-Error volume_rename(Volume *v, const char *from, const char *to);
+Error tree_rename(FileTree *v, const char *from, const char *to);
 ```
 
 Changes the name, the folder, or both. What is at `to` is replaced:
@@ -264,10 +205,10 @@ Changes the name, the folder, or both. What is at `to` is replaced:
 
 A folder can't go inside itself, and neither path can be `""`: `ERROR_BAD_REQUEST`.
 
-### volume_open_folder
+### tree_open_folder
 
 ```c fragment
-Error volume_open_folder(Volume *v, const char *path, Folder **folder);
+Error tree_open_folder(FileTree *v, const char *path, Folder **folder);
 ```
 
 Opens a folder, to list it. After an error, `*folder` is NULL.
@@ -275,7 +216,7 @@ Opens a folder, to list it. After an error, `*folder` is NULL.
 ### folder_next
 
 ```c fragment
-Error folder_next(Folder *f, char name[FILE_NAME_SIZE], FileInfo *info);
+Error folder_next(Folder *f, char name[NAME_SIZE], FileInfo *info);
 ```
 
 The next thing in the folder, in no particular order, without its `id`. At the end the name
@@ -287,51 +228,46 @@ is `""`. After an error the list can't go on: each further call gives the same e
 void folder_close(Folder *f);
 ```
 
-### volume_info
+### tree_info
 
 ```c fragment
-Error volume_info(Volume *v, VolumeInfo *info);
+Error tree_info(FileTree *v, TreeInfo *info);
 ```
 
-The volume's `format` (such as `exFAT`), `size` and `free` in bytes, and `read_only`. The
-`name` is for the module that mounts it; from the FAT code it is empty. The free space may
+The tree's `format` (such as `exFAT`), `size` and `free` in bytes, and `read_only`. The free space may
 take long the first time, since the whole table may have to be read.
 
-## Making a volume
+## Making a tree
 
-Fill in a `VolumeFunctions` with one function for each call; a NULL gives
-`ERROR_NOT_SUPPORTED`. Put `Volume`, `File` and `Folder` first in structs of your own, and
-set `volume` in the last two.
+Fill in a `TreeFunctions` with one function for each call; a NULL gives
+`ERROR_NOT_SUPPORTED`. Put `FileTree`, `File` and `Folder` first in structs of your own, and
+set `tree` in the last two.
 
 The inline calls already check `how`, and set `*file`, `*folder`, `*got`, `*written` and
 `name` to nothing before your function runs.
 
 The date of what changes comes from [`clock_now`](clock.md#clock_now).
 
-What to do with files that are open is in [Files that are open](#files-that-are-open). A
-volume that has them right on its own does it all; one like the FAT code gets it from
-[`files_mount`](fs.md#files-that-are-open).
-
-`test/kernel/volume.h` has the tests that every volume must pass. Its first comment says how
-to call them.
+`test/kernel/file-tests.h` has the tests that every tree must pass, and those of the modules with files too.
+Its first comment says how to call them.
 
 ## The FAT code
 
 ```c fragment
-Error fat_mount(Sectors *sectors, Volume **volume);
-Error fat_unmount(Volume *volume);
-Error fat_finish(Volume *volume);
-bool fat_is_unsaved(const Volume *volume);
-bool fat_needs_repair(const Volume *volume);
-Error fat_remove_left(Volume *volume, const char *path);
+Error fat_mount(Sectors *sectors, FileTree **tree);
+Error fat_unmount(FileTree *tree);
+Error fat_finish(FileTree *tree);
+bool fat_is_unsaved(const FileTree *tree);
+bool fat_needs_repair(const FileTree *tree);
+Error fat_remove_left(FileTree *tree, const char *path);
 ```
 
 `kernel/fs/fat.h`: FAT12, FAT16, FAT32 and exFAT, with
 [FatFs](https://github.com/fortuna-computers/two-of-hearts/tree/master/third_party/fatfs),
 by ChaN. It reads a [`Sectors`](#sectors), and not a device.
 
-- At most 4 volumes at once. `fat_unmount` with something open is `ERROR_FILE_OPEN`.
-- One call at a time for each volume, and one `fat_mount` or `fat_unmount` at a time for all.
+- At most 4 trees at once. `fat_unmount` with something open is `ERROR_FILE_OPEN`.
+- One call at a time for each tree, and one `fat_mount` or `fat_unmount` at a time for all.
 - **Files that are open.** Don't open one again if either is for writing, and don't remove,
   rename or replace it: nothing checks it, and the card would be damaged. It may be changed
   by its path after `file_flush`, but `file_info` keeps the old details. By path, an open
@@ -343,9 +279,9 @@ by ChaN. It reads a [`Sectors`](#sectors), and not a device.
 - `fat_remove_left` removes what a power cut left in `.removed`. If `fat_needs_repair`, or on
   FAT12, another name may lead to the same content: only a file's name goes, its space stays
   in use until a repair, and a folder stays as it is, which is also `OK`. Otherwise it is
-  `volume_remove`.
+  `tree_remove`.
 - A file has at most 4 GB less one byte, except on exFAT.
-- `volume_rename` removes what is at `to` before it renames: a power cut in between loses it.
+- `tree_rename` removes what is at `to` before it renames: a power cut in between loses it.
 - After a failed write some space may be lost, until the card is repaired.
 - A rename that fails is undone. Only a folder may be left with both names, if the disk
   failed between the two writes.

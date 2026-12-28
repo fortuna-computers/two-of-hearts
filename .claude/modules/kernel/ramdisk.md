@@ -7,7 +7,7 @@ The files of `/tmp`, in memory. It gives the resolver's callbacks (`resolver.md`
 | File | What it has |
 |---|---|
 | `kernel/ramdisk.h`, `kernel/ramdisk.c` | All of the module: memory, entries, paths, the functions of its resources, its values |
-| `test/kernel/ramdisk-shared.c` | The tests that all files must pass (`test/kernel/volume.h`, through `resource-files.h`) |
+| `test/kernel/ramdisk-shared.c` | The tests that all files must pass (`test/kernel/file-tests.h`, through `resource-files.h`) |
 | `test/kernel/ramdisk.c` | What only this one has: names, pieces, memory given back, a folder changed while listed, the folder as a database, the limit, its speed |
 
 ## Decisions

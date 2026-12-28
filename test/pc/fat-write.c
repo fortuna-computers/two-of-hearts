@@ -2,22 +2,22 @@
  * fsck says whether the image is right. */
 #include "fs/fat.h"
 
-#include "../kernel/volume.h"
+#include "../kernel/file-tests.h"
 #include "ff.h"
 #include "fs/fat-date.h"
 #include "image.h"
 
 typedef struct {
     Image image;
-    Volume *volume;
+    FileTree *tree;
     const char *check;
 } Written;
 
 static bool mount_written(Written *w)
 {
     image_open(&w->image, "written.img");
-    CHECK(fat_mount(&w->image.sectors, &w->volume) == OK);
-    return w->volume != NULL;
+    CHECK(fat_mount(&w->image.sectors, &w->tree) == OK);
+    return w->tree != NULL;
 }
 
 /* On a card full of 0xFF, so that what was there shows. */
@@ -30,7 +30,7 @@ static bool make_written(Written *w, const char *size, const char *make, const c
 
 static void end_written(Written *w)
 {
-    CHECK(fat_finish(w->volume) == OK && fat_unmount(w->volume) == OK);
+    CHECK(fat_finish(w->tree) == OK && fat_unmount(w->tree) == OK);
     image_close(&w->image);
     run("%s written.img", w->check);
 }
@@ -42,36 +42,36 @@ static bool check_written(Written *w)
     return mount_written(w);
 }
 
-static void test_other_names(Volume *v, bool is_exfat)
+static void test_other_names(FileTree *v, bool is_exfat)
 {
-    char name[FILE_NAME_SIZE];
+    char name[NAME_SIZE];
     bool found = false;
     FileInfo info;
     Folder *root;
 
-    volume_put(v, "Some long name.txt", "1");
-    CHECK(volume_rename(v, "Some long name.txt", "SOME long NAME.txt") == OK);
-    CHECK(volume_has(v, "some long name.txt", "1"));
-    CHECK(volume_open_folder(v, "", &root) == OK);
+    tree_put(v, "Some long name.txt", "1");
+    CHECK(tree_rename(v, "Some long name.txt", "SOME long NAME.txt") == OK);
+    CHECK(tree_has(v, "some long name.txt", "1"));
+    CHECK(tree_open_folder(v, "", &root) == OK);
     while (folder_next(root, name, &info) == OK && name[0])
         found |= strcmp(name, "SOME long NAME.txt") == 0;
     CHECK(found);
     folder_close(root);
-    CHECK(volume_try_open(v, "some LONG name.txt", OPEN_WRITE | OPEN_NEW) == ERROR_FILE_EXISTS);
+    CHECK(tree_try_open(v, "some LONG name.txt", OPEN_WRITE | OPEN_NEW) == ERROR_FILE_EXISTS);
 
-    CHECK(volume_create_folder(v, "Folder of mine") == OK);
-    CHECK(volume_rename(v, "Folder of mine", "FOLDER OF MINE/x") == ERROR_BAD_REQUEST);
+    CHECK(tree_create_folder(v, "Folder of mine") == OK);
+    CHECK(tree_rename(v, "Folder of mine", "FOLDER OF MINE/x") == ERROR_BAD_REQUEST);
     if (!is_exfat) {
-        CHECK(volume_rename(v, "Folder of mine", "FOLDER~1/x") == ERROR_BAD_REQUEST);
-        CHECK(volume_rename(v, "FOLDER~1", "FOLDER~1") == OK); /* keeps the long name */
-        CHECK(volume_look(v, "Folder of mine") == OK);
-        CHECK(volume_rename(v, "FOLDER~1", "folder OF mine") == OK);
-        CHECK(volume_is(v, "Folder of mine", FILE_FOLDER));
+        CHECK(tree_rename(v, "Folder of mine", "FOLDER~1/x") == ERROR_BAD_REQUEST);
+        CHECK(tree_rename(v, "FOLDER~1", "FOLDER~1") == OK); /* keeps the long name */
+        CHECK(tree_look(v, "Folder of mine") == OK);
+        CHECK(tree_rename(v, "FOLDER~1", "folder OF mine") == OK);
+        CHECK(tree_is(v, "Folder of mine", FILE_FOLDER));
     }
 }
 
 /* The main folder of FAT12 and FAT16 has a fixed size. */
-static void test_full_main_folder(Volume *v)
+static void test_full_main_folder(FileTree *v)
 {
     char path[40];
     unsigned count = 0;
@@ -79,16 +79,16 @@ static void test_full_main_folder(Volume *v)
 
     do {
         snprintf(path, sizeof path, "main folder %u", count++);
-        e = volume_try_open(v, path, OPEN_WRITE | OPEN_NEW);
+        e = tree_try_open(v, path, OPEN_WRITE | OPEN_NEW);
     } while (e == OK && count < 1000);
     CHECK(e == ERROR_FILE_NO_SPACE);
-    CHECK(volume_create_folder(v, path) == ERROR_FILE_NO_SPACE);
-    CHECK(volume_create_link(v, path, "x") == ERROR_FILE_NO_SPACE);
-    CHECK(volume_rename(v, "changes/emptied", path) == ERROR_FILE_NO_SPACE);
-    CHECK(volume_look(v, "changes/emptied") == OK && volume_look(v, path) == ERROR_FILE_NOT_FOUND);
+    CHECK(tree_create_folder(v, path) == ERROR_FILE_NO_SPACE);
+    CHECK(tree_create_link(v, path, "x") == ERROR_FILE_NO_SPACE);
+    CHECK(tree_rename(v, "changes/emptied", path) == ERROR_FILE_NO_SPACE);
+    CHECK(tree_look(v, "changes/emptied") == OK && tree_look(v, path) == ERROR_FILE_NOT_FOUND);
     while (--count > 0) {
         snprintf(path, sizeof path, "main folder %u", count - 1);
-        CHECK(volume_remove(v, path) == OK);
+        CHECK(tree_remove(v, path) == OK);
     }
 }
 
@@ -96,23 +96,23 @@ static void test_read_only_card(Written *w)
 {
     static const FileChanges date = { .set_changed = true };
     static const FileChanges mark = { .set_read_only = true };
-    Volume *v = w->volume;
+    FileTree *v = w->tree;
     unsigned writes = w->image.writes;
 
     w->image.sectors.read_only = true;
-    CHECK(volume_try_open(v, "changes/emptied", OPEN_READ) == OK);
-    CHECK(volume_try_open(v, "changes/emptied", OPEN_WRITE) == ERROR_FILE_READ_ONLY);
-    CHECK(volume_try_open(v, "changes/emptied", OPEN_WRITE | OPEN_EMPTY) == ERROR_FILE_READ_ONLY);
-    CHECK(volume_try_open(v, "new", OPEN_WRITE | OPEN_CREATE) == ERROR_FILE_READ_ONLY);
-    CHECK(volume_try_open(v, "new", OPEN_WRITE | OPEN_NEW) == ERROR_FILE_READ_ONLY);
-    CHECK(volume_create_folder(v, "new") == ERROR_FILE_READ_ONLY);
-    CHECK(volume_create_link(v, "new", "x") == ERROR_FILE_READ_ONLY);
-    CHECK(volume_change(v, "changes/emptied", &date) == ERROR_FILE_READ_ONLY);
-    CHECK(volume_change(v, "changes/emptied", &mark) == ERROR_FILE_READ_ONLY);
-    CHECK(volume_remove(v, "changes/emptied") == ERROR_FILE_READ_ONLY);
-    CHECK(volume_rename(v, "changes/emptied", "new") == ERROR_FILE_READ_ONLY);
-    CHECK(volume_rename(v, "changes/emptied", "changes/emptied") == ERROR_FILE_READ_ONLY);
-    CHECK(volume_rename(v, "names/moved/b", "names/moved/link") == ERROR_FILE_READ_ONLY);
+    CHECK(tree_try_open(v, "changes/emptied", OPEN_READ) == OK);
+    CHECK(tree_try_open(v, "changes/emptied", OPEN_WRITE) == ERROR_FILE_READ_ONLY);
+    CHECK(tree_try_open(v, "changes/emptied", OPEN_WRITE | OPEN_EMPTY) == ERROR_FILE_READ_ONLY);
+    CHECK(tree_try_open(v, "new", OPEN_WRITE | OPEN_CREATE) == ERROR_FILE_READ_ONLY);
+    CHECK(tree_try_open(v, "new", OPEN_WRITE | OPEN_NEW) == ERROR_FILE_READ_ONLY);
+    CHECK(tree_create_folder(v, "new") == ERROR_FILE_READ_ONLY);
+    CHECK(tree_create_link(v, "new", "x") == ERROR_FILE_READ_ONLY);
+    CHECK(tree_change(v, "changes/emptied", &date) == ERROR_FILE_READ_ONLY);
+    CHECK(tree_change(v, "changes/emptied", &mark) == ERROR_FILE_READ_ONLY);
+    CHECK(tree_remove(v, "changes/emptied") == ERROR_FILE_READ_ONLY);
+    CHECK(tree_rename(v, "changes/emptied", "new") == ERROR_FILE_READ_ONLY);
+    CHECK(tree_rename(v, "changes/emptied", "changes/emptied") == ERROR_FILE_READ_ONLY);
+    CHECK(tree_rename(v, "names/moved/b", "names/moved/link") == ERROR_FILE_READ_ONLY);
     CHECK(w->image.writes == writes);
     w->image.sectors.read_only = false;
 }
@@ -128,12 +128,12 @@ static bool is_on_card(const char *path, const uint8_t *expected, size_t size)
 
     if (!mount_written(&again))
         return false;
-    e = volume_open(again.volume, path, OPEN_READ, &file);
+    e = tree_open(again.tree, path, OPEN_READ, &file);
     if (e == OK) {
         e = file_read(file, 0, data, size, &got);
         CHECK(file_close(file) == OK);
     }
-    CHECK(fat_unmount(again.volume) == OK);
+    CHECK(fat_unmount(again.tree) == OK);
     image_close(&again.image);
     return e == OK && got == size && memcmp(data, expected, size) == 0;
 }
@@ -148,11 +148,11 @@ static void test_unfinished_write(Written *w)
     Error e = ERROR_DISK_DAMAGED;
 
     for (size_t i = 0; i < sizeof data; i++)
-        data[i] = volume_byte(i + 3);
+        data[i] = tree_byte(i + 3);
     for (unsigned failing = 1; e != OK && failing < 1000; failing++) {
         File *file;
 
-        CHECK(volume_open(w->volume, "unfinished", OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY, &file) ==
+        CHECK(tree_open(w->tree, "unfinished", OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY, &file) ==
               OK);
         if (!file)
             return;
@@ -173,21 +173,21 @@ static void test_unfinished_write(Written *w)
 static void test_write_errors(Written *w)
 {
     static uint8_t data[30000], read[30000];
-    Volume *v = w->volume;
+    FileTree *v = w->tree;
     size_t written, got;
     unsigned failing;
     bool failed = true;
 
     for (size_t i = 0; i < sizeof data; i++)
-        data[i] = volume_byte(i + 5);
+        data[i] = tree_byte(i + 5);
     for (failing = 1; failed && failing < 1000; failing++) {
         File *file, *other;
         size_t at = 0;
         Error e;
 
         failed = false;
-        CHECK(volume_open(v, "errors", OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY, &file) == OK);
-        CHECK(volume_open(v, "errors too", OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY, &other) == OK);
+        CHECK(tree_open(v, "errors", OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY, &file) == OK);
+        CHECK(tree_open(v, "errors too", OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY, &other) == OK);
         if (!file || !other)
             return;
         w->image.failing_write = w->image.writes + failing;
@@ -216,7 +216,7 @@ static void test_write_errors(Written *w)
         CHECK(file_read(file, 0, read, sizeof read, &got) == OK && got == sizeof read &&
               memcmp(read, data, got) == 0);
         CHECK(file_close(file) == OK && file_close(other) == OK);
-        CHECK(volume_open(v, "errors", OPEN_READ, &file) == OK);
+        CHECK(tree_open(v, "errors", OPEN_READ, &file) == OK);
         CHECK(file_read(file, 0, read, sizeof read, &got) == OK && got == sizeof read &&
               memcmp(read, data, got) == 0);
         CHECK(file_close(file) == OK);
@@ -231,41 +231,41 @@ static void test_removing_left(const char *size, const char *make, const char *c
     static char data[50000];
     bool keeps = marked || strstr(make, "-F 12");
     Written w, copy;
-    VolumeInfo before, after;
+    TreeInfo before, after;
     size_t written;
     File *file;
 
     if (!make_written(&w, size, make, check))
         return;
-    CHECK(volume_open(w.volume, "file", OPEN_WRITE | OPEN_NEW, &file) == OK);
+    CHECK(tree_open(w.tree, "file", OPEN_WRITE | OPEN_NEW, &file) == OK);
     CHECK(file_append(file, data, sizeof data, &written) == OK && file_close(file) == OK);
-    CHECK(volume_create_folder(w.volume, "folder") == OK);
-    volume_put(w.volume, "empty", "");
-    volume_put(w.volume, "kept", "1");
-    CHECK(volume_change(w.volume, "kept", &read_only) == OK);
+    CHECK(tree_create_folder(w.tree, "folder") == OK);
+    tree_put(w.tree, "empty", "");
+    tree_put(w.tree, "kept", "1");
+    CHECK(tree_change(w.tree, "kept", &read_only) == OK);
     if (marked) /* as a cut would leave it: the mark is still on */
         run("cp written.img left.img");
-    CHECK(fat_finish(w.volume) == OK && fat_unmount(w.volume) == OK);
+    CHECK(fat_finish(w.tree) == OK && fat_unmount(w.tree) == OK);
     image_close(&w.image);
     if (!marked)
         run("cp written.img left.img");
 
     image_open(&copy.image, "left.img");
-    CHECK(fat_mount(&copy.image.sectors, &copy.volume) == OK);
-    CHECK(fat_needs_repair(copy.volume) == (marked && !strstr(make, "-F 12")));
-    CHECK(volume_info(copy.volume, &before) == OK);
-    CHECK(fat_remove_left(copy.volume, "file") == OK);
-    CHECK(volume_look(copy.volume, "file") == ERROR_FILE_NOT_FOUND);
-    CHECK(volume_info(copy.volume, &after) == OK);
+    CHECK(fat_mount(&copy.image.sectors, &copy.tree) == OK);
+    CHECK(fat_needs_repair(copy.tree) == (marked && !strstr(make, "-F 12")));
+    CHECK(tree_info(copy.tree, &before) == OK);
+    CHECK(fat_remove_left(copy.tree, "file") == OK);
+    CHECK(tree_look(copy.tree, "file") == ERROR_FILE_NOT_FOUND);
+    CHECK(tree_info(copy.tree, &after) == OK);
     CHECK(keeps ? after.free == before.free : after.free > before.free);
-    CHECK(fat_remove_left(copy.volume, "folder") == OK);
-    CHECK(volume_look(copy.volume, "folder") == (keeps ? OK : ERROR_FILE_NOT_FOUND));
-    CHECK(fat_remove_left(copy.volume, "empty") == OK);
-    CHECK(volume_look(copy.volume, "empty") == ERROR_FILE_NOT_FOUND);
-    CHECK(fat_remove_left(copy.volume, "kept") == ERROR_FILE_READ_ONLY);
-    CHECK(volume_has(copy.volume, "kept", "1"));
-    CHECK(fat_remove_left(copy.volume, "nothing") == ERROR_FILE_NOT_FOUND);
-    CHECK(fat_unmount(copy.volume) == OK);
+    CHECK(fat_remove_left(copy.tree, "folder") == OK);
+    CHECK(tree_look(copy.tree, "folder") == (keeps ? OK : ERROR_FILE_NOT_FOUND));
+    CHECK(fat_remove_left(copy.tree, "empty") == OK);
+    CHECK(tree_look(copy.tree, "empty") == ERROR_FILE_NOT_FOUND);
+    CHECK(fat_remove_left(copy.tree, "kept") == ERROR_FILE_READ_ONLY);
+    CHECK(tree_has(copy.tree, "kept", "1"));
+    CHECK(fat_remove_left(copy.tree, "nothing") == ERROR_FILE_NOT_FOUND);
+    CHECK(fat_unmount(copy.tree) == OK);
     image_close(&copy.image);
     run("rm written.img left.img");
 }
@@ -277,30 +277,30 @@ static void test_writing(const char *format, const char *size, const char *make,
 
     if (!make_written(&w, size, make, check))
         return;
-    volume_test_opening(w.volume);
-    volume_test_card_names(w.volume);
+    tree_test_opening(w.tree);
+    tree_test_card_names(w.tree);
     if (!check_written(&w))
         return;
-    volume_test_writing(w.volume);
+    tree_test_writing(w.tree);
     if (!check_written(&w))
         return;
-    volume_test_names(w.volume);
-    test_other_names(w.volume, is_exfat);
+    tree_test_names(w.tree);
+    test_other_names(w.tree, is_exfat);
     if (!check_written(&w))
         return;
-    volume_test_changes(w.volume);
+    tree_test_changes(w.tree);
     if (!check_written(&w))
         return;
-    volume_test_changed(w.volume);
+    tree_test_changed(w.tree);
     test_read_only_card(&w);
     if (strcmp(format, "FAT12") == 0 || strcmp(format, "FAT16") == 0)
-        test_full_main_folder(w.volume);
-    volume_test_full(w.volume);
+        test_full_main_folder(w.tree);
+    tree_test_full(w.tree);
     if (!check_written(&w))
         return;
     test_unfinished_write(&w);
     test_write_errors(&w); /* last: a failed write may leave lost clusters */
-    CHECK(fat_unmount(w.volume) == OK);
+    CHECK(fat_unmount(w.tree) == OK);
     image_close(&w.image);
     run("rm written.img");
 }
@@ -320,7 +320,7 @@ static void test_largest_file(bool is_exfat)
         is_exfat ? "mkfs.exfat -c 128K" : "mkfs.fat -F 32 -s 64");
     if (!mount_written(&w))
         return;
-    CHECK(volume_open(w.volume, "largest", OPEN_WRITE | OPEN_NEW, &file) == OK);
+    CHECK(tree_open(w.tree, "largest", OPEN_WRITE | OPEN_NEW, &file) == OK);
     if (!is_exfat) {
         CHECK(file_write(file, most, "x", 1, &done) == ERROR_FILE_TOO_BIG && done == 0);
         CHECK(file_write(file, most - 1, "xy", 2, &done) == ERROR_FILE_TOO_BIG && done == 0);
@@ -335,7 +335,7 @@ static void test_largest_file(bool is_exfat)
     /* By FatFs, which leaves what was on the card: writing 4 GB of zeros takes long. */
     CHECK(f_open(&large, "0:largest", FA_WRITE) == FR_OK);
     CHECK(f_lseek(&large, most - 1) == FR_OK && f_close(&large) == FR_OK);
-    CHECK(volume_open(w.volume, "largest", OPEN_WRITE, &file) == OK);
+    CHECK(tree_open(w.tree, "largest", OPEN_WRITE, &file) == OK);
     CHECK(file_append(file, "end", 3, &done) == (is_exfat ? OK : ERROR_FILE_TOO_BIG));
     CHECK(done == (is_exfat ? 3 : 0));
     if (!is_exfat)
@@ -343,10 +343,10 @@ static void test_largest_file(bool is_exfat)
     CHECK(file_read(file, most - 3, data, sizeof data, &done) == OK &&
           done == (is_exfat ? 5 : 3) && memcmp(data, "\0\0end", done) == 0);
     CHECK(file_close(file) == OK);
-    CHECK(volume_file_info(w.volume, "largest", &info) == OK &&
+    CHECK(tree_file_info(w.tree, "largest", &info) == OK &&
           info.size == (is_exfat ? most + 2 : most));
     if (!is_exfat) { /* fsck.fat 4.2 counts the bytes of its clusters in 32 bits, and gets 0 */
-        CHECK(volume_open(w.volume, "largest", OPEN_WRITE, &file) == OK);
+        CHECK(tree_open(w.tree, "largest", OPEN_WRITE, &file) == OK);
         CHECK(file_set_size(file, most - 32768) == OK && file_close(file) == OK);
     }
     end_written(&w);

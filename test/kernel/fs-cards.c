@@ -2,7 +2,7 @@
 #include "fs.h"
 #include "memory-cards.h"
 #include "resolver.h"
-#include "volume.h" /* the tests' own, beside this file */
+#include "card-files.h"
 
 #define WAIT_FOR(condition) \
     while (!(condition))    \
@@ -17,20 +17,20 @@ typedef struct {
 
 static Lock heard_lock;
 static Heard first, second;
-static Volume *volumes[4]; /* sd to sd4, once they were mounted */
+static FileTree *trees[4]; /* sd to sd4, once they were mounted */
 static atomic_bool quiet;  /* only counts */
 static atomic_bool remount_inside; /* the next mounted_event unmounts and mounts it again */
 static atomic_bool slow_event;     /* mounted_event waits while it is set */
 
-static int number_of(Volume *v)
+static int number_of(FileTree *v)
 {
     for (int i = 0; i < 4; i++)
-        if (volumes[i] == v)
+        if (trees[i] == v)
             return i + 1;
     return 0;
 }
 
-static void hear(Heard *h, char what, Volume *v)
+static void hear(Heard *h, char what, FileTree *v)
 {
     lock(&heard_lock);
     size_t used = strlen(h->text);
@@ -41,32 +41,32 @@ static void hear(Heard *h, char what, Volume *v)
     unlock(&heard_lock);
 }
 
-static void first_mounted(Volume *v)
+static void first_mounted(const char *name)
 {
-    VolumeInfo info;
+    FileTree *v = card_files(name);
 
     /* A new one: its name says which. */
-    if (!number_of(v) && volume_info(v, &info) == OK) {
-        int i = info.name[2] ? info.name[2] - '1' : 0;
+    if (!number_of(v)) {
+        int i = name[2] ? name[2] - '1' : 0;
 
-        CHECK(strncmp(info.name, "sd", 2) == 0 && i >= 0 && i < 4 && !volumes[i]);
+        CHECK(strncmp(name, "sd", 2) == 0 && i >= 0 && i < 4 && !trees[i]);
         lock(&heard_lock);
-        volumes[i] = v;
+        trees[i] = v;
         unlock(&heard_lock);
     }
     hear(&first, '+', v);
     if (atomic_exchange(&remount_inside, false)) {
-        volume_put(v, "from an event", "text");
-        CHECK(fs_unmount(v) == OK && volume_look(v, "from an event") == ERROR_GONE);
-        CHECK(fs_mount(v) == OK && volume_has(v, "from an event", "text"));
+        tree_put(v, "from an event", "text");
+        CHECK(card_unmount(v) == OK && tree_look(v, "from an event") == ERROR_GONE);
+        CHECK(card_mount(v) == OK && tree_has(v, "from an event", "text"));
     }
     while (atomic_load(&slow_event))
         thread_sleep(1);
 }
 
-static void first_unmounted(Volume *v) { hear(&first, '-', v); }
-static void second_mounted(Volume *v) { hear(&second, '+', v); }
-static void second_unmounted(Volume *v) { hear(&second, '-', v); }
+static void first_unmounted(const char *name) { hear(&first, '-', card_files(name)); }
+static void second_mounted(const char *name) { hear(&second, '+', card_files(name)); }
+static void second_unmounted(const char *name) { hear(&second, '-', card_files(name)); }
 
 static MountEvents first_events = { first_mounted, first_unmounted };
 static MountEvents second_events = { second_mounted, second_unmounted };
@@ -131,55 +131,55 @@ static bool fs_failed(Error e)
 
 /* ---- Tests ---- */
 
-/* The files of volume_content, but not the thousand of the folder "many": they are slow, and
+/* The files of tree_content, but not the thousand of the folder "many": they are slow, and
  * test/pc/fat.c has them. */
 static void test_names(void)
 {
     unsigned count = 0;
 
-    CHECK(fs_next(NULL) == NULL);
+    CHECK(card_next(NULL) == NULL);
     put_in(&cards[0]);
     HEARD(1, "+1");
     for (int i = 1; i < 4; i++)
         put_in(&cards[i]);
     HEARD(3, "+2 +3 +4");
-    for (Volume *v = fs_next(NULL); v; v = fs_next(v))
-        CHECK(count < 4 && v == volumes[count++]);
+    for (FileTree *v = card_next(NULL); v; v = card_next(v))
+        CHECK(count < 4 && v == trees[count++]);
     CHECK(count == 4);
 
     put_in(&cards[4]); /* one too many */
     take_out(&cards[4]);
     take_out(&cards[1]);
     HEARD(1, "-2");
-    CHECK(volume_look(volumes[1], "") == ERROR_GONE && fs_mount(volumes[1]) == ERROR_GONE);
-    CHECK(fs_unmount(volumes[1]) == ERROR_GONE);
-    CHECK(fs_next(volumes[0]) == volumes[2] && fs_next(volumes[1]) == volumes[2]);
+    CHECK(tree_look(trees[1], "") == ERROR_GONE && card_mount(trees[1]) == ERROR_GONE);
+    CHECK(card_unmount(trees[1]) == ERROR_GONE);
+    CHECK(card_next(trees[0]) == trees[2] && card_next(trees[1]) == trees[2]);
     put_in(&cards[4]);
-    HEARD(1, "+2"); /* the free name, and the same Volume */
+    HEARD(1, "+2"); /* the free name, and the same FileTree */
     take_out(&cards[4]);
     HEARD(1, "-2");
     take_out(&cards[2]);
     HEARD(1, "-3");
     take_out(&cards[3]);
     HEARD(1, "-4");
-    CHECK(fs_next(NULL) == volumes[0] && fs_next(volumes[0]) == NULL);
+    CHECK(card_next(NULL) == trees[0] && card_next(trees[0]) == NULL);
 }
 
 static void test_reading(void)
 {
-    volume_put_content(volumes[0]);
-    volume_test_content(volumes[0]);
-    volume_test_paths(volumes[0]);
-    volume_test_card_paths(volumes[0]);
-    volume_test_list(volumes[0], "", 0);
-    volume_test_list(volumes[0], "folder", 0);
-    volume_test_list(volumes[0], "folder/nothing", 0);
+    tree_put_content(trees[0]);
+    tree_test_content(trees[0]);
+    tree_test_paths(trees[0]);
+    tree_test_card_paths(trees[0]);
+    tree_test_list(trees[0], "", 0);
+    tree_test_list(trees[0], "folder", 0);
+    tree_test_list(trees[0], "folder/nothing", 0);
 }
 
 /* ---- Several threads ---- */
 
 typedef struct {
-    Volume *volume;
+    FileTree *tree;
     int number;
     atomic_bool done;
 } Worker;
@@ -190,15 +190,15 @@ static void work(void *arg)
     char folder[20], path[40], text[40];
 
     snprintf(folder, sizeof folder, "worker%d", w->number);
-    CHECK(volume_create_folder(w->volume, folder) == OK);
+    CHECK(tree_create_folder(w->tree, folder) == OK);
     for (int i = 0; i < 60; i++) {
         snprintf(path, sizeof path, "%s/%d", folder, i % 7);
         snprintf(text, sizeof text, "worker %d wrote %d", w->number, i);
-        volume_put(w->volume, path, text);
-        CHECK(volume_has(w->volume, path, text));
-        CHECK(volume_try_folder(w->volume, "") == OK);
+        tree_put(w->tree, path, text);
+        CHECK(tree_has(w->tree, path, text));
+        CHECK(tree_try_folder(w->tree, "") == OK);
         if (i % 7 == 6)
-            CHECK(volume_remove(w->volume, path) == OK);
+            CHECK(tree_remove(w->tree, path) == OK);
     }
     atomic_store(&w->done, true);
 }
@@ -212,7 +212,7 @@ static void test_threads(void)
     format(&cards[2], 1);
     for (int two = 0; two < 2; two++) {
         for (int i = 0; i < 4; i++) {
-            workers[i].volume = volumes[two && i % 2 ? 0 : 1];
+            workers[i].tree = trees[two && i % 2 ? 0 : 1];
             workers[i].number = two * 4 + i;
             atomic_store(&workers[i].done, false);
             CHECK(thread_create("worker", work, &workers[i], 16384, PRIORITY_NORMAL) != NULL);
@@ -251,7 +251,7 @@ static void test_taken_out(void)
 {
     enum { SIZE = 20000 };
     uint8_t *data = mem_alloc(SIZE); /* not an array: the board's internal memory is small */
-    char name[FILE_NAME_SIZE];
+    char name[NAME_SIZE];
     size_t done;
     FileInfo info;
     File *file, *other;
@@ -260,34 +260,34 @@ static void test_taken_out(void)
 
     CHECK(data != NULL);
     memset(data, 0, SIZE);
-    CHECK(volume_open(volumes[1], "read", OPEN_WRITE | OPEN_NEW, &file) == OK);
+    CHECK(tree_open(trees[1], "read", OPEN_WRITE | OPEN_NEW, &file) == OK);
     CHECK(file_write(file, 0, data, SIZE, &done) == OK);
     mem_free(data);
     CHECK(file_close(file) == OK);
-    CHECK(volume_open(volumes[1], "read", OPEN_READ, &file) == OK);
-    CHECK(volume_open(volumes[1], "other", OPEN_WRITE | OPEN_NEW, &other) == OK);
-    CHECK(volume_open_folder(volumes[1], "", &folder) == OK);
-    CHECK(find_item("volumes", "sd2", item) && item[5].unsigned_number == 3);
-    CHECK(fs_unmount(volumes[1]) == ERROR_FILE_OPEN);
+    CHECK(tree_open(trees[1], "read", OPEN_READ, &file) == OK);
+    CHECK(tree_open(trees[1], "other", OPEN_WRITE | OPEN_NEW, &other) == OK);
+    CHECK(tree_open_folder(trees[1], "", &folder) == OK);
+    CHECK(find_item("mounted", "sd2", item) && item[5].unsigned_number == 3);
+    CHECK(card_unmount(trees[1]) == ERROR_FILE_OPEN);
 
     atomic_store(&cards[1].slow, true);
     CHECK(thread_create("reader", read_until_gone, file, 16384, PRIORITY_NORMAL) != NULL);
     WAIT_FOR(atomic_load(&reads) > 0);
     take_out(&cards[1]);
-    CHECK(fs_next(volumes[0]) == NULL && volume_look(volumes[1], "read") == ERROR_GONE);
+    CHECK(card_next(trees[0]) == NULL && tree_look(trees[1], "read") == ERROR_GONE);
     CHECK(file_append(other, "x", 1, &done) == ERROR_GONE && done == 0);
     put_in(&cards[1]); /* the same card is another one for what was open */
     HEARD(2, "-2 +2");
     WAIT_FOR(atomic_load(&reads) == -1);
     atomic_store(&cards[1].slow, false);
-    CHECK(volume_look(volumes[1], "read") == OK);
+    CHECK(tree_look(trees[1], "read") == OK);
     CHECK(file_append(other, "x", 1, &done) == ERROR_GONE && file_info(other, &info) == ERROR_GONE);
     CHECK(file_flush(other) == ERROR_GONE && file_set_size(other, 1) == ERROR_GONE);
     CHECK(folder_next(folder, name, &info) == ERROR_GONE);
-    CHECK(find_item("volumes", "sd2", item) && item[5].unsigned_number == 0);
+    CHECK(find_item("mounted", "sd2", item) && item[5].unsigned_number == 0);
     CHECK(file_close(other) == ERROR_GONE);
     folder_close(folder);
-    CHECK(fs_unmount(volumes[1]) == OK && fs_mount(volumes[1]) == OK);
+    CHECK(card_unmount(trees[1]) == OK && card_mount(trees[1]) == OK);
     HEARD(2, "-2 +2");
 }
 
@@ -320,8 +320,8 @@ static void test_swaps(void)
         Folder *folder;
         unsigned heard = count_heard();
 
-        CHECK(volume_open(volumes[1], "open", OPEN_WRITE | OPEN_CREATE, &file) == OK);
-        CHECK(volume_open_folder(volumes[1], "", &folder) == OK);
+        CHECK(tree_open(trees[1], "open", OPEN_WRITE | OPEN_CREATE, &file) == OK);
+        CHECK(tree_open_folder(trees[1], "", &folder) == OK);
         take_out(&cards[1]);
         put_in(&cards[1]);
         if (i % 2) /* closed before or after the next one is there */
@@ -342,7 +342,7 @@ static void test_by_hand(void)
 
     CHECK(act("unmount", "sd2", answer) == OK && !answer[0]);
     HEARD(1, "-2");
-    CHECK(volume_look(volumes[1], "") == ERROR_GONE && !find_item("volumes", "sd2", item));
+    CHECK(tree_look(trees[1], "") == ERROR_GONE && !find_item("mounted", "sd2", item));
     CHECK(act("unmount", "sd2", answer) == ERROR_GONE && strcmp(answer, "sd2 isn't mounted") == 0);
     CHECK(act("unmount", "sd3", answer) == ERROR_BAD_REQUEST &&
           strcmp(answer, "there is no card sd3") == 0);
@@ -350,37 +350,37 @@ static void test_by_hand(void)
     CHECK(act("mount", "sd2", answer) == OK && act("mount", "sd2", answer) == OK);
     HEARD(1, "+2");
 
-    CHECK(fs_unmount(volumes[1]) == OK);
+    CHECK(card_unmount(trees[1]) == OK);
     take_out(&cards[1]);
     put_in(&cards[1]);
     HEARD(2, "-2 +2");
 
     /* A restart of the driver isn't seen, and what was unmounted by hand stays so. */
-    CHECK(fs_unmount(volumes[1]) == OK);
+    CHECK(card_unmount(trees[1]) == OK);
     HEARD(1, "-2");
     CHECK(driver_restart(&driver.common) == OK);
     thread_sleep(100);
-    CHECK(volume_look(volumes[0], "") == OK && volume_look(volumes[1], "") == ERROR_GONE);
-    CHECK(fs_mount(volumes[1]) == OK);
+    CHECK(tree_look(trees[0], "") == OK && tree_look(trees[1], "") == ERROR_GONE);
+    CHECK(card_mount(trees[1]) == OK);
     HEARD(1, "+2");
 }
 
 static void test_inside_event(void)
 {
-    CHECK(fs_unmount(volumes[1]) == OK);
+    CHECK(card_unmount(trees[1]) == OK);
     HEARD(1, "-2");
     atomic_store(&remount_inside, true);
-    CHECK(fs_mount(volumes[1]) == OK);
+    CHECK(card_mount(trees[1]) == OK);
     HEARD(3, "+2 -2 +2"); /* the second one too, in this order */
 
     /* While one event runs, the calls of others don't wait for it. */
-    CHECK(fs_unmount(volumes[1]) == OK);
+    CHECK(card_unmount(trees[1]) == OK);
     HEARD(1, "-2");
     atomic_store(&slow_event, true);
     put_in(&cards[2]); /* fs's thread stays in its event */
-    WAIT_FOR(fs_next(volumes[1]) == volumes[2]);
+    WAIT_FOR(card_next(trees[1]) == trees[2]);
     thread_sleep(20);
-    CHECK(fs_mount(volumes[1]) == OK && volume_look(volumes[1], "") == OK);
+    CHECK(card_mount(trees[1]) == OK && tree_look(trees[1], "") == OK);
     atomic_store(&slow_event, false);
     HEARD(2, "+3 +2");
     take_out(&cards[2]);
@@ -396,12 +396,12 @@ static void test_problems(void)
     put_in(&cards[2]);
     WAIT_FOR(find_item("problems", "sd3", item));
     CHECK(strcmp(item[1].text, "no FAT, exFAT or partition table") == 0);
-    CHECK(fs_failed(ERROR_NOT_SUPPORTED) && fs_next(volumes[1]) == NULL);
+    CHECK(fs_failed(ERROR_NOT_SUPPORTED) && card_next(trees[1]) == NULL);
     CHECK(part_problems(part_find("fs"), text, sizeof text) > 0);
     CHECK(strcmp(text, "fs: failed: not supported\n") == 0);
     CHECK(act("mount", "sd3", answer) == ERROR_NOT_SUPPORTED &&
           strcmp(answer, "no FAT, exFAT or partition table") == 0);
-    CHECK(volume_look(volumes[0], "") == OK); /* the others work */
+    CHECK(tree_look(trees[0], "") == OK); /* the others work */
     format(&cards[2], 1);
     CHECK(act("mount", "sd3", answer) == OK && fs_failed(OK));
     CHECK(!find_item("problems", "sd3", item));
@@ -421,25 +421,25 @@ static void test_problems(void)
 static void test_values(void)
 {
     ValueData item[6];
-    VolumeInfo info;
+    TreeInfo info;
 
     cards[3].read_only = true;
     put_in(&cards[3]);
     HEARD(1, "+3");
-    WAIT_FOR(find_item("volumes", "sd3", item) && item[2].unsigned_number > 0);
-    CHECK(volume_info(volumes[2], &info) == OK && info.read_only && item[4].boolean);
-    CHECK(strcmp(info.name, "sd3") == 0 && strcmp(info.format, "FAT12") == 0);
+    WAIT_FOR(find_item("mounted", "sd3", item) && item[2].unsigned_number > 0);
+    CHECK(tree_info(trees[2], &info) == OK && info.read_only && item[4].boolean);
+    CHECK(strcmp(info.format, "FAT12") == 0);
     CHECK(strcmp(item[1].text, "FAT12") == 0 && item[2].unsigned_number == info.size &&
           item[3].unsigned_number == info.free);
-    CHECK(volume_create_folder(volumes[2], "a") == ERROR_FILE_READ_ONLY);
+    CHECK(tree_create_folder(trees[2], "a") == ERROR_FILE_READ_ONLY);
 
     /* The free space follows what is written, without asking for it. */
-    CHECK(find_item("volumes", "sd2", item));
+    CHECK(find_item("mounted", "sd2", item));
     uint64_t before = item[3].unsigned_number;
-    CHECK(volume_create_folder(volumes[1], "takes space") == OK);
-    CHECK(find_item("volumes", "sd2", item) && item[3].unsigned_number < before);
-    CHECK(volume_remove(volumes[1], "takes space") == OK);
-    CHECK(find_item("volumes", "sd2", item) && item[3].unsigned_number == before);
+    CHECK(tree_create_folder(trees[1], "takes space") == OK);
+    CHECK(find_item("mounted", "sd2", item) && item[3].unsigned_number < before);
+    CHECK(tree_remove(trees[1], "takes space") == OK);
+    CHECK(find_item("mounted", "sd2", item) && item[3].unsigned_number == before);
 }
 
 void kernel_main(void)
@@ -465,6 +465,6 @@ void kernel_main(void)
     test_problems();
     test_values();
     drivers_stop();
-    CHECK(fs_next(NULL) == NULL);
+    CHECK(card_next(NULL) == NULL);
     test_end();
 }

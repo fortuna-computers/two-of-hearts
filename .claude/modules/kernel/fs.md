@@ -6,20 +6,21 @@ Files on the card, and mounting. What it must do and its general decisions: `des
 
 | File | What it has |
 |---|---|
-| `kernel/volume.h` | The interface of all file systems: the calls, inline, and what an implementation fills in |
-| `kernel/fs.h`, `kernel/fs/fs.c` | The module: names and cards, mounting, saving, its thread, events, values and actions, and the calls of `volume.h` with their locks |
-| `kernel/fs/files.h`, `files.c` | A volume above the FAT code: files with several users, removed or renamed while open, `.removed` |
+| `kernel/fs/tree.h` | `FileTree`, only inside fs: the calls between its common code and what keeps the files, inline |
+| `kernel/fs.h`, `kernel/fs/fs.c` | The module: names and cards, mounting, saving, its thread, events, values and actions, and the resources of the cards with their locks |
+| `kernel/fs/files.h`, `files.c` | A `FileTree` above the FAT code: files with several users, removed or renamed while open, folders and links that are held, `.removed` |
 | `kernel/fs/dates.h`, `dates.c` | The exact dates of the last 512 changed |
 | `kernel/fs/card.h`, `card.c` | A card as `Sectors`, over its driver, also across restarts; `fs_lock` |
 | `kernel/fs/sectors.h` | `Sectors`, what the FAT code reads and writes |
 | `kernel/fs/partition.h`, `partition.c` | Finding the partition with files, in MBR and GPT |
-| `kernel/fs/fat.h`, `fat.c` | `volume.h` on FatFs: mounting, FatFs's disk functions with the order of writes and the "not finished" mark, errors, links, ids |
+| `kernel/fs/fat.h`, `fat.c` | `tree.h` on FatFs: mounting, FatFs's disk functions with the order of writes and the "not finished" mark, errors, links, ids |
 | `kernel/fs/fat-date.h`, `fat-date.c` | The dates of FAT and exFAT |
 | `third_party/fatfs/` | FatFs with its author's patches; ours is only `ffconf.h` (its README) |
-| `test/kernel/volume.h` | The tests that any `Volume` must pass |
+| `test/kernel/file-tests.h`, `folder-tests.h` | The tests that all files must pass, on a `FileTree`; those of a folder as a database |
+| `test/kernel/resource-files.h`, `card-files.h` | The resources of a module, or of a card, as a `FileTree`, for those tests |
 | `test/kernel/fs-cards.c`, `fs-writing.c`, `memory-cards.h` | The module with up to 5 cards in memory; the shared tests through it |
-| `test/kernel/fs-added.c` | `fs_add_volume`, with `ramdisk`'s volume as `sd`: the shared tests, dates changed below, cards beside it |
-| `platform/pc/card-folder.c` | The emulator's card as a folder of the PC: `volume.h` on Linux's files |
+| `test/kernel/fs-added.c` | `fs_add_tree`, with `/tmp` as `sd`: the shared tests, dates changed below, cards beside it |
+| `platform/pc/card-folder.c` | The emulator's card as a folder of the PC: `tree.h` on Linux's files |
 | `test/pc/card-folder.c` | It, through fs: the shared tests, what Linux sees, links that lead out, hidden names, changes from outside |
 | `test/pc/fs.c` | The module with the emulator's card: taken out, swapped, read-only; removed while open; dates |
 | `test/kernel/fs-restart.c` | Restarts of the driver, cards swapped or pulled out, a damaged sector, `fs_stop` |
@@ -32,7 +33,15 @@ Files on the card, and mounting. What it must do and its general decisions: `des
 
 ## Decisions
 
-- **2026-12-26, The interface of all file systems is `Volume` (7.1).** (Andre.) A `Volume` is one mounted set of files, such as `/sd` or `/tmp`: a struct of functions, called with a path inside it. fs, `ramdisk`, the FAT code and the emulator's PC folder each fill one in. Why: callers don't know which they use, the same tests run on all, and the resolver needs no list of modules. Rejected: functions of each module with the whole path; the name `FS`, tried and dropped, since `fs` is already the module. Programs never see it: they only have resources. (Since 2026-12-28 there are no volumes: `modules/kernel/resolver.md` "No volumes: each card is an instance of fs".)
+- **2026-12-28, How fs gives its files as resources (7.24).** (Claude, while developing.) It replaces the `Volume` of the entries below: what was `volume.h` is `kernel/fs/tree.h`, and `fs_add_volume` is `fs_add_tree`.
+  - Inside fs the old interface stays, as `FileTree`. Why: the FAT code, the PC folder and `files.c` still need one between them, and their tests of power cuts run below the module.
+  - A file has one `Open`, and one `File` below, for all who opened it: opened to read, and again when the first one writes. Why: the resolver needs the same pointer for the same file, and a file with the mark `read_only` can't be opened to write.
+  - An open folder or link is a `Held` of `files.c`, which keeps its path after a rename. Why: FatFs has nothing that stays with a folder.
+  - `fs_next`, `fs_mount`, `fs_unmount` and the events use the card's name. Why: no `FileTree` leaves fs, and with the name one has the path. `fs_name` is gone.
+  - The resolver is told with a lock of its own, before the events. Why: after `fs_mount` the path must be there, even while another thread is in a slow event.
+  - `list` takes the card's lock for each name. Why: who gets the names may use the card.
+  - The value `volumes` of the part is now `mounted`.
+- **2026-12-26, The interface of all file systems is `Volume` (7.1).** (Andre. Replaced on 2026-12-28 by the resolver's callbacks: `resolver.md`.) A `Volume` is one mounted set of files, such as `/sd` or `/tmp`: a struct of functions, called with a path inside it. fs, `ramdisk`, the FAT code and the emulator's PC folder each fill one in. Why: callers don't know which they use, the same tests run on all, and the resolver needs no list of modules. Rejected: functions of each module with the whole path; the name `FS`, tried and dropped, since `fs` is already the module. Programs never see it: they only have resources. (Since 2026-12-28 there are no volumes: `modules/kernel/resolver.md` "No volumes: each card is an instance of fs".)
 - **2026-12-26, The calls of `volume.h` (7.1).** (Andre approved the signatures.)
   - Each read and write says its position. Why: `process` keeps the positions.
   - Creating a file is part of opening it. Why: two programs can't both believe they created it.
@@ -41,7 +50,7 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - Writing past the end fills the gap with zeros, as in POSIX.
   - Dates are in microseconds since 1970, UTC. Why: `make` must see a change made in the same second (DECISIONS "Exact dates for the last 512 files changed"). Rejected: seconds, approved first by mistake; nanoseconds, which our clock doesn't measure.
   - `FileInfo` has an `id`, equal for two paths of the same file. Why: on FAT, `A.txt`, `a.txt` and a short name (`ATXT~1`) can be one file, and opening it twice would destroy data; POSIX's `stat` needs it too.
-- **2026-12-26, A `Volume` is never freed (7.1).** (Andre.) It belongs to the name `/sd`, not to the card: without a card its calls give `ERROR_GONE`, and the next card uses the same one. `/sd2` is made only when two cards are in at once. What belongs to one card is freed when it is unmounted. A `File` belongs to its card: after that goes it only gives `ERROR_GONE`, even if the card comes back, until it is closed. Why: a card can go away in the middle of any call, and nobody has to count who holds the pointer. Rejected: one for each card put in, freed by its last user.
+- **2026-12-26, A `Volume` is never freed (7.1).** (Andre. Replaced on 2026-12-28: callers have resources.) It belongs to the name `/sd`, not to the card: without a card its calls give `ERROR_GONE`, and the next card uses the same one. `/sd2` is made only when two cards are in at once. What belongs to one card is freed when it is unmounted. A `File` belongs to its card: after that goes it only gives `ERROR_GONE`, even if the card comes back, until it is closed. Why: a card can go away in the middle of any call, and nobody has to count who holds the pointer. Rejected: one for each card put in, freed by its last user.
 - **2026-12-26, Small choices of fs (7.1).** (Andre, Claude's picks.)
   - Refused names: `\ : * ? " < > |`, control characters, and a space or dot at the end. Why: FAT can't have the first ones, and FatFs silently drops the last.
   - A file with the read-only mark can't be removed or replaced until the mark is cleared, as on Windows.

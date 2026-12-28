@@ -1,4 +1,4 @@
-/* The emulator's SD card as a folder of the PC: a Volume whose files are Linux's own. fs mounts it
+/* The emulator's SD card as a folder of the PC: a FileTree whose files are Linux's own. fs mounts it
  * as "sd", with kernel/fs/files.c above it, so here each file is open once, nothing that is open is
  * removed or renamed, and one call comes at a time.
  * It behaves as a card: it ignores capitals, and what a card can't have is hidden. */
@@ -14,23 +14,24 @@
 #include <sys/statvfs.h>
 #include <unistd.h>
 
+#include "clock.h"
 #include "fs/files.h"
+#include "fs/tree.h"
 #include "log.h"
 #include "pc.h"
 #include "platform.h"
-#include "volume.h"
 
 /* FatFs's table of capitals. Not with ff.h, whose DIR isn't Linux's. */
 uint32_t ff_wtoupper(uint32_t character);
 
 #define NAME_MAX_UNITS 255 /* in UTF-16, as on a card */
-#define NAME_SIZE (NAME_MAX + 1)
+#define LINUX_NAME_SIZE (NAME_MAX + 1)
 #define TARGET_MAX 1023
 #define NOTES 64
 #define US_PER_S 1000000
 
 typedef struct {
-    Volume volume;
+    FileTree tree;
     int fd; /* the folder. Never closed: it has the lock */
     bool read_only;
     uint64_t noted[NOTES]; /* what the log has already said, as hashes */
@@ -56,7 +57,7 @@ typedef struct {
 /* What a path leads to. */
 typedef struct {
     int folder;           /* where it is or would be */
-    char name[NAME_SIZE]; /* as it is there, or else as asked for. "." for the main folder */
+    char name[LINUX_NAME_SIZE]; /* as it is there, or else as asked for. "." for the main folder */
     const char *asked;    /* the last name of the path */
     bool is_there;
     bool is_hidden; /* there is something, which nobody may see */
@@ -292,7 +293,7 @@ static bool note(CardFolder *v, int folder, const char *name, const char *other)
 
 static void note_hidden(CardFolder *v, int folder, const char *name, const char *why)
 {
-    char text[NAME_SIZE];
+    char text[LINUX_NAME_SIZE];
     size_t length = 0, size;
     uint32_t c;
 
@@ -354,7 +355,7 @@ static bool is_visible_entry(DIR *dir, const struct dirent *entry)
  * order of the bytes, and something hidden only if there is nothing else. */
 static Error find_other_capitals(Found *p, const char *path)
 {
-    char best[NAME_SIZE] = "";
+    char best[LINUX_NAME_SIZE] = "";
     bool best_is_visible = false;
     struct dirent *entry;
     DIR *dir = open_dir(p->folder, ".");
@@ -482,9 +483,9 @@ static Error find_free(CardFolder *v, const char *path, Found *p)
 
 /* ---- By path ---- */
 
-static Error info_by_path(Volume *volume, const char *path, FileInfo *info)
+static Error info_by_path(FileTree *tree, const char *path, FileInfo *info)
 {
-    CardFolder *v = (CardFolder *)volume;
+    CardFolder *v = (CardFolder *)tree;
     Found p;
     Error e = find_existing(v, path, &p);
 
@@ -522,9 +523,9 @@ static Error change_found(const Found *p, const char *path, const FileChanges *c
                : OK;
 }
 
-static Error change(Volume *volume, const char *path, const FileChanges *changes)
+static Error change(FileTree *tree, const char *path, const FileChanges *changes)
 {
-    CardFolder *v = (CardFolder *)volume;
+    CardFolder *v = (CardFolder *)tree;
     Found p;
 
     if (!*path)
@@ -537,9 +538,9 @@ static Error change(Volume *volume, const char *path, const FileChanges *changes
     return e;
 }
 
-static Error create_folder(Volume *volume, const char *path)
+static Error create_folder(FileTree *tree, const char *path)
 {
-    CardFolder *v = (CardFolder *)volume;
+    CardFolder *v = (CardFolder *)tree;
     Found p;
     Error e = find_free(v, path, &p);
 
@@ -563,9 +564,9 @@ static bool is_target(const char *target)
     return length > 0 && length <= TARGET_MAX;
 }
 
-static Error create_link(Volume *volume, const char *path, const char *target)
+static Error create_link(FileTree *tree, const char *path, const char *target)
 {
-    CardFolder *v = (CardFolder *)volume;
+    CardFolder *v = (CardFolder *)tree;
     Found p;
 
     if (!is_target(target))
@@ -581,9 +582,9 @@ static Error create_link(Volume *volume, const char *path, const char *target)
     return e;
 }
 
-static Error read_link(Volume *volume, const char *path, char *target, size_t size)
+static Error read_link(FileTree *tree, const char *path, char *target, size_t size)
 {
-    CardFolder *v = (CardFolder *)volume;
+    CardFolder *v = (CardFolder *)tree;
     char text[TARGET_MAX + 1]; /* one made on the PC may be longer, and then it isn't given */
     Found p;
     Error e = find_existing(v, path, &p);
@@ -608,9 +609,9 @@ static Error read_link(Volume *volume, const char *path, char *target, size_t si
     return e;
 }
 
-static Error remove_path(Volume *volume, const char *path)
+static Error remove_path(FileTree *tree, const char *path)
 {
-    CardFolder *v = (CardFolder *)volume;
+    CardFolder *v = (CardFolder *)tree;
     Found p;
 
     if (!*path)
@@ -686,9 +687,9 @@ static Error rename_found(const Found *from, const Found *to, const char *from_p
     return e;
 }
 
-static Error rename_path(Volume *volume, const char *from_path, const char *to_path)
+static Error rename_path(FileTree *tree, const char *from_path, const char *to_path)
 {
-    CardFolder *v = (CardFolder *)volume;
+    CardFolder *v = (CardFolder *)tree;
     Found from, to;
 
     if (!*from_path || !*to_path)
@@ -705,14 +706,14 @@ static Error rename_path(Volume *volume, const char *from_path, const char *to_p
     return e;
 }
 
-static Error get_info(Volume *volume, VolumeInfo *info)
+static Error get_info(FileTree *tree, TreeInfo *info)
 {
-    CardFolder *v = (CardFolder *)volume;
+    CardFolder *v = (CardFolder *)tree;
     struct statvfs s;
 
     if (fstatvfs(v->fd, &s) < 0)
         return explain("measure the disk of", "", false);
-    *info = (VolumeInfo){ .format = "folder", .size = (uint64_t)s.f_blocks * s.f_frsize,
+    *info = (TreeInfo){ .format = "folder", .size = (uint64_t)s.f_blocks * s.f_frsize,
                           .free = (uint64_t)s.f_bavail * s.f_frsize, .read_only = v->read_only };
     return OK;
 }
@@ -756,9 +757,9 @@ static Error open_found(const CardFolder *v, const Found *p, OpenFile *f, unsign
     return e;
 }
 
-static Error open_file(Volume *volume, const char *path, unsigned how, File **file)
+static Error open_file(FileTree *tree, const char *path, unsigned how, File **file)
 {
-    CardFolder *v = (CardFolder *)volume;
+    CardFolder *v = (CardFolder *)tree;
     Found p;
     Error e = find(v, path, how & (OPEN_CREATE | OPEN_NEW), &p);
 
@@ -766,7 +767,7 @@ static Error open_file(Volume *volume, const char *path, unsigned how, File **fi
         return e;
     OpenFile *f = mem_alloc(sizeof *f + strlen(path) + 1);
     if (f) {
-        *f = (OpenFile){ .file.volume = volume, .may_write = how & OPEN_WRITE };
+        *f = (OpenFile){ .file.tree = tree, .may_write = how & OPEN_WRITE };
         strcpy(f->path, path);
         e = open_found(v, &p, f, how);
     } else {
@@ -858,15 +859,6 @@ static Error write_file(File *file, uint64_t position, const void *from, size_t 
     if (e == OK && position > end)
         e = check_gap(f, position - end);
     return e == OK ? write_bytes(f, position, from, size, written) : e;
-}
-
-/* Not with O_APPEND, which would make Linux ignore the position of the other writes. */
-static Error append_to_file(File *file, const void *from, size_t size, size_t *written)
-{
-    uint64_t end;
-    Error e = get_size((OpenFile *)file, &end);
-
-    return e == OK ? write_file(file, end, from, size, written) : e;
 }
 
 static Error set_file_size(File *file, uint64_t size)
@@ -990,9 +982,9 @@ static void close_folder(Folder *folder)
     mem_free(f);
 }
 
-static Error open_folder(Volume *volume, const char *path, Folder **folder)
+static Error open_folder(FileTree *tree, const char *path, Folder **folder)
 {
-    CardFolder *v = (CardFolder *)volume;
+    CardFolder *v = (CardFolder *)tree;
     Found p;
     Error e = find_existing(v, path, &p);
 
@@ -1004,7 +996,7 @@ static Error open_folder(Volume *volume, const char *path, Folder **folder)
     else if (!(f = mem_alloc(sizeof *f + strlen(path) + 1)))
         e = ERROR_NO_MEMORY;
     if (e == OK) {
-        *f = (List){ .folder.volume = volume, .dir = open_dir(p.folder, p.name) };
+        *f = (List){ .folder.tree = tree, .dir = open_dir(p.folder, p.name) };
         strcpy(f->path, path);
         if (!f->dir) {
             e = explain("list", path, false);
@@ -1027,7 +1019,7 @@ static Error open_folder(Volume *volume, const char *path, Folder **folder)
     return OK;
 }
 
-static Error next_in_folder(Folder *folder, char name[FILE_NAME_SIZE], FileInfo *info)
+static Error next_in_folder(Folder *folder, char name[NAME_SIZE], FileInfo *info)
 {
     List *f = (List *)folder;
     struct stat s;
@@ -1053,11 +1045,10 @@ static Error next_in_folder(Folder *folder, char name[FILE_NAME_SIZE], FileInfo 
 
 /* ---- Opening it ---- */
 
-static const VolumeFunctions functions = {
+static const TreeFunctions functions = {
     .open = open_file,
     .file_read = read_file,
     .file_write = write_file,
-    .file_append = append_to_file,
     .file_set_size = set_file_size,
     .file_flush = flush_file,
     .file_info = info_of_file,
@@ -1075,7 +1066,7 @@ static const VolumeFunctions functions = {
     .info = get_info,
 };
 
-Volume *card_folder_open(const char *path, const char **reason)
+FileTree *card_folder_open(const char *path, const char **reason)
 {
     int fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
 
@@ -1095,7 +1086,7 @@ Volume *card_folder_open(const char *path, const char **reason)
         close(fd);
         return NULL;
     }
-    *v = (CardFolder){ .volume.functions = &functions, .fd = fd,
+    *v = (CardFolder){ .tree.functions = &functions, .fd = fd,
                        .read_only = faccessat(fd, ".", W_OK, AT_EACCESS) < 0 };
-    return &v->volume;
+    return &v->tree;
 }

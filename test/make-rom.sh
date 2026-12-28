@@ -1,6 +1,6 @@
 #!/bin/bash
 # make-rom.sh FOLDER: makes there the files of the tests' image of /rom, always the same: what
-# test/kernel/volume.h expects in volume_content, and what test/kernel/rom.c adds.
+# test/kernel/file-tests.h expects in tree_content, and what test/kernel/rom.c adds.
 set -e
 export LC_ALL=C TZ=UTC
 [ -n "$1" ] || { echo 'make-rom.sh: which folder?' >&2; exit 2; }
@@ -8,7 +8,7 @@ rm -rf "$1"
 mkdir -p "$1"
 cd "$1"
 
-# Every file has the first bytes of this one, which are volume_byte of volume.h.
+# Every file has the first bytes of this one, which are tree_byte of file-tests.h.
 python3 -c '
 import sys
 sys.stdout.buffer.write(bytes((i * 7 + i // 512 + i // 65536) & 255 for i in range(300000)))

@@ -188,8 +188,7 @@ Its files are ordinary files of the PC, which anybody may read and change there 
 emulator runs. What is changed on either side is seen at once on the other.
 
 It behaves as a card, so capitals don't matter and the same names are refused
-([Paths](volume.md#paths)). `platform/pc/card-folder.c` does it, as a [volume](volume.md) of its
-own. What is different:
+([Names](folder.md#names)). `platform/pc/card-folder.c` does it, as a [tree](tree.md) below fs. What is different:
 
 - **There are no sectors**, so the driver `sd` has an empty slot. What needs a real card needs an
   image.

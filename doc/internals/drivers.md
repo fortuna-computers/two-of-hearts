@@ -185,7 +185,7 @@ structs) and `ERROR_TEST_FAILED` (one of the kernel's tests, in the
 [test build](emulator.md#the-test-build)).
 
 The others belong to one device type, and their header's section explains them; `ERROR_FILE_`
-ones are of files ([Volumes](volume.md#errors)) and of paths
+ones are of files ([Files and folders](folder.md#errors)) and of paths
 ([resolver](resolver.md#resolver_open)).
 
 A module gives every error to `driver_retry`, which acts only on

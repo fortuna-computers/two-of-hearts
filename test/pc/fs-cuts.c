@@ -6,7 +6,7 @@
 
 #include "fs/fat.h"
 
-#include "../kernel/volume.h"
+#include "../kernel/file-tests.h"
 #include "fs/dates.h"
 #include "fs/files.h"
 #include "image.h"
@@ -85,21 +85,21 @@ static void write_letters(File *file, uint64_t from, Content c)
     CHECK(file_write(file, from, data, c.size - from, &written) == OK && written == c.size - from);
 }
 
-static void do_step(Volume *v, const Step *s, const Content *before, Content *after)
+static void do_step(FileTree *v, const Step *s, const Content *before, Content *after)
 {
     char path[60];
     File *file;
 
     switch (s->what) {
     case PUT:
-        CHECK(volume_open(v, names[s->name], OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY, &file) == OK);
+        CHECK(tree_open(v, names[s->name], OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY, &file) == OK);
         write_letters(file, 0, s->content);
         CHECK(file_close(file) == OK);
         after[s->name] = s->content;
         break;
     case APPEND:
     case CUT:
-        CHECK(volume_open(v, names[s->name], OPEN_WRITE, &file) == OK);
+        CHECK(tree_open(v, names[s->name], OPEN_WRITE, &file) == OK);
         if (s->what == APPEND)
             write_letters(file, before[s->name].size, s->content);
         else
@@ -108,30 +108,30 @@ static void do_step(Volume *v, const Step *s, const Content *before, Content *af
         after[s->name] = s->content;
         break;
     case RENAME:
-        CHECK(volume_rename(v, names[s->name], names[s->to]) == OK);
+        CHECK(tree_rename(v, names[s->name], names[s->to]) == OK);
         after[s->to] = before[s->name];
         after[s->name] = (Content){ 0 };
         break;
     case REMOVE:
-        CHECK(volume_remove(v, names[s->name]) == OK);
+        CHECK(tree_remove(v, names[s->name]) == OK);
         after[s->name] = (Content){ 0 };
         break;
     case REMOVE_OPEN:
-        CHECK(volume_open(v, names[s->name], OPEN_READ, &file) == OK);
-        CHECK(volume_remove(v, names[s->name]) == OK && file_close(file) == OK);
+        CHECK(tree_open(v, names[s->name], OPEN_READ, &file) == OK);
+        CHECK(tree_remove(v, names[s->name]) == OK && file_close(file) == OK);
         after[s->name] = (Content){ 0 };
         break;
     case FILL_FOLDER: /* until it needs more clusters */
         for (int i = 0; i < 25; i++) {
             snprintf(path, sizeof path, "folder/one more name in this folder %d", i);
-            CHECK(volume_create_folder(v, path) == OK);
+            CHECK(tree_create_folder(v, path) == OK);
         }
         break;
     }
 }
 
 /* So that a cluster that wasn't emptied shows. */
-static void fill_with_rubbish(Volume *fat)
+static void fill_with_rubbish(FileTree *fat)
 {
     static char data[100000];
     size_t written;
@@ -139,20 +139,20 @@ static void fill_with_rubbish(Volume *fat)
 
     for (size_t i = 0; i < sizeof data; i++)
         data[i] = "RUBBISH "[i % 8];
-    CHECK(volume_open(fat, "rubbish", OPEN_WRITE | OPEN_NEW, &file) == OK);
+    CHECK(tree_open(fat, "rubbish", OPEN_WRITE | OPEN_NEW, &file) == OK);
     for (int i = 0; i < 6; i++)
         CHECK(file_append(file, data, sizeof data, &written) == OK && written == sizeof data);
-    CHECK(file_close(file) == OK && volume_remove(fat, "rubbish") == OK);
+    CHECK(file_close(file) == OK && tree_remove(fat, "rubbish") == OK);
 }
 
 static void record(void)
 {
-    Volume *fat, *v;
+    FileTree *fat, *v;
 
     image_open(&image, "card.img");
     CHECK(fat_mount(&image.sectors, &fat) == OK);
     fill_with_rubbish(fat);
-    CHECK(volume_create_folder(fat, "folder") == OK);
+    CHECK(tree_create_folder(fat, "folder") == OK);
     CHECK(fat_finish(fat) == OK && fat_unmount(fat) == OK); /* the next one starts from there */
     run("cp --sparse=always card.img cut.img");
 
@@ -208,15 +208,15 @@ static Error write_cut(Sectors *s, uint64_t sector, uint32_t count, const void *
     return OK;
 }
 
-static bool has_content(Volume *v, const char *path, Content c)
+static bool has_content(FileTree *v, const char *path, Content c)
 {
     static char data[50001];
     size_t got = 0;
     File *file;
 
     if (!c.letter)
-        return volume_look(v, path) == ERROR_FILE_NOT_FOUND;
-    if (volume_open(v, path, OPEN_READ, &file) != OK)
+        return tree_look(v, path) == ERROR_FILE_NOT_FOUND;
+    if (tree_open(v, path, OPEN_READ, &file) != OK)
         return false;
     bool same = file_read(file, 0, data, sizeof data, &got) == OK && got == c.size;
     for (size_t i = 0; i < got; i++)
@@ -272,7 +272,7 @@ static void fail(unsigned cut, bool in_order, const char *what)
 }
 
 /* The files of a step that takes a name away, cut at any place in it. */
-static void check_removed_or_renamed(unsigned cut, bool in_order, Volume *v, int now)
+static void check_removed_or_renamed(unsigned cut, bool in_order, FileTree *v, int now)
 {
     const Step *s = &steps[now];
 
@@ -299,7 +299,7 @@ static void check_cut(unsigned cut, bool in_order)
     int now = cut < write_count ? writes[cut].step : STEPS - 1;
     bool is_rename = steps[now].what == RENAME || steps[now].what == REMOVE_OPEN;
     int state = check_tables();
-    Volume *fat, *v;
+    FileTree *fat, *v;
 
     both_names += state == 2;
     if (state == 3 || (state == 2 && !is_rename))
@@ -311,9 +311,9 @@ static void check_cut(unsigned cut, bool in_order)
     if (fat_mount(&image.sectors, &fat) != OK) {
         fail(cut, in_order, "can't be mounted");
     } else {
-        VolumeInfo info;
+        TreeInfo info;
 
-        CHECK(volume_info(fat, &info) == OK);
+        CHECK(tree_info(fat, &info) == OK);
         if (!fat_needs_repair(fat) && state != 0 && strcmp(info.format, "FAT12") != 0)
             fail(cut, in_order, "it has no mark");
         for (int i = 0; i < STEPS; i++)
@@ -322,7 +322,7 @@ static void check_cut(unsigned cut, bool in_order)
         uint64_t free_before = info.free;
         CHECK(files_mount(fat, "sd", fat_remove_left, false, &v) == OK);
         /* Another name may lead to what was in .removed, so its space stays in use. */
-        CHECK(volume_info(v, &info) == OK);
+        CHECK(tree_info(v, &info) == OK);
         if ((fat_needs_repair(fat) || strcmp(info.format, "FAT12") == 0) &&
             info.free != free_before)
             fail(cut, in_order, "space was freed");

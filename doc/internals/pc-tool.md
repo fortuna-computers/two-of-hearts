@@ -105,7 +105,7 @@ plain objects with the same names. Texts are `str`, and what is 0 or 1 there is 
 | `parts()` | all of them |
 | `value("sound.volume")` | an `IntrospectionValue` |
 | `values("sound")` | all those of a part |
-| `items("fs.volumes")` | each `IntrospectionItem` of a list |
+| `items("fs.mounted")` | each `IntrospectionItem` of a list |
 | `action("sound", "restart")` | an `IntrospectionAction` |
 | `actions("sound")` | all those of a part |
 | `change("sound.volume", "40")` | the value as it is now |

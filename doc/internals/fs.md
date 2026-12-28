@@ -1,8 +1,8 @@
 # fs.h
 
 The files of the cards (`kernel/fs.h`). The module `fs` mounts each card by itself, at the
-start and when it is put in, and unmounts it when it is taken out. What can be done with the
-files is in [Volumes](volume.md): fs gives a `Volume` for each card.
+start and when it is put in, and unmounts it when it is taken out. The [resolver](resolver.md) then finds
+its files in `/sd`, and what can be done with them is in [Files and folders](folder.md).
 
 - [Cards and names](#cards-and-names)
 - [A card that goes away](#a-card-that-goes-away)
@@ -22,9 +22,8 @@ finished [has a mark](#the-not-finished-mark).
 
 - A new card gets the first free name of `sd`, `sd2`, `sd3` and `sd4`. A fifth card is
   ignored, and the log says so.
-- One card gives one volume: its first partition with FAT or exFAT.
-- A name keeps its `Volume` for ever: the next card with that name has the same pointer.
-- `sd` can be a volume that isn't on a card, given with [`fs_add_volume`](#fs_add_volume). The
+- Only the first partition with FAT or exFAT is used.
+- `sd` can be files that aren't on a card, given with [`fs_add_tree`](#fs_add_tree). The
   first card is then `sd2`, and there are at most three.
 
 ```
@@ -35,16 +34,14 @@ fs: ERROR: sd: can't be mounted: no FAT, exFAT or partition table
 ```
 
 The line `mounted` comes once the free space is known, which on a large card may take a
-moment. The volume can be used before that.
+moment. The files can be used before that.
 
 A card that can't be mounted is tried once. After formatting it, use the action `mount`.
 
 ## A card that goes away
 
-From the moment that the driver says so, every call on the volume is `ERROR_GONE`, until
-another card has the name. A `File` or `Folder` that was open is `ERROR_GONE` for ever, even
-if the same card comes back, and still has to be closed. `file_close` then gives
-`ERROR_GONE` too.
+From the moment that the driver says so, every function of what is open gives `ERROR_GONE`, for ever, even
+if the same card comes back. A moment later its paths are gone too.
 
 A driver with [`check`](drivers.md#check) can't tell by itself. fs asks it once a second,
 when its disk was idle for that second, and also when a call gets no answer: if the card is
@@ -74,11 +71,12 @@ after the first one that wasn't saved. Creating, removing and renaming are chang
 flushes each changed file, then the card, and takes the mark off. So a card that was idle for
 a moment can be pulled out.
 
-If a file can't be saved, the log says so once, and so does its next write, flush or close,
-which then gives the error (a write does nothing else). fs tries again every 5 seconds. The
+If a file can't be saved, the log says so once, and so does its next write or flush,
+which then gives the error (a write does nothing else). If that only happens when the last one closes it,
+the log says it. fs tries again every 5 seconds. The
 other files are saved.
 
-`file_flush` saves one file at once. The mark still goes off only with the next saving.
+The `flush` of a file saves it at once. The mark still goes off only with the next saving.
 
 ## The "not finished" mark
 
@@ -119,17 +117,19 @@ flushes before each sector of a folder or of the table. It also changes FatFs's 
 
 ## Files that are open
 
-What callers see is in [Volumes](volume.md#files-that-are-open). `kernel/fs/files.c` does it,
-as a volume of its own between fs and the FAT code, or whatever else keeps the files:
+What callers see is in [Files and folders](folder.md#files-that-are-open). `kernel/fs/files.c` does it,
+as a [`FileTree`](tree.md) of its own between fs and the FAT code, or whatever else keeps the files:
 
 ```
-fs.c      names, cards, locks
+fs.c      names, cards, locks, resources
 files.c   files that are open, exact dates
-fat.c     FAT and exFAT, one user for each file; or the volume of fs_add_volume
+fat.c     FAT and exFAT, one user for each file; or the tree of fs_add_tree
 ```
 
 - Below, each file is open once, for reading until the first who writes. Its `id` tells
   that two paths are the same file.
+- fs has one resource for each file, folder or link that is open. A folder or link is a `Held`
+  of `files.c`, which follows it when it, or a folder above it, gets another path.
 - To move an open file it is saved, closed, renamed and opened again.
 - A file removed while open goes to `.removed`, in the main folder, until its last user
   closes it. Nobody sees that folder: a path into it is `ERROR_FILE_NOT_FOUND`, and creating
@@ -140,7 +140,7 @@ fat.c     FAT and exFAT, one user for each file; or the volume of fs_add_volume
 - FatFs renames in two writes: the new name, then the old one goes. A power cut between them
   leaves both names with the same content, and one of them may be in `.removed`.
 - So the next mount, unless the card is read-only, empties `.removed` with
-  [`fat_remove_left`](volume.md#the-fat-code):
+  [`fat_remove_left`](tree.md#the-fat-code):
 
 | The card | A file in `.removed` | An empty folder there |
 |---|---|---|
@@ -148,15 +148,15 @@ fat.c     FAT and exFAT, one user for each file; or the volume of fs_add_volume
 | had the mark, or is FAT12, which has none | loses its name, and its space stays in use until a repair | stays, hidden, until a repair |
 
 ```c fragment
-Error files_mount(Volume *below, const char *name,
-                  Error (*remove_left)(Volume *below, const char *path),
-                  bool has_exact_dates, Volume **volume);
-Error files_unmount(Volume *volume);
-Error files_save(Volume *volume);
-unsigned files_unsaved(const Volume *volume);
+Error files_mount(FileTree *below, const char *name,
+                  Error (*remove_left)(FileTree *below, const char *path),
+                  bool has_exact_dates, FileTree **tree);
+Error files_unmount(FileTree *tree);
+Error files_save(FileTree *tree);
+unsigned files_unsaved(const FileTree *tree);
 ```
 
-The volume below must be used only through the new one, one call at a time. `name` is for
+The tree below must be used only through the new one, one call at a time. `name` is for
 the log. `remove_left` removes each thing that a power cut left in `.removed`; it is NULL if
 the card is read-only. With `has_exact_dates` the [dates](#exact-dates) always come from below.
 `files_save` saves the changed files, and `files_unsaved` counts them.
@@ -165,7 +165,7 @@ the card is read-only. With `has_exact_dates` the [dates](#exact-dates) always c
 
 A card has dates in steps of 2 seconds. `kernel/fs/dates.c` remembers the exact ones of the
 last 512 files, folders and links changed, on all cards together, until the card is
-unmounted. `volume_change` with a date forgets the exact one.
+unmounted. Setting a date forgets the exact one.
 
 The exact date is that of the change. The card gets the one of when the file was saved, which
 may be later.
@@ -174,15 +174,15 @@ A list has no ids. So for each thing whose date on the card may be one of those,
 for by its path, which makes a list slower just after many changes. If the time zone changes
 meanwhile, a list may show the card's date until the next change.
 
-A volume of [`fs_add_volume`](#fs_add_volume) keeps exact dates itself, so none of this is used
+A tree of [`fs_add_tree`](#fs_add_tree) keeps exact dates itself, so none of this is used
 for it. A date changed there by others is seen at once, also of an open file.
 
 ## Looking and commanding
 
 The [part](parts.md) `fs` has two lists:
 
-- `volumes`: what is mounted, with `name`, `format`, `size` and `free` in bytes, `read_only`,
-  `open_files`, the number of users, where open folders count too, `unsaved`, the number of
+- `mounted`: with `name`, `format`, `size` and `free` in bytes, `read_only`,
+  `open_files`, how many files, folders and links are open, each counted once, `unsaved`, the number of
   files with changes that aren't saved, and `needs_repair`. Reading them never waits for a card, so
   `free` is what was last seen.
 - `problems`: the cards that are in and can't be mounted, with the `reason`. While there is
@@ -197,20 +197,25 @@ Its actions are `mount`, `unmount` and `save`, with the name: `do fs unmount sd`
 
 | Lock | Covers | Held |
 |---|---|---|
-| The volume's, one for each name | what is mounted there and what is open | during a whole call |
-| `fat_lock` | FatFs's variables for all volumes | while mounting and unmounting |
-| `dates_lock` | the exact dates of all volumes | for a moment; no other is taken inside it |
+| The card's, one for each name | what is mounted there and what is open | during a whole call |
+| `registering` | telling the [resolver](resolver.md) which cards there are | while it is told |
+| `fat_lock` | FatFs's variables for all cards | while mounting and unmounting |
+| `dates_lock` | the exact dates of all cards | for a moment; no other is taken inside it |
 | `fs_lock` | which card is where, the values, the events to tell | never during a call to a driver |
 
-They are taken in this order. Two volumes work at the same time; calls on one wait for each
+They are taken in this order, but `registering` never inside a card's: the resolver waits for calls that
+have it. Two cards work at the same time; calls on one wait for each
 other.
 
 `added_event` and `removed_event` run in a thread for which a call may be waiting with the
-volume's lock, so they take only `fs_lock`, note what happened and wake the thread `fs`. That
+card's lock, so they take only `fs_lock`, note what happened and wake the thread `fs`. That
 thread mounts, unmounts, saves, asks for the free space, and calls `check`.
 
 [Events](#mountevents) are told without any lock, by whoever mounted or unmounted. If a
-thread is already telling some, it goes on with the new ones, and the other doesn't wait.
+thread is already telling some, it goes on with the new ones, and the other doesn't wait. The resolver is told
+before them, so when `fs_mount` returns the path is there.
+
+`list` lets the card's lock go between two names. `update` holds it for all its changes.
 
 `kernel/fs/card.c` has the requests to the driver, each with
 [`driver_retry`](drivers.md#driver_retry).
@@ -218,11 +223,10 @@ thread is already telling some, it goes on with the new ones, and the other does
 ## Functions
 
 - [`fs_init`, `fs_start`](#fs_init-and-fs_start): for the kernel's start
-- [`fs_add_volume`](#fs_add_volume): `sd` without a card
+- [`fs_add_tree`](#fs_add_tree): `sd` without a card
 - [`fs_stop`](#fs_stop): for its end
 - [`MountEvents`, `fs_register`](#mountevents): hearing about cards
 - [`fs_next`](#fs_next): what is mounted
-- [`fs_name`](#fs_name): its name
 - [`fs_unmount`](#fs_unmount), [`fs_mount`](#fs_mount): by hand
 
 ### fs_init and fs_start
@@ -235,18 +239,18 @@ void fs_start(void);
 `kernel_start` calls the first before `drivers_start`, and the second after it. When
 `fs_start` returns, the cards that were in are mounted.
 
-### fs_add_volume
+### fs_add_tree
 
 ```c fragment
-void fs_add_volume(Volume *below);
+void fs_add_tree(FileTree *below);
 ```
 
-`fs_start` mounts this volume as `sd`, in place of the first card. It is for the emulator, whose
+`fs_start` mounts these files as `sd`, in place of the first card. It is for the emulator, whose
 card can be [a folder](emulator.md#a-folder). Files are opened, removed and renamed through fs as on
 a card, and it is unmounted and mounted by hand in the same way. It can't be taken out, has no
 "not finished" mark, and never needs a repair.
 
-The volume must:
+The [tree](tree.md) must:
 
 - keep exact dates, from [`clock_now`](clock.md#clock_now)
 - write at once, so that only `file_flush` is needed to save a file
@@ -269,68 +273,60 @@ only logged.
 
 ```c fragment
 typedef struct {
-    void (*mounted_event)(Volume *);
-    void (*unmounted_event)(Volume *);
+    void (*mounted_event)(const char *name);
+    void (*unmounted_event)(const char *name);
 } MountEvents;
 
 void fs_register(MountEvents *events);
 ```
 
-For modules that want to know what is mounted. Up to 8 may register, before
+For modules that want to know what is mounted. They get the name, such as `sd2`, which stays in memory.
+The path is there already, or gone. Up to 8 may register, before
 `drivers_start`; both functions are needed, and the struct must stay.
 
 - The events come one at a time and in order, the same for all who registered.
 - They may call all of fs, `fs_unmount` and `fs_mount` too. The events of those come after
   the present one ends.
-- When one comes, more may have happened already: the card of `mounted_event` may be gone,
-  and its calls are then `ERROR_GONE`.
+- When one comes, more may have happened already: the card of `mounted_event` may be gone.
 - `unmounted_event` also comes when the card was taken out.
 
 ### fs_next
 
 ```c fragment
-Volume *fs_next(Volume *previous);
+const char *fs_next(const char *previous);
 ```
 
-Goes through what is mounted: NULL gives the first, and the last gives NULL. `previous` may
+Goes through the names of what is mounted: NULL gives the first, and the last gives NULL. `previous` may
 be unmounted meanwhile.
 
 ```c fragment
-for (Volume *v = fs_next(NULL); v; v = fs_next(v))
-    show(v);
+for (const char *name = fs_next(NULL); name; name = fs_next(name))
+    show(name);
 ```
-
-### fs_name
-
-```c fragment
-const char *fs_name(const Volume *volume);
-```
-
-`sd`, `sd2`, `sd3` or `sd4`, also without its card. It never waits, while `volume_info`, which gives
-the name too, may first have to count the free space. Only for volumes of fs, after `fs_init`.
 
 ### fs_unmount
 
 ```c fragment
-Error fs_unmount(Volume *volume);
+Error fs_unmount(const char *name);
 ```
 
 Saves a card that stays in, and unmounts it. If it can't be saved, it is unmounted all the
 same, and keeps its mark. It is mounted again by `fs_mount`, or when a card is put in,
-this one too. Meanwhile its calls are `ERROR_GONE` and `fs_next` doesn't give it: keep the
-pointer.
+this one too.
 
 - `ERROR_FILE_OPEN`: a file or folder is open. Nothing was done.
 - `ERROR_GONE`: it isn't mounted.
+- `ERROR_BAD_REQUEST`: the name isn't `sd`, `sd2`, `sd3` or `sd4`.
 
 ### fs_mount
 
 ```c fragment
-Error fs_mount(Volume *volume);
+Error fs_mount(const char *name);
 ```
 
 Mounts it again. `OK` also if it is mounted already.
 
 - `ERROR_GONE`: there is no card.
+- `ERROR_BAD_REQUEST`: as above.
 - `ERROR_NOT_SUPPORTED`: nothing on the card can be read; the log says why.
 - Any other: of the disk, or `ERROR_FILE_DAMAGED`.

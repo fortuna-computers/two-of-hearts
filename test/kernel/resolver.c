@@ -100,11 +100,11 @@ static Resource disk = { .type = RESOURCE_BLOCK };
 
 /* ---- Help ---- */
 
-static Volume *tmp(void)
+static FileTree *tmp(void)
 {
     static ResourceFiles files;
 
-    return files.root ? &files.volume : resource_files(&files, "/tmp", ramdisk_free);
+    return files.root ? &files.tree : resource_files(&files, "/tmp", ramdisk_free);
 }
 
 static void check_error(int line, const char *path, Error expected)
@@ -181,13 +181,13 @@ static void put_file(const char *path)
 {
     File *file;
 
-    CHECK(volume_open(tmp(), path, OPEN_WRITE | OPEN_NEW, &file) == OK);
+    CHECK(tree_open(tmp(), path, OPEN_WRITE | OPEN_NEW, &file) == OK);
     CHECK(file_close(file) == OK);
 }
 
 static void put_link(const char *path, const char *target)
 {
-    CHECK(volume_create_link(tmp(), path, target) == OK);
+    CHECK(tree_create_link(tmp(), path, target) == OK);
 }
 
 /* ---- Tests ---- */
@@ -201,7 +201,7 @@ static void test_how(void)
         CHECK(resolver_open("/tmp/how", bad[i], &open) == ERROR_BAD_REQUEST && !open);
     CHECK(resolver_open("/tmp/how", OPEN_WRITE | OPEN_CREATE | OPEN_END, &open) == OK);
     resolver_close(open);
-    CHECK(volume_remove(tmp(), "how") == OK);
+    CHECK(tree_remove(tmp(), "how") == OK);
 }
 
 static void test_module(void)
@@ -278,8 +278,8 @@ static void test_own_folders(void)
 
 static void test_files(void)
 {
-    CHECK(volume_create_folder(tmp(), "folder") == OK);
-    CHECK(volume_create_folder(tmp(), "folder/deeper") == OK);
+    CHECK(tree_create_folder(tmp(), "folder") == OK);
+    CHECK(tree_create_folder(tmp(), "folder/deeper") == OK);
     put_file("file");
     put_file("folder/inside");
     put_file("folder/deeper/deepest");

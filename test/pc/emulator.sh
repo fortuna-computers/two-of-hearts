@@ -16,6 +16,7 @@ fail() {
 # start NAME OPTION...: runs one in the folder $tmp/NAME, sets pid, and waits until the kernel has
 # started.
 start() {
+    : >"$tmp/$1.log" # or it could find the last run's line, and signal too soon
     "$emulator" --dir "$tmp/$1" "${@:2}" >"$tmp/$1.log" 2>&1 &
     pid=$!
     for _ in $(seq 1200); do

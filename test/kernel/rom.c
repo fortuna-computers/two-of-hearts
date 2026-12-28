@@ -6,17 +6,17 @@
 #include "resolver.h"
 #include "rom-table.h" /* made with the image */
 
-#define VOLUME_FROM_LINUX
+#define TREE_FROM_LINUX
 #include "resource-files.h"
-#include "volume.h" /* the tests' own, beside this file */
+#include "file-tests.h"
 
-/* In the main folder, besides volume_content: 4095.bin, 4096.bin, 4097.bin, 300000.bin, A.txt,
+/* In the main folder, besides tree_content: 4095.bin, 4096.bin, 4097.bin, 300000.bin, A.txt,
  * a.txt, sorting and programs, which is empty in the emulator. */
 #define MORE 8
 #define LARGE 300000
 #define SECOND INT64_C(1000000)
 
-static Volume *v;
+static FileTree *v;
 
 static uint64_t read_value(const char *name)
 {
@@ -43,7 +43,7 @@ static void test_dates(void)
     FileInfo info;
 
     for (size_t i = 0; i < sizeof dates / sizeof dates[0]; i++)
-        CHECK(volume_file_info(v, dates[i].path, &info) == OK &&
+        CHECK(tree_file_info(v, dates[i].path, &info) == OK &&
               info.changed == dates[i].changed && info.read_only);
 }
 
@@ -57,27 +57,27 @@ static void test_names(void)
                                            "one\n", "a:b", "folder\\inside.txt" };
     char path[40];
 
-    CHECK(volume_has(v, "A.txt", "capital") && volume_has(v, "a.txt", "small"));
+    CHECK(tree_has(v, "A.txt", "capital") && tree_has(v, "a.txt", "small"));
     for (size_t i = 0; i < SORTING; i++) {
         snprintf(path, sizeof path, "sorting/%s", sorting[i]);
-        CHECK(volume_has(v, path, sorting[i]));
+        CHECK(tree_has(v, path, sorting[i]));
     }
-    CHECK(volume_is(v, "sorting/a", FILE_FOLDER));
+    CHECK(tree_is(v, "sorting/a", FILE_FOLDER));
     for (size_t i = 0; i < sizeof missing / sizeof missing[0]; i++)
-        CHECK(volume_look(v, missing[i]) == ERROR_FILE_NOT_FOUND);
+        CHECK(tree_look(v, missing[i]) == ERROR_FILE_NOT_FOUND);
     for (unsigned n = 0; n < MANY; n++) {
         snprintf(path, sizeof path, "many/file%u.txt", n);
-        CHECK(volume_look(v, path) == OK);
+        CHECK(tree_look(v, path) == OK);
     }
-    CHECK(volume_look(v, "many/file1000.txt") == ERROR_FILE_NOT_FOUND);
+    CHECK(tree_look(v, "many/file1000.txt") == ERROR_FILE_NOT_FOUND);
 
     /* A list gives each name once. The last of `sorting` isn't one, but its folder "a" is. */
     unsigned times[SORTING] = { 0 }, count = 0;
-    char name[FILE_NAME_SIZE];
+    char name[NAME_SIZE];
     FileInfo info;
     Folder *folder;
 
-    CHECK(volume_open_folder(v, "sorting", &folder) == OK);
+    CHECK(tree_open_folder(v, "sorting", &folder) == OK);
     while (folder_next(folder, name, &info) == OK && name[0]) {
         count++;
         for (size_t i = 0; i < SORTING; i++)
@@ -92,7 +92,7 @@ static void test_names(void)
 
 static void test_sizes(void)
 {
-    static const VolumeContent files[] = {
+    static const TreeContent files[] = {
         { "4095.bin", FILE_ORDINARY, .size = 4095 },
         { "4096.bin", FILE_ORDINARY, .size = 4096 },
         { "4097.bin", FILE_ORDINARY, .size = 4097 },
@@ -100,7 +100,7 @@ static void test_sizes(void)
     };
 
     for (size_t i = 0; i < sizeof files / sizeof files[0]; i++)
-        volume_test_file(v, &files[i]);
+        tree_test_file(v, &files[i]);
 }
 
 /* Each call that would change something. */
@@ -113,27 +113,27 @@ static void test_read_only(void)
     size_t written = 1;
     File *file;
 
-    CHECK(volume_file_info(v, "a.txt", &before) == OK);
+    CHECK(tree_file_info(v, "a.txt", &before) == OK);
     for (size_t i = 0; i < sizeof writing / sizeof writing[0]; i++) {
-        CHECK(volume_try_open(v, "a.txt", writing[i]) == ERROR_FILE_READ_ONLY);
-        CHECK(volume_try_open(v, "new", writing[i]) == ERROR_FILE_READ_ONLY);
+        CHECK(tree_try_open(v, "a.txt", writing[i]) == ERROR_FILE_READ_ONLY);
+        CHECK(tree_try_open(v, "new", writing[i]) == ERROR_FILE_READ_ONLY);
     }
-    CHECK(volume_open(v, "a.txt", OPEN_READ, &file) == OK);
+    CHECK(tree_open(v, "a.txt", OPEN_READ, &file) == OK);
     CHECK(file_write(file, 0, "x", 1, &written) == ERROR_FILE_READ_ONLY && written == 0);
     CHECK(file_append(file, "x", 1, &written) == ERROR_FILE_READ_ONLY && written == 0);
     CHECK(file_set_size(file, 0) == ERROR_FILE_READ_ONLY);
     CHECK(file_flush(file) == OK && file_close(file) == OK);
-    CHECK(volume_change(v, "a.txt", &changes) == ERROR_FILE_READ_ONLY);
-    CHECK(volume_create_folder(v, "new") == ERROR_FILE_READ_ONLY);
-    CHECK(volume_create_link(v, "new", "a.txt") == ERROR_FILE_READ_ONLY);
-    CHECK(volume_remove(v, "a.txt") == ERROR_FILE_READ_ONLY);
-    CHECK(volume_remove(v, "folder/nothing") == ERROR_FILE_READ_ONLY);
-    CHECK(volume_rename(v, "a.txt", "new") == ERROR_FILE_READ_ONLY);
+    CHECK(tree_change(v, "a.txt", &changes) == ERROR_FILE_READ_ONLY);
+    CHECK(tree_create_folder(v, "new") == ERROR_FILE_READ_ONLY);
+    CHECK(tree_create_link(v, "new", "a.txt") == ERROR_FILE_READ_ONLY);
+    CHECK(tree_remove(v, "a.txt") == ERROR_FILE_READ_ONLY);
+    CHECK(tree_remove(v, "folder/nothing") == ERROR_FILE_READ_ONLY);
+    CHECK(tree_rename(v, "a.txt", "new") == ERROR_FILE_READ_ONLY);
 
-    CHECK(volume_look(v, "new") == ERROR_FILE_NOT_FOUND && volume_has(v, "a.txt", "small"));
-    CHECK(volume_file_info(v, "a.txt", &after) == OK && after.changed == before.changed &&
+    CHECK(tree_look(v, "new") == ERROR_FILE_NOT_FOUND && tree_has(v, "a.txt", "small"));
+    CHECK(tree_file_info(v, "a.txt", &after) == OK && after.changed == before.changed &&
           after.size == before.size);
-    CHECK(volume_is(v, "folder/nothing", FILE_FOLDER));
+    CHECK(tree_is(v, "folder/nothing", FILE_FOLDER));
 
     CHECK(read_value("size") > LARGE);
 }
@@ -158,14 +158,14 @@ static void measure_reading(void)
     File *file;
     size_t got;
 
-    CHECK(volume_open(v, "300000.bin", OPEN_READ, &file) == OK);
+    CHECK(tree_open(v, "300000.bin", OPEN_READ, &file) == OK);
     for (size_t i = 0; i < sizeof pieces / sizeof pieces[0]; i++) {
         uint64_t start = time_now_us();
 
         for (size_t at = 0; at < LARGE; at += got)
             CHECK(file_read(file, at, data + at, pieces[i], &got) == OK && got > 0);
         uint64_t took = time_now_us() - start;
-        CHECK(volume_bytes_are_right(data, 0, LARGE));
+        CHECK(tree_bytes_are_right(data, 0, LARGE));
         log_info("test", "%u bytes in calls of %u: %u us", LARGE, (unsigned)pieces[i],
                  (unsigned)took);
     }
@@ -200,8 +200,8 @@ static void read_pieces(void *arg)
         size_t left = position < LARGE ? LARGE - position : 0;
 
         CHECK(file_read(r->file, position, data, size, &got) == OK);
-        CHECK(got == (size < left ? size : left) && volume_bytes_are_right(data, position, got));
-        CHECK(volume_file_info(v, "folder/deeper/deepest.txt", &info) == OK && info.size == 40);
+        CHECK(got == (size < left ? size : left) && tree_bytes_are_right(data, position, got));
+        CHECK(tree_file_info(v, "folder/deeper/deepest.txt", &info) == OK && info.size == 40);
     }
     free(data);
     atomic_store(&r->done, true);
@@ -213,7 +213,7 @@ static void test_threads(void)
     static Reader readers[READERS];
     File *file;
 
-    CHECK(volume_open(v, "300000.bin", OPEN_READ, &file) == OK);
+    CHECK(tree_open(v, "300000.bin", OPEN_READ, &file) == OK);
     for (unsigned i = 0; i < READERS; i++) {
         readers[i] = (Reader){ .starter = thread_self(), .file = file, .seed = i + 1 };
         CHECK(thread_create("reader", read_pieces, &readers[i], 8192, PRIORITY_NORMAL) != NULL);
@@ -226,12 +226,12 @@ static void test_threads(void)
 
 static unsigned count_programs(void)
 {
-    char name[FILE_NAME_SIZE];
+    char name[NAME_SIZE];
     unsigned count = 0;
     FileInfo info;
     Folder *folder;
 
-    CHECK(volume_open_folder(v, "programs", &folder) == OK);
+    CHECK(tree_open_folder(v, "programs", &folder) == OK);
     while (folder_next(folder, name, &info) == OK && name[0])
         count++;
     folder_close(folder);
@@ -246,7 +246,7 @@ static void test_verify(void)
     PartCounts counts;
 
     /* 1000 in many, and all the others. */
-    CHECK(read_value("files") == VOLUME_CONTENTS + MANY + MORE + 10 + count_programs());
+    CHECK(read_value("files") == TREE_CONTENTS + MANY + MORE + 10 + count_programs());
     snprintf(expected, sizeof expected, "%u files, all good", (unsigned)read_value("files"));
     CHECK(part_action_run(part, part_action_find(part, "verify"), NULL, 0, answer,
                           sizeof answer) == OK);
@@ -265,7 +265,7 @@ void kernel_main(void)
     rom_init();
     log_info("test", "rom_init: %u us", (unsigned)(time_now_us() - start));
     v = resource_files(&resources, "/rom", NULL);
-    volume_test_reading(v, MORE);
+    tree_test_reading(v, MORE);
     test_dates();
     test_names();
     test_sizes();

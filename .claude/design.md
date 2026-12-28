@@ -636,7 +636,7 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Desi
   - Files: open, close, read or write at a position, write at the end, change the size, save to the card now.
   - Names: create a file, folder or link; remove; rename or move within the card; list a folder; see the details (type, size, date, executable, read-only, where a link points); change the date and the executable and read-only marks.
   - The card: name, format, size, free space, read-only. fs also says when a card appears or goes away.
-- **Its header is stable** (DECISIONS "The header of fs is a stable interface"): `volume.h`, for every file system, and `fs.h`, for mounting (`modules/kernel/fs.md`).
+- **Its header is stable** (DECISIONS "The header of fs is a stable interface"): the callbacks of the resolver, for files, and `fs.h`, for mounting (`modules/kernel/fs.md`).
 - **What fs does above the FAT code and the PC folder**, once for both: saving after a second, exact dates, refused characters, removing an open file, two programs with one file, trying again after a driver restart.
 - **Capitals** are ignored by each. On Linux the PC folder has to search for the name; if it holds both `A.txt` and `a.txt`, a list shows only one, the other is reached only by its exact name, and the log says so.
 - **The small choices**: DECISIONS "The file systems' small choices".

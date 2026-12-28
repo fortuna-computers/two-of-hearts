@@ -1,5 +1,5 @@
-/* The module fs: which card is where, mounting and unmounting, and the calls of volume.h on what
- * is mounted, each with the volume's lock. How the threads and locks work: doc/internals/fs.md */
+/* The module fs: which card is where, mounting and unmounting, and the resources of what is mounted,
+ * whose functions hold the card's lock. How the threads and locks work: doc/internals/fs.md */
 #include "fs.h"
 
 #include <inttypes.h>
@@ -17,9 +17,9 @@
 #include "log.h"
 #include "module.h"
 #include "resolver.h"
-#include "volume-open.h"
+#include "resolver/folder.h"
 
-#define SLOTS 4 /* FatFs has no more volumes */
+#define SLOTS 4 /* FatFs has no more trees */
 #define LISTENERS 8
 #define STACK 8192
 #define CHECK_MS 1000 /* between two questions whether there is a card */
@@ -42,10 +42,10 @@ struct Event {
 /* One card, from its mounting until everybody knows that it was unmounted. The two events are here
  * so that telling them never needs memory. */
 struct Mounting {
-    Card card;      /* unused for an added volume */
-    Volume *volume; /* of fs: what the events tell */
-    Volume *fat;    /* NULL for an added volume, and after unmounting */
-    Volume *files;  /* above fat, or above the added volume. NULL after unmounting */
+    Card card;      /* unused for an added tree */
+    const char *name; /* what the events tell */
+    FileTree *fat;    /* NULL for an added tree, and after unmounting */
+    FileTree *files;  /* above fat, or above the added tree. NULL after unmounting */
     bool read_only;
     bool save_failed; /* the log says so */
     bool measured;  /* its free space is known, so asking again is fast */
@@ -58,36 +58,36 @@ typedef struct {
     unsigned card, mounting; /* mounting 0: no files */
 } Registered;
 
-/* What a caller has open. Without its card it stays until it is closed, with nothing below. */
+/* What is open of a card: a resource, or a list that is going on. Without its card it stays until
+ * it is closed, with nothing below. */
 typedef struct Open Open;
 struct Open {
-    union {
-        File file;
-        Folder folder;
-    };
-    File *file_below; /* one of these two */
-    Folder *folder_below;
+    Resource resource; /* first: the resolver gives it back. Unused by a list */
+    struct Slot *slot;
+    File *file;        /* one of these three */
+    Held *held;        /* a folder or link */
+    Folder *list;
+    bool may_write;    /* the file */
     Open *next, **link; /* in the slot's list, while there is something below */
 };
 
 /* A name, such as sd, and the card that has it now. Never freed. */
 typedef struct Slot Slot;
 struct Slot {
-    Volume volume;
-    Volume *added; /* of fs_add_volume: always here, in place of cards. Or NULL */
+    FileTree *added; /* of fs_add_tree: always here, in place of cards. Or NULL */
 
-    /* The volume's lock, held during a whole call. It covers these: */
+    /* The card's lock, held during a whole call. It covers these: */
     Lock lock;
     Mounting *mounting;
     Open *open;
 
     /* fs_lock covers all below. */
     CardPlace place;
-    Registered registered;     /* only of the thread that is telling */
+    Registered registered;     /* covered by registering */
     unsigned card_number;      /* changes with each new card */
     unsigned mounting_number;  /* of what is mounted, or 0 */
     unsigned last_mounting;
-    bool untried;     /* a new card, or the added volume, which nobody has tried to mount */
+    bool untried;     /* a new card, or the added tree, which nobody has tried to mount */
     bool mounted;     /* false from the moment that its card goes */
     bool logged;      /* the log says that it is mounted */
     Error problem;    /* why the card that is in can't be mounted, or OK */
@@ -108,12 +108,13 @@ static Slot slots[SLOTS];
 static Slot *mounted_slots, *problem_slots; /* for the values */
 static unsigned no_repair_needed = SLOTS;   /* counts what is right, since a limit can't be 0 */
 static Event *events, **last_event = &events;
-static bool telling; /* a thread is telling the events, and the resolver */
+static bool telling; /* a thread is telling the events */
 static bool places_changed; /* a card or its files, since the resolver was told */
+static Lock registering; /* held while the resolver is told, before fs_lock */
 static Thread *fs_thread;
 static bool changed; /* there is work for it. It may be in a call that takes its waking */
 
-/* FatFs has a few variables for all volumes, which only mounting and unmounting change. */
+/* FatFs has a few variables for all trees, which only mounting and unmounting change. */
 static Lock fat_lock;
 
 static MountEvents *listeners[LISTENERS]; /* complete before the drivers start */
@@ -124,7 +125,7 @@ static void removed_event(Device *d, bool restarting);
 static void added_event(Device *d);
 static DiskEvents disk_events = { .common = { "disk", added_event, removed_event } };
 
-static const Value volume_values[] = {
+static const Value tree_values[] = {
     { "name", VALUE_TEXT, .offset = offsetof(Slot, name) },
     { "format", VALUE_TEXT, .offset = offsetof(Slot, format) },
     { "size", VALUE_UNSIGNED64, .offset = offsetof(Slot, size) },
@@ -143,8 +144,8 @@ static const Value problem_values[] = {
 };
 
 static const Value values[] = {
-    { "volumes", VALUE_LIST, .where = &mounted_slots, .next = offsetof(Slot, next),
-      .item = volume_values, .help = "what is mounted; sizes in bytes, open folders count too" },
+    { "mounted", VALUE_LIST, .where = &mounted_slots, .next = offsetof(Slot, next),
+      .item = tree_values, .help = "what is mounted; sizes in bytes, open folders count too" },
     { "problems", VALUE_LIST, .where = &problem_slots, .next = offsetof(Slot, next),
       .item = problem_values, .help = "cards that can't be mounted" },
     { "no_repair_needed", VALUE_UNSIGNED, .where = &no_repair_needed, .normal_min = SLOTS,
@@ -214,7 +215,7 @@ static void add_event(Event *event, Mounting *m)
     last_event = &event->next;
 }
 
-/* ---- The disks' drivers tell of their cards. Somebody with a volume's lock may be waiting for
+/* ---- The disks' drivers tell of their cards. Somebody with a card's lock may be waiting for
  * this thread, so here only fs_lock is taken; fs's thread does the work ---- */
 
 static void wake_thread(void)
@@ -342,7 +343,7 @@ static bool stop_waiting(void)
     return waiting;
 }
 
-/* ---- What is open. With the volume's lock held ---- */
+/* ---- What is open. With the card's lock held ---- */
 
 static void show_open_count(Slot *s, int change)
 {
@@ -366,14 +367,17 @@ static Error close_below(Slot *s, Open *o)
 {
     Error e = OK;
 
-    if (!o->file_below && !o->folder_below)
+    if (!o->file && !o->held && !o->list)
         return ERROR_GONE;
-    if (o->file_below)
-        e = file_close(o->file_below);
-    else
-        folder_close(o->folder_below);
-    o->file_below = NULL;
-    o->folder_below = NULL;
+    if (o->file)
+        e = file_close(o->file);
+    if (o->held)
+        files_release(o->held);
+    if (o->list)
+        folder_close(o->list);
+    o->file = NULL;
+    o->held = NULL;
+    o->list = NULL;
     *o->link = o->next;
     if (o->next)
         o->next->link = o->link;
@@ -381,7 +385,7 @@ static Error close_below(Slot *s, Open *o)
     return e;
 }
 
-/* ---- What only a card has: an added volume writes at once, and has no mark ---- */
+/* ---- What only a card has: an added tree writes at once, and has no mark ---- */
 
 static bool is_unsaved(const Mounting *m)
 {
@@ -398,7 +402,7 @@ static Error finish(Mounting *m)
     return m->fat ? fat_finish(m->fat) : OK;
 }
 
-/* ---- Saving. With the volume's lock held ---- */
+/* ---- Saving. With the card's lock held ---- */
 
 /* After any call that may have written on the card: when to save it, and the values. */
 static void plan_save(Slot *s)
@@ -448,9 +452,9 @@ static Error save_card(Slot *s)
     return e;
 }
 
-/* ---- Mounting. With the volume's lock held ---- */
+/* ---- Mounting. With the card's lock held ---- */
 
-/* An added volume can't be taken out. */
+/* An added tree can't be taken out. */
 static bool is_card_in(const Slot *s)
 {
     lock(&fs_lock);
@@ -461,13 +465,13 @@ static bool is_card_in(const Slot *s)
 
 static Error mount_added(Slot *s, Mounting *m)
 {
-    VolumeInfo info;
-    Error e = volume_info(s->added, &info);
+    TreeInfo info;
+    Error e = tree_info(s->added, &info);
 
     if (e != OK)
         return e;
     m->read_only = info.read_only;
-    return files_mount(s->added, s->name, m->read_only ? NULL : volume_remove, true, &m->files);
+    return files_mount(s->added, s->name, m->read_only ? NULL : tree_remove, true, &m->files);
 }
 
 /* reason: only after an error, and empty if the error says it all. */
@@ -516,7 +520,7 @@ static Error mount_card(Slot *s)
     unlock(&fs_lock);
 
     if (m) {
-        *m = (Mounting){ .volume = &s->volume };
+        *m = (Mounting){ .name = s->name };
         e = s->added ? mount_added(s, m) : mount_fat(s, m, reason, sizeof reason);
     }
 
@@ -588,17 +592,18 @@ static void unmount_gone(Slot *s)
 }
 
 /* The size and the free space, from below. */
-static Error measure(Slot *s, VolumeInfo *info)
+static Error measure(Slot *s)
 {
-    Error e = volume_info(s->mounting->files, info);
+    TreeInfo info;
+    Error e = tree_info(s->mounting->files, &info);
 
     if (e != OK)
         return e;
     s->mounting->measured = true;
     lock(&fs_lock);
-    memcpy(s->format, info->format, sizeof s->format);
-    s->size = info->size;
-    s->free = info->free;
+    memcpy(s->format, info.format, sizeof s->format);
+    s->size = info.size;
+    s->free = info.free;
     unlock(&fs_lock);
     return OK;
 }
@@ -623,6 +628,8 @@ static Error open_card(void *instance, const char *inside, unsigned how, Resourc
     return *inside ? ERROR_FILE_NOT_FOUND : OK;
 }
 
+static OpenCall open_inside;
+
 /* Makes the resolver have the card that is in this slot now, and its files if it is mounted. */
 static void tell_resolver(Slot *s)
 {
@@ -645,30 +652,39 @@ static void tell_resolver(Slot *s)
             log_error("fs", "%s: no memory for its path", s->name);
     }
     if (r->device && now.mounting && !r->mounting) {
-        resolver_mount(r->device, volume_open_resource, &s->volume);
+        resolver_mount(r->device, open_inside, s);
         r->mounting = now.mounting;
     }
+}
+
+/* When it returns, the resolver knows of all that happened before. */
+static void tell_places(void)
+{
+    lock(&registering);
+    lock(&fs_lock);
+    while (places_changed) {
+        places_changed = false;
+        unlock(&fs_lock);
+        for (Slot *s = slots; s < slots + SLOTS; s++)
+            tell_resolver(s);
+        lock(&fs_lock);
+    }
+    unlock(&fs_lock);
+    unlock(&registering);
 }
 
 /* One at a time and in order: if another thread is telling, or this one, inside an event, that one
  * goes on with what is new. */
 static void tell_events(void)
 {
+    tell_places();
     lock(&fs_lock);
     if (telling) {
         unlock(&fs_lock);
         return;
     }
     telling = true;
-    while (events || places_changed) {
-        if (places_changed) {
-            places_changed = false;
-            unlock(&fs_lock);
-            for (Slot *s = slots; s < slots + SLOTS; s++)
-                tell_resolver(s);
-            lock(&fs_lock);
-            continue;
-        }
+    while (events) {
         Event *event = events;
         Mounting *m = event->mounting;
         bool mounted = event == &m->mounted;
@@ -677,11 +693,12 @@ static void tell_events(void)
         if (!events)
             last_event = &events;
         unlock(&fs_lock);
+        tell_places(); /* it may have come after the first time */
         for (unsigned i = 0; i < listener_count; i++) {
             if (mounted)
-                listeners[i]->mounted_event(m->volume);
+                listeners[i]->mounted_event(m->name);
             else
-                listeners[i]->unmounted_event(m->volume);
+                listeners[i]->unmounted_event(m->name);
         }
         if (!mounted)
             mem_free(m);
@@ -700,7 +717,7 @@ static void follow_cards(void)
         unmount_gone(s);
         unlock(&s->lock);
     }
-    tell_events(); /* before the next card takes the same Volume */
+    tell_events(); /* before the next card gets the same name */
     for (Slot *s = slots; s < slots + SLOTS; s++) {
         lock(&s->lock);
         unmount_gone(s);
@@ -735,7 +752,7 @@ static void log_mounted(Slot *s, Error e)
 }
 
 /* The first time FatFs may have to read a whole table, so nobody waits for it but who calls the
- * volume meanwhile. Only then the format is known too. */
+ * tree meanwhile. Only then the format is known too. */
 static void measure_new(void)
 {
     for (Slot *s = slots; s < slots + SLOTS; s++) {
@@ -743,11 +760,8 @@ static void measure_new(void)
         lock(&fs_lock);
         bool is_new = s->mounted && !s->logged;
         unlock(&fs_lock);
-        if (is_new) {
-            VolumeInfo info;
-
-            log_mounted(s, measure(s, &info));
-        }
+        if (is_new)
+            log_mounted(s, measure(s));
         unlock(&s->lock);
     }
 }
@@ -884,9 +898,9 @@ static void run(void *arg)
     }
 }
 
-/* ---- volume.h ---- */
+/* ---- Around each function of a resource ---- */
 
-/* Before each call; OK: the volume's lock is held, until end. */
+/* Before each call; OK: the card's lock is held, until end. */
 static Error begin(Slot *s)
 {
     lock(&s->lock);
@@ -909,10 +923,8 @@ static Error end(Slot *s, Error e)
 /* After a call that may change the free space. For the values only: an error isn't that call's. */
 static void measure_again(Slot *s)
 {
-    VolumeInfo info;
-
     if (s->mounting->measured)
-        measure(s, &info);
+        measure(s);
 }
 
 static Error end_change(Slot *s, Error e)
@@ -922,110 +934,39 @@ static Error end_change(Slot *s, Error e)
     return end(s, e);
 }
 
-static Slot *slot_of(const Open *o)
-{
-    return (Slot *)o->file.volume;
-}
-
+/* Before a function of something that is open. */
 static Error begin_open(Open *o)
 {
-    Slot *s = slot_of(o);
-    Error e = begin(s);
+    Error e = begin(o->slot);
 
-    if (e == OK && !o->file_below && !o->folder_below) { /* of an earlier card */
-        unlock(&s->lock);
+    if (e == OK && !o->file && !o->held && !o->list) { /* of an earlier card */
+        unlock(&o->slot->lock);
         e = ERROR_GONE;
     }
     return e;
 }
 
-static Volume *below(Volume *v)
+/* The same for a folder; ERROR_FILE_NOT_FOUND if it was removed. */
+static Error begin_folder(Open *o)
 {
-    return ((Slot *)v)->mounting->files;
-}
+    Error e = begin_open(o);
 
-/* A new Open, or NULL without memory. */
-static Open *make_open(Volume *v)
-{
-    Open *o = mem_alloc(sizeof *o);
-
-    if (o)
-        *o = (Open){ .file.volume = v };
-    return o;
-}
-
-static Error open_file(Volume *v, const char *path, unsigned how, File **file)
-{
-    Slot *s = (Slot *)v;
-    Error e = begin(s);
-
-    if (e != OK)
-        return e;
-    Open *o = make_open(v);
-    e = o ? volume_open(below(v), path, how, &o->file_below) : ERROR_NO_MEMORY;
-    if (e == OK) {
-        add_open(s, o);
-        *file = &o->file;
-    } else {
-        mem_free(o);
+    if (e == OK && !files_held_path(o->held)) {
+        unlock(&o->slot->lock);
+        e = ERROR_FILE_NOT_FOUND;
     }
-    return how & OPEN_WRITE ? end_change(s, e) : end(s, e);
+    return e;
 }
 
-static Error read_file(File *f, uint64_t position, void *to, size_t size, size_t *got)
+static FileTree *below(const Open *o)
 {
-    Open *o = (Open *)f;
-    Error e = begin_open(o);
-
-    return e == OK ? end(slot_of(o), file_read(o->file_below, position, to, size, got)) : e;
+    return o->slot->mounting->files;
 }
 
-static Error write_file(File *f, uint64_t position, const void *from, size_t size,
-                        size_t *written)
-{
-    Open *o = (Open *)f;
-    Error e = begin_open(o);
-
-    return e == OK ? end_change(slot_of(o), file_write(o->file_below, position, from, size, written))
-                   : e;
-}
-
-static Error append_to_file(File *f, const void *from, size_t size, size_t *written)
-{
-    Open *o = (Open *)f;
-    Error e = begin_open(o);
-
-    return e == OK ? end_change(slot_of(o), file_append(o->file_below, from, size, written)) : e;
-}
-
-static Error set_file_size(File *f, uint64_t size)
-{
-    Open *o = (Open *)f;
-    Error e = begin_open(o);
-
-    return e == OK ? end_change(slot_of(o), file_set_size(o->file_below, size)) : e;
-}
-
-static Error flush_file(File *f)
-{
-    Open *o = (Open *)f;
-    Error e = begin_open(o);
-
-    return e == OK ? end_change(slot_of(o), file_flush(o->file_below)) : e;
-}
-
-static Error info_of_file(File *f, FileInfo *info)
-{
-    Open *o = (Open *)f;
-    Error e = begin_open(o);
-
-    return e == OK ? end(slot_of(o), file_info(o->file_below, info)) : e;
-}
-
-/* These two work without the card too. */
+/* Works without the card too. */
 static Error close_open(Open *o)
 {
-    Slot *s = slot_of(o);
+    Slot *s = o->slot;
 
     lock(&s->lock);
     Error e = close_below(s, o);
@@ -1040,125 +981,387 @@ static Error close_open(Open *o)
     return e;
 }
 
-static Error close_file(File *f)
-{
-    return close_open((Open *)f);
-}
+/* ---- Files and links ---- */
 
-static void close_folder(Folder *f)
+static Error read_file(Resource *r, uint64_t position, void *to, size_t size, size_t *got)
 {
-    close_open((Open *)f);
-}
-
-static Error open_folder(Volume *v, const char *path, Folder **folder)
-{
-    Slot *s = (Slot *)v;
-    Error e = begin(s);
-
-    if (e != OK)
-        return e;
-    Open *o = make_open(v);
-    e = o ? volume_open_folder(below(v), path, &o->folder_below) : ERROR_NO_MEMORY;
-    if (e == OK) {
-        add_open(s, o);
-        *folder = &o->folder;
-    } else {
-        mem_free(o);
-    }
-    return end_change(s, e); /* it saves the files that are there */
-}
-
-static Error next_in_folder(Folder *f, char name[FILE_NAME_SIZE], FileInfo *info)
-{
-    Open *o = (Open *)f;
+    Open *o = (Open *)r;
     Error e = begin_open(o);
 
-    return e == OK ? end(slot_of(o), folder_next(o->folder_below, name, info)) : e;
+    *got = 0;
+    return e == OK ? end(o->slot, file_read(o->file, position, to, size, got)) : e;
 }
 
-static Error info_by_path(Volume *v, const char *path, FileInfo *info)
+static Error write_file(Resource *r, uint64_t position, const void *from, size_t size,
+                        size_t *written)
 {
-    Error e = begin((Slot *)v);
+    Open *o = (Open *)r;
+    Error e = begin_open(o);
 
-    return e == OK ? end((Slot *)v, volume_file_info(below(v), path, info)) : e;
+    *written = 0;
+    return e == OK ? end_change(o->slot, file_write(o->file, position, from, size, written)) : e;
 }
 
-static Error change(Volume *v, const char *path, const FileChanges *changes)
+static Error size_of_file(Resource *r, uint64_t *size)
 {
-    Error e = begin((Slot *)v);
+    Open *o = (Open *)r;
+    FileInfo info = { 0 };
+    Error e = begin_open(o);
 
-    return e == OK ? end_change((Slot *)v, volume_change(below(v), path, changes)) : e;
+    if (e != OK)
+        return e;
+    e = file_info(o->file, &info);
+    *size = info.size;
+    return end(o->slot, e);
 }
 
-static Error create_folder(Volume *v, const char *path)
+static Error resize_file(Resource *r, uint64_t size)
 {
-    Error e = begin((Slot *)v);
+    Open *o = (Open *)r;
+    Error e = begin_open(o);
 
-    return e == OK ? end_change((Slot *)v, volume_create_folder(below(v), path)) : e;
+    return e == OK ? end_change(o->slot, file_set_size(o->file, size)) : e;
 }
 
-static Error create_link(Volume *v, const char *path, const char *target)
+static Error flush_file(Resource *r)
 {
-    Error e = begin((Slot *)v);
+    Open *o = (Open *)r;
+    Error e = begin_open(o);
 
-    return e == OK ? end_change((Slot *)v, volume_create_link(below(v), path, target)) : e;
+    return e == OK ? end_change(o->slot, file_flush(o->file)) : e;
 }
 
-static Error read_link(Volume *v, const char *path, char *target, size_t size)
+static Error read_target(Resource *r, char *path, size_t size)
 {
-    Error e = begin((Slot *)v);
+    Open *o = (Open *)r;
+    Error e = begin_folder(o);
 
-    return e == OK ? end((Slot *)v, volume_read_link(below(v), path, target, size)) : e;
+    return e == OK ? end(o->slot, tree_read_link(below(o), files_held_path(o->held), path, size))
+                   : e;
 }
 
-static Error remove_path(Volume *v, const char *path)
+/* Nobody can get this error any more. */
+static void close_resource(Resource *r)
 {
-    Error e = begin((Slot *)v);
+    Open *o = (Open *)r;
+    const char *name = o->slot->name;
+    Error e = close_open(o);
 
-    return e == OK ? end_change((Slot *)v, volume_remove(below(v), path)) : e;
+    if (e != OK && e != ERROR_GONE)
+        log_error("fs", "%s: a file couldn't be saved when it was closed: %s", name, error_text(e));
 }
 
-static Error rename_path(Volume *v, const char *from, const char *to)
-{
-    Error e = begin((Slot *)v);
+/* ---- Folders ---- */
 
-    return e == OK ? end_change((Slot *)v, volume_rename(below(v), from, to)) : e;
+static Details details_of(const FileInfo *info)
+{
+    static const ResourceType types[] = { [FILE_ORDINARY] = RESOURCE_FILE,
+                                          [FILE_FOLDER] = RESOURCE_FOLDER,
+                                          [FILE_LINK] = RESOURCE_LINK };
+
+    return (Details){ .type = types[info->type], .size = info->size, .changed = info->changed,
+                      .executable = info->executable, .read_only = info->read_only };
 }
 
-static Error get_info(Volume *v, VolumeInfo *info)
+/* Takes over what is below, or closes it if there is no memory. */
+static Error make_open(Slot *s, const Open *what, Open **made)
 {
-    Slot *s = (Slot *)v;
+    Open *o = mem_alloc(sizeof *o);
+
+    if (!o) {
+        if (what->file)
+            file_close(what->file);
+        if (what->held)
+            files_release(what->held);
+        if (what->list)
+            folder_close(what->list);
+        return ERROR_NO_MEMORY;
+    }
+    *o = *what;
+    o->slot = s;
+    add_open(s, o);
+    *made = o;
+    return OK;
+}
+
+static Error open_list(Open *folder, Open **list)
+{
+    Open what = { 0 };
+    Error e = begin_folder(folder);
+
+    if (e != OK)
+        return e;
+    e = tree_open_folder(below(folder), files_held_path(folder->held), &what.list);
+    if (e == OK)
+        e = make_open(folder->slot, &what, list);
+    return end_change(folder->slot, e); /* it saves the files that are there */
+}
+
+/* The lock is free between two names, so that whoever gets them may use the card. */
+static Error list_all(Open *folder, Names *names)
+{
+    char *name = mem_alloc(NAME_SIZE);
+    FileInfo info;
+    Open *list;
+    Error e = name ? open_list(folder, &list) : ERROR_NO_MEMORY;
+
+    if (e != OK) {
+        mem_free(name);
+        return e == ERROR_FILE_NOT_FOUND ? OK : e; /* it was removed, so there is nothing in it */
+    }
+    do {
+        e = begin_open(list);
+        if (e == OK)
+            e = end(list->slot, folder_next(list->list, name, &info));
+        if (e != OK || !name[0])
+            break;
+        Details details = details_of(&info);
+        e = names_add(names, name, &details);
+    } while (e == OK);
+    close_open(list);
+    mem_free(name);
+    return e;
+}
+
+/* The one with the name of this key. target: TARGET_SIZE bytes, empty if it isn't a link. */
+static Error look(Open *folder, const char *key, const char **field, Details *details, char *target)
+{
+    char *name = mem_alloc(NAME_SIZE);
+    FileInfo info;
+
+    if (!name)
+        return ERROR_NO_MEMORY;
+    target[0] = '\0';
+    Error e = folder_split(key, name, field);
+    if (e == OK)
+        e = begin_folder(folder);
+    if (e == OK) {
+        char *path = files_path_inside(folder->held, name);
+
+        e = path ? tree_file_info(below(folder), path, &info) : ERROR_NO_MEMORY;
+        if (e == OK && info.type == FILE_LINK)
+            e = tree_read_link(below(folder), path, target, TARGET_SIZE);
+        mem_free(path);
+        e = end(folder->slot, e);
+    }
+    if (e == OK)
+        *details = details_of(&info);
+    mem_free(name);
+    return e == ERROR_FILE_NOT_FOUND ? ERROR_NOT_FOUND : e;
+}
+
+static Error list_folder(Resource *r, const char *inside, Names *names)
+{
+    const char *field;
+    Details details;
+
+    if (!*inside)
+        return list_all((Open *)r, names);
+    char *target = mem_alloc(TARGET_SIZE);
+    Error e = target ? look((Open *)r, inside, &field, &details, target) : ERROR_NO_MEMORY;
+    mem_free(target);
+    if (e != OK)
+        return e;
+    return *field ? ERROR_NOT_FOUND : folder_list_fields(&details, names);
+}
+
+static Error get_in_folder(Resource *r, const char *key, DbValue *value)
+{
+    char *target = mem_alloc(TARGET_SIZE);
+    const char *field;
+    Details details;
+    Error e = target ? look((Open *)r, key, &field, &details, target) : ERROR_NO_MEMORY;
+
+    if (e == OK)
+        e = folder_get(&details, *target ? target : NULL, field, value);
+    mem_free(target);
+    return e;
+}
+
+/* ---- Changing a folder. With the card's lock held ---- */
+
+/* As it would be done now. path: of the name. to: of a move. */
+static Error check_change(FileTree *files, const FolderChange *c, const char *path, const char *to)
+{
+    const char *new_name = c->action == FOLDER_MOVE ? c->new_name : c->name;
+    char last = new_name[strlen(new_name) - 1];
+    FileInfo info;
+
+    if ((c->action == FOLDER_CREATE || c->action == FOLDER_MOVE) && (last == '.' || last == ' '))
+        return ERROR_FILE_BAD_NAME; /* below it is only not found */
+    if (c->action == FOLDER_REMOVE)
+        return files_check_remove(files, path);
+    if (c->action == FOLDER_MOVE)
+        return files_check_rename(files, path, to, c->replace);
+
+    Error e = tree_file_info(files, path, &info);
+    if (c->action == FOLDER_CREATE) {
+        if (e != ERROR_FILE_NOT_FOUND)
+            return e == OK ? ERROR_FILE_EXISTS : e;
+        return c->type == RESOURCE_FOLDER && c->set_executable ? ERROR_NOT_SUPPORTED : OK;
+    }
+    return e == OK && info.type == FILE_FOLDER && c->set_executable ? ERROR_NOT_SUPPORTED : e;
+}
+
+static Error make_change(FileTree *files, const FolderChange *c, const char *path, const char *to)
+{
+    FileChanges values = { .set_changed = c->set_date, .changed = c->date,
+                           .set_executable = c->set_executable, .executable = c->executable,
+                           .set_read_only = c->set_read_only, .read_only = c->read_only };
+    Error e = OK;
+
+    if (c->action == FOLDER_REMOVE)
+        return tree_remove(files, path);
+    if (c->action == FOLDER_MOVE) {
+        e = files_check_rename(files, path, to, c->replace);
+        return e == OK ? tree_rename(files, path, to) : e;
+    }
+    if (c->action == FOLDER_CREATE)
+        e = c->type == RESOURCE_FOLDER ? tree_create_folder(files, path)
+                                       : tree_create_link(files, path, c->target);
+    if (e == OK && (c->set_date || c->set_executable || c->set_read_only))
+        e = tree_change(files, path, &values);
+    return e;
+}
+
+/* check: nothing is changed; a name that an earlier change of the list is about isn't looked at. */
+static Error one_change(Open *folder, const FolderChange *c, bool check, const DbChange *first,
+                        const DbChange *now)
+{
+    bool moves = c->action == FOLDER_MOVE;
+
+    if (check && (folder_changes_name(first, now, c->name) ||
+                  (moves && folder_changes_name(first, now, c->new_name))))
+        return OK;
+    if (moves && !files_held_path(((Open *)c->to)->held))
+        return ERROR_FILE_NOT_FOUND;
+    char *path = files_path_inside(folder->held, c->name);
+    char *to = moves ? files_path_inside(((Open *)c->to)->held, c->new_name) : NULL;
+    Error e = !path || (moves && !to) ? ERROR_NO_MEMORY
+              : check                 ? check_change(below(folder), c, path, to)
+                                      : make_change(below(folder), c, path, to);
+    mem_free(to);
+    mem_free(path);
+    return e;
+}
+
+static Error update_folder(Resource *r, const DbChange *changes)
+{
+    FolderChange *c = mem_alloc(sizeof *c);
+    Open *folder = (Open *)r;
+    Error e = c ? begin_folder(folder) : ERROR_NO_MEMORY;
+
+    if (e != OK) {
+        mem_free(c);
+        return e;
+    }
+    if (folder->slot->mounting->read_only)
+        e = ERROR_FILE_READ_ONLY;
+    for (int making = 0; making < 2 && e == OK; making++) {
+        const DbChange *next = changes, *now;
+
+        do {
+            now = next;
+            e = folder_next_change(&next, c);
+            if (e == OK && c->action != FOLDER_END)
+                e = one_change(folder, c, !making, changes, now);
+        } while (e == OK && c->action != FOLDER_END);
+    }
+    mem_free(c);
+    return end_change(folder->slot, e);
+}
+
+/* ---- Opening ---- */
+
+static const Resource file_resource = {
+    .type = RESOURCE_FILE, .read_at = read_file, .write_at = write_file, .size = size_of_file,
+    .resize = resize_file, .flush = flush_file, .close = close_resource,
+};
+static const Resource folder_resource = {
+    .type = RESOURCE_FOLDER, .list = list_folder, .get = get_in_folder, .update = update_folder,
+    .close = close_resource,
+};
+static const Resource link_resource = {
+    .type = RESOURCE_LINK, .target = read_target, .close = close_resource,
+};
+
+/* The resource of this file, folder or link, if it is open already. */
+static Open *find_open(Slot *s, const FileInfo *info)
+{
+    ResourceType type = details_of(info).type;
+    FileInfo other;
+
+    for (Open *o = s->open; o; o = o->next) {
+        if (o->list || o->resource.type != type)
+            continue;
+        if (o->held ? files_held_id(o->held) == info->id
+                    : file_info(o->file, &other) == OK && other.id == info->id)
+            return o;
+    }
+    return NULL;
+}
+
+static Error open_file(Slot *s, const char *path, unsigned how, Open **o)
+{
+    Open what = { .resource = file_resource, .may_write = how & OPEN_WRITE };
+    Error e = tree_open(s->mounting->files, path, how, &what.file);
+
+    return e == OK ? make_open(s, &what, o) : e;
+}
+
+/* One who has the file only to read may share it with who writes. */
+static Error open_to_write(Open *o, const char *path, unsigned how, bool read_only)
+{
+    File *file;
+
+    if (read_only)
+        return ERROR_FILE_READ_ONLY;
+    if (o->may_write)
+        return how & OPEN_EMPTY ? file_set_size(o->file, 0) : OK;
+    Error e = tree_open(below(o), path, how, &file);
+    if (e != OK)
+        return e;
+    file_close(o->file);
+    o->file = file;
+    o->may_write = true;
+    return OK;
+}
+
+static Error open_there(Slot *s, const char *path, unsigned how, const FileInfo *info, Open **o)
+{
+    *o = find_open(s, info);
+    if (info->type == FILE_ORDINARY) {
+        if (!*o)
+            return open_file(s, path, how, o);
+        return how & OPEN_WRITE ? open_to_write(*o, path, how, info->read_only) : OK;
+    }
+    if (*o)
+        return OK;
+    Open what = { .resource = info->type == FILE_FOLDER ? folder_resource : link_resource };
+    Error e = files_hold(s->mounting->files, path, &what.held);
+    return e == OK ? make_open(s, &what, o) : e;
+}
+
+/* What is in /sd. */
+static Error open_inside(void *instance, const char *inside, unsigned how, Resource **resource)
+{
+    Slot *s = instance;
+    FileInfo info;
+    Open *o = NULL;
     Error e = begin(s);
 
     if (e != OK)
         return e;
-    e = measure(s, info);
+    how &= ~(unsigned)OPEN_END; /* the resolver's */
+    e = tree_file_info(s->mounting->files, inside, &info);
+    if (e == ERROR_FILE_NOT_FOUND && (how & (OPEN_CREATE | OPEN_NEW)))
+        e = open_file(s, inside, how, &o);
+    else if (e == OK)
+        e = how & OPEN_NEW ? ERROR_FILE_EXISTS : open_there(s, inside, how, &info, &o);
     if (e == OK)
-        memcpy(info->name, s->name, sizeof info->name);
-    return end(s, e);
+        *resource = &o->resource;
+    return how & OPEN_WRITE ? end_change(s, e) : end(s, e);
 }
-
-static const VolumeFunctions functions = {
-    .open = open_file,
-    .file_read = read_file,
-    .file_write = write_file,
-    .file_append = append_to_file,
-    .file_set_size = set_file_size,
-    .file_flush = flush_file,
-    .file_info = info_of_file,
-    .file_close = close_file,
-    .info_by_path = info_by_path,
-    .change = change,
-    .create_folder = create_folder,
-    .create_link = create_link,
-    .read_link = read_link,
-    .remove = remove_path,
-    .rename = rename_path,
-    .open_folder = open_folder,
-    .folder_next = next_in_folder,
-    .folder_close = close_folder,
-    .info = get_info,
-};
 
 /* ---- fs.h ---- */
 
@@ -1166,11 +1369,11 @@ void fs_init(void)
 {
     lock_init(&fs_lock);
     lock_init(&fat_lock);
+    lock_init(&registering);
     dates_init();
     for (int i = 0; i < SLOTS; i++) {
         Slot *s = &slots[i];
 
-        s->volume.functions = &functions;
         lock_init(&s->lock);
         if (i == 0)
             strcpy(s->name, "sd");
@@ -1184,12 +1387,12 @@ void fs_init(void)
 MODULE(fs_init);
 
 /* May run before fs_init, which must leave this as it is. */
-void fs_add_volume(Volume *below)
+void fs_add_tree(FileTree *below)
 {
     if (atomic_load(&started) || slots[0].place.device)
-        kernel_crash("fs_add_volume called too late");
+        kernel_crash("fs_add_tree called too late");
     if (slots[0].added)
-        kernel_crash("fs_add_volume called twice");
+        kernel_crash("fs_add_tree called twice");
     slots[0].added = below;
     slots[0].untried = true;
     places_changed = true;
@@ -1224,27 +1427,31 @@ void fs_stop(void)
     }
 }
 
-Volume *fs_next(Volume *previous)
+/* NULL: no card can have this name. No lock: a name never changes after fs_init. */
+static Slot *slot_of(const char *name)
 {
-    Slot *s = previous ? (Slot *)previous + 1 : slots;
+    for (Slot *s = slots; s < slots + SLOTS; s++)
+        if (strcmp(s->name, name) == 0)
+            return s;
+    return NULL;
+}
 
+const char *fs_next(const char *previous)
+{
+    Slot *s = previous ? slot_of(previous) : NULL;
+
+    s = s ? s + 1 : slots;
     lock(&fs_lock);
     while (s < slots + SLOTS && !s->mounted)
         s++;
     unlock(&fs_lock);
-    return s < slots + SLOTS ? &s->volume : NULL;
+    return s < slots + SLOTS ? s->name : NULL;
 }
 
-/* No lock: a name never changes after fs_init. */
-const char *fs_name(const Volume *volume)
+Error fs_unmount(const char *name)
 {
-    return ((const Slot *)volume)->name;
-}
-
-Error fs_unmount(Volume *volume)
-{
-    Slot *s = (Slot *)volume;
-    Error e = begin(s);
+    Slot *s = slot_of(name);
+    Error e = s ? begin(s) : ERROR_BAD_REQUEST;
 
     if (e != OK)
         return e;
@@ -1259,11 +1466,13 @@ Error fs_unmount(Volume *volume)
     return e;
 }
 
-Error fs_mount(Volume *volume)
+Error fs_mount(const char *name)
 {
-    Slot *s = (Slot *)volume;
+    Slot *s = slot_of(name);
     Error e = OK;
 
+    if (!s)
+        return ERROR_BAD_REQUEST;
     lock(&s->lock);
     unmount_gone(s);
     if (!s->mounting)
@@ -1279,16 +1488,15 @@ Error fs_mount(Volume *volume)
 /* NULL, with the answer, if no card has this name now. */
 static Slot *slot_by_name(const char *name, char *answer, size_t size)
 {
-    Slot *found = NULL;
+    Slot *s = slot_of(name);
 
     lock(&fs_lock);
-    for (Slot *s = slots; s < slots + SLOTS; s++)
-        if ((s->added || s->place.device) && strcmp(s->name, name) == 0)
-            found = s;
+    if (s && !s->added && !s->place.device)
+        s = NULL;
     unlock(&fs_lock);
-    if (!found)
+    if (!s)
         snprintf(answer, size, "there is no card %s", name);
-    return found;
+    return s;
 }
 
 static Error run_mount(Part *p, const ValueData *arguments, char *answer, size_t size)
@@ -1298,7 +1506,7 @@ static Error run_mount(Part *p, const ValueData *arguments, char *answer, size_t
     (void)p;
     if (!s)
         return ERROR_BAD_REQUEST;
-    Error e = fs_mount(&s->volume);
+    Error e = fs_mount(s->name);
     lock(&fs_lock);
     if (e != OK && s->problem != OK)
         snprintf(answer, size, "%s", s->reason);
@@ -1313,7 +1521,7 @@ static Error run_unmount(Part *p, const ValueData *arguments, char *answer, size
     (void)p;
     if (!s)
         return ERROR_BAD_REQUEST;
-    Error e = fs_unmount(&s->volume);
+    Error e = fs_unmount(s->name);
     if (e == ERROR_GONE)
         snprintf(answer, size, "%s isn't mounted", s->name);
     return e;

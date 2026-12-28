@@ -1,10 +1,10 @@
 /* The paths of the cards, which fs registers as they come and go, and of /tmp and /rom. */
 #include "resolver.h"
+#include "card-files.h"
 
 #include "fs.h"
 #include "memory-cards.h"
 #include "ramdisk.h"
-#include "resource-files.h"
 #include "rom.h"
 
 /* OK, or the error of opening it. */
@@ -63,13 +63,13 @@ static void test_card(void)
     CHECK(look("/dev/sd", &type) == ERROR_FILE_NOT_FOUND);
     put_in(&cards[0]);
     CHECK(becomes("/sd", OK) && is("/sd", RESOURCE_FOLDER) && is("/dev/sd", RESOURCE_FOLDER));
-    Volume *sd = fs_next(NULL);
+    FileTree *sd = card_next(NULL);
 
-    CHECK(volume_create_folder(sd, "music") == OK);
-    CHECK(volume_open(sd, "music/a.mp3", OPEN_WRITE | OPEN_NEW, &file) == OK);
+    CHECK(tree_create_folder(sd, "music") == OK);
+    CHECK(tree_open(sd, "music/a.mp3", OPEN_WRITE | OPEN_NEW, &file) == OK);
     CHECK(file_close(file) == OK);
-    CHECK(volume_create_link(sd, "songs", "music") == OK);
-    CHECK(volume_create_link(resource_files(&files, "/tmp", ramdisk_free), "card", "/sd/songs") == OK);
+    CHECK(tree_create_link(sd, "songs", "music") == OK);
+    CHECK(tree_create_link(resource_files(&files, "/tmp", ramdisk_free), "card", "/sd/songs") == OK);
     CHECK(is("/sd/music/a.mp3", RESOURCE_FILE) && is("/sd/songs/a.mp3", RESOURCE_FILE));
     CHECK(is("/tmp/card/a.mp3", RESOURCE_FILE));
     CHECK(look("/sd/none", &type) == ERROR_FILE_NOT_FOUND);
@@ -101,10 +101,10 @@ static void test_more_cards(void)
     CHECK(becomes("/sd3", OK));
 
     /* Unmounted, it is still in. */
-    Volume *second = fs_next(fs_next(NULL));
-    CHECK(fs_unmount(second) == OK && becomes("/sd2", ERROR_FILE_NOT_FOUND));
+    FileTree *second = card_next(card_next(NULL));
+    CHECK(card_unmount(second) == OK && becomes("/sd2", ERROR_FILE_NOT_FOUND));
     CHECK(look("/dev/sd2", &type) == OK);
-    CHECK(fs_mount(second) == OK && becomes("/sd2", OK));
+    CHECK(card_mount(second) == OK && becomes("/sd2", OK));
 }
 
 void kernel_main(void)

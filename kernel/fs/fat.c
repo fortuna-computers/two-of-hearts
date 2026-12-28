@@ -1,9 +1,10 @@
-/* volume.h on FatFs. What FatFs lacks is around each call: real errors, links, ids. */
+/* tree.h on FatFs. What FatFs lacks is around each call: real errors, links, ids. */
 #include "fs/fat.h"
 
 #include <stdio.h>
 #include <string.h>
 
+#include "clock.h"
 #include "ff.h"
 #include "diskio.h" /* needs the types of ff.h */
 #include "fs/fat-date.h"
@@ -20,7 +21,7 @@
 #define FIL_UNWRITTEN 0x80 /* FA_DIRTY: its buffer has what isn't on the card yet */
 
 typedef struct {
-    Volume volume;
+    FileTree tree;
     Sectors *sectors;
     uint64_t first, count; /* the partition */
     Error disk_error;      /* the last one of this call: FatFs only learns that there was one */
@@ -531,11 +532,11 @@ static Error find_free(FatVolume *v, const char *path, char **fat_path)
     return e == OK ? ERROR_FILE_EXISTS : e;
 }
 
-/* ---- volume.h: by path ---- */
+/* ---- tree.h: by path ---- */
 
-static Error info_by_path(Volume *volume, const char *path, FileInfo *info)
+static Error info_by_path(FileTree *tree, const char *path, FileInfo *info)
 {
-    FatVolume *v = (FatVolume *)volume;
+    FatVolume *v = (FatVolume *)tree;
     char *fat_path;
     Error e = make_fat_path(v, path, &fat_path);
 
@@ -546,9 +547,9 @@ static Error info_by_path(Volume *volume, const char *path, FileInfo *info)
     return e;
 }
 
-static Error read_link(Volume *volume, const char *path, char *target, size_t size)
+static Error read_link(FileTree *tree, const char *path, char *target, size_t size)
 {
-    FatVolume *v = (FatVolume *)volume;
+    FatVolume *v = (FatVolume *)tree;
     FileInfo info;
     char *fat_path;
     Error e = make_fat_path(v, path, &fat_path);
@@ -565,9 +566,9 @@ static Error read_link(Volume *volume, const char *path, char *target, size_t si
     return OK;
 }
 
-static Error change(Volume *volume, const char *path, const FileChanges *changes)
+static Error change(FileTree *tree, const char *path, const FileChanges *changes)
 {
-    FatVolume *v = (FatVolume *)volume;
+    FatVolume *v = (FatVolume *)tree;
     BYTE marks = (changes->executable ? AM_SYS : 0) | (changes->read_only ? AM_RDO : 0);
     BYTE which = (changes->set_executable ? AM_SYS : 0) | (changes->set_read_only ? AM_RDO : 0);
     FileInfo info;
@@ -595,9 +596,9 @@ static Error change(Volume *volume, const char *path, const FileChanges *changes
     return e;
 }
 
-static Error create_folder(Volume *volume, const char *path)
+static Error create_folder(FileTree *tree, const char *path)
 {
-    FatVolume *v = (FatVolume *)volume;
+    FatVolume *v = (FatVolume *)tree;
     char *fat_path;
     DWORD free = UINT32_MAX;
     FATFS *fatfs;
@@ -618,9 +619,9 @@ static Error create_folder(Volume *volume, const char *path)
     return e;
 }
 
-static Error create_link(Volume *volume, const char *path, const char *target)
+static Error create_link(FileTree *tree, const char *path, const char *target)
 {
-    FatVolume *v = (FatVolume *)volume;
+    FatVolume *v = (FatVolume *)tree;
     size_t size = strlen(target);
     UINT written = 0;
     char *fat_path;
@@ -661,9 +662,9 @@ static Error remove_found(FatVolume *v, const char *fat_path, const FileInfo *in
     return result == FR_DENIED ? ERROR_FILE_NOT_EMPTY : e;
 }
 
-static Error remove_path(Volume *volume, const char *path)
+static Error remove_path(FileTree *tree, const char *path)
 {
-    FatVolume *v = (FatVolume *)volume;
+    FatVolume *v = (FatVolume *)tree;
     FileInfo info;
     char *fat_path;
     Error e;
@@ -727,9 +728,9 @@ static Error remove_second_name(FatVolume *v, const char *fat_path)
     return to_error(v, result);
 }
 
-Error fat_remove_left(Volume *volume, const char *path)
+Error fat_remove_left(FileTree *tree, const char *path)
 {
-    FatVolume *v = (FatVolume *)volume;
+    FatVolume *v = (FatVolume *)tree;
     FileInfo info;
     char *fat_path;
     Error e = make_fat_path(v, path, &fat_path);
@@ -789,9 +790,9 @@ static Error rename_found(FatVolume *v, char *from_path, char *to_path)
     return result == FR_DISK_ERR && !is_same ? settle_rename(v, from_path, to_path, e) : e;
 }
 
-static Error rename_path(Volume *volume, const char *from, const char *to)
+static Error rename_path(FileTree *tree, const char *from, const char *to)
 {
-    FatVolume *v = (FatVolume *)volume;
+    FatVolume *v = (FatVolume *)tree;
     char *from_path, *to_path;
     Error e;
 
@@ -811,12 +812,12 @@ static Error rename_path(Volume *volume, const char *from, const char *to)
     return e;
 }
 
-static Error get_info(Volume *volume, VolumeInfo *info)
+static Error get_info(FileTree *tree, TreeInfo *info)
 {
     static const char *const formats[] = {
         [FS_FAT12] = "FAT12", [FS_FAT16] = "FAT16", [FS_FAT32] = "FAT32", [FS_EXFAT] = "exFAT"
     };
-    FatVolume *v = (FatVolume *)volume;
+    FatVolume *v = (FatVolume *)tree;
     char path[3];
     DWORD free;
     FATFS *fatfs;
@@ -827,7 +828,7 @@ static Error get_info(Volume *volume, VolumeInfo *info)
     e = to_error(v, f_getfree(path, &free, &fatfs));
     if (e != OK)
         return e;
-    *info = (VolumeInfo){
+    *info = (TreeInfo){
         .size = (v->fatfs.n_fatent - 2) * cluster,
         .free = free * cluster,
         .read_only = v->sectors->read_only,
@@ -836,7 +837,7 @@ static Error get_info(Volume *volume, VolumeInfo *info)
     return OK;
 }
 
-/* ---- volume.h: files ---- */
+/* ---- tree.h: files ---- */
 
 /* FatFs refuses a file after any error, but the next call may work. */
 static void forget_error(FIL *fil)
@@ -967,9 +968,9 @@ static Error open_found(FatVolume *v, FatFile *f, const char *fat_path, unsigned
     return e;
 }
 
-static Error open_file(Volume *volume, const char *path, unsigned how, File **file)
+static Error open_file(FileTree *tree, const char *path, unsigned how, File **file)
 {
-    FatVolume *v = (FatVolume *)volume;
+    FatVolume *v = (FatVolume *)tree;
     bool is_new = false;
     FatFile *f;
     char *fat_path;
@@ -1000,7 +1001,7 @@ static Error open_file(Volume *volume, const char *path, unsigned how, File **fi
         mem_free(f);
         return e;
     }
-    f->file.volume = volume;
+    f->file.tree = tree;
     v->open++;
     *file = &f->file;
     return OK;
@@ -1008,7 +1009,7 @@ static Error open_file(Volume *volume, const char *path, unsigned how, File **fi
 
 static Error read_file(File *file, uint64_t position, void *to, size_t size, size_t *got)
 {
-    FatVolume *v = (FatVolume *)file->volume;
+    FatVolume *v = (FatVolume *)file->tree;
     FatFile *f = (FatFile *)file;
     FIL *fil = &f->fil;
     uint64_t file_size = f_size(fil);
@@ -1040,7 +1041,7 @@ static Error read_file(File *file, uint64_t position, void *to, size_t size, siz
 static Error write_file(File *file, uint64_t position, const void *from, size_t size,
                         size_t *written)
 {
-    FatVolume *v = (FatVolume *)file->volume;
+    FatVolume *v = (FatVolume *)file->tree;
     FatFile *f = (FatFile *)file;
     Error e = check_write(v, f, position > UINT64_MAX - size ? UINT64_MAX : position + size);
 
@@ -1051,14 +1052,9 @@ static Error write_file(File *file, uint64_t position, const void *from, size_t 
     return e == OK ? write_bytes(v, f, position, from, size, written) : e;
 }
 
-static Error append_to_file(File *file, const void *from, size_t size, size_t *written)
-{
-    return write_file(file, f_size(&((FatFile *)file)->fil), from, size, written);
-}
-
 static Error set_file_size(File *file, uint64_t size)
 {
-    FatVolume *v = (FatVolume *)file->volume;
+    FatVolume *v = (FatVolume *)file->tree;
     FatFile *f = (FatFile *)file;
     uint64_t old = f_size(&f->fil);
     Error e = check_write(v, f, size);
@@ -1080,7 +1076,7 @@ static Error save(FatVolume *v, FatFile *f)
 
 static Error flush_file(File *file)
 {
-    FatVolume *v = (FatVolume *)file->volume;
+    FatVolume *v = (FatVolume *)file->tree;
     Error e = save(v, (FatFile *)file);
 
     if (e == OK)
@@ -1097,7 +1093,7 @@ static Error info_of_file(File *file, FileInfo *info)
 
 static Error close_file(File *file)
 {
-    FatVolume *v = (FatVolume *)file->volume;
+    FatVolume *v = (FatVolume *)file->tree;
     Error e = to_error(v, f_close(&((FatFile *)file)->fil));
 
     v->open--;
@@ -1105,11 +1101,11 @@ static Error close_file(File *file)
     return e;
 }
 
-/* ---- volume.h: folders ---- */
+/* ---- tree.h: folders ---- */
 
-static Error open_folder(Volume *volume, const char *path, Folder **folder)
+static Error open_folder(FileTree *tree, const char *path, Folder **folder)
 {
-    FatVolume *v = (FatVolume *)volume;
+    FatVolume *v = (FatVolume *)tree;
     FatFolder *f;
     FileInfo info;
     Error e = check_path(path);
@@ -1129,16 +1125,16 @@ static Error open_folder(Volume *volume, const char *path, Folder **folder)
         mem_free(f);
         return e;
     }
-    f->folder.volume = volume;
+    f->folder.tree = tree;
     f->failed = OK;
     v->open++;
     *folder = &f->folder;
     return OK;
 }
 
-static Error next_in_folder(Folder *folder, char name[FILE_NAME_SIZE], FileInfo *info)
+static Error next_in_folder(Folder *folder, char name[NAME_SIZE], FileInfo *info)
 {
-    FatVolume *v = (FatVolume *)folder->volume;
+    FatVolume *v = (FatVolume *)folder->tree;
     FatFolder *f = (FatFolder *)folder;
     size_t folder_size, name_size;
     char *fat_path;
@@ -1169,7 +1165,7 @@ static Error next_in_folder(Folder *folder, char name[FILE_NAME_SIZE], FileInfo 
 
 static void close_folder(Folder *folder)
 {
-    FatVolume *v = (FatVolume *)folder->volume;
+    FatVolume *v = (FatVolume *)folder->tree;
 
     f_closedir(&((FatFolder *)folder)->dir);
     v->open--;
@@ -1178,11 +1174,10 @@ static void close_folder(Folder *folder)
 
 /* ---- Mounting ---- */
 
-static const VolumeFunctions functions = {
+static const TreeFunctions functions = {
     .open = open_file,
     .file_read = read_file,
     .file_write = write_file,
-    .file_append = append_to_file,
     .file_set_size = set_file_size,
     .file_flush = flush_file,
     .file_info = info_of_file,
@@ -1200,7 +1195,7 @@ static const VolumeFunctions functions = {
     .info = get_info,
 };
 
-Error fat_mount(Sectors *sectors, Volume **volume)
+Error fat_mount(Sectors *sectors, FileTree **tree)
 {
     Partition partition;
     FatVolume *v;
@@ -1208,7 +1203,7 @@ Error fat_mount(Sectors *sectors, Volume **volume)
     char path[3];
     Error e;
 
-    *volume = NULL;
+    *tree = NULL;
     while (drive < FF_VOLUMES && mounted[drive])
         drive++;
     if (drive == FF_VOLUMES)
@@ -1220,7 +1215,7 @@ Error fat_mount(Sectors *sectors, Volume **volume)
     if (!v)
         return ERROR_NO_MEMORY;
     memset(v, 0, sizeof *v);
-    v->volume.functions = &functions;
+    v->tree.functions = &functions;
     v->sectors = sectors;
     v->first = partition.first;
     v->count = partition.count;
@@ -1231,16 +1226,16 @@ Error fat_mount(Sectors *sectors, Volume **volume)
     if (e == OK)
         e = find_mark(v);
     if (e != OK) {
-        fat_unmount(&v->volume);
+        fat_unmount(&v->tree);
         return e;
     }
-    *volume = &v->volume;
+    *tree = &v->tree;
     return OK;
 }
 
-Error fat_unmount(Volume *volume)
+Error fat_unmount(FileTree *tree)
 {
-    FatVolume *v = (FatVolume *)volume;
+    FatVolume *v = (FatVolume *)tree;
     char path[3];
 
     if (v->open)
@@ -1252,24 +1247,24 @@ Error fat_unmount(Volume *volume)
     return OK;
 }
 
-bool fat_is_unsaved(const Volume *volume)
+bool fat_is_unsaved(const FileTree *tree)
 {
-    const FatVolume *v = (const FatVolume *)volume;
+    const FatVolume *v = (const FatVolume *)tree;
 
     return v->unsaved || v->fatfs.wflag;
 }
 
-bool fat_needs_repair(const Volume *volume)
+bool fat_needs_repair(const FileTree *tree)
 {
-    return ((const FatVolume *)volume)->needs_repair;
+    return ((const FatVolume *)tree)->needs_repair;
 }
 
-Error fat_finish(Volume *volume)
+Error fat_finish(FileTree *tree)
 {
-    FatVolume *v = (FatVolume *)volume;
+    FatVolume *v = (FatVolume *)tree;
     Error e = OK;
 
-    if (!fat_is_unsaved(volume))
+    if (!fat_is_unsaved(tree))
         return OK;
     if (v->fatfs.wflag) { /* left by a call that failed */
         e = write_ordered(v, v->fatfs.winsect, v->fatfs.win);

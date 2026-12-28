@@ -15,9 +15,8 @@ The choices without a reference are in Decisions, "The small choices".
 | `kernel/clock.h`, `clock.c` | The date and time, and the time zone |
 | `kernel/module.h`, `module.c`, `platform/nano/linker.lf`, `scripts/check-modules.sh` | `MODULE`: the list, how the Nano's linker keeps it, and the check that it is whole |
 | `kernel/utilities/queue.h`, `queue.c` | `Queue` |
-| `kernel/volume-open.c`, `volume-open.h` | Until fs is changed (7.24): the files of a `Volume` as resources |
 | `test/kernel/resolver.c` | A module of the test's own and links in `ramdisk`; several threads |
-| `test/kernel/resource-files.h` | The files of a module, through its resources, for the shared tests of `test/kernel/volume.h` |
+| `test/kernel/resource-files.h` | The files of a module, through its resources, for the shared tests of `test/kernel/file-tests.h` |
 | `test/kernel/resolver-cards.c`, `queue.c` | The paths of the cards; `Queue` |
 | `test/pc/misuse.c`, `crashes.sh` | Each mistake that is a kernel crash |
 
@@ -118,7 +117,7 @@ typedef struct {
 
   A module gets a `DB_MOVE` only when both folders are its own and of the same instance, such as one card. Any other move is a copy and a removal ("The calls of programs", `db_move`).
 
-For the plan: the file that a save of a database writes takes the marks (executable, read-only) of the old one; what fs uses inside, between its common code and the FAT code or the emulator's PC folder, now that there is no `Volume`; the clock and time zone, now in `volume.h`; the code that fs and `ramdisk` would both write, such as reading the changes of `update` (kernel utilities); how fs gets the `Place` of the card, which `storage` registered.
+For the plan: the file that a save of a database writes takes the marks (executable, read-only) of the old one.
 
 ## Databases
 

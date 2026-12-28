@@ -3,16 +3,16 @@
 #include "resolver.h"
 
 #include "resource-files.h"
-#include "volume.h" /* the tests' own, beside this file */
+#include "file-tests.h"
 
-static void put_many(Volume *v)
+static void put_many(FileTree *v)
 {
     char path[40], text[8];
 
     for (int n = 0; n < MANY; n++) {
         snprintf(path, sizeof path, "many/file%d.txt", n);
         snprintf(text, sizeof text, "%d", n);
-        volume_put(v, path, text);
+        tree_put(v, path, text);
     }
 }
 
@@ -23,16 +23,16 @@ void kernel_main(void)
     resolver_init();
     ramdisk_init();
 
-    Volume *v = resource_files(&files, "/tmp", ramdisk_free);
-    volume_put_content(v);
+    FileTree *v = resource_files(&files, "/tmp", ramdisk_free);
+    tree_put_content(v);
     put_many(v);
-    volume_test_reading(v, 0);
-    volume_test_opening(v);
-    volume_test_writing(v);
-    volume_test_names(v);
-    volume_test_changes(v);
-    volume_test_open_files(v);
-    volume_test_appends(v);
-    volume_test_full(v);
+    tree_test_reading(v, 0);
+    tree_test_opening(v);
+    tree_test_writing(v);
+    tree_test_names(v);
+    tree_test_changes(v);
+    tree_test_open_files(v);
+    tree_test_appends(v);
+    tree_test_full(v);
     test_end();
 }

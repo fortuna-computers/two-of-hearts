@@ -13,7 +13,7 @@ The read-only files of `/rom`. It gives the resolver's callbacks (`resolver.md`)
 | `platform/nano/kernel.cmake` | `nano_add_rom`: makes the image in the Nano's builds, and flashes it |
 | `rom/` | The files of `/rom` |
 | `test/make-rom.sh` | Makes the files of the tests' image |
-| `test/kernel/rom.c` | The shared reading tests of `volume.h`, names, dates, read-only, threads, `verify` |
+| `test/kernel/rom.c` | The shared reading tests (`test/kernel/file-tests.h`), names, dates, read-only, threads, `verify` |
 | `test/pc/rom.sh` | The script's refusals, and the emulator with bad images |
 
 ## Decisions

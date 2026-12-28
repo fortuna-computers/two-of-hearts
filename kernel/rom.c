@@ -15,7 +15,7 @@
 
 #define FORMAT 1
 #define TABLE_MAX (1024 * 1024) /* bytes of the entries and names, which stay in memory */
-#define NAME_MAX_UNITS 255      /* in UTF-16, as in the other volumes */
+#define NAME_MAX_UNITS 255      /* in UTF-16, as on the cards */
 #define PIECE_SIZE 4096         /* what verify reads at once */
 
 /* These two are in the image as they are here. */

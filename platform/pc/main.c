@@ -130,12 +130,12 @@ static _Noreturn void refuse_card(const char *path, const char *reason)
 static void put_in_folder(const char *path)
 {
     const char *reason;
-    Volume *volume = card_folder_open(path, &reason);
+    FileTree *tree = card_folder_open(path, &reason);
 
-    if (!volume)
+    if (!tree)
         refuse_card(path, reason);
     disk_init(NULL);
-    fs_add_volume(volume);
+    fs_add_tree(tree);
     log_info("sd", "the card is the folder %s", path);
 }
 

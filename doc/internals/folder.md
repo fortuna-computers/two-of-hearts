@@ -1,8 +1,8 @@
 # resolver/folder.h
 
 Files and folders as [resources](resolver.md#resource), the same for every module that has them:
-[ramdisk](ramdisk.md) for `/tmp` and [rom](rom.md) for `/rom`. The cards don't do this yet: they are still
-[volumes](volume.md). `kernel/resolver/folder.h` has the code that these modules share.
+[fs](fs.md) for the cards, [ramdisk](ramdisk.md) for `/tmp` and [rom](rom.md) for `/rom`.
+`kernel/resolver/folder.h` has the code that they share.
 
 - [Names](#names)
 - [Links](#links)
@@ -47,7 +47,9 @@ the thing:
 
 In a key, a `~` of a name is written `~0`. A missing name or value is `ERROR_NOT_FOUND`.
 
-A date may have no fraction of a second, or a shorter one. It goes from the year 1 to 9999.
+A date may have no fraction of a second, or a shorter one. It goes from the year 1 to 9999. A card keeps
+dates from 1980 to 2107, in steps of 2 seconds: others become the nearest one, and only the
+[last changes](fs.md#exact-dates) are exact.
 
 ## Changing a folder
 
@@ -65,10 +67,11 @@ A date may have no fraction of a second, or a shorter one. It goes from the year
   inside itself.
 
 What has the mark `read_only` can't be opened to write, removed or replaced. It can be moved, and
-the mark can be taken off.
+the mark can be taken off. In the emulator's [PC folder](emulator.md#a-folder), nothing can be created,
+removed or moved in a folder with the mark, and a link can't have marks (`ERROR_NOT_SUPPORTED`).
 
 All changes are checked before the first is made, so a mistake in one of them leaves all as it was. What
-can't be known before, such as a full memory, stops at that change, and the earlier ones stay. A change of
+can't be known before, such as a full memory or a card that fails, stops at that change, and the earlier ones stay. A change of
 a name that an earlier one is about is checked only when its turn comes.
 
 A folder that was removed while it is open has nothing in it, and takes no changes.
@@ -77,12 +80,14 @@ A folder that was removed while it is open has nothing in it, and takes no chang
 
 How it is opened is in [`resolver_open`](resolver.md#resolver_open). In a module:
 
-- Everybody who opens one file has the same resource. All see each change at once; the last write wins.
+- Everybody who opens one file has the same resource, by any of its names. All see each change at once; the last write wins.
 - **Removing** an open file takes away its name, which is free for another. Those who have it open go on
   reading and writing, and its space comes back when the last one closes it. So does a file that is
   replaced.
 - **Moving** it, or a folder above it, changes nothing for who has it open.
-- **A folder that is being listed** can be changed. What was there all the time comes once.
+- **A folder that is being listed** can be changed, moved or removed. What was there all the time comes once;
+  what is created or gets another name meanwhile may come or not.
+- **The mark `read_only`** counts for who opens the file later. Who was writing goes on.
 - A write past the end fills the gap with zeros; if it doesn't fit, nothing changes. If the space ends
   in the middle, what fitted stays, `*written` says how much, and the error is `ERROR_FILE_NO_SPACE`.
 

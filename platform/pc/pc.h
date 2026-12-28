@@ -226,9 +226,9 @@ void start_program_file(const char *path);
  * program with a message if it can't be a card; a missing file is only an empty slot. */
 void disk_init(const char *path);
 
-/* The SD card as a folder: for fs_add_volume. NULL, and the reason, if it can't be used. */
-typedef struct Volume Volume;
-Volume *card_folder_open(const char *path, const char **reason);
+/* The SD card as a folder: for fs_add_tree. NULL, and the reason, if it can't be used. */
+typedef struct FileTree FileTree;
+FileTree *card_folder_open(const char *path, const char **reason);
 
 /* The image of /rom, or NULL for rom.img beside the running program, which may be missing. Before
  * kernel_main. Ends the program with a message if the file that was named can't be opened. */
