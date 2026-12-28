@@ -494,6 +494,16 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - `stream_wait` with count 0 ends with `ERROR_TIME_LIMIT`.
   - `do resolver read` with nothing there answers "nothing now", without an error.
 
+- **2026-12-28, Small choices while building the listings and moves (7.5a4).** (Claude's.)
+  - `db_keys_next` leaves `text` and `text_size` as they were, except when something doesn't fit; the type then says what: `DB_TEXT` the text, `DB_NULL` the name. Why: one `DbValue` serves for a whole loop.
+  - A listing that reached its end stays there, also if the list grows. Why: a loop must end.
+  - In a folder, a new name that exists is an error of the flush, never of `db_move`. Why: on a card `a.txt` and `A.txt` are one file, and only the module knows; changing only the capitals must work.
+  - Between two databases, a position of a list that exists is a key that exists, replaced or refused; a move inside one database inserts. Why: the other database gets a `DB_SET`, which can't insert.
+  - A final `-` becomes a position at the flush. Why: the changes for what is inside the value need a key, and each `-` is another item.
+  - A moved value that replaces another in a second database also removes its comment. Why: the same as inside one database.
+  - Each value for another database is an update of its own, so an earlier one stays if a later one is refused. Why: each move remembers by itself that it was sent.
+  - A flush holds `updating` of all the resources that it touches, from the start to the end. Why: nobody then changes one of them between its two halves.
+
 ## Open design questions
 
 - Links that the kernel registers, such as `/bin`: a known path that isn't a module's. For the POSIX layer.
