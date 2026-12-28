@@ -101,7 +101,8 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.9b `system`: `/dev/clock`, `power`, `random` and `null`; files get real dates. Plan: `.claude/plans/system-devices.md`. | | ✅ | ✅ | M | Opus |
 | 7.9c `system`: reading `/dev/log`. Plan: `.claude/plans/log-device.md`. | 7.5b, 7.9a, 7.9b | ✅ | ✅ | S | Opus |
 | 7.9d `system`: a program uses the five devices, the first to try the way from a program to a device; writing to `/dev/log`, with the program's name, replaces the call `log`. Decisions: `modules/kernel/system.md`. | 7.8, 7.9c | ✅ | | | Opus |
-| 7.10 `settings`: `/settings`, its two layers, and `/settings/mounts`. Gives the time zone to `kernel/clock.h` (`modules/kernel/system.md`). | 7.5 | | | | Opus |
+| 7.10 `settings`: `/settings` and its two layers. Gives the time zone to `kernel/clock.h` (`modules/kernel/system.md`). | 7.5 | | | | Opus |
+| 7.26 `/mounts`: the database of fs with the mounted cards; removing or adding an entry unmounts or mounts (`design.md` "File systems"). First settle what it shows for a PC folder (OPEN_QUESTIONS). | 7.5 | | | | |
 | 7.11 `storage`: `/dev/sd`, the raw card and its details. | 7.8 | ✅ | | | Opus |
 | 7.7 `copy`: copies and moves between places, and their jobs. | 7.8 | ✅ | | | Opus |
 | 7.12 `input`: `/dev/keyboard` and `/dev/mouse`, also written by the PC (3.8), with positions for the mouse. | 7.8 | ✅ | | | Opus |
@@ -130,8 +131,8 @@ One row per module, in the order to design and build them (not the order of the 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
 | 11.1a `format`, the formatting code: writes an empty FAT32 or exFAT on a card's sectors, tested on images. Plan: `.claude/plans/format.md`. | | ✅ | ✅ | S | Opus |
-| 11.1b `format`, the program: opens `/dev/sd/data`, unmounts and mounts the card, talks to the user. | 11.1a, 7.10, 7.11, the C library of our programs | ✅ | | | |
-| 11.2 `repair`: checks a FAT card and frees lost space, through `/dev/sd/data`. exFAT later, with its half-written names (`modules/kernel/fs.md`). | 7.10, 7.11, the C library of our programs | ✅ | | | |
+| 11.1b `format`, the program: opens `/dev/sd/data`, unmounts and mounts the card, talks to the user. | 11.1a, 7.26, 7.11, the C library of our programs | ✅ | | | |
+| 11.2 `repair`: checks a FAT card and frees lost space, through `/dev/sd/data`. exFAT later, with its half-written names (`modules/kernel/fs.md`). | 7.26, 7.11, the C library of our programs | ✅ | | | |
 
 ### 12. Window manager
 

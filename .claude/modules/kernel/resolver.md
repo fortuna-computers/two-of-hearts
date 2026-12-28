@@ -100,7 +100,7 @@ Error (*target)(Resource *resource, char *path, size_t size);
 Error (*map)(Resource *resource, void **memory);
 void (*close)(Resource *resource);
 ```
-- **Inside the resolver**: the known types are `process`, `settings`, `net`, `share`, `tmp` and `rom`, each directly under `/` (`process` as `/proc`). A new device gets the lowest free number. `OPEN_END` asks for the size and writes there, in the same turn. The code is in `kernel/resolver/`, one file each for paths, streams, blocks, databases, TOML and JSON; the last two don't know that resources exist.
+- **Inside the resolver**: the known types are `process`, `settings`, `mounts` (added on 2026-12-28, not built yet), `net`, `share`, `tmp` and `rom`, each directly under `/` (`process` as `/proc`). A new device gets the lowest free number. `OPEN_END` asks for the size and writes there, in the same turn. The code is in `kernel/resolver/`, one file each for paths, streams, blocks, databases, TOML and JSON; the last two don't know that resources exist.
 - **Around it**: what each program has open stays in `process`; the resolver doesn't know what a program is. The order of the drivers comes from what each one `uses`, not from the order of the list; today `sd` must come before `c6`, because of the SDMMC controller, and only the list says so. `Resource` is what is at a path; what a program has open, in `res_wait` and `res_lock`, is a `Handle`.
 - **What `update` gets** (Decisions, "`DbChange`"), in the order in which the program made the changes:
 

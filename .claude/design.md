@@ -673,7 +673,7 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Desi
 - **Power cuts**: a mark on the card and a message, no check at start; a repair program (DECISIONS "After a power cut the kernel says the card may need a repair, and doesn't check it").
 - **FAT**: FatFs (DECISIONS "The FAT code is FatFs, our own copy").
 - **Formats**: FAT and exFAT (DECISIONS "Cards in FAT and in exFAT"), in the card's first partition that has one of them (DECISIONS "Only the first partition of a card that we can read").
-- **Mounting**: by itself, when a card is put in and at startup (DECISIONS "Cards are mounted and unmounted by themselves"). `/settings/mounts` (DECISIONS "What is mounted is in `/settings/mounts`") has an entry for each mounted folder, with the card it comes from: `{ "/sd": "/dev/sd" }`. By hand: removing the entry, or adding it.
+- **Mounting**: by itself, when a card is put in and at startup (DECISIONS "Cards are mounted and unmounted by themselves"). `/mounts` (DECISIONS "What is mounted is in `/mounts`"), a database of fs, has an entry for each mounted card, with the device it comes from: `sd = "/dev/sd"`. By hand: removing the entry (`unset /mounts sd`), or adding it; fs may refuse, such as when a file is open.
 - **Formatting and repairing**: the programs `format` and `repair` (DECISIONS "Formatting and repairing a card are ordinary programs, `format` and `repair`").
 - **What it can do** (DECISIONS "What fs can do"), and `ramdisk`, the FAT code and the PC folder too:
   - Files: open, close, read or write at a position, write at the end, change the size, save to the card now.
@@ -683,8 +683,6 @@ A kernel module, not a device type (DECISIONS "File systems are a module"). Desi
 - **What fs does above the FAT code and the PC folder**, once for both: saving after a second, exact dates, refused characters, removing an open file, two programs with one file, trying again after a driver restart.
 - **Capitals** are ignored by each. On Linux the PC folder has to search for the name; if it holds both `A.txt` and `a.txt`, a list shows only one, the other is reached only by its exact name, and the log says so.
 - **The small choices**: DECISIONS "The file systems' small choices".
-
-Open, for the settings module: `/settings/mounts` isn't like the other settings. It isn't saved, the kernel changes it when a card comes or goes, and a change by a program must reach fs, which may refuse it (a file is open). fs can't own a path inside `/settings` (DECISIONS "A path is registered at any depth, but never inside another's"): either `settings` passes it on, or it moves out, for example to `/mounts` (Andre, 2026-12-27: it may move if necessary).
 
 ### Settings
 
@@ -700,7 +698,7 @@ Open:
 - Inside `/settings/system`, one part for each module (`[audio]`, key `audio/volume`): Claude's proposal, not agreed yet. The examples of kshell in this file already use it.
 - How the settings in a device's folder (`/dev/audio/settings`) relate to those in `/settings/system`: whether a change there is still there after a restart.
 - How the known networks in `/settings/system` relate to `/net/wifi/known`, where a program adds and forgets them.
-- What else is left: a file changed directly on the card, who checks a value and who hears of a change, programs that aren't in the ROM, the card missing or full, `mounts`, comments.
+- What else is left: a file changed directly on the card, who checks a value and who hears of a change, programs that aren't in the ROM, the card missing or full, comments.
 
 ### Devices
 
@@ -856,7 +854,7 @@ any        res_info(path)
 - **From an open stream to its settings**: they are separate resources (DECISIONS), but POSIX's `tcsetattr`, `setsockopt` and `ioctl` get an open descriptor and no path. The library remembers the path of each descriptor, including those a program was started with, and finds the settings from it.
 - **POSIX settings calls are translations**: `tcsetattr`'s fixed structure becomes changes of the matching keys and one `res_flush`, all or nothing. Settings POSIX has no call for are reached with the `db_` calls.
 - **Folders** are databases (DECISIONS). `db_set_empty` and a flush make a new name in one, and opening makes a file (`modules/kernel/resolver.md`). `db_move` renames a key, or moves it to another database, and can replace what exists in the same step, as POSIX's `rename` needs (`modules/kernel/resolver.md`). Between two storage devices it copies and then removes (DECISIONS); the flush waits for it, and a job shows it (`modules/kernel/resolver.md`); to define: what a finished or failed job shows, how long it stays, and what happens to it when its program ends. The entry of a resource describes it (type, size, date; DECISIONS), not its contents. POSIX promises that a rename or move is one step; FAT can't fully guarantee it in a power cut.
-- **Names**: files, devices and running programs share one tree (DECISIONS). The kernel owns `/`, with `/proc`, `/sd`, `/rom`, `/tmp`, `/share`, `/dev`, `/settings` and `/net` (DECISIONS); more are added as the design goes. Open: whether windows are in it too. Links such as `/bin` can give POSIX software the paths it expects. Programs can't create them in `/` (DECISIONS "The resolver's small choices"), so the kernel would register them at the start; which ones is left for the POSIX layer (Andre, 2026-12-27). To look at later: flash encryption.
+- **Names**: files, devices and running programs share one tree (DECISIONS). The kernel owns `/`, with `/proc`, `/sd`, `/rom`, `/tmp`, `/share`, `/dev`, `/settings`, `/mounts` and `/net` (DECISIONS); more are added as the design goes. Open: whether windows are in it too. Links such as `/bin` can give POSIX software the paths it expects. Programs can't create them in `/` (DECISIONS "The resolver's small choices"), so the kernel would register them at the start; which ones is left for the POSIX layer (Andre, 2026-12-27). To look at later: flash encryption.
 
 A flush applies all the changes, or none (`modules/kernel/resolver.md` "A flush is a commit"). The kernel turns a database into TOML or JSON text and back (DECISIONS).
 - **POSIX**: `read`, `write` and `lseek` use the stream, which has the position; `pread`, `pwrite` and `mmap` a block of the same file, which the library opens when it needs it. A database therefore opens in an editor such as vi as its text, TOML or JSON (DECISIONS "The name of a file says if it is TOML or JSON").
