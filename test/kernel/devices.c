@@ -79,7 +79,7 @@ static Error crash_screen_set_mode(ScreenMode *mode, const Color *palette, unsig
 }
 
 static ScreenDriver screen = {
-    .common = { .part = { .name = "screen" }, .type = DEVICE_SCREEN },
+    .common = { .part = { .name = "screen" }, .type = "screen" },
     .modes = modes,
     .set_mode = set_mode,
     .show_picture = show_picture,
@@ -92,7 +92,7 @@ static ScreenDriver screen = {
 
 /* Without the optional functions. */
 static ScreenDriver simple_screen = {
-    .common = { .part = { .name = "simple" }, .type = DEVICE_SCREEN },
+    .common = { .part = { .name = "simple" }, .type = "screen" },
     .modes = modes,
     .set_mode = set_mode,
     .show_picture = show_picture,
@@ -103,7 +103,7 @@ static void frame_event(Device *d) { NOTE("frame %s", d->name); }
 static void drawn_event(Device *d) { NOTE("drawn %s", d->name); }
 
 static ScreenEvents screen_events = {
-    .common = { .type = DEVICE_SCREEN },
+    .common = { .type = "screen" },
     .frame_event = frame_event,
     .drawn_event = drawn_event,
 };
@@ -150,11 +150,11 @@ static Error set_lights(Device *d, unsigned lights)
 }
 
 static KeyboardDriver keyboard = {
-    .common = { .part = { .name = "keyboard" }, .type = DEVICE_KEYBOARD },
+    .common = { .part = { .name = "keyboard" }, .type = "keyboard" },
     .set_lights = set_lights,
 };
 static KeyboardDriver simple_keyboard = {
-    .common = { .part = { .name = "simple" }, .type = DEVICE_KEYBOARD },
+    .common = { .part = { .name = "simple" }, .type = "keyboard" },
 };
 
 static void key_event(Device *d, uint16_t key, bool pressed)
@@ -163,7 +163,7 @@ static void key_event(Device *d, uint16_t key, bool pressed)
 }
 
 static KeyboardEvents keyboard_events = {
-    .common = { .type = DEVICE_KEYBOARD },
+    .common = { .type = "keyboard" },
     .key_event = key_event,
 };
 
@@ -182,7 +182,7 @@ static void test_keyboard(void)
 
 /* ---- Mouse ---- */
 
-static MouseDriver mouse = { .common = { .part = { .name = "mouse" }, .type = DEVICE_MOUSE } };
+static MouseDriver mouse = { .common = { .part = { .name = "mouse" }, .type = "mouse" } };
 
 static void move_event(Device *d, int x, int y) { NOTE("move %s %d %d", d->name, x, y); }
 static void wheel_event(Device *d, int steps) { NOTE("wheel %s %d", d->name, steps); }
@@ -192,7 +192,7 @@ static void button_event(Device *d, unsigned button, bool pressed)
 }
 
 static MouseEvents mouse_events = {
-    .common = { .type = DEVICE_MOUSE },
+    .common = { .type = "mouse" },
     .move_event = move_event,
     .button_event = button_event,
     .wheel_event = wheel_event,
@@ -245,14 +245,14 @@ static Error flush(Device *d)
 }
 
 static DiskDriver disk = {
-    .common = { .part = { .name = "disk" }, .type = DEVICE_DISK },
+    .common = { .part = { .name = "disk" }, .type = "disk" },
     .describe = disk_info,
     .read = read,
     .write = write,
     .flush = flush,
 };
 
-static DiskEvents disk_events = { .common = { .type = DEVICE_DISK } };
+static DiskEvents disk_events = { .common = { .type = "disk" } };
 
 static void test_disk(void)
 {

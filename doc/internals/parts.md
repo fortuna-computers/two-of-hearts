@@ -256,7 +256,7 @@ Part *part_next(Part *previous);
 ```
 
 Goes through the list: NULL gives the first part, and the last gives NULL. Modules come
-first, in the order they registered, then the drivers as in the platform's list.
+first, in the order they registered, then the drivers in the order they start.
 
 ```c fragment
 for (Part *p = part_next(NULL); p; p = part_next(p))

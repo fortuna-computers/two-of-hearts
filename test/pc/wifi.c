@@ -99,7 +99,7 @@ static void dropped_event(Device *d)
 }
 
 static WifiEvents events = {
-    .common = { DEVICE_WIFI, added_event, removed_event },
+    .common = { "wifi", added_event, removed_event },
     .nearby_event = nearby_event,
     .search_ended_event = search_ended_event,
     .joined_event = joined_event,
@@ -126,7 +126,7 @@ static void interfaces_changed_event(Device *d)
 }
 
 static NetworkEvents network_events = {
-    .common = { DEVICE_NETWORK, network_added_event, network_removed_event },
+    .common = { "network", network_added_event, network_removed_event },
     .interfaces_changed_event = interfaces_changed_event,
 };
 

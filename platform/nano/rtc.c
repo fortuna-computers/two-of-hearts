@@ -95,7 +95,7 @@ static Error start(void)
 static void stop(void) {} /* the clock goes on by itself */
 
 RtcDriver rtc_driver = {
-    .common = { .part = { .name = "rtc" }, .type = DEVICE_RTC, .start = start, .stop = stop },
+    .common = { .part = { .name = "rtc" }, .type = "rtc", .start = start, .stop = stop },
     .read = read_time,
     .set = set_time,
 };

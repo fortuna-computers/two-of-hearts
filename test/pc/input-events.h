@@ -71,7 +71,7 @@ static void set_pointer(Device **pointer, Device *d)
 
 static Device **pointer_of(Device *d)
 {
-    if (d->driver->type == DEVICE_MOUSE)
+    if (strcmp(d->driver->type, "mouse") == 0)
         return is_paired(d) ? &paired_mouse : &mouse;
     if (strcmp(d->name, "Test simple keyboard") == 0)
         return &simple_keyboard;
@@ -95,11 +95,11 @@ static inline bool is_there(Device *const *pointer)
 }
 
 static KeyboardEvents keyboard_events = {
-    .common = { DEVICE_KEYBOARD, added, removed },
+    .common = { "keyboard", added, removed },
     .key_event = key_event,
 };
 static MouseEvents mouse_events = {
-    .common = { DEVICE_MOUSE, added, removed },
+    .common = { "mouse", added, removed },
     .move_event = move_event,
     .button_event = button_event,
     .wheel_event = wheel_event,

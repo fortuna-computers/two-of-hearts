@@ -1,4 +1,4 @@
-/* The emulator's drivers, in the order they start. */
+/* The emulator's drivers, in any order. */
 #include "driver.h"
 #include "pc.h"
 

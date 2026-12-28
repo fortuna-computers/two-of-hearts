@@ -629,7 +629,7 @@ static const Value values[] = {
 
 NetworkDriver network_driver = {
     .common = { .part = { .name = "network", .lock = &network_lock, .values = values },
-                .type = DEVICE_NETWORK, .start = network_start, .stop = network_stop },
+                .type = "network", .start = network_start, .stop = network_stop },
     .find_address = network_names_find_address,
     .find_name = network_names_find_name,
     .ping = ping,

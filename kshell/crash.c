@@ -15,7 +15,7 @@ static bool start_screen(ScreenMode *mode, Framebuffer *framebuffer)
     for (Part *part = part_next(NULL); part; part = part_next(part)) {
         Driver *driver = (Driver *)part; /* if it is one */
 
-        if (!part->is_driver || driver->type != DEVICE_SCREEN)
+        if (!part->is_driver || !driver->type || strcmp(driver->type, "screen") != 0)
             continue;
         ScreenDriver *screen = (ScreenDriver *)driver;
         *mode = (ScreenMode){ 0 }; /* the one it had */

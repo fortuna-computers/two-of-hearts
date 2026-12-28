@@ -257,7 +257,7 @@ static bool amplifier_is_on(void)
 /* What a crash does first. Whether the speaker is then off can't be asked after a real one. */
 static void crash_while_playing(void)
 {
-    static SoundEvents events = { .common = { DEVICE_SOUND, ignore_added, ignore_removed },
+    static SoundEvents events = { .common = { "sound", ignore_added, ignore_removed },
                                   .finished_event = ignore_finished,
                                   .gap_event = ignore_gap };
     static Driver *const list[] = { &i2c_bus_driver.common, &sound_driver.common, NULL };

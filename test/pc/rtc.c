@@ -30,7 +30,7 @@ static void removed_event(Device *d, bool restarting)
     current = NULL;
 }
 
-static RtcEvents events = { .common = { DEVICE_RTC, added_event, removed_event } };
+static RtcEvents events = { .common = { "rtc", added_event, removed_event } };
 
 static int64_t pc_time(void)
 {

@@ -2,6 +2,7 @@
 #include "driver.h"
 
 #include <inttypes.h>
+#include <string.h>
 
 #include "driver_internal.h"
 #include "kernel.h"
@@ -18,7 +19,8 @@
 static _Atomic(Thread *) drivers_thread;
 
 static Driver *const no_drivers[] = { NULL };
-static Driver *const *drivers = no_drivers; /* the list; changes once, under the lock */
+static Driver *const *drivers = no_drivers; /* in the order they start; changes once, under
+                                             * the lock */
 static atomic_bool stopping;                /* drivers_stop was called */
 
 /* What other threads ask of the thread "drivers". It is on the stack of the one that waits. */
@@ -27,7 +29,7 @@ struct Request {
     enum { REQUEST_START, REQUEST_STOP, REQUEST_RETRY, REQUEST_WAIT, REQUEST_RESTART,
            REQUEST_GIVE } what;
     Recovery recovery; /* for retry, wait and restart */
-    DeviceType type;      /* for give */
+    const char *type;     /* for give */
     DeviceEvents *events; /* for give */
     bool works;        /* the answer: that driver is working */
     bool done;
@@ -276,13 +278,13 @@ static void restart_by_hand(Driver *d)
         fail_unfinished();
 }
 
-static void give(DeviceType type, DeviceEvents *events)
+static void give(const char *type, DeviceEvents *events)
 {
     lock(&parts_lock); /* device_add looks at it with the lock */
-    atomic_store(&registered_events[type], events);
+    type_set_events(type, events);
     unlock(&parts_lock);
     for (int i = 0; drivers[i]; i++)
-        if (drivers[i]->type == type)
+        if (drivers[i]->type && strcmp(drivers[i]->type, type) == 0)
             devices_give(drivers[i], events);
 }
 
@@ -427,32 +429,57 @@ void drivers_init(void)
     parts_init();
 }
 
-static void check_order(Driver *const list[])
+static bool is_in(Driver *const list[], const Driver *d)
 {
-    for (int i = 0; list[i]; i++) {
-        int below = 0;
+    while (*list && *list != d)
+        list++;
+    return *list != NULL;
+}
 
-        while (below < i && list[below] != list[i]->uses)
-            below++;
-        if (list[i]->uses && below == i)
-            kernel_crash("driver %s must come after %s", list[i]->part.name,
-                         list[i]->uses->part.name);
+/* A copy of the list where each comes after the one it uses; otherwise in the same order. */
+static Driver *const *in_order(Driver *const list[])
+{
+    int count = 0, done = 0;
+
+    while (list[count])
+        count++;
+    Driver **ordered = mem_alloc((size_t)(count + 1) * sizeof *ordered);
+    if (!ordered)
+        kernel_crash("no memory for the list of drivers");
+    ordered[0] = NULL;
+    while (done < count) {
+        Driver *next = NULL, *waiting = NULL;
+
+        for (int i = 0; i < count && !next; i++) {
+            if (is_in(ordered, list[i]))
+                continue;
+            if (!list[i]->uses || is_in(ordered, list[i]->uses))
+                next = list[i];
+            else
+                waiting = list[i];
+        }
+        if (!next)
+            kernel_crash("driver %s uses %s, which can't start before it", waiting->part.name,
+                         waiting->uses->part.name);
+        ordered[done++] = next;
+        ordered[done] = NULL;
     }
+    return ordered;
 }
 
 void drivers_start(Driver *const list[])
 {
-    check_order(list);
     if (atomic_load(&drivers_thread))
         kernel_crash("drivers_start called twice");
+    Driver *const *ordered = in_order(list);
 
     lock(&parts_lock);
     bool too_late = atomic_load(&stopping);
     if (!too_late) {
-        for (int i = 0; list[i]; i++)
-            part_add_driver_locked(&list[i]->part);
+        for (int i = 0; ordered[i]; i++)
+            part_add_driver_locked(&ordered[i]->part);
         parts_close_locked();
-        drivers = list;
+        drivers = ordered;
         atomic_store(&drivers_thread,
                      thread_create("drivers", run_drivers, NULL, STACK, PRIORITY_NORMAL));
     }
@@ -487,14 +514,14 @@ void drivers_wake(void)
     thread_wake(atomic_load(&drivers_thread));
 }
 
-void drivers_give(DeviceType type, DeviceEvents *events)
+void drivers_give(const char *type, DeviceEvents *events)
 {
     Request r = { .what = REQUEST_GIVE, .type = type, .events = events };
 
     lock(&parts_lock); /* so that drivers_start comes before or after */
     bool started = drivers_started();
     if (!started) /* there are no devices yet */
-        atomic_store(&registered_events[type], events);
+        type_set_events(type, events);
     unlock(&parts_lock);
     if (started)
         ask(&r);

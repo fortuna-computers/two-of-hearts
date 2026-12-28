@@ -86,7 +86,7 @@ static void stop_nothing(void)
 }
 
 static Driver driver = {
-    .part = { .name = "test" }, .type = DEVICE_DISK, .start = retry_in_start, .stop = stop_nothing
+    .part = { .name = "test" }, .type = "disk", .start = retry_in_start, .stop = stop_nothing
 };
 
 /* start() runs in the thread "drivers". */
@@ -107,13 +107,13 @@ static void retry_in_drivers(void)
 
 static void two_modules(void)
 {
-    static DeviceEvents one = { .type = DEVICE_DISK }, other = { .type = DEVICE_DISK };
+    static DeviceEvents one = { .type = "disk" }, other = { .type = "disk" };
 
     events_register(&one);
     events_register(&other);
 }
 
-static DeviceEvents borrower = { .type = DEVICE_DISK }, other_borrower = { .type = DEVICE_DISK };
+static DeviceEvents borrower = { .type = "disk" }, other_borrower = { .type = "disk" };
 
 static void borrow_twice(void)
 {
@@ -134,14 +134,14 @@ static void return_of_nobody(void)
 
 static void borrow_no_type(void)
 {
-    static DeviceEvents none = { .type = DEVICE_NONE };
+    static DeviceEvents none = { .type = NULL };
 
     devices_borrow(&none);
 }
 
 static void return_no_type(void)
 {
-    static DeviceEvents wrong = { .type = (DeviceType)99 };
+    static DeviceEvents wrong = { .type = "" };
 
     devices_return(&wrong);
 }
@@ -162,10 +162,10 @@ static void borrow_in_drivers(void)
     drivers_start(list);
 }
 
-static void wrong_order(void)
+static void below_missing(void)
 {
     static Driver above = { .part = { .name = "above" }, .uses = &driver };
-    static Driver *const list[] = { &above, &driver, NULL };
+    static Driver *const list[] = { &above, NULL };
 
     drivers_start(list);
 }
@@ -593,7 +593,7 @@ static const struct {
     { "borrow-no-type", borrow_no_type },
     { "return-no-type", return_no_type },
     { "borrow-in-drivers", borrow_in_drivers },
-    { "wrong-order", wrong_order },
+    { "below-missing", below_missing },
     { "two-parts", two_parts },
     { "name-of-driver", name_of_driver },
     { "register-late", register_late },

@@ -10,7 +10,7 @@
 
 #include "driver.h"
 
-extern Driver usb_driver; /* DEVICE_NONE */
+extern Driver usb_driver; /* no devices of its own */
 
 /* Once, before drivers_start. */
 void usb_init(void);

@@ -91,18 +91,22 @@ static void stop(Fake *f)
 
 #define LONG_NAME "a name of more than forty-seven characters, which has to be cut"
 
-FAKE(bus, DEVICE_NONE, NULL, NULL);
-FAKE(rtc, DEVICE_RTC, &bus.common, "rtc");
-FAKE(codec, DEVICE_SOUND, &bus.common, "codec");
-FAKE(disk, DEVICE_DISK, NULL, "card");
-FAKE(bad, DEVICE_KEYBOARD, NULL, "never");
-FAKE(above_bad, DEVICE_MOUSE, &bad.common, "never");
-FAKE(wifi, DEVICE_WIFI, NULL, LONG_NAME);
-FAKE(screen, DEVICE_SCREEN, NULL, "screen");
+FAKE(bus, NULL, NULL, NULL);
+FAKE(rtc, "rtc", &bus.common, "rtc");
+FAKE(codec, "sound", &bus.common, "codec");
+FAKE(disk, "disk", NULL, "card");
+FAKE(bad, "keyboard", NULL, "never");
+FAKE(above_bad, "mouse", &bad.common, "never");
+FAKE(wifi, "wifi", NULL, LONG_NAME);
+FAKE(screen, "screen", NULL, "screen");
 
-static Driver *const list[] = { &bus.common,  &rtc.common,     &codec.common, &disk.common,
-                                &bad.common,  &above_bad.common, &wifi.common,  &screen.common,
+/* bus and bad come after a driver that uses them. */
+static Driver *const list[] = { &rtc.common,       &bus.common, &codec.common, &disk.common,
+                                &above_bad.common, &bad.common, &wifi.common,  &screen.common,
                                 NULL };
+static Driver *const in_order[] = { &bus.common, &rtc.common,       &codec.common, &disk.common,
+                                    &bad.common, &above_bad.common, &wifi.common,  &screen.common,
+                                    NULL };
 
 /* The only call the fakes have. */
 static Error call(Device *d)
@@ -119,17 +123,31 @@ static Error call(Device *d)
 /* ---- The module, the same for all types ---- */
 
 static Lock module_lock;
-static Device *current[DEVICE_TYPES]; /* the last one announced */
+
+/* Where the last device of this type that was announced is kept. With module_lock held. */
+static Device **current(const char *type)
+{
+    static struct {
+        const char *type;
+        Device *device;
+    } all[10];
+    int i = 0;
+
+    while (all[i].type && strcmp(all[i].type, type) != 0)
+        i++;
+    all[i].type = type;
+    return &all[i].device;
+}
 
 static void added_event(Device *d)
 {
     note("+", d->name, "");
     lock(&module_lock);
-    current[d->driver->type] = d;
+    *current(d->driver->type) = d;
     unlock(&module_lock);
 
     CHECK(device_begin(d) == OK);
-    Error e = d->driver->type == DEVICE_SCREEN ? call(d) : OK;
+    Error e = strcmp(d->driver->type, "screen") == 0 ? call(d) : OK;
     device_end(d);
     if (e == ERROR_NO_ANSWER)
         driver_ask_restart(d->driver);
@@ -138,8 +156,8 @@ static void added_event(Device *d)
 static void removed_event(Device *d, bool restarting)
 {
     lock(&module_lock);
-    if (current[d->driver->type] == d)
-        current[d->driver->type] = NULL;
+    if (*current(d->driver->type) == d)
+        *current(d->driver->type) = NULL;
     unlock(&module_lock);
     CHECK(device_begin(d) == ERROR_GONE);
     note(restarting ? "~" : "-", d->name, "");
@@ -148,7 +166,7 @@ static void removed_event(Device *d, bool restarting)
 static Error try(Fake *f)
 {
     lock(&module_lock);
-    Device *d = current[f->common.type];
+    Device *d = *current(f->common.type);
     Error e = d ? device_begin(d) : ERROR_GONE;
     unlock(&module_lock);
     if (e == OK) {
@@ -272,7 +290,7 @@ static void test_start(void)
     atomic_store(&screen.silent, UNTIL_START_BELOW); /* nothing below: until the test says */
     drivers_start(list);
 
-    CHECK(current[DEVICE_RTC] && current[DEVICE_SOUND] && current[DEVICE_DISK]);
+    CHECK(*current("rtc") && *current("sound") && *current("disk"));
     CHECK(has_status(&bus, PART_WORKING, OK, NULL));
     CHECK(has_status(&bad, PART_FAILED, ERROR_NO_ANSWER, NULL));
     CHECK(has_status(&above_bad, PART_FAILED, ERROR_NO_ANSWER, &bad));
@@ -285,8 +303,8 @@ static void test_start(void)
     CHECK(strncmp(wifi.added->name, LONG_NAME, sizeof wifi.added->name - 1) == 0);
 
     Driver *d = NULL;
-    for (int i = 0; list[i]; i++)
-        CHECK((d = driver_next(d)) == list[i]);
+    for (int i = 0; in_order[i]; i++)
+        CHECK((d = driver_next(d)) == in_order[i]);
     CHECK(driver_next(d) == NULL);
 }
 
@@ -317,7 +335,7 @@ static void test_two_devices(void)
     CHECK(device_begin(first) == OK);
     device_end(first);
     CHECK(request(&disk) == ERROR_GONE); /* the module kept only the second */
-    current[DEVICE_DISK] = first;
+    *current("disk") = first;
     CHECK(request(&disk) == OK);
     EVENTS("+stick -stick");
     COUNTS("");
@@ -579,9 +597,9 @@ static void test_stop_during_restart(void)
 void kernel_main(void)
 {
     static DeviceEvents modules[] = {
-        { DEVICE_SCREEN, added_event, removed_event }, { DEVICE_KEYBOARD, added_event, removed_event },
-        { DEVICE_MOUSE, added_event, removed_event },  { DEVICE_SOUND, added_event, removed_event },
-        { DEVICE_DISK, added_event, removed_event },   { DEVICE_RTC, added_event, removed_event },
+        { "screen", added_event, removed_event }, { "keyboard", added_event, removed_event },
+        { "mouse", added_event, removed_event },  { "sound", added_event, removed_event },
+        { "disk", added_event, removed_event },   { "rtc", added_event, removed_event },
     };
 
     lock_init(&events_lock);

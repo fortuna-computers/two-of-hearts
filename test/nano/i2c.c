@@ -26,7 +26,7 @@ static void removed_event(Device *d, bool restarting)
     current = NULL;
 }
 
-static I2cEvents events = { .common = { DEVICE_I2C, added_event, removed_event } };
+static I2cEvents events = { .common = { "i2c", added_event, removed_event } };
 
 static bool codec_answers(void)
 {

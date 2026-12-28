@@ -281,7 +281,7 @@ static void ignore_event(Device *d)
 }
 
 static ScreenEvents module = {
-    .common = { DEVICE_SCREEN, added_event, removed_event },
+    .common = { "screen", added_event, removed_event },
     .frame_event = ignore_event,
     .drawn_event = ignore_event,
 };

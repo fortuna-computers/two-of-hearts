@@ -7,7 +7,7 @@
 
 #include "driver.h"
 
-extern Driver c6_driver; /* DEVICE_NONE */
+extern Driver c6_driver; /* no devices of its own */
 
 /* Once, before drivers_start. */
 void c6_init(void);

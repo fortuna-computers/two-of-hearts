@@ -33,7 +33,7 @@ static void removed(Device *d, bool restarting)
     atomic_store(&card, NULL);
 }
 
-static DiskEvents events = { .common = { DEVICE_DISK, added, removed } };
+static DiskEvents events = { .common = { "disk", added, removed } };
 
 static uint8_t *expected, *found; /* COUNT sectors, and one byte more */
 

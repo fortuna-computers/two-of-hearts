@@ -56,17 +56,17 @@ static void wheel_event(Device *d, int steps)
 }
 
 static KeyboardDriver keyboard_driver = {
-    .common = { .part = { .name = "keyboard" }, .type = DEVICE_KEYBOARD },
+    .common = { .part = { .name = "keyboard" }, .type = "keyboard" },
 };
 static MouseDriver mouse_driver = {
-    .common = { .part = { .name = "mouse" }, .type = DEVICE_MOUSE },
+    .common = { .part = { .name = "mouse" }, .type = "mouse" },
 };
 static KeyboardEvents keyboard_events = {
-    .common = { .type = DEVICE_KEYBOARD },
+    .common = { .type = "keyboard" },
     .key_event = key_event,
 };
 static MouseEvents mouse_events = {
-    .common = { .type = DEVICE_MOUSE },
+    .common = { .type = "mouse" },
     .move_event = move_event,
     .button_event = button_event,
     .wheel_event = wheel_event,

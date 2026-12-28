@@ -41,7 +41,7 @@ static Error set_volume(Device *d, unsigned volume)
 }
 
 static SoundDriver sound = {
-    .common = { .part = { .name = "sound" }, .type = DEVICE_SOUND },
+    .common = { .part = { .name = "sound" }, .type = "sound" },
     .describe = describe,
     .set_playing = set_playing,
     .play = play,
@@ -56,7 +56,7 @@ static void volume_changed_event(Device *d, unsigned volume)
 }
 
 static SoundEvents sound_events = {
-    .common = { .type = DEVICE_SOUND },
+    .common = { .type = "sound" },
     .finished_event = finished_event,
     .gap_event = gap_event,
     .volume_changed_event = volume_changed_event,
@@ -102,9 +102,9 @@ static Error set_time(Device *d, int64_t utc_us)
 }
 
 static RtcDriver rtc = {
-    .common = { .part = { .name = "rtc" }, .type = DEVICE_RTC }, .read = read_time, .set = set_time
+    .common = { .part = { .name = "rtc" }, .type = "rtc" }, .read = read_time, .set = set_time
 };
-static RtcEvents rtc_events = { .common = { .type = DEVICE_RTC } };
+static RtcEvents rtc_events = { .common = { .type = "rtc" } };
 
 static void test_rtc(void)
 {
@@ -144,12 +144,12 @@ static Error remove_value(Device *d, const char *name)
 }
 
 static NvramDriver nvram = {
-    .common = { .part = { .name = "nvram" }, .type = DEVICE_NVRAM },
+    .common = { .part = { .name = "nvram" }, .type = "nvram" },
     .get = get,
     .set = set,
     .remove = remove_value,
 };
-static NvramEvents nvram_events = { .common = { .type = DEVICE_NVRAM } };
+static NvramEvents nvram_events = { .common = { .type = "nvram" } };
 
 static void test_nvram(void)
 {
@@ -175,9 +175,9 @@ static Error exchange(Device *d, uint8_t address, const void *out, size_t out_si
 }
 
 static I2cDriver i2c = {
-    .common = { .part = { .name = "i2c" }, .type = DEVICE_I2C }, .exchange = exchange
+    .common = { .part = { .name = "i2c" }, .type = "i2c" }, .exchange = exchange
 };
-static I2cEvents i2c_events = { .common = { .type = DEVICE_I2C } };
+static I2cEvents i2c_events = { .common = { .type = "i2c" } };
 
 static void test_i2c(void)
 {

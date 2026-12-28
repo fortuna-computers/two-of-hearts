@@ -254,7 +254,7 @@ static const Action actions[] = {
 
 I2cDriver i2c_bus_driver = {
     .common = { .part = { .name = "i2c_bus", .actions = actions },
-                .type = DEVICE_I2C,
+                .type = "i2c",
                 .start = start,
                 .stop = stop },
     .exchange = exchange,

@@ -41,7 +41,7 @@ static void removed_event(Device *d, bool restarting)
     was_restarting = restarting;
 }
 
-static DiskEvents events = { .common = { DEVICE_DISK, added_event, removed_event } };
+static DiskEvents events = { .common = { "disk", added_event, removed_event } };
 
 static Error check_slot(void)
 {

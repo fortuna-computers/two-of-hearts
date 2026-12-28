@@ -81,7 +81,7 @@ static void failed_event(Device *d, void *owner, Error error)
 }
 
 static NetworkEvents events = {
-    .common = { DEVICE_NETWORK, added_event, removed_event },
+    .common = { "network", added_event, removed_event },
     .connected_event = connected_event,
     .visitor_event = visitor_event,
     .data_event = data_event,

@@ -117,16 +117,16 @@ static void borrower_key(Device *d, uint16_t k, bool pressed)
 }
 
 static KeyboardEvents module_events = {
-    { DEVICE_KEYBOARD, module_added, module_removed }, module_key
+    { "keyboard", module_added, module_removed }, module_key
 };
 static KeyboardEvents borrower_events = {
-    { DEVICE_KEYBOARD, borrower_added, borrower_removed }, borrower_key
+    { "keyboard", borrower_added, borrower_removed }, borrower_key
 };
 /* These types have no module. */
-static DeviceEvents mouse_borrower = { DEVICE_MOUSE, borrower_added, borrower_removed };
-static DeviceEvents sound_borrower = { DEVICE_SOUND, borrower_added, borrower_removed };
-static DeviceEvents rtc_borrower = { DEVICE_RTC, borrower_added, borrower_removed };
-static DeviceEvents nvram_borrower = { DEVICE_NVRAM, borrower_added, borrower_removed };
+static DeviceEvents mouse_borrower = { "mouse", borrower_added, borrower_removed };
+static DeviceEvents sound_borrower = { "sound", borrower_added, borrower_removed };
+static DeviceEvents rtc_borrower = { "rtc", borrower_added, borrower_removed };
+static DeviceEvents nvram_borrower = { "nvram", borrower_added, borrower_removed };
 
 /* ---- The drivers ---- */
 
@@ -169,16 +169,16 @@ static void stop(void)
 }
 
 static Driver keyboard_driver = {
-    .part = { .name = "keyboard" }, .type = DEVICE_KEYBOARD, .start = start_keyboard, .stop = stop
+    .part = { .name = "keyboard" }, .type = "keyboard", .start = start_keyboard, .stop = stop
 };
 static Driver mouse_driver = {
-    .part = { .name = "mouse" }, .type = DEVICE_MOUSE, .start = start_mouse, .stop = stop
+    .part = { .name = "mouse" }, .type = "mouse", .start = start_mouse, .stop = stop
 };
 static Driver sound_driver = {
-    .part = { .name = "sound" }, .type = DEVICE_SOUND, .start = start_sound, .stop = stop
+    .part = { .name = "sound" }, .type = "sound", .start = start_sound, .stop = stop
 };
 static Driver rtc_driver = {
-    .part = { .name = "rtc" }, .type = DEVICE_RTC, .start = start_rtc, .stop = stop
+    .part = { .name = "rtc" }, .type = "rtc", .start = start_rtc, .stop = stop
 };
 static Driver *const list[] = { &keyboard_driver, &mouse_driver, &sound_driver, &rtc_driver,
                                 NULL };
@@ -223,9 +223,9 @@ static void test_before_start(void)
     /* Borrowed before its module registers, which then waits for its turn. */
     devices_borrow(&borrower_events.common);
     events_register(&module_events.common);
-    CHECK(atomic_load(&registered_events[DEVICE_KEYBOARD]) == &borrower_events.common);
+    CHECK(type_events("keyboard") == &borrower_events.common);
     devices_return(&borrower_events.common);
-    CHECK(atomic_load(&registered_events[DEVICE_KEYBOARD]) == &module_events.common);
+    CHECK(type_events("keyboard") == &module_events.common);
 
     devices_borrow(&mouse_borrower);
     drivers_start(list);
@@ -453,7 +453,7 @@ static void test_stop_while_borrowed(void)
     drivers_stop();
     EVENTS("b-right b-left");
     devices_return(&borrower_events.common);
-    CHECK(atomic_load(&registered_events[DEVICE_KEYBOARD]) == &module_events.common);
+    CHECK(type_events("keyboard") == &module_events.common);
     devices_borrow(&borrower_events.common);
     devices_return(&borrower_events.common);
     EVENTS("");

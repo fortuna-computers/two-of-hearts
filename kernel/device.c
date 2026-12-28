@@ -1,5 +1,6 @@
 /* The drivers' devices: announcing them to the modules, and the calls to them. */
 #include <stdio.h>
+#include <string.h>
 
 #include "driver_internal.h"
 #include "kernel.h"
@@ -7,31 +8,74 @@
 
 #define SLOW_MS 10000
 
-_Atomic(DeviceEvents *) registered_events[DEVICE_TYPES];
-
-/* registered_events has the borrower if there is one, or else the module. With parts_lock. */
-static DeviceEvents *modules[DEVICE_TYPES];
-static DeviceEvents *borrowers[DEVICE_TYPES];
+/* The types of devices, each from the first time that somebody wants to hear of it. They are never
+ * removed, and type and count change in an order that lets type_events look without a lock. */
+#define TYPES 32
+typedef struct {
+    const char *type;
+    DeviceEvents *module, *borrower;
+    _Atomic(DeviceEvents *) hears; /* the borrower if there is one, or else the module */
+} Type;
+static Type types[TYPES];
+static atomic_int type_count;
 
 /* ---- Who hears of the devices ---- */
 
+static Type *find_type(const char *type)
+{
+    int count = atomic_load(&type_count);
+
+    for (int i = 0; type && i < count; i++)
+        if (strcmp(types[i].type, type) == 0)
+            return &types[i];
+    return NULL;
+}
+
+/* With parts_lock held. */
+static Type *make_type(const char *type)
+{
+    Type *t = find_type(type);
+    int count = atomic_load(&type_count);
+
+    if (t)
+        return t;
+    if (count == TYPES)
+        kernel_crash("drivers: %s: more than %d device types", type, TYPES);
+    types[count].type = type;
+    atomic_store(&type_count, count + 1);
+    return &types[count];
+}
+
+DeviceEvents *type_events(const char *type)
+{
+    Type *t = find_type(type);
+
+    return t ? atomic_load(&t->hears) : NULL;
+}
+
+void type_set_events(const char *type, DeviceEvents *events)
+{
+    atomic_store(&make_type(type)->hears, events);
+}
+
 static void check_type(const char *call, const DeviceEvents *events)
 {
-    if (events->type <= DEVICE_NONE || events->type >= DEVICE_TYPES)
-        kernel_crash("%s: no device type %d", call, (int)events->type);
+    if (!events->type || !events->type[0])
+        kernel_crash("%s: no device type", call);
 }
 
 void events_register(DeviceEvents *events)
 {
     check_type("events_register", events);
     lock(&parts_lock);
-    if (modules[events->type])
-        kernel_crash("events_register: device type %d already has a module", (int)events->type);
+    Type *t = make_type(events->type);
+    if (t->module)
+        kernel_crash("events_register: device type %s already has a module", events->type);
     if (drivers_started()) /* it would miss the devices that are already there */
         kernel_crash("events_register called after drivers_start");
-    modules[events->type] = events;
-    if (!borrowers[events->type])
-        atomic_store(&registered_events[events->type], events);
+    t->module = events;
+    if (!t->borrower)
+        atomic_store(&t->hears, events);
     unlock(&parts_lock);
 }
 
@@ -40,9 +84,10 @@ void devices_borrow(DeviceEvents *borrower)
     check_type("devices_borrow", borrower);
     check_other_thread("devices_borrow");
     lock(&parts_lock);
-    if (borrowers[borrower->type])
-        kernel_crash("devices_borrow: device type %d is already borrowed", (int)borrower->type);
-    borrowers[borrower->type] = borrower;
+    Type *t = make_type(borrower->type);
+    if (t->borrower)
+        kernel_crash("devices_borrow: device type %s is already borrowed", borrower->type);
+    t->borrower = borrower;
     unlock(&parts_lock);
     drivers_give(borrower->type, borrower);
 }
@@ -52,15 +97,15 @@ void devices_return(DeviceEvents *borrower)
     check_type("devices_return", borrower);
     check_other_thread("devices_return");
     lock(&parts_lock);
-    if (borrowers[borrower->type] != borrower)
-        kernel_crash("devices_return: device type %d isn't borrowed by this one",
-                     (int)borrower->type);
-    DeviceEvents *module = modules[borrower->type];
+    Type *t = make_type(borrower->type);
+    if (t->borrower != borrower)
+        kernel_crash("devices_return: device type %s isn't borrowed by this one", borrower->type);
+    DeviceEvents *module = t->module;
     unlock(&parts_lock);
     drivers_give(borrower->type, module);
 
     lock(&parts_lock); /* only now, so that nobody borrows them halfway */
-    borrowers[borrower->type] = NULL;
+    t->borrower = NULL;
     unlock(&parts_lock);
 }
 

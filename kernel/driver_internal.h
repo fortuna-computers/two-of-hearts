@@ -15,7 +15,10 @@ void check_other_thread(const char *call);
 void drivers_wake(void);
 
 /* Makes `events` (or NULL) hear of all devices of a type, and returns when done. */
-void drivers_give(DeviceType type, DeviceEvents *events);
+void drivers_give(const char *type, DeviceEvents *events);
+
+/* Only who hears of the type. With parts_lock held. */
+void type_set_events(const char *type, DeviceEvents *events);
 
 /* With parts_lock held. */
 void driver_call_ended(Driver *driver);

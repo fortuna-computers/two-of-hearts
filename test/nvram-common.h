@@ -21,7 +21,7 @@ static void removed_event(Device *d, bool restarting)
     current = NULL;
 }
 
-static NvramEvents events = { .common = { DEVICE_NVRAM, added_event, removed_event } };
+static NvramEvents events = { .common = { "nvram", added_event, removed_event } };
 
 static bool off_and_on(void)
 {

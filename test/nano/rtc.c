@@ -25,7 +25,7 @@ static void removed_event(Device *d, bool restarting)
     current = NULL;
 }
 
-static RtcEvents events = { .common = { DEVICE_RTC, added_event, removed_event } };
+static RtcEvents events = { .common = { "rtc", added_event, removed_event } };
 
 /* Whether the clock shows this time, or up to `late_us` more. */
 static bool shows(int64_t utc_us, int64_t late_us, bool trusted)

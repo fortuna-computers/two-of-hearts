@@ -108,7 +108,7 @@ static atomic_bool started;
 
 static void removed_event(Device *d, bool restarting);
 static void added_event(Device *d);
-static DiskEvents disk_events = { .common = { DEVICE_DISK, added_event, removed_event } };
+static DiskEvents disk_events = { .common = { "disk", added_event, removed_event } };
 
 static const Value volume_values[] = {
     { "name", VALUE_TEXT, .offset = offsetof(Slot, name) },
@@ -767,7 +767,7 @@ static uint32_t check_disks(void)
     for (Driver *d = driver_next(NULL); d; d = driver_next(d)) {
         DiskDriver *disk = (DiskDriver *)d;
 
-        if (d->type != DEVICE_DISK || !disk->check)
+        if (!d->type || strcmp(d->type, "disk") != 0 || !disk->check)
             continue;
         any = true;
         if (due) {

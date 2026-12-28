@@ -100,7 +100,7 @@ static void paired_event(Device *d, Error error, const BluetoothPairing *pairing
 }
 
 static BluetoothEvents events = {
-    .common = { DEVICE_BLUETOOTH, added_event, removed_event },
+    .common = { "bluetooth", added_event, removed_event },
     .nearby_event = nearby_event,
     .search_ended_event = search_ended_event,
     .type_number_event = type_number_event,

@@ -12,22 +12,6 @@
 #include "error.h"
 #include "part.h"
 
-typedef enum {
-    DEVICE_NONE, /* only used by other drivers; modules never see it */
-    DEVICE_SCREEN,
-    DEVICE_KEYBOARD,
-    DEVICE_MOUSE,
-    DEVICE_SOUND,
-    DEVICE_DISK,
-    DEVICE_NETWORK,
-    DEVICE_WIFI,
-    DEVICE_BLUETOOTH,
-    DEVICE_RTC,
-    DEVICE_NVRAM,
-    DEVICE_I2C,
-    DEVICE_TYPES /* how many there are */
-} DeviceType;
-
 typedef struct Driver Driver;
 typedef struct Device Device;
 typedef struct DeviceEvents DeviceEvents;
@@ -47,7 +31,7 @@ typedef struct {
 /* The driver fills in all but state. */
 struct Driver {
     Part part; /* only its name; first, so that a driver's Part is also its Driver */
-    DeviceType type;
+    const char *type; /* of its devices, such as "sound"; NULL: only used by other drivers */
     Driver *uses; /* the driver below that it can't work without, or NULL */
     Error (*start)(void);
     void (*stop)(void);
@@ -71,7 +55,7 @@ struct Device {
 
 /* What a kernel module gives to hear about the devices of one type. */
 struct DeviceEvents {
-    DeviceType type;
+    const char *type; /* as in Driver */
     void (*added_event)(Device *);
     /* restarting: its driver is being restarted, and will probably announce it again. */
     void (*removed_event)(Device *, bool restarting);
@@ -82,7 +66,8 @@ struct DeviceEvents {
 /* The platform calls it once, after log_init. */
 void drivers_init(void);
 
-/* NULL ends the list; a driver comes after the one it uses. Returns when all were tried. */
+/* NULL ends the list, in any order: one starts after the driver it uses. Returns when all were
+ * tried. */
 void drivers_start(Driver *const list[]);
 
 /* Stops them backwards and returns when done. Before drivers_start, that will start nothing. */
@@ -147,13 +132,14 @@ Error driver_restart(Driver *driver);
 
 /* ---- For the headers of the device types ---- */
 
-/* Who hears of each type: its module, or who borrowed the devices. */
-extern _Atomic(DeviceEvents *) registered_events[DEVICE_TYPES];
+/* Who hears of a type: its module, or who borrowed the devices. NULL if nobody. Takes no lock, so
+ * also from interrupts and after a crash. */
+DeviceEvents *type_events(const char *type);
 
-/* The functions of who hears of this device, or NULL. Also from interrupts. */
+/* The functions of who hears of this device, or NULL. As type_events. */
 static inline DeviceEvents *device_events(const Device *d)
 {
-    return atomic_load(&registered_events[d->driver->type]);
+    return type_events(d->driver->type);
 }
 
 /* Calls a function of the driver's struct: DEVICE_CALL(DiskDriver, d, flush, (d)). */

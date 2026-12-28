@@ -14,7 +14,7 @@ If it doesn't work, second way: with no cable, no Ethernet driver at all, only o
 
 ## Code
 
-- `platform/nano/ethernet.c`: a driver `ethernet` (`DEVICE_NONE`), which uses nothing; modules see only the interface `ethernet` of `network`. Its `start` makes the MAC, PHY and netif, gives the netif to `network_interface_set(NETWORK_ETHERNET, ...)`, and returns without waiting for a link. A PHY that doesn't answer: `ERROR_NO_ANSWER`.
+- `platform/nano/ethernet.c`: a driver `ethernet` (no type), which uses nothing; modules see only the interface `ethernet` of `network`. Its `start` makes the MAC, PHY and netif, gives the netif to `network_interface_set(NETWORK_ETHERNET, ...)`, and returns without waiting for a link. A PHY that doesn't answer: `ERROR_NO_ANSWER`.
 - `button.c`: `button_set_on(bool)`. Off before Ethernet takes the pin; on after it gave it back, and only then does an edge count: a press in progress is forgotten. Its comment on 5.10 goes.
 - Link up: button off, pin to Ethernet, then the netif is told. Link down: the reverse. IDF looks at the link every 2 s: with a cable just pulled, BOOT works up to 2 s later.
 - `stop`: all deleted, the button on. A restart of the computer needs the same, or BOOT held at a reset could be read wrong.

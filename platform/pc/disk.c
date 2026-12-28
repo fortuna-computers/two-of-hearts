@@ -319,7 +319,7 @@ static const Value values[] = {
 
 DiskDriver disk_driver = {
     .common = { .part = { .name = "sd", .lock = &card_lock, .values = values },
-                .type = DEVICE_DISK, .start = start, .stop = stop },
+                .type = "disk", .start = start, .stop = stop },
     .describe = describe,
     .read = read_sectors,
     .write = write_sectors,

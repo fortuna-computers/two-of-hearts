@@ -61,7 +61,7 @@ static void drawn_event(Device *d)
 }
 
 static ScreenEvents events = {
-    .common = { DEVICE_SCREEN, added_event, removed_event },
+    .common = { "screen", added_event, removed_event },
     .frame_event = frame_event,
     .drawn_event = drawn_event,
 };
@@ -320,7 +320,7 @@ static void borrower_drawn_event(Device *d)
 }
 
 static ScreenEvents borrower = {
-    .common = { DEVICE_SCREEN, borrower_added_event, borrower_removed_event },
+    .common = { "screen", borrower_added_event, borrower_removed_event },
     .frame_event = borrower_frame_event,
     .drawn_event = borrower_drawn_event,
 };

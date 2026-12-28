@@ -18,7 +18,7 @@ static void removed_event(Device *d, bool restarting)
     network = NULL;
 }
 
-static NetworkEvents events = { .common = { DEVICE_NETWORK, added_event, removed_event } };
+static NetworkEvents events = { .common = { "network", added_event, removed_event } };
 
 static void test_sound(void)
 {

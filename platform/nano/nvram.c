@@ -222,7 +222,7 @@ static const Action actions[] = {
 
 NvramDriver nvram_driver = {
     .common = { .part = { .name = "nvram", .actions = actions },
-                .type = DEVICE_NVRAM,
+                .type = "nvram",
                 .start = start,
                 .stop = stop },
     .get = get,

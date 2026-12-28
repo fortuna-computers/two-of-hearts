@@ -1,4 +1,4 @@
-/* The Nano's drivers, in the order they start. */
+/* The Nano's drivers, each starts after the one it uses, and otherwise in this order. */
 #include "c6.h"
 #include "nano.h"
 #include "sd.h"

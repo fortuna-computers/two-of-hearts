@@ -29,14 +29,14 @@ expect_crash misuse create-inside     'thread_create called while holding an irq
 expect_crash misuse alloc-inside      'mem_alloc called while holding an irq_lock'
 expect_crash misuse free-inside       'mem_free called while holding an irq_lock'
 expect_crash misuse retry-in-drivers  'driver_retry called in the thread "drivers"'
-expect_crash misuse two-modules       'device type 5 already has a module'
-expect_crash misuse borrow-twice      'devices_borrow: device type 5 is already borrowed'
-expect_crash misuse return-of-another "devices_return: device type 5 isn't borrowed by this one"
-expect_crash misuse return-of-nobody  "devices_return: device type 5 isn't borrowed by this one"
-expect_crash misuse borrow-no-type    'devices_borrow: no device type 0'
-expect_crash misuse return-no-type    'devices_return: no device type 99'
+expect_crash misuse two-modules       'device type disk already has a module'
+expect_crash misuse borrow-twice      'devices_borrow: device type disk is already borrowed'
+expect_crash misuse return-of-another "devices_return: device type disk isn't borrowed by this one"
+expect_crash misuse return-of-nobody  "devices_return: device type disk isn't borrowed by this one"
+expect_crash misuse borrow-no-type    'devices_borrow: no device type'
+expect_crash misuse return-no-type    'devices_return: no device type'
 expect_crash misuse borrow-in-drivers 'devices_borrow called in the thread "drivers"'
-expect_crash misuse wrong-order       'driver above must come after test'
+expect_crash misuse below-missing     "driver above uses test, which can't start before it"
 expect_crash misuse two-parts         'two parts have the name same'
 expect_crash misuse name-of-driver    'two parts have the name quiet'
 expect_crash misuse register-late     'part late registered after drivers_start'

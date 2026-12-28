@@ -522,7 +522,7 @@ static const Value values[] = {
 
 Driver usb_driver = {
     .part = { .name = "usb", .lock = &usb_lock, .values = values },
-    .type = DEVICE_NONE,
+    .type = NULL,
     .start = start,
     .stop = stop,
 };

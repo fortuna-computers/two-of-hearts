@@ -307,12 +307,12 @@ static void stop_mouse(void)
 }
 
 KeyboardDriver keyboard_driver = {
-    .common = { .part = { .name = "keyboard" }, .type = DEVICE_KEYBOARD, .start = start_keyboard,
+    .common = { .part = { .name = "keyboard" }, .type = "keyboard", .start = start_keyboard,
                 .stop = stop_keyboard },
     .set_lights = set_lights,
 };
 
 MouseDriver mouse_driver = {
-    .common = { .part = { .name = "mouse" }, .type = DEVICE_MOUSE, .start = start_mouse,
+    .common = { .part = { .name = "mouse" }, .type = "mouse", .start = start_mouse,
                 .stop = stop_mouse },
 };

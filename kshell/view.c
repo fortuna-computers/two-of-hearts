@@ -59,7 +59,7 @@ static void ignore_event(Device *d)
 }
 
 static ScreenEvents borrower = {
-    .common = { DEVICE_SCREEN, added_event, removed_event },
+    .common = { "screen", added_event, removed_event },
     .frame_event = ignore_event,
     .drawn_event = ignore_event,
 };
@@ -137,7 +137,7 @@ static void prepare_screen(void)
 {
     static const Color black[DISPLAY_COLORS];
 
-    if (atomic_load(&registered_events[DEVICE_SCREEN])) /* it has a module */
+    if (type_events("screen")) /* it has a module */
         return;
     devices_borrow(&borrower.common);
     take_new_screen(black, false);

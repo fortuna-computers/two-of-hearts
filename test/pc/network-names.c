@@ -107,7 +107,7 @@ static void interfaces_changed_event(Device *d)
 }
 
 static NetworkEvents events = {
-    .common = { DEVICE_NETWORK, added_event, removed_event },
+    .common = { "network", added_event, removed_event },
     .address_found_event = address_found_event,
     .name_found_event = name_found_event,
     .ping_event = ping_event,

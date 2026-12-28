@@ -58,7 +58,7 @@ static void volume_changed_event(Device *d, unsigned volume)
 }
 
 static SoundEvents events = {
-    .common = { DEVICE_SOUND, added_event, removed_event },
+    .common = { "sound", added_event, removed_event },
     .finished_event = finished_event,
     .gap_event = gap_event,
     .volume_changed_event = volume_changed_event,

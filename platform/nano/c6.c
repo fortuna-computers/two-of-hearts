@@ -254,7 +254,7 @@ static const Value values[] = {
 
 Driver c6_driver = {
     .part = { .name = "c6", .lock = &c6_lock, .values = values },
-    .type = DEVICE_NONE,
+    .type = NULL,
     .start = start,
     .stop = stop,
 };

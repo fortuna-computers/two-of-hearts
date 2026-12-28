@@ -408,7 +408,7 @@ static const Action actions[] = {
 SoundDriver sound_driver = {
     .common = { .part = { .name = "sound", .lock = &sound_lock, .values = values,
                           .actions = actions },
-                .type = DEVICE_SOUND,
+                .type = "sound",
                 .uses = &i2c_bus_driver.common,
                 .start = start,
                 .stop = stop },

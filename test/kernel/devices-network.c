@@ -172,7 +172,7 @@ static Error set_interface(Device *d, const NetworkInterface *interface)
 }
 
 static NetworkDriver network = {
-    .common = { .part = { .name = "network" }, .type = DEVICE_NETWORK },
+    .common = { .part = { .name = "network" }, .type = "network" },
     .find_address = find_address,
     .find_name = find_name,
     .ping = ping,
@@ -194,7 +194,7 @@ static NetworkDriver network = {
     .set_interface = set_interface,
 };
 static NetworkDriver simple_network = {
-    .common = { .part = { .name = "simple" }, .type = DEVICE_NETWORK },
+    .common = { .part = { .name = "simple" }, .type = "network" },
 };
 
 static void address_found_event(Device *d, void *o, Error e, const NetworkAddress *list,
@@ -222,7 +222,7 @@ static void failed_event(Device *d, void *o, Error e)
 static void interfaces_changed_event(Device *d) { NOTE("interfaces_changed %s", d->name); }
 
 static NetworkEvents network_events = {
-    .common = { .type = DEVICE_NETWORK },
+    .common = { .type = "network" },
     .address_found_event = address_found_event,
     .name_found_event = name_found_event,
     .ping_event = ping_event,
@@ -351,7 +351,7 @@ static Error get_signal(Device *d, int *signal)
 }
 
 static WifiDriver wifi = {
-    .common = { .part = { .name = "wifi" }, .type = DEVICE_WIFI },
+    .common = { .part = { .name = "wifi" }, .type = "wifi" },
     .set_on = set_on,
     .set_country = set_country,
     .search = search,
@@ -373,7 +373,7 @@ static void network_nearby_event(Device *d, const WifiNetwork *n)
 }
 
 static WifiEvents wifi_events = {
-    .common = { .type = DEVICE_WIFI },
+    .common = { .type = "wifi" },
     .nearby_event = network_nearby_event,
     .search_ended_event = search_ended_event,
     .joined_event = joined_event,
@@ -429,7 +429,7 @@ static Error stop_pairing(Device *d)
 }
 
 static BluetoothDriver bluetooth = {
-    .common = { .part = { .name = "bt" }, .type = DEVICE_BLUETOOTH },
+    .common = { .part = { .name = "bt" }, .type = "bluetooth" },
     .set_on = set_on,
     .set_paired = set_paired,
     .search = search,
@@ -452,7 +452,7 @@ static void paired_event(Device *d, Error e, const BluetoothPairing *p)
 }
 
 static BluetoothEvents bluetooth_events = {
-    .common = { .type = DEVICE_BLUETOOTH },
+    .common = { .type = "bluetooth" },
     .nearby_event = peer_nearby_event,
     .search_ended_event = search_ended_event,
     .type_number_event = type_number_event,

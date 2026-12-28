@@ -402,7 +402,7 @@ static const Action actions[] = {
 SoundDriver sound_driver = {
     .common = { .part = { .name = "sound", .lock = &sound_lock, .values = values,
                           .actions = actions },
-                .type = DEVICE_SOUND, .start = start, .stop = stop },
+                .type = "sound", .start = start, .stop = stop },
     .describe = describe,
     .set_playing = set_playing,
     .play = play,

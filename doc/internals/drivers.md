@@ -29,15 +29,18 @@ they work, then each header.
        v  |                   v  |
  keyboard driver         Wi-Fi driver           platform/<name>/
        |                      |
-   USB driver             C6 driver             DEVICE_NONE
+   USB driver             C6 driver             no type
 ```
 
-Hardware that several drivers share has its own driver below them, with the type
-`DEVICE_NONE`. Modules never see it. The drivers of one platform call each other by name,
+Hardware that several drivers share has its own driver below them, without a
+type. Modules never see it. The drivers of one platform call each other by name,
 up and down; to the common part, each only says which one it `uses`.
 
-The platform gives a list of its drivers, `platform_drivers`. The kernel starts them in
-that order and stops them backwards. One that fails doesn't stop the others.
+A type is a text, such as `"keyboard"`, and there is no list of them: a new one needs no change in the
+common part.
+
+The platform gives a list of its drivers, `platform_drivers`, in any order. The kernel starts each after
+the one that it `uses`, and stops them backwards. One that fails doesn't stop the others.
 
 ## Two structs
 
@@ -140,7 +143,7 @@ them back:
 
 ```c fragment
 static KeyboardEvents borrower = {
-    .common = { DEVICE_KEYBOARD, added_event, removed_event },
+    .common = { "keyboard", added_event, removed_event },
     .key_event = key_event,
 };
 
@@ -194,8 +197,8 @@ goes up if a number changes.
 
 ## Writing a driver
 
-Fill in the struct of its type and put `&driver.common` in the platform's list, after the
-driver it uses. Its name must be no other part's.
+Fill in the struct of its type and put `&driver.common` in the platform's list, and
+its `uses`, if it needs another driver. Its name must be no other part's.
 
 - The common part keeps its status and counts its errors and restarts: the driver does
   nothing for that.
@@ -271,7 +274,7 @@ For the headers of the device types: [`device_events`](#device_events),
 ```c fragment
 struct Driver {
     Part part;
-    DeviceType type;
+    const char *type;
     Driver *uses;
     Error (*start)(void);
     void (*stop)(void);
@@ -283,10 +286,11 @@ What every driver has. It fills in all but `state`, which starts as zeros and be
 the common part. Of [`part`](parts.md#part), only the name, which the log shows:
 
 ```c fragment
-.common = { .part = { .name = "sd" }, .type = DEVICE_DISK, ... }
+.common = { .part = { .name = "sd" }, .type = "disk", ... }
 ```
 
-`part` is the first member, so a `Part` with `is_driver` is also a `Driver`. `uses` is the driver below, or NULL.
+`part` is the first member, so a `Part` with `is_driver` is also a `Driver`. `type` is the type of its devices, or NULL if only
+other drivers use it. `uses` is the driver below, or NULL.
 `start` and `stop` run in the thread "drivers".
 
 ### Device
@@ -308,7 +312,7 @@ module's, which sets it in its `added_event`. A longer name is cut.
 
 ```c fragment
 typedef struct {
-    DeviceType type;
+    const char *type;
     void (*added_event)(Device *);
     void (*removed_event)(Device *, bool restarting);
 } DeviceEvents;
@@ -345,10 +349,10 @@ Prepares the common part. The platform calls it once, after `log_init`.
 void drivers_start(Driver *const list[]);
 ```
 
-Creates the thread "drivers", which starts the drivers of `list` in order, and returns
+Creates the thread "drivers", which starts the drivers of `list`, each after the one it uses, and returns
 when all were tried. NULL ends the list. Modules register before.
 
-A driver that comes before the one it uses is a kernel crash, as are a second call and a
+A driver that uses one that isn't in the list is a kernel crash, as are a second call and a
 name that another part has.
 
 ### drivers_stop
@@ -530,10 +534,11 @@ The error in words, such as "not answering", for the log.
 ### device_events
 
 ```c fragment
+DeviceEvents *type_events(const char *type);
 static inline DeviceEvents *device_events(const Device *d);
 ```
 
-The struct of who hears of this device's type: its module, or the borrower. NULL if there
+The struct of who hears of a type, or of this device's: its module, or the borrower. NULL if there
 is none. It takes no lock, so it also works in interrupts, and the next call may give another.
 
 ### DEVICE_CALL

@@ -96,7 +96,7 @@ static void stop(void)
 }
 
 static DiskDriver driver = {
-    .common = { .part = { .name = "cards" }, .type = DEVICE_DISK, .start = start, .stop = stop },
+    .common = { .part = { .name = "cards" }, .type = "disk", .start = start, .stop = stop },
     .describe = describe,
     .read = read_memory,
     .write = write_memory,

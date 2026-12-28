@@ -149,7 +149,7 @@ static void added_event(Device *d)
     (void)d;
 }
 
-static DeviceEvents stuck_module = { DEVICE_KEYBOARD, added_event, removed_event };
+static DeviceEvents stuck_module = { "keyboard", added_event, removed_event };
 
 static void crash_in_kshell(void)
 {

@@ -207,7 +207,7 @@ static void key_event(Device *d, uint16_t key, bool pressed)
 }
 
 static KeyboardEvents borrower = {
-    .common = { DEVICE_KEYBOARD, added_event, removed_event },
+    .common = { "keyboard", added_event, removed_event },
     .key_event = key_event,
 };
 
