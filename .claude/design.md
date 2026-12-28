@@ -796,7 +796,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
   - `db_open` on a file that isn't valid TOML or JSON, whichever its name says, fails and says at which line.
   - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
   - On the FAT card a database is its TOML or JSON file, written whole on close or on `res_flush` (DECISIONS). A flush also writes the changes other programs made to the same database; those of a program that crashes aren't saved by the crash (DECISIONS "A crash doesn't save a database"). How it is saved: `modules/kernel/view.md`.
-  - Comments are data, under the key `"#"` (DECISIONS). Those in other places: `modules/kernel/view.md`.
+  - A comment is a property of its key, not visible in JSON (`modules/kernel/view.md` "Databases").
 
 ## Modules
 
