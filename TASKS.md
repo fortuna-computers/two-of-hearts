@@ -101,7 +101,7 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.9b `system`: `/dev/clock`, `power`, `random` and `null`; files get real dates. Plan: `.claude/plans/system-devices.md`. | | ✅ | ✅ | M | Opus |
 | 7.9c `system`: reading `/dev/log`. Plan: `.claude/plans/log-device.md`. | 7.5b, 7.9a, 7.9b | ✅ | ✅ | S | Opus |
 | 7.9d `system`: a program uses the five devices, the first to try the way from a program to a device; writing to `/dev/log`, with the program's name, replaces the call `log`. Decisions: `modules/kernel/system.md`. | 7.8, 7.9c | ✅ | | | Opus |
-| 7.10 `settings`: `/settings`, its two layers, and `/settings/secrets`, encrypted on the card. Gives the time zone to `kernel/clock.h` (`modules/kernel/system.md`). | 7.5 | | | | Opus |
+| 7.10 `settings`: `/settings`, its two layers, and `/settings/secrets`, encrypted on the card. With it, `system` reads the time zone and waits for its changes (`modules/kernel/system.md`). | 7.5 | | | | Opus |
 | 7.26 `/mounts`: the database of fs with the mounted cards; removing or adding an entry unmounts or mounts (`design.md` "File systems"). First settle what it shows for a PC folder (OPEN_QUESTIONS). | 7.5 | | | | |
 | 7.11 `storage`: `/dev/sd`, the raw card and its details. | 7.8 | ✅ | | | Opus |
 | 7.7 `copy`: copies and moves between places, and their jobs. | 7.8 | ✅ | | | Opus |
