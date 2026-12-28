@@ -98,7 +98,31 @@ Error db_set_comment(Database *db, const char *key, const char *text);   /* NULL
 
   - Several lines are several `#` lines. Going through the values never shows a comment. A new value keeps the comment of its key; removing the key removes it.
   - In a `.json` file `db_set_comment` is an error, and `db_get_comment` gives an empty text.
-- **The other calls of databases: Claude's proposals, not agreed yet** (2026-12-27): `db_open(path, how, &db, &bad_line)`, `db_close`, `db_get_type`, `db_get_` and `db_set_` for each type. With them and the two above, every JSON document can be built, except a text with a zero character (the file would be refused, with its line) and whole numbers over 64 bits; an empty key would be written `~2` in a path. `db_add`, `db_update`, `db_move` and `db_copy` are set aside until Andre wants them; how things are created in a folder waits for that.
+- **Opening, closing, reading and setting** (Andre, 2026-12-27):
+
+```c
+Error db_open(const char *path, unsigned how, Database **db, int *bad_line);
+Error db_close(Database *db);
+
+Error db_get_type(Database *db, const char *key, ItemType *type);
+Error db_get_bool(Database *db, const char *key, bool *value);
+Error db_get_int(Database *db, const char *key, int64_t *value);
+Error db_get_decimal(Database *db, const char *key, double *value);
+Error db_get_text(Database *db, const char *key, char *text, size_t size, size_t *needed);
+
+Error db_set_null(Database *db, const char *key);
+Error db_set_bool(Database *db, const char *key, bool value);
+Error db_set_int(Database *db, const char *key, int64_t value);
+Error db_set_decimal(Database *db, const char *key, double value);
+Error db_set_text(Database *db, const char *key, const char *value);
+```
+
+  - `how` is as for streams; `OPEN_CREATE` makes a new, empty database. If the file isn't valid, the open fails and `bad_line` says where.
+  - Reading a key that doesn't exist gives `ERROR_NOT_FOUND` and leaves the variable as it was, so it can hold the default. Setting a key creates it, and may change its type.
+  - `db_get_decimal` also reads a whole number; `db_get_int` refuses a decimal.
+  - A text is copied to the program's memory; one that doesn't fit is an error, and `needed` says its size.
+  - Closing saves what changed. It always closes; an error means that the save failed.
+- **Left out by Claude, not discussed yet** (2026-12-27): changing several keys at once (`db_update`), `db_add`, `db_move`, `db_copy`; how a stream, link or folder is created in a folder. Claude's proposals, not agreed: a text with a zero character makes the file refused, with its line; an empty key is written `~2` in a path.
 - **Streams and blocks** (Andre, 2026-12-27; what each does: "Streams", "Blocks" and "The small choices of streams and blocks"):
 
 ```c
