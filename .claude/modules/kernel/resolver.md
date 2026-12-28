@@ -447,6 +447,13 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - The text of a module's database is that of the moment of the open. A folder can't be opened as text.
   - A mapped file can't be opened as a database, nor the reverse: "file open". Why: the two would share memory while the text changes size.
 
+- **2026-12-28, Small choices while building the databases in memory (7.5a1).** (Claude's.)
+  - In an object, a moved or renamed value goes at the end, or takes the place of the one it replaces. Why: a new key goes at the end too, so there is one rule.
+  - The UTF-8 code of kshell moved to `kernel/utilities/utf8.h`. Why: `ramdisk` had its own check, and JSON needs both directions.
+  - A folder answers `DB_COMMENT` with "not supported". Why: its code took any action it didn't know for a move.
+  - `list` works on a copy of the names. Why: `names_add` is the caller's and may be slow, so no lock is held meanwhile.
+  - Decimals: the Nano's C library is exact in both directions (tested with the hard cases), so we have no code of our own for them. The smallest ones, below 2.2e-308, may be written with other digits than on the PC.
+
 ## Open design questions
 
 - Links that the kernel registers, such as `/bin`: a known path that isn't a module's. For the POSIX layer.
