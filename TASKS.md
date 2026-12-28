@@ -15,7 +15,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
 | 2.4e Bluetooth LE mouse, when Andre has one. | Andre | ✅ | ✅ | | |
-| 2.4f The RK302's signal near and far, and how to keep the Wi-Fi fast with it connected. Plan: `.claude/plans/radio-measure.md`. | Andre | ✅ | ✅ | S | Opus |
 | 2.9b The time survives power-off: with an ML2032 on the battery connector, or a DS3231 module on the Qwiic connector. | Andre | ✅ | | | |
 
 ### 3. PC link and test tools

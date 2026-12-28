@@ -15,6 +15,7 @@ typedef enum {
     LINK_SHOW_NUMBER,       // status: what the pairing asks for, a BLE_SM_IOACT_*
     LINK_PAIRED_AGAIN,      // the keyboard asks for a new pairing though we have its keys
     LINK_ENCRYPTED,         // status; also how a pairing ends
+    LINK_UPDATED,           // status: the connection has a new interval, or it was refused
     LINK_REPORT,            // the keyboard sent something: attribute, length, data
 } link_event_type_t;
 
@@ -76,6 +77,14 @@ bool link_same_keys(const link_keyboard_t *keyboard);
 // The next event, until `deadline`, in microseconds since start. False if none came. A
 // disconnection seen here is known to the other functions too.
 bool link_wait(link_event_t *event, int64_t deadline);
+
+// Asks for a connection every `interval_us`, a multiple of 1250, of which the keyboard may skip `skips` in a row when it
+// has nothing to send. The answer is LINK_UPDATED. From then on the
+// keyboard's own requests are refused, until the next connection.
+bool link_ask_interval(int interval_us, int skips);
+
+// Prints what was really agreed.
+void link_print_interval(void);
 
 // NimBLE's number of the open connection.
 uint16_t link_connection(void);

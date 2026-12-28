@@ -71,4 +71,5 @@ sdkconfig.old
 .claude/queue-running
 .claude/queue-tried.json
 .claude/slack-webhook
+bringup/*/build-*/
 bringup/wifi/network.txt

@@ -1,6 +1,10 @@
 // What runs beside the Wi-Fi of bringup/wifi's server. One command per line on TCP port 5002:
 //   START <idle|read|write> <quiet|search>  what the card does and whether Bluetooth searches, until
 //                                           STOP. Restarts the video first. Answers "GO".
+//   KEYBOARD <off|on|ask> <us> <skips>      off: away. on: connected, not asked anything. ask: also
+//                                           asked for its name. us: the connection's interval, 0
+//                                           to leave it; skips: turns the keyboard may skip.
+//                                           Answers "GO" when it is so.
 //   STOP                                    prints the measurements in the log and answers
 //                                           "DONE <ok|failed> <card's MB/s>".
 //   END                                     deletes the card's file. Answers "DONE ok" or "failed".

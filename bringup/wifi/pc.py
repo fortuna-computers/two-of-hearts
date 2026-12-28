@@ -212,9 +212,9 @@ def transfer(address, commands, stream, direction, seconds, damaged=False, slow_
     return ok
 
 
-def ping(address):
+def ping(address, count=20):
     """Only information."""
-    done = subprocess.run(["ping", "-c", "20", "-i", "0.2", address], capture_output=True, text=True)
+    done = subprocess.run(["ping", "-c", str(count), "-i", "0.2", address], capture_output=True, text=True)
     print("ping: " + "; ".join(done.stdout.strip().splitlines()[-2:]), flush=True)
 
 

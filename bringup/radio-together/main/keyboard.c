@@ -5,6 +5,7 @@
 
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 #include "freertos/semphr.h"
 #include "hid.h"
 #include "host/ble_hs.h"
@@ -27,6 +28,13 @@ static uint16_t name_attribute;
 
 static SemaphoreHandle_t answered;
 static int answer_status;
+
+// keyboard_set() asks the main task, which alone may use link.h.
+static QueueHandle_t setups;
+static SemaphoreHandle_t setup_finished;
+static bool setup_done;
+static bool updating;                   // the new interval was asked for and isn't there yet
+static keyboard_setup_t setup = {.connected = true, .asked = true};
 
 // Written by the main and NimBLE's tasks, read by the one that measures.
 static portMUX_TYPE stats_lock = portMUX_INITIALIZER_UNLOCKED;
@@ -128,8 +136,10 @@ static bool read_layout(void)
 bool keyboard_connect(void)
 {
     answered = xSemaphoreCreateBinary();
-    if (answered == NULL) {
-        printf("FAILED: no memory for the keyboard's answers\n");
+    setup_finished = xSemaphoreCreateBinary();
+    setups = xQueueCreate(1, sizeof(keyboard_setup_t));
+    if (answered == NULL || setup_finished == NULL || setups == NULL) {
+        printf("FAILED: no memory for the keyboard's answers and setups\n");
         return false;
     }
     for (int round = 0; round < ROUNDS; round++)
@@ -170,24 +180,102 @@ static void come_back(void)
     taskEXIT_CRITICAL(&stats_lock);
 }
 
-void keyboard_follow(void)
+static void set_stats(bool wanted, bool asked, bool connected)
 {
     taskENTER_CRITICAL(&stats_lock);
-    stats.connected = true;
+    stats.wanted = wanted;
+    stats.asked = asked;
+    stats.connected = connected;
     taskEXIT_CRITICAL(&stats_lock);
+}
+
+static void finish_setup(bool done)
+{
+    updating = false;
+    setup_done = done;
+    xSemaphoreGive(setup_finished);
+}
+
+static bool bring_back(void)
+{
+    printf("STEP: press a key on the keyboard, more than once if nothing happens\n");
+    int64_t connected_at;
+    return link_await(&keyboard, RETURN_MS, &connected_at) == LINK_BACK;
+}
+
+// Ends with finish_setup(), at once or when the new interval is there.
+static void begin_setup(const keyboard_setup_t *wanted)
+{
+    const bool was_away = !setup.connected;
+    setup = *wanted;
+    state = (keys_state_t){0};
+    if (!setup.connected) {
+        const bool gone = was_away || link_disconnect();
+        set_stats(false, false, false);
+        finish_setup(gone);
+        return;
+    }
+    if (was_away && !bring_back()) {
+        setup.connected = false;
+        finish_setup(false);
+        return;
+    }
+    set_stats(true, setup.asked, true);
+    updating = setup.interval_us != 0;
+    if (!updating)
+        finish_setup(true);
+    else if (!link_ask_interval(setup.interval_us, setup.skips))
+        finish_setup(false);
+}
+
+static void on_updated(int status)
+{
+    if (status != 0)
+        printf("the new interval failed: %s (0x%x)\n", link_status_words(status), status);
+    link_print_interval();
+    if (updating)
+        finish_setup(status == 0);
+}
+
+static void on_event(const link_event_t *event)
+{
+    if (event->type == LINK_REPORT) {
+        on_report(event);
+    } else if (event->type == LINK_UPDATED) {
+        on_updated(event->status);
+    } else if (event->type == LINK_DISCONNECTED) {
+        printf("disconnected: %s (0x%x)\n", link_status_words(event->status), event->status);
+        if (updating)
+            finish_setup(false);
+        come_back();
+    }
+}
+
+void keyboard_follow(void)
+{
+    set_stats(true, true, true);
+    link_print_interval();
     int64_t next = esp_timer_get_time();
     while (true) {
+        keyboard_setup_t wanted;
+        if (xQueueReceive(setups, &wanted, 0) == pdTRUE)
+            begin_setup(&wanted);
         link_event_t event;
-        if (!link_wait(&event, next)) {
-            ask_name();
-            next = MAX(next + ASK_EVERY_US, esp_timer_get_time());
-        } else if (event.type == LINK_REPORT) {
-            on_report(&event);
-        } else if (event.type == LINK_DISCONNECTED) {
-            printf("disconnected: %s (0x%x)\n", link_status_words(event.status), event.status);
-            come_back();
+        if (link_wait(&event, next)) {
+            on_event(&event);
+            continue;
         }
+        if (setup.connected && setup.asked)
+            ask_name();
+        next = MAX(next + ASK_EVERY_US, esp_timer_get_time());
     }
+}
+
+bool keyboard_set(const keyboard_setup_t *wanted)
+{
+    xQueueSend(setups, wanted, portMAX_DELAY);
+    xSemaphoreTake(setup_finished, portMAX_DELAY);
+    return setup_done;
 }
 
 static int on_heard(struct ble_gap_event *event, void *arg)
@@ -216,7 +304,8 @@ static bool start_search(void)
 bool keyboard_begin_measure(bool search)
 {
     taskENTER_CRITICAL(&stats_lock);
-    stats = (keyboard_stats_t){.connected = stats.connected};
+    stats = (keyboard_stats_t){
+        .wanted = stats.wanted, .asked = stats.asked, .connected = stats.connected};
     taskEXIT_CRITICAL(&stats_lock);
     searching = search && start_search();
     return searching == search;
@@ -235,13 +324,18 @@ keyboard_stats_t keyboard_end_measure(void)
 
 bool keyboard_report(const keyboard_stats_t *stats)
 {
+    if (!stats->wanted) {
+        printf("keyboard: away\n");
+        return true;
+    }
+    link_print_interval();
     printf("keyboard: %s, lost %d times; %d answers, %d failed, %.1f ms on average, %.1f at worst; "
            "%d keys pressed; %d advertisements heard\n",
            stats->connected ? "connected" : "NOT connected", stats->losses, stats->answers,
            stats->failures, stats->answers > 0 ? stats->total_us / 1000.0 / stats->answers : 0,
            stats->worst_us / 1000.0, stats->pressed, stats->heard);
     const bool ok = stats->connected && stats->losses == 0 && stats->failures == 0 &&
-                    stats->answers > 0;
+                    (!stats->asked || stats->answers > 0);
     if (!ok)
         printf("FAILED: the keyboard was not there all the time\n");
     return ok;

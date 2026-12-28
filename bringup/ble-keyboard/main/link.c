@@ -1,6 +1,7 @@
 #include "link.h"
 
 #include <inttypes.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -35,6 +36,7 @@
 #define CONNECT_TIMEOUT_MS 10000
 #define PAIR_TIMEOUT_MS 40000       // NimBLE itself gives up after 30 s without an answer
 #define DISCONNECT_TIMEOUT_MS 5000
+#define SILENCE_TIMEOUT_MS 6000     // of a connection; with room for 20 skipped turns
 
 #define MAX_FOUND 64
 #define MAX_EVENTS 64
@@ -58,6 +60,7 @@ typedef struct {
 static QueueHandle_t events;
 static uint8_t own_address_type;
 static uint16_t connection = BLE_HS_CONN_HANDLE_NONE;
+static atomic_bool own_interval;        // set by us, so the keyboard may not change it
 
 // Those of the first pairing, or those found after a reset.
 static struct ble_store_value_sec first_keys;
@@ -145,6 +148,25 @@ uint16_t link_connection(void)
     return connection;
 }
 
+bool link_ask_interval(int interval_us, int skips)
+{
+    const uint16_t interval = interval_us / 1250;
+    const struct ble_gap_upd_params params = {
+        .itvl_min = interval, .itvl_max = interval, .latency = skips,
+        .supervision_timeout = SILENCE_TIMEOUT_MS / 10};
+    own_interval = true;
+    return nimble_ok("asking for another interval", ble_gap_update_params(connection, &params));
+}
+
+void link_print_interval(void)
+{
+    struct ble_gap_conn_desc description;
+    if (nimble_ok("reading the connection", ble_gap_conn_find(connection, &description)))
+        printf("connection: every %.2f ms, the keyboard may skip %u, given up after %d ms\n",
+               description.conn_itvl * 1.25, description.conn_latency,
+               description.supervision_timeout * 10);
+}
+
 // Waits for one type of event and drops the others.
 static bool wait_for(link_event_type_t type, int timeout_ms, link_event_t *event)
 {
@@ -218,6 +240,7 @@ static int on_gap_event(struct ble_gap_event *event, void *arg)
         on_advertisement(&event->disc);
         break;
     case BLE_GAP_EVENT_LINK_ESTAB:
+        own_interval = false;
         post(LINK_CONNECTED, event->link_estab.status, event->link_estab.conn_handle);
         break;
     case BLE_GAP_EVENT_DISCONNECT:
@@ -229,6 +252,15 @@ static int on_gap_event(struct ble_gap_event *event, void *arg)
     case BLE_GAP_EVENT_ENC_CHANGE:
         post(LINK_ENCRYPTED, event->enc_change.status, event->enc_change.conn_handle);
         break;
+    case BLE_GAP_EVENT_CONN_UPDATE:
+        post(LINK_UPDATED, event->conn_update.status, event->conn_update.conn_handle);
+        break;
+    case BLE_GAP_EVENT_CONN_UPDATE_REQ:
+    case BLE_GAP_EVENT_L2CAP_UPDATE_REQ:
+        if (!own_interval)
+            break;
+        printf("the keyboard asked for another interval: refused\n");
+        return BLE_ERR_CONN_PARMS;
     case BLE_GAP_EVENT_NOTIFY_RX:
         post_report(event->notify_rx.om, event->notify_rx.attr_handle,
                     event->notify_rx.conn_handle);

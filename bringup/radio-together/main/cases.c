@@ -123,11 +123,27 @@ static bool stop_case(void)
     return ok;
 }
 
+static bool set_keyboard(const char *state, int interval_us, int skips)
+{
+    if (!has_keyboard) {
+        printf("FAILED: there is no keyboard\n");
+        return false;
+    }
+    const bool asked = strcmp(state, "ask") == 0;
+    const keyboard_setup_t setup = {.connected = asked || strcmp(state, "on") == 0, .asked = asked,
+                                    .interval_us = interval_us, .skips = skips};
+    return keyboard_set(&setup);
+}
+
 static void obey(int client, const char *line)
 {
-    char card[8], bluetooth[8], answer[48];
+    char card[8], bluetooth[8], keyboard[8], answer[48];
+    int interval_us, skips;
     if (sscanf(line, "START %7s %7s", card, bluetooth) == 2)
         snprintf(answer, sizeof(answer), "%s\n", start_case(card, bluetooth) ? "GO" : "FAILED");
+    else if (sscanf(line, "KEYBOARD %7s %d %d", keyboard, &interval_us, &skips) == 3)
+        snprintf(answer, sizeof(answer), "%s\n",
+                 set_keyboard(keyboard, interval_us, skips) ? "GO" : "FAILED");
     else if (strcmp(line, "STOP") == 0) {
         const bool ok = stop_case();
         snprintf(answer, sizeof(answer), "DONE %s %.2f\n", ok ? "ok" : "failed", card_speed);
