@@ -634,7 +634,7 @@ Kernel calls with which one program in the GUI, and the PC over its link, look i
 
 Task 7.8, being designed since 2026-12-28. Its folders: "Communication between programs (IPC)" below.
 
-- **Starting a program**: `process_start(&description, &number)` (DECISIONS "A program is started by a call of its own"). The description has the program's path, `args`, `folder`, `env`, and what it is handed, by path or already open: `input`, `output`, `error` and any others. Pipes are streams that the shell creates in its own folder (DECISIONS).
+- **Starting a program**: `process_start(&description, &number)` (DECISIONS "A program is started by a call of its own"). The description has the program's path, `args`, `folder`, `env`, and what it is handed, by path or already open, each with a name: the standard `input`, `output` and `error`, and any others. The program or thread asks for each by its name (DECISIONS "What is handed over has a name"). Pipes are streams that the shell creates in its own folder (DECISIONS).
 - **When its parent ends**, a program goes on, with `parent` 0, unless it was started with `ends_with_parent` (DECISIONS "Programs go on when their parent ends, unless started with `ends_with_parent`").
 - **`signals`** is there from the start; until the program opens it, "stop" ends the program directly (DECISIONS "Every program has `signals` from the start").
 - **Signals are for the whole program**, never for one thread (DECISIONS "Only the whole program gets signals, not one thread").
@@ -646,7 +646,7 @@ Open:
 - Ending: what `ended` says after a stop. Whether `pc-link` uses `ends_with_parent` for what the PC starts (Claude's proposal, not agreed yet).
 - `signals`: the details of the function that interrupts the program, such as what a call that was waiting returns.
 - Turning into another program (`exec`): decided as a new description written to its own entry, which no longer exists as such. How `vfork` fits: it may need nothing from the kernel, if the library runs the child's few steps inside the parent and `exec` starts the program (to check in the early test).
-- Threads: starting one, and how it finds what it was handed (the same for a program); waiting for its end; what the end of the main one means.
+- Threads: starting one; waiting for its end; what the end of the main one means.
 - Memory: asking for the next piece, mapped blocks with memory protection, loading code while running.
 - How what `pc-link` and kshell open is counted.
 - The keys of `info` and `settings`, and the limits.

@@ -24,7 +24,7 @@ All 14 were decided with Andre on 2026-12-22 (DECISIONS). What is still to defin
 
 The description that starts a program names its `input`, `output` and `error` by path, so each is opened again, from the start of the file. In POSIX a program and the ones it starts share the open file and its position: in `(date; ls) > out.txt`, `ls` writes after `date`. With paths, `ls` would write over it. POSIX also hands over any number of open files, not three.
 
-Decided: the description can also hand over a resource the parent has open, under any name or number, and the position belongs to the open resource in the kernel, shared by whoever holds it. Only a stream has a position (`resolver.md` "Only streams have a position"), so a file is handed over as one. From the PC, paths are still enough.
+Decided: the description can also hand over a resource the parent has open, under any name (DECISIONS "What is handed over has a name"; the library uses `3` and so on for its numbers), and the position belongs to the open resource in the kernel, shared by whoever holds it. Only a stream has a position (`resolver.md` "Only streams have a position"), so a file is handed over as one. From the PC, paths are still enough.
 
 Functions (4): `popen` `posix_spawn` `posix_spawnp` `system`
 
