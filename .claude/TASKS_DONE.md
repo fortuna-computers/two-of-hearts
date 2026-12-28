@@ -67,6 +67,7 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 - [x] 4.2i Kshell on the Nano over the cable: opened by the button BOOT, `platform/nano/button.c`, by Ctrl-\ from the PC, or by a key after a crash, `platform/nano/system.c`; `make nano-kshell`, and tests that type in kshell, `scripts/nano.py`; described in `doc/internals/nano.md`; done 2026-12-26.
 
 ### 5. Kernel drivers (ESP32-P4) and interfaces
+- [x] 5.6 The Nano's driver `sd` for the microSD card, with its crash calls, `platform/nano/sd.c` and `sd-crash.c`, test `sd`; done 2026-12-27.
 
 - [x] 5.1a The platform interface on the Nano, over FreeRTOS, `platform/nano`: the kernel starts and logs on the cable (`make nano`, `nano-flash`, `nano-log`), and the platform and kernel tests run there, chosen and timed from the PC (`make nano-test`), `test/nano` and `scripts/nano.py`; described in `doc/internals/nano.md`; done 2026-12-25.
 - [x] 5.1b Kernel crashes on the Nano: faults, stack overflows, IDF's aborts and blocked interrupts end as `kernel_crash`, with the thread, the functions and the registers, `platform/nano/fault.c`; `scripts/nano.py` turns the addresses into names; tested in `test/nano/crash.c`; described in `doc/internals/nano.md` "Crashes"; done 2026-12-25.

@@ -2,8 +2,8 @@
 get_filename_component(NANO_ROOT ${CMAKE_CURRENT_LIST_DIR}/../.. ABSOLUTE)
 
 # The IDF components that platform/nano uses.
-set(NANO_REQUIRES bootloader_support esp_app_format esp_driver_gpio esp_driver_i2c esp_event esp_hal_systimer esp_hal_uart esp_hal_usb esp_hal_wdt esp_hosted esp_hw_support esp_mm esp_partition esp_psram
-                  esp_system esp_timer heap nvs_flash riscv)
+set(NANO_REQUIRES bootloader_support esp_app_format esp_driver_gpio esp_driver_i2c esp_driver_sdmmc esp_event esp_hal_sd esp_hal_systimer esp_hal_uart esp_hal_usb esp_hal_wdt esp_hosted esp_hw_support esp_mm esp_partition esp_psram
+                  esp_system esp_timer heap nvs_flash riscv sdmmc)
 
 # Adds to the component all but the two main.c. Call it after idf_component_register.
 function(nano_add_kernel)
@@ -28,6 +28,8 @@ function(nano_add_kernel)
         console_read=kernel_console_read mem_free=kernel_mem_free)
     # gnu17, not c17: IDF's headers use "asm".
     target_compile_options(${COMPONENT_LIB} PRIVATE -std=gnu17 -Wall -Wextra -Werror)
+    # sd.c: the SDMMC controller is never deleted.
+    target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=sd_host_del_controller")
     # fault.c has the functions that take their place.
     target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler"
                           "-Wl,--wrap=xt_unhandled_exception" "-Wl,--wrap=panicHandler")

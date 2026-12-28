@@ -4,8 +4,8 @@ The kernel on the board, a Waveshare ESP32-P4-Nano. It is the same `kernel/` as 
 [emulator](emulator.md), over the Nano's version of the
 [platform interface](platform.md), in `platform/nano/`. That version uses FreeRTOS and the
 rest of ESP-IDF. So far its only drivers are those of the
-[I2C bus](#the-i2c-bus), the [clock](#the-clock), the [NVRAM](#nvram), the [USB port](#usb) and the
-[C6](#the-c6), the chip with the radio.
+[I2C bus](#the-i2c-bus), the [clock](#the-clock), the [NVRAM](#nvram), the [USB port](#usb), the
+[microSD card](#the-microsd-card) and the [C6](#the-c6), the chip with the radio.
 
 ## Building and running
 
@@ -330,6 +330,34 @@ from pc_link import Nano
 with Nano.start() as board:
     board.run("pc-link", "test", "usb", "20", seconds=150)
 ```
+
+## The microSD card
+
+The driver `sd` (`platform/nano/sd.c`) has the card in the Nano's slot, through
+[`disk.h`](drivers.md#diskh), on 4 lines at 40 MHz. The module [fs](fs.md) mounts it.
+
+- **In and out.** The slot has no line that tells of a card, so the driver is asked by
+  [`check`](drivers.md#check). A card that stops answering is switched off and on. If one answers
+  then, the driver is restarted; otherwise the device is removed.
+- **Which cards.** Cards from before SD 2.0, of up to 2 GB, aren't found. A card that fails to start
+  3 times is left alone until it is taken out.
+- **Errors.** A transfer spoiled on the wires is tried 3 times. If the card answers but the transfer
+  keeps failing, it is `ERROR_DISK_DAMAGED`.
+- **The C6** is on the other slot of the same SDMMC controller, which is created once and never
+  deleted.
+
+`show sd` has `sectors` and `clock_khz`, both 0 without a card.
+
+### Crash calls
+
+`crash_disk_read` and `crash_disk_write` (`platform/nano/sd-crash.c`) use only the registers: no
+interrupts, locks, memory or IDF driver. The first call resets the controller and starts the card
+again, at 20 MHz, so afterwards neither the C6 nor the normal calls work. The data moves through the
+controller's DMA, at most 8 sectors at a time: on this chip the CPU can't empty the FIFO itself.
+They need the driver to be running, and give `ERROR_GONE` if it isn't.
+
+The test `sd` needs a card with a partition table. It writes only to 8 sectors just before the first
+partition, and puts back what was there. It also reads the card while `c6` restarts.
 
 ## The C6
 

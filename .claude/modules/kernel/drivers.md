@@ -44,6 +44,7 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `platform/nano/main/idf_component.yml` | The versions of Espressif's libraries (USB, `esp_hosted`); `test/nano/main` links to it, and each project has its `dependencies.lock` |
 | `test/nvram-common.h` | What the tests of both NVRAMs share |
 | `test/pc/hid.c` | Both, with the standard's descriptions, others by hand and random ones |
+| `platform/nano/sd.c`, `sd.h`, `sd-crash.c`, `test/nano/sd.c` | The Nano's driver `sd`: the microSD card, and its crash calls |
 
 ## Decisions
 

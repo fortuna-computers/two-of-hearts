@@ -17,6 +17,7 @@
 #include "kernel.h"
 #include "log.h"
 #include "nano.h"
+#include "sd.h"
 #include "platform.h"
 #include "riscv/rvruntime-frames.h"
 #include "usb.h"
@@ -37,6 +38,7 @@ void nano_init(void)
     rtc_driver_init();
     nvram_init();
     usb_init();
+    sd_init();
     c6_init();
     button_init();
     /* The PC tool compares the program's hash with what was built, to know whether to flash. */
