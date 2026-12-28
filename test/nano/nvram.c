@@ -89,10 +89,13 @@ static void test_changes(void)
     CHECK(nvram_remove(current, "test-a") == OK);
 }
 
+/* Not all the drivers: with the variables of all the tests, the internal RAM is too little for c6. */
+static Driver *const only_this[] = { &nvram_driver.common, NULL };
+
 void kernel_main(void)
 {
     events_register(&events.common);
-    drivers_start(platform_drivers);
+    drivers_start(only_this);
     CHECK(current != NULL);
     if (!current)
         test_end();

@@ -160,10 +160,13 @@ static void test_stuck(void)
     CHECK(current && codec_answers());
 }
 
+/* Not all the drivers: with the variables of all the tests, the internal RAM is too little for c6. */
+static Driver *const only_this[] = { &i2c_bus_driver.common, NULL };
+
 void kernel_main(void)
 {
     events_register(&events.common);
-    drivers_start(platform_drivers);
+    drivers_start(only_this);
     CHECK(current != NULL);
     if (!current)
         test_end();

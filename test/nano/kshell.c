@@ -25,6 +25,9 @@ static bool IRAM_ATTR ask(gptimer_handle_t timer, const gptimer_alarm_event_data
     return false; /* thread_wake has already asked for the switch */
 }
 
+/* Not all the drivers: with the variables of all the tests, the internal RAM is too little for c6. */
+static Driver *const no_drivers[] = { NULL };
+
 void kernel_main(void)
 {
     const gptimer_config_t config = {
@@ -40,7 +43,7 @@ void kernel_main(void)
 
     part_register(&part);
     programs_init();
-    drivers_start(platform_drivers);
+    drivers_start(no_drivers);
     kshell_init();
     ESP_ERROR_CHECK(gptimer_new_timer(&config, &timer));
     ESP_ERROR_CHECK(gptimer_register_event_callbacks(timer, &callbacks, NULL));

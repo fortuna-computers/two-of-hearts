@@ -49,6 +49,30 @@ CONFIG_ESP_HOSTED_HOST_FEAT_SYSTEM=y
 # The library's Wi-Fi comes with the driver wifi.
 # CONFIG_ESP_HOSTED_HOST_FEAT_WIFI is not set
 
+# The network. Our calls take lwIP's lock instead of sending it messages, and lwIP checks that they do.
+CONFIG_LWIP_TCPIP_CORE_LOCKING=y
+CONFIG_LWIP_TCPIP_CORE_LOCKING_INPUT=y
+CONFIG_LWIP_CHECK_THREAD_SAFETY=y
+# Core 1 is the video's.
+CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y
+# Its data in the PSRAM: one full connection may have over 100 KB, and the internal RAM is for the
+# drivers that need it.
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+# Any number: with a limit, 127.0.0.1 loses packets.
+CONFIG_LWIP_LOOPBACK_MAX_PBUFS=0
+# Above our 32: visitors not yet accepted, old connections, DHCP and DNS count too.
+CONFIG_LWIP_MAX_ACTIVE_TCP=64
+CONFIG_LWIP_MAX_LISTENING_TCP=32
+CONFIG_LWIP_MAX_UDP_PCBS=40
+# From esp_hosted's own speed test for the P4, as in bringup/wifi.
+CONFIG_LWIP_TCP_SND_BUF_DEFAULT=41760
+CONFIG_LWIP_TCP_WND_DEFAULT=65535
+CONFIG_LWIP_TCP_RECVMBOX_SIZE=32
+CONFIG_LWIP_UDP_RECVMBOX_SIZE=32
+CONFIG_LWIP_TCPIP_RECVMBOX_SIZE=32
+CONFIG_LWIP_IP_REASS_MAX_PBUFS=15
+CONFIG_LWIP_TCP_SACK_OUT=y
+
 # A kernel crash lists the functions that led to it.
 CONFIG_COMPILER_OPTIMIZATION_DEBUG=y
 CONFIG_ESP_SYSTEM_USE_FRAME_POINTER=y

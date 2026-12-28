@@ -44,7 +44,6 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 | 5.8d Nano: `bt` pairs, and paired peers come back. Plan: `.claude/plans/bt-pairing.md`. | 5.8c, Andre | ✅ | ✅ | M | Opus |
 | 5.8e Nano: the driver `bt_keyboard`. Plan: `.claude/plans/bt-keyboard.md`. | 5.7a, 5.8d, Andre | ✅ | ✅ | M | Opus |
 | 5.8f Nano: the driver `bt_mouse`. Plan: `.claude/plans/bt-mouse.md`. | 5.8e, a Bluetooth LE mouse, Andre | ✅ | ✅ | S | Opus |
-| 5.10b Nano: the driver `network` over lwIP: TCP and UDP. Plan: `.claude/plans/network-lwip.md`. | 3.7a2 | ✅ | ✅ | L | Opus |
 | 5.10c Nano: names, ping and interfaces of `network`. Plan: `.claude/plans/network-names.md`. | 5.10b | ✅ | ✅ | M | Opus |
 | 5.10d Nano: the driver `wifi`. Plan: `.claude/plans/wifi-driver.md`. | 5.8b, 5.10c | ✅ | ✅ | M | Opus |
 | 5.10e The network's speed through the OS, over Wi-Fi. Plan: `.claude/plans/network-speed.md`. | 5.10d | ✅ | ✅ | S | Opus |

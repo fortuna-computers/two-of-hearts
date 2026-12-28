@@ -51,6 +51,9 @@ static void on_end(int number, const ProgramEnd *end, void *arg)
     atomic_store((atomic_bool *)arg, true);
 }
 
+/* Not all the drivers: with the variables of all the tests, the internal RAM is too little for c6. */
+static Driver *const no_drivers[] = { NULL };
+
 void kernel_main(void)
 {
     static atomic_bool ended;
@@ -60,7 +63,7 @@ void kernel_main(void)
     part_register(&part);
     void *file = program_file("stuck", &size); /* registers the part rom, before the drivers start */
     programs_init();
-    drivers_start(platform_drivers);
+    drivers_start(no_drivers);
     kshell_init();
 
     CHECK(program_start("stuck", file, size, on_end, &ended, &number) == CODE_OK);
