@@ -1,0 +1,6 @@
+# As the OS has it.
+CONFIG_FREERTOS_HZ=1000
+# A program that calculates leaves no time to the idle task.
+# CONFIG_ESP_TASK_WDT_EN is not set
+# IDF would lock its own list of protected areas; areas.c has ours.
+# CONFIG_SPIRAM_PRE_CONFIGURE_MEMORY_PROTECTION is not set

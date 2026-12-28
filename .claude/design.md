@@ -175,7 +175,7 @@ The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a
 
 - **The kshell button**: the platform tells the kernel "the user asked for kshell"; on the Nano it is BOOT (DECISIONS "The kshell button is in the platform interface"). It calls `kshell_ask` (4.2d; BOOT in 4.2i).
 
-- **Memory protection** is a compile-time option (DECISIONS). The kernel says which areas a program may use; the platform enforces it. On the P4 that means program (user) mode and the PMP. ESP-IDF 6.1 runs everything in machine mode and already uses part of the PMP's list ("Memory of a program" below). The trial is 5.1d1.
+- **Memory protection** is a compile-time option (DECISIONS). The kernel says which areas a program may use; the platform enforces it. On the P4 that means program (user) mode and the PMP. ESP-IDF 6.1 runs everything in machine mode and already uses part of the PMP's list ("Memory of a program" below), so ours replaces it. The trial (5.1d1) worked.
 - **Calls to the kernel** go through one gate: a trap when protection is on, a direct call when it is off. The program says which call it wants by number (DECISIONS "Programs and the gate (6.2)").
 
 ### Emulator
@@ -652,10 +652,20 @@ All decided, except what is marked "to define" or "to test":
 
 A program starts with 64 KB and grows in pieces, each twice the one before (DECISIONS). Shared blocks are apart.
 
-To test in 5.1d1, with memory protection:
-- How many PMP entries are left for us. Only the running program's pieces need one each (sizes that are powers of two, aligned, fit one entry), swapped when the kernel switches programs. ESP-IDF 6.1 (`cpu_region_protect.c`) uses entries up to 15 on chips before revision 3. From revision 3 it goes up to 30, but leaves 8, 9 and 14 to 26 empty if its own memory protection (`CONFIG_ESP_SYSTEM_MEMPROT`) is off; with it on, it fills nearly all of them, up to 31.
-- The order of the entries: the first match wins, and ESP-IDF's are locked, so they hold for programs too. Those that open the internal memory (4 to 9) and the registers (27) come before any free one, so its list has to be replaced by ours (read 2026-12-27; `plans/protection-trial.md`).
-- If there are too few: programs that need a lot start with a bigger first piece, or only the kernel is protected (DECISIONS), which needs very few entries.
+**Memory protection: the trial** (measured 2026-12-27, `bringup/protection`, IDF 6.1.1, core 0). It works whole: a program in user mode reaches only its code, variables and stack. Two things of ours are needed, the chip's module of permissions (PMS) and a table of vectors, both small. Waits for Andre's answer (OPEN_QUESTIONS "Memory protection after the trial").
+- **Refused**, each as a fault with the address: reading and writing the kernel's variables, both heaps, another program's memory and the kernel's code, also through the addresses without cache; the flash, address 0, the peripherals' registers and the interrupt controller; jumping into the kernel, another program or its own variables and stack; writing its own code or outside its part of the stack; machine-mode instructions. For some registers the fault's `mepc` is one instruction off, but the address is right.
+- **What the bootloader locks**, on core 0 only: entries 0 to 3 and 27. On core 1 it leaves the list empty.
+  - 0, the interrupt controller: closed to user mode anyway, by the controller itself.
+  - 1, the core's own modules (stack guard, cache, monitors): open to programs. Clearing user mode's bits for them in `PMS_CORE0_UM_HP_PERI_PMS_REG0_REG` closes it, so no bootloader of ours is needed. Tried on the stack guard's module; the bits of the cache and the others were cleared too, but not tried one by one.
+  - 2 and 3, the ROM: programs can read and run it. It has no secrets.
+- **The list that worked**, all unlocked: 5 and 6 the program's code (`TOR`, read and run), 7 its variables, which begin where the code ends (read and write), 8 and 9 its stack (read and write), 10 the peripherals' registers (nothing, hiding 27). Every other entry is empty: user mode is refused what no entry has. A "refuse everything" entry must not be there, since it would also switch off the kernel's entries after it.
+- **Entries left**: 21. The shared page of the gate takes 1, and the lock of the kernel's own code and constants 8, as today. So 12 stay for a program's further pieces of memory (7.8), one each, if their sizes are powers of two and aligned.
+- **The lock of the kernel's code** (`protection.c`) also holds for programs: they can't write there, but can read it and run it, without the kernel's rights. The chip has no register to make it the kernel's only (`mseccfg`).
+- **Interrupts and changes of thread**: two programs that check their memory, registers and floating point, a kernel thread and a timer, 60 s and 331,000 changes, nothing damaged. Hardware loops work too. FreeRTOS gives the next thread the `mstatus` of the interrupted one, and with it its mode: with IDF's vectors, `--wrap=vTaskSwitchContext` must keep each thread's own (`traps.S`). With ours it isn't needed, as FreeRTOS never sees user mode.
+- **A wild `sp`**: with IDF's vectors, 172 bytes of the kernel's memory were damaged. With ours, none, also with `sp` at 0 or in the peripherals, and `gp` and `tp` can have anything. 21 instructions on the way in and 16 on the way back (4 more for an interrupt of the kernel): `mscratch` holds the kernel's part of the stack while a program runs, the registers go there, and IDF's handlers go on as always.
+- **For whoever writes the vectors**: the table must be in the program's image, not filled at run time (it is read as instructions, past the data's cache). And a call must leave the trap by `mret`: with a jump, core 0 got no more interrupts, 3 times of 3; why isn't known.
+- **The kernel's part of the stack** was above the program's, in the same stack. Then the guard's limits and FreeRTOS's struct don't change at each call, as they do in today's gate.
+- **Times**, averages of 100,000: a call by `ecall` 0.35 us with our vectors and 0.86 with IDF's; a direct one that changes stacks 0.30 (a short version; the real gate takes 0.6). A change of thread 4.1 us, and 0.14 more with the areas.
 
 ### Communication between programs (IPC)
 
