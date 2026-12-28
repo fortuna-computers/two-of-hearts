@@ -549,8 +549,8 @@ The commands (DECISIONS "Kshell's list of commands and small choices", "Kshell u
 | `edit PATH` | opens the text editor, for files and databases | no |
 | `set PATH KEY VALUE` | changes one key of a database | no |
 | `unset PATH KEY` | deletes one key of a database | no |
-| `format sd` | asks, ends the OS, then erases a card and prepares it as FAT32 or exFAT | open |
-| `repair sd` | asks, ends the OS, then checks a card and frees lost space | open |
+| `format sd` | asks, ends the OS, then erases a card and prepares it as FAT32 or exFAT | yes |
+| `repair sd` | asks, ends the OS, then checks a card and frees lost space | yes |
 | `date` | shows or sets the date and time | no |
 | `restart` | restarts the computer | yes |
 | `help` | lists the commands, or explains one | yes |

@@ -6,7 +6,7 @@ Two parts, both in `kshell/`: the formatting code (11.1a), which knows only sect
 
 ## Open design questions
 
-- Whether they also work after a kernel crash.
+- The small choices of the commands (Claude's proposals, being discussed).
 
 ## Decisions
 
