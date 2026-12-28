@@ -53,6 +53,7 @@ To move to the plan when it is written, and from there to `doc/`.
   - `Error list_next(List *list, char *name, size_t size, Entry *entry);` gives the next key, or the name `""` after the last. `entry` may be `NULL`: only the name. A name that doesn't fit is an error, and the place doesn't move.
   - `void list_close(List *list);` also frees the names that a module gave. The kernel does it when a program ends without.
   - `Entry`: `type`, `size`, `changed`, `executable`, `read_only`, `id`, as `FileInfo`; 0 for what the thing doesn't have. A link's target isn't in it: `db_get_text(db, "music/to", ...)`. Why the entry comes with the name: `ls -l` of a folder with many files would otherwise search the folder once for each file.
+  - `Entry` is to be replaced: it knows about files, against DECISIONS "The database calls don't know what a key means".
   - Rejected: `db_next(db, ...)` with the place kept in the open database.
 
 ## Decisions
