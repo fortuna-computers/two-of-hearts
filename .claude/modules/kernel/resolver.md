@@ -22,7 +22,7 @@ Error (*update)(Resource *resource, const DbChange *changes);          /* at a f
 - **A stream of a module has `read` and `write`, which never wait** (Decisions, "Modules never wait"). They do what is possible now; the resolver puts the program to sleep, with its time limit, and tries again when the module calls `resolver_ready`:
 
 ```c
-Error (*read)(Resource *resource, void *to, size_t size, size_t *got);
+Error (*read)(Resource *resource, uint64_t *position, void *to, size_t size, size_t *got);
 Error (*write)(Resource *resource, const void *from, size_t size, size_t *written);
 void resolver_ready(Resource *resource);     /* the module calls it: something to read, or room to write */
 ```
@@ -31,10 +31,12 @@ void resolver_ready(Resource *resource);     /* the module calls it: something t
 
 - **Events, such as keys, are kept by the module** (Decisions, "A module keeps its own events"), in memory of its own with its own limit, and its `read` gives them. A `Queue`, from the kernel utilities (DECISIONS "Kernel utilities"), does it for the modules that want it; it knows nothing of the resolver. So all streams of modules are of one kind.
 
+- **The resolver keeps a position for each open stream** and gives it to `read`, which moves it forward (Decisions, "The resolver keeps the position of each reader"). It starts at 0 and the module says what it counts: lines in `/dev/log`, bytes in a file. A keyboard or a connection ignores it.
+
 To settle, in this order:
 
 1. (Settled, above.) Left: the name of that struct. `Resource` is already, in `res_wait` and `res_lock` (`view.md`), what a program has open.
-2. The callbacks, with their signatures: what `read` answers when there is nothing now, streams where every reader gets everything (`/dev/log`), blocks, links, and the notice that something changed. (Databases, and who waits in a stream: settled, above.)
+2. The callbacks, with their signatures: what `read` answers when there is nothing now, whether `write` gets the position too, where a new reader starts and how it hears that it lost something, blocks, links, and the notice that something changed. (Databases, and who waits in a stream: settled, above.)
 3. Files: whether a `Volume` stays apart, with common code that turns it into the callbacks.
 4. The types that register, their paths, and the numbers of a second device, which should stay the same after a restart.
 5. What isn't a device: `/proc`, `/share`, `/settings`, `/net`.
@@ -90,6 +92,8 @@ What it does: `doc/internals/resolver.md`.
 - **2026-12-28, The resolver makes threads take turns (7.4, 7.5).** (Andre.) The second thread that writes to a resource waits until the first one's piece is all in; the same for two reads and two flushes. Why: "A write to a stream is one piece" (`view.md`) needs it, and it is written once, so a new module can't forget it. The cost: a slow write holds up the others on that resource, each until its time limit. Rejected: each module doing it.
 
 - **2026-12-28, A module keeps its own events (7.4, 7.5).** (Andre.) Why: only the module knows what to do when there are too many: drop the oldest, refuse, join two mouse movements into one; and the memory of the resolver can't grow because of a module. It also leaves one kind of stream. The cost: a few more lines in each module with events. Replaces, in DECISIONS "Whoever owns the data answers for it", the events kept in `view`. Rejected: `resolver_send`, with a queue of fixed size in the resolver (Claude's pick).
+
+- **2026-12-28, The resolver keeps the position of each reader (7.4, 7.5).** (Andre.) Why: in `/dev/log` every reader gets every line, and in a file each program is at its own place; the resolver already knows who has the stream open, so it is written once, and `resolver_ready` is called once for all the readers. The cost: a parameter that many modules ignore. Rejected: the module keeps a list of its readers, or gives each one a resource of its own.
 
 ## Open design questions
 
