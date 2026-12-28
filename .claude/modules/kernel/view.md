@@ -133,7 +133,7 @@ Error db_move(Database *from, const char *key, Database *to, const char *new_key
 
   - Renaming is moving to a new name in the same database. Without `replace`, a name that exists is an error; with it, the moved one takes its place. Either way in one step.
   - It happens at the flush of `from`, for both sides, and an error comes from there (Decisions, "A move happens at the flush of the database it leaves"). `to` needs no flush, and may be closed before. Between two files, the one that receives is saved first.
-  - Between two cards the data must be copied: that, its progress and `db_copy` are for the design of the module `copy`.
+  - Between two cards it is the same call (DECISIONS "`db_move` works the same between storage devices"; Andre confirmed it on 2026-12-27, instead of a separate call in the module `copy`). The data is copied, then the original removed. `db_copy` is for the design of `copy`.
 - **Streams and blocks** (Andre, 2026-12-27; what each does: "Streams", "Blocks" and, in Decisions, "The small choices of streams and blocks"):
 
 ```c
@@ -236,6 +236,6 @@ Those about what programs see are in DECISIONS, marked (7.5).
 
 ## Open design questions
 
-- **A move between two cards**: it takes minutes (DECISIONS "`db_move` works the same between storage devices", "Copies and moves can run as jobs"), but `db_move` now happens at `res_flush`, which has neither a job nor a time limit.
+- **A move between two cards takes minutes**, and happens at `res_flush`: how a program sees its progress, cancels it or goes on meanwhile (DECISIONS "Copies and moves can run as jobs").
 - **The modules' side**: the exact callbacks that give a value (`get`) and list the names of a folder (`list`), and the call with which a module says that its values changed. They are interfaces between modules, so Andre decides them. `/` and `/dev` can't be listed before (`modules/kernel/resolver.md`).
 - When a save swaps the files, the new one needs the marks (executable, read-only) of the old one.
