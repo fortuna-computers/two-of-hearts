@@ -177,8 +177,15 @@ Error res_wait(Wait *waits, int count, uint32_t limit_ms);
 ```
 
   - `seen` starts at 0, so the first wait for a change returns at once. It may also return for a change elsewhere in the same database.
+- **Saving now**, for any resource (Andre, 2026-12-27; Decisions, "Only `res_flush` gives the bad line of a save"):
+
+```c
+Error res_flush(Resource *resource, int *bad_line);    /* bad_line can be NULL */
+```
+
+  - Text that isn't valid, saved over an open database, gives `ERROR_BAD_TEXT` and its line. Closing refuses it too, without the line.
 - **Claude's proposal, not agreed yet** (2026-12-27): a lock belongs to a thread, not to the open resource.
-- **Left for 7.5a**: how the line of an invalid text comes back when it is saved over an open database; the callbacks of the modules that receive these changes. Each checked for threads (DECISIONS "The calls for resources are safe with threads").
+- **Left for 7.5a**: the callbacks of the modules that receive these changes. Each checked for threads (DECISIONS "The calls for resources are safe with threads").
 
 ## Decisions
 
@@ -208,6 +215,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
 - **2026-12-27, Things in a folder are created with `db_update` (7.5a).** (Andre.) Why: a folder is a database, the call already exists, and all or nothing means nobody sees a link without its target. The cost: long to write, and a misspelled key is noticed only when the program runs; the C library can have helpers such as `create_link`, unknown to the kernel. Rejected: `db_add`, a second way to do nearly the same.
 - **2026-12-27, `db_move` renames and moves (7.5a).** (Andre.) One call, with `replace`. Why: one behaviour to write and test, and it is POSIX's `rename`; checking and moving are one step, so a file another thread has just created is never overwritten by accident. The cost: a plain rename names the folder twice. Rejected: `db_rename` beside it.
 - **2026-12-27, The program keeps the last change it saw (7.5a).** (Andre.) In `Wait`, as a number the kernel updates. Why: a change between reading and waiting isn't missed, and one thread's wait doesn't hide it from another. The cost: a counter in the kernel, and a wake now and then for a change elsewhere in the database. Rejected: the open database remembers it (two threads that share it take changes from each other).
+- **2026-12-27, Only `res_flush` gives the bad line of a save (7.5a).** (Andre.) Why: a program that wants to fix the text and try again saves before closing anyway, since closing always closes; the close calls stay simple. The cost: every other `res_flush` passes a `NULL`. Rejected: `bad_line` in `stream_close` and `block_close` too.
 
 ## Open design questions
 
