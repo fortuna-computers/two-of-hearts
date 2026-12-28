@@ -38,6 +38,9 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `platform/nano/i2c_bus.c`, `test/nano/i2c.c` | The Nano's I2C bus, tested with the codec; `i2c_bus_exchange` in `nano.h` is for the drivers above it |
 | `platform/nano/rtc.c`, `test/nano/rtc.c` | The Nano's clock, the chip's own, tested through a restart by software |
 | `platform/nano/nvram.c`, `test/nano/nvram.c` | The Nano's NVRAM, over IDF's NVS, tested in the board's real one |
+| `platform/nano/usb.c`, `usb.h`, `test/nano/usb.c` | The Nano's driver `usb`: keyboards and mice of the USB-A port, its threads, start and stop |
+| `platform/nano/usb-port.c` | The port and Espressif's USB host library, for `usb.c` only: the two bits, the power, removing the library |
+| `platform/nano/main/idf_component.yml` | The versions of Espressif's USB libraries; `test/nano/main` links to it, and each project has its `dependencies.lock` |
 | `test/nvram-common.h` | What the tests of both NVRAMs share |
 | `test/pc/hid.c` | Both, with the standard's descriptions, others by hand and random ones |
 

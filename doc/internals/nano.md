@@ -4,7 +4,7 @@ The kernel on the board, a Waveshare ESP32-P4-Nano. It is the same `kernel/` as 
 [emulator](emulator.md), over the Nano's version of the
 [platform interface](platform.md), in `platform/nano/`. That version uses FreeRTOS and the
 rest of ESP-IDF. So far its only drivers are those of the
-[I2C bus](#the-i2c-bus), the [clock](#the-clock) and the [NVRAM](#nvram).
+[I2C bus](#the-i2c-bus), the [clock](#the-clock), the [NVRAM](#nvram) and the [USB port](#usb).
 
 ## Building and running
 
@@ -17,6 +17,9 @@ make nano-flash  # builds, flashes it with the files of /rom, and starts it
 make nano-log    # resets the board and shows its log until Ctrl-C
 make nano-kshell # kshell on the board, without a reset
 ```
+
+The first build downloads Espressif's USB host from `components.espressif.com`, in the exact versions of
+`platform/nano/main/idf_component.yml`; IDF keeps a copy for the next ones.
 
 `PORT` is the serial port, `/dev/ttyACM0` if not given: `make nano-log PORT=/dev/ttyACM1`.
 
@@ -210,6 +213,67 @@ in the flash partition `nvs`, with IDF's library NVS. They stay after a reset, a
   removed, and comes back empty.
 
 The board's tests use this same partition, with names that begin with `test-`, and remove them.
+
+## USB
+
+The driver `usb` has the USB-A port, with Espressif's libraries `usb` and `usb_host_hid`. It finds
+keyboards and mice, also behind a hub, and reads their reports. So far it only counts them: no key
+reaches the kernel yet.
+
+- **What it takes.** The interfaces that declare themselves a keyboard or a mouse (HID, boot
+  subclass). A device that is both counts as two. Anything else is ignored, with a line in the log.
+- **Keyboards** use the boot protocol, the same 8 bytes on all of them, and send only when a key
+  changes. **Mice** use their own, whose description the driver asks for.
+- **Speed.** The whole port runs at 12 Mbit/s: the library can't use keyboards and mice behind a faster
+  hub. It keeps clearing the bit of the chip that says so, and a timer looks every 10 ms.
+- **Start.** It doesn't wait for the devices, which come about a second later:
+
+```
+0.735 usb: added Logitech Mechanical keyboard (keyboard)
+0.980 usb: added HP USB Optical Mouse (mouse)
+```
+
+`show usb` has the number of devices, with the hubs (`usb_devices`), how often the speed's bit was lost
+(`speed_bit_lost`), and for each keyboard and mouse its name, kind, reports and failed transfers. The
+list `devices` is empty, as in every driver that others use.
+
+### Its threads
+
+All are on core 0, where the library's interrupt is.
+
+| Thread | Priority | |
+|---|---|---|
+| `usb-library` | normal | the library's own work, and the port's power (`platform/nano/usb-port.c`) |
+| `usb-hid` | normal | the callbacks for reports, and for keyboards and mice that come and go |
+| `usb` | high | opens and closes them, and makes every request (`platform/nano/usb.c`) |
+
+`usb-hid` also ends each request, so a callback that made one would wait for itself: callbacks only leave
+work for `usb`. An interface stays open until its device is unplugged, since the library can't open it
+again after closing it.
+
+### Stopping
+
+A stop switches the port off, so all devices leave as if unplugged, and removes the library. It takes
+about 120 ms, and up to 1.3 s if the library was still finding devices, because it waits for that. After
+a restart by hand everything is back in about a second. If a stop doesn't end in 3 s, the log says at
+which step, and the driver stays failed until the computer restarts.
+
+IDF's own lines in the log, such as `EP command error` when a device leaves and `Transaction Translator
+has not been implemented yet` when a hub comes, are normal.
+
+The library ends some of its errors in a kernel crash. One is known: a hub pulled out at the moment when
+a device behind it is being added.
+
+The test `usb` restarts it 3 times, and stops it 6 times while it finds the devices. It also passes with
+nothing plugged in. More rounds, which take a minute and a half and need a keyboard and a mouse on the
+port, are for a script in `scripts/`, with the test build on the board:
+
+```python
+from pc_link import Nano
+
+with Nano.start() as board:
+    board.run("pc-link", "test", "usb", "20", seconds=150)
+```
 
 ## Differences from the PC
 

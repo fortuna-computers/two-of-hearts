@@ -33,6 +33,11 @@ CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
 # does the rest of what this option does.
 # CONFIG_SPIRAM_PRE_CONFIGURE_MEMORY_PROTECTION is not set
 
+# The USB port takes hubs, which are off by default. A device whose configuration is longer than this
+# is refused, and a keyboard with extra keys can pass the default of 256 bytes.
+CONFIG_USB_HOST_HUBS_SUPPORTED=y
+CONFIG_USB_HOST_CONTROL_TRANSFER_MAX_SIZE=1024
+
 # A kernel crash lists the functions that led to it.
 CONFIG_COMPILER_OPTIMIZATION_DEBUG=y
 CONFIG_ESP_SYSTEM_USE_FRAME_POINTER=y

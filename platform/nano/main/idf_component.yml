@@ -1,0 +1,4 @@
+# Espressif's USB host, which IDF 6 no longer includes. test/nano/main links to this file.
+dependencies:
+  espressif/usb: "==1.7.0"
+  espressif/usb_host_hid: "==1.3.0"

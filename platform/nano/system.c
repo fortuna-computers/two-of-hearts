@@ -18,6 +18,7 @@
 #include "nano.h"
 #include "platform.h"
 #include "riscv/rvruntime-frames.h"
+#include "usb.h"
 
 /* IDF has it (esp_system/fp_unwind.c), but in no header. */
 uint32_t esp_fp_get_callers(uint32_t frame, void **callers, void **stacks, uint32_t depth);
@@ -34,6 +35,7 @@ void nano_init(void)
     i2c_bus_init();
     rtc_driver_init();
     nvram_init();
+    usb_init();
     button_init();
     /* The PC tool compares the program's hash with what was built, to know whether to flash. */
     log_info("platform", "Nano, %u MB, program %s",
