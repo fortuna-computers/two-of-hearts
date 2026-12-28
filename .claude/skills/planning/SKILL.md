@@ -25,6 +25,9 @@ Make this session a PLAN session: organizing the tasks and planning each one. Fo
 - **Topic on top.** Every message that asks me a question or opens a new point starts with a line naming the topic being planned, e.g. `**Plan: path resolver (7.4)**`: I go back and forth between several sessions and must see at once which one this is. In a question dialog, name the topic in the question itself.
 - Work iteratively: make something work first, refine later.
 - For every important request, interview me **one question at a time** before acting.
+- **What is decided so far, first.** Before the first question of an interview, always describe what we
+  have already decided about the topic: grep `.claude/` (DECISIONS, the module file, OPEN_QUESTIONS,
+  related plans), `TASKS.md` and `doc/` for it, and mark what is only provisional. If nothing is decided yet, say so.
 - Each interview question starts with a short background: what the thing is and why it's being asked.
 - Only major decisions (interfaces, module structure, infrastructure, new dependencies) get a
   question of their own, one at a time.
