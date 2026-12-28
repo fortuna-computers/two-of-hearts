@@ -155,6 +155,8 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-28: streams of modules are built, for the kernel only (7.5b1, `kernel/stream.h`; `doc/internals/stream.md`): time limits, turns, and waiting for several; a module says `ERROR_NOTHING_NOW` and calls `resolver_ready`. In kshell: `do resolver read PATH`. Tested on both, on the board just before it was joined with 7.5a3. No module of the OS has a stream yet, and files as streams come with 7.5b2. The board was left with the test build: `make nano-flash` puts the OS back.
 
+- 2026-12-28: `pc-link` takes the memory of a request only when it arrives (3.9; `doc/internals/pc-link.md`): the Nano has 265 KB more free memory. The board was left with the test build: `make nano-flash` puts the OS back.
+
 ## Next
 - By hand, for Andre (5.9): `scripts/pc-link.py --nano do sound tone` at volumes 30 and 100 (`set sound.volume 30`): no click or hiss before and after; then `do sound restart` while it sounds.
 - By hand, for Andre (5.6): with the OS on the board, take the card out and put it in, watching `show sd`, `show fs`, the log, and the monitor for a blink of blue when there is video (`design.md` "Disk").
