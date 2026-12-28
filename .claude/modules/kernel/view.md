@@ -253,5 +253,4 @@ Those about what programs see are in DECISIONS, marked (7.5).
 
 ## Open design questions
 
-- **The modules' side** (now designed in `resolver.md` "The new design"): the exact callbacks that give a value (`get`) and list the names of a folder (`list`), and the call with which a module says that its values changed. They are interfaces between modules, so Andre decides them. `/` and `/dev` can't be listed before (`modules/kernel/resolver.md`).
-- When a save swaps the files, the new one needs the marks (executable, read-only) of the old one.
+None here: the modules' side is in `resolver.md` "The new design".

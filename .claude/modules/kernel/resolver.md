@@ -100,11 +100,24 @@ void (*close)(Resource *resource);
 - **Inside the resolver**: the known types are `process`, `settings`, `net`, `share`, `tmp` and `rom`, each directly under `/` (`process` as `/proc`). A new device gets the lowest free number. `OPEN_END` asks for the size and writes there, in the same turn. The code is in `kernel/resolver/`, one file each for paths, streams, blocks, databases, TOML and JSON; the last two don't know that resources exist.
 - **Around it**: what each program has open stays in `process`; the resolver doesn't know what a program is. The order of the drivers comes from what each one `uses`, not from the order of the list; today `sd` must come before `c6`, because of the SDMMC controller, and only the list says so. `Resource` is what is at a path; what a program has open, in `res_wait` and `res_lock`, is a `Handle`.
 
-To settle:
+- **What `update` gets** (Decisions, "`DbChange`"), in the order in which the program made the changes:
 
-1. `DbChange`, what `update` gets, with its fields; also for a move between two folders or two modules.
+```c
+typedef enum { DB_SET = 1, DB_REMOVE, DB_MOVE } DbAction;
 
-For the plan: what fs uses inside, between its common code and the FAT code or the emulator's PC folder, now that there is no `Volume`; the clock and time zone, now in `volume.h`; the code that fs and `ramdisk` would both write, such as reading the changes of `update` (kernel utilities); how fs gets the `Place` of the card, which `storage` registered.
+typedef struct {
+    DbAction action;          /* 0 ends the list */
+    const char *key;
+    DbValue value;            /* DB_SET: the new value; DB_LIST or DB_OBJECT: an empty one */
+    Resource *to;             /* DB_MOVE: the folder it goes to, maybe the same one */
+    const char *new_key;      /* DB_MOVE: its new name */
+    bool replace;             /* DB_MOVE: may take the place of another */
+} DbChange;
+```
+
+  A module gets a `DB_MOVE` only when both folders are its own and of the same instance, such as one card. Any other move is a copy and a removal (`view.md`, `db_move`).
+
+For the plan: the file that a save of a database writes takes the marks (executable, read-only) of the old one; what fs uses inside, between its common code and the FAT code or the emulator's PC folder, now that there is no `Volume`; the clock and time zone, now in `volume.h`; the code that fs and `ramdisk` would both write, such as reading the changes of `update` (kernel utilities); how fs gets the `Place` of the card, which `storage` registered.
 
 ## Code map
 
@@ -172,7 +185,8 @@ What it does: `doc/internals/resolver.md`.
 
 - **2026-12-28, The small choices of the new design (7.4, 7.5).** (Claude's picks, Andre agreed.) In "The new design": from "For whoever writes a module" to "Around it".
 
+- **2026-12-28, `DbChange` (7.4, 7.5a).** (Andre.) One struct for the three kinds of change. Why: the list keeps the order in which the program made them, and no module deals with a folder that isn't its own. The cost: three fields only for moves. Rejected: a list for each kind.
+
 ## Open design questions
 
-- A folder's number in `find` is one `int`. For `/proc/12/threads/2` it has to say both program and thread, so the numbers of threads must be different in all programs, or be put together from both. For the design of `process` (7.8).
-- Links that the kernel registers, such as `/bin`: a `Row` has no place for a target yet. For the POSIX layer.
+- Links that the kernel registers, such as `/bin`: a known path that isn't a module's. For the POSIX layer.
