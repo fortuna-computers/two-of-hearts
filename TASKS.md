@@ -77,7 +77,7 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.5c2 Folders tell of files created and closed in them, in fs and `ramdisk`. Plan: `.claude/plans/folder-changes.md`. | 7.5c1 | ✅ | ✅ | S | Opus |
 | 7.5c3 Databases of modules as text, read and saved. Plan: `.claude/plans/database-text.md`. | 7.5a6, 7.5b2, 7.5c1 | ✅ | ✅ | M | Opus |
 | 7.5c4 A file as text and as a database at once, or mapped. Plan: `.claude/plans/database-files-text.md`. | 7.5b4, 7.5c3 | ✅ | ✅ | M | Opus |
-| 7.8 `process`: `/proc`, programs, threads, memory, `signals`; what each program has open, locks and waiting. Its folders and entries are databases of `resolver` (7.5). Large: may be designed in parts. | 7.4, 7.5 | | | | Opus |
+| 7.8 `process`: `/proc`, programs, threads, memory, `signals`; what each program has open, locks and waiting. Its folders and entries are databases of `resolver` (7.5). Large. Design: `design.md` "The module `process`". | 7.4, 7.5 | ✅ | | | Opus |
 | 7.6 `ipc`: the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`. | 7.8 | ✅ | | | Opus |
 | 7.9a The log writes only to memory, and a thread sends it to the cable. Plan: `.claude/plans/log-thread.md`. | | ✅ | ✅ | M | Opus |
 | 7.9b `system`: `/dev/clock`, `power`, `random` and `null`; files get real dates. Plan: `.claude/plans/system-devices.md`. | | ✅ | ✅ | M | Opus |
@@ -94,6 +94,10 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.21 `i2c`: `/dev/i2c`, the I2C bus for programs. | 5.4, 7.8 | ✅ | | | Opus |
 
 ### 8. POSIX layer
+
+| Task | Needs | Designed | Planned | Effort | Model |
+|---|---|:-:|:-:|---|---|
+| 8.1 Early test of `vfork` followed by `exec`: whether the library can do it alone, with `process_start`. Dropped if it doesn't work (DECISIONS "`vfork` next to spawn"). | 7.8 | ✅ | | | |
 
 ### 9. C compiler and SDK
 

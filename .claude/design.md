@@ -631,7 +631,7 @@ Kernel calls with which one program in the GUI, and the PC over its link, look i
 
 ### The module `process`
 
-Task 7.8, being designed since 2026-12-28. Its folders: "Communication between programs (IPC)" below.
+Task 7.8. Design finished 2026-12-28 (Andre). Its folders: "Communication between programs (IPC)" below.
 
 - **Starting a program**: `process_start(&description, &number)` (DECISIONS "A program is started by a call of its own"). The description has the program's path, `args`, `folder`, `env`, and what it is handed, by path or already open, each with a name: the standard `input`, `output` and `error`, and any others. The program or thread asks for each by its name (DECISIONS "What is handed over has a name"). Pipes are streams that the shell creates in its own folder (DECISIONS).
 - **When its parent ends**, a program goes on, with `parent` 0, unless it was started with `ends_with_parent` (DECISIONS "Programs go on when their parent ends, unless started with `ends_with_parent`").
@@ -646,7 +646,7 @@ Task 7.8, being designed since 2026-12-28. Its folders: "Communication between p
 - **The small choices**: `ended`'s forms, `process_replace`, `process_register`, the keys of `info` and `settings`, limits (DECISIONS "The small choices of `process`").
 
 Open:
-- How `vfork` fits. It may need nothing from the kernel, if the library runs the child's few steps inside the parent and `process_start` starts the program (to check in the early test).
+- How `vfork` fits. It may need nothing from the kernel, if the library runs the child's few steps inside the parent and `process_start` starts the program (to check in the early test, 8.1).
 - Loading code while running (plugins, a compiler): with the compiler (section 9).
 
 ### The resource path resolver
