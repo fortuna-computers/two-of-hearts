@@ -140,6 +140,11 @@ What all drivers share, and the interface of each device type. What it does: `do
   - A kernel crash switches the amplifier off. Why: the hardware would repeat the last 35 ms until the restart.
   - The action `tone` plays 1 kHz for half a second, and is refused while something plays. Why: to try the speaker without a program. The module isn't told.
   - The test listens with a second I2S port of the P4. Why: the driver then needs no code for tests. Never tried before.
+- **2026-12-28, The Nano's sound as built (5.9).** (Claude's, where the plan didn't work or didn't say.)
+  - A piece that comes in the last 0.6 ms of a slot, with none waiting, waits inside `sound_play` for the next slot. Why: the DMA reads the start of a buffer up to 0.42 ms early (measured), and the first samples were lost, 8 times of 100. In normal playing it never happens. Rejected: leaving that slot empty, since 6 pieces would then not fit.
+  - The interrupt goes by the address of the buffer that ended. Why: one that comes too late, for several buffers, would shift the count for ever.
+  - The test starts only `i2c_bus` and `sound`. Why: the buffers of its listener took the internal RAM of `c6`, whose library then crashes the kernel. The second I2S port does hear the first on the same pins, and changes nothing there.
+  - `crash:sound` calls `threads_freeze` itself and reads the pin. Why: kshell can't read registers after a real crash.
 - **2026-12-27, Bluetooth keyboard and mouse (5.8).** (Andre; the smaller ones are Claude's picks that he approved.)
   - `BluetoothPeer` has the signal, and `bluetooth_pair` says whether the number is required; without it, the driver undoes the pairing. Why: the rule that a keyboard which can't type the number must be close (DECISIONS) is the module's, written once for all platforms. It requires the number unless the peer is close or the user chose it in the settings. Rejected: each driver applying the rule. A wrong number or a refusal gives `ERROR_BLUETOOTH_NOT_PAIRED` also when the number is required: `ERROR_BLUETOOTH_NO_NUMBER` says only that the peer couldn't prove itself (5.8a).
   - Until the module `bluetooth` (7.16), Bluetooth keyboards work only in the tests, with a stand-in for the module. Rejected: a provisional module that pairs from kshell, mostly thrown away later.
