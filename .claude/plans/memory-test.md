@@ -15,7 +15,12 @@ Decisions: DECISIONS "Memory limits belong to the platform (7.27, 3.9)" and "The
 | `PC_LINK_WORK_THREADS` | 1 |
 | `PROGRAM_STACK_SIZE` | 8 KB |
 | `MEMORY_KEPT_FREE`, `MEMORY_WARNING` | 16 KB each |
+| `KSHELL_PROBLEMS_SIZE`, `PC_LINK_READ_SIZE` | 512 bytes each |
+| `KSHELL_HISTORY_LINES` | 4 |
+| `KSHELL_THREADS`, `KSHELL_PROGRAMS` | 16 each |
 | the kernel's stacks | measured, below |
+
+The five names from `KSHELL_PROBLEMS_SIZE` to `KSHELL_PROGRAMS` came with 7.27a; their small values are Claude's picks, which Andre hasn't seen.
 
 **The stacks**: on the Nano with the OS (`make nano-flash`), after using kshell, `scripts/pc-link.py`, a card mounted and unmounted, and a driver restarted, `scripts/pc-link.py --nano kshell tasks` shows the most each stack has used. The limit is that times 1.5, rounded up to 1 KB, at least 2 KB. Write the measured numbers in the file's comment. The emulator can't prove them: Linux gives each thread at least 256 KB (`MIN_STACK`, `platform/pc/thread.c`) but counts the size asked for (`memory_reserve` in `thread_create`).
 
