@@ -6,9 +6,13 @@ Finds what a path points to: the first step of everything that is opened by path
 
 In progress since 2026-12-28 (Andre): `resolver` and `view` become one module, `resolver` (DECISIONS "`resolver` and `view` are one module"). What is built, and the rest of this file, is still the design of 2026-12-27. The calls of programs in `view.md` stay; that file joins this one when the design is finished.
 
+Settled:
+
+- **Which thing a call is about**: the module's `open` callback gets the path inside the module (`settings` for `/dev/audio/settings`) and gives back a pointer to what is there. The resolver keeps it with what is open, never looks inside it, and passes it to the other callbacks (Decisions, "`open` gives a pointer").
+
 To settle, in this order:
 
-1. How the resolver tells a module which of its things a call is about.
+1. (Settled, above.)
 2. The callbacks, with their signatures: databases, streams, blocks, links, and the notice that something changed.
 3. Files: whether a `Volume` stays apart, with common code that turns it into the callbacks.
 4. The types that register, their paths, and the numbers of a second device, which should stay the same after a restart.
@@ -53,6 +57,8 @@ What it does: `doc/internals/resolver.md`.
   - A path is too long as soon as it passes 1,023 bytes while it is cleaned, also if a later `..` would shorten it. Why: one buffer, and the same rule for the path given and for one that a link makes.
   - A link in a table, and a `find` that says `OK` and gives nothing, crash the kernel with the path. Why: both are mistakes of a module.
   - The action `find` doesn't show an item that is 0, nor the numbers of the resolver's own folders.
+
+- **2026-12-28, `open` gives a pointer (7.4, 7.5).** (Andre.) The other callbacks get it back. Why: the path is understood once, in one function, and a file isn't searched on the card again at each read. What it points to must stay valid until the module's `close`, also if the thing itself is gone, such as a program that ended: the callbacks then answer with an error. Replaces "A callback is told which item by a number, never a pointer" (DECISIONS "A module registers a table of its keys, with callbacks"), from when modules weren't told of opens and closes. Rejected: a number chosen by the module (Claude's pick); the path in every call.
 
 ## Open design questions
 
