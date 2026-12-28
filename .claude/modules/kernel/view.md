@@ -122,7 +122,18 @@ Error db_set_text(Database *db, const char *key, const char *value);
   - `db_get_decimal` also reads a whole number; `db_get_int` refuses a decimal.
   - A text is copied to the program's memory; one that doesn't fit is an error, and `needed` says its size.
   - Closing saves what changed. It always closes; an error means that the save failed.
-- **Left out by Claude, not discussed yet** (2026-12-27): changing several keys at once (`db_update`), `db_add`, `db_move`, `db_copy`; how a stream, link or folder is created in a folder. Claude's proposals, not agreed: a text with a zero character makes the file refused, with its line; an empty key is written `~2` in a path.
+- **Changing several keys at once** (Andre, 2026-12-27; Decisions, "`db_update` stays"), all or nothing:
+
+```c
+typedef struct {
+    const char *key;
+    Value value;
+} Change;
+
+Error db_update(Database *db, const Change *changes);   /* ends with { 0 } */
+```
+
+- **Left out by Claude, not discussed yet** (2026-12-27): `db_add`, `db_move`, `db_copy`; how a stream, link or folder is created in a folder. Claude's proposals, not agreed: a text with a zero character makes the file refused, with its line; an empty key is written `~2` in a path.
 - **Streams and blocks** (Andre, 2026-12-27; what each does: "Streams", "Blocks" and "The small choices of streams and blocks"):
 
 ```c
@@ -172,6 +183,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
 - **2026-12-27, Going through a database gives the values (7.5a).** (Andre.) `db_keys_next` gives each value with its name, and `db_keys_enter` goes into a list or object just given. Why: a loop over an array needs no position made as text and no search from the top for each item. Jumping to one item still uses a path, `scores/17`, and a list is kept as a table, so any item is found as fast as the first. Still one kernel call per item: many numbers belong in a block. Replaces the list of wanted keys in `db_keys_next`. Rejected, unless measured to be needed: calls that take the position as a number (twice as many calls).
 - **2026-12-27, `db_set_empty` and `db_remove` (7.5a).** (Andre.) Why: without the first no program can write `[]` or `{}`, and lists and objects are always created on purpose, so `a/0` is never guessed to be one or the other; without the second a key can't be taken out, since TOML has no `null`. The cost: a call for each new level of a nested value.
 - **2026-12-27, Programs read and change comments (7.5a).** (Andre.) With two calls, by the key the comment explains. Why: a comment is a property of its key, and a program that doesn't care never meets one. The cost: a TOML file renamed to `.json` loses its comments at the next save. Rejected: no calls, with comments only for who edits the text.
+- **2026-12-27, `db_update` stays (7.5a).** (Andre.) Why: some keys only make sense together, such as the width and height of the screen, and POSIX's `tcsetattr` changes several settings in one call; two threads can't leave a mix. The cost: a module whose settings depend on each other must receive several changes together. Rejected: leaving it out until something needs it.
 
 ## Open design questions
 
