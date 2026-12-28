@@ -140,6 +140,7 @@ The driver `rtc` (`platform/nano/rtc.c`) has the chip's own clock, through
 A clock that lost its time starts at 2000-01-01 00:00 UTC, `rtc_read` says that it isn't trusted,
 and the log has `the time is lost, until it is set`. It can't be set to a time before 1970
 (`ERROR_BAD_REQUEST`).
+
 ## Programs
 
 `platform/nano/load.c` puts a program in memory, and `code.c` and `gate.S` run it. So far:
