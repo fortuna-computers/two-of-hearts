@@ -67,11 +67,15 @@ void resolver_changed(Resource *resource, const char *key);
 - **The type is a text** (DECISIONS "A new device needs no change in the resolver"). A few known types have a place of their own, such as `process` in `/proc`; any other goes under `/dev` with its own name, so `audio` is `/dev/audio`. Everything registers this way, also what isn't a device:
 
 ```c
-Place *resolver_add(const char *type, const ResourceCalls *calls, void *instance);
-void resolver_mount(Place *device, const ResourceCalls *calls, void *instance);
+/* inside: the path after that of the module; "" is its own folder. */
+typedef Error OpenCall(void *instance, const char *inside, unsigned how, Resource **resource);
+
+Place *resolver_add(const char *type, OpenCall *open, void *instance);
+void resolver_mount(Place *device, OpenCall *open, void *instance);
 void resolver_remove(Place *place);        /* the device, and what is mounted from it */
 ```
 
+- **A module registers with only its `open`** (Decisions, "Only `open` is registered"); all other callbacks, with an optional `close`, are in each resource.
 - **The files of a device** (Decisions, "`resolver_mount` puts the files of a device beside `/dev`"): `resolver_mount` puts those of `/dev/sd2` in `/sd2`, and those of `/dev/usb` in `/usb`, so no module sees a path or a number.
 
 - **A second device of a type gets the next number**: `/dev/thermometer`, then `/dev/thermometer2`. The resolver chooses it, and the module doesn't know its own path (Andre).
@@ -149,6 +153,8 @@ What it does: `doc/internals/resolver.md`.
 - **2026-12-28, Programs subscribe to changes (7.4, 7.5a).** (Andre asked for a subscription; the stream is Claude's proposal, which he agreed to.) `db_subscribe` gives a stream, which holds one message at most: "something changed". Why: a program waits only for streams, so `res_wait` needs no kind of wait for changes, no key and no number of the last change seen; a change before the program looks isn't lost, since the message stays there; and several quick changes wake it once. The cost: a call that a module can forget. Replaces `WAIT_CHANGE` and "The program keeps the last change it saw" (`view.md`). Rejected: programs polling (Claude's pick just before); a function of the program that the kernel calls, as Unix's signals (it would run while the program is in the middle of something else).
 
 - **2026-12-28, `resolver_mount` puts the files of a device beside `/dev` (7.4).** (Andre: `/sd` is the mountpoint of `/dev/sd`; the call is Claude's proposal, which he agreed to.) The path is the device's, without `/dev`. Why: the files of a card always have its number, and a new kind of storage needs no change in the resolver. The cost: a function only for what has files. Rejected: a module asking for a number (Claude's proposal; a module doesn't know its own path).
+
+- **2026-12-28, Only `open` is registered (7.4).** (Andre.) Why: each resource brings its own functions, so saying which resource is at a path is all that is left for the module. The cost: a second function that isn't about a resource would change `resolver_add` for all. Rejected: a struct of callbacks with a single member.
 
 ## Open design questions
 
