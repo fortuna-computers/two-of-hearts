@@ -2,6 +2,22 @@
 
 Finds what a path points to: the first step of everything that is opened by path. Task 7.4. Its design: `design.md` "The resource path resolver", with the general decisions named there.
 
+## The new design
+
+In progress since 2026-12-28 (Andre): `resolver` and `view` become one module, `resolver` (DECISIONS "`resolver` and `view` are one module"). What is built, and the rest of this file, is still the design of 2026-12-27. The calls of programs in `view.md` stay; that file joins this one when the design is finished.
+
+To settle, in this order:
+
+1. How the resolver tells a module which of its things a call is about.
+2. The callbacks, with their signatures: databases, streams, blocks, links, and the notice that something changed.
+3. Files: whether a `Volume` stays apart, with common code that turns it into the callbacks.
+4. The types that register, their paths, and the numbers of a second device, which should stay the same after a restart.
+5. What isn't a device: `/proc`, `/share`, `/settings`, `/net`.
+6. A device that goes away while it is open, or during a callback.
+7. Threads: which locks are held during a callback.
+8. What is kept by `process` and `ipc`, and what by the resolver.
+9. The borders inside the module: paths, streams, blocks, databases, TOML and JSON.
+
 ## Code map
 
 | File | What it has |

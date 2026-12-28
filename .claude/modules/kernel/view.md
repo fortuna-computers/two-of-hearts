@@ -2,6 +2,8 @@
 
 Streams, blocks and databases: the three ways to read and change what is there, in a file or in memory, and the TOML and JSON text of databases. Between `resolver` and the other modules (DECISIONS "One module for streams, blocks and databases"). Tasks 7.5a (databases) and 7.5b (streams and blocks). Built: only the rows and what registers the volumes (7.4). The calls were designed again on 2026-12-27.
 
+**Since 2026-12-28 this module is part of `resolver`** (DECISIONS "`resolver` and `view` are one module"), whose new design is in progress in `resolver.md`. The calls of programs and their rules, below, stay; what is said of tables and rows is being replaced.
+
 The choices without a reference are in "The small choices", below.
 
 ## Code map
@@ -247,5 +249,5 @@ Those about what programs see are in DECISIONS, marked (7.5).
 
 ## Open design questions
 
-- **The modules' side**: the exact callbacks that give a value (`get`) and list the names of a folder (`list`), and the call with which a module says that its values changed. They are interfaces between modules, so Andre decides them. `/` and `/dev` can't be listed before (`modules/kernel/resolver.md`).
+- **The modules' side** (now designed in `resolver.md` "The new design"): the exact callbacks that give a value (`get`) and list the names of a folder (`list`), and the call with which a module says that its values changed. They are interfaces between modules, so Andre decides them. `/` and `/dev` can't be listed before (`modules/kernel/resolver.md`).
 - When a save swaps the files, the new one needs the marks (executable, read-only) of the old one.

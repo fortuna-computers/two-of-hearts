@@ -553,7 +553,7 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 
 | Module | Responsibility |
 |---|---|
-| `resolver` | Finds which module owns a path; follows links; lists `/` |
+| `resolver` | Gives each module its path, finds what is at a path, follows links, lists `/`. Since 2026-12-28 it also has the work of `view`, below (DECISIONS "`resolver` and `view` are one module") |
 | `process` | `/proc`: starting and ending programs, threads, memory, `signals`, pause, registered names. Also what each program has open: positions, locks, waiting for several at once, closing everything when it ends |
 | `ipc` | The names and owners of the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`; their contents are in `view` |
 | `view` | Streams, blocks and databases, the three ways to read and change what is there, in a file or in memory; converts databases to and from JSON and TOML. Between `resolver` and the other modules |
@@ -594,6 +594,8 @@ Kernel calls with which one program in the GUI, and the PC over its link, look i
 - **Only the tables of the parts**: processes are in `/proc` and the log in `/dev/log`.
 
 ### The resource path resolver
+
+**Being designed again since 2026-12-28**, as one module with `view`: `modules/kernel/resolver.md` "The new design". Until then, below is what is built.
 
 It finds what a path points to, and whoever asked then opens it with `view` (DECISIONS "The resolver only finds"). What is open, locks and waiting belong to `process`, not to it (DECISIONS "`process` keeps what each program has open"). Task 7.4; its interface and small choices: `modules/kernel/resolver.md`. Design finished 2026-12-27 (Andre).
 

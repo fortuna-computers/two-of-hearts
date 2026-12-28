@@ -62,8 +62,8 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 7.5a `view`, databases: the calls of programs and the modules' callbacks for changes, in files or in memory; TOML and JSON. Designed, with the calls: `modules/kernel/view.md`, except its "Open design questions", which need a `/design` session. | 7.4 | | | | Opus |
-| 7.5b `view`, streams and blocks, in files or in memory. Designed, with the calls: `modules/kernel/view.md`. | 7.4 | ✅ | | | Opus |
+| 7.5a Databases, in `resolver` (`view` is now part of it; being designed again, `modules/kernel/resolver.md` "The new design"): the calls of programs and the modules' callbacks for changes, in files or in memory; TOML and JSON. Designed, with the calls: `modules/kernel/view.md`, except its "Open design questions", which need a `/design` session. | 7.4 | | | | Opus |
+| 7.5b Streams and blocks, in `resolver`, in files or in memory. The calls of programs are designed: `modules/kernel/view.md`. The modules' side is being designed again: `modules/kernel/resolver.md` "The new design". | 7.4 | | | | Opus |
 | 7.8 `process`: `/proc`, programs, threads, memory, `signals`; what each program has open, locks and waiting. Its folders and entries are databases of `view` (7.5). Large: may be designed in parts. The number that a folder gets in `find` must say both program and thread (`modules/kernel/resolver.md`). | 7.4, 7.5 | | | | Opus |
 | 7.6 `ipc`: the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`. | 7.8 | ✅ | | | Opus |
 | 7.9 `system`: `/dev/clock`, `power`, `random`, `null`, `log`. The simplest devices, so the first to try the way from a program to a device. | 7.8 | ✅ | | | Opus |
