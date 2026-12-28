@@ -9,7 +9,7 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION AND NOT EXISTS "${NETWORK}")
                         "the network's name, then its password. Git ignores it.")
 endif()
 
-idf_component_register(SRCS "main.c" "cases.c" "keyboard.c" "net.c" "picture.c"
+idf_component_register(SRCS "main.c" "cases.c" "keyboard.c" "net.c" "picture.c" "share.c"
                             "${WIFI}/server.c" "${WIFI}/table.c"
                             "${KEYBOARD}/link.c" "${KEYBOARD}/hid.c" "${KEYBOARD}/keys.c"
                             "${CARD_VIDEO}/card.c" "${CARD_VIDEO}/file_test.c"

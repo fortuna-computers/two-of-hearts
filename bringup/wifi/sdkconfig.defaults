@@ -31,3 +31,7 @@ CONFIG_LWIP_IP_REASS_MAX_PBUFS=15
 CONFIG_LWIP_TCPIP_CORE_LOCKING=y
 CONFIG_LWIP_TCPIP_CORE_LOCKING_INPUT=y
 CONFIG_LWIP_TCP_SACK_OUT=y
+
+# No limit to the packets kept after a lost one. By default lwIP keeps 4 and throws the rest away,
+# to be sent again: 2.2 MB/s to the board instead of 3.2 (measured 2026-12-28).
+CONFIG_LWIP_TCP_OOSEQ_MAX_PBUFS=0

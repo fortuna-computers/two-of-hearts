@@ -25,7 +25,9 @@
 #include "image.h"
 
 // Sends even when the C6 already has the version: for a firmware rebuilt with other settings.
+#ifndef FORCE_UPDATE
 #define FORCE_UPDATE false
+#endif
 
 #define DRIVER_VERSION \
     EH_VERSION_VAL(PROJECT_VERSION_MAJOR_1, PROJECT_VERSION_MINOR_1, PROJECT_VERSION_PATCH_1)

@@ -1,6 +1,9 @@
 # Build, flash and watch one of the test firmwares, each a folder here:
 #   make build T=board
 #   make flash T=board    MODE=signal, only for ble-keyboard: shows how strongly it is heard
+#                         MODE=trial for c6-firmware (build only), then c6-update: a firmware of
+#                         the C6 for make together-share. MODE=usual for c6-update puts the usual
+#                         one back
 #   make log T=board      resets the board and shows its log until the RESULT line
 #                         WAIT=300 gives a long test more than 15 seconds
 #   make serial           measures the Type-C port, after make flash T=serial
@@ -10,6 +13,9 @@
 #                         make flash T=radio-together; ARGS=8 gives each case 8 s only
 #   make together-keyboard   what a connected keyboard costs the Wi-Fi, after make flash
 #                         T=radio-together; ARGS=8 as above
+#   make together-share   the same with the C6's radio shared in other ways, with its trial firmware
+#   make together-typing  typing during Wi-Fi transfers without the C6's slices, with the same
+#                         trial firmware: no key may get lost
 #   make eth              measures the Ethernet, over a cable to the Raspberry Pi, after make flash
 #                         T=eth; ARGS=--damage too, and ARGS=cable to unplug it and press BOOT
 #   make eth-video        measures it with the video in use, after make flash T=eth-video;
@@ -29,10 +35,12 @@ export SDKCONFIG_DEFAULTS = $(CURDIR)/sdkconfig.common
 # Loading IDF takes a few seconds: skip it when the shell already has it.
 IDF_ENV = { command -v idf.py || . $(IDF_PATH)/export.sh; } > /dev/null
 
-# Each mode has its own build folder.
-IDF_PY = idf.py -C $(T) $(if $(MODE),-B $(T)/build-$(MODE) -D MODE=$(MODE))
+# Each mode has its own build folder, with its own sdkconfig.
+IDF_PY = idf.py -C $(T) $(if $(MODE),-B $(T)/build-$(MODE) -D MODE=$(MODE) \
+	-D SDKCONFIG=$(CURDIR)/$(T)/build-$(MODE)/sdkconfig)
 
-.PHONY: build flash log serial wifi together together-keyboard eth eth-video check
+.PHONY: build flash log serial wifi together together-keyboard together-share together-typing \
+	eth eth-video check
 
 build: check
 	$(IDF_ENV) && $(IDF_PY) build
@@ -54,6 +62,12 @@ together:
 
 together-keyboard:
 	$(IDF_ENV) && python radio-together/measure_keyboard.py $(PORT) $(ARGS)
+
+together-share:
+	$(IDF_ENV) && python radio-together/measure_share.py $(PORT) $(ARGS)
+
+together-typing:
+	$(IDF_ENV) && python radio-together/measure_typing.py $(PORT) $(ARGS)
 
 eth:
 	$(IDF_ENV) && python eth/measure.py $(PORT) $(ARGS)

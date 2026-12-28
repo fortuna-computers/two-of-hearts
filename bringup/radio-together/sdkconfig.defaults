@@ -1,0 +1,2 @@
+# The channel to the C6's trial firmware (main/share.h). The usual one doesn't answer on it.
+CONFIG_ESP_HOSTED_HOST_FEAT_PEER_DATA=y

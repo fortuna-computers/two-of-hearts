@@ -5,6 +5,8 @@
 //                                           asked for its name. us: the connection's interval, 0
 //                                           to leave it; skips: turns the keyboard may skip.
 //                                           Answers "GO" when it is so.
+//   SHARE <mode>                            how the C6 shares its radio, a share_mode_t of share.h.
+//                                           Answers "GO".
 //   STOP                                    prints the measurements in the log and answers
 //                                           "DONE <ok|failed> <card's MB/s>".
 //   END                                     deletes the card's file. Answers "DONE ok" or "failed".

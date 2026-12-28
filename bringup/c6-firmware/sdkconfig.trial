@@ -1,0 +1,2 @@
+# Added with MODE=trial: the channel for the P4's requests.
+CONFIG_ESP_HOSTED_CP_FEAT_PEER_DATA=y

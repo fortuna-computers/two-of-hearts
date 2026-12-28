@@ -156,8 +156,11 @@ static void on_report(const link_event_t *event)
         return;
     const int count = keys_read(&layout, event->data, event->length, &state, changes);
     int pressed = 0;
-    for (int i = 0; i < count; i++)
+    for (int i = 0; i < count; i++) {
         pressed += changes[i].pressed;
+        if (changes[i].pressed)
+            printf("KEY %d %lld\n", changes[i].key, event->time / 1000); // for measure_typing.py
+    }
     taskENTER_CRITICAL(&stats_lock);
     stats.pressed += pressed;
     taskEXIT_CRITICAL(&stats_lock);

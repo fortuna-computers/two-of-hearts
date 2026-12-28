@@ -18,6 +18,7 @@
 #include "keyboard.h"
 #include "lwip/sockets.h"
 #include "picture.h"
+#include "share.h"
 
 #define PORT 5002
 #define CARD_KHZ SDMMC_FREQ_HIGHSPEED
@@ -138,12 +139,14 @@ static bool set_keyboard(const char *state, int interval_us, int skips)
 static void obey(int client, const char *line)
 {
     char card[8], bluetooth[8], keyboard[8], answer[48];
-    int interval_us, skips;
+    int interval_us, skips, share;
     if (sscanf(line, "START %7s %7s", card, bluetooth) == 2)
         snprintf(answer, sizeof(answer), "%s\n", start_case(card, bluetooth) ? "GO" : "FAILED");
     else if (sscanf(line, "KEYBOARD %7s %d %d", keyboard, &interval_us, &skips) == 3)
         snprintf(answer, sizeof(answer), "%s\n",
                  set_keyboard(keyboard, interval_us, skips) ? "GO" : "FAILED");
+    else if (sscanf(line, "SHARE %d", &share) == 1)
+        snprintf(answer, sizeof(answer), "%s\n", share_set(share) ? "GO" : "FAILED");
     else if (strcmp(line, "STOP") == 0) {
         const bool ok = stop_case();
         snprintf(answer, sizeof(answer), "DONE %s %.2f\n", ok ? "ok" : "failed", card_speed);
