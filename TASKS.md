@@ -89,8 +89,9 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 11.1 `format`: prepares a card as FAT32 or exFAT, through `/dev/sd/data`. | 7.11 | ✅ | | | |
-| 11.2 `repair`: checks a FAT card and frees lost space, through `/dev/sd/data`. exFAT later, with its half-written names (`modules/kernel/fs.md`). | 7.11 | ✅ | | | |
+| 11.1a `format`, the formatting code: writes an empty FAT32 or exFAT on a card's sectors, tested on images. Plan: `.claude/plans/format.md`. | | ✅ | ✅ | S | Opus |
+| 11.1b `format`, the program: opens `/dev/sd/data`, unmounts and mounts the card, talks to the user. | 11.1a, 7.10, 7.11, the C library of our programs | ✅ | | | |
+| 11.2 `repair`: checks a FAT card and frees lost space, through `/dev/sd/data`. exFAT later, with its half-written names (`modules/kernel/fs.md`). | 7.10, 7.11, the C library of our programs | ✅ | | | |
 
 ### 12. Window manager
 
