@@ -1,6 +1,6 @@
 # view
 
-Streams, blocks and databases: the three ways to read and change what is there, in a file or in memory, and the TOML and JSON text of databases. Between `resolver` and the other modules (DECISIONS "One module for streams, blocks and databases"). Task 7.5. Design finished 2026-12-27 (Andre), not built.
+Streams, blocks and databases: the three ways to read and change what is there, in a file or in memory, and the TOML and JSON text of databases. Between `resolver` and the other modules (DECISIONS "One module for streams, blocks and databases"). Tasks 7.5a (databases) and 7.5b (streams and blocks). Design finished 2026-12-27 (Andre), not built.
 
 The choices without a reference are in "The small choices", below.
 
@@ -55,7 +55,11 @@ To move to the plan when it is written, and from there to `doc/`.
   - `wanted`: the keys wanted from inside each value, such as `type` and `size`, ended by a row of zeros; or `NULL`, only the name. The call fills in the values and marks the missing ones. The space for a text is the program's (`.text`, `.text_size`): the kernel never gives back a pointer to its own memory. Why they come with the name: `ls -l` of a folder with many files would otherwise search the folder once for each file.
   - The listing holds the database by itself: it goes on after `db_close(db)`. Two threads may share one `Keys`: each name goes to one of them. What is removed meanwhile is skipped in a module's folder; in a folder of files it may or may not appear.
   - Rejected: `db_next(db, ...)` with the place kept in the open database; a struct `Entry` with the size and marks of a file ("The database calls don't know what a key means"); the names `list_next`, `list_close` ("list" is a type of value).
-- **Adding a key** (the idea is Andre's; the signature isn't approved yet): `db_add(db, "music", items)`, with the same `Item`, an error if the key exists.
+- **Adding a key**: the idea is Andre's, the signature is Claude's proposal, not approved yet: `Error db_add(Database *db, const char *key, const Item *items);`
+  - Adds a key whose value has these items; an error if the key exists. `key` can be a path in a plain database (`players/3`). `items` is the same `Item` as in `db_keys_next`, each with its type (`{ "to", ITEM_TEXT, .text = "/sd2/music" }`), so that the number 0 isn't taken for an empty item.
+  - All or nothing: the owner gets the whole value at once. Checking that the key is free and adding it are one step. The kernel copies `items` before using them.
+  - A simple value is still `db_set_int(db, "score", 50)`, which creates a missing key.
+- **Left for the `/design` session of 7.5a**: `db_add` as above; the calls that read and change each type; changing several keys at once (`db_update`); removing, renaming, moving; waiting for a change; how the line of an invalid file comes back; the callbacks of the modules that receive these changes, and who owns the memory of a text that a `get` returns. Each checked for threads (DECISIONS "The calls for resources are safe with threads").
 
 ## Decisions
 
@@ -67,5 +71,5 @@ Those about what programs see are in DECISIONS, marked (7.5).
 ## Open design questions
 
 For `/planning`:
-- The calls, exactly: those of programs, and the struct that modules register. They are interfaces between modules, so Andre decides them.
+- The calls of streams and blocks, exactly (7.5b). They are interfaces between modules, so Andre decides them. Those of databases: "The calls of programs, agreed so far".
 - When a save swaps the files, the new one needs the marks (executable, read-only) of the old one.

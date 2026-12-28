@@ -67,8 +67,9 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 7.4 `resolver`: finds which module owns a path. Everything that opens by path needs it. Designed; plan it with `view` (7.5): they share the struct that modules register. | | ✅ | | | Opus |
-| 7.5 `view`: streams, blocks and databases, in files of any volume or in memory; TOML and JSON. Designed: `modules/kernel/view.md`. | | ✅ | | | Opus |
+| 7.4 `resolver`: finds which module owns a path. Everything that opens by path needs it. Includes the part of `view` that finds a name in the modules' tables and in the volumes. Being planned. | | ✅ | | | Opus |
+| 7.5a `view`, databases: the calls of programs and the modules' callbacks for changes, in files or in memory; TOML and JSON. The design is in `modules/kernel/view.md`; the calls need a `/design` session, which starts from "The calls of programs" there. | 7.4 | | | | Opus |
+| 7.5b `view`, streams and blocks, in files or in memory. Designed: `modules/kernel/view.md`; the calls are settled when it is planned. | 7.4 | ✅ | | | Opus |
 | 7.8 `process`: `/proc`, programs, threads, memory, `signals`; what each program has open, locks and waiting. Its folders and entries are databases of `view` (7.5). Large: may be designed in parts. | 7.4, 7.5 | | | | Opus |
 | 7.6 `ipc`: the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`. | 7.8 | ✅ | | | Opus |
 | 7.9 `system`: `/dev/clock`, `power`, `random`, `null`, `log`. The simplest devices, so the first to try the way from a program to a device. | 7.8 | ✅ | | | Opus |
