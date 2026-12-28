@@ -595,12 +595,12 @@ Kernel calls with which one program in the GUI, and the PC over its link, look i
 
 ### The resource path resolver
 
-It finds what a path points to and passes the call to the module that owns it (DECISIONS "Resources and files are different things, and the resolver finds what a path is"). What is open, locks and waiting belong to `process`, not to it (DECISIONS "`process` keeps what each program has open"). Task 7.4. Design finished 2026-12-27 (Andre).
+It finds what a path points to, and whoever asked then opens it with `view` (DECISIONS "The resolver only finds"). What is open, locks and waiting belong to `process`, not to it (DECISIONS "`process` keeps what each program has open"). Task 7.4. Design finished 2026-12-27 (Andre).
 
 - **Who owns a path**: each module registers its paths, and takes them back when they go away, such as `/sd` with its card (DECISIONS "Modules register their paths with the resolver").
 - **How deep**: at any depth, such as `/dev/audio`, but never inside a path that already has an owner. A folder without an owner, such as `/` or `/dev`, is listed by the resolver (DECISIONS "A path is registered at any depth, but never inside another's").
-- **What is registered**: a path and a struct of functions, of one kind for all modules, in terms of resources (streams, blocks, databases). Common code, written once, turns any `Volume` into it, so fs, `ramdisk` and `rom` stay as they are (DECISIONS "All modules register the same kind of struct"). That code is in the module `view` (DECISIONS "One module for streams, blocks and databases").
-- **The way of a call**: program, `resolver`, `view`, module (DECISIONS "The module is called `view`, between the resolver and the others").
+- **What is registered**: a path and what is there, described by a row of a table (DECISIONS "A module registers a table of its keys, with callbacks"). For files it is a `Volume`, so fs, `ramdisk` and `rom` stay as they are; the code for them is in `view`.
+- **The way of an open**: the program calls `process`, which asks `resolver` what is there and then `view` to open it; `view` calls the module when it needs it.
 - **Links**: opening a path follows them, also in the middle of it; the entries of a folder show the link itself, with `to`, so removing, renaming and `ls -l` never follow one (DECISIONS "Opening follows links, a folder's entries show them").
 - **The small choices**: DECISIONS "The resolver's small choices". They cover relative links, loops, `..`, length, capitals, cards, and `show resolver` in kshell.
 - **Removing what is open**: the name goes at once, the contents with the last user (DECISIONS "Removing something that is open"). The volumes do it for files, and `view` for what it keeps in memory.
