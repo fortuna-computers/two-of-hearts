@@ -27,16 +27,45 @@ _Static_assert(offsetof(Thread, program.stopping) == STOPPING, "gate.h");
 _Static_assert(offsetof(Thread, program.pausing) == PAUSING, "gate.h");
 _Static_assert(offsetof(Thread, program.crash_overflow) == CRASH_OVERFLOW, "gate.h");
 _Static_assert(offsetof(Thread, program.crash_instruction) == CRASH_INSTRUCTION, "gate.h");
+_Static_assert(offsetof(Thread, program.result) == RESULT, "gate.h");
 _Static_assert(offsetof(Thread, program.way_out) == WAY_OUT, "gate.h");
 _Static_assert(((sizeof(RvCoprocSaveArea) + 15) & ~15u) == SAVE_AREA, "gate.h");
 
-/* gate.S */
+/* With memory protection, what traps.S and gate.S keep of a program: the registers that they need
+ * for themselves, while the kernel runs, and what a call is about. IDF saves the others. */
+typedef struct {
+    uintptr_t sp, pc, gp, tp, t0, t1;
+    uintptr_t kernel_tp;
+    uint32_t areas[5]; /* start of its code, of its variables, their end; start and end of its stack */
+    long result;
+    long args[6];
+    uintptr_t s0;
+    uintptr_t unused[2];
+    uintptr_t no_caller, ra; /* where the crash report looks for the functions: the list ends here */
+} Registers;
+
+_Static_assert(offsetof(Registers, sp) == REGISTER_SP, "gate.h");
+_Static_assert(offsetof(Registers, pc) == REGISTER_PC, "gate.h");
+_Static_assert(offsetof(Registers, gp) == REGISTER_GP, "gate.h");
+_Static_assert(offsetof(Registers, tp) == REGISTER_TP, "gate.h");
+_Static_assert(offsetof(Registers, t0) == REGISTER_T0, "gate.h");
+_Static_assert(offsetof(Registers, t1) == REGISTER_T1, "gate.h");
+_Static_assert(offsetof(Registers, kernel_tp) == REGISTER_KERNEL_TP, "gate.h");
+_Static_assert(offsetof(Registers, areas) == REGISTER_AREAS, "gate.h");
+_Static_assert(offsetof(Registers, result) == REGISTER_RESULT, "gate.h");
+_Static_assert(offsetof(Registers, args) == REGISTER_ARGS, "gate.h");
+_Static_assert(offsetof(Registers, s0) == REGISTER_S0, "gate.h");
+_Static_assert(offsetof(Registers, ra) == REGISTER_RA, "gate.h");
+_Static_assert(sizeof(Registers) == REGISTERS_SIZE, "gate.h");
+
+/* gate.S, and traps.S with memory protection */
 int program_call(int (*entry)(Gate *), Gate *gate);
 long program_gate(long number, long a, long b, long c, long d, long e, long f);
 void wait_paused(void); /* called from there */
 /* Never called: only places to go on. */
 void leave_program_stopped(void);
 void leave_program_crashed(void);
+void return_to_user(void);
 
 /* FreeRTOS has it (port.c), but in no header: the save area of a coprocessor's registers. */
 RvCoprocSaveArea *pxPortGetCoprocArea(StaticTask_t *task, bool allocate, int coproc);
@@ -50,6 +79,21 @@ RvCoprocSaveArea *pxPortGetCoprocArea(StaticTask_t *task, bool allocate, int cop
 static void fill_lowest(const StackLimits *stack)
 {
     memset((void *)stack->low, STACK_FILL, 16);
+}
+
+static Registers *IRAM_ATTR registers_of(const ProgramState *p)
+{
+    return (Registers *)(p->kernel.high - SAVE_AREA - sizeof(Registers));
+}
+
+/* All but what depends on where program_call will be in the stack. */
+static void prepare_registers(const ProgramState *p)
+{
+    *registers_of(p) = (Registers){
+        .pc = (uintptr_t)p->code->entry,
+        .areas = { p->code->start >> PMP_SHIFT, p->code->variables >> PMP_SHIFT,
+                   p->code->end >> PMP_SHIFT, p->program.low >> PMP_SHIFT },
+    };
 }
 
 /* All but the end of the program's part, which program_call sets. */
@@ -70,7 +114,10 @@ static void prepare_stacks(Thread *t)
     p->kernel.high = p->kernel.low + KERNEL_STACK_SIZE;
     if ((uintptr_t)__builtin_frame_address(0) < p->program.low + PROGRAM_STACK_MIN)
         kernel_crash("code_run: the stack of thread %s is too small", running_thread_name());
-    fill_lowest(&p->program);
+    if (PROTECT_PROGRAMS)
+        prepare_registers(p);
+    else
+        fill_lowest(&p->program);
     fill_lowest(&p->kernel);
 }
 
@@ -109,8 +156,10 @@ static ProgramState *IRAM_ATTR interrupted_program(const RvExcFrame *frame)
     Thread *t = thread_self();
     uintptr_t at = (uintptr_t)frame;
 
-    if (!t || !atomic_load(&t->program.in_program) || at < t->program.own.low ||
-        at >= t->program.program.high)
+    if (!t || !atomic_load(&t->program.in_program))
+        return NULL;
+    if (PROTECT_PROGRAMS ? frame->mepc != (long)return_to_user
+                         : at < t->program.own.low || at >= t->program.program.high)
         return NULL;
     return &t->program;
 }
@@ -138,7 +187,8 @@ static void IRAM_ATTR take_out_saved(Thread *t, void (*way_out)(void))
     atomic_store(&t->program.in_program, false);
     saved_registers(t)->mepc = (uintptr_t)way_out;
     /* Until it leaves, the reserve is part of its stack, or the guard would stop it again. */
-    t->tcb.pxDummy6 = (void *)t->program.own.low;
+    if (!PROTECT_PROGRAMS)
+        t->tcb.pxDummy6 = (void *)t->program.own.low;
 }
 
 static void IRAM_ATTR take_out_overflowed(Thread *t)
@@ -148,6 +198,28 @@ static void IRAM_ATTR take_out_overflowed(Thread *t)
     take_out_saved(t, leave_program_crashed);
 }
 
+/* The numbers of the processor. */
+enum {
+    NO_CODE = 0, /* not aligned */
+    NO_CODE_ACCESS,
+    INVALID_INSTRUCTION,
+    BREAKPOINT,
+    READ_NOT_ALIGNED,
+    READ_FAULT,
+    WRITE_NOT_ALIGNED,
+    WRITE_FAULT,
+};
+
+/* With memory protection: sp is below the program's part of the stack, and the access that was
+ * refused is between the two. */
+static bool IRAM_ATTR ran_out_of_stack(const ProgramState *p)
+{
+    uintptr_t sp = registers_of(p)->sp;
+
+    return (p->crash_cause == READ_FAULT || p->crash_cause == WRITE_FAULT) &&
+           p->crash_address >= sp && p->crash_address < p->program.low;
+}
+
 bool IRAM_ATTR code_fault(void *frame)
 {
     RvExcFrame *registers = frame;
@@ -155,10 +227,10 @@ bool IRAM_ATTR code_fault(void *frame)
 
     if (!p)
         return false;
-    p->crash_overflow = false;
     p->crash_cause = registers->mcause;
     p->crash_address = registers->mtval;
-    p->crash_instruction = registers->mepc;
+    p->crash_instruction = PROTECT_PROGRAMS ? registers_of(p)->pc : (uintptr_t)registers->mepc;
+    p->crash_overflow = PROTECT_PROGRAMS && ran_out_of_stack(p);
     take_out(p, registers);
     return true;
 }
@@ -174,6 +246,9 @@ static bool IRAM_ATTR saved_too_low(const Thread *t)
 
 bool IRAM_ATTR code_overflow(void *frame)
 {
+    if (PROTECT_PROGRAMS) /* the guard is off while a program runs, and its stack isn't used for it */
+        return false;
+
     RvExcFrame *registers = frame;
     ProgramState *p = interrupted_program(registers);
 
@@ -201,24 +276,12 @@ bool code_stack_full(Thread *t)
 {
     uintptr_t at = (uintptr_t)t->tcb.pxDummy1;
 
-    if (!atomic_load(&t->program.in_program) || at < t->program.own.low ||
+    if (PROTECT_PROGRAMS || !atomic_load(&t->program.in_program) || at < t->program.own.low ||
         at >= t->program.program.high)
         return false;
     take_out_overflowed(t);
     return true;
 }
-
-/* The numbers of the processor. */
-enum {
-    NO_CODE = 0, /* not aligned */
-    NO_CODE_ACCESS,
-    INVALID_INSTRUCTION,
-    BREAKPOINT,
-    READ_NOT_ALIGNED,
-    READ_FAULT,
-    WRITE_NOT_ALIGNED,
-    WRITE_FAULT,
-};
 
 static void describe_crash(const ProgramState *p, CodeEnd *end)
 {
@@ -295,6 +358,11 @@ void code_run(Code *code, GateHandler *handler, void *context, CodeEnd *end)
     switch (setjmp(p->way_out)) {
     case 0:
         end->result = program_call(code->entry, program_gate);
+        end->reason = CODE_FINISHED;
+        break;
+    case WAY_FINISHED:
+        end_leaving(p);
+        end->result = (int)p->result;
         end->reason = CODE_FINISHED;
         break;
     case WAY_STOPPED:

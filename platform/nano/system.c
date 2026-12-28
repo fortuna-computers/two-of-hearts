@@ -43,8 +43,9 @@ void nano_init(void)
     c6_init();
     button_init();
     /* The PC tool compares the program's hash with what was built, to know whether to flash. */
-    log_info("platform", "Nano, %u MB, program %s",
-             (unsigned)(esp_psram_get_size() / (1024 * 1024)), esp_app_get_elf_sha256_str());
+    log_info("platform", "Nano, %u MB, memory protection %s, program %s",
+             (unsigned)(esp_psram_get_size() / (1024 * 1024)), PROTECT_PROGRAMS ? "on" : "off",
+             esp_app_get_elf_sha256_str());
     rom_partition_find();
 }
 

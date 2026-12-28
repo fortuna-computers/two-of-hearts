@@ -32,7 +32,8 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/nano/button.c` | BOOT opens kshell |
 | `platform/shared/elf-check.c` | Whether a file is a program of ours, for both platforms |
 | `platform/nano/load.c`, `code.c`, `gate.S`, `gate.h` | Programs: loading, running, the changes of stack (5.1c1), how one that crashed leaves (5.1c2), stops and pauses (5.1c3) |
-| `platform/nano/protection.c` | The kernel's code and constants in the PSRAM can't be written |
+| `platform/nano/protection.c` | The list of areas: what the kernel can't write, and what programs can touch (5.1d2) |
+| `platform/nano/traps.S` | With memory protection: into user mode, and what brings the processor back; the page with the gate (5.1d2) |
 | `platform/nano/fault.c` | Faults and stack overflows go to `code.c` if a program made them; the others, and IDF's aborts, become kernel crashes |
 | `platform/nano/main.c`, `drivers.c` | The start; the list of drivers, empty |
 | `platform/nano/kernel.cmake`, `sdkconfig.defaults` | The sources and IDF's options, for the OS and for the test firmware |
@@ -60,6 +61,8 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `test/platform/code.c`, `pause.c`, `stuck.c`, `test/running.h` | Programs that behave, that crash, that are stopped and paused, on both platforms. `stuck.c` has what ThreadSanitizer can't run (`not-threads` in `tests.txt`) |
 | `test/nano/kshell-program.c` | Kshell on the board with a stuck program: paused while it is open, and then it goes on |
 | `test/nano/program.c`, `program-file.c` | Damaged files, the cache, the stacks and overflows, on the board; how a test gets a program from `/rom` |
+| `test/nano/protection.c`, `test/programs/touch.c`, `touch.h` | What a program can't touch; the program that tries (5.1d2) |
+| `test/nano/calculation.h` | The kernel's side of a program that calculates while others crash |
 | `test/pc/code.c` | Programs on the PC: Linux's files, and what a crash needs of Linux |
 | `test/pc/checks.c`, `test/programs/checked.c`, `checked.h` | The memory checks, only in `make test-memory` |
 | `test/pc/end.c`, `program-file.c` | How a test ends on the PC, and how it reads a program's file |

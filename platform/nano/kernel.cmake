@@ -27,6 +27,16 @@ function(nano_add_kernel)
     # another name for the linker only.
     target_compile_definitions(${COMPONENT_LIB} PRIVATE console_write=kernel_console_write
         console_read=kernel_console_read mem_free=kernel_mem_free)
+    # Whether programs can touch only their own memory: PROTECTION=0 on make's command line sets it to 0.
+    if(NOT DEFINED PROTECT_PROGRAMS)
+        set(PROTECT_PROGRAMS 1)
+    endif()
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE PROTECT_PROGRAMS=${PROTECT_PROGRAMS})
+    if(PROTECT_PROGRAMS)
+        # protection.c has the list of areas that takes the place of IDF's.
+        target_link_libraries(${COMPONENT_LIB} INTERFACE
+                              "-Wl,--wrap=esp_cpu_configure_region_protection")
+    endif()
     # gnu17, not c17: IDF's headers use "asm".
     target_compile_options(${COMPONENT_LIB} PRIVATE -std=gnu17 -Wall -Wextra -Werror)
     # MODULE of module.h: linker.lf keeps its list, and this gives its ends the names of the PC's

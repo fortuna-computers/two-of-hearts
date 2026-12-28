@@ -2,6 +2,7 @@
  * that depend on them. */
 #include <elf.h>
 
+#include "calculation.h"
 #include "kernel.h"
 #include "log.h"
 #include "nano.h"
@@ -285,6 +286,29 @@ static void stop_others(void)
         thread_sleep(1);
 }
 
+#if PROTECT_PROGRAMS
+/* An interrupt comes with almost nothing of the stack left. It needs none of it, so the program goes
+ * on, until it is stopped. */
+static void test_edge(void)
+{
+    Code *code = load("stack-edge");
+    Running r;
+
+    start_others();
+    for (long wanted = 128; wanted >= 64; wanted -= 16) { /* its calls need the rest */
+        Edge edge = { .wanted = wanted, .left = -1 };
+
+        start_running(&r, code, lead_to_edge, &edge);
+        thread_sleep(20);
+        CHECK(edge.left >= 0 && edge.left <= wanted);
+        code_stop(r.thread);
+        CHECK(finish(&r).reason == CODE_STOPPED);
+    }
+    stop_others();
+    code_unload(code);
+}
+
+#else
 /* An interrupt comes with less of the stack left than it needs. */
 static void test_edge(void)
 {
@@ -320,31 +344,12 @@ static void test_full_to_the_end(void)
     CHECK(edge.left >= 512); /* or an interrupt may have passed the end */
     code_unload(code);
 }
+#endif
 
 /* ---- Several programs at once, that calculate with floating point ---- */
 
 #define PROGRAMS 3
 #define CALLS 200
-
-typedef struct {
-    int calls;
-    atomic_int wrong;
-} Calculation;
-
-static long check_calculation(void *context, long number, const long args[6])
-{
-    Calculation *c = context;
-    unsigned sum = 1;
-    float fraction = 1;
-
-    for (long i = 0; i < args[0]; i++) {
-        sum = sum * 1103515245 + 12345;
-        fraction = fraction / 2 + 1;
-    }
-    if (number != c->calls || (unsigned)args[1] != sum || args[2] != (long)(fraction * 1000000))
-        atomic_fetch_add(&c->wrong, 1);
-    return ++c->calls < CALLS ? 5 + c->calls % 7 * 3000 : 0;
-}
 
 static void test_together(void)
 {
@@ -355,6 +360,7 @@ static void test_together(void)
 
     for (int i = 0; i < PROGRAMS; i++) {
         codes[i] = load("calculate");
+        calculations[i] = (Calculation){ .wanted = CALLS };
         start_running(&running[i], codes[i], check_calculation, &calculations[i]);
     }
     /* Crashes must change nothing for them. */
@@ -451,7 +457,9 @@ void kernel_main(void)
     test_many_crashes();
     test_overflows();
     test_edge();
+#if !PROTECT_PROGRAMS /* with it, all of the stack is the program's */
     test_full_to_the_end();
+#endif
     test_together();
     test_same_thread();
     measure_call();

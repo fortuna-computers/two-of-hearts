@@ -35,6 +35,7 @@ interrupt           test/nano/interrupt.c
 console             test/nano/console.c
 accessible          test/nano/accessible.c
 program             test/nano/program.c
+protection          test/nano/protection.c
 pause               test/platform/pause.c
 stuck               test/platform/stuck.c               not-threads fresh
 programs            test/kernel/programs.c              fresh
@@ -92,4 +93,3 @@ crash:frozen-core1  test/nano/crash.c   expects=0 checks failed | thread core1, 
 crash:sound         test/nano/crash.c   expects=0 checks failed | crash_while_playing at
 crash:handler       test/nano/crash.c   expects=memory fault at 0x8 | thread program, | fault_in_handler at
 crash:handler-stack test/nano/crash.c   expects=stack overflow in thread program | use_all_stack at
-crash:far-overflow  test/nano/crash.c   expects=stack overflow in thread program | thread program,

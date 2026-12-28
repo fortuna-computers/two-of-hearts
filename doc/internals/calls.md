@@ -16,8 +16,8 @@ kernel:    call_handle -> call 3 -> call_log
 ```
 
 On the emulator, the gate is a function whose address the program receives when it starts, so
-a call is a direct one. With memory protection on the board it will be a trap: an instruction
-that makes the processor switch to the kernel. A trap carries only values, which is why calls
+a call is a direct one. On the board, with [memory protection](nano.md#memory-protection), the
+function that it receives makes a trap: an instruction that makes the processor switch to the kernel. A trap carries only values, which is why calls
 have numbers and not names.
 
 The call runs in the program's own thread. See [code_run](platform.md#code_run) for the

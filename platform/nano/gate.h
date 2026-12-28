@@ -18,14 +18,37 @@
 #define PAUSING (THREAD_PROGRAM + 46)
 #define CRASH_OVERFLOW (THREAD_PROGRAM + 48)
 #define CRASH_INSTRUCTION (THREAD_PROGRAM + 52)
-#define WAY_OUT (THREAD_PROGRAM + 64)
+#define RESULT (THREAD_PROGRAM + 64)
+#define WAY_OUT (THREAD_PROGRAM + 72)
 
 /* What longjmp brings to code_run. */
 #define WAY_STOPPED 1
 #define WAY_CRASHED 2
+#define WAY_FINISHED 3 /* only with memory protection */
 
 /* FreeRTOS keeps there, at the end of each stack, where it saves the registers of the
  * coprocessors (its RvCoprocSaveArea, with the alignment). */
 #define SAVE_AREA 32
+
+/* ---- Only with memory protection ---- */
+
+/* The struct Registers of code.c, at the start of the kernel's stack while a program runs. */
+#define REGISTER_SP 0
+#define REGISTER_PC 4
+#define REGISTER_GP 8
+#define REGISTER_TP 12
+#define REGISTER_T0 16
+#define REGISTER_T1 20
+#define REGISTER_KERNEL_TP 24
+#define REGISTER_AREAS 28
+#define REGISTER_RESULT 48
+#define REGISTER_ARGS 52
+#define REGISTER_S0 76
+#define REGISTER_RA 92
+#define REGISTERS_SIZE 96
+
+/* The processor's list of areas: the first of the 5 entries that are the running program's. */
+#define PROGRAM_ENTRY 5
+#define PROGRAM_PAGE_SIZE 128 /* the smallest area */
 
 #endif

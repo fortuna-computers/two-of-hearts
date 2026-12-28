@@ -6,6 +6,10 @@
  * changes together with sp, with interrupts masked and the guard off. Nothing is stored below
  * the program's sp, which may be at the end of its stack.
  *
+ * With memory protection (PROTECT_PROGRAMS), a program is entered and left through traps.S, and only
+ * the start and the end of a program change FreeRTOS's struct: from one to the other it has the
+ * kernel's stack, since that is where the program's registers are saved.
+ *
  * All the kernel's threads, and so all programs, run on core 0. A Thread starts with its
  * FreeRTOS struct, so FreeRTOS's current task is also our Thread. */
 #include "esp_private/hw_stack_guard.h"
@@ -15,6 +19,13 @@
 #include "gate.h"
 
 #define MSTATUS_MIE 8
+
+/* What FreeRTOS's struct has while the program runs. */
+#if PROTECT_PROGRAMS
+#define RUNNING_STACK KERNEL_STACK
+#else
+#define RUNNING_STACK PROGRAM_STACK
+#endif
 
 /* t0 = the thread. Uses t4 and t5. */
 .macro begin_change
@@ -77,7 +88,23 @@ enter:
     sw t1, (PROGRAM_STACK + 4)(t0)
     sw sp, OWN_SP(t0)
     sw tp, OWN_TP(t0)
-    change_limits OWN_STACK, PROGRAM_STACK
+    change_limits OWN_STACK, RUNNING_STACK
+#if PROTECT_PROGRAMS
+    /* code_run has written the rest of the Registers. The program ends by a call, not here. */
+    addi sp, t2, -(SAVE_AREA + REGISTERS_SIZE)
+    sw tp, REGISTER_KERNEL_TP(sp)
+    lw t1, (PROGRAM_STACK + 4)(t0)
+    srli t3, t1, 2 /* as the processor wants the limits of an area */
+    sw t3, (REGISTER_AREAS + 16)(sp)
+    addi t1, t1, -SAVE_AREA
+    sw t1, REGISTER_SP(sp)
+    mv a0, a1
+    lla ra, program_end
+    li s0, 0
+    li t1, 1
+    sb t1, IN_PROGRAM(t0)
+    tail return_to_user
+#else
     addi sp, t2, -SAVE_AREA
     li t1, 1
     sb t1, IN_PROGRAM(t0)
@@ -92,6 +119,7 @@ enter:
     kernel_registers
     change_limits PROGRAM_STACK, OWN_STACK
     lw sp, OWN_SP(t0)
+#endif
 not_entered:
     end_change
     lw ra, 12(sp)
@@ -107,6 +135,61 @@ wait_to_enter:
     j enter
     .size program_call, . - program_call
 
+#if PROTECT_PROGRAMS
+/* From traps.S, when a program calls its gate: with sp at its Registers, gp and tp the kernel's,
+ * interrupts masked and the guard off. Calls handler(context, number, args). */
+    .global program_called
+    .type program_called, @function
+program_called:
+    lla t0, pxCurrentTCBs
+    lw t0, 0(t0)
+    sb zero, IN_PROGRAM(t0)
+    lw t1, REGISTER_SP(sp)
+    sw t1, PROGRAM_SP(t0)
+    sw s0, REGISTER_S0(sp)
+    addi s0, sp, REGISTERS_SIZE
+    sw a1, (REGISTER_ARGS + 0)(sp)
+    sw a2, (REGISTER_ARGS + 4)(sp)
+    sw a3, (REGISTER_ARGS + 8)(sp)
+    sw a4, (REGISTER_ARGS + 12)(sp)
+    sw a5, (REGISTER_ARGS + 16)(sp)
+    sw a6, (REGISTER_ARGS + 20)(sp)
+    lw t6, HANDLER(t0)
+    mv a1, a0
+    lw a0, CONTEXT(t0)
+    addi a2, sp, REGISTER_ARGS
+    end_change
+
+    jalr t6
+    sw a0, REGISTER_RESULT(sp)
+
+go_back:
+    begin_change
+    lbu t1, STOPPING(t0)
+    bnez t1, leave_stopped
+    lbu t1, PAUSING(t0)
+    bnez t1, wait_to_go_back
+    lw a0, REGISTER_RESULT(sp)
+    lw ra, REGISTER_RA(sp)
+    lw s0, REGISTER_S0(sp)
+    li t1, 1
+    sb t1, IN_PROGRAM(t0)
+    tail return_to_user
+    .size program_called, . - program_called
+
+/* The same, when the program's first function returned. */
+    .global program_returned
+    .type program_returned, @function
+program_returned:
+    lla t0, pxCurrentTCBs
+    lw t0, 0(t0)
+    sb zero, IN_PROGRAM(t0)
+    sw a0, RESULT(t0)
+    li a1, WAY_FINISHED
+    j leave_change_begun
+    .size program_returned, . - program_returned
+
+#else
 /* The Gate that programs get. Calls handler(context, number, args) on the kernel's stack. */
     .global program_gate
     .type program_gate, @function
@@ -152,6 +235,8 @@ go_back:
     sb t1, IN_PROGRAM(t0)
     end_change
     ret
+    .size program_gate, . - program_gate
+#endif
 
 wait_to_go_back:
     end_change
@@ -165,6 +250,7 @@ leave_stopped:
     li a1, WAY_STOPPED
     call longjmp
 
+#if !PROTECT_PROGRAMS
 /* The stack ran out so shortly before the call that the guard's interrupt hasn't come yet. */
 overflowed:
     sb zero, IN_PROGRAM(t0)
@@ -174,7 +260,7 @@ overflowed:
     sw t1, CRASH_INSTRUCTION(t0)
     li a1, WAY_CRASHED
     j leave_change_begun
-    .size program_gate, . - program_gate
+#endif
 
 /* Where a program goes on, in place of its next instruction, when code.c has taken it out: with
  * any sp, and with interrupts masked or not. One for each way. */
@@ -195,7 +281,7 @@ leave_change_begun:
     lw sp, (KERNEL_STACK + 4)(t0) /* empty, since the program was running */
     addi sp, sp, -SAVE_AREA
     kernel_registers
-    change_limits PROGRAM_STACK, OWN_STACK
+    change_limits RUNNING_STACK, OWN_STACK
     addi a0, t0, WAY_OUT
     call longjmp
     .size leave_program_crashed, . - leave_program_crashed

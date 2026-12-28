@@ -9,7 +9,7 @@
 
 /* A line of the largest cache has 64 or 128 bytes, and none may be shared with other data. Also
  * the most that a program's variable can ask to be aligned to. */
-#define ALIGNMENT 128u
+#define ALIGNMENT AREA_ALIGNMENT
 
 /* No program is larger than the PSRAM. */
 #define SIZE_LIMIT (32u * 1024 * 1024)
@@ -46,6 +46,47 @@ static bool find_limits(const Code *code, uintptr_t *low, uintptr_t *high)
     }
     *low = *low / ALIGNMENT * ALIGNMENT;
     return *high > 0;
+}
+
+/* The part of a segment of variables that only the loader writes, if this is one: where it ends.
+ * Otherwise 0. */
+static uintptr_t read_only_end(const Code *code, const ElfSegment *variables)
+{
+    for (size_t i = 0; i < code->count; i++) {
+        const ElfSegment *s = &code->segments[i];
+
+        if (s->p_type == PT_GNU_RELRO && s->p_vaddr == variables->p_vaddr &&
+            s->p_memsz <= variables->p_memsz)
+            return s->p_vaddr + s->p_memsz;
+    }
+    return 0;
+}
+
+/* From which address of the file the program may write. False if the processor couldn't protect
+ * what comes before: it must all be before, and not within the same 128 bytes. */
+static bool find_variables(const Code *code, uintptr_t high, uintptr_t *variables)
+{
+    uintptr_t read_only = 0;
+
+    *variables = high;
+    for (size_t i = 0; i < code->count; i++) {
+        const ElfSegment *s = &code->segments[i];
+        uintptr_t end = s->p_vaddr + s->p_memsz, start = end;
+
+        if (s->p_type != PT_LOAD || s->p_memsz == 0)
+            continue;
+        if (s->p_flags & PF_W) {
+            end = read_only_end(code, s);
+            start = end ? end : s->p_vaddr;
+        }
+        if (end > read_only)
+            read_only = end;
+        if ((s->p_flags & PF_W) && start < *variables)
+            *variables = start;
+    }
+    if (*variables < high)
+        *variables = *variables / ALIGNMENT * ALIGNMENT;
+    return read_only <= *variables;
 }
 
 /* The place in memory of these addresses of the file, or NULL if they aren't all in one segment
@@ -198,13 +239,17 @@ static bool allocate_stack(Code *code)
 
 static CodeStatus load(const char *name, const char *file, Code *code)
 {
-    uintptr_t low, high;
+    uintptr_t low, high, variables;
     Tables tables;
 
     if (!find_limits(code, &low, &high))
         return CODE_NOT_A_PROGRAM;
     if (high - low > SIZE_LIMIT)
         return CODE_NO_MEMORY;
+    if (!find_variables(code, high, &variables)) {
+        log_error("platform", "cannot load %s: its variables aren't apart from its code", name);
+        return CODE_NOT_A_PROGRAM;
+    }
 
     size_t size = (high - low + ALIGNMENT - 1) / ALIGNMENT * ALIGNMENT;
     code->block = mem_alloc(size + ALIGNMENT);
@@ -212,6 +257,9 @@ static CodeStatus load(const char *name, const char *file, Code *code)
         return CODE_NO_MEMORY;
     uintptr_t start = ((uintptr_t)code->block + ALIGNMENT - 1) / ALIGNMENT * ALIGNMENT;
     code->base = start - low; /* may wrap around, and then so does each sum with it */
+    code->start = start;
+    code->end = start + size;
+    code->variables = variables < high ? code->base + variables : code->end;
 
     copy_segments(code, file);
     if (!read_tables(code, &tables) || !relocate(name, code, &tables) ||

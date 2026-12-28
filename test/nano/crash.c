@@ -309,12 +309,6 @@ static void crash_in_handler_stack(void)
     run(load("call"), overflow_in_handler, NULL);
 }
 
-/* Its registers are saved outside its stack, where they damage other memory. */
-static void overflow_far(void)
-{
-    run(load("far-overflow"), NULL, NULL);
-}
-
 static const struct {
     const char *name;
     void (*run)(void);
@@ -338,7 +332,6 @@ static const struct {
     { "sound", crash_while_playing },
     { "handler", crash_in_handler },
     { "handler-stack", crash_in_handler_stack },
-    { "far-overflow", overflow_far },
 };
 
 void kernel_main(void)

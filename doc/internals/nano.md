@@ -26,7 +26,7 @@ The first build downloads Espressif's USB host and their library for the C6 from
 `PORT` is the serial port, `/dev/ttyACM0` if not given: `make nano-log PORT=/dev/ttyACM1`.
 
 ```
-0.002 platform: Nano, 32 MB, program 8b2a6ea62
+0.002 platform: Nano, 32 MB, memory protection on, program 8b2a6ea62
 0.002 kernel: Two of Hearts 0826e80
 0.003 rom: 1 file, 315 bytes, version 0826e80
 0.006 drivers: i2c_bus: added I2C bus
@@ -184,8 +184,8 @@ and the log has `the time is lost, until it is set`. It can't be set to a time b
 
 ## Programs
 
-`platform/nano/load.c` puts a program in memory, and `code.c` and `gate.S` run, stop and pause it. So
-far nothing keeps a program from writing to the kernel's variables.
+`platform/nano/load.c` puts a program in memory, and `code.c`, `gate.S` and `traps.S` run, stop and pause
+it. A program can touch only [its own memory](#memory-protection).
 
 A program is an ELF file of 32 bits for RISC-V, linked as `make nano-tests` links those of
 `test/programs/` into `build/nano/programs/`. Nothing in it is believed before it is checked.
@@ -199,6 +199,40 @@ any other is `CODE_NOT_A_PROGRAM`, with its number in the log. A variable can be
 128 bytes. A program linked with the compiler's own library may need another type: operations with
 `double` do, while `float` has its own instructions.
 
+The variables must come after the code and the constants, and not within the same 128 bytes, the least
+that the processor can protect. The linker does that by itself; a file that doesn't is
+`CODE_NOT_A_PROGRAM`, with a line in the log.
+
+### Memory protection
+
+A program runs in the processor's user mode, where it can touch only:
+
+| | |
+|---|---|
+| its code and constants, and the variables that only the loader fills in | read, run |
+| its other variables | read, write |
+| its part of the stack | read, write |
+| the kernel's code and constants, and the chip's ROM | read, run |
+
+Anything else ends it as a [crash](#a-program-that-crashes): the kernel's variables, the free memory,
+other programs, the flash, the registers of the chip, and the instructions that only the kernel may use,
+such as masking the interrupts. The kernel's code run by a program has only the program's rights, so it
+fails at the first variable of the kernel. The chip can't hide it and still keep the kernel from writing
+over it.
+
+`make nano PROTECTION=0` builds a kernel without it, and so do `nano-flash`, `nano-tests` and `nano-test`:
+then programs can touch all of the memory. The first line of the log says `memory protection on` or
+`off`. A program's file is the same for both.
+
+- **The areas** are entries of the processor's list (PMP), which `platform/nano/protection.c` describes. It
+  replaces IDF's own list. Eight entries are free. The list is written again each time a program goes on.
+- **A call** is the instruction `ecall`. The gate that a program receives is in a page of 128 bytes that
+  all programs may run (`traps.S`), and the function where the program starts returns there too.
+- **What interrupts a program**, a call, an interrupt or a fault, comes to the tables in `traps.S`, on core
+  0. They change to the kernel's stack before anything is saved, so a wrong `sp` in the program damages
+  nothing. Then IDF's handlers go on, and believe that the thread was in the kernel. At the start the
+  kernel compares these tables with IDF's, and a difference is a kernel crash.
+
 ### The two stacks
 
 | Stack | Used by | Size |
@@ -206,18 +240,21 @@ any other is `CODE_NOT_A_PROGRAM`, with its number in the log. A variable can be
 | the thread's | the program | what `thread_create` was asked for |
 | the kernel's | the program's calls | 16 KB for each program, and 2 KB spare below |
 
-The gate changes from one to the other, so a call works even when the program's stack is nearly full.
+A call changes from one to the other, so it works even when the program's stack is nearly full. With
+memory protection, the kernel's stack also gets the registers of a program that is interrupted.
 The lowest part of the thread's stack, about 1.5 KB, isn't the program's: 1 KB is for its registers
 after an overflow, and the rest is where FreeRTOS saves the registers of floating point and of the other
 coprocessors.
 
-A call that does nothing takes 0.6 us. A line of the log with a number in floating point uses 740
-bytes of the kernel's stack.
+A call that does nothing takes 0.96 us, and 0.64 without memory protection. A line of the log with a
+number in floating point uses 790 bytes of the kernel's stack.
 
 FreeRTOS finds the limits of a stack, for the guard that notices an overflow, and that save area in
-its struct of the task. So the gate changes these too, and copies the head of the save area to the end
-of the other stack, all with interrupts masked. Whoever changes `gate.S`, or takes another version of
-IDF, must keep that in mind: `gate.h` has the places of the fields, checked when `code.c` is compiled.
+its struct of the task. So a change of stack changes these too, and copies the head of the save area to
+the end of the other stack, all with interrupts masked. With memory protection, that happens only when a
+program starts and ends, and the guard is off while it runs; without it, at each call. Whoever changes
+`gate.S`, or takes another version of IDF, must keep that in mind: `gate.h` has the places of the fields,
+checked when `code.c` is compiled.
 
 ### A program that crashes
 
@@ -239,7 +276,8 @@ puts ours (`fault.c`). If the program's own instructions were running, `code.c` 
 place, so that the thread goes on in `leave_program_crashed` (`gate.S`), which returns to `code_run`.
 Otherwise it is a [kernel crash](#crashes), also when the fault is in a call that the program made.
 
-A stack overflow can be noticed in three ways:
+With memory protection, a stack overflow is an access below the program's part of the stack, with `sp`
+there too, however far. Without it, it can be noticed in three ways:
 
 - **The guard**, as soon as `sp` passes the end. Both cores get its interrupt, and the one whose guard
   didn't fire returns at once.
@@ -248,8 +286,9 @@ A stack overflow can be noticed in three ways:
 - **FreeRTOS**, at the next change of thread, if the lowest 16 bytes of the stack were written. The
   position is then where the program was at that moment.
 
-What still damages the kernel, or stops the computer:
+Without memory protection, these still damage the kernel, or stop the computer:
 
+- A write to memory that isn't the program's.
 - An overflow by more than about 1 KB at once, as by a function with very large variables: the registers
   are saved outside the stack, so it is a kernel crash. So is a wrong number in `sp`, which may even
   fail again without end.
@@ -258,7 +297,7 @@ What still damages the kernel, or stops the computer:
 ### Stopping and pausing
 
 A program shares core 0 with whoever stops or pauses it, so at that moment it isn't running: an
-interrupt has saved its registers on its stack. That is why a program stuck in a loop can be stopped
+interrupt has saved its registers. That is why a program stuck in a loop can be stopped
 too.
 
 | Where the program is | [`code_stop`](platform.md#code_stop) | [`code_pause`](platform.md#code_pause) |
@@ -279,9 +318,10 @@ too.
 
 ### What is protected
 
-The kernel's code and constants can't be written, on both cores: that is a memory fault. The rest of the
-PSRAM can be written and also run, since programs are loaded there. `platform/nano/protection.c` sets this
-in place of IDF, which would let nothing run from the free PSRAM.
+The kernel's code and constants can't be written, on both cores, not even by the kernel: that is a memory
+fault. The rest of the PSRAM can be written and also run, since programs are loaded there.
+`platform/nano/protection.c` sets this in place of IDF, which would let nothing run from the free PSRAM.
+What programs can touch is in [Memory protection](#memory-protection).
 
 ## NVRAM
 

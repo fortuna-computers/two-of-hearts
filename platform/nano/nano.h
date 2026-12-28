@@ -47,6 +47,7 @@ typedef struct {
     uintptr_t crash_instruction;
     uint32_t crash_cause;
     uintptr_t crash_address;
+    long result;     /* of a program that finished, with memory protection */
     jmp_buf way_out; /* back to code_run */
     Code *code;      /* NULL: none */
 } ProgramState;
@@ -66,11 +67,16 @@ struct Thread {
 
 #define KERNEL_STACK_SIZE (16 * 1024)
 
+/* Of the limits of what a program may touch: the processor can't tell less apart. */
+#define AREA_ALIGNMENT 128u
+
 struct Code {
     int (*entry)(Gate *);
     uint8_t *block;    /* from mem_alloc, with the segments inside */
     uint8_t *kernel_stack; /* the spare, then KERNEL_STACK_SIZE bytes */
     uintptr_t base;    /* add it to the file's addresses */
+    /* Its memory: the code and what is only read, then the variables. Multiples of AREA_ALIGNMENT. */
+    uintptr_t start, variables, end;
     atomic_bool running; /* in some thread, which uses kernel_stack */
     size_t count;
     ElfSegment segments[];
@@ -93,8 +99,9 @@ bool code_overflow(void *frame);
 /* FreeRTOS found the lowest bytes of its stack changed, as it takes the processor from t. */
 bool code_stack_full(Thread *t);
 
-/* Keeps the kernel's own code and constants in the PSRAM from being written, on both cores. The
- * rest of the PSRAM can be written and run: programs are loaded there. */
+/* Keeps the kernel's own code and constants from being written, on both cores. The rest of the PSRAM
+ * can be written and run: programs are loaded there. With memory protection (PROTECT_PROGRAMS, which
+ * the build sets to 0 or 1), from then on programs can run in user mode, on core 0. */
 void protection_init(void);
 
 /* All that comes before the kernel's first thread. Call it once, from app_main. */

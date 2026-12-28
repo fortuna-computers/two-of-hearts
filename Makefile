@@ -250,6 +250,10 @@ empty :=
 space := $(empty) $(empty)
 NANO_OPTIONS := bringup/sdkconfig.common platform/nano/sdkconfig.defaults
 
+# PROTECTION=0, for nano, nano-flash, nano-tests and nano-test, builds the kernel without memory
+# protection: programs can then touch all of the memory.
+PROTECT_PROGRAMS := $(if $(filter 0,$(PROTECTION)),0,1)
+
 # $(call idf,PROJECT,FOLDER,ACTIONS): IDF's build tool. IDF keeps the options it has already
 # written, so they are deleted when ours are newer.
 idf = @$(IDF_ENV) && { \
@@ -257,6 +261,7 @@ idf = @$(IDF_ENV) && { \
             [ $$file -ot $(NANO)/$(2)/sdkconfig ] || rm -f $(NANO)/$(2)/sdkconfig; \
         done; \
         idf.py -C $(1) -B $(NANO)/$(2) -DSDKCONFIG=$(CURDIR)/$(NANO)/$(2)/sdkconfig \
+            -DPROTECT_PROGRAMS=$(PROTECT_PROGRAMS) \
             -DSDKCONFIG_DEFAULTS="$(subst $(space),;,$(addprefix $(CURDIR)/,$(NANO_OPTIONS)))" $(3); }
 
 nano: $(NANO)/version.h
