@@ -730,6 +730,7 @@ It never has a command that only the PC can use. Programs are started by creatin
 ```
 
 Pipes are streams the shell creates in its own folder (DECISIONS). To define:
+- How the entry is made with the calls of databases (`modules/kernel/view.md`), for `process` (7.8): how the program gets the number the kernel picked, since the name of the new entry isn't known before, and how it hands over a resource it has open, since a value can't be one.
 - How `vfork` fits. It may need nothing from the kernel: the library runs the child's few steps inside the parent, and `exec` creates the entry (to check in the early test).
 
 The board is restarted by writing "restart" to `/dev/power` (DECISIONS).
@@ -786,25 +787,25 @@ Split between the kernel and an application, which also manages the fonts (DECIS
 A resource's types (stream, block, database) are ways to see the same data (DECISIONS). Claude's proposals, not agreed yet:
 
 - **It says what it is.** Each resource declares which of the three it has, and anyone can ask. An operation on a type it lacks fails with one clear error.
-- **Draft of the calls** (names provisional; those of streams and blocks, and the other ones of databases, are settled, in `modules/kernel/view.md`). Each type has its own open, close and handle type (DECISIONS), so the C compiler catches a stream call on a block:
+- **The calls** are settled, in `modules/kernel/view.md` "The calls of programs", except the two below. Each type has its own open, close and handle type (DECISIONS), so the C compiler catches a stream call on a block:
 
 ```
 database   db_copy
-any        res_info(path)             res_wait (handles of any type)  res_lock  res_unlock  res_flush
+any        res_info(path)
 ```
 
 - **From an open stream to its settings**: they are separate resources (DECISIONS), but POSIX's `tcsetattr`, `setsockopt` and `ioctl` get an open descriptor and no path. The library remembers the path of each descriptor, including those a program was started with, and finds the settings from it.
 - **POSIX settings calls are translations**: `tcsetattr`'s fixed structure becomes changes of the matching keys and one `res_flush`, all or nothing. Settings POSIX has no call for are reached with the `db_` calls.
-- **Folders** are databases (DECISIONS). `db_set_empty` and a flush make a new name in one, and opening makes a file (`modules/kernel/view.md`). `db_move` renames a key, or moves it to another database, and can replace what exists in the same step, as POSIX's `rename` needs (`modules/kernel/view.md`). Between two storage devices it copies and then removes, and it can run as a job (DECISIONS); to define: what a finished or failed job shows, how long it stays, and what happens to it when its program ends. The entry of a resource describes it (type, size, date; DECISIONS), not its contents. POSIX promises that a rename or move is one step; FAT can't fully guarantee it in a power cut.
+- **Folders** are databases (DECISIONS). `db_set_empty` and a flush make a new name in one, and opening makes a file (`modules/kernel/view.md`). `db_move` renames a key, or moves it to another database, and can replace what exists in the same step, as POSIX's `rename` needs (`modules/kernel/view.md`). Between two storage devices it copies and then removes (DECISIONS); to define: how that works now that a move happens at the flush (`modules/kernel/view.md` "Open design questions"), what a finished or failed job shows, how long it stays, and what happens to it when its program ends. The entry of a resource describes it (type, size, date; DECISIONS), not its contents. POSIX promises that a rename or move is one step; FAT can't fully guarantee it in a power cut.
 - **Names**: files, devices and running programs share one tree (DECISIONS). The kernel owns `/`, with `/proc`, `/sd`, `/rom`, `/tmp`, `/share`, `/dev`, `/settings` and `/net` (DECISIONS); more are added as the design goes. Open: whether windows are in it too. Links such as `/bin` can give POSIX software the paths it expects. Programs can't create them in `/` (DECISIONS "The resolver's small choices"), so the kernel would register them at the start; which ones is left for the POSIX layer (Andre, 2026-12-27). To look at later: flash encryption.
 
 A flush applies all the changes, or none (`modules/kernel/view.md` "A flush is a commit"). The kernel turns a database into TOML or JSON text and back (DECISIONS).
-- **POSIX**: `read` and `write` use the block at the descriptor's position if there is one, else the stream. A database therefore opens in an editor such as vi as its text, TOML or JSON (DECISIONS "The name of a file says if it is TOML or JSON").
+- **POSIX**: `read`, `write` and `lseek` use the stream, which has the position; `pread`, `pwrite` and `mmap` a block of the same file, which the library opens when it needs it. A database therefore opens in an editor such as vi as its text, TOML or JSON (DECISIONS "The name of a file says if it is TOML or JSON").
 - **Files** open as a stream, a block or a database (DECISIONS). Claude's proposals that follow from it:
   - A file's database is its *contents*. Its size, date and marks are in its entry in the folder (DECISIONS); that is POSIX's `stat`. Whether `res_info` is still needed is to be seen.
   - An open file has a position, kept by the kernel and shared by every program it was handed to (DECISIONS). A file opened again starts at the beginning. Only an open stream has it (`modules/kernel/view.md` "Only streams have a position"). `stream_move` moves it.
   - `db_open` on a file that isn't valid TOML or JSON, whichever its name says, fails and says at which line.
-  - The kernel reads and writes the text, and programs that open the same file share one database (DECISIONS).
+  - The kernel reads and writes the text. Programs that open the same file share one database, each with its own changes until its flush (DECISIONS).
   - On the FAT card a database is its TOML or JSON file, written whole on close or on `res_flush` (DECISIONS). A flush writes only the changes made through that open database, and others see them from then on (`modules/kernel/view.md` "Changes are seen by others after the flush"). How it is saved: `modules/kernel/view.md`.
   - A comment is a property of its key, not visible in JSON (`modules/kernel/view.md` "Databases").
 

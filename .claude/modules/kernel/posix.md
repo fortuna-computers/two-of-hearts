@@ -24,7 +24,7 @@ All 14 were decided with Andre on 2026-12-22 (DECISIONS). What is still to defin
 
 The entry that starts a program names its `input`, `output` and `error` by path, so each is opened again, from the start of the file. In POSIX a program and the ones it starts share the open file and its position: in `(date; ls) > out.txt`, `ls` writes after `date`. With paths, `ls` would write over it. POSIX also hands over any number of open files, not three.
 
-Decided: an entry can also hand over a resource the parent has open, under any name or number, and the position belongs to the open resource in the kernel, shared by whoever holds it. From the PC, paths are still enough.
+Decided: an entry can also hand over a resource the parent has open, under any name or number, and the position belongs to the open resource in the kernel, shared by whoever holds it. Only a stream has a position (`view.md` "Only streams have a position"), so a file is handed over as one. From the PC, paths are still enough.
 
 Functions (4): `popen` `posix_spawn` `posix_spawnp` `system`
 
@@ -56,7 +56,7 @@ Functions (3): `wait` `waitid` `waitpid`
 
 Only sending has the choice not to wait. POSIX needs it for reading, connecting, accepting and locking too, and a time limit for all of them. `poll` also asks whether a stream has room to write.
 
-Decided: every call that can wait takes a time limit, which can be none or zero. With no resources and a time limit, `res_wait` is also `sleep`. To define: how `res_wait` says what to wait for on each resource (something to read, room to write, a change in a database), and that `res_lock` says when the last holder died.
+Decided: every call that can wait takes a time limit, which can be none or zero. With no resources and a time limit, `res_wait` is also `sleep`. `res_wait` takes for each resource what to wait for: something to read, room to write or a change in a database; `res_lock` says when the last holder died (`view.md` "The calls of programs").
 
 Functions (37): `accept` `accept4` `aio_suspend` `clock_nanosleep` `cnd_timedwait` `connect` `fcntl` `mtx_timedlock` `mtx_trylock` `nanosleep` `poll` `ppoll` `pselect` `pthread_cond_clockwait` `pthread_cond_timedwait` `pthread_mutex_clocklock` `pthread_mutex_consistent` `pthread_mutex_timedlock` `pthread_mutex_trylock` `pthread_mutexattr_getrobust` `pthread_mutexattr_setrobust` `pthread_rwlock_clockrdlock` `pthread_rwlock_clockwrlock` `pthread_rwlock_timedrdlock` `pthread_rwlock_timedwrlock` `pthread_rwlock_tryrdlock` `pthread_rwlock_trywrlock` `read` `recv` `select` `sem_clockwait` `sem_timedwait` `sem_trywait` `send` `sigtimedwait` `sleep` `thrd_sleep`
 
@@ -80,7 +80,7 @@ Functions (8): `remove` `rename` `renameat` `rmdir` `shm_unlink` `tmpfile` `unli
 
 `stat` needs a number that identifies each file (`cp`, `find` and `tar` compare it), its device, and links seen as links. `touch`, `cp -p` and `chmod +x` change the date and the marks, and `res_info` only reads. `df` needs the free space.
 
-Decided: a folder's entry for a file is a small database (type, size, date, executable, link target). Reading it is `stat`, changing keys in it is `touch` and `chmod`, creating one with a target is `symlink`. FAT keeps dates in steps of 2 seconds. To define: a key that identifies the file and its device, and where a device's free space is.
+Decided: a folder's entry for a file is a small database (type, size, date, executable, link target). Reading it is `stat`, changing keys in it is `touch` and `chmod`, creating one with a target is `symlink`, each followed by a flush. FAT keeps dates in steps of 2 seconds. To define: a key that identifies the file and its device, and where a device's free space is.
 
 Functions (15): `fstat` `fstatat` `fstatvfs` `ftok` `futimens` `lstat` `nftw` `readlink` `readlinkat` `stat` `statvfs` `symlink` `symlinkat` `utimensat` `utimes`
 
@@ -88,7 +88,7 @@ Functions (15): `fstat` `fstatat` `fstatvfs` `ftok` `futimens` `lstat` `nftw` `r
 
 With `O_APPEND`, two programs writing to one log never write over each other. `block_write` takes a position, which may be out of date by then.
 
-Decided: a special position, "at the end", worked out by the kernel in the same step. To define: how a file handed to a new program (`>>`) keeps writing at the end.
+Decided: a special position, "at the end", worked out by the kernel in the same step. A stream opened with `OPEN_END` always writes at the end (`view.md`), also when it is handed to a new program (`>>`).
 
 Functions (2): `open` `openat`
 
@@ -96,7 +96,7 @@ Functions (2): `open` `openat`
 
 `db_flush` was only for databases.
 
-Decided: `res_flush`, for any resource, replaces `db_flush`. To define: one for the whole system (`sync`).
+Decided: `res_flush`, for any resource, replaces `db_flush`; for a database it is also what makes the changes count (`view.md` "A flush is a commit"). To define: one for the whole system (`sync`).
 
 Functions (5): `aio_fsync` `fdatasync` `fsync` `msync` `sync`
 
@@ -134,7 +134,7 @@ Functions (17): `aligned_alloc` `calloc` `clock_getres` `clock_gettime` `dladdr`
 
 ## Only partly
 
-- **`mmap`, `mprotect`**: the common uses work, on blocks (Andre). Shared memory (`shm_open` and `mmap`) is a block in `/share`, mapped by each program; memory of one's own is a piece of memory; a file is a block too, read into memory once, shared by every program that maps it, and written back on `msync` or when it is unmapped. What doesn't work needs an MMU: choosing the address (`MAP_FIXED`), mapping a file bigger than the free memory, and protecting single pages (`mprotect`).
+- **`mmap`, `mprotect`**: the common uses work, on blocks (Andre). Shared memory (`shm_open` and `mmap`) is a block in `/share`, mapped by each program; memory of one's own is a piece of memory; a file is a block too, read into memory once, shared by every program that maps it, and written back on `msync` or when it is unmapped. The library opens a block for each `mmap`, and `munmap` closes it (`view.md` "A mapping lasts until the block is closed"). What doesn't work needs an MMU: choosing the address (`MAP_FIXED`), mapping a file bigger than the free memory, and protecting single pages (`mprotect`).
 - **Permissions**: only "executable" and "read-only" are kept; the rest is accepted and forgotten (DECISIONS).
 - **Scheduling policies, priority ceilings, limits (`setrlimit`)**: simple priorities and a memory limit exist; the rest gives an error (DECISIONS).
 - **`pthread_atfork`** is accepted but never used, since `fork` doesn't exist. **`sigaltstack`** needs addition 3. **`sockatmark`**: urgent data is probably missing in the network library (not checked).

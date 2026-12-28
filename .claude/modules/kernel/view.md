@@ -101,7 +101,7 @@ Error db_set_comment(Database *db, const char *key, const char *text);   /* NULL
 - **Opening, closing, reading and setting** (Andre, 2026-12-27):
 
 ```c
-Error db_open(const char *path, unsigned how, Database **db, int *bad_line);
+Error db_open(const char *path, unsigned how, Database **db, int *bad_line, uint32_t limit_ms);
 Error db_close(Database *db);
 
 Error db_get_type(Database *db, const char *key, DbType *type);
@@ -117,7 +117,7 @@ Error db_set_decimal(Database *db, const char *key, double value);
 Error db_set_text(Database *db, const char *key, const char *value);
 ```
 
-  - `how` is as for streams; `OPEN_CREATE` makes a new, empty database. If the file isn't valid, the open fails and `bad_line` says where.
+  - `how` is as for streams; `OPEN_CREATE` makes a new, empty database. If the file isn't valid, the open fails and `bad_line` says where. An open that waits, such as that of `/net/names/example.com`, ends with `ERROR_TIME_LIMIT`; the get calls then don't wait (Decisions, "Opening takes a time limit").
   - Reading a key that doesn't exist gives `ERROR_NOT_FOUND` and leaves the variable as it was, so it can hold the default. Setting a key creates it, and may change its type.
   - `db_get_decimal` also reads a whole number; `db_get_int` refuses a decimal.
   - A text is copied to the program's memory; one that doesn't fit is an error, and `needed` says its size.
@@ -137,7 +137,7 @@ Error db_move(Database *from, const char *key, Database *to, const char *new_key
 - **Streams and blocks** (Andre, 2026-12-27; what each does: "Streams", "Blocks" and, in Decisions, "The small choices of streams and blocks"):
 
 ```c
-Error stream_open(const char *path, unsigned how, Stream **stream);
+Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limit_ms);
 Error stream_close(Stream *stream);
 Error stream_read(Stream *stream, void *to, size_t size, size_t *got, uint32_t limit_ms);
 Error stream_write(Stream *stream, const void *from, size_t size, size_t *written, uint32_t limit_ms);
@@ -232,8 +232,10 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - Each `DbChange` says whether the key is set, removed or moved.
   - A lock belongs to the thread that took it, so two threads with the same open resource also keep each other out.
   - To read a value and then change it, or to use positions of a shared list, the lock covers the flush too.
+- **2026-12-27, Opening takes a time limit (7.5a, 7.5b).** (Andre.) `db_open` and `stream_open` have `limit_ms`. Why: every call that can wait takes one (DECISIONS): opening `/net/names/example.com` asks the network, and opening `/net/tcp/example.com:80` connects. The lookup is done by the open, so the calls that read values have no limit. The cost: one more parameter in every open. `block_open` has none, since files and memory don't wait. Rejected: a limit chosen by the module (Claude's pick).
 
 ## Open design questions
 
-- The database calls have no time limit, but a read of `/net/names/example.com` waits for the network, and every call that can wait takes one (DECISIONS). Asked on 2026-12-27.
+- **A move between two cards**: it takes minutes (DECISIONS "`db_move` works the same between storage devices", "Copies and moves can run as jobs"), but `db_move` now happens at `res_flush`, which has neither a job nor a time limit.
+- **The modules' side**: the exact callbacks that give a value (`get`) and list the names of a folder (`list`), and the call with which a module says that its values changed. They are interfaces between modules, so Andre decides them. `/` and `/dev` can't be listed before (`modules/kernel/resolver.md`).
 - When a save swaps the files, the new one needs the marks (executable, read-only) of the old one.
