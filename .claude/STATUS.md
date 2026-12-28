@@ -133,9 +133,11 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-27: the Nano has the link to the C6, the driver `c6` (5.8b; `doc/internals/nano.md` "The C6"): ready 1.9 s after the start, which it doesn't hold up, and 20 restarts of 20. If the C6 never answered, it can't be stopped, and only a restart of the computer helps. The OS's program has now 737 KB of its 2 MB. A report for Andre is in the queue's report: read it before 5.8c. The board was left with the test build: `make nano-flash` puts the OS back.
 
-- 2026-12-27: the Nano runs programs completely: they are also stopped, even when stuck, and paused (5.1c3; `doc/internals/nano.md` "Stopping and pausing"), so kshell pauses them there too. The tests of programs are the same on both platforms. Next on this path: 5.1d1, the trial of memory protection. The board was left with the test build: `make nano-flash` puts the OS back.
+- 2026-12-27: the Nano runs programs completely: they are also stopped, even when stuck, and paused (5.1c3; `doc/internals/nano.md` "Stopping and pausing"), so kshell pauses them there too. The tests of programs are the same on both platforms. The board was left with the test build: `make nano-flash` puts the OS back.
 
 - 2026-12-27: the Nano has the disk driver `sd` (5.6; `doc/internals/nano.md` "The microSD card"), with its crash calls, and `fs` mounts the card in the OS. Not tried: the card taken out and put in, and the crash calls after a real kernel crash. The board was left with the OS.
+
+- 2026-12-27: memory protection works on the board, in a trial (5.1d1, `bringup/protection`; `design.md` "Memory of a program"): a program in user mode reaches only its own memory, and a call takes 0.35 us. 5.1d2 waits for Andre's answer (OPEN_QUESTIONS "Memory protection after the trial"). Whoever develops it reads those results first: they add to its plan our own vectors and the module of permissions. The board was left with `bringup/protection`: `make nano-flash` puts the OS back.
 
 ## Next
 - By hand, for Andre (5.6): with the OS on the board, take the card out and put it in, watching `show sd`, `show fs`, the log, and the monitor for a blink of blue when there is video (`design.md` "Disk").
