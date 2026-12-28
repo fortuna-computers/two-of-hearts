@@ -155,6 +155,29 @@ static void test_sizes(void)
     }
 }
 
+/* The old pieces go, and without memory for the new ones nothing changes. */
+static void test_replacing(void)
+{
+    size_t before = free_memory(), was = (size_t)read_value("keep_free");
+    uint8_t *data = malloc(20 * PIECE);
+    File *file = open_new("replacing");
+
+    for (size_t n = 0; n < 20 * PIECE; n++)
+        data[n] = tree_byte(n);
+    CHECK(file_replace(file, data, 20 * PIECE) == OK && read_value("used") == 20 * PIECE);
+    CHECK(file_replace(file, data, 10 * PIECE + 1) == OK && read_value("used") == 11 * PIECE);
+    set_keep_free(free_memory() - 8 * PIECE);
+    CHECK(file_replace(file, data + 1, 10 * PIECE) == ERROR_FILE_NO_SPACE);
+    CHECK(tree_has_bytes(file, 0, 10 * PIECE + 1) && read_value("used") == 11 * PIECE);
+    CHECK(file_replace(file, data + 2, 5 * PIECE) == OK && read_value("used") == 5 * PIECE);
+    CHECK(tree_has_bytes(file, 2, 5 * PIECE));
+    set_keep_free(was);
+    CHECK(file_replace(file, data, 0) == OK && read_value("used") == 0);
+    CHECK(file_close(file) == OK && tree_remove(v, "replacing") == OK);
+    free(data);
+    CHECK(free_memory() == before);
+}
+
 static void test_zeros(void)
 {
     uint8_t data[1000];
@@ -477,6 +500,7 @@ void kernel_main(void)
     v = resource_files(&resources, "/tmp", ramdisk_free);
     test_names();
     test_sizes();
+    test_replacing();
     test_zeros();
     test_too_big();
     test_memory();

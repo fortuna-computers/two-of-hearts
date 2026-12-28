@@ -194,6 +194,12 @@ static Error size_of_file(Resource *resource, uint64_t *size)
     return OK;
 }
 
+static Error name_of_file(Resource *resource, char *name)
+{
+    strcpy(name, name_of(entry_of(resource)));
+    return OK;
+}
+
 static Error read_target_of(const Entry *entry, char *target, size_t size)
 {
     if (entry->size >= size)
@@ -285,7 +291,7 @@ static Error open_inside(void *instance, const char *inside, unsigned how, Resou
     /* Nothing that changes anything, so all is read-only. */
     static const Resource kinds[] = {
         [TYPE_FILE] = { .type = RESOURCE_FILE, .read_at = read_file, .size = size_of_file,
-                        .close = close_entry },
+                        .name = name_of_file, .close = close_entry },
         [TYPE_FOLDER] = { .type = RESOURCE_FOLDER, .list = list_folder, .get = get_in_folder,
                           .close = close_entry },
         [TYPE_LINK] = { .type = RESOURCE_LINK, .target = read_target, .close = close_entry },

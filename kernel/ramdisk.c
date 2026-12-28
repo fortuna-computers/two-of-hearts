@@ -441,6 +441,43 @@ static Error resize_file(Resource *resource, uint64_t size)
     return e;
 }
 
+/* The new pieces come first, so without memory for them the file is as it was. */
+static Error replace_file(Resource *resource, const void *from, size_t size)
+{
+    Entry *entry = entry_of(resource), new = { 0 };
+    const uint8_t *next = from;
+    size_t got, together;
+
+    lock(&ramdisk_lock);
+    Error e = get_pieces(&new, size, size, &got);
+    if (e == OK) {
+        for (size_t at = 0; at < size; at += together, next += together) {
+            uint8_t *bytes = bytes_at(&new, at, size, &together);
+            memcpy(bytes, next, together);
+        }
+        drop_pieces(entry, 0);
+        entry->pieces = new.pieces;
+        entry->count = new.count;
+        entry->capacity = new.capacity;
+        entry->size = size;
+        entry->changed = clock_now();
+    }
+    unlock(&ramdisk_lock);
+    return e;
+}
+
+static Error name_of_file(Resource *resource, char *name)
+{
+    const Entry *entry = entry_of(resource);
+
+    lock(&ramdisk_lock);
+    bool removed = entry->removed;
+    if (!removed)
+        strcpy(name, entry->name);
+    unlock(&ramdisk_lock);
+    return removed ? ERROR_NOT_FOUND : OK;
+}
+
 /* Nothing survives a power cut here. */
 static Error flush_file(Resource *resource)
 {
@@ -715,6 +752,7 @@ static void set_functions(Resource *resource, ResourceType type)
     static const Resource file = { .type = RESOURCE_FILE, .read_at = read_file,
                                    .write_at = write_file, .size = size_of_file,
                                    .resize = resize_file, .flush = flush_file,
+                                   .replace = replace_file, .name = name_of_file,
                                    .close = close_entry };
     static const Resource folder = { .type = RESOURCE_FOLDER, .list = list_folder,
                                      .get = get_in_folder, .update = update_folder,

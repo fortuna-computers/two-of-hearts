@@ -49,11 +49,13 @@ typedef struct {
     Error (*file_read)(File *, uint64_t position, void *to, size_t size, size_t *got);
     Error (*file_write)(File *, uint64_t position, const void *from, size_t size, size_t *written);
     Error (*file_set_size)(File *, uint64_t size);
+    Error (*file_replace)(File *, const void *from, size_t size);
     Error (*file_flush)(File *);
     Error (*file_info)(File *, FileInfo *);
     Error (*file_close)(File *);
 
     Error (*info_by_path)(FileTree *, const char *path, FileInfo *);
+    Error (*real_name)(FileTree *, const char *path, char name[NAME_SIZE]);
     Error (*change)(FileTree *, const char *path, const FileChanges *);
     Error (*create_folder)(FileTree *, const char *path);
     Error (*create_link)(FileTree *, const char *path, const char *target);
@@ -107,6 +109,12 @@ static inline Error file_set_size(File *f, uint64_t size)
     return TREE_CALL(f->tree, file_set_size, (f, size));
 }
 
+/* All its contents, or nothing, also after a power cut. On the disk when it returns. */
+static inline Error file_replace(File *f, const void *from, size_t size)
+{
+    return TREE_CALL(f->tree, file_replace, (f, from, size));
+}
+
 /* Returns when what was written would survive a power cut. */
 static inline Error file_flush(File *f)
 {
@@ -128,6 +136,13 @@ static inline Error file_close(File *f)
 static inline Error tree_file_info(FileTree *v, const char *path, FileInfo *info)
 {
     return TREE_CALL(v, info_by_path, (v, path, info));
+}
+
+/* Of a file: the last name of the path, as the folder has it. A card finds it with other capitals
+ * too. */
+static inline Error tree_real_name(FileTree *v, const char *path, char name[NAME_SIZE])
+{
+    return TREE_CALL(v, real_name, (v, path, name));
 }
 
 /* Of a link too. */

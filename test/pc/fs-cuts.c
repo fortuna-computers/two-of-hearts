@@ -58,9 +58,9 @@ static const char *const names[NAMES] = { "one", "folder/A long name for two", "
                                           "folder/five" };
 
 typedef struct {
-    enum { PUT, APPEND, CUT, RENAME, REMOVE, FILL_FOLDER, REMOVE_OPEN } what;
+    enum { PUT, APPEND, CUT, RENAME, REMOVE, FILL_FOLDER, REMOVE_OPEN, REPLACE } what;
     int name, to;
-    Content content; /* PUT: all of it. APPEND, CUT: the new size */
+    Content content; /* PUT, REPLACE: all of it. APPEND, CUT: the new size */
 } Step;
 
 static const Step steps[] = {
@@ -69,7 +69,9 @@ static const Step steps[] = {
     { PUT, 3, 0, { 'e', 30000 } },  { RENAME, 2, 4, { 0 } },       { RENAME, 0, 4, { 0 } },
     { FILL_FOLDER, 0, 0, { 0 } },   { RENAME, 3, 1, { 0 } },       { PUT, 2, 0, { 'f', 9000 } },
     { REMOVE, 1, 0, { 0 } },        { PUT, 0, 0, { 'g', 40000 } }, { REMOVE_OPEN, 0, 0, { 0 } },
-    { PUT, 3, 0, { 'h', 12345 } },
+    { PUT, 3, 0, { 'h', 12345 } },   { REPLACE, 3, 0, { 'i', 40000 } },
+    { REPLACE, 3, 0, { 'j', 500 } }, { REPLACE, 4, 0, { 'k', 20000 } },
+    { REPLACE, 4, 0, { 'l', 3000 } },
 };
 #define STEPS (int)(sizeof steps / sizeof steps[0])
 
@@ -85,6 +87,14 @@ static void write_letters(File *file, uint64_t from, Content c)
     CHECK(file_write(file, from, data, c.size - from, &written) == OK && written == c.size - from);
 }
 
+static void replace_letters(File *file, Content c)
+{
+    static char data[50000];
+
+    memset(data, c.letter, sizeof data);
+    CHECK(file_replace(file, data, c.size) == OK);
+}
+
 static void do_step(FileTree *v, const Step *s, const Content *before, Content *after)
 {
     char path[60];
@@ -94,6 +104,12 @@ static void do_step(FileTree *v, const Step *s, const Content *before, Content *
     case PUT:
         CHECK(tree_open(v, names[s->name], OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY, &file) == OK);
         write_letters(file, 0, s->content);
+        CHECK(file_close(file) == OK);
+        after[s->name] = s->content;
+        break;
+    case REPLACE:
+        CHECK(tree_open(v, names[s->name], OPEN_WRITE, &file) == OK);
+        replace_letters(file, s->content);
         CHECK(file_close(file) == OK);
         after[s->name] = s->content;
         break;
@@ -236,6 +252,9 @@ static bool has_content(FileTree *v, const char *path, Content c)
     "cluster chain length is >\nTruncating file\nOrphaned long file name\nAuto-deleting\n"   \
     "^/\n^exfatprogs\nmore clusters are allocated\n"                                          \
     "checksum .* of a file is wrong\nunknown entry type\n^cut.img: corrupted\n^cut.img: files corrupted"
+/* In the table of FAT12 the number of a cluster may be in two sectors, and a cut writes half of it.
+ * Here only to clusters that no file has yet: what is in the files is checked too. */
+#define HALF_NUMBER "\n^Cluster .* out of range"
 #define TWO_NAMES                                                                             \
     "share clusters\nTruncating second\ncluster chain length is 0\n"                           \
     "cluster is already allocated for the other file"
@@ -327,6 +346,10 @@ static void check_cut(unsigned cut, bool in_order)
             info.free != free_before)
             fail(cut, in_order, "space was freed");
         check_removed_or_renamed(cut, in_order, v, now);
+        if (steps[now].what == REPLACE &&
+            !has_content(v, names[steps[now].name], expected[now][steps[now].name]) &&
+            !has_content(v, names[steps[now].name], steps[now].content))
+            fail(cut, in_order, "neither the old contents nor the new ones");
         for (int i = 0; i < NAMES; i++)
             if (memcmp(&expected[now][i], &expected[now + 1][i], sizeof(Content)) == 0 &&
                 !has_content(v, names[i], expected[now][i]))
@@ -377,7 +400,8 @@ static void cut_everywhere(void)
     int fd = open(path, O_RDWR);
     CHECK(fd >= 0);
     for (unsigned cut = 0; cut <= write_count; cut++) {
-        bool is_finish = false;
+        /* Each place in the steps that promise the most. */
+        bool always = cut < write_count && steps[writes[cut].step].what == REPLACE;
 
         if (cut > 0 && !writes[cut - 1].count) {
             for (; flushed < cut; flushed++)
@@ -385,10 +409,10 @@ static void cut_everywhere(void)
                     put_sectors(fd, &writes[flushed], writes[flushed].data);
         }
         for (int i = 0; i < STEPS; i++)
-            is_finish |= cut == finished_at[i];
-        if (is_finish || cut % every == 0)
+            always |= cut == finished_at[i];
+        if (always || cut % every == 0)
             check_with(fd, flushed, cut, true);
-        if (cut - flushed > 1 && cut % every == 0)
+        if (cut - flushed > 1 && (always || cut % every == 0))
             check_with(fd, flushed, cut, false);
     }
     close(fd);
@@ -413,7 +437,7 @@ static void test_format(const char *size, const char *make, const char *fsck)
     images_begin();
     run("truncate -s %s card.img && %s card.img", size, make);
     write_patterns("mark", MARK_ONLY);
-    write_patterns("allowed", LOST_SPACE);
+    write_patterns("allowed", strstr(make, "-F 12") ? LOST_SPACE HALF_NUMBER : LOST_SPACE);
     write_patterns("shared", TWO_NAMES);
     record();
     snprintf(line, sizeof line, "%s: %u writes and flushes\n", make, write_count);

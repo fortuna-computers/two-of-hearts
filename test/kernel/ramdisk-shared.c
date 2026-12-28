@@ -29,10 +29,12 @@ void kernel_main(void)
     tree_test_reading(v, 0);
     tree_test_opening(v);
     tree_test_writing(v);
+    tree_test_replacing(v);
     tree_test_names(v);
     tree_test_changes(v);
     tree_test_open_files(v);
     tree_test_appends(v);
+    resource_test_name(v);
     tree_test_full(v);
     test_end();
 }

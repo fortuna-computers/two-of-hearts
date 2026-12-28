@@ -63,4 +63,17 @@ static inline Error card_unmount(FileTree *card)
     return fs_unmount(card_name(card));
 }
 
+/* The name is as the card has it, whatever the file was opened as. */
+static inline void card_test_name(FileTree *card)
+{
+    File *file;
+
+    tree_put(card, "A name with Ção.txt", "1");
+    CHECK(tree_open(card, "a NAME with çÃO.TXT", OPEN_READ, &file) == OK);
+    CHECK(resource_is_named(file, "A name with Ção.txt"));
+    CHECK(tree_rename(card, "a name with ção.txt", "a name WITH ção.txt") == OK);
+    CHECK(resource_is_named(file, "a name WITH ção.txt"));
+    CHECK(file_close(file) == OK && tree_remove(card, "a name with ção.txt") == OK);
+}
+
 #endif

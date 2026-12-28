@@ -496,6 +496,21 @@ static Error info_by_path(FileTree *tree, const char *path, FileInfo *info)
     return OK;
 }
 
+static Error real_name(FileTree *tree, const char *path, char name[NAME_SIZE])
+{
+    CardFolder *v = (CardFolder *)tree;
+    Found p;
+
+    if (!*path)
+        return ERROR_BAD_REQUEST;
+    Error e = find_existing(v, path, &p);
+    if (e != OK)
+        return e;
+    strcpy(name, p.name);
+    leave(v, &p);
+    return OK;
+}
+
 static mode_t change_mode(mode_t mode, const FileChanges *changes)
 {
     if (changes->set_executable)
@@ -889,6 +904,51 @@ static Error flush_file(File *file)
     return f->may_write && fsync(f->fd) < 0 ? explain("save", f->path, true) : OK;
 }
 
+/* Makes sure that so many bytes fit. If not, the file is as it was. */
+static Error reserve(const OpenFile *f, size_t size)
+{
+    struct stat before;
+
+    if (fstat(f->fd, &before) < 0)
+        return explain("look at", f->path, false);
+    Error e = size > (uint64_t)before.st_size ? check_gap(f, size - (uint64_t)before.st_size) : OK;
+    if (e != OK || size == 0)
+        return e;
+    int error;
+    do
+        error = posix_fallocate(f->fd, 0, (off_t)size);
+    while (error == EINTR);
+    if (error == 0)
+        return OK;
+    struct timespec times[2] = { { .tv_nsec = UTIME_OMIT }, before.st_mtim };
+    (void)!ftruncate(f->fd, before.st_size); /* it may have grown */
+    (void)!futimens(f->fd, times);
+    errno = error;
+    return explain("write to", f->path, true);
+}
+
+/* In place, and not beside the old one, so that a program of the PC that has it open goes on with the
+ * same file. If the emulator is killed in the middle, half is new. */
+static Error replace_file(File *file, const void *from, size_t size)
+{
+    OpenFile *f = (OpenFile *)file;
+    size_t written = 0;
+
+    if (!f->may_write)
+        return ERROR_FILE_READ_ONLY;
+    if (size > INT64_MAX)
+        return ERROR_FILE_TOO_BIG;
+    Error e = reserve(f, size);
+    if (e == OK)
+        e = write_bytes(f, 0, from, size, &written);
+    if (e == OK)
+        e = set_file_size(file, size);
+    if (e != OK)
+        return e;
+    date_file(f->fd);
+    return flush_file(file);
+}
+
 static Error info_of_file(File *file, FileInfo *info)
 {
     OpenFile *f = (OpenFile *)file;
@@ -1050,10 +1110,12 @@ static const TreeFunctions functions = {
     .file_read = read_file,
     .file_write = write_file,
     .file_set_size = set_file_size,
+    .file_replace = replace_file,
     .file_flush = flush_file,
     .file_info = info_of_file,
     .file_close = close_file,
     .info_by_path = info_by_path,
+    .real_name = real_name,
     .change = change,
     .create_folder = create_folder,
     .create_link = create_link,

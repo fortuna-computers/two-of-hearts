@@ -26,6 +26,9 @@ Error files_save(FileTree *tree);
 /* How many have changes that aren't saved. */
 unsigned files_unsaved(const FileTree *tree);
 
+/* The name that an open file has now, as its folder has it. ERROR_NOT_FOUND: it was removed. */
+Error files_name(File *file, char name[NAME_SIZE]);
+
 /* Frees it, but not the one below. ERROR_FILE_OPEN, and nothing done, if a file or folder is
  * open. */
 Error files_unmount(FileTree *tree);

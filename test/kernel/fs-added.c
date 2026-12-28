@@ -85,10 +85,12 @@ static void test_shared(void)
 {
     tree_test_opening(sd);
     tree_test_writing(sd);
+    tree_test_replacing(sd);
     tree_test_names(sd);
     tree_test_changes(sd);
     tree_test_open_files(sd);
     tree_test_appends(sd);
+    resource_test_name(sd);
     folder_test_database(sd, "/sd/db");
 }
 

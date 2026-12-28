@@ -6,8 +6,7 @@
 
 #include "resolver/resource.h"
 
-#define NAME_SIZE 766     /* 255 characters in UTF-8, and the final zero */
-#define TARGET_SIZE 1024  /* of a link */
+#define TARGET_SIZE 1024 /* of a link */
 
 /* Divides a key into the name and what comes after it: "song.mp3" and "size", or "". name has
  * NAME_SIZE bytes. ERROR_FILE_BAD_NAME, or ERROR_NOT_FOUND if there is a third part. */

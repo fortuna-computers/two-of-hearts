@@ -153,6 +153,15 @@ static inline Error resource_info_by_path(FileTree *v, const char *path, FileInf
     return e;
 }
 
+/* These files make a difference between capitals. */
+static inline Error resource_real_name(FileTree *v, const char *path, char name[NAME_SIZE])
+{
+    const char *slash = strrchr(path, '/');
+
+    strcpy(name, slash ? slash + 1 : path);
+    return *path ? tree_file_info(v, path, &(FileInfo){ 0 }) : ERROR_BAD_REQUEST;
+}
+
 /* ---- Files ---- */
 
 static inline Error resource_open_file(FileTree *v, const char *path, unsigned how, File **file)
@@ -232,6 +241,19 @@ static inline Error resource_set_size(File *file, uint64_t size)
 
     if (e == OK) {
         e = resource->resize(resource, size);
+        resolver_end(f->open);
+    }
+    return e;
+}
+
+static inline Error resource_replace(File *file, const void *from, size_t size)
+{
+    ResourceFile *f = (ResourceFile *)file;
+    Resource *resource;
+    Error e = resource_begin_write(f, &resource);
+
+    if (e == OK) {
+        e = resource->replace ? resource->replace(resource, from, size) : ERROR_FILE_READ_ONLY;
         resolver_end(f->open);
     }
     return e;
@@ -481,10 +503,12 @@ static const TreeFunctions resource_functions = {
     .file_read = resource_read,
     .file_write = resource_write,
     .file_set_size = resource_set_size,
+    .file_replace = resource_replace,
     .file_flush = resource_flush,
     .file_info = resource_info_of_file,
     .file_close = resource_close_file,
     .info_by_path = resource_info_by_path,
+    .real_name = resource_real_name,
     .change = resource_change,
     .create_folder = resource_create_folder,
     .create_link = resource_create_link,
@@ -502,6 +526,58 @@ static inline FileTree *resource_files(ResourceFiles *files, const char *root, u
 {
     *files = (ResourceFiles){ .tree.functions = &resource_functions, .root = root, .free = free };
     return &files->tree;
+}
+
+/* ---- The name of an open file, which a FileTree doesn't tell ---- */
+
+static inline Error resource_name(File *file, char name[NAME_SIZE])
+{
+    ResourceFile *f = (ResourceFile *)file;
+    Resource *resource;
+    Error e = resolver_begin(f->open, &resource);
+
+    if (e == OK) {
+        e = resource->name(resource, name);
+        resolver_end(f->open);
+    }
+    return e;
+}
+
+static inline bool resource_is_named(File *file, const char *expected)
+{
+    char *name = malloc(NAME_SIZE);
+    bool is = resource_name(file, name) == OK && strcmp(name, expected) == 0;
+
+    free(name);
+    return is;
+}
+
+/* For files that can be renamed. */
+static inline void resource_test_name(FileTree *v)
+{
+    char *name = malloc(NAME_SIZE);
+    File *file, *other;
+
+    CHECK(tree_create_folder(v, "named") == OK);
+    tree_put(v, "named/First name.txt", "1");
+    tree_put(v, "named/replaced", "2");
+    CHECK(tree_open(v, "named/First name.txt", OPEN_WRITE, &file) == OK);
+    CHECK(tree_open(v, "named/replaced", OPEN_READ, &other) == OK);
+    CHECK(resource_is_named(file, "First name.txt") && resource_is_named(other, "replaced"));
+    CHECK(tree_rename(v, "named/First name.txt", "named/ação") == OK);
+    CHECK(resource_is_named(file, "ação"));
+    CHECK(tree_rename(v, "named", "named again") == OK && resource_is_named(file, "ação"));
+    CHECK(file_replace(file, "new", 3) == OK && resource_is_named(file, "ação"));
+    CHECK(tree_rename(v, "named again/ação", "named again/replaced") == OK);
+    CHECK(resource_is_named(file, "replaced") && resource_name(other, name) == ERROR_NOT_FOUND);
+    CHECK(tree_rename(v, "named again/replaced", "in the main folder") == OK);
+    CHECK(resource_is_named(file, "in the main folder"));
+    CHECK(tree_remove(v, "in the main folder") == OK);
+    tree_put(v, "in the main folder", "another");
+    CHECK(resource_name(file, name) == ERROR_NOT_FOUND);
+    CHECK(file_close(file) == OK && file_close(other) == OK);
+    CHECK(tree_remove(v, "in the main folder") == OK && tree_remove(v, "named again") == OK);
+    free(name);
 }
 
 #endif

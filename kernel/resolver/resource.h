@@ -10,6 +10,8 @@
 #include "error.h"
 #include "resolver/db-value.h"
 
+#define NAME_SIZE 766 /* 255 characters in UTF-8, and the final zero */
+
 typedef enum {
     RESOURCE_DATABASE,
     RESOURCE_FOLDER, /* a database of what is in it */
@@ -75,6 +77,13 @@ struct Resource {
     Error (*resize)(Resource *resource, uint64_t size);
     Error (*flush)(Resource *resource);
     Error (*map)(Resource *resource, void **memory);
+
+    /* A file. All its contents, or nothing: also after a power cut the file has the old ones or the
+     * new ones. On the disk when it returns. The same file: who has it open sees the new contents,
+     * and its name and marks stay. Without it, the file is read-only. */
+    Error (*replace)(Resource *resource, const void *from, size_t size);
+    /* Its name now, without the folder; name has NAME_SIZE bytes. ERROR_NOT_FOUND: it was removed. */
+    Error (*name)(Resource *resource, char *name);
 
     /* A link: where it leads. ERROR_BAD_REQUEST if that and its zero don't fit: 1,024 bytes are
      * always enough. */

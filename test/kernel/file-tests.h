@@ -3,8 +3,8 @@
  * tree_put_content, and then calls tree_test_reading, or only parts of it.
  * A test whose files come from a folder of Linux, or are kept in one, defines TREE_FROM_LINUX
  * before including this.
- * Writing: tree_test_opening, _writing, _names, _changes and _full, in any order, each once on
- * one tree. They leave a few files.
+ * Writing: tree_test_opening, _writing, _replacing, _names, _changes and _full, in any order, each
+ * once on one tree. They leave a few files.
  * Files that are open: tree_test_open_files and, if several threads may call the tree,
  * tree_test_appends.
  * Only for cards, whose names have more rules: tree_test_card_paths, which only reads, and
@@ -795,6 +795,58 @@ static inline void tree_test_changes(FileTree *v)
     tree_test_changed(v);
 }
 
+/* Does this open file have these bytes, tree_byte from `first` on? */
+static inline bool tree_has_bytes(File *file, size_t first, size_t size)
+{
+    uint8_t *data = malloc(size + 1);
+    size_t got = 0;
+    FileInfo info;
+    bool right = file_read(file, 0, data, size + 1, &got) == OK && got == size &&
+                 tree_bytes_are_right(data, first, size) && file_info(file, &info) == OK &&
+                 info.size == size;
+
+    free(data);
+    return right;
+}
+
+/* All the contents at once. */
+static inline void tree_test_replacing(FileTree *v)
+{
+    static const size_t sizes[] = { 5, 70000, 3000, 512, 4096, 0, 1, 0, 20000 };
+    static const FileChanges changes = { .set_changed = true, .changed = TREE_DATE,
+                                         .set_executable = true, .executable = true };
+    enum { MOST = 70100 };
+    uint8_t *data = malloc(MOST);
+    size_t written;
+    FileInfo info;
+    File *file;
+
+    for (size_t i = 0; i < MOST; i++)
+        data[i] = tree_byte(i);
+    CHECK(tree_create_folder(v, "replacing") == OK);
+    tree_put(v, "replacing/file", "text");
+    CHECK(tree_change(v, "replacing/file", &changes) == OK);
+    CHECK(tree_open(v, "replacing/file", OPEN_WRITE, &file) == OK);
+    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        CHECK(file_replace(file, data + i, sizes[i]) == OK && tree_has_bytes(file, i, sizes[i]));
+        if (i % 2) /* also with a change that isn't saved yet */
+            CHECK(file_append(file, "more", 4, &written) == OK && written == 4);
+    }
+
+    /* It goes on as any other file. */
+    CHECK(file_replace(file, data, 1000) == OK);
+    CHECK(file_append(file, data + 1000, 9000, &written) == OK && written == 9000);
+    CHECK(tree_has_bytes(file, 0, 10000) && file_set_size(file, 600) == OK);
+    CHECK(file_close(file) == OK);
+    CHECK(tree_file_info(v, "replacing/file", &info) == OK && info.size == 600 &&
+          info.executable && !info.read_only && info.changed != TREE_DATE);
+    CHECK(tree_open(v, "replacing/file", OPEN_READ, &file) == OK && tree_has_bytes(file, 0, 600));
+    CHECK(file_replace(file, data, 10) == ERROR_FILE_READ_ONLY && tree_has_bytes(file, 0, 600));
+    CHECK(file_close(file) == OK);
+    CHECK(tree_remove(v, "replacing/file") == OK && tree_remove(v, "replacing") == OK);
+    free(data);
+}
+
 /* Fills the tree. More than 100 KB must be free. */
 static inline void tree_test_full(FileTree *v)
 {
@@ -839,6 +891,14 @@ static inline void tree_test_full(FileTree *v)
     CHECK(file_info(other, &before) == OK && before.size == 700);
     CHECK(file_write(other, 100, data, 600, &written) == OK && written == 600); /* no new space */
     CHECK(file_flush(full) == OK && file_flush(other) == OK);
+
+    /* The old contents and the new ones don't fit at once. */
+    CHECK(file_info(other, &before) == OK);
+    CHECK(file_replace(other, data, SIZE) == ERROR_FILE_NO_SPACE);
+    CHECK(file_replace(other, data, 10) == ERROR_FILE_NO_SPACE);
+    CHECK(file_info(other, &after) == OK && after.size == 700 && after.changed == before.changed);
+    CHECK(file_read(other, 0, read, SIZE, &got) == OK && got == 700 &&
+          memcmp(read, data, 100) == 0 && memcmp(read + 100, data, 600) == 0);
 
     do {
         snprintf(path, sizeof path, "full/folder%u", folders);
@@ -940,6 +1000,40 @@ static inline void tree_test_two_users(FileTree *v)
     CHECK(file_close(third) == OK && tree_reads(reader, "again"));
     CHECK(file_close(reader) == OK && tree_has(v, "open/two", "again"));
     CHECK(tree_remove(v, "open/two") == OK);
+}
+
+static inline void tree_test_new_contents(FileTree *v)
+{
+    static const FileChanges protect = { .set_read_only = true, .read_only = true };
+    static const FileChanges unprotect = { .set_read_only = true };
+    File *reader, *writer, *other;
+    FileInfo info;
+
+    tree_put(v, "open/contents", "old");
+    CHECK(tree_open(v, "open/contents", OPEN_READ, &reader) == OK && tree_reads(reader, "old"));
+    CHECK(tree_open(v, "open/contents", OPEN_WRITE, &writer) == OK);
+    CHECK(tree_open(v, "open/contents", OPEN_WRITE, &other) == OK);
+    CHECK(file_replace(writer, "the new one", 11) == OK);
+    CHECK(tree_reads(reader, "the new one") && tree_reads(other, "the new one"));
+    CHECK(file_replace(reader, "x", 1) == ERROR_FILE_READ_ONLY);
+    tree_append(other, "!");
+    CHECK(file_replace(writer, "2", 1) == OK && tree_reads(other, "2"));
+    CHECK(tree_has(v, "open/contents", "2"));
+
+    /* The mark counts for who opens it later. */
+    CHECK(tree_change(v, "open/contents", &protect) == OK);
+    CHECK(file_replace(writer, "3", 1) == OK && tree_reads(reader, "3"));
+    CHECK(tree_file_info(v, "open/contents", &info) == OK && info.read_only && info.size == 1);
+    CHECK(tree_change(v, "open/contents", &unprotect) == OK);
+
+    CHECK(tree_rename(v, "open/contents", "open/moved") == OK);
+    CHECK(file_replace(writer, "moved", 5) == OK && tree_has(v, "open/moved", "moved"));
+    CHECK(tree_look(v, "open/contents") == ERROR_FILE_NOT_FOUND);
+
+    CHECK(tree_remove(v, "open/moved") == OK && file_replace(writer, "removed", 7) == OK);
+    CHECK(tree_reads(reader, "removed") && tree_look(v, "open/moved") == ERROR_FILE_NOT_FOUND);
+    CHECK(file_close(writer) == OK && file_close(other) == OK && file_close(reader) == OK);
+    CHECK(tree_look(v, "open/moved") == ERROR_FILE_NOT_FOUND);
 }
 
 static inline void tree_test_removed_open(FileTree *v)
@@ -1098,6 +1192,7 @@ static inline void tree_test_open_files(FileTree *v)
 {
     CHECK(tree_create_folder(v, "open") == OK);
     tree_test_two_users(v);
+    tree_test_new_contents(v);
     tree_test_removed_open(v);
     tree_test_renamed_open(v);
     tree_test_replaced_open(v);

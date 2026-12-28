@@ -131,10 +131,13 @@ static void test_shared(void)
     tree_test_card_names(sd);
     tree_test_opening(sd);
     tree_test_writing(sd);
+    tree_test_replacing(sd);
     tree_test_names(sd);
     tree_test_changes(sd);
     tree_test_open_files(sd);
     tree_test_appends(sd);
+    resource_test_name(sd);
+    card_test_name(sd);
 }
 
 static void test_info(void)
@@ -175,7 +178,14 @@ static void test_on_pc(void)
     CHECK(has_on_pc("pc/file", "text more") && date_on_pc("pc/file") == DATE + 4);
     clock_time = DATE + 5;
     CHECK(file_set_size(file, 2) == OK && has_on_pc("pc/file", "te"));
-    CHECK(date_on_pc("pc/file") == DATE + 5 && file_close(file) == OK);
+    CHECK(date_on_pc("pc/file") == DATE + 5);
+    clock_time = DATE + 7;
+    ino_t same = stat_on_pc("pc/file").st_ino;
+    CHECK(file_replace(file, "longer", 6) == OK && has_on_pc("pc/file", "longer"));
+    CHECK(file_replace(file, "", 0) == OK && has_on_pc("pc/file", ""));
+    CHECK(file_replace(file, "short", 5) == OK && has_on_pc("pc/file", "short"));
+    CHECK(date_on_pc("pc/file") == DATE + 7 && stat_on_pc("pc/file").st_ino == same);
+    CHECK(file_close(file) == OK);
     clock_time = DATE + 6;
     CHECK(tree_try_open(sd, "pc/file", OPEN_WRITE | OPEN_EMPTY) == OK && has_on_pc("pc/file", ""));
     CHECK(date_on_pc("pc/file") == DATE + 6 && info_of("pc/file").changed == DATE + 6);
@@ -224,6 +234,8 @@ static void test_sizes(void)
     CHECK(file_write(file, INT64_MAX, "x", 1, &done) == ERROR_FILE_TOO_BIG && done == 0);
     CHECK(file_write(file, UINT64_MAX, "x", 1, &done) == ERROR_FILE_TOO_BIG && done == 0);
     CHECK(file_set_size(file, UINT64_MAX) == ERROR_FILE_TOO_BIG);
+    CHECK(file_replace(file, zeros, 2 * info.size) == ERROR_FILE_NO_SPACE);
+    CHECK(file_replace(file, zeros, SIZE_MAX) == ERROR_FILE_TOO_BIG);
     CHECK(tree_reads(file, "text"));
     CHECK(file_write(file, 4 + sizeof zeros, "end", 3, &done) == OK && done == 3);
     CHECK(file_read(file, 4, data, sizeof data, &done) == OK && done == sizeof data &&

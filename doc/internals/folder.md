@@ -90,6 +90,11 @@ How it is opened is in [`resolver_open`](resolver.md#resolver_open). In a module
 - **The mark `read_only`** counts for who opens the file later. Who was writing goes on.
 - A write past the end fills the gap with zeros; if it doesn't fit, nothing changes. If the space ends
   in the middle, what fitted stays, `*written` says how much, and the error is `ERROR_FILE_NO_SPACE`.
+- **Replacing all the contents** (`replace`) does all or nothing: after an error, or a power cut, the file has the
+  old contents or the new ones, never a part. They are on the disk when it returns. It stays the same file, with
+  its name and marks, and all who have it open see the new contents. The old and the new must fit at once, or it is
+  `ERROR_FILE_NO_SPACE`. Only [a folder of the PC](emulator.md#a-folder) can be left with a part.
+- **Its name** (`name`) is as the folder has it: on a card, maybe with other capitals than those it was opened with.
 
 ## Errors
 

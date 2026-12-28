@@ -235,15 +235,19 @@ static void set_date_of_new(Files *v, const char *path, int64_t started)
 
 /* ---- Files that are open ---- */
 
+static void set_saved(Files *v, Shared *s)
+{
+    s->changed = s->save_failed = false;
+    set_date(v, s->info.id, s->info.changed, clock_now());
+}
+
 static Error save(Files *v, Shared *s)
 {
     if (!s->below)
         return s->failed;
     Error e = file_flush(s->below);
-    if (e == OK && s->changed) {
-        s->changed = s->save_failed = false;
-        set_date(v, s->info.id, s->info.changed, clock_now());
-    }
+    if (e == OK && s->changed)
+        set_saved(v, s);
     return e;
 }
 
@@ -498,6 +502,22 @@ static Error set_file_size(File *file, uint64_t size)
     return end_change(s, e, size != before.size);
 }
 
+static Error replace_file(File *file, const void *from, size_t size)
+{
+    Shared *s;
+    Error e = begin_change(file, &s);
+
+    if (e != OK)
+        return e;
+    e = file_replace(s->below, from, size);
+    if (e == ERROR_FILE_NO_SPACE) /* the file is as it was */
+        return e;
+    end_change(s, e, e == OK);
+    if (e == OK)
+        set_saved((Files *)file->tree, s);
+    return e;
+}
+
 static Error flush_file(File *file)
 {
     User *user = (User *)file;
@@ -516,6 +536,14 @@ static Error info_of_file(File *file, FileInfo *info)
     info->size = 0;
     get_shared_info((Files *)file->tree, s, info);
     return OK;
+}
+
+Error files_name(File *file, char name[NAME_SIZE])
+{
+    const Shared *s = ((User *)file)->shared;
+
+    return s->removed ? ERROR_NOT_FOUND
+                      : tree_real_name(((Files *)file->tree)->below, s->path, name);
 }
 
 /* ---- Folders and links that are open ---- */
@@ -1169,6 +1197,7 @@ static const TreeFunctions functions = {
     .file_read = read_file,
     .file_write = write_file,
     .file_set_size = set_file_size,
+    .file_replace = replace_file,
     .file_flush = flush_file,
     .file_info = info_of_file,
     .file_close = close_file,

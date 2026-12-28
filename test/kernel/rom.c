@@ -71,6 +71,12 @@ static void test_names(void)
     }
     CHECK(tree_look(v, "many/file1000.txt") == ERROR_FILE_NOT_FOUND);
 
+    File *file;
+    CHECK(tree_open(v, "folder/inside.txt", OPEN_READ, &file) == OK);
+    CHECK(resource_is_named(file, "inside.txt") && file_close(file) == OK);
+    CHECK(tree_open(v, NAME_255, OPEN_READ, &file) == OK);
+    CHECK(resource_is_named(file, NAME_255) && file_close(file) == OK);
+
     /* A list gives each name once. The last of `sorting` isn't one, but its folder "a" is. */
     unsigned times[SORTING] = { 0 }, count = 0;
     char name[NAME_SIZE];
@@ -122,6 +128,7 @@ static void test_read_only(void)
     CHECK(file_write(file, 0, "x", 1, &written) == ERROR_FILE_READ_ONLY && written == 0);
     CHECK(file_append(file, "x", 1, &written) == ERROR_FILE_READ_ONLY && written == 0);
     CHECK(file_set_size(file, 0) == ERROR_FILE_READ_ONLY);
+    CHECK(file_replace(file, "x", 1) == ERROR_FILE_READ_ONLY && resource_is_named(file, "a.txt"));
     CHECK(file_flush(file) == OK && file_close(file) == OK);
     CHECK(tree_change(v, "a.txt", &changes) == ERROR_FILE_READ_ONLY);
     CHECK(tree_create_folder(v, "new") == ERROR_FILE_READ_ONLY);

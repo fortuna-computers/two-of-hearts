@@ -1031,6 +1031,22 @@ static Error flush_file(Resource *r)
     return e == OK ? end_change(o->slot, file_flush(o->file)) : e;
 }
 
+static Error replace_file(Resource *r, const void *from, size_t size)
+{
+    Open *o = (Open *)r;
+    Error e = begin_open(o);
+
+    return e == OK ? end_change(o->slot, file_replace(o->file, from, size)) : e;
+}
+
+static Error name_of_file(Resource *r, char *name)
+{
+    Open *o = (Open *)r;
+    Error e = begin_open(o);
+
+    return e == OK ? end(o->slot, files_name(o->file, name)) : e;
+}
+
 static Error read_target(Resource *r, char *path, size_t size)
 {
     Open *o = (Open *)r;
@@ -1275,7 +1291,8 @@ static Error update_folder(Resource *r, const DbChange *changes)
 
 static const Resource file_resource = {
     .type = RESOURCE_FILE, .read_at = read_file, .write_at = write_file, .size = size_of_file,
-    .resize = resize_file, .flush = flush_file, .close = close_resource,
+    .resize = resize_file, .flush = flush_file, .replace = replace_file, .name = name_of_file,
+    .close = close_resource,
 };
 static const Resource folder_resource = {
     .type = RESOURCE_FOLDER, .list = list_folder, .get = get_in_folder, .update = update_folder,

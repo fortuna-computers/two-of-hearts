@@ -109,11 +109,15 @@ At most used space that belongs to no file, with these exceptions:
   be found then, also if it was an old one whose size was being saved.
 
 For this the order of writes matters, and a disk may change it until a flush. So `fat.c`
-flushes before each sector of a folder or of the table. It also changes FatFs's order twice:
+flushes before each sector of a folder or of the table. It also changes FatFs's order twice,
+and replaces contents in its own way:
 
 - A folder that grows gets its new cluster before FatFs empties it. So the last sector of the
   table waits in memory until the next sector of that kind, or the next flush.
 - A file that is cut has its entry saved with the new size before its space is freed.
+- [`file_replace`](tree.md#file_replace) writes the new contents to free space, flushes, writes the
+  file's entry, which then leads to them, and only then frees the old space. If that last part
+  fails, the call is `OK`, and the log says that space was lost.
 
 ## Files that are open
 

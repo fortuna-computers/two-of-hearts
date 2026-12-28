@@ -75,12 +75,17 @@ static int64_t listed_date(FileTree *v, const char *path, const char *name)
 static void test_other_names(FileTree *v, bool is_exfat)
 {
     static const char *const names[] = { "A long name.txt", "a LONG name.TXT", "ALONGN~1.TXT" };
+    static char name[NAME_SIZE];
     File *file, *other;
 
     tree_put(v, names[0], "1");
     for (int i = 1; i < (is_exfat ? 2 : 3); i++) {
+        CHECK(tree_open(v, names[i], OPEN_READ, &file) == OK);
+        CHECK(files_name(file, name) == OK && strcmp(name, names[0]) == 0);
+        CHECK(file_close(file) == OK);
         CHECK(tree_open(v, names[0], OPEN_READ, &file) == OK);
         CHECK(tree_open(v, names[i], OPEN_WRITE, &other) == OK);
+        CHECK(files_name(file, name) == OK && strcmp(name, names[0]) == 0);
         tree_append(other, "2");
         CHECK(info_of(v, names[0]).size == info_of(v, names[i]).size);
         CHECK(tree_try_open(v, names[i], OPEN_WRITE | OPEN_EMPTY) == OK);
@@ -208,11 +213,19 @@ static void test_dates(Card *c)
     CHECK(file_close(file) == OK && info_of(v, "dates/a").changed == START + 20);
     CHECK(listed_date(v, "dates", "a") == START + 20);
 
+    CHECK(tree_open(v, "dates/a", OPEN_WRITE, &file) == OK);
+    CHECK(file_replace(file, "aa", 2) == OK && info_of(v, "dates/a").changed == clock_time);
+    CHECK(files_unsaved(v) == 0);
+    int64_t replaced = clock_time;
+    clock_time += 60 * SECOND;
+    CHECK(file_close(file) == OK && info_of(v, "dates/a").changed == replaced);
+    CHECK(listed_date(v, "dates", "a") == replaced);
+
     CHECK(tree_rename(v, "dates/a", "dates/c") == OK && tree_change(v, "dates/c", &mark) == OK);
-    CHECK(info_of(v, "dates/c").changed == START + 20 && info_of(v, "dates/c").executable);
+    CHECK(info_of(v, "dates/c").changed == replaced && info_of(v, "dates/c").executable);
     tree_put(v, "dates/a", "new"); /* perhaps where the other one was */
     CHECK(info_of(v, "dates/a").changed == clock_time);
-    CHECK(listed_date(v, "dates", "c") == START + 20);
+    CHECK(listed_date(v, "dates", "c") == replaced);
     CHECK(tree_remove(v, "dates/a") == OK);
 
     /* A date that somebody gave is the card's, also while the file is open. */
@@ -316,6 +329,7 @@ static void test_format(const char *size, const char *make, bool is_exfat, bool 
     mount(&c, "card.img");
     tree_test_opening(c.tree);
     tree_test_card_names(c.tree);
+    tree_test_replacing(c.tree);
     tree_test_names(c.tree);
     tree_test_changes(c.tree);
     tree_test_open_files(c.tree);

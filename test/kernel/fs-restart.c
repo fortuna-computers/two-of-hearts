@@ -186,16 +186,19 @@ static Error check(void)
 }
 
 /* A driver that can tell whether there is a card isn't restarted. The same card back is another. */
-static void test_pulled_out(FileTree *v)
+static void test_pulled_out(FileTree *v, bool replacing)
 {
     int gone = atomic_load(&unmounted), come = atomic_load(&mounted);
     File *file = open_new(v, "pulled out");
     unsigned before = restarts();
     size_t done;
 
+    CHECK(file_flush(file) == OK);
     atomic_store(&pulled_out, true);
     atomic_store(&unanswered, 1);
-    CHECK(file_write(file, 0, data, SIZE, &done) == ERROR_GONE && restarts() == before);
+    CHECK((replacing ? file_replace(file, data, SIZE) : file_write(file, 0, data, SIZE, &done)) ==
+          ERROR_GONE);
+    CHECK(restarts() == before);
     WAIT_FOR(atomic_load(&unmounted) == gone + 1);
     atomic_store(&pulled_out, false);
     put_in(&cards[0]);
@@ -240,7 +243,9 @@ void kernel_main(void)
         atomic_store(&unmounted, 0);
         test_damaged(v);
         test_gone(v);
-        test_pulled_out(v);
+        test_pulled_out(v, false);
+        CHECK(tree_remove(v, "pulled out") == OK);
+        test_pulled_out(v, true);
         test_stop(v);
     }
     drivers_stop();

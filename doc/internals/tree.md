@@ -35,9 +35,10 @@ The [errors](folder.md#errors) are those of the resources. Those of the disk bel
 From threads only.
 
 - Files: [`tree_open`](#tree_open), [`file_read`](#file_read),
-  [`file_write`](#file_write), [`file_set_size`](#file_set_size), [`file_flush`](#file_flush),
-  [`file_info`](#file_info), [`file_close`](#file_close)
-- By path: [`tree_file_info`](#tree_file_info), [`tree_change`](#tree_change),
+  [`file_write`](#file_write), [`file_set_size`](#file_set_size),
+  [`file_replace`](#file_replace), [`file_flush`](#file_flush), [`file_info`](#file_info), [`file_close`](#file_close)
+- By path: [`tree_file_info`](#tree_file_info), [`tree_real_name`](#tree_real_name),
+  [`tree_change`](#tree_change),
   [`tree_create_folder`](#tree_create_folder),
   [`tree_create_link`](#tree_create_link), [`tree_read_link`](#tree_read_link),
   [`tree_remove`](#tree_remove), [`tree_rename`](#tree_rename)
@@ -110,6 +111,15 @@ Error file_set_size(File *f, uint64_t size);
 
 Cuts the file, or makes it grow with zeros. If they don't fit, its size stays as it was.
 
+### file_replace
+
+```c fragment
+Error file_replace(File *f, const void *from, size_t size);
+```
+
+Gives the file these contents, or changes nothing, also after a power cut. They are on the disk when it
+returns. The old and the new contents must fit at once, or it is `ERROR_FILE_NO_SPACE`.
+
 ### file_flush
 
 ```c fragment
@@ -141,6 +151,15 @@ Error tree_file_info(FileTree *v, const char *path, FileInfo *info);
 ```
 
 The details of a file, a folder or a link.
+
+### tree_real_name
+
+```c fragment
+Error tree_real_name(FileTree *v, const char *path, char name[NAME_SIZE]);
+```
+
+The last name of a file's path as the folder has it, since a card also finds a file with other capitals, or
+by its short name. The FAT code lists the folder for it.
 
 ### tree_change
 

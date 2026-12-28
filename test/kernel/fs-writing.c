@@ -40,10 +40,13 @@ void kernel_main(void)
         tree_test_opening(v);
         tree_test_card_names(v);
         tree_test_writing(v);
+        tree_test_replacing(v);
         tree_test_names(v);
         tree_test_changes(v);
         tree_test_open_files(v);
         tree_test_appends(v);
+        resource_test_name(v);
+        card_test_name(v);
         folder_test_database(v, "/sd/db");
         test_card_changes(v);
         tree_test_full(v);

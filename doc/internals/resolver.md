@@ -174,6 +174,8 @@ None of the functions waits for something to happen, and all may run in any thre
 | `read_at`, `write_at` | block, file | at this position |
 | `size`, `resize`, `flush` | block, file | |
 | `map` | block | its memory, if it is there already |
+| `replace` | file | gives it all its new contents, or changes nothing: [Files that are open](folder.md#files-that-are-open). Without it, the file is read-only |
+| `name` | file | its name now, without the folder, in `NAME_SIZE` bytes; `ERROR_NOT_FOUND` after it was removed |
 | `target` | link | where it leads |
 | `close` | any | the last one that had it open closed it. Can be NULL |
 

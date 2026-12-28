@@ -224,6 +224,81 @@ static void test_write_errors(Written *w)
     CHECK(!failed && failing > 10);
 }
 
+static uint64_t free_space(FileTree *v)
+{
+    TreeInfo info;
+
+    CHECK(tree_info(v, &info) == OK);
+    return info.free;
+}
+
+/* Many times, also over the end of the card and in pieces between other files: no space is lost. */
+static void test_replacing_often(FileTree *v)
+{
+    enum { MOST = 90000, HOLES = 40 };
+    static uint8_t data[MOST + 100];
+    char path[40];
+    File *file;
+
+    for (size_t i = 0; i < sizeof data; i++)
+        data[i] = tree_byte(i);
+    CHECK(tree_create_folder(v, "often") == OK);
+    for (int i = 0; i < HOLES; i++) {
+        snprintf(path, sizeof path, "often/%d", i);
+        tree_put(v, path, "x");
+    }
+    for (int i = 0; i < HOLES; i += 2) {
+        snprintf(path, sizeof path, "often/%d", i);
+        CHECK(tree_remove(v, path) == OK);
+    }
+    CHECK(tree_open(v, "often/file", OPEN_WRITE | OPEN_NEW, &file) == OK);
+    CHECK(file_replace(file, data, MOST) == OK);
+    uint64_t before = free_space(v);
+    for (size_t i = 1; i <= 100; i++) {
+        size_t size = i % 10 ? MOST - i * 7 : i;
+
+        CHECK(file_replace(file, data + i, size) == OK && tree_has_bytes(file, i, size));
+    }
+    CHECK(file_replace(file, data, MOST) == OK && free_space(v) == before);
+    CHECK(file_close(file) == OK);
+}
+
+/* One write fails, each time another one: the file has the old contents or the new ones, and what
+ * the call says is true. */
+static void test_replace_errors(Written *w)
+{
+    static uint8_t old[20000], new[30000];
+    bool failed = true;
+    unsigned failing;
+
+    for (size_t i = 0; i < sizeof old; i++)
+        old[i] = tree_byte(i + 7);
+    for (size_t i = 0; i < sizeof new; i++)
+        new[i] = tree_byte(i + 9);
+    for (failing = 1; failed && failing < 1000; failing++) {
+        size_t written;
+        File *file;
+
+        CHECK(tree_open(w->tree, "replaced", OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY, &file) == OK);
+        if (!file)
+            return;
+        CHECK(file_write(file, 0, old, sizeof old, &written) == OK && file_flush(file) == OK);
+        w->image.failing_write = w->image.writes + failing;
+        Error e = file_replace(file, new, sizeof new);
+        failed = w->image.writes >= w->image.failing_write;
+        w->image.failing_write = 0;
+        CHECK(e == OK || (e == ERROR_DISK_DAMAGED && failed));
+        CHECK(is_on_card("replaced", new, sizeof new) ||
+              (e != OK && is_on_card("replaced", old, sizeof old)));
+        CHECK(e == OK ? tree_has_bytes(file, 9, sizeof new) : tree_has_bytes(file, 7, sizeof old));
+        CHECK(file_flush(file) == OK);
+        CHECK(e == OK ? is_on_card("replaced", new, sizeof new)
+                      : is_on_card("replaced", old, sizeof old));
+        CHECK(file_close(file) == OK);
+    }
+    CHECK(!failed && failing > 5);
+}
+
 /* What fat_remove_left does with each thing, on a card mounted with the mark or without it. */
 static void test_removing_left(const char *size, const char *make, const char *check, bool marked)
 {
@@ -284,6 +359,10 @@ static void test_writing(const char *format, const char *size, const char *make,
     tree_test_writing(w.tree);
     if (!check_written(&w))
         return;
+    tree_test_replacing(w.tree);
+    test_replacing_often(w.tree);
+    if (!check_written(&w))
+        return;
     tree_test_names(w.tree);
     test_other_names(w.tree, is_exfat);
     if (!check_written(&w))
@@ -299,6 +378,7 @@ static void test_writing(const char *format, const char *size, const char *make,
     if (!check_written(&w))
         return;
     test_unfinished_write(&w);
+    test_replace_errors(&w);
     test_write_errors(&w); /* last: a failed write may leave lost clusters */
     CHECK(fat_unmount(w.tree) == OK);
     image_close(&w.image);

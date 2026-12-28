@@ -203,6 +203,9 @@ It behaves as a card, so capitals don't matter and the same names are refused
 - **Dates** are exact, and come from the emulator's clock. Only the date of a folder also changes,
   to the PC's time, when something is created, removed or renamed in it.
 - **The free space** is that of the PC's disk.
+- **Replacing all the contents** of a file writes over it in place, after making sure that they fit. It
+  stays the same file for the PC's programs, but if the emulator is killed in the middle, or the
+  PC's disk fails, a part may be new and the rest old.
 - **Two files that differ only in capitals**, which only the PC can make: a list shows the first
   in the order of their bytes, and each can be opened by its exact name.
 - **Hidden**: names that a card can't have, and what isn't a file, a folder or a link. A folder

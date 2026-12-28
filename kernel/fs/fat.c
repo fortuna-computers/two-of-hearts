@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 #include "clock.h"
 #include "ff.h"
@@ -10,6 +11,7 @@
 #include "fs/fat-date.h"
 #include "fs/files.h"
 #include "fs/partition.h"
+#include "log.h"
 #include "platform.h"
 
 #define MAX_LINK 1023 /* bytes of its target */
@@ -220,6 +222,21 @@ static Error write_ordered(FatVolume *v, LBA_t sector, const BYTE *from)
     }
     e = flush_card(v);
     return e == OK ? write_card(v, sector, 1, from) : e;
+}
+
+/* What FatFs changed and still has in its window too. */
+static Error write_all(FatVolume *v)
+{
+    Error e = OK;
+
+    if (v->fatfs.wflag) {
+        e = write_ordered(v, v->fatfs.winsect, v->fatfs.win);
+        if (e == OK)
+            v->fatfs.wflag = 0;
+    }
+    if (e == OK)
+        e = write_table(v);
+    return e == OK ? flush_card(v) : e;
 }
 
 static DRESULT to_result(FatVolume *v, Error e)
@@ -545,6 +562,73 @@ static Error info_by_path(FileTree *tree, const char *path, FileInfo *info)
     e = find_with_id(v, fat_path, info);
     mem_free(fat_path);
     return e;
+}
+
+/* Is v->found, of this folder, that file? */
+static Error check_same_file(FatVolume *v, const char *folder, const FileInfo *file, bool *is_same)
+{
+    const FILINFO *f = &v->found;
+    FileInfo info = { .type = FILE_ORDINARY };
+
+    *is_same = false;
+    if ((f->fattrib & AM_DIR) || f->fsize != file->size ||
+        from_card_date((uint32_t)f->fdate << 16 | f->ftime) != file->changed)
+        return OK; /* without looking for its id, which takes long */
+    char *path = mem_alloc(strlen(folder) + 1 + strlen(f->fname) + 1);
+    if (!path)
+        return ERROR_NO_MEMORY;
+    sprintf(path, "%s/%s", folder, f->fname);
+    Error e = find_id(v, path, &info);
+    mem_free(path);
+    *is_same = e == OK && info.id == file->id;
+    return e;
+}
+
+/* name gets the one that is `asked` but for the capitals of ASCII, or, if file isn't NULL, the one of
+ * that file. "" if there is none. */
+static Error look_for_name(FatVolume *v, const char *folder, const char *asked,
+                           const FileInfo *file, char name[NAME_SIZE])
+{
+    bool is_it = false;
+    DIR dir;
+    Error e = to_error(v, f_opendir(&dir, folder));
+
+    name[0] = '\0';
+    while (e == OK && !is_it) {
+        e = to_error(v, f_readdir(&dir, &v->found));
+        if (e != OK || !v->found.fname[0])
+            break;
+        if (file)
+            e = check_same_file(v, folder, file, &is_it);
+        else
+            is_it = strcasecmp(v->found.fname, asked) == 0;
+    }
+    if (is_it)
+        strcpy(name, v->found.fname);
+    return e;
+}
+
+/* From a list of the folder, since f_stat gives back the name that it was asked for. */
+static Error real_name(FileTree *tree, const char *path, char name[NAME_SIZE])
+{
+    FatVolume *v = (FatVolume *)tree;
+    const char *slash = strrchr(path, '/'), *asked = slash ? slash + 1 : path;
+    FileInfo file;
+    char *fat_path;
+
+    if (!*path)
+        return ERROR_BAD_REQUEST;
+    Error e = make_fat_path(v, path, &fat_path);
+    if (e != OK)
+        return e;
+    e = find_with_id(v, fat_path, &file);
+    fat_path[slash ? 2 + (slash - path) : 2] = '\0'; /* its folder */
+    if (e == OK)
+        e = look_for_name(v, fat_path, asked, NULL, name);
+    if (e == OK && !name[0]) /* a short name, or capitals of other letters */
+        e = look_for_name(v, fat_path, asked, &file, name);
+    mem_free(fat_path);
+    return e == OK && !name[0] ? ERROR_FILE_NOT_FOUND : e;
 }
 
 static Error read_link(FileTree *tree, const char *path, char *target, size_t size)
@@ -1074,6 +1158,116 @@ static Error save(FatVolume *v, FatFile *f)
     return to_error(v, result);
 }
 
+/* ---- Replacing all of a file. The new content goes to free space, one write of the entry leads to
+ * it, and then the old space is freed ---- */
+
+/* Makes this the file's content, with nothing in its buffer and nothing to save. */
+static void use_content(FIL *fil, const FFOBJID *content)
+{
+    fil->obj = *content;
+    fil->flag &= (BYTE)~(FIL_UNWRITTEN | FIL_CHANGED);
+    fil->err = 0;
+    fil->fptr = 0;
+    fil->clust = 0;
+    fil->sect = 0;
+}
+
+/* Frees the space of a content that the entry on the card doesn't lead to. */
+static Error free_content(FatVolume *v, FIL *fil, FFOBJID content)
+{
+    FFOBJID kept = fil->obj;
+
+    if (content.sclust == 0)
+        return OK;
+    if (content.objsize == 0) /* its first write failed */
+        content.objsize = 1;  /* or f_truncate does nothing */
+    use_content(fil, &content);
+    Error e = to_error(v, f_truncate(fil));
+    use_content(fil, &kept);
+    return e;
+}
+
+/* On exFAT, FatFs can't free all of a new content that is in pieces before its entry is written. So
+ * a full card has to be noticed before. */
+static Error check_space(FatVolume *v, size_t size)
+{
+    size_t cluster = (size_t)v->fatfs.csize * SECTOR_SIZE;
+    char path[3];
+    FATFS *fatfs;
+    DWORD free;
+
+    if (v->fatfs.fs_type != FS_EXFAT)
+        return OK;
+    write_fat_path(v, "", path);
+    Error e = to_error(v, f_getfree(path, &free, &fatfs));
+    if (e != OK)
+        return e;
+    return size / cluster + (size % cluster != 0) > free ? ERROR_FILE_NO_SPACE : OK;
+}
+
+/* To free space, with nothing left in FatFs's memory but the entry. */
+static Error write_content(FatVolume *v, FatFile *f, const void *from, size_t size)
+{
+    FIL *fil = &f->fil;
+    size_t written = 0;
+    Error e = write_bytes(v, f, 0, from, size, &written);
+
+    if (e == OK && (fil->flag & FIL_UNWRITTEN)) {
+        e = write_card(v, fil->sect, 1, fil->buf);
+        if (e == OK)
+            fil->flag &= (BYTE)~FIL_UNWRITTEN;
+    }
+    return e == OK ? write_all(v) : e;
+}
+
+static Error replace_file(File *file, const void *from, size_t size)
+{
+    FatVolume *v = (FatVolume *)file->tree;
+    FatFile *f = (FatFile *)file;
+    FIL *fil = &f->fil;
+    Error e = check_write(v, f, size);
+
+    if (e == OK)
+        e = save(v, f);
+    if (e == OK)
+        e = check_space(v, size);
+    if (e != OK)
+        return e;
+
+    FileInfo old_info = f->info;
+    FFOBJID old = fil->obj, empty = old;
+    empty.sclust = 0;
+    empty.objsize = 0;
+    empty.stat = 0;
+    empty.n_frag = 0;
+    use_content(fil, &empty);
+    e = write_content(v, f, from, size);
+    if (e != OK) {
+        FFOBJID unused = fil->obj;
+
+        use_content(fil, &old);
+        free_content(v, fil, unused); /* the first error is the one that counts */
+        f->info = old_info;
+        return e;
+    }
+    end_change(v, f, FR_OK);
+    e = to_error(v, f_sync(fil));
+    if (e != OK) { /* the entry on the card may lead to either, so neither can be freed */
+        use_content(fil, &old);
+        fil->flag |= FIL_CHANGED;
+        f->info = old_info;
+        return e;
+    }
+    e = free_content(v, fil, old);
+    if (e == OK && v->fatfs.fs_type == FS_FAT32) { /* the card has a count of its free space */
+        fil->flag |= FIL_CHANGED;
+        e = save(v, f);
+    }
+    if (e != OK && e != ERROR_GONE) /* the file is right */
+        log_error("fs", "the old space of a file is lost until a repair: %s", error_text(e));
+    return OK;
+}
+
 static Error flush_file(File *file)
 {
     FatVolume *v = (FatVolume *)file->tree;
@@ -1179,10 +1373,12 @@ static const TreeFunctions functions = {
     .file_read = read_file,
     .file_write = write_file,
     .file_set_size = set_file_size,
+    .file_replace = replace_file,
     .file_flush = flush_file,
     .file_info = info_of_file,
     .file_close = close_file,
     .info_by_path = info_by_path,
+    .real_name = real_name,
     .change = change,
     .create_folder = create_folder,
     .create_link = create_link,
@@ -1262,19 +1458,11 @@ bool fat_needs_repair(const FileTree *tree)
 Error fat_finish(FileTree *tree)
 {
     FatVolume *v = (FatVolume *)tree;
-    Error e = OK;
+    Error e;
 
     if (!fat_is_unsaved(tree))
         return OK;
-    if (v->fatfs.wflag) { /* left by a call that failed */
-        e = write_ordered(v, v->fatfs.winsect, v->fatfs.win);
-        if (e == OK)
-            v->fatfs.wflag = 0;
-    }
-    if (e == OK)
-        e = write_table(v);
-    if (e == OK)
-        e = flush_card(v);
+    e = write_all(v);
     if (e == OK && v->sectors->lost)
         v->needs_repair = true;
     if (e == OK && !v->needs_repair)

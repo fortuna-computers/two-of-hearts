@@ -29,6 +29,8 @@ A call that would leave less than `keep_free` bytes of memory free, 2 MB if nobo
 it, is `ERROR_FILE_NO_SPACE`. So a big file can't stop programs from starting.
 
 - A write puts in what fits. A gap or a new size that doesn't fit changes nothing.
+- Replacing all the contents of a file takes the new memory before it frees the old, so for a moment
+  both must fit. If they don't, nothing changes.
 - New files, folders and links follow the limit too. A new name for one that exists doesn't.
 - The free space is the free memory less `keep_free`, so it changes as programs start and end.
 - A program may take memory at the same moment as a write, which may then leave a little

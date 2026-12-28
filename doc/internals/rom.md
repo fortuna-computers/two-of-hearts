@@ -88,6 +88,7 @@ file, at most 1 MB in all. Contents are read from the image each time, with
 - A name is found by halving, so large folders are fast. Capitals matter.
 - Everything has the mark `read_only`, and nothing has the functions that would change it. Opening a file
   with `OPEN_WRITE`, or creating one, is `ERROR_FILE_READ_ONLY`.
+- Of what a file has beyond reading, only `name` is there.
 - The files never change after `rom_init`, so reading has no lock. The list of what is open needs none
   either: `open` and `close` take turns.
 - On the Nano, 300,000 bytes take 40 ms in calls of 4 KB and 36 ms in larger ones: 7.5 to
