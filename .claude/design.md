@@ -629,9 +629,10 @@ Kernel calls with which one program in the GUI, and the PC over its link, look i
 Task 7.8, being designed since 2026-12-28. Its folders: "Communication between programs (IPC)" below.
 
 - **Starting a program**: `process_start(&description, &number)` (DECISIONS "A program is started by a call of its own"). The description has the program's path, `args`, `folder`, `env`, and what it is handed, by path or already open: `input`, `output`, `error` and any others. Pipes are streams that the shell creates in its own folder (DECISIONS).
+- **When its parent ends**, a program goes on, with `parent` 0, unless it was started with `ends_with_parent` (DECISIONS "Programs go on when their parent ends, unless started with `ends_with_parent`").
 
 Open:
-- Ending: "stop" and then force; what `ended` says after a stop; the children of a program that has ended.
+- Ending: "stop" and then force, also for `ends_with_parent`; what `ended` says after a stop. Whether `pc-link` uses `ends_with_parent` for what the PC starts (Claude's proposal, not agreed yet).
 - `signals`: the function that interrupts the program; signals to one thread.
 - Turning into another program (`exec`): decided as a new description written to its own entry, which no longer exists as such. How `vfork` fits: it may need nothing from the kernel, if the library runs the child's few steps inside the parent and `exec` starts the program (to check in the early test).
 - Threads: starting, ending, waiting for one; what the end of the main one means.

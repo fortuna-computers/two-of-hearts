@@ -120,7 +120,7 @@ Functions (20): `ctermid` `grantpt` `isatty` `posix_openpt` `ptsname` `ptsname_r
 
 Parent, processor time used and priority.
 
-Decided: `parent` and `cpu` in `info`; `priority` in `/proc/<number>/settings`. To define: the same for one thread, and what `parent` says when the parent has ended.
+Decided: `parent` and `cpu` in `info`; `priority` in `/proc/<number>/settings`. To define: the same for one thread. When the parent has ended, `parent` is 0.
 
 Functions (12): `clock` `clock_getcpuclockid` `getppid` `getpriority` `getrusage` `nice` `pthread_getcpuclockid` `pthread_getschedparam` `pthread_setschedparam` `pthread_setschedprio` `setpriority` `times`
 
