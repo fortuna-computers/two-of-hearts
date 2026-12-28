@@ -29,16 +29,18 @@ void resolver_ready(Resource *resource);     /* the module calls it: something t
 
 - **Threads take turns in the resolver** (Decisions, "The resolver makes threads take turns"): for each resource, one `read` at a time, one `write` at a time and one `update` at a time. A `read` and a `write` can run together, and the callbacks run in the thread of whoever called. A module still needs its own lock for what its own threads use too.
 
+- **Events, such as keys, are kept by the module** (Decisions, "A module keeps its own events"), in memory of its own with its own limit, and its `read` gives them. A `Queue`, from the kernel utilities (DECISIONS "Kernel utilities"), does it for the modules that want it; it knows nothing of the resolver. So all streams of modules are of one kind.
+
 To settle, in this order:
 
 1. (Settled, above.) Left: the name of that struct. `Resource` is already, in `res_wait` and `res_lock` (`view.md`), what a program has open.
-2. The callbacks, with their signatures: what `read` answers when there is nothing now, streams whose queue the resolver keeps (events, pipes), blocks, links, and the notice that something changed. (Databases, and who waits in a stream: settled, above.)
+2. The callbacks, with their signatures: what `read` answers when there is nothing now, streams where every reader gets everything (`/dev/log`), blocks, links, and the notice that something changed. (Databases, and who waits in a stream: settled, above.)
 3. Files: whether a `Volume` stays apart, with common code that turns it into the callbacks.
 4. The types that register, their paths, and the numbers of a second device, which should stay the same after a restart.
 5. What isn't a device: `/proc`, `/share`, `/settings`, `/net`.
 6. A device that goes away while it is open, or during a callback.
 7. Threads: what is left. Claude's proposal, not agreed yet: any number of `list` and `get` at the same time; the resolver holds none of its internal locks during a callback; `resolver_ready` only counts and wakes, so a module may call it with its own lock held; if that count changed since before a `read`, the resolver reads again instead of sleeping.
-8. What is kept by `process` and `ipc`, and what by the resolver.
+8. What is kept by `process` and `ipc`, and what by the resolver. With `Queue`, `ipc` could keep the pipes and streams of programs itself.
 9. The borders inside the module: paths, streams, blocks, databases, TOML and JSON.
 
 ## Code map
@@ -86,6 +88,8 @@ What it does: `doc/internals/resolver.md`.
 - **2026-12-28, Modules never wait (7.4, 7.5).** (Andre.) The resolver does the sleeping, for every stream. Why: time limits, `res_wait` on several resources and a program stopped while it waits are written once. The cost: a module that forgets `resolver_ready` leaves programs asleep until their time limit. Rejected: a `read` that waits inside the module, with a time limit (no good way to wait for two modules at once).
 
 - **2026-12-28, The resolver makes threads take turns (7.4, 7.5).** (Andre.) The second thread that writes to a resource waits until the first one's piece is all in; the same for two reads and two flushes. Why: "A write to a stream is one piece" (`view.md`) needs it, and it is written once, so a new module can't forget it. The cost: a slow write holds up the others on that resource, each until its time limit. Rejected: each module doing it.
+
+- **2026-12-28, A module keeps its own events (7.4, 7.5).** (Andre.) Why: only the module knows what to do when there are too many: drop the oldest, refuse, join two mouse movements into one; and the memory of the resolver can't grow because of a module. It also leaves one kind of stream. The cost: a few more lines in each module with events. Replaces, in DECISIONS "Whoever owns the data answers for it", the events kept in `view`. Rejected: `resolver_send`, with a queue of fixed size in the resolver (Claude's pick).
 
 ## Open design questions
 

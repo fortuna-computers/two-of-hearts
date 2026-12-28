@@ -573,7 +573,7 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `system` | The small ones: `/dev/clock`, `power`, `random`, `null`, `log` |
 | `pc-link` | The board's side of the PC link: carries out the calls that the PC asks for, and runs tests ("PC link" below; section 3 of `TASKS.md`). Over the Type-C cable, or a socket in the emulator |
 
-Not in the list: the drivers' common part, the platform interface, the log and crash code (below the modules); kshell (beside them).
+Not in the list: the kernel utilities, reusable code for drivers and modules (DECISIONS "Kernel utilities"), the drivers' common part, the platform interface, the log and crash code (below the modules); kshell (beside them).
 
 Open:
 - `windows`: whether it also chooses who gets the input, or only delivers it to the window the WM chose; who draws the mouse pointer; how programs reach the keyboard and screen when no window is involved (full-screen games, no WM running).

@@ -62,7 +62,7 @@ What is built: `doc/internals/view.md`.
 ## What modules give
 
 - **Files**: a `Volume`; common code here turns it into resources (DECISIONS "All modules register the same kind of struct").
-- **Events**: the module puts them in a stream kept here.
+- **Events**: the module keeps them and gives them in its `read` (since 2026-12-28: `resolver.md` "A module keeps its own events").
 - **Databases of the modules**, such as `/proc/12/info`: the module has the values and answers for them; `view` asks it on each read, and gives it the changes of each flush (DECISIONS "Whoever owns the data answers for it"; Decisions, "A flush is a commit"). How: DECISIONS "A module registers a table of its keys, with callbacks".
 - **Changes**: the module tells `view` when its values change, and `view` wakes those waiting.
 - **Links**: any module can answer "this is a link to that path", and the resolver follows it.
