@@ -15,6 +15,8 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
 | 2.4e Bluetooth LE mouse, when Andre has one. | Andre | ✅ | ✅ | | |
+| 2.12 The C6 stops dividing the radio's time, so that the Wi-Fi stays fast with a Bluetooth keyboard. Plan: `.claude/plans/c6-no-slices.md`. | Andre | ✅ | ✅ | S | Opus |
+| 2.13 The video's margin while the Wi-Fi receives: what takes it, and settings that keep it. Plan: `.claude/plans/video-while-receiving.md`. | | ✅ | ✅ | M | Opus |
 | 2.9b The time survives power-off: with an ML2032 on the battery connector, or a DS3231 module on the Qwiic connector. | Andre | ✅ | | | |
 
 ### 3. PC link and test tools
@@ -38,7 +40,7 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
 | 5.1d2 Memory protection for programs on the Nano, if the trial works. Plan: `.claude/plans/protection.md`. | Andre | ✅ | ✅ | M | Opus |
-| 5.5 Nano: screen driver, with paced copies and its crash call if the board can do it. After 5.7c, also tries a USB mouse being plugged in during the video (OPEN_QUESTIONS). First settle "Video on another board" (`modules/kernel/video.md`, open questions). | 5.4 | ✅ | | | |
+| 5.5 Nano: screen driver, with paced copies and its crash call if the board can do it. After 5.7c, also tries a USB mouse being plugged in during the video (OPEN_QUESTIONS). First settle "Video on another board" (`modules/kernel/video.md`, open questions). | 2.13, 5.4 | ✅ | | | |
 | 5.7c Nano: the drivers `usb_keyboard` and `usb_mouse`. Plan: `.claude/plans/usb-input.md`. | 5.7a, 5.7b, Andre | ✅ | ✅ | M | Opus |
 | 5.8c Nano: the driver `bt`: radio on and off, and search. Plan: `.claude/plans/bt-search.md`. | 5.8a, 5.8b | ✅ | ✅ | M | Opus |
 | 5.8d Nano: `bt` pairs, and paired peers come back. Plan: `.claude/plans/bt-pairing.md`. | 5.8c, Andre | ✅ | ✅ | M | Opus |
