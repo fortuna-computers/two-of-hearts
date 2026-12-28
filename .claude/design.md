@@ -641,11 +641,11 @@ Task 7.8, being designed since 2026-12-28. Its folders: "Communication between p
 - **Ending a program**: "stop" in its `signals` asks, and removing its folder ends it at once. The kernel follows a "stop" with force, after 2 seconds, only for `ends_with_parent` (DECISIONS ""stop" is only a request").
 - **A thread** ends when its function returns or with its program, never by force alone (DECISIONS "One thread can't be ended by force").
 - **Threads**: `thread_start` has no pointer to data (DECISIONS "Starting a thread takes resources, not a pointer"). The end of the main function ends the program.
+- **`pc-link`** has a number and a folder, with `signals`, so the PC is a parent like any other; kshell isn't a process (DECISIONS "`pc-link` has a folder in `/proc`, kshell doesn't").
 - **Memory**: `memory_more` gives the next piece; at most 12 areas with memory protection.
 - **The small choices**: `ended`'s forms, `process_replace`, `process_register`, the keys of `info` and `settings`, limits (DECISIONS "The small choices of `process`").
 
 Open:
-- How the PC hears that a program it started has ended: `pc-link` has no folder in `/proc`, so no `signals`. The same for `run` in kshell.
 - How `vfork` fits. It may need nothing from the kernel, if the library runs the child's few steps inside the parent and `process_start` starts the program (to check in the early test).
 - Loading code while running (plugins, a compiler): with the compiler (section 9).
 
