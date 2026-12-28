@@ -333,7 +333,7 @@ static void test_open(void)
         Error error;
     } wrong[] = {
         { "/dev/test", ERROR_WRONG_TYPE },       { "/dev/test/database", ERROR_WRONG_TYPE },
-        { "/dev/test/block", ERROR_WRONG_TYPE }, { "/dev/test/file", ERROR_NOT_SUPPORTED },
+        { "/dev/test/block", ERROR_WRONG_TYPE },
         { "/dev/test/x", ERROR_FILE_NOT_FOUND }, { "x", ERROR_FILE_BAD_NAME },
     };
     Stream *stream;

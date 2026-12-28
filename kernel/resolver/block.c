@@ -1,0 +1,127 @@
+/* Blocks, for the kernel and later programs: files, and what modules give as a block. */
+#include "block.h"
+
+#include <stdatomic.h>
+
+#include "platform.h"
+#include "resolver/bytes.h"
+
+#define CLOSE_MS 1 /* between two looks at the calls that block_close waits for */
+
+struct Block {
+    OpenResource *open;
+    unsigned how;
+    atomic_uint calls; /* inside it now */
+};
+
+/* ---- Opening and closing ---- */
+
+static Error check_type(OpenResource *open)
+{
+    Resource *resource;
+    Error e = resolver_begin(open, &resource);
+
+    if (e != OK)
+        return e;
+    if (resource->type != RESOURCE_FILE && resource->type != RESOURCE_BLOCK)
+        e = ERROR_WRONG_TYPE;
+    resolver_end(open);
+    return e;
+}
+
+Error block_open(const char *path, unsigned how, Block **block)
+{
+    OpenResource *open;
+
+    *block = NULL;
+    if (how & OPEN_END)
+        return ERROR_BAD_REQUEST;
+    Block *b = mem_alloc(sizeof *b);
+    if (!b)
+        return ERROR_NO_MEMORY;
+    Error e = resolver_open(path, how, &open);
+    if (e != OK) {
+        mem_free(b);
+        return e;
+    }
+    e = check_type(open);
+    if (e != OK) {
+        resolver_close(open);
+        mem_free(b);
+        return e;
+    }
+    *b = (Block){ .open = open, .how = how };
+    *block = b;
+    return OK;
+}
+
+Error block_close(Block *b)
+{
+    while (atomic_load(&b->calls) > 0)
+        thread_sleep(CLOSE_MS);
+    resolver_close(b->open);
+    mem_free(b);
+    return OK;
+}
+
+/* Around each call. After leave the block may be gone. */
+static void enter(Block *b)
+{
+    atomic_fetch_add(&b->calls, 1);
+}
+
+static Error leave(Block *b, Error e)
+{
+    atomic_fetch_sub(&b->calls, 1);
+    return e;
+}
+
+/* ---- The calls ---- */
+
+Error block_read(Block *b, uint64_t position, void *to, size_t size, size_t *got)
+{
+    size_t count = 0;
+    Error e = ERROR_BAD_REQUEST;
+
+    enter(b);
+    if (to || size == 0)
+        e = bytes_read(b->open, position, to ? to : &(char){ 0 }, size, &count);
+    if (got)
+        *got = count;
+    return leave(b, e);
+}
+
+Error block_write(Block *b, uint64_t position, const void *from, size_t size, size_t *written)
+{
+    size_t count = 0;
+    Error e;
+
+    enter(b);
+    if (!from && size > 0)
+        e = ERROR_BAD_REQUEST;
+    else if (!(b->how & OPEN_WRITE))
+        e = ERROR_FILE_READ_ONLY;
+    else
+        e = bytes_write(b->open, &position, from ? from : "", size, &count);
+    if (written)
+        *written = count;
+    return leave(b, e);
+}
+
+Error block_size(Block *b, uint64_t *size)
+{
+    enter(b);
+    return leave(b, bytes_size(b->open, size));
+}
+
+Error block_resize(Block *b, uint64_t size)
+{
+    enter(b);
+    return leave(b, b->how & OPEN_WRITE ? bytes_resize(b->open, size) : ERROR_FILE_READ_ONLY);
+}
+
+Error block_flush(Block *b)
+{
+    enter(b);
+    return leave(b, bytes_flush(b->open));
+}

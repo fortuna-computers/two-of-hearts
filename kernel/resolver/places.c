@@ -411,7 +411,8 @@ static const Value get_arguments[] = {
 static const Action actions[] = {
     { "find", path_arguments, "says what is at a path", .run = paths_find },
     { "get", get_arguments, "says what a key of a database or folder has", .run = database_show },
-    { "read", path_arguments, "takes what a stream has now", .run = stream_read_action },
+    { "read", path_arguments, "takes what a stream has now, or shows the start of a file",
+      .run = stream_read_action },
     { 0 },
 };
 

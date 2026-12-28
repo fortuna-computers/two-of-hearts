@@ -2,6 +2,7 @@
  * TEST_CASE says which misuse; test/pc/crashes.sh runs them all. */
 #include <stdlib.h>
 
+#include "block.h"
 #include "driver.h"
 #include "fs.h"
 #include "fs/tree.h"
@@ -588,6 +589,38 @@ static void write_takes_nothing(void)
     stream_write(stream, "abc", 3, NULL, 0);
 }
 
+static Error take_less(Resource *resource, uint64_t position, const void *from, size_t size,
+                       size_t *written)
+{
+    (void)resource;
+    (void)position;
+    (void)from;
+    *written = size - 1;
+    return OK;
+}
+
+static Error open_taking_less(void *instance, const char *inside, unsigned how,
+                              Resource **resource)
+{
+    static Resource block = { .type = RESOURCE_BLOCK, .write_at = take_less };
+
+    (void)instance;
+    (void)inside;
+    (void)how;
+    *resource = &block;
+    return OK;
+}
+
+static void write_takes_less(void)
+{
+    Block *block;
+
+    resolver_init();
+    resolver_add("card", open_taking_less, NULL);
+    block_open("/dev/card", OPEN_WRITE, &block);
+    block_write(block, 0, "abc", 3, NULL);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -650,6 +683,7 @@ static const struct {
     { "remove-twice", remove_twice },
     { "open-gives-nothing", open_gives_nothing },
     { "write-takes-nothing", write_takes_nothing },
+    { "write-takes-less", write_takes_less },
 };
 
 void kernel_main(void)

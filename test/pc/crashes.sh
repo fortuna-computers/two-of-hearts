@@ -77,6 +77,7 @@ expect_crash misuse mount-taken       'resolver_mount: there is another /tmp2'
 expect_crash misuse remove-twice      "resolver_remove: it isn't there"
 expect_crash misuse open-gives-nothing 'resolver: /dev/card/name: its open said ok and gave nothing'
 expect_crash misuse write-takes-nothing 'stream_write: the module said ok, and took 0 bytes of 3'
+expect_crash misuse write-takes-less 'bytes_write: the module said ok, and took 2 bytes of 3'
 
 expect_crash crash call          'CRASH: reason 42'     crash_by_call
 expect_crash crash write-to-null 'memory fault at 0x0'  write_to_null

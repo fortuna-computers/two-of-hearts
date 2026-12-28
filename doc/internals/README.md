@@ -96,7 +96,8 @@ The common code above the drivers.
 - [rom.h](rom.md): the files of `/rom`, and their image
 - [resolver.h](resolver.md): finds what is at a path, and how a module registers what it has; `module.h` and `resolver/resource.h` too
 - [database.h](database.md#databaseh): reads, lists, changes and moves the values of a module or folder
-- [stream.h](stream.md): reading and writing streams, with time limits, and waiting for several
+- [stream.h](stream.md): reading and writing streams and files, with time limits, and waiting for several
+- [block.h](block.md): reading and writing any part of a file or block
 - [introspection.h](introspection.md): only for debugging: the state, values and actions of the drivers and modules, for programs
 - [pc-link.h](pc-link.md#pc-linkh): the board's side of the PC link
 

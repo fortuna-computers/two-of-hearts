@@ -5,8 +5,8 @@ type of what it has, and a function that opens what is inside; the resolver choo
 module gives are [resources](#resource), each with its own functions.
 
 Built so far, for the kernel: registering, finding, opening, reading and changing
-[databases and folders](database.md#who-sees-a-change) by path, and [streams](stream.md) of modules. Blocks
-and files aren't. Programs don't have these calls yet, so none reaches anything by path.
+[databases and folders](database.md#who-sees-a-change) by path, [streams](stream.md) and [blocks](block.md) of
+modules, and files as either of the two. Files as databases aren't. Programs don't have these calls yet, so none reaches anything by path.
 
 - [Writing a module](#writing-a-module)
 - [Which path it gets](#which-path-it-gets)
@@ -140,7 +140,8 @@ object: type, size, date, executable, read_only
 ```
 
 Its action `read` takes what a [stream](stream.md) has now: one message, or up to 256 bytes. It never waits,
-and what it shows is gone for the other readers, unless the stream is for everyone. What isn't text is shown
+and what it shows is gone for the other readers, unless the stream is for everyone. Of a file it shows the
+start. What isn't text is shown
 as `\x1b`, and `...` ends what doesn't fit.
 
 ```
@@ -194,7 +195,7 @@ None of the functions waits for something to happen, and all may run in any thre
 | `get_comment` | database | the comment of a key, only of who keeps them; as [`db_memory_get_comment`](database.md#db_memory_get) |
 | `update` | database, folder | takes a list of [changes](#dbchange); without it, it is read-only. One at a time for each resource |
 | `read`, `write` | stream | what is possible now, or `ERROR_NOTHING_NOW`: [Writing a module with a stream](stream.md#writing-a-module-with-a-stream) |
-| `read_at`, `write_at` | block, file | at this position |
+| `read_at`, `write_at` | block, file | at this position. Fewer bytes read than asked: the end. A write takes all, or says why not. [One change at a time](block.md#who-writes-at-the-same-time) |
 | `size`, `resize`, `flush` | block, file | |
 | `map` | block | its memory, if it is there already |
 | `replace` | file | gives it all its new contents, or changes nothing: [Files that are open](folder.md#files-that-are-open). Without it, the file is read-only |
@@ -202,7 +203,7 @@ None of the functions waits for something to happen, and all may run in any thre
 | `target` | link | where it leads |
 | `close` | any | the last one that had it open closed it. Can be NULL |
 
-The resolver calls only `target`, `close`, and those of databases, folders and streams so far.
+The resolver doesn't call `map`, `replace` and `name` yet.
 
 ### DbValue
 

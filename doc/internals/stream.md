@@ -2,11 +2,12 @@
 
 Reads and writes what is at a path as a stream, with time limits (`kernel/stream.h`). It is for the kernel:
 programs can't use it yet. What gives the bytes or messages is a [resource](resolver.md#resource) of some
-module.
+module: a stream, or a [file](#files). To read any part of a file, there is also [block.h](block.md).
 
-So far it opens only what modules give as a stream, not files. No module of the OS gives one yet.
+No module of the OS gives a stream yet.
 
 - [Bytes and messages](#bytes-and-messages)
+- [Files](#files)
 - [Waiting](#waiting)
 - [Turns](#turns)
 - [Writing a module with a stream](#writing-a-module-with-a-stream)
@@ -25,6 +26,30 @@ The module decides which of the two its stream has.
 The module also decides what several readers get: each message goes to one of them, or all go to everyone. For
 the second kind, each open stream has a position of its own. A reader that falls behind gets
 `ERROR_STREAM_LOST` once, and goes on from the oldest that is left.
+
+## Files
+
+A file gives bytes, from start to end. Each open stream has a position of its own, which every read and write
+uses and moves in one step, so two threads that read one stream never get the same piece.
+[`stream_move`](#stream_move) changes it.
+
+There are three ways to write:
+
+| `how` | |
+|---|---|
+| `OPEN_WRITE \| OPEN_EMPTY` | empties the file first |
+| `OPEN_WRITE \| OPEN_END` | each write goes to the end, wherever that is by then; the position is then the end |
+| `OPEN_WRITE` | from the start, over what is there; the rest stays |
+
+`OPEN_CREATE` or `OPEN_NEW` can be added, to create the file.
+
+- **The end** is `ERROR_STREAM_END`, each time. If the file has grown since, the read gives the new part.
+- **A file is always ready**, so the time limits below do nothing, and `stream_wait` marks it at once. A write
+  waits only for [others that change the same file](block.md#who-writes-at-the-same-time).
+- **A write that fails halfway**, such as when the space ends, moves the position by what went in.
+
+On the Nano, 1 MB in pieces of 4 KB is read at 83 MB/s from `/tmp`, where the module alone gives 102. From a
+card in memory, where only the work of fs counts, it is 19 MB/s, and 20 alone.
 
 ## Waiting
 
@@ -46,6 +71,8 @@ A wait ends early when:
 - the program of the thread is being stopped: `ERROR_STOPPED`, which the program never sees.
 
 ## Turns
+
+This is about the streams of modules; for files, see [block.h](block.md#who-writes-at-the-same-time).
 
 For each resource, however many times it is open, one thread reads at a time, and one writes.
 
@@ -121,13 +148,13 @@ Besides those of [`resolver_open`](resolver.md#resolver_open) and the module's o
 | Error | |
 |---|---|
 | `ERROR_TIME_LIMIT` | the limit passed |
-| `ERROR_STREAM_END` | nothing more will come. Each read says it again |
+| `ERROR_STREAM_END` | nothing more will come. Each read says it again. In a file, until it grows |
 | `ERROR_STREAM_LOST` | this reader fell behind. Only once each time |
 | `ERROR_STREAM_MESSAGE_TOO_LONG` | for the memory given |
 | `ERROR_GONE` | the device went away, or the stream was closed |
 | `ERROR_STOPPED` | the program is being stopped |
 | `ERROR_FILE_READ_ONLY` | a write, and it was opened without `OPEN_WRITE` |
-| `ERROR_NOT_SUPPORTED` | the module's stream can't be read, or written |
+| `ERROR_NOT_SUPPORTED` | the module's stream can't be read, or written; or `stream_move`, and it isn't a file |
 | `ERROR_BAD_REQUEST` | no memory given for a size that isn't 0 |
 
 ## Functions
@@ -139,8 +166,7 @@ Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limi
 ```
 
 `how` is that of [`resolver_open`](resolver.md#resolver_open). `OPEN_EMPTY` and `OPEN_END` do nothing in a
-stream of a module. A database, folder or block is `ERROR_WRONG_TYPE`; a file is `ERROR_NOT_SUPPORTED` for
-now. `limit_ms` does nothing yet. After an error `*stream` is NULL.
+stream of a module; for a file, see [Files](#files). A database, folder or block is `ERROR_WRONG_TYPE`. `limit_ms` does nothing yet. After an error `*stream` is NULL.
 
 ### stream_close
 
@@ -148,8 +174,8 @@ now. `limit_ms` does nothing yet. After an error `*stream` is NULL.
 Error stream_close(Stream *stream);
 ```
 
-Ends the calls that other threads have in progress on it, with `ERROR_GONE`, and waits for them. No call may
-begin on it from then on.
+Ends the calls that other threads have in progress on it, with `ERROR_GONE`, and waits for them. Those on a file
+end by themselves. No call may begin on it from then on.
 
 ### stream_read
 
@@ -179,6 +205,26 @@ Error stream_write(Stream *stream, const void *from, size_t size, size_t *writte
 
 Returns when all is in. After an error `*written`, which can be NULL, says how much went in; that stays in the
 stream.
+
+### stream_move
+
+```c fragment
+typedef enum { FROM_START, FROM_HERE, FROM_END } MoveFrom;
+
+Error stream_move(Stream *stream, int64_t distance, MoveFrom from, uint64_t *position);
+```
+
+Moves the position of a file, and says where it is, unless `position` is NULL. With 0 and `FROM_HERE` it only
+says it. Past the end is allowed: a write there fills the gap with zeros. Before 0 or beyond 64 bits is
+`ERROR_BAD_REQUEST`. After an error the position stays where it was.
+
+### stream_flush
+
+```c fragment
+Error stream_flush(Stream *stream);
+```
+
+Returns when what was written would survive a power cut. `OK` if the module has nothing to do.
 
 ### stream_wait
 

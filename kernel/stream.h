@@ -13,18 +13,19 @@
 typedef struct Stream Stream;
 
 /* limit_ms, in all of these: 0 tries once, FOREVER has no limit; else ERROR_TIME_LIMIT. Only 0 in
- * a thread that thread_create didn't make. ERROR_GONE: the device went away, or another thread
+ * a thread that thread_create didn't make. A file is always ready: it ignores the limit, but a
+ * write waits for the others that change the same file. ERROR_GONE: the device went away, or another thread
  * closed the stream. ERROR_STOPPED: the program of this thread is being stopped. */
 
-/* how: as in resolver_open, with its errors. ERROR_WRONG_TYPE: it isn't a stream.
- * ERROR_NOT_SUPPORTED: a file, for now. limit_ms does nothing yet. After an error *stream is NULL. */
+/* how: as in resolver_open, with its errors. ERROR_WRONG_TYPE: neither a stream
+ * nor a file. limit_ms does nothing yet. After an error *stream is NULL. */
 Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limit_ms);
 
 /* Ends the calls that are in progress on it, and waits for them. No other may begin. */
 Error stream_close(Stream *stream);
 
 /* Waits for the first byte, or a message, and gives what there is. got can be NULL.
- * ERROR_STREAM_END: each time. ERROR_STREAM_LOST: once, and the next read goes on from the oldest
+ * ERROR_STREAM_END: each time; in a file, until it grows. ERROR_STREAM_LOST: once, and the next read goes on from the oldest
  * that is left. ERROR_STREAM_MESSAGE_TOO_LONG: *got is its length, and it stays. */
 Error stream_read(Stream *stream, void *to, size_t size, size_t *got, uint32_t limit_ms);
 
@@ -37,6 +38,16 @@ Error stream_read_from(Stream *stream, void *to, size_t size, size_t *got, char 
  * be NULL, says how much went in. ERROR_FILE_READ_ONLY: opened without OPEN_WRITE. */
 Error stream_write(Stream *stream, const void *from, size_t size, size_t *written,
                    uint32_t limit_ms);
+
+typedef enum { FROM_START, FROM_HERE, FROM_END } MoveFrom;
+
+/* Where the next read or write of a file begins; *position, which can be NULL, says where that is.
+ * Past the end is allowed: a write there fills the gap with zeros. ERROR_BAD_REQUEST: before 0 or
+ * beyond 64 bits. ERROR_NOT_SUPPORTED: not a file. After an error it stays where it was. */
+Error stream_move(Stream *stream, int64_t distance, MoveFrom from, uint64_t *position);
+
+/* Returns when what was written would survive a power cut. OK if the module has nothing to do. */
+Error stream_flush(Stream *stream);
 
 typedef enum { WAIT_READ, WAIT_WRITE } WaitFor;
 typedef struct {
