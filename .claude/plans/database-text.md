@@ -41,7 +41,7 @@ One for each `Stream` or `Block` that has the text of a database: the text, its 
 - `OPEN_WRITE` without `update`: `ERROR_FILE_READ_ONLY`, from the open. `OPEN_EMPTY`: the draft begins empty and written; `original` is still the text. `OPEN_CREATE` does nothing, `OPEN_NEW` is what the module answers.
 - Opened to read: the text of that moment, until it is closed.
 - An empty text is an empty database: it removes all keys, which most modules refuse.
-- More than 1 MB: `ERROR_FILE_TOO_BIG`, from the write. 2 MB of memory stay free: `ERROR_NO_MEMORY`.
+- More than 1 MB: `ERROR_FILE_TOO_BIG`, from the write. `MEMORY_KEPT_FREE` (`platform_limits.h`, 7.27a) stays free: `ERROR_NO_MEMORY`.
 - `block_map`: `ERROR_NOT_SUPPORTED`. `stream_wait`: always ready.
 - The device went away: every call is `ERROR_GONE`, though the text is in memory.
 - The close always closes; a failed save is its error.

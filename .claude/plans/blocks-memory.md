@@ -24,7 +24,7 @@ New error: `ERROR_BLOCK_MAPPED` ("its size can't change while a program has it m
 
 - A resource with `map` (a block in memory, later the screen): its pointer. Without `map`, a file: the resolver reads it into memory. A `RESOURCE_BLOCK` without `map`: `ERROR_NOT_SUPPORTED`.
 - A `Block` counts once, however often it calls `block_map`, which gives the same pointer. It lasts until `block_close`.
-- A file is read once, inside the writing turn; the next to map it get the same memory. It must leave 2 MB free: `ERROR_NO_MEMORY`. Size 0 gives a pointer that isn't NULL.
+- A file is read once, inside the writing turn; the next to map it get the same memory. It must leave `MEMORY_KEPT_FREE` (`platform_limits.h`, 7.27a) free: `ERROR_NO_MEMORY`. Size 0 gives a pointer that isn't NULL.
 - From then on every read and write by calls, as stream or block, uses the memory, in `bytes.c` (7.5b2), with the mapping's lock held for the copy. A write past the end, `block_resize`, and opening with `OPEN_EMPTY` or `OPEN_END` that would change the size: `ERROR_BLOCK_MAPPED`. `OPEN_EMPTY` is done by the module's `open`: check before it, when the file is already open and mapped, or the module would cut it.
 - **Saving**: if a `Block` with `OPEN_WRITE` mapped it, or a call wrote to it. At `block_flush` or `stream_flush` of anyone who may write, and when the last `Block` that mapped it closes. It reads the file in pieces of 4 KB and writes only those that differ, so an unchanged file isn't written and keeps its date; then `flush` of the module. Inside the writing turn.
 - `block_close` always closes. A save that fails is its error, and the memory is freed. A program that crashed: `process` closes its blocks in the same way, so what it wrote is saved.
@@ -32,7 +32,7 @@ New error: `ERROR_BLOCK_MAPPED` ("its size can't change while a program has it m
 - The device goes away: calls are `ERROR_GONE`, but the memory stays until the last `Block` that mapped it closes, since programs have the pointer. So the mapping belongs to the `OpenResource`, not to the module's `Resource`. The `map` of a module has the opposite problem: its memory would go with the device. For blocks in memory the owner never leaves; the screen settles it in 7.17 (OPEN_QUESTIONS).
 - `OPEN_READ` and `block_map`: nothing stops the program from writing through the pointer. What it writes is seen by the others, and saved only if one of them may write.
 
-Blocks in memory: `block_resize` keeps the contents and fills with zeros; refused while mapped. A write past the end makes it bigger, as in a file. 2 MB stay free.
+Blocks in memory: `block_resize` keeps the contents and fills with zeros; refused while mapped. A write past the end makes it bigger, as in a file. `MEMORY_KEPT_FREE` stays free.
 
 ## Tests
 

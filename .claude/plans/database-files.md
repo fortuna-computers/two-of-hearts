@@ -15,7 +15,7 @@ Decisions: `modules/kernel/resolver.md` "Databases", "A save follows a renamed f
 ## Rules
 
 - The format: `name` of the file ends in `.json`, in any capitals, or else TOML. Asked at the open, and again at each save. After it was removed: the last known format.
-- Opening: more than 1 MB `ERROR_FILE_TOO_BIG`; not valid `ERROR_BAD_TEXT`, with `*bad_line`; 2 MB of memory stay free.
+- Opening: more than 1 MB `ERROR_FILE_TOO_BIG`; not valid `ERROR_BAD_TEXT`, with `*bad_line`; `MEMORY_KEPT_FREE` (`platform_limits.h`, 7.27a) stays free.
 - `OPEN_CREATE` and `OPEN_NEW` go to the module. A new file is empty, which is an empty database, and stays so on the card until a flush with changes.
 - `OPEN_EMPTY` isn't passed on: the database is opened without reading the text, if nobody has it open, and begins with a removal of each first-level key, not flushed. So a broken file can be replaced. If others have it open, the same on what they have. A close always saves it then, also if it was empty already. `OPEN_END`: `ERROR_BAD_REQUEST`.
 - Two may open it, one to read and one to write: the second open goes through `resolver_open` with `OPEN_WRITE`, and the module does the rest.

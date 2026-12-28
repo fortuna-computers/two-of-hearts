@@ -6,8 +6,8 @@ Decisions: DECISIONS "A program's memory grows in doubling pieces", "The small c
 
 ## How
 
-- `CALL_MEMORY_MORE`: the addresses of the pointer and of the size. The first call gives 64 KB, the second 128, and so on, each twice the last one given. If there isn't that much, half, and half again, down to 64 KB; then `ERROR_NO_MEMORY`. The next call again tries twice what was given.
-- 2 MB of the computer's memory stay free, as in `ramdisk`. `memory_limit` counts it; a piece that would pass it is halved in the same way.
+- `CALL_MEMORY_MORE`: the addresses of the pointer and of the size. The first call gives `PROGRAM_MEMORY_FIRST` (new in the `platform_limits.h` of each platform, 7.27a: 64 KB, and 4 KB in `test/small`, if 7.27b is done), the second twice that, and so on, each twice the last one given. If there isn't that much, half, and half again, down to `PROGRAM_MEMORY_FIRST`; then `ERROR_NO_MEMORY`. The next call again tries twice what was given.
+- `MEMORY_KEPT_FREE` (`platform_limits.h`, 7.27a) stays free, as in `ramdisk`. `memory_limit` counts it; a piece that would pass it is halved in the same way.
 - `mem_alloc_area`, zeros, `code_add_memory` (7.8b3). Zeros because the memory was another program's. No area left: `ERROR_NO_MEMORY`.
 - Pieces go back only at the program's end, after its last thread has left. `memory` in `info` counts them.
 - Two threads at once: each gets its own piece; the size to try next is under the process's lock.

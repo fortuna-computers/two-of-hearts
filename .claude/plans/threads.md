@@ -7,7 +7,7 @@ Decisions: `modules/kernel/process.md` "A thread gets a pointer, not a list of r
 ## How
 
 - `Process` gets a list of `ProcessThread`: number (1 is the main one, then 2, 3... never used again), name, the platform's `Thread`, what it waits on (7.8b1, 7.8b5), the number of its call (`Process.call` moves here). The thread finds its own in the `context` of `code_run`, so the calls receive `ProcessThread *`, and `process_self` no longer searches: check how the folder's `open` finds it, with a pointer that the thread keeps.
-- `CALL_THREAD_START`: name (31 bytes, NULL: the program's), `run`, `data`, stack, address of the number. Stack 0 is 64 KB; at least 4 KB, at most 1 MB, rounded up to a power of two: `ERROR_BAD_REQUEST` outside. Counted by `memory_limit`, with the kernel's stack.
+- `CALL_THREAD_START`: name (31 bytes, NULL: the program's), `run`, `data`, stack, address of the number. Stack 0 is `PROGRAM_STACK_SIZE` (`platform_limits.h`, 7.27a); at least 4 KB, at most 1 MB, rounded up to a power of two: `ERROR_BAD_REQUEST` outside. Counted by `memory_limit`, with the kernel's stack.
 - The number is written before the new thread runs its first instruction, so that `data` may point to it.
 - `CALL_THREAD_NUMBER`.
 

@@ -30,7 +30,7 @@ Decisions: `modules/kernel/system.md`. How a module gives resources: `doc/intern
 
 ### power, a stream
 
-- `write`: `restart` or `restart\n`, whole in one write; anything else, `ERROR_BAD_REQUEST`. It creates a thread with 16 KB of stack, as those that restart now have (`kernel/pc-link/requests.c`), which calls `kernel_restart`, and returns. `ERROR_NO_MEMORY` without a thread.
+- `write`: `restart` or `restart\n`, whole in one write; anything else, `ERROR_BAD_REQUEST`. It creates a thread with a stack of `PC_LINK_WORK_STACK_SIZE` (`platform_limits.h`, 7.27a), as those that restart now have (`kernel/pc-link/requests.c`), which calls `kernel_restart`, and returns. `ERROR_NO_MEMORY` without a thread.
 - No `read`: opening only to read is `ERROR_NOT_SUPPORTED`.
 - `kernel_restart` (`kernel/stop.c`) lets only the first caller go on; the others sleep for ever. That also covers `pc-link` and kshell.
 - Asking the programs to stop and giving them a moment comes with `process` (7.8).

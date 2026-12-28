@@ -14,7 +14,7 @@ typedef struct {
     bool pipe;     /* ends with its last writer. Not with everyone */
     bool keep;     /* everyone: a new reader starts with what is still kept */
     size_t message; /* the largest; 0: plain bytes */
-    size_t queue;   /* bytes; 0: 4 KB. At most 1 MB */
+    size_t queue;   /* bytes; 0: STREAM_QUEUE_SIZE. At most 1 MB */
 } MemoryStreamOptions;
 
 Error memory_stream_create(const MemoryStreamOptions *options, Resource **resource);
@@ -37,7 +37,7 @@ New error: `ERROR_STREAM_NO_READER` ("nobody reads it any more").
 
 ## Rules
 
-- Options that make no sense (`everyone` with `pipe`, `keep` without `everyone`, `message` larger than the queue, a queue over 1 MB): `ERROR_BAD_REQUEST`. No memory: `ERROR_NO_MEMORY`; 2 MB stay free, as in `ramdisk`.
+- Options that make no sense (`everyone` with `pipe`, `keep` without `everyone`, `message` larger than the queue, a queue over 1 MB): `ERROR_BAD_REQUEST`. No memory: `ERROR_NO_MEMORY`; `MEMORY_KEPT_FREE` (`platform_limits.h`, 7.27a) stays free, as in `ramdisk`. `STREAM_QUEUE_SIZE` is new in the `platform_limits.h` of each platform: 4 KB, and 512 bytes in `test/small`, if 7.27b is done.
 - A message over the largest: `ERROR_BAD_REQUEST`, nothing goes in. Empty messages are allowed. In plain bytes a write of 0 is `OK`.
 - A pipe opened with `OPEN_WRITE` is a writer only: reading it is `ERROR_BAD_REQUEST`. The other streams can do both.
 - A pipe after its last writer closed: first what is left, then `ERROR_STREAM_END`. Before the first writer came, reading waits. If a new writer comes, it goes on.

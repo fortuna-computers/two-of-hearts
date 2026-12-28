@@ -26,13 +26,13 @@ char *copy_text_in(Process *, const char *text, size_t most, Error *error);
 
 - A bad address ends the program as a crash, as now (`process_memory_ok`).
 - The end of a text is looked for in steps that don't pass the end of the memory it is in: ask `code_owns_memory` for 1 byte, then up to each next multiple of 256.
-- The arrays `args` and `env`: pointer by pointer, until NULL; the total has the limit of 16 KB, so an array without an end stops there.
+- The arrays `args` and `env`: pointer by pointer, until NULL; the total has the limit of `ARGUMENTS_SIZE`, so an array without an end stops there.
 - `path` or `args` NULL, or `args` without a first one: `ERROR_BAD_REQUEST`. `folder` NULL is `"/"`.
 
 ## Starting
 
 1. Copy the description.
-2. `resolver_open(path, OPEN_READ)`; anything but a `RESOURCE_FILE`: `ERROR_NOT_A_PROGRAM`. Read it whole with `size` and `read_at`, each inside `resolver_begin` and `resolver_end`, in pieces of 64 KB, and check between them whether the caller is ending. 2 MB of memory must stay free, as in `ramdisk`.
+2. `resolver_open(path, OPEN_READ)`; anything but a `RESOURCE_FILE`: `ERROR_NOT_A_PROGRAM`. Read it whole with `size` and `read_at`, each inside `resolver_begin` and `resolver_end`, in pieces of 64 KB, and check between them whether the caller is ending. `MEMORY_KEPT_FREE` (`platform_limits.h`, 7.27a) must stay free, as in `ramdisk`.
 3. `process_start_file`, with the parent's number. The process keeps `path` as given; its name is the last part of it, without `.prog`, cut to 31 bytes.
 4. The number is written before the call returns, though the new program may have ended by then.
 

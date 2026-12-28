@@ -25,7 +25,7 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
 | 3.5c `pc-link`: the calls for resources, by path. What the PC opened or started ends with the link. | 3.5a, 7.4, 7.5, 7.8 | ✅ | | | Opus |
-| 3.9 `pc-link` uses less memory: the memory of a request (8.3 KB) is taken when it arrives and freed after its answer, instead of 32 kept from the start (265 KB). (DECISIONS "Memory limits belong to the platform".) | | ✅ | | | Opus |
+| 3.9 `pc-link` uses less memory: the memory of a request (8.3 KB) is taken when it arrives and freed after its answer, instead of 32 kept from the start (265 KB). Then lowers the budget of 7.27b, if it exists. (DECISIONS "Memory limits belong to the platform".) | | ✅ | | | Opus |
 | 3.6c PC tool: copies files, runs a program and gets its output, takes screenshots, sends keys and mouse events. Only the last two need 7.12 and 7.17. | 3.5c, 7.8, 7.12, 7.17 | ✅ | | | |
 | 3.7b Tests that use the system as a user does, step by step from the PC. Replaces Ace's test tools and updates the texts that name them. | 3.5c, 3.6c, 3.7a, 7.8, 7.12, 7.17 | ✅ | | | |
 
@@ -63,19 +63,20 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 7.27 Memory limits by platform: the sizes of buffers and stacks, and the memory kept free, come from a file in each platform's folder. The Nano and the PC keep today's values. Best before the rest of 7.5 and 7.8, whose plans add more limits. (DECISIONS "Memory limits belong to the platform".) | | ✅ | | | Opus |
+| 7.27a Memory limits by platform: the sizes of buffers and stacks, and the memory kept free, come from `platform_limits.h` in each platform's folder. The Nano and the PC keep today's values. (DECISIONS "Memory limits belong to the platform".) Plan: `.claude/plans/memory-limits.md`. | | ✅ | ✅ | S | Opus |
+| 7.27b `make test-small`: the emulator with the limits of a Pico; it fails if the kernel uses more memory than its budget. Plan: `.claude/plans/memory-test.md`. | 7.27a | ✅ | ✅ | M | Opus |
 | 7.5a4 Going through a database, and `db_move`. Plan: `.claude/plans/database-keys.md`. | 7.5a3 | ✅ | ✅ | M | Opus |
-| 7.5a6 Files as databases, shared and saved. Plan: `.claude/plans/database-files.md`. | 7.5a2, 7.5a4, 7.5a5 | ✅ | ✅ | M | Opus |
+| 7.5a6 Files as databases, shared and saved. Plan: `.claude/plans/database-files.md`. | 7.5a2, 7.5a4, 7.5a5, 7.27a | ✅ | ✅ | M | Opus |
 | 7.5b1 Streams of modules, and waiting: `stream_open`, reading, writing, `resolver_ready`, `stream_wait`. Plan: `.claude/plans/streams-modules.md`. | | ✅ | ✅ | M | Opus |
 | 7.5b2 Files as streams and blocks. Plan: `.claude/plans/files-as-streams.md`. | 7.5b1 | ✅ | ✅ | M | Opus |
-| 7.5b3 Streams in memory, pipes included. Plan: `.claude/plans/streams-memory.md`. | 7.5b1 | ✅ | ✅ | M | Opus |
-| 7.5b4 Blocks in memory, and mapping, also of files. Plan: `.claude/plans/blocks-memory.md`. | 7.5b2 | ✅ | ✅ | M | Opus |
+| 7.5b3 Streams in memory, pipes included. Plan: `.claude/plans/streams-memory.md`. | 7.5b1, 7.27a | ✅ | ✅ | M | Opus |
+| 7.5b4 Blocks in memory, and mapping, also of files. Plan: `.claude/plans/blocks-memory.md`. | 7.5b2, 7.27a | ✅ | ✅ | M | Opus |
 | 7.5c1 Hearing of changes in a database: `db_subscribe`, `resolver_changed`. Plan: `.claude/plans/database-subscribe.md`. | 7.5a6, 7.5b1 | ✅ | ✅ | M | Opus |
 | 7.5c2 Folders tell of files created and closed in them, in fs and `ramdisk`. Plan: `.claude/plans/folder-changes.md`. | 7.5c1 | ✅ | ✅ | S | Opus |
 | 7.5c3 Databases of modules as text, read and saved. Plan: `.claude/plans/database-text.md`. | 7.5a6, 7.5b2, 7.5c1 | ✅ | ✅ | M | Opus |
 | 7.5c4 A file as text and as a database at once, or mapped. Plan: `.claude/plans/database-files-text.md`. | 7.5b4, 7.5c3 | ✅ | ✅ | M | Opus |
 | 7.8a1 `process` absorbs the list of programs: names and places only. Decisions of all of 7.8: `modules/kernel/process.md`. Plan: `.claude/plans/process-list.md`. | | ✅ | ✅ | M | Opus |
-| 7.8a2 Arguments, `env` and `folder` in a program's memory from the start. Plan: `.claude/plans/process-start-memory.md`. | 7.8a1 | ✅ | ✅ | M | Opus |
+| 7.8a2 Arguments, `env` and `folder` in a program's memory from the start. Plan: `.claude/plans/process-start-memory.md`. | 7.8a1, 7.27a | ✅ | ✅ | M | Opus |
 | 7.8a3 `process_start`: a program starts another by its path. Plan: `.claude/plans/process-start.md`. | 7.8a2 | ✅ | ✅ | M | Opus |
 | 7.8a4 `/proc`: the numbers, `info`, and ending a program by removing its folder. Plan: `.claude/plans/process-folder.md`. | 7.8a3 | ✅ | ✅ | M | Opus |
 | 7.8b1 Handles, and the calls for streams. Plan: `.claude/plans/process-handles.md`. | 7.8a4, 7.5b1 | ✅ | ✅ | L | Opus |
@@ -95,7 +96,7 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.8e5 `pc-link` in `/proc`. Plan: `.claude/plans/process-pc-link.md`. | 7.8b5, 7.8c2, 7.8c3 | ✅ | ✅ | S | Opus |
 | 7.6 `ipc`: the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`. | 7.8 | ✅ | | | Opus |
 | 7.9a The log writes only to memory, and a thread sends it to the cable. Plan: `.claude/plans/log-thread.md`. | | ✅ | ✅ | M | Opus |
-| 7.9b `system`: `/dev/clock`, `power`, `random` and `null`; files get real dates. Plan: `.claude/plans/system-devices.md`. | | ✅ | ✅ | M | Opus |
+| 7.9b `system`: `/dev/clock`, `power`, `random` and `null`; files get real dates. Plan: `.claude/plans/system-devices.md`. | 7.27a | ✅ | ✅ | M | Opus |
 | 7.9c `system`: reading `/dev/log`. Plan: `.claude/plans/log-device.md`. | 7.5b, 7.9a, 7.9b | ✅ | ✅ | S | Opus |
 | 7.9d `system`: a program uses the five devices, the first to try the way from a program to a device; writing to `/dev/log`, with the program's name, replaces the call `log`. Decisions: `modules/kernel/system.md`. | 7.8, 7.9c | ✅ | | | Opus |
 | 7.10a `settings`: `/settings` with its two layers, `/rom/settings` and `/sd/settings`. Decisions of all of 7.10: `modules/kernel/settings.md`, and `design.md` "Settings". Plan: `.claude/plans/settings-layers.md`. | 7.5c3 | ✅ | ✅ | L | Opus |
