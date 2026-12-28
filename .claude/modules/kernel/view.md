@@ -48,7 +48,12 @@ The choices without a reference are in "The small choices", below.
 
 To move to the plan when it is written, and from there to `doc/`.
 
-- **Listing** (Andre, 2026-12-27): `Error db_next(Database *db, char *name, size_t size, Entry *entry);` gives the next key, or the name `""` after the last. `entry` may be `NULL`: only the name. A name that doesn't fit is an error, and the place doesn't move. `db_rewind(db)` starts again. `Entry`: `type`, `size`, `changed`, `executable`, `read_only`, `id`, as `FileInfo`; 0 for what the thing doesn't have. A link's target isn't in it: `db_get_text(db, "music/to", ...)`. Why the entry comes with the name: `ls -l` of a folder with many files would otherwise search the folder once for each file.
+- **Listing** (Andre, 2026-12-27): each listing is a thing of its own, so that two threads, or two loops, with the same open folder don't take names from each other (Andre noticed it):
+  - `Error db_list(Database *db, List **list);` starts one.
+  - `Error list_next(List *list, char *name, size_t size, Entry *entry);` gives the next key, or the name `""` after the last. `entry` may be `NULL`: only the name. A name that doesn't fit is an error, and the place doesn't move.
+  - `void list_close(List *list);` also frees the names that a module gave. The kernel does it when a program ends without.
+  - `Entry`: `type`, `size`, `changed`, `executable`, `read_only`, `id`, as `FileInfo`; 0 for what the thing doesn't have. A link's target isn't in it: `db_get_text(db, "music/to", ...)`. Why the entry comes with the name: `ls -l` of a folder with many files would otherwise search the folder once for each file.
+  - Rejected: `db_next(db, ...)` with the place kept in the open database.
 
 ## Decisions
 
