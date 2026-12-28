@@ -49,7 +49,11 @@ typedef enum {
     LINK_BACK_FAILED,       // our side, or the kept keys no longer work
 } link_return_t;
 
-// Starts the C6, which must run the right firmware, and NimBLE.
+// Starts NVS, the event loop and the C6, which must run the right firmware. For who doesn't want
+// Bluetooth: link_start() does it too.
+bool link_start_c6(void);
+
+// Starts the C6 and NimBLE.
 bool link_start(void);
 
 // Removes the keys of every pairing.

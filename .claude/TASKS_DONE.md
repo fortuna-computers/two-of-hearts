@@ -33,6 +33,7 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 - [x] 2.9a The P4's clock doesn't survive its reset line: held low for 5 s, the counter restarts, with the automatic battery switch or without it, so a cell probably can't keep the time on the unmodified Nano (a real power-off wasn't tried), `bringup/clock` (`reset_test.py` runs the test from the PC); results in `.claude/design.md` "Clock battery"; done 2026-12-24.
 - [x] 2.10 The monitor's EDID read over the VGA cable, through the level shifter: every reading good at 100, 50 and 20 kHz on the Dell P2422H and the A1703-T, and the codec on the same bus never disturbed with the monitor off, without power or unplugged, `bringup/ddc`; results in `.claude/design.md` "Monitor DDC"; done 2026-12-27.
 - [x] 2.11 The check for a card in the microSD slot: 0.03 ms for a started card, 1.2 ms for an empty slot, and neither the check nor a card that goes in or out disturbs the 960x540 video, `bringup/card-check`; results in `.claude/design.md` "Disk"; done 2026-12-27.
+- [x] 2.13 The video's margin while the Wi-Fi receives: none of five settings (lwIP's old limit, the C6's threads on core 0, twice the L2 cache, lwIP in internal RAM, half the TCP window), nor the best two together, keeps the slowest buffer within 90% of its time; Andre chooses what gives, `make together-video` and `bringup/radio-together/tries`; results in `.claude/design.md` "Radio"; done 2026-12-28.
 
 ### 3. PC link and test tools
 

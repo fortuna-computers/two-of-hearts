@@ -1,0 +1,10 @@
+menu "Trials of radio-together"
+
+config TRY_ALONE
+    bool "Without Bluetooth, so that nobody has to connect a keyboard"
+    select FREERTOS_USE_TRACE_FACILITY
+
+config TRY_THREADS_ON_CORE_0
+    bool "Threads made without a core of their own go to core 0, away from the video"
+
+endmenu

@@ -16,7 +16,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 |---|---|:-:|:-:|---|---|
 | 2.4e Bluetooth LE mouse, when Andre has one. | Andre | ✅ | ✅ | | |
 | 2.12 The C6 stops dividing the radio's time, so that the Wi-Fi stays fast with a Bluetooth keyboard. Plan: `.claude/plans/c6-no-slices.md`. | Andre | ✅ | ✅ | S | Opus |
-| 2.13 The video's margin while the Wi-Fi receives: what takes it, and settings that keep it. Plan: `.claude/plans/video-while-receiving.md`. | | ✅ | ✅ | M | Opus |
 | 2.9b The time survives power-off: with an ML2032 on the battery connector, or a DS3231 module on the Qwiic connector. | Andre | ✅ | | | |
 
 ### 3. PC link and test tools

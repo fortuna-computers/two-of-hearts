@@ -16,6 +16,9 @@
 #   make together-share   the same with the C6's radio shared in other ways, with its trial firmware
 #   make together-typing  typing during Wi-Fi transfers without the C6's slices, with the same
 #                         trial firmware: no key may get lost
+#   make together-video   the video's margin while the Wi-Fi is busy, after make flash
+#                         T=radio-together MODE=alone, which needs no keyboard; MODE=alone-core0
+#                         and so on for what radio-together/tries has; ARGS=long for 5 minutes
 #   make eth              measures the Ethernet, over a cable to the Raspberry Pi, after make flash
 #                         T=eth; ARGS=--damage too, and ARGS=cable to unplug it and press BOOT
 #   make eth-video        measures it with the video in use, after make flash T=eth-video;
@@ -39,7 +42,7 @@ IDF_ENV = { command -v idf.py || . $(IDF_PATH)/export.sh; } > /dev/null
 IDF_PY = idf.py -C $(T) $(if $(MODE),-B $(T)/build-$(MODE) -D MODE=$(MODE) \
 	-D SDKCONFIG=$(CURDIR)/$(T)/build-$(MODE)/sdkconfig)
 
-.PHONY: build flash log serial wifi together together-keyboard together-share together-typing \
+.PHONY: build flash log serial wifi together together-keyboard together-share together-typing together-video \
 	eth eth-video check
 
 build: check
@@ -68,6 +71,9 @@ together-share:
 
 together-typing:
 	$(IDF_ENV) && python radio-together/measure_typing.py $(PORT) $(ARGS)
+
+together-video:
+	$(IDF_ENV) && python radio-together/measure_video.py $(PORT) $(ARGS)
 
 eth:
 	$(IDF_ENV) && python eth/measure.py $(PORT) $(ARGS)

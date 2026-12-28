@@ -1,0 +1,2 @@
+# Half of the usual: the PC sends smaller bursts.
+CONFIG_LWIP_TCP_WND_DEFAULT=32768

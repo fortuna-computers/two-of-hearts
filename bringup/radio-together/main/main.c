@@ -13,6 +13,7 @@
 #include "picture.h"
 #include "server.h"
 #include "table.h"
+#include "threads.h"
 
 #define SERVER_PRIORITY 5
 #define SERVER_STACK 4096
@@ -48,12 +49,21 @@ void app_main(void)
         return;
     }
     print_free_ram("with the video and the card");
-    if (!link_start()) {
+#if CONFIG_TRY_ALONE
+    const bool linked = link_start_c6();
+#else
+    const bool linked = link_start();
+#endif
+    if (!linked) {
         printf("RESULT: failed\n");
         return;
     }
+#if CONFIG_TRY_ALONE
+    const bool keyboard = false;
+#else
     // Without one the rest is still worth measuring; measure.py then fails at the end.
     const bool keyboard = keyboard_connect();
+#endif
     printf("KEYBOARD %s\n", keyboard ? "yes" : "none");
     print_free_ram("with Bluetooth");
     if (!net_start() || !net_connect() || !table_make() || !cases_start(keyboard) || !start_server()) {
@@ -61,6 +71,9 @@ void app_main(void)
         return;
     }
     print_free_ram("with the Wi-Fi");
+#if CONFIG_TRY_ALONE
+    threads_print_free();
+#endif
     if (keyboard)
         keyboard_follow();
 }

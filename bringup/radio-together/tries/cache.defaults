@@ -1,0 +1,2 @@
+# Twice the default. Costs 128 KB of internal RAM.
+CONFIG_CACHE_L2_CACHE_256KB=y

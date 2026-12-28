@@ -291,7 +291,7 @@ static void nimble_task(void *arg)
     nimble_port_freertos_deinit();
 }
 
-static bool start_c6(void)
+static bool connect_c6(void)
 {
     const int64_t start = esp_timer_get_time();
     // Both return a negative errno.
@@ -337,6 +337,12 @@ static void configure_nimble(void)
     ble_store_config_init();
 }
 
+bool link_start_c6(void)
+{
+    return ok("NVS", nvs_flash_init()) && ok("event loop", esp_event_loop_create_default()) &&
+           connect_c6();
+}
+
 bool link_start(void)
 {
     events = xQueueCreate(MAX_EVENTS, sizeof(link_event_t));
@@ -344,8 +350,7 @@ bool link_start(void)
         printf("FAILED: no memory for the events\n");
         return false;
     }
-    if (!ok("NVS", nvs_flash_init()) || !ok("event loop", esp_event_loop_create_default()) ||
-        !start_c6())
+    if (!link_start_c6())
         return false;
     const int64_t start = esp_timer_get_time();
     esp_hosted_bt_host_stack_cfg_t stack = ESP_HOSTED_BT_HOST_STACK_CONFIG_DEFAULT();

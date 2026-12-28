@@ -1,0 +1,2 @@
+# lwIP's default: packets kept after a lost one.
+CONFIG_LWIP_TCP_OOSEQ_MAX_PBUFS=4
