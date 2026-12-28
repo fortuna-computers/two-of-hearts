@@ -497,6 +497,14 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - `stream_wait` with count 0 ends with `ERROR_TIME_LIMIT`.
   - `do resolver read` with nothing there answers "nothing now", without an error.
 
+- **2026-12-28, Small choices while building files as streams and blocks (7.5b2).** (Claude's.)
+  - `UINT64_MAX` is no position of a stream: moving there is refused, and so is a write that would reach it. Why: it is `AT_END`.
+  - Reading 0 bytes at the end of a file is `OK`. Why: nothing was asked, so it doesn't say that the file ended.
+  - `stream_move` always asks the module for the size, also from the start. Why: it then says `ERROR_GONE` like every other call.
+  - Closing a file's stream, or a block, waits for the calls in progress and doesn't end them. Why: they never wait for an event.
+  - A `write_at` that says `OK` without taking all is a kernel crash, as for `write`. Why: a file always has room or an error to give.
+  - `stream_flush` works on any stream, and is `OK` if the module has no `flush`. Why: whoever writes needn't know what is at the path.
+
 - **2026-12-28, Small choices while building the listings and moves (7.5a4).** (Claude's.)
   - `db_keys_next` leaves `text` and `text_size` as they were, except when something doesn't fit; the type then says what: `DB_TEXT` the text, `DB_NULL` the name. Why: one `DbValue` serves for a whole loop.
   - A listing that reached its end stays there, also if the list grows. Why: a loop must end.
