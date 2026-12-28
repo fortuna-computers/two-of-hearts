@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "platform.h"
+
 Error db_key_next(const char **key, char *name, size_t size)
 {
     const char *from = *key;
@@ -51,4 +53,18 @@ size_t db_key_write(const char *name, char *key, size_t size)
     if (needed < size)
         key[needed] = '\0';
     return needed + 1;
+}
+
+char *db_key_inside(const char *parent, const char *name)
+{
+    size_t length = strlen(parent), size = 2 * strlen(name) + 3;
+    char *key = mem_alloc(length + 1 + size);
+
+    if (!key)
+        return NULL;
+    memcpy(key, parent, length);
+    if (length > 0)
+        key[length++] = '/';
+    db_key_write(name, key + length, size);
+    return key;
 }

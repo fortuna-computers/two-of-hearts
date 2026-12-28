@@ -19,6 +19,12 @@ typedef struct {
 } Turns;
 Turns *places_turns(OpenResource *open);
 
+/* One more user of what is open already, who closes it with resolver_close. */
+void places_hold(OpenResource *open);
+
+/* Do both belong to the same device, which is still there? */
+bool places_same_device(const OpenResource *one, const OpenResource *other);
+
 /* The action find: says what is at a path, and where its links lead. */
 Error paths_find(Part *part, const ValueData *arguments, char *answer, size_t size);
 

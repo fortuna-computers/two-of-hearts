@@ -4,18 +4,9 @@
 #include <string.h>
 
 #include "platform.h"
-#include "resolver/db-overlay.h"
+#include "resolver/db-open.h"
 #include "resolver/json.h"
 #include "resolver/places.h"
-
-/* The locks, always in this order: the Database's, places_updating, and those of the resolver, none of
- * which is held during a function of a module. */
-struct Database {
-    OpenResource *open;
-    bool can_write;
-    Lock lock; /* held during each call */
-    Overlay overlay;
-};
 
 /* ---- Opening and closing ---- */
 
@@ -52,17 +43,44 @@ Error db_open(const char *path, unsigned how, Database **db, int *bad_line, uint
         resolver_close(open);
         return e == OK ? ERROR_NO_MEMORY : e;
     }
-    *new = (Database){ .open = open, .can_write = how & OPEN_WRITE };
+    *new = (Database){ .open = open, .can_write = how & OPEN_WRITE, .users = 1 };
     lock_init(&new->lock);
     *db = new;
     return OK;
 }
 
-void db_abandon(Database *db)
+void database_hold(Database *db)
 {
-    overlay_empty(&db->overlay);
+    atomic_fetch_add(&db->users, 1);
+}
+
+void database_release(Database *db)
+{
+    if (atomic_fetch_sub(&db->users, 1) > 1)
+        return;
     resolver_close(db->open);
     mem_free(db);
+}
+
+/* With the lock. */
+static void forget_changes(Database *db)
+{
+    overlay_empty(&db->overlay);
+    moves_empty(db);
+}
+
+void db_undo(Database *db)
+{
+    lock(&db->lock);
+    forget_changes(db);
+    unlock(&db->lock);
+}
+
+/* A Keys may still use it. */
+void db_abandon(Database *db)
+{
+    db_undo(db);
+    database_release(db);
 }
 
 /* With the lock. */
@@ -70,16 +88,17 @@ static Error flush(Database *db)
 {
     Resource *resource;
 
-    lock(places_updating(db->open));
+    moves_lock(db);
     Error e = resolver_begin(db->open, &resource);
     if (e == OK) {
-        if (!overlay_is_empty(&db->overlay))
+        e = moves_send(db);
+        if (e == OK && !overlay_is_empty(&db->overlay))
             e = resource->update(resource, db->overlay.changes.items);
         resolver_end(db->open);
     }
-    unlock(places_updating(db->open));
+    moves_unlock(db);
     if (e == OK)
-        overlay_empty(&db->overlay);
+        forget_changes(db);
     return e;
 }
 
@@ -100,17 +119,9 @@ Error db_close(Database *db)
     return e;
 }
 
-void db_undo(Database *db)
-{
-    lock(&db->lock);
-    overlay_empty(&db->overlay);
-    unlock(&db->lock);
-}
-
 /* ---- Reading ---- */
 
-/* Around what a call asks of the resource. After an error there is no end. */
-static Error begin(Database *db, Resource **resource)
+Error database_begin(Database *db, Resource **resource)
 {
     lock(&db->lock);
     Error e = resolver_begin(db->open, resource);
@@ -119,7 +130,7 @@ static Error begin(Database *db, Resource **resource)
     return e;
 }
 
-static void end(Database *db)
+void database_end(Database *db)
 {
     resolver_end(db->open);
     unlock(&db->lock);
@@ -128,12 +139,12 @@ static void end(Database *db)
 static Error get(Database *db, const char *key, DbValue *value)
 {
     Resource *resource;
-    Error e = begin(db, &resource);
+    Error e = database_begin(db, &resource);
 
     if (e != OK)
         return e;
     e = overlay_get(&db->overlay, resource, key, value);
-    end(db);
+    database_end(db);
     return e;
 }
 
@@ -206,12 +217,12 @@ Error db_get_text(Database *db, const char *key, char *text, size_t size, size_t
 Error db_get_comment(Database *db, const char *key, char *text, size_t size, size_t *needed)
 {
     Resource *resource;
-    Error e = begin(db, &resource);
+    Error e = database_begin(db, &resource);
 
     if (e != OK)
         return e;
     e = overlay_get_comment(&db->overlay, resource, key, text, size, needed);
-    end(db);
+    database_end(db);
     return e;
 }
 
@@ -238,14 +249,14 @@ static Error check_change(const Database *db, const Resource *resource, const Db
 static Error change(Database *db, const DbChange *change)
 {
     Resource *resource;
-    Error e = begin(db, &resource);
+    Error e = database_begin(db, &resource);
 
     if (e != OK)
         return e;
     e = check_change(db, resource, change);
     if (e == OK)
         e = overlay_change(&db->overlay, resource, change);
-    end(db);
+    database_end(db);
     return e;
 }
 
@@ -342,13 +353,13 @@ static Error add_name(Names *names, const char *name, const Details *details)
 static Error show_names(Database *db, const char *key, DbType type, Answer *answer)
 {
     Resource *resource;
-    Error e = begin(db, &resource);
+    Error e = database_begin(db, &resource);
 
     if (e != OK)
         return e;
     add_text(answer, type == DB_LIST ? "list" : "object", type == DB_LIST ? 4 : 6);
-    e = resource->list ? resource->list(resource, key, &answer->names) : ERROR_NOT_SUPPORTED;
-    end(db);
+    e = overlay_list(&db->overlay, resource, key, &answer->names);
+    database_end(db);
     if (e == OK && !answer->has_names)
         add_text(answer, ", empty", 7);
     return e == ERROR_KEYS_END ? OK : e;

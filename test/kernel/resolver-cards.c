@@ -1,5 +1,5 @@
 /* The paths of the cards, which fs registers as they come and go, and of /tmp and /rom. */
-#include "resolver.h"
+#include "database.h"
 #include "card-files.h"
 
 #include "fs.h"
@@ -86,6 +86,32 @@ static void test_card(void)
     resolver_close(open);
 }
 
+/* Moves in a card, where a name has no fixed capitals, and from another device. */
+static void test_moves(void)
+{
+    Database *sd, *music, *tmp;
+    char name[32];
+    DbValue value = { 0 };
+    Keys *keys;
+
+    CHECK(db_open("/sd", OPEN_WRITE, &sd, NULL, 0) == OK);
+    CHECK(db_open("/sd/music", OPEN_WRITE, &music, NULL, 0) == OK);
+    CHECK(db_open("/tmp", OPEN_WRITE, &tmp, NULL, 0) == OK);
+    CHECK(db_move(sd, "music", sd, "Music", false) == OK && db_flush(sd) == OK);
+    CHECK(db_keys_start(sd, "", &keys) == OK);
+    do
+        CHECK(db_keys_next(keys, name, sizeof name, &value) == OK);
+    while (strcmp(name, "songs") == 0);
+    CHECK(strcmp(name, "Music") == 0);
+    db_keys_end(keys);
+    CHECK(db_move(music, "a.mp3", sd, "b.mp3", false) == OK && is("/sd/music/a.mp3", RESOURCE_FILE));
+    CHECK(db_flush(music) == OK && is("/sd/b.mp3", RESOURCE_FILE));
+    CHECK(db_move(sd, "b.mp3", music, "a.mp3", false) == OK && db_close(music) == OK);
+    CHECK(db_move(sd, "Music", tmp, "music", false) == ERROR_NOT_SUPPORTED);
+    CHECK(db_move(tmp, "card", sd, "card", false) == ERROR_NOT_SUPPORTED);
+    CHECK(db_close(sd) == OK && db_close(tmp) == OK && is("/sd/music/a.mp3", RESOURCE_FILE));
+}
+
 static void test_more_cards(void)
 {
     static const char *const paths[] = { "/sd", "/sd2", "/sd3", "/sd4" };
@@ -119,6 +145,7 @@ void kernel_main(void)
     fs_start();
     test_fixed();
     test_card();
+    test_moves();
     test_more_cards();
     drivers_stop();
     test_end();

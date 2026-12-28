@@ -17,4 +17,7 @@ Error db_key_next(const char **key, char *name, size_t size);
  * if they are more than size, what was written is no use. */
 size_t db_key_write(const char *name, char *key, size_t size);
 
+/* The key of a name inside another key, "" for the root. To be freed; NULL without memory. */
+char *db_key_inside(const char *parent, const char *name);
+
 #endif

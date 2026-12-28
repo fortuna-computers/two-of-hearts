@@ -66,6 +66,7 @@ resolver            test/kernel/resolver.c              fresh
 streams             test/kernel/streams.c               fresh
 resolver-cards      test/kernel/resolver-cards.c        fresh
 database            test/kernel/database.c              fresh
+database-keys       test/kernel/database-keys.c         fresh
 i2c                 test/nano/i2c.c                     fresh
 sound               test/nano/sound.c                   fresh
 rtc                 test/nano/rtc.c                     fresh

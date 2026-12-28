@@ -52,4 +52,31 @@ Error db_set_comment(Database *db, const char *key, const char *text);
 /* With all that is inside it. */
 Error db_remove(Database *db, const char *key);
 
+/* Gives a value another key, in the same database or folder, or in `to`. It happens at the flush of
+ * `from`, for both sides; `to` needs no flush, and can be closed before. replace: may take the place of
+ * another; without it, that is ERROR_FILE_EXISTS, from here or from the flush. ERROR_NOT_SUPPORTED:
+ * between folders of two devices, or a folder and another database. */
+Error db_move(Database *from, const char *key, Database *to, const char *new_key, bool replace);
+
+/* ---- Going through the values ---- */
+
+/* The place in the values of a list, object or folder. Threads can share one: each value goes to one of
+ * them. */
+typedef struct Keys Keys;
+
+/* inside: the key of a list or object; "" for all. It goes on after db_close. ERROR_WRONG_TYPE: a simple
+ * value. After an error *keys is NULL. */
+Error db_keys_start(Database *db, const char *inside, Keys **keys);
+void db_keys_end(Keys *keys);
+
+/* The next value, and its name, without "~0" or "~1"; in a list, its position. name can be NULL. text and
+ * text_size of the value are the caller's memory for a text, and stay as they are.
+ * ERROR_KEYS_END: there are no more. ERROR_BAD_REQUEST: something doesn't fit, and the next call gives the
+ * same value. text_size is then what it needs: the text if type is DB_TEXT, or else the name. */
+Error db_keys_next(Keys *keys, char *name, size_t size, DbValue *value);
+
+/* Into the list or object that db_keys_next gave last, with a place of its own. ERROR_BAD_REQUEST: it
+ * gave none yet. ERROR_WRONG_TYPE: a simple value. */
+Error db_keys_enter(Keys *keys, Keys **inside);
+
 #endif

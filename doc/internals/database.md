@@ -9,6 +9,8 @@ builds them with: values kept in memory, and JSON and TOML text.
 - [Keys](#keys)
 - [Changes](#changes)
 - [Who sees a change](#who-sees-a-change)
+- [Going through the values](#going-through-the-values)
+- [Moving](#moving)
 - [JSON](#json)
 - [TOML](#toml)
 - [Limits](#limits)
@@ -94,6 +96,52 @@ After the device went away, every call is `ERROR_GONE`, but for `db_undo` and `d
 returns it only if there were changes, which are lost.
 
 In kshell, `get` of the [resolver](resolver.md#looking-and-commanding) shows a value.
+
+## Going through the values
+
+[`db_keys_start`](#db_keys_start) begins a listing, which gives each value with its name:
+
+```c fragment
+Keys *files, *details;
+char name[NAME_SIZE], text[64];
+DbValue value = { .text = text, .text_size = sizeof text };
+
+e = db_keys_start(db, "", &files);
+while (e == OK && (e = db_keys_next(files, name, sizeof name, &value)) == OK)
+    if (db_keys_enter(files, &details) == OK) { /* the size, the date... */
+        ...
+        db_keys_end(details);
+    }
+```
+
+- The values come in order, with the changes of that `Database` that weren't flushed. New keys come last.
+- The names of an object are taken at the start, and each value is read when its turn comes. One that was removed
+  meanwhile is skipped, and a new one isn't seen. A list is read by position, until there is none.
+- In a folder, the details of each file come with its name, so [`db_keys_enter`](#db_keys_enter) doesn't search the
+  folder again; only `to` of a link does. A file removed meanwhile may still come. 10,000 files take less than 1 MB.
+- The name is as it is, without `~0` or `~1`. A key made from it needs [them](#keys); `db_keys_enter` doesn't.
+- A listing goes on after `db_close`, with what the module has then.
+
+## Moving
+
+[`db_move`](#db_move) gives a value another key, or puts it in another database. It is a change as the others: it
+happens at the flush of the database that the value leaves, for both sides. Until then, only who reads through that
+`Database` sees that it left, or its new name if that is in the same database.
+
+| From and to | At the flush |
+|---|---|
+| The same database or folder, also opened twice | One change, of the module |
+| Two folders of one device | One change, of the module |
+| Two databases that aren't folders | The other one gets a copy, then the value is removed here |
+| Folders of two devices, or a folder and a database | `ERROR_NOT_SUPPORTED`, from the call |
+
+Between two databases:
+- What is copied is the value at the time of the call, with its comments if both have them.
+- In a list, `-` adds an item. A position that exists is as any key that exists: replaced, or an error. Inside one
+  database a moved value goes [before it](#changes) instead.
+- If the other one took its copy and then the flush fails here, the value is in both. The next flush doesn't send it
+  again, and `db_undo` doesn't take it out of the other one.
+- Each value is sent alone, in the order of the calls. If one is refused, those before it are there already.
 
 ## JSON
 
@@ -244,6 +292,57 @@ They make the [changes](#changes) of those names, with the same errors. `db_set_
 - `ERROR_BAD_REQUEST`: a decimal that is infinite or not a number, a text that isn't UTF-8, or the key `""` of a
   folder.
 
+### db_move
+
+```c fragment
+Error db_move(Database *from, const char *key, Database *to, const char *new_key, bool replace);
+```
+
+[Moves](#moving) a value, with all that is inside it. `to` can be `from`. It needs no flush, and can be closed before
+that of `from`; what it has open stays open until then. Without `replace`, a new key that exists is
+`ERROR_FILE_EXISTS`: from this call in one database, and from the flush in a folder or another database. The other
+errors are those of the [change](#changes), and:
+
+- `ERROR_FILE_READ_ONLY`: one of the two was opened to read, or can't be changed.
+- `ERROR_NOT_SUPPORTED`: see the [table](#moving).
+- `ERROR_BAD_REQUEST`: also if one of the keys is `""`.
+
+### db_keys_start
+
+```c fragment
+Error db_keys_start(Database *db, const char *inside, Keys **keys);
+void db_keys_end(Keys *keys);
+```
+
+Begins to [go through](#going-through-the-values) the list or object with the key `inside`, `""` for all.
+`ERROR_NOT_FOUND`: it isn't there. `ERROR_WRONG_TYPE`: a simple value. After an error `*keys` is NULL.
+
+Each `Keys` has a place of its own. Threads can share one: each value goes to one of them.
+
+### db_keys_next
+
+```c fragment
+Error db_keys_next(Keys *keys, char *name, size_t size, DbValue *value);
+```
+
+The next value and its name; in a list, the position. `name` can be NULL. `value->text` and `value->text_size` are the
+memory for a text, and stay as they are, so the same `value` serves for the whole loop. Of a list or object only the
+type is given.
+
+- `ERROR_KEYS_END`: there are no more, also each time after that.
+- `ERROR_BAD_REQUEST`: the text (`value->type` is `DB_TEXT`) or the name (`DB_NULL`) doesn't fit. `value->text_size`
+  is what it needs, and the next call gives the same value.
+- `ERROR_GONE`: the device went away.
+
+### db_keys_enter
+
+```c fragment
+Error db_keys_enter(Keys *keys, Keys **inside);
+```
+
+Goes into the list or object that `db_keys_next` gave last, with a `Keys` of its own, to be ended too.
+`ERROR_BAD_REQUEST`: nothing was given yet. `ERROR_WRONG_TYPE`: a simple value.
+
 ## db-memory.h
 
 A database in memory (`kernel/resolver/db-memory.h`).
@@ -372,3 +471,11 @@ size_t db_key_write(const char *name, char *key, size_t size);
 
 Writes a name as a part of a key, and returns how many bytes that takes, with its zero. If they are more than
 `size`, what was written is of no use.
+
+### db_key_inside
+
+```c fragment
+char *db_key_inside(const char *parent, const char *name);
+```
+
+The key of a name inside `parent`, which is `""` for the root. The caller frees it. Without memory it is NULL.

@@ -14,10 +14,11 @@ static bool has_items(DbType type)
     return type == DB_LIST || type == DB_OBJECT;
 }
 
-static void changes_free(ChangeList *list)
+void changes_free(ChangeList *list)
 {
     for (size_t i = 0; i < list->count; i++) {
         mem_free((char *)list->items[i].key);
+        mem_free((char *)list->items[i].new_key);
         mem_free(list->items[i].value.text);
     }
     mem_free(list->items);
@@ -38,7 +39,7 @@ static Error copy_value(const DbChange *change, DbValue *copy)
     return has_text && value->text && !copy->text ? ERROR_NO_MEMORY : OK;
 }
 
-static Error changes_add(ChangeList *list, const DbChange *change)
+Error changes_add(ChangeList *list, const DbChange *change)
 {
     if (list->count + 2 > list->capacity) {
         size_t capacity = list->capacity ? list->capacity * 2 : 4;
@@ -58,7 +59,11 @@ static Error changes_add(ChangeList *list, const DbChange *change)
     if (e != OK)
         return e;
     copy.key = node_text(NULL, change->key, strlen(change->key));
-    if (!copy.key) {
+    if (change->new_key)
+        copy.new_key = node_text(NULL, change->new_key, strlen(change->new_key));
+    if (!copy.key || (change->new_key && !copy.new_key)) {
+        mem_free((char *)copy.key);
+        mem_free((char *)copy.new_key);
         mem_free(copy.value.text);
         return ERROR_NO_MEMORY;
     }
@@ -124,24 +129,32 @@ static Error compare_name(Names *names, const char *name, const Details *details
     return ERROR_KEYS_END; /* enough */
 }
 
-/* Of a folder that has only `list`. */
-static Error get_from_list(Resource *folder, const char *key, DbValue *value)
+/* Of a folder that has only `list`. field: what comes after the name in the key. */
+static Error find_in_list(Resource *folder, const char *key, const char **field, Details *details)
 {
     char *name = mem_alloc(NAME_SIZE);
-    const char *field;
 
     if (!name)
         return ERROR_NO_MEMORY;
     Search search = { .names.add = compare_name, .name = name };
-    Error e = folder_split(key, name, &field);
+    Error e = folder_split(key, name, field);
     if (e == OK)
         e = folder->list(folder, "", &search.names);
-    if (search.found)
-        e = folder_get(&search.details, NULL, field, value);
-    else if (e == OK)
-        e = ERROR_NOT_FOUND;
     mem_free(name);
-    return e;
+    if (search.found) {
+        *details = search.details;
+        return OK;
+    }
+    return e == OK ? ERROR_NOT_FOUND : e;
+}
+
+static Error get_from_list(Resource *folder, const char *key, DbValue *value)
+{
+    const char *field;
+    Details details;
+    Error e = find_in_list(folder, key, &field, &details);
+
+    return e == OK ? folder_get(&details, NULL, field, value) : e;
 }
 
 static Error module_get(Resource *resource, const char *key, DbValue *value)
@@ -159,6 +172,21 @@ static Error module_get(Resource *resource, const char *key, DbValue *value)
         return e;
     value->type = DB_OBJECT;
     return OK;
+}
+
+static Error module_list(Resource *resource, const char *inside, Names *names)
+{
+    const char *field;
+    Details details;
+
+    if (!resource->list)
+        return ERROR_NOT_SUPPORTED;
+    if (!*inside || resource->type != RESOURCE_FOLDER || resource->get)
+        return resource->list(resource, inside, names);
+    Error e = find_in_list(resource, inside, &field, &details);
+    if (e != OK)
+        return e;
+    return *field ? ERROR_NOT_FOUND : folder_list_fields(&details, names);
 }
 
 /* Without get_comment, there are no comments. */
@@ -237,16 +265,11 @@ typedef struct {
 static Error add_inside(Names *names, const char *name, const Details *details)
 {
     Inside *inside = (Inside *)names;
-    size_t length = strlen(inside->parent), size = 2 * strlen(name) + 3;
-    char *key = mem_alloc(length + 1 + size);
+    char *key = db_key_inside(inside->parent, name);
 
     (void)details;
     if (!key)
         return ERROR_NO_MEMORY;
-    memcpy(key, inside->parent, length);
-    if (length > 0)
-        key[length++] = '/';
-    db_key_write(name, key + length, size);
     Error e = changes_add(inside->keys, &(DbChange){ .action = DB_SET, .key = key });
     mem_free(key);
     return e;
@@ -257,9 +280,7 @@ static Error load_items(ChangeList *loads, Resource *resource, const char *paren
     ChangeList keys = { 0 };
     Inside inside = { .names.add = add_inside, .parent = parent, .keys = &keys };
 
-    if (!resource->list)
-        return ERROR_NOT_SUPPORTED;
-    Error e = resource->list(resource, parent, &inside.names);
+    Error e = module_list(resource, parent, &inside.names);
     if (e == ERROR_NOT_FOUND || e == ERROR_WRONG_TYPE)
         e = OK; /* it has just changed */
     for (size_t i = 0; i < keys.count && e == OK; i++)
@@ -350,6 +371,127 @@ Error overlay_get_comment(const Overlay *o, Resource *resource, const char *key,
     return e;
 }
 
+bool overlay_is_untouched(const Overlay *o, const char *key)
+{
+    Where where;
+
+    return !o->values || (find_key(o, key, &where) == OK && where == IN_MODULE);
+}
+
+/* ---- Listing ---- */
+
+/* An object that is only a set of names. */
+static Error add_to_set(Node **set, const char *name)
+{
+    if (!*set)
+        *set = node_create(NULL, DB_OBJECT);
+    Node *item = node_create(NULL, DB_BOOL);
+    if (item)
+        item->name = node_text(NULL, name, strlen(name));
+    if (*set && item && item->name && node_add(NULL, *set, item))
+        return OK;
+    node_free(item);
+    return ERROR_NO_MEMORY;
+}
+
+typedef struct {
+    Names names; /* first */
+    Names *to;
+    const Overlay *o;
+    Node *here; /* the names in `values`; true: it was given already */
+} Merge;
+
+static Error add_here(Names *names, const char *name, const Details *details)
+{
+    (void)details;
+    return add_to_set(&((Merge *)names)->here, name);
+}
+
+static Error add_from_module(Names *names, const char *name, const Details *details)
+{
+    Merge *merge = (Merge *)names;
+
+    if (was_removed(merge->o, name))
+        return OK; /* if it was made again, it comes with the new ones */
+    size_t position = merge->here ? node_find(merge->here, name) : 0;
+    if (merge->here && position < merge->here->count) {
+        merge->here->items[position]->boolean = true;
+        details = NULL;
+    }
+    return names_add(merge->to, name, details);
+}
+
+/* Of the root, when only a part of it is in `values`. */
+static Error list_both(const Overlay *o, Resource *resource, Names *names)
+{
+    Merge merge = { .names.add = add_here, .to = names, .o = o };
+    Error e = db_memory_list(o->values, "", &merge.names);
+
+    merge.names.add = add_from_module;
+    if (e == OK)
+        e = module_list(resource, "", &merge.names);
+    for (size_t i = 0; merge.here && i < merge.here->count && e == OK; i++)
+        if (!merge.here->items[i]->boolean)
+            e = names_add(names, merge.here->items[i]->name, NULL);
+    node_free(merge.here);
+    return e;
+}
+
+Error overlay_list(const Overlay *o, Resource *resource, const char *inside, Names *names)
+{
+    Where where;
+    Error e = find_key(o, inside, &where);
+
+    if (e != OK)
+        return e;
+    if (where == REMOVED)
+        return ERROR_NOT_FOUND;
+    if (where == IN_VALUES)
+        return db_memory_list(o->values, inside, names);
+    return *inside || !o->values ? module_list(resource, inside, names)
+                                 : list_both(o, resource, names);
+}
+
+/* ---- Copying a value ---- */
+
+/* `values` as a resource, so that it is copied as a module's. */
+typedef struct {
+    Resource resource; /* first */
+    MemoryDatabase *values;
+} ValuesResource;
+
+static Error list_values(Resource *r, const char *inside, Names *names)
+{
+    return db_memory_list(((ValuesResource *)r)->values, inside, names);
+}
+
+static Error get_in_values(Resource *r, const char *key, DbValue *value)
+{
+    return db_memory_get(((ValuesResource *)r)->values, key, value);
+}
+
+static Error get_comment_in_values(Resource *r, const char *key, char *text, size_t size,
+                                   size_t *needed)
+{
+    return db_memory_get_comment(((ValuesResource *)r)->values, key, text, size, needed);
+}
+
+Error overlay_copy(const Overlay *o, Resource *resource, const char *key, ChangeList *copy)
+{
+    ValuesResource values = {
+        .resource = { .type = RESOURCE_DATABASE, .list = list_values, .get = get_in_values,
+                      .get_comment = get_comment_in_values },
+        .values = o->values,
+    };
+    size_t before = copy->count;
+    Where where;
+    Error e = find_key(o, key, &where);
+
+    if (e == OK && where != REMOVED)
+        e = load(copy, where == IN_VALUES ? &values.resource : resource, key, true);
+    return e == OK && copy->count == before ? ERROR_NOT_FOUND : e;
+}
+
 /* ---- Changing ---- */
 
 void overlay_empty(Overlay *o)
@@ -410,25 +552,12 @@ static Error record(Overlay *o, const DbChange *change)
     return e;
 }
 
-static Error add_removed(Overlay *o, const char *name)
-{
-    if (!o->removed)
-        o->removed = node_create(NULL, DB_OBJECT);
-    Node *item = node_create(NULL, DB_NULL);
-    if (item)
-        item->name = node_text(NULL, name, strlen(name));
-    if (o->removed && item && item->name && node_add(NULL, o->removed, item))
-        return OK;
-    node_free(item);
-    return ERROR_NO_MEMORY;
-}
-
 /* Remembers the change, all or nothing. */
 static Error remember(Overlay *o, const DbChange *change, const First *first, bool whole)
 {
-    bool hides = change->action == DB_REMOVE && first->alone && !whole &&
-                 !was_removed(o, first->name);
-    Error e = hides ? add_removed(o, first->name) : OK;
+    bool hides = (change->action == DB_REMOVE || change->action == DB_MOVE) && first->alone &&
+                 !whole && !was_removed(o, first->name);
+    Error e = hides ? add_to_set(&o->removed, first->name) : OK;
 
     if (e != OK)
         return e;
@@ -448,11 +577,32 @@ static Error load_whole(const Overlay *o, ChangeList *loads, Resource *resource)
     return e;
 }
 
+/* What is at the new key of a move, or around it. In a folder it isn't asked for: on a card it may be the
+ * same file with other capitals, and only the module knows. */
+static Error load_new_key(const Overlay *o, ChangeList *loads, Resource *resource,
+                          const DbChange *change, const First *old)
+{
+    First first;
+    Where where;
+
+    if (resource->type == RESOURCE_FOLDER)
+        return OK;
+    Error e = read_first(change->new_key, &first);
+    if (e == OK && strcmp(first.key, old->key) != 0)
+        e = find_where(o, &first, &where);
+    else
+        where = IN_VALUES; /* loaded with the old one */
+    if (e == OK && where == IN_MODULE)
+        e = load(loads, resource, first.key, !first.alone);
+    mem_free(first.key);
+    return e;
+}
+
 /* What `values` needs before this change can be made there. *whole: it then has all. */
 static Error load_for(const Overlay *o, ChangeList *loads, Resource *resource,
                       const DbChange *change, const First *first, bool *whole)
 {
-    bool with_items = !first->alone || change->action == DB_COMMENT;
+    bool with_items = !first->alone || change->action == DB_COMMENT || change->action == DB_MOVE;
     DbValue root = { 0 };
     Where where;
 
@@ -473,12 +623,14 @@ static Error load_for(const Overlay *o, ChangeList *loads, Resource *resource,
             return load_whole(o, loads, resource);
     }
     Error e = find_where(o, first, &where);
-    return e == OK && where == IN_MODULE ? load(loads, resource, first->key, with_items) : e;
+    if (e == OK && where == IN_MODULE)
+        e = load(loads, resource, first->key, with_items);
+    return e == OK && change->action == DB_MOVE ? load_new_key(o, loads, resource, change, first) : e;
 }
 
-/* The values that are needed and the change itself, in one update. */
+/* The values that are needed and the change itself, in one update. recorded: what the module will get. */
 static Error make_change(Overlay *o, Resource *resource, const DbChange *change,
-                         const First *first)
+                         const DbChange *recorded, const First *first)
 {
     ChangeList loads = { 0 };
     Node *next;
@@ -496,7 +648,7 @@ static Error make_change(Overlay *o, Resource *resource, const DbChange *change,
     changes_free(&loads);
     if (e != OK)
         return e;
-    e = remember(o, change, first, whole);
+    e = remember(o, recorded, first, whole);
     if (e != OK) {
         db_memory_drop(o->values, next);
         return e;
@@ -506,7 +658,17 @@ static Error make_change(Overlay *o, Resource *resource, const DbChange *change,
     return OK;
 }
 
-Error overlay_change(Overlay *o, Resource *resource, const DbChange *change)
+Error overlay_check_move(const DbChange *change)
+{
+    First first;
+    Error e = read_first(change->new_key, &first);
+
+    mem_free(first.key);
+    return e == OK && (!*change->new_key || !change->key || !*change->key) ? ERROR_BAD_REQUEST : e;
+}
+
+static Error change_as(Overlay *o, Resource *resource, const DbChange *change,
+                       const DbChange *recorded)
 {
     First first;
     Error e = read_first(change->key, &first);
@@ -514,7 +676,19 @@ Error overlay_change(Overlay *o, Resource *resource, const DbChange *change)
     if (e == OK && !*change->key && resource->type == RESOURCE_FOLDER)
         e = ERROR_BAD_REQUEST; /* a folder is changed in the one that it is in */
     if (e == OK)
-        e = make_change(o, resource, change, &first);
+        e = make_change(o, resource, change, recorded, &first);
     mem_free(first.key);
     return e;
+}
+
+Error overlay_change(Overlay *o, Resource *resource, const DbChange *change)
+{
+    return change_as(o, resource, change, change);
+}
+
+Error overlay_move_out(Overlay *o, Resource *resource, const DbChange *change)
+{
+    DbChange here = { .action = DB_REMOVE, .key = change->key };
+
+    return change_as(o, resource, &here, change);
 }

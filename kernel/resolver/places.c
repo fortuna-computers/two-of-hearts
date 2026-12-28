@@ -366,6 +366,21 @@ Turns *places_turns(OpenResource *o)
     return &o->turns;
 }
 
+void places_hold(OpenResource *o)
+{
+    lock(&places_lock);
+    o->opens++;
+    unlock(&places_lock);
+}
+
+bool places_same_device(const OpenResource *one, const OpenResource *other)
+{
+    lock(&places_lock);
+    bool same = one->place && one->place == other->place;
+    unlock(&places_lock);
+    return same;
+}
+
 /* ---- The part ---- */
 
 static const Value place_values[] = {

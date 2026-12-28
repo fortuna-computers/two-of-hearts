@@ -1,0 +1,43 @@
+/* An open database, for the files that have its calls: database.c, db-keys.c and db-move.c.
+ * Full description: doc/internals/database.md */
+#ifndef DB_OPEN_H
+#define DB_OPEN_H
+
+#include <stdatomic.h>
+
+#include "database.h"
+#include "platform.h"
+#include "resolver/db-overlay.h"
+
+typedef struct Move Move;
+
+/* The locks, always in this order: that of a Keys, the Database's, places_updating (several in the order
+ * of their addresses), and those of the resolver. A function of a module runs without the last ones. */
+struct Database {
+    OpenResource *open;
+    bool can_write;
+    atomic_uint users; /* who opened it, and each Keys */
+    Lock lock;         /* held during each call */
+    Overlay overlay;
+    Move *moves; /* what the changes need of other databases, in their order */
+};
+
+void database_hold(Database *db);
+void database_release(Database *db);
+
+/* Around what a call asks of the resource, with the lock. After an error there is no end. */
+Error database_begin(Database *db, Resource **resource);
+void database_end(Database *db);
+
+/* ---- db-move.c. With the lock ---- */
+
+/* Around a flush: nobody else updates this resource, nor those that something moves to. */
+void moves_lock(const Database *db);
+void moves_unlock(const Database *db);
+
+/* Gives the values that go to other databases to them. What they took isn't sent again. */
+Error moves_send(Database *db);
+
+void moves_empty(Database *db);
+
+#endif

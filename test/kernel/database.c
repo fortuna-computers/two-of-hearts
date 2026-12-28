@@ -1,5 +1,5 @@
 /* The calls of databases, on modules of the test's own and the folders of ramdisk. */
-#include "database.h"
+#include "database-values.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -7,10 +7,6 @@
 #include "kernel.h"
 #include "part.h"
 #include "ramdisk.h"
-#include "resolver/db-memory.h"
-#include "resolver/folder.h"
-#include "resolver/json.h"
-#include "test.h"
 
 #define STACK 16384
 
@@ -26,7 +22,6 @@ typedef struct {
 static const Screen first_screen = { 640, 480, 1.5, true, "PC" };
 static Screen screen;
 static Lock screen_lock;
-static atomic_int updates;        /* calls of all the updates below */
 static atomic_bool waits, waiting; /* the update of the screen waits while the first is set */
 
 static Error get_screen(Resource *resource, const char *key, DbValue *value)
@@ -116,84 +111,7 @@ static Resource screen_resource = { .type = RESOURCE_DATABASE, .list = list_scre
 static Resource fixed_resource = { .type = RESOURCE_DATABASE, .list = list_screen,
                                    .get = get_screen };
 
-/* ---- /dev/fake/values and /dev/fake/list: any values, with comments ---- */
-
-typedef struct {
-    Resource resource; /* first */
-    MemoryDatabase *db;
-} Values;
-
-static atomic_int gets; /* calls of get_value */
-
-static Error list_values(Resource *resource, const char *inside, Names *names)
-{
-    return db_memory_list(((Values *)resource)->db, inside, names);
-}
-
-static Error get_value(Resource *resource, const char *key, DbValue *value)
-{
-    atomic_fetch_add(&gets, 1);
-    return db_memory_get(((Values *)resource)->db, key, value);
-}
-
-static Error get_values_comment(Resource *resource, const char *key, char *text, size_t size,
-                                size_t *needed)
-{
-    return db_memory_get_comment(((Values *)resource)->db, key, text, size, needed);
-}
-
-static Error update_values(Resource *resource, const DbChange *changes)
-{
-    static atomic_bool running;
-
-    CHECK(!atomic_exchange(&running, true)); /* one at a time */
-    atomic_fetch_add(&updates, 1);
-    Error e = db_memory_update(((Values *)resource)->db, changes);
-    atomic_store(&running, false);
-    return e;
-}
-
-#define VALUES { .resource = { .type = RESOURCE_DATABASE, .list = list_values, .get = get_value, \
-                               .get_comment = get_values_comment, .update = update_values } }
-static Values values = VALUES, list = VALUES;
-
-/* The two are never changed at once by the tests. */
-static void fill(Values *v, const char *json)
-{
-    Node *root;
-    int line;
-
-    CHECK(json_read(json, strlen(json), 1024 * 1024, &root, &line) == OK);
-    if (v->db)
-        db_memory_free(v->db);
-    v->db = db_memory_create(root);
-}
-
-/* What the module has, whatever is changed and not flushed. */
-static bool has(const Values *v, const char *json)
-{
-    Node *root, *expected;
-    char *text, *right;
-    size_t size, right_size;
-    int line;
-
-    CHECK(db_memory_prepare(v->db, (DbChange[]){ { 0 } }, &root) == OK);
-    CHECK(json_write(root, &text, &size) == OK);
-    db_memory_drop(v->db, root);
-    CHECK(json_read(json, strlen(json), 1024 * 1024, &expected, &line) == OK);
-    CHECK(json_write(expected, &right, &right_size) == OK);
-    node_free(expected);
-    bool same = size == right_size && memcmp(text, right, size) == 0;
-    if (!same) {
-        text[size - 1] = '\0';
-        test_print("found: ");
-        test_print(text);
-        test_print("\n");
-    }
-    mem_free(text);
-    mem_free(right);
-    return same;
-}
+static Values values = VALUES, list = VALUES; /* of the paths with these names */
 
 /* ---- The module ---- */
 
@@ -218,59 +136,6 @@ static Error open_fake(void *instance, const char *inside, unsigned how, Resourc
             return how & OPEN_NEW ? ERROR_FILE_EXISTS : OK;
         }
     return ERROR_FILE_NOT_FOUND;
-}
-
-/* ---- Help ---- */
-
-static Database *open_db(const char *path, unsigned how)
-{
-    Database *db = NULL;
-    int line = 5;
-
-    CHECK(db_open(path, how, &db, &line, 0) == OK && db && line == 0);
-    if (!db)
-        test_end();
-    return db;
-}
-
-static int64_t int_of(Database *db, const char *key)
-{
-    int64_t value = -1;
-
-    CHECK(db_get_int(db, key, &value) == OK || value == -1);
-    return value;
-}
-
-static bool text_is(Database *db, const char *key, const char *expected)
-{
-    char text[64];
-    size_t needed = 0;
-
-    return db_get_text(db, key, text, sizeof text, &needed) == OK &&
-           strcmp(text, expected) == 0 && needed == strlen(expected) + 1;
-}
-
-static bool comment_is(Database *db, const char *key, const char *expected)
-{
-    char text[64];
-    size_t needed = 0;
-
-    return db_get_comment(db, key, text, sizeof text, &needed) == OK &&
-           strcmp(text, expected) == 0 && needed == strlen(expected) + 1;
-}
-
-static Error type_error(Database *db, const char *key)
-{
-    DbType type;
-
-    return db_get_type(db, key, &type);
-}
-
-static bool type_is(Database *db, const char *key, DbType expected)
-{
-    DbType type;
-
-    return db_get_type(db, key, &type) == OK && type == expected;
 }
 
 /* ---- Tests ---- */
