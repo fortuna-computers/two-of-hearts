@@ -4,10 +4,10 @@
 #include "kernel.h"
 #include "kshell.h"
 #include "part.h"
-#include "program.h"
+#include "process.h"
 #include "test.h"
 
-static ProgramInfo program;
+static ProcessInfo program;
 
 static uint64_t time_used(void)
 {
@@ -44,10 +44,10 @@ static const Action actions[] = {
 };
 static Part part = { .name = "typed", .actions = actions };
 
-static void on_end(int number, const ProgramEnd *end, void *arg)
+static void on_end(int number, const ProcessEnd *end, void *arg)
 {
     (void)number;
-    CHECK(end->reason == PROGRAM_STOPPED);
+    CHECK(end->reason == PROCESS_STOPPED);
     atomic_store((atomic_bool *)arg, true);
 }
 
@@ -59,13 +59,13 @@ void kernel_main(void)
 
     part_register(&part);
     void *file = program_file("stuck", &size); /* registers the part rom, before the drivers start */
-    programs_init();
+    processes_init();
     drivers_start(platform_drivers);
     kshell_init();
 
-    CHECK(program_start("stuck", file, size, on_end, &ended, &number) == CODE_OK);
+    CHECK(process_start_file("stuck", file, size, on_end, &ended, &number) == CODE_OK);
     mem_free(file);
-    CHECK(programs_list(&program, 1) == 1);
+    CHECK(processes_list(&program, 1) == 1);
     CHECK(is_running());
 
     kshell_ask();
@@ -74,7 +74,7 @@ void kernel_main(void)
     while (!is_running()) /* until the PC has typed exit */
         ;
     CHECK(!atomic_load(&ended));
-    CHECK(program_stop(number));
+    CHECK(process_end(number));
     WAIT_SOON(atomic_load(&ended));
     CHECK(atomic_load(&ended));
     test_end();

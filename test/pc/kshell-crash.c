@@ -12,7 +12,7 @@
 #include "part.h"
 #include "part_internal.h"
 #include "pc.h"
-#include "program.h"
+#include "process.h"
 
 /* ---- The computers ---- */
 
@@ -230,7 +230,7 @@ static void run_crash(void *arg)
     (*crash)();
 }
 
-static void ended_event(int number, const ProgramEnd *end, void *arg)
+static void ended_event(int number, const ProcessEnd *end, void *arg)
 {
     (void)number;
     (void)end;
@@ -243,7 +243,7 @@ static void start_kernel(bool with_drivers)
     size_t size;
     int number;
 
-    programs_init();
+    processes_init();
     lock_init(&things_lock);
     part_register(&things);
     part_register(&damaged);
@@ -254,7 +254,7 @@ static void start_kernel(bool with_drivers)
         kshell_init();
     }
     void *file = program_file("sleep-forever", &size);
-    CHECK(program_start("sleeper", file, size, ended_event, NULL, &number) == CODE_OK);
+    CHECK(process_start_file("sleeper", file, size, ended_event, NULL, &number) == CODE_OK);
     mem_free(file);
     thread_sleep(100);
 }

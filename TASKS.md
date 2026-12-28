@@ -71,7 +71,6 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.5c2 Folders tell of files created and closed in them, in fs and `ramdisk`. Plan: `.claude/plans/folder-changes.md`. | 7.5c1 | ✅ | ✅ | S | Opus |
 | 7.5c3 Databases of modules as text, read and saved. Plan: `.claude/plans/database-text.md`. | 7.5a6, 7.5b2, 7.5c1 | ✅ | ✅ | M | Opus |
 | 7.5c4 A file as text and as a database at once, or mapped. Plan: `.claude/plans/database-files-text.md`. | 7.5b4, 7.5c3 | ✅ | ✅ | M | Opus |
-| 7.8a1 `process` absorbs the list of programs: names and places only. Decisions of all of 7.8: `modules/kernel/process.md`. Plan: `.claude/plans/process-list.md`. | | ✅ | ✅ | M | Opus |
 | 7.8a2 Arguments, `env` and `folder` in a program's memory from the start. Plan: `.claude/plans/process-start-memory.md`. | 7.8a1, 7.27a | ✅ | ✅ | M | Opus |
 | 7.8a3 `process_start`: a program starts another by its path. Plan: `.claude/plans/process-start.md`. | 7.8a2 | ✅ | ✅ | M | Opus |
 | 7.8a4 `/proc`: the numbers, `info`, and ending a program by removing its folder. Plan: `.claude/plans/process-folder.md`. | 7.8a3 | ✅ | ✅ | M | Opus |

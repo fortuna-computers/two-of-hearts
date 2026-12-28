@@ -881,7 +881,7 @@ A flush applies all the changes, or none (`modules/kernel/resolver.md` "A flush 
 | [Platform](modules/kernel/platform.md) | The platform interface and its versions for the PC and the Nano; the kernel's start, log and crash. |
 | [pc-link](modules/kernel/pc-link.md) | The PC link: the packet code that both sides use, and the board's side. |
 | [POSIX](modules/kernel/posix.md) | Every POSIX function checked against the kernel: what works, what the kernel lacks, what can't work. |
-| [Programs](modules/kernel/programs.md) | The list of running programs and the numbered kernel calls; later part of `process`. |
+| [process](modules/kernel/process.md) | Running programs: the list, the numbered kernel calls, and later `/proc` and what each has open. |
 | [ramdisk](modules/kernel/ramdisk.md) | The files of `/tmp`, in memory. |
 | [resolver](modules/kernel/resolver.md) | How programs reach everything by a path: finding it, streams, blocks, databases, TOML and JSON, and how a module gives what it has. |
 | [rom](modules/kernel/rom.md) | The read-only files of `/rom`, in an image in the flash. |

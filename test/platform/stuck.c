@@ -1,7 +1,7 @@
 /* Stopping and pausing programs that don't help. Not under ThreadSanitizer: it delays signals until the
  * thread calls something, so that a stuck program would never end. */
 #include "kernel.h"
-#include "program.h"
+#include "process.h"
 #include "running.h"
 
 #define PAIRS 4
@@ -121,10 +121,10 @@ static void test_many(void)
 
 /* ---- The same, through the list of programs ---- */
 
-static void on_end(int number, const ProgramEnd *end, void *arg)
+static void on_end(int number, const ProcessEnd *end, void *arg)
 {
     (void)number;
-    CHECK(end->reason == PROGRAM_STOPPED);
+    CHECK(end->reason == PROCESS_STOPPED);
     atomic_fetch_add((atomic_int *)arg, 1);
 }
 
@@ -134,24 +134,24 @@ static void start_program(const char *name, atomic_int *ended)
     void *file = program_file(name, &size);
     int number;
 
-    CHECK(program_start(name, file, size, on_end, ended, &number) == CODE_OK);
+    CHECK(process_start_file(name, file, size, on_end, ended, &number) == CODE_OK);
     mem_free(file);
 }
 
-static void test_program_stop(void)
+static void test_process_end(void)
 {
     size_t size;
     void *file = program_file("stuck", &size);
     atomic_int ended = 0;
     int first, second;
 
-    CHECK(program_start("stuck", file, size, on_end, &ended, &first) == CODE_OK);
-    CHECK(program_start("stuck", file, size, on_end, &ended, &second) == CODE_OK);
+    CHECK(process_start_file("stuck", file, size, on_end, &ended, &first) == CODE_OK);
+    CHECK(process_start_file("stuck", file, size, on_end, &ended, &second) == CODE_OK);
     mem_free(file);
     thread_sleep(50);
     CHECK(atomic_load(&ended) == 0);
 
-    CHECK(program_stop(first));
+    CHECK(process_end(first));
     WAIT_SOON(atomic_load(&ended) != 0);
     CHECK(atomic_load(&ended) == 1);
 
@@ -159,22 +159,22 @@ static void test_program_stop(void)
     start_program("call-loop", &ended);
     start_program("sleep-forever", &ended);
     thread_sleep(20);
-    programs_pause();
+    processes_pause();
     start_program("stuck", &ended);
     thread_sleep(20);
 
     uint64_t start_us = time_now_us();
-    programs_stop();
+    processes_end();
     CHECK(atomic_load(&ended) == 5);
     CHECK(time_now_us() - start_us < SOON_US);
 }
 
 void kernel_main(void)
 {
-    programs_init();
+    processes_init();
     test_stuck();
     test_pause();
     test_many();
-    test_program_stop();
+    test_process_end();
     test_end();
 }

@@ -14,7 +14,7 @@
 #include "kshell.h"
 #include "log.h"
 #include "pc.h"
-#include "program.h"
+#include "process.h"
 #include "test.h"
 
 /* ---- The terminal ---- */
@@ -445,7 +445,7 @@ void kernel_main(void)
 {
     int in[2], out[2];
 
-    programs_init();
+    processes_init();
     events_register(&module.common);
     drivers_start(platform_drivers);
 

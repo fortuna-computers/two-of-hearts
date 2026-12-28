@@ -453,7 +453,7 @@ builds and starts `test/programs/hello.c`; `--program FILE` starts any `.prog` f
 
 The emulator goes on when the program ends. If the file can't be read or isn't a program, the
 log says why, and the emulator goes on too. After a restart the program starts again. See
-[Programs](kernel-programs.md) for how the kernel runs it, and [Kernel calls](calls.md) for
+[Programs](process.md) for how the kernel runs it, and [Kernel calls](calls.md) for
 what it can ask.
 
 - A program that crashes ends alone, and the emulator goes on. `addr2line` gives the function

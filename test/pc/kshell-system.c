@@ -4,11 +4,11 @@
 
 #include "kernel.h"
 #include "kshell/output.h"
-#include "program.h"
+#include "process.h"
 
 static atomic_int ended;
 
-static void on_end(int number, const ProgramEnd *end, void *arg)
+static void on_end(int number, const ProcessEnd *end, void *arg)
 {
     (void)number;
     (void)end;
@@ -22,7 +22,7 @@ static int start(const char *file_name, const char *name)
     void *file = program_file(file_name, &size);
     int number = 0;
 
-    CHECK(program_start(name, file, size, on_end, NULL, &number) == CODE_OK);
+    CHECK(process_start_file(name, file, size, on_end, NULL, &number) == CODE_OK);
     mem_free(file);
     return number;
 }
@@ -41,7 +41,7 @@ static void test_ps(void)
     CHECK(printed("     2  a name longer than thirty-one b  "));
     CHECK(!printed("ending"));
 
-    programs_pause();
+    processes_pause();
     CHECK(start("sleep-forever", "third") == 3);
     thread_sleep(20);
     PRINTS("ps", NULL);
@@ -52,12 +52,12 @@ static void test_ps(void)
     PRINTS("ps 4", "!4: no program has this number; ps lists them\n");
     PRINTS("ps x", "!x: no program has this number; ps lists them\n");
     PRINTS("ps 1 2", "!usage: ps [NUMBER]\n");
-    programs_resume();
+    processes_resume();
 
-    ProgramInfo list[2];
-    CHECK(programs_list(list, 2) == 3 && list[0].number == 3 && list[1].number == 2);
+    ProcessInfo list[2];
+    CHECK(processes_list(list, 2) == 3 && list[0].number == 3 && list[1].number == 2);
     CHECK(list[0].thread != list[1].thread && !list[0].ending);
-    programs_stop();
+    processes_end();
     CHECK(atomic_load(&ended) == 3);
     PRINTS("ps", "No program is running.\n");
 }
@@ -84,8 +84,8 @@ static void test_crossing(void)
 
 void kernel_main(void)
 {
-    CHECK(programs_list(NULL, 0) == 0); /* before programs_init */
-    programs_init();
+    CHECK(processes_list(NULL, 0) == 0); /* before processes_init */
+    processes_init();
     test_ps();
     test_crossing();
     test_end();

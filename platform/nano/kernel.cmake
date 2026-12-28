@@ -8,7 +8,7 @@ set(NANO_REQUIRES bootloader_support esp_app_format esp_driver_gpio esp_driver_i
 # Adds to the component all but the two main.c. Call it after idf_component_register.
 function(nano_add_kernel)
     file(GLOB sources CONFIGURE_DEPENDS ${NANO_ROOT}/kernel/*.c ${NANO_ROOT}/kernel/fs/*.c
-         ${NANO_ROOT}/kernel/pc-link/*.c ${NANO_ROOT}/kernel/resolver/*.c
+         ${NANO_ROOT}/kernel/pc-link/*.c ${NANO_ROOT}/kernel/process/*.c ${NANO_ROOT}/kernel/resolver/*.c
          ${NANO_ROOT}/kernel/utilities/*.c ${NANO_ROOT}/kshell/*.c ${NANO_ROOT}/platform/nano/*.c ${NANO_ROOT}/platform/nano/*.S
          ${NANO_ROOT}/platform/shared/*.c)
     file(GLOB others CONFIGURE_DEPENDS ${NANO_ROOT}/third_party/fatfs/*.c)

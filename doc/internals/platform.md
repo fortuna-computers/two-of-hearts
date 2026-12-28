@@ -272,7 +272,7 @@ freed afterwards. Each load is a separate copy, with its own variables. `code_un
 - `CODE_OTHER_PLATFORM`: a program for another processor.
 - `CODE_NO_MEMORY`: its code and variables don't fit, or on the Nano the stack for its calls.
 
-`CODE_REFUSED` is never its answer, only that of [`program_start`](kernel-programs.md).
+`CODE_REFUSED` is never its answer, only that of [`process_start_file`](process.md).
 
 ### Notes
 

@@ -49,7 +49,7 @@ typedef enum {
     CODE_NOT_A_PROGRAM,
     CODE_OTHER_PLATFORM,
     CODE_NO_MEMORY,
-    CODE_REFUSED, /* only from program_start: the computer is stopping */
+    CODE_REFUSED, /* only from process_start_file: the computer is stopping */
 } CodeStatus;
 
 /* The gate: a program's only way into the kernel. */

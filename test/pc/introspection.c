@@ -6,7 +6,7 @@
 #include "kshell.h"
 #include "pc-link/pc-link.h"
 #include "pc.h"
-#include "program.h"
+#include "process.h"
 #include "ramdisk.h"
 #include "rom.h"
 #include "test.h"
@@ -96,7 +96,7 @@ static void test_all_fits(void)
 /* As kernel/main.c. */
 void kernel_main(void)
 {
-    programs_init();
+    processes_init();
     resolver_init();
     fs_init();
     ramdisk_init();

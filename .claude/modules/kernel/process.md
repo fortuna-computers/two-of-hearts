@@ -1,6 +1,23 @@
 # process
 
-The module `process` (task 7.8): running programs, `/proc`, and what each has open. The design: `design.md` "The module `process`". What is built until 7.8a1: [programs](programs.md), which that task absorbs into this file, Code map included.
+The module `process` (task 7.8): running programs, `/proc`, and what each has open. The design: `design.md` "The module `process`". What each function does: `doc/internals/process.md`, `calls.md`. Loading and running are the platform's ([Platform](platform.md)); why it is so: DECISIONS "Programs and the gate (6.2)".
+
+## Code map
+
+| File | What it has |
+|---|---|
+| `kernel/process.h`, `kernel/process/process.c` | The list: starts, stops and pauses programs, and tells how they ended |
+| `kernel/calls.h` | The numbers of the calls; programs include it |
+| `kernel/process/calls.c` | The table from number to function, the calls, and the check of addresses (`process_memory_ok`) |
+| `kernel/process/process_internal.h` | Only for that folder and the tests: `Process`, how a call ends its program, and `process_self` |
+| `platform/pc/start-program.c` | The emulator's `--program`: reads the file, starts it, logs its end |
+| `test/programs/program.h` | The calls as functions, for the test programs, until the SDK |
+| `test/programs/hello.c` | The example of `make run PROGRAM=hello` |
+| `platform/pc/code.c`, `code_owns_memory` | Whose memory it is. A call that gives a program more memory must tell it, or `make test-memory` refuses that memory |
+| `test/kernel/processes.c` | The list and the calls, on both platforms |
+| `test/platform/stuck.c` | Stuck programs, also through the list |
+| `test/pc/calls.sh` | `calls.h` and `doc/internals/calls.md` must agree |
+| `test/kernel/introspection-programs.c` | Also `process_self`, inside a call |
 
 ## The calls of programs
 
@@ -73,3 +90,8 @@ int program_entry(Gate *gate, const ProcessStart *start);
   - `res_wait` takes at most 64 streams.
   - Not in what Andre saw, chosen while writing the plans: with memory protection each further thread's stack takes one of the 12 areas. Why: threads pass each other addresses in their stacks, so all must be reachable. OPEN_QUESTIONS.
   - The same: `/proc` lists a program that is ending until it is gone, with the state `ending`.
+
+- **2026-12-26, A program stays on the list until its ended event has returned (6.2b).** So `processes_end` waits for the event too, and nothing of a program runs once the drivers stop. `process_end` already answers false by then.
+- **2026-12-26, The first thing that ends a program is the one reported (6.2b).** A program stopped just before it calls exit is stopped, and the other way around. A fault of the processor is always told as a crash.
+- **2026-12-26, `processes_init` comes before the drivers start, and a stop before it still counts (6.2b).** Ctrl-C can come while the kernel starts, and `--program` must then start nothing.
+- **2026-12-26, A program that had crashed or called exit when the pause came still ends during it (4.2b).** Its event comes too. None of its own instructions runs any more, and holding it back would need code of its own.

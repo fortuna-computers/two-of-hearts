@@ -10,7 +10,7 @@
 #include "kshell.h"
 #include "link-user.h"
 #include "log.h"
-#include "program.h"
+#include "process.h"
 
 #define LINES 300 /* of the log: more than a page */
 
@@ -20,7 +20,7 @@ static void run_computer(void)
 {
     static char block[65536];
 
-    programs_init();
+    processes_init();
     drivers_start(platform_drivers);
     kshell_init();
     memset(block, 'x', sizeof block);

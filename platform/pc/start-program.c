@@ -8,7 +8,7 @@
 
 #include "log.h"
 #include "pc.h"
-#include "program.h"
+#include "process.h"
 
 static char name[32]; /* there is only one program of this option */
 
@@ -59,17 +59,17 @@ static void *read_file(const char *path, size_t *size, const char **reason)
     return contents;
 }
 
-static void log_end(int number, const ProgramEnd *end, void *arg)
+static void log_end(int number, const ProcessEnd *end, void *arg)
 {
     (void)arg;
     switch (end->reason) {
-    case PROGRAM_FINISHED:
+    case PROCESS_FINISHED:
         log_info("program", "%s (%d) finished, result %d", name, number, end->result);
         break;
-    case PROGRAM_STOPPED:
+    case PROCESS_STOPPED:
         log_info("program", "%s (%d) stopped", name, number);
         break;
-    case PROGRAM_CRASHED:
+    case PROCESS_CRASHED:
         break; /* already logged, with the reason */
     }
 }
@@ -89,7 +89,7 @@ void start_program_file(const char *path)
 
     if (file) {
         set_name(path);
-        CodeStatus status = program_start(name, file, size, log_end, NULL, &number);
+        CodeStatus status = process_start_file(name, file, size, log_end, NULL, &number);
         mem_free(file);
         if (status == CODE_OK)
             return;

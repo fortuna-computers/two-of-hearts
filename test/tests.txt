@@ -41,7 +41,7 @@ program             test/nano/program.c
 protection          test/nano/protection.c
 pause               test/platform/pause.c
 stuck               test/platform/stuck.c               not-threads fresh
-programs            test/kernel/programs.c              fresh
+processes           test/kernel/processes.c             fresh
 kshell              test/nano/kshell.c                  fresh keys=heap => largest free piece | set typed.number 7 => RESULT: ok
 kshell-program      test/nano/kshell-program.c          fresh keys=ps => stuck | do typed measure => it is paused | exit => RESULT: ok
 parts               test/kernel/parts.c                 fresh

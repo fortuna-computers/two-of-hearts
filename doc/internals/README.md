@@ -98,12 +98,13 @@ The common code above the drivers.
 - [database.h](database.md#databaseh): reads, lists, changes and moves the values of a module or folder
 - [stream.h](stream.md): reading and writing streams and files, with time limits, and waiting for several
 - [block.h](block.md): reading and writing any part of a file or block
+- [process.h](process.md): starting, stopping and pausing programs, and how they ended
 - [introspection.h](introspection.md): only for debugging: the state, values and actions of the drivers and modules, for programs
 - [pc-link.h](pc-link.md#pc-linkh): the board's side of the PC link
 
 ### Other headers
 
-What the drivers and modules are built on, and the programs.
+What the drivers and modules are built on.
 
 - [platform.h](platform.md): what the kernel asks of the hardware or PC it runs on
 - [log.h](kernel-log.md): the lines the kernel writes, and how to write one
@@ -114,6 +115,5 @@ What the drivers and modules are built on, and the programs.
 - [resolver/folder.h](folder.md): files and folders, as any module gives them
 - [clock.h](clock.md): the date and time
 - [fs/tree.h](tree.md): only inside fs: who keeps the files of a card, and the FAT code
-- [program.h](kernel-programs.md): starting, stopping and pausing programs, and how they ended
 - [packet.h](pc-link.md#packeth): the packets of the PC link: building and finding them
 - [connection.h](pc-link.md#connectionh): the PC link's connection: messages that arrive once and in order

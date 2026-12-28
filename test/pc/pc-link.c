@@ -18,7 +18,7 @@
 #include "pc-link/pc-link.h"
 #include "pc-link/requests.h"
 #include "pc.h"
-#include "program.h"
+#include "process.h"
 #include "ramdisk.h"
 #include "rom.h"
 #include "resolver.h"
@@ -637,7 +637,7 @@ void kernel_main(void)
     if (getenv("PC_LINK_FOLDER"))
         restart_other(getenv("PC_LINK_FOLDER"));
 
-    programs_init();
+    processes_init();
     resolver_init();
     fs_init();
     ramdisk_init();
@@ -667,6 +667,6 @@ void kernel_main(void)
     test_idle();
     test_other_version();
     test_silence();
-    programs_stop();
+    processes_end();
     test_end();
 }

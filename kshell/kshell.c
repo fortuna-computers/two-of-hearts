@@ -12,7 +12,7 @@
 #include "part.h"
 #include "pc-link/pc-link.h"
 #include "platform.h"
-#include "program.h"
+#include "process.h"
 #include "version.h" /* the Makefile writes it */
 
 #define STACK (16 * 1024)
@@ -333,7 +333,7 @@ void kshell_run(void (*show)(void))
 
 static void open_all(void)
 {
-    programs_pause();
+    processes_pause();
     view_open();
 }
 
@@ -342,7 +342,7 @@ static void close_all(void)
     view_close();
     atomic_store(&asked, false); /* what was asked while it was open; from here on it counts */
     log_set_console(true);
-    programs_resume();
+    processes_resume();
 }
 
 static void run_session(void)

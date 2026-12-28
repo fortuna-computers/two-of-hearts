@@ -2,7 +2,7 @@
 #include <stdlib.h>
 
 #include "log.h"
-#include "program.h"
+#include "process.h"
 #include "test.h"
 
 #define MANY 20
@@ -12,12 +12,12 @@
 
 typedef struct {
     int number;
-    ProgramEnd end;
+    ProcessEnd end;
     int event_number;
     atomic_int events;
 } Started;
 
-static void on_end(int number, const ProgramEnd *end, void *arg)
+static void on_end(int number, const ProcessEnd *end, void *arg)
 {
     Started *s = arg;
 
@@ -32,7 +32,7 @@ static void start_as(Started *s, const char *file_name, const char *name)
     void *file = program_file(file_name, &size);
 
     *s = (Started){ 0 };
-    CodeStatus status = program_start(name, file, size, on_end, s, &s->number);
+    CodeStatus status = process_start_file(name, file, size, on_end, s, &s->number);
     mem_free(file);
     CHECK(status == CODE_OK);
     if (status != CODE_OK)
@@ -52,7 +52,7 @@ static void wait_end(Started *s)
         thread_sleep(1);
     CHECK(atomic_load(&s->events) == 1);
     CHECK(s->event_number == s->number);
-    CHECK(!program_stop(s->number));
+    CHECK(!process_end(s->number));
 }
 
 static void check_result(const char *name, int result)
@@ -61,7 +61,7 @@ static void check_result(const char *name, int result)
 
     start(&s, name);
     wait_end(&s);
-    CHECK(s.end.reason == PROGRAM_FINISHED);
+    CHECK(s.end.reason == PROCESS_FINISHED);
     CHECK(s.end.result == result);
 }
 
@@ -118,7 +118,8 @@ static void test_not_started(void)
     static const char text[] = "This is only a text, long enough to have the header of a program.";
     int number = -1;
 
-    CHECK(program_start("text", text, sizeof text, on_end, NULL, &number) == CODE_NOT_A_PROGRAM);
+    CHECK(process_start_file("text", text, sizeof text, on_end, NULL, &number) ==
+          CODE_NOT_A_PROGRAM);
     CHECK(number == -1);
 }
 
@@ -130,7 +131,7 @@ static void check_crash(const char *name, const char *reason, bool whole)
 
     start(&s, name);
     wait_end(&s);
-    CHECK(s.end.reason == PROGRAM_CRASHED);
+    CHECK(s.end.reason == PROCESS_CRASHED);
     CHECK(crash_logged(name, s.number, reason, whole));
     char text[64];
     snprintf(text, sizeof text, " %s: still here", name);
@@ -157,12 +158,12 @@ static void test_crashed(void)
     Started s;
     start(&s, "log-too-long");
     wait_end(&s);
-    CHECK(s.end.reason == PROGRAM_CRASHED);
+    CHECK(s.end.reason == PROCESS_CRASHED);
 
     CHECK(atomic_load(&other.events) == 0);
-    CHECK(program_stop(other.number));
+    CHECK(process_end(other.number));
     wait_end(&other);
-    CHECK(other.end.reason == PROGRAM_STOPPED);
+    CHECK(other.end.reason == PROCESS_STOPPED);
     CHECK(count_lines(" other: woke up") == 0);
 }
 
@@ -172,9 +173,9 @@ static void check_stop(Started *s)
 {
     uint64_t start_us = time_now_us();
 
-    CHECK(program_stop(s->number));
+    CHECK(process_end(s->number));
     wait_end(s);
-    CHECK(s->end.reason == PROGRAM_STOPPED);
+    CHECK(s->end.reason == PROCESS_STOPPED);
     CHECK(time_now_us() - start_us < SOON_US);
 }
 
@@ -201,9 +202,9 @@ static void test_stopped(void)
         check_stop(&s);
     }
 
-    CHECK(!program_stop(0));
-    CHECK(!program_stop(-1));
-    CHECK(!program_stop(s.number + 1));
+    CHECK(!process_end(0));
+    CHECK(!process_end(-1));
+    CHECK(!process_end(s.number + 1));
 }
 
 /* ---- Many ---- */
@@ -259,7 +260,7 @@ static void test_many_at_once(void)
     }
     for (int i = 0; i < MANY; i++) {
         wait_end(&all[i]);
-        CHECK(all[i].end.reason == PROGRAM_FINISHED);
+        CHECK(all[i].end.reason == PROCESS_FINISHED);
     }
     for (int i = 0; i < MANY; i++)
         for (int j = 0; j < 50; j++) {
@@ -277,7 +278,7 @@ static void test_log(void)
 
     start_as(&s, "log-texts", "texts");
     wait_end(&s);
-    CHECK(s.end.reason == PROGRAM_FINISHED);
+    CHECK(s.end.reason == PROCESS_FINISHED);
 
     memset(xs, 'x', 200);
     xs[200] = '\0';
@@ -308,7 +309,7 @@ static void test_sleep(void)
 
     start(&s, "sleep-short");
     wait_end(&s);
-    CHECK(s.end.reason == PROGRAM_FINISHED);
+    CHECK(s.end.reason == PROCESS_FINISHED);
     CHECK(time_now_us() - start_us >= 50000);
 }
 
@@ -343,8 +344,8 @@ static void test_paused(void)
 
     start_as(&before, "log-count", "before");
     wait_count("before", 5);
-    programs_pause();
-    programs_pause(); /* twice is as once */
+    processes_pause();
+    processes_pause(); /* twice is as once */
     thread_sleep(20); /* a call may be ending */
     int count = last_count("before");
 
@@ -353,26 +354,26 @@ static void test_paused(void)
     CHECK(last_count("before") == count);
     CHECK(last_count("after") == -1);
 
-    programs_resume();
+    processes_resume();
     wait_count("before", count + 5);
     wait_count("after", 5);
 
     /* The time goes on for a program that sleeps. */
     start_as(&sleeping, "sleep-short", "sleeping");
     thread_sleep(10);
-    programs_pause();
+    processes_pause();
     thread_sleep(150);
     CHECK(atomic_load(&sleeping.events) == 0);
     check_stop(&before); /* also while paused */
     uint64_t start_us = time_now_us();
-    programs_resume();
+    processes_resume();
     wait_end(&sleeping);
-    CHECK(sleeping.end.reason == PROGRAM_FINISHED);
+    CHECK(sleeping.end.reason == PROCESS_FINISHED);
     CHECK(time_now_us() - start_us < 45000);
     check_stop(&after);
 
-    programs_pause(); /* with none */
-    programs_resume();
+    processes_pause(); /* with none */
+    processes_resume();
 }
 
 /* Pauses at any moment of a short life. */
@@ -389,10 +390,10 @@ static void test_paused_at_the_end(void)
         uint64_t end = time_now_us() + (time >> 16) % 300;
         while (time_now_us() < end)
             ;
-        programs_pause();
-        programs_resume();
+        processes_pause();
+        processes_resume();
         wait_end(&s);
-        CHECK(s.end.reason == (crashes ? PROGRAM_CRASHED : PROGRAM_FINISHED));
+        CHECK(s.end.reason == (crashes ? PROCESS_CRASHED : PROCESS_FINISHED));
     }
 }
 
@@ -413,17 +414,17 @@ static void test_stop_all(void)
             while (atomic_load(&all[i].events) == 0) /* this one has ended */
                 thread_sleep(1);
     }
-    programs_stop();
+    processes_end();
     for (int i = 0; i < 5; i++) {
         CHECK(atomic_load(&all[i].events) == 1); /* also waited for */
-        CHECK(all[i].end.reason == (i == 3 ? PROGRAM_FINISHED : PROGRAM_STOPPED));
-        CHECK(!program_stop(all[i].number));
+        CHECK(all[i].end.reason == (i == 3 ? PROCESS_FINISHED : PROCESS_STOPPED));
+        CHECK(!process_end(all[i].number));
     }
-    programs_stop(); /* with none */
+    processes_end(); /* with none */
 
     void *file = program_file("answer", &size);
     size_t before = memory_left();
-    CHECK(program_start("answer", file, size, on_end, NULL, &number) == CODE_REFUSED);
+    CHECK(process_start_file("answer", file, size, on_end, NULL, &number) == CODE_REFUSED);
     CHECK(memory_left() == before);
     mem_free(file);
 }
@@ -434,7 +435,7 @@ void kernel_main(void)
     CHECK(log_text != NULL);
     if (!log_text)
         test_end();
-    programs_init();
+    processes_init();
     test_finished();
     test_not_started();
     test_crashed();

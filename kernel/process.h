@@ -1,49 +1,49 @@
 /* The programs that are running: starting, stopping and pausing them, and how they ended.
- * Full description: doc/internals/kernel-programs.md */
-#ifndef PROGRAM_H
-#define PROGRAM_H
+ * Full description: doc/internals/process.md */
+#ifndef PROCESS_H
+#define PROCESS_H
 
 #include <stdbool.h>
 #include <stddef.h>
 
 #include "platform.h"
 
-typedef enum { PROGRAM_FINISHED, PROGRAM_CRASHED, PROGRAM_STOPPED } ProgramEndReason;
+typedef enum { PROCESS_FINISHED, PROCESS_CRASHED, PROCESS_STOPPED } ProcessEndReason;
 typedef struct {
-    ProgramEndReason reason;
-    int result; /* PROGRAM_FINISHED: what main returned, or what it gave to exit */
-} ProgramEnd;
+    ProcessEndReason reason;
+    int result; /* PROCESS_FINISHED: what main returned, or what it gave to exit */
+} ProcessEnd;
 
 /* Called once, in the program's own thread, after its memory is free. May come before
- * program_start returns. Must not call programs_stop, which waits for it. */
-typedef void ProgramEndedEvent(int number, const ProgramEnd *end, void *arg);
+ * process_start_file returns. Must not call processes_end, which waits for it. */
+typedef void ProcessEndedEvent(int number, const ProcessEnd *end, void *arg);
 
 /* Once, before any program starts. */
-void programs_init(void);
+void processes_init(void);
 
 /* file is the whole program file, and may be freed afterwards. number is set only by CODE_OK. */
-CodeStatus program_start(const char *name, const void *file, size_t size,
-                         ProgramEndedEvent *ended_event, void *arg, int *number);
+CodeStatus process_start_file(const char *name, const void *file, size_t size,
+                              ProcessEndedEvent *ended_event, void *arg, int *number);
 
 /* Asks and returns at once. False if there is none with this number. */
-bool program_stop(int number);
+bool process_end(int number);
 
 /* All programs, also those that start afterwards. Pausing twice is as once. */
-void programs_pause(void);
-void programs_resume(void);
+void processes_pause(void);
+void processes_resume(void);
 
 typedef struct {
     int number;
     char name[32];
     const Thread *thread; /* to find it in threads_list */
     bool ending;
-} ProgramInfo;
+} ProcessInfo;
 
 /* Fills at most size entries, the newest programs first, and returns how many programs there are,
  * at most 1,000. After parts_crashed it takes no lock, and ends where the list is damaged. */
-size_t programs_list(ProgramInfo *list, size_t size);
+size_t processes_list(ProcessInfo *list, size_t size);
 
 /* Ends all and waits. From then on, none starts: CODE_REFUSED. */
-void programs_stop(void);
+void processes_end(void);
 
 #endif

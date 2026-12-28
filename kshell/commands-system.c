@@ -8,7 +8,7 @@
 
 #include "internal.h"
 #include "platform.h"
-#include "program.h"
+#include "process.h"
 
 /* qsort may allocate memory, which can't be done after a crash. */
 static void sort(void *items, size_t count, size_t size, bool (*before)(const void *, const void *))
@@ -106,7 +106,7 @@ static void run_tasks(unsigned count, char **words)
 #define MOST_PROGRAMS 64
 
 /* What threads has of this program, or all unknown. */
-static ThreadInfo thread_of(const ProgramInfo *program, size_t thread_count)
+static ThreadInfo thread_of(const ProcessInfo *program, size_t thread_count)
 {
     for (size_t i = 0; i < thread_count; i++)
         if (threads[i].thread == program->thread)
@@ -114,7 +114,7 @@ static ThreadInfo thread_of(const ProgramInfo *program, size_t thread_count)
     return (ThreadInfo){ .cpu_us = CPU_TIME_UNKNOWN };
 }
 
-static void show_program_line(const ProgramInfo *p, const ThreadInfo *t)
+static void show_program_line(const ProcessInfo *p, const ThreadInfo *t)
 {
     Text time, stack;
 
@@ -122,7 +122,7 @@ static void show_program_line(const ProgramInfo *p, const ThreadInfo *t)
                  time_text(t->cpu_us, time), stack_text(t, stack), p->ending ? "  ending" : "");
 }
 
-static void show_program(const ProgramInfo *p, const ThreadInfo *t)
+static void show_program(const ProcessInfo *p, const ThreadInfo *t)
 {
     Text time, stack;
 
@@ -135,14 +135,14 @@ static void show_program(const ProgramInfo *p, const ThreadInfo *t)
 
 static bool lower_number(const void *a, const void *b)
 {
-    return ((const ProgramInfo *)a)->number < ((const ProgramInfo *)b)->number;
+    return ((const ProcessInfo *)a)->number < ((const ProcessInfo *)b)->number;
 }
 
 static void run_ps(unsigned count, char **words)
 {
-    static ProgramInfo programs[MOST_PROGRAMS];
+    static ProcessInfo programs[MOST_PROGRAMS];
     size_t more_threads, thread_count = read_threads(&more_threads);
-    size_t total = programs_list(programs, MOST_PROGRAMS);
+    size_t total = processes_list(programs, MOST_PROGRAMS);
     size_t listed = total < MOST_PROGRAMS ? total : MOST_PROGRAMS;
 
     sort(programs, listed, sizeof programs[0], lower_number);

@@ -6,7 +6,7 @@
 #include "driver/gptimer.h"
 #include "kernel.h"
 #include "part.h"
-#include "program.h"
+#include "process.h"
 #include "test.h"
 
 static unsigned typed;
@@ -39,7 +39,7 @@ void kernel_main(void)
     ValueData now;
 
     part_register(&part);
-    programs_init();
+    processes_init();
     drivers_start(platform_drivers);
     kshell_init();
     ESP_ERROR_CHECK(gptimer_new_timer(&config, &timer));

@@ -4,7 +4,7 @@
 #include "kernel.h"
 #include "kshell.h"
 #include "log.h"
-#include "program.h"
+#include "process.h"
 
 /* ---- The computer ---- */
 
@@ -17,7 +17,7 @@ static void log_ticks(void *arg)
     }
 }
 
-static void on_end(int number, const ProgramEnd *end, void *arg)
+static void on_end(int number, const ProcessEnd *end, void *arg)
 {
     (void)arg;
     log_info("test", "program %d ended, reason %d", number, end->reason);
@@ -29,9 +29,9 @@ static void run_computer(void)
     int number;
 
     kshell_ask(); /* before kshell_init: it opens as soon as it can */
-    programs_init();
+    processes_init();
     void *file = program_file("log-count", &size);
-    CHECK(program_start("log-count", file, size, on_end, NULL, &number) == CODE_OK);
+    CHECK(process_start_file("log-count", file, size, on_end, NULL, &number) == CODE_OK);
     mem_free(file);
     CHECK(thread_create("ticks", log_ticks, NULL, 4096, PRIORITY_NORMAL) != NULL);
     kshell_init();
@@ -149,7 +149,7 @@ static void test_restart(void)
     start_with_pipes();
     EXPECT("kshell> ");
     type("restart\n");
-    EXPECT("program 1 ended, reason 2\n"); /* PROGRAM_STOPPED, although it was paused */
+    EXPECT("program 1 ended, reason 2\n"); /* PROCESS_STOPPED, although it was paused */
     EXPECT("kernel: restarting\n");
     EXPECT("kshell> ");
     type("exit\n");

@@ -1,6 +1,6 @@
-# program.h
+# process.h
 
-The programs that are running (`kernel/program.h`): starting, stopping and pausing them, and
+The programs that are running (`kernel/process.h`): starting, stopping and pausing them, and
 telling how they ended. It is common code, over the [platform's](platform.md#code_load) calls that load
 and run a program. What programs ask of the kernel is in [Kernel calls](calls.md).
 
@@ -8,9 +8,9 @@ Each program has a number, from 1 up, and a thread of its own with a stack of 64
 isn't used again until they have reached the largest `int`.
 
 A program ends in one of three ways:
-- `PROGRAM_FINISHED`: its `main` returned, or it called exit. `result` is the number it gave.
-- `PROGRAM_CRASHED`: it did something it can't, and the log says what and where.
-- `PROGRAM_STOPPED`: by `program_stop` or `programs_stop`.
+- `PROCESS_FINISHED`: its `main` returned, or it called exit. `result` is the number it gave.
+- `PROCESS_CRASHED`: it did something it can't, and the log says what and where.
+- `PROCESS_STOPPED`: by `process_end` or `processes_end`.
 
 ```
 3.120 program: ERROR: hello (3) crashed: write to 0x8, in crash, hello.c:5
@@ -23,35 +23,35 @@ log has a position in place of the function and line, which the [PC tool](../use
 
 ## Functions
 
-- [`programs_init`](#programs_init): prepares the list.
-- [`program_start`](#program_start): starts a program.
-- [`program_stop`](#program_stop): stops one.
-- [`programs_pause`](#programs_pause): pauses all (with `programs_resume`).
-- [`programs_list`](#programs_list): describes them.
-- [`programs_stop`](#programs_stop): stops all, before the computer stops.
+- [`processes_init`](#processes_init): prepares the list.
+- [`process_start_file`](#process_start_file): starts a program.
+- [`process_end`](#process_end): ends one.
+- [`processes_pause`](#processes_pause): pauses all (with `processes_resume`).
+- [`processes_list`](#processes_list): describes them.
+- [`processes_end`](#processes_end): ends all, before the computer stops.
 
-## programs_init
+## processes_init
 
 ### Synopsis
 
 ```c fragment
-void programs_init(void);
+void processes_init(void);
 ```
 
 ### Description
 
 `kernel_start` calls it once, before any program starts.
 
-## program_start
+## process_start_file
 
 ### Synopsis
 
 ```c fragment
-typedef void ProgramEndedEvent(int number, const ProgramEnd *end, void *arg);
+typedef void ProcessEndedEvent(int number, const ProcessEnd *end, void *arg);
 
-CodeStatus program_start(const char *name, const void *file, size_t size,
-                         ProgramEndedEvent *ended_event, void *arg,
-                         int *number);
+CodeStatus process_start_file(const char *name, const void *file, size_t size,
+                              ProcessEndedEvent *ended_event,
+                              void *arg, int *number);
 ```
 
 ### Description
@@ -76,15 +76,15 @@ Loads a program and starts it in a new thread.
 
 ### Notes
 
-The event may come before `program_start` returns. It must not call `programs_stop`, which
+The event may come before `process_start_file` returns. It must not call `processes_end`, which
 waits for it. `end` is valid only during the event.
 
-## program_stop
+## process_end
 
 ### Synopsis
 
 ```c fragment
-bool program_stop(int number);
+bool process_end(int number);
 ```
 
 ### Description
@@ -104,19 +104,19 @@ False if no program with this number is running.
 
 A program that finishes or crashes by itself at the same moment may still be told as such.
 
-## programs_pause
+## processes_pause
 
 ### Synopsis
 
 ```c fragment
-void programs_pause(void);
-void programs_resume(void);
+void processes_pause(void);
+void processes_resume(void);
 ```
 
 ### Description
 
-`programs_pause` stops all programs where they are, until `programs_resume`. One that is inside
-a call to the kernel finishes the call first, without delaying `programs_pause`. A program
+`processes_pause` stops all programs where they are, until `processes_resume`. One that is inside
+a call to the kernel finishes the call first, without delaying `processes_pause`. A program
 started meanwhile waits before its first instruction.
 
 The kernel and the drivers go on, and so does the time: a program that sleeps for 1 second and
@@ -124,12 +124,12 @@ is paused for 5 continues as soon as it may.
 
 ### Notes
 
-Pausing twice is the same as once. Only after `programs_init`, and never in a program's thread.
+Pausing twice is the same as once. Only after `processes_init`, and never in a program's thread.
 
 A paused program can be stopped. One that had already crashed, or called exit, still ends
 during the pause, and its event comes.
 
-## programs_list
+## processes_list
 
 ### Synopsis
 
@@ -139,16 +139,16 @@ typedef struct {
     char name[32];
     const Thread *thread;
     bool ending;
-} ProgramInfo;
+} ProcessInfo;
 
-size_t programs_list(ProgramInfo *list, size_t size);
+size_t processes_list(ProcessInfo *list, size_t size);
 ```
 
 ### Description
 
 Describes the programs that haven't ended, the newest first:
 
-- `number`, `name`: as in [`program_start`](#program_start).
+- `number`, `name`: as in [`process_start_file`](#process_start_file).
 - `thread`: only to find it in [`threads_list`](platform.md#threads_list), which has its
   processor time and its stack.
 - `ending`: it was stopped, or ended itself, and its last call or its event isn't over yet.
@@ -166,20 +166,20 @@ How many programs there are, even if they don't all fit. It stops counting at 1,
 After [`parts_crashed`](parts.md#parts_crashed) it takes no lock. If the list is damaged, it
 ends there: the programs after the damage are missing.
 
-Before `programs_init` there are none.
+Before `processes_init` there are none.
 
-## programs_stop
+## processes_end
 
 ### Synopsis
 
 ```c fragment
-void programs_stop(void);
+void processes_end(void);
 ```
 
 ### Description
 
 Stops all programs and waits until they have ended and their events have returned. From then
-on, `program_start` answers `CODE_REFUSED`. `kernel_stop` and `kernel_restart` call it before
+on, `process_start_file` answers `CODE_REFUSED`. `kernel_stop` and `kernel_restart` call it before
 stopping the drivers.
 
 If it takes over 10 seconds, an error in the log says which program doesn't end, and it goes
@@ -188,4 +188,4 @@ on waiting.
 ### Notes
 
 It sleeps, so only in a thread that `thread_create` made, and never in a program's.
-Without `programs_init` it only refuses new programs.
+Without `processes_init` it only refuses new programs.

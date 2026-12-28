@@ -65,8 +65,8 @@ returns doesn't matter, because the program doesn't run again.
 ## Adding a call
 
 1. Its number in `kernel/calls.h`: the next one.
-2. A function in `kernel/calls.c`, and its line in the table there. It checks addresses with
-   `program_memory_ok`, and if it waits, `program->ending` in the loop.
+2. A function in `kernel/process/calls.c`, and its line in the table there. It checks addresses with
+   `process_memory_ok`, and if it waits, `process->ending` in the loop.
 3. Its line in the table of this page, and a section.
 
 `make test` fails if the numbers or names of `calls.h` and of this page aren't the same.
