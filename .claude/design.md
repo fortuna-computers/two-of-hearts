@@ -432,7 +432,7 @@ They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
 | Pair | With an address, and whether the number is required. The driver says which number to type on the new keyboard, then whether it worked. Can be given up |
 | Set the paired peers | With their keys, so that they connect again by themselves. Those no longer in the list are disconnected, which is how one is forgotten |
 
-- Common code remembers known networks and paired devices, in the NVRAM. The keys of a pairing are bytes that only the driver understands, because NimBLE and other Bluetooth software keep them in different formats; name and address are readable.
+- Common code remembers the paired devices, in the NVRAM; the known networks, with their passwords, are settings since 2026-12-28 (DECISIONS "No secret settings"). The keys of a pairing are bytes that only the driver understands, because NimBLE and other Bluetooth software keep them in different formats; name and address are readable.
 - Common code chooses the network at start (the strongest known one) and tries again when the connection drops, soon at first, then less often.
 - The drivers turn what keyboards and mice send (HID) into key numbers and movement. On the Nano, USB and Bluetooth share that source, which can be tested on the PC with recorded data.
 - A paired keyboard that connects is announced as an ordinary keyboard.
@@ -594,7 +594,7 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `resolver` | Where programs reach everything, by a path, as a stream, a block or a database. Gives each module its path, finds what is at a path, follows links, lists `/` and `/dev`, and calls the module that has the thing. Also the common work: databases to and from TOML and JSON, changes not flushed yet, waiting, turns between threads |
 | `process` | `/proc`: starting and ending programs, threads, memory, `signals`, pause, registered names. Also what each program has open: positions, locks, waiting for several at once, closing everything when it ends |
 | `ipc` | The streams, blocks, databases and mutexes that programs create, in `/share` and `/proc` |
-| `settings` | `/settings`: the defaults from `/rom/settings` plus the changes in `/sd/settings`; secrets in the flash ("Settings" below) |
+| `settings` | `/settings`: the defaults from `/rom/settings` plus the changes in `/sd/settings` ("Settings" below) |
 | `copy` | Copies and moves between places of different modules or cards, and the progress of those in the background (`/proc/<number>/jobs`) |
 | `fs` | Files on the card, and mounting |
 | `ramdisk` | Files in `/tmp` |
@@ -692,13 +692,15 @@ The module `settings` (7.10), being designed since 2026-12-28.
 
 - **What there is** (DECISIONS "`/settings/system` is for the kernel, the rest for programs"): `/settings/system` has the settings of all the kernel modules; every other database in `/settings` belongs to a program, such as `/settings/editor`.
 - **Where they are kept** (DECISIONS "Settings are kept in two folders, `/rom/settings` and `/sd/settings`"): the defaults in `/rom/settings`, and in `/sd/settings` only the fields the user changed. Each database in `/settings` is made from the two files with its name.
-- **Secrets** are in the ESP's flash, write-only (DECISIONS "Secret settings are write-only").
+- **No secrets**: the Wi-Fi password is a setting like any other (DECISIONS "No secret settings"). `net` reads it and gives it to the driver when joining; the ESP keeps no copy (`WIFI_STORAGE_RAM`), so `settings` has no special case for it.
+- **Not a setting**: the keys of paired Bluetooth devices, which `bluetooth` keeps in the NVRAM ("Wi-Fi control and Bluetooth control").
 
 Open:
 - Inside `/settings/system`, one part for each module (`[audio]`, key `audio/volume`): Claude's proposal, not agreed yet. The examples of kshell in this file already use it.
 - How the settings in a device's folder (`/dev/audio/settings`) relate to those in `/settings/system`: whether a change there is still there after a restart.
 - Whether removing a key brings back its default.
-- What else is left: a file changed directly on the card, who checks a value and who hears of a change, programs that aren't in the ROM, secrets, the card missing or full, `mounts`, comments.
+- How the known networks in `/settings/system` relate to `/net/wifi/known`, where a program adds and forgets them.
+- What else is left: a file changed directly on the card, who checks a value and who hears of a change, programs that aren't in the ROM, the card missing or full, `mounts`, comments.
 
 ### Devices
 

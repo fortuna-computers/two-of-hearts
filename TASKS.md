@@ -101,7 +101,7 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.9b `system`: `/dev/clock`, `power`, `random` and `null`; files get real dates. Plan: `.claude/plans/system-devices.md`. | | ✅ | ✅ | M | Opus |
 | 7.9c `system`: reading `/dev/log`. Plan: `.claude/plans/log-device.md`. | 7.5b, 7.9a, 7.9b | ✅ | ✅ | S | Opus |
 | 7.9d `system`: a program uses the five devices, the first to try the way from a program to a device; writing to `/dev/log`, with the program's name, replaces the call `log`. Decisions: `modules/kernel/system.md`. | 7.8, 7.9c | ✅ | | | Opus |
-| 7.10 `settings`: `/settings`, its two layers, the secrets, and `/settings/mounts`. Gives the time zone to `kernel/clock.h` (`modules/kernel/system.md`). | 7.5 | | | | Opus |
+| 7.10 `settings`: `/settings`, its two layers, and `/settings/mounts`. Gives the time zone to `kernel/clock.h` (`modules/kernel/system.md`). | 7.5 | | | | Opus |
 | 7.11 `storage`: `/dev/sd`, the raw card and its details. | 7.8 | ✅ | | | Opus |
 | 7.7 `copy`: copies and moves between places, and their jobs. | 7.8 | ✅ | | | Opus |
 | 7.12 `input`: `/dev/keyboard` and `/dev/mouse`, also written by the PC (3.8), with positions for the mouse. | 7.8 | ✅ | | | Opus |
