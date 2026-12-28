@@ -481,9 +481,7 @@ A library outside the kernel (DECISIONS). What it keeps for itself, since the ke
 ### Threads
 
 A program can have several. They communicate through the IPC resources, streams first. Every resource has a mutex, and generic ones can be created (DECISIONS).
-
-Open:
-- What the next holder is told when a lock was released because its holder died: the data it protects may be half changed.
+When a lock was released because its holder died, the next one is told, by `last_holder_died` of `res_lock` (`modules/kernel/resolver.md`): the data may be half changed.
 
 ### Crashes
 
@@ -642,14 +640,15 @@ Task 7.8, being designed since 2026-12-28. Its folders: "Communication between p
 - **Signals are for the whole program**, never for one thread (DECISIONS "Only the whole program gets signals, not one thread").
 - **Who reads `signals`**: the basic C library, which gives the program functions to wait for a child and to choose what "stop" does (DECISIONS "`signals` is one for the program, and the C library reads it").
 - **Ending a program**: "stop" in its `signals` asks, and removing its folder ends it at once. The kernel follows a "stop" with force, after 2 seconds, only for `ends_with_parent` (DECISIONS ""stop" is only a request").
+- **A thread** ends when its function returns or with its program, never by force alone (DECISIONS "One thread can't be ended by force").
 
 Open:
 - Ending: what `ended` says after a stop. Whether `pc-link` uses `ends_with_parent` for what the PC starts (Claude's proposal, not agreed yet).
 - `signals`: the details of the function that interrupts the program, such as what a call that was waiting returns.
 - Turning into another program (`exec`): decided as a new description written to its own entry, which no longer exists as such. How `vfork` fits: it may need nothing from the kernel, if the library runs the child's few steps inside the parent and `exec` starts the program (to check in the early test).
-- Threads: starting, ending, waiting for one; what the end of the main one means.
+- Threads: starting one, and how it finds what it was handed (the same for a program); waiting for its end; what the end of the main one means.
 - Memory: asking for the next piece, mapped blocks with memory protection, loading code while running.
-- Locks whose holder died; how what `pc-link` and kshell open is counted.
+- How what `pc-link` and kshell open is counted.
 - The keys of `info` and `settings`, and the limits.
 
 ### The resource path resolver
