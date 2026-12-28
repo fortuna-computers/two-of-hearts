@@ -4,7 +4,8 @@ The kernel on the board, a Waveshare ESP32-P4-Nano. It is the same `kernel/` as 
 [emulator](emulator.md), over the Nano's version of the
 [platform interface](platform.md), in `platform/nano/`. That version uses FreeRTOS and the
 rest of ESP-IDF. So far its only drivers are those of the
-[I2C bus](#the-i2c-bus), the [clock](#the-clock), the [NVRAM](#nvram) and the [USB port](#usb).
+[I2C bus](#the-i2c-bus), the [clock](#the-clock), the [NVRAM](#nvram), the [USB port](#usb) and the
+[C6](#the-c6), the chip with the radio.
 
 ## Building and running
 
@@ -18,7 +19,8 @@ make nano-log    # resets the board and shows its log until Ctrl-C
 make nano-kshell # kshell on the board, without a reset
 ```
 
-The first build downloads Espressif's USB host from `components.espressif.com`, in the exact versions of
+The first build downloads Espressif's USB host and their library for the C6 from
+`components.espressif.com`, in the exact versions of
 `platform/nano/main/idf_component.yml`; IDF keeps a copy for the next ones.
 
 `PORT` is the serial port, `/dev/ttyACM0` if not given: `make nano-log PORT=/dev/ttyACM1`.
@@ -310,6 +312,54 @@ with Nano.start() as board:
     board.run("pc-link", "test", "usb", "20", seconds=150)
 ```
 
+## The C6
+
+The ESP32-C6 is a second chip on the board, with the radio: Wi-Fi and Bluetooth LE. The driver `c6`
+(`platform/nano/c6.c`) has the link to it, over SDIO, with Espressif's library `esp_hosted`. Nothing uses
+it yet.
+
+- **Firmware.** The C6 must run `esp_hosted` 3.1.0, the same version as the library here. With another
+  one there is no radio: the driver works, but its `link` is `wrong firmware`, and the log says to run
+  `bringup/c6-update`. The OS never updates it.
+- **Start.** It doesn't hold up the computer: a thread, `c6`, resets the C6 and connects, which takes
+  1.9 s. A driver above asks [`c6_ready`](../../platform/nano/c6.h).
+- **Memory.** The link takes 87 KB of internal memory. After a stop 5 KB of them stay in use, once.
+
+```
+0.020 drivers: c6: started (0 ms)
+1.877 c6: ready, firmware 3.1.0 (1856 ms)
+```
+
+`show c6` has:
+
+| Value | |
+|---|---|
+| `link` | `stopped`, `connecting`, `ready`, `wrong firmware` or `stuck` |
+| `firmware` | the C6's, or `older than 1.0.0`, which can't tell more |
+| `connect_ms` | how long the last connection took |
+
+### When it fails
+
+- **A stop** of a link that works takes 11 ms. While it is connecting, the stop first waits for the
+  library, which can't be interrupted: normally up to 1.9 s, and about 20 s at the very most, if the C6
+  falls silent in the middle.
+- **A link that breaks** is restarted, when the library notices. It may not while nothing is sent.
+- **A C6 that doesn't answer at the start** is given up after 3.4 s. The library can't be stopped then: its
+  thread `sdio_write` waits for the C6's first message and never looks whether it should end. The driver
+  waits 5 s for it, sets `link` to `stuck` and stays failed until the computer restarts. The rest goes on.
+
+```
+3.434 c6: ERROR: no connection after 3425 ms: I/O error
+8.439 c6: ERROR: stopping didn't end; only a restart of the computer helps
+```
+
+IDF's own lines `Reset co-processor using GPIO[54]` and `conflict found for GPIO[54]`, at each start, are
+normal.
+
+The test `c6` restarts it 3 times, and once while it connects. With other arguments, from a script as in
+[USB](#stopping): `20` for that many times, `fault` for a C6 that never answers, and `dead` for one that
+falls silent once it is ready.
+
 ## Differences from the PC
 
 - **Threads.** All of the kernel's run on core 0; core 1 is for the video. A thread of
@@ -423,6 +473,9 @@ in the list. `test/nano/` is for what only the board has. A new test is a file w
 
 `python3 test/pc/pc-link.py --nano [PORT]` tests the PC link on the board. It isn't in the list,
 since it needs the OS there, and not the tests: run `make nano-flash` first.
+
+The global variables of all the tests together share the internal memory with the drivers, so a large
+buffer comes from `mem_alloc`.
 
 A test leaves its thread and its global variables behind, so it can't count on starting from
 zero, unless it is `fresh`.

@@ -2,7 +2,7 @@
 get_filename_component(NANO_ROOT ${CMAKE_CURRENT_LIST_DIR}/../.. ABSOLUTE)
 
 # The IDF components that platform/nano uses.
-set(NANO_REQUIRES bootloader_support esp_app_format esp_driver_gpio esp_driver_i2c esp_hal_systimer esp_hal_uart esp_hal_usb esp_hal_wdt esp_hw_support esp_mm esp_partition esp_psram
+set(NANO_REQUIRES bootloader_support esp_app_format esp_driver_gpio esp_driver_i2c esp_event esp_hal_systimer esp_hal_uart esp_hal_usb esp_hal_wdt esp_hosted esp_hw_support esp_mm esp_partition esp_psram
                   esp_system esp_timer heap nvs_flash riscv)
 
 # Adds to the component all but the two main.c. Call it after idf_component_register.
@@ -22,6 +22,10 @@ function(nano_add_kernel)
     # For heap_private.h: whether a crash left the heap locked is in no public header.
     idf_component_get_property(heap heap COMPONENT_DIR)
     target_include_directories(${COMPONENT_LIB} PRIVATE ${heap})
+    # IDF's vfs has functions called console_write and console_read, and lwIP a mem_free. Ours get
+    # another name for the linker only.
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE console_write=kernel_console_write
+        console_read=kernel_console_read mem_free=kernel_mem_free)
     # gnu17, not c17: IDF's headers use "asm".
     target_compile_options(${COMPONENT_LIB} PRIVATE -std=gnu17 -Wall -Wextra -Werror)
     # fault.c has the functions that take their place.

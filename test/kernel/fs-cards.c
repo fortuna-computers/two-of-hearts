@@ -248,7 +248,8 @@ static void read_until_gone(void *arg)
 
 static void test_taken_out(void)
 {
-    static uint8_t data[20000];
+    enum { SIZE = 20000 };
+    uint8_t *data = mem_alloc(SIZE); /* not an array: the board's internal memory is small */
     char name[FILE_NAME_SIZE];
     size_t done;
     FileInfo info;
@@ -256,8 +257,11 @@ static void test_taken_out(void)
     Folder *folder;
     ValueData item[6];
 
+    CHECK(data != NULL);
+    memset(data, 0, SIZE);
     CHECK(volume_open(volumes[1], "read", OPEN_WRITE | OPEN_NEW, &file) == OK);
-    CHECK(file_write(file, 0, data, sizeof data, &done) == OK);
+    CHECK(file_write(file, 0, data, SIZE, &done) == OK);
+    mem_free(data);
     CHECK(file_close(file) == OK);
     CHECK(volume_open(volumes[1], "read", OPEN_READ, &file) == OK);
     CHECK(volume_open(volumes[1], "other", OPEN_WRITE | OPEN_NEW, &other) == OK);

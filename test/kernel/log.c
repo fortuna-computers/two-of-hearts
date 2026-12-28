@@ -9,7 +9,8 @@
 #define THREADS 4
 #define LINES 1000
 
-static char text[64 * 1024 + 1];
+#define TEXT_SIZE (64 * 1024 + 1)
+static char *text; /* not an array: the board's tests share its small internal memory */
 
 /* Leaves the newest line alone in text, without its newline. Returns what follows the time. */
 static const char *last_line(void)
@@ -92,7 +93,7 @@ static void test_ring(void)
     for (int i = 0; i <= newest; i++)
         log_info("test", "numbered %d", i);
 
-    size_t size = log_read(text, sizeof text - 1);
+    size_t size = log_read(text, TEXT_SIZE - 1);
     CHECK(size > 63 * 1024);
     CHECK(check_numbered(size, newest) > 1000);
 
@@ -152,6 +153,8 @@ static void test_console_off(void)
 
 void kernel_main(void)
 {
+    text = mem_alloc(TEXT_SIZE);
+    CHECK(text != NULL);
     test_format();
     test_longest_line();
     test_ring();

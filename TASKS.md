@@ -41,9 +41,8 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 | 5.1d1 Memory protection: a trial on the board, which ends with a report to Andre. Plan: `.claude/plans/protection-trial.md`. | 5.1c3 | ✅ | ✅ | M | Opus |
 | 5.1d2 Memory protection for programs on the Nano, if the trial works. Plan: `.claude/plans/protection.md`. | 5.1d1, Andre | ✅ | ✅ | M | Opus |
 | 5.5 Nano: screen driver, with paced copies and its crash call if the board can do it. After 5.7c, also tries a USB mouse being plugged in during the video (OPEN_QUESTIONS). First settle "Video on another board" (`modules/kernel/video.md`, open questions). | 5.4 | ✅ | | | |
-| 5.6 Nano: disk driver for the microSD, with its crash calls if the board can do them. | 2.11 | ✅ | ✅ | | |
+| 5.6 Nano: disk driver for the microSD, with its crash calls if the board can do them. Its test also reads the card while `c6` restarts: both use the same SDMMC controller. | 2.11 | ✅ | ✅ | | |
 | 5.7c Nano: the drivers `usb_keyboard` and `usb_mouse`. Plan: `.claude/plans/usb-input.md`. | 5.7a, 5.7b, Andre | ✅ | ✅ | M | Opus |
-| 5.8b Nano: the driver `c6`, alone, also stopped and started. Ends with a report to Andre. Plan: `.claude/plans/c6.md`. | 3.7a2 | ✅ | ✅ | M | Opus |
 | 5.8c Nano: the driver `bt`: radio on and off, and search. Plan: `.claude/plans/bt-search.md`. | 5.8a, 5.8b | ✅ | ✅ | M | Opus |
 | 5.8d Nano: `bt` pairs, and paired peers come back. Plan: `.claude/plans/bt-pairing.md`. | 5.8c, Andre | ✅ | ✅ | M | Opus |
 | 5.8e Nano: the driver `bt_keyboard`. Plan: `.claude/plans/bt-keyboard.md`. | 5.7a, 5.8d, Andre | ✅ | ✅ | M | Opus |
