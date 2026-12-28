@@ -40,6 +40,7 @@ The choices without a reference are in "The small choices", below.
 
 - **No position**: each read or write says where (Decisions, "Only streams have a position").
 - **Size**: a block in memory can grow or shrink, but not while a program has it mapped.
+- **Mapping**: `block_map` gives a pointer to the contents, valid until the block is closed; there is no `block_unmap`. Programs that map the same block see the same memory, freed when the last of them closes it (Decisions, "A mapping lasts until the block is closed").
 - **A mapped file**: programs that read or write it with calls see the same data as those that mapped it.
 
 ## What modules give
@@ -78,6 +79,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
 - **2026-12-27, The end of a stream is a result of its own (7.5b).** (Andre.) `stream_read` returns `ERROR_STREAM_END` at the end of a file, or of a pipe whose last writer closed it. Why: it can't be mistaken for an empty message, which UDP allows, and a loop has one condition. The cost: something normal comes as an `Error`, and the POSIX library turns it into 0. Rejected: `OK` with 0 bytes, as in POSIX.
 - **2026-12-27, A write to a stream is one piece (7.5b).** (Andre.) Of any size, also bigger than the queue. Why: the program needs no loop to send the rest, and what two threads write never mixes. The cost: a short write can wait long behind a big one with a slow reader. Rejected: as in POSIX, only short writes kept whole, and a long one that takes a part and returns `OK`.
 - **2026-12-27, Opening can create a file (7.5b).** (Andre.) `stream_open` and `block_open`, with `OPEN_CREATE` or `OPEN_NEW`. Why: saving a file is one line instead of four, and nobody can remove it between the two steps; a file needs nothing but its name, while a stream or a link needs more. The cost: two ways to create a file, since adding it to the folder still works. Changes "A resource is created in its parent, then opened" for files only. Rejected: a helper in the C library that does both steps (the gap stays).
+- **2026-12-27, A mapping lasts until the block is closed (7.5b).** (Andre.) Why: one thing to remember, and one part of a program can't take the memory from another without closing the block itself. The kernel doesn't see the uses of the pointer, so a program must be done with it in all its threads before closing. In the POSIX library `mmap` opens a block of its own and `munmap` closes it. The cost: to free the memory of a mapped file, a program closes it and opens it again. Rejected: `block_unmap`, with the maps counted.
 
 ## Open design questions
 
