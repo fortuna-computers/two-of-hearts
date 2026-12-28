@@ -57,6 +57,8 @@ fs-added            test/kernel/fs-added.c              skip
 ramdisk             test/kernel/ramdisk.c               fresh
 ramdisk-shared      test/kernel/ramdisk-shared.c        fresh
 rom                 test/kernel/rom.c                   fresh
+resolver            test/kernel/resolver.c              fresh
+view                test/kernel/view.c                  fresh
 i2c                 test/nano/i2c.c                     fresh
 sound               test/nano/sound.c                   fresh
 rtc                 test/nano/rtc.c                     fresh

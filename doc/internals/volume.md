@@ -43,7 +43,8 @@ The rest depends on the volume:
 
 ## Links
 
-A link is a small file with the path of something else. A volume never follows one:
+A link is a small file with the path of something else. A volume never follows one: the
+[resolver](resolver.md#links) does, before the volume is used. In a volume:
 
 - As the last name, `volume_file_info`, `volume_read_link`, `volume_change`,
   `volume_remove` and `volume_rename` act on the link itself.

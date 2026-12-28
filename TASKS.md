@@ -62,7 +62,6 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 7.4 `resolver`: finds which module owns a path. Everything that opens by path needs it. Includes the first part of `view`: the rows of the modules' tables, and registering the cards, `/tmp` and `/rom`. Plan: `.claude/plans/resolver.md`. | | ✅ | ✅ | M | Opus |
 | 7.5a `view`, databases: the calls of programs and the modules' callbacks for changes, in files or in memory; TOML and JSON. Designed, with the calls: `modules/kernel/view.md`, except its "Open design questions", which need a `/design` session. | 7.4 | | | | Opus |
 | 7.5b `view`, streams and blocks, in files or in memory. Designed, with the calls: `modules/kernel/view.md`. | 7.4 | ✅ | | | Opus |
 | 7.8 `process`: `/proc`, programs, threads, memory, `signals`; what each program has open, locks and waiting. Its folders and entries are databases of `view` (7.5). Large: may be designed in parts. The number that a folder gets in `find` must say both program and thread (`modules/kernel/resolver.md`). | 7.4, 7.5 | | | | Opus |

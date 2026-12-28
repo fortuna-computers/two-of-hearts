@@ -60,7 +60,7 @@ start one
 one=(--dir "$tmp/one")
 
 try 0 'sound  *working  *0 errors  *0 restarts' "${one[@]}" show
-for part in sound network fs pc-link ramdisk; do
+for part in sound network fs pc-link ramdisk resolver; do
     [ "$(grep -c "^$part  " <<<"$output")" -eq 1 ] || fail "not one line for $part: $output"
 done
 [ "$(grep -n '^sound ' <<<"$output" | cut -d: -f1)" -lt "$(grep -n '^fs ' <<<"$output" | cut -d: -f1)" ] ||
@@ -84,6 +84,9 @@ try 1 '^nobody: no such driver or module; show lists them$' "${one[@]}" show nob
 try 1 '^nobody: no such driver or module; show lists them$' "${one[@]}" set nobody.x 1
 try 1 '^sound has no value "x"; show sound lists them$' "${one[@]}" show sound.x
 try 1 '^sound has no value ""; show sound lists them$' "${one[@]}" show sound.
+
+try 0 '/tmp: files of /tmp' "${one[@]}" do resolver find /tmp
+try 1 'no such file or folder' "${one[@]}" do resolver find /nothing
 
 try 0 '  do sound restart  .*' "${one[@]}" do sound
 try 0 'ok' "${one[@]}" do sound restart

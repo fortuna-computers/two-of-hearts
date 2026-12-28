@@ -96,7 +96,7 @@ void kernel_main(void)
     char text[100];
 
     part_register(&part);
-    view_init();
+    view_prepare();
     size_t nothing = measure(do_nothing);
     size_t commands = measure(run_commands), screen = measure(use_screen);
 

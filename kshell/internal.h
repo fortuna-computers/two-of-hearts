@@ -142,7 +142,7 @@ bool keyboard_read_key(KshellKey *key); /* never waits */
 
 /* ---- Where kshell shows (view.c) ---- */
 
-void view_init(void);
+void view_prepare(void);
 void view_open(void); /* all but the cable, which has its own cable_open */
 void view_close(void);
 

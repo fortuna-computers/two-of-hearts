@@ -32,6 +32,9 @@ void fs_register(MountEvents *events);
  * freed: without its card, its calls give ERROR_GONE. */
 Volume *fs_next(Volume *previous);
 
+/* "sd", "sd2", "sd3" or "sd4", also without its card. After fs_init. */
+const char *fs_name(const Volume *volume);
+
 /* Until fs_mount, or until another card is put in or this one again. ERROR_FILE_OPEN if a file or
  * folder is open. ERROR_GONE if it isn't mounted. */
 Error fs_unmount(Volume *volume);

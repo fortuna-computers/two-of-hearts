@@ -146,7 +146,7 @@ static void prepare_screen(void)
 
 /* ---- Opening and closing ---- */
 
-void view_init(void)
+void view_prepare(void)
 {
     lock_init(&screen_lock);
     keyboard_init();

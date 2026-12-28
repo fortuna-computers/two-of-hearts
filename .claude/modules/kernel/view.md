@@ -1,8 +1,18 @@
 # view
 
-Streams, blocks and databases: the three ways to read and change what is there, in a file or in memory, and the TOML and JSON text of databases. Between `resolver` and the other modules (DECISIONS "One module for streams, blocks and databases"). Tasks 7.5a (databases) and 7.5b (streams and blocks). Not built. The calls were designed again on 2026-12-27.
+Streams, blocks and databases: the three ways to read and change what is there, in a file or in memory, and the TOML and JSON text of databases. Between `resolver` and the other modules (DECISIONS "One module for streams, blocks and databases"). Tasks 7.5a (databases) and 7.5b (streams and blocks). Built: only the rows and what registers the volumes (7.4). The calls were designed again on 2026-12-27.
 
 The choices without a reference are in "The small choices", below.
+
+## Code map
+
+| File | What it has |
+|---|---|
+| `kernel/view.h` | `Row`, how a module describes what it has, and `Found` |
+| `kernel/view.c` | Registers `/tmp`, `/rom`, and the cards as fs mounts them |
+| `test/kernel/view.c` | Those paths, with cards in memory that come and go |
+
+What is built: `doc/internals/view.md`.
 
 ## Databases
 

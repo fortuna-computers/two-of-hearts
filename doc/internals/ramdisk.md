@@ -4,7 +4,7 @@ The files of `/tmp`, in memory (`kernel/ramdisk.h`). They last until somebody re
 the computer restarts. What can be done with them is in [Volumes](volume.md): ramdisk gives
 one `Volume`, called `tmp`, which is always there.
 
-Nobody uses it yet: programs reach it when the kernel can find what a path leads to.
+The [resolver](resolver.md) finds its files at `/tmp`. Programs can't open anything by path yet.
 
 - [Memory](#memory)
 - [The limit](#the-limit)

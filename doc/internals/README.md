@@ -2,12 +2,12 @@
 
 How Two of Hearts works inside, for whoever changes it.
 
-![Diagram: programs call the resolver, which passes each call to the view, and that to one
+![Diagram: programs find what is at a path with the resolver, and use it through the view, which calls one
 of the other kernel modules. The module pc-link is beside the resolver and the view, and calls the resolver too; only a PC, from outside, uses it. The ones in the lower row use the drivers, which use the hardware](img/internals.png)
 
-Programs reach everything by a path, and the resolver finds which module answers for it:
-opening `/sd/song.mp3` reaches `fs`, and `/dev/audio` reaches `audio`. Between them is
-`view`: through it a program reads and changes what is there, as a stream, a block or a
+Programs reach everything by a path. The resolver only finds what is there and which module
+answers for it: `/sd/song.mp3` is of `fs`, and `/dev/audio` of `audio`. Then `view` opens
+it: through it a program reads and changes what is there, as a stream, a block or a
 database, whichever it asks for. The modules in the lower row are the ones that use a driver.
 
 An arrow goes from who asks to who answers; events, such as a key press or a card put in, go
@@ -75,6 +75,8 @@ The common code above the drivers.
 - [fs.h](fs.md): the files of the cards, which it mounts by itself
 - [ramdisk.h](ramdisk.md): the files of `/tmp`
 - [rom.h](rom.md): the files of `/rom`, and their image
+- [resolver.h](resolver.md): finds what a path leads to
+- [view.h](view.md): how a module describes what it has, so that it is found by path
 - [introspection.h](introspection.md): only for debugging: the state, values and actions of the drivers and modules, for programs
 - [pc-link.h](pc-link.md#pc-linkh): the board's side of the PC link
 

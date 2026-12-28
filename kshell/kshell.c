@@ -375,7 +375,7 @@ static void run_kshell(void *arg)
 
 void kshell_init(void)
 {
-    view_init();
+    view_prepare();
     work_thread = thread_create("kshell-work", run_work, NULL, STACK, PRIORITY_HIGH);
     if (!work_thread || !thread_create("kshell", run_kshell, NULL, STACK, PRIORITY_HIGH))
         kernel_crash("cannot create kshell's threads");

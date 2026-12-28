@@ -35,9 +35,9 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <polyline points="1308,184 1308,264" class="arrow"/>
 <polyline points="1228,79 1262,79" class="arrow"/>
 <text x="288.0" y="232" class="label" text-anchor="start">kernel calls</text>
-<rect x="100" y="266" width="1250" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="725" y="303" class="name" fill="#1f2937">resolver</text>
-<text x="725" y="325" class="sub" fill="#5b6472">finds the module that answers for each path</text>
+<rect x="100" y="266" width="1250" height="80" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
+<text x="725" y="303" class="name" fill="#fff">resolver</text>
+<text x="725" y="325" class="sub" fill="#fff">finds the module that answers for each path</text>
 <polyline points="725,346 725,368" class="arrow"/>
 <rect x="100" y="370" width="1250" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
 <text x="725" y="407" class="name" fill="#1f2937">view</text>

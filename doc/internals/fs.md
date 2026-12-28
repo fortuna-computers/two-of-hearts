@@ -222,6 +222,7 @@ thread is already telling some, it goes on with the new ones, and the other does
 - [`fs_stop`](#fs_stop): for its end
 - [`MountEvents`, `fs_register`](#mountevents): hearing about cards
 - [`fs_next`](#fs_next): what is mounted
+- [`fs_name`](#fs_name): its name
 - [`fs_unmount`](#fs_unmount), [`fs_mount`](#fs_mount): by hand
 
 ### fs_init and fs_start
@@ -298,6 +299,15 @@ be unmounted meanwhile.
 for (Volume *v = fs_next(NULL); v; v = fs_next(v))
     show(v);
 ```
+
+### fs_name
+
+```c fragment
+const char *fs_name(const Volume *volume);
+```
+
+`sd`, `sd2`, `sd3` or `sd4`, also without its card. It never waits, while `volume_info`, which gives
+the name too, may first have to count the free space. Only for volumes of fs, after `fs_init`.
 
 ### fs_unmount
 

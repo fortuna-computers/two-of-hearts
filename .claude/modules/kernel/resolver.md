@@ -2,6 +2,17 @@
 
 Finds what a path points to: the first step of everything that is opened by path. Task 7.4. Its design: `design.md` "The resource path resolver", with the general decisions named there.
 
+## Code map
+
+| File | What it has |
+|---|---|
+| `kernel/resolver.h`, `kernel/resolver.c` | All of the module: the registered paths and its own folders, cleaning a path, the walk, links, the part with its list and action |
+| `kernel/view.h` | `Row` and `Found`, which it uses (`view.md`) |
+| `test/kernel/resolver.c` | Tables of the test's own and links in `ramdisk`; several threads |
+| `test/pc/misuse.c`, `crashes.sh` | Each mistake that is a kernel crash |
+
+What it does: `doc/internals/resolver.md`.
+
 ## Decisions
 
 - **2026-12-27, The interface of `resolver`, and what it needs of `view` (7.4).** (Andre approved each call.)

@@ -41,6 +41,7 @@ typedef enum {
     ERROR_OTHER_VERSION, /* the caller was compiled for another version of the kernel's structs */
     ERROR_TEST_FAILED,   /* only in the test build: one of the kernel's own tests */
     ERROR_BLUETOOTH_NO_NUMBER, /* the number was required, and the peer can't type it */
+    ERROR_FILE_TOO_MANY_LINKS, /* the path goes through more than 8, maybe in a circle */
 } Error;
 
 /* Such as "not answering". */

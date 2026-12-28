@@ -1158,6 +1158,12 @@ Volume *fs_next(Volume *previous)
     return s < slots + SLOTS ? &s->volume : NULL;
 }
 
+/* No lock: a name never changes after fs_init. */
+const char *fs_name(const Volume *volume)
+{
+    return ((const Slot *)volume)->name;
+}
+
 Error fs_unmount(Volume *volume)
 {
     Slot *s = (Slot *)volume;

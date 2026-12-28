@@ -5,6 +5,7 @@
 #include "driver.h"
 #include "fs.h"
 #include "kernel.h"
+#include "resolver.h"
 #include "test.h"
 
 static Lock plain;
@@ -484,6 +485,93 @@ static void add_volume_late(void)
     fs_add_volume(&volume);
 }
 
+/* ---- The resolver ---- */
+
+static const Row database = { .type = ROW_DATABASE };
+
+static void add_and_add(const char *first, const char *second)
+{
+    resolver_init();
+    resolver_add(first, &database);
+    resolver_add(second, &database);
+}
+
+static void path_twice(void) { add_and_add("/dev/one", "/dev/one"); }
+static void path_inside(void) { add_and_add("/dev/one", "/dev/one/two"); }
+static void path_above(void) { add_and_add("/dev/one", "/dev"); }
+static void path_not_full(void) { add_and_add("/dev/one", "dev/two"); }
+static void path_empty(void) { add_and_add("/dev/one", ""); }
+static void path_root(void) { add_and_add("/dev/one", "/"); }
+static void path_empty_name(void) { add_and_add("/dev/one", "/dev//two"); }
+static void path_dot(void) { add_and_add("/dev/one", "/./two"); }
+static void path_dots(void) { add_and_add("/dev/one", "/dev/.."); }
+static void path_final_slash(void) { add_and_add("/dev/one", "/two/"); }
+
+static void path_of_link(void)
+{
+    static const Row link = { .type = ROW_LINK };
+
+    resolver_init();
+    resolver_add("/bin", &link);
+}
+
+static void many_paths(void)
+{
+    static char paths[65][8];
+
+    resolver_init();
+    for (int i = 0; i < 65; i++) {
+        snprintf(paths[i], sizeof paths[i], "/%d", i);
+        resolver_add(paths[i], &database);
+    }
+}
+
+static void many_folders(void)
+{
+    static char path[2 * 65 + 1];
+
+    for (int i = 0; i < 65; i++)
+        memcpy(path + 2 * i, "/a", 2);
+    resolver_init();
+    resolver_add(path, &database);
+}
+
+static void remove_nothing(void)
+{
+    resolver_init();
+    resolver_add("/dev/one", &database);
+    resolver_remove("/dev");
+}
+
+static void link_in_table(void)
+{
+    static const Row keys[] = { { "link", .type = ROW_LINK }, { 0 } };
+    static const Row table = { .type = ROW_DATABASE, .keys = keys };
+    Found found;
+
+    resolver_init();
+    resolver_add("/table", &table);
+    resolver_find("/table/link", &found);
+}
+
+static Error give_nothing(int item, const char *name, Found *found)
+{
+    (void)item;
+    (void)name;
+    (void)found;
+    return OK;
+}
+
+static void find_nothing(void)
+{
+    static const Row folder = { .type = ROW_DATABASE, .find = give_nothing };
+    Found found;
+
+    resolver_init();
+    resolver_add("/folder", &folder);
+    resolver_find("/folder/name/more", &found);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -536,6 +624,22 @@ static const struct {
     { "many-arguments", many_arguments },
     { "add-volume-twice", add_volume_twice },
     { "add-volume-late", add_volume_late },
+    { "path-twice", path_twice },
+    { "path-inside", path_inside },
+    { "path-above", path_above },
+    { "path-not-full", path_not_full },
+    { "path-empty", path_empty },
+    { "path-root", path_root },
+    { "path-empty-name", path_empty_name },
+    { "path-dot", path_dot },
+    { "path-dots", path_dots },
+    { "path-final-slash", path_final_slash },
+    { "path-of-link", path_of_link },
+    { "many-paths", many_paths },
+    { "many-folders", many_folders },
+    { "remove-nothing", remove_nothing },
+    { "link-in-table", link_in_table },
+    { "find-nothing", find_nothing },
 };
 
 void kernel_main(void)

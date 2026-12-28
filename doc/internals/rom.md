@@ -4,7 +4,7 @@ The files of `/rom`, which come with the system and can only be read (`kernel/ro
 are packed into one file, the image. What can be done with them is in [Volumes](volume.md):
 rom gives one `Volume`, called `rom`, which is always there.
 
-Nobody uses it yet: programs reach it when the kernel can find what a path leads to.
+The [resolver](resolver.md) finds its files at `/rom`. Programs can't open anything by path yet.
 
 - [Adding a file](#adding-a-file)
 - [The script](#the-script)

@@ -39,6 +39,7 @@ const char *error_text(Error e)
     case ERROR_OTHER_VERSION: return "made for another version";
     case ERROR_TEST_FAILED: return "the test failed";
     case ERROR_BLUETOOTH_NO_NUMBER: return "paired only without a number";
+    case ERROR_FILE_TOO_MANY_LINKS: return "too many links";
     }
     return "unknown error";
 }
