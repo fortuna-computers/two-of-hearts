@@ -33,7 +33,7 @@ Files on the card, and mounting. What it must do and its general decisions: `des
 
 ## Decisions
 
-- **2026-12-26, The interface of all file systems is `Volume` (7.1).** (Andre.) A `Volume` is one mounted set of files, such as `/sd` or `/tmp`: a struct of functions, called with a path inside it. fs, `ramdisk`, the FAT code and the emulator's PC folder each fill one in. Why: callers don't know which they use, the same tests run on all, and the resolver needs no list of modules. Rejected: functions of each module with the whole path; the name `FS`, tried and dropped, since `fs` is already the module. Programs never see it: they only have resources.
+- **2026-12-26, The interface of all file systems is `Volume` (7.1).** (Andre.) A `Volume` is one mounted set of files, such as `/sd` or `/tmp`: a struct of functions, called with a path inside it. fs, `ramdisk`, the FAT code and the emulator's PC folder each fill one in. Why: callers don't know which they use, the same tests run on all, and the resolver needs no list of modules. Rejected: functions of each module with the whole path; the name `FS`, tried and dropped, since `fs` is already the module. Programs never see it: they only have resources. (Since 2026-12-28 there are no volumes: `modules/kernel/resolver.md` "No volumes: each card is an instance of fs".)
 - **2026-12-26, The calls of `volume.h` (7.1).** (Andre approved the signatures.)
   - Each read and write says its position. Why: `process` keeps the positions.
   - Creating a file is part of opening it. Why: two programs can't both believe they created it.
