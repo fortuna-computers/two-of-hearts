@@ -479,6 +479,16 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - An item added with `-` isn't replaced by setting its position; if the module refuses it, only `db_undo` takes it back. Why: another flush may have moved the positions.
   - After the device went away, `db_flush` is `ERROR_GONE` also without changes.
 
+- **2026-12-28, Small choices while building the streams (7.5b1).** (Claude's.)
+  - Turns are given in order of arrival. Why: a thread that writes all the time would take the turn again before the others wake.
+  - The end of a turn wakes only those that were refused it. Why: if it woke all that wait for the resource, two readers with nothing to read would wake each other for ever.
+  - Waiters are marked as woken, under one lock with the turns, instead of counting the calls to `resolver_ready`.
+  - With limit 0 the error is `ERROR_TIME_LIMIT`; `ERROR_NOTHING_NOW` comes only from modules. Another thread that is looking at that moment counts as nothing there.
+  - A wake after the limit gives one last try. Why: wakes that bring nothing would otherwise go beyond the limit.
+  - `stream_wait`: a device that went away makes its stream ready, and the read says why; a stream closed meanwhile ends the whole call with `ERROR_GONE`. Why: nobody may use a closed stream to learn it.
+  - `stream_wait` with count 0 ends with `ERROR_TIME_LIMIT`.
+  - `do resolver read` with nothing there answers "nothing now", without an error.
+
 ## Open design questions
 
 - Links that the kernel registers, such as `/bin`: a known path that isn't a module's. For the POSIX layer.
