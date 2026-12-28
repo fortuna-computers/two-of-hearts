@@ -122,7 +122,7 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 9.1 Our own C library, for the programs written for this system: what `unistd.h` and its companions do in POSIX, but simpler. Large. Notes: `design.md` "Our C library". | 7.8 | | | | Opus |
+| 9.1 Our own C library, for the programs written for this system: what `unistd.h` and its companions do in POSIX, but simpler. Large. Notes: `design.md` "Our C library". Includes reading a setting with a default (DECISIONS "A program gives its defaults in its code"). | 7.8 | | | | Opus |
 
 ### 10. Program libraries
 

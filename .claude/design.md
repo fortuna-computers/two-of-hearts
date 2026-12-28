@@ -693,6 +693,7 @@ The module `settings` (7.10), being designed since 2026-12-28.
 - **Changing**: `set` writes the user's value, `unset` removes it, and the default comes back if there is one (DECISIONS "`unset` brings back the default").
 - **Kernel modules** (DECISIONS "A module reads and saves its own settings"): each reads its part of `/settings/system` at startup and brings a value out of range back into it. A change in `/dev/audio/settings` goes to `audio`, which limits it, applies it and saves it. Each module decides which of its settings are saved: the volume is, a video mode that a game switched to is not. `settings` checks nothing.
 - **A change made directly in `/settings/system`** counts at the next start (DECISIONS "A direct change in `/settings/system` counts at the next start"). A module that needs one at once waits for changes of that key: `system` does, for the time zone.
+- **Defaults of programs** (DECISIONS "A program gives its defaults in its code"): our C library has functions that read a setting and take a default, used when neither the card nor `/rom/settings` has the key. So a program copied to the card needs no file of defaults, and `/settings/<program>` shows only what was saved or is in the ROM.
 - **Secrets** (DECISIONS "`/settings/secrets` is encrypted on the card"): `/settings/secrets` is a database like the others for programs, which see the real values; only its file in `/sd/settings` is encrypted. The kernel makes a random key on first use and keeps it in the NVRAM. It protects a card that is lost, copied or read on a PC; not against someone who has the whole computer, nor against a program running on it.
 - **The Wi-Fi password** is in `/settings/secrets`. `net` reads it and gives it to the driver when joining; the ESP keeps no copy (`WIFI_STORAGE_RAM`), so `settings` has no special case for it.
 - **Not a setting**: the keys of paired Bluetooth devices, which `bluetooth` keeps in the NVRAM ("Wi-Fi control and Bluetooth control").
@@ -701,7 +702,7 @@ Open:
 - Inside `/settings/system`, one part for each module (`[audio]`, key `audio/volume`): Claude's proposal, not agreed yet. The examples of kshell in this file already use it.
 - What happens to a secrets file that can't be decrypted: the card came from another computer, or the NVRAM was erased.
 - How the known networks, with their passwords in `/settings/secrets`, relate to `/net/wifi/known`, where a program adds and forgets them.
-- What else is left: a file changed directly on the card, programs that aren't in the ROM, the card missing or full, comments.
+- What else is left: a file changed directly on the card, the card missing or full, comments.
 
 ### Devices
 
