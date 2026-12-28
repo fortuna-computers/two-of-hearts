@@ -67,20 +67,24 @@ void resolver_changed(Resource *resource, const char *key);
 - **The type is a text** (DECISIONS "A new device needs no change in the resolver"). A few known types have a place of their own, such as `process` in `/proc`; any other goes under `/dev` with its own name, so `audio` is `/dev/audio`. Everything registers this way, also what isn't a device:
 
 ```c
-void resolver_add(const char *type, const ResourceCalls *calls, void *instance);   /* the exact form isn't settled */
+void resolver_add(const char *type, const ResourceCalls *calls, void *instance);   /* what it returns isn't settled */
 ```
+
+- **A second device of a type gets the next number**: `/dev/thermometer`, then `/dev/thermometer2`. The resolver chooses it, and the module doesn't know its own path (Andre).
+- **Modules start by themselves**, with `MODULE(thermometer_init)` in their own file (DECISIONS "A module announces itself with `MODULE`"). An `init` only registers.
 
 To settle, in this order:
 
 1. (Settled, above.) Left: the name of that struct. `Resource` is already, in `res_wait` and `res_lock` (`view.md`), what a program has open.
 2. The callbacks, with their signatures: what `read` answers when there is nothing now, whether `write` gets the position too, where a new reader starts and how it hears that it lost something, mapping a block, writing at the end of a file in one step (`OPEN_END`), links. (Databases, and who waits in a stream: settled, above.)
 3. Files: the code that fs, `ramdisk` and `rom` would otherwise write three times, such as reading the changes of `update`; what fs uses inside, between its common code and the FAT code or the emulator's PC folder; the clock and time zone, now in `volume.h`. (What a file gives: settled, above.)
-4. The numbers of a second device: who gets which, that `/sd2` holds the files of `/dev/sd2`, and whether they stay the same after a restart. The list of known types.
+4. How the files of `/dev/sd2` get to `/sd2`, without fs knowing the number; which number is given after one is removed. The list of known types.
 5. (Settled, above: what isn't a device registers in the same way.)
 6. A device that goes away while it is open, or during a callback.
 7. Threads: what is left. Claude's proposal, not agreed yet: any number of `list` and `get` at the same time; the resolver holds none of its internal locks during a callback; `resolver_ready` only counts and wakes, so a module may call it with its own lock held; if that count changed since before a `read`, the resolver reads again instead of sleeping.
 8. What is kept by `process` and `ipc`, and what by the resolver. With `Queue`, `ipc` could keep the pipes and streams of programs itself.
 9. The borders inside the module: paths, streams, blocks, databases, TOML and JSON.
+10. The drivers, which today start in the order of a list (`platform/*/drivers.c`), against the principle that the order doesn't matter. A driver already says which one it `uses`, so the common part can work out the order; `sd` before `c6`, because of the SDMMC controller, is only in the order of the list.
 
 ## Code map
 
