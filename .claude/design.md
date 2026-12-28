@@ -65,6 +65,7 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
   What the OS's driver must know:
   - **Drive strength:** IDF sets the card's lines to the maximum (3) at each mount, and then writes fail on our board at any clock, even 1 MHz (CRC errors, or the card stays busy). Reads still work. 0, 1 and 2 work at 20 and 40 MHz; we set 1 on GPIO 39-44 after each mount.
   - **Width:** `slot_config.width` must be 4. The default is 8 lines on slot 0, and the other four are GPIO 45-48: the power switch and VGA B1 and B0.
+  - **Each new card needs the slot closed and opened again** (`sdmmc_host_deinit`, `sdmmc_host_init`, `sdmmc_host_init_slot`; 2.11, IDF 6.1.1): a card starts on one line, and `sdmmc_host_set_bus_width` can't go back from 4 to 1. Setting the clock of a new slot before its first command stops at an assert. The change to 4 lines puts D3 at the maximum strength again, so the strength is set after each start.
   - **LDO 4** is held by us at a fixed 3.3 V, with `pwr_ctrl_handle` NULL: IDF's helper wants the channel for itself.
   - **Before switching the card off**, GPIO 39-44 become inputs without pull-ups, or they would feed it through its data lines.
   - **Together with the 960x540 video** (measured 2026-12-23, `bringup/sd-video`, 40 MHz, blocks of 64 KB, 60 s each): reading 16.4 MB/s and writing 11.4 with the buffer in internal RAM, 16.3 and 8.2 in PSRAM, all data right and the video within its time, but only with the code running from PSRAM (DECISIONS "The code is stored in flash and runs from PSRAM"). Switching the card off and on doesn't disturb the video either.
@@ -331,7 +332,18 @@ Sectors only: numbered blocks of 512 bytes, with no idea of files. The FAT code 
 - After a restart made by the kernel, the identity is compared: with the same card, open files go on; with another, they give an error. If the card was really out, its open files are lost even if the same card comes back, since a PC may have changed it.
 - A sector that the card can't read or write gives the program an error, without a restart; the rest of the card goes on working.
 - Standard settings, all read-only: `size`, `name`, `serial_number`, `read_only`.
-- To test (task 2.11): how long the check takes, with a card and with the slot empty, and what it does to the video.
+- **How long the check takes** (measured 2026-12-27, `bringup/card-check`, a 32 GB SDHC card, once alone and once with the 960x540 video, at 1000 ticks/s):
+
+  | Slot | What is asked | Alone | With the video |
+  |---|---|---|---|
+  | Card already started | its status (CMD13) | 0.026 ms | 0.078 ms |
+  | Empty, or a card not started | CMD0 and CMD8 | 1.2 ms | 1.2 ms |
+  | Empty | IDF's whole start (`sdmmc_card_init`) | 27.7 ms | 27.7 ms |
+  | Card | the whole start | 52.7 ms | 52.9 ms |
+
+  - A card that is taken out is noticed by the first status asked after it, in under 0.1 ms. One that was just put in answered CMD0 and CMD8 at the first try, and then started at once, in 73 ms.
+  - None of it disturbs the video, nor does the card going in or out: no late buffer, no lost frame, the slowest buffer at 76% of its time.
+  - CMD0 resets the card, so CMD0 and CMD8 are only for a card that isn't started. Cards from before SD 2.0 (up to 2 GB) don't know CMD8 (OPEN_QUESTIONS).
 
 #### Network
 
