@@ -169,7 +169,7 @@ the card is read-only. With `has_exact_dates` the [dates](#exact-dates) always c
 
 A card has dates in steps of 2 seconds. `kernel/fs/dates.c` remembers the exact ones of the
 last 512 files, folders and links changed, on all cards together, until the card is
-unmounted. Setting a date forgets the exact one.
+unmounted. The number is the platform's [`EXACT_DATES`](platform.md#platform_limitsh). Setting a date forgets the exact one.
 
 The exact date is that of the change. The card gets the one of when the file was saved, which
 may be later.

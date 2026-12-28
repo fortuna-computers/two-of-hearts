@@ -8,9 +8,7 @@
 #include "kernel.h"
 #include "packet.h"
 #include "platform.h"
-
-#define THREADS 4
-#define STACK (16 * 1024) /* an action may start drivers */
+#include "platform_limits.h"
 
 static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "the messages are copied as they are");
 static_assert(sizeof(AnswerStart) % 8 == 0, "the struct after it must be aligned");
@@ -34,7 +32,7 @@ static Lock requests_lock; /* covers the list and each state */
 /* In the order they came. Only the thread of pc-link.c adds and removes, so it may walk the list
  * without the lock. */
 static Request *first;
-static Thread *threads[THREADS]; /* set before the first request */
+static Thread *threads[PC_LINK_WORK_THREADS]; /* set before the first request */
 static void (*tell_finished)(void);
 
 void requests_init(void (*finished)(void))
@@ -113,8 +111,9 @@ static void run_requests(void *arg)
 
 void requests_start(void)
 {
-    for (unsigned i = 0; i < THREADS; i++) {
-        threads[i] = thread_create("pc-link-work", run_requests, NULL, STACK, PRIORITY_NORMAL);
+    for (unsigned i = 0; i < PC_LINK_WORK_THREADS; i++) {
+        threads[i] = thread_create("pc-link-work", run_requests, NULL, PC_LINK_WORK_STACK_SIZE,
+                                   PRIORITY_NORMAL);
         if (!threads[i])
             kernel_crash("cannot create the threads for the PC's requests");
     }
@@ -142,7 +141,7 @@ Error requests_add(uint32_t connection, const void *message, size_t size)
     *end = request;
     unlock(&requests_lock);
 
-    for (unsigned i = 0; i < THREADS; i++) /* one of them will take it */
+    for (unsigned i = 0; i < PC_LINK_WORK_THREADS; i++) /* one of them will take it */
         thread_wake(threads[i]);
     return OK;
 }

@@ -1,0 +1,33 @@
+/* How much memory the kernel and kshell may use on the Nano.
+ * Only plain numbers, and no includes. Full description: doc/internals/platform.md */
+#ifndef PLATFORM_LIMITS_H
+#define PLATFORM_LIMITS_H
+
+/* ---- Buffers ---- */
+
+#define LOG_SIZE (64 * 1024)            /* the newest lines of the log; a power of two */
+#define KSHELL_OUTPUT_SIZE (128 * 1024) /* the output of one command; whole KB */
+#define KSHELL_PROBLEMS_SIZE 2048       /* what "check" tells of one driver or module */
+#define KSHELL_HISTORY_LINES 16         /* the commands that kshell remembers, 256 bytes each */
+#define KSHELL_THREADS 64               /* the most that a command of kshell lists */
+#define KSHELL_PROGRAMS 64              /* the same */
+#define PC_LINK_READ_SIZE 4096          /* what the PC link takes from the cable at once */
+#define EXACT_DATES 512                 /* the changed files of cards whose exact date is kept */
+
+/* ---- Threads ---- */
+
+#define DRIVERS_STACK_SIZE (8 * 1024)
+#define FS_STACK_SIZE (8 * 1024)
+#define KSHELL_STACK_SIZE (16 * 1024)
+#define KSHELL_WORK_STACK_SIZE (16 * 1024) /* the thread that runs the commands */
+#define PC_LINK_STACK_SIZE (16 * 1024)
+#define PC_LINK_WORK_STACK_SIZE (16 * 1024) /* of each thread; an action may start drivers */
+#define PC_LINK_WORK_THREADS 4              /* the requests of the PC carried out at once */
+#define PROGRAM_STACK_SIZE (64 * 1024)      /* a program's main thread */
+
+/* ---- Free memory ---- */
+
+#define MEMORY_KEPT_FREE (2 * 1024 * 1024) /* what the files of /tmp must leave */
+#define MEMORY_WARNING (1024 * 1024)       /* under this, "check" says so */
+
+#endif

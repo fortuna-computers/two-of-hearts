@@ -153,15 +153,15 @@ static void test_history(void)
     history_down(&history, &line);
     CHECK(is("twos", 4));
 
-    for (int i = 0; i < HISTORY_LINES + 3; i++) {
+    for (int i = 0; i < KSHELL_HISTORY_LINES + 3; i++) {
         snprintf(text, sizeof text, "%d", i);
         history_add(&history, text);
     }
-    CHECK(history.count == HISTORY_LINES);
-    for (int i = 0; i < HISTORY_LINES + 3; i++)
+    CHECK(history.count == KSHELL_HISTORY_LINES);
+    for (int i = 0; i < KSHELL_HISTORY_LINES + 3; i++)
         history_up(&history, &line);
     CHECK(is("3", 1));
-    for (int i = 0; i < HISTORY_LINES; i++)
+    for (int i = 0; i < KSHELL_HISTORY_LINES; i++)
         history_down(&history, &line);
     CHECK(is("twos", 4));
 

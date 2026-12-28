@@ -8,8 +8,8 @@
 #include "kernel.h"
 #include "log.h"
 #include "platform.h"
+#include "platform_limits.h"
 
-#define STACK 8192
 #define SLOW_CALL_MS 10000
 /* If a driver asks for a restart again this soon, the last one didn't help: the next step. */
 #define ASKED_AGAIN_US (60 * 1000000ull)
@@ -481,7 +481,8 @@ void drivers_start(Driver *const list[])
         parts_close_locked();
         drivers = ordered;
         atomic_store(&drivers_thread,
-                     thread_create("drivers", run_drivers, NULL, STACK, PRIORITY_NORMAL));
+                     thread_create("drivers", run_drivers, NULL, DRIVERS_STACK_SIZE,
+                                   PRIORITY_NORMAL));
     }
     unlock(&parts_lock);
     if (too_late)

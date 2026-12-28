@@ -8,6 +8,7 @@
 
 #include "internal.h"
 #include "platform.h"
+#include "platform_limits.h"
 #include "process.h"
 
 /* qsort may allocate memory, which can't be done after a crash. */
@@ -28,16 +29,14 @@ static void sort(void *items, size_t count, size_t size, bool (*before)(const vo
 
 /* ---- Threads ---- */
 
-#define MOST_THREADS 64
-
-static ThreadInfo threads[MOST_THREADS];
+static ThreadInfo threads[KSHELL_THREADS];
 
 /* Reads them all, and returns how many are in the array. *more: those that didn't fit. */
 static size_t read_threads(size_t *more)
 {
-    size_t count = threads_list(threads, MOST_THREADS);
+    size_t count = threads_list(threads, KSHELL_THREADS);
 
-    *more = count > MOST_THREADS ? count - MOST_THREADS : 0;
+    *more = count > KSHELL_THREADS ? count - KSHELL_THREADS : 0;
     return count - *more;
 }
 
@@ -103,8 +102,6 @@ static void run_tasks(unsigned count, char **words)
 
 /* ---- Programs ---- */
 
-#define MOST_PROGRAMS 64
-
 /* What threads has of this program, or all unknown. */
 static ThreadInfo thread_of(const ProcessInfo *program, size_t thread_count)
 {
@@ -140,10 +137,10 @@ static bool lower_number(const void *a, const void *b)
 
 static void run_ps(unsigned count, char **words)
 {
-    static ProcessInfo programs[MOST_PROGRAMS];
+    static ProcessInfo programs[KSHELL_PROGRAMS];
     size_t more_threads, thread_count = read_threads(&more_threads);
-    size_t total = processes_list(programs, MOST_PROGRAMS);
-    size_t listed = total < MOST_PROGRAMS ? total : MOST_PROGRAMS;
+    size_t total = processes_list(programs, KSHELL_PROGRAMS);
+    size_t listed = total < KSHELL_PROGRAMS ? total : KSHELL_PROGRAMS;
 
     sort(programs, listed, sizeof programs[0], lower_number);
     if (count == 1) {

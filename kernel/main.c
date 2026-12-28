@@ -1,3 +1,4 @@
+#include "driver.h"
 #include "kernel.h"
 #include "log.h"
 #include "pc-link/pc-link.h"
@@ -7,7 +8,7 @@ void kernel_main(void)
 {
     log_info("kernel", "Two of Hearts %s", VERSION);
     pc_link_init(NULL);
-    kernel_start();
+    kernel_start(platform_drivers);
     pc_link_start();
     log_info("kernel", "started");
 }

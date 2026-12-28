@@ -2,12 +2,14 @@
 #ifndef KERNEL_H
 #define KERNEL_H
 
+#include "driver.h"
+
 /* The platform runs it in the first thread. */
 void kernel_main(void);
 
-/* Starts all the modules and drivers, but not the PC link. Once, after pc_link_init. Needs a stack
- * of 16 KB. */
-void kernel_start(void);
+/* Starts all the modules, and these drivers (a list as in drivers_start), but not the PC link.
+ * Once, after pc_link_init. Needs a stack of 16 KB. */
+void kernel_start(Driver *const *drivers);
 
 /* The platform calls it before a clean end, in a thread of thread_create, since it waits. */
 void kernel_stop(void);

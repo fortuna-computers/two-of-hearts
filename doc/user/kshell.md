@@ -255,6 +255,9 @@ and says so.
 The output of a command has at most 128 KB; what doesn't fit is dropped, and the last line
 says so.
 
+Those 128 KB, the 16 lines that Up and Down remember, and the 1 MB of `check` are of the PC and the
+Nano: each platform has [its own](../internals/platform.md#platform_limitsh).
+
 ## Oddities
 
 - Ctrl-A in a terminal starts a [command from a script](../internals/kernel-kshell.md#commands-from-a-script):

@@ -6,9 +6,9 @@
 #include "log.h"
 #include "module.h"
 #include "part.h"
+#include "platform_limits.h"
 #include "process_internal.h"
 
-#define PROGRAM_STACK (64 * 1024)
 #define SLOW_STOP_US 10000000
 #define MOST_LISTED 1000
 
@@ -161,7 +161,7 @@ static CodeStatus launch(Process *process, int *number)
         status = CODE_REFUSED;
     } else {
         process->number = new_number();
-        process->thread = thread_create(process->name, run_process, process, PROGRAM_STACK,
+        process->thread = thread_create(process->name, run_process, process, PROGRAM_STACK_SIZE,
                                         PRIORITY_NORMAL);
         if (process->thread) {
             process->next = processes;

@@ -25,8 +25,9 @@ A file has less than 4 GB on the Nano, where a size has 32 bits: more is
 
 ## The limit
 
-A call that would leave less than `keep_free` bytes of memory free, 2 MB if nobody changes
-it, is `ERROR_FILE_NO_SPACE`. So a big file can't stop programs from starting.
+A call that would leave less than `keep_free` bytes of memory free is `ERROR_FILE_NO_SPACE`. So a
+big file can't stop programs from starting. If nobody changes it, it is 2 MB, the platform's
+[`MEMORY_KEPT_FREE`](platform.md#platform_limitsh).
 
 - A write puts in what fits. A gap or a new size that doesn't fit changes nothing.
 - Replacing all the contents of a file takes the new memory before it frees the old, so for a moment

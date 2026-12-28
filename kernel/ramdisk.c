@@ -7,6 +7,7 @@
 #include "module.h"
 #include "part.h"
 #include "platform.h"
+#include "platform_limits.h"
 #include "resolver.h"
 #include "resolver/folder.h"
 #include "utilities/utf8.h"
@@ -15,7 +16,6 @@
 #define FIRST_CAPACITY 4 /* pieces, in the first table of a file */
 #define BLOCK_COST 16    /* what the heap itself uses for each block, about */
 #define NAME_MAX_UNITS 255 /* in UTF-16, as on a card. In UTF-8 it always fits in NAME_SIZE */
-#define KEEP_FREE (2u * 1024 * 1024)
 
 /* A file, folder or link. */
 typedef struct Entry Entry;
@@ -52,7 +52,7 @@ static Entry main_folder;
 static uint64_t last_id;
 static unsigned files;      /* those that have a name, with folders and links */
 static uint64_t used;       /* bytes in pieces */
-static unsigned keep_free = KEEP_FREE;
+static unsigned keep_free = MEMORY_KEPT_FREE;
 
 /* ---- Memory ---- */
 

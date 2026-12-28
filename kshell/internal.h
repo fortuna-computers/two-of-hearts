@@ -10,6 +10,7 @@
 #include "devices/screen.h"
 #include "font.h"
 #include "key.h"
+#include "platform_limits.h"
 #include "utilities/utf8.h"
 
 /* ---- Colors ---- */
@@ -148,8 +149,6 @@ void view_move_in_line(unsigned column);
 
 /* ---- The output of a command (output.c) ---- */
 
-#define OUTPUT_MAX (128 * 1024)
-
 /* For the commands. What doesn't fit is dropped, and the output's last line says so. */
 void kshell_print(KshellColor color, const char *format, ...)
     __attribute__((format(printf, 2, 3)));
@@ -215,9 +214,8 @@ unsigned line_visible(KshellLine *line, unsigned width, size_t *end);
 /* Shows it in the present line of the screen, after a prompt. */
 void line_show(KshellLine *line, KshellColor color, const char *prompt);
 
-#define HISTORY_LINES 16
 typedef struct {
-    char lines[HISTORY_LINES][LINE_BYTES + 1];
+    char lines[KSHELL_HISTORY_LINES][LINE_BYTES + 1];
     unsigned newest, count;
     unsigned browsing; /* 1: the newest one is in the line; 0: none */
     char draft[LINE_BYTES + 1]; /* what was being typed before browsing */

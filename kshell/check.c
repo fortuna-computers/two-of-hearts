@@ -2,13 +2,14 @@
 #include "internal.h"
 #include "part.h"
 #include "platform.h"
+#include "platform_limits.h"
 
 /* Each prints what it finds, and returns whether there was anything. */
 typedef bool Check(void);
 
 static bool check_parts(void)
 {
-    static char text[2048];
+    static char text[KSHELL_PROBLEMS_SIZE];
     bool found = false;
 
     for (Part *part = part_next(NULL); part; part = part_next(part)) {
@@ -25,30 +26,27 @@ static bool check_parts(void)
     return found;
 }
 
-#define LEAST_FREE (1024 * 1024)
-
 static bool check_memory(void)
 {
     MemInfo info;
 
     mem_info(&info);
-    if (info.total == 0 || info.free >= LEAST_FREE) /* 0: unknown */
+    if (info.total == 0 || info.free >= MEMORY_WARNING) /* 0: unknown */
         return false;
     kshell_print(COLOR_ERROR, "memory: %zu KB free, normally at least %d\n", info.free / 1024,
-                 LEAST_FREE / 1024);
+                 MEMORY_WARNING / 1024);
     return true;
 }
 
-#define MOST_THREADS 64
 #define MOST_STACK 90 /* percent */
 
 static bool check_stacks(void)
 {
-    static ThreadInfo threads[MOST_THREADS];
-    size_t count = threads_list(threads, MOST_THREADS);
+    static ThreadInfo threads[KSHELL_THREADS];
+    size_t count = threads_list(threads, KSHELL_THREADS);
     bool found = false;
 
-    for (size_t i = 0; i < count && i < MOST_THREADS; i++) {
+    for (size_t i = 0; i < count && i < KSHELL_THREADS; i++) {
         const ThreadInfo *t = &threads[i];
 
         if (t->stack_used * 100 <= t->stack * MOST_STACK) /* also if unknown: both are 0 */
@@ -57,10 +55,10 @@ static bool check_stacks(void)
         kshell_print(COLOR_ERROR, "thread %s: %zu%% of its stack used, %zu of %zu bytes\n",
                      t->name, t->stack_used * 100 / t->stack, t->stack_used, t->stack);
     }
-    if (count > MOST_THREADS) {
+    if (count > KSHELL_THREADS) {
         found = true;
         kshell_print(COLOR_ERROR, "threads: the stacks of %zu weren't checked, only of %d\n",
-                     count - MOST_THREADS, MOST_THREADS);
+                     count - KSHELL_THREADS, KSHELL_THREADS);
     }
     return found;
 }

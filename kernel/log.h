@@ -1,4 +1,4 @@
-/* The kernel's log: one line per call, on the console and in memory (the last 64 KB).
+/* The kernel's log: one line per call, on the console and in memory (the last LOG_SIZE bytes).
  * Full description: doc/internals/kernel-log.md */
 #ifndef LOG_H
 #define LOG_H

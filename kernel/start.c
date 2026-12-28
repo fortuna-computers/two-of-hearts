@@ -7,11 +7,11 @@
 #include "platform.h"
 #include "resolver.h"
 
-void kernel_start(void)
+void kernel_start(Driver *const *drivers)
 {
     resolver_init();
     modules_init();
-    drivers_start(platform_drivers);
+    drivers_start(drivers);
     fs_start();
     kshell_init();
 }

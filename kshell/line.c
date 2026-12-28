@@ -111,7 +111,7 @@ void line_show(KshellLine *line, KshellColor color, const char *prompt)
 /* n is 1 for the newest one. */
 static char *history_line(KshellHistory *h, unsigned n)
 {
-    return h->lines[(h->newest + HISTORY_LINES - (n - 1)) % HISTORY_LINES];
+    return h->lines[(h->newest + KSHELL_HISTORY_LINES - (n - 1)) % KSHELL_HISTORY_LINES];
 }
 
 void history_add(KshellHistory *h, const char *text)
@@ -121,8 +121,8 @@ void history_add(KshellHistory *h, const char *text)
         return;
     if (h->count > 0 && strcmp(history_line(h, 1), text) == 0)
         return;
-    h->newest = (h->newest + 1) % HISTORY_LINES;
-    if (h->count < HISTORY_LINES)
+    h->newest = (h->newest + 1) % KSHELL_HISTORY_LINES;
+    if (h->count < KSHELL_HISTORY_LINES)
         h->count++;
     strcpy(history_line(h, 1), text);
 }

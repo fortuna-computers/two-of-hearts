@@ -10,6 +10,7 @@
 #include "kshell.h"
 #include "link-user.h"
 #include "log.h"
+#include "platform_limits.h"
 #include "process.h"
 
 #define LINES 300 /* of the log: more than a page */
@@ -113,8 +114,9 @@ static void test_answers(void)
     /* Longer than kshell keeps. */
     snprintf(command, sizeof command, "ram %" PRIxPTR " 65536", address);
     answer = ASK(command);
-    const char *last = "(the rest didn't fit in 128 KB)\n";
-    CHECK(strlen(answer) > OUTPUT_MAX - 16 * 1024);
+    char last[64];
+    snprintf(last, sizeof last, "(the rest didn't fit in %d KB)\n", KSHELL_OUTPUT_SIZE / 1024);
+    CHECK(strlen(answer) > KSHELL_OUTPUT_SIZE - 16 * 1024);
     CHECK(strcmp(answer + strlen(answer) - strlen(last), last) == 0);
 }
 

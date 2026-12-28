@@ -12,10 +12,10 @@
 #include "part.h"
 #include "pc-link/pc-link.h"
 #include "platform.h"
+#include "platform_limits.h"
 #include "process.h"
 #include "version.h" /* the Makefile writes it */
 
-#define STACK (16 * 1024)
 #define PROMPT "kshell> "
 
 static _Atomic(Thread *) kshell_thread;
@@ -376,7 +376,9 @@ static void run_kshell(void *arg)
 void kshell_init(void)
 {
     view_prepare();
-    work_thread = thread_create("kshell-work", run_work, NULL, STACK, PRIORITY_HIGH);
-    if (!work_thread || !thread_create("kshell", run_kshell, NULL, STACK, PRIORITY_HIGH))
+    work_thread = thread_create("kshell-work", run_work, NULL, KSHELL_WORK_STACK_SIZE,
+                                PRIORITY_HIGH);
+    if (!work_thread ||
+        !thread_create("kshell", run_kshell, NULL, KSHELL_STACK_SIZE, PRIORITY_HIGH))
         kernel_crash("cannot create kshell's threads");
 }

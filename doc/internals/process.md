@@ -4,7 +4,8 @@ The programs that are running (`kernel/process.h`): starting, stopping and pausi
 telling how they ended. It is common code, over the [platform's](platform.md#code_load) calls that load
 and run a program. What programs ask of the kernel is in [Kernel calls](calls.md).
 
-Each program has a number, from 1 up, and a thread of its own with a stack of 64 KB. A number
+Each program has a number, from 1 up, and a thread of its own with a stack of 64 KB, the
+platform's [`PROGRAM_STACK_SIZE`](platform.md#platform_limitsh). A number
 isn't used again until they have reached the largest `int`.
 
 A program ends in one of three ways:

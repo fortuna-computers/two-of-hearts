@@ -1,14 +1,18 @@
 /* What a command prints is kept, and only shown when it ends. */
+#include <assert.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "internal.h"
 
-static const char too_long[] = "\n(the rest didn't fit in 128 KB)\n";
+#define TOO_LONG "\n(the rest didn't fit in %d KB)\n"
+#define NUMBER_SIZE 11 /* of the longest int */
 
-/* The room after OUTPUT_MAX is for that line and its color. */
-static char text[OUTPUT_MAX + sizeof too_long + 1];
+static_assert(KSHELL_OUTPUT_SIZE % 1024 == 0, "KSHELL_OUTPUT_SIZE must be whole KB");
+
+/* The room after KSHELL_OUTPUT_SIZE is for that line, with any number, and its color. */
+static char text[KSHELL_OUTPUT_SIZE + sizeof TOO_LONG + NUMBER_SIZE + 1];
 static size_t size;
 static KshellColor last_color = COLOR_NORMAL;
 static bool cut, finished, show_end;
@@ -60,13 +64,13 @@ void kshell_print(KshellColor color, const char *format, ...)
 
     if (cut || finished)
         return;
-    if (color != last_color && size >= OUTPUT_MAX) {
+    if (color != last_color && size >= KSHELL_OUTPUT_SIZE) {
         cut = true;
         return;
     }
     set_color(color);
 
-    size_t room = OUTPUT_MAX - size;
+    size_t room = KSHELL_OUTPUT_SIZE - size;
     va_start(args, format);
     int length = vsnprintf(text + size, room + 1, format, args);
     va_end(args);
@@ -78,10 +82,10 @@ void kshell_print(KshellColor color, const char *format, ...)
 
 void kshell_print_from(size_t (*fill)(char *buf, size_t size))
 {
-    if (cut || finished || size >= OUTPUT_MAX)
+    if (cut || finished || size >= KSHELL_OUTPUT_SIZE)
         return;
     set_color(COLOR_NORMAL);
-    keep(fill(text + size, OUTPUT_MAX - size));
+    keep(fill(text + size, KSHELL_OUTPUT_SIZE - size));
 }
 
 void output_finish(void)
@@ -93,8 +97,8 @@ void output_finish(void)
         bool line_ended = size > 0 && text[size - 1] == '\n';
 
         set_color(COLOR_DIM);
-        memcpy(text + size, too_long + line_ended, sizeof too_long - 1 - line_ended);
-        size += sizeof too_long - 1 - line_ended;
+        size += (size_t)snprintf(text + size, sizeof text - size, &TOO_LONG[line_ended],
+                                 KSHELL_OUTPUT_SIZE / 1024);
     } else if (size > 0 && text[size - 1] != '\n') {
         text[size++] = '\n';
     }

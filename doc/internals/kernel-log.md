@@ -1,7 +1,8 @@
 # log.h
 
 The kernel's log (`kernel/log.h`): what happened, one line per call. Lines go to the
-console and to memory, which keeps the last 64 KB.
+console and to memory, which keeps the last 64 KB, the platform's
+[`LOG_SIZE`](platform.md#platform_limitsh).
 
 ```
 12.345 kernel: started

@@ -16,12 +16,12 @@
 #include "kernel.h"
 #include "log.h"
 #include "module.h"
+#include "platform_limits.h"
 #include "resolver.h"
 #include "resolver/folder.h"
 
 #define SLOTS 4 /* FatFs has no more trees */
 #define LISTENERS 8
-#define STACK 8192
 #define CHECK_MS 1000 /* between two questions whether there is a card */
 #define WAITING_MS 50 /* between two looks at a driver that is being restarted */
 
@@ -1428,7 +1428,7 @@ void fs_start(void)
 {
     atomic_store(&started, true);
     follow_cards();
-    if (!thread_create("fs", run, NULL, STACK, PRIORITY_NORMAL))
+    if (!thread_create("fs", run, NULL, FS_STACK_SIZE, PRIORITY_NORMAL))
         kernel_crash("no memory for the thread fs");
 }
 

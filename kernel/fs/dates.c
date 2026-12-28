@@ -2,8 +2,8 @@
 
 #include "kernel.h"
 #include "platform.h"
+#include "platform_limits.h"
 
-#define DATES 512
 #define CARD_STEP 2000000 /* microseconds */
 
 typedef struct {
@@ -20,17 +20,17 @@ static uint32_t last_number;
 void dates_init(void)
 {
     lock_init(&dates_lock);
-    dates = mem_alloc(DATES * sizeof *dates);
+    dates = mem_alloc(EXACT_DATES * sizeof *dates);
     if (!dates)
         kernel_crash("no memory for the dates of files");
-    for (Date *d = dates; d < dates + DATES; d++)
+    for (Date *d = dates; d < dates + EXACT_DATES; d++)
         *d = (Date){ 0 };
 }
 
 /* With dates_lock held. */
 static Date *find(const FileTree *v, uint64_t id)
 {
-    for (Date *d = dates; d < dates + DATES; d++)
+    for (Date *d = dates; d < dates + EXACT_DATES; d++)
         if (d->tree == v && d->id == id)
             return d;
     return NULL;
@@ -41,7 +41,7 @@ static Date *find_place(void)
 {
     Date *oldest = dates;
 
-    for (Date *d = dates; d < dates + DATES; d++) {
+    for (Date *d = dates; d < dates + EXACT_DATES; d++) {
         if (!d->tree)
             return d;
         if (d->number < oldest->number)
@@ -76,7 +76,7 @@ bool dates_may_have(const FileTree *v, int64_t on_card)
     bool found = false;
 
     lock(&dates_lock);
-    for (const Date *d = dates; d < dates + DATES && !found; d++)
+    for (const Date *d = dates; d < dates + EXACT_DATES && !found; d++)
         found = d->tree == v && on_card > d->changed - CARD_STEP && on_card <= d->saved;
     unlock(&dates_lock);
     return found;
@@ -107,7 +107,7 @@ void dates_forget(const FileTree *v, uint64_t id)
 void dates_forget_all(const FileTree *v)
 {
     lock(&dates_lock);
-    for (Date *d = dates; d < dates + DATES; d++)
+    for (Date *d = dates; d < dates + EXACT_DATES; d++)
         if (d->tree == v)
             d->tree = NULL;
     unlock(&dates_lock);

@@ -1,20 +1,23 @@
 #include "log.h"
 
+#include <assert.h>
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "part.h"
 #include "platform.h"
+#include "platform_limits.h"
 
-#define RING_SIZE (64 * 1024)
+/* written wraps around. */
+static_assert(LOG_SIZE > 0 && (LOG_SIZE & (LOG_SIZE - 1)) == 0, "LOG_SIZE must be a power of two");
 
 /* A line, its newline and the zero that snprintf adds. */
 typedef char Line[LOG_LINE_MAX + 2];
 
 static Lock log_lock; /* covers all below and the console, so that lines never mix */
-static char ring[RING_SIZE];
-static size_t written; /* since the start; byte n is in ring[n % RING_SIZE] */
+static char ring[LOG_SIZE];
+static size_t written; /* since the start; byte n is in ring[n % LOG_SIZE] */
 static bool console_off;
 static size_t missed_from; /* the value of written when the console was turned off */
 static unsigned missed;    /* the lines since then */
@@ -52,7 +55,7 @@ static size_t format_line(Line line, const char *part, const char *level,
 static void keep(const char *line, size_t size)
 {
     for (size_t i = 0; i < size; i++)
-        ring[written++ % RING_SIZE] = line[i];
+        ring[written++ % LOG_SIZE] = line[i];
 }
 
 static void log_line(const char *part, const char *level, const char *format, va_list args)
@@ -118,13 +121,13 @@ void log_crash(const char *format, va_list args)
 /* With the lock: where the first whole line begins, from this byte on. */
 static size_t whole_line(size_t from)
 {
-    size_t oldest = written > RING_SIZE ? written - RING_SIZE : 0;
+    size_t oldest = written > LOG_SIZE ? written - LOG_SIZE : 0;
 
     if (from < oldest)
         from = oldest;
     /* Unless a line starts exactly here, skip to the next one. */
-    if (from > 0 && (from == oldest || ring[(from - 1) % RING_SIZE] != '\n')) {
-        while (from < written && ring[from % RING_SIZE] != '\n')
+    if (from > 0 && (from == oldest || ring[(from - 1) % LOG_SIZE] != '\n')) {
+        while (from < written && ring[from % LOG_SIZE] != '\n')
             from++;
         if (from < written)
             from++;
@@ -139,7 +142,7 @@ static void write_missed(void)
     unsigned kept = 0;
 
     for (size_t i = from; i < written; i++)
-        kept += ring[i % RING_SIZE] == '\n';
+        kept += ring[i % LOG_SIZE] == '\n';
     console_write("\n", 1); /* the cursor may be anywhere in a line */
     if (kept < missed) {
         char text[64];
@@ -147,8 +150,8 @@ static void write_missed(void)
         console_write(text, (size_t)size);
     }
     while (from < written) {
-        size_t start = from % RING_SIZE;
-        size_t size = written - from < RING_SIZE - start ? written - from : RING_SIZE - start;
+        size_t start = from % LOG_SIZE;
+        size_t size = written - from < LOG_SIZE - start ? written - from : LOG_SIZE - start;
 
         console_write(ring + start, size);
         from += size;
@@ -178,7 +181,7 @@ size_t log_read(char *buf, size_t size)
     size_t from = whole_line(written > size ? written - size : 0);
     size_t copied = 0;
     while (from < written)
-        buf[copied++] = ring[from++ % RING_SIZE];
+        buf[copied++] = ring[from++ % LOG_SIZE];
 
     if (locked)
         unlock(&log_lock);

@@ -78,7 +78,8 @@ pixels <--- display.c <-+
   devices. `font.c` has the font, Fortuna 7x14.
 - `view.c` is the two places where kshell shows, the display and the cable, as one. It
   borrows the screen.
-- `output.c` keeps the output: at most 128 KB. A byte from 0x10 to 0x1f in it is the color of
+- `output.c` keeps the output: at most 128 KB, the platform's
+  [`KSHELL_OUTPUT_SIZE`](platform.md#platform_limitsh). A byte from 0x10 to 0x1f in it is the color of
   what follows.
 - `line.c`, `less.c` and the parsers keep their state in structs, so tests use them alone.
 

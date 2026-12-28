@@ -1,6 +1,7 @@
 /* The output of a command, its rows, and the less mode. */
 #include "internal.h"
 #include "kernel.h"
+#include "platform_limits.h"
 #include "test.h"
 
 #define MARK(color) (char)(COLOR_MARK + (color))
@@ -54,28 +55,30 @@ static void test_output(void)
 static void fill_output(int left)
 {
     output_clear();
-    for (int i = 0; i < OUTPUT_MAX / 64 - 1; i++)
+    for (int i = 0; i < KSHELL_OUTPUT_SIZE / 64 - 1; i++)
         kshell_print(COLOR_NORMAL, "%063d\n", i);
     kshell_print(COLOR_NORMAL, "%0*d", 64 - left, 0);
 }
 
-static const char too_long[] = "\n\x18(the rest didn't fit in 128 KB)\n";
-
 static void test_output_limit(void)
 {
+    char too_long[64];
+    int length = snprintf(too_long, sizeof too_long, "\n\x18(the rest didn't fit in %d KB)\n",
+                          KSHELL_OUTPUT_SIZE / 1024);
+
     fill_output(1);
     kshell_print(COLOR_NORMAL, "\n");
     output_finish();
-    CHECK(output_text().size == OUTPUT_MAX && ends_in(output_text(), "0\n"));
+    CHECK(output_text().size == KSHELL_OUTPUT_SIZE && ends_in(output_text(), "0\n"));
 
     fill_output(1);
     kshell_print(COLOR_NORMAL, "zy");
     kshell_print(COLOR_NORMAL, "x");
     output_finish();
     OutputText output = output_text();
-    CHECK(output.size == OUTPUT_MAX + sizeof too_long - 1);
-    CHECK(output.text[OUTPUT_MAX - 1] == 'z');
-    CHECK(output.text[OUTPUT_MAX] == MARK(COLOR_DIM) && ends_in(output, too_long + 2));
+    CHECK(output.size == KSHELL_OUTPUT_SIZE + (size_t)length);
+    CHECK(output.text[KSHELL_OUTPUT_SIZE - 1] == 'z');
+    CHECK(output.text[KSHELL_OUTPUT_SIZE] == MARK(COLOR_DIM) && ends_in(output, too_long + 2));
 
     fill_output(0);
     kshell_print(COLOR_ERROR, "x"); /* not even its color fits */
@@ -86,7 +89,8 @@ static void test_output_limit(void)
     kshell_print(COLOR_NORMAL, "\u00e3"); /* half of it would fit */
     output_finish();
     output = output_text();
-    CHECK(output.text[OUTPUT_MAX - 2] == '0' && output.text[OUTPUT_MAX - 1] == MARK(COLOR_DIM));
+    CHECK(output.text[KSHELL_OUTPUT_SIZE - 2] == '0');
+    CHECK(output.text[KSHELL_OUTPUT_SIZE - 1] == MARK(COLOR_DIM));
 }
 
 /* ---- Rows ---- */

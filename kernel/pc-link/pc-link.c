@@ -8,16 +8,16 @@
 #include "connection.h"
 #include "kernel.h"
 #include "log.h"
+#include "platform_limits.h"
 #include "requests.h"
 
-#define STACK (16 * 1024)
 #define PATIENCE_US 1000000 /* for the PC to be told something */
 #define BUSY_US 100000      /* after the last bytes, how long it looks for more very often */
 #define CTRL_BACKSLASH 0x1c
 
 /* Only its thread uses these. */
 static Connection *connection;
-static uint8_t arrived[4096];
+static uint8_t arrived[PC_LINK_READ_SIZE];
 static uint64_t last_bytes_us; /* in either direction */
 static bool pausing;           /* the connection was told to pause */
 
@@ -300,7 +300,7 @@ void pc_link_init(const Action *actions)
 void pc_link_start(void)
 {
     requests_start();
-    Thread *t = thread_create("pc-link", run_link, NULL, STACK, PRIORITY_HIGH);
+    Thread *t = thread_create("pc-link", run_link, NULL, PC_LINK_STACK_SIZE, PRIORITY_HIGH);
     if (!t)
         kernel_crash("cannot create the thread of the PC link");
     atomic_store(&link_thread, t);

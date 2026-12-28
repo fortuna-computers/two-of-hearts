@@ -24,7 +24,8 @@ The calls go one way, except for a few that the platform makes:
 
 It also gives the list of its drivers, `platform_drivers` ([Drivers](drivers.md)).
 
-`Lock` and `IrqLock` are defined by the platform, in its `platform_types.h`.
+`Lock` and `IrqLock` are defined by the platform, in its `platform_types.h`. How much memory the
+kernel may use is in its [`platform_limits.h`](#platform_limitsh).
 
 ## Functions
 
@@ -735,6 +736,39 @@ Only after a crash: there is no way back. From then on only the calls that say s
 
 On the PC the threads of Linux's libraries go on, such as those that draw the window. On the Nano
 the other core stops, and so do this one's interrupts.
+
+## platform_limits.h
+
+How much memory the kernel and kshell may use: the sizes of their large buffers and of their
+threads' stacks, and the memory that must stay free. Each platform has its own file, with all these
+names, so a new platform writes one too. The emulator has the same values as the Nano.
+
+| Name | What it is | PC and Nano |
+|---|---|---|
+| `LOG_SIZE` | the newest lines of the [log](kernel-log.md), in memory; a power of two | 64 KB |
+| `KSHELL_OUTPUT_SIZE` | the output of one command of [kshell](kernel-kshell.md); whole KB | 128 KB |
+| `KSHELL_PROBLEMS_SIZE` | what `check` tells of one driver or module | 2 KB |
+| `KSHELL_HISTORY_LINES` | the commands that kshell remembers, 256 bytes each | 16 |
+| `KSHELL_THREADS`, `KSHELL_PROGRAMS` | the most threads and programs that its commands list | 64 each |
+| `PC_LINK_READ_SIZE` | what the [PC link](pc-link.md) takes from the cable at once | 4 KB |
+| `EXACT_DATES` | the changed files whose [exact date](fs.md#exact-dates) is kept | 512 |
+| `DRIVERS_STACK_SIZE` | the stack of the thread `drivers` | 8 KB |
+| `FS_STACK_SIZE` | of `fs` | 8 KB |
+| `KSHELL_STACK_SIZE` | of `kshell` | 16 KB |
+| `KSHELL_WORK_STACK_SIZE` | of `kshell-work`, which runs the commands | 16 KB |
+| `PC_LINK_STACK_SIZE` | of `pc-link` | 16 KB |
+| `PC_LINK_WORK_STACK_SIZE` | of each `pc-link-work` | 16 KB |
+| `PC_LINK_WORK_THREADS` | how many `pc-link-work` there are: the requests carried out at once | 4 |
+| `PROGRAM_STACK_SIZE` | the stack of a [program](process.md) | 64 KB |
+| `MEMORY_KEPT_FREE` | what the files of [`/tmp`](ramdisk.md#the-limit) must leave free | 2 MB |
+| `MEMORY_WARNING` | under this much free memory, `check` says so | 1 MB |
+
+In new code of `kernel/` and `kshell/`, a stack, or a buffer of 1 KB or more kept for good, gets its
+size there. Sizes that belong to a format or a protocol, such as a packet's, and those of names and
+paths, stay in the common code. So does what only one platform has, in its own files.
+
+The file has only `#define`s of plain numbers and includes nothing. Who uses a limit includes it;
+`platform.h` doesn't, so that a changed limit compiles only what uses it.
 
 ## Tests
 

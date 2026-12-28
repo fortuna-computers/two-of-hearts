@@ -12,6 +12,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `kernel/main.c`, `start.c`, `stop.c`, `crash.c` | Those functions; `start.c` starts all but the link, for both builds |
 | `kernel/log.h`, `log.c` | The log: lines, the 64 KB in memory |
 | `platform/pc/platform_types.h` | `Lock`, `IrqLock` |
+| `platform/pc/platform_limits.h`, `platform/nano/platform_limits.h` | How much memory the kernel and kshell may use: buffers, stacks, what stays free (7.27a) |
 | `platform/pc/pc.h` | Shared by the files of `platform/pc` only |
 | `platform/pc/thread.c`, `lock.c`, `memory.c`, `system.c` | The calls of the interface; `thread.c` also has the list of threads and the freeze, `memory.c` whether an address can be used |
 | `platform/pc/console.c` | The terminal: writing, reading keys, putting it back at the end |

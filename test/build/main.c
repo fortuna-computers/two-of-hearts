@@ -9,6 +9,7 @@
 #include "pc.h"
 #endif
 
+#include "driver.h"
 #include "kernel.h"
 #include "log.h"
 #include "pc-link/pc-link.h"
@@ -162,7 +163,7 @@ static Error run_start(Part *part, const ValueData *arguments, char *answer, siz
         snprintf(answer, size, "%s", reason);
         return ERROR_BAD_REQUEST;
     }
-    kernel_start();
+    kernel_start(platform_drivers);
     log_info("kernel", "started");
     return OK;
 }
