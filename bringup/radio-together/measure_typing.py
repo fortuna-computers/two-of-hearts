@@ -3,10 +3,14 @@ bringup/radio-together and the C6's trial firmware (main/share.h).
 
 Usage: python measure_typing.py <port> [mode]
   mode  how the C6 shares its radio, 3 (no slices) without it.
-Someone connects the keyboard when a STEP line asks, and at "TYPE NOW" types SENTENCE, then Enter,
-LINES times, without correcting mistakes. The Wi-Fi sends and receives in turns until the last line.
+To be run by who types, in a terminal: it shows what the board got, letter by letter. Connect the
+keyboard when a STEP line asks, and at "TYPE NOW" type SENTENCE, then Enter, LINES times, without
+correcting mistakes. The Wi-Fi sends and receives in turns until the last line. Everything else that
+is said meanwhile goes to LOG_FILE.
 Exit status: 0 on "RESULT: ok": every line as it should be, and what measure_share.py asks for.
 """
+import contextlib
+import pathlib
 import sys
 import time
 
@@ -17,9 +21,10 @@ from measure import wifi
 from measure_keyboard import measured
 
 SENTENCE = "the quick brown fox jumps over the lazy dog"
-LINES = 8
+LINES = 10
 SECONDS = 5  # of each transfer
 LIMIT_S = 300  # for all the typing
+LOG_FILE = pathlib.Path(__file__).parent / "build" / "typing.log"
 ENTER, SPACE, LETTER_A = 40, 44, 4  # USB's numbers of the keys
 
 
@@ -33,6 +38,11 @@ class Log(measure.Log):
     def __init__(self, port):
         super().__init__(port)
         self.lines = [""]  # typed; the last isn't finished
+        self.screen = None  # where to show them
+
+    def show(self, text):
+        if self.screen:
+            print(text, end="", file=self.screen, flush=True)
 
     def take(self, line):
         super().take(line)
@@ -40,8 +50,10 @@ class Log(measure.Log):
             key = int(line.split()[1])
             if key == ENTER:
                 self.lines.append("")
+                self.show(f"\n{len(self.lines)}: " if len(self.lines) <= LINES else "\nenough, wait\n")
             else:
                 self.lines[-1] += letter(key)
+                self.show(letter(key))
 
 
 def test(log, mode):
@@ -55,7 +67,8 @@ def test(log, mode):
 
     def transfers():
         log.lines = [""]
-        print(f"TYPE NOW, {LINES} times, each with Enter: {SENTENCE}", flush=True)
+        log.screen = screen
+        log.show(f"\nTYPE NOW, {LINES} times, each with Enter:\n   {SENTENCE}\n1: ")
         end = time.monotonic() + LIMIT_S
         ok = True
         while len(log.lines) <= LINES and time.monotonic() < end:
@@ -64,7 +77,10 @@ def test(log, mode):
                                    slow_fails=False) and ok
         return ok
 
-    ok = measured(cases, transfers)
+    screen = sys.stdout
+    with open(LOG_FILE, "w") as file, contextlib.redirect_stdout(file):
+        ok = measured(cases, transfers)
+    log.screen = None
     log.check()
     cases.send("END")
     ok = cases.answer("DONE")[0] == "ok" and ok
