@@ -8,11 +8,12 @@ In progress since 2026-12-28 (Andre): `resolver` and `view` become one module, `
 
 Settled:
 
-- **Which thing a call is about**: the module's `open` callback gets the path inside the module (`settings` for `/dev/audio/settings`) and gives back a pointer to what is there. The resolver keeps it with what is open, never looks inside it, and passes it to the other callbacks (Decisions, "`open` gives a pointer").
+- **Which thing a call is about**: the module's `open` callback gets the path inside the module (`settings` for `/dev/audio/settings`) and gives back a pointer to the resource that is there (Decisions, "`open` gives a pointer").
+- **Each resource has its own callbacks**: `/dev/audio` and `/dev/audio/settings` are two resources of `audio`, each a struct with its type and its functions, so a function never asks which one it is about. What a program opened (`db`) points to the resource; two programs that open the same one have a `db` each, with their own changes not flushed, and both point to the same resource (Decisions, "Each resource has its own callbacks").
 
 To settle, in this order:
 
-1. (Settled, above.)
+1. (Settled, above.) Left: the name of that struct. `Resource` is already, in `res_wait` and `res_lock` (`view.md`), what a program has open.
 2. The callbacks, with their signatures: databases, streams, blocks, links, and the notice that something changed.
 3. Files: whether a `Volume` stays apart, with common code that turns it into the callbacks.
 4. The types that register, their paths, and the numbers of a second device, which should stay the same after a restart.
@@ -59,6 +60,8 @@ What it does: `doc/internals/resolver.md`.
   - The action `find` doesn't show an item that is 0, nor the numbers of the resolver's own folders.
 
 - **2026-12-28, `open` gives a pointer (7.4, 7.5).** (Andre.) The other callbacks get it back. Why: the path is understood once, in one function, and a file isn't searched on the card again at each read. What it points to must stay valid until the module's `close`, also if the thing itself is gone, such as a program that ended: the callbacks then answer with an error. Replaces "A callback is told which item by a number, never a pointer" (DECISIONS "A module registers a table of its keys, with callbacks"), from when modules weren't told of opens and closes. Rejected: a number chosen by the module (Claude's pick); the path in every call.
+
+- **2026-12-28, Each resource has its own callbacks (7.4, 7.5).** (Andre: a path is a resource, and what is open already points to it.) Why: no number or name to say which one, and each function knows only its own resource. The cost: a struct for each resource. Rejected: one set of callbacks for the whole module, which looks at each call for the resource it is about (Claude's first proposal).
 
 ## Open design questions
 
