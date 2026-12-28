@@ -39,6 +39,11 @@ typedef struct {
     void *context;
     atomic_bool in_program; /* its instructions are running, not the kernel's */
     atomic_bool stopping;
+    /* How it crashed, written before it leaves: its stack ran out, or the processor's numbers. */
+    bool crash_overflow;
+    uintptr_t crash_instruction;
+    uint32_t crash_cause;
+    uintptr_t crash_address;
     jmp_buf way_out; /* back to code_run */
     Code *code;      /* NULL: none */
 } ProgramState;
@@ -69,6 +74,20 @@ struct Code {
 
 /* The most that the program's calls to the kernel have used of their stack, in bytes. */
 size_t code_kernel_stack_used(const Code *code);
+
+/* For fault.c, with interrupts masked, all on core 0. Each one makes a program that did something it
+ * can't leave for code_run, as soon as the caller returns, and is false if no program is to blame:
+ * then it is the kernel's crash. */
+
+/* A fault of the processor. frame: IDF's RvExcFrame of what was running. */
+bool code_fault(void *frame);
+
+/* The guard says that sp passed the end of a stack, of the running program or, if an interrupt's
+ * registers did it, perhaps of another one. */
+bool code_overflow(void *frame);
+
+/* FreeRTOS found the lowest bytes of its stack changed, as it takes the processor from t. */
+bool code_stack_full(Thread *t);
 
 /* Keeps the kernel's own code and constants in the PSRAM from being written, on both cores. The
  * rest of the PSRAM can be written and run: programs are loaded there. */
@@ -109,6 +128,9 @@ Error i2c_bus_exchange(uint8_t address, const void *out, size_t out_size, void *
 
 /* Frees the memory of the threads that have ended. */
 void threads_free_ended(void);
+
+/* The first living thread that is wanted, or NULL. With interrupts masked, on core 0. */
+Thread *threads_find(bool (*wanted)(const Thread *));
 
 /* The running thread, or "?" before FreeRTOS starts. Works in a crash. */
 const char *running_thread_name(void);

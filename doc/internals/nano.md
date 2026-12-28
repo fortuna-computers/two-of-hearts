@@ -148,7 +148,6 @@ and the log has `the time is lost, until it is set`. It can't be set to a time b
 
 `platform/nano/load.c` puts a program in memory, and `code.c` and `gate.S` run it. So far:
 
-- A program that crashes stops the whole computer, with a [kernel crash](#crashes).
 - [`code_stop`](platform.md#code_stop) works only from the program's own thread, which is how a program
   exits. On another thread it is a kernel crash, and so are `code_pause` and `code_resume`.
 - Nothing keeps a program from writing to the kernel's variables.
@@ -184,6 +183,42 @@ FreeRTOS finds the limits of a stack, for the guard that notices an overflow, an
 its struct of the task. So the gate changes these too, and copies the head of the save area to the end
 of the other stack, all with interrupts masked. Whoever changes `gate.S`, or takes another version of
 IDF, must keep that in mind: `gate.h` has the places of the fields, checked when `code.c` is compiled.
+
+### A program that crashes
+
+A fault of the processor, or a stack that ran out, ends only the program: `code_run` returns with
+`CODE_CRASHED`, and the thread goes on.
+
+| What the program did | `what` |
+|---|---|
+| read or wrote where it can't, or at an address that isn't aligned | `read from 0x8`, `write to 0x8` |
+| went on where there is no code | `read from 0x0` |
+| ran an invalid instruction | `invalid instruction` |
+| used all of its stack | `stack overflow` |
+
+`where` is `position 0x15e`, counted from the program's start, or `code outside the program`. The
+[PC tool](../user/pc-link.md#log) shows the function and the line instead.
+
+The processor saves the registers on the stack in use and calls IDF's handler, before which the linker
+puts ours (`fault.c`). If the program's own instructions were running, `code.c` changes the saved
+place, so that the thread goes on in `leave_program` (`gate.S`), which returns to `code_run`.
+Otherwise it is a [kernel crash](#crashes), also when the fault is in a call that the program made.
+
+A stack overflow can be noticed in three ways:
+
+- **The guard**, as soon as `sp` passes the end. Both cores get its interrupt, and the one whose guard
+  didn't fire returns at once.
+- **An interrupt** that comes with fewer than 128 bytes left, since its registers don't fit. The guard
+  may then fire inside the interrupt, or when another thread is already running.
+- **FreeRTOS**, at the next change of thread, if the lowest 16 bytes of the stack were written. The
+  position is then where the program was at that moment.
+
+What still damages the kernel, or stops the computer:
+
+- An overflow by more than about 1 KB at once, as by a function with very large variables: the registers
+  are saved outside the stack, so it is a kernel crash. So is a wrong number in `sp`, which may even
+  fail again without end.
+- An access that the cache refuses, and interrupts that the program itself masks.
 
 ### What is protected
 
@@ -289,11 +324,13 @@ with Nano.start() as board:
 - **Registers** are refused by [`mem_accessible`](platform.md#mem_accessible), since reading one
   can change it. Of the rest it knows the internal memory, the PSRAM and what is mapped of the
   flash, which is only for reading.
+- **A division by zero** isn't a fault: it gives a number, -1 for integers.
 - **Misuse of an `IrqLock`** isn't noticed: run the code on the PC first.
 
 ## Crashes
 
-Whatever goes wrong in the kernel is a kernel crash: a call of `kernel_crash`, a memory
+What goes wrong in a program [ends only the program](#a-program-that-crashes). Whatever goes wrong in
+the kernel is a kernel crash: a call of `kernel_crash`, a memory
 fault, an invalid instruction, a stack that ran out, the misuse of a `Lock`, an `abort` or a
 failed `assert` of IDF, and interrupts blocked for 0.8 s. Both cores stop. The report ends with
 `press a key for kshell`, and then the board is silent. Any key sent over the cable, for example
@@ -340,7 +377,7 @@ Python of ESP-IDF, which can flash.
 
 All the tests are in one program, the board's [test build](emulator.md#the-test-build): the same as
 the emulator's, but without the action `end`, and with the tests of `test/nano/` in place of those
-that need a card, or programs that crash or are stopped. The test programs are in its image of
+that need a card, or programs that are stopped from outside. The test programs are in its image of
 `/rom`, in the folder `programs`. It is flashed only if the board has another program (a change in the
 tests' image of `/rom` makes another too). The PC asks for each test over the
 [PC link](#the-pc-link), one after the other. The board is reset only at the start, before a test

@@ -1,9 +1,12 @@
 /* Running programs. The changes of stack are in gate.S, the loading in load.c. */
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 
+#include "esp_attr.h"
 #include "esp_private/hw_stack_guard.h"
 #include "gate.h"
+#include "hal/assist_debug_hal.h"
 #include "kernel.h"
 #include "nano.h"
 #include "riscv/csr.h"
@@ -21,18 +24,21 @@ _Static_assert(offsetof(Thread, program.handler) == HANDLER, "gate.h");
 _Static_assert(offsetof(Thread, program.context) == CONTEXT, "gate.h");
 _Static_assert(offsetof(Thread, program.in_program) == IN_PROGRAM, "gate.h");
 _Static_assert(offsetof(Thread, program.stopping) == STOPPING, "gate.h");
+_Static_assert(offsetof(Thread, program.crash_overflow) == CRASH_OVERFLOW, "gate.h");
+_Static_assert(offsetof(Thread, program.crash_instruction) == CRASH_INSTRUCTION, "gate.h");
 _Static_assert(offsetof(Thread, program.way_out) == WAY_OUT, "gate.h");
 _Static_assert(((sizeof(RvCoprocSaveArea) + 15) & ~15u) == SAVE_AREA, "gate.h");
 
 /* gate.S */
 int program_call(int (*entry)(Gate *), Gate *gate);
 long program_gate(long number, long a, long b, long c, long d, long e, long f);
+void leave_program(void); /* never called: only a place to go on */
 
 /* FreeRTOS has it (port.c), but in no header: the save area of a coprocessor's registers. */
 RvCoprocSaveArea *pxPortGetCoprocArea(StaticTask_t *task, bool allocate, int coproc);
 
 /* The lowest part of a program's stack, which isn't the program's: for its registers after an
- * overflow (5.1c2). */
+ * overflow, and for the code that then takes it out. */
 #define RESERVE 1024
 #define PROGRAM_STACK_MIN 1024
 
@@ -64,6 +70,193 @@ static void prepare_stacks(Thread *t)
     fill_lowest(&p->kernel);
 }
 
+/* ---- Crashes ---- */
+
+static inline bool inside(uintptr_t p, size_t size, uintptr_t start, uintptr_t end)
+{
+    return p >= start && p <= end && size <= end - p;
+}
+
+static bool IRAM_ATTR code_contains(const Code *code, uintptr_t instruction)
+{
+    for (size_t i = 0; i < code->count; i++) {
+        const ElfSegment *s = &code->segments[i];
+        uintptr_t start = code->base + s->p_vaddr;
+
+        if (s->p_type == PT_LOAD && (s->p_flags & PF_X) &&
+            inside(instruction, 1, start, start + s->p_memsz))
+            return true;
+    }
+    return false;
+}
+
+static void IRAM_ATTR clear_guard(void)
+{
+    assist_debug_hal_sp_int_clear(0);
+}
+
+/* The program of the running thread, if its instructions are what was interrupted and its registers
+ * are in its stack. A sp far outside is another matter: the processor has already written there. */
+static ProgramState *IRAM_ATTR interrupted_program(const RvExcFrame *frame)
+{
+    if (xPortInIsrContext())
+        return NULL;
+
+    Thread *t = thread_self();
+    uintptr_t at = (uintptr_t)frame;
+
+    if (!t || !atomic_load(&t->program.in_program) || at < t->program.own.low ||
+        at >= t->program.program.high)
+        return NULL;
+    return &t->program;
+}
+
+/* The running program goes on in leave_program, with interrupts still masked. */
+static void IRAM_ATTR take_out(ProgramState *p, RvExcFrame *frame)
+{
+    atomic_store(&p->in_program, false);
+    frame->mepc = (uintptr_t)leave_program;
+    RV_CLEAR_CSR(mstatus, MSTATUS_MPIE);
+    /* Now, since the other core gets the guard's interrupt too, until it is cleared. */
+    assist_debug_hal_sp_mon_disable(0);
+    clear_guard();
+}
+
+/* The same for one whose registers an interrupt has saved: it leaves when its turn comes. */
+static void IRAM_ATTR take_out_saved(Thread *t)
+{
+    RvExcFrame *frame = (RvExcFrame *)t->tcb.pxDummy1; /* pxTopOfStack */
+
+    t->program.crash_overflow = true;
+    t->program.crash_instruction = frame->mepc;
+    atomic_store(&t->program.in_program, false);
+    frame->mepc = (uintptr_t)leave_program;
+    /* Until it leaves, the reserve is part of its stack, or the guard would stop it again. */
+    t->tcb.pxDummy6 = (void *)t->program.own.low;
+}
+
+bool IRAM_ATTR code_fault(void *frame)
+{
+    RvExcFrame *registers = frame;
+    ProgramState *p = interrupted_program(registers);
+
+    if (!p)
+        return false;
+    p->crash_overflow = false;
+    p->crash_cause = registers->mcause;
+    p->crash_address = registers->mtval;
+    p->crash_instruction = registers->mepc;
+    take_out(p, registers);
+    return true;
+}
+
+/* An interrupt saved its registers below the end of the program's stack. */
+static bool IRAM_ATTR saved_too_low(const Thread *t)
+{
+    uintptr_t at = (uintptr_t)t->tcb.pxDummy1;
+
+    return atomic_load(&t->program.in_program) && at >= t->program.own.low &&
+           at < t->program.program.low;
+}
+
+bool IRAM_ATTR code_overflow(void *frame)
+{
+    RvExcFrame *registers = frame;
+    ProgramState *p = interrupted_program(registers);
+
+    if (p && (uintptr_t)frame < p->program.low) {
+        uintptr_t place = assist_debug_hal_get_sp_ovf_pc(0);
+
+        p->crash_overflow = true;
+        /* The guard's own is exact, unless it was an interrupt that passed the end. */
+        p->crash_instruction = code_contains(p->code, place) ? place : registers->mepc;
+        take_out(p, registers);
+        return true;
+    }
+
+    /* The guard's interrupt waits while one of a higher level runs, which may also change to
+     * another thread. */
+    Thread *t = threads_find(saved_too_low);
+    if (!t)
+        return false;
+    take_out_saved(t);
+    clear_guard();
+    return true;
+}
+
+bool code_stack_full(Thread *t)
+{
+    uintptr_t at = (uintptr_t)t->tcb.pxDummy1;
+
+    if (!atomic_load(&t->program.in_program) || at < t->program.own.low ||
+        at >= t->program.program.high)
+        return false;
+    take_out_saved(t);
+    return true;
+}
+
+/* The numbers of the processor. */
+enum {
+    NO_CODE = 0, /* not aligned */
+    NO_CODE_ACCESS,
+    INVALID_INSTRUCTION,
+    BREAKPOINT,
+    READ_NOT_ALIGNED,
+    READ_FAULT,
+    WRITE_NOT_ALIGNED,
+    WRITE_FAULT,
+};
+
+static void describe_crash(const ProgramState *p, CodeEnd *end)
+{
+    unsigned long address = p->crash_address;
+
+    end->reason = CODE_CRASHED;
+    if (p->crash_overflow) {
+        snprintf(end->what, sizeof end->what, "stack overflow");
+    } else {
+        switch (p->crash_cause) {
+        case NO_CODE:
+        case NO_CODE_ACCESS:
+            snprintf(end->what, sizeof end->what, "read from 0x%lx",
+                     (unsigned long)p->crash_instruction);
+            break;
+        case INVALID_INSTRUCTION:
+        case BREAKPOINT:
+            snprintf(end->what, sizeof end->what, "invalid instruction");
+            break;
+        case READ_NOT_ALIGNED:
+        case READ_FAULT:
+            snprintf(end->what, sizeof end->what, "read from 0x%lx", address);
+            break;
+        case WRITE_NOT_ALIGNED:
+        case WRITE_FAULT:
+            snprintf(end->what, sizeof end->what, "write to 0x%lx", address);
+            break;
+        default:
+            snprintf(end->what, sizeof end->what, "fault %u of the processor",
+                     (unsigned)p->crash_cause);
+        }
+    }
+    /* The PC tool finds the function and the line (scripts/pc_link/functions.py). */
+    if (code_contains(p->code, p->crash_instruction))
+        snprintf(end->where, sizeof end->where, "position 0x%lx",
+                 (unsigned long)(p->crash_instruction - p->code->base));
+    else
+        snprintf(end->where, sizeof end->where, "code outside the program");
+}
+
+/* ---- Running ---- */
+
+/* gate.S came to code_run by longjmp, with interrupts masked and the guard off. */
+static void end_leaving(const ProgramState *p)
+{
+    fill_lowest(&p->own); /* a crash may have saved registers there */
+    clear_guard();
+    esp_hw_stack_guard_monitor_start();
+    RV_SET_CSR(mstatus, MSTATUS_MIE);
+}
+
 void code_run(Code *code, GateHandler *handler, void *context, CodeEnd *end)
 {
     Thread *t = thread_self();
@@ -84,18 +277,23 @@ void code_run(Code *code, GateHandler *handler, void *context, CodeEnd *end)
     p->handler = handler;
     p->context = context;
     prepare_stacks(t);
-    if (setjmp(p->way_out) == 0) {
+    switch (setjmp(p->way_out)) {
+    case 0:
         end->result = program_call(code->entry, program_gate);
         end->reason = CODE_FINISHED;
-    } else { /* gate.S came with interrupts masked and the guard off */
-        esp_hw_stack_guard_monitor_start();
-        RV_SET_CSR(mstatus, MSTATUS_MIE);
+        break;
+    case WAY_STOPPED:
+        end_leaving(p);
         end->reason = CODE_STOPPED;
+        break;
+    default:
+        end_leaving(p);
+        describe_crash(p, end);
     }
     p->code = NULL;
 
-    /* The stop came as the program was returning. */
-    if (atomic_exchange(&p->stopping, false))
+    /* The stop came as the program was returning. A crash is still told. */
+    if (atomic_exchange(&p->stopping, false) && end->reason != CODE_CRASHED)
         *end = (CodeEnd){ .reason = CODE_STOPPED };
 }
 
@@ -110,11 +308,6 @@ size_t code_kernel_stack_used(const Code *code)
 }
 
 /* ---- The program's memory ---- */
-
-static bool inside(uintptr_t p, size_t size, uintptr_t start, uintptr_t end)
-{
-    return p >= start && p <= end && size <= end - p;
-}
 
 /* The variables that only the loader fills in. */
 static bool touches_read_only(const Code *code, uintptr_t p, size_t size)

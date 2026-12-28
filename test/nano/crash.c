@@ -8,7 +8,7 @@
 #include "kernel.h"
 #include "log.h"
 #include "pc-link/packet.h"
-#include "test.h"
+#include "running.h"
 
 static void write_to_8(void)
 {
@@ -223,6 +223,42 @@ static void crash_frozen_on_core_1(void)
     thread_sleep(FOREVER);
 }
 
+/* ---- What a program can't be blamed for ---- */
+
+static long fault_in_handler(void *context, long number, const long args[6])
+{
+    (void)context;
+    (void)number;
+    (void)args;
+    write_to_8();
+    return 0;
+}
+
+static long overflow_in_handler(void *context, long number, const long args[6])
+{
+    (void)context;
+    (void)number;
+    (void)args;
+    use_all_stack(0);
+    return 0;
+}
+
+static void crash_in_handler(void)
+{
+    run(load("call"), fault_in_handler, NULL);
+}
+
+static void crash_in_handler_stack(void)
+{
+    run(load("call"), overflow_in_handler, NULL);
+}
+
+/* Its registers are saved outside its stack, where they damage other memory. */
+static void overflow_far(void)
+{
+    run(load("far-overflow"), NULL, NULL);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -243,6 +279,9 @@ static const struct {
     { "two", crash_while_another_faults },
     { "frozen", crash_frozen },
     { "frozen-core1", crash_frozen_on_core_1 },
+    { "handler", crash_in_handler },
+    { "handler-stack", crash_in_handler_stack },
+    { "far-overflow", overflow_far },
 };
 
 void kernel_main(void)

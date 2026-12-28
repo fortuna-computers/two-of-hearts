@@ -79,4 +79,22 @@ static inline void check_finished(CodeEnd end, int result)
     CHECK(end.result == result);
 }
 
+/* what, where: how the texts begin. */
+static inline void check_crash(const char *name, const char *what, const char *where)
+{
+    Code *code = load(name);
+    CodeEnd end = run(code, NULL, NULL);
+
+    CHECK(end.reason == CODE_CRASHED);
+    CHECK(strncmp(end.what, what, strlen(what)) == 0);
+    CHECK(strncmp(end.where, where, strlen(where)) == 0);
+    if (atomic_load(&test_failures) > 0) {
+        test_print(end.what);
+        test_print(" | ");
+        test_print(end.where);
+        test_print("\n");
+    }
+    code_unload(code);
+}
+
 #endif

@@ -304,7 +304,8 @@ thread, whose result goes back to the program.
 - `end`: how it ended. `reason` is one of:
   - `CODE_FINISHED`: `result` is what its `main` returned.
   - `CODE_CRASHED`: `what` says what it did, such as `write to 0x8`, and `where` the function
-    and line, such as `crash, hello.c:5`.
+    and line, such as `crash, hello.c:5`. The Nano gives a position, such as `position 0x15e`
+    ([Nano](nano.md#a-program-that-crashes)).
   - `CODE_STOPPED`: by `code_stop`.
 
 ### Notes

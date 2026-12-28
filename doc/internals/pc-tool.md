@@ -172,6 +172,9 @@ function, when the report has only its address. Call it before `close`, since fo
 the program from its process. It needs `addr2line`; for the Nano that of ESP-IDF, which it finds
 without loading IDF, and the same program in `build/nano`.
 
+`computer.functions.name_place(line)` gives a line of the log back, with the function and the line of the
+source where the Nano wrote only the position at which a program crashed. Any other line stays as it is.
+
 ## One user
 
 Only one script at a time can use a computer. Each takes a lock, a file in `$XDG_RUNTIME_DIR`, or in

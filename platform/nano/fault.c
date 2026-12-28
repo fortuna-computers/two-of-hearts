@@ -1,11 +1,17 @@
-/* Whatever goes wrong under the kernel (faults, stacks that ran out, IDF's own aborts, blocked
- * interrupts) ends as a kernel crash. The linker puts __wrap_esp_panic_handler in the place of
- * IDF's handler (kernel.cmake). */
+/* What goes wrong in a program ends only the program (code.c).
+ *
+ * Whatever goes wrong under the kernel (faults, stacks that ran out, IDF's own aborts, blocked
+ * interrupts) ends as a kernel crash.
+ *
+ * The linker puts each __wrap_ function in the place of IDF's (kernel.cmake). */
 #include <string.h>
 
+#include "esp_attr.h"
+#include "esp_cpu.h"
 #include "esp_private/panic_internal.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "hal/assist_debug_hal.h"
 #include "hal/wdt_hal.h"
 #include "kernel.h"
 #include "nano.h"
@@ -16,6 +22,53 @@
 enum { INVALID_INSTRUCTION = 2, READ_FAULT = 5, WRITE_FAULT = 7 };
 
 const void *fault_registers;
+
+/* ---- First, whether a program did it ---- */
+
+/* Called by IDF's vectors.S for faults and for some interrupts. If they return, the thread goes on
+ * at frame->mepc. In the internal memory, as IDF's own. */
+void __real_xt_unhandled_exception(void *frame);
+void __real_panicHandler(void *frame);
+void __wrap_xt_unhandled_exception(void *frame);
+void __wrap_panicHandler(void *frame);
+
+static bool IRAM_ATTR may_be_program(void)
+{
+    return esp_cpu_get_core_id() == 0 && !g_panic_abort &&
+           xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED;
+}
+
+void IRAM_ATTR __wrap_xt_unhandled_exception(void *frame)
+{
+    if (!may_be_program() || !code_fault(frame))
+        __real_xt_unhandled_exception(frame);
+}
+
+/* Also for the watchdog and the cache, which are never the program's: only the guard of the stack. */
+void IRAM_ATTR __wrap_panicHandler(void *frame)
+{
+    const RvExcFrame *registers = frame;
+    bool guard = registers->mcause == ETS_ASSIST_DEBUG_INUM;
+
+    /* Both cores get the interrupt of either's guard. The other one is dealing with it, and stops
+     * this one if it is a kernel crash. */
+    if (guard && !assist_debug_hal_is_sp_ovf_fired(esp_cpu_get_core_id()))
+        return;
+    if (!guard || !may_be_program() || !code_overflow(frame))
+        __real_panicHandler(frame);
+}
+
+/* FreeRTOS calls it, as it changes to another thread, if the lowest 16 bytes of the stack of the
+ * present one aren't as it left them. */
+void vApplicationStackOverflowHook(TaskHandle_t task, char *name)
+{
+    Thread *t = thread_self();
+
+    if (!t || t->task != task || !code_stack_full(t))
+        kernel_crash("stack overflow in thread %s", name);
+}
+
+/* ---- The kernel's crashes ---- */
 
 /* IDF has just set it to restart the board in 10 s. */
 static void stop_rtc_watchdog(void)

@@ -87,6 +87,15 @@ emulator's own terminal.
 
 What is shown in kshell comes too, without its colors.
 
+The board says only at which position a program crashed. With `--nano`, the log shows the function and the
+line instead, if the program is in `build/nano/programs` and ESP-IDF is installed. `make nano-kshell`
+shows both lines:
+
+```
+3.120 program: ERROR: bad-read (3) crashed: read from 0x8, in position 0x178
+3.120 program: ERROR: bad-read (3) crashed: read from 0x8, in crash, bad-read.c:8
+```
+
 After a crash it shows the report and leaves the emulator, so that one without a terminal can end. One
 with a terminal stays in kshell there, and the log connects to it again.
 

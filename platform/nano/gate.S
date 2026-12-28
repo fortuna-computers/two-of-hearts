@@ -96,6 +96,8 @@ program_call:
     .type program_gate, @function
 program_gate:
     begin_change
+    lw t1, PROGRAM_STACK(t0)
+    bltu sp, t1, overflowed
     sb zero, IN_PROGRAM(t0)
     sw sp, PROGRAM_SP(t0)
     change_limits PROGRAM_STACK, KERNEL_STACK
@@ -134,6 +136,31 @@ program_gate:
 leave_stopped:
     change_limits KERNEL_STACK, OWN_STACK
     addi a0, t0, WAY_OUT
-    li a1, 1
+    li a1, WAY_STOPPED
     call longjmp
+
+/* The stack ran out so shortly before the call that the guard's interrupt hasn't come yet. */
+overflowed:
+    sb zero, IN_PROGRAM(t0)
+    li t1, 1
+    sb t1, CRASH_OVERFLOW(t0)
+    addi t1, ra, -2 /* inside the instruction that called */
+    sw t1, CRASH_INSTRUCTION(t0)
+    j leave_crashed
     .size program_gate, . - program_gate
+
+/* Where a program goes on, in place of its next instruction, when code.c has taken it out: with
+ * any sp, and with interrupts masked or not. */
+    .global leave_program
+    .type leave_program, @function
+leave_program:
+    begin_change
+leave_crashed:
+    lw sp, (KERNEL_STACK + 4)(t0) /* empty, since the program was running */
+    addi sp, sp, -SAVE_AREA
+    kernel_registers
+    change_limits PROGRAM_STACK, OWN_STACK
+    addi a0, t0, WAY_OUT
+    li a1, WAY_CRASHED
+    call longjmp
+    .size leave_program, . - leave_program

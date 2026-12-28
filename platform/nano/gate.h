@@ -15,7 +15,13 @@
 #define CONTEXT (THREAD_PROGRAM + 40)
 #define IN_PROGRAM (THREAD_PROGRAM + 44)
 #define STOPPING (THREAD_PROGRAM + 45)
-#define WAY_OUT (THREAD_PROGRAM + 48)
+#define CRASH_OVERFLOW (THREAD_PROGRAM + 46)
+#define CRASH_INSTRUCTION (THREAD_PROGRAM + 48)
+#define WAY_OUT (THREAD_PROGRAM + 64)
+
+/* What longjmp brings to code_run. */
+#define WAY_STOPPED 1
+#define WAY_CRASHED 2
 
 /* FreeRTOS keeps there, at the end of each stack, where it saves the registers of the
  * coprocessors (its RvCoprocSaveArea, with the alignment). */

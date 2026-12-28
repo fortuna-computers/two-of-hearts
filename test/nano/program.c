@@ -1,4 +1,5 @@
-/* Programs on the board: files that are damaged, the instructions' cache, and the two stacks. */
+/* Programs on the board: files that are damaged, the instructions' cache, the two stacks, and crashes
+ * that depend on them. */
 #include <elf.h>
 
 #include "kernel.h"
@@ -186,6 +187,140 @@ static void test_log_stack(void)
     code_unload(code);
 }
 
+/* ---- Crashes ---- */
+
+static void check_what(CodeEnd end, const char *what)
+{
+    CHECK(end.reason == CODE_CRASHED);
+    CHECK(strcmp(end.what, what) == 0);
+    CHECK(strncmp(end.where, "position 0x", 11) == 0);
+    if (atomic_load(&test_failures) > 0)
+        log_info("test", "ended with %d: %s | %s", (int)end.reason, end.what, end.where);
+}
+
+static long answer_100(void *context, long number, const long args[6])
+{
+    (void)context;
+    (void)number;
+    (void)args;
+    return 100;
+}
+
+static void test_many_crashes(void)
+{
+    static const char *const names[] = { "bad-write", "overflow", "null-call", "calculate-crash" };
+    size_t before = 0;
+
+    for (int i = 0; i < 204; i++) {
+        Code *code = load(names[i % 4]);
+
+        CHECK(run(code, answer_100, NULL).reason == CODE_CRASHED);
+        code_unload(code);
+        if (i == 3) { /* each new thread frees the one before */
+            threads_free_ended();
+            before = mem_free_size();
+        }
+    }
+    threads_free_ended();
+    CHECK(mem_free_size() == before);
+}
+
+static long answer_0(void *context, long number, const long args[6])
+{
+    (void)context;
+    (void)number;
+    (void)args;
+    return 0;
+}
+
+static void test_overflows(void)
+{
+    Code *big = load("big-overflow"), *calls = load("call-overflow");
+
+    check_what(run(big, NULL, NULL), "stack overflow");
+    for (int i = 0; i < 20; i++)
+        check_what(run(calls, answer_0, NULL), "stack overflow");
+    code_unload(big);
+    code_unload(calls);
+}
+
+/* Leads stack-edge to where at most `wanted` bytes of its stack are below sp. */
+typedef struct {
+    long wanted;
+    long left;  /* how many they are: the compiler may take a little more than asked */
+    bool write; /* then to the lowest bytes of the stack */
+} Edge;
+
+static long lead_to_edge(void *context, long number, const long args[6])
+{
+    Edge *edge = context;
+    long left = args[0] - (long)thread_self()->program.program.low;
+
+    if (number == 1)
+        return left > edge->wanted ? left - edge->wanted : 0;
+    edge->left = left;
+    return edge->write ? left : 0;
+}
+
+static atomic_bool others_over;
+
+static void wake_often(void *arg)
+{
+    (void)arg;
+    while (!atomic_load(&others_over))
+        thread_sleep(1);
+    atomic_store(&others_over, false);
+}
+
+/* From then on many an interrupt changes to another thread. */
+static void start_others(void)
+{
+    CHECK(thread_create("others", wake_often, NULL, 4096, PRIORITY_NORMAL) != NULL);
+}
+
+static void stop_others(void)
+{
+    atomic_store(&others_over, true);
+    while (atomic_load(&others_over))
+        thread_sleep(1);
+}
+
+/* An interrupt comes with less of the stack left than it needs. */
+static void test_edge(void)
+{
+    Code *code = load("stack-edge");
+
+    for (int others = 0; others < 2; others++) {
+        if (others)
+            start_others();
+        int in_reach = 0; /* the call was possible, and the next interrupt passes the end */
+
+        for (long wanted = 0; wanted < 128; wanted += 16) { /* from 128 on it never ends */
+            Edge edge = { .wanted = wanted, .left = -1 };
+
+            check_what(run(code, lead_to_edge, &edge), "stack overflow");
+            in_reach += edge.left >= 0 && edge.left < 128;
+        }
+        CHECK(in_reach >= 4);
+    }
+    stop_others();
+    code_unload(code);
+}
+
+/* It writes to the lowest bytes of its stack, and sp never passes the end. FreeRTOS notices it at the
+ * next change of thread. */
+static void test_full_to_the_end(void)
+{
+    Code *code = load("stack-edge");
+    Edge edge = { .wanted = 1024, .write = true };
+
+    start_others();
+    check_what(run(code, lead_to_edge, &edge), "stack overflow");
+    stop_others();
+    CHECK(edge.left >= 512); /* or an interrupt may have passed the end */
+    code_unload(code);
+}
+
 /* ---- Several programs at once, that calculate with floating point ---- */
 
 #define PROGRAMS 3
@@ -221,6 +356,13 @@ static void test_together(void)
     for (int i = 0; i < PROGRAMS; i++) {
         codes[i] = load("calculate");
         start_running(&running[i], codes[i], check_calculation, &calculations[i]);
+    }
+    /* Crashes must change nothing for them. */
+    for (int i = 0; i < 20; i++) {
+        Code *code = load("calculate-crash");
+
+        check_what(run(code, answer_100, NULL), "write to 0x8");
+        code_unload(code);
     }
     size_t count = threads_list(list, 32), found = 0;
     for (size_t i = 0; i < count && i < 32; i++)
@@ -306,6 +448,10 @@ void kernel_main(void)
     test_cache();
     test_full_stack();
     test_log_stack();
+    test_many_crashes();
+    test_overflows();
+    test_edge();
+    test_full_to_the_end();
     test_together();
     test_same_thread();
     measure_call();

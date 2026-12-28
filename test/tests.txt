@@ -78,3 +78,6 @@ crash:unlock        test/nano/crash.c   expects=unlock: this thread doesn't hold
 crash:two           test/nano/crash.c   expects=the first of two | thread test, | crash_while_another_faults at | silent for 3 s
 crash:frozen        test/nano/crash.c   expects=0 checks failed | thread test, | look_after_freeze at | silent for 3 s
 crash:frozen-core1  test/nano/crash.c   expects=0 checks failed | thread core1, | look_after_freeze at | silent for 3 s
+crash:handler       test/nano/crash.c   expects=memory fault at 0x8 | thread program, | fault_in_handler at
+crash:handler-stack test/nano/crash.c   expects=stack overflow in thread program | use_all_stack at
+crash:far-overflow  test/nano/crash.c   expects=stack overflow in thread program | thread program,

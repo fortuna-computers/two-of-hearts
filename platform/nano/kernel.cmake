@@ -24,8 +24,9 @@ function(nano_add_kernel)
     target_include_directories(${COMPONENT_LIB} PRIVATE ${heap})
     # gnu17, not c17: IDF's headers use "asm".
     target_compile_options(${COMPONENT_LIB} PRIVATE -std=gnu17 -Wall -Wextra -Werror)
-    # fault.c has the function that takes its place.
-    target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")
+    # fault.c has the functions that take their place.
+    target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler"
+                          "-Wl,--wrap=xt_unhandled_exception" "-Wl,--wrap=panicHandler")
 endfunction()
 
 # Packs `folder` into the image of /rom at each build, and flashes it with the program. With a

@@ -18,8 +18,9 @@ A program ends in one of three ways:
 
 Nothing is kept of a program that ended: whoever started it is told by an event, once.
 
-On the [emulator](emulator.md#programs) all of this works. On the [Nano](nano.md#programs) programs run
-and exit, but so far a crash of theirs stops the whole computer, and they can't be stopped or paused.
+On the [emulator](emulator.md#programs) all of this works. On the [Nano](nano.md#programs) programs run,
+exit and crash, but so far they can't be stopped or paused from outside. The log there has a position in
+place of the function and line, which the [PC tool](../user/pc-link.md#log) adds.
 
 ## Functions
 

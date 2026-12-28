@@ -109,7 +109,7 @@ def read_output(board, first):
     """What the board wrote from this line of the log on, with the names of the functions."""
     lines = []
     for line in board.log[first:]:
-        lines += [make_plain(line), *board.functions.explain(line)]
+        lines += [board.functions.name_place(make_plain(line)), *board.functions.explain(line)]
     return lines
 
 

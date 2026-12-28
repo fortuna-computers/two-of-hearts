@@ -272,7 +272,7 @@ def show_log(computer, name):
     """Until the link ends. Returns what to say then."""
     try:
         for line in computer.follow_log():
-            for one in [make_plain(line), *computer.functions.explain(line)]:
+            for one in [computer.functions.name_place(make_plain(line)), *computer.functions.explain(line)]:
                 print(one, flush=True)
     except Crashed:
         # Leaving lets it end, if it has no terminal.

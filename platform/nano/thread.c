@@ -1,6 +1,7 @@
 #include <stdatomic.h>
 #include <string.h>
 
+#include "esp_attr.h"
 #include "esp_cpu.h"
 #include "esp_heap_caps.h"
 #include "esp_private/systimer.h"
@@ -70,6 +71,15 @@ void threads_free_ended(void)
         thread_free(t);
         t = next;
     }
+}
+
+Thread *IRAM_ATTR threads_find(bool (*wanted)(const Thread *))
+{
+    Thread *t = atomic_load(&living);
+
+    while (t && !wanted(t))
+        t = atomic_load(&t->next);
+    return t;
 }
 
 static void start(void *arg)

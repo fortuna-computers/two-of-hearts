@@ -179,6 +179,37 @@ end INT 0
 wait_text shown '^-- the emulator ended or restarted; waiting for it --$' 2
 [ "$(grep -c 'kernel: stopped$' "$tmp/shown")" -eq 2 ] || fail "not both: $(cat "$tmp/shown")"
 
+# The function and line where a program of the board crashed. The PC's own program and addr2line do in
+# place of the board's.
+mkdir "$tmp/bin"
+ln -s "$(command -v addr2line)" "$tmp/bin/riscv32-esp-elf-addr2line"
+place=$(nm "$BUILD/test/programs/bad-read.prog" | sed -n 's/^0*\([0-9a-f]*\) t crash$/0x\1/p')
+PATH=$tmp/bin:$PATH python3 - "$(dirname "$tool")" "$BUILD/test/programs" "$place" <<'END' || fail "the place of a crash"
+import pathlib
+import sys
+
+sys.path.insert(0, sys.argv[1])
+from pc_link import functions
+
+functions.PROGRAMS = pathlib.Path(sys.argv[2]).resolve()
+nano = functions.NanoFunctions()
+start = "3.120 program: ERROR: "
+
+
+def check(line, expected):
+    if (found := nano.name_place(line)) != expected:
+        sys.exit(f"{line}\ngave {found}")
+
+
+check(f"{start}bad-read (3) crashed: read from 0x8, in position {sys.argv[3]}",
+      f"{start}bad-read (3) crashed: read from 0x8, in crash, bad-read.c:5")
+for same in (f"{start}no-such (3) crashed: read from 0x8, in position {sys.argv[3]}",
+             f"{start}bad-read (3) crashed: read from 0x8, in position 0xffffff0",
+             f"{start}bad-read (3) crashed: read from 0x0, in code outside the program",
+             f"3.120 test: bad-read (3) crashed: read from 0x8, in position {sys.argv[3]}"):
+    check(same, same)
+END
+
 # Crashes: not under ThreadSanitizer, which would report them as its own.
 if [ -z "$SANITIZE" ]; then
     start one

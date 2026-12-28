@@ -43,7 +43,10 @@ def _copy(line, functions):
             sys.stdout.buffer.write(piece)
             text += piece
             if piece.endswith(b"\n"):
-                for name in functions.explain(text.decode("utf-8", "replace").rstrip("\r\n")):
+                line_text = text.decode("utf-8", "replace").rstrip("\r\n")
+                if (named := functions.name_place(line_text)) != line_text:  # again, with the names
+                    sys.stdout.buffer.write(named.encode() + b"\n")
+                for name in functions.explain(line_text):
                     sys.stdout.buffer.write(name.encode() + b"\n")
                 text = b""
         sys.stdout.buffer.flush()

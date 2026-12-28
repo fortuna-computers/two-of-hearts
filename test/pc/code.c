@@ -1,4 +1,5 @@
-/* Programs, what test/platform/code.c doesn't have: Linux's files, crashes and stops. What
+/* Programs, what test/platform/code.c doesn't have: Linux's files, what a crash needs of Linux, and stops of
+ * other threads. What
  * ThreadSanitizer can't run is in stuck.c. */
 #include <dirent.h>
 #include <stdlib.h>
@@ -132,116 +133,28 @@ static void test_stack_counts(void)
 
 /* ---- Crashes ---- */
 
-static atomic_int calls;
-static atomic_bool let_go;
-
-/* Waits, in a call, for let_go. Wakes alone don't end it. */
-static long wait_to_be_let_go(void *context, long number, const long args[6])
+static void test_no_addr2line(void)
 {
-    (void)context;
-    (void)number;
-    (void)args;
-    atomic_fetch_add(&calls, 1);
-    while (!atomic_load(&let_go))
-        thread_sleep(1);
-    return 7;
+    char *path = strdup(getenv("PATH"));
+    int files = open_files();
+
+    setenv("PATH", "/nowhere", 1);
+    check_crash("bad-write", "write to 0x8", "position 0x");
+    setenv("PATH", path, 1);
+    check_crash("bad-write", "write to 0x8", "crash, bad-write.c:8");
+    CHECK(open_files() == files);
+    free(path);
 }
+
+/* ---- Stops ---- */
+
+static atomic_int calls;
 
 static void wait_for_call(void)
 {
     while (atomic_load(&calls) == 0)
         thread_sleep(1);
 }
-
-static void check_crash(const char *name, const char *what, const char *where)
-{
-    Code *code = load(name);
-    CodeEnd end = run(code, NULL, NULL);
-
-    CHECK(end.reason == CODE_CRASHED);
-    CHECK(strncmp(end.what, what, strlen(what)) == 0);
-    CHECK(strncmp(end.where, where, strlen(where)) == 0);
-    if (atomic_load(&test_failures) > 0) {
-        test_print(end.what);
-        test_print(" | ");
-        test_print(end.where);
-        test_print("\n");
-    }
-    code_unload(code);
-}
-
-static void test_crashes(void)
-{
-    Code *code = load("call");
-    Running other;
-    int files = open_files();
-
-    atomic_store(&calls, 0);
-    atomic_store(&let_go, false);
-    start_running(&other, code, wait_to_be_let_go, NULL);
-    wait_for_call();
-
-    check_crash("bad-write", "write to 0x8", "crash, bad-write.c:8");
-    check_crash("bad-read", "read from 0x8", "crash, bad-read.c:8");
-    check_crash("overflow", "write to 0x", "use_all_stack, overflow.c:");
-    check_crash("null-call", "read from 0x0", "code outside the program");
-    check_crash("invalid", "invalid instruction", "main, invalid.c:4");
-    CHECK(open_files() == files);
-
-    atomic_store(&let_go, true);
-    check_finished(finish(&other), 7);
-    code_unload(code);
-}
-
-static void test_no_addr2line(void)
-{
-    char *path = strdup(getenv("PATH"));
-
-    setenv("PATH", "/nowhere", 1);
-    check_crash("bad-write", "write to 0x8", "position 0x");
-    setenv("PATH", path, 1);
-    free(path);
-}
-
-/* The same thread runs programs again after a crash and after a stop. */
-static void run_several(void *arg)
-{
-    Running *r = arg;
-    Code *bad = load("bad-write"), *overflow = load("overflow"), *answer = load("answer");
-    CodeEnd end;
-
-    for (int i = 0; i < 3; i++) {
-        code_run(bad, NULL, NULL, &end);
-        CHECK(end.reason == CODE_CRASHED);
-        code_run(answer, NULL, NULL, &end);
-        check_finished(end, 42);
-        code_run(overflow, NULL, NULL, &end);
-        CHECK(end.reason == CODE_CRASHED);
-        code_stop(thread_self());
-        code_stop(thread_self());
-        code_run(answer, NULL, NULL, &end); /* both count as one */
-        CHECK(end.reason == CODE_STOPPED);
-    }
-    code_run(answer, NULL, NULL, &end);
-    check_finished(end, 42);
-    code_unload(bad);
-    code_unload(overflow);
-    code_unload(answer);
-    atomic_store(&r->over, true);
-    thread_wake(r->owner);
-}
-
-static void test_same_thread(void)
-{
-    static Running r;
-
-    r.owner = thread_self();
-    CHECK(thread_create("several", run_several, &r, 65536, PRIORITY_NORMAL) != NULL);
-    while (!atomic_load(&r.over))
-        thread_sleep(FOREVER);
-}
-
-/* ---- Stops ---- */
 
 /* As a call that waits will do: it ends when woken. */
 static long wait_for_wake(void *context, long number, const long args[6])
@@ -340,9 +253,7 @@ void kernel_main(void)
     test_linux_files();
     test_nothing_left_behind();
     test_stack_counts();
-    test_crashes();
     test_no_addr2line();
-    test_same_thread();
     test_stop_in_call();
     test_call_ends_first();
     test_stop_before_start();

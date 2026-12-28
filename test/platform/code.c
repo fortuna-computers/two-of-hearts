@@ -1,4 +1,4 @@
-/* Loading and running programs that behave. How they crash is in test/pc/code.c. */
+/* Loading and running programs, and how they crash. Stops from outside are in test/pc/code.c. */
 #include <limits.h>
 #include <stdlib.h>
 
@@ -166,6 +166,104 @@ static void test_stop_oneself(void)
     code_unload(code);
 }
 
+/* ---- Crashes ---- */
+
+/* The board leaves the names of the functions to the PC tool. */
+#ifdef ESP_PLATFORM
+#define WHERE(names) "position 0x"
+#define OVERFLOW "stack overflow"
+#else
+#define WHERE(names) names
+#define OVERFLOW "write to 0x"
+#endif
+
+static const struct {
+    const char *name, *what, *where;
+} crashes[] = {
+    { "bad-write", "write to 0x8", WHERE("crash, bad-write.c:8") },
+    { "bad-read", "read from 0x8", WHERE("crash, bad-read.c:8") },
+    { "overflow", OVERFLOW, WHERE("use_all_stack, overflow.c:") },
+    { "null-call", "read from 0x0", "code outside the program" },
+    { "invalid", "invalid instruction", WHERE("main, invalid.c:4") },
+};
+
+static atomic_int calls;
+static atomic_bool let_go;
+
+/* Waits, in a call, for let_go. Wakes alone don't end it. */
+static long wait_to_be_let_go(void *context, long number, const long args[6])
+{
+    (void)context;
+    (void)number;
+    (void)args;
+    atomic_fetch_add(&calls, 1);
+    while (!atomic_load(&let_go))
+        thread_sleep(1);
+    return 7;
+}
+
+static void wait_for_call(void)
+{
+    while (atomic_load(&calls) == 0)
+        thread_sleep(1);
+}
+
+static void test_crashes(void)
+{
+    Code *code = load("call");
+    Running other;
+
+    atomic_store(&calls, 0);
+    atomic_store(&let_go, false);
+    start_running(&other, code, wait_to_be_let_go, NULL);
+    wait_for_call();
+
+    for (size_t i = 0; i < sizeof crashes / sizeof crashes[0]; i++)
+        check_crash(crashes[i].name, crashes[i].what, crashes[i].where);
+
+    atomic_store(&let_go, true);
+    check_finished(finish(&other), 7);
+    code_unload(code);
+}
+
+/* The same thread runs programs again after a crash and after a stop. */
+static void run_several(void *arg)
+{
+    Running *r = arg;
+    Code *bad = load("bad-write"), *overflow = load("overflow"), *answer = load("answer");
+    CodeEnd end;
+
+    for (int i = 0; i < 3; i++) {
+        code_run(bad, NULL, NULL, &end);
+        CHECK(end.reason == CODE_CRASHED);
+        code_run(answer, NULL, NULL, &end);
+        check_finished(end, 42);
+        code_run(overflow, NULL, NULL, &end);
+        CHECK(end.reason == CODE_CRASHED);
+        code_stop(thread_self());
+        code_stop(thread_self());
+        code_run(answer, NULL, NULL, &end); /* both count as one */
+        CHECK(end.reason == CODE_STOPPED);
+    }
+    code_run(answer, NULL, NULL, &end);
+    check_finished(end, 42);
+    code_unload(bad);
+    code_unload(overflow);
+    code_unload(answer);
+    atomic_store(&r->over, true);
+    thread_wake(r->owner);
+}
+
+static void test_same_thread(void)
+{
+    static Running r;
+
+    r.owner = thread_self();
+    CHECK(thread_create("several", run_several, &r, 65536, PRIORITY_NORMAL) != NULL);
+    while (!atomic_load(&r.over))
+        thread_sleep(FOREVER);
+}
+
 void kernel_main(void)
 {
     test_not_programs();
@@ -175,5 +273,7 @@ void kernel_main(void)
     test_gate();
     test_memory();
     test_stop_oneself();
+    test_crashes();
+    test_same_thread();
     test_end();
 }

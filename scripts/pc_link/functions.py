@@ -9,6 +9,7 @@ import subprocess
 from .library import ROOT
 
 OS_ELF = ROOT / "build/nano/os/two-of-hearts.elf"
+PROGRAMS = ROOT / "build/nano/programs"
 TESTS_ELF = ROOT / "build/nano/tests/two-of-hearts-tests.elf"
 
 
@@ -20,6 +21,10 @@ class EmulatorFunctions:
         crashed emulator waits for whoever is connected to leave."""
         self._folder = pathlib.Path(f"/proc/{process}")
         self._program = None  # as the emulator writes its own path
+
+    def name_place(self, line):
+        """A line of the log, as it is: the emulator finds by itself where a program crashed."""
+        return line
 
     def explain(self, line):
         """What to show after this line of a report, as a list of lines."""
@@ -58,6 +63,23 @@ class NanoFunctions:
 
     def __init__(self):
         self._program = None
+
+    def name_place(self, line):
+        """A line of the log. If it says that a program crashed "in position 0x15e", the same with the
+        function and the line there, such as "in crash, bad-read.c:8"."""
+        found = re.search(r" program: ERROR: (\S+) \(\d+\) crashed: .*, in (position (0x[0-9a-f]+))", line)
+        if not found:
+            return line
+        program = PROGRAMS / f"{pathlib.PurePath(found[1]).name}.prog"
+        addr2line = _find_addr2line()
+        if not addr2line or not program.exists():
+            return line
+        done = subprocess.run([addr2line, "-sf", "-e", program, found[3]], capture_output=True, text=True)
+        names = done.stdout.splitlines()
+        if len(names) != 2 or names[0] == "??":
+            return line
+        place = names[1].partition(" (discriminator")[0]
+        return f"{line[:found.start(2)]}{names[0]}, {place}{line[found.end(2):]}"
 
     def explain(self, line):
         """What to show after this line of a report, as a list of lines."""
