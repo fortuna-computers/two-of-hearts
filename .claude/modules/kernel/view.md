@@ -133,7 +133,8 @@ typedef struct {
 Error db_update(Database *db, const Change *changes);   /* ends with { 0 } */
 ```
 
-- **Left out by Claude, not discussed yet** (2026-12-27): `db_add`, `db_move`, `db_copy`; how a stream, link or folder is created in a folder. Claude's proposals, not agreed: a text with a zero character makes the file refused, with its line; an empty key is written `~2` in a path.
+- **Creating a folder, link, stream or block in memory** (Andre, 2026-12-27; Decisions, "Things in a folder are created with `db_update`"): one `db_update` with the name as an object and its keys, such as `music`, `music/type = "link"`, `music/to = "/sd2/music"`. The owner of the folder reads `type`, and creates it or refuses; a name that exists is `ERROR_FILE_EXISTS` there, while an ordinary database replaces the value. Files are created by opening them.
+- **Not discussed yet** (2026-12-27): renaming, moving, copying (`db_rename`, `db_move`, `db_copy`). Claude's proposals, not agreed: a text with a zero character makes the file refused, with its line; an empty key is written `~2` in a path.
 - **Streams and blocks** (Andre, 2026-12-27; what each does: "Streams", "Blocks" and "The small choices of streams and blocks"):
 
 ```c
@@ -155,9 +156,9 @@ Error block_map(Block *block, void **memory);
   `how` is made of `OPEN_READ`, `OPEN_WRITE`, `OPEN_CREATE`, `OPEN_NEW`, `OPEN_EMPTY` and `OPEN_END`. `block_write` takes `AT_END` as a position.
 - **Threads: Claude's proposals, not agreed yet** (2026-12-27), for 7.5a:
   - Waiting for a change: the program keeps the number of the last change it saw, so that one between reading and waiting isn't missed, and one thread's wait doesn't clear it for another.
-  - A call that reads several keys in one step, as `db_update` changes them; `db_move` and `db_copy` say whether to replace what exists; a separate call adds to a list and returns the position.
+  - `db_move` and `db_copy` say whether to replace what exists.
   - A lock belongs to a thread, not to the open resource.
-- **Left for the `/design` session of 7.5a**: `db_add` as above; the calls that read and change each type; changing several keys at once (`db_update`); removing, renaming, moving; waiting for a change; how the line of an invalid file comes back; the callbacks of the modules that receive these changes, and who owns the memory of a text that a `get` returns. Each checked for threads (DECISIONS "The calls for resources are safe with threads").
+- **Left for 7.5a**: renaming, moving and copying; waiting for a change; how the line of an invalid text comes back when it is saved over an open database; the callbacks of the modules that receive these changes. Each checked for threads (DECISIONS "The calls for resources are safe with threads").
 
 ## Decisions
 
@@ -184,6 +185,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
 - **2026-12-27, `db_set_empty` and `db_remove` (7.5a).** (Andre.) Why: without the first no program can write `[]` or `{}`, and lists and objects are always created on purpose, so `a/0` is never guessed to be one or the other; without the second a key can't be taken out, since TOML has no `null`. The cost: a call for each new level of a nested value.
 - **2026-12-27, Programs read and change comments (7.5a).** (Andre.) With two calls, by the key the comment explains. Why: a comment is a property of its key, and a program that doesn't care never meets one. The cost: a TOML file renamed to `.json` loses its comments at the next save. Rejected: no calls, with comments only for who edits the text.
 - **2026-12-27, `db_update` stays (7.5a).** (Andre.) Why: some keys only make sense together, such as the width and height of the screen, and POSIX's `tcsetattr` changes several settings in one call; two threads can't leave a mix. The cost: a module whose settings depend on each other must receive several changes together. Rejected: leaving it out until something needs it.
+- **2026-12-27, Things in a folder are created with `db_update` (7.5a).** (Andre.) Why: a folder is a database, the call already exists, and all or nothing means nobody sees a link without its target. The cost: long to write, and a misspelled key is noticed only when the program runs; the C library can have helpers such as `create_link`, unknown to the kernel. Rejected: `db_add`, a second way to do nearly the same.
 
 ## Open design questions
 
