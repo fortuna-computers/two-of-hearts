@@ -456,6 +456,14 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - `list` works on a copy of the names. Why: `names_add` is the caller's and may be slow, so no lock is held meanwhile.
   - Decimals: the Nano's C library is exact in both directions (tested with the hard cases), so we have no code of our own for them. The smallest ones, below 2.2e-308, may be written with other digits than on the PC.
 
+- **2026-12-28, Small choices while building TOML (7.5a2).** (Claude's.)
+  - The comment of a list written as `[[a]]` goes to its first item. Why: the list has no line of its own, and otherwise the comment would be lost.
+  - A list in one line stays in one line, also with a long text in it, which gets `\n`. Why: the plan's two rules meet there, and one line is the simpler result.
+  - Control characters that have a short form, such as `\t`, are written in it, and the others as `\u`. Why: it is easier to read, and JSON does the same with the same code.
+  - The year 0 is accepted in dates. Why: RFC 3339 has it; Python's library refuses it, so `database-text.py` checks such a date with the year 2000.
+  - Once a dotted key has used a table that only the way to a header had made, no header can define it. Why: the specification isn't clear, and Python's `tomllib` does the same.
+  - How each table was defined is in a table of hashes of the reader. Why: a `Node` stays small, and this matters only during the reading.
+
 ## Open design questions
 
 - Links that the kernel registers, such as `/bin`: a known path that isn't a module's. For the POSIX layer.
