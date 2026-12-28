@@ -342,7 +342,7 @@ Sectors only: numbered blocks of 512 bytes, with no idea of files. The FAT code 
   | Card | the whole start | 52.7 ms | 52.9 ms |
 
   - A card that is taken out is noticed by the first status asked after it, in under 0.1 ms. One that was just put in answered CMD0 and CMD8 at the first try, and then started at once, in 73 ms.
-  - None of it disturbs the video, nor does the card going in or out: no late buffer, no lost frame, the slowest buffer at 76% of its time.
+  - None of it disturbs the video, nor does the card going in or out: no late buffer, no lost frame, the slowest buffer at 76% of its time. That is the video's timing; nobody watched the monitor, where a dip of LDO 4, which also feeds VGA B1 and B0, could show as a blink of blue. To look at when 5.6 is tried by hand.
   - CMD0 resets the card, so CMD0 and CMD8 are only for a card that isn't started. Cards from before SD 2.0 (up to 2 GB) don't know CMD8 (OPEN_QUESTIONS).
 
 #### Network
