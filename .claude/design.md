@@ -660,7 +660,7 @@ All decided, except what is marked "to define" or "to test":
 
 A program starts with 64 KB and grows in pieces, each twice the one before (DECISIONS). Shared blocks are apart.
 
-**Memory protection: the trial** (measured 2026-12-27, `bringup/protection`, IDF 6.1.1, core 0). It works whole: a program in user mode reaches only its code, variables and stack. Two things of ours are needed, the chip's module of permissions (PMS) and a table of vectors, both small. Waits for Andre's answer (OPEN_QUESTIONS "Memory protection after the trial").
+**Memory protection: the trial** (measured 2026-12-27, `bringup/protection`, IDF 6.1.1, core 0). It works whole: a program in user mode reaches only its code, variables and stack. Two things of ours are needed, the chip's module of permissions (PMS) and a table of vectors, both small. Andre's answer: build all of it (`modules/kernel/platform.md` "Memory protection after the trial (5.1d2)").
 - **Refused**, each as a fault with the address: reading and writing the kernel's variables, both heaps, another program's memory and the kernel's code, also through the addresses without cache; the flash, address 0, the peripherals' registers and the interrupt controller; jumping into the kernel, another program or its own variables and stack; writing its own code or outside its part of the stack; machine-mode instructions. For some registers the fault's `mepc` is one instruction off, but the address is right.
 - **What the bootloader locks**, on core 0 only: entries 0 to 3 and 27. On core 1 it leaves the list empty.
   - 0, the interrupt controller: closed to user mode anyway, by the controller itself.

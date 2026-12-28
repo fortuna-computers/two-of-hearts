@@ -1,10 +1,10 @@
 # Memory protection in the kernel (5.1d2)
 
-Goal: on the board, a program that touches memory that isn't its own ends alone, as a crash. After 5.1d1 and Andre's answer to its report.
+Goal: on the board, a program that touches memory that isn't its own ends alone, as a crash.
 
-**Read the results in `design.md` "Memory of a program" first.** This plan supposes that the trial worked whole. If only part did, it needs a short `/planning` with Andre's choice; if nothing did, the task closes, and the option doesn't exist on the Nano.
+**Read the results in `design.md` "Memory of a program" first.** The trial worked whole, and Andre agreed to build all of it (2026-12-28). The steps below were written before the trial: where they differ from its results, the results win. They add our own table of vectors (which changes steps 5, 7 and 8) and the module of permissions (step 2), and the lock on the kernel's code and constants stays.
 
-Decisions: `modules/kernel/platform.md` "Memory protection on the Nano (5.1d)".
+Decisions: `modules/kernel/platform.md` "Memory protection on the Nano (5.1d)" and "Memory protection after the trial (5.1d2)".
 
 ## Steps
 
