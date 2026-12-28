@@ -1,6 +1,6 @@
 # resolver
 
-The heart of the kernel: programs reach everything by a path, as a stream, a block or a database, and the resolver finds the module that has it and calls it. The common work is here, so that modules stay small. It joins the old `resolver` and `view` (DECISIONS "`resolver` and `view` are one module"). Tasks 7.4, 7.23 and 7.24 (finding, registering, files), 7.5a1 to 7.5a6 (databases), 7.5b1 to 7.5b4 (streams and blocks), 7.5c (what databases need of streams). Design finished on 2026-12-28 (Andre).
+The heart of the kernel: programs reach everything by a path, as a stream, a block or a database, and the resolver finds the module that has it and calls it. The common work is here, so that modules stay small. It joins the old `resolver` and `view` (DECISIONS "`resolver` and `view` are one module"). Tasks 7.4, 7.23 and 7.24 (finding, registering, files), 7.5a1 to 7.5a6 (databases), 7.5b1 to 7.5b4 (streams and blocks), 7.5c1 to 7.5c4 (what databases need of streams). Design finished on 2026-12-28 (Andre).
 
 The choices without a reference are in Decisions, "The small choices".
 
@@ -126,6 +126,7 @@ typedef struct {
 2. The calls: open and close the database, read the value of a key, set the value of a key, go through the values.
 
 - **A file open as a database and as text at once**: the text is the database as last flushed (Decisions, "Changes are seen by others after the flush"). If the text saved isn't valid, the save fails with the line, and nothing changes (DECISIONS "Invalid text saved over an open database is refused").
+- **Saving the text of a database** changes only what was edited since the text was opened (Decisions, "A saved text is compared with the text that was opened"). Each program that writes it has a draft of its own until the save.
 - **A file being written as text can't be opened as a database**: an error, "being written"; if it is only being read, it opens (DECISIONS "A file being written as text can't be opened as a database").
 - **Values inside values**: a key is a path with slashes, `players/1/name`, in every database, folders too (`song.mp3/size`) (DECISIONS "A key is a path with slashes").
 - **Types**: one call per type to read and one to change, such as `db_get_int(db, "score", &score)`; another type there is an error, and a call tells the type of a value (DECISIONS "One call per type of value").
@@ -423,6 +424,21 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - An action, `do resolver read PATH`. Why: no program can try the calls before `process`.
   - Not in what Andre saw, chosen while writing the plan: a module's `read` or `write` with NULL instead of memory only says whether it could, and takes nothing. Why: `res_wait` must ask without taking a message.
   - The same: a save of a mapped file writes only the pieces that differ. Why: the kernel can't see writes through a pointer, and an unchanged file should keep its date.
+
+- **2026-12-28, A saved text is compared with the text that was opened (7.5c).** (Andre.) When the text of an open database is saved, the kernel changes only the keys that differ from the text as it was when it was opened. Why: a value that changes by itself, such as `time` in `/dev/clock`, isn't put back to what it was, and what others changed meanwhile stays. The cost: a copy of the original while the text is open for writing, and a program must keep it open from reading to saving, as our editor (4.3) will. One that closes it and opens it again to save, such as vi, is compared with the text of the second open, so it does put those values back. Rejected: comparing with the database as it is at the save.
+
+- **2026-12-28, A folder tells of new files, and of sizes at the close (7.5c).** (Andre.) fs and `ramdisk` call `resolver_changed` when an open creates a file, and when a file that was written or emptied is closed. Why: a file manager can trust the notice, and a long recording doesn't wake it at each write. The cost: a little code in both. Rejected: only what goes through the folder (new files would be missed); no subscribing to folders.
+
+- **2026-12-28, The plan of databases with streams (7.5c).** (Claude's picks, Andre agreed.)
+  - Who flushed a change hears of it too. Why: telling them apart needs more state, and reading again does no harm.
+  - A key that doesn't exist can be subscribed to.
+  - A folder tells only of what is directly in it. What the PC changes in the emulator's folder isn't noticed.
+  - A subscription goes on after `db_close`, until its stream is closed.
+  - Who opens the text of a database to write gets a draft of their own, seen by others after the save, and thrown away after a crash. Why: the same rule as for the changes of a database.
+  - If nobody changed the database since the text was opened, a file gets the text exactly as it was written. Otherwise only the edits are applied, and the layout is made again. Why: an edit by hand keeps its blank lines. Refines DECISIONS "When database changes are saved", where the changes were always made one by one.
+  - The same key changed by the text and by another program: the last save wins.
+  - The text of a module's database is that of the moment of the open. A folder can't be opened as text.
+  - A mapped file can't be opened as a database, nor the reverse: "file open". Why: the two would share memory while the text changes size.
 
 ## Open design questions
 

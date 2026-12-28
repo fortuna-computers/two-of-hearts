@@ -23,7 +23,7 @@ Decisions: `modules/kernel/resolver.md` "Databases", "A save follows a renamed f
 - `db_set_null` is allowed when the file is JSON now. At a save as TOML, a null anywhere is `ERROR_NOT_SUPPORTED`, and so is a root that isn't an object: possible only after a rename. Infinite decimals and `nan`: allowed in TOML; in JSON `ERROR_BAD_REQUEST` from the call, `ERROR_NOT_SUPPORTED` from the save.
 - `db_set_comment` when the file is JSON now: `ERROR_NOT_SUPPORTED`; `db_get_comment` gives an empty text.
 - A text larger than 1 MB isn't saved: `ERROR_FILE_TOO_BIG`.
-- Not here, but in 7.5c: a file that is open as text for writing (nobody can yet), and text of an open database.
+- Not here, but in 7.5c4: a file that is open as text for writing (nobody can yet), and text of an open database.
 
 ## Tests
 
@@ -44,4 +44,4 @@ On the Nano, the time of a save of a 2 KB settings file on a card, in `doc/`.
 
 ## Documents
 
-`doc/internals/database.md`: files. `doc/internals/resolver.md`: what programs' calls are left (streams, blocks). The user's documentation gets nothing until a program can use it. Code map. `STATUS.md`: databases are done, but for 7.5c.
+`doc/internals/database.md`: files. `doc/internals/resolver.md`: what programs' calls are left (streams, blocks). The user's documentation gets nothing until a program can use it. Code map. `STATUS.md`: databases are done, but for 7.5c1 to 7.5c4.

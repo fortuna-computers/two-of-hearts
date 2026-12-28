@@ -48,4 +48,4 @@ Blocks in memory: `block_resize` keeps the contents and fills with zeros; refuse
 
 ## Documents
 
-`doc/internals/block.md`: mapping and saving; `doc/internals/memory-block.md`, new; `resolver.md`: `map`. Code map. `STATUS.md`: streams and blocks are done; 7.5c is next.
+`doc/internals/block.md`: mapping and saving; `doc/internals/memory-block.md`, new; `resolver.md`: `map`. Code map. `STATUS.md`: streams and blocks are done; 7.5c1 is next.

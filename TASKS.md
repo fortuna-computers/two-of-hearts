@@ -32,7 +32,7 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 4.3 Kshell's commands on resources, `run`, `kill` and the text editor. | 7.4, 7.5, 7.7, 7.8 | ✅ | | | |
+| 4.3 Kshell's commands on resources, `run`, `kill` and the text editor, which keeps the text open from reading to saving (`modules/kernel/resolver.md`, 7.5c). | 7.4, 7.5, 7.7, 7.8 | ✅ | | | |
 
 ### 5. Kernel drivers (ESP32-P4) and interfaces
 
@@ -73,7 +73,10 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.5b2 Files as streams and blocks. Plan: `.claude/plans/files-as-streams.md`. | 7.5b1 | ✅ | ✅ | M | Opus |
 | 7.5b3 Streams in memory, pipes included. Plan: `.claude/plans/streams-memory.md`. | 7.5b1 | ✅ | ✅ | M | Opus |
 | 7.5b4 Blocks in memory, and mapping, also of files. Plan: `.claude/plans/blocks-memory.md`. | 7.5b2 | ✅ | ✅ | M | Opus |
-| 7.5c Databases with streams: `db_subscribe`; a database opened and saved as text; a file open as text for writing can't be opened as a database; a file that is mapped (7.5b4) and also a database. Design: `modules/kernel/resolver.md`. | 7.5a, 7.5b | ✅ | | | Opus |
+| 7.5c1 Hearing of changes in a database: `db_subscribe`, `resolver_changed`. Plan: `.claude/plans/database-subscribe.md`. | 7.5a6, 7.5b1 | ✅ | ✅ | M | Opus |
+| 7.5c2 Folders tell of files created and closed in them, in fs and `ramdisk`. Plan: `.claude/plans/folder-changes.md`. | 7.5c1 | ✅ | ✅ | S | Opus |
+| 7.5c3 Databases of modules as text, read and saved. Plan: `.claude/plans/database-text.md`. | 7.5a6, 7.5b2, 7.5c1 | ✅ | ✅ | M | Opus |
+| 7.5c4 A file as text and as a database at once, or mapped. Plan: `.claude/plans/database-files-text.md`. | 7.5b4, 7.5c3 | ✅ | ✅ | M | Opus |
 | 7.8 `process`: `/proc`, programs, threads, memory, `signals`; what each program has open, locks and waiting. Its folders and entries are databases of `resolver` (7.5). Large: may be designed in parts. | 7.4, 7.5 | | | | Opus |
 | 7.6 `ipc`: the streams, blocks, databases and mutexes that programs create, in `/share` and `/proc`. | 7.8 | ✅ | | | Opus |
 | 7.9a The log writes only to memory, and a thread sends it to the cable. Plan: `.claude/plans/log-thread.md`. | | ✅ | ✅ | M | Opus |
