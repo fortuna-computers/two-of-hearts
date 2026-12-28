@@ -85,7 +85,7 @@ try 1 '^nobody: no such driver or module; show lists them$' "${one[@]}" set nobo
 try 1 '^sound has no value "x"; show sound lists them$' "${one[@]}" show sound.x
 try 1 '^sound has no value ""; show sound lists them$' "${one[@]}" show sound.
 
-try 0 '/tmp: files of /tmp' "${one[@]}" do resolver find /tmp
+try 0 '/tmp: folder' "${one[@]}" do resolver find /tmp
 try 1 'no such file or folder' "${one[@]}" do resolver find /nothing
 
 try 0 '  do sound restart  .*' "${one[@]}" do sound

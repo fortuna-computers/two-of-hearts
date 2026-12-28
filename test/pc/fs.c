@@ -9,6 +9,7 @@
 #include "image.h"
 #include "log.h"
 #include "pc.h"
+#include "resolver.h"
 
 #define WAIT_FOR(condition) \
     while (!(condition))    \
@@ -288,6 +289,7 @@ void kernel_main(void)
     snprintf(path, sizeof path, "%s/card.img", folder);
     disk_init(path);
 
+    resolver_init();
     fs_init();
     fs_register(&events);
     drivers_start(platform_drivers);

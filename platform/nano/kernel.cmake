@@ -8,7 +8,8 @@ set(NANO_REQUIRES bootloader_support esp_app_format esp_driver_gpio esp_driver_i
 # Adds to the component all but the two main.c. Call it after idf_component_register.
 function(nano_add_kernel)
     file(GLOB sources CONFIGURE_DEPENDS ${NANO_ROOT}/kernel/*.c ${NANO_ROOT}/kernel/fs/*.c
-         ${NANO_ROOT}/kernel/pc-link/*.c ${NANO_ROOT}/kshell/*.c ${NANO_ROOT}/platform/nano/*.c ${NANO_ROOT}/platform/nano/*.S
+         ${NANO_ROOT}/kernel/pc-link/*.c ${NANO_ROOT}/kernel/resolver/*.c
+         ${NANO_ROOT}/kernel/utilities/*.c ${NANO_ROOT}/kshell/*.c ${NANO_ROOT}/platform/nano/*.c ${NANO_ROOT}/platform/nano/*.S
          ${NANO_ROOT}/platform/shared/*.c)
     file(GLOB others CONFIGURE_DEPENDS ${NANO_ROOT}/third_party/fatfs/*.c)
     list(REMOVE_ITEM sources ${NANO_ROOT}/kernel/main.c ${NANO_ROOT}/platform/nano/main.c)
@@ -28,6 +29,11 @@ function(nano_add_kernel)
         console_read=kernel_console_read mem_free=kernel_mem_free)
     # gnu17, not c17: IDF's headers use "asm".
     target_compile_options(${COMPONENT_LIB} PRIVATE -std=gnu17 -Wall -Wextra -Werror)
+    # MODULE of module.h: linker.lf keeps its list, and this gives its ends the names of the PC's
+    # linker.
+    target_link_libraries(${COMPONENT_LIB} INTERFACE
+        "-Wl,--defsym=__start_kernel_modules=_kernel_modules_start"
+        "-Wl,--defsym=__stop_kernel_modules=_kernel_modules_end")
     # sd.c: the SDMMC controller is never deleted.
     target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=sd_host_del_controller")
     # fault.c has the functions that take their place.

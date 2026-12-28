@@ -1,0 +1,15 @@
+# The list that MODULE makes (kernel/module.h). KEEP: nothing names its entries. For the same reason
+# the two main components are WHOLE_ARCHIVE, or the linker would leave whole modules out.
+[sections:kernel_modules]
+entries:
+    kernel_modules
+
+[scheme:kernel_modules_default]
+entries:
+    kernel_modules -> flash_rodata
+
+[mapping:kernel_modules]
+archive: *
+entries:
+    * (kernel_modules_default);
+        kernel_modules -> flash_rodata KEEP() SURROUND(kernel_modules)

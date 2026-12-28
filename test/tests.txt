@@ -21,6 +21,7 @@ devices             test/kernel/devices.c
 devices-network     test/kernel/devices-network.c
 devices-other       test/kernel/devices-other.c
 values              test/kernel/values.c
+utilities-queue     test/kernel/queue.c
 pc-link-packet      test/kernel/pc-link-packet.c
 pc-link-connection  test/kernel/pc-link-connection.c
 kshell-line         test/kshell/line.c
@@ -58,7 +59,7 @@ ramdisk             test/kernel/ramdisk.c               fresh
 ramdisk-shared      test/kernel/ramdisk-shared.c        fresh
 rom                 test/kernel/rom.c                   fresh
 resolver            test/kernel/resolver.c              fresh
-view                test/kernel/view.c                  fresh
+resolver-cards      test/kernel/resolver-cards.c        fresh
 i2c                 test/nano/i2c.c                     fresh
 sound               test/nano/sound.c                   fresh
 rtc                 test/nano/rtc.c                     fresh

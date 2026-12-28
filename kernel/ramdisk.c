@@ -2,8 +2,12 @@
 
 #include <string.h>
 
+#include "kernel.h"
+#include "module.h"
 #include "part.h"
 #include "platform.h"
+#include "resolver.h"
+#include "volume-open.h"
 
 #define PIECE_SIZE 4096
 #define FIRST_CAPACITY 4 /* pieces, in the first table of a file */
@@ -54,7 +58,7 @@ typedef struct {
     const char *name;
     size_t length;
     Entry *entry; /* NULL: nothing there */
-} Place;
+} Found;
 
 static Lock ramdisk_lock; /* covers all that follows, and all entries */
 static Entry main_folder;
@@ -234,7 +238,7 @@ static void take_from_folder(Entry *e)
 }
 
 /* target: of a link, or NULL. */
-static Error make_entry(const Place *place, FileType type, const char *target, Entry **made)
+static Error make_entry(const Found *place, FileType type, const char *target, Entry **made)
 {
     size_t target_size = target ? strlen(target) : 0;
 
@@ -342,11 +346,11 @@ static Entry *find_in_folder(const Entry *folder, const char *name, size_t lengt
 }
 
 /* OK also if there is nothing there, but its folder must exist. */
-static Error find_place(const char *path, Place *place)
+static Error find_place(const char *path, Found *place)
 {
     Error e = check_path(path);
 
-    *place = (Place){ .entry = &main_folder };
+    *place = (Found){ .entry = &main_folder };
     if (e != OK || !*path)
         return e;
     for (;;) {
@@ -366,7 +370,7 @@ static Error find_place(const char *path, Place *place)
 
 static Error find(const char *path, Entry **entry)
 {
-    Place place;
+    Found place;
     Error e = find_place(path, &place);
 
     *entry = place.entry;
@@ -377,7 +381,7 @@ static Error find(const char *path, Entry **entry)
 
 static Error find_to_open(const char *path, unsigned how, Entry **entry)
 {
-    Place place;
+    Found place;
     Error e = find_place(path, &place);
 
     if (e != OK)
@@ -597,7 +601,7 @@ static Error change(Volume *volume, const char *path, const FileChanges *changes
 static Error create(const char *path, FileType type, const char *target)
 {
     Entry *made;
-    Place place;
+    Found place;
 
     lock(&ramdisk_lock);
     Error e = find_place(path, &place);
@@ -669,7 +673,7 @@ static Error remove_path(Volume *volume, const char *path)
 }
 
 /* May this entry go to that place? */
-static Error check_rename(const Entry *entry, const Place *to)
+static Error check_rename(const Entry *entry, const Found *to)
 {
     for (const Entry *above = to->folder; above; above = above->folder)
         if (above == entry) /* it would be inside itself */
@@ -684,7 +688,7 @@ static Error check_rename(const Entry *entry, const Place *to)
 }
 
 /* With the lock. */
-static Error rename_entry(Entry *entry, const Place *to)
+static Error rename_entry(Entry *entry, const Found *to)
 {
     Error e = check_rename(entry, to);
 
@@ -708,7 +712,7 @@ static Error rename_entry(Entry *entry, const Place *to)
 static Error rename_path(Volume *volume, const char *from, const char *to)
 {
     Entry *entry;
-    Place place;
+    Found place;
 
     (void)volume;
     if (!*from || !*to)
@@ -826,7 +830,11 @@ void ramdisk_init(void)
     lock_init(&ramdisk_lock);
     main_folder = (Entry){ .type = FILE_FOLDER, .id = ++last_id, .changed = volume_now() };
     part_register(&part);
+    if (!resolver_add("tmp", volume_open_resource, &tmp))
+        kernel_crash("no memory for /tmp");
 }
+
+MODULE(ramdisk_init);
 
 Volume *ramdisk_volume(void)
 {

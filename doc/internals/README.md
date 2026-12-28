@@ -21,7 +21,7 @@ reaches `introspection` directly, and the cable without a driver. Its arrow come
 because programs can't use it: only the PC does, over the cable or, in the emulator, a socket.
 
 The diagram shows the whole design. What has a dashed border isn't built yet, and may
-still change. Of the resolver, only finding what is at a path is built. The filled drivers are those of the [emulator](emulator.md); the
+still change. Of the resolver, registering what modules have, and finding and opening it, are built. The filled drivers are those of the [emulator](emulator.md); the
 [Nano](nano.md) has only those of the I2C bus, the clock and the NVRAM. Of the userland, only small test programs exist, in the emulator.
 
 The POSIX layer is only for software ported from other systems. The system's own programs call
@@ -91,8 +91,7 @@ The common code above the drivers.
 - [fs.h](fs.md): the files of the cards, which it mounts by itself
 - [ramdisk.h](ramdisk.md): the files of `/tmp`
 - [rom.h](rom.md): the files of `/rom`, and their image
-- [resolver.h](resolver.md): finds what a path leads to
-- [view.h](view.md): how a module describes what it has, so that it is found by path
+- [resolver.h](resolver.md): finds what is at a path, and how a module registers what it has; `module.h` and `resolver/resource.h` too
 - [introspection.h](introspection.md): only for debugging: the state, values and actions of the drivers and modules, for programs
 - [pc-link.h](pc-link.md#pc-linkh): the board's side of the PC link
 
@@ -103,6 +102,7 @@ What the drivers and modules are built on, and the programs.
 - [platform.h](platform.md): what the kernel asks of the hardware or PC it runs on
 - [log.h](kernel-log.md): the lines the kernel writes, and how to write one
 - [part.h](parts.md#parth): registering a driver or module, its status and its actions
+- [utilities/queue.h](utilities.md): code that drivers and modules share: a queue
 - [value.h](parts.md#valueh): the tables of values
 - [volume.h](volume.md): files and folders: the interface of all file systems, and the FAT code
 - [program.h](kernel-programs.md): starting, stopping and pausing programs, and how they ended

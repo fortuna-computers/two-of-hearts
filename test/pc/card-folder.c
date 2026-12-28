@@ -13,6 +13,7 @@
 #include "image.h"
 #include "log.h"
 #include "pc.h"
+#include "resolver.h"
 
 #define SECOND INT64_C(1000000)
 #define DATE (INT64_C(1500000000) * SECOND + 123457) /* no card could keep it */
@@ -478,6 +479,7 @@ void kernel_main(void)
     if (!below)
         test_end();
     fs_add_volume(below);
+    resolver_init();
     fs_init();
     drivers_start(platform_drivers);
     fs_start();

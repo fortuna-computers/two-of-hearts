@@ -67,22 +67,15 @@ expect_crash misuse two-arguments     'action act: argument same is there twice'
 expect_crash misuse many-arguments    'action act has more than 8 arguments'
 expect_crash misuse add-volume-twice  'fs_add_volume called twice'
 expect_crash misuse add-volume-late   'fs_add_volume called too late'
-expect_crash misuse path-twice        'resolver_add: /dev/one is there already'
-expect_crash misuse path-inside       'resolver_add: /dev/one/two and /dev/one: one is inside the other'
-expect_crash misuse path-above        'resolver_add: /dev and /dev/one: one is inside the other'
-expect_crash misuse path-not-full     'resolver_add: "dev/two" isn'"'t a full, clean path"
-expect_crash misuse path-empty        'resolver_add: "" isn'
-expect_crash misuse path-root         'resolver_add: "/" isn'
-expect_crash misuse path-empty-name   'resolver_add: "/dev//two" isn'
-expect_crash misuse path-dot          'resolver_add: "/./two" isn'
-expect_crash misuse path-dots         'resolver_add: "/dev/.." isn'
-expect_crash misuse path-final-slash  'resolver_add: "/two/" isn'
-expect_crash misuse path-of-link      "resolver_add: /bin: a row can't be a link"
-expect_crash misuse many-paths        'resolver_add: /64: more than 64 paths'
-expect_crash misuse many-folders      ': more than 64 folders'
-expect_crash misuse remove-nothing    "resolver_remove: /dev isn't there"
-expect_crash misuse link-in-table     "resolver: /table/link: a row can't be a link"
-expect_crash misuse find-nothing      'resolver: /folder/name: its find said ok and gave nothing'
+expect_crash misuse type-empty        'resolver_add: "" can'"'t be a type"
+expect_crash misuse type-with-slash   'resolver_add: "sd/data" can'"'t be a type"
+expect_crash misuse type-with-dot     'resolver_add: ".." can'"'t be a type"
+expect_crash misuse type-long         'resolver_add: "a type of more than thirty-two letters" can'"'t be a type"
+expect_crash misuse mount-twice       'resolver_mount: /dev/card is mounted already'
+expect_crash misuse mount-not-device  "resolver_mount: /tmp isn't in /dev"
+expect_crash misuse mount-taken       'resolver_mount: there is another /tmp2'
+expect_crash misuse remove-twice      "resolver_remove: it isn't there"
+expect_crash misuse open-gives-nothing 'resolver: /dev/card/name: its open said ok and gave nothing'
 
 expect_crash crash call          'CRASH: reason 42'     crash_by_call
 expect_crash crash write-to-null 'memory fault at 0x0'  write_to_null

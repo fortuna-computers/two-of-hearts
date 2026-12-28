@@ -1,5 +1,6 @@
 /* The tests that any Volume must pass, on the one in memory. */
 #include "ramdisk.h"
+#include "resolver.h"
 
 #include "volume.h" /* the tests' own, beside this file */
 
@@ -16,6 +17,7 @@ static void put_many(Volume *v)
 
 void kernel_main(void)
 {
+    resolver_init();
     ramdisk_init();
 
     Volume *v = ramdisk_volume();

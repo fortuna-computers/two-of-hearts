@@ -1,6 +1,7 @@
 /* The module fs with several cards, on a driver that keeps them in memory. */
 #include "fs.h"
 #include "memory-cards.h"
+#include "resolver.h"
 #include "volume.h" /* the tests' own, beside this file */
 
 #define WAIT_FOR(condition) \
@@ -448,6 +449,7 @@ void kernel_main(void)
     for (size_t i = 1; i < CARDS; i++)
         make_card(&cards[i], 1000, 1);
 
+    resolver_init();
     fs_init();
     fs_register(&first_events);
     fs_register(&second_events);

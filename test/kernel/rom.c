@@ -3,6 +3,7 @@
 
 #include "log.h"
 #include "part.h"
+#include "resolver.h"
 #include "rom-table.h" /* made with the image */
 
 #define VOLUME_FROM_LINUX
@@ -262,6 +263,7 @@ void kernel_main(void)
 {
     uint64_t start = time_now_us();
 
+    resolver_init();
     rom_init();
     log_info("test", "rom_init: %u us", (unsigned)(time_now_us() - start));
     v = rom_volume();

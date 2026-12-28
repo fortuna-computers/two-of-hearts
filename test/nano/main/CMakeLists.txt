@@ -1,6 +1,7 @@
 include(${CMAKE_CURRENT_LIST_DIR}/../../../platform/nano/kernel.cmake)
 idf_component_register(SRCS "${NANO_ROOT}/platform/nano/main.c" "${NANO_ROOT}/test/build/main.c"
-                       PRIV_REQUIRES ${NANO_REQUIRES} esp_driver_gptimer)
+                       PRIV_REQUIRES ${NANO_REQUIRES} esp_driver_gptimer
+                       LDFRAGMENTS "${NANO_ROOT}/platform/nano/linker.lf" WHOLE_ARCHIVE)
 nano_add_kernel()
 # The Makefile makes the files. The header is there because the PC tool flashes only when the
 # program is another: with it, another image makes another program.

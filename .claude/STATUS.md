@@ -141,7 +141,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-28: the Nano has sound, the driver `sound` (5.9; `doc/internals/nano.md` "Sound"), and `do sound tone` plays 1 kHz for half a second, also in the emulator. All drivers run together in the OS. The board was left with the OS.
 
-- 2026-12-28: the resolver finds what is at any path, on the PC and the Nano, and `view` registers `/tmp`, `/rom` and the cards (7.4; `doc/internals/resolver.md`, `view.md`). In kshell: `show resolver`, `do resolver find /tmp`. Nothing opens anything by path yet: that is 7.5a, 7.5b and 7.8. The board was left with the test build: `make nano-flash` puts the OS back.
+- 2026-12-28: the new resolver finds and opens what is at any path; modules register with a type as text and start by themselves with `MODULE` (7.4, 7.23, 7.25; `doc/internals/resolver.md`). `/tmp`, `/rom` and the cards are there. In kshell: `show resolver`, `do resolver find /tmp`. Nothing reads or writes by path yet (7.5a, 7.5b). 7.23 and 7.25 were compiled for the Nano, and not run on it yet. The board was left with the test build: `make nano-flash` puts the OS back.
 
 ## Next
 - By hand, for Andre (5.9): `scripts/pc-link.py --nano do sound tone` at volumes 30 and 100 (`set sound.volume 30`): no click or hiss before and after; then `do sound restart` while it sounds.

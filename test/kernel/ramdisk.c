@@ -3,6 +3,7 @@
 
 #include "log.h"
 #include "part.h"
+#include "resolver.h"
 #include "volume.h" /* the tests' own, beside this file */
 
 #define PIECE 4096
@@ -414,6 +415,7 @@ static void measure(void)
 
 void kernel_main(void)
 {
+    resolver_init();
     ramdisk_init();
     v = ramdisk_volume();
     test_names();

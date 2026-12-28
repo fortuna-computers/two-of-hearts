@@ -2,6 +2,7 @@
 #include "part.h"
 #include "rom.h"
 #include "test.h"
+#include "resolver.h"
 
 static _Noreturn void give_up(const char *path)
 {
@@ -18,7 +19,10 @@ void *program_file(const char *name, size_t *size)
     File *file;
     size_t got = 0;
 
-    if (!part_find("rom")) /* the test build starts only the PC link */
+    /* The test build starts only the PC link. */
+    if (!part_find("resolver"))
+        resolver_init();
+    if (!part_find("rom"))
         rom_init();
     snprintf(path, sizeof path, "programs/%s.prog", name);
     if (volume_file_info(rom_volume(), path, &info) != OK ||

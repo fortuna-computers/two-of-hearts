@@ -58,7 +58,7 @@ $(PROGRAM_START): CFLAGS = $(PROGRAM_CFLAGS) -fno-builtin -fno-tree-loop-distrib
 object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
 KERNEL   := $(call object,$(filter-out $(NOT_BUILT),\
-              $(wildcard kernel/*.c kernel/fs/*.c kernel/pc-link/*.c kshell/*.c platform/pc/*.c \
+              $(wildcard kernel/*.c kernel/fs/*.c kernel/pc-link/*.c kernel/resolver/*.c kernel/utilities/*.c kshell/*.c platform/pc/*.c \
                 third_party/fatfs/*.c) platform/shared/elf-check.c platform/shared/tone.c))
 PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/card-folder.c test/pc/partition.c test/pc/fat.c \
               test/pc/fat-write.c test/pc/fs-saving.c test/pc/fs.c test/pc/rtc.c test/pc/nvram.c \
@@ -261,6 +261,7 @@ idf = @$(IDF_ENV) && { \
 
 nano: $(NANO)/version.h
 	$(call idf,platform/nano,os,build)
+	@$(IDF_ENV) && scripts/check-modules.sh $(NANO)/os/two-of-hearts.elf
 
 nano-flash: $(NANO)/version.h
 	$(call idf,platform/nano,os,-p $(PORT) flash)
@@ -303,6 +304,7 @@ $(NANO)/test/programs.made: $(NANO)/test/rom.made $(NANO)/programs.made
 
 nano-tests: $(NANO)/version.h $(NANO)/test/programs.made
 	$(call idf,test/nano,tests,build)
+	@$(IDF_ENV) && scripts/check-modules.sh $(NANO)/tests/two-of-hearts-tests.elf
 
 # make nano-test TESTS="lock queue" runs only those, and all that start with these names.
 nano-test: nano-tests $(BUILD)/libpc-link.so

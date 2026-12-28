@@ -1,12 +1,14 @@
 /* The tests of writing that any Volume must pass, on one of the module fs. */
 #include "fs.h"
 #include "memory-cards.h"
+#include "resolver.h"
 #include "volume.h" /* the tests' own, beside this file */
 
 void kernel_main(void)
 {
     make_card(&cards[0], 8000, 2);
     cards[0].inserted_at_start = true;
+    resolver_init();
     fs_init();
     drivers_start(drivers);
     fs_start();

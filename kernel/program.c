@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "log.h"
+#include "module.h"
 #include "part.h"
 #include "program_internal.h"
 
@@ -23,6 +24,8 @@ void programs_init(void)
     lock_init(&programs_lock);
     atomic_store(&initialized, true);
 }
+
+MODULE(programs_init);
 
 /* ---- Ending. All with the lock held ---- */
 

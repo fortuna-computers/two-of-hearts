@@ -10,6 +10,7 @@
 #include "ramdisk.h"
 #include "rom.h"
 #include "test.h"
+#include "resolver.h"
 
 /* ---- Everything fits ---- */
 
@@ -96,6 +97,7 @@ static void test_all_fits(void)
 void kernel_main(void)
 {
     programs_init();
+    resolver_init();
     fs_init();
     ramdisk_init();
     rom_init();

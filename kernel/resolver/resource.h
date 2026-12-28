@@ -1,0 +1,78 @@
+/* What a module gives the resolver: resources, each with its own functions.
+ * Full description: doc/internals/resolver.md */
+#ifndef RESOURCE_H
+#define RESOURCE_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "error.h"
+
+typedef enum {
+    RESOURCE_DATABASE,
+    RESOURCE_FOLDER, /* a database of what is in it */
+    RESOURCE_STREAM,
+    RESOURCE_BLOCK,
+    RESOURCE_FILE, /* a block, which the resolver also opens as a stream or a database */
+    RESOURCE_LINK,
+} ResourceType;
+
+typedef struct Resource Resource;
+typedef struct DbValue DbValue;
+typedef struct DbChange DbChange;
+
+/* What `list` tells of each name. */
+typedef struct {
+    ResourceType type;
+    uint64_t size;   /* bytes; 0 for what has no size */
+    int64_t changed; /* microseconds since 1970, UTC */
+    bool executable, read_only;
+} Details;
+
+/* Who asked for a list. */
+typedef struct Names Names;
+struct Names {
+    Error (*add)(Names *names, const char *name, const Details *details);
+};
+
+/* `list` calls it for each name, and stops at an error, which it returns. details can be NULL. */
+static inline Error names_add(Names *names, const char *name, const Details *details)
+{
+    return names->add(names, name, details);
+}
+
+/* What is at a path. The module fills in the functions that this one has; it belongs to the module
+ * and stays until its close. None of them waits for something to happen, and all may run in any
+ * thread. */
+struct Resource {
+    ResourceType type;
+
+    /* A database or folder. inside: "" for all of it. list and get may run several at once. */
+    Error (*list)(Resource *resource, const char *inside, Names *names);
+    Error (*get)(Resource *resource, const char *key, DbValue *value);
+    /* Takes all the changes or none. */
+    Error (*update)(Resource *resource, const DbChange *changes);
+
+    /* A stream. ERROR_NOTHING_NOW: nothing to read, or no room, now. */
+    Error (*read)(Resource *resource, uint64_t *position, void *to, size_t size, size_t *got);
+    Error (*write)(Resource *resource, const void *from, size_t size, size_t *written);
+
+    /* A block or file. Fewer bytes than asked: its end. */
+    Error (*read_at)(Resource *resource, uint64_t position, void *to, size_t size, size_t *got);
+    Error (*write_at)(Resource *resource, uint64_t position, const void *from, size_t size,
+                      size_t *written);
+    Error (*size)(Resource *resource, uint64_t *size);
+    Error (*resize)(Resource *resource, uint64_t size);
+    Error (*flush)(Resource *resource);
+    Error (*map)(Resource *resource, void **memory);
+
+    /* A link: where it leads. ERROR_BAD_REQUEST if that and its zero don't fit: 1,024 bytes are
+     * always enough. */
+    Error (*target)(Resource *resource, char *path, size_t size);
+
+    /* Nobody has it open any more. Can be NULL. */
+    void (*close)(Resource *resource);
+};
+
+#endif

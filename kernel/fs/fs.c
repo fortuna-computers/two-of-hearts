@@ -15,6 +15,9 @@
 #include "fs/partition.h"
 #include "kernel.h"
 #include "log.h"
+#include "module.h"
+#include "resolver.h"
+#include "volume-open.h"
 
 #define SLOTS 4 /* FatFs has no more volumes */
 #define LISTENERS 8
@@ -49,6 +52,12 @@ struct Mounting {
     Event mounted, unmounted;
 };
 
+/* What the resolver knows of a card. The numbers say which one, and which of its mountings. */
+typedef struct {
+    Place *device;
+    unsigned card, mounting; /* mounting 0: no files */
+} Registered;
+
 /* What a caller has open. Without its card it stays until it is closed, with nothing below. */
 typedef struct Open Open;
 struct Open {
@@ -73,7 +82,11 @@ struct Slot {
     Open *open;
 
     /* fs_lock covers all below. */
-    Place place;
+    CardPlace place;
+    Registered registered;     /* only of the thread that is telling */
+    unsigned card_number;      /* changes with each new card */
+    unsigned mounting_number;  /* of what is mounted, or 0 */
+    unsigned last_mounting;
     bool untried;     /* a new card, or the added volume, which nobody has tried to mount */
     bool mounted;     /* false from the moment that its card goes */
     bool logged;      /* the log says that it is mounted */
@@ -95,7 +108,8 @@ static Slot slots[SLOTS];
 static Slot *mounted_slots, *problem_slots; /* for the values */
 static unsigned no_repair_needed = SLOTS;   /* counts what is right, since a limit can't be 0 */
 static Event *events, **last_event = &events;
-static bool telling; /* a thread is telling the events */
+static bool telling; /* a thread is telling the events, and the resolver */
+static bool places_changed; /* a card or its files, since the resolver was told */
 static Thread *fs_thread;
 static bool changed; /* there is work for it. It may be in a call that takes its waking */
 
@@ -187,6 +201,8 @@ static void hide(Slot *s, const char *why)
     if (s->mounted && s->logged)
         log_info("fs", "%s: unmounted%s", s->name, why);
     s->mounted = false;
+    s->mounting_number = 0;
+    places_changed = true;
     s->problem = OK;
     update_lists();
 }
@@ -217,6 +233,7 @@ static void lose_card(Slot *s)
     s->place.device = NULL;
     s->place.waiting = s->place.known = false;
     s->untried = false;
+    places_changed = true;
     hide(s, ": its card is gone");
 }
 
@@ -269,6 +286,8 @@ static void added_event(Device *d)
         if (s->place.waiting)
             lose_card(s);
         s->place.number++;
+        s->card_number++;
+        places_changed = true;
         s->place.restarts = 0;
         s->untried = true;
     }
@@ -507,6 +526,8 @@ static Error mount_card(Slot *s)
     if (e == OK) {
         s->mounting = m;
         s->mounted = in; /* if not, fs's thread unmounts it soon */
+        s->mounting_number = in ? ++s->last_mounting : 0;
+        places_changed = true;
         s->logged = false;
         s->problem = OK;
         s->format[0] = '\0';
@@ -584,6 +605,51 @@ static Error measure(Slot *s, VolumeInfo *info)
 
 /* ---- Telling. Without any lock ---- */
 
+static Error list_nothing(Resource *resource, const char *inside, Names *names)
+{
+    (void)resource;
+    (void)names;
+    return *inside ? ERROR_NOT_FOUND : OK;
+}
+
+/* /dev/sd has nothing inside until the module storage gives the card itself (7.11). */
+static Error open_card(void *instance, const char *inside, unsigned how, Resource **resource)
+{
+    static Resource folder = { .type = RESOURCE_FOLDER, .list = list_nothing };
+
+    (void)instance;
+    (void)how;
+    *resource = &folder;
+    return *inside ? ERROR_FILE_NOT_FOUND : OK;
+}
+
+/* Makes the resolver have the card that is in this slot now, and its files if it is mounted. */
+static void tell_resolver(Slot *s)
+{
+    Registered *r = &s->registered;
+
+    lock(&fs_lock);
+    bool in = s->added || s->place.device || s->place.waiting;
+    Registered now = { .card = s->card_number, .mounting = s->mounting_number };
+    unlock(&fs_lock);
+
+    if (r->device &&
+        (!in || r->card != now.card || (r->mounting && r->mounting != now.mounting))) {
+        resolver_remove(r->device);
+        *r = (Registered){ 0 };
+    }
+    if (in && !r->device) {
+        r->device = resolver_add("sd", open_card, NULL);
+        r->card = now.card;
+        if (!r->device)
+            log_error("fs", "%s: no memory for its path", s->name);
+    }
+    if (r->device && now.mounting && !r->mounting) {
+        resolver_mount(r->device, volume_open_resource, &s->volume);
+        r->mounting = now.mounting;
+    }
+}
+
 /* One at a time and in order: if another thread is telling, or this one, inside an event, that one
  * goes on with what is new. */
 static void tell_events(void)
@@ -594,7 +660,15 @@ static void tell_events(void)
         return;
     }
     telling = true;
-    while (events) {
+    while (events || places_changed) {
+        if (places_changed) {
+            places_changed = false;
+            unlock(&fs_lock);
+            for (Slot *s = slots; s < slots + SLOTS; s++)
+                tell_resolver(s);
+            lock(&fs_lock);
+            continue;
+        }
         Event *event = events;
         Mounting *m = event->mounting;
         bool mounted = event == &m->mounted;
@@ -1107,6 +1181,8 @@ void fs_init(void)
     events_register(&disk_events.common);
 }
 
+MODULE(fs_init);
+
 /* May run before fs_init, which must leave this as it is. */
 void fs_add_volume(Volume *below)
 {
@@ -1116,6 +1192,7 @@ void fs_add_volume(Volume *below)
         kernel_crash("fs_add_volume called twice");
     slots[0].added = below;
     slots[0].untried = true;
+    places_changed = true;
 }
 
 void fs_register(MountEvents *new_events)

@@ -1,23 +1,52 @@
-/* Finds what a path leads to, whichever module has it.
+/* Finds what is at a path, whichever module has it.
  * Full description: doc/internals/resolver.md */
 #ifndef RESOLVER_H
 #define RESOLVER_H
 
-#include "view.h"
+#include "resolver/resource.h"
 
-/* Before any module adds a path, and before drivers_start. */
+/* Before any module, and before drivers_start. */
 void resolver_init(void);
 
-/* From now on `what` is at this path, such as "/dev/audio", at any depth but not inside another
- * one's. Both stay for ever, also after resolver_remove. A mistake is a kernel crash. */
-void resolver_add(const char *path, const Row *what);
+/* ---- For the modules ---- */
 
-/* What was found there before may still be in use. */
-void resolver_remove(const char *path);
+/* A module's own: the resource that is at `inside`, the path after that of the module; "" is its
+ * own folder. The same thing gives the same pointer while it is open. how: OPEN_READ and the
+ * others. ERROR_FILE_NOT_FOUND: nothing there. ERROR_FILE_IS_LINK: a link before the last name;
+ * one that is the last name is given as any resource. One call at a time for each Place. */
+typedef Error OpenCall(void *instance, const char *inside, unsigned how, Resource **resource);
 
-/* Follows all links. ERROR_FILE_NOT_FOUND, ERROR_FILE_NOT_FOLDER, ERROR_FILE_BAD_NAME (also a path
- * that doesn't begin with "/" or is too long), ERROR_FILE_TOO_MANY_LINKS, or what the volume or
- * the module answered. After an error found->what is NULL. From threads only. */
-Error resolver_find(const char *path, Found *found);
+/* One device, or anything else that a module has. */
+typedef struct Place Place;
+
+/* From now on it has a path. The known types are directly in "/": "process" (as /proc), "settings",
+ * "net", "share", "tmp" and "rom". Any other, such as "audio", is in /dev. A second one of the same
+ * type gets the lowest free number, as in /dev/audio2. type must stay. NULL without memory. */
+Place *resolver_add(const char *type, OpenCall *open, void *instance);
+
+/* The files of a device of /dev: those of /dev/sd2 are in /sd2. Once for each Place. */
+void resolver_mount(Place *device, OpenCall *open, void *instance);
+
+/* Takes away the device, with what is mounted from it. When it returns, what was open is closed,
+ * and no function of the module runs or will run for it. Never inside one of those functions, nor
+ * with a lock that they take. */
+void resolver_remove(Place *place);
+
+/* ---- For the kernel ---- */
+
+/* Something that is open. It stays until it was closed as many times as opened, also without its
+ * device. */
+typedef struct OpenResource OpenResource;
+
+/* Follows all links. ERROR_FILE_BAD_NAME also if the path doesn't begin with "/" or is too long;
+ * ERROR_FILE_NOT_FOUND, ERROR_FILE_NOT_FOLDER, ERROR_FILE_TOO_MANY_LINKS, ERROR_GONE if
+ * the device went away meanwhile, or what the module answered; then *open is NULL. From threads only. */
+Error resolver_open(const char *path, unsigned how, OpenResource **open);
+void resolver_close(OpenResource *open);
+
+/* Around each call to a function of the resource. ERROR_GONE: its device went away, and there is
+ * no resolver_end. */
+Error resolver_begin(OpenResource *open, Resource **resource);
+void resolver_end(OpenResource *open);
 
 #endif

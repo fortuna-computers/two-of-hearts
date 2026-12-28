@@ -1,29 +1,79 @@
 # resolver.h
 
-Finds what a path leads to (`kernel/resolver.h`): a file of a card, a stream of a driver's module,
-a folder. It only finds. Opening what was found is the work of [view](view.md), and isn't built
-yet, so no program reaches anything by path so far.
+Finds what is at a path, whichever module has it (`kernel/resolver.h`). A module registers with only the
+type of what it has, and a function that opens what is inside; the resolver chooses the path. What the
+module gives are [resources](#resource), each with its own functions.
 
-- [What is registered](#what-is-registered)
+Built so far: registering, finding and opening. The calls with which programs read and write what they
+opened aren't, so no program reaches anything by path yet.
+
+- [Writing a module](#writing-a-module)
+- [Which path it gets](#which-path-it-gets)
 - [How a path is read](#how-a-path-is-read)
 - [Links](#links)
 - [Threads](#threads)
+- [A device that goes away](#a-device-that-goes-away)
 - [Looking and commanding](#looking-and-commanding)
-- [Functions](#functions)
+- [For modules](#for-modules)
+- [For the kernel](#for-the-kernel)
 
-## What is registered
+## Writing a module
 
-Each module registers its paths, at any depth, with a [`Row`](view.md#row) that says what is there:
+```c fragment
+static Resource settings = {
+    .type = RESOURCE_DATABASE, .list = list_settings, .get = get_setting,
+};
+static Resource events = { .type = RESOURCE_STREAM, .read = read_events };
 
-| Path | What | By |
-|---|---|---|
-| `/tmp`, `/rom` | files | `view` |
-| `/sd` to `/sd4` | files, while the card is mounted | `view` |
+static Error open_thermometer(void *instance, const char *inside, unsigned how,
+                              Resource **resource)
+{
+    if (strcmp(inside, "settings") == 0)
+        *resource = &settings;
+    else if (strcmp(inside, "events") == 0)
+        *resource = &events;
+    else
+        return ERROR_FILE_NOT_FOUND;
+    return OK;
+}
 
-- A path is never inside another registered one: what is inside belongs to its module.
-- The folders above it, such as `/` and `/dev`, are the resolver's own. They are made by the first
-  path that needs them, and stay when it is removed.
-- At most 64 paths, and 64 folders of its own.
+static void thermometer_init(void)
+{
+    resolver_add("thermometer", open_thermometer, NULL);
+}
+
+MODULE(thermometer_init);
+```
+
+`/dev/thermometer/settings` is then found, and nothing else in the kernel names this module.
+
+[`MODULE`](#module) (`kernel/module.h`) announces the function that starts it. The kernel calls those of
+all modules before the drivers start, in any order, so they only register, and never use another module.
+
+## Which path it gets
+
+| Type | Path |
+|---|---|
+| `process` | `/proc` |
+| `settings`, `net`, `share`, `tmp`, `rom` | `/settings`, `/net`... |
+| any other, such as `audio` | `/dev/audio` |
+
+A second one of the same type gets the lowest free number: `/dev/audio2`. The module doesn't know its
+own path.
+
+A device that has files, such as a card, has them beside `/dev`: those of `/dev/sd2` are in `/sd2`
+([`resolver_mount`](#resolver_mount)).
+
+What is registered now:
+
+| Path | By |
+|---|---|
+| `/tmp` | [ramdisk](ramdisk.md) |
+| `/rom` | [rom](rom.md) |
+| `/dev/sd` to `/dev/sd4`, for each card that is in; nothing is inside yet | [fs](fs.md) |
+| `/sd` to `/sd4`, while the card is mounted | [fs](fs.md) |
+
+`/` and `/dev` are the resolver's own folders.
 
 ## How a path is read
 
@@ -33,8 +83,7 @@ Each module registers its paths, at any depth, with a [`Row`](view.md#row) that 
   `/tmp/link/..` is `/tmp`, wherever the link leads.
 - Capitals matter, except inside a card.
 
-Then it goes from `/`, one name at a time. In a folder it looks first in the rows, then asks the
-folder's `find`. From a volume on, all that is left goes to the volume at once.
+The resolver finds who has the beginning of the path, and gives all the rest to its `open` at once.
 
 ## Links
 
@@ -45,34 +94,152 @@ itself, use the folder it is in.
 - The names after the link are added to its target, and all is read again as a new path.
 - At most 8 for one path: the ninth is `ERROR_FILE_TOO_MANY_LINKS`, which also ends a circle.
 
-Links are in volumes, or come from a module's [`find`](view.md#find).
+A module gives a link as a resource of type `RESOURCE_LINK`, if it is the last name. If there are names
+after it, its `open` returns `ERROR_FILE_IS_LINK`, and the resolver looks for the link by opening the
+path up to each name.
 
 ## Threads
 
-Any number of threads may find, add and remove at the same time. The only lock covers the list of
-registered paths, and isn't held while a module or a card is asked, so a slow card stops nobody else.
+Any number of threads may open, close, add and remove at the same time. The only lock covers the lists,
+and isn't held while a module is asked, so a slow card stops nobody else.
 
-Something may go away just after it was found. Its `Row` stays in memory, and using it gives an error,
-such as `ERROR_GONE` from the volume of a card.
+`open` and `close` take turns: for each registered device, one at a time. The same thing gives the same
+pointer, so two programs that open one file have the same `Resource`. The resolver counts them, and calls
+its `close` when the last one closes it.
+
+## A device that goes away
+
+[`resolver_remove`](#resolver_remove) takes its paths away, waits for the functions of the module that
+are running, and closes what is open. After that the module can free everything. A program that had
+something open keeps it, and gets `ERROR_GONE` from each call until it closes it, even if the device comes
+back.
 
 ## Looking and commanding
 
-The [part](parts.md) `resolver` has the list `paths`, in the order they were registered, each with its
-`path` and `type`: `database`, `stream`, `block` or `files`.
+The [part](parts.md) `resolver` has the list `places`, in the order they were registered: the `path`, that
+of its `files` if it is mounted, the `type`, and how many resources are `open`.
 
-Its action `find` says what is at a path of up to 63 bytes:
+Its action `find` says what is at a path of up to 63 bytes, and where its links lead:
 
 ```
-kshell> do resolver find /sd/music/a.mp3
-/sd/music/a.mp3: files of /sd, music/a.mp3
+kshell> do resolver find /sd/songs/a.mp3
+/sd/songs/a.mp3: file, at /sd/music/a.mp3
 kshell> do resolver find /dev
-/dev: database
+/dev: folder
 ```
 
-After a link, what follows `files of` is where it led. An item of a changing folder has its number too,
-unless it is 0, such as `/proc/12/info: database, item 12`.
+## For modules
 
-## Functions
+### MODULE
+
+```c fragment
+#define MODULE(init)
+```
+
+In `kernel/module.h`. `MODULE(ramdisk_init);`, in the module's own file, makes the kernel call
+`ramdisk_init` once, after `resolver_init` and before the drivers start. The linker gathers these lines in
+a list. On the Nano it leaves out files that nobody names, unless told not to, so `make nano` stops if a
+module is missing from the list (`scripts/check-modules.sh`).
+
+### Resource
+
+```c fragment
+typedef enum {
+    RESOURCE_DATABASE,
+    RESOURCE_FOLDER,
+    RESOURCE_STREAM,
+    RESOURCE_BLOCK,
+    RESOURCE_FILE,
+    RESOURCE_LINK,
+} ResourceType;
+
+struct Resource {
+    ResourceType type;
+    /* and its functions, below */
+};
+```
+
+What is at a path (`kernel/resolver/resource.h`). The module fills in the functions that this one has, and
+leaves the others NULL. It belongs to the module, and must stay until its `close`. To keep more about each
+one, make it the first member of a larger struct.
+
+None of the functions waits for something to happen, and all may run in any thread.
+
+| Function | Of | Does |
+|---|---|---|
+| `list` | database, folder | gives each name to [`names_add`](#names_add) |
+| `get` | database, folder | one value |
+| `update` | database, folder | takes a list of changes, all or none; without it, it is read-only |
+| `read`, `write` | stream | what is possible now |
+| `read_at`, `write_at` | block, file | at this position |
+| `size`, `resize`, `flush` | block, file | |
+| `map` | block | its memory, if it is there already |
+| `target` | link | where it leads |
+| `close` | any | the last one that had it open closed it. Can be NULL |
+
+The resolver calls only `target`, `close`, and its own `list` so far.
+
+### OpenCall
+
+```c fragment
+typedef Error OpenCall(void *instance, const char *inside, unsigned how,
+                       Resource **resource);
+```
+
+The function that a module registers.
+
+- `instance`: what it gave when it registered, such as the struct of one card.
+- `inside`: the path after that of the module, clean; `""` is its own folder.
+- `how`: `OPEN_READ` and [the others](volume.md#volume_open).
+- `ERROR_FILE_NOT_FOUND`: nothing has that name. `ERROR_FILE_IS_LINK`: see [Links](#links).
+- `OK` without a resource is a kernel crash.
+
+### resolver_add
+
+```c fragment
+Place *resolver_add(const char *type, OpenCall *open, void *instance);
+```
+
+From now on there is something at [its path](#which-path-it-gets). `type` must stay in memory; it is at most
+32 bytes, without `/`, and doesn't begin with `.`, or it is a kernel crash. NULL without memory.
+
+### resolver_mount
+
+```c fragment
+void resolver_mount(Place *device, OpenCall *open, void *instance);
+```
+
+Puts the files of a device beside `/dev`. A kernel crash if it isn't in `/dev`, if it is mounted already, or
+if there is something at that path. They go away with the device.
+
+### resolver_remove
+
+```c fragment
+void resolver_remove(Place *place);
+```
+
+See [A device that goes away](#a-device-that-goes-away). Never inside a function of the module, nor with a
+lock that one of them takes: it would wait for ever. The `Place` is no longer valid.
+
+### names_add
+
+```c fragment
+Error names_add(Names *names, const char *name, const Details *details);
+```
+
+What `list` calls for each name. An error means that no more are wanted, and `list` returns it. `details` can be
+NULL:
+
+```c fragment
+typedef struct {
+    ResourceType type;
+    uint64_t size;
+    int64_t changed; /* microseconds since 1970, UTC */
+    bool executable, read_only;
+} Details;
+```
+
+## For the kernel
 
 ### resolver_init
 
@@ -80,48 +247,55 @@ unless it is 0, such as `/proc/12/info: database, item 12`.
 void resolver_init(void);
 ```
 
-`kernel_start` calls it once, before any module adds a path.
+`kernel_start` calls it once, before the modules start.
 
-### resolver_add
-
-```c fragment
-void resolver_add(const char *path, const Row *what);
-```
-
-From now on `what` is at `path`. Both must stay in memory for ever, also after `resolver_remove`. So what
-comes and goes many times, such as a program, belongs in a folder with [`find`](view.md#find).
-
-A mistake is a kernel crash that names the path: it is taken, inside another or above one; it isn't
-clean, or is `/`; the row is a link; there is no more room.
-
-### resolver_remove
+### resolver_open
 
 ```c fragment
-void resolver_remove(const char *path);
+Error resolver_open(const char *path, unsigned how, OpenResource **open);
 ```
 
-The path may be added again, also with something else. If it isn't registered, it is a kernel crash.
-
-### resolver_find
-
-```c fragment
-Error resolver_find(const char *path, Found *found);
-```
-
-Fills in a [`Found`](view.md#found). From threads only, and it may wait for a card. It uses about
-1 KB of the stack, besides the `Found`. After an error `found->what` is NULL:
+From threads only, and it may wait for a card. It uses about 2 KB of the stack. After an error `*open` is
+NULL:
 
 - `ERROR_FILE_NOT_FOUND`: nothing has that name.
 - `ERROR_FILE_NOT_FOLDER`: there are names after something that isn't a folder.
 - `ERROR_FILE_BAD_NAME`: it doesn't begin with `/`, or is too long, maybe because of a link; or
-  the volume doesn't accept a name.
+  the card doesn't accept a name.
 - `ERROR_FILE_TOO_MANY_LINKS`: see [Links](#links).
-- Any other: what the volume or the module answered.
+- `ERROR_GONE`: the device went away meanwhile, or has nothing in it.
+- Any other: what the module answered.
+
+What comes is never a link.
+
+### resolver_close
 
 ```c fragment
-Found found;
-FileInfo info;
+void resolver_close(OpenResource *open);
+```
 
-if (resolver_find("/sd/a.txt", &found) == OK && found.what->type == ROW_VOLUME)
-    volume_file_info(found.what->volume, found.inside, &info);
+Once for each `resolver_open`, also after the device went away.
+
+### resolver_begin, resolver_end
+
+```c fragment
+Error resolver_begin(OpenResource *open, Resource **resource);
+void resolver_end(OpenResource *open);
+```
+
+Around each call to a function of the resource, so that its device doesn't go away in the middle.
+`ERROR_GONE` if it already has; then there is no `resolver_end`.
+
+```c fragment
+OpenResource *open;
+Resource *resource;
+bool is_file = false;
+
+if (resolver_open("/sd/a.txt", OPEN_READ, &open) == OK) {
+    if (resolver_begin(open, &resource) == OK) {
+        is_file = resource->type == RESOURCE_FILE;
+        resolver_end(open);
+    }
+    resolver_close(open);
+}
 ```

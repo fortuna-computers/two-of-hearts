@@ -21,6 +21,7 @@
 #include "program.h"
 #include "ramdisk.h"
 #include "rom.h"
+#include "resolver.h"
 
 /* ---- The PC ---- */
 
@@ -594,6 +595,7 @@ void kernel_main(void)
         restart_other(getenv("PC_LINK_FOLDER"));
 
     programs_init();
+    resolver_init();
     fs_init();
     ramdisk_init();
     rom_init();

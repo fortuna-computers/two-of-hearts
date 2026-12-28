@@ -17,16 +17,16 @@ typedef struct {
     unsigned restarts; /* of the driver, with this card in */
     unsigned calls;   /* to its driver, in progress */
     uint64_t used_us; /* when the last call ended */
-} Place;
+} CardPlace;
 
-/* Covers every Place, and the rest that fs shares with the driver's events and with who looks at
+/* Covers every CardPlace, and the rest that fs shares with the driver's events and with who looks at
  * its values. Never held during a call to a driver. */
 extern Lock fs_lock;
 
 /* One card. After it is taken out it only gives ERROR_GONE, even if it comes back. */
 typedef struct {
     Sectors sectors;
-    Place *place;
+    CardPlace *place;
     unsigned number;
     Driver *driver;
     bool unflushed;           /* something was written since the last flush */
@@ -34,7 +34,7 @@ typedef struct {
 } Card;
 
 /* The card that is there now. After ERROR_NOT_SUPPORTED, problem says why. */
-Error card_open(Card *card, Place *place, char *problem, size_t size);
+Error card_open(Card *card, CardPlace *place, char *problem, size_t size);
 
 /* With fs_lock held. Also while its driver is being restarted. */
 bool card_is_in(const Card *card);

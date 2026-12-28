@@ -2,6 +2,7 @@
  * can't be written. */
 #include "fs.h"
 #include "memory-cards.h"
+#include "resolver.h"
 #include "volume.h" /* the tests' own, beside this file */
 
 #define WAIT_FOR(condition) \
@@ -224,6 +225,7 @@ void kernel_main(void)
     cards[0].inserted_at_start = true;
     driver.check = check;
     fs_stop(); /* does nothing yet */
+    resolver_init();
     fs_init();
     fs_register(&events);
     drivers_start(drivers);

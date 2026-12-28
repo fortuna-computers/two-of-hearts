@@ -61,7 +61,7 @@ typedef struct {
     bool is_there;
     bool is_hidden; /* there is something, which nobody may see */
     struct stat stat;
-} Place;
+} Found;
 
 /* ---- Errors ---- */
 
@@ -256,7 +256,7 @@ static void date_file(int fd)
     (void)!futimens(fd, times);
 }
 
-static void date_place(const Place *p)
+static void date_place(const Found *p)
 {
     struct timespec times[2];
 
@@ -352,7 +352,7 @@ static bool is_visible_entry(DIR *dir, const struct dirent *entry)
 
 /* Puts in p->name how the folder writes it, if it is there with other capitals: the first in the
  * order of the bytes, and something hidden only if there is nothing else. */
-static Error find_other_capitals(Place *p, const char *path)
+static Error find_other_capitals(Found *p, const char *path)
 {
     char best[NAME_SIZE] = "";
     bool best_is_visible = false;
@@ -382,7 +382,7 @@ static Error find_other_capitals(Place *p, const char *path)
 }
 
 /* Asks Linux for p->name, exactly as it is. */
-static Error look(CardFolder *v, Place *p, const char *path)
+static Error look(CardFolder *v, Found *p, const char *path)
 {
     p->is_there = p->is_hidden = false;
     if (fstatat(p->folder, p->name, &p->stat, AT_SYMLINK_NOFOLLOW) < 0)
@@ -394,14 +394,14 @@ static Error look(CardFolder *v, Place *p, const char *path)
     return OK;
 }
 
-static void leave(const CardFolder *v, Place *p)
+static void leave(const CardFolder *v, Found *p)
 {
     if (p->folder != v->fd)
         close(p->folder);
 }
 
 /* The folder of the next name, from the place of this one. */
-static Error enter(const CardFolder *v, Place *p, const char *path)
+static Error enter(const CardFolder *v, Found *p, const char *path)
 {
     if (!p->is_there)
         return ERROR_FILE_NOT_FOUND;
@@ -417,7 +417,7 @@ static Error enter(const CardFolder *v, Place *p, const char *path)
 
 /* Goes through the path name by name, since Linux would follow the links of a whole one. That
  * nothing is there is OK too. After OK, and only then, `leave` is needed. */
-static Error find(CardFolder *v, const char *path, bool may_be_new, Place *p)
+static Error find(CardFolder *v, const char *path, bool may_be_new, Found *p)
 {
     Error e = check_path(path, may_be_new);
 
@@ -453,7 +453,7 @@ static Error find(CardFolder *v, const char *path, bool may_be_new, Place *p)
 }
 
 /* The same, but it must be there. */
-static Error find_existing(CardFolder *v, const char *path, Place *p)
+static Error find_existing(CardFolder *v, const char *path, Found *p)
 {
     Error e = find(v, path, false, p);
 
@@ -465,7 +465,7 @@ static Error find_existing(CardFolder *v, const char *path, Place *p)
 }
 
 /* The same, but nothing may be there, and it must be possible to create it. */
-static Error find_free(CardFolder *v, const char *path, Place *p)
+static Error find_free(CardFolder *v, const char *path, Found *p)
 {
     Error e = find(v, path, true, p);
 
@@ -485,7 +485,7 @@ static Error find_free(CardFolder *v, const char *path, Place *p)
 static Error info_by_path(Volume *volume, const char *path, FileInfo *info)
 {
     CardFolder *v = (CardFolder *)volume;
-    Place p;
+    Found p;
     Error e = find_existing(v, path, &p);
 
     if (e != OK)
@@ -504,7 +504,7 @@ static mode_t change_mode(mode_t mode, const FileChanges *changes)
     return mode;
 }
 
-static Error change_found(const Place *p, const char *path, const FileChanges *changes)
+static Error change_found(const Found *p, const char *path, const FileChanges *changes)
 {
     mode_t before = p->stat.st_mode & 07777, after = change_mode(before, changes);
     struct timespec times[2];
@@ -525,7 +525,7 @@ static Error change_found(const Place *p, const char *path, const FileChanges *c
 static Error change(Volume *volume, const char *path, const FileChanges *changes)
 {
     CardFolder *v = (CardFolder *)volume;
-    Place p;
+    Found p;
 
     if (!*path)
         return ERROR_BAD_REQUEST;
@@ -540,7 +540,7 @@ static Error change(Volume *volume, const char *path, const FileChanges *changes
 static Error create_folder(Volume *volume, const char *path)
 {
     CardFolder *v = (CardFolder *)volume;
-    Place p;
+    Found p;
     Error e = find_free(v, path, &p);
 
     if (e != OK)
@@ -566,7 +566,7 @@ static bool is_target(const char *target)
 static Error create_link(Volume *volume, const char *path, const char *target)
 {
     CardFolder *v = (CardFolder *)volume;
-    Place p;
+    Found p;
 
     if (!is_target(target))
         return ERROR_BAD_REQUEST;
@@ -585,7 +585,7 @@ static Error read_link(Volume *volume, const char *path, char *target, size_t si
 {
     CardFolder *v = (CardFolder *)volume;
     char text[TARGET_MAX + 1]; /* one made on the PC may be longer, and then it isn't given */
-    Place p;
+    Found p;
     Error e = find_existing(v, path, &p);
 
     if (e != OK)
@@ -611,7 +611,7 @@ static Error read_link(Volume *volume, const char *path, char *target, size_t si
 static Error remove_path(Volume *volume, const char *path)
 {
     CardFolder *v = (CardFolder *)volume;
-    Place p;
+    Found p;
 
     if (!*path)
         return ERROR_BAD_REQUEST;
@@ -627,7 +627,7 @@ static Error remove_path(Volume *volume, const char *path)
 }
 
 /* Counts what is hidden too. */
-static Error check_empty(const Place *p, const char *path)
+static Error check_empty(const Found *p, const char *path)
 {
     DIR *dir = open_dir(p->folder, p->name);
 
@@ -647,7 +647,7 @@ static bool is_same_folder(int a, int b)
     return fstat(a, &in_a) == 0 && fstat(b, &in_b) == 0 && id_of(&in_a) == id_of(&in_b);
 }
 
-static Error rename_place(const Place *from, const Place *to, const char *to_name,
+static Error rename_place(const Found *from, const Found *to, const char *to_name,
                           const char *path)
 {
     if (renameat(from->folder, from->name, to->folder, to_name) == 0)
@@ -656,7 +656,7 @@ static Error rename_place(const Place *from, const Place *to, const char *to_nam
                            : explain("rename", path, true);
 }
 
-static Error rename_found(const Place *from, const Place *to, const char *from_path,
+static Error rename_found(const Found *from, const Found *to, const char *from_path,
                           const char *to_path)
 {
     bool is_same_file = to->is_there && id_of(&from->stat) == id_of(&to->stat);
@@ -689,7 +689,7 @@ static Error rename_found(const Place *from, const Place *to, const char *from_p
 static Error rename_path(Volume *volume, const char *from_path, const char *to_path)
 {
     CardFolder *v = (CardFolder *)volume;
-    Place from, to;
+    Found from, to;
 
     if (!*from_path || !*to_path)
         return ERROR_BAD_REQUEST;
@@ -720,7 +720,7 @@ static Error get_info(Volume *volume, VolumeInfo *info)
 /* ---- Files ---- */
 
 /* Opens what `find` found, or creates it. */
-static Error open_found(const CardFolder *v, const Place *p, OpenFile *f, unsigned how)
+static Error open_found(const CardFolder *v, const Found *p, OpenFile *f, unsigned how)
 {
     bool is_new = !p->is_there;
     /* Without O_NONBLOCK, a FIFO that came here just now would wait for its other side. */
@@ -759,7 +759,7 @@ static Error open_found(const CardFolder *v, const Place *p, OpenFile *f, unsign
 static Error open_file(Volume *volume, const char *path, unsigned how, File **file)
 {
     CardFolder *v = (CardFolder *)volume;
-    Place p;
+    Found p;
     Error e = find(v, path, how & (OPEN_CREATE | OPEN_NEW), &p);
 
     if (e != OK)
@@ -993,7 +993,7 @@ static void close_folder(Folder *folder)
 static Error open_folder(Volume *volume, const char *path, Folder **folder)
 {
     CardFolder *v = (CardFolder *)volume;
-    Place p;
+    Found p;
     Error e = find_existing(v, path, &p);
 
     if (e != OK)

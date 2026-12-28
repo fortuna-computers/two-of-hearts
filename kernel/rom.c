@@ -4,9 +4,13 @@
 #include <string.h>
 
 #include "crc32.h"
+#include "kernel.h"
 #include "log.h"
+#include "module.h"
 #include "part.h"
 #include "platform.h"
+#include "resolver.h"
+#include "volume-open.h"
 #include "version.h" /* the Makefile writes it */
 
 #define FORMAT 1
@@ -487,6 +491,8 @@ void rom_init(void)
     const char *problem = load(&e);
 
     part_register(&part);
+    if (!resolver_add("rom", volume_open_resource, &rom))
+        kernel_crash("no memory for /rom");
     if (problem) {
         log_error("rom", "%s", problem);
         part_set_failed(&part, e);
@@ -499,6 +505,8 @@ void rom_init(void)
         log_info("rom", "warning: the image is of version %s, and the kernel of %s",
                  header.version, VERSION);
 }
+
+MODULE(rom_init);
 
 Volume *rom_volume(void)
 {

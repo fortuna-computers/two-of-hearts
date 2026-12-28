@@ -117,7 +117,7 @@ static Error flush(Sectors *s)
     return ask((Card *)s, &(Request){ .what = FLUSH });
 }
 
-Error card_open(Card *c, Place *place, char *problem, size_t size)
+Error card_open(Card *c, CardPlace *place, char *problem, size_t size)
 {
     DiskInfo info;
     Error e;

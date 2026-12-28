@@ -7,6 +7,7 @@
 #include "ramdisk.h"
 #include "rom.h"
 #include "test.h"
+#include "resolver.h"
 
 /* ---- The driver that the program introspect changes and restarts ---- */
 
@@ -81,6 +82,7 @@ static void test_programs(void)
 void kernel_main(void)
 {
     programs_init();
+    resolver_init();
     fs_init();
     ramdisk_init();
     rom_init();

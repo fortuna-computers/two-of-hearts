@@ -5,6 +5,7 @@
 #include "../kernel/volume.h"
 #include "image.h"
 #include "pc.h"
+#include "resolver.h"
 
 /* Copies the card and checks it. The writes of the thread fs are over by then. */
 static void check_copy(const char *check)
@@ -51,6 +52,7 @@ void kernel_main(void)
     run("truncate -s 4M other.img && mkfs.exfat -c 512 other.img");
     snprintf(path, sizeof path, "%s/card.img", folder);
     disk_init(path);
+    resolver_init();
     fs_init();
     drivers_start(platform_drivers);
     fs_start();
