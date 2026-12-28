@@ -595,7 +595,7 @@ Kernel calls with which one program in the GUI, and the PC over its link, look i
 
 ### The resource path resolver
 
-It finds what a path points to, and whoever asked then opens it with `view` (DECISIONS "The resolver only finds"). What is open, locks and waiting belong to `process`, not to it (DECISIONS "`process` keeps what each program has open"). Task 7.4. Design finished 2026-12-27 (Andre).
+It finds what a path points to, and whoever asked then opens it with `view` (DECISIONS "The resolver only finds"). What is open, locks and waiting belong to `process`, not to it (DECISIONS "`process` keeps what each program has open"). Task 7.4; its interface and small choices: `modules/kernel/resolver.md`. Design finished 2026-12-27 (Andre).
 
 - **Who owns a path**: each module registers its paths, and takes them back when they go away, such as `/sd` with its card (DECISIONS "Modules register their paths with the resolver").
 - **How deep**: at any depth, such as `/dev/audio`, but never inside a path that already has an owner. A folder without an owner, such as `/` or `/dev`, is listed by the resolver (DECISIONS "A path is registered at any depth, but never inside another's").
@@ -814,6 +814,7 @@ any        res_info(path)             res_wait (handles of any type)  res_lock  
 | [POSIX](modules/kernel/posix.md) | Every POSIX function checked against the kernel: what works, what the kernel lacks, what can't work. |
 | [Programs](modules/kernel/programs.md) | The list of running programs and the numbered kernel calls; later part of `process`. |
 | [ramdisk](modules/kernel/ramdisk.md) | The files of `/tmp`, in memory. |
+| [resolver](modules/kernel/resolver.md) | Finds what a path points to: the modules' tables, files, links. |
 | [rom](modules/kernel/rom.md) | The read-only files of `/rom`, in an image in the flash. |
 | [view](modules/kernel/view.md) | Streams, blocks and databases, in files or in memory; TOML and JSON. |
 | [Video](modules/kernel/video.md) | VGA output: pins, resistor DACs, palette, modes. |

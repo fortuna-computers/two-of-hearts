@@ -1,0 +1,26 @@
+# resolver
+
+Finds what a path points to: the first step of everything that is opened by path. Task 7.4. Its design: `design.md` "The resource path resolver", with the general decisions named there.
+
+## Decisions
+
+- **2026-12-27, The interface of `resolver`, and what it needs of `view` (7.4).** (Andre approved each call.)
+  - `resolver_add(path, row)`, `resolver_remove(path)` for the modules; `resolver_find(path, &found)` for `process`, `pc-link` and kshell. A mistake in `resolver_add` is a kernel crash, so it returns nothing.
+  - What is registered stays in memory for ever. Why: a card can be pulled out just after its path was found, and nobody then uses freed memory. The cost: what comes and goes, such as programs, is inside a folder with `find`, not registered one by one.
+  - Links are always followed, also as the last name. Why: removing or renaming a link is done in the folder that has it.
+  - The answer is in memory of the caller, about 1 KB, and no lock is held while a module or a card is asked. Why: threads; a slow card doesn't stop the others. Rejected: asking for that memory on each call, which is slower and can fail.
+  - `find`, the callback of a folder that changes, gets the folder's number and one name. A link is a row of type `ROW_LINK`, with its target in `found->inside`.
+- **2026-12-27, The small choices (7.4).** (Claude's picks, Andre agreed.)
+  - The rows are called `Row`, not `Key`: kshell has `KEY_ENTER` and the others for the keyboard.
+  - `fs.h` gets `fs_name`. Why: `volume_info` also gives the name, but may first count the free space of the card, and `/sd` would appear late.
+  - `show resolver` shows each path with the type of what is there, not with its module: `resolver_add` doesn't receive it, and the path nearly always tells.
+  - An action, `do resolver find PATH`. Why: until `process` exists nothing else can try the resolver from outside.
+  - A path that doesn't begin with `/` is "bad name": the current folder belongs to the POSIX library.
+  - At most 64 registered paths; about 20 are planned.
+  - A path that leads to a value, such as `/dev/keyboard/settings/repeat_ms`, is found as anything else, and opening it is refused by who opens.
+  - `/` and `/dev` can't be listed until 7.5a, which defines the callback that lists.
+
+## Open design questions
+
+- A folder's number in `find` is one `int`. For `/proc/12/threads/2` it has to say both program and thread, so the numbers of threads must be different in all programs, or be put together from both. For the design of `process` (7.8).
+- Links that the kernel registers, such as `/bin`: a `Row` has no place for a target yet. For the POSIX layer.
