@@ -49,7 +49,7 @@ To settle, in this order:
 
 1. (Settled, above.) Left: the name of that struct. `Resource` is already, in `res_wait` and `res_lock` (`view.md`), what a program has open.
 2. The callbacks, with their signatures: what `read` answers when there is nothing now, whether `write` gets the position too, where a new reader starts and how it hears that it lost something, mapping a block, writing at the end of a file in one step (`OPEN_END`), links, and the notice that something changed. (Databases, and who waits in a stream: settled, above.)
-3. Files: whether `/dev/sd` is the block itself or a folder with `data` and `settings`; the code that fs, `ramdisk` and `rom` would otherwise write three times, such as reading the changes of `update`; what fs uses inside, between its common code and the FAT code or the emulator's PC folder; the clock and time zone, now in `volume.h`; listing a folder of 10,000 files, and `ls -l` without searching the folder for each one. (What a file gives: settled, above.)
+3. Files: the code that fs, `ramdisk` and `rom` would otherwise write three times, such as reading the changes of `update`; what fs uses inside, between its common code and the FAT code or the emulator's PC folder; the clock and time zone, now in `volume.h`; listing a folder of 10,000 files, and `ls -l` without searching the folder for each one. (What a file gives: settled, above.)
 4. The types that register, their paths, and the numbers of a second device, which should stay the same after a restart.
 5. What isn't a device: `/proc`, `/share`, `/settings`, `/net`.
 6. A device that goes away while it is open, or during a callback.
