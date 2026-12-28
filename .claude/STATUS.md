@@ -129,7 +129,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-27: the check for a card in the slot is measured (2.11, `bringup/card-check`; `design.md` "Disk"): 0.03 ms with a started card, 1.2 ms with the slot empty, and the video doesn't notice it, nor a card that goes in or out. The disk driver (5.6) is ready for `/dev`; read OPEN_QUESTIONS "How the Nano's disk driver looks for a card" first.
 
-- 2026-12-27: the RK302's signal and its cost to the Wi-Fi are measured (2.4f, `bringup/ble-keyboard` with `MODE=signal`, `make together-keyboard`; `design.md` "Radio"): the limit to pair without a number can be -60 dBm, and with a keyboard connected the Wi-Fi sends about 1 MB/s whatever the connection's interval (both in OPEN_QUESTIONS). The board was left with `bringup/radio-together`: `make nano-flash` puts the OS back.
+- 2026-12-27: the RK302's signal and its cost to the Wi-Fi are measured (2.4f, `bringup/ble-keyboard` with `MODE=signal`, `make together-keyboard`; `design.md` "Radio"): the limit to pair without a number can be -60 dBm, and with a keyboard connected the Wi-Fi sends about 1 MB/s whatever the connection's interval, which Andre accepted (DECISIONS). The limit is in OPEN_QUESTIONS. The board was left with `bringup/radio-together`: `make nano-flash` puts the OS back.
 
 ## Next
 - **Kshell:** the next part, 4.3, waits for the resources (section 7). The kernel modules built from here on each need a table of values and actions (4.1).
