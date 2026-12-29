@@ -39,6 +39,7 @@ void nano_init(void)
     rtc_driver_init();
     nvram_init();
     sound_driver_init();
+    network_init();
     usb_init();
     sd_init();
     c6_init();

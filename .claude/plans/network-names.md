@@ -1,6 +1,6 @@
 # Nano: names, ping and interfaces (5.10c)
 
-Goal: the rest of `network.h` on the Nano, except `find_name`. After 5.10b (`network-lwip.md`), whose locks and files it uses.
+Goal: the rest of `network.h` on the Nano, except `find_name`. After 5.10b (done: `platform/nano/network_internal.h`, `doc/internals/nano.md` "Network"), whose locks and files it uses.
 
 Decisions: `modules/kernel/drivers.md` "Network and Wi-Fi on the Nano (5.10)". lwIP facts were read in IDF 6.1's source, not tried.
 

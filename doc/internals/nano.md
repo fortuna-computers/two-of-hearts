@@ -5,7 +5,8 @@ The kernel on the board, a Waveshare ESP32-P4-Nano. It is the same `kernel/` as 
 [platform interface](platform.md), in `platform/nano/`. That version uses FreeRTOS and the
 rest of ESP-IDF. So far its only drivers are those of the
 [I2C bus](#the-i2c-bus), the [sound](#sound), the [clock](#the-clock), the [NVRAM](#nvram), the [USB port](#usb), the
-[microSD card](#the-microsd-card) and the [C6](#the-c6), the chip with the radio.
+[microSD card](#the-microsd-card), the [network](#network) and the [C6](#the-c6), the chip with the
+radio.
 
 ## Building and running
 
@@ -543,6 +544,49 @@ driver is held during an event, but never while NimBLE is called.
 
 The test `bt` passes with nothing around. With other arguments, from a script as in [USB](#stopping): `watch`
 prints for 30 s what a search finds, and `dead` holds the C6 in reset during a search.
+
+## Network
+
+The driver `network` offers TCP and UDP through [`network.h`](drivers.md#networkh), over lwIP, the
+TCP/IP software that comes with IDF. So far only `127.0.0.1` can be reached, the Nano itself: there is
+no driver for Wi-Fi or Ethernet yet, and any other address is `ERROR_NETWORK_UNREACHABLE`. Names, ping
+and the list of interfaces answer `ERROR_NOT_SUPPORTED`, and so does an IPv6 address.
+
+- **Who sends the events.** lwIP's own thread, `tcpip`, which has a higher priority than all of the
+  kernel's. What an event function does there holds up the whole network.
+- **Two locks**, always in this order: lwIP's, then the driver's. A call takes both, and lwIP holds its
+  own whenever it calls the driver. Both are held during an event.
+- **It starts once.** lwIP can't be stopped, so a restart of the driver only closes all connections, with
+  a reset for the other side.
+
+| Limit | |
+|---|---|
+| Connections, servers and UDP ports | 32 in all |
+| Visitors waiting to be accepted | 16 for each server, not counted in the 32 |
+| TCP, to send | 41,760 bytes for each connection, copied by `network_send` |
+| TCP, received and not yet read | 65,535 bytes for each connection; then the other side has to wait |
+| UDP, received and not yet read | 32 messages and 64 KB for each port; the rest is thrown away and counted |
+| One UDP message | 65,507 bytes. From another computer only up to 1472: lwIP throws away those that come in pieces |
+
+- **Memory.** The data is in the PSRAM. The start takes 11 KB of internal memory, once.
+- **Speed.** On `127.0.0.1`, 1 MB each way at the same time takes 0.25 s.
+- **An old connection** stays in lwIP for 2 minutes after its end, 200 bytes, at most 64 with the open
+  ones. A new one takes the place of the oldest if needed.
+
+`show network` has:
+
+| Value | |
+|---|---|
+| `connections` | as [the emulator's](emulator.md#network), but `port` is always the real one |
+| `messages_lost` | UDP messages thrown away since the start, because nobody read those before them |
+
+Other differences from the emulator:
+
+- Ports below 1024 are ordinary ports: nothing is added to them.
+- `network_send_to` answers `ERROR_NO_MEMORY` when the message can't be sent for lack of memory, never
+  `ERROR_NETWORK_TRY_LATER`.
+
+The test `network` is the same on both; `test/pc/network.c` has what needs Linux on the other side.
 
 ## Differences from the PC
 

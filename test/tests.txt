@@ -79,6 +79,7 @@ database-files      test/kernel/database-files.c        fresh
 subscriptions       test/kernel/subscriptions.c         fresh
 database-text       test/kernel/database-text.c         fresh
 database-files-text test/kernel/database-files-text.c   fresh
+network             test/kernel/network.c               fresh
 i2c                 test/nano/i2c.c                     fresh
 sound               test/nano/sound.c                   fresh
 rtc                 test/nano/rtc.c                     fresh
