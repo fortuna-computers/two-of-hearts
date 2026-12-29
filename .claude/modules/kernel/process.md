@@ -20,6 +20,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/resource-info.h` | `ResourceInfo`, what `res_info` gives; programs include it |
 | `kernel/process/locks.h`, `.c` | The locks: who has each and who waits; free again when the holder ends |
 | `kernel/process/signals.h`, `.c` | `/proc/12/signals`: "stop", telling a parent how its child ended, and `process_tell`. What follows from a "stop" (the end, the 2 seconds, the thread) is in `process.c` |
+| `kernel/process/memory-more.h`, `.c` | The pieces of `memory_more`: their sizes, the list, and freeing them at the end. What `memory_limit` counts is `process_count_memory`, in `process.c` |
 | `kernel/process/names.h`, `.c` | The names that programs registered: the list, and their links and folders in `/proc` |
 | `kernel/process/folder.c` | `/proc`: the list of numbers, `12/info`, `12/settings`, `12/pause`, and removing a number. The pause itself is `process_change_pause`, in `process.c`. The rest of what a program's folder has goes here |
 | `kernel/process/program-memory.h`, `.c` | `copy_in`, `copy_out`, `copy_text_in`, `copy_path_in`: what comes from a program's memory and goes to it |
@@ -39,6 +40,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/kernel/process-streams.c` | Handles, with threads of the kernel, and the calls for streams, with `use-streams.c` of `test/programs/` |
 | `test/kernel/process-blocks.c` | The calls for blocks and what they map, with `use-blocks.c` of `test/programs/` |
 | `test/kernel/process-waiting.c`, `process-locks.c` | `res_wait` and `res_flush`, with `use-waits.c`; the locks, with `use-locks.c` and with threads of the kernel; only in the emulator |
+| `test/kernel/memory-more.c` | `memory_more`, with `use-memory.c`; only in the emulator |
 | `test/kernel/process-info.c` | `res_info` and `block_from_stream`, with `use-info.c`; only in the emulator |
 | `test/kernel/program-tests.h` | Starts one test program many times, with a letter for what it does |
 | `test/kernel/process-inherited.c` | What programs inherit, with `inherit.c` of `test/programs/` |

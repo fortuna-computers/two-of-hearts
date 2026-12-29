@@ -34,6 +34,10 @@
 #define PROCESS_STACK_SIZE (2 * 1024)      /* not measured; the thread that ends programs by force */
 #define PROGRAM_STACK_SIZE (8 * 1024)      /* a program's main thread; not measured */
 
+/* ---- Programs ---- */
+
+#define PROGRAM_MEMORY_FIRST (4 * 1024) /* the first piece of memory_more; the next ones double */
+
 /* ---- Free memory ---- */
 
 #define MEMORY_KEPT_FREE (16 * 1024) /* what /tmp, and other files and streams in memory, must leave */

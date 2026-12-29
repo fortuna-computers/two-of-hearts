@@ -6,6 +6,7 @@
 
 #include "handles.h"
 #include "inherited.h"
+#include "memory-more.h"
 #include "process.h"
 #include "resolver/resource.h"
 #include "signals.h"
@@ -29,11 +30,11 @@ struct Process {
     void *arg;
     ProcessStart *start; /* the kernel's copy, without the number, until the program has its own */
     size_t start_size;
-    size_t memory;      /* bytes: its code, variables and stacks */
     int64_t started;    /* as clock_now */
     ProcessResource folder, info, settings, pause;
     Signals signals;    /* only for signals.c */
     Handles handles;    /* what it has open */
+    MemoryPieces pieces; /* what memory_more gave it */
     InheritedList inherited; /* doesn't change once the program runs */
     long call;          /* the number of the call it is in; only for its own thread */
     atomic_bool ending; /* every call that waits checks it in its loop, and returns if true */
@@ -48,7 +49,8 @@ struct Process {
     bool pauses_itself; /* and the thread "process" hasn't done it yet */
     uint64_t end_at;   /* as time_now_us: when it is ended by force; 0: never */
     int priority;   /* PRIORITY_PROGRAM_... */
-    int64_t memory_limit; /* bytes; 0: none. Only kept, until 7.8d2 and 7.8e1 */
+    size_t memory;  /* bytes: its code, variables, stacks and pieces */
+    int64_t memory_limit; /* bytes; 0: none. For the pieces; the stacks of more threads come with 7.8d2 */
     ProcessEnd end; /* once ending is true: what to report */
     char crash[96]; /* end.reason is PROCESS_CRASHED: what it did */
 };
@@ -76,6 +78,9 @@ bool process_look(const Process *process, ProcessState *state, int *parent);
 /* Its processor time, or CPU_TIME_UNKNOWN. False if it is gone. */
 bool process_cpu_time(const Process *process, uint64_t *us);
 
+/* Bytes: its code, variables, stacks and pieces. */
+size_t process_memory(const Process *process);
+
 /* What other programs may change of it. */
 typedef struct {
     int priority;         /* PRIORITY_PROGRAM_...; in a change, 0: as it is */
@@ -85,6 +90,12 @@ typedef struct {
 /* False if it is gone. */
 bool process_settings(const Process *process, ProcessSettings *settings);
 bool process_change_settings(Process *process, const ProcessSettings *change);
+
+/* ---- For its memory ---- */
+
+/* Before it gets this much more. False: memory_limit doesn't allow it, and nothing was counted. */
+bool process_count_memory(Process *process, size_t size);
+void process_uncount_memory(Process *process, size_t size);
 
 /* ---- For its pause ---- */
 

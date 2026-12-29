@@ -977,7 +977,8 @@ names, so a new platform writes one too. The emulator has the same values as the
 | `PC_LINK_WORK_THREADS` | how many `pc-link-work` there are: the requests carried out at once | 4 |
 | `PROCESS_STACK_SIZE` | of `process`, which [ends programs by force](process.md#when-the-parent-ends) | 4 KB |
 | `PROGRAM_STACK_SIZE` | the stack of a [program](process.md) | 64 KB |
-| `MEMORY_KEPT_FREE` | what the files of [`/tmp`](ramdisk.md#the-limit), a file in memory, as a [database](database.md#files) or [mapped](block.md#mapping), and a new [stream](memory-stream.md) or [block](memory-block.md) in memory, and the file of a program while it is [started](process.md#process_start_from), must leave free | 2 MB |
+| `PROGRAM_MEMORY_FIRST` | the first piece of [`memory_more`](process.md#more-memory); a power of two | 64 KB |
+| `MEMORY_KEPT_FREE` | what the files of [`/tmp`](ramdisk.md#the-limit), a file in memory, as a [database](database.md#files) or [mapped](block.md#mapping), and a new [stream](memory-stream.md) or [block](memory-block.md) in memory, the file of a program while it is [started](process.md#process_start_from), and the pieces of [`memory_more`](process.md#more-memory), must leave free | 2 MB |
 | `MEMORY_WARNING` | under this much free memory, `check` says so | 1 MB |
 
 In new code of `kernel/` and `kshell/`, a stack, or a buffer of 1 KB or more kept for good, gets its

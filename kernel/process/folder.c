@@ -103,7 +103,7 @@ static Error get_info(Resource *resource, const char *key, DbValue *value)
     if (strcmp(key, "state") == 0)
         return db_value_set_text(value, states[state]);
     if (strcmp(key, "memory") == 0)
-        return give_number(value, (int64_t)process->memory);
+        return give_number(value, (int64_t)process_memory(process));
     if (strcmp(key, "parent") == 0)
         return give_number(value, parent);
     if (strcmp(key, "cpu") == 0)

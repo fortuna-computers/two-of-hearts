@@ -4,6 +4,7 @@
 #include "introspection.h"
 #include "log.h"
 #include "process_internal.h"
+#include "program-memory.h"
 
 static long call_exit(Process *process, const long args[6])
 {
@@ -36,6 +37,18 @@ static long call_introspect(Process *process, const long args[6])
         return 0;
     return introspect((uint32_t)args[0], (uint32_t)args[1], request, request_size, answer,
                       answer_size);
+}
+
+static long call_memory_more(Process *process, const long args[6])
+{
+    void *address = NULL;
+    size_t size = 0;
+    Error e = process_memory_more(process, &address, &size);
+
+    /* If one is bad, the program ends, and with it the piece. */
+    if (copy_out(process, (void **)args[0], &address, sizeof address))
+        copy_out(process, (size_t *)args[1], &size, sizeof size);
+    return e;
 }
 
 static const struct {
@@ -82,6 +95,7 @@ static const struct {
     [CALL_RES_UNLOCK] = { "res_unlock", call_res_unlock },
     [CALL_RES_INFO] = { "res_info", call_res_info },
     [CALL_BLOCK_FROM_STREAM] = { "block_from_stream", call_block_from_stream },
+    [CALL_MEMORY_MORE] = { "memory_more", call_memory_more },
 };
 
 long call_handle(void *context, long number, const long args[6])

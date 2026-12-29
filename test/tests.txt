@@ -72,6 +72,7 @@ process-names       test/kernel/process-names.c         skip
 process-settings    test/kernel/process-settings.c      skip
 process-signals     test/kernel/process-signals.c       skip
 process-pause       test/kernel/process-pause.c         skip
+memory-more         test/kernel/memory-more.c           skip
 drivers             test/kernel/drivers.c               fresh
 borrow              test/kernel/borrow.c                fresh
 fs-cards            test/kernel/fs-cards.c              fresh

@@ -120,7 +120,7 @@ use them.
 
 | Call | | |
 |---|---|---|
-| [`memory_more`](#memory) | gives more memory | planned |
+| [`memory_more`](#memory) | gives more memory | now |
 
 **[Debugging](#debugging)**
 
@@ -543,15 +543,15 @@ When `main` returns, or any thread crashes, the whole program ends.
 
 ## Memory
 
-Status: **planned**.
+Status: **now**. All the rules: [process.h](../internals/process.md#more-memory).
 
 ```c fragment
 Error memory_more(void **address, size_t *size);
 ```
 
-Gives the next piece of memory, full of zeros, and says its size. Each piece is twice the last one, or less if
-there isn't that much: `ERROR_NO_MEMORY` if there is none. A piece goes back only when the program ends. It is
-what a `malloc` is built on; programs normally use that.
+Gives the next piece of memory, full of zeros, and says its size. The first has 64 KB, and each one is twice the last,
+or less if there isn't that much: `ERROR_NO_MEMORY` if there is none, and then both are 0. A piece goes back only when
+the program ends. It is what a `malloc` is built on; programs normally use that.
 
 ## Debugging
 

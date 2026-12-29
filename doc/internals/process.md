@@ -91,6 +91,28 @@ The kernel keeps the path of each open too, for [res_info](calls.md#call-40-res_
 What was written to a file as a stream or a block is there in both cases, also through the memory of a
 [mapped](block.md#mapping) one.
 
+## More memory
+
+A program starts with its code, its variables and its stack. With `memory_more` it gets pieces of memory:
+
+```c fragment
+void *address;
+size_t size;
+
+while (memory_more(&address, &size) == OK)
+    add_to_malloc(address, size);      /* 64 KB, 128 KB, 256 KB, 512 KB... */
+```
+
+- The first piece has [`PROGRAM_MEMORY_FIRST`](platform.md#platform_limitsh), 64 KB, and each one is twice the last. If
+  there isn't that much, it is half of that, and half again, down to 64 KB; then it is `ERROR_NO_MEMORY`. The next
+  call tries again with twice the last one given. If two threads ask at once, both may get the same size.
+- "That much" leaves [`MEMORY_KEPT_FREE`](platform.md#platform_limitsh) free, and doesn't pass the program's
+  [`memory_limit`](#settings).
+- A piece is all zeros, and its address is a multiple of 16. One isn't always next to the other.
+- It can't be given back: all go when the program ends, in whatever way.
+- On the Nano, with [memory protection](nano.md#memory-protection), a program has 8 areas for its pieces and its
+  [mapped blocks](block.md#from-a-program) together. Beyond that it is `ERROR_NO_MEMORY`, though there is memory.
+
 ## Waiting
 
 A program waits for several streams at once, or only for time, with [res_wait](calls.md#call-36-res_wait). To hear of
@@ -192,7 +214,7 @@ The values of `info`:
 | `name` | as in [`process_start_file`](#process_start_file) |
 | `path` | the path that it was started with; an empty text if it was given to the kernel in memory |
 | `state` | `"running"`, `"paused"` (by [its `pause`](#pausing-one) or by [`processes_pause`](#processes_pause)) or `"ending"` |
-| `memory` | bytes: its code and variables, as in [`code_memory`](platform.md#code_memory), and its stack |
+| `memory` | bytes: its code and variables, as in [`code_memory`](platform.md#code_memory), its stack, and the pieces of [`memory_more`](#more-memory). Mapped blocks aren't in it |
 | `parent` | the number of the program that started it, or 0 |
 | `cpu` | the processor time it has used, in milliseconds; -1 if unknown |
 
@@ -247,7 +269,9 @@ kshell> set /proc/12/settings priority low
   those below it**: they don't run, and don't even end, until it waits or ends. The kernel's own threads are above
   all programs, so a stuck one, even with `"high"`, holds back neither the drivers nor kshell. The emulator keeps
   the value, but Linux shares the processor as it wants.
-- **`memory_limit`** is only kept for now: nothing obeys it yet. It may be less than the program already uses.
+- **`memory_limit`** is the most that `memory` in `info` may reach with [`memory_more`](#more-memory), which gives a
+  smaller piece, or `ERROR_NO_MEMORY`, instead of passing it. It may be less than the program already uses: then it
+  gets no more, but loses nothing.
 
 ### Pausing one
 

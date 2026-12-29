@@ -71,6 +71,7 @@ since programs already compiled have them inside.
 | 39 | [res_unlock](#call-39-res_unlock) | gives it back |
 | 40 | [res_info](#call-40-res_info) | says what is open |
 | 41 | [block_from_stream](#call-41-block_from_stream) | gives a block of a file that is open as a stream |
+| 42 | [memory_more](#call-42-memory_more) | gives more memory |
 
 An unknown number ends the program as a crash, with the number in the log:
 
@@ -487,4 +488,15 @@ Gives a [block](block.md#block_from_stream) of the file that a stream has open, 
 - Arguments: the stream's handle, the address for the block's handle.
 - Result: an `Error`: those of [`block_from_stream`](block.md#block_from_stream), `ERROR_BAD_REQUEST` for a handle that
   isn't open or isn't of a stream, or `ERROR_NO_MEMORY`. After an error the block's handle is 0.
+- Errors: a bad address ends the program.
+
+## Call 42: memory_more
+
+Gives the program its [next piece of memory](process.md#more-memory), all zeros, which it has until it ends. It is
+what a `malloc` is built on.
+
+- Arguments: the address for the piece's address, the address for its size (a `size_t`).
+- Result: an [`Error`](drivers.md#errors). After one, both are 0.
+  - `ERROR_NO_MEMORY`: there isn't even the smallest piece, `memory_limit` doesn't allow it, or, with memory
+    protection, the program has 8 areas already.
 - Errors: a bad address ends the program.

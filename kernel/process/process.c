@@ -47,6 +47,7 @@ void processes_init(void)
     lock_init(&processes_lock);
     handles_init();
     locks_init();
+    memory_more_init();
     waits_set_stopped(must_stop_waiting);
     signals_init();
     process_names_init();
@@ -293,6 +294,7 @@ static void run_process(void *arg)
     code_run(process->code, &run, &how);
     code_unload(process->code);
     process->code = NULL;
+    process_memory_free(process);
 
     lock(&pausing_lock);
     lock(&processes_lock);
@@ -604,6 +606,14 @@ bool process_cpu_time(const Process *process, uint64_t *us)
     return here;
 }
 
+size_t process_memory(const Process *process)
+{
+    lock(&processes_lock);
+    size_t memory = process->memory;
+    unlock(&processes_lock);
+    return memory;
+}
+
 /* ---- Settings ---- */
 
 bool process_settings(const Process *process, ProcessSettings *settings)
@@ -627,6 +637,26 @@ bool process_change_settings(Process *process, const ProcessSettings *change)
     }
     unlock(&processes_lock);
     return here;
+}
+
+/* ---- Its memory ---- */
+
+bool process_count_memory(Process *process, size_t size)
+{
+    lock(&processes_lock);
+    bool may = !process->memory_limit ||
+               (int64_t)process->memory + (int64_t)size <= process->memory_limit;
+    if (may)
+        process->memory += size;
+    unlock(&processes_lock);
+    return may;
+}
+
+void process_uncount_memory(Process *process, size_t size)
+{
+    lock(&processes_lock);
+    process->memory -= size;
+    unlock(&processes_lock);
 }
 
 /* ---- Stopping ---- */
