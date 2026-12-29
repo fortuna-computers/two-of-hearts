@@ -127,7 +127,7 @@ if (db_subscribe(db, "players", &changes) == OK) {
   positions change.
 - A [move](#moving) is told at both keys, also in two databases.
 - Keys are compared as they are written: on a card, a change of `A.txt` isn't told to who wrote `a.txt`.
-- A file keeps its subscriptions when it is renamed. What is written to it [as text](#files) isn't told.
+- A file keeps its subscriptions when it is renamed. A change saved [as text](#a-file-as-text-and-as-a-database) is told too.
 - A folder tells of what is changed through it, of files that are created, and of files that were written, when the
   last user closes them ([more](folder.md#telling-of-new-and-written-files)). It tells only of what is directly in it.
 - With [`stream_wait`](stream.md#stream_wait), a thread waits for several of them, and for other streams.
@@ -196,7 +196,8 @@ if (db_open("/sd/game.toml", OPEN_WRITE | OPEN_CREATE, &db, &line, 0) == OK) {
 ```
 
 - The first `db_open` reads the whole file into memory, and the others share its values, by whatever path or link they
-  came. The last `db_close` frees them. After that, and not before, a change made to the file as text is seen.
+  came. The last `db_close` frees them. While they are there, a file can also be changed
+  [as text](#a-file-as-text-and-as-a-database).
 - A flush with changes [replaces](folder.md#files-that-are-open) all the contents: after an error or a power cut the
   file has the old ones. Nobody sees the new values before they are saved. Without changes the file isn't written, so its
   date stays.
@@ -270,11 +271,45 @@ The errors, besides those of streams and blocks:
 | `ERROR_NOT_FOUND` | from a save: also if what an edit is inside of was removed by another |
 | `ERROR_GONE` | from every call, after the device went away. From the close, only if something was written |
 
-A [file](#files) opened as text is the bytes of the file, also while it is open as a database.
+### A file as text and as a database
 
-Inside: each `Stream` or `Block` of a database has a `Draft` (`kernel/resolver/draft.h`), with the text and, if it may
+A [file](#files) opened as text is the bytes of the file. What else can be done with it depends on who has it open:
+
+| Already open | To read as text | To write as text | As a database | [`block_map`](block.md#mapping) |
+|---|---|---|---|---|
+| as text, to read | yes | yes | yes | yes |
+| as text, to write | yes | yes | `ERROR_FILE_BEING_WRITTEN` | yes |
+| as a database | yes | yes, a text of its own | yes, shared | `ERROR_FILE_OPEN` |
+| mapped | yes | yes | `ERROR_FILE_OPEN` | yes |
+
+If it is both mapped and being written, it is `ERROR_FILE_BEING_WRITTEN`. An open that was refused works after the
+others close.
+
+Who writes the text of a file that is open as a database works as with [any database](#as-text): nobody sees the text
+until it is saved, a text that isn't valid is refused, and `OPEN_EMPTY` empties only that text. What is different:
+
+- **The file becomes exactly that text**, with its spaces and its order, if nobody else saved since it was opened. So a
+  save that changes only the spaces is written too, and tells no subscriber.
+- **If somebody else did**, only what was edited is changed, and the file is written as at [any save](#what-a-save-changes).
+  Later saves of the same open are done in this way too, since its text doesn't have what the others changed.
+- Changes of a `Database` that weren't flushed stay there, and are flushed later over the new values. In a list whose
+  items moved meanwhile, they may land on another item. Programs that share lists must agree on who changes them.
+- The text must be in the format of the name that the file has at the save.
+- The file counts as open as a database until the last of them closes, a text of this kind or a
+  [subscription](#hearing-of-changes) included.
+- If the other `Database` was opened with `OPEN_EMPTY` over a text that isn't valid, that text can be corrected here.
+- To give a JSON file a root of another type works only if nobody else saved: otherwise it is `ERROR_NOT_SUPPORTED`.
+
+Who only reads the text gets what is in the file, as of the last save. A save between two reads gives parts of two
+texts, as with any file.
+
+### Inside: draft.h
+
+Each `Stream` or `Block` with a text of its own has a `Draft` (`kernel/resolver/draft.h`), with the text and, if it may
 be written, the text to compare with. So it takes twice the memory to write. `bytes.c` reads and changes it in place of
-the module's functions.
+the module's functions. For a file, `db-file.c` reads and saves the text: the `FileDatabase` counts its saves, and the
+draft remembers the number that it began with. Whoever writes to a file without a draft is counted in the open resource.
+All of this is looked at and changed under the lock of its updates, so two opens can't both pass.
 
 ## JSON
 
@@ -369,6 +404,8 @@ void db_abandon(Database *db);
 effect for now. After an error `*db` is NULL. The errors are those of [`resolver_open`](resolver.md#resolver_open), and:
 
 - `ERROR_WRONG_TYPE`: it is a stream or a block.
+- `ERROR_FILE_BEING_WRITTEN`, `ERROR_FILE_OPEN`: somebody writes to the file as text, or has it
+  [mapped](#a-file-as-text-and-as-a-database).
 - `ERROR_BAD_TEXT`: the file isn't valid. `*bad_line` is the line, from 1; otherwise it is 0.
 - `ERROR_FILE_TOO_BIG`, `ERROR_NO_MEMORY`: see [Limits](#limits).
 - `ERROR_BAD_REQUEST`: also `OPEN_END`, and `OPEN_EMPTY` for what isn't a file.

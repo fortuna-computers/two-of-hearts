@@ -360,7 +360,8 @@ NULL.
 
 - `OPEN_CREATE`: creates the file if it is missing.
 - `OPEN_NEW`: creates it; `ERROR_FILE_EXISTS` if anything is there.
-- `OPEN_EMPTY`: cuts it to size 0. Its marks stay.
+- `OPEN_EMPTY`: cuts it to size 0. Its marks stay. It does so at once, whoever has the file open, so
+  `stream_open`, `block_open` and `db_open` don't pass it on: they empty the file themselves.
 - `OPEN_END`: each write goes to the end. For the calls of programs, not for modules.
 
 The errors:

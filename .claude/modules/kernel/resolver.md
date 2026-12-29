@@ -14,7 +14,7 @@ The choices without a reference are in Decisions, "The small choices".
 | `kernel/stream.h`, `kernel/resolver/stream.c` | The calls for streams, files included; the action `read` |
 | `kernel/memory-stream.h`, `kernel/resolver/memory-stream.c` | Streams in memory, pipes included |
 | `kernel/block.h`, `kernel/resolver/block.c` | The calls for blocks |
-| `kernel/resolver/bytes.h`, `bytes.c` | What those two share: the bytes of what is open, at a position, with the turn to write |
+| `kernel/resolver/bytes.h`, `bytes.c` | What those two share: who may open a file as what, and the bytes of what is open, at a position, with the turn to write |
 | `kernel/resolver/mapping.h`, `mapping.c` | What is mapped of something open: reading a file into memory, the calls on it, saving it |
 | `kernel/memory-block.h`, `kernel/resolver/memory-block.c` | Blocks in memory, for the modules that create them |
 | `kernel/resolver/waits.h`, `waits.c` | Who waits for a stream, and the turns |
@@ -28,7 +28,7 @@ The choices without a reference are in Decisions, "The small choices".
 | `kernel/resolver/text-value.h`, `text-value.c` | What JSON and TOML have in common: digits, escapes, `TextWriter` |
 | `kernel/database.h`, `kernel/resolver/database.c` | The `db_` calls: types, rules, locks; the action `get` |
 | `kernel/resolver/db-overlay.h`, `db-overlay.c` | What was changed and not flushed: the list for `update`, and the values copied from the module |
-| `kernel/resolver/db-file.h`, `db-file.c` | `FileDatabase`: a TOML or JSON file as a database, shared by its users and saved whole |
+| `kernel/resolver/db-file.h`, `db-file.c` | `FileDatabase`: a TOML or JSON file as a database, shared by its users and saved whole; saving a text of it over what others changed |
 | `kernel/resolver/db-open.h` | `struct Database`, for `database.c` and the two below |
 | `kernel/resolver/db-keys.c` | `Keys`: going through the values |
 | `kernel/resolver/db-move.c` | `db_move`; at a flush, the locks of all the resources, and the values that go to another database |
@@ -51,6 +51,7 @@ The choices without a reference are in Decisions, "The small choices".
 | `test/kernel/database-files.c` | Files as databases, in `/tmp`, `/rom` and a card; threads; the speed |
 | `test/kernel/subscriptions.c` | Hearing of changes: which keys, when, files, folders and what they tell of their files (`/tmp` and a card), moves; a device that goes away; threads |
 | `test/kernel/database-text.c` | Databases of modules as text: reading, saving only what was edited, errors; a device that goes away; threads; the speed |
+| `test/kernel/database-files-text.c` | One file as text, as a database and mapped at once, in `/tmp` and a card; threads |
 | `test/kernel/db-compare.c` | What differs between two versions; random trees |
 | `test/kernel/database-values.h` | The module with any values that these use |
 | `test/kernel/db-memory.c`, `json.c`, `toml.c` | Databases in memory; JSON; TOML |

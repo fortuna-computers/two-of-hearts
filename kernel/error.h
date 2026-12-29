@@ -54,6 +54,7 @@ typedef enum {
     ERROR_STREAM_NO_READER, /* a pipe whose readers are gone */
     ERROR_BLOCK_MAPPED, /* its size can't change while a program has it mapped */
     ERROR_PROCESS_TOO_MANY_ARGS, /* with env and folder, more than ARGUMENTS_SIZE */
+    ERROR_FILE_BEING_WRITTEN, /* as text, so it can't be opened as a database now */
 } Error;
 
 /* Such as "not answering". */

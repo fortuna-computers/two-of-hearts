@@ -367,6 +367,13 @@ static Error flush_counted(Resource *resource)
     return OK;
 }
 
+static Error resize_counted(Resource *resource, uint64_t size)
+{
+    (void)resource;
+    (void)size;
+    return OK;
+}
+
 static void close_counted(Resource *resource)
 {
     (void)resource;
@@ -377,7 +384,8 @@ static Error open_counted(void *instance, const char *inside, unsigned how, Reso
 {
     static Resource file = { .type = RESOURCE_FILE, .read_at = read_counted,
                              .write_at = write_counted, .size = size_of_counted,
-                             .flush = flush_counted, .close = close_counted },
+                             .resize = resize_counted, .flush = flush_counted,
+                             .close = close_counted },
                     no_map = { .type = RESOURCE_BLOCK, .size = size_of_counted,
                                .read_at = read_counted };
 
@@ -412,12 +420,12 @@ static void test_what_is_written(void)
     CHECK(atomic_load(&closes) == 2 && contents[1] == 0 && mem_free_size() + 1024 > before);
     atomic_store(&fails, false);
 
-    /* To empty something else than what is mapped: the look before it is closed again. */
+    /* To empty a file opens it only once. */
     block = open_block("block", OPEN_READ);
     CHECK(block_map(block, &memory) == ERROR_NOT_SUPPORTED && !memory);
     Block *other = open_block("file", OPEN_WRITE | OPEN_EMPTY);
-    CHECK(atomic_load(&closes) == 3);
-    CHECK(block_close(other) == OK && atomic_load(&closes) == 4 && block_close(block) == OK);
+    CHECK(atomic_load(&closes) == 2);
+    CHECK(block_close(other) == OK && atomic_load(&closes) == 3 && block_close(block) == OK);
 
     block = open_block("file", OPEN_READ);
     atomic_store(&is_short, true);

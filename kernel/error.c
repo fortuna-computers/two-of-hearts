@@ -52,6 +52,7 @@ const char *error_text(Error e)
     case ERROR_STREAM_NO_READER: return "nobody reads it any more";
     case ERROR_BLOCK_MAPPED: return "its size can't change while a program has it mapped";
     case ERROR_PROCESS_TOO_MANY_ARGS: return "too many arguments";
+    case ERROR_FILE_BEING_WRITTEN: return "being written by a program";
     }
     return "unknown error";
 }

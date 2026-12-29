@@ -20,7 +20,8 @@ typedef struct Block Block;
  * meanwhile. Without OPEN_WRITE they are ERROR_FILE_READ_ONLY. */
 
 /* how: as in resolver_open, with its errors. ERROR_BAD_REQUEST: with OPEN_END; use AT_END.
- * ERROR_WRONG_TYPE: a folder or a stream. After an error *block is NULL. */
+ * ERROR_WRONG_TYPE: a folder or a stream. OPEN_EMPTY waits as a write does; ERROR_BLOCK_MAPPED: the file
+ * is mapped. After an error *block is NULL. */
 Error block_open(const char *path, unsigned how, Block **block);
 
 /* Waits for the calls that are in progress on it. No other may begin, and the memory of block_map is
@@ -50,7 +51,7 @@ Error block_flush(Block *block, int *bad_line);
 
 /* All the contents in memory, until block_close: the same memory for all who map it, and for the
  * calls, also those of streams. A file is saved by a flush of anyone who may write, and when the last
- * one that mapped it closes. ERROR_NO_MEMORY: it is too big. After an error *memory is NULL. It waits
+ * one that mapped it closes. ERROR_FILE_OPEN: the file is open as a database. ERROR_NO_MEMORY: it is too big. After an error *memory is NULL. It waits
  * as a write does. */
 Error block_map(Block *block, void **memory);
 

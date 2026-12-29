@@ -25,9 +25,13 @@ typedef struct {
 } Turns;
 Turns *places_turns(OpenResource *open);
 
-/* Its values, if it is a file that somebody has open as a database; or NULL. Only for db-file.c, under
- * places_updating, or by who uses them. */
+/* Its values, if it is a file that somebody has open as a database; or NULL. Only for db-file.c and
+ * bytes.c, under places_updating, or by who uses them. */
 FileDatabase **places_database(OpenResource *open);
+
+/* The Streams and Blocks that may write to it and have no Draft. While there is any, a file can't become a
+ * database. Under places_updating. */
+unsigned *places_writers(OpenResource *open);
 
 /* What is mapped of it. It stays until the last user closes it, also without the device. */
 Mapping *places_mapping(OpenResource *open);

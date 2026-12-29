@@ -17,7 +17,8 @@ typedef struct Stream Stream;
  * it ignores the limit, but a write to a file waits for the others that change the same file. ERROR_GONE: the device went away, or another thread
  * closed the stream. ERROR_STOPPED: the program of this thread is being stopped. */
 
-/* how: as in resolver_open, with its errors. A database is a file with its text, in TOML, as it is now;
+/* how: as in resolver_open, with its errors. A file to write that is open as a database is written as a
+ * database is; ERROR_BLOCK_MAPPED: OPEN_EMPTY, and it is mapped. A database is a file with its text, in TOML, as it is now;
  * what is written changes the database at the flush or the close. ERROR_WRONG_TYPE: a folder or a
  * block. limit_ms does nothing yet. After an error *stream is NULL. */
 Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limit_ms);

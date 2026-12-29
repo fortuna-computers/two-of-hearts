@@ -69,7 +69,6 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 7.5c4 A file as text and as a database at once, or mapped. Plan: `.claude/plans/database-files-text.md`. | 7.5b4, 7.5c3 | ✅ | ✅ | M | Opus |
 | 7.5d What is open can be described (`id` and `device` too), and a block from an open stream; in the kernel. Plan: `.claude/plans/resource-info.md`. | 7.5b4, 7.5c3 | ✅ | ✅ | M | Opus |
 | 7.8a3 `process_start`: a program starts another by its path. Plan: `.claude/plans/process-start.md`. | 7.8a2 | ✅ | ✅ | M | Opus |
 | 7.8a4 `/proc`: the numbers, `info`, and ending a program by removing its folder. Plan: `.claude/plans/process-folder.md`. | 7.8a3 | ✅ | ✅ | M | Opus |

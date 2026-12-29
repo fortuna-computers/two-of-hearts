@@ -42,7 +42,8 @@ There are three ways to write:
 | `OPEN_WRITE \| OPEN_END` | each write goes to the end, wherever that is by then; the position is then the end |
 | `OPEN_WRITE` | from the start, over what is there; the rest stays |
 
-`OPEN_CREATE` or `OPEN_NEW` can be added, to create the file.
+`OPEN_CREATE` or `OPEN_NEW` can be added, to create the file. A file that somebody has open as a database is written
+[in another way](database.md#a-file-as-text-and-as-a-database): the others see it only after a flush or the close.
 
 - **The end** is `ERROR_STREAM_END`, each time. If the file has grown since, the read gives the new part.
 - **A file is always ready**, so the time limits below do nothing, and `stream_wait` marks it at once. A write
@@ -153,7 +154,7 @@ Besides those of [`resolver_open`](resolver.md#resolver_open) and the module's o
 | `ERROR_STREAM_NO_READER` | a write to a [pipe](memory-stream.md#pipes) whose readers are gone |
 | `ERROR_STREAM_LOST` | this reader fell behind. Only once each time |
 | `ERROR_STREAM_MESSAGE_TOO_LONG` | for the memory given |
-| `ERROR_BLOCK_MAPPED` | a write past the end of a file that somebody has [mapped](block.md#mapping) |
+| `ERROR_BLOCK_MAPPED` | a write past the end of a file that somebody has [mapped](block.md#mapping), or `OPEN_EMPTY` |
 | `ERROR_GONE` | the device went away, or the stream was closed |
 | `ERROR_STOPPED` | the program is being stopped |
 | `ERROR_FILE_READ_ONLY` | a write, and it was opened without `OPEN_WRITE` |
@@ -170,7 +171,8 @@ Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limi
 
 `how` is that of [`resolver_open`](resolver.md#resolver_open). `OPEN_EMPTY` and `OPEN_END` do nothing in a
 stream of a module; for a file, see [Files](#files). A folder or block is `ERROR_WRONG_TYPE`. A database is opened
-[as text](database.md#as-text), with errors of its own. `limit_ms` does nothing yet. After an error `*stream` is NULL.
+[as text](database.md#as-text), with errors of its own, and so is a file to write that somebody has open
+[as a database](database.md#a-file-as-text-and-as-a-database). `limit_ms` does nothing yet. After an error `*stream` is NULL.
 
 ### stream_close
 

@@ -1,5 +1,5 @@
 /* What programs have mapped of something that is open: a module's own memory, or a file that was
- * read into memory. Only for bytes.c, and for places.c when a file is opened to be emptied.
+ * read into memory. Only for bytes.c, and for db-file.c, which refuses a mapped file.
  * Full description: doc/internals/block.md "Mapping"
  *
  * "With the turn": only by who has the turn to write (waits.h), between resolver_begin and

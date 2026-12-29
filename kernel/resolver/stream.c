@@ -23,7 +23,7 @@ struct Stream {
     const Resource *resource; /* only to compare: its device may be gone */
     unsigned how;
     bool has_bytes; /* a file, or the text of a database: any position can be read, and it is always ready */
-    Draft *draft;   /* of a database; or NULL */
+    Draft *draft;   /* of a database, a file's too; or NULL */
     Lock moving; /* with has_bytes: held while the position is used and moved */
     uint64_t position; /* with has_bytes: used with that lock; else with the reading turn */
     Database *database; /* of a subscription: what it is about; or NULL */
@@ -58,7 +58,7 @@ Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limi
     *stream = NULL;
     if (!s)
         return ERROR_NO_MEMORY;
-    Error e = resolver_open(path, how, &open);
+    Error e = bytes_find(path, how, &open);
     if (e != OK) {
         mem_free(s);
         return e;
@@ -72,7 +72,7 @@ Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limi
         resolver_end(open);
     }
     if (e == OK)
-        e = draft_open(open, how, &draft);
+        e = bytes_open(open, how, &draft);
     if (e != OK) {
         resolver_close(open);
         mem_free(s);
@@ -121,7 +121,7 @@ static Error end_stream(Stream *s, bool save)
     leave_memory_stream(s);
     if (s->draft && save)
         e = draft_save(s->open, s->draft, &(int){ 0 });
-    draft_free(s->draft);
+    bytes_close(s->open, s->how, s->draft);
     resolver_close(s->open);
     if (s->database)
         database_release(s->database);

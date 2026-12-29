@@ -6,6 +6,7 @@
 #include "platform.h"
 #include "platform_limits.h"
 #include "resolver/db-compare.h"
+#include "resolver/db-file.h"
 #include "resolver/db-open.h"
 #include "resolver/places.h"
 #include "resolver/subscriptions.h"
@@ -15,12 +16,13 @@ struct Draft {
     Lock lock; /* held during each call, a save too */
     char *text;
     size_t size, capacity;
+    bool is_file;  /* its database is the FileDatabase of a file */
     bool comments; /* the database keeps them */
     bool written;  /* since it was opened or saved */
 
-    /* The text that a save compares with. NULL if it was opened only to read. */
-    char *original;
-    size_t original_size;
+    /* The text that a save compares with. Without bytes if it was opened only to read. Of a module's
+     * database, only the bytes and the size are used. */
+    FileText original;
 };
 
 /* ---- Making the text ---- */
@@ -70,53 +72,62 @@ static char *copy_text(const char *text, size_t size)
 
 /* ---- Opening and closing ---- */
 
-static Error check_open(OpenResource *open, unsigned how, bool *is_database, bool *comments)
+static Error check_open(OpenResource *open, unsigned how, bool *comments)
 {
     Resource *resource;
-    Error e = resolver_begin(open, &resource);
+    Error e = file_database_begin(open, &resource);
 
     if (e != OK)
         return e;
-    *is_database = resource->type == RESOURCE_DATABASE;
     *comments = resource->get_comment;
-    if (*is_database && (how & OPEN_WRITE) && !resource->update)
+    if ((how & OPEN_WRITE) && !resource->update)
         e = ERROR_FILE_READ_ONLY;
     resolver_end(open);
     return e;
 }
 
-/* The text was just made. */
-static Error keep_original(Draft *d, bool begins_empty)
+static Error read_now(Draft *d, OpenResource *open, FileText *now)
 {
-    d->original_size = d->size;
-    if (begins_empty) {
-        d->original = d->text;
-        d->text = NULL;
-        d->size = d->capacity = 0;
+    if (!d->is_file)
+        return make_text(open, &now->bytes, &now->size);
+    lock(places_updating(open));
+    Error e = file_database_read_text(open, now);
+    unlock(places_updating(open));
+    return e;
+}
+
+static Error fill(Draft *d, OpenResource *open, unsigned how)
+{
+    FileText now = { 0 };
+    Error e = read_now(d, open, &now);
+
+    if (e != OK)
+        return e;
+    if (how & OPEN_WRITE)
+        d->original = now;
+    if (how & OPEN_EMPTY) {
         d->written = true;
         return OK;
     }
-    d->original = copy_text(d->text, d->size);
-    return d->original ? OK : ERROR_NO_MEMORY;
+    d->text = how & OPEN_WRITE ? copy_text(now.bytes, now.size) : now.bytes;
+    d->size = d->capacity = now.size;
+    return d->text ? OK : ERROR_NO_MEMORY;
 }
 
 Error draft_open(OpenResource *open, unsigned how, Draft **draft)
 {
-    bool is_database, comments;
-    Error e = check_open(open, how, &is_database, &comments);
+    bool comments;
+    Error e = check_open(open, how, &comments);
 
     *draft = NULL;
-    if (e != OK || !is_database)
+    if (e != OK)
         return e;
     Draft *d = mem_alloc(sizeof *d);
     if (!d)
         return ERROR_NO_MEMORY;
-    *d = (Draft){ .comments = comments };
+    *d = (Draft){ .is_file = *places_database(open), .comments = comments };
     lock_init(&d->lock);
-    e = make_text(open, &d->text, &d->size);
-    d->capacity = d->size;
-    if (e == OK && (how & OPEN_WRITE))
-        e = keep_original(d, how & OPEN_EMPTY);
+    e = fill(d, open, how);
     if (e != OK) {
         draft_free(d);
         return e;
@@ -130,7 +141,7 @@ void draft_free(Draft *d)
     if (!d)
         return;
     mem_free(d->text);
-    mem_free(d->original);
+    mem_free(d->original.bytes);
     mem_free(d);
 }
 
@@ -222,7 +233,7 @@ static Error find_changes(const Draft *d, DbChange **changes, int *bad_line)
 
     *changes = NULL;
     if (e == OK)
-        e = toml_read(d->original, d->original_size, MEMORY_KEPT_FREE, &before, &line);
+        e = toml_read(d->original.bytes, d->original.size, MEMORY_KEPT_FREE, &before, &line);
     if (e == OK)
         e = db_compare(before, after, d->comments, changes);
     node_free(before);
@@ -249,25 +260,39 @@ static Error update(OpenResource *open, const DbChange *changes)
     return e;
 }
 
-/* With the lock. All that needs memory comes before the update, which can't be taken back. */
-static Error save(OpenResource *open, Draft *d, int *bad_line)
+static Error save_module(OpenResource *open, const Draft *d, int *bad_line)
 {
     DbChange *changes;
     Error e = find_changes(d, &changes, bad_line);
-    char *saved = e == OK ? copy_text(d->text ? d->text : "", d->size) : NULL;
 
-    if (e == OK && !saved)
-        e = ERROR_NO_MEMORY;
     if (e == OK && changes)
         e = update(open, changes);
     db_changes_free(changes);
+    return e;
+}
+
+static Error save_file(OpenResource *open, const Draft *d, FileText *text, int *bad_line)
+{
+    lock(places_updating(open));
+    Error e = file_database_save_text(open, &d->original, text, bad_line);
+    unlock(places_updating(open));
+    return e;
+}
+
+/* With the lock. All that needs memory comes before the update, which can't be taken back. */
+static Error save(OpenResource *open, Draft *d, int *bad_line)
+{
+    FileText saved = { .bytes = copy_text(d->text ? d->text : "", d->size), .size = d->size };
+
+    if (!saved.bytes)
+        return ERROR_NO_MEMORY;
+    Error e = d->is_file ? save_file(open, d, &saved, bad_line) : save_module(open, d, bad_line);
     if (e != OK) {
-        mem_free(saved);
+        mem_free(saved.bytes);
         return e;
     }
-    mem_free(d->original);
+    mem_free(d->original.bytes);
     d->original = saved;
-    d->original_size = d->size;
     d->written = false;
     return OK;
 }

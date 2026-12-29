@@ -571,6 +571,8 @@ and the whole list is in `kernel/error.h`.
 | `ERROR_STREAM_MESSAGE_TOO_LONG` | for the memory given; it stays in the stream |
 | `ERROR_STREAM_NO_READER` | nobody reads this pipe any more |
 | `ERROR_BLOCK_MAPPED` | its size can't change while it is mapped |
+| `ERROR_FILE_BEING_WRITTEN` | a program writes to it as text, so it can't be opened as a database now |
+| `ERROR_FILE_OPEN` | it is open in another way: mapped, or as a database |
 | `ERROR_FILE_NOT_FOUND` | nothing has that path |
 | `ERROR_FILE_EXISTS` | something is already there |
 | `ERROR_FILE_NOT_FOLDER` | the path goes through something that isn't a folder |

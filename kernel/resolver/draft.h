@@ -1,5 +1,5 @@
-/* The text of a database, for one Stream or Block that has it open: in memory, and seen by nobody else
- * until it is saved. Only for bytes.c, stream.c and block.c.
+/* The text of a database, a file's too, for one Stream or Block that has it open: in memory, and seen by
+ * nobody else until it is saved. Only for bytes.c, stream.c and block.c.
  * Full description: doc/internals/database.md "As text" */
 #ifndef DRAFT_H
 #define DRAFT_H
@@ -8,9 +8,10 @@
 
 typedef struct Draft Draft;
 
-/* The text of what is open, as it is now. Of anything but a database, *draft is NULL. how: with
- * OPEN_EMPTY the text begins empty, and is saved also if nobody writes. ERROR_FILE_READ_ONLY: with
- * OPEN_WRITE, and the database can't be changed. After an error *draft is NULL. */
+/* The text of what is open, as it is now: a database of a module, or a file, and then who calls is a user of
+ * its FileDatabase until after draft_free. how: with OPEN_EMPTY the text begins empty, and is saved also if
+ * nobody writes. ERROR_FILE_READ_ONLY: with OPEN_WRITE, and the database can't be changed. After an error
+ * *draft is NULL. */
 Error draft_open(OpenResource *open, unsigned how, Draft **draft);
 
 /* Without saving. Can be NULL. */

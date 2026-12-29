@@ -7,9 +7,12 @@
 
 #include "platform.h"
 #include "platform_limits.h"
+#include "resolver/db-compare.h"
 #include "resolver/db-memory.h"
 #include "resolver/json.h"
+#include "resolver/mapping.h"
 #include "resolver/places.h"
+#include "resolver/subscriptions.h"
 #include "resolver/toml.h"
 
 struct FileDatabase {
@@ -19,6 +22,7 @@ struct FileDatabase {
     atomic_bool is_json; /* as the name was, when it last had one */
     Lock reading;        /* covers `values` becoming something. Taken after places_updating */
     MemoryDatabase *values; /* NULL: not read yet */
+    unsigned version;    /* one more at each save. With places_updating */
 };
 
 /* ---- The format ---- */
@@ -141,10 +145,12 @@ static Error change(FileDatabase *f, MemoryDatabase *values, const DbChange *cha
     if (e != OK)
         return e;
     e = save(f, next);
-    if (e == OK)
+    if (e == OK) {
+        f->version++;
         db_memory_accept(values, next);
-    else
+    } else {
         db_memory_drop(values, next);
+    }
     return e;
 }
 
@@ -223,6 +229,14 @@ static Error update(Resource *resource, const DbChange *changes)
 /* ---- Its users ---- */
 
 /* With places_updating. */
+static Error check_free(OpenResource *open)
+{
+    if (*places_writers(open) > 0)
+        return ERROR_FILE_BEING_WRITTEN;
+    return mapping_has_file(places_mapping(open)) ? ERROR_FILE_OPEN : OK;
+}
+
+/* With places_updating. */
 static Error create(OpenResource *open)
 {
     FileDatabase *f;
@@ -233,13 +247,16 @@ static Error create(OpenResource *open)
     if (e != OK)
         return e;
     if (file->type == RESOURCE_FILE) {
-        f = mem_alloc(sizeof *f);
-        e = f ? OK : ERROR_NO_MEMORY;
+        e = check_free(open);
+        f = e == OK ? mem_alloc(sizeof *f) : NULL;
+        if (e == OK && !f)
+            e = ERROR_NO_MEMORY;
         if (f) {
             *f = (FileDatabase){
                 .resource = { .type = RESOURCE_DATABASE, .list = list, .get = get,
                               .get_comment = get_comment, .update = file->replace ? update : NULL },
                 .file = file,
+                .version = 1,
             };
             lock_init(&f->reading);
             e = find_format(f, &is_json);
@@ -311,6 +328,140 @@ Error file_database_read(OpenResource *open, int *bad_line)
     if (e != OK)
         return e;
     e = get_values((FileDatabase *)resource, &values, bad_line);
+    resolver_end(open);
+    return e;
+}
+
+/* ---- The file as text ---- */
+
+Error file_database_read_text(OpenResource *open, FileText *text)
+{
+    Resource *resource;
+    Error e = file_database_begin(open, &resource);
+    FileDatabase *f = (FileDatabase *)resource;
+
+    if (e != OK)
+        return e;
+    e = find_format(f, &text->is_json);
+    if (e == OK)
+        e = read_text(f->file, &text->bytes, &text->size);
+    text->version = f->version;
+    resolver_end(open);
+    return e;
+}
+
+static Error read_root(const FileText *text, Node **root, int *bad_line)
+{
+    return (text->is_json ? json_read : toml_read)(text->bytes, text->size, MEMORY_KEPT_FREE, root,
+                                                   bad_line);
+}
+
+/* An original that isn't valid, which OPEN_EMPTY allows, has no values: then it is those in memory, or
+ * none. */
+static Error read_original(FileDatabase *f, const FileText *original, Node **root)
+{
+    static const DbChange nothing = { 0 };
+    Node *shared;
+    int line;
+    Error e = read_root(original, root, &line);
+
+    if (e != ERROR_BAD_TEXT)
+        return e;
+    lock(&f->reading);
+    MemoryDatabase *values = f->values;
+    unlock(&f->reading);
+    if (!values) {
+        *root = node_create(NULL, DB_OBJECT);
+        return *root ? OK : ERROR_NO_MEMORY;
+    }
+    e = db_memory_prepare(values, &nothing, &shared);
+    if (e != OK)
+        return e;
+    *root = node_copy(shared);
+    db_memory_drop(values, shared);
+    return *root ? OK : ERROR_NO_MEMORY;
+}
+
+/* The file becomes this text, and these its values, which it takes also after an error. */
+static Error replace_all(FileDatabase *f, const FileText *text, Node *root)
+{
+    MemoryDatabase *new = NULL;
+
+    lock(&f->reading);
+    if (!f->values) {
+        new = db_memory_create(root);
+        if (!new) {
+            unlock(&f->reading);
+            return ERROR_NO_MEMORY;
+        }
+    }
+    Error e = f->file->replace(f->file, text->bytes, text->size);
+    if (e == OK) {
+        f->version++;
+        if (new)
+            f->values = new;
+        else
+            db_memory_accept(f->values, root);
+    } else if (new) {
+        db_memory_free(new);
+    } else {
+        node_free(root);
+    }
+    unlock(&f->reading);
+    return e;
+}
+
+/* Takes the new values, also after an error. */
+static Error save_edited(FileDatabase *f, const FileText *original, FileText *text, Node *root)
+{
+    static const DbChange everything[] = { { .action = DB_SET, .key = "", .value.type = DB_OBJECT }, { 0 } };
+    bool only_ours = original->version == f->version;
+    DbChange *changes = NULL;
+    Node *before;
+    Error e = read_original(f, original, &before);
+
+    if (e == OK) {
+        bool other_root = before->type != root->type;
+
+        e = db_compare(before, root, !text->is_json, &changes);
+        node_free(before);
+        if (other_root && only_ours) /* no list of changes does that, but the text does */
+            e = OK;
+        if (e == OK && only_ours) {
+            e = replace_all(f, text, root);
+            root = NULL;
+        } else if (e == OK && changes) {
+            e = update(&f->resource, changes);
+        }
+        if (e == OK && (changes || other_root))
+            subscriptions_tell(&f->resource, other_root ? everything : changes);
+    }
+    node_free(root);
+    db_changes_free(changes);
+    text->version = only_ours ? f->version : 0;
+    return e;
+}
+
+Error file_database_save_text(OpenResource *open, const FileText *original, FileText *text, int *bad_line)
+{
+    Resource *resource;
+    Node *root;
+    Error e = file_database_begin(open, &resource);
+    FileDatabase *f = (FileDatabase *)resource;
+
+    if (e != OK)
+        return e;
+    if (text->size == original->size && memcmp(text->bytes, original->bytes, text->size) == 0) {
+        text->is_json = original->is_json;
+        text->version = original->version;
+        resolver_end(open);
+        return OK;
+    }
+    e = find_format(f, &text->is_json);
+    if (e == OK)
+        e = read_root(text, &root, bad_line);
+    if (e == OK)
+        e = save_edited(f, original, text, root);
     resolver_end(open);
     return e;
 }

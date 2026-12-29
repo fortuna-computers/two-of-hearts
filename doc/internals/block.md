@@ -53,8 +53,8 @@ isn't written, and keeps its date.
 - Unlike `replace`, a save isn't all or nothing: a power cut in the middle leaves some pieces new and some old.
 - If the device goes away, the calls are `ERROR_GONE`, but the memory stays until the last `Block` that mapped
   it closes. What wasn't saved is lost, and that close says `ERROR_GONE`.
-- Don't open a mapped file as a [database](database.md#files), nor the reverse. Nothing refuses it yet, and one
-  would overwrite the changes of the other.
+- A mapped file can't be opened as a [database](database.md#a-file-as-text-and-as-a-database), nor the reverse:
+  `ERROR_FILE_OPEN`.
 
 ## Errors
 
@@ -66,6 +66,7 @@ Besides those of [`resolver_open`](resolver.md#resolver_open) and the module's o
 | `ERROR_FILE_READ_ONLY` | a change, and it was opened without `OPEN_WRITE` |
 | `ERROR_FILE_TOO_BIG` | it would end beyond 64 bits, or what the card can have |
 | `ERROR_BLOCK_MAPPED` | a change of size, and somebody has it [mapped](#mapping) |
+| `ERROR_FILE_OPEN` | `block_map`, and somebody has the file open as a [database](database.md#a-file-as-text-and-as-a-database) |
 | `ERROR_GONE` | the device went away |
 | `ERROR_NOT_SUPPORTED` | the module can't do this with its block |
 | `ERROR_STOPPED` | the program is being stopped, while it waited to write |
@@ -81,8 +82,9 @@ Error block_open(const char *path, unsigned how, Block **block);
 
 `how` is that of [`resolver_open`](resolver.md#resolver_open), without `OPEN_END`, which is
 `ERROR_BAD_REQUEST`: use `AT_END`. A folder or stream is `ERROR_WRONG_TYPE`. A database is opened
-[as text](database.md#as-text), with errors of its own. After an error `*block`
-is NULL.
+[as text](database.md#as-text), with errors of its own, and so is a file to write that somebody has open
+[as a database](database.md#a-file-as-text-and-as-a-database). `OPEN_EMPTY` waits for its turn, as
+[any change](#who-writes-at-the-same-time). After an error `*block` is NULL.
 
 ### block_close
 
@@ -180,6 +182,8 @@ flushing what is open, at a position, with the turn to write. `stream.c` and `bl
 all who have a file open share one resource, also those who only read.
 
 With a `Draft`, the [text of a database](database.md#as-text), they use that instead, and need no turn.
+[`bytes_open`](database.md#inside-drafth) decides who gets one. It also does what `OPEN_EMPTY` asks, with a change of
+size, since the module's `open` would empty the file under a database or a mapping.
 
 A `write_at` that says `OK` without taking all is a kernel crash.
 
@@ -194,5 +198,5 @@ have to be saved. There is one in each open resource, and not in the module's, s
 - A save has only the turn, so who reads doesn't wait for the disk.
 - After the file, the memory has 4 KB more, where a save reads each piece. So a save never fails for lack of
   memory.
-- `OPEN_EMPTY` is done by the module's `open`. If anything of the device is open, the resolver first opens the
-  file only to read, to learn whether it is the mapped one.
+- A file is mapped only if it has no `FileDatabase`, and the reverse. Both are looked at under the lock of the
+  updates of the open resource, which is taken before the turn.

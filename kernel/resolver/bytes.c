@@ -7,6 +7,80 @@
 
 #define CLOSE_MS 1 /* between two looks at the turn, for who can't give up */
 
+/* ---- Opening and closing ---- */
+
+Error bytes_find(const char *path, unsigned how, OpenResource **open)
+{
+    if ((how & OPEN_EMPTY) && !(how & OPEN_WRITE))
+        return ERROR_BAD_REQUEST;
+    return resolver_open(path, how & ~(unsigned)OPEN_EMPTY, open);
+}
+
+static Error get_type(OpenResource *open, ResourceType *type)
+{
+    Resource *resource;
+    Error e = resolver_begin(open, &resource);
+
+    if (e != OK)
+        return e;
+    *type = resource->type;
+    resolver_end(open);
+    return OK;
+}
+
+/* Under one lock, or a db_open could come between the look and the count. */
+static void join_to_write(OpenResource *open, bool *has_database)
+{
+    lock(places_updating(open));
+    *has_database = *places_database(open);
+    if (*has_database)
+        file_database_hold(open);
+    else
+        ++*places_writers(open);
+    unlock(places_updating(open));
+}
+
+Error bytes_open(OpenResource *open, unsigned how, Draft **draft)
+{
+    bool has_database;
+    ResourceType type;
+    Error e = get_type(open, &type);
+
+    *draft = NULL;
+    if (e != OK)
+        return e;
+    if (type == RESOURCE_DATABASE)
+        return draft_open(open, how, draft);
+    if (!(how & OPEN_WRITE))
+        return OK;
+    join_to_write(open, &has_database);
+    if (has_database) {
+        e = draft_open(open, how, draft);
+        if (e != OK)
+            file_database_leave(open);
+        return e;
+    }
+    if (type == RESOURCE_FILE && (how & OPEN_EMPTY) && !(how & OPEN_NEW))
+        e = bytes_resize(open, NULL, 0);
+    if (e != OK)
+        bytes_close(open, how, NULL);
+    return e;
+}
+
+void bytes_close(OpenResource *open, unsigned how, Draft *draft)
+{
+    if (draft) {
+        draft_free(draft);
+        file_database_leave(open);
+    } else if (how & OPEN_WRITE) {
+        lock(places_updating(open));
+        --*places_writers(open);
+        unlock(places_updating(open));
+    }
+}
+
+/* ---- Reading ---- */
+
 Error bytes_read(OpenResource *open, Draft *draft, uint64_t position, void *to, size_t size,
                  size_t *got)
 {
@@ -177,17 +251,22 @@ Error bytes_map(OpenResource *open, bool may_write, bool *mapped, void **memory)
 {
     Mapping *mapping = places_mapping(open);
     Resource *resource;
-    Error e = begin_change(open, &resource);
 
-    if (e != OK)
+    /* Always before the turn, whose owner never takes this lock. */
+    lock(places_updating(open));
+    Error e = begin_change(open, &resource);
+    if (e != OK) {
+        unlock(places_updating(open));
         return e;
+    }
     if (!*mapped)
-        e = mapping_join(mapping, resource, may_write);
+        e = *places_database(open) ? ERROR_FILE_OPEN : mapping_join(mapping, resource, may_write);
     if (e == OK) {
         *mapped = true;
         *memory = mapping->memory;
     }
     end_change(open);
+    unlock(places_updating(open));
     return e;
 }
 

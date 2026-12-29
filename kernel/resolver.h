@@ -47,7 +47,8 @@ void resolver_changed(Resource *resource, const char *key);
  * device. */
 typedef struct OpenResource OpenResource;
 
-/* Follows all links. ERROR_BAD_REQUEST if how makes no sense. ERROR_FILE_BAD_NAME also if the path doesn't begin with "/" or is too long;
+/* Follows all links. OPEN_EMPTY empties the file at once, whoever has it open: streams, blocks and databases
+ * do that themselves. ERROR_BAD_REQUEST if how makes no sense. ERROR_FILE_BAD_NAME also if the path doesn't begin with "/" or is too long;
  * ERROR_FILE_NOT_FOUND, ERROR_FILE_NOT_FOLDER, ERROR_FILE_TOO_MANY_LINKS, ERROR_GONE if
  * the device went away meanwhile, or what the module answered; then *open is NULL. From threads only. */
 Error resolver_open(const char *path, unsigned how, OpenResource **open);

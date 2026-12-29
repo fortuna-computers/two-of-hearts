@@ -11,7 +11,7 @@
 
 struct Block {
     OpenResource *open;
-    Draft *draft; /* of a database; or NULL */
+    Draft *draft; /* of a database, a file's too; or NULL */
     unsigned how;
     bool mapped;       /* used with the turn to write, or by block_close */
     atomic_uint calls; /* inside it now */
@@ -44,14 +44,14 @@ Error block_open(const char *path, unsigned how, Block **block)
     Block *b = mem_alloc(sizeof *b);
     if (!b)
         return ERROR_NO_MEMORY;
-    Error e = resolver_open(path, how, &open);
+    Error e = bytes_find(path, how, &open);
     if (e != OK) {
         mem_free(b);
         return e;
     }
     e = check_type(open);
     if (e == OK)
-        e = draft_open(open, how, &draft);
+        e = bytes_open(open, how, &draft);
     if (e != OK) {
         resolver_close(open);
         mem_free(b);
@@ -72,7 +72,7 @@ static Error end_block(Block *b, bool save)
         e = bytes_unmap(b->open);
     else if (b->draft && save)
         e = draft_save(b->open, b->draft, &(int){ 0 });
-    draft_free(b->draft);
+    bytes_close(b->open, b->how, b->draft);
     resolver_close(b->open);
     mem_free(b);
     return e;
