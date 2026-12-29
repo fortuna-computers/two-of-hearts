@@ -44,7 +44,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - A terminal smaller than 20x4 is taken as one that didn't answer. Why: the prompt and the `less` mode need some room.
 - **2026-12-26, The commands, as built (4.2d).**
   - The text of a command's arguments also says how many it accepts. Why: one place to say it, so help and check can't disagree.
-  - Tab leaves words with quotes alone. Why: no name that it completes has spaces yet.
+  - Tab leaves words with quotes alone. Why: no name that it completes has spaces yet. (Until 4.3a, with paths.)
 - **2026-12-26, The end of the kernel turns the log's console on (4.2d).** `kernel_stop` and `kernel_restart` do it. Why: otherwise nothing would show while the computer stops with kshell open. The missed lines come after an empty line, since the cursor may be after the prompt.
 - **2026-12-26, The screen and the keyboards, as built (4.2e).**
   - When the screen restarts with kshell open, the title, the end of the last output and the line are shown again in both places. Why: the size may have changed, and it is one path for both.
@@ -82,3 +82,20 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 - **2026-12-27, The PC tool's kshell commands, as built (3.6b2).**
   - Whether the script opened kshell is known from its title, which comes only when it opens. Why: the plan took "no answer in 0.5 s" for that, and would have closed the kshell of a person on a slow computer or in the less mode.
   - After a command without an answer, the next one first looks whether kshell answers. Why: kshell may be asking about something stuck, where a `c` in the command crashes the kernel.
+- **2026-12-28, The commands on resources (4.3).** (Claude's picks, Andre agreed.) Beside what `design.md` "Kshell" has:
+  - The prompt shows the current folder, and is plain `kshell>` in `/`. The folder stays the same after `exit`.
+  - `ls` always shows type, size, date and name. No short form, and no wildcards. Tab completes paths, and puts the quotes when a name has spaces.
+  - `write` adds a line end on a file, and sends exactly the text on a stream. Why: a file gets lines, a stream gets messages.
+  - `set`: a first word with a `/` is a path, anything else a driver or module; a database in the current folder is `./notes.toml`. Why: both forms keep the same word without guessing.
+  - `set` keeps the type of a key that exists. A new one is a number, a yes/no or a text, by how it looks. Why: a text such as `40` mustn't become a number by accident.
+  - `cp` and `mv` to a folder that exists put the thing in it, as in Unix. The kernel's `files_copy` wants the full new path; kshell adds the name.
+  - Long copies show a line with their progress, and Ctrl-C cancels.
+  - From a script nobody can answer: `cp` and `mv` don't replace without `-f`; `edit`, and `run` without a time, are refused.
+  - `ps 12` in detail waits for its own plan (4.3i). Why: it reads parts of `process` that aren't built.
+  - Chosen while writing the plans, not seen by Andre: a command that needs keys has a second part, in kshell's own thread (`kshell_then`). Why: only that thread reads keys, and only the other one may get stuck.
+- **2026-12-28, The editor (4.3).** (Andre chose the keys; the rest are Claude's picks, Andre agreed.)
+  - It is used as `nano`: one just types, Ctrl-S saves, Ctrl-Q leaves, Ctrl-F searches, and the last row shows the keys. Why: nothing to remember when something is wrong, and less code. Rejected: a small `vi`, with modes.
+  - Ctrl-K cuts lines and Ctrl-U pastes them. No undo at first; Ctrl-Q asks before losing changes.
+  - Long lines don't wrap: the view moves sideways.
+  - Text up to 1 MB, as databases. A file that doesn't exist is created at the first save.
+  - An ordinary file is written over the old one. Why: programs that have it open see the new text. The cost: a power cut at that instant can damage it. Rejected: a new file that then takes the name, which leaves them with the old one.

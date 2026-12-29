@@ -23,7 +23,7 @@ void job_end(Job *job);
 - `update` of `12/jobs` takes `DB_REMOVE` of a number: `copy_cancel`, `ERROR_NOT_SUPPORTED` if it is too late. It doesn't wait for the cleaning up; the job stays until the call ends, and removing it again is `OK`. Any program may, as with removing `/proc/12`.
 - `resolver_changed` when a job appears or disappears, if 7.5c1 is done, so that a file manager can subscribe to `jobs`. Not for `done`: who shows a bar reads it a few times a second.
 - `process_replace` (7.8e2), if it is there: the copies of its other threads are cancelled, as at an end.
-- `pc-link` (7.8e5) gets its jobs in the same way, if that is built. Kshell has no folder: 4.3 calls `files_copy` with a `CopyProgress` of its own, for its bar and Ctrl-C.
+- `pc-link` (7.8e5) gets its jobs in the same way, if that is built. Kshell has no folder: 4.3e calls `files_copy` with a `CopyProgress` of its own, for its bar and Ctrl-C.
 
 ## Tests
 

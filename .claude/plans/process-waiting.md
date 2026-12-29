@@ -19,7 +19,7 @@ A lock is of the resource, not of the handle: two programs that opened the same 
 - Waiting: as `waits` does, with a time limit, 0 for only trying: `ERROR_TIME_LIMIT`. First come, first served. Stopped: leaves the list.
 - Taking what the same thread holds: `ERROR_BAD_REQUEST`; unlocking what it doesn't: the same.
 - A thread that ends normally, or a program that finishes, with locks held: released, and it counts as died, since nobody said that the data was whole. `*last_holder_died` is true for the next one only.
-- Closing the handle doesn't unlock. Deadlocks aren't looked for; kshell will show who holds what (4.3).
+- Closing the handle doesn't unlock. Deadlocks aren't looked for; kshell will show who holds what (4.3i).
 - `process_locks_released(process, thread)`, called at the end of each thread and program, before its handles close.
 
 ## Tests

@@ -32,7 +32,15 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 4.3 Kshell's commands on resources, `run`, `kill` and the text editor, which keeps the text open from reading to saving (`modules/kernel/resolver.md`, 7.5c). | 7.4, 7.5, 7.7, 7.8 | ✅ | | | |
+| 4.3a Kshell: `cd`, `ls`, and Tab with paths. Decisions of all of 4.3: `modules/kernel/kshell.md`. Plan: `.claude/plans/kshell-folders.md`. | | ✅ | ✅ | M | Opus |
+| 4.3b Kshell: `run`, `kill`, and commands that ask, show progress and wait for keys. Plan: `.claude/plans/kshell-run.md`. | | ✅ | ✅ | M | Opus |
+| 4.3c Kshell: `read`, `hexdump`, `write`. Plan: `.claude/plans/kshell-read-write.md`. | 4.3a, 7.5c3 | ✅ | ✅ | M | Opus |
+| 4.3d Kshell: `set` and `unset` with paths, `rm`, `mkdir`. Plan: `.claude/plans/kshell-change.md`. | 4.3a | ✅ | ✅ | M | Opus |
+| 4.3e Kshell: `cp` and `mv`. Plan: `.claude/plans/kshell-copy.md`. | 4.3b, 4.3d, 7.7b | ✅ | ✅ | S | Opus |
+| 4.3f Kshell's editor: the text, the keys and the screen, without files. Plan: `.claude/plans/kshell-editor-text.md`. | | ✅ | ✅ | M | Opus |
+| 4.3g Kshell: the command `edit`, for files and databases. Plan: `.claude/plans/kshell-edit.md`. | 4.3b, 4.3c, 4.3f, 7.5c4 | ✅ | ✅ | M | Opus |
+| 4.3h Kshell: `date`. Plan: `.claude/plans/kshell-date.md`. | 7.9b | ✅ | ✅ | S | Opus |
+| 4.3i Kshell: `ps 12` in detail: what each thread waits for, who holds the lock, what is open, the address in the code; also after a crash. To plan when what it reads is built. | 7.8b5, 7.8c2, 7.8d2 | ✅ | | | Opus |
 
 ### 5. Kernel drivers (ESP32-P4) and interfaces
 
@@ -100,7 +108,7 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.12d `input`: the settings of the keyboard and the mouse, kept through restarts. Plan: `.claude/plans/input-settings.md`. | 7.10c, 7.12c | ✅ | ✅ | S | Opus |
 | 7.12e Kshell uses the layout chosen in `input`. Plan: `.claude/plans/input-kshell.md`. | 7.12b | ✅ | ✅ | S | Opus |
 | 7.28 Media keys (volume and others): from the drivers of keyboards, USB and Bluetooth, to `/dev/keyboard/events`. (OPEN_QUESTIONS "Media keys".) | 5.7c, 5.8e, 7.12b | ✅ | | | Opus |
-| 7.17 `windows`: `/dev/screen` (video mode, framebuffer, palette) and, on top of it and of `input`, the windows: offscreen buffers, z-order, drawing, damage, who gets the input. `/dev/screen` can be designed and built first; the windows go with the window manager's design (section 12). Includes the former 7.13. Takes over setting the mode at the start from kshell (4.2e). First settle "Video on another board" (`modules/kernel/video.md`, open questions). | 7.8, 7.10, 7.12 | | | | Opus |
+| 7.17 `windows`: `/dev/screen` (video mode, framebuffer, palette) and, on top of it and of `input`, the windows: offscreen buffers, z-order, drawing, damage, who gets the input. `/dev/screen` can be designed and built first; the windows go with the window manager's design (section 12). Includes the former 7.13. Takes over setting the mode at the start from kshell (4.2e). A program that draws straight to the screen stays paused in kshell's `run` (`design.md` "Kshell"). First settle "Video on another board" (`modules/kernel/video.md`, open questions). | 7.8, 7.10, 7.12 | | | | Opus |
 | 7.14 `audio`: `/dev/audio`, mixer, synthesizer, beep. | 7.8, 7.10 | | | | Opus |
 | 7.15 `net`: `/net`, connections, names, Wi-Fi. | 7.8, 7.10 | | | | Opus |
 | 7.16 `bluetooth`: `/dev/bluetooth`, searching and pairing. | 7.10, 7.12 | ✅ | | | Opus |
