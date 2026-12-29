@@ -139,3 +139,11 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - `rm` looks at the last name as it was typed, and refuses `x/..` and `""`. Why: as paths they mean a folder that nobody named.
   - `set` doesn't create a file that isn't there. `unset`, `rm` and `mkdir` print nothing when they work, as `cd`.
   - Which format a mistake is said to be in comes from the file's own name, also through a link. Why: the resolver chooses it so.
+- **2026-12-28, The editor, without files, as built (4.3f).**
+  - Ctrl-S in a text that is read only says `read only`, and the caller hears nothing. Why: there is nothing to save.
+  - Ctrl-U leaves the cursor at the start of its line, after what was pasted. Why: pasting several times keeps the order.
+  - A last line that was cut without a line end gets one when it is pasted before another line. Why: what is cut and pasted are whole lines.
+  - The column in the last row counts tabs as they show, not characters.
+  - A line far from what shows comes to the middle of the screen; one just outside, alone at the edge. Why: after a search one sees what is around it.
+  - After Ctrl-Q's question, keys other than `y`, `n` and Esc do nothing. Why: a wrong key must neither lose the text nor hide the question.
+  - What it draws is tested on the PC only, on a screen in memory. Why: over the cable the drawings of 10,000 keys are megabytes.
