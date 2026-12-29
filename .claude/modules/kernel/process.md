@@ -65,15 +65,9 @@ To move to `doc/` as each is built.
 
 ```c
 Error process_replace(const ProcessDescription *description);   /* returns only with an error */
-
-/* Provisional (OPEN_QUESTIONS). stack: bytes, 0 for 64 KB */
-Error thread_start(const char *name, void (*run)(void *), void *data, size_t stack, int *number);
-int thread_number(void);
-
-Error memory_more(void **address, size_t *size);
 ```
 
-What a program finds in its memory when it starts, `process_start` with its `ProcessDescription`, and `process_register` are built: `doc/internals/process.md`, `calls.md`.
+What a program finds in its memory when it starts, `process_start` with its `ProcessDescription`, `process_register`, `memory_more`, and `thread_start` with `thread_number` (its pointer is provisional: OPEN_QUESTIONS) are built: `doc/internals/process.md`, `calls.md`.
 
 ## Decisions
 
@@ -168,11 +162,17 @@ What a program finds in its memory when it starts, `process_start` with its `Pro
   - `path_size` is 0 for a handle that isn't open. Why: a path that doesn't fit is `ERROR_BAD_REQUEST` too, and this tells the two apart.
   - A listing of keys is `ERROR_WRONG_TYPE` here, as the plan says, but `ERROR_BAD_REQUEST` in the other calls for anything open (7.8b5).
 
+- **2026-12-29, Small choices of threads (7.8d2).** (Claude.)
+  - A crash counts more than a stop that came before it. Why: the first end stops the other threads, and a real crash of one of them would be lost.
+  - What a call uses, in a mapped block or in another thread's stack, stays until the call ends; the block closes, or the thread goes away, only then. Why: the call checks an address once, at its start, and would go on in freed memory. Freeing only when no call of the program is in progress could wait for ever, since a thread may always be in a read.
+  - Between the kernel's own functions and the program's part of a stack there is room that nobody uses (`PROGRAM_STACK_GAP`, `FIRST_RUN_SPACE`). Why: a call of another thread may still write where the program's variables were while the thread is ending, and it damaged the kernel's functions there.
+  - A thread's name that is too long is `ERROR_BAD_REQUEST`, not cut. Why: fail early.
+  - The end of a thread that only returns isn't in the log. Why: a program may start many.
 - **2026-12-29, Small choices of `memory_more` (7.8e1).** (Claude.)
   - Two threads that ask at once may get the same size. Why: the memory is found and filled with zeros without a lock, since a large piece takes long.
   - When no area of the memory protection is left, it fails at once, without trying smaller pieces. Why: a smaller one needs an area too.
   - After an error the address and the size are 0. Why: as the handles of the other calls.
-  - What counts for `memory_limit` is in `process.c`. Why: the stacks of 7.8d2 will use the same.
+  - What counts for `memory_limit` is in `process.c`. Why: the stacks of further threads use the same.
 - **2026-12-29, Small choices of a module in `/proc` (7.8e5).** (Claude.)
   - `process_end` answers an `Error`, no longer a `bool`. Why: a module is there, but can't be ended, which isn't the same as no program.
   - `processes_list` has the modules too, marked. Why: `ps` shows them, and whoever counts can skip them.
