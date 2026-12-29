@@ -25,7 +25,7 @@ Decided before: DECISIONS "Bluetooth pairing: `/dev/bluetooth`", "No keyboard at
   - All pairings are one value in the NVRAM, written only when the list changes.
   - With 8 paired, `pair` and programs get an error. The search at the start forgets the oldest that isn't connected. Why: otherwise there would be no keyboard at all.
   - Kshell: `pair`, `pair list`, `pair forget NAME`; Esc gives up.
-- **2026-12-28, From the plans of `bluetooth` (7.16).** (Claude's picks, not discussed; the first two are interfaces, for Andre to confirm: OPEN_QUESTIONS.)
+- **2026-12-28, From the plans of `bluetooth` (7.16).** (Claude's picks. Andre agreed to the first two, which are interfaces; the others were told to him, not discussed.)
   - The driver tells when a paired peer connects and disconnects, with a new event, `bluetooth_connected_event`. Why: `paired` shows it, and the oldest that isn't connected must be known; the keyboard's own device has no address.
   - The NVRAM has one user in the kernel, `kernel/stored.h`, which `settings` and `bluetooth` call. Why: a device type can have only one module, and both need it.
   - An entry keeps the address that it was added with, also after a restart, though the peer's permanent one may differ. Why: the program that added it follows that key.
