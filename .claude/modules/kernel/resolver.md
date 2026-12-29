@@ -513,6 +513,14 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - A `write_at` that says `OK` without taking all is a kernel crash, as for `write`. Why: a file always has room or an error to give.
   - `stream_flush` works on any stream, and is `OK` if the module has no `flush`. Why: whoever writes needn't know what is at the path.
 
+- **2026-12-28, Small choices while building streams in memory (7.5b3).** (Claude's.)
+  - Who opened a pipe to write gets a position that no reader has. Why: the stream itself then refuses its read, and `stream.c` needs no case for it.
+  - A write of 0 plain bytes is `OK` also in a full queue, or in a pipe that nobody reads any more. Why: nothing was asked.
+  - `stream_wait` says that there is room when the largest message fits from the longest sender. Why: it doesn't know who will send.
+  - A sender of `SENDER_SIZE` characters or more is an error, not cut. Why: two senders could look the same.
+  - When the device goes away, all who had a pipe open count as gone at its close. Why: they can't leave one by one, since no function of the resource may run any more.
+  - One resource belongs to one `Place`. Why: its close means that nobody has it open.
+
 - **2026-12-28, Small choices while building the listings and moves (7.5a4).** (Claude's.)
   - `db_keys_next` leaves `text` and `text_size` as they were, except when something doesn't fit; the type then says what: `DB_TEXT` the text, `DB_NULL` the name. Why: one `DbValue` serves for a whole loop.
   - A listing that reached its end stays there, also if the list grows. Why: a loop must end.
