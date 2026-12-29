@@ -190,6 +190,7 @@ Decided: "musl's headers and calculations, our code towards the kernel", below. 
 ### Open design questions
 - The rule for passing `float` and `double` to functions must be the same for GCC and the compiler on the board, or programs from one can't use a library built by the other. GCC uses `ilp32f` for the P4; vcc uses `ilp32d` (`design.md` "Programs").
 - Whether our own C library (9.1) uses the same calculations.
+- Shared libraries (DECISIONS "Programs can use shared libraries"): what they are for, which is what settles the rest. Only one file on the disk, with a copy in memory for each program, as in Ace; or also one copy of the code in memory. The second needs the variables apart from the code, since there is no MMU: GCC's normal code finds its variables at a fixed distance from itself.
 
 ## Decisions
 
