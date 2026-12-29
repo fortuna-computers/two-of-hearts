@@ -15,6 +15,8 @@
 #include "log.h"
 #include "pc.h"
 #include "process.h"
+#include "ramdisk.h"
+#include "resolver.h"
 #include "test.h"
 
 /* ---- The terminal ---- */
@@ -359,6 +361,24 @@ static void test_less(void)
     SAME("kshell> ");
 }
 
+static void test_editor(void)
+{
+    type("edit /tmp/new\n");
+    SAME("new file");
+    press_keys("one\ntwo");
+    SAME("new * 2:4 of 2  Ctrl-S save");
+    CHECK(find_row("one") == 0 && find_row("two") == 1 && row == 1 && column == 3);
+    CHECK(driver_restart(&screen_driver.common) == OK);
+    listen_for(100);
+    SAME("two");
+    CHECK(row == 1 && column == 3);
+    type("\x13"); /* Ctrl-S */
+    SAME("saved, 7 bytes");
+    type("\x11"); /* Ctrl-Q */
+    SAME("kshell> ");
+    CHECK(find_row("one") == 0 && row == ROWS - 1 && column == 8); /* its page stays */
+}
+
 /* It starts empty: what was there is shown again. */
 static void test_restart(void)
 {
@@ -446,6 +466,8 @@ void kernel_main(void)
     int in[2], out[2];
 
     processes_init();
+    resolver_init();
+    ramdisk_init();
     events_register(&module.common);
     drivers_start(platform_drivers);
 
@@ -461,6 +483,7 @@ void kernel_main(void)
 
     test_open();
     test_less();
+    test_editor();
     test_restart();
     test_script();
     test_close();

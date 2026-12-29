@@ -23,6 +23,7 @@ ls [PATH]                    shows what is in a folder
 read [-f] PATH               shows the text of a file, stream or database
 hexdump PATH [START]         shows the bytes of a file, block or stream
 write PATH TEXT...           adds a line to a file, or sends a text to a stream
+edit PATH                    opens the editor, for a file or database
 unset PATH KEY               removes a value of a database
 rm PATH                      removes a file, a link or an empty folder
 mkdir PATH                   creates a folder
@@ -122,6 +123,7 @@ is only in the terminal.
 | `read -f notes.txt` | the same, also if it isn't text |
 | `hexdump song.mp3 0x6800` | shows the [bytes](#bytes), from the start or from there |
 | `write notes.txt "buy milk"` | [adds a line](#writing) to a file, or sends a text to a stream |
+| `edit notes.txt` | opens the [editor](#the-editor), for a file or database |
 | `rm notes.txt` | [removes](#removing-and-creating) a file, a link or an empty folder |
 | `mkdir music` | creates a folder |
 | `ps` | lists the [programs](#programs-and-threads) |
@@ -256,6 +258,45 @@ kshell /sd> write notes.txt "buy bread"
 
 If a stream is full, it says `no room now`: the programs that would read it are paused. It doesn't
 write to databases that aren't files.
+
+### The editor
+
+`edit` opens a full-screen editor on a file, or on a database as TOML. One just types. The last row shows the
+name, the line and column, how many lines there are, `*` if something isn't saved, and the main keys.
+
+| Key | What it does |
+|---|---|
+| Ctrl-S | saves, and goes on |
+| Ctrl-Q | leaves; asks first if something isn't saved |
+| Ctrl-F, a text, Enter | searches after the cursor, and then from the top; Ctrl-F, Enter again: the next one |
+| Ctrl-K | cuts the line; several in a row are cut together |
+| Ctrl-U | pastes them above the cursor's line |
+| arrows, Home, End, Page Up, Page Down | move |
+| Backspace, Delete, Tab, Enter | as usual; a tab shows as up to 4 columns |
+
+There is no undo. A long line doesn't wrap: `<` and `>` show that it goes on, and the view follows the cursor.
+
+- A file that doesn't exist says `new file`, and is created at the first save. Its folder must exist.
+- What can't be changed opens too, and says `read only`.
+- It takes text of at most 1 MB, and not what `read` calls `not text`. On the Nano, a key at the start of 1 MB takes
+  14 to 39 ms, and saving it to the card up to half a second.
+- In a [script](pc-link.md#kshell) it says `edit needs a person`. A script's command that comes while the editor is
+  open is ignored, and the text stays.
+
+**Saving a database** changes only the values that were edited, so one that changes by itself meanwhile stays right.
+With a mistake in the text nothing is saved: the last row says `not saved: line 12 isn't valid TOML`, the cursor goes
+to that line, and the text stays to be corrected. The same for a file that a program has open as a database.
+
+Any other `.toml` or `.json` file is saved also with a mistake, and the last row says so: `saved, but line 12 isn't
+valid TOML`.
+
+**What can go wrong:**
+
+- A save writes over the old file. A power cut in the middle of it may leave the file part old and part new. Only
+  a file that a program has open as a database has the old text or the new one, never a mix.
+- What isn't saved is lost if the computer stops, and also if a save gets [stuck](#when-something-is-stuck) and one
+  answers `c`.
+- If a longer text doesn't fit on the card, the save fails, and the old file stays whole.
 
 ### Changing a value
 
@@ -437,7 +478,7 @@ Nano: each platform has [its own](../internals/platform.md#platform_limitsh).
 ## Oddities
 
 - Ctrl-A in a terminal starts a [command from a script](../internals/kernel-kshell.md#commands-from-a-script):
-  what is typed next doesn't show, until Enter or a second without keys.
+  what is typed next doesn't show, until Enter or a second without keys. In the editor that text is lost.
 - Characters that take two columns, such as Chinese ones and emoji, show as `?`.
 - A character that the screen's font doesn't have also shows as `?` there, but not in the
   terminal.

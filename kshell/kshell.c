@@ -281,6 +281,15 @@ void kshell_drop_keys(void)
     drop_keys(ASK_ON_BOTH);
 }
 
+KshellKey kshell_wait_key(void)
+{
+    KshellKey key;
+
+    while ((key = view_wait_key()) == KEY_SCRIPT)
+        read_script_line(NULL);
+    return key;
+}
+
 bool kshell_key_pressed(const char *text)
 {
     KshellKey key;

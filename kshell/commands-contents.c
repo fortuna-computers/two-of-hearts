@@ -84,6 +84,12 @@ static void end_carriage_return(Text *t)
     t->carriage_return = false;
 }
 
+bool character_is_text(uint32_t character)
+{
+    return character == '\n' || character == '\r' || character == '\t' ||
+           (character != UTF8_INVALID && character >= ' ' && (character < 0x7f || character >= 0xa0));
+}
+
 static void show_character(Text *t, const char *bytes, size_t size, uint32_t character)
 {
     if (character == '\n')
@@ -98,8 +104,7 @@ static void show_character(Text *t, const char *bytes, size_t size, uint32_t cha
         do
             add_character(t, " ", 1);
         while (t->column % 8 != 0);
-    } else if (character == UTF8_INVALID || character < ' ' ||
-               (character >= 0x7f && character < 0xa0)) {
+    } else if (!character_is_text(character)) {
         if (!t->checking || t->checked < t->room)
             t->bad = true;
         add_character(t, "?", 1);

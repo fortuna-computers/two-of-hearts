@@ -38,7 +38,6 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
 | 4.3e Kshell: `cp` and `mv`. Plan: `.claude/plans/kshell-copy.md`. | 4.3b, 4.3d, 7.7b | ✅ | ✅ | S | Opus |
-| 4.3g Kshell: the command `edit`, for files and databases. Plan: `.claude/plans/kshell-edit.md`. | 4.3b, 4.3c, 4.3f, 7.5c4 | ✅ | ✅ | M | Opus |
 | 4.3h Kshell: `date`. Plan: `.claude/plans/kshell-date.md`. | 7.9b | ✅ | ✅ | S | Opus |
 | 4.3i Kshell: `ps 12` in detail: what each thread waits for, who holds the lock, what is open, the address in the code; also after a crash. To plan when what it reads is built. | 7.8b5, 7.8c2, 7.8d2 | ✅ | | | Opus |
 

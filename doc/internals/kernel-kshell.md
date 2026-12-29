@@ -83,7 +83,7 @@ pixels <--- display.c <-+
   what follows.
 - `path.c` has the current folder, turns words into paths, and offers paths to Tab.
 - `editor.c` is an editor of texts of at most 1 MB: what the keys do to the text, and its screen. It
-  knows nothing of files, and no command uses it yet. After a key it writes only the row that changed
+  knows nothing of files: `commands-edit.c` opens, saves and closes them, in `kshell-work`. After a key it writes only the row that changed
   and the last one, unless more changed.
 - `line.c`, `less.c`, `editor.c` and the parsers keep their state in structs, so tests use them alone.
 
@@ -114,7 +114,8 @@ and gets the command again and its output, between the bytes `02` and `03`:
 - Only the cable gets the answer: the screen doesn't show it, and the command isn't in the history.
   A line that a person is typing stays, and is shown again after the answer.
 - In the less mode the line only leaves that mode, and gets no answer. The same while a command
-  [waits for a key](#a-command-that-needs-keys). It may also be lost in the
+  [waits for a key](#a-command-that-needs-keys). The [editor](../user/kshell.md#the-editor) stays open, and the line
+  is dropped. It may also be lost in the
   first tenth of a second after kshell opens. So first send empty commands until one is answered.
 - After the byte `01`, a second without a key gives the line up.
 
@@ -236,6 +237,8 @@ static void run_erase(unsigned count, char **words)
   typed before the question don't count.
 - **`kshell_show_line(text)`** shows a line in place of the present one, and `""` erases it.
 - **`kshell_drop_keys()`** forgets what was typed until now.
+- **`kshell_wait_key()`** waits for the next key, or for `KEY_NEW_SCREEN`, after which all must be shown again. A
+  script's command that comes meanwhile is dropped, without an answer.
 - **`kshell_key_pressed(text)`** says whether a key was pressed since, and drops it. It never waits.
   `text` is the line to show again if the screen starts again.
 

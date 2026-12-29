@@ -513,7 +513,7 @@ How many bytes it read. 0 if there are none, and on the PC also at the end of th
 Only one thread at a time.
 
 On the PC, the first call changes the terminal: each key arrives at once, without Enter, and
-isn't shown. Ctrl-C still stops the emulator. The terminal is as before when the emulator ends,
+isn't shown. Ctrl-C still stops the emulator, but Ctrl-S and Ctrl-Q are only keys. The terminal is as before when the emulator ends,
 also after a crash. In the background nothing is read from it. After a crash it also answers
 Ctrl-C, and ends the emulator when the link's user leaves and nobody else is there
 ([Crashes](emulator.md#crashes)).

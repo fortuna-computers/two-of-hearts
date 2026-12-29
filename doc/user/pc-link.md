@@ -122,6 +122,8 @@ With only one command, there is no line with its name.
 - To let them run between two commands: `kshell ps "run 2000" ps`. One `run` must end within the 30 s
   below: for more, give several, or use
   [`computer.kshell("run 60000", seconds=90)`](../internals/pc-tool.md#kshell) in a Python script.
+- If somebody has the [editor](kshell.md#the-editor) open there, kshell doesn't answer, and the command ends after 10 s
+  with an error. Their text stays.
 - `exit` and `restart` can only be the last command. `restart` doesn't wait until the computer
   answers again.
 - If kshell answers with an error, the status is still 0: the command ran.

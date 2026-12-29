@@ -222,8 +222,7 @@ static int count_characters(const char *text)
     return count;
 }
 
-/* "4,182,016" */
-static void size_to_text(int64_t size, char text[32])
+void size_to_text(int64_t size, char text[SIZE_TEXT_BYTES])
 {
     char digits[24];
     int length = snprintf(digits, sizeof digits, "%" PRIu64, (uint64_t)size);
@@ -238,7 +237,7 @@ static void size_to_text(int64_t size, char text[32])
 
 static void show_entry(Entry *entry, int name_width)
 {
-    char size[32] = "";
+    char size[SIZE_TEXT_BYTES] = "";
     const char *before = "   ";
 
     path_hide_controls(entry->name);

@@ -64,6 +64,7 @@ static void take_terminal(void)
         return;
     now = before;
     now.c_lflag &= ~(tcflag_t)(ICANON | ECHO);
+    now.c_iflag &= ~(tcflag_t)IXON; /* or Ctrl-S would stop the terminal */
     now.c_cc[VMIN] = 1;
     now.c_cc[VTIME] = 0;
     if (!threads_frozen()) /* it takes a lock; and after a crash nothing ends with exit */

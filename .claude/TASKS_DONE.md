@@ -74,6 +74,7 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 - [x] 4.3c Kshell's `read`, `hexdump` and `write`, for files, streams, databases and blocks: `kshell/commands-contents.c`; `output_room`, `path_type`, and `print_bytes` shared with `ram`. Tests in `test/pc/kshell-contents.c`; `doc/user/kshell.md` "Files and other resources"; done 2026-12-28.
 - [x] 4.3d Kshell's `set` and `unset` with paths, `rm` and `mkdir`: `kshell/commands-change.c`; `path_split` and `path_print_bad_text` in `path.c`; Tab completes the keys of a database. Tests in `test/pc/kshell-change.c` and `kshell-crash.c`; `doc/user/kshell.md` "Changing a value", "Removing and creating"; done 2026-12-28.
 - [x] 4.3f Kshell's editor, without files: the text, the keys, the search and the screen, in `kshell/editor.c`, as a struct that 4.3g makes a command of. Tests in `test/kshell/editor.c` (also on the board), `test/pc/kshell-editor.c` and `stack.c`; `doc/internals/kernel-kshell.md` "Parts"; done 2026-12-28.
+- [x] 4.3g Kshell's `edit`, for files and databases: `kshell/commands-edit.c`, over the editor of 4.3f; `kshell_wait_key` in `kshell.c`; the emulator's terminal gives Ctrl-S and Ctrl-Q as keys. Tests in `test/pc/kshell-edit.c`, `kshell-screen.c`; `doc/user/kshell.md` "The editor"; done 2026-12-29.
 
 ### 5. Kernel drivers (ESP32-P4) and interfaces
 - [x] 5.6 The Nano's driver `sd` for the microSD card, with its crash calls, `platform/nano/sd.c` and `sd-crash.c`, test `sd`; done 2026-12-27.

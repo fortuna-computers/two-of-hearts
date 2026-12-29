@@ -337,6 +337,7 @@ extern const KshellCommand check_commands[]; /* check.c */
 extern const KshellCommand system_commands[]; /* commands-system.c */
 extern const KshellCommand folders_commands[]; /* commands-folders.c */
 extern const KshellCommand contents_commands[]; /* commands-contents.c */
+extern const KshellCommand edit_commands[]; /* commands-edit.c */
 extern const KshellCommand programs_commands[]; /* commands-programs.c */
 extern const KshellCommand change_commands[]; /* commands-change.c */
 
@@ -369,6 +370,13 @@ void command_list(CommandTables tables, const KshellLine *line);
 /* The rest of a line after its address: the bytes, at most BYTES_IN_LINE, in hexadecimal and as
  * letters. */
 void print_bytes(const void *bytes, size_t size);
+
+/* "4,182,016" (commands-folders.c). */
+#define SIZE_TEXT_BYTES 32
+void size_to_text(int64_t size, char text[SIZE_TEXT_BYTES]);
+
+/* False for controls, but for tabs and the ends of lines, and for UTF8_INVALID (commands-contents.c). */
+bool character_is_text(uint32_t character);
 
 /* All of the text, in this base, or hexadecimal after "0x", at most this number. */
 bool read_number(const char *text, int base, uint64_t most, uint64_t *number);
@@ -412,6 +420,10 @@ Error path_type(const char *path, ResourceType *type);
 
 /* "/sd/x: no such file or folder". Hides the controls of the path. */
 void path_print_error(char *path, Error e);
+
+/* Does the file's own name, not that of a link to it, end in this, such as ".json"? Not after a
+ * crash. */
+bool path_has_extension(const char *path, const char *extension);
 
 /* ERROR_BAD_TEXT of a file: "/sd/x.toml, line 12: not valid TOML". Not after a crash. */
 void path_print_bad_text(char *path, int line);
@@ -460,6 +472,9 @@ void kshell_show_line(const char *text);
 
 /* What was typed until now doesn't count. */
 void kshell_drop_keys(void);
+
+/* The next key, or KEY_NEW_SCREEN. A script's line is dropped, without an answer. */
+KshellKey kshell_wait_key(void);
 
 /* Was a key pressed? It is dropped. Never waits. text is what kshell_show_line showed, for a new
  * screen. */

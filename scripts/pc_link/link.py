@@ -301,7 +301,8 @@ class Link:
             self.type(KSHELL_OPEN_KEY)
             while not self._answers_soon(after_crash):
                 if time.monotonic() >= limit:
-                    raise TimeLimit(f"kshell didn't open in {seconds} s")
+                    raise TimeLimit(f"kshell didn't open in {seconds} s, or somebody has its "
+                                    "editor open there")
         self._kshell_found = True
 
     def _answers_soon(self, after_crash):

@@ -90,30 +90,30 @@ void path_print_error(char *path, Error e)
     kshell_print(COLOR_ERROR, "%s: %s\n", path, error_text(e));
 }
 
-/* As the resolver chooses the format: by the file's own name, not that of a link to it. */
-static bool is_json(const char *path)
+bool path_has_extension(const char *path, const char *extension)
 {
     OpenResource *open;
     Resource *resource;
     char *name = mem_alloc(NAME_SIZE);
-    bool json = false;
+    size_t size = strlen(extension);
+    bool has = false;
 
     if (name && resolver_open(path, OPEN_READ, &open) == OK) {
         if (resolver_begin(open, &resource) == OK) {
             size_t length = resource->name && resource->name(resource, name) == OK ? strlen(name) : 0;
 
-            json = length >= 5 && strcasecmp(name + length - 5, ".json") == 0;
+            has = length >= size && strcasecmp(name + length - size, extension) == 0;
             resolver_end(open);
         }
         resolver_close(open);
     }
     mem_free(name);
-    return json;
+    return has;
 }
 
 void path_print_bad_text(char *path, int line)
 {
-    bool json = is_json(path);
+    bool json = path_has_extension(path, ".json"); /* as the resolver chooses */
 
     path_hide_controls(path);
     kshell_print(COLOR_ERROR, "%s, line %d: not valid %s\n", path, line, json ? "JSON" : "TOML");

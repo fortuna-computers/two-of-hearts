@@ -91,8 +91,11 @@ static void test_pipes(void)
     EXPECT("kshell> ");
 
     type("help\n");
-    EXPECT("lists the commands, or explains one\n");
-    EXPECT("leaves kshell, and the programs go on\n");
+    EXPECT("lists the commands, or explains one");
+    EXPECT("q quit"); /* it has a row more than fits */
+    type("\033[F"); /* End */
+    EXPECT("leaves kshell, and the programs go on");
+    type("q");
     EXPECT("kshell> ");
     type("nonsense\n");
     EXPECT("nonsense: no such command; help lists them\n");
