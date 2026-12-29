@@ -120,7 +120,7 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.16d Kshell: `pair`, and what it shows when opened without a keyboard. Plan: `.claude/plans/kshell-pair.md`. | 4.3b, 7.16c | ✅ | ✅ | M | Opus |
 | 7.16e The same on the Nano, with the RK302: paired after BOOT without any keyboard, held close and 1 m away; back after a restart, awake and asleep; forgotten. Settles how strong "close" is (OPEN_QUESTIONS). | 5.8e, 7.16d, Andre | ✅ | ✅ | S | Opus |
 | 7.16f The message of `/dev/bluetooth/first_keyboard` on the screen, without kshell. | 7.16c, 7.17 | ✅ | | | Opus |
-| 7.21 `i2c`: `/dev/i2c`, the I2C bus for programs. | 5.4, 7.8 | ✅ | | | Opus |
+| 7.21 `i2c`: `/dev/i2c`, the I2C bus for programs. Decisions: `modules/kernel/i2c.md`. Plan: `.claude/plans/i2c.md`. | | ✅ | ✅ | M | Opus |
 
 ### 8. POSIX layer
 

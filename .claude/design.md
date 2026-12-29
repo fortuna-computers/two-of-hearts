@@ -710,7 +710,7 @@ All decided, except what is marked "to define" or "to test":
 - `/dev/mouse/events`: one short text message per event (DECISIONS), with steps or, for tests, a position (DECISIONS "The mouse can also give a position").
 - A device with settings is a folder with its data and its `settings` (DECISIONS).
 - `/dev/bluetooth`: `nearby`, `paired`, `settings` and `first_keyboard`. How a program pairs, the start without a keyboard, and kshell's `pair`: `modules/kernel/bluetooth.md`. Tested with one keyboard (2.4c, "Radio").
-- `/dev/i2c` (DECISIONS "Programs reach the I2C bus and the serial port"). To define: what is inside; how a program names a chip, and whether it may talk to those that a driver uses (codec, monitor).
+- `/dev/i2c`: a folder for each chip, such as `0x68`, with `registers` (a block) and `data` (a stream). The codec and the monitor can only be read (`modules/kernel/i2c.md`).
 - `/net/wifi`: `nearby` and `known`, as Bluetooth (DECISIONS).
 - `/dev/audio`: the kernel mixes what several programs play: samples, synthesizer notes and the beep (DECISIONS "Sound: samples, a synthesizer and the beep"). Instruments such as a piano or a flute are FM sounds (DECISIONS "Instruments are FM sounds"), from a list of ready ones or brought by the program (DECISIONS "Programs can bring their own instruments"). Notes are played with short text messages in `/dev/audio/notes` (DECISIONS "Notes are short text messages in `/dev/audio/notes`"). To define: the words of the messages, and who keeps the time of a melody; how a program hands over its instrument; how many notes at once; the sample format and rate, and converting programs that use another.
 
@@ -873,6 +873,7 @@ A flush applies all the changes, or none (`modules/kernel/resolver.md` "A flush 
 | [Drivers](modules/kernel/drivers.md) | What all drivers share: the list, their devices, restarts. The interface of each device type. |
 | [fs](modules/kernel/fs.md) | Files on the cards, each card an instance with its own path, and mounting. |
 | [format](modules/apps/format.md) | Kshell's command that prepares a card as FAT32 or exFAT. |
+| [i2c](modules/kernel/i2c.md) | `/dev/i2c`: the chips on the I2C bus, for programs. |
 | [introspection](modules/kernel/introspection.md) | Kernel calls for debugging: the values and actions of every part, for one program and the PC link. |
 | [Kshell](modules/kernel/kshell.md) | The small shell beside the kernel: the terminal, typing, the `less` mode, the commands. |
 | [Parts](modules/kernel/parts.md) | Every driver and module in one list, with its status, counts of errors, values and actions. |
