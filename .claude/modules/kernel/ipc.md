@@ -43,3 +43,12 @@ The module `ipc` (tasks 7.6a and 7.6b): the names and owners of the streams, blo
   - `signals` of a program that ended is `ERROR_GONE` too.
   - `OPEN_CREATE` of a missing name is `ERROR_NOT_SUPPORTED`. Why: it creates files, which belong in `/tmp`.
   - No largest number of things; creating leaves `MEMORY_KEPT_FREE` free.
+
+- **2026-12-29, Choices made while building it (7.6a).** (Claude's.)
+  - `ramdisk` and `ipc` share `kernel/resolver/named.c`: names, the walk of a path, the lists, moving. Why: it came out without options for each user.
+  - Giving `date` or a mark when creating is `ERROR_NOT_SUPPORTED`, like changing them. Why: the date is that of the creation.
+  - All of a flush is checked before its first change, so the options of a stream have a check of their own, `memory_stream_check`.
+  - A stream removed by hand has no owner any more, so the end of its folder doesn't give `ERROR_GONE`.
+  - When an owner ends, who subscribed to one of its open folders is told.
+  - The size of a database is measured by writing its text. Why: 0.8 ms on the Nano for 2 KB, under the plan's 1 ms; 37 ms for 100 KB.
+  - The tests that don't depend on the platform are in `ipc-folders.c`, only for the emulator. Why: the board's test build has no room.
