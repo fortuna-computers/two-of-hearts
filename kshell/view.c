@@ -210,17 +210,22 @@ bool view_read_key(KshellKey *key)
     return cable_read_key(key) || (!part_after_crash() && keyboard_read_key(key));
 }
 
+bool view_look_key(KshellKey *key)
+{
+    if (!part_after_crash() && take_new_screen(display_palette, true)) {
+        *key = KEY_NEW_SCREEN;
+        return true;
+    }
+    return view_read_key(key);
+}
+
 KshellKey view_wait_key(void)
 {
     KshellKey key;
 
-    for (;;) {
-        if (!part_after_crash() && take_new_screen(display_palette, true))
-            return KEY_NEW_SCREEN;
-        if (view_read_key(&key))
-            return key;
+    while (!view_look_key(&key))
         kshell_wait(10);
-    }
+    return key;
 }
 
 void view_write(KshellColor color, const char *text, size_t size)

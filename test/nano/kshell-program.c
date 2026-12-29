@@ -1,5 +1,5 @@
 /* Kshell on the board with a program that never calls the kernel: it is paused while kshell is open,
- * and then goes on. The PC types the keys in tests.txt. */
+ * but for run, and then goes on. Kshell opens again, and kill ends it, paused. The PC types the keys in tests.txt. */
 #include "driver.h"
 #include "kernel.h"
 #include "kshell.h"
@@ -8,6 +8,7 @@
 #include "test.h"
 
 static ProcessInfo program;
+static atomic_int measured; /* how many times the PC has asked */
 
 static uint64_t time_used(void)
 {
@@ -34,6 +35,7 @@ static Error measure(Part *part, const ValueData *arguments, char *answer, size_
 {
     (void)part;
     (void)arguments;
+    atomic_fetch_add(&measured, 1);
     snprintf(answer, size, "%s", is_running() ? "it runs" : "it is paused");
     return OK;
 }
@@ -51,30 +53,42 @@ static void on_end(int number, const ProcessEnd *end, void *arg)
     atomic_store((atomic_bool *)arg, true);
 }
 
+static void start_stuck(const void *file, size_t size, atomic_bool *ended)
+{
+    int number;
+
+    CHECK(process_start_file("stuck", file, size, NULL, on_end, ended, &number) == CODE_OK);
+    CHECK(processes_list(&program, 1) == 1 && program.number == number);
+}
+
 void kernel_main(void)
 {
-    static atomic_bool ended;
+    static atomic_bool killed, ended;
     size_t size;
-    int number;
 
     part_register(&part);
     void *file = program_file("stuck", &size); /* registers the part rom, before the drivers start */
     processes_init();
     drivers_start(platform_drivers);
     kshell_init();
-
-    CHECK(process_start_file("stuck", file, size, NULL, on_end, &ended, &number) == CODE_OK);
-    mem_free(file);
-    CHECK(processes_list(&program, 1) == 1);
+    start_stuck(file, size, &killed);
     CHECK(is_running());
 
     kshell_ask();
-    while (is_running())
-        ;
+    while (atomic_load(&measured) < 2) /* before and after run */
+        thread_sleep(10);
     while (!is_running()) /* until the PC has typed exit */
         ;
-    CHECK(!atomic_load(&ended));
-    CHECK(process_end(number));
+    CHECK(!atomic_load(&killed));
+
+    kshell_ask();
+    while (!atomic_load(&killed))
+        thread_sleep(10);
+    start_stuck(file, size, &ended); /* paused: it tells when kshell closes */
+    mem_free(file);
+    while (!is_running())
+        ;
+    CHECK(process_end(program.number));
     WAIT_SOON(atomic_load(&ended));
     CHECK(atomic_load(&ended));
     test_end();

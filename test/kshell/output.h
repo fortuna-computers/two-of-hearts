@@ -23,19 +23,27 @@ static inline void remove_link_line(char *text)
         memmove(line, end + 1, strlen(end + 1) + 1);
 }
 
+#define COMPARED_SIZE 8192
+
 /* In the text, a line that is all in red begins with "!", which isn't printed. Without a part in
  * red anywhere else. */
 static inline void run_and_compare(const char *command, const char *wanted, int line)
 {
-    static char text[8192];
+    static char *text; /* not an array: the Nano's internal memory has no room for it */
     size_t size = 0;
     bool red = false;
 
+    if (!text)
+        text = mem_alloc(COMPARED_SIZE);
+    if (!text) {
+        test_check(false, __FILE__, line, "memory for the output");
+        return;
+    }
     output_clear();
     command_run(kshell_commands, command);
     output_finish();
     last_output = output_text();
-    for (size_t i = 0; i < last_output.size && size < sizeof text - 2; i++) {
+    for (size_t i = 0; i < last_output.size && size < COMPARED_SIZE - 2; i++) {
         char c = last_output.text[i];
 
         if (is_color_mark(c)) {

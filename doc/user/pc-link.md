@@ -119,6 +119,9 @@ With only one command, there is no line with its name.
 
 - **The programs are paused meanwhile.** At the end, also after an error or Ctrl-C, kshell closes and
   they go on. If kshell was already open, it stays open.
+- To let them run between two commands: `kshell ps "run 2000" ps`. One `run` must end within the 30 s
+  below: for more, give several, or use
+  [`computer.kshell("run 60000", seconds=90)`](../internals/pc-tool.md#kshell) in a Python script.
 - `exit` and `restart` can only be the last command. `restart` doesn't wait until the computer
   answers again.
 - If kshell answers with an error, the status is still 0: the command ran.

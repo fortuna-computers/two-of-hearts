@@ -355,6 +355,7 @@ void kernel_main(void)
     ramdisk_init();
     rom_init();
     make_files();
+    PRINTS("cd", NULL); /* the first one takes memory for the test, and keeps it */
     free_before = mem_free_size();
     test_cd();
     test_ls();

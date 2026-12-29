@@ -1,7 +1,8 @@
 # Kshell
 
 A small shell beside the kernel, to look inside the computer when something is wrong. While
-it is open the programs are paused; the kernel goes on.
+it is open the programs are paused, unless [`run`](#letting-the-programs-run) lets them go on for a
+while; the kernel goes on.
 
 In the [emulator](../internals/emulator.md) it shows the same on the computer's screen and in
 the terminal, and takes keys from both. On the [Nano](../internals/nano.md#kshell) so far it works
@@ -9,7 +10,7 @@ only over the cable, in a terminal of the PC.
 
 ```
 Two of Hearts 62afaea, 0:12:31 since the start
-The programs are paused until exit. help lists the commands.
+The programs are paused until exit or run. help lists the commands.
 Nothing looks wrong.
 kshell> help
 help [NAME]                 lists the commands, or explains one
@@ -27,6 +28,8 @@ tasks                       shows the kernel's threads and the programs'
 heap                        shows how much memory is free
 ram ADDRESS [BYTES]         shows what is in the memory
 wram ADDRESS BYTE...        changes up to 16 bytes of the memory
+run [MS]                    lets the programs run, for a time or until a key
+kill NUMBER                 ends a program
 log                         shows the kernel's log
 restart                     restarts the computer
 exit                        leaves kshell, and the programs go on
@@ -64,8 +67,8 @@ kshell>
 - The keys come only from the terminal or the link.
 - All that only looks works: `show`, `check`, `log`, `ps`, `tasks`, `heap`, `ram`, and also
   `wram`.
-- `exit`, `cd`, `ls`, `read`, `hexdump`, `write`, most actions of `do` and most changes of `set` say `not after a crash`, and
-  Tab completes no paths.
+- `exit`, `cd`, `ls`, `read`, `hexdump`, `write`, `run`, `kill`, most actions of `do` and most
+  changes of `set` say `not after a crash`, and Tab completes no paths.
 - Where a list or a text was damaged, `show` says so.
 - `restart` starts the computer again. In the emulator, Ctrl-C or closing the window ends it.
 - The functions that led to the crash are only in the terminal, above kshell.
@@ -85,6 +88,10 @@ show is taking long. w waits 5 s more, c crashes the kernel to look inside
 - `c` is a [kernel crash](#after-a-kernel-crash). There kshell waits for nobody, so the command
   that was stuck may work. The only way back is `restart`.
 - If it ends meanwhile, the question goes away.
+
+Some commands show in a line how far they are. Then the question comes only if that hasn't changed
+for 5 seconds, and goes away when it does. Ctrl-C cancels such a command; in the terminal where the
+emulator was started, Ctrl-C ends the emulator instead.
 
 What was typed before the question appeared is lost. While kshell opens or closes, the question
 is only in the terminal.
@@ -112,6 +119,9 @@ is only in the terminal.
 | `write notes.txt "buy milk"` | [adds a line](#writing) to a file, or sends a text to a stream |
 | `ps` | lists the [programs](#programs-and-threads) |
 | `ps 12` | shows one |
+| `run 2000` | lets the programs [run](#letting-the-programs-run) for 2000 ms |
+| `run` | lets them run until a key is pressed |
+| `kill 12` | [ends](#programs-and-threads) a program |
 | `tasks` | lists the [threads](#programs-and-threads) |
 | `heap` | shows how much [memory](#memory) is free |
 | `ram 480010a0 64` | shows what is in the memory |
@@ -250,6 +260,9 @@ number  name                                     time  stack used
      1  hello                                 0.013 s  9984 of 262144
 ```
 
+`kill 12` ends a program, also one that is paused or stuck, and prints `12 ended`. If it isn't gone
+after a second, it prints `12 is ending`.
+
 `tasks` has a line for each thread, the kernel's and the programs', those with the most
 processor time first. `%` is that time as a part of the time since the start.
 
@@ -260,6 +273,23 @@ kshell-work      high           0.021 s     0.1  7920 of 262144
 
 A `-` is something that isn't known. Each of the two shows at most 64, and says how many more
 there are.
+
+## Letting the programs run
+
+`run` lets the programs go on, and pauses them again, to see what they do between two looks:
+
+```
+kshell> run 2000
+The programs ran for 2.003 s.
+```
+
+- The time is in milliseconds, from 1 to 3600000, which is an hour. Without it they run until a key
+  is pressed.
+- While they run, a line says so: `The programs are running. A key pauses them.` Any key does,
+  also with a time, and does nothing else. Keys typed before that line are lost.
+- Kshell keeps the screen, the keyboards and the terminal. What the programs write to the log is in
+  `log`.
+- In a [script](pc-link.md#kshell) it needs a time.
 
 ## Memory
 

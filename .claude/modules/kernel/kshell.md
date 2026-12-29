@@ -6,7 +6,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 
 | File | What it has |
 |---|---|
-| `kshell/kshell.h`, `kshell.c` | `kshell_init`, `kshell_ask` (declared in `kernel/kernel.h`); the two threads, opening and closing, reading a line, showing the output |
+| `kshell/kshell.h`, `kshell.c` | `kshell_init`, `kshell_ask` (declared in `kernel/kernel.h`); the two threads, opening and closing, reading a line, showing the output; commands that go on with keys |
 | `kshell/internal.h` | What the files below share |
 | `kshell/key.h` | `KshellKey` |
 | `kernel/utilities/utf8.h`, `utf8.c` | Characters to bytes and back |
@@ -25,6 +25,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/commands-folders.c` | `cd`, `ls` |
 | `kshell/commands-contents.c` | `read`, `hexdump`, `write` |
 | `kshell/commands-system.c` | `ps`, `tasks`, `heap`, `ram`, `wram` |
+| `kshell/commands-programs.c` | `run`, `kill` |
 | `kshell/crash.c` | After a kernel crash: finds the screen, shows the reason, and starts the same loop alone |
 | `kshell/check.c` | `check`: the parts, the free memory, the stacks |
 | `kernel/log.c` | `log_set_console` |
@@ -36,6 +37,9 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `test/pc/kshell-system.c` | `ps`, and `ram` where the memory ends |
 | `test/kshell/stack.c` | How much stack kshell needs |
 | `test/nano/kshell.c` | On the board: opened by an interrupt, typed in by `scripts/pc_link/board_tests.py` |
+| `test/pc/kshell-programs.c` | `run` and `kill`, by a script |
+| `test/pc/kshell-keys.c` | Commands that go on with keys: the question, the progress, a new screen meanwhile |
+| `test/pc/script-user.h` | A script, or a person, at the computer's link, for the tests |
 | `test/pc/kshell-crash.c` | After crashes of all kinds, and when something is stuck; each scenario with a computer of its own |
 | `test/pc/computer.h` | The user of a computer, through a pipe or a terminal, for the tests |
 | `test/pc/kshell.c` | The whole, through pipes and through a terminal |

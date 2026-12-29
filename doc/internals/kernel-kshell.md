@@ -110,7 +110,8 @@ and gets the command again and its output, between the bytes `02` and `03`:
 - What doesn't fit in 255 bytes is dropped. The command in the answer shows it.
 - Only the cable gets the answer: the screen doesn't show it, and the command isn't in the history.
   A line that a person is typing stays, and is shown again after the answer.
-- In the less mode the line only leaves that mode, and gets no answer. It may also be lost in the
+- In the less mode the line only leaves that mode, and gets no answer. The same while a command
+  [waits for a key](#a-command-that-needs-keys). It may also be lost in the
   first tenth of a second after kshell opens. So first send empty commands until one is answered.
 - After the byte `01`, a second without a key gives the line up.
 
@@ -185,6 +186,61 @@ the output.
 
 The commands on drivers and modules, in `commands-parts.c`, know none of them: they use the
 tables of [parts](parts.md), so a new value or action appears by itself.
+
+## A command that needs keys
+
+A command runs in `kshell-work`, where it can't read keys, and its output shows only at its end. One
+that asks something, or takes long, leaves the rest of its work to the thread `kshell`:
+
+```c fragment
+static void erase(void); /* the long work: sets erased, looks at stop */
+
+static void show_erased(char *text, size_t size)
+{
+    snprintf(text, size, "%u of %u blocks erased", atomic_load(&erased), blocks);
+}
+
+static void cancel(void)
+{
+    atomic_store(&stop, true);
+}
+
+static void ask_and_erase(void)
+{
+    static const KshellProgress progress = { show_erased, cancel };
+
+    if (kshell_confirm("Erase all? y or n"))
+        kshell_work(erase, "erasing", &progress);
+}
+
+static void run_erase(unsigned count, char **words)
+{
+    kshell_then(ask_and_erase);
+}
+```
+
+- **`kshell_then(next)`**, in the command: when it ends, what it printed is shown, and `next` runs in
+  the thread `kshell`. What `next` prints is shown at its end, in the less mode if it is long. It may
+  call `kshell_then` again. It must not wait for anything that may be stuck: that goes in
+  `kshell_work`. Not for commands that work after a crash.
+- **`kshell_work(function, name, progress)`** runs the function in `kshell-work`, and waits. Every
+  200 ms it calls `show`, and shows that line. The
+  [question](../user/kshell.md#when-something-is-stuck) about something stuck, with `name`, comes
+  only if the line hasn't changed for 5 seconds. Ctrl-C calls `cancel`; the function must then end by
+  itself. Both are called in the other thread than the function's. `progress` can be NULL.
+- **`kshell_confirm(question)`** asks in one line, and erases it. True only for the key `y`. Keys
+  typed before the question don't count.
+- **`kshell_show_line(text)`** shows a line in place of the present one, and `""` erases it.
+- **`kshell_drop_keys()`** forgets what was typed until now.
+- **`kshell_key_pressed(text)`** says whether a key was pressed since, and drops it. It never waits.
+  `text` is the line to show again if the screen starts again.
+
+All but `kshell_then` are only for `next`. Lines are cut to the width of the screen.
+
+For a [script](#commands-from-a-script) no line shows, and the outputs of all the parts are one
+answer. `kshell_confirm` is then false: a command must look at **`kshell_from_script()`** before, and
+refuse, or do without the question. If a script's command arrives while kshell waits for a key, it
+counts as a key, or as "no", and gets no answer.
 
 ## Adding a check
 

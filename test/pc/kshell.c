@@ -176,6 +176,49 @@ static void test_folders(void)
     close_pipes();
 }
 
+/* Up to a key, which isn't in the next line. */
+static void check_run_until(const char *before, const char *key)
+{
+    char command[32];
+
+    snprintf(command, sizeof command, "run\n%s", before); /* typed before it runs: they don't count */
+    type(command);
+    EXPECT("The programs are running. A key pauses them.");
+    thread_sleep(300);
+    CHECK(!read_more(0) || strstr(text + seen, "ran for") == NULL);
+    type(key);
+    EXPECT("The programs ran for ");
+    size_t time = seen;
+    EXPECT(" s.\n");
+    unsigned seconds = 9, ms = 0;
+    CHECK(sscanf(text + time, "%u.%3u s.\n", &seconds, &ms) == 2 && seconds * 1000 + ms >= 250);
+    EXPECT("kshell> ");
+    type("help heap\n");
+    EXPECT("kshell> help heap\nusage: heap\n");
+    EXPECT("kshell> ");
+}
+
+static void test_run(void)
+{
+    start_with_pipes();
+    EXPECT("kshell> ");
+    check_run_until("", "x");
+    check_run_until("", "\x04"); /* Ctrl-D: kshell stays open */
+    check_run_until("", "\n");
+    check_run_until("abc", "\033[A"); /* Up */
+    type("run 60000\n"); /* a key pauses before the time is over */
+    EXPECT("A key pauses them.");
+    thread_sleep(100);
+    type("q");
+    EXPECT("The programs ran for ");
+    EXPECT("kshell> ");
+    type("exit\n");
+    EXPECT("log-count: count ");
+    kill(computer, SIGINT);
+    check_end();
+    close_pipes();
+}
+
 static void test_restart(void)
 {
     start_with_pipes();
@@ -230,6 +273,7 @@ void kernel_main(void)
     }
     test_pipes();
     test_folders();
+    test_run();
     test_restart();
     test_terminal();
     test_end();

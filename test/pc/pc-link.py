@@ -688,7 +688,7 @@ def test_kshell_late_answers():
             if kshell.commands.count("") < 4:
                 return b""
             opened.append(True)
-            return b"The programs are paused until exit.\n" + 4 * make_answer("")
+            return b"The programs are paused until exit or run.\n" + 4 * make_answer("")
         return b"" if command == "stuck" else make_answer(command, command + "!\n" if command else "")
 
     link, kshell = make_kshell(answer)

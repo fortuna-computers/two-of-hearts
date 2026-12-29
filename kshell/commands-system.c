@@ -135,9 +135,20 @@ static bool lower_number(const void *a, const void *b)
     return ((const ProcessInfo *)a)->number < ((const ProcessInfo *)b)->number;
 }
 
+static ProcessInfo programs[KSHELL_PROGRAMS]; /* only one command runs at a time */
+
+bool program_listed(int number)
+{
+    size_t count = processes_list(programs, KSHELL_PROGRAMS);
+
+    for (size_t i = 0; i < count && i < KSHELL_PROGRAMS; i++)
+        if (programs[i].number == number)
+            return true;
+    return false;
+}
+
 static void run_ps(unsigned count, char **words)
 {
-    static ProcessInfo programs[KSHELL_PROGRAMS];
     size_t more_threads, thread_count = read_threads(&more_threads);
     size_t total = processes_list(programs, KSHELL_PROGRAMS);
     size_t listed = total < KSHELL_PROGRAMS ? total : KSHELL_PROGRAMS;

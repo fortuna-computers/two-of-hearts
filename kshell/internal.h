@@ -136,7 +136,8 @@ void view_close(void);
 unsigned view_columns(void);
 unsigned view_rows(void);
 KshellKey view_wait_key(void);
-bool view_read_key(KshellKey *key); /* never waits */
+bool view_look_key(KshellKey *key); /* the same, but never waits */
+bool view_read_key(KshellKey *key); /* nor touches the screen: without KEY_NEW_SCREEN */
 
 /* In place of view_open after a kernel crash: from now on no lock and no device is used, and keys
  * come only from the cable. framebuffer NULL: there is no screen. */
@@ -286,6 +287,10 @@ extern const KshellCommand check_commands[]; /* check.c */
 extern const KshellCommand system_commands[]; /* commands-system.c */
 extern const KshellCommand folders_commands[]; /* commands-folders.c */
 extern const KshellCommand contents_commands[]; /* commands-contents.c */
+extern const KshellCommand programs_commands[]; /* commands-programs.c */
+
+/* Among those that ps shows. */
+bool program_listed(int number);
 
 #define MAX_WORDS (LINE_BYTES / 2 + 1)
 
@@ -352,6 +357,45 @@ void kshell_close(void);
 
 /* thread_sleep, also after a crash, when no thread can sleep. */
 void kshell_wait(uint32_t ms);
+
+/* ---- A command that goes on with keys (kshell.c) ---- */
+
+/* From a command: when it ends, next runs in kshell's own thread, after what the command printed is
+ * shown. It may read keys, use what is below, and print; it may call kshell_then again. Not after a
+ * crash. */
+void kshell_then(void (*next)(void));
+
+/* The present command came from a script: nobody presses keys, and nothing may show but its
+ * output. */
+bool kshell_from_script(void);
+
+/* Both run in kshell's own thread, while the work goes on in the other one. */
+typedef struct {
+    void (*show)(char *text, size_t size); /* how far it is, in one line */
+    void (*cancel)(void);                  /* Ctrl-C: asks the work to end soon */
+} KshellProgress;
+
+/* The rest is only for next. */
+
+/* Runs it in the other thread, and waits. If it seems stuck, asks about it with this name. progress
+ * can be NULL. */
+void kshell_work(void (*function)(void), const char *name, const KshellProgress *progress);
+
+/* Asks in one line, and erases it. True only for "y". Always false from a script. */
+bool kshell_confirm(const char *question);
+
+/* Shows this in the present line, in place of what it had, cut to the width. "" only erases it.
+ * Nothing from a script. */
+void kshell_show_line(const char *text);
+
+/* What was typed until now doesn't count. */
+void kshell_drop_keys(void);
+
+/* Was a key pressed? It is dropped. Never waits. text is what kshell_show_line showed, for a new
+ * screen. */
+bool kshell_key_pressed(const char *text);
+
+/* ---- */
 
 /* From the title to the end of the session: runs "check", then the lines that are typed. After a
  * crash it never ends. */
