@@ -126,6 +126,13 @@ What a program finds in its memory when it starts, `process_start` with its `Pro
   - `db_undo` and `db_keys_end` return nothing, as in the kernel, so there a wrong handle goes unnoticed. The calls below them do answer it.
   - In a test on the board, measure free memory without the values of the test's own module. Why: the same values may take a few bytes more another time, in blocks that were left larger.
 
+- **2026-12-29, Small choices of waiting and locks (7.8b5).** (Claude.)
+  - What a lock holds open is the resource (`OpenResource`), not what the handle is of (`Shared`), as the plan said. Why: a close then still saves, and ends a pipe, at once, though the thread has the lock.
+  - That a holder died is kept in the `OpenResource`, until somebody takes the lock or the last user closes it. Why: one that comes for the lock later must hear it too, and nothing has to be cleaned up.
+  - The locks use the turns of `waits.h`. Why: they already give the order of arrival, the limits and the stop.
+  - `res_wait` with no streams sleeps by itself, without the resolver, and always ends with `ERROR_TIME_LIMIT`, as `stream_wait` does. Why: a test can have programs without the resolver.
+  - `last_holder_died` can be NULL. Why: an empty block used as a mutex may guard nothing that can be half done.
+
 - **2026-12-28, Inherited resources are a label and something open (7.8b).** (Andre.) The list in the description has only resources that the parent has open, and the name: `InheritedResource`, "label". The child gets each with `get_inherited_stream` and its two sisters, and shares it with the parent, position included. Changes DECISIONS "What is handed over has a name" and "A program is started by a call of its own", which also had paths that the kernel opened. Why: one way instead of two, three fields fewer in a struct that is hard to change later, and the parent knows which file failed. The cost: the parent opens and closes each file itself, and one that forgets to close its end of a pipe leaves the reader waiting. Rejected: a path with `as` and `how` in the list; the names "hand over", "handle" and "shared"; numbers, as in Unix.
 
 - **2026-12-28, A thread gets a pointer, not a list of resources (7.8d).** (Andre, still a bit uncertain: OPEN_QUESTIONS.) `thread_start(name, run, data, stack, &number)`. Replaces DECISIONS "Starting a thread takes resources, not a pointer". Why: a thread can already use all that its program has open, so a list would only say which one is its own; it's also what Unix does. The cost: sharing memory no longer takes a deliberate effort.
