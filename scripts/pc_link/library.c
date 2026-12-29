@@ -74,6 +74,7 @@ const char *library_error_name(Error e)
     NAME(ERROR_STREAM_LOST);
     NAME(ERROR_STREAM_MESSAGE_TOO_LONG);
     NAME(ERROR_STOPPED);
+    NAME(ERROR_STREAM_NO_READER);
     }
 #undef NAME
     return NULL;

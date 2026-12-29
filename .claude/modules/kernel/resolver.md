@@ -12,6 +12,7 @@ The choices without a reference are in Decisions, "The small choices".
 | `kernel/resolver/places.c`, `places.h` | What is registered, the path each one gets, what is open and how many times, removing; its own folders; the part |
 | `kernel/resolver/paths.c` | Cleaning a path, the walk, links; the action `find` |
 | `kernel/stream.h`, `kernel/resolver/stream.c` | The calls for streams, files included; the action `read` |
+| `kernel/memory-stream.h`, `kernel/resolver/memory-stream.c` | Streams in memory, pipes included |
 | `kernel/block.h`, `kernel/resolver/block.c` | The calls for blocks |
 | `kernel/resolver/bytes.h`, `bytes.c` | What those two share: the bytes of what is open, at a position, with the turn to write |
 | `kernel/resolver/waits.h`, `waits.c` | Who waits for a stream, and the turns |
@@ -34,6 +35,7 @@ The choices without a reference are in Decisions, "The small choices".
 | `kernel/utilities/queue.h`, `queue.c` | `Queue` |
 | `test/kernel/resolver.c` | A module of the test's own and links in `ramdisk`; several threads |
 | `test/kernel/streams.c` | Streams of a module of the test's own: limits, turns, waiting, ending while somebody waits, many threads |
+| `test/kernel/memory-streams.c` | Streams in memory: each option, the ring, pipes, removing, threads; the speed |
 | `test/kernel/file-streams.c` | Files as streams and blocks, in `/tmp`, `/rom` and a card; threads; the speed |
 | `test/kernel/resource-files.h` | The files of a module, through its resources, for the shared tests of `test/kernel/file-tests.h` |
 | `test/kernel/resolver-cards.c`, `queue.c` | The paths of the cards; `Queue` |
@@ -45,7 +47,7 @@ The choices without a reference are in Decisions, "The small choices".
 | `test/pc/database-text.py`, `database-text.c` | Random JSON and TOML documents, compared with Python's `json` and `tomllib` |
 | `test/pc/misuse.c`, `crashes.sh` | Each mistake that is a kernel crash |
 
-What it does: `doc/internals/resolver.md`, `stream.md`, `block.md`, `database.md`.
+What it does: `doc/internals/resolver.md`, `stream.md`, `memory-stream.md`, `block.md`, `database.md`.
 
 ## How a module gives what it has
 

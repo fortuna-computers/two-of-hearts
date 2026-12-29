@@ -26,7 +26,8 @@ Error stream_close(Stream *stream);
 
 /* Waits for the first byte, or a message, and gives what there is. got can be NULL.
  * ERROR_STREAM_END: each time; in a file, until it grows. ERROR_STREAM_LOST: once, and the next read goes on from the oldest
- * that is left. ERROR_STREAM_MESSAGE_TOO_LONG: *got is its length, and it stays. */
+ * that is left. ERROR_STREAM_MESSAGE_TOO_LONG: *got is its length, and it stays.
+ * ERROR_BAD_REQUEST: a pipe opened with OPEN_WRITE. */
 Error stream_read(Stream *stream, void *to, size_t size, size_t *got, uint32_t limit_ms);
 
 /* The same, with who sent the message, or "". ERROR_BAD_REQUEST: sender_size is less than
@@ -35,9 +36,15 @@ Error stream_read_from(Stream *stream, void *to, size_t size, size_t *got, char 
                        size_t sender_size, uint32_t limit_ms);
 
 /* Returns when all is in, and nobody else writes in the middle. After an error *written, which can
- * be NULL, says how much went in. ERROR_FILE_READ_ONLY: opened without OPEN_WRITE. */
+ * be NULL, says how much went in. ERROR_FILE_READ_ONLY: opened without OPEN_WRITE.
+ * ERROR_STREAM_NO_READER: a pipe whose readers are gone. */
 Error stream_write(Stream *stream, const void *from, size_t size, size_t *written,
                    uint32_t limit_ms);
+
+/* The same, and says who sends it, for stream_read_from: only in messages of a stream in memory
+ * (memory-stream.h), and else it is ignored. ERROR_BAD_REQUEST: SENDER_SIZE or more. */
+Error stream_write_as(Stream *stream, const char *sender, const void *from, size_t size,
+                      size_t *written, uint32_t limit_ms);
 
 typedef enum { FROM_START, FROM_HERE, FROM_END } MoveFrom;
 

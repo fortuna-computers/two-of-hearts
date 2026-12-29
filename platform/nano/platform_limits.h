@@ -13,6 +13,7 @@
 #define KSHELL_PROGRAMS 64              /* the same */
 #define PC_LINK_READ_SIZE 4096          /* what the PC link takes from the cable at once */
 #define EXACT_DATES 512                 /* the changed files of cards whose exact date is kept */
+#define STREAM_QUEUE_SIZE 4096          /* of a stream in memory, unless its creator says */
 
 /* ---- Threads ---- */
 
@@ -28,7 +29,7 @@
 
 /* ---- Free memory ---- */
 
-#define MEMORY_KEPT_FREE (2 * 1024 * 1024) /* what /tmp, and opening a file as a database, must leave */
+#define MEMORY_KEPT_FREE (2 * 1024 * 1024) /* what /tmp, databases of files and new streams must leave */
 #define MEMORY_WARNING (1024 * 1024)       /* under this, "check" says so */
 
 #endif

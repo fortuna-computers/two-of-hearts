@@ -14,6 +14,7 @@
 #define KSHELL_PROGRAMS 16            /* the same */
 #define PC_LINK_READ_SIZE 512         /* what the PC link takes from the cable at once */
 #define EXACT_DATES 32                /* the changed files of cards whose exact date is kept */
+#define STREAM_QUEUE_SIZE 512         /* of a stream in memory, unless its creator says */
 
 /* ---- Threads ----
  * The most that each stack used on the Nano (2026-12-28), times 1.5, in whole KB and at least 2.
@@ -33,7 +34,7 @@
 
 /* ---- Free memory ---- */
 
-#define MEMORY_KEPT_FREE (16 * 1024) /* what /tmp, and opening a file as a database, must leave */
+#define MEMORY_KEPT_FREE (16 * 1024) /* what /tmp, databases of files and new streams must leave */
 #define MEMORY_WARNING (16 * 1024)   /* under this, "check" says so */
 
 #endif

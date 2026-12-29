@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "kernel.h"
+#include "memory-stream.h"
 #include "platform.h"
 #include "resolver/bytes.h"
 #include "resolver/places.h"
@@ -44,6 +45,7 @@ Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limi
     OpenResource *open;
     Resource *resource;
     bool is_file = false;
+    uint64_t position = 0;
 
     (void)limit_ms;
     *stream = NULL;
@@ -58,6 +60,8 @@ Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limi
     if (e == OK) {
         e = check_type(resource->type);
         is_file = resource->type == RESOURCE_FILE;
+        if (is_memory_stream(resource))
+            memory_stream_join(resource, how, &position);
         resolver_end(open);
     }
     if (e != OK) {
@@ -65,10 +69,23 @@ Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limi
         mem_free(s);
         return e;
     }
-    *s = (Stream){ .open = open, .resource = resource, .how = how, .is_file = is_file };
+    *s = (Stream){ .open = open, .resource = resource, .how = how, .is_file = is_file,
+                   .position = position };
     lock_init(&s->moving);
     *stream = s;
     return OK;
+}
+
+/* If the device went away, nobody is left to be told. */
+static void leave_memory_stream(Stream *s)
+{
+    Resource *resource;
+
+    if (resolver_begin(s->open, &resource) != OK)
+        return;
+    if (is_memory_stream(resource))
+        memory_stream_leave(resource, s->how);
+    resolver_end(s->open);
 }
 
 Error stream_close(Stream *s)
@@ -77,6 +94,7 @@ Error stream_close(Stream *s)
     waits_wake(s->resource);
     while (atomic_load(&s->calls) > 0)
         thread_sleep(CLOSE_MS);
+    leave_memory_stream(s);
     resolver_close(s->open);
     mem_free(s);
     return OK;
@@ -257,7 +275,7 @@ Error stream_read_from(Stream *stream, void *to, size_t size, size_t *got, char 
 
 /* What one stream_write has to do. */
 typedef struct {
-    const char *from;
+    const char *sender, *from;
     size_t size, done;
     bool has_turn; /* from its first byte to its last, also while it sleeps */
 } Piece;
@@ -267,6 +285,14 @@ static Error check_write(const Stream *s, const Resource *resource)
     if (!(s->how & OPEN_WRITE))
         return ERROR_FILE_READ_ONLY;
     return resource->write ? OK : ERROR_NOT_SUPPORTED;
+}
+
+static Error call_write(Resource *resource, const char *sender, const void *from, size_t size,
+                        size_t *written)
+{
+    if (is_memory_stream(resource))
+        return memory_stream_write(resource, sender, from, size, written);
+    return resource->write(resource, from, size, written);
 }
 
 /* One call to the module. */
@@ -284,7 +310,7 @@ static Error try_write(Stream *s, Waiter *waiter, Piece *p)
         e = p->has_turn ? OK : ERROR_NOTHING_NOW;
     }
     if (e == OK) {
-        e = resource->write(resource, p->from + p->done, left, &written);
+        e = call_write(resource, p->sender, p->from + p->done, left, &written);
         if (written > left || (e == OK && written == 0 && left > 0))
             kernel_crash("stream_write: the module said %s, and took %zu bytes of %zu",
                          error_text(e), written, left);
@@ -294,10 +320,10 @@ static Error try_write(Stream *s, Waiter *waiter, Piece *p)
     return e;
 }
 
-static Error wait_and_write(Stream *s, const void *from, size_t size, size_t *written,
-                            uint32_t limit_ms)
+static Error wait_and_write(Stream *s, const char *sender, const void *from, size_t size,
+                            size_t *written, uint32_t limit_ms)
 {
-    Piece piece = { .from = from, .size = size };
+    Piece piece = { .sender = sender, .from = from, .size = size };
     WaitItem item = { .resource = s->resource };
     Waiter waiter;
     Error e;
@@ -319,7 +345,8 @@ static Error wait_and_write(Stream *s, const void *from, size_t size, size_t *wr
     return e;
 }
 
-Error stream_write(Stream *s, const void *from, size_t size, size_t *written, uint32_t limit_ms)
+Error stream_write_as(Stream *s, const char *sender, const void *from, size_t size,
+                      size_t *written, uint32_t limit_ms)
 {
     size_t count = 0;
     Error e = ERROR_BAD_REQUEST;
@@ -329,12 +356,18 @@ Error stream_write(Stream *s, const void *from, size_t size, size_t *written, ui
             from = "";
         stream_enter(s);
         e = s->is_file ? write_file(s, from, size, &count)
-                       : wait_and_write(s, from, size, &count, limit_ms);
+                       : wait_and_write(s, sender, from, size, &count, limit_ms);
         stream_leave(s);
     }
     if (written)
         *written = count;
     return e;
+}
+
+Error stream_write(Stream *stream, const void *from, size_t size, size_t *written,
+                   uint32_t limit_ms)
+{
+    return stream_write_as(stream, "", from, size, written, limit_ms);
 }
 
 /* ---- Waiting for several ---- */

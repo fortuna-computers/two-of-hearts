@@ -777,6 +777,7 @@ names, so a new platform writes one too. The emulator has the same values as the
 | `KSHELL_THREADS`, `KSHELL_PROGRAMS` | the most threads and programs that its commands list | 64 each |
 | `PC_LINK_READ_SIZE` | what the [PC link](pc-link.md) takes from the cable at once | 4 KB |
 | `EXACT_DATES` | the changed files whose [exact date](fs.md#exact-dates) is kept | 512 |
+| `STREAM_QUEUE_SIZE` | the queue of a [stream in memory](memory-stream.md), unless its creator says | 4 KB |
 | `DRIVERS_STACK_SIZE` | the stack of the thread `drivers` | 8 KB |
 | `FS_STACK_SIZE` | of `fs` | 8 KB |
 | `KSHELL_STACK_SIZE` | of `kshell` | 16 KB |
@@ -786,7 +787,7 @@ names, so a new platform writes one too. The emulator has the same values as the
 | `PC_LINK_WORK_STACK_SIZE` | of each `pc-link-work` | 16 KB |
 | `PC_LINK_WORK_THREADS` | how many `pc-link-work` there are: the requests carried out at once | 4 |
 | `PROGRAM_STACK_SIZE` | the stack of a [program](process.md) | 64 KB |
-| `MEMORY_KEPT_FREE` | what the files of [`/tmp`](ramdisk.md#the-limit), and opening a [file as a database](database.md#files), must leave free | 2 MB |
+| `MEMORY_KEPT_FREE` | what the files of [`/tmp`](ramdisk.md#the-limit), opening a [file as a database](database.md#files), and a new [stream in memory](memory-stream.md) must leave free | 2 MB |
 | `MEMORY_WARNING` | under this much free memory, `check` says so | 1 MB |
 
 In new code of `kernel/` and `kshell/`, a stack, or a buffer of 1 KB or more kept for good, gets its

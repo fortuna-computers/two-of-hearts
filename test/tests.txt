@@ -65,6 +65,7 @@ ramdisk-shared      test/kernel/ramdisk-shared.c        fresh
 rom                 test/kernel/rom.c                   fresh
 resolver            test/kernel/resolver.c              fresh
 streams             test/kernel/streams.c               fresh
+memory-streams      test/kernel/memory-streams.c        fresh
 file-streams        test/kernel/file-streams.c          fresh
 resolver-cards      test/kernel/resolver-cards.c        fresh
 database            test/kernel/database.c              fresh

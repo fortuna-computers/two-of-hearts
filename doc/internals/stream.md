@@ -2,7 +2,7 @@
 
 Reads and writes what is at a path as a stream, with time limits (`kernel/stream.h`). It is for the kernel:
 programs can't use it yet. What gives the bytes or messages is a [resource](resolver.md#resource) of some
-module: a stream, or a [file](#files). To read any part of a file, there is also [block.h](block.md).
+module: a stream, a [stream in memory](memory-stream.md), such as a pipe, or a [file](#files). To read any part of a file, there is also [block.h](block.md).
 
 No module of the OS gives a stream yet.
 
@@ -148,14 +148,15 @@ Besides those of [`resolver_open`](resolver.md#resolver_open) and the module's o
 | Error | |
 |---|---|
 | `ERROR_TIME_LIMIT` | the limit passed |
-| `ERROR_STREAM_END` | nothing more will come. Each read says it again. In a file, until it grows |
+| `ERROR_STREAM_END` | nothing more will come. Each read says it again. In a file, until it grows; in a [pipe](memory-stream.md#pipes), until a new writer comes |
+| `ERROR_STREAM_NO_READER` | a write to a [pipe](memory-stream.md#pipes) whose readers are gone |
 | `ERROR_STREAM_LOST` | this reader fell behind. Only once each time |
 | `ERROR_STREAM_MESSAGE_TOO_LONG` | for the memory given |
 | `ERROR_GONE` | the device went away, or the stream was closed |
 | `ERROR_STOPPED` | the program is being stopped |
 | `ERROR_FILE_READ_ONLY` | a write, and it was opened without `OPEN_WRITE` |
 | `ERROR_NOT_SUPPORTED` | the module's stream can't be read, or written; or `stream_move`, and it isn't a file |
-| `ERROR_BAD_REQUEST` | no memory given for a size that isn't 0 |
+| `ERROR_BAD_REQUEST` | no memory given for a size that isn't 0; or a read of a pipe opened with `OPEN_WRITE` |
 
 ## Functions
 
@@ -205,6 +206,18 @@ Error stream_write(Stream *stream, const void *from, size_t size, size_t *writte
 
 Returns when all is in. After an error `*written`, which can be NULL, says how much went in; that stays in the
 stream.
+
+### stream_write_as
+
+```c fragment
+Error stream_write_as(Stream *stream, const char *sender, const void *from, size_t size,
+                      size_t *written, uint32_t limit_ms);
+```
+
+The same, and says who sends it, for `stream_read_from`. Only the messages of a
+[stream in memory](memory-stream.md#senders) keep it; a file or a module's stream ignores it. In a stream in
+memory, a `sender` of `SENDER_SIZE` characters or more is `ERROR_BAD_REQUEST`, and nothing goes in.
+`stream_write` sends as `""`.
 
 ### stream_move
 

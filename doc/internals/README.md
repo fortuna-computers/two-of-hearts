@@ -97,6 +97,7 @@ The common code above the drivers.
 - [resolver.h](resolver.md): finds what is at a path, and how a module registers what it has; `module.h` and `resolver/resource.h` too
 - [database.h](database.md#databaseh): reads, lists, changes and moves the values of a module, folder or file
 - [stream.h](stream.md): reading and writing streams and files, with time limits, and waiting for several
+- [memory-stream.h](memory-stream.md): streams that are a queue in memory, pipes included, for the modules that create them
 - [block.h](block.md): reading and writing any part of a file or block
 - [process.h](process.md): starting, stopping and pausing programs, and how they ended
 - [introspection.h](introspection.md): only for debugging: the state, values and actions of the drivers and modules, for programs

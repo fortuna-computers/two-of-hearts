@@ -1,0 +1,48 @@
+/* Streams that are a queue in memory, pipes included: for the modules that create them when a
+ * program asks. Full description: doc/internals/memory-stream.md */
+#ifndef MEMORY_STREAM_H
+#define MEMORY_STREAM_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "error.h"
+#include "resolver/resource.h"
+
+#define MEMORY_STREAM_MAX (1024 * 1024) /* the largest queue */
+
+/* ---- For the module that owns it ---- */
+
+typedef struct {
+    bool everyone; /* each reader gets everything; otherwise each message goes to one */
+    bool pipe;     /* ends with its last writer. Not with everyone */
+    bool keep;     /* everyone: a new reader starts with what is still kept */
+    size_t message; /* the largest; 0: plain bytes */
+    size_t queue;   /* bytes; 0: STREAM_QUEUE_SIZE. At most MEMORY_STREAM_MAX */
+} MemoryStreamOptions;
+
+/* ERROR_BAD_REQUEST: options that make no sense together, or a message larger than the queue.
+ * ERROR_NO_MEMORY: it would leave less than MEMORY_KEPT_FREE. Then *resource is NULL. */
+Error memory_stream_create(const MemoryStreamOptions *options, Resource **resource);
+
+/* The owner's open is about to give it. Called with the lock that covers finding it, so that it
+ * isn't removed in between. */
+void memory_stream_use(Resource *resource);
+
+/* Nobody finds it any more. Who has it open goes on; it is freed with its last user. */
+void memory_stream_remove(Resource *resource);
+
+/* ---- For stream.c ---- */
+
+bool is_memory_stream(const Resource *resource);
+
+/* Around the life of each Stream: who reads and who writes a pipe. *position: where to start. */
+void memory_stream_join(Resource *resource, unsigned how, uint64_t *position);
+void memory_stream_leave(Resource *resource, unsigned how);
+
+/* The resource's write, with who sends it: ERROR_BAD_REQUEST if that has SENDER_SIZE or more. */
+Error memory_stream_write(Resource *resource, const char *sender, const void *from, size_t size,
+                          size_t *written);
+
+#endif
