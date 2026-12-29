@@ -3,6 +3,7 @@
 #include "clock.h"
 #include "fs.h"
 #include "../kernel/card-files.h"
+#include "../kernel/many-ids.h"
 
 #include <sys/stat.h>
 
@@ -76,6 +77,7 @@ static void test_start(FileTree *v)
           strcmp(info.format, "FAT32") == 0 && !info.read_only);
     WAIT_FOR(count_in_log("fs: sd: mounted, FAT32, 39 MB\n") == 1);
     tree_put(v, "which", "first");
+    test_many_ids("/sd", 1000);
     save();
 }
 
@@ -98,6 +100,7 @@ static void test_swap(FileTree *v)
     CHECK(tree_info(v, &info) == OK && strcmp(info.format, "exFAT") == 0);
     WAIT_FOR(count_in_log("fs: sd: ignored 1 other partition\n") == 1);
     tree_put(v, "which", "second");
+    test_many_ids("/sd", 1000);
 }
 
 /* Without waiting for the next check: the driver doesn't answer, is restarted, and has no card. */

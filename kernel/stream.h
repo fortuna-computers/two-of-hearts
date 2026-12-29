@@ -64,6 +64,11 @@ Error stream_move(Stream *stream, int64_t distance, MoveFrom from, uint64_t *pos
  * ERROR_BAD_TEXT; otherwise 0. */
 Error stream_flush(Stream *stream, int *bad_line);
 
+/* What it is, as in resource.h: of a file, also after it was removed or renamed. Of anything else only the type,
+ * and the size if it has one; the text of a database is a RESOURCE_DATABASE with the size of the text. After an
+ * error all is zeros. */
+Error stream_info(Stream *stream, Details *details);
+
 typedef enum { WAIT_READ, WAIT_WRITE } WaitFor;
 typedef struct {
     Stream *stream;

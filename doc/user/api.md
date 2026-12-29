@@ -60,6 +60,7 @@ programs of this repository use them.
 | [`block_size`](#blocks) | says the size | built |
 | [`block_resize`](#blocks) | changes the size | built |
 | [`block_map`](#blocks) | gives the contents as memory | built |
+| [`block_from_stream`](#blocks) | gives a block of a file that is open as a stream | built |
 
 **[Databases and folders](#databases-and-folders)**
 
@@ -84,6 +85,7 @@ programs of this repository use them.
 |---|---|---|
 | [`res_wait`](#any-open-resource) | waits for several streams | planned |
 | [`res_flush`](#any-open-resource) | saves now | planned |
+| [`res_info`](#any-open-resource) | says what is open | planned |
 | [`res_lock`](#any-open-resource) | takes the lock of a resource | planned |
 | [`res_unlock`](#any-open-resource) | gives it back | planned |
 
@@ -231,6 +233,7 @@ Error block_write(Block *block, uint64_t position, const void *from,
 Error block_size(Block *block, uint64_t *size);
 Error block_resize(Block *block, uint64_t size);
 Error block_map(Block *block, void **memory);
+Error block_from_stream(Stream *stream, Block **block);
 ```
 
 - `block_open`: a folder or stream is `ERROR_WRONG_TYPE`.
@@ -242,6 +245,8 @@ Error block_map(Block *block, void **memory);
 - `block_map` gives a pointer to all the contents, until `block_close`. All who map the same file or block share
   that memory, and meanwhile its size can't change (`ERROR_BLOCK_MAPPED`). A changed file is saved when the last
   one closes it.
+- `block_from_stream` is for a file that the program has only as a stream, such as its input. It may write if the
+  stream may, and doesn't move the stream's position. What isn't a file is `ERROR_WRONG_TYPE`.
 
 ```c fragment
 Block *block;
@@ -387,6 +392,7 @@ Error res_wait(Wait *waits, int count, uint32_t limit_ms);
 Error res_flush(Handle *handle, int *bad_line);
 Error res_lock(Handle *handle, uint32_t limit_ms, bool *last_holder_died);
 Error res_unlock(Handle *handle);
+Error res_info(Handle *handle, ResourceInfo *info);
 ```
 
 `HANDLE(x)` turns a `Stream`, `Block` or `Database` into the `Handle` that these calls take.
@@ -398,6 +404,8 @@ Error res_unlock(Handle *handle);
 - `res_lock` takes the lock that every resource has, for this thread. It only keeps out others who ask for it:
   reading and writing never need it. If the last holder ended without giving it back, `last_holder_died` is true,
   and what it was changing may be half done. Closing the resource doesn't give the lock back.
+- `res_info` says what is open: its type, size and date, the path it was opened with, and, of a file or folder, which
+  one it is. The kernel has it as `stream_info`, `block_info` and `db_info`.
 
 ```c fragment
 Wait waits[] = {

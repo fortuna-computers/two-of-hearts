@@ -424,6 +424,15 @@ Gives the module all the changes, in the order in which they were made, or forge
 the module answered, or that of [saving](#files) the file. Without changes the module isn't called. Of each resource there is one update at a time;
 another flush waits.
 
+### db_info
+
+```c fragment
+Error db_info(Database *db, Details *details);
+```
+
+What it is, as [`stream_info`](stream.md#stream_info). Of a folder, what the folder that it is in tells of it. Of a file,
+what is saved, without the changes of this `Database`. A database that isn't a file has only its type.
+
 ### db_get_int
 
 ```c fragment

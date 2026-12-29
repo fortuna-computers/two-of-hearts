@@ -52,6 +52,7 @@ typedef struct {
 static Lock ramdisk_lock; /* covers all that follows, and all entries */
 static Entry main_folder;
 static uint64_t last_id;
+static uint64_t device_number; /* the `device` of its files; the same after ramdisk_init */
 static unsigned files;      /* those that have a name, with folders and links */
 static uint64_t used;       /* bytes in pieces */
 static unsigned keep_free = MEMORY_KEPT_FREE;
@@ -266,7 +267,8 @@ static void remove_entry(Entry *e)
 static void fill_details(const Entry *e, Details *details)
 {
     *details = (Details){ .type = e->resource.type, .size = e->size, .changed = e->changed,
-                          .executable = e->executable, .read_only = e->read_only };
+                          .executable = e->executable, .read_only = e->read_only,
+                          .id = e->id, .device = device_number };
 }
 
 /* ---- Paths ---- */
@@ -350,7 +352,24 @@ static void tell_folder(const Entry *entry)
     mem_free(key);
 }
 
-/* ---- Files. The functions of each resource ---- */
+/* ---- The functions of each resource ---- */
+
+/* What was removed is as on a card: without an id, and of a folder nothing more is known. */
+static Error get_details(Resource *resource, Details *details)
+{
+    const Entry *entry = entry_of(resource);
+
+    lock(&ramdisk_lock);
+    fill_details(entry, details);
+    if (entry->removed)
+        details->id = 0;
+    if (entry->removed && resource->type == RESOURCE_FOLDER)
+        *details = (Details){ .type = RESOURCE_FOLDER, .device = device_number };
+    unlock(&ramdisk_lock);
+    return OK;
+}
+
+/* ---- Files ---- */
 
 static void cut(Entry *entry, size_t size)
 {
@@ -525,6 +544,7 @@ static bool next_in_folder(const Entry *folder, uint64_t *last, char *name, Deta
         *last = e->id;
         strcpy(name, e->name);
         fill_details(e, details);
+        details->id = 0; /* as in every list */
     }
     unlock(&ramdisk_lock);
     return e != NULL;
@@ -771,10 +791,10 @@ static void set_functions(Resource *resource, ResourceType type)
                                    .write_at = write_file, .size = size_of_file,
                                    .resize = resize_file, .flush = flush_file,
                                    .replace = replace_file, .name = name_of_file,
-                                   .close = close_entry };
+                                   .details = get_details, .close = close_entry };
     static const Resource folder = { .type = RESOURCE_FOLDER, .list = list_folder,
                                      .get = get_in_folder, .update = update_folder,
-                                     .close = close_entry };
+                                     .details = get_details, .close = close_entry };
     static const Resource link = { .type = RESOURCE_LINK, .target = read_target,
                                    .close = close_entry };
 
@@ -850,6 +870,7 @@ static Part part = { .name = "ramdisk", .lock = &ramdisk_lock, .values = values 
 void ramdisk_init(void)
 {
     lock_init(&ramdisk_lock);
+    device_number = resolver_new_device_number();
     main_folder = (Entry){ .id = ++last_id, .changed = clock_now() };
     set_functions(&main_folder.resource, RESOURCE_FOLDER);
     part_register(&part);

@@ -214,6 +214,29 @@ Error bytes_size(OpenResource *open, Draft *draft, uint64_t *size)
     return e;
 }
 
+Error resource_info(OpenResource *open, Draft *draft, Details *details)
+{
+    Resource *resource;
+    Error e = resolver_begin(open, &resource);
+
+    *details = (Details){ 0 };
+    if (e != OK)
+        return e;
+    if (resource->details) {
+        e = resource->details(resource, details);
+    } else {
+        details->type = resource->type;
+        if (resource->size && !draft)
+            e = resource->size(resource, &details->size);
+    }
+    if (draft)
+        details->size = draft_size(draft);
+    if (e != OK)
+        *details = (Details){ 0 };
+    resolver_end(open);
+    return e;
+}
+
 Error bytes_flush(OpenResource *open, Draft *draft, bool may_write, int *bad_line)
 {
     Mapping *mapping = places_mapping(open);

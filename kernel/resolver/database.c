@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "platform.h"
+#include "resolver/bytes.h"
 #include "resolver/db-file.h"
 #include "resolver/db-open.h"
 #include "resolver/json.h"
@@ -166,6 +167,11 @@ void database_end(Database *db)
 {
     resolver_end(db->open);
     unlock(&db->lock);
+}
+
+Error db_info(Database *db, Details *details)
+{
+    return resource_info(db->open, NULL, details);
 }
 
 static Error get(Database *db, const char *key, DbValue *value)

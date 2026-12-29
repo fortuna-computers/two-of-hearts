@@ -4,6 +4,7 @@
 #include "fs.h"
 #define TREE_FROM_LINUX
 #include "../kernel/card-files.h"
+#include "../kernel/many-ids.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -513,6 +514,7 @@ void kernel_main(void)
     if (!sd)
         test_end();
     test_shared();
+    test_many_ids("/sd", 1000);
     test_info();
     test_on_pc();
     test_marks();

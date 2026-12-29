@@ -66,7 +66,7 @@ Besides those of [`resolver_open`](resolver.md#resolver_open) and the module's o
 | `ERROR_FILE_READ_ONLY` | a change, and it was opened without `OPEN_WRITE` |
 | `ERROR_FILE_TOO_BIG` | it would end beyond 64 bits, or what the card can have |
 | `ERROR_BLOCK_MAPPED` | a change of size, and somebody has it [mapped](#mapping) |
-| `ERROR_FILE_OPEN` | `block_map`, and somebody has the file open as a [database](database.md#a-file-as-text-and-as-a-database) |
+| `ERROR_FILE_OPEN` | `block_map`, and somebody has the file open as a [database](database.md#a-file-as-text-and-as-a-database). [`block_from_stream`](#block_from_stream) |
 | `ERROR_GONE` | the device went away |
 | `ERROR_NOT_SUPPORTED` | the module can't do this with its block |
 | `ERROR_STOPPED` | the program is being stopped, while it waited to write |
@@ -85,6 +85,24 @@ Error block_open(const char *path, unsigned how, Block **block);
 [as text](database.md#as-text), with errors of its own, and so is a file to write that somebody has open
 [as a database](database.md#a-file-as-text-and-as-a-database). `OPEN_EMPTY` waits for its turn, as
 [any change](#who-writes-at-the-same-time). After an error `*block` is NULL.
+
+### block_from_stream
+
+```c fragment
+Error block_from_stream(Stream *stream, Block **block);
+```
+
+A block of the file that a [stream](stream.md) has open, for who has no path, such as a program that inherits its
+input. It may write if the stream may.
+
+- It is independent: the position of the stream doesn't move, and either can close first.
+- The file isn't emptied again if the stream was opened with `OPEN_EMPTY`, and `OPEN_END` counts only for the stream.
+- It works also after the file was removed or renamed.
+- What isn't a file is `ERROR_WRONG_TYPE`: a pipe, a device, a database.
+- `ERROR_FILE_OPEN`: the stream has [a text of its own](database.md#a-file-as-text-and-as-a-database), because it was
+  opened to write while somebody had the file open as a database. That text is only the stream's.
+
+After an error `*block` is NULL.
 
 ### block_close
 
@@ -133,6 +151,14 @@ if (block_open("/sd/log.txt", OPEN_WRITE | OPEN_CREATE, &block) == OK) {
 ```c fragment
 Error block_size(Block *block, uint64_t *size);
 ```
+
+### block_info
+
+```c fragment
+Error block_info(Block *block, Details *details);
+```
+
+What it is, as [`stream_info`](stream.md#stream_info).
 
 ### block_resize
 
@@ -184,6 +210,9 @@ all who have a file open share one resource, also those who only read.
 With a `Draft`, the [text of a database](database.md#as-text), they use that instead, and need no turn.
 [`bytes_open`](database.md#inside-drafth) decides who gets one. It also does what `OPEN_EMPTY` asks, with a change of
 size, since the module's `open` would empty the file under a database or a mapping.
+
+`resource_info` is behind `stream_info`, `block_info` and `db_info`. What `block_from_stream` needs of a `Stream` is in
+`kernel/resolver/stream-share.h`.
 
 A `write_at` that says `OK` without taking all is a kernel crash.
 

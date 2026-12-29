@@ -14,7 +14,8 @@ The choices without a reference are in Decisions, "The small choices".
 | `kernel/stream.h`, `kernel/resolver/stream.c` | The calls for streams, files included; the action `read` |
 | `kernel/memory-stream.h`, `kernel/resolver/memory-stream.c` | Streams in memory, pipes included |
 | `kernel/block.h`, `kernel/resolver/block.c` | The calls for blocks |
-| `kernel/resolver/bytes.h`, `bytes.c` | What those two share: who may open a file as what, and the bytes of what is open, at a position, with the turn to write |
+| `kernel/resolver/stream-share.h` | What `block_from_stream` needs of a `Stream`; in `stream.c` |
+| `kernel/resolver/bytes.h`, `bytes.c` | What those two share: who may open a file as what, and the bytes of what is open, at a position, with the turn to write; `resource_info`, behind `stream_info`, `block_info` and `db_info` |
 | `kernel/resolver/mapping.h`, `mapping.c` | What is mapped of something open: reading a file into memory, the calls on it, saving it |
 | `kernel/memory-block.h`, `kernel/resolver/memory-block.c` | Blocks in memory, for the modules that create them |
 | `kernel/resolver/waits.h`, `waits.c` | Who waits for a stream, and the turns |
@@ -44,6 +45,7 @@ The choices without a reference are in Decisions, "The small choices".
 | `test/kernel/file-streams.c` | Files as streams and blocks, in `/tmp`, `/rom` and a card; threads; the speed |
 | `test/kernel/memory-blocks.c` | Blocks in memory, mapped or not, and when they are freed; threads |
 | `test/kernel/mapped-files.c` | Mapped files, in `/tmp`, a card and a module that counts the writes; a card that goes away; threads; the speed |
+| `test/kernel/resource-info.c`, `many-ids.h` | What is open, described, and blocks from streams: `/tmp`, `/rom`, cards, and what isn't a file; threads. The ids of 1,000 files, also in `test/pc/fs.c` (FAT32, exFAT) and `card-folder.c` |
 | `test/kernel/resource-files.h` | The files of a module, through its resources, for the shared tests of `test/kernel/file-tests.h` |
 | `test/kernel/resolver-cards.c`, `queue.c` | The paths of the cards; `Queue` |
 | `test/kernel/database.c` | The `db_` calls, on modules of the test's own and `/tmp`; a device that goes away; threads |

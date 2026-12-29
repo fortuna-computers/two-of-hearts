@@ -6,6 +6,7 @@
 
 #include "platform.h"
 #include "resolver/bytes.h"
+#include "resolver/stream-share.h"
 
 #define CLOSE_MS 1 /* between two looks at the calls that block_close waits for */
 
@@ -58,6 +59,23 @@ Error block_open(const char *path, unsigned how, Block **block)
         return e;
     }
     *b = (Block){ .open = open, .draft = draft, .how = how };
+    *block = b;
+    return OK;
+}
+
+Error block_from_stream(Stream *stream, Block **block)
+{
+    Block *b = mem_alloc(sizeof *b);
+
+    *block = NULL;
+    if (!b)
+        return ERROR_NO_MEMORY;
+    *b = (Block){ 0 };
+    Error e = stream_share_file(stream, &b->open, &b->how);
+    if (e != OK) {
+        mem_free(b);
+        return e;
+    }
     *block = b;
     return OK;
 }
@@ -136,6 +154,12 @@ Error block_size(Block *b, uint64_t *size)
 {
     enter(b);
     return leave(b, bytes_size(b->open, b->draft, size));
+}
+
+Error block_info(Block *b, Details *details)
+{
+    enter(b);
+    return leave(b, resource_info(b->open, b->draft, details));
 }
 
 Error block_resize(Block *b, uint64_t size)

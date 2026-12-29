@@ -45,6 +45,7 @@ struct Event {
 struct Mounting {
     Card card;      /* unused for an added tree */
     const char *name; /* what the events tell */
+    uint64_t number;  /* the `device` of its files */
     FileTree *fat;    /* NULL for an added tree, and after unmounting */
     FileTree *files;  /* above fat, or above the added tree. NULL after unmounting */
     bool read_only;
@@ -522,7 +523,7 @@ static Error mount_card(Slot *s)
     unlock(&fs_lock);
 
     if (m) {
-        *m = (Mounting){ .name = s->name };
+        *m = (Mounting){ .name = s->name, .number = resolver_new_device_number() };
         e = s->added ? mount_added(s, m) : mount_fat(s, m, reason, sizeof reason);
     }
 
@@ -1031,6 +1032,44 @@ static Error close_open(Open *o)
     return e;
 }
 
+/* ---- Details. With the card's lock held ---- */
+
+static ResourceType type_of(const FileInfo *info)
+{
+    static const ResourceType types[] = { [FILE_ORDINARY] = RESOURCE_FILE,
+                                          [FILE_FOLDER] = RESOURCE_FOLDER,
+                                          [FILE_LINK] = RESOURCE_LINK };
+
+    return types[info->type];
+}
+
+static Details details_of(const Slot *s, const FileInfo *info)
+{
+    return (Details){ .type = type_of(info), .size = info->size, .changed = info->changed,
+                      .executable = info->executable, .read_only = info->read_only,
+                      .id = info->id, .device = s->mounting->number };
+}
+
+/* Of a file or folder that is open. */
+static Error get_details(Resource *r, Details *details)
+{
+    Open *o = (Open *)r;
+    FileInfo info;
+    Error e = begin_open(o);
+
+    if (e != OK)
+        return e;
+    const char *path = o->held ? files_held_path(o->held) : NULL;
+    if (o->held && !path) { /* removed */
+        *details = (Details){ .type = r->type, .device = o->slot->mounting->number };
+        return end(o->slot, OK);
+    }
+    e = o->held ? tree_file_info(below(o), path, &info) : file_info(o->file, &info);
+    if (e == OK)
+        *details = details_of(o->slot, &info);
+    return end(o->slot, e);
+}
+
 /* ---- Files and links ---- */
 
 static Error read_file(Resource *r, uint64_t position, void *to, size_t size, size_t *got)
@@ -1128,16 +1167,6 @@ static void close_resource(Resource *r)
 
 /* ---- Folders ---- */
 
-static Details details_of(const FileInfo *info)
-{
-    static const ResourceType types[] = { [FILE_ORDINARY] = RESOURCE_FILE,
-                                          [FILE_FOLDER] = RESOURCE_FOLDER,
-                                          [FILE_LINK] = RESOURCE_LINK };
-
-    return (Details){ .type = types[info->type], .size = info->size, .changed = info->changed,
-                      .executable = info->executable, .read_only = info->read_only };
-}
-
 /* Takes over what is below, or closes it if there is no memory. */
 static Error make_open(Slot *s, const Open *what, Open **made)
 {
@@ -1185,12 +1214,17 @@ static Error list_all(Open *folder, Names *names)
         return e == ERROR_FILE_NOT_FOUND ? OK : e; /* it was removed, so there is nothing in it */
     }
     do {
+        Details details;
+
         e = begin_open(list);
-        if (e == OK)
-            e = end(list->slot, folder_next(list->list, name, &info));
+        if (e != OK)
+            break;
+        e = folder_next(list->list, name, &info);
+        if (e == OK && name[0])
+            details = details_of(list->slot, &info);
+        e = end(list->slot, e);
         if (e != OK || !name[0])
             break;
-        Details details = details_of(&info);
         e = names_add(names, name, &details);
     } while (e == OK);
     close_open(list);
@@ -1217,10 +1251,10 @@ static Error look(Open *folder, const char *key, const char **field, Details *de
         if (e == OK && info.type == FILE_LINK)
             e = tree_read_link(below(folder), path, target, TARGET_SIZE);
         mem_free(path);
+        if (e == OK)
+            *details = details_of(folder->slot, &info);
         e = end(folder->slot, e);
     }
-    if (e == OK)
-        *details = details_of(&info);
     mem_free(name);
     return e == ERROR_FILE_NOT_FOUND ? ERROR_NOT_FOUND : e;
 }
@@ -1351,11 +1385,11 @@ static Error update_folder(Resource *r, const DbChange *changes)
 static const Resource file_resource = {
     .type = RESOURCE_FILE, .read_at = read_file, .write_at = write_file, .size = size_of_file,
     .resize = resize_file, .flush = flush_file, .replace = replace_file, .name = name_of_file,
-    .close = close_resource,
+    .details = get_details, .close = close_resource,
 };
 static const Resource folder_resource = {
     .type = RESOURCE_FOLDER, .list = list_folder, .get = get_in_folder, .update = update_folder,
-    .close = close_resource,
+    .details = get_details, .close = close_resource,
 };
 static const Resource link_resource = {
     .type = RESOURCE_LINK, .target = read_target, .close = close_resource,
@@ -1364,7 +1398,7 @@ static const Resource link_resource = {
 /* The resource of this file, folder or link, if it is open already. */
 static Open *find_open(Slot *s, const FileInfo *info)
 {
-    ResourceType type = details_of(info).type;
+    ResourceType type = type_of(info);
     FileInfo other;
 
     for (Open *o = s->open; o; o = o->next) {

@@ -134,7 +134,7 @@ When it returns `OK`, what was written would survive a power cut.
 Error file_info(File *f, FileInfo *info);
 ```
 
-The details of an open file.
+The details of an open file. After it was removed, the tree of `files.c` gives `id` 0.
 
 ### file_close
 

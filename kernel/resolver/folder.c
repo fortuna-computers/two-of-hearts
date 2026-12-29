@@ -102,6 +102,20 @@ static Error give_bool(DbValue *value, bool boolean)
     return OK;
 }
 
+/* A number of 64 bits without a sign may come out negative. */
+static Error give_int(DbValue *value, uint64_t integer)
+{
+    value->type = DB_INT;
+    value->integer = (int64_t)integer;
+    return OK;
+}
+
+/* These two say which file it is. They are in no list, and nobody can set them. */
+static bool is_identity(const char *field)
+{
+    return strcmp(field, "id") == 0 || strcmp(field, "device") == 0;
+}
+
 Error folder_get(const Details *details, const char *target, const char *field, DbValue *value)
 {
     char date[DATE_SIZE];
@@ -123,12 +137,11 @@ Error folder_get(const Details *details, const char *target, const char *field, 
     if (details->type == RESOURCE_FILE) {
         if (strcmp(field, "executable") == 0)
             return give_bool(value, details->executable);
-        if (strcmp(field, "size") == 0) {
-            value->type = DB_INT;
-            value->integer = (int64_t)details->size;
-            return OK;
-        }
+        if (strcmp(field, "size") == 0)
+            return give_int(value, details->size);
     }
+    if (is_identity(field) && details->id != 0)
+        return give_int(value, strcmp(field, "id") == 0 ? details->id : details->device);
     return ERROR_NOT_FOUND;
 }
 
@@ -165,6 +178,8 @@ static Error set_field(FolderChange *c, const char *field, const DbValue *value)
 {
     bool creating = c->action == FOLDER_CREATE;
 
+    if (is_identity(field))
+        return ERROR_NOT_SUPPORTED;
     if (strcmp(field, "executable") == 0)
         return read_bool(value, &c->set_executable, &c->executable);
     if (strcmp(field, "read_only") == 0)

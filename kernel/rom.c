@@ -56,6 +56,7 @@ static Header header;        /* zeros without a good image */
 static const Entry *entries; /* number 0 is /rom itself. NULL: there is no good image */
 static const char *names;
 static unsigned files; /* with folders and links, without /rom itself */
+static uint64_t device_number; /* the `device` of its files */
 
 static OpenEntry *open_entries; /* only of open_inside and close_entry, which take turns */
 
@@ -154,7 +155,9 @@ static void fill_details(const Entry *e, Details *details)
                           .size = e->type == TYPE_FOLDER ? 0 : e->size,
                           .changed = e->changed,
                           .executable = e->executable,
-                          .read_only = true };
+                          .read_only = true,
+                          .id = (uint64_t)(e - entries) + 1,
+                          .device = device_number };
 }
 
 /* ---- Reading ---- */
@@ -197,6 +200,12 @@ static Error size_of_file(Resource *resource, uint64_t *size)
 static Error name_of_file(Resource *resource, char *name)
 {
     strcpy(name, name_of(entry_of(resource)));
+    return OK;
+}
+
+static Error get_details(Resource *resource, Details *details)
+{
+    fill_details(entry_of(resource), details);
     return OK;
 }
 
@@ -247,6 +256,7 @@ static Error list_folder(Resource *resource, const char *inside, Names *names)
     for (uint32_t i = 0; i < folder->size && e == OK; i++) {
         entry = &entries[folder->start + i];
         fill_details(entry, &details);
+        details.id = 0; /* as in every list */
         e = names_add(names, name_of(entry), &details);
     }
     return e;
@@ -291,9 +301,9 @@ static Error open_inside(void *instance, const char *inside, unsigned how, Resou
     /* Nothing that changes anything, so all is read-only. */
     static const Resource kinds[] = {
         [TYPE_FILE] = { .type = RESOURCE_FILE, .read_at = read_file, .size = size_of_file,
-                        .name = name_of_file, .close = close_entry },
+                        .name = name_of_file, .details = get_details, .close = close_entry },
         [TYPE_FOLDER] = { .type = RESOURCE_FOLDER, .list = list_folder, .get = get_in_folder,
-                          .close = close_entry },
+                          .details = get_details, .close = close_entry },
         [TYPE_LINK] = { .type = RESOURCE_LINK, .target = read_target, .close = close_entry },
     };
     const Entry *entry;
@@ -452,6 +462,7 @@ void rom_init(void)
     const char *problem = load(&e);
 
     part_register(&part);
+    device_number = resolver_new_device_number();
     if (!resolver_add("rom", open_inside, NULL))
         kernel_crash("no memory for /rom");
     if (problem) {

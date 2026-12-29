@@ -34,12 +34,15 @@ enum {
     OPEN_END = 16,
 };
 
-/* What `list` tells of each name. */
+/* What `list` tells of each name, and `details` of what is open. */
 typedef struct {
     ResourceType type;
     uint64_t size;   /* bytes; 0 for what has no size */
     int64_t changed; /* microseconds since 1970, UTC */
     bool executable, read_only;
+    uint64_t id;     /* with device: which file or folder it is. May change on a rename. 0: unknown, as in
+                      * a list, or removed */
+    uint64_t device; /* of all that is on one card, or in /tmp. 0: not a file or folder of a module */
 } Details;
 
 /* Who asked for a list. */
@@ -99,6 +102,10 @@ struct Resource {
     Error (*replace)(Resource *resource, const void *from, size_t size);
     /* Its name now, without the folder; name has NAME_SIZE bytes. ERROR_NOT_FOUND: it was removed. */
     Error (*name)(Resource *resource, char *name);
+
+    /* A file or folder: what it is now, also after it was removed or renamed. The same as its folder tells;
+     * after a removal the id is 0, and a folder has only its type and device. */
+    Error (*details)(Resource *resource, Details *details);
 
     /* A link: where it leads. ERROR_BAD_REQUEST if that and its zero don't fit: 1,024 bytes are
      * always enough. */

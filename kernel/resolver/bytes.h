@@ -36,6 +36,10 @@ Error bytes_resize(OpenResource *open, Draft *draft, uint64_t size);
 
 Error bytes_size(OpenResource *open, Draft *draft, uint64_t *size);
 
+/* What it is, for anything that is open: a stream, a database or a folder too, not only what has bytes. Of what
+ * isn't a file or folder, only the type, and the size if there is one. After an error all is zeros. */
+Error resource_info(OpenResource *open, Draft *draft, Details *details);
+
 /* may_write: whether who asks may, or else what others changed in a mapped file isn't saved. It saves the
  * draft. bad_line can be NULL: from 1, for ERROR_BAD_TEXT; otherwise 0. */
 Error bytes_flush(OpenResource *open, Draft *draft, bool may_write, int *bad_line);

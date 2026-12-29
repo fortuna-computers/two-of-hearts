@@ -55,6 +55,7 @@ static const struct {
 
 static Lock places_lock; /* covers all below, all Places but their turn, and all OpenResources */
 static Place *first; /* in the order they were added */
+static uint64_t last_device_number;
 
 /* ---- The resolver's own folders, "/" and "/dev" ---- */
 
@@ -181,6 +182,14 @@ void resolver_mount(Place *device, OpenCall *open, void *instance)
     device->files = (Root){ .length = strlen(path), .open = open, .instance = instance };
     strcpy(device->files.path, path);
     unlock(&places_lock);
+}
+
+uint64_t resolver_new_device_number(void)
+{
+    lock(&places_lock);
+    uint64_t number = ++last_device_number;
+    unlock(&places_lock);
+    return number;
 }
 
 /* ---- Removing ---- */

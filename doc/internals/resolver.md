@@ -200,6 +200,7 @@ None of the functions waits for something to happen, and all may run in any thre
 | `map` | block | its memory, if it is there already, for [`block_map`](block.md#mapping). It must stay, with the same `size`, while it is open. A file needs none: the resolver reads it into memory |
 | `replace` | file | gives it all its new contents, or changes nothing: [Files that are open](folder.md#files-that-are-open). Without it, the file is read-only |
 | `name` | file | its name now, without the folder, in `NAME_SIZE` bytes; `ERROR_NOT_FOUND` after it was removed |
+| `details` | file, folder | fills in [`Details`](#names_add) with what it is now, as its folder tells it, also after it was [removed or renamed](folder.md#files-that-are-open). Without it, `stream_info` and the others tell only the type and the size |
 | `target` | link | where it leads |
 | `close` | any | the last one that had it open closed it. Can be NULL |
 
@@ -286,6 +287,15 @@ void resolver_remove(Place *place);
 See [A device that goes away](#a-device-that-goes-away). Never inside a function of the module, nor with a
 lock that one of them takes: it would wait for ever. The `Place` is no longer valid.
 
+### resolver_new_device_number
+
+```c fragment
+uint64_t resolver_new_device_number(void);
+```
+
+A number for the `device` of [`Details`](#names_add), never given twice. A module with files takes one when it starts,
+or for each card that it mounts. The module may hold its own lock.
+
 ### resolver_ready
 
 ```c fragment
@@ -334,8 +344,13 @@ typedef struct {
     uint64_t size;
     int64_t changed; /* microseconds since 1970, UTC */
     bool executable, read_only;
+    uint64_t id;     /* with device: which file or folder it is */
+    uint64_t device; /* of all that is on one card, or in /tmp */
 } Details;
 ```
+
+`list` leaves `id` 0, since finding it may take long. What `id` and `device` mean is in
+[Which file it is](folder.md#which-file-it-is). What isn't a file or folder has 0 in both.
 
 ## For the kernel
 

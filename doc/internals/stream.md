@@ -251,6 +251,26 @@ a file that somebody has [mapped](block.md#mapping), if this stream has `OPEN_WR
 [text of a database](database.md#as-text) that was written here. If that text isn't valid, it is `ERROR_BAD_TEXT` and
 `*bad_line` is the line, from 1; otherwise `*bad_line` is 0. `bad_line` can be NULL.
 
+### stream_info
+
+```c fragment
+Error stream_info(Stream *stream, Details *details);
+```
+
+What the stream has open, in [`Details`](resolver.md#names_add), without its path. [`block_info`](block.md#block_info)
+and [`db_info`](database.md#db_info) do the same.
+
+| What is open | |
+|---|---|
+| a file | all the fields, as [its folder](folder.md#a-folder-as-a-database) tells them, also after a rename. After it was removed, `id` is 0 |
+| a folder | the same. After it was removed, only the type and `device` |
+| the [text of a database](database.md#as-text) | the type `RESOURCE_DATABASE`, and the size of the text, with what was written here |
+| anything else, and the folders `/`, `/dev` and `/dev/sd` | the type, and the size if it has one |
+
+A file whose text is this stream's own, because it is open [as a database](database.md#a-file-as-text-and-as-a-database),
+is a file with the size of that text. The rest is 0 or false. `ERROR_GONE` if the device went away; after an error all
+is zeros.
+
 ### stream_wait
 
 ```c fragment

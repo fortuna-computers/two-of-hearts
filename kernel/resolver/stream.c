@@ -12,6 +12,7 @@
 #include "resolver/bytes.h"
 #include "resolver/db-open.h"
 #include "resolver/places.h"
+#include "resolver/stream-share.h"
 #include "resolver/subscriptions.h"
 #include "resolver/waits.h"
 #include "utilities/utf8.h"
@@ -148,6 +149,47 @@ static void stream_enter(Stream *s)
 static void stream_leave(Stream *s)
 {
     atomic_fetch_sub(&s->calls, 1);
+}
+
+Error stream_info(Stream *s, Details *details)
+{
+    stream_enter(s);
+    Error e = resource_info(s->open, s->draft, details);
+    stream_leave(s);
+    return e;
+}
+
+static Error check_file(Stream *s)
+{
+    Resource *resource;
+    Error e = resolver_begin(s->open, &resource);
+
+    if (e != OK)
+        return e;
+    if (resource->type != RESOURCE_FILE)
+        e = ERROR_WRONG_TYPE;
+    else if (s->draft)
+        e = ERROR_FILE_OPEN;
+    resolver_end(s->open);
+    return e;
+}
+
+Error stream_share_file(Stream *s, OpenResource **open, unsigned *how)
+{
+    Draft *draft; /* always NULL: while this stream may write, the file can't become a database */
+
+    stream_enter(s);
+    Error e = check_file(s);
+    if (e == OK) {
+        *open = s->open;
+        *how = s->how & OPEN_WRITE; /* the rest was for the open, or for the position */
+        places_hold(s->open);
+        e = bytes_open(s->open, *how, &draft);
+        if (e != OK)
+            resolver_close(s->open);
+    }
+    stream_leave(s);
+    return e;
 }
 
 /* resolver_begin, for one try. */

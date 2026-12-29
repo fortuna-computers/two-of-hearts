@@ -45,12 +45,29 @@ the thing:
 | `song.mp3/executable` | true or false | files | yes |
 | `song.mp3/read_only` | true or false | all | yes |
 | `song.mp3/to` | where it leads | links | |
+| `song.mp3/id`, `song.mp3/device` | together: [which file it is](#which-file-it-is) | all | |
 
 In a key, a `~` of a name is written `~0`. A missing name or value is `ERROR_NOT_FOUND`.
 
 A date may have no fraction of a second, or a shorter one. It goes from the year 1 to 9999. A card keeps
 dates from 1980 to 2107, in steps of 2 seconds: others become the nearest one, and only the
 [last changes](fs.md#exact-dates) are exact.
+
+### Which file it is
+
+Two paths lead to the same file or folder if `id` and `device` are both equal. Both are whole numbers, and only
+whether they are equal means anything: a large `id` comes out negative.
+
+- `device` is one number for all that is on a card, for `/tmp` and for `/rom`. A card that is taken out and put in
+  again gets a new one, and none is used twice.
+- `id` may change when the file is renamed or moved. A link has its own.
+- They are in no listing, since on a card finding the `id` means opening the file. So `db_keys_next` never gives
+  them, and each must be asked for by its key.
+- Setting one is `ERROR_NOT_SUPPORTED`, from the flush.
+- A name with changes that weren't flushed doesn't have them until the flush: `ERROR_NOT_FOUND`. Neither do the names
+  in `/` and `/dev`.
+
+What is open tells the same with [`stream_info`](stream.md#stream_info), `block_info` or `db_info`.
 
 ## Changing a folder
 
@@ -95,6 +112,8 @@ How it is opened is in [`resolver_open`](resolver.md#resolver_open). In a module
   old contents or the new ones, never a part. They are on the disk when it returns. It stays the same file, with
   its name and marks, and all who have it open see the new contents. The old and the new must fit at once, or it is
   `ERROR_FILE_NO_SPACE`. Only [a folder of the PC](emulator.md#a-folder) can be left with a part.
+- **What it is** (`details`) is what its folder tells of it, after a rename too. After it was removed, or replaced,
+  the `id` is 0 and the rest is still right. Of a removed folder only the type and `device` are left.
 - **Its name** (`name`) is as the folder has it: on a card, maybe with other capitals than those it was opened with.
 
 ## Telling of new and written files

@@ -535,6 +535,8 @@ static Error info_of_file(File *file, FileInfo *info)
     *info = s->info;
     info->size = 0;
     get_shared_info((Files *)file->tree, s, info);
+    if (s->removed)
+        info->id = 0;
     return OK;
 }
 
