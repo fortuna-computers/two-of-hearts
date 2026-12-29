@@ -417,6 +417,8 @@ The driver includes TCP/IP, because platforms may use different software for it 
 
 **What the network is for** (Andre, 2026-12-28; 7.15): the same programs as Ace of Clubs. Servers: `sshd`, `telnetd`, `httpd`, `ftpd`. Clients: `ftp`, `gopher`, mail, `git`, a browser and others. And `ping`. So `/net` must serve programs with many connections at once, in both directions, and ported ones that use sockets.
 
+**Opening a connection** waits, up to the time limit of `stream_open`, or goes on in the background (`modules/kernel/resolver.md` "A stream can open in the background").
+
 #### Wi-Fi control and Bluetooth control
 
 They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").

@@ -298,7 +298,7 @@ Error block_resize(Block *block, uint64_t size);
 Error block_map(Block *block, void **memory);
 ```
 
-  `how` is made of `OPEN_READ`, `OPEN_WRITE`, `OPEN_CREATE`, `OPEN_NEW`, `OPEN_EMPTY` and `OPEN_END`. `block_write` takes `AT_END` as a position.
+  `how` is made of `OPEN_READ`, `OPEN_WRITE`, `OPEN_CREATE`, `OPEN_NEW`, `OPEN_EMPTY`, `OPEN_END` and `OPEN_IN_BACKGROUND` (Decisions, "A stream can open in the background"; not built yet). `block_write` takes `AT_END` as a position.
 - **Waiting** for several streams (Andre, 2026-12-27; without changes in databases since 2026-12-28):
 
 ```c
@@ -334,6 +334,7 @@ Error res_unlock(Handle *handle);
 
 ## Decisions
 
+- **2026-12-28, A stream can open in the background (7.15).** (Andre.) With the flag `OPEN_IN_BACKGROUND`, `stream_open` returns at once, with a stream that is still connecting. `res_wait` says when it is ready, and if it failed, the first read or write gives the reason. Without the flag the open waits, up to its time limit, and gives the error itself. Why: a browser opens several connections at once and still reacts to the keyboard, in one loop, and POSIX's non-blocking `connect` needs it. The cost: one more flag, and errors that arrive later. Rejected: a thread for each connection being opened, with a stack each, which the POSIX library would have to hide.
 Those about what programs see are in DECISIONS, marked (7.5).
 
 - **2026-12-27, The small choices (7.5).** (Claude's picks, Andre agreed.) Everything above without a reference. `block_open_as` goes away: the name of a file decides its format. 
