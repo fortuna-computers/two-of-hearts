@@ -1,0 +1,38 @@
+# copy
+
+The module `copy` (tasks 7.7a to 7.7c): copies and moves of files and folders between places that no single module knows whole, such as `/tmp` and `/sd`. Why it is a module: DECISIONS "Copies and moves have their own module, `copy`". It is above the resolver, whose calls it uses, and below `process`, which keeps the jobs and gives the calls to programs.
+
+## The calls of programs
+
+To move to `doc/` when built (7.7c).
+
+```c
+Error file_copy(const char *from, const char *to, bool replace);
+Error file_move(const char *from, const char *to, bool replace);
+```
+
+## Code map
+
+Begun by 7.7a.
+
+## Decisions
+
+- **2026-12-28, `file_copy` copies files, by path and at once (7.7).** (Andre.) It takes two paths and returns when the copy is done. Why: only files and folders need copying (a value of a database is a get and a set), so it isn't a `db_` call and nothing has to be flushed; files are created at once too, by opening them. The cost: a program that must stay responsive calls it in a thread of its own. Replaces `db_copy`, and its option to return at once with a job number (DECISIONS "Copies and moves can run as jobs"). Rejected: `db_copy`, noted in the folder and done at its flush, as `db_move` (Claude's first pick).
+
+- **2026-12-28, `file_move` moves files, wherever they are (7.7).** (Andre.) Within one device it changes the name; between two it copies, then removes the original. `db_move` stays for keys, items and names within one device, and between two devices it stays "not supported". Why: it is still one call wherever the files are, no flush takes minutes, and copying and moving look alike. The cost: two ways to rename a file within a card. Replaces DECISIONS "`db_move` works the same between storage devices", and `resolver.md` "A flush waits for a long move, and a job shows it".
+
+- **2026-12-28, Both take whole folders (7.7).** (Andre.) Why: moving a folder within a card already takes all that is inside, so it must work between cards too; one job has the total, and cancelling removes all that was copied. The originals are removed only after everything was copied. The cost: more code in the kernel. Rejected: only files, with the rest in each program or in the C library.
+
+- **2026-12-28, The small choices of `copy` (7.7).** (Claude's picks, Andre agreed.)
+  - The copy is made as `song.mp3.copying`, beside its final place, and gets its name when it is complete. With `replace`, the old file stays until then. Why: nobody sees half a file.
+  - After an error, a cancel or the end of the program, what was copied is removed and the original stays. After a power cut the `.copying` stays, for the user to delete.
+  - When a move removes the originals, the copy is already complete. An error or a power cut there leaves the copy and the originals not yet removed. It can't be cancelled any more.
+  - `to` is always the full new path, never "into this folder". A missing folder in it is an error.
+  - `replace`: a file or link takes the place of a file or link. A folder with something in it is never replaced nor merged.
+  - Both keep `executable` and `read_only`. A move keeps the date, and a copy gets the current one, as in Unix.
+  - Inside a folder, links are copied as links. If the path itself is a link, a copy follows it and a move moves the link.
+  - Anything that isn't a file, folder or link is `ERROR_WRONG_TYPE`; a folder into itself, `ERROR_BAD_REQUEST`.
+  - An open file is copied without a lock, with what was already written or flushed.
+  - A job, `/proc/12/jobs/1`, has `action`, `from`, `to`, `done` and `total`. `total` is -1 until the sizes are added up. It disappears when the call ends, since the call gives the result. A move within one device has none.
+  - Removing the job cancels, and the call returns `ERROR_CANCELLED`.
+  - Not in what Andre saw, chosen while writing the plans: a file onto itself is `ERROR_BAD_REQUEST`; cancelling when the originals are already being removed is refused, with `ERROR_NOT_SUPPORTED`.

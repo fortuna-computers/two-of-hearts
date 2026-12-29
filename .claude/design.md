@@ -597,7 +597,7 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `process` | `/proc`: starting and ending programs, threads, memory, `signals`, pause, registered names. Also what each program has open: positions, locks, waiting for several at once, closing everything when it ends |
 | `ipc` | The streams, blocks, databases and mutexes that programs create, in `/shared` and `/proc` |
 | `settings` | `/settings`: the defaults from `/rom/settings` plus the changes in `/sd/settings` ("Settings" below) |
-| `copy` | Copies and moves between places of different modules or cards, and the progress of those in the background (`/proc/<number>/jobs`) |
+| `copy` | Copies and moves of files and folders between places of different modules or cards, with their progress (`/proc/<number>/jobs`) |
 | `fs` | Files on the card, and mounting; `/dev/sd`: the raw card and its details, only to read |
 | `ramdisk` | Files in `/tmp` |
 | `rom` | Read-only files in `/rom` |
@@ -661,7 +661,7 @@ Programs reach everything through it (DECISIONS "`resolver` and `view` are one m
 - **Links**: opening a path follows them, also in the middle of it; the entries of a folder show the link itself, with `to`, so removing, renaming and `ls -l` never follow one (DECISIONS "Opening follows links, a folder's entries show them"). Any module can answer "this is a link to that path", as `process` for `/proc/player/1`.
 - **The small choices**: DECISIONS "The resolver's small choices": relative links, loops, `..`, length, capitals.
 - **Removing what is open**: the name goes at once, the contents with the last user (DECISIONS "Removing something that is open").
-- **Moves between two modules** belong to `copy`: a move works on two open folders, not on paths.
+- **Moves between two modules** belong to `copy`, with `file_move`, by path (`modules/kernel/copy.md`).
 
 What programs create to communicate, in `/shared` and in the folder `shared` of each program and thread, belongs to the module `ipc` (`modules/kernel/ipc.md`; DECISIONS "The module `ipc` owns what programs create to communicate"; "Communication between programs (IPC)" below).
 
@@ -746,7 +746,7 @@ A program's folder (DECISIONS), as sketched so far:
     shared/                what the program created (`modules/kernel/ipc.md`), such as
         windows database
         pixels  block      shared memory
-    jobs/1      database   a copy or move in progress: from, to, done, total
+    jobs/1      database   a copy or move in progress: action, from, to, done, total
     threads/2/             a thread's folder, with a `shared` of its own
 ```
 
@@ -846,16 +846,15 @@ Split between the kernel and an application, which also manages the fonts (DECIS
 A resource's types (stream, block, database) are ways to see the same data (DECISIONS). Claude's proposals, not agreed yet:
 
 - **It says what it is.** Each resource declares which of the three it has, and anyone can ask. An operation on a type it lacks fails with one clear error.
-- **The calls** are settled, in `modules/kernel/resolver.md` "The calls of programs", except the two below. Each type has its own open, close and handle type (DECISIONS), so the C compiler catches a stream call on a block:
+- **The calls** are settled, in `modules/kernel/resolver.md` "The calls of programs", except the one below. Each type has its own open, close and handle type (DECISIONS), so the C compiler catches a stream call on a block:
 
 ```
-database   db_copy
 any        res_info(path)
 ```
 
 - **From an open stream to its settings**: they are separate resources (DECISIONS), but POSIX's `tcsetattr`, `setsockopt` and `ioctl` get an open descriptor and no path. The library remembers the path of each descriptor, including those a program was started with, and finds the settings from it.
 - **POSIX settings calls are translations**: `tcsetattr`'s fixed structure becomes changes of the matching keys and one `res_flush`, all or nothing. Settings POSIX has no call for are reached with the `db_` calls.
-- **Folders** are databases (DECISIONS). `db_set_empty` and a flush make a new name in one, and opening makes a file (`modules/kernel/resolver.md`). `db_move` renames a key, or moves it to another database, and can replace what exists in the same step, as POSIX's `rename` needs (`modules/kernel/resolver.md`). Between two storage devices it copies and then removes (DECISIONS); the flush waits for it, and a job shows it (`modules/kernel/resolver.md`); to define: what a finished or failed job shows, how long it stays, and what happens to it when its program ends. The entry of a resource describes it (type, size, date; DECISIONS), not its contents. POSIX promises that a rename or move is one step; FAT can't fully guarantee it in a power cut.
+- **Folders** are databases (DECISIONS). `db_set_empty` and a flush make a new name in one, and opening makes a file (`modules/kernel/resolver.md`). `db_move` renames a key, or moves it to another database, and can replace what exists in the same step, as POSIX's `rename` needs (`modules/kernel/resolver.md`). Between two devices files are moved with `file_move` (`modules/kernel/copy.md`). The entry of a resource describes it (type, size, date; DECISIONS), not its contents. POSIX promises that a rename or move is one step; FAT can't fully guarantee it in a power cut.
 - **Names**: files, devices and running programs share one tree (DECISIONS). The kernel owns `/`, with `/proc`, `/sd`, `/rom`, `/tmp`, `/shared`, `/dev`, `/settings` and `/net` (DECISIONS); more are added as the design goes. Open: whether windows are in it too. Links such as `/bin` can give POSIX software the paths it expects. Programs can't create them in `/` (DECISIONS "The resolver's small choices"), so the kernel would register them at the start; which ones is left for the POSIX layer (Andre, 2026-12-27). To look at later: flash encryption.
 
 A flush applies all the changes, or none (`modules/kernel/resolver.md` "A flush is a commit"). The kernel turns a database into TOML or JSON text and back (DECISIONS).
@@ -885,5 +884,6 @@ A flush applies all the changes, or none (`modules/kernel/resolver.md` "A flush 
 | [ramdisk](modules/kernel/ramdisk.md) | The files of `/tmp`, in memory. |
 | [resolver](modules/kernel/resolver.md) | How programs reach everything by a path: finding it, streams, blocks, databases, TOML and JSON, and how a module gives what it has. |
 | [rom](modules/kernel/rom.md) | The read-only files of `/rom`, in an image in the flash. |
+| [copy](modules/kernel/copy.md) | Copies and moves of files and folders between any two places, and their jobs. |
 | [settings](modules/kernel/settings.md) | `/settings`: the defaults and the user's values, the encrypted secrets, and what kernel modules use to read and save theirs. |
 | [Video](modules/kernel/video.md) | VGA output: pins, resistor DACs, palette, modes. |

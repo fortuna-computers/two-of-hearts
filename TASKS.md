@@ -91,7 +91,9 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.10b `/settings/secrets`, encrypted on the card with Monocypher. Plan: `.claude/plans/settings-secrets.md`. | 7.10a | ✅ | ✅ | M | Opus |
 | 7.10c What kernel modules use to read and save their settings, and the time zone in `system`. Plan: `.claude/plans/settings-modules.md`. | 7.9b, 7.10a | ✅ | ✅ | M | Opus |
 | 7.11 `/dev/sd`, in fs: the bytes of the raw card and its details, only to read. Plan: `.claude/plans/raw-card.md`. | 7.5b2 | ✅ | ✅ | M | Opus |
-| 7.7 `copy`: copies and moves between places, and their jobs. | 7.8 | ✅ | | | Opus |
+| 7.7a `copy`: copies and moves one file or link between any two places, in the kernel. Decisions of all of 7.7: `modules/kernel/copy.md`. Plan: `.claude/plans/copy-files.md`. | 7.5a4, 7.5b2, 7.27a | ✅ | ✅ | M | Opus |
+| 7.7b Whole folders. Plan: `.claude/plans/copy-folders.md`. | 7.7a | ✅ | ✅ | M | Opus |
+| 7.7c `file_copy` and `file_move` for programs, and `/proc/12/jobs`. Plan: `.claude/plans/copy-jobs.md`. | 7.7b, 7.8b4 | ✅ | ✅ | M | Opus |
 | 7.12 `input`: `/dev/keyboard` and `/dev/mouse`, also written by the PC (3.8), with positions for the mouse. | 7.8 | ✅ | | | Opus |
 | 7.17 `windows`: `/dev/screen` (video mode, framebuffer, palette) and, on top of it and of `input`, the windows: offscreen buffers, z-order, drawing, damage, who gets the input. `/dev/screen` can be designed and built first; the windows go with the window manager's design (section 12). Includes the former 7.13. Takes over setting the mode at the start from kshell (4.2e). First settle "Video on another board" (`modules/kernel/video.md`, open questions). | 7.8, 7.10, 7.12 | | | | Opus |
 | 7.14 `audio`: `/dev/audio`, mixer, synthesizer, beep. | 7.8, 7.10 | | | | Opus |
