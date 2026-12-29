@@ -434,6 +434,10 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - An action of the resolver, `do resolver get PATH KEY`. Why: no program can try the calls before `process`.
   - What needs streams became 7.5c.
 
+- **2026-12-28, Emptying a file opened as a database is one change (7.5a6).** (Claude's pick.) `OPEN_EMPTY` begins with "the root becomes an empty object without comments", not with a removal of each first-level key as planned. Why: it needs nothing of the old text, which may not be valid; it doesn't matter who reads the file before the flush; and a removal fails if somebody else already removed that key. The cost: OPEN_QUESTIONS "`OPEN_EMPTY` of a database". `db_undo` takes it back too, and then a file that isn't valid says so at each call.
+
+- **2026-12-28, A file that became JSON keeps its comments in memory (7.5a6).** (Claude's pick.) They aren't visible nor saved, and come back if it gets a TOML name while still open. Why: nothing is lost by a rename that is undone.
+
 - **2026-12-28, `stream_read_from` says who sent a message (7.5b).** (Andre.) A second call, which also gives the sender as text: `"12"` for a program, `"10.0.0.5:53"` in UDP. Why: nearly every read is of something without a sender, so `stream_read` stays short; one text serves programs and the network; POSIX has `read` and `recvfrom` in the same way. The cost: one more call, and a program that wants the number converts it. Rejected: more parameters in `stream_read`.
 
 - **2026-12-28, The plan of streams and blocks (7.5b).** (Claude's picks, Andre agreed, except where it says otherwise.)

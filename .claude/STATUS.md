@@ -169,6 +169,8 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-28: the log's lines go to the console from a thread of their own (7.9a; `doc/internals/kernel-log.md`), so whoever logs doesn't wait: on the Nano 24 µs a call in a burst, in place of 251. Before ending or restarting the computer, or using the console directly in a test, call `log_drain`. Tested on both. The board was left with the test build: `make nano-flash` puts the OS back.
 
+- 2026-12-28: TOML and JSON files open as databases, shared by all who have them open and saved whole (7.5a6; `doc/internals/database.md` "Files"), by the kernel only; `do resolver get FILE KEY` shows a value. Databases are done, but for 7.5c1 to 7.5c4. A save of 2 KB on the Nano's card takes 22 ms. Two suites of tests at the same time on the Raspberry Pi make some tests fail that pass alone. The board was left with the test build: `make nano-flash` puts the OS back.
+
 ## Next
 - By hand, for Andre (5.9): `scripts/pc-link.py --nano do sound tone` at volumes 30 and 100 (`set sound.volume 30`): no click or hiss before and after; then `do sound restart` while it sounds.
 - By hand, for Andre (5.6): with the OS on the board, take the card out and put it in, watching `show sd`, `show fs`, the log, and the monitor for a blink of blue when there is video (`design.md` "Disk").
