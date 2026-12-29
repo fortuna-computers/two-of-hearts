@@ -78,6 +78,11 @@ Error (*write)(Resource *resource, const void *from, size_t size, size_t *writte
 void resolver_ready(Resource *resource);     /* the module calls it: something to read, or room to write */
 ```
 - **Threads take turns in the resolver** (Decisions, "The resolver makes threads take turns"): for each resource, one `read` at a time, one `write` at a time and one `update` at a time. A `read` and a `write` can run together, and the callbacks run in the thread of whoever called. A module still needs its own lock for what its own threads use too.
+- **An open that takes long, such as a connection or a name** (Decisions, "`opened` says if an open has finished"; not built yet): `open` gives the resource at once, and the optional callback `opened` tells the resolver when it is ready:
+
+```c
+Error (*opened)(Resource *resource);   /* OK, ERROR_NOTHING_NOW (not yet), or why it failed. Never waits */
+```
 - **Events, such as keys, are kept by the module** (Decisions, "A module keeps its own events"), in memory of its own with its own limit, and its `read` gives them. A `Queue`, from the kernel utilities (DECISIONS "Kernel utilities"), does it for the modules that want it; it knows nothing of the resolver. So all streams of modules are of one kind.
 - **The resolver keeps a position for each open stream** and gives it to `read`, which moves it forward (Decisions, "The resolver keeps the position of each reader"). It starts at 0 and the module says what it counts, such as bytes in a file and in `/dev/log`. A keyboard or a connection ignores it.
 - **A file gives only the callbacks of a block** (Decisions, "A file is a block, and the resolver makes the rest"). The resolver makes the stream from them, with the position it keeps, and the database, by reading the whole file and, at a flush, giving the module the new contents with `replace` (Decisions, "A module replaces the contents of a file"):
@@ -334,6 +339,7 @@ Error res_unlock(Handle *handle);
 
 ## Decisions
 
+- **2026-12-28, `opened` says if an open has finished (7.15).** (Andre.) An optional callback of a resource. The resolver calls it after `open`; at "not yet" the program sleeps, and it is called again at each `resolver_ready`. At an error, or when the time limit of `stream_open` or `db_open` passes, the resolver closes the resource, and the module gives up. Why: modules never wait, and this repeats what reading and writing do; those that open at once leave it out. `data` of an entry in `/net/connections` leaves it out too, so opening it never waits. The cost: one more callback. Rejected: `open` itself answering "not yet" and being called again, when `net` would have to recognize the connection that it had already started.
 Those about what programs see are in DECISIONS, marked (7.5).
 
 - **2026-12-27, The small choices (7.5).** (Claude's picks, Andre agreed.) Everything above without a reference. `block_open_as` goes away: the name of a file decides its format. 
@@ -458,7 +464,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - Only messages have a sender. Why: one read of plain bytes can mix several writers.
   - A message over the stream's maximum, or a maximum over the queue, is a bad request.
   - A module's `read` gets a place for the sender, 64 bytes. For UDP.
-  - The time limit of a slow open waits for `net` (7.15). Answering a UDP sender: DECISIONS "What concerns only the network is in the tree, not in calls".
+  - The time limit of a slow open: "`opened` says if an open has finished". Answering a UDP sender: DECISIONS "What concerns only the network is in the tree, not in calls".
   - A mapped file is read into memory once, and written back at a flush and when the last program that mapped it closes it, also after a crash. Why: unlike a database, there is no half-made change to throw away. It must leave 2 MB free, and can't change size meanwhile.
   - Closing a stream ends the calls that wait on it, with `ERROR_GONE`.
   - `res_lock` goes to `process` (7.8), which knows who holds what; `res_wait` and `res_flush` are built there over `stream_wait` and the flush of each type.
