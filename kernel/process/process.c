@@ -20,11 +20,14 @@
 #define SLOW_STOP_US 10000000
 #define MOST_LISTED 1000
 
+/* Held while a program is paused or continued and its parent told, and when one ends: so the messages come
+ * in the order of what happened, and "ended" is the last. Taken before the other locks of this module. */
+static Lock pausing_lock;
 static Lock processes_lock; /* covers the list, the next two and part of each program */
 static Process *processes;
 static int last_number;
 static bool all_paused;
-static Thread *late_thread; /* NULL until processes_start_thread; with the lock */
+static Thread *process_thread; /* NULL until processes_start_thread; with the lock */
 static atomic_bool initialized;
 static atomic_bool stopping; /* processes_end was called, perhaps before processes_init */
 
@@ -40,6 +43,7 @@ static bool must_stop_waiting(void)
 
 void processes_init(void)
 {
+    lock_init(&pausing_lock);
     lock_init(&processes_lock);
     handles_init();
     locks_init();
@@ -161,6 +165,12 @@ void process_answers_stop(Process *process)
     unlock(&processes_lock);
 }
 
+static void wake_process_thread(void)
+{
+    if (process_thread)
+        thread_wake(process_thread);
+}
+
 /* A child that must end with this parent and hasn't been told, or 0. From now on it has 2 seconds. */
 static int next_to_stop(int parent)
 {
@@ -171,8 +181,7 @@ static int next_to_stop(int parent)
         if (p->parent == parent && p->ends_with_parent && !p->end_at) {
             p->end_at = time_now_us() + ANSWER_US;
             number = p->number;
-            if (late_thread)
-                thread_wake(late_thread);
+            wake_process_thread();
         }
     unlock(&processes_lock);
     return number;
@@ -203,11 +212,23 @@ static uint32_t end_late(void)
     return next == UINT64_MAX ? FOREVER : (uint32_t)((next - now + 999) / 1000);
 }
 
-static void run_late(void *arg)
+/* Those that asked it for themselves: code_pause can't be called by the thread that it pauses. With the lock
+ * held. */
+static void pause_waiting(void)
+{
+    for (Process *p = processes; p; p = p->next) {
+        if (p->pauses_itself && !p->ended)
+            code_pause(p->thread);
+        p->pauses_itself = false;
+    }
+}
+
+static void run_process_thread(void *arg)
 {
     (void)arg;
     for (;;) {
         lock(&processes_lock);
+        pause_waiting();
         uint32_t ms = end_late();
         unlock(&processes_lock);
         thread_sleep(ms);
@@ -217,8 +238,8 @@ static void run_late(void *arg)
 void processes_start_thread(void)
 {
     lock(&processes_lock);
-    late_thread = thread_create("process", run_late, NULL, PROCESS_STACK_SIZE, PRIORITY_NORMAL);
-    if (!late_thread)
+    process_thread = thread_create("process", run_process_thread, NULL, PROCESS_STACK_SIZE, PRIORITY_NORMAL);
+    if (!process_thread)
         kernel_crash("no memory for the thread process");
     unlock(&processes_lock);
 }
@@ -273,10 +294,12 @@ static void run_process(void *arg)
     code_unload(process->code);
     process->code = NULL;
 
+    lock(&pausing_lock);
     lock(&processes_lock);
     process->ended = true; /* from here on, no other thread touches this thread */
     int parent = process->parent;
     unlock(&processes_lock);
+    unlock(&pausing_lock);
 
     process_names_end(process->number); /* before anybody hears that it has ended */
 
@@ -444,9 +467,67 @@ void processes_resume(void)
     lock(&processes_lock);
     all_paused = false;
     for (Process *process = processes; process; process = process->next)
-        if (!process->ended)
+        if (!process->ended && !process->paused)
             code_resume(process->thread);
     unlock(&processes_lock);
+}
+
+bool process_has_pause(const Process *process)
+{
+    lock(&processes_lock);
+    bool has = !process->gone && process->paused;
+    unlock(&processes_lock);
+    return has;
+}
+
+/* With both locks held. */
+static Error change_pause(Process *process, bool pause)
+{
+    if (process->ended || atomic_load(&process->ending))
+        return ERROR_GONE;
+    if (process->paused == pause)
+        return pause ? ERROR_FILE_EXISTS : ERROR_NOT_FOUND;
+    process->paused = pause;
+    process->pauses_itself = pause && process->thread == thread_self();
+    if (process->pauses_itself)
+        wake_process_thread();
+    else if (pause)
+        code_pause(process->thread);
+    else if (!all_paused)
+        code_resume(process->thread);
+    return OK;
+}
+
+/* The program's own thread waits in its call until its pause is set, and then stops as the call ends. Before
+ * processes_start_thread nobody sets it, so it goes on until then. */
+static bool waits_for_own_pause(const Process *process)
+{
+    lock(&processes_lock);
+    bool waits = process_thread && process->pauses_itself && process->thread == thread_self();
+    unlock(&processes_lock);
+    return waits;
+}
+
+Error process_change_pause(Process *process, bool pause)
+{
+    char message[SIGNAL_SIZE];
+
+    lock(&pausing_lock);
+    lock(&processes_lock);
+    Error e = change_pause(process, pause);
+    int parent = process->parent;
+    bool reads_signals = process->answers_stop;
+    unlock(&processes_lock);
+    if (e == OK && !pause && reads_signals)
+        process_tell(process->number, "continue");
+    if (e == OK && parent) {
+        snprintf(message, sizeof message, "%s %d", pause ? "paused" : "continued", process->number);
+        process_tell(parent, message);
+    }
+    unlock(&pausing_lock);
+    while (waits_for_own_pause(process))
+        thread_sleep(1);
+    return e;
 }
 
 /* ---- Looking ---- */
@@ -505,7 +586,7 @@ bool process_look(const Process *process, ProcessState *state, int *parent)
     bool here = !process->gone;
     *parent = process->parent;
     *state = process->ended || atomic_load(&process->ending) ? PROCESS_ENDING
-             : all_paused ? PROCESS_PAUSED : PROCESS_RUNNING;
+             : all_paused || process->paused ? PROCESS_PAUSED : PROCESS_RUNNING;
     unlock(&processes_lock);
     return here;
 }
@@ -573,6 +654,16 @@ static void wait_none(uint64_t limit_us)
     }
 }
 
+/* Also from a pause of kshell, or they couldn't answer "stop": only those that answer are still there. */
+static void continue_all(void)
+{
+    lock(&processes_lock);
+    for (Process *process = processes; process; process = process->next)
+        process->paused = process->pauses_itself = false;
+    unlock(&processes_lock);
+    processes_resume();
+}
+
 static void ask_all_to_stop(void)
 {
     Process *process;
@@ -592,7 +683,7 @@ void processes_end(void)
         return;
 
     ask_all_to_stop();
-    processes_resume(); /* after a pause of kshell: only those that answer are still there to run */
+    continue_all();
 
     lock(&processes_lock);
     wait_none(ANSWER_US);

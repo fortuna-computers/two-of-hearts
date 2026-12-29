@@ -567,7 +567,7 @@ look for what is wrong: what a program needs from the computer has a path.
 
 ## What has no call
 
-Much is done through a path, with the calls above, and so has no call of its own. Pausing and `/dev/log` are
+Much is done through a path, with the calls above, and so has no call of its own. `/dev/log` is
 **planned**; the others work **now**:
 
 | To | Do this |
@@ -576,7 +576,8 @@ Much is done through a path, with the calls above, and so has no call of its own
 | know about program 12 | read `/proc/12/info` |
 | ask it to stop | write `stop` to [`/proc/12/signals`](../internals/process.md#signals). One that never opened it ends at once |
 | end it by force | remove `12` from `/proc` |
-| pause it | create `pause` in `/proc/12`; removing it continues |
+| pause it | create an empty [`pause`](../internals/process.md#pausing-one) in `/proc/12`; removing it continues |
+| hear that a child was paused | read the program's own `/proc/12/signals`: `paused 14`, `continued 14` |
 | hear how a child ended | read the program's own `/proc/12/signals`: `ended 14 0`, `ended 14 crash` or `ended 14 stopped` |
 | share something with others | create a stream, block or database in `/shared` |
 | write in the log | write to `/dev/log` |

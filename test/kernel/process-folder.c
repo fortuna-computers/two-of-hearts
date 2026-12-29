@@ -243,7 +243,7 @@ static void test_refused(void)
         CHECK(update("/proc", (DbChange[]){ remove, change, { 0 } }) == ERROR_FILE_NOT_FOUND);
     }
     CHECK(update(path_of(a, ""), (DbChange[]){ { .action = DB_REMOVE, .key = "info" }, { 0 } }) ==
-          ERROR_NOT_SUPPORTED);
+          ERROR_FILE_READ_ONLY);
 
     /* The same through the calls. */
     Database *db = open_db(path_of(a, ""), OPEN_WRITE);

@@ -1,5 +1,5 @@
 /* /proc: the programs that are running, each with a folder that describes it. Removing the folder ends
- * the program. The names that programs registered are there too, from names.c. */
+ * the program, and creating `pause` in it pauses it. The names that programs registered are there too, from names.c. */
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -181,13 +181,33 @@ static Error update_settings(Resource *resource, const DbChange *changes)
     return process_change_settings(process_of(resource), &change) ? OK : ERROR_GONE;
 }
 
+/* ---- /proc/12/pause: only there while the program is paused, and with nothing in it ---- */
+
+static Error list_pause(Resource *resource, const char *inside, Names *names)
+{
+    (void)names;
+    if (!process_has_pause(process_of(resource)))
+        return ERROR_GONE;
+    return *inside ? ERROR_NOT_FOUND : OK;
+}
+
+static Error get_pause(Resource *resource, const char *key, DbValue *value)
+{
+    if (!process_has_pause(process_of(resource)))
+        return ERROR_GONE;
+    if (*key)
+        return ERROR_NOT_FOUND;
+    value->type = DB_OBJECT;
+    return OK;
+}
+
 /* ---- /proc/12. The resolver finds the values of each name in what `list` tells ---- */
 
 static Error list_process(Resource *resource, const char *inside, Names *names)
 {
     const Process *process = process_of(resource);
-    const Details info = { .type = RESOURCE_DATABASE, .changed = process->started,
-                           .read_only = true };
+    const Details fixed = { .type = RESOURCE_DATABASE, .changed = process->started,
+                            .read_only = true };
     const Details settings = { .type = RESOURCE_DATABASE, .changed = process->started };
     const Details signals = { .type = RESOURCE_STREAM, .changed = process->started };
 
@@ -195,16 +215,54 @@ static Error list_process(Resource *resource, const char *inside, Names *names)
         return ERROR_GONE;
     if (*inside)
         return ERROR_NOT_FOUND;
-    Error e = names_add(names, "info", &info);
+    Error e = names_add(names, "info", &fixed);
+    if (e == OK && process_has_pause(process))
+        e = names_add(names, "pause", &fixed);
     if (e == OK)
         e = names_add(names, "settings", &settings);
     return e == OK ? names_add(names, "signals", &signals) : e;
 }
 
+static Error check_process_change(const DbChange *change)
+{
+    static const char *const fixed[] = { "info", "settings", "signals" };
+
+    if (change->action != DB_SET && change->action != DB_REMOVE)
+        return ERROR_NOT_SUPPORTED;
+    for (size_t i = 0; i < sizeof fixed / sizeof fixed[0]; i++)
+        if (strcmp(change->key, fixed[i]) == 0)
+            return ERROR_FILE_READ_ONLY;
+    if (strcmp(change->key, "pause") != 0 ||
+        (change->action == DB_SET && change->value.type != DB_OBJECT))
+        return ERROR_NOT_SUPPORTED;
+    return OK;
+}
+
+/* Creating `pause` pauses it, and removing it continues. */
 static Error update_process(Resource *resource, const DbChange *changes)
 {
-    (void)changes;
-    return is_gone(process_of(resource)) ? ERROR_GONE : ERROR_NOT_SUPPORTED;
+    Process *process = process_of(resource);
+    bool paused = process_has_pause(process);
+
+    if (is_gone(process))
+        return ERROR_GONE;
+    for (const DbChange *c = changes; c->action; c++) {
+        bool pause = c->action == DB_SET;
+        Error e = check_process_change(c);
+
+        if (e != OK)
+            return e;
+        if (pause == paused)
+            return pause ? ERROR_FILE_EXISTS : ERROR_NOT_FOUND;
+        paused = pause;
+    }
+    for (const DbChange *c = changes; c->action; c++) {
+        Error e = process_change_pause(process, c->action == DB_SET);
+
+        if (e != OK) /* another program was faster, or it is ending */
+            return e;
+    }
+    return OK;
 }
 
 static Error get_details(Resource *resource, Details *details)
@@ -352,6 +410,8 @@ static ProcessResource *resource_at(Process *process, const char *rest, const Re
     static const Resource settings = { .type = RESOURCE_DATABASE, .list = list_settings,
                                        .get = get_setting, .update = update_settings,
                                        .close = close_resource };
+    static const Resource pause = { .type = RESOURCE_DATABASE, .list = list_pause, .get = get_pause,
+                                    .close = close_resource };
 
     if (!*rest) {
         *functions = &folder;
@@ -364,6 +424,10 @@ static ProcessResource *resource_at(Process *process, const char *rest, const Re
     if (strcmp(rest, "/settings") == 0) {
         *functions = &settings;
         return &process->settings;
+    }
+    if (strcmp(rest, "/pause") == 0 && process_has_pause(process)) {
+        *functions = &pause;
+        return &process->pause;
     }
     return NULL;
 }

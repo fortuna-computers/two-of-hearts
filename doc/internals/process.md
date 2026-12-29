@@ -178,6 +178,7 @@ The [resolver](resolver.md) finds the running programs in `/proc` (`kernel/proce
 | `/proc` | a folder that lists the programs by their numbers, in order, and then the [registered names](#registered-names) |
 | `/proc/12` | the folder of program 12 |
 | `/proc/12/info` | a database that describes it. It can't be changed |
+| `/proc/12/pause` | an empty database, there only while the program is [paused](#pausing-one) |
 | `/proc/12/settings` | a database with what [may be changed](#settings) of it |
 | `/proc/12/signals` | a stream with the [messages](#signals) for it |
 | `/proc/player/1` | a link to the folder of the program that registered this name |
@@ -190,7 +191,7 @@ The values of `info`:
 |---|---|
 | `name` | as in [`process_start_file`](#process_start_file) |
 | `path` | the path that it was started with; an empty text if it was given to the kernel in memory |
-| `state` | `"running"`, `"paused"` (by [`processes_pause`](#processes_pause)) or `"ending"` |
+| `state` | `"running"`, `"paused"` (by [its `pause`](#pausing-one) or by [`processes_pause`](#processes_pause)) or `"ending"` |
 | `memory` | bytes: its code and variables, as in [`code_memory`](platform.md#code_memory), and its stack |
 | `parent` | the number of the program that started it, or 0 |
 | `cpu` | the processor time it has used, in milliseconds; -1 if unknown |
@@ -211,8 +212,9 @@ cpu = 13
 flushed. That doesn't wait for the end: the number stays listed, with the state `"ending"`, until the program's
 ended event has returned, and removing it again meanwhile is `OK`. A program may remove its own folder; it ends
 when that call returns. If several are removed at once and one of them isn't there
-(`ERROR_FILE_NOT_FOUND`), none is ended. Any other change, in `/proc` or in `/proc/12`, is
-`ERROR_NOT_SUPPORTED`.
+(`ERROR_FILE_NOT_FOUND`), none is ended. Any other change in `/proc` is `ERROR_NOT_SUPPORTED`. In `/proc/12` only
+[`pause`](#pausing-one) can be created and removed: the other three are `ERROR_FILE_READ_ONLY`, and any other name
+or change `ERROR_NOT_SUPPORTED`.
 
 In a listing, the `date` of `12` and of what is in it is when the program started. They have no `id`.
 
@@ -247,6 +249,35 @@ kshell> set /proc/12/settings priority low
   the value, but Linux shares the processor as it wants.
 - **`memory_limit`** is only kept for now: nothing obeys it yet. It may be less than the program already uses.
 
+### Pausing one
+
+Creating `pause` in `/proc/12` pauses the program where it is, and removing it continues it. Any program may do it,
+also to itself:
+
+```c fragment
+e = db_open("/proc/12", OPEN_WRITE, &folder, NULL, 0);
+e = db_set_empty(folder, "pause", DB_OBJECT);
+e = db_flush(folder);          /* paused */
+e = db_remove(folder, "pause");
+e = db_flush(folder);          /* continued */
+```
+
+Kshell can continue a program, with `rm /proc/12/pause`, but has no command that creates an empty database, so it
+can't pause only one.
+
+- `pause` is an empty database that can't be changed. Creating it when it is there is `ERROR_FILE_EXISTS`, and
+  removing it when it isn't `ERROR_NOT_FOUND`. With anything in it, such as a `type`, it is `ERROR_NOT_SUPPORTED`. If
+  the program is ending, both are `ERROR_GONE`.
+- A call to the kernel in progress goes on until its end, and the time of its limit too. If a read gets a message
+  meanwhile, the program has it when it continues.
+- A program that pauses itself stops as that call ends, before its next instruction.
+- Its parent gets [`paused 12` and `continued 12`](#signals), always in the order in which it happened. The program
+  itself gets `continue`, if it has opened its `signals`, so that it can draw its screen again.
+- Its children go on, and what they tell it waits in its `signals`.
+- It can be ended. A "stop" waits there if it had opened its `signals`, and ends it if not.
+- **The pause of kshell is another one** ([`processes_pause`](#processes_pause)): the program runs only when neither
+  is there, and nobody gets a message about kshell's.
+
 ## signals
 
 `/proc/12/signals` is a stream of short messages for program 12 (`kernel/process/signals.c`). It is there from the
@@ -258,6 +289,8 @@ program's start, and anybody may write to it:
 | `ended 14 0` | the kernel | program 14, which it started, finished with the result 0 |
 | `ended 14 crash` | the kernel | it crashed |
 | `ended 14 stopped` | the kernel | it was stopped |
+| `paused 14`, `continued 14` | the kernel | program 14, which it started, was [paused or continued](#pausing-one) |
+| `continue` | the kernel | this program was paused, and continues. Only if it had opened its `signals` |
 
 Any other text also arrives, up to 64 bytes. A message has no zero or new line at its end, so `stop` with a new line
 isn't "stop". Its [sender](memory-stream.md#senders) is the number of the program that wrote it, or `""` if it was the
@@ -357,8 +390,9 @@ void processes_start_thread(void);
 ### Description
 
 Starts the thread `process`, which ends by force the children that [don't answer "stop"](#when-the-parent-ends) in
-time. `kernel_start` calls it once, after the drivers have started. Programs may start before it; without it, those
-children are never ended by force.
+time, and pauses the programs that [pause themselves](#pausing-one), since no thread can pause itself. `kernel_start`
+calls it once, after the drivers have started. Programs may start before it; without it, those children are never ended
+by force, and a program that pauses itself goes on.
 
 ## process_start_file
 
@@ -515,6 +549,8 @@ is paused for 5 continues as soon as it may.
 
 ### Notes
 
+A program that is [paused in `/proc`](#pausing-one) stays so after `processes_resume`.
+
 Pausing twice is the same as once. Only after `processes_init`, and never in a program's thread.
 
 A paused program can be stopped. One that had already crashed, or called exit, still ends
@@ -575,7 +611,7 @@ Sends [`stop`](#signals) to all programs, so that those that answer it can save.
 later is ended by force. Then it waits until all have ended and their events have returned. With only programs that
 don't open their `signals`, nothing waits for the 2 seconds.
 
-If kshell had paused the programs, they continue, or they couldn't answer. From the call
+Paused programs continue, by whomever they were paused, or they couldn't answer. From the call
 on, `process_start_file` answers `CODE_REFUSED`, and `process_start_from` `ERROR_STOPPED`. `kernel_stop` and `kernel_restart` call it before
 stopping the drivers.
 

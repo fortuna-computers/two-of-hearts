@@ -31,7 +31,7 @@ struct Process {
     size_t start_size;
     size_t memory;      /* bytes: its code, variables and stacks */
     int64_t started;    /* as clock_now */
-    ProcessResource folder, info, settings;
+    ProcessResource folder, info, settings, pause;
     Signals signals;    /* only for signals.c */
     Handles handles;    /* what it has open */
     InheritedList inherited; /* doesn't change once the program runs */
@@ -44,6 +44,8 @@ struct Process {
     int parent;     /* its number; 0: the kernel, or it has ended */
     bool ended;     /* its thread no longer accepts a stop or a pause */
     bool answers_stop; /* it opened its signals: "stop" is only a request */
+    bool paused;       /* by /proc/12/pause; all_paused, of kshell, is apart */
+    bool pauses_itself; /* and the thread "process" hasn't done it yet */
     uint64_t end_at;   /* as time_now_us: when it is ended by force; 0: never */
     int priority;   /* PRIORITY_PROGRAM_... */
     int64_t memory_limit; /* bytes; 0: none. Only kept, until 7.8d2 and 7.8e1 */
@@ -83,6 +85,16 @@ typedef struct {
 /* False if it is gone. */
 bool process_settings(const Process *process, ProcessSettings *settings);
 bool process_change_settings(Process *process, const ProcessSettings *change);
+
+/* ---- For its pause ---- */
+
+/* Whether it has a `pause`: only that of /proc, not kshell's. False if it is gone. */
+bool process_has_pause(const Process *process);
+
+/* Pauses or continues it, and tells its parent, and itself if it opened its signals. ERROR_FILE_EXISTS: it
+ * is paused already. ERROR_NOT_FOUND: it isn't. ERROR_GONE: it is ending or has ended. In any thread, also
+ * its own: then it stops once its call has ended. */
+Error process_change_pause(Process *process, bool pause);
 
 /* ---- For its signals ---- */
 

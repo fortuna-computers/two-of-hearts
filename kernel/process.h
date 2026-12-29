@@ -24,8 +24,8 @@ typedef void ProcessEndedEvent(int number, const ProcessEnd *end, void *arg);
 /* Once, before any program starts. */
 void processes_init(void);
 
-/* Starts the module's thread, which ends by force what doesn't answer "stop" in time. Once, after the
- * drivers. */
+/* Starts the module's thread, which ends by force what doesn't answer "stop" in time, and pauses the programs
+ * that asked it for themselves. Once, after the drivers. */
 void processes_start_thread(void);
 
 /* What the program receives in its ProcessStart. */
@@ -53,7 +53,8 @@ Error process_start_from(int parent, const ProcessDescription *description, int 
 /* Asks and returns at once. False if there is none with this number. */
 bool process_end(int number);
 
-/* All programs, also those that start afterwards. Pausing twice is as once. */
+/* All programs, also those that start afterwards. Pausing twice is as once. For kshell: one that is paused in
+ * /proc stays so after processes_resume. */
 void processes_pause(void);
 void processes_resume(void);
 
