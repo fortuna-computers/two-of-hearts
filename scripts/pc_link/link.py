@@ -11,7 +11,7 @@ import traceback
 import unicodedata
 
 from .library import NUMBERS, TextFunction, library
-from .structs import AnswerStart, Connection, IntrospectionText, RequestStart
+from .structs import AnswerStart, Connection, IntrospectionText, IntrospectStart, RequestStart
 
 REQUEST_S = 30  # the time limit of a request, unless the caller gives another
 CRASH_QUIET_S = 0.5  # after so long without text, a crash report is complete
@@ -172,11 +172,12 @@ class Link:
         with self._changed:
             self._last_number = self._last_number % 0xffffffff + 1
             number = self._last_number
-            start = RequestStart(number, NUMBERS["CALL_INTROSPECT"],
-                                 NUMBERS["INTROSPECTION_VERSION"], operation)
+            message = (bytes(RequestStart(number, NUMBERS["CALL_INTROSPECT"])) +
+                       bytes(IntrospectStart(NUMBERS["INTROSPECTION_VERSION"], operation)) +
+                       bytes(request))
             self._raise_end()
             self._waiting[number] = waiting
-            self._requests.append((number, bytes(start) + bytes(request)))
+            self._requests.append((number, message))
             try:
                 self._want_open()
                 self._wait(lambda: waiting.error is not None, seconds,

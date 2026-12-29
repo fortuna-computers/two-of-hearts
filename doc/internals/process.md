@@ -678,7 +678,7 @@ stops.
 - `OK`
 - `ERROR_NO_MEMORY`
 - `ERROR_NOT_SUPPORTED`: before `processes_init`. In the [test build](emulator.md#the-test-build) the PC link starts
-  so early, so there `pc-link` isn't in `/proc`.
+  so early, so there `pc-link` is in `/proc` only after the action `start`.
 
 ## process_forget_all
 
@@ -707,7 +707,10 @@ It doesn't wait for the children, nor for the calls in progress.
 
 ### Notes
 
-What another thread opens or starts for the module meanwhile may stay.
+What another thread opens or starts for the module meanwhile may stay, and a call that waits on nothing that is open
+goes on. `pc-link`, whose calls run in several threads, puts each between `process_call_begin` and `process_call_end`
+(`kernel/process/handles.h`): `process_stop_calls` then ends what they wait for, and it calls `process_forget_all` again
+once they have returned.
 
 ## processes_pause
 

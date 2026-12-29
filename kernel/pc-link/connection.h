@@ -8,7 +8,7 @@
 
 #include "packet.h"
 
-#define CONNECTION_VERSION 1 /* of the protocol */
+#define CONNECTION_VERSION 2 /* of the protocol */
 #define CONNECTION_MESSAGES 8 /* that may wait to be confirmed, in each direction */
 
 typedef enum { CONNECTION_PC, CONNECTION_BOARD } ConnectionSide;

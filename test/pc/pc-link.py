@@ -372,6 +372,9 @@ def test_whole_os(folder):
             check(part.state == "working" and not part.failed, f"{part.name}: {part.state}")
         check(refusal(computer, "start") == ("ERROR_BAD_REQUEST", "the OS has already started"),
               "start twice")
+        programs = computer.kshell("ps", SOON_S)
+        check("pc-link" in programs, f"pc-link isn't in /proc: {programs}")
+        computer.close_kshell()
     check(computer.process.returncode == 0, f"it ended with {computer.process.returncode}")
 
 

@@ -23,7 +23,6 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 3.5c1 `pc-link`: how the calls go in packets, and those for streams and blocks. What the PC opened ends with the link. Decisions of all of 3.5c: `.claude/modules/kernel/pc-link.md`. Plan: `.claude/plans/link-streams.md`. | 3.5a, 7.8e5 | ✅ | ✅ | L | Opus |
 | 3.5c2 `pc-link`: databases, waiting, starting programs, copies. Plan: `.claude/plans/link-other-calls.md`. | 3.5c1, 7.7c | ✅ | ✅ | M | Opus |
 | 3.5c3 The same in the Python package: files, databases and programs in short lines. Plan: `.claude/plans/link-python.md`. | 3.5c2 | ✅ | ✅ | L | Opus |
 | 3.6c1 PC tool: `ls`, `cp`, `rm`. Plan: `.claude/plans/tool-files.md`. | 3.5c3 | ✅ | ✅ | M | Opus |

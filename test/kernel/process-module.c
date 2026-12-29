@@ -445,6 +445,37 @@ static void test_forget_while_used(void)
     process_forget_all(number);
 }
 
+static atomic_bool in_call;
+
+/* What a thread does for one request of the PC, which waits without any handle. */
+static void wait_without_handle(void *arg)
+{
+    HandleUse call;
+
+    (void)arg;
+    process_call_begin(module, &call);
+    atomic_store(&in_call, true);
+    Error e = process_res_wait(module, NULL, 0, FOREVER);
+    CHECK(process_res_wait(module, NULL, 0, FOREVER) == ERROR_GONE); /* nor does it wait again */
+    process_call_end(&call);
+    CHECK(process_res_wait(module, NULL, 0, 1) == ERROR_TIME_LIMIT);
+    atomic_store(&reader_error, (int)e);
+}
+
+static void test_stop_calls(void)
+{
+    process_stop_calls(module); /* there are none, and later ones aren't stopped */
+    atomic_store(&reader_error, -1);
+    CHECK(thread_create("waiter", wait_without_handle, NULL, 16 * KB, PRIORITY_NORMAL));
+    WAIT_SOON(atomic_load(&in_call));
+    process_forget_all(number); /* only what is open */
+    thread_sleep(50);
+    CHECK(atomic_load(&in_call) && atomic_load(&reader_error) == -1);
+    process_stop_calls(module);
+    WAIT_SOON(atomic_load(&reader_error) != -1);
+    CHECK(atomic_load(&reader_error) == ERROR_GONE);
+}
+
 /* ---- The computer stops ---- */
 
 static void test_computer_stops(void)
@@ -493,6 +524,7 @@ void kernel_main(void)
     test_forget();
     test_forget_others();
     test_forget_while_used();
+    test_stop_calls();
     test_computer_stops();
     process_leave(module);
     test_end();

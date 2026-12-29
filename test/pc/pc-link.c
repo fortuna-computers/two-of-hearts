@@ -6,6 +6,7 @@
 #include <poll.h>
 #include <stdlib.h>
 
+#include "block.h"
 #include "calls.h"
 #include "driver.h"
 #include "fs.h"
@@ -16,12 +17,17 @@
 #include "log.h"
 #include "pc-link/connection.h"
 #include "pc-link/pc-link.h"
+#include "memory-stream.h"
 #include "pc-link/requests.h"
+#include "pc-link/signatures.h"
+#include "pc-link/values.h"
 #include "pc.h"
+#include "platform_limits.h"
 #include "process.h"
 #include "ramdisk.h"
 #include "rom.h"
 #include "resolver.h"
+#include "stream.h"
 
 /* ---- The PC ---- */
 
@@ -37,7 +43,7 @@ static size_t text_size;
 typedef struct {
     size_t size;
     AnswerStart start;
-    _Alignas(8) uint8_t data[sizeof(IntrospectionAction)];
+    _Alignas(8) uint8_t data[PACKET_DATA_MAX - sizeof(AnswerStart)];
 } Answer;
 static Answer answers[2048];
 static size_t answers_count;
@@ -132,13 +138,13 @@ static void say_goodbye(void)
 static uint32_t ask_call(uint32_t call, uint32_t version, uint32_t operation,
                          const IntrospectionRequest *request, size_t size)
 {
-    RequestStart start = { ++last_number, call, version, operation };
+    const uint32_t start[] = { ++last_number, call, version, operation };
     uint8_t message[sizeof start + sizeof *request];
 
-    memcpy(message, &start, sizeof start);
+    memcpy(message, start, sizeof start);
     memcpy(message + sizeof start, request, size);
     STEP_UNTIL(connection_send(&connection, message, sizeof start + size));
-    return start.number;
+    return last_number;
 }
 
 static uint32_t ask(uint32_t operation, const IntrospectionRequest *request)
@@ -184,6 +190,71 @@ static uint32_t ask_part(const char *part)
     IntrospectionRequest request = request_for(part, "");
 
     return ask(INTROSPECTION_PART, &request);
+}
+
+/* ---- Calls for resources ---- */
+
+static const Signature *signature_of(uint32_t call)
+{
+    const Signature *s = signatures;
+
+    while (s->call != call)
+        s++;
+    return s;
+}
+
+/* A request with these bytes as its arguments. */
+static uint32_t ask_raw(uint32_t call, const void *arguments, size_t size)
+{
+    static uint8_t message[PACKET_DATA_MAX];
+    RequestStart start = { ++last_number, call };
+
+    CHECK(sizeof start + size <= sizeof message);
+    memcpy(message, &start, sizeof start);
+    if (size > 0)
+        memcpy(message + sizeof start, arguments, size);
+    STEP_UNTIL(connection_send(&connection, message, sizeof start + size));
+    return start.number;
+}
+
+static uint32_t ask_resource(uint32_t call, const LinkValue *arguments)
+{
+    static uint8_t bytes[PACKET_DATA_MAX];
+    size_t size = values_write(signature_of(call)->arguments, arguments, bytes, sizeof bytes);
+
+    CHECK(size > 0);
+    return ask_raw(call, bytes, size);
+}
+
+static LinkValue results[SIGNATURE_MAX]; /* of the last answer that was looked at */
+
+/* The error, once it comes. The results must all be there. */
+static Error resource_answer(uint32_t number, uint32_t call)
+{
+    static _Alignas(8) char memory[PACKET_DATA_MAX];
+    const Answer *answer = wait_answer(number);
+    const char *letters = signature_of(call)->results;
+    size_t needed;
+
+    CHECK(values_check(letters, answer->data, answer->size, &needed) && needed <= sizeof memory);
+    memset(results, 0, sizeof results);
+    values_read(letters, answer->data, answer->size, memory, results);
+    return (Error)answer->start.error;
+}
+
+/* CALL(CALL_STREAM_CLOSE, { handle }): the error. */
+#define CALL(call, ...) \
+    resource_answer(ask_resource(call, (LinkValue[]){ __VA_ARGS__ }), call)
+
+static int64_t open_link_stream(const char *path, unsigned how)
+{
+    CHECK(CALL(CALL_STREAM_OPEN, { .text = path }, { how }, { 0 }) == OK && results[0].number != 0);
+    return results[0].number;
+}
+
+static bool data_is(const char *data)
+{
+    return results[0].data.size == strlen(data) && memcmp(results[0].data.at, data, strlen(data)) == 0;
 }
 
 /* A value of pc-link, read here and not over the link. */
@@ -286,6 +357,35 @@ static Error open_fake(void *instance, const char *inside, unsigned how, Resourc
     return *inside ? ERROR_FILE_NOT_FOUND : OK;
 }
 
+/* /dev/streams: "bytes", "messages" and "pipe" are in memory, and a read of "stuck" waits for let_go, whatever
+ * happens to its handle. */
+#define QUEUE 64
+static Resource *bytes_stream, *messages_stream, *pipe_stream;
+
+static Error read_stuck(Resource *resource, uint64_t *position, void *to, size_t size, size_t *got, char *sender)
+{
+    char answer[8];
+
+    (void)resource, (void)position, (void)to, (void)size, (void)sender;
+    *got = 0;
+    run_wait(NULL, NULL, answer, sizeof answer);
+    return ERROR_STREAM_END;
+}
+
+static Error open_streams(void *instance, const char *inside, unsigned how, Resource **resource)
+{
+    static Resource stuck = { .type = RESOURCE_STREAM, .read = read_stuck };
+
+    (void)instance, (void)how;
+    *resource = strcmp(inside, "bytes") == 0 ? bytes_stream
+                : strcmp(inside, "messages") == 0 ? messages_stream
+                : strcmp(inside, "pipe") == 0 ? pipe_stream
+                : strcmp(inside, "stuck") == 0 ? &stuck : NULL;
+    if (*resource && *resource != &stuck)
+        memory_stream_use(*resource);
+    return *resource ? OK : ERROR_FILE_NOT_FOUND;
+}
+
 /* One more of pc-link itself, as the tests of the test build will be. */
 static Error run_hello(Part *part, const ValueData *arguments, char *answer, size_t size)
 {
@@ -381,18 +481,20 @@ static void test_wrong_requests(void)
     CHECK(answer->start.error == OK && answer->size == sizeof(IntrospectionPart));
     /* The largest message. */
     static uint8_t large[PACKET_DATA_MAX];
-    RequestStart start = { ++last_number, CALL_INTROSPECT, INTROSPECTION_VERSION,
-                           INTROSPECTION_PART };
-    memcpy(large, &start, sizeof start);
+    const uint32_t start[] = { ++last_number, CALL_INTROSPECT, INTROSPECTION_VERSION,
+                               INTROSPECTION_PART };
+    memcpy(large, start, sizeof start);
     CHECK(connection_send(&connection, large, sizeof large));
-    answer = wait_answer(start.number);
+    answer = wait_answer(start[0]);
     CHECK(answer->start.error == ERROR_BAD_REQUEST);
+    answer = wait_answer(ask_raw(CALL_INTROSPECT, large + 8, 7)); /* half of its beginning */
+    CHECK(answer->start.error == ERROR_BAD_REQUEST && answer->size == 0);
 
     size_t before = answers_count;
     CHECK(connection_send(&connection, large, sizeof(RequestStart) - 1));
     CHECK(wait_answer(ask_part("sound"))->start.error == OK);
     CHECK(answers_count == before + 1);
-    CHECK(logged("pc-link: ERROR: a request of 15 bytes is too short\n"));
+    CHECK(logged("pc-link: ERROR: a request of 7 bytes is too short\n"));
 }
 
 /* The one of doc/internals/pc-link.md, "Requests". */
@@ -458,34 +560,274 @@ static void test_memory_full(void)
     check_all_freed(free_before);
 }
 
-/* All the threads busy, for longer than the silence that ends a connection. */
+/* All the threads busy, for longer than the silence that ends a connection. They are created when needed. */
 static void test_all_places_taken(void)
 {
-    size_t free_before = mem_free_size();
-    uint32_t next = 0;
-
     answers_count = 0;
-    for (int i = 0; i < 4; i++)
+    CHECK(link_value("threads") == PC_LINK_WORK_THREADS);
+    for (int i = 0; i < REQUESTS_MAX; i++)
         ask_run("fake", "wait");
-    STEP_UNTIL(atomic_load(&waiting) == 4);
-    for (int i = 4; i < REQUESTS_MAX; i++) {
-        uint32_t number = ask_part("sound");
-        if (i == 4)
-            next = number;
-    }
+    STEP_UNTIL(atomic_load(&waiting) == REQUESTS_MAX);
     uint32_t too_many = ask_part("sound");
     const Answer *answer = wait_answer(too_many);
     CHECK(answer->start.error == ERROR_BAD_REQUEST && answer->size == 0);
-    CHECK(link_value("requests") == REQUESTS_MAX);
+    CHECK(link_value("requests") == REQUESTS_MAX && link_value("threads") == PC_LINK_WORK_THREADS_MAX);
 
     step_for(6000);
     CHECK(connection.state == CONNECTION_OPEN);
     CHECK(answers_count == 1);
     atomic_store(&let_go, 1);
-    CHECK(wait_answer(next)->start.error == OK);
-    atomic_store(&let_go, 3);
-    STEP_UNTIL(answers_count == REQUESTS_MAX + 1);
+    STEP_UNTIL(link_value("requests") == REQUESTS_MAX - 1);
+    CHECK(wait_answer(ask_part("sound"))->start.error == OK);
+    atomic_store(&let_go, REQUESTS_MAX - 1);
+    STEP_UNTIL(answers_count == REQUESTS_MAX + 2);
+    STEP_UNTIL(link_value("requests") == 0);
+    CHECK(link_value("threads") == PC_LINK_WORK_THREADS_MAX);
+}
+
+/* ---- Resources ---- */
+
+/* As another program would. */
+static void write_here(const char *path, const char *text_to_write)
+{
+    Stream *stream;
+
+    CHECK(stream_open(path, OPEN_WRITE, &stream, 0) == OK);
+    CHECK(stream_write(stream, text_to_write, strlen(text_to_write), NULL, 0) == OK);
+    CHECK(stream_close(stream) == OK);
+}
+
+static void test_files(void)
+{
+    static char large[PC_DATA_MAX], text_there[PC_DATA_MAX];
+    const unsigned all = OPEN_READ | OPEN_WRITE | OPEN_CREATE;
+
+    int64_t s = open_link_stream("/tmp/link \xc3\xa9", all);
+    CHECK(CALL(CALL_STREAM_WRITE, { s }, { .data = { "hello", 5 } }, { 0 }) == OK && results[0].number == 5);
+    CHECK(CALL(CALL_STREAM_MOVE, { s }, { -4 }, { FROM_HERE }) == OK && results[0].number == 1);
+    CHECK(CALL(CALL_STREAM_READ, { s }, { 3 }, { 0 }) == OK && data_is("ell"));
+    CHECK(CALL(CALL_STREAM_READ_FROM, { s }, { INT64_MAX }, { 0 }) == OK && data_is("o"));
+    CHECK(results[1].number == 1 && strcmp(results[2].text, "") == 0);
+    CHECK(CALL(CALL_STREAM_READ, { s }, { 3 }, { 0 }) == ERROR_STREAM_END && data_is(""));
+
+    CHECK(CALL(CALL_BLOCK_OPEN, { .text = "/tmp/link \xc3\xa9" }, { OPEN_READ | OPEN_WRITE }) == OK);
+    int64_t b = results[0].number;
+    CHECK(CALL(CALL_BLOCK_WRITE, { b }, { 4 }, { .data = { "y\0!", 3 } }) == OK && results[0].number == 3);
+    CHECK(CALL(CALL_BLOCK_WRITE, { b }, { (int64_t)AT_END }, { .data = { "z", 1 } }) == OK);
+    CHECK(CALL(CALL_BLOCK_SIZE, { b }) == OK && results[0].number == 8);
+    CHECK(CALL(CALL_BLOCK_READ, { b }, { 3 }, { 100 }) == OK && results[0].data.size == 5 &&
+          memcmp(results[0].data.at, "ly\0!z", 5) == 0);
+    CHECK(CALL(CALL_BLOCK_RESIZE, { b }, { 2 }) == OK);
+    CHECK(CALL(CALL_BLOCK_READ, { b }, { 0 }, { 100 }) == OK && data_is("he"));
+
+    /* The largest piece, and what is over it. */
+    for (size_t i = 0; i < sizeof large; i++)
+        large[i] = (char)(i * 7 + i / 256);
+    CHECK(CALL(CALL_BLOCK_WRITE, { b }, { 1 }, { .data = { large, sizeof large } }) == OK &&
+          results[0].number == PC_DATA_MAX);
+    CHECK(CALL(CALL_BLOCK_READ, { b }, { 1 }, { PC_DATA_MAX + 1 }) == OK &&
+          results[0].data.size == PC_DATA_MAX && memcmp(results[0].data.at, large, sizeof large) == 0);
+    CHECK(CALL(CALL_STREAM_MOVE, { s }, { 1 }, { FROM_START }) == OK);
+    CHECK(CALL(CALL_STREAM_READ_FROM, { s }, { PC_DATA_MAX }, { 0 }) == OK &&
+          results[1].number == PC_DATA_MAX && memcmp(results[0].data.at, large, sizeof large) == 0 &&
+          results[2].text[0] == '\0');
+
+    /* The same file is there for the others. */
+    Block *here;
+    size_t got;
+    CHECK(block_open("/tmp/link \xc3\xa9", OPEN_READ, &here) == OK);
+    CHECK(block_read(here, 1, text_there, sizeof text_there, &got) == OK && got == sizeof text_there &&
+          memcmp(text_there, large, sizeof large) == 0 && block_close(here) == OK);
+
+    CHECK(CALL(CALL_BLOCK_CLOSE, { s }) == ERROR_BAD_REQUEST); /* another type */
+    CHECK(CALL(CALL_BLOCK_CLOSE, { b }) == OK && CALL(CALL_STREAM_CLOSE, { s }) == OK);
+    CHECK(CALL(CALL_BLOCK_CLOSE, { b }) == ERROR_BAD_REQUEST);
+    CHECK(CALL(CALL_BLOCK_SIZE, { b }) == ERROR_BAD_REQUEST && results[0].number == 0);
+}
+
+/* The call was made, so all its results are there. */
+static void test_results_with_errors(void)
+{
+    static const char many[100];
+
+    CHECK(CALL(CALL_STREAM_OPEN, { .text = "/tmp/none" }, { OPEN_READ }, { 0 }) == ERROR_FILE_NOT_FOUND &&
+          results[0].number == 0);
+    CHECK(CALL(CALL_BLOCK_OPEN, { .text = "/tmp/none" }, { OPEN_READ }) == ERROR_FILE_NOT_FOUND);
+
+    int64_t s = open_link_stream("/dev/streams/messages", OPEN_READ | OPEN_WRITE);
+    CHECK(CALL(CALL_STREAM_READ_FROM, { s }, { 10 }, { 1 }) == ERROR_TIME_LIMIT && data_is(""));
+    CHECK(CALL(CALL_STREAM_WRITE, { s }, { .data = { "a message", 9 } }, { 0 }) == OK);
+    CHECK(CALL(CALL_STREAM_READ_FROM, { s }, { 5 }, { 0 }) == ERROR_STREAM_MESSAGE_TOO_LONG);
+    CHECK(data_is("") && results[1].number == 9);
+    CHECK(CALL(CALL_STREAM_READ, { s }, { 5 }, { 0 }) == ERROR_STREAM_MESSAGE_TOO_LONG && data_is(""));
+    CHECK(CALL(CALL_STREAM_READ_FROM, { s }, { 9 }, { 0 }) == OK && data_is("a message"));
+    char *end;
+    CHECK(results[1].number == 9 && strtol(results[2].text, &end, 10) > 0 && !*end); /* its number in /proc */
+    CHECK(CALL(CALL_STREAM_CLOSE, { s }) == OK);
+
+    s = open_link_stream("/dev/streams/bytes", OPEN_READ | OPEN_WRITE);
+    CHECK(CALL(CALL_STREAM_WRITE, { s }, { .data = { many, sizeof many } }, { 1 }) == ERROR_TIME_LIMIT &&
+          results[0].number == QUEUE);
+    CHECK(CALL(CALL_STREAM_MOVE, { s }, { 0 }, { FROM_START }) == ERROR_NOT_SUPPORTED);
+    CHECK(CALL(CALL_STREAM_READ, { s }, { QUEUE }, { 0 }) == OK && results[0].data.size == QUEUE);
+    CHECK(CALL(CALL_STREAM_CLOSE, { s }) == OK);
+}
+
+/* Nothing is carried out, and nothing comes after the error. */
+static bool refused(uint32_t number, Error e)
+{
+    const Answer *answer = wait_answer(number);
+
+    return answer->start.error == e && answer->size == 0;
+}
+
+static void test_wrong_arguments(void)
+{
+    static uint8_t bytes[200];
+    LinkValue open[] = { { .text = "/tmp/never" }, { OPEN_WRITE | OPEN_CREATE }, { 0 } };
+    size_t size = values_write("tnn", open, bytes, sizeof bytes);
+
+    for (size_t cut = 0; cut < size; cut++)
+        CHECK(refused(ask_raw(CALL_STREAM_OPEN, bytes, cut), ERROR_BAD_REQUEST));
+    CHECK(refused(ask_raw(CALL_STREAM_OPEN, bytes, size + 1), ERROR_BAD_REQUEST));
+    bytes[5] = '\0';
+    CHECK(refused(ask_raw(CALL_STREAM_OPEN, bytes, size), ERROR_BAD_REQUEST));
+
+    static const int64_t not_32_bits[] = { -1, (int64_t)UINT32_MAX + 1, INT64_MIN };
+    for (int i = 0; i < 3; i++) {
+        open[2].number = not_32_bits[i];
+        CHECK(refused(ask_resource(CALL_STREAM_OPEN, open), ERROR_BAD_REQUEST));
+        open[2].number = 0;
+        LinkValue how = open[1];
+        open[1].number = not_32_bits[i];
+        CHECK(refused(ask_resource(CALL_STREAM_OPEN, open), ERROR_BAD_REQUEST));
+        open[1] = how;
+    }
+    CHECK(refused(ask_resource(CALL_BLOCK_READ, (LinkValue[]){ { 1 }, { 0 }, { -1 } }), ERROR_BAD_REQUEST));
+    CHECK(CALL(CALL_BLOCK_OPEN, { .text = "/tmp/never" }, { OPEN_READ }) == ERROR_FILE_NOT_FOUND);
+
+    CHECK(CALL(CALL_STREAM_CLOSE, { 0 }) == ERROR_BAD_REQUEST);
+    CHECK(CALL(CALL_STREAM_CLOSE, { -1 }) == ERROR_BAD_REQUEST);
+    CHECK(refused(ask_raw(CALL_BLOCK_MAP, bytes, 8), ERROR_NOT_SUPPORTED));
+    CHECK(refused(ask_raw(CALL_RES_LOCK, NULL, 0), ERROR_NOT_SUPPORTED));
+}
+
+/* The one of doc/internals/pc-link.md, "Requests". */
+static void test_documented_call(void)
+{
+    static const uint8_t request[] = {
+        0x08, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, '/', 't', 'm', 'p', '/',
+        'n', 'o', 'n', 'e', 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00,
+    };
+    static const uint8_t handle[8];
+
+    answers_count = 0;
+    CHECK(connection_send(&connection, request, sizeof request));
+    const Answer *answer = wait_answer(8);
+    CHECK(answer->start.error == 19 && answer->size == 8 && memcmp(answer->data, handle, 8) == 0);
+}
+
+/* Reads that wait in all the places, until something comes. */
+static void test_many_reads(void)
+{
+    uint32_t reads[REQUESTS_MAX];
+    int64_t s = open_link_stream("/dev/streams/messages", OPEN_READ | OPEN_WRITE);
+    const LinkValue read[] = { { s }, { 100 }, { FOREVER } };
+    int done = 0;
+
+    answers_count = 0;
+    for (int i = 0; i < REQUESTS_MAX; i++)
+        reads[i] = ask_resource(CALL_STREAM_READ, read);
+    CHECK(refused(ask_resource(CALL_STREAM_READ, read), ERROR_BAD_REQUEST));
+    step_for(50);
+    CHECK(answers_count == 1);
+
+    write_here("/dev/streams/messages", "one");
+    STEP_UNTIL(answers_count == 2);
+    CHECK(wait_answer(ask_part("sound"))->start.error == OK);
+    for (int i = 1; i < REQUESTS_MAX; i++)
+        CHECK(CALL(CALL_STREAM_WRITE, { s }, { .data = { "one", 3 } }, { FOREVER }) == OK);
+    for (int i = 0; i < REQUESTS_MAX; i++)
+        done += resource_answer(reads[i], CALL_STREAM_READ) == OK && data_is("one");
+    CHECK(done == REQUESTS_MAX);
+    CHECK(CALL(CALL_STREAM_CLOSE, { s }) == OK);
+}
+
+/* Says goodbye, or a new PC takes its place without a word. */
+static void change_pc(bool goodbye)
+{
+    if (goodbye) {
+        say_goodbye();
+        connect_pc(folder_path());
+    } else {
+        text_size = answers_count = 0;
+        connection_open(&connection, connection.id + 100000, time_now_us());
+        STEP_UNTIL(connection.state != CONNECTION_OPENING);
+    }
+    CHECK(connection.state == CONNECTION_OPEN);
+}
+
+#define ENDS 200
+
+/* The link ends with reads that wait, a write that waits for room, and more that is open. */
+static void test_link_ends(void)
+{
+    size_t free_before = 0;
+    char end[8];
+
+    for (int i = 0; i < ENDS; i++) {
+        Stream *reader;
+
+        CHECK(stream_open("/dev/streams/pipe", OPEN_READ, &reader, 0) == OK);
+        int64_t pipe = open_link_stream("/dev/streams/pipe", OPEN_WRITE);
+        int64_t messages = open_link_stream("/dev/streams/messages", OPEN_READ);
+        int64_t bytes = open_link_stream("/dev/streams/bytes", OPEN_WRITE);
+        CHECK(CALL(CALL_STREAM_WRITE, { bytes }, { .data = { text, QUEUE } }, { 0 }) == OK);
+        for (int j = 1; j < REQUESTS_MAX; j++)
+            ask_resource(CALL_STREAM_READ, (LinkValue[]){ { messages }, { 10 }, { FOREVER } });
+        ask_resource(CALL_STREAM_WRITE, (LinkValue[]){ { bytes }, { .data = { "x", 1 } }, { FOREVER } });
+        if (i % 4 < 2) /* or the last ones are only on their way */
+            STEP_UNTIL(link_value("requests") == REQUESTS_MAX);
+        change_pc(i % 2);
+
+        /* What the new one opens isn't closed with the rest. */
+        int64_t file = open_link_stream("/tmp/kept", OPEN_READ | OPEN_WRITE | OPEN_CREATE);
+        CHECK(CALL(CALL_STREAM_CLOSE, { pipe }) == ERROR_BAD_REQUEST);
+        CHECK(CALL(CALL_STREAM_READ, { messages }, { 10 }, { FOREVER }) == ERROR_BAD_REQUEST);
+        CHECK(stream_read(reader, end, sizeof end, NULL, 0) == ERROR_STREAM_END);
+        CHECK(stream_close(reader) == OK);
+        int64_t drain = open_link_stream("/dev/streams/bytes", OPEN_READ);
+        CHECK(CALL(CALL_STREAM_READ, { drain }, { 100 }, { 0 }) == OK && results[0].data.size == QUEUE);
+        CHECK(CALL(CALL_STREAM_CLOSE, { drain }) == OK && CALL(CALL_STREAM_CLOSE, { file }) == OK);
+        STEP_UNTIL(link_value("requests") == 0);
+        if (i == 3) /* the table of handles has grown */
+            free_before = mem_free_size();
+    }
     check_all_freed(free_before);
+    CHECK(link_value("threads") == PC_LINK_WORK_THREADS_MAX);
+}
+
+/* A call that nothing can end keeps the next PC's calls for resources waiting, and nothing else. */
+static void test_slow_end(void)
+{
+    int64_t s = open_link_stream("/dev/streams/stuck", OPEN_READ);
+
+    ask_resource(CALL_STREAM_READ, (LinkValue[]){ { s }, { 10 }, { 0 } });
+    STEP_UNTIL(atomic_load(&waiting) == 1);
+    for (int i = 0; i < 3; i++) { /* those of the first two are forgotten */
+        change_pc(i % 2);
+        uint32_t open = ask_resource(CALL_BLOCK_OPEN, (LinkValue[]){ { .text = "/tmp/kept" }, { OPEN_READ } });
+        CHECK(wait_answer(ask_part("sound"))->start.error == OK);
+        step_for(50);
+        CHECK(!find_answer(open));
+        if (i == 2) {
+            atomic_store(&let_go, 1);
+            CHECK(resource_answer(open, CALL_BLOCK_OPEN) == OK);
+            CHECK(CALL(CALL_BLOCK_CLOSE, { results[0].number }) == OK);
+        }
+    }
+    CHECK(CALL(CALL_STREAM_CLOSE, { s }) == ERROR_BAD_REQUEST);
 }
 
 #define LINES 1000
@@ -532,28 +874,28 @@ static void test_log_between_packets(void)
     CHECK(link_value("damaged") == 0 && link_value("missed") == 0);
 }
 
-/* The first leaves with four requests that run and one that waits. */
+/* The first leaves with five requests that run. */
 static void test_next_pc(void)
 {
     static const char gone[] = "pc-link: PC gone: said goodbye\n";
     size_t free_before = mem_free_size();
 
     CHECK(!logged(gone));
-    for (int i = 0; i < 4; i++)
+    answers_count = 0;
+    for (int i = 0; i < 5; i++)
         ask_run("fake", "wait");
-    STEP_UNTIL(atomic_load(&waiting) == 4);
-    ask_run("fake", "wait");
+    STEP_UNTIL(atomic_load(&waiting) == 5);
     STEP_UNTIL(link_value("requests") == 5);
     say_goodbye();
     WAIT_SOON(!link_value("connected"));
     CHECK(!link_value("connected") && logged(gone));
-    WAIT_SOON(link_value("requests") == 4);
-    CHECK(link_value("requests") == 4);
+    WAIT_SOON(link_value("requests") == 5);
+    CHECK(link_value("requests") == 5);
 
     int answered = link_value("answered");
     connect_pc(folder_path());
     CHECK(connection.state == CONNECTION_OPEN && link_value("connected"));
-    atomic_store(&let_go, 4);
+    atomic_store(&let_go, 5);
     check_all_freed(free_before);
     step_for(100);
     CHECK(answers_count == 0 && link_value("answered") == answered);
@@ -573,7 +915,9 @@ static void test_kshell(void)
     CHECK(wait_answer(ask_part("sound"))->start.error == OK);
     CHECK(connection.state == CONNECTION_OPEN);
 
-    /* A request goes on while kshell is open. */
+    /* A request goes on while kshell is open, and a read that waits gets its data. */
+    int64_t handle = open_link_stream("/dev/streams/bytes", OPEN_READ);
+    uint32_t read = ask_resource(CALL_STREAM_READ, (LinkValue[]){ { handle }, { 10 }, { FOREVER } });
     ask_run("fake", "wait");
     STEP_UNTIL(atomic_load(&waiting) == 1);
     answers_count = 0;
@@ -582,6 +926,7 @@ static void test_kshell(void)
     STEP_UNTIL(strstr(text, "kshell> "));
     uint32_t during = ask_part("sound");
     atomic_store(&let_go, 1);
+    write_here("/dev/streams/bytes", "late");
     step_for(6000); /* the silence doesn't count */
     CHECK(connection.state == CONNECTION_PAUSED && answers_count == 0);
     CHECK(atomic_load(&waiting) == 0);
@@ -589,7 +934,9 @@ static void test_kshell(void)
     type("exit\r");
     STEP_UNTIL(connection.state == CONNECTION_OPEN);
     CHECK(wait_answer(during)->start.error == OK);
-    STEP_UNTIL(answers_count == 2);
+    CHECK(resource_answer(read, CALL_STREAM_READ) == OK && data_is("late"));
+    STEP_UNTIL(answers_count == 3);
+    CHECK(CALL(CALL_STREAM_CLOSE, { handle }) == OK);
     CHECK(link_value("damaged") == 0 && connection.reader.damaged == 0);
 
     type("\x1c"); /* once more */
@@ -671,6 +1018,10 @@ void kernel_main(void)
     pc_link_init(more_actions);
     part_register(&fake);
     resolver_add("fake", open_fake, NULL);
+    CHECK(memory_stream_create(&(MemoryStreamOptions){ .queue = QUEUE }, &bytes_stream) == OK);
+    CHECK(memory_stream_create(&(MemoryStreamOptions){ .message = 32, .queue = 256 }, &messages_stream) == OK);
+    CHECK(memory_stream_create(&(MemoryStreamOptions){ .pipe = true, .queue = QUEUE }, &pipe_stream) == OK);
+    resolver_add("streams", open_streams, NULL);
     drivers_start(platform_drivers);
     fs_start();
     kshell_init();
@@ -681,15 +1032,22 @@ void kernel_main(void)
 
     connect_pc(folder_path());
     CHECK(connection.state == CONNECTION_OPEN);
+    test_all_places_taken(); /* first, since the threads that it needs stay */
     test_everything();
     test_changes();
     test_wrong_requests();
     test_documented_example();
     test_many_at_once();
     test_memory_full();
-    test_all_places_taken();
+    test_files();
+    test_results_with_errors();
+    test_wrong_arguments();
+    test_documented_call();
+    test_many_reads();
     test_log_between_packets();
     test_next_pc();
+    test_link_ends();
+    test_slow_end();
     test_kshell();
     test_idle();
     test_other_version();

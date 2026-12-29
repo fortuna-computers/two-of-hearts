@@ -25,6 +25,8 @@ static Error only_sleep(Process *process, uint32_t ms)
     uint64_t now = time_now_us(), end = now + (uint64_t)ms * 1000;
 
     while (!atomic_load(&process->ending) && (ms == FOREVER || now < end)) {
+        if (handle_was_closed()) /* here only by process_stop_calls */
+            return ERROR_GONE;
         thread_sleep(ms == FOREVER ? FOREVER : (uint32_t)((end - now + 999) / 1000));
         now = time_now_us();
     }

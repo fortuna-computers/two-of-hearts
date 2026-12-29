@@ -56,18 +56,18 @@ packet is never taken for text.
 All of connection 0x12345678. The tests compare the code with these, which another program
 made.
 
-Type 1, number 0, confirmed 0, data `01 00 00 00`:
+Type 1, number 0, confirmed 0, data `02 00 00 00`:
 
 ```
-00 06 01 78 56 34 12 01 01 01 01 01 01 01 02 01
-01 01 05 33 99 c2 90 00
+00 06 01 78 56 34 12 01 01 01 01 01 01 01 02 02
+01 01 05 dd 36 77 82 00
 ```
 
-Type 2, number 0, confirmed 0, data `01 00 00 00`:
+Type 2, number 0, confirmed 0, data `02 00 00 00`:
 
 ```
-00 06 02 78 56 34 12 01 01 01 01 01 01 01 02 01
-01 01 05 b7 c2 58 c3 00
+00 06 02 78 56 34 12 01 01 01 01 01 01 01 02 02
+01 01 05 59 6d ed d1 00
 ```
 
 Type 4, number 0, confirmed 0, data `68 69 00`:
@@ -142,7 +142,7 @@ connection the sender of the packet has taken, and 0 in REFUSED.
 
 | Type | Name | From | Contents |
 |---|---|---|---|
-| 1 | HELLO | PC | data: the version of the protocol, 32 bits, now 1 |
+| 1 | HELLO | PC | data: the version of the protocol, 32 bits, now 2 |
 | 2 | WELCOME | board | data: the same version. Answers each HELLO |
 | 3 | REFUSED | board | data: the board's version, when the PC's is another |
 | 4 | MESSAGE | both | `number`: 0 for the first of the connection, then 1, 2...; data: the message |
@@ -261,43 +261,121 @@ CHECK; CONFIRM.
 ## Requests
 
 Each message of the PC is a request, and each message of the board the answer to one. A request
-is a [kernel call](calls.md), with what a program would give it. So far there is one call, 4,
-[`introspect`](introspection.md): it looks into the drivers and modules, changes their values
-and runs their actions.
+is a [kernel call](calls.md), with what a program would give it. There are two kinds:
 
-A request, with little-endian numbers:
+- [Calls for resources](#calls-for-resources): files and all else that has a path. Their arguments and results
+  are lists of values.
+- [`introspect`](#introspect): looks into the drivers and modules, changes their values and runs their actions. It
+  has structs.
+
+All begin alike, with little-endian numbers:
+
+| Offset | A request | An answer |
+|---|---|---|
+| 0 | `number`, 32 bits, chosen by the PC. Not that of a request that is still open | `number`, that of the request |
+| 4 | `call`, 32 bits: its number in `kernel/calls.h` | `error`, 32 bits: what the call returned, a number of `kernel/error.h`; 0 is OK |
+| 8 | the arguments | the results |
+
+- At most 32 requests may be open, sent and not answered.
+- They begin in the order they came, and answers come in any order: one that waits, even for ever, doesn't hold back
+  the others.
+- A message shorter than 8 bytes gets no answer, only a line in the log.
+
+Nothing comes after `error` when the call wasn't made:
+
+| `error` | |
+|---|---|
+| `ERROR_BAD_REQUEST` | the arguments are wrong, or 32 requests were already open |
+| `ERROR_NO_MEMORY` | there was no memory for the request |
+| `ERROR_NOT_SUPPORTED` | the PC can't make this call |
+
+### Calls for resources
+
+The arguments come one after the other with nothing between them, and so do the results. What each call takes and
+gives is a letter for each value:
+
+| Letter | On the line |
+|---|---|
+| `n` | a whole number, 64 bits with a sign. Smaller types and `bool` too. A handle is the number that a program would have |
+| `d` | a decimal, 64 bits |
+| `t` | a text: its size in bytes, 32 bits, and then the bytes, without a final zero |
+| `b` | data: the same, with any bytes |
+| `N`, `T` | a list of `n`, or of `t`: how many, 32 bits, and then each |
+
+| Number | Call | Arguments | Results |
+|---|---|---|---|
+| 6 | [`stream_open`](stream.md) | `tnn`: path, how, limit | `n`: handle |
+| 7 | `stream_close` | `n`: handle | |
+| 8 | `stream_read` | `nnn`: handle, size, limit | `b`: data |
+| 9 | `stream_read_from` | `nnn`: handle, size, limit | `bnt`: data, `got`, sender |
+| 10 | `stream_write` | `nbn`: handle, data, limit | `n`: `written` |
+| 11 | `stream_move` | `nnn`: handle, distance, from | `n`: position |
+| 29 | [`block_open`](block.md) | `tn`: path, how | `n`: handle |
+| 30 | `block_close` | `n`: handle | |
+| 31 | `block_read` | `nnn`: handle, position, size | `b`: data |
+| 32 | `block_write` | `nnb`: handle, position, data | `n`: `written` |
+| 33 | `block_size` | `n`: handle | `n`: size |
+| 34 | `block_resize` | `nn`: handle, size | |
+
+- They do what they do for a program, with the same errors, and limits in milliseconds.
+- **Wrong arguments**, `ERROR_BAD_REQUEST`: they end early, something is left over, a text has a zero inside, or a
+  number doesn't fit the type that the call has in C.
+- **When the call was made** all its results are there, also with an error, since `written` and `got` count then
+  too. What wasn't filled in is 0 or empty.
+- **At most 4,096 bytes** in one call (`PC_DATA_MAX`). A larger size to read is cut to it, and larger data to write
+  doesn't fit in a message.
+- `got` is the size of the data. With `ERROR_STREAM_MESSAGE_TOO_LONG` there is no data, and it is the length of the
+  message. One of more than 4,096 bytes can't be read by the PC.
+- The board does them as the process `pc-link` of [`/proc`](process.md#modules-in-proc). While it isn't there, they
+  are `ERROR_NOT_SUPPORTED`.
+
+An example, `stream_open` of a file that doesn't exist. The request, a message of 37 bytes:
+
+```
+08 00 00 00                 number 8
+06 00 00 00                 call 6, stream_open
+09 00 00 00                 t: a text of 9 bytes
+2f 74 6d 70 2f 6e 6f 6e 65  "/tmp/none"
+00 00 00 00 00 00 00 00     n: how, 0, OPEN_READ
+00 00 00 00 00 00 00 00     n: the limit, 0 ms
+```
+
+The answer, 16 bytes:
+
+```
+08 00 00 00              number 8
+13 00 00 00              19, ERROR_FILE_NOT_FOUND
+00 00 00 00 00 00 00 00  n: the handle, 0
+```
+
+### The end of the connection
+
+When the connection ends, by a goodbye, by silence or because another takes its place, all that the PC had is closed
+and ended, as when a program crashes ([`process_forget_all`](process.md#process_forget_all)):
+
+- Requests that haven't begun are forgotten. Nobody gets the answers of the others.
+- Calls for resources that wait end at once. Those that are working go on to their end, and so do the actions of
+  `introspect`.
+- What wasn't saved in a file opened as text of a database is lost: a PC that ends normally closes its own.
+
+The next PC can connect at once. Its calls for resources wait until all of the old one is closed; `introspect`
+doesn't. If requests of the old one still take the 32 places, its first ones wait until one ends.
+
+### introspect
+
+[`introspect`](introspection.md), call 4. A request:
 
 | Offset | Field | |
 |---|---|---|
-| 0 | `number` | 32 bits, chosen by the PC. Not that of a request that is still open |
-| 4 | `call` | 32 bits: 4 |
+| 0 | `number` | |
+| 4 | `call` | 4 |
 | 8 | `version` | 32 bits: `INTROSPECTION_VERSION`, now 1 |
 | 12 | `operation` | 32 bits: of `introspection.h` |
 | 16 | | an `IntrospectionRequest`. What is missing at its end counts as zeros |
 
-Its answer:
-
-| Offset | Field | |
-|---|---|---|
-| 0 | `number` | 32 bits: that of the request |
-| 4 | `error` | 32 bits: what the call returned, a number of `kernel/error.h`; 0 is OK |
-| 8 | | the struct of the operation's answer, whole, also with most errors |
-
-Nothing comes after `error` in these cases:
-
-| `error` | |
-|---|---|
-| `ERROR_OTHER_VERSION` | `version` isn't the kernel's |
-| `ERROR_BAD_REQUEST` | there is no such operation, or 32 requests were already open |
-| `ERROR_NO_MEMORY` | there was no memory for the request, which was not carried out |
-| `ERROR_NOT_SUPPORTED` | the PC can't make this call |
-
-- At most 32 requests may be open, sent and not answered.
-- Four are carried out at the same time, and they begin in the order they came. Answers come in
-  any order: a slow action doesn't hold back the others, unless four are slow.
-- When the connection ends, the requests that haven't begun are forgotten. Those that have go on
-  to their end, and nobody gets their answers.
-- A message shorter than 16 bytes gets no answer, only a line in the log.
+After `error`, the answer has the struct of the operation's answer, whole, also with most errors. It has nothing with
+`ERROR_OTHER_VERSION`, when `version` isn't the kernel's, nor with the `ERROR_BAD_REQUEST` of an operation that
+doesn't exist.
 
 An example, the description of the driver `sound`. The request, a message of 22 bytes:
 
@@ -326,6 +404,7 @@ The answer has 344 bytes:
 |---|---|
 | `connected` | a program on the PC is there |
 | `requests` | how many are open now |
+| `threads` | how many threads there are to carry them out |
 | `answered` | how many were answered since the start |
 | `damaged` | broken packets that arrived |
 | `resent` | messages to the PC that were sent again |
@@ -350,14 +429,19 @@ How it works inside:
 - The thread `pc-link` is the only one that uses the `Connection`, in the loop of
   [connection.h](#connectionh). There is no event for bytes that arrive, so it looks for them
   every 10 ms, and every 1 ms until 100 ms after the last ones.
-- Four threads, `pc-link-work`, carry out the requests (`requests.c`).
-- It is [in `/proc`](process.md#modules-in-proc), usually as `/proc/1`, to be the parent of what the PC starts. Nothing
-  starts programs over the link yet. When the PC is gone, by a goodbye, by silence or because another takes its place,
-  [`process_forget_all`](process.md#process_forget_all) closes and ends all that it had. In the test build it isn't
-  there.
+- Threads `pc-link-work` carry out the requests (`requests.c`): four from the start, and one more whenever all are
+  busy, up to 32, one for each open request. They stay. Without memory for another, the request waits for a free one.
+- `signatures.c` has the letters of each call, also for the PC's side; `values.c` reads and writes the lists; and
+  `resource-calls.c` has a function for each call.
+- It is [in `/proc`](process.md#modules-in-proc), usually as `/proc/1`, to have what the PC opens and be the parent of
+  what it starts. Nothing starts programs over the link yet. In the test build it is there only after the action
+  `start`.
+- When the PC is gone, the thread `pc-link` ends the waits, and one of the others does the rest: it closes all, waits
+  until the calls in progress have returned, and closes what those opened meanwhile.
 - Packets go out through the log ([`log_write_packet`](kernel-log.md#log_write_packet)), so
   they never land inside a line. Each waits for the line that is leaving, and for no other.
-- The memory of the connection, 75 KB, and of the five stacks, 80 KB, is taken at the start. Each
+- The memory of the connection, 75 KB, and of the first five stacks, 80 KB, is taken at the start. Each further
+  thread takes 16 KB, for good. Each
   request takes 8.3 KB when it arrives, enough for its answer too, and gives it back before the
   answer goes out.
 
@@ -367,6 +451,7 @@ How it works inside:
 
 - [`pc_link_init`](#pc_link_init): registers it
 - [`pc_link_start`](#pc_link_start): from then on it answers
+- [`pc_link_add_to_proc`](#pc_link_add_to_proc): only for the test build
 - [`pc_link_pause`, `pc_link_resume`](#pc_link_pause-pc_link_resume): keep it off the cable
 
 ### pc_link_init
@@ -387,6 +472,15 @@ void pc_link_start(void);
 
 Creates the threads. Once, and only when the list of parts no longer changes, so after
 `drivers_start`. In the test build it comes before, so the PC must wait while the OS starts.
+
+### pc_link_add_to_proc
+
+```c fragment
+void pc_link_add_to_proc(void);
+```
+
+Puts the link in `/proc`, so that the PC can use resources. `pc_link_start` does it, except in the test build, where
+it comes before `processes_init`. Again, or still too early, it does nothing.
 
 ### pc_link_pause, pc_link_resume
 

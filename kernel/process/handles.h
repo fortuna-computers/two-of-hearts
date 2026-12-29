@@ -27,14 +27,14 @@ typedef struct {
     size_t mapped_size;
 } HandlePlace;
 
-/* One call in progress. */
+/* One call in progress, with a handle, or, with 0, one of process_call_begin. */
 typedef struct HandleUse HandleUse;
 struct HandleUse {
     Thread *thread;
     Process *process;
     long handle;
-    Shared *shared;
-    bool closed; /* the handle, since the call began */
+    Shared *shared; /* NULL without a handle */
+    bool closed;    /* the handle, since the call began; or the call was stopped */
     HandleUse *next;
 };
 
@@ -129,7 +129,17 @@ void handles_close_all(Process *process, bool abandon);
  * again: the counts of the places stay. What is opened meanwhile may stay open. */
 void handles_abandon_all(Process *process);
 
-/* Whether the handle of a call that this thread is in was closed since the call began. */
+/* Around all that a thread of the kernel does for one call of a module's Process. `call` stays until
+ * process_call_end. After process_stop_calls nothing that it waits for through the resolver holds it any
+ * longer, also with no handle: that ends with ERROR_STOPPED. Those that begin later aren't stopped. */
+void process_call_begin(Process *process, HandleUse *call);
+void process_call_end(HandleUse *call);
+
+/* Doesn't wait for them. */
+void process_stop_calls(Process *process);
+
+/* Whether the handle of a call that this thread is in was closed since the call began, or the call was
+ * stopped by process_stop_calls. */
 bool handle_was_closed(void);
 
 #endif

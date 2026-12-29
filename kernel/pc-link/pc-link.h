@@ -13,6 +13,10 @@ void pc_link_init(const Action *actions);
 /* From now on it answers. Once, when the list of parts no longer changes: after drivers_start. */
 void pc_link_start(void);
 
+/* Only for the test build, where pc_link_start comes before the programs: puts the link in /proc, so that the
+ * PC can use resources. pc_link_start does it otherwise. Again, or too early, it does nothing. */
+void pc_link_add_to_proc(void);
+
 /* For kshell, while it is open: nothing is read from the link, and nothing written. The pause
  * returns when the PC has been told, or after 1 s. A request that a thread has begun goes on.
  * Before pc_link_start they only say how the link will start; without pc_link_init, nothing. */

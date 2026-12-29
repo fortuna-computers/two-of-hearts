@@ -32,7 +32,7 @@ static struct {
 static Lock link_lock; /* covers the values and the pause */
 static struct {
     bool connected;
-    unsigned requests, answered, damaged, resent, missed;
+    unsigned requests, threads, answered, damaged, resent, missed;
 } values;
 static bool pause_wanted;
 static bool paused; /* the PC was told, and the thread keeps off the link */
@@ -48,6 +48,8 @@ static Error run_restart(Part *part, const ValueData *arguments, char *answer, s
 static const Value value_rows[] = {
     { "connected", VALUE_BOOL, &values.connected, .help = "a program on the PC is there" },
     { "requests", VALUE_UNSIGNED, &values.requests, .help = "open now, at most 32" },
+    { "threads", VALUE_UNSIGNED, &values.threads,
+      .help = "that carry out requests; more are created when all are busy" },
     { "answered", VALUE_UNSIGNED, &values.answered, .help = "requests since the start" },
     { "damaged", VALUE_UNSIGNED, &values.damaged, .help = "broken packets that arrived" },
     { "resent", VALUE_UNSIGNED, &values.resent, .help = "messages to the PC sent again" },
@@ -183,7 +185,7 @@ static void take_requests(void)
             log_error("pc-link", "a request of %zu bytes is too short", size);
         else
             e = requests_add(connection->id, message, size);
-        if (e != OK && !refuse(message, e))
+        if (e == ERROR_NOTHING_NOW || (e != OK && !refuse(message, e)))
             return; /* it waits there */
         connection_taken(connection);
     }
@@ -205,11 +207,12 @@ static bool write_packets(void)
 
 static void update_values(void)
 {
-    unsigned requests = requests_open();
+    unsigned requests = requests_open(), threads = requests_threads();
 
     lock(&link_lock);
     values.connected = is_live();
     values.requests = requests;
+    values.threads = threads;
     values.damaged = connection->reader.damaged;
     values.resent = connection->resent;
     values.missed = connection->missed;
@@ -304,6 +307,11 @@ void pc_link_start(void)
     if (!t)
         kernel_crash("cannot create the thread of the PC link");
     atomic_store(&link_thread, t);
+}
+
+void pc_link_add_to_proc(void)
+{
+    requests_add_to_proc();
 }
 
 static void set_pause(bool wanted)

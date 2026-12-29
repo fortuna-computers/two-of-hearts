@@ -80,6 +80,14 @@ static bool put(Handles *handles, Shared *shared, long *handle)
     return true;
 }
 
+/* Its wait ends. It can't be gone before handle_end or process_call_end. */
+static void stop_use(HandleUse *use)
+{
+    use->closed = true;
+    if (use->thread)
+        thread_wake(use->thread);
+}
+
 /* The calls that wait on it end, and the program may no longer use its memory. */
 static Shared *take(Process *process, HandlePlace *place)
 {
@@ -94,11 +102,8 @@ static Shared *take(Process *process, HandlePlace *place)
     if (i < process->handles.first_free)
         process->handles.first_free = i;
     for (HandleUse *use = uses; use; use = use->next)
-        if (use->process == process && use->handle == handle) {
-            use->closed = true;
-            if (use->thread)
-                thread_wake(use->thread); /* it can't end before handle_end */
-        }
+        if (use->process == process && use->handle == handle)
+            stop_use(use);
     return shared;
 }
 
@@ -455,6 +460,38 @@ void handles_close_all(Process *process, bool abandon)
     mem_free(handles->places);
     handles->places = NULL;
     handles->size = handles->first_free = 0;
+    unlock(&handles_lock);
+}
+
+/* ---- Calls of a module, whatever they wait for ---- */
+
+void process_call_begin(Process *process, HandleUse *call)
+{
+    *call = (HandleUse){ .thread = thread_self(), .process = process };
+    lock(&handles_lock);
+    call->next = uses;
+    uses = call;
+    unlock(&handles_lock);
+}
+
+void process_call_end(HandleUse *call)
+{
+    HandleUse **link = &uses;
+
+    lock(&handles_lock);
+    while (*link != call)
+        link = &(*link)->next;
+    *link = call->next;
+    unlock(&handles_lock);
+}
+
+/* 0 is never the number of a handle. */
+void process_stop_calls(Process *process)
+{
+    lock(&handles_lock);
+    for (HandleUse *use = uses; use; use = use->next)
+        if (use->process == process && !use->handle)
+            stop_use(use);
     unlock(&handles_lock);
 }
 

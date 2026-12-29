@@ -167,6 +167,7 @@ static Error run_start(Part *part, const ValueData *arguments, char *answer, siz
         return ERROR_BAD_REQUEST;
     }
     kernel_start(platform_drivers);
+    pc_link_add_to_proc();
     log_info("kernel", "started");
     return OK;
 }

@@ -196,8 +196,10 @@ const LibraryField library_fields[] = {
     WHOLE(RequestStart),
     FIELD(RequestStart, number),
     FIELD(RequestStart, call),
-    FIELD(RequestStart, version),
-    FIELD(RequestStart, operation),
+
+    WHOLE(IntrospectStart),
+    FIELD(IntrospectStart, version),
+    FIELD(IntrospectStart, operation),
 
     WHOLE(AnswerStart),
     FIELD(AnswerStart, number),

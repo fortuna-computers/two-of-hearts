@@ -47,8 +47,11 @@ class IntrospectionText(ctypes.Structure):
 
 
 class RequestStart(ctypes.Structure):
-    _fields_ = [("number", c_uint32), ("call", c_uint32), ("version", c_uint32),
-                ("operation", c_uint32)]
+    _fields_ = [("number", c_uint32), ("call", c_uint32)]
+
+
+class IntrospectStart(ctypes.Structure):
+    _fields_ = [("version", c_uint32), ("operation", c_uint32)]
 
 
 class AnswerStart(ctypes.Structure):
@@ -64,7 +67,7 @@ class Connection(ctypes.Structure):
 STRUCTS = {struct.__name__: struct for struct in (
     IntrospectionRequest, IntrospectionField, IntrospectionPart, IntrospectionValue,
     IntrospectionItemField, IntrospectionItem, IntrospectionAction, IntrospectionText,
-    RequestStart, AnswerStart, Connection)}
+    RequestStart, IntrospectStart, AnswerStart, Connection)}
 
 
 def find_difference(fields):

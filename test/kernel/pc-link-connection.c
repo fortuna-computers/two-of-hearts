@@ -142,19 +142,19 @@ static void test_other_version(void)
 
     /* The board closes what it had. */
     opened();
-    hand(BOARD, 99, HELLO, 0, 0, two, 4);
+    hand(BOARD, 99, HELLO, 0, 0, one, 4);
     CHECK(conn(BOARD)->state == CONNECTION_CLOSED);
-    CHECK(conn(BOARD)->end == CONNECTION_OTHER_VERSION && conn(BOARD)->other_version == 2);
+    CHECK(conn(BOARD)->end == CONNECTION_OTHER_VERSION && conn(BOARD)->other_version == 1);
     size = connection_next(conn(BOARD), &bytes, l->now_us);
-    CHECK(size == packet_build(&refused, one, 4, expected));
+    CHECK(size == packet_build(&refused, two, 4, expected));
     CHECK(size > 0 && memcmp(bytes, expected, size) == 0);
     CHECK(connection_next(conn(BOARD), &bytes, l->now_us + 10 * SECOND) == 0);
 
     line_init();
     line_open(ID);
-    hand(PC, ID, REFUSED, 0, 0, two, 4);
+    hand(PC, ID, REFUSED, 0, 0, one, 4);
     CHECK(conn(PC)->state == CONNECTION_CLOSED);
-    CHECK(conn(PC)->end == CONNECTION_OTHER_VERSION && conn(PC)->other_version == 2);
+    CHECK(conn(PC)->end == CONNECTION_OTHER_VERSION && conn(PC)->other_version == 1);
 }
 
 /* ---- Messages ---- */
@@ -527,9 +527,9 @@ static void test_ignored(void)
     ignores(ID, CONTROL, GOODBYE, 1, one, 4);
     ignores(ID, CONTROL, 0, 1, NULL, 0);
     ignores(ID, CONTROL, 4, 1, NULL, 0);
-    ignores(ID, WELCOME, 0, 1, one, 3);
-    ignores(ID, HELLO, 0, 1, one, 4); /* only the board gets them */
-    ignores(ID + 1, HELLO, 0, 0, one, 4);
+    ignores(ID, WELCOME, 0, 1, two, 3);
+    ignores(ID, HELLO, 0, 1, two, 4); /* only the board gets them */
+    ignores(ID + 1, HELLO, 0, 0, two, 4);
     ignores(ID + 1, MESSAGE, 0, 1, one, 4);
     ignores(ID + 1, CONTROL, GOODBYE, 1, NULL, 0);
     CHECK(conn(PC)->heard_us == heard_us);
@@ -542,8 +542,8 @@ static void test_ignored(void)
     ignores(ID, STATUS, 4, 0, zero, 4);
     CHECK(conn(PC)->heard_us == l->now_us);
 
-    hand(BOARD, ID, HELLO, 0, 0, one, 3);
-    hand(BOARD, ID, WELCOME, 0, 0, one, 4);
+    hand(BOARD, ID, HELLO, 0, 0, two, 3);
+    hand(BOARD, ID, WELCOME, 0, 0, two, 4);
     CHECK(!conn(BOARD)->welcome_due);
 
     /* The one that isn't too old goes back. */
