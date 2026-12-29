@@ -124,6 +124,13 @@ Each task adds its files.
   - User tests are in `test/user/`, a file for each subject. In the emulator each file gets a new one; the Nano starts once for all of them, after the kernel's tests and within the same 5 minutes.
   - Between two tests the link closes and opens again, which ends what the first one left.
   - Not in what Andre saw: on the Nano they never touch the card, which is his. In Python, `type` now types on the keyboard, and the old one is `type_in_kshell`.
+- **2026-12-29, Small choices of the calls for streams and blocks (3.5c1).** (Claude.)
+  - The link's own thread ends the waits of the old PC (`process_stop_calls`) before one of the work threads closes the rest. Why: with 32 calls that wait, no thread would be free to do it.
+  - While requests of the old PC take the 32 places, the first ones of the new PC wait in the connection. Why: they would be refused by chance, for what another PC had asked.
+  - `res_wait` with nothing to wait for ends with the link too. Why: it sleeps by itself, without the resolver, and would keep its thread for ever.
+  - The C type of each number is a letter in the table of functions, checked in one place. Why: no function can forget it.
+  - In the test build the action `start` puts the link in `/proc`. Why: there the link starts before the programs.
+  - The table of signatures has no pointers. Why: on the PC such a table counts as variables, and the budget of `make test-small` was 535 bytes short.
 
 ## Measured on the cable (3.5b and 3.3, 2026-12-27)
 

@@ -12,7 +12,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/process/start-path.c` | `process_start_from`: reads the file, and gives it to `process_load` of `process.c` |
 | `kernel/process/calls-kernel.h` | The calls that a module makes for its own `Process`, with the kernel's memory (7.8e5). They are in the `calls-*.c`, each beside the call of the programs, which checks the program's memory and uses it |
 | `kernel/process/calls-process.c` | The calls about programs: `process_start`, and copying its description; `get_inherited` |
-| `kernel/process/handles.h`, `.c` | What a program has open: the table from number to thing, the calls in progress on each, closing, and the end |
+| `kernel/process/handles.h`, `.c` | What a program has open: the table from number to thing, the calls in progress on each, closing, and the end; and stopping all the calls of a module, also those without a handle (`process_stop_calls`, 3.5c1) |
 | `kernel/process/calls-streams.c` | The calls for streams |
 | `kernel/process/calls-blocks.c` | The calls for blocks. The memory of a mapped one is given and taken in `handles.c` |
 | `kernel/process/inherited.h`, `.c` | What a program inherits: held while it starts, given to it, and found by its label |
