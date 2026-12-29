@@ -23,6 +23,14 @@
 #include "pc.h"
 #include "platform.h"
 
+/* Threads that are in code_run with one Code, at most. */
+#define THREADS_MOST 64
+
+/* The program's part of a thread's stack. end 0: a free place. */
+typedef struct {
+    atomic_uintptr_t start, end;
+} UsedStack;
+
 struct Code {
     void *library;
     int file; /* open until the end: if its number were reused, two copies would share variables */
@@ -30,8 +38,10 @@ struct Code {
     size_t memory; /* counted towards the limit */
     uintptr_t page; /* Linux's size of a page */
     uintptr_t base; /* add it to the file's addresses */
-    Lock giving;    /* for the changes of given */
+    Lock giving;    /* for the changes of given and stacks, never held while the program runs */
     GivenList given;
+    atomic_int further; /* threads from code_thread_create that aren't over */
+    UsedStack stacks[THREADS_MOST]; /* read without the lock, by checks.c for many an access */
     size_t count;
     ElfW(Phdr) segments[];
 };
@@ -144,6 +154,8 @@ CodeStatus code_load(const char *name, const void *file, size_t size, Code **out
 void code_unload(Code *code)
 {
     check_no_irq_lock("code_unload");
+    if (atomic_load(&code->further) > 0)
+        kernel_crash("code_unload: a thread of the program isn't over");
     if (code->library)
         dlclose(code->library);
     if (code->file >= 0)
@@ -198,6 +210,39 @@ void code_remove_memory(Code *code, void *start)
     unlock(&code->giving);
 }
 
+static UsedStack *add_stack(Code *code, uintptr_t start, uintptr_t end)
+{
+    UsedStack *place = code->stacks;
+
+    lock(&code->giving);
+    while (place < code->stacks + THREADS_MOST && atomic_load(&place->end))
+        place++;
+    if (place == code->stacks + THREADS_MOST)
+        kernel_crash("code_run: more than %d threads in one program", THREADS_MOST);
+    atomic_store(&place->start, start);
+    atomic_store(&place->end, end); /* last: until then it owns nothing */
+    unlock(&code->giving);
+    return place;
+}
+
+static void remove_stack(Code *code, UsedStack *place)
+{
+    lock(&code->giving);
+    atomic_store(&place->end, 0);
+    unlock(&code->giving);
+}
+
+static bool in_a_stack(Code *code, uintptr_t p, size_t size)
+{
+    for (UsedStack *s = code->stacks; s < code->stacks + THREADS_MOST; s++) {
+        uintptr_t end = atomic_load(&s->end);
+
+        if (end && inside(p, size, atomic_load(&s->start), end))
+            return true;
+    }
+    return false;
+}
+
 /* Also called by checks.c, under its rules. */
 bool code_owns_memory(const void *pointer, size_t size, bool write)
 {
@@ -220,7 +265,7 @@ bool code_owns_memory(const void *pointer, size_t size, bool write)
             inside(p, size, start, start + s->p_memsz))
             return !write || !touches_read_only(code, p, size);
     }
-    return false;
+    return in_a_stack(code, p, size); /* last: the other threads' are seldom used */
 }
 
 /* ---- Where it crashed ---- */
@@ -470,19 +515,9 @@ static void find_stack(ProgramState *p, uintptr_t end)
     p->stack_end = end;
 }
 
-void code_run(Code *code, const CodeRun *run, CodeEnd *end)
+static void run_program(Thread *t, Code *code, const CodeRun *run, CodeEnd *end)
 {
-    Thread *t = thread_self();
-    char *start = NULL;
-
-    check_no_irq_lock("code_run");
-    if (!t)
-        kernel_crash("code_run called outside the kernel's threads");
-
     ProgramState *p = &t->program;
-    if (p->code)
-        kernel_crash("code_run called by the program's own call to the kernel");
-    *end = (CodeEnd){ 0 };
 
     pthread_mutex_lock(&t->mutex);
     bool stopped = atomic_exchange(&p->stopping, false);
@@ -497,18 +532,22 @@ void code_run(Code *code, const CodeRun *run, CodeEnd *end)
     p->handler = run->handler;
     p->context = run->context;
     p->fault = (Fault){ 0 };
-    if (run->start_size > 0) {
-        start = __builtin_alloca_with_align(run->start_size, 16 * 8);
+    const size_t start_size = run->run ? 0 : run->start_size;
+    char *const start = start_size > 0 ? __builtin_alloca_with_align(start_size, 16 * 8) : NULL;
+    if (start)
         run->write_start(run->context, start);
-    }
-    find_stack(p, start ? (uintptr_t)start + run->start_size
+    find_stack(p, start ? (uintptr_t)start + start_size
                         : (uintptr_t)__builtin_frame_address(0));
+    UsedStack *stack = add_stack(code, p->stack_start, p->stack_end);
 
     /* The way out must be set before in_program is true, or a stop would jump nowhere. */
     switch (sigsetjmp(p->way_out, 1)) {
     case 0:
         enter_program(p);
-        end->result = code->entry(gate, start);
+        if (run->run)
+            run->run(run->data);
+        else
+            end->result = code->entry(gate, start);
         atomic_store(&p->in_program, false);
         end->reason = CODE_FINISHED;
         break;
@@ -520,6 +559,7 @@ void code_run(Code *code, const CodeRun *run, CodeEnd *end)
         describe_fault(&p->fault, end->what, sizeof end->what);
         describe_place(code, p->fault.instruction, end->where, sizeof end->where);
     }
+    remove_stack(code, stack);
     p->code = NULL;
 
     pthread_mutex_lock(&t->mutex);
@@ -528,6 +568,44 @@ void code_run(Code *code, const CodeRun *run, CodeEnd *end)
     if (atomic_exchange(&p->stopping, false) && end->reason == CODE_FINISHED)
         *end = (CodeEnd){ .reason = CODE_STOPPED };
     pthread_mutex_unlock(&t->mutex);
+}
+
+void code_run(Code *code, const CodeRun *run, CodeEnd *end)
+{
+    Thread *t = thread_self();
+
+    check_no_irq_lock("code_run");
+    if (!t)
+        kernel_crash("code_run called outside the kernel's threads");
+    if (t->program.code)
+        kernel_crash("code_run called by the program's own call to the kernel");
+    *end = (CodeEnd){ 0 };
+    if (run->run && !in_code(code, (uintptr_t)run->run)) {
+        end->reason = CODE_CRASHED;
+        snprintf(end->what, sizeof end->what, "bad function 0x%lx", (unsigned long)run->run);
+        describe_place(code, (uintptr_t)run->run, end->where, sizeof end->where);
+    } else {
+        run_program(t, code, run, end);
+    }
+    if (t->further_of) {
+        if (t->further_of != code)
+            kernel_crash("code_run: thread %s was made for another program", t->name);
+        t->further_of = NULL;
+        atomic_fetch_sub(&code->further, 1);
+    }
+}
+
+Thread *code_thread_create(Code *code, const char *name, void (*run)(void *), void *arg, size_t stack,
+                           int priority)
+{
+    /* One place is for the first thread. */
+    if (atomic_fetch_add(&code->further, 1) < THREADS_MOST - 1) {
+        Thread *t = thread_create_for(code, name, run, arg, stack, priority);
+        if (t)
+            return t;
+    }
+    atomic_fetch_sub(&code->further, 1);
+    return NULL;
 }
 
 void code_stop(Thread *t)

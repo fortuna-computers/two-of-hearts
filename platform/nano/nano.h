@@ -33,8 +33,8 @@ typedef struct {
 /* The program that a thread is running. gate.S knows the places of the fields, by gate.h. */
 typedef struct {
     StackLimits own;     /* the thread's whole stack, as FreeRTOS had it */
-    StackLimits program; /* the part of it that is the program's */
-    StackLimits kernel;  /* another one, only for the program's calls to the kernel */
+    StackLimits program; /* the program's: a part of own, or in a further thread its ProgramStack */
+    StackLimits kernel;  /* only for the program's calls to the kernel: the Code's, or a part of own */
     uintptr_t own_sp, own_tp; /* of program_call */
     uintptr_t program_sp;     /* where it starts; then, during a call to the kernel */
     GateHandler *handler;
@@ -51,11 +51,21 @@ typedef struct {
     long result;     /* of a program that finished, with memory protection */
     jmp_buf way_out; /* back to code_run */
     Code *code;      /* NULL: none */
+    uintptr_t lowest; /* where the memory of the program's stack starts: its registers may be saved from
+                       * here on, below program.low. Only without memory protection */
 } ProgramState;
+
+/* The stack of a further thread of a program, apart from the thread's own, since the program's other
+ * threads may write to it. */
+typedef struct {
+    uint8_t *memory;    /* from mem_alloc_area, or NULL: not a further thread */
+    StackLimits limits; /* the program's part of it. low is 0 once code_run is over */
+} ProgramStack;
 
 struct Thread {
     StaticTask_t tcb; /* first: gate.S takes FreeRTOS's current task for the Thread */
     ProgramState program;
+    ProgramStack program_stack; /* its memory stays until the thread ends */
     TaskHandle_t task;
     void (*run)(void *);
     void *arg;
@@ -90,24 +100,26 @@ static inline size_t area_size(size_t size)
 typedef struct {
     uint32_t addresses[GIVEN_AREAS]; /* in the order of the entries */
     uint32_t rules[3]; /* for 12 to 15, of which only the last is ours, 24 to 27 and 28 to 31. 0: nothing */
+    uint32_t first_stack[2]; /* start and end of the first thread's stack. 0, 0: it isn't in the program */
 } GivenAreas;
 
 struct Code {
     int (*entry)(Gate *, const void *start);
     uint8_t *block;    /* from mem_alloc, with the segments inside */
-    uint8_t *kernel_stack; /* the spare, then KERNEL_STACK_SIZE bytes */
+    uint8_t *kernel_stack; /* of the first thread: the spare, then KERNEL_STACK_SIZE bytes */
     uintptr_t base;    /* add it to the file's addresses */
     /* Its memory: the code and what is only read, then the variables. Multiples of AREA_ALIGNMENT. */
     uintptr_t start, variables, end;
-    atomic_bool running; /* in some thread, which uses kernel_stack */
-    Lock giving;         /* for the changes of given and given_areas */
-    GivenList given;
-    GivenAreas given_areas; /* only with memory protection */
+    atomic_int running;        /* threads in code_run */
+    atomic_bool first_running; /* the first one is, which uses kernel_stack */
+    Lock giving;               /* for the changes of given, and of its part of given_areas */
+    GivenList given;           /* also the stacks of the further threads */
+    GivenAreas given_areas;    /* all but first_stack only with memory protection */
     size_t count;
     ElfSegment segments[];
 };
 
-/* The most that the program's calls to the kernel have used of their stack, in bytes. */
+/* The most that the calls of the program's first thread have used of their stack, in bytes. */
 size_t code_kernel_stack_used(const Code *code);
 
 /* For fault.c, with interrupts masked, all on core 0. Each one makes a program that did something it
@@ -163,6 +175,11 @@ Error i2c_bus_exchange(uint8_t address, const void *out, size_t out_size, void *
                        size_t in_size);
 
 /* ---- Threads and crashes ---- */
+
+/* thread_create, with the stack of a further thread, whose memory is then the thread's: also freed if
+ * there is no thread. */
+Thread *thread_create_with(const char *name, void (*run)(void *), void *arg, size_t stack, int priority,
+                           ProgramStack program_stack);
 
 /* Frees the memory of the threads that have ended. */
 void threads_free_ended(void);

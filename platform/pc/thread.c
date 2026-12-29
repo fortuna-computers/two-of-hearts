@@ -219,8 +219,8 @@ void thread_set_priority(Thread *t, int priority)
     atomic_store(&t->priority, priority);
 }
 
-Thread *thread_create(const char *name, void (*run)(void *), void *arg,
-                      size_t stack, int priority)
+Thread *thread_create_for(Code *code, const char *name, void (*run)(void *), void *arg, size_t stack,
+                          int priority)
 {
     check_no_irq_lock("thread_create");
 
@@ -235,6 +235,7 @@ Thread *thread_create(const char *name, void (*run)(void *), void *arg,
     thread_set_priority(t, priority);
     t->run = run;
     t->arg = arg;
+    t->further_of = code;
     strncpy(t->name, name, sizeof t->name - 1);
     pthread_mutex_init(&t->mutex, NULL);
 
@@ -261,6 +262,12 @@ Thread *thread_create(const char *name, void (*run)(void *), void *arg,
         return NULL;
     }
     return t;
+}
+
+Thread *thread_create(const char *name, void (*run)(void *), void *arg,
+                      size_t stack, int priority)
+{
+    return thread_create_for(NULL, name, run, arg, stack, priority);
 }
 
 Thread *thread_self(void)

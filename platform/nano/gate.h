@@ -41,10 +41,10 @@
 #define REGISTER_T1 20
 #define REGISTER_KERNEL_TP 24
 #define REGISTER_AREAS 28
-#define REGISTER_RESULT 48
-#define REGISTER_ARGS 52
-#define REGISTER_S0 76
-#define REGISTER_GIVEN 80 /* the address of the program's GivenAreas */
+#define REGISTER_RESULT 40
+#define REGISTER_ARGS 44
+#define REGISTER_S0 68
+#define REGISTER_GIVEN 72 /* the address of the program's GivenAreas */
 #define REGISTER_RA 92
 #define REGISTERS_SIZE 96
 
@@ -54,5 +54,6 @@
 
 /* In struct GivenAreas of nano.h, after the 8 addresses. */
 #define GIVEN_AREAS_RULES 32
+#define GIVEN_AREAS_FIRST_STACK 44
 
 #endif

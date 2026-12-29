@@ -106,8 +106,13 @@ struct Thread {
     pthread_cond_t wake;
     bool woken;
     ProgramState program;
+    Code *further_of; /* from code_thread_create until its code_run is over. Otherwise NULL */
     char fault_stack[FAULT_STACK_SIZE];
 };
+
+/* thread_create, for a further thread of this program, or of none if NULL. */
+Thread *thread_create_for(Code *code, const char *name, void (*run)(void *), void *arg, size_t stack,
+                          int priority);
 
 /* Makes code_stop and code_pause work. */
 void code_init(void);

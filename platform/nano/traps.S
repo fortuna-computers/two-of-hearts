@@ -42,11 +42,15 @@ return_to_user:
     sw t1, REGISTER_T1(sp)
     ESP_HW_STACK_GUARD_MONITOR_STOP_CPU0 t0 t1
     /* Another program may have run since. */
-    .irp area, 0, 1, 2, 3, 4
+    .irp area, 0, 1, 2
     lw t0, (REGISTER_AREAS + 4 * \area)(sp)
     csrw (FIRST_ADDRESS + PROGRAM_ENTRY + \area), t0
     .endr
     lw t1, REGISTER_GIVEN(sp)
+    .irp area, 0, 1
+    lw t0, (GIVEN_AREAS_FIRST_STACK + 4 * \area)(t1)
+    csrw (FIRST_ADDRESS + PROGRAM_ENTRY + 3 + \area), t0
+    .endr
     give_area 0, 15
     give_area 1, 24
     give_area 2, 25

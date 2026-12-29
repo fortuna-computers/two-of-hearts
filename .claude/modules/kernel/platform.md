@@ -33,7 +33,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/nano/button.c` | BOOT opens kshell |
 | `platform/shared/elf-check.c` | Whether a file is a program of ours, for both platforms |
 | `platform/shared/given-memory.h`, `.c` | The list of what `code_add_memory` gave a program, for both platforms. The Nano's areas for it are written by `set_rule` in `code.c` and `give_area` in `traps.S` |
-| `platform/nano/load.c`, `code.c`, `gate.S`, `gate.h` | Programs: loading, running, the changes of stack (5.1c1), how one that crashed leaves (5.1c2), stops and pauses (5.1c3) |
+| `platform/nano/load.c`, `code.c`, `gate.S`, `gate.h` | Programs: loading, running, the changes of stack (5.1c1), how one that crashed leaves (5.1c2), stops and pauses (5.1c3), several threads (`divide_first`, `divide_further`; 7.8d1) |
 | `platform/nano/protection.c` | The list of areas: what the kernel can't write, and what programs can touch (5.1d2) |
 | `platform/nano/traps.S` | With memory protection: into user mode, and what brings the processor back; the page with the gate (5.1d2) |
 | `platform/nano/fault.c` | Faults and stack overflows go to `code.c` if a program made them; the others, and IDF's aborts, become kernel crashes |
@@ -62,6 +62,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `test/pc/crashes.sh`, `misuse.c`, `crash.c` | What must end in a kernel crash, also with the window |
 | `test/programs/*.c` | The programs of the tests, one behavior each. `start.c` and `program.h` go into all: the start, the gate, the mark |
 | `test/platform/code.c`, `pause.c`, `stuck.c`, `test/running.h` | Programs that behave, that crash, that are stopped and paused, on both platforms. `stuck.c` has what ThreadSanitizer can't run (`not-threads` in `tests.txt`) |
+| `test/platform/threads.c`, `test/programs/threads.c`, `threads.h` | Several threads in one program (7.8d1); on the board only when there is room for it in the test build |
 | `test/nano/kshell-program.c` | Kshell on the board with a stuck program: paused while it is open, and then it goes on |
 | `test/nano/program.c`, `program-file.c` | Damaged files, the cache, the stacks and overflows, on the board; how a test gets a program from `/rom` |
 | `test/nano/protection.c`, `test/programs/touch.c`, `touch.h` | What a program can't touch; the program that tries (5.1d2) |

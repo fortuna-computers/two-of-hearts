@@ -66,9 +66,8 @@
 
     .section .text
 
-/* int program_call(int (*entry)(Gate *, const void *), Gate *gate, const void *start): calls
- * entry(gate, start) in the program's part of this thread's stack, with sp at PROGRAM_SP: code_run
- * has written both in the thread. If a stop has come, it doesn't, and what it returns means nothing.
+/* int program_call(uintptr_t function, uintptr_t first, uintptr_t second): calls function(first, second)
+ * of the program in its stack, with sp at PROGRAM_SP: code_run has written both in the thread. If a stop has come, it doesn't, and what it returns means nothing.
  * A pause that has come is waited for first. */
     .global program_call
     .type program_call, @function

@@ -41,6 +41,7 @@ kernel may use is in its [`platform_limits.h`](#platform_limitsh).
 - [`mem_alloc_area`](#mem_alloc_area): the same, for memory that a program will be given.
 - [`code_load`](#code_load): puts a program in memory (with `code_unload`).
 - [`code_run`](#code_run): runs it until it is over.
+- [`code_thread_create`](#code_thread_create): starts a further thread of it.
 - [`code_stop`](#code_stop): ends it from outside.
 - [`code_pause`](#code_pause): pauses it (with `code_resume`).
 - [`code_owns_memory`](#code_owns_memory): tells whether an address is the program's.
@@ -335,7 +336,7 @@ freed afterwards. Each load is a separate copy, with its own variables. `code_un
 
 ### Notes
 
-`code_unload` only when no thread is running it.
+`code_unload` only when no thread is in it.
 
 ## code_run
 
@@ -349,6 +350,8 @@ typedef struct {
     void *context;
     size_t start_size;
     void (*write_start)(void *context, void *to);
+    void (*run)(void *);
+    void *data;
 } CodeRun;
 
 void code_run(Code *code, const CodeRun *run, CodeEnd *end);
@@ -358,6 +361,11 @@ void code_run(Code *code, const CodeRun *run, CodeEnd *end);
 
 Runs the program in the current thread, and returns when it is over: it finished, crashed or
 was stopped. The thread goes on as before, and can run a program again.
+
+Several threads can be in one program at the same time. The first is made by `thread_create`, the further ones by
+[`code_thread_create`](#code_thread_create). Each has its own `code_run`, which ends only for that thread, however
+it ends: the others go on, also after the first one is over. [`code_stop`](#code_stop) and
+[`code_pause`](#code_pause) are for one thread too.
 
 A program has only one way into the kernel, the **gate**: a function that it receives when it
 starts, called with a number and six values. Each call through it runs `handler`, in the same
@@ -384,22 +392,59 @@ What is there is up to the caller. The kernel's is a
   - `write_start`: called once, before the program starts, to fill them in. They stay at this address,
     which is a multiple of 16, and are the program's: it may change them. It isn't called if a stop
     came first. It may use only about 500 bytes of stack.
+  - `run`, `data`: what this thread runs, a function of the program that is called as `run(data)`. Then
+    `start_size` and `write_start` aren't used. With NULL, the thread runs the program's first function.
 - `end`: how it ended. `reason` is one of:
-  - `CODE_FINISHED`: `result` is what its `main` returned.
-  - `CODE_CRASHED`: `what` says what it did, such as `write to 0x8`, and `where` the function
+  - `CODE_FINISHED`: `result` is what its `main` returned, and 0 with `run`.
+  - `CODE_CRASHED`: `what` says what it did, such as `write to 0x8`, or `bad function 0x8` if `run` isn't in the
+    program's code, and then nothing ran; and `where` the function
     and line, such as `crash, hello.c:5`. The Nano gives a position, such as `position 0x15e`
     ([Nano](nano.md#a-program-that-crashes)).
   - `CODE_STOPPED`: by `code_stop`.
 
 ### Notes
 
-Only in a thread that `thread_create` made, and not from a handler.
+Only in a thread that `thread_create` or `code_thread_create` made, and not from a handler. Two threads made by
+`thread_create` in the same `Code` at once are a kernel crash on the Nano.
 
 The bytes at the start come out of the thread's stack. On the Nano, too many for it are a kernel crash.
 
 A fault inside the handler is the kernel's, so it is a kernel crash. So is a stack that runs out
 there: on the PC the handler uses the program's stack, on the Nano another one, of 16 KB, that only the
-calls of this program use. Only one thread at a time can run a `Code`.
+calls of this thread use.
+
+## code_thread_create
+
+### Synopsis
+
+```c fragment
+Thread *code_thread_create(Code *code, const char *name, void (*run)(void *), void *arg, size_t stack,
+                           int priority);
+```
+
+### Description
+
+As [`thread_create`](#thread_create), for each thread of a program but the first. All that the program's thread needs
+is taken here, so `code_run` can't fail later for lack of memory.
+
+### Parameters
+
+- `code`: from [`code_load`](#code_load), of a program that hasn't ended.
+- `run`, `arg`: a function of the kernel, and its argument. It must call [`code_run`](#code_run) with this `code`,
+  once.
+- `stack`: what the program gets, in bytes. The PC gives at least 256 KB. On the Nano `run` itself doesn't use it, but
+  has 20 KB of its own; with memory protection it is rounded up to a power of two.
+- `name`, `priority`: as in `thread_create`.
+
+### Return value
+
+The thread, or NULL if there is no memory, or the program has too many: 64 on the PC, with the first. On the Nano
+with memory protection each takes one of the 8 places of [`code_add_memory`](#code_add_memory).
+
+### Notes
+
+The program's other threads can use this stack until this thread's `code_run` returns. Its memory stays until the
+thread ends: `run` can wait there for calls of other threads that still use an address in it.
 
 ## code_stop
 
@@ -467,8 +512,9 @@ bool code_owns_memory(const void *p, size_t size, bool write);
 ### Description
 
 Tells whether all these bytes belong to the program that this thread is running: its variables,
-its code and constants, its stack, or one piece of what [`code_add_memory`](#code_add_memory) gave it. For a handler, before it uses an address that the program
-gave.
+its code and constants, the stack of one of its threads, or one piece of what
+[`code_add_memory`](#code_add_memory) gave it. For a handler, before it uses an address that the program gave.
+A stack counts while its thread is in `code_run`.
 
 ### Parameters
 
@@ -508,7 +554,8 @@ the Nano for the processor. Whose memory it is doesn't change: `code_unload` for
 ### Return value
 
 - `OK`
-- `ERROR_NO_MEMORY`: also, with memory protection, if the program has 8 already, or if `start` isn't as
+- `ERROR_NO_MEMORY`: also, with memory protection, if the program has 8 already, counting the stacks of its further
+  threads, or if `start` isn't as
   `mem_alloc_area` gives it.
 
 ### Notes
@@ -531,7 +578,7 @@ size_t code_memory(const Code *code);
 ### Description
 
 The bytes that a loaded program takes: its code and variables, and on the Nano also the 16 KB of the stack for its
-calls to the kernel. The stack of the thread that runs it isn't counted.
+first thread's calls to the kernel. The stacks of its threads aren't counted, nor what each further one takes.
 
 ### Parameters
 

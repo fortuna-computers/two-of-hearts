@@ -37,12 +37,12 @@ _Static_assert(((sizeof(RvCoprocSaveArea) + 15) & ~15u) == SAVE_AREA, "gate.h");
 typedef struct {
     uintptr_t sp, pc, gp, tp, t0, t1;
     uintptr_t kernel_tp;
-    uint32_t areas[5]; /* start of its code, of its variables, their end; start and end of its stack */
+    uint32_t areas[3]; /* start of its code, of its variables, their end */
     long result;
     long args[6];
     uintptr_t s0;
     const GivenAreas *given;
-    uintptr_t unused;
+    uintptr_t unused[3];
     uintptr_t no_caller, ra; /* where the crash report looks for the functions: the list ends here */
 } Registers;
 
@@ -59,11 +59,12 @@ _Static_assert(offsetof(Registers, args) == REGISTER_ARGS, "gate.h");
 _Static_assert(offsetof(Registers, s0) == REGISTER_S0, "gate.h");
 _Static_assert(offsetof(Registers, given) == REGISTER_GIVEN, "gate.h");
 _Static_assert(offsetof(GivenAreas, rules) == GIVEN_AREAS_RULES, "gate.h");
+_Static_assert(offsetof(GivenAreas, first_stack) == GIVEN_AREAS_FIRST_STACK, "gate.h");
 _Static_assert(offsetof(Registers, ra) == REGISTER_RA, "gate.h");
 _Static_assert(sizeof(Registers) == REGISTERS_SIZE, "gate.h");
 
 /* gate.S, and traps.S with memory protection */
-int program_call(int (*entry)(Gate *, const void *), Gate *gate, const void *start);
+int program_call(uintptr_t function, uintptr_t first, uintptr_t second);
 long program_gate(long number, long a, long b, long c, long d, long e, long f);
 void wait_paused(void); /* called from there */
 /* Never called: only places to go on. */
@@ -79,7 +80,10 @@ RvCoprocSaveArea *pxPortGetCoprocArea(StaticTask_t *task, bool allocate, int cop
 #define RESERVE 1024
 #define PROGRAM_STACK_MIN 1024
 
-/* Between code_run and the program's part of the stack: for write_start, for program_call, and for
+/* The own stack of a further thread: the part for the program's calls, and what else is in use then. */
+#define FURTHER_OWN_STACK (KERNEL_STACK_SIZE + 4096)
+
+/* Between code_run and the next part of the stack, the program's or that for its calls: for write_start, for program_call, and for
  * an interrupt that comes before the program is entered. */
 #define CODE_RUN_SPACE 1024
 
@@ -95,21 +99,58 @@ static Registers *IRAM_ATTR registers_of(const ProgramState *p)
 }
 
 /* All but kernel_tp, which program_call sets. */
-static void prepare_registers(const ProgramState *p)
+static void prepare_registers(const ProgramState *p, uintptr_t function)
 {
     *registers_of(p) = (Registers){
         .sp = p->program_sp,
-        .pc = (uintptr_t)p->code->entry,
+        .pc = function,
         .areas = { p->code->start >> PMP_SHIFT, p->code->variables >> PMP_SHIFT,
-                   p->code->end >> PMP_SHIFT, p->program.low >> PMP_SHIFT,
-                   p->program.high >> PMP_SHIFT },
+                   p->code->end >> PMP_SHIFT },
         .given = &p->code->given_areas,
     };
 }
 
+/* Another thread of the program may go on in the middle of either change, and an area whose end is 0 is
+ * empty. */
+static void open_first_stack(GivenAreas *areas, const StackLimits *stack)
+{
+    areas->first_stack[0] = stack->low >> PMP_SHIFT;
+    atomic_signal_fence(memory_order_release);
+    areas->first_stack[1] = stack->high >> PMP_SHIFT;
+}
+
+static void close_first_stack(GivenAreas *areas)
+{
+    areas->first_stack[1] = 0;
+    atomic_signal_fence(memory_order_release);
+    areas->first_stack[0] = 0;
+}
+
+/* sp: code_run's. A part of the thread's own stack is the program's, and its calls have another. */
+static void divide_first(ProgramState *p, uintptr_t sp)
+{
+    p->lowest = p->own.low;
+    p->program.low = (p->own.low + RESERVE + 127) / 128 * 128;
+    p->program.high = (sp - CODE_RUN_SPACE) / 128 * 128;
+    p->kernel.low = (uintptr_t)p->code->kernel_stack + SPARE;
+    p->kernel.high = p->kernel.low + KERNEL_STACK_SIZE;
+    open_first_stack(&p->code->given_areas, &p->program);
+}
+
+/* The program has a stack apart, and a part of the thread's own is for its calls. */
+static void divide_further(ProgramState *p, const ProgramStack *stack, uintptr_t sp)
+{
+    p->lowest = (uintptr_t)stack->memory;
+    p->program = stack->limits;
+    p->kernel.low = p->own.low;
+    p->kernel.high = (sp - CODE_RUN_SPACE) / 128 * 128;
+    if (p->kernel.high < p->kernel.low + KERNEL_STACK_SIZE)
+        kernel_crash("code_run: the own stack of thread %s is too small", running_thread_name());
+}
+
 /* sp: code_run's. Returns where the start_size bytes that the program finds in its stack are, or
  * NULL if none. */
-static void *prepare_stacks(Thread *t, Code *code, uintptr_t sp, size_t start_size)
+static void *prepare_stacks(Thread *t, Code *code, uintptr_t function, uintptr_t sp, size_t start_size)
 {
     ProgramState *p = &t->program;
 
@@ -124,16 +165,16 @@ static void *prepare_stacks(Thread *t, Code *code, uintptr_t sp, size_t start_si
     /* Only now: another thread may be measuring this one's stack (thread.c), and with code it uses own. */
     atomic_signal_fence(memory_order_release);
     p->code = code;
-    p->program.low = (p->own.low + RESERVE + 127) / 128 * 128;
-    p->kernel.low = (uintptr_t)p->code->kernel_stack + SPARE;
-    p->kernel.high = p->kernel.low + KERNEL_STACK_SIZE;
-    p->program.high = (sp - CODE_RUN_SPACE) / 128 * 128;
+    if (t->program_stack.memory)
+        divide_further(p, &t->program_stack, sp);
+    else
+        divide_first(p, sp);
     uintptr_t top = p->program.high - SAVE_AREA, lowest = p->program.low + PROGRAM_STACK_MIN;
     if (top < lowest || start_size > top - lowest)
         kernel_crash("code_run: the stack of thread %s is too small", running_thread_name());
     p->program_sp = (top - start_size) / 16 * 16;
     if (PROTECT_PROGRAMS)
-        prepare_registers(p);
+        prepare_registers(p, function);
     else
         fill_lowest(&p->program);
     fill_lowest(&p->kernel);
@@ -178,7 +219,7 @@ static ProgramState *IRAM_ATTR interrupted_program(const RvExcFrame *frame)
     if (!t || !atomic_load(&t->program.in_program))
         return NULL;
     if (PROTECT_PROGRAMS ? frame->mepc != (long)return_to_user
-                         : at < t->program.own.low || at >= t->program.program.high)
+                         : at < t->program.lowest || at >= t->program.program.high)
         return NULL;
     return &t->program;
 }
@@ -207,7 +248,7 @@ static void IRAM_ATTR take_out_saved(Thread *t, void (*way_out)(void))
     saved_registers(t)->mepc = (uintptr_t)way_out;
     /* Until it leaves, the reserve is part of its stack, or the guard would stop it again. */
     if (!PROTECT_PROGRAMS)
-        t->tcb.pxDummy6 = (void *)t->program.own.low;
+        t->tcb.pxDummy6 = (void *)t->program.lowest;
 }
 
 static void IRAM_ATTR take_out_overflowed(Thread *t)
@@ -259,7 +300,7 @@ static bool IRAM_ATTR saved_too_low(const Thread *t)
 {
     uintptr_t at = (uintptr_t)t->tcb.pxDummy1;
 
-    return atomic_load(&t->program.in_program) && at >= t->program.own.low &&
+    return atomic_load(&t->program.in_program) && at >= t->program.lowest &&
            at < t->program.program.low;
 }
 
@@ -295,11 +336,21 @@ bool code_stack_full(Thread *t)
 {
     uintptr_t at = (uintptr_t)t->tcb.pxDummy1;
 
-    if (PROTECT_PROGRAMS || !atomic_load(&t->program.in_program) || at < t->program.own.low ||
+    if (PROTECT_PROGRAMS || !atomic_load(&t->program.in_program) || at < t->program.lowest ||
         at >= t->program.program.high)
         return false;
     take_out_overflowed(t);
     return true;
+}
+
+/* The PC tool finds the function and the line (scripts/pc_link/functions.py). */
+static void describe_place(const Code *code, uintptr_t instruction, CodeEnd *end)
+{
+    if (code_contains(code, instruction))
+        snprintf(end->where, sizeof end->where, "position 0x%lx",
+                 (unsigned long)(instruction - code->base));
+    else
+        snprintf(end->where, sizeof end->where, "code outside the program");
 }
 
 static void describe_crash(const ProgramState *p, CodeEnd *end)
@@ -333,12 +384,7 @@ static void describe_crash(const ProgramState *p, CodeEnd *end)
                      (unsigned)p->crash_cause);
         }
     }
-    /* The PC tool finds the function and the line (scripts/pc_link/functions.py). */
-    if (code_contains(p->code, p->crash_instruction))
-        snprintf(end->where, sizeof end->where, "position 0x%lx",
-                 (unsigned long)(p->crash_instruction - p->code->base));
-    else
-        snprintf(end->where, sizeof end->where, "code outside the program");
+    describe_place(p->code, p->crash_instruction, end);
 }
 
 /* ---- Running ---- */
@@ -352,39 +398,40 @@ static void end_leaving(const ProgramState *p)
     RV_SET_CSR(mstatus, MSTATUS_MIE);
 }
 
-void code_run(Code *code, const CodeRun *run, CodeEnd *end)
+static uintptr_t function_of(const Code *code, const CodeRun *run)
 {
-    Thread *t = thread_self();
-    uintptr_t sp;
+    return run->run ? (uintptr_t)run->run : (uintptr_t)code->entry;
+}
 
-    if (!t)
-        kernel_crash("code_run called outside the kernel's threads");
+/* With memory protection a program that returns doesn't come back here, but by way_out. */
+static int call_function(const Code *code, const CodeRun *run, void *start)
+{
+    if (!run->run)
+        return program_call(function_of(code, run), (uintptr_t)program_gate, (uintptr_t)start);
+    program_call(function_of(code, run), (uintptr_t)run->data, 0);
+    return 0;
+}
 
+static void run_program(Thread *t, Code *code, const CodeRun *run, CodeEnd *end)
+{
     ProgramState *p = &t->program;
-    if (p->code)
-        kernel_crash("code_run called by the program's own call to the kernel");
-    *end = (CodeEnd){ 0 };
-    if (atomic_exchange(&p->stopping, false)) {
-        end->reason = CODE_STOPPED;
-        return;
-    }
-    if (atomic_exchange(&code->running, true))
-        kernel_crash("code_run: another thread is running this copy of the program");
+    uintptr_t sp;
 
     p->handler = run->handler;
     p->context = run->context;
     __asm__ volatile("mv %0, sp" : "=r"(sp));
-    void *start = prepare_stacks(t, code, sp, run->start_size);
+    void *start = prepare_stacks(t, code, function_of(code, run), sp,
+                                 run->run ? 0 : run->start_size);
     if (start)
         run->write_start(run->context, start);
     switch (setjmp(p->way_out)) {
     case 0:
-        end->result = program_call(code->entry, program_gate, start);
+        end->result = call_function(code, run, start);
         end->reason = CODE_FINISHED;
         break;
     case WAY_FINISHED:
         end_leaving(p);
-        end->result = (int)p->result;
+        end->result = run->run ? 0 : (int)p->result;
         end->reason = CODE_FINISHED;
         break;
     case WAY_STOPPED:
@@ -396,11 +443,87 @@ void code_run(Code *code, const CodeRun *run, CodeEnd *end)
         describe_crash(p, end);
     }
     p->code = NULL;
-    atomic_store(&code->running, false);
 
     /* The stop came as the program was returning. A crash is still told. */
     if (atomic_exchange(&p->stopping, false) && end->reason != CODE_CRASHED)
         *end = (CodeEnd){ .reason = CODE_STOPPED };
+}
+
+static void check_may_run(const Thread *t, Code *code)
+{
+    if (!t)
+        kernel_crash("code_run called outside the kernel's threads");
+    if (t->program.code)
+        kernel_crash("code_run called by the program's own call to the kernel");
+    if (t->program_stack.memory && !t->program_stack.limits.low)
+        kernel_crash("code_run: thread %s has already run its program", running_thread_name());
+    if (!t->program_stack.memory && atomic_exchange(&code->first_running, true))
+        kernel_crash("code_run: another first thread is in this copy of the program");
+}
+
+/* From here on the program's other threads can't use this one's stack. */
+static void close_stack(Thread *t, Code *code)
+{
+    if (t->program_stack.memory) {
+        code_remove_memory(code, (void *)t->program_stack.limits.low);
+        t->program_stack.limits.low = 0; /* one store: another thread may be measuring it (thread.c) */
+    } else {
+        close_first_stack(&code->given_areas);
+        atomic_store(&code->first_running, false);
+    }
+}
+
+void code_run(Code *code, const CodeRun *run, CodeEnd *end)
+{
+    Thread *t = thread_self();
+    uintptr_t function = (uintptr_t)run->run;
+
+    check_may_run(t, code);
+    atomic_fetch_add(&code->running, 1);
+    *end = (CodeEnd){ 0 };
+    if (atomic_exchange(&t->program.stopping, false)) {
+        end->reason = CODE_STOPPED;
+    } else if (function && (function % 2 != 0 || !code_contains(code, function))) {
+        end->reason = CODE_CRASHED;
+        snprintf(end->what, sizeof end->what, "bad function 0x%lx", (unsigned long)function);
+        describe_place(code, function, end);
+    } else {
+        run_program(t, code, run, end);
+    }
+    close_stack(t, code);
+    atomic_fetch_sub(&code->running, 1);
+}
+
+/* What may be used of the program's stack. */
+static size_t usable(const StackLimits *stack)
+{
+    return stack->high - SAVE_AREA - stack->low;
+}
+
+Thread *code_thread_create(Code *code, const char *name, void (*run)(void *), void *arg, size_t stack,
+                           int priority)
+{
+    /* Without memory protection registers may be saved below the program's part, and the limits are
+     * rounded. */
+    size_t below = PROTECT_PROGRAMS ? 0 : RESERVE;
+    size_t size = PROTECT_PROGRAMS ? stack : RESERVE + stack + 2 * AREA_ALIGNMENT;
+    ProgramStack its = { .memory = mem_alloc_area(&size) };
+
+    if (!its.memory)
+        return NULL;
+    memset(its.memory, STACK_FILL, size);
+    uintptr_t start = (uintptr_t)its.memory;
+    its.limits.low = (start + below + AREA_ALIGNMENT - 1) / AREA_ALIGNMENT * AREA_ALIGNMENT;
+    its.limits.high = (start + size) / AREA_ALIGNMENT * AREA_ALIGNMENT;
+    void *low = (void *)its.limits.low;
+    if (code_add_memory(code, low, usable(&its.limits), true) != OK) {
+        mem_free(its.memory);
+        return NULL;
+    }
+    Thread *t = thread_create_with(name, run, arg, FURTHER_OWN_STACK, priority, its);
+    if (!t)
+        code_remove_memory(code, low);
+    return t;
 }
 
 size_t code_kernel_stack_used(const Code *code)
@@ -488,7 +611,10 @@ bool code_owns_memory(const void *pointer, size_t size, bool write)
         return true;
 
     Code *code = t->program.code;
-    if (given_owns(&code->given, p, size, write))
+    const StackLimits first = { code->given_areas.first_stack[0] << PMP_SHIFT,
+                                code->given_areas.first_stack[1] << PMP_SHIFT };
+    if (given_owns(&code->given, p, size, write) ||
+        (first.high > 0 && inside(p, size, first.low, first.high - SAVE_AREA)))
         return true;
     for (size_t i = 0; i < code->count; i++) {
         const ElfSegment *s = &code->segments[i];

@@ -296,6 +296,8 @@ CodeStatus code_load(const char *name, const void *file, size_t size, Code **out
 
 void code_unload(Code *code)
 {
+    if (atomic_load(&code->running) > 0)
+        kernel_crash("code_unload: a thread is in the program");
     mem_free(code->block);
     mem_free(code->kernel_stack);
     given_free(&code->given);

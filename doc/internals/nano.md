@@ -212,7 +212,7 @@ A program runs in the processor's user mode, where it can touch only:
 |---|---|
 | its code and constants, and the variables that only the loader fills in | read, run |
 | its other variables | read, write |
-| its part of the stack | read, write |
+| the stacks of its threads | read, write |
 | what the kernel gave it, such as a [mapped block](block.md#from-a-program) | read, and write if it may |
 | the kernel's code and constants, and the chip's ROM | read, run |
 
@@ -228,7 +228,8 @@ then programs can touch all of the memory. The first line of the log says `memor
 
 - **The areas** are entries of the processor's list (PMP), which `platform/nano/protection.c` describes. It
   replaces IDF's own list. Eight entries are for what the program [was given](platform.md#code_add_memory), one
-  each. The program's part of the list is written again each time it goes on.
+  each, and so is the stack of each thread but the first. The program's part of the list is written again each time
+  it goes on.
 - **A call** is the instruction `ecall`. The gate that a program receives is in a page of 128 bytes that
   all programs may run (`traps.S`), and the function where the program starts returns there too.
 - **What interrupts a program**, a call, an interrupt or a fault, comes to the tables in `traps.S`, on core
@@ -241,7 +242,7 @@ then programs can touch all of the memory. The first line of the log says `memor
 | Stack | Used by | Size |
 |---|---|---|
 | the thread's | the program | what `thread_create` was asked for |
-| the kernel's | the program's calls | 16 KB for each program, and 2 KB spare below |
+| the kernel's | the program's calls | 16 KB, and 2 KB spare below |
 
 A call changes from one to the other, so it works even when the program's stack is nearly full. With
 memory protection, the kernel's stack also gets the registers of a program that is interrupted.
@@ -254,6 +255,11 @@ coprocessors.
 
 A call that does nothing takes 1.06 us, and 0.64 without memory protection. A line of the log with a
 number in floating point uses 790 bytes of the kernel's stack.
+
+**A further thread** of a program ([`code_thread_create`](platform.md#code_thread_create)) has them the other way
+round. The program gets a stack apart, with nothing of the kernel in it, since the program's other threads may write
+there. The thread's own stack, of 20 KB, has the kernel's functions at the top and serves for the calls below them. So
+a further thread takes its stack, rounded up to a power of two, and 22 KB more, with the spare.
 
 FreeRTOS finds the limits of a stack, for the guard that notices an overflow, and that save area in
 its struct of the task. So a change of stack changes these too, and copies the head of the save area to
@@ -317,8 +323,8 @@ too.
 - A thread that waits for ever in `thread_sleep` also looks suspended to FreeRTOS. `suspended`, in the
   thread's struct, says which ones a pause suspended: only those are resumed.
 - `code_stop`, `code_pause` and `code_resume` called on core 1 are a kernel crash, since the program may be
-  running at that moment. So is a second thread that runs the same `Code`: it would use the same kernel's
-  stack.
+  running at that moment. So is a second thread from `thread_create` that runs the same `Code`: it would use the same
+  kernel's stack.
 - A stopped program leaves when its thread gets its turn, which never comes while a thread of higher
   priority, such as that of a [more important program](process.md#settings), uses all of the processor's time.
 

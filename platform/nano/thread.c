@@ -45,6 +45,7 @@ static void remove_living(Thread *t)
 static void thread_free(Thread *t)
 {
     heap_caps_free(t->memory);
+    mem_free(t->program_stack.memory);
     heap_caps_free(t);
 }
 
@@ -94,15 +95,18 @@ static void start(void *arg)
     end(t);
 }
 
-Thread *thread_create(const char *name, void (*run)(void *), void *arg,
-                      size_t stack, int priority)
+Thread *thread_create_with(const char *name, void (*run)(void *), void *arg, size_t stack, int priority,
+                           ProgramStack program_stack)
 {
     threads_free_ended();
 
     /* FreeRTOS wants the task's struct in the internal memory. */
     Thread *t = heap_caps_calloc(1, sizeof *t, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    if (!t)
+    if (!t) {
+        mem_free(program_stack.memory);
         return NULL;
+    }
+    t->program_stack = program_stack;
     stack = (stack + 15) & ~(size_t)15;
     t->run = run;
     t->arg = arg;
@@ -122,6 +126,12 @@ Thread *thread_create(const char *name, void (*run)(void *), void *arg,
     xTaskCreateStaticPinnedToCore(start, name, stack, t, idf_priorities[priority], t->stack,
                                   &t->tcb, CORE);
     return t;
+}
+
+Thread *thread_create(const char *name, void (*run)(void *), void *arg,
+                      size_t stack, int priority)
+{
+    return thread_create_with(name, run, arg, stack, priority, (ProgramStack){ 0 });
 }
 
 /* If it holds a lock that a more important thread waits for, it keeps that one's until it unlocks. */
@@ -202,18 +212,31 @@ static Thread *find(_Atomic(Thread *) *list, TaskHandle_t task)
     return t;
 }
 
-/* The most it has ever used. At the bottom FreeRTOS may have put what it saves of the
- * coprocessors, and then moves the start in its struct; while a program runs, gate.S changes that
- * struct, and own is what it was. */
-static size_t stack_used(const Thread *t)
+static size_t used_between(const volatile uint8_t *p, const volatile uint8_t *end)
 {
-    const volatile uint8_t *end = (const uint8_t *)t->stack + t->stack_size;
-    const volatile uint8_t *p =
-        t->program.code ? (const uint8_t *)t->program.own.low : (const uint8_t *)t->tcb.pxDummy6;
-
     while (p < end && *p == STACK_FILL)
         p++;
     return (size_t)(end - p);
+}
+
+/* Of a further thread of a program, that of the program. Otherwise the thread's own.
+ *
+ * The most it has ever used. At the bottom FreeRTOS may have put what it saves of the
+ * coprocessors, and then moves the start in its struct; while a program runs, gate.S changes that
+ * struct, and own is what it was. */
+static void describe_stack(const Thread *t, ThreadInfo *info)
+{
+    const StackLimits limits = t->program_stack.limits;
+
+    if (limits.low) {
+        info->stack = limits.high - limits.low;
+        info->stack_used = used_between((const uint8_t *)limits.low, (const uint8_t *)limits.high);
+    } else {
+        info->stack = t->stack_size;
+        info->stack_used = used_between(t->program.code ? (const uint8_t *)t->program.own.low
+                                                        : (const uint8_t *)t->tcb.pxDummy6,
+                                        (const uint8_t *)t->stack + t->stack_size);
+    }
 }
 
 /* One of ours, without FreeRTOS, whose functions take its lock. */
@@ -223,9 +246,8 @@ static void describe_ours(const Thread *t, ThreadInfo *info)
         .thread = t,
         .priority = atomic_load(&t->priority),
         .cpu_us = CPU_TIME_UNKNOWN,
-        .stack = t->stack_size,
-        .stack_used = stack_used(t),
     };
+    describe_stack(t, info);
     strlcpy(info->name, pcTaskGetName(t->task), sizeof info->name);
 }
 
@@ -246,8 +268,7 @@ static void describe(const TaskStatus_t *task, const Thread *t, ThreadInfo *info
     strlcpy(info->name, task->pcTaskName, sizeof info->name);
     if (t) { /* FreeRTOS doesn't tell the size of a stack: only ours is known */
         info->priority = atomic_load(&t->priority);
-        info->stack = t->stack_size;
-        info->stack_used = stack_used(t);
+        describe_stack(t, info);
     }
 }
 

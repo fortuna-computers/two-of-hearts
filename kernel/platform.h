@@ -96,11 +96,22 @@ typedef struct {
     /* Fills them in. They stay at this address, aligned to 16, which the program's first function
      * gets. Must be short: it may use only about 500 bytes of stack. */
     void (*write_start)(void *context, void *to);
+    void (*run)(void *); /* in the program: what this thread runs, and then start_size isn't used, and
+                          * the result is 0. NULL: the program's first function */
+    void *data;          /* for run */
 } CodeRun;
 
-/* Runs the program in this thread, which thread_create made. Returns when it is over. One thread
- * at a time: for the same program twice, load it twice. */
+/* Runs the program in this thread. Returns when it is over for this thread; the others go on. One thread
+ * made by thread_create at a time, the first of the program; the further ones are from
+ * code_thread_create. */
 void code_run(Code *code, const CodeRun *run, CodeEnd *end);
+
+/* As thread_create, for a further thread of a program. stack is what the program gets, and its other
+ * threads can use it too, from now until code_run returns. `run` must call code_run with this code, once.
+ * NULL: no memory, or too many threads: 64 on the PC, and with memory protection as many as
+ * code_add_memory has areas left. */
+Thread *code_thread_create(Code *code, const char *name, void (*run)(void *), void *arg, size_t stack,
+                           int priority);
 
 /* Ends the code_run that t is in, or its next one, with CODE_STOPPED. A call to the kernel is
  * woken, and ends first. t must not have ended; it may be this thread. */
@@ -112,8 +123,8 @@ void code_stop(Thread *t);
 void code_pause(Thread *t);
 void code_resume(Thread *t);
 
-/* Only inside code_run: are all these bytes in the program's variables, code (not for writing),
- * this thread's stack or what code_add_memory gave it? True for size 0. */
+/* Only inside code_run: are all these bytes in the program's variables, code (not for writing), the stack
+ * of one of its threads that are in code_run, or what code_add_memory gave it? True for size 0. */
 bool code_owns_memory(const void *p, size_t size, bool write);
 
 /* From now on the program may read this memory, and write it if so. start is from mem_alloc_area, and
