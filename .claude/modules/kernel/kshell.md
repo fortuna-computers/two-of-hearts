@@ -129,3 +129,10 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - While a script's command runs, a new screen waits, and is shown again after the answer. Why: the screen shows a person's line, not the script's.
   - `kill` waits until the program is off the list, not only stopped. Why: `ps` right after it must not show it.
   - `scripts/pc-link.py` has no option for a `run` over 30 s. Why: several `run` do, or `seconds=` in Python.
+- **2026-12-28, `set` with a path, `unset`, `rm` and `mkdir`, as built (4.3d).**
+  - The value that `set` prints has quotes if it is a text. Why: a text `40` and a number `40` would look the same.
+  - A new key with a whole number over 64 bits becomes a decimal. Why: the plan's order of types; what is printed shows it.
+  - `rm` and `mkdir` work only directly in a folder. Why: a file opens as a database too, so `rm a.toml/title` would remove a key.
+  - `rm` looks at the last name as it was typed, and refuses `x/..` and `""`. Why: as paths they mean a folder that nobody named.
+  - `set` doesn't create a file that isn't there. `unset`, `rm` and `mkdir` print nothing when they work, as `cd`.
+  - Which format a mistake is said to be in comes from the file's own name, also through a link. Why: the resolver chooses it so.
