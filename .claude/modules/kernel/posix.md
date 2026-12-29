@@ -191,6 +191,10 @@ Decided: "musl's headers and calculations, our code towards the kernel", below. 
 - The rule for passing `float` and `double` to functions must be the same for GCC and the compiler on the board, or programs from one can't use a library built by the other. GCC uses `ilp32f` for the P4; vcc uses `ilp32d` (`design.md` "Programs").
 - Whether our own C library (9.1) uses the same calculations.
 - Shared libraries (DECISIONS "Programs can use shared libraries"): what they are for, which is what settles the rest. Only one file on the disk, with a copy in memory for each program, as in Ace; or also one copy of the code in memory. The second needs the variables apart from the code, since there is no MMU: GCC's normal code finds its variables at a fixed distance from itself.
+  - **Claude's proposal, not agreed yet (asked when the session of 2026-12-28 paused)**: one copy of the code in memory, for our own library, after a small trial on the Nano (one library with a variable, two programs using it at once). The kernel loads the library once, in memory that programs can't change; each program has a block with the library's variables, found through the register `tp`.
+  - Counted in musl 1.2.5 built for the P4: 87 of 1,346 files have variables, 192 in all, about 7 KB. A running program would cost those 7 KB, in place of the 30 to 45 KB of code inside it, or of 550 KB with a whole copy for each.
+  - The costs: those files change; about 15 variables that programs use directly (`optarg`, `environ`, ...) become macros in the headers; a program can't replace a function inside the library; other ported libraries need the same work, or have a copy for each program; the emulator, where `tp` is Linux's, would load a copy for each program.
+- Not discussed yet: how a program knows its terminal (addition 12); which links, such as `/bin`, exist at the start (`design.md` "Names"); named pipes and local sockets at any path (addition 6); the shell tools (8.4).
 
 ## Decisions
 
