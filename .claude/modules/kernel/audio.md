@@ -49,7 +49,7 @@ Begun by 7.14.
   - WAV with 8 or 16 bits, mono or stereo, 8,000 to 48,000 samples/s. Any other is a clear error for the program.
   - Each stream of samples holds about 200 ms. One that runs dry is silent until more samples come.
   - When too many streams are open, opening another is a clear error.
-  - When a program closes a stream, ends or crashes, its notes fade out, and the samples already written play to the end.
+  - When a program closes a stream, ends or crashes, its notes that fade by themselves (beep, piano) play to their end, those that would sound forever (flute) are let go, and the samples already written play to the end. Why: a program can beep and end at once.
   - When the sum is too loud, the mixer turns it down for a moment, as Ace's does.
   - If the driver `sound` fails, programs go on at the same pace, in silence, until it is back.
   - The largest numbers of notes and streams are set after measuring on the board; the aim is at least 16 notes and 4 streams of samples.
@@ -57,6 +57,5 @@ Begun by 7.14.
 
 ## Open design questions
 
-- A program that beeps and ends at once: do its notes that fade by themselves play to the end? With "its notes fade out" the beep could be cut short. (Claude's proposal, not agreed yet: yes, and only the notes that would sound forever are let go.)
 - For the plan: which set of AdLib instruments for MIDI's 128 and the drums, with a license that lets us copy it; the exact bytes of our "system exclusive" message, with the noise wave; whether Ace's synthesizer (`../ace-of-clubs/kernel/audio/synth_core.c`) helps, since it has no FM.
 - To measure on the board: the time that notes and streams take, for their largest numbers.
