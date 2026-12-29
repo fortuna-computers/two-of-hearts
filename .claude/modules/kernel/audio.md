@@ -16,7 +16,7 @@ game:    MIDI notes    -> synthesizer --------+
 
 - **Each open is a stream of its own**, with its header and buffer in `data`, and its 16 channels and own instruments in `midi`. One program can open several, such as music and an explosion.
 - **Every 5 ms** (a piece of the driver) the mixer takes a little from each stream, converts it, adds everything up and hands the result to the driver.
-- **An instrument** is two waves, each with its ADSR, and how one bends the other: the numbers of an AdLib instrument, about 11 bytes. Noise is a wave of an instrument, such as a snare or an explosion.
+- **An instrument** is two waves, each with its ADSR, and how one bends the other: the numbers of an AdLib instrument, about 11 bytes. Many are double: two such sounds for one note. Noise is a wave of an instrument, such as a snare or an explosion.
 - **MP3** is decoded outside the kernel, by a program or library that writes WAV to `data`.
 
 ## Code map
@@ -55,7 +55,24 @@ Begun by 7.14.
   - The largest numbers of notes and streams are set after measuring on the board; the aim is at least 16 notes and 4 streams of samples.
   - `settings` has `volume`, which is saved, `mute`, and, read-only, the rate and channels of the speaker, how many streams are open and how many notes sound.
 
+- **2026-12-28, The instruments are Freedoom's (7.14).** The set of the free version of Doom, BSD license, with a credit: DMXOPL's instruments, given to Freedoom by their author. Why: complete but for one drum, improved over years, only AdLib's first four waves, and Freedoom took out the five that matched Doom's own data. That is why it isn't DMXOPL itself, though its license is MIT.
+
+- **2026-12-28, Double instruments play both halves (7.14).** (Andre.) In that set 97 of the 128 instruments and 21 of the drums are two AdLib instruments that play the same note, slightly out of tune. We play both, and a program's own can be double too. Why: they sound as their author made them. The cost: such a note is as much work as two. Changes "only two waves for each instrument". Rejected: only the first half, for twice as many notes.
+
+- **2026-12-28, The bytes of an instrument (7.14).** (Andre.) `F0 7D "2H" KIND NUMBER`, 27 bytes as 54 half bytes, `F7`: `7D` is the maker number that MIDI leaves free for non-commercial use, and KIND says instrument or drum. The 27: the kind (double, fixed note), that note, how far out of tune the second half is, and 12 for each half, in the order of `.sbi` files. Noise is wave 8. Why: an instrument from an AdLib editor goes in as it is, and half bytes are easy to read in a dump. `2H` was added so that an old file that uses `7D` can't be taken for ours. Existing `.mid` files play as always, and other players skip ours. Rejected: 7 bytes packed in 8 (36 bytes in place of 54).
+
+- **2026-12-28, The plan of `audio` (7.14).** (Claude's picks, Andre agreed.) Exact behavior: the plans `audio-*.md`, then `doc/internals/audio.md`.
+  - MIDI: notes, instruments, bends, volume, pedal, "all off"; drums on channel 10. Left and right are ignored: one speaker.
+  - Too many notes: the second halves of old double notes go first, then as decided above. Why: the music gets thinner before a note disappears.
+  - Our own ready-made instruments are in MIDI's bank 1; the beep is number 0. Why: the 128 are all taken. The cabasa, missing in the set, is ours, from noise.
+  - The instruments are a table inside the kernel, about 5 KB, made by a script. Rejected: a file in `/rom`.
+  - A WAV that we don't play: an error of the write that completes the header. What comes after the samples is ignored.
+  - The volume is 70 at first; mute isn't saved.
+  - After 2 s of silence the amplifier goes off.
+  - Audio may take at most a quarter of one core with everything playing. If 32 voices (16 double notes) and 4 streams don't fit, Andre decides.
+  - Kshell: `do audio note`, `do audio drum`, to try instruments by ear.
+  - Only the audio thread touches the synthesizer: MIDI bytes wait in a queue until the next piece, 5 ms at most. Why: no lock, and a write never waits for the arithmetic.
+
 ## Open design questions
 
-- For the plan: which set of AdLib instruments for MIDI's 128 and the drums, with a license that lets us copy it; the exact bytes of our "system exclusive" message, with the noise wave; whether Ace's synthesizer (`../ace-of-clubs/kernel/audio/synth_core.c`) helps, since it has no FM.
-- To measure on the board: the time that notes and streams take, for their largest numbers.
+- To measure on the board: the time that notes and streams take, for their largest numbers (7.14a, 7.14c, 7.14d).
