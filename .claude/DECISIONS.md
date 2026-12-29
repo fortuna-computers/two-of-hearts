@@ -479,7 +479,7 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
   - Waiting for a thread to end is the C library's work, as with children.
   - A thread's folder has a read-only `info`: `name`, `state`, `cpu`, the stack's size and use, what it waits for.
   - `memory_more(&address, &size)` gives the next piece of memory, for the library's `malloc`; a piece goes back only when the program ends.
-  - With memory protection, a program has at most 12 areas, its further pieces of memory and its mapped blocks together; one more is an error.
+  - With memory protection, a program has at most 8 areas, its further pieces of memory and its mapped blocks together; one more is an error. (Said 12; 5.1d2 left only 8 of the processor's entries free.)
   - No fixed limit on programs, threads or what is open, only the memory.
   - (Replaced the same day, next entry: how what kshell and `pc-link` open is counted.)
 - **2026-12-28, `pc-link` has a folder in `/proc`, kshell doesn't (7.8).** (Andre.) `pc-link` has a number, `info` and `signals`, like a program; removing or pausing it is an error. Why: the PC hears that a program it started has ended in the same way as any parent, `parent` says who started it, and what the PC has open is counted without a special case. Kshell doesn't run in the operating system, so it isn't a process, and `process` doesn't count what it opens. The cost: one entry in `ps` that isn't a program. Rejected: the kernel telling `pc-link` by a function, which would need a message of its own in the protocol.

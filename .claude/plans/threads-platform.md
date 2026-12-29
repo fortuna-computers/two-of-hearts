@@ -27,7 +27,7 @@ Decisions: `modules/kernel/process.md` "A thread gets a pointer, not a list of r
 - `kernel_stack` moves from `Code` to the thread: allocated by `code_run`, or before it so that lack of memory is an error of the start (`process` needs it: `Error code_prepare_thread(Code *)`, called by the thread's creator, if there is no better place). `code_kernel_stack_used` follows.
 - `code->running` becomes a count.
 - `program_call` calls `run(data)` in the same way as the entry: both are a function and one or two values.
-- With protection (5.1d2): the first thread's stack is as now. Each further one takes one of the 12 areas, a power of two aligned to itself, from `mem_alloc_area`; so `thread_create` needs a form that takes a stack. All threads have all the areas, so nothing changes at a switch between them, except the first stack's two entries, which stay.
+- With protection (5.1d2): the first thread's stack is as now. Each further one takes one of the 8 areas, a power of two aligned to itself, from `mem_alloc_area`; so `thread_create` needs a form that takes a stack. All threads have all the areas, so nothing changes at a switch between them, except the first stack's two entries, which stay.
 - A crash or overflow is found by the running thread, as today; check `threads_find(saved_too_low)` with several.
 
 ## Tests

@@ -107,6 +107,13 @@ What a program finds in its memory when it starts, `process_start` with its `Pro
   - A folder of names is only there while a name is inside it. One that is open meanwhile is `ERROR_GONE`, and works again if somebody registers a name there.
   - Registering a name tells nobody, as the start of a program (OPEN_QUESTIONS).
 
+- **2026-12-29, Small choices of the calls for blocks (7.8b3).** (Claude.)
+  - 8 things mapped at once with memory protection, one area each. Why: 5.1d2 left 8 of the processor's entries free, not the 12 of the plan.
+  - After a `block_map` that finds no area, the block stays open, but its size is fixed until it closes. Why: the resolver has mapped it by then, and a mapping lasts until the close.
+  - Without `OPEN_WRITE` the program's mapping is only for reading. Why: the kernel would never save what it wrote there.
+  - The same memory given twice counts twice, and stays writable until the last removal. Why: a program can have a block open twice, once only to read.
+  - All files and blocks in memory get such memory when they are mapped or created, also if no program maps them. Why: nobody knows it then, and moving them later would break the pointers.
+
 - **2026-12-29, Small choices of the calls for databases (7.8b4).** (Claude.)
   - One call reads and one changes a value of any type, with the `DbType`. The type and the comment have calls of their own. Why: neither is a value, and "null" would otherwise have to mean "only the type".
   - Every value to set passes by address, a bool too. Why: one way for all.
@@ -130,7 +137,7 @@ What a program finds in its memory when it starts, `process_start` with its `Pro
   - `memory_limit`: none by default. It counts code, variables, stacks and the pieces of `memory_more`, not blocks. Beyond it, `memory_more` and `thread_start` are "no memory".
   - The pause of kshell and `/proc/12/pause` are separate, so leaving kshell doesn't continue what the user had paused.
   - `res_wait` takes at most 64 streams.
-  - Not in what Andre saw, chosen while writing the plans: with memory protection each further thread's stack takes one of the 12 areas. Why: threads pass each other addresses in their stacks, so all must be reachable. OPEN_QUESTIONS.
+  - Not in what Andre saw, chosen while writing the plans: with memory protection each further thread's stack takes one of the 8 areas (7.8b3; it said 12). Why: threads pass each other addresses in their stacks, so all must be reachable. OPEN_QUESTIONS.
   - The same: `/proc` lists a program that is ending until it is gone, with the state `ending`.
 
 - **2026-12-26, A program stays on the list until its ended event has returned (6.2b).** So `processes_end` waits for the event too, and nothing of a program runs once the drivers stop. `process_end` already answers false by then.

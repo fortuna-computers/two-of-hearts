@@ -14,7 +14,7 @@ Decisions: DECISIONS "A program's memory grows in doubling pieces", "The small c
 
 ## Tests
 
-`test/kernel/memory-more.c`, on both: the sizes; all bytes are zero and writable, also by calls; the end of a piece isn't the program's (`make test-memory`, protection); `memory_limit`; until the computer's memory is out, while another program goes on; the 13th area with protection; all is back after the end, a crash and a stop; 4 threads.
+`test/kernel/memory-more.c`, on both: the sizes; all bytes are zero and writable, also by calls; the end of a piece isn't the program's (`make test-memory`, protection); `memory_limit`; until the computer's memory is out, while another program goes on; the 9th area with protection; all is back after the end, a crash and a stop; 4 threads.
 
 ## Documents
 

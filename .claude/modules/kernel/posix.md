@@ -172,7 +172,7 @@ Missing in the kernel, and what was decided:
 Works, with limits:
 - **Signals**: a program that waits for a child must open `signals`, and from then on "stop" doesn't end it directly. While it calculates, Ctrl-C then depends on the interruption of the main thread (7.8e3, 7.8e4).
 - **Which signal**: "stop" doesn't say if it was Ctrl-C (`SIGINT`) or `kill` (`SIGTERM`).
-- **Memory protection**: threads, `mmap` and pieces of `malloc` share 12 areas; about 8 MB of `malloc` takes 7 (OPEN_QUESTIONS "Threads and the 12 areas of memory protection").
+- **Memory protection**: threads, `mmap` and pieces of `malloc` share 8 areas (not 12, as this was designed with); about 8 MB of `malloc` takes 7 (OPEN_QUESTIONS "Threads and the 8 areas of memory protection").
 - **Arguments and `env`**: 16 KB for all, which `sysconf(_SC_ARG_MAX)` must say.
 - **`errno` of each thread**: on the Nano the library can set `tp` for its own threads. In the emulator that register belongs to Linux's C library, so it needs another way, such as the address of the stack.
 - **Giving something open to a program that already runs** (`SCM_RIGHTS`): not possible, only at the start. OpenSSH and tmux use it.
@@ -204,7 +204,7 @@ Decided: "musl's headers and calculations, our code towards the kernel", below. 
 - **2026-12-28, musl's headers and calculations, our code towards the kernel (8.2, 8.3).** (Andre.) The library has musl's headers, musl's functions for whatever doesn't need the OS, and our own functions for whatever does. Why: we write the kernel side with any library, and musl's headers are almost complete, so there are far fewer gaps. The cost: musl expects Linux underneath, so it has to be cut out of `malloc`, threads and `FILE`. Rejected: newlib, which has a ready place for our functions but no headers for sockets, `poll`, `mmap` and terminals; mlibc, NuttX's library and others, looked at only from what Claude knows of them.
 - **2026-12-28, The library works for programs compiled on the PC and on the board (8.2, 8.3).** (Andre.) The same headers and library serve GCC on the PC and the compiler on the board.
 - **2026-12-28, What is half calculation and half OS is musl's code, adapted (8.2, 8.3).** (Andre.) `malloc`, the inside of `FILE` and threads: we take musl's code and change it to our standards and to the kernel's calls. Rejected: writing threads from nothing (Claude's proposal).
-  - `malloc`: the kernel's call for more memory in place of `brk` and `mmap`, in large pieces, because each takes some of the 12 areas of memory protection.
+  - `malloc`: the kernel's call for more memory in place of `brk` and `mmap`, in large pieces, because each takes some of the 8 areas of memory protection.
   - `FILE`: only the `read`, `write`, `seek` and `close` functions that each open file has are replaced.
   - Threads: the functions keep musl's shape, and the locks inside become the kernel's. In musl they rest on Linux's futex, which our kernel doesn't have.
 - **2026-12-28, Three folders for the library's code (8.2, 8.3).** (Claude's proposal, Andre agreed.) musl's unchanged, musl's adapted, and ours. Why: the unchanged part can be replaced with a newer musl by copying, and it is clear which files are ours to fix. The cost: musl's fixes are brought to the adapted files by hand, so they should be few.

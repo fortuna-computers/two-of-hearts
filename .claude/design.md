@@ -663,7 +663,7 @@ Tasks 7.8a1 to 7.8e5. Design finished 2026-12-28 (Andre); the calls and the late
 - **A thread** ends when its function returns or with its program, never by force alone (DECISIONS "One thread can't be ended by force").
 - **Threads**: `thread_start` gives the thread's function a pointer (`modules/kernel/process.md` "A thread gets a pointer, not a list of resources"). The end of the main function ends the program.
 - **`pc-link`** has a number and a folder, with `signals`, so the PC is a parent like any other; kshell isn't a process (DECISIONS "`pc-link` has a folder in `/proc`, kshell doesn't").
-- **Memory**: `memory_more` gives the next piece; at most 12 areas with memory protection.
+- **Memory**: `memory_more` gives the next piece; at most 8 areas with memory protection.
 - **The small choices**: `ended`'s forms, `process_replace`, `process_register`, the keys of `info` and `settings`, limits (DECISIONS "The small choices of `process`").
 
 Open:
