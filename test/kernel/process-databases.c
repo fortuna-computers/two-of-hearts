@@ -218,7 +218,7 @@ static void test_saved_at_the_end(void)
     CHECK(run("c", path, "e3").result == 0 && file_has(path, 3));
     CHECK(run("c", path, "c4").reason == PROCESS_CRASHED && file_has(path, 3));
     start_waiting(&s, "c", path, "s5");
-    CHECK(process_end(s.number));
+    CHECK(process_end(s.number) == OK);
     wait_end(&s);
     CHECK(s.end.reason == PROCESS_STOPPED && file_has(path, 3) && logged_times(error) == 0);
 
@@ -304,7 +304,7 @@ static void test_left_open(void)
             before = memory_without_values();
         if (how[0] == 's') {
             start_waiting(&s, "n", MODULE, how);
-            CHECK(process_end(s.number));
+            CHECK(process_end(s.number) == OK);
         } else {
             start_program(&s, "n", MODULE, how);
         }
@@ -421,7 +421,7 @@ static void run_deep(const char *path, const char *other)
 
     start_waiting(&s, "d", path, other);
     check_stack(s.number, path);
-    CHECK(process_end(s.number));
+    CHECK(process_end(s.number) == OK);
     wait_end(&s);
 }
 

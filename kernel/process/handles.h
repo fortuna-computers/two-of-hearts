@@ -92,6 +92,10 @@ Error handle_close(Process *process, long handle, HandleType type);
  * log. */
 void handles_close_all(Process *process, bool abandon);
 
+/* The same with abandon, for a process that goes on, also while its threads are in calls. The numbers aren't used
+ * again: the counts of the places stay. What is opened meanwhile may stay open. */
+void handles_abandon_all(Process *process);
+
 /* Whether the handle of a call that this thread is in was closed since the call began. */
 bool handle_was_closed(void);
 

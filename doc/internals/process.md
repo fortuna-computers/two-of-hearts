@@ -26,6 +26,22 @@ One that was started with `ends_with_parent` is [told to stop](#when-the-parent-
 All of this works on the [emulator](emulator.md#programs) and on the [Nano](nano.md#programs). The Nano's
 log has a position in place of the function and line, which the [PC tool](../user/pc-link.md#log) adds.
 
+## Modules in /proc
+
+`pc-link` is there as if it were a program, since it is the parent of what the PC starts: it has a number, usually 1,
+and a folder in [`/proc`](#in-proc), so it hears in its [`signals`](#signals) how its children ended, as any parent
+does. A module gets there with [`process_add_module`](#process_add_module). What is different:
+
+- It has no program and no thread. In `info`, `path` is empty, `memory` and `parent` are 0, and `cpu` is -1.
+- It has no `settings`.
+- It never ends, and can't be paused: `state` is always `"running"`. Removing its folder, creating or removing `pause`,
+  and [`process_end`](#process_end) are `ERROR_NOT_SUPPORTED`.
+- "stop" to it is a message like the others, from the start.
+
+It opens things and calls the kernel as a program does, with [handles](#what-a-program-has-open) of its own, but gives
+the kernel's memory, which isn't checked. `kernel/process/calls-kernel.h` has those functions, such as
+`process_stream_read`, and the [calls](calls.md) of the programs are made with them.
+
 ## What a program finds when it starts
 
 The kernel writes a `ProcessStart` (`kernel/process-start.h`, which programs include too) at the top
@@ -197,7 +213,7 @@ The [resolver](resolver.md) finds the running programs in `/proc` (`kernel/proce
 
 | Path | What it is |
 |---|---|
-| `/proc` | a folder that lists the programs by their numbers, in order, and then the [registered names](#registered-names) |
+| `/proc` | a folder that lists the programs, and the [modules](#modules-in-proc) that are there, by their numbers, in order, and then the [registered names](#registered-names) |
 | `/proc/12` | the folder of program 12 |
 | `/proc/12/info` | a database that describes it. It can't be changed |
 | `/proc/12/pause` | an empty database, there only while the program is [paused](#pausing-one) |
@@ -219,7 +235,7 @@ The values of `info`:
 | `cpu` | the processor time it has used, in milliseconds; -1 if unknown |
 
 ```
-kshell> read /proc/1/info
+kshell> read /proc/2/info
 name = "hello"
 path = ""
 state = "paused"
@@ -387,6 +403,8 @@ answers `ERROR_GONE`, until somebody registers a name in it again.
 - [`process_start_file`](#process_start_file): starts a program that is in memory.
 - [`process_start_from`](#process_start_from): starts one by the path of its file, as programs do.
 - [`process_end`](#process_end): ends one.
+- [`process_add_module`](#process_add_module): puts a module of the kernel in `/proc`.
+- [`process_forget_all`](#process_forget_all): closes and ends all that a module had.
 - [`processes_pause`](#processes_pause): pauses all (with `processes_resume`).
 - [`processes_list`](#processes_list): describes them.
 - [`processes_end`](#processes_end): lets all save, and ends them, before the computer stops.
@@ -533,7 +551,7 @@ Any file with a program in it can be started: the "executable" mark isn't asked 
 ### Synopsis
 
 ```c fragment
-bool process_end(int number);
+Error process_end(int number);
 ```
 
 ### Description
@@ -547,11 +565,68 @@ stuck in a loop too. A call to the kernel in progress ends first.
 
 ### Return value
 
-False if no program with this number is running.
+- `OK`
+- `ERROR_GONE`: no program with this number is running.
+- `ERROR_NOT_SUPPORTED`: it is a [module](#modules-in-proc).
 
 ### Notes
 
 A program that finishes or crashes by itself at the same moment may still be told as such.
+
+## process_add_module
+
+### Synopsis
+
+```c fragment
+Error process_add_module(const char *name, int *number);
+```
+
+### Description
+
+Puts a module of the kernel in `/proc`, [as if it were a program](#modules-in-proc). It stays there until the computer
+stops.
+
+### Parameters
+
+- `name`: as in [`process_start_file`](#process_start_file).
+- `number`: receives its number, to be given as `parent` to [`process_start_from`](#process_start_from). Unchanged
+  after an error.
+
+### Return value
+
+- `OK`
+- `ERROR_NO_MEMORY`
+- `ERROR_NOT_SUPPORTED`: before `processes_init`. In the [test build](emulator.md#the-test-build) the PC link starts
+  so early, so there `pc-link` isn't in `/proc`.
+
+## process_forget_all
+
+### Synopsis
+
+```c fragment
+void process_forget_all(int number);
+```
+
+### Description
+
+What happens to a program's things when it crashes, for a module, which goes on. `pc-link` calls it when the PC is gone:
+
+- What it had open is closed. Changes to a database that weren't flushed are lost. Calls in progress that wait end with
+  `ERROR_GONE`.
+- Its [locks](#locks) are free, and the next to take each is told by `last_holder_died`.
+- Its children with `ends_with_parent` get "stop", and are ended by force 2 seconds later. The others go on, with
+  `parent` 0. It isn't told how any of them ends, but for one that was already ending.
+- Its `signals` are empty. Who had them open gets `ERROR_GONE`, and can open them again.
+
+It doesn't wait for the children, nor for the calls in progress.
+
+### Parameters
+
+- `number`: the module's. With that of a program, or of nobody, nothing happens.
+
+### Notes
+
+What another thread opens or starts for the module meanwhile may stay.
 
 ## processes_pause
 
@@ -591,6 +666,7 @@ typedef struct {
     char name[PROCESS_NAME_SIZE];
     const Thread *thread;
     bool ending;
+    bool module;
 } ProcessInfo;
 
 size_t processes_list(ProcessInfo *list, size_t size);
@@ -605,6 +681,7 @@ Describes the programs that haven't ended, the newest first:
 - `thread`: only to find it in [`threads_list`](platform.md#threads_list), which has its
   processor time and its stack.
 - `ending`: it was stopped, or ended itself, and its last call or its event isn't over yet.
+- `module`: it is a [module of the kernel](#modules-in-proc). `thread` is NULL.
 
 ### Parameters
 
@@ -612,7 +689,7 @@ Describes the programs that haven't ended, the newest first:
 
 ### Return value
 
-How many programs there are, even if they don't all fit. It stops counting at 1,000.
+How many programs and modules there are, even if they don't all fit. It stops counting at 1,000.
 
 ### Notes
 
@@ -633,7 +710,7 @@ void processes_end(void);
 
 Sends [`stop`](#signals) to all programs, so that those that answer it can save. Whoever is still there 2 seconds
 later is ended by force. Then it waits until all have ended and their events have returned. With only programs that
-don't open their `signals`, nothing waits for the 2 seconds.
+don't open their `signals`, nothing waits for the 2 seconds. [Modules](#modules-in-proc) stay, and get no `stop`.
 
 Paused programs continue, by whomever they were paused, or they couldn't answer. From the call
 on, `process_start_file` answers `CODE_REFUSED`, and `process_start_from` `ERROR_STOPPED`. `kernel_stop` and `kernel_restart` call it before

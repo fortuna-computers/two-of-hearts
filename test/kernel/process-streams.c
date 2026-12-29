@@ -438,7 +438,7 @@ static void test_stopped(void)
     Started s;
 
     start_waiting(&s, "r", "/dev/test/bytes", "");
-    CHECK(process_end(s.number));
+    CHECK(process_end(s.number) == OK);
     wait_end(&s);
     CHECK(s.end.reason == PROCESS_STOPPED);
     CHECK(stream_write(stream, "abc", 3, NULL, 0) == OK && read_now(stream) == OK);
@@ -448,7 +448,7 @@ static void test_stopped(void)
     Error e = OK; /* it says that it waits just before it writes, so ours may still go in */
     WAIT_SOON((e = stream_write(stream, "x", 1, NULL, 20)) == ERROR_TIME_LIMIT);
     CHECK(e == ERROR_TIME_LIMIT);
-    CHECK(process_end(s.number));
+    CHECK(process_end(s.number) == OK);
     wait_end(&s);
     CHECK(s.end.reason == PROCESS_STOPPED);
     while (read_now(stream) == OK)
@@ -487,7 +487,7 @@ static void test_left_open(void)
         if (how[0] == 's') {
             start_waiting(&s, "o", "/dev/test/pipe", how);
             CHECK(read_now(end) == ERROR_TIME_LIMIT); /* its writers are there */
-            CHECK(process_end(s.number));
+            CHECK(process_end(s.number) == OK);
         } else {
             start_program(&s, "o", "/dev/test/pipe", how);
         }
@@ -519,7 +519,7 @@ static void test_saved_at_the_end(void)
     CHECK(run("s", "/dev/test/values", "ea = 3\n").result == 0 && value_is(3));
     CHECK(run("s", "/dev/test/values", "ca = 4\n").reason == PROCESS_CRASHED && value_is(3));
     start_waiting(&s, "s", "/dev/test/values", "sa = 5\n");
-    CHECK(process_end(s.number));
+    CHECK(process_end(s.number) == OK);
     wait_end(&s);
     CHECK(s.end.reason == PROCESS_STOPPED && value_is(3) && logged_times(error) == 0);
     CHECK(run("s", "/dev/test/values", "fa = = 6\n").reason == PROCESS_FINISHED && value_is(3));
@@ -558,7 +558,7 @@ static void measure_stack(const char *path)
         CHECK(used < 12 * KB);
         process_leave(process);
     }
-    CHECK(process_end(s.number));
+    CHECK(process_end(s.number) == OK);
     wait_end(&s);
     CHECK(db_close(db) == OK);
 }

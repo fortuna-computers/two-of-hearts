@@ -95,7 +95,7 @@ static void wait_gone(int number)
 
 static void end(int number)
 {
-    CHECK(process_end(number));
+    CHECK(process_end(number) == OK);
     wait_gone(number);
 }
 
@@ -167,7 +167,7 @@ static void test_stop(void)
     CHECK(process_tell(number, "stop") == OK);
     thread_sleep(100);
     CHECK(is_running(number));
-    CHECK(process_end(number));
+    CHECK(process_end(number) == OK);
     CHECK(comes(heard, "ended %d stopped|", number));
 
     /* Opened, but by others, or only to write: "stop" still ends it, and isn't kept. */
@@ -233,7 +233,7 @@ static void test_ended(void)
     CHECK(comes(heard, "ended %d 7|", start_child(parent, false, "r", 7)));
     CHECK(comes(heard, "ended %d crash|", start_child(parent, false, "c", 0)));
     int number = start_child(parent, false, "z", 0);
-    CHECK(process_end(number));
+    CHECK(process_end(number) == OK);
     CHECK(comes(heard, "ended %d stopped|", number));
 
     /* It crashes while "stop" is on its way. */
@@ -313,7 +313,7 @@ static void check_parent(const char *how, int value, bool end_it)
 
     CHECK(is_running(parent));
     if (end_it)
-        CHECK(process_end(parent));
+        CHECK(process_end(parent) == OK);
     wait_gone(parent);
     uint64_t ended = time_now_us();
     wait_gone(simple);

@@ -43,7 +43,7 @@ void kernel_main(void)
     CHECK(runs(a) && runs(b));
     set(b, PRIORITY_PROGRAM_LOW);
     process_end(a->number); /* b goes on when it is alone */
-    WAIT_SOON(!process_end(a->number));
+    WAIT_SOON(process_end(a->number) != OK);
     CHECK(runs(b));
     processes_end();
     process_leave(a);

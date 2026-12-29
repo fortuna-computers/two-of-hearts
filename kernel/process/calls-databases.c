@@ -14,41 +14,13 @@ static char *copy_key_in(Process *process, long key, Error *error)
     return copy_text_in(process, (const char *)key, KEY_SIZE, error);
 }
 
-/* A database of the program and a key, during a call. */
-typedef struct {
-    Database *db;
-    char *key;
-} Use;
-
-/* After an error there is no end_use. */
-static Error begin_use(Process *process, long handle, long key, Use *use)
-{
-    void *db;
-    Error e;
-
-    use->key = copy_key_in(process, key, &e);
-    if (!use->key)
-        return e;
-    e = handle_begin(process, handle, HANDLE_DATABASE, &db);
-    if (e != OK)
-        mem_free(use->key);
-    else
-        use->db = db;
-    return e;
-}
-
-static void end_use(Process *process, long handle, Use *use)
-{
-    handle_end(process, handle);
-    mem_free(use->key);
-}
-
-/* What was opened becomes a handle, or is closed if it can't. *handle stays 0 after an error. */
+/* What was opened becomes a handle, or is closed if it can't. *handle is 0 after an error. */
 static Error give_handle(Process *process, Error e, HandleType type, void *open, const char *path,
                          long *handle)
 {
+    *handle = 0;
     if (e != OK)
-        return e;
+        return error_for_program(e);
     e = handle_add(process, type, open, path, handle);
     if (e != OK && type == HANDLE_DATABASE)
         db_abandon(open);
@@ -61,19 +33,26 @@ static Error give_handle(Process *process, Error e, HandleType type, void *open,
 
 /* ---- Opening and closing ---- */
 
+Error process_db_open(Process *process, const char *path, unsigned how, uint32_t limit_ms,
+                      long *handle, int *bad_line)
+{
+    Database *db;
+
+    *bad_line = 0;
+    Error e = db_open(path, how, &db, bad_line, limit_ms);
+    return give_handle(process, e, HANDLE_DATABASE, db, path, handle);
+}
+
 long call_db_open(Process *process, const long args[6])
 {
     int *to_line = (int *)args[3], line = 0;
     long handle = 0;
-    Database *db;
     Error e;
     char *path = copy_path_in(process, (const char *)args[0], &e);
 
-    if (path) {
-        e = db_open(path, (unsigned)args[1], &db, &line, (uint32_t)args[4]);
-        e = give_handle(process, e, HANDLE_DATABASE, db, path, &handle);
-        mem_free(path);
-    }
+    if (path)
+        e = process_db_open(process, path, (unsigned)args[1], (uint32_t)args[4], &handle, &line);
+    mem_free(path);
     /* If an address is bad, the program ends, and with it the handle. */
     if (copy_out(process, (long *)args[2], &handle, sizeof handle) && to_line)
         copy_out(process, to_line, &line, sizeof line);
@@ -82,107 +61,146 @@ long call_db_open(Process *process, const long args[6])
 
 long call_db_close(Process *process, const long args[6])
 {
-    return error_for_program(handle_close(process, args[0], HANDLE_DATABASE));
+    return process_close(process, args[0], HANDLE_DATABASE);
+}
+
+Error process_db_undo(Process *process, long handle)
+{
+    void *db;
+    Error e = handle_begin(process, handle, HANDLE_DATABASE, &db);
+
+    if (e == OK) {
+        db_undo(db);
+        handle_end(process, handle);
+    }
+    return e;
 }
 
 long call_db_undo(Process *process, const long args[6])
 {
-    void *db;
-    Error e = handle_begin(process, args[0], HANDLE_DATABASE, &db);
-
-    if (e == OK) {
-        db_undo(db);
-        handle_end(process, args[0]);
-    }
-    return error_for_program(e);
+    return process_db_undo(process, args[0]);
 }
 
 /* ---- Reading ---- */
 
+Error process_db_get_type(Process *process, long handle, const char *key, DbType *type)
+{
+    void *db;
+    Error e = handle_begin(process, handle, HANDLE_DATABASE, &db);
+
+    if (e == OK) {
+        e = db_get_type(db, key, type);
+        handle_end(process, handle);
+    }
+    return error_for_program(e);
+}
+
 long call_db_get_type(Process *process, const long args[6])
 {
     DbType type;
-    Use use;
-    Error e = begin_use(process, args[0], args[1], &use);
+    Error e;
+    char *key = copy_key_in(process, args[1], &e);
 
-    if (e == OK) {
-        e = db_get_type(use.db, use.key, &type);
-        end_use(process, args[0], &use);
-    }
+    if (key)
+        e = process_db_get_type(process, args[0], key, &type);
+    mem_free(key);
     if (e == OK)
         copy_out(process, (DbType *)args[2], &type, sizeof type);
     return error_for_program(e);
 }
 
-static Error get_simple(Process *process, const Use *use, DbType type, void *to)
+static Error get_value(Database *db, const char *key, DbValue *value, size_t *needed)
 {
-    bool boolean;
-    int64_t integer;
-    double decimal;
-    Error e;
-
-    switch (type) {
+    switch (value->type) {
     case DB_BOOL:
-        e = db_get_bool(use->db, use->key, &boolean);
-        if (e == OK)
-            copy_out(process, to, &boolean, sizeof boolean);
-        return e;
+        return db_get_bool(db, key, &value->boolean);
     case DB_INT:
-        e = db_get_int(use->db, use->key, &integer);
-        if (e == OK)
-            copy_out(process, to, &integer, sizeof integer);
-        return e;
+        return db_get_int(db, key, &value->integer);
     case DB_DECIMAL:
-        e = db_get_decimal(use->db, use->key, &decimal);
-        if (e == OK)
-            copy_out(process, to, &decimal, sizeof decimal);
-        return e;
+        return db_get_decimal(db, key, &value->decimal);
+    case DB_TEXT:
+        return db_get_text(db, key, value->text, value->text_size, needed);
     default:
         return ERROR_BAD_REQUEST;
     }
 }
 
-typedef Error GetText(Database *db, const char *key, char *text, size_t size, size_t *needed);
-
-/* args: the database, the key, and then as here. */
-static long get_text(Process *process, const long args[6], GetText *get, char *text, size_t size,
-                     size_t *to_needed)
+Error process_db_get(Process *process, long handle, const char *key, DbValue *value, size_t *needed)
 {
-    size_t needed = 0; /* never less than 1 if there is a text */
-    Use use;
+    void *db;
+    Error e = handle_begin(process, handle, HANDLE_DATABASE, &db);
 
-    if (!process_memory_ok(process, text, size, true))
-        return 0;
-    Error e = begin_use(process, args[0], args[1], &use);
+    *needed = 0; /* never less than 1 if there is a text */
     if (e == OK) {
-        e = get(use.db, use.key, text, size, &needed);
-        end_use(process, args[0], &use);
+        e = get_value(db, key, value, needed);
+        handle_end(process, handle);
     }
+    return error_for_program(e);
+}
+
+static void copy_value_out(Process *process, const DbValue *value, void *to)
+{
+    if (value->type == DB_BOOL)
+        copy_out(process, to, &value->boolean, sizeof value->boolean);
+    else if (value->type == DB_INT)
+        copy_out(process, to, &value->integer, sizeof value->integer);
+    else if (value->type == DB_DECIMAL)
+        copy_out(process, to, &value->decimal, sizeof value->decimal);
+}
+
+long call_db_get(Process *process, const long args[6])
+{
+    DbValue value = { .type = (DbType)args[2] };
+    void *to = (void *)args[3];
+    size_t needed = 0, *to_needed = value.type == DB_TEXT ? (size_t *)args[5] : NULL;
+    Error e;
+
+    if (value.type == DB_TEXT) {
+        value.text = to;
+        value.text_size = (size_t)args[4];
+        if (!process_memory_ok(process, to, value.text_size, true))
+            return 0;
+    }
+    char *key = copy_key_in(process, args[1], &e);
+    if (key)
+        e = process_db_get(process, args[0], key, &value, &needed);
+    mem_free(key);
+    if (e == OK)
+        copy_value_out(process, &value, to);
     if (needed > 0 && to_needed)
         copy_out(process, to_needed, &needed, sizeof needed);
     return error_for_program(e);
 }
 
-long call_db_get(Process *process, const long args[6])
+Error process_db_get_comment(Process *process, long handle, const char *key, char *text, size_t size,
+                             size_t *needed)
 {
-    DbType type = (DbType)args[2];
-    void *to = (void *)args[3];
-    Use use;
+    void *db;
+    Error e = handle_begin(process, handle, HANDLE_DATABASE, &db);
 
-    if (type == DB_TEXT)
-        return get_text(process, args, db_get_text, to, (size_t)args[4], (size_t *)args[5]);
-    Error e = begin_use(process, args[0], args[1], &use);
+    *needed = 0;
     if (e == OK) {
-        e = get_simple(process, &use, type, to);
-        end_use(process, args[0], &use);
+        e = db_get_comment(db, key, text, size, needed);
+        handle_end(process, handle);
     }
     return error_for_program(e);
 }
 
 long call_db_get_comment(Process *process, const long args[6])
 {
-    return get_text(process, args, db_get_comment, (char *)args[2], (size_t)args[3],
-                    (size_t *)args[4]);
+    char *text = (char *)args[2];
+    size_t size = (size_t)args[3], needed = 0;
+    Error e;
+
+    if (!process_memory_ok(process, text, size, true))
+        return 0;
+    char *key = copy_key_in(process, args[1], &e);
+    if (key)
+        e = process_db_get_comment(process, args[0], key, text, size, &needed);
+    mem_free(key);
+    if (needed > 0 && args[4])
+        copy_out(process, (size_t *)args[4], &needed, sizeof needed);
+    return error_for_program(e);
 }
 
 /* ---- Changing ---- */
@@ -219,48 +237,82 @@ static Error copy_value_in(Process *process, DbType type, const void *from, DbVa
     return ok ? OK : ERROR_STOPPED;
 }
 
-static Error set_value(const Use *use, const DbValue *value)
+static Error set_value(Database *db, const char *key, const DbValue *value)
 {
     switch (value->type) {
     case DB_NULL:
-        return db_set_null(use->db, use->key);
+        return db_set_null(db, key);
     case DB_BOOL:
-        return db_set_bool(use->db, use->key, value->boolean);
+        return db_set_bool(db, key, value->boolean);
     case DB_INT:
-        return db_set_int(use->db, use->key, value->integer);
+        return db_set_int(db, key, value->integer);
     case DB_DECIMAL:
-        return db_set_decimal(use->db, use->key, value->decimal);
+        return db_set_decimal(db, key, value->decimal);
     case DB_TEXT:
-        return db_set_text(use->db, use->key, value->text);
+        return db_set_text(db, key, value->text);
     default:
-        return db_set_empty(use->db, use->key, value->type);
+        return db_set_empty(db, key, value->type);
     }
+}
+
+Error process_db_set(Process *process, long handle, const char *key, const DbValue *value)
+{
+    void *db;
+    Error e = handle_begin(process, handle, HANDLE_DATABASE, &db);
+
+    if (e == OK) {
+        e = set_value(db, key, value);
+        handle_end(process, handle);
+    }
+    return error_for_program(e);
 }
 
 long call_db_set(Process *process, const long args[6])
 {
     DbValue value;
-    Use use;
+    char *key = NULL;
     Error e = copy_value_in(process, (DbType)args[2], (const void *)args[3], &value);
 
     if (e == OK)
-        e = begin_use(process, args[0], args[1], &use);
-    if (e == OK) {
-        e = set_value(&use, &value);
-        end_use(process, args[0], &use);
-    }
+        key = copy_key_in(process, args[1], &e);
+    if (key)
+        e = process_db_set(process, args[0], key, &value);
+    mem_free(key);
     mem_free(value.text);
+    return error_for_program(e);
+}
+
+Error process_db_remove(Process *process, long handle, const char *key)
+{
+    void *db;
+    Error e = handle_begin(process, handle, HANDLE_DATABASE, &db);
+
+    if (e == OK) {
+        e = db_remove(db, key);
+        handle_end(process, handle);
+    }
     return error_for_program(e);
 }
 
 long call_db_remove(Process *process, const long args[6])
 {
-    Use use;
-    Error e = begin_use(process, args[0], args[1], &use);
+    Error e;
+    char *key = copy_key_in(process, args[1], &e);
+
+    if (key)
+        e = process_db_remove(process, args[0], key);
+    mem_free(key);
+    return error_for_program(e);
+}
+
+Error process_db_set_comment(Process *process, long handle, const char *key, const char *text)
+{
+    void *db;
+    Error e = handle_begin(process, handle, HANDLE_DATABASE, &db);
 
     if (e == OK) {
-        e = db_remove(use.db, use.key);
-        end_use(process, args[0], &use);
+        e = db_set_comment(db, key, text);
+        handle_end(process, handle);
     }
     return error_for_program(e);
 }
@@ -269,73 +321,111 @@ long call_db_set_comment(Process *process, const long args[6])
 {
     const char *from = (const char *)args[2];
     char *text = NULL;
-    Use use;
-    Error e = OK;
+    Error e;
 
     if (from && !(text = copy_text_in(process, from, DB_TEXT_MAX, &e)))
         return error_for_program(e);
-    e = begin_use(process, args[0], args[1], &use);
-    if (e == OK) {
-        e = db_set_comment(use.db, use.key, text);
-        end_use(process, args[0], &use);
-    }
+    char *key = copy_key_in(process, args[1], &e);
+    if (key)
+        e = process_db_set_comment(process, args[0], key, text);
+    mem_free(key);
     mem_free(text);
+    return error_for_program(e);
+}
+
+Error process_db_move(Process *process, long from, const char *key, long to, const char *new_key,
+                      bool replace)
+{
+    void *from_db, *to_db;
+    Error e = handle_begin(process, from, HANDLE_DATABASE, &from_db);
+
+    if (e != OK)
+        return e;
+    e = handle_begin(process, to, HANDLE_DATABASE, &to_db); /* it may be the same handle */
+    if (e == OK) {
+        e = db_move(from_db, key, to_db, new_key, replace);
+        handle_end(process, to);
+    }
+    handle_end(process, from);
     return error_for_program(e);
 }
 
 long call_db_move(Process *process, const long args[6])
 {
-    void *to;
-    Use from;
     Error e;
-    char *new_key = copy_key_in(process, args[3], &e);
+    char *key = NULL, *new_key = copy_key_in(process, args[3], &e);
 
-    if (!new_key)
-        return error_for_program(e);
-    e = begin_use(process, args[0], args[1], &from);
-    if (e == OK) {
-        e = handle_begin(process, args[2], HANDLE_DATABASE, &to); /* it may be the same handle */
-        if (e == OK) {
-            e = db_move(from.db, from.key, to, new_key, args[4] != 0);
-            handle_end(process, args[2]);
-        }
-        end_use(process, args[0], &from);
-    }
+    if (new_key)
+        key = copy_key_in(process, args[1], &e);
+    if (key)
+        e = process_db_move(process, args[0], key, args[2], new_key, args[4] != 0);
+    mem_free(key);
     mem_free(new_key);
+    return error_for_program(e);
+}
+
+Error process_db_subscribe(Process *process, long handle, const char *key, long *changes)
+{
+    Stream *stream = NULL;
+    void *db;
+    Error e = handle_begin(process, handle, HANDLE_DATABASE, &db);
+
+    if (e == OK) {
+        e = db_subscribe(db, key, &stream);
+        handle_end(process, handle);
+    }
+    return give_handle(process, e, HANDLE_STREAM, stream, "", changes);
+}
+
+/* For the two calls that give a handle for a key. */
+static long open_at_key(Process *process, const long args[6],
+                        Error (*open)(Process *process, long handle, const char *key, long *opened))
+{
+    long opened = 0;
+    Error e;
+    char *key = copy_key_in(process, args[1], &e);
+
+    if (key)
+        e = open(process, args[0], key, &opened);
+    mem_free(key);
+    copy_out(process, (long *)args[2], &opened, sizeof opened);
     return error_for_program(e);
 }
 
 long call_db_subscribe(Process *process, const long args[6])
 {
-    long handle = 0;
-    Stream *changes;
-    Use use;
-    Error e = begin_use(process, args[0], args[1], &use);
-
-    if (e == OK) {
-        e = db_subscribe(use.db, use.key, &changes);
-        end_use(process, args[0], &use);
-        e = give_handle(process, e, HANDLE_STREAM, changes, "", &handle);
-    }
-    copy_out(process, (long *)args[2], &handle, sizeof handle);
-    return error_for_program(e);
+    return open_at_key(process, args, process_db_subscribe);
 }
 
 /* ---- Going through the values ---- */
 
-long call_db_keys_start(Process *process, const long args[6])
+Error process_db_keys_start(Process *process, long handle, const char *inside, long *keys)
 {
-    long handle = 0;
-    Keys *keys;
-    Use use;
-    Error e = begin_use(process, args[0], args[1], &use);
+    Keys *started = NULL;
+    void *db;
+    Error e = handle_begin(process, handle, HANDLE_DATABASE, &db);
 
     if (e == OK) {
-        e = db_keys_start(use.db, use.key, &keys);
-        end_use(process, args[0], &use);
-        e = give_handle(process, e, HANDLE_KEYS, keys, "", &handle);
+        e = db_keys_start(db, inside, &started);
+        handle_end(process, handle);
     }
-    copy_out(process, (long *)args[2], &handle, sizeof handle);
+    return give_handle(process, e, HANDLE_KEYS, started, "", keys);
+}
+
+long call_db_keys_start(Process *process, const long args[6])
+{
+    return open_at_key(process, args, process_db_keys_start);
+}
+
+Error process_db_keys_next(Process *process, long keys, char *name, size_t size, DbValue *value)
+{
+    void *open;
+    Error e = handle_begin(process, keys, HANDLE_KEYS, &open);
+
+    if (e == OK) {
+        e = db_keys_next(open, name, size, value);
+        handle_end(process, keys);
+    }
     return error_for_program(e);
 }
 
@@ -344,38 +434,39 @@ long call_db_keys_next(Process *process, const long args[6])
     char *name = (char *)args[1];
     size_t size = (size_t)args[2];
     DbValue value;
-    void *keys;
 
     if (!copy_in(process, &value, (const DbValue *)args[3], sizeof value) ||
         !process_memory_ok(process, value.text, value.text_size, true) ||
         (name && !process_memory_ok(process, name, size, true)))
         return 0;
-    Error e = handle_begin(process, args[0], HANDLE_KEYS, &keys);
-    if (e == OK) {
-        e = db_keys_next(keys, name, size, &value);
-        handle_end(process, args[0]);
-    }
+    Error e = process_db_keys_next(process, args[0], name, size, &value);
     copy_out(process, (DbValue *)args[3], &value, sizeof value);
-    return error_for_program(e);
+    return e;
+}
+
+Error process_db_keys_enter(Process *process, long keys, long *inside)
+{
+    Keys *entered = NULL;
+    void *open;
+    Error e = handle_begin(process, keys, HANDLE_KEYS, &open);
+
+    if (e == OK) {
+        e = db_keys_enter(open, &entered);
+        handle_end(process, keys);
+    }
+    return give_handle(process, e, HANDLE_KEYS, entered, "", inside);
 }
 
 long call_db_keys_enter(Process *process, const long args[6])
 {
-    long handle = 0;
-    void *keys;
-    Keys *inside;
-    Error e = handle_begin(process, args[0], HANDLE_KEYS, &keys);
+    long inside;
+    Error e = process_db_keys_enter(process, args[0], &inside);
 
-    if (e == OK) {
-        e = db_keys_enter(keys, &inside);
-        handle_end(process, args[0]);
-        e = give_handle(process, e, HANDLE_KEYS, inside, "", &handle);
-    }
-    copy_out(process, (long *)args[1], &handle, sizeof handle);
-    return error_for_program(e);
+    copy_out(process, (long *)args[1], &inside, sizeof inside);
+    return e;
 }
 
 long call_db_keys_end(Process *process, const long args[6])
 {
-    return error_for_program(handle_close(process, args[0], HANDLE_KEYS));
+    return process_close(process, args[0], HANDLE_KEYS);
 }

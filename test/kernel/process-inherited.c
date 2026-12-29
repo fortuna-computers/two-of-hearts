@@ -410,11 +410,11 @@ static void test_parent_ends(void)
     long to = open_in_parent("/dev/test/pipe", OPEN_WRITE);
 
     CHECK(start_one("s", "", "", "output", to) == OK);
-    CHECK(process_end(parent->number));
+    CHECK(process_end(parent->number) == OK);
     wait_children(); /* now it is the only one */
     CHECK(read_now(end) == ERROR_TIME_LIMIT);
     CHECK(start_one("s", "", "", "output", to) == ERROR_STOPPED);
-    CHECK(process_end(child));
+    CHECK(process_end(child) == OK);
     WAIT_SOON(processes_list(NULL, 0) == 0);
     CHECK(read_now(end) == ERROR_STREAM_END);
     CHECK(stream_close(end) == OK);

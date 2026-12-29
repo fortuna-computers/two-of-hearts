@@ -9,6 +9,7 @@
 #include "packet.h"
 #include "platform.h"
 #include "platform_limits.h"
+#include "process.h"
 
 static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "the messages are copied as they are");
 static_assert(sizeof(AnswerStart) % 8 == 0, "the struct after it must be aligned");
@@ -34,6 +35,7 @@ static Lock requests_lock; /* covers the list and each state */
 static Request *first;
 static Thread *threads[PC_LINK_WORK_THREADS]; /* set before the first request */
 static void (*tell_finished)(void);
+static int own_number; /* in /proc, as the parent of what the PC starts; 0: not there */
 
 void requests_init(void (*finished)(void))
 {
@@ -109,8 +111,18 @@ static void run_requests(void *arg)
     }
 }
 
+/* Not there in the test build, which starts the link before the programs. */
+static void add_to_proc(void)
+{
+    Error e = process_add_module("pc-link", &own_number);
+
+    if (e != OK && e != ERROR_NOT_SUPPORTED)
+        kernel_crash("cannot put the PC link in /proc: %s", error_text(e));
+}
+
 void requests_start(void)
 {
+    add_to_proc();
     for (unsigned i = 0; i < PC_LINK_WORK_THREADS; i++) {
         threads[i] = thread_create("pc-link-work", run_requests, NULL, PC_LINK_WORK_STACK_SIZE,
                                    PRIORITY_NORMAL);
@@ -163,6 +175,8 @@ void requests_forget(void)
         else
             place = &request->next;
     }
+    if (own_number)
+        process_forget_all(own_number);
 }
 
 static bool is_finished(const Request *request)

@@ -178,25 +178,25 @@ wait_line() {
 start hello --program "$PROGRAMS/hello.prog"
 wait_line hello 'hello: Hello from a program'
 wait_line hello 'hello: Goodbye'
-wait_line hello 'program: hello \(1\) finished, result 0'
+wait_line hello 'program: hello \(2\) finished, result 0'
 kill -0 $pid || fail "the emulator ended with its program"
 stop $pid hello INT
 
 start crash --program "$PROGRAMS/bad-write.prog"
-wait_line crash 'program: ERROR: bad-write \(1\) crashed: write to 0x8, in .*'
+wait_line crash 'program: ERROR: bad-write \(2\) crashed: write to 0x8, in .*'
 stop $pid crash INT
 
 start asleep --program "$PROGRAMS/sleep-forever.prog"
 wait_line asleep 'sleep-forever: sleeping'
 stop $pid asleep INT
-wait_line asleep 'program: sleep-forever \(1\) stopped'
+wait_line asleep 'program: sleep-forever \(2\) stopped'
 
 # ThreadSanitizer delays signals, so there a stuck program would never end.
 if [ -z "$SANITIZE" ]; then
     start stuck --program "$PROGRAMS/stuck.prog"
     sleep 0.2
     stop $pid stuck INT
-    wait_line stuck 'program: stuck \(1\) stopped'
+    wait_line stuck 'program: stuck \(2\) stopped'
 fi
 
 echo 'This is only a text, long enough to have the header of a program inside.' >"$tmp/text-file"

@@ -1,4 +1,5 @@
-/* /proc: the programs that are running, each with a folder that describes it. Removing the folder ends
+/* /proc: the programs that are running, each with a folder that describes it, and the modules of the kernel that
+ * are there as if they were programs. Removing the folder ends
  * the program, and creating `pause` in it pauses it. The names that programs registered are there too, from names.c. */
 #include <limits.h>
 #include <stdio.h>
@@ -218,7 +219,7 @@ static Error list_process(Resource *resource, const char *inside, Names *names)
     Error e = names_add(names, "info", &fixed);
     if (e == OK && process_has_pause(process))
         e = names_add(names, "pause", &fixed);
-    if (e == OK)
+    if (e == OK && !process->module)
         e = names_add(names, "settings", &settings);
     return e == OK ? names_add(names, "signals", &signals) : e;
 }
@@ -252,6 +253,8 @@ static Error update_process(Resource *resource, const DbChange *changes)
 
         if (e != OK)
             return e;
+        if (process->module)
+            return ERROR_NOT_SUPPORTED;
         if (pause == paused)
             return pause ? ERROR_FILE_EXISTS : ERROR_NOT_FOUND;
         paused = pause;
@@ -355,8 +358,10 @@ static Error check_change(const DbChange *change)
         return ERROR_NOT_SUPPORTED;
     Process *process = use_numbered(change->key);
     if (process) {
+        bool module = process->module;
+
         process_leave(process);
-        return OK;
+        return module ? ERROR_NOT_SUPPORTED : OK;
     }
     return look_at_key(change->key, &field, &entry) == OK ? ERROR_FILE_READ_ONLY /* a registered name */
                                                           : ERROR_FILE_NOT_FOUND;
@@ -375,7 +380,7 @@ static Error update_all(Resource *resource, const DbChange *changes)
             return e;
     }
     for (const DbChange *c = changes; c->action; c++)
-        process_end(read_number(c->key, &rest)); /* false: it has just ended by itself */
+        process_end(read_number(c->key, &rest)); /* ERROR_GONE: it has just ended by itself */
     return OK;
 }
 
@@ -421,7 +426,7 @@ static ProcessResource *resource_at(Process *process, const char *rest, const Re
         *functions = &info;
         return &process->info;
     }
-    if (strcmp(rest, "/settings") == 0) {
+    if (strcmp(rest, "/settings") == 0 && !process->module) {
         *functions = &settings;
         return &process->settings;
     }

@@ -151,7 +151,7 @@ static void test_process_end(void)
     thread_sleep(50);
     CHECK(atomic_load(&ended) == 0);
 
-    CHECK(process_end(first));
+    CHECK(process_end(first) == OK);
     WAIT_SOON(atomic_load(&ended) != 0);
     CHECK(atomic_load(&ended) == 1);
 

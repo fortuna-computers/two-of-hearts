@@ -4,6 +4,7 @@
 
 #include <stdatomic.h>
 
+#include "calls-kernel.h"
 #include "handles.h"
 #include "inherited.h"
 #include "memory-more.h"
@@ -24,6 +25,7 @@ struct Process {
     char name[PROCESS_NAME_SIZE];
     char *path;            /* as it was given; "" from process_start_file */
     bool ends_with_parent;
+    bool module; /* process_add_module: no code and no thread, and it never ends */
     Code *code; /* NULL once it has ended */
     Thread *thread;
     ProcessEndedEvent *ended_event;
@@ -64,11 +66,8 @@ Process *process_self(void);
 /* Registers /proc. Only modules_init and the tests call it. */
 void process_folder_init(void);
 
-/* The one with this number, or the first with a larger one. It then stays in memory until
- * process_leave, even if it ends. NULL if there is none. */
-Process *process_use(int number);
+/* As process_use, or the first with a larger number. */
 Process *process_use_next(int number);
-void process_leave(Process *process);
 
 typedef enum { PROCESS_RUNNING, PROCESS_PAUSED, PROCESS_ENDING } ProcessState;
 
@@ -104,7 +103,7 @@ bool process_has_pause(const Process *process);
 
 /* Pauses or continues it, and tells its parent, and itself if it opened its signals. ERROR_FILE_EXISTS: it
  * is paused already. ERROR_NOT_FOUND: it isn't. ERROR_GONE: it is ending or has ended. In any thread, also
- * its own: then it stops once its call has ended. */
+ * its own: then it stops once its call has ended. ERROR_NOT_SUPPORTED: a module. */
 Error process_change_pause(Process *process, bool pause);
 
 /* ---- For its signals ---- */

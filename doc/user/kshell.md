@@ -341,11 +341,13 @@ folder, but not those above it. When they work, `unset`, `rm` and `mkdir` print 
 
 `ps` has a line for each program: its number, its name, the processor time it has used, and
 the most it has ever used of its stack, in bytes. `ending` marks one that was stopped, or ended
-itself, but isn't gone yet. `ps 12` shows the same for one program.
+itself, but isn't gone yet. `ps 12` shows the same for one program. `kernel` marks a part of the kernel that is in the
+list because it can start programs, such as `pc-link`, which does it for a PC: it can't be ended or paused.
 
 ```
 number  name                                     time  stack used
-     1  hello                                 0.013 s  9984 of 262144
+     1  pc-link                                     -  -  kernel
+     2  hello                                 0.013 s  9984 of 262144
 ```
 
 `kill 12` ends a program, also one that is paused or stuck, and prints `12 ended`. If it isn't gone

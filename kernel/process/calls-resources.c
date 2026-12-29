@@ -12,6 +12,11 @@
 #include "stream.h"
 #include "wait.h"
 
+Error process_close(Process *process, long handle, HandleType type)
+{
+    return error_for_program(handle_close(process, handle, type));
+}
+
 /* ---- Waiting ---- */
 
 /* For res_wait with nothing to wait for. Without the resolver, which may not be there. */
@@ -62,44 +67,59 @@ static Error wait_streams(Process *process, Wait *waits, int count, uint32_t lim
     return e;
 }
 
+Error process_res_wait(Process *process, Wait *waits, int count, uint32_t limit_ms)
+{
+    if (count < 0 || count > WAIT_MOST)
+        return ERROR_BAD_REQUEST;
+    if (count == 0)
+        return only_sleep(process, limit_ms);
+    return error_for_program(wait_streams(process, waits, count, limit_ms));
+}
+
 long call_res_wait(Process *process, const long args[6])
 {
     Wait *to = (Wait *)args[0], waits[WAIT_MOST];
     int count = (int)args[1];
     uint32_t limit_ms = (uint32_t)args[2];
 
-    if (count < 0 || count > WAIT_MOST)
-        return ERROR_BAD_REQUEST;
-    if (count == 0)
-        return only_sleep(process, limit_ms);
+    if (count <= 0 || count > WAIT_MOST) /* nothing to copy, and perhaps wrong */
+        return process_res_wait(process, NULL, count, limit_ms);
     size_t size = (size_t)count * sizeof *waits;
     if (!process_memory_ok(process, to, size, true) || !copy_in(process, waits, to, size))
         return 0;
-    Error e = wait_streams(process, waits, count, limit_ms);
+    Error e = process_res_wait(process, waits, count, limit_ms);
     for (int i = 0; i < count; i++) /* only this: another thread may have changed the rest */
         if (!copy_out(process, &to[i].ready, &waits[i].ready, sizeof to[i].ready))
             return 0;
-    return error_for_program(e);
+    return e;
 }
 
 /* ---- Saving ---- */
 
-long call_res_flush(Process *process, const long args[6])
+Error process_res_flush(Process *process, long handle, int *bad_line)
 {
-    int *to = (int *)args[1], bad_line = 0;
     HandleType type;
     void *open;
-    Error e = handle_begin_any(process, args[0], &type, &open);
+    Error e = handle_begin_any(process, handle, &type, &open);
 
+    *bad_line = 0;
     if (e == OK) {
-        e = type == HANDLE_STREAM  ? stream_flush(open, &bad_line)
-            : type == HANDLE_BLOCK ? block_flush(open, &bad_line)
+        e = type == HANDLE_STREAM  ? stream_flush(open, bad_line)
+            : type == HANDLE_BLOCK ? block_flush(open, bad_line)
                                    : db_flush(open);
-        handle_end(process, args[0]);
+        handle_end(process, handle);
     }
+    return error_for_program(e);
+}
+
+long call_res_flush(Process *process, const long args[6])
+{
+    int *to = (int *)args[1], bad_line;
+    Error e = process_res_flush(process, args[0], &bad_line);
+
     if (to)
         copy_out(process, to, &bad_line, sizeof bad_line);
-    return error_for_program(e);
+    return e;
 }
 
 /* ---- What it is ---- */

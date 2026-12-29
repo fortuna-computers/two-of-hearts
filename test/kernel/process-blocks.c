@@ -242,7 +242,7 @@ static void test_shared(Database *shared)
     WAIT_SOON(begins_with(BLOCK_PATH, "abc"));
     CHECK(run_program("w", BLOCK_PATH, "cX").reason == PROCESS_CRASHED);
     CHECK(begins_with(BLOCK_PATH, "Xbc") && block_resize(block, 5) == ERROR_BLOCK_MAPPED);
-    CHECK(process_end(s[0].number));
+    CHECK(process_end(s[0].number) == OK);
     wait_end(&s[0]);
     wait_programs(0);
     CHECK(s[0].end.reason == PROCESS_STOPPED);
@@ -267,7 +267,7 @@ static void test_file(void)
     start_program(&waiting, "w", FILE_PATH, "sfgh");
     WAIT_SOON(begins_with(FILE_PATH, "fgh"));
     CHECK(run_program("w", FILE_PATH, "cX").reason == PROCESS_CRASHED);
-    CHECK(process_end(waiting.number));
+    CHECK(process_end(waiting.number) == OK);
     wait_end(&waiting);
     wait_programs(0);
     CHECK(waiting.end.reason == PROCESS_STOPPED && begins_with(FILE_PATH, "Xgh3456789"));

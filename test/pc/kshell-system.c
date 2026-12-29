@@ -60,6 +60,13 @@ static void test_ps(void)
     processes_end();
     CHECK(atomic_load(&ended) == 3);
     PRINTS("ps", "No program is running.\n");
+
+    int number = 0; /* a module of the kernel, which has no thread */
+    CHECK(process_add_module("module", &number) == OK && number == 4);
+    PRINTS("ps", NULL);
+    CHECK(printed("     4  module                                      -  -  kernel\n"));
+    PRINTS("ps 4", "number      4\nname        module\ntime        -\nstack used  -\nkernel      yes\n");
+    PRINTS("kill 4", "!4: part of the kernel, so it can't be ended\n");
 }
 
 /* Two pages, of which only the first can be read. */

@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "error.h"
 #include "platform.h"
 #include "process-start.h"
 
@@ -50,8 +51,20 @@ CodeStatus process_start_file(const char *name, const void *file, size_t size,
  * OK. In a thread of thread_create. */
 Error process_start_from(int parent, const ProcessDescription *description, int *number);
 
-/* Asks and returns at once. False if there is none with this number. */
-bool process_end(int number);
+/* Asks and returns at once. ERROR_GONE: there is none with this number. ERROR_NOT_SUPPORTED: it is a module of
+ * the kernel. */
+Error process_end(int number);
+
+/* ---- Modules of the kernel that are a parent like any other: a number, `info` and `signals` in /proc ---- */
+
+/* It has no program and no thread, can't be paused, and never ends. "stop" to it is a message like the others.
+ * ERROR_NO_MEMORY; ERROR_NOT_SUPPORTED: before processes_init. number is set only by OK. */
+Error process_add_module(const char *name, int *number);
+
+/* As when a program crashes, but the module stays: what it had open is closed, without saving; its locks are
+ * free; its children with ends_with_parent get "stop", and the others go on without a parent; and its signals
+ * are empty: who had them open gets ERROR_GONE. Only for a module. Never waits for a program. */
+void process_forget_all(int number);
 
 /* All programs, also those that start afterwards. Pausing twice is as once. For kshell: one that is paused in
  * /proc stays so after processes_resume. */
@@ -64,10 +77,11 @@ typedef struct {
     char name[PROCESS_NAME_SIZE];
     const Thread *thread; /* to find it in threads_list */
     bool ending;
+    bool module; /* of the kernel, from process_add_module: thread is NULL */
 } ProcessInfo;
 
-/* Fills at most size entries, the newest programs first, and returns how many programs there are,
- * at most 1,000. After parts_crashed it takes no lock, and ends where the list is damaged. */
+/* Fills at most size entries, the newest programs first, and returns how many there are,
+ * at most 1,000, modules too. After parts_crashed it takes no lock, and ends where the list is damaged. */
 size_t processes_list(ProcessInfo *list, size_t size);
 
 /* Sends "stop" to all, gives them 2 seconds to save, ends the rest by force, and waits. Paused programs

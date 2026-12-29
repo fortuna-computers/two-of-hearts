@@ -35,7 +35,7 @@ static void set_limit(int number, int64_t limit)
 
 static void stop(Started *s)
 {
-    CHECK(process_end(s->number));
+    CHECK(process_end(s->number) == OK);
     wait_end(s);
     CHECK(s->end.reason == PROCESS_STOPPED);
 }

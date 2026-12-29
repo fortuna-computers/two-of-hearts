@@ -97,9 +97,11 @@ try 0 '"folder"' "${one[@]}" do resolver get / tmp/type
 try 1 'no such thing' "${one[@]}" do resolver get /tmp nothing
 try 1 'of another type' "${one[@]}" do resolver read /tmp
 try 0 '/proc: folder' "${one[@]}" do resolver find /proc
-try 0 '/proc/1/info: database' "${one[@]}" do resolver find /proc/1/info
-try 0 '"running"' "${one[@]}" do resolver get /proc/1/info state
-try 1 'no such file or folder' "${one[@]}" do resolver find /proc/2
+try 0 '/proc/1/signals: stream' "${one[@]}" do resolver find /proc/1/signals
+try 0 '"pc-link"' "${one[@]}" do resolver get /proc/1/info name
+try 0 '/proc/2/info: database' "${one[@]}" do resolver find /proc/2/info # that of --program
+try 0 '"running"' "${one[@]}" do resolver get /proc/2/info state
+try 1 'no such file or folder' "${one[@]}" do resolver find /proc/3
 try 0 'object: sound' "${one[@]}" do resolver get /rom/settings.toml /
 try 0 '70' "${one[@]}" do resolver get /rom/settings.toml sound/volume
 

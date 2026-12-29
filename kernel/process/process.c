@@ -83,7 +83,14 @@ static Process *find(int number)
     return process;
 }
 
-/* Its children go on without a parent. */
+/* Its children go on without a parent, but for those that must end with it and haven't been told yet. */
+static void leave_children(int parent)
+{
+    for (Process *p = processes; p; p = p->next)
+        if (p->parent == parent && (!p->ends_with_parent || p->end_at))
+            p->parent = 0;
+}
+
 static void remove_from_list(Process *process)
 {
     Process **link = &processes;
@@ -92,9 +99,7 @@ static void remove_from_list(Process *process)
         link = &(*link)->next;
     *link = process->next;
     process->gone = true;
-    for (Process *p = processes; p; p = p->next)
-        if (p->parent == process->number)
-            p->parent = 0;
+    leave_children(process->number); /* stop_children has told the others */
 }
 
 /* The kernel (0), or a program that neither is ending nor has ended. */
@@ -113,7 +118,7 @@ Process *process_self(void)
 
     lock(&processes_lock);
     Process *process = processes;
-    while (process && process->thread != self)
+    while (process && (process->module || process->thread != self))
         process = process->next;
     unlock(&processes_lock);
     return process;
@@ -450,6 +455,48 @@ CodeStatus process_start_file(const char *name, const void *file, size_t size,
     return process_load(&new, number);
 }
 
+/* ---- Modules ---- */
+
+Error process_add_module(const char *name, int *number)
+{
+    if (!atomic_load(&initialized))
+        return ERROR_NOT_SUPPORTED;
+    Process *process = mem_alloc(sizeof *process);
+    char *path = copy_text("");
+    if (!process || !path) {
+        mem_free(process);
+        mem_free(path);
+        return ERROR_NO_MEMORY;
+    }
+    *process = (Process){ .path = path, .module = true, .answers_stop = true, .started = clock_now(),
+                          .users = 1 };
+    copy_name(process->name, name);
+    lock(&processes_lock);
+    process->number = *number = new_number();
+    process->next = processes;
+    processes = process;
+    unlock(&processes_lock);
+    return OK;
+}
+
+void process_forget_all(int number)
+{
+    Process *process = process_use(number);
+
+    if (!process)
+        return;
+    if (process->module) {
+        process_locks_released(process, NULL);
+        handles_abandon_all(process);
+        stop_children(number);
+        lock(&processes_lock);
+        leave_children(number);
+        unlock(&processes_lock);
+        signals_empty(process); /* last, since closing may have said something */
+    }
+    process_leave(process);
+}
+
 /* ---- Pausing ---- */
 
 /* code_pause waits with the lock held, but never for a program that wants the lock: one that is
@@ -459,7 +506,7 @@ void processes_pause(void)
     lock(&processes_lock);
     all_paused = true;
     for (Process *process = processes; process; process = process->next)
-        if (!process->ended)
+        if (!process->ended && !process->module)
             code_pause(process->thread);
     unlock(&processes_lock);
 }
@@ -469,7 +516,7 @@ void processes_resume(void)
     lock(&processes_lock);
     all_paused = false;
     for (Process *process = processes; process; process = process->next)
-        if (!process->ended && !process->paused)
+        if (!process->ended && !process->paused && !process->module)
             code_resume(process->thread);
     unlock(&processes_lock);
 }
@@ -485,6 +532,8 @@ bool process_has_pause(const Process *process)
 /* With both locks held. */
 static Error change_pause(Process *process, bool pause)
 {
+    if (process->module)
+        return ERROR_NOT_SUPPORTED;
     if (process->ended || atomic_load(&process->ending))
         return ERROR_GONE;
     if (process->paused == pause)
@@ -549,7 +598,7 @@ size_t processes_list(ProcessInfo *list, size_t size)
             continue;
         list[count] = (ProcessInfo){
             .number = p->number, .parent = p->parent, .thread = p->thread,
-            .ending = atomic_load(&p->ending)
+            .ending = atomic_load(&p->ending), .module = p->module
         };
         memcpy(list[count].name, p->name, sizeof list[count].name - 1);
     }
@@ -588,7 +637,7 @@ bool process_look(const Process *process, ProcessState *state, int *parent)
     bool here = !process->gone;
     *parent = process->parent;
     *state = process->ended || atomic_load(&process->ending) ? PROCESS_ENDING
-             : all_paused || process->paused ? PROCESS_PAUSED : PROCESS_RUNNING;
+             : (all_paused && !process->module) || process->paused ? PROCESS_PAUSED : PROCESS_RUNNING;
     unlock(&processes_lock);
     return here;
 }
@@ -599,7 +648,7 @@ bool process_cpu_time(const Process *process, uint64_t *us)
 
     lock(&processes_lock);
     bool here = !process->gone;
-    if (here) /* its thread can't end while it is on the list */
+    if (here && !process->module) /* its thread can't end while it is on the list */
         thread_info(process->thread, &info);
     unlock(&processes_lock);
     *us = info.cpu_us;
@@ -661,15 +710,30 @@ void process_uncount_memory(Process *process, size_t size)
 
 /* ---- Stopping ---- */
 
-bool process_end(int number)
+Error process_end(int number)
 {
+    Error e = OK;
+
     lock(&processes_lock);
     Process *process = find(number);
-    bool found = process && !process->ended;
-    if (found)
+    if (!process || process->ended)
+        e = ERROR_GONE;
+    else if (process->module)
+        e = ERROR_NOT_SUPPORTED;
+    else
         stop_locked(process);
     unlock(&processes_lock);
-    return found;
+    return e;
+}
+
+/* The newest one that isn't a module, or NULL. With the lock held. */
+static const Process *any_program(void)
+{
+    const Process *process = processes;
+
+    while (process && process->module)
+        process = process->next;
+    return process;
 }
 
 /* With the lock held; without it while it sleeps. */
@@ -677,7 +741,7 @@ static void wait_none(uint64_t limit_us)
 {
     uint64_t start = time_now_us();
 
-    while (processes && time_now_us() - start < limit_us) {
+    while (any_program() && time_now_us() - start < limit_us) {
         unlock(&processes_lock);
         thread_sleep(1);
         lock(&processes_lock);
@@ -700,7 +764,8 @@ static void ask_all_to_stop(void)
 
     for (int number = 0; (process = process_use_next(number)); process_leave(process)) {
         number = process->number;
-        process_tell(number, "stop");
+        if (!process->module)
+            process_tell(number, "stop");
     }
 }
 
@@ -718,11 +783,12 @@ void processes_end(void)
     lock(&processes_lock);
     wait_none(ANSWER_US);
     for (Process *process = processes; process; process = process->next)
-        if (!process->ended)
+        if (!process->ended && !process->module)
             stop_locked(process);
     wait_none(SLOW_STOP_US);
-    if (processes)
-        log_error("program", "%s (%d) doesn't end", processes->name, processes->number);
+    const Process *late = any_program();
+    if (late)
+        log_error("program", "%s (%d) doesn't end", late->name, late->number);
     wait_none(UINT64_MAX);
     unlock(&processes_lock);
 }

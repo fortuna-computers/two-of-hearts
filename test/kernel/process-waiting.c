@@ -78,7 +78,7 @@ static void test_woken(Place **place)
     CHECK(stream_read(second, &byte, 1, NULL, 0) == OK && stream_close(second) == OK);
 
     start_waiting(&s, "w", PATH, "");
-    CHECK(process_end(s.number));
+    CHECK(process_end(s.number) == OK);
     wait_end(&s);
     wait_programs(0);
     CHECK(s.end.reason == PROCESS_STOPPED);

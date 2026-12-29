@@ -16,8 +16,8 @@ the other way. The modules also use each other, as `windows` uses `input`, which
 `introspection` has no path: it is only for debugging the system.
 
 `pc-link` is at the top too, beside the resolver: it makes, for a program on the PC, the calls
-that a program here can make, mostly to run tests. For paths it asks the resolver; it
-reaches `introspection` directly, and the cable without a driver. Its arrow comes from outside
+that a program here can make, mostly to run tests. For paths it asks the resolver; it is a
+[parent in `/proc`](process.md#modules-in-proc) like a program, reaches `introspection` directly, and the cable without a driver. Its arrow comes from outside
 because programs can't use it: only the PC does, over the cable or, in the emulator, a socket.
 
 The diagram shows the whole design. What has a dashed border isn't built yet, and may

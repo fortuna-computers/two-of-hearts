@@ -119,7 +119,8 @@ static void show_program_line(const ProcessInfo *p, const ThreadInfo *t)
     Text time, stack;
 
     kshell_print(COLOR_NORMAL, "%6d  %-31s  %12s  %s%s\n", p->number, p->name,
-                 time_text(t->cpu_us, time), stack_text(t, stack), p->ending ? "  ending" : "");
+                 time_text(t->cpu_us, time), stack_text(t, stack),
+                 p->module ? "  kernel" : p->ending ? "  ending" : "");
 }
 
 static void show_program(const ProcessInfo *p, const ThreadInfo *t)
@@ -130,7 +131,10 @@ static void show_program(const ProcessInfo *p, const ThreadInfo *t)
     kshell_print(COLOR_NORMAL, "name        %s\n", p->name);
     kshell_print(COLOR_NORMAL, "time        %s\n", time_text(t->cpu_us, time));
     kshell_print(COLOR_NORMAL, "stack used  %s\n", stack_text(t, stack));
-    kshell_print(COLOR_NORMAL, "ending      %s\n", p->ending ? "yes" : "no");
+    if (p->module)
+        kshell_print(COLOR_NORMAL, "kernel      yes\n");
+    else
+        kshell_print(COLOR_NORMAL, "ending      %s\n", p->ending ? "yes" : "no");
 }
 
 static bool lower_number(const void *a, const void *b)

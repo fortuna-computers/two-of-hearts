@@ -327,27 +327,44 @@ Error handle_close(Process *process, long handle, HandleType type)
     return shared ? leave(shared, false) : ERROR_BAD_REQUEST;
 }
 
+/* Takes the first one from *place on, which moves past it. NULL: there are no more. */
+static Shared *take_next(Process *process, size_t *place, bool only_keys)
+{
+    Handles *handles = &process->handles;
+    Shared *shared = NULL;
+
+    lock(&handles_lock);
+    for (; *place < handles->size && !shared; ++*place) {
+        const Shared *here = handles->places[*place].shared;
+
+        if (here && (!only_keys || here->type == HANDLE_KEYS))
+            shared = take(process, &handles->places[*place]);
+    }
+    unlock(&handles_lock);
+    return shared;
+}
+
 /* Only the listings, or all. */
 static void close_all(Process *process, bool only_keys, bool abandon)
 {
-    Handles *handles = &process->handles;
+    size_t place = 0;
+    Shared *shared;
 
-    for (size_t i = 0; i < handles->size; i++) {
-        lock(&handles_lock);
-        const Shared *here = handles->places[i].shared;
-        Shared *shared = here && (!only_keys || here->type == HANDLE_KEYS)
-                             ? take(process, &handles->places[i]) : NULL;
-        unlock(&handles_lock);
-        if (shared)
-            leave_and_log(process, shared, abandon);
-    }
+    while ((shared = take_next(process, &place, only_keys)))
+        leave_and_log(process, shared, abandon);
+}
+
+void handles_abandon_all(Process *process)
+{
+    close_all(process, true, true); /* each holds its database */
+    close_all(process, false, true);
 }
 
 void handles_close_all(Process *process, bool abandon)
 {
     Handles *handles = &process->handles;
 
-    close_all(process, true, abandon); /* each holds its database */
+    close_all(process, true, abandon);
     close_all(process, false, abandon);
     lock(&handles_lock);
     mem_free(handles->places);

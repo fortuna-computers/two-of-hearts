@@ -60,7 +60,7 @@ static void wait_end(Started *s)
         thread_sleep(1);
     CHECK(atomic_load(&s->events) == 1);
     CHECK(s->event_number == s->number);
-    CHECK(!process_end(s->number));
+    CHECK(process_end(s->number) != OK);
 }
 
 static void check_result(const char *name, int result)
@@ -314,7 +314,7 @@ static void test_crashed(void)
     CHECK(s.end.reason == PROCESS_CRASHED);
 
     CHECK(atomic_load(&other.events) == 0);
-    CHECK(process_end(other.number));
+    CHECK(process_end(other.number) == OK);
     wait_end(&other);
     CHECK(other.end.reason == PROCESS_STOPPED);
     CHECK(count_lines(" other: woke up") == 0);
@@ -326,7 +326,7 @@ static void check_stop(Started *s)
 {
     uint64_t start_us = time_now_us();
 
-    CHECK(process_end(s->number));
+    CHECK(process_end(s->number) == OK);
     wait_end(s);
     CHECK(s->end.reason == PROCESS_STOPPED);
     CHECK(time_now_us() - start_us < SOON_US);
@@ -355,9 +355,9 @@ static void test_stopped(void)
         check_stop(&s);
     }
 
-    CHECK(!process_end(0));
-    CHECK(!process_end(-1));
-    CHECK(!process_end(s.number + 1));
+    CHECK(process_end(0) != OK);
+    CHECK(process_end(-1) != OK);
+    CHECK(process_end(s.number + 1) != OK);
 }
 
 /* ---- Many ---- */
@@ -571,7 +571,7 @@ static void test_stop_all(void)
     for (int i = 0; i < 5; i++) {
         CHECK(atomic_load(&all[i].events) == 1); /* also waited for */
         CHECK(all[i].end.reason == (i == 3 ? PROCESS_FINISHED : PROCESS_STOPPED));
-        CHECK(!process_end(all[i].number));
+        CHECK(process_end(all[i].number) != OK);
     }
     processes_end(); /* with none */
 

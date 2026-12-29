@@ -303,11 +303,11 @@ static void test_from_kernel(void)
 
     CHECK(process_start_from(number, &d, &child) == OK);
     CHECK(is_running(child, &info) && info.parent == number);
-    CHECK(process_end(number));
+    CHECK(process_end(number) == OK);
     WAIT_SOON(!is_running(number, &info));
     CHECK(is_running(child, &info) && info.parent == 0 && !info.ending);
     CHECK(process_start_from(number, &d, &number) == ERROR_STOPPED); /* it has ended */
-    CHECK(process_end(child));
+    CHECK(process_end(child) == OK);
     wait_none();
 
     number = -1;
@@ -332,18 +332,18 @@ static void test_parent_ends_first(void)
     CHECK(error_of("/tmp/sleep-forever.prog") == OK);
     WAIT_SOON(processes_list(list, 2) == 1);
     CHECK(processes_list(list, 2) == 1 && list[0].parent == 0 && !list[0].ending);
-    CHECK(process_end(list[0].number));
+    CHECK(process_end(list[0].number) == OK);
     wait_none();
 
     start_with_path(&s, "start-wait", "/tmp/sleep-forever.prog");
     wait_line(" start-wait: started\n");
     CHECK(processes_list(list, 2) == 2 && list[1].number == s.number);
     CHECK(list[0].parent == s.number && list[1].parent == 0);
-    CHECK(process_end(s.number));
+    CHECK(process_end(s.number) == OK);
     wait_end(&s);
     WAIT_SOON(processes_list(list, 2) == 1);
     CHECK(processes_list(list, 2) == 1 && list[0].parent == 0 && !list[0].ending);
-    CHECK(process_end(list[0].number));
+    CHECK(process_end(list[0].number) == OK);
     wait_none();
 }
 
@@ -400,7 +400,7 @@ static void test_stopped_while_loading(void)
     atomic_store(&slow_reads, 0);
     start_with_path(&s, "start-other", "/dev/slow");
     WAIT_SOON(atomic_load(&slow_reads) == 1);
-    CHECK(process_end(s.number));
+    CHECK(process_end(s.number) == OK);
     atomic_store(&slow_waits, false);
     wait_end(&s);
     CHECK(s.end.reason == PROCESS_STOPPED);

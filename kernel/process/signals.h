@@ -32,4 +32,7 @@ Error signals_open(Process *process, unsigned how, Resource **resource);
 /* The program has ended: who has it open gets ERROR_GONE. */
 void signals_end(Process *process);
 
+/* The same, but its next message or open begins with new ones, which are empty. */
+void signals_empty(Process *process);
+
 #endif

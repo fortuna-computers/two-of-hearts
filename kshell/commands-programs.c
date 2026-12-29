@@ -52,15 +52,23 @@ static void run_run(unsigned count, char **words)
 static void run_kill(unsigned count, char **words)
 {
     uint64_t number, start = time_now_us();
+    Error e = ERROR_GONE;
 
     (void)count;
-    if (!read_number(words[0], 10, INT_MAX, &number) ||
-        (!process_end((int)number) && !program_listed((int)number))) {
+    if (!read_number(words[0], 10, INT_MAX, &number))
+        number = 0; /* there is no program 0 */
+    else
+        e = process_end((int)number);
+    if (e == ERROR_NOT_SUPPORTED) {
+        kshell_print(COLOR_ERROR, "%s: part of the kernel, so it can't be ended\n", words[0]);
+        return;
+    }
+    if (e != OK && !program_listed((int)number)) {
         kshell_print(COLOR_ERROR, "%s: no program has this number; ps lists them\n", words[0]);
         return;
     }
     /* process_end too: a list with too many programs may not have this one. */
-    while (process_end((int)number) || program_listed((int)number)) {
+    while (process_end((int)number) == OK || program_listed((int)number)) {
         if (time_now_us() - start >= KILL_WAIT_US) {
             kshell_print(COLOR_NORMAL, "%d is ending\n", (int)number);
             return;

@@ -10,6 +10,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/calls.h` | The numbers of the calls; programs include it |
 | `kernel/process/calls.c` | The table from number to function, the calls, and the check of addresses (`process_memory_ok`) |
 | `kernel/process/start-path.c` | `process_start_from`: reads the file, and gives it to `process_load` of `process.c` |
+| `kernel/process/calls-kernel.h` | The calls that a module makes for its own `Process`, with the kernel's memory (7.8e5). They are in the `calls-*.c`, each beside the call of the programs, which checks the program's memory and uses it |
 | `kernel/process/calls-process.c` | The calls about programs: `process_start`, and copying its description; `get_inherited` |
 | `kernel/process/handles.h`, `.c` | What a program has open: the table from number to thing, the calls in progress on each, closing, and the end |
 | `kernel/process/calls-streams.c` | The calls for streams |
@@ -35,6 +36,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/programs/hello.c` | The example of `make run PROGRAM=hello` |
 | `platform/pc/code.c`, `code_owns_memory` | Whose memory it is. A call that gives a program more memory must tell it, or `make test-memory` refuses that memory |
 | `test/kernel/processes.c` | The list and the calls, on both platforms |
+| `test/kernel/process-module.c` | A module in `/proc`, its calls, and `process_forget_all` |
 | `test/kernel/process-start.c` | Programs that start others, with `start-other.c`, `start-wait.c`, `start-five.c` and `start-wrong.c` of `test/programs/` |
 | `test/kernel/process-folder.c` | `/proc`: names, `info`, removing, what is open while its program ends, many threads |
 | `test/kernel/process-streams.c` | Handles, with threads of the kernel, and the calls for streams, with `use-streams.c` of `test/programs/` |

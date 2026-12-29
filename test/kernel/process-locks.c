@@ -240,7 +240,7 @@ static void test_holder_ends(void)
     start_waiting(&next, "w", LINK_PATH, "");
     CHECK(run_program("t", FILE_PATH, "").result == -ERROR_TIME_LIMIT);
     CHECK(run_program("t", OTHER_PATH, "").result == 0);
-    CHECK(process_end(holder.number));
+    CHECK(process_end(holder.number) == OK);
     wait_end(&holder);
     wait_end(&next);
     CHECK(holder.end.reason == PROCESS_STOPPED);
@@ -251,7 +251,7 @@ static void test_holder_ends(void)
     /* The one that waits is stopped, and leaves nothing. */
     CHECK(try_lock(open, &died) == OK && !died);
     start_waiting(&next, "w", FILE_PATH, "");
-    CHECK(process_end(next.number));
+    CHECK(process_end(next.number) == OK);
     wait_end(&next);
     wait_programs(0);
     CHECK(next.end.reason == PROCESS_STOPPED && resource_unlock(open) == OK);

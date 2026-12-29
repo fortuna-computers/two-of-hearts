@@ -449,7 +449,7 @@ builds and starts `test/programs/hello.c`; `--program FILE` starts any `.prog` f
 0.000 kernel: started
 0.001 hello: Hello from a program
 0.502 hello: Goodbye
-0.502 program: hello (1) finished, result 0
+0.502 program: hello (2) finished, result 0
 ```
 
 Its only argument is its name. The emulator goes on when the program ends. If the file can't be read or isn't a program, the

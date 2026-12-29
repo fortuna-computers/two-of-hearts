@@ -132,7 +132,7 @@ static void wait_gone(int number)
 
 static void end(int number)
 {
-    CHECK(process_end(number));
+    CHECK(process_end(number) == OK);
     wait_gone(number);
 }
 
@@ -328,7 +328,7 @@ static void test_ended(void)
 
         check_goes_on("/tmp/a");
         CHECK(create_pause(number) == OK && comes(heard, "paused %d", number));
-        CHECK(with_stop ? process_tell(number, "stop") == OK : process_end(number));
+        CHECK(with_stop ? process_tell(number, "stop") == OK : process_end(number) == OK);
         CHECK(comes(heard, "ended %d stopped", number));
         wait_gone(number);
     }

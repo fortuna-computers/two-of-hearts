@@ -29,7 +29,7 @@ typedef struct {
 /* Once, before the others. finished is called from another thread, when there is an answer. */
 void requests_init(void (*finished)(void));
 
-/* Creates the threads. */
+/* Creates the threads, and puts the link in /proc, if programs can start already. */
 void requests_start(void);
 
 /* Copies a message, of at least sizeof(RequestStart) bytes. connection says whose it is. The
@@ -37,7 +37,7 @@ void requests_start(void);
  * ERROR_BAD_REQUEST if REQUESTS_MAX are open, ERROR_NO_MEMORY if there isn't enough. */
 Error requests_add(uint32_t connection, const void *message, size_t size);
 
-/* Forgets those that no thread has begun. */
+/* The link is lost: forgets those that no thread has begun, and all that the PC had (process_forget_all). */
 void requests_forget(void);
 
 /* Gives send each answer that is ready, until it returns false: then that one and the rest wait

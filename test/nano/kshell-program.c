@@ -95,7 +95,7 @@ void kernel_main(void)
     mem_free(file);
     while (!is_running())
         ;
-    CHECK(process_end(program.number));
+    CHECK(process_end(program.number) == OK);
     WAIT_SOON(atomic_load(&ended));
     CHECK(atomic_load(&ended));
     test_end();

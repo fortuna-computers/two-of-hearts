@@ -351,6 +351,10 @@ How it works inside:
   [connection.h](#connectionh). There is no event for bytes that arrive, so it looks for them
   every 10 ms, and every 1 ms until 100 ms after the last ones.
 - Four threads, `pc-link-work`, carry out the requests (`requests.c`).
+- It is [in `/proc`](process.md#modules-in-proc), usually as `/proc/1`, to be the parent of what the PC starts. Nothing
+  starts programs over the link yet. When the PC is gone, by a goodbye, by silence or because another takes its place,
+  [`process_forget_all`](process.md#process_forget_all) closes and ends all that it had. In the test build it isn't
+  there.
 - Packets go out through the log ([`log_write_packet`](kernel-log.md#log_write_packet)), so
   they never land inside a line. Each waits for the line that is leaving, and for no other.
 - The memory of the connection, 75 KB, and of the five stacks, 80 KB, is taken at the start. Each

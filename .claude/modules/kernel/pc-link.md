@@ -11,7 +11,7 @@ Each task adds its files.
 | `kernel/pc-link/packet.[ch]` | Packets: building them, and the reader that separates them from text (3.2a) |
 | `kernel/pc-link/connection.[ch]` | The connection: opening, confirming, sending again, silence, pause (3.2b) |
 | `kernel/pc-link/pc-link.[ch]` | The module: the thread of the link, the part, the pause for kshell (3.5a2) |
-| `kernel/pc-link/requests.[ch]` | The PC's open requests, and the four threads that carry them out (3.5a2) |
+| `kernel/pc-link/requests.[ch]` | The PC's open requests, and the four threads that carry them out (3.5a2); its place in `/proc` (7.8e5) |
 | `kernel/crc32.[ch]` | The CRC-32, for the packets and `rom.c` |
 | `scripts/pc_link/library.[c,py]` | The packet code as a library for Python, with tables of the structs and numbers of the C headers (3.6a1) |
 | `scripts/pc_link/structs.py` | The structs in Python, compared with those tables (3.6a1) |

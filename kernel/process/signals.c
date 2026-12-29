@@ -106,11 +106,21 @@ Error signals_open(Process *process, unsigned how, Resource **resource)
     return e;
 }
 
-void signals_end(Process *process)
+static void drop_stream(Process *process, bool ended)
 {
     lock(&signals_lock);
     if (process->signals.stream)
         memory_stream_end(process->signals.stream);
-    process->signals = (Signals){ .ended = true };
+    process->signals = (Signals){ .ended = ended };
     unlock(&signals_lock);
+}
+
+void signals_end(Process *process)
+{
+    drop_stream(process, true);
+}
+
+void signals_empty(Process *process)
+{
+    drop_stream(process, false);
 }
