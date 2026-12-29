@@ -14,7 +14,7 @@ Follow the skill and never act outside the track.
 
 | Track | Skill | Does | Model | Parallel? |
 |---|---|---|---|---|
-| DESIGN | `/design` | interview me and write down the design; may add tasks | Opus | any number |
+| DESIGN | `/design` | discuss the design with me, I lead; then interview me on what is left, and write it down; may add tasks | Opus | any number |
 | PLAN | `/planning` | tasks, plan files, the design details they need | Opus | any number |
 | DEVELOP | `/dev` | code, in the session itself (`/dev <items>`) | the session's | one (dev lock) |
 | DEVPLAN | `/devplan` | plan one small task, then develop it, no plan file | Opus | one (dev lock, in its develop phase) |

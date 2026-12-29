@@ -1,6 +1,6 @@
 ---
 name: design
-description: Start a DESIGN session, where Andre and Claude work out and write down how a part of the system should be, through an interview (`/design [topic]`).
+description: Start a DESIGN session, where Andre and Claude work out and write down how a part of the system should be, in a discussion that Andre leads (`/design [topic]`).
 argument-hint: "[<topic>]"
 disable-model-invocation: true
 ---
@@ -16,20 +16,32 @@ The design is mine; you help me find it and write it down. The result is an agre
 2. Check the model (Opus). If this session runs another one, say so in one line and suggest `/model <name>`; don't block.
 3. The topic is `$ARGUMENTS`. Without one, suggest the next from STATUS and "Open design questions" in `.claude/design.md`, and ask me.
 4. Grep the topic in `.claude/` (design, DECISIONS, module files, OPEN_QUESTIONS) and in `../ace-of-clubs` (`doc/` and `.claude/`), so you never ask what is already settled.
-5. Reply in a few lines: what is settled, what is open (the list of points to discuss, in order), and the first question.
+5. Reply in a few lines: what is settled and what is open, as background and not as an agenda. Then hand me the floor: ask openly what I have in mind for it, and wait. No interview question, options or proposed design yet. If I already gave my view with the topic, respond to it instead.
 
 ## Limits
 - **Documents only**: `.claude/` and `TASKS.md`. Never code, programs, tests, build files or `doc/`.
 - **No plan files**, steps, estimates or signatures nobody needs yet: that is `/planning`.
 - Stay on the topic. Something that belongs to another one gets a line in that topic's open questions, and we go on.
 
-## The interview
+## The discussion (first)
+I lead (Andre, 2026-12-28): a design session is an exploratory conversation, unlike `/planning`, where you interview me.
+- **Listen first.** I say what I think; you respond to that: what follows from it, what it conflicts with, how other systems or Ace of Clubs did it, an idea it brings to mind. Then leave the next move to me.
+- **I choose the direction.** I may jump between points, think aloud, change my mind or go back. Follow me; don't pull me back to a list of open points or push for a decision.
+- **Ask only to understand** what I just said, or when I ask you to. A message need not end with a question. Keep the points I haven't touched to yourself for the interview.
+- Have opinions here too: disagree and suggest, briefly, about what I am talking about.
+- Thinking aloud is not deciding: write a point down as decided only when I clearly settle it; if you can't tell, ask.
+- **Moving to the interview is my call.** When I say so ("ask me", "what is missing?"), start it. If the discussion seems to have run its course, offer it in one line, once, and go on listening if I don't take it.
+
+## The interview (after the discussion)
+It covers only what the discussion left open; never ask again what I already said.
+
+## In both
 - **Topic on top.** Every message that asks me a question or opens a new point starts with a line naming the topic being designed, e.g. `**Design: path resolver (7.4)**`: I go back and forth between several sessions and must see at once which one this is. In a question dialog, name the topic in the question itself.
-- **One short question per message**, with nothing else to answer. Start with a line or two of background: what the thing is and why it matters now.
-- **Begin with what I want**, before how to do it: what I'd use it for, what it should feel like, what I liked or disliked in Ace of Clubs. Go from the big choices to the small ones.
-- When there are real alternatives, give two or three, what each costs, and **your pick with its reason**. When only I can know the answer, ask openly, without options.
+- **One short question per message**, with nothing else to answer. In the interview, start with a line or two of background: what the thing is and why it matters now.
+- **What I want comes before how to do it**: what I'd use it for, what it should feel like, what I liked or disliked in Ace of Clubs. In the interview, go from the big choices to the small ones.
+- In the interview, when there are real alternatives, give two or three, what each costs, and **your pick with its reason**. When only I can know the answer, ask openly, without options.
 - **Have opinions.** Suggest things I haven't thought of, and say how other systems solved the same problem when it helps me choose. If my answer contradicts a settled decision, a hardware limit or a design principle, say so before writing it down. Once I've decided, don't argue it again.
-- Look for what is missing: errors, limits, two things at once, what happens when a program crashes, a device is unplugged or memory runs out.
+- In the interview, look for what is missing: errors, limits, two things at once, what happens when a program crashes, a device is unplugged or memory runs out.
 - Don't guess facts. Check the documents, the measurements or the datasheet; what only the board can answer becomes a bring-up task, not an assumption.
 - Small choices that don't change the design go in one numbered defaults sheet at the end, with your picks, so I can answer "ok" or "change 3 to ...".
 - An answer like "later" or "I don't know" is fine: write the point down as open and go on.
