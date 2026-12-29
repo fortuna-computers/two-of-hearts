@@ -41,6 +41,6 @@ Make this session a TEST session: running the full test battery and reporting fa
   there. Before saying you're done, check that it is `free` (`scripts/board-lock.sh show`).
 - **Tell me in the conversation**, always, besides `FAILURE.md`:
   - what failed: each test, its suite, one line on what went wrong, and whether it is a flake or real; or "all green";
-  - how long it took: first the test time of each suite (the seconds after `passed`) and the `testing` total; then, on a line of its own, building and flashing, and the total wait. Say so if the total wait passes 5 minutes, my goal;
+  - how long it took: first the test time of each suite (the seconds after `passed`) and the `testing` total; then, on a line of its own, building and flashing, and the total wait. My goal is under 5 minutes of testing: say so if the tests pass that, never counting building and flashing;
   - the commit tested, and any suite that could not run, with the reason.
 - **Phone notification**: after the lock is gone, call `PushNotification` (load it with ToolSearch `select:PushNotification` if its schema is not available) with a one-line message: the result (all green, or the number of failures and flakes) and the commit tested; or that the run aborted and why. If the tool is unavailable or fails, say so in one line.
