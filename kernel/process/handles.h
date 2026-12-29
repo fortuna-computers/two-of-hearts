@@ -44,8 +44,9 @@ typedef struct {
 
 void handles_init(void);
 
-/* ERROR_NO_MEMORY: also if it has 65,535. Then the caller still has to close what is open. */
-Error handle_add(Process *process, HandleType type, void *open, long *handle);
+/* path: the one it was opened with, or "", which is copied. ERROR_NO_MEMORY: also if it has 65,535. Then the
+ * caller still has to close what is open. */
+Error handle_add(Process *process, HandleType type, void *open, const char *path, long *handle);
 
 /* ---- Giving what is open to a new program ---- */
 
@@ -72,6 +73,10 @@ void handle_end(Process *process, long handle);
 
 /* The same for a stream, block or database, and says which. A listing of keys is a wrong type. */
 Error handle_begin_any(Process *process, long handle, HandleType *type, void **open);
+
+/* The path that it was opened with, by this program or by the one that gave it; "": without one. Between
+ * handle_begin and handle_end, in the same thread, and good until handle_end. */
+const char *handle_path(Process *process, long handle);
 
 /* The program may use this memory, of what the handle is of, until the handle is gone (code_add_memory,
  * with its errors). Once for each handle: again, nothing changes. Between handle_begin and handle_end.

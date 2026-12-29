@@ -1,4 +1,6 @@
-/* The calls for anything that is open: waiting, saving now, and its lock. */
+/* The calls for anything that is open: waiting, saving now, what it is, and its lock. */
+#include <string.h>
+
 #include "block.h"
 #include "calls.h"
 #include "database.h"
@@ -6,6 +8,7 @@
 #include "locks.h"
 #include "platform.h"
 #include "program-memory.h"
+#include "resource-info.h"
 #include "stream.h"
 #include "wait.h"
 
@@ -96,6 +99,72 @@ long call_res_flush(Process *process, const long args[6])
     }
     if (to)
         copy_out(process, to, &bad_line, sizeof bad_line);
+    return error_for_program(e);
+}
+
+/* ---- What it is ---- */
+
+static Error details_of(HandleType type, void *open, Details *details)
+{
+    return type == HANDLE_STREAM  ? stream_info(open, details)
+           : type == HANDLE_BLOCK ? block_info(open, details)
+                                  : db_info(open, details);
+}
+
+/* Something of another type is open, a listing of keys. */
+static bool is_keys(Process *process, long handle)
+{
+    void *open;
+    bool is = handle_begin(process, handle, HANDLE_KEYS, &open) == OK;
+
+    if (is)
+        handle_end(process, handle);
+    return is;
+}
+
+/* Field by field, since Details may change and this may not. The gaps are zeros too, so that nothing of the
+ * kernel's memory goes to the program. */
+static void fill_info(ResourceInfo *info, const Details *details, char *path, size_t path_size)
+{
+    memset(info, 0, sizeof *info);
+    info->type = details->type;
+    info->size = details->size;
+    info->changed = details->changed;
+    info->executable = details->executable;
+    info->read_only = details->read_only;
+    info->id = details->id;
+    info->device = details->device;
+    info->path = path;
+    info->path_size = path_size;
+}
+
+long call_res_info(Process *process, const long args[6])
+{
+    ResourceInfo *to = (ResourceInfo *)args[1], info;
+    Details details = { 0 };
+    HandleType type;
+    void *open;
+    size_t needed = 0;
+
+    if (!process_memory_ok(process, to, sizeof *to, true) || !copy_in(process, &info, to, sizeof info) ||
+        (info.path && !process_memory_ok(process, info.path, info.path_size, true)))
+        return 0;
+    Error e = handle_begin_any(process, args[0], &type, &open);
+    if (e == OK) {
+        const char *path = handle_path(process, args[0]);
+
+        e = details_of(type, open, &details);
+        needed = strlen(path) + 1;
+        if (info.path && needed <= info.path_size)
+            copy_out(process, info.path, path, needed);
+        else if (info.path && e == OK)
+            e = ERROR_BAD_REQUEST;
+        handle_end(process, args[0]);
+    } else if (e == ERROR_BAD_REQUEST && is_keys(process, args[0])) {
+        e = ERROR_WRONG_TYPE;
+    }
+    fill_info(&info, &details, info.path, needed);
+    copy_out(process, to, &info, sizeof info);
     return error_for_program(e);
 }
 

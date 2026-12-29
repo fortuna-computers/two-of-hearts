@@ -16,6 +16,7 @@ struct Shared {
     HandleType type;
     void *open;
     unsigned users; /* a handle is one, and each call in progress another. The last one closes it */
+    char path[];
 };
 
 static Lock handles_lock; /* covers all tables, all uses, and the users of each Shared */
@@ -193,13 +194,15 @@ bool handle_still_inherited(Process *process, long handle, HandleType *type)
 
 /* ---- For the calls ---- */
 
-Error handle_add(Process *process, HandleType type, void *open, long *handle)
+Error handle_add(Process *process, HandleType type, void *open, const char *path, long *handle)
 {
-    Shared *shared = mem_alloc(sizeof *shared);
+    size_t path_size = strlen(path) + 1;
+    Shared *shared = mem_alloc(sizeof *shared + path_size);
 
     if (!shared)
         return ERROR_NO_MEMORY;
     *shared = (Shared){ .type = type, .open = open, .users = 1 };
+    memcpy(shared->path, path, path_size);
     lock(&handles_lock);
     bool added = put(&process->handles, shared, handle);
     unlock(&handles_lock);
@@ -273,6 +276,21 @@ void handle_end(Process *process, long handle)
         mem_free(use);
     unlock(&handles_lock);
     leave_and_log(process, shared, false);
+}
+
+const char *handle_path(Process *process, long handle)
+{
+    const Thread *self = thread_self();
+    const HandleUse *use;
+
+    lock(&handles_lock);
+    for (use = uses; use; use = use->next)
+        if (use->process == process && use->handle == handle && use->thread == self)
+            break;
+    unlock(&handles_lock);
+    if (!use)
+        kernel_crash("handle_path without handle_begin");
+    return use->shared->path;
 }
 
 Error handle_add_memory(Process *process, long handle, void *memory, size_t size, bool write)

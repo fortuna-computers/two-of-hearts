@@ -129,7 +129,7 @@ static void test_closed(void)
     for (int round = 0; round < 12; round++) {
         waiting = (Waiting){ 0 };
         for (int i = 0; i < COUNT; i++)
-            CHECK(handle_add(&own, HANDLE_STREAM, open_stream((char[]){ "/dev/test/0" }),
+            CHECK(handle_add(&own, HANDLE_STREAM, open_stream((char[]){ "/dev/test/0" }), "",
                              &waiting.handles[i]) == OK);
         CHECK(thread_create("waiting", wait_for_all, &waiting, 16 * KB, PRIORITY_NORMAL));
         WAIT_SOON(atomic_load(&waiting.begun));

@@ -104,7 +104,7 @@ static long give(Stream *stream)
 {
     long handle = 0;
 
-    CHECK(handle_add(parent, HANDLE_STREAM, stream, &handle) == OK);
+    CHECK(handle_add(parent, HANDLE_STREAM, stream, "", &handle) == OK);
     return handle;
 }
 
@@ -312,7 +312,7 @@ static void test_refused(void)
     CHECK(start(args, twice, -1) == ERROR_BAD_REQUEST);
     CHECK(start(args, NULL, 1) == ERROR_BAD_REQUEST);
 
-    CHECK(handle_add(parent, HANDLE_KEYS, &thing, &keys) == OK);
+    CHECK(handle_add(parent, HANDLE_KEYS, &thing, "", &keys) == OK);
     check_refused("output", keys);
     HandlePlace *place = &parent->handles.places[keys & 0xffff]; /* closed by hand: there are no keys yet */
     mem_free(place->shared);

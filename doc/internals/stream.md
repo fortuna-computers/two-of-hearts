@@ -166,8 +166,8 @@ Besides those of [`resolver_open`](resolver.md#resolver_open) and the module's o
 
 Programs have `stream_open`, `stream_close`, `stream_read`, `stream_read_from`, `stream_write` and `stream_move`,
 as they are [below](#functions). They are [calls 6 to 11](calls.md#call-6-stream_open). In place of `stream_wait` and
-`stream_flush` they have [res_wait](calls.md#call-36-res_wait) and [res_flush](calls.md#call-37-res_flush). What is
-different:
+`stream_flush` they have [res_wait](calls.md#call-36-res_wait) and [res_flush](calls.md#call-37-res_flush), and in place
+of `stream_info` [res_info](calls.md#call-40-res_info). What is different:
 
 - A `Stream *` is only a number, a [handle](process.md#what-a-program-has-open). One that is wrong or already
   closed is `ERROR_BAD_REQUEST`, in every call.

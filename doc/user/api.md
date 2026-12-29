@@ -59,7 +59,7 @@ use them.
 | [`block_size`](#blocks) | says the size | now |
 | [`block_resize`](#blocks) | changes the size | now |
 | [`block_map`](#blocks) | gives the contents as memory | now |
-| [`block_from_stream`](#blocks) | gives a block of a file that is open as a stream | built |
+| [`block_from_stream`](#blocks) | gives a block of a file that is open as a stream | now |
 
 **[Databases and folders](#databases-and-folders)**
 
@@ -84,7 +84,7 @@ use them.
 |---|---|---|
 | [`res_wait`](#any-open-resource) | waits for several streams, or only sleeps | now |
 | [`res_flush`](#any-open-resource) | saves now | now |
-| [`res_info`](#any-open-resource) | says what is open | planned |
+| [`res_info`](#any-open-resource) | says what is open | now |
 | [`res_lock`](#any-open-resource) | takes the lock of a resource | now |
 | [`res_unlock`](#any-open-resource) | gives it back | now |
 
@@ -218,7 +218,7 @@ if (stream_open("/sd/notes.txt", OPEN_READ, &file, 0) == OK) {
 
 ## Blocks
 
-Status: **now**, except `block_from_stream`, which is **built**. All the rules: [block.h](../internals/block.md), and
+Status: **now**. All the rules: [block.h](../internals/block.md), and
 what is [different for a program](../internals/block.md#from-a-program).
 
 ```c fragment
@@ -375,7 +375,7 @@ missed. `stream_close` ends it.
 
 ## Any open resource
 
-Status: **now**, but for `res_info`, which is **planned**. The numbers are 36 to 39, in
+Status: **now**. The numbers are 36 to 40, in
 [Kernel calls](../internals/calls.md#call-36-res_wait).
 
 ```c fragment
@@ -386,6 +386,16 @@ typedef struct {
     WaitFor wanted;
     bool ready;     /* filled in */
 } Wait;
+
+typedef struct {
+    ResourceType type;    /* RESOURCE_FILE and the others */
+    uint64_t size;        /* bytes; 0 for what has none */
+    int64_t changed;      /* microseconds since 1970, UTC */
+    bool executable, read_only;
+    uint64_t id, device;  /* together: which file or folder; 0: none */
+    char *path;           /* yours, for the path; or NULL */
+    size_t path_size;     /* how much fits; then what it needs */
+} ResourceInfo;
 
 Error res_wait(Wait *waits, int count, uint32_t limit_ms);
 Error res_flush(Handle *handle, int *bad_line);
@@ -406,7 +416,8 @@ Error res_info(Handle *handle, ResourceInfo *info);
   and what it was changing may be half done. It can be NULL. Closing the resource doesn't give the lock back. More in
   [Locks](../internals/process.md#locks).
 - `res_info` says what is open: its type, size and date, the path it was opened with, and, of a file or folder, which
-  one it is. The kernel has it as `stream_info`, `block_info` and `db_info`.
+  one it is. Set `path` and `path_size` before: where the path goes, or NULL, and how much fits. If it doesn't fit, it
+  is `ERROR_BAD_REQUEST`, and `path_size` says what it needs.
 
 ```c fragment
 Wait waits[] = {

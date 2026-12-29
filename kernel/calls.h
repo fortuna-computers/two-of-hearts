@@ -46,6 +46,8 @@ enum {
     CALL_RES_FLUSH = 37,
     CALL_RES_LOCK = 38,
     CALL_RES_UNLOCK = 39,
+    CALL_RES_INFO = 40,
+    CALL_BLOCK_FROM_STREAM = 41,
 };
 
 /* What a handle is of. Call 13 gets one of the first three. */

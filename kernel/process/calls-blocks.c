@@ -21,12 +21,30 @@ long call_block_open(Process *process, const long args[6])
 
     if (path) {
         e = block_open(path, (unsigned)args[1], &block);
-        mem_free(path);
-        if (e == OK && (e = handle_add(process, HANDLE_BLOCK, block, &handle)) != OK)
+        if (e == OK && (e = handle_add(process, HANDLE_BLOCK, block, path, &handle)) != OK)
             block_close(block);
+        mem_free(path);
     }
     /* If the address is bad, the program ends, and with it the handle. */
     copy_out(process, to, &handle, sizeof handle);
+    return error_for_program(e);
+}
+
+long call_block_from_stream(Process *process, const long args[6])
+{
+    long handle = 0;
+    void *stream;
+    Block *block;
+    Error e = handle_begin(process, args[0], HANDLE_STREAM, &stream);
+
+    if (e == OK) {
+        e = block_from_stream(stream, &block);
+        if (e == OK && (e = handle_add(process, HANDLE_BLOCK, block, handle_path(process, args[0]),
+                                       &handle)) != OK)
+            block_close(block);
+        handle_end(process, args[0]);
+    }
+    copy_out(process, (long *)args[1], &handle, sizeof handle); /* as in block_open */
     return error_for_program(e);
 }
 

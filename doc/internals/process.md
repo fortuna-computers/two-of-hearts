@@ -74,6 +74,8 @@ with `ERROR_GONE`, and what was open closes when the last of those calls has end
 then, there is nobody to tell, so the log says it. Closing a block also takes its
 [mapped memory](block.md#from-a-program) from the program, at once.
 
+The kernel keeps the path of each open too, for [res_info](calls.md#call-40-res_info).
+
 **When the program ends**, all that it had open is closed, before its ended event:
 
 | How it ended | Its changes to a [database](database.md#from-a-program), and to [the text](database.md#as-text) of one |
@@ -155,6 +157,9 @@ e = get_inherited_stream("output", &output);
   `output` and `error`: the child then has two handles, and closes both.
 - A block that the parent has mapped isn't mapped in the child until it calls `block_map` itself. Then both have the
   same memory.
+- A program that gets a file as a stream, such as the `input` of `sort < list.txt`, can read any part of it, map it, or
+  cut it, with [`block_from_stream`](block.md#block_from_stream). [res_info](calls.md#call-40-res_info) says whether it is
+  a file, how big, and the path that the parent opened.
 - What the program doesn't ask for stays open until it ends.
 - A program that starts another passes on what it wants of what it got, in the same way.
 

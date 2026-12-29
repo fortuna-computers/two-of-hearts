@@ -351,8 +351,8 @@ static void test_threads(void)
     int once = 0;
 
     CHECK(db_keys_start(db, "", &keys) == OK);
-    CHECK(handle_add(&own, HANDLE_DATABASE, db, &db_handle) == OK);
-    CHECK(handle_add(&own, HANDLE_KEYS, keys, &keys_handle) == OK);
+    CHECK(handle_add(&own, HANDLE_DATABASE, db, "", &db_handle) == OK);
+    CHECK(handle_add(&own, HANDLE_KEYS, keys, "", &keys_handle) == OK);
     CHECK(handle_close(&own, keys_handle, HANDLE_DATABASE) == ERROR_BAD_REQUEST);
     atomic_store(&running, THREADS);
     for (int i = 0; i < THREADS; i++)
@@ -376,7 +376,7 @@ static void test_last_user_closes(void)
 
         fill(&values, "{\"a\": 1}");
         db = open_db(MODULE, OPEN_WRITE);
-        CHECK(handle_add(&own, HANDLE_DATABASE, db, &handle) == OK);
+        CHECK(handle_add(&own, HANDLE_DATABASE, db, "", &handle) == OK);
         CHECK(db_set_int(db, "a", 2) == OK);
         if (abandon) {
             handles_close_all(&own, true);

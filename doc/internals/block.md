@@ -64,9 +64,11 @@ twice their size, mapped by a program or not: 1.1 MB takes 2. What must stay fre
 
 ## From a program
 
-Programs have `block_open`, `block_close`, `block_read`, `block_write`, `block_size`, `block_resize` and `block_map`,
-as they are [below](#functions). They are [calls 29 to 35](calls.md#call-29-block_open). In place of `block_flush` they
-have [res_flush](calls.md#call-37-res_flush), and a [lock](process.md#locks) for blocks that they share. What is different:
+Programs have `block_open`, `block_close`, `block_read`, `block_write`, `block_size`, `block_resize`, `block_map` and
+`block_from_stream`, as they are [below](#functions). They are [calls 29 to 35](calls.md#call-29-block_open) and
+[41](calls.md#call-41-block_from_stream). In place of `block_flush` they have [res_flush](calls.md#call-37-res_flush), in
+place of `block_info` [res_info](calls.md#call-40-res_info), and a [lock](process.md#locks) for blocks that they share. What
+is different:
 
 - A `Block *` is only a number, a [handle](process.md#what-a-program-has-open). One that is wrong or already closed
   is `ERROR_BAD_REQUEST`, in every call.

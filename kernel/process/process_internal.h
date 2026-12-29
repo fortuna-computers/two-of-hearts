@@ -144,10 +144,12 @@ long call_block_write(Process *process, const long args[6]);
 long call_block_size(Process *process, const long args[6]);
 long call_block_resize(Process *process, const long args[6]);
 long call_block_map(Process *process, const long args[6]);
+long call_block_from_stream(Process *process, const long args[6]);
 long call_res_wait(Process *process, const long args[6]);
 long call_res_flush(Process *process, const long args[6]);
 long call_res_lock(Process *process, const long args[6]);
 long call_res_unlock(Process *process, const long args[6]);
+long call_res_info(Process *process, const long args[6]);
 
 /* What a call answers. A wait also ends because another thread closed the handle: for the program that is
  * ERROR_GONE. If it was because the program is being stopped, it doesn't see the answer. */

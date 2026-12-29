@@ -17,9 +17,9 @@ long call_stream_open(Process *process, const long args[6])
 
     if (path) {
         e = stream_open(path, (unsigned)args[1], &stream, (uint32_t)args[3]);
-        mem_free(path);
-        if (e == OK && (e = handle_add(process, HANDLE_STREAM, stream, &handle)) != OK)
+        if (e == OK && (e = handle_add(process, HANDLE_STREAM, stream, path, &handle)) != OK)
             stream_close(stream);
+        mem_free(path);
     }
     /* If the address is bad, the program ends, and with it the handle. */
     copy_out(process, to, &handle, sizeof handle);

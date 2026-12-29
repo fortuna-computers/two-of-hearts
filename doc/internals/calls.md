@@ -69,6 +69,8 @@ since programs already compiled have them inside.
 | 37 | [res_flush](#call-37-res_flush) | saves now |
 | 38 | [res_lock](#call-38-res_lock) | takes the lock of a resource |
 | 39 | [res_unlock](#call-39-res_unlock) | gives it back |
+| 40 | [res_info](#call-40-res_info) | says what is open |
+| 41 | [block_from_stream](#call-41-block_from_stream) | gives a block of a file that is open as a stream |
 
 An unknown number ends the program as a crash, with the number in the log:
 
@@ -438,3 +440,48 @@ Gives it back.
 - Arguments: the handle, or any other of the same thing.
 - Result: an `Error`: `ERROR_BAD_REQUEST` if this thread doesn't have the lock, or for a wrong handle.
 - Errors: none.
+
+## Call 40: res_info
+
+Says what a stream, block or database has open, and the path that it was opened with.
+
+- Arguments: the handle, the address of a `ResourceInfo` (`kernel/resource-info.h`). The program sets two of its
+  fields before: `path`, where the path goes, or NULL if it isn't wanted, and `path_size`, how much fits there.
+- Result: an [`Error`](drivers.md#errors):
+  - `ERROR_BAD_REQUEST`: the path doesn't fit. All the rest is filled in, and `path_size` is what it needs. Also a
+    handle that isn't open, and then `path_size` is 0.
+  - `ERROR_WRONG_TYPE`: a listing of keys.
+  - `ERROR_GONE`: the device went away, or another thread closed the handle.
+- Errors: a bad address ends the program. The `ResourceInfo`, and all of `path_size` at `path`, must be memory that it
+  may write.
+
+| Field, after the call | |
+|---|---|
+| `type`, `size`, `changed`, `executable`, `read_only`, `id`, `device` | those of [`stream_info`](stream.md#stream_info). After an error they are zeros, unless only the path didn't fit |
+| `path` | the same address. The path is there if it fits, also with `ERROR_GONE` |
+| `path_size` | the bytes that the path and its final zero need, also if `path` is NULL |
+
+**The path** is the one given when it was opened:
+
+- A link in it isn't followed, and it doesn't change when the file is renamed. So it is for showing to people. To know
+  whether two are the same file, compare `id` and `device`.
+- What a program inherits has the path that its parent opened.
+- A [block of a stream](#call-41-block_from_stream) has the stream's. The stream of
+  [`db_subscribe`](#call-24-db_subscribe) has an empty one.
+
+```c fragment
+char path[100];
+ResourceInfo info = { .path = path, .path_size = sizeof path };
+
+if (res_info(HANDLE(input), &info) == OK && info.type == RESOURCE_FILE)
+    show_progress(path, info.size);
+```
+
+## Call 41: block_from_stream
+
+Gives a [block](block.md#block_from_stream) of the file that a stream has open, such as an inherited `input`.
+
+- Arguments: the stream's handle, the address for the block's handle.
+- Result: an `Error`: those of [`block_from_stream`](block.md#block_from_stream), `ERROR_BAD_REQUEST` for a handle that
+  isn't open or isn't of a stream, or `ERROR_NO_MEMORY`. After an error the block's handle is 0.
+- Errors: a bad address ends the program.

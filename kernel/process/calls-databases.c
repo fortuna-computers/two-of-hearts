@@ -44,11 +44,12 @@ static void end_use(Process *process, long handle, Use *use)
 }
 
 /* What was opened becomes a handle, or is closed if it can't. *handle stays 0 after an error. */
-static Error give_handle(Process *process, Error e, HandleType type, void *open, long *handle)
+static Error give_handle(Process *process, Error e, HandleType type, void *open, const char *path,
+                         long *handle)
 {
     if (e != OK)
         return e;
-    e = handle_add(process, type, open, handle);
+    e = handle_add(process, type, open, path, handle);
     if (e != OK && type == HANDLE_DATABASE)
         db_abandon(open);
     else if (e != OK && type == HANDLE_KEYS)
@@ -70,8 +71,8 @@ long call_db_open(Process *process, const long args[6])
 
     if (path) {
         e = db_open(path, (unsigned)args[1], &db, &line, (uint32_t)args[4]);
+        e = give_handle(process, e, HANDLE_DATABASE, db, path, &handle);
         mem_free(path);
-        e = give_handle(process, e, HANDLE_DATABASE, db, &handle);
     }
     /* If an address is bad, the program ends, and with it the handle. */
     if (copy_out(process, (long *)args[2], &handle, sizeof handle) && to_line)
@@ -314,7 +315,7 @@ long call_db_subscribe(Process *process, const long args[6])
     if (e == OK) {
         e = db_subscribe(use.db, use.key, &changes);
         end_use(process, args[0], &use);
-        e = give_handle(process, e, HANDLE_STREAM, changes, &handle);
+        e = give_handle(process, e, HANDLE_STREAM, changes, "", &handle);
     }
     copy_out(process, (long *)args[2], &handle, sizeof handle);
     return error_for_program(e);
@@ -332,7 +333,7 @@ long call_db_keys_start(Process *process, const long args[6])
     if (e == OK) {
         e = db_keys_start(use.db, use.key, &keys);
         end_use(process, args[0], &use);
-        e = give_handle(process, e, HANDLE_KEYS, keys, &handle);
+        e = give_handle(process, e, HANDLE_KEYS, keys, "", &handle);
     }
     copy_out(process, (long *)args[2], &handle, sizeof handle);
     return error_for_program(e);
@@ -368,7 +369,7 @@ long call_db_keys_enter(Process *process, const long args[6])
     if (e == OK) {
         e = db_keys_enter(keys, &inside);
         handle_end(process, args[0]);
-        e = give_handle(process, e, HANDLE_KEYS, inside, &handle);
+        e = give_handle(process, e, HANDLE_KEYS, inside, "", &handle);
     }
     copy_out(process, (long *)args[1], &handle, sizeof handle);
     return error_for_program(e);

@@ -202,6 +202,11 @@ Error block_open(const char *path, unsigned how, Block **block)
     return (Error)kernel_call(CALL_BLOCK_OPEN, (long)path, (long)how, (long)block, 0, 0, 0);
 }
 
+Error block_from_stream(Stream *stream, Block **block)
+{
+    return (Error)kernel_call(CALL_BLOCK_FROM_STREAM, (long)stream, (long)block, 0, 0, 0, 0);
+}
+
 Error block_close(Block *block)
 {
     return (Error)kernel_call(CALL_BLOCK_CLOSE, (long)block, 0, 0, 0, 0, 0);
@@ -244,6 +249,11 @@ Error res_wait(Wait *waits, int count, uint32_t limit_ms)
 Error res_flush(Handle *handle, int *bad_line)
 {
     return (Error)kernel_call(CALL_RES_FLUSH, (long)handle, (long)bad_line, 0, 0, 0, 0);
+}
+
+Error res_info(Handle *handle, ResourceInfo *info)
+{
+    return (Error)kernel_call(CALL_RES_INFO, (long)handle, (long)info, 0, 0, 0, 0);
 }
 
 Error res_lock(Handle *handle, uint32_t limit_ms, bool *last_holder_died)

@@ -80,6 +80,8 @@ static const struct {
     [CALL_RES_FLUSH] = { "res_flush", call_res_flush },
     [CALL_RES_LOCK] = { "res_lock", call_res_lock },
     [CALL_RES_UNLOCK] = { "res_unlock", call_res_unlock },
+    [CALL_RES_INFO] = { "res_info", call_res_info },
+    [CALL_BLOCK_FROM_STREAM] = { "block_from_stream", call_block_from_stream },
 };
 
 long call_handle(void *context, long number, const long args[6])

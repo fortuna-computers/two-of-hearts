@@ -202,7 +202,7 @@ static long add(const char *path, unsigned how)
 {
     long handle = 0;
 
-    CHECK(handle_add(&own, HANDLE_STREAM, open_stream(path, how), &handle) == OK && handle != 0);
+    CHECK(handle_add(&own, HANDLE_STREAM, open_stream(path, how), "", &handle) == OK && handle != 0);
     return handle;
 }
 
@@ -251,15 +251,15 @@ static void test_full_table(void)
         places[i] = (HandlePlace){ .shared = (Shared *)&full, .count = UINT16_MAX };
     full.handles.places = places;
     full.handles.size = MOST;
-    CHECK(handle_add(&full, HANDLE_STREAM, stream, &handle) == ERROR_NO_MEMORY && handle == 5);
+    CHECK(handle_add(&full, HANDLE_STREAM, stream, "", &handle) == ERROR_NO_MEMORY && handle == 5);
     places[MOST - 1] = (HandlePlace){ .count = UINT16_MAX - 1 };
     full.handles.first_free = 0;
-    CHECK(handle_add(&full, HANDLE_STREAM, stream, &handle) == OK);
+    CHECK(handle_add(&full, HANDLE_STREAM, stream, "", &handle) == OK);
     CHECK((handle & 0xffffffff) == 0xfffffffe && handle != -1);
     CHECK(handle_close(&full, handle, HANDLE_STREAM) == OK);
 
     /* The count of a place goes around, without 0. */
-    CHECK(handle_add(&full, HANDLE_STREAM, open_stream("/dev/test/null", OPEN_READ), &handle) == OK);
+    CHECK(handle_add(&full, HANDLE_STREAM, open_stream("/dev/test/null", OPEN_READ), "", &handle) == OK);
     CHECK(handle == (1 << 16 | (MOST - 1)));
     CHECK(handle_close(&full, handle, HANDLE_STREAM) == OK);
     mem_free(places);
