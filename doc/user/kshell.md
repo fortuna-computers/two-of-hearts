@@ -25,6 +25,8 @@ hexdump PATH [START]         shows the bytes of a file, block or stream
 write PATH TEXT...           adds a line to a file, or sends a text to a stream
 edit PATH                    opens the editor, for a file or database
 unset PATH KEY               removes a value of a database
+cp [-f] FROM TO              copies a file or folder; -f replaces without asking
+mv [-f] FROM TO              moves or renames a file or folder
 rm PATH                      removes a file, a link or an empty folder
 mkdir PATH                   creates a folder
 ps [NUMBER]                  shows the programs, or one
@@ -124,6 +126,9 @@ is only in the terminal.
 | `hexdump song.mp3 0x6800` | shows the [bytes](#bytes), from the start or from there |
 | `write notes.txt "buy milk"` | [adds a line](#writing) to a file, or sends a text to a stream |
 | `edit notes.txt` | opens the [editor](#the-editor), for a file or database |
+| `cp notes.txt /tmp` | [copies](#copying-and-moving) a file or a whole folder |
+| `mv notes.txt old.txt` | moves it, or gives it another name |
+| `cp -f a.txt b.txt` | the same, and replaces what is there without asking; also `mv -f` |
 | `rm notes.txt` | [removes](#removing-and-creating) a file, a link or an empty folder |
 | `mkdir music` | creates a folder |
 | `ps` | lists the [programs](#programs-and-threads) |
@@ -330,6 +335,35 @@ A value keeps its type:
 - If the file has a mistake, its line is shown, and nothing changes.
 
 `unset PATH KEY` removes a value, with all that is inside it. In a folder it does nothing: that is for `rm`.
+
+### Copying and moving
+
+`cp FROM TO` copies a file, or a folder with all that is in it, and `mv FROM TO` moves it. If `TO` is a folder,
+also through a link, it goes in there with its own name; otherwise `TO` is its new path.
+
+```
+kshell /sd> cp music /tmp
+28.6 MB copied
+kshell /sd> mv notes.txt old.txt
+moved
+kshell /sd> cp old.txt /tmp/notes.txt
+Replace /tmp/notes.txt? y or n
+```
+
+- If something is there already, they ask. Any key but `y` leaves all as it was. With `-f` they don't ask. In a
+  [script](pc-link.md#kshell), where nobody can answer, they replace only with `-f`.
+- A folder with something in it is never replaced, nor a file by a folder or a folder by a file, also with `-f`.
+- A copy that takes long shows how far it is: `cp: 43%, 12.3 of 28.6 MB. Ctrl-C cancels`. Under 10 MB it
+  counts in KB. After a cancel, or an error, nothing is left of the copy, and the original is whole.
+- While the line says `finishing`, it is too late to cancel, and Ctrl-C only says so. In a move of a folder to another
+  device, that is when the originals are removed. With many files this can take over 5 seconds, and kshell asks
+  whether it is [stuck](#when-something-is-stuck): `w` waits.
+- `mv` within one device, such as the card, is at once for any size.
+- `cp` of a link copies what it leads to, and `mv` moves the link.
+- A `TO` that ends in `/` must be a folder that exists.
+- `bad request` is something onto itself, or a folder into itself.
+
+What exactly is copied, and what a power cut leaves, is in [copy.md](../internals/copy.md).
 
 ### Removing and creating
 

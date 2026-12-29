@@ -340,6 +340,7 @@ extern const KshellCommand contents_commands[]; /* commands-contents.c */
 extern const KshellCommand edit_commands[]; /* commands-edit.c */
 extern const KshellCommand programs_commands[]; /* commands-programs.c */
 extern const KshellCommand change_commands[]; /* commands-change.c */
+extern const KshellCommand copy_commands[]; /* commands-copy.c */
 
 /* Among those that ps shows. */
 bool program_listed(int number);

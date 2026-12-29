@@ -27,6 +27,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/commands-contents.c` | `read`, `hexdump`, `write` |
 | `kshell/commands-edit.c` | `edit`: opens, saves and closes what the editor edits |
 | `kshell/commands-change.c` | `set` with a path (`set_key`), `unset`, `rm`, `mkdir`, and Tab for keys |
+| `kshell/commands-copy.c` | `cp`, `mv`: looks at both paths, asks, and shows the progress of `kernel/copy.h` |
 | `kshell/commands-system.c` | `ps`, `tasks`, `heap`, `ram`, `wram` |
 | `kshell/commands-programs.c` | `run`, `kill` |
 | `kshell/crash.c` | After a kernel crash: finds the screen, shows the reason, and starts the same loop alone |
@@ -36,6 +37,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `test/pc/kshell-editor.c` | What the editor draws, compared with a screen in memory |
 | `test/kshell/editor.h` | Keys at random, for the two tests of the editor |
 | `test/kshell/output.h` | Runs a command and compares its output, with what is in red |
+| `test/pc/kshell-copy.c` | `cp` and `mv`, by a script and by a person, between `/tmp`, the PC folder and slow or full cards in memory |
 | `test/pc/kshell-parts.c` | `show`, `set`, `do` on the emulator's own drivers |
 | `test/pc/kshell-folders.c` | `cd`, `ls` and Tab with paths, on `/tmp` |
 | `test/pc/kshell-contents.c` | `read`, `hexdump`, `write`, on `/tmp`, streams in memory, a database and a block |

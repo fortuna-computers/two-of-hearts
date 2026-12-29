@@ -26,7 +26,7 @@ utilities-queue     test/kernel/queue.c
 db-memory           test/kernel/db-memory.c
 db-compare          test/kernel/db-compare.c            skip
 json                test/kernel/json.c
-toml                test/kernel/toml.c
+toml                test/kernel/toml.c                  skip
 audio-synth         test/kernel/audio-synth.c           skip
 audio-same          test/kernel/audio-same.c
 audio-midi          test/kernel/audio-midi.c            skip

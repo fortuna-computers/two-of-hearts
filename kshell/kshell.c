@@ -202,8 +202,9 @@ static void take_waiting_key(Waiting *w, KshellKey key)
 static void run_in_other_thread(void (*function)(void), const char *name, AskWhere where,
                                 const KshellProgress *progress)
 {
+    uint64_t start = time_now_us();
     Waiting w = { .name = name, .where = where, .progress = progress,
-                  .shows = progress && !from_script, .moved_us = time_now_us() };
+                  .shows = progress && !from_script, .moved_us = start, .looked_us = start };
     KshellKey key;
 
     progress_text[0] = '\0';
