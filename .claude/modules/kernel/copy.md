@@ -40,3 +40,11 @@ Error file_move(const char *from, const char *to, bool replace);
   - A job, `/proc/12/jobs/1`, has `action`, `from`, `to`, `done` and `total`. `total` is -1 until the sizes are added up. It disappears when the call ends, since the call gives the result. A move within one device has none.
   - Removing the job cancels, and the call returns `ERROR_CANCELLED`.
   - Not in what Andre saw, chosen while writing the plans: a file onto itself is `ERROR_BAD_REQUEST`; cancelling when the originals are already being removed is refused, with `ERROR_NOT_SUPPORTED`.
+
+- **2026-12-29, What building one file settled (7.7a).** (Claude.)
+  - The marks of what a link leads to come from the open file, not from following the links one by one: the resolver already does that, and a relative link inside a linked folder would be followed wrong.
+  - Moving a link onto the file it leads to is `ERROR_BAD_REQUEST`. Why: the file would be lost, and the link lead to itself.
+  - A move inside one device never leaves `COPY_PREPARING`, so that 7.7c shows no job for it. The cost: it may end well after a `copy_cancel` that said true.
+  - The temporary name has at most 255 bytes, which fits in every place, also in the emulator's PC folder.
+  - A folder of a read-only card has no `update`, as in `/rom`. Why: a move from there is refused before anything is copied.
+  - Before the original is removed, the card of the copy is saved by the `flush` of its folder. FatFs already flushes at each rename, but `copy` doesn't count on it.
