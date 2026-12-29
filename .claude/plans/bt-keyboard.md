@@ -29,7 +29,7 @@ By name, in `bt.h`, as DECISIONS "Drivers: device types, layers and restarts (5.
 ## The driver
 
 - `start`: for each keyboard there, state at zero, `device_add`, then its reports. `stop`: no more events after it returns; the peers stay connected in `bt`.
-- A report with the layout's `report_id` goes to `hid_keyboard_report`, without its number, as it comes. Others are ignored: media keys wait for `input` (OPEN_QUESTIONS).
+- A report with the layout's `report_id` goes to `hid_keyboard_report`, without its number, as it comes. Others are ignored: there are no media keys for now (`modules/kernel/input.md`).
 - A lost peer: `device_remove`. Releasing what was held is the module's.
 - Two locks, as in `input.c`. Neither during a request.
 - Lights: the work goes to `bt-hid`, with or without an answer as the report's properties say; 6 s at most. Gone is `ERROR_GONE`, no answer `ERROR_NO_ANSWER`, no light report `ERROR_NOT_SUPPORTED`.

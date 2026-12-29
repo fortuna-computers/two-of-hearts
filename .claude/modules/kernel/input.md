@@ -27,9 +27,13 @@ The form of the messages: DECISIONS "`/dev/keyboard` delivers key events as shor
   - The mouse's `speed` is a percentage, 100 at first. It doesn't change positions (`@`).
   - Num Lock is on at the start.
   - Kshell uses the same tables and the chosen layout.
-  - Media keys are a task of their own (7.28), since the drivers change too.
+  - Media keys are a task of their own (7.28, postponed: "No media keys for now"), since the drivers change too.
 - **2026-12-28, Smaller ones, from the plans (7.12).** (Claude's picks, not discussed.)
   - With Num Lock off, or Shift held, a key of the pad has the name of what it then does (`UP`, not `K8`). Why: otherwise each reader would have to know it.
   - What is held, in a message, is what is held after it: pressing the left Shift is `LS+s`, releasing it `LS-`.
   - A key held on two keyboards gives two presses and two releases. Why: nothing to count, and nobody does it.
   - A repeat isn't sent while another message waits. Why: a slow reader would go on writing after the key was released.
+- **2026-12-28, No media keys for now (7.28).** (Andre.) Volume, play and the like do nothing, on USB and Bluetooth keyboards and in the emulator: the drivers ignore those of the consumer page (0x0C), and `input` those that the keyboard page has (127 to 129), which have no name. It came up when planning USB, where they are usually in a second interface of the keyboard, which `usb` doesn't open. If the task is taken up again:
+  - Agreed before it was postponed: only seven keys get a name (volume up and down, mute, play/pause, stop, next, previous); the drivers send them with the same `keyboard_key_event`, as 0xC000 plus their number in USB's consumer page, so volume up is 0xC0E9.
+  - Not settled: whether on USB the second interface joins the keyboard of the same device (Claude's pick) or is a keyboard of its own; the names of the keys.
+  - Known: the RK302 has them in a report of its own (`design.md` "Radio"), never tried by pressing them.

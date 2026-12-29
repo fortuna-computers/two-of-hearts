@@ -114,7 +114,7 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.12c `input`: `/dev/mouse/events`, also written by the PC, with positions. Plan: `.claude/plans/input-mouse.md`. | 7.12b | ✅ | ✅ | M | Opus |
 | 7.12d `input`: the settings of the keyboard and the mouse, kept through restarts. Plan: `.claude/plans/input-settings.md`. | 7.10c, 7.12c | ✅ | ✅ | S | Opus |
 | 7.12e Kshell uses the layout chosen in `input`. Plan: `.claude/plans/input-kshell.md`. | 7.12b | ✅ | ✅ | S | Opus |
-| 7.28 Media keys (volume and others): from the drivers of keyboards, USB and Bluetooth, to `/dev/keyboard/events`. (OPEN_QUESTIONS "Media keys".) | 5.7c, 5.8e, 7.12b | ✅ | | | Opus |
+| 7.28 Media keys (volume and others): from the drivers of keyboards, USB and Bluetooth, to `/dev/keyboard/events`. Postponed (`modules/kernel/input.md` "No media keys for now"). | Andre, 5.7c, 5.8e, 7.12b | ✅ | | | Opus |
 | 7.17 `windows`: `/dev/screen` (video mode, framebuffer, palette) and, on top of it and of `input`, the windows: offscreen buffers, z-order, drawing, damage, who gets the input. `/dev/screen` can be designed and built first; the windows go with the window manager's design (section 12). Includes the former 7.13. Takes over setting the mode at the start from kshell (4.2e). A program that draws straight to the screen stays paused in kshell's `run` (`design.md` "Kshell"). First settle "Video on another board" (`modules/kernel/video.md`, open questions). | 7.8, 7.10, 7.12 | | | | Opus |
 | 7.14 `audio`: `/dev/audio`, mixer, synthesizer, beep. | 7.8, 7.10 | | | | Opus |
 | 7.15 `net`: `/net`, connections, names, Wi-Fi. | 7.8, 7.10 | | | | Opus |
