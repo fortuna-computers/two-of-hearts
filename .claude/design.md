@@ -430,7 +430,6 @@ The driver includes TCP/IP, because platforms may use different software for it 
 - No call waits: each returns at once, and the driver says when a name was found, a connection opened, data arrived or there is room to send. Waiting and time limits are common code, so a program can give up at any moment.
 - Wi-Fi and Ethernet are one network to the programs; with both connected, Ethernet is used.
 - Encryption (HTTPS) is a library in the programs.
-- Open: how programs reach ping, perhaps `/net/ping/example.com`. For when the module `net` is designed.
 - The Nano's driver uses lwIP's callbacks, the emulator's uses Linux's sockets; they share the tests, not the source (`modules/kernel/drivers.md` "Network and Wi-Fi on the Nano (5.10)").
 
 **What the network is for** (Andre, 2026-12-28; 7.15): the same programs as Ace of Clubs. Servers: `sshd`, `telnetd`, `httpd`, `ftpd`. Clients: `ftp`, `gopher`, mail, `git`, a browser and others. And `ping`. So `/net` must serve programs with many connections at once, in both directions, and ported ones that use sockets.
@@ -458,6 +457,8 @@ How a connection goes (Andre, 2026-12-28):
 - **UDP client**: opens `/net/udp/example.com:53`, writes a message, reads the answer.
 - **UDP server**: opens `/net/udp/server/5000`; `stream_read_from` gives a message and its sender. To answer, it opens the sender's address inside that path, writes and closes.
 - Connections made the short way are in `/net/connections` too, with a number for a name.
+
+**Ping**: a stream, `/net/ping/example.com` (DECISIONS "Ping is a stream, `/net/ping/example.com`").
 
 **The computer's name on the network**: a setting, told to the router (DECISIONS "The computer tells the router its name"). The driver `network` needs a call for it.
 
