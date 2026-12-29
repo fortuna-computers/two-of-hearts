@@ -444,6 +444,8 @@ The driver includes TCP/IP, because platforms may use different software for it 
 
 **Ending only the sending side**: `stream_end_writing` (`modules/kernel/resolver.md` "`stream_end_writing` ends only the sending side").
 
+**From a stream to its entry in `/net/connections`**: `stream_open_details` (`modules/kernel/resolver.md` "`stream_open_details` opens the database about a stream").
+
 #### Wi-Fi control and Bluetooth control
 
 They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").

@@ -104,7 +104,7 @@ Functions (5): `aio_fsync` `fdatasync` `fsync` `msync` `sync`
 
 Only TCP is designed. Missing: UDP, where each message has an address; asking for the address of a name; the addresses and options of a connection; closing only the sending side.
 
-Decided: `/net/udp`, with the address next to each message; `/net/names/example.com`, a database; every open connection has a database in `/net/connections`, with both addresses and its options. Ending only the sending side is `stream_end_writing`, and `sendto` is `stream_write_to` (`resolver.md`). To define: `/net/interfaces`, and how a program finds the entry of a stream it has open.
+Decided: `/net/udp`, with the address next to each message; `/net/names/example.com`, a database; every open connection has a database in `/net/connections`, with both addresses and its options. Ending only the sending side is `stream_end_writing`, and `sendto` is `stream_write_to` (`resolver.md`). A program finds the entry of a stream it has open with `stream_open_details` (`resolver.md`). To define: `/net/interfaces`.
 
 Functions (17): `bind` `getaddrinfo` `getnameinfo` `getpeername` `getsockname` `getsockopt` `if_indextoname` `if_nameindex` `if_nametoindex` `listen` `recvfrom` `recvmsg` `sendmsg` `sendto` `setsockopt` `shutdown` `socket`
 
