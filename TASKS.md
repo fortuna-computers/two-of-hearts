@@ -86,7 +86,7 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.6b `/proc/12/shared` and that of each thread, which end with the program or thread. Plan: `.claude/plans/ipc-programs.md`. | 7.6a, 7.8c2, 7.8d2, 7.8e2 | ✅ | ✅ | M | Opus |
 | 7.9b `system`: `/dev/clock`, `power`, `random` and `null`; files get real dates. Plan: `.claude/plans/system-devices.md`. | 7.27a | ✅ | ✅ | M | Opus |
 | 7.9c `system`: reading `/dev/log`. Plan: `.claude/plans/log-device.md`. | 7.5b, 7.9a, 7.9b | ✅ | ✅ | S | Opus |
-| 7.9d `system`: a program uses the five devices, the first to try the way from a program to a device; writing to `/dev/log`, with the program's name, replaces the call `log`. Decisions: `modules/kernel/system.md`. | 7.8, 7.9c | ✅ | | | Opus |
+| 7.9d `system`: a program uses the five devices, the first to try the way from a program to a device; writing to `/dev/log`, with the program's name, replaces the call `log`. Plan: `.claude/plans/devices-programs.md`. | 7.8b4, 7.9c | ✅ | ✅ | M | Opus |
 | 7.10a `settings`: `/settings` with its two layers, `/rom/settings` and `/sd/settings`. Decisions of all of 7.10: `modules/kernel/settings.md`, and `design.md` "Settings". Plan: `.claude/plans/settings-layers.md`. | 7.5c3 | ✅ | ✅ | L | Opus |
 | 7.10b `/settings/secrets`, encrypted on the card with Monocypher. Plan: `.claude/plans/settings-secrets.md`. | 7.10a | ✅ | ✅ | M | Opus |
 | 7.10c What kernel modules use to read and save their settings, and the time zone in `system`. Plan: `.claude/plans/settings-modules.md`. | 7.9b, 7.10a | ✅ | ✅ | M | Opus |

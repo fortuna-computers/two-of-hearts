@@ -27,3 +27,10 @@ The small devices, in one module: `/dev/clock`, `/dev/power`, `/dev/random`, `/d
   - `/dev/log` gives the lines still in memory, then the new ones, always whole. The position counts bytes, not lines as in the first design. Why: the memory is found by byte, so nothing is searched.
   - The log's thread wakes the readers of `/dev/log`, not whoever logs. Why: they don't slow logging down.
   - Each line of a text written to `/dev/log` is a line of the log, also without a newline at the end; empty ones are ignored.
+- **2026-12-28, The small choices of writing to `/dev/log` (7.9d).** (Claude's picks, Andre agreed.)
+  - What no program writes, such as from the PC over the link, gets the name of the kernel's thread that writes. Rejected: always `kernel`, which hides who it was.
+  - The kernel never adds `ERROR:` to a program's line; the program writes it in the text. Why: a stream carries only text.
+  - A zero in the text becomes `?`, as other control characters. Why: in the call `log` it ended the text, and the rest was lost without notice.
+  - A long text goes in pieces of about 4 KB, always whole lines. Why: a program that is stopped doesn't have to finish it. The cost: lines of others may come in between.
+  - The test programs keep `LOG`, which opens `/dev/log` the first time and keeps it open.
+  - The trial is one test program that uses all five devices, on both platforms; the restart is a separate test, since it ends the run.
