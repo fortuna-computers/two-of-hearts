@@ -337,6 +337,8 @@ Error res_lock(Handle *handle, uint32_t limit_ms, bool *last_holder_died);
 Error res_unlock(Handle *handle);
 ```
 
+- **What is open** (Andre, 2026-12-28; Decisions, "What is open can be described, and gives a block"): `res_info` and `block_from_stream`, as in `.claude/plans/process-info.md`.
+
 ## Decisions
 
 - **2026-12-28, `opened` says if an open has finished (7.15).** (Andre.) An optional callback of a resource. The resolver calls it after `open`; at "not yet" the program sleeps, and it is called again at each `resolver_ready`. At an error, or when the time limit of `stream_open` or `db_open` passes, the resolver closes the resource, and the module gives up. Why: modules never wait, and this repeats what reading and writing do; those that open at once leave it out. `data` of an entry in `/net/connections` leaves it out too, so opening it never waits. The cost: one more callback. Rejected: `open` itself answering "not yet" and being called again, when `net` would have to recognize the connection that it had already started.
@@ -578,6 +580,10 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - All that needs memory comes before the module's `update`. Why: an update can't be taken back.
   - After the device went away, the close is `ERROR_GONE` only if something was written. Why: as `db_close`.
   - `block_abandon` still saves a mapped file. Why: others share that memory.
+
+- **2026-12-28, What is open can be described, and gives a block (7.5d).** (Andre.) Found by comparing the calls with POSIX again (`posix.md` "Second check"). Two calls for programs, `res_info(handle, &info)` and `block_from_stream(stream, &block)`. Why: a program that inherits a stream, as `sort < list.txt` does, has no path, so it couldn't learn the size of the file, nor read it at any place, resize it or map it; and the folder no longer describes a file that was removed. The cost: two more calls, and a second way to open a block. Rejected: only opening by path, with ported programs changed where they need more.
+  - The small choices (Claude's picks, Andre agreed): `info` has type, size, date, `executable`, `read_only`, `id` and `device`; what isn't a file or folder has only its type, and its size if there is one. `id` and `device` together say which file or folder it is, and are also keys of a folder's entry, but not in listings. Why: on a card, finding the `id` means opening each file. On a card a rename may change it.
+  - `block_from_stream` is only for files. Why: the text of a database has changes not saved that belong to the stream.
 
 ## Open design questions
 

@@ -80,7 +80,7 @@ Functions (8): `remove` `rename` `renameat` `rmdir` `shm_unlink` `tmpfile` `unli
 
 `stat` needs a number that identifies each file (`cp`, `find` and `tar` compare it), its device, and links seen as links. `touch`, `cp -p` and `chmod +x` change the date and the marks, and `res_info` only reads. `df` needs the free space.
 
-Decided: a folder's entry for a file is a small database (type, size, date, executable, link target). Reading it is `stat`, changing keys in it is `touch` and `chmod`, creating one with a target is `symlink`, each followed by a flush. FAT keeps dates in steps of 2 seconds. To define: a key that identifies the file and its device, and where a device's free space is.
+Decided: a folder's entry for a file is a small database (type, size, date, executable, link target). Reading it is `stat`, changing keys in it is `touch` and `chmod`, creating one with a target is `symlink`, each followed by a flush. FAT keeps dates in steps of 2 seconds. The file is identified by `id` and `device`, and `free` in `/dev/sd/settings` is the free space ("Second check").
 
 Functions (15): `fstat` `fstatat` `fstatvfs` `ftok` `futimens` `lstat` `nftw` `readlink` `readlinkat` `stat` `statvfs` `symlink` `symlinkat` `utimensat` `utimes`
 
@@ -96,7 +96,7 @@ Functions (2): `open` `openat`
 
 `db_flush` was only for databases.
 
-Decided: `res_flush`, for any resource, replaces `db_flush`; for a database it is also what makes the changes count (`resolver.md` "A flush is a commit"). To define: one for the whole system (`sync`).
+Decided: `res_flush`, for any resource, replaces `db_flush`; for a database it is also what makes the changes count (`resolver.md` "A flush is a commit"). `sync` saves only what its own program has open ("Second check").
 
 Functions (5): `aio_fsync` `fdatasync` `fsync` `msync` `sync`
 
@@ -156,3 +156,35 @@ Functions (26): `chmod` `fchmod` `fchmodat` `getrlimit` `mmap` `mprotect` `munma
 ## Work with what is designed
 
 `_Exit` `_exit` `abort` `access` `aio_cancel` `aio_error` `aio_read` `aio_return` `aio_write` `bindtextdomain` `call_once` `catclose` `catgets` `catopen` `chdir` `chown` `clock_settime` `close` `closedir` `closelog` `cnd_broadcast` `cnd_destroy` `cnd_init` `cnd_signal` `cnd_wait` `creat` `dbm_clearerr` `dbm_close` `dbm_delete` `dbm_error` `dbm_fetch` `dbm_firstkey` `dbm_nextkey` `dbm_open` `dbm_store` `dirfd` `dprintf` `dup` `dup2` `dup3` `endgrent` `endhostent` `endnetent` `endpwent` `endutxent` `environ` `errno` `exit` `faccessat` `fchdir` `fchown` `fchownat` `fclose` `fdopen` `fdopendir` `fflush` `fgetc` `fgetpos` `fgets` `fgetwc` `fgetws` `fmtmsg` `fopen` `fpathconf` `fprintf` `fputc` `fputs` `fputwc` `fputws` `fread` `free` `freopen` `fscanf` `fseek` `fseeko` `fsetpos` `ftell` `ftello` `ftruncate` `fwprintf` `fwrite` `fwscanf` `getc` `getc_unlocked` `getchar` `getchar_unlocked` `getcwd` `getdate` `getdelim` `getegid` `geteuid` `getgid` `getgrent` `getgrgid` `getgrgid_r` `getgrnam` `getgrnam_r` `getgroups` `gethostent` `gethostid` `gethostname` `getline` `getlogin` `getlogin_r` `getnetbyaddr` `getnetbyname` `getnetent` `getpgid` `getpgrp` `getpid` `getpwent` `getpwnam` `getpwnam_r` `getpwuid` `getpwuid_r` `getresgid` `getresuid` `getsid` `getuid` `getutxent` `getutxid` `getutxline` `getwc` `getwchar` `glob` `lchown` `lio_listio` `lseek` `mkdir` `mkdirat` `mkdtemp` `mkostemp` `mkstemp` `mlock` `mlockall` `mtx_destroy` `mtx_init` `mtx_lock` `mtx_unlock` `munlock` `munlockall` `opendir` `openlog` `pathconf` `pause` `pclose` `perror` `pipe` `pipe2` `posix_close` `posix_devctl` `posix_fadvise` `posix_fallocate` `posix_getdents` `posix_madvise` `pread` `printf` `psiginfo` `psignal` `pthread_barrier_destroy` `pthread_barrier_init` `pthread_barrier_wait` `pthread_cond_broadcast` `pthread_cond_destroy` `pthread_cond_init` `pthread_cond_signal` `pthread_cond_wait` `pthread_detach` `pthread_exit` `pthread_getspecific` `pthread_join` `pthread_key_create` `pthread_key_delete` `pthread_mutex_destroy` `pthread_mutex_init` `pthread_mutex_lock` `pthread_mutex_unlock` `pthread_once` `pthread_rwlock_destroy` `pthread_rwlock_init` `pthread_rwlock_rdlock` `pthread_rwlock_unlock` `pthread_rwlock_wrlock` `pthread_self` `pthread_setcancelstate` `pthread_setspecific` `pthread_sigmask` `pthread_spin_destroy` `pthread_spin_init` `pthread_spin_lock` `pthread_spin_trylock` `pthread_spin_unlock` `pthread_testcancel` `putc` `putc_unlocked` `putchar` `putchar_unlocked` `puts` `pututxline` `putwc` `putwchar` `pwrite` `quick_exit` `raise` `readdir` `readdir_r` `readv` `realpath` `rewind` `rewinddir` `scandir` `scanf` `sched_get_priority_max` `sched_get_priority_min` `sched_rr_get_interval` `sched_yield` `seekdir` `sem_destroy` `sem_getvalue` `sem_init` `sem_post` `sem_wait` `setegid` `seteuid` `setgid` `setgrent` `sethostent` `setlogmask` `setnetent` `setpgid` `setpwent` `setregid` `setresgid` `setresuid` `setreuid` `setsid` `setuid` `setutxent` `shm_open` `sigpending` `sigprocmask` `sigsuspend` `sigwait` `sigwaitinfo` `socketpair` `stderr` `stdin` `stdout` `sysconf` `syslog` `telldir` `thrd_current` `thrd_detach` `thrd_exit` `thrd_join` `thrd_yield` `time` `timer_delete` `timer_getoverrun` `timer_gettime` `tmpnam` `truncate` `tss_create` `tss_delete` `tss_get` `tss_set` `uname` `ungetc` `ungetwc` `vdprintf` `vfprintf` `vfscanf` `vfwprintf` `vfwscanf` `vprintf` `vscanf` `vwprintf` `vwscanf` `wordexp` `wprintf` `write` `writev` `wscanf`
+
+## Second check (2026-12-28)
+
+The calls as they were after `resolver`, `process`, `ipc`, `copy` and `/net` were designed, compared on paper with the first check. Nothing was run. No other name became impossible.
+
+Missing in the kernel, and what was decided:
+- **What is already open** couldn't be described, nor used as a block, without its path: `fstat`, `ftruncate`, `pread`, `pwrite`, `mmap` on an inherited descriptor. `res_info` and `block_from_stream` (`resolver.md` "What is open can be described, and gives a block (7.5d)").
+- **Which file it is** (`st_ino`, `st_dev`): `id` and `device`, in the same decision.
+- **Free space** (`statvfs`): `free` in `/dev/sd/settings` (`fs.md` "The raw card is in fs, and only read (7.11)").
+- **`sync`**: no call. The library saves what its own program has open. (Andre, Claude's pick.)
+- **`dlopen`**: a call was decided, and isn't designed. With the compiler (section 9).
+- **The path of what was inherited**, for `tcsetattr` and the like: OPEN_QUESTIONS "How a program finds the settings of a terminal that it inherited".
+
+Works, with limits:
+- **Signals**: a program that waits for a child must open `signals`, and from then on "stop" doesn't end it directly. While it calculates, Ctrl-C then depends on the interruption of the main thread (7.8e3, 7.8e4).
+- **Which signal**: "stop" doesn't say if it was Ctrl-C (`SIGINT`) or `kill` (`SIGTERM`).
+- **Memory protection**: threads, `mmap` and pieces of `malloc` share 12 areas; about 8 MB of `malloc` takes 7 (OPEN_QUESTIONS "Threads and the 12 areas of memory protection").
+- **Arguments and `env`**: 16 KB for all, which `sysconf(_SC_ARG_MAX)` must say.
+- **`errno` of each thread**: on the Nano the library can set `tp` for its own threads. In the emulator that register belongs to Linux's C library, so it needs another way, such as the address of the stack.
+- **Giving something open to a program that already runs** (`SCM_RIGHTS`): not possible, only at the start. OpenSSH and tmux use it.
+- **`poll`**: at most 64 streams for each `res_wait`.
+- **Removing a file with the mark `read_only`**: POSIX allows it, so the library takes the mark off first.
+
+## Decisions
+
+- **2026-12-28, How `vfork` is tried (8.1).** (Andre: how much it covers; the rest are Claude's picks, Andre agreed.) The trial has the jump and also a small table of descriptors, a failed `exec`, and waiting for the child. Why: the jump alone would almost surely work, and wouldn't tell whether real programs can use it. The cost: it waits for inherited resources and `signals` (7.8b2, 7.8c1). Rejected: only the jump, which could come sooner.
+  - It is a test program, and the code goes to the POSIX library when there is one.
+  - The jump is our own assembly, for three processors. Why: programs have no C library yet.
+  - The child's lines work on copies of the descriptors and the folder, which other threads never see.
+  - When `exec` fails there was never a child, so the library invents its number, from 1,000,000,000 up, and gives its result to `waitpid`.
+  - A `vfork` inside the child's lines is an error.
+  - It passes only if it works on the Nano and in the emulator, also with `-O2`.

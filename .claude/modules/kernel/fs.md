@@ -38,6 +38,7 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - Programs can't write to it. Why: `format` and `repair`, the reason for writing, are now commands of kshell that don't use it; without writers, fs needs no rule about mounting while someone writes, and no program can erase a card. The cost: writing a card's image is done on the PC. It can be added later without changing those who read. Replaces DECISIONS "The raw card can be written only while its files are not mounted".
   - The small choices (Andre, Claude's picks):
     - `settings` has `name`, `maker`, `serial_number`, `size` in bytes and `read_only`, and none can be changed.
+    - Also `free`, the free bytes of its files, only while they are mounted. (2026-12-28, for POSIX's `statvfs`.)
     - `data` is read from any byte, in any amount. Why: programs needn't know about sectors.
     - While `/sd` is mounted, a read gives what is on the card, without what fs hasn't saved. For an exact copy, unmount first. Why: reading never makes fs write.
     - Long reads go in pieces of 64 KB. Why: files on the same card get their turn.

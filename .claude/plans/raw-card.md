@@ -42,7 +42,7 @@ Error raw_card_open(void *raw, const char *inside, unsigned how, Resource **reso
 
 ### `settings`
 
-A database with `list` and `get`, and no `update`, so changes are refused by the resolver. Keys: `name`, `maker` and `serial_number`, texts as the driver gives them, maybe empty; `size`, a whole number of bytes; `read_only`, true or false, the card's own lock. All from `raw->info`, without asking the card.
+A database with `list` and `get`, and no `update`, so changes are refused by the resolver. Keys: `name`, `maker` and `serial_number`, texts as the driver gives them, maybe empty; `size`, a whole number of bytes; `read_only`, true or false, the card's own lock. All from `raw->info`, without asking the card. And `free`, a whole number of bytes: the free space of the files, as kshell's `show fs` gets it (`measure` in `fs.c`, measured first if it wasn't yet, which may take long on a large card). While the card isn't mounted the key doesn't exist: not listed, `ERROR_NOT_FOUND`. A listing doesn't measure: it only names the key. `raw-card.c` gets it through one function of `fs.c`, given to `raw_card_init`.
 
 ## What follows from the rest
 
@@ -53,6 +53,7 @@ A database with `list` and `get`, and no `update`, so changes are refused by the
 
 `test/kernel/raw-card.c`, on both, with `memory-cards.h`:
 
+- `free`: less after a file is written, back after it is removed; missing after `fs_unmount` and on a card without a format.
 - The folder's list; `settings`: each key, against what the driver says; setting and removing one is refused; a read-only card.
 - `data`: size; the whole card against the memory; from the middle of a sector, across two, inside one, 0 bytes, the last byte, across the end, past it, near `UINT64_MAX`; more than 64 KB, starting and ending inside sectors.
 - Opened to write, resized, mapped: refused, and the card didn't change. As a stream: `ERROR_WRONG_TYPE`.

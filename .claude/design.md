@@ -475,8 +475,8 @@ C, compiled to files and loaded when run (DECISIONS).
 
 - **The compiler on the board** (major goal): it builds programs, later itself, never the kernel (DECISIONS). Open: which compiler. It has to produce 32-bit RISC-V code, and few small compilers do; to be researched.
 - **Starting a program from another**: `posix_spawn`, and `vfork` with `exec` (DECISIONS). To test early.
-  - The parent pauses while the child runs in the same memory, until the child calls `exec` or exits; the kernel saves what the child can change (at least the stack) and puts it back.
-  - What it can't do: parent and child both running on after `fork` (some servers, a shell's background subshells). Those still need changes. A child that waits for its paused parent would hang, so the kernel should detect that or it must be documented.
+  - `vfork` is only in the library: the parent itself runs the child's lines, `exec` calls `process_start`, and the library puts back what they changed and returns from `vfork` again (`modules/kernel/posix.md` "How `vfork` is tried (8.1)"). The kernel does nothing for it.
+  - What it can't do: parent and child both running on after `fork` (some servers, a shell's background subshells). Those still need changes. Before `exec`, a child that waits for its parent hangs, as with any `vfork`: to be documented.
   - A full `fork` would need an MMU per process, which the P4 lacks, or swapping both copies in and out of the same memory (as the first Unix did with the disk). Kept as a later option.
 
 ### Our C library
@@ -667,7 +667,6 @@ Tasks 7.8a1 to 7.8e5. Design finished 2026-12-28 (Andre); the calls and the late
 - **The small choices**: `ended`'s forms, `process_replace`, `process_register`, the keys of `info` and `settings`, limits (DECISIONS "The small choices of `process`").
 
 Open:
-- How `vfork` fits. It may need nothing from the kernel, if the library runs the child's few steps inside the parent and `process_start` starts the program (to check in the early test, 8.1).
 - Loading code while running (plugins, a compiler): with the compiler (section 9).
 
 ### The resource path resolver
@@ -865,11 +864,7 @@ Split between the kernel and an application, which also manages the fonts (DECIS
 A resource's types (stream, block, database) are ways to see the same data (DECISIONS). Claude's proposals, not agreed yet:
 
 - **It says what it is.** Each resource declares which of the three it has, and anyone can ask. An operation on a type it lacks fails with one clear error.
-- **The calls** are settled, in `modules/kernel/resolver.md` "The calls of programs", except the one below. Each type has its own open, close and handle type (DECISIONS), so the C compiler catches a stream call on a block:
-
-```
-any        res_info(path)
-```
+- **The calls** are settled, in `modules/kernel/resolver.md` "The calls of programs". Each type has its own open, close and handle type (DECISIONS), so the C compiler catches a stream call on a block. `res_info` describes what is open, by its handle.
 
 - **From an open stream to its settings**: they are separate resources (DECISIONS), but POSIX's `tcsetattr`, `setsockopt` and `ioctl` get an open descriptor and no path. The library remembers the path of each descriptor, including those a program was started with, and finds the settings from it.
 - **POSIX settings calls are translations**: `tcsetattr`'s fixed structure becomes changes of the matching keys and one `res_flush`, all or nothing. Settings POSIX has no call for are reached with the `db_` calls.
@@ -877,9 +872,9 @@ any        res_info(path)
 - **Names**: files, devices and running programs share one tree (DECISIONS). The kernel owns `/`, with `/proc`, `/sd`, `/rom`, `/tmp`, `/shared`, `/dev`, `/settings` and `/net` (DECISIONS); more are added as the design goes. Open: whether windows are in it too. Links such as `/bin` can give POSIX software the paths it expects. Programs can't create them in `/` (DECISIONS "The resolver's small choices"), so the kernel would register them at the start; which ones is left for the POSIX layer (Andre, 2026-12-27). To look at later: flash encryption.
 
 A flush applies all the changes, or none (`modules/kernel/resolver.md` "A flush is a commit"). The kernel turns a database into TOML or JSON text and back (DECISIONS).
-- **POSIX**: `read`, `write` and `lseek` use the stream, which has the position; `pread`, `pwrite` and `mmap` a block of the same file, which the library opens when it needs it. A database therefore opens in an editor such as vi as its text, TOML or JSON (DECISIONS "The name of a file says if it is TOML or JSON").
+- **POSIX**: `read`, `write` and `lseek` use the stream, which has the position; `pread`, `pwrite` and `mmap` a block of the same file, which the library gets with `block_from_stream` when it needs it. A database therefore opens in an editor such as vi as its text, TOML or JSON (DECISIONS "The name of a file says if it is TOML or JSON").
 - **Files** open as a stream, a block or a database (DECISIONS). Claude's proposals that follow from it:
-  - A file's database is its *contents*. Its size, date and marks are in its entry in the folder (DECISIONS); that is POSIX's `stat`. Whether `res_info` is still needed is to be seen.
+  - A file's database is its *contents*. Its size, date and marks are in its entry in the folder (DECISIONS); that is POSIX's `stat`. Of what is open, `res_info` tells the same (`modules/kernel/resolver.md` "What is open can be described, and gives a block").
   - An open file has a position, kept by the kernel and shared by every program it was handed to (DECISIONS). A file opened again starts at the beginning. Only an open stream has it (`modules/kernel/resolver.md` "Only streams have a position"). `stream_move` moves it.
   - `db_open` on a file that isn't valid TOML or JSON, whichever its name says, fails and says at which line.
   - The kernel reads and writes the text. Programs that open the same file share one database, each with its own changes until its flush (DECISIONS).

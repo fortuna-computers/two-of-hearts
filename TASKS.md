@@ -75,6 +75,7 @@ One row per module, in the order to design and build them (not the order of the 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
 | 7.5c4 A file as text and as a database at once, or mapped. Plan: `.claude/plans/database-files-text.md`. | 7.5b4, 7.5c3 | ✅ | ✅ | M | Opus |
+| 7.5d What is open can be described (`id` and `device` too), and a block from an open stream; in the kernel. Plan: `.claude/plans/resource-info.md`. | 7.5b4, 7.5c3 | ✅ | ✅ | M | Opus |
 | 7.8a3 `process_start`: a program starts another by its path. Plan: `.claude/plans/process-start.md`. | 7.8a2 | ✅ | ✅ | M | Opus |
 | 7.8a4 `/proc`: the numbers, `info`, and ending a program by removing its folder. Plan: `.claude/plans/process-folder.md`. | 7.8a3 | ✅ | ✅ | M | Opus |
 | 7.8b1 Handles, and the calls for streams. Plan: `.claude/plans/process-handles.md`. | 7.8a4, 7.5b1 | ✅ | ✅ | L | Opus |
@@ -82,6 +83,7 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.8b3 The calls for blocks, and mapping, also with memory protection. Plan: `.claude/plans/process-blocks.md`. | 7.8b2, 7.5b4 | ✅ | ✅ | M | Opus |
 | 7.8b4 The calls for databases and folders. Plan: `.claude/plans/process-databases.md`. | 7.8b1, 7.5a4, 7.5a6 | ✅ | ✅ | L | Opus |
 | 7.8b5 `res_wait`, `res_flush`, `res_lock`. Plan: `.claude/plans/process-waiting.md`. | 7.8b3, 7.8b4 | ✅ | ✅ | M | Opus |
+| 7.8b6 The same for programs: `res_info` and `block_from_stream`. Plan: `.claude/plans/process-info.md`. | 7.5d, 7.8b3, 7.8b4 | ✅ | ✅ | S | Opus |
 | 7.8c1 `signals`: "stop", how children ended, `ends_with_parent`; programs can save before the computer stops. Plan: `.claude/plans/process-signals.md`. | 7.8b2, 7.5b3 | ✅ | ✅ | M | Opus |
 | 7.8c2 Pausing one program: `/proc/12/pause`. Plan: `.claude/plans/process-pause.md`. | 7.8c1 | ✅ | ✅ | S | Opus |
 | 7.8c3 Registered names, and `settings`: priority and limit of memory. Plan: `.claude/plans/process-names.md`. | 7.8a4 | ✅ | ✅ | M | Opus |
@@ -126,7 +128,7 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 8.1 Early test of `vfork` followed by `exec`: whether the library can do it alone, with `process_start`. Dropped if it doesn't work (DECISIONS "`vfork` next to spawn"). | 7.8 | ✅ | | | |
+| 8.1 Trial of `vfork` followed by `exec`: whether the library can do it alone, with `process_start`; ends with a report to Andre. Dropped if it doesn't work. Plan: `.claude/plans/vfork-trial.md`. | 7.8b2, 7.8c1 | ✅ | ✅ | M | Opus |
 
 ### 9. C compiler and SDK
 
