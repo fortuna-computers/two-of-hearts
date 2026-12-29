@@ -537,6 +537,12 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - Each value for another database is an update of its own, so an earlier one stays if a later one is refused. Why: each move remembers by itself that it was sent.
   - A flush holds `updating` of all the resources that it touches, from the start to the end. Why: nobody then changes one of them between its two halves.
 
+- **2026-12-28, Small choices while building the subscriptions (7.5c1).** (Claude's.)
+  - Whether the later positions of a list changed is asked of the resource, after the update. Why: the change doesn't say what the key is in, and removing the name `1` from an object must not tell who subscribed to `10`. Without memory to ask, all are told: a message too many does no harm.
+  - A new item at the position after the last one tells only its key and those above; one added with `-` tells all of the list. Why: its position isn't known.
+  - The stream is opened to read, so a write is `ERROR_FILE_READ_ONLY`. Why: there is nobody to write to.
+  - A key is checked without taking memory. Why: a module calls `resolver_changed` with its lock held, and a mistake there is a kernel crash.
+
 - **2026-12-28, Small choices while building blocks in memory and mapping (7.5b4).** (Claude's.)
   - A mapped file has 4 KB more memory, where a save reads each piece. Why: a save must not fail for lack of memory, since a close can't be tried again.
   - A stream with `OPEN_END` opens on a mapped file, and its writes are refused. Why: opening it changes no size.
