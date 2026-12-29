@@ -88,6 +88,14 @@ What a program finds in its memory when it starts, `process_start` with its `Pro
   - A close returns at once, also with another thread in a call. That call closes the thing when it ends, and an error of saving goes to the log. Why: nobody is left to be told.
   - 16 KB is enough for the kernel's stack of a program. Measured: 3,304 bytes in the deepest call, saving a database of 31 levels as text in a file of a card; 3,008 for starting a program. (Was in OPEN_QUESTIONS since 5.1c1.)
 
+- **2026-12-29, Small choices of what is inherited (7.8b2).** (Claude.)
+  - All is held before the file is read, and let go after the start, also when it fails. Why: the parent may close it in another thread meanwhile.
+  - The place in the table of handles remembers that what is in it was inherited. Why: a handle's number comes again after 65,535 uses, and a label that was closed must not lead to another thing.
+  - A label that is too long is "bad request" when given, but "not found" when asked for: nobody can have given it. Labels don't count for `ARGUMENTS_SIZE`, since they stay in the kernel.
+  - Resources with parent 0 are "bad request": the kernel has no handles.
+  - One thing with two labels is two handles. Why: each is closed by itself, as `output` and `error` are.
+  - `HandleType` is in `calls.h`. Why: one call for all types takes it, so its numbers are of the programs too.
+
 - **2026-12-29, Small choices of names and settings (7.8c3).** (Claude.)
   - Names have a list and a lock of their own, with the program's number and not a pointer to it. Why: a link needs only the number, so one that is open doesn't keep the program in memory.
   - They go away right after the program's code, before what it had open is closed and before the ended event. Why: who hears of the end can already use the name.
