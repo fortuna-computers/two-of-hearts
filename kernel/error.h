@@ -57,6 +57,7 @@ typedef enum {
     ERROR_FILE_BEING_WRITTEN, /* as text, so it can't be opened as a database now */
     ERROR_NOT_A_PROGRAM,
     ERROR_OTHER_PLATFORM, /* a program compiled for the PC, or for the board */
+    ERROR_CANCELLED, /* somebody cancelled this copy or move */
 } Error;
 
 /* Such as "not answering". */

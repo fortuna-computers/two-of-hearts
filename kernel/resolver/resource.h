@@ -93,6 +93,8 @@ struct Resource {
                       size_t *written);
     Error (*size)(Resource *resource, uint64_t *size);
     Error (*resize)(Resource *resource, uint64_t size);
+    /* What was written survives a power cut when it returns. Of a folder: the changes of `update`; NULL if they do
+     * already, or nothing here does. */
     Error (*flush)(Resource *resource);
     /* Its memory, which stays while it is open: from mapping_memory (mapping.h), or programs on the board
      * can't map it. */

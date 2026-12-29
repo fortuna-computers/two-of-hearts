@@ -16,6 +16,7 @@
 #define EXACT_DATES 32                /* the changed files of cards whose exact date is kept */
 #define STREAM_QUEUE_SIZE 512         /* of a stream in memory, unless its creator says */
 #define ARGUMENTS_SIZE 1024           /* the arguments of a program, in its stack, with env and folder */
+#define COPY_BUFFER_SIZE (4 * 1024)   /* what a copy of a file reads at once; from the heap, one for each copy */
 
 /* ---- Threads ----
  * The most that each stack used on the Nano (2026-12-28), times 1.5, in whole KB and at least 2.

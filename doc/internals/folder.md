@@ -93,7 +93,8 @@ All changes are checked before the first is made, so a mistake in one of them le
 can't be known before, such as a full memory or a card that fails, stops at that change, and the earlier ones stay. A change of
 a name that an earlier one is about is checked only when its turn comes.
 
-A folder that was removed while it is open has nothing in it, and takes no changes.
+A folder that was removed while it is open has nothing in it, and takes no changes. One of `/rom` or of a read-only card
+has no `update`, so each change is `ERROR_FILE_READ_ONLY` at once, before the flush.
 
 ## Files that are open
 

@@ -61,9 +61,9 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <rect x="868" y="512" width="236" height="80" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
 <text x="986" y="549" class="name" fill="#fff">rom</text>
 <text x="986" y="571" class="sub" fill="#fff"><tspan class="path on">/rom</tspan></text>
-<rect x="1124" y="512" width="236" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="1242" y="549" class="name" fill="#1f2937">copy</text>
-<text x="1242" y="571" class="sub" fill="#5b6472">between modules</text>
+<rect x="1124" y="512" width="236" height="80" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
+<text x="1242" y="549" class="name" fill="#fff">copy</text>
+<text x="1242" y="571" class="sub" fill="#fff">between modules</text>
 <rect x="1380" y="512" width="236" height="80" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
 <text x="1498" y="549" class="name" fill="#fff">introspection</text>
 <text x="1498" y="571" class="sub" fill="#fff">only for debugging</text>

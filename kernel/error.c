@@ -55,6 +55,7 @@ const char *error_text(Error e)
     case ERROR_FILE_BEING_WRITTEN: return "being written by a program";
     case ERROR_NOT_A_PROGRAM: return "not a program";
     case ERROR_OTHER_PLATFORM: return "a program for another platform";
+    case ERROR_CANCELLED: return "cancelled";
     }
     return "unknown error";
 }

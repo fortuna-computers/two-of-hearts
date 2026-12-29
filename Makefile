@@ -60,7 +60,7 @@ $(BUILD)/test/programs/start.o: CFLAGS = $(PROGRAM_CFLAGS) -fno-builtin -fno-tre
 object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
 KERNEL   := $(call object,$(filter-out $(NOT_BUILT),\
-              $(wildcard kernel/*.c kernel/fs/*.c kernel/pc-link/*.c kernel/process/*.c kernel/resolver/*.c kernel/utilities/*.c kshell/*.c platform/pc/*.c \
+              $(wildcard kernel/*.c kernel/copy/*.c kernel/fs/*.c kernel/pc-link/*.c kernel/process/*.c kernel/resolver/*.c kernel/utilities/*.c kshell/*.c platform/pc/*.c \
                 third_party/fatfs/*.c) platform/shared/elf-check.c platform/shared/given-memory.c platform/shared/tone.c))
 PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/card-folder.c test/pc/partition.c test/pc/fat.c \
               test/pc/fat-write.c test/pc/fs-saving.c test/pc/fs.c test/pc/rtc.c test/pc/nvram.c \
@@ -72,7 +72,7 @@ PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/screen.c test/pc/input.c test/pc/d
               test/pc/kshell-change.c test/pc/kshell-cable.c test/pc/kshell-script.c \
               test/pc/kshell-programs.c test/pc/kshell-keys.c test/pc/kshell-edit.c)
 # Not under ThreadSanitizer: they have one thread, and there would take the time of the others.
-FILES    := $(BUILD)/test/pc/files $(BUILD)/test/pc/fs-cuts $(BUILD)/test/pc/pc-link-noise \
+FILES    := $(BUILD)/test/pc/files $(BUILD)/test/pc/fs-cuts $(BUILD)/test/pc/copy-cuts $(BUILD)/test/pc/pc-link-noise \
             $(BUILD)/test/pc/kshell-editor
 # Kernel crashes too: not under ThreadSanitizer, and the same with MEMORY_CHECKS.
 CRASHED  := $(BUILD)/test/pc/kshell-crash

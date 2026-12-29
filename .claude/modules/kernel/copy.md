@@ -13,7 +13,11 @@ Error file_move(const char *from, const char *to, bool replace);
 
 ## Code map
 
-Begun by 7.7a.
+| File | What it has |
+|---|---|
+| `kernel/copy.h`, `kernel/copy/copy.c` | One file or link: the temporary name, the copy in pieces, the final name, and removing the original of a move |
+| `test/kernel/copy.c` | Between `/tmp`, `/rom` and cards in memory; only in the emulator, for lack of room in the board's test build |
+| `test/pc/copy-cuts.c` | Power cuts at each write and each flush of a move between two cards |
 
 ## Decisions
 

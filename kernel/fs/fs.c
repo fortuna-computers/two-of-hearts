@@ -1366,8 +1366,6 @@ static Error update_folder(Resource *r, const DbChange *changes)
         mem_free(c);
         return e;
     }
-    if (folder->slot->mounting->read_only)
-        e = ERROR_FILE_READ_ONLY;
     for (int making = 0; making < 2 && e == OK; making++) {
         const DbChange *next = changes, *now;
 
@@ -1382,6 +1380,15 @@ static Error update_folder(Resource *r, const DbChange *changes)
     return end_change(folder->slot, e);
 }
 
+/* Its card, with the names, so that a change of the folder survives a power cut. */
+static Error flush_folder(Resource *r)
+{
+    Open *o = (Open *)r;
+    Error e = begin_open(o);
+
+    return e == OK ? end(o->slot, save_card(o->slot)) : e;
+}
+
 /* ---- Opening ---- */
 
 static const Resource file_resource = {
@@ -1391,7 +1398,7 @@ static const Resource file_resource = {
 };
 static const Resource folder_resource = {
     .type = RESOURCE_FOLDER, .list = list_folder, .get = get_in_folder, .update = update_folder,
-    .details = get_details, .close = close_resource,
+    .flush = flush_folder, .details = get_details, .close = close_resource,
 };
 static const Resource link_resource = {
     .type = RESOURCE_LINK, .target = read_target, .close = close_resource,
@@ -1450,6 +1457,8 @@ static Error open_there(Slot *s, const char *path, unsigned how, const FileInfo 
     if (*o)
         return OK;
     Open what = { .resource = info->type == FILE_FOLDER ? folder_resource : link_resource };
+    if (s->mounting->read_only)
+        what.resource.update = NULL; /* so that who wants to change it knows before the flush */
     Error e = files_hold(s->mounting->files, path, &what.held);
     return e == OK ? make_open(s, &what, o) : e;
 }

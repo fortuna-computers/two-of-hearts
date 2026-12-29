@@ -78,6 +78,9 @@ other files are saved.
 
 The `flush` of a file saves it at once. The mark still goes off only with the next saving.
 
+The `flush` of a folder saves the whole card now, as the thread would, so the names in it survive a power cut.
+[`copy`](copy.md#moving) needs that before it removes the original of a move.
+
 ## The "not finished" mark
 
 A bit on the card that says that something was being written, which Windows uses too. FatFs

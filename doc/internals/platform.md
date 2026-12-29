@@ -1007,6 +1007,7 @@ names, so a new platform writes one too. The emulator has the same values as the
 | `EXACT_DATES` | the changed files whose [exact date](fs.md#exact-dates) is kept | 512 |
 | `STREAM_QUEUE_SIZE` | the queue of a [stream in memory](memory-stream.md), unless its creator says | 4 KB |
 | `ARGUMENTS_SIZE` | the [arguments](process.md#what-a-program-finds-when-it-starts) of a program, with its `env` and its folder; part of its stack | 16 KB |
+| `COPY_BUFFER_SIZE` | the pieces in which [files are copied](copy.md#copying), from the heap, one for each copy | 64 KB |
 | `DRIVERS_STACK_SIZE` | the stack of the thread `drivers` | 8 KB |
 | `FS_STACK_SIZE` | of `fs` | 8 KB |
 | `KSHELL_STACK_SIZE` | of `kshell` | 16 KB |

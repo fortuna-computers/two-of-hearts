@@ -15,6 +15,7 @@
 #define EXACT_DATES 512                 /* the changed files of cards whose exact date is kept */
 #define STREAM_QUEUE_SIZE 4096          /* of a stream in memory, unless its creator says */
 #define ARGUMENTS_SIZE (16 * 1024)      /* the arguments of a program, in its stack, with env and folder */
+#define COPY_BUFFER_SIZE (64 * 1024)    /* what a copy of a file reads at once; from the heap, one for each copy */
 
 /* ---- Threads ---- */
 

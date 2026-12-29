@@ -620,4 +620,5 @@ and the whole list is in `kernel/error.h`.
 | `ERROR_FILE_TOO_BIG` | |
 | `ERROR_NOT_A_PROGRAM` | what is at the path isn't a program of Two of Hearts |
 | `ERROR_OTHER_PLATFORM` | the program was compiled for the PC, or for the board |
+| `ERROR_CANCELLED` | somebody cancelled this copy or move |
 | `ERROR_PROCESS_TOO_MANY_ARGS` | arguments, environment and folder take more than 16 KB |

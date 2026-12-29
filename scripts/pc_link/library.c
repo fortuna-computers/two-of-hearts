@@ -80,6 +80,7 @@ const char *library_error_name(Error e)
     NAME(ERROR_FILE_BEING_WRITTEN);
     NAME(ERROR_NOT_A_PROGRAM);
     NAME(ERROR_OTHER_PLATFORM);
+    NAME(ERROR_CANCELLED);
     }
 #undef NAME
     return NULL;
