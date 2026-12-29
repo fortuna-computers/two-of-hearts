@@ -1,0 +1,32 @@
+# bluetooth
+
+`/dev/bluetooth`: searching for Bluetooth keyboards and mice, pairing them, and remembering them. Tasks 7.16a (paired, settings), 7.16b (searching and pairing), 7.16c (the start without a keyboard), 7.16d (kshell), 7.16e (tried on the Nano), 7.16f (the message on the screen).
+
+Decided before: DECISIONS "Bluetooth pairing: `/dev/bluetooth`", "No keyboard at start: the kernel searches by itself", "A keyboard that can't type the number must be close", "Wi-Fi and Bluetooth control". The driver: `drivers.md` "Bluetooth keyboard and mouse (5.8)".
+
+## Code map
+
+(7.16a creates it.)
+
+## Decisions
+
+- **2026-12-28, The entry in `paired` shows its own progress (7.16).** (Andre.) Adding it returns at once; then its `state` changes, with the `number` to type and at the end the reason of a failure. The program subscribes to it. Why: nothing new to learn, it is a database as any other. The cost: a failed entry stays until it is removed or the computer restarts; it is never saved. Rejected: a third database, `pairing`, with the entry in `paired` only after it worked.
+- **2026-12-28, `bluetooth` publishes the message of the start, and draws nothing (7.16).** (Andre.) In `/dev/bluetooth/first_keyboard` and in the log. Drawing it on the screen waits for `windows` (7.17), as 7.16f. Why: the screen will belong to `windows`. Rejected: `bluetooth` drawing with kshell's font, partly thrown away later, and a kernel module that depends on kshell.
+- **2026-12-28, Kshell pairs too (7.16).** (Andre.) A command of its own, `pair`, since the answer of `do` comes only at the end and the number must show in the middle. Opened without any keyboard, as with BOOT, kshell shows the search and the number, and gives the prompt when the keyboard connects. Why: the first keyboard can be paired on the computer's own screen before `windows` exists. Rejected: kshell opening as always, which without a PC or USB keyboard is a dead end.
+- **2026-12-28, With a keyboard already paired, the search at the start waits 10 s (7.16).** (Andre.) Until then only a key on the paired one is asked for; after that also a new one is searched for, and whichever comes first ends it. With none paired, 3 s. Why: a sleeping keyboard comes back only with a key, and it may be broken or lost. The cost: after 10 s a stranger's keyboard held very close could pair. Rejected: never searching when one is paired.
+- **2026-12-28, The small choices of `bluetooth` (7.16).** (Claude's picks, Andre agreed.)
+  - The keys of `nearby` and `paired` are addresses, `C4:12:F5:0A:33:01`. Only what is in `nearby` can be paired.
+  - `nearby` searches in rounds of 30 s while it is open. What is silent for 10 s leaves it. Why: the RK302 changes its address in pairing mode.
+  - Closeness counts in every pairing, also in kshell and in programs, and for mice, which can't type a number. "Close" is -60 dBm, provisional, on the average of one second, which the driver works out.
+  - Settings: `on` (yes) and `pair_without_number` (no), which drops that rule.
+  - The search at the start respects `on = false`. A USB keyboard or the PC is then needed.
+  - The search at the start takes only keyboards, the strongest first. It ends when any keyboard connects, USB too, and doesn't begin again by itself if one is lost later.
+  - A mouse with extra keys counts as a keyboard. If it stops the search, `pair` from the PC is the way out.
+  - All pairings are one value in the NVRAM, written only when the list changes.
+  - With 8 paired, `pair` and programs get an error. The search at the start forgets the oldest that isn't connected. Why: otherwise there would be no keyboard at all.
+  - Kshell: `pair`, `pair list`, `pair forget NAME`; Esc gives up.
+- **2026-12-28, From the plans of `bluetooth` (7.16).** (Claude's picks, not discussed; the first two are interfaces, for Andre to confirm: OPEN_QUESTIONS.)
+  - The driver tells when a paired peer connects and disconnects, with a new event, `bluetooth_connected_event`. Why: `paired` shows it, and the oldest that isn't connected must be known; the keyboard's own device has no address.
+  - The NVRAM has one user in the kernel, `kernel/stored.h`, which `settings` and `bluetooth` call. Why: a device type can have only one module, and both need it.
+  - An entry keeps the address that it was added with, also after a restart, though the peer's permanent one may differ. Why: the program that added it follows that key.
+  - Opening kshell without a keyboard begins the search again, if it had ended. Why: a keyboard lost later would otherwise leave BOOT useless.

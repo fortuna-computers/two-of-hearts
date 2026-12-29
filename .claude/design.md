@@ -709,7 +709,7 @@ All decided, except what is marked "to define" or "to test":
 - `/dev/keyboard/events`: key events as short text (DECISIONS), for one reader. The codes, the repeats and the rest: `modules/kernel/input.md`.
 - `/dev/mouse/events`: one short text message per event (DECISIONS), with steps or, for tests, a position (DECISIONS "The mouse can also give a position").
 - A device with settings is a folder with its data and its `settings` (DECISIONS).
-- `/dev/bluetooth`: `nearby` and `paired` (DECISIONS). Tested with one keyboard (2.4c, "Radio"): the RK302 can't confirm with a typed number, so it must be held close (DECISIONS "A keyboard that can't type the number must be close"). At start, an awake paired keyboard is back about 5 s after the reset, but one that sleeps comes only when a key is pressed, and that key is lost. So the wait before searching for a new one can be short, but the screen must also ask for a key on the paired one. How long: to decide.
+- `/dev/bluetooth`: `nearby`, `paired`, `settings` and `first_keyboard`. How a program pairs, the start without a keyboard, and kshell's `pair`: `modules/kernel/bluetooth.md`. Tested with one keyboard (2.4c, "Radio").
 - `/dev/i2c` (DECISIONS "Programs reach the I2C bus and the serial port"). To define: what is inside; how a program names a chip, and whether it may talk to those that a driver uses (codec, monitor).
 - `/net/wifi`: `nearby` and `known`, as Bluetooth (DECISIONS).
 - `/dev/audio`: the kernel mixes what several programs play: samples, synthesizer notes and the beep (DECISIONS "Sound: samples, a synthesizer and the beep"). To define: how programs play notes, with resources only; the sample format and rate, and converting programs that use another.
@@ -885,4 +885,5 @@ A flush applies all the changes, or none (`modules/kernel/resolver.md` "A flush 
 | [rom](modules/kernel/rom.md) | The read-only files of `/rom`, in an image in the flash. |
 | [copy](modules/kernel/copy.md) | Copies and moves of files and folders between any two places, and their jobs. |
 | [settings](modules/kernel/settings.md) | `/settings`: the defaults and the user's values, the encrypted secrets, and what kernel modules use to read and save theirs. |
+| [bluetooth](modules/kernel/bluetooth.md) | `/dev/bluetooth`: searching, pairing, the paired ones in the NVRAM, and the start without a keyboard. |
 | [Video](modules/kernel/video.md) | VGA output: pins, resistor DACs, palette, modes. |

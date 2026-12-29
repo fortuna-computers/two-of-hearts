@@ -116,7 +116,12 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.17 `windows`: `/dev/screen` (video mode, framebuffer, palette) and, on top of it and of `input`, the windows: offscreen buffers, z-order, drawing, damage, who gets the input. `/dev/screen` can be designed and built first; the windows go with the window manager's design (section 12). Includes the former 7.13. Takes over setting the mode at the start from kshell (4.2e). A program that draws straight to the screen stays paused in kshell's `run` (`design.md` "Kshell"). First settle "Video on another board" (`modules/kernel/video.md`, open questions). | 7.8, 7.10, 7.12 | | | | Opus |
 | 7.14 `audio`: `/dev/audio`, mixer, synthesizer, beep. | 7.8, 7.10 | | | | Opus |
 | 7.15 `net`: `/net`, connections, names, Wi-Fi. | 7.8, 7.10 | | | | Opus |
-| 7.16 `bluetooth`: `/dev/bluetooth`, searching and pairing. | 7.10, 7.12 | ✅ | | | Opus |
+| 7.16a `bluetooth`: `/dev/bluetooth/paired`, kept in the NVRAM, and its settings. Decisions of all of 7.16: `modules/kernel/bluetooth.md`. Plan: `.claude/plans/bluetooth-paired.md`. | 7.10b, 7.10c | ✅ | ✅ | M | Opus |
+| 7.16b `bluetooth`: `nearby`, and pairing by adding to `paired`. Plan: `.claude/plans/bluetooth-pairing.md`. | 7.12b, 7.16a | ✅ | ✅ | M | Opus |
+| 7.16c `bluetooth`: a computer that starts without a keyboard searches for one. Plan: `.claude/plans/bluetooth-first-keyboard.md`. | 7.16b | ✅ | ✅ | M | Opus |
+| 7.16d Kshell: `pair`, and what it shows when opened without a keyboard. Plan: `.claude/plans/kshell-pair.md`. | 4.3b, 7.16c | ✅ | ✅ | M | Opus |
+| 7.16e The same on the Nano, with the RK302: paired after BOOT without any keyboard, held close and 1 m away; back after a restart, awake and asleep; forgotten. Settles how strong "close" is (OPEN_QUESTIONS). | 5.8e, 7.16d, Andre | ✅ | ✅ | S | Opus |
+| 7.16f The message of `/dev/bluetooth/first_keyboard` on the screen, without kshell. | 7.16c, 7.17 | ✅ | | | Opus |
 | 7.21 `i2c`: `/dev/i2c`, the I2C bus for programs. | 5.4, 7.8 | ✅ | | | Opus |
 
 ### 8. POSIX layer

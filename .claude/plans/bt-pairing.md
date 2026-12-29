@@ -42,6 +42,7 @@ NimBLE refuses to search while it waits for a connection, and the other way roun
 - After connecting: `ble_gap_security_initiate`, and only once encrypted does it count as connected. "The peer has lost its key" (`BLE_ERR_PINKEY_MISSING`): a line in the log, and it isn't waited for again until the next `set_paired`; the user must pair it again.
 - A connection that fails is tried again at once, after the third time in a row after 1 s.
 - A lost connection: wait for it again.
+- If `bluetooth_connected_event` exists (7.16a adds it to `bluetooth.h`), send it when a peer counts as connected and when it is lost. If not, 7.16a adds it here.
 
 ## Values
 

@@ -26,13 +26,26 @@ The first 8 bytes are given to `crypto_aead_lock` as `ad`, so they are sealed to
   - Load: read the whole file through its resource, decrypt, `toml_read`.
   - Save: `toml_write` of the copy that step 2 of 7.10a's `update` changed, encrypt, `replace` (7.5a5) inside `resolver_begin` and `resolver_end`. Create the file first if it is missing, with `resolver_open` and `OPEN_CREATE`.
 - `/rom/settings/secrets` doesn't exist, and isn't looked for.
-- **The key**: 32 bytes, `secrets-key` in the NVRAM. `settings` registers `NvramEvents`; read at each load and save, not kept. Made with `random_bytes` at the first save, and written to the NVRAM before the file is.
+- **The key**: 32 bytes, `secrets-key` in the NVRAM. Through `kernel/stored.h`, below; read at each load and save, not kept. Made with `random_bytes` at the first save, and written to the NVRAM before the file is.
   - Only `ERROR_NVRAM_NO_VALUE`, or a value of another size, means that there is no key. Any other error is the error of the save, and never makes a new key: the old one may still be there.
   - No NVRAM: `ERROR_GONE` at a save.
 - **Can't be decrypted** (no key, a wrong seal, too short, other first bytes): an empty database, and one line in the log that says which of these. The next save makes a key if there is none, renames the file to `secrets.old`, replacing an earlier one, and writes a new one. If the key couldn't be read because the NVRAM failed, the file is not renamed and the save fails.
 - An empty file: an empty database, nothing renamed.
 - `list` of `/settings` always gives `secrets`, and not `secrets.old`; opening `/settings/secrets.old` is `ERROR_FILE_BAD_NAME`.
 - `crypto_wipe` for the key and the plain text as soon as they aren't needed. No value and no key is ever logged, nor shown by a part.
+
+## The NVRAM in the kernel (`kernel/stored.h`, `stored.c`)
+
+A device type has only one module (`events_register`), and `bluetooth` (7.16a) needs the NVRAM too. So a small module registers `NvramEvents`, and the others call it:
+
+```c
+/* As those of nvram.h, on the computer's NVRAM. ERROR_GONE without one. From threads only. */
+Error stored_get(const char *name, void *to, size_t size, size_t *got);
+Error stored_set(const char *name, const void *from, size_t size);
+Error stored_remove(const char *name);
+```
+
+It does `device_begin`, `device_end` and `driver_retry`, and nothing else. (`modules/kernel/bluetooth.md` "From the plans of `bluetooth`".)
 
 ## Tests
 
