@@ -636,6 +636,38 @@ static void write_piece(void *arg)
     atomic_fetch_add(&threads_ended, 1);
 }
 
+/* "no" is an error, and "lost" isn't kept. The counts show when it is asked. */
+static Error check_text(void *owner, const void *message, size_t size, bool *keep)
+{
+    atomic_fetch_add((atomic_int *)owner, 1);
+    *keep = !(size == 4 && memcmp(message, "lost", 4) == 0);
+    return size == 2 && memcmp(message, "no", 2) == 0 ? ERROR_NOT_SUPPORTED : OK;
+}
+
+static void test_checked(void)
+{
+    static atomic_int asked;
+    char text[16];
+    size_t size;
+
+    CHECK(create(0, (MemoryStreamOptions){ .check = check_text, .owner = &asked }) == ERROR_BAD_REQUEST);
+    Stream *stream = new_stream((MemoryStreamOptions){ .message = 16, .queue = 16, .check = check_text,
+                                                       .owner = &asked }, OPEN_WRITE);
+    CHECK(stream_write(stream, "lost", 4, &size, 0) == OK && size == 4);
+    CHECK(stream_write(stream, "no", 2, &size, 0) == ERROR_NOT_SUPPORTED && size == 0);
+    CHECK(atomic_load(&asked) == 2);
+    CHECK(stream_read(stream, text, sizeof text, &size, 0) == ERROR_TIME_LIMIT);
+    while (stream_write(stream, "yes", 3, NULL, 0) == OK)
+        ;
+    CHECK(stream_write(stream, "lost", 4, &size, 0) == OK && size == 4); /* it needs no room */
+    int before = atomic_load(&asked);
+    CHECK(stream_wait(&(StreamWait){ .stream = stream, .wanted = WAIT_WRITE }, 1, 0) == ERROR_TIME_LIMIT);
+    CHECK(atomic_load(&asked) == before); /* a question isn't a message */
+    CHECK(stream_read(stream, text, sizeof text, &size, 0) == OK && size == 3 && memcmp(text, "yes", 3) == 0);
+    CHECK(stream_close(stream) == OK);
+    drop(0);
+}
+
 static void test_no_mixing(void)
 {
     char *piece = mem_alloc(PIECE);
@@ -770,6 +802,7 @@ void kernel_main(void)
     test_pipe_reader_first();
     test_find_is_nobody();
     test_through();
+    test_checked();
     test_no_mixing();
     test_removed();
     place = test_device_gone(place);

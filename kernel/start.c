@@ -5,6 +5,7 @@
 #include "kshell.h"
 #include "module.h"
 #include "platform.h"
+#include "process.h"
 #include "resolver.h"
 
 void kernel_start(Driver *const *drivers)
@@ -13,5 +14,6 @@ void kernel_start(Driver *const *drivers)
     modules_init();
     drivers_start(drivers);
     fs_start();
+    processes_start_thread();
     kshell_init();
 }

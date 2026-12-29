@@ -19,6 +19,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/process/calls-resources.c`, `kernel/wait.h` | The calls for anything open: `res_wait`, `res_flush`, `res_info`, `res_lock`, `res_unlock`; and `Wait`, which programs include |
 | `kernel/resource-info.h` | `ResourceInfo`, what `res_info` gives; programs include it |
 | `kernel/process/locks.h`, `.c` | The locks: who has each and who waits; free again when the holder ends |
+| `kernel/process/signals.h`, `.c` | `/proc/12/signals`: "stop", telling a parent how its child ended, and `process_tell`. What follows from a "stop" (the end, the 2 seconds, the thread) is in `process.c` |
 | `kernel/process/names.h`, `.c` | The names that programs registered: the list, and their links and folders in `/proc` |
 | `kernel/process/folder.c` | `/proc`: the list of numbers, `12/info`, `12/settings`, and removing a number. The rest of what a program's folder has goes here |
 | `kernel/process/program-memory.h`, `.c` | `copy_in`, `copy_out`, `copy_text_in`, `copy_path_in`: what comes from a program's memory and goes to it |
@@ -43,6 +44,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/kernel/process-inherited.c` | What programs inherit, with `inherit.c` of `test/programs/` |
 | `test/kernel/process-databases.c` | The calls for databases, with `use-databases.c` of `test/programs/`; only in the emulator, as the two below |
 | `test/kernel/process-names.c`, `process-settings.c` | Registered names, with `register.c` of `test/programs/`, and `12/settings`; only in the emulator, for lack of room in the board's test build |
+| `test/kernel/process-signals.c` | `signals`, the end of a parent, and saving before the computer stops, with `signals.c` of `test/programs/`; only in the emulator, as those above |
 | `test/kernel/process-tests.h` | Help for the tests of `/proc` |
 | `test/nano/priority.c` | Which of two stuck programs runs; `kshell-program.c` has one with `high` |
 | `test/platform/stuck.c` | Stuck programs, also through the list |

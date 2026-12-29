@@ -68,7 +68,6 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 7.8c1 `signals`: "stop", how children ended, `ends_with_parent`; programs can save before the computer stops. Plan: `.claude/plans/process-signals.md`. | 7.8b2, 7.5b3 | ✅ | ✅ | M | Opus |
 | 7.8c2 Pausing one program: `/proc/12/pause`. Plan: `.claude/plans/process-pause.md`. | 7.8c1 | ✅ | ✅ | S | Opus |
 | 7.8d1 Several threads in one program, in both platforms. Plan: `.claude/plans/threads-platform.md`. | 7.8b3 | ✅ | ✅ | M | Opus |
 | 7.8d2 `thread_start`, and `/proc/12/threads`. Plan: `.claude/plans/threads.md`. | 7.8d1, 7.8b5, 7.8c3 | ✅ | ✅ | L | Opus |

@@ -27,6 +27,7 @@
 #define PC_LINK_STACK_SIZE (16 * 1024)
 #define PC_LINK_WORK_STACK_SIZE (16 * 1024) /* of each thread; an action may start drivers */
 #define PC_LINK_WORK_THREADS 4              /* the requests of the PC carried out at once */
+#define PROCESS_STACK_SIZE (4 * 1024)       /* the thread that ends programs by force */
 #define PROGRAM_STACK_SIZE (64 * 1024)      /* a program's main thread */
 
 /* ---- Free memory ---- */

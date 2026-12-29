@@ -4,12 +4,13 @@ Streams that are a queue in memory, [pipes](#pipes) included (`kernel/memory-str
 one when somebody asks, and gives it a path. Reading, writing and waiting are those of any
 [stream](stream.md).
 
-[ipc](ipc.md) creates those of `/shared`.
+[ipc](ipc.md) creates those of `/shared`, and `process` the [`signals`](process.md#signals) of each program.
 
 - [The kinds](#the-kinds)
 - [Pipes](#pipes)
 - [The queue](#the-queue)
 - [Senders](#senders)
+- [Looking at messages](#looking-at-messages)
 - [In a module](#in-a-module)
 - [Functions](#functions)
 - [Inside](#inside)
@@ -23,6 +24,7 @@ one when somebody asks, and gives it a path. Reading, writing and waiting are th
 | `keep` | with `everyone`: a new reader starts with what is still kept. Without it, with what comes next |
 | `pipe` | it [ends](#pipes) with its last writer |
 | `queue` | how many bytes it holds, up to 1 MB; 0 is `STREAM_QUEUE_SIZE` ([4 KB](platform.md#platform_limitsh)) |
+| `check` | only with `message`: a function of the module that [sees each message](#looking-at-messages) before it goes in |
 
 - **One reader each**: what was written waits for a reader, even if nobody has the stream open, and a writer
   waits for room.
@@ -66,6 +68,23 @@ per second.
 [`stream_write_as`](stream.md#stream_write_as) says who sends a message, and
 [`stream_read_from`](stream.md#stream_read_from) gives it to the reader. Without it, and in plain bytes, where
 one read can mix several writers, it is `""`.
+
+## Looking at messages
+
+With `check`, the module decides about each message before it goes in:
+
+```c fragment
+Error (*check)(void *owner, const void *message, size_t size, bool *keep);
+```
+
+- `owner` is the one in the options. `*keep` is true at the start.
+- With an error, the message doesn't go in, and its writer gets the error.
+- With `*keep` false, it doesn't go in either, but its writer gets `OK`: the module has already done what it asks.
+- It runs in the writer's thread, before the stream looks for room, and again each time that a writer who waits for
+  room tries. So it must bear being asked twice about one message.
+- The stream's lock isn't held, so it may take the module's own. It may still run while the module calls
+  `memory_stream_remove` or `memory_stream_end`, so `owner` must be good until then: `process` gives a number, not an
+  address.
 
 ## In a module
 
@@ -118,6 +137,8 @@ typedef struct {
     bool keep;
     size_t message;
     size_t queue;
+    Error (*check)(void *owner, const void *message, size_t size, bool *keep);
+    void *owner;
 } MemoryStreamOptions;
 
 Error memory_stream_create(const MemoryStreamOptions *options, Resource **resource);
@@ -125,8 +146,8 @@ Error memory_stream_create(const MemoryStreamOptions *options, Resource **resour
 
 All the memory is taken here. After an error `*resource` is NULL.
 
-- `ERROR_BAD_REQUEST`: `everyone` with `pipe`, `keep` without `everyone`, `message` larger than the queue, or
-  a queue over 1 MB.
+- `ERROR_BAD_REQUEST`: `everyone` with `pipe`, `keep` without `everyone`, `check` without `message`, `message`
+  larger than the queue, or a queue over 1 MB.
 - `ERROR_NO_MEMORY`: less than [`MEMORY_KEPT_FREE`](platform.md#platform_limitsh) would be left.
 
 ### memory_stream_use

@@ -189,13 +189,16 @@ static Error list_process(Resource *resource, const char *inside, Names *names)
     const Details info = { .type = RESOURCE_DATABASE, .changed = process->started,
                            .read_only = true };
     const Details settings = { .type = RESOURCE_DATABASE, .changed = process->started };
+    const Details signals = { .type = RESOURCE_STREAM, .changed = process->started };
 
     if (is_gone(process))
         return ERROR_GONE;
     if (*inside)
         return ERROR_NOT_FOUND;
     Error e = names_add(names, "info", &info);
-    return e == OK ? names_add(names, "settings", &settings) : e;
+    if (e == OK)
+        e = names_add(names, "settings", &settings);
+    return e == OK ? names_add(names, "signals", &signals) : e;
 }
 
 static Error update_process(Resource *resource, const DbChange *changes)
@@ -372,6 +375,12 @@ static Error open_numbered(int number, const char *rest, unsigned how, Resource 
 
     if (!process)
         return ERROR_FILE_NOT_FOUND;
+    if (strcmp(rest, "/signals") == 0) { /* a stream of its own, which may outlive the program */
+        Error e = signals_open(process, how, resource);
+
+        process_leave(process);
+        return e;
+    }
     ProcessResource *r = resource_at(process, rest, &functions);
     if (!r || (how & OPEN_NEW)) {
         process_leave(process);

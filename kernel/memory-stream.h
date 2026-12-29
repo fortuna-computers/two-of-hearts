@@ -20,6 +20,11 @@ typedef struct {
     bool keep;     /* everyone: a new reader starts with what is still kept */
     size_t message; /* the largest; 0: plain bytes */
     size_t queue;   /* bytes; 0: STREAM_QUEUE_SIZE. At most MEMORY_STREAM_MAX */
+    /* Asked before each message goes in, and again each time that a writer who waits for room tries. Without
+     * the stream's lock. *keep false: it isn't kept, and its writer gets OK. An error goes to the writer.
+     * NULL: all are kept. Not with plain bytes. */
+    Error (*check)(void *owner, const void *message, size_t size, bool *keep);
+    void *owner; /* only for check */
 } MemoryStreamOptions;
 
 /* ERROR_BAD_REQUEST: options that make no sense together, or a message larger than the queue. */

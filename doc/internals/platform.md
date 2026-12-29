@@ -928,6 +928,7 @@ names, so a new platform writes one too. The emulator has the same values as the
 | `PC_LINK_STACK_SIZE` | of `pc-link` | 16 KB |
 | `PC_LINK_WORK_STACK_SIZE` | of each `pc-link-work` | 16 KB |
 | `PC_LINK_WORK_THREADS` | how many `pc-link-work` there are: the requests carried out at once | 4 |
+| `PROCESS_STACK_SIZE` | of `process`, which [ends programs by force](process.md#when-the-parent-ends) | 4 KB |
 | `PROGRAM_STACK_SIZE` | the stack of a [program](process.md) | 64 KB |
 | `MEMORY_KEPT_FREE` | what the files of [`/tmp`](ramdisk.md#the-limit), a file in memory, as a [database](database.md#files) or [mapped](block.md#mapping), and a new [stream](memory-stream.md) or [block](memory-block.md) in memory, and the file of a program while it is [started](process.md#process_start_from), must leave free | 2 MB |
 | `MEMORY_WARNING` | under this much free memory, `check` says so | 1 MB |

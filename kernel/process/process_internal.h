@@ -8,6 +8,7 @@
 #include "inherited.h"
 #include "process.h"
 #include "resolver/resource.h"
+#include "signals.h"
 
 /* Something in the program's folder in /proc. Only folder.c uses it. */
 typedef struct {
@@ -21,7 +22,7 @@ struct Process {
     int number;
     char name[PROCESS_NAME_SIZE];
     char *path;            /* as it was given; "" from process_start_file */
-    bool ends_with_parent; /* only kept, until 7.8c1 */
+    bool ends_with_parent;
     Code *code; /* NULL once it has ended */
     Thread *thread;
     ProcessEndedEvent *ended_event;
@@ -31,6 +32,7 @@ struct Process {
     size_t memory;      /* bytes: its code, variables and stacks */
     int64_t started;    /* as clock_now */
     ProcessResource folder, info, settings;
+    Signals signals;    /* only for signals.c */
     Handles handles;    /* what it has open */
     InheritedList inherited; /* doesn't change once the program runs */
     long call;          /* the number of the call it is in; only for its own thread */
@@ -41,6 +43,8 @@ struct Process {
     bool gone;      /* no longer on the list: only its resources are left */
     int parent;     /* its number; 0: the kernel, or it has ended */
     bool ended;     /* its thread no longer accepts a stop or a pause */
+    bool answers_stop; /* it opened its signals: "stop" is only a request */
+    uint64_t end_at;   /* as time_now_us: when it is ended by force; 0: never */
     int priority;   /* PRIORITY_PROGRAM_... */
     int64_t memory_limit; /* bytes; 0: none. Only kept, until 7.8d2 and 7.8e1 */
     ProcessEnd end; /* once ending is true: what to report */
@@ -79,6 +83,15 @@ typedef struct {
 /* False if it is gone. */
 bool process_settings(const Process *process, ProcessSettings *settings);
 bool process_change_settings(Process *process, const ProcessSettings *change);
+
+/* ---- For its signals ---- */
+
+/* "stop" for this program: if it doesn't answer it, it ends, and *keep is false. ERROR_GONE: there is none
+ * with this number. */
+Error process_ask_stop(int number, bool *keep);
+
+/* From now on it answers "stop" itself. */
+void process_answers_stop(Process *process);
 
 /* ---- Starting ---- */
 

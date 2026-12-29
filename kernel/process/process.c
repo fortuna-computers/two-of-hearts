@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "clock.h"
+#include "kernel.h"
 #include "locks.h"
 #include "log.h"
 #include "module.h"
@@ -15,6 +16,7 @@
 #include "start-memory.h"
 #include "utilities/utf8.h"
 
+#define ANSWER_US 2000000 /* to answer "stop", before the end by force */
 #define SLOW_STOP_US 10000000
 #define MOST_LISTED 1000
 
@@ -22,6 +24,7 @@ static Lock processes_lock; /* covers the list, the next two and part of each pr
 static Process *processes;
 static int last_number;
 static bool all_paused;
+static Thread *late_thread; /* NULL until processes_start_thread; with the lock */
 static atomic_bool initialized;
 static atomic_bool stopping; /* processes_end was called, perhaps before processes_init */
 
@@ -41,6 +44,7 @@ void processes_init(void)
     handles_init();
     locks_init();
     waits_set_stopped(must_stop_waiting);
+    signals_init();
     process_names_init();
     atomic_store(&initialized, true);
 }
@@ -88,12 +92,12 @@ static void remove_from_list(Process *process)
             p->parent = 0;
 }
 
-/* The kernel (0), or a program that isn't ending. */
+/* The kernel (0), or a program that neither is ending nor has ended. */
 static bool parent_is_running(int parent)
 {
     const Process *process = parent ? find(parent) : NULL;
 
-    return !parent || (process && !atomic_load(&process->ending));
+    return !parent || (process && !process->ended && !atomic_load(&process->ending));
 }
 
 /* ---- For the calls ---- */
@@ -135,6 +139,88 @@ bool process_may_start(int parent)
     bool may = !atomic_load(&stopping) && parent_is_running(parent);
     unlock(&processes_lock);
     return may;
+}
+
+/* ---- "stop" ---- */
+
+Error process_ask_stop(int number, bool *keep)
+{
+    lock(&processes_lock);
+    Process *process = find(number);
+    *keep = process && process->answers_stop;
+    if (process && !*keep && !process->ended)
+        stop_locked(process);
+    unlock(&processes_lock);
+    return process ? OK : ERROR_GONE;
+}
+
+void process_answers_stop(Process *process)
+{
+    lock(&processes_lock);
+    process->answers_stop = true;
+    unlock(&processes_lock);
+}
+
+/* A child that must end with this parent and hasn't been told, or 0. From now on it has 2 seconds. */
+static int next_to_stop(int parent)
+{
+    int number = 0;
+
+    lock(&processes_lock);
+    for (Process *p = processes; p && !number; p = p->next)
+        if (p->parent == parent && p->ends_with_parent && !p->end_at) {
+            p->end_at = time_now_us() + ANSWER_US;
+            number = p->number;
+            if (late_thread)
+                thread_wake(late_thread);
+        }
+    unlock(&processes_lock);
+    return number;
+}
+
+/* The parent has ended, so it gets no more children. */
+static void stop_children(int parent)
+{
+    int child;
+
+    while ((child = next_to_stop(parent)))
+        process_tell(child, "stop");
+}
+
+/* Ends those whose time is over, and returns how long until the next one, in ms. With the lock held. */
+static uint32_t end_late(void)
+{
+    uint64_t now = time_now_us(), next = UINT64_MAX;
+
+    for (Process *p = processes; p; p = p->next) {
+        if (!p->end_at || p->ended || atomic_load(&p->ending))
+            continue;
+        if (p->end_at <= now)
+            stop_locked(p);
+        else if (p->end_at < next)
+            next = p->end_at;
+    }
+    return next == UINT64_MAX ? FOREVER : (uint32_t)((next - now + 999) / 1000);
+}
+
+static void run_late(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        lock(&processes_lock);
+        uint32_t ms = end_late();
+        unlock(&processes_lock);
+        thread_sleep(ms);
+    }
+}
+
+void processes_start_thread(void)
+{
+    lock(&processes_lock);
+    late_thread = thread_create("process", run_late, NULL, PROCESS_STACK_SIZE, PRIORITY_NORMAL);
+    if (!late_thread)
+        kernel_crash("no memory for the thread process");
+    unlock(&processes_lock);
 }
 
 /* ---- The program's thread ---- */
@@ -189,6 +275,7 @@ static void run_process(void *arg)
 
     lock(&processes_lock);
     process->ended = true; /* from here on, no other thread touches this thread */
+    int parent = process->parent;
     unlock(&processes_lock);
 
     process_names_end(process->number); /* before anybody hears that it has ended */
@@ -212,6 +299,9 @@ static void run_process(void *arg)
     }
     process_locks_released(process, NULL);
     handles_close_all(process, end.reason != PROCESS_FINISHED);
+    signals_tell_end(parent, process->number, &end);
+    stop_children(process->number);
+    signals_end(process);
     if (process->ended_event)
         process->ended_event(process->number, &end, process->arg);
 
@@ -471,28 +561,47 @@ bool process_end(int number)
     return found;
 }
 
-void processes_end(void)
+/* With the lock held; without it while it sleeps. */
+static void wait_none(uint64_t limit_us)
 {
     uint64_t start = time_now_us();
-    bool logged = false;
+
+    while (processes && time_now_us() - start < limit_us) {
+        unlock(&processes_lock);
+        thread_sleep(1);
+        lock(&processes_lock);
+    }
+}
+
+static void ask_all_to_stop(void)
+{
+    Process *process;
+
+    for (int number = 0; (process = process_use_next(number)); process_leave(process)) {
+        number = process->number;
+        process_tell(number, "stop");
+    }
+}
+
+void processes_end(void)
+{
 
     /* In this order: processes_init may be running now. */
     atomic_store(&stopping, true);
     if (!atomic_load(&initialized))
         return;
 
+    ask_all_to_stop();
+    processes_resume(); /* after a pause of kshell: only those that answer are still there to run */
+
     lock(&processes_lock);
+    wait_none(ANSWER_US);
     for (Process *process = processes; process; process = process->next)
         if (!process->ended)
             stop_locked(process);
-    while (processes) {
-        if (!logged && time_now_us() - start > SLOW_STOP_US) {
-            log_error("program", "%s (%d) doesn't end", processes->name, processes->number);
-            logged = true;
-        }
-        unlock(&processes_lock);
-        thread_sleep(1);
-        lock(&processes_lock);
-    }
+    wait_none(SLOW_STOP_US);
+    if (processes)
+        log_error("program", "%s (%d) doesn't end", processes->name, processes->number);
+    wait_none(UINT64_MAX);
     unlock(&processes_lock);
 }

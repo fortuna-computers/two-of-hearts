@@ -100,6 +100,9 @@ returns doesn't matter, because the program doesn't run again.
 
 The waits of the [resolver](stream.md#inside-waitsh) follow it by themselves.
 
+This is a stop by force. A program that opens its [`signals`](process.md#signals) is first asked with "stop", and then
+goes on, calls included, until it finishes by itself.
+
 ## Adding a call
 
 1. Its number in `kernel/calls.h`: the next one.

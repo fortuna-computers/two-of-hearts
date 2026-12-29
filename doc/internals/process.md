@@ -19,8 +19,9 @@ A program ends in one of three ways:
 
 Nothing is kept of a program that ended: the part of the kernel that started it is told by an event, once.
 
-A program that starts another is its **parent**. The new one goes on when its parent ends, and has none from
-then on: its `parent` becomes 0, as in those that the kernel starts. The parent isn't told yet how it ended.
+A program that starts another is its **parent**, and hears in its [`signals`](#signals) how it ended. The new one
+goes on when its parent ends, and has none from then on: its `parent` becomes 0, as in those that the kernel starts.
+One that was started with `ends_with_parent` is [told to stop](#when-the-parent-ends) instead.
 
 All of this works on the [emulator](emulator.md#programs) and on the [Nano](nano.md#programs). The Nano's
 log has a position in place of the function and line, which the [PC tool](../user/pc-link.md#log) adds.
@@ -178,6 +179,7 @@ The [resolver](resolver.md) finds the running programs in `/proc` (`kernel/proce
 | `/proc/12` | the folder of program 12 |
 | `/proc/12/info` | a database that describes it. It can't be changed |
 | `/proc/12/settings` | a database with what [may be changed](#settings) of it |
+| `/proc/12/signals` | a stream with the [messages](#signals) for it |
 | `/proc/player/1` | a link to the folder of the program that registered this name |
 
 A number is written without a sign or zeros before it. What isn't there is `ERROR_FILE_NOT_FOUND`.
@@ -212,7 +214,7 @@ when that call returns. If several are removed at once and one of them isn't the
 (`ERROR_FILE_NOT_FOUND`), none is ended. Any other change, in `/proc` or in `/proc/12`, is
 `ERROR_NOT_SUPPORTED`.
 
-In a listing, the `date` of `12`, of `info` and of `settings` is when the program started. They have no `id`.
+In a listing, the `date` of `12` and of what is in it is when the program started. They have no `id`.
 
 What is open doesn't keep the program from ending. Afterwards `/proc/12` is no longer found, and reading what was
 open is `ERROR_GONE`, also if another program gets the same number.
@@ -245,6 +247,61 @@ kshell> set /proc/12/settings priority low
   the value, but Linux shares the processor as it wants.
 - **`memory_limit`** is only kept for now: nothing obeys it yet. It may be less than the program already uses.
 
+## signals
+
+`/proc/12/signals` is a stream of short messages for program 12 (`kernel/process/signals.c`). It is there from the
+program's start, and anybody may write to it:
+
+| Message | Who sends it | What it says |
+|---|---|---|
+| `stop` | whoever wants it to end: a shell, another program, or the kernel | please finish |
+| `ended 14 0` | the kernel | program 14, which it started, finished with the result 0 |
+| `ended 14 crash` | the kernel | it crashed |
+| `ended 14 stopped` | the kernel | it was stopped |
+
+Any other text also arrives, up to 64 bytes. A message has no zero or new line at its end, so `stop` with a new line
+isn't "stop". Its [sender](memory-stream.md#senders) is the number of the program that wrote it, or `""` if it was the
+kernel: a program can write `ended 14 0` too, but the sender shows that.
+
+**"stop" ends a program that hasn't opened its `signals`**, at once, as [`process_end`](#process_end) does. So a simple
+program needs no code for it. From the moment that a program opens its own `signals` to read, "stop" is a message
+like the others, and what to do is up to the program:
+
+```c fragment
+/* path: "/proc/12/signals", with the number of process_own() */
+e = stream_open(path, OPEN_READ, &signals, 0);
+e = stream_read(signals, text, sizeof text, &size, FOREVER);
+if (e == OK && size == 4 && memcmp(text, "stop", 4) == 0)
+    save_and_finish();
+```
+
+- It stays so after the program closes the stream.
+- An open by somebody else doesn't count, nor one with `OPEN_WRITE`.
+- Messages that came before the open are kept, except "stop", which has ended the program.
+- To end a program that doesn't answer, [remove its folder](#in-proc).
+- Each message goes to one reader. Whoever else reads the stream takes messages from the program.
+
+The queue has 4 KB, about 200 messages, taken at the first message or open. When it is full, a program that writes
+waits for room, as in any stream, and one more writer waits behind it, also with a "stop". The kernel never waits:
+its message is lost, and the log says so. The same happens without memory for the queue.
+
+```
+3.120 program: ERROR: shell (3) didn't get the message "ended 14 0": its signals are full
+```
+
+When the program ends, what it hadn't read is lost, and who has the stream open gets `ERROR_GONE`.
+
+### When the parent ends
+
+After a program has ended, however it did, and what it had open is closed, the kernel first tells its parent, and
+then looks at its children:
+
+- those with `ends_with_parent` get `stop`. The ones still there 2 seconds later are ended by force, by the thread
+  `process`, also if they were paused meanwhile.
+- the others go on, with `parent` 0.
+
+Only then comes the program's own ended event.
+
 ## Registered names
 
 A program can be found by a name that it chose, such as `player/1`, with the call
@@ -269,12 +326,13 @@ answers `ERROR_GONE`, until somebody registers a name in it again.
 ## Functions
 
 - [`processes_init`](#processes_init): prepares the list.
+- [`processes_start_thread`](#processes_start_thread): starts the module's thread.
 - [`process_start_file`](#process_start_file): starts a program that is in memory.
 - [`process_start_from`](#process_start_from): starts one by the path of its file, as programs do.
 - [`process_end`](#process_end): ends one.
 - [`processes_pause`](#processes_pause): pauses all (with `processes_resume`).
 - [`processes_list`](#processes_list): describes them.
-- [`processes_end`](#processes_end): ends all, before the computer stops.
+- [`processes_end`](#processes_end): lets all save, and ends them, before the computer stops.
 
 ## processes_init
 
@@ -287,6 +345,20 @@ void processes_init(void);
 ### Description
 
 `kernel_start` calls it once, before any program starts.
+
+## processes_start_thread
+
+### Synopsis
+
+```c fragment
+void processes_start_thread(void);
+```
+
+### Description
+
+Starts the thread `process`, which ends by force the children that [don't answer "stop"](#when-the-parent-ends) in
+time. `kernel_start` calls it once, after the drivers have started. Programs may start before it; without it, those
+children are never ended by force.
 
 ## process_start_file
 
@@ -374,7 +446,8 @@ part of the path, without `.prog`, cut to 31 bytes.
   - `env`, `folder`: as in [`process_start_file`](#process_start_file).
   - `resources`, `resource_count`: [what it inherits](#what-a-program-inherits), at most `INHERITED_MOST`, 1,000. The
     handles are those of `parent`, so if that is 0, there can be none.
-  - `ends_with_parent`: kept, but without effect yet.
+  - `ends_with_parent`: it is [told to stop](#when-the-parent-ends) when its parent ends. With parent 0 it has no
+    effect.
 - `number`: receives the program's number. Unchanged if it can't be started.
 
 ### Return value
@@ -498,11 +571,15 @@ void processes_end(void);
 
 ### Description
 
-Stops all programs and waits until they have ended and their events have returned. From then
+Sends [`stop`](#signals) to all programs, so that those that answer it can save. Whoever is still there 2 seconds
+later is ended by force. Then it waits until all have ended and their events have returned. With only programs that
+don't open their `signals`, nothing waits for the 2 seconds.
+
+If kshell had paused the programs, they continue, or they couldn't answer. From the call
 on, `process_start_file` answers `CODE_REFUSED`, and `process_start_from` `ERROR_STOPPED`. `kernel_stop` and `kernel_restart` call it before
 stopping the drivers.
 
-If it takes over 10 seconds, an error in the log says which program doesn't end, and it goes
+If they take over 10 seconds after that, an error in the log says which program doesn't end, and it goes
 on waiting.
 
 ### Notes

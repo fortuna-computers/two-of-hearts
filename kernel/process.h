@@ -24,6 +24,10 @@ typedef void ProcessEndedEvent(int number, const ProcessEnd *end, void *arg);
 /* Once, before any program starts. */
 void processes_init(void);
 
+/* Starts the module's thread, which ends by force what doesn't answer "stop" in time. Once, after the
+ * drivers. */
+void processes_start_thread(void);
+
 /* What the program receives in its ProcessStart. */
 typedef struct {
     const char **args; /* ends with NULL. NULL: only the program's name */
@@ -65,7 +69,8 @@ typedef struct {
  * at most 1,000. After parts_crashed it takes no lock, and ends where the list is damaged. */
 size_t processes_list(ProcessInfo *list, size_t size);
 
-/* Ends all and waits. From then on, none starts: CODE_REFUSED. */
+/* Sends "stop" to all, gives them 2 seconds to save, ends the rest by force, and waits. Paused programs
+ * continue, to answer. From then on, none starts: CODE_REFUSED. */
 void processes_end(void);
 
 #endif

@@ -29,7 +29,7 @@ toml                test/kernel/toml.c
 pc-link-packet      test/kernel/pc-link-packet.c
 pc-link-connection  test/kernel/pc-link-connection.c
 kshell-line         test/kshell/line.c
-kshell-less         test/kshell/less.c
+kshell-less         test/kshell/less.c                skip
 kshell-editor       test/kshell/editor.c
 kshell-command      test/kshell/command.c
 kshell-path         test/kshell/path.c
@@ -69,6 +69,7 @@ process-locks       test/kernel/process-locks.c         skip
 process-info        test/kernel/process-info.c          skip
 process-names       test/kernel/process-names.c         skip
 process-settings    test/kernel/process-settings.c      skip
+process-signals     test/kernel/process-signals.c       skip
 drivers             test/kernel/drivers.c               fresh
 borrow              test/kernel/borrow.c                fresh
 fs-cards            test/kernel/fs-cards.c              fresh

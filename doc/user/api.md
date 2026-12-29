@@ -449,8 +449,7 @@ They take files, links and whole folders, between any two places, and return whe
 
 ## Starting programs
 
-Status: `process_start` is **now**, but `ends_with_parent` has no effect yet. `process_register` is **now** too, and
-`process_replace` is **planned**. All the rules: [process.h](../internals/process.md#process_start_from), and for
+Status: `process_start` and `process_register` are **now**, and `process_replace` is **planned**. All the rules: [process.h](../internals/process.md#process_start_from), and for
 [names](../internals/process.md#registered-names).
 
 ```c fragment
@@ -470,7 +469,8 @@ Error process_register(const char *name);
 ```
 
 - `process_start` starts the program in a file, and gives its number. The new program gets only what is in the
-  description. It goes on when its parent ends, unless `ends_with_parent` is true.
+  description. It goes on when its parent ends, unless `ends_with_parent` is true: then it gets `stop`, and 2 seconds to
+  finish.
 - `process_replace` turns this program into another, with the same number and parent. It returns only with an
   error, and then nothing has changed.
 - `process_register` gives this program a name, such as `player/1`: `/proc/player/1` then leads to its folder. One
@@ -567,17 +567,17 @@ look for what is wrong: what a program needs from the computer has a path.
 
 ## What has no call
 
-Much is done through a path, with the calls above, and so has no call of its own. The first two, the fourth
-and the one of `/shared` work **now**; the others are **planned**:
+Much is done through a path, with the calls above, and so has no call of its own. Pausing and `/dev/log` are
+**planned**; the others work **now**:
 
 | To | Do this |
 |---|---|
 | list the programs | go through `/proc` |
 | know about program 12 | read `/proc/12/info` |
-| ask it to stop | write `stop` to `/proc/12/signals` |
+| ask it to stop | write `stop` to [`/proc/12/signals`](../internals/process.md#signals). One that never opened it ends at once |
 | end it by force | remove `12` from `/proc` |
 | pause it | create `pause` in `/proc/12`; removing it continues |
-| hear how a child ended | read the program's own `/proc/12/signals` |
+| hear how a child ended | read the program's own `/proc/12/signals`: `ended 14 0`, `ended 14 crash` or `ended 14 stopped` |
 | share something with others | create a stream, block or database in `/shared` |
 | write in the log | write to `/dev/log` |
 

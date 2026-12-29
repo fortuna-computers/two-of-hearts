@@ -218,9 +218,17 @@ Error memory_stream_write(Resource *resource, const char *sender, const void *fr
                           size_t *written)
 {
     MemoryStream *m = stream_of(resource);
+    bool keep = true;
 
     if (strlen(sender) >= SENDER_SIZE)
         return ERROR_BAD_REQUEST;
+    if (m->options.check && from) {
+        Error e = m->options.check(m->options.owner, from, size, &keep);
+        if (e != OK || !keep) {
+            *written = e == OK ? size : 0;
+            return e;
+        }
+    }
     lock(&m->lock);
     Error e = write_now(m, sender, from, size, written);
     unlock(&m->lock);
@@ -296,6 +304,7 @@ Error memory_stream_check(const MemoryStreamOptions *o)
     size_t queue = queue_size(o);
 
     return !(o->everyone && o->pipe) && !(o->keep && !o->everyone) &&
+                   !(o->check && o->message == 0) &&
                    queue <= MEMORY_STREAM_MAX && o->message <= queue ? OK : ERROR_BAD_REQUEST;
 }
 

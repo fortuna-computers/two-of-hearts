@@ -23,7 +23,7 @@ typedef struct {
     const char *folder; /* NULL: "/" */
     const InheritedResource *resources; /* shared with the parent; each closes its own */
     int resource_count;
-    bool ends_with_parent; /* no effect yet */
+    bool ends_with_parent; /* it gets "stop" when its parent ends, and is ended by force 2 seconds later */
 } ProcessDescription;
 
 /* It, the lists and the texts are in the program's own stack, and it may change them. */
