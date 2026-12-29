@@ -436,15 +436,20 @@ The driver includes TCP/IP, because platforms may use different software for it 
 
 **What the network is for** (Andre, 2026-12-28; 7.15): the same programs as Ace of Clubs. Servers: `sshd`, `telnetd`, `httpd`, `ftpd`. Clients: `ftp`, `gopher`, mail, `git`, a browser and others. And `ping`. So `/net` must serve programs with many connections at once, in both directions, and ported ones that use sockets.
 
-**Opening a connection** waits, up to the time limit of `stream_open`, or goes on in the background (`modules/kernel/resolver.md` "A stream can open in the background").
+**`/net` for programs** (DECISIONS "What concerns only the network is in the tree, not in calls"):
 
-**A visitor of a server** has a path, given in the message of `/net/tcp/server/<port>`, which any program can open, but only once (DECISIONS "The stream of a visitor opens only once").
+```
+/net/tcp/example.com:80                the short way: open it as a stream and use it; the open waits, up to its time limit
+/net/connections/7/data                the same connection, as a stream
+/net/connections/7/settings            both addresses, state, options, `sending`
+/net/tcp/server/80                     one message per visitor, with its folder in /net/connections
+/net/udp/server/5000                   messages from anyone, with their sender
+/net/udp/server/5000/10.0.0.5:53124    sends to that address from port 5000
+```
 
-**Answering a UDP message**: `stream_write_to`, with the sender's address (`modules/kernel/resolver.md` "`stream_write_to` answers a sender").
-
-**Ending only the sending side**: `stream_end_writing` (`modules/kernel/resolver.md` "`stream_end_writing` ends only the sending side").
-
-**From a stream to its entry in `/net/connections`**: `stream_open_details` (`modules/kernel/resolver.md` "`stream_open_details` opens the database about a stream").
+- **With control**: a program creates the connection as an entry in `/net/connections`, with a name it chooses and `to = "example.com:80"`. The flush returns at once; `data` can be opened and given to `res_wait` while it connects, and `state` says how it goes.
+- **Ending only the sending side**: `sending = false` in `settings`. The other side gets the end of the stream, and reading goes on.
+- **A visitor of a server**: any program can open its stream, but only once (DECISIONS "The stream of a visitor opens only once").
 
 #### Wi-Fi control and Bluetooth control
 

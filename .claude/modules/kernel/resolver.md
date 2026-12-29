@@ -287,10 +287,7 @@ Error stream_close(Stream *stream);
 Error stream_read(Stream *stream, void *to, size_t size, size_t *got, uint32_t limit_ms);
 Error stream_read_from(Stream *stream, void *to, size_t size, size_t *got, char *sender, size_t sender_size, uint32_t limit_ms);
 Error stream_write(Stream *stream, const void *from, size_t size, size_t *written, uint32_t limit_ms);
-Error stream_write_to(Stream *stream, const char *to, const void *from, size_t size, uint32_t limit_ms);   /* one message, to the address in `to`; not built yet */
-Error stream_end_writing(Stream *stream);   /* nothing more to send; reading goes on; not built yet */
 Error stream_move(Stream *stream, int64_t distance, MoveFrom from, uint64_t *position);
-Error stream_open_details(Stream *stream, Database **db);   /* for a connection, its entry in /net/connections; not built yet */
 
 Error block_open(const char *path, unsigned how, Block **block);
 Error block_close(Block *block);
@@ -301,7 +298,7 @@ Error block_resize(Block *block, uint64_t size);
 Error block_map(Block *block, void **memory);
 ```
 
-  `how` is made of `OPEN_READ`, `OPEN_WRITE`, `OPEN_CREATE`, `OPEN_NEW`, `OPEN_EMPTY`, `OPEN_END` and `OPEN_IN_BACKGROUND` (Decisions, "A stream can open in the background"; not built yet). `block_write` takes `AT_END` as a position.
+  `how` is made of `OPEN_READ`, `OPEN_WRITE`, `OPEN_CREATE`, `OPEN_NEW`, `OPEN_EMPTY` and `OPEN_END`. `block_write` takes `AT_END` as a position.
 - **Waiting** for several streams (Andre, 2026-12-27; without changes in databases since 2026-12-28):
 
 ```c
@@ -337,10 +334,6 @@ Error res_unlock(Handle *handle);
 
 ## Decisions
 
-- **2026-12-28, `stream_open_details` opens the database about a stream (7.15).** (Andre.) For a connection it is its entry in `/net/connections`, with both addresses and its options; "not supported" on a stream without details. Why: a program holds only the stream and doesn't know the connection's number, and needs its addresses (a log, `ftp`, `getpeername`) and options (`setsockopt`). The cost: one more call. Rejected: searching `/net/connections` for the program's number and the address, slow and ambiguous with two connections to the same place.
-- **2026-12-28, `stream_end_writing` ends only the sending side (7.15).** (Andre.) After it, writing to that stream is an error and reading goes on; the other side gets the end of the stream. Why: a server that reads until the end, such as one that gets a file from `nc`, answers only then, and closing the connection would lose the answer; `sshd` and POSIX's `shutdown` need it too. The cost: one more call that few programs use, "not supported" on a file. Rejected: closing the connection; a key in `/net/connections/7`, whose number the program must first find.
-- **2026-12-28, `stream_write_to` answers a sender (7.15).** (Andre.) The pair of `stream_read_from`: as `stream_write`, plus the address as text, the same that the reading gave, such as `"10.0.0.5:53124"`. Why: a UDP server must answer from its own port, so opening another stream to the sender doesn't do; and POSIX's `sendto` becomes a direct translation. The cost: one more call, "not supported" on a stream without addresses, such as a file. A module's `write` will need the address too. Rejected: the address as the first line of the message, which every program would have to build and take apart.
-- **2026-12-28, A stream can open in the background (7.15).** (Andre.) With the flag `OPEN_IN_BACKGROUND`, `stream_open` returns at once, with a stream that is still connecting. `res_wait` says when it is ready, and if it failed, the first read or write gives the reason. Without the flag the open waits, up to its time limit, and gives the error itself. Why: a browser opens several connections at once and still reacts to the keyboard, in one loop, and POSIX's non-blocking `connect` needs it. The cost: one more flag, and errors that arrive later. Rejected: a thread for each connection being opened, with a stack each, which the POSIX library would have to hide.
 Those about what programs see are in DECISIONS, marked (7.5).
 
 - **2026-12-27, The small choices (7.5).** (Claude's picks, Andre agreed.) Everything above without a reference. `block_open_as` goes away: the name of a file decides its format. 
@@ -465,7 +458,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - Only messages have a sender. Why: one read of plain bytes can mix several writers.
   - A message over the stream's maximum, or a maximum over the queue, is a bad request.
   - A module's `read` gets a place for the sender, 64 bytes. For UDP.
-  - The time limit of a slow open waits for `net` (7.15). Answering a UDP sender: "`stream_write_to` answers a sender".
+  - The time limit of a slow open waits for `net` (7.15). Answering a UDP sender: DECISIONS "What concerns only the network is in the tree, not in calls".
   - A mapped file is read into memory once, and written back at a flush and when the last program that mapped it closes it, also after a crash. Why: unlike a database, there is no half-made change to throw away. It must leave 2 MB free, and can't change size meanwhile.
   - Closing a stream ends the calls that wait on it, with `ERROR_GONE`.
   - `res_lock` goes to `process` (7.8), which knows who holds what; `res_wait` and `res_flush` are built there over `stream_wait` and the flush of each type.
