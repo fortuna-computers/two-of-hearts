@@ -8,7 +8,7 @@ The first session wrote the driver and its tests, but Bluetooth didn't come up o
 
 The problem: once NimBLE's own thread has started (`esp_nimble_enable`), no HCI answer arrives. `bringup/ble-keyboard` works on the same board. In this order:
 
-1. Internal memory: look at how much is free when NimBLE starts, and for failed allocations of `esp_hosted` in the log, at its debug level too. The test build is known to leave too little for the C6's link (task 5.12), which may be the same cause; not proven. Try it in the daily build as well.
+1. Internal memory: look at how much is free when NimBLE starts, and for failed allocations of `esp_hosted` in the log, at its debug level too. The test build left too little for the C6's link until 5.12 freed 128 KB there, after this branch was made: merge `master` first and see whether it still fails.
 2. Log in `esp_hosted`'s receive path over SDIO whether the answer reaches the P4 after that thread starts, then look at what the thread does first.
 3. If neither shows it: bring the bring-up's settings and start code towards ours one at a time, until it breaks.
 

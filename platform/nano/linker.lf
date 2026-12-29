@@ -13,3 +13,14 @@ archive: *
 entries:
     * (kernel_modules_default);
         kernel_modules -> flash_rodata KEEP() SURROUND(kernel_modules)
+
+# What a command of kshell prints, 128 KB: in the PSRAM, since the C6's link needs the internal memory.
+[mapping:kshell_output]
+archive: libmain.a
+entries:
+    if SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        output:text (extram_bss_placement)
+
+[scheme:extram_bss_placement]
+entries:
+    bss -> extern_ram

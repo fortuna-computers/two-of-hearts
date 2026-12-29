@@ -94,6 +94,7 @@ The done tasks of `TASKS.md`, as a checklist under the same section headings.
 - [x] 5.1d1 Memory protection: the trial on the board, `bringup/protection`; it works whole, results in `design.md` "Memory of a program"; done 2026-12-27.
 - [x] 5.1d2 Memory protection for programs on the Nano, on unless `PROTECTION=0`: user mode, with our own vectors and gate (`platform/nano/traps.S`, `gate.S`), the list of areas (`protection.c`) and what is said of a crash (`code.c`); tested in `test/nano/protection.c`; described in `doc/internals/nano.md` "Memory protection"; done 2026-12-28.
 - [x] 5.11 The new names of drivers and modules everywhere: the driver `bt` (`platform/pc/bt.c`, `test/pc/bt.c`), and `/settings/audio` in the kshell design; the modules `audio`, `net` and `storage` have only their names so far; done 2026-12-26.
+- [x] 5.12 The board's tests `c6`, `rtc` and `sd` pass again: the output of a kshell command, 128 KB, is in the PSRAM (`platform/nano/linker.lf`), so the C6's link has its internal memory; `sd` restarts the C6 once beside the reads, not 4 times, and takes 7 s; done 2026-12-28.
 
 ### 6. Emulator and its kernel drivers
 

@@ -60,7 +60,6 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 | 5.10d Nano: the driver `wifi`. Plan: `.claude/plans/wifi-driver.md`. | 5.8b, 5.10c | ✅ | ✅ | M | Opus |
 | 5.10e The network's speed through the OS, over Wi-Fi. Plan: `.claude/plans/network-speed.md`. | 5.10d | ✅ | ✅ | S | Opus |
 | 5.10f Nano: Ethernet, with BOOT working while no cable is in. Plan: `.claude/plans/ethernet-driver.md`. | 2.8b, 5.10c, Andre | ✅ | ✅ | M | Opus |
-| 5.12 The board's test `c6` passes again: the test build leaves too little internal memory for the C6's link (`SDIO RX staging alloc failed`). `rtc` failed for the same reason; 5.10b's saved branch has a change for it (OPEN_QUESTIONS, `QUEUE_REPORT.md` 5.10b). | | | | | |
 
 ### 6. Emulator and its kernel drivers
 

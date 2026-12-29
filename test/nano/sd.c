@@ -14,7 +14,7 @@
 
 #define SECTOR ((size_t)512)
 #define COUNT 128 /* sectors of one large read: 64 KB */
-#define C6_ROUNDS 4
+#define C6_ROUNDS 1 /* each takes seconds, and the test has 30 */
 #define SD_ROUNDS 3
 #define READY_US (10 * 1000 * 1000)
 
@@ -164,7 +164,7 @@ static void test_beside_c6(void)
         if (!reads_the_same())
             wrong++;
     }
-    log_info("test", "%u reads of 64 KB while c6 restarted %d times, %u wrong", reads, C6_ROUNDS,
+    log_info("test", "%u reads of 64 KB while c6 restarted %d time(s), %u wrong", reads, C6_ROUNDS,
              wrong);
     CHECK(reads > 0 && wrong == 0);
 

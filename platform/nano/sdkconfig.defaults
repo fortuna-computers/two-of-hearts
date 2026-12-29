@@ -28,6 +28,8 @@ CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
 # CONFIG_ESP_TASK_WDT_EN is not set
 # A faster start.
 # CONFIG_SPIRAM_MEMTEST is not set
+# Large variables may be in the PSRAM: those that linker.lf names.
+CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
 
 # IDF would forbid running code from all the free PSRAM, where programs are loaded. protection.c
 # does the rest of what this option does.

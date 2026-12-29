@@ -498,7 +498,8 @@ falls silent once it is ready.
   8 and 12, below those of IDF's own tasks.
 - **Memory.** `mem_alloc` and the threads' stacks use the 32 MB of PSRAM. The program itself
   is copied there too, so a little less is free. The internal memory is left for what needs
-  it.
+  it. Global variables are there too, except those that `platform/nano/linker.lf` puts in the PSRAM: the
+  output of a kshell command, 128 KB.
 - **Stacks** have the size asked for, not more.
 - **An ended thread** keeps its memory until the next `thread_create`, or until `mem_alloc`
   runs out.
@@ -609,7 +610,8 @@ in the list. `test/nano/` is for what only the board has. A new test is a file w
 since it needs the OS there, and not the tests: run `make nano-flash` first.
 
 The global variables of all the tests together share the internal memory with the drivers, so a large
-buffer comes from `mem_alloc`.
+buffer comes from `mem_alloc`. The link to the C6 needs pieces of 15.5 KB there, and crashes the kernel
+without them.
 
 A test leaves its thread and its global variables behind, so it can't count on starting from
 zero, unless it is `fresh`.
