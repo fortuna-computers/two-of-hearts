@@ -163,6 +163,12 @@ What a program finds in its memory when it starts, `process_start` with its `Pro
   - `path_size` is 0 for a handle that isn't open. Why: a path that doesn't fit is `ERROR_BAD_REQUEST` too, and this tells the two apart.
   - A listing of keys is `ERROR_WRONG_TYPE` here, as the plan says, but `ERROR_BAD_REQUEST` in the other calls for anything open (7.8b5).
 
+- **2026-12-29, Small choices of `memory_more` (7.8e1).** (Claude.)
+  - Two threads that ask at once may get the same size. Why: the memory is found and filled with zeros without a lock, since a large piece takes long.
+  - When no area of the memory protection is left, it fails at once, without trying smaller pieces. Why: a smaller one needs an area too.
+  - After an error the address and the size are 0. Why: as the handles of the other calls.
+  - What counts for `memory_limit` is in `process.c`. Why: the stacks of 7.8d2 will use the same.
+
 - **2026-12-28, Inherited resources are a label and something open (7.8b).** (Andre.) The list in the description has only resources that the parent has open, and the name: `InheritedResource`, "label". The child gets each with `get_inherited_stream` and its two sisters, and shares it with the parent, position included. Changes DECISIONS "What is handed over has a name" and "A program is started by a call of its own", which also had paths that the kernel opened. Why: one way instead of two, three fields fewer in a struct that is hard to change later, and the parent knows which file failed. The cost: the parent opens and closes each file itself, and one that forgets to close its end of a pipe leaves the reader waiting. Rejected: a path with `as` and `how` in the list; the names "hand over", "handle" and "shared"; numbers, as in Unix.
 
 - **2026-12-28, A thread gets a pointer, not a list of resources (7.8d).** (Andre, still a bit uncertain: OPEN_QUESTIONS.) `thread_start(name, run, data, stack, &number)`. Replaces DECISIONS "Starting a thread takes resources, not a pointer". Why: a thread can already use all that its program has open, so a list would only say which one is its own; it's also what Unix does. The cost: sharing memory no longer takes a deliberate effort.
