@@ -103,6 +103,23 @@ Each task adds its files.
   - It is freed when the answer is in the connection, before it goes out. Why: tests that compare the free memory see equal numbers.
   - At most 32 stay open. Why: it limits the memory, to 265 KB.
   - A list in order of arrival replaces the table. Why: the first that waits is the oldest.
+- **2026-12-28, The PC's calls go as a list of values (3.5c).** (Andre.) After the call's number come its arguments one after the other: numbers in 8 bytes, texts and data with their size in front; the answer has the results in the same way. `introspect` keeps its structs. Why: about 40 calls, most with a path or data of any length, and each is one line that says what it takes and gives. The cost: two formats. Rejected: a struct for each call and each answer, as `introspect` has, about 80 written in C and again in Python.
+- **2026-12-28, Small choices of the calls for resources (3.5c).** (Claude's picks, Andre agreed.)
+  - One table of the calls, in C, which Python reads from its library. Why: nothing is written twice.
+  - Four threads carry out requests, and more are created when all are busy, up to 32, one for each open request; they stay. Why: a call may wait for ever, and mustn't hold back the others. The cost: 16 KB each, 512 KB if all are ever needed.
+  - The PC doesn't have the calls that only make sense inside a program (`exit`, `block_map`, `memory_more`, threads, `process_replace`, names, inherited resources), nor `res_lock`: a lock belongs to a thread, and the PC's requests run in any of ours.
+  - Large files go in pieces of 4 KB, several on their way at once.
+  - Programs that the PC started get "stop" when the link ends, and are ended by force 2 seconds later: they are children with `ends_with_parent` (7.8c1).
+  - Not in what Andre saw, chosen while writing the plans: a new connection's resource calls wait until all of the old one is closed. Why: otherwise a program started at the last moment would stay. What the PC hadn't flushed in a database is lost with the link, as in a crash.
+- **2026-12-28, Small choices of the tool's new commands and of the user tests (3.6c, 3.7b).** (Claude's picks, Andre agreed.)
+  - `cp`, `ls`, `rm`; in `cp` a `:` marks a path of the computer, as in `scp`.
+  - `run FILE` copies a program of the PC to `/tmp` and removes it afterwards; `run :/sd/x.prog` uses one that is there. Its input and output are this terminal's, and its result is the status.
+  - Ctrl-C sends "stop", and ends it by force after 2 seconds.
+  - `run --keep` leaves it running and shows no output. Why: the pipe ends with the link.
+  - `type`, `key c+C`, `mouse 412 230 click`.
+  - User tests are in `test/user/`, a file for each subject. In the emulator each file gets a new one; the Nano starts once for all of them, after the kernel's tests and within the same 5 minutes.
+  - Between two tests the link closes and opens again, which ends what the first one left.
+  - Not in what Andre saw: on the Nano they never touch the card, which is his. In Python, `type` now types on the keyboard, and the old one is `type_in_kshell`.
 
 ## Measured on the cable (3.5b and 3.3, 2026-12-27)
 

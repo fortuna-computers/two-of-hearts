@@ -822,8 +822,7 @@ Requests:
 
 The emulator uses the same packets and code, over its local socket, which carries all that the cable does (`modules/kernel/pc-link.md` "In the emulator the socket is the whole cable").
 
-For the plans:
-- 3.5c: the requests, one by one, follow the programs' calls, decided in the plan of 7.4 and 7.5; how long a program has to stop before it is stopped by force.
+The calls one by one, and how what the PC started ends: `modules/kernel/pc-link.md`, "Small choices of the calls for resources (3.5c)".
 
 ### Window manager
 

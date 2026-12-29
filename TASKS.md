@@ -24,9 +24,16 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 3.5c `pc-link`: the calls for resources, by path. What the PC opened or started ends with the link. | 3.5a, 7.4, 7.5, 7.8 | ✅ | | | Opus |
-| 3.6c PC tool: copies files, runs a program and gets its output, takes screenshots, sends keys and mouse events. Only the last two need 7.12 and 7.17. | 3.5c, 7.8, 7.12, 7.17 | ✅ | | | |
-| 3.7b Tests that use the system as a user does, step by step from the PC. Replaces Ace's test tools and updates the texts that name them. | 3.5c, 3.6c, 3.7a, 7.8, 7.12, 7.17 | ✅ | | | |
+| 3.5c1 `pc-link`: how the calls go in packets, and those for streams and blocks. What the PC opened ends with the link. Decisions of all of 3.5c: `.claude/modules/kernel/pc-link.md`. Plan: `.claude/plans/link-streams.md`. | 3.5a, 7.8e5 | ✅ | ✅ | L | Opus |
+| 3.5c2 `pc-link`: databases, waiting, starting programs, copies. Plan: `.claude/plans/link-other-calls.md`. | 3.5c1, 7.7c | ✅ | ✅ | M | Opus |
+| 3.5c3 The same in the Python package: files, databases and programs in short lines. Plan: `.claude/plans/link-python.md`. | 3.5c2 | ✅ | ✅ | L | Opus |
+| 3.6c1 PC tool: `ls`, `cp`, `rm`. Plan: `.claude/plans/tool-files.md`. | 3.5c3 | ✅ | ✅ | M | Opus |
+| 3.6c2 PC tool: `run`, with the program's input, output and result. Plan: `.claude/plans/tool-run.md`. | 3.5c3, 7.6b | ✅ | ✅ | M | Opus |
+| 3.6c3 PC tool: `type`, `key`, `mouse`. Plan: `.claude/plans/tool-input.md`. | 3.5c3, 7.12c | ✅ | ✅ | M | Opus |
+| 3.6c4 PC tool: screenshots, from `/dev/screen/pixels`. To plan when `/dev/screen` is designed. | 3.5c3, 7.17 | ✅ | | | |
+| 3.7b1 The skills `dev` and `test`, `DOCUMENTATION.md` and `CLAUDE.md` stop naming Ace's tools. Only documents, no plan file: `kshell-drive.sh` becomes `scripts/pc-link.py --nano` (`show`, `set`, `do`, `kshell`); test mode, `make board-test-off` and "Hand drives in test mode" go, but for restoring the settings that a session changed; `screenshot.py` becomes `make screenshot`, without `.fvb`; references to Ace's DECISIONS entries and task numbers go, or say that they are Ace's. | | ✅ | ✅ | S | Opus |
+| 3.7b2 Tests that use the system as a user does, from the PC: the way to run them, and the first five. Plan: `.claude/plans/user-tests.md`. | 3.6c2, 3.6c3, 3.7a | ✅ | ✅ | M | Opus |
+| 3.7b3 User tests compare pictures; the board does it by itself and sends one only when it is wrong. To plan after 3.6c4. | 3.6c4, 3.7b2 | ✅ | | | |
 
 ### 4. Kshell and kshell terminal
 
