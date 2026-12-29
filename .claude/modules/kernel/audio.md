@@ -81,6 +81,12 @@ How it works: `doc/internals/audio.md`.
   - Kshell: `do audio note`, `do audio drum`, to try instruments by ear.
   - Only the audio thread touches the synthesizer: MIDI bytes wait in a queue until the next piece, 5 ms at most. Why: no lock, and a write never waits for the arithmetic.
 
+- **2026-12-29, How the synthesizer makes a sample (7.14a).** (Claude's.)
+  - A wave is read from a whole period in memory (16 KB for the eight, made at the start) and multiplied by its loudness. Levels, envelope and tremolo are still added as logarithms, but once in 8 samples. Why: adding the logarithm of the wave too, for each sample, as the plan said, took 1,567 µs for 5 ms of 32 voices.
+  - A voice that is taken goes to 0 in a straight line from its last sample, in 1 ms, and doesn't itself play on. Why: no click, and no work.
+  - A second half can take the place of a whole note, when no double note is left to make thinner.
+  - Measured on the Nano (5 ms of sound, 32 voices, everything on, the drivers running): 885 µs with AdLib's waves, under 1,000 with all the waves mixed, and 1,117 (the slowest 1,210) if all is noise. With the mixer's 250, only that last one would be over the quarter of a core.
+
 ## Open design questions
 
-- To measure on the board: the time that notes and streams take, for their largest numbers (7.14a, 7.14c, 7.14d).
+- To measure on the board: the time that notes and streams take, for their largest numbers (7.14c, 7.14d; the synthesizer's is above).
