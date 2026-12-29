@@ -377,7 +377,6 @@ The driver plays one finished stream. The mixer, the synthesizer and the beep ar
 - 30 ms are kept ready, as in the test of 2.6; less was not measured.
 - Standard settings: `volume`, `mute`, `rate` and `channels` (read-only).
 - If a button or knob changes the volume, the driver tells the kernel, so that `volume` shows the real value. Without volume in the hardware, the driver scales the samples itself.
-- For the module: Ace's synthesizer (`../ace-of-clubs/kernel/audio/synth_core.c`, plain C with tests on the PC) can probably be reused.
 
 #### Disk
 
@@ -748,8 +747,7 @@ All decided, except what is marked "to define" or "to test":
 - `/dev/bluetooth`: `nearby`, `paired`, `settings` and `first_keyboard`. How a program pairs, the start without a keyboard, and kshell's `pair`: `modules/kernel/bluetooth.md`. Tested with one keyboard (2.4c, "Radio").
 - `/dev/i2c`: a folder for each chip, such as `0x68`, with `registers` (a block) and `data` (a stream). The codec and the monitor can only be read (`modules/kernel/i2c.md`).
 - `/net/wifi`: `nearby` and `known`, as Bluetooth (DECISIONS).
-- `/dev/audio`: the kernel mixes what several programs play: samples, synthesizer notes and the beep (DECISIONS "Sound: samples, a synthesizer and the beep"). Instruments such as a piano or a flute are FM sounds (DECISIONS "Instruments are FM sounds"), from a list of ready ones or brought by the program (DECISIONS "Programs can bring their own instruments", "A program's own instruments go inside its MIDI stream"). It has `midi`, `data` and `settings` (DECISIONS "What is in `/dev/audio`"). Notes are MIDI messages (DECISIONS "Notes are MIDI, in `/dev/audio/midi`"), and each takes effect as it arrives (DECISIONS "The program keeps the time of a melody"). Samples are a WAV stream, which the kernel converts (DECISIONS "Samples are a WAV stream, in `/dev/audio/data`"). Instruments have the format of the AdLib chip, plus a noise wave (DECISIONS "Instruments are AdLib's, plus a noise wave"). To define: which set of the 128 instruments, with a license that allows it; how many streams and notes at once (after measuring on the board); the beep.
-  - Claude's proposals, not agreed yet: each program has its own 16 MIDI channels; when the sum is too loud, the mixer turns it down for a moment, as Ace's does; a stream that is closed plays out what it still holds; one that runs dry is silent until more samples come.
+- `/dev/audio`: `midi` for notes and the beep, `data` for samples as a WAV stream, and `settings`; the kernel mixes what several programs play: `modules/kernel/audio.md`.
 
 ### Memory of a program
 
@@ -922,6 +920,7 @@ A flush applies all the changes, or none (`modules/kernel/resolver.md` "A flush 
 | [resolver](modules/kernel/resolver.md) | How programs reach everything by a path: finding it, streams, blocks, databases, TOML and JSON, and how a module gives what it has. |
 | [rom](modules/kernel/rom.md) | The read-only files of `/rom`, in an image in the flash. |
 | [copy](modules/kernel/copy.md) | Copies and moves of files and folders between any two places, and their jobs. |
+| [audio](modules/kernel/audio.md) | `/dev/audio`: MIDI notes with AdLib instruments, samples as WAV, the beep, and the mixer. |
 | [settings](modules/kernel/settings.md) | `/settings`: the defaults and the user's values, the encrypted secrets, and what kernel modules use to read and save theirs. |
 | [bluetooth](modules/kernel/bluetooth.md) | `/dev/bluetooth`: searching, pairing, the paired ones in the NVRAM, and the start without a keyboard. |
 | [Video](modules/kernel/video.md) | VGA output: pins, resistor DACs, palette, modes. |
