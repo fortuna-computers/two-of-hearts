@@ -55,10 +55,17 @@ What a program finds in its memory when it starts, and `process_start` with its 
 - **2026-12-28, Arguments, `env` and `folder` are in the program's memory from the start (7.8a).** (Andre.) The kernel writes them at the top of the program's stack and gives their address to its first function, as Linux does. Why: `main(argc, argv)` is ready without a call. The cost: a limit, 16 KB for all, out of the stack's 64. Rejected: calls that ask for them.
 
 - **2026-12-28, Small choices of the arguments in memory (7.8a2).** (Claude.)
-  - `process_start_file` still returns `CodeStatus`, so too many arguments are `CODE_TOO_MANY_ARGS`, beside `CODE_REFUSED`. `ERROR_PROCESS_TOO_MANY_ARGS` is in the list of errors, but nobody returns it before 7.8a3, whose function translates a `CodeStatus`.
+  - `process_start_file` still returns `CodeStatus`, so too many arguments are `CODE_TOO_MANY_ARGS`, beside `CODE_REFUSED`. `ERROR_PROCESS_TOO_MANY_ARGS` is in the list of errors, and `process_start_from` translates a `CodeStatus` to it (7.8a3).
   - `ARGUMENTS_SIZE` counts all: the struct, the two lists and the texts. Why: it is what comes out of the stack.
   - Without a folder it is `/`, as in `process_start`. `env` is never NULL for the program: without any, it is an empty list.
   - `program_entry` in `test/programs/start.c` is weak. Why: `start-bytes.c`, which tests `code_run` with plain bytes, needs its own.
+
+- **2026-12-29, Small choices of `process_start` (7.8a3).** (Claude.)
+  - A parent that is ending or has ended starts nothing, `ERROR_STOPPED`, also when the kernel asks for it. Why: one rule for a parent stopped at any moment of the load.
+  - The address for the number is checked before anything starts. Why: a bad one would leave a program that nobody knows about.
+  - `process_start_file` stays as it was, for what is in memory and for who needs the ended event; both end in `process_load`, internal.
+  - A path may be as long as `ARGUMENTS_SIZE` when it comes from the program. Why: the resolver measures it only after cleaning it.
+  - `ProcessInfo` has `parent` too.
 
 - **2026-12-28, Inherited resources are a label and something open (7.8b).** (Andre.) The list in the description has only resources that the parent has open, and the name: `InheritedResource`, "label". The child gets each with `get_inherited_stream` and its two sisters, and shares it with the parent, position included. Changes DECISIONS "What is handed over has a name" and "A program is started by a call of its own", which also had paths that the kernel opened. Why: one way instead of two, three fields fewer in a struct that is hard to change later, and the parent knows which file failed. The cost: the parent opens and closes each file itself, and one that forgets to close its end of a pipe leaves the reader waiting. Rejected: a path with `as` and `how` in the list; the names "hand over", "handle" and "shared"; numbers, as in Unix.
 

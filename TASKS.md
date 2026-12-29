@@ -70,7 +70,6 @@ One row per module, in the order to design and build them (not the order of the 
 |---|---|:-:|:-:|---|---|
 | 7.8a4 `/proc`: the numbers, `info`, and ending a program by removing its folder. Plan: `.claude/plans/process-folder.md`. | 7.8a3 | ✅ | ✅ | M | Opus |
 | 7.8b1 Handles, and the calls for streams. Plan: `.claude/plans/process-handles.md`. | 7.8a4, 7.5b1 | ✅ | ✅ | L | Opus |
-| 7.8a4 `/proc`: the numbers, `info`, and ending a program by removing its folder. Plan: `.claude/plans/process-folder.md`. | 7.8b1 Handles, and the calls for streams. Plan: `.claude/plans/process-handles.md`. | 7.8a4, 7.5b1 | ✅ | ✅ | L | Opus |
 | 7.8b2 Inherited resources: `input`, `output`, `error` and others, by label. Plan: `.claude/plans/process-inherited.md`. | 7.8b1 | ✅ | ✅ | M | Opus |
 | 7.8b3 The calls for blocks, and mapping, also with memory protection. Plan: `.claude/plans/process-blocks.md`. | 7.8b2, 7.5b4 | ✅ | ✅ | M | Opus |
 | 7.8b4 The calls for databases and folders. Plan: `.claude/plans/process-databases.md`. | 7.8b1, 7.5a4, 7.5a6 | ✅ | ✅ | L | Opus |
