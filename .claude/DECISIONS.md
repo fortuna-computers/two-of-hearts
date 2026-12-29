@@ -520,3 +520,16 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
 - **2026-12-28, Ping is a stream, `/net/ping/example.com` (7.15).** (Andre.) Each write sends one ping, with the data written, and each read gives the time of its answer as text, in milliseconds, such as `12.4`. Why: the usual calls, time limits and `res_wait` all work, and `ping` is a short loop. Rejected: a database whose opening sends one ping, which looks the name up each time.
 - **2026-12-28, A fixed address belongs to each Wi-Fi network (7.15).** (Andre.) It is in the network's entry in `/net/wifi/known`; without one, the router gives the address. Ethernet's is in `/net/interfaces/ethernet`. `/net/interfaces/wifi` shows the address in use. Why: an address is right only on the network it was chosen for, so it is set once and other networks stay automatic. The cost: Wi-Fi's and Ethernet's are in different places. Rejected: one for the whole Wi-Fi.
 - **2026-12-28, The kernel sets the clock from the internet (7.15).** (Andre.) By itself, with NTP: whenever the network connects, and then once a day. Settings turn it off and name the server. Why: every program counts on a right clock (dates of files, certificates), and it should work before any program runs; the board has no battery for it yet. The cost: a little more code in the kernel, and a server contacted without being asked. Rejected: a program, `ntp`.
+- **2026-12-28, The small choices of `net` (7.15).** (Claude's picks, Andre agreed.)
+  - Wi-Fi: settings in `/net/wifi/settings`, `on` (yes) and `country`.
+  - When the network drops, `net` tries again after 1, 2, 4... up to 60 s, and never gives up on a saved one.
+  - In a first join, "wrong password" is believed only after 3 tries. Why: a weak signal can look the same. A network that worked before is never declared wrong, only tried again.
+  - Adding a network while on another switches to it; if joining fails, it goes back to the old one. While connected, it doesn't switch by itself to a stronger known one. Removing the one in use disconnects it, and the strongest other known one is joined.
+  - At most 32 connections in the whole system, the driver's limit; one more is an error.
+  - Without any network, opening fails at once with "no network". A connection created in `/net/connections` gives up connecting after 30 s.
+  - The addresses of a name are tried in order, IPv4 first. An IPv6 address is written `[::1]:80`. `localhost` is this computer, and works without a network.
+  - A visitor that the server doesn't open within 30 s is closed.
+  - `keepalive` and `no_delay` start off, as in POSIX.
+  - On the Nano, `/net/names/<address>` is "not supported": lwIP can't do it.
+  - `/net/settings`: `name` (`two-of-hearts`), `set_clock` (yes), `clock_server` (`pool.ntp.org`).
+  - Kshell: `wifi` (the state), `wifi scan`, `wifi join NAME` (asks for the password, shows the progress), `wifi forget NAME`; and `ping NAME`.
