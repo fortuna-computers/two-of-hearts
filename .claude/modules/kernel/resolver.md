@@ -287,6 +287,7 @@ Error stream_close(Stream *stream);
 Error stream_read(Stream *stream, void *to, size_t size, size_t *got, uint32_t limit_ms);
 Error stream_read_from(Stream *stream, void *to, size_t size, size_t *got, char *sender, size_t sender_size, uint32_t limit_ms);
 Error stream_write(Stream *stream, const void *from, size_t size, size_t *written, uint32_t limit_ms);
+Error stream_write_to(Stream *stream, const char *to, const void *from, size_t size, uint32_t limit_ms);   /* one message, to the address in `to`; not built yet */
 Error stream_move(Stream *stream, int64_t distance, MoveFrom from, uint64_t *position);
 
 Error block_open(const char *path, unsigned how, Block **block);
@@ -334,6 +335,7 @@ Error res_unlock(Handle *handle);
 
 ## Decisions
 
+- **2026-12-28, `stream_write_to` answers a sender (7.15).** (Andre.) The pair of `stream_read_from`: as `stream_write`, plus the address as text, the same that the reading gave, such as `"10.0.0.5:53124"`. Why: a UDP server must answer from its own port, so opening another stream to the sender doesn't do; and POSIX's `sendto` becomes a direct translation. The cost: one more call, "not supported" on a stream without addresses, such as a file. A module's `write` will need the address too. Rejected: the address as the first line of the message, which every program would have to build and take apart.
 - **2026-12-28, A stream can open in the background (7.15).** (Andre.) With the flag `OPEN_IN_BACKGROUND`, `stream_open` returns at once, with a stream that is still connecting. `res_wait` says when it is ready, and if it failed, the first read or write gives the reason. Without the flag the open waits, up to its time limit, and gives the error itself. Why: a browser opens several connections at once and still reacts to the keyboard, in one loop, and POSIX's non-blocking `connect` needs it. The cost: one more flag, and errors that arrive later. Rejected: a thread for each connection being opened, with a stack each, which the POSIX library would have to hide.
 Those about what programs see are in DECISIONS, marked (7.5).
 
@@ -459,7 +461,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - Only messages have a sender. Why: one read of plain bytes can mix several writers.
   - A message over the stream's maximum, or a maximum over the queue, is a bad request.
   - A module's `read` gets a place for the sender, 64 bytes. For UDP.
-  - Answering a UDP sender, and the time limit of a slow open, wait for `net` (7.15).
+  - The time limit of a slow open waits for `net` (7.15). Answering a UDP sender: "`stream_write_to` answers a sender".
   - A mapped file is read into memory once, and written back at a flush and when the last program that mapped it closes it, also after a crash. Why: unlike a database, there is no half-made change to throw away. It must leave 2 MB free, and can't change size meanwhile.
   - Closing a stream ends the calls that wait on it, with `ERROR_GONE`.
   - `res_lock` goes to `process` (7.8), which knows who holds what; `res_wait` and `res_flush` are built there over `stream_wait` and the flush of each type.

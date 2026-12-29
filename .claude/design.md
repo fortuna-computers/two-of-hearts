@@ -421,6 +421,8 @@ The driver includes TCP/IP, because platforms may use different software for it 
 
 **A visitor of a server** has a path, given in the message of `/net/tcp/server/<port>`, which any program can open, but only once (DECISIONS "The stream of a visitor opens only once").
 
+**Answering a UDP message**: `stream_write_to`, with the sender's address (`modules/kernel/resolver.md` "`stream_write_to` answers a sender").
+
 #### Wi-Fi control and Bluetooth control
 
 They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
