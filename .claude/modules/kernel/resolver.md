@@ -535,6 +535,16 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - Each value for another database is an update of its own, so an earlier one stays if a later one is refused. Why: each move remembers by itself that it was sent.
   - A flush holds `updating` of all the resources that it touches, from the start to the end. Why: nobody then changes one of them between its two halves.
 
+- **2026-12-28, Small choices while building blocks in memory and mapping (7.5b4).** (Claude's.)
+  - A mapped file has 4 KB more memory, where a save reads each piece. Why: a save must not fail for lack of memory, since a close can't be tried again.
+  - A stream with `OPEN_END` opens on a mapped file, and its writes are refused. Why: opening it changes no size.
+  - `OPEN_EMPTY` on a mapped file that is empty already is allowed. Why: its size doesn't change.
+  - A file that ends before its size says can't be mapped ("damaged"). Why: zeros in place of the rest would be saved.
+  - The last close of a mapped file whose device went away is `ERROR_GONE` only if somebody could have changed it. Why: otherwise nothing was lost.
+  - A module with `map` needs `size` too. Why: the resolver has to know which writes would change the size.
+  - A block in memory is one piece of exactly its size, copied at each change. Why: the simplest, and its creator knows the size.
+  - To find out whether `OPEN_EMPTY` would empty a mapped file, the resolver first opens it to read. Why: only the module knows which resource a path is. 7.5c4 replaces this with `resize`.
+
 ## Open design questions
 
 - Links that the kernel registers, such as `/bin`: a known path that isn't a module's. For the POSIX layer.
