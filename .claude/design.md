@@ -419,6 +419,8 @@ The driver includes TCP/IP, because platforms may use different software for it 
 
 **Opening a connection** waits, up to the time limit of `stream_open`, or goes on in the background (`modules/kernel/resolver.md` "A stream can open in the background").
 
+**A visitor of a server** has a path, given in the message of `/net/tcp/server/<port>`, which any program can open, but only once (DECISIONS "The stream of a visitor opens only once").
+
 #### Wi-Fi control and Bluetooth control
 
 They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
