@@ -9,6 +9,7 @@
 #include "part.h"
 #include "platform_limits.h"
 #include "process_internal.h"
+#include "resolver/waits.h"
 #include "start-memory.h"
 #include "utilities/utf8.h"
 
@@ -22,9 +23,21 @@ static bool all_paused;
 static atomic_bool initialized;
 static atomic_bool stopping; /* processes_end was called, perhaps before processes_init */
 
+/* Asked before each wait for a resource. A program that has ended still closes what it had open, and
+ * that may wait. Only its own thread sets `ended`, so it needs no lock here. */
+static bool must_stop_waiting(void)
+{
+    const Process *process = process_self();
+
+    return (process && atomic_load(&process->ending) && !process->ended) ||
+           handle_was_closed();
+}
+
 void processes_init(void)
 {
     lock_init(&processes_lock);
+    handles_init();
+    waits_set_stopped(must_stop_waiting);
     atomic_store(&initialized, true);
 }
 
@@ -189,6 +202,7 @@ static void run_process(void *arg)
                       process->crash);
         break;
     }
+    handles_close_all(process, end.reason != PROCESS_FINISHED);
     if (process->ended_event)
         process->ended_event(process->number, &end, process->arg);
 

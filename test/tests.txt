@@ -59,6 +59,7 @@ introspection       test/kernel/introspection.c         fresh
 introspection-programs test/kernel/introspection-programs.c fresh
 process-start       test/kernel/process-start.c         fresh
 process-folder      test/kernel/process-folder.c        fresh
+process-streams     test/kernel/process-streams.c       skip
 drivers             test/kernel/drivers.c               fresh
 borrow              test/kernel/borrow.c                fresh
 fs-cards            test/kernel/fs-cards.c              fresh

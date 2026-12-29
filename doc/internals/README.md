@@ -22,7 +22,7 @@ because programs can't use it: only the PC does, over the cable or, in the emula
 
 The diagram shows the whole design. What has a dashed border isn't built yet, and may
 still change. Of the resolver, registering what modules have, finding and opening it, databases, folders, streams and files are built. The filled drivers are those of the [emulator](emulator.md); the
-[Nano](nano.md) has only those of the I2C bus, the clock and the NVRAM. Of the userland, only small test programs exist; they can start each other by the path of their file.
+[Nano](nano.md) has only those of the I2C bus, the clock and the NVRAM. Of the userland, only small test programs exist; they can start each other by the path of their file, and use streams.
 
 The POSIX layer is only for software ported from other systems. The system's own programs call
 the kernel directly, and use POSIX only inside a ported library.

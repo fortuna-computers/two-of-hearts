@@ -55,6 +55,37 @@ an address for each text, and the zero at its end. They come out of the program'
 The code that is linked into each program (`test/programs/start.c`, until there is a library) calls
 `main(argc, argv)` with them. There, `process_own()` returns the `ProcessStart`.
 
+## What a program has open
+
+What a program opens stays in the kernel. The program gets a **handle**, a number, even where the type is an
+address, such as `Stream *`. Each program has a table of its own (`kernel/process/handles.h`), so a number means
+nothing in another program:
+
+```
+handle 0x00030001:   place 1 of the table, used for the 3rd time
+```
+
+A place is used again after a close, with the next count, so that the old number stays wrong. The count goes from
+1 to 65,535 and then begins again. 0 and -1 are never handles. A program can have 65,535 things open, if there is
+memory; beyond that, opening is `ERROR_NO_MEMORY`.
+
+**Closing** takes the handle away at once. If other threads of the program are in a call with it, their waits end
+with `ERROR_GONE`, and what was open closes when the last of those calls has ended. If something couldn't be saved
+then, there is nobody to tell, so the log says it.
+
+**When the program ends**, all that it had open is closed, before its ended event:
+
+| How it ended | The text of a [database](database.md#as-text) that it wrote |
+|---|---|
+| finished | is saved. An error goes to the log |
+| crashed, or was stopped | is lost |
+
+```
+3.120 program: ERROR: hello (3): what it wrote couldn't be saved: not valid TOML or JSON
+```
+
+What was written to a file is there in both cases.
+
 ## In /proc
 
 The [resolver](resolver.md) finds the running programs in `/proc` (`kernel/process/folder.c`):

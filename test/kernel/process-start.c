@@ -257,7 +257,7 @@ static void test_not_started(void)
 
     put("/tmp/text", text, sizeof text);
     put("/tmp/empty", "", 0);
-    put("/tmp/cut.prog", file, size / 4);
+    put("/tmp/cut.prog", file, 600); /* its headers, but not all that they tell of */
     file[18] = 40; /* e_machine: ARM, of 32 bits */
     file[19] = 0;
     put("/tmp/other.prog", file, size);

@@ -59,6 +59,12 @@ static const struct {
     [CALL_LOG] = { "log", call_log },
     [CALL_INTROSPECT] = { "introspect", call_introspect },
     [CALL_PROCESS_START] = { "process_start", call_process_start },
+    [CALL_STREAM_OPEN] = { "stream_open", call_stream_open },
+    [CALL_STREAM_CLOSE] = { "stream_close", call_stream_close },
+    [CALL_STREAM_READ] = { "stream_read", call_stream_read },
+    [CALL_STREAM_READ_FROM] = { "stream_read_from", call_stream_read_from },
+    [CALL_STREAM_WRITE] = { "stream_write", call_stream_write },
+    [CALL_STREAM_MOVE] = { "stream_move", call_stream_move },
 };
 
 long call_handle(void *context, long number, const long args[6])

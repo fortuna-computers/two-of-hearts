@@ -36,6 +36,12 @@ since programs already compiled have them inside.
 | 3 | [log](#call-3-log) | writes a line in the log |
 | 4 | [introspect](#call-4-introspect) | looks into a driver or module, only for debugging |
 | 5 | [process_start](#call-5-process_start) | starts another program |
+| 6 | [stream_open](#call-6-stream_open) | opens a path as a stream |
+| 7 | [stream_close](#call-7-stream_close) | closes it |
+| 8 | [stream_read](#call-8-stream_read) | reads what there is |
+| 9 | [stream_read_from](#call-9-stream_read_from) | the same, and says who sent it |
+| 10 | [stream_write](#call-10-stream_write) | writes all of it |
+| 11 | [stream_move](#call-11-stream_move) | changes the position in a file |
 
 An unknown number ends the program as a crash, with the number in the log:
 
@@ -63,13 +69,17 @@ one follows this rule: **in its loop, it checks whether the program is ending, a
 returns at once**. The stop wakes the thread, so the check comes soon. What such a call
 returns doesn't matter, because the program doesn't run again.
 
+The waits of the [resolver](stream.md#inside-waitsh) follow it by themselves.
+
 ## Adding a call
 
 1. Its number in `kernel/calls.h`: the next one.
-2. A function in `kernel/process/`, and its line in the table of `calls.c`. It checks addresses with
+2. A function in `kernel/process/`, in the file of its group (`calls-streams.c`), and its line in the table of
+   `calls.c`. What the program has open comes from `handle_begin` (`handles.h`). It checks addresses with
    `process_memory_ok`, and if it waits, `process->ending` in the loop. A struct or text with more
    addresses or sizes in it is copied first, with `copy_in` and `copy_text_in` (`program-memory.h`), and
-   checked after: another thread of the program may change it meanwhile.
+   checked after: another thread of the program may change it meanwhile. What is only data, such as the bytes
+   to write, is used where it is, without a copy.
 3. Its line in the table of this page, and a section.
 
 `make test` fails if the numbers or names of `calls.h` and of this page aren't the same.
@@ -131,3 +141,51 @@ are in [process.h](process.md#process_start_from).
   `ERROR_FILE_BAD_NAME`.
 
 If the program is stopped while the file is read, nothing starts.
+
+## Call 6: stream_open
+
+Opens what is at a path as a stream. What the calls 6 to 11 do is in [stream.h](stream.md#functions), and what is
+different for a program in ["From a program"](stream.md#from-a-program).
+
+- Arguments: the path's address, `how`, the address for the handle, the limit in milliseconds.
+- Result: an [`Error`](drivers.md#errors), those of [`stream_open`](stream.md#stream_open), or `ERROR_NO_MEMORY`.
+  After an error the handle is 0.
+- Errors: a bad address ends the program. That for the handle is looked at after opening, so a file may have been
+  created or emptied. A path that is too long is `ERROR_FILE_BAD_NAME`.
+
+## Call 7: stream_close
+
+Closes it. The handle is wrong from then on, also after an error.
+
+- Arguments: the handle.
+- Result: an `Error`: `ERROR_BAD_REQUEST` for a handle that isn't open, or that of saving the text of a database.
+- Errors: none.
+
+## Call 8: stream_read
+
+- Arguments: the handle, where to put the bytes, how many fit, the address for how many came or NULL, the limit in
+  milliseconds.
+- Result: an `Error`, those of [`stream_read`](stream.md#stream_read).
+- Errors: a bad address ends the program. If it is that of the count, what was read is lost.
+
+## Call 9: stream_read_from
+
+It has more arguments than the gate carries, so they come in a struct, `StreamReadFrom` (`kernel/calls.h`).
+
+- Arguments: the handle, the address of the struct.
+- Result: an `Error`, those of [`stream_read_from`](stream.md#stream_read_from).
+- Errors: a bad address ends the program: that of the struct, or one inside it. The sender's can be NULL.
+
+## Call 10: stream_write
+
+- Arguments: the handle, the bytes' address and how many they are, the address for how many went in or NULL, the
+  limit in milliseconds.
+- Result: an `Error`, those of [`stream_write`](stream.md#stream_write).
+- Errors: a bad address ends the program. If it is that of the count, the bytes were written.
+
+## Call 11: stream_move
+
+- Arguments: the handle, the low 32 bits of the distance, its high 32 bits, from where (`MoveFrom`), the address for
+  the position or NULL. The position has 64 bits.
+- Result: an `Error`, those of [`stream_move`](stream.md#stream_move). The position is written only with `OK`.
+- Errors: a bad address ends the program, after the move.

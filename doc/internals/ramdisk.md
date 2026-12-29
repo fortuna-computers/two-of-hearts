@@ -2,7 +2,7 @@
 
 The files of `/tmp`, in memory (`kernel/ramdisk.h`). They last until somebody removes them or
 the computer restarts. The [resolver](resolver.md) finds them, and what can be done with them is in
-[Files and folders](folder.md). Programs can't open anything by path yet.
+[Files and folders](folder.md). Programs can open them only as [streams](stream.md) yet.
 
 - [Memory](#memory)
 - [The limit](#the-limit)

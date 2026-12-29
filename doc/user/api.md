@@ -3,7 +3,7 @@
 Everything that a program can ask of Two of Hearts, in one page: what exists, what is built but not open to
 programs yet, and what is only planned. Each group links to the page with all the rules, where there is one.
 
-**Programs can make only five calls today**: those marked *now*. There is no SDK yet, so only the test
+**Programs can make only eleven calls today**: those marked *now*. There is no SDK yet, so only the test
 programs of this repository use them.
 
 | Mark | |
@@ -42,12 +42,12 @@ programs of this repository use them.
 
 | Call | | |
 |---|---|---|
-| [`stream_open`](#streams) | opens a path as a stream | built |
-| [`stream_close`](#streams) | closes it | built |
-| [`stream_read`](#streams) | reads what there is | built |
-| [`stream_read_from`](#streams) | the same, and says who sent it | built |
-| [`stream_write`](#streams) | writes all of it | built |
-| [`stream_move`](#streams) | changes the position in a file | built |
+| [`stream_open`](#streams) | opens a path as a stream | now |
+| [`stream_close`](#streams) | closes it | now |
+| [`stream_read`](#streams) | reads what there is | now |
+| [`stream_read_from`](#streams) | the same, and says who sent it | now |
+| [`stream_write`](#streams) | writes all of it | now |
+| [`stream_move`](#streams) | changes the position in a file | now |
 
 **[Blocks](#blocks)**
 
@@ -179,7 +179,7 @@ The program's number, arguments, environment and folder need no call: they are
 
 ## Streams
 
-Status: **built**. All the rules: [stream.h](../internals/stream.md).
+Status: **now**. All the rules: [stream.h](../internals/stream.md).
 
 ```c fragment
 Error stream_open(const char *path, unsigned how, Stream **stream,
@@ -202,7 +202,7 @@ Error stream_move(Stream *stream, int64_t distance, MoveFrom from,
 - `stream_close` always closes. An error means that the text of a database couldn't be saved.
 - `stream_read` waits for the first byte, or for a message, and gives what there is, up to `size`. The end is
   `ERROR_STREAM_END`. `got` can be NULL.
-- `stream_read_from` also says who sent the message, or `""`. `sender` needs `SENDER_SIZE` (64) bytes.
+- `stream_read_from` also says who sent the message, or `""`. If it was a program, that is its number, such as `12`. `sender` needs `SENDER_SIZE` (64) bytes.
 - `stream_write` returns when all is in. After an error, `written` says how much went in. It can be NULL.
 - `stream_move` works only on files. With a distance of 0 and `FROM_HERE` it only says the position. `position`
   can be NULL.

@@ -47,14 +47,15 @@ PROGRAM_CFLAGS  += -fsanitize=kernel-address --param asan-instrumentation-with-c
                    --param asan-stack=0 --param asan-globals=0
 PROGRAM_LDFLAGS := $(filter-out -Wl$(comma)--no-undefined,$(PROGRAM_LDFLAGS))
 endif
-PROGRAM_START   := $(BUILD)/test/programs/start.o
+# Linked into each of them.
+PROGRAM_COMMON  := $(BUILD)/test/programs/start.o $(BUILD)/test/programs/resources.o
 # checked.c can only be linked, and only makes sense, with MEMORY_CHECKS.
-PROGRAMS := $(patsubst %.c,$(BUILD)/%.prog,$(filter-out %/start.c \
+PROGRAMS := $(patsubst %.c,$(BUILD)/%.prog,$(filter-out %/start.c %/resources.c \
               $(if $(MEMORY_CHECKS),,%/checked.c),$(wildcard test/programs/*.c)))
 
 $(BUILD)/test/programs/%.o: CFLAGS = $(PROGRAM_CFLAGS)
 # Or GCC would turn memcpy into a call to memcpy.
-$(PROGRAM_START): CFLAGS = $(PROGRAM_CFLAGS) -fno-builtin -fno-tree-loop-distribute-patterns
+$(BUILD)/test/programs/start.o: CFLAGS = $(PROGRAM_CFLAGS) -fno-builtin -fno-tree-loop-distribute-patterns
 
 object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
@@ -193,7 +194,7 @@ $(BUILD)/%.o: %.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
 
-$(BUILD)/test/programs/%.prog: $(BUILD)/test/programs/%.o $(PROGRAM_START)
+$(BUILD)/test/programs/%.prog: $(BUILD)/test/programs/%.o $(PROGRAM_COMMON)
 	$(CC) $(PROGRAM_LDFLAGS) -o $@ $^
 
 # The files that they need, besides the programs.
@@ -306,13 +307,13 @@ nano-kshell: $(BUILD)/libpc-link.so
 # The test programs for the board, linked like the PC's. relro, because this linker doesn't do it
 # unless told: what only the loader fills in can then be told from the variables.
 NANO_PROGRAMS   := $(patsubst test/programs/%.c,$(NANO)/programs/%.prog,\
-                     $(filter-out %/start.c %/checked.c,$(wildcard test/programs/*.c)))
+                     $(filter-out %/start.c %/resources.c %/checked.c,$(wildcard test/programs/*.c)))
 NANO_PROGRAM_CC := riscv32-esp-elf-gcc -march=rv32imafc_zicsr_zifencei -mabi=ilp32f
 
 $(NANO)/programs/%.o: test/programs/%.c
 	$(NANO_PROGRAM_CC) $(PROGRAM_CFLAGS) $(if $(filter start,$*),-fno-builtin -fno-tree-loop-distribute-patterns) -c -o $@ $<
 
-$(NANO)/programs/%.prog: $(NANO)/programs/%.o $(NANO)/programs/start.o
+$(NANO)/programs/%.prog: $(NANO)/programs/%.o $(NANO)/programs/start.o $(NANO)/programs/resources.o
 	$(NANO_PROGRAM_CC) $(PROGRAM_LDFLAGS) -Wl,-z,relro -o $@ $^
 
 # Another make, so that IDF is loaded once for all of them.

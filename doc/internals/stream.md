@@ -1,7 +1,7 @@
 # stream.h
 
-Reads and writes what is at a path as a stream, with time limits (`kernel/stream.h`). It is for the kernel:
-programs can't use it yet. What gives the bytes or messages is a [resource](resolver.md#resource) of some
+Reads and writes what is at a path as a stream, with time limits (`kernel/stream.h`). Programs
+have [part of it](#from-a-program). What gives the bytes or messages is a [resource](resolver.md#resource) of some
 module: a stream, a [stream in memory](memory-stream.md), such as a pipe, a [file](#files), or a database, whose
 [text](database.md#as-text) is read and written as a file. To read any part of a file, there is also [block.h](block.md).
 
@@ -13,6 +13,7 @@ The streams of the OS are those that somebody creates in [`/shared`](ipc.md).
 - [Turns](#turns)
 - [Writing a module with a stream](#writing-a-module-with-a-stream)
 - [Errors](#errors)
+- [From a program](#from-a-program)
 - [Functions](#functions)
 - [Inside: waits.h](#inside-waitsh)
 
@@ -160,6 +161,19 @@ Besides those of [`resolver_open`](resolver.md#resolver_open) and the module's o
 | `ERROR_FILE_READ_ONLY` | a write, and it was opened without `OPEN_WRITE` |
 | `ERROR_NOT_SUPPORTED` | the module's stream can't be read, or written; or `stream_move`, and it isn't a file |
 | `ERROR_BAD_REQUEST` | no memory given for a size that isn't 0; or a read of a pipe opened with `OPEN_WRITE` |
+
+## From a program
+
+Programs have `stream_open`, `stream_close`, `stream_read`, `stream_read_from`, `stream_write` and `stream_move`,
+as they are [below](#functions). They are [calls 6 to 11](calls.md#call-6-stream_open). What is different:
+
+- A `Stream *` is only a number, a [handle](process.md#what-a-program-has-open). One that is wrong or already
+  closed is `ERROR_BAD_REQUEST`, in every call.
+- An address that isn't the program's ends it as a crash. The stream goes on for the others.
+- A message that a program sends has the program's number as its sender, such as `12`.
+- Closing a stream that another thread of the program is using returns at once, without waiting for that thread.
+  What is behind it closes when that call has ended.
+- The program never sees `ERROR_STOPPED`.
 
 ## Functions
 
@@ -309,4 +323,5 @@ It is woken by `resolver_ready`, the end of a turn that it was refused, `resolve
 Then it looks again, since another thread may have been faster.
 
 `waits_set_stopped` gives the function that says whether the program of a thread is being stopped, asked
-before each sleep. Whoever stops the program wakes the thread. Nothing gives one yet.
+before each sleep. Whoever stops the program wakes the thread. The
+[module `process`](process.md#what-a-program-has-open) gives it. It is also true for a thread whose handle was closed.

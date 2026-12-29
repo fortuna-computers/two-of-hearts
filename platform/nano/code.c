@@ -104,7 +104,7 @@ static void prepare_registers(const ProgramState *p)
 
 /* sp: code_run's. Returns where the start_size bytes that the program finds in its stack are, or
  * NULL if none. */
-static void *prepare_stacks(Thread *t, uintptr_t sp, size_t start_size)
+static void *prepare_stacks(Thread *t, Code *code, uintptr_t sp, size_t start_size)
 {
     ProgramState *p = &t->program;
 
@@ -116,6 +116,9 @@ static void *prepare_stacks(Thread *t, uintptr_t sp, size_t start_size)
     portCLEAR_INTERRUPT_MASK_FROM_ISR(before);
 
     p->own = (StackLimits){ (uintptr_t)t->tcb.pxDummy6, (uintptr_t)t->tcb.pxDummy8 };
+    /* Only now: another thread may be measuring this one's stack (thread.c), and with code it uses own. */
+    atomic_signal_fence(memory_order_release);
+    p->code = code;
     p->program.low = (p->own.low + RESERVE + 127) / 128 * 128;
     p->kernel.low = (uintptr_t)p->code->kernel_stack + SPARE;
     p->kernel.high = p->kernel.low + KERNEL_STACK_SIZE;
@@ -363,11 +366,10 @@ void code_run(Code *code, const CodeRun *run, CodeEnd *end)
     if (atomic_exchange(&code->running, true))
         kernel_crash("code_run: another thread is running this copy of the program");
 
-    p->code = code;
     p->handler = run->handler;
     p->context = run->context;
     __asm__ volatile("mv %0, sp" : "=r"(sp));
-    void *start = prepare_stacks(t, sp, run->start_size);
+    void *start = prepare_stacks(t, code, sp, run->start_size);
     if (start)
         run->write_start(run->context, start);
     switch (setjmp(p->way_out)) {

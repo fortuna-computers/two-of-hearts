@@ -3,6 +3,7 @@
 
 #include "block.h"
 #include "clock.h"
+#include "log.h"
 #include "platform_limits.h"
 #include "process/process_internal.h"
 #include "ramdisk.h"
@@ -482,6 +483,20 @@ static void test_open_while_ending(void)
     check_memory(before);
 }
 
+static bool is_logged(const char *text)
+{
+    static char newest[1024];
+
+    newest[log_read(newest, sizeof newest - 1)] = '\0';
+    return strstr(newest, text);
+}
+
+static void wait_logged(const char *text)
+{
+    WAIT_SOON(is_logged(text));
+    CHECK(is_logged(text));
+}
+
 /* The numbers begin again only after 2,147,483,647 programs, so the test gives one twice by hand. */
 static void test_same_number(void)
 {
@@ -495,7 +510,8 @@ static void test_same_number(void)
     CHECK(process != NULL);
     if (!process)
         test_end();
-    process->number = first; /* nobody else looks now */
+    wait_logged(" second: sleeping\n"); /* it has read its number */
+    process->number = first;           /* nobody else looks now */
     Database *new = open_db(path_of(first, "/info"), OPEN_READ);
     CHECK(text_is(new, "name", "second"));
     CHECK(type_error(old, "name") == ERROR_GONE);

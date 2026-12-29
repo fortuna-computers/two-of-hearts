@@ -11,6 +11,8 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/process/calls.c` | The table from number to function, the calls, and the check of addresses (`process_memory_ok`) |
 | `kernel/process/start-path.c` | `process_start_from`: reads the file, and gives it to `process_load` of `process.c` |
 | `kernel/process/calls-process.c` | The calls about programs: `process_start`, and copying its description |
+| `kernel/process/handles.h`, `.c` | What a program has open: the table from number to thing, the calls in progress on each, closing, and the end |
+| `kernel/process/calls-streams.c` | The calls for streams |
 | `kernel/process/folder.c` | `/proc`: the list of numbers, `12/info`, and removing a number. The rest of what a program's folder has goes here |
 | `kernel/process/program-memory.h`, `.c` | `copy_in`, `copy_out`, `copy_text_in`: what comes from a program's memory and goes to it |
 | `kernel/process-start.h` | `ProcessDescription` and `ProcessStart`; programs include it |
@@ -18,6 +20,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/process/process_internal.h` | Only for that folder and the tests: `Process`, how a call ends its program, and `process_self` |
 | `platform/pc/start-program.c` | The emulator's `--program`: reads the file, starts it, logs its end |
 | `test/programs/program.h` | The calls as functions, for the test programs, until the SDK |
+| `test/programs/resources.h`, `resources.c` | The calls for resources as functions, linked into each test program |
 | `test/programs/start.c` | Linked into each test program: from `program_entry` to `main` |
 | `test/programs/start-memory.c`, `start-bytes.c` | Look at what they got when they started: the `ProcessStart`, or the plain bytes of `code_run` |
 | `test/programs/hello.c` | The example of `make run PROGRAM=hello` |
@@ -25,6 +28,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/kernel/processes.c` | The list and the calls, on both platforms |
 | `test/kernel/process-start.c` | Programs that start others, with `start-other.c`, `start-wait.c`, `start-five.c` and `start-wrong.c` of `test/programs/` |
 | `test/kernel/process-folder.c` | `/proc`: names, `info`, removing, what is open while its program ends, many threads |
+| `test/kernel/process-streams.c` | Handles, with threads of the kernel, and the calls for streams, with `use-streams.c` of `test/programs/` |
 | `test/platform/stuck.c` | Stuck programs, also through the list |
 | `test/pc/calls.sh` | `calls.h` and `doc/internals/calls.md` must agree |
 | `test/kernel/introspection-programs.c` | Also `process_self`, inside a call |

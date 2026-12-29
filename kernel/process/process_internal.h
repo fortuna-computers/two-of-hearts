@@ -4,10 +4,9 @@
 
 #include <stdatomic.h>
 
+#include "handles.h"
 #include "process.h"
 #include "resolver/resource.h"
-
-typedef struct Process Process;
 
 /* Something in the program's folder in /proc. Only folder.c uses it. */
 typedef struct {
@@ -31,6 +30,7 @@ struct Process {
     size_t memory;      /* bytes: its code, variables and stacks */
     int64_t started;    /* as clock_now */
     ProcessResource folder, info;
+    Handles handles;    /* what it has open */
     long call;          /* the number of the call it is in; only for its own thread */
     atomic_bool ending; /* every call that waits checks it in its loop, and returns if true */
 
@@ -99,6 +99,12 @@ long call_handle(void *context, long number, const long args[6]);
 
 /* The calls of the other files, for the table in calls.c. */
 long call_process_start(Process *process, const long args[6]);
+long call_stream_open(Process *process, const long args[6]);
+long call_stream_close(Process *process, const long args[6]);
+long call_stream_read(Process *process, const long args[6]);
+long call_stream_read_from(Process *process, const long args[6]);
+long call_stream_write(Process *process, const long args[6]);
+long call_stream_move(Process *process, const long args[6]);
 
 /* For a call, before it touches what the program points to. If false, the program is ending as
  * crashed, and the call must return. */
