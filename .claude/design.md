@@ -459,6 +459,8 @@ How a connection goes (Andre, 2026-12-28):
 - **UDP server**: opens `/net/udp/server/5000`; `stream_read_from` gives a message and its sender. To answer, it opens the sender's address inside that path, writes and closes.
 - Connections made the short way are in `/net/connections` too, with a number for a name.
 
+**The computer's name on the network**: a setting, told to the router (DECISIONS "The computer tells the router its name"). The driver `network` needs a call for it.
+
 #### Wi-Fi control and Bluetooth control
 
 They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
