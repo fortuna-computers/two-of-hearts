@@ -1,6 +1,6 @@
 /* Shared by the files of kshell/ (and test/kshell) only. Local variables stay small, and nothing here
- * allocates memory, but for complete_path and path_type: the same code is to run after a crash, on what is left of
- * a stack. */
+ * allocates memory, but for the functions that say "not after a crash": the same code is to run then,
+ * on what is left of a stack. */
 #ifndef KSHELL_INTERNAL_H
 #define KSHELL_INTERNAL_H
 
@@ -288,6 +288,7 @@ extern const KshellCommand system_commands[]; /* commands-system.c */
 extern const KshellCommand folders_commands[]; /* commands-folders.c */
 extern const KshellCommand contents_commands[]; /* commands-contents.c */
 extern const KshellCommand programs_commands[]; /* commands-programs.c */
+extern const KshellCommand change_commands[]; /* commands-change.c */
 
 /* Among those that ps shows. */
 bool program_listed(int number);
@@ -322,6 +323,15 @@ void print_bytes(const void *bytes, size_t size);
 /* All of the text, in this base, or hexadecimal after "0x", at most this number. */
 bool read_number(const char *text, int base, uint64_t most, uint64_t *number);
 
+/* ---- Values of databases (commands-change.c) ---- */
+
+/* "set PATH KEY VALUE", for the command "set": its words. Says so itself if there was a crash. */
+void set_key(unsigned count, char **words);
+
+/* For KshellCommand.complete: the keys of the database at the path of the first word, or what they are
+ * inside of. Not after a crash: nothing then. */
+const char *complete_key(const char *path_word, const char *word, unsigned n);
+
 /* ---- Paths (path.c) ---- */
 
 #define PATH_BYTES 1024 /* with the zero, as in the resolver */
@@ -329,6 +339,12 @@ bool read_number(const char *text, int base, uint64_t most, uint64_t *number);
 /* From a word to a whole path, from the current folder: without ".", ".." and empty names, only as
  * text, so ".." after a link goes back to where the link is. False, after printing why: too long. */
 bool path_of(const char *word, char path[PATH_BYTES]);
+
+/* The same, without printing. */
+bool path_join(const char *word, char path[PATH_BYTES]);
+
+/* The folder that a path from path_of is in, and its last name, which is returned: "" for "/". */
+const char *path_split(const char *path, char folder[PATH_BYTES]);
 
 /* The current folder, "/" at first. It stays while kshell is closed. */
 const char *path_folder(void);
@@ -338,7 +354,7 @@ void path_set_folder(const char *path); /* one from path_of */
  * until the next call. */
 const char *path_prompt(unsigned columns);
 
-/* For KshellCommand.complete: what is in the folder of this word. Nothing after a crash. */
+/* For KshellCommand.complete: what is in the folder of this word. Not after a crash: nothing then. */
 const char *complete_path(const char *word, unsigned n);
 
 /* The type of what is there, after following links. Not after a crash. */
@@ -347,8 +363,12 @@ Error path_type(const char *path, ResourceType *type);
 /* "/sd/x: no such file or folder". Hides the controls of the path. */
 void path_print_error(char *path, Error e);
 
+/* ERROR_BAD_TEXT of a file: "/sd/x.toml, line 12: not valid TOML". Not after a crash. */
+void path_print_bad_text(char *path, int line);
+
 /* Control characters, which names may have, become "?". */
 void path_hide_controls(char *text);
+bool path_has_controls(const char *text);
 
 /* ---- kshell.c ---- */
 

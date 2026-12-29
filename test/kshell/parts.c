@@ -266,11 +266,11 @@ static void test_set(void)
 
     PRINTS("set module 1", "!which value of module? show module lists them\n");
     PRINTS("set module.vol 1", "!module has no value \"vol\"; show module lists them\n");
-    PRINTS("set other.volume 1", "!other: no such driver or module; show lists them\n");
-    PRINTS("set module.volume", "!usage: set PART.VALUE TEXT...\n");
-    PRINTS("set /settings/audio volume 40",
-           "!set doesn't work with paths yet, only with PART.VALUE\n");
-    PRINTS("set /settings/audio 40", "!set doesn't work with paths yet, only with PART.VALUE\n");
+    PRINTS("set other.volume 1", "!other: no such driver or module; show lists them\n"
+                                     "!a path needs a /, such as ./other.volume\n");
+    PRINTS("set module.volume", "!usage: set PART.VALUE|PATH TEXT...\n");
+    PRINTS("set /settings/audio 40", "!usage: set PATH KEY VALUE\n");
+    PRINTS("set /settings/audio title a b", "!a text with spaces goes between quotes\n");
 }
 
 /* ---- do ---- */

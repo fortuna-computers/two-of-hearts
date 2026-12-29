@@ -1,5 +1,6 @@
 /* The current folder, paths from it, and what Tab offers for them. */
 #include <string.h>
+#include <strings.h>
 
 #include "database.h"
 #include "internal.h"
@@ -22,8 +23,7 @@ void path_set_folder(const char *path)
 
 /* ---- From a word to a path ---- */
 
-/* The clean path, as text. False if it is too long. */
-static bool join(const char *word, char path[PATH_BYTES])
+bool path_join(const char *word, char path[PATH_BYTES])
 {
     size_t length = 0;
 
@@ -54,9 +54,26 @@ static bool join(const char *word, char path[PATH_BYTES])
 
 bool path_of(const char *word, char path[PATH_BYTES])
 {
-    if (join(word, path))
+    if (path_join(word, path))
         return true;
     kshell_print(COLOR_ERROR, "the whole path is too long: at most %d bytes\n", PATH_BYTES - 1);
+    return false;
+}
+
+const char *path_split(const char *path, char folder_of_it[PATH_BYTES])
+{
+    size_t length = (size_t)(strrchr(path, '/') - path);
+
+    memcpy(folder_of_it, path, length);
+    strcpy(folder_of_it + length, length == 0 ? "/" : "");
+    return path + length + 1;
+}
+
+bool path_has_controls(const char *text)
+{
+    for (; *text; text++)
+        if ((unsigned char)*text < ' ' || *text == 0x7f)
+            return true;
     return false;
 }
 
@@ -71,6 +88,35 @@ void path_print_error(char *path, Error e)
 {
     path_hide_controls(path);
     kshell_print(COLOR_ERROR, "%s: %s\n", path, error_text(e));
+}
+
+/* As the resolver chooses the format: by the file's own name, not that of a link to it. */
+static bool is_json(const char *path)
+{
+    OpenResource *open;
+    Resource *resource;
+    char *name = mem_alloc(NAME_SIZE);
+    bool json = false;
+
+    if (name && resolver_open(path, OPEN_READ, &open) == OK) {
+        if (resolver_begin(open, &resource) == OK) {
+            size_t length = resource->name && resource->name(resource, name) == OK ? strlen(name) : 0;
+
+            json = length >= 5 && strcasecmp(name + length - 5, ".json") == 0;
+            resolver_end(open);
+        }
+        resolver_close(open);
+    }
+    mem_free(name);
+    return json;
+}
+
+void path_print_bad_text(char *path, int line)
+{
+    bool json = is_json(path);
+
+    path_hide_controls(path);
+    kshell_print(COLOR_ERROR, "%s, line %d: not valid %s\n", path, line, json ? "JSON" : "TOML");
 }
 
 Error path_type(const char *path, ResourceType *type)
@@ -151,7 +197,7 @@ static bool start_completion(const char *word)
     completion->before = slash ? (size_t)(slash - word) + 1 : 0;
     memcpy(completion->candidate, word, completion->before);
     completion->candidate[completion->before] = '\0';
-    if (!join(completion->candidate, completion->path) ||
+    if (!path_join(completion->candidate, completion->path) ||
         db_open(completion->path, OPEN_READ, &db, NULL, FOREVER) != OK)
         return false;
     Error e = db_keys_start(db, "", &completion->keys);
@@ -180,15 +226,6 @@ static bool is_folder(Completion *c)
     return folder_type;
 }
 
-/* A line can't have them. */
-static bool has_controls(const char *name)
-{
-    for (; *name; name++)
-        if ((unsigned char)*name < ' ' || *name == 0x7f)
-            return true;
-    return false;
-}
-
 const char *complete_path(const char *word, unsigned n)
 {
     DbValue value = { 0 };
@@ -208,7 +245,7 @@ const char *complete_path(const char *word, unsigned n)
     char *name = c->candidate + c->before;
     const char *begun = word + c->before;
     while (db_keys_next(c->keys, name, NAME_SIZE, &value) == OK) {
-        if (strncmp(name, begun, strlen(begun)) != 0 || has_controls(name))
+        if (strncmp(name, begun, strlen(begun)) != 0 || path_has_controls(name)) /* a line can't have them */
             continue;
         if (is_folder(c))
             strcat(name, "/");

@@ -312,17 +312,19 @@ static void run_set(unsigned count, char **words)
     const char *name;
     PartValue value;
 
-    if (words[0][0] == '/') {
-        kshell_print(COLOR_ERROR, "set doesn't work with paths yet, only with PART.VALUE\n");
+    if (strchr(words[0], '/')) {
+        set_key(count, words);
+        return;
+    }
+    Part *part = need_part(words[0], &name);
+    if (!part) {
+        kshell_print(COLOR_ERROR, "a path needs a /, such as ./%s\n", words[0]);
         return;
     }
     if (count > 2) {
         kshell_print(COLOR_ERROR, "a text with spaces goes between quotes\n");
         return;
     }
-    Part *part = need_part(words[0], &name);
-    if (!part)
-        return;
     if (!name)
         kshell_print(COLOR_ERROR, "which value of %s? show %s lists them\n", part->name,
                      part->name);
@@ -428,6 +430,9 @@ static const char *complete_set(unsigned count, char **words, unsigned n)
     Part *part = find_part(words[0], &name);
     PartValue value;
 
+    if (strchr(words[0], '/'))
+        return count == 1 ? complete_path(words[0], n) :
+               count == 2 ? complete_key(words[0], words[1], n) : NULL;
     if (count == 1 && !name)
         return complete_part_to_change(n);
     if (!part || !name || count > 2)
@@ -462,8 +467,8 @@ static const char *complete_do(unsigned count, char **words, unsigned n)
 const KshellCommand parts_commands[] = {
     { "show", "[PART[.VALUE]]", "shows the drivers and modules, or one", true, run_show,
       complete_show },
-    { "set", "PART.VALUE TEXT...", "changes a value of a driver or module", true, run_set,
-      complete_set },
+    { "set", "PART.VALUE|PATH TEXT...", "changes a value of a driver, module or database", true,
+      run_set, complete_set },
     { "do", "PART [ACTION] [WORD...]", "runs an action of a driver or module", true, run_do,
       complete_do },
     { 0 },

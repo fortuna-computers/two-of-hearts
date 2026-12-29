@@ -257,7 +257,7 @@ void command_list(CommandTables tables, const KshellLine *line)
 
 /* ---- help ---- */
 
-#define HELP_COLUMN 26
+#define HELP_COLUMN 27
 
 static void run_help(unsigned count, char **words)
 {
@@ -297,5 +297,5 @@ static const KshellCommand help_commands[] = {
 
 const KshellCommand *const kshell_commands[] = {
     help_commands, check_commands, parts_commands, folders_commands, contents_commands,
-    system_commands, programs_commands, basic_commands, NULL
+    change_commands, system_commands, programs_commands, basic_commands, NULL
 };

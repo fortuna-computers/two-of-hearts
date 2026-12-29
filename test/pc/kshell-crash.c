@@ -323,6 +323,15 @@ static void try_commands(const char *reason)
     type("set sound.volume 4\n");
     EXPECT("sound.volume wasn't set: not after a crash\n");
     prompt();
+    type("set /tmp/a.toml volume 4\n");
+    EXPECT("set with a path: not after a crash\n");
+    prompt();
+    type("set /tm\t\n"); /* no path is completed */
+    EXPECT("usage: set PART.VALUE|PATH TEXT...\n");
+    prompt();
+    type("rm /tmp/a.toml\n");
+    EXPECT("rm: not after a crash\n");
+    prompt();
     type("exit\n");
     EXPECT("exit: not after a crash\n");
     prompt();

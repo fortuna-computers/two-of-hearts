@@ -84,8 +84,8 @@ pixels <--- display.c <-+
 - `path.c` has the current folder, turns words into paths, and offers paths to Tab.
 - `line.c`, `less.c` and the parsers keep their state in structs, so tests use them alone.
 
-Local variables are small, and only what doesn't work after a crash allocates memory: `cd`, `ls`, `read`,
-`hexdump`, `write` and the paths of Tab.
+Local variables are small, and only what doesn't work after a crash allocates memory: the
+commands on paths, and the paths and keys of Tab.
 
 ## Commands from a script
 
@@ -180,7 +180,8 @@ if (!path_of(words[0], path))
     return;
 ```
 
-`path_type` tells what is there, and `path_print_error` prints an error with the path. A command that
+`path_type` tells what is there, `path_split` finds the folder that it is in, and `path_print_error` prints an
+error with the path (`path_print_bad_text` that of a file that isn't valid TOML or JSON). A command that
 takes something away, such as a message of a stream, asks `output_room` first whether it still fits in
 the output.
 

@@ -37,7 +37,6 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 4.3d Kshell: `set` and `unset` with paths, `rm`, `mkdir`. Plan: `.claude/plans/kshell-change.md`. | | ✅ | ✅ | M | Opus |
 | 4.3e Kshell: `cp` and `mv`. Plan: `.claude/plans/kshell-copy.md`. | 4.3b, 4.3d, 7.7b | ✅ | ✅ | S | Opus |
 | 4.3f Kshell's editor: the text, the keys and the screen, without files. Plan: `.claude/plans/kshell-editor-text.md`. | | ✅ | ✅ | M | Opus |
 | 4.3g Kshell: the command `edit`, for files and databases. Plan: `.claude/plans/kshell-edit.md`. | 4.3b, 4.3c, 4.3f, 7.5c4 | ✅ | ✅ | M | Opus |

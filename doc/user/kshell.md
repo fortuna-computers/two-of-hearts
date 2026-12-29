@@ -13,26 +13,29 @@ Two of Hearts 62afaea, 0:12:31 since the start
 The programs are paused until exit or run. help lists the commands.
 Nothing looks wrong.
 kshell> help
-help [NAME]                 lists the commands, or explains one
-check                       shows only what looks wrong
-show [PART[.VALUE]]         shows the drivers and modules, or one
-set PART.VALUE TEXT...      changes a value of a driver or module
-do PART [ACTION] [WORD...]  runs an action of a driver or module
-cd [PATH]                   goes to a folder, or to /
-ls [PATH]                   shows what is in a folder
-read [-f] PATH              shows the text of a file, stream or database
-hexdump PATH [START]        shows the bytes of a file, block or stream
-write PATH TEXT...          adds a line to a file, or sends a text to a stream
-ps [NUMBER]                 shows the programs, or one
-tasks                       shows the kernel's threads and the programs'
-heap                        shows how much memory is free
-ram ADDRESS [BYTES]         shows what is in the memory
-wram ADDRESS BYTE...        changes up to 16 bytes of the memory
-run [MS]                    lets the programs run, for a time or until a key
-kill NUMBER                 ends a program
-log                         shows the kernel's log
-restart                     restarts the computer
-exit                        leaves kshell, and the programs go on
+help [NAME]                  lists the commands, or explains one
+check                        shows only what looks wrong
+show [PART[.VALUE]]          shows the drivers and modules, or one
+set PART.VALUE|PATH TEXT...  changes a value of a driver, module or database
+do PART [ACTION] [WORD...]   runs an action of a driver or module
+cd [PATH]                    goes to a folder, or to /
+ls [PATH]                    shows what is in a folder
+read [-f] PATH               shows the text of a file, stream or database
+hexdump PATH [START]         shows the bytes of a file, block or stream
+write PATH TEXT...           adds a line to a file, or sends a text to a stream
+unset PATH KEY               removes a value of a database
+rm PATH                      removes a file, a link or an empty folder
+mkdir PATH                   creates a folder
+ps [NUMBER]                  shows the programs, or one
+tasks                        shows the kernel's threads and the programs'
+heap                         shows how much memory is free
+ram ADDRESS [BYTES]          shows what is in the memory
+wram ADDRESS BYTE...         changes up to 16 bytes of the memory
+run [MS]                     lets the programs run, for a time or until a key
+kill NUMBER                  ends a program
+log                          shows the kernel's log
+restart                      restarts the computer
+exit                         leaves kshell, and the programs go on
 kshell>
 ```
 
@@ -67,8 +70,8 @@ kshell>
 - The keys come only from the terminal or the link.
 - All that only looks works: `show`, `check`, `log`, `ps`, `tasks`, `heap`, `ram`, and also
   `wram`.
-- `exit`, `cd`, `ls`, `read`, `hexdump`, `write`, `run`, `kill`, most actions of `do` and most
-  changes of `set` say `not after a crash`, and Tab completes no paths.
+- `exit`, `run`, `kill`, all that works with [paths](#files-and-other-resources), most actions of `do` and
+  most changes of `set` say `not after a crash`, and Tab completes no paths.
 - Where a list or a text was damaged, `show` says so.
 - `restart` starts the computer again. In the emulator, Ctrl-C or closing the window ends it.
 - The functions that led to the crash are only in the terminal, above kshell.
@@ -107,6 +110,8 @@ is only in the terminal.
 | `show sound` | shows the values and actions of one |
 | `show sound.volume` | shows one value, and what it can be |
 | `set sound.volume 40` | changes a value |
+| `set /sd/game.toml score 100` | changes a [value of a database](#changing-a-value) |
+| `unset /sd/game.toml score` | removes it |
 | `do sound` | lists the actions of one |
 | `do sound restart` | runs an action |
 | `cd /sd/music` | goes to a [folder](#files-and-other-resources) |
@@ -117,6 +122,8 @@ is only in the terminal.
 | `read -f notes.txt` | the same, also if it isn't text |
 | `hexdump song.mp3 0x6800` | shows the [bytes](#bytes), from the start or from there |
 | `write notes.txt "buy milk"` | [adds a line](#writing) to a file, or sends a text to a stream |
+| `rm notes.txt` | [removes](#removing-and-creating) a file, a link or an empty folder |
+| `mkdir music` | creates a folder |
 | `ps` | lists the [programs](#programs-and-threads) |
 | `ps 12` | shows one |
 | `run 2000` | lets the programs [run](#letting-the-programs-run) for 2000 ms |
@@ -164,7 +171,8 @@ are needed. A list, such as the open connections, shows one line for each item, 
 after 1,000.
 
 `set` prints the value read again after the change, which may not be exactly what was asked
-for. A change lasts until the driver or the computer restarts.
+for. A change lasts until the driver or the computer restarts. With a path, `set` changes a
+[value of a database](#changing-a-value).
 
 `do` prints the action's answer, or `ok`.
 
@@ -248,6 +256,45 @@ kshell /sd> write notes.txt "buy bread"
 
 If a stream is full, it says `no room now`: the programs that would read it are paused. It doesn't
 write to databases that aren't files.
+
+### Changing a value
+
+`set PATH KEY VALUE` changes one value of a database: a TOML or JSON file, or one that a module has. It is
+saved at once, and what shows is the value read again, which may not be exactly what was asked for.
+
+```
+kshell /sd> set ./game.toml players/0/name "Ana Maria"
+players/0/name is "Ana Maria"
+kshell /sd> unset ./game.toml players/0/name
+```
+
+The path must have a `/`, or the word would be a driver or module: a file of the current folder is
+`./game.toml`. It must exist. How a [key](../internals/database.md#keys) is written: `players/0` is the first
+item of a list, and `players/-` a new one at its end.
+
+A value keeps its type:
+
+| It is | What it can be set to |
+|---|---|
+| true or false | `true`, `false`, `yes`, `no` |
+| a whole number | another one, of 64 bits, also as `0x1f` |
+| a decimal | any number |
+| a text | anything |
+| a list or an object | nothing: only the values inside it |
+
+- A new key gets its type from how the value looks: `true` or `false`, a whole number, a decimal, or else a
+  text. A whole number that is too large for 64 bits becomes a decimal. What a new key is inside of must exist.
+- So `set` can't make a new text such as `40` or `true`, nor a null.
+- A folder is a [database too](../internals/folder.md#a-folder-as-a-database): `set /sd song.mp3/read_only true`.
+- If the file has a mistake, its line is shown, and nothing changes.
+
+`unset PATH KEY` removes a value, with all that is inside it. In a folder it does nothing: that is for `rm`.
+
+### Removing and creating
+
+`rm` removes a file, a link or an empty folder, **without asking**. Of a link, what it leads to stays. A file
+that is marked `read only` can't be removed until `set /sd song.mp3/read_only false`. `mkdir` creates a
+folder, but not those above it. When they work, `unset`, `rm` and `mkdir` print nothing.
 
 ## Programs and threads
 
@@ -356,7 +403,7 @@ the line being typed are shown again, in both places.
 | Backspace, Delete | erase a character |
 | Ctrl-U | erases the line |
 | Up, Down | the last 16 lines, also from before kshell was closed |
-| Tab | completes the word: a command, a driver or module, a value, an action, a path |
+| Tab | completes the word: a command, a driver or module, a value, an action, a path, a key of a database |
 | Tab again | shows what the word may be |
 
 A line has at most 255 bytes; what is typed after that is ignored.
