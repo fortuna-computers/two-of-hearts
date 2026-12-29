@@ -29,6 +29,10 @@ unsigned files_unsaved(const FileTree *tree);
 /* The name that an open file has now, as its folder has it. ERROR_NOT_FOUND: it was removed. */
 Error files_name(File *file, char name[NAME_SIZE]);
 
+/* The id, as in FileInfo, of the folder that has an open file now. ERROR_NOT_FOUND: the file was
+ * removed. */
+Error files_folder_id(File *file, uint64_t *id);
+
 /* Frees it, but not the one below. ERROR_FILE_OPEN, and nothing done, if a file or folder is
  * open. */
 Error files_unmount(FileTree *tree);

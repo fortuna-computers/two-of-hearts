@@ -53,6 +53,8 @@ their `id`.
 - The [resource](resolver.md#resource) of an open file is in its entry, so a new name doesn't matter to it.
   An entry that is removed while open is freed when the resolver closes it.
 
+A folder [tells](folder.md#telling-of-new-and-written-files) of its files with the lock held.
+
 Finding a name compares it with each one in the folder, so folders with thousands of files
 are slow.
 

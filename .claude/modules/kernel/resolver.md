@@ -47,7 +47,7 @@ The choices without a reference are in Decisions, "The small choices".
 | `test/kernel/database.c` | The `db_` calls, on modules of the test's own and `/tmp`; a device that goes away; threads |
 | `test/kernel/database-keys.c` | Going through values and folders, and moves; threads |
 | `test/kernel/database-files.c` | Files as databases, in `/tmp`, `/rom` and a card; threads; the speed |
-| `test/kernel/subscriptions.c` | Hearing of changes: which keys, when, files, folders, moves; a device that goes away; threads |
+| `test/kernel/subscriptions.c` | Hearing of changes: which keys, when, files, folders and what they tell of their files (`/tmp` and a card), moves; a device that goes away; threads |
 | `test/kernel/database-values.h` | The module with any values that these use |
 | `test/kernel/db-memory.c`, `json.c`, `toml.c` | Databases in memory; JSON; TOML |
 | `test/pc/database-text.py`, `database-text.c` | Random JSON and TOML documents, compared with Python's `json` and `tomllib` |

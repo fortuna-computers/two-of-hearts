@@ -134,6 +134,8 @@ fat.c     FAT and exFAT, one user for each file; or the tree of fs_add_tree
   that two paths are the same file.
 - fs has one resource for each file, folder or link that is open. A folder or link is a `Held`
   of `files.c`, which follows it when it, or a folder above it, gets another path.
+- A folder [tells](folder.md#telling-of-new-and-written-files) of its files with the card's lock held. The card is
+  asked which folder and which name it is only while some folder of it is open.
 - To move an open file it is saved, closed, renamed and opened again.
 - A file removed while open goes to `.removed`, in the main folder, until its last user
   closes it. Nobody sees that folder: a path into it is `ERROR_FILE_NOT_FOUND`, and creating

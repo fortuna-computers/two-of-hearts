@@ -9,6 +9,7 @@
 #include "platform.h"
 #include "platform_limits.h"
 #include "resolver.h"
+#include "resolver/db-key.h"
 #include "resolver/folder.h"
 #include "utilities/utf8.h"
 
@@ -29,6 +30,7 @@ struct Entry {
     bool executable, read_only;
     bool removed; /* freed when nobody has it open */
     bool open;
+    bool written; /* a file, since nobody had it open */
 
     size_t size; /* of a file, or of a link's target */
     /* A file: always as many pieces as its size needs. What is in the last one after the end of the
@@ -338,6 +340,16 @@ static Entry *entry_of(Resource *resource)
     return (Entry *)resource;
 }
 
+/* A file was created, or closed after a change: those who subscribed to its folder hear of it. */
+static void tell_folder(const Entry *entry)
+{
+    if (entry->removed || !entry->folder->open)
+        return;
+    char *key = db_key_inside("", entry->name);
+    resolver_changed(&entry->folder->resource, key ? key : ""); /* without memory, all hear of it */
+    mem_free(key);
+}
+
 /* ---- Files. The functions of each resource ---- */
 
 static void cut(Entry *entry, size_t size)
@@ -398,6 +410,7 @@ static Error write_file(Resource *resource, uint64_t position, const void *from,
 {
     *written = 0;
     lock(&ramdisk_lock);
+    entry_of(resource)->written = true;
     Error e = write_bytes(entry_of(resource), position, from, size, written);
     unlock(&ramdisk_lock);
     return e;
@@ -436,6 +449,7 @@ static Error set_size(Entry *entry, uint64_t size)
 static Error resize_file(Resource *resource, uint64_t size)
 {
     lock(&ramdisk_lock);
+    entry_of(resource)->written = true;
     Error e = set_size(entry_of(resource), size);
     unlock(&ramdisk_lock);
     return e;
@@ -449,6 +463,7 @@ static Error replace_file(Resource *resource, const void *from, size_t size)
     size_t got, together;
 
     lock(&ramdisk_lock);
+    entry->written = true;
     Error e = get_pieces(&new, size, size, &got);
     if (e == OK) {
         for (size_t at = 0; at < size; at += together, next += together) {
@@ -742,6 +757,9 @@ static void close_entry(Resource *resource)
 
     lock(&ramdisk_lock);
     entry->open = false;
+    if (entry->written)
+        tell_folder(entry);
+    entry->written = false;
     if (entry->removed)
         free_entry(entry);
     unlock(&ramdisk_lock);
@@ -772,9 +790,14 @@ static Error find_to_open(const char *path, unsigned how, Entry **entry)
     *entry = place.entry;
     if (e != OK)
         return e;
-    if (!place.entry)
-        return how & (OPEN_CREATE | OPEN_NEW) ? make_entry(&place, RESOURCE_FILE, NULL, entry)
-                                              : ERROR_FILE_NOT_FOUND;
+    if (!place.entry) {
+        if (!(how & (OPEN_CREATE | OPEN_NEW)))
+            return ERROR_FILE_NOT_FOUND;
+        e = make_entry(&place, RESOURCE_FILE, NULL, entry);
+        if (e == OK)
+            tell_folder(*entry);
+        return e;
+    }
     if (how & OPEN_NEW)
         return ERROR_FILE_EXISTS;
     if (place.entry->resource.type != RESOURCE_FILE)
@@ -783,6 +806,7 @@ static Error find_to_open(const char *path, unsigned how, Entry **entry)
         return ERROR_FILE_READ_ONLY;
     if (how & OPEN_EMPTY) {
         cut(place.entry, 0);
+        place.entry->written = true;
         place.entry->changed = clock_now();
     }
     return OK;

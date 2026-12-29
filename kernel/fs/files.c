@@ -546,6 +546,16 @@ Error files_name(File *file, char name[NAME_SIZE])
                       : tree_real_name(((Files *)file->tree)->below, s->path, name);
 }
 
+Error files_folder_id(File *file, uint64_t *id)
+{
+    const Shared *s = ((User *)file)->shared;
+    const char *slash = strrchr(s->path, '/');
+
+    return s->removed ? ERROR_NOT_FOUND
+                      : find_folder_id((Files *)file->tree, s->path,
+                                       slash ? (size_t)(slash - s->path) : 0, id);
+}
+
 /* ---- Folders and links that are open ---- */
 
 /* With room for the name of what is in it. */

@@ -18,6 +18,7 @@
 #include "module.h"
 #include "platform_limits.h"
 #include "resolver.h"
+#include "resolver/db-key.h"
 #include "resolver/folder.h"
 
 #define SLOTS 4 /* FatFs has no more trees */
@@ -68,6 +69,7 @@ struct Open {
     Held *held;        /* a folder or link */
     Folder *list;
     bool may_write;    /* the file */
+    bool written;      /* the file, since this is open */
     Open *next, **link; /* in the slot's list, while there is something below */
 };
 
@@ -963,13 +965,61 @@ static FileTree *below(const Open *o)
     return o->slot->mounting->files;
 }
 
+static bool is_open_folder(const Open *o)
+{
+    return o->held && o->resource.type == RESOURCE_FOLDER;
+}
+
+/* The folder that has this file, if somebody has it open, or NULL. The card is asked only if it has
+ * any folder open. By the id, since a folder may be written with other capitals. */
+static Open *open_folder_of(const Open *file)
+{
+    Open *o = file->slot->open;
+    uint64_t id;
+
+    while (o && !is_open_folder(o))
+        o = o->next;
+    if (!o || files_folder_id(file->file, &id) != OK)
+        return NULL;
+    while (o && !(is_open_folder(o) && files_held_id(o->held) == id))
+        o = o->next;
+    return o;
+}
+
+/* The key of this file in its folder, with the name as the card has it. To be freed; NULL if it
+ * can't be known. */
+static char *key_of(const Open *file)
+{
+    char *name = mem_alloc(NAME_SIZE), *key = NULL;
+
+    if (name && files_name(file->file, name) == OK)
+        key = db_key_inside("", name);
+    mem_free(name);
+    if (key && !db_key_is_valid(key)) { /* whatever a damaged card has as a name */
+        mem_free(key);
+        key = NULL;
+    }
+    return key;
+}
+
+/* Those who subscribed to this file in the folder hear of it; without a key, all of the folder. */
+static void tell_folder(Open *folder, const char *key)
+{
+    resolver_changed(&folder->resource, key ? key : "");
+}
+
 /* Works without the card too. */
 static Error close_open(Open *o)
 {
     Slot *s = o->slot;
 
     lock(&s->lock);
+    Open *folder = o->file && o->written ? open_folder_of(o) : NULL;
+    char *key = folder ? key_of(o) : NULL;
     Error e = close_below(s, o);
+    if (folder && is_card_in(s)) /* only now, so that who reads the folder gets the final size */
+        tell_folder(folder, key);
+    mem_free(key);
     if (!is_card_in(s))
         e = ERROR_GONE;
     else if (e != ERROR_GONE) { /* a removed file goes with its last user */
@@ -999,7 +1049,10 @@ static Error write_file(Resource *r, uint64_t position, const void *from, size_t
     Error e = begin_open(o);
 
     *written = 0;
-    return e == OK ? end_change(o->slot, file_write(o->file, position, from, size, written)) : e;
+    if (e != OK)
+        return e;
+    o->written = true;
+    return end_change(o->slot, file_write(o->file, position, from, size, written));
 }
 
 static Error size_of_file(Resource *r, uint64_t *size)
@@ -1020,7 +1073,10 @@ static Error resize_file(Resource *r, uint64_t size)
     Open *o = (Open *)r;
     Error e = begin_open(o);
 
-    return e == OK ? end_change(o->slot, file_set_size(o->file, size)) : e;
+    if (e != OK)
+        return e;
+    o->written = true;
+    return end_change(o->slot, file_set_size(o->file, size));
 }
 
 static Error flush_file(Resource *r)
@@ -1036,7 +1092,10 @@ static Error replace_file(Resource *r, const void *from, size_t size)
     Open *o = (Open *)r;
     Error e = begin_open(o);
 
-    return e == OK ? end_change(o->slot, file_replace(o->file, from, size)) : e;
+    if (e != OK)
+        return e;
+    o->written = true;
+    return end_change(o->slot, file_replace(o->file, from, size));
 }
 
 static Error name_of_file(Resource *r, char *name)
@@ -1359,6 +1418,22 @@ static Error open_there(Slot *s, const char *path, unsigned how, const FileInfo 
     return e == OK ? make_open(s, &what, o) : e;
 }
 
+static Error create_file(Slot *s, const char *path, unsigned how, Open **o)
+{
+    Error e = open_file(s, path, how, o);
+
+    if (e != OK)
+        return e;
+    Open *folder = open_folder_of(*o);
+    if (folder) {
+        char *key = key_of(*o);
+
+        tell_folder(folder, key);
+        mem_free(key);
+    }
+    return OK;
+}
+
 /* What is in /sd. */
 static Error open_inside(void *instance, const char *inside, unsigned how, Resource **resource)
 {
@@ -1372,9 +1447,12 @@ static Error open_inside(void *instance, const char *inside, unsigned how, Resou
     how &= ~(unsigned)OPEN_END; /* the resolver's */
     e = tree_file_info(s->mounting->files, inside, &info);
     if (e == ERROR_FILE_NOT_FOUND && (how & (OPEN_CREATE | OPEN_NEW)))
-        e = open_file(s, inside, how, &o);
-    else if (e == OK)
+        e = create_file(s, inside, how, &o);
+    else if (e == OK) {
         e = how & OPEN_NEW ? ERROR_FILE_EXISTS : open_there(s, inside, how, &info, &o);
+        if (e == OK && (how & OPEN_EMPTY))
+            o->written = true;
+    }
     if (e == OK)
         *resource = &o->resource;
     return how & OPEN_WRITE ? end_change(s, e) : end(s, e);

@@ -126,7 +126,8 @@ if (db_subscribe(db, "players", &changes) == OK) {
 - A [move](#moving) is told at both keys, also in two databases.
 - Keys are compared as they are written: on a card, a change of `A.txt` isn't told to who wrote `a.txt`.
 - A file keeps its subscriptions when it is renamed. What is written to it [as text](#files) isn't told.
-- A folder tells of what is changed through it, and only of what is directly in it.
+- A folder tells of what is changed through it, of files that are created, and of files that were written, when the
+  last user closes them ([more](folder.md#telling-of-new-and-written-files)). It tells only of what is directly in it.
 - With [`stream_wait`](stream.md#stream_wait), a thread waits for several of them, and for other streams.
 
 The stream goes on after `db_close`, until `stream_close`, and until then a file counts as open. When the device goes

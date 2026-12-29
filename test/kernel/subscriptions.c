@@ -1,6 +1,11 @@
-/* Hearing of changes: of the values of a module of the test's own, of a file and of folders. */
+/* Hearing of changes: of the values of a module of the test's own, of a file and of folders, in /tmp and in
+ * a card in memory. */
 #include "database-values.h"
 
+#include "block.h"
+#include "fs.h"
+#include "log.h"
+#include "memory-cards.h"
 #include "ramdisk.h"
 #include "resolver/waits.h"
 #include "stream.h"
@@ -403,6 +408,231 @@ static void test_folders(void)
     CHECK(db_remove(tmp, "from") == OK && db_remove(tmp, "to") == OK && db_close(tmp) == OK);
 }
 
+/* ---- What a folder tells of its files, in /tmp and in a card ---- */
+
+static const char *place; /* "/tmp" or "/sd" */
+
+static const char *path_of(const char *name)
+{
+    static char path[64];
+
+    snprintf(path, sizeof path, "%s/%s", place, name);
+    return path;
+}
+
+static Stream *open_in(const char *name, unsigned how)
+{
+    Stream *stream = NULL;
+
+    CHECK(stream_open(path_of(name), how, &stream, 0) == OK && stream);
+    if (!stream)
+        test_end();
+    return stream;
+}
+
+static void write_text(Stream *stream, const char *text)
+{
+    CHECK(stream_write(stream, text, strlen(text), NULL, 0) == OK);
+}
+
+static void make_folders(const char *one, const char *other)
+{
+    Database *top = open_db(place, OPEN_WRITE);
+
+    create_folder(top, one);
+    if (other)
+        create_folder(top, other);
+    CHECK(db_close(top) == OK);
+}
+
+static void test_created_and_closed(void)
+{
+    make_folders("box", "beside");
+    Database *top = open_db(place, OPEN_WRITE), *box = open_db(path_of("box"), OPEN_WRITE);
+    Database *beside = open_db(path_of("beside"), OPEN_READ);
+    Stream *all = subscribe(box, ""), *song = subscribe(box, "song.mp3");
+    Stream *size = subscribe(box, "song.mp3/size"), *second = subscribe(box, "song.mp");
+    Stream *above = subscribe(top, ""), *others = subscribe(beside, ""), *one, *two;
+    Block *block;
+
+    /* Created: at once, and nothing at the close, since nothing was written. */
+    one = open_in("box/song.mp3", OPEN_WRITE | OPEN_CREATE);
+    CHECK(heard(all) && heard(song) && heard(size));
+    CHECK(stream_close(one) == OK && !heard(all) && !heard(song));
+    CHECK(stream_close(open_in("box/song.mp3", OPEN_WRITE | OPEN_CREATE)) == OK && !heard(all));
+    CHECK(stream_close(open_in("box/song.mp3", OPEN_READ)) == OK && !heard(all));
+    CHECK(stream_open(path_of("box/song.mp3"), OPEN_WRITE | OPEN_NEW, &one, 0) == ERROR_FILE_EXISTS);
+    CHECK(stream_open(path_of("box/none"), OPEN_WRITE, &one, 0) == ERROR_FILE_NOT_FOUND && !heard(all));
+
+    /* Written: only when the last one closes it. */
+    one = open_in("box/song.mp3", OPEN_WRITE);
+    two = open_in("box/song.mp3", OPEN_WRITE);
+    write_text(one, "12345");
+    CHECK(stream_flush(one) == OK);
+    if (strcmp(place, "/sd") == 0)
+        thread_sleep(1500); /* fs saves it by itself */
+    write_text(two, "1234567");
+    CHECK(!heard(all) && stream_close(one) == OK && !heard(all));
+    CHECK(stream_close(two) == OK && heard(all) && heard(song) && heard(size) && !heard(all));
+    CHECK(int_of(box, "song.mp3/size") == 7);
+    CHECK(stream_close(open_in("box/song.mp3", OPEN_READ)) == OK && !heard(all)); /* it isn't remembered */
+
+    /* Another size, and emptied. */
+    CHECK(block_open(path_of("box/song.mp3"), OPEN_WRITE, &block) == OK);
+    CHECK(block_resize(block, 3) == OK && !heard(all) && block_close(block) == OK && heard(all));
+    CHECK(int_of(box, "song.mp3/size") == 3);
+    one = open_in("box/song.mp3", OPEN_WRITE | OPEN_EMPTY);
+    CHECK(!heard(all) && stream_close(one) == OK && heard(all) && int_of(box, "song.mp3/size") == 0);
+    two = open_in("box/song.mp3", OPEN_READ);
+    CHECK(stream_close(open_in("box/song.mp3", OPEN_WRITE | OPEN_EMPTY)) == OK && !heard(all));
+    CHECK(stream_close(two) == OK && heard(all) && heard(song) && heard(size));
+
+    CHECK(!heard(second) && !heard(above) && !heard(others));
+    stream_close(open_in("in the main folder", OPEN_WRITE | OPEN_NEW));
+    CHECK(heard(above) && !heard(all) && !heard(others));
+
+    CHECK(stream_close(all) == OK && stream_close(song) == OK && stream_close(size) == OK);
+    CHECK(stream_close(second) == OK && stream_close(above) == OK && stream_close(others) == OK);
+    CHECK(db_remove(box, "song.mp3") == OK && db_close(box) == OK && db_close(beside) == OK);
+    CHECK(db_remove(top, "in the main folder") == OK && db_remove(top, "box") == OK);
+    CHECK(db_remove(top, "beside") == OK && db_close(top) == OK);
+}
+
+/* The file, or its folder, isn't where it was when it was opened. */
+static void test_moved_and_removed(void)
+{
+    make_folders("from", "to");
+    Database *top = open_db(place, OPEN_WRITE), *from = open_db(path_of("from"), OPEN_WRITE);
+    Database *to = open_db(path_of("to"), OPEN_WRITE);
+    Stream *left = subscribe(from, ""), *came = subscribe(to, "b~0c"), *file;
+
+    file = open_in("from/a", OPEN_WRITE | OPEN_NEW);
+    CHECK(heard(left));
+    write_text(file, "123");
+    CHECK(db_move(from, "a", to, "b~0c", false) == OK && db_flush(from) == OK && heard(left) && heard(came));
+    CHECK(stream_close(file) == OK && heard(came) && !heard(left));
+
+    /* A folder with another name. */
+    CHECK(db_move(top, "to", top, "too", false) == OK && db_flush(top) == OK && !heard(came));
+    file = open_in("too/b~c", OPEN_WRITE);
+    write_text(file, "12345");
+    CHECK(stream_close(file) == OK && heard(came) && int_of(to, "b~0c/size") == 5);
+
+    /* Removed: only that. */
+    file = open_in("too/b~c", OPEN_WRITE);
+    write_text(file, "1");
+    CHECK(db_remove(to, "b~0c") == OK && db_flush(to) == OK && heard(came));
+    CHECK(stream_close(file) == OK && !heard(came));
+    file = open_in("from/a", OPEN_WRITE | OPEN_NEW);
+    write_text(file, "1");
+    CHECK(db_remove(from, "a") == OK && db_flush(from) == OK && heard(left));
+    stream_close(open_in("from/a", OPEN_WRITE | OPEN_NEW)); /* another one with its name */
+    CHECK(heard(left) && stream_close(file) == OK && !heard(left));
+
+    CHECK(stream_close(left) == OK && stream_close(came) == OK && db_remove(from, "a") == OK);
+    CHECK(db_close(from) == OK && db_close(to) == OK);
+    CHECK(db_remove(top, "from") == OK && db_remove(top, "too") == OK && db_close(top) == OK);
+}
+
+/* A file that is saved as a database, by `replace`. */
+static void test_saved_database(void)
+{
+    make_folders("box", NULL);
+    stream_close(open_in("box/a.toml", OPEN_WRITE | OPEN_NEW));
+    Database *box = open_db(path_of("box"), OPEN_WRITE);
+    Database *db = open_db(path_of("box/a.toml"), OPEN_WRITE);
+    Stream *all = subscribe(box, "");
+
+    CHECK(db_set_int(db, "a", 1) == OK && db_flush(db) == OK && !heard(all));
+    CHECK(db_close(db) == OK && heard(all) && int_of(box, "a.toml/size") > 0);
+    db = open_db(path_of("box/a.toml"), OPEN_WRITE);
+    CHECK(db_close(db) == OK && !heard(all));
+    CHECK(stream_close(all) == OK && db_remove(box, "a.toml") == OK && db_close(box) == OK);
+    box = open_db(place, OPEN_WRITE);
+    CHECK(db_remove(box, "box") == OK && db_close(box) == OK);
+}
+
+/* On a card, one file and one folder have many names. The key is the one that the card has. */
+static void test_capitals(void)
+{
+    make_folders("Box", NULL);
+    Database *box = open_db(path_of("bOX"), OPEN_WRITE);
+    Stream *changes = subscribe(box, "Song.mp3"), *file;
+
+    file = open_in("BOX/Song.mp3", OPEN_WRITE | OPEN_NEW);
+    CHECK(heard(changes));
+    CHECK(stream_close(file) == OK && !heard(changes));
+    file = open_in("box/SONG.MP3", OPEN_WRITE);
+    write_text(file, "1");
+    CHECK(stream_close(file) == OK && heard(changes));
+    CHECK(stream_close(changes) == OK && db_remove(box, "Song.mp3") == OK && db_close(box) == OK);
+    box = open_db(place, OPEN_WRITE);
+    CHECK(db_remove(box, "Box") == OK && db_close(box) == OK);
+}
+
+/* For the log only. */
+static unsigned create_many(unsigned count)
+{
+    char name[24];
+    uint64_t start = time_now_us();
+
+    for (unsigned i = 0; i < count; i++) {
+        snprintf(name, sizeof name, "many/F%u", i);
+        stream_close(open_in(name, OPEN_WRITE | OPEN_NEW));
+    }
+    unsigned ms = (unsigned)((time_now_us() - start) / 1000);
+    Database *many = open_db(path_of("many"), OPEN_WRITE);
+    for (unsigned i = 0; i < count; i++) {
+        snprintf(name, sizeof name, "F%u", i);
+        CHECK(db_remove(many, name) == OK && db_flush(many) == OK);
+    }
+    CHECK(db_close(many) == OK);
+    return ms;
+}
+
+static void measure_creating(void)
+{
+    /* On a card each one is looked for among all the others, so 1,000 take the Nano too long. */
+    unsigned files = strcmp(place, "/sd") == 0 ? 100 : 1000;
+
+    make_folders("many", NULL);
+    unsigned alone = create_many(files);
+    Database *many = open_db(path_of("many"), OPEN_READ);
+    Stream *changes = subscribe(many, "");
+    unsigned told = create_many(files);
+
+    CHECK(heard(changes) && stream_close(changes) == OK && db_close(many) == OK);
+    log_info("test", "%s: %u files created in %u ms, and in %u ms with a subscription", place, files,
+             alone, told);
+    Database *top = open_db(place, OPEN_WRITE);
+    CHECK(db_remove(top, "many") == OK && db_close(top) == OK);
+}
+
+static void test_folder_tells(const char *where)
+{
+    place = where;
+    test_created_and_closed();
+    test_moved_and_removed();
+    test_saved_database();
+    if (strcmp(where, "/sd") == 0)
+        test_capitals();
+    measure_creating();
+}
+
+/* A file that was written, and its folder, when the card goes away. */
+static void test_card_gone(void)
+{
+    Database *top = open_db("/sd", OPEN_READ);
+    Stream *changes = subscribe(top, ""), *file = open_in("gone", OPEN_WRITE | OPEN_CREATE);
+
+    CHECK(heard(changes));
+    write_text(file, "1");
+    take_out(&cards[0]);
+    WAIT_SOON(stream_read(changes, NULL, 0, NULL, 0) == ERROR_GONE);
+    CHECK(stream_close(file) == OK && stream_read(changes, NULL, 0, NULL, 0) == ERROR_GONE);
+    CHECK(stream_close(changes) == OK && db_close(top) == OK);
+}
+
 /* From one database to another: two updates. */
 static void test_moves(void)
 {
@@ -577,7 +807,9 @@ static void test_leaks(void)
 void kernel_main(void)
 {
     lock_init(&volume_lock);
+    make_card(&cards[0], 4000, 1); /* 2 MB */
     resolver_init();
+    fs_init();
     ramdisk_init();
     Place *place = resolver_add("fake", open_fake, NULL);
     waits_set_stopped(count_sleep);
@@ -588,6 +820,13 @@ void kernel_main(void)
     test_wait();
     test_file();
     test_folders();
+    test_folder_tells("/tmp");
+    drivers_start(drivers);
+    fs_start();
+    put_in(&cards[0]);
+    WAIT_SOON(fs_next(NULL));
+    test_folder_tells("/sd");
+    test_card_gone();
     test_moves();
     test_closed();
     test_threads();
@@ -596,5 +835,6 @@ void kernel_main(void)
     thread_sleep(100); /* the stacks of the last threads are freed */
     test_leaks();
     waits_set_stopped(NULL);
+    drivers_stop();
     test_end();
 }

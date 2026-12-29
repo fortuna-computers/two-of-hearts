@@ -9,6 +9,7 @@ Files and folders as [resources](resolver.md#resource), the same for every modul
 - [A folder as a database](#a-folder-as-a-database)
 - [Changing a folder](#changing-a-folder)
 - [Files that are open](#files-that-are-open)
+- [Telling of new and written files](#telling-of-new-and-written-files)
 - [Errors](#errors)
 - [Functions](#functions)
 
@@ -95,6 +96,25 @@ How it is opened is in [`resolver_open`](resolver.md#resolver_open). In a module
   its name and marks, and all who have it open see the new contents. The old and the new must fit at once, or it is
   `ERROR_FILE_NO_SPACE`. Only [a folder of the PC](emulator.md#a-folder) can be left with a part.
 - **Its name** (`name`) is as the folder has it: on a card, maybe with other capitals than those it was opened with.
+
+## Telling of new and written files
+
+A program may [subscribe](database.md#hearing-of-changes) to a folder. The resolver tells it of what goes through
+`update`. The module calls [`resolver_changed`](resolver.md#resolver_changed) for the rest, on the folder that has
+the file, with the file's name as the key:
+
+| What happened | When |
+|---|---|
+| An open created the file | at once |
+| It was written, got another size, was replaced, or was emptied by its open | when its last user closes it |
+
+- A write, a flush, or a save by the module itself tells nobody, so a long recording doesn't wake a file manager
+  again and again.
+- At the close, the folder has the final size already.
+- A file that was removed meanwhile tells nobody. One that was moved tells the folder where it is now.
+- Only the folder itself hears of it, not those above.
+- The key is the name as the folder has it, whatever the file was opened as, with `~0` for a `~`
+  (`db_key_inside`). If there is no memory for it, the key is `""`: a message too many does no harm.
 
 ## Errors
 

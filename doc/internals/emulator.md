@@ -185,7 +185,8 @@ The card is a folder of the PC or an image file, and the module [fs](fs.md) moun
 ### A folder
 
 Its files are ordinary files of the PC, which anybody may read and change there while the
-emulator runs. What is changed on either side is seen at once on the other.
+emulator runs. What is changed on either side is seen at once on the other. But who
+[subscribed](database.md#hearing-of-changes) to a folder doesn't hear of what the PC changes in it.
 
 It behaves as a card, so capitals don't matter and the same names are refused
 ([Names](folder.md#names)). `platform/pc/card-folder.c` does it, as a [tree](tree.md) below fs. What is different:
