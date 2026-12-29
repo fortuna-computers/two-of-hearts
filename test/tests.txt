@@ -88,6 +88,7 @@ nvram:set           test/nano/nvram.c                   fresh
 nvram:kept          test/nano/nvram.c                   fresh
 usb                 test/nano/usb.c                     fresh
 c6                  test/nano/c6.c                      fresh
+bt                  test/nano/bt.c                      fresh
 sd                  test/nano/sd.c                      fresh
 drivers-early-stop  test/kernel/drivers-early-stop.c    fresh
 drivers-empty       test/kernel/drivers-empty.c         fresh

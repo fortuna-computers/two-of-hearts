@@ -1586,8 +1586,8 @@ typedef struct {
 ```
 
 Something with Bluetooth out there, not yet connected. `kind` is `BLUETOOTH_KEYBOARD`,
-`BLUETOOTH_MOUSE` or `BLUETOOTH_OTHER`. `signal` is the last one heard in this search: the
-closer to 0, the stronger.
+`BLUETOOTH_MOUSE` or `BLUETOOTH_OTHER`. `signal` is the average of the last second,
+since single ones jump by up to 20 dB: the closer to 0, the stronger.
 
 ### BluetoothPairing
 
@@ -1609,7 +1609,8 @@ Error bluetooth_set_on(Device *d, bool on);
 ```
 
 Turns the radio on or off. Off also ends searching and pairing, and disconnects
-everything.
+everything. It may return before the radio is ready: what is asked for meanwhile, such as a
+search, begins when it is.
 
 ### bluetooth_set_paired
 

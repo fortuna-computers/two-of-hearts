@@ -442,8 +442,8 @@ partition, and puts back what was there. It also reads the card while `c6` resta
 ## The C6
 
 The ESP32-C6 is a second chip on the board, with the radio: Wi-Fi and Bluetooth LE. The driver `c6`
-(`platform/nano/c6.c`) has the link to it, over SDIO, with Espressif's library `esp_hosted`. Nothing uses
-it yet.
+(`platform/nano/c6.c`) has the link to it, over SDIO, with Espressif's library `esp_hosted`.
+[Bluetooth](#bluetooth) uses it.
 
 - **Firmware.** The C6 must run `esp_hosted` 3.1.0, the same version as the library here. With another
   one there is no radio: the driver works, but its `link` is `wrong firmware`, and the log says to run
@@ -490,6 +490,59 @@ normal.
 The test `c6` restarts it 3 times, and once while it connects. With other arguments, from a script as in
 [USB](#stopping): `20` for that many times, `fault` for a C6 that never answers, and `dead` for one that
 falls silent once it is ready.
+
+## Bluetooth
+
+The driver `bt` (`platform/nano/bt.c`) is [`bluetooth.h`](drivers.md#bluetoothh) on the Nano, with
+NimBLE, IDF's Bluetooth LE library. NimBLE runs on the P4, and the radio is in [the C6](#the-c6). So far it
+turns the radio on and off and searches. It can't pair: `bluetooth_pair` gives `ERROR_NOT_SUPPORTED`, and
+`bluetooth_set_paired` takes only an empty list.
+
+- **The device** `ESP32-C6 Bluetooth` appears when the C6 is ready, 1.9 s after the start, with the radio off.
+- **Radio on** takes about 0.1 s, in the background. A search asked for meanwhile begins, and its time
+  counts, once the radio is on.
+- **Searching.** The C6 listens for 30 ms of every 300, so that the Wi-Fi keeps its connection. A peer
+  may take some seconds to be heard. Only those in pairing mode are reported: when first heard, when their
+  name or kind becomes known, and then at most once a second. At most 64 are remembered; a new one takes the
+  place of the one silent for longest.
+- **Kind.** A peer that says it has keys or a pointer (HID), but not what it is, counts as a keyboard.
+- **Memory.** The radio takes 35 KB of internal memory while it is on. With too little free, it starts but gets no answers from the C6.
+
+```
+1.866 c6: ready, firmware 3.1.0 (1857 ms)
+1.866 drivers: bt: added ESP32-C6 Bluetooth
+1.974 bt: radio on (105 ms)
+```
+
+`show bt` has:
+
+| Value | |
+|---|---|
+| `radio` | `waiting for the C6`, `off`, `starting`, `on`, `stopping` or `stuck` |
+| `searching` | whether the C6 is listening for peers |
+| `heard` | the advertisements that came, of all peers |
+| `lost` | those that came too fast |
+
+### The threads of Bluetooth
+
+| Thread | What it does |
+|---|---|
+| `nimble_host` | NimBLE's own. It only puts what it heard into a queue of 64 (`bt-nimble.c`) |
+| `bt` | takes from the queue, calls NimBLE, and sends all the events |
+| `bt-stop` | only while NimBLE stops, which could wait for ever |
+
+The module's calls only say what is wanted and wake `bt`, so they never wait for the C6. The lock of the
+driver is held during an event, but never while NimBLE is called.
+
+### When Bluetooth fails
+
+- **NimBLE loses the C6**, or isn't ready 10 s after it began: the driver restarts.
+- **The C6 falls silent:** turning the radio off then takes about 5 s. A restart of `c6` brings all back.
+- **NimBLE doesn't stop** within 5 s: `radio` is `stuck`, and the driver stays failed until the computer
+  restarts.
+
+The test `bt` passes with nothing around. With other arguments, from a script as in [USB](#stopping): `watch`
+prints for 30 s what a search finds, and `dead` holds the C6 in reset during a search.
 
 ## Differences from the PC
 

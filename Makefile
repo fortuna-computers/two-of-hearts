@@ -64,7 +64,7 @@ KERNEL   := $(call object,$(filter-out $(NOT_BUILT),\
 PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/card-folder.c test/pc/partition.c test/pc/fat.c \
               test/pc/fat-write.c test/pc/fs-saving.c test/pc/fs.c test/pc/rtc.c test/pc/nvram.c \
               test/pc/sound.c test/pc/network.c test/pc/network-names.c \
-              test/pc/wifi.c test/pc/bt.c test/pc/code.c test/pc/console.c \
+              test/pc/wifi.c test/pc/bt.c test/pc/bt-found.c test/pc/code.c test/pc/console.c \
               test/pc/link.c test/pc/pc-link.c test/pc/introspection.c test/pc/hid.c \
               test/pc/kshell.c test/pc/kshell-screen.c test/pc/kshell-parts.c \
               test/pc/kshell-system.c test/pc/kshell-folders.c test/pc/kshell-contents.c \
@@ -170,6 +170,8 @@ $(PC_TESTS) $(FILES) $(CRASHED) $(CHECKED) $(SCRIPTED) $(MEASURED): %: %.o $(TES
 # What only the Nano's drivers use, tested here.
 $(BUILD)/test/pc/hid: $(call object,$(wildcard platform/shared/*.c))
 $(BUILD)/test/pc/hid.o: CFLAGS += -Iplatform/shared
+$(BUILD)/test/pc/bt-found: $(BUILD)/platform/nano/bt-found.o
+$(BUILD)/test/pc/bt-found.o: CFLAGS += -Iplatform/nano
 
 $(TEST_BUILD): $(BUILD)/test/build/main.o $(BUILD)/test-build/tests.o $(BUILD_TESTS) \
                $(BUILD)/test/pc/program-file.o $(KERNEL_WITHOUT_MAIN)

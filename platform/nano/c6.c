@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "bt.h"
 #include "driver/gpio.h"
 #include "eh_common_fw_version.h"
 #include "eh_host_core.h"
@@ -156,8 +157,10 @@ static bool connect(void)
     if (ready)
         state = C6_READY;
     unlock(&c6_lock);
-    if (ready)
+    if (ready) {
         log_info("c6", "ready, firmware " FIRMWARE_TEXT " (%u ms)", connect_ms);
+        bt_c6_ready();
+    }
     return true;
 }
 

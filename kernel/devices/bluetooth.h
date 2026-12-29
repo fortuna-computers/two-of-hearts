@@ -17,7 +17,7 @@ typedef struct {
     BluetoothAddress address;
     char name[48]; /* empty if it doesn't say */
     BluetoothKind kind;
-    int8_t signal; /* the last one heard in this search, in dBm, such as -60; 0 if not known */
+    int8_t signal; /* the average of the last second, in dBm, such as -60; 0 if not known */
 } BluetoothPeer;
 
 /* What must be kept so that a paired peer connects again. */

@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "bootloader_random.h"
+#include "bt.h"
 #include "c6.h"
 #include "driver.h"
 #include "esp_app_desc.h"
@@ -41,6 +42,7 @@ void nano_init(void)
     usb_init();
     sd_init();
     c6_init();
+    bt_init();
     button_init();
     /* The PC tool compares the program's hash with what was built, to know whether to flash. */
     log_info("platform", "Nano, %u MB, memory protection %s, program %s",

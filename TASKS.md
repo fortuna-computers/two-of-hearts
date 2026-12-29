@@ -48,7 +48,6 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 |---|---|:-:|:-:|---|---|
 | 5.5 Nano: screen driver, with paced copies and its crash call if the board can do it. After 5.7c, also tries a USB mouse being plugged in during the video (OPEN_QUESTIONS). First settle "Video on another board" (`modules/kernel/video.md`, open questions). | what gives while the network receives (OPEN_QUESTIONS), 5.4 | ✅ | | | |
 | 5.7c Nano: the drivers `usb_keyboard` and `usb_mouse`. Plan: `.claude/plans/usb-input.md`. | 5.7a, 5.7b, Andre | ✅ | ✅ | M | Opus |
-| 5.8c Nano: the driver `bt`: radio on and off, and search. Plan: `.claude/plans/bt-search.md`. | 5.8a, 5.8b | ✅ | ✅ | M | Opus |
 | 5.8d Nano: `bt` pairs, and paired peers come back. Plan: `.claude/plans/bt-pairing.md`. | 5.8c, Andre | ✅ | ✅ | M | Opus |
 | 5.8e Nano: the driver `bt_keyboard`. Plan: `.claude/plans/bt-keyboard.md`. | 5.7a, 5.8d, Andre | ✅ | ✅ | M | Opus |
 | 5.8f Nano: the driver `bt_mouse`. Plan: `.claude/plans/bt-mouse.md`. | 5.8e, a Bluetooth LE mouse, Andre | ✅ | ✅ | S | Opus |

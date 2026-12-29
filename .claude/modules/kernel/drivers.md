@@ -43,6 +43,8 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `platform/nano/usb.c`, `usb.h`, `test/nano/usb.c` | The Nano's driver `usb`: keyboards and mice of the USB-A port, its threads, start and stop |
 | `platform/nano/usb-port.c` | The port and Espressif's USB host library, for `usb.c` only: the two bits, the power, removing the library |
 | `platform/nano/c6.c`, `c6.h`, `test/nano/c6.c` | The Nano's driver `c6`: the link to the ESP32-C6, connecting and stopping in threads of their own |
+| `platform/nano/bt.c`, `bt.h`, `bt-nimble.c`, `test/nano/bt.c` | The Nano's driver `bt`: the radio and the search, in the thread `bt`; NimBLE's start, stop and callbacks |
+| `platform/nano/bt-found.c`, `test/pc/bt-found.c` | What a search heard, put together by address; no NimBLE, so tested on the PC |
 | `platform/nano/main/idf_component.yml` | The versions of Espressif's libraries (USB, `esp_hosted`); `test/nano/main` links to it, and each project has its `dependencies.lock` |
 | `test/nvram-common.h` | What the tests of both NVRAMs share |
 | `test/pc/hid.c` | Both, with the standard's descriptions, others by hand and random ones |

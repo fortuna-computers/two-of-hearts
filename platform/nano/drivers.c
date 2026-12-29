@@ -1,4 +1,5 @@
 /* The Nano's drivers, each starts after the one it uses, and otherwise in this order. */
+#include "bt.h"
 #include "c6.h"
 #include "nano.h"
 #include "sd.h"
@@ -12,5 +13,6 @@ Driver *const platform_drivers[] = {
     &usb_driver,
     &sd_driver.common, /* before c6, so that it has created the SDMMC controller */
     &c6_driver,
+    &bt_driver.common,
     NULL,
 };
