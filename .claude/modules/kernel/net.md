@@ -1,0 +1,80 @@
+# net
+
+`/net`: connections, servers, UDP, names, ping, Wi-Fi, the computer's name, and the clock from the internet. Task 7.15; `two-of-hearts.local` is 7.29. Design finished 2026-12-28 (Andre).
+
+Decided before: DECISIONS "The network is in the tree: `/net`", "Receiving network connections: `/net/tcp/server/<port>`", "UDP looks like TCP", "Looking up names: `/net/names`", "Open connections are listed in `/net/connections`", "Wi-Fi networks: `/net/wifi`", "Wi-Fi and Bluetooth control". The drivers: `design.md` "Network", `drivers.md` "Network and Wi-Fi on the Nano (5.10)".
+
+What it is for (Andre): the same programs as Ace of Clubs. Servers: `sshd`, `telnetd`, `httpd`, `ftpd`. Clients: `ftp`, `gopher`, mail, `git`, a browser and others. And `ping`. So `/net` must serve programs with many connections at once, in both directions, and ported ones that use sockets.
+
+## `/net` for programs
+
+Decisions, "What concerns only the network is in the tree, not in calls".
+
+```
+/net/tcp/example.com:80                the short way: open it as a stream and use it; the open waits, up to its time limit
+/net/connections/7/data                the same connection, as a stream
+/net/connections/7/settings            both addresses, state, options, `sending`
+/net/tcp/server/80                     one message per visitor, with its folder in /net/connections
+/net/udp/server/5000                   messages from anyone, with their sender
+/net/udp/server/5000/10.0.0.5:53124    sends to that address from port 5000
+```
+
+## How a connection goes
+
+- **Simple client** (`gopher`): opens the short path, which finds the address, connects, waits and gives the error; writes, reads until the end of the stream, closes.
+- **With control** (a browser):
+  1. In `/net/connections` it creates an entry with a name it chooses, such as `page1`, with `type = "tcp"` and `to = "example.com:80"`. `res_flush` starts the connection and returns at once.
+  2. It opens `page1/data`, which doesn't wait, and gives it to `res_wait` with everything else. If connecting failed, the first read or write gives the reason; `state` in `page1/settings` shows it too.
+  3. Closing `data` ends the connection and removes `page1`. The kernel does the same when the program ends or crashes.
+- **Ending only the sending side**: `sending = false` in `settings`. The other side gets the end of the stream, and reading goes on.
+- **Server** (`telnetd`): opens `/net/tcp/server/23`, an error if another program has the port. Each read gives one visitor, `10.0.0.5:53124 /net/connections/7`. It opens `data` in that folder and talks, or hands it to another program. Any program can open it, but only once. Closing the server's stream frees the port: visitors already opened go on, the others are closed.
+- **Server with control** (`ftpd`, for its temporary ports): an entry in `/net/connections` with `type = "tcp server"` or `"udp server"` and `port`, 0 for any free one, which `settings` then shows (Decisions, "A server can also be created in `/net/connections`").
+- **UDP client**: opens `/net/udp/example.com:53`, writes a message, reads the answer.
+- **UDP server**: opens `/net/udp/server/5000`; `stream_read_from` gives a message and its sender. To answer, it opens the sender's address inside that path, writes and closes.
+- Connections made the short way are in `/net/connections` too, with a number for a name.
+- The `data` of any connection opens only once; a second program gets "already open" (Decisions, "The stream of a visitor opens only once").
+
+## The rest
+
+**Ping**: a stream, `/net/ping/example.com` (Decisions, "Ping is a stream, `/net/ping/example.com`").
+
+**Wi-Fi**: a program joins a network by adding it to `/net/wifi/known`, and follows its `state`. It is saved once it has connected (Decisions, "A Wi-Fi network is saved only after joining it works"). `nearby` searches while it is open. What the driver does: `design.md` "Wi-Fi control and Bluetooth control".
+
+**Opens that wait**, of a connection or a name: `resolver.md` "`opened` says if an open has finished".
+
+**Interfaces**: `/net/interfaces` has `wifi` and `ethernet`: connected or not, address, gateway, name server. A fixed address: Decisions, "A fixed address belongs to each Wi-Fi network".
+
+**Settings, limits, trying again, and the commands of kshell**: Decisions, "The small choices of `net`".
+
+**The clock**: Decisions, "The kernel sets the clock from the internet".
+
+**The computer's name on the network**: a setting, told to the router (Decisions, "The computer tells the router its name"). The driver `network` needs a call for it.
+
+## Code map
+
+(7.15 creates it.)
+
+## Decisions
+
+- **2026-12-28, The stream of a visitor opens only once (7.15).** (Andre.) Any program can open the path that a server gets for a visitor; the second one gets an error, "already open". Why: two programs reading one connection would each get random pieces, and nothing else in the system has permissions. The cost: if a wrong program opens it first, the server loses that visitor. A server hands a visitor to another program already open, or by its path. Rejected: only the program that has the port open, a special rule. Since later the same day it holds for every connection, for the same reason.
+- **2026-12-28, What concerns only the network is in the tree, not in calls (7.15).** (Andre.) Each connection is a folder in `/net/connections`, with `data` and `settings`; a program that needs control creates it there, with a name it chooses, as things are created in `/shared`. `/net/tcp/example.com:80` stays as the short way. The answer to a UDP sender goes to a path inside that of the port. Why: calls that only the network supports would make `/net` almost meaningless; this way it shows everything about a connection, as in Plan 9, and simple programs don't change. The cost: control takes more steps (create, flush, open), and a UDP server opens a stream for each sender it answers; the POSIX library hides both. Replaces, from the same day and before any code, three calls and a flag: `stream_write_to`, `stream_end_writing`, `stream_open_details` and `OPEN_IN_BACKGROUND`. `stream_read_from` stays, since messages between programs use it too.
+- **2026-12-28, A Wi-Fi network is saved only after joining it works (7.15).** (Andre.) Adding it to `/net/wifi/known` returns at once and its `state` shows the progress, as in Bluetooth; it goes to `/settings/secrets` once it has connected the first time. Why: a mistyped password is never saved. The cost: a network out of range can't be added in advance, and a weak signal, which the C6 can report as a wrong password, may mean typing a good one again. Rejected: saving at once (Claude's pick).
+- **2026-12-28, The computer tells the router its name (7.15).** (Andre.) It is sent when asking for an address (DHCP), and is a setting. Why: with four servers, a name is easier to type than an address that may change, and this costs one small addition to the driver `network`. The cost: whether `ssh two-of-hearts` works depends on the router. Left for a later task: answering to `two-of-hearts.local` (mDNS), which needs a responder and messages to a group in the driver.
+- **2026-12-28, Ping is a stream, `/net/ping/example.com` (7.15).** (Andre.) Each write sends one ping, with the data written, and each read gives the time of its answer as text, in milliseconds, such as `12.4`. Why: the usual calls, time limits and `res_wait` all work, and `ping` is a short loop. Rejected: a database whose opening sends one ping, which looks the name up each time.
+- **2026-12-28, A fixed address belongs to each Wi-Fi network (7.15).** (Andre.) It is in the network's entry in `/net/wifi/known`; without one, the router gives the address. Ethernet's is in `/net/interfaces/ethernet`. `/net/interfaces/wifi` shows the address in use. Why: an address is right only on the network it was chosen for, so it is set once and other networks stay automatic. The cost: Wi-Fi's and Ethernet's are in different places. Rejected: one for the whole Wi-Fi.
+- **2026-12-28, The kernel sets the clock from the internet (7.15).** (Andre.) By itself, with NTP: whenever the network connects, and then once a day. Settings turn it off and name the server. Why: every program counts on a right clock (dates of files, certificates), and it should work before any program runs; the board has no battery for it yet. The cost: a little more code in the kernel, and a server contacted without being asked. Rejected: a program, `ntp`.
+- **2026-12-28, The small choices of `net` (7.15).** (Claude's picks, Andre agreed.)
+  - Wi-Fi: settings in `/net/wifi/settings`, `on` (yes) and `country`.
+  - When the network drops, `net` tries again after 1, 2, 4... up to 60 s, and never gives up on a saved one.
+  - In a first join, "wrong password" is believed only after 3 tries. Why: a weak signal can look the same. A network that worked before is never declared wrong, only tried again.
+  - Adding a network while on another switches to it; if joining fails, it goes back to the old one. While connected, it doesn't switch by itself to a stronger known one. Removing the one in use disconnects it, and the strongest other known one is joined.
+  - At most 32 connections in the whole system, the driver's limit; one more is an error.
+  - Without any network, opening fails at once with "no network". A connection created in `/net/connections` gives up connecting after 30 s.
+  - The addresses of a name are tried in order, IPv4 first. An IPv6 address is written `[::1]:80`. `localhost` is this computer, and works without a network.
+  - A visitor that the server doesn't open within 30 s is closed.
+  - `keepalive` and `no_delay` start off, as in POSIX.
+  - On the Nano, `/net/names/<address>` is "not supported": lwIP can't do it.
+  - `/net/settings`: `name` (`two-of-hearts`), `set_clock` (yes), `clock_server` (`pool.ntp.org`).
+  - Kshell: `wifi` (the state), `wifi scan`, `wifi join NAME` (asks for the password, shows the progress), `wifi forget NAME`; and `ping NAME`.
+- **2026-12-28, A server can also be created in `/net/connections` (7.15).** (Andre.) An entry with `type = "tcp server"` or `"udp server"` and `port`, where 0 is any free one; its `settings` show the real port, and its `data` gives the visitors or messages. Why: `ftpd` opens a temporary port for each file and tells the client its number, and ported programs do the same; the short path has no place to read it. The cost: one more `type`, and a second way to start a server. Rejected: each program trying ports until one is free.
+- **2026-12-28, Without a card, a joined Wi-Fi network isn't saved (7.15).** (Claude's pick, Andre agreed.) Joining works; the network stays in `known` until the computer restarts, and its entry says that it wasn't saved. Why: secrets are on the card, and the network is still useful.

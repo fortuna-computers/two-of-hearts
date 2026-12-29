@@ -432,42 +432,7 @@ The driver includes TCP/IP, because platforms may use different software for it 
 - Encryption (HTTPS) is a library in the programs.
 - The Nano's driver uses lwIP's callbacks, the emulator's uses Linux's sockets; they share the tests, not the source (`modules/kernel/drivers.md` "Network and Wi-Fi on the Nano (5.10)").
 
-**What the network is for** (Andre, 2026-12-28; 7.15): the same programs as Ace of Clubs. Servers: `sshd`, `telnetd`, `httpd`, `ftpd`. Clients: `ftp`, `gopher`, mail, `git`, a browser and others. And `ping`. So `/net` must serve programs with many connections at once, in both directions, and ported ones that use sockets.
-
-**`/net` for programs** (DECISIONS "What concerns only the network is in the tree, not in calls"):
-
-```
-/net/tcp/example.com:80                the short way: open it as a stream and use it; the open waits, up to its time limit
-/net/connections/7/data                the same connection, as a stream
-/net/connections/7/settings            both addresses, state, options, `sending`
-/net/tcp/server/80                     one message per visitor, with its folder in /net/connections
-/net/udp/server/5000                   messages from anyone, with their sender
-/net/udp/server/5000/10.0.0.5:53124    sends to that address from port 5000
-```
-
-How a connection goes (Andre, 2026-12-28):
-
-- **Simple client** (`gopher`): opens the short path, which finds the address, connects, waits and gives the error; writes, reads until the end of the stream, closes.
-- **With control** (a browser):
-  1. In `/net/connections` it creates an entry with a name it chooses, such as `page1`, with `type = "tcp"` and `to = "example.com:80"`. `res_flush` starts the connection and returns at once.
-  2. It opens `page1/data`, which doesn't wait, and gives it to `res_wait` with everything else. If connecting failed, the first read or write gives the reason; `state` in `page1/settings` shows it too.
-  3. Closing `data` ends the connection and removes `page1`. The kernel does the same when the program ends or crashes.
-- **Ending only the sending side**: `sending = false` in `settings`. The other side gets the end of the stream, and reading goes on.
-- **Server** (`telnetd`): opens `/net/tcp/server/23`, an error if another program has the port. Each read gives one visitor, `10.0.0.5:53124 /net/connections/7`. It opens `data` in that folder and talks, or hands it to another program. Any program can open it, but only once (DECISIONS "The stream of a visitor opens only once"). Closing the server's stream frees the port: visitors already opened go on, the others are closed.
-- **Server with control** (`ftpd`, for its temporary ports): an entry in `/net/connections` with `type = "tcp server"` or `"udp server"` and `port`, 0 for any free one, which `settings` then shows (DECISIONS "A server can also be created in `/net/connections`").
-- **UDP client**: opens `/net/udp/example.com:53`, writes a message, reads the answer.
-- **UDP server**: opens `/net/udp/server/5000`; `stream_read_from` gives a message and its sender. To answer, it opens the sender's address inside that path, writes and closes.
-- Connections made the short way are in `/net/connections` too, with a number for a name.
-
-**Ping**: a stream, `/net/ping/example.com` (DECISIONS "Ping is a stream, `/net/ping/example.com`").
-
-**Interfaces**: `/net/interfaces` has `wifi` and `ethernet`: connected or not, address, gateway, name server. A fixed address: DECISIONS "A fixed address belongs to each Wi-Fi network".
-
-**Settings, limits, trying again, and the commands of kshell**: DECISIONS "The small choices of `net`".
-
-**The clock**: DECISIONS "The kernel sets the clock from the internet".
-
-**The computer's name on the network**: a setting, told to the router (DECISIONS "The computer tells the router its name"). The driver `network` needs a call for it.
+The module `net`, for programs: `/net` (`modules/kernel/net.md`). Design finished 2026-12-28 (Andre).
 
 #### Wi-Fi control and Bluetooth control
 
@@ -487,7 +452,7 @@ They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
 | Set the paired peers | With their keys, so that they connect again by themselves. Those no longer in the list are disconnected, which is how one is forgotten |
 
 - Common code remembers the paired devices, in the NVRAM; the known networks, with their passwords, are settings since 2026-12-28 (DECISIONS "`/settings/secrets` is encrypted on the card"). The keys of a pairing are bytes that only the driver understands, because NimBLE and other Bluetooth software keep them in different formats; name and address are readable.
-- A program joins a network by adding it to `/net/wifi/known`, and follows its `state`; it is saved after it connects the first time (DECISIONS "A Wi-Fi network is saved only after joining it works").
+- A program joins a network by adding it to `/net/wifi/known`, and follows its `state`; it is saved after it connects the first time (`modules/kernel/net.md` "A Wi-Fi network is saved only after joining it works").
 - Common code chooses the network at start (the strongest known one) and tries again when the connection drops, soon at first, then less often.
 - The drivers turn what keyboards and mice send (HID) into key numbers and movement. On the Nano, USB and Bluetooth share that source, which can be tested on the PC with recorded data.
 - A paired keyboard that connects is announced as an ordinary keyboard.
@@ -941,6 +906,7 @@ A flush applies all the changes, or none (`modules/kernel/resolver.md` "A flush 
 | [rom](modules/kernel/rom.md) | The read-only files of `/rom`, in an image in the flash. |
 | [copy](modules/kernel/copy.md) | Copies and moves of files and folders between any two places, and their jobs. |
 | [audio](modules/kernel/audio.md) | `/dev/audio`: MIDI notes with AdLib instruments, samples as WAV, the beep, and the mixer. |
+| [net](modules/kernel/net.md) | `/net`: connections, servers, UDP, names, ping, Wi-Fi, the computer's name and the clock from the internet. |
 | [settings](modules/kernel/settings.md) | `/settings`: the defaults and the user's values, the encrypted secrets, and what kernel modules use to read and save theirs. |
 | [bluetooth](modules/kernel/bluetooth.md) | `/dev/bluetooth`: searching, pairing, the paired ones in the NVRAM, and the start without a keyboard. |
 | [Video](modules/kernel/video.md) | VGA output: pins, resistor DACs, palette, modes. |

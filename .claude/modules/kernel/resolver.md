@@ -464,7 +464,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - Only messages have a sender. Why: one read of plain bytes can mix several writers.
   - A message over the stream's maximum, or a maximum over the queue, is a bad request.
   - A module's `read` gets a place for the sender, 64 bytes. For UDP.
-  - The time limit of a slow open: "`opened` says if an open has finished". Answering a UDP sender: DECISIONS "What concerns only the network is in the tree, not in calls".
+  - The time limit of a slow open: "`opened` says if an open has finished". Answering a UDP sender: `net.md` "What concerns only the network is in the tree, not in calls".
   - A mapped file is read into memory once, and written back at a flush and when the last program that mapped it closes it, also after a crash. Why: unlike a database, there is no half-made change to throw away. It must leave 2 MB free, and can't change size meanwhile.
   - Closing a stream ends the calls that wait on it, with `ERROR_GONE`.
   - `res_lock` goes to `process` (7.8), which knows who holds what; `res_wait` and `res_flush` are built there over `stream_wait` and the flush of each type.
