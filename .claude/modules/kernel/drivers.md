@@ -162,6 +162,10 @@ What all drivers share, and the interface of each device type. What it does: `do
   - `console_write`, `console_read` and `mem_free` get another name for the linker, on the Nano only (`platform/nano/kernel.cmake`). Why: IDF's `vfs`, which `esp_hosted` needs, has functions with the first two names, and lwIP one with the third, so 5.10b would have met it too. Rejected: turning `vfs` off, since IDF then puts lwIP's sockets in its place.
   - `esp_hosted`'s own Wi-Fi is off (`CONFIG_ESP_HOSTED_HOST_FEAT_WIFI`) until `wifi` (5.10d), which turns it on.
   - Large buffers of the board's tests come from `mem_alloc`. Why: all the tests' global variables are in the test build at once, and left 50 KB of internal RAM, too little for the link.
+- **2026-12-28, How the driver `bt` is built (5.8c).** (Claude's.)
+  - Its value is `radio`, for the same reason as `link` in `c6`.
+  - In a peer's average, only signals heard in pairing mode count, and none from before a silence of more than a second. Why: they may be from another place.
+  - NimBLE's thread is started with `esp_nimble_enable`. Why: `nimble_port_freertos_init` crashes the kernel when there is no memory.
 - **2026-12-27, Network and Wi-Fi on the Nano (5.10).** (Andre; the smaller ones are Claude's picks that he approved.)
   - The driver `network` uses lwIP's own callbacks. Why: they are almost exactly our events, with no extra threads and one copy of the data less. Rejected: socket calls, to share code with the emulator: lwIP has no `epoll`, and the waiting, names and ping, the harder half, would have to be rewritten on both sides. What is shared is the tests.
   - Ethernet takes GPIO 35 only while a cable is in, so BOOT opens kshell whenever there is none. Why: Wi-Fi is used most of the time. The cost: the pin changes hands at each plugging, which is untried. Rejected: Ethernet always on, where BOOT never works; a setting to turn Ethernet on, one more call and one more step for the user.

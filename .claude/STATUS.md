@@ -193,6 +193,8 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-28: kshell's editor is built, without files (4.3f, `kshell/editor.c`; `doc/internals/kernel-kshell.md` "Parts"): the text, the keys, the search and the screen, as a struct. No command uses it until 4.3g. Its text and keys are tested on both, its drawing on the PC only. The board was left with the test build: `make nano-flash` puts the OS back.
 
+- 2026-12-28: the Nano has Bluetooth's radio and search, the driver `bt` over NimBLE (5.8c; `doc/internals/nano.md` "Bluetooth"). It can't pair yet: 5.8d is next, with Andre and the RK302. The first try got no answers from the C6 because of too little internal memory, which 5.12 fixed: a Bluetooth or Wi-Fi that falls silent may be that again. The board was left with the test build: `make nano-flash` puts the OS back.
+
 ## Next
 - By hand, for Andre (5.9): `scripts/pc-link.py --nano do sound tone` at volumes 30 and 100 (`set sound.volume 30`): no click or hiss before and after; then `do sound restart` while it sounds.
 - By hand, for Andre (5.6): with the OS on the board, take the card out and put it in, watching `show sd`, `show fs`, the log, and the monitor for a blink of blue when there is video (`design.md` "Disk").
