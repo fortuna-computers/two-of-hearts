@@ -188,7 +188,6 @@ Decided: "musl's headers and calculations, our code towards the kernel", below. 
 - **Small compilers**: tcc, for x86-64, read 178 of 183 headers. The others need complex numbers (2) or Linux's own headers (3).
 
 ### Open design questions
-- Where the line goes in the parts of musl that are half calculation and half OS: `malloc`, threads, and the inside of `FILE`.
 - The rule for passing `float` and `double` to functions must be the same for GCC and the compiler on the board, or programs from one can't use a library built by the other. GCC uses `ilp32f` for the P4; vcc uses `ilp32d` (`design.md` "Programs").
 - Whether our own C library (9.1) uses the same calculations.
 
@@ -203,3 +202,4 @@ Decided: "musl's headers and calculations, our code towards the kernel", below. 
   - It passes only if it works on the Nano and in the emulator, also with `-O2`.
 - **2026-12-28, musl's headers and calculations, our code towards the kernel (8.2, 8.3).** (Andre.) The library has musl's headers, musl's functions for whatever doesn't need the OS, and our own functions for whatever does. Why: we write the kernel side with any library, and musl's headers are almost complete, so there are far fewer gaps. The cost: musl expects Linux underneath, so it has to be cut out of `malloc`, threads and `FILE`. Rejected: newlib, which has a ready place for our functions but no headers for sockets, `poll`, `mmap` and terminals; mlibc, NuttX's library and others, looked at only from what Claude knows of them.
 - **2026-12-28, The library works for programs compiled on the PC and on the board (8.2, 8.3).** (Andre.) The same headers and library serve GCC on the PC and the compiler on the board.
+- **2026-12-28, What is half calculation and half OS is musl's code, adapted (8.2, 8.3).** (Andre.) `malloc`, the inside of `FILE` and threads: we take musl's code and change it to our standards and to the kernel's calls. Rejected: writing threads from nothing (Claude's proposal).
