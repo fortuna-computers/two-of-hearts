@@ -596,6 +596,11 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - A JSON text whose root has another type is saved only if nobody else saved since the open, and all subscribers are told. Why: no list of changes can do it, but the exact text can.
   - A `db_open` of a file that isn't valid makes it a database for a moment, so who opens it to write just then gets a draft, whose text must be valid. Why: it is rare, and avoiding it needs one more state.
 
+- **2026-12-29, Small choices while building what describes something open (7.5d).** (Claude's.)
+  - `block_from_stream` of a stream with a text of its own, whose file was open as a database when it was opened to write, is `ERROR_FILE_OPEN`. Why: the changes in that text belong to the stream, and the block would be another text that could overwrite it. A stream that only reads such a file gives a block. The cost: 7.8b6 has one more error to tell programs.
+  - `id` and `device` of a name with changes not flushed are `ERROR_NOT_FOUND` until the flush. Why: what isn't flushed is a copy of the values in the listing, which has neither. So are those of the names in `/` and `/dev`. Why: with 0, two of them would look like the same file.
+  - Of a removed folder `/tmp` tells only the type and `device`, as a card. Why: programs see one rule.
+
 ## Open design questions
 
 - Links that the kernel registers, such as `/bin`: a known path that isn't a module's. For the POSIX layer.
