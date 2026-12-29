@@ -2,6 +2,21 @@
 
 Goal: `kernel/devices/network.h` works on the Nano for TCP and UDP, over lwIP, tested inside the board on `127.0.0.1`. No Wi-Fi or Ethernet yet. After 3.7a2.
 
+## Go on from the first try (2026-12-28)
+
+The first session finished the driver, its tests and its documents, but with it the board's test `sd` failed every time: the C6 stops answering. Don't start over: `git merge --squash skipped/5.10b` (a local branch on the Raspberry Pi, older than `master`: keep both sides of a conflict). The branch already deletes this plan and moves the task's row: keep both here until the task is really done. Its report is in `.claude/QUEUE_REPORT.md`, "5.10b": read it first.
+
+Only the cause is left to find. In this order, `sd` 5 times for each build:
+
+1. Without `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP`, which the plan didn't ask for.
+2. Without the other new lwIP options, one group at a time.
+3. The internal memory that the test build leaves for the C6's link (task 5.12: `SDIO RX staging alloc failed`).
+
+- `sd` is also near its limit of 30 s on `master`. A run that only passes that limit, without the C6's error, isn't this problem. The limit itself is Andre's question: don't change it.
+- If the cure needs smaller buffers for lwIP (without that option its data goes to the internal RAM, about 105 KB for one full connection), or a change of design, skip with the measurements. Never commit with `sd` failing.
+
+Nobody needs to be at the board.
+
 Decisions: `modules/kernel/drivers.md` "Network and Wi-Fi on the Nano (5.10)". Behavior: `doc/internals/drivers.md` "network.h". Where that leaves something open, do as the emulator (`platform/pc/network.c`, `network-thread.c`; "The emulator's TCP and UDP as built").
 
 lwIP facts below were read in IDF 6.1's source; nothing was tried.

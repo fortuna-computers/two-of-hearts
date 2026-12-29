@@ -2,6 +2,18 @@
 
 Goal: `bluetooth.h` on the Nano with the radio on and off and searching. Pairing is 5.8d; until then `pair` is NULL (`ERROR_NOT_SUPPORTED`) and `set_paired` only takes an empty list. After 5.8a and 5.8b. No hands needed: any Bluetooth device around shows that it works.
 
+## Go on from the first try (2026-12-28)
+
+The first session wrote the driver and its tests, but Bluetooth didn't come up on the board. Don't start over: `git merge --squash skipped/5.8c` (a local branch on the Raspberry Pi, older than `master`: keep both sides of a conflict, and this version of the plan). Its report is in `.claude/QUEUE_REPORT.md`, "5.8c": read it first, with what was already ruled out and the debug code to remove before the commit.
+
+The problem: once NimBLE's own thread has started (`esp_nimble_enable`), no HCI answer arrives. `bringup/ble-keyboard` works on the same board. In this order:
+
+1. Internal memory: look at how much is free when NimBLE starts, and for failed allocations of `esp_hosted` in the log, at its debug level too. The test build is known to leave too little for the C6's link (task 5.12), which may be the same cause; not proven. Try it in the daily build as well.
+2. Log in `esp_hosted`'s receive path over SDIO whether the answer reaches the P4 after that thread starts, then look at what the thread does first.
+3. If neither shows it: bring the bring-up's settings and start code towards ours one at a time, until it breaks.
+
+If the cause isn't found within the time limit, skip again, with what was ruled out in the report. Nobody needs to be at the board.
+
 Decisions: `modules/kernel/drivers.md` "Bluetooth keyboard and mouse (5.8)"; DECISIONS "Bluetooth keyboard software: NimBLE and our own HID part (2.4c)". Start from `bringup/ble-keyboard/main/link.c`, and read `platform/pc/bt.c`: the same shape, with NimBLE in place of the invented peers.
 
 ## Options
