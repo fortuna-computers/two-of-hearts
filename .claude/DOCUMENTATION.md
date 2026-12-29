@@ -51,6 +51,10 @@ file (a leaf of the tree).
 - The same README has a second diagram, `img/cat-settings.png`, made in the same way: the calls of
   `cat /dev/audio/settings`, from the program to the module (Andre, 2026-12-28). Whoever changes one of
   those calls edits it.
+- `doc/user/api.md` has all the calls for programs in one page, the planned ones too, each marked "now", "built"
+  or "planned" (Andre, 2026-12-28). It is a summary, an exception to one page per header: the full rules stay in
+  the pages of the headers. Whoever builds, opens to programs, plans or changes such a call updates its mark and
+  its section in the same commit.
 - File names are short, lowercase, with `-` between words, and **unique across `doc/`**
   (`README.md` excepted), so search by name finds one page. Where names would
   clash, prefix them: `ace-fs.md` (the program header `ace/fs.h`), `kernel-fs.md` (the
