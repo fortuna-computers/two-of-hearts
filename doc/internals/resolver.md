@@ -56,7 +56,7 @@ all modules before the drivers start, in any order, so they only register, and n
 | Type | Path |
 |---|---|
 | `process` | `/proc` |
-| `settings`, `net`, `share`, `tmp`, `rom` | `/settings`, `/net`... |
+| `settings`, `net`, `shared`, `tmp`, `rom` | `/settings`, `/net`... |
 | any other, such as `audio` | `/dev/audio` |
 
 A second one of the same type gets the lowest free number: `/dev/audio2`. The module doesn't know its
@@ -72,6 +72,7 @@ What is registered now:
 | `/tmp` | [ramdisk](ramdisk.md) |
 | `/rom` | [rom](rom.md) |
 | `/proc` | [process](process.md#in-proc) |
+| `/shared` | [ipc](ipc.md) |
 | `/dev/sd` to `/dev/sd4`, for each card that is in; nothing is inside yet | [fs](fs.md) |
 | `/sd` to `/sd4`, while the card is mounted | [fs](fs.md) |
 

@@ -1,0 +1,175 @@
+# ipc.h
+
+What programs create to communicate: streams, blocks and databases, by name (`kernel/ipc.h`). They are in
+`/shared`, where they stay until somebody removes them or the computer restarts. What is in one is used as any
+other [stream](stream.md), [block](block.md) or [database](database.md). Programs can't open anything by path
+yet.
+
+- [Creating](#creating)
+- [What a folder tells](#what-a-folder-tells)
+- [Moving and removing](#moving-and-removing)
+- [Databases](#databases)
+- [Who ends when](#who-ends-when)
+- [Errors](#errors)
+- [Looking](#looking)
+- [Functions](#functions)
+- [Inside](#inside)
+
+## Creating
+
+`/shared` is a [folder](folder.md), and so a database. Something new is an object with a `type`, and exists
+after the flush:
+
+```c fragment
+Database *shared;
+
+db_open("/shared", OPEN_WRITE, &shared, NULL, 0);
+db_set_empty(shared, "requests", DB_OBJECT);
+db_set_text(shared, "requests/type", "stream");
+db_set_int(shared, "requests/message", 100);
+db_flush(shared);
+```
+
+The values come right after the object, in any order. Only `type` is required, and `to` in a link:
+
+| `type` | Value | | If missing |
+|---|---|---|---|
+| `"stream"` | `readers` | `"one"`: each message goes to one reader. `"everyone"`: to all | `"one"` |
+| | `pipe` | true: it ends with its last writer | false |
+| | `keep` | true, with `"everyone"`: a new reader starts with what is still kept | false |
+| | `message` | the largest message, in bytes; 0 is plain bytes | 0 |
+| | `queue` | how many bytes it holds, up to 1 MB | 4096 |
+| `"block"` | `size` | bytes, all zeros | 0 |
+| `"database"` | | it starts empty | |
+| `"folder"` | | | |
+| `"link"` | `to` | where it leads | |
+
+- What each option of a stream does is in [memory-stream.h](memory-stream.md#the-kinds).
+- A block of size 0 can be a mutex: every resource has a lock, and this one has nothing else.
+- Several things in one flush are all created, or none if one of them is wrong. If the memory ends in the middle,
+  those before it stay.
+- Names are as in [`/tmp`](folder.md#names): up to 255 characters, and `A` isn't `a`.
+- Opening doesn't create: `OPEN_CREATE` of a missing name is `ERROR_NOT_SUPPORTED`, since it is for files, which
+  belong in `/tmp`.
+- Creating leaves [`MEMORY_KEPT_FREE`](platform.md#platform_limitsh) free. There is no largest number of things.
+
+## What a folder tells
+
+Each name has its `type`, `date` and the values it was created with, those that were missing too. `date` is when
+it was created, and the `size` of a block is that of now. Folders and links also have `read_only`, always false,
+and [`id` and `device`](folder.md#which-file-it-is).
+
+None can be changed, nor can `date` or the marks be given to something new: `ERROR_NOT_SUPPORTED`. Only the size
+of a block changes, with `block_resize`.
+
+## Moving and removing
+
+- Moving works among the folders of one `CreatedFolder`, such as `/shared` and those inside it. To another it is
+  `ERROR_NOT_SUPPORTED`: the thing would change owner.
+- With `replace`, a thing takes the place of another of its type. A link can replace anything but a folder, and
+  be replaced so. Another type is `ERROR_FILE_EXISTS`.
+- Moving or renaming changes nothing for who has it open.
+- Removing takes away only the name, which is free for another. Who has the thing open goes on, and the last one
+  who closes it frees it.
+- A folder that isn't empty can't be removed.
+
+## Databases
+
+What can't be in a TOML file can't be here either: a null is `ERROR_NOT_SUPPORTED`, and more than 1 MB as text
+`ERROR_FILE_TOO_BIG`, both from the flush. Comments are kept.
+
+To know that, each flush writes the whole text and throws it away. On the Nano, a flush of one change takes
+0.8 ms in a database of 2 KB, and 37 ms in one of 100 KB.
+
+## Who ends when
+
+A `CreatedFolder` belongs to somebody: `/shared` to the system, for ever. When another owner goes away, it calls
+[`created_folder_end`](#created_folder_end), and all the names go. For who has something of it open:
+
+| | Removed by hand | Its owner ends |
+|---|---|---|
+| Stream | goes on | `ERROR_GONE`, also for who is waiting; what wasn't read is lost |
+| Pipe | goes on, until its last writer | the same |
+| Block, database | goes on, until its last user | the same |
+| Folder | is empty, and takes no changes | `ERROR_GONE`; who subscribed to it is told |
+
+A stream that was removed by hand before has no owner any more, so it goes on.
+
+## Errors
+
+Those of a [folder](folder.md#errors), and:
+
+| Error | |
+|---|---|
+| `ERROR_BAD_REQUEST` | no `type`, a value that isn't of that type, or options that make no sense together |
+| `ERROR_NOT_SUPPORTED` | an unknown `type`, or `"file"`; changing what exists; moving to another owner |
+| `ERROR_NO_MEMORY` | too little would be left |
+| `ERROR_GONE` | the owner ended |
+
+## Looking
+
+The [part](parts.md) `ipc` has these values, for kshell's `show ipc`:
+
+| Value | |
+|---|---|
+| `things` | how many have a name, folders and links too |
+| `folders` | how many `CreatedFolder`s there are, `/shared` too |
+
+## Functions
+
+For a module whose own folders have what was created in them. `/shared` uses the same three.
+
+### created_folder_new
+
+```c fragment
+CreatedFolder *created_folder_new(void);
+```
+
+An empty one. NULL without memory.
+
+### created_folder_open
+
+```c fragment
+Error created_folder_open(CreatedFolder *folder, const char *inside, unsigned how,
+                          Resource **resource);
+```
+
+What the module's own [`open`](resolver.md#resolver_add) answers for what is inside. `inside` is the path in the
+folder, and `""` the folder itself. A `CreatedFolder` belongs to one `Place`, since only there an `open` and a
+`close` never run at the same time.
+
+```c fragment
+static Error open_program(void *instance, const char *inside, unsigned how, Resource **resource)
+{
+    lock(&programs_lock); /* so that it doesn't end in between */
+    Error e = shared ? created_folder_open(shared, inside, how, resource)
+                     : ERROR_FILE_NOT_FOUND;
+    unlock(&programs_lock);
+    return e;
+}
+```
+
+### created_folder_end
+
+```c fragment
+void created_folder_end(CreatedFolder *folder);
+```
+
+Removes all: see [Who ends when](#who-ends-when). Once, and the module can't use the folder any more, so its
+`open` must not find it from before this call.
+
+### ipc_init
+
+```c fragment
+void ipc_init(void);
+```
+
+Registers `/shared`, empty, and the part. [`MODULE`](resolver.md#module) has the kernel call it.
+
+## Inside
+
+- A `Thing` is one name, with [`Named`](folder.md#resolvernamedh) as its first member. The resource of a folder,
+  link or database is in its `Thing`. A stream or block is a resource of its own, which the `Thing` only points
+  to, so its `Thing` goes as soon as the name does.
+- A `CreatedFolder` counts which of its `Thing`s are open. After its end, the last close frees it.
+- One lock covers all of them. The locks of a stream or block, and that of who waits, are taken inside it.

@@ -87,6 +87,13 @@ static inline void folder_test_updates(void)
     CHECK(UPDATE(set_empty("x")) == ERROR_BAD_REQUEST);
     CHECK(UPDATE(set_empty("x"), set_text("x/type", "link")) == ERROR_BAD_REQUEST);
     CHECK(UPDATE(set_empty("x"), set_text("x/type", "file")) == ERROR_NOT_SUPPORTED);
+    /* Those are only for memory, and this is known before the first change. */
+    CHECK(UPDATE(set_empty("x"), set_text("x/type", "stream")) == ERROR_NOT_SUPPORTED);
+    CHECK(UPDATE(set_empty("x"), set_text("x/type", "block")) == ERROR_NOT_SUPPORTED);
+    CHECK(UPDATE(set_empty("x"), set_text("x/type", "database")) == ERROR_NOT_SUPPORTED);
+    CHECK(UPDATE({ .action = DB_REMOVE, .key = "new" }, set_empty("new"),
+                 set_text("new/type", "stream")) == ERROR_NOT_SUPPORTED);
+    CHECK(text_is("new/type", "folder"));
 
     /* A removed name can be used again, and what was created can be moved. */
     CHECK(UPDATE({ .action = DB_REMOVE, .key = "new" }, set_empty("new"),

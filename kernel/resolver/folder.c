@@ -90,16 +90,10 @@ Error folder_split(const char *key, char *name, const char **field)
 
 /* ---- Details ---- */
 
-static const char *type_name(ResourceType type)
-{
-    static const char *const names[] = {
-        [RESOURCE_DATABASE] = "database", [RESOURCE_FOLDER] = "folder",
-        [RESOURCE_STREAM] = "stream",     [RESOURCE_BLOCK] = "block",
-        [RESOURCE_FILE] = "file",         [RESOURCE_LINK] = "link",
-    };
-
-    return names[type];
-}
+static const char *const type_names[] = {
+    [RESOURCE_DATABASE] = "database", [RESOURCE_FOLDER] = "folder", [RESOURCE_STREAM] = "stream",
+    [RESOURCE_BLOCK] = "block",       [RESOURCE_FILE] = "file",     [RESOURCE_LINK] = "link",
+};
 
 static Error give_bool(DbValue *value, bool boolean)
 {
@@ -131,7 +125,7 @@ Error folder_get(const Details *details, const char *target, const char *field, 
         return OK;
     }
     if (strcmp(field, "type") == 0)
-        return db_value_set_text(value, type_name(details->type));
+        return db_value_set_text(value, type_names[details->type]);
     if (strcmp(field, "date") == 0) {
         folder_date_to_text(details->changed, date);
         return db_value_set_text(value, date);
@@ -140,12 +134,11 @@ Error folder_get(const Details *details, const char *target, const char *field, 
         return give_bool(value, details->read_only);
     if (strcmp(field, "to") == 0 && target)
         return db_value_set_text(value, target);
-    if (details->type == RESOURCE_FILE) {
-        if (strcmp(field, "executable") == 0)
-            return give_bool(value, details->executable);
-        if (strcmp(field, "size") == 0)
-            return give_int(value, details->size);
-    }
+    if (strcmp(field, "executable") == 0 && details->type == RESOURCE_FILE)
+        return give_bool(value, details->executable);
+    if (strcmp(field, "size") == 0 &&
+        (details->type == RESOURCE_FILE || details->type == RESOURCE_BLOCK))
+        return give_int(value, details->size);
     if (is_identity(field) && details->id != 0)
         return give_int(value, strcmp(field, "id") == 0 ? details->id : details->device);
     return ERROR_NOT_FOUND;
@@ -153,19 +146,23 @@ Error folder_get(const Details *details, const char *target, const char *field, 
 
 Error folder_list_fields(const Details *details, Names *names)
 {
+#define OF(type) (1u << RESOURCE_##type)
     static const struct {
         const char *name;
-        bool file, link, others; /* who has it */
+        unsigned of; /* who has it */
     } fields[] = {
-        { "type", true, true, true },        { "size", true, false, false },
-        { "date", true, true, true },        { "executable", true, false, false },
-        { "read_only", true, true, true },   { "to", false, true, false },
+        { "type", ~0u },
+        { "size", OF(FILE) | OF(BLOCK) },
+        { "date", ~0u },
+        { "executable", OF(FILE) },
+        { "read_only", ~0u },
+        { "to", OF(LINK) },
     };
+#undef OF
     Error e = OK;
 
     for (size_t i = 0; i < sizeof fields / sizeof fields[0] && e == OK; i++)
-        if (details->type == RESOURCE_FILE ? fields[i].file
-            : details->type == RESOURCE_LINK ? fields[i].link : fields[i].others)
+        if (fields[i].of & 1u << details->type)
             e = names_add(names, fields[i].name, NULL);
     return e;
 }
@@ -179,33 +176,90 @@ static Error read_bool(const DbValue *value, bool *set, bool *to)
     return value->type == DB_BOOL ? OK : ERROR_BAD_REQUEST;
 }
 
-/* One of the values of what is created or changed. */
-static Error set_field(FolderChange *c, const char *field, const DbValue *value)
+static Error read_size(const DbValue *value, uint64_t most, uint64_t *to)
 {
-    bool creating = c->action == FOLDER_CREATE;
+    if (value->type != DB_INT || value->integer < 0 || (uint64_t)value->integer > most)
+        return ERROR_BAD_REQUEST;
+    *to = (uint64_t)value->integer;
+    return OK;
+}
 
+/* What was set of something new. */
+typedef struct {
+    bool type, stream_option, size;
+} Given;
+
+static Error set_type(FolderChange *c, const DbValue *value)
+{
+    if (value->type != DB_TEXT)
+        return ERROR_BAD_REQUEST;
+    for (size_t i = 0; i < sizeof type_names / sizeof type_names[0]; i++)
+        if (i != RESOURCE_FILE && strcmp(value->text, type_names[i]) == 0) {
+            c->type = (ResourceType)i;
+            return OK;
+        }
+    return ERROR_NOT_SUPPORTED; /* files are created by opening them */
+}
+
+static Error set_stream_option(MemoryStreamOptions *options, const char *field,
+                               const DbValue *value)
+{
+    uint64_t size;
+    bool set;
+
+    if (strcmp(field, "pipe") == 0)
+        return read_bool(value, &set, &options->pipe);
+    if (strcmp(field, "keep") == 0)
+        return read_bool(value, &set, &options->keep);
+    if (strcmp(field, "readers") == 0) {
+        if (value->type != DB_TEXT)
+            return ERROR_BAD_REQUEST;
+        options->everyone = strcmp(value->text, "everyone") == 0;
+        return options->everyone || strcmp(value->text, "one") == 0 ? OK : ERROR_BAD_REQUEST;
+    }
+    if (strcmp(field, "message") != 0 && strcmp(field, "queue") != 0)
+        return ERROR_BAD_REQUEST; /* no such thing */
+    Error e = read_size(value, MEMORY_STREAM_MAX, &size);
+    if (e == OK)
+        *(strcmp(field, "queue") == 0 ? &options->queue : &options->message) = (size_t)size;
+    return e;
+}
+
+/* One of the values that only something new can get. */
+static Error set_new_field(FolderChange *c, Given *given, const char *field, const DbValue *value)
+{
+    if (strcmp(field, "type") == 0) {
+        given->type = true;
+        return set_type(c, value);
+    }
+    if (strcmp(field, "to") == 0) {
+        c->target = value->text;
+        return value->type == DB_TEXT ? OK : ERROR_BAD_REQUEST;
+    }
+    if (strcmp(field, "size") == 0) {
+        given->size = true;
+        return read_size(value, INT64_MAX, &c->size);
+    }
+    given->stream_option = true;
+    return set_stream_option(&c->stream, field, value);
+}
+
+/* One of the values of what is created or changed. */
+static Error set_field(FolderChange *c, Given *given, const char *field, const DbValue *value)
+{
     if (is_identity(field))
         return ERROR_NOT_SUPPORTED;
     if (strcmp(field, "executable") == 0)
         return read_bool(value, &c->set_executable, &c->executable);
     if (strcmp(field, "read_only") == 0)
         return read_bool(value, &c->set_read_only, &c->read_only);
-    if (value->type != DB_TEXT)
-        return ERROR_BAD_REQUEST;
     if (strcmp(field, "date") == 0) {
         c->set_date = true;
-        return folder_date_from_text(value->text, &c->date) ? OK : ERROR_BAD_REQUEST;
+        return value->type == DB_TEXT && folder_date_from_text(value->text, &c->date)
+                   ? OK : ERROR_BAD_REQUEST;
     }
-    if (creating && strcmp(field, "to") == 0) {
-        c->target = value->text;
-        return OK;
-    }
-    if (creating && strcmp(field, "type") == 0) {
-        c->type = strcmp(value->text, "folder") == 0 ? RESOURCE_FOLDER : RESOURCE_LINK;
-        return c->type == RESOURCE_FOLDER || strcmp(value->text, "link") == 0
-                   ? OK : ERROR_NOT_SUPPORTED; /* files are created by opening them */
-    }
-    return ERROR_BAD_REQUEST; /* fixed, or no such thing */
+    return c->action == FOLDER_CREATE ? set_new_field(c, given, field, value)
+                                      : ERROR_BAD_REQUEST; /* fixed, or no such thing */
 }
 
 static bool is_link_target(const char *text)
@@ -218,9 +272,10 @@ static bool is_link_target(const char *text)
     return size > 0;
 }
 
-static Error check_new(const FolderChange *c, bool has_type)
+static Error check_new(const FolderChange *c, const Given *given)
 {
-    if (!has_type)
+    if (!given->type || (given->stream_option && c->type != RESOURCE_STREAM) ||
+        (given->size && c->type != RESOURCE_BLOCK))
         return ERROR_BAD_REQUEST;
     if (c->type == RESOURCE_LINK)
         return c->target && is_link_target(c->target) ? OK : ERROR_BAD_REQUEST;
@@ -230,7 +285,7 @@ static Error check_new(const FolderChange *c, bool has_type)
 /* All that is set of one name, one after the other. */
 static Error read_values(const DbChange **changes, FolderChange *c, const char *field)
 {
-    bool has_type = false;
+    Given given = { 0 };
     char *name = c->new_name; /* free here: only a move has it */
     Error e = OK;
 
@@ -247,11 +302,10 @@ static Error read_values(const DbChange **changes, FolderChange *c, const char *
         if (e == OK && (!*field || strcmp(name, c->name) != 0))
             break; /* of the next one */
         if (e == OK)
-            e = set_field(c, field, &(*changes)->value);
-        has_type |= strcmp(field, "type") == 0;
+            e = set_field(c, &given, field, &(*changes)->value);
     }
     c->new_name[0] = '\0';
-    return e == OK && c->action == FOLDER_CREATE ? check_new(c, has_type) : e;
+    return e == OK && c->action == FOLDER_CREATE ? check_new(c, &given) : e;
 }
 
 Error folder_next_change(const DbChange **changes, FolderChange *c)

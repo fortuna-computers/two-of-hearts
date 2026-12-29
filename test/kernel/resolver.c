@@ -392,8 +392,8 @@ static void test_links(void)
 
 static void test_names(void)
 {
-    static const char *const types[] = { "process", "settings", "net", "share", "rom" };
-    static const char *const paths[] = { "/proc", "/settings", "/net", "/share", "/rom" };
+    static const char *const types[] = { "process", "settings", "net", "shared", "rom" };
+    static const char *const paths[] = { "/proc", "/settings", "/net", "/shared", "/rom" };
     Place *known[5], *second, *third, *fourth;
 
     for (int i = 0; i < 5; i++) {
@@ -401,7 +401,7 @@ static void test_names(void)
         CHECK((known[i] = resolver_add(types[i], open_simple, &disk)) != NULL);
         FINDS(paths[i], BLOCK, -1);
     }
-    CHECK(lists("/", -1, OK, "dev net proc rom settings share tmp "));
+    CHECK(lists("/", -1, OK, "dev net proc rom settings shared tmp "));
     for (int i = 0; i < 5; i++)
         resolver_remove(known[i]);
     FAILS("/proc", ERROR_FILE_NOT_FOUND);

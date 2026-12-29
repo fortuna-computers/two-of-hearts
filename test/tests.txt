@@ -67,6 +67,8 @@ fs-writing          test/kernel/fs-writing.c            skip
 fs-added            test/kernel/fs-added.c              skip
 ramdisk             test/kernel/ramdisk.c               fresh
 ramdisk-shared      test/kernel/ramdisk-shared.c        fresh
+ipc                 test/kernel/ipc.c                     fresh
+ipc-folders         test/kernel/ipc-folders.c             skip
 rom                 test/kernel/rom.c                   fresh
 resolver            test/kernel/resolver.c              fresh
 streams             test/kernel/streams.c               fresh

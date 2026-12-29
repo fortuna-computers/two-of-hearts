@@ -20,7 +20,7 @@ typedef Error OpenCall(void *instance, const char *inside, unsigned how, Resourc
 typedef struct Place Place;
 
 /* From now on it has a path. The known types are directly in "/": "process" (as /proc), "settings",
- * "net", "share", "tmp" and "rom". Any other, such as "audio", is in /dev. A second one of the same
+ * "net", "shared", "tmp" and "rom". Any other, such as "audio", is in /dev. A second one of the same
  * type gets the lowest free number, as in /dev/audio2. type must stay. NULL without memory. */
 Place *resolver_add(const char *type, OpenCall *open, void *instance);
 

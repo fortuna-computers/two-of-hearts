@@ -1,7 +1,7 @@
 # memory-block.h
 
 Blocks in memory, for programs to share (`kernel/memory-block.h`): a [resource](resolver.md#resource) with bytes
-that are on no device. It is for the modules that create them, and none does yet. What can be done with one that
+that are on no device. It is for the modules that create them: [ipc](ipc.md). What can be done with one that
 is open is in [block.h](block.md).
 
 - [Its contents](#its-contents)

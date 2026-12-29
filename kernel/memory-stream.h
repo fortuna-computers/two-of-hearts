@@ -22,7 +22,10 @@ typedef struct {
     size_t queue;   /* bytes; 0: STREAM_QUEUE_SIZE. At most MEMORY_STREAM_MAX */
 } MemoryStreamOptions;
 
-/* ERROR_BAD_REQUEST: options that make no sense together, or a message larger than the queue.
+/* ERROR_BAD_REQUEST: options that make no sense together, or a message larger than the queue. */
+Error memory_stream_check(const MemoryStreamOptions *options);
+
+/* What memory_stream_check says.
  * ERROR_NO_MEMORY: it would leave less than MEMORY_KEPT_FREE. Then *resource is NULL. */
 Error memory_stream_create(const MemoryStreamOptions *options, Resource **resource);
 
@@ -32,6 +35,10 @@ void memory_stream_use(Resource *resource);
 
 /* Nobody finds it any more. Who has it open goes on; it is freed with its last user. */
 void memory_stream_remove(Resource *resource);
+
+/* The same, because its owner is gone. A pipe goes on until its last writer; of any other stream each
+ * read and write is ERROR_GONE from now on, also those that wait, and what wasn't read is lost. */
+void memory_stream_end(Resource *resource);
 
 /* ---- For stream.c ---- */
 

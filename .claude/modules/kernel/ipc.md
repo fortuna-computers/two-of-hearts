@@ -10,7 +10,15 @@ The module `ipc` (tasks 7.6a and 7.6b): the names and owners of the streams, blo
 
 ## Code map
 
-Begun by 7.6a.
+| File | What it has |
+|---|---|
+| `kernel/ipc.h`, `kernel/ipc.c` | `CreatedFolder` and what is in it, `/shared`, the part |
+| `kernel/resolver/named.h`, `named.c` | Names, paths and lists of folders in memory, shared with `ramdisk` |
+| `kernel/resolver/folder.h`, `folder.c` | Reading what is to be created, the options of streams and blocks too |
+| `kernel/memory-stream.h`, `kernel/memory-block.h` | The streams and blocks themselves |
+| `test/kernel/ipc.c` | `/shared` through the `db_`, `stream_` and `block_` calls; folders that end, given by a module of the test; threads; the speed of a flush |
+| `test/kernel/ipc-folders.c` | `/shared` as a folder: the options, what it tells, moving. Only in the emulator: the board's test build has no room |
+| `test/kernel/ipc-things.h` | What the two share |
 
 ## Decisions
 

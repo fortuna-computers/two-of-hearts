@@ -1,8 +1,8 @@
 # resolver/folder.h
 
 Files and folders as [resources](resolver.md#resource), the same for every module that has them:
-[fs](fs.md) for the cards, [ramdisk](ramdisk.md) for `/tmp` and [rom](rom.md) for `/rom`.
-`kernel/resolver/folder.h` has the code that they share.
+[fs](fs.md) for the cards, [ramdisk](ramdisk.md) for `/tmp` and [rom](rom.md) for `/rom`. The folders of [ipc](ipc.md), with streams,
+blocks and databases, work the same way, but have no files. `kernel/resolver/folder.h` has the code that they share.
 
 - [Names](#names)
 - [Links](#links)
@@ -12,6 +12,7 @@ Files and folders as [resources](resolver.md#resource), the same for every modul
 - [Telling of new and written files](#telling-of-new-and-written-files)
 - [Errors](#errors)
 - [Functions](#functions)
+- [resolver/named.h](#resolvernamedh)
 
 ## Names
 
@@ -76,7 +77,7 @@ What is open tells the same with [`stream_info`](stream.md#stream_info), `block_
 - **Create** a folder or a link: the name as an empty object, then its values, one after the other:
   `music` = {}, `music/type` = `"link"`, `music/to` = `"/sd2/music"`. A name that exists is
   `ERROR_FILE_EXISTS`. A file is created by [opening](#files-that-are-open) it, so the type `"file"` is
-  `ERROR_NOT_SUPPORTED`.
+  `ERROR_NOT_SUPPORTED`. So are `"stream"`, `"block"` and `"database"`, which only [ipc](ipc.md#creating) takes.
 - **Change** the date or a mark. Another value is `ERROR_BAD_REQUEST`, and `executable` of a folder is
   `ERROR_NOT_SUPPORTED`.
 - **Remove** a file, a link or an empty folder.
@@ -181,7 +182,8 @@ or NULL.
 Error folder_list_fields(const Details *details, Names *names);
 ```
 
-The answer to `list` of one name: `type`, `size` and the others that it has.
+The answer to `list` of one name: `type`, `size` and the others that it has. The options of a stream are for its
+module to add.
 
 ### folder_next_change
 
@@ -190,7 +192,8 @@ Error folder_next_change(const DbChange **changes, FolderChange *change);
 ```
 
 Reads the next thing to do, which may take several changes, and moves `*changes` after it. After the last
-one its `action` is `FOLDER_END`. A `FolderChange` has more than 1.5 KB, so it isn't for the stack.
+one its `action` is `FOLDER_END`. The `type` of something new can be any but a file: a module of files answers
+`ERROR_NOT_SUPPORTED` unless `folder_is_of_files`. A `FolderChange` has more than 1.5 KB, so it isn't for the stack.
 
 ### folder_changes_name
 
@@ -209,3 +212,23 @@ bool folder_date_from_text(const char *text, int64_t *date);
 ```
 
 Between microseconds since 1970, UTC, and the text of `date`. False if it isn't a date.
+
+## resolver/named.h
+
+For the modules whose folders are in memory, [ramdisk](ramdisk.md) and [ipc](ipc.md): the names, the lists that
+folders are, and the walk of a path. A `Named` is the first member of the module's own struct. It has no lock:
+the module's covers it.
+
+| Function | |
+|---|---|
+| `named_is_name` | may something have this name? |
+| `named_find` | what is at a path, or the folder where it would be |
+| `named_in` | the same for one name in a folder |
+| `named_after` | the next one of a list, by `id` |
+| `named_put`, `named_take` | into a folder, as its last one, and out of it |
+| `named_check_move` | not into itself, and only a folder takes the place of a folder |
+| `named_move` | gives it another name or folder |
+| `named_copy_text` | a text of its own |
+
+What else can go wrong, such as a folder that isn't empty, is for the module to check, and so is removing what
+was replaced.

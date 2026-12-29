@@ -50,7 +50,7 @@ static const struct {
     const char *type, *path;
 } known[] = {
     { "process", "/proc" }, { "settings", "/settings" }, { "net", "/net" },
-    { "share", "/share" },  { "tmp", "/tmp" },           { "rom", "/rom" },
+    { "shared", "/shared" }, { "tmp", "/tmp" },          { "rom", "/rom" },
 };
 
 static Lock places_lock; /* covers all below, all Places but their turn, and all OpenResources */

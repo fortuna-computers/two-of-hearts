@@ -5,7 +5,7 @@ programs can't use it yet. What gives the bytes or messages is a [resource](reso
 module: a stream, a [stream in memory](memory-stream.md), such as a pipe, a [file](#files), or a database, whose
 [text](database.md#as-text) is read and written as a file. To read any part of a file, there is also [block.h](block.md).
 
-No module of the OS gives a stream yet.
+The streams of the OS are those that somebody creates in [`/shared`](ipc.md).
 
 - [Bytes and messages](#bytes-and-messages)
 - [Files](#files)

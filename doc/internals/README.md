@@ -98,6 +98,7 @@ The common code above the drivers.
 - [resolver.h](resolver.md): finds what is at a path, and how a module registers what it has; `module.h` and `resolver/resource.h` too
 - [database.h](database.md#databaseh): reads, lists, changes and moves the values of a module, folder or file, and tells of their changes
 - [stream.h](stream.md): reading and writing streams and files, with time limits, and waiting for several
+- [ipc.h](ipc.md): the streams, blocks and databases that programs create, in `/shared`
 - [memory-stream.h](memory-stream.md): streams that are a queue in memory, pipes included, for the modules that create them
 - [block.h](block.md): reading and writing any part of a file or block, and mapping it into memory
 - [memory-block.h](memory-block.md): blocks in memory, for programs to share
@@ -115,7 +116,7 @@ What the drivers and modules are built on.
 - [utilities/queue.h](utilities.md): code that drivers and modules share: a queue; `utf8.h` too
 - [value.h](parts.md#valueh): the tables of values
 - [resolver/db-memory.h](database.md#db-memoryh): a database in memory; `db-node.h`, `db-compare.h`, `db-key.h`, `json.h` and `toml.h` too
-- [resolver/folder.h](folder.md): files and folders, as any module gives them
+- [resolver/folder.h](folder.md): files and folders, as any module gives them; `named.h` too, for those in memory
 - [clock.h](clock.md): the date and time
 - [fs/tree.h](tree.md): only inside fs: who keeps the files of a card, and the FAT code
 - [packet.h](pc-link.md#packeth): the packets of the PC link: building and finding them

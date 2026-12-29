@@ -52,9 +52,9 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <rect x="100" y="512" width="236" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
 <text x="218" y="549" class="name" fill="#1f2937">process</text>
 <text x="218" y="571" class="sub" fill="#5b6472"><tspan class="path">/proc</tspan></text>
-<rect x="356" y="512" width="236" height="80" rx="10" stroke-width="2" fill="#fff" stroke="#1f6fc4" stroke-dasharray="6 4"/>
-<text x="474" y="549" class="name" fill="#1f2937">ipc</text>
-<text x="474" y="571" class="sub" fill="#5b6472"><tspan class="path">/share</tspan></text>
+<rect x="356" y="512" width="236" height="80" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
+<text x="474" y="549" class="name" fill="#fff">ipc</text>
+<text x="474" y="571" class="sub" fill="#fff"><tspan class="path on">/shared</tspan></text>
 <rect x="612" y="512" width="236" height="80" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
 <text x="730" y="549" class="name" fill="#fff">ramdisk</text>
 <text x="730" y="571" class="sub" fill="#fff"><tspan class="path on">/tmp</tspan></text>

@@ -4,6 +4,7 @@
 #ifndef FOLDER_H
 #define FOLDER_H
 
+#include "memory-stream.h"
 #include "resolver/resource.h"
 
 #define TARGET_SIZE 1024 /* of a link */
@@ -12,7 +13,7 @@
  * NAME_SIZE bytes. ERROR_FILE_BAD_NAME, or ERROR_NOT_FOUND if there is a third part. */
 Error folder_split(const char *key, char *name, const char **field);
 
-/* The answer to `get`. target: of a link, or NULL. */
+/* The answer to `get`. target: of a link, or NULL. The options of a stream are for its module to tell. */
 Error folder_get(const Details *details, const char *target, const char *field, DbValue *value);
 
 /* The answer to `list` of one name: which fields it has. */
@@ -24,8 +25,10 @@ typedef enum { FOLDER_END, FOLDER_CREATE, FOLDER_EDIT, FOLDER_REMOVE, FOLDER_MOV
 typedef struct {
     FolderAction action;
     char name[NAME_SIZE];
-    ResourceType type;  /* CREATE: RESOURCE_FOLDER or RESOURCE_LINK */
+    ResourceType type;  /* CREATE: any but RESOURCE_FILE. See folder_is_of_files */
     const char *target; /* CREATE of a link; never empty */
+    MemoryStreamOptions stream; /* CREATE of a stream. Not checked together */
+    uint64_t size;              /* CREATE of a block */
     bool set_date, set_executable, set_read_only; /* EDIT, and CREATE too */
     int64_t date;
     bool executable, read_only;
@@ -35,8 +38,14 @@ typedef struct {
 } FolderChange;
 
 /* Reads the next one, and moves *changes after it; FOLDER_END after the last. An error if what it
- * asks makes no sense for a file. */
+ * asks makes no sense in a folder. */
 Error folder_next_change(const DbChange **changes, FolderChange *change);
+
+/* Can this be in a folder of files? The others are only created in memory, by `ipc`. */
+static inline bool folder_is_of_files(ResourceType type)
+{
+    return type == RESOURCE_FILE || type == RESOURCE_FOLDER || type == RESOURCE_LINK;
+}
 
 /* Do the changes from `first` until `end` say anything about this name? Then what is on the disk
  * now doesn't tell whether a later one is right. */

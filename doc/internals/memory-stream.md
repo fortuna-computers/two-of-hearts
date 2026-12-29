@@ -4,7 +4,7 @@ Streams that are a queue in memory, [pipes](#pipes) included (`kernel/memory-str
 one when somebody asks, and gives it a path. Reading, writing and waiting are those of any
 [stream](stream.md).
 
-No module of the OS creates one yet.
+[ipc](ipc.md) creates those of `/shared`.
 
 - [The kinds](#the-kinds)
 - [Pipes](#pipes)
@@ -100,6 +100,15 @@ One resource belongs to one [`Place`](resolver.md#resolver_add).
 
 ## Functions
 
+### memory_stream_check
+
+```c fragment
+Error memory_stream_check(const MemoryStreamOptions *options);
+```
+
+Whether `memory_stream_create` would take these options: `OK`, or its `ERROR_BAD_REQUEST`. For a module that must
+know it before it changes anything.
+
 ### memory_stream_create
 
 ```c fragment
@@ -136,6 +145,16 @@ void memory_stream_remove(Resource *resource);
 
 Nobody finds the stream any more. Whoever has it open goes on, and the memory is freed when the last one
 closes it; if nobody has, at once. Every stream that was created needs it, also after its device went away.
+
+### memory_stream_end
+
+```c fragment
+void memory_stream_end(Resource *resource);
+```
+
+In place of `memory_stream_remove`, when who created the stream is gone. A pipe goes on until its last writer. In
+any other, each read and write is `ERROR_GONE` from now on, also those that are waiting, and what wasn't read is
+lost.
 
 ### For stream.c
 

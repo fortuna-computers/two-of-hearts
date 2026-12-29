@@ -44,7 +44,7 @@ is free. On the Nano, 1 MB in calls of 4 KB is written in 15 ms, 0.5 of them in
 ## How it is kept
 
 An `Entry` is a file, folder or link. A folder has a list of its entries, in the order of
-their `id`.
+their `id` ([`Named`](folder.md#resolvernamedh)).
 
 - An `id` is a counter, never used twice. What moves to another folder gets a new one, and
   goes to the end of the list there. A new name in the same folder changes nothing else.

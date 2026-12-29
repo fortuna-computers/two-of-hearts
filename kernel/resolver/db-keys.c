@@ -146,7 +146,7 @@ static Error start(Database *db, Resource *resource, const char *inside, Keys **
     return finish(k, e, keys);
 }
 
-/* What the list of a folder told is enough for the values of a name in it. */
+/* What the list of a folder told is enough for the values of a file, folder or link in it. */
 static Error start_details(Database *db, const char *inside, const Details *details, Keys **keys)
 {
     Keys *k;
@@ -298,7 +298,8 @@ static Error enter(const Keys *k, Resource *resource, Keys **inside)
 {
     if (!k->given.key)
         return ERROR_BAD_REQUEST;
-    if (k->given.has_details && overlay_is_untouched(&k->db->overlay, k->given.key))
+    if (k->given.has_details && folder_is_of_files(k->given.details.type) &&
+        overlay_is_untouched(&k->db->overlay, k->given.key))
         return start_details(k->db, k->given.key, &k->given.details, inside);
     return start(k->db, resource, k->given.key, inside);
 }

@@ -21,6 +21,7 @@ typedef struct {
     Lock lock; /* covers all below */
     bool used;    /* open somewhere, or about to be */
     bool removed;
+    bool gone;    /* its owner too: nobody reads or writes any more */
     unsigned readers, writers;     /* of a pipe */
     bool had_reader, had_writer;   /* since the creation */
     uint64_t oldest, end; /* what is kept is between the two */
@@ -121,6 +122,8 @@ static Error read_now(MemoryStream *m, uint64_t *position, void *to, size_t size
     uint64_t *place = m->options.everyone ? position : &m->oldest;
     Error e = OK;
 
+    if (m->gone)
+        return ERROR_GONE;
     if (*position == NOT_A_READER)
         return ERROR_BAD_REQUEST;
     if (*place < m->oldest) {
@@ -198,6 +201,8 @@ static Error write_now(MemoryStream *m, const char *sender, const void *from, si
 {
     bool messages = m->options.message > 0;
 
+    if (m->gone)
+        return ERROR_GONE;
     if (from && size == 0 && !messages)
         return OK;
     if (m->options.pipe && m->had_reader && m->readers == 0)
@@ -281,21 +286,29 @@ static void close_memory(Resource *resource)
         mem_free(m);
 }
 
-static bool makes_sense(const MemoryStreamOptions *o, size_t queue)
+static size_t queue_size(const MemoryStreamOptions *options)
 {
-    return !(o->everyone && o->pipe) && !(o->keep && !o->everyone) && queue <= MEMORY_STREAM_MAX &&
-           o->message <= queue;
+    return options->queue > 0 ? options->queue : STREAM_QUEUE_SIZE;
+}
+
+Error memory_stream_check(const MemoryStreamOptions *o)
+{
+    size_t queue = queue_size(o);
+
+    return !(o->everyone && o->pipe) && !(o->keep && !o->everyone) &&
+                   queue <= MEMORY_STREAM_MAX && o->message <= queue ? OK : ERROR_BAD_REQUEST;
 }
 
 Error memory_stream_create(const MemoryStreamOptions *options, Resource **resource)
 {
-    size_t queue = options->queue > 0 ? options->queue : STREAM_QUEUE_SIZE;
     /* So that the largest message fits, whoever sends it. */
-    size_t size = queue + (options->message > 0 ? sizeof(Header) + SENDER_SIZE : 0);
+    size_t size = queue_size(options) + (options->message > 0 ? sizeof(Header) + SENDER_SIZE : 0);
+
+    Error e = memory_stream_check(options);
 
     *resource = NULL;
-    if (!makes_sense(options, queue))
-        return ERROR_BAD_REQUEST;
+    if (e != OK)
+        return e;
     if (mem_free_size() < MEMORY_KEPT_FREE + sizeof(MemoryStream) + size)
         return ERROR_NO_MEMORY;
     MemoryStream *m = mem_alloc(sizeof *m + size);
@@ -321,14 +334,27 @@ void memory_stream_use(Resource *resource)
     unlock(&m->lock);
 }
 
-void memory_stream_remove(Resource *resource)
+static void remove_stream(MemoryStream *m, bool gone)
 {
-    MemoryStream *m = stream_of(resource);
-
     lock(&m->lock);
     m->removed = true;
+    m->gone = gone;
+    if (gone)
+        resolver_ready(&m->resource);
     bool used = m->used;
     unlock(&m->lock);
     if (!used)
         mem_free(m);
+}
+
+void memory_stream_remove(Resource *resource)
+{
+    remove_stream(stream_of(resource), false);
+}
+
+void memory_stream_end(Resource *resource)
+{
+    MemoryStream *m = stream_of(resource);
+
+    remove_stream(m, !m->options.pipe);
 }

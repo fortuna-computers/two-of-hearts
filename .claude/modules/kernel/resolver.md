@@ -20,6 +20,7 @@ The choices without a reference are in Decisions, "The small choices".
 | `kernel/memory-block.h`, `kernel/resolver/memory-block.c` | Blocks in memory, for the modules that create them |
 | `kernel/resolver/waits.h`, `waits.c` | Who waits for a stream, and the turns |
 | `kernel/resolver/folder.h`, `folder.c` | What modules with files share: the values of a folder, reading the changes of `update`, dates as text |
+| `kernel/resolver/named.h`, `named.c` | What modules with folders in memory share (`ramdisk`, `ipc`): names, the walk of a path, moving |
 | `kernel/resolver/db-value.h` | The values and changes of a database |
 | `kernel/resolver/db-key.h`, `db-key.c` | The names of a key |
 | `kernel/resolver/db-node.h`, `db-node.c` | `Node`: one value with what is inside it; its limit of memory |
