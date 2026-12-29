@@ -423,6 +423,8 @@ The driver includes TCP/IP, because platforms may use different software for it 
 
 **Answering a UDP message**: `stream_write_to`, with the sender's address (`modules/kernel/resolver.md` "`stream_write_to` answers a sender").
 
+**Ending only the sending side**: `stream_end_writing` (`modules/kernel/resolver.md` "`stream_end_writing` ends only the sending side").
+
 #### Wi-Fi control and Bluetooth control
 
 They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
