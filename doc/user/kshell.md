@@ -19,6 +19,9 @@ set PART.VALUE TEXT...      changes a value of a driver or module
 do PART [ACTION] [WORD...]  runs an action of a driver or module
 cd [PATH]                   goes to a folder, or to /
 ls [PATH]                   shows what is in a folder
+read [-f] PATH              shows the text of a file, stream or database
+hexdump PATH [START]        shows the bytes of a file, block or stream
+write PATH TEXT...          adds a line to a file, or sends a text to a stream
 ps [NUMBER]                 shows the programs, or one
 tasks                       shows the kernel's threads and the programs'
 heap                        shows how much memory is free
@@ -61,7 +64,7 @@ kshell>
 - The keys come only from the terminal or the link.
 - All that only looks works: `show`, `check`, `log`, `ps`, `tasks`, `heap`, `ram`, and also
   `wram`.
-- `exit`, `cd`, `ls`, most actions of `do` and most changes of `set` say `not after a crash`, and
+- `exit`, `cd`, `ls`, `read`, `hexdump`, `write`, most actions of `do` and most changes of `set` say `not after a crash`, and
   Tab completes no paths.
 - Where a list or a text was damaged, `show` says so.
 - `restart` starts the computer again. In the emulator, Ctrl-C or closing the window ends it.
@@ -103,6 +106,10 @@ is only in the terminal.
 | `cd` | goes to `/` |
 | `ls` | shows what is in the current folder |
 | `ls /sd/music` | shows what is in another one, or one file |
+| `read notes.txt` | shows the [text](#reading) of a file, stream or database |
+| `read -f notes.txt` | the same, also if it isn't text |
+| `hexdump song.mp3 0x6800` | shows the [bytes](#bytes), from the start or from there |
+| `write notes.txt "buy milk"` | [adds a line](#writing) to a file, or sends a text to a stream |
 | `ps` | lists the [programs](#programs-and-threads) |
 | `ps 12` | shows one |
 | `tasks` | lists the [threads](#programs-and-threads) |
@@ -182,6 +189,55 @@ empty folder says `nothing here`.
 - If the current folder is removed, commands say that it isn't there, until a `cd` to another.
 - Directly in `/` and `/dev` everything is called a folder, whatever it is. `ls` of the thing itself
   gives the right type.
+
+### Reading
+
+`read` shows the text of a file, a database (as TOML) or a stream.
+
+```
+kshell /sd> read notes.txt
+buy milk
+call Ana
+kshell /sd> read song.mp3
+/sd/song.mp3: not text; read -f shows it anyway, hexdump its bytes
+```
+
+- `-f` shows what isn't text too, with a `?` for each byte that isn't.
+- Of a file longer than the [output](#long-output) it shows the beginning.
+- With nothing to show it says `empty`, or `nothing waiting` for a stream.
+- Of a stream it takes what is waiting now, and doesn't wait for more, since the programs are paused.
+  Each message is a line. **What it takes is gone for the program that reads the stream**, unless
+  the stream gives everything to each reader.
+- When the output is full, what is left in the stream stays there for another `read`.
+- A message over 4,096 bytes isn't taken, and neither is what comes after it.
+
+### Bytes
+
+`hexdump` shows the bytes of a file, a block, a database's text or what is waiting in a stream, as
+`ram` does with the memory. The second word is where to start, in decimal, or hexadecimal with `0x`; a
+stream has none. When the output is full, the last line says where to go on:
+
+```
+kshell /sd> hexdump notes.txt 4
+00000004  6d 69 6c 6b 0a 63 61 6c 6c 20 41 6e 61 0a        milk.call Ana.
+kshell /sd> hexdump song.mp3
+00000000  49 44 33 03 00 00 00 00 0f 76 54 49 54 32 00 00  ID3......vTIT2..
+...
+goes on at 0x6800
+```
+
+### Writing
+
+`write` adds a line at the end of a file, and creates the file if it isn't there. To a stream it sends
+exactly the text, without a line end, as one message.
+
+```
+kshell /sd> write notes.txt "buy bread"
+10 bytes written
+```
+
+If a stream is full, it says `no room now`: the programs that would read it are paused. It doesn't
+write to databases that aren't files.
 
 ## Programs and threads
 

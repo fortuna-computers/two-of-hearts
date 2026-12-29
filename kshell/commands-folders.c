@@ -12,30 +12,6 @@
 
 static char path[PATH_BYTES]; /* the one that the command was given */
 
-static void print_error(Error e)
-{
-    path_hide_controls(path);
-    kshell_print(COLOR_ERROR, "%s: %s\n", path, error_text(e));
-}
-
-/* Of what is there, after following links. */
-static Error find_type(ResourceType *type)
-{
-    OpenResource *open;
-    Resource *resource;
-    Error e = resolver_open(path, OPEN_READ, &open);
-
-    if (e != OK)
-        return e;
-    e = resolver_begin(open, &resource);
-    if (e == OK) {
-        *type = resource->type;
-        resolver_end(open);
-    }
-    resolver_close(open);
-    return e;
-}
-
 /* ---- cd ---- */
 
 static void run_cd(unsigned count, char **words)
@@ -44,13 +20,13 @@ static void run_cd(unsigned count, char **words)
 
     if (!path_of(count ? words[0] : "/", path))
         return;
-    Error e = find_type(&type);
+    Error e = path_type(path, &type);
     if (e == OK && type != RESOURCE_FOLDER)
         e = ERROR_FILE_NOT_FOLDER;
     if (e == OK)
         path_set_folder(path);
     else
-        print_error(e);
+        path_print_error(path, e);
 }
 
 /* ---- ls: what is known of each name ---- */
@@ -304,12 +280,12 @@ static void list_folder(Listing *l)
     for (Entry *entry = l->first; entry; entry = entry->next)
         show_entry(entry, width);
     if (e != OK)
-        print_error(e);
+        path_print_error(path, e);
     else if (!l->first)
         kshell_print(COLOR_NORMAL, "nothing here\n");
 }
 
-/* What isn't a folder. found: what find_type said of it. A link that leads nowhere has a line too. */
+/* What isn't a folder. found: what path_type said of it. A link that leads nowhere has a line too. */
 static void list_one(Listing *l, Error found, ResourceType type)
 {
     static const char *const types[] = {
@@ -321,7 +297,7 @@ static void list_one(Listing *l, Error found, ResourceType type)
     Entry *entry = add_entry(l, slash + 1);
 
     if (!entry) {
-        print_error(ERROR_NO_MEMORY);
+        path_print_error(path, ERROR_NO_MEMORY);
         return;
     }
     *slash = '\0';
@@ -329,7 +305,7 @@ static void list_one(Listing *l, Error found, ResourceType type)
     *slash = '/';
     bool is_link = strcmp(entry->type, types[RESOURCE_LINK]) == 0;
     if (found != OK && !is_link) {
-        print_error(found);
+        path_print_error(path, found);
         return;
     }
     if (!is_link) /* the folders of the kernel say "folder" for any device */
@@ -345,10 +321,10 @@ static void run_ls(unsigned count, char **words)
         return;
     Listing *l = create_listing();
     if (!l) {
-        print_error(ERROR_NO_MEMORY);
+        path_print_error(path, ERROR_NO_MEMORY);
         return;
     }
-    Error e = find_type(&type);
+    Error e = path_type(path, &type);
     if (e == OK && type == RESOURCE_FOLDER)
         list_folder(l);
     else

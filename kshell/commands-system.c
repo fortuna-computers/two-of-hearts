@@ -201,13 +201,11 @@ static void run_heap(unsigned count, char **words)
 
 /* ---- Memory: what is in it ---- */
 
-#define LINE 16 /* bytes in each line */
 #define RAM_BYTES 256
 #define RAM_MOST (64 * 1024)
 
-/* All of the text, in this base, at most this number. strtoull alone would also take spaces and
- * signs. */
-static bool read_number(const char *text, int base, uint64_t most, uint64_t *number)
+/* strtoull alone would also take spaces and signs. */
+bool read_number(const char *text, int base, uint64_t most, uint64_t *number)
 {
     char *end;
 
@@ -234,24 +232,29 @@ static bool read_address(const char *text, uintptr_t *address)
     return true;
 }
 
-/* "0000480010a0  54 77 6f 20  Two ". With 16 bytes it fits in 80 columns. */
-static void show_bytes(uintptr_t address, size_t size)
+/* With 16 bytes and an address of 12 digits it fits in 80 columns. */
+void print_bytes(const void *from, size_t size)
 {
-    unsigned char bytes[LINE];
-    char hex[3 * LINE + 1], letters[LINE + 1];
+    unsigned char bytes[BYTES_IN_LINE];
+    char hex[3 * BYTES_IN_LINE + 1] = "", letters[BYTES_IN_LINE + 1];
 
-    kshell_print(COLOR_DIM, "%0*" PRIxPTR "  ", sizeof address > 4 ? 12 : 8, address);
-    if (!mem_accessible((const void *)address, size, false)) {
-        kshell_print(COLOR_ERROR, "can't be read\n");
-        return;
-    }
-    memcpy(bytes, (const void *)address, size); /* they may change meanwhile */
+    memcpy(bytes, from, size); /* they may change meanwhile */
     for (size_t i = 0; i < size; i++) {
         snprintf(hex + 3 * i, 4, "%02x ", bytes[i]);
         letters[i] = bytes[i] >= ' ' && bytes[i] < 0x7f ? (char)bytes[i] : '.';
     }
     letters[size] = '\0';
-    kshell_print(COLOR_NORMAL, "%-*s %s\n", 3 * LINE, hex, letters);
+    kshell_print(COLOR_NORMAL, "%-*s %s\n", 3 * BYTES_IN_LINE, hex, letters);
+}
+
+/* "0000480010a0  54 77 6f 20  Two " */
+static void show_bytes(uintptr_t address, size_t size)
+{
+    kshell_print(COLOR_DIM, "%0*" PRIxPTR "  ", sizeof address > 4 ? 12 : 8, address);
+    if (mem_accessible((const void *)address, size, false))
+        print_bytes((const void *)address, size);
+    else
+        kshell_print(COLOR_ERROR, "can't be read\n");
 }
 
 static void run_ram(unsigned count, char **words)
@@ -267,20 +270,20 @@ static void run_ram(unsigned count, char **words)
     }
     if (size - 1 > UINTPTR_MAX - address) /* there is nothing after the last address */
         size = (uint64_t)(UINTPTR_MAX - address) + 1;
-    for (size_t at = 0; at < size; at += LINE)
-        show_bytes(address + at, size - at < LINE ? (size_t)(size - at) : LINE);
+    for (size_t at = 0; at < size; at += BYTES_IN_LINE)
+        show_bytes(address + at, size - at < BYTES_IN_LINE ? (size_t)(size - at) : BYTES_IN_LINE);
 }
 
 static void run_wram(unsigned count, char **words)
 {
     uintptr_t address;
-    unsigned char bytes[LINE];
+    unsigned char bytes[BYTES_IN_LINE];
     size_t size = count - 1;
 
     if (!read_address(words[0], &address))
         return;
-    if (size > LINE) {
-        kshell_print(COLOR_ERROR, "at most %d bytes at once\n", LINE);
+    if (size > BYTES_IN_LINE) {
+        kshell_print(COLOR_ERROR, "at most %d bytes at once\n", BYTES_IN_LINE);
         return;
     }
     for (size_t i = 0; i < size; i++) {

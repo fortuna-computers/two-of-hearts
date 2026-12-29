@@ -84,8 +84,8 @@ pixels <--- display.c <-+
 - `path.c` has the current folder, turns words into paths, and offers paths to Tab.
 - `line.c`, `less.c` and the parsers keep their state in structs, so tests use them alone.
 
-Local variables are small, and only what doesn't work after a crash allocates memory: `cd`, `ls` and the
-paths of Tab.
+Local variables are small, and only what doesn't work after a crash allocates memory: `cd`, `ls`, `read`,
+`hexdump`, `write` and the paths of Tab.
 
 ## Commands from a script
 
@@ -178,6 +178,10 @@ static char path[PATH_BYTES]; /* 1 KB: not for the stack */
 if (!path_of(words[0], path))
     return;
 ```
+
+`path_type` tells what is there, and `path_print_error` prints an error with the path. A command that
+takes something away, such as a message of a stream, asks `output_room` first whether it still fits in
+the output.
 
 The commands on drivers and modules, in `commands-parts.c`, know none of them: they use the
 tables of [parts](parts.md), so a new value or action appears by itself.

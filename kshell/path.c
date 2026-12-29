@@ -5,6 +5,7 @@
 #include "internal.h"
 #include "part.h"
 #include "platform.h"
+#include "resolver.h"
 #include "resolver/folder.h"
 
 static char folder[PATH_BYTES] = "/"; /* a clean path */
@@ -64,6 +65,29 @@ void path_hide_controls(char *text)
     for (; *text; text++)
         if ((unsigned char)*text < ' ' || *text == 0x7f)
             *text = '?';
+}
+
+void path_print_error(char *path, Error e)
+{
+    path_hide_controls(path);
+    kshell_print(COLOR_ERROR, "%s: %s\n", path, error_text(e));
+}
+
+Error path_type(const char *path, ResourceType *type)
+{
+    OpenResource *open;
+    Resource *resource;
+    Error e = resolver_open(path, OPEN_READ, &open);
+
+    if (e != OK)
+        return e;
+    e = resolver_begin(open, &resource);
+    if (e == OK) {
+        *type = resource->type;
+        resolver_end(open);
+    }
+    resolver_close(open);
+    return e;
 }
 
 /* ---- The prompt ---- */

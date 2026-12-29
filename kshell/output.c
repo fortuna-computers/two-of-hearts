@@ -34,6 +34,11 @@ OutputText output_text(void)
     return (OutputText){ .text = text, .size = size, .show_end = show_end };
 }
 
+size_t output_room(void)
+{
+    return cut || finished || size > KSHELL_OUTPUT_SIZE ? 0 : KSHELL_OUTPUT_SIZE - size;
+}
+
 static void set_color(KshellColor color)
 {
     if (color == last_color)

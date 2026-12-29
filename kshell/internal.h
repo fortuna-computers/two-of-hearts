@@ -1,5 +1,5 @@
 /* Shared by the files of kshell/ (and test/kshell) only. Local variables stay small, and nothing here
- * allocates memory, but for complete_path: the same code is to run after a crash, on what is left of
+ * allocates memory, but for complete_path and path_type: the same code is to run after a crash, on what is left of
  * a stack. */
 #ifndef KSHELL_INTERNAL_H
 #define KSHELL_INTERNAL_H
@@ -12,6 +12,7 @@
 #include "font.h"
 #include "key.h"
 #include "platform_limits.h"
+#include "resolver/resource.h"
 #include "utilities/utf8.h"
 
 /* ---- Colors ---- */
@@ -162,6 +163,9 @@ void output_show_end(void);
 
 void output_clear(void);
 
+/* How many bytes still fit, the marks of colors included. */
+size_t output_room(void);
+
 /* Ends the output's last line. From here on nothing can be added. */
 void output_finish(void);
 
@@ -281,6 +285,7 @@ extern const KshellCommand parts_commands[]; /* commands-parts.c */
 extern const KshellCommand check_commands[]; /* check.c */
 extern const KshellCommand system_commands[]; /* commands-system.c */
 extern const KshellCommand folders_commands[]; /* commands-folders.c */
+extern const KshellCommand contents_commands[]; /* commands-contents.c */
 
 #define MAX_WORDS (LINE_BYTES / 2 + 1)
 
@@ -301,6 +306,17 @@ typedef enum {
 TabResult command_complete(CommandTables tables, KshellLine *line);
 void command_list(CommandTables tables, const KshellLine *line);
 
+/* ---- Shared by commands (commands-system.c) ---- */
+
+#define BYTES_IN_LINE 16
+
+/* The rest of a line after its address: the bytes, at most BYTES_IN_LINE, in hexadecimal and as
+ * letters. */
+void print_bytes(const void *bytes, size_t size);
+
+/* All of the text, in this base, or hexadecimal after "0x", at most this number. */
+bool read_number(const char *text, int base, uint64_t most, uint64_t *number);
+
 /* ---- Paths (path.c) ---- */
 
 #define PATH_BYTES 1024 /* with the zero, as in the resolver */
@@ -319,6 +335,12 @@ const char *path_prompt(unsigned columns);
 
 /* For KshellCommand.complete: what is in the folder of this word. Nothing after a crash. */
 const char *complete_path(const char *word, unsigned n);
+
+/* The type of what is there, after following links. Not after a crash. */
+Error path_type(const char *path, ResourceType *type);
+
+/* "/sd/x: no such file or folder". Hides the controls of the path. */
+void path_print_error(char *path, Error e);
 
 /* Control characters, which names may have, become "?". */
 void path_hide_controls(char *text);

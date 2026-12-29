@@ -21,8 +21,9 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/command.c` | The tables of commands, words, Tab, `help` |
 | `kshell/commands-basic.c` | `log`, `restart`, `exit` |
 | `kshell/commands-parts.c` | `show`, `set`, `do` |
-| `kshell/path.c` | The current folder, words to whole paths, the prompt, and Tab for paths |
+| `kshell/path.c` | The current folder, words to whole paths, the type of what is there, the prompt, and Tab for paths |
 | `kshell/commands-folders.c` | `cd`, `ls` |
+| `kshell/commands-contents.c` | `read`, `hexdump`, `write` |
 | `kshell/commands-system.c` | `ps`, `tasks`, `heap`, `ram`, `wram` |
 | `kshell/crash.c` | After a kernel crash: finds the screen, shows the reason, and starts the same loop alone |
 | `kshell/check.c` | `check`: the parts, the free memory, the stacks |
@@ -31,6 +32,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `test/kshell/output.h` | Runs a command and compares its output, with what is in red |
 | `test/pc/kshell-parts.c` | `show`, `set`, `do` on the emulator's own drivers |
 | `test/pc/kshell-folders.c` | `cd`, `ls` and Tab with paths, on `/tmp` |
+| `test/pc/kshell-contents.c` | `read`, `hexdump`, `write`, on `/tmp`, streams in memory, a database and a block |
 | `test/pc/kshell-system.c` | `ps`, and `ram` where the memory ends |
 | `test/kshell/stack.c` | How much stack kshell needs |
 | `test/nano/kshell.c` | On the board: opened by an interrupt, typed in by `scripts/pc_link/board_tests.py` |
