@@ -71,6 +71,25 @@ static void use_screen(void)
     less_show(&less);
 }
 
+/* The editor, which only works before a crash. */
+static void use_editor(void)
+{
+    static Editor editor;
+
+    editor_open(&editor, "notes.txt", NULL, 0, 40, 6);
+    editor_key(&editor, 'a');
+    editor_key(&editor, KEY_ENTER);
+    editor_key(&editor, KEY_CTRL('K'));
+    editor_key(&editor, KEY_CTRL('U'));
+    editor_key(&editor, KEY_CTRL('F'));
+    editor_key(&editor, 'a');
+    editor_show(&editor);
+    editor_key(&editor, KEY_ENTER);
+    editor_show(&editor);
+    CHECK(editor.size == 2 && editor.cursor == 0);
+    editor_close(&editor);
+}
+
 typedef struct {
     void (*run)(void);
     atomic_bool over, released;
@@ -110,7 +129,7 @@ static size_t measure(void (*run)(void))
 
 void kernel_main(void)
 {
-    char text[100];
+    char text[140];
 
     resolver_init();
     ramdisk_init();
@@ -118,14 +137,16 @@ void kernel_main(void)
     view_prepare();
     size_t nothing = measure(do_nothing);
     size_t commands = measure(run_commands), screen = measure(use_screen);
-    size_t folders = measure(use_folders);
+    size_t folders = measure(use_folders), editor = measure(use_editor);
 
     snprintf(text, sizeof text,
-             "\nstack: %zu for nothing, %zu for commands, %zu for the screen, %zu for folders\n",
-             nothing, commands, screen, folders);
+             "\nstack: %zu for nothing, %zu for commands, %zu for the screen, %zu for folders, "
+             "%zu for the editor\n",
+             nothing, commands, screen, folders, editor);
     test_print(text);
     CHECK(nothing > 0 && commands > nothing && screen > nothing);
     CHECK(commands < nothing + MOST && screen < nothing + MOST);
     CHECK(folders < KSHELL_WORK_STACK_SIZE / 4 * 3);
+    CHECK(editor > nothing && editor < KSHELL_STACK_SIZE / 4 * 3);
     test_end();
 }

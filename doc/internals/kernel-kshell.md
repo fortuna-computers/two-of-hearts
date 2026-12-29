@@ -82,10 +82,13 @@ pixels <--- display.c <-+
   [`KSHELL_OUTPUT_SIZE`](platform.md#platform_limitsh). A byte from 0x10 to 0x1f in it is the color of
   what follows.
 - `path.c` has the current folder, turns words into paths, and offers paths to Tab.
-- `line.c`, `less.c` and the parsers keep their state in structs, so tests use them alone.
+- `editor.c` is an editor of texts of at most 1 MB: what the keys do to the text, and its screen. It
+  knows nothing of files, and no command uses it yet. After a key it writes only the row that changed
+  and the last one, unless more changed.
+- `line.c`, `less.c`, `editor.c` and the parsers keep their state in structs, so tests use them alone.
 
 Local variables are small, and only what doesn't work after a crash allocates memory: the
-commands on paths, and the paths and keys of Tab.
+commands on paths, the paths and keys of Tab, and the editor.
 
 ## Commands from a script
 

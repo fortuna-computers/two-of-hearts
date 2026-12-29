@@ -17,6 +17,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/view.c` | Not the kernel's module `view`. The display and the cable as one; borrows the screen, sets its mode, and leaves it black |
 | `kshell/output.c` | The 128 KB of a command's output, `kshell_print`, and its division into rows |
 | `kshell/less.c` | The mode for long output |
+| `kshell/editor.c` | The editor: a text in memory, its keys, its search and its screen; no files |
 | `kshell/line.c` | The line being typed, and the history |
 | `kshell/command.c` | The tables of commands, words, Tab, `help` |
 | `kshell/commands-basic.c` | `log`, `restart`, `exit` |
@@ -31,6 +32,8 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/check.c` | `check`: the parts, the free memory, the stacks |
 | `kernel/log.c` | `log_set_console` |
 | `test/kshell/*.c` | Each part alone, also on the board; `less.c` has the output too, and `line.c` UTF-8 |
+| `test/pc/kshell-editor.c` | What the editor draws, compared with a screen in memory |
+| `test/kshell/editor.h` | Keys at random, for the two tests of the editor |
 | `test/kshell/output.h` | Runs a command and compares its output, with what is in red |
 | `test/pc/kshell-parts.c` | `show`, `set`, `do` on the emulator's own drivers |
 | `test/pc/kshell-folders.c` | `cd`, `ls` and Tab with paths, on `/tmp` |
