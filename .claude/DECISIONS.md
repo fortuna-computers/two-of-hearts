@@ -533,3 +533,4 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
   - On the Nano, `/net/names/<address>` is "not supported": lwIP can't do it.
   - `/net/settings`: `name` (`two-of-hearts`), `set_clock` (yes), `clock_server` (`pool.ntp.org`).
   - Kshell: `wifi` (the state), `wifi scan`, `wifi join NAME` (asks for the password, shows the progress), `wifi forget NAME`; and `ping NAME`.
+- **2026-12-28, A server can also be created in `/net/connections` (7.15).** (Andre.) An entry with `type = "tcp server"` or `"udp server"` and `port`, where 0 is any free one; its `settings` show the real port, and its `data` gives the visitors or messages. Why: `ftpd` opens a temporary port for each file and tells the client its number, and ported programs do the same; the short path has no place to read it. The cost: one more `type`, and a second way to start a server. Rejected: each program trying ports until one is free.

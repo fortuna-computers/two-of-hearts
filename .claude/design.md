@@ -454,6 +454,7 @@ How a connection goes (Andre, 2026-12-28):
   3. Closing `data` ends the connection and removes `page1`. The kernel does the same when the program ends or crashes.
 - **Ending only the sending side**: `sending = false` in `settings`. The other side gets the end of the stream, and reading goes on.
 - **Server** (`telnetd`): opens `/net/tcp/server/23`, an error if another program has the port. Each read gives one visitor, `10.0.0.5:53124 /net/connections/7`. It opens `data` in that folder and talks, or hands it to another program. Any program can open it, but only once (DECISIONS "The stream of a visitor opens only once"). Closing the server's stream frees the port: visitors already opened go on, the others are closed.
+- **Server with control** (`ftpd`, for its temporary ports): an entry in `/net/connections` with `type = "tcp server"` or `"udp server"` and `port`, 0 for any free one, which `settings` then shows (DECISIONS "A server can also be created in `/net/connections`").
 - **UDP client**: opens `/net/udp/example.com:53`, writes a message, reads the answer.
 - **UDP server**: opens `/net/udp/server/5000`; `stream_read_from` gives a message and its sender. To answer, it opens the sender's address inside that path, writes and closes.
 - Connections made the short way are in `/net/connections` too, with a number for a name.
