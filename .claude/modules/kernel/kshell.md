@@ -102,3 +102,10 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - Long lines don't wrap: the view moves sideways.
   - Text up to 1 MB, as databases. A file that doesn't exist is created at the first save.
   - An ordinary file is written over the old one. Why: programs that have it open see the new text. The cost: a power cut at that instant can damage it. Rejected: a new file that then takes the name, which leaves them with the old one.
+- **2026-12-28, The current folder, `ls` and Tab with paths, as built (4.3a).**
+  - A word typed with a quote keeps its quotes when Tab completes it, also if the result needs none. Why: whoever typed one may go on with a name with spaces.
+  - Tab doesn't offer names with control characters. Why: a line can't hold a line end.
+  - `ls` of a link to a folder lists that folder; of any other link it shows the link. Why: one that leads nowhere must still be visible.
+  - A date of exactly 1970 shows as none. Why: `/` and `/dev` say so for what has no date.
+  - The prompt has at most 60 characters of the folder. Why: a fixed room, also after a crash.
+  - A `\` at the end of a word goes after the last quote. Why: inside, it would keep the quote open.
