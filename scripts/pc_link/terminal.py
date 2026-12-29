@@ -7,8 +7,8 @@ import termios
 LEAVE = b"\x1d"  # Ctrl-]
 
 
-def run_terminal(line, functions):
-    """Shows all that comes over the line, with the names missing in a crash report, and sends each
+def run_terminal(line, functions, greeting):
+    """Says the greeting once keys count. Shows all that comes over the line, with the names missing in a crash report, and sends each
     key at once, also Ctrl-C. Until Ctrl-], or until the other side closes the line; False then."""
     before = termios.tcgetattr(sys.stdin)
     raw = termios.tcgetattr(sys.stdin)
@@ -16,6 +16,7 @@ def run_terminal(line, functions):
     raw[3] &= ~(termios.ICANON | termios.ECHO | termios.ISIG | termios.IEXTEN)
     termios.tcsetattr(sys.stdin, termios.TCSADRAIN, raw)
     try:
+        print(greeting, flush=True)
         return _copy(line, functions)
     finally:
         termios.tcsetattr(sys.stdin, termios.TCSADRAIN, before)

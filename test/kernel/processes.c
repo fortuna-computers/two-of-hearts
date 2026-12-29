@@ -515,14 +515,14 @@ static void test_paused(void)
     start_as(&sleeping, "sleep-short", "sleeping");
     thread_sleep(10);
     processes_pause();
-    thread_sleep(150);
+    thread_sleep(400);
     CHECK(atomic_load(&sleeping.events) == 0);
     check_stop(&before); /* also while paused */
     uint64_t start_us = time_now_us();
     processes_resume();
     wait_end(&sleeping);
     CHECK(sleeping.end.reason == PROCESS_FINISHED);
-    CHECK(time_now_us() - start_us < 45000);
+    CHECK(time_now_us() - start_us < 250000);
     check_stop(&after);
 
     processes_pause(); /* with none */

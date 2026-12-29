@@ -350,8 +350,7 @@ def use_kshell(options):
         line = Emulator.open_line(options.dir)
         functions, opens = EmulatorFunctions(line.process()), "Ctrl-\\ opens"
     with contextlib.closing(line):
-        print(f"{opens} kshell; Ctrl-] leaves", flush=True)
-        if not run_terminal(line, functions):
+        if not run_terminal(line, functions, f"{opens} kshell; Ctrl-] leaves"):
             raise Failure("the cable is gone" if options.nano else "the emulator ended or restarted")
 
 

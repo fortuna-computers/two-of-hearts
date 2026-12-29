@@ -341,7 +341,7 @@ static void test_stop(void)
     begin();
     for (int i = 0; i < HELD; i++)
         CHECK(play_piece(i) == OK);
-    pause_ms(2);
+    pause_ms(7); /* the first is heard from the next slot on, up to 5 ms later */
     end();
     CHECK(atomic_load(&finished) == HELD);
     int gaps_before = atomic_load(&gaps);

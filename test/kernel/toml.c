@@ -542,11 +542,11 @@ static void test_limits(void)
     CHECK(toml_read(toml, size, KEEP_FREE, &root, &line) == OK && root->items[0]->count == size / 6);
     node_free(root);
 
-    /* Written, short items take more than the text they came from. */
-    size = (size_t)sprintf(toml, "a=[0");
-    for (; size < 800 * 1024; size += 2)
-        memcpy(toml + size, ",1", 2);
-    toml[size++] = ']';
+    /* Written, each quote takes two bytes. One text, since so many items don't fit in the Nano. */
+    size = (size_t)sprintf(toml, "a='");
+    memset(toml + size, '"', 600 * 1024);
+    size += 600 * 1024;
+    toml[size++] = '\'';
     CHECK(toml_read(toml, size, KEEP_FREE, &root, &line) == OK);
     CHECK(toml_write(root, &written, &written_size) == ERROR_FILE_TOO_BIG && !written);
     node_free(root);
