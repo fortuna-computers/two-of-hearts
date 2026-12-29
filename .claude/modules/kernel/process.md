@@ -69,6 +69,13 @@ What a program finds in its memory when it starts, and `process_start` with its 
   - A path may be as long as `ARGUMENTS_SIZE` when it comes from the program. Why: the resolver measures it only after cleaning it.
   - `ProcessInfo` has `parent` too.
 
+- **2026-12-29, Small choices of `/proc` (7.8a4).** (Claude.)
+  - Its folders have no `get`: the resolver takes the values of each name, such as `12/type`, from what `list` tells. Why: less code, and the details are in one place.
+  - A folder also tells the types `database`, `stream` and `block` (`kernel/resolver/folder.c`). Why: it said "file" for a database, and `ipc` needs the other two.
+  - `memory` counts code, variables, stack, and on the Nano the 16 KB for its calls, without the spare below each stack.
+  - `process_folder_init` is apart from `processes_init`. Why: a test can have programs without the resolver.
+  - A program's name is never cut in the middle of a character. Why: it is a text of a database.
+
 - **2026-12-28, Inherited resources are a label and something open (7.8b).** (Andre.) The list in the description has only resources that the parent has open, and the name: `InheritedResource`, "label". The child gets each with `get_inherited_stream` and its two sisters, and shares it with the parent, position included. Changes DECISIONS "What is handed over has a name" and "A program is started by a call of its own", which also had paths that the kernel opened. Why: one way instead of two, three fields fewer in a struct that is hard to change later, and the parent knows which file failed. The cost: the parent opens and closes each file itself, and one that forgets to close its end of a pipe leaves the reader waiting. Rejected: a path with `as` and `how` in the list; the names "hand over", "handle" and "shared"; numbers, as in Unix.
 
 - **2026-12-28, A thread gets a pointer, not a list of resources (7.8d).** (Andre, still a bit uncertain: OPEN_QUESTIONS.) `thread_start(name, run, data, stack, &number)`. Replaces DECISIONS "Starting a thread takes resources, not a pointer". Why: a thread can already use all that its program has open, so a list would only say which one is its own; it's also what Unix does. The cost: sharing memory no longer takes a deliberate effort.
