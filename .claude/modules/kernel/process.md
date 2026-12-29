@@ -170,6 +170,13 @@ What a program finds in its memory when it starts, `process_start` with its `Pro
   - When no area of the memory protection is left, it fails at once, without trying smaller pieces. Why: a smaller one needs an area too.
   - After an error the address and the size are 0. Why: as the handles of the other calls.
   - What counts for `memory_limit` is in `process.c`. Why: the stacks of 7.8d2 will use the same.
+- **2026-12-29, Small choices of a module in `/proc` (7.8e5).** (Claude.)
+  - `process_end` answers an `Error`, no longer a `bool`. Why: a module is there, but can't be ended, which isn't the same as no program.
+  - `processes_list` has the modules too, marked. Why: `ps` shows them, and whoever counts can skip them.
+  - `process_forget_all` leaves the other children with `parent` 0. Why: the next PC would hear of programs that it didn't start.
+  - A module's table of handles is never freed. Why: the counts go on, so an old number of the last PC never means something of the next one.
+  - At the end of the computer a module gets no "stop". Why: it has nothing to finish, and nobody waits for it.
+  - The calls with the kernel's memory answer what a program would get, and each is in the same file as the program's call, which uses it. Why: they can't become different. Those that the PC won't have aren't split.
 
 - **2026-12-28, Inherited resources are a label and something open (7.8b).** (Andre.) The list in the description has only resources that the parent has open, and the name: `InheritedResource`, "label". The child gets each with `get_inherited_stream` and its two sisters, and shares it with the parent, position included. Changes DECISIONS "What is handed over has a name" and "A program is started by a call of its own", which also had paths that the kernel opened. Why: one way instead of two, three fields fewer in a struct that is hard to change later, and the parent knows which file failed. The cost: the parent opens and closes each file itself, and one that forgets to close its end of a pipe leaves the reader waiting. Rejected: a path with `as` and `how` in the list; the names "hand over", "handle" and "shared"; numbers, as in Unix.
 
