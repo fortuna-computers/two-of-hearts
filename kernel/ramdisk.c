@@ -11,21 +11,16 @@
 #include "resolver.h"
 #include "resolver/db-key.h"
 #include "resolver/folder.h"
-#include "utilities/utf8.h"
+#include "resolver/named.h"
 
 #define PIECE_SIZE 4096
 #define FIRST_CAPACITY 4 /* pieces, in the first table of a file */
 #define BLOCK_COST 16    /* what the heap itself uses for each block, about */
-#define NAME_MAX_UNITS 255 /* in UTF-16, as on a card. In UTF-8 it always fits in NAME_SIZE */
 
 /* A file, folder or link. */
 typedef struct Entry Entry;
 struct Entry {
-    Resource resource;      /* first: who gets one gets its Entry */
-    Entry *folder;          /* NULL: the main one, or it was removed */
-    Entry *next, *previous; /* in its folder, in the order of id */
-    char *name;
-    uint64_t id; /* never used twice */
+    Named named; /* first */
     int64_t changed;
     bool executable, read_only;
     bool removed; /* freed when nobody has it open */
@@ -38,16 +33,7 @@ struct Entry {
     uint8_t **pieces;
     size_t count, capacity; /* of pieces */
     char *target;           /* a link */
-    Entry *first, *last;    /* a folder */
 };
-
-/* What a path leads to. */
-typedef struct {
-    Entry *folder; /* where it is or would be; NULL for the main folder itself */
-    const char *name;
-    size_t length;
-    Entry *entry; /* NULL: nothing there */
-} Found;
 
 static Lock ramdisk_lock; /* covers all that follows, and all entries */
 static Entry main_folder;
@@ -183,72 +169,47 @@ static void fill_with_zeros(Entry *e, size_t position, size_t end)
 
 /* ---- Entries ---- */
 
+static Entry *entry_of(Resource *resource)
+{
+    return (Entry *)resource;
+}
+
+/* NULL if there is none. */
+static Entry *entry_at(const NamedPlace *place)
+{
+    return (Entry *)place->there;
+}
+
 static void free_entry(Entry *e)
 {
     drop_pieces(e, 0);
     mem_free(e->target);
-    mem_free(e->name);
+    mem_free(e->named.name);
     mem_free(e);
-}
-
-static char *copy_text(const char *text, size_t length)
-{
-    char *copy = mem_alloc(length + 1);
-
-    if (copy) {
-        memcpy(copy, text, length);
-        copy[length] = '\0';
-    }
-    return copy;
-}
-
-static void put_in_folder(Entry *e, Entry *folder)
-{
-    e->folder = folder;
-    e->next = NULL;
-    e->previous = folder->last;
-    if (folder->last)
-        folder->last->next = e;
-    else
-        folder->first = e;
-    folder->last = e;
-}
-
-static void take_from_folder(Entry *e)
-{
-    if (e->previous)
-        e->previous->next = e->next;
-    else
-        e->folder->first = e->next;
-    if (e->next)
-        e->next->previous = e->previous;
-    else
-        e->folder->last = e->previous;
-    e->folder = e->next = e->previous = NULL;
 }
 
 static void set_functions(Resource *resource, ResourceType type);
 
 /* target: of a link, or NULL. */
-static Error make_entry(const Found *place, ResourceType type, const char *target, Entry **made)
+static Error make_entry(const NamedPlace *place, ResourceType type, const char *target, Entry **made)
 {
     size_t target_size = target ? strlen(target) : 0;
 
     if (sizeof(Entry) + place->length + 1 + target_size + 1 + 3 * BLOCK_COST > available())
         return ERROR_FILE_NO_SPACE;
     Entry *e = mem_alloc(sizeof *e);
-    char *name = copy_text(place->name, place->length);
-    char *target_copy = target ? copy_text(target, target_size) : NULL;
+    char *name = named_copy_text(place->name, place->length);
+    char *target_copy = target ? named_copy_text(target, target_size) : NULL;
     if (!e || !name || (target && !target_copy)) {
         mem_free(target_copy);
         mem_free(name);
         mem_free(e);
         return ERROR_FILE_NO_SPACE;
     }
-    *e = (Entry){ .name = name, .id = ++last_id, .changed = clock_now(),
+    *e = (Entry){ .named = { .name = name, .id = ++last_id }, .changed = clock_now(),
                   .size = target_size, .target = target_copy };
-    set_functions(&e->resource, type);
-    put_in_folder(e, place->folder);
+    set_functions(&e->named.resource, type);
+    named_put(&e->named, place->folder);
     files++;
     *made = e;
     return OK;
@@ -257,7 +218,7 @@ static Error make_entry(const Found *place, ResourceType type, const char *targe
 /* Its name goes now; the rest when nobody has it open. */
 static void remove_entry(Entry *e)
 {
-    take_from_folder(e);
+    named_take(&e->named);
     files--;
     e->removed = true;
     if (!e->open)
@@ -266,89 +227,20 @@ static void remove_entry(Entry *e)
 
 static void fill_details(const Entry *e, Details *details)
 {
-    *details = (Details){ .type = e->resource.type, .size = e->size, .changed = e->changed,
+    *details = (Details){ .type = e->named.resource.type, .size = e->size, .changed = e->changed,
                           .executable = e->executable, .read_only = e->read_only,
-                          .id = e->id, .device = device_number };
-}
-
-/* ---- Paths ---- */
-
-static bool is_name(const char *name, size_t length)
-{
-    size_t units = 0;
-
-    if (length == 0 || (length == 1 && name[0] == '.') ||
-        (length == 2 && name[0] == '.' && name[1] == '.'))
-        return false;
-    for (size_t at = 0; at < length;) {
-        uint32_t character;
-
-        at += utf8_decode(name + at, length - at, &character);
-        if (character == UTF8_INVALID)
-            return false;
-        units += character > 0xffff ? 2 : 1;
-    }
-    return units <= NAME_MAX_UNITS;
-}
-
-static Error check_path(const char *path)
-{
-    if (!*path)
-        return OK;
-    for (;;) {
-        size_t length = strcspn(path, "/");
-
-        if (!is_name(path, length))
-            return ERROR_FILE_BAD_NAME;
-        if (!path[length])
-            return OK;
-        path += length + 1;
-    }
-}
-
-static Entry *find_in_folder(const Entry *folder, const char *name, size_t length)
-{
-    for (Entry *e = folder->first; e; e = e->next)
-        if (strncmp(e->name, name, length) == 0 && !e->name[length])
-            return e;
-    return NULL;
-}
-
-/* OK also if there is nothing there, but its folder must exist. */
-static Error find_place(const char *path, Found *place)
-{
-    Error e = check_path(path);
-
-    *place = (Found){ .entry = &main_folder };
-    if (e != OK || !*path)
-        return e;
-    for (;;) {
-        place->folder = place->entry;
-        place->name = path;
-        place->length = strcspn(path, "/");
-        place->entry = find_in_folder(place->folder, path, place->length);
-        if (!path[place->length])
-            return OK;
-        if (!place->entry)
-            return ERROR_FILE_NOT_FOUND;
-        if (place->entry->resource.type != RESOURCE_FOLDER)
-            return place->entry->resource.type == RESOURCE_LINK ? ERROR_FILE_IS_LINK : ERROR_FILE_NOT_FOLDER;
-        path += place->length + 1;
-    }
-}
-
-static Entry *entry_of(Resource *resource)
-{
-    return (Entry *)resource;
+                          .id = e->named.id, .device = device_number };
 }
 
 /* A file was created, or closed after a change: those who subscribed to its folder hear of it. */
 static void tell_folder(const Entry *entry)
 {
-    if (entry->removed || !entry->folder->open)
+    Entry *folder = (Entry *)entry->named.folder;
+
+    if (entry->removed || !folder->open)
         return;
-    char *key = db_key_inside("", entry->name);
-    resolver_changed(&entry->folder->resource, key ? key : ""); /* without memory, all hear of it */
+    char *key = db_key_inside("", entry->named.name);
+    resolver_changed(&folder->named.resource, key ? key : ""); /* without memory, all hear of it */
     mem_free(key);
 }
 
@@ -507,7 +399,7 @@ static Error name_of_file(Resource *resource, char *name)
     lock(&ramdisk_lock);
     bool removed = entry->removed;
     if (!removed)
-        strcpy(name, entry->name);
+        strcpy(name, entry->named.name);
     unlock(&ramdisk_lock);
     return removed ? ERROR_NOT_FOUND : OK;
 }
@@ -537,12 +429,10 @@ static Error read_target(Resource *resource, char *path, size_t size)
 static bool next_in_folder(const Entry *folder, uint64_t *last, char *name, Details *details)
 {
     lock(&ramdisk_lock);
-    const Entry *e = folder->first; /* none in a folder that was removed */
-    while (e && e->id <= *last)
-        e = e->next;
+    const Entry *e = (const Entry *)named_after(&folder->named, *last); /* none in a removed folder */
     if (e) {
-        *last = e->id;
-        strcpy(name, e->name);
+        *last = e->named.id;
+        strcpy(name, e->named.name);
         fill_details(e, details);
         details->id = 0; /* as in every list */
     }
@@ -562,7 +452,7 @@ static Error list_all(const Entry *folder, char *name, Names *names)
 }
 
 /* The one with the name of this key. target: for TARGET_SIZE bytes, empty if it isn't a link. */
-static Error look(const Entry *folder, const char *key, char *name, const char **field,
+static Error look(Entry *folder, const char *key, char *name, const char **field,
                   Details *details, char *target)
 {
     Error e = folder_split(key, name, field);
@@ -570,7 +460,8 @@ static Error look(const Entry *folder, const char *key, char *name, const char *
     if (e != OK)
         return e;
     lock(&ramdisk_lock);
-    const Entry *entry = find_in_folder(folder, name, strlen(name));
+    NamedPlace place = named_in(&folder->named, name);
+    const Entry *entry = entry_at(&place);
     if (entry) {
         fill_details(entry, details);
         strcpy(target, entry->target ? entry->target : "");
@@ -620,53 +511,30 @@ static Error check_remove(const Entry *entry)
 {
     if (entry->read_only)
         return ERROR_FILE_READ_ONLY;
-    return entry->first ? ERROR_FILE_NOT_EMPTY : OK;
+    return entry->named.first ? ERROR_FILE_NOT_EMPTY : OK;
 }
 
 /* May this entry go to that place? */
-static Error check_rename(const Entry *entry, const Found *to)
+static Error check_rename(const Entry *entry, const NamedPlace *to)
 {
-    for (const Entry *above = to->folder; above; above = above->folder)
-        if (above == entry) /* it would be inside itself */
-            return ERROR_BAD_REQUEST;
-    if (!to->entry || to->entry == entry)
-        return OK;
-    if (entry->resource.type == RESOURCE_FOLDER && to->entry->resource.type != RESOURCE_FOLDER)
-        return ERROR_FILE_NOT_FOLDER;
-    if (entry->resource.type != RESOURCE_FOLDER && to->entry->resource.type == RESOURCE_FOLDER)
-        return ERROR_FILE_IS_FOLDER;
-    return check_remove(to->entry);
+    const Entry *there = entry_at(to);
+    Error e = named_check_move(&entry->named, to);
+
+    return e != OK || !there || there == entry ? e : check_remove(there);
 }
 
 /* With the lock. */
-static Error rename_entry(Entry *entry, const Found *to)
+static Error rename_entry(Entry *entry, const NamedPlace *to)
 {
     Error e = check_rename(entry, to);
 
-    if (e != OK || to->entry == entry)
+    if (e != OK || entry_at(to) == entry)
         return e;
-    char *name = copy_text(to->name, to->length);
-    if (!name)
+    if (!named_move(&entry->named, to, &last_id))
         return ERROR_FILE_NO_SPACE;
-    if (to->entry)
-        remove_entry(to->entry);
-    mem_free(entry->name);
-    entry->name = name;
-    if (entry->folder != to->folder) {
-        take_from_folder(entry);
-        entry->id = ++last_id; /* it goes last in a list in the order of id */
-        put_in_folder(entry, to->folder);
-    }
+    if (to->there)
+        remove_entry(entry_at(to));
     return OK;
-}
-
-/* What has this name in a folder, or would. */
-static Found place_in(Entry *folder, const char *name)
-{
-    size_t length = strlen(name);
-
-    return (Found){ .folder = folder, .name = name, .length = length,
-                    .entry = find_in_folder(folder, name, length) };
 }
 
 static void edit(Entry *entry, const FolderChange *c)
@@ -683,65 +551,67 @@ static void edit(Entry *entry, const FolderChange *c)
 static Error check_change(Entry *folder, const FolderChange *c, const DbChange *first,
                           const DbChange *now)
 {
-    if (!is_name(c->name, strlen(c->name)))
+    if (!named_is_name(c->name, strlen(c->name)))
         return ERROR_FILE_BAD_NAME;
     if (folder->removed)
         return ERROR_FILE_NOT_FOUND;
     if (folder_changes_name(first, now, c->name))
         return OK;
 
-    Found at = place_in(folder, c->name);
+    NamedPlace at = named_in(&folder->named, c->name);
+    Entry *entry = entry_at(&at);
     if (c->action == FOLDER_CREATE) {
-        if (at.entry)
+        if (entry)
             return ERROR_FILE_EXISTS;
         return c->type == RESOURCE_FOLDER && c->set_executable ? ERROR_NOT_SUPPORTED : OK;
     }
-    if (!at.entry)
+    if (!entry)
         return ERROR_FILE_NOT_FOUND;
     if (c->action == FOLDER_REMOVE)
-        return check_remove(at.entry);
+        return check_remove(entry);
     if (c->action == FOLDER_EDIT)
-        return at.entry->resource.type == RESOURCE_FOLDER && c->set_executable
+        return entry->named.resource.type == RESOURCE_FOLDER && c->set_executable
                    ? ERROR_NOT_SUPPORTED : OK;
 
-    if (!is_name(c->new_name, strlen(c->new_name)))
+    if (!named_is_name(c->new_name, strlen(c->new_name)))
         return ERROR_FILE_BAD_NAME;
     if (entry_of(c->to)->removed)
         return ERROR_FILE_NOT_FOUND;
     if (folder_changes_name(first, now, c->new_name))
         return OK;
-    Found to = place_in(entry_of(c->to), c->new_name);
-    if (to.entry && to.entry != at.entry && !c->replace)
+    NamedPlace to = named_in(&entry_of(c->to)->named, c->new_name);
+    if (to.there && to.there != at.there && !c->replace)
         return ERROR_FILE_EXISTS;
-    return check_rename(at.entry, &to);
+    return check_rename(entry, &to);
 }
 
 static Error make_change(Entry *folder, const FolderChange *c)
 {
-    Found at = place_in(folder, c->name);
+    NamedPlace at = named_in(&folder->named, c->name);
+    Entry *entry = entry_at(&at);
 
     if (c->action == FOLDER_CREATE) {
-        Error e = at.entry ? ERROR_FILE_EXISTS : make_entry(&at, c->type, c->target, &at.entry);
+        Error e = entry ? ERROR_FILE_EXISTS : make_entry(&at, c->type, c->target, &entry);
         if (e == OK)
-            edit(at.entry, c);
+            edit(entry, c);
         return e;
     }
-    if (!at.entry)
+    if (!entry)
         return ERROR_FILE_NOT_FOUND;
     if (c->action == FOLDER_EDIT) {
-        edit(at.entry, c);
+        edit(entry, c);
         return OK;
     }
     if (c->action == FOLDER_REMOVE) {
-        Error e = check_remove(at.entry);
+        Error e = check_remove(entry);
         if (e == OK)
-            remove_entry(at.entry);
+            remove_entry(entry);
         return e;
     }
-    Found to = place_in(entry_of(c->to), c->new_name);
-    if (to.entry && to.entry != at.entry && !c->replace)
+    NamedPlace to = named_in(&entry_of(c->to)->named, c->new_name);
+    if (to.there && to.there != at.there && !c->replace)
         return ERROR_FILE_EXISTS;
-    return rename_entry(at.entry, &to);
+    return rename_entry(entry, &to);
 }
 
 static Error update_folder(Resource *resource, const DbChange *changes)
@@ -804,13 +674,14 @@ static void set_functions(Resource *resource, ResourceType type)
 /* With the lock. */
 static Error find_to_open(const char *path, unsigned how, Entry **entry)
 {
-    Found place;
-    Error e = find_place(path, &place);
+    NamedPlace place;
+    Error e = named_find(&main_folder.named, path, &place);
+    Entry *there = entry_at(&place);
 
-    *entry = place.entry;
+    *entry = there;
     if (e != OK)
         return e;
-    if (!place.entry) {
+    if (!there) {
         if (!(how & (OPEN_CREATE | OPEN_NEW)))
             return ERROR_FILE_NOT_FOUND;
         e = make_entry(&place, RESOURCE_FILE, NULL, entry);
@@ -820,14 +691,14 @@ static Error find_to_open(const char *path, unsigned how, Entry **entry)
     }
     if (how & OPEN_NEW)
         return ERROR_FILE_EXISTS;
-    if (place.entry->resource.type != RESOURCE_FILE)
+    if (there->named.resource.type != RESOURCE_FILE)
         return OK;
-    if ((how & OPEN_WRITE) && place.entry->read_only)
+    if ((how & OPEN_WRITE) && there->read_only)
         return ERROR_FILE_READ_ONLY;
     if (how & OPEN_EMPTY) {
-        cut(place.entry, 0);
-        place.entry->written = true;
-        place.entry->changed = clock_now();
+        cut(there, 0);
+        there->written = true;
+        there->changed = clock_now();
     }
     return OK;
 }
@@ -841,7 +712,7 @@ static Error open_inside(void *instance, const char *inside, unsigned how, Resou
     Error e = find_to_open(inside, how, &entry);
     if (e == OK) {
         entry->open = true;
-        *resource = &entry->resource;
+        *resource = &entry->named.resource;
     }
     unlock(&ramdisk_lock);
     return e;
@@ -871,8 +742,8 @@ void ramdisk_init(void)
 {
     lock_init(&ramdisk_lock);
     device_number = resolver_new_device_number();
-    main_folder = (Entry){ .id = ++last_id, .changed = clock_now() };
-    set_functions(&main_folder.resource, RESOURCE_FOLDER);
+    main_folder = (Entry){ .named.id = ++last_id, .changed = clock_now() };
+    set_functions(&main_folder.named.resource, RESOURCE_FOLDER);
     part_register(&part);
     if (!resolver_add("tmp", open_inside, NULL))
         kernel_crash("no memory for /tmp");
