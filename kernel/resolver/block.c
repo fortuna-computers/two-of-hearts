@@ -1,4 +1,4 @@
-/* Blocks, for the kernel and later programs: files, what modules give as a block, and the text of
+/* Blocks, for the kernel and programs: files, what modules give as a block, and the text of
  * databases. */
 #include "block.h"
 
@@ -160,6 +160,11 @@ Error block_info(Block *b, Details *details)
 {
     enter(b);
     return leave(b, resource_info(b->open, b->draft, details));
+}
+
+bool block_may_write(const Block *b)
+{
+    return b->how & OPEN_WRITE;
 }
 
 Error block_resize(Block *b, uint64_t size)

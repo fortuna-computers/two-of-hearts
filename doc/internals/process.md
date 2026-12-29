@@ -71,7 +71,8 @@ memory; beyond that, opening is `ERROR_NO_MEMORY`.
 
 **Closing** takes the handle away at once. If other threads of the program are in a call with it, their waits end
 with `ERROR_GONE`, and what was open closes when the last of those calls has ended. If something couldn't be saved
-then, there is nobody to tell, so the log says it.
+then, there is nobody to tell, so the log says it. Closing a block also takes its
+[mapped memory](block.md#from-a-program) from the program, at once.
 
 **When the program ends**, all that it had open is closed, before its ended event:
 
@@ -84,7 +85,8 @@ then, there is nobody to tell, so the log says it.
 3.120 program: ERROR: hello (3): what it wrote couldn't be saved: not valid TOML or JSON
 ```
 
-What was written to a file as a stream is there in both cases.
+What was written to a file as a stream or a block is there in both cases, also through the memory of a
+[mapped](block.md#mapping) one.
 
 ## What a program inherits
 
@@ -116,6 +118,8 @@ e = get_inherited_stream("output", &output);
   `process_start` returns, or even in another thread during it. A child that crashes takes nothing from the parent.
 - **A label** has 1 to 31 bytes of UTF-8, and is there only once. The same thing may have two labels, such as
   `output` and `error`: the child then has two handles, and closes both.
+- A block that the parent has mapped isn't mapped in the child until it calls `block_map` itself. Then both have the
+  same memory.
 - What the program doesn't ask for stays open until it ends.
 - A program that starts another passes on what it wants of what it got, in the same way.
 

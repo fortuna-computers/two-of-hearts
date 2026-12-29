@@ -13,6 +13,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/process/calls-process.c` | The calls about programs: `process_start`, and copying its description; `get_inherited` |
 | `kernel/process/handles.h`, `.c` | What a program has open: the table from number to thing, the calls in progress on each, closing, and the end |
 | `kernel/process/calls-streams.c` | The calls for streams |
+| `kernel/process/calls-blocks.c` | The calls for blocks. The memory of a mapped one is given and taken in `handles.c` |
 | `kernel/process/inherited.h`, `.c` | What a program inherits: held while it starts, given to it, and found by its label |
 | `kernel/process/calls-databases.c` | The calls for databases and folders |
 | `kernel/process/names.h`, `.c` | The names that programs registered: the list, and their links and folders in `/proc` |
@@ -32,6 +33,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/kernel/process-start.c` | Programs that start others, with `start-other.c`, `start-wait.c`, `start-five.c` and `start-wrong.c` of `test/programs/` |
 | `test/kernel/process-folder.c` | `/proc`: names, `info`, removing, what is open while its program ends, many threads |
 | `test/kernel/process-streams.c` | Handles, with threads of the kernel, and the calls for streams, with `use-streams.c` of `test/programs/` |
+| `test/kernel/process-blocks.c` | The calls for blocks and what they map, with `use-blocks.c` of `test/programs/` |
 | `test/kernel/process-inherited.c` | What programs inherit, with `inherit.c` of `test/programs/` |
 | `test/kernel/process-databases.c` | The calls for databases, with `use-databases.c` of `test/programs/`; only in the emulator, as the two below |
 | `test/kernel/process-names.c`, `process-settings.c` | Registered names, with `register.c` of `test/programs/`, and `12/settings`; only in the emulator, for lack of room in the board's test build |

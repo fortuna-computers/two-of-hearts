@@ -213,6 +213,7 @@ A program runs in the processor's user mode, where it can touch only:
 | its code and constants, and the variables that only the loader fills in | read, run |
 | its other variables | read, write |
 | its part of the stack | read, write |
+| what the kernel gave it, such as a [mapped block](block.md#from-a-program) | read, and write if it may |
 | the kernel's code and constants, and the chip's ROM | read, run |
 
 Anything else ends it as a [crash](#a-program-that-crashes): the kernel's variables, the free memory,
@@ -226,7 +227,8 @@ then programs can touch all of the memory. The first line of the log says `memor
 `off`. A program's file is the same for both.
 
 - **The areas** are entries of the processor's list (PMP), which `platform/nano/protection.c` describes. It
-  replaces IDF's own list. Eight entries are free. The list is written again each time a program goes on.
+  replaces IDF's own list. Eight entries are for what the program [was given](platform.md#code_add_memory), one
+  each. The program's part of the list is written again each time it goes on.
 - **A call** is the instruction `ecall`. The gate that a program receives is in a page of 128 bytes that
   all programs may run (`traps.S`), and the function where the program starts returns there too.
 - **What interrupts a program**, a call, an interrupt or a fault, comes to the tables in `traps.S`, on core
@@ -250,7 +252,7 @@ The lowest part of the thread's stack, about 1.5 KB, isn't the program's: 1 KB i
 after an overflow, and the rest is where FreeRTOS saves the registers of floating point and of the other
 coprocessors.
 
-A call that does nothing takes 0.96 us, and 0.64 without memory protection. A line of the log with a
+A call that does nothing takes 1.06 us, and 0.64 without memory protection. A line of the log with a
 number in floating point uses 790 bytes of the kernel's stack.
 
 FreeRTOS finds the limits of a stack, for the guard that notices an overflow, and that save area in

@@ -4,8 +4,7 @@
 #include <string.h>
 
 #include "platform.h"
-#include "platform_limits.h"
-#include "resolver/db-node.h"
+#include "resolver/mapping.h"
 
 /* The memory is freed by whoever finds that the other half is over: its users, or its owner. */
 enum { USED = 1, REMOVED = 2 };
@@ -20,11 +19,9 @@ typedef struct {
 
 static char *allocate(uint64_t size)
 {
-    NodeLimit limit = { .keep_free = MEMORY_KEPT_FREE };
-
     if (size > SIZE_MAX)
         return NULL;
-    return node_memory(&limit, size ? (size_t)size : 1);
+    return mapping_memory(size ? (size_t)size : 1);
 }
 
 /* With the lock. Nobody has it mapped: the resolver sees to that. */

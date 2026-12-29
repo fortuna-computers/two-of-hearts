@@ -34,6 +34,24 @@ void *mem_alloc(size_t size)
     return p;
 }
 
+void *mem_alloc_area(size_t *size)
+{
+    if (!PROTECT_PROGRAMS)
+        return mem_alloc(*size);
+    if (*size > MEMORY_SIZE)
+        return NULL;
+
+    size_t area = area_size(*size);
+    void *p = heap_caps_aligned_alloc(area, area, MALLOC_CAP_SPIRAM);
+    if (!p) {
+        threads_free_ended();
+        p = heap_caps_aligned_alloc(area, area, MALLOC_CAP_SPIRAM);
+    }
+    if (p)
+        *size = area;
+    return p;
+}
+
 void mem_free(void *p)
 {
     heap_caps_free(p);

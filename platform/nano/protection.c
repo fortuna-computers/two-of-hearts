@@ -9,6 +9,8 @@
  *            code ends (read, write), 8, 9 its stack (read, write). traps.S writes their addresses
  *   10 to 13, 16 to 19  the kernel's code and constants in the PSRAM, locked
  *   14       the registers of the peripherals: nothing, hiding 27
+ *   15, 24 to 26, 28 to 31  the memory that the running program was given, such as a mapped block; each is a
+ *            power of two that begins at a multiple of itself (NAPOT). traps.S writes them whole
  *   20 to 23 the kernel's code in the internal memory, locked
  *   27       locked by the bootloader on core 0: the registers of the peripherals
  *

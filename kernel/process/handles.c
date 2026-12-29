@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "block.h"
 #include "database.h"
 #include "kernel.h"
 #include "log.h"
@@ -72,12 +73,13 @@ static bool put(Handles *handles, Shared *shared, long *handle)
     place->count = place->count == UINT16_MAX ? 1 : place->count + 1;
     place->shared = shared;
     place->inherited = false;
+    place->mapped = NULL;
     handles->first_free = i + 1;
     *handle = handle_of(i, place->count);
     return true;
 }
 
-/* The calls that wait on it end. */
+/* The calls that wait on it end, and the program may no longer use its memory. */
 static Shared *take(Process *process, HandlePlace *place)
 {
     size_t i = (size_t)(place - process->handles.places);
@@ -85,6 +87,9 @@ static Shared *take(Process *process, HandlePlace *place)
     Shared *shared = place->shared;
 
     place->shared = NULL;
+    if (place->mapped && process->code)
+        code_remove_memory(process->code, place->mapped);
+    place->mapped = NULL;
     if (i < process->handles.first_free)
         process->handles.first_free = i;
     for (HandleUse *use = uses; use; use = use->next)
@@ -103,6 +108,8 @@ static Error close_open(const Shared *shared, bool abandon)
     switch (shared->type) {
     case HANDLE_STREAM:
         return abandon ? stream_abandon(shared->open) : stream_close(shared->open);
+    case HANDLE_BLOCK:
+        return abandon ? block_abandon(shared->open) : block_close(shared->open);
     case HANDLE_DATABASE:
         if (!abandon)
             return db_close(shared->open);
@@ -111,8 +118,6 @@ static Error close_open(const Shared *shared, bool abandon)
     case HANDLE_KEYS:
         db_keys_end(shared->open);
         return OK;
-    case HANDLE_BLOCK:
-        break;
     }
     kernel_crash("a handle of type %d", shared->type);
 }
@@ -246,6 +251,31 @@ void handle_end(Process *process, long handle)
         mem_free(use);
     unlock(&handles_lock);
     leave_and_log(process, shared, false);
+}
+
+Error handle_add_memory(Process *process, long handle, void *memory, size_t size, bool write)
+{
+    lock(&handles_lock);
+    HandlePlace *place = find(&process->handles, handle);
+    bool open = place, has = place && place->mapped;
+    unlock(&handles_lock);
+    if (!open)
+        return ERROR_STOPPED;
+    if (has)
+        return OK;
+
+    Error e = code_add_memory(process->code, memory, size, write);
+    if (e != OK)
+        return e;
+    lock(&handles_lock);
+    place = find(&process->handles, handle);
+    open = place;
+    if (open && !place->mapped)
+        place->mapped = memory;
+    else /* another thread closed it, or did the same */
+        code_remove_memory(process->code, memory);
+    unlock(&handles_lock);
+    return open ? OK : ERROR_STOPPED;
 }
 
 Error handle_close(Process *process, long handle, HandleType type)

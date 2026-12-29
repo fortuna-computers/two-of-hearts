@@ -35,6 +35,13 @@ enum {
     CALL_DB_KEYS_NEXT = 26,
     CALL_DB_KEYS_ENTER = 27,
     CALL_DB_KEYS_END = 28,
+    CALL_BLOCK_OPEN = 29,
+    CALL_BLOCK_CLOSE = 30,
+    CALL_BLOCK_READ = 31,
+    CALL_BLOCK_WRITE = 32,
+    CALL_BLOCK_SIZE = 33,
+    CALL_BLOCK_RESIZE = 34,
+    CALL_BLOCK_MAP = 35,
 };
 
 /* What a handle is of. Call 13 gets one of the first three. */

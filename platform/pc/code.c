@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <execinfo.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <link.h>
 #include <poll.h>
 #include <signal.h>
@@ -16,6 +17,7 @@
 #include <unistd.h>
 
 #include "elf-check.h"
+#include "given-memory.h"
 #include "kernel.h"
 #include "log.h"
 #include "pc.h"
@@ -28,6 +30,8 @@ struct Code {
     size_t memory; /* counted towards the limit */
     uintptr_t page; /* Linux's size of a page */
     uintptr_t base; /* add it to the file's addresses */
+    Lock giving;    /* for the changes of given */
+    GivenList given;
     size_t count;
     ElfW(Phdr) segments[];
 };
@@ -115,6 +119,7 @@ CodeStatus code_load(const char *name, const void *file, size_t size, Code **out
     Code *code = calloc(1, sizeof *code + segments_size);
     if (!code)
         return CODE_NO_MEMORY;
+    lock_init(&code->giving);
     code->file = -1;
     code->page = (uintptr_t)sysconf(_SC_PAGESIZE);
     code->count = header.e_phnum;
@@ -144,6 +149,7 @@ void code_unload(Code *code)
     if (code->file >= 0)
         close(code->file);
     memory_release(code->memory);
+    given_free(&code->given);
     free(code);
 }
 
@@ -175,6 +181,23 @@ static bool touches_read_only(const Code *code, uintptr_t p, size_t size)
     return false;
 }
 
+Error code_add_memory(Code *code, void *start, size_t size, bool write)
+{
+    GivenPiece *piece;
+
+    lock(&code->giving);
+    Error e = given_add(&code->given, start, size, write, INT_MAX, &piece);
+    unlock(&code->giving);
+    return e;
+}
+
+void code_remove_memory(Code *code, void *start)
+{
+    lock(&code->giving);
+    given_remove(&code->given, start);
+    unlock(&code->giving);
+}
+
 /* Also called by checks.c, under its rules. */
 bool code_owns_memory(const void *pointer, size_t size, bool write)
 {
@@ -186,7 +209,9 @@ bool code_owns_memory(const void *pointer, size_t size, bool write)
     if (size == 0 || inside(p, size, t->program.stack_start, t->program.stack_end))
         return true;
 
-    const Code *code = t->program.code;
+    Code *code = t->program.code;
+    if (given_owns(&code->given, p, size, write))
+        return true;
     for (size_t i = 0; i < code->count; i++) {
         const ElfW(Phdr) *s = &code->segments[i];
         uintptr_t start = code->base + s->p_vaddr;

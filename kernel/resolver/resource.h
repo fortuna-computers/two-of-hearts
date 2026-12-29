@@ -94,6 +94,8 @@ struct Resource {
     Error (*size)(Resource *resource, uint64_t *size);
     Error (*resize)(Resource *resource, uint64_t size);
     Error (*flush)(Resource *resource);
+    /* Its memory, which stays while it is open: from mapping_memory (mapping.h), or programs on the board
+     * can't map it. */
     Error (*map)(Resource *resource, void **memory);
 
     /* A file. All its contents, or nothing: also after a power cut the file has the old ones or the

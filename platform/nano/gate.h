@@ -44,11 +44,15 @@
 #define REGISTER_RESULT 48
 #define REGISTER_ARGS 52
 #define REGISTER_S0 76
+#define REGISTER_GIVEN 80 /* the address of the program's GivenAreas */
 #define REGISTER_RA 92
 #define REGISTERS_SIZE 96
 
 /* The processor's list of areas: the first of the 5 entries that are the running program's. */
 #define PROGRAM_ENTRY 5
 #define PROGRAM_PAGE_SIZE 128 /* the smallest area */
+
+/* In struct GivenAreas of nano.h, after the 8 addresses. */
+#define GIVEN_AREAS_RULES 32
 
 #endif

@@ -3,6 +3,7 @@
 #include <limits.h>
 #include <stdlib.h>
 
+#include "../programs/touch.h"
 #include "running.h"
 
 /* Of an ELF file: how long its header is, and where the number of the processor starts. */
@@ -146,6 +147,116 @@ static void test_memory(void)
 
     check_finished(run(code, answer_memory, &kernel_variable), 0);
     code_unload(code);
+}
+
+/* ---- Memory that it was given ---- */
+
+/* Is a program that touches what isn't its own refused? In the emulator, only by make test-memory, and
+ * its test is test/pc/checks.c. */
+#if defined ESP_PLATFORM && PROTECT_PROGRAMS
+#define PROTECTED true
+#define MOST_GIVEN 8
+#else
+#define PROTECTED false
+#define MOST_GIVEN 40
+#endif
+
+typedef struct {
+    Code *code;
+    int operation;
+    uint32_t *at;
+    void (*in_call)(void); /* or NULL */
+} Given;
+
+static long tell_given(void *context, long number, const long args[6])
+{
+    Given *given = context;
+
+    (void)args;
+    if (number == TOUCH_WHAT)
+        return given->operation;
+    if (given->in_call)
+        given->in_call();
+    return (long)given->at;
+}
+
+static CodeEnd touch(Code *code, int operation, uint32_t *at)
+{
+    return run(code, tell_given, &(Given){ .operation = operation, .at = at });
+}
+
+static Code *touching;
+static char *area;
+
+static void give_and_take(void)
+{
+    enum { SIZE = 1000 };
+
+    CHECK(!code_owns_memory(area, 1, false));
+    CHECK(code_add_memory(touching, area, SIZE, false) == OK);
+    CHECK(code_owns_memory(area, SIZE, false) && code_owns_memory(area + SIZE - 1, 1, false));
+    CHECK(!code_owns_memory(area, 1, true) && !code_owns_memory(area + 1, SIZE, false));
+    CHECK(!code_owns_memory(area + SIZE, 1, false) && !code_owns_memory(area - 1, 1, false));
+    CHECK(code_add_memory(touching, area, SIZE, true) == OK && code_owns_memory(area, SIZE, true));
+    code_remove_memory(touching, area);
+    CHECK(code_owns_memory(area, SIZE, false));
+    code_remove_memory(touching, area);
+    CHECK(!code_owns_memory(area, 1, false));
+    CHECK(code_add_memory(touching, area, SIZE, true) == OK); /* for the program */
+}
+
+static void test_given_memory(void)
+{
+    Code *other = load("touch");
+    size_t size = 1000;
+
+    touching = load("touch");
+    area = mem_alloc_area(&size);
+    CHECK(area != NULL && size >= 1000);
+    check_finished(run(touching, tell_given, &(Given){ .operation = TOUCH_WRITE, .at = (uint32_t *)area,
+                                                       .in_call = give_and_take }), 0);
+    CHECK(*(uint32_t *)area == 1);
+    if (PROTECTED) {
+        CHECK(touch(other, TOUCH_READ, (uint32_t *)area).reason == CODE_CRASHED);
+        CHECK(code_add_memory(other, area, 1000, false) == OK);
+        CHECK(code_add_memory(other, area + 256, 1000, false) == ERROR_NO_MEMORY);
+        check_finished(touch(other, TOUCH_READ, (uint32_t *)area), 1);
+        CHECK(touch(other, TOUCH_WRITE, (uint32_t *)area).reason == CODE_CRASHED);
+        CHECK(touch(touching, TOUCH_RUN, (uint32_t *)area).reason == CODE_CRASHED);
+        code_remove_memory(touching, area);
+        CHECK(touch(touching, TOUCH_WRITE, (uint32_t *)area).reason == CODE_CRASHED);
+    }
+    code_unload(other);
+    code_unload(touching); /* the rest goes with it */
+    mem_free(area);
+}
+
+static void test_many_given(void)
+{
+    static uint32_t *areas[MOST_GIVEN + 1];
+    Code *code = load("touch");
+
+    for (int i = 0; i <= MOST_GIVEN; i++) {
+        size_t size = (size_t)40 << i % 8;
+
+        areas[i] = mem_alloc_area(&size);
+        CHECK(areas[i] != NULL);
+        CHECK(code_add_memory(code, areas[i], (size_t)40 << i % 8, true) ==
+              (i < MOST_GIVEN || !PROTECTED ? OK : ERROR_NO_MEMORY));
+    }
+    for (int i = 0; i < MOST_GIVEN; i++) {
+        check_finished(touch(code, TOUCH_WRITE, areas[i]), 0);
+        CHECK(*areas[i] == 1);
+    }
+    code_remove_memory(code, areas[2]);
+    if (PROTECTED) {
+        CHECK(touch(code, TOUCH_WRITE, areas[2]).reason == CODE_CRASHED);
+        CHECK(code_add_memory(code, areas[MOST_GIVEN], 40, true) == OK);
+    }
+    check_finished(touch(code, TOUCH_WRITE, areas[MOST_GIVEN]), 0);
+    code_unload(code);
+    for (int i = 0; i <= MOST_GIVEN; i++)
+        mem_free(areas[i]);
 }
 
 static long stop_myself(void *context, long number, const long args[6])
@@ -461,6 +572,8 @@ void kernel_main(void)
     test_results();
     test_gate();
     test_memory();
+    test_given_memory();
+    test_many_given();
     test_start();
     test_start_interrupted();
     test_stop_oneself();

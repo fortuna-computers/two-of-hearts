@@ -1,4 +1,5 @@
 /* Running programs. The changes of stack are in gate.S, the loading in load.c. */
+#include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -40,7 +41,8 @@ typedef struct {
     long result;
     long args[6];
     uintptr_t s0;
-    uintptr_t unused[2];
+    const GivenAreas *given;
+    uintptr_t unused;
     uintptr_t no_caller, ra; /* where the crash report looks for the functions: the list ends here */
 } Registers;
 
@@ -55,6 +57,8 @@ _Static_assert(offsetof(Registers, areas) == REGISTER_AREAS, "gate.h");
 _Static_assert(offsetof(Registers, result) == REGISTER_RESULT, "gate.h");
 _Static_assert(offsetof(Registers, args) == REGISTER_ARGS, "gate.h");
 _Static_assert(offsetof(Registers, s0) == REGISTER_S0, "gate.h");
+_Static_assert(offsetof(Registers, given) == REGISTER_GIVEN, "gate.h");
+_Static_assert(offsetof(GivenAreas, rules) == GIVEN_AREAS_RULES, "gate.h");
 _Static_assert(offsetof(Registers, ra) == REGISTER_RA, "gate.h");
 _Static_assert(sizeof(Registers) == REGISTERS_SIZE, "gate.h");
 
@@ -99,6 +103,7 @@ static void prepare_registers(const ProgramState *p)
         .areas = { p->code->start >> PMP_SHIFT, p->code->variables >> PMP_SHIFT,
                    p->code->end >> PMP_SHIFT, p->program.low >> PMP_SHIFT,
                    p->program.high >> PMP_SHIFT },
+        .given = &p->code->given_areas,
     };
 }
 
@@ -423,6 +428,54 @@ static bool touches_read_only(const Code *code, uintptr_t p, size_t size)
     return false;
 }
 
+/* The register of rules of each entry for given memory, and the place of its byte there. */
+static const struct {
+    uint8_t rules, shift;
+} given_entries[GIVEN_AREAS] = {
+    { 0, 24 }, { 1, 0 }, { 1, 8 }, { 1, 16 }, { 2, 0 }, { 2, 8 }, { 2, 16 }, { 2, 24 },
+};
+
+static void set_rule(GivenAreas *areas, int index, uint32_t rule)
+{
+    uint32_t *rules = &areas->rules[given_entries[index].rules];
+    unsigned shift = given_entries[index].shift;
+
+    *rules = (*rules & ~(0xffu << shift)) | rule << shift;
+}
+
+/* Another thread of the program may go on in the middle of either change, so the rule comes after the
+ * address. This one gets them when its call ends. */
+Error code_add_memory(Code *code, void *start, size_t size, bool write)
+{
+    size_t area = area_size(size);
+    GivenPiece *piece;
+
+    if (PROTECT_PROGRAMS && (uintptr_t)start % area != 0)
+        return ERROR_NO_MEMORY;
+    lock(&code->giving);
+    Error e = given_add(&code->given, start, size, write, PROTECT_PROGRAMS ? GIVEN_AREAS : INT_MAX,
+                        &piece);
+    if (e == OK && PROTECT_PROGRAMS) {
+        GivenAreas *areas = &code->given_areas;
+
+        areas->addresses[piece->index] = ((uintptr_t)start | (area - 1) >> 1) >> PMP_SHIFT;
+        atomic_signal_fence(memory_order_release);
+        set_rule(areas, piece->index,
+                 PMP_NAPOT | PMP_R | (atomic_load(&piece->write) ? PMP_W : 0));
+    }
+    unlock(&code->giving);
+    return e;
+}
+
+void code_remove_memory(Code *code, void *start)
+{
+    lock(&code->giving);
+    int index = given_remove(&code->given, start);
+    if (index >= 0 && PROTECT_PROGRAMS)
+        set_rule(&code->given_areas, index, 0);
+    unlock(&code->giving);
+}
+
 bool code_owns_memory(const void *pointer, size_t size, bool write)
 {
     const Thread *t = thread_self();
@@ -434,7 +487,9 @@ bool code_owns_memory(const void *pointer, size_t size, bool write)
         inside(p, size, t->program.program.low, t->program.program.high - SAVE_AREA))
         return true;
 
-    const Code *code = t->program.code;
+    Code *code = t->program.code;
+    if (given_owns(&code->given, p, size, write))
+        return true;
     for (size_t i = 0; i < code->count; i++) {
         const ElfSegment *s = &code->segments[i];
         uintptr_t start = code->base + s->p_vaddr;

@@ -53,13 +53,13 @@ use them.
 
 | Call | | |
 |---|---|---|
-| [`block_open`](#blocks) | opens a path as a block | built |
-| [`block_close`](#blocks) | closes it | built |
-| [`block_read`](#blocks) | reads at a position | built |
-| [`block_write`](#blocks) | writes at a position | built |
-| [`block_size`](#blocks) | says the size | built |
-| [`block_resize`](#blocks) | changes the size | built |
-| [`block_map`](#blocks) | gives the contents as memory | built |
+| [`block_open`](#blocks) | opens a path as a block | now |
+| [`block_close`](#blocks) | closes it | now |
+| [`block_read`](#blocks) | reads at a position | now |
+| [`block_write`](#blocks) | writes at a position | now |
+| [`block_size`](#blocks) | says the size | now |
+| [`block_resize`](#blocks) | changes the size | now |
+| [`block_map`](#blocks) | gives the contents as memory | now |
 | [`block_from_stream`](#blocks) | gives a block of a file that is open as a stream | built |
 
 **[Databases and folders](#databases-and-folders)**
@@ -108,7 +108,7 @@ use them.
 
 | Call | | |
 |---|---|---|
-| [`get_inherited_...`](#inherited-resources) | get what the parent gave (3 calls) | now, for streams and databases |
+| [`get_inherited_...`](#inherited-resources) | get what the parent gave (3 calls) | now |
 
 **[Threads](#threads)**
 
@@ -221,7 +221,8 @@ if (stream_open("/sd/notes.txt", OPEN_READ, &file, 0) == OK) {
 
 ## Blocks
 
-Status: **built**. All the rules: [block.h](../internals/block.md).
+Status: **now**, except `block_from_stream`, which is **built**. All the rules: [block.h](../internals/block.md), and
+what is [different for a program](../internals/block.md#from-a-program).
 
 ```c fragment
 Error block_open(const char *path, unsigned how, Block **block);
@@ -244,7 +245,7 @@ Error block_from_stream(Stream *stream, Block **block);
 - `block_resize` cuts it, or adds zeros.
 - `block_map` gives a pointer to all the contents, until `block_close`. All who map the same file or block share
   that memory, and meanwhile its size can't change (`ERROR_BLOCK_MAPPED`). A changed file is saved when the last
-  one closes it.
+  one closes it. Without `OPEN_WRITE` the memory is only for reading. On the board a program can have 8 mapped at once.
 - `block_from_stream` is for a file that the program has only as a stream, such as its input. It may write if the
   stream may, and doesn't move the stream's position. What isn't a file is `ERROR_WRONG_TYPE`.
 
@@ -478,7 +479,7 @@ e = process_start(&hello, &number);
 
 ## Inherited resources
 
-Status: **now**. Programs can't open blocks yet, so there is none to give. All the rules:
+Status: **now**. All the rules:
 [what a program inherits](../internals/process.md#what-a-program-inherits).
 
 ```c fragment

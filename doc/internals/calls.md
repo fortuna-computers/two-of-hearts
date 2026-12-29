@@ -59,6 +59,13 @@ since programs already compiled have them inside.
 | 26 | [db_keys_next](#call-26-db_keys_next) | gives the next value |
 | 27 | [db_keys_enter](#call-27-db_keys_enter) | goes into the last one given |
 | 28 | [db_keys_end](#call-28-db_keys_end) | ends the listing |
+| 29 | [block_open](#call-29-block_open) | opens a path as a block |
+| 30 | [block_close](#call-30-block_close) | closes it |
+| 31 | [block_read](#call-31-block_read) | reads at a position |
+| 32 | [block_write](#call-32-block_write) | writes at a position |
+| 33 | [block_size](#call-33-block_size) | says the size |
+| 34 | [block_resize](#call-34-block_resize) | changes the size |
+| 35 | [block_map](#call-35-block_map) | gives the contents as memory |
 
 An unknown number ends the program as a crash, with the number in the log:
 
@@ -69,8 +76,8 @@ An unknown number ends the program as a crash, with the number in the log:
 ## Addresses
 
 The kernel checks every address that a program gives it, with its size, before touching it:
-all the bytes must be in the program's variables, its constants (only for reading) or its
-stack. If they aren't, the call does nothing more, and the program ends as a crash:
+all the bytes must be in the program's variables, its constants (only for reading), its
+stack or a block that it has [mapped](block.md#from-a-program). If they aren't, the call does nothing more, and the program ends as a crash:
 
 ```
 3.120 program: ERROR: hello (3) crashed: bad address 0x8 in call 3 (log)
@@ -338,3 +345,57 @@ Changes a value, or creates it. The library makes of it `db_set_null`, `db_set_b
 
 - Arguments: the handle of the listing.
 - Errors: only that of a wrong handle.
+
+## Call 29: block_open
+
+Opens what is at a path as a block. What the calls 29 to 35 do is in [block.h](block.md#functions), and what is
+different for a program in ["From a program"](block.md#from-a-program). A position or size of 64 bits comes as two
+values, the low 32 bits first, on both platforms.
+
+- Arguments: the path's address, `how`, the address for the handle.
+- Result: an [`Error`](drivers.md#errors), those of [`block_open`](block.md#block_open), or `ERROR_NO_MEMORY`. After
+  an error the handle is 0.
+- Errors: a bad address ends the program. That for the handle is looked at after opening, so a file may have been
+  created or emptied. A path that is too long is `ERROR_FILE_BAD_NAME`.
+
+## Call 30: block_close
+
+Closes it, and takes the memory of `block_map` from the program. The handle is wrong from then on, also after an
+error.
+
+- Arguments: the handle.
+- Result: an `Error`: `ERROR_BAD_REQUEST` for a handle that isn't open or is of
+  another type, or those of [`block_close`](block.md#block_close).
+- Errors: none.
+
+## Call 31: block_read
+
+- Arguments: the handle, the position (two values), where to put the bytes, how many, the address for how many came
+  or NULL.
+- Result: an `Error`, those of [`block_read`](block.md#block_read).
+- Errors: a bad address ends the program.
+
+## Call 32: block_write
+
+- Arguments: the handle, the position (two values), the bytes' address and how many they are, the address for how
+  many went in or NULL.
+- Result: an `Error`, those of [`block_write`](block.md#block_write).
+- Errors: a bad address ends the program. If it is that of the count, the bytes were written.
+
+## Call 33: block_size
+
+- Arguments: the handle, the address for the size, which has 64 bits.
+- Result: an `Error`. The size is written only with `OK`.
+- Errors: a bad address ends the program.
+
+## Call 34: block_resize
+
+- Arguments: the handle, the size (two values).
+- Result: an `Error`, those of [`block_resize`](block.md#block_resize).
+- Errors: none.
+
+## Call 35: block_map
+
+- Arguments: the handle, the address for the memory's address.
+- Result: an `Error`, those of [`block_map`](block.md#block_map). After one the address is NULL.
+- Errors: a bad address ends the program.

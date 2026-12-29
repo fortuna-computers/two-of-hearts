@@ -159,6 +159,29 @@ static void test_no_false_alarm(void)
     }
 }
 
+/* What the kernel gave it, as a mapped block. */
+static void test_given(void)
+{
+    static _Alignas(16) char memory[64];
+    Code *code = load("checked");
+    Orders orders = { .what = WRITE_8, .address = memory };
+
+    CHECK(code_add_memory(code, memory, 8, true) == OK);
+    CHECK(run(code, answer, &orders).reason == CODE_FINISHED && memory[0] == 1);
+    orders.address = memory + 4; /* half of it is outside */
+    CHECK(run(code, answer, &orders).reason == CODE_CRASHED);
+    code_remove_memory(code, memory);
+    CHECK(code_add_memory(code, memory, 8, false) == OK);
+    orders = (Orders){ .what = READ_8, .address = memory };
+    CHECK(run(code, answer, &orders).reason == CODE_FINISHED);
+    orders.what = WRITE_8;
+    CHECK(run(code, answer, &orders).reason == CODE_CRASHED);
+    code_remove_memory(code, memory);
+    orders.what = READ_8;
+    CHECK(run(code, answer, &orders).reason == CODE_CRASHED);
+    code_unload(code);
+}
+
 /* As without the checks. */
 static void test_null(void)
 {
@@ -217,6 +240,7 @@ void kernel_main(void)
     test_edges();
     test_other_program();
     test_no_false_alarm();
+    test_given();
     test_null();
     test_little_stack();
     test_stop();

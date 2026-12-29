@@ -1,5 +1,6 @@
 /* What programs have mapped of something that is open: a module's own memory, or a file that was
- * read into memory. Only for bytes.c, and for db-file.c, which refuses a mapped file.
+ * read into memory. Only for bytes.c, for db-file.c, which refuses a mapped file, and for memory-block.c,
+ * whose memory can be mapped.
  * Full description: doc/internals/block.md "Mapping"
  *
  * "With the turn": only by who has the turn to write (waits.h), between resolver_begin and
@@ -20,6 +21,10 @@ typedef struct {
     bool is_file;    /* the memory is ours, and the calls use it in place of the file */
     bool may_differ; /* from the file: somebody could write, or did */
 } Mapping;
+
+/* New memory that programs can map, also with memory protection. NULL: it would leave less than
+ * MEMORY_KEPT_FREE. */
+void *mapping_memory(size_t size);
 
 /* One more Block, which may write or not. The first one reads the file. With the turn. */
 Error mapping_join(Mapping *mapping, Resource *resource, bool may_write);

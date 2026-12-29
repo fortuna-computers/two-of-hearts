@@ -32,6 +32,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/nano/console.c` | The cable: writing, the interrupt that keeps 4 KB of what arrives (3.5b) and sends the packets of `link_write` (3.3), `link_read` |
 | `platform/nano/button.c` | BOOT opens kshell |
 | `platform/shared/elf-check.c` | Whether a file is a program of ours, for both platforms |
+| `platform/shared/given-memory.h`, `.c` | The list of what `code_add_memory` gave a program, for both platforms. The Nano's areas for it are written by `set_rule` in `code.c` and `give_area` in `traps.S` |
 | `platform/nano/load.c`, `code.c`, `gate.S`, `gate.h` | Programs: loading, running, the changes of stack (5.1c1), how one that crashed leaves (5.1c2), stops and pauses (5.1c3) |
 | `platform/nano/protection.c` | The list of areas: what the kernel can't write, and what programs can touch (5.1d2) |
 | `platform/nano/traps.S` | With memory protection: into user mode, and what brings the processor back; the page with the gate (5.1d2) |

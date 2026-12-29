@@ -22,6 +22,7 @@ typedef struct {
     Shared *shared; /* NULL: free */
     uint16_t count; /* how many times this place was used: the high half of the handle */
     bool inherited; /* what is in it came with the start of the program */
+    void *mapped;   /* the memory that the program got with it, or NULL */
 } HandlePlace;
 
 /* One call in progress. */
@@ -69,8 +70,14 @@ bool handle_still_inherited(Process *process, long handle, HandleType *type);
 Error handle_begin(Process *process, long handle, HandleType type, void **open);
 void handle_end(Process *process, long handle);
 
-/* ERROR_BAD_REQUEST: as handle_begin. Otherwise the handle is gone at once, and the error is that of closing the thing, if this was its last user; if a
- * call in progress is, the error goes to the log. */
+/* The program may use this memory, of what the handle is of, until the handle is gone (code_add_memory,
+ * with its errors). Once for each handle: again, nothing changes. Between handle_begin and handle_end.
+ * ERROR_STOPPED: another thread has closed the handle meanwhile. */
+Error handle_add_memory(Process *process, long handle, void *memory, size_t size, bool write);
+
+/* ERROR_BAD_REQUEST: as handle_begin. Otherwise the handle is gone at once, and so is its memory, and the
+ * error is that of closing the thing, if this was its last user; if a call in progress is, the error goes
+ * to the log. */
 Error handle_close(Process *process, long handle, HandleType type);
 
 /* At the end of the program. abandon: without saving, since it crashed or was stopped. Errors go to the

@@ -82,6 +82,13 @@ static const struct {
     [CALL_DB_KEYS_NEXT] = { "db_keys_next", call_db_keys_next },
     [CALL_DB_KEYS_ENTER] = { "db_keys_enter", call_db_keys_enter },
     [CALL_DB_KEYS_END] = { "db_keys_end", call_db_keys_end },
+    [CALL_BLOCK_OPEN] = { "block_open", call_block_open },
+    [CALL_BLOCK_CLOSE] = { "block_close", call_block_close },
+    [CALL_BLOCK_READ] = { "block_read", call_block_read },
+    [CALL_BLOCK_WRITE] = { "block_write", call_block_write },
+    [CALL_BLOCK_SIZE] = { "block_size", call_block_size },
+    [CALL_BLOCK_RESIZE] = { "block_resize", call_block_resize },
+    [CALL_BLOCK_MAP] = { "block_map", call_block_map },
 };
 
 long call_handle(void *context, long number, const long args[6])

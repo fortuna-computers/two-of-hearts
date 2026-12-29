@@ -282,6 +282,7 @@ CodeStatus code_load(const char *name, const void *file, size_t size, Code **out
     if (!code)
         return CODE_NO_MEMORY;
     *code = (Code){ .count = header.e_phnum };
+    lock_init(&code->giving);
     memcpy(code->segments, (const char *)file + header.e_phoff, segments_size);
 
     status = load(name, file, code);
@@ -297,6 +298,7 @@ void code_unload(Code *code)
 {
     mem_free(code->block);
     mem_free(code->kernel_stack);
+    given_free(&code->given);
     mem_free(code);
 }
 

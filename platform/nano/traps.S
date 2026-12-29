@@ -18,12 +18,19 @@
 #define MSTATUS_MPIE 0x80
 #define MSTATUS_MPP 0x1800
 #define CAUSE_CALL 8 /* ecall, in user mode */
-#define FIRST_AREA (0x3b0 + PROGRAM_ENTRY) /* pmpaddr0 is 0x3b0 */
+#define FIRST_ADDRESS 0x3b0 /* pmpaddr0 */
+#define FIRST_RULES 0x3a0   /* pmpcfg0, for the entries 0 to 3 */
 
     /* In the internal memory, as IDF's. */
     .section .iram1.traps, "ax"
     .option push
     .option norvc
+
+/* t1 = the GivenAreas. Uses t0. */
+.macro give_area number, entry
+    lw t0, (4 * \number)(t1)
+    csrw (FIRST_ADDRESS + \entry), t0
+.endm
 
 /* In the kernel, with sp at the Registers and all the others already the program's. An interrupt that
  * comes before the first instruction is one of the kernel, and so is any switch to another thread. */
@@ -37,8 +44,25 @@ return_to_user:
     /* Another program may have run since. */
     .irp area, 0, 1, 2, 3, 4
     lw t0, (REGISTER_AREAS + 4 * \area)(sp)
-    csrw (FIRST_AREA + \area), t0
+    csrw (FIRST_ADDRESS + PROGRAM_ENTRY + \area), t0
     .endr
+    lw t1, REGISTER_GIVEN(sp)
+    give_area 0, 15
+    give_area 1, 24
+    give_area 2, 25
+    give_area 3, 26
+    give_area 4, 28
+    give_area 5, 29
+    give_area 6, 30
+    give_area 7, 31
+    li t0, 0xff000000
+    csrc FIRST_RULES + 3, t0
+    lw t0, GIVEN_AREAS_RULES(t1)
+    csrs FIRST_RULES + 3, t0
+    lw t0, (GIVEN_AREAS_RULES + 4)(t1) /* the bootloader has locked 27, which stays as it is */
+    csrw FIRST_RULES + 6, t0
+    lw t0, (GIVEN_AREAS_RULES + 8)(t1)
+    csrw FIRST_RULES + 7, t0
     lw t0, REGISTER_PC(sp)
     csrw mepc, t0
     csrw mcause, zero /* it has a copy of the mode, and the level of interrupts to go back to */

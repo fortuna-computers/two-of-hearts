@@ -183,3 +183,53 @@ void db_keys_end(Keys *keys)
 {
     kernel_call(CALL_DB_KEYS_END, (long)keys, 0, 0, 0, 0, 0);
 }
+
+/* ---- Blocks ---- */
+
+/* A position goes in two halves, the low one first. */
+static long low_half(uint64_t position)
+{
+    return (long)(uint32_t)position;
+}
+
+static long high_half(uint64_t position)
+{
+    return (long)(uint32_t)(position >> 32);
+}
+
+Error block_open(const char *path, unsigned how, Block **block)
+{
+    return (Error)kernel_call(CALL_BLOCK_OPEN, (long)path, (long)how, (long)block, 0, 0, 0);
+}
+
+Error block_close(Block *block)
+{
+    return (Error)kernel_call(CALL_BLOCK_CLOSE, (long)block, 0, 0, 0, 0, 0);
+}
+
+Error block_read(Block *block, uint64_t position, void *to, size_t size, size_t *got)
+{
+    return (Error)kernel_call(CALL_BLOCK_READ, (long)block, low_half(position), high_half(position),
+                              (long)to, (long)size, (long)got);
+}
+
+Error block_write(Block *block, uint64_t position, const void *from, size_t size, size_t *written)
+{
+    return (Error)kernel_call(CALL_BLOCK_WRITE, (long)block, low_half(position), high_half(position),
+                              (long)from, (long)size, (long)written);
+}
+
+Error block_size(Block *block, uint64_t *size)
+{
+    return (Error)kernel_call(CALL_BLOCK_SIZE, (long)block, (long)size, 0, 0, 0, 0);
+}
+
+Error block_resize(Block *block, uint64_t size)
+{
+    return (Error)kernel_call(CALL_BLOCK_RESIZE, (long)block, low_half(size), high_half(size), 0, 0, 0);
+}
+
+Error block_map(Block *block, void **memory)
+{
+    return (Error)kernel_call(CALL_BLOCK_MAP, (long)block, (long)memory, 0, 0, 0, 0);
+}

@@ -4,22 +4,34 @@
 
 #include "kernel.h"
 #include "platform_limits.h"
-#include "resolver/db-node.h"
 
 #define PIECE_SIZE 4096 /* what a save compares, and writes, at once */
 
 /* ---- Mapping ---- */
 
+void *mapping_memory(size_t size)
+{
+    size_t free = mem_free_size();
+
+    if (free < size || free - size < MEMORY_KEPT_FREE)
+        return NULL;
+    void *memory = mem_alloc_area(&size);
+    if (memory && mem_free_size() < MEMORY_KEPT_FREE) { /* the area is larger */
+        mem_free(memory);
+        return NULL;
+    }
+    return memory;
+}
+
 /* After the file there is room for one piece, so that a save never fails for lack of memory. */
 static Error read_file(Resource *file, size_t size, void **memory)
 {
-    NodeLimit limit = { .keep_free = MEMORY_KEPT_FREE };
     size_t got = 0;
     Error e = OK;
 
     if (size > SIZE_MAX - PIECE_SIZE)
         return ERROR_NO_MEMORY;
-    char *bytes = node_memory(&limit, size + PIECE_SIZE);
+    char *bytes = mapping_memory(size + PIECE_SIZE);
     if (!bytes)
         return ERROR_NO_MEMORY;
     for (size_t at = 0; at < size && e == OK; at += got) {

@@ -38,11 +38,13 @@ kernel may use is in its [`platform_limits.h`](#platform_limitsh).
 - [`irq_lock`](#irq_lock): the lock for data shared with interrupts (with `irq_lock_init`, `irq_unlock`).
 - [`time_now_us`](#time_now_us): time since the start.
 - [`mem_alloc`](#mem_alloc): allocates memory (with `mem_free`).
+- [`mem_alloc_area`](#mem_alloc_area): the same, for memory that a program will be given.
 - [`code_load`](#code_load): puts a program in memory (with `code_unload`).
 - [`code_run`](#code_run): runs it until it is over.
 - [`code_stop`](#code_stop): ends it from outside.
 - [`code_pause`](#code_pause): pauses it (with `code_resume`).
 - [`code_owns_memory`](#code_owns_memory): tells whether an address is the program's.
+- [`code_add_memory`](#code_add_memory): gives a program more memory (with `code_remove_memory`).
 - [`code_memory`](#code_memory): tells how much memory a program takes.
 - [`random_bytes`](#random_bytes): random numbers.
 - [`console_write`](#console_write): writes where the log goes.
@@ -269,6 +271,34 @@ The PC stops at 32 MB, what the Nano has. The threads' stacks count, with the si
 asked for, and so do the code and variables of the loaded programs. On the Nano the stacks and
 the kernel itself are in the same 32 MB.
 
+## mem_alloc_area
+
+### Synopsis
+
+```c fragment
+void *mem_alloc_area(size_t *size);
+```
+
+### Description
+
+As [`mem_alloc`](#mem_alloc), but the memory can be given to a program with [`code_add_memory`](#code_add_memory).
+`mem_free` returns it.
+
+### Parameters
+
+- `size`: in bytes. Receives how much it really takes. Unchanged after NULL.
+
+### Return value
+
+The block, or NULL when there isn't enough.
+
+### Notes
+
+On the Nano, with [memory protection](nano.md#memory-protection), the processor can only open to a program a power of
+two that begins at a multiple of itself. So the size is rounded up, to at least 128 bytes and less than twice what was
+asked for otherwise, and a large one may not fit though there is that much free. Elsewhere it is the same as
+`mem_alloc`.
+
 ## code_load
 
 How the Nano does this and the next calls is in [Nano](nano.md#programs).
@@ -437,13 +467,13 @@ bool code_owns_memory(const void *p, size_t size, bool write);
 ### Description
 
 Tells whether all these bytes belong to the program that this thread is running: its variables,
-its code and constants, or its stack. For a handler, before it uses an address that the program
+its code and constants, its stack, or one piece of what [`code_add_memory`](#code_add_memory) gave it. For a handler, before it uses an address that the program
 gave.
 
 ### Parameters
 
 - `p`, `size`: the bytes. Any values are safe.
-- `write`: whether they will be written. Code and constants are then refused.
+- `write`: whether they will be written. Code and constants are then refused, and so is what was given only to read.
 
 ### Return value
 
@@ -452,6 +482,43 @@ True if they all do, and always for size 0.
 ### Notes
 
 Outside `code_run` it is a kernel crash.
+
+## code_add_memory
+
+### Synopsis
+
+```c fragment
+Error code_add_memory(Code *code, void *start, size_t size, bool write);
+void code_remove_memory(Code *code, void *start);
+```
+
+### Description
+
+`code_add_memory` lets a program use memory that isn't its own, such as a mapped block, until `code_remove_memory`.
+All its threads can. It is for [`code_owns_memory`](#code_owns_memory), for the checks of `make test-memory`, and on
+the Nano for the processor. Whose memory it is doesn't change: `code_unload` forgets it, but frees nothing.
+
+### Parameters
+
+- `code`: from [`code_load`](#code_load), of a program that hasn't ended.
+- `start`: from [`mem_alloc_area`](#mem_alloc_area).
+- `size`: how much of it, at most what was asked for there.
+- `write`: whether the program may write there too. It can never run it.
+
+### Return value
+
+- `OK`
+- `ERROR_NO_MEMORY`: also, with memory protection, if the program has 8 already, or if `start` isn't as
+  `mem_alloc_area` gives it.
+
+### Notes
+
+The same `start` twice counts twice, always with the same size, and needs as many removals. If one of the times had
+`write`, the program may write until the last removal.
+
+With memory protection the program can reach what was rounded up too, though `code_owns_memory` refuses it.
+
+Removing what wasn't given is a kernel crash.
 
 ## code_memory
 

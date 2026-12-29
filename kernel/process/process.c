@@ -183,6 +183,7 @@ static void run_process(void *arg)
     };
     code_run(process->code, &run, &how);
     code_unload(process->code);
+    process->code = NULL;
 
     lock(&processes_lock);
     process->ended = true; /* from here on, no other thread touches this thread */

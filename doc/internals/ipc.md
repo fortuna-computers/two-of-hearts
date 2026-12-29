@@ -2,8 +2,8 @@
 
 What programs create to communicate: streams, blocks and databases, by name (`kernel/ipc.h`). They are in
 `/shared`, where they stay until somebody removes them or the computer restarts. What is in one is used as any
-other [stream](stream.md), [block](block.md) or [database](database.md). Programs can't open the blocks
-yet, and flush with `db_close`.
+other [stream](stream.md), [block](block.md) or [database](database.md). Programs flush with
+`db_close` yet.
 
 - [Creating](#creating)
 - [What a folder tells](#what-a-folder-tells)

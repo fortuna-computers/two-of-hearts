@@ -48,6 +48,12 @@ void *mem_alloc(size_t size)
     return h + 1;
 }
 
+/* Here nothing needs more than that. */
+void *mem_alloc_area(size_t *size)
+{
+    return mem_alloc(*size);
+}
+
 void mem_free(void *p)
 {
     check_no_irq_lock("mem_free");

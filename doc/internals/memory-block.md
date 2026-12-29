@@ -13,7 +13,8 @@ is open is in [block.h](block.md).
 - It begins with zeros. A write past the end makes it bigger, as in a file, and so does `block_resize`; what is
   new is zeros.
 - While somebody has it [mapped](block.md#mapping), its size can't change.
-- Its memory is one piece, of exactly its size. Each change of size gets a new one and copies, so one that grows
+- Its memory is one piece. On the Nano with memory protection it is [rounded up](block.md#mapping) to a power of
+  two, so that programs can map it. Each change of size gets a new one and copies, so one that grows
   by many small writes is slow: give it its size at the start.
 - Growing must leave [`MEMORY_KEPT_FREE`](platform.md#platform_limitsh) free while both pieces are there, or
   it is `ERROR_NO_MEMORY` and nothing changes.

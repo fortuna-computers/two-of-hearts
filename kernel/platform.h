@@ -112,9 +112,16 @@ void code_stop(Thread *t);
 void code_pause(Thread *t);
 void code_resume(Thread *t);
 
-/* Only inside code_run: are all these bytes in the program's variables, code (not for writing)
- * or this thread's stack? True for size 0. */
+/* Only inside code_run: are all these bytes in the program's variables, code (not for writing),
+ * this thread's stack or what code_add_memory gave it? True for size 0. */
 bool code_owns_memory(const void *p, size_t size, bool write);
+
+/* From now on the program may read this memory, and write it if so. start is from mem_alloc_area, and
+ * size at most what was asked for there. The same start twice counts twice, and can be written if one of
+ * them said so. ERROR_NO_MEMORY: also, with memory protection, if no area is left or start isn't as
+ * mem_alloc_area gives it. Not for a Code whose program has ended. */
+Error code_add_memory(Code *code, void *start, size_t size, bool write);
+void code_remove_memory(Code *code, void *start);
 
 /* ---- Others ---- */
 
@@ -124,6 +131,9 @@ uint64_t time_now_us(void);
 /* NULL when there isn't enough. Aligned to 16 bytes, contents undefined. */
 void *mem_alloc(size_t size);
 void mem_free(void *p);
+
+/* As mem_alloc, for code_add_memory: size becomes the area's, which may be up to twice as much. */
+void *mem_alloc_area(size_t *size);
 
 void random_bytes(void *buf, size_t size);
 

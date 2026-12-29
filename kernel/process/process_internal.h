@@ -22,7 +22,7 @@ struct Process {
     char name[PROCESS_NAME_SIZE];
     char *path;            /* as it was given; "" from process_start_file */
     bool ends_with_parent; /* only kept, until 7.8c1 */
-    Code *code;
+    Code *code; /* NULL once it has ended */
     Thread *thread;
     ProcessEndedEvent *ended_event;
     void *arg;
@@ -137,6 +137,13 @@ long call_db_keys_start(Process *process, const long args[6]);
 long call_db_keys_next(Process *process, const long args[6]);
 long call_db_keys_enter(Process *process, const long args[6]);
 long call_db_keys_end(Process *process, const long args[6]);
+long call_block_open(Process *process, const long args[6]);
+long call_block_close(Process *process, const long args[6]);
+long call_block_read(Process *process, const long args[6]);
+long call_block_write(Process *process, const long args[6]);
+long call_block_size(Process *process, const long args[6]);
+long call_block_resize(Process *process, const long args[6]);
+long call_block_map(Process *process, const long args[6]);
 
 /* What a call answers. A wait also ends because another thread closed the handle: for the program that is
  * ERROR_GONE. If it was because the program is being stopped, it doesn't see the answer. */

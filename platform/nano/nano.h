@@ -16,6 +16,7 @@
 #include "elf-check.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "given-memory.h"
 #include "platform.h"
 
 /* Below each stack, never used in normal running: after a stack overflow the crash code goes on
@@ -70,6 +71,27 @@ struct Thread {
 /* Of the limits of what a program may touch: the processor can't tell less apart. */
 #define AREA_ALIGNMENT 128u
 
+/* The smallest area with room for this: a power of two, and it must begin at a multiple of itself. For
+ * at most the size of the PSRAM. */
+static inline size_t area_size(size_t size)
+{
+    size_t area = AREA_ALIGNMENT;
+
+    while (area < size)
+        area *= 2;
+    return area;
+}
+
+/* The entries for the memory that a program was given: 15, 24 to 26 and 28 to 31 (protection.c). */
+#define GIVEN_AREAS 8
+
+/* What they get, each time the program goes on: traps.S reads it, with interrupts masked. The rules of
+ * four entries are together in one register, a byte for each. */
+typedef struct {
+    uint32_t addresses[GIVEN_AREAS]; /* in the order of the entries */
+    uint32_t rules[3]; /* for 12 to 15, of which only the last is ours, 24 to 27 and 28 to 31. 0: nothing */
+} GivenAreas;
+
 struct Code {
     int (*entry)(Gate *, const void *start);
     uint8_t *block;    /* from mem_alloc, with the segments inside */
@@ -78,6 +100,9 @@ struct Code {
     /* Its memory: the code and what is only read, then the variables. Multiples of AREA_ALIGNMENT. */
     uintptr_t start, variables, end;
     atomic_bool running; /* in some thread, which uses kernel_stack */
+    Lock giving;         /* for the changes of given and given_areas */
+    GivenList given;
+    GivenAreas given_areas; /* only with memory protection */
     size_t count;
     ElfSegment segments[];
 };

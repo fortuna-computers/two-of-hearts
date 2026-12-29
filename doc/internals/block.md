@@ -2,7 +2,7 @@
 
 Reads and writes any part of what is at a path (`kernel/block.h`): a file, or a block that a module gives.
 Each call says where, so a block has no position to share. A database is read and written as a file with its
-[text](database.md#as-text). It is for the kernel: programs can't use it yet.
+[text](database.md#as-text). Programs [have it too](#from-a-program).
 
 To go through a file from start to end, or to use the same code for a file and a device, open it as a
 [stream](stream.md). A file can be open in both ways at once, and all see each change at once.
@@ -11,6 +11,7 @@ The blocks of the OS are those that somebody creates in [`/shared`](ipc.md), whi
 
 - [Who writes at the same time](#who-writes-at-the-same-time)
 - [Mapping](#mapping)
+- [From a program](#from-a-program)
 - [Errors](#errors)
 - [Functions](#functions)
 - [Inside: bytes.h](#inside-bytesh)
@@ -46,8 +47,8 @@ writes are refused.
 A save reads the file again, in pieces of 4 KB, and writes only those that differ. So a file that nobody changed
 isn't written, and keeps its date.
 
-- If all who mapped it opened it only to read, and no call wrote to it, it is never saved. Nothing stops them
-  from writing through the pointer, and the others see that.
+- If all who mapped it opened it only to read, and no call wrote to it, it is never saved. Nothing stops the kernel
+  from writing through such a pointer, but a program [may not](#from-a-program).
 - What somebody writes through the pointer during a save may go to the disk half old and half new. The next save
   corrects it.
 - Unlike `replace`, a save isn't all or nothing: a power cut in the middle leaves some pieces new and some old.
@@ -55,6 +56,47 @@ isn't written, and keeps its date.
   it closes. What wasn't saved is lost, and that close says `ERROR_GONE`.
 - A mapped file can't be opened as a [database](database.md#a-file-as-text-and-as-a-database), nor the reverse:
   `ERROR_FILE_OPEN`.
+
+**The memory** of a file, and that of a block [in memory](memory-block.md), come from
+[`mem_alloc_area`](platform.md#mem_alloc_area). On the Nano that rounds them up to a power of two, so they take up to
+twice their size, mapped by a program or not: 1.1 MB takes 2. What must stay free is counted with that. Without
+[memory protection](nano.md#memory-protection), and on the emulator, they take only what they need.
+
+## From a program
+
+Programs have `block_open`, `block_close`, `block_read`, `block_write`, `block_size`, `block_resize` and `block_map`,
+as they are [below](#functions). They are [calls 29 to 35](calls.md#call-29-block_open). What is different:
+
+- A `Block *` is only a number, a [handle](process.md#what-a-program-has-open). One that is wrong or already closed
+  is `ERROR_BAD_REQUEST`, in every call.
+- An address that isn't the program's ends it as a crash. The block goes on for the others.
+- **Mapped memory is the program's** until it closes the block, also for its other calls: a `stream_read` can put
+  its bytes there. Only the size of the block counts, not what was rounded up.
+- After the close, using the pointer ends the program as a crash, and nobody else is hurt. But if the program has
+  the same thing mapped through another `Block`, the pointer is good until that one closes too.
+- Without `OPEN_WRITE` the memory is only for reading, and a write ends the program. If the program also has it
+  mapped with `OPEN_WRITE`, it may write until both are closed.
+- On the Nano a program can have at most 8 things mapped at once, the number of areas that the processor has left.
+  The next `block_map` is `ERROR_NO_MEMORY`. After that error the block stays open and works, but its size can't change
+  until it is closed.
+- A program that crashes, or is stopped, closes what it had open, and a mapped file is saved then too.
+
+The emulator stops none of these accesses, except in `make test-memory`, and neither does a Nano without memory
+protection: there a pointer after the close may still seem to work. The calls check their addresses everywhere.
+
+Two programs share memory by mapping the same block of [`/shared`](ipc.md), or one that a parent
+[gave its child](process.md#what-a-program-inherits):
+
+```c fragment
+Block *block;
+void *memory;
+
+if (block_open("/shared/picture", OPEN_WRITE, &block) == OK) {
+    if (block_map(block, &memory) == OK)
+        ((volatile uint32_t *)memory)[0] = 1; /* the others see it at once */
+    block_close(block);
+}
+```
 
 ## Errors
 
@@ -67,9 +109,9 @@ Besides those of [`resolver_open`](resolver.md#resolver_open) and the module's o
 | `ERROR_FILE_TOO_BIG` | it would end beyond 64 bits, or what the card can have |
 | `ERROR_BLOCK_MAPPED` | a change of size, and somebody has it [mapped](#mapping) |
 | `ERROR_FILE_OPEN` | `block_map`, and somebody has the file open as a [database](database.md#a-file-as-text-and-as-a-database). [`block_from_stream`](#block_from_stream) |
-| `ERROR_GONE` | the device went away |
+| `ERROR_GONE` | the device went away. In a program, also: another thread closed the handle |
 | `ERROR_NOT_SUPPORTED` | the module can't do this with its block |
-| `ERROR_STOPPED` | the program is being stopped, while it waited to write |
+| `ERROR_STOPPED` | the program is being stopped, while it waited to write. The program never sees it |
 | `ERROR_BAD_REQUEST` | no memory given for a size that isn't 0 |
 
 ## Functions
@@ -152,6 +194,14 @@ if (block_open("/sd/log.txt", OPEN_WRITE | OPEN_CREATE, &block) == OK) {
 Error block_size(Block *block, uint64_t *size);
 ```
 
+### block_may_write
+
+```c fragment
+bool block_may_write(const Block *block);
+```
+
+Whether it was opened with `OPEN_WRITE`. Only for the kernel, which gives a program its mapped memory in the same way.
+
 ### block_info
 
 ```c fragment
@@ -227,5 +277,8 @@ have to be saved. There is one in each open resource, and not in the module's, s
 - A save has only the turn, so who reads doesn't wait for the disk.
 - After the file, the memory has 4 KB more, where a save reads each piece. So a save never fails for lack of
   memory.
+- `mapping_memory` gives the memory, also that of `memory-block.c`: from `mem_alloc_area`, so that a program can get
+  it with [`code_add_memory`](platform.md#code_add_memory). The `map` of any other module must give such memory too,
+  or `block_map` is `ERROR_NO_MEMORY` for programs on the Nano.
 - A file is mapped only if it has no `FileDatabase`, and the reverse. Both are looked at under the lock of the
   updates of the open resource, which is taken before the turn.

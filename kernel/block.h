@@ -1,9 +1,10 @@
 /* Reading and writing any part of what is at a path: a file, or a block of a module. For the
- * kernel, which checks what comes from programs. A database is a block with its text, as in stream.h.
+ * kernel, and for programs, whose Block * is only a number (process/calls-blocks.c). A database is a block with its text, as in stream.h.
  * Full description: doc/internals/block.md */
 #ifndef BLOCK_H
 #define BLOCK_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -51,6 +52,9 @@ Error block_size(Block *block, uint64_t *size);
 /* As stream_info. */
 Error block_info(Block *block, Details *details);
 
+/* Was it opened with OPEN_WRITE? For the calls of programs. */
+bool block_may_write(const Block *block);
+
 /* What is new is zeros. ERROR_BLOCK_MAPPED here, or from a write past the end: somebody has it
  * mapped, so its size can't change. */
 Error block_resize(Block *block, uint64_t size);
@@ -61,8 +65,9 @@ Error block_flush(Block *block, int *bad_line);
 
 /* All the contents in memory, until block_close: the same memory for all who map it, and for the
  * calls, also those of streams. A file is saved by a flush of anyone who may write, and when the last
- * one that mapped it closes. ERROR_FILE_OPEN: the file is open as a database. ERROR_NO_MEMORY: it is too big. After an error *memory is NULL. It waits
- * as a write does. */
+ * one that mapped it closes. ERROR_FILE_OPEN: the file is open as a database. ERROR_NO_MEMORY: it is too
+ * big, or a program has no area left (memory protection). After an error *memory is NULL. It waits as a
+ * write does. In a program the memory is only for reading without OPEN_WRITE. */
 Error block_map(Block *block, void **memory);
 
 #endif
