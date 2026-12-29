@@ -473,7 +473,7 @@ They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
 
 C, compiled to files and loaded when run (DECISIONS).
 
-- **The compiler on the board** (major goal): it builds programs, later itself, never the kernel (DECISIONS). Open: which compiler. It has to produce 32-bit RISC-V code, and few small compilers do; to be researched.
+- **The compiler on the board** (major goal): it builds programs, later itself, never the kernel (DECISIONS). Its base is tcc (DECISIONS "The compiler on the board is based on tcc"). Open: its 32-bit RISC-V code, which tcc doesn't produce (checked in its source, 2026-12-28): it has 64-bit RISC-V and 32-bit ARM, among others.
 - **Starting a program from another**: `posix_spawn`, and `vfork` with `exec` (DECISIONS). To test early.
   - `vfork` is only in the library: the parent itself runs the child's lines, `exec` calls `process_start`, and the library puts back what they changed and returns from `vfork` again (`modules/kernel/posix.md` "How `vfork` is tried (8.1)"). The kernel does nothing for it.
   - What it can't do: parent and child both running on after `fork` (some servers, a shell's background subshells). Those still need changes. Before `exec`, a child that waits for its parent hangs, as with any `vfork`: to be documented.
