@@ -340,7 +340,7 @@ The driver knows only which key moved, not what is printed on it (DECISIONS "Key
 
 - Key numbers are the USB standard's (HID): the key next to Caps Lock is 4, whatever its label.
 - Common code does the rest: characters (layout, Shift, Caps Lock, dead keys), repeats while a key is held, and releasing the held keys and buttons of a device that goes away.
-- Standard settings, applied by the common code: `layout`, `repeat_delay`, `repeat_rate` for the keyboard; `speed` for the mouse.
+- Standard settings, applied by the module `input` (`modules/kernel/input.md`): `layout`, `repeat_delay`, `repeat_rate` for the keyboard; `speed` for the mouse.
 
 #### Sound
 
@@ -706,8 +706,8 @@ The module `settings` (7.10). Design finished 2026-12-28 (Andre). What the plans
 The card's sectors are a block, `/dev/sd/data`, below the files in `/sd` (Andre's idea, 2026-12-24); its size, name and serial number are in `/dev/sd/settings`. Both are only read (`modules/kernel/fs.md` "The raw card is in fs, and only read (7.11)").
 
 All decided, except what is marked "to define" or "to test":
-- `/dev/keyboard`: key events as short text (DECISIONS). To define: the list of two-letter codes (F10 to F12 need one that fits), and repeats while a key is held.
-- `/dev/mouse`: one short text message per event (DECISIONS), with steps or, for tests, a position (DECISIONS "The mouse can also give a position").
+- `/dev/keyboard/events`: key events as short text (DECISIONS), for one reader. The codes, the repeats and the rest: `modules/kernel/input.md`.
+- `/dev/mouse/events`: one short text message per event (DECISIONS), with steps or, for tests, a position (DECISIONS "The mouse can also give a position").
 - A device with settings is a folder with its data and its `settings` (DECISIONS).
 - `/dev/bluetooth`: `nearby` and `paired` (DECISIONS). Tested with one keyboard (2.4c, "Radio"): the RK302 can't confirm with a typed number, so it must be held close (DECISIONS "A keyboard that can't type the number must be close"). At start, an awake paired keyboard is back about 5 s after the reset, but one that sleeps comes only when a key is pressed, and that key is lost. So the wait before searching for a new one can be short, but the screen must also ask for a key on the paired one. How long: to decide.
 - `/dev/i2c` (DECISIONS "Programs reach the I2C bus and the serial port"). To define: what is inside; how a program names a chip, and whether it may talk to those that a driver uses (codec, monitor).
@@ -770,7 +770,7 @@ What a test does, and how:
 |---|---|
 | Read, write, list and remove files | paths, such as `/sd/song.mp3` |
 | Start a program, feed it input, read its output, stop it | `process_start`, then `/proc` |
-| Type and use the mouse | `/dev/keyboard`, `/dev/mouse`; `@412 230` puts the pointer at a position (DECISIONS "The mouse can also give a position") |
+| Type and use the mouse | `/dev/keyboard/events`, `/dev/mouse/events`; `@412 230` puts the pointer at a position (DECISIONS "The mouse can also give a position") |
 | See the screen | `/dev/screen/pixels` |
 | Find buttons and fields | the list of widgets that the GUI library in each program gives; the click is a real mouse event (DECISIONS "Tests find widgets by name, and click them with the mouse"). How the list reaches the PC is left for the WM or the widget library ("Window manager" below) |
 | See or change the kernel's inner values, run its actions | `introspection` |

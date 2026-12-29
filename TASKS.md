@@ -94,7 +94,12 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.7a `copy`: copies and moves one file or link between any two places, in the kernel. Decisions of all of 7.7: `modules/kernel/copy.md`. Plan: `.claude/plans/copy-files.md`. | 7.5a4, 7.5b2, 7.27a | ✅ | ✅ | M | Opus |
 | 7.7b Whole folders. Plan: `.claude/plans/copy-folders.md`. | 7.7a | ✅ | ✅ | M | Opus |
 | 7.7c `file_copy` and `file_move` for programs, and `/proc/12/jobs`. Plan: `.claude/plans/copy-jobs.md`. | 7.7b, 7.8b4 | ✅ | ✅ | M | Opus |
-| 7.12 `input`: `/dev/keyboard` and `/dev/mouse`, also written by the PC (3.8), with positions for the mouse. | 7.8 | ✅ | | | Opus |
+| 7.12a `input`: nine keyboard layouts, with dead keys, from the graphics card. Decisions of all of 7.12: `modules/kernel/input.md`. Plan: `.claude/plans/input-layouts.md`. | | ✅ | ✅ | M | Opus |
+| 7.12b `input`: `/dev/keyboard/events`, also written by the PC (3.8). Plan: `.claude/plans/input-keyboard.md`. | 7.12a | ✅ | ✅ | L | Opus |
+| 7.12c `input`: `/dev/mouse/events`, also written by the PC, with positions. Plan: `.claude/plans/input-mouse.md`. | 7.12b | ✅ | ✅ | M | Opus |
+| 7.12d `input`: the settings of the keyboard and the mouse, kept through restarts. Plan: `.claude/plans/input-settings.md`. | 7.10c, 7.12c | ✅ | ✅ | S | Opus |
+| 7.12e Kshell uses the layout chosen in `input`. Plan: `.claude/plans/input-kshell.md`. | 7.12b | ✅ | ✅ | S | Opus |
+| 7.28 Media keys (volume and others): from the drivers of keyboards, USB and Bluetooth, to `/dev/keyboard/events`. (OPEN_QUESTIONS "Media keys".) | 5.7c, 5.8e, 7.12b | ✅ | | | Opus |
 | 7.17 `windows`: `/dev/screen` (video mode, framebuffer, palette) and, on top of it and of `input`, the windows: offscreen buffers, z-order, drawing, damage, who gets the input. `/dev/screen` can be designed and built first; the windows go with the window manager's design (section 12). Includes the former 7.13. Takes over setting the mode at the start from kshell (4.2e). First settle "Video on another board" (`modules/kernel/video.md`, open questions). | 7.8, 7.10, 7.12 | | | | Opus |
 | 7.14 `audio`: `/dev/audio`, mixer, synthesizer, beep. | 7.8, 7.10 | | | | Opus |
 | 7.15 `net`: `/net`, connections, names, Wi-Fi. | 7.8, 7.10 | | | | Opus |

@@ -1,0 +1,35 @@
+# input
+
+`/dev/keyboard` and `/dev/mouse`: joins all keyboards and mice, and turns what the drivers send into short texts. Tasks 7.12a (layouts), 7.12b (keyboard), 7.12c (mouse), 7.12d (settings), 7.12e (kshell uses the layouts).
+
+The form of the messages: DECISIONS "`/dev/keyboard` delivers key events as short text", "`/dev/mouse` delivers one short text message per event", "The mouse can also give a position", and the decisions below. What the drivers send: DECISIONS "Keyboard and mouse drivers send raw events".
+
+## Code map
+
+(7.12a creates it.)
+
+## Decisions
+
+- **2026-12-28, Only one program reads the keyboard (7.12).** (Andre.) Probably the WM. A second reader gets an error, "in use"; the mouse follows the same rule. Opening only to write, as the PC does in tests, is always allowed, and gives nothing to read. Why: two readers would each get some of the keys, or act twice on one key. Rejected: the last one to open takes the keys (Claude's pick); all readers get all; each key to any one of them.
+- **2026-12-28, Settings of the keyboard and mouse as those of any device (7.12).** (Andre.) At the start `input` reads them from `/settings/system`; while the computer runs they are changed in `/dev/keyboard/settings` and `/dev/mouse/settings`, and `input` applies and saves them. So both devices are folders, and `/dev/mouse` too has settings, its `speed`. It follows DECISIONS "A module reads and saves its own settings". Rejected: only in `/settings/system`, as the time zone (Claude's pick).
+- **2026-12-28, A repeat has a sign of its own, `*` (7.12).** (Andre.) Holding A gives `A+ a`, `A* a`, `A* a`, `A- a`. Why: a text program takes `*` as `+`, a game ignores it, and neither remembers which keys are down. Rejected: another `+`; no repeats, with a timer in each reader.
+- **2026-12-28, The layouts of the Fortuna Graphics Card (7.12).** (Andre: the same as on Ace, which had them from the card.) US, US International, ABNT2, UK, German, French, Spanish, Italian, Portuguese, with dead keys. Its tables are copied, not made again: they come from Linux's layouts by its tool `xkb-convert`, which stays there. Why: already in use on the card, and nothing new to install here.
+- **2026-12-28, The small choices of `input` (7.12).** (Claude's picks, Andre agreed.)
+  - The streams are `/dev/keyboard/events` and `/dev/mouse/events`.
+  - With nobody reading, events are dropped. Why: a new reader mustn't get old keys.
+  - A reader that falls behind: movements of the mouse join into one. If something is lost, the reader is told, and all that was held counts as released. Why: a lost release would hold a key for ever.
+  - A key's name follows the layout: the one that types `q` is `Q`, also on a French keyboard. Why: shortcuts go by what is printed on the key. The cost: the WASD of a game is in other places there.
+  - A code ends at the sign, so it can have three letters (`F10+`). The number pad has its own codes (`K5`).
+  - `w` is the Windows key held. The right Alt isn't `a` in layouts that have a third character on it.
+  - No character with Ctrl or Alt held. A release repeats the character of its press.
+  - Repeats after 500 ms, 30 per second, only of the last key pressed.
+  - What is written to `events` goes to the reader as it is, without the layout. Why: a test can type any character with any layout.
+  - The mouse's `speed` is a percentage, 100 at first. It doesn't change positions (`@`).
+  - Num Lock is on at the start.
+  - Kshell uses the same tables and the chosen layout.
+  - Media keys are a task of their own (7.28), since the drivers change too.
+- **2026-12-28, Smaller ones, from the plans (7.12).** (Claude's picks, not discussed.)
+  - With Num Lock off, or Shift held, a key of the pad has the name of what it then does (`UP`, not `K8`). Why: otherwise each reader would have to know it.
+  - What is held, in a message, is what is held after it: pressing the left Shift is `LS+s`, releasing it `LS-`.
+  - A key held on two keyboards gives two presses and two releases. Why: nothing to count, and nobody does it.
+  - A repeat isn't sent while another message waits. Why: a slow reader would go on writing after the key was released.
