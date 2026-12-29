@@ -149,3 +149,8 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - A line far from what shows comes to the middle of the screen; one just outside, alone at the edge. Why: after a search one sees what is around it.
   - After Ctrl-Q's question, keys other than `y`, `n` and Esc do nothing. Why: a wrong key must neither lose the text nor hide the question.
   - What it draws is tested on the PC only, on a screen in memory. Why: over the cable the drawings of 10,000 keys are megabytes.
+- **2026-12-29, The command `edit`, as built (4.3g).**
+  - A save sets the file's size before it writes. Why: if the longer text doesn't fit, nothing has changed yet. (The plan had the write first.)
+  - The emulator's terminal gives Ctrl-S and Ctrl-Q as keys. Why: Ctrl-S stopped the terminal instead of saving.
+  - It refuses blocks, as `read` does. A script's line that comes during the editing is dropped, and the editor stays. Why: a script must not lose a person's text.
+  - The text stays in one piece of memory. Why: on the Nano a key at the start of 1 MB takes 14 ms in a row of keys and 39 ms alone, under the limit of 50 ms.
