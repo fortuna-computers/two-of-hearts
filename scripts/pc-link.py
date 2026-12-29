@@ -408,7 +408,11 @@ def run_one_test(program, folder, name, limit):
 
 
 def run_test(options):
-    if options.nano:
+    if options.flash:
+        if not options.nano or options.names:
+            raise Failure("--flash goes with --nano, and without tests")
+        board_tests.flash_if_needed(options.port)
+    elif options.nano:
         if not board_tests.run_tests(options.port, options.names):
             raise Failure("not all passed")
     elif options.names:
@@ -493,6 +497,8 @@ def read_options():
                          help="the emulator with the tests (default: %(default)s)")
     command.add_argument("--limit", metavar="SECONDS", type=float, default=TEST_S,
                          help="for each test (default: %(default)s)")
+    command.add_argument("--flash", action="store_true",
+                         help="only flash the tests, if the Nano has something else")
     command.set_defaults(run=run_test)
     return parser.parse_args()
 

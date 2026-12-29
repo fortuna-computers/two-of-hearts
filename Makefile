@@ -334,8 +334,17 @@ nano-tests: $(NANO)/version.h $(NANO)/test/programs.made
 	@$(IDF_ENV) && scripts/check-modules.sh $(NANO)/tests/two-of-hearts-tests.elf
 
 # make nano-test TESTS="lock queue" runs only those, and all that start with these names.
+NANO_TEST = @$(IDF_ENV) && python scripts/pc-link.py --nano --port $(PORT) test
+
 nano-test: nano-tests $(BUILD)/libpc-link.so
-	@$(IDF_ENV) && python scripts/pc-link.py --nano --port $(PORT) test $(TESTS)
+	$(NANO_TEST) $(TESTS)
+
+# The two halves of it, so that test-all can time them apart.
+nano-test-flash: nano-tests $(BUILD)/libpc-link.so
+	$(NANO_TEST) --flash
+
+nano-test-run:
+	$(NANO_TEST)
 
 clean:
 	rm -rf build

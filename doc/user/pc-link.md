@@ -182,6 +182,7 @@ With `--nano` they run on the board, one after the other, and it flashes them fi
 
 - A name stands for all the tests that start with it. Without names, all of them run.
 - Flashing needs the Python of ESP-IDF.
+- `--flash`, without names, only flashes them, if needed.
 - `--limit` and `--program` don't count.
 
 ## Status

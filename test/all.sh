@@ -16,8 +16,9 @@ mkdir -p "$logs"
 
 declare -A build_target=([test]=test-build [test-threads]=test-threads-build
                          [test-memory]=test-memory-build [test-small]=test-small-build
-                         [nano-test]=nano-tests)
-declare -A built  # the seconds each build took; none if it failed
+                         [nano-test]=nano-test-flash)
+declare -A run_target=([nano-test]=nano-test-run)  # of the others, the suite's own name
+declare -A built  # the seconds each build took, the board's with flashing; none if it failed
 failed=0
 
 build() {
@@ -34,7 +35,7 @@ build() {
 
 run() {
     local start=$SECONDS
-    make "$1" >"$logs/$1.log" 2>&1
+    make "${run_target[$1]:-$1}" >"$logs/$1.log" 2>&1
     echo $? >"$logs/$1.status"
     echo "ran $1, $((SECONDS - start)) s in all"
 }
@@ -70,9 +71,9 @@ done
 echo
 for suite in $pc_suites $board_suite; do
     if [ -n "${built[$suite]}" ]; then
-        flashed=$(grep '^flashed in' "$logs/$suite.log")
+        flashed=$(grep '^flashed in' "$logs/$suite.build")
         result=$(grep -E '^(all [0-9]+ passed|[0-9]+ of [0-9]+ failed|stopped)' "$logs/$suite.log" | tail -1)
-        printf '%-13s %s (built in %s s%s)\n' $suite "${result:-no result}" "${built[$suite]}" "${flashed:+, $flashed}"
+        printf '%-13s %s (built in %s s%s)\n' $suite "${result:-no result}" "${built[$suite]}" "${flashed:+, of which $flashed}"
     else
         printf '%-13s not built\n' $suite
     fi

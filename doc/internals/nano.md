@@ -593,7 +593,7 @@ drivers  test/kernel/drivers.c   fresh
 - `expects=TEXT | TEXT...`: it must end in a kernel crash. The first text is in the `CRASH`
   line, the others in what follows it, with the names of the functions, or in what came before it if
   they start with `before: `. The board must then
-  stay silent for 1 second, or more: `silent for 15 s` as the last text.
+  stay silent for 1 second, or more: `silent for 5 s` as the last text.
 - `keys=TEXT => ANSWER | TEXT => ANSWER...`, alone or after another mark: the PC waits for
   kshell's prompt, types each text and Enter, and the answer must come within 5 seconds. After a
   crash it first presses a key. Without `expects=`, the last answer is the test's result line, since

@@ -589,7 +589,7 @@ In each file the build gives `kernel_main` another name, after its path, such as
 
 ### All the suites
 
-`make test-all` builds every suite first. Then it runs the PC's one after the other and, at the
+`make test-all` builds every suite first, and flashes the board's. Then it runs the PC's one after the other and, at the
 same time, the [board's](nano.md#tests), which must be connected. A suite that fails or doesn't
 build doesn't stop the others. It shows the tests that failed and ends with the times:
 
@@ -598,12 +598,12 @@ test          all 67 passed, 22 s (built in 3 s)
 test-threads  all 61 passed, 37 s (built in 2 s)
 test-memory   all 66 passed, 21 s (built in 2 s)
 test-small    all 2 passed, 2 s (built in 1 s)
-nano-test     all 50 passed, 75 s (built in 13 s, flashed in 22 s)
-testing 117 s, building 26 s, total 143 s
+nano-test     all 50 passed, 75 s (built in 37 s, of which flashed in 22 s)
+testing 85 s, building 48 s, total 133 s
 ```
 
 - The seconds after `passed` are only of the tests.
-- `testing` is from the first suite's start to the last one's end, so it has the flashing too.
+- `testing` is from the first suite's start to the last one's end. Flashing counts as building.
 - All that each suite wrote is in `build/test-all/`, in `<suite>.build` and `<suite>.log`.
 
 `make` compiles on all the cores. `make -j1` compiles one file at a time.

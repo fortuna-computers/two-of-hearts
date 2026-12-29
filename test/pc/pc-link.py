@@ -695,7 +695,10 @@ def test_kshell_late_answers():
     check(link.kshell("one", SOON_S) == "one!\n", "not the late ones")
     check("'stuck'" in str(catch(TimeLimit, link.kshell, "stuck", 0.2)), "no answer")
     check(link.kshell("two", SOON_S) == "two!\n", "the next one")
-    check(kshell.commands[-3:] == ["stuck", "", "two"], kshell.commands)
+    between = kshell.commands[kshell.commands.index("stuck") + 1:-1]
+    # Only what looks for the prompt: Enter, and on a busy PC Ctrl-\ and Enter again.
+    check(between[:1] == [""] and set(between) <= {"", "\x1c"}, kshell.commands)
+    check(kshell.commands[-1] == "two", kshell.commands)
     link.close_kshell()
     check(kshell.commands[-1] == "exit", kshell.commands)
     link.close()

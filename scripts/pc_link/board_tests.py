@@ -266,7 +266,7 @@ class Battery:
 
 
 def run_tests(port, names):
-    """Flashes the tests if the board has something else. Returns whether all passed."""
+    """Flashes them first if the board has something else. Returns whether all passed."""
     tests = choose_tests(names)
     flash_if_needed(port)
     battery = Battery(port)
