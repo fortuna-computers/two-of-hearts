@@ -31,7 +31,6 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 | 3.6c2 PC tool: `run`, with the program's input, output and result. Plan: `.claude/plans/tool-run.md`. | 3.5c3, 7.6b | ✅ | ✅ | M | Opus |
 | 3.6c3 PC tool: `type`, `key`, `mouse`. Plan: `.claude/plans/tool-input.md`. | 3.5c3, 7.12c | ✅ | ✅ | M | Opus |
 | 3.6c4 PC tool: screenshots, from `/dev/screen/pixels`. To plan when `/dev/screen` is designed. | 3.5c3, 7.17 | ✅ | | | |
-| 3.7b1 The skills `dev` and `test`, `DOCUMENTATION.md` and `CLAUDE.md` stop naming Ace's tools. Only documents, no plan file: `kshell-drive.sh` becomes `scripts/pc-link.py --nano` (`show`, `set`, `do`, `kshell`); test mode, `make board-test-off` and "Hand drives in test mode" go, but for restoring the settings that a session changed; `screenshot.py` becomes `make screenshot`, without `.fvb`; references to Ace's DECISIONS entries and task numbers go, or say that they are Ace's. | | ✅ | ✅ | S | Opus |
 | 3.7b2 Tests that use the system as a user does, from the PC: the way to run them, and the first five. Plan: `.claude/plans/user-tests.md`. | 3.6c2, 3.6c3, 3.7a | ✅ | ✅ | M | Opus |
 | 3.7b3 User tests compare pictures; the board does it by itself and sends one only when it is wrong. To plan after 3.6c4. | 3.6c4, 3.7b2 | ✅ | | | |
 

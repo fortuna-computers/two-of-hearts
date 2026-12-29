@@ -23,7 +23,7 @@ Make this session a TEST session: running the full test battery and reporting fa
   last pushed commit (`git pull` first), and say so in the report.
 
 ## Run
-- Full battery: `make test-all`, as one foreground call with a timeout of 10 min. It builds `make test`, `make test-threads`, `make test-memory`, `make test-small` and `make nano-test`, then runs them, the board's at the same time as the PC's. A suite that fails doesn't stop the others. (12.2a adds `make examples-test`, the code examples in `doc/`, to `test/all.sh`.)
+- Full battery: `make test-all`, as one foreground call with a timeout of 10 min. It builds `make test`, `make test-threads`, `make test-memory`, `make test-small` and `make nano-test`, then runs them, the board's at the same time as the PC's. A suite that fails doesn't stop the others.
 - Its last lines have the times: copy them, don't time anything yourself. Test time and build time are never added up as "how long the tests took".
 - Don't change code, programs, tests or build files, even to fix a failure.
 - Keep output short: record only the failing test names and the key lines (assertion,
@@ -35,7 +35,6 @@ Make this session a TEST session: running the full test battery and reporting fa
   rerun) or a real failure. Rerun a failing file once to tell them apart.
 - All green: replace the file's content with a one-line "all green at <commit>".
 - Commit and push `FAILURE.md` (documents are allowed at any point).
-- **Test mode left on.** After a board run that was killed, or that ended with `TEST MODE IS STILL ON`, run `make board-test-off` (in `kernel/`) before releasing `TEST.lock`. If that fails too, say so in the report.
 - **Release `TEST.lock` last** (`scripts/board-lock.sh release "test <commit>"`, the same words as when you took it), then tell me the result (below). Do it in every
   outcome: all green, failures, a run that aborted or hit a timeout, a stuck board. A stale
   lock blocks DEVELOP from the board, so never end the session with it still

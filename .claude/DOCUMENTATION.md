@@ -3,10 +3,10 @@
 The user documentation lives in `doc/` and follows this standard. `doc/` is the **single
 source of truth**: every other place that shows the documentation is built from it, never
 edited on its own.
-- **On the web**: the `doc/` folder browsed on GitHub, linked from the project webpage (12.1).
-- **On the computer** (later): once the Help application (9.12) is complete, the build
+- **On the web**: the `doc/` folder browsed on GitHub, linked from the project webpage.
+- **On the computer** (later): once there is a Help application, the build
   copies `doc/` into the firmware. The Help app shows the pages with a tree of the sections
-  on the left, rendered by the Markdown view widget (9.2.18).
+  on the left, rendered by a Markdown view widget.
 
 Documentation is in English. Titles are short.
 
@@ -16,7 +16,7 @@ Documentation is always kept in sync with development, and writing it is DEVELOP
 (`/dev`), because it needs the code and may need build changes (the examples):
 - A code change updates the pages it affects (API, programs, apps, internals) in the same
   commit.
-- New pages and larger rewrites are roadmap tasks (12.2 and later), planned and developed
+- New pages and larger rewrites are roadmap tasks, planned and developed
   like code.
 
 ## Tree
@@ -52,7 +52,7 @@ file (a leaf of the tree).
   `cat /dev/audio/settings`, from the program to the module (Andre, 2026-12-28). Whoever changes one of
   those calls edits it.
 - File names are short, lowercase, with `-` between words, and **unique across `doc/`**
-  (`README.md` excepted), so search by name (9.12) finds one page. Where names would
+  (`README.md` excepted), so search by name finds one page. Where names would
   clash, prefix them: `ace-fs.md` (the program header `ace/fs.h`), `kernel-fs.md` (the
   kernel's `fs.h`), `ex-i2c.md` (an example).
 - Links are relative (`../posix/stdio.md`, `#return-value`), so they work both on the
@@ -65,10 +65,9 @@ Pages must look right in the Markdown view widget as well as on GitHub:
 - Small diagrams are ASCII art in code blocks; a large one is an image.
 - Images go in an `img/` folder next to the page. For now the Help app shows only their
   alt text as a placeholder, so always write alt text that is useful on its own.
-- Screenshots are taken with `kernel/tools/screenshot.py` (12.3), which saves each shot
-  twice: `name.png` (linked from the page, shown on GitHub) and `name.fvb` (the graphics
-  card's own format, as the card sent it). Commit both: the Help app will show the
-  `.fvb` later.
+- Screenshots are taken with `make screenshot` (`doc/internals/emulator.md` "Screenshots"), from
+  a running emulator. It prints the path of a PNG: copy it to `img/<name>.png`, link it from the
+  page and commit it.
 - Links that leave `doc/` (the schematic, the graphics card) are absolute GitHub URLs,
   since `doc/` will be copied into the firmware on its own.
 - Keep tables narrow (few columns, short cells) and code lines at most 80 columns.
@@ -146,9 +145,9 @@ binding exists). For example: send data over I2C, get the time, build a simple w
 There can be many of them.
 
 Examples are **inline**: code blocks in the pages. Every ` ```c ` or ` ```lua ` block
-under an "Example" or "Examples" heading must be a **complete program**: `make
-examples-test` extracts those blocks, compiles the C ones with the SDK and parses the Lua
-ones, and type-checks the Teal ones (` ```teal `, with `tl` on the PC's Lua 5.5, skipped
+under an "Example" or "Examples" heading must be a **complete program**. A `make
+examples-test`, not built yet, will extract those blocks, compile the C ones with the SDK, parse the Lua
+ones, and type-check the Teal ones (` ```teal `, with `tl` on the PC's Lua 5.5, skipped
 when there is none), so they can't go stale. A block that is only a fragment says so in
 its info string (` ```c fragment `, ` ```lua fragment `, ` ```teal fragment `) and is
 skipped. Shell blocks (` ```sh `) are not

@@ -13,7 +13,6 @@ Project-specific notes on the agreement:
 - Branching: commit and push straight to `master` for now.
 - Sessions follow the tracks; start one with `/design`, `/planning`, `/dev`, `/devplan`, `/test` or `/doc` (each skill holds its track's rules).
 - To look into a running emulator, use `scripts/pc-link.py` (`log`, `show`, `set`, `do`, `kshell`, `restart`; `--nano` for the board, `--dir` for its folder; `doc/user/pc-link.md`): the programs go on, and a crash comes with the functions' names.
-- The skills, `UNATTENDED_QUEUE.md` and `DOCUMENTATION.md` still name Ace's tools (`make board-test`, `kshell-drive.sh`, `testmode`, `screenshot.py`) and cite Ace's DECISIONS entries and task numbers. Those tools don't exist here yet. The task that builds a replacement updates the texts that name it.
 
 ## Ace of Clubs as a reference
 

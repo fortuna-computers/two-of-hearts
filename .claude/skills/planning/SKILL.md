@@ -43,7 +43,7 @@ Make this session a PLAN session: organizing the tasks and planning each one. Fo
   task series: in the `## Decisions` section of the module's file (`.claude/modules/`), or in
   `DECISIONS.md` when it is cross-cutting (workflow, repository, build, hardware-wide).
   Everywhere else points to it by title:
-  - The plan's Decisions section names the entry (`DECISIONS "Markdown view (9.2.18)"`) and lists
+  - The plan's Decisions section names the entry (e.g. `DECISIONS "User tests: each task adds its own (3.7b)"`) and lists
     only what the code needs and the entry lacks (exact signatures, constants).
   - The `TASKS.md` row gets the split, the plan names and the Effort, not the decisions again.
   - `STATUS.md` gets nothing per plan: planned tasks are found through `TASKS.md`'s annotations.
@@ -61,18 +61,18 @@ Make this session a PLAN session: organizing the tasks and planning each one. Fo
 - Write it so that a fresh DEVELOP session with no memory of the conversation can develop it alone.
 - Size: a task is 30-60 minutes of DEVELOP work in one layer (card client, WM, program, PC
   script, ... each is its own subtask), ending in one tested commit. Split anything bigger
-  into numbered subtasks (12.3b -> 12.3b1, 12.3b2, ...), each buildable and testable alone.
+  into numbered subtasks (3.7b -> 3.7b1, 3.7b2, ...), each buildable and testable alone.
   Also split a plan longer than about 200 lines or one expected to change more than about
-  1,500 lines of code. (Retrospective of 12.3b, commit f3644df: one task across four layers
-  took 2h10.)
+  1,500 lines of code. (In Ace of Clubs, one task across four
+  layers took 2h10.)
 - New hardware or firmware first: when a plan depends on something never tried before (a new
   card protocol version, a new peripheral), its first subtask is a short smoke test: send the
   new commands, log what comes back, then stop and report to Andre before the rest is built.
 - Check assumptions against the code: before writing an assumption about existing behavior
   into a plan (how a port opens, what a function returns), grep the code or tests that settle
-  it and cite them (`file:line`). (12.3b assumed the UART opens without a reset;
-  `test/board/run.py` already said it resets.)
-- Code map for series: the first task of a series that builds a new module (e.g. 9.2.1 for the
+  it and cite them (`file:line`). (In Ace of Clubs, a plan assumed that the UART
+  opens without a reset; the test runner already said it resets.)
+- Code map for series: the first task of a series that builds a new module (e.g. the
   widget library) must create the module file in `.claude/modules/` with a Code map
   (file -> one-line purpose) as part of its own commit, and each later task of the series adds
   its files to that map in its own commit. Plans for such tasks list this as a step.
