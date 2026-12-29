@@ -55,6 +55,56 @@ an address for each text, and the zero at its end. They come out of the program'
 The code that is linked into each program (`test/programs/start.c`, until there is a library) calls
 `main(argc, argv)` with them. There, `process_own()` returns the `ProcessStart`.
 
+## In /proc
+
+The [resolver](resolver.md) finds the running programs in `/proc` (`kernel/process/folder.c`):
+
+| Path | What it is |
+|---|---|
+| `/proc` | a folder that lists the programs by their numbers, in order |
+| `/proc/12` | the folder of program 12. It has only `info` yet |
+| `/proc/12/info` | a database that describes it. It can't be changed |
+
+A number is written without a sign or zeros before it. Any other name is `ERROR_FILE_NOT_FOUND`.
+
+The values of `info`:
+
+| Key | Value |
+|---|---|
+| `name` | as in [`process_start_file`](#process_start_file) |
+| `path` | the path that it was started with; an empty text if it was given to the kernel in memory |
+| `state` | `"running"`, `"paused"` (by [`processes_pause`](#processes_pause)) or `"ending"` |
+| `memory` | bytes: its code and variables, as in [`code_memory`](platform.md#code_memory), and its stack |
+| `parent` | the number of the program that started it, or 0 |
+| `cpu` | the processor time it has used, in milliseconds; -1 if unknown |
+
+```
+kshell> read /proc/1/info
+name = "hello"
+path = ""
+state = "paused"
+memory = 67376
+parent = 0
+cpu = 13
+```
+
+(Kshell pauses all programs while it is open.)
+
+**Removing** `12` from `/proc` ends the program, as [`process_end`](#process_end) does, when the change is
+flushed. That doesn't wait for the end: the number stays listed, with the state `"ending"`, until the program's
+ended event has returned, and removing it again meanwhile is `OK`. A program may remove its own folder; it ends
+when that call returns. If several are removed at once and one of them isn't there
+(`ERROR_FILE_NOT_FOUND`), none is ended. Any other change, in `/proc` or in `/proc/12`, is
+`ERROR_NOT_SUPPORTED`.
+
+In a listing, the `date` of `12` and of `info` is when the program started. They have no `id`.
+
+What is open doesn't keep the program from ending. Afterwards `/proc/12` is no longer found, and reading what was
+open is `ERROR_GONE`, also if another program gets the same number.
+
+Nobody who [subscribed](database.md#hearing-of-changes) to `/proc` or to `info` hears that a program started or
+ended, or that a value changed, only that a number was removed there.
+
 ## Functions
 
 - [`processes_init`](#processes_init): prepares the list.
@@ -102,7 +152,7 @@ Loads a program and starts it in a new thread.
 
 ### Parameters
 
-- `name`: for the log. 31 bytes are kept.
+- `name`: for the log. 31 bytes are kept, without cutting a character in the middle.
 - `file`, `size`: the whole program file, in memory. It may be freed afterwards.
 - `arguments`: what the program finds in its
   [`ProcessStart`](#what-a-program-finds-when-it-starts). They may be freed afterwards. NULL is the same

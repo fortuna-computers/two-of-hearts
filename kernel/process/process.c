@@ -3,12 +3,14 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "clock.h"
 #include "log.h"
 #include "module.h"
 #include "part.h"
 #include "platform_limits.h"
 #include "process_internal.h"
 #include "start-memory.h"
+#include "utilities/utf8.h"
 
 #define SLOW_STOP_US 10000000
 #define MOST_LISTED 1000
@@ -63,6 +65,7 @@ static void remove_from_list(Process *process)
     while (*link != process)
         link = &(*link)->next;
     *link = process->next;
+    process->gone = true;
     for (Process *p = processes; p; p = p->next)
         if (p->parent == process->number)
             p->parent = 0;
@@ -126,6 +129,15 @@ static void free_process(Process *process)
     mem_free(process);
 }
 
+void process_leave(Process *process)
+{
+    lock(&processes_lock);
+    bool last = --process->users == 0;
+    unlock(&processes_lock);
+    if (last)
+        free_process(process);
+}
+
 static void write_start(void *context, void *to)
 {
     Process *process = context;
@@ -184,7 +196,7 @@ static void run_process(void *arg)
     lock(&processes_lock);
     remove_from_list(process);
     unlock(&processes_lock);
-    free_process(process);
+    process_leave(process);
 }
 
 /* ---- Starting ---- */
@@ -231,6 +243,21 @@ static char *copy_text(const char *text)
     return copy ? strcpy(copy, text) : NULL;
 }
 
+/* Cut to fit, but not in the middle of a character: it is a text of a database. */
+static void copy_name(char to[PROCESS_NAME_SIZE], const char *name)
+{
+    uint32_t character;
+
+    snprintf(to, PROCESS_NAME_SIZE, "%s", name);
+    size_t size = strlen(to);
+    if (!name[size])
+        return;
+    size_t last = utf8_previous(to, size);
+    utf8_decode(to + last, size - last, &character);
+    if (character == UTF8_INVALID)
+        to[last] = '\0';
+}
+
 CodeStatus process_load(const NewProcess *new, int *number)
 {
     const char *only_name[] = { new->name, NULL };
@@ -250,9 +277,10 @@ CodeStatus process_load(const NewProcess *new, int *number)
     *process = (Process){
         .parent = new->parent, .ends_with_parent = new->ends_with_parent,
         .path = copy_text(new->path), .ended_event = new->ended_event, .arg = new->arg,
-        .start = mem_alloc(start_size), .start_size = start_size
+        .start = mem_alloc(start_size), .start_size = start_size,
+        .started = clock_now(), .users = 1
     };
-    snprintf(process->name, sizeof process->name, "%s", new->name);
+    copy_name(process->name, new->name);
 
     CodeStatus status = CODE_NO_MEMORY;
     if (process->path && process->start) {
@@ -260,6 +288,7 @@ CodeStatus process_load(const NewProcess *new, int *number)
         status = code_load(process->name, new->file, new->size, &process->code);
     }
     if (status == CODE_OK) {
+        process->memory = code_memory(process->code) + PROGRAM_STACK_SIZE;
         status = launch(process, number); /* from here on, it may have ended and be gone */
         if (status == CODE_OK)
             return CODE_OK;
@@ -330,6 +359,54 @@ size_t processes_list(ProcessInfo *list, size_t size)
     if (locked)
         unlock(&processes_lock);
     return count;
+}
+
+Process *process_use(int number)
+{
+    lock(&processes_lock);
+    Process *process = find(number);
+    if (process)
+        process->users++;
+    unlock(&processes_lock);
+    return process;
+}
+
+Process *process_use_next(int number)
+{
+    Process *next = NULL;
+
+    lock(&processes_lock);
+    for (Process *p = processes; p; p = p->next)
+        if (p->number > number && (!next || p->number < next->number))
+            next = p;
+    if (next)
+        next->users++;
+    unlock(&processes_lock);
+    return next;
+}
+
+bool process_look(const Process *process, ProcessState *state, int *parent)
+{
+    lock(&processes_lock);
+    bool here = !process->gone;
+    *parent = process->parent;
+    *state = process->ended || atomic_load(&process->ending) ? PROCESS_ENDING
+             : all_paused ? PROCESS_PAUSED : PROCESS_RUNNING;
+    unlock(&processes_lock);
+    return here;
+}
+
+bool process_cpu_time(const Process *process, uint64_t *us)
+{
+    ThreadInfo info = { .cpu_us = CPU_TIME_UNKNOWN };
+
+    lock(&processes_lock);
+    bool here = !process->gone;
+    if (here) /* its thread can't end while it is on the list */
+        thread_info(process->thread, &info);
+    unlock(&processes_lock);
+    *us = info.cpu_us;
+    return here;
 }
 
 /* ---- Stopping ---- */

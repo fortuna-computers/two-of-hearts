@@ -351,6 +351,9 @@ number  name                                     time  stack used
 `kill 12` ends a program, also one that is paused or stuck, and prints `12 ended`. If it isn't gone
 after a second, it prints `12 is ending`.
 
+The programs are also in `/proc`: `ls /proc` lists their numbers, `read /proc/12/info` describes one
+([its values](../internals/process.md#in-proc)), and `rm /proc/12` ends it, without waiting.
+
 `tasks` has a line for each thread, the kernel's and the programs', those with the most
 processor time first. `%` is that time as a part of the time since the start.
 

@@ -42,6 +42,7 @@ kernel may use is in its [`platform_limits.h`](#platform_limitsh).
 - [`code_stop`](#code_stop): ends it from outside.
 - [`code_pause`](#code_pause): pauses it (with `code_resume`).
 - [`code_owns_memory`](#code_owns_memory): tells whether an address is the program's.
+- [`code_memory`](#code_memory): tells how much memory a program takes.
 - [`random_bytes`](#random_bytes): random numbers.
 - [`console_write`](#console_write): writes where the log goes.
 - [`console_send`](#console_send): the same, but sleeps while the port is busy.
@@ -51,7 +52,7 @@ kernel may use is in its [`platform_limits.h`](#platform_limitsh).
 - [`platform_rom_read`](#platform_rom_read): reads the image of `/rom`.
 - [`platform_restart`](#platform_restart): starts again from zero.
 - [`platform_halt`](#platform_halt): stops for good, after a crash.
-- [`threads_list`](#threads_list): describes the threads.
+- [`threads_list`](#threads_list): describes the threads (with `thread_info`, only one).
 - [`mem_info`](#mem_info): tells how much memory is free.
 - [`mem_free_size`](#mem_free_size): only the free bytes, quickly.
 - [`mem_accessible`](#mem_accessible): tells whether an address can be used.
@@ -427,6 +428,23 @@ True if they all do, and always for size 0.
 
 Outside `code_run` it is a kernel crash.
 
+## code_memory
+
+### Synopsis
+
+```c fragment
+size_t code_memory(const Code *code);
+```
+
+### Description
+
+The bytes that a loaded program takes: its code and variables, and on the Nano also the 16 KB of the stack for its
+calls to the kernel. The stack of the thread that runs it isn't counted.
+
+### Parameters
+
+- `code`: from [`code_load`](#code_load).
+
 ## random_bytes
 
 ### Synopsis
@@ -657,11 +675,13 @@ typedef struct {
 } ThreadInfo;
 
 size_t threads_list(ThreadInfo *list, size_t size);
+bool thread_info(const Thread *t, ThreadInfo *info);
 ```
 
 ### Description
 
-Describes the threads that haven't ended, in no particular order:
+`threads_list` describes the threads that haven't ended, in no particular order, and `thread_info` only one of
+those that `thread_create` made:
 
 - `thread`: NULL if `thread_create` didn't make it. Only to compare, since it may end at any
   moment.
@@ -674,14 +694,16 @@ Describes the threads that haven't ended, in no particular order:
 ### Parameters
 
 - `list`, `size`: the entries to fill, and how many there are.
+- `t`: the thread. It may have ended.
+- `info`: receives its description. Unchanged if it has ended.
 
 ### Return value
 
-How many threads there are, even if they don't all fit.
+`threads_list`: how many threads there are, even if they don't all fit. `thread_info`: false if `t` has ended.
 
 ### Notes
 
-After `threads_freeze` it takes no lock and allocates nothing.
+After `threads_freeze` they take no lock and allocate nothing.
 
 The PC lists only the kernel's threads. `stack` is the real size there, not the one asked for.
 

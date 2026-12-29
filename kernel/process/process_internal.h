@@ -5,8 +5,17 @@
 #include <stdatomic.h>
 
 #include "process.h"
+#include "resolver/resource.h"
 
 typedef struct Process Process;
+
+/* Something in the program's folder in /proc. Only folder.c uses it. */
+typedef struct {
+    Resource resource; /* first */
+    Process *process;
+    bool open; /* and then it is one of the program's users */
+} ProcessResource;
+
 struct Process {
     Process *next;
     int number;
@@ -19,10 +28,15 @@ struct Process {
     void *arg;
     ProcessStart *start; /* the kernel's copy, without the number, until the program has its own */
     size_t start_size;
+    size_t memory;      /* bytes: its code, variables and stacks */
+    int64_t started;    /* as clock_now */
+    ProcessResource folder, info;
     long call;          /* the number of the call it is in; only for its own thread */
     atomic_bool ending; /* every call that waits checks it in its loop, and returns if true */
 
     /* These need the lock of the list. */
+    unsigned users; /* the list is one, and each open resource another. The last one frees it */
+    bool gone;      /* no longer on the list: only its resources are left */
     int parent;     /* its number; 0: the kernel, or it has ended */
     bool ended;     /* its thread no longer accepts a stop or a pause */
     ProcessEnd end; /* once ending is true: what to report */
@@ -32,6 +46,27 @@ struct Process {
 /* The one that the current thread runs, or NULL. After processes_init, and without the lock of
  * the list. */
 Process *process_self(void);
+
+/* ---- For its folder ---- */
+
+/* Registers /proc. Only modules_init and the tests call it. */
+void process_folder_init(void);
+
+/* The one with this number, or the first with a larger one. It then stays in memory until
+ * process_leave, even if it ends. NULL if there is none. */
+Process *process_use(int number);
+Process *process_use_next(int number);
+void process_leave(Process *process);
+
+typedef enum { PROCESS_RUNNING, PROCESS_PAUSED, PROCESS_ENDING } ProcessState;
+
+/* What may change. False if it is gone. */
+bool process_look(const Process *process, ProcessState *state, int *parent);
+
+/* Its processor time, or CPU_TIME_UNKNOWN. False if it is gone. */
+bool process_cpu_time(const Process *process, uint64_t *us);
+
+/* ---- Starting ---- */
 
 /* What a program is started with. All may be freed afterwards. */
 typedef struct {
@@ -50,6 +85,8 @@ CodeStatus process_load(const NewProcess *new, int *number);
 
 /* Whether process_load would refuse this parent now. */
 bool process_may_start(int parent);
+
+/* ---- For the calls ---- */
 
 /* These two are for a call to end the program that made it. They return, and so must the call:
  * the program ends when the call does. If something ended it first, that counts. */

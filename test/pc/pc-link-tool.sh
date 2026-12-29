@@ -14,9 +14,9 @@ fail() {
 }
 
 # start NAME [PROGRAM]: runs one, with the /rom of the tests, in the folder $tmp/NAME, with the file $input as its keys, sets pid,
-# and waits until the kernel has started. TEST_CASE is for test/pc/pc-link, whose part "fake" can crash.
+# and waits until the kernel has started. The array options has more of its options. TEST_CASE is for test/pc/pc-link, whose part "fake" can crash.
 start() {
-    TEST_CASE=computer "$BUILD/${2-emulator}" --dir "$tmp/$1" --no-card \
+    TEST_CASE=computer "$BUILD/${2-emulator}" --dir "$tmp/$1" --no-card "${options[@]}" \
         --rom "$BUILD/test/kernel/rom.img" >"$tmp/$1.log" 2>&1 <"${input:-/dev/null}" &
     pid=$!
     wait_text "$1.log" 'kernel: started$'
@@ -57,8 +57,11 @@ try 2 'invalid choice' jump
 try 2 'usage:' set sound.volume
 try 2 'usage:' show sound volume
 
+options=(--program "$BUILD/test/programs/sleep-forever.prog")
 start one
+options=()
 one=(--dir "$tmp/one")
+wait_text one.log 'sleep-forever: sleeping$'
 
 try 0 'sound  *working  *0 errors  *0 restarts' "${one[@]}" show
 for part in sound network fs pc-link ramdisk resolver; do
@@ -92,6 +95,10 @@ try 0 'object: .*tmp.*' "${one[@]}" do resolver get / /
 try 0 '"folder"' "${one[@]}" do resolver get / tmp/type
 try 1 'no such thing' "${one[@]}" do resolver get /tmp nothing
 try 1 'of another type' "${one[@]}" do resolver read /tmp
+try 0 '/proc: folder' "${one[@]}" do resolver find /proc
+try 0 '/proc/1/info: database' "${one[@]}" do resolver find /proc/1/info
+try 0 '"running"' "${one[@]}" do resolver get /proc/1/info state
+try 1 'no such file or folder' "${one[@]}" do resolver find /proc/2
 try 0 'object: sound' "${one[@]}" do resolver get /rom/settings.toml /
 try 0 '70' "${one[@]}" do resolver get /rom/settings.toml sound/volume
 

@@ -71,6 +71,7 @@ What is registered now:
 |---|---|
 | `/tmp` | [ramdisk](ramdisk.md) |
 | `/rom` | [rom](rom.md) |
+| `/proc` | [process](process.md#in-proc) |
 | `/dev/sd` to `/dev/sd4`, for each card that is in; nothing is inside yet | [fs](fs.md) |
 | `/sd` to `/sd4`, while the card is mounted | [fs](fs.md) |
 

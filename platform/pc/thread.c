@@ -170,6 +170,22 @@ size_t threads_list(ThreadInfo *list, size_t size)
     return count;
 }
 
+bool thread_info(const Thread *wanted, ThreadInfo *info)
+{
+    bool locked = !threads_frozen();
+
+    if (locked)
+        pthread_mutex_lock(&threads_mutex);
+    const Thread *t = atomic_load(&threads);
+    while (t && t != wanted)
+        t = atomic_load(&t->next);
+    if (t)
+        describe(t, info);
+    if (locked)
+        pthread_mutex_unlock(&threads_mutex);
+    return t;
+}
+
 /* ---- The calls ---- */
 
 static void thread_free(Thread *t)

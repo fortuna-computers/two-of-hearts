@@ -147,6 +147,11 @@ void code_unload(Code *code)
     free(code);
 }
 
+size_t code_memory(const Code *code)
+{
+    return code->memory;
+}
+
 /* ---- The program's memory ---- */
 
 static bool inside(uintptr_t p, size_t size, uintptr_t start, uintptr_t end)

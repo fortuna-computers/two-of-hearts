@@ -553,7 +553,8 @@ look for what is wrong: what a program needs from the computer has a path.
 
 ## What has no call
 
-Much is done through a path, with the calls above, and so has no call of its own. All of these are **planned**:
+Much is done through a path, with the calls above, and so has no call of its own. The first two and the fourth are
+**built**, but programs can't use them until they have the calls for databases; the others are **planned**:
 
 | To | Do this |
 |---|---|

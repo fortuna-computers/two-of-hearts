@@ -104,8 +104,14 @@ static void test_come_and_go(void)
     CHECK(threads_list(NULL, 0) == before + 1);
     CHECK(threads_list(&one, 1) == before + 1);
     CHECK(one.name[0] != '\0');
+    CHECK(thread_info(t, &one) && one.thread == t && strcmp(one.name, "coming") == 0);
+    CHECK(one.priority == PRIORITY_HIGH);
+    WAIT_SOON(thread_info(t, &one) && one.stack_used > 0); /* on the PC, once it has begun */
+    CHECK(one.stack >= 8 * KB && one.stack_used > 0 && one.stack_used < one.stack);
     atomic_store(&stop, true);
     wait_until_gone("coming");
+    one.priority = 77;
+    CHECK(!thread_info(t, &one) && one.priority == 77);
     CHECK(threads_list(NULL, 0) == before);
 }
 
@@ -121,6 +127,7 @@ static void test_processor_time(void)
     do {
         thread_sleep(10);
         CHECK(find("busy", &busy));
+        CHECK(thread_info(busy.thread, &info) && info.cpu_us >= busy.cpu_us);
         CHECK(busy.cpu_us != CPU_TIME_UNKNOWN);
     } while (busy.cpu_us < 100000 && time_now_us() - start_us < SOON_US);
     CHECK(busy.cpu_us >= 100000);

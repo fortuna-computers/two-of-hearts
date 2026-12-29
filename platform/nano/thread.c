@@ -206,23 +206,27 @@ static size_t stack_used(const Thread *t)
     return (size_t)(end - p);
 }
 
-/* Only our threads, without FreeRTOS, whose functions take its lock. */
+/* One of ours, without FreeRTOS, whose functions take its lock. */
+static void describe_ours(const Thread *t, ThreadInfo *info)
+{
+    *info = (ThreadInfo){
+        .thread = t,
+        .priority = t->priority,
+        .cpu_us = CPU_TIME_UNKNOWN,
+        .stack = t->stack_size,
+        .stack_used = stack_used(t),
+    };
+    strlcpy(info->name, pcTaskGetName(t->task), sizeof info->name);
+}
+
+/* Only our threads. */
 static size_t list_living(ThreadInfo *list, size_t size)
 {
     size_t count = 0;
 
-    for (const Thread *t = atomic_load(&living); t; t = atomic_load(&t->next), count++) {
-        if (count >= size)
-            continue;
-        list[count] = (ThreadInfo){
-            .thread = t,
-            .priority = t->priority,
-            .cpu_us = CPU_TIME_UNKNOWN,
-            .stack = t->stack_size,
-            .stack_used = stack_used(t),
-        };
-        strlcpy(list[count].name, pcTaskGetName(t->task), sizeof list[count].name);
-    }
+    for (const Thread *t = atomic_load(&living); t; t = atomic_load(&t->next), count++)
+        if (count < size)
+            describe_ours(t, &list[count]);
     return count;
 }
 
@@ -262,4 +266,25 @@ size_t threads_list(ThreadInfo *list, size_t size)
     xTaskResumeAll();
     mem_free(tasks);
     return count;
+}
+
+bool thread_info(const Thread *wanted, ThreadInfo *info)
+{
+    bool running = !threads_frozen();
+    TaskStatus_t task;
+
+    if (running)
+        vTaskSuspendAll(); /* as in threads_list */
+    const Thread *t = atomic_load(&living);
+    while (t && t != wanted)
+        t = atomic_load(&t->next);
+    if (t && running) {
+        vTaskGetInfo(t->task, &task, pdFALSE, eReady); /* the state isn't used, so any will do */
+        describe(&task, t, info);
+    } else if (t) {
+        describe_ours(t, info);
+    }
+    if (running)
+        xTaskResumeAll();
+    return t;
 }

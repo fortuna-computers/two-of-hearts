@@ -299,3 +299,8 @@ void code_unload(Code *code)
     mem_free(code->kernel_stack);
     mem_free(code);
 }
+
+size_t code_memory(const Code *code)
+{
+    return code->end - code->start + KERNEL_STACK_SIZE;
+}

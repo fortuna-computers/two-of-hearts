@@ -11,6 +11,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/process/calls.c` | The table from number to function, the calls, and the check of addresses (`process_memory_ok`) |
 | `kernel/process/start-path.c` | `process_start_from`: reads the file, and gives it to `process_load` of `process.c` |
 | `kernel/process/calls-process.c` | The calls about programs: `process_start`, and copying its description |
+| `kernel/process/folder.c` | `/proc`: the list of numbers, `12/info`, and removing a number. The rest of what a program's folder has goes here |
 | `kernel/process/program-memory.h`, `.c` | `copy_in`, `copy_out`, `copy_text_in`: what comes from a program's memory and goes to it |
 | `kernel/process-start.h` | `ProcessDescription` and `ProcessStart`; programs include it |
 | `kernel/process/start-memory.h`, `.c` | Measures and writes a `ProcessStart` with its texts, in one piece |
@@ -23,6 +24,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `platform/pc/code.c`, `code_owns_memory` | Whose memory it is. A call that gives a program more memory must tell it, or `make test-memory` refuses that memory |
 | `test/kernel/processes.c` | The list and the calls, on both platforms |
 | `test/kernel/process-start.c` | Programs that start others, with `start-other.c`, `start-wait.c`, `start-five.c` and `start-wrong.c` of `test/programs/` |
+| `test/kernel/process-folder.c` | `/proc`: names, `info`, removing, what is open while its program ends, many threads |
 | `test/platform/stuck.c` | Stuck programs, also through the list |
 | `test/pc/calls.sh` | `calls.h` and `doc/internals/calls.md` must agree |
 | `test/kernel/introspection-programs.c` | Also `process_self`, inside a call |

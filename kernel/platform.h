@@ -74,6 +74,10 @@ CodeStatus code_load(const char *name, const void *file, size_t size, Code **cod
 /* Only when no thread is running it. */
 void code_unload(Code *code);
 
+/* Bytes of its code and variables, and what else it takes while it is loaded, such as the stack for its
+ * calls on the Nano. Without the stack of the thread that runs it. */
+size_t code_memory(const Code *code);
+
 typedef struct {
     GateHandler *handler;
     void *context;     /* for both functions */
@@ -157,6 +161,9 @@ typedef struct {
 
 /* Fills at most size entries and returns how many threads there are. */
 size_t threads_list(ThreadInfo *list, size_t size);
+
+/* Only this one. False, and info stays as it was, if it has ended. */
+bool thread_info(const Thread *t, ThreadInfo *info);
 
 typedef struct {
     size_t total, free, largest; /* bytes; largest is the largest free piece */

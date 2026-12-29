@@ -92,7 +92,13 @@ Error folder_split(const char *key, char *name, const char **field)
 
 static const char *type_name(ResourceType type)
 {
-    return type == RESOURCE_FOLDER ? "folder" : type == RESOURCE_LINK ? "link" : "file";
+    static const char *const names[] = {
+        [RESOURCE_DATABASE] = "database", [RESOURCE_FOLDER] = "folder",
+        [RESOURCE_STREAM] = "stream",     [RESOURCE_BLOCK] = "block",
+        [RESOURCE_FILE] = "file",         [RESOURCE_LINK] = "link",
+    };
+
+    return names[type];
 }
 
 static Error give_bool(DbValue *value, bool boolean)
@@ -149,17 +155,17 @@ Error folder_list_fields(const Details *details, Names *names)
 {
     static const struct {
         const char *name;
-        bool file, folder, link; /* who has it */
+        bool file, link, others; /* who has it */
     } fields[] = {
         { "type", true, true, true },        { "size", true, false, false },
         { "date", true, true, true },        { "executable", true, false, false },
-        { "read_only", true, true, true },   { "to", false, false, true },
+        { "read_only", true, true, true },   { "to", false, true, false },
     };
     Error e = OK;
 
     for (size_t i = 0; i < sizeof fields / sizeof fields[0] && e == OK; i++)
-        if (details->type == RESOURCE_FOLDER ? fields[i].folder
-            : details->type == RESOURCE_LINK ? fields[i].link : fields[i].file)
+        if (details->type == RESOURCE_FILE ? fields[i].file
+            : details->type == RESOURCE_LINK ? fields[i].link : fields[i].others)
             e = names_add(names, fields[i].name, NULL);
     return e;
 }
