@@ -179,6 +179,19 @@ Works, with limits:
 - **`poll`**: at most 64 streams for each `res_wait`.
 - **Removing a file with the mark `read_only`**: POSIX allows it, so the library takes the mark off first.
 
+## Where the library comes from
+
+Decided: "musl's headers and calculations, our code towards the kernel", below. What was measured on 2026-12-28 with musl 1.2.5, on the PC; nothing was run on the Nano:
+- **Headers**: all of POSIX.1-2024's (a list from Claude's memory) but `stdatomic.h`, which GCC brings, `ndbm.h` and `devctl.h`. Of the functions above that involve the kernel, 19 aren't in musl's headers: the 9 `dbm_`, 5 new waiting calls (`sem_clockwait` and the like), the 3 for typed memory, `posix_devctl` and `posix_getdents`.
+- **Size**, for the P4 with `-Os`: `printf` alone is 28 KB, a small `grep` 39 KB; all of musl is 544 KB of code and data, its headers 450 KB.
+- **The P4**: musl's `setjmp` and `longjmp` for 32-bit RISC-V use `double` registers, which the P4 lacks; with `fsw` and `flw` in place of `fsd` and `fld` it builds.
+- **Small compilers**: tcc, for x86-64, read 178 of 183 headers. The others need complex numbers (2) or Linux's own headers (3).
+
+### Open design questions
+- Where the line goes in the parts of musl that are half calculation and half OS: `malloc`, threads, and the inside of `FILE`.
+- The rule for passing `float` and `double` to functions must be the same for GCC and the compiler on the board, or programs from one can't use a library built by the other. GCC uses `ilp32f` for the P4; vcc uses `ilp32d` (`design.md` "Programs").
+- Whether our own C library (9.1) uses the same calculations.
+
 ## Decisions
 
 - **2026-12-28, How `vfork` is tried (8.1).** (Andre: how much it covers; the rest are Claude's picks, Andre agreed.) The trial has the jump and also a small table of descriptors, a failed `exec`, and waiting for the child. Why: the jump alone would almost surely work, and wouldn't tell whether real programs can use it. The cost: it waits for inherited resources and `signals` (7.8b2, 7.8c1). Rejected: only the jump, which could come sooner.
@@ -188,3 +201,5 @@ Works, with limits:
   - When `exec` fails there was never a child, so the library invents its number, from 1,000,000,000 up, and gives its result to `waitpid`.
   - A `vfork` inside the child's lines is an error.
   - It passes only if it works on the Nano and in the emulator, also with `-O2`.
+- **2026-12-28, musl's headers and calculations, our code towards the kernel (8.2, 8.3).** (Andre.) The library has musl's headers, musl's functions for whatever doesn't need the OS, and our own functions for whatever does. Why: we write the kernel side with any library, and musl's headers are almost complete, so there are far fewer gaps. The cost: musl expects Linux underneath, so it has to be cut out of `malloc`, threads and `FILE`. Rejected: newlib, which has a ready place for our functions but no headers for sockets, `poll`, `mmap` and terminals; mlibc, NuttX's library and others, looked at only from what Claude knows of them.
+- **2026-12-28, The library works for programs compiled on the PC and on the board (8.2, 8.3).** (Andre.) The same headers and library serve GCC on the PC and the compiler on the board.

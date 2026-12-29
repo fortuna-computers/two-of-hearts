@@ -140,8 +140,8 @@ One row per module, in the order to design and build them (not the order of the 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
 | 8.1 Trial of `vfork` followed by `exec`: whether the library can do it alone, with `process_start`; ends with a report to Andre. Dropped if it doesn't work. Plan: `.claude/plans/vfork-trial.md`. | 7.8b2, 7.8c1 | ✅ | ✅ | M | Opus |
-| 8.2 The standard C library for programs (`printf`, `malloc`, `strlen`, `qsort`, ...). To settle: from an existing library (newlib, picolibc, musl) or our own, and what it shares with 9.1. | 7.8 | | | | Opus |
-| 8.3 The POSIX library for ported software: files, processes, signals, threads, sockets, terminals, on the kernel's calls. `modules/kernel/posix.md`. | 8.1, 8.2 | | | | Opus |
+| 8.2 The standard C library for programs (`printf`, `malloc`, `strlen`, `qsort`, ...). musl's headers, and its functions for what doesn't need the OS. `modules/kernel/posix.md` "Where the library comes from". To settle: what it shares with 9.1. | 7.8 | | | | Opus |
+| 8.3 The POSIX library for ported software: files, processes, signals, threads, sockets, terminals: our own functions on the kernel's calls, behind musl's headers. `modules/kernel/posix.md`. | 8.1, 8.2 | | | | Opus |
 | 8.4 The shell tools of POSIX (`ls`, `grep`, `sed`, ...): which ones, and from where. | 8.3 | | | | Opus |
 
 ### 9. C compiler and SDK
