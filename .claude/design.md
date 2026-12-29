@@ -446,9 +446,18 @@ The driver includes TCP/IP, because platforms may use different software for it 
 /net/udp/server/5000/10.0.0.5:53124    sends to that address from port 5000
 ```
 
-- **With control**: a program creates the connection as an entry in `/net/connections`, with a name it chooses and `to = "example.com:80"`. The flush returns at once; `data` can be opened and given to `res_wait` while it connects, and `state` says how it goes.
+How a connection goes (Andre, 2026-12-28):
+
+- **Simple client** (`gopher`): opens the short path, which finds the address, connects, waits and gives the error; writes, reads until the end of the stream, closes.
+- **With control** (a browser):
+  1. In `/net/connections` it creates an entry with a name it chooses, such as `page1`, with `type = "tcp"` and `to = "example.com:80"`. `res_flush` starts the connection and returns at once.
+  2. It opens `page1/data`, which doesn't wait, and gives it to `res_wait` with everything else. If connecting failed, the first read or write gives the reason; `state` in `page1/settings` shows it too.
+  3. Closing `data` ends the connection and removes `page1`. The kernel does the same when the program ends or crashes.
 - **Ending only the sending side**: `sending = false` in `settings`. The other side gets the end of the stream, and reading goes on.
-- **A visitor of a server**: any program can open its stream, but only once (DECISIONS "The stream of a visitor opens only once").
+- **Server** (`telnetd`): opens `/net/tcp/server/23`, an error if another program has the port. Each read gives one visitor, `10.0.0.5:53124 /net/connections/7`. It opens `data` in that folder and talks, or hands it to another program. Any program can open it, but only once (DECISIONS "The stream of a visitor opens only once"). Closing the server's stream frees the port: visitors already opened go on, the others are closed.
+- **UDP client**: opens `/net/udp/example.com:53`, writes a message, reads the answer.
+- **UDP server**: opens `/net/udp/server/5000`; `stream_read_from` gives a message and its sender. To answer, it opens the sender's address inside that path, writes and closes.
+- Connections made the short way are in `/net/connections` too, with a number for a name.
 
 #### Wi-Fi control and Bluetooth control
 
