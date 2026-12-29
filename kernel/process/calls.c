@@ -11,18 +11,6 @@ static long call_exit(Process *process, const long args[6])
     return 0;
 }
 
-static long call_sleep(Process *process, const long args[6])
-{
-    uint32_t ms = (uint32_t)args[0];
-    uint64_t now = time_now_us(), end = now + (uint64_t)ms * 1000;
-
-    while (!atomic_load(&process->ending) && (ms == FOREVER || now < end)) {
-        thread_sleep(ms == FOREVER ? FOREVER : (uint32_t)((end - now + 999) / 1000));
-        now = time_now_us();
-    }
-    return 0;
-}
-
 static long call_log(Process *process, const long args[6])
 {
     const char *text = (const char *)args[0];
@@ -55,7 +43,6 @@ static const struct {
     long (*run)(Process *process, const long args[6]);
 } calls[] = {
     [CALL_EXIT] = { "exit", call_exit },
-    [CALL_SLEEP] = { "sleep", call_sleep },
     [CALL_LOG] = { "log", call_log },
     [CALL_INTROSPECT] = { "introspect", call_introspect },
     [CALL_PROCESS_START] = { "process_start", call_process_start },
@@ -89,6 +76,10 @@ static const struct {
     [CALL_BLOCK_SIZE] = { "block_size", call_block_size },
     [CALL_BLOCK_RESIZE] = { "block_resize", call_block_resize },
     [CALL_BLOCK_MAP] = { "block_map", call_block_map },
+    [CALL_RES_WAIT] = { "res_wait", call_res_wait },
+    [CALL_RES_FLUSH] = { "res_flush", call_res_flush },
+    [CALL_RES_LOCK] = { "res_lock", call_res_lock },
+    [CALL_RES_UNLOCK] = { "res_unlock", call_res_unlock },
 };
 
 long call_handle(void *context, long number, const long args[6])

@@ -32,6 +32,9 @@ void db_abandon(Database *db);
 /* As stream_info. Of a folder, what the folder that it is in tells of it; of a file, what is saved. */
 Error db_info(Database *db, Details *details);
 
+/* As stream_resource. */
+OpenResource *database_resource(const Database *db);
+
 /* After any error the variable is as it was. ERROR_NOT_FOUND: no such key. ERROR_WRONG_TYPE. */
 Error db_get_type(Database *db, const char *key, DbType *type);
 Error db_get_bool(Database *db, const char *key, bool *value);

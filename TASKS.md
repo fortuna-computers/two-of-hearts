@@ -68,7 +68,6 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 7.8b5 `res_wait`, `res_flush`, `res_lock`. Plan: `.claude/plans/process-waiting.md`. | 7.8b3, 7.8b4 | ✅ | ✅ | M | Opus |
 | 7.8b6 The same for programs: `res_info` and `block_from_stream`. Plan: `.claude/plans/process-info.md`. | 7.5d, 7.8b3, 7.8b4 | ✅ | ✅ | S | Opus |
 | 7.8c1 `signals`: "stop", how children ended, `ends_with_parent`; programs can save before the computer stops. Plan: `.claude/plans/process-signals.md`. | 7.8b2, 7.5b3 | ✅ | ✅ | M | Opus |
 | 7.8c2 Pausing one program: `/proc/12/pause`. Plan: `.claude/plans/process-pause.md`. | 7.8c1 | ✅ | ✅ | S | Opus |

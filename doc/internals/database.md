@@ -396,7 +396,7 @@ They are [calls 14 to 28](calls.md#call-14-db_open). What is different:
   closed or of the other type is `ERROR_BAD_REQUEST`. `db_undo` and `db_keys_end` tell no errors, and then do nothing.
 - An address that isn't the program's ends it as a crash. Nobody else notices.
 - A key has at most 4,095 bytes, and a text 1 MB with its zero. A longer one is `ERROR_BAD_REQUEST`.
-- Without `db_flush`, only `db_close` saves.
+- In place of `db_flush` they have [res_flush](calls.md#call-37-res_flush).
 - A program that finishes with a database open saves it; one that crashes or is stopped
   [doesn't](process.md#what-a-program-has-open).
 - A program ends another by removing its number from `/proc`, and closing.

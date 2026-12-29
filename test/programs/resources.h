@@ -8,6 +8,7 @@
 #include "database.h"
 #include "program.h"
 #include "stream.h"
+#include "wait.h"
 
 /* What a Stream, Block or Database is for the calls that take any of them. */
 #define HANDLE(x) \
@@ -18,5 +19,22 @@
 Error get_inherited_stream(const char *label, Stream **stream);
 Error get_inherited_block(const char *label, Block **block);
 Error get_inherited_database(const char *label, Database **db);
+
+/* ---- Any of them ---- */
+
+/* Until at least one of these streams is ready, and marks all that are; takes nothing from them. 64 at most.
+ * With 0 it only sleeps, and then it is ERROR_TIME_LIMIT. ERROR_WRONG_TYPE: a block or a database. */
+Error res_wait(Wait *waits, int count, uint32_t limit_ms);
+
+/* As stream_flush, block_flush and db_flush. bad_line can be NULL. */
+Error res_flush(Handle *handle, int *bad_line);
+
+/* The lock of what is open, for this thread; it only keeps out who asks for it too. limit_ms 0 only tries:
+ * ERROR_TIME_LIMIT. ERROR_BAD_REQUEST: this thread has it already. *last_holder_died, which can be NULL: the
+ * last one ended without res_unlock. */
+Error res_lock(Handle *handle, uint32_t limit_ms, bool *last_holder_died);
+
+/* ERROR_BAD_REQUEST: this thread doesn't have it. */
+Error res_unlock(Handle *handle);
 
 #endif

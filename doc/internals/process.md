@@ -88,6 +88,41 @@ then, there is nobody to tell, so the log says it. Closing a block also takes it
 What was written to a file as a stream or a block is there in both cases, also through the memory of a
 [mapped](block.md#mapping) one.
 
+## Waiting
+
+A program waits for several streams at once, or only for time, with [res_wait](calls.md#call-36-res_wait). To hear of
+changes in a database it waits for the stream of [`db_subscribe`](database.md#hearing-of-changes). If another thread
+closes any of the handles, the wait ends with `ERROR_GONE`.
+
+## Locks
+
+Everything that can be open has a lock, which a program takes with [res_lock](calls.md#call-38-res_lock) and gives back
+with [res_unlock](calls.md#call-39-res_unlock) (`kernel/process/locks.c`). It is for programs that change something
+together in more than one step, such as a [mapped](block.md#mapping) block:
+
+```c fragment
+bool died;
+
+if (res_lock(HANDLE(block), FOREVER, &died) == OK) {
+    if (died)
+        ...                 /* the other ended in the middle: check the data */
+    scores[0] = scores[0] + 1;
+    res_unlock(HANDLE(block));
+}
+```
+
+- **It only keeps out who asks for it.** Reading and writing never look at it.
+- **It is of the thing, not of the handle.** Whoever opened the same file meets at the same lock, also by a link, or one
+  as a stream and another as a block.
+- **It belongs to a thread.** Another thread of the same program waits as any other, and only the one that took it can
+  give it back. Taking it twice is `ERROR_BAD_REQUEST`.
+- Those that wait get it in the order in which they came.
+- **Closing the handle doesn't give it back.** The thread can still do it with another handle of the same thing.
+- **If a thread or program ends with it**, in any way, also by finishing, the lock is free again, and the next one to
+  take it is told, once, by `last_holder_died`: what it guards may be half changed. This is forgotten if nobody has the
+  thing open meanwhile.
+- Nobody looks for deadlocks: two threads that each wait for the lock of the other wait until their limits, or forever.
+
 ## What a program inherits
 
 A new program has open only what its parent gives it: a list of things that the parent has open, each with a

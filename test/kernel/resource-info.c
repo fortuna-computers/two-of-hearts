@@ -21,7 +21,7 @@ static const char *folder; /* where the files of a test are: "/tmp" or "/sd" */
 /* ---- /dev/fake: a database, a pipe, a block and a stream ---- */
 
 static Values values = VALUES;
-static Resource *pipe_resource, *block_resource;
+static Resource *pipe_resource, *the_block;
 
 static Error read_nothing(Resource *resource, uint64_t *position, void *to, size_t size, size_t *got,
                           char *sender)
@@ -42,8 +42,8 @@ static Error open_fake(void *instance, const char *inside, unsigned how, Resourc
         memory_stream_use(pipe_resource);
         *resource = pipe_resource;
     } else if (strcmp(inside, "block") == 0) {
-        memory_block_use(block_resource);
-        *resource = block_resource;
+        memory_block_use(the_block);
+        *resource = the_block;
     } else if (strcmp(inside, "stream") == 0) {
         *resource = &stream;
     } else {
@@ -477,7 +477,7 @@ static void test_others(void)
 
     fill(&values, "{\"a\": 1}");
     CHECK(memory_stream_create(&options, &pipe_resource) == OK);
-    CHECK(memory_block_create(300, &block_resource) == OK);
+    CHECK(memory_block_create(300, &the_block) == OK);
     Place *place = resolver_add("fake", open_fake, NULL);
 
     details = info_of_db("/dev/fake/values");
@@ -520,7 +520,7 @@ static void test_others(void)
     CHECK(block_info(block, &details) == ERROR_GONE);
     CHECK(db_close(db) == OK && block_close(block) == OK);
     memory_stream_remove(pipe_resource);
-    memory_block_remove(block_resource);
+    memory_block_remove(the_block);
 }
 
 /* Without a good image there is nothing to look at. */

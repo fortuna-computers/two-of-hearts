@@ -36,6 +36,10 @@ unsigned *places_writers(OpenResource *open);
 /* What is mapped of it. It stays until the last user closes it, also without the device. */
 Mapping *places_mapping(OpenResource *open);
 
+/* Whether the last one that held its lock ended without giving it back, and nobody was told yet. It is
+ * forgotten when the last user closes it. Only for process/locks.c, whose lock covers it. */
+bool *places_holder_died(OpenResource *open);
+
 /* One more user of what is open already, who closes it with resolver_close. */
 void places_hold(OpenResource *open);
 

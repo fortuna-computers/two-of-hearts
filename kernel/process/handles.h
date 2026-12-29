@@ -70,6 +70,9 @@ bool handle_still_inherited(Process *process, long handle, HandleType *type);
 Error handle_begin(Process *process, long handle, HandleType type, void **open);
 void handle_end(Process *process, long handle);
 
+/* The same for a stream, block or database, and says which. A listing of keys is a wrong type. */
+Error handle_begin_any(Process *process, long handle, HandleType *type, void **open);
+
 /* The program may use this memory, of what the handle is of, until the handle is gone (code_add_memory,
  * with its errors). Once for each handle: again, nothing changes. Between handle_begin and handle_end.
  * ERROR_STOPPED: another thread has closed the handle meanwhile. */

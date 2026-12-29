@@ -1,0 +1,140 @@
+/* The calls for anything that is open: waiting, saving now, and its lock. */
+#include "block.h"
+#include "calls.h"
+#include "database.h"
+#include "handles.h"
+#include "locks.h"
+#include "platform.h"
+#include "program-memory.h"
+#include "stream.h"
+#include "wait.h"
+
+/* ---- Waiting ---- */
+
+/* For res_wait with nothing to wait for. Without the resolver, which may not be there. */
+static Error only_sleep(Process *process, uint32_t ms)
+{
+    uint64_t now = time_now_us(), end = now + (uint64_t)ms * 1000;
+
+    while (!atomic_load(&process->ending) && (ms == FOREVER || now < end)) {
+        thread_sleep(ms == FOREVER ? FOREVER : (uint32_t)((end - now + 999) / 1000));
+        now = time_now_us();
+    }
+    return ERROR_TIME_LIMIT;
+}
+
+/* Begins to use one of them. After an error there is nothing to end. */
+static Error begin_wait(Process *process, const Wait *wait, StreamWait *stream)
+{
+    HandleType type;
+    void *open;
+
+    if (wait->wanted != WAIT_READ && wait->wanted != WAIT_WRITE)
+        return ERROR_BAD_REQUEST;
+    Error e = handle_begin_any(process, (long)wait->handle, &type, &open);
+    if (e == OK && type != HANDLE_STREAM) {
+        handle_end(process, (long)wait->handle);
+        e = ERROR_WRONG_TYPE;
+    }
+    if (e == OK)
+        *stream = (StreamWait){ .stream = open, .wanted = wait->wanted };
+    return e;
+}
+
+/* If another thread closes any of the handles, the wait ends, as in all the calls (handle_begin). */
+static Error wait_streams(Process *process, Wait *waits, int count, uint32_t limit_ms)
+{
+    StreamWait streams[WAIT_MOST];
+    Error e = OK;
+    int begun = 0;
+
+    while (begun < count && (e = begin_wait(process, &waits[begun], &streams[begun])) == OK)
+        begun++;
+    if (e == OK)
+        e = stream_wait(streams, count, limit_ms);
+    for (int i = 0; i < count; i++)
+        waits[i].ready = e == OK && streams[i].ready;
+    for (int i = 0; i < begun; i++)
+        handle_end(process, (long)waits[i].handle);
+    return e;
+}
+
+long call_res_wait(Process *process, const long args[6])
+{
+    Wait *to = (Wait *)args[0], waits[WAIT_MOST];
+    int count = (int)args[1];
+    uint32_t limit_ms = (uint32_t)args[2];
+
+    if (count < 0 || count > WAIT_MOST)
+        return ERROR_BAD_REQUEST;
+    if (count == 0)
+        return only_sleep(process, limit_ms);
+    size_t size = (size_t)count * sizeof *waits;
+    if (!process_memory_ok(process, to, size, true) || !copy_in(process, waits, to, size))
+        return 0;
+    Error e = wait_streams(process, waits, count, limit_ms);
+    for (int i = 0; i < count; i++) /* only this: another thread may have changed the rest */
+        if (!copy_out(process, &to[i].ready, &waits[i].ready, sizeof to[i].ready))
+            return 0;
+    return error_for_program(e);
+}
+
+/* ---- Saving ---- */
+
+long call_res_flush(Process *process, const long args[6])
+{
+    int *to = (int *)args[1], bad_line = 0;
+    HandleType type;
+    void *open;
+    Error e = handle_begin_any(process, args[0], &type, &open);
+
+    if (e == OK) {
+        e = type == HANDLE_STREAM  ? stream_flush(open, &bad_line)
+            : type == HANDLE_BLOCK ? block_flush(open, &bad_line)
+                                   : db_flush(open);
+        handle_end(process, args[0]);
+    }
+    if (to)
+        copy_out(process, to, &bad_line, sizeof bad_line);
+    return error_for_program(e);
+}
+
+/* ---- Its lock ---- */
+
+static OpenResource *resource_of(HandleType type, const void *open)
+{
+    return type == HANDLE_STREAM  ? stream_resource(open)
+           : type == HANDLE_BLOCK ? block_resource(open)
+                                  : database_resource(open);
+}
+
+long call_res_lock(Process *process, const long args[6])
+{
+    bool *to = (bool *)args[2], died = false;
+    HandleType type;
+    void *open;
+
+    if (to && !process_memory_ok(process, to, sizeof *to, true))
+        return 0;
+    Error e = handle_begin_any(process, args[0], &type, &open);
+    if (e == OK) {
+        e = resource_lock(process, resource_of(type, open), (uint32_t)args[1], &died);
+        handle_end(process, args[0]);
+    }
+    if (to)
+        copy_out(process, to, &died, sizeof died);
+    return error_for_program(e);
+}
+
+long call_res_unlock(Process *process, const long args[6])
+{
+    HandleType type;
+    void *open;
+    Error e = handle_begin_any(process, args[0], &type, &open);
+
+    if (e == OK) {
+        e = resource_unlock(resource_of(type, open));
+        handle_end(process, args[0]);
+    }
+    return error_for_program(e);
+}

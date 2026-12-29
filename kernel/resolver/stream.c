@@ -159,6 +159,11 @@ Error stream_info(Stream *s, Details *details)
     return e;
 }
 
+OpenResource *stream_resource(const Stream *s)
+{
+    return s->open;
+}
+
 static Error check_file(Stream *s)
 {
     Resource *resource;

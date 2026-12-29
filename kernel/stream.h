@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include "error.h"
+#include "resolver.h"
 #include "resolver/resource.h" /* OPEN_READ and the others, SENDER_SIZE */
 
 typedef struct Stream Stream;
@@ -68,6 +69,10 @@ Error stream_flush(Stream *stream, int *bad_line);
  * and the size if it has one; the text of a database is a RESOURCE_DATABASE with the size of the text. After an
  * error all is zeros. */
 Error stream_info(Stream *stream, Details *details);
+
+/* What tells it apart from all else that is open: two that opened the same thing get the same, while it is
+ * open. For the locks of process. */
+OpenResource *stream_resource(const Stream *stream);
 
 typedef enum { WAIT_READ, WAIT_WRITE } WaitFor;
 typedef struct {

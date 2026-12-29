@@ -43,6 +43,7 @@ struct OpenResource {
     FileDatabase *database;
     unsigned writers;
     Mapping mapping;
+    bool holder_died;   /* covered by the lock of process/locks.c */
 };
 
 /* The known types. All others are in /dev. */
@@ -431,6 +432,11 @@ Mapping *places_mapping(OpenResource *o)
 Turns *places_turns(OpenResource *o)
 {
     return &o->turns;
+}
+
+bool *places_holder_died(OpenResource *o)
+{
+    return &o->holder_died;
 }
 
 void places_hold(OpenResource *o)

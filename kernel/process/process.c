@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "clock.h"
+#include "locks.h"
 #include "log.h"
 #include "module.h"
 #include "names.h"
@@ -38,6 +39,7 @@ void processes_init(void)
 {
     lock_init(&processes_lock);
     handles_init();
+    locks_init();
     waits_set_stopped(must_stop_waiting);
     process_names_init();
     atomic_store(&initialized, true);
@@ -208,6 +210,7 @@ static void run_process(void *arg)
                       process->crash);
         break;
     }
+    process_locks_released(process, NULL);
     handles_close_all(process, end.reason != PROCESS_FINISHED);
     if (process->ended_event)
         process->ended_event(process->number, &end, process->arg);

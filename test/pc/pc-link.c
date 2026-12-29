@@ -370,7 +370,7 @@ static void test_wrong_requests(void)
     CHECK(answer->start.error == ERROR_OTHER_VERSION && answer->size == 0);
     answer = wait_answer(ask(99, &request));
     CHECK(answer->start.error == ERROR_BAD_REQUEST && answer->size == 0);
-    answer = wait_answer(ask_call(CALL_SLEEP, 0, 0, &request, 0));
+    answer = wait_answer(ask_call(CALL_LOG, 0, 0, &request, 0));
     CHECK(answer->start.error == ERROR_NOT_SUPPORTED && answer->size == 0);
     answer = wait_answer(ask_call(99, 0, 0, &request, sizeof request));
     CHECK(answer->start.error == ERROR_NOT_SUPPORTED && answer->size == 0);

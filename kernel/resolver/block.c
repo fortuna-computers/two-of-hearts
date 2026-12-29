@@ -120,6 +120,11 @@ static Error leave(Block *b, Error e)
 
 /* ---- The calls ---- */
 
+OpenResource *block_resource(const Block *b)
+{
+    return b->open;
+}
+
 Error block_read(Block *b, uint64_t position, void *to, size_t size, size_t *got)
 {
     size_t count = 0;

@@ -35,7 +35,6 @@ use them.
 | Call | | |
 |---|---|---|
 | [`program_exit`](#the-program-itself) | ends the program | now |
-| [`sleep_ms`](#the-program-itself) | waits | now, until `res_wait` |
 | [`log_text`](#the-program-itself) | writes a line in the log | now, until `/dev/log` |
 
 **[Streams](#streams)**
@@ -83,11 +82,11 @@ use them.
 
 | Call | | |
 |---|---|---|
-| [`res_wait`](#any-open-resource) | waits for several streams | planned |
-| [`res_flush`](#any-open-resource) | saves now | planned |
+| [`res_wait`](#any-open-resource) | waits for several streams, or only sleeps | now |
+| [`res_flush`](#any-open-resource) | saves now | now |
 | [`res_info`](#any-open-resource) | says what is open | planned |
-| [`res_lock`](#any-open-resource) | takes the lock of a resource | planned |
-| [`res_unlock`](#any-open-resource) | gives it back | planned |
+| [`res_lock`](#any-open-resource) | takes the lock of a resource | now |
+| [`res_unlock`](#any-open-resource) | gives it back | now |
 
 **[Copying and moving files](#copying-and-moving-files)**
 
@@ -164,13 +163,11 @@ Status: **now**. The numbers of these calls are in [Kernel calls](../internals/c
 
 ```c fragment
 _Noreturn void program_exit(int result);
-void sleep_ms(uint32_t ms);
 void log_text(const char *text, size_t size);
 ```
 
 - `program_exit` ends the program, from any function. Returning from `main` does the same.
-- `sleep_ms` waits at least that long. `FOREVER` waits until the program is stopped. It goes away when
-  `res_wait` is built, which can also only sleep.
+- To sleep, call [`res_wait`](#any-open-resource) with no streams: `res_wait(NULL, 0, 500)`.
 - `log_text` writes a line in the [kernel's log](../internals/kernel-log.md), with the program's name. The text
   needs no zero at the end. The line is cut at 256 bytes, name included. It goes away when `/dev/log` is built.
 
@@ -272,7 +269,7 @@ void db_undo(Database *db);
 
 - `db_open` opens the settings of a device, a folder, or a file: JSON if its name ends in `.json`, or else TOML.
   If the text of the file isn't valid, it is `ERROR_BAD_TEXT` and `bad_line` is the line. It can be NULL.
-- Changes are seen by others, and saved, only at `db_close`, and at `res_flush` when it is built: all of them or none.
+- Changes are seen by others, and saved, only at `db_close` and [`res_flush`](#any-open-resource): all of them or none.
   In a folder, a failure in the middle, such as a full card, can leave the earlier ones made.
 - `db_close` always closes. An error means that the changes are lost.
 - `db_undo` forgets the changes that weren't saved.
@@ -378,8 +375,8 @@ missed. `stream_close` ends it.
 
 ## Any open resource
 
-Status: **planned**. The kernel has part of it already, as `stream_wait`, `stream_flush`, `block_flush` and
-`db_flush`; programs get these calls in their place.
+Status: **now**, but for `res_info`, which is **planned**. The numbers are 36 to 39, in
+[Kernel calls](../internals/calls.md#call-36-res_wait).
 
 ```c fragment
 typedef enum { WAIT_READ, WAIT_WRITE } WaitFor;
@@ -400,12 +397,14 @@ Error res_info(Handle *handle, ResourceInfo *info);
 `HANDLE(x)` turns a `Stream`, `Block` or `Database` into the `Handle` that these calls take.
 
 - `res_wait` waits until at least one of the streams, 64 at most, can be read or written, and marks all that can.
-  It takes nothing from them. With `count` 0 it only sleeps.
+  It takes nothing from them. With `count` 0 it only sleeps, `FOREVER` until the program is stopped, and then it is
+  `ERROR_TIME_LIMIT`.
 - `res_flush` saves now: it returns when what was written would survive a power cut. If the text of a database
   isn't valid, it is `ERROR_BAD_TEXT` and `bad_line` is the line. It can be NULL.
 - `res_lock` takes the lock that every resource has, for this thread. It only keeps out others who ask for it:
   reading and writing never need it. If the last holder ended without giving it back, `last_holder_died` is true,
-  and what it was changing may be half done. Closing the resource doesn't give the lock back.
+  and what it was changing may be half done. It can be NULL. Closing the resource doesn't give the lock back. More in
+  [Locks](../internals/process.md#locks).
 - `res_info` says what is open: its type, size and date, the path it was opened with, and, of a file or folder, which
   one it is. The kernel has it as `stream_info`, `block_info` and `db_info`.
 

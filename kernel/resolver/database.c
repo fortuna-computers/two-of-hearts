@@ -98,6 +98,11 @@ static void forget_changes(Database *db)
     moves_empty(db);
 }
 
+OpenResource *database_resource(const Database *db)
+{
+    return db->open;
+}
+
 void db_undo(Database *db)
 {
     lock(&db->lock);

@@ -52,6 +52,9 @@ Error block_size(Block *block, uint64_t *size);
 /* As stream_info. */
 Error block_info(Block *block, Details *details);
 
+/* As stream_resource. */
+OpenResource *block_resource(const Block *block);
+
 /* Was it opened with OPEN_WRITE? For the calls of programs. */
 bool block_may_write(const Block *block);
 

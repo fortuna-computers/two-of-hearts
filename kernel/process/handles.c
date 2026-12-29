@@ -208,15 +208,14 @@ Error handle_add(Process *process, HandleType type, void *open, long *handle)
     return added ? OK : ERROR_NO_MEMORY;
 }
 
-Error handle_begin(Process *process, long handle, HandleType type, void **open)
+/* With the lock. place: NULL if the handle is wrong. */
+static Error begin_use(Process *process, long handle, const HandlePlace *place, void **open)
 {
     Handles *handles = &process->handles;
     HandleUse *use = NULL;
     Error e = ERROR_BAD_REQUEST;
 
-    lock(&handles_lock);
-    const HandlePlace *place = find(handles, handle);
-    if (place && place->shared->type == type) {
+    if (place) {
         use = handles->use.process ? mem_alloc(sizeof *use) : &handles->use;
         e = use ? OK : ERROR_NO_MEMORY;
     }
@@ -227,6 +226,29 @@ Error handle_begin(Process *process, long handle, HandleType type, void **open)
         use->shared->users++;
         *open = use->shared->open;
     }
+    return e;
+}
+
+Error handle_begin(Process *process, long handle, HandleType type, void **open)
+{
+    lock(&handles_lock);
+    const HandlePlace *place = find(&process->handles, handle);
+    if (place && place->shared->type != type)
+        place = NULL;
+    Error e = begin_use(process, handle, place, open);
+    unlock(&handles_lock);
+    return e;
+}
+
+Error handle_begin_any(Process *process, long handle, HandleType *type, void **open)
+{
+    lock(&handles_lock);
+    const HandlePlace *place = find(&process->handles, handle);
+    if (place && place->shared->type == HANDLE_KEYS)
+        place = NULL;
+    Error e = begin_use(process, handle, place, open);
+    if (e == OK)
+        *type = place->shared->type;
     unlock(&handles_lock);
     return e;
 }

@@ -1,5 +1,6 @@
 /* The numbers of the kernel calls; programs include this file too. Each one is described in
- * doc/internals/calls.md, and test/pc/calls.sh compares both. Never reuse a number. */
+ * doc/internals/calls.md, and test/pc/calls.sh compares both. Never reuse a number: 2 was
+ * sleep. */
 #ifndef CALLS_H
 #define CALLS_H
 
@@ -8,7 +9,6 @@
 
 enum {
     CALL_EXIT = 1,
-    CALL_SLEEP = 2,
     CALL_LOG = 3,
     CALL_INTROSPECT = 4,
     CALL_PROCESS_START = 5,
@@ -42,6 +42,10 @@ enum {
     CALL_BLOCK_SIZE = 33,
     CALL_BLOCK_RESIZE = 34,
     CALL_BLOCK_MAP = 35,
+    CALL_RES_WAIT = 36,
+    CALL_RES_FLUSH = 37,
+    CALL_RES_LOCK = 38,
+    CALL_RES_UNLOCK = 39,
 };
 
 /* What a handle is of. Call 13 gets one of the first three. */

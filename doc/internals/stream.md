@@ -165,7 +165,9 @@ Besides those of [`resolver_open`](resolver.md#resolver_open) and the module's o
 ## From a program
 
 Programs have `stream_open`, `stream_close`, `stream_read`, `stream_read_from`, `stream_write` and `stream_move`,
-as they are [below](#functions). They are [calls 6 to 11](calls.md#call-6-stream_open). What is different:
+as they are [below](#functions). They are [calls 6 to 11](calls.md#call-6-stream_open). In place of `stream_wait` and
+`stream_flush` they have [res_wait](calls.md#call-36-res_wait) and [res_flush](calls.md#call-37-res_flush). What is
+different:
 
 - A `Stream *` is only a number, a [handle](process.md#what-a-program-has-open). One that is wrong or already
   closed is `ERROR_BAD_REQUEST`, in every call.
@@ -284,6 +286,15 @@ and [`db_info`](database.md#db_info) do the same.
 A file whose text is this stream's own, because it is open [as a database](database.md#a-file-as-text-and-as-a-database),
 is a file with the size of that text. The rest is 0 or false. `ERROR_GONE` if the device went away; after an error all
 is zeros.
+
+### stream_resource
+
+```c fragment
+OpenResource *stream_resource(const Stream *stream);
+```
+
+What tells it apart from all else that is open. All who opened the same thing get the same, also with `block_resource`
+and `database_resource`, but only while somebody has it open. The [locks](process.md#locks) of programs use it.
 
 ### stream_wait
 

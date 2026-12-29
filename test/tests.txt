@@ -64,6 +64,8 @@ process-streams     test/kernel/process-streams.c       skip
 process-inherited   test/kernel/process-inherited.c     skip
 process-databases   test/kernel/process-databases.c     skip
 process-blocks      test/kernel/process-blocks.c        skip
+process-waiting     test/kernel/process-waiting.c       skip
+process-locks       test/kernel/process-locks.c         skip
 process-names       test/kernel/process-names.c         skip
 process-settings    test/kernel/process-settings.c      skip
 drivers             test/kernel/drivers.c               fresh

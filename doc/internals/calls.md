@@ -26,13 +26,12 @@ platform's part.
 ## The numbers
 
 They are in `kernel/calls.h`, which programs include too. A number is never used again for
-another call. Until the SDK exists, they may still change; from then on they are permanent,
+another call: 2 was `sleep`, now [res_wait](#call-36-res_wait). Until the SDK exists, they may still change; from then on they are permanent,
 since programs already compiled have them inside.
 
 | Number | Name | What it does |
 |---|---|---|
 | 1 | [exit](#call-1-exit) | ends the program |
-| 2 | [sleep](#call-2-sleep) | waits |
 | 3 | [log](#call-3-log) | writes a line in the log |
 | 4 | [introspect](#call-4-introspect) | looks into a driver or module, only for debugging |
 | 5 | [process_start](#call-5-process_start) | starts another program |
@@ -66,6 +65,10 @@ since programs already compiled have them inside.
 | 33 | [block_size](#call-33-block_size) | says the size |
 | 34 | [block_resize](#call-34-block_resize) | changes the size |
 | 35 | [block_map](#call-35-block_map) | gives the contents as memory |
+| 36 | [res_wait](#call-36-res_wait) | waits for several streams, or only sleeps |
+| 37 | [res_flush](#call-37-res_flush) | saves now |
+| 38 | [res_lock](#call-38-res_lock) | takes the lock of a resource |
+| 39 | [res_unlock](#call-39-res_unlock) | gives it back |
 
 An unknown number ends the program as a crash, with the number in the log:
 
@@ -114,15 +117,6 @@ Ends the program, from any function. The same as returning from `main`.
 
 - Arguments: the result, an `int`.
 - Result: never returns.
-- Errors: none.
-
-## Call 2: sleep
-
-Waits. It may take longer than asked, never less.
-
-- Arguments: the time in milliseconds, 32 bits without a sign. The largest value, `FOREVER`,
-  waits until the program is stopped.
-- Result: 0.
 - Errors: none.
 
 ## Call 3: log
@@ -399,3 +393,48 @@ error.
 - Arguments: the handle, the address for the memory's address.
 - Result: an `Error`, those of [`block_map`](block.md#block_map). After one the address is NULL.
 - Errors: a bad address ends the program.
+
+## Call 36: res_wait
+
+Waits until at least one of several streams is ready, and marks all that are, as
+[`stream_wait`](stream.md#stream_wait). It takes nothing from them.
+
+- Arguments: the address of the first `Wait` (`kernel/wait.h`), how many there are, `limit_ms`. With 0 of them it only
+  sleeps: that long at least, or with `FOREVER` until the program is stopped.
+- Result: an [`Error`](drivers.md#errors). `OK`: at least one is `ready`. After an error none is:
+  - `ERROR_TIME_LIMIT`: also at the end of a sleep.
+  - `ERROR_BAD_REQUEST`: more than 64, or fewer than 0; a `wanted` that is neither `WAIT_READ` nor `WAIT_WRITE`; a handle
+    that isn't open, or is of a listing of keys.
+  - `ERROR_WRONG_TYPE`: one of them is a block or a database.
+  - `ERROR_GONE`: another thread closed one of them. If a device went away, its stream is ready, and reading it says so.
+- Errors: a bad address ends the program. All the `Wait`s must be memory that it may write.
+
+## Call 37: res_flush
+
+Saves a stream, block or database now: [`stream_flush`](stream.md#stream_flush), [`block_flush`](block.md#block_flush) or
+[`db_flush`](database.md#db_flush).
+
+- Arguments: the handle, the address for the line that isn't valid, an `int`, or NULL.
+- Result: an `Error`, those of the function. The line is 0 unless it is `ERROR_BAD_TEXT`.
+- Errors: a bad address ends the program, after saving.
+
+## Call 38: res_lock
+
+Takes [the lock](process.md#locks) of a stream, block or database, for this thread.
+
+- Arguments: the handle, `limit_ms`, the address for a `bool`, or NULL: whether the last one that had it
+  [ended without giving it back](process.md#locks).
+- Result: an `Error`:
+  - `ERROR_TIME_LIMIT`: another thread has it. With a limit of 0, at once.
+  - `ERROR_BAD_REQUEST`: this thread has it already; or a handle that isn't open, or is of a listing of keys.
+  - `ERROR_GONE`: another thread closed the handle meanwhile.
+  - `ERROR_NO_MEMORY`.
+- Errors: a bad address ends the program, before it takes the lock.
+
+## Call 39: res_unlock
+
+Gives it back.
+
+- Arguments: the handle, or any other of the same thing.
+- Result: an `Error`: `ERROR_BAD_REQUEST` if this thread doesn't have the lock, or for a wrong handle.
+- Errors: none.

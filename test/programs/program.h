@@ -28,7 +28,7 @@ static inline _Noreturn void program_exit(int result)
 
 static inline void sleep_ms(uint32_t ms)
 {
-    kernel_call(CALL_SLEEP, (long)ms, 0, 0, 0, 0, 0);
+    kernel_call(CALL_RES_WAIT, 0, 0, (long)ms, 0, 0, 0); /* res_wait for nothing */
 }
 
 static inline void log_text(const char *text, size_t size)

@@ -233,3 +233,25 @@ Error block_map(Block *block, void **memory)
 {
     return (Error)kernel_call(CALL_BLOCK_MAP, (long)block, (long)memory, 0, 0, 0, 0);
 }
+
+/* ---- Any of them ---- */
+
+Error res_wait(Wait *waits, int count, uint32_t limit_ms)
+{
+    return (Error)kernel_call(CALL_RES_WAIT, (long)waits, count, (long)limit_ms, 0, 0, 0);
+}
+
+Error res_flush(Handle *handle, int *bad_line)
+{
+    return (Error)kernel_call(CALL_RES_FLUSH, (long)handle, (long)bad_line, 0, 0, 0, 0);
+}
+
+Error res_lock(Handle *handle, uint32_t limit_ms, bool *last_holder_died)
+{
+    return (Error)kernel_call(CALL_RES_LOCK, (long)handle, (long)limit_ms, (long)last_holder_died, 0, 0, 0);
+}
+
+Error res_unlock(Handle *handle)
+{
+    return (Error)kernel_call(CALL_RES_UNLOCK, (long)handle, 0, 0, 0, 0, 0);
+}

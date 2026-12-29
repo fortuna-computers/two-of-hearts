@@ -16,6 +16,8 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/process/calls-blocks.c` | The calls for blocks. The memory of a mapped one is given and taken in `handles.c` |
 | `kernel/process/inherited.h`, `.c` | What a program inherits: held while it starts, given to it, and found by its label |
 | `kernel/process/calls-databases.c` | The calls for databases and folders |
+| `kernel/process/calls-resources.c`, `kernel/wait.h` | The calls for anything open: `res_wait`, `res_flush`, `res_lock`, `res_unlock`; and `Wait`, which programs include |
+| `kernel/process/locks.h`, `.c` | The locks: who has each and who waits; free again when the holder ends |
 | `kernel/process/names.h`, `.c` | The names that programs registered: the list, and their links and folders in `/proc` |
 | `kernel/process/folder.c` | `/proc`: the list of numbers, `12/info`, `12/settings`, and removing a number. The rest of what a program's folder has goes here |
 | `kernel/process/program-memory.h`, `.c` | `copy_in`, `copy_out`, `copy_text_in`, `copy_path_in`: what comes from a program's memory and goes to it |
@@ -34,6 +36,8 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/kernel/process-folder.c` | `/proc`: names, `info`, removing, what is open while its program ends, many threads |
 | `test/kernel/process-streams.c` | Handles, with threads of the kernel, and the calls for streams, with `use-streams.c` of `test/programs/` |
 | `test/kernel/process-blocks.c` | The calls for blocks and what they map, with `use-blocks.c` of `test/programs/` |
+| `test/kernel/process-waiting.c`, `process-locks.c` | `res_wait` and `res_flush`, with `use-waits.c`; the locks, with `use-locks.c` and with threads of the kernel; only in the emulator |
+| `test/kernel/program-tests.h` | Starts one test program many times, with a letter for what it does |
 | `test/kernel/process-inherited.c` | What programs inherit, with `inherit.c` of `test/programs/` |
 | `test/kernel/process-databases.c` | The calls for databases, with `use-databases.c` of `test/programs/`; only in the emulator, as the two below |
 | `test/kernel/process-names.c`, `process-settings.c` | Registered names, with `register.c` of `test/programs/`, and `12/settings`; only in the emulator, for lack of room in the board's test build |
