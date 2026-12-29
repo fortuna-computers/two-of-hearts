@@ -415,6 +415,8 @@ The driver includes TCP/IP, because platforms may use different software for it 
 - Open: how programs reach ping, perhaps `/net/ping/example.com`. For when the module `net` is designed.
 - The Nano's driver uses lwIP's callbacks, the emulator's uses Linux's sockets; they share the tests, not the source (`modules/kernel/drivers.md` "Network and Wi-Fi on the Nano (5.10)").
 
+**What the network is for** (Andre, 2026-12-28; 7.15): the same programs as Ace of Clubs. Servers: `sshd`, `telnetd`, `httpd`, `ftpd`. Clients: `ftp`, `gopher`, mail, `git`, a browser and others. And `ping`. So `/net` must serve programs with many connections at once, in both directions, and ported ones that use sockets.
+
 #### Wi-Fi control and Bluetooth control
 
 They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
