@@ -103,16 +103,12 @@ static void name_from_path(const char *path, char name[PROCESS_NAME_SIZE])
     name[length] = '\0';
 }
 
-Error process_start_from(int parent, const ProcessDescription *description, int *number)
+static Error start_with(int parent, const ProcessDescription *description,
+                        const HeldResources *resources, int *number)
 {
     char name[PROCESS_NAME_SIZE];
     void *file;
     size_t size;
-
-    if (!description->path || !description->args || !description->args[0])
-        return ERROR_BAD_REQUEST;
-    if (description->resource_count != 0)
-        return ERROR_NOT_SUPPORTED;
     Error e = read_file(description->path, parent, &file, &size);
     if (e != OK)
         return e;
@@ -122,8 +118,25 @@ Error process_start_from(int parent, const ProcessDescription *description, int 
         .ends_with_parent = description->ends_with_parent, .file = file, .size = size,
         .arguments = { .args = description->args, .env = description->env,
                        .folder = description->folder },
+        .resources = resources,
     };
     e = error_of(process_load(&new, number));
     mem_free(file);
+    return e;
+}
+
+Error process_start_from(int parent, const ProcessDescription *description, int *number)
+{
+    HeldResources resources;
+
+    if (!description->path || !description->args || !description->args[0])
+        return ERROR_BAD_REQUEST;
+    /* Before the file is read: another thread of the parent may close them meanwhile. */
+    Error e = resources_hold(&resources, parent, description->resources,
+                             description->resource_count);
+    if (e != OK)
+        return e;
+    e = start_with(parent, description, &resources, number);
+    resources_let_go(&resources);
     return e;
 }

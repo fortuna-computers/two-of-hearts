@@ -41,8 +41,9 @@ CodeStatus process_start_file(const char *name, const void *file, size_t size,
  * kernel. path, args and the first of args can't be NULL: ERROR_BAD_REQUEST. The errors of
  * resolver_open; ERROR_NOT_A_PROGRAM: also what isn't a file; ERROR_OTHER_PLATFORM;
  * ERROR_PROCESS_TOO_MANY_ARGS; ERROR_NO_MEMORY; ERROR_STOPPED: the computer is stopping, or the
- * parent ended or is ending. ERROR_NOT_SUPPORTED: resources, for now. number is set only by OK. In a
- * thread of thread_create. */
+ * parent ended or is ending. The handles in the resources are the parent's, so with parent 0 there can be
+ * none; ERROR_BAD_REQUEST: that, a wrong handle or label, or more than INHERITED_MOST. number is set only by
+ * OK. In a thread of thread_create. */
 Error process_start_from(int parent, const ProcessDescription *description, int *number);
 
 /* Asks and returns at once. False if there is none with this number. */

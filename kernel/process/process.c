@@ -141,6 +141,7 @@ static void free_process(Process *process)
 {
     mem_free(process->path);
     mem_free(process->start);
+    inherited_free(&process->inherited);
     mem_free(process);
 }
 
@@ -301,7 +302,7 @@ CodeStatus process_load(const NewProcess *new, int *number)
     copy_name(process->name, new->name);
 
     CodeStatus status = CODE_NO_MEMORY;
-    if (process->path && process->start) {
+    if (process->path && process->start && inherited_give(new->resources, process)) {
         start_memory_write(&given, 0, process->start);
         status = code_load(process->name, new->file, new->size, &process->code);
     }
@@ -312,6 +313,7 @@ CodeStatus process_load(const NewProcess *new, int *number)
             return CODE_OK;
         code_unload(process->code);
     }
+    handles_close_all(process, false); /* nothing closes: new->resources still has it all */
     free_process(process);
     return status;
 }

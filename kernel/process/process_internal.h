@@ -5,6 +5,7 @@
 #include <stdatomic.h>
 
 #include "handles.h"
+#include "inherited.h"
 #include "process.h"
 #include "resolver/resource.h"
 
@@ -31,6 +32,7 @@ struct Process {
     int64_t started;    /* as clock_now */
     ProcessResource folder, info, settings;
     Handles handles;    /* what it has open */
+    InheritedList inherited; /* doesn't change once the program runs */
     long call;          /* the number of the call it is in; only for its own thread */
     atomic_bool ending; /* every call that waits checks it in its loop, and returns if true */
 
@@ -88,6 +90,7 @@ typedef struct {
     const void *file; /* the whole program file */
     size_t size;
     ProcessArguments arguments;
+    const HeldResources *resources; /* what it inherits, or NULL */
     ProcessEndedEvent *ended_event; /* or NULL */
     void *arg;
 } NewProcess;
@@ -111,6 +114,7 @@ long call_handle(void *context, long number, const long args[6]);
 
 /* The calls of the other files, for the table in calls.c. */
 long call_process_start(Process *process, const long args[6]);
+long call_get_inherited(Process *process, const long args[6]);
 long call_stream_open(Process *process, const long args[6]);
 long call_stream_close(Process *process, const long args[6]);
 long call_stream_read(Process *process, const long args[6]);

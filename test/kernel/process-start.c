@@ -318,8 +318,9 @@ static void test_from_kernel(void)
     d.args = none;
     CHECK(process_start_from(0, &d, &number) == ERROR_BAD_REQUEST);
     d.args = args;
-    d.resource_count = 1;
-    CHECK(process_start_from(0, &d, &number) == ERROR_NOT_SUPPORTED);
+    d.resources = &(InheritedResource){ .label = "output" };
+    d.resource_count = 1; /* the kernel has no handles */
+    CHECK(process_start_from(0, &d, &number) == ERROR_BAD_REQUEST);
     CHECK(number == -1);
 }
 
@@ -364,10 +365,12 @@ static void test_wrong(void)
         { 'o', ERROR_FILE_NOT_FOUND }, /* all is right but the path */
         { 'T', ERROR_FILE_BAD_NAME },  { '0', ERROR_BAD_REQUEST },
         { '1', ERROR_BAD_REQUEST },    { '2', ERROR_BAD_REQUEST },
-        { 'r', ERROR_NOT_SUPPORTED },  { 'm', ERROR_PROCESS_TOO_MANY_ARGS },
+        { 'r', ERROR_BAD_REQUEST },    { 'H', ERROR_BAD_REQUEST },
+        { 'c', ERROR_BAD_REQUEST },    { 'C', ERROR_BAD_REQUEST },
+        { 'm', ERROR_PROCESS_TOO_MANY_ARGS },
         { 'M', ERROR_PROCESS_TOO_MANY_ARGS },
     };
-    static const char crashes[] = "dnpaAeEftl";
+    static const char crashes[] = "dnpaAeEftlRL";
     char line[100];
     Started s;
 

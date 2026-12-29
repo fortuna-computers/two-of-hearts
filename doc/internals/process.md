@@ -86,6 +86,44 @@ then, there is nobody to tell, so the log says it.
 
 What was written to a file is there in both cases.
 
+## What a program inherits
+
+A new program has open only what its parent gives it: a list of things that the parent has open, each with a
+**label**. The program finds each by its label. Three labels are the usual ones, `input`, `output` and `error`; any
+other may be used. This is `ls > list.txt` in a shell:
+
+```c fragment
+Stream *list;
+e = stream_open("/sd/list.txt", OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY,
+                &list, 0);
+
+InheritedResource resources[] = { { "output", HANDLE(list) } };
+/* in the ProcessDescription: .resources = resources, .resource_count = 1 */
+e = process_start(&ls, &number);
+stream_close(list);
+```
+
+and in `ls`:
+
+```c fragment
+Stream *output;
+e = get_inherited_stream("output", &output);
+```
+
+- **It is shared, not copied.** Parent and child have one position in a file, so of two children that write to the
+  same `output`, one after the other, the second goes on where the first stopped.
+- **Each closes its own.** The thing itself closes with its last user, so the parent may close its handle as soon as
+  `process_start` returns, or even in another thread during it. A child that crashes takes nothing from the parent.
+- **A label** has 1 to 31 bytes of UTF-8, and is there only once. The same thing may have two labels, such as
+  `output` and `error`: the child then has two handles, and closes both.
+- What the program doesn't ask for stays open until it ends.
+- A program that starts another passes on what it wants of what it got, in the same way.
+
+**With pipes, close your end.** A pipe ends for its reader when all who can write to it have closed. In `a | b`, a
+parent that keeps its own end open leaves `b` waiting forever, after `a` has ended.
+
+What the kernel starts by itself, such as the emulator's `--program`, inherits nothing.
+
 ## In /proc
 
 The [resolver](resolver.md) finds the running programs in `/proc` (`kernel/process/folder.c`):
@@ -290,20 +328,21 @@ part of the path, without `.prog`, cut to 31 bytes.
   - `path`: the full path of the file. A link is followed.
   - `args`: ends with NULL. The first is the program's name, as in C, and must be there.
   - `env`, `folder`: as in [`process_start_file`](#process_start_file).
-  - `resources`, `resource_count`: not built yet, so `resource_count` must be 0.
+  - `resources`, `resource_count`: [what it inherits](#what-a-program-inherits), at most `INHERITED_MOST`, 1,000. The
+    handles are those of `parent`, so if that is 0, there can be none.
   - `ends_with_parent`: kept, but without effect yet.
 - `number`: receives the program's number. Unchanged if it can't be started.
 
 ### Return value
 
 - `OK`
-- `ERROR_BAD_REQUEST`: `path`, `args` or its first text is NULL.
+- `ERROR_BAD_REQUEST`: `path`, `args` or its first text is NULL; in the resources, a wrong count, a handle that isn't
+  open or is of a listing of keys, a label that is wrong or there twice, or any resource with parent 0.
 - `ERROR_NOT_A_PROGRAM`: also a folder, a stream or a cut file.
 - `ERROR_OTHER_PLATFORM`: a program compiled for the PC, or for the board.
 - `ERROR_PROCESS_TOO_MANY_ARGS`: `args`, `env` and `folder` take more than `ARGUMENTS_SIZE`.
 - `ERROR_NO_MEMORY`: the program or its stack don't fit, or its file would leave less than
   [`MEMORY_KEPT_FREE`](platform.md#platform_limitsh).
-- `ERROR_NOT_SUPPORTED`: there are resources.
 - `ERROR_STOPPED`: the computer is stopping, or the parent is ending or has ended.
 - Those of opening and reading the file, such as `ERROR_FILE_NOT_FOUND`, `ERROR_FILE_BAD_NAME` for a path
   that doesn't begin with `/`, or `ERROR_GONE` if its card was taken out.

@@ -16,6 +16,7 @@ int main(int argc, char **argv)
     const char *args[] = { "a", "b", NULL }, *with_bad[] = { "a", BAD, NULL }, *none[] = { NULL };
     ProcessDescription d = { .path = "/tmp/none", .args = args };
     const ProcessDescription *description = &d;
+    InheritedResource one = { .label = "output", .open = (Handle *)0x10000 }; /* not open */
     int own, *number = &own;
 
     if (argc < 2)
@@ -52,6 +53,16 @@ int main(int argc, char **argv)
     case '1': d.args = NULL; break;
     case '2': d.args = none; break;
     case 'r': d.resource_count = 1; break;
+    case 'c': d.resource_count = -1; break;
+    case 'R': /* a bad address for the list, or for a label */
+    case 'L':
+    case 'H':
+    case 'C':
+        d.resources = argv[1][0] == 'R' ? BAD : &one;
+        d.resource_count = argv[1][0] == 'C' ? INHERITED_MOST + 1 : 1;
+        if (argv[1][0] == 'L')
+            one.label = BAD;
+        break;
     case 'o': break; /* only the file is missing */
     default: return -1;
     }

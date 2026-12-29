@@ -1,6 +1,7 @@
 /* The calls that are about programs. */
 #include <string.h>
 
+#include "calls.h"
 #include "names.h"
 #include "platform_limits.h"
 #include "program-memory.h"
@@ -54,15 +55,51 @@ static Error copy_list(Process *process, const char *const *list, size_t *room, 
     return OK;
 }
 
+/* To be freed by free_description, also after an error. */
+static Error copy_resources(Process *process, const InheritedResource *from, int count,
+                            ProcessDescription *copy)
+{
+    InheritedResource *list;
+    size_t size = (size_t)count * sizeof *list;
+    Error e = OK;
+
+    if (count < 0 || count > INHERITED_MOST || (count > 0 && !from))
+        return ERROR_BAD_REQUEST;
+    if (count == 0)
+        return OK;
+    list = mem_alloc(size);
+    if (!list)
+        return ERROR_NO_MEMORY;
+    if (!copy_in(process, list, from, size)) {
+        mem_free(list);
+        return ERROR_STOPPED;
+    }
+    copy->resources = list;
+    for (int i = 0; i < count && e == OK; i++) {
+        const char *label = list[i].label;
+
+        list[i].label = NULL;
+        copy->resource_count = i + 1; /* those that free_description looks at */
+        if (label)
+            list[i].label = copy_text_in(process, label, INHERITED_LABEL_SIZE, &e);
+        else
+            e = ERROR_BAD_REQUEST;
+    }
+    return e;
+}
+
 static void free_description(ProcessDescription *d)
 {
+    for (int i = 0; i < d->resource_count; i++)
+        mem_free((char *)d->resources[i].label);
+    mem_free((InheritedResource *)d->resources);
     mem_free((char *)d->path);
     mem_free((char *)d->folder);
     free_list((char **)d->args);
     free_list((char **)d->env);
 }
 
-/* To be freed with free_description, also after an error. Without the resources, only their count. */
+/* To be freed with free_description, also after an error. */
 static Error copy_description(Process *process, const ProcessDescription *from,
                               ProcessDescription *copy)
 {
@@ -73,7 +110,6 @@ static Error copy_description(Process *process, const ProcessDescription *from,
     *copy = (ProcessDescription){ 0 };
     if (!copy_in(process, &d, from, sizeof d))
         return ERROR_STOPPED;
-    copy->resource_count = d.resource_count;
     copy->ends_with_parent = d.ends_with_parent;
     if (!d.path || !d.args)
         return ERROR_BAD_REQUEST;
@@ -85,6 +121,8 @@ static Error copy_description(Process *process, const ProcessDescription *from,
     e = copy_list(process, d.args, &room, (char ***)&copy->args);
     if (e == OK && d.env)
         e = copy_list(process, d.env, &room, (char ***)&copy->env);
+    if (e == OK)
+        e = copy_resources(process, d.resources, d.resource_count, copy);
     return e;
 }
 
@@ -117,5 +155,23 @@ long call_process_register(Process *process, const long args[6])
         return e == ERROR_BAD_REQUEST ? ERROR_FILE_BAD_NAME : e;
     e = process_names_add(process->number, name);
     mem_free(name);
+    return e;
+}
+
+long call_get_inherited(Process *process, const long args[6])
+{
+    HandleType type = (HandleType)args[0];
+    long *to = (long *)args[2], handle = 0;
+    Error e;
+
+    char *label = copy_text_in(process, (const char *)args[1], INHERITED_LABEL_SIZE, &e);
+    if (!label)
+        e = e == ERROR_BAD_REQUEST ? ERROR_NOT_FOUND : e; /* longer than any label */
+    else if (type != HANDLE_STREAM && type != HANDLE_BLOCK && type != HANDLE_DATABASE)
+        e = ERROR_BAD_REQUEST;
+    else
+        e = inherited_find(process, label, type, &handle);
+    mem_free(label);
+    copy_out(process, to, &handle, sizeof handle);
     return e;
 }

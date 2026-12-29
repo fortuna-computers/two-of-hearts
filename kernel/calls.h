@@ -19,7 +19,11 @@ enum {
     CALL_STREAM_WRITE = 10,
     CALL_STREAM_MOVE = 11,
     CALL_PROCESS_REGISTER = 12,
+    CALL_GET_INHERITED = 13,
 };
+
+/* What a handle is of. Call 13 gets one of the first three. */
+typedef enum { HANDLE_STREAM = 1, HANDLE_BLOCK, HANDLE_DATABASE, HANDLE_KEYS } HandleType;
 
 /* What call 9 gets besides the stream: more than the gate carries. */
 typedef struct {

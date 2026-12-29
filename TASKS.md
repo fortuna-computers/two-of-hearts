@@ -68,7 +68,6 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 7.8b2 Inherited resources: `input`, `output`, `error` and others, by label. Plan: `.claude/plans/process-inherited.md`. | 7.8b1 | ✅ | ✅ | M | Opus |
 | 7.8b3 The calls for blocks, and mapping, also with memory protection. Plan: `.claude/plans/process-blocks.md`. | 7.8b2, 7.5b4 | ✅ | ✅ | M | Opus |
 | 7.8b4 The calls for databases and folders. Plan: `.claude/plans/process-databases.md`. | 7.8b1, 7.5a4, 7.5a6 | ✅ | ✅ | L | Opus |
 | 7.8b5 `res_wait`, `res_flush`, `res_lock`. Plan: `.claude/plans/process-waiting.md`. | 7.8b3, 7.8b4 | ✅ | ✅ | M | Opus |

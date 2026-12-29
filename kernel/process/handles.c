@@ -70,6 +70,7 @@ static bool put(Handles *handles, Shared *shared, long *handle)
     HandlePlace *place = &handles->places[i];
     place->count = place->count == UINT16_MAX ? 1 : place->count + 1;
     place->shared = shared;
+    place->inherited = false;
     handles->first_free = i + 1;
     *handle = handle_of(i, place->count);
     return true;
@@ -132,6 +133,50 @@ static void leave_and_log(Process *process, Shared *shared, bool abandon)
     if (e != OK)
         log_error("program", "%s (%d): what it wrote couldn't be saved: %s", process->name,
                   process->number, error_text(e));
+}
+
+/* ---- For a new program ---- */
+
+Shared *handle_share(Process *process, long handle)
+{
+    Shared *shared = NULL;
+
+    lock(&handles_lock);
+    const HandlePlace *place = find(&process->handles, handle);
+    if (place && place->shared->type != HANDLE_KEYS) {
+        shared = place->shared;
+        shared->users++;
+    }
+    unlock(&handles_lock);
+    return shared;
+}
+
+void shared_leave(Process *process, Shared *shared)
+{
+    leave_and_log(process, shared, false);
+}
+
+bool handle_inherit(Process *process, Shared *shared, long *handle)
+{
+    lock(&handles_lock);
+    bool added = put(&process->handles, shared, handle);
+    if (added) {
+        shared->users++;
+        find(&process->handles, *handle)->inherited = true;
+    }
+    unlock(&handles_lock);
+    return added;
+}
+
+bool handle_still_inherited(Process *process, long handle, HandleType *type)
+{
+    lock(&handles_lock);
+    const HandlePlace *place = find(&process->handles, handle);
+    bool still = place && place->inherited;
+    if (still)
+        *type = place->shared->type;
+    unlock(&handles_lock);
+    return still;
 }
 
 /* ---- For the calls ---- */

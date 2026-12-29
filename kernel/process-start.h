@@ -8,9 +8,12 @@
 /* Something that a program has open, of any type. */
 typedef struct Handle Handle;
 
+#define INHERITED_LABEL_SIZE 32 /* with the final zero */
+#define INHERITED_MOST 1000     /* resources of one program */
+
 typedef struct {
-    const char *label; /* such as "output" */
-    Handle *open;      /* that the parent has open */
+    const char *label; /* such as "output": 1 to 31 bytes of UTF-8, not repeated */
+    Handle *open;      /* that the parent has open: a stream, block or database */
 } InheritedResource;
 
 typedef struct {
@@ -18,7 +21,7 @@ typedef struct {
     const char **args; /* ends with NULL; the first is the program's name, as in C */
     const char **env;  /* "NAME=value"; ends with NULL. NULL: none */
     const char *folder; /* NULL: "/" */
-    const InheritedResource *resources; /* none yet: ERROR_NOT_SUPPORTED */
+    const InheritedResource *resources; /* shared with the parent; each closes its own */
     int resource_count;
     bool ends_with_parent; /* no effect yet */
 } ProcessDescription;

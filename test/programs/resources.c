@@ -38,3 +38,18 @@ Error stream_move(Stream *stream, int64_t distance, MoveFrom from, uint64_t *pos
     return (Error)kernel_call(CALL_STREAM_MOVE, (long)stream, (long)(uint32_t)distance,
                               (long)(uint32_t)((uint64_t)distance >> 32), (long)from, (long)position, 0);
 }
+
+Error get_inherited_stream(const char *label, Stream **stream)
+{
+    return (Error)kernel_call(CALL_GET_INHERITED, HANDLE_STREAM, (long)label, (long)stream, 0, 0, 0);
+}
+
+Error get_inherited_block(const char *label, Block **block)
+{
+    return (Error)kernel_call(CALL_GET_INHERITED, HANDLE_BLOCK, (long)label, (long)block, 0, 0, 0);
+}
+
+Error get_inherited_database(const char *label, Database **db)
+{
+    return (Error)kernel_call(CALL_GET_INHERITED, HANDLE_DATABASE, (long)label, (long)db, 0, 0, 0);
+}

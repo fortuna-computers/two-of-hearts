@@ -10,9 +10,10 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/calls.h` | The numbers of the calls; programs include it |
 | `kernel/process/calls.c` | The table from number to function, the calls, and the check of addresses (`process_memory_ok`) |
 | `kernel/process/start-path.c` | `process_start_from`: reads the file, and gives it to `process_load` of `process.c` |
-| `kernel/process/calls-process.c` | The calls about programs: `process_start`, and copying its description |
+| `kernel/process/calls-process.c` | The calls about programs: `process_start`, and copying its description; `get_inherited` |
 | `kernel/process/handles.h`, `.c` | What a program has open: the table from number to thing, the calls in progress on each, closing, and the end |
 | `kernel/process/calls-streams.c` | The calls for streams |
+| `kernel/process/inherited.h`, `.c` | What a program inherits: held while it starts, given to it, and found by its label |
 | `kernel/process/names.h`, `.c` | The names that programs registered: the list, and their links and folders in `/proc` |
 | `kernel/process/folder.c` | `/proc`: the list of numbers, `12/info`, `12/settings`, and removing a number. The rest of what a program's folder has goes here |
 | `kernel/process/program-memory.h`, `.c` | `copy_in`, `copy_out`, `copy_text_in`: what comes from a program's memory and goes to it |
@@ -30,6 +31,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/kernel/process-start.c` | Programs that start others, with `start-other.c`, `start-wait.c`, `start-five.c` and `start-wrong.c` of `test/programs/` |
 | `test/kernel/process-folder.c` | `/proc`: names, `info`, removing, what is open while its program ends, many threads |
 | `test/kernel/process-streams.c` | Handles, with threads of the kernel, and the calls for streams, with `use-streams.c` of `test/programs/` |
+| `test/kernel/process-inherited.c` | What programs inherit, with `inherit.c` of `test/programs/` |
 | `test/kernel/process-names.c`, `process-settings.c` | Registered names, with `register.c` of `test/programs/`, and `12/settings`; only in the emulator, for lack of room in the board's test build |
 | `test/kernel/process-tests.h` | Help for the tests of `/proc` |
 | `test/nano/priority.c` | Which of two stuck programs runs; `kshell-program.c` has one with `high` |
@@ -43,10 +45,6 @@ To move to `doc/` as each is built.
 
 ```c
 Error process_replace(const ProcessDescription *description);   /* returns only with an error */
-
-Error get_inherited_stream(const char *label, Stream **stream);
-Error get_inherited_block(const char *label, Block **block);
-Error get_inherited_database(const char *label, Database **db);
 
 /* Provisional (OPEN_QUESTIONS). stack: bytes, 0 for 64 KB */
 Error thread_start(const char *name, void (*run)(void *), void *data, size_t stack, int *number);

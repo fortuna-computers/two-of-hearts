@@ -43,6 +43,7 @@ since programs already compiled have them inside.
 | 10 | [stream_write](#call-10-stream_write) | writes all of it |
 | 11 | [stream_move](#call-11-stream_move) | changes the position in a file |
 | 12 | [process_register](#call-12-process_register) | gives the program a name in `/proc` |
+| 13 | [get_inherited](#call-13-get_inherited) | gets what the parent gave, by its label |
 
 An unknown number ends the program as a crash, with the number in the log:
 
@@ -139,7 +140,7 @@ are in [process.h](process.md#process_start_from).
   `OK`, and always before the call returns, though the new program may have ended by then.
 - Errors: a bad address ends the program and starts nothing: that of the struct, of the number, of any text,
   or of a list. A list or text that is too long is `ERROR_PROCESS_TOO_MANY_ARGS`; a path that is too long,
-  `ERROR_FILE_BAD_NAME`.
+  `ERROR_FILE_BAD_NAME`; a label that is too long, `ERROR_BAD_REQUEST`.
 
 If the program is stopped while the file is read, nothing starts.
 
@@ -202,3 +203,18 @@ Gives the program a name, by which others find it in `/proc`. The rules of names
   - `ERROR_FILE_EXISTS`: it is taken, also by this program, or one of the two would be inside the other.
   - `ERROR_NO_MEMORY`: also if the program has 16 names.
 - Errors: a bad address ends the program.
+
+## Call 13: get_inherited
+
+Gets something that the program [inherited](process.md#what-a-program-inherits). One call for all types; the
+library makes `get_inherited_stream`, `get_inherited_block` and `get_inherited_database` of it.
+
+- Arguments: the type (`HandleType` in `kernel/calls.h`: 1 a stream, 2 a block, 3 a database), the label's address,
+  the address for the handle.
+- Result: an [`Error`](drivers.md#errors). After one the handle is 0.
+  - `ERROR_NOT_FOUND`: nothing was given with this label, or the program has closed it.
+  - `ERROR_WRONG_TYPE`: it is of another type.
+  - `ERROR_BAD_REQUEST`: no such type.
+- Errors: a bad address ends the program.
+
+Asking again gives the same handle.

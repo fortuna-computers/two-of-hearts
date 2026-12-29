@@ -66,6 +66,7 @@ static const struct {
     [CALL_STREAM_WRITE] = { "stream_write", call_stream_write },
     [CALL_STREAM_MOVE] = { "stream_move", call_stream_move },
     [CALL_PROCESS_REGISTER] = { "process_register", call_process_register },
+    [CALL_GET_INHERITED] = { "get_inherited", call_get_inherited },
 };
 
 long call_handle(void *context, long number, const long args[6])

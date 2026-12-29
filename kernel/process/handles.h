@@ -7,12 +7,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "calls.h" /* HandleType */
 #include "error.h"
 #include "platform.h"
 
 typedef struct Process Process;
-
-typedef enum { HANDLE_STREAM = 1, HANDLE_BLOCK, HANDLE_DATABASE, HANDLE_KEYS } HandleType;
 
 /* Something open, with a count: several processes may have it. */
 typedef struct Shared Shared;
@@ -22,6 +21,7 @@ typedef struct Shared Shared;
 typedef struct {
     Shared *shared; /* NULL: free */
     uint16_t count; /* how many times this place was used: the high half of the handle */
+    bool inherited; /* what is in it came with the start of the program */
 } HandlePlace;
 
 /* One call in progress. */
@@ -45,6 +45,23 @@ void handles_init(void);
 
 /* ERROR_NO_MEMORY: also if it has 65,535. Then the caller still has to close what is open. */
 Error handle_add(Process *process, HandleType type, void *open, long *handle);
+
+/* ---- Giving what is open to a new program ---- */
+
+/* One more user of what the handle is of, until shared_leave. NULL: a wrong handle, or one that can't be
+ * inherited. */
+Shared *handle_share(Process *process, long handle);
+
+/* If it was the last user, closes it, and an error goes to the log, as of this process. */
+void shared_leave(Process *process, Shared *shared);
+
+/* A handle of its own, which is one more user, for a process that hasn't started. False: no memory. */
+bool handle_inherit(Process *process, Shared *shared, long *handle);
+
+/* False if this inherited handle was closed since, even if its number was used again. */
+bool handle_still_inherited(Process *process, long handle, HandleType *type);
+
+/* ---- */
 
 /* Around each use, in the same thread. ERROR_BAD_REQUEST: a wrong number or type, or closed. If another
  * thread closes the handle meanwhile, a wait for what is open ends with ERROR_STOPPED, which for the

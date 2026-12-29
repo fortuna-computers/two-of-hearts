@@ -100,7 +100,7 @@ programs of this repository use them.
 
 | Call | | |
 |---|---|---|
-| [`process_start`](#starting-programs) | starts another program | now, without inherited resources |
+| [`process_start`](#starting-programs) | starts another program | now |
 | [`process_replace`](#starting-programs) | turns into another program | planned |
 | [`process_register`](#starting-programs) | gives the program a name | now |
 
@@ -108,7 +108,7 @@ programs of this repository use them.
 
 | Call | | |
 |---|---|---|
-| [`get_inherited_...`](#inherited-resources) | get what the parent gave (3 calls) | planned |
+| [`get_inherited_...`](#inherited-resources) | get what the parent gave (3 calls) | now, for streams |
 
 **[Threads](#threads)**
 
@@ -437,9 +437,8 @@ They take files, links and whole folders, between any two places, and return whe
 
 ## Starting programs
 
-Status: `process_start` is **now**, but `resource_count` must be 0 (`ERROR_NOT_SUPPORTED`), and
-`ends_with_parent` has no effect yet. `process_register` is **now** too, and `process_replace` is **planned**. All
-the rules: [process.h](../internals/process.md#process_start_from), and for
+Status: `process_start` is **now**, but `ends_with_parent` has no effect yet. `process_register` is **now** too, and
+`process_replace` is **planned**. All the rules: [process.h](../internals/process.md#process_start_from), and for
 [names](../internals/process.md#registered-names).
 
 ```c fragment
@@ -478,7 +477,8 @@ e = process_start(&hello, &number);
 
 ## Inherited resources
 
-Status: **planned**.
+Status: **now**. Programs can only open streams yet, so there is no block or database to give. All the rules:
+[what a program inherits](../internals/process.md#what-a-program-inherits).
 
 ```c fragment
 typedef struct {
@@ -494,7 +494,8 @@ Error get_inherited_database(const char *label, Database **db);
 A parent gives a new program things that it has open, each with a label of up to 31 bytes. `input`, `output` and
 `error` are the usual ones. The two then share it, the position in a file included, and each closes its own.
 
-A label that wasn't given is `ERROR_NOT_FOUND`, and one of another type `ERROR_WRONG_TYPE`.
+A label that wasn't given is `ERROR_NOT_FOUND`, and so is one that the program has closed; one of another type is
+`ERROR_WRONG_TYPE`. A parent that gives a program one end of a pipe must close its own, or the reader waits forever.
 
 ```c fragment
 /* As "ls > list.txt" in a shell. */
