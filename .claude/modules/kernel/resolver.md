@@ -563,6 +563,16 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - A block in memory is one piece of exactly its size, copied at each change. Why: the simplest, and its creator knows the size.
   - To find out whether `OPEN_EMPTY` would empty a mapped file, the resolver first opens it to read. Why: only the module knows which resource a path is. 7.5c4 replaces this with `resize`.
 
+- **2026-12-28, Small choices while building databases as text (7.5c3).** (Claude's.)
+  - An edit to a decimal that is infinite or not a number is refused at the save, for a module's database. Why: `db_set_decimal` refuses it too, so no module has to deal with one.
+  - What was removed from an object or list comes before what was changed in it. Why: one rule for both, and the result is the same.
+  - An empty comment is the same as none. Why: reading a comment can't tell them apart either.
+  - A database with a null, or whose root isn't an object, can't be opened as text ("not supported"). Why: TOML can't have them.
+  - The text is made while no update runs. Why: it has the values of one moment.
+  - All that needs memory comes before the module's `update`. Why: an update can't be taken back.
+  - After the device went away, the close is `ERROR_GONE` only if something was written. Why: as `db_close`.
+  - `block_abandon` still saves a mapped file. Why: others share that memory.
+
 ## Open design questions
 
 - Links that the kernel registers, such as `/bin`: a known path that isn't a module's. For the POSIX layer.
