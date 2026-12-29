@@ -460,6 +460,8 @@ How a connection goes (Andre, 2026-12-28):
 
 **Ping**: a stream, `/net/ping/example.com` (DECISIONS "Ping is a stream, `/net/ping/example.com`").
 
+**Interfaces**: `/net/interfaces` has `wifi` and `ethernet`: connected or not, address, gateway, name server. A fixed address: DECISIONS "A fixed address belongs to each Wi-Fi network".
+
 **The computer's name on the network**: a setting, told to the router (DECISIONS "The computer tells the router its name"). The driver `network` needs a call for it.
 
 #### Wi-Fi control and Bluetooth control
