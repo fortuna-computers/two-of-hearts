@@ -137,6 +137,15 @@ What a program finds in its memory when it starts, `process_start` with its `Pro
   - `res_wait` with no streams sleeps by itself, without the resolver, and always ends with `ERROR_TIME_LIMIT`, as `stream_wait` does. Why: a test can have programs without the resolver.
   - `last_holder_died` can be NULL. Why: an empty block used as a mutex may guard nothing that can be half done.
 
+- **2026-12-29, Small choices of `signals` (7.8c1).** (Claude.)
+  - The time of the end by force is a field of the `Process`, which the thread `process` looks at. The plan had a list of numbers and times. Why: it can't reach another program with the same number, and needs no memory.
+  - The stream's owner is the program's number, not its address. Why: who has the stream open can still write while the program goes away.
+  - Opening its own `signals` with `OPEN_WRITE` doesn't count as opening it. Why: a program that only writes there doesn't read "stop".
+  - When the computer stops during a pause of kshell, the programs that answer "stop" continue. Why: they couldn't save otherwise.
+  - A "stop" from the kernel that ends the program takes no memory, and no room in the queue.
+  - A parent that has ended by itself, and not only one that is ending, starts nothing more. Why: such a child would never hear of its parent's end.
+  - A lost message is an error in the log. Why: the log has no level for warnings.
+
 - **2026-12-29, Small choices of `res_info` and `block_from_stream` (7.8b6).** (Claude.)
   - The path is in `Shared`, copied by `handle_add`. Why: who inherits the thing then has the path without anybody passing it on.
   - After `ERROR_GONE` the path is still given, and the other fields are zeros. Why: it says which file is gone.
