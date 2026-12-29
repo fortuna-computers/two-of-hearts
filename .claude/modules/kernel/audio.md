@@ -1,6 +1,6 @@
 # audio
 
-The module `audio` (task 7.14), above the driver `sound` (`design.md` "Sound"; `drivers.md`): it plays what programs write, all at once. Decided before: DECISIONS "The kernel mixes sound", "Sound: samples, a synthesizer and the beep", "The synthesizer and the beep are in the kernel module", "The volume stays in the sound driver", "A module reads and saves its own settings".
+The module `audio` (task 7.14; design finished 2026-12-28, Andre), above the driver `sound` (`design.md` "Sound"; `drivers.md`): it plays what programs write, all at once. Decided before: DECISIONS "The kernel mixes sound", "Sound: samples, a synthesizer and the beep", "The synthesizer and the beep are in the kernel module", "The volume stays in the sound driver", "A module reads and saves its own settings".
 
 ```
 /dev/audio/midi        notes, as MIDI messages; the beep too
@@ -53,7 +53,7 @@ Begun by 7.14.
   - When the sum is too loud, the mixer turns it down for a moment, as Ace's does.
   - If the driver `sound` fails, programs go on at the same pace, in silence, until it is back.
   - The largest numbers of notes and streams are set after measuring on the board; the aim is at least 16 notes and 4 streams of samples.
-  - `settings` has `volume`, which is saved, and, read-only, how many streams are open and how many notes sound.
+  - `settings` has `volume`, which is saved, `mute`, and, read-only, the rate and channels of the speaker, how many streams are open and how many notes sound.
 
 ## Open design questions
 
