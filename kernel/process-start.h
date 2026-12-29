@@ -1,7 +1,27 @@
-/* What a program finds in its memory when it starts. Programs include it too.
+/* What a program is started with, and what it finds in its memory then. Programs include it too.
  * Full description: doc/internals/process.md */
 #ifndef PROCESS_START_H
 #define PROCESS_START_H
+
+#include <stdbool.h>
+
+/* Something that a program has open, of any type. */
+typedef struct Handle Handle;
+
+typedef struct {
+    const char *label; /* such as "output" */
+    Handle *open;      /* that the parent has open */
+} InheritedResource;
+
+typedef struct {
+    const char *path;  /* the program's file */
+    const char **args; /* ends with NULL; the first is the program's name, as in C */
+    const char **env;  /* "NAME=value"; ends with NULL. NULL: none */
+    const char *folder; /* NULL: "/" */
+    const InheritedResource *resources; /* none yet: ERROR_NOT_SUPPORTED */
+    int resource_count;
+    bool ends_with_parent; /* no effect yet */
+} ProcessDescription;
 
 /* It, the lists and the texts are in the program's own stack, and it may change them. */
 typedef struct {

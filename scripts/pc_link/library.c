@@ -78,6 +78,8 @@ const char *library_error_name(Error e)
     NAME(ERROR_BLOCK_MAPPED);
     NAME(ERROR_PROCESS_TOO_MANY_ARGS);
     NAME(ERROR_FILE_BEING_WRITTEN);
+    NAME(ERROR_NOT_A_PROGRAM);
+    NAME(ERROR_OTHER_PLATFORM);
     }
 #undef NAME
     return NULL;

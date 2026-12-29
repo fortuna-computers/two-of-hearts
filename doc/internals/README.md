@@ -22,7 +22,7 @@ because programs can't use it: only the PC does, over the cable or, in the emula
 
 The diagram shows the whole design. What has a dashed border isn't built yet, and may
 still change. Of the resolver, registering what modules have, finding and opening it, databases, folders, streams and files are built. The filled drivers are those of the [emulator](emulator.md); the
-[Nano](nano.md) has only those of the I2C bus, the clock and the NVRAM. Of the userland, only small test programs exist, in the emulator.
+[Nano](nano.md) has only those of the I2C bus, the clock and the NVRAM. Of the userland, only small test programs exist; they can start each other by the path of their file.
 
 The POSIX layer is only for software ported from other systems. The system's own programs call
 the kernel directly, and use POSIX only inside a ported library.
@@ -32,7 +32,7 @@ wrong, and needs no program to work.
 
 ## From a program to a module
 
-What happens in `cat /dev/audio/settings`, call by call. The resolver's part is built; programs, `process` and `audio` aren't yet.
+What happens in `cat /dev/audio/settings`, call by call. The resolver's part is built, and so is starting a program by its path; `cat`, the calls for streams and `audio` aren't yet.
 
 ![Diagram of the calls. cat calls stream_open, which reaches the resolver. The resolver finds
 that /dev/audio is of the module audio and calls its open with "settings". Since that is a database and cat

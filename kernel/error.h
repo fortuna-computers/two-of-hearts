@@ -55,6 +55,8 @@ typedef enum {
     ERROR_BLOCK_MAPPED, /* its size can't change while a program has it mapped */
     ERROR_PROCESS_TOO_MANY_ARGS, /* with env and folder, more than ARGUMENTS_SIZE */
     ERROR_FILE_BEING_WRITTEN, /* as text, so it can't be opened as a database now */
+    ERROR_NOT_A_PROGRAM,
+    ERROR_OTHER_PLATFORM, /* a program compiled for the PC, or for the board */
 } Error;
 
 /* Such as "not answering". */

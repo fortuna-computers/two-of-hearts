@@ -58,6 +58,7 @@ static const struct {
     [CALL_SLEEP] = { "sleep", call_sleep },
     [CALL_LOG] = { "log", call_log },
     [CALL_INTROSPECT] = { "introspect", call_introspect },
+    [CALL_PROCESS_START] = { "process_start", call_process_start },
 };
 
 long call_handle(void *context, long number, const long args[6])

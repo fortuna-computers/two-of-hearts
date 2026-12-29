@@ -55,6 +55,7 @@ static Process *find(int number)
     return process;
 }
 
+/* Its children go on without a parent. */
 static void remove_from_list(Process *process)
 {
     Process **link = &processes;
@@ -62,6 +63,17 @@ static void remove_from_list(Process *process)
     while (*link != process)
         link = &(*link)->next;
     *link = process->next;
+    for (Process *p = processes; p; p = p->next)
+        if (p->parent == process->number)
+            p->parent = 0;
+}
+
+/* The kernel (0), or a program that isn't ending. */
+static bool parent_is_running(int parent)
+{
+    const Process *process = parent ? find(parent) : NULL;
+
+    return !parent || (process && !atomic_load(&process->ending));
 }
 
 /* ---- For the calls ---- */
@@ -97,7 +109,22 @@ void process_crash(Process *process, const char *format, ...)
     va_end(args);
 }
 
+bool process_may_start(int parent)
+{
+    lock(&processes_lock);
+    bool may = !atomic_load(&stopping) && parent_is_running(parent);
+    unlock(&processes_lock);
+    return may;
+}
+
 /* ---- The program's thread ---- */
+
+static void free_process(Process *process)
+{
+    mem_free(process->path);
+    mem_free(process->start);
+    mem_free(process);
+}
 
 static void write_start(void *context, void *to)
 {
@@ -150,14 +177,14 @@ static void run_process(void *arg)
                       process->crash);
         break;
     }
-    mem_free(process->start); /* it was stopped before it began */
-    process->ended_event(process->number, &end, process->arg);
+    if (process->ended_event)
+        process->ended_event(process->number, &end, process->arg);
 
     /* Only now, so that processes_end also waits for the event. */
     lock(&processes_lock);
     remove_from_list(process);
     unlock(&processes_lock);
-    mem_free(process);
+    free_process(process);
 }
 
 /* ---- Starting ---- */
@@ -177,7 +204,7 @@ static CodeStatus launch(Process *process, int *number)
     CodeStatus status = CODE_OK;
 
     lock(&processes_lock);
-    if (atomic_load(&stopping)) {
+    if (atomic_load(&stopping) || !parent_is_running(process->parent)) {
         status = CODE_REFUSED;
     } else {
         process->number = new_number();
@@ -197,12 +224,17 @@ static CodeStatus launch(Process *process, int *number)
     return status;
 }
 
-CodeStatus process_start_file(const char *name, const void *file, size_t size,
-                              const ProcessArguments *arguments, ProcessEndedEvent *ended_event,
-                              void *arg, int *number)
+static char *copy_text(const char *text)
 {
-    const char *only_name[] = { name, NULL };
-    ProcessArguments given = arguments ? *arguments : (ProcessArguments){ 0 };
+    char *copy = mem_alloc(strlen(text) + 1);
+
+    return copy ? strcpy(copy, text) : NULL;
+}
+
+CodeStatus process_load(const NewProcess *new, int *number)
+{
+    const char *only_name[] = { new->name, NULL };
+    ProcessArguments given = new->arguments;
 
     if (!given.args)
         given.args = only_name;
@@ -213,28 +245,41 @@ CodeStatus process_start_file(const char *name, const void *file, size_t size,
         return CODE_TOO_MANY_ARGS;
 
     Process *process = mem_alloc(sizeof *process);
-    ProcessStart *start = mem_alloc(start_size);
-    if (!process || !start) {
-        mem_free(process);
-        mem_free(start);
+    if (!process)
         return CODE_NO_MEMORY;
-    }
-    start_memory_write(&given, 0, start);
     *process = (Process){
-        .ended_event = ended_event, .arg = arg, .start = start, .start_size = start_size
+        .parent = new->parent, .ends_with_parent = new->ends_with_parent,
+        .path = copy_text(new->path), .ended_event = new->ended_event, .arg = new->arg,
+        .start = mem_alloc(start_size), .start_size = start_size
     };
-    snprintf(process->name, sizeof process->name, "%s", name);
+    snprintf(process->name, sizeof process->name, "%s", new->name);
 
-    CodeStatus status = code_load(name, file, size, &process->code);
+    CodeStatus status = CODE_NO_MEMORY;
+    if (process->path && process->start) {
+        start_memory_write(&given, 0, process->start);
+        status = code_load(process->name, new->file, new->size, &process->code);
+    }
     if (status == CODE_OK) {
         status = launch(process, number); /* from here on, it may have ended and be gone */
         if (status == CODE_OK)
             return CODE_OK;
         code_unload(process->code);
     }
-    mem_free(start);
-    mem_free(process);
+    free_process(process);
     return status;
+}
+
+CodeStatus process_start_file(const char *name, const void *file, size_t size,
+                              const ProcessArguments *arguments, ProcessEndedEvent *ended_event,
+                              void *arg, int *number)
+{
+    const NewProcess new = {
+        .name = name, .path = "", .file = file, .size = size,
+        .arguments = arguments ? *arguments : (ProcessArguments){ 0 },
+        .ended_event = ended_event, .arg = arg,
+    };
+
+    return process_load(&new, number);
 }
 
 /* ---- Pausing ---- */
@@ -277,7 +322,8 @@ size_t processes_list(ProcessInfo *list, size_t size)
         if (count >= size)
             continue;
         list[count] = (ProcessInfo){
-            .number = p->number, .thread = p->thread, .ending = atomic_load(&p->ending)
+            .number = p->number, .parent = p->parent, .thread = p->thread,
+            .ending = atomic_load(&p->ending)
         };
         memcpy(list[count].name, p->name, sizeof list[count].name - 1);
     }

@@ -15,6 +15,8 @@ typedef struct {
     int result; /* PROCESS_FINISHED: what main returned, or what it gave to exit */
 } ProcessEnd;
 
+#define PROCESS_NAME_SIZE 32 /* with the final zero; a longer name is cut */
+
 /* Called once, in the program's own thread, after its memory is free. May come before
  * process_start_file returns. Must not call processes_end, which waits for it. */
 typedef void ProcessEndedEvent(int number, const ProcessEnd *end, void *arg);
@@ -30,10 +32,18 @@ typedef struct {
 } ProcessArguments;
 
 /* file is the whole program file. It and the arguments may be freed afterwards. arguments may be
- * NULL. number is set only by CODE_OK. */
+ * NULL, and ended_event too. number is set only by CODE_OK. */
 CodeStatus process_start_file(const char *name, const void *file, size_t size,
                               const ProcessArguments *arguments,
                               ProcessEndedEvent *ended_event, void *arg, int *number);
+
+/* Starts the program that is in a file. parent: the number of the program that asks, or 0 for the
+ * kernel. path, args and the first of args can't be NULL: ERROR_BAD_REQUEST. The errors of
+ * resolver_open; ERROR_NOT_A_PROGRAM: also what isn't a file; ERROR_OTHER_PLATFORM;
+ * ERROR_PROCESS_TOO_MANY_ARGS; ERROR_NO_MEMORY; ERROR_STOPPED: the computer is stopping, or the
+ * parent ended or is ending. ERROR_NOT_SUPPORTED: resources, for now. number is set only by OK. In a
+ * thread of thread_create. */
+Error process_start_from(int parent, const ProcessDescription *description, int *number);
 
 /* Asks and returns at once. False if there is none with this number. */
 bool process_end(int number);
@@ -44,7 +54,8 @@ void processes_resume(void);
 
 typedef struct {
     int number;
-    char name[32];
+    int parent; /* 0: the kernel started it, or its parent has ended */
+    char name[PROCESS_NAME_SIZE];
     const Thread *thread; /* to find it in threads_list */
     bool ending;
 } ProcessInfo;

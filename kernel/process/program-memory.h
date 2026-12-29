@@ -1,0 +1,17 @@
+/* What comes from a program's memory and goes to it, in its calls. Another thread of the program may
+ * change that memory meanwhile, so all is copied first, and checked after. */
+#ifndef PROGRAM_MEMORY_H
+#define PROGRAM_MEMORY_H
+
+#include "process_internal.h"
+
+/* False: a bad address, so the program is ending as crashed, and the call must return. */
+bool copy_in(Process *process, void *to, const void *from, size_t size);
+bool copy_out(Process *process, void *to, const void *from, size_t size);
+
+/* A text of the program, in new memory. most: bytes, with the final zero. NULL: *error is
+ * ERROR_BAD_REQUEST if it is longer, ERROR_NO_MEMORY, or ERROR_STOPPED if the program is ending as
+ * crashed, and the call must return. */
+char *copy_text_in(Process *process, const char *text, size_t most, Error *error);
+
+#endif

@@ -9,7 +9,10 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/process.h`, `kernel/process/process.c` | The list: starts, stops and pauses programs, and tells how they ended |
 | `kernel/calls.h` | The numbers of the calls; programs include it |
 | `kernel/process/calls.c` | The table from number to function, the calls, and the check of addresses (`process_memory_ok`) |
-| `kernel/process-start.h` | `ProcessStart`; programs include it |
+| `kernel/process/start-path.c` | `process_start_from`: reads the file, and gives it to `process_load` of `process.c` |
+| `kernel/process/calls-process.c` | The calls about programs: `process_start`, and copying its description |
+| `kernel/process/program-memory.h`, `.c` | `copy_in`, `copy_out`, `copy_text_in`: what comes from a program's memory and goes to it |
+| `kernel/process-start.h` | `ProcessDescription` and `ProcessStart`; programs include it |
 | `kernel/process/start-memory.h`, `.c` | Measures and writes a `ProcessStart` with its texts, in one piece |
 | `kernel/process/process_internal.h` | Only for that folder and the tests: `Process`, how a call ends its program, and `process_self` |
 | `platform/pc/start-program.c` | The emulator's `--program`: reads the file, starts it, logs its end |
@@ -19,6 +22,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/programs/hello.c` | The example of `make run PROGRAM=hello` |
 | `platform/pc/code.c`, `code_owns_memory` | Whose memory it is. A call that gives a program more memory must tell it, or `make test-memory` refuses that memory |
 | `test/kernel/processes.c` | The list and the calls, on both platforms |
+| `test/kernel/process-start.c` | Programs that start others, with `start-other.c`, `start-wait.c`, `start-five.c` and `start-wrong.c` of `test/programs/` |
 | `test/platform/stuck.c` | Stuck programs, also through the list |
 | `test/pc/calls.sh` | `calls.h` and `doc/internals/calls.md` must agree |
 | `test/kernel/introspection-programs.c` | Also `process_self`, inside a call |
@@ -28,22 +32,6 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 To move to `doc/` as each is built.
 
 ```c
-typedef struct {
-    const char *label;       /* "output" */
-    Handle *open;            /* HANDLE(x): a Stream, Block or Database that the parent has open */
-} InheritedResource;
-
-typedef struct {
-    const char *path;        /* the program's file */
-    const char **args;       /* ends with NULL; the first is the program's name, as in C */
-    const char **env;        /* "NAME=value"; ends with NULL. NULL: none */
-    const char *folder;
-    const InheritedResource *resources;
-    int resource_count;
-    bool ends_with_parent;
-} ProcessDescription;
-
-Error process_start(const ProcessDescription *description, int *number);
 Error process_replace(const ProcessDescription *description);   /* returns only with an error */
 Error process_register(const char *name);
 
@@ -58,7 +46,7 @@ int thread_number(void);
 Error memory_more(void **address, size_t *size);
 ```
 
-What a program finds in its memory when it starts is built: `doc/internals/process.md`.
+What a program finds in its memory when it starts, and `process_start` with its `ProcessDescription`, are built: `doc/internals/process.md`, `calls.md`.
 
 ## Decisions
 

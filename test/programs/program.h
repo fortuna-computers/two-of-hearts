@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "calls.h"
+#include "error.h"
 #include "process-start.h"
 
 #define FOREVER UINT32_MAX
@@ -33,6 +34,11 @@ static inline void sleep_ms(uint32_t ms)
 static inline void log_text(const char *text, size_t size)
 {
     kernel_call(CALL_LOG, (long)text, (long)size, 0, 0, 0, 0);
+}
+
+static inline Error process_start(const ProcessDescription *description, int *number)
+{
+    return (Error)kernel_call(CALL_PROCESS_START, (long)description, (long)number, 0, 0, 0, 0);
 }
 
 /* A constant text, without its final zero. */

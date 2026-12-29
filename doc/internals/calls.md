@@ -35,6 +35,7 @@ since programs already compiled have them inside.
 | 2 | [sleep](#call-2-sleep) | waits |
 | 3 | [log](#call-3-log) | writes a line in the log |
 | 4 | [introspect](#call-4-introspect) | looks into a driver or module, only for debugging |
+| 5 | [process_start](#call-5-process_start) | starts another program |
 
 An unknown number ends the program as a crash, with the number in the log:
 
@@ -65,8 +66,10 @@ returns doesn't matter, because the program doesn't run again.
 ## Adding a call
 
 1. Its number in `kernel/calls.h`: the next one.
-2. A function in `kernel/process/calls.c`, and its line in the table there. It checks addresses with
-   `process_memory_ok`, and if it waits, `process->ending` in the loop.
+2. A function in `kernel/process/`, and its line in the table of `calls.c`. It checks addresses with
+   `process_memory_ok`, and if it waits, `process->ending` in the loop. A struct or text with more
+   addresses or sizes in it is copied first, with `copy_in` and `copy_text_in` (`program-memory.h`), and
+   checked after: another thread of the program may change it meanwhile.
 3. Its line in the table of this page, and a section.
 
 `make test` fails if the numbers or names of `calls.h` and of this page aren't the same.
@@ -114,3 +117,17 @@ the rules are in [Introspection](introspection.md).
   version, so that the program can say what is wrong.
 
 If a program is stopped while it runs an action, it ends when the action does.
+
+## Call 5: process_start
+
+Starts another program, from its file. The struct, what each field means and how the program is found
+are in [process.h](process.md#process_start_from).
+
+- Arguments: the address of a `ProcessDescription`, and of an `int` for the number of the new program.
+- Result: an [`Error`](drivers.md#errors), those of `process_start_from`. The number is written only with
+  `OK`, and always before the call returns, though the new program may have ended by then.
+- Errors: a bad address ends the program and starts nothing: that of the struct, of the number, of any text,
+  or of a list. A list or text that is too long is `ERROR_PROCESS_TOO_MANY_ARGS`; a path that is too long,
+  `ERROR_FILE_BAD_NAME`.
+
+If the program is stopped while the file is read, nothing starts.

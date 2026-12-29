@@ -8,6 +8,7 @@ enum {
     CALL_SLEEP = 2,
     CALL_LOG = 3,
     CALL_INTROSPECT = 4,
+    CALL_PROCESS_START = 5,
 };
 
 #endif

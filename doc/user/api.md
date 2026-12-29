@@ -3,7 +3,7 @@
 Everything that a program can ask of Two of Hearts, in one page: what exists, what is built but not open to
 programs yet, and what is only planned. Each group links to the page with all the rules, where there is one.
 
-**Programs can make only four calls today**: those marked *now*. There is no SDK yet, so only the test
+**Programs can make only five calls today**: those marked *now*. There is no SDK yet, so only the test
 programs of this repository use them.
 
 | Mark | |
@@ -100,7 +100,7 @@ programs of this repository use them.
 
 | Call | | |
 |---|---|---|
-| [`process_start`](#starting-programs) | starts another program | planned |
+| [`process_start`](#starting-programs) | starts another program | now, without inherited resources |
 | [`process_replace`](#starting-programs) | turns into another program | planned |
 | [`process_register`](#starting-programs) | gives the program a name | planned |
 
@@ -437,7 +437,9 @@ They take files, links and whole folders, between any two places, and return whe
 
 ## Starting programs
 
-Status: **planned**.
+Status: `process_start` is **now**, but `resource_count` must be 0 (`ERROR_NOT_SUPPORTED`), and
+`ends_with_parent` has no effect yet. The other two are **planned**. All the rules of the first:
+[process.h](../internals/process.md#process_start_from).
 
 ```c fragment
 typedef struct {
@@ -465,6 +467,13 @@ Error process_register(const char *name);
 The errors, besides those of opening a file: `ERROR_NOT_A_PROGRAM`, `ERROR_OTHER_PLATFORM` (it was compiled for
 the PC, or for the board), `ERROR_NO_MEMORY`, and `ERROR_PROCESS_TOO_MANY_ARGS` if arguments, environment and
 folder take more than 16 KB.
+
+```c fragment
+const char *args[] = { "hello", NULL };
+ProcessDescription hello = { .path = "/sd/hello.prog", .args = args };
+
+e = process_start(&hello, &number);
+```
 
 ## Inherited resources
 
@@ -589,3 +598,6 @@ and the whole list is in `kernel/error.h`.
 | `ERROR_FILE_READ_ONLY` | the file, its card, or how it was opened |
 | `ERROR_FILE_NO_SPACE` | the card is full |
 | `ERROR_FILE_TOO_BIG` | |
+| `ERROR_NOT_A_PROGRAM` | what is at the path isn't a program of Two of Hearts |
+| `ERROR_OTHER_PLATFORM` | the program was compiled for the PC, or for the board |
+| `ERROR_PROCESS_TOO_MANY_ARGS` | arguments, environment and folder take more than 16 KB |

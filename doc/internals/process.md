@@ -17,7 +17,10 @@ A program ends in one of three ways:
 3.120 program: ERROR: hello (3) crashed: write to 0x8, in crash, hello.c:5
 ```
 
-Nothing is kept of a program that ended: whoever started it is told by an event, once.
+Nothing is kept of a program that ended: the part of the kernel that started it is told by an event, once.
+
+A program that starts another is its **parent**. The new one goes on when its parent ends, and has none from
+then on: its `parent` becomes 0, as in those that the kernel starts. The parent isn't told yet how it ended.
 
 All of this works on the [emulator](emulator.md#programs) and on the [Nano](nano.md#programs). The Nano's
 log has a position in place of the function and line, which the [PC tool](../user/pc-link.md#log) adds.
@@ -55,7 +58,8 @@ The code that is linked into each program (`test/programs/start.c`, until there 
 ## Functions
 
 - [`processes_init`](#processes_init): prepares the list.
-- [`process_start_file`](#process_start_file): starts a program.
+- [`process_start_file`](#process_start_file): starts a program that is in memory.
+- [`process_start_from`](#process_start_from): starts one by the path of its file, as programs do.
 - [`process_end`](#process_end): ends one.
 - [`processes_pause`](#processes_pause): pauses all (with `processes_resume`).
 - [`processes_list`](#processes_list): describes them.
@@ -107,7 +111,7 @@ Loads a program and starts it in a new thread.
   - `env`: ends with NULL. If it is NULL, there is none.
   - `folder`: if it is NULL, `/`.
 - `ended_event`: called once, when the program has ended and its code and variables are free,
-  in the thread that was the program's.
+  in the thread that was the program's. It can be NULL.
 - `arg`: given to `ended_event`.
 - `number`: receives the program's number. Unchanged if it can't be started.
 
@@ -123,6 +127,63 @@ Loads a program and starts it in a new thread.
 
 The event may come before `process_start_file` returns. It must not call `processes_end`, which
 waits for it. `end` is valid only during the event.
+
+## process_start_from
+
+### Synopsis
+
+```c fragment
+typedef struct {
+    const char *path;
+    const char **args;
+    const char **env;
+    const char *folder;
+    const InheritedResource *resources;
+    int resource_count;
+    bool ends_with_parent;
+} ProcessDescription;
+
+Error process_start_from(int parent, const ProcessDescription *description, int *number);
+```
+
+### Description
+
+Starts the program that is in a file, wherever the [resolver](resolver.md) finds it. It is what the call
+[process_start](calls.md#call-5-process_start) does for a program.
+
+The file is read whole into memory, and freed once the program is loaded. The program's name is the last
+part of the path, without `.prog`, cut to 31 bytes.
+
+### Parameters
+
+- `parent`: the number of the program that asks, or 0 for the kernel.
+- `description`: may be freed afterwards.
+  - `path`: the full path of the file. A link is followed.
+  - `args`: ends with NULL. The first is the program's name, as in C, and must be there.
+  - `env`, `folder`: as in [`process_start_file`](#process_start_file).
+  - `resources`, `resource_count`: not built yet, so `resource_count` must be 0.
+  - `ends_with_parent`: kept, but without effect yet.
+- `number`: receives the program's number. Unchanged if it can't be started.
+
+### Return value
+
+- `OK`
+- `ERROR_BAD_REQUEST`: `path`, `args` or its first text is NULL.
+- `ERROR_NOT_A_PROGRAM`: also a folder, a stream or a cut file.
+- `ERROR_OTHER_PLATFORM`: a program compiled for the PC, or for the board.
+- `ERROR_PROCESS_TOO_MANY_ARGS`: `args`, `env` and `folder` take more than `ARGUMENTS_SIZE`.
+- `ERROR_NO_MEMORY`: the program or its stack don't fit, or its file would leave less than
+  [`MEMORY_KEPT_FREE`](platform.md#platform_limitsh).
+- `ERROR_NOT_SUPPORTED`: there are resources.
+- `ERROR_STOPPED`: the computer is stopping, or the parent is ending or has ended.
+- Those of opening and reading the file, such as `ERROR_FILE_NOT_FOUND`, `ERROR_FILE_BAD_NAME` for a path
+  that doesn't begin with `/`, or `ERROR_GONE` if its card was taken out.
+
+### Notes
+
+A parent that is stopped while the file is read starts nothing: that is looked at every 64 KB.
+
+Any file with a program in it can be started: the "executable" mark isn't asked for.
 
 ## process_end
 
@@ -181,7 +242,8 @@ during the pause, and its event comes.
 ```c fragment
 typedef struct {
     int number;
-    char name[32];
+    int parent;
+    char name[PROCESS_NAME_SIZE];
     const Thread *thread;
     bool ending;
 } ProcessInfo;
@@ -194,6 +256,7 @@ size_t processes_list(ProcessInfo *list, size_t size);
 Describes the programs that haven't ended, the newest first:
 
 - `number`, `name`: as in [`process_start_file`](#process_start_file).
+- `parent`: the program that started it. 0 if it was the kernel, or if the parent has ended.
 - `thread`: only to find it in [`threads_list`](platform.md#threads_list), which has its
   processor time and its stack.
 - `ending`: it was stopped, or ended itself, and its last call or its event isn't over yet.
@@ -224,7 +287,7 @@ void processes_end(void);
 ### Description
 
 Stops all programs and waits until they have ended and their events have returned. From then
-on, `process_start_file` answers `CODE_REFUSED`. `kernel_stop` and `kernel_restart` call it before
+on, `process_start_file` answers `CODE_REFUSED`, and `process_start_from` `ERROR_STOPPED`. `kernel_stop` and `kernel_restart` call it before
 stopping the drivers.
 
 If it takes over 10 seconds, an error in the log says which program doesn't end, and it goes

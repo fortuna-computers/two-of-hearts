@@ -53,6 +53,8 @@ const char *error_text(Error e)
     case ERROR_BLOCK_MAPPED: return "its size can't change while a program has it mapped";
     case ERROR_PROCESS_TOO_MANY_ARGS: return "too many arguments";
     case ERROR_FILE_BEING_WRITTEN: return "being written by a program";
+    case ERROR_NOT_A_PROGRAM: return "not a program";
+    case ERROR_OTHER_PLATFORM: return "a program for another platform";
     }
     return "unknown error";
 }
