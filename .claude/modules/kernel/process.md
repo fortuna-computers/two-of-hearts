@@ -147,6 +147,14 @@ What a program finds in its memory when it starts, `process_start` with its `Pro
   - A parent that has ended by itself, and not only one that is ending, starts nothing more. Why: such a child would never hear of its parent's end.
   - A lost message is an error in the log. Why: the log has no level for warnings.
 
+- **2026-12-29, Small choices of the pause of one program (7.8c2).** (Claude.)
+  - A program that continues gets `continue`, if it opened its signals. The plan didn't have it, but DECISIONS "Pausing a program" (Andre) does.
+  - A lock is held from the change until the parent is told, and when a program ends. Why: the messages come in the order of what happened, "ended" last.
+  - A program that pauses itself waits in its call until the thread `process` has set the pause. Why: none of its instructions runs after it.
+  - When the computer stops, programs paused in `/proc` continue too, without a message. Why: as after kshell's pause, they couldn't save otherwise.
+  - `settings` can't be created or removed either, as `info` and `signals`.
+  - A `pause` that is open when the program continues is `ERROR_GONE`, and works again if it is paused again. Pausing a program that is ending is `ERROR_GONE`.
+
 - **2026-12-29, Small choices of `res_info` and `block_from_stream` (7.8b6).** (Claude.)
   - The path is in `Shared`, copied by `handle_add`. Why: who inherits the thing then has the path without anybody passing it on.
   - After `ERROR_GONE` the path is still given, and the other fields are zeros. Why: it says which file is gone.
