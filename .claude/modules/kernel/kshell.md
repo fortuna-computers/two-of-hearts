@@ -120,3 +120,10 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - A read of a stream that fills its buffer counts as part of a longer run of bytes, and gets no line end. Why: the interface doesn't tell bytes from messages, and text in bytes would be broken every 4 KB. The cost: a message of exactly 4,096 bytes joins the next one.
   - A stream is read only as far as the worst case still fits in the output (all tabs). Why: what was taken and not shown would be lost.
   - DEL and U+0080 to U+009F aren't text. Why: the resolver's action `read` says the same.
+- **2026-12-28, `run`, `kill` and commands that go on with keys, as built (4.3b).**
+  - When the progress moves again, the question about something stuck goes away by itself. Why: then it isn't stuck.
+  - A script's command that arrives while kshell waits for a key, or asks about something stuck, is dropped whole. Why: a `c` in it crashed the kernel when something was stuck.
+  - What was typed before a question, or before the line of `run`, is dropped before the line shows. Why: all that is typed after seeing the line then counts.
+  - While a script's command runs, a new screen waits, and is shown again after the answer. Why: the screen shows a person's line, not the script's.
+  - `kill` waits until the program is off the list, not only stopped. Why: `ps` right after it must not show it.
+  - `scripts/pc-link.py` has no option for a `run` over 30 s. Why: several `run` do, or `seconds=` in Python.
