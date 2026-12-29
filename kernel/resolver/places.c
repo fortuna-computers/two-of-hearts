@@ -7,6 +7,7 @@
 #include "kernel.h"
 #include "part.h"
 #include "platform.h"
+#include "resolver/subscriptions.h"
 #include "resolver/waits.h"
 
 #define PATH_SIZE 48 /* "/dev/", the longest type, its number */
@@ -268,17 +269,24 @@ static OpenResource *find_open(const Place *p, const Resource *resource)
     return o;
 }
 
+/* With the lock. */
+static void add_new(Place *p, Resource *resource, OpenResource *new)
+{
+    *new = (OpenResource){ .place = p, .resource = resource, .next = p->open };
+    lock_init(&new->updating);
+    lock_init(&new->mapping.lock);
+    p->open = new;
+    p->open_count++;
+}
+
 /* One more user of this resource: `new`, unless somebody has it open. */
 static OpenResource *add_open(Place *p, Resource *resource, OpenResource *new)
 {
     lock(&places_lock);
     OpenResource *o = find_open(p, resource);
     if (!o) {
-        *new = (OpenResource){ .place = p, .resource = resource, .next = p->open };
-        lock_init(&new->updating);
-        lock_init(&new->mapping.lock);
-        o = p->open = new;
-        p->open_count++;
+        add_new(p, resource, new);
+        o = new;
     }
     o->opens++;
     unlock(&places_lock);
@@ -347,6 +355,29 @@ Error places_open(const char *path, unsigned how, OpenResource **open, size_t *f
     if (*open != new)
         mem_free(new);
     return e;
+}
+
+Error places_open_beside(OpenResource *beside, Resource *resource, OpenResource **open)
+{
+    OpenResource *new = mem_alloc(sizeof *new);
+
+    *open = NULL;
+    if (!new)
+        return ERROR_NO_MEMORY;
+    lock(&places_lock);
+    Place *p = beside->place;
+    bool here = p && !p->gone;
+    if (here) {
+        add_new(p, resource, new);
+        new->opens = 1;
+    }
+    unlock(&places_lock);
+    if (!here) {
+        mem_free(new);
+        return ERROR_GONE;
+    }
+    *open = new;
+    return OK;
 }
 
 /* With the lock. True: that was the last user, and it is in no list any more. */
@@ -485,5 +516,6 @@ void resolver_init(void)
     lock_init(&places_lock);
     lock_init(&own.turn);
     waits_init();
+    subscriptions_init();
     part_register(&part);
 }

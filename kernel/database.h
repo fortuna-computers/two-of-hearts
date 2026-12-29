@@ -5,6 +5,7 @@
 #define DATABASE_H
 
 #include "resolver.h"
+#include "stream.h"
 
 /* An open database or folder. Several threads can use it, and then share its changes. */
 typedef struct Database Database;
@@ -59,6 +60,14 @@ Error db_remove(Database *db, const char *key);
  * another; without it, that is ERROR_FILE_EXISTS, from here or from the flush. ERROR_NOT_SUPPORTED:
  * between folders of two devices, or a folder and another database. */
 Error db_move(Database *from, const char *key, Database *to, const char *new_key, bool replace);
+
+/* ---- Hearing of changes ---- */
+
+/* A stream that has one message, which is empty, when this key or anything inside it was changed since the
+ * last read; "": anything at all. Subscribe first, and read the values after. The key needs not exist. It
+ * goes on after db_close, until stream_close. ERROR_BAD_REQUEST: the key is written wrong. After an error
+ * *changes is NULL. */
+Error db_subscribe(Database *db, const char *key, Stream **changes);
 
 /* ---- Going through the values ---- */
 

@@ -8,6 +8,7 @@
 #include "resolver/db-open.h"
 #include "resolver/json.h"
 #include "resolver/places.h"
+#include "resolver/subscriptions.h"
 
 /* ---- Opening and closing ---- */
 
@@ -113,14 +114,18 @@ void db_abandon(Database *db)
 /* With the lock. */
 static Error flush(Database *db)
 {
+    const DbChange *changes = db->overlay.changes.items;
     Resource *resource;
 
     moves_lock(db);
     Error e = file_database_begin(db->open, &resource);
     if (e == OK) {
         e = moves_send(db);
-        if (e == OK && !overlay_is_empty(&db->overlay))
-            e = resource->update(resource, db->overlay.changes.items);
+        if (e == OK && !overlay_is_empty(&db->overlay)) {
+            e = resource->update(resource, changes);
+            if (e == OK)
+                subscriptions_tell(resource, changes);
+        }
         resolver_end(db->open);
     }
     moves_unlock(db);

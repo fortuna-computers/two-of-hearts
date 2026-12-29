@@ -4,6 +4,7 @@
 #ifndef DB_KEY_H
 #define DB_KEY_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "error.h"
@@ -12,6 +13,9 @@
  * has, with its zero, are always enough for it. ERROR_BAD_REQUEST: it doesn't fit, an empty part, or
  * another "~". */
 Error db_key_next(const char **key, char *name, size_t size);
+
+/* Is all of it written right? "" is. NULL isn't. */
+bool db_key_is_valid(const char *key);
 
 /* Writes a name as a part of a key, with a final zero. Returns the bytes it needs, that zero included;
  * if they are more than size, what was written is no use. */

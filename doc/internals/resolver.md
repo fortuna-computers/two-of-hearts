@@ -295,6 +295,30 @@ void resolver_ready(Resource *resource);
 This stream has something to read, or room to write: the threads that [wait](stream.md#waiting) for it try
 again. It only wakes them, so the module may hold its own lock. Not from interrupts.
 
+### resolver_changed
+
+```c fragment
+void resolver_changed(Resource *resource, const char *key);
+```
+
+A value of this database or folder changed by itself: those who [subscribed](database.md#hearing-of-changes) to the
+key, to something inside it, or to what it is in, get a message. `""` is anything at all.
+
+```c fragment
+static void volume_key(int step) /* the keyboard has a key for it */
+{
+    lock(&audio_lock);
+    volume += step;
+    resolver_changed(&settings, "volume");
+    unlock(&audio_lock);
+}
+```
+
+- Not after an `update`: the resolver knows what it asked for.
+- The module may hold its own lock. Not from interrupts.
+- Nobody needs to have the resource open: it is only compared.
+- A key that is written wrong is a kernel crash.
+
 ### names_add
 
 ```c fragment

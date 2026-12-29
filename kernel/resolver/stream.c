@@ -10,7 +10,9 @@
 #include "memory-stream.h"
 #include "platform.h"
 #include "resolver/bytes.h"
+#include "resolver/db-open.h"
 #include "resolver/places.h"
+#include "resolver/subscriptions.h"
 #include "resolver/waits.h"
 #include "utilities/utf8.h"
 
@@ -23,6 +25,7 @@ struct Stream {
     bool is_file;
     Lock moving; /* of a file: held while the position is used and moved */
     uint64_t position; /* of a file: used with that lock; else with the reading turn */
+    Database *database; /* of a subscription: what it is about; or NULL */
     atomic_uint calls; /* inside it now */
     atomic_bool closed;
 };
@@ -76,6 +79,19 @@ Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limi
     return OK;
 }
 
+Error stream_create(OpenResource *open, const Resource *resource, Database *database, Stream **stream)
+{
+    Stream *s = mem_alloc(sizeof *s);
+
+    if (!s)
+        return ERROR_NO_MEMORY;
+    database_hold(database);
+    *s = (Stream){ .open = open, .resource = resource, .how = OPEN_READ, .database = database };
+    lock_init(&s->moving);
+    *stream = s;
+    return OK;
+}
+
 /* If the device went away, nobody is left to be told. */
 static void leave_memory_stream(Stream *s)
 {
@@ -96,6 +112,8 @@ Error stream_close(Stream *s)
         thread_sleep(CLOSE_MS);
     leave_memory_stream(s);
     resolver_close(s->open);
+    if (s->database)
+        database_release(s->database);
     mem_free(s);
     return OK;
 }

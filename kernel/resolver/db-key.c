@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "platform.h"
+#include "utilities/utf8.h"
 
 Error db_key_next(const char **key, char *name, size_t size)
 {
@@ -29,6 +30,35 @@ Error db_key_next(const char **key, char *name, size_t size)
     }
     name[written] = '\0';
     return OK;
+}
+
+static bool is_valid_name(const char *name, size_t length)
+{
+    if (length == 0)
+        return false;
+    if (length == 2 && memcmp(name, "~2", 2) == 0)
+        return true;
+    for (size_t at = 0; at < length; at++) /* after the last one is "/" or zero */
+        if (name[at] == '~' && name[at + 1] != '0' && name[at + 1] != '1')
+            return false;
+    return true;
+}
+
+bool db_key_is_valid(const char *key)
+{
+    if (!key || !utf8_valid(key, strlen(key)))
+        return false;
+    if (!*key)
+        return true;
+    for (;;) {
+        size_t length = strcspn(key, "/");
+
+        if (!is_valid_name(key, length))
+            return false;
+        if (!key[length])
+            return true;
+        key += length + 1;
+    }
 }
 
 size_t db_key_write(const char *name, char *key, size_t size)

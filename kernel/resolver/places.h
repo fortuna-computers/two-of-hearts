@@ -11,6 +11,10 @@
  * path of who has it: what is after it is inside the module. */
 Error places_open(const char *path, unsigned how, OpenResource **open, size_t *from);
 
+/* The same for a resource of the resolver's own, new, which ends with the device of `beside`: its close is
+ * then called as any other. ERROR_GONE: that device is gone already. */
+Error places_open_beside(OpenResource *beside, Resource *resource, OpenResource **open);
+
 /* Held around each update of what is open: one at a time for each resource. Taken before
  * resolver_begin. */
 Lock *places_updating(OpenResource *open);

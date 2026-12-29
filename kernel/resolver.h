@@ -36,6 +36,11 @@ void resolver_remove(Place *place);
  * interrupts. */
 void resolver_ready(Resource *resource);
 
+/* A value of a database or folder changed by itself; "": anything. Not after an `update`, which the
+ * resolver sees. Also with a lock of the module held; not from interrupts. Nobody needs to have the
+ * resource open. A key that is written wrong is a kernel crash. */
+void resolver_changed(Resource *resource, const char *key);
+
 /* ---- For the kernel ---- */
 
 /* Something that is open. It stays until it was closed as many times as opened, also without its

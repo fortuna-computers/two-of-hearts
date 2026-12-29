@@ -8,6 +8,7 @@ builds them with: values kept in memory, and JSON and TOML text.
 - [Keys](#keys)
 - [Changes](#changes)
 - [Who sees a change](#who-sees-a-change)
+- [Hearing of changes](#hearing-of-changes)
 - [Going through the values](#going-through-the-values)
 - [Moving](#moving)
 - [Files](#files)
@@ -96,6 +97,40 @@ After the device went away, every call is `ERROR_GONE`, but for `db_undo` and `d
 returns it only if there were changes, which are lost.
 
 In kshell, `get` of the [resolver](resolver.md#looking-and-commanding) shows a value.
+
+## Hearing of changes
+
+[`db_subscribe`](#db_subscribe) gives a [stream](stream.md) that has a message when a key, or anything inside it,
+was changed. The message is empty: it says only that something changed, and the program reads again what it needs.
+
+```c fragment
+Stream *changes;
+
+if (db_subscribe(db, "players", &changes) == OK) {
+    do
+        draw_players(db);
+    while (stream_read(changes, NULL, 0, NULL, FOREVER) == OK);
+    stream_close(changes);
+}
+```
+
+- **Subscribe first, and read the values after.** Then no change is missed: the message stays until it is read.
+- There is one message at most, also after many changes.
+- It comes after a flush that worked, also one's own, and also if the new value is the same as the old one. Changes
+  that weren't flushed, or that were refused, tell nobody.
+- A module also tells of values that change by themselves, such as a volume with its key on the keyboard
+  ([`resolver_changed`](resolver.md#resolver_changed)).
+- The key needs not exist yet. `""` is everything.
+- In a list, a removal, a move or a new item with `-` is told to all who care about anything in that list, since the
+  positions change.
+- A [move](#moving) is told at both keys, also in two databases.
+- Keys are compared as they are written: on a card, a change of `A.txt` isn't told to who wrote `a.txt`.
+- A file keeps its subscriptions when it is renamed. What is written to it [as text](#files) isn't told.
+- A folder tells of what is changed through it, and only of what is directly in it.
+- With [`stream_wait`](stream.md#stream_wait), a thread waits for several of them, and for other streams.
+
+The stream goes on after `db_close`, until `stream_close`, and until then a file counts as open. When the device goes
+away, it is `ERROR_GONE`.
 
 ## Going through the values
 
@@ -349,6 +384,20 @@ errors are those of the [change](#changes), and:
 - `ERROR_NOT_SUPPORTED`: see the [table](#moving).
 - `ERROR_BAD_REQUEST`: also if one of the keys is `""`.
 
+### db_subscribe
+
+```c fragment
+Error db_subscribe(Database *db, const char *key, Stream **changes);
+```
+
+A stream to [hear of the changes](#hearing-of-changes) of this key and all that is inside it, to be closed with
+`stream_close`. A read-only database can be subscribed to. After an error `*changes` is NULL.
+
+- `ERROR_BAD_REQUEST`: the key is written wrong.
+- `ERROR_GONE`: the device went away.
+
+Reading it is `OK` with 0 bytes, or waits, and writing to it is `ERROR_FILE_READ_ONLY`.
+
 ### db_keys_start
 
 ```c fragment
@@ -504,6 +553,14 @@ Error db_key_next(const char **key, char *name, size_t size);
 Reads the first name of `*key`, without its `~`, and moves `*key` after it; after the last name it is NULL. As many
 bytes as the key has, with its zero, are enough for any name in it. If it doesn't fit, the error is
 `ERROR_BAD_REQUEST`, as for a wrong [key](#keys).
+
+### db_key_is_valid
+
+```c fragment
+bool db_key_is_valid(const char *key);
+```
+
+Is all of the key written right? It looks only at the text, and needs no memory. NULL isn't valid.
 
 ### db_key_write
 

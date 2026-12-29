@@ -73,6 +73,7 @@ resolver-cards      test/kernel/resolver-cards.c        fresh
 database            test/kernel/database.c              fresh
 database-keys       test/kernel/database-keys.c         fresh
 database-files      test/kernel/database-files.c        fresh
+subscriptions       test/kernel/subscriptions.c         fresh
 i2c                 test/nano/i2c.c                     fresh
 sound               test/nano/sound.c                   fresh
 rtc                 test/nano/rtc.c                     fresh

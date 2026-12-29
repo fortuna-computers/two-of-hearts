@@ -62,7 +62,6 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 7.5c1 Hearing of changes in a database: `db_subscribe`, `resolver_changed`. Plan: `.claude/plans/database-subscribe.md`. | 7.5a6, 7.5b1 | ✅ | ✅ | M | Opus |
 | 7.5c2 Folders tell of files created and closed in them, in fs and `ramdisk`. Plan: `.claude/plans/folder-changes.md`. | 7.5c1 | ✅ | ✅ | S | Opus |
 | 7.5c3 Databases of modules as text, read and saved. Plan: `.claude/plans/database-text.md`. | 7.5a6, 7.5b2, 7.5c1 | ✅ | ✅ | M | Opus |
 | 7.5c4 A file as text and as a database at once, or mapped. Plan: `.claude/plans/database-files-text.md`. | 7.5b4, 7.5c3 | ✅ | ✅ | M | Opus |

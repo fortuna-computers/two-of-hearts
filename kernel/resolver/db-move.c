@@ -7,6 +7,7 @@
 #include "resolver/db-file.h"
 #include "resolver/db-open.h"
 #include "resolver/places.h"
+#include "resolver/subscriptions.h"
 
 struct Move {
     OpenResource *to; /* stays open until the flush */
@@ -185,6 +186,8 @@ static Error send(const Move *m)
         e = make_changes(m, to, key, exists, &changes);
     if (e == OK)
         e = to->update(to, changes.items);
+    if (e == OK)
+        subscriptions_tell(to, changes.items);
     resolver_end(m->to);
     changes_free(&changes);
     mem_free(key);

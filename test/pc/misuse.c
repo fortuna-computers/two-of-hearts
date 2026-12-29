@@ -658,6 +658,15 @@ static void map_gives_nothing(void)
     block_map(block, &memory);
 }
 
+static void change_bad_key(void)
+{
+    static Resource database = { .type = RESOURCE_DATABASE };
+
+    resolver_init();
+    resolver_changed(&database, "volume/~1");
+    resolver_changed(&database, "volume/");
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -722,6 +731,7 @@ static const struct {
     { "write-takes-nothing", write_takes_nothing },
     { "write-takes-less", write_takes_less },
     { "map-gives-nothing", map_gives_nothing },
+    { "change-bad-key", change_bad_key },
 };
 
 void kernel_main(void)

@@ -1,4 +1,5 @@
-/* An open database, for the files that have its calls: database.c, db-keys.c and db-move.c.
+/* An open database, for the files that have its calls: database.c, db-keys.c, db-move.c,
+ * subscriptions.c and stream.c.
  * Full description: doc/internals/database.md */
 #ifndef DB_OPEN_H
 #define DB_OPEN_H
@@ -16,7 +17,7 @@ typedef struct Move Move;
 struct Database {
     OpenResource *open;
     bool can_write, is_file;
-    atomic_uint users; /* who opened it, and each Keys */
+    atomic_uint users; /* who opened it, each Keys, and each subscription */
     Lock lock;         /* held during each call */
     Overlay overlay;
     Move *moves; /* what the changes need of other databases, in their order */
