@@ -92,6 +92,15 @@ How it works: `doc/internals/audio.md`.
   - A second half can take the place of a whole note, when no double note is left to make thinner.
   - Measured on the Nano (5 ms of sound, 32 voices, everything on, the drivers running): 885 µs with AdLib's waves, under 1,000 with all the waves mixed, and 1,117 (the slowest 1,210) if all is noise. With the mixer's 250, only that last one would be over the quarter of a core.
 
+- **2026-12-29, The instruments and the messages (7.14b).** (Claude's.) Behavior: `doc/internals/audio.md`.
+  - `scripts/instruments.py` raises all by an octave. Why: Doom's player, for which they were made, plays note 57 at 440 Hz; measured, all are then where MIDI wants them.
+  - Freedoom's set uses all of AdLib's eight waves, not only the first four as "The instruments are Freedoom's" says; the synthesizer has them all.
+  - "Our" is what the system has in bank 1, "own" what a program hands over. Why: one name, one thing; so `our-instruments.c`.
+  - A key that is struck again under the pedal ends its note that only the pedal held. Why: as on a piano, and the synthesizer couldn't tell the two apart later.
+  - `Bn 123` under the pedal leaves the notes to it, as the standard says.
+  - `Bn 98`, `Bn 99` and `Bn 121` end the choice of a parameter. Why: files that set the makers' parameters would change how far a bend goes.
+  - The reset also forgets the program's own instruments: everything as at first.
+
 ## Open design questions
 
 - To measure on the board: the time that notes and streams take, for their largest numbers (7.14c, 7.14d; the synthesizer's is above).
