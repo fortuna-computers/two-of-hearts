@@ -18,6 +18,7 @@ import pc as wifi  # noqa: E402
 
 CASES_PORT = 5002
 wifi.READY_TIMEOUT_S = 540  # the board waits up to 8 minutes for the keyboard
+wifi.TIMEOUT_S = 60  # a slow transfer empties its buffers for long, and must show its speed
 TIMEOUT_S = 60  # a STOP waits for a whole file to be written and read
 
 # What the card does, whether Bluetooth searches, the Wi-Fi's direction (the Nano's), seconds.

@@ -448,6 +448,10 @@ it yet.
 - **Firmware.** The C6 must run `esp_hosted` 3.1.0, the same version as the library here. With another
   one there is no radio: the driver works, but its `link` is `wrong firmware`, and the log says to run
   `bringup/c6-update`. The OS never updates it.
+  It is our own build of Espressif's firmware (`bringup/c6-firmware`), which doesn't divide the radio's
+  time between Wi-Fi and Bluetooth, so that the Wi-Fi stays fast with a Bluetooth keyboard. Espressif's
+  has the same version, so the version doesn't tell them apart. With ours, Bluetooth must never listen all
+  the time, or the Wi-Fi's connection falls: a search listens for 30 ms of every 300.
 - **Start.** It doesn't hold up the computer: a thread, `c6`, resets the C6 and connects, which takes
   1.9 s. A driver above asks [`c6_ready`](../../platform/nano/c6.h).
 - **Memory.** The link takes 87 KB of internal memory. After a stop 5 KB of them stay in use, once.

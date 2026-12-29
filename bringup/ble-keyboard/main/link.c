@@ -416,7 +416,9 @@ bool link_search(link_keyboard_t *keyboard)
     keyboard_seen = false;
     xQueueReset(events);
     // Active: it also asks each device for its second piece, often the one with the name.
-    const struct ble_gap_disc_params params = {.passive = 0, .filter_duplicates = 0};
+    const struct ble_gap_disc_params params = {
+        .itvl = LINK_SCAN_INTERVAL, .window = LINK_SCAN_WINDOW,
+        .passive = 0, .filter_duplicates = 0};
     if (!nimble_ok("searching", ble_gap_disc(own_address_type, BLE_HS_FOREVER, &params,
                                              on_gap_event, NULL)))
         return false;
@@ -647,10 +649,16 @@ static bool cancel_connecting(void)
 link_return_t link_await(const link_keyboard_t *keyboard, int timeout_ms, int64_t *connected_at)
 {
     const int64_t deadline = esp_timer_get_time() + timeout_ms * 1000LL;
+    // NimBLE's own values, but for the first two.
+    const struct ble_gap_conn_params params = {
+        .scan_itvl = LINK_SCAN_INTERVAL, .scan_window = LINK_SCAN_WINDOW,
+        .itvl_min = BLE_GAP_INITIAL_CONN_ITVL_MIN, .itvl_max = BLE_GAP_INITIAL_CONN_ITVL_MAX,
+        .latency = BLE_GAP_INITIAL_CONN_LATENCY,
+        .supervision_timeout = BLE_GAP_INITIAL_SUPERVISION_TIMEOUT};
     while (true) {
         // No time limit: the radio waits for the keyboard's own call, as the OS will do.
         if (!nimble_ok("waiting for the keyboard",
-                       ble_gap_connect(own_address_type, &keyboard->address, BLE_HS_FOREVER, NULL,
+                       ble_gap_connect(own_address_type, &keyboard->address, BLE_HS_FOREVER, &params,
                                        on_gap_event, NULL)))
             return LINK_BACK_FAILED;
         link_event_t event;

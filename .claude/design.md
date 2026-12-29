@@ -23,7 +23,7 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
     - Pairing: 0.6 s, without a number. It was asked for one and can't type it, so the pairing has no protection against someone in the middle; it has no Secure Connections either. It takes a new address, one higher, each time it enters pairing mode, and stops answering at the old one: a search must drop devices that fell silent.
     - Keys: the usual layout, six at once, and the Caps Lock light works. The media keys are in a report of their own (ID 2, page 0x0C, one bit per key) and power, sleep and wake in another (ID 3, page 0x01); both are only read from its description, not pressed. It doesn't tell its battery's level.
     - Coming back, never pairing again: three times out of three after being switched off and on, and 4.8 s after a reset of the board, 3.5 of them to start the C6 and NimBLE (the keyboard was awake; whether it needed a key to come back wasn't noted).
-    - Sleep: it leaves 10 min after the last key (595 s, seen once), and a key brings it back, encrypted 0.4 s after the connection. That key is lost (seen once); the next one arrives.
+    - Sleep: it leaves 10 min after the last key (595 s, seen twice; being asked for its name meanwhile doesn't keep it awake), and a key brings it back, encrypted 0.4 s after the connection. That key is lost (seen once); the next one arrives.
     - It takes 126 KB of internal RAM once connected, the link to the C6 included. No loss after three reconnections.
   - **All together** (measured 2026-12-27, `bringup/radio-together` and `make together`): the 960x540 video, the card at 40 MHz on the same SDMMC controller, Wi-Fi, and the RK302 connected. One run of 6 minutes: no wrong byte, no lost connection, no late video buffer. MB/s; "from" and "to" are the Nano's:
 
@@ -67,6 +67,25 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
 
     - No connection fell and no byte was wrong in any of them. `coex_disable()` is internal to IDF (`private/esp_coexist_internal.h`), not a public setting.
     - Typing without slices during transfers (`make together-typing`, Andre, seeing the text): 452 keys in 10 lines; the 3 lines that differ hold only what look like typing mistakes, corrected with Backspace. No connection fell. Meanwhile 2.9 MB/s from the Nano and 2.35 to it. A first try, typed blind, missed one `x`, perhaps not pressed.
+  - **The C6 without sharing** (2.12, measured 2026-12-28): its usual firmware is now built without Espressif's sharing (`CONFIG_ESP_COEX_SW_COEXIST_ENABLE=n`); the version is still 3.1.0. The old one was measured just before. MB/s, "from" and "to" are the Nano's; the keyboard connected, video on, card idle, 8 s each (`make together-keyboard ARGS=8`):
+
+    | Firmware | From, average (range) | To, average | Ping, ms |
+    |---|---|---|---|
+    | with sharing | 1.28 (0.95-1.47) | 1.11 | 29 |
+    | without | 3.41 (3.09-3.68) | 1.89 | 7 |
+
+    - `make wifi`, no Bluetooth: 3.88 from and 2.18 to it (3.53 and 1.76 before); a download after 30 s of silence 2.42 (2.20 before).
+    - **Bluetooth must not listen all the time.** NimBLE's defaults do, in a search and while waiting for a paired keyboard. Without sharing the Wi-Fi then hears no beacon, and its connection fell (reason 200) 2 times of 2. The part of the time that Bluetooth listens, video on:
+
+      | Listening | Searching, both ways: from, to | Waiting for the keyboard: from; to |
+      |---|---|---|
+      | 30 ms of 90 | 0.28-0.44, 0.35-0.45 (no keyboard) | 1.68; 0.24 |
+      | 30 ms of 300 | 1.30, 1.38 (keyboard connected) | 2.69; 1.17 |
+
+    - With 30 ms of 300 the Wi-Fi never fell in them. A search heard 11 to 48 advertisements a minute; the keyboard connected in 12 s once and was back within 15 s of being switched on, but one connection took up to 59 s, perhaps because no key was pressed before.
+    - The card read, a search and Wi-Fi both ways, 60 s each: 22 rounds good, 12 without the keyboard (1.8 from, 0.7 to) and 10 with it (1.5 and 0.4). One earlier run failed in this case: the card and the C6 stopped answering together (OPEN_QUESTIONS "Why does the card stop answering?").
+    - Video: no late buffer with 30 ms of 300. With 30 of 90, two were late (102.9 and 102.1%), both while receiving and writing to the card.
+    - NimBLE refuses to wait for a keyboard while a search runs (`BLE_HS_EBUSY`).
   - **Receiving takes the video's margin** (measured 2026-12-28, usual firmware of the C6, no keyboard connected, 12 s each, two rounds): the worst buffer of the video took 80% of its time while sending, 91.4 and 93.8% while receiving (1.4 MB/s), 86-89% with both. In the typing test, at 2.35 MB/s, 99.3%, with 19 buffers over our limit of 90% in 113 s. None was ever late.
   - **What was tried to keep that margin** (2.13, measured 2026-12-28, `make together-video`, no keyboard, card idle): 3 rounds of receiving for 20 s with each setting, and the base again after every two. "Over" counts the buffers over 90% of their time, of about 195,000.
 

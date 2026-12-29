@@ -14,7 +14,7 @@ NimBLE refuses to search while it waits for a connection, and the other way roun
 
 1. a pairing;
 2. a search;
-3. waiting for the paired peers that aren't connected: `ble_gap_wl_set` with their addresses, then `ble_gap_connect` with no address, for ever.
+3. waiting for the paired peers that aren't connected: `ble_gap_wl_set` with their addresses, then `ble_gap_connect` with no address, for ever, listening 30 ms of every 300 as in `link_await()` (DECISIONS "Bluetooth listens a tenth of the time").
 
 - During a search, an advertisement from a paired peer pauses it: connect to that one (5 s at most), then search on. The search's time goes on meanwhile.
 - The end of an activity is only known by its event: wait for it before starting the next.

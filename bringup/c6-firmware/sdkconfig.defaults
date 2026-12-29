@@ -35,3 +35,7 @@ CONFIG_BT_CONTROLLER_ONLY=y
 CONFIG_ESP_HOSTED_CP_FEAT_BT=y
 CONFIG_ESP_HOSTED_CP_BT_ENABLED=y
 CONFIG_ESP_HOSTED_CP_FEAT_BT_HCI_VHCI=y
+
+# The radio's time isn't divided between Wi-Fi and Bluetooth: with a keyboard connected, Espressif's
+# sharing gives Bluetooth half of it, and uploads fall to about 1 MB/s (DECISIONS, 2.12).
+CONFIG_ESP_COEX_SW_COEXIST_ENABLE=n

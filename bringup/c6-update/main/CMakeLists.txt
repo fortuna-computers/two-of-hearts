@@ -1,7 +1,9 @@
-# The versions are the same, so the two modes send always: "trial" the trial firmware, "usual" the
-# usual one again.
+# The versions are the same, so the modes send always: "trial" the trial firmware, "usual" the usual
+# one again, "old" the one of 2026-12-24, which divides the radio's time (kept by hand, not in git).
 if(MODE STREQUAL "trial")
     set(FIRMWARE_BUILD "build-trial")
+elseif(MODE STREQUAL "old")
+    set(FIRMWARE_BUILD "build-old")
 else()
     set(FIRMWARE_BUILD "build")
 endif()

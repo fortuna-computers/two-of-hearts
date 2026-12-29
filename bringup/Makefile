@@ -3,7 +3,8 @@
 #   make flash T=board    MODE=signal, only for ble-keyboard: shows how strongly it is heard
 #                         MODE=trial for c6-firmware (build only), then c6-update: a firmware of
 #                         the C6 for make together-share. MODE=usual for c6-update puts the usual
-#                         one back
+#                         one back, and MODE=old the one of 2026-12-24, which divides the radio's
+#                         time (only on the Raspberry Pi: c6-firmware/build-old isn't in git)
 #   make log T=board      resets the board and shows its log until the RESULT line
 #                         WAIT=300 gives a long test more than 15 seconds
 #   make serial           measures the Type-C port, after make flash T=serial

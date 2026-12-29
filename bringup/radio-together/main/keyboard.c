@@ -294,7 +294,9 @@ static int on_heard(struct ble_gap_event *event, void *arg)
 static bool start_search(void)
 {
     // As in link_search().
-    const struct ble_gap_disc_params params = {.passive = 0, .filter_duplicates = 0};
+    const struct ble_gap_disc_params params = {
+        .itvl = LINK_SCAN_INTERVAL, .window = LINK_SCAN_WINDOW,
+        .passive = 0, .filter_duplicates = 0};
     uint8_t own_address_type;
     int status = ble_hs_id_infer_auto(0, &own_address_type);
     if (status == 0)

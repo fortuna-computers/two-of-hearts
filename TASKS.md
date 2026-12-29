@@ -15,7 +15,6 @@ Small test firmwares that prove each part of the board. None depends on the OS d
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
 | 2.4e Bluetooth LE mouse, when Andre has one. | Andre | ✅ | ✅ | | |
-| 2.12 The C6 stops dividing the radio's time, so that the Wi-Fi stays fast with a Bluetooth keyboard. Plan: `.claude/plans/c6-no-slices.md`. | Andre | ✅ | ✅ | S | Opus |
 | 2.9b The time survives power-off: with an ML2032 on the battery connector, or a DS3231 module on the Qwiic connector. | Andre | ✅ | | | |
 
 ### 3. PC link and test tools
@@ -62,6 +61,7 @@ In the order to build them. 3.2a to 3.7a need no resources, so they can come bef
 | 5.10d Nano: the driver `wifi`. Plan: `.claude/plans/wifi-driver.md`. | 5.8b, 5.10c | ✅ | ✅ | M | Opus |
 | 5.10e The network's speed through the OS, over Wi-Fi. Plan: `.claude/plans/network-speed.md`. | 5.10d | ✅ | ✅ | S | Opus |
 | 5.10f Nano: Ethernet, with BOOT working while no cable is in. Plan: `.claude/plans/ethernet-driver.md`. | 2.8b, 5.10c, Andre | ✅ | ✅ | M | Opus |
+| 5.12 The board's test `c6` passes again: the test build leaves too little internal memory for the C6's link (`SDIO RX staging alloc failed`). `rtc` failed for the same reason; 5.10b's saved branch has a change for it (OPEN_QUESTIONS, `QUEUE_REPORT.md` 5.10b). | | | | | |
 
 ### 6. Emulator and its kernel drivers
 

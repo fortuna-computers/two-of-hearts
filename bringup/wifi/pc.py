@@ -4,7 +4,8 @@ Usage: python pc.py <port> [--damage]
   --damage  makes one short run and changes one byte of what the PC sends, to test the board's
             checker: it must count exactly one, and the result must be "failed".
 Exit status: 0 on "RESULT: ok": three connections, no wrong byte, no lost connection, and each single
-direction fast enough. The commands are described in main/server.h, the data in main/table.h.
+direction fast enough. After them, 30 s of silence and one more download, whose speed is only shown.
+The commands are described in main/server.h, the data in main/table.h.
 """
 import pathlib
 import queue
@@ -24,6 +25,7 @@ COMMAND_PORT, DATA_PORT = 5000, 5001
 SECONDS = 10
 DIRECTIONS = ("send", "receive", "both")  # the Nano's
 DAMAGE_SECONDS = 2
+SILENCE_S = 30  # before the late download: some were slow only half a minute after connecting
 MIN_MB_PER_S = 2
 CONNECTIONS = 3
 READY_TIMEOUT_S = 90
@@ -115,6 +117,10 @@ class Commands:
     def __init__(self, address):
         self.socket = socket.create_connection((address, COMMAND_PORT), TIMEOUT_S)
         self.lines = self.socket.makefile("r", encoding="ascii")
+
+    def close(self):
+        self.lines.close()
+        self.socket.close()
 
     def send(self, line):
         self.socket.sendall(f"{line}\n".encode())
@@ -212,6 +218,14 @@ def transfer(address, commands, stream, direction, seconds, damaged=False, slow_
     return ok
 
 
+def late_download(address, commands, stream):
+    """Its speed is only shown. True if the data is right."""
+    commands.close()  # the board would close it during the silence
+    print(f"{SILENCE_S} s of silence, then the late download", flush=True)
+    time.sleep(SILENCE_S)
+    return transfer(address, Commands(address), stream, "receive", SECONDS, slow_fails=False)
+
+
 def ping(address, count=20):
     """Only information."""
     done = subprocess.run(["ping", "-c", str(count), "-i", "0.2", address], capture_output=True, text=True)
@@ -237,6 +251,8 @@ def test(log, damaged):
         for direction in DIRECTIONS:
             ok = transfer(log.address, commands, stream, direction, SECONDS) and ok
             log.check()
+        ok = late_download(log.address, commands, stream) and ok
+        log.check()
     if log.lost:
         raise Failure(f"the Wi-Fi connection fell {log.lost} times")
     return ok

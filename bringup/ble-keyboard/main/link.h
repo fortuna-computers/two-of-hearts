@@ -21,6 +21,12 @@ typedef enum {
 
 #define LINK_REPORT_MAX 32
 
+// A search, or the wait for a paired keyboard, listens for a tenth of the time. The C6's firmware
+// doesn't divide the radio (2.12): one that always listens leaves the Wi-Fi no turn, and its
+// connection falls; with a third of the time it holds, but is very slow.
+#define LINK_SCAN_INTERVAL BLE_GAP_SCAN_ITVL_MS(300)
+#define LINK_SCAN_WINDOW BLE_GAP_SCAN_WIN_MS(30)
+
 typedef struct {
     link_event_type_t type;
     int status;

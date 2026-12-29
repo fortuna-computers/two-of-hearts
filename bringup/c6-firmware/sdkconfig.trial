@@ -1,2 +1,4 @@
 # Added with MODE=trial: the channel for the P4's requests.
 CONFIG_ESP_HOSTED_CP_FEAT_PEER_DATA=y
+# The sharing that trial.c changes, which the usual firmware leaves out.
+CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y

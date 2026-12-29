@@ -32,7 +32,7 @@ From `bringup/ble-keyboard/sdkconfig.defaults`, the Bluetooth block, but `CONFIG
 
 ## Searching
 
-- `ble_gap_disc` as in `link_search()`: active, without NimBLE's filter of duplicates, for ever; our thread ends it when the time is over.
+- `ble_gap_disc` as in `link_search()`: listening 30 ms of every 300, or the Wi-Fi falls (DECISIONS "Bluetooth listens a tenth of the time"), active, without NimBLE's filter of duplicates, for ever; our thread ends it when the time is over.
 - A peer is reported when first heard, when its name or kind becomes known, and then at most once a second, with the average `signal` of what was heard since the last report, for a second at most (7.16: single ones jump by up to 20 dB). RSSI 127 is "not measured" and doesn't count; 0 if there is no other.
 - `kind`: keyboard is appearance 0x03C1, mouse 0x03C2; the HID service (0x1812) without an appearance counts as a keyboard, as in the bring-up; the rest is other.
 - Peers that aren't in pairing mode (no discoverable flag) aren't reported. Connected ones neither.
