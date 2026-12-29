@@ -77,7 +77,6 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.10b `/settings/secrets`, encrypted on the card with Monocypher. Plan: `.claude/plans/settings-secrets.md`. | 7.10a | ✅ | ✅ | M | Opus |
 | 7.10c What kernel modules use to read and save their settings, and the time zone in `system`. Plan: `.claude/plans/settings-modules.md`. | 7.9b, 7.10a | ✅ | ✅ | M | Opus |
 | 7.11 `/dev/sd`, in fs: the bytes of the raw card and its details, only to read. Plan: `.claude/plans/raw-card.md`. | 7.5b2 | ✅ | ✅ | M | Opus |
-| 7.7b Whole folders. Plan: `.claude/plans/copy-folders.md`. | 7.7a | ✅ | ✅ | M | Opus |
 | 7.7c `file_copy` and `file_move` for programs, and `/proc/12/jobs`. Plan: `.claude/plans/copy-jobs.md`. | 7.7b, 7.8b4 | ✅ | ✅ | M | Opus |
 | 7.12a `input`: nine keyboard layouts, with dead keys, from the graphics card. Decisions of all of 7.12: `modules/kernel/input.md`. Plan: `.claude/plans/input-layouts.md`. | | ✅ | ✅ | M | Opus |
 | 7.12b `input`: `/dev/keyboard/events`, also written by the PC (3.8). Plan: `.claude/plans/input-keyboard.md`. | 7.12a | ✅ | ✅ | L | Opus |

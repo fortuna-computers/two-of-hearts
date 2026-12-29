@@ -15,8 +15,10 @@ Error file_move(const char *from, const char *to, bool replace);
 
 | File | What it has |
 |---|---|
-| `kernel/copy.h`, `kernel/copy/copy.c` | One file or link: the temporary name, the copy in pieces, the final name, and removing the original of a move |
-| `test/kernel/copy.c` | Between `/tmp`, `/rom` and cards in memory; only in the emulator, for lack of room in the board's test build |
+| `kernel/copy.h`, `kernel/copy/copy.c` | The two calls: what is refused, the temporary name, a file in pieces, the final name, and removing the original of a move |
+| `kernel/copy/folders.c` | What is inside a folder: the walk, the count, the copy, and removing the originals or a copy that failed |
+| `kernel/copy/copying.h` | What the two share |
+| `test/kernel/copy.c`, `test/kernel/copy-folders.c`, with `test/kernel/copy-places.h` | Between `/tmp`, `/rom` and cards in memory; only in the emulator, for lack of room in the board's test build |
 | `test/pc/copy-cuts.c` | Power cuts at each write and each flush of a move between two cards |
 
 ## Decisions

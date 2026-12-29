@@ -98,6 +98,7 @@ mapped-files        test/kernel/mapped-files.c          fresh
 resource-info       test/kernel/resource-info.c         fresh
 resolver-cards      test/kernel/resolver-cards.c        fresh
 copy                test/kernel/copy.c                  skip
+copy-folders        test/kernel/copy-folders.c          skip
 database            test/kernel/database.c              fresh
 database-keys       test/kernel/database-keys.c         fresh
 database-files      test/kernel/database-files.c        fresh

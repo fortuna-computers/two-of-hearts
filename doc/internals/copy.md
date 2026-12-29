@@ -1,13 +1,14 @@
 # copy.h
 
-Copies and moves files and links between any two places, such as `/tmp` and `/sd` (`kernel/copy.h`). It is above
+Copies and moves files, links and whole folders between any two places, such as `/tmp` and `/sd` (`kernel/copy.h`). It is above
 the [resolver](resolver.md), whose calls it uses, so it knows no module by name. It keeps nothing between two calls.
 
 For the kernel only: programs will have [`file_copy` and `file_move`](../user/api.md#copying-and-moving-files),
-which aren't built yet. Folders aren't copied or moved yet either: `ERROR_FILE_IS_FOLDER`.
+which aren't built yet.
 
 - [Copying](#copying)
 - [Moving](#moving)
+- [Folders](#folders)
 - [What is refused](#what-is-refused)
 - [Errors and power cuts](#errors-and-power-cuts)
 - [Speed](#speed)
@@ -34,6 +35,29 @@ sees half a file under that name. If that name is taken, it is `song.mp3.copying
 - A link is moved itself, and leads to the same text as before. A relative one may then lead somewhere else.
 - `from` and `to` may be the same name in other capitals.
 
+## Folders
+
+A folder is copied with all that is in it, into `music.copying` beside its final place. So it too appears whole, or not
+at all. What is said above of a file is true of each one in it, and besides:
+
+- First all of it is counted, which gives `total` and finds what can't be copied. A folder with something like a
+  stream in it is refused before anything is created.
+- Links in it are copied as links, with the same text. If `from` itself is a link to a folder, a copy follows it.
+- What is removed from the original after the count is left out, and what is new is copied, unless its folder was listed
+  already.
+- With `replace`, it may take the place of an empty folder. A folder with something in it is never replaced nor merged.
+- A folder's own marks, and in a move its date, are set after what is in it was copied.
+- Two names that are the same in the new place, such as `A` and `a` on a card, are `ERROR_FILE_EXISTS`, and one that it
+  can't have is `ERROR_FILE_BAD_NAME`.
+- At most 64 folders inside each other, with the first. While it is copied, each path in it has `.copying` too, and may
+  not pass 1,023 bytes: `ERROR_FILE_BAD_NAME`.
+- A whole card can be copied, as in `/sd` to `/sd2/backup`, but not moved.
+
+**A move between two devices** removes the originals once all the copy is saved: first the files, then the folders, and
+only what was copied. Something that somebody put there meanwhile stays, with the folders that it is in and their
+marks, and the move returns `ERROR_FILE_NOT_EMPTY`: the copy is complete. If one can't be removed, the others still
+are, and the first error is returned. What somebody wrote in a file after it was copied goes with it.
+
 ## What is refused
 
 Before anything is copied:
@@ -41,11 +65,15 @@ Before anything is copied:
 | | |
 |---|---|
 | Something at `to`, without `replace` | `ERROR_FILE_EXISTS` |
-| `from` is a folder, or there is one at `to` | `ERROR_FILE_IS_FOLDER` |
-| `from` is a stream, a block or a database of a module | `ERROR_WRONG_TYPE` |
-| The file at `to` is `read_only`; `to` can't be written, or, in a move, `from`: `/rom`, a read-only card | `ERROR_FILE_READ_ONLY` |
+| A file or link onto a folder | `ERROR_FILE_IS_FOLDER` |
+| A folder onto a file or link | `ERROR_FILE_NOT_FOLDER` |
+| A folder onto one that isn't empty | `ERROR_FILE_NOT_EMPTY` |
+| `from` is a stream, a block or a database of a module, or has one in it | `ERROR_WRONG_TYPE` |
+| What is at `to` is `read_only`; `to` can't be written, or, in a move, `from`: `/rom`, a read-only card, `/sd` itself | `ERROR_FILE_READ_ONLY` |
 | Onto itself, also through a link or in other capitals | `ERROR_BAD_REQUEST` |
 | Moving a link onto the file it leads to | `ERROR_BAD_REQUEST` |
+| A folder into itself, also through a link or in other capitals | `ERROR_BAD_REQUEST` |
+| More than 64 folders inside each other, unless only the name changes | `ERROR_BAD_REQUEST` |
 | A path that ends in `.` or `..`, or `/` | `ERROR_BAD_REQUEST` |
 
 A `/` at the end of a path is ignored.
@@ -59,7 +87,8 @@ A `/` at the end of a path is ignored.
 copy: ERROR: a part of a copy couldn't be removed: not there any more: /sd2/song.mp3.copying
 ```
 
-- If a move fails when it removes the original, both are there, whole.
+- If a move fails when it removes the original, both are there. The copy is whole, and so is the original, unless it is
+  a folder: that one may have lost a part.
 - After a power cut, a `.copying` may be left, for the user to delete. In a move, one of the two cards always has the
   whole file under its name. `test/pc/copy-cuts.c` cuts the power after each write and each flush.
 
@@ -72,6 +101,9 @@ On the Nano, a file of 4 MB, with a card in exFAT (2026-12-29). The size of the 
 | 16 KB | 7.1 MB/s | 11.3 MB/s | 41 MB/s |
 | 64 KB, as it is | 6.9 MB/s | 10.7 MB/s | 32 MB/s |
 | 256 KB | 6.7 MB/s | 9.8 MB/s | 27 MB/s |
+
+Many small files cost more than their bytes. A folder with 1,000 files of 10 bytes takes 45 s to move from `/tmp` to a
+card and 19 s to move back (2026-12-29; FAT12, on a card in memory, so without the time of a real one).
 
 ## Functions
 
@@ -92,7 +124,7 @@ Return when it is done. Several may run at once, also to the same name: each has
 
 - `from`, `to`: full paths, of at most 1,023 bytes. `to` is the new path itself, never the folder to put it in, and its
   folder must exist.
-- `replace`: a file or link at `to` may be replaced.
+- `replace`: a file or link at `to` may be replaced by another, and an empty folder by a folder.
 - `progress`: `COPY_PROGRESS_START` before the call, or NULL.
 
 #### Return value
@@ -113,8 +145,8 @@ typedef struct {
 } CopyProgress;
 ```
 
-What other threads can see while it runs. `done` and `total` are bytes; `total` is -1 until it is known, and grows if
-the original does.
+What other threads can see while it runs. `done` and `total` are bytes, of all the files of a folder; `total` is -1 until
+it is known, and grows if `done` passes it. If something is removed from a folder meanwhile, `done` ends below it.
 
 | State | From |
 |---|---|
@@ -131,6 +163,6 @@ After the end, the state says nothing of the result: that is what the call retur
 bool copy_cancel(CopyProgress *progress);
 ```
 
-From any thread. The call returns `ERROR_CANCELLED` after the piece that it is copying, once it has removed its part.
+From any thread. The call returns `ERROR_CANCELLED` after the piece or the name that it is at, once it has removed its part.
 False if it is too late: the copy is getting its final name, or has it. A move inside one device may still end with
 `OK` after a true.

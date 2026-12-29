@@ -1,6 +1,7 @@
 /* The emulator's SD card as a folder of the PC, through fs: the shared tests, and then what Linux
  * sees of it, and what it sees of what the PC does in the folder. */
 #include "clock.h"
+#include "copy.h"
 #include "fs.h"
 #define TREE_FROM_LINUX
 #include "../kernel/card-files.h"
@@ -15,6 +16,7 @@
 #include "image.h"
 #include "log.h"
 #include "pc.h"
+#include "ramdisk.h"
 #include "resolver.h"
 
 #define SECOND INT64_C(1000000)
@@ -493,6 +495,30 @@ static void test_read_only(void)
     CHECK(tree_remove(sd, "pc/marked") == OK);
 }
 
+/* Nothing in a folder with the mark can be removed here, so `copy` must take it off first, and also put it on
+ * last. */
+static void test_marked_folders(void)
+{
+    static const FileChanges marked = { .set_read_only = true, .read_only = true };
+
+    CHECK(tree_create_folder(sd, "pc/a") == OK && tree_create_folder(sd, "pc/a/b") == OK);
+    tree_put(sd, "pc/a/b/file", "text");
+    CHECK(tree_change(sd, "pc/a/b/file", &marked) == OK);
+    CHECK(tree_change(sd, "pc/a/b", &marked) == OK && tree_change(sd, "pc/a", &marked) == OK);
+    CHECK(files_move("/sd/pc/a", "/tmp/a", false, NULL) == OK && !is_on_pc("pc/a"));
+    CHECK(files_move("/tmp/a", "/sd/pc/a", false, NULL) == OK && has_on_pc("pc/a/b/file", "text"));
+    CHECK(mode_on_pc("pc/a") == 0555 && mode_on_pc("pc/a/b") == 0555);
+
+    /* A copy that fails when a folder in it has the mark already: the last file can't be read. */
+    CHECK(tree_change(sd, "pc/a", &(FileChanges){ .set_read_only = true }) == OK);
+    tree_put(sd, "pc/a/z", "text");
+    run("chmod 000 sd/pc/a/z");
+    if (geteuid() != 0) /* who may read everything */
+        CHECK(files_copy("/sd/pc/a", "/sd/pc/c", false, NULL) != OK);
+    CHECK(!is_on_pc("pc/c") && !is_on_pc("pc/c.copying"));
+    run("chmod -R u+rwX sd/pc/a && rm -r sd/pc/a");
+}
+
 void kernel_main(void)
 {
     const char *reason = "";
@@ -507,6 +533,7 @@ void kernel_main(void)
     fs_add_tree(below);
     resolver_init();
     fs_init();
+    ramdisk_init();
     drivers_start(platform_drivers);
     fs_start();
     sd = card_next(NULL);
@@ -527,6 +554,7 @@ void kernel_main(void)
     test_removed();
     test_second();
     test_read_only();
+    test_marked_folders();
     fs_stop();
     drivers_stop();
     images_end();
