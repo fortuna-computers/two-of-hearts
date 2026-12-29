@@ -477,6 +477,7 @@ They work alike: search, add, forget (DECISIONS "Wi-Fi and Bluetooth control").
 | Set the paired peers | With their keys, so that they connect again by themselves. Those no longer in the list are disconnected, which is how one is forgotten |
 
 - Common code remembers the paired devices, in the NVRAM; the known networks, with their passwords, are settings since 2026-12-28 (DECISIONS "`/settings/secrets` is encrypted on the card"). The keys of a pairing are bytes that only the driver understands, because NimBLE and other Bluetooth software keep them in different formats; name and address are readable.
+- A program joins a network by adding it to `/net/wifi/known`, and follows its `state`; it is saved after it connects the first time (DECISIONS "A Wi-Fi network is saved only after joining it works").
 - Common code chooses the network at start (the strongest known one) and tries again when the connection drops, soon at first, then less often.
 - The drivers turn what keyboards and mice send (HID) into key numbers and movement. On the Nano, USB and Bluetooth share that source, which can be tested on the PC with recorded data.
 - A paired keyboard that connects is announced as an ordinary keyboard.
