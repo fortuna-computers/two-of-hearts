@@ -45,6 +45,8 @@ kernel may use is in its [`platform_limits.h`](#platform_limitsh).
 - [`code_stop`](#code_stop): ends it from outside.
 - [`code_pause`](#code_pause): pauses it (with `code_resume`).
 - [`code_owns_memory`](#code_owns_memory): tells whether an address is the program's.
+- [`code_context`](#code_context): tells which program this thread is in.
+- [`code_stack_has`](#code_stack_has): tells whether an address was in its stack.
 - [`code_add_memory`](#code_add_memory): gives a program more memory (with `code_remove_memory`).
 - [`code_memory`](#code_memory): tells how much memory a program takes.
 - [`random_bytes`](#random_bytes): random numbers.
@@ -529,6 +531,44 @@ True if they all do, and always for size 0.
 
 Outside `code_run` it is a kernel crash.
 
+## code_context
+
+### Synopsis
+
+```c fragment
+void *code_context(void);
+```
+
+### Description
+
+Gives the `context` of the [`CodeRun`](#code_run) with which this thread is in `code_run`. So a function that is called
+deep inside a program's call finds out whose call it is.
+
+### Return value
+
+NULL if the thread isn't in `code_run`.
+
+## code_stack_has
+
+### Synopsis
+
+```c fragment
+bool code_stack_has(const void *p);
+```
+
+### Description
+
+Tells whether this address is in the stack that the program had in this thread, after `code_run` has returned. With it a
+thread waits, before it ends, for [calls of other threads](process.md#threads) that still use an address there.
+
+Until the thread ends, such a call may write there: `code_run` leaves room between the program's part of the stack and
+the kernel's functions that run afterwards, 16 KB on the PC and 3 KB in the first thread on the Nano. So this wait must not
+call much.
+
+### Notes
+
+Only in the thread that was in `code_run`. False if the program never began.
+
 ## code_add_memory
 
 ### Synopsis
@@ -976,7 +1016,8 @@ names, so a new platform writes one too. The emulator has the same values as the
 | `PC_LINK_WORK_STACK_SIZE` | of each `pc-link-work` | 16 KB |
 | `PC_LINK_WORK_THREADS` | how many `pc-link-work` there are: the requests carried out at once | 4 |
 | `PROCESS_STACK_SIZE` | of `process`, which [ends programs by force](process.md#when-the-parent-ends) | 4 KB |
-| `PROGRAM_STACK_SIZE` | the stack of a [program](process.md) | 64 KB |
+| `PROGRAM_STACK_SIZE` | the stack of a [program](process.md)'s main thread, and of the others that don't ask for a size | 64 KB |
+| `THREAD_KERNEL_STACK_SIZE` | what each [further thread](process.md#threads) of a program takes besides its stack: another one, for its calls. The PC only counts it | 20 KB |
 | `PROGRAM_MEMORY_FIRST` | the first piece of [`memory_more`](process.md#more-memory); a power of two | 64 KB |
 | `MEMORY_KEPT_FREE` | what the files of [`/tmp`](ramdisk.md#the-limit), a file in memory, as a [database](database.md#files) or [mapped](block.md#mapping), and a new [stream](memory-stream.md) or [block](memory-block.md) in memory, the file of a program while it is [started](process.md#process_start_from), and the pieces of [`memory_more`](process.md#more-memory), must leave free | 2 MB |
 | `MEMORY_WARNING` | under this much free memory, `check` says so | 1 MB |

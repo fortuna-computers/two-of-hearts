@@ -127,6 +127,12 @@ void code_resume(Thread *t);
  * of one of its threads that are in code_run, or what code_add_memory gave it? True for size 0. */
 bool code_owns_memory(const void *p, size_t size, bool write);
 
+/* What CodeRun's context was, in the code_run that this thread is in. NULL: it is in none. */
+void *code_context(void);
+
+/* After code_run, in the same thread: is this address in the stack that its program had? */
+bool code_stack_has(const void *p);
+
 /* From now on the program may read this memory, and write it if so. start is from mem_alloc_area, and
  * size at most what was asked for there. The same start twice counts twice, and can be written if one of
  * them said so. ERROR_NO_MEMORY: also, with memory protection, if no area is left or start isn't as

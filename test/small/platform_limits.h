@@ -33,6 +33,7 @@
 #define PC_LINK_WORK_THREADS 1             /* the requests of the PC carried out at once */
 #define PROCESS_STACK_SIZE (2 * 1024)      /* not measured; the thread that ends programs by force */
 #define PROGRAM_STACK_SIZE (8 * 1024)      /* a program's main thread; not measured */
+#define THREAD_KERNEL_STACK_SIZE (20 * 1024) /* of each further thread of a program, for its calls */
 
 /* ---- Programs ---- */
 

@@ -282,7 +282,7 @@ static void test_stop_oneself(void)
 
 /* What a thread of 64 KB doesn't have for the program: the board's own part, and what the program
  * itself uses besides the bytes that it is asked to fill. */
-#define NOT_TO_FILL 4608
+#define NOT_TO_FILL 6656
 
 typedef struct {
     size_t size;

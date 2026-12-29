@@ -68,7 +68,6 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 7.8d2 `thread_start`, and `/proc/12/threads`. Plan: `.claude/plans/threads.md`. | 7.8d1, 7.8b5, 7.8c3 | ✅ | ✅ | L | Opus |
 | 7.8e2 `process_replace`. Plan: `.claude/plans/process-replace.md`. | 7.8c1, 7.8d2 | ✅ | ✅ | M | Opus |
 | 7.8e3 Trial: interrupting the main thread, on both platforms; ends with a report to Andre. Plan: `.claude/plans/interrupt-trial.md`. | 7.8d2 | ✅ | ✅ | M | Opus |
 | 7.8e4 A function that runs when `signals` gets a message, in the middle of the main thread (`modules/kernel/posix.md` 3). To plan after the trial. | 7.8c1, 7.8e3 | ✅ | |  | Opus |

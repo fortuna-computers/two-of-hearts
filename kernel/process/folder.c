@@ -1,6 +1,6 @@
 /* /proc: the programs that are running, each with a folder that describes it, and the modules of the kernel that
- * are there as if they were programs. Removing the folder ends
- * the program, and creating `pause` in it pauses it. The names that programs registered are there too, from names.c. */
+ * are there as if they were programs. Removing the folder ends the program, and creating `pause` in it pauses it.
+ * The names that programs registered are there too, from names.c. */
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -12,9 +12,7 @@
 #include "resolver.h"
 #include "resolver/folder.h"
 
-/* Reads a number as this file writes them: no sign, no zeros before it. *rest is what comes after it.
- * 0 if there is none. */
-static int read_number(const char *text, const char **rest)
+int process_read_number(const char *text, const char **rest)
 {
     int number = 0;
 
@@ -210,6 +208,7 @@ static Error list_process(Resource *resource, const char *inside, Names *names)
     const Details fixed = { .type = RESOURCE_DATABASE, .changed = process->started,
                             .read_only = true };
     const Details settings = { .type = RESOURCE_DATABASE, .changed = process->started };
+    const Details threads = folder_details(process);
     const Details signals = { .type = RESOURCE_STREAM, .changed = process->started };
 
     if (is_gone(process))
@@ -221,12 +220,14 @@ static Error list_process(Resource *resource, const char *inside, Names *names)
         e = names_add(names, "pause", &fixed);
     if (e == OK && !process->module)
         e = names_add(names, "settings", &settings);
-    return e == OK ? names_add(names, "signals", &signals) : e;
+    if (e == OK)
+        e = names_add(names, "signals", &signals);
+    return e == OK && !process->module ? names_add(names, "threads", &threads) : e;
 }
 
 static Error check_process_change(const DbChange *change)
 {
-    static const char *const fixed[] = { "info", "settings", "signals" };
+    static const char *const fixed[] = { "info", "settings", "signals", "threads" };
 
     if (change->action != DB_SET && change->action != DB_REMOVE)
         return ERROR_NOT_SUPPORTED;
@@ -280,7 +281,7 @@ static Error get_details(Resource *resource, Details *details)
 static Process *use_numbered(const char *text)
 {
     const char *rest = "";
-    int number = read_number(text, &rest);
+    int number = process_read_number(text, &rest);
 
     return number && !*rest ? process_use(number) : NULL;
 }
@@ -380,7 +381,7 @@ static Error update_all(Resource *resource, const DbChange *changes)
             return e;
     }
     for (const DbChange *c = changes; c->action; c++)
-        process_end(read_number(c->key, &rest)); /* ERROR_GONE: it has just ended by itself */
+        process_end(process_read_number(c->key, &rest)); /* ERROR_GONE: it has just ended by itself */
     return OK;
 }
 
@@ -450,6 +451,8 @@ static Error open_numbered(int number, const char *rest, unsigned how, Resource 
         process_leave(process);
         return e;
     }
+    if (!process->module && strncmp(rest, "/threads", 8) == 0 && (!rest[8] || rest[8] == '/'))
+        return process_threads_open(process, rest + 8, how, resource);
     ProcessResource *r = resource_at(process, rest, &functions);
     if (!r || (how & OPEN_NEW)) {
         process_leave(process);
@@ -471,7 +474,7 @@ static Error open_proc(void *instance, const char *inside, unsigned how, Resourc
         *resource = &all;
         return how & OPEN_NEW ? ERROR_FILE_EXISTS : OK;
     }
-    int number = read_number(inside, &rest);
+    int number = process_read_number(inside, &rest);
     if (number && (!*rest || *rest == '/'))
         return open_numbered(number, rest, how, resource);
     return process_names_open(inside, how, resource);

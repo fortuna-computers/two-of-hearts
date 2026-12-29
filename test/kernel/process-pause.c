@@ -182,7 +182,7 @@ static void test_folder(void)
     };
     static const char *const fixed[] = { "info", "settings", "signals" };
 
-    CHECK(strcmp(names_in(path_of(number, "")), "info settings signals ") == 0);
+    CHECK(strcmp(names_in(path_of(number, "")), "info settings signals threads ") == 0);
     CHECK(open_error(path_of(number, "/pause"), OPEN_READ) == ERROR_FILE_NOT_FOUND);
     CHECK(remove_pause(number) == ERROR_NOT_FOUND);
     CHECK(update(path_of(number, ""), (DbChange[]){ { .action = DB_REMOVE, .key = "pause" }, { 0 } }) ==
@@ -202,7 +202,7 @@ static void test_folder(void)
     CHECK(state_is(number, "paused"));
     CHECK(create_pause(number) == ERROR_FILE_EXISTS);
     CHECK(update(path_of(number, ""), (DbChange[]){ create, { 0 } }) == ERROR_FILE_EXISTS);
-    CHECK(strcmp(names_in(path_of(number, "")), "info pause settings signals ") == 0);
+    CHECK(strcmp(names_in(path_of(number, "")), "info pause settings signals threads ") == 0);
     CHECK(strcmp(names_in(path_of(number, "/pause")), "") == 0);
     CHECK(open_error(path_of(number, "/pause"), OPEN_WRITE | OPEN_NEW) == ERROR_FILE_EXISTS);
 

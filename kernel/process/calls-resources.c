@@ -76,20 +76,24 @@ Error process_res_wait(Process *process, Wait *waits, int count, uint32_t limit_
     return error_for_program(wait_streams(process, waits, count, limit_ms));
 }
 
-long call_res_wait(Process *process, const long args[6])
+long call_res_wait(ProcessThread *thread, const long args[6])
 {
     Wait *to = (Wait *)args[0], waits[WAIT_MOST];
     int count = (int)args[1];
     uint32_t limit_ms = (uint32_t)args[2];
 
-    if (count <= 0 || count > WAIT_MOST) /* nothing to copy, and perhaps wrong */
-        return process_res_wait(process, NULL, count, limit_ms);
+    if (count <= 0 || count > WAIT_MOST) { /* nothing to copy, and perhaps wrong */
+        atomic_store(&thread->sleeping, true);
+        Error slept = process_res_wait(thread->process, NULL, count, limit_ms);
+        atomic_store(&thread->sleeping, false);
+        return slept;
+    }
     size_t size = (size_t)count * sizeof *waits;
-    if (!process_memory_ok(process, to, size, true) || !copy_in(process, waits, to, size))
+    if (!process_memory_ok(thread, to, size, true) || !copy_in(thread, waits, to, size))
         return 0;
-    Error e = process_res_wait(process, waits, count, limit_ms);
+    Error e = process_res_wait(thread->process, waits, count, limit_ms);
     for (int i = 0; i < count; i++) /* only this: another thread may have changed the rest */
-        if (!copy_out(process, &to[i].ready, &waits[i].ready, sizeof to[i].ready))
+        if (!copy_out(thread, &to[i].ready, &waits[i].ready, sizeof to[i].ready))
             return 0;
     return e;
 }
@@ -112,13 +116,13 @@ Error process_res_flush(Process *process, long handle, int *bad_line)
     return error_for_program(e);
 }
 
-long call_res_flush(Process *process, const long args[6])
+long call_res_flush(ProcessThread *thread, const long args[6])
 {
     int *to = (int *)args[1], bad_line;
-    Error e = process_res_flush(process, args[0], &bad_line);
+    Error e = process_res_flush(thread->process, args[0], &bad_line);
 
     if (to)
-        copy_out(process, to, &bad_line, sizeof bad_line);
+        copy_out(thread, to, &bad_line, sizeof bad_line);
     return e;
 }
 
@@ -158,7 +162,7 @@ static void fill_info(ResourceInfo *info, const Details *details, char *path, si
     info->path_size = path_size;
 }
 
-long call_res_info(Process *process, const long args[6])
+long call_res_info(ProcessThread *thread, const long args[6])
 {
     ResourceInfo *to = (ResourceInfo *)args[1], info;
     Details details = { 0 };
@@ -166,25 +170,25 @@ long call_res_info(Process *process, const long args[6])
     void *open;
     size_t needed = 0;
 
-    if (!process_memory_ok(process, to, sizeof *to, true) || !copy_in(process, &info, to, sizeof info) ||
-        (info.path && !process_memory_ok(process, info.path, info.path_size, true)))
+    if (!process_memory_ok(thread, to, sizeof *to, true) || !copy_in(thread, &info, to, sizeof info) ||
+        (info.path && !process_memory_ok(thread, info.path, info.path_size, true)))
         return 0;
-    Error e = handle_begin_any(process, args[0], &type, &open);
+    Error e = handle_begin_any(thread->process, args[0], &type, &open);
     if (e == OK) {
-        const char *path = handle_path(process, args[0]);
+        const char *path = handle_path(thread->process, args[0]);
 
         e = details_of(type, open, &details);
         needed = strlen(path) + 1;
         if (info.path && needed <= info.path_size)
-            copy_out(process, info.path, path, needed);
+            copy_out(thread, info.path, path, needed);
         else if (info.path && e == OK)
             e = ERROR_BAD_REQUEST;
-        handle_end(process, args[0]);
-    } else if (e == ERROR_BAD_REQUEST && is_keys(process, args[0])) {
+        handle_end(thread->process, args[0]);
+    } else if (e == ERROR_BAD_REQUEST && is_keys(thread->process, args[0])) {
         e = ERROR_WRONG_TYPE;
     }
     fill_info(&info, &details, info.path, needed);
-    copy_out(process, to, &info, sizeof info);
+    copy_out(thread, to, &info, sizeof info);
     return error_for_program(e);
 }
 
@@ -197,33 +201,33 @@ static OpenResource *resource_of(HandleType type, const void *open)
                                   : database_resource(open);
 }
 
-long call_res_lock(Process *process, const long args[6])
+long call_res_lock(ProcessThread *thread, const long args[6])
 {
     bool *to = (bool *)args[2], died = false;
     HandleType type;
     void *open;
 
-    if (to && !process_memory_ok(process, to, sizeof *to, true))
+    if (to && !process_memory_ok(thread, to, sizeof *to, true))
         return 0;
-    Error e = handle_begin_any(process, args[0], &type, &open);
+    Error e = handle_begin_any(thread->process, args[0], &type, &open);
     if (e == OK) {
-        e = resource_lock(process, resource_of(type, open), (uint32_t)args[1], &died);
-        handle_end(process, args[0]);
+        e = resource_lock(thread->process, resource_of(type, open), (uint32_t)args[1], &died);
+        handle_end(thread->process, args[0]);
     }
     if (to)
-        copy_out(process, to, &died, sizeof died);
+        copy_out(thread, to, &died, sizeof died);
     return error_for_program(e);
 }
 
-long call_res_unlock(Process *process, const long args[6])
+long call_res_unlock(ProcessThread *thread, const long args[6])
 {
     HandleType type;
     void *open;
-    Error e = handle_begin_any(process, args[0], &type, &open);
+    Error e = handle_begin_any(thread->process, args[0], &type, &open);
 
     if (e == OK) {
         e = resource_unlock(resource_of(type, open));
-        handle_end(process, args[0]);
+        handle_end(thread->process, args[0]);
     }
     return error_for_program(e);
 }

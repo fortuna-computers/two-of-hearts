@@ -27,7 +27,7 @@ static int priority_of(int number)
     ThreadInfo info = { 0 };
     Process *process = process_use(number);
 
-    CHECK(process && thread_info(process->thread, &info));
+    CHECK(process && thread_info(process->main.thread, &info));
     process_leave(process);
     return info.priority;
 }

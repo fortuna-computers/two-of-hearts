@@ -17,7 +17,7 @@ Files on the card, and mounting. What it must do and its general decisions: `des
 | `kernel/fs/fat-date.h`, `fat-date.c` | The dates of FAT and exFAT |
 | `third_party/fatfs/` | FatFs with its author's patches; ours is only `ffconf.h` (its README) |
 | `test/kernel/file-tests.h`, `folder-tests.h` | The tests that all files must pass, on a `FileTree`; those of a folder as a database |
-| `test/kernel/resource-files.h`, `card-files.h` | The resources of a module, or of a card, as a `FileTree`, for those tests |
+| `test/kernel/resource-files.h`, `test/resource-files.c`, `card-files.h` | The resources of a module, or of a card, as a `FileTree`, for those tests |
 | `test/kernel/fs-cards.c`, `fs-writing.c`, `memory-cards.h` | The module with up to 5 cards in memory; the shared tests through it |
 | `test/kernel/fs-added.c` | `fs_add_tree`, with `/tmp` as `sd`: the shared tests, dates changed below, cards beside it |
 | `platform/pc/card-folder.c` | The emulator's card as a folder of the PC: `tree.h` on Linux's files |

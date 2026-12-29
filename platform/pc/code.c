@@ -268,6 +268,20 @@ bool code_owns_memory(const void *pointer, size_t size, bool write)
     return in_a_stack(code, p, size); /* last: the other threads' are seldom used */
 }
 
+void *code_context(void)
+{
+    const Thread *t = thread_self();
+
+    return t && t->program.code ? t->program.context : NULL;
+}
+
+bool code_stack_has(const void *p)
+{
+    const ProgramState *program = &thread_self()->program;
+
+    return (uintptr_t)p >= program->stack_start && (uintptr_t)p < program->stack_end;
+}
+
 /* ---- Where it crashed ---- */
 
 #define ADDR2LINE_LIMIT_MS 2000
@@ -515,6 +529,24 @@ static void find_stack(ProgramState *p, uintptr_t end)
     p->stack_end = end;
 }
 
+/* Leaves room between the kernel's functions and the program's: after the program is over the kernel goes on
+ * in this stack, and a call of another thread may still write to a variable that the program had there. */
+__attribute__((noinline))
+static int call_below(Code *code, const CodeRun *run, void *start)
+{
+    char room[PROGRAM_STACK_GAP];
+
+    __asm__ volatile("" : : "r"(room) : "memory"); /* or the compiler would leave it out */
+    enter_program(&thread_self()->program);
+    int result = 0;
+    if (run->run)
+        run->run(run->data);
+    else
+        result = code->entry(gate, start);
+    __asm__ volatile("" : : "r"(room) : "memory"); /* nor may it end before the program */
+    return result;
+}
+
 static void run_program(Thread *t, Code *code, const CodeRun *run, CodeEnd *end)
 {
     ProgramState *p = &t->program;
@@ -543,11 +575,7 @@ static void run_program(Thread *t, Code *code, const CodeRun *run, CodeEnd *end)
     /* The way out must be set before in_program is true, or a stop would jump nowhere. */
     switch (sigsetjmp(p->way_out, 1)) {
     case 0:
-        enter_program(p);
-        if (run->run)
-            run->run(run->data);
-        else
-            end->result = code->entry(gate, start);
+        end->result = call_below(code, run, start);
         atomic_store(&p->in_program, false);
         end->reason = CODE_FINISHED;
         break;

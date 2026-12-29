@@ -251,7 +251,8 @@ Thread *thread_create_for(Code *code, const char *name, void (*run)(void *), voi
     pthread_attr_init(&attr);
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
     list_add(t); /* first, since it may end before pthread_create returns */
-    int error = pthread_attr_setstacksize(&attr, stack > MIN_STACK ? stack : MIN_STACK);
+    size_t size = (stack > MIN_STACK ? stack : MIN_STACK) + (code ? PROGRAM_STACK_GAP : 0);
+    int error = pthread_attr_setstacksize(&attr, size);
     if (!error)
         error = pthread_create(&id, &attr, start, t);
     pthread_attr_destroy(&attr);

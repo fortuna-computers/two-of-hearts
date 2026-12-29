@@ -10,6 +10,7 @@
 #include "hal/assist_debug_hal.h"
 #include "kernel.h"
 #include "nano.h"
+#include "platform_limits.h"
 #include "riscv/csr.h"
 #include "riscv/rvruntime-frames.h"
 
@@ -81,11 +82,15 @@ RvCoprocSaveArea *pxPortGetCoprocArea(StaticTask_t *task, bool allocate, int cop
 #define PROGRAM_STACK_MIN 1024
 
 /* The own stack of a further thread: the part for the program's calls, and what else is in use then. */
-#define FURTHER_OWN_STACK (KERNEL_STACK_SIZE + 4096)
+_Static_assert(THREAD_KERNEL_STACK_SIZE >= KERNEL_STACK_SIZE + 4096, "platform_limits.h");
 
 /* Between code_run and the next part of the stack, the program's or that for its calls: for write_start, for program_call, and for
  * an interrupt that comes before the program is entered. */
 #define CODE_RUN_SPACE 1024
+
+/* The same in the first thread, whose own stack is also the program's. After the program is over the kernel goes
+ * on in it, and a call of another thread may still write to a variable that the program had there. */
+#define FIRST_RUN_SPACE 3072
 
 /* FreeRTOS checks it at each switch, in the lowest bytes of the stack. */
 static void fill_lowest(const StackLimits *stack)
@@ -131,7 +136,7 @@ static void divide_first(ProgramState *p, uintptr_t sp)
 {
     p->lowest = p->own.low;
     p->program.low = (p->own.low + RESERVE + 127) / 128 * 128;
-    p->program.high = (sp - CODE_RUN_SPACE) / 128 * 128;
+    p->program.high = (sp - FIRST_RUN_SPACE) / 128 * 128;
     p->kernel.low = (uintptr_t)p->code->kernel_stack + SPARE;
     p->kernel.high = p->kernel.low + KERNEL_STACK_SIZE;
     open_first_stack(&p->code->given_areas, &p->program);
@@ -520,7 +525,7 @@ Thread *code_thread_create(Code *code, const char *name, void (*run)(void *), vo
         mem_free(its.memory);
         return NULL;
     }
-    Thread *t = thread_create_with(name, run, arg, FURTHER_OWN_STACK, priority, its);
+    Thread *t = thread_create_with(name, run, arg, THREAD_KERNEL_STACK_SIZE, priority, its);
     if (!t)
         code_remove_memory(code, low);
     return t;
@@ -625,6 +630,20 @@ bool code_owns_memory(const void *pointer, size_t size, bool write)
             return !write || !touches_read_only(code, p, size);
     }
     return false;
+}
+
+void *code_context(void)
+{
+    const Thread *t = thread_self();
+
+    return t && t->program.code ? t->program.context : NULL;
+}
+
+bool code_stack_has(const void *p)
+{
+    const StackLimits *stack = &thread_self()->program.program;
+
+    return (uintptr_t)p >= stack->low && (uintptr_t)p < stack->high;
 }
 
 /* ---- Stopping and pausing ----

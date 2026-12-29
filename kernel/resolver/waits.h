@@ -52,6 +52,9 @@ void waits_wake(const Resource *resource);
 bool turn_take(bool *turn, Waiter *waiter, int item);
 void turn_end(bool *turn);
 
+/* Whether this thread is between waits_begin and waits_end. It is only compared. */
+bool waits_has(const Thread *thread);
+
 /* stopped says whether the program of this thread is being stopped. It is asked before each sleep,
  * without locks; whoever stops a program wakes its thread afterwards. */
 void waits_set_stopped(bool (*stopped)(void));

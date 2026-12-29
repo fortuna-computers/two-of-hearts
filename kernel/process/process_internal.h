@@ -12,12 +12,36 @@
 #include "resolver/resource.h"
 #include "signals.h"
 
+#define HELD_MOST 6 /* pieces of the program's memory that one call uses at once */
+
+/* A thread of a program. Only the functions of threads.c change the list. */
+struct ProcessThread {
+    Process *process;
+    int number;            /* 1: the main one, which is Process.main */
+    char name[PROCESS_NAME_SIZE];
+    int64_t started;       /* as clock_now */
+    void (*run)(void *);   /* in the program. NULL: the main thread, which runs its first function */
+    void *data;
+    size_t memory;         /* bytes: its stacks. 0 in the main one: Process.memory has them */
+    long call;             /* the number of the call it is in; only for itself */
+    atomic_bool sleeping;  /* in a res_wait for nothing */
+    HeldMemory held[HELD_MOST]; /* only for handles.c */
+    int held_count;
+
+    /* These need the lock of the list of programs. */
+    Thread *thread;
+    ProcessThread *next;   /* by number */
+};
+
 /* Something in the program's folder in /proc. Only folder.c uses it. */
 typedef struct {
     Resource resource; /* first */
     Process *process;
     bool open; /* and then it is one of the program's users */
 } ProcessResource;
+
+/* The same in the folder of a thread. Only for threads-folder.c. */
+typedef struct ThreadResource ThreadResource;
 
 struct Process {
     Process *next;
@@ -27,39 +51,101 @@ struct Process {
     bool ends_with_parent;
     bool module; /* process_add_module: no code and no thread, and it never ends */
     Code *code; /* NULL once it has ended */
-    Thread *thread;
+    ProcessThread main;
     ProcessEndedEvent *ended_event;
     void *arg;
     ProcessStart *start; /* the kernel's copy, without the number, until the program has its own */
     size_t start_size;
     int64_t started;    /* as clock_now */
     ProcessResource folder, info, settings, pause;
+    ThreadResource *thread_resources; /* those that are open */
     Signals signals;    /* only for signals.c */
     Handles handles;    /* what it has open */
     MemoryPieces pieces; /* what memory_more gave it */
     InheritedList inherited; /* doesn't change once the program runs */
-    long call;          /* the number of the call it is in; only for its own thread */
     atomic_bool ending; /* every call that waits checks it in its loop, and returns if true */
 
     /* These need the lock of the list. */
+    ProcessThread *threads; /* those that haven't left it. NULL once it is gone */
+    int last_thread;    /* the last number given */
+    uint64_t cpu_us;    /* of the threads that have left it */
     unsigned users; /* the list is one, and each open resource another. The last one frees it */
     bool gone;      /* no longer on the list: only its resources are left */
     int parent;     /* its number; 0: the kernel, or it has ended */
-    bool ended;     /* its thread no longer accepts a stop or a pause */
+    bool ended;     /* all threads but the last have left, and that one no longer accepts a stop or a pause */
     bool answers_stop; /* it opened its signals: "stop" is only a request */
     bool paused;       /* by /proc/12/pause; all_paused, of kshell, is apart */
     bool pauses_itself; /* and the thread "process" hasn't done it yet */
     uint64_t end_at;   /* as time_now_us: when it is ended by force; 0: never */
     int priority;   /* PRIORITY_PROGRAM_... */
     size_t memory;  /* bytes: its code, variables, stacks and pieces */
-    int64_t memory_limit; /* bytes; 0: none. For the pieces; the stacks of more threads come with 7.8d2 */
+    int64_t memory_limit; /* bytes; 0: none */
     ProcessEnd end; /* once ending is true: what to report */
-    char crash[96]; /* end.reason is PROCESS_CRASHED: what it did */
+    char crash[240]; /* end.reason is PROCESS_CRASHED: what it did, and where */
 };
 
-/* The one that the current thread runs, or NULL. After processes_init, and without the lock of
- * the list. */
+/* Covers the list of programs, and part of each. Only for process.c and threads.c. */
+extern Lock processes_lock;
+
+/* The one that the current thread runs, or NULL. */
 Process *process_self(void);
+ProcessThread *process_thread_self(void);
+
+/* ---- Between process.c and threads.c. Those with "locked" in their name need the lock of the list ---- */
+
+void process_threads_do_locked(const Process *process, void (*action)(Thread *));
+
+/* The function of each thread of a program; arg is its ProcessThread. */
+void process_thread_run(void *arg);
+
+/* In the last thread, when its code_run is over: closes all, tells how the program ended and forgets it. */
+void process_over(Process *process);
+
+/* NULL: none. */
+Process *process_find_locked(int number);
+
+bool process_is_paused_locked(const Process *process);
+
+/* The processor time of all its threads, or CPU_TIME_UNKNOWN. After a crash without the lock. */
+uint64_t process_cpu_time_locked(const Process *process);
+
+/* ---- Its threads ---- */
+
+typedef struct {
+    const char *name;
+    void (*run)(void *);
+    void *data;
+    size_t stack; /* a power of two */
+} NewThread;
+
+/* number can be NULL, and is written before the thread runs. ERROR_NO_MEMORY: also beyond the
+ * memory_limit, or too many threads. ERROR_STOPPED: the program is ending. */
+Error process_thread_start(Process *process, const NewThread *new, int *number);
+
+typedef enum { THREAD_RUNNING, THREAD_WAITING, THREAD_PAUSED } ThreadState;
+
+typedef struct {
+    char name[PROCESS_NAME_SIZE];
+    int64_t started;
+    ThreadState state;
+    Shared *waits_for; /* to be left with shared_leave; NULL: nothing that is open */
+    uint64_t cpu_us;   /* or CPU_TIME_UNKNOWN */
+    size_t stack, stack_used;
+} ThreadLook;
+
+/* False if it has ended, and then there is nothing to leave. */
+bool process_thread_look(Process *process, int number, ThreadLook *look);
+
+/* The first with a larger number, and when it started. 0: none. */
+int process_thread_next(const Process *process, int number, int64_t *started);
+
+/* folder.c: reads a number as the folders of /proc write them: no sign, no zeros before it. *rest is what comes
+ * after it. 0: there is none. */
+int process_read_number(const char *text, const char **rest);
+
+/* threads-folder.c: the folder's open, for what comes after /proc/12/threads. The program has one user more
+ * already, which becomes the resource, or is gone after an error. */
+Error process_threads_open(Process *process, const char *inside, unsigned how, Resource **resource);
 
 /* ---- For its folder ---- */
 
@@ -73,6 +159,9 @@ typedef enum { PROCESS_RUNNING, PROCESS_PAUSED, PROCESS_ENDING } ProcessState;
 
 /* What may change. False if it is gone. */
 bool process_look(const Process *process, ProcessState *state, int *parent);
+
+/* Bytes, with the stacks of its threads. */
+size_t process_memory(const Process *process);
 
 /* Its processor time, or CPU_TIME_UNKNOWN. False if it is gone. */
 bool process_cpu_time(const Process *process, uint64_t *us);
@@ -94,6 +183,7 @@ bool process_change_settings(Process *process, const ProcessSettings *change);
 
 /* Before it gets this much more. False: memory_limit doesn't allow it, and nothing was counted. */
 bool process_count_memory(Process *process, size_t size);
+bool process_count_memory_locked(Process *process, size_t size);
 void process_uncount_memory(Process *process, size_t size);
 
 /* ---- For its pause ---- */
@@ -139,59 +229,64 @@ bool process_may_start(int parent);
 /* ---- For the calls ---- */
 
 /* These two are for a call to end the program that made it. They return, and so must the call:
- * the program ends when the call does. If something ended it first, that counts. */
+ * the thread ends when the call does, and so do the others. If something ended it first, that counts. */
 void process_finish(Process *process, int result);
-void process_crash(Process *process, const char *format, ...)
+void process_crash(ProcessThread *thread, const char *format, ...)
     __attribute__((format(printf, 2, 3)));
 
-/* The GateHandler of all programs; context is the Process. */
+/* The same for a fault of the processor, which counts more than a stop that came first. */
+void process_fault(ProcessThread *thread, const CodeEnd *end);
+
+/* The GateHandler of all programs; context is the ProcessThread. */
 long call_handle(void *context, long number, const long args[6]);
 
 /* The calls of the other files, for the table in calls.c. */
-long call_process_start(Process *process, const long args[6]);
-long call_get_inherited(Process *process, const long args[6]);
-long call_stream_open(Process *process, const long args[6]);
-long call_stream_close(Process *process, const long args[6]);
-long call_stream_read(Process *process, const long args[6]);
-long call_stream_read_from(Process *process, const long args[6]);
-long call_stream_write(Process *process, const long args[6]);
-long call_stream_move(Process *process, const long args[6]);
-long call_process_register(Process *process, const long args[6]);
-long call_db_open(Process *process, const long args[6]);
-long call_db_close(Process *process, const long args[6]);
-long call_db_undo(Process *process, const long args[6]);
-long call_db_get_type(Process *process, const long args[6]);
-long call_db_get(Process *process, const long args[6]);
-long call_db_get_comment(Process *process, const long args[6]);
-long call_db_set(Process *process, const long args[6]);
-long call_db_set_comment(Process *process, const long args[6]);
-long call_db_remove(Process *process, const long args[6]);
-long call_db_move(Process *process, const long args[6]);
-long call_db_subscribe(Process *process, const long args[6]);
-long call_db_keys_start(Process *process, const long args[6]);
-long call_db_keys_next(Process *process, const long args[6]);
-long call_db_keys_enter(Process *process, const long args[6]);
-long call_db_keys_end(Process *process, const long args[6]);
-long call_block_open(Process *process, const long args[6]);
-long call_block_close(Process *process, const long args[6]);
-long call_block_read(Process *process, const long args[6]);
-long call_block_write(Process *process, const long args[6]);
-long call_block_size(Process *process, const long args[6]);
-long call_block_resize(Process *process, const long args[6]);
-long call_block_map(Process *process, const long args[6]);
-long call_block_from_stream(Process *process, const long args[6]);
-long call_res_wait(Process *process, const long args[6]);
-long call_res_flush(Process *process, const long args[6]);
-long call_res_lock(Process *process, const long args[6]);
-long call_res_unlock(Process *process, const long args[6]);
-long call_res_info(Process *process, const long args[6]);
+long call_process_start(ProcessThread *thread, const long args[6]);
+long call_get_inherited(ProcessThread *thread, const long args[6]);
+long call_stream_open(ProcessThread *thread, const long args[6]);
+long call_stream_close(ProcessThread *thread, const long args[6]);
+long call_stream_read(ProcessThread *thread, const long args[6]);
+long call_stream_read_from(ProcessThread *thread, const long args[6]);
+long call_stream_write(ProcessThread *thread, const long args[6]);
+long call_stream_move(ProcessThread *thread, const long args[6]);
+long call_process_register(ProcessThread *thread, const long args[6]);
+long call_db_open(ProcessThread *thread, const long args[6]);
+long call_db_close(ProcessThread *thread, const long args[6]);
+long call_db_undo(ProcessThread *thread, const long args[6]);
+long call_db_get_type(ProcessThread *thread, const long args[6]);
+long call_db_get(ProcessThread *thread, const long args[6]);
+long call_db_get_comment(ProcessThread *thread, const long args[6]);
+long call_db_set(ProcessThread *thread, const long args[6]);
+long call_db_set_comment(ProcessThread *thread, const long args[6]);
+long call_db_remove(ProcessThread *thread, const long args[6]);
+long call_db_move(ProcessThread *thread, const long args[6]);
+long call_db_subscribe(ProcessThread *thread, const long args[6]);
+long call_db_keys_start(ProcessThread *thread, const long args[6]);
+long call_db_keys_next(ProcessThread *thread, const long args[6]);
+long call_db_keys_enter(ProcessThread *thread, const long args[6]);
+long call_db_keys_end(ProcessThread *thread, const long args[6]);
+long call_block_open(ProcessThread *thread, const long args[6]);
+long call_block_close(ProcessThread *thread, const long args[6]);
+long call_block_read(ProcessThread *thread, const long args[6]);
+long call_block_write(ProcessThread *thread, const long args[6]);
+long call_block_size(ProcessThread *thread, const long args[6]);
+long call_block_resize(ProcessThread *thread, const long args[6]);
+long call_block_map(ProcessThread *thread, const long args[6]);
+long call_block_from_stream(ProcessThread *thread, const long args[6]);
+long call_res_wait(ProcessThread *thread, const long args[6]);
+long call_res_flush(ProcessThread *thread, const long args[6]);
+long call_res_lock(ProcessThread *thread, const long args[6]);
+long call_res_unlock(ProcessThread *thread, const long args[6]);
+long call_res_info(ProcessThread *thread, const long args[6]);
+long call_thread_start(ProcessThread *thread, const long args[6]);
+long call_thread_number(ProcessThread *thread, const long args[6]);
 
 /* What a call answers. A wait also ends because another thread closed the handle: for the program that is
  * ERROR_GONE. If it was because the program is being stopped, it doesn't see the answer. */
 Error error_for_program(Error e);
 
-/* For a call, before it touches what the program points to. If false, the program is ending as
- * crashed, and the call must return. */
-bool process_memory_ok(Process *process, const void *p, size_t size, bool write);
+/* For a call, before it touches what the program points to, which then stays until the call ends
+ * (memory_hold). If false, the program is ending as crashed, and the call must return. */
+bool process_memory_ok(ProcessThread *thread, const void *p, size_t size, bool write);
 
 #endif

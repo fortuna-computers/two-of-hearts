@@ -341,8 +341,10 @@ folder, but not those above it. When they work, `unset`, `rm` and `mkdir` print 
 
 `ps` has a line for each program: its number, its name, the processor time it has used, and
 the most it has ever used of its stack, in bytes. `ending` marks one that was stopped, or ended
-itself, but isn't gone yet. `ps 12` shows the same for one program. `kernel` marks a part of the kernel that is in the
-list because it can start programs, such as `pc-link`, which does it for a PC: it can't be ended or paused.
+itself, but isn't gone yet. The time is that of all its [threads](../internals/process.md#threads), and the stack that
+of the main one. `ps 12` shows the same for one program, and then a line for each of its threads. `kernel` marks a part
+of the kernel that is in the list because it can start programs, such as `pc-link`, which does it for a PC: it can't be
+ended or paused.
 
 ```
 number  name                                     time  stack used

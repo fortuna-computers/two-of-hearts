@@ -20,7 +20,7 @@ a call is a direct one. On the board, with [memory protection](nano.md#memory-pr
 function that it receives makes a trap: an instruction that makes the processor switch to the kernel. A trap carries only values, which is why calls
 have numbers and not names.
 
-The call runs in the program's own thread. See [code_run](platform.md#code_run) for the
+The call runs in the thread of the program that made it. See [code_run](platform.md#code_run) for the
 platform's part.
 
 ## The numbers
@@ -72,6 +72,8 @@ since programs already compiled have them inside.
 | 40 | [res_info](#call-40-res_info) | says what is open |
 | 41 | [block_from_stream](#call-41-block_from_stream) | gives a block of a file that is open as a stream |
 | 42 | [memory_more](#call-42-memory_more) | gives more memory |
+| 43 | [thread_start](#call-43-thread_start) | starts a thread |
+| 44 | [thread_number](#call-44-thread_number) | says which thread this is |
 
 An unknown number ends the program as a crash, with the number in the log:
 
@@ -500,3 +502,28 @@ what a `malloc` is built on.
   - `ERROR_NO_MEMORY`: there isn't even the smallest piece, `memory_limit` doesn't allow it, or, with memory
     protection, the program has 8 areas already.
 - Errors: a bad address ends the program.
+
+## Call 43: thread_start
+
+Starts a [thread](process.md#threads) of this program, which runs `run(data)` and ends when that returns.
+
+- Arguments:
+  - the address of its name, for the log and `/proc`: at most 31 bytes of UTF-8. NULL: the program's name.
+  - `run`: a function of the program.
+  - `data`: any value.
+  - the size of its stack in bytes, from 4 KB to 1 MB, rounded up to a power of two. 0: 64 KB.
+  - the address for its number, an `int`, or NULL. It is written before the thread begins.
+- Result: an [`Error`](drivers.md#errors):
+  - `ERROR_BAD_REQUEST`: `run` is NULL, or a wrong name or size.
+  - `ERROR_NO_MEMORY`: also beyond the program's [`memory_limit`](process.md#settings), or
+    [too many threads](process.md#threads).
+- Errors: a bad address ends the program. If `run` isn't in the program's code, the new thread crashes, and the program
+  with it: `bad function 0x8`.
+
+## Call 44: thread_number
+
+Says which thread of the program this is.
+
+- Arguments: none.
+- Result: its number, 1 for the main thread.
+- Errors: none.

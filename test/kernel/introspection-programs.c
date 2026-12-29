@@ -22,7 +22,7 @@ static Error change_volume(const ValueData *data)
     const Process *process = process_self();
 
     changed_by_program = process && strcmp(process->name, "introspect") == 0 &&
-                         process->thread == thread_self();
+                         process->main.thread == thread_self();
     volume = (unsigned)data->unsigned_number;
     return OK;
 }

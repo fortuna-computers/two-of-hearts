@@ -154,7 +154,7 @@ static void test_listed(void)
     CHECK(strcmp(names_in("/proc"), expected) == 0);
     CHECK(strcmp(names_in("/proc/b"), "1 2 ") == 0);
     CHECK(strcmp(names_in("/proc/b/2"), "x y ") == 0);
-    CHECK(strcmp(names_in("/proc/b/1"), "info settings signals ") == 0); /* the program's folder */
+    CHECK(strcmp(names_in("/proc/b/1"), "info settings signals threads ") == 0); /* the program's folder */
     CHECK(open_error("/proc/b/3", OPEN_READ) == ERROR_FILE_NOT_FOUND);
     CHECK(open_error("/proc/b/1/x", OPEN_READ) == ERROR_FILE_NOT_FOUND);
     CHECK(open_error("/proc/b", OPEN_WRITE | OPEN_NEW) == ERROR_FILE_EXISTS);

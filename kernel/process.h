@@ -18,7 +18,7 @@ typedef struct {
 
 #define PROCESS_NAME_SIZE 32 /* with the final zero; a longer name is cut */
 
-/* Called once, in the program's own thread, after its memory is free. May come before
+/* Called once, in the last of the program's threads, after its memory is free. May come before
  * process_start_file returns. Must not call processes_end, which waits for it. */
 typedef void ProcessEndedEvent(int number, const ProcessEnd *end, void *arg);
 
@@ -75,7 +75,8 @@ typedef struct {
     int number;
     int parent; /* 0: the kernel started it, or its parent has ended */
     char name[PROCESS_NAME_SIZE];
-    const Thread *thread; /* to find it in threads_list */
+    const Thread *thread; /* the main one, to find it in threads_list. NULL: it has ended */
+    uint64_t cpu_us;      /* of all its threads, or CPU_TIME_UNKNOWN */
     bool ending;
     bool module; /* of the kernel, from process_add_module: thread is NULL */
 } ProcessInfo;
@@ -83,6 +84,15 @@ typedef struct {
 /* Fills at most size entries, the newest programs first, and returns how many there are,
  * at most 1,000, modules too. After parts_crashed it takes no lock, and ends where the list is damaged. */
 size_t processes_list(ProcessInfo *list, size_t size);
+
+typedef struct {
+    int number; /* 1: the main one */
+    char name[PROCESS_NAME_SIZE];
+    const Thread *thread; /* to find it in threads_list */
+} ProcessThreadInfo;
+
+/* The same for the threads of one program, the lowest numbers first. 0: there is no such program. */
+size_t process_threads_list(int number, ProcessThreadInfo *list, size_t size);
 
 /* Sends "stop" to all, gives them 2 seconds to save, ends the rest by force, and waits. Paused programs
  * continue, to answer. From then on, none starts: CODE_REFUSED. */

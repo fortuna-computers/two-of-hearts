@@ -4,13 +4,13 @@ The programs that are running (`kernel/process.h`): starting, stopping and pausi
 telling how they ended. It is common code, over the [platform's](platform.md#code_load) calls that load
 and run a program. What programs ask of the kernel is in [Kernel calls](calls.md).
 
-Each program has a number, from 1 up, and a thread of its own with a stack of 64 KB, the
+Each program has a number, from 1 up, and a main thread with a stack of 64 KB, the
 platform's [`PROGRAM_STACK_SIZE`](platform.md#platform_limitsh), and a [priority](#settings) that can be changed. A number
 isn't used again until they have reached the largest `int`.
 
 A program ends in one of three ways:
 - `PROCESS_FINISHED`: its `main` returned, or it called exit. `result` is the number it gave.
-- `PROCESS_CRASHED`: it did something it can't, and the log says what and where.
+- `PROCESS_CRASHED`: one of its threads did something it can't, and the log says what and where.
 - `PROCESS_STOPPED`: by `process_end` or `processes_end`.
 
 ```
@@ -33,7 +33,7 @@ and a folder in [`/proc`](#in-proc), so it hears in its [`signals`](#signals) ho
 does. A module gets there with [`process_add_module`](#process_add_module). What is different:
 
 - It has no program and no thread. In `info`, `path` is empty, `memory` and `parent` are 0, and `cpu` is -1.
-- It has no `settings`.
+- It has neither `settings` nor `threads`.
 - It never ends, and can't be paused: `state` is always `"running"`. Removing its folder, creating or removing `pause`,
   and [`process_end`](#process_end) are `ERROR_NOT_SUPPORTED`.
 - "stop" to it is a message like the others, from the start.
@@ -126,8 +126,60 @@ while (memory_more(&address, &size) == OK)
   [`memory_limit`](#settings).
 - A piece is all zeros, and its address is a multiple of 16. One isn't always next to the other.
 - It can't be given back: all go when the program ends, in whatever way.
-- On the Nano, with [memory protection](nano.md#memory-protection), a program has 8 areas for its pieces and its
-  [mapped blocks](block.md#from-a-program) together. Beyond that it is `ERROR_NO_MEMORY`, though there is memory.
+- On the Nano, with [memory protection](nano.md#memory-protection), a program has 8 areas for its pieces, its
+  [mapped blocks](block.md#from-a-program) and its [further threads](#threads) together. Beyond that it is `ERROR_NO_MEMORY`, though there is memory.
+
+## Threads
+
+A program begins with one thread, the main one, and starts others with
+[thread_start](calls.md#call-43-thread_start) (`kernel/process/threads.c`):
+
+```c fragment
+static void decode(void *data)
+{
+    Song *song = data;
+    ...
+}
+
+static Song song;       /* it must outlive this function */
+e = thread_start("decode", decode, &song, 0, &number);
+```
+
+- **All that the program has is of all its threads**: its variables, what it has open, its memory, and also the stacks
+  of the others. Only [locks](#locks) belong to one thread.
+- **What `data` points to must exist for as long as the thread uses it.** A variable of the function that calls
+  `thread_start` is gone when that function returns, and the thread would then read something else, without any error.
+- The main thread has the number 1. The others follow, and no number is used again in the program. The new thread's is
+  already written when it begins, so `data` may point to it.
+- The stack has from 4 KB to 1 MB, rounded up to a power of two, or 64 KB if the program doesn't say.
+- How many: 64 on the PC, with the main one. On the Nano with [memory protection](nano.md#memory-protection), the others
+  share 8 areas with the program's [pieces of memory](#more-memory) and [mapped blocks](block.md#from-a-program). Beyond that, `ERROR_NO_MEMORY`.
+- They all have the program's [priority](#settings), and are all [paused](#pausing-one) together.
+
+**How they end:**
+
+| What happens | Then |
+|---|---|
+| the function of a thread returns | that thread ends, and the program goes on |
+| `main` returns, or any thread calls exit | the program finishes |
+| any thread crashes | the program crashes, and the log names the thread, if it isn't the main one |
+| the program is [stopped](#process_end) | all are |
+
+```
+3.120 program: ERROR: hello (3) crashed: write to 0x8, in decode, player.c:12 (thread decode)
+```
+
+The first of these to happen is the one that is reported, but for a crash, which counts more than a stop. The others are
+stopped wherever they are, each after the call to the kernel that it is in. The last one to leave closes what the
+program had open, and only then has the program ended.
+
+Nothing ends only one thread from outside, since one stopped anywhere could leave its memory half changed. One that waits
+is freed by closing what it waits for, which gives it `ERROR_GONE`.
+
+**What a call uses stays until it ends.** A thread may be reading into a [mapped](block.md#from-a-program) block that
+another one closes, or into the stack of one that ends. The block then closes, and the other thread's memory goes away,
+only after that call (`memory_hold` in `kernel/process/handles.c`). Until then the thread that has ended is still
+listed.
 
 ## Waiting
 
@@ -219,6 +271,9 @@ The [resolver](resolver.md) finds the running programs in `/proc` (`kernel/proce
 | `/proc/12/pause` | an empty database, there only while the program is [paused](#pausing-one) |
 | `/proc/12/settings` | a database with what [may be changed](#settings) of it |
 | `/proc/12/signals` | a stream with the [messages](#signals) for it |
+| `/proc/12/threads` | a folder that lists its [threads](#threads) by their numbers |
+| `/proc/12/threads/2` | the folder of one thread |
+| `/proc/12/threads/2/info` | a database that [describes it](#a-threads-info). It can't be changed |
 | `/proc/player/1` | a link to the folder of the program that registered this name |
 
 A number is written without a sign or zeros before it. What isn't there is `ERROR_FILE_NOT_FOUND`.
@@ -230,9 +285,9 @@ The values of `info`:
 | `name` | as in [`process_start_file`](#process_start_file) |
 | `path` | the path that it was started with; an empty text if it was given to the kernel in memory |
 | `state` | `"running"`, `"paused"` (by [its `pause`](#pausing-one) or by [`processes_pause`](#processes_pause)) or `"ending"` |
-| `memory` | bytes: its code and variables, as in [`code_memory`](platform.md#code_memory), its stack, and the pieces of [`memory_more`](#more-memory). Mapped blocks aren't in it |
+| `memory` | bytes: its code and variables, as in [`code_memory`](platform.md#code_memory), the stacks of its threads, and the pieces of [`memory_more`](#more-memory). Mapped blocks aren't in it |
 | `parent` | the number of the program that started it, or 0 |
-| `cpu` | the processor time it has used, in milliseconds; -1 if unknown |
+| `cpu` | the processor time that all its threads have used, in milliseconds; -1 if unknown |
 
 ```
 kshell> read /proc/2/info
@@ -251,7 +306,7 @@ flushed. That doesn't wait for the end: the number stays listed, with the state 
 ended event has returned, and removing it again meanwhile is `OK`. A program may remove its own folder; it ends
 when that call returns. If several are removed at once and one of them isn't there
 (`ERROR_FILE_NOT_FOUND`), none is ended. Any other change in `/proc` is `ERROR_NOT_SUPPORTED`. In `/proc/12` only
-[`pause`](#pausing-one) can be created and removed: the other three are `ERROR_FILE_READ_ONLY`, and any other name
+[`pause`](#pausing-one) can be created and removed: the other four are `ERROR_FILE_READ_ONLY`, and any other name
 or change `ERROR_NOT_SUPPORTED`.
 
 In a listing, the `date` of `12` and of what is in it is when the program started. They have no `id`.
@@ -262,6 +317,30 @@ open is `ERROR_GONE`, also if another program gets the same number.
 Nobody who [subscribed](database.md#hearing-of-changes) to `/proc` or to `info` hears that a program started or
 ended, that it registered a name, or that a value changed, only that a number was removed there. Who subscribed to
 `settings` hears of its changes.
+
+### A thread's info
+
+| Key | Value |
+|---|---|
+| `name` | the one given to [thread_start](calls.md#call-43-thread_start), or the program's |
+| `state` | `"paused"`, with the whole program; `"waiting"`, in a call that waits for something to happen or for time to pass; or `"running"` |
+| `cpu` | the processor time it has used, in milliseconds; -1 if unknown |
+| `stack` | bytes: the size of its stack. The emulator gives at least 256 KB, whatever was asked for |
+| `stack_used` | bytes: the most it has ever used of it |
+| `waits_for` | the path of what it waits for, as the program [opened it](calls.md#call-40-res_info). An empty text if it doesn't wait, or only for time. With several, the first |
+
+```
+kshell> read /proc/1/threads/2/info
+name = "reader"
+state = "paused"
+cpu = 0
+stack = 8192
+stack_used = 1184
+waits_for = "/shared/pipe"
+```
+
+Nothing can be created or removed in `threads` or in a thread's folder: `ERROR_NOT_SUPPORTED`. The `date` of a thread is
+when it started. After it has ended, its folder is no longer found, and what was open of it is `ERROR_GONE`.
 
 ### Settings
 
@@ -286,12 +365,13 @@ kshell> set /proc/12/settings priority low
   all programs, so a stuck one, even with `"high"`, holds back neither the drivers nor kshell. The emulator keeps
   the value, but Linux shares the processor as it wants.
 - **`memory_limit`** is the most that `memory` in `info` may reach with [`memory_more`](#more-memory), which gives a
-  smaller piece, or `ERROR_NO_MEMORY`, instead of passing it. It may be less than the program already uses: then it
-  gets no more, but loses nothing.
+  smaller piece, or `ERROR_NO_MEMORY`, instead of passing it, and with a new [thread](#threads), which is then
+  `ERROR_NO_MEMORY`. A thread counts with its stack and the [20 KB](platform.md#platform_limitsh) for its calls. The limit
+  may be less than the program already uses: then it gets no more, but loses nothing.
 
 ### Pausing one
 
-Creating `pause` in `/proc/12` pauses the program where it is, and removing it continues it. Any program may do it,
+Creating `pause` in `/proc/12` pauses the program where it is, with all its threads, and removing it continues it. Any program may do it,
 also to itself:
 
 ```c fragment
@@ -407,6 +487,7 @@ answers `ERROR_GONE`, until somebody registers a name in it again.
 - [`process_forget_all`](#process_forget_all): closes and ends all that a module had.
 - [`processes_pause`](#processes_pause): pauses all (with `processes_resume`).
 - [`processes_list`](#processes_list): describes them.
+- [`process_threads_list`](#process_threads_list): describes the threads of one.
 - [`processes_end`](#processes_end): lets all save, and ends them, before the computer stops.
 
 ## processes_init
@@ -470,7 +551,7 @@ Loads a program and starts it in a new thread.
   - `env`: ends with NULL. If it is NULL, there is none.
   - `folder`: if it is NULL, `/`.
 - `ended_event`: called once, when the program has ended and its code and variables are free,
-  in the thread that was the program's. It can be NULL.
+  in the last of the program's threads. It can be NULL.
 - `arg`: given to `ended_event`.
 - `number`: receives the program's number. Unchanged if it can't be started.
 
@@ -665,6 +746,7 @@ typedef struct {
     int parent;
     char name[PROCESS_NAME_SIZE];
     const Thread *thread;
+    uint64_t cpu_us;
     bool ending;
     bool module;
 } ProcessInfo;
@@ -678,8 +760,9 @@ Describes the programs that haven't ended, the newest first:
 
 - `number`, `name`: as in [`process_start_file`](#process_start_file).
 - `parent`: the program that started it. 0 if it was the kernel, or if the parent has ended.
-- `thread`: only to find it in [`threads_list`](platform.md#threads_list), which has its
-  processor time and its stack.
+- `thread`: the main one, only to find it in [`threads_list`](platform.md#threads_list), which has its stack. NULL
+  if it has ended before the others.
+- `cpu_us`: the processor time of all its threads, also of those that have ended, or `CPU_TIME_UNKNOWN`.
 - `ending`: it was stopped, or ended itself, and its last call or its event isn't over yet.
 - `module`: it is a [module of the kernel](#modules-in-proc). `thread` is NULL.
 
@@ -697,6 +780,38 @@ After [`parts_crashed`](parts.md#parts_crashed) it takes no lock. If the list is
 ends there: the programs after the damage are missing.
 
 Before `processes_init` there are none.
+
+## process_threads_list
+
+### Synopsis
+
+```c fragment
+typedef struct {
+    int number;
+    char name[PROCESS_NAME_SIZE];
+    const Thread *thread;
+} ProcessThreadInfo;
+
+size_t process_threads_list(int number, ProcessThreadInfo *list, size_t size);
+```
+
+### Description
+
+Describes the [threads](#threads) of a program, the lowest numbers first. `thread` is only to find it in
+[`threads_list`](platform.md#threads_list).
+
+### Parameters
+
+- `number`: the program's.
+- `list`, `size`: the entries to fill, and how many there are.
+
+### Return value
+
+How many threads there are, even if they don't all fit. 0 if there is no such program.
+
+### Notes
+
+After [`parts_crashed`](parts.md#parts_crashed) it takes no lock, as `processes_list`.
 
 ## processes_end
 

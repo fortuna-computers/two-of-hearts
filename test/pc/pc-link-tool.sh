@@ -224,6 +224,8 @@ def check(line, expected):
 
 check(f"{start}bad-read (3) crashed: read from 0x8, in position {sys.argv[3]}",
       f"{start}bad-read (3) crashed: read from 0x8, in crash, bad-read.c:5")
+check(f"{start}bad-read (3) crashed: read from 0x8, in position {sys.argv[3]} (thread decode)",
+      f"{start}bad-read (3) crashed: read from 0x8, in crash, bad-read.c:5 (thread decode)")
 for same in (f"{start}no-such (3) crashed: read from 0x8, in position {sys.argv[3]}",
              f"{start}bad-read (3) crashed: read from 0x8, in position 0xffffff0",
              f"{start}bad-read (3) crashed: read from 0x0, in code outside the program",

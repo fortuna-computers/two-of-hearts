@@ -113,8 +113,8 @@ use them.
 
 | Call | | |
 |---|---|---|
-| [`thread_start`](#threads) | starts a thread | planned |
-| [`thread_number`](#threads) | says which thread this is | planned |
+| [`thread_start`](#threads) | starts a thread | now |
+| [`thread_number`](#threads) | says which thread this is | now |
 
 **[Memory](#memory)**
 
@@ -526,7 +526,8 @@ stream_close(list); /* ls has its own */
 
 ## Threads
 
-Status: **planned**. That `thread_start` takes a pointer isn't certain yet.
+Status: **now**. That `thread_start` takes a pointer isn't certain yet. All the rules:
+[threads](../internals/process.md#threads).
 
 ```c fragment
 Error thread_start(const char *name, void (*run)(void *), void *data,
@@ -534,12 +535,15 @@ Error thread_start(const char *name, void (*run)(void *), void *data,
 int thread_number(void);
 ```
 
-- `thread_start` calls `run(data)` in a new thread, which ends when `run` returns. `name` can be NULL. `stack` is
-  in bytes, from 4 KB to 1 MB, or 0 for 64 KB.
+- `thread_start` calls `run(data)` in a new thread, which ends when `run` returns. `name` has up to 31 bytes, and can be
+  NULL, as `number` can. `stack` is in bytes, from 4 KB to 1 MB, or 0 for 64 KB.
 - What `data` points to must exist for as long as the thread uses it.
 - `thread_number` is 1 in the main thread. The others follow, and no number is used again.
 
-When `main` returns, or any thread crashes, the whole program ends.
+When `main` returns, or any thread calls `program_exit` or crashes, the whole program ends.
+
+Errors: `ERROR_BAD_REQUEST` for a wrong name or stack, and `ERROR_NO_MEMORY`, also with too many threads: 64 on the PC,
+and on the board 8 besides the main one, less one for each block that the program has mapped.
 
 ## Memory
 

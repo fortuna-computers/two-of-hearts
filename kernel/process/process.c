@@ -23,7 +23,7 @@
 /* Held while a program is paused or continued and its parent told, and when one ends: so the messages come
  * in the order of what happened, and "ended" is the last. Taken before the other locks of this module. */
 static Lock pausing_lock;
-static Lock processes_lock; /* covers the list, the next two and part of each program */
+Lock processes_lock; /* covers the list, the next two and part of each program */
 static Process *processes;
 static int last_number;
 static bool all_paused;
@@ -32,13 +32,12 @@ static atomic_bool initialized;
 static atomic_bool stopping; /* processes_end was called, perhaps before processes_init */
 
 /* Asked before each wait for a resource. A program that has ended still closes what it had open, and
- * that may wait. Only its own thread sets `ended`, so it needs no lock here. */
+ * that may wait: its last thread is no longer in the program then. */
 static bool must_stop_waiting(void)
 {
     const Process *process = process_self();
 
-    return (process && atomic_load(&process->ending) && !process->ended) ||
-           handle_was_closed();
+    return (process && atomic_load(&process->ending)) || handle_was_closed();
 }
 
 void processes_init(void)
@@ -65,7 +64,7 @@ static bool begin_end(Process *process, ProcessEnd end)
         return false;
     process->end = end;
     atomic_store(&process->ending, true); /* before code_stop, which wakes the call */
-    code_stop(process->thread);
+    process_threads_do_locked(process, code_stop);
     return true;
 }
 
@@ -74,7 +73,7 @@ static void stop_locked(Process *process)
     begin_end(process, (ProcessEnd){ .reason = PROCESS_STOPPED });
 }
 
-static Process *find(int number)
+Process *process_find_locked(int number)
 {
     Process *process = processes;
 
@@ -99,29 +98,30 @@ static void remove_from_list(Process *process)
         link = &(*link)->next;
     *link = process->next;
     process->gone = true;
+    process->threads = NULL;
     leave_children(process->number); /* stop_children has told the others */
 }
 
 /* The kernel (0), or a program that neither is ending nor has ended. */
 static bool parent_is_running(int parent)
 {
-    const Process *process = parent ? find(parent) : NULL;
+    const Process *process = parent ? process_find_locked(parent) : NULL;
 
     return !parent || (process && !process->ended && !atomic_load(&process->ending));
 }
 
 /* ---- For the calls ---- */
 
+ProcessThread *process_thread_self(void)
+{
+    return code_context();
+}
+
 Process *process_self(void)
 {
-    const Thread *self = thread_self();
+    const ProcessThread *self = process_thread_self();
 
-    lock(&processes_lock);
-    Process *process = processes;
-    while (process && (process->module || process->thread != self))
-        process = process->next;
-    unlock(&processes_lock);
-    return process;
+    return self ? self->process : NULL;
 }
 
 void process_finish(Process *process, int result)
@@ -131,16 +131,44 @@ void process_finish(Process *process, int result)
     unlock(&processes_lock);
 }
 
-void process_crash(Process *process, const char *format, ...)
+/* With the lock held. */
+static void add_thread_name(const ProcessThread *thread)
 {
+    char *crash = thread->process->crash;
+    size_t length = strlen(crash);
+
+    if (thread->number != 1)
+        snprintf(crash + length, sizeof thread->process->crash - length, " (thread %s)", thread->name);
+}
+
+void process_crash(ProcessThread *thread, const char *format, ...)
+{
+    Process *process = thread->process;
     va_list args;
 
     va_start(args, format);
     lock(&processes_lock);
-    if (begin_end(process, (ProcessEnd){ .reason = PROCESS_CRASHED }))
+    if (begin_end(process, (ProcessEnd){ .reason = PROCESS_CRASHED })) {
         vsnprintf(process->crash, sizeof process->crash, format, args);
+        add_thread_name(thread);
+    }
     unlock(&processes_lock);
     va_end(args);
+}
+
+void process_fault(ProcessThread *thread, const CodeEnd *end)
+{
+    Process *process = thread->process;
+    const ProcessEnd crashed = { .reason = PROCESS_CRASHED };
+
+    lock(&processes_lock);
+    bool counts = begin_end(process, crashed) || process->end.reason == PROCESS_STOPPED;
+    if (counts) {
+        process->end = crashed;
+        snprintf(process->crash, sizeof process->crash, "%s, in %s", end->what, end->where);
+        add_thread_name(thread);
+    }
+    unlock(&processes_lock);
 }
 
 bool process_may_start(int parent)
@@ -156,7 +184,7 @@ bool process_may_start(int parent)
 Error process_ask_stop(int number, bool *keep)
 {
     lock(&processes_lock);
-    Process *process = find(number);
+    Process *process = process_find_locked(number);
     *keep = process && process->answers_stop;
     if (process && !*keep && !process->ended)
         stop_locked(process);
@@ -218,13 +246,13 @@ static uint32_t end_late(void)
     return next == UINT64_MAX ? FOREVER : (uint32_t)((next - now + 999) / 1000);
 }
 
-/* Those that asked it for themselves: code_pause can't be called by the thread that it pauses. With the lock
+/* Those that asked it for themselves: code_pause can't be called by a thread that it pauses. With the lock
  * held. */
 static void pause_waiting(void)
 {
     for (Process *p = processes; p; p = p->next) {
         if (p->pauses_itself && !p->ended)
-            code_pause(p->thread);
+            process_threads_do_locked(p, code_pause);
         p->pauses_itself = false;
     }
 }
@@ -250,7 +278,7 @@ void processes_start_thread(void)
     unlock(&processes_lock);
 }
 
-/* ---- The program's thread ---- */
+/* ---- The end of a program ---- */
 
 static void free_process(Process *process)
 {
@@ -269,34 +297,8 @@ void process_leave(Process *process)
         free_process(process);
 }
 
-static void write_start(void *context, void *to)
+void process_over(Process *process)
 {
-    Process *process = context;
-
-    start_memory_write(&(ProcessArguments){ .args = (const char **)process->start->args,
-                                            .env = (const char **)process->start->env,
-                                            .folder = process->start->folder },
-                       process->number, to);
-    mem_free(process->start);
-    process->start = NULL;
-}
-
-static void run_process(void *arg)
-{
-    Process *process = arg;
-    CodeEnd how;
-
-    /* process_start_file holds it until the program is on the list, with its thread. */
-    lock(&processes_lock);
-    unlock(&processes_lock);
-
-    const CodeRun run = {
-        .handler = call_handle,
-        .context = process,
-        .start_size = process->start_size,
-        .write_start = write_start,
-    };
-    code_run(process->code, &run, &how);
     code_unload(process->code);
     process->code = NULL;
     process_memory_free(process);
@@ -310,24 +312,9 @@ static void run_process(void *arg)
 
     process_names_end(process->number); /* before anybody hears that it has ended */
 
-    ProcessEnd end = { 0 };
-    switch (how.reason) {
-    case CODE_FINISHED:
-        end = (ProcessEnd){ .reason = PROCESS_FINISHED, .result = how.result };
-        break;
-    case CODE_CRASHED:
-        end.reason = PROCESS_CRASHED;
-        log_error("program", "%s (%d) crashed: %s, in %s", process->name, process->number,
-                  how.what, how.where);
-        break;
-    case CODE_STOPPED:
-        end = process->end;
-        if (end.reason == PROCESS_CRASHED)
-            log_error("program", "%s (%d) crashed: %s", process->name, process->number,
-                      process->crash);
-        break;
-    }
-    process_locks_released(process, NULL);
+    const ProcessEnd end = process->end; /* nobody changes it any more */
+    if (end.reason == PROCESS_CRASHED)
+        log_error("program", "%s (%d) crashed: %s", process->name, process->number, process->crash);
     handles_close_all(process, end.reason != PROCESS_FINISHED);
     signals_tell_end(parent, process->number, &end);
     stop_children(process->number);
@@ -349,7 +336,7 @@ static int new_number(void)
 {
     do
         last_number = last_number == INT_MAX ? 1 : last_number + 1;
-    while (find(last_number));
+    while (process_find_locked(last_number));
     return last_number;
 }
 
@@ -363,14 +350,14 @@ static CodeStatus launch(Process *process, int *number)
         status = CODE_REFUSED;
     } else {
         process->number = new_number();
-        process->thread = thread_create(process->name, run_process, process, PROGRAM_STACK_SIZE,
-                                        process->priority);
-        if (process->thread) {
+        process->main.thread = thread_create(process->name, process_thread_run, &process->main,
+                                             PROGRAM_STACK_SIZE, process->priority);
+        if (process->main.thread) {
             process->next = processes;
             processes = process;
             *number = process->number;
             if (all_paused) /* before it can run: it waits for the lock */
-                code_pause(process->thread);
+                code_pause(process->main.thread);
         } else {
             status = CODE_NO_MEMORY;
         }
@@ -424,6 +411,10 @@ CodeStatus process_load(const NewProcess *new, int *number)
         .started = clock_now(), .users = 1, .priority = PRIORITY_PROGRAM_NORMAL
     };
     copy_name(process->name, new->name);
+    process->main = (ProcessThread){ .process = process, .number = 1, .started = process->started };
+    memcpy(process->main.name, process->name, sizeof process->name);
+    process->threads = &process->main;
+    process->last_thread = 1;
 
     CodeStatus status = CODE_NO_MEMORY;
     if (process->path && process->start && inherited_give(new->resources, process)) {
@@ -506,8 +497,8 @@ void processes_pause(void)
     lock(&processes_lock);
     all_paused = true;
     for (Process *process = processes; process; process = process->next)
-        if (!process->ended && !process->module)
-            code_pause(process->thread);
+        if (!process->ended)
+            process_threads_do_locked(process, code_pause);
     unlock(&processes_lock);
 }
 
@@ -516,9 +507,14 @@ void processes_resume(void)
     lock(&processes_lock);
     all_paused = false;
     for (Process *process = processes; process; process = process->next)
-        if (!process->ended && !process->paused && !process->module)
-            code_resume(process->thread);
+        if (!process->ended && !process->paused)
+            process_threads_do_locked(process, code_resume);
     unlock(&processes_lock);
+}
+
+bool process_is_paused_locked(const Process *process)
+{
+    return (all_paused && !process->module) || process->paused;
 }
 
 bool process_has_pause(const Process *process)
@@ -539,22 +535,22 @@ static Error change_pause(Process *process, bool pause)
     if (process->paused == pause)
         return pause ? ERROR_FILE_EXISTS : ERROR_NOT_FOUND;
     process->paused = pause;
-    process->pauses_itself = pause && process->thread == thread_self();
+    process->pauses_itself = pause && process == process_self();
     if (process->pauses_itself)
         wake_process_thread();
     else if (pause)
-        code_pause(process->thread);
+        process_threads_do_locked(process, code_pause);
     else if (!all_paused)
-        code_resume(process->thread);
+        process_threads_do_locked(process, code_resume);
     return OK;
 }
 
-/* The program's own thread waits in its call until its pause is set, and then stops as the call ends. Before
+/* A thread of the program itself waits in its call until the pause is set, and then stops as the call ends. Before
  * processes_start_thread nobody sets it, so it goes on until then. */
 static bool waits_for_own_pause(const Process *process)
 {
     lock(&processes_lock);
-    bool waits = process_thread && process->pauses_itself && process->thread == thread_self();
+    bool waits = process_thread && process->pauses_itself && process == process_self();
     unlock(&processes_lock);
     return waits;
 }
@@ -597,8 +593,8 @@ size_t processes_list(ProcessInfo *list, size_t size)
         if (count >= size)
             continue;
         list[count] = (ProcessInfo){
-            .number = p->number, .parent = p->parent, .thread = p->thread,
-            .ending = atomic_load(&p->ending), .module = p->module
+            .number = p->number, .parent = p->parent, .thread = p->main.thread,
+            .cpu_us = process_cpu_time_locked(p), .ending = atomic_load(&p->ending), .module = p->module
         };
         memcpy(list[count].name, p->name, sizeof list[count].name - 1);
     }
@@ -610,7 +606,7 @@ size_t processes_list(ProcessInfo *list, size_t size)
 Process *process_use(int number)
 {
     lock(&processes_lock);
-    Process *process = find(number);
+    Process *process = process_find_locked(number);
     if (process)
         process->users++;
     unlock(&processes_lock);
@@ -637,21 +633,17 @@ bool process_look(const Process *process, ProcessState *state, int *parent)
     bool here = !process->gone;
     *parent = process->parent;
     *state = process->ended || atomic_load(&process->ending) ? PROCESS_ENDING
-             : (all_paused && !process->module) || process->paused ? PROCESS_PAUSED : PROCESS_RUNNING;
+             : process_is_paused_locked(process) ? PROCESS_PAUSED : PROCESS_RUNNING;
     unlock(&processes_lock);
     return here;
 }
 
 bool process_cpu_time(const Process *process, uint64_t *us)
 {
-    ThreadInfo info = { .cpu_us = CPU_TIME_UNKNOWN };
-
     lock(&processes_lock);
     bool here = !process->gone;
-    if (here && !process->module) /* its thread can't end while it is on the list */
-        thread_info(process->thread, &info);
+    *us = process_cpu_time_locked(process);
     unlock(&processes_lock);
-    *us = info.cpu_us;
     return here;
 }
 
@@ -677,12 +669,13 @@ bool process_settings(const Process *process, ProcessSettings *settings)
 bool process_change_settings(Process *process, const ProcessSettings *change)
 {
     lock(&processes_lock);
-    bool here = !process->gone; /* its thread can't end while it is on the list */
+    bool here = !process->gone;
     if (here && change->memory_limit >= 0)
         process->memory_limit = change->memory_limit;
     if (here && change->priority) {
         process->priority = change->priority;
-        thread_set_priority(process->thread, change->priority);
+        for (const ProcessThread *t = process->threads; t; t = t->next)
+            thread_set_priority(t->thread, change->priority);
     }
     unlock(&processes_lock);
     return here;
@@ -690,13 +683,19 @@ bool process_change_settings(Process *process, const ProcessSettings *change)
 
 /* ---- Its memory ---- */
 
+bool process_count_memory_locked(Process *process, size_t size)
+{
+    if (process->memory_limit &&
+        (int64_t)process->memory + (int64_t)size > process->memory_limit)
+        return false;
+    process->memory += size;
+    return true;
+}
+
 bool process_count_memory(Process *process, size_t size)
 {
     lock(&processes_lock);
-    bool may = !process->memory_limit ||
-               (int64_t)process->memory + (int64_t)size <= process->memory_limit;
-    if (may)
-        process->memory += size;
+    bool may = process_count_memory_locked(process, size);
     unlock(&processes_lock);
     return may;
 }
@@ -715,7 +714,7 @@ Error process_end(int number)
     Error e = OK;
 
     lock(&processes_lock);
-    Process *process = find(number);
+    Process *process = process_find_locked(number);
     if (!process || process->ended)
         e = ERROR_GONE;
     else if (process->module)

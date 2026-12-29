@@ -105,11 +105,17 @@ static void run_tasks(unsigned count, char **words)
 
 /* ---- Programs ---- */
 
-/* What threads has of this program, or all unknown. */
-static ThreadInfo thread_of(const ProcessInfo *program, size_t thread_count)
+/* Together, since only one command runs at a time, and "ps 12" needs the second one only after the first. */
+static union {
+    ProcessInfo programs[KSHELL_PROGRAMS];
+    ProcessThreadInfo threads[KSHELL_THREADS];
+} lists;
+
+/* What threads has of this one, or all unknown. */
+static ThreadInfo info_of(const Thread *thread, size_t thread_count)
 {
-    for (size_t i = 0; i < thread_count; i++)
-        if (threads[i].thread == program->thread)
+    for (size_t i = 0; i < thread_count && thread; i++)
+        if (threads[i].thread == thread)
             return threads[i];
     return (ThreadInfo){ .cpu_us = CPU_TIME_UNKNOWN };
 }
@@ -119,22 +125,41 @@ static void show_program_line(const ProcessInfo *p, const ThreadInfo *t)
     Text time, stack;
 
     kshell_print(COLOR_NORMAL, "%6d  %-31s  %12s  %s%s\n", p->number, p->name,
-                 time_text(t->cpu_us, time), stack_text(t, stack),
+                 time_text(p->cpu_us, time), stack_text(t, stack),
                  p->module ? "  kernel" : p->ending ? "  ending" : "");
 }
 
-static void show_program(const ProcessInfo *p, const ThreadInfo *t)
+static void show_threads(int number, size_t thread_count)
+{
+    const ProcessThreadInfo *list = lists.threads;
+    size_t total = process_threads_list(number, lists.threads, KSHELL_THREADS);
+
+    kshell_print(COLOR_DIM, "\n%6s  %-31s  %12s  %s\n", "thread", "name", "time", "stack used");
+    for (size_t i = 0; i < total && i < KSHELL_THREADS; i++) {
+        ThreadInfo t = info_of(list[i].thread, thread_count);
+        Text time, stack;
+
+        kshell_print(COLOR_NORMAL, "%6d  %-31s  %12s  %s\n", list[i].number, list[i].name,
+                     time_text(t.cpu_us, time), stack_text(&t, stack));
+    }
+    if (total > KSHELL_THREADS)
+        kshell_print(COLOR_NORMAL, "and %zu more\n", total - KSHELL_THREADS);
+}
+
+static void show_program(const ProcessInfo *p, const ThreadInfo *t, size_t thread_count)
 {
     Text time, stack;
 
     kshell_print(COLOR_NORMAL, "number      %d\n", p->number);
     kshell_print(COLOR_NORMAL, "name        %s\n", p->name);
-    kshell_print(COLOR_NORMAL, "time        %s\n", time_text(t->cpu_us, time));
+    kshell_print(COLOR_NORMAL, "time        %s\n", time_text(p->cpu_us, time));
     kshell_print(COLOR_NORMAL, "stack used  %s\n", stack_text(t, stack));
-    if (p->module)
+    if (p->module) {
         kshell_print(COLOR_NORMAL, "kernel      yes\n");
-    else
-        kshell_print(COLOR_NORMAL, "ending      %s\n", p->ending ? "yes" : "no");
+        return;
+    }
+    kshell_print(COLOR_NORMAL, "ending      %s\n", p->ending ? "yes" : "no");
+    show_threads(p->number, thread_count);
 }
 
 static bool lower_number(const void *a, const void *b)
@@ -142,14 +167,12 @@ static bool lower_number(const void *a, const void *b)
     return ((const ProcessInfo *)a)->number < ((const ProcessInfo *)b)->number;
 }
 
-static ProcessInfo programs[KSHELL_PROGRAMS]; /* only one command runs at a time */
-
 bool program_listed(int number)
 {
-    size_t count = processes_list(programs, KSHELL_PROGRAMS);
+    size_t count = processes_list(lists.programs, KSHELL_PROGRAMS);
 
     for (size_t i = 0; i < count && i < KSHELL_PROGRAMS; i++)
-        if (programs[i].number == number)
+        if (lists.programs[i].number == number)
             return true;
     return false;
 }
@@ -157,19 +180,20 @@ bool program_listed(int number)
 static void run_ps(unsigned count, char **words)
 {
     size_t more_threads, thread_count = read_threads(&more_threads);
-    size_t total = processes_list(programs, KSHELL_PROGRAMS);
+    size_t total = processes_list(lists.programs, KSHELL_PROGRAMS);
     size_t listed = total < KSHELL_PROGRAMS ? total : KSHELL_PROGRAMS;
 
-    sort(programs, listed, sizeof programs[0], lower_number);
+    sort(lists.programs, listed, sizeof lists.programs[0], lower_number);
     if (count == 1) {
         for (size_t i = 0; i < listed; i++) {
             Text number;
 
-            snprintf(number, sizeof number, "%d", programs[i].number);
+            snprintf(number, sizeof number, "%d", lists.programs[i].number);
             if (strcmp(number, words[0]) == 0) {
-                ThreadInfo t = thread_of(&programs[i], thread_count);
+                const ProcessInfo program = lists.programs[i]; /* the list of threads takes its place */
+                ThreadInfo t = info_of(program.thread, thread_count);
 
-                show_program(&programs[i], &t);
+                show_program(&program, &t, thread_count);
                 return;
             }
         }
@@ -182,9 +206,9 @@ static void run_ps(unsigned count, char **words)
     }
     kshell_print(COLOR_DIM, "%6s  %-31s  %12s  %s\n", "number", "name", "time", "stack used");
     for (size_t i = 0; i < listed; i++) {
-        ThreadInfo t = thread_of(&programs[i], thread_count);
+        ThreadInfo t = info_of(lists.programs[i].thread, thread_count);
 
-        show_program_line(&programs[i], &t);
+        show_program_line(&lists.programs[i], &t);
     }
     if (total > listed)
         kshell_print(COLOR_NORMAL, "and %zu older ones\n", total - listed);

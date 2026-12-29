@@ -12,6 +12,7 @@
 #include "platform.h"
 
 typedef struct Process Process;
+typedef struct ProcessThread ProcessThread;
 
 /* Something open, with a count: several processes may have it. */
 typedef struct Shared Shared;
@@ -23,6 +24,7 @@ typedef struct {
     uint16_t count; /* how many times this place was used: the high half of the handle */
     bool inherited; /* what is in it came with the start of the program */
     void *mapped;   /* the memory that the program got with it, or NULL */
+    size_t mapped_size;
 } HandlePlace;
 
 /* One call in progress. */
@@ -36,9 +38,18 @@ struct HandleUse {
     HandleUse *next;
 };
 
+/* Memory of the program that a call uses until it ends. */
+typedef struct HeldMemory HeldMemory;
+struct HeldMemory {
+    const void *start;
+    Shared *block; /* the one that it is of, which so stays open; NULL: it isn't of a mapped block */
+    HeldMemory *next;
+};
+
 typedef struct {
     HandlePlace *places;
     size_t size, first_free; /* no free place is before first_free */
+    HeldMemory *held;        /* by all the threads */
     HandleUse use;           /* for one call at a time, so that it needs no memory; free if process is NULL */
 } Handles;
 
@@ -87,6 +98,28 @@ Error handle_add_memory(Process *process, long handle, void *memory, size_t size
  * error is that of closing the thing, if this was its last user; if a call in progress is, the error goes
  * to the log. */
 Error handle_close(Process *process, long handle, HandleType type);
+
+/* ---- The program's memory during a call ---- */
+
+/* If all these bytes are the program's, as in code_owns_memory, they stay until memory_let_go, whatever its
+ * other threads do: a block that they close stays open, and the stack of one that ends stays too. In a
+ * call, in its own thread. */
+bool memory_hold(ProcessThread *thread, const void *p, size_t size, bool write);
+
+/* What this thread holds, but for the first `keep`. */
+void memory_let_go(ProcessThread *thread, int keep);
+
+/* After code_run, in its thread: whether a call of another thread still uses the stack that this one had. */
+bool memory_stack_is_held(const Process *process);
+
+/* ---- Looking ---- */
+
+/* What the call that this thread is in uses, or the first of several, with one more user, until shared_leave.
+ * NULL: nothing. thread is only compared. */
+Shared *handle_used_by(const Process *process, const Thread *thread);
+const char *shared_path(const Shared *shared);
+
+/* ---- */
 
 /* At the end of the program. abandon: without saving, since it crashed or was stopped. Errors go to the
  * log. */

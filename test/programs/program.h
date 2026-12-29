@@ -51,6 +51,18 @@ static inline Error memory_more(void **address, size_t *size)
     return (Error)kernel_call(CALL_MEMORY_MORE, (long)address, (long)size, 0, 0, 0, 0);
 }
 
+static inline Error thread_start(const char *name, void (*run)(void *), void *data, size_t stack,
+                                 int *number)
+{
+    return (Error)kernel_call(CALL_THREAD_START, (long)name, (long)run, (long)data, (long)stack,
+                              (long)number, 0);
+}
+
+static inline int thread_number(void)
+{
+    return (int)kernel_call(CALL_THREAD_NUMBER, 0, 0, 0, 0, 0, 0);
+}
+
 /* A constant text, without its final zero. */
 #define LOG(text) log_text(text, sizeof text - 1)
 

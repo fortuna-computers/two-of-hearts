@@ -8,7 +8,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 |---|---|
 | `kernel/process.h`, `kernel/process/process.c` | The list: starts, stops and pauses programs, and tells how they ended |
 | `kernel/calls.h` | The numbers of the calls; programs include it |
-| `kernel/process/calls.c` | The table from number to function, the calls, and the check of addresses (`process_memory_ok`) |
+| `kernel/process/calls.c` | The table from number to function, the calls, and the check of addresses (`process_memory_ok`). What it checked stays until the call ends: `memory_hold` in `handles.c` |
 | `kernel/process/start-path.c` | `process_start_from`: reads the file, and gives it to `process_load` of `process.c` |
 | `kernel/process/calls-kernel.h` | The calls that a module makes for its own `Process`, with the kernel's memory (7.8e5). They are in the `calls-*.c`, each beside the call of the programs, which checks the program's memory and uses it |
 | `kernel/process/calls-process.c` | The calls about programs: `process_start`, and copying its description; `get_inherited` |
@@ -24,6 +24,8 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/process/memory-more.h`, `.c` | The pieces of `memory_more`: their sizes, the list, and freeing them at the end. What `memory_limit` counts is `process_count_memory`, in `process.c` |
 | `kernel/process/names.h`, `.c` | The names that programs registered: the list, and their links and folders in `/proc` |
 | `kernel/process/folder.c` | `/proc`: the list of numbers, `12/info`, `12/settings`, `12/pause`, and removing a number. The pause itself is `process_change_pause`, in `process.c`. The rest of what a program's folder has goes here |
+| `kernel/process/threads.c` | The threads of a program: starting them, what each does at its end, and looking at them. The last to leave calls `process_over` of `process.c` |
+| `kernel/process/threads-folder.c` | `/proc/12/threads` |
 | `kernel/process/program-memory.h`, `.c` | `copy_in`, `copy_out`, `copy_text_in`, `copy_path_in`: what comes from a program's memory and goes to it |
 | `kernel/process-start.h` | `ProcessDescription` and `ProcessStart`; programs include it |
 | `kernel/process/start-memory.h`, `.c` | Measures and writes a `ProcessStart` with its texts, in one piece |
@@ -50,6 +52,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/kernel/process-names.c`, `process-settings.c` | Registered names, with `register.c` of `test/programs/`, and `12/settings`; only in the emulator, for lack of room in the board's test build |
 | `test/kernel/process-signals.c` | `signals`, the end of a parent, and saving before the computer stops, with `signals.c` of `test/programs/`; only in the emulator, as those above |
 | `test/kernel/process-pause.c` | `12/pause`, with `pause.c` of `test/programs/`; only in the emulator, as those above |
+| `test/kernel/process-threads.c` | Threads, how they end, `12/threads`, with `use-threads.c` of `test/programs/` |
 | `test/kernel/process-tests.h` | Help for the tests of `/proc` |
 | `test/nano/priority.c` | Which of two stuck programs runs; `kshell-program.c` has one with `high` |
 | `test/platform/stuck.c` | Stuck programs, also through the list |

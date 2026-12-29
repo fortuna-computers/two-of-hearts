@@ -6,65 +6,103 @@
 
 #define STEP 256 /* how much of a text is checked at once */
 
-bool copy_in(Process *process, void *to, const void *from, size_t size)
+bool copy_in(ProcessThread *thread, void *to, const void *from, size_t size)
 {
-    if (!process_memory_ok(process, from, size, false))
+    int before = thread->held_count;
+
+    if (!process_memory_ok(thread, from, size, false))
         return false;
     memcpy(to, from, size);
+    memory_let_go(thread, before);
     return true;
 }
 
-bool copy_out(Process *process, void *to, const void *from, size_t size)
+bool copy_out(ProcessThread *thread, void *to, const void *from, size_t size)
 {
-    if (!process_memory_ok(process, to, size, true))
+    int before = thread->held_count;
+
+    if (!process_memory_ok(thread, to, size, true))
         return false;
     memcpy(to, from, size);
+    memory_let_go(thread, before);
     return true;
 }
 
-/* How many bytes from here on may be read: up to the next multiple of STEP, or only this one near
- * the end of the program's memory. 0: it isn't the program's. */
-static size_t readable(const char *p)
+/* Looks for the end of a text, up to the next multiple of STEP, or only in this byte near the end of the
+ * program's memory. Returns how many bytes it looked at, and with the end, how many come before it. 0 and
+ * no end: it isn't the program's. */
+static size_t look_for_end(ProcessThread *thread, const char *p, bool *end)
 {
+    int before = thread->held_count;
     size_t step = STEP - (uintptr_t)p % STEP;
 
-    return code_owns_memory(p, step, false) ? step : code_owns_memory(p, 1, false);
+    if (!memory_hold(thread, p, step, false))
+        step = memory_hold(thread, p, 1, false) ? 1 : 0;
+    const char *zero = step ? memchr(p, '\0', step) : NULL;
+    memory_let_go(thread, before);
+    *end = zero;
+    return zero ? (size_t)(zero - p) : step;
 }
 
-char *copy_text_in(Process *process, const char *text, size_t most, Error *error)
+/* With its zero. */
+static Error measure_text(ProcessThread *thread, const char *text, size_t most, size_t *size)
 {
     size_t length = 0;
-    const char *end = NULL;
+    bool end = false;
 
-    while (!end) {
-        size_t step = length < most ? readable(text + length) : 0;
+    while (!end && length < most) {
+        size_t step = look_for_end(thread, text + length, &end);
 
-        if (step == 0) {
-            *error = length < most ? ERROR_STOPPED : ERROR_BAD_REQUEST;
-            if (length < most)
-                process_memory_ok(process, text + length, 1, false); /* ends the program */
-            return NULL;
+        if (step == 0 && !end) {
+            process_memory_ok(thread, text + length, 1, false); /* ends the program */
+            return ERROR_STOPPED;
         }
-        end = memchr(text + length, '\0', step);
-        length = end ? (size_t)(end - text) : length + step;
+        length += step;
     }
-    if (length >= most) {
-        *error = ERROR_BAD_REQUEST;
+    *size = length + 1;
+    return length < most ? OK : ERROR_BAD_REQUEST;
+}
+
+/* In the same steps, since the text may go from one piece of the program's memory to the next. */
+static bool copy_in_steps(ProcessThread *thread, char *to, const char *from, size_t size)
+{
+    while (size > 0) {
+        size_t step = STEP - (uintptr_t)from % STEP;
+
+        step = step < size ? step : size;
+        if (!copy_in(thread, to, from, step))
+            return false;
+        to += step;
+        from += step;
+        size -= step;
+    }
+    return true;
+}
+
+char *copy_text_in(ProcessThread *thread, const char *text, size_t most, Error *error)
+{
+    size_t size;
+
+    *error = measure_text(thread, text, most, &size);
+    if (*error != OK)
         return NULL;
-    }
-    char *copy = mem_alloc(length + 1);
+    char *copy = mem_alloc(size);
     if (!copy) {
         *error = ERROR_NO_MEMORY;
         return NULL;
     }
-    memcpy(copy, text, length);
-    copy[length] = '\0'; /* it may have changed */
+    if (!copy_in_steps(thread, copy, text, size)) { /* another thread closed the block that it is in */
+        mem_free(copy);
+        *error = ERROR_STOPPED;
+        return NULL;
+    }
+    copy[size - 1] = '\0'; /* it may have changed */
     return copy;
 }
 
-char *copy_path_in(Process *process, const char *path, Error *error)
+char *copy_path_in(ProcessThread *thread, const char *path, Error *error)
 {
-    char *copy = copy_text_in(process, path, ARGUMENTS_SIZE, error);
+    char *copy = copy_text_in(thread, path, ARGUMENTS_SIZE, error);
 
     if (!copy && *error == ERROR_BAD_REQUEST)
         *error = ERROR_FILE_BAD_NAME;

@@ -23,41 +23,41 @@ Error process_block_open(Process *process, const char *path, unsigned how, long 
     return error_for_program(e);
 }
 
-long call_block_open(Process *process, const long args[6])
+long call_block_open(ProcessThread *thread, const long args[6])
 {
     long *to = (long *)args[2], handle = 0;
     Error e;
-    char *path = copy_path_in(process, (const char *)args[0], &e);
+    char *path = copy_path_in(thread, (const char *)args[0], &e);
 
     if (path)
-        e = process_block_open(process, path, (unsigned)args[1], &handle);
+        e = process_block_open(thread->process, path, (unsigned)args[1], &handle);
     mem_free(path);
     /* If the address is bad, the program ends, and with it the handle. */
-    copy_out(process, to, &handle, sizeof handle);
+    copy_out(thread, to, &handle, sizeof handle);
     return error_for_program(e);
 }
 
-long call_block_from_stream(Process *process, const long args[6])
+long call_block_from_stream(ProcessThread *thread, const long args[6])
 {
     long handle = 0;
     void *stream;
     Block *block;
-    Error e = handle_begin(process, args[0], HANDLE_STREAM, &stream);
+    Error e = handle_begin(thread->process, args[0], HANDLE_STREAM, &stream);
 
     if (e == OK) {
         e = block_from_stream(stream, &block);
-        if (e == OK && (e = handle_add(process, HANDLE_BLOCK, block, handle_path(process, args[0]),
+        if (e == OK && (e = handle_add(thread->process, HANDLE_BLOCK, block, handle_path(thread->process, args[0]),
                                        &handle)) != OK)
             block_close(block);
-        handle_end(process, args[0]);
+        handle_end(thread->process, args[0]);
     }
-    copy_out(process, (long *)args[1], &handle, sizeof handle); /* as in block_open */
+    copy_out(thread, (long *)args[1], &handle, sizeof handle); /* as in block_open */
     return error_for_program(e);
 }
 
-long call_block_close(Process *process, const long args[6])
+long call_block_close(ProcessThread *thread, const long args[6])
 {
-    return process_close(process, args[0], HANDLE_BLOCK);
+    return process_close(thread->process, args[0], HANDLE_BLOCK);
 }
 
 Error process_block_read(Process *process, long handle, uint64_t position, void *to, size_t size,
@@ -74,16 +74,16 @@ Error process_block_read(Process *process, long handle, uint64_t position, void 
     return error_for_program(e);
 }
 
-long call_block_read(Process *process, const long args[6])
+long call_block_read(ProcessThread *thread, const long args[6])
 {
     void *to = (void *)args[3];
     size_t size = (size_t)args[4], *got_to = (size_t *)args[5], got;
 
-    if (!process_memory_ok(process, to, size, true))
+    if (!process_memory_ok(thread, to, size, true))
         return 0;
-    Error e = process_block_read(process, args[0], join(args[1], args[2]), to, size, &got);
+    Error e = process_block_read(thread->process, args[0], join(args[1], args[2]), to, size, &got);
     if (got_to)
-        copy_out(process, got_to, &got, sizeof got);
+        copy_out(thread, got_to, &got, sizeof got);
     return e;
 }
 
@@ -101,16 +101,16 @@ Error process_block_write(Process *process, long handle, uint64_t position, cons
     return error_for_program(e);
 }
 
-long call_block_write(Process *process, const long args[6])
+long call_block_write(ProcessThread *thread, const long args[6])
 {
     const void *from = (const void *)args[3];
     size_t size = (size_t)args[4], *written_to = (size_t *)args[5], written;
 
-    if (!process_memory_ok(process, from, size, false))
+    if (!process_memory_ok(thread, from, size, false))
         return 0;
-    Error e = process_block_write(process, args[0], join(args[1], args[2]), from, size, &written);
+    Error e = process_block_write(thread->process, args[0], join(args[1], args[2]), from, size, &written);
     if (written_to)
-        copy_out(process, written_to, &written, sizeof written);
+        copy_out(thread, written_to, &written, sizeof written);
     return e;
 }
 
@@ -127,13 +127,13 @@ Error process_block_size(Process *process, long handle, uint64_t *size)
     return error_for_program(e);
 }
 
-long call_block_size(Process *process, const long args[6])
+long call_block_size(ProcessThread *thread, const long args[6])
 {
     uint64_t size;
-    Error e = process_block_size(process, args[0], &size);
+    Error e = process_block_size(thread->process, args[0], &size);
 
     if (e == OK)
-        copy_out(process, (uint64_t *)args[1], &size, sizeof size);
+        copy_out(thread, (uint64_t *)args[1], &size, sizeof size);
     return e;
 }
 
@@ -149,27 +149,27 @@ Error process_block_resize(Process *process, long handle, uint64_t size)
     return error_for_program(e);
 }
 
-long call_block_resize(Process *process, const long args[6])
+long call_block_resize(ProcessThread *thread, const long args[6])
 {
-    return process_block_resize(process, args[0], join(args[1], args[2]));
+    return process_block_resize(thread->process, args[0], join(args[1], args[2]));
 }
 
-long call_block_map(Process *process, const long args[6])
+long call_block_map(ProcessThread *thread, const long args[6])
 {
     void *memory = NULL, *block;
     uint64_t size;
-    Error e = handle_begin(process, args[0], HANDLE_BLOCK, &block);
+    Error e = handle_begin(thread->process, args[0], HANDLE_BLOCK, &block);
 
     if (e == OK) {
         e = block_map(block, &memory);
         if (e == OK)
             e = block_size(block, &size); /* it can't change any more */
         if (e == OK)
-            e = handle_add_memory(process, args[0], memory, (size_t)size, block_may_write(block));
-        handle_end(process, args[0]);
+            e = handle_add_memory(thread->process, args[0], memory, (size_t)size, block_may_write(block));
+        handle_end(thread->process, args[0]);
     }
     if (e != OK)
         memory = NULL;
-    copy_out(process, (void **)args[1], &memory, sizeof memory);
+    copy_out(thread, (void **)args[1], &memory, sizeof memory);
     return error_for_program(e);
 }

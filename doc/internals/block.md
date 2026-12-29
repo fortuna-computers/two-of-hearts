@@ -75,6 +75,8 @@ is different:
 - An address that isn't the program's ends it as a crash. The block goes on for the others.
 - **Mapped memory is the program's** until it closes the block, also for its other calls: a `stream_read` can put
   its bytes there. Only the size of the block counts, not what was rounded up.
+- If another thread closes the block during a call that uses its memory, the block stays open until that call has ended
+  ([Threads](process.md#threads)). What can't be saved then is in the log.
 - After the close, using the pointer ends the program as a crash, and nobody else is hurt. But if the program has
   the same thing mapped through another `Block`, the pointer is good until that one closes too.
 - Without `OPEN_WRITE` the memory is only for reading, and a write ends the program. If the program also has it

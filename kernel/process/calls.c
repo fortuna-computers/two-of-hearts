@@ -6,54 +6,54 @@
 #include "process_internal.h"
 #include "program-memory.h"
 
-static long call_exit(Process *process, const long args[6])
+static long call_exit(ProcessThread *thread, const long args[6])
 {
-    process_finish(process, (int)args[0]);
+    process_finish(thread->process, (int)args[0]);
     return 0;
 }
 
-static long call_log(Process *process, const long args[6])
+static long call_log(ProcessThread *thread, const long args[6])
 {
     const char *text = (const char *)args[0];
     size_t size = (size_t)args[1];
 
-    if (!process_memory_ok(process, text, size, false))
+    if (!process_memory_ok(thread, text, size, false))
         return 0;
     /* One byte more than fits is enough for the log to see that it must cut. */
     int length = size > LOG_LINE_MAX ? LOG_LINE_MAX + 1 : (int)size;
-    log_info(process->name, "%.*s", length, text);
+    log_info(thread->process->name, "%.*s", length, text);
     return 0;
 }
 
-static long call_introspect(Process *process, const long args[6])
+static long call_introspect(ProcessThread *thread, const long args[6])
 {
     const void *request = (const void *)args[2];
     size_t request_size = (size_t)args[3];
     void *answer = (void *)args[4];
     size_t answer_size = (size_t)args[5];
 
-    if (!process_memory_ok(process, request, request_size, false) ||
-        !process_memory_ok(process, answer, answer_size, true))
+    if (!process_memory_ok(thread, request, request_size, false) ||
+        !process_memory_ok(thread, answer, answer_size, true))
         return 0;
     return introspect((uint32_t)args[0], (uint32_t)args[1], request, request_size, answer,
                       answer_size);
 }
 
-static long call_memory_more(Process *process, const long args[6])
+static long call_memory_more(ProcessThread *thread, const long args[6])
 {
     void *address = NULL;
     size_t size = 0;
-    Error e = process_memory_more(process, &address, &size);
+    Error e = process_memory_more(thread->process, &address, &size);
 
     /* If one is bad, the program ends, and with it the piece. */
-    if (copy_out(process, (void **)args[0], &address, sizeof address))
-        copy_out(process, (size_t *)args[1], &size, sizeof size);
+    if (copy_out(thread, (void **)args[0], &address, sizeof address))
+        copy_out(thread, (size_t *)args[1], &size, sizeof size);
     return e;
 }
 
 static const struct {
     const char *name;
-    long (*run)(Process *process, const long args[6]);
+    long (*run)(ProcessThread *thread, const long args[6]);
 } calls[] = {
     [CALL_EXIT] = { "exit", call_exit },
     [CALL_LOG] = { "log", call_log },
@@ -96,19 +96,23 @@ static const struct {
     [CALL_RES_INFO] = { "res_info", call_res_info },
     [CALL_BLOCK_FROM_STREAM] = { "block_from_stream", call_block_from_stream },
     [CALL_MEMORY_MORE] = { "memory_more", call_memory_more },
+    [CALL_THREAD_START] = { "thread_start", call_thread_start },
+    [CALL_THREAD_NUMBER] = { "thread_number", call_thread_number },
 };
 
 long call_handle(void *context, long number, const long args[6])
 {
-    Process *process = context;
+    ProcessThread *thread = context;
 
     if (number < 0 || (unsigned long)number >= sizeof calls / sizeof calls[0] ||
         !calls[number].run) {
-        process_crash(process, "unknown call %ld", number);
+        process_crash(thread, "unknown call %ld", number);
         return 0;
     }
-    process->call = number;
-    return calls[number].run(process, args);
+    thread->call = number;
+    long result = calls[number].run(thread, args);
+    memory_let_go(thread, 0);
+    return result;
 }
 
 Error error_for_program(Error e)
@@ -116,11 +120,11 @@ Error error_for_program(Error e)
     return e == ERROR_STOPPED ? ERROR_GONE : e;
 }
 
-bool process_memory_ok(Process *process, const void *p, size_t size, bool write)
+bool process_memory_ok(ProcessThread *thread, const void *p, size_t size, bool write)
 {
-    if (code_owns_memory(p, size, write))
+    if (memory_hold(thread, p, size, write))
         return true;
-    process_crash(process, "bad address 0x%lx in call %ld (%s)", (unsigned long)p, process->call,
-                  calls[process->call].name);
+    process_crash(thread, "bad address 0x%lx in call %ld (%s)", (unsigned long)p, thread->call,
+                  calls[thread->call].name);
     return false;
 }

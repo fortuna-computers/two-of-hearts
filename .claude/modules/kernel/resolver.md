@@ -47,7 +47,7 @@ The choices without a reference are in Decisions, "The small choices".
 | `test/kernel/memory-blocks.c` | Blocks in memory, mapped or not, and when they are freed; threads |
 | `test/kernel/mapped-files.c` | Mapped files, in `/tmp`, a card and a module that counts the writes; a card that goes away; threads; the speed |
 | `test/kernel/resource-info.c`, `many-ids.h` | What is open, described, and blocks from streams: `/tmp`, `/rom`, cards, and what isn't a file; threads. The ids of 1,000 files, also in `test/pc/fs.c` (FAT32, exFAT) and `card-folder.c` |
-| `test/kernel/resource-files.h` | The files of a module, through its resources, for the shared tests of `test/kernel/file-tests.h` |
+| `test/kernel/resource-files.h`, `test/resource-files.c` | The files of a module, through its resources, for the shared tests of `test/kernel/file-tests.h` |
 | `test/kernel/resolver-cards.c`, `queue.c` | The paths of the cards; `Queue` |
 | `test/kernel/database.c` | The `db_` calls, on modules of the test's own and `/tmp`; a device that goes away; threads |
 | `test/kernel/database-keys.c` | Going through values and folders, and moves; threads |

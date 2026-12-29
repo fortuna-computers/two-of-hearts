@@ -76,6 +76,9 @@ void fault_init(void);
 #define FAULT_STACK_SIZE (64 * 1024)
 void fault_stack_set(void *stack, size_t size);
 
+/* What a program can't use at the top of its stack (code.c). */
+#define PROGRAM_STACK_GAP (16 * 1024)
+
 /* What code.c keeps for each thread. in_program is true only while the program's own
  * instructions run: only then may a signal's handler jump to way_out. */
 typedef struct {

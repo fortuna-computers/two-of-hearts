@@ -9,9 +9,9 @@
 
 #define KEY_SIZE 4096 /* the longest key of a program, with its zero */
 
-static char *copy_key_in(Process *process, long key, Error *error)
+static char *copy_key_in(ProcessThread *thread, long key, Error *error)
 {
-    return copy_text_in(process, (const char *)key, KEY_SIZE, error);
+    return copy_text_in(thread, (const char *)key, KEY_SIZE, error);
 }
 
 /* What was opened becomes a handle, or is closed if it can't. *handle is 0 after an error. */
@@ -43,25 +43,25 @@ Error process_db_open(Process *process, const char *path, unsigned how, uint32_t
     return give_handle(process, e, HANDLE_DATABASE, db, path, handle);
 }
 
-long call_db_open(Process *process, const long args[6])
+long call_db_open(ProcessThread *thread, const long args[6])
 {
     int *to_line = (int *)args[3], line = 0;
     long handle = 0;
     Error e;
-    char *path = copy_path_in(process, (const char *)args[0], &e);
+    char *path = copy_path_in(thread, (const char *)args[0], &e);
 
     if (path)
-        e = process_db_open(process, path, (unsigned)args[1], (uint32_t)args[4], &handle, &line);
+        e = process_db_open(thread->process, path, (unsigned)args[1], (uint32_t)args[4], &handle, &line);
     mem_free(path);
     /* If an address is bad, the program ends, and with it the handle. */
-    if (copy_out(process, (long *)args[2], &handle, sizeof handle) && to_line)
-        copy_out(process, to_line, &line, sizeof line);
+    if (copy_out(thread, (long *)args[2], &handle, sizeof handle) && to_line)
+        copy_out(thread, to_line, &line, sizeof line);
     return error_for_program(e);
 }
 
-long call_db_close(Process *process, const long args[6])
+long call_db_close(ProcessThread *thread, const long args[6])
 {
-    return process_close(process, args[0], HANDLE_DATABASE);
+    return process_close(thread->process, args[0], HANDLE_DATABASE);
 }
 
 Error process_db_undo(Process *process, long handle)
@@ -76,9 +76,9 @@ Error process_db_undo(Process *process, long handle)
     return e;
 }
 
-long call_db_undo(Process *process, const long args[6])
+long call_db_undo(ProcessThread *thread, const long args[6])
 {
-    return process_db_undo(process, args[0]);
+    return process_db_undo(thread->process, args[0]);
 }
 
 /* ---- Reading ---- */
@@ -95,17 +95,17 @@ Error process_db_get_type(Process *process, long handle, const char *key, DbType
     return error_for_program(e);
 }
 
-long call_db_get_type(Process *process, const long args[6])
+long call_db_get_type(ProcessThread *thread, const long args[6])
 {
     DbType type;
     Error e;
-    char *key = copy_key_in(process, args[1], &e);
+    char *key = copy_key_in(thread, args[1], &e);
 
     if (key)
-        e = process_db_get_type(process, args[0], key, &type);
+        e = process_db_get_type(thread->process, args[0], key, &type);
     mem_free(key);
     if (e == OK)
-        copy_out(process, (DbType *)args[2], &type, sizeof type);
+        copy_out(thread, (DbType *)args[2], &type, sizeof type);
     return error_for_program(e);
 }
 
@@ -138,17 +138,17 @@ Error process_db_get(Process *process, long handle, const char *key, DbValue *va
     return error_for_program(e);
 }
 
-static void copy_value_out(Process *process, const DbValue *value, void *to)
+static void copy_value_out(ProcessThread *thread, const DbValue *value, void *to)
 {
     if (value->type == DB_BOOL)
-        copy_out(process, to, &value->boolean, sizeof value->boolean);
+        copy_out(thread, to, &value->boolean, sizeof value->boolean);
     else if (value->type == DB_INT)
-        copy_out(process, to, &value->integer, sizeof value->integer);
+        copy_out(thread, to, &value->integer, sizeof value->integer);
     else if (value->type == DB_DECIMAL)
-        copy_out(process, to, &value->decimal, sizeof value->decimal);
+        copy_out(thread, to, &value->decimal, sizeof value->decimal);
 }
 
-long call_db_get(Process *process, const long args[6])
+long call_db_get(ProcessThread *thread, const long args[6])
 {
     DbValue value = { .type = (DbType)args[2] };
     void *to = (void *)args[3];
@@ -158,17 +158,17 @@ long call_db_get(Process *process, const long args[6])
     if (value.type == DB_TEXT) {
         value.text = to;
         value.text_size = (size_t)args[4];
-        if (!process_memory_ok(process, to, value.text_size, true))
+        if (!process_memory_ok(thread, to, value.text_size, true))
             return 0;
     }
-    char *key = copy_key_in(process, args[1], &e);
+    char *key = copy_key_in(thread, args[1], &e);
     if (key)
-        e = process_db_get(process, args[0], key, &value, &needed);
+        e = process_db_get(thread->process, args[0], key, &value, &needed);
     mem_free(key);
     if (e == OK)
-        copy_value_out(process, &value, to);
+        copy_value_out(thread, &value, to);
     if (needed > 0 && to_needed)
-        copy_out(process, to_needed, &needed, sizeof needed);
+        copy_out(thread, to_needed, &needed, sizeof needed);
     return error_for_program(e);
 }
 
@@ -186,27 +186,27 @@ Error process_db_get_comment(Process *process, long handle, const char *key, cha
     return error_for_program(e);
 }
 
-long call_db_get_comment(Process *process, const long args[6])
+long call_db_get_comment(ProcessThread *thread, const long args[6])
 {
     char *text = (char *)args[2];
     size_t size = (size_t)args[3], needed = 0;
     Error e;
 
-    if (!process_memory_ok(process, text, size, true))
+    if (!process_memory_ok(thread, text, size, true))
         return 0;
-    char *key = copy_key_in(process, args[1], &e);
+    char *key = copy_key_in(thread, args[1], &e);
     if (key)
-        e = process_db_get_comment(process, args[0], key, text, size, &needed);
+        e = process_db_get_comment(thread->process, args[0], key, text, size, &needed);
     mem_free(key);
     if (needed > 0 && args[4])
-        copy_out(process, (size_t *)args[4], &needed, sizeof needed);
+        copy_out(thread, (size_t *)args[4], &needed, sizeof needed);
     return error_for_program(e);
 }
 
 /* ---- Changing ---- */
 
 /* The value that the program points to; its text is to be freed. */
-static Error copy_value_in(Process *process, DbType type, const void *from, DbValue *value)
+static Error copy_value_in(ProcessThread *thread, DbType type, const void *from, DbValue *value)
 {
     unsigned char boolean; /* the program may have put any number there */
     Error e = OK;
@@ -219,17 +219,17 @@ static Error copy_value_in(Process *process, DbType type, const void *from, DbVa
     case DB_OBJECT:
         return OK;
     case DB_BOOL:
-        ok = copy_in(process, &boolean, from, sizeof boolean);
+        ok = copy_in(thread, &boolean, from, sizeof boolean);
         value->boolean = ok && boolean != 0;
         break;
     case DB_INT:
-        ok = copy_in(process, &value->integer, from, sizeof value->integer);
+        ok = copy_in(thread, &value->integer, from, sizeof value->integer);
         break;
     case DB_DECIMAL:
-        ok = copy_in(process, &value->decimal, from, sizeof value->decimal);
+        ok = copy_in(thread, &value->decimal, from, sizeof value->decimal);
         break;
     case DB_TEXT:
-        value->text = copy_text_in(process, from, DB_TEXT_MAX, &e);
+        value->text = copy_text_in(thread, from, DB_TEXT_MAX, &e);
         return value->text ? OK : e;
     default:
         return ERROR_BAD_REQUEST;
@@ -267,16 +267,16 @@ Error process_db_set(Process *process, long handle, const char *key, const DbVal
     return error_for_program(e);
 }
 
-long call_db_set(Process *process, const long args[6])
+long call_db_set(ProcessThread *thread, const long args[6])
 {
     DbValue value;
     char *key = NULL;
-    Error e = copy_value_in(process, (DbType)args[2], (const void *)args[3], &value);
+    Error e = copy_value_in(thread, (DbType)args[2], (const void *)args[3], &value);
 
     if (e == OK)
-        key = copy_key_in(process, args[1], &e);
+        key = copy_key_in(thread, args[1], &e);
     if (key)
-        e = process_db_set(process, args[0], key, &value);
+        e = process_db_set(thread->process, args[0], key, &value);
     mem_free(key);
     mem_free(value.text);
     return error_for_program(e);
@@ -294,13 +294,13 @@ Error process_db_remove(Process *process, long handle, const char *key)
     return error_for_program(e);
 }
 
-long call_db_remove(Process *process, const long args[6])
+long call_db_remove(ProcessThread *thread, const long args[6])
 {
     Error e;
-    char *key = copy_key_in(process, args[1], &e);
+    char *key = copy_key_in(thread, args[1], &e);
 
     if (key)
-        e = process_db_remove(process, args[0], key);
+        e = process_db_remove(thread->process, args[0], key);
     mem_free(key);
     return error_for_program(e);
 }
@@ -317,17 +317,17 @@ Error process_db_set_comment(Process *process, long handle, const char *key, con
     return error_for_program(e);
 }
 
-long call_db_set_comment(Process *process, const long args[6])
+long call_db_set_comment(ProcessThread *thread, const long args[6])
 {
     const char *from = (const char *)args[2];
     char *text = NULL;
     Error e;
 
-    if (from && !(text = copy_text_in(process, from, DB_TEXT_MAX, &e)))
+    if (from && !(text = copy_text_in(thread, from, DB_TEXT_MAX, &e)))
         return error_for_program(e);
-    char *key = copy_key_in(process, args[1], &e);
+    char *key = copy_key_in(thread, args[1], &e);
     if (key)
-        e = process_db_set_comment(process, args[0], key, text);
+        e = process_db_set_comment(thread->process, args[0], key, text);
     mem_free(key);
     mem_free(text);
     return error_for_program(e);
@@ -350,15 +350,15 @@ Error process_db_move(Process *process, long from, const char *key, long to, con
     return error_for_program(e);
 }
 
-long call_db_move(Process *process, const long args[6])
+long call_db_move(ProcessThread *thread, const long args[6])
 {
     Error e;
-    char *key = NULL, *new_key = copy_key_in(process, args[3], &e);
+    char *key = NULL, *new_key = copy_key_in(thread, args[3], &e);
 
     if (new_key)
-        key = copy_key_in(process, args[1], &e);
+        key = copy_key_in(thread, args[1], &e);
     if (key)
-        e = process_db_move(process, args[0], key, args[2], new_key, args[4] != 0);
+        e = process_db_move(thread->process, args[0], key, args[2], new_key, args[4] != 0);
     mem_free(key);
     mem_free(new_key);
     return error_for_program(e);
@@ -378,23 +378,23 @@ Error process_db_subscribe(Process *process, long handle, const char *key, long 
 }
 
 /* For the two calls that give a handle for a key. */
-static long open_at_key(Process *process, const long args[6],
+static long open_at_key(ProcessThread *thread, const long args[6],
                         Error (*open)(Process *process, long handle, const char *key, long *opened))
 {
     long opened = 0;
     Error e;
-    char *key = copy_key_in(process, args[1], &e);
+    char *key = copy_key_in(thread, args[1], &e);
 
     if (key)
-        e = open(process, args[0], key, &opened);
+        e = open(thread->process, args[0], key, &opened);
     mem_free(key);
-    copy_out(process, (long *)args[2], &opened, sizeof opened);
+    copy_out(thread, (long *)args[2], &opened, sizeof opened);
     return error_for_program(e);
 }
 
-long call_db_subscribe(Process *process, const long args[6])
+long call_db_subscribe(ProcessThread *thread, const long args[6])
 {
-    return open_at_key(process, args, process_db_subscribe);
+    return open_at_key(thread, args, process_db_subscribe);
 }
 
 /* ---- Going through the values ---- */
@@ -412,9 +412,9 @@ Error process_db_keys_start(Process *process, long handle, const char *inside, l
     return give_handle(process, e, HANDLE_KEYS, started, "", keys);
 }
 
-long call_db_keys_start(Process *process, const long args[6])
+long call_db_keys_start(ProcessThread *thread, const long args[6])
 {
-    return open_at_key(process, args, process_db_keys_start);
+    return open_at_key(thread, args, process_db_keys_start);
 }
 
 Error process_db_keys_next(Process *process, long keys, char *name, size_t size, DbValue *value)
@@ -429,18 +429,18 @@ Error process_db_keys_next(Process *process, long keys, char *name, size_t size,
     return error_for_program(e);
 }
 
-long call_db_keys_next(Process *process, const long args[6])
+long call_db_keys_next(ProcessThread *thread, const long args[6])
 {
     char *name = (char *)args[1];
     size_t size = (size_t)args[2];
     DbValue value;
 
-    if (!copy_in(process, &value, (const DbValue *)args[3], sizeof value) ||
-        !process_memory_ok(process, value.text, value.text_size, true) ||
-        (name && !process_memory_ok(process, name, size, true)))
+    if (!copy_in(thread, &value, (const DbValue *)args[3], sizeof value) ||
+        !process_memory_ok(thread, value.text, value.text_size, true) ||
+        (name && !process_memory_ok(thread, name, size, true)))
         return 0;
-    Error e = process_db_keys_next(process, args[0], name, size, &value);
-    copy_out(process, (DbValue *)args[3], &value, sizeof value);
+    Error e = process_db_keys_next(thread->process, args[0], name, size, &value);
+    copy_out(thread, (DbValue *)args[3], &value, sizeof value);
     return e;
 }
 
@@ -457,16 +457,16 @@ Error process_db_keys_enter(Process *process, long keys, long *inside)
     return give_handle(process, e, HANDLE_KEYS, entered, "", inside);
 }
 
-long call_db_keys_enter(Process *process, const long args[6])
+long call_db_keys_enter(ProcessThread *thread, const long args[6])
 {
     long inside;
-    Error e = process_db_keys_enter(process, args[0], &inside);
+    Error e = process_db_keys_enter(thread->process, args[0], &inside);
 
-    copy_out(process, (long *)args[1], &inside, sizeof inside);
+    copy_out(thread, (long *)args[1], &inside, sizeof inside);
     return e;
 }
 
-long call_db_keys_end(Process *process, const long args[6])
+long call_db_keys_end(ProcessThread *thread, const long args[6])
 {
-    return process_close(process, args[0], HANDLE_KEYS);
+    return process_close(thread->process, args[0], HANDLE_KEYS);
 }

@@ -1,5 +1,6 @@
 include(${CMAKE_CURRENT_LIST_DIR}/../../../platform/nano/kernel.cmake)
-idf_component_register(SRCS "${NANO_ROOT}/platform/nano/main.c" "${NANO_ROOT}/test/build/main.c" "${NANO_ROOT}/test/check.c"
+idf_component_register(SRCS "${NANO_ROOT}/platform/nano/main.c" "${NANO_ROOT}/test/build/main.c"
+                            "${NANO_ROOT}/test/check.c" "${NANO_ROOT}/test/resource-files.c"
                        PRIV_REQUIRES ${NANO_REQUIRES} esp_driver_gptimer
                        LDFRAGMENTS "${NANO_ROOT}/platform/nano/linker.lf" WHOLE_ARCHIVE)
 nano_add_kernel()

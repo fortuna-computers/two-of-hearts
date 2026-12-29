@@ -110,6 +110,16 @@ void waits_end(Waiter *waiter)
     unlock(&waits_lock);
 }
 
+bool waits_has(const Thread *thread)
+{
+    lock(&waits_lock);
+    const Waiter *w = first;
+    while (w && w->thread != thread)
+        w = w->next;
+    unlock(&waits_lock);
+    return w;
+}
+
 static bool take_wake(Waiter *waiter)
 {
     lock(&waits_lock);

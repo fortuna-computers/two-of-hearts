@@ -25,7 +25,7 @@ Error resource_lock(const Process *process, OpenResource *open, uint32_t limit_m
 /* ERROR_BAD_REQUEST: this thread doesn't have it. */
 Error resource_unlock(OpenResource *open);
 
-/* The thread, or the whole process if it is NULL, has ended: gives back all that it still holds. */
+/* The thread, or the whole process if it is NULL, has left the program: gives back all that it still holds. */
 void process_locks_released(const Process *process, const Thread *thread);
 
 #endif

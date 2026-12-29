@@ -192,6 +192,27 @@ bool handle_still_inherited(Process *process, long handle, HandleType *type)
     return still;
 }
 
+/* ---- Looking ---- */
+
+Shared *handle_used_by(const Process *process, const Thread *thread)
+{
+    Shared *shared = NULL;
+
+    lock(&handles_lock);
+    for (const HandleUse *use = uses; use; use = use->next) /* the newest first */
+        if (use->process == process && use->thread == thread)
+            shared = use->shared;
+    if (shared)
+        shared->users++;
+    unlock(&handles_lock);
+    return shared;
+}
+
+const char *shared_path(const Shared *shared)
+{
+    return shared->path;
+}
+
 /* ---- For the calls ---- */
 
 Error handle_add(Process *process, HandleType type, void *open, const char *path, long *handle)
@@ -295,28 +316,92 @@ const char *handle_path(Process *process, long handle)
 
 Error handle_add_memory(Process *process, long handle, void *memory, size_t size, bool write)
 {
+    Error e = OK;
+
     lock(&handles_lock);
     HandlePlace *place = find(&process->handles, handle);
-    bool open = place, has = place && place->mapped;
+    if (!place) {
+        e = ERROR_STOPPED;
+    } else if (!place->mapped) {
+        e = code_add_memory(process->code, memory, size, write);
+        if (e == OK) {
+            place->mapped = memory;
+            place->mapped_size = size;
+        }
+    }
     unlock(&handles_lock);
-    if (!open)
-        return ERROR_STOPPED;
-    if (has)
-        return OK;
-
-    Error e = code_add_memory(process->code, memory, size, write);
-    if (e != OK)
-        return e;
-    lock(&handles_lock);
-    place = find(&process->handles, handle);
-    open = place;
-    if (open && !place->mapped)
-        place->mapped = memory;
-    else /* another thread closed it, or did the same */
-        code_remove_memory(process->code, memory);
-    unlock(&handles_lock);
-    return open ? OK : ERROR_STOPPED;
+    return e;
 }
+
+/* ---- The program's memory during a call ---- */
+
+/* The block that the program mapped there, or NULL. With the lock. */
+static Shared *find_mapped(const Handles *handles, const void *p)
+{
+    uintptr_t at = (uintptr_t)p;
+
+    for (size_t i = 0; i < handles->size; i++) {
+        const HandlePlace *place = &handles->places[i];
+        uintptr_t start = (uintptr_t)place->mapped;
+
+        if (start && at >= start && at - start < place->mapped_size)
+            return place->shared;
+    }
+    return NULL;
+}
+
+bool memory_hold(ProcessThread *thread, const void *p, size_t size, bool write)
+{
+    Handles *handles = &thread->process->handles;
+
+    if (size == 0)
+        return true;
+    if (thread->held_count == HELD_MOST)
+        kernel_crash("memory_hold: more than %d in one call", HELD_MOST);
+    /* The lock keeps the block from being closed, and the thread whose stack it is from going on in
+     * memory_stack_is_held, between the check and the note of it. */
+    lock(&handles_lock);
+    bool owned = code_owns_memory(p, size, write);
+    if (owned) {
+        HeldMemory *held = &thread->held[thread->held_count++];
+
+        *held = (HeldMemory){ .start = p, .block = find_mapped(handles, p), .next = handles->held };
+        handles->held = held;
+        if (held->block)
+            held->block->users++;
+    }
+    unlock(&handles_lock);
+    return owned;
+}
+
+void memory_let_go(ProcessThread *thread, int keep)
+{
+    while (thread->held_count > keep) {
+        const HeldMemory *held = &thread->held[--thread->held_count];
+        HeldMemory **link = &thread->process->handles.held;
+
+        lock(&handles_lock);
+        while (*link != held)
+            link = &(*link)->next;
+        *link = held->next;
+        unlock(&handles_lock);
+        if (held->block)
+            leave_and_log(thread->process, held->block, false);
+    }
+}
+
+bool memory_stack_is_held(const Process *process)
+{
+    bool is_held = false;
+
+    lock(&handles_lock);
+    for (const HeldMemory *held = process->handles.held; held && !is_held; held = held->next)
+        is_held = code_stack_has(held->start);
+    unlock(&handles_lock);
+    return is_held;
+}
+
+/* ---- Closing ---- */
 
 Error handle_close(Process *process, long handle, HandleType type)
 {

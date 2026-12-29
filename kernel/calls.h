@@ -49,6 +49,8 @@ enum {
     CALL_RES_INFO = 40,
     CALL_BLOCK_FROM_STREAM = 41,
     CALL_MEMORY_MORE = 42,
+    CALL_THREAD_START = 43,
+    CALL_THREAD_NUMBER = 44,
 };
 
 /* What a handle is of. Call 13 gets one of the first three. */
