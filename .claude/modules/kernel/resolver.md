@@ -543,6 +543,12 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - The stream is opened to read, so a write is `ERROR_FILE_READ_ONLY`. Why: there is nobody to write to.
   - A key is checked without taking memory. Why: a module calls `resolver_changed` with its lock held, and a mistake there is a kernel crash.
 
+- **2026-12-28, Small choices while building what folders tell (7.5c2).** (Claude's.)
+  - `files.h` gives the id of the folder that an open file is in (`files_folder_id`), not its path. Why: the id is what is compared, since a folder may be written with other capitals, and it needs no memory.
+  - Without memory for the key, or when the card can't tell the name or has one that can't be a key, all who subscribed to the folder are told. Why: a message too many does no harm, and a damaged card must not stop the kernel.
+  - Each call to write, resize or replace counts, also one that failed or changed nothing. Why: the simplest, and the same in both modules.
+  - The card is asked for the folder and the name only while some folder of it is open. Why: creating files costs nothing more when nobody listens. With a subscription, creating 1,000 files on a card in memory took about twice as long (on the PC).
+
 - **2026-12-28, Small choices while building blocks in memory and mapping (7.5b4).** (Claude's.)
   - A mapped file has 4 KB more memory, where a save reads each piece. Why: a save must not fail for lack of memory, since a close can't be tried again.
   - A stream with `OPEN_END` opens on a mapped file, and its writes are refused. Why: opening it changes no size.
