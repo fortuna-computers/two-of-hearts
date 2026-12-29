@@ -7,8 +7,10 @@ Two parts, both in `kshell/`: the formatting code (11.1a), which knows only sect
 ## Decisions
 
 - **2026-12-28, The formatting code (11.1a).** (Andre, Claude's picks.)
-  - It is FatFs's `f_mkfs`, from the same `third_party/fatfs/`, compiled a second time with formatting on. Why: one copy of the source. (Chosen when `format` was a program; now that its code is linked with the kernel, the plan session looks at it again.)
-  - It gets the card as functions and uses no kernel code. Why: the tests give it an image, the command gives it the card.
+  - It is FatFs's `f_mkfs`, from the same `third_party/fatfs/`: a file of `kshell/` includes `ff.c` a second time, with formatting on and its functions renamed. Why: one copy of the source, and fs knows nothing of kshell nor shares variables with the formatting. (Looked at again and kept on 2026-12-28, now that the code is linked with the kernel.) Rejected: formatting on in the kernel's copy, with a fifth drive that fs passes on to kshell.
+  - It gets the card as fs's `Sectors` (`kernel/fs/sectors.h`), and uses nothing else of the kernel's cards. Why: the tests give it an image, the command gives it the card, also after a crash; and a struct of its own would be the same one again.
+  - A read-only card is refused here too, though the command checks it before asking.
+  - Its tests are only on the PC; a real card is formatted for the first time in 11.1b. Why: it knows only sectors, which are the same on both.
   - Without a choice, up to 32 GB is FAT32 and above is exFAT. Why: as cards are sold.
   - The whole card becomes one partition, in an MBR table; other partitions are lost. Why: fs uses only one.
   - It is quick: old contents aren't erased, and bad sectors aren't searched for.

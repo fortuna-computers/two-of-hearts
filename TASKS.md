@@ -150,7 +150,7 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 11.1a `format`, the formatting code: writes an empty FAT32 or exFAT on a card's sectors, tested on images. `.claude/plans/format.md` was written for a program: revise it for `kshell/` first. | | ✅ | | S | Opus |
+| 11.1a `format`, the formatting code: writes an empty FAT32 or exFAT on a card's sectors, tested on images. Plan: `.claude/plans/format.md`. | | ✅ | ✅ | S | Opus |
 | 11.1b `format`, the command of kshell: asks, ends the OS, formats the card. `modules/apps/format.md`. | 11.1a | ✅ | | | |
 | 11.2 `repair`, a command of kshell: checks a FAT card and frees lost space. exFAT later, with its half-written names (`modules/kernel/fs.md`). It ends the OS as `format` does (`modules/apps/format.md`). | | ✅ | | | |
 | 11.3 `play`, a shell program that plays WAV, MP3 and `.mid` files. The MP3 decoder is a new library: ask Andre. | 7.14, 10.1 | | | | |
