@@ -45,6 +45,7 @@ program             test/nano/program.c
 protection          test/nano/protection.c
 pause               test/platform/pause.c
 stuck               test/platform/stuck.c               not-threads fresh
+priority            test/nano/priority.c                fresh
 processes           test/kernel/processes.c             fresh
 kshell              test/nano/kshell.c                  fresh keys=heap => largest free piece | set typed.number 7 => RESULT: ok
 kshell-program      test/nano/kshell-program.c          fresh keys=ps => stuck | do typed measure => it is paused | run 300 => The programs ran for 0.3 | do typed measure => it is paused | exit => Nothing looks wrong. | kill 1 => 1 ended | exit => RESULT: ok
@@ -60,6 +61,8 @@ introspection-programs test/kernel/introspection-programs.c fresh
 process-start       test/kernel/process-start.c         fresh
 process-folder      test/kernel/process-folder.c        fresh
 process-streams     test/kernel/process-streams.c       skip
+process-names       test/kernel/process-names.c         skip
+process-settings    test/kernel/process-settings.c      skip
 drivers             test/kernel/drivers.c               fresh
 borrow              test/kernel/borrow.c                fresh
 fs-cards            test/kernel/fs-cards.c              fresh

@@ -1,13 +1,15 @@
 /* /proc: the programs that are running, each with a folder that describes it. Removing the folder ends
- * the program. */
+ * the program. The names that programs registered are there too, from names.c. */
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "kernel.h"
 #include "module.h"
+#include "names.h"
 #include "process_internal.h"
 #include "resolver.h"
+#include "resolver/folder.h"
 
 /* Reads a number as this file writes them: no sign, no zeros before it. *rest is what comes after it.
  * 0 if there is none. */
@@ -109,17 +111,91 @@ static Error get_info(Resource *resource, const char *key, DbValue *value)
     return ERROR_NOT_FOUND;
 }
 
-/* ---- /proc/12. The resolver finds the values of each name in what `list` tells, here and in /proc ---- */
+/* ---- /proc/12/settings ---- */
+
+static const char *const priorities[] = {
+    [PRIORITY_PROGRAM_LOW] = "low", [PRIORITY_PROGRAM_NORMAL] = "normal",
+    [PRIORITY_PROGRAM_HIGH] = "high",
+};
+
+static Error list_settings(Resource *resource, const char *inside, Names *names)
+{
+    if (is_gone(process_of(resource)))
+        return ERROR_GONE;
+    if (*inside)
+        return ERROR_NOT_FOUND;
+    Error e = names_add(names, "priority", NULL);
+    return e == OK ? names_add(names, "memory_limit", NULL) : e;
+}
+
+static Error get_setting(Resource *resource, const char *key, DbValue *value)
+{
+    ProcessSettings settings;
+
+    if (!process_settings(process_of(resource), &settings))
+        return ERROR_GONE;
+    if (!*key) {
+        value->type = DB_OBJECT;
+        return OK;
+    }
+    if (strcmp(key, "priority") == 0)
+        return db_value_set_text(value, priorities[settings.priority]);
+    if (strcmp(key, "memory_limit") == 0)
+        return give_number(value, settings.memory_limit);
+    return ERROR_NOT_FOUND;
+}
+
+static Error read_priority(const DbValue *value, int *priority)
+{
+    if (value->type != DB_TEXT)
+        return ERROR_BAD_REQUEST;
+    for (int i = PRIORITY_PROGRAM_LOW; i <= PRIORITY_PROGRAM_HIGH; i++)
+        if (strcmp(value->text, priorities[i]) == 0) {
+            *priority = i;
+            return OK;
+        }
+    return ERROR_BAD_REQUEST;
+}
+
+/* Reads all the changes, and then makes them at once. */
+static Error update_settings(Resource *resource, const DbChange *changes)
+{
+    ProcessSettings change = { .memory_limit = -1 };
+
+    for (const DbChange *c = changes; c->action; c++) {
+        Error e = OK;
+
+        if (c->action != DB_SET)
+            return ERROR_NOT_SUPPORTED;
+        if (strcmp(c->key, "priority") == 0)
+            e = read_priority(&c->value, &change.priority);
+        else if (strcmp(c->key, "memory_limit") != 0)
+            e = ERROR_NOT_SUPPORTED;
+        else if (c->value.type != DB_INT || c->value.integer < 0)
+            e = ERROR_BAD_REQUEST;
+        else
+            change.memory_limit = c->value.integer;
+        if (e != OK)
+            return e;
+    }
+    return process_change_settings(process_of(resource), &change) ? OK : ERROR_GONE;
+}
+
+/* ---- /proc/12. The resolver finds the values of each name in what `list` tells ---- */
 
 static Error list_process(Resource *resource, const char *inside, Names *names)
 {
     const Process *process = process_of(resource);
     const Details info = { .type = RESOURCE_DATABASE, .changed = process->started,
                            .read_only = true };
+    const Details settings = { .type = RESOURCE_DATABASE, .changed = process->started };
 
     if (is_gone(process))
         return ERROR_GONE;
-    return *inside ? ERROR_NOT_FOUND : names_add(names, "info", &info);
+    if (*inside)
+        return ERROR_NOT_FOUND;
+    Error e = names_add(names, "info", &info);
+    return e == OK ? names_add(names, "settings", &settings) : e;
 }
 
 static Error update_process(Resource *resource, const DbChange *changes)
@@ -136,15 +212,38 @@ static Error get_details(Resource *resource, Details *details)
 
 /* ---- /proc ---- */
 
-static Error list_all(Resource *resource, const char *inside, Names *names)
+/* The program whose number is all of the text, to be left, or NULL. */
+static Process *use_numbered(const char *text)
+{
+    const char *rest = "";
+    int number = read_number(text, &rest);
+
+    return number && !*rest ? process_use(number) : NULL;
+}
+
+/* What is there with the name that a key begins with. */
+static Error look_at_key(const char *key, const char **field, NameEntry *entry)
+{
+    char name[REGISTERED_SIZE];
+    Error e = process_names_split(key, name, field);
+
+    if (e != OK)
+        return e;
+    Process *process = use_numbered(name);
+    if (process) {
+        *entry = (NameEntry){ .details = folder_details(process) };
+        process_leave(process);
+        return OK;
+    }
+    return process_names_look("", name, entry) ? OK : ERROR_NOT_FOUND;
+}
+
+static Error list_numbers(Names *names)
 {
     Error e = OK;
     int number = 0;
     Process *process;
 
-    (void)resource;
-    if (*inside)
-        return ERROR_NOT_FOUND;
     /* One at a time: names_add runs without the lock of the list. */
     while (e == OK && (process = process_use_next(number))) {
         const Details details = folder_details(process);
@@ -158,18 +257,48 @@ static Error list_all(Resource *resource, const char *inside, Names *names)
     return e;
 }
 
+static Error list_all(Resource *resource, const char *inside, Names *names)
+{
+    const char *field;
+    NameEntry entry;
+
+    (void)resource;
+    if (!*inside) {
+        Error e = list_numbers(names);
+
+        return e == OK ? process_names_list("", names) : e;
+    }
+    Error e = look_at_key(inside, &field, &entry);
+    if (e != OK)
+        return e;
+    return *field ? ERROR_NOT_FOUND : folder_list_fields(&entry.details, names);
+}
+
+static Error get_in_all(Resource *resource, const char *key, DbValue *value)
+{
+    const char *field;
+    NameEntry entry;
+    Error e = look_at_key(key, &field, &entry);
+
+    (void)resource;
+    return e == OK ? folder_get(&entry.details, *entry.target ? entry.target : NULL, field, value)
+                   : e;
+}
+
 static Error check_change(const DbChange *change)
 {
-    const char *rest;
+    const char *field;
+    NameEntry entry;
 
     if (change->action != DB_REMOVE || strchr(change->key, '/'))
         return ERROR_NOT_SUPPORTED;
-    int number = read_number(change->key, &rest);
-    Process *process = number && !*rest ? process_use(number) : NULL;
-    if (!process)
-        return ERROR_FILE_NOT_FOUND;
-    process_leave(process);
-    return OK;
+    Process *process = use_numbered(change->key);
+    if (process) {
+        process_leave(process);
+        return OK;
+    }
+    return look_at_key(change->key, &field, &entry) == OK ? ERROR_FILE_READ_ONLY /* a registered name */
+                                                          : ERROR_FILE_NOT_FOUND;
 }
 
 /* Removing one ends it, without waiting for that. */
@@ -209,37 +338,65 @@ static void use_resource(Process *process, ProcessResource *r, const Resource *f
     *r = (ProcessResource){ .resource = *functions, .process = process, .open = true };
 }
 
-static Error open_proc(void *instance, const char *inside, unsigned how, Resource **resource)
+/* What a program's folder has. rest: what comes after its number in a path. NULL: nothing. */
+static ProcessResource *resource_at(Process *process, const char *rest, const Resource **functions)
 {
-    static Resource all = { .type = RESOURCE_FOLDER, .list = list_all, .update = update_all };
     static const Resource folder = { .type = RESOURCE_FOLDER, .list = list_process,
                                      .update = update_process, .details = get_details,
                                      .close = close_resource };
     static const Resource info = { .type = RESOURCE_DATABASE, .list = list_info, .get = get_info,
                                    .close = close_resource };
-    const char *rest = "";
+    static const Resource settings = { .type = RESOURCE_DATABASE, .list = list_settings,
+                                       .get = get_setting, .update = update_settings,
+                                       .close = close_resource };
 
-    (void)instance;
-    int number = read_number(inside, &rest);
-    bool is_folder = !*rest, is_info = strcmp(rest, "/info") == 0;
-    if (*inside && (!number || (!is_folder && !is_info)))
-        return ERROR_FILE_NOT_FOUND;
-    Process *process = number ? process_use(number) : NULL;
-    if (number && !process)
-        return ERROR_FILE_NOT_FOUND;
-    if (how & OPEN_NEW) {
-        if (process)
-            process_leave(process);
-        return ERROR_FILE_EXISTS;
+    if (!*rest) {
+        *functions = &folder;
+        return &process->folder;
     }
-    if (!process) {
-        *resource = &all;
-        return OK;
+    if (strcmp(rest, "/info") == 0) {
+        *functions = &info;
+        return &process->info;
     }
-    ProcessResource *r = is_info ? &process->info : &process->folder;
-    use_resource(process, r, is_info ? &info : &folder);
+    if (strcmp(rest, "/settings") == 0) {
+        *functions = &settings;
+        return &process->settings;
+    }
+    return NULL;
+}
+
+static Error open_numbered(int number, const char *rest, unsigned how, Resource **resource)
+{
+    const Resource *functions;
+    Process *process = process_use(number);
+
+    if (!process)
+        return ERROR_FILE_NOT_FOUND;
+    ProcessResource *r = resource_at(process, rest, &functions);
+    if (!r || (how & OPEN_NEW)) {
+        process_leave(process);
+        return r ? ERROR_FILE_EXISTS : ERROR_FILE_NOT_FOUND;
+    }
+    use_resource(process, r, functions);
     *resource = &r->resource;
     return OK;
+}
+
+static Error open_proc(void *instance, const char *inside, unsigned how, Resource **resource)
+{
+    static Resource all = { .type = RESOURCE_FOLDER, .list = list_all, .get = get_in_all,
+                            .update = update_all };
+    const char *rest;
+
+    (void)instance;
+    if (!*inside) {
+        *resource = &all;
+        return how & OPEN_NEW ? ERROR_FILE_EXISTS : OK;
+    }
+    int number = read_number(inside, &rest);
+    if (number && (!*rest || *rest == '/'))
+        return open_numbered(number, rest, how, resource);
+    return process_names_open(inside, how, resource);
 }
 
 void process_folder_init(void)

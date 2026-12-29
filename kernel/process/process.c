@@ -6,6 +6,7 @@
 #include "clock.h"
 #include "log.h"
 #include "module.h"
+#include "names.h"
 #include "part.h"
 #include "platform_limits.h"
 #include "process_internal.h"
@@ -38,6 +39,7 @@ void processes_init(void)
     lock_init(&processes_lock);
     handles_init();
     waits_set_stopped(must_stop_waiting);
+    process_names_init();
     atomic_store(&initialized, true);
 }
 
@@ -185,6 +187,8 @@ static void run_process(void *arg)
     process->ended = true; /* from here on, no other thread touches this thread */
     unlock(&processes_lock);
 
+    process_names_end(process->number); /* before anybody hears that it has ended */
+
     ProcessEnd end = { 0 };
     switch (how.reason) {
     case CODE_FINISHED:
@@ -235,7 +239,7 @@ static CodeStatus launch(Process *process, int *number)
     } else {
         process->number = new_number();
         process->thread = thread_create(process->name, run_process, process, PROGRAM_STACK_SIZE,
-                                        PRIORITY_NORMAL);
+                                        process->priority);
         if (process->thread) {
             process->next = processes;
             processes = process;
@@ -292,7 +296,7 @@ CodeStatus process_load(const NewProcess *new, int *number)
         .parent = new->parent, .ends_with_parent = new->ends_with_parent,
         .path = copy_text(new->path), .ended_event = new->ended_event, .arg = new->arg,
         .start = mem_alloc(start_size), .start_size = start_size,
-        .started = clock_now(), .users = 1
+        .started = clock_now(), .users = 1, .priority = PRIORITY_PROGRAM_NORMAL
     };
     copy_name(process->name, new->name);
 
@@ -420,6 +424,31 @@ bool process_cpu_time(const Process *process, uint64_t *us)
         thread_info(process->thread, &info);
     unlock(&processes_lock);
     *us = info.cpu_us;
+    return here;
+}
+
+/* ---- Settings ---- */
+
+bool process_settings(const Process *process, ProcessSettings *settings)
+{
+    lock(&processes_lock);
+    bool here = !process->gone;
+    *settings = (ProcessSettings){ process->priority, process->memory_limit };
+    unlock(&processes_lock);
+    return here;
+}
+
+bool process_change_settings(Process *process, const ProcessSettings *change)
+{
+    lock(&processes_lock);
+    bool here = !process->gone; /* its thread can't end while it is on the list */
+    if (here && change->memory_limit >= 0)
+        process->memory_limit = change->memory_limit;
+    if (here && change->priority) {
+        process->priority = change->priority;
+        thread_set_priority(process->thread, change->priority);
+    }
+    unlock(&processes_lock);
     return here;
 }
 

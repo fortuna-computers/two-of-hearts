@@ -1,6 +1,7 @@
 /* The calls that are about programs. */
 #include <string.h>
 
+#include "names.h"
 #include "platform_limits.h"
 #include "program-memory.h"
 
@@ -104,5 +105,17 @@ long call_process_start(Process *process, const long args[6])
     if (e == OK)
         copy_out(process, number, &started, sizeof started);
     free_description(&copy);
+    return e;
+}
+
+long call_process_register(Process *process, const long args[6])
+{
+    Error e;
+    char *name = copy_text_in(process, (const char *)args[0], REGISTERED_SIZE, &e);
+
+    if (!name)
+        return e == ERROR_BAD_REQUEST ? ERROR_FILE_BAD_NAME : e;
+    e = process_names_add(process->number, name);
+    mem_free(name);
     return e;
 }

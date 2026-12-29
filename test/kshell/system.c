@@ -150,7 +150,7 @@ static void test_tasks(void)
     CHECK(thread_create("worker", work, NULL, 4096, PRIORITY_LOW) != NULL);
     thread_sleep(200);
     PRINTS("tasks", NULL);
-    CHECK(printed("name             priority          time       %  stack used\n"));
+    CHECK(printed("name             priority                time       %  stack used\n"));
     CHECK(printed("\nworker           low     ") || printed("worker           low     "));
     CHECK(printed(" of "));
     atomic_store(&enough, true);

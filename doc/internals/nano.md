@@ -318,7 +318,7 @@ too.
   running at that moment. So is a second thread that runs the same `Code`: it would use the same kernel's
   stack.
 - A stopped program leaves when its thread gets its turn, which never comes while a thread of higher
-  priority uses all of the processor's time.
+  priority, such as that of a [more important program](process.md#settings), uses all of the processor's time.
 
 ### What is protected
 
@@ -547,8 +547,8 @@ prints for 30 s what a search finds, and `dead` holds the C6 in reset during a s
 ## Differences from the PC
 
 - **Threads.** All of the kernel's run on core 0; core 1 is for the video. A thread of
-  higher priority always runs first, and equal ones take turns. FreeRTOS gets priorities 4,
-  8 and 12, below those of IDF's own tasks.
+  higher priority always runs first, and equal ones take turns. In FreeRTOS the three of programs are 1, 2
+  and 3, and those of the kernel 4, 8 and 12, below IDF's own tasks.
 - **Memory.** `mem_alloc` and the threads' stacks use the 32 MB of PSRAM. The program itself
   is copied there too, so a little less is free. The internal memory is left for what needs
   it. Global variables are there too, except those that `platform/nano/linker.lf` puts in the PSRAM: the

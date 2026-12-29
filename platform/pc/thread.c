@@ -143,7 +143,7 @@ static uint64_t cpu_time_us(const Thread *t)
 
 static void describe(const Thread *t, ThreadInfo *info)
 {
-    *info = (ThreadInfo){ .thread = t, .priority = t->priority };
+    *info = (ThreadInfo){ .thread = t, .priority = atomic_load(&t->priority) };
     memcpy(info->name, t->name, sizeof info->name);
     if (!atomic_load(&t->started))
         return;
@@ -213,6 +213,12 @@ static void *start(void *arg)
     return NULL;
 }
 
+/* Only to show it: Linux shares the processor by itself. */
+void thread_set_priority(Thread *t, int priority)
+{
+    atomic_store(&t->priority, priority);
+}
+
 Thread *thread_create(const char *name, void (*run)(void *), void *arg,
                       size_t stack, int priority)
 {
@@ -226,7 +232,7 @@ Thread *thread_create(const char *name, void (*run)(void *), void *arg,
         return NULL;
     }
     t->stack = stack;
-    t->priority = priority; /* only to show it: Linux shares the processor by itself */
+    thread_set_priority(t, priority);
     t->run = run;
     t->arg = arg;
     strncpy(t->name, name, sizeof t->name - 1);

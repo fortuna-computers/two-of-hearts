@@ -29,7 +29,7 @@ struct Process {
     size_t start_size;
     size_t memory;      /* bytes: its code, variables and stacks */
     int64_t started;    /* as clock_now */
-    ProcessResource folder, info;
+    ProcessResource folder, info, settings;
     Handles handles;    /* what it has open */
     long call;          /* the number of the call it is in; only for its own thread */
     atomic_bool ending; /* every call that waits checks it in its loop, and returns if true */
@@ -39,6 +39,8 @@ struct Process {
     bool gone;      /* no longer on the list: only its resources are left */
     int parent;     /* its number; 0: the kernel, or it has ended */
     bool ended;     /* its thread no longer accepts a stop or a pause */
+    int priority;   /* PRIORITY_PROGRAM_... */
+    int64_t memory_limit; /* bytes; 0: none. Only kept, until 7.8d2 and 7.8e1 */
     ProcessEnd end; /* once ending is true: what to report */
     char crash[96]; /* end.reason is PROCESS_CRASHED: what it did */
 };
@@ -65,6 +67,16 @@ bool process_look(const Process *process, ProcessState *state, int *parent);
 
 /* Its processor time, or CPU_TIME_UNKNOWN. False if it is gone. */
 bool process_cpu_time(const Process *process, uint64_t *us);
+
+/* What other programs may change of it. */
+typedef struct {
+    int priority;         /* PRIORITY_PROGRAM_...; in a change, 0: as it is */
+    int64_t memory_limit; /* bytes, 0: none; in a change, -1: as it is */
+} ProcessSettings;
+
+/* False if it is gone. */
+bool process_settings(const Process *process, ProcessSettings *settings);
+bool process_change_settings(Process *process, const ProcessSettings *change);
 
 /* ---- Starting ---- */
 
@@ -105,6 +117,7 @@ long call_stream_read(Process *process, const long args[6]);
 long call_stream_read_from(Process *process, const long args[6]);
 long call_stream_write(Process *process, const long args[6]);
 long call_stream_move(Process *process, const long args[6]);
+long call_process_register(Process *process, const long args[6]);
 
 /* For a call, before it touches what the program points to. If false, the program is ending as
  * crashed, and the call must return. */

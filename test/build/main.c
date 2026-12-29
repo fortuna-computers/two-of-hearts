@@ -51,6 +51,7 @@ static void run_test(void *arg)
 {
     const Test *test = arg;
 
+    atomic_store(&test_failures, 0); /* those of the test before it */
     test->run();
     test_print("the test returned without test_end\n");
     test_exit(false);

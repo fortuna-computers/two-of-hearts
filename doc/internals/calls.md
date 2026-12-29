@@ -42,6 +42,7 @@ since programs already compiled have them inside.
 | 9 | [stream_read_from](#call-9-stream_read_from) | the same, and says who sent it |
 | 10 | [stream_write](#call-10-stream_write) | writes all of it |
 | 11 | [stream_move](#call-11-stream_move) | changes the position in a file |
+| 12 | [process_register](#call-12-process_register) | gives the program a name in `/proc` |
 
 An unknown number ends the program as a crash, with the number in the log:
 
@@ -189,3 +190,15 @@ It has more arguments than the gate carries, so they come in a struct, `StreamRe
   the position or NULL. The position has 64 bits.
 - Result: an `Error`, those of [`stream_move`](stream.md#stream_move). The position is written only with `OK`.
 - Errors: a bad address ends the program, after the move.
+
+## Call 12: process_register
+
+Gives the program a name, by which others find it in `/proc`. The rules of names are in
+[process.h](process.md#registered-names).
+
+- Arguments: the address of the name.
+- Result: an [`Error`](drivers.md#errors).
+  - `ERROR_FILE_BAD_NAME`: the name isn't a right one, or is too long.
+  - `ERROR_FILE_EXISTS`: it is taken, also by this program, or one of the two would be inside the other.
+  - `ERROR_NO_MEMORY`: also if the program has 16 names.
+- Errors: a bad address ends the program.

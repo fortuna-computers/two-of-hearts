@@ -23,7 +23,7 @@ The thread `log` has `PRIORITY_LOW`. It sends one whole line at a time, so a pac
 - **Whoever logs doesn't wait for the console.** On the Nano a call with a line of 80 characters takes
   24 to 27 µs, 30 at most, alone or in a burst of 100. Such a line needs 270 µs on the cable.
 - **On the Nano a line leaves only when no thread of higher priority wants to run.** While one keeps
-  the processor busy, the lines wait in memory.
+  the processor busy, the lines wait in memory. A program never does: all have a lower priority.
 - **Lines may be lost on the console**, when more than 64 KB wait. It then gets the oldest that is
   left, after a line such as `(120 older lines were lost)`.
 - **At a stop, a restart or a kernel crash** the lines that wait are sent first. In a crash the line

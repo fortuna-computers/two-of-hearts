@@ -87,7 +87,7 @@ SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/win
 # Only with the small LIMITS. Run by test/small/memory.sh.
 MEASURED := $(BUILD)/test/small/memory
 KERNEL_WITHOUT_MAIN := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL))
-TEST_OBJECTS := $(KERNEL_WITHOUT_MAIN) $(addprefix $(BUILD)/test/pc/,end.o program-file.o)
+TEST_OBJECTS := $(KERNEL_WITHOUT_MAIN) $(addprefix $(BUILD)/test/,check.o pc/end.o pc/program-file.o)
 
 # The kernel's own tests are all in one emulator, the test build, which runs the one that the PC
 # asks for. test/tests.txt lists them, and make-table.py checks that no file is missing there.
@@ -174,7 +174,7 @@ $(BUILD)/test/pc/hid.o: CFLAGS += -Iplatform/shared
 $(BUILD)/test/pc/bt-found: $(BUILD)/platform/nano/bt-found.o
 $(BUILD)/test/pc/bt-found.o: CFLAGS += -Iplatform/nano
 
-$(TEST_BUILD): $(BUILD)/test/build/main.o $(BUILD)/test-build/tests.o $(BUILD_TESTS) \
+$(TEST_BUILD): $(BUILD)/test/build/main.o $(BUILD)/test/check.o $(BUILD)/test-build/tests.o $(BUILD_TESTS) \
                $(BUILD)/test/pc/program-file.o $(KERNEL_WITHOUT_MAIN)
 	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
 

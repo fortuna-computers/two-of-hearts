@@ -41,6 +41,11 @@ static inline Error process_start(const ProcessDescription *description, int *nu
     return (Error)kernel_call(CALL_PROCESS_START, (long)description, (long)number, 0, 0, 0, 0);
 }
 
+static inline Error process_register(const char *name)
+{
+    return (Error)kernel_call(CALL_PROCESS_REGISTER, (long)name, 0, 0, 0, 0, 0);
+}
+
 /* A constant text, without its final zero. */
 #define LOG(text) log_text(text, sizeof text - 1)
 

@@ -1,5 +1,5 @@
 /* /proc: what it lists, what `info` tells, and ending programs by removing their folders. */
-#include "database-values.h"
+#include "process-tests.h"
 
 #include "block.h"
 #include "clock.h"
@@ -8,7 +8,6 @@
 #include "process/process_internal.h"
 #include "ramdisk.h"
 
-#define KB 1024
 #define MOST_LISTED 8
 #define ROUNDS 1000
 #define READERS 4
@@ -59,12 +58,6 @@ static int start(int program)
     return start_with(program, programs[program], NULL);
 }
 
-static void wait_programs(size_t count)
-{
-    WAIT_SOON(processes_list(NULL, 0) == count);
-    CHECK(processes_list(NULL, 0) == count);
-}
-
 /* ---- Help ---- */
 
 /* Each call has its own, up to four. Only for the thread of the test. */
@@ -81,37 +74,6 @@ static const char *path_of(int number, const char *inside)
 static const char *key_of(int number, const char *field)
 {
     return path_of(number, field) + strlen("/proc/");
-}
-
-static Error open_error(const char *path, unsigned how)
-{
-    OpenResource *open;
-    Error e = resolver_open(path, how, &open);
-
-    if (e == OK)
-        resolver_close(open);
-    return e;
-}
-
-/* The names in a folder or database, with a space after each. */
-static const char *names_in(const char *path)
-{
-    static char all[512];
-    char name[64], text[64];
-    Database *db = open_db(path, OPEN_READ);
-    Keys *keys;
-    DbValue value = { .text = text, .text_size = sizeof text };
-
-    all[0] = '\0';
-    CHECK(db_keys_start(db, "", &keys) == OK);
-    while (db_keys_next(keys, name, sizeof name, &value) == OK) {
-        strncat(all, name, sizeof all - strlen(all) - 1);
-        strncat(all, " ", sizeof all - strlen(all) - 1);
-        value.text_size = sizeof text;
-    }
-    db_keys_end(keys);
-    CHECK(db_close(db) == OK);
-    return all;
 }
 
 static bool state_is(int number, const char *state)
@@ -144,56 +106,6 @@ static Error remove_number(int number)
     return remove_numbers(&number, 1);
 }
 
-/* What the module itself answers, without what the calls of databases check. */
-static Error update(const char *path, const DbChange *changes)
-{
-    OpenResource *open;
-    Resource *resource;
-
-    CHECK(resolver_open(path, OPEN_WRITE, &open) == OK);
-    CHECK(resolver_begin(open, &resource) == OK);
-    Error e = resource->update(resource, changes);
-    resolver_end(open);
-    resolver_close(open);
-    return e;
-}
-
-static void do_nothing(void *arg)
-{
-    (void)arg;
-}
-
-/* On the board, the memory of the threads that ended comes back only when another is created. */
-static size_t free_memory(void)
-{
-    CHECK(thread_create("nothing", do_nothing, NULL, 4 * KB, PRIORITY_NORMAL));
-    thread_sleep(2);
-    return mem_free_size();
-}
-
-/* Once no thread is ending any more, so that it stays the same. */
-static size_t settled_memory(void)
-{
-    size_t free = 0;
-
-    for (int same = 0; same < 10; same++) {
-        size_t now = free_memory();
-
-        if (now != free)
-            same = 0;
-        free = now;
-    }
-    return free;
-}
-
-static void check_memory(size_t before)
-{
-    size_t free;
-
-    WAIT_SOON((free = free_memory()) >= before);
-    CHECK(free >= before);
-}
-
 /* ---- What is there ---- */
 
 static void test_empty(void)
@@ -212,14 +124,14 @@ static void test_empty(void)
 
 static void test_names(void)
 {
-    static const char *const wrong[] = { "x", "/inf", "/infos", "/info/name", "/x/info" };
+    static const char *const wrong[] = { "x", "/inf", "/infos", "/info/name", "/x/info", "/setting", "/settings/priority" };
     int a = start(SLEEPS), b = start(STUCK), c = start(SLEEPS);
     char expected[64], date[DATE_SIZE], zero[32];
     Details details;
 
     snprintf(expected, sizeof expected, "%d %d %d ", a, b, c);
     CHECK(strcmp(names_in("/proc"), expected) == 0);
-    CHECK(strcmp(names_in(path_of(b, "")), "info ") == 0);
+    CHECK(strcmp(names_in(path_of(b, "")), "info settings ") == 0);
     CHECK(strcmp(names_in(path_of(b, "/info")), "name path state memory parent cpu ") == 0);
     for (size_t i = 0; i < sizeof wrong / sizeof wrong[0]; i++)
         CHECK(open_error(path_of(a, wrong[i]), OPEN_READ) == ERROR_FILE_NOT_FOUND);
@@ -572,7 +484,8 @@ static void test_many(void)
 
     atomic_store(&readers_running, READERS);
     for (int i = 0; i < READERS; i++)
-        CHECK(thread_create("reader", read_all, NULL, 16 * KB, PRIORITY_NORMAL));
+        /* As important as the programs, or on the board they would never run. */
+        CHECK(thread_create("reader", read_all, NULL, 16 * KB, PRIORITY_PROGRAM_NORMAL));
     for (int i = 0; i < ROUNDS; i++) {
         int number = start(ANSWER);
 

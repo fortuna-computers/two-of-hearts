@@ -5,7 +5,7 @@ telling how they ended. It is common code, over the [platform's](platform.md#cod
 and run a program. What programs ask of the kernel is in [Kernel calls](calls.md).
 
 Each program has a number, from 1 up, and a thread of its own with a stack of 64 KB, the
-platform's [`PROGRAM_STACK_SIZE`](platform.md#platform_limitsh). A number
+platform's [`PROGRAM_STACK_SIZE`](platform.md#platform_limitsh), and a [priority](#settings) that can be changed. A number
 isn't used again until they have reached the largest `int`.
 
 A program ends in one of three ways:
@@ -92,11 +92,13 @@ The [resolver](resolver.md) finds the running programs in `/proc` (`kernel/proce
 
 | Path | What it is |
 |---|---|
-| `/proc` | a folder that lists the programs by their numbers, in order |
-| `/proc/12` | the folder of program 12. It has only `info` yet |
+| `/proc` | a folder that lists the programs by their numbers, in order, and then the [registered names](#registered-names) |
+| `/proc/12` | the folder of program 12 |
 | `/proc/12/info` | a database that describes it. It can't be changed |
+| `/proc/12/settings` | a database with what [may be changed](#settings) of it |
+| `/proc/player/1` | a link to the folder of the program that registered this name |
 
-A number is written without a sign or zeros before it. Any other name is `ERROR_FILE_NOT_FOUND`.
+A number is written without a sign or zeros before it. What isn't there is `ERROR_FILE_NOT_FOUND`.
 
 The values of `info`:
 
@@ -128,13 +130,59 @@ when that call returns. If several are removed at once and one of them isn't the
 (`ERROR_FILE_NOT_FOUND`), none is ended. Any other change, in `/proc` or in `/proc/12`, is
 `ERROR_NOT_SUPPORTED`.
 
-In a listing, the `date` of `12` and of `info` is when the program started. They have no `id`.
+In a listing, the `date` of `12`, of `info` and of `settings` is when the program started. They have no `id`.
 
 What is open doesn't keep the program from ending. Afterwards `/proc/12` is no longer found, and reading what was
 open is `ERROR_GONE`, also if another program gets the same number.
 
 Nobody who [subscribed](database.md#hearing-of-changes) to `/proc` or to `info` hears that a program started or
-ended, or that a value changed, only that a number was removed there.
+ended, that it registered a name, or that a value changed, only that a number was removed there. Who subscribed to
+`settings` hears of its changes.
+
+### Settings
+
+`/proc/12/settings` has two values, and any program may change them:
+
+| Key | Value | At the start |
+|---|---|---|
+| `priority` | `"low"`, `"normal"` or `"high"` | `"normal"` |
+| `memory_limit` | bytes, or 0 for none | 0 |
+
+A program starts with these, whatever its parent has. Changes that are flushed together are all made or none.
+Another value, or one of another type, is `ERROR_BAD_REQUEST`; removing one, or adding another key,
+`ERROR_NOT_SUPPORTED`.
+
+```
+kshell> set /proc/12/settings priority low
+```
+
+- **`priority`** says who gets the processor when several programs want it. On the Nano a program runs only while
+  none with a higher priority wants to, and equal ones take turns. So **one that never waits leaves nothing for
+  those below it**: they don't run, and don't even end, until it waits or ends. The kernel's own threads are above
+  all programs, so a stuck one, even with `"high"`, holds back neither the drivers nor kshell. The emulator keeps
+  the value, but Linux shares the processor as it wants.
+- **`memory_limit`** is only kept for now: nothing obeys it yet. It may be less than the program already uses.
+
+## Registered names
+
+A program can be found by a name that it chose, such as `player/1`, with the call
+[process_register](calls.md#call-12-process_register) (`kernel/process/names.c`). `/proc/player/1` is then a
+link to `/proc/12`, so `/proc/player/1/info` describes it.
+
+- A name has one or more parts, with `/` between them, and 63 bytes at most. Each part follows the rules of a
+  file's name, and the first can't be only digits: those are the programs' numbers. Capitals count.
+- A name belongs to one program. `player` and `player/1` can't both be there, since `player` would be a link and a
+  folder at once.
+- A program can have 16.
+- They go away when the program ends, before its [ended event](#process_start_file): who hears of the end can
+  already give the name to another.
+
+`player` is a folder with the names that begin with it, and it is there while there is one. In `/proc` and in
+these folders the names are in alphabetical order. The `date` of a link is when it was registered, and that of a
+folder is when the last of those in it was.
+
+Nobody can remove a name, or change it: `ERROR_FILE_READ_ONLY`. A folder that is open when its last name goes away
+answers `ERROR_GONE`, until somebody registers a name in it again.
 
 ## Functions
 

@@ -16,8 +16,11 @@
 #define CORE 0
 /* Of the notifications and the thread-local pointers of a task: 0 is taken by IDF. */
 #define OUR_INDEX 1
-/* From 4 to 12, below IDF's own tasks. */
-#define IDF_PRIORITY(priority) ((UBaseType_t)(priority) * 4)
+/* All above FreeRTOS's idle task, which has 0, and below IDF's own tasks. */
+static const UBaseType_t idf_priorities[] = {
+    [PRIORITY_PROGRAM_LOW] = 1, [PRIORITY_PROGRAM_NORMAL] = 2, [PRIORITY_PROGRAM_HIGH] = 3,
+    [PRIORITY_LOW] = 4,         [PRIORITY_NORMAL] = 8,         [PRIORITY_HIGH] = 12,
+};
 
 /* A crash may stop a thread in the middle of a change, so each one is a single store, and the
  * lists are always whole. */
@@ -110,15 +113,22 @@ Thread *thread_create(const char *name, void (*run)(void *), void *arg,
     }
     t->stack = t->memory + SPARE;
     t->stack_size = stack;
-    t->priority = priority;
+    atomic_store(&t->priority, priority);
     /* Its return value comes too late: the thread may already be running, and even gone. */
     t->task = (TaskHandle_t)&t->tcb;
     portENTER_CRITICAL(&lists_lock);
     add(&living, t);
     portEXIT_CRITICAL(&lists_lock);
-    xTaskCreateStaticPinnedToCore(start, name, stack, t, IDF_PRIORITY(priority), t->stack,
+    xTaskCreateStaticPinnedToCore(start, name, stack, t, idf_priorities[priority], t->stack,
                                   &t->tcb, CORE);
     return t;
+}
+
+/* If it holds a lock that a more important thread waits for, it keeps that one's until it unlocks. */
+void thread_set_priority(Thread *t, int priority)
+{
+    atomic_store(&t->priority, priority);
+    vTaskPrioritySet(t->task, idf_priorities[priority]);
 }
 
 Thread *thread_self(void)
@@ -211,7 +221,7 @@ static void describe_ours(const Thread *t, ThreadInfo *info)
 {
     *info = (ThreadInfo){
         .thread = t,
-        .priority = t->priority,
+        .priority = atomic_load(&t->priority),
         .cpu_us = CPU_TIME_UNKNOWN,
         .stack = t->stack_size,
         .stack_used = stack_used(t),
@@ -235,7 +245,7 @@ static void describe(const TaskStatus_t *task, const Thread *t, ThreadInfo *info
     *info = (ThreadInfo){ .thread = t, .cpu_us = task->ulRunTimeCounter };
     strlcpy(info->name, task->pcTaskName, sizeof info->name);
     if (t) { /* FreeRTOS doesn't tell the size of a stack: only ours is known */
-        info->priority = t->priority;
+        info->priority = atomic_load(&t->priority);
         info->stack = t->stack_size;
         info->stack_used = stack_used(t);
     }

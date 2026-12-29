@@ -15,22 +15,13 @@ _Noreturn void test_exit(bool ok);
  * can't, ends the test. Each platform has its own too (test/pc/program-file.c). */
 void *program_file(const char *name, size_t *size);
 
-static atomic_int test_failures;
+extern atomic_int test_failures;
 
 /* Writes on the console. Each build has its own: in the test build it never lands inside a packet
  * of the PC link. */
 void test_print(const char *text);
 
-static inline void test_check(bool ok, const char *file, int line, const char *condition)
-{
-    char text[256];
-
-    if (ok)
-        return;
-    atomic_fetch_add(&test_failures, 1);
-    snprintf(text, sizeof text, "%s:%d: failed: %s\n", file, line, condition);
-    test_print(text);
-}
+void test_check(bool ok, const char *file, int line, const char *condition);
 
 #define CHECK(condition) test_check((condition), __FILE__, __LINE__, #condition)
 
@@ -44,12 +35,7 @@ static inline void test_check(bool ok, const char *file, int line, const char *c
          !(condition) && time_now_us() - wait_start_us < SOON_US;)                          \
     thread_sleep(1)
 
-static inline _Noreturn void test_end(void)
-{
-    bool ok = atomic_load(&test_failures) == 0;
-
-    test_print(ok ? "RESULT: ok\n" : "RESULT: failed\n");
-    test_exit(ok);
-}
+/* Tells whether all was right, and ends the test. */
+_Noreturn void test_end(void);
 
 #endif

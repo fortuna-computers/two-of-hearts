@@ -61,7 +61,7 @@ struct Thread {
     uint8_t *memory; /* the spare, then the stack */
     void *stack;
     size_t stack_size; /* without the spare, so that an overflow is still seen */
-    int priority;
+    atomic_int priority;
     _Atomic(Thread *) next; /* in one of the two lists */
 };
 

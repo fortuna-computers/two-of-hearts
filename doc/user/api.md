@@ -102,7 +102,7 @@ programs of this repository use them.
 |---|---|---|
 | [`process_start`](#starting-programs) | starts another program | now, without inherited resources |
 | [`process_replace`](#starting-programs) | turns into another program | planned |
-| [`process_register`](#starting-programs) | gives the program a name | planned |
+| [`process_register`](#starting-programs) | gives the program a name | now |
 
 **[Inherited resources](#inherited-resources)**
 
@@ -438,8 +438,9 @@ They take files, links and whole folders, between any two places, and return whe
 ## Starting programs
 
 Status: `process_start` is **now**, but `resource_count` must be 0 (`ERROR_NOT_SUPPORTED`), and
-`ends_with_parent` has no effect yet. The other two are **planned**. All the rules of the first:
-[process.h](../internals/process.md#process_start_from).
+`ends_with_parent` has no effect yet. `process_register` is **now** too, and `process_replace` is **planned**. All
+the rules: [process.h](../internals/process.md#process_start_from), and for
+[names](../internals/process.md#registered-names).
 
 ```c fragment
 typedef struct {

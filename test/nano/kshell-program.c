@@ -1,10 +1,11 @@
 /* Kshell on the board with a program that never calls the kernel: it is paused while kshell is open,
- * but for run, and then goes on. Kshell opens again, and kill ends it, paused. The PC types the keys in tests.txt. */
+ * but for run, and then goes on. It is as important as a program can be. Kshell opens again, and kill ends it, paused. The PC types the keys in tests.txt. */
 #include "driver.h"
 #include "kernel.h"
 #include "kshell.h"
+#include "log.h"
 #include "part.h"
-#include "process.h"
+#include "process/process_internal.h"
 #include "test.h"
 
 static ProcessInfo program;
@@ -59,6 +60,9 @@ static void start_stuck(const void *file, size_t size, atomic_bool *ended)
 
     CHECK(process_start_file("stuck", file, size, NULL, on_end, ended, &number) == CODE_OK);
     CHECK(processes_list(&program, 1) == 1 && program.number == number);
+    Process *process = process_use(number);
+    CHECK(process_change_settings(process, &(ProcessSettings){ PRIORITY_PROGRAM_HIGH, -1 }));
+    process_leave(process);
 }
 
 void kernel_main(void)
@@ -73,6 +77,9 @@ void kernel_main(void)
     kshell_init();
     start_stuck(file, size, &killed);
     CHECK(is_running());
+    log_info("typed", "a line while it runs");
+    log_drain(); /* the thread that sends it isn't held back */
+    CHECK(driver_restart(platform_drivers[0]) == OK);
 
     kshell_ask();
     while (atomic_load(&measured) < 2) /* before and after run */

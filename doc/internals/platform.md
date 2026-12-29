@@ -30,6 +30,7 @@ kernel may use is in its [`platform_limits.h`](#platform_limitsh).
 ## Functions
 
 - [`thread_create`](#thread_create): starts a thread.
+- [`thread_set_priority`](#thread_set_priority): changes how important a thread is.
 - [`thread_self`](#thread_self): the running thread.
 - [`thread_sleep`](#thread_sleep): waits to be woken, with a time limit.
 - [`thread_wake`](#thread_wake): wakes a thread.
@@ -76,8 +77,10 @@ Starts a thread that calls `run(arg)`. The thread ends when `run` returns.
 - `name`: for debugging. Only 15 characters are kept.
 - `run`, `arg`: the function and its argument.
 - `stack`: in bytes. The PC gives at least 256 KB, the Nano what is asked.
-- `priority`: `PRIORITY_LOW`, `PRIORITY_NORMAL` or `PRIORITY_HIGH`. The PC ignores it;
-  on the Nano, a thread runs only while none of higher priority wants to.
+- `priority`: for the kernel's threads `PRIORITY_LOW`, `PRIORITY_NORMAL` or `PRIORITY_HIGH`. Those of programs
+  have `PRIORITY_PROGRAM_LOW`, `PRIORITY_PROGRAM_NORMAL` or `PRIORITY_PROGRAM_HIGH`, all three below the kernel's.
+  The PC only keeps it, for [`threads_list`](#threads_list); on the Nano, a thread runs only while none of higher
+  priority wants to.
 
 ### Return value
 
@@ -87,6 +90,28 @@ The thread, or NULL if there is no memory.
 
 The `Thread *` is invalid once the thread has ended. Whoever may still wake it must know
 that it hasn't.
+
+## thread_set_priority
+
+### Synopsis
+
+```c fragment
+void thread_set_priority(Thread *t, int priority);
+```
+
+### Description
+
+Gives a thread another priority, at once.
+
+### Parameters
+
+- `t`: a thread that hasn't ended.
+- `priority`: as in [`thread_create`](#thread_create).
+
+### Notes
+
+On the Nano, a thread that holds a [lock](#lock) which a more important one waits for has the priority of that one
+until it unlocks, also if this function gives it a lower one meanwhile.
 
 ## thread_self
 

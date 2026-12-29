@@ -352,14 +352,16 @@ number  name                                     time  stack used
 after a second, it prints `12 is ending`.
 
 The programs are also in `/proc`: `ls /proc` lists their numbers, `read /proc/12/info` describes one
-([its values](../internals/process.md#in-proc)), and `rm /proc/12` ends it, without waiting.
+([its values](../internals/process.md#in-proc)), and `rm /proc/12` ends it, without waiting. `set /proc/12/settings priority low` makes it leave the processor to
+the others ([its settings](../internals/process.md#settings)).
 
 `tasks` has a line for each thread, the kernel's and the programs', those with the most
-processor time first. `%` is that time as a part of the time since the start.
+processor time first. `%` is that time as a part of the time since the start. The priority of a program is
+`program low`, `program normal` or `program high`, all below the kernel's `low`.
 
 ```
-name             priority          time       %  stack used
-kshell-work      high           0.021 s     0.1  7920 of 262144
+name             priority                time       %  stack used
+kshell-work      high                 0.021 s     0.1  7920 of 262144
 ```
 
 A `-` is something that isn't known. Each of the two shows at most 64, and says how many more

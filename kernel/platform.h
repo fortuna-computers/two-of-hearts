@@ -11,13 +11,24 @@
 #include "platform_types.h" /* Lock and IrqLock, from the platform's folder */
 
 #define FOREVER UINT32_MAX
-enum { PRIORITY_LOW = 1, PRIORITY_NORMAL, PRIORITY_HIGH };
+/* From the lowest. Those of programs are all below the kernel's own. */
+enum {
+    PRIORITY_PROGRAM_LOW = 1,
+    PRIORITY_PROGRAM_NORMAL,
+    PRIORITY_PROGRAM_HIGH,
+    PRIORITY_LOW,
+    PRIORITY_NORMAL,
+    PRIORITY_HIGH,
+};
 
 typedef struct Thread Thread;
 
 /* The stack is in bytes. NULL if there is no memory. The Thread is invalid once run returns. */
 Thread *thread_create(const char *name, void (*run)(void *), void *arg,
                       size_t stack, int priority);
+
+/* Of a thread that hasn't ended. */
+void thread_set_priority(Thread *t, int priority);
 
 /* NULL in a thread that thread_create didn't make. */
 Thread *thread_self(void);

@@ -13,7 +13,8 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/process/calls-process.c` | The calls about programs: `process_start`, and copying its description |
 | `kernel/process/handles.h`, `.c` | What a program has open: the table from number to thing, the calls in progress on each, closing, and the end |
 | `kernel/process/calls-streams.c` | The calls for streams |
-| `kernel/process/folder.c` | `/proc`: the list of numbers, `12/info`, and removing a number. The rest of what a program's folder has goes here |
+| `kernel/process/names.h`, `.c` | The names that programs registered: the list, and their links and folders in `/proc` |
+| `kernel/process/folder.c` | `/proc`: the list of numbers, `12/info`, `12/settings`, and removing a number. The rest of what a program's folder has goes here |
 | `kernel/process/program-memory.h`, `.c` | `copy_in`, `copy_out`, `copy_text_in`: what comes from a program's memory and goes to it |
 | `kernel/process-start.h` | `ProcessDescription` and `ProcessStart`; programs include it |
 | `kernel/process/start-memory.h`, `.c` | Measures and writes a `ProcessStart` with its texts, in one piece |
@@ -29,6 +30,9 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/kernel/process-start.c` | Programs that start others, with `start-other.c`, `start-wait.c`, `start-five.c` and `start-wrong.c` of `test/programs/` |
 | `test/kernel/process-folder.c` | `/proc`: names, `info`, removing, what is open while its program ends, many threads |
 | `test/kernel/process-streams.c` | Handles, with threads of the kernel, and the calls for streams, with `use-streams.c` of `test/programs/` |
+| `test/kernel/process-names.c`, `process-settings.c` | Registered names, with `register.c` of `test/programs/`, and `12/settings`; only in the emulator, for lack of room in the board's test build |
+| `test/kernel/process-tests.h` | Help for the tests of `/proc` |
+| `test/nano/priority.c` | Which of two stuck programs runs; `kshell-program.c` has one with `high` |
 | `test/platform/stuck.c` | Stuck programs, also through the list |
 | `test/pc/calls.sh` | `calls.h` and `doc/internals/calls.md` must agree |
 | `test/kernel/introspection-programs.c` | Also `process_self`, inside a call |
@@ -39,7 +43,6 @@ To move to `doc/` as each is built.
 
 ```c
 Error process_replace(const ProcessDescription *description);   /* returns only with an error */
-Error process_register(const char *name);
 
 Error get_inherited_stream(const char *label, Stream **stream);
 Error get_inherited_block(const char *label, Block **block);
@@ -52,7 +55,7 @@ int thread_number(void);
 Error memory_more(void **address, size_t *size);
 ```
 
-What a program finds in its memory when it starts, and `process_start` with its `ProcessDescription`, are built: `doc/internals/process.md`, `calls.md`.
+What a program finds in its memory when it starts, `process_start` with its `ProcessDescription`, and `process_register` are built: `doc/internals/process.md`, `calls.md`.
 
 ## Decisions
 

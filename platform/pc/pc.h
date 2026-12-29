@@ -96,7 +96,7 @@ struct Thread {
     void (*run)(void *);
     void *arg;
     char name[16]; /* Linux's limit */
-    int priority;
+    atomic_int priority;
     size_t stack;  /* what was asked for */
     pthread_t id;  /* set by the thread itself */
     _Atomic(Thread *) next; /* in the list of threads */

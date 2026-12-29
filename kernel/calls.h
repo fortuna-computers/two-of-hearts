@@ -18,6 +18,7 @@ enum {
     CALL_STREAM_READ_FROM = 9,
     CALL_STREAM_WRITE = 10,
     CALL_STREAM_MOVE = 11,
+    CALL_PROCESS_REGISTER = 12,
 };
 
 /* What call 9 gets besides the stream: more than the gate carries. */

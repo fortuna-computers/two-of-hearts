@@ -61,6 +61,9 @@ static const char *stack_text(const ThreadInfo *t, Text text)
 static const char *priority_text(int priority)
 {
     switch (priority) {
+    case PRIORITY_PROGRAM_LOW: return "program low";
+    case PRIORITY_PROGRAM_NORMAL: return "program normal";
+    case PRIORITY_PROGRAM_HIGH: return "program high";
     case PRIORITY_LOW: return "low";
     case PRIORITY_NORMAL: return "normal";
     case PRIORITY_HIGH: return "high";
@@ -83,7 +86,7 @@ static void run_tasks(unsigned count, char **words)
     (void)count;
     (void)words;
     sort(threads, listed, sizeof threads[0], more_time);
-    kshell_print(COLOR_DIM, "%-15s  %-8s  %12s  %6s  %s\n", "name", "priority", "time", "%",
+    kshell_print(COLOR_DIM, "%-15s  %-14s  %12s  %6s  %s\n", "name", "priority", "time", "%",
                  "stack used");
     for (size_t i = 0; i < listed; i++) {
         const ThreadInfo *t = &threads[i];
@@ -92,7 +95,7 @@ static void run_tasks(unsigned count, char **words)
         if (t->cpu_us != CPU_TIME_UNKNOWN && now > 0)
             snprintf(percent, sizeof percent, "%u.%u", (unsigned)(t->cpu_us * 100 / now),
                      (unsigned)(t->cpu_us * 1000 / now % 10));
-        kshell_print(COLOR_NORMAL, "%-15s  %-8s  %12s  %6s  %s\n", t->name,
+        kshell_print(COLOR_NORMAL, "%-15s  %-14s  %12s  %6s  %s\n", t->name,
                      priority_text(t->priority), time_text(t->cpu_us, time), percent,
                      stack_text(t, stack));
     }
