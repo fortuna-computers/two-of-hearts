@@ -712,7 +712,7 @@ All decided, except what is marked "to define" or "to test":
 - `/dev/bluetooth`: `nearby`, `paired`, `settings` and `first_keyboard`. How a program pairs, the start without a keyboard, and kshell's `pair`: `modules/kernel/bluetooth.md`. Tested with one keyboard (2.4c, "Radio").
 - `/dev/i2c` (DECISIONS "Programs reach the I2C bus and the serial port"). To define: what is inside; how a program names a chip, and whether it may talk to those that a driver uses (codec, monitor).
 - `/net/wifi`: `nearby` and `known`, as Bluetooth (DECISIONS).
-- `/dev/audio`: the kernel mixes what several programs play: samples, synthesizer notes and the beep (DECISIONS "Sound: samples, a synthesizer and the beep"). To define: how programs play notes, with resources only; the sample format and rate, and converting programs that use another.
+- `/dev/audio`: the kernel mixes what several programs play: samples, synthesizer notes and the beep (DECISIONS "Sound: samples, a synthesizer and the beep"). Instruments such as a piano or a flute are FM sounds (DECISIONS "Instruments are FM sounds"). To define: whether programs can make instruments; how programs play notes, with resources only; the sample format and rate, and converting programs that use another.
 
 ### Memory of a program
 
