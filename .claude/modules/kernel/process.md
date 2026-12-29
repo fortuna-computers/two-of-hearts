@@ -66,6 +66,12 @@ What a program finds in its memory when it starts is built: `doc/internals/proce
 
 - **2026-12-28, Arguments, `env` and `folder` are in the program's memory from the start (7.8a).** (Andre.) The kernel writes them at the top of the program's stack and gives their address to its first function, as Linux does. Why: `main(argc, argv)` is ready without a call. The cost: a limit, 16 KB for all, out of the stack's 64. Rejected: calls that ask for them.
 
+- **2026-12-28, Small choices of the arguments in memory (7.8a2).** (Claude.)
+  - `process_start_file` still returns `CodeStatus`, so too many arguments are `CODE_TOO_MANY_ARGS`, beside `CODE_REFUSED`. `ERROR_PROCESS_TOO_MANY_ARGS` is in the list of errors, but nobody returns it before 7.8a3, whose function translates a `CodeStatus`.
+  - `ARGUMENTS_SIZE` counts all: the struct, the two lists and the texts. Why: it is what comes out of the stack.
+  - Without a folder it is `/`, as in `process_start`. `env` is never NULL for the program: without any, it is an empty list.
+  - `program_entry` in `test/programs/start.c` is weak. Why: `start-bytes.c`, which tests `code_run` with plain bytes, needs its own.
+
 - **2026-12-28, Inherited resources are a label and something open (7.8b).** (Andre.) The list in the description has only resources that the parent has open, and the name: `InheritedResource`, "label". The child gets each with `get_inherited_stream` and its two sisters, and shares it with the parent, position included. Changes DECISIONS "What is handed over has a name" and "A program is started by a call of its own", which also had paths that the kernel opened. Why: one way instead of two, three fields fewer in a struct that is hard to change later, and the parent knows which file failed. The cost: the parent opens and closes each file itself, and one that forgets to close its end of a pipe leaves the reader waiting. Rejected: a path with `as` and `how` in the list; the names "hand over", "handle" and "shared"; numbers, as in Unix.
 
 - **2026-12-28, A thread gets a pointer, not a list of resources (7.8d).** (Andre, still a bit uncertain: OPEN_QUESTIONS.) `thread_start(name, run, data, stack, &number)`. Replaces DECISIONS "Starting a thread takes resources, not a pointer". Why: a thread can already use all that its program has open, so a list would only say which one is its own; it's also what Unix does. The cost: sharing memory no longer takes a deliberate effort.
