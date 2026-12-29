@@ -17,6 +17,10 @@
 #define ARGUMENTS_SIZE (16 * 1024)      /* the arguments of a program, in its stack, with env and folder */
 #define COPY_BUFFER_SIZE (64 * 1024)    /* what a copy of a file reads at once; from the heap, one for each copy */
 
+/* ---- Sound ---- */
+
+#define AUDIO_VOICES 32 /* a note takes one, or two if its instrument is double */
+
 /* ---- Threads ---- */
 
 #define DRIVERS_STACK_SIZE (8 * 1024)

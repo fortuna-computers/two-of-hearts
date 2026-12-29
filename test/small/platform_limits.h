@@ -18,6 +18,10 @@
 #define ARGUMENTS_SIZE 1024           /* the arguments of a program, in its stack, with env and folder */
 #define COPY_BUFFER_SIZE (4 * 1024)   /* what a copy of a file reads at once; from the heap, one for each copy */
 
+/* ---- Sound ---- */
+
+#define AUDIO_VOICES 8 /* a note takes one, or two if its instrument is double */
+
 /* ---- Threads ----
  * The most that each stack used on the Nano (2026-12-28), times 1.5, in whole KB and at least 2.
  * Before measuring: kshell by hand and from a script, the PC link, the card unmounted, mounted

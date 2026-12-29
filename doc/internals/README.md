@@ -53,7 +53,7 @@ There are two kinds of page: [How it works](#how-it-works) describes in words, a
 
 ## How it works
 
-Descriptions, in words. Drivers, Parts and PC link also have the reference of their headers,
+Descriptions, in words. Drivers, Parts, Audio and PC link also have the reference of their headers,
 at the end of the page.
 
 - [Emulator](emulator.md): the kernel as a Linux program: running it, crashes, tests
@@ -61,6 +61,7 @@ at the end of the page.
 - [Drivers](drivers.md): how the kernel reaches the hardware, and how to write a driver
 - [Databases](database.md): values with keys, reading and changing them by path, and JSON and TOML text
 - [Parts](parts.md): every driver and module in one list, with its status, errors, values and actions
+- [Audio](audio.md): the synthesizer, and the bytes of an instrument
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command
 - [PC link](pc-link.md): how a program on a PC talks to the kernel; only in the emulator yet
@@ -104,6 +105,7 @@ The common code above the drivers.
 - [memory-block.h](memory-block.md): blocks in memory, for programs to share
 - [copy.h](copy.md): copies and moves files between any two places
 - [process.h](process.md): starting, stopping and pausing programs, what they find when they start, and how they ended; `/proc`
+- [audio/synth.h](audio.md#synthh): only inside `audio`: notes and instruments to samples
 - [introspection.h](introspection.md): only for debugging: the state, values and actions of the drivers and modules, for programs
 - [pc-link.h](pc-link.md#pc-linkh): the board's side of the PC link
 

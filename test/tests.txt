@@ -27,6 +27,8 @@ db-memory           test/kernel/db-memory.c
 db-compare          test/kernel/db-compare.c            skip
 json                test/kernel/json.c
 toml                test/kernel/toml.c
+audio-synth         test/kernel/audio-synth.c           skip
+audio-same          test/kernel/audio-same.c
 pc-link-packet      test/kernel/pc-link-packet.c
 pc-link-connection  test/kernel/pc-link-connection.c
 pc-link-values      test/kernel/pc-link-values.c
@@ -104,6 +106,7 @@ database-text       test/kernel/database-text.c         fresh
 database-files-text test/kernel/database-files-text.c   fresh
 i2c                 test/nano/i2c.c                     fresh
 sound               test/nano/sound.c                   fresh
+audio-speed         test/nano/audio-speed.c             fresh
 rtc                 test/nano/rtc.c                     fresh
 rtc:set             test/nano/rtc.c                     fresh
 rtc:kept            test/nano/rtc.c                     restarted

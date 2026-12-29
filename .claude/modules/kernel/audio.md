@@ -21,7 +21,15 @@ game:    MIDI notes    -> synthesizer --------+
 
 ## Code map
 
-Begun by 7.14.
+How it works: `doc/internals/audio.md`.
+
+| File | What it has |
+|---|---|
+| `kernel/audio/synth.h`, `synth.c` | The synthesizer: `Instrument`, voices, envelopes, and `run_waves`, where the time goes |
+| `kernel/audio/synth-tables.h`, `synth-tables.c` | The quarter of a sine and the powers of two |
+| `test/kernel/audio-synth.c` | The sound, measured. Only in the emulator |
+| `test/kernel/audio-same.c` | The board gives the same samples: a checksum |
+| `test/nano/audio-speed.c` | The time of a piece with all the voices |
 
 ## Decisions
 

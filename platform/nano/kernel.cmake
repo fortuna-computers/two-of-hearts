@@ -7,7 +7,8 @@ set(NANO_REQUIRES bootloader_support bt esp_app_format esp_driver_gpio esp_drive
 
 # Adds to the component all but the two main.c. Call it after idf_component_register.
 function(nano_add_kernel)
-    file(GLOB sources CONFIGURE_DEPENDS ${NANO_ROOT}/kernel/*.c ${NANO_ROOT}/kernel/copy/*.c ${NANO_ROOT}/kernel/fs/*.c
+    file(GLOB sources CONFIGURE_DEPENDS ${NANO_ROOT}/kernel/*.c ${NANO_ROOT}/kernel/audio/*.c ${NANO_ROOT}/kernel/copy/*.c
+         ${NANO_ROOT}/kernel/fs/*.c
          ${NANO_ROOT}/kernel/pc-link/*.c ${NANO_ROOT}/kernel/process/*.c ${NANO_ROOT}/kernel/resolver/*.c
          ${NANO_ROOT}/kernel/utilities/*.c ${NANO_ROOT}/kshell/*.c ${NANO_ROOT}/platform/nano/*.c ${NANO_ROOT}/platform/nano/*.S
          ${NANO_ROOT}/platform/shared/*.c)
@@ -16,6 +17,8 @@ function(nano_add_kernel)
     target_sources(${COMPONENT_LIB} PRIVATE ${sources} ${others})
     # Others' code, which isn't written for our warnings.
     set_source_files_properties(${others} PROPERTIES COMPILE_OPTIONS -w)
+    # The synthesizer makes each sample of each voice: the time of the other files doesn't matter so much.
+    set_source_files_properties(${NANO_ROOT}/kernel/audio/synth.c PROPERTIES COMPILE_OPTIONS -O2)
     # build/nano has version.h, which the Makefile writes.
     target_include_directories(${COMPONENT_LIB} PRIVATE
         ${NANO_ROOT}/kernel ${NANO_ROOT}/kshell ${NANO_ROOT}/platform/nano ${NANO_ROOT}/platform/shared
