@@ -104,7 +104,7 @@ Functions (5): `aio_fsync` `fdatasync` `fsync` `msync` `sync`
 
 Only TCP is designed. Missing: UDP, where each message has an address; asking for the address of a name; the addresses and options of a connection; closing only the sending side.
 
-Decided: `/net/udp`, with the address next to each message; `/net/names/example.com`, a database; every open connection has a database in `/net/connections`, with both addresses and its options. The library creates each connection in `/net/connections` with a name of its own, so it knows where its `settings` are: addresses, options, and `sending = false` for `shutdown`. For `sendto` it opens the path of each address inside that of the port, and keeps the streams (`net.md` "What concerns only the network is in the tree, not in calls"). The interfaces are in `/net/interfaces`.
+Decided: `/net/udp`, with the address next to each message; `/net/names/example.com`, a database; every open connection has a database in `/net/tcp/connections` or `/net/udp/connections`, with both addresses and its options. The library creates each connection there with a name of its own, so it knows where its `settings` are: addresses, options, and `sending = false` for `shutdown`. For `sendto` it opens the path of each address inside that of the port, and keeps the streams (`net.md` "What concerns only the network is in the tree, not in calls"). The interfaces are in `/net/interfaces`.
 
 Functions (17): `bind` `getaddrinfo` `getnameinfo` `getpeername` `getsockname` `getsockopt` `if_indextoname` `if_nameindex` `if_nametoindex` `listen` `recvfrom` `recvmsg` `sendmsg` `sendto` `setsockopt` `shutdown` `socket`
 

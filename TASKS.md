@@ -118,7 +118,17 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.14c `audio`: `/dev/audio/data`, samples as WAV, and the mixer. Plan: `.claude/plans/audio-samples.md`. | 7.14a | ✅ | ✅ | L | Opus |
 | 7.14d `audio`: `/dev/audio/midi`, and the most notes that fit. Plan: `.claude/plans/audio-notes.md`. | 7.14b, 7.14c | ✅ | ✅ | M | Opus |
 | 7.14e `audio`: `/dev/audio/settings`, with the volume kept through restarts. Plan: `.claude/plans/audio-settings.md`. | 7.10c, 7.14d | ✅ | ✅ | S | Opus |
-| 7.15 `net`: `/net`, connections, names, ping, Wi-Fi, the clock from the internet, and kshell's `wifi` and `ping`. The driver `network` gets a call for the computer's name; the resolver gets `opened`. Decisions: `modules/kernel/net.md`. | 7.8, 7.10 | ✅ | | | Opus |
+| 7.15a The resolver's `opened`: opens that take long, with a time limit. Decisions of all of 7.15: `modules/kernel/net.md`. Plan: `.claude/plans/net-opened.md`. |  | ✅ | ✅ | S | Opus |
+| 7.15b `net`: TCP connections, by `/net/tcp/example.com:80`, listed in `/net/tcp/connections`. Plan: `.claude/plans/net-tcp.md`. | 7.15a | ✅ | ✅ | L | Opus |
+| 7.15c `net`: connections that programs create, their options, and TCP servers. Plan: `.claude/plans/net-servers.md`. | 7.15b | ✅ | ✅ | M | Opus |
+| 7.15d `net`: UDP, clients and servers. Plan: `.claude/plans/net-udp.md`. | 7.15c | ✅ | ✅ | M | Opus |
+| 7.15e `net`: `/net/names` and `/net/ping`. Plan: `.claude/plans/net-names.md`. | 7.15b | ✅ | ✅ | M | Opus |
+| 7.15f `net`: `/net/interfaces`, `/net/settings`, and the driver's call for the computer's name. Plan: `.claude/plans/net-interfaces.md`. | 7.10c, 7.15b | ✅ | ✅ | M | Opus |
+| 7.15g1 `net`: Wi-Fi: `nearby`, joining by adding to `known`, and trying again. Plan: `.claude/plans/net-wifi.md`. | 7.15f | ✅ | ✅ | L | Opus |
+| 7.15g2 `net`: known networks saved in `/settings/secrets`, with fixed addresses. Plan: `.claude/plans/net-wifi-known.md`. | 7.10b, 7.15g1 | ✅ | ✅ | M | Opus |
+| 7.15h `net`: the clock from the internet. Plan: `.claude/plans/net-clock.md`. | 7.9b, 7.15d, 7.15f | ✅ | ✅ | M | Opus |
+| 7.15i Kshell: `wifi` and `ping`. Plan: `.claude/plans/net-kshell.md`. | 4.3b, 7.15e, 7.15g2 | ✅ | ✅ | M | Opus |
+| 7.15j `net` on the Nano, over real Wi-Fi, and from a program. Plan: `.claude/plans/net-nano.md`. | 5.10d, 7.8b5, 7.15c, 7.15d, 7.15e, 7.15h, 7.15i | ✅ | ✅ | M | Opus |
 | 7.29 `net`: the computer also answers to `two-of-hearts.local` (mDNS), for routers that don't pass its name on. Needs messages to a group in the driver `network`. | 7.15 | | | | Opus |
 | 7.16a `bluetooth`: `/dev/bluetooth/paired`, kept in the NVRAM, and its settings. Decisions of all of 7.16: `modules/kernel/bluetooth.md`. Plan: `.claude/plans/bluetooth-paired.md`. | 7.10b, 7.10c | ✅ | ✅ | M | Opus |
 | 7.16b `bluetooth`: `nearby`, and pairing by adding to `paired`. Plan: `.claude/plans/bluetooth-pairing.md`. | 7.12b, 7.16a | ✅ | ✅ | M | Opus |
