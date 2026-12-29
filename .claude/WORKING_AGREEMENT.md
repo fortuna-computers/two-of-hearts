@@ -55,6 +55,15 @@ and a fresh context; it skips what needs me and waits out the usage limit): see 
   `/test` skills say how to take and release them.
 - A lock someone else holds, even one left by a session that ended, is removed only with my OK.
 
+## Clean up after yourself (all sessions)
+- When the work I asked for is done, stop the emulators and other programs this session started and
+  left running, by their process ids, then empty this session's scratchpad and delete whatever else
+  it left in `/tmp`.
+- Only what is this session's own: other sessions and their builds use `/tmp` at the same time.
+- Keep only files that a question or report to me points to, and name them there.
+- Why: `/tmp` is in RAM (922 MB on the Pi) and only a reboot empties it; old scratchpads had filled
+  most of it by 2026-12-28.
+
 ## Tests health
 - Failing tests come first: fix them before starting new work. `.claude/FAILURE.md` lists
   what TEST found.
