@@ -570,7 +570,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - The last close of a mapped file whose device went away is `ERROR_GONE` only if somebody could have changed it. Why: otherwise nothing was lost.
   - A module with `map` needs `size` too. Why: the resolver has to know which writes would change the size.
   - A block in memory is one piece of exactly its size, copied at each change. Why: the simplest, and its creator knows the size.
-  - To find out whether `OPEN_EMPTY` would empty a mapped file, the resolver first opens it to read. Why: only the module knows which resource a path is. 7.5c4 replaces this with `resize`.
+  - To find out whether `OPEN_EMPTY` would empty a mapped file, the resolver first opens it to read. Why: only the module knows which resource a path is. Replaced in 7.5c4 by `resize`, below.
 
 - **2026-12-28, Small choices while building databases as text (7.5c3).** (Claude's.)
   - An edit to a decimal that is infinite or not a number is refused at the save, for a module's database. Why: `db_set_decimal` refuses it too, so no module has to deal with one.
@@ -586,6 +586,13 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - The small choices (Claude's picks, Andre agreed): `info` has type, size, date, `executable`, `read_only`, `id` and `device`; what isn't a file or folder has only its type, and its size if there is one. `id` and `device` together say which file or folder it is, and are also keys of a folder's entry, but not in listings. Why: on a card, finding the `id` means opening each file. On a card a rename may change it.
   - `res_info` also gives the path with which the thing was opened. (Andre.) Why: a program that inherits a terminal finds its settings from it, for POSIX's `isatty` and `tcsetattr`. The cost: the kernel keeps the path of each thing that programs open, and after a rename it is the old one.
   - `block_from_stream` is only for files. Why: the text of a database has changes not saved that belong to the stream.
+
+- **2026-12-29, Small choices while building a file as text and as a database at once (7.5c4).** (Claude's.)
+  - Streams and blocks do `OPEN_EMPTY` with `resize`, and never pass it to a module. Why: a module's `open` would empty the file under a database or a mapping. The cost: a module with files must have `resize`.
+  - Emptying a file that is empty already keeps its date, and a file created with `OPEN_EMPTY` is told to its folder at the close too. Why: that is what `resize` does in both modules, and a message too many does no harm.
+  - Every stream and block that may write and has no draft is counted, of any type. Why: one rule for opening and closing; only files ask for the count.
+  - A JSON text whose root has another type is saved only if nobody else saved since the open, and all subscribers are told. Why: no list of changes can do it, but the exact text can.
+  - A `db_open` of a file that isn't valid makes it a database for a moment, so who opens it to write just then gets a draft, whose text must be valid. Why: it is rare, and avoiding it needs one more state.
 
 ## Open design questions
 
