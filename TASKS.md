@@ -161,6 +161,9 @@ One row per module, in the order to design and build them (not the order of the 
 | 11.1b `format`, the command of kshell: asks, ends the OS, formats the card. `modules/apps/format.md`. | 11.1a | ✅ | | | |
 | 11.2 `repair`, a command of kshell: checks a FAT card and frees lost space. exFAT later, with its half-written names (`modules/kernel/fs.md`). It ends the OS as `format` does (`modules/apps/format.md`). | | ✅ | | | |
 | 11.3 `play`, a shell program that plays WAV, MP3 and `.mid` files. The MP3 decoder is a new library: ask Andre. | 7.14, 10.1 | | | | |
+| 11.4 Lua interpreter. | | | | | |
+| 11.5 Teal programming language (Lua with types). | 11.4 | | | | |
+| 11.6 git. | | | | | |
 
 ### 12. Window manager
 
