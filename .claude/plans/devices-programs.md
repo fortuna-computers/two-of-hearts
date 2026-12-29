@@ -54,7 +54,7 @@ New `test/programs/devices.c` and `test/kernel/system-programs.c`, on both. The 
 
 New `test/programs/restart.c`, which writes `restart` to `/dev/power`: started where 7.9b tests its restart, in the emulator (`test/pc/restart.c` or the one beside it) and on the Nano (`rtc.c`'s way). The computer comes back.
 
-`make test-all`, `make test-threads`, `make test-memory`. On the Nano, measure the kernel's stack in the write (`code_kernel_stack_used`): the resolver and `log_info`'s 740 bytes are together there for the first time. If it changes the picture, update OPEN_QUESTIONS "Is 16 KB enough for the kernel's stack of a program?".
+`make test-all`, `make test-threads`, `make test-memory`. On the Nano, measure the kernel's stack in the write (`code_kernel_stack_used`): the resolver and `log_info`'s 740 bytes are together there for the first time. If it changes the picture, update `modules/kernel/process.md` "Small choices of the handles", which has what was measured.
 
 ## Documents
 
