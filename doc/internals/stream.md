@@ -152,6 +152,7 @@ Besides those of [`resolver_open`](resolver.md#resolver_open) and the module's o
 | `ERROR_STREAM_NO_READER` | a write to a [pipe](memory-stream.md#pipes) whose readers are gone |
 | `ERROR_STREAM_LOST` | this reader fell behind. Only once each time |
 | `ERROR_STREAM_MESSAGE_TOO_LONG` | for the memory given |
+| `ERROR_BLOCK_MAPPED` | a write past the end of a file that somebody has [mapped](block.md#mapping) |
 | `ERROR_GONE` | the device went away, or the stream was closed |
 | `ERROR_STOPPED` | the program is being stopped |
 | `ERROR_FILE_READ_ONLY` | a write, and it was opened without `OPEN_WRITE` |
@@ -237,7 +238,8 @@ says it. Past the end is allowed: a write there fills the gap with zeros. Before
 Error stream_flush(Stream *stream);
 ```
 
-Returns when what was written would survive a power cut. `OK` if the module has nothing to do.
+Returns when what was written would survive a power cut. `OK` if the module has nothing to do. It saves
+a file that somebody has [mapped](block.md#mapping), if this stream has `OPEN_WRITE`.
 
 ### stream_wait
 

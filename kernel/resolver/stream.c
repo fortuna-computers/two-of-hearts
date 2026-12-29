@@ -177,7 +177,7 @@ Error stream_move(Stream *s, int64_t distance, MoveFrom from, uint64_t *position
 Error stream_flush(Stream *s)
 {
     stream_enter(s);
-    Error e = bytes_flush(s->open);
+    Error e = bytes_flush(s->open, s->how & OPEN_WRITE);
     stream_leave(s);
     return e;
 }

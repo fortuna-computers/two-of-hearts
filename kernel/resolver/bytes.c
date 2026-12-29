@@ -1,8 +1,11 @@
 #include "resolver/bytes.h"
 
 #include "kernel.h"
+#include "resolver/mapping.h"
 #include "resolver/places.h"
 #include "resolver/waits.h"
+
+#define CLOSE_MS 1 /* between two looks at the turn, for who can't give up */
 
 Error bytes_read(OpenResource *open, uint64_t position, void *to, size_t size, size_t *got)
 {
@@ -12,8 +15,9 @@ Error bytes_read(OpenResource *open, uint64_t position, void *to, size_t size, s
     *got = 0;
     if (e != OK)
         return e;
-    e = resource->read_at ? resource->read_at(resource, position, to, size, got)
-                          : ERROR_NOT_SUPPORTED;
+    if (!mapping_read(places_mapping(open), position, to, size, got))
+        e = resource->read_at ? resource->read_at(resource, position, to, size, got)
+                              : ERROR_NOT_SUPPORTED;
     if (*got > size)
         kernel_crash("bytes_read: the module gave %zu bytes of %zu", *got, size);
     resolver_end(open);
@@ -48,8 +52,8 @@ static void end_change(OpenResource *open)
     resolver_end(open);
 }
 
-static Error write_with_turn(Resource *resource, uint64_t *position, const void *from, size_t size,
-                             size_t *written)
+static Error write_with_turn(Mapping *mapping, Resource *resource, uint64_t *position,
+                             const void *from, size_t size, size_t *written)
 {
     uint64_t at = *position;
     Error e = OK;
@@ -62,7 +66,12 @@ static Error write_with_turn(Resource *resource, uint64_t *position, const void 
         return e;
     if (size >= AT_END - at) /* no place may be AT_END itself */
         return ERROR_FILE_TOO_BIG;
-    e = resource->write_at(resource, at, from, size, written);
+    if (size > 0 && at + size > mapping->size && mapping_forbids_size(mapping, at + size))
+        return ERROR_BLOCK_MAPPED;
+    if (mapping_write(mapping, at, from, size))
+        *written = size;
+    else
+        e = resource->write_at(resource, at, from, size, written);
     if (*written > size || (e == OK && *written < size))
         kernel_crash("bytes_write: the module said %s, and took %zu bytes of %zu", error_text(e),
                      *written, size);
@@ -79,7 +88,7 @@ Error bytes_write(OpenResource *open, uint64_t *position, const void *from, size
     *written = 0;
     if (e != OK)
         return e;
-    e = write_with_turn(resource, position, from, size, written);
+    e = write_with_turn(places_mapping(open), resource, position, from, size, written);
     end_change(open);
     return e;
 }
@@ -91,7 +100,12 @@ Error bytes_resize(OpenResource *open, uint64_t size)
 
     if (e != OK)
         return e;
-    e = resource->resize ? resource->resize(resource, size) : ERROR_NOT_SUPPORTED;
+    if (!resource->resize)
+        e = ERROR_NOT_SUPPORTED;
+    else if (mapping_forbids_size(places_mapping(open), size))
+        e = ERROR_BLOCK_MAPPED;
+    else
+        e = resource->resize(resource, size);
     end_change(open);
     return e;
 }
@@ -110,14 +124,80 @@ Error bytes_size(OpenResource *open, uint64_t *size)
     return e;
 }
 
-Error bytes_flush(OpenResource *open)
+Error bytes_flush(OpenResource *open, bool may_write)
 {
+    Mapping *mapping = places_mapping(open);
     Resource *resource;
-    Error e = resolver_begin(open, &resource);
+    Error e;
 
+    /* Only then with the turn, which a write to a stream can have for long. */
+    if (may_write && mapping_has_file(mapping)) {
+        e = begin_change(open, &resource);
+        if (e != OK)
+            return e;
+        if (mapping_has_file(mapping)) { /* still */
+            e = mapping_save(mapping, resource);
+            end_change(open);
+            return e;
+        }
+        end_change(open); /* who closed it saved it */
+    }
+    e = resolver_begin(open, &resource);
     if (e != OK)
         return e;
     e = resource->flush ? resource->flush(resource) : OK;
     resolver_end(open);
+    return e;
+}
+
+/* ---- Mapping ---- */
+
+Error bytes_map(OpenResource *open, bool may_write, bool *mapped, void **memory)
+{
+    Mapping *mapping = places_mapping(open);
+    Resource *resource;
+    Error e = begin_change(open, &resource);
+
+    if (e != OK)
+        return e;
+    if (!*mapped)
+        e = mapping_join(mapping, resource, may_write);
+    if (e == OK) {
+        *mapped = true;
+        *memory = mapping->memory;
+    }
+    end_change(open);
+    return e;
+}
+
+/* Not as begin_change: also without the device, and if the program is being stopped. */
+static void take_turn_to_close(bool *turn)
+{
+    WaitItem item = { 0 };
+    Waiter waiter;
+
+    waits_begin(&waiter, &item, 1, FOREVER);
+    while (!turn_take(turn, &waiter, 0))
+        thread_sleep(CLOSE_MS);
+    waits_end(&waiter);
+}
+
+Error bytes_unmap(OpenResource *open)
+{
+    Mapping *mapping = places_mapping(open);
+    bool *turn = &places_turns(open)->writing;
+    Resource *resource;
+    Error e = OK;
+
+    take_turn_to_close(turn);
+    if (mapping_must_save(mapping)) {
+        e = resolver_begin(open, &resource);
+        if (e == OK) {
+            e = mapping_save(mapping, resource);
+            resolver_end(open);
+        }
+    }
+    mapping_leave(mapping);
+    turn_end(turn);
     return e;
 }

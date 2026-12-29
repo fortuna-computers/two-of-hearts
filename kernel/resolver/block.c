@@ -11,6 +11,7 @@
 struct Block {
     OpenResource *open;
     unsigned how;
+    bool mapped;       /* used with the turn to write, or by block_close */
     atomic_uint calls; /* inside it now */
 };
 
@@ -59,9 +60,10 @@ Error block_close(Block *b)
 {
     while (atomic_load(&b->calls) > 0)
         thread_sleep(CLOSE_MS);
+    Error e = b->mapped ? bytes_unmap(b->open) : OK;
     resolver_close(b->open);
     mem_free(b);
-    return OK;
+    return e;
 }
 
 /* Around each call. After leave the block may be gone. */
@@ -123,5 +125,12 @@ Error block_resize(Block *b, uint64_t size)
 Error block_flush(Block *b)
 {
     enter(b);
-    return leave(b, bytes_flush(b->open));
+    return leave(b, bytes_flush(b->open, b->how & OPEN_WRITE));
+}
+
+Error block_map(Block *b, void **memory)
+{
+    *memory = NULL;
+    enter(b);
+    return leave(b, bytes_map(b->open, b->how & OPEN_WRITE, &b->mapped, memory));
 }

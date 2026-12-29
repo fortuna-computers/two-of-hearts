@@ -52,6 +52,7 @@ typedef enum {
     ERROR_STREAM_MESSAGE_TOO_LONG, /* for the reader's memory; it is still in the stream */
     ERROR_STOPPED, /* the program is being stopped; it never sees this */
     ERROR_STREAM_NO_READER, /* a pipe whose readers are gone */
+    ERROR_BLOCK_MAPPED, /* its size can't change while a program has it mapped */
 } Error;
 
 /* Such as "not answering". */

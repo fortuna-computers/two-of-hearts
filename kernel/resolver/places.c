@@ -40,6 +40,7 @@ struct OpenResource {
     OpenResource *next; /* of the same place */
     Lock updating;
     FileDatabase *database;
+    Mapping mapping;
 };
 
 /* The known types. All others are in /dev. */
@@ -257,22 +258,69 @@ static void end_place(Place *p)
     unlock(&places_lock);
 }
 
+/* With the lock. NULL if nobody has it open. */
+static OpenResource *find_open(const Place *p, const Resource *resource)
+{
+    OpenResource *o = p->open;
+
+    while (o && o->resource != resource)
+        o = o->next;
+    return o;
+}
+
 /* One more user of this resource: `new`, unless somebody has it open. */
 static OpenResource *add_open(Place *p, Resource *resource, OpenResource *new)
 {
     lock(&places_lock);
-    OpenResource *o = p->open;
-    while (o && o->resource != resource)
-        o = o->next;
+    OpenResource *o = find_open(p, resource);
     if (!o) {
         *new = (OpenResource){ .place = p, .resource = resource, .next = p->open };
         lock_init(&new->updating);
+        lock_init(&new->mapping.lock);
         o = p->open = new;
         p->open_count++;
     }
     o->opens++;
     unlock(&places_lock);
     return o;
+}
+
+/* The module empties the file in its open, so what is mapped must be found before. The first open only
+ * tells which resource it is. With the turn of the place, so nobody else opens or closes it. */
+static Error open_to_empty(Place *p, const Root *root, const char *inside, unsigned how,
+                           Resource **resource)
+{
+    OpenResource *o = NULL;
+    Error e = root->open(root->instance, inside, OPEN_READ, resource);
+
+    if (e == OK && *resource) {
+        lock(&places_lock);
+        o = find_open(p, *resource);
+        unlock(&places_lock);
+        if (!o && (*resource)->close)
+            (*resource)->close(*resource);
+    }
+    *resource = NULL;
+    if (!o) /* an error too: this open says which one it is */
+        return root->open(root->instance, inside, how, resource);
+    lock(&o->mapping.lock); /* or it could be mapped meanwhile */
+    e = mapping_forbids_size(&o->mapping, 0)
+            ? ERROR_BLOCK_MAPPED
+            : root->open(root->instance, inside, how, resource);
+    unlock(&o->mapping.lock);
+    return e;
+}
+
+/* Is there anything open that could be the file to empty? Without this, each such open would be two.
+ * OPEN_NEW finds no file, or fails. */
+static bool may_be_mapped(Place *p, unsigned how)
+{
+    if (!(how & OPEN_EMPTY) || (how & OPEN_NEW))
+        return false;
+    lock(&places_lock);
+    bool may_be = p->open;
+    unlock(&places_lock);
+    return may_be;
 }
 
 Error places_open(const char *path, unsigned how, OpenResource **open, size_t *from)
@@ -287,8 +335,9 @@ Error places_open(const char *path, unsigned how, OpenResource **open, size_t *f
     Place *p = begin_place(path, &root);
     *from = root->length;
     lock(&p->turn);
-    Error e = root->open(root->instance, path + root->length + (path[root->length] == '/'), how,
-                         &resource);
+    const char *inside = path + root->length + (path[root->length] == '/');
+    Error e = may_be_mapped(p, how) ? open_to_empty(p, root, inside, how, &resource)
+                                    : root->open(root->instance, inside, how, &resource);
     if (e == OK && !resource)
         kernel_crash("resolver: %s: its open said ok and gave nothing", path);
     if (e == OK)
@@ -365,6 +414,11 @@ Lock *places_updating(OpenResource *o)
 FileDatabase **places_database(OpenResource *o)
 {
     return &o->database;
+}
+
+Mapping *places_mapping(OpenResource *o)
+{
+    return &o->mapping;
 }
 
 Turns *places_turns(OpenResource *o)

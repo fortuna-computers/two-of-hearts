@@ -50,6 +50,7 @@ const char *error_text(Error e)
     case ERROR_STREAM_MESSAGE_TOO_LONG: return "message too long";
     case ERROR_STOPPED: return "the program is being stopped";
     case ERROR_STREAM_NO_READER: return "nobody reads it any more";
+    case ERROR_BLOCK_MAPPED: return "its size can't change while a program has it mapped";
     }
     return "unknown error";
 }

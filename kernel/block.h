@@ -22,7 +22,8 @@ typedef struct Block Block;
  * ERROR_WRONG_TYPE: it is neither. After an error *block is NULL. */
 Error block_open(const char *path, unsigned how, Block **block);
 
-/* Waits for the calls that are in progress on it. No other may begin. */
+/* Waits for the calls that are in progress on it. No other may begin, and the memory of block_map is
+ * gone. It always closes: an error says that a mapped file couldn't be saved. */
 Error block_close(Block *block);
 
 /* Fewer bytes than asked, or 0: the end. got can be NULL. */
@@ -35,10 +36,17 @@ Error block_write(Block *block, uint64_t position, const void *from, size_t size
 
 Error block_size(Block *block, uint64_t *size);
 
-/* What is new is zeros. */
+/* What is new is zeros. ERROR_BLOCK_MAPPED here, or from a write past the end: somebody has it
+ * mapped, so its size can't change. */
 Error block_resize(Block *block, uint64_t size);
 
 /* Returns when what was written would survive a power cut. */
 Error block_flush(Block *block);
+
+/* All the contents in memory, until block_close: the same memory for all who map it, and for the
+ * calls, also those of streams. A file is saved by a flush of anyone who may write, and when the last
+ * one that mapped it closes. ERROR_NO_MEMORY: it is too big. After an error *memory is NULL. It waits
+ * as a write does. */
+Error block_map(Block *block, void **memory);
 
 #endif

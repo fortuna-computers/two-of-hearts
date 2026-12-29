@@ -621,6 +621,43 @@ static void write_takes_less(void)
     block_write(block, 0, "abc", 3, NULL);
 }
 
+static Error map_nothing(Resource *resource, void **memory)
+{
+    (void)resource;
+    (void)memory;
+    return OK;
+}
+
+static Error size_of_nothing(Resource *resource, uint64_t *size)
+{
+    (void)resource;
+    *size = 0;
+    return OK;
+}
+
+static Error open_mapping_nothing(void *instance, const char *inside, unsigned how,
+                                  Resource **resource)
+{
+    static Resource block = { .type = RESOURCE_BLOCK, .size = size_of_nothing, .map = map_nothing };
+
+    (void)instance;
+    (void)inside;
+    (void)how;
+    *resource = &block;
+    return OK;
+}
+
+static void map_gives_nothing(void)
+{
+    Block *block;
+    void *memory;
+
+    resolver_init();
+    resolver_add("card", open_mapping_nothing, NULL);
+    block_open("/dev/card", OPEN_READ, &block);
+    block_map(block, &memory);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -684,6 +721,7 @@ static const struct {
     { "open-gives-nothing", open_gives_nothing },
     { "write-takes-nothing", write_takes_nothing },
     { "write-takes-less", write_takes_less },
+    { "map-gives-nothing", map_gives_nothing },
 };
 
 void kernel_main(void)

@@ -197,13 +197,11 @@ None of the functions waits for something to happen, and all may run in any thre
 | `read`, `write` | stream | what is possible now, or `ERROR_NOTHING_NOW`: [Writing a module with a stream](stream.md#writing-a-module-with-a-stream) |
 | `read_at`, `write_at` | block, file | at this position. Fewer bytes read than asked: the end. A write takes all, or says why not. [One change at a time](block.md#who-writes-at-the-same-time) |
 | `size`, `resize`, `flush` | block, file | |
-| `map` | block | its memory, if it is there already |
+| `map` | block | its memory, if it is there already, for [`block_map`](block.md#mapping). It must stay, with the same `size`, while it is open. A file needs none: the resolver reads it into memory |
 | `replace` | file | gives it all its new contents, or changes nothing: [Files that are open](folder.md#files-that-are-open). Without it, the file is read-only |
 | `name` | file | its name now, without the folder, in `NAME_SIZE` bytes; `ERROR_NOT_FOUND` after it was removed |
 | `target` | link | where it leads |
 | `close` | any | the last one that had it open closed it. Can be NULL |
-
-The resolver doesn't call `map` yet.
 
 ### DbValue
 

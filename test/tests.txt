@@ -66,7 +66,9 @@ rom                 test/kernel/rom.c                   fresh
 resolver            test/kernel/resolver.c              fresh
 streams             test/kernel/streams.c               fresh
 memory-streams      test/kernel/memory-streams.c        fresh
+memory-blocks       test/kernel/memory-blocks.c         fresh
 file-streams        test/kernel/file-streams.c          fresh
+mapped-files        test/kernel/mapped-files.c          fresh
 resolver-cards      test/kernel/resolver-cards.c        fresh
 database            test/kernel/database.c              fresh
 database-keys       test/kernel/database-keys.c         fresh

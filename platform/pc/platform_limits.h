@@ -30,7 +30,7 @@
 
 /* ---- Free memory ---- */
 
-#define MEMORY_KEPT_FREE (2 * 1024 * 1024) /* what /tmp, databases of files and new streams must leave */
+#define MEMORY_KEPT_FREE (2 * 1024 * 1024) /* what /tmp, and other files and streams in memory, must leave */
 #define MEMORY_WARNING (1024 * 1024)       /* under this, "check" says so */
 
 #endif

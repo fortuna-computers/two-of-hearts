@@ -6,12 +6,14 @@ Each call says where, so a block has no position to share. It is for the kernel:
 To go through a file from start to end, or to use the same code for a file and a device, open it as a
 [stream](stream.md). A file can be open in both ways at once, and all see each change at once.
 
-No module of the OS gives a block yet, and mapping one into memory isn't built.
+No module of the OS gives a block yet. [Blocks in memory](memory-block.md) are there for those that will.
 
 - [Who writes at the same time](#who-writes-at-the-same-time)
+- [Mapping](#mapping)
 - [Errors](#errors)
 - [Functions](#functions)
 - [Inside: bytes.h](#inside-bytesh)
+- [Inside: mapping.h](#inside-mappingh)
 
 ## Who writes at the same time
 
@@ -21,7 +23,37 @@ size. The others wait in order of arrival. So a write at the end never lands in 
 There is no time limit, since the one that writes never waits for an event. Only threads of
 [`thread_create`](platform.md) can wait: in any other, it is a kernel crash if somebody else is writing.
 
-Reading doesn't wait for this turn.
+Reading doesn't wait for this turn. A flush does, if the file is mapped.
+
+## Mapping
+
+[`block_map`](#block_map) gives a pointer to all the contents. All who map the same file or block get the same
+memory, and so do the calls, also those of streams: each sees at once what the others write. It lasts until the
+`Block` is closed, and there is no other way to give it back. Whoever has the pointer must be done with it, in
+all threads, before that.
+
+**The size** can't change while anybody has it mapped. A write past the end, another size in `block_resize`, and
+opening with `OPEN_EMPTY` are `ERROR_BLOCK_MAPPED`, and nothing changes. A stream with `OPEN_END` opens, but its
+writes are refused.
+
+**A file** is read into memory by the first who maps it, whole. That must leave
+[`MEMORY_KEPT_FREE`](platform.md#platform_limitsh) free, or it is `ERROR_NO_MEMORY`. It is saved:
+
+- at a `block_flush` or `stream_flush` of anyone who opened it with `OPEN_WRITE`
+- when the last `Block` that mapped it closes, whoever that is
+
+A save reads the file again, in pieces of 4 KB, and writes only those that differ. So a file that nobody changed
+isn't written, and keeps its date.
+
+- If all who mapped it opened it only to read, and no call wrote to it, it is never saved. Nothing stops them
+  from writing through the pointer, and the others see that.
+- What somebody writes through the pointer during a save may go to the disk half old and half new. The next save
+  corrects it.
+- Unlike `replace`, a save isn't all or nothing: a power cut in the middle leaves some pieces new and some old.
+- If the device goes away, the calls are `ERROR_GONE`, but the memory stays until the last `Block` that mapped
+  it closes. What wasn't saved is lost, and that close says `ERROR_GONE`.
+- Don't open a mapped file as a [database](database.md#files), nor the reverse. Nothing refuses it yet, and one
+  would overwrite the changes of the other.
 
 ## Errors
 
@@ -32,6 +64,7 @@ Besides those of [`resolver_open`](resolver.md#resolver_open) and the module's o
 |---|---|
 | `ERROR_FILE_READ_ONLY` | a change, and it was opened without `OPEN_WRITE` |
 | `ERROR_FILE_TOO_BIG` | it would end beyond 64 bits, or what the card can have |
+| `ERROR_BLOCK_MAPPED` | a change of size, and somebody has it [mapped](#mapping) |
 | `ERROR_GONE` | the device went away |
 | `ERROR_NOT_SUPPORTED` | the module can't do this with its block |
 | `ERROR_STOPPED` | the program is being stopped, while it waited to write |
@@ -56,6 +89,9 @@ Error block_close(Block *block);
 ```
 
 Waits for the calls that other threads have in progress on it. No call may begin on it from then on.
+
+It always closes. An error says that this was the last one with the file mapped, and that it couldn't be
+[saved](#mapping).
 
 ### block_read
 
@@ -106,7 +142,30 @@ Cuts it, or adds zeros. If they don't fit, nothing changes.
 Error block_flush(Block *block);
 ```
 
-Returns when what was written would survive a power cut. `OK` if the module has nothing to do.
+Returns when what was written would survive a power cut. `OK` if the module has nothing to do. It saves a
+[mapped](#mapping) file, if this `Block` has `OPEN_WRITE`.
+
+### block_map
+
+```c fragment
+Error block_map(Block *block, void **memory);
+```
+
+Gives the memory with all the contents, until `block_close`: see [Mapping](#mapping). Called again, it gives the
+same pointer. With size 0 there is a pointer too, to nothing. After an error `*memory` is NULL. A block whose
+module has no `map` is `ERROR_NOT_SUPPORTED`; a file never is. A file that ends before its size says is
+`ERROR_FILE_DAMAGED`.
+
+```c fragment
+Block *block;
+void *memory;
+
+if (block_open("/sd/scores", OPEN_WRITE, &block) == OK) {
+    if (block_map(block, &memory) == OK)
+        ((uint32_t *)memory)[3]++;
+    block_close(block); /* saves it */
+}
+```
 
 ## Inside: bytes.h
 
@@ -116,3 +175,17 @@ flushing what is open, at a position, with the turn to write. `stream.c` and `bl
 all who have a file open share one resource, also those who only read.
 
 A `write_at` that says `OK` without taking all is a kernel crash.
+
+## Inside: mapping.h
+
+`kernel/resolver/mapping.h` has the `Mapping`: the memory, its size, how many `Block`s have it, and whether it may
+have to be saved. There is one in each open resource, and not in the module's, since it must outlive the device.
+`bytes.c` asks it first, in each call.
+
+- It changes only with the turn to write and its own lock, so either is enough to look at it. The calls copy with
+  the lock.
+- A save has only the turn, so who reads doesn't wait for the disk.
+- After the file, the memory has 4 KB more, where a save reads each piece. So a save never fails for lack of
+  memory.
+- `OPEN_EMPTY` is done by the module's `open`. If anything of the device is open, the resolver first opens the
+  file only to read, to learn whether it is the mapped one.

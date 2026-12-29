@@ -5,6 +5,7 @@
 #include "part.h"
 #include "resolver.h"
 #include "resolver/db-file.h"
+#include "resolver/mapping.h"
 
 /* Opens what is at a clean path ("" is "/"), without following any link. *from is the length of the
  * path of who has it: what is after it is inside the module. */
@@ -23,6 +24,9 @@ Turns *places_turns(OpenResource *open);
 /* Its values, if it is a file that somebody has open as a database; or NULL. Only for db-file.c, under
  * places_updating, or by who uses them. */
 FileDatabase **places_database(OpenResource *open);
+
+/* What is mapped of it. It stays until the last user closes it, also without the device. */
+Mapping *places_mapping(OpenResource *open);
 
 /* One more user of what is open already, who closes it with resolver_close. */
 void places_hold(OpenResource *open);
