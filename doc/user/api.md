@@ -1,4 +1,4 @@
-# Calls for programs
+# Two of Hearts API calls
 
 Everything that a program can ask of Two of Hearts, in one page: what exists, what is built but not open to
 programs yet, and what is only planned. Each group links to the page with all the rules, where there is one.
@@ -30,18 +30,29 @@ programs of this repository use them.
 
 ## All the calls
 
+**[The program itself](#the-program-itself)**
+
 | Call | | |
 |---|---|---|
 | [`program_exit`](#the-program-itself) | ends the program | now |
 | [`sleep_ms`](#the-program-itself) | waits | now, until `res_wait` |
 | [`log_text`](#the-program-itself) | writes a line in the log | now, until `/dev/log` |
-| [`introspect`](#debugging) | looks into a driver or module | now |
+
+**[Streams](#streams)**
+
+| Call | | |
+|---|---|---|
 | [`stream_open`](#streams) | opens a path as a stream | built |
 | [`stream_close`](#streams) | closes it | built |
 | [`stream_read`](#streams) | reads what there is | built |
 | [`stream_read_from`](#streams) | the same, and says who sent it | built |
 | [`stream_write`](#streams) | writes all of it | built |
 | [`stream_move`](#streams) | changes the position in a file | built |
+
+**[Blocks](#blocks)**
+
+| Call | | |
+|---|---|---|
 | [`block_open`](#blocks) | opens a path as a block | built |
 | [`block_close`](#blocks) | closes it | built |
 | [`block_read`](#blocks) | reads at a position | built |
@@ -49,6 +60,11 @@ programs of this repository use them.
 | [`block_size`](#blocks) | says the size | built |
 | [`block_resize`](#blocks) | changes the size | built |
 | [`block_map`](#blocks) | gives the contents as memory | built |
+
+**[Databases and folders](#databases-and-folders)**
+
+| Call | | |
+|---|---|---|
 | [`db_open`](#databases-and-folders) | opens a path as a database | built |
 | [`db_close`](#databases-and-folders) | saves and closes it | built |
 | [`db_undo`](#databases-and-folders) | forgets the changes not saved | built |
@@ -61,19 +77,55 @@ programs of this repository use them.
 | [`db_keys_next`](#going-through-the-values) | gives the next value | built |
 | [`db_keys_enter`](#going-through-the-values) | goes into the last one given | built |
 | [`db_keys_end`](#going-through-the-values) | ends the listing | built |
+
+**[Any open resource](#any-open-resource)**
+
+| Call | | |
+|---|---|---|
 | [`res_wait`](#any-open-resource) | waits for several streams | planned |
 | [`res_flush`](#any-open-resource) | saves now | planned |
 | [`res_lock`](#any-open-resource) | takes the lock of a resource | planned |
 | [`res_unlock`](#any-open-resource) | gives it back | planned |
+
+**[Copying and moving files](#copying-and-moving-files)**
+
+| Call | | |
+|---|---|---|
 | [`file_copy`](#copying-and-moving-files) | copies a file or folder | planned |
 | [`file_move`](#copying-and-moving-files) | moves a file or folder | planned |
+
+**[Starting programs](#starting-programs)**
+
+| Call | | |
+|---|---|---|
 | [`process_start`](#starting-programs) | starts another program | planned |
 | [`process_replace`](#starting-programs) | turns into another program | planned |
 | [`process_register`](#starting-programs) | gives the program a name | planned |
+
+**[Inherited resources](#inherited-resources)**
+
+| Call | | |
+|---|---|---|
 | [`get_inherited_...`](#inherited-resources) | get what the parent gave (3 calls) | planned |
+
+**[Threads](#threads)**
+
+| Call | | |
+|---|---|---|
 | [`thread_start`](#threads) | starts a thread | planned |
 | [`thread_number`](#threads) | says which thread this is | planned |
+
+**[Memory](#memory)**
+
+| Call | | |
+|---|---|---|
 | [`memory_more`](#memory) | gives more memory | planned |
+
+**[Debugging](#debugging)**
+
+| Call | | |
+|---|---|---|
+| [`introspect`](#debugging) | looks into a driver or module | now |
 
 ## What is common to all
 
