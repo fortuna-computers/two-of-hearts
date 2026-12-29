@@ -70,7 +70,27 @@ static const KshellCommand some[] = {
     { "show", "[PART] [VALUE]", "", true, run_show, complete_show },
     { 0 },
 };
+
+/* Paths: what comes after "to " depends on the folder of the word, as with those of path.c. */
+static const char *complete_to(unsigned count, char **words, unsigned n)
+{
+    static const char *const names[] = {
+        "disk/", "my a", "my b", "one file", "say \"hi\"", "end\\", "an end\\", "plain", NULL
+    };
+    static const char *const in_disk[] = { "disk/song", "disk/two songs/", "disk/x y/", NULL };
+    static char longest[LINE_BYTES + 100];
+    static const char *const in_long[] = { longest, NULL };
+
+    memset(longest, 'z', sizeof longest - 1);
+    longest[0] = 'L';
+    if (count != 1)
+        return NULL;
+    return words[0][0] == 'L' ? in_long[n] : strncmp(words[0], "disk/", 5) == 0 ? in_disk[n] :
+                                                                                 names[n];
+}
+
 static const KshellCommand others[] = {
+    { "to", "PATH", "", true, run_show, complete_to },
     { "shout", "ADDRESS BYTE...", "", true, run_show, NULL },
     { "any", "[WORD...]", "", true, run_show, NULL },
     { 0 },
@@ -126,7 +146,8 @@ static void check_tab(const char *before, const char *after, const char *several
     snprintf(text, sizeof text, "%.*s%s", (int)cursor, before, before + cursor + 1);
     line_set(&line, text);
     line.cursor = cursor;
-    CHECK(command_complete(tables, &line) == (several != NULL));
+    CHECK(command_complete(tables, &line) ==
+          (several ? TAB_SEVERAL : strcmp(before, after) ? TAB_CHANGED : TAB_NOTHING));
     snprintf(got, sizeof got, "%.*s|%s", (int)line.cursor, line.text, line.text + line.cursor);
     CHECK(strcmp(got, after) == 0);
     if (several) {
@@ -145,7 +166,7 @@ static void test_tab(void)
     check_tab("none|", "none |", NULL);
     check_tab("s|", "sho|", NULL); /* the common part */
     check_tab("sho|", "sho|", "show  shout  \n");
-    check_tab("|", "|", "none  show  shout  any  \n");
+    check_tab("|", "|", "none  show  to  shout  any  \n");
     check_tab("x|", "x|", NULL);
     check_tab("  n|", "  none |", NULL);
     check_tab("n| x", "none | x", NULL);
@@ -160,8 +181,9 @@ static void test_tab(void)
     check_tab("show sound volume |", "show sound volume |", NULL);
     check_tab("none |", "none |", NULL);
     check_tab("other |", "other |", NULL);
-    check_tab("show \"so|", "show \"so|", NULL); /* quotes are left alone */
-    check_tab("show \"so\"|", "show \"so\"|", NULL);
+    check_tab("show \"so|", "show \"sound\" |", NULL); /* who typed quotes keeps them */
+    check_tab("show \"so\"|", "show \"sound\" |", NULL);
+    check_tab("show \"s|", "show \"s|", "sound  sd  \n");
 
     /* No room for the rest. */
     memset(longest, ' ', LINE_BYTES);
@@ -171,10 +193,53 @@ static void test_tab(void)
     check_tab(longest, longest, NULL);
 }
 
+/* Words that need quotes, and folders. */
+static void test_tab_quotes(void)
+{
+    char long_line[LINE_BYTES + 2], wanted[LINE_BYTES + 2];
+
+    check_tab("to d|", "to disk/|", NULL); /* no space after a folder */
+    check_tab("to disk/|", "to disk/|", "disk/song  disk/two songs/  disk/x y/  \n");
+    check_tab("to disk/s|", "to disk/song |", NULL);
+    check_tab("to disk/t|", "to \"disk/two songs/|", NULL);
+    check_tab("to \"disk/x|", "to \"disk/x y/|", NULL);
+    check_tab("to \"di|", "to \"disk/|", NULL);
+    check_tab("to disk/\"x\"|", "to \"disk/x y/|", NULL);
+    check_tab("to o|", "to \"one file\" |", NULL);
+    check_tab("to o| x", "to \"one file\" | x", NULL); /* in the middle */
+    check_tab("to o|x", "to \"one file\" |x", NULL);
+    check_tab("to \"one f|", "to \"one file\" |", NULL);
+    check_tab("to \"one file\"|", "to \"one file\" |", NULL);
+    check_tab("to one f|", "to one f|", NULL); /* two words */
+    check_tab("to m|", "to \"my |", NULL);    /* the common part ends in a space */
+    check_tab("to \"my |", "to \"my |", "my a  my b  \n");
+    check_tab("to \"my\"|", "to \"my |", NULL);
+    check_tab("to \"my a|", "to \"my a\" |", NULL);
+    check_tab("to s|", "to \"say \\\"hi\\\"\" |", NULL);
+    check_tab("to \"say \\\"|", "to \"say \\\"hi\\\"\" |", NULL);
+    check_tab("to e|", "to end\\ |", NULL);
+    check_tab("to a|", "to \"an end\"\\ |", NULL); /* or the \ would keep the quote open */
+    check_tab("to \"q|", "to \"q|", NULL);
+
+    /* The quotes don't fit, or just. */
+    memset(long_line, ' ', LINE_BYTES);
+    memcpy(long_line + LINE_BYTES - 12, "to o|", 6);
+    memcpy(wanted, long_line, sizeof wanted);
+    strcpy(wanted + LINE_BYTES - 12, "to o|");
+    check_tab(long_line, wanted, NULL);
+    memmove(long_line, long_line + 2, LINE_BYTES);
+    memcpy(wanted, long_line, sizeof wanted);
+    strcpy(strchr(wanted, 'o') - 1, "to \"one file\" |");
+    CHECK(strlen(wanted) == LINE_BYTES + 1);
+    check_tab(long_line, wanted, NULL);
+    check_tab("to L|", "to L|", NULL);
+}
+
 void kernel_main(void)
 {
     test_words();
     test_run();
     test_tab();
+    test_tab_quotes();
     test_end();
 }

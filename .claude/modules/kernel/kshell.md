@@ -21,6 +21,8 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/command.c` | The tables of commands, words, Tab, `help` |
 | `kshell/commands-basic.c` | `log`, `restart`, `exit` |
 | `kshell/commands-parts.c` | `show`, `set`, `do` |
+| `kshell/path.c` | The current folder, words to whole paths, the prompt, and Tab for paths |
+| `kshell/commands-folders.c` | `cd`, `ls` |
 | `kshell/commands-system.c` | `ps`, `tasks`, `heap`, `ram`, `wram` |
 | `kshell/crash.c` | After a kernel crash: finds the screen, shows the reason, and starts the same loop alone |
 | `kshell/check.c` | `check`: the parts, the free memory, the stacks |
@@ -28,6 +30,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `test/kshell/*.c` | Each part alone, also on the board; `less.c` has the output too, and `line.c` UTF-8 |
 | `test/kshell/output.h` | Runs a command and compares its output, with what is in red |
 | `test/pc/kshell-parts.c` | `show`, `set`, `do` on the emulator's own drivers |
+| `test/pc/kshell-folders.c` | `cd`, `ls` and Tab with paths, on `/tmp` |
 | `test/pc/kshell-system.c` | `ps`, and `ram` where the memory ends |
 | `test/kshell/stack.c` | How much stack kshell needs |
 | `test/nano/kshell.c` | On the board: opened by an interrupt, typed in by `scripts/pc_link/board_tests.py` |
@@ -44,7 +47,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - A terminal smaller than 20x4 is taken as one that didn't answer. Why: the prompt and the `less` mode need some room.
 - **2026-12-26, The commands, as built (4.2d).**
   - The text of a command's arguments also says how many it accepts. Why: one place to say it, so help and check can't disagree.
-  - Tab leaves words with quotes alone. Why: no name that it completes has spaces yet. (Until 4.3a, with paths.)
+  - Tab leaves words with quotes alone. Why: no name that it completes has spaces yet. (Replaced by 4.3a: Tab takes a word with quotes, and puts them.)
 - **2026-12-26, The end of the kernel turns the log's console on (4.2d).** `kernel_stop` and `kernel_restart` do it. Why: otherwise nothing would show while the computer stops with kshell open. The missed lines come after an empty line, since the cursor may be after the prompt.
 - **2026-12-26, The screen and the keyboards, as built (4.2e).**
   - When the screen restarts with kshell open, the title, the end of the last output and the line are shown again in both places. Why: the size may have changed, and it is one path for both.

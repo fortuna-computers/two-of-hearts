@@ -31,6 +31,7 @@ pc-link-connection  test/kernel/pc-link-connection.c
 kshell-line         test/kshell/line.c
 kshell-less         test/kshell/less.c
 kshell-command      test/kshell/command.c
+kshell-path         test/kshell/path.c
 kshell-cable        test/kshell/cable.c
 kshell-display      test/kshell/display.c
 kshell-keyboard     test/kshell/keyboard.c

@@ -140,7 +140,7 @@ How the two sides talk is in [kernel-kshell.md](kernel-kshell.md#commands-from-a
 To act as a person instead:
 
 `computer.type("\x1c")` opens [kshell](../user/kshell.md), and then `type("show fs\r")` types in
-it. What it shows comes in the log; `wait_log("kshell> ")` finds its prompt.
+it. What it shows comes in the log; `wait_log("kshell> ")` finds its prompt, as long as nobody used `cd`.
 
 While it is open, requests wait, and that time doesn't count towards their limit. It counts in
 `wait_log`.

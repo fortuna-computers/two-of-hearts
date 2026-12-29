@@ -2,6 +2,8 @@
 #include "internal.h"
 #include "kernel.h"
 #include "part.h"
+#include "ramdisk.h"
+#include "resolver.h"
 #include "test.h"
 
 #define MOST (8 * 1024)
@@ -30,6 +32,21 @@ static void run_commands(void)
         command_run(kshell_commands, lines[i]);
         output_finish();
     }
+}
+
+/* Those that only work before a crash, in a thread of their own. */
+static void use_folders(void)
+{
+    static const char *const lines[] = { "cd /tmp", "ls", "ls /", "ls none", "cd" };
+    static KshellLine line;
+
+    for (size_t i = 0; i < sizeof lines / sizeof lines[0]; i++) {
+        output_clear();
+        command_run(kshell_commands, lines[i]);
+        output_finish();
+    }
+    line_set(&line, "ls /t");
+    CHECK(command_complete(kshell_commands, &line) == TAB_CHANGED);
 }
 
 /* What the loop of kshell does with keys and output, on the cable. */
@@ -95,15 +112,20 @@ void kernel_main(void)
 {
     char text[100];
 
+    resolver_init();
+    ramdisk_init();
     part_register(&part);
     view_prepare();
     size_t nothing = measure(do_nothing);
     size_t commands = measure(run_commands), screen = measure(use_screen);
+    size_t folders = measure(use_folders);
 
-    snprintf(text, sizeof text, "\nstack: %zu for nothing, %zu for commands, %zu for the screen\n",
-             nothing, commands, screen);
+    snprintf(text, sizeof text,
+             "\nstack: %zu for nothing, %zu for commands, %zu for the screen, %zu for folders\n",
+             nothing, commands, screen, folders);
     test_print(text);
     CHECK(nothing > 0 && commands > nothing && screen > nothing);
     CHECK(commands < nothing + MOST && screen < nothing + MOST);
+    CHECK(folders < KSHELL_WORK_STACK_SIZE / 4 * 3);
     test_end();
 }

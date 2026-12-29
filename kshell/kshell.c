@@ -16,8 +16,6 @@
 #include "process.h"
 #include "version.h" /* the Makefile writes it */
 
-#define PROMPT "kshell> "
-
 static _Atomic(Thread *) kshell_thread;
 static Thread *work_thread;
 static atomic_bool asked;
@@ -264,18 +262,37 @@ static void show_again(void)
 
 /* ---- Typing ---- */
 
+static TabResult tab_result;
+
+static void complete_line(void)
+{
+    tab_result = command_complete(kshell_commands, &line);
+}
+
+static void list_candidates(void)
+{
+    command_list(kshell_commands, &line);
+}
+
+/* In the other thread, since a folder may get stuck. */
+static void run_tab(void (*function)(void))
+{
+    if (part_after_crash())
+        function();
+    else
+        run_in_other_thread(function, "Tab", ASK_ON_BOTH);
+}
+
 /* A second Tab, when the first could add nothing, shows what the word may be. */
 static void press_tab(bool again)
 {
-    size_t size = line.size;
-    bool several = command_complete(kshell_commands, &line);
-
-    if (line.size != size)
+    run_tab(complete_line);
+    if (tab_result == TAB_CHANGED)
         history_changed(&history);
-    if (!several || !again)
+    if (tab_result != TAB_SEVERAL || !again)
         return;
     output_clear();
-    command_list(kshell_commands, &line);
+    run_tab(list_candidates);
     view_print(COLOR_NORMAL, "\n");
     show_output();
 }
@@ -287,7 +304,7 @@ static bool read_line(void)
 
     line_set(&line, "");
     for (;;) {
-        line_show(&line, COLOR_TITLE, PROMPT);
+        line_show(&line, COLOR_TITLE, path_prompt(view_columns()));
         before = key;
         key = view_wait_key();
         if (key == KEY_ENTER)

@@ -1,5 +1,6 @@
-/* Shared by the files of kshell/ (and test/kshell) only. Nothing here allocates memory, and local
- * variables stay small: the same code is to run after a crash, on what is left of a stack. */
+/* Shared by the files of kshell/ (and test/kshell) only. Local variables stay small, and nothing here
+ * allocates memory, but for complete_path: the same code is to run after a crash, on what is left of
+ * a stack. */
 #ifndef KSHELL_INTERNAL_H
 #define KSHELL_INTERNAL_H
 
@@ -204,6 +205,9 @@ void line_set(KshellLine *line, const char *text);
 /* At the cursor. False, and nothing changes, if it doesn't fit. */
 bool line_insert(KshellLine *line, const char *text, size_t size);
 
+/* The same, in place of what is from there to the cursor. */
+bool line_replace(KshellLine *line, size_t from, const char *text, size_t size);
+
 /* True if the text changed. */
 bool line_key(KshellLine *line, KshellKey key);
 
@@ -263,8 +267,9 @@ typedef struct {
     bool after_crash; /* works then too */
     void (*run)(unsigned count, char **words); /* without the command's name */
     /* Candidate number n for the last word, which may be only begun; NULL after the last one, for
-     * which nothing needs to be checked. One that ends in "." is only the beginning of a word. It
-     * is used before the next call. May be NULL. */
+     * which nothing needs to be checked. One that ends in "." or "/" is only the beginning of a
+     * word. It is used before the next call. Who asks for number 0 goes on until NULL. May be
+     * NULL. */
     const char *(*complete)(unsigned count, char **words, unsigned n);
 } KshellCommand;
 
@@ -275,6 +280,7 @@ extern const KshellCommand basic_commands[]; /* commands-basic.c */
 extern const KshellCommand parts_commands[]; /* commands-parts.c */
 extern const KshellCommand check_commands[]; /* check.c */
 extern const KshellCommand system_commands[]; /* commands-system.c */
+extern const KshellCommand folders_commands[]; /* commands-folders.c */
 
 #define MAX_WORDS (LINE_BYTES / 2 + 1)
 
@@ -284,10 +290,38 @@ bool split_words(char *text, char *words[MAX_WORDS], unsigned *count);
 /* Its output, errors included, goes to kshell_print. */
 void command_run(CommandTables tables, const char *line);
 
-/* Tab. Completes the word at the cursor as far as its candidates agree. True if it had several and
- * nothing could be added: then command_list prints them. */
-bool command_complete(CommandTables tables, KshellLine *line);
+typedef enum {
+    TAB_NOTHING,
+    TAB_CHANGED,
+    TAB_SEVERAL, /* nothing could be added, but command_list prints what the word may be */
+} TabResult;
+
+/* Tab. Completes the word at the cursor as far as its candidates agree, between quotes if it needs
+ * them. */
+TabResult command_complete(CommandTables tables, KshellLine *line);
 void command_list(CommandTables tables, const KshellLine *line);
+
+/* ---- Paths (path.c) ---- */
+
+#define PATH_BYTES 1024 /* with the zero, as in the resolver */
+
+/* From a word to a whole path, from the current folder: without ".", ".." and empty names, only as
+ * text, so ".." after a link goes back to where the link is. False, after printing why: too long. */
+bool path_of(const char *word, char path[PATH_BYTES]);
+
+/* The current folder, "/" at first. It stays while kshell is closed. */
+const char *path_folder(void);
+void path_set_folder(const char *path); /* one from path_of */
+
+/* "kshell> " in "/", or else with the folder: its end, if it takes over a third of the columns. Good
+ * until the next call. */
+const char *path_prompt(unsigned columns);
+
+/* For KshellCommand.complete: what is in the folder of this word. Nothing after a crash. */
+const char *complete_path(const char *word, unsigned n);
+
+/* Control characters, which names may have, become "?". */
+void path_hide_controls(char *text);
 
 /* ---- kshell.c ---- */
 

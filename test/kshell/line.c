@@ -173,10 +173,26 @@ static void test_history(void)
     CHECK(line.size == LINE_BYTES && line.text[LINE_BYTES - 1] == 'z');
 }
 
+static void test_replace(void)
+{
+    static char full[LINE_BYTES + 1];
+
+    put("one two three", 7);
+    CHECK(line_replace(&line, 4, "\"2\"", 3) && is("one \"2\" three", 7));
+    CHECK(line_replace(&line, 4, "longer", 6) && is("one longer three", 10));
+    CHECK(line_replace(&line, 0, "", 0) && is(" three", 0));
+    memset(full, 'x', LINE_BYTES);
+    put(full, 3);
+    CHECK(!line_replace(&line, 1, "abc", 3) && is(full, 3));
+    full[1] = full[2] = 'y';
+    CHECK(line_replace(&line, 1, "yy", 2) && is(full, 3));
+}
+
 void kernel_main(void)
 {
     test_utf8();
     test_keys();
+    test_replace();
     test_longest();
     test_visible();
     test_history();

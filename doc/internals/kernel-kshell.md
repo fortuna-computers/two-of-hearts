@@ -29,7 +29,7 @@ Then the thread `kshell`:
 5. gives the screen and the keyboards back, turns the log's console on, and lets the programs
    and the PC link go on.
 
-A command runs in `kshell-work`, while `kshell` waits, and so do steps 2, 3 and 5. After 5
+A command runs in `kshell-work`, while `kshell` waits, and so do Tab and steps 2, 3 and 5. After 5
 seconds `kshell` [asks](../user/kshell.md#when-something-is-stuck) whether to go on waiting. A
 command shows nothing by itself: its output
 is kept, and shown when it ends.
@@ -81,9 +81,11 @@ pixels <--- display.c <-+
 - `output.c` keeps the output: at most 128 KB, the platform's
   [`KSHELL_OUTPUT_SIZE`](platform.md#platform_limitsh). A byte from 0x10 to 0x1f in it is the color of
   what follows.
+- `path.c` has the current folder, turns words into paths, and offers paths to Tab.
 - `line.c`, `less.c` and the parsers keep their state in structs, so tests use them alone.
 
-Nothing in it allocates memory, and local variables are small.
+Local variables are small, and only what doesn't work after a crash allocates memory: `cd`, `ls` and the
+paths of Tab.
 
 ## Commands from a script
 
@@ -159,10 +161,23 @@ A new table also goes in `kshell_commands`, in `command.c`. The fields, in order
   use [`mem_accessible`](platform.md#mem_accessible) before it follows an address.
 - The function. `words` doesn't have the command's name.
 - What Tab offers: a function that returns candidate number `n` for the last word, or NULL
-  after the last one. NULL if there is nothing to offer. A candidate that ends in `.` is only
-  the beginning of a word, so no space follows it.
+  after the last one. NULL if there is nothing to offer. A candidate that ends in `.` or `/` is
+  only the beginning of a word, so no space follows it. Who asks for number 0 goes on until NULL,
+  so the function may keep something open meanwhile. It has the word without its quotes, and
+  gives candidates without them: `command.c` puts them. It runs in `kshell-work`, or after a
+  crash in the thread that crashed.
 
 An error is printed too, with `COLOR_ERROR`.
+
+A command that takes a path gets the whole one with `path_of`, which prints the error by itself, and
+has `complete_path` for Tab:
+
+```c fragment
+static char path[PATH_BYTES]; /* 1 KB: not for the stack */
+
+if (!path_of(words[0], path))
+    return;
+```
 
 The commands on drivers and modules, in `commands-parts.c`, know none of them: they use the
 tables of [parts](parts.md), so a new value or action appears by itself.

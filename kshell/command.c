@@ -116,25 +116,48 @@ void command_run(CommandTables tables, const char *line)
 /* The word that ends at the cursor, and those before it. */
 typedef struct {
     CommandTables tables;
-    char text[LINE_BYTES + 2];
+    size_t start; /* of the word, in the line */
+    bool quotes;  /* it has some */
+    char text[LINE_BYTES + 2]; /* with a quote more */
     char *words[MAX_WORDS + 1];
     unsigned count; /* at least 1: the last one may be empty */
 } Tab;
 
 static Tab tab;
 
-/* False if it can't be completed: names never need quotes. */
+/* Finds where the word starts, as split_words does. True if its quotes are still open. */
+static bool find_start(const KshellLine *line)
+{
+    bool quoted = false;
+
+    tab.start = 0;
+    tab.quotes = false;
+    for (size_t i = 0; i < line->cursor; i++) {
+        if (line->text[i] == '"') {
+            tab.quotes = true;
+            if (!quoted || line->text[i - 1] != '\\')
+                quoted = !quoted;
+        } else if (line->text[i] == ' ' && !quoted) {
+            tab.start = i + 1;
+            tab.quotes = false;
+        }
+    }
+    return quoted;
+}
+
+/* False if it can't be completed. */
 static bool read_tab(CommandTables tables, const KshellLine *line)
 {
+    size_t size = line->cursor;
+
     tab.tables = tables;
-    memcpy(tab.text, line->text, line->cursor);
-    tab.text[line->cursor] = '\0';
-    char *space = strrchr(tab.text, ' ');
-    if (strchr(space ? space : tab.text, '"'))
+    memcpy(tab.text, line->text, size);
+    if (find_start(line))
+        tab.text[size++] = '"';
+    tab.text[size] = '\0';
+    if (!split_words(tab.text, tab.words, &tab.count)) /* a "\" just before the cursor */
         return false;
-    if (!split_words(tab.text, tab.words, &tab.count))
-        return false;
-    if (line->cursor == 0 || line->text[line->cursor - 1] == ' ')
+    if (tab.start == line->cursor)
         tab.words[tab.count++] = tab.text + sizeof tab.text - 1; /* always zero */
     return true;
 }
@@ -162,14 +185,42 @@ static const char *next_candidate(unsigned *n)
     }
 }
 
-bool command_complete(CommandTables tables, KshellLine *line)
+/* As it is typed, between quotes if it needs them or had them. Only a complete word gets the last
+ * quote, and a space. Returns the size. */
+static size_t write_word(const char *word, bool complete, char to[2 * LINE_BYTES + 5])
 {
+    bool quotes = tab.quotes || strpbrk(word, " \"");
+    size_t length = strlen(word), inside = length, size = 0;
+
+    /* A "\" at the end goes after the last quote, or it would take its meaning away. */
+    while (quotes && complete && inside > 0 && word[inside - 1] == '\\')
+        inside--;
+    if (quotes)
+        to[size++] = '"';
+    for (size_t i = 0; i < inside; i++) {
+        if (word[i] == '"')
+            to[size++] = '\\';
+        to[size++] = word[i];
+    }
+    if (quotes && complete)
+        to[size++] = '"';
+    memcpy(to + size, word + inside, length - inside);
+    size += length - inside;
+    if (complete)
+        to[size++] = ' ';
+    return size;
+}
+
+TabResult command_complete(CommandTables tables, KshellLine *line)
+{
+    /* A longer candidate is cut, and then doesn't fit in the line, which has a command too. */
+    static char written[2 * LINE_BYTES + 5];
     static char common[LINE_BYTES + 2];
     unsigned n = 0, found = 0;
     const char *candidate;
 
     if (!read_tab(tables, line))
-        return false;
+        return TAB_NOTHING;
     size_t typed = strlen(tab.words[tab.count - 1]);
     while ((candidate = next_candidate(&n)) != NULL) {
         size_t same = 0;
@@ -183,14 +234,13 @@ bool command_complete(CommandTables tables, KshellLine *line)
         common[same] = '\0';
     }
     if (found == 0)
-        return false;
-    if (found == 1 && common[strlen(common) - 1] != '.')
-        strcat(common, " ");
-    size_t more = strlen(common) - typed;
-    if (more == 0)
-        return true;
-    line_insert(line, common + typed, more);
-    return false;
+        return TAB_NOTHING;
+    char last = common[0] ? common[strlen(common) - 1] : '\0';
+    bool complete = found == 1 && last != '.' && last != '/';
+    if (!complete && strlen(common) == typed)
+        return TAB_SEVERAL;
+    size_t size = write_word(common, complete, written);
+    return line_replace(line, tab.start, written, size) ? TAB_CHANGED : TAB_NOTHING;
 }
 
 void command_list(CommandTables tables, const KshellLine *line)
@@ -246,5 +296,6 @@ static const KshellCommand help_commands[] = {
 };
 
 const KshellCommand *const kshell_commands[] = {
-    help_commands, check_commands, parts_commands, system_commands, basic_commands, NULL
+    help_commands, check_commands, parts_commands, folders_commands, system_commands, basic_commands,
+    NULL
 };

@@ -17,6 +17,8 @@ check                       shows only what looks wrong
 show [PART[.VALUE]]         shows the drivers and modules, or one
 set PART.VALUE TEXT...      changes a value of a driver or module
 do PART [ACTION] [WORD...]  runs an action of a driver or module
+cd [PATH]                   goes to a folder, or to /
+ls [PATH]                   shows what is in a folder
 ps [NUMBER]                 shows the programs, or one
 tasks                       shows the kernel's threads and the programs'
 heap                        shows how much memory is free
@@ -59,7 +61,8 @@ kshell>
 - The keys come only from the terminal or the link.
 - All that only looks works: `show`, `check`, `log`, `ps`, `tasks`, `heap`, `ram`, and also
   `wram`.
-- `exit`, most actions of `do` and most changes of `set` say `not after a crash`.
+- `exit`, `cd`, `ls`, most actions of `do` and most changes of `set` say `not after a crash`, and
+  Tab completes no paths.
 - Where a list or a text was damaged, `show` says so.
 - `restart` starts the computer again. In the emulator, Ctrl-C or closing the window ends it.
 - The functions that led to the crash are only in the terminal, above kshell.
@@ -96,6 +99,10 @@ is only in the terminal.
 | `set sound.volume 40` | changes a value |
 | `do sound` | lists the actions of one |
 | `do sound restart` | runs an action |
+| `cd /sd/music` | goes to a [folder](#files-and-other-resources) |
+| `cd` | goes to `/` |
+| `ls` | shows what is in the current folder |
+| `ls /sd/music` | shows what is in another one, or one file |
 | `ps` | lists the [programs](#programs-and-threads) |
 | `ps 12` | shows one |
 | `tasks` | lists the [threads](#programs-and-threads) |
@@ -143,6 +150,38 @@ after 1,000.
 for. A change lasts until the driver or the computer restarts.
 
 `do` prints the action's answer, or `ok`.
+
+## Files and other resources
+
+`cd` goes to a folder, and the prompt then shows it. A path that doesn't begin with `/` starts there.
+The folder is still the same when kshell is closed and opened again. In `/`, where kshell starts,
+the prompt is only `kshell>`; of a long path it shows the end, after `...`.
+
+```
+kshell> cd /sd/music
+kshell /sd/music> ls
+link                               2026-12-28 14:31  best       -> /sd/music/2026
+file            4,182,016          2026-12-28 14:31  song.mp3   read only
+folder                             2026-12-28 14:30  two words
+kshell /sd/music> cd "two words"
+kshell /sd/music/two words> cd ..
+kshell /sd/music>
+```
+
+`ls` has a line for each thing in the folder, by name: its type, its size in bytes, when it was
+changed, its name, and where it leads if it is a link. `executable` and `read only` are its marks.
+What it doesn't have is left empty. Of something that isn't a folder, `ls` shows its own line. An
+empty folder says `nothing here`.
+
+- `.` is the current folder and `..` the one above. After a `cd` through a link, `..` goes back to
+  where the link is, not to the folder above the one where it leads.
+- `ls` of a link to a folder shows what is in that folder. Of a link to anything else, or to
+  nothing, it shows the link.
+- `ls` has no short form, and `*` means nothing.
+- A control character in a name shows as `?`.
+- If the current folder is removed, commands say that it isn't there, until a `cd` to another.
+- Directly in `/` and `/dev` everything is called a folder, whatever it is. `ls` of the thing itself
+  gives the right type.
 
 ## Programs and threads
 
@@ -231,10 +270,14 @@ the line being typed are shown again, in both places.
 | Backspace, Delete | erase a character |
 | Ctrl-U | erases the line |
 | Up, Down | the last 16 lines, also from before kshell was closed |
-| Tab | completes the word: a command, a driver or module, a value, an action |
+| Tab | completes the word: a command, a driver or module, a value, an action, a path |
 | Tab again | shows what the word may be |
 
 A line has at most 255 bytes; what is typed after that is ignored.
+
+A folder that Tab completes ends in `/`, so that another Tab goes on inside it. A name with spaces gets
+the quotes: `ls /sd/mu`, Tab, `tw`, Tab gives `ls "/sd/music/two words/`. The last quote comes with
+the end of the word; after a folder, type it. Tab doesn't offer names with control characters.
 
 ## Long output
 

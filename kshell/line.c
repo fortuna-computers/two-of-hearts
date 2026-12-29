@@ -12,16 +12,22 @@ void line_set(KshellLine *line, const char *text)
     memcpy(line->text, text, size);
 }
 
+bool line_replace(KshellLine *line, size_t from, const char *text, size_t size)
+{
+    size_t kept = line->size - (line->cursor - from);
+
+    if (size > LINE_BYTES - kept)
+        return false;
+    memmove(line->text + from + size, line->text + line->cursor, line->size - line->cursor + 1);
+    memcpy(line->text + from, text, size);
+    line->size = kept + size;
+    line->cursor = from + size;
+    return true;
+}
+
 bool line_insert(KshellLine *line, const char *text, size_t size)
 {
-    if (size > LINE_BYTES - line->size)
-        return false;
-    memmove(line->text + line->cursor + size, line->text + line->cursor,
-            line->size - line->cursor + 1);
-    memcpy(line->text + line->cursor, text, size);
-    line->size += size;
-    line->cursor += size;
-    return true;
+    return line_replace(line, line->cursor, text, size);
 }
 
 /* False if there is nothing there. */
@@ -95,7 +101,7 @@ unsigned line_visible(KshellLine *line, unsigned width, size_t *end)
 
 void line_show(KshellLine *line, KshellColor color, const char *prompt)
 {
-    unsigned before = (unsigned)strlen(prompt);
+    unsigned before = count_columns(prompt, 0, strlen(prompt));
     size_t end;
     /* The last column stays empty: some terminals already go to the next line there. */
     unsigned column = line_visible(line, view_columns() - before - 1, &end);

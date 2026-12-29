@@ -417,8 +417,8 @@ static void check_tab(const char *before, const char *after, const char *several
     static KshellLine line;
 
     line_set(&line, before);
-    test_check(command_complete(kshell_commands, &line) == (several != NULL), __FILE__, number,
-               "several");
+    TabResult result = command_complete(kshell_commands, &line);
+    test_check((result == TAB_SEVERAL) == (several != NULL), __FILE__, number, "several");
     test_check(strcmp(line.text, after) == 0, __FILE__, number, line.text);
     if (!several)
         return;

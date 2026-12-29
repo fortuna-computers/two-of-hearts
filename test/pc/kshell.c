@@ -5,6 +5,8 @@
 #include "kshell.h"
 #include "log.h"
 #include "process.h"
+#include "ramdisk.h"
+#include "resolver.h"
 
 /* ---- The computer ---- */
 
@@ -29,6 +31,8 @@ static void run_computer(void)
     int number;
 
     kshell_ask(); /* before kshell_init: it opens as soon as it can */
+    resolver_init();
+    ramdisk_init();
     processes_init();
     void *file = program_file("log-count", &size);
     CHECK(process_start_file("log-count", file, size, NULL, on_end, NULL, &number) == CODE_OK);
@@ -94,7 +98,7 @@ static void test_pipes(void)
     EXPECT("nonsense: no such command; help lists them\n");
     type("re\t\t\t"); /* one candidate, and then no arguments to complete */
     EXPECT("restart ");
-    type("\x15" "l\tx\n");
+    type("\x15" "lo\tx\n");
     EXPECT("usage: log\n");
 
     kill(computer, SIGQUIT); /* it is already open */
@@ -140,6 +144,34 @@ static void test_pipes(void)
     EXPECT("kshell> ");
 
     kill(computer, SIGINT);
+    check_end();
+    close_pipes();
+}
+
+static void test_folders(void)
+{
+    start_with_pipes();
+    EXPECT("kshell> ");
+    type("cd /\t"); /* one Tab adds nothing, a second lists */
+    EXPECT("kshell> cd /");
+    type("\t");
+    EXPECT("/dev/  /tmp/  \n");
+    EXPECT("kshell> cd /");
+    type("t\t");
+    EXPECT("kshell> cd /tmp/");
+    type("\n");
+    EXPECT("kshell /tmp> ");
+    type("ls\n");
+    EXPECT("nothing here\n");
+    EXPECT("kshell /tmp> ");
+    type("exit\n");
+    EXPECT("test: tick ");
+    kill(computer, SIGQUIT);
+    EXPECT("Nothing looks wrong.\n");
+    EXPECT("kshell /tmp> "); /* it stayed */
+    type("cd\n");
+    EXPECT("kshell> ");
+    kill(computer, SIGTERM);
     check_end();
     close_pipes();
 }
@@ -197,6 +229,7 @@ void kernel_main(void)
         return;
     }
     test_pipes();
+    test_folders();
     test_restart();
     test_terminal();
     test_end();
