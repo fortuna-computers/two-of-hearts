@@ -17,7 +17,7 @@ const char *thread_own_name(void);
 ```
 
    - The first copies the name with the lock of the list held, over what `process_self` does (`kernel/process/process.c`). If 7.8d2 is done, `process_self` no longer searches; the copy stays the same.
-   - The second: the name in `Thread` on the PC, `pcTaskGetName(NULL)` on the Nano. A thread without a name: `"?"`.
+   - The second: the name in `Thread` on the PC, `pcTaskGetName(NULL)` on the Nano. The Nano already has `running_thread_name` (`platform/nano/thread.c`), for itself only: if it fits, it becomes this one, so that there aren't two. A thread without a name: `"?"`.
 2. **`write` of the device `log`** (`kernel/system.c`), and opening with `OPEN_WRITE` is allowed.
    - One call takes at most 4 KB, and whole lines: up to the last newline within them. If the first line alone is longer, it takes that whole line, whatever its length. The last line may have no newline. `stream_write` calls again with the rest (`wait_and_write` in `kernel/resolver/stream.c`), and other writers' turn comes only after the whole text; lines from `log_info` may come in between.
    - `wait_and_write` doesn't look at a stop between two calls that both work. Add that: before each further call, the function of `waits_set_stopped`; `ERROR_STOPPED`, with `*written` as far as it went. Check first whether 7.8b1 already did it.
