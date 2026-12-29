@@ -664,6 +664,17 @@ Tasks 7.8a1 to 7.8e5. Design finished 2026-12-28 (Andre); the calls and the late
 - **Threads**: `thread_start` gives the thread's function a pointer (`modules/kernel/process.md` "A thread gets a pointer, not a list of resources"). The end of the main function ends the program.
 - **`pc-link`** has a number and a folder, with `signals`, so the PC is a parent like any other; kshell isn't a process (DECISIONS "`pc-link` has a folder in `/proc`, kshell doesn't").
 - **Memory**: `memory_more` gives the next piece; at most 8 areas with memory protection.
+- **Interrupting the main thread** (trial 7.8e3, 2026-12-29): it works on the PC and on the Nano with memory protection. Without protection it wasn't tried. Claude recommends building it whole, on both (OPEN_QUESTIONS); the trial's code is only in the local branch `trial/7.8e3` of the Raspberry Pi.
+  - **How, on the PC**: a second Linux signal, whose handler runs on the program's own stack and calls the function. Linux keeps the registers. About 45 lines.
+  - **How, on the Nano**: who asks writes the registers that a function may change (208 bytes) on the program's stack, and makes the thread go on in a few instructions on the gate's page. They keep the floating-point registers and call the function; then an `ecall` asks the kernel to put all back. The kernel reads the hardware loops' registers, which a program can't. About 240 lines.
+  - **Registers**: 100,000 interruptions of a calculation with integers, floating point and (Nano) a hardware loop, with no wrong result on either.
+  - **The function interrupted itself**: works, tried 5 deep. The kernel needs no "it is running" mark, but must limit it, or many messages use up the stack. Proposal: interrupt again only after the program has read the message from `signals`.
+  - **`longjmp` out of it**: works 1,000 times, and nothing is left behind. On the PC the signal must not be blocked while the function runs (`SA_NODEFER`).
+  - **No room on the stack**: the program crashes. The Nano says "stack overflow", the PC a wrong "access to 0x0", to correct. A program that moves `sp` to memory of its own would crash too (Nano, by the code).
+  - **Stop, pause, crash and calls inside it**: all work. On the PC the handler must obey a pause before it runs the function, block the signal while paused, and the handlers of a stop and of a fault must block it too.
+  - **During a call**: it runs when the call is over, before the program goes on. Only one request is kept, so a second one replaces the first. `ERROR_INTERRUPTED` wasn't tried.
+  - **ThreadSanitizer** takes the interruption and calls inside it, but not `longjmp`, which hung; a crash inside the function closed the emulator in 2 of 3 runs. Probably because it runs handlers with all signals blocked. Its test needs the mark `not-threads`.
+  - **Time**, from asking until a call made by the function arrives: 13 us on the Nano, at most 23. On the PC 0.1 to 0.5 ms on average and up to 28 ms, with other builds running.
 - **The small choices**: `ended`'s forms, `process_replace`, `process_register`, the keys of `info` and `settings`, limits (DECISIONS "The small choices of `process`").
 
 Open:
