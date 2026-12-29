@@ -1,7 +1,7 @@
 # Audio
 
-The code of the kernel module `audio` is in `kernel/audio/`. Of it, only the synthesizer is built, with
-its tests: no program can play a sound yet.
+The code of the kernel module `audio` is in `kernel/audio/`. Of it, the synthesizer, the instruments and
+the reading of MIDI messages are built, with their tests: no program can play a sound yet.
 
 - [Instruments](#instruments)
 - [The waves](#the-waves)
@@ -10,7 +10,11 @@ its tests: no program can play a sound yet.
 - [Loudness](#loudness)
 - [Envelopes](#envelopes)
 - [Voices](#voices)
+- [MIDI messages](#midi-messages)
+- [A program's own instrument](#a-programs-own-instrument)
+- [The ready-made instruments](#the-ready-made-instruments)
 - [synth.h](#synthh)
+- [midi.h](#midih)
 - [Inside](#inside)
 - [Tests](#tests)
 
@@ -136,6 +140,165 @@ When none is free, a new note takes one, in this order:
 What was heard of a voice that is taken or stopped goes to 0 in a straight line, in 1 ms, so that it doesn't
 click.
 
+## MIDI messages
+
+A program plays by writing the bytes of MIDI messages: `90 3C 50` starts middle C (3C) on channel 1, at
+loudness 50 (hexadecimal). The bytes can be cut anywhere. Each stream has its own 16 channels; `n` is the
+channel, from 0.
+
+| Message | |
+|---|---|
+| `9n key velocity` | a note; with velocity 0, lets it go |
+| `8n key velocity` | lets go all the notes with this key on this channel |
+| `Cn program` | the instrument of the next notes, 0 at first |
+| `En low high` | bend: 0 to 16383, 7 bits in each byte; 8192 is none |
+| `Bn 0 bank` | 1: [our bank](#our-bank); any other: MIDI's. From the next `Cn` on |
+| `Bn 7 value` | volume, 100 at first; also of the notes that sound |
+| `Bn 11 value` | expression, a second volume, 127 at first; the same |
+| `Bn 64 value` | pedal, from 64 on: notes that are let go sound until it is lifted |
+| `Bn 101 0`, `Bn 100 0`, `Bn 6 value` | how many semitones the farthest bend is, 0 to 24; 2 at first |
+| `Bn 120 0` | silence at once |
+| `Bn 121 0` | bend, expression and pedal as at first |
+| `Bn 123 0` to `Bn 127 0` | lets all the notes go |
+| `F0 7E id 09 01 F7` | silence, and everything as at first; a program's own instruments are forgotten |
+| `F0 7D 32 48 ... F7` | [a program's own instrument](#a-programs-own-instrument) |
+
+- **Anything else is skipped**, whole: other messages from `F0` to `F7` of any length, too. `F8` to `FF` may
+  come inside another message and change nothing.
+- **Without its first byte**: a message from `8n` to `En` may leave it out if it is that of the one before:
+  `90 3C 50 40 50` is two notes. `F0` to `F7` end this.
+- A first byte in the middle of a message drops the unfinished one.
+- **Drums** are channel 10 (`n` is 9): the key says [which](#drums). They have no bend and no `Cn`.
+- **Loudness**: velocity, volume and expression each take away 40 x log10(127 / value) dB. At 0 there is
+  silence.
+- **Pedal**: a key that is struck again lets go of its note that only the pedal held. `Bn 123` under the
+  pedal leaves the notes to it.
+
+## A program's own instrument
+
+A message of 61 bytes gives the stream an instrument of the program's. It counts for the notes from then on,
+on all channels, in place of MIDI's or of the one given before with this number. No other stream has it.
+
+```
+F0 7D 32 48  KIND NUMBER  54 bytes  F7
+```
+
+- `KIND` 1: `NUMBER` is an instrument of MIDI's bank, 0 to 127. 2: it is a key of the drums, 0 to 127, also
+  one that had no drum.
+- The 54 bytes are the 27 of an [`Instrument`](#instruments), each as its upper and then its lower 4 bits:
+  `A5` is `0A 05`.
+- The message is ignored if it has another length or kind, a byte over `0F` among the 54, an unknown bit in
+  the instrument's kind, a wave over 8 in either half, or a fixed note over 127. Without memory for it, too,
+  and then the log says so.
+
+A sine, as instrument 5, and a note of it. Its two sustain bytes are `00 0F`: it is held at the loudest, and
+ends at once:
+
+```
+F0 7D 32 48 01 05
+   00 00  00 00  08 00                   not double, no fixed note, in tune
+   00 01  02 01  00 00  00 00            flags, levels
+   00 00  0F 00  00 00  00 0F            attack and decay, sustain and release
+   00 00  00 00  00 00  00 00            waves, feedback, semitones
+   00 00  00 00  00 00  00 00            the second half: none
+   00 00  00 00  00 00  00 00
+   00 00  00 00  00 00  00 00
+F7
+C0 05  90 45 7F
+```
+
+`instrument_to_midi` makes the message.
+
+## The ready-made instruments
+
+`Cn` has these numbers from 0. Many lists of MIDI, and the names of its files, count from 1.
+
+| | | |
+|---|---|---|
+| 0 Acoustic Grand Piano | 43 Contrabass | 86 Lead 7 (5th sawtooth) |
+| 1 Bright Acoustic Piano | 44 Tremolo Strings | 87 Lead 8 (Lead+Bass) |
+| 2 Electric Grand Piano | 45 Pizzicato String | 88 Pad 1 (new age) |
+| 3 Honky-tonk Piano | 46 Orchestral Harp | 89 Pad 2 (warm) |
+| 4 Electric Piano (Rhodes) | 47 Timpani | 90 Pad 3 (polysynth) |
+| 5 Electric Piano (DX-7) | 48 String Ensemble 1 | 91 Pad 4 (choir) |
+| 6 Harpsichord | 49 String Ensemble 2 | 92 Pad 5 (bowed glass) |
+| 7 Clavichord | 50 SynthStrings 1 | 93 Pad 6 (metal) |
+| 8 Celesta | 51 SynthStrings 2 | 94 Pad 7 (halo) |
+| 9 Glockenspiel | 52 Choir Aahs | 95 Pad 8 (sweep) |
+| 10 Music Box | 53 Voice Oohs | 96 FX 1 (rain) |
+| 11 Vibraphone | 54 Synth Voice | 97 FX 2 (soundtrack) |
+| 12 Marimba | 55 Orchestra Hit | 98 FX 3 (crystal) |
+| 13 Xylophone | 56 Trumpet | 99 FX 4 (atmosphere) |
+| 14 Tubular Bells | 57 Trombone | 100 FX 5 (brightness) |
+| 15 Dulcimer | 58 Tuba | 101 FX 6 (goblin) |
+| 16 Drawbar Organ | 59 Muted Trumpet | 102 FX 7 (echo drops) |
+| 17 Percussive Organ | 60 French Horn | 103 FX 8 (star-theme) |
+| 18 Rock Organ | 61 Brass Section | 104 Sitar |
+| 19 Church Organ | 62 Synth Brass 1 | 105 Banjo |
+| 20 Reed Organ | 63 Synth Brass 2 | 106 Shamisen |
+| 21 Accordion | 64 Soprano Sax | 107 Koto |
+| 22 Harmonica | 65 Alto Sax | 108 Kalimba |
+| 23 Tango Accordion | 66 Tenor Sax | 109 Bag Pipe |
+| 24 Acoustic Guitar (nylon) | 67 Baritone Sax | 110 Fiddle |
+| 25 Acoustic Guitar (steel) | 68 Oboe | 111 Shanai |
+| 26 Electric Guitar (jazz) | 69 English Horn | 112 Tinkle Bell |
+| 27 Electric Guitar (clean) | 70 Bassoon | 113 Agogo |
+| 28 Electric Guitar (muted) | 71 Clarinet | 114 Steel Drums |
+| 29 Overdriven Guitar | 72 Piccolo | 115 Woodblock |
+| 30 Distortion Guitar | 73 Flute | 116 Taiko Drum |
+| 31 Guitar Harmonics | 74 Recorder | 117 Melodic Tom |
+| 32 Acoustic Bass | 75 Pan Flute | 118 Synth Drum |
+| 33 Electric Bass (finger) | 76 Blown Bottle | 119 Reverse Cymbal |
+| 34 Electric Bass (pick) | 77 Shakuhachi | 120 Guitar Fret Noise |
+| 35 Fretless Bass | 78 Whistle | 121 Breath Noise |
+| 36 Slap Bass 1 | 79 Ocarina | 122 Seashore |
+| 37 Slap Bass 2 | 80 Lead 1 (square) | 123 Bird Tweet |
+| 38 Synth Bass 1 | 81 Lead 2 (sawtooth) | 124 Telephone Ring |
+| 39 Synth Bass 2 | 82 Lead 3 (calliope) | 125 Helicopter |
+| 40 Violin | 83 Lead 4 (chiffer) | 126 Applause |
+| 41 Viola | 84 Lead 5 (charang) | 127 Gun Shot |
+| 42 Cello | 85 Lead 6 (Voice) |  |
+
+### Drums
+
+By key, on channel 10. The others are silent.
+
+| | | |
+|---|---|---|
+| 35 Acoustic Bass Drum | 51 Ride Cymbal 1 | 67 High Agogo |
+| 36 Bass Drum 1 | 52 Chinese Cymbal | 68 Low Agogo |
+| 37 Slide Stick | 53 Ride Bell | 69 Cabasa (ours) |
+| 38 Acoustic Snare | 54 Tambourine | 70 Maracas |
+| 39 Hand Clap | 55 Splash Cymbal | 71 Short Whistle |
+| 40 Electric Snare | 56 Cowbell | 72 Long Whistle |
+| 41 Low Floor Tom | 57 Crash Cymbal 2 | 73 Short Guiro |
+| 42 Closed High-Hat | 58 Vibraslap | 74 Long Guiro |
+| 43 High Floor Tom | 59 Ride Cymbal 2 | 75 Claves |
+| 44 Pedal High Hat | 60 High Bongo | 76 Hi Wood Block |
+| 45 Low Tom | 61 Low Bongo | 77 Low Wood Block |
+| 46 Open High Hat | 62 Mute high conga | 78 Mute Cuica |
+| 47 Low-Mid Tom | 63 Open High Conga | 79 Open Cuica |
+| 48 Hi-Mid Tom | 64 Low Conga | 80 Mute Triangle |
+| 49 Crash Cymbal 1 | 65 High Timbale | 81 Open Triangle |
+| 50 High Tom | 66 Low Timbale |  |
+
+### Our bank
+
+After `Bn 0 1`. An instrument that it doesn't have plays as 0.
+
+| | |
+|---|---|
+| 0 | the beep: nearly a sine, which ends by itself in 0.2 to 0.3 s |
+
+### Where they come from
+
+All but the beep and the cabasa are [Freedoom's](https://github.com/freedoom/freedoom), under its BSD
+license, made by ConSiGno and Sneakernets for DMXOPL. Their files and the license are in
+[`third_party/freedoom-genmidi`](https://github.com/fortuna-computers/two-of-hearts/tree/master/third_party/freedoom-genmidi).
+`scripts/instruments.py` makes `kernel/audio/instruments.c` from them (5 KB); after a change, run it and
+commit the table, since the build doesn't. It raises all by an octave, because Doom's player, for which they
+were made, counts octaves differently, and leaves out left and right. Ours are in `our-instruments.c`.
+
 ## synth.h
 
 ```c fragment
@@ -247,6 +410,57 @@ void synth_add(Synth *synth, int32_t *samples, unsigned count);
 Makes the next `count` samples and **adds** them to those in `samples`, so clear it first. Any `count` gives
 the same sound.
 
+## midi.h
+
+```c fragment
+Midi midi;
+
+midi_init(&midi);
+midi_take(&midi, synth, "\x90\x3c\x50", 3);
+midi_end(&midi, synth);
+```
+
+A `Midi` is what one stream has: its channels, the unfinished message and the program's own instruments.
+Like the synthesizer, it has no lock: the same thread uses both. The address of the `Midi` is the owner of
+its notes, so it can't move until `midi_end`.
+
+### midi_init
+
+```c fragment
+void midi_init(Midi *midi);
+```
+
+Everything as at first. Takes no memory.
+
+### midi_take
+
+```c fragment
+void midi_take(Midi *midi, Synth *synth, const void *bytes, size_t size);
+```
+
+Plays these [bytes](#midi-messages). What they start counts from the next samples of the synthesizer. Only a
+program's own instrument takes memory, 40 bytes or less.
+
+### midi_end
+
+```c fragment
+void midi_end(Midi *midi, Synth *synth);
+```
+
+Lets all the notes go, those that the pedal holds too, and frees the memory. The notes go on fading in the
+synthesizer without the `Midi`. After it, only `midi_init`.
+
+### instrument_to_midi
+
+```c fragment
+void instrument_to_midi(uint8_t kind, uint8_t number,
+                        const Instrument *instrument,
+                        uint8_t to[MIDI_INSTRUMENT_SIZE]);
+```
+
+Writes [the message](#a-programs-own-instrument) that hands over an instrument. `kind`: `MIDI_INSTRUMENT` or
+`MIDI_DRUM`. It checks nothing.
+
 ## Inside
 
 All the arithmetic is with integers. `synth-tables.c` has the quarter of a sine, as quietness, and the powers
@@ -264,5 +478,8 @@ On the Nano `synth.c` is compiled for speed (`-O2`, in `platform/nano/kernel.cma
   emulator: it is too large, and too slow, for the board.
 - `test/kernel/audio-same.c` compares a checksum of the samples of 500 random notes, on both, so the board
   gives the same sound as the emulator. After a change of the sound, it prints the new checksum.
+- `test/kernel/audio-midi.c` checks each message by the sound it makes, and plays every instrument and drum.
+  Only in the emulator, too: the board has no room for it, and gives a test 30 s.
 - `test/nano/audio-speed.c` measures the time of 5 ms of sound with all the voices, while the drivers run.
-  The average must be under 1,000 µs, or 1,250 if there is only noise.
+  The average must be under 1,000 µs, or 1,250 if there is only noise. A chord of 16 double instruments of
+  MIDI takes 873 µs.

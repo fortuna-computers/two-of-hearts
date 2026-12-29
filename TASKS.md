@@ -85,9 +85,8 @@ One row per module, in the order to design and build them (not the order of the 
 | 7.12e Kshell uses the layout chosen in `input`. Plan: `.claude/plans/input-kshell.md`. | 7.12b | ✅ | ✅ | S | Opus |
 | 7.28 Media keys (volume and others): from the drivers of keyboards, USB and Bluetooth, to `/dev/keyboard/events`. Postponed (`modules/kernel/input.md` "No media keys for now"). | Andre, 5.7c, 5.8e, 7.12b | ✅ | | | Opus |
 | 7.17 `windows`: `/dev/screen` (video mode, framebuffer, palette) and, on top of it and of `input`, the windows: offscreen buffers, z-order, drawing, damage, who gets the input. `/dev/screen` can be designed and built first; the windows go with the window manager's design (section 12). Includes the former 7.13. Takes over setting the mode at the start from kshell (4.2e). A program that draws straight to the screen stays paused in kshell's `run` (`design.md` "Kshell"). First settle "Video on another board" (`modules/kernel/video.md`, open questions). | 7.8, 7.10, 7.12 | | | | Opus |
-| 7.14b `audio`: MIDI messages, and Freedoom's 128 instruments and drums. Decisions of all of 7.14: `modules/kernel/audio.md`. Plan: `.claude/plans/audio-midi.md`. | | ✅ | ✅ | M | Opus |
 | 7.14c `audio`: `/dev/audio/data`, samples as WAV, and the mixer. Plan: `.claude/plans/audio-samples.md`. | | ✅ | ✅ | L | Opus |
-| 7.14d `audio`: `/dev/audio/midi`, and the most notes that fit. Plan: `.claude/plans/audio-notes.md`. | 7.14b, 7.14c | ✅ | ✅ | M | Opus |
+| 7.14d `audio`: `/dev/audio/midi`, and the most notes that fit. Plan: `.claude/plans/audio-notes.md`. | 7.14c | ✅ | ✅ | M | Opus |
 | 7.14e `audio`: `/dev/audio/settings`, with the volume kept through restarts. Plan: `.claude/plans/audio-settings.md`. | 7.10c, 7.14d | ✅ | ✅ | S | Opus |
 | 7.15a The resolver's `opened`: opens that take long, with a time limit. Decisions of all of 7.15: `modules/kernel/net.md`. Plan: `.claude/plans/net-opened.md`. |  | ✅ | ✅ | S | Opus |
 | 7.15b `net`: TCP connections, by `/net/tcp/example.com:80`, listed in `/net/tcp/connections`. Plan: `.claude/plans/net-tcp.md`. | 7.15a | ✅ | ✅ | L | Opus |
