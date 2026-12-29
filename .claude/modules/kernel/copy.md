@@ -50,3 +50,12 @@ Error file_move(const char *from, const char *to, bool replace);
   - The temporary name has at most 255 bytes, which fits in every place, also in the emulator's PC folder.
   - A folder of a read-only card has no `update`, as in `/rom`. Why: a move from there is refused before anything is copied.
   - Before the original is removed, the card of the copy is saved by the `flush` of its folder. FatFs already flushes at each rename, but `copy` doesn't count on it.
+
+- **2026-12-29, What building folders settled (7.7b).** (Claude.)
+  - A move removes the originals by the list of what was copied, not by walking them again: the files in its order, then the folders from its end. Why: what is new must stay, and each folder must come after its contents.
+  - The mark `read_only` is taken off a folder before what is in it is removed, and comes back on what stays. Why: in the emulator's PC folder nothing in a marked folder can be removed.
+  - A path that passes 1,023 bytes with `.copying` in it is refused before its name is created. Why: nothing could open it by path to remove it again. The cost: a folder whose final paths would just fit may be refused.
+  - A folder onto itself, with `replace`, is `ERROR_BAD_REQUEST`, as a file is.
+  - If something is removed from the original after the count, `done` ends below `total`.
+  - What somebody writes in a file after it was copied is lost in a move, as with one file (7.7a).
+  - Under ThreadSanitizer the test has 100 small files in place of 1,000, which took more than its 150 s.
