@@ -156,3 +156,10 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - The emulator's terminal gives Ctrl-S and Ctrl-Q as keys. Why: Ctrl-S stopped the terminal instead of saving.
   - It refuses blocks, as `read` does. A script's line that comes during the editing is dropped, and the editor stays. Why: a script must not lose a person's text.
   - The text stays in one piece of memory. Why: on the Nano a key at the start of 1 MB takes 14 ms in a row of keys and 39 ms alone, under the limit of 50 ms.
+- **2026-12-29, `cp` and `mv`, as built (4.3e).**
+  - What can't be replaced anyway (a folder with something in it, a file by a folder, something by itself) is an error without a question. Why: nobody should answer for nothing.
+  - The command looks first whether both folders take changes. Why: the kernel's `ERROR_FILE_READ_ONLY` may be about either path, and the wrong one would show.
+  - `mv` to the same name in other capitals doesn't ask. Why: nothing is replaced.
+  - Sizes under 10 MB show in KB. Why: with many small files the line then still changes, and the question about something stuck doesn't come.
+  - `mv` says only `moved`, without a size. Why: within one device nothing is counted.
+  - The progress of any command first shows after 200 ms. Why: a quick one doesn't blink.
