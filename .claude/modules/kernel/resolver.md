@@ -583,6 +583,7 @@ Those about what programs see are in DECISIONS, marked (7.5).
 
 - **2026-12-28, What is open can be described, and gives a block (7.5d).** (Andre.) Found by comparing the calls with POSIX again (`posix.md` "Second check"). Two calls for programs, `res_info(handle, &info)` and `block_from_stream(stream, &block)`. Why: a program that inherits a stream, as `sort < list.txt` does, has no path, so it couldn't learn the size of the file, nor read it at any place, resize it or map it; and the folder no longer describes a file that was removed. The cost: two more calls, and a second way to open a block. Rejected: only opening by path, with ported programs changed where they need more.
   - The small choices (Claude's picks, Andre agreed): `info` has type, size, date, `executable`, `read_only`, `id` and `device`; what isn't a file or folder has only its type, and its size if there is one. `id` and `device` together say which file or folder it is, and are also keys of a folder's entry, but not in listings. Why: on a card, finding the `id` means opening each file. On a card a rename may change it.
+  - `res_info` also gives the path with which the thing was opened. (Andre.) Why: a program that inherits a terminal finds its settings from it, for POSIX's `isatty` and `tcsetattr`. The cost: the kernel keeps the path of each thing that programs open, and after a rename it is the old one.
   - `block_from_stream` is only for files. Why: the text of a database has changes not saved that belong to the stream.
 
 ## Open design questions

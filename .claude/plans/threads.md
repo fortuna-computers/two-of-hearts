@@ -24,7 +24,7 @@ The first of these counts. The last thread to leave does what `run_program` does
 
 `thread_start` against the end of the program: refused once `ending` is true. Pauses and priorities go to all threads, and to new ones.
 
-**The folder**: `12/threads` lists the numbers; `12/threads/2` has `info`, read-only: `name`, `state` (`running`, `waiting`, `paused`), `cpu`, `stack`, `stack_used`, `waits_for` (the path given at the open; `""` if nothing. `Shared` keeps it). Removing a thread: `ERROR_NOT_SUPPORTED`. The resources that threads create, in `12/threads/2/shared`, are `ipc`'s (7.6b).
+**The folder**: `12/threads` lists the numbers; `12/threads/2` has `info`, read-only: `name`, `state` (`running`, `waiting`, `paused`), `cpu`, `stack`, `stack_used`, `waits_for` (the path given at the open; `""` if nothing. `Shared` keeps it, also for `res_info`, 7.8b6). Removing a thread: `ERROR_NOT_SUPPORTED`. The resources that threads create, in `12/threads/2/shared`, are `ipc`'s (7.6b).
 
 Kshell's `ps 12` shows the threads.
 

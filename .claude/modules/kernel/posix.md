@@ -167,7 +167,7 @@ Missing in the kernel, and what was decided:
 - **Free space** (`statvfs`): `free` in `/dev/sd/settings` (`fs.md` "The raw card is in fs, and only read (7.11)").
 - **`sync`**: no call. The library saves what its own program has open. (Andre, Claude's pick.)
 - **`dlopen`**: a call was decided, and isn't designed. With the compiler (section 9).
-- **The path of what was inherited**, for `tcsetattr` and the like: OPEN_QUESTIONS "How a program finds the settings of a terminal that it inherited".
+- **The path of what was inherited**, for `isatty`, `tcsetattr` and the like: `res_info` gives it too (the same decision).
 
 Works, with limits:
 - **Signals**: a program that waits for a child must open `signals`, and from then on "stop" doesn't end it directly. While it calculates, Ctrl-C then depends on the interruption of the main thread (7.8e3, 7.8e4).
