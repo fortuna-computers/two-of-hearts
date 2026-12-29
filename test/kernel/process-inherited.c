@@ -115,7 +115,7 @@ static long open_in_parent(const char *path, unsigned how)
 
 static void close_in_parent(long handle)
 {
-    CHECK(handle_close(parent, handle) == OK);
+    CHECK(handle_close(parent, handle, HANDLE_STREAM) == OK);
 }
 
 static int child; /* the last one started */
@@ -359,7 +359,7 @@ static void close_soon(void *arg)
     (void)arg;
     while (time_now_us() < end)
         ;
-    CHECK(handle_close(parent, to_close) == OK);
+    CHECK(handle_close(parent, to_close, HANDLE_STREAM) == OK);
     atomic_store(&closed, true);
 }
 

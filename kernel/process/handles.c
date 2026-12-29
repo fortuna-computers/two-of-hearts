@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "database.h"
 #include "kernel.h"
 #include "log.h"
 #include "process_internal.h"
@@ -102,9 +103,15 @@ static Error close_open(const Shared *shared, bool abandon)
     switch (shared->type) {
     case HANDLE_STREAM:
         return abandon ? stream_abandon(shared->open) : stream_close(shared->open);
-    case HANDLE_BLOCK:
     case HANDLE_DATABASE:
+        if (!abandon)
+            return db_close(shared->open);
+        db_abandon(shared->open);
+        return OK;
     case HANDLE_KEYS:
+        db_keys_end(shared->open);
+        return OK;
+    case HANDLE_BLOCK:
         break;
     }
     kernel_crash("a handle of type %d", shared->type);
@@ -241,26 +248,37 @@ void handle_end(Process *process, long handle)
     leave_and_log(process, shared, false);
 }
 
-Error handle_close(Process *process, long handle)
+Error handle_close(Process *process, long handle, HandleType type)
 {
     lock(&handles_lock);
     HandlePlace *place = find(&process->handles, handle);
-    Shared *shared = place ? take(process, place) : NULL;
+    Shared *shared = place && place->shared->type == type ? take(process, place) : NULL;
     unlock(&handles_lock);
     return shared ? leave(shared, false) : ERROR_BAD_REQUEST;
+}
+
+/* Only the listings, or all. */
+static void close_all(Process *process, bool only_keys, bool abandon)
+{
+    Handles *handles = &process->handles;
+
+    for (size_t i = 0; i < handles->size; i++) {
+        lock(&handles_lock);
+        const Shared *here = handles->places[i].shared;
+        Shared *shared = here && (!only_keys || here->type == HANDLE_KEYS)
+                             ? take(process, &handles->places[i]) : NULL;
+        unlock(&handles_lock);
+        if (shared)
+            leave_and_log(process, shared, abandon);
+    }
 }
 
 void handles_close_all(Process *process, bool abandon)
 {
     Handles *handles = &process->handles;
 
-    for (size_t i = 0; i < handles->size; i++) {
-        lock(&handles_lock);
-        Shared *shared = handles->places[i].shared ? take(process, &handles->places[i]) : NULL;
-        unlock(&handles_lock);
-        if (shared)
-            leave_and_log(process, shared, abandon);
-    }
+    close_all(process, true, abandon); /* each holds its database */
+    close_all(process, false, abandon);
     lock(&handles_lock);
     mem_free(handles->places);
     handles->places = NULL;

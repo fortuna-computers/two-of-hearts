@@ -14,4 +14,7 @@ bool copy_out(Process *process, void *to, const void *from, size_t size);
  * crashed, and the call must return. */
 char *copy_text_in(Process *process, const char *text, size_t most, Error *error);
 
+/* The same for a path. One that is too long is ERROR_FILE_BAD_NAME. */
+char *copy_path_in(Process *process, const char *path, Error *error);
+
 #endif

@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "platform_limits.h"
+
 #define STEP 256 /* how much of a text is checked at once */
 
 bool copy_in(Process *process, void *to, const void *from, size_t size)
@@ -57,5 +59,14 @@ char *copy_text_in(Process *process, const char *text, size_t most, Error *error
     }
     memcpy(copy, text, length);
     copy[length] = '\0'; /* it may have changed */
+    return copy;
+}
+
+char *copy_path_in(Process *process, const char *path, Error *error)
+{
+    char *copy = copy_text_in(process, path, ARGUMENTS_SIZE, error);
+
+    if (!copy && *error == ERROR_BAD_REQUEST)
+        *error = ERROR_FILE_BAD_NAME;
     return copy;
 }

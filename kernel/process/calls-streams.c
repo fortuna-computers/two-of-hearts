@@ -6,27 +6,16 @@
 
 #include "calls.h"
 #include "handles.h"
-#include "platform_limits.h"
 #include "program-memory.h"
-
-/* A wait also ends because another thread closed the handle. If it was because the program is being
- * stopped, it doesn't see the answer. */
-static Error for_program(Error e)
-{
-    return e == ERROR_STOPPED ? ERROR_GONE : e;
-}
 
 long call_stream_open(Process *process, const long args[6])
 {
     long *to = (long *)args[2], handle = 0;
     Stream *stream;
     Error e;
-    char *path = copy_text_in(process, (const char *)args[0], ARGUMENTS_SIZE, &e);
+    char *path = copy_path_in(process, (const char *)args[0], &e);
 
-    if (!path) {
-        if (e == ERROR_BAD_REQUEST)
-            e = ERROR_FILE_BAD_NAME;
-    } else {
+    if (path) {
         e = stream_open(path, (unsigned)args[1], &stream, (uint32_t)args[3]);
         mem_free(path);
         if (e == OK && (e = handle_add(process, HANDLE_STREAM, stream, &handle)) != OK)
@@ -34,12 +23,12 @@ long call_stream_open(Process *process, const long args[6])
     }
     /* If the address is bad, the program ends, and with it the handle. */
     copy_out(process, to, &handle, sizeof handle);
-    return for_program(e);
+    return error_for_program(e);
 }
 
 long call_stream_close(Process *process, const long args[6])
 {
-    return for_program(handle_close(process, args[0]));
+    return error_for_program(handle_close(process, args[0], HANDLE_STREAM));
 }
 
 /* sender can be NULL. */
@@ -58,7 +47,7 @@ static Error read_stream(Process *process, long handle, const StreamReadFrom *r)
     }
     if (r->got)
         copy_out(process, r->got, &got, sizeof got);
-    return for_program(e);
+    return error_for_program(e);
 }
 
 long call_stream_read(Process *process, const long args[6])
@@ -94,7 +83,7 @@ long call_stream_write(Process *process, const long args[6])
     }
     if (to)
         copy_out(process, to, &written, sizeof written);
-    return for_program(e);
+    return error_for_program(e);
 }
 
 long call_stream_move(Process *process, const long args[6])
@@ -114,5 +103,5 @@ long call_stream_move(Process *process, const long args[6])
     }
     if (e == OK && to)
         copy_out(process, to, &position, sizeof position);
-    return for_program(e);
+    return error_for_program(e);
 }

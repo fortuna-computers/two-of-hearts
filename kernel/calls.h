@@ -20,6 +20,21 @@ enum {
     CALL_STREAM_MOVE = 11,
     CALL_PROCESS_REGISTER = 12,
     CALL_GET_INHERITED = 13,
+    CALL_DB_OPEN = 14,
+    CALL_DB_CLOSE = 15,
+    CALL_DB_UNDO = 16,
+    CALL_DB_GET_TYPE = 17,
+    CALL_DB_GET = 18,
+    CALL_DB_GET_COMMENT = 19,
+    CALL_DB_SET = 20,
+    CALL_DB_SET_COMMENT = 21,
+    CALL_DB_REMOVE = 22,
+    CALL_DB_MOVE = 23,
+    CALL_DB_SUBSCRIBE = 24,
+    CALL_DB_KEYS_START = 25,
+    CALL_DB_KEYS_NEXT = 26,
+    CALL_DB_KEYS_ENTER = 27,
+    CALL_DB_KEYS_END = 28,
 };
 
 /* What a handle is of. Call 13 gets one of the first three. */

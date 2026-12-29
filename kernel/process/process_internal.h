@@ -122,6 +122,25 @@ long call_stream_read_from(Process *process, const long args[6]);
 long call_stream_write(Process *process, const long args[6]);
 long call_stream_move(Process *process, const long args[6]);
 long call_process_register(Process *process, const long args[6]);
+long call_db_open(Process *process, const long args[6]);
+long call_db_close(Process *process, const long args[6]);
+long call_db_undo(Process *process, const long args[6]);
+long call_db_get_type(Process *process, const long args[6]);
+long call_db_get(Process *process, const long args[6]);
+long call_db_get_comment(Process *process, const long args[6]);
+long call_db_set(Process *process, const long args[6]);
+long call_db_set_comment(Process *process, const long args[6]);
+long call_db_remove(Process *process, const long args[6]);
+long call_db_move(Process *process, const long args[6]);
+long call_db_subscribe(Process *process, const long args[6]);
+long call_db_keys_start(Process *process, const long args[6]);
+long call_db_keys_next(Process *process, const long args[6]);
+long call_db_keys_enter(Process *process, const long args[6]);
+long call_db_keys_end(Process *process, const long args[6]);
+
+/* What a call answers. A wait also ends because another thread closed the handle: for the program that is
+ * ERROR_GONE. If it was because the program is being stopped, it doesn't see the answer. */
+Error error_for_program(Error e);
 
 /* For a call, before it touches what the program points to. If false, the program is ending as
  * crashed, and the call must return. */

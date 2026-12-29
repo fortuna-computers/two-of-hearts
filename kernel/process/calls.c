@@ -67,6 +67,21 @@ static const struct {
     [CALL_STREAM_MOVE] = { "stream_move", call_stream_move },
     [CALL_PROCESS_REGISTER] = { "process_register", call_process_register },
     [CALL_GET_INHERITED] = { "get_inherited", call_get_inherited },
+    [CALL_DB_OPEN] = { "db_open", call_db_open },
+    [CALL_DB_CLOSE] = { "db_close", call_db_close },
+    [CALL_DB_UNDO] = { "db_undo", call_db_undo },
+    [CALL_DB_GET_TYPE] = { "db_get_type", call_db_get_type },
+    [CALL_DB_GET] = { "db_get", call_db_get },
+    [CALL_DB_GET_COMMENT] = { "db_get_comment", call_db_get_comment },
+    [CALL_DB_SET] = { "db_set", call_db_set },
+    [CALL_DB_SET_COMMENT] = { "db_set_comment", call_db_set_comment },
+    [CALL_DB_REMOVE] = { "db_remove", call_db_remove },
+    [CALL_DB_MOVE] = { "db_move", call_db_move },
+    [CALL_DB_SUBSCRIBE] = { "db_subscribe", call_db_subscribe },
+    [CALL_DB_KEYS_START] = { "db_keys_start", call_db_keys_start },
+    [CALL_DB_KEYS_NEXT] = { "db_keys_next", call_db_keys_next },
+    [CALL_DB_KEYS_ENTER] = { "db_keys_enter", call_db_keys_enter },
+    [CALL_DB_KEYS_END] = { "db_keys_end", call_db_keys_end },
 };
 
 long call_handle(void *context, long number, const long args[6])
@@ -80,6 +95,11 @@ long call_handle(void *context, long number, const long args[6])
     }
     process->call = number;
     return calls[number].run(process, args);
+}
+
+Error error_for_program(Error e)
+{
+    return e == ERROR_STOPPED ? ERROR_GONE : e;
 }
 
 bool process_memory_ok(Process *process, const void *p, size_t size, bool write)

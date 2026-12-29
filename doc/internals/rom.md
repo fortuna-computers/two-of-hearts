@@ -2,7 +2,8 @@
 
 The files of `/rom`, which come with the system and can only be read (`kernel/rom.h`). They
 are packed into one file, the image. The [resolver](resolver.md) finds them, and what can be done
-with them is in [Files and folders](folder.md). Programs can open them only as [streams](stream.md) yet.
+with them is in [Files and folders](folder.md). Programs can open them as [streams](stream.md) and
+[databases](database.md#from-a-program), not yet as blocks.
 
 - [Adding a file](#adding-a-file)
 - [The script](#the-script)

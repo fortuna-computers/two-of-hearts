@@ -3,8 +3,8 @@
 Everything that a program can ask of Two of Hearts, in one page: what exists, what is built but not open to
 programs yet, and what is only planned. Each group links to the page with all the rules, where there is one.
 
-**Programs can make only eleven calls today**: those marked *now*. There is no SDK yet, so only the test
-programs of this repository use them.
+**Programs can make only the calls marked *now*.** There is no SDK yet, so only the test programs of this repository
+use them.
 
 | Mark | |
 |---|---|
@@ -66,18 +66,18 @@ programs of this repository use them.
 
 | Call | | |
 |---|---|---|
-| [`db_open`](#databases-and-folders) | opens a path as a database | built |
-| [`db_close`](#databases-and-folders) | saves and closes it | built |
-| [`db_undo`](#databases-and-folders) | forgets the changes not saved | built |
-| [`db_get_...`](#reading-and-changing-values) | read a value (6 calls) | built |
-| [`db_set_...`](#reading-and-changing-values) | change a value (7 calls) | built |
-| [`db_remove`](#reading-and-changing-values) | removes a value | built |
-| [`db_move`](#reading-and-changing-values) | renames or moves a value | built |
-| [`db_subscribe`](#hearing-of-changes) | tells of changes | built |
-| [`db_keys_start`](#going-through-the-values) | begins to go through the values | built |
-| [`db_keys_next`](#going-through-the-values) | gives the next value | built |
-| [`db_keys_enter`](#going-through-the-values) | goes into the last one given | built |
-| [`db_keys_end`](#going-through-the-values) | ends the listing | built |
+| [`db_open`](#databases-and-folders) | opens a path as a database | now |
+| [`db_close`](#databases-and-folders) | saves and closes it | now |
+| [`db_undo`](#databases-and-folders) | forgets the changes not saved | now |
+| [`db_get_...`](#reading-and-changing-values) | read a value (6 calls) | now |
+| [`db_set_...`](#reading-and-changing-values) | change a value (7 calls) | now |
+| [`db_remove`](#reading-and-changing-values) | removes a value | now |
+| [`db_move`](#reading-and-changing-values) | renames or moves a value | now |
+| [`db_subscribe`](#hearing-of-changes) | tells of changes | now |
+| [`db_keys_start`](#going-through-the-values) | begins to go through the values | now |
+| [`db_keys_next`](#going-through-the-values) | gives the next value | now |
+| [`db_keys_enter`](#going-through-the-values) | goes into the last one given | now |
+| [`db_keys_end`](#going-through-the-values) | ends the listing | now |
 
 **[Any open resource](#any-open-resource)**
 
@@ -108,7 +108,7 @@ programs of this repository use them.
 
 | Call | | |
 |---|---|---|
-| [`get_inherited_...`](#inherited-resources) | get what the parent gave (3 calls) | now, for streams |
+| [`get_inherited_...`](#inherited-resources) | get what the parent gave (3 calls) | now, for streams and databases |
 
 **[Threads](#threads)**
 
@@ -259,7 +259,7 @@ if (block_open("/sd/log.txt", OPEN_WRITE | OPEN_CREATE, &block) == OK) {
 
 ## Databases and folders
 
-Status: **built**. All the rules: [Databases](../internals/database.md). What a folder has for each file:
+Status: **now**. All the rules: [Databases](../internals/database.md). What a folder has for each file:
 [A folder as a database](../internals/folder.md#a-folder-as-a-database).
 
 ```c fragment
@@ -271,8 +271,8 @@ void db_undo(Database *db);
 
 - `db_open` opens the settings of a device, a folder, or a file: JSON if its name ends in `.json`, or else TOML.
   If the text of the file isn't valid, it is `ERROR_BAD_TEXT` and `bad_line` is the line. It can be NULL.
-- Changes are seen by others, and saved, only at `res_flush` or `db_close`: all of them or none. In a folder, a
-  failure in the middle, such as a full card, can leave the earlier ones made.
+- Changes are seen by others, and saved, only at `db_close`, and at `res_flush` when it is built: all of them or none.
+  In a folder, a failure in the middle, such as a full card, can leave the earlier ones made.
 - `db_close` always closes. An error means that the changes are lost.
 - `db_undo` forgets the changes that weren't saved.
 
@@ -328,10 +328,11 @@ if (db_open("/sd/game.toml", OPEN_WRITE | OPEN_CREATE, &game, NULL, 0) == OK) {
 }
 ```
 
-To create a folder, set its name as an empty object. A link needs two values more:
+To create a folder or a link, set its name as an empty object, and then what it is:
 
 ```c fragment
 db_set_empty(card, "music", DB_OBJECT); /* a folder */
+db_set_text(card, "music/type", "folder");
 
 db_set_empty(card, "songs", DB_OBJECT); /* a link */
 db_set_text(card, "songs/type", "link");
@@ -477,7 +478,7 @@ e = process_start(&hello, &number);
 
 ## Inherited resources
 
-Status: **now**. Programs can only open streams yet, so there is no block or database to give. All the rules:
+Status: **now**. Programs can't open blocks yet, so there is none to give. All the rules:
 [what a program inherits](../internals/process.md#what-a-program-inherits).
 
 ```c fragment
@@ -555,8 +556,8 @@ look for what is wrong: what a program needs from the computer has a path.
 
 ## What has no call
 
-Much is done through a path, with the calls above, and so has no call of its own. The first two and the fourth are
-**built**, but programs can't use them until they have the calls for databases; the others are **planned**:
+Much is done through a path, with the calls above, and so has no call of its own. The first two, the fourth
+and the one of `/shared` work **now**; the others are **planned**:
 
 | To | Do this |
 |---|---|

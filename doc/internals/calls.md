@@ -44,6 +44,21 @@ since programs already compiled have them inside.
 | 11 | [stream_move](#call-11-stream_move) | changes the position in a file |
 | 12 | [process_register](#call-12-process_register) | gives the program a name in `/proc` |
 | 13 | [get_inherited](#call-13-get_inherited) | gets what the parent gave, by its label |
+| 14 | [db_open](#call-14-db_open) | opens a path as a database |
+| 15 | [db_close](#call-15-db_close) | saves and closes it |
+| 16 | [db_undo](#call-16-db_undo) | forgets the changes not saved |
+| 17 | [db_get_type](#call-17-db_get_type) | says the type of a value |
+| 18 | [db_get](#call-18-db_get) | reads a value |
+| 19 | [db_get_comment](#call-19-db_get_comment) | reads a comment |
+| 20 | [db_set](#call-20-db_set) | changes a value |
+| 21 | [db_set_comment](#call-21-db_set_comment) | changes a comment |
+| 22 | [db_remove](#call-22-db_remove) | removes a value |
+| 23 | [db_move](#call-23-db_move) | renames or moves a value |
+| 24 | [db_subscribe](#call-24-db_subscribe) | tells of changes |
+| 25 | [db_keys_start](#call-25-db_keys_start) | begins to go through the values |
+| 26 | [db_keys_next](#call-26-db_keys_next) | gives the next value |
+| 27 | [db_keys_enter](#call-27-db_keys_enter) | goes into the last one given |
+| 28 | [db_keys_end](#call-28-db_keys_end) | ends the listing |
 
 An unknown number ends the program as a crash, with the number in the log:
 
@@ -76,8 +91,8 @@ The waits of the [resolver](stream.md#inside-waitsh) follow it by themselves.
 ## Adding a call
 
 1. Its number in `kernel/calls.h`: the next one.
-2. A function in `kernel/process/`, in the file of its group (`calls-streams.c`), and its line in the table of
-   `calls.c`. What the program has open comes from `handle_begin` (`handles.h`). It checks addresses with
+2. A function in `kernel/process/`, in the file of its group (`calls-streams.c`, `calls-databases.c`), and its line in
+   the table of `calls.c`. What the program has open comes from `handle_begin` (`handles.h`). It checks addresses with
    `process_memory_ok`, and if it waits, `process->ending` in the loop. A struct or text with more
    addresses or sizes in it is copied first, with `copy_in` and `copy_text_in` (`program-memory.h`), and
    checked after: another thread of the program may change it meanwhile. What is only data, such as the bytes
@@ -218,3 +233,108 @@ library makes `get_inherited_stream`, `get_inherited_block` and `get_inherited_d
 - Errors: a bad address ends the program.
 
 Asking again gives the same handle.
+
+## Call 14: db_open
+
+Opens what is at a path as a database. What the calls 14 to 28 do is in [database.h](database.md#databaseh), and what
+is different for a program in ["From a program"](database.md#from-a-program). In all of them:
+
+- The result is an [`Error`](drivers.md#errors), that of the function of the same name. A handle that isn't open, or
+  is of another type, is `ERROR_BAD_REQUEST`.
+- A key has at most 4,095 bytes. A longer one is `ERROR_BAD_REQUEST`.
+- A bad address ends the program.
+- A handle that is given back is 0 after an error.
+
+This one:
+
+- Arguments: the path's address, `how`, the address for the handle, that for the bad line or NULL, the limit in
+  milliseconds.
+- Errors: a bad address ends the program. Those for the handle and the line are looked at after opening, so a file may
+  have been created. A path that is too long is `ERROR_FILE_BAD_NAME`.
+
+## Call 15: db_close
+
+Saves the changes and closes it. The handle is wrong from then on, also after an error.
+
+- Arguments: the handle.
+- Errors: that of saving; the changes are then lost.
+
+## Call 16: db_undo
+
+- Arguments: the handle.
+- Errors: only that of a wrong handle.
+
+## Call 17: db_get_type
+
+- Arguments: the handle, the key's address, the address for the `DbType`.
+- Errors: those of [`db_get_type`](database.md#db_get_int).
+
+## Call 18: db_get
+
+Reads a value of any simple type. The library makes of it `db_get_bool`, `db_get_int`, `db_get_decimal` and
+`db_get_text`.
+
+- Arguments: the handle, the key's address, the `DbType` wanted, where to put the value, and only for a text how many
+  bytes fit and the address for how many it needs or NULL. The value is a `bool`, an `int64_t`, a `double`, or the text
+  with its zero.
+- Errors: those of [these functions](database.md#db_get_int), and `ERROR_BAD_REQUEST` for any other type. After an
+  error nothing is written, except the size of a text that doesn't fit.
+
+## Call 19: db_get_comment
+
+- Arguments: the handle, the key's address, where to put the text, how many bytes fit, the address for how many it needs
+  or NULL.
+- Errors: those of [`db_get_comment`](database.md#db_get_int).
+
+## Call 20: db_set
+
+Changes a value, or creates it. The library makes of it `db_set_null`, `db_set_bool`, `db_set_int`,
+`db_set_decimal`, `db_set_text` and `db_set_empty`.
+
+- Arguments: the handle, the key's address, the `DbType`, and the address of the value. That isn't looked at for a null,
+  a list or an object, which begin empty.
+- Errors: those of [these functions](database.md#db_set_int). A text of more than 1 MB with its zero is
+  `ERROR_BAD_REQUEST`. NULL as a text is a bad address.
+
+## Call 21: db_set_comment
+
+- Arguments: the handle, the key's address, the text's address, or NULL to remove the comment.
+- Errors: those of [`db_set_comment`](database.md#db_set_int). A text of more than 1 MB is `ERROR_BAD_REQUEST`.
+
+## Call 22: db_remove
+
+- Arguments: the handle, the key's address.
+- Errors: those of [`db_remove`](database.md#db_set_int).
+
+## Call 23: db_move
+
+- Arguments: the handle of the database that the value leaves, the key's address, the handle of the one it goes to, the
+  new key's address, and whether it may replace another (0 or not). Both handles can be the same.
+- Errors: those of [`db_move`](database.md#db_move).
+
+## Call 24: db_subscribe
+
+- Arguments: the handle, the key's address, the address for the handle of the stream, to be closed with
+  [`stream_close`](#call-7-stream_close).
+- Errors: those of [`db_subscribe`](database.md#db_subscribe).
+
+## Call 25: db_keys_start
+
+- Arguments: the handle, the address of the key to go through, the address for the handle of the listing.
+- Errors: those of [`db_keys_start`](database.md#db_keys_start).
+
+## Call 26: db_keys_next
+
+- Arguments: the handle of the listing, where to put the name or NULL, how many bytes fit, the address of a `DbValue`,
+  whose `text` and `text_size` say where a text may go.
+- Errors: those of [`db_keys_next`](database.md#db_keys_next). A bad address inside the `DbValue` also ends the program.
+
+## Call 27: db_keys_enter
+
+- Arguments: the handle of the listing, the address for the handle of the new one.
+- Errors: those of [`db_keys_enter`](database.md#db_keys_enter).
+
+## Call 28: db_keys_end
+
+- Arguments: the handle of the listing.
+- Errors: only that of a wrong handle.

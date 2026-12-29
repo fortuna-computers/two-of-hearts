@@ -224,11 +224,13 @@ static void test_table(void)
     CHECK(handle_begin(&own, handles[7], HANDLE_KEYS, &open) == ERROR_BAD_REQUEST);
 
     /* The lowest free place is used first, and the old handle stays wrong. */
-    CHECK(handle_close(&own, handles[200]) == OK && handle_close(&own, handles[7]) == OK);
+    CHECK(handle_close(&own, handles[7], HANDLE_DATABASE) == ERROR_BAD_REQUEST); /* still open */
+    CHECK(handle_close(&own, handles[200], HANDLE_STREAM) == OK);
+    CHECK(handle_close(&own, handles[7], HANDLE_STREAM) == OK);
     long again = add("/dev/test/null", OPEN_READ);
     CHECK((again & 0xffff) == 7 && again != handles[7]);
     CHECK(handle_begin(&own, handles[7], HANDLE_STREAM, &open) == ERROR_BAD_REQUEST);
-    CHECK(handle_close(&own, handles[7]) == ERROR_BAD_REQUEST);
+    CHECK(handle_close(&own, handles[7], HANDLE_STREAM) == ERROR_BAD_REQUEST);
     CHECK((add("/dev/test/null", OPEN_READ) & 0xffff) == 200);
 
     handles_close_all(&own, false);
@@ -254,12 +256,12 @@ static void test_full_table(void)
     full.handles.first_free = 0;
     CHECK(handle_add(&full, HANDLE_STREAM, stream, &handle) == OK);
     CHECK((handle & 0xffffffff) == 0xfffffffe && handle != -1);
-    CHECK(handle_close(&full, handle) == OK);
+    CHECK(handle_close(&full, handle, HANDLE_STREAM) == OK);
 
     /* The count of a place goes around, without 0. */
     CHECK(handle_add(&full, HANDLE_STREAM, open_stream("/dev/test/null", OPEN_READ), &handle) == OK);
     CHECK(handle == (1 << 16 | (MOST - 1)));
-    CHECK(handle_close(&full, handle) == OK);
+    CHECK(handle_close(&full, handle, HANDLE_STREAM) == OK);
     mem_free(places);
 }
 
@@ -306,14 +308,14 @@ static void test_closed_while_waiting(void)
         start_reader(&readers[1], handle, false);
         start_reader(&other, second, false);
         thread_sleep(i % 3); /* it may close before the wait begins */
-        CHECK(handle_close(&own, handle) == OK);
+        CHECK(handle_close(&own, handle, HANDLE_STREAM) == OK);
         CHECK(handle_begin(&own, handle, HANDLE_STREAM, &open) == ERROR_BAD_REQUEST);
         for (int j = 0; j < 2; j++) {
             WAIT_SOON(atomic_load(&readers[j].over));
             CHECK(atomic_load(&readers[j].over) && readers[j].error == ERROR_STOPPED);
         }
         CHECK(!atomic_load(&other.waited)); /* another handle of the same */
-        CHECK(handle_close(&own, second) == OK);
+        CHECK(handle_close(&own, second, HANDLE_STREAM) == OK);
         WAIT_SOON(atomic_load(&other.over));
         CHECK(atomic_load(&other.over) && other.error == ERROR_STOPPED);
     }
@@ -329,7 +331,7 @@ static void test_last_user_closes(void)
     start_reader(&reader, handle, true);
     WAIT_SOON(atomic_load(&reader.waited));
     CHECK(reader.error == ERROR_BAD_REQUEST);
-    CHECK(handle_close(&own, handle) == OK);
+    CHECK(handle_close(&own, handle, HANDLE_STREAM) == OK);
     CHECK(read_now(end) == ERROR_TIME_LIMIT); /* still open */
     atomic_store(&reader.let_go, true);
     WAIT_SOON(atomic_load(&reader.over));
@@ -337,7 +339,7 @@ static void test_last_user_closes(void)
 
     handle = add("/dev/test/pipe", OPEN_WRITE);
     CHECK(read_now(end) == ERROR_TIME_LIMIT);
-    CHECK(handle_close(&own, handle) == OK && read_now(end) == ERROR_STREAM_END);
+    CHECK(handle_close(&own, handle, HANDLE_STREAM) == OK && read_now(end) == ERROR_STREAM_END);
     CHECK(stream_close(end) == OK);
 }
 
@@ -359,7 +361,7 @@ static void use_handles(void *arg)
             long old = atomic_exchange(place, add("/dev/test/bytes", OPEN_WRITE));
 
             if (old)
-                CHECK(handle_close(&own, old) == OK);
+                CHECK(handle_close(&own, old, HANDLE_STREAM) == OK);
         } else if (handle_begin(&own, handle, HANDLE_STREAM, &stream) == OK) {
             /* What is written may be taken by another, so the read may wait until the close. */
             Error e = (random >> 24) % 2 ? stream_write(stream, "abc", 3, NULL, 1)
@@ -443,7 +445,9 @@ static void test_stopped(void)
 
     /* A write that filled the stream, and has the turn. */
     start_waiting(&s, "w", "/dev/test/bytes", "");
-    CHECK(stream_write(stream, "x", 1, NULL, 20) == ERROR_TIME_LIMIT);
+    Error e = OK; /* it says that it waits just before it writes, so ours may still go in */
+    WAIT_SOON((e = stream_write(stream, "x", 1, NULL, 20)) == ERROR_TIME_LIMIT);
+    CHECK(e == ERROR_TIME_LIMIT);
     CHECK(process_end(s.number));
     wait_end(&s);
     CHECK(s.end.reason == PROCESS_STOPPED);

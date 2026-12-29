@@ -58,7 +58,7 @@ The code that is linked into each program (`test/programs/start.c`, until there 
 ## What a program has open
 
 What a program opens stays in the kernel. The program gets a **handle**, a number, even where the type is an
-address, such as `Stream *`. Each program has a table of its own (`kernel/process/handles.h`), so a number means
+address, such as `Stream *` or `Database *`. Each program has a table of its own (`kernel/process/handles.h`), so a number means
 nothing in another program:
 
 ```
@@ -75,16 +75,16 @@ then, there is nobody to tell, so the log says it.
 
 **When the program ends**, all that it had open is closed, before its ended event:
 
-| How it ended | The text of a [database](database.md#as-text) that it wrote |
+| How it ended | Its changes to a [database](database.md#from-a-program), and to [the text](database.md#as-text) of one |
 |---|---|
-| finished | is saved. An error goes to the log |
-| crashed, or was stopped | is lost |
+| finished | are saved. An error goes to the log |
+| crashed, or was stopped | are lost |
 
 ```
 3.120 program: ERROR: hello (3): what it wrote couldn't be saved: not valid TOML or JSON
 ```
 
-What was written to a file is there in both cases.
+What was written to a file as a stream is there in both cases.
 
 ## What a program inherits
 

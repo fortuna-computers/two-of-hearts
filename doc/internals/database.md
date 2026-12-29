@@ -1,8 +1,8 @@
 # Databases
 
 Values with names, as in a TOML or JSON file. The first half of this page is about the values, and about reading and
-changing those of any module, folder or file, by its path. Only the kernel can do it so far, not programs. The second half, from [db-memory.h](#db-memoryh) on, is what the kernel
-builds them with: values kept in memory, and JSON and TOML text.
+changing those of any module, folder or file, by its path, from the kernel or [a program](#from-a-program). The second
+half, from [db-memory.h](#db-memoryh) on, is what the kernel builds them with: values kept in memory, and JSON and TOML text.
 
 - [Values](#values)
 - [Keys](#keys)
@@ -16,6 +16,7 @@ builds them with: values kept in memory, and JSON and TOML text.
 - [JSON](#json)
 - [TOML](#toml)
 - [Limits](#limits)
+- [From a program](#from-a-program)
 - [database.h](#databaseh)
 - [db-memory.h](#db-memoryh)
 - [db-node.h](#db-nodeh)
@@ -385,6 +386,21 @@ The Nano reads 989 KB, with 20,000 keys, in 0.88 s, and writes them in 0.4 s. In
 - Whoever reads a text says how much memory must stay free; for a file, and for a database [as text](#as-text), it is
   [`MEMORY_KEPT_FREE`](platform.md#platform_limitsh). If it wouldn't, nothing is read, and the error is
   `ERROR_NO_MEMORY`. The free memory is looked at once for every 64 KB taken, so a little less may stay.
+
+## From a program
+
+Programs have the functions of [database.h](#databaseh) as they are, but for `db_abandon`, `db_flush` and `db_info`.
+They are [calls 14 to 28](calls.md#call-14-db_open). What is different:
+
+- A `Database *` or `Keys *` is only a number, a [handle](process.md#what-a-program-has-open). One that is wrong, already
+  closed or of the other type is `ERROR_BAD_REQUEST`. `db_undo` and `db_keys_end` tell no errors, and then do nothing.
+- An address that isn't the program's ends it as a crash. Nobody else notices.
+- A key has at most 4,095 bytes, and a text 1 MB with its zero. A longer one is `ERROR_BAD_REQUEST`.
+- Without `db_flush`, only `db_close` saves.
+- A program that finishes with a database open saves it; one that crashes or is stopped
+  [doesn't](process.md#what-a-program-has-open).
+- A program ends another by removing its number from `/proc`, and closing.
+- The program never sees `ERROR_STOPPED`.
 
 ## database.h
 

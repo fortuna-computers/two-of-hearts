@@ -69,9 +69,9 @@ bool handle_still_inherited(Process *process, long handle, HandleType *type);
 Error handle_begin(Process *process, long handle, HandleType type, void **open);
 void handle_end(Process *process, long handle);
 
-/* The handle is gone at once. The error is that of closing the thing, if this was its last user; if a
+/* ERROR_BAD_REQUEST: as handle_begin. Otherwise the handle is gone at once, and the error is that of closing the thing, if this was its last user; if a
  * call in progress is, the error goes to the log. */
-Error handle_close(Process *process, long handle);
+Error handle_close(Process *process, long handle, HandleType type);
 
 /* At the end of the program. abandon: without saving, since it crashed or was stopped. Errors go to the
  * log. */
