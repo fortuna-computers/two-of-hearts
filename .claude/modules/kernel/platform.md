@@ -71,6 +71,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 
 ## Decisions
 
+- **2026-12-28, The output of a kshell command is in the PSRAM on the Nano (5.12).** (Andre.) `platform/nano/linker.lf` says which variables go there, so kshell's code is the same on all platforms. Why: its 128 KB left the C6's link without the internal memory it needs, and speed doesn't matter for it. The log stays in the internal memory.
 - **2026-12-25, The Nano's files are compiled as gnu17 (5.1a).** IDF's headers use `asm`. The PC still checks the common code as C17.
 - **2026-12-25, `console_write` masks its core's interrupts while it fills the serial port's buffer (5.1a).** So two threads can't both use the same room.
 - **2026-12-25, The test firmware and the OS share the start and the sources (5.1a).** `nano_init` and `platform/nano/kernel.cmake`, so the tests run on what the OS runs.

@@ -1,1 +1,1 @@
-All green at 97cb5d2 (2026-12-27): `make test` 67, `make test-threads` 61, `make test-memory` 66, `make nano-test` 50. `make examples-test` not run: the target does not exist yet (12.2a).
+All green at 9240a3c (2026-12-28; run as c994be6, the same code): `make test` 108, `make test-threads` 101, `make test-memory` 107, `make test-small` 2, `make nano-test` 101. The board's took 277 s of its limit of 300. `make examples-test` not run: the target does not exist yet (12.2a).
