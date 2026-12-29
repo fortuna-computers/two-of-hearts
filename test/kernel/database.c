@@ -157,7 +157,6 @@ static void test_open(void)
         { "/dev/fake/screen", OPEN_WRITE | OPEN_EMPTY, ERROR_BAD_REQUEST },
         { "/dev/fake/screen", OPEN_WRITE | OPEN_END, ERROR_BAD_REQUEST },
         { "/dev/fake/screen", OPEN_WRITE | OPEN_NEW, ERROR_FILE_EXISTS },
-        { "/tmp/file", OPEN_READ, ERROR_NOT_SUPPORTED },
     };
     OpenResource *file;
     Database *db;

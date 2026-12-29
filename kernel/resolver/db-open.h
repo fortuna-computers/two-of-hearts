@@ -15,7 +15,7 @@ typedef struct Move Move;
  * of their addresses), and those of the resolver. A function of a module runs without the last ones. */
 struct Database {
     OpenResource *open;
-    bool can_write;
+    bool can_write, is_file;
     atomic_uint users; /* who opened it, and each Keys */
     Lock lock;         /* held during each call */
     Overlay overlay;

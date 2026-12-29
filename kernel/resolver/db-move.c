@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "resolver/db-file.h"
 #include "resolver/db-open.h"
 #include "resolver/places.h"
 
@@ -25,6 +26,7 @@ static void free_move(Move *m)
 {
     changes_free(&m->value);
     mem_free(m->new_key);
+    file_database_leave(m->to);
     resolver_close(m->to);
     mem_free(m);
 }
@@ -46,6 +48,7 @@ static Move *create_move(OpenResource *to)
     if (m) {
         *m = (Move){ .to = to };
         places_hold(to);
+        file_database_hold(to);
     }
     return m;
 }
@@ -171,7 +174,7 @@ static Error send(const Move *m)
     char *key = NULL;
     Resource *to;
     bool exists;
-    Error e = resolver_begin(m->to, &to);
+    Error e = file_database_begin(m->to, &to);
 
     if (e != OK)
         return e;
@@ -285,7 +288,7 @@ Error db_move(Database *from, const char *key, Database *to, const char *new_key
 
     if (e != OK)
         return e;
-    e = resolver_begin(to->open, &other);
+    e = file_database_begin(to->open, &other);
     if (e == OK) {
         e = move(from, resource, to, other, &change);
         resolver_end(to->open);

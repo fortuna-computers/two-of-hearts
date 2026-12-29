@@ -4,13 +4,14 @@
 #include <string.h>
 
 #include "platform.h"
+#include "resolver/db-file.h"
 #include "resolver/db-open.h"
 #include "resolver/json.h"
 #include "resolver/places.h"
 
 /* ---- Opening and closing ---- */
 
-static Error check_type(OpenResource *open)
+static Error check_type(OpenResource *open, bool *is_file)
 {
     Resource *resource;
     Error e = resolver_begin(open, &resource);
@@ -19,32 +20,57 @@ static Error check_type(OpenResource *open)
         return e;
     ResourceType type = resource->type;
     resolver_end(open);
-    if (type == RESOURCE_FILE)
-        return ERROR_NOT_SUPPORTED;
-    return type == RESOURCE_DATABASE || type == RESOURCE_FOLDER ? OK : ERROR_WRONG_TYPE;
+    *is_file = type == RESOURCE_FILE;
+    return *is_file || type == RESOURCE_DATABASE || type == RESOURCE_FOLDER ? OK : ERROR_WRONG_TYPE;
+}
+
+/* What is new in it is freed by who called, also after an error. */
+static Error open_values(Database *db, unsigned how, int *bad_line)
+{
+    Error e = check_type(db->open, &db->is_file);
+
+    if (e != OK)
+        return e;
+    if (!db->is_file)
+        return how & OPEN_EMPTY ? ERROR_BAD_REQUEST : OK;
+    e = file_database_join(db->open);
+    if (e != OK)
+        return e;
+    e = how & OPEN_EMPTY ? overlay_start_empty(&db->overlay)
+                         : file_database_read(db->open, bad_line);
+    if (e != OK)
+        file_database_leave(db->open);
+    return e;
 }
 
 Error db_open(const char *path, unsigned how, Database **db, int *bad_line, uint32_t limit_ms)
 {
-    OpenResource *open;
+    int line = 0;
 
     (void)limit_ms;
     *db = NULL;
     if (bad_line)
         *bad_line = 0;
-    if (how & (OPEN_EMPTY | OPEN_END))
+    if ((how & OPEN_END) || ((how & OPEN_EMPTY) && !(how & OPEN_WRITE)))
         return ERROR_BAD_REQUEST;
-    Error e = resolver_open(path, how, &open);
-    if (e != OK)
-        return e;
-    e = check_type(open);
-    Database *new = e == OK ? mem_alloc(sizeof *new) : NULL;
-    if (!new) {
-        resolver_close(open);
-        return e == OK ? ERROR_NO_MEMORY : e;
-    }
-    *new = (Database){ .open = open, .can_write = how & OPEN_WRITE, .users = 1 };
+    Database *new = mem_alloc(sizeof *new);
+    if (!new)
+        return ERROR_NO_MEMORY;
+    *new = (Database){ .can_write = how & OPEN_WRITE, .users = 1 };
     lock_init(&new->lock);
+    /* Emptying it waits for the flush, as any change. */
+    Error e = resolver_open(path, how & ~(unsigned)OPEN_EMPTY, &new->open);
+    if (e == OK) {
+        e = open_values(new, how, &line);
+        if (e != OK)
+            resolver_close(new->open);
+    }
+    if (bad_line)
+        *bad_line = line;
+    if (e != OK) {
+        mem_free(new);
+        return e;
+    }
     *db = new;
     return OK;
 }
@@ -58,6 +84,7 @@ void database_release(Database *db)
 {
     if (atomic_fetch_sub(&db->users, 1) > 1)
         return;
+    file_database_leave(db->open);
     resolver_close(db->open);
     mem_free(db);
 }
@@ -89,7 +116,7 @@ static Error flush(Database *db)
     Resource *resource;
 
     moves_lock(db);
-    Error e = resolver_begin(db->open, &resource);
+    Error e = file_database_begin(db->open, &resource);
     if (e == OK) {
         e = moves_send(db);
         if (e == OK && !overlay_is_empty(&db->overlay))
@@ -124,7 +151,7 @@ Error db_close(Database *db)
 Error database_begin(Database *db, Resource **resource)
 {
     lock(&db->lock);
-    Error e = resolver_begin(db->open, resource);
+    Error e = file_database_begin(db->open, resource);
     if (e != OK)
         unlock(&db->lock);
     return e;
@@ -228,22 +255,23 @@ Error db_get_comment(Database *db, const char *key, char *text, size_t size, siz
 
 /* ---- Changing ---- */
 
-static Error check_change(const Database *db, const Resource *resource, const DbChange *change)
+static Error check_change(const Database *db, Resource *resource, const DbChange *change)
 {
     const DbValue *value = &change->value;
 
     if (!db->can_write || !resource->update)
         return ERROR_FILE_READ_ONLY;
+    if (change->action == DB_SET && value->type == DB_TEXT && !value->text)
+        return ERROR_BAD_REQUEST;
+    if (db->is_file)
+        return file_database_check(resource, change);
     if (change->action == DB_COMMENT)
         return resource->get_comment ? OK : ERROR_NOT_SUPPORTED;
     if (change->action != DB_SET)
         return OK;
     if (value->type == DB_NULL)
         return ERROR_NOT_SUPPORTED;
-    if ((value->type == DB_TEXT && !value->text) ||
-        (value->type == DB_DECIMAL && !isfinite(value->decimal)))
-        return ERROR_BAD_REQUEST;
-    return OK;
+    return value->type == DB_DECIMAL && !isfinite(value->decimal) ? ERROR_BAD_REQUEST : OK;
 }
 
 static Error change(Database *db, const DbChange *change)

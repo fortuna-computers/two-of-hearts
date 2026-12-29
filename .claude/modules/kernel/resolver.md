@@ -25,6 +25,7 @@ The choices without a reference are in Decisions, "The small choices".
 | `kernel/resolver/text-value.h`, `text-value.c` | What JSON and TOML have in common: digits, escapes, `TextWriter` |
 | `kernel/database.h`, `kernel/resolver/database.c` | The `db_` calls: types, rules, locks; the action `get` |
 | `kernel/resolver/db-overlay.h`, `db-overlay.c` | What was changed and not flushed: the list for `update`, and the values copied from the module |
+| `kernel/resolver/db-file.h`, `db-file.c` | `FileDatabase`: a TOML or JSON file as a database, shared by its users and saved whole |
 | `kernel/resolver/db-open.h` | `struct Database`, for `database.c` and the two below |
 | `kernel/resolver/db-keys.c` | `Keys`: going through the values |
 | `kernel/resolver/db-move.c` | `db_move`; at a flush, the locks of all the resources, and the values that go to another database |
@@ -38,6 +39,7 @@ The choices without a reference are in Decisions, "The small choices".
 | `test/kernel/resolver-cards.c`, `queue.c` | The paths of the cards; `Queue` |
 | `test/kernel/database.c` | The `db_` calls, on modules of the test's own and `/tmp`; a device that goes away; threads |
 | `test/kernel/database-keys.c` | Going through values and folders, and moves; threads |
+| `test/kernel/database-files.c` | Files as databases, in `/tmp`, `/rom` and a card; threads; the speed |
 | `test/kernel/database-values.h` | The module with any values that those two use |
 | `test/kernel/db-memory.c`, `json.c`, `toml.c` | Databases in memory; JSON; TOML |
 | `test/pc/database-text.py`, `database-text.c` | Random JSON and TOML documents, compared with Python's `json` and `tomllib` |

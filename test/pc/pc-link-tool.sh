@@ -13,10 +13,11 @@ fail() {
     failed=1
 }
 
-# start NAME [PROGRAM]: runs one in the folder $tmp/NAME, with the file $input as its keys, sets pid,
+# start NAME [PROGRAM]: runs one, with the /rom of the tests, in the folder $tmp/NAME, with the file $input as its keys, sets pid,
 # and waits until the kernel has started. TEST_CASE is for test/pc/pc-link, whose part "fake" can crash.
 start() {
-    TEST_CASE=computer "$BUILD/${2-emulator}" --dir "$tmp/$1" --no-card >"$tmp/$1.log" 2>&1 <"${input:-/dev/null}" &
+    TEST_CASE=computer "$BUILD/${2-emulator}" --dir "$tmp/$1" --no-card \
+        --rom "$BUILD/test/kernel/rom.img" >"$tmp/$1.log" 2>&1 <"${input:-/dev/null}" &
     pid=$!
     wait_text "$1.log" 'kernel: started$'
 }
@@ -91,6 +92,8 @@ try 0 'object: .*tmp.*' "${one[@]}" do resolver get / /
 try 0 '"folder"' "${one[@]}" do resolver get / tmp/type
 try 1 'no such thing' "${one[@]}" do resolver get /tmp nothing
 try 1 'of another type' "${one[@]}" do resolver read /tmp
+try 0 'object: sound' "${one[@]}" do resolver get /rom/settings.toml /
+try 0 '70' "${one[@]}" do resolver get /rom/settings.toml sound/volume
 
 try 0 '  do sound restart  .*' "${one[@]}" do sound
 try 0 'ok' "${one[@]}" do sound restart

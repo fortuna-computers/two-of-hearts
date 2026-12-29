@@ -39,6 +39,7 @@ struct OpenResource {
     Turns turns;        /* covered by the lock of waits.c */
     OpenResource *next; /* of the same place */
     Lock updating;
+    FileDatabase *database;
 };
 
 /* The known types. All others are in /dev. */
@@ -359,6 +360,11 @@ void resolver_end(OpenResource *o)
 Lock *places_updating(OpenResource *o)
 {
     return &o->updating;
+}
+
+FileDatabase **places_database(OpenResource *o)
+{
+    return &o->database;
 }
 
 Turns *places_turns(OpenResource *o)

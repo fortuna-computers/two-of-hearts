@@ -786,7 +786,7 @@ names, so a new platform writes one too. The emulator has the same values as the
 | `PC_LINK_WORK_STACK_SIZE` | of each `pc-link-work` | 16 KB |
 | `PC_LINK_WORK_THREADS` | how many `pc-link-work` there are: the requests carried out at once | 4 |
 | `PROGRAM_STACK_SIZE` | the stack of a [program](process.md) | 64 KB |
-| `MEMORY_KEPT_FREE` | what the files of [`/tmp`](ramdisk.md#the-limit) must leave free | 2 MB |
+| `MEMORY_KEPT_FREE` | what the files of [`/tmp`](ramdisk.md#the-limit), and opening a [file as a database](database.md#files), must leave free | 2 MB |
 | `MEMORY_WARNING` | under this much free memory, `check` says so | 1 MB |
 
 In new code of `kernel/` and `kshell/`, a stack, or a buffer of 1 KB or more kept for good, gets its

@@ -32,6 +32,10 @@ void changes_free(ChangeList *list);
 /* Forgets all, and frees its memory. */
 void overlay_empty(Overlay *o);
 
+/* Of an unchanged one: makes it an empty object without comments, and asks the resource for nothing. After
+ * an error nothing changed. */
+Error overlay_start_empty(Overlay *o);
+
 /* Before a DB_MOVE, of any kind: ERROR_BAD_REQUEST if the new key is written wrong, or one of the two is
  * empty. */
 Error overlay_check_move(const DbChange *change);

@@ -29,7 +29,7 @@
 
 /* ---- Free memory ---- */
 
-#define MEMORY_KEPT_FREE (2 * 1024 * 1024) /* what the files of /tmp must leave */
+#define MEMORY_KEPT_FREE (2 * 1024 * 1024) /* what /tmp, and opening a file as a database, must leave */
 #define MEMORY_WARNING (1024 * 1024)       /* under this, "check" says so */
 
 #endif

@@ -9,8 +9,10 @@
 /* An open database or folder. Several threads can use it, and then share its changes. */
 typedef struct Database Database;
 
-/* how: OPEN_READ or OPEN_WRITE. ERROR_WRONG_TYPE: a stream or block. ERROR_NOT_SUPPORTED: a file, for
- * now. bad_line: can be NULL; always 0 for now. limit_ms: no effect yet. After an error *db is NULL. */
+/* how: as resolver_open, without OPEN_END; OPEN_EMPTY is only for files, and happens at the flush. A file is
+ * JSON if its name ends in .json, and otherwise TOML; all who open it share its values, and a flush saves
+ * it whole. ERROR_WRONG_TYPE: a stream or block. ERROR_BAD_TEXT: *bad_line is where, from 1, or else 0;
+ * bad_line can be NULL. limit_ms: no effect yet. After an error *db is NULL. */
 Error db_open(const char *path, unsigned how, Database **db, int *bad_line, uint32_t limit_ms);
 
 /* Flushes, and always closes: an error means that the changes are lost. */
@@ -39,7 +41,7 @@ Error db_get_comment(Database *db, const char *key, char *text, size_t size, siz
 
 /* A new key is created, but not what it is in: ERROR_NOT_FOUND. ERROR_FILE_READ_ONLY: opened to read, or
  * it can't be changed at all. */
-Error db_set_null(Database *db, const char *key); /* ERROR_NOT_SUPPORTED, for now */
+Error db_set_null(Database *db, const char *key); /* only in a JSON file; or else ERROR_NOT_SUPPORTED */
 Error db_set_bool(Database *db, const char *key, bool value);
 Error db_set_int(Database *db, const char *key, int64_t value);
 Error db_set_decimal(Database *db, const char *key, double value);

@@ -62,7 +62,6 @@ One row per module, in the order to design and build them (not the order of the 
 
 | Task | Needs | Designed | Planned | Effort | Model |
 |---|---|:-:|:-:|---|---|
-| 7.5a6 Files as databases, shared and saved. Plan: `.claude/plans/database-files.md`. | 7.5a2, 7.5a4, 7.5a5, 7.27a | ✅ | ✅ | M | Opus |
 | 7.5b3 Streams in memory, pipes included. Plan: `.claude/plans/streams-memory.md`. | 7.5b1, 7.27a | ✅ | ✅ | M | Opus |
 | 7.5b4 Blocks in memory, and mapping, also of files. Plan: `.claude/plans/blocks-memory.md`. | 7.5b2, 7.27a | ✅ | ✅ | M | Opus |
 | 7.5c1 Hearing of changes in a database: `db_subscribe`, `resolver_changed`. Plan: `.claude/plans/database-subscribe.md`. | 7.5a6, 7.5b1 | ✅ | ✅ | M | Opus |

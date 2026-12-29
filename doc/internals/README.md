@@ -21,7 +21,7 @@ reaches `introspection` directly, and the cable without a driver. Its arrow come
 because programs can't use it: only the PC does, over the cable or, in the emulator, a socket.
 
 The diagram shows the whole design. What has a dashed border isn't built yet, and may
-still change. Of the resolver, registering what modules have, finding and opening it, databases and folders, and streams of modules are built. The filled drivers are those of the [emulator](emulator.md); the
+still change. Of the resolver, registering what modules have, finding and opening it, databases, folders, streams and files are built. The filled drivers are those of the [emulator](emulator.md); the
 [Nano](nano.md) has only those of the I2C bus, the clock and the NVRAM. Of the userland, only small test programs exist, in the emulator.
 
 The POSIX layer is only for software ported from other systems. The system's own programs call
@@ -95,7 +95,7 @@ The common code above the drivers.
 - [ramdisk.h](ramdisk.md): the files of `/tmp`
 - [rom.h](rom.md): the files of `/rom`, and their image
 - [resolver.h](resolver.md): finds what is at a path, and how a module registers what it has; `module.h` and `resolver/resource.h` too
-- [database.h](database.md#databaseh): reads, lists, changes and moves the values of a module or folder
+- [database.h](database.md#databaseh): reads, lists, changes and moves the values of a module, folder or file
 - [stream.h](stream.md): reading and writing streams and files, with time limits, and waiting for several
 - [block.h](block.md): reading and writing any part of a file or block
 - [process.h](process.md): starting, stopping and pausing programs, and how they ended

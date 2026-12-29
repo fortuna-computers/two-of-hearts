@@ -11,8 +11,8 @@
 #include "file-tests.h"
 
 /* In the main folder, besides tree_content: 4095.bin, 4096.bin, 4097.bin, 300000.bin, A.txt,
- * a.txt, sorting and programs, which is empty in the emulator. */
-#define MORE 8
+ * a.txt, settings.toml, sorting and programs, which is empty in the emulator. */
+#define MORE 9
 #define LARGE 300000
 #define SECOND INT64_C(1000000)
 

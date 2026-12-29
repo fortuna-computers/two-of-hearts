@@ -503,6 +503,21 @@ void overlay_empty(Overlay *o)
     *o = (Overlay){ 0 };
 }
 
+Error overlay_start_empty(Overlay *o)
+{
+    DbChange empty = { .action = DB_SET, .key = "", .value.type = DB_OBJECT };
+    Error e;
+
+    o->values = db_memory_create(NULL);
+    o->whole = true;
+    e = o->values ? changes_add(&o->changes, &empty) : ERROR_NO_MEMORY;
+    if (e == OK) /* setting a value keeps its comment */
+        e = changes_add(&o->changes, &(DbChange){ .action = DB_COMMENT, .key = "" });
+    if (e != OK)
+        overlay_empty(o);
+    return e;
+}
+
 /* Does this key, which is in a change already, add an item to a list? Each time it is another one. */
 static bool is_append(const Overlay *o, char *key)
 {

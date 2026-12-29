@@ -1,8 +1,7 @@
 # Databases
 
 Values with names, as in a TOML or JSON file. The first half of this page is about the values, and about reading and
-changing those of any module or folder, by its path. Only the kernel can do it so far, not programs, and files
-can't be opened as databases yet. The second half, from [db-memory.h](#db-memoryh) on, is what the kernel
+changing those of any module, folder or file, by its path. Only the kernel can do it so far, not programs. The second half, from [db-memory.h](#db-memoryh) on, is what the kernel
 builds them with: values kept in memory, and JSON and TOML text.
 
 - [Values](#values)
@@ -11,6 +10,7 @@ builds them with: values kept in memory, and JSON and TOML text.
 - [Who sees a change](#who-sees-a-change)
 - [Going through the values](#going-through-the-values)
 - [Moving](#moving)
+- [Files](#files)
 - [JSON](#json)
 - [TOML](#toml)
 - [Limits](#limits)
@@ -143,6 +143,46 @@ Between two databases:
   again, and `db_undo` doesn't take it out of the other one.
 - Each value is sent alone, in the order of the calls. If one is refused, those before it are there already.
 
+## Files
+
+A file whose name ends in `.json`, in any capitals, is JSON. Any other is TOML.
+
+```c fragment
+Database *db;
+int line;
+
+if (db_open("/sd/game.toml", OPEN_WRITE | OPEN_CREATE, &db, &line, 0) == OK) {
+    db_set_int(db, "score", 100);
+    e = db_close(db); /* saves the file */
+}
+```
+
+- The first `db_open` reads the whole file into memory, and the others share its values, by whatever path or link they
+  came. The last `db_close` frees them. After that, and not before, a change made to the file as text is seen.
+- A flush with changes [replaces](folder.md#files-that-are-open) all the contents: after an error or a power cut the
+  file has the old ones. Nobody sees the new values before they are saved. Without changes the file isn't written, so its
+  date stays.
+- A new file is empty, and so is its database, until the first flush with changes.
+- `OPEN_EMPTY` begins with an empty object, and is a change as any other: the file keeps its text until the flush, and
+  [`db_undo`](#db_flush) takes it back. The old text isn't read, so this also replaces a file that isn't valid.
+  `db_close` then always saves. What others flushed after the open goes away too, also what a [move](#moving) put
+  there: flush once before moving something into it.
+- A file that is renamed while it is open, or whose folder is, is saved with its new name, in the format of that name.
+  One that was removed isn't brought back.
+- What only one format has:
+
+| | TOML | JSON |
+|---|---|---|
+| Null | `ERROR_NOT_SUPPORTED` | yes |
+| Comments | yes | setting one is `ERROR_NOT_SUPPORTED`, and reading gives an empty text |
+| Infinite, or not a number | yes | `ERROR_BAD_REQUEST` |
+| A root that isn't an object | no | yes |
+
+- What the format of a new name can't have is `ERROR_NOT_SUPPORTED` at the flush, until it is removed.
+- A file of [`/rom`](rom.md), or any without `replace`, can only be read.
+
+On the Nano, a file with 2 KB of settings on a card is opened in 9 ms and saved in 22 ms.
+
 ## JSON
 
 Reading is strict (RFC 8259): no comments, and no comma after the last item. Also:
@@ -214,12 +254,13 @@ The Nano reads 989 KB, with 20,000 keys, in 0.88 s, and writes them in 0.4 s. In
 
 - 32 levels, the root being level 0. A change that needs more is `ERROR_BAD_REQUEST`.
 - 1 MB of text, read or written: `ERROR_FILE_TOO_BIG`.
-- Whoever reads a text says how much memory must stay free. If it wouldn't, nothing is read, and the error is
+- Whoever reads a text says how much memory must stay free; for a file it is
+  [`MEMORY_KEPT_FREE`](platform.md#platform_limitsh). If it wouldn't, nothing is read, and the error is
   `ERROR_NO_MEMORY`. The free memory is looked at once for every 64 KB taken, so a little less may stay.
 
 ## database.h
 
-The calls on databases and folders (`kernel/database.h`), from threads only. Several threads can use one
+The calls on databases, folders and files (`kernel/database.h`), from threads only. Several threads can use one
 `Database`, and then share its changes: each should open its own.
 
 ### db_open
@@ -230,13 +271,14 @@ Error db_close(Database *db);
 void db_abandon(Database *db);
 ```
 
-`how` is `OPEN_READ` or `OPEN_WRITE`, which can read too. `OPEN_CREATE` does nothing if the thing exists, and
-`OPEN_NEW` is an error then. `*bad_line` is always 0, and `limit_ms` has no effect, for now. After an error `*db` is
-NULL. The errors are those of [`resolver_open`](resolver.md#resolver_open), and:
+`how` is `OPEN_READ` or `OPEN_WRITE`, which can read too. `OPEN_CREATE` creates a file if nothing is there, and
+`OPEN_NEW` is an error if something is. `OPEN_EMPTY` is for [files](#files). `bad_line` can be NULL. `limit_ms` has no
+effect for now. After an error `*db` is NULL. The errors are those of [`resolver_open`](resolver.md#resolver_open), and:
 
 - `ERROR_WRONG_TYPE`: it is a stream or a block.
-- `ERROR_NOT_SUPPORTED`: it is a file.
-- `ERROR_BAD_REQUEST`: also `OPEN_EMPTY` and `OPEN_END`.
+- `ERROR_BAD_TEXT`: the file isn't valid. `*bad_line` is the line, from 1; otherwise it is 0.
+- `ERROR_FILE_TOO_BIG`, `ERROR_NO_MEMORY`: see [Limits](#limits).
+- `ERROR_BAD_REQUEST`: also `OPEN_END`, and `OPEN_EMPTY` for what isn't a file.
 
 `db_close` flushes, and always closes: after an error the changes are lost. `db_abandon` closes without saving, for a
 program that crashed.
@@ -249,7 +291,7 @@ void db_undo(Database *db);
 ```
 
 Gives the module all the changes, in the order in which they were made, or forgets them. The error of a flush is what
-the module answered. Without changes the module isn't called. Of each resource there is one update at a time;
+the module answered, or that of [saving](#files) the file. Without changes the module isn't called. Of each resource there is one update at a time;
 another flush waits.
 
 ### db_get_int
@@ -288,8 +330,8 @@ They make the [changes](#changes) of those names, with the same errors. `db_set_
 `DB_OBJECT`. A NULL comment removes it. Also:
 
 - `ERROR_FILE_READ_ONLY`: it was opened to read, or its module has no `update`.
-- `ERROR_NOT_SUPPORTED`: a null, or a comment where the module keeps none.
-- `ERROR_BAD_REQUEST`: a decimal that is infinite or not a number, a text that isn't UTF-8, or the key `""` of a
+- `ERROR_NOT_SUPPORTED`: a null, or a comment where none is kept. [Files](#files) have some of these.
+- `ERROR_BAD_REQUEST`: a decimal that is infinite or not a number, but for TOML files, a text that isn't UTF-8, or the key `""` of a
   folder.
 
 ### db_move

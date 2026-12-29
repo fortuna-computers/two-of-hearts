@@ -6,7 +6,7 @@ module gives are [resources](#resource), each with its own functions.
 
 Built so far, for the kernel: registering, finding, opening, reading and changing
 [databases and folders](database.md#who-sees-a-change) by path, [streams](stream.md) and [blocks](block.md) of
-modules, and files as either of the two. Files as databases aren't. Programs don't have these calls yet, so none reaches anything by path.
+modules, and files as [any of the three](database.md#files). Programs don't have these calls yet, so none reaches anything by path.
 
 - [Writing a module](#writing-a-module)
 - [Which path it gets](#which-path-it-gets)
@@ -203,7 +203,7 @@ None of the functions waits for something to happen, and all may run in any thre
 | `target` | link | where it leads |
 | `close` | any | the last one that had it open closed it. Can be NULL |
 
-The resolver doesn't call `map`, `replace` and `name` yet.
+The resolver doesn't call `map` yet.
 
 ### DbValue
 
