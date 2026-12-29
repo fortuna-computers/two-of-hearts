@@ -152,7 +152,7 @@ static void run_later(void *arg)
 
     while (!atomic_load(&later->go))
         thread_sleep(1);
-    code_run(later->code, NULL, NULL, &later->end);
+    code_run(later->code, &(CodeRun){ 0 }, &later->end);
     atomic_store(&later->over, true);
 }
 

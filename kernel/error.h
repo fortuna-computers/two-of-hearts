@@ -53,6 +53,7 @@ typedef enum {
     ERROR_STOPPED, /* the program is being stopped; it never sees this */
     ERROR_STREAM_NO_READER, /* a pipe whose readers are gone */
     ERROR_BLOCK_MAPPED, /* its size can't change while a program has it mapped */
+    ERROR_PROCESS_TOO_MANY_ARGS, /* with env and folder, more than ARGUMENTS_SIZE */
 } Error;
 
 /* Such as "not answering". */

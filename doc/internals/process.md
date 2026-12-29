@@ -22,6 +22,36 @@ Nothing is kept of a program that ended: whoever started it is told by an event,
 All of this works on the [emulator](emulator.md#programs) and on the [Nano](nano.md#programs). The Nano's
 log has a position in place of the function and line, which the [PC tool](../user/pc-link.md#log) adds.
 
+## What a program finds when it starts
+
+The kernel writes a `ProcessStart` (`kernel/process-start.h`, which programs include too) at the top
+of the program's stack, and gives its address to the program's first function:
+
+```c fragment
+typedef struct {
+    int number;
+    int arg_count;
+    char **args;
+    char **env;
+    const char *folder;
+} ProcessStart;
+```
+
+- `number`: the program's own.
+- `arg_count`, `args`: its arguments, with NULL after the last. The first is the program's name, as
+  in C.
+- `env`: texts such as `NAME=value`, with NULL after the last.
+- `folder`: the path of the folder where it starts.
+
+`args` and `env` are never NULL. All of it, texts included, is the program's own memory: it may
+change it, and nobody else sees that. The kernel doesn't look at what the texts say.
+
+Together they take at most `ARGUMENTS_SIZE`, [16 KB](platform.md#platform_limitsh), counting the struct,
+an address for each text, and the zero at its end. They come out of the program's stack.
+
+The code that is linked into each program (`test/programs/start.c`, until there is a library) calls
+`main(argc, argv)` with them. There, `process_own()` returns the `ProcessStart`.
+
 ## Functions
 
 - [`processes_init`](#processes_init): prepares the list.
@@ -50,7 +80,14 @@ void processes_init(void);
 ```c fragment
 typedef void ProcessEndedEvent(int number, const ProcessEnd *end, void *arg);
 
+typedef struct {
+    const char **args;
+    const char **env;
+    const char *folder;
+} ProcessArguments;
+
 CodeStatus process_start_file(const char *name, const void *file, size_t size,
+                              const ProcessArguments *arguments,
                               ProcessEndedEvent *ended_event,
                               void *arg, int *number);
 ```
@@ -63,6 +100,12 @@ Loads a program and starts it in a new thread.
 
 - `name`: for the log. 31 bytes are kept.
 - `file`, `size`: the whole program file, in memory. It may be freed afterwards.
+- `arguments`: what the program finds in its
+  [`ProcessStart`](#what-a-program-finds-when-it-starts). They may be freed afterwards. NULL is the same
+  as a struct with three NULLs:
+  - `args`: ends with NULL. If it is NULL, the only argument is `name`, whole.
+  - `env`: ends with NULL. If it is NULL, there is none.
+  - `folder`: if it is NULL, `/`.
 - `ended_event`: called once, when the program has ended and its code and variables are free,
   in the thread that was the program's.
 - `arg`: given to `ended_event`.
@@ -74,6 +117,7 @@ Loads a program and starts it in a new thread.
 - `CODE_NOT_A_PROGRAM`, `CODE_OTHER_PLATFORM`: as in [`code_load`](platform.md#code_load).
 - `CODE_NO_MEMORY`: the program or its stack don't fit.
 - `CODE_REFUSED`: the computer is stopping.
+- `CODE_TOO_MANY_ARGS`: `arguments` take more than `ARGUMENTS_SIZE`.
 
 ### Notes
 

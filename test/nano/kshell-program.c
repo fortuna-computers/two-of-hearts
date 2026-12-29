@@ -63,7 +63,7 @@ void kernel_main(void)
     drivers_start(platform_drivers);
     kshell_init();
 
-    CHECK(process_start_file("stuck", file, size, on_end, &ended, &number) == CODE_OK);
+    CHECK(process_start_file("stuck", file, size, NULL, on_end, &ended, &number) == CODE_OK);
     mem_free(file);
     CHECK(processes_list(&program, 1) == 1);
     CHECK(is_running());

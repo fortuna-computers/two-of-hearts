@@ -103,7 +103,7 @@ static void run_in_turn(void *arg)
 
         same += code->base == base;
         base = code->base;
-        code_run(code, NULL, NULL, &end);
+        code_run(code, &(CodeRun){ 0 }, &end);
         check_finished(end, programs[i % 2].result);
         code_unload(code);
     }
@@ -393,12 +393,12 @@ static void run_again(void *arg)
     CodeEnd end;
 
     for (int i = 0; i < 200; i++) {
-        code_run(answer, NULL, NULL, &end);
+        code_run(answer, &(CodeRun){ 0 }, &end);
         check_finished(end, 42);
-        code_run(loop, r->handler, NULL, &end);
+        code_run(loop, &(CodeRun){ .handler = r->run.handler }, &end);
         CHECK(end.reason == CODE_STOPPED);
         code_stop(thread_self());
-        code_run(answer, NULL, NULL, &end);
+        code_run(answer, &(CodeRun){ 0 }, &end);
         CHECK(end.reason == CODE_STOPPED);
     }
     code_unload(answer);
@@ -420,7 +420,7 @@ static void test_same_thread(void)
 {
     static Running r;
 
-    r = (Running){ .owner = thread_self(), .handler = stop_myself };
+    r = (Running){ .owner = thread_self(), .run.handler = stop_myself };
     CHECK(thread_create("again", run_again, &r, 65536, PRIORITY_NORMAL) != NULL);
     while (!atomic_load(&r.over))
         thread_sleep(FOREVER);

@@ -15,6 +15,7 @@
 #define PC_LINK_READ_SIZE 4096          /* what the PC link takes from the cable at once */
 #define EXACT_DATES 512                 /* the changed files of cards whose exact date is kept */
 #define STREAM_QUEUE_SIZE 4096          /* of a stream in memory, unless its creator says */
+#define ARGUMENTS_SIZE (16 * 1024)      /* the arguments of a program, in its stack, with env and folder */
 
 /* ---- Threads ---- */
 

@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include "platform.h"
+#include "process-start.h"
 
 typedef enum { PROCESS_FINISHED, PROCESS_CRASHED, PROCESS_STOPPED } ProcessEndReason;
 typedef struct {
@@ -21,8 +22,17 @@ typedef void ProcessEndedEvent(int number, const ProcessEnd *end, void *arg);
 /* Once, before any program starts. */
 void processes_init(void);
 
-/* file is the whole program file, and may be freed afterwards. number is set only by CODE_OK. */
+/* What the program receives in its ProcessStart. */
+typedef struct {
+    const char **args; /* ends with NULL. NULL: only the program's name */
+    const char **env;  /* "NAME=value"; ends with NULL. NULL: none */
+    const char *folder; /* NULL: "/" */
+} ProcessArguments;
+
+/* file is the whole program file. It and the arguments may be freed afterwards. arguments may be
+ * NULL. number is set only by CODE_OK. */
 CodeStatus process_start_file(const char *name, const void *file, size_t size,
+                              const ProcessArguments *arguments,
                               ProcessEndedEvent *ended_event, void *arg, int *number);
 
 /* Asks and returns at once. False if there is none with this number. */

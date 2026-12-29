@@ -59,7 +59,7 @@ _Static_assert(offsetof(Registers, ra) == REGISTER_RA, "gate.h");
 _Static_assert(sizeof(Registers) == REGISTERS_SIZE, "gate.h");
 
 /* gate.S, and traps.S with memory protection */
-int program_call(int (*entry)(Gate *), Gate *gate);
+int program_call(int (*entry)(Gate *, const void *), Gate *gate, const void *start);
 long program_gate(long number, long a, long b, long c, long d, long e, long f);
 void wait_paused(void); /* called from there */
 /* Never called: only places to go on. */
@@ -75,6 +75,10 @@ RvCoprocSaveArea *pxPortGetCoprocArea(StaticTask_t *task, bool allocate, int cop
 #define RESERVE 1024
 #define PROGRAM_STACK_MIN 1024
 
+/* Between code_run and the program's part of the stack: for write_start, for program_call, and for
+ * an interrupt that comes before the program is entered. */
+#define CODE_RUN_SPACE 1024
+
 /* FreeRTOS checks it at each switch, in the lowest bytes of the stack. */
 static void fill_lowest(const StackLimits *stack)
 {
@@ -86,18 +90,21 @@ static Registers *IRAM_ATTR registers_of(const ProgramState *p)
     return (Registers *)(p->kernel.high - SAVE_AREA - sizeof(Registers));
 }
 
-/* All but what depends on where program_call will be in the stack. */
+/* All but kernel_tp, which program_call sets. */
 static void prepare_registers(const ProgramState *p)
 {
     *registers_of(p) = (Registers){
+        .sp = p->program_sp,
         .pc = (uintptr_t)p->code->entry,
         .areas = { p->code->start >> PMP_SHIFT, p->code->variables >> PMP_SHIFT,
-                   p->code->end >> PMP_SHIFT, p->program.low >> PMP_SHIFT },
+                   p->code->end >> PMP_SHIFT, p->program.low >> PMP_SHIFT,
+                   p->program.high >> PMP_SHIFT },
     };
 }
 
-/* All but the end of the program's part, which program_call sets. */
-static void prepare_stacks(Thread *t)
+/* sp: code_run's. Returns where the start_size bytes that the program finds in its stack are, or
+ * NULL if none. */
+static void *prepare_stacks(Thread *t, uintptr_t sp, size_t start_size)
 {
     ProgramState *p = &t->program;
 
@@ -112,13 +119,17 @@ static void prepare_stacks(Thread *t)
     p->program.low = (p->own.low + RESERVE + 127) / 128 * 128;
     p->kernel.low = (uintptr_t)p->code->kernel_stack + SPARE;
     p->kernel.high = p->kernel.low + KERNEL_STACK_SIZE;
-    if ((uintptr_t)__builtin_frame_address(0) < p->program.low + PROGRAM_STACK_MIN)
+    p->program.high = (sp - CODE_RUN_SPACE) / 128 * 128;
+    uintptr_t top = p->program.high - SAVE_AREA, lowest = p->program.low + PROGRAM_STACK_MIN;
+    if (top < lowest || start_size > top - lowest)
         kernel_crash("code_run: the stack of thread %s is too small", running_thread_name());
+    p->program_sp = (top - start_size) / 16 * 16;
     if (PROTECT_PROGRAMS)
         prepare_registers(p);
     else
         fill_lowest(&p->program);
     fill_lowest(&p->kernel);
+    return start_size > 0 ? (void *)p->program_sp : NULL;
 }
 
 /* ---- Crashes ---- */
@@ -333,9 +344,10 @@ static void end_leaving(const ProgramState *p)
     RV_SET_CSR(mstatus, MSTATUS_MIE);
 }
 
-void code_run(Code *code, GateHandler *handler, void *context, CodeEnd *end)
+void code_run(Code *code, const CodeRun *run, CodeEnd *end)
 {
     Thread *t = thread_self();
+    uintptr_t sp;
 
     if (!t)
         kernel_crash("code_run called outside the kernel's threads");
@@ -352,12 +364,15 @@ void code_run(Code *code, GateHandler *handler, void *context, CodeEnd *end)
         kernel_crash("code_run: another thread is running this copy of the program");
 
     p->code = code;
-    p->handler = handler;
-    p->context = context;
-    prepare_stacks(t);
+    p->handler = run->handler;
+    p->context = run->context;
+    __asm__ volatile("mv %0, sp" : "=r"(sp));
+    void *start = prepare_stacks(t, sp, run->start_size);
+    if (start)
+        run->write_start(run->context, start);
     switch (setjmp(p->way_out)) {
     case 0:
-        end->result = program_call(code->entry, program_gate);
+        end->result = program_call(code->entry, program_gate, start);
         end->reason = CODE_FINISHED;
         break;
     case WAY_FINISHED:

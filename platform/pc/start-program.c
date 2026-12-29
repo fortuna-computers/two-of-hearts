@@ -81,6 +81,7 @@ void start_program_file(const char *path)
         [CODE_OTHER_PLATFORM] = "compiled for another platform",
         [CODE_NO_MEMORY] = "not enough memory",
         [CODE_REFUSED] = "the computer is stopping",
+        [CODE_TOO_MANY_ARGS] = "too many arguments",
     };
     const char *reason;
     size_t size;
@@ -89,7 +90,7 @@ void start_program_file(const char *path)
 
     if (file) {
         set_name(path);
-        CodeStatus status = process_start_file(name, file, size, log_end, NULL, &number);
+        CodeStatus status = process_start_file(name, file, size, NULL, log_end, NULL, &number);
         mem_free(file);
         if (status == CODE_OK)
             return;

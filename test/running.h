@@ -6,8 +6,7 @@
 
 typedef struct {
     Code *code;
-    GateHandler *handler;
-    void *context;
+    CodeRun run;
     CodeEnd end;
     Thread *thread, *owner;
     atomic_bool over;     /* code_run has returned */
@@ -32,7 +31,7 @@ static inline void running_thread(void *arg)
 {
     Running *r = arg;
 
-    code_run(r->code, r->handler, r->context, &r->end);
+    code_run(r->code, &r->run, &r->end);
     atomic_store(&r->over, true);
     thread_wake(r->owner);
     /* Not woken for this: it could have seen the change by itself, and ended. */
@@ -42,13 +41,18 @@ static inline void running_thread(void *arg)
 }
 
 /* The Running must stay until finish returns. */
-static inline void start_running(Running *r, Code *code, GateHandler *handler, void *context)
+static inline void start_running_with(Running *r, Code *code, const CodeRun *run)
 {
-    *r = (Running){ .code = code, .handler = handler, .context = context, .owner = thread_self() };
+    *r = (Running){ .code = code, .run = *run, .owner = thread_self() };
     r->thread = thread_create("program", running_thread, r, 65536, PRIORITY_NORMAL);
     CHECK(r->thread != NULL);
     if (!r->thread)
         test_end();
+}
+
+static inline void start_running(Running *r, Code *code, GateHandler *handler, void *context)
+{
+    start_running_with(r, code, &(CodeRun){ .handler = handler, .context = context });
 }
 
 /* Waits until the program is over, and for its thread to let go of r. */

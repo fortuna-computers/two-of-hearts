@@ -49,13 +49,15 @@ typedef enum {
     CODE_NOT_A_PROGRAM,
     CODE_OTHER_PLATFORM,
     CODE_NO_MEMORY,
-    CODE_REFUSED, /* only from process_start_file: the computer is stopping */
+    /* These two only from process_start_file. */
+    CODE_REFUSED, /* the computer is stopping */
+    CODE_TOO_MANY_ARGS,
 } CodeStatus;
 
 /* The gate: a program's only way into the kernel. */
 typedef long Gate(long number, long a, long b, long c, long d, long e, long f);
 
-/* The kernel's side of it. context is what code_run received. */
+/* The kernel's side of it. context is that of CodeRun. */
 typedef long GateHandler(void *context, long number, const long args[6]);
 
 typedef enum { CODE_FINISHED, CODE_CRASHED, CODE_STOPPED } CodeEndReason;
@@ -72,9 +74,18 @@ CodeStatus code_load(const char *name, const void *file, size_t size, Code **cod
 /* Only when no thread is running it. */
 void code_unload(Code *code);
 
+typedef struct {
+    GateHandler *handler;
+    void *context;     /* for both functions */
+    size_t start_size; /* bytes at the top of the program's stack; 0: none, and the address is NULL */
+    /* Fills them in. They stay at this address, aligned to 16, which the program's first function
+     * gets. Must be short: it may use only about 500 bytes of stack. */
+    void (*write_start)(void *context, void *to);
+} CodeRun;
+
 /* Runs the program in this thread, which thread_create made. Returns when it is over. One thread
  * at a time: for the same program twice, load it twice. */
-void code_run(Code *code, GateHandler *handler, void *context, CodeEnd *end);
+void code_run(Code *code, const CodeRun *run, CodeEnd *end);
 
 /* Ends the code_run that t is in, or its next one, with CODE_STOPPED. A call to the kernel is
  * woken, and ends first. t must not have ended; it may be this thread. */

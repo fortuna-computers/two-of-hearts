@@ -452,7 +452,7 @@ builds and starts `test/programs/hello.c`; `--program FILE` starts any `.prog` f
 0.502 program: hello (1) finished, result 0
 ```
 
-The emulator goes on when the program ends. If the file can't be read or isn't a program, the
+Its only argument is its name. The emulator goes on when the program ends. If the file can't be read or isn't a program, the
 log says why, and the emulator goes on too. After a restart the program starts again. See
 [Programs](process.md) for how the kernel runs it, and [Kernel calls](calls.md) for
 what it can ask.

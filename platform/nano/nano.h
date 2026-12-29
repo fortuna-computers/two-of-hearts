@@ -35,7 +35,7 @@ typedef struct {
     StackLimits program; /* the part of it that is the program's */
     StackLimits kernel;  /* another one, only for the program's calls to the kernel */
     uintptr_t own_sp, own_tp; /* of program_call */
-    uintptr_t program_sp;     /* during a call to the kernel */
+    uintptr_t program_sp;     /* where it starts; then, during a call to the kernel */
     GateHandler *handler;
     void *context;
     atomic_bool in_program; /* its instructions are running, not the kernel's */
@@ -71,7 +71,7 @@ struct Thread {
 #define AREA_ALIGNMENT 128u
 
 struct Code {
-    int (*entry)(Gate *);
+    int (*entry)(Gate *, const void *start);
     uint8_t *block;    /* from mem_alloc, with the segments inside */
     uint8_t *kernel_stack; /* the spare, then KERNEL_STACK_SIZE bytes */
     uintptr_t base;    /* add it to the file's addresses */

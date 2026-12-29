@@ -254,7 +254,7 @@ static void start_kernel(bool with_drivers)
         kshell_init();
     }
     void *file = program_file("sleep-forever", &size);
-    CHECK(process_start_file("sleeper", file, size, ended_event, NULL, &number) == CODE_OK);
+    CHECK(process_start_file("sleeper", file, size, NULL, ended_event, NULL, &number) == CODE_OK);
     mem_free(file);
     thread_sleep(100);
 }

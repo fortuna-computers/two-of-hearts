@@ -167,6 +167,100 @@ static void test_stop_oneself(void)
     code_unload(code);
 }
 
+/* ---- What it finds in its stack ---- */
+
+/* What a thread of 64 KB doesn't have for the program: the board's own part, and what the program
+ * itself uses besides the bytes that it is asked to fill. */
+#define NOT_TO_FILL 4608
+
+typedef struct {
+    size_t size;
+    int written, calls;
+} Bytes;
+
+static void write_bytes(void *context, void *to)
+{
+    Bytes *bytes = context;
+    uint8_t *at = to;
+
+    for (size_t i = 0; i < bytes->size; i++)
+        at[i] = (uint8_t)(7 * i + 1);
+    bytes->written++;
+}
+
+static long look_at_bytes(void *context, long number, const long args[6])
+{
+    Bytes *bytes = context;
+    const char *at = (const char *)args[0];
+
+    bytes->calls++;
+    if (number == 1) {
+        CHECK((at != NULL) == (bytes->size > 0));
+        CHECK((uintptr_t)at % 16 == 0);
+        if (at) {
+            CHECK(code_owns_memory(at, 1, true));
+            CHECK(code_owns_memory(at + bytes->size - 1, 1, true));
+            CHECK(code_owns_memory(at, bytes->size, true));
+            CHECK(!code_owns_memory(at + (bytes->size + 15) / 16 * 16, 1, false));
+        }
+        return (long)bytes->size;
+    }
+    return number == 2 ? (long)(65536 - NOT_TO_FILL - bytes->size) : 0;
+}
+
+static CodeRun run_with(Bytes *bytes)
+{
+    return (CodeRun){ .handler = look_at_bytes, .context = bytes, .start_size = bytes->size,
+                      .write_start = write_bytes };
+}
+
+static void test_start(void)
+{
+    static const size_t sizes[] = { 0, 1, 15, 16, 17, 1000, 16384 };
+    Code *code = load("start-bytes");
+
+    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        Bytes bytes = { .size = sizes[i] };
+        CodeRun with = run_with(&bytes);
+        Running r;
+
+        start_running_with(&r, code, &with);
+        check_finished(finish(&r), 0);
+        CHECK(bytes.written == (sizes[i] > 0) && bytes.calls == 3);
+    }
+    code_unload(code);
+}
+
+/* The program waits for a pause, or is stopped, around its first instruction. */
+static void test_start_interrupted(void)
+{
+    Code *code = load("start-bytes");
+
+    for (int i = 0; i < 1000; i++) {
+        Bytes bytes = { .size = 200 };
+        CodeRun with = run_with(&bytes);
+        Running r;
+
+        start_running_with(&r, code, &with);
+        if (i % 4 > 0)
+            code_pause(r.thread);
+        if (i % 4 == 2)
+            thread_sleep(1); /* it gets to where it waits */
+        if (i % 4 == 3)
+            code_stop(r.thread);
+        code_resume(r.thread);
+        if (i % 4 == 0)
+            code_stop(r.thread);
+
+        CodeEnd end = finish(&r);
+        if (i % 4 == 1 || i % 4 == 2 || end.reason == CODE_FINISHED)
+            check_finished(end, 0);
+        else
+            CHECK(end.reason == CODE_STOPPED);
+    }
+    code_unload(code);
+}
+
 /* ---- Crashes ---- */
 
 /* The board leaves the names of the functions to the PC tool. */
@@ -235,18 +329,18 @@ static void run_several(void *arg)
     CodeEnd end;
 
     for (int i = 0; i < 3; i++) {
-        code_run(bad, NULL, NULL, &end);
+        code_run(bad, &(CodeRun){ 0 }, &end);
         CHECK(end.reason == CODE_CRASHED);
-        code_run(answer, NULL, NULL, &end);
+        code_run(answer, &(CodeRun){ 0 }, &end);
         check_finished(end, 42);
-        code_run(overflow, NULL, NULL, &end);
+        code_run(overflow, &(CodeRun){ 0 }, &end);
         CHECK(end.reason == CODE_CRASHED);
         code_stop(thread_self());
         code_stop(thread_self());
-        code_run(answer, NULL, NULL, &end); /* both count as one */
+        code_run(answer, &(CodeRun){ 0 }, &end); /* both count as one */
         CHECK(end.reason == CODE_STOPPED);
     }
-    code_run(answer, NULL, NULL, &end);
+    code_run(answer, &(CodeRun){ 0 }, &end);
     check_finished(end, 42);
     code_unload(bad);
     code_unload(overflow);
@@ -367,6 +461,8 @@ void kernel_main(void)
     test_results();
     test_gate();
     test_memory();
+    test_start();
+    test_start_interrupted();
     test_stop_oneself();
     test_crashes();
     test_same_thread();

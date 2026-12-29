@@ -101,7 +101,7 @@ The common code above the drivers.
 - [memory-stream.h](memory-stream.md): streams that are a queue in memory, pipes included, for the modules that create them
 - [block.h](block.md): reading and writing any part of a file or block, and mapping it into memory
 - [memory-block.h](memory-block.md): blocks in memory, for programs to share
-- [process.h](process.md): starting, stopping and pausing programs, and how they ended
+- [process.h](process.md): starting, stopping and pausing programs, what they find when they start, and how they ended
 - [introspection.h](introspection.md): only for debugging: the state, values and actions of the drivers and modules, for programs
 - [pc-link.h](pc-link.md#pc-linkh): the board's side of the PC link
 

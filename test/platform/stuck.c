@@ -134,7 +134,7 @@ static void start_program(const char *name, atomic_int *ended)
     void *file = program_file(name, &size);
     int number;
 
-    CHECK(process_start_file(name, file, size, on_end, ended, &number) == CODE_OK);
+    CHECK(process_start_file(name, file, size, NULL, on_end, ended, &number) == CODE_OK);
     mem_free(file);
 }
 
@@ -145,8 +145,8 @@ static void test_process_end(void)
     atomic_int ended = 0;
     int first, second;
 
-    CHECK(process_start_file("stuck", file, size, on_end, &ended, &first) == CODE_OK);
-    CHECK(process_start_file("stuck", file, size, on_end, &ended, &second) == CODE_OK);
+    CHECK(process_start_file("stuck", file, size, NULL, on_end, &ended, &first) == CODE_OK);
+    CHECK(process_start_file("stuck", file, size, NULL, on_end, &ended, &second) == CODE_OK);
     mem_free(file);
     thread_sleep(50);
     CHECK(atomic_load(&ended) == 0);

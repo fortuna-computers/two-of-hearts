@@ -243,6 +243,9 @@ then programs can touch all of the memory. The first line of the log says `memor
 
 A call changes from one to the other, so it works even when the program's stack is nearly full. With
 memory protection, the kernel's stack also gets the registers of a program that is interrupted.
+At the top of the thread's stack are the kernel's own functions, down to `code_run`, and 1 KB for what still
+runs before the program is entered. Below that is the program's part, which begins with the bytes that
+[`code_run`](platform.md#code_run) gives it, such as its arguments.
 The lowest part of the thread's stack, about 1.5 KB, isn't the program's: 1 KB is for its registers
 after an overflow, and the rest is where FreeRTOS saves the registers of floating point and of the other
 coprocessors.

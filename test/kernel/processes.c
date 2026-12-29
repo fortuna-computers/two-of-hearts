@@ -2,7 +2,9 @@
 #include <stdlib.h>
 
 #include "log.h"
+#include "platform_limits.h"
 #include "process.h"
+#include "process/start-memory.h"
 #include "test.h"
 
 #define MANY 20
@@ -26,18 +28,24 @@ static void on_end(int number, const ProcessEnd *end, void *arg)
     atomic_fetch_add(&s->events, 1);
 }
 
-static void start_as(Started *s, const char *file_name, const char *name)
+static void start_with(Started *s, const char *file_name, const char *name,
+                       const ProcessArguments *arguments)
 {
     size_t size;
     void *file = program_file(file_name, &size);
 
     *s = (Started){ 0 };
-    CodeStatus status = process_start_file(name, file, size, on_end, s, &s->number);
+    CodeStatus status = process_start_file(name, file, size, arguments, on_end, s, &s->number);
     mem_free(file);
     CHECK(status == CODE_OK);
     if (status != CODE_OK)
         test_end();
     CHECK(s->number > 0);
+}
+
+static void start_as(Started *s, const char *file_name, const char *name)
+{
+    start_with(s, file_name, name, NULL);
 }
 
 static void start(Started *s, const char *name)
@@ -118,9 +126,154 @@ static void test_not_started(void)
     static const char text[] = "This is only a text, long enough to have the header of a program.";
     int number = -1;
 
-    CHECK(process_start_file("text", text, sizeof text, on_end, NULL, &number) ==
+    CHECK(process_start_file("text", text, sizeof text, NULL, on_end, NULL, &number) ==
           CODE_NOT_A_PROGRAM);
     CHECK(number == -1);
+}
+
+/* ---- Arguments, env and folder ---- */
+
+static int sum(const char *text)
+{
+    int total = 0;
+
+    for (; *text; text++)
+        total += (unsigned char)*text;
+    return total;
+}
+
+/* What start-memory returns. */
+static int sum_all(int number, const ProcessArguments *arguments)
+{
+    int total = number + sum(arguments->folder);
+
+    for (const char **arg = arguments->args; *arg; arg++)
+        total += 1 + sum(*arg);
+    for (const char **env = arguments->env; env && *env; env++)
+        total += sum(*env);
+    return total;
+}
+
+static void check_sum(Started *s, const ProcessArguments *arguments)
+{
+    wait_end(s);
+    CHECK(s->end.reason == PROCESS_FINISHED);
+    CHECK(s->end.result == sum_all(s->number, arguments));
+}
+
+static void check_arguments(const char *name, const ProcessArguments *arguments)
+{
+    Started s;
+
+    start_with(&s, "start-memory", name, arguments);
+    check_sum(&s, arguments);
+}
+
+static void test_arguments(void)
+{
+    const char *only_name[] = { "alone", NULL }, *none[] = { NULL };
+    const char *args[] = { "start-memory", "", "two words", "a\xc3\xa7\xc3\xa3o", NULL };
+    const char *env[] = { "HOME=/home", "EMPTY=", NULL };
+    Started s;
+
+    start_as(&s, "start-memory", "alone");
+    check_sum(&s, &(ProcessArguments){ .args = only_name, .folder = "/" });
+    CHECK(count_lines(" alone: argument alone") == 1);
+    CHECK(count_lines(" alone: folder /") == 1);
+
+    check_arguments("several", &(ProcessArguments){ .args = args, .env = env, .folder = "/tmp" });
+    CHECK(count_lines(" several: argument start-memory") == 1);
+    CHECK(count_lines(" several: argument ") == 1);
+    CHECK(count_lines(" several: argument two words") == 1);
+    CHECK(count_lines(" several: argument a\xc3\xa7\xc3\xa3o") == 1);
+    CHECK(count_lines(" several: env HOME=/home") == 1);
+    CHECK(count_lines(" several: env EMPTY=") == 1);
+    CHECK(count_lines(" several: folder /tmp") == 1);
+
+    check_arguments("empty", &(ProcessArguments){ .args = none, .env = none, .folder = "" });
+}
+
+/* Two at once, whose texts are gone as soon as they were started. */
+static void test_arguments_freed(void)
+{
+    static const char *const words[] = { "first", "second" };
+    Started all[2];
+    int wanted[2];
+
+    for (int i = 0; i < 2; i++) {
+        char *text = mem_alloc(8), *folder = mem_alloc(8);
+        const char *args[] = { text, words[i], NULL };
+        ProcessArguments arguments = { .args = args, .folder = folder };
+
+        snprintf(text, 8, "%s", words[i]);
+        snprintf(folder, 8, "/%d", i);
+        start_with(&all[i], "start-memory", words[i], &arguments);
+        wanted[i] = sum_all(all[i].number, &arguments);
+        memset(text, '#', 8);
+        memset(folder, '#', 8);
+        mem_free(text);
+        mem_free(folder);
+    }
+    for (int i = 0; i < 2; i++) {
+        wait_end(&all[i]);
+        CHECK(all[i].end.reason == PROCESS_FINISHED && all[i].end.result == wanted[i]);
+    }
+}
+
+static void check_too_many(const ProcessArguments *arguments)
+{
+    size_t size;
+    void *file = program_file("start-memory", &size);
+    int number = -1;
+
+    CHECK(process_start_file("too many", file, size, arguments, on_end, NULL, &number) ==
+          CODE_TOO_MANY_ARGS);
+    CHECK(number == -1);
+    mem_free(file);
+}
+
+/* All that fits, and one byte more, in each of the three. */
+static void test_arguments_limit(void)
+{
+    char *text = mem_alloc(ARGUMENTS_SIZE + 1);
+    const char *args[] = { "limit", text, NULL }, *short_args[] = { "limit", NULL };
+    const char *env[] = { text, NULL };
+    const ProcessArguments cases[] = {
+        { .args = args, .folder = "/" },
+        { .args = short_args, .env = env, .folder = "/" },
+        { .args = short_args, .folder = text },
+    };
+
+    CHECK(text != NULL);
+    if (!text)
+        test_end();
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        text[0] = '\0';
+        size_t length = ARGUMENTS_SIZE - start_memory_size(&cases[i]);
+
+        memset(text, 'a', length);
+        text[length] = '\0';
+        CHECK(start_memory_size(&cases[i]) == ARGUMENTS_SIZE);
+        check_arguments("limit", &cases[i]);
+        text[length] = 'a';
+        text[length + 1] = '\0';
+        check_too_many(&cases[i]);
+    }
+    mem_free(text);
+
+    /* A list that fits only without its texts, and one with half as many. */
+    size_t most = ARGUMENTS_SIZE / sizeof(char *);
+    const char **many = mem_alloc((most + 1) * sizeof *many);
+    CHECK(many != NULL);
+    if (!many)
+        test_end();
+    for (size_t i = 0; i < most; i++)
+        many[i] = "";
+    many[most] = NULL;
+    check_too_many(&(ProcessArguments){ .args = many });
+    many[most / 2] = NULL;
+    check_arguments("many", &(ProcessArguments){ .args = many, .folder = "/" });
+    mem_free(many);
 }
 
 /* ---- Crashed ---- */
@@ -424,7 +577,7 @@ static void test_stop_all(void)
 
     void *file = program_file("answer", &size);
     size_t before = memory_left();
-    CHECK(process_start_file("answer", file, size, on_end, NULL, &number) == CODE_REFUSED);
+    CHECK(process_start_file("answer", file, size, NULL, on_end, NULL, &number) == CODE_REFUSED);
     CHECK(memory_left() == before);
     mem_free(file);
 }
@@ -438,6 +591,9 @@ void kernel_main(void)
     processes_init();
     test_finished();
     test_not_started();
+    test_arguments();
+    test_arguments_freed();
+    test_arguments_limit();
     test_crashed();
     test_stopped();
     test_numbers();

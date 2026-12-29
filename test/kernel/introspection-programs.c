@@ -66,7 +66,7 @@ static void run(const char *name)
     int number;
 
     atomic_store(&ended, false);
-    CodeStatus status = process_start_file(name, file, size, on_end, NULL, &number);
+    CodeStatus status = process_start_file(name, file, size, NULL, on_end, NULL, &number);
     mem_free(file);
     CHECK(status == CODE_OK);
     if (status != CODE_OK)

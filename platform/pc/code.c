@@ -24,7 +24,7 @@
 struct Code {
     void *library;
     int file; /* open until the end: if its number were reused, two copies would share variables */
-    int (*entry)(Gate *);
+    int (*entry)(Gate *, const void *start);
     size_t memory; /* counted towards the limit */
     uintptr_t page; /* Linux's size of a page */
     uintptr_t base; /* add it to the file's addresses */
@@ -92,7 +92,7 @@ static CodeStatus open_library(const char *name, Code *code)
         log_error("platform", "cannot load %s: %s", name, dlerror());
         return CODE_NOT_A_PROGRAM;
     }
-    code->entry = (int (*)(Gate *))dlsym(code->library, "program_entry");
+    code->entry = (int (*)(Gate *, const void *))dlsym(code->library, "program_entry");
     if (!code->entry || dlinfo(code->library, RTLD_DI_LINKMAP, &map) != 0) {
         log_error("platform", "cannot load %s: %s", name, dlerror());
         return CODE_NOT_A_PROGRAM;
@@ -424,7 +424,7 @@ void code_fault(const Fault *fault)
     leave(p, WAY_CRASHED);
 }
 
-/* The part of this thread's stack below its caller, code_run. */
+/* The program's part of this thread's stack: all below end. */
 static void find_stack(ProgramState *p, uintptr_t end)
 {
     pthread_attr_t attributes;
@@ -440,9 +440,10 @@ static void find_stack(ProgramState *p, uintptr_t end)
     p->stack_end = end;
 }
 
-void code_run(Code *code, GateHandler *handler, void *context, CodeEnd *end)
+void code_run(Code *code, const CodeRun *run, CodeEnd *end)
 {
     Thread *t = thread_self();
+    char *start = NULL;
 
     check_no_irq_lock("code_run");
     if (!t)
@@ -463,16 +464,21 @@ void code_run(Code *code, GateHandler *handler, void *context, CodeEnd *end)
     }
 
     p->code = code;
-    p->handler = handler;
-    p->context = context;
+    p->handler = run->handler;
+    p->context = run->context;
     p->fault = (Fault){ 0 };
-    find_stack(p, (uintptr_t)__builtin_frame_address(0));
+    if (run->start_size > 0) {
+        start = __builtin_alloca_with_align(run->start_size, 16 * 8);
+        run->write_start(run->context, start);
+    }
+    find_stack(p, start ? (uintptr_t)start + run->start_size
+                        : (uintptr_t)__builtin_frame_address(0));
 
     /* The way out must be set before in_program is true, or a stop would jump nowhere. */
     switch (sigsetjmp(p->way_out, 1)) {
     case 0:
         enter_program(p);
-        end->result = code->entry(gate);
+        end->result = code->entry(gate, start);
         atomic_store(&p->in_program, false);
         end->reason = CODE_FINISHED;
         break;

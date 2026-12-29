@@ -113,7 +113,7 @@ static void crash_in_call(void)
     CodeEnd end;
 
     if (code_load("call", file, size, &code) == CODE_OK)
-        code_run(code, fault_in_call, NULL, &end);
+        code_run(code, &(CodeRun){ .handler = fault_in_call }, &end);
 }
 
 static void allocate_without_pause(void *arg)

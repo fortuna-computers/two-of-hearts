@@ -207,7 +207,7 @@ static bool find_entry(Code *code, const Tables *tables)
         const char *its_name = place(code, at, sizeof name, PF_R);
         if (!its_name || memcmp(its_name, name, sizeof name) != 0)
             continue;
-        code->entry = (int (*)(Gate *))place(code, symbol.st_value, 2, PF_X);
+        code->entry = (int (*)(Gate *, const void *))place(code, symbol.st_value, 2, PF_X);
         return code->entry && symbol.st_value % 2 == 0;
     }
     return false;

@@ -15,6 +15,8 @@ struct Process {
     Thread *thread;
     ProcessEndedEvent *ended_event;
     void *arg;
+    ProcessStart *start; /* the kernel's copy, without the number, until the program has its own */
+    size_t start_size;
     long call;          /* the number of the call it is in; only for its own thread */
     atomic_bool ending; /* every call that waits checks it in its loop, and returns if true */
 

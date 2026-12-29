@@ -66,26 +66,26 @@
 
     .section .text
 
-/* int program_call(int (*entry)(Gate *), Gate *gate): calls entry(gate) in the part of this
- * thread's stack below here, whose end it writes in the thread. If a stop has come, it doesn't, and
- * what it returns means nothing. A pause that has come is waited for first. */
+/* int program_call(int (*entry)(Gate *, const void *), Gate *gate, const void *start): calls
+ * entry(gate, start) in the program's part of this thread's stack, with sp at PROGRAM_SP: code_run
+ * has written both in the thread. If a stop has come, it doesn't, and what it returns means nothing.
+ * A pause that has come is waited for first. */
     .global program_call
     .type program_call, @function
 program_call:
-    addi sp, sp, -16
-    sw ra, 12(sp)
-    sw s0, 8(sp)
-    addi s0, sp, 16 /* so that a crash report finds the callers */
-    sw a0, 4(sp)
-    sw a1, 0(sp)
+    addi sp, sp, -32
+    sw ra, 28(sp)
+    sw s0, 24(sp)
+    addi s0, sp, 32 /* so that a crash report finds the callers */
+    sw a0, 8(sp)
+    sw a1, 4(sp)
+    sw a2, 0(sp)
 enter:
     begin_change
     lbu t1, STOPPING(t0)
     bnez t1, not_entered
     lbu t1, PAUSING(t0)
     bnez t1, wait_to_enter
-    andi t1, sp, -128
-    sw t1, (PROGRAM_STACK + 4)(t0)
     sw sp, OWN_SP(t0)
     sw tp, OWN_TP(t0)
     change_limits OWN_STACK, RUNNING_STACK
@@ -93,25 +93,22 @@ enter:
     /* code_run has written the rest of the Registers. The program ends by a call, not here. */
     addi sp, t2, -(SAVE_AREA + REGISTERS_SIZE)
     sw tp, REGISTER_KERNEL_TP(sp)
-    lw t1, (PROGRAM_STACK + 4)(t0)
-    srli t3, t1, 2 /* as the processor wants the limits of an area */
-    sw t3, (REGISTER_AREAS + 16)(sp)
-    addi t1, t1, -SAVE_AREA
-    sw t1, REGISTER_SP(sp)
     mv a0, a1
+    mv a1, a2
     lla ra, program_end
     li s0, 0
     li t1, 1
     sb t1, IN_PROGRAM(t0)
     tail return_to_user
 #else
-    addi sp, t2, -SAVE_AREA
+    lw sp, PROGRAM_SP(t0)
     li t1, 1
     sb t1, IN_PROGRAM(t0)
     end_change
 
     mv t1, a0
     mv a0, a1
+    mv a1, a2
     jalr t1
 
     begin_change
@@ -122,16 +119,17 @@ enter:
 #endif
 not_entered:
     end_change
-    lw ra, 12(sp)
-    lw s0, 8(sp)
-    addi sp, sp, 16
+    lw ra, 28(sp)
+    lw s0, 24(sp)
+    addi sp, sp, 32
     ret
 
 wait_to_enter:
     end_change
     call wait_paused
-    lw a0, 4(sp)
-    lw a1, 0(sp)
+    lw a0, 8(sp)
+    lw a1, 4(sp)
+    lw a2, 0(sp)
     j enter
     .size program_call, . - program_call
 

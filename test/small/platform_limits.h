@@ -15,6 +15,7 @@
 #define PC_LINK_READ_SIZE 512         /* what the PC link takes from the cable at once */
 #define EXACT_DATES 32                /* the changed files of cards whose exact date is kept */
 #define STREAM_QUEUE_SIZE 512         /* of a stream in memory, unless its creator says */
+#define ARGUMENTS_SIZE 1024           /* the arguments of a program, in its stack, with env and folder */
 
 /* ---- Threads ----
  * The most that each stack used on the Nano (2026-12-28), times 1.5, in whole KB and at least 2.

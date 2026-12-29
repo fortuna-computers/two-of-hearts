@@ -9,9 +9,13 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/process.h`, `kernel/process/process.c` | The list: starts, stops and pauses programs, and tells how they ended |
 | `kernel/calls.h` | The numbers of the calls; programs include it |
 | `kernel/process/calls.c` | The table from number to function, the calls, and the check of addresses (`process_memory_ok`) |
+| `kernel/process-start.h` | `ProcessStart`; programs include it |
+| `kernel/process/start-memory.h`, `.c` | Measures and writes a `ProcessStart` with its texts, in one piece |
 | `kernel/process/process_internal.h` | Only for that folder and the tests: `Process`, how a call ends its program, and `process_self` |
 | `platform/pc/start-program.c` | The emulator's `--program`: reads the file, starts it, logs its end |
 | `test/programs/program.h` | The calls as functions, for the test programs, until the SDK |
+| `test/programs/start.c` | Linked into each test program: from `program_entry` to `main` |
+| `test/programs/start-memory.c`, `start-bytes.c` | Look at what they got when they started: the `ProcessStart`, or the plain bytes of `code_run` |
 | `test/programs/hello.c` | The example of `make run PROGRAM=hello` |
 | `platform/pc/code.c`, `code_owns_memory` | Whose memory it is. A call that gives a program more memory must tell it, or `make test-memory` refuses that memory |
 | `test/kernel/processes.c` | The list and the calls, on both platforms |
@@ -54,18 +58,7 @@ int thread_number(void);
 Error memory_more(void **address, size_t *size);
 ```
 
-What a program finds in its memory when it starts:
-
-```c
-typedef struct {
-    int number;              /* its own */
-    int arg_count;
-    char **args, **env;      /* each ends with NULL */
-    const char *folder;
-} ProcessStart;
-
-int program_entry(Gate *gate, const ProcessStart *start);
-```
+What a program finds in its memory when it starts is built: `doc/internals/process.md`.
 
 ## Decisions
 

@@ -6,8 +6,15 @@
 #include <stdint.h>
 
 #include "calls.h"
+#include "process-start.h"
 
 #define FOREVER UINT32_MAX
+
+/* What start.c gets from the kernel: its only way into it. */
+typedef long Gate(long number, long a, long b, long c, long d, long e, long f);
+
+/* Its number, arguments, env and folder. main also gets the arguments, if it has parameters. */
+const ProcessStart *process_own(void);
 
 /* Calls the kernel, through the gate. */
 long kernel_call(long number, long a, long b, long c, long d, long e, long f);

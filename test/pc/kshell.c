@@ -31,7 +31,7 @@ static void run_computer(void)
     kshell_ask(); /* before kshell_init: it opens as soon as it can */
     processes_init();
     void *file = program_file("log-count", &size);
-    CHECK(process_start_file("log-count", file, size, on_end, NULL, &number) == CODE_OK);
+    CHECK(process_start_file("log-count", file, size, NULL, on_end, NULL, &number) == CODE_OK);
     mem_free(file);
     CHECK(thread_create("ticks", log_ticks, NULL, 4096, PRIORITY_NORMAL) != NULL);
     kshell_init();

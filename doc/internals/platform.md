@@ -274,7 +274,8 @@ freed afterwards. Each load is a separate copy, with its own variables. `code_un
 - `CODE_OTHER_PLATFORM`: a program for another processor.
 - `CODE_NO_MEMORY`: its code and variables don't fit, or on the Nano the stack for its calls.
 
-`CODE_REFUSED` is never its answer, only that of [`process_start_file`](process.md).
+`CODE_REFUSED` and `CODE_TOO_MANY_ARGS` are never its answers, only those of
+[`process_start_file`](process.md#process_start_file).
 
 ### Notes
 
@@ -287,7 +288,14 @@ freed afterwards. Each load is a separate copy, with its own variables. `code_un
 ```c fragment
 typedef long GateHandler(void *context, long number, const long args[6]);
 
-void code_run(Code *code, GateHandler *handler, void *context, CodeEnd *end);
+typedef struct {
+    GateHandler *handler;
+    void *context;
+    size_t start_size;
+    void (*write_start)(void *context, void *to);
+} CodeRun;
+
+void code_run(Code *code, const CodeRun *run, CodeEnd *end);
 ```
 
 ### Description
@@ -299,10 +307,27 @@ A program has only one way into the kernel, the **gate**: a function that it rec
 starts, called with a number and six values. Each call through it runs `handler`, in the same
 thread, whose result goes back to the program.
 
+The program can also find something in its memory when it starts, at the top of its stack. Its first
+function, `program_entry`, gets the gate and the address of that:
+
+```c fragment
+int program_entry(Gate *gate, const void *start);
+```
+
+What is there is up to the caller. The kernel's is a
+[`ProcessStart`](process.md#what-a-program-finds-when-it-starts).
+
 ### Parameters
 
 - `code`: the program. Run again without loading it again, its variables keep their values.
-- `handler`, `context`: who answers its calls, and the first argument for it.
+- `run`: how to run it. It must stay until `code_run` returns.
+  - `handler`, `context`: who answers its calls, and the first argument for it and for
+    `write_start`.
+  - `start_size`: how many bytes the program finds at the top of its stack. With 0, it gets NULL, and
+    `write_start` isn't called.
+  - `write_start`: called once, before the program starts, to fill them in. They stay at this address,
+    which is a multiple of 16, and are the program's: it may change them. It isn't called if a stop
+    came first. It may use only about 500 bytes of stack.
 - `end`: how it ended. `reason` is one of:
   - `CODE_FINISHED`: `result` is what its `main` returned.
   - `CODE_CRASHED`: `what` says what it did, such as `write to 0x8`, and `where` the function
@@ -313,6 +338,8 @@ thread, whose result goes back to the program.
 ### Notes
 
 Only in a thread that `thread_create` made, and not from a handler.
+
+The bytes at the start come out of the thread's stack. On the Nano, too many for it are a kernel crash.
 
 A fault inside the handler is the kernel's, so it is a kernel crash. So is a stack that runs out
 there: on the PC the handler uses the program's stack, on the Nano another one, of 16 KB, that only the
@@ -778,6 +805,7 @@ names, so a new platform writes one too. The emulator has the same values as the
 | `PC_LINK_READ_SIZE` | what the [PC link](pc-link.md) takes from the cable at once | 4 KB |
 | `EXACT_DATES` | the changed files whose [exact date](fs.md#exact-dates) is kept | 512 |
 | `STREAM_QUEUE_SIZE` | the queue of a [stream in memory](memory-stream.md), unless its creator says | 4 KB |
+| `ARGUMENTS_SIZE` | the [arguments](process.md#what-a-program-finds-when-it-starts) of a program, with its `env` and its folder; part of its stack | 16 KB |
 | `DRIVERS_STACK_SIZE` | the stack of the thread `drivers` | 8 KB |
 | `FS_STACK_SIZE` | of `fs` | 8 KB |
 | `KSHELL_STACK_SIZE` | of `kshell` | 16 KB |

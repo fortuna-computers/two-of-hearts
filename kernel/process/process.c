@@ -8,6 +8,7 @@
 #include "part.h"
 #include "platform_limits.h"
 #include "process_internal.h"
+#include "start-memory.h"
 
 #define SLOW_STOP_US 10000000
 #define MOST_LISTED 1000
@@ -98,6 +99,18 @@ void process_crash(Process *process, const char *format, ...)
 
 /* ---- The program's thread ---- */
 
+static void write_start(void *context, void *to)
+{
+    Process *process = context;
+
+    start_memory_write(&(ProcessArguments){ .args = (const char **)process->start->args,
+                                            .env = (const char **)process->start->env,
+                                            .folder = process->start->folder },
+                       process->number, to);
+    mem_free(process->start);
+    process->start = NULL;
+}
+
 static void run_process(void *arg)
 {
     Process *process = arg;
@@ -107,7 +120,13 @@ static void run_process(void *arg)
     lock(&processes_lock);
     unlock(&processes_lock);
 
-    code_run(process->code, call_handle, process, &how);
+    const CodeRun run = {
+        .handler = call_handle,
+        .context = process,
+        .start_size = process->start_size,
+        .write_start = write_start,
+    };
+    code_run(process->code, &run, &how);
     code_unload(process->code);
 
     lock(&processes_lock);
@@ -131,6 +150,7 @@ static void run_process(void *arg)
                       process->crash);
         break;
     }
+    mem_free(process->start); /* it was stopped before it began */
     process->ended_event(process->number, &end, process->arg);
 
     /* Only now, so that processes_end also waits for the event. */
@@ -178,13 +198,31 @@ static CodeStatus launch(Process *process, int *number)
 }
 
 CodeStatus process_start_file(const char *name, const void *file, size_t size,
-                              ProcessEndedEvent *ended_event, void *arg, int *number)
+                              const ProcessArguments *arguments, ProcessEndedEvent *ended_event,
+                              void *arg, int *number)
 {
-    Process *process = mem_alloc(sizeof *process);
+    const char *only_name[] = { name, NULL };
+    ProcessArguments given = arguments ? *arguments : (ProcessArguments){ 0 };
 
-    if (!process)
+    if (!given.args)
+        given.args = only_name;
+    if (!given.folder)
+        given.folder = "/";
+    size_t start_size = start_memory_size(&given);
+    if (start_size > ARGUMENTS_SIZE)
+        return CODE_TOO_MANY_ARGS;
+
+    Process *process = mem_alloc(sizeof *process);
+    ProcessStart *start = mem_alloc(start_size);
+    if (!process || !start) {
+        mem_free(process);
+        mem_free(start);
         return CODE_NO_MEMORY;
-    *process = (Process){ .ended_event = ended_event, .arg = arg };
+    }
+    start_memory_write(&given, 0, start);
+    *process = (Process){
+        .ended_event = ended_event, .arg = arg, .start = start, .start_size = start_size
+    };
     snprintf(process->name, sizeof process->name, "%s", name);
 
     CodeStatus status = code_load(name, file, size, &process->code);
@@ -194,6 +232,7 @@ CodeStatus process_start_file(const char *name, const void *file, size_t size,
             return CODE_OK;
         code_unload(process->code);
     }
+    mem_free(start);
     mem_free(process);
     return status;
 }

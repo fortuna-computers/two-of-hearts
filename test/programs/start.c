@@ -4,16 +4,22 @@
 #include "introspection.h"
 #include "program.h"
 
-typedef long Gate(long number, long a, long b, long c, long d, long e, long f);
-
-int main(void);
+int main(); /* without its parameters: most programs have none */
 
 static Gate *gate;
+static const ProcessStart *own;
 
-__attribute__((visibility("default"))) int program_entry(Gate *kernel_gate)
+/* start is NULL only in the tests of code_run. Weak: start-bytes.c has its own. */
+__attribute__((visibility("default"), weak)) int program_entry(Gate *kernel_gate, const void *start)
 {
     gate = kernel_gate;
-    return main();
+    own = start;
+    return own ? main(own->arg_count, own->args) : main(0, (char **)NULL);
+}
+
+const ProcessStart *process_own(void)
+{
+    return own;
 }
 
 long kernel_call(long number, long a, long b, long c, long d, long e, long f)

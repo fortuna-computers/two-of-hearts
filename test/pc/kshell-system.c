@@ -22,7 +22,7 @@ static int start(const char *file_name, const char *name)
     void *file = program_file(file_name, &size);
     int number = 0;
 
-    CHECK(process_start_file(name, file, size, on_end, NULL, &number) == CODE_OK);
+    CHECK(process_start_file(name, file, size, NULL, on_end, NULL, &number) == CODE_OK);
     mem_free(file);
     return number;
 }

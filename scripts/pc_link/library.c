@@ -76,6 +76,7 @@ const char *library_error_name(Error e)
     NAME(ERROR_STOPPED);
     NAME(ERROR_STREAM_NO_READER);
     NAME(ERROR_BLOCK_MAPPED);
+    NAME(ERROR_PROCESS_TOO_MANY_ARGS);
     }
 #undef NAME
     return NULL;
