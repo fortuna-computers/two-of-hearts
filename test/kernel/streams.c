@@ -332,7 +332,7 @@ static void test_open(void)
         const char *path;
         Error error;
     } wrong[] = {
-        { "/dev/test", ERROR_WRONG_TYPE },       { "/dev/test/database", ERROR_WRONG_TYPE },
+        { "/dev/test", ERROR_WRONG_TYPE },       { "/dev/test/database", ERROR_NOT_SUPPORTED }, /* it has no values */
         { "/dev/test/block", ERROR_WRONG_TYPE },
         { "/dev/test/x", ERROR_FILE_NOT_FOUND }, { "x", ERROR_FILE_BAD_NAME },
     };
@@ -815,7 +815,7 @@ static void test_action(void)
     CHECK(answers("/dev/test/messages", OK, "12345678901234567890123"));
     CHECK(answers("/dev/test/messages", OK, "1234567890123456789\\x01"));
     CHECK(answers("/dev/test/messages", ERROR_STREAM_MESSAGE_TOO_LONG, "it has 26 bytes"));
-    CHECK(answers("/dev/test/database", ERROR_WRONG_TYPE, ""));
+    CHECK(answers("/dev/test/database", ERROR_NOT_SUPPORTED, ""));
     CHECK(answers("/dev/test/ended", ERROR_STREAM_END, ""));
     stream_close(stream);
     empty_streams();

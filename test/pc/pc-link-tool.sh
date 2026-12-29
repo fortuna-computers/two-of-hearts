@@ -144,6 +144,7 @@ try 1 '^without commands, kshell needs a terminal$' "${commands[@]}" kshell </de
 try 0 'fake  *working  *0 errors  *0 restarts' "${commands[@]}" kshell show
 grep -q 'kshell>' <<<"$output" && fail "a title for only one command: $output"
 try 0 'fake  *working .*' "${commands[@]}" show
+try 0 'volume = 70\\x0a' "${commands[@]}" do resolver read /dev/fake
 try 0 'kshell> help log' "${commands[@]}" kshell 'help log' nonsense
 [ "$(tail -n 2 <<<"$output")" = $'kshell> nonsense\nnonsense: no such command; help lists them' ] ||
     fail "not both answers: $output"

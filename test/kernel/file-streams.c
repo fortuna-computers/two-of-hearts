@@ -112,7 +112,7 @@ static void test_ways(void)
 
     CHECK(stream_open(path_of("ways"), OPEN_WRITE, &stream, 0) == ERROR_FILE_NOT_FOUND && !stream);
     stream = open_stream("ways", OPEN_WRITE | OPEN_NEW);
-    CHECK(writes(stream, "0123456789") && is_at(stream, 10) && stream_flush(stream) == OK);
+    CHECK(writes(stream, "0123456789") && is_at(stream, 10) && stream_flush(stream, NULL) == OK);
     CHECK(stream_close(stream) == OK && HAS("ways", "0123456789"));
     CHECK(stream_open(path_of("ways"), OPEN_WRITE | OPEN_NEW, &stream, 0) == ERROR_FILE_EXISTS);
     CHECK(stream_open(path_of("ways"), OPEN_END, &stream, 0) == ERROR_BAD_REQUEST);
@@ -193,7 +193,7 @@ static void test_block(void)
     CHECK(block_write(block, AT_END - 1, "xy", 2, &count) == ERROR_FILE_TOO_BIG && count == 0);
     CHECK(block_resize(block, 3) == OK && HAS("block", "\0\0c"));
     CHECK(block_resize(block, 5) == OK && HAS("block", "\0\0c\0\0"));
-    CHECK(block_size(block, &size) == OK && size == 5 && block_flush(block) == OK);
+    CHECK(block_size(block, &size) == OK && size == 5 && block_flush(block, NULL) == OK);
 
     /* The same resource, which can be written: the resolver itself must refuse. */
     reader = open_block("block", OPEN_READ);
@@ -419,8 +419,7 @@ static void test_full(void)
 
 static void test_wrong_types(void)
 {
-    static const char *const wrong[] = { "/", "/dev", "/tmp", "/dev/other/stream",
-                                         "/dev/other/database" };
+    static const char *const wrong[] = { "/", "/dev", "/tmp", "/dev/other/stream" };
     static const char *const only_block = "/dev/other/block";
     Stream *stream;
     Block *block;
@@ -430,6 +429,7 @@ static void test_wrong_types(void)
 
     for (size_t i = 0; i < sizeof wrong / sizeof wrong[0]; i++)
         CHECK(block_open(wrong[i], OPEN_READ, &block) == ERROR_WRONG_TYPE && !block);
+    CHECK(block_open("/dev/other/database", OPEN_READ, &block) == ERROR_NOT_SUPPORTED && !block); /* no values */
     CHECK(stream_open("/tmp", OPEN_READ, &stream, 0) == ERROR_WRONG_TYPE && !stream);
     CHECK(stream_open(only_block, OPEN_READ, &stream, 0) == ERROR_WRONG_TYPE);
 
@@ -439,12 +439,12 @@ static void test_wrong_types(void)
     CHECK(block_write(block, 0, "x", 1, &count) == ERROR_NOT_SUPPORTED && count == 0);
     CHECK(block_write(block, AT_END, "x", 1, NULL) == ERROR_NOT_SUPPORTED);
     CHECK(block_size(block, &size) == ERROR_NOT_SUPPORTED);
-    CHECK(block_resize(block, 1) == ERROR_NOT_SUPPORTED && block_flush(block) == OK);
+    CHECK(block_resize(block, 1) == ERROR_NOT_SUPPORTED && block_flush(block, NULL) == OK);
     CHECK(block_close(block) == OK);
 
     CHECK(stream_open("/dev/other/stream", OPEN_READ, &stream, 0) == OK);
     CHECK(stream_move(stream, 0, FROM_START, NULL) == ERROR_NOT_SUPPORTED);
-    CHECK(stream_flush(stream) == OK && stream_close(stream) == OK);
+    CHECK(stream_flush(stream, NULL) == OK && stream_close(stream) == OK);
 }
 
 static Error open_other(void *instance, const char *inside, unsigned how, Resource **resource)
@@ -478,7 +478,7 @@ static void test_rom(void)
     CHECK(stream_write(stream, "x", 1, NULL, 0) == ERROR_FILE_READ_ONLY);
     CHECK(stream_move(stream, -3, FROM_END, &position) == OK && position == 4);
     CHECK(reads(stream, "tal") && stream_read(stream, got, 1, NULL, 0) == ERROR_STREAM_END);
-    CHECK(stream_flush(stream) == OK && stream_close(stream) == OK);
+    CHECK(stream_flush(stream, NULL) == OK && stream_close(stream) == OK);
     CHECK(block_open("/rom/A.txt", OPEN_READ, &block) == OK);
     CHECK(block_read(block, 3, got, sizeof got, &count) == OK && count == 4 &&
           memcmp(got, "ital", 4) == 0);
@@ -496,18 +496,18 @@ static void test_card_gone(void)
     size_t count = 9;
     uint64_t number;
 
-    CHECK(writes(stream, "abc") && stream_flush(stream) == OK);
+    CHECK(writes(stream, "abc") && stream_flush(stream, NULL) == OK);
     take_out(&cards[0]);
     WAIT_SOON(stream_open("/sd/gone", OPEN_READ, &lost, 0) == ERROR_FILE_NOT_FOUND);
     CHECK(stream_read(stream, &byte, 1, &count, FOREVER) == ERROR_GONE && count == 0);
     CHECK(stream_write(stream, "x", 1, &count, FOREVER) == ERROR_GONE && count == 0);
     CHECK(stream_move(stream, 0, FROM_START, &number) == ERROR_GONE);
-    CHECK(stream_flush(stream) == ERROR_GONE);
+    CHECK(stream_flush(stream, NULL) == ERROR_GONE);
     CHECK(stream_wait(&wait, 1, FOREVER) == OK && wait.ready);
     CHECK(block_read(block, 0, &byte, 1, &count) == ERROR_GONE && count == 0);
     CHECK(block_write(block, AT_END, "x", 1, &count) == ERROR_GONE && count == 0);
     CHECK(block_size(block, &number) == ERROR_GONE && block_resize(block, 0) == ERROR_GONE);
-    CHECK(block_flush(block) == ERROR_GONE);
+    CHECK(block_flush(block, NULL) == ERROR_GONE);
     CHECK(stream_close(stream) == OK && block_close(block) == OK);
     put_in(&cards[0]);
     WAIT_SOON(stream_open("/sd/gone", OPEN_READ, &stream, 0) == OK);
@@ -577,7 +577,7 @@ static void measure(void)
     memset(data, 1, PIECE);
     for (int at = 0; at < MB; at += PIECE)
         CHECK(stream_write(stream, data, PIECE, NULL, 0) == OK);
-    CHECK(stream_flush(stream) == OK && stream_move(stream, 0, FROM_START, NULL) == OK);
+    CHECK(stream_flush(stream, NULL) == OK && stream_move(stream, 0, FROM_START, NULL) == OK);
     CHECK(resolver_open(path_of("speed"), OPEN_READ, &open) == OK);
     CHECK(resolver_begin(open, &resource) == OK);
     start = time_now_us();

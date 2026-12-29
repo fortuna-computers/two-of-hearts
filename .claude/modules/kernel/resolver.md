@@ -32,6 +32,8 @@ The choices without a reference are in Decisions, "The small choices".
 | `kernel/resolver/db-open.h` | `struct Database`, for `database.c` and the two below |
 | `kernel/resolver/db-keys.c` | `Keys`: going through the values |
 | `kernel/resolver/db-move.c` | `db_move`; at a flush, the locks of all the resources, and the values that go to another database |
+| `kernel/resolver/db-compare.h`, `db-compare.c` | What differs between two trees of values, as changes |
+| `kernel/resolver/draft.h`, `draft.c` | `Draft`: the text of a database, for one `Stream` or `Block`, and saving it |
 | `kernel/resolver/subscriptions.h`, `subscriptions.c` | `db_subscribe` and `resolver_changed`: who wants to hear of which key, and telling them |
 | `kernel/clock.h`, `clock.c` | The date and time, and the time zone |
 | `kernel/module.h`, `module.c`, `platform/nano/linker.lf`, `scripts/check-modules.sh` | `MODULE`: the list, how the Nano's linker keeps it, and the check that it is whole |
@@ -48,6 +50,8 @@ The choices without a reference are in Decisions, "The small choices".
 | `test/kernel/database-keys.c` | Going through values and folders, and moves; threads |
 | `test/kernel/database-files.c` | Files as databases, in `/tmp`, `/rom` and a card; threads; the speed |
 | `test/kernel/subscriptions.c` | Hearing of changes: which keys, when, files, folders and what they tell of their files (`/tmp` and a card), moves; a device that goes away; threads |
+| `test/kernel/database-text.c` | Databases of modules as text: reading, saving only what was edited, errors; a device that goes away; threads; the speed |
+| `test/kernel/db-compare.c` | What differs between two versions; random trees |
 | `test/kernel/database-values.h` | The module with any values that these use |
 | `test/kernel/db-memory.c`, `json.c`, `toml.c` | Databases in memory; JSON; TOML |
 | `test/pc/database-text.py`, `database-text.c` | Random JSON and TOML documents, compared with Python's `json` and `tomllib` |

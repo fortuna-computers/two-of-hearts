@@ -2,7 +2,8 @@
 
 Reads and writes what is at a path as a stream, with time limits (`kernel/stream.h`). It is for the kernel:
 programs can't use it yet. What gives the bytes or messages is a [resource](resolver.md#resource) of some
-module: a stream, a [stream in memory](memory-stream.md), such as a pipe, or a [file](#files). To read any part of a file, there is also [block.h](block.md).
+module: a stream, a [stream in memory](memory-stream.md), such as a pipe, a [file](#files), or a database, whose
+[text](database.md#as-text) is read and written as a file. To read any part of a file, there is also [block.h](block.md).
 
 No module of the OS gives a stream yet.
 
@@ -168,16 +169,21 @@ Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limi
 ```
 
 `how` is that of [`resolver_open`](resolver.md#resolver_open). `OPEN_EMPTY` and `OPEN_END` do nothing in a
-stream of a module; for a file, see [Files](#files). A database, folder or block is `ERROR_WRONG_TYPE`. `limit_ms` does nothing yet. After an error `*stream` is NULL.
+stream of a module; for a file, see [Files](#files). A folder or block is `ERROR_WRONG_TYPE`. A database is opened
+[as text](database.md#as-text), with errors of its own. `limit_ms` does nothing yet. After an error `*stream` is NULL.
 
 ### stream_close
 
 ```c fragment
 Error stream_close(Stream *stream);
+Error stream_abandon(Stream *stream);
 ```
 
 Ends the calls that other threads have in progress on it, with `ERROR_GONE`, and waits for them. Those on a file
 end by themselves. No call may begin on it from then on.
+
+It always closes. An error says that the [text of a database](database.md#as-text) couldn't be saved.
+`stream_abandon` is the same, but doesn't save that text: it is for a program that crashed.
 
 ### stream_read
 
@@ -235,11 +241,13 @@ says it. Past the end is allowed: a write there fills the gap with zeros. Before
 ### stream_flush
 
 ```c fragment
-Error stream_flush(Stream *stream);
+Error stream_flush(Stream *stream, int *bad_line);
 ```
 
 Returns when what was written would survive a power cut. `OK` if the module has nothing to do. It saves
-a file that somebody has [mapped](block.md#mapping), if this stream has `OPEN_WRITE`.
+a file that somebody has [mapped](block.md#mapping), if this stream has `OPEN_WRITE`, and the
+[text of a database](database.md#as-text) that was written here. If that text isn't valid, it is `ERROR_BAD_TEXT` and
+`*bad_line` is the line, from 1; otherwise `*bad_line` is 0. `bad_line` can be NULL.
 
 ### stream_wait
 

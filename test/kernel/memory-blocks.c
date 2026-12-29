@@ -94,7 +94,7 @@ static void test_contents(void)
     CHECK(block_resize(block, 4) == OK && HAS(reader, "\0b\0\0"));
     CHECK(block_resize(block, 0) == OK && HAS(reader, ""));
     CHECK(block_write(block, AT_END, "x", 1, NULL) == OK && HAS(reader, "x"));
-    CHECK(block_flush(block) == OK);
+    CHECK(block_flush(block, NULL) == OK);
     CHECK(block_write(reader, 0, "y", 1, NULL) == ERROR_FILE_READ_ONLY);
     CHECK(block_resize(reader, 0) == ERROR_FILE_READ_ONLY);
     CHECK(block_close(reader) == OK && block_close(block) == OK);

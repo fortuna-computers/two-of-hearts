@@ -1,5 +1,6 @@
 /* Reading and writing any part of what is at a path: a file, or a block of a module. For the
- * kernel, which checks what comes from programs. Full description: doc/internals/block.md */
+ * kernel, which checks what comes from programs. A database is a block with its text, as in stream.h.
+ * Full description: doc/internals/block.md */
 #ifndef BLOCK_H
 #define BLOCK_H
 
@@ -19,12 +20,15 @@ typedef struct Block Block;
  * meanwhile. Without OPEN_WRITE they are ERROR_FILE_READ_ONLY. */
 
 /* how: as in resolver_open, with its errors. ERROR_BAD_REQUEST: with OPEN_END; use AT_END.
- * ERROR_WRONG_TYPE: it is neither. After an error *block is NULL. */
+ * ERROR_WRONG_TYPE: a folder or a stream. After an error *block is NULL. */
 Error block_open(const char *path, unsigned how, Block **block);
 
 /* Waits for the calls that are in progress on it. No other may begin, and the memory of block_map is
- * gone. It always closes: an error says that a mapped file couldn't be saved. */
+ * gone. It always closes: an error says that a mapped file, or the text of a database, couldn't be saved. */
 Error block_close(Block *block);
+
+/* The same, but the text of a database isn't saved. For a program that crashed. */
+Error block_abandon(Block *block);
 
 /* Fewer bytes than asked, or 0: the end. got can be NULL. */
 Error block_read(Block *block, uint64_t position, void *to, size_t size, size_t *got);
@@ -40,8 +44,9 @@ Error block_size(Block *block, uint64_t *size);
  * mapped, so its size can't change. */
 Error block_resize(Block *block, uint64_t size);
 
-/* Returns when what was written would survive a power cut. */
-Error block_flush(Block *block);
+/* Returns when what was written would survive a power cut. bad_line can be NULL: of the text of a
+ * database, the line that isn't valid, from 1, with ERROR_BAD_TEXT; otherwise 0. */
+Error block_flush(Block *block, int *bad_line);
 
 /* All the contents in memory, until block_close: the same memory for all who map it, and for the
  * calls, also those of streams. A file is saved by a flush of anyone who may write, and when the last

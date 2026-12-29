@@ -7,7 +7,8 @@
 
 #define CLOSE_MS 1 /* between two looks at the turn, for who can't give up */
 
-Error bytes_read(OpenResource *open, uint64_t position, void *to, size_t size, size_t *got)
+Error bytes_read(OpenResource *open, Draft *draft, uint64_t position, void *to, size_t size,
+                 size_t *got)
 {
     Resource *resource;
     Error e = resolver_begin(open, &resource);
@@ -15,7 +16,9 @@ Error bytes_read(OpenResource *open, uint64_t position, void *to, size_t size, s
     *got = 0;
     if (e != OK)
         return e;
-    if (!mapping_read(places_mapping(open), position, to, size, got))
+    if (draft)
+        draft_read(draft, position, to, size, got);
+    else if (!mapping_read(places_mapping(open), position, to, size, got))
         e = resource->read_at ? resource->read_at(resource, position, to, size, got)
                               : ERROR_NOT_SUPPORTED;
     if (*got > size)
@@ -79,27 +82,37 @@ static Error write_with_turn(Mapping *mapping, Resource *resource, uint64_t *pos
     return e;
 }
 
-Error bytes_write(OpenResource *open, uint64_t *position, const void *from, size_t size,
+Error bytes_write(OpenResource *open, Draft *draft, uint64_t *position, const void *from, size_t size,
                   size_t *written)
 {
     Resource *resource;
-    Error e = begin_change(open, &resource);
+    Error e = draft ? resolver_begin(open, &resource) : begin_change(open, &resource);
 
     *written = 0;
     if (e != OK)
         return e;
+    if (draft) {
+        e = draft_write(draft, position, from, size, written);
+        resolver_end(open);
+        return e;
+    }
     e = write_with_turn(places_mapping(open), resource, position, from, size, written);
     end_change(open);
     return e;
 }
 
-Error bytes_resize(OpenResource *open, uint64_t size)
+Error bytes_resize(OpenResource *open, Draft *draft, uint64_t size)
 {
     Resource *resource;
-    Error e = begin_change(open, &resource);
+    Error e = draft ? resolver_begin(open, &resource) : begin_change(open, &resource);
 
     if (e != OK)
         return e;
+    if (draft) {
+        e = draft_resize(draft, size);
+        resolver_end(open);
+        return e;
+    }
     if (!resource->resize)
         e = ERROR_NOT_SUPPORTED;
     else if (mapping_forbids_size(places_mapping(open), size))
@@ -112,24 +125,32 @@ Error bytes_resize(OpenResource *open, uint64_t size)
 
 /* ---- The rest ---- */
 
-Error bytes_size(OpenResource *open, uint64_t *size)
+Error bytes_size(OpenResource *open, Draft *draft, uint64_t *size)
 {
     Resource *resource;
     Error e = resolver_begin(open, &resource);
 
     if (e != OK)
         return e;
-    e = resource->size ? resource->size(resource, size) : ERROR_NOT_SUPPORTED;
+    if (draft)
+        *size = draft_size(draft);
+    else
+        e = resource->size ? resource->size(resource, size) : ERROR_NOT_SUPPORTED;
     resolver_end(open);
     return e;
 }
 
-Error bytes_flush(OpenResource *open, bool may_write)
+Error bytes_flush(OpenResource *open, Draft *draft, bool may_write, int *bad_line)
 {
     Mapping *mapping = places_mapping(open);
     Resource *resource;
-    Error e;
+    int line = 0;
+    Error e = draft ? draft_save(open, draft, &line) : OK;
 
+    if (bad_line)
+        *bad_line = line;
+    if (e != OK)
+        return e;
     /* Only then with the turn, which a write to a stream can have for long. */
     if (may_write && mapping_has_file(mapping)) {
         e = begin_change(open, &resource);

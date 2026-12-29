@@ -260,23 +260,27 @@ Error db_get_comment(Database *db, const char *key, char *text, size_t size, siz
 
 /* ---- Changing ---- */
 
-static Error check_change(const Database *db, Resource *resource, const DbChange *change)
+Error database_check_module_change(const Resource *module, const DbChange *change)
 {
     const DbValue *value = &change->value;
 
-    if (!db->can_write || !resource->update)
-        return ERROR_FILE_READ_ONLY;
-    if (change->action == DB_SET && value->type == DB_TEXT && !value->text)
-        return ERROR_BAD_REQUEST;
-    if (db->is_file)
-        return file_database_check(resource, change);
     if (change->action == DB_COMMENT)
-        return resource->get_comment ? OK : ERROR_NOT_SUPPORTED;
+        return module->get_comment ? OK : ERROR_NOT_SUPPORTED;
     if (change->action != DB_SET)
         return OK;
     if (value->type == DB_NULL)
         return ERROR_NOT_SUPPORTED;
     return value->type == DB_DECIMAL && !isfinite(value->decimal) ? ERROR_BAD_REQUEST : OK;
+}
+
+static Error check_change(const Database *db, Resource *resource, const DbChange *change)
+{
+    if (!db->can_write || !resource->update)
+        return ERROR_FILE_READ_ONLY;
+    if (change->action == DB_SET && change->value.type == DB_TEXT && !change->value.text)
+        return ERROR_BAD_REQUEST;
+    return db->is_file ? file_database_check(resource, change)
+                       : database_check_module_change(resource, change);
 }
 
 static Error change(Database *db, const DbChange *change)

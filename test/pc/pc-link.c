@@ -260,6 +260,32 @@ static const Action fake_actions[] = {
 };
 static Part fake = { .name = "fake", .actions = fake_actions };
 
+/* The database /dev/fake: volume = 70. */
+static Error list_fake(Resource *resource, const char *inside, Names *names)
+{
+    (void)resource;
+    return *inside ? ERROR_NOT_FOUND : names_add(names, "volume", NULL);
+}
+
+static Error get_fake(Resource *resource, const char *key, DbValue *value)
+{
+    (void)resource;
+    if (strcmp(key, "volume") != 0)
+        return ERROR_NOT_FOUND;
+    *value = (DbValue){ .type = DB_INT, .integer = 70 };
+    return OK;
+}
+
+static Error open_fake(void *instance, const char *inside, unsigned how, Resource **resource)
+{
+    static Resource database = { .type = RESOURCE_DATABASE, .list = list_fake, .get = get_fake };
+
+    (void)instance;
+    (void)how;
+    *resource = &database;
+    return *inside ? ERROR_FILE_NOT_FOUND : OK;
+}
+
 /* One more of pc-link itself, as the tests of the test build will be. */
 static Error run_hello(Part *part, const ValueData *arguments, char *answer, size_t size)
 {
@@ -644,6 +670,7 @@ void kernel_main(void)
     rom_init();
     pc_link_init(more_actions);
     part_register(&fake);
+    resolver_add("fake", open_fake, NULL);
     drivers_start(platform_drivers);
     fs_start();
     kshell_init();

@@ -12,12 +12,14 @@ builds them with: values kept in memory, and JSON and TOML text.
 - [Going through the values](#going-through-the-values)
 - [Moving](#moving)
 - [Files](#files)
+- [As text](#as-text)
 - [JSON](#json)
 - [TOML](#toml)
 - [Limits](#limits)
 - [database.h](#databaseh)
 - [db-memory.h](#db-memoryh)
 - [db-node.h](#db-nodeh)
+- [db-compare.h](#db-compareh)
 - [json.h](#jsonh)
 - [toml.h](#tomlh)
 - [db-key.h](#db-keyh)
@@ -219,6 +221,61 @@ if (db_open("/sd/game.toml", OPEN_WRITE | OPEN_CREATE, &db, &line, 0) == OK) {
 
 On the Nano, a file with 2 KB of settings on a card is opened in 9 ms and saved in 22 ms.
 
+## As text
+
+A database that isn't a file can be opened as a [stream](stream.md) or a [block](block.md) too. It is then a file
+with its values as [TOML](#toml), whatever its name, comments included. So `cat` shows it, and an editor changes it:
+
+```c fragment
+Block *block;
+int line;
+
+if (block_open("/dev/audio/settings", OPEN_WRITE, &block) == OK) {
+    /* ... shows the text, and the user changes it ... */
+    block_resize(block, 0);
+    block_write(block, 0, text, size, NULL);
+    if (block_flush(block, &line) == ERROR_BAD_TEXT)
+        ...                      /* shows the line; the user corrects it, and it is flushed again */
+    e = block_close(block);
+}
+```
+
+- **The text is that of the open**, and stays so until it is closed, whatever changes in the database.
+- **What is written is seen by nobody else** until it is saved, by `stream_flush`, `block_flush` or the close. Each
+  who opens it has a text of their own.
+- **A save changes only what was edited**: the text is compared with what it was when it was opened, or at the last
+  save, and the module gets the differences as one [update](#changes), all or nothing. A value that changed by itself
+  meanwhile isn't put back, and what others changed stays. If two change the same key, the last save wins.
+- So **keep it open from reading to saving**. A program that closes it, and opens it again to write all of the text,
+  is compared with the text of the second open. That puts back what changed between the two.
+- If nothing was written, or only the spaces, or the order of the keys, the module isn't called.
+- After an error of a flush the text stays, to be corrected and flushed again. A close always closes, and what it
+  couldn't save is lost. `stream_abandon` and `block_abandon` close without saving, for a program that crashed.
+- With `OPEN_EMPTY` the text begins empty. An empty text is an empty database: saving it removes all the keys, which
+  most modules refuse. That is so also if nothing is written before the close.
+- In a list, the items are compared by position: without the first one, all the others change, and the last one is
+  removed.
+- A comment that was edited is ignored if the module keeps none.
+
+The errors, besides those of streams and blocks:
+
+| Error | |
+|---|---|
+| `ERROR_FILE_READ_ONLY` | from the open: `OPEN_WRITE`, and the module has no `update` |
+| `ERROR_NOT_SUPPORTED` | from the open: TOML can't have its values, such as a null. From `block_map`: always |
+| `ERROR_WRONG_TYPE` | from the open: it is a folder |
+| `ERROR_FILE_TOO_BIG` | more than [1 MB](#limits). A write goes in whole or not at all |
+| `ERROR_BAD_TEXT` | from a save: it isn't valid. A flush also says the line |
+| `ERROR_BAD_REQUEST` | from a save: also a decimal that is infinite or not a number |
+| `ERROR_NOT_FOUND` | from a save: also if what an edit is inside of was removed by another |
+| `ERROR_GONE` | from every call, after the device went away. From the close, only if something was written |
+
+A [file](#files) opened as text is the bytes of the file, also while it is open as a database.
+
+Inside: each `Stream` or `Block` of a database has a `Draft` (`kernel/resolver/draft.h`), with the text and, if it may
+be written, the text to compare with. So it takes twice the memory to write. `bytes.c` reads and changes it in place of
+the module's functions.
+
 ## JSON
 
 Reading is strict (RFC 8259): no comments, and no comma after the last item. Also:
@@ -290,7 +347,7 @@ The Nano reads 989 KB, with 20,000 keys, in 0.88 s, and writes them in 0.4 s. In
 
 - 32 levels, the root being level 0. A change that needs more is `ERROR_BAD_REQUEST`.
 - 1 MB of text, read or written: `ERROR_FILE_TOO_BIG`.
-- Whoever reads a text says how much memory must stay free; for a file it is
+- Whoever reads a text says how much memory must stay free; for a file, and for a database [as text](#as-text), it is
   [`MEMORY_KEPT_FREE`](platform.md#platform_limitsh). If it wouldn't, nothing is read, and the error is
   `ERROR_NO_MEMORY`. The free memory is looked at once for every 64 KB taken, so a little less may stay.
 
@@ -498,6 +555,28 @@ No function is recursive, since the threads' stacks are small. There is no lock.
 
 Whoever builds a tree makes each node with `node_create`, gives it its name with `node_text`, and adds it with
 `node_add`. A `NodeLimit` in these calls refuses memory when less than its `keep_free` would stay free.
+
+## db-compare.h
+
+What differs between two versions of the values (`kernel/resolver/db-compare.h`).
+
+### db_compare
+
+```c fragment
+Error db_compare(const Node *before, const Node *after, bool comments,
+                 DbChange **changes);
+void db_changes_free(DbChange *changes);
+```
+
+The [changes](#changes) that turn `before` into `after`, as a list that ends with an action 0, or NULL if there are
+none. Without `comments` those aren't compared. Two roots of different types are `ERROR_NOT_SUPPORTED`. After an error
+`*changes` is NULL.
+
+- In an object, names that are missing are removed, and new ones are set. The order isn't compared.
+- A list is compared item by item, by position. What is left at the end is added, or removed from the last one back.
+- Another type is a `DB_SET`, also a whole number that became a decimal. A list or object is set empty, and then what
+  is inside.
+- An empty comment is as none.
 
 ## json.h
 

@@ -13,16 +13,21 @@
 typedef struct Stream Stream;
 
 /* limit_ms, in all of these: 0 tries once, FOREVER has no limit; else ERROR_TIME_LIMIT. Only 0 in
- * a thread that thread_create didn't make. A file is always ready: it ignores the limit, but a
- * write waits for the others that change the same file. ERROR_GONE: the device went away, or another thread
+ * a thread that thread_create didn't make. A file is always ready, and so is the text of a database:
+ * it ignores the limit, but a write to a file waits for the others that change the same file. ERROR_GONE: the device went away, or another thread
  * closed the stream. ERROR_STOPPED: the program of this thread is being stopped. */
 
-/* how: as in resolver_open, with its errors. ERROR_WRONG_TYPE: neither a stream
- * nor a file. limit_ms does nothing yet. After an error *stream is NULL. */
+/* how: as in resolver_open, with its errors. A database is a file with its text, in TOML, as it is now;
+ * what is written changes the database at the flush or the close. ERROR_WRONG_TYPE: a folder or a
+ * block. limit_ms does nothing yet. After an error *stream is NULL. */
 Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limit_ms);
 
-/* Ends the calls that are in progress on it, and waits for them. No other may begin. */
+/* Ends the calls that are in progress on it, and waits for them. No other may begin. It always closes: an
+ * error says that the text of a database couldn't be saved. */
 Error stream_close(Stream *stream);
+
+/* The same, but the text of a database isn't saved. For a program that crashed. */
+Error stream_abandon(Stream *stream);
 
 /* Waits for the first byte, or a message, and gives what there is. got can be NULL.
  * ERROR_STREAM_END: each time; in a file, until it grows. ERROR_STREAM_LOST: once, and the next read goes on from the oldest
@@ -53,8 +58,10 @@ typedef enum { FROM_START, FROM_HERE, FROM_END } MoveFrom;
  * beyond 64 bits. ERROR_NOT_SUPPORTED: not a file. After an error it stays where it was. */
 Error stream_move(Stream *stream, int64_t distance, MoveFrom from, uint64_t *position);
 
-/* Returns when what was written would survive a power cut. OK if the module has nothing to do. */
-Error stream_flush(Stream *stream);
+/* Returns when what was written would survive a power cut. OK if the module has nothing to do.
+ * bad_line can be NULL: of the text of a database, the line that isn't valid, from 1, with
+ * ERROR_BAD_TEXT; otherwise 0. */
+Error stream_flush(Stream *stream, int *bad_line);
 
 typedef enum { WAIT_READ, WAIT_WRITE } WaitFor;
 typedef struct {

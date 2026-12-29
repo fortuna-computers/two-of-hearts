@@ -247,7 +247,7 @@ static void test_wrong(void)
     CHECK(db_subscribe(db, NULL, &stream) == ERROR_BAD_REQUEST);
     stream = subscribe(db, "~2/~0a/~1/\xc3\xa1/-");
     CHECK(stream_write(stream, "x", 1, NULL, FOREVER) == ERROR_FILE_READ_ONLY);
-    CHECK(stream_move(stream, 0, FROM_START, NULL) == ERROR_NOT_SUPPORTED && stream_flush(stream) == OK);
+    CHECK(stream_move(stream, 0, FROM_START, NULL) == ERROR_NOT_SUPPORTED && stream_flush(stream, NULL) == OK);
     CHECK(stream_close(stream) == OK && db_close(db) == OK);
 }
 
@@ -468,7 +468,7 @@ static void test_created_and_closed(void)
     one = open_in("box/song.mp3", OPEN_WRITE);
     two = open_in("box/song.mp3", OPEN_WRITE);
     write_text(one, "12345");
-    CHECK(stream_flush(one) == OK);
+    CHECK(stream_flush(one, NULL) == OK);
     if (strcmp(place, "/sd") == 0)
         thread_sleep(1500); /* fs saves it by itself */
     write_text(two, "1234567");

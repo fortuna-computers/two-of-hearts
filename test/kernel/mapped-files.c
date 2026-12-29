@@ -123,9 +123,9 @@ static void test_sharing(void)
     CHECK(module_has("file", "0123456789"));
 
     /* A flush of any of those who may write. */
-    CHECK(block_flush(two) == OK && module_has("file", "a1bc45678d"));
+    CHECK(block_flush(two, NULL) == OK && module_has("file", "a1bc45678d"));
     memory[1] = 'e';
-    CHECK(stream_flush(stream) == OK && module_has("file", "aebc45678d"));
+    CHECK(stream_flush(stream, NULL) == OK && module_has("file", "aebc45678d"));
 
     /* Only the last close saves. */
     memory[2] = 'f';
@@ -185,7 +185,7 @@ static void test_reader(void)
 
     /* Nobody may write, so what it wrote by mistake isn't saved. */
     memory[0] = 'x';
-    CHECK(has("read", "xbc") && block_flush(reader) == OK);
+    CHECK(has("read", "xbc") && block_flush(reader, NULL) == OK);
     CHECK(block_close(reader) == OK && module_has("read", "abc"));
 
     /* Saved because another one wrote, also if that one is gone. */
@@ -193,7 +193,7 @@ static void test_reader(void)
     map(reader);
     Block *writer = open_block("read", OPEN_WRITE);
     CHECK(block_write(writer, 1, "y", 1, NULL) == OK && block_close(writer) == OK);
-    CHECK(block_flush(reader) == OK && module_has("read", "abc"));
+    CHECK(block_flush(reader, NULL) == OK && module_has("read", "abc"));
     CHECK(block_close(reader) == OK && module_has("read", "ayc"));
 
     reader = open_block("read", OPEN_READ);
@@ -213,7 +213,7 @@ static void test_names(void)
 
     change_folder("name", "renamed");
     memory[0] = 'x';
-    CHECK(block_flush(block) == OK && module_has("renamed", "xbc"));
+    CHECK(block_flush(block, NULL) == OK && module_has("renamed", "xbc"));
     remove_file("renamed");
     put("renamed", "new");
     memory[1] = 'y';
@@ -395,10 +395,10 @@ static void test_what_is_written(void)
     Block *block = open_block("file", OPEN_WRITE);
     char *bytes = map(block);
 
-    CHECK(block_flush(block) == OK && atomic_load(&writes) == 0 && atomic_load(&flushes) == 1);
+    CHECK(block_flush(block, NULL) == OK && atomic_load(&writes) == 0 && atomic_load(&flushes) == 1);
     bytes[PIECE] = 'x';
-    CHECK(block_flush(block) == OK && atomic_load(&writes) == 1 && contents[PIECE] == 'x');
-    CHECK(block_flush(block) == OK && atomic_load(&writes) == 1);
+    CHECK(block_flush(block, NULL) == OK && atomic_load(&writes) == 1 && contents[PIECE] == 'x');
+    CHECK(block_flush(block, NULL) == OK && atomic_load(&writes) == 1);
     bytes[0] = bytes[BIG - 1] = 'y';
     CHECK(block_close(block) == OK && atomic_load(&writes) == 3);
     CHECK(contents[0] == 'y' && contents[BIG - 1] == 'y' && atomic_load(&closes) == 1);
@@ -408,7 +408,7 @@ static void test_what_is_written(void)
     block = open_block("file", OPEN_WRITE);
     map(block)[1] = 'z';
     atomic_store(&fails, true);
-    CHECK(block_flush(block) == ERROR_NO_ANSWER && block_close(block) == ERROR_NO_ANSWER);
+    CHECK(block_flush(block, NULL) == ERROR_NO_ANSWER && block_close(block) == ERROR_NO_ANSWER);
     CHECK(atomic_load(&closes) == 2 && contents[1] == 0 && mem_free_size() + 1024 > before);
     atomic_store(&fails, false);
 
@@ -488,10 +488,10 @@ static void test_card_gone(void)
     char *memory = map(block), got;
 
     map(reader);
-    CHECK(block_flush(block) == OK);
+    CHECK(block_flush(block, NULL) == OK);
     take_out(&cards[0]);
     WAIT_SOON(block_open("/sd/gone", OPEN_READ, &lost) == ERROR_FILE_NOT_FOUND);
-    CHECK(block_read(block, 0, &got, 1, NULL) == ERROR_GONE && block_flush(block) == ERROR_GONE);
+    CHECK(block_read(block, 0, &got, 1, NULL) == ERROR_GONE && block_flush(block, NULL) == ERROR_GONE);
     CHECK(block_write(block, 0, "x", 1, NULL) == ERROR_GONE);
     CHECK(block_map(block, &again) == ERROR_GONE && !again);
     memory[0] = 'y';
@@ -509,11 +509,11 @@ static void measure(void)
     enum { MB = 1024 * 1024 };
     Block *block = open_block("speed", OPEN_WRITE | OPEN_NEW);
 
-    CHECK(block_resize(block, MB) == OK && block_flush(block) == OK);
+    CHECK(block_resize(block, MB) == OK && block_flush(block, NULL) == OK);
     uint64_t start = time_now_us();
     char *memory = map(block);
     uint64_t mapped = time_now_us();
-    CHECK(block_flush(block) == OK);
+    CHECK(block_flush(block, NULL) == OK);
     uint64_t same = time_now_us();
     memset(memory, 1, MB);
     uint64_t changed = time_now_us();

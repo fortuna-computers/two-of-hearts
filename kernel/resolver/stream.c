@@ -22,9 +22,10 @@ struct Stream {
     OpenResource *open;
     const Resource *resource; /* only to compare: its device may be gone */
     unsigned how;
-    bool is_file;
-    Lock moving; /* of a file: held while the position is used and moved */
-    uint64_t position; /* of a file: used with that lock; else with the reading turn */
+    bool has_bytes; /* a file, or the text of a database: any position can be read, and it is always ready */
+    Draft *draft;   /* of a database; or NULL */
+    Lock moving; /* with has_bytes: held while the position is used and moved */
+    uint64_t position; /* with has_bytes: used with that lock; else with the reading turn */
     Database *database; /* of a subscription: what it is about; or NULL */
     atomic_uint calls; /* inside it now */
     atomic_bool closed;
@@ -39,7 +40,9 @@ void resolver_ready(Resource *resource)
 
 static Error check_type(ResourceType type)
 {
-    return type == RESOURCE_STREAM || type == RESOURCE_FILE ? OK : ERROR_WRONG_TYPE;
+    return type == RESOURCE_STREAM || type == RESOURCE_FILE || type == RESOURCE_DATABASE
+               ? OK
+               : ERROR_WRONG_TYPE;
 }
 
 Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limit_ms)
@@ -47,7 +50,8 @@ Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limi
     Stream *s = mem_alloc(sizeof *s);
     OpenResource *open;
     Resource *resource;
-    bool is_file = false;
+    Draft *draft = NULL;
+    bool has_bytes = false;
     uint64_t position = 0;
 
     (void)limit_ms;
@@ -62,18 +66,20 @@ Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limi
     e = resolver_begin(open, &resource);
     if (e == OK) {
         e = check_type(resource->type);
-        is_file = resource->type == RESOURCE_FILE;
+        has_bytes = resource->type != RESOURCE_STREAM;
         if (is_memory_stream(resource))
             memory_stream_join(resource, how, &position);
         resolver_end(open);
     }
+    if (e == OK)
+        e = draft_open(open, how, &draft);
     if (e != OK) {
         resolver_close(open);
         mem_free(s);
         return e;
     }
-    *s = (Stream){ .open = open, .resource = resource, .how = how, .is_file = is_file,
-                   .position = position };
+    *s = (Stream){ .open = open, .resource = resource, .how = how, .has_bytes = has_bytes,
+                   .draft = draft, .position = position };
     lock_init(&s->moving);
     *stream = s;
     return OK;
@@ -104,18 +110,33 @@ static void leave_memory_stream(Stream *s)
     resolver_end(s->open);
 }
 
-Error stream_close(Stream *s)
+static Error end_stream(Stream *s, bool save)
 {
+    Error e = OK;
+
     atomic_store(&s->closed, true);
     waits_wake(s->resource);
     while (atomic_load(&s->calls) > 0)
         thread_sleep(CLOSE_MS);
     leave_memory_stream(s);
+    if (s->draft && save)
+        e = draft_save(s->open, s->draft, &(int){ 0 });
+    draft_free(s->draft);
     resolver_close(s->open);
     if (s->database)
         database_release(s->database);
     mem_free(s);
-    return OK;
+    return e;
+}
+
+Error stream_close(Stream *s)
+{
+    return end_stream(s, true);
+}
+
+Error stream_abandon(Stream *s)
+{
+    return end_stream(s, false);
 }
 
 /* Around each call. After stream_leave the stream may be gone. */
@@ -135,24 +156,24 @@ static Error begin_try(Stream *s, Resource **resource)
     return atomic_load(&s->closed) ? ERROR_GONE : resolver_begin(s->open, resource);
 }
 
-/* ---- Files: always ready, so they have no limit ---- */
+/* ---- Files, and the text of databases: always ready, so they have no limit ---- */
 
-static Error read_file(Stream *s, void *to, size_t size, size_t *got)
+static Error read_bytes(Stream *s, void *to, size_t size, size_t *got)
 {
     lock(&s->moving);
-    Error e = bytes_read(s->open, s->position, to, size, got);
+    Error e = bytes_read(s->open, s->draft, s->position, to, size, got);
     s->position += *got;
     unlock(&s->moving);
     return e == OK && *got == 0 && size > 0 ? ERROR_STREAM_END : e;
 }
 
-static Error write_file(Stream *s, const void *from, size_t size, size_t *written)
+static Error write_bytes(Stream *s, const void *from, size_t size, size_t *written)
 {
     if (!(s->how & OPEN_WRITE))
         return ERROR_FILE_READ_ONLY;
     lock(&s->moving);
     uint64_t position = s->how & OPEN_END ? AT_END : s->position;
-    Error e = bytes_write(s->open, &position, from, size, written);
+    Error e = bytes_write(s->open, s->draft, &position, from, size, written);
     if (position != AT_END)
         s->position = position;
     unlock(&s->moving);
@@ -174,11 +195,11 @@ Error stream_move(Stream *s, int64_t distance, MoveFrom from, uint64_t *position
 {
     uint64_t size;
 
-    if (!s->is_file)
+    if (!s->has_bytes)
         return ERROR_NOT_SUPPORTED;
     stream_enter(s);
     lock(&s->moving);
-    Error e = bytes_size(s->open, &size); /* always, to learn that the device went away */
+    Error e = bytes_size(s->open, s->draft, &size); /* always, to learn that the device went away */
     if (e == OK) {
         uint64_t start = from == FROM_END ? size : from == FROM_HERE ? s->position : 0;
 
@@ -192,10 +213,10 @@ Error stream_move(Stream *s, int64_t distance, MoveFrom from, uint64_t *position
     return e;
 }
 
-Error stream_flush(Stream *s)
+Error stream_flush(Stream *s, int *bad_line)
 {
     stream_enter(s);
-    Error e = bytes_flush(s->open, s->how & OPEN_WRITE);
+    Error e = bytes_flush(s->open, s->draft, s->how & OPEN_WRITE, bad_line);
     stream_leave(s);
     return e;
 }
@@ -260,10 +281,10 @@ static Error read_stream(Stream *s, void *to, size_t size, size_t *got, char *se
     if (!to)
         to = &nothing; /* NULL would be a question */
     stream_enter(s);
-    if (s->is_file) {
+    if (s->has_bytes) {
         if (sender)
             sender[0] = '\0';
-        e = read_file(s, to, size, &count);
+        e = read_bytes(s, to, size, &count);
     } else {
         e = wait_and_read(s, to, size, &count, sender, limit_ms);
     }
@@ -373,7 +394,7 @@ Error stream_write_as(Stream *s, const char *sender, const void *from, size_t si
         if (!from)
             from = "";
         stream_enter(s);
-        e = s->is_file ? write_file(s, from, size, &count)
+        e = s->has_bytes ? write_bytes(s, from, size, &count)
                        : wait_and_write(s, sender, from, size, &count, limit_ms);
         stream_leave(s);
     }
@@ -419,7 +440,7 @@ static Error ask_all(StreamWait *waits, int count, Waiter *waiter)
 
     for (int i = 0; i < count; i++) {
         Stream *s = waits[i].stream;
-        Error e = s->is_file ? OK
+        Error e = s->has_bytes ? OK
                   : waits[i].wanted == WAIT_WRITE
                       ? ask_room(s, waiter, i)
                       : try_read(s, waiter, i, NULL, 0, &(size_t){ 0 }, NULL);

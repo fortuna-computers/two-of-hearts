@@ -32,7 +32,7 @@ wrong, and needs no program to work.
 
 ## From a program to a module
 
-What happens in `cat /dev/audio/settings`, call by call. It is the design: opening by path isn't built yet.
+What happens in `cat /dev/audio/settings`, call by call. The resolver's part is built; programs, `process` and `audio` aren't yet.
 
 ![Diagram of the calls. cat calls stream_open, which reaches the resolver. The resolver finds
 that /dev/audio is of the module audio and calls its open with "settings". Since that is a database and cat
@@ -45,7 +45,8 @@ stream_close](img/cat-settings.png)
 - `audio` knows only its values. It never sees the path before `settings`, nor the TOML text.
 - The text is made once, when it is opened, so a change of the volume halfway doesn't mix two versions.
 - The names after `settings.` are the functions that `audio` put in that resource.
-- For brevity, `audio` has only two settings here.
+- For brevity, `audio` has only two settings here, and one call is left out: the resolver first asks `get` for `""`,
+  to know whether all of it is a list.
 
 There are two kinds of page: [How it works](#how-it-works) describes in words, and
 [Headers](#headers) is the reference, function by function.
@@ -113,7 +114,7 @@ What the drivers and modules are built on.
 - [part.h](parts.md#parth): registering a driver or module, its status and its actions
 - [utilities/queue.h](utilities.md): code that drivers and modules share: a queue; `utf8.h` too
 - [value.h](parts.md#valueh): the tables of values
-- [resolver/db-memory.h](database.md#db-memoryh): a database in memory; `db-node.h`, `db-key.h`, `json.h` and `toml.h` too
+- [resolver/db-memory.h](database.md#db-memoryh): a database in memory; `db-node.h`, `db-compare.h`, `db-key.h`, `json.h` and `toml.h` too
 - [resolver/folder.h](folder.md): files and folders, as any module gives them
 - [clock.h](clock.md): the date and time
 - [fs/tree.h](tree.md): only inside fs: who keeps the files of a card, and the FAT code

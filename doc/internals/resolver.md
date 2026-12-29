@@ -6,7 +6,7 @@ module gives are [resources](#resource), each with its own functions.
 
 Built so far, for the kernel: registering, finding, opening, reading and changing
 [databases and folders](database.md#who-sees-a-change) by path, [streams](stream.md) and [blocks](block.md) of
-modules, and files as [any of the three](database.md#files). Programs don't have these calls yet, so none reaches anything by path.
+modules, files as [any of the three](database.md#files), and databases [as text](database.md#as-text). Programs don't have these calls yet, so none reaches anything by path.
 
 - [Writing a module](#writing-a-module)
 - [Which path it gets](#which-path-it-gets)
@@ -140,8 +140,8 @@ object: type, size, date, executable, read_only
 ```
 
 Its action `read` takes what a [stream](stream.md) has now: one message, or up to 256 bytes. It never waits,
-and what it shows is gone for the other readers, unless the stream is for everyone. Of a file it shows the
-start. What isn't text is shown
+and what it shows is gone for the other readers, unless the stream is for everyone. Of a file, or of a database
+[as text](database.md#as-text), it shows the start. What isn't text is shown
 as `\x1b`, and `...` ends what doesn't fit.
 
 ```

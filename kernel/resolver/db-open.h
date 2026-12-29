@@ -1,5 +1,5 @@
 /* An open database, for the files that have its calls: database.c, db-keys.c, db-move.c,
- * subscriptions.c and stream.c.
+ * subscriptions.c, stream.c and draft.c.
  * Full description: doc/internals/database.md */
 #ifndef DB_OPEN_H
 #define DB_OPEN_H
@@ -12,7 +12,7 @@
 
 typedef struct Move Move;
 
-/* The locks, always in this order: that of a Keys, the Database's, places_updating (several in the order
+/* The locks, always in this order: that of a Keys, the Database's or a Draft's, places_updating (several in the order
  * of their addresses), and those of the resolver. A function of a module runs without the last ones. */
 struct Database {
     OpenResource *open;
@@ -29,6 +29,9 @@ void database_release(Database *db);
 /* Around what a call asks of the resource, with the lock. After an error there is no end. */
 Error database_begin(Database *db, Resource **resource);
 void database_end(Database *db);
+
+/* Can a database that isn't a file keep this value or comment? */
+Error database_check_module_change(const Resource *module, const DbChange *change);
 
 /* ---- db-move.c. With the lock ---- */
 

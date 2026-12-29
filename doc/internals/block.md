@@ -1,7 +1,8 @@
 # block.h
 
 Reads and writes any part of what is at a path (`kernel/block.h`): a file, or a block that a module gives.
-Each call says where, so a block has no position to share. It is for the kernel: programs can't use it yet.
+Each call says where, so a block has no position to share. A database is read and written as a file with its
+[text](database.md#as-text). It is for the kernel: programs can't use it yet.
 
 To go through a file from start to end, or to use the same code for a file and a device, open it as a
 [stream](stream.md). A file can be open in both ways at once, and all see each change at once.
@@ -79,19 +80,22 @@ Error block_open(const char *path, unsigned how, Block **block);
 ```
 
 `how` is that of [`resolver_open`](resolver.md#resolver_open), without `OPEN_END`, which is
-`ERROR_BAD_REQUEST`: use `AT_END`. A folder, database or stream is `ERROR_WRONG_TYPE`. After an error `*block`
+`ERROR_BAD_REQUEST`: use `AT_END`. A folder or stream is `ERROR_WRONG_TYPE`. A database is opened
+[as text](database.md#as-text), with errors of its own. After an error `*block`
 is NULL.
 
 ### block_close
 
 ```c fragment
 Error block_close(Block *block);
+Error block_abandon(Block *block);
 ```
 
 Waits for the calls that other threads have in progress on it. No call may begin on it from then on.
 
 It always closes. An error says that this was the last one with the file mapped, and that it couldn't be
-[saved](#mapping).
+[saved](#mapping), or that the [text of a database](database.md#as-text) couldn't. `block_abandon` is the same, but
+doesn't save that text: it is for a program that crashed. A mapped file is saved also then.
 
 ### block_read
 
@@ -139,11 +143,12 @@ Cuts it, or adds zeros. If they don't fit, nothing changes.
 ### block_flush
 
 ```c fragment
-Error block_flush(Block *block);
+Error block_flush(Block *block, int *bad_line);
 ```
 
 Returns when what was written would survive a power cut. `OK` if the module has nothing to do. It saves a
-[mapped](#mapping) file, if this `Block` has `OPEN_WRITE`.
+[mapped](#mapping) file, if this `Block` has `OPEN_WRITE`, and the [text of a database](database.md#as-text) that was
+written here. `bad_line` is that of [`stream_flush`](stream.md#stream_flush).
 
 ### block_map
 
@@ -153,7 +158,7 @@ Error block_map(Block *block, void **memory);
 
 Gives the memory with all the contents, until `block_close`: see [Mapping](#mapping). Called again, it gives the
 same pointer. With size 0 there is a pointer too, to nothing. After an error `*memory` is NULL. A block whose
-module has no `map` is `ERROR_NOT_SUPPORTED`; a file never is. A file that ends before its size says is
+module has no `map`, or a database, is `ERROR_NOT_SUPPORTED`; a file never is. A file that ends before its size says is
 `ERROR_FILE_DAMAGED`.
 
 ```c fragment
@@ -173,6 +178,8 @@ if (block_open("/sd/scores", OPEN_WRITE, &block) == OK) {
 flushing what is open, at a position, with the turn to write. `stream.c` and `block.c` reach the module's
 `read_at`, `write_at`, `size`, `resize` and `flush` only through it. They check `OPEN_WRITE` themselves, since
 all who have a file open share one resource, also those who only read.
+
+With a `Draft`, the [text of a database](database.md#as-text), they use that instead, and need no turn.
 
 A `write_at` that says `OK` without taking all is a kernel crash.
 
