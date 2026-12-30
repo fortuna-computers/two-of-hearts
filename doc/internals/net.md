@@ -1,7 +1,7 @@
 # Network connections
 
 `/net`, by the module `net` (`kernel/net/`): programs reach other computers by path, and see every connection there.
-Today only TCP: connections that a program starts, and servers. UDP, names, ping and Wi-Fi aren't built yet.
+Today TCP, connections that a program starts and servers, names, and ping. UDP and Wi-Fi aren't built yet.
 
 - [Connecting](#connecting)
 - [Serving](#serving)
@@ -10,6 +10,8 @@ Today only TCP: connections that a program starts, and servers. UDP, names, ping
 - [Reading and writing](#reading-and-writing)
 - [The connections that there are](#the-connections-that-there-are)
 - [Settings](#settings)
+- [Names](#names)
+- [Ping](#ping)
 - [Errors](#errors)
 - [Looking](#looking)
 - [Inside](#inside)
@@ -187,18 +189,83 @@ server's settings are only read.
   on a write is `ERROR_BAD_REQUEST`, and so is `sending = true`.
 - Who [subscribes](database.md#db_subscribe) to `settings`, or to one of the folders, is told of each change.
 
+## Names
+
+`/net/names/` and a name, or an address, is a [database](database.md) with what the network knows about it:
+
+| Path | Key | |
+|---|---|---|
+| `/net/names/example.com` | `addresses` | a list of texts, such as `93.184.216.34`, IPv4 first |
+| `/net/names/93.184.216.34` | `name` | the name of that address |
+
+```c fragment
+Database *db;
+char address[48];
+
+Error e = db_open("/net/names/example.com", OPEN_READ, &db, NULL, 10000);
+if (e != OK)
+    return e; /* ERROR_NETWORK_NOT_FOUND, ERROR_TIME_LIMIT... */
+e = db_get_text(db, "addresses/0", address, sizeof address, NULL);
+db_close(db);
+```
+
+- No port, and an IPv6 address has no brackets: `/net/names/::1`.
+- The open waits for the answer. After 30 s it is `ERROR_TIME_LIMIT`, also if the program has no limit.
+- Each open asks again. What is open doesn't change, and is only read.
+- `localhost` is 127.0.0.1, and the name of 127.x.x.x and `::1` is `localhost`. Nobody is asked, so that works
+  without a network.
+- The name of an address needs a driver that can find it. The Nano's can't: `ERROR_NOT_SUPPORTED`.
+- A list of `/net/names` is empty: any name can be opened there.
+
+## Ping
+
+`/net/ping/` and a name or an address, written as in [names](#names), is a [stream](stream.md). Each write sends one
+ping, and each read gives the time of one answer:
+
+```c fragment
+static const char data[56];
+char time[16];
+size_t got;
+Stream *ping;
+
+Error e = stream_open("/net/ping/example.com", OPEN_WRITE, &ping, 10000);
+if (e != OK)
+    return e;
+e = stream_write(ping, data, sizeof data, NULL, 0);
+if (e == OK)
+    e = stream_read(ping, time, sizeof time, &got, 1000);
+if (e == OK)
+    show(time, got); /* 12.4 */
+stream_close(ping);  /* ERROR_TIME_LIMIT: the ping was lost */
+```
+
+- The open waits for the address of the name, and the first one is used.
+- The ping has as many bytes of data as were written, from 0 to 1,472. What they are doesn't matter: others are sent.
+- The time is text, in milliseconds with one decimal, without a zero at the end. In less memory than it needs, the
+  read is `ERROR_STREAM_MESSAGE_TOO_LONG`, and the time stays.
+- The times come in the order of the answers, which may not be that of the pings.
+- A lost ping gives nothing, so a read needs a limit.
+- If the computer can't be reached, the read gives `ERROR_NETWORK_UNREACHABLE`, once for each ping. If the network's
+  driver stopped, it is `ERROR_NETWORK_CONNECTION_LOST`; the stream can be used again once the driver is back.
+- At most 8 pings of a stream wait for an answer or to be read. One more gives up the oldest, so a write never waits.
+- The write fails with `ERROR_BAD_REQUEST` if there is too much data, `ERROR_NETWORK_NONE` without a driver,
+  `ERROR_NO_MEMORY` if the driver has no room, and `ERROR_NOT_SUPPORTED` if it can't ping: in the emulator, where
+  [Linux doesn't allow it](emulator.md#ping).
+- `stream_close` gives up those that are left.
+- Pings aren't in `/net/tcp/connections`, nor among its 32. The driver may count them among its own.
+
 ## Errors
 
 Of opens, reads and writes. Those of creating are [above](#creating-a-connection-or-server).
 
 | Error | When |
 |---|---|
-| `ERROR_FILE_BAD_NAME` | the address isn't written as above, or has no port; or a server's port isn't right |
+| `ERROR_FILE_BAD_NAME` | the address isn't written as above, has no port, or has one in `/net/names` or `/net/ping`; or a server's port isn't right |
 | `ERROR_NETWORK_PORT_IN_USE` | another server has the port |
 | `ERROR_GONE` | somebody removed the connection or server |
-| `ERROR_BAD_REQUEST` | a write after `sending = false` |
+| `ERROR_BAD_REQUEST` | a write after `sending = false`, or of too much data for a ping |
 | `ERROR_NETWORK_NONE` | no network is connected |
-| `ERROR_NETWORK_NOT_FOUND` | there is no such name |
+| `ERROR_NETWORK_NOT_FOUND` | there is no such name, or the address has none |
 | `ERROR_NETWORK_REFUSED` | the other computer is there, but nobody has that port |
 | `ERROR_NETWORK_UNREACHABLE` | there is no way to it |
 | `ERROR_NETWORK_CONNECTION_LOST` | it was open and broke, or the network's driver stopped |
@@ -219,7 +286,9 @@ and bytes sent and received of each; how many are open, `connections_open`; and 
 |---|---|
 | `net.c` | the folders, the driver's events, the thread and the part |
 | `address.c` | addresses to text and back |
-| `search.c` | looks up names, for all of `net` |
+| `search.c` | looks up names and addresses, for all of `net` |
+| `names.c` | `/net/names` |
+| `ping.c` | `/net/ping` |
 | `entry.c` | what connections and servers share: the list, names, folders, time limits, and how they end |
 | `connection.c` | the connections, visitors too, with their `data` and `settings` |
 | `server.c` | the servers, with their `data` and `settings`, and the accepting of visitors |
@@ -231,13 +300,14 @@ and bytes sent and received of each; how many are open, `connections_open`; and 
 - Each connection also has the lock `calling`, held during the driver's calls about it, so that none is made for one
   that is being closed. It is taken before `net_lock`, and never in an event.
 - An event only notes what happened and wakes who waits. The thread `net` does the rest: the next name to look up,
-  the next address to try, the visitors to accept, the ends after 30 s. It starts with the first connection or
-  server, or when `connections` is opened to write. Reads and writes call the driver in the program's
-  own thread.
+  the next address to try, the visitors to accept, the ends after 30 s, the names that took too long. It starts with
+  the first connection, server, name or ping, or when `connections` is opened to write. Reads and writes call the
+  driver in the program's own thread.
 - An entry counts its users: the list, each of its resources that is open, and the thread while it works on it. It
   is freed after the last. Ending it takes it out of the list, whoever still uses it.
 - A visitor is in the list before the driver is asked for it, without a name, so that no event is lost.
-- The driver gets a number for each address that is tried, never used again. A late event so finds nobody.
+- The driver gets a number for each address that is tried, each search and each ping, never used again. A late event
+  so finds nobody.
 - When the driver goes away, its pointers are forgotten under `net_lock`, in the same moment in which a call would
   ask for the driver. An old pointer so never reaches a new driver.
 - The driver can't say whether there is something to read without giving it. `res_wait` so takes 1 byte, which is

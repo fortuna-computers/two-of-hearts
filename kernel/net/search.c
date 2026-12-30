@@ -15,6 +15,7 @@ struct Search {
     bool in_call; /* the driver is reading `name`, so who made the call frees this */
     bool ended;   /* during that call */
     Search *next;
+    NetworkAddress address; /* whose name is looked for, if `name` is "" */
     char name[];
 };
 
@@ -60,34 +61,31 @@ static void copy_kind(bool v6, const NetworkAddress *list, unsigned count, Netwo
             to[(*used)++] = list[i];
 }
 
-static void finish(Search *s, Error e, const NetworkAddress *list, unsigned count)
+static void finish(Search *s, Error e, const SearchAnswer *answer)
 {
-    NetworkAddress sorted[ADDRESSES];
-    unsigned used = 0;
-
-    if (e == OK) {
-        copy_kind(false, list, count, sorted, &used);
-        copy_kind(true, list, count, sorted, &used);
-        if (used == 0)
-            e = ERROR_NETWORK_NOT_FOUND;
-    }
     take_out(s);
-    s->done(s->owner, e, sorted, used);
+    s->done(s->owner, e, answer);
     s->ended = true;
     if (!s->in_call)
         mem_free(s);
 }
 
+static void fail(Search *s, Error e)
+{
+    finish(s, e, &(SearchAnswer){ 0 });
+}
+
 /* ---- For who searches ---- */
 
-Error search_start(const char *name, void *owner, SearchDone *done)
+/* name: "" to look for the one of the address. */
+static Error start(const char *name, const NetworkAddress *address, void *owner, SearchDone *done)
 {
     size_t size = strlen(name) + 1;
     Search *s = mem_alloc(sizeof *s + size), **last = &searches;
 
     if (!s)
         return ERROR_NO_MEMORY;
-    *s = (Search){ .owner = owner, .done = done };
+    *s = (Search){ .owner = owner, .done = done, .address = *address };
     memcpy(s->name, name, size);
     lock(&net_lock);
     while (*last)
@@ -97,6 +95,16 @@ Error search_start(const char *name, void *owner, SearchDone *done)
     net_wake();
     unlock(&net_lock);
     return OK;
+}
+
+Error search_start(const char *name, void *owner, SearchDone *done)
+{
+    return start(name, &(NetworkAddress){ 0 }, owner, done);
+}
+
+Error search_start_name(const NetworkAddress *address, void *owner, SearchDone *done)
+{
+    return start("", address, owner, done);
 }
 
 void search_cancel(const void *owner)
@@ -125,17 +133,35 @@ void search_cancel(const void *owner)
 
 void search_found(const void *driver_owner, Error e, const NetworkAddress *list, unsigned count)
 {
+    NetworkAddress sorted[ADDRESSES];
+    unsigned used = 0;
+
+    if (e == OK) {
+        copy_kind(false, list, count, sorted, &used);
+        copy_kind(true, list, count, sorted, &used);
+        if (used == 0)
+            e = ERROR_NETWORK_NOT_FOUND;
+    }
     lock(&net_lock);
     Search *s = find(driver_owner);
     if (s)
-        finish(s, e, list, count);
+        finish(s, e, &(SearchAnswer){ .list = sorted, .count = used });
+    unlock(&net_lock);
+}
+
+void search_found_name(const void *driver_owner, Error e, const char *name)
+{
+    lock(&net_lock);
+    Search *s = find(driver_owner);
+    if (s)
+        finish(s, e, &(SearchAnswer){ .name = name });
     unlock(&net_lock);
 }
 
 void searches_lost(void)
 {
     while (searches)
-        finish(searches, ERROR_NETWORK_CONNECTION_LOST, NULL, 0);
+        fail(searches, ERROR_NETWORK_CONNECTION_LOST);
 }
 
 /* The first one that waits, or NULL. others: does the driver have any? With net_lock. */
@@ -163,7 +189,7 @@ static bool run_next(void)
     Error e = s ? net_begin_locked(&d) : ERROR_GONE;
     if (!s || e != OK) {
         if (s)
-            finish(s, ERROR_NETWORK_CONNECTION_LOST, NULL, 0);
+            fail(s, ERROR_NETWORK_CONNECTION_LOST);
         unlock(&net_lock);
         return s != NULL;
     }
@@ -172,7 +198,8 @@ static bool run_next(void)
     s->running = s->in_call = true;
     unlock(&net_lock);
 
-    e = network_find_address(d, s->name, driver_owner);
+    e = s->name[0] ? network_find_address(d, s->name, driver_owner)
+                   : network_find_name(d, &s->address, driver_owner);
     net_end(d);
 
     lock(&net_lock);
@@ -185,9 +212,9 @@ static bool run_next(void)
         if (others)
             goes_on = false; /* the end of one of them wakes the thread */
         else if (ends == ends_before)
-            finish(s, e, NULL, 0);
+            fail(s, e);
     } else if (e != OK) {
-        finish(s, e, NULL, 0);
+        fail(s, e);
     }
     unlock(&net_lock);
     return goes_on;

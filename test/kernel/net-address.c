@@ -117,6 +117,38 @@ static void test_bad(void)
     BAD(name);
 }
 
+static const char *host_back(const char *text)
+{
+    static char back[ADDRESS_SIZE];
+    Destination to;
+
+    if (!host_from_text(text, &to) || to.address.port)
+        return "bad";
+    if (to.host[0])
+        return strcmp(to.host, text) == 0 ? "name" : "bad";
+    address_to_text(&to.address, back);
+    return back;
+}
+
+static void test_hosts(void)
+{
+    static const struct {
+        const char *text, *expected;
+    } hosts[] = {
+        { "example.com", "name" },    { "10.0.0.256", "name" },  { "10.0.0.5", "10.0.0.5" },
+        { "LOCALHOST", "127.0.0.1" }, { "::1", "::1" },          { "FD00:0::1", "fd00::1" },
+        { "1::", "1::" },             { "", "bad" },             { "example.com:80", "bad" },
+        { "10.0.0.5:80", "bad" },     { "[::1]", "bad" },        { "::1]", "bad" },
+        { "[::1]:80", "bad" },        { ":", "bad" },            { "1:2", "bad" },
+        { "exam ple", "bad" },        { "1:2:3:4:5:6:7:", "bad" },
+    };
+
+    for (size_t i = 0; i < sizeof hosts / sizeof hosts[0]; i++)
+        CHECK(strcmp(host_back(hosts[i].text), hosts[i].expected) == 0);
+    CHECK(host_is_name("a-b_c.d1") && !host_is_name("") && !host_is_name("a b"));
+    CHECK(host_is_localhost("LocalHost") && !host_is_localhost("localhost.com"));
+}
+
 static void test_text(void)
 {
     char text[ADDRESS_SIZE];
@@ -146,6 +178,7 @@ void kernel_main(void)
 {
     test_good();
     test_bad();
+    test_hosts();
     test_text();
     test_this_computer();
     test_end();

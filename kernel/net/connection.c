@@ -10,7 +10,6 @@
 #include "resolver.h"
 
 #define ADDRESSES 8  /* of one name, that are tried */
-#define INTERFACES 4 /* that a driver may have */
 
 typedef struct {
     Entry entry;   /* first */
@@ -88,7 +87,7 @@ static void start_connecting(Connection *c)
     entry_give_work(&c->entry);
 }
 
-static void addresses_found(void *owner, Error e, const NetworkAddress *list, unsigned count)
+static void addresses_found(void *owner, Error e, const SearchAnswer *found)
 {
     Connection *c = owner;
 
@@ -98,9 +97,9 @@ static void addresses_found(void *owner, Error e, const NetworkAddress *list, un
         entry_fail(&c->entry, e);
         return;
     }
-    c->address_count = count < ADDRESSES ? count : ADDRESSES;
+    c->address_count = found->count < ADDRESSES ? found->count : ADDRESSES;
     for (unsigned i = 0; i < c->address_count; i++) {
-        c->addresses[i] = list[i];
+        c->addresses[i] = found->list[i];
         c->addresses[i].port = c->port;
     }
     start_connecting(c);
@@ -489,26 +488,6 @@ static Connection *create(const char *name, const char *to)
     return c;
 }
 
-/* Is there a way to get there? */
-static Error check_network(const Destination *to)
-{
-    NetworkInterface list[INTERFACES];
-    unsigned count = 0;
-    Device *d;
-
-    if (net_begin(&d) != OK)
-        return ERROR_NETWORK_NONE;
-    bool here = !to->host[0] && address_is_this_computer(&to->address);
-    Error e = here ? OK : network_interfaces(d, list, INTERFACES, &count);
-    net_end(d);
-    if (here || e != OK)
-        return e;
-    for (unsigned i = 0; i < count && i < INTERFACES; i++)
-        if (list[i].connected)
-            return OK;
-    return ERROR_NETWORK_NONE;
-}
-
 /* Puts it in the list. opened: its `data` is open from now on; without it, it has 30 s. */
 static Error put_in_list(Connection *c, bool opened)
 {
@@ -555,7 +534,7 @@ Error connection_open_new(const char *text, Resource **data)
 
     if (!destination_from_text(text, &to))
         return ERROR_FILE_BAD_NAME;
-    Error e = check_network(&to);
+    Error e = net_check(&to);
     if (e != OK)
         return e;
     Connection *c = create(NULL, text);
@@ -580,7 +559,7 @@ Error connection_create(const char *name, const char *text)
 
     if (!destination_from_text(text, &to))
         return ERROR_BAD_REQUEST;
-    Error network = check_network(&to);
+    Error network = net_check(&to);
     Connection *c = create(name, text);
     if (!c)
         return ERROR_NO_MEMORY;

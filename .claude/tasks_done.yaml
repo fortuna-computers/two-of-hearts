@@ -753,3 +753,7 @@
   title: "`net`: connections that programs create, their options, and TCP servers"
   parent: "7.15"
   done: 2026-12-30
+- id: "7.15.5"
+  title: "`net`: `/net/names` and `/net/ping`"
+  parent: "7.15"
+  done: 2026-12-30

@@ -62,15 +62,15 @@ static bool read_group(const char **text, uint16_t *group)
     return count >= 1 && count <= 4;
 }
 
-/* From after the "[" to the "]", where *text is then. */
-static bool read_ipv6(const char **text, uint8_t bytes[16])
+/* Up to the character `end`, where *text is then. */
+static bool read_ipv6(const char **text, char end, uint8_t bytes[16])
 {
     uint16_t groups[GROUPS] = { 0 };
     int count = 0, gap = -1; /* gap: how many groups are before the "::" */
 
     if ((*text)[0] == ':' && (*text)[1] != ':')
         return false;
-    while (**text != ']') {
+    while (**text != end) {
         if ((*text)[0] == ':' && (*text)[1] == ':') {
             if (gap >= 0)
                 return false;
@@ -102,7 +102,7 @@ static bool is_name(const char *host, size_t length)
     return length > 0 && length < HOST_SIZE && strspn(host, right) == length;
 }
 
-static bool is_localhost(const char *host)
+bool host_is_localhost(const char *host)
 {
     static const char name[] = "localhost";
     size_t i = 0;
@@ -110,6 +110,28 @@ static bool is_localhost(const char *host)
     while (name[i] && (host[i] == name[i] || host[i] == name[i] - 'a' + 'A'))
         i++;
     return !name[i] && !host[i];
+}
+
+bool host_is_name(const char *host)
+{
+    return is_name(host, strlen(host));
+}
+
+/* A name or an IPv4 address. */
+static bool read_host(const char *text, size_t length, Destination *to)
+{
+    uint8_t *bytes = to->address.bytes;
+
+    if (!is_name(text, length))
+        return false;
+    memcpy(to->host, text, length);
+    if (host_is_localhost(to->host))
+        strcpy(to->host, "127.0.0.1");
+    if (read_ipv4(to->host, bytes))
+        to->host[0] = '\0';
+    else
+        memset(bytes, 0, sizeof to->address.bytes); /* the start may have looked like one */
+    return true;
 }
 
 bool destination_from_text(const char *text, Destination *to)
@@ -120,19 +142,19 @@ bool destination_from_text(const char *text, Destination *to)
     if (*text == '[') {
         text++;
         a->v6 = true;
-        return read_ipv6(&text, a->bytes) && text[1] == ':' && port_from_text(text + 2, &a->port);
+        return read_ipv6(&text, ']', a->bytes) && text[1] == ':' && port_from_text(text + 2, &a->port);
     }
     size_t length = strcspn(text, ":");
-    if (!text[length] || !is_name(text, length) || !port_from_text(text + length + 1, &a->port))
-        return false;
-    memcpy(to->host, text, length);
-    if (is_localhost(to->host))
-        strcpy(to->host, "127.0.0.1");
-    if (read_ipv4(to->host, a->bytes))
-        to->host[0] = '\0';
-    else
-        memset(a->bytes, 0, sizeof a->bytes); /* the start may have looked like one */
-    return true;
+    return text[length] && port_from_text(text + length + 1, &a->port) && read_host(text, length, to);
+}
+
+bool host_from_text(const char *text, Destination *to)
+{
+    *to = (Destination){ 0 };
+    if (!strchr(text, ':'))
+        return read_host(text, strlen(text), to);
+    to->address.v6 = true;
+    return read_ipv6(&text, '\0', to->address.bytes);
 }
 
 /* ---- To text ---- */

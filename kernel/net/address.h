@@ -1,4 +1,5 @@
-/* Addresses as text and back: "10.0.0.5:80", "[::1]:80", "example.com:80". No state.
+/* Addresses as text and back: "10.0.0.5:80", "[::1]:80", "example.com:80"; without a port "::1" has no
+ * brackets. No state.
  * Full description: doc/internals/net.md */
 #ifndef NET_ADDRESS_H
 #define NET_ADDRESS_H
@@ -19,6 +20,15 @@ bool destination_from_text(const char *text, Destination *to);
 
 /* All of the text, from 1 to 65535. */
 bool port_from_text(const char *text, uint16_t *port);
+
+/* The same as destination_from_text for a text without port: "example.com", "10.0.0.5", "::1". */
+bool host_from_text(const char *text, Destination *to);
+
+/* Only letters, digits, "-", "." and "_", and not too long. */
+bool host_is_name(const char *host);
+
+/* In capitals too. */
+bool host_is_localhost(const char *host);
 
 /* With the port, unless it is 0. */
 void address_to_text(const NetworkAddress *address, char text[ADDRESS_SIZE]);

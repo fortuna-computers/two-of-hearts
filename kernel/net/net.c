@@ -11,6 +11,8 @@
 #include "net/changes.h"
 #include "net/connection.h"
 #include "net/internal.h"
+#include "net/names.h"
+#include "net/ping.h"
 #include "net/search.h"
 #include "net/server.h"
 #include "part.h"
@@ -18,13 +20,23 @@
 #include "resolver.h"
 #include "resolver/db-key.h"
 
+#define INTERFACES 4 /* that a driver may have */
+
 Lock net_lock; /* covers these too */
 static Device *device; /* the driver's, or NULL */
 static uintptr_t last_owner;
-static _Atomic(Thread *) thread; /* NULL until the first connection */
+static _Atomic(Thread *) thread; /* NULL until the first connection, name or ping */
 
 /* From the first open of a folder on. */
-typedef enum { FOLDER_NET, FOLDER_TCP, FOLDER_CONNECTIONS, FOLDER_SERVER, FOLDERS } FolderNumber;
+typedef enum {
+    FOLDER_NET,
+    FOLDER_TCP,
+    FOLDER_CONNECTIONS,
+    FOLDER_SERVER,
+    FOLDER_NAMES,
+    FOLDER_PING,
+    FOLDERS
+} FolderNumber;
 static Resource *folders;
 
 static uint64_t (*test_time)(void); /* of a test, or NULL */
@@ -48,6 +60,25 @@ Error net_begin(Device **d)
 void net_end(Device *d)
 {
     device_end(d);
+}
+
+Error net_check(const Destination *to)
+{
+    NetworkInterface list[INTERFACES];
+    unsigned count = 0;
+    Device *d;
+
+    if (net_begin(&d) != OK)
+        return ERROR_NETWORK_NONE;
+    bool here = !to->host[0] && address_is_this_computer(&to->address);
+    Error e = here ? OK : network_interfaces(d, list, INTERFACES, &count);
+    net_end(d);
+    if (here || e != OK)
+        return e;
+    for (unsigned i = 0; i < count && i < INTERFACES; i++)
+        if (list[i].connected)
+            return OK;
+    return ERROR_NETWORK_NONE;
 }
 
 void *net_new_owner(void)
@@ -114,6 +145,7 @@ static void removed_event(Device *d, bool restarting)
         device = NULL;
         entries_lost();
         searches_lost();
+        pings_lost();
     }
     unlock(&net_lock);
 }
@@ -155,18 +187,19 @@ static void visitor_event(Device *d, void *owner)
     server_has_visitor(owner);
 }
 
-/* What the next ones are about isn't used yet, so they never come, or don't matter. */
-
 static void name_found_event(Device *d, void *owner, Error e, const char *name)
 {
-    (void)d, (void)owner, (void)e, (void)name;
+    (void)d;
+    search_found_name(owner, e, name);
 }
 
 static void ping_event(Device *d, void *owner, Error e, uint32_t microseconds)
 {
-    (void)d, (void)owner, (void)e, (void)microseconds;
+    (void)d;
+    ping_answered(owner, e, microseconds);
 }
 
+/* Not used yet. */
 static void interfaces_changed_event(Device *d)
 {
     (void)d;
@@ -192,11 +225,13 @@ static void run_net(void *arg)
     (void)arg;
     for (;;) {
         searches_run();
-        thread_sleep(entries_run()); /* a wake that came meanwhile counts */
+        uint32_t entries_ms = entries_run(), names_ms = names_run();
+        thread_sleep(entries_ms < names_ms ? entries_ms : names_ms); /* a wake that came meanwhile counts */
     }
 }
 
-/* At the first connection, so that a computer without a network pays nothing for it. The opens take turns. */
+/* At the first connection, name or ping, so that a computer without a network pays nothing for it. The opens take
+ * turns. */
 static Error start_thread(void)
 {
     if (!atomic_load(&thread))
@@ -206,6 +241,15 @@ static Error start_thread(void)
 
 /* ---- The folders ---- */
 
+static Error list_net(Names *names, const Details *details)
+{
+    Error e = names_add(names, "names", details);
+
+    if (e == OK)
+        e = names_add(names, "ping", details);
+    return e == OK ? names_add(names, "tcp", details) : e;
+}
+
 static Error list_folder(Resource *resource, const char *inside, Names *names)
 {
     static const Details details = { .type = RESOURCE_FOLDER };
@@ -214,12 +258,13 @@ static Error list_folder(Resource *resource, const char *inside, Names *names)
     if (*inside)
         return ERROR_NOT_FOUND;
     switch ((FolderNumber)(resource - folders)) {
-    case FOLDER_NET: return names_add(names, "tcp", &details);
+    case FOLDER_NET: return list_net(names, &details);
     case FOLDER_TCP:
         e = names_add(names, "connections", &details);
         return e == OK ? names_add(names, "server", &details) : e;
+    case FOLDER_CONNECTIONS: return entries_list(names);
     case FOLDER_SERVER: return entries_list_ports(names);
-    default: return entries_list(names);
+    default: return OK; /* any name can be opened there, so there is no list */
     }
 }
 
@@ -291,16 +336,35 @@ static Error open_tcp(const char *inside, unsigned how, Resource **resource)
     return e == OK ? connection_open_new(inside, resource) : e;
 }
 
+/* A folder in which any name or address, `inside`, can be opened. */
+static Error open_host(FolderNumber folder, const char *inside, Resource **resource)
+{
+    if (!*inside)
+        return give_folder(folder, resource);
+    if (strchr(inside, '/'))
+        return ERROR_FILE_NOT_FOUND;
+    Error e = start_thread();
+    if (e != OK)
+        return e;
+    return folder == FOLDER_NAMES ? names_open(inside, resource) : ping_open(inside, resource);
+}
+
 static Error open_inside(void *instance, const char *inside, unsigned how, Resource **resource)
 {
-    const char *rest = rest_in("tcp", inside);
+    const char *rest;
 
     (void)instance;
     if (how & OPEN_NEW)
         return ERROR_FILE_EXISTS;
     if (!*inside)
         return give_folder(FOLDER_NET, resource);
-    return rest ? open_tcp(rest, how, resource) : ERROR_FILE_NOT_FOUND;
+    if ((rest = rest_in("tcp", inside)))
+        return open_tcp(rest, how, resource);
+    if ((rest = rest_in("names", inside)))
+        return open_host(FOLDER_NAMES, rest, resource);
+    if ((rest = rest_in("ping", inside)))
+        return open_host(FOLDER_PING, rest, resource);
+    return ERROR_FILE_NOT_FOUND;
 }
 
 /* ---- The part ---- */

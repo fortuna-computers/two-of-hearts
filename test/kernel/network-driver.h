@@ -13,6 +13,7 @@
 #define ROOM 64       /* bytes that a connection holds */
 #define PORTS 4       /* servers */
 #define SEARCHES 4    /* at once, as the Nano's */
+#define FAKE_PINGS 32 /* that it remembers since forget_pings */
 
 /* The last byte of an address. */
 enum { OPENS = 1, REFUSES, CANT, SILENT, OPENS_LATER };
@@ -33,8 +34,15 @@ struct NetworkConnection {
 
 typedef struct {
     void *owner; /* NULL: free */
-    char name[20];
+    char name[20]; /* or an address, whose name is looked for */
+    bool by_address;
 } FakeSearch;
+
+typedef struct {
+    void *owner; /* NULL: it is over */
+    unsigned size;
+    NetworkAddress to;
+} FakePing;
 
 /* Covers all below. Held during the events, as in the emulator's driver. */
 static Lock fake_lock;
@@ -43,6 +51,9 @@ static NetworkConnection fakes[SLOTS];
 static int next_fake;
 static NetworkConnection *last_fake; /* the last that connect gave */
 static FakeSearch searches[SEARCHES];
+static FakePing pings[FAKE_PINGS];
+static int pings_sent;
+static Error ping_error; /* what the next pings give */
 static bool online = true;
 static bool held_answered;
 static bool events_first; /* the events of a connect or search come before the call returns */
@@ -295,12 +306,29 @@ static const struct {
     { "held", OK, 1, { V4(OPENS) } }, /* answered only after answer_held */
 };
 
+/* Names of addresses. */
+static const struct {
+    const char *address;
+    Error error;
+    const char *name;
+} addresses[] = {
+    { "10.0.0.1", OK, "one.example.com" },
+    { "10.0.0.2", ERROR_NETWORK_NOT_FOUND, NULL },
+    { "10.0.0.3", OK, "no name\n" },
+};
+
 /* With the lock. "silent" and others that it doesn't know get no answer. */
 static void answer_search(FakeSearch *s)
 {
     void *owner = s->owner;
 
-    for (size_t i = 0; owner && i < sizeof names / sizeof names[0]; i++)
+    for (size_t i = 0; owner && s->by_address && i < sizeof addresses / sizeof addresses[0]; i++)
+        if (strcmp(addresses[i].address, s->name) == 0) {
+            s->owner = NULL;
+            network_name_found_event(fake_device, owner, addresses[i].error, addresses[i].name);
+            return;
+        }
+    for (size_t i = 0; owner && !s->by_address && i < sizeof names / sizeof names[0]; i++)
         if (strcmp(names[i].name, s->name) == 0 && (held_answered || strcmp(s->name, "held") != 0)) {
             s->owner = NULL;
             network_address_found_event(fake_device, owner, names[i].error, names[i].list,
@@ -309,12 +337,11 @@ static void answer_search(FakeSearch *s)
         }
 }
 
-static Error find_address_fake(Device *d, const char *name, void *owner)
+static Error search_fake(const char *name, bool by_address, void *owner)
 {
     int used = 0;
     FakeSearch *free = NULL;
 
-    (void)d;
     lock(&fake_lock);
     for (int i = 0; i < SEARCHES; i++) {
         used += searches[i].owner != NULL;
@@ -323,6 +350,7 @@ static Error find_address_fake(Device *d, const char *name, void *owner)
     }
     if (free) {
         free->owner = owner;
+        free->by_address = by_address;
         snprintf(free->name, sizeof free->name, "%s", name);
         atomic_fetch_add(&searches_asked, 1);
         if (used + 1 > atomic_load(&searches_most))
@@ -334,10 +362,47 @@ static Error find_address_fake(Device *d, const char *name, void *owner)
     return free ? OK : ERROR_NO_MEMORY;
 }
 
+static Error find_address_fake(Device *d, const char *name, void *owner)
+{
+    (void)d;
+    return search_fake(name, false, owner);
+}
+
+static Error find_name_fake(Device *d, const NetworkAddress *address, void *owner)
+{
+    char text[20];
+
+    (void)d;
+    CHECK(!address->v6);
+    snprintf(text, sizeof text, "%u.%u.%u.%u", address->bytes[0], address->bytes[1], address->bytes[2],
+             address->bytes[3]);
+    return search_fake(text, true, owner);
+}
+
+/* ---- Pings: answered by the test, or at once with events_first ---- */
+
+static Error ping_fake(Device *d, const NetworkAddress *to, unsigned size, void *owner)
+{
+    lock(&fake_lock);
+    Error e = ping_error;
+    CHECK(owner && to->port == 0 && pings_sent < FAKE_PINGS);
+    if (e == OK && events_first)
+        network_ping_event(d, owner, OK, size * 100);
+    if (e == OK && pings_sent < FAKE_PINGS)
+        pings[pings_sent++] = (FakePing){ .owner = events_first ? NULL : owner, .size = size, .to = *to };
+    unlock(&fake_lock);
+    return e;
+}
+
 static Error cancel_fake(Device *d, void *owner)
 {
     (void)d;
     lock(&fake_lock);
+    for (int i = 0; i < pings_sent; i++)
+        if (pings[i].owner == owner) {
+            pings[i].owner = NULL;
+            atomic_fetch_add(&cancels, 1);
+        }
     for (int i = 0; i < SEARCHES; i++)
         if (searches[i].owner == owner) {
             searches[i].owner = NULL;
@@ -378,6 +443,8 @@ static void stop_fake(void)
     for (int i = 0; i < SLOTS; i++)
         fakes[i].open = false;
     memset(searches, 0, sizeof searches);
+    memset(pings, 0, sizeof pings);
+    pings_sent = 0;
     atomic_store(&fakes_open, 0);
     fake_device = NULL;
     unlock(&fake_lock);
@@ -386,6 +453,8 @@ static void stop_fake(void)
 static NetworkDriver fake_driver = {
     .common = { .part = { .name = "fake" }, .type = "network", .start = start_fake, .stop = stop_fake },
     .find_address = find_address_fake,
+    .find_name = find_name_fake,
+    .ping = ping_fake,
     .cancel = cancel_fake,
     .connect = connect_fake,
     .serve = serve_fake,
@@ -434,6 +503,43 @@ static inline void answer_held(bool answer)
 {
     lock(&fake_lock);
     held_answered = answer;
+    unlock(&fake_lock);
+}
+
+/* The ping with this number, from 0, gets its answer. */
+static inline void answer_ping(int number, Error e, uint32_t us)
+{
+    lock(&fake_lock);
+    CHECK(number < pings_sent && pings[number].owner);
+    void *owner = pings[number].owner;
+    pings[number].owner = NULL;
+    network_ping_event(fake_device, owner, e, us);
+    unlock(&fake_lock);
+}
+
+/* How many still wait for an answer. */
+static inline int pings_waiting(void)
+{
+    int count = 0;
+
+    lock(&fake_lock);
+    for (int i = 0; i < pings_sent; i++)
+        count += pings[i].owner != NULL;
+    unlock(&fake_lock);
+    return count;
+}
+
+static inline void forget_pings(void)
+{
+    lock(&fake_lock);
+    pings_sent = 0;
+    unlock(&fake_lock);
+}
+
+static inline void set_ping_error(Error e)
+{
+    lock(&fake_lock);
+    ping_error = e;
     unlock(&fake_lock);
 }
 

@@ -65,7 +65,7 @@ KERNEL   := $(call object,$(filter-out $(NOT_BUILT),\
                 third_party/fatfs/*.c third_party/monocypher/*.c) platform/shared/elf-check.c platform/shared/given-memory.c platform/shared/tone.c))
 PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/screen.c test/pc/input.c test/pc/disk.c test/pc/card-folder.c test/pc/partition.c test/pc/fat.c \
               test/pc/fat-write.c test/pc/fs-saving.c test/pc/fs.c test/pc/rtc.c test/pc/nvram.c \
-              test/pc/sound.c test/pc/audio.c test/pc/network.c test/pc/network-names.c test/pc/net-tcp.c test/pc/net-servers.c \
+              test/pc/sound.c test/pc/audio.c test/pc/network.c test/pc/network-names.c test/pc/net-tcp.c test/pc/net-servers.c test/pc/net-names.c \
               test/pc/wifi.c test/pc/bt.c test/pc/bt-found.c test/pc/code.c test/pc/console.c \
               test/pc/link.c test/pc/pc-link.c test/pc/introspection.c test/pc/hid.c \
               test/pc/kshell.c test/pc/kshell-screen.c test/pc/kshell-parts.c \

@@ -6,6 +6,7 @@
 #define NET_INTERNAL_H
 
 #include "devices/network.h"
+#include "net/address.h"
 #include "platform.h"
 
 /* Covers the states and lists of all connections and searches. */
@@ -17,6 +18,9 @@ Error net_begin(Device **d);
 /* The same with net_lock held, for who has to look at something in the same moment. */
 Error net_begin_locked(Device **d);
 void net_end(Device *d);
+
+/* Is there a way to get there? OK, ERROR_NETWORK_NONE, or the driver's error. Without net_lock. */
+Error net_check(const Destination *to);
 
 /* A number that was never used, for the `owner` of the driver's calls. An event that comes late, about what
  * is gone, then finds nothing. With net_lock. */

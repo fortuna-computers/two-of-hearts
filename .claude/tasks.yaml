@@ -260,11 +260,6 @@
           planned: true
           model: opus
           needs: ["7.15.3"]
-        - id: "7.15.5"
-          title: "`net`: `/net/names` and `/net/ping`"
-          planned: true
-          model: opus
-          needs: ["7.15.2"]
         - id: "7.15.6"
           title: "`net`: `/net/interfaces`, `/net/settings`, and the driver's call for the computer's name"
           planned: true
