@@ -272,6 +272,8 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **2026-12-30, Who ends the text mode when kshell closes (14.5).** (Andre, Claude's proposal.) The module `screen`: kshell gives the screen back with the text still showing, and the module calls `graphics_close_text`, whose answer says whether its picture is still there. While the type has no module (until 14.9), kshell ends it. Why: the module redraws only if the picture was lost, and a full-screen game keeps its framebuffer. Rejected: kshell ending it first; the module would never see the answer, and would have to set the mode and redraw everything each time.
 
+- **2026-12-30, The driver's crash calls aren't tested beside kshell (14.5).** (Claude.) After a crash kshell writes on the same grid, so `test/pc/kshell-crash.c` looks at kshell's own picture; the calls alone are tested in `test/pc/graphics.c`.
+
 - **2026-12-30, Kshell in the text mode, the smaller choices (14.5).** (Andre, Claude's proposal.)
   - It keeps the mode that it finds. With none set, it sets 960x540 if the monitor accepts it, else 800x600 ("Which monitors get 960x540").
   - Until 14.9 it still leaves a black picture at the start, so that the monitor has a signal.
