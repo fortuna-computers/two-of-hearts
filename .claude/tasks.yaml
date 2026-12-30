@@ -475,3 +475,6 @@
       title: git
     - id: "11.7"
       title: "Add some kind of Unix shell"
+    - id: "11.8"
+      title: "Coreutils"
+      designed: true
