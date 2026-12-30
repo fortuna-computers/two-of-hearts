@@ -92,6 +92,29 @@ static void show(int number)
         CHECK(printed(wanted)); \
     } while (0)
 
+/* "check" tells of the threads that wait for a lock over the limit, and of no other wait. */
+static void check_shows_waits(int holder, int other)
+{
+    uint64_t limit = kshell_lock_wait_limit_us;
+    char first[256], second[256];
+
+    CHECK(limit == 10000000);
+    PRINTS("check", NULL);
+    CHECK(!printed("waiting"));
+
+    kshell_lock_wait_limit_us = 100000;
+    thread_sleep(150);
+    PRINTS("check", NULL);
+    snprintf(first, sizeof first, "program %d, thread 2: waiting 0.", holder);
+    snprintf(second, sizeof second, "program %d, thread 1: waiting 0.", other);
+    SHOWS("%s", first);
+    SHOWS(" s for the lock of /shared/link, held by this program, thread 1\n");
+    SHOWS("%s", second);
+    SHOWS(" s for the lock of /tmp/file, held by process %d, thread 1\n", holder);
+    CHECK(!printed("/shared/pipe") && !printed("Nothing looks wrong"));
+    kshell_lock_wait_limit_us = limit;
+}
+
 static void end_program(Started *s)
 {
     CHECK(process_end(s->number) == OK);
@@ -135,6 +158,7 @@ static void test_locks_shown(void)
     show(other.number);
     SHOWS("state       running\n");
     processes_resume();
+    check_shows_waits(holder.number, other.number);
     CHECK(process_end(holder.number) == OK);
     wait_end(&holder);
     wait_end(&other);

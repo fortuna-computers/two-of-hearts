@@ -63,7 +63,53 @@ static bool check_stacks(void)
     return found;
 }
 
-static Check *const checks[] = { check_parts, check_memory, check_stacks };
+uint64_t kshell_lock_wait_limit_us = 10000000;
+
+static bool check_program_locks(int number)
+{
+    size_t count, more;
+    const ProcessThreadInfo *threads = kshell_list_program_threads(number, &count, &more);
+    bool found = false;
+
+    for (size_t i = 0; i < count; i++) {
+        ProcessThreadDetails details;
+
+        /* A thread that ended meanwhile, or a damaged one after a crash, is passed over. */
+        if (process_thread_details(number, threads[i].number, &details) != LOOK_OK ||
+            details.wait != THREAD_WAITS_LOCK)
+            continue;
+        uint64_t now = time_now_us();
+        if (now < details.since_us + kshell_lock_wait_limit_us)
+            continue;
+        found = true;
+        kshell_print(COLOR_ERROR, "program %d, thread %d: ", number, threads[i].number);
+        kshell_print_wait(COLOR_ERROR, number, &details);
+        kshell_print(COLOR_ERROR, "\n");
+    }
+    if (more > 0) {
+        found = true;
+        kshell_print(COLOR_ERROR, "program %d: the locks of %zu threads weren't checked, only of %d\n",
+                     number, more, KSHELL_THREADS);
+    }
+    return found;
+}
+
+static bool check_locks(void)
+{
+    size_t programs = processes_list(NULL, 0);
+    bool found = false;
+
+    for (int number = 0; (number = kshell_program_after(number)) != 0;)
+        found |= check_program_locks(number);
+    if (programs > KSHELL_PROGRAMS) {
+        found = true;
+        kshell_print(COLOR_ERROR, "programs: the locks of %zu older ones weren't checked\n",
+                     programs - KSHELL_PROGRAMS);
+    }
+    return found;
+}
+
+static Check *const checks[] = { check_parts, check_memory, check_stacks, check_locks };
 
 static void run_check(unsigned count, char **words)
 {

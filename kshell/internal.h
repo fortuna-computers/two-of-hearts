@@ -13,6 +13,7 @@
 #include "key.h"
 #include "platform.h"
 #include "platform_limits.h"
+#include "process.h"
 #include "resolver/resource.h"
 #include "utilities/utf8.h"
 
@@ -382,6 +383,23 @@ bool character_is_text(uint32_t character);
 
 /* All of the text, in this base, or hexadecimal after "0x", at most this number. */
 bool read_number(const char *text, int base, uint64_t most, uint64_t *number);
+
+/* Its programs, not the kernel's modules, the lowest number first: the next after this one, or 0.
+ * Start with 0. Only the newest KSHELL_PROGRAMS are seen. */
+int kshell_program_after(int number);
+
+/* The threads of one program, count of them, in a list that "ps" shares: until the next call of this
+ * or of kshell_program_after. *more: those that didn't fit in it. */
+const ProcessThreadInfo *kshell_list_program_threads(int number, size_t *count, size_t *more);
+
+/* "waiting 40 s for the lock of /shared/list, held by process 15, thread 1", without an end of line.
+ * For THREAD_WAITS_LOCK and THREAD_WAITS_THING. number: of the program whose thread waits. */
+void kshell_print_wait(KshellColor color, int number, ProcessThreadDetails *details);
+
+/* ---- check (check.c) ---- */
+
+/* "check" tells of a thread that waits this long for a lock; a test lowers it. */
+extern uint64_t kshell_lock_wait_limit_us;
 
 /* ---- Values of databases (commands-change.c) ---- */
 

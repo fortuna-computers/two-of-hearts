@@ -852,3 +852,14 @@
   title: "Kshell: `ps 12` in detail: what each thread waits for, who holds the lock, what is open, the address in the code; also after a crash"
   parent: "4.3"
   done: 2026-12-30
+- id: "4.3.10"
+  title: "Kshell: `check` tells of a thread that waits too long for a lock"
+  parent: "4.3"
+  done: 2026-12-30
+- id: "4.3"
+  title: "Kshell: commands on resources, and the editor"
+  parent: "4"
+  done: 2026-12-30
+- id: "4"
+  title: "Kshell and kshell terminal"
+  done: 2026-12-30

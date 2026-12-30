@@ -126,6 +126,29 @@ static ThreadInfo info_of(const Thread *thread, size_t thread_count)
     return (ThreadInfo){ .cpu_us = CPU_TIME_UNKNOWN };
 }
 
+int kshell_program_after(int number)
+{
+    size_t total = processes_list(lists.programs, KSHELL_PROGRAMS);
+    int next = 0;
+
+    for (size_t i = 0; i < total && i < KSHELL_PROGRAMS; i++) {
+        const ProcessInfo *p = &lists.programs[i];
+
+        if (!p->module && p->number > number && (next == 0 || p->number < next))
+            next = p->number;
+    }
+    return next;
+}
+
+const ProcessThreadInfo *kshell_list_program_threads(int number, size_t *count, size_t *more)
+{
+    size_t total = process_threads_list(number, lists.threads, KSHELL_THREADS);
+
+    *more = total > KSHELL_THREADS ? total - KSHELL_THREADS : 0;
+    *count = total - *more;
+    return lists.threads;
+}
+
 static void show_program_line(const ProcessInfo *p, const ThreadInfo *t)
 {
     Text time, stack;
@@ -229,31 +252,37 @@ static const char *wait_text(uint64_t since_us, Text text)
     return text;
 }
 
-static void show_wait(int number, ProcessThreadDetails *details)
+void kshell_print_wait(KshellColor color, int number, ProcessThreadDetails *details)
 {
     const char *path = details->path[0] ? details->path : "(no path)";
     Text text;
 
-    if (details->wait == THREAD_WAITS_NOT)
-        return;
-    const char *time = wait_text(details->since_us, text);
-
     path_hide_controls(details->path);
-    if (details->wait == THREAD_WAITS_TIME) {
-        kshell_print(COLOR_NORMAL, INDENT "sleeping for %s\n", time);
-        return;
-    }
-    kshell_print(COLOR_NORMAL, INDENT "waiting %s for %s%s", time,
+    kshell_print(color, "waiting %s for %s%s", wait_text(details->since_us, text),
                  details->wait == THREAD_WAITS_LOCK ? "the lock of " : "", path);
     if (details->wait == THREAD_WAITS_THING && details->more > 0)
-        kshell_print(COLOR_NORMAL, " and %zu more", details->more);
+        kshell_print(color, " and %zu more", details->more);
     else if (details->wait == THREAD_WAITS_LOCK && details->holder == number)
-        kshell_print(COLOR_NORMAL, ", held by this program, thread %d", details->holder_thread);
+        kshell_print(color, ", held by this program, thread %d", details->holder_thread);
     else if (details->wait == THREAD_WAITS_LOCK && details->holder != 0) {
-        kshell_print(COLOR_NORMAL, ", held by process %d", details->holder);
+        kshell_print(color, ", held by process %d", details->holder);
         if (details->holder_thread != 0) /* a module has no threads */
-            kshell_print(COLOR_NORMAL, ", thread %d", details->holder_thread);
+            kshell_print(color, ", thread %d", details->holder_thread);
     }
+}
+
+static void show_wait(int number, ProcessThreadDetails *details)
+{
+    Text text;
+
+    if (details->wait == THREAD_WAITS_NOT)
+        return;
+    if (details->wait == THREAD_WAITS_TIME) {
+        kshell_print(COLOR_NORMAL, INDENT "sleeping for %s\n", wait_text(details->since_us, text));
+        return;
+    }
+    kshell_print(COLOR_NORMAL, INDENT);
+    kshell_print_wait(COLOR_NORMAL, number, details);
     kshell_print(COLOR_NORMAL, "\n");
 }
 

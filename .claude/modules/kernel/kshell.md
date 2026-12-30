@@ -31,7 +31,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/commands-system.c` | `ps`, `tasks`, `heap`, `ram`, `wram` |
 | `kshell/commands-programs.c` | `run`, `kill` |
 | `kshell/crash.c` | After a kernel crash: finds the screen, shows the reason, and starts the same loop alone |
-| `kshell/check.c` | `check`: the parts, the free memory, the stacks |
+| `kshell/check.c` | `check`: the parts, the free memory, the stacks, the waits for locks |
 | `kernel/log.c` | `log_set_console` |
 | `test/kshell/*.c` | Each part alone, also on the board; `less.c` has the output too, and `line.c` UTF-8 |
 | `test/pc/kshell-editor.c` | What the editor draws, compared with a screen in memory |

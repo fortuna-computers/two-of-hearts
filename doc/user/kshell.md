@@ -512,12 +512,16 @@ itself when kshell opens. It looks at:
 - their errors of the last 10 minutes;
 - values that aren't normal, except inside lists;
 - the free memory, if under 1 MB;
-- the stacks of the kernel's threads, if one was ever over 90% full.
+- the stacks of the kernel's threads, if one was ever over 90% full;
+- the threads of the programs that wait for a lock, from 10 s on. The words after the thread are
+  those of [`ps NUMBER`](#programs-and-threads). It also looks after a crash, and passes over what
+  is damaged.
 
 ```
 sd: error 3 min ago: not answering (40 since the computer started)
 memory: 812 KB free, normally at least 1024
 thread mixer: 95% of its stack used, 3891 of 4096 bytes
+program 12, thread 2: waiting 40 s for the lock of /shared/list, held by process 15, thread 1
 ```
 
 ## Screen

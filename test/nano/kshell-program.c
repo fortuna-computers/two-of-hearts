@@ -6,6 +6,7 @@
 #include "log.h"
 #include "part.h"
 #include "process/process_internal.h"
+#include "resolver.h"
 #include "test.h"
 
 static ProcessInfo program;
@@ -72,6 +73,7 @@ void kernel_main(void)
 
     part_register(&part);
     void *file = program_file("stuck", &size); /* registers the part rom, before the drivers start */
+    resolver_init(); /* "check" looks at what the threads wait for */
     processes_init();
     drivers_start(platform_drivers);
     kshell_init();
