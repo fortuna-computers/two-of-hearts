@@ -3,3 +3,7 @@
 [system]
 # The difference from UTC, such as "-03:00" in Brazil. There is no summer time.
 time_zone = "+00:00"
+
+[audio]
+# From 0 to 100.
+volume = 70

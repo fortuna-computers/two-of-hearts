@@ -41,7 +41,7 @@ typedef struct {
 } Notes;
 
 static Notes *notes;
-unsigned notes_sounding;
+unsigned notes_sounding, notes_streams;
 
 /* The thread's own. */
 static Synth *synth;
@@ -82,6 +82,7 @@ static void close_stream(Resource *resource)
 {
     lock(&audio_lock);
     ((NoteStream *)resource)->state = CLOSED;
+    notes_streams--;
     unlock(&audio_lock);
     audio_wake();
 }
@@ -119,6 +120,7 @@ Error notes_open(Resource **resource)
         s->resource = (Resource){ .type = RESOURCE_STREAM, .write = write_stream,
                                   .close = close_stream };
         s->state = OPEN;
+        notes_streams++;
         s->start = s->used = 0;
         midi_init(&s->midi);
         *resource = &s->resource;

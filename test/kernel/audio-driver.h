@@ -17,7 +17,7 @@ static atomic_uint volume, volume_changes, amplifier_changes;
 static unsigned channels = 1; /* changes only while nothing plays */
 static unsigned heard; /* so many of `samples` (audio-sound.h), the left ones, since listen_again */
 
-static atomic_int unanswered; /* so many pieces get no answer */
+static atomic_int unanswered_pieces; /* so many pieces get no answer */
 
 static Error describe_speaker(Device *d, SoundInfo *info)
 {
@@ -51,10 +51,10 @@ static Error set_speaker_playing(Device *d, bool playing)
 
 static Error play_on_speaker(Device *d, const int16_t *piece)
 {
-    int left = atomic_load(&unanswered);
+    int left = atomic_load(&unanswered_pieces);
     (void)d;
     if (left > 0) {
-        atomic_store(&unanswered, left - 1);
+        atomic_store(&unanswered_pieces, left - 1);
         return ERROR_NO_ANSWER;
     }
     lock(&speaker_lock);

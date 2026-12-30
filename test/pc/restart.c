@@ -7,6 +7,7 @@
 #include <sys/file.h>
 #include <unistd.h>
 
+#include "database.h"
 #include "driver.h"
 #include "fs.h"
 #include "kernel.h"
@@ -60,6 +61,32 @@ static void start_modules(void)
     settings_start();
 }
 
+static Database *open_audio(void)
+{
+    Database *db = NULL;
+
+    CHECK(db_open("/dev/audio/settings", OPEN_WRITE, &db, NULL, 0) == OK);
+    return db;
+}
+
+/* The volume is kept, and mute isn't. */
+static void change_audio(void)
+{
+    Database *db = open_audio();
+
+    CHECK(db_set_int(db, "volume", 33) == OK && db_set_bool(db, "mute", true) == OK && db_close(db) == OK);
+}
+
+static void check_audio(void)
+{
+    Database *db = open_audio();
+    int64_t volume = 0;
+    bool mute = true;
+
+    CHECK(db_get_int(db, "volume", &volume) == OK && volume == 33);
+    CHECK(db_get_bool(db, "mute", &mute) == OK && !mute && db_close(db) == OK);
+}
+
 static void first_run(void)
 {
     Mark mark = describe_this_run();
@@ -70,6 +97,7 @@ static void first_run(void)
     log_lines("restart");
     start_modules();
     settings_save_int("test/number", 42); /* it would wait for 2 seconds */
+    change_audio();
     kernel_restart();
 }
 
@@ -89,6 +117,7 @@ static void second_run(int fd)
     log_lines("stop");
     start_modules();
     CHECK(settings_int("test/number", 0) == 42);
+    check_audio();
     kernel_stop();
     exit(atomic_load(&test_failures) != 0); /* not test_end, which would send what waits */
 }

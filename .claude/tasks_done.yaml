@@ -891,3 +891,11 @@
   title: "Platform: a function that interrupts a program, on the Nano"
   parent: "7.8.5.4"
   done: 2026-12-30
+- id: "7.14.5"
+  title: "`audio`: `/dev/audio/settings`, with the volume kept through restarts"
+  parent: "7.14"
+  done: 2026-12-30
+- id: "7.14"
+  title: "`audio`"
+  parent: "7"
+  done: 2026-12-30

@@ -4,8 +4,8 @@ What you choose for the computer and its programs is kept on the SD card, in the
 for the system, `/sd/settings/system`, and one for each program, such as `/sd/settings/editor`. They hold only what you
 changed: the rest are defaults, which come with the computer, in `/rom/settings`.
 
-`/settings` shows the two together, and that is where to look and to change. Of the system there is only the
-[time zone](#the-time-zone) yet.
+`/settings` shows the two together, and that is where to look and to change. Of the system there are the
+[time zone](#the-time-zone) and the [volume](#the-volume) so far.
 
 ## Looking and changing
 
@@ -35,6 +35,22 @@ system/time_zone is "-03:00"
 It goes from `-12:00` to `+14:00`, always with the sign and two digits on each side, and counts at once: in `date`, in
 `ls`, and in the dates that a PC sees on the card. There is no summer time: change it by hand. If it is written in
 another way, the computer uses UTC, and the log says so.
+
+## The volume
+
+The volume goes from 0 to 100, and is 70 until you change it:
+
+```
+kshell> set /dev/audio/settings volume 40
+volume is 40
+kshell> set /dev/audio/settings mute true
+mute is true
+```
+
+It counts at once, and the computer remembers it. `mute` is silence until you set it to `false`, turn a knob of the
+speaker, or restart the computer.
+
+In `/settings/system` it is `audio/volume`. A change made there counts only when the computer starts again.
 
 ## Passwords
 

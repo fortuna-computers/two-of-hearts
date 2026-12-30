@@ -394,19 +394,19 @@ static void test_fails(void)
 {
     Stream *stream = open_usual(UNTIL_CLOSE);
 
-    atomic_store(&unanswered, 1); /* the restart helps */
+    atomic_store(&unanswered_pieces, 1); /* the restart helps */
     CHECK(write_samples(stream, 0, BUFFER, 0) == OK);
     WAIT_SOON(is_full());
     CHECK(is_full() && phase() == PART_WORKING);
     CHECK(stream_close(stream) == OK);
     end_all();
 
-    atomic_store(&unanswered, 1000000);
+    atomic_store(&unanswered_pieces, 1000000);
     check_pace(__LINE__);
     WAIT_SOON(phase() == PART_FAILED);
     CHECK(phase() == PART_FAILED);
     check_pace(__LINE__);
-    atomic_store(&unanswered, 0);
+    atomic_store(&unanswered_pieces, 0);
     CHECK(driver_restart(&speaker_driver.common) == OK);
     WAIT_SOON(is_playing());
     end_all();

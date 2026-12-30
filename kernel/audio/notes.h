@@ -12,6 +12,9 @@
 /* How many sound, those that fade included, as of the last piece. With audio_lock. */
 extern unsigned notes_sounding;
 
+/* How many streams are open. With audio_lock. */
+extern unsigned notes_streams;
+
 /* Takes the memory for the synthesizer and all the streams. Before any other; with
  * audio_lock, once there are threads. False: there is none. */
 bool notes_prepare(void);

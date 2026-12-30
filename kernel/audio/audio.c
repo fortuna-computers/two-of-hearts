@@ -21,13 +21,13 @@
 #define SILENCE_US (2 * SECOND_US) /* until the amplifier goes off */
 #define RETRY_US SECOND_US         /* a driver that refused something is left alone for this long */
 #define LATE_US SECOND_US          /* without a driver: what is later than this isn't made up for */
-#define VOLUME 70
 
 Lock audio_lock;
 static Device *device; /* the driver's, or NULL */
 static unsigned devices_added;
 static bool playing;
 static unsigned gaps, busiest_us, limited;
+static unsigned driver_volume; /* what `driven` has */
 
 /* What the events share with the thread, since they may come in an interrupt. The lock of the driver may be
  * held then, so they take only this one. */
@@ -118,8 +118,12 @@ static void gap_event(Device *d, unsigned samples)
 
 static void volume_changed_event(Device *d, unsigned volume)
 {
-    (void)d;
-    (void)volume;
+    lock(&audio_lock);
+    if (d == device) {
+        audio_volume_turned(volume);
+        driver_volume = audio_volume; /* or it would be sent back, maybe after the next turn */
+    }
+    unlock(&audio_lock);
 }
 
 static SoundEvents events = {
@@ -203,6 +207,34 @@ static Device *begin_call(void)
     return d;
 }
 
+Error audio_describe_speaker(SoundInfo *info)
+{
+    Device *d = begin_call();
+
+    if (!d)
+        return ERROR_GONE;
+    Error e = sound_describe(d, info);
+    device_end(d);
+    return e;
+}
+
+/* Between device_begin and device_end. If a button changes the volume meanwhile, driver_volume ends up
+ * different from it, and the next piece sends it again. */
+static Error send_volume(Device *d, bool always)
+{
+    lock(&audio_lock);
+    unsigned volume = audio_loudness();
+    bool same = volume == driver_volume;
+    unlock(&audio_lock);
+    if (same && !always)
+        return OK;
+    Error e = sound_set_volume(d, volume);
+    lock(&audio_lock);
+    driver_volume = volume;
+    unlock(&audio_lock);
+    return e;
+}
+
 /* From now on without it, until another comes, or this one again. */
 static void leave_driver(Error e)
 {
@@ -234,7 +266,7 @@ static Error begin_playing(Device *d)
     if (e == OK && !prepare_output(&info))
         e = ERROR_NO_MEMORY;
     if (e == OK)
-        e = sound_set_volume(d, VOLUME);
+        e = send_volume(d, true);
     if (e == OK)
         e = sound_set_playing(d, false); /* it may still have pieces of who borrowed it, or ours */
     if (e != OK)
@@ -285,7 +317,9 @@ static Error play_piece(void)
     if (!d)
         return ERROR_GONE;
     /* One that left and came back doesn't play yet. */
-    Error e = d == driven ? sound_play(d, next_piece()) : ERROR_GONE;
+    Error e = d == driven ? send_volume(d, false) : ERROR_GONE;
+    if (e == OK)
+        e = sound_play(d, next_piece());
     if (e == OK)
         recovery = recovery_begin(d->driver); /* what comes from now on is another fault */
     device_end(d);
@@ -430,14 +464,17 @@ static Error start_thread(void)
 
 /* ---- /dev/audio ---- */
 
-/* All are streams, only to write. */
+/* The streams are only to write. */
 static const struct {
     const char *name;
+    Details details;
     Error (*open)(Resource **resource);
-} files[] = { { "data", samples_open }, { "midi", notes_open } };
+} files[] = {
+    { "data", { .type = RESOURCE_STREAM }, samples_open },
+    { "midi", { .type = RESOURCE_STREAM }, notes_open },
+    { "settings", { .type = RESOURCE_DATABASE }, audio_open_settings },
+};
 #define FILES (sizeof files / sizeof files[0])
-
-static const Details file_details = { .type = RESOURCE_STREAM };
 
 /* The number of the file that the path begins with, and what comes after its name; or FILES. */
 static size_t find_file(const char *path, const char **after)
@@ -458,7 +495,7 @@ static Error list_folder(Resource *resource, const char *inside, Names *names)
     (void)resource;
     if (!*inside) {
         for (size_t i = 0; i < FILES && e == OK; i++)
-            e = names_add(names, files[i].name, &file_details);
+            e = names_add(names, files[i].name, &files[i].details);
         return e;
     }
     return find_file(inside, &after) < FILES && !*after ? names_add(names, "type", NULL)
@@ -470,11 +507,12 @@ static Error get_in_folder(Resource *resource, const char *key, DbValue *value)
     const char *after;
 
     (void)resource;
-    if (find_file(key, &after) == FILES)
+    size_t file = find_file(key, &after);
+    if (file == FILES)
         return ERROR_NOT_FOUND;
     if (!*after)
-        return folder_get(&file_details, NULL, "", value);
-    return strcmp(after, "/type") == 0 ? folder_get(&file_details, NULL, "type", value)
+        return folder_get(&files[file].details, NULL, "", value);
+    return strcmp(after, "/type") == 0 ? folder_get(&files[file].details, NULL, "type", value)
                                        : ERROR_NOT_FOUND;
 }
 
@@ -495,6 +533,8 @@ static Error open_inside(void *instance, const char *inside, unsigned how, Resou
         return ERROR_FILE_NOT_FOLDER;
     if (how & OPEN_NEW)
         return ERROR_FILE_EXISTS;
+    if (files[file].details.type == RESOURCE_DATABASE)
+        return files[file].open(resource); /* a look at the volume needs no thread */
     if (!(how & OPEN_WRITE))
         return ERROR_NOT_SUPPORTED;
     Error e = start_thread();
@@ -504,6 +544,9 @@ static Error open_inside(void *instance, const char *inside, unsigned how, Resou
 /* ---- The part ---- */
 
 static const Value values[] = {
+    { "volume", VALUE_UNSIGNED, &audio_volume, .max = 100, .change = audio_change_volume,
+      .help = "/dev/audio/settings also saves it" },
+    { "mute", VALUE_BOOL, &audio_mute, .change = audio_change_mute },
     { "streams", VALUE_UNSIGNED, &samples_streams, .help = "of samples, that programs have open" },
     { "notes", VALUE_UNSIGNED, &notes_sounding, .help = "that sound, those that fade included" },
     { "playing", VALUE_BOOL, &playing, .help = "something is heard, or was 2 seconds ago" },
@@ -556,6 +599,7 @@ void audio_init(void)
     irq_lock_init(&events_lock);
     part_register(&part);
     events_register(&events.common);
+    audio_settings_init();
     if (!resolver_add("audio", open_inside, NULL))
         kernel_crash("no memory for /dev/audio");
 }

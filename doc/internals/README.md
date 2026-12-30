@@ -33,7 +33,7 @@ wrong, and needs no program to work.
 
 ## From a program to a module
 
-What happens in `cat /dev/audio/settings`, call by call. The resolver's part is built, and so are starting a program by its path and the calls for streams; `cat` and `/dev/audio/settings` aren't yet.
+What happens in `cat /dev/audio/settings`, call by call. The resolver's part is built, and so are starting a program by its path and the calls for streams, and `/dev/audio/settings`; `cat` isn't yet.
 
 ![Diagram of the calls. cat calls stream_open, which reaches the resolver. The resolver finds
 that /dev/audio is of the module audio and calls its open with "settings". Since that is a database and cat
@@ -46,7 +46,7 @@ stream_close](img/cat-settings.png)
 - `audio` knows only its values. It never sees the path before `settings`, nor the TOML text.
 - The text is made once, when it is opened, so a change of the volume halfway doesn't mix two versions.
 - The names after `settings.` are the functions that `audio` put in that resource.
-- For brevity, `audio` has only two settings here, and one call is left out: the resolver first asks `get` for `""`,
+- For brevity, `audio` has only two [settings](audio.md#devaudiosettings) here, and one call is left out: the resolver first asks `get` for `""`,
   to know whether all of it is a list.
 
 There are two kinds of page: [How it works](#how-it-works) describes in words, and

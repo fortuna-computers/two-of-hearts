@@ -177,15 +177,6 @@
       title: "The terminal: codes and keys on top of the text mode of `graphics`, for the shell, and later for the window manager's terminal window"
       model: opus
       needs: ["14.4"]
-    - id: "7.14"
-      title: "`audio`"
-      subtasks:
-        - id: "7.14.5"
-          title: "`audio`: `/dev/audio/settings`, with the volume kept through restarts"
-          designed: true
-          planned: true
-          model: opus
-          needs: ["7.10.3", "7.14.4"]
     - id: "7.15"
       title: "`net`"
       designed: true

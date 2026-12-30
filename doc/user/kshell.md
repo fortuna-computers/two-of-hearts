@@ -118,6 +118,7 @@ is only in the terminal.
 | `unset /sd/game.toml score` | removes it |
 | `do sound` | lists the actions of one |
 | `do sound restart` | runs an action |
+| `set /dev/audio/settings volume 40` | changes the [volume](settings.md#the-volume), and keeps it |
 | `do audio note 0 60 500` | plays a [note](#drivers-and-modules), here a piano for 500 ms |
 | `cd /sd/music` | goes to a [folder](#files-and-other-resources) |
 | `cd` | goes to `/` |

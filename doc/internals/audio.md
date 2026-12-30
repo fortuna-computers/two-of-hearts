@@ -1,10 +1,11 @@
 # Audio
 
 The kernel module `audio` (`kernel/audio/`) plays what programs write in `/dev/audio`, all at once:
-samples in `/dev/audio/data`, and notes in `/dev/audio/midi`.
+samples in `/dev/audio/data`, and notes in `/dev/audio/midi`. The volume is in `/dev/audio/settings`.
 
 - [/dev/audio/data](#devaudiodata)
 - [/dev/audio/midi](#devaudiomidi)
+- [/dev/audio/settings](#devaudiosettings)
 - [Without a speaker](#without-a-speaker)
 - [The mixer](#the-mixer)
 - [Looking at it](#looking-at-it)
@@ -124,10 +125,47 @@ stream_close(notes);
 | `ERROR_NOT_SUPPORTED` | from the open: without `OPEN_WRITE` |
 | `ERROR_NO_MEMORY` | from the first open |
 
+## /dev/audio/settings
+
+A [database](database.md), the same for all who open it:
+
+| Key | Type | |
+|---|---|---|
+| `volume` | int | 0 to 100, 70 at first. A number out of range becomes 0 or 100 |
+| `mute` | bool | silence, without losing the volume. False at each start |
+| `rate`, `channels` | int | the speaker's. Only to read |
+| `streams` | int | how many streams of samples and of notes are open. Only to read |
+| `notes` | int | how many notes sound, those that fade included. Only to read |
+
+```c fragment
+Database *audio;
+
+if (db_open("/dev/audio/settings", OPEN_WRITE, &audio, NULL, 0) == OK) {
+    db_set_int(audio, "volume", 40);
+    db_close(audio);
+}
+```
+
+- **The volume is kept** through restarts, as `audio/volume` in [`/settings/system`](settings.md). It is saved
+  2 seconds after its last change. A change made there counts only from the next start on.
+- **A change is heard** with the next piece, about 30 ms later. All the changes of a flush are made, or none.
+- **Mute** isn't ended by a change of volume here, but it is by a button or knob of the speaker.
+- **Without a speaker**, `rate` and `channels` are `ERROR_GONE`, and aren't listed.
+- **[Subscribers](database.md#hearing-of-changes)** hear of `volume` and `mute`, also when a button or kshell
+  changes them. Not of the others, which change all the time.
+
+| Error | |
+|---|---|
+| `ERROR_NOT_FOUND` | there is no such key |
+| `ERROR_FILE_READ_ONLY` | the key is only to read |
+| `ERROR_WRONG_TYPE` | a value of another type |
+| `ERROR_NOT_SUPPORTED` | a key can't be removed or moved |
+
 ## Without a speaker
 
 Programs notice nothing when the driver restarts, fails, is borrowed, or was never there. Their samples are
-taken at the same pace, and thrown away. When it is back, it gets its volume (70) and what plays goes on.
+taken at the same pace, and thrown away. When it is back, it gets [its volume](#devaudiosettings) and what
+plays goes on.
 
 After 2 seconds of silence the speaker's amplifier goes off. A stream of samples that is open but dry is
 silence. A note that is held isn't, even if nothing is heard of it.
@@ -146,12 +184,16 @@ The [part](parts.md) `audio` has these values:
 
 | | |
 |---|---|
-| `streams` | how many streams of samples programs have open |
+| `volume`, `mute` | as in [the settings](#devaudiosettings). A change here isn't saved |
+| `streams` | how many streams of samples programs have open, without those of notes |
 | `notes` | how many notes sound, those that fade included |
 | `playing` | something is heard, or was 2 seconds ago |
 | `gaps` | how many times a piece came too late for the speaker |
 | `busiest_us` | the most time that a piece took to make, of the 5 ms it plays |
 | `limited` | how many pieces the mixer turned down |
+
+`set sound.volume` changes the driver behind the module's back: it lasts until the module sends it a volume
+again, after a change or when it begins to play.
 
 Two actions try an instrument by ear, such as `do audio note 0 60 500`. They return at once, and don't take
 a program's stream:
@@ -620,17 +662,20 @@ Writes [the message](#a-programs-own-instrument) that hands over an instrument. 
 ## Inside
 
 The thread `audio` is created at the first open or note, with the module's memory, and both stay. While something
-plays, it makes one piece for each that the driver ends, and it alone calls the driver. The events of the
-driver, maybe in an interrupt, only count and wake it. A stream's `write` copies into the stream's ring, and
-the thread converts from there, so a write never waits for the arithmetic. The same
-for MIDI: a write only puts the bytes in the stream's queue. The thread takes them before each piece, so it
-alone touches the synthesizer, without a lock.
+plays, it makes one piece for each that the driver ends, and it alone calls the driver, except to read
+`rate` and `channels`. Before a piece it sends the volume, if that changed. The events of the driver, maybe
+in an interrupt, only count and wake it; only the one of the volume, from a thread, changes the settings.
+
+A stream's `write` copies into the stream's ring, and the thread converts from there, so a write never waits
+for the arithmetic. The same for MIDI: a write only puts the bytes in the stream's queue. The thread takes
+them before each piece, so it alone touches the synthesizer, without a lock.
 
 | File | |
 |---|---|
 | `audio.c` | `/dev/audio`, the thread, and the driver |
 | `samples.c` | the streams of `data`: their rings, and the conversion |
 | `notes.c` | the streams of `midi`: their queues, the synthesizer, and the notes of the actions |
+| `settings.c` | the volume and mute, and `/dev/audio/settings` |
 | `wav.c` | the header, byte by byte |
 | `mixer.c` | the sum, turned down if needed |
 
@@ -652,6 +697,8 @@ On the Nano `synth.c` is compiled for speed (`-O2`, in `platform/nano/kernel.cma
   `audio-wav.c` and `audio-mixer.c` test those two alone.
 - `test/kernel/audio-notes.c` does the same for `/dev/audio/midi` and the actions. Only in the emulator, for
   lack of room on the board.
+- `test/kernel/audio-settings.c` changes the settings, with that driver and a card in memory, and looks at what
+  the driver and the card get. `test/pc/restart.c` checks the volume after a restart.
 - `test/pc/audio.c` runs the whole kernel, and looks for what was written in the emulator's sound file. It
   also leaves `build/audio-demo.wav`, for the ear: scales on six instruments, drums, the beep and a chord of
   16 notes.
