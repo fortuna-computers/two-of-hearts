@@ -52,7 +52,8 @@ Error job_start(Process *process, const char *action, const char *from, const ch
     new->progress.running = show;
     lock(&processes_lock);
     add_job(process, new);
-    if (process_is_leaving(process)) /* jobs_cancel_locked didn't see it */
+    /* jobs_cancel_locked didn't see it. The second is for a module: process_stop_calls comes before it. */
+    if (process_is_leaving(process) || handle_was_closed())
         copy_cancel(&new->progress);
     unlock(&processes_lock);
     return OK;

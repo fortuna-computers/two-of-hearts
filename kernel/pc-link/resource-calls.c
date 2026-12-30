@@ -6,161 +6,29 @@
 
 #include "calls.h"
 #include "kernel.h"
+#include "link-calls.h"
 #include "packet.h"
+#include "resolver/resource.h" /* NAME_SIZE */
 #include "signatures.h"
 #include "values.h"
 
-/* The most that the results take: those of stream_read_from. */
-static_assert(PACKET_DATA_MAX - 8 >= 4 + PC_DATA_MAX + 8 + 4 + SENDER_SIZE, "an answer must fit");
+/* The most that the results take: those of stream_read_from, and of db_keys_next. */
+static_assert(LINK_RESULTS_MAX >= 4 + PC_DATA_MAX + 8 + 4 + SENDER_SIZE, "an answer must fit");
+static_assert(LINK_RESULTS_MAX >= 4 + NAME_SIZE - 1 + 3 * 8 + 4 + 8, "a name must fit without a text");
 
-/* One that is being carried out. */
-typedef struct {
-    Process *process;
-    const LinkValue *arguments;
-    LinkValue *results; /* zeros at first */
-    void *data;         /* PC_DATA_MAX bytes, for what is read. It is a result, so it needs no copy */
-} Call;
-
-static long handle_of(const Call *c)
+long link_call_handle(const LinkCall *c)
 {
     return (long)c->arguments[0].number;
-}
-
-static size_t size_to_read(int64_t wanted)
-{
-    return wanted < PC_DATA_MAX ? (size_t)wanted : PC_DATA_MAX;
-}
-
-/* ---- Streams ---- */
-
-static Error run_stream_open(const Call *c)
-{
-    const LinkValue *a = c->arguments;
-    long handle;
-    Error e = process_stream_open(c->process, a[0].text, (unsigned)a[1].number, (uint32_t)a[2].number,
-                                  &handle);
-
-    c->results[0].number = handle;
-    return e;
-}
-
-static Error run_stream_close(const Call *c)
-{
-    return process_close(c->process, handle_of(c), HANDLE_STREAM);
-}
-
-/* Fills in the data. sender can be NULL. */
-static Error read_stream(const Call *c, size_t *got, char *sender)
-{
-    const LinkValue *a = c->arguments;
-    const StreamReadFrom r = { .to = c->data, .size = size_to_read(a[1].number), .sender = sender,
-                               .sender_size = sender ? SENDER_SIZE : 0, .limit_ms = (uint32_t)a[2].number };
-    Error e = process_stream_read(c->process, handle_of(c), &r, got);
-
-    c->results[0].data.at = c->data;
-    c->results[0].data.size = e == ERROR_STREAM_MESSAGE_TOO_LONG ? 0 : *got; /* there it is the length */
-    return e;
-}
-
-static Error run_stream_read(const Call *c)
-{
-    size_t got;
-
-    return read_stream(c, &got, NULL);
-}
-
-static Error run_stream_read_from(const Call *c)
-{
-    /* In the answer too, but behind all that values_write puts before it. */
-    char *sender = (char *)c->data + PC_DATA_MAX + 8 + 4;
-    size_t got;
-
-    sender[0] = '\0';
-    Error e = read_stream(c, &got, sender);
-    c->results[1].number = (int64_t)got;
-    c->results[2].text = sender;
-    return e;
-}
-
-static Error run_stream_write(const Call *c)
-{
-    const LinkValue *a = c->arguments;
-    size_t written;
-    Error e = process_stream_write(c->process, handle_of(c), a[1].data.at, a[1].data.size, &written,
-                                   (uint32_t)a[2].number);
-
-    c->results[0].number = (int64_t)written;
-    return e;
-}
-
-static Error run_stream_move(const Call *c)
-{
-    const LinkValue *a = c->arguments;
-    uint64_t position = 0;
-    Error e = process_stream_move(c->process, handle_of(c), a[1].number, (MoveFrom)a[2].number, &position);
-
-    c->results[0].number = (int64_t)position;
-    return e;
-}
-
-/* ---- Blocks ---- */
-
-static Error run_block_open(const Call *c)
-{
-    long handle;
-    Error e = process_block_open(c->process, c->arguments[0].text, (unsigned)c->arguments[1].number, &handle);
-
-    c->results[0].number = handle;
-    return e;
-}
-
-static Error run_block_close(const Call *c)
-{
-    return process_close(c->process, handle_of(c), HANDLE_BLOCK);
-}
-
-static Error run_block_read(const Call *c)
-{
-    const LinkValue *a = c->arguments;
-
-    c->results[0].data.at = c->data;
-    return process_block_read(c->process, handle_of(c), (uint64_t)a[1].number, c->data,
-                              size_to_read(a[2].number), &c->results[0].data.size);
-}
-
-static Error run_block_write(const Call *c)
-{
-    const LinkValue *a = c->arguments;
-    size_t written;
-    Error e = process_block_write(c->process, handle_of(c), (uint64_t)a[1].number, a[2].data.at,
-                                  a[2].data.size, &written);
-
-    c->results[0].number = (int64_t)written;
-    return e;
-}
-
-static Error run_block_size(const Call *c)
-{
-    uint64_t size;
-    Error e = process_block_size(c->process, handle_of(c), &size);
-
-    c->results[0].number = (int64_t)size;
-    return e;
-}
-
-static Error run_block_resize(const Call *c)
-{
-    return process_block_resize(c->process, handle_of(c), (uint64_t)c->arguments[1].number);
 }
 
 /* ---- The table ---- */
 
 static const struct {
-    Error (*run)(const Call *c);
+    Error (*run)(const LinkCall *c);
     uint32_t call;
     /* The C type of each argument that is a number: h a handle, u 32 bits without a sign, s a size, w all
-     * 64 bits. The others have a "-". */
-    char types[4];
+     * 64 bits, f a bool: 0 or 1. The others have a "-". */
+    char types[SIGNATURE_MAX];
 } functions[] = {
     { run_stream_open, CALL_STREAM_OPEN, "-uu" },
     { run_stream_close, CALL_STREAM_CLOSE, "h" },
@@ -174,6 +42,26 @@ static const struct {
     { run_block_write, CALL_BLOCK_WRITE, "hw-" },
     { run_block_size, CALL_BLOCK_SIZE, "h" },
     { run_block_resize, CALL_BLOCK_RESIZE, "hw" },
+    { run_db_open, CALL_DB_OPEN, "-uu" },
+    { run_db_close, CALL_DB_CLOSE, "h" },
+    { run_db_undo, CALL_DB_UNDO, "h" },
+    { run_db_get_type, CALL_DB_GET_TYPE, "h-" },
+    { run_db_get, CALL_DB_GET, "h-u" },
+    { run_db_get_comment, CALL_DB_GET_COMMENT, "h-" },
+    { run_db_set, CALL_DB_SET, "h-uw--" },
+    { run_db_set_comment, CALL_DB_SET_COMMENT, "h-f-" },
+    { run_db_remove, CALL_DB_REMOVE, "h-" },
+    { run_db_move, CALL_DB_MOVE, "h-h-f" },
+    { run_db_subscribe, CALL_DB_SUBSCRIBE, "h-" },
+    { run_db_keys_start, CALL_DB_KEYS_START, "h-" },
+    { run_db_keys_next, CALL_DB_KEYS_NEXT, "h" },
+    { run_db_keys_enter, CALL_DB_KEYS_ENTER, "h" },
+    { run_db_keys_end, CALL_DB_KEYS_END, "h" },
+    { run_res_wait, CALL_RES_WAIT, "--u" },
+    { run_res_flush, CALL_RES_FLUSH, "h" },
+    { run_process_start, CALL_PROCESS_START, "------f" },
+    { run_file_copy, CALL_FILE_COPY, "--f" },
+    { run_file_move, CALL_FILE_MOVE, "--f" },
 };
 
 #define FUNCTIONS (sizeof functions / sizeof functions[0])
@@ -212,6 +100,8 @@ static bool fits(char type, int64_t number)
         return number >= 0 && number <= UINT32_MAX;
     case 's':
         return number >= 0;
+    case 'f':
+        return number == 0 || number == 1;
     }
     return true;
 }
@@ -244,8 +134,8 @@ Error resource_call_run(Process *process, uint32_t call, const void *arguments, 
     values_read(signature->arguments, arguments, size, memory, given);
     if (all_fit(functions[row].types, given)) {
         memset(answered, 0, sizeof answered);
-        e = functions[row].run(&(Call){ .process = process, .arguments = given, .results = answered,
-                                        .data = (char *)results + 4 });
+        e = functions[row].run(&(LinkCall){ .process = process, .arguments = given, .results = answered,
+                                            .data = (char *)results + 4 });
         *results_size = values_write(signature->results, answered, results, room);
         if (*results_size == 0 && signature->results[0])
             kernel_crash("the results of %s don't fit in an answer", signature->name);

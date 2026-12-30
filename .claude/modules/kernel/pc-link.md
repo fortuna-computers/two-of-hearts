@@ -14,7 +14,9 @@ Each task adds its files.
 | `kernel/pc-link/requests.[ch]` | The PC's open requests, and the threads that carry them out (3.5.1.2), more when all are busy, and cleaning after the end of a link (3.5.3.1); its place in `/proc` (7.8.5.5) |
 | `kernel/pc-link/signatures.[ch]` | The calls for resources: number, name, and the letters of arguments and results. Also in the library for Python (3.5.3.1) |
 | `kernel/pc-link/values.[ch]` | Reads and writes those lists of values (3.5.3.1) |
-| `kernel/pc-link/resource-calls.[ch]` | A function for each of those calls, and the C types of its numbers (3.5.3.1) |
+| `kernel/pc-link/resource-calls.[ch]` | The table of those calls, with the C types of their numbers, and the way from a request to its answer (3.5.3.1) |
+| `kernel/pc-link/link-calls.h` | What a function of such a call gets, and all of them (3.5.3.2) |
+| `kernel/pc-link/calls-streams.c`, `calls-databases.c`, `calls-other.c` | A function for each call: streams and blocks; databases; waiting, saving, programs and copies (3.5.3.2) |
 | `kernel/crc32.[ch]` | The CRC-32, for the packets and `rom.c` |
 | `scripts/pc_link/library.[c,py]` | The packet code as a library for Python, with tables of the structs and numbers of the C headers (3.6.1.1) |
 | `scripts/pc_link/structs.py` | The structs in Python, compared with those tables (3.6.1.1) |
@@ -30,6 +32,7 @@ Each task adds its files.
 | `test/kernel/pc-link-packet.c` | Tests of the packets, on the PC and the Nano |
 | `test/kernel/pc-link-connection.c` | Tests of the connection, on both |
 | `test/kernel/pc-link-values.c` | Tests of the lists of values, and that each signature has a function (3.5.3.1) |
+| `test/kernel/pc-link-calls.c` | Tests of the calls for databases, waiting, programs and copies, without a PC. Only in the emulator (3.5.3.2) |
 | `test/kernel/pc-link-line.h` | Two sides, the line between them and an invented clock, for the tests |
 | `test/pc/pc-link-noise.c` | Random runs over a line that damages data, only on the PC |
 | `test/pc/pc-link.c` | Tests of the module, with a PC in the same program; `emulator.sh` uses it to restart an emulator, and `pc-link.py` as a computer that crashes |

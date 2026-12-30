@@ -57,12 +57,6 @@
         - id: "3.5.3"
           title: "`pc-link`: the calls for resources"
           subtasks:
-            - id: "3.5.3.2"
-              title: "`pc-link`: databases, waiting, starting programs, copies"
-              designed: true
-              planned: true
-              model: opus
-              needs: ["3.5.3.1", "7.7.3"]
             - id: "3.5.3.3"
               title: "The same in the Python package: files, databases and programs in short lines"
               designed: true

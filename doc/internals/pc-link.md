@@ -304,22 +304,42 @@ gives is a letter for each value:
 
 | Number | Call | Arguments | Results |
 |---|---|---|---|
+| 5 | [`process_start`](calls.md#call-5-process_start) | `tTTtTNn`: path, `args`, `env`, folder, labels, handles, `ends_with_parent` | `n`: its number |
 | 6 | [`stream_open`](stream.md) | `tnn`: path, how, limit | `n`: handle |
 | 7 | `stream_close` | `n`: handle | |
 | 8 | `stream_read` | `nnn`: handle, size, limit | `b`: data |
 | 9 | `stream_read_from` | `nnn`: handle, size, limit | `bnt`: data, `got`, sender |
 | 10 | `stream_write` | `nbn`: handle, data, limit | `n`: `written` |
 | 11 | `stream_move` | `nnn`: handle, distance, from | `n`: position |
+| 14 | [`db_open`](database.md) | `tnn`: path, how, limit | `nn`: handle, `bad_line` |
+| 15 | `db_close` | `n`: handle | |
+| 16 | `db_undo` | `n`: handle | |
+| 17 | `db_get_type` | `nt`: handle, key | `n`: type |
+| 18 | `db_get` | `ntn`: handle, key, type | `ndtn`: number, decimal, text, `needed` |
+| 19 | `db_get_comment` | `nt`: handle, key | `tn`: text, `needed` |
+| 20 | `db_set` | `ntnndt`: handle, key, type, number, decimal, text | |
+| 21 | `db_set_comment` | `ntnt`: handle, key, 1 or 0, text. 0 removes it | |
+| 22 | `db_remove` | `nt`: handle, key | |
+| 23 | `db_move` | `ntntn`: handle, key, handle to, new key, `replace` | |
+| 24 | `db_subscribe` | `nt`: handle, key | `n`: handle of a stream |
+| 25 | `db_keys_start` | `nt`: handle, key | `n`: listing |
+| 26 | `db_keys_next` | `n`: listing | `tnndtn`: name, type, number, decimal, text, `needed` |
+| 27 | `db_keys_enter` | `n`: listing | `n`: another listing |
+| 28 | `db_keys_end` | `n`: listing | |
 | 29 | [`block_open`](block.md) | `tn`: path, how | `n`: handle |
 | 30 | `block_close` | `n`: handle | |
 | 31 | `block_read` | `nnn`: handle, position, size | `b`: data |
 | 32 | `block_write` | `nnb`: handle, position, data | `n`: `written` |
 | 33 | `block_size` | `n`: handle | `n`: size |
 | 34 | `block_resize` | `nn`: handle, size | |
+| 36 | [`res_wait`](calls.md#call-36-res_wait) | `NNn`: handles, what each waits for, limit | `N`: 1 for each that is ready |
+| 37 | [`res_flush`](calls.md#call-37-res_flush) | `n`: handle | `n`: `bad_line` |
+| 46 | [`file_copy`](calls.md#call-46-file_copy) | `ttn`: from, to, `replace` | |
+| 47 | [`file_move`](calls.md#call-47-file_move) | `ttn`: from, to, `replace` | |
 
 - They do what they do for a program, with the same errors, and limits in milliseconds.
 - **Wrong arguments**, `ERROR_BAD_REQUEST`: they end early, something is left over, a text has a zero inside, or a
-  number doesn't fit the type that the call has in C.
+  number doesn't fit the type that the call has in C. A `bool` is 0 or 1.
 - **When the call was made** all its results are there, also with an error, since `written` and `got` count then
   too. What wasn't filled in is 0 or empty.
 - **At most 4,096 bytes** in one call (`PC_DATA_MAX`). A larger size to read is cut to it, and larger data to write
@@ -328,6 +348,37 @@ gives is a letter for each value:
   message. One of more than 4,096 bytes can't be read by the PC.
 - The board does them as the process `pc-link` of [`/proc`](process.md#modules-in-proc). While it isn't there, they
   are `ERROR_NOT_SUPPORTED`.
+
+Databases:
+
+- **A value** is a number (whole, or a `bool`), a decimal and a text. Only the one of its type counts, and the others
+  are 0 or empty. The types are the numbers of `DbType` ([database.h](database.md)). One call sets all of them, an
+  empty list or object too.
+- **Texts** and comments that the PC gets have at most 3,800 bytes (`PC_TEXT_MAX`). A longer one is
+  `ERROR_BAD_REQUEST`, and `needed` its size with a final zero. The PC can read the database as text instead, in
+  pieces, with `stream_open` or `block_open`. `needed` is also there when the text fits.
+- **In a listing** the name and the text share 4,176 bytes: a text of 3,800 comes with a name of up to 376, and the
+  longest name of a file, 765, with a text of up to 3,411. After an `ERROR_BAD_REQUEST` with `needed`, `type` says what
+  is too long: `DB_TEXT` the text, `DB_NULL` the name. The listing then stays where it was.
+- To set, the key and the text must fit in one message: 4,176 bytes for both.
+
+Waiting, programs and copies:
+
+- `res_wait` takes at most 64 handles, and as many `WAIT_READ` or `WAIT_WRITE`. Without any, it only waits.
+- `process_start`: `args` begins with the program's name. An empty folder is `/`. Labels and handles are what the
+  program inherits, as many of one as of the other. How it ended comes in the
+  [`signals`](process.md#signals) of `pc-link`. With `ends_with_parent` it ends with the connection, below.
+- A copy is in the [`jobs`](process.md#jobs) of `pc-link`, where it can be cancelled.
+
+What the PC doesn't have is `ERROR_NOT_SUPPORTED`:
+
+| Calls | Why |
+|---|---|
+| `res_lock`, `res_unlock` | a lock belongs to a thread, and any thread of the board may take a request |
+| `block_map`, `block_from_stream`, `memory_more` | they give memory to the program that calls |
+| `exit`, `process_replace`, `process_register`, `get_inherited`, `thread_start`, `thread_number` | only for a program about itself |
+| `log` | the PC has a log of its own |
+| `res_info` | what is at a path is in the listing of its folder |
 
 An example, `stream_open` of a file that doesn't exist. The request, a message of 37 bytes:
 
@@ -354,8 +405,10 @@ When the connection ends, by a goodbye, by silence or because another takes its 
 and ended, as when a program crashes ([`process_forget_all`](process.md#process_forget_all)):
 
 - Requests that haven't begun are forgotten. Nobody gets the answers of the others.
-- Calls for resources that wait end at once. Those that are working go on to their end, and so do the actions of
-  `introspect`.
+- Calls for resources that wait end at once, and copies are cancelled: no half file stays. Others that are working go
+  on to their end, and so do the actions of `introspect`.
+- Programs that it started with `ends_with_parent` get "stop", and are ended by force 2 seconds later. The others go
+  on, with `parent` 0.
 - What wasn't saved in a file opened as text of a database is lost: a PC that ends normally closes its own.
 
 The next PC can connect at once. Its calls for resources wait until all of the old one is closed; `introspect`
@@ -431,10 +484,11 @@ How it works inside:
   every 10 ms, and every 1 ms until 100 ms after the last ones.
 - Threads `pc-link-work` carry out the requests (`requests.c`): four from the start, and one more whenever all are
   busy, up to 32, one for each open request. They stay. Without memory for another, the request waits for a free one.
-- `signatures.c` has the letters of each call, also for the PC's side; `values.c` reads and writes the lists; and
-  `resource-calls.c` has a function for each call.
+- `signatures.c` has the letters of each call, also for the PC's side; `values.c` reads and writes the lists;
+  `resource-calls.c` finds the function of each call; and these are in `calls-streams.c` (blocks too),
+  `calls-databases.c` and `calls-other.c`.
 - It is [in `/proc`](process.md#modules-in-proc), usually as `/proc/1`, to have what the PC opens and be the parent of
-  what it starts. Nothing starts programs over the link yet. In the test build it is there only after the action
+  what it starts. In the test build it is there only after the action
   `start`.
 - When the PC is gone, the thread `pc-link` ends the waits, and one of the others does the rest: it closes all, waits
   until the calls in progress have returned, and closes what those opened meanwhile.

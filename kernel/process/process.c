@@ -302,6 +302,11 @@ void process_leave(Process *process)
         free_process(process);
 }
 
+int process_number(const Process *process)
+{
+    return process->number;
+}
+
 void process_over(Process *process)
 {
     code_unload(process->code);

@@ -8,6 +8,7 @@
 
 #include "block.h"
 #include "calls.h"
+#include "database.h"
 #include "driver.h"
 #include "fs.h"
 #include "introspection.h"
@@ -24,10 +25,12 @@
 #include "pc.h"
 #include "platform_limits.h"
 #include "process.h"
+#include "process/process_internal.h"
 #include "ramdisk.h"
 #include "rom.h"
 #include "resolver.h"
 #include "stream.h"
+#include "wait.h"
 
 /* ---- The PC ---- */
 
@@ -830,6 +833,201 @@ static void test_slow_end(void)
     CHECK(CALL(CALL_STREAM_CLOSE, { s }) == ERROR_BAD_REQUEST);
 }
 
+/* ---- Databases, waiting, programs and copies: what ends with the link. The rest: test/kernel/pc-link-calls.c ---- */
+
+#define NUMBERS(...) { .numbers = { (int64_t[]){ __VA_ARGS__ }, sizeof(int64_t[]){ __VA_ARGS__ } / 8 } }
+#define TEXTS(...) \
+    { .texts = { (const char *const[]){ __VA_ARGS__ }, sizeof(const char *const[]){ __VA_ARGS__ } / sizeof(char *) } }
+
+#define NONE { .texts = { NULL, 0 } } /* {0} would leave the count of a union as it was */
+
+#define PROGRAM "/tmp/signals.prog"
+#define BIG_SIZE (8 * 1024 * 1024)
+#ifdef __SANITIZE_THREAD__
+#define PROGRAM_ENDS 40
+#else
+#define PROGRAM_ENDS 100
+#endif
+
+static bool exists(const char *path)
+{
+    OpenResource *open;
+
+    if (resolver_open(path, OPEN_READ, &open) != OK)
+        return false;
+    resolver_close(open);
+    return true;
+}
+
+static void put_files(void)
+{
+    size_t size;
+    void *file = program_file("signals", &size);
+    Block *block;
+
+    CHECK(block_open(PROGRAM, OPEN_WRITE | OPEN_CREATE, &block) == OK);
+    CHECK(block_write(block, 0, file, size, NULL) == OK && block_close(block) == OK);
+    mem_free(file);
+    CHECK(block_open("/tmp/big", OPEN_WRITE | OPEN_CREATE, &block) == OK);
+    CHECK(block_resize(block, BIG_SIZE) == OK && block_close(block) == OK);
+}
+
+/* A request for signals.c of test/programs. */
+static uint32_t ask_program(const char *how, const char *value, bool ends_with_parent)
+{
+    return ask_resource(CALL_PROCESS_START, (LinkValue[]){ { .text = PROGRAM }, TEXTS("signals", how, value),
+                                                           NONE, { 0 }, NONE, NONE, { ends_with_parent } });
+}
+
+static int start_program(const char *how, const char *value, bool ends_with_parent)
+{
+    CHECK(resource_answer(ask_program(how, value, ends_with_parent), CALL_PROCESS_START) == OK &&
+          results[0].number > 0);
+    return (int)results[0].number;
+}
+
+/* False: there is none with this number. */
+static bool look_at(int number, ProcessInfo *info)
+{
+    static ProcessInfo list[200];
+    size_t count = processes_list(list, 200);
+
+    for (size_t i = 0; i < count && i < 200; i++)
+        if (list[i].number == number) {
+            *info = list[i];
+            return true;
+        }
+    return false;
+}
+
+static bool is_running(int number)
+{
+    ProcessInfo info;
+
+    return look_at(number, &info);
+}
+
+/* pc-link is one too. */
+static size_t programs(void)
+{
+    return processes_list(NULL, 0) - 1;
+}
+
+static int64_t open_signals(void)
+{
+    static ProcessInfo list[200];
+    char path[40];
+    size_t count = processes_list(list, 200);
+
+    for (size_t i = 0; i < count; i++)
+        if (list[i].module)
+            snprintf(path, sizeof path, "/proc/%d/signals", list[i].number);
+    return open_link_stream(path, OPEN_READ);
+}
+
+/* The PC hears how its programs end, and a wait for that and another stream. */
+static void test_program_ends(void)
+{
+    char message[40];
+    int64_t heard = open_signals(), other = open_link_stream("/dev/streams/messages", OPEN_READ);
+    LinkValue both[] = { NUMBERS(other, heard), NUMBERS(WAIT_READ, WAIT_READ), { FOREVER } };
+    uint32_t wait = ask_resource(CALL_RES_WAIT, both);
+
+    step_for(50);
+    CHECK(!find_answer(wait));
+    int number = start_program("r", "7", true);
+    CHECK(resource_answer(wait, CALL_RES_WAIT) == OK && results[0].numbers.count == 2);
+    CHECK(results[0].numbers.at[0] == 0 && results[0].numbers.at[1] == 1);
+    snprintf(message, sizeof message, "ended %d 7", number);
+    CHECK(CALL(CALL_STREAM_READ, { heard }, { 100 }, { 0 }) == OK && data_is(message));
+    CHECK(CALL(CALL_STREAM_CLOSE, { heard }) == OK && CALL(CALL_STREAM_CLOSE, { other }) == OK);
+}
+
+static bool is_ready(int number)
+{
+    char line[40];
+
+    snprintf(line, sizeof line, " signals: ready %d\n", number);
+    return logged(line);
+}
+
+/* Those with ends_with_parent get "stop", and end by force if they don't answer; the others go on. What wasn't
+ * saved is lost. */
+static void test_link_ends_with_programs(void)
+{
+    ProcessInfo info;
+    int stays = start_program("z", "0", false), simple = start_program("z", "0", true);
+    int ignores = start_program("i", "0", true), saves = start_program("s", "0", true);
+
+    STEP_UNTIL(is_ready(ignores) && is_ready(saves)); /* they have opened their signals */
+    CHECK(CALL(CALL_DB_OPEN, { .text = "/tmp/lost.toml" }, { OPEN_WRITE | OPEN_CREATE }, { 0 }) == OK);
+    CHECK(CALL(CALL_DB_SET, { results[0].number }, { .text = "a" }, { DB_INT }, { 1 }, { 0 }, { 0 }) == OK);
+    /* Waits that nothing else ends. */
+    int64_t messages = open_link_stream("/dev/streams/messages", OPEN_READ);
+    ask_resource(CALL_RES_WAIT, (LinkValue[]){ NONE, NONE, { FOREVER } });
+    ask_resource(CALL_RES_WAIT, (LinkValue[]){ NUMBERS(messages), NUMBERS(WAIT_READ), { FOREVER } });
+    STEP_UNTIL(link_value("requests") == 2);
+    step_for(50);
+
+    uint64_t start_us = time_now_us();
+    change_pc(true);
+    CHECK(CALL(CALL_STREAM_CLOSE, { messages }) == ERROR_BAD_REQUEST);
+    CHECK(link_value("requests") == 0);
+    CHECK(time_now_us() - start_us < 1500000); /* the waits were over at once, and nobody waited for `ignores` */
+    CHECK(is_running(ignores));
+    STEP_UNTIL(!is_running(simple) && !is_running(saves));
+    CHECK(exists("/tmp/saved"));
+    STEP_UNTIL(!is_running(ignores));
+    CHECK(time_now_us() - start_us > 1900000);
+    CHECK(look_at(stays, &info) && info.parent == 0 && !info.ending);
+    CHECK(process_end(stays) == OK);
+    STEP_UNTIL(programs() == 0);
+
+    Database *lost;
+    DbType type;
+    if (db_open("/tmp/lost.toml", OPEN_READ, &lost, NULL, 0) == OK) {
+        CHECK(db_get_type(lost, "a", &type) == ERROR_NOT_FOUND && db_close(lost) == OK);
+    }
+}
+
+/* The link ends at any moment of a start and of a copy. Nothing stays: a copy is whole, or not there. */
+static void test_link_ends_while_working(void)
+{
+    size_t free_before = 0;
+    int cancelled = 0;
+
+    for (int i = 0; i < PROGRAM_ENDS; i++) {
+        for (int j = 0; j < 3; j++)
+            ask_program("z", "0", true);
+        ask_resource(CALL_FILE_COPY, (LinkValue[]){ { .text = "/tmp/big" }, { .text = "/tmp/big 2" }, { 0 } });
+        for (int j = 0; j < i % 8; j++)
+            step();
+        if (i % 3 == 0)
+            thread_sleep((uint32_t)(i % 5));
+        change_pc(i % 2);
+        /* Once this is answered, all of the old one is over. */
+        Error e = CALL(CALL_BLOCK_OPEN, { .text = "/tmp/big 2" }, { OPEN_READ | OPEN_WRITE });
+        CHECK(e == OK || e == ERROR_FILE_NOT_FOUND);
+        if (e == OK) {
+            int64_t block = results[0].number;
+
+            CHECK(CALL(CALL_BLOCK_SIZE, { block }) == OK && results[0].number == BIG_SIZE);
+            CHECK(CALL(CALL_BLOCK_CLOSE, { block }) == OK);
+            CHECK(CALL(CALL_DB_OPEN, { .text = "/tmp" }, { OPEN_WRITE }, { 0 }) == OK);
+            int64_t tmp = results[0].number;
+            CHECK(CALL(CALL_DB_REMOVE, { tmp }, { .text = "big 2" }) == OK);
+            CHECK(CALL(CALL_DB_CLOSE, { tmp }) == OK);
+        } else {
+            cancelled++;
+        }
+        STEP_UNTIL(programs() == 0);
+        if (i == 7)
+            free_before = mem_free_size();
+    }
+    check_all_freed(free_before);
+    CHECK(cancelled > 0);
+}
+
 #define LINES 1000
 
 static atomic_bool lines_written;
@@ -1022,8 +1220,10 @@ void kernel_main(void)
     CHECK(memory_stream_create(&(MemoryStreamOptions){ .message = 32, .queue = 256 }, &messages_stream) == OK);
     CHECK(memory_stream_create(&(MemoryStreamOptions){ .pipe = true, .queue = QUEUE }, &pipe_stream) == OK);
     resolver_add("streams", open_streams, NULL);
+    process_folder_init();
     drivers_start(platform_drivers);
     fs_start();
+    processes_start_thread();
     kshell_init();
     pc_link_start();
     log_info("kernel", "started");
@@ -1048,6 +1248,10 @@ void kernel_main(void)
     test_next_pc();
     test_link_ends();
     test_slow_end();
+    put_files();
+    test_program_ends();
+    test_link_ends_with_programs();
+    test_link_ends_while_working();
     test_kshell();
     test_idle();
     test_other_version();

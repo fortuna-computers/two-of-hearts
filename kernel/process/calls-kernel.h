@@ -16,6 +16,9 @@
 Process *process_use(int number);
 void process_leave(Process *process);
 
+/* The number of one that process_use gave, for process_start_from. */
+int process_number(const Process *process);
+
 /* After an error, *handle is 0, and *written, *got and *bad_line are what was done until then. None of them can
  * be NULL. */
 

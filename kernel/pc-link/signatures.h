@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #define PC_DATA_MAX 4096 /* the most bytes that one call reads or writes */
+#define PC_TEXT_MAX 3800 /* the longest text that a database gives, in bytes, without its zero */
 #define SIGNATURE_MAX 8  /* the most arguments, and the most results */
 
 /* Without pointers, so that the table takes no memory for variables. */

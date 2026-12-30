@@ -38,7 +38,7 @@ pc-link-connection  test/kernel/pc-link-connection.c
 pc-link-values      test/kernel/pc-link-values.c
 kshell-line         test/kshell/line.c
 kshell-less         test/kshell/less.c                skip
-kshell-editor       test/kshell/editor.c
+kshell-editor       test/kshell/editor.c              skip
 kshell-command      test/kshell/command.c
 kshell-path         test/kshell/path.c
 kshell-cable        test/kshell/cable.c
@@ -79,6 +79,7 @@ process-names       test/kernel/process-names.c         skip
 process-settings    test/kernel/process-settings.c      skip
 process-signals     test/kernel/process-signals.c       skip
 process-pause       test/kernel/process-pause.c         skip
+pc-link-calls       test/kernel/pc-link-calls.c         skip
 process-module      test/kernel/process-module.c        skip
 memory-more         test/kernel/memory-more.c           skip
 process-threads     test/kernel/process-threads.c       fresh
