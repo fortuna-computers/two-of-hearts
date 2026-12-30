@@ -179,12 +179,6 @@
     - id: "5.10"
       title: Network and Wi-Fi on the Nano
       subtasks:
-        - id: "5.10.2"
-          title: "Nano: the driver `network` over lwIP: TCP and UDP"
-          designed: true
-          planned: true
-          model: opus
-          needs: ["3.7.1.2", "3.7.3.2"]
         - id: "5.10.3"
           title: "Nano: names, ping and interfaces of `network`"
           designed: true

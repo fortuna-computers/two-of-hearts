@@ -17,7 +17,10 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `platform/pc/disk.c` | The emulator's SD card, an image file |
 | `platform/pc/network.c`, `network-thread.c`, `network_internal.h` | The emulator's network: the calls for TCP, UDP and ping; the list of connections and the thread that sends their events |
 | `platform/pc/network-names.c`, `network-interfaces.c` | Its names, a thread for each search; its two interfaces and the cable |
-| `test/pc/network.c`, `network-names.c` | TCP and UDP; names, ping, interfaces and the cable |
+| `test/kernel/network.c`, `test/network-common.h` | TCP and UDP on `127.0.0.1`, for the emulator and the Nano; the helpers it shares with `test/pc/network.c` |
+| `test/pc/network.c`, `network-names.c` | What needs Linux's sockets, and the low ports; names, ping, interfaces and the cable |
+| `platform/nano/network.c`, `network_internal.h` | The Nano's network over lwIP: the list of connections, errors, values, start and stop |
+| `platform/nano/network-tcp.c`, `network-udp.c` | Its TCP and UDP: the calls, and lwIP's callbacks, which send the events |
 | `platform/pc/wifi.c`, `test/pc/wifi.c` | The emulator's invented Wi-Fi, which connects the network's `wifi` interface |
 | `platform/pc/bt.c`, `test/pc/bt.c` | The emulator's invented Bluetooth and its four peers |
 | `platform/pc/input.c`, `test/pc/input.c`, `input-events.h` | The emulator's keyboards and mice: the PC's and the Bluetooth ones |
@@ -176,6 +179,13 @@ What all drivers share, and the interface of each device type. What it does: `do
   - 32 connections, as in the emulator, and 4 name searches at once, lwIP's default. No names of addresses (`find_name`): lwIP can't do it.
   - The tests use the network of `bringup/wifi/network.txt`, which goes only into the tests; without the file they are skipped.
   - The speed is only reported. Why: `make wifi` itself is now below its limit, for an unknown reason (OPEN_QUESTIONS).
+- **2026-12-30, How the Nano's `network` is built (5.10.2).** (Claude's.)
+  - lwIP's data is in the PSRAM (`CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP`). Why: one full connection holds 105 KB, and `c6` crashes the kernel when the internal RAM runs out. The start takes 10 KB of it (396,795 bytes free before, 386,819 after).
+  - lwIP's IPv6 and DHCP server are left out of the build. Why: nothing uses them, and the partition stays at 2 MB. The OS's program takes 1,451,808 bytes of its 2 MB; at 215b68e, that morning, it took 1,256,320, but other changes since are in that difference too.
+  - A new `tcp_pcb` is made between lwIP's lock and ours. Why: to have room for it, lwIP may break another connection, whose callback takes ours.
+  - A closed connection that lwIP keeps for 2 minutes is let go at once. Why: lwIP then frees it without a callback.
+  - UDP answers `ERROR_NO_MEMORY` when lwIP has none for a message.
+  - lwIP's thread keeps its 3 KB of stack: with `/net` in use, 2.5 KB were never used.
 - **2026-12-27, How the Nano's disk driver is built (5.6).** (Claude's.)
   - The SDMMC controller, shared with the C6, is never deleted: the linker replaces `sd_host_del_controller`. Why: closing the card's slot for a new card could delete it while `c6` adds its own. Rejected: a lock in both drivers, which `c6` can't hold around the library's stop, since that may never end.
   - A card that stops answering is switched off and on before it is told apart from a removed one, so a stuck card comes back with a restart of the driver.

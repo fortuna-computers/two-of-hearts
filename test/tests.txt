@@ -134,6 +134,7 @@ system-devices      test/kernel/system-devices.c        fresh
 system-log          test/kernel/system-log.c            skip
 system-programs     test/kernel/system-programs.c       fresh
 i2c-module          test/kernel/i2c-module.c            skip
+network             test/kernel/network.c               fresh
 i2c                 test/nano/i2c.c                     fresh
 i2c-module-nano     test/nano/i2c-module.c              fresh
 sound               test/nano/sound.c                   fresh

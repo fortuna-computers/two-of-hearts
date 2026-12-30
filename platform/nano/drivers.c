@@ -10,6 +10,7 @@ Driver *const platform_drivers[] = {
     &sound_driver.common,
     &rtc_driver.common,
     &nvram_driver.common,
+    &network_driver.common, /* before c6, whose library uses the same event loop of IDF */
     &usb_driver,
     &sd_driver.common, /* before c6, so that it has created the SDMMC controller */
     &c6_driver,
