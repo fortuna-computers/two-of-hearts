@@ -88,9 +88,6 @@
           designed: true
           design: .claude/design.md
           subtasks:
-            - id: "3.7.3.1"
-              title: "The emulator loads the kernel's tests from the PC, and restarts empty when asked"
-              model: opus
             - id: "3.7.3.2"
               title: The same on the Nano
               model: opus

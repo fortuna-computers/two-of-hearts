@@ -42,8 +42,9 @@ All the calls can be used from several threads at the same time.
 
 ## Starting and joining
 
-**`Emulator.start(program, folder, options=(), environment=None, seconds=30)`** runs `program`
+**`Emulator.start(program, folder, options=(), environment=None, seconds=30, empty=False)`** runs `program`
 with `--dir folder` and the `options`, such as `["--no-card"]`. `environment` has variables to add.
+With `empty` it is an [empty start](emulator.md#how-a-test-runs).
 The folder is created, but not those above it. It returns when the emulator can be reached, which is
 before the kernel has started: wait for a line of the log.
 
@@ -367,6 +368,7 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
 | `functions.py` | `EmulatorFunctions` and `NanoFunctions`: names for the addresses in a crash report |
 | `terminal.py` | The tool's command `kshell`: the bytes of the line, without a `Link` |
 | `board_tests.py` | The tool's `--nano test`: flashing, resets, and the marks of `test/tests.txt` |
+| `kernel_tests.py` | Finds the files of the kernel's own tests, and [sends and runs them](emulator.md#how-a-test-runs) |
 | `structs.py` | The structs of the messages, in Python |
 | `library.py` | Loads `libpc-link.so`; `PC_LINK_LIBRARY` gives another path |
 | `library.c` | The part of that library that isn't the kernel's |

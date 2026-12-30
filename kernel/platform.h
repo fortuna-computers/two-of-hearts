@@ -184,7 +184,29 @@ void link_write(const void *bytes, size_t size);
  * ERROR_NO_ANSWER: reading failed. From threads only, many at once. */
 Error platform_rom_read(size_t offset, void *to, size_t size);
 
-_Noreturn void platform_restart(void);
+/* empty: the next start is an empty one, in which only the PC link starts, for a test. Only the next: any other
+ * restart, a reset or a power cut brings the normal start. */
+_Noreturn void platform_restart(bool empty);
+
+/* Is this an empty start? */
+bool platform_start_is_empty(void);
+
+/* ---- The kernel's tests, which come from the PC (pc-link/loaded-test.h) ---- */
+
+/* What only this build of the kernel has, as text: a test must have been built for the same. */
+const char *platform_build(void);
+
+/* What the PC sends goes there, and the test runs there if the platform can. NULL: not enough. NULL can be
+ * freed. */
+void *test_memory_alloc(size_t size);
+void test_memory_free(void *memory);
+
+/* It never returns: it ends with loaded_test_end. */
+typedef void TestEntry(const char *argument);
+
+/* Makes what the memory has ready to run. The memory is the test's from then on, for ever, also after an error.
+ * NULL: *reason says why, and stays there. One thread at a time. */
+TestEntry *test_load(void *memory, size_t size, const char **reason);
 
 /* The end after a crash. */
 _Noreturn void platform_halt(void);

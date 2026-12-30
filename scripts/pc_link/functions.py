@@ -21,6 +21,7 @@ class EmulatorFunctions:
         crashed emulator waits for whoever is connected to leave."""
         self._folder = pathlib.Path(f"/proc/{process}")
         self._program = None  # as the emulator writes its own path
+        self.test = None  # the file of the test that was sent to it, as a library
 
     def name_place(self, line):
         """A line of the log, as it is: the emulator finds by itself where a program crashed."""
@@ -37,10 +38,14 @@ class EmulatorFunctions:
                 self._program = command.split(b"\0")[0].decode("utf-8", "replace")
         except OSError as error:
             return [f"    (no name: {error})"]
-        if found[1] != self._program:  # a library
+        if found[1] == self._program:
+            # This path is the file that runs, also when another has been built in its place.
+            file = self._folder / "exe"
+        elif self.test and found[1].startswith("/proc/self/fd/"):
+            file = self.test
+        else:  # a library
             return []
-        # This path is the file that runs, also when another has been built in its place.
-        done = subprocess.run(["addr2line", "-pfi", "-e", self._folder / "exe", found[2]],
+        done = subprocess.run(["addr2line", "-pfi", "-e", file, found[2]],
                               capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})
         names = (done.stdout + done.stderr).replace(f"{ROOT}/", "")
         return [f"    {name.strip()}" for name in names.splitlines()]

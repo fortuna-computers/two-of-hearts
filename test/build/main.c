@@ -1,13 +1,7 @@
-/* The test build: the whole OS and the kernel's own tests. It starts only the PC link and waits
+/* The board's test build: the whole OS and the kernel's own tests. It starts only the PC link and waits
  * for the PC, which asks for a test or for the rest of the OS, with actions of the part pc-link.
- * Full description: doc/internals/emulator.md "Tests" */
+ * Full description: doc/internals/nano.md "Tests" */
 #include "build/tests.h"
-
-#ifndef ESP_PLATFORM /* the emulator */
-#include <stdlib.h>
-
-#include "pc.h"
-#endif
 
 #include "driver.h"
 #include "kernel.h"
@@ -94,30 +88,6 @@ static bool wait_for_end(void)
     }
 }
 
-#ifndef ESP_PLATFORM
-/* Not through kernel_stop, which needs what may never have started: exit alone still lets
- * ThreadSanitizer say what it found. */
-static Error run_end(Part *part, const ValueData *arguments, char *answer, size_t size)
-{
-    (void)part;
-    (void)arguments;
-    (void)answer;
-    (void)size;
-    log_drain();
-    exit(0);
-}
-
-/* After a test that called parts_crashed no action runs any more, so the emulator ends as after a
- * crash: when whoever is connected leaves. */
-static void end_when_alone(void *arg)
-{
-    (void)arg;
-    while (link_has_user())
-        thread_sleep(10);
-    log_drain();
-    exit(0);
-}
-#endif
 
 static Error run_test_action(Part *part, const ValueData *arguments, char *answer, size_t size)
 {
@@ -138,10 +108,6 @@ static Error run_test_action(Part *part, const ValueData *arguments, char *answe
     if (!thread_create("test", run_test, (void *)test, STACK, PRIORITY_NORMAL))
         kernel_crash("cannot create the test's thread");
     bool ok = wait_for_end();
-#ifndef ESP_PLATFORM
-    if (part_after_crash() && !thread_create("end", end_when_alone, NULL, STACK, PRIORITY_NORMAL))
-        kernel_crash("cannot create the thread that ends the emulator");
-#endif
     if (ok)
         return OK;
     snprintf(answer, size, "see the log");
@@ -181,9 +147,6 @@ static const Value test_arguments[] = {
 static const Action actions[] = {
     { "test", test_arguments, "runs one of the kernel's tests", .run = run_test_action },
     { "start", .run = run_start, .help = "starts the rest of the OS, if no test has run" },
-#ifndef ESP_PLATFORM
-    { "end", .run = run_end, .help = "ends the emulator at once, with status 0" },
-#endif
     { 0 },
 };
 

@@ -272,19 +272,26 @@ static void run_link(void *arg)
 
 /* ---- The rest ---- */
 
-static Error run_restart(Part *p, const ValueData *arguments, char *answer, size_t size)
+_Noreturn void pc_link_restart(bool empty)
 {
     uint64_t start_us = time_now_us();
 
-    (void)p;
-    (void)arguments;
-    (void)answer;
-    (void)size;
     atomic_store(&restart_wanted, true);
     wake_link();
     while (!atomic_load(&said_goodbye) && time_now_us() - start_us < PATIENCE_US)
         thread_sleep(1);
+    if (empty)
+        kernel_restart_empty();
     kernel_restart();
+}
+
+static Error run_restart(Part *p, const ValueData *arguments, char *answer, size_t size)
+{
+    (void)p;
+    (void)arguments;
+    (void)answer;
+    (void)size;
+    pc_link_restart(false);
 }
 
 void pc_link_init(const Action *actions)

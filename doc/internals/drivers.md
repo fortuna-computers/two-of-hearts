@@ -181,8 +181,7 @@ Calls to drivers return an `Error`.
 
 Three never come from a driver, only from [introspection](introspection.md): `ERROR_NOT_FOUND`
 (nothing with this name or number), `ERROR_OTHER_VERSION` (the program was compiled for other
-structs) and `ERROR_TEST_FAILED` (one of the kernel's tests, in the
-[test build](emulator.md#the-test-build)).
+structs) and `ERROR_TEST_FAILED` ([one of the kernel's tests](emulator.md#how-a-test-runs)).
 
 Two come only from the module [audio](audio.md#devaudiodata): `ERROR_TOO_MANY_OPEN` and `ERROR_SOUND_FORMAT`.
 One comes only from [settings](settings.md#errors): `ERROR_SETTINGS_NO_CARD`.

@@ -81,11 +81,13 @@ stream_write(power, "restart", 7, NULL, 0);
 
 ```c fragment
 _Noreturn void kernel_restart(void);
+_Noreturn void kernel_restart_empty(void);
 ```
 
 In `kernel/kernel.h`, for the kernel's own code: ends the programs, saves the cards, stops the drivers, sends
 the rest of the log and restarts. If a restart has already begun, it only sleeps until it comes. Not from an
 interrupt, nor in a thread of a program, since it waits for the programs to end.
+After `kernel_restart_empty` only the PC link starts, [for a test](emulator.md#how-a-test-runs).
 
 ## /dev/random
 

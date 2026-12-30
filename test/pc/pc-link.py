@@ -25,6 +25,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "
 from pc_link import (AT_END, CREATE, EMPTY, END, NEW, READ, WRITE, Crashed, Emulator,  # noqa: E402
                      Ended, InUse, Link, LinkEnded, LinkError, Nano, OtherVersion, Refused, TimeLimit,
                      make_key)
+from pc_link import kernel_tests  # noqa: E402
 from pc_link.computer import DEFAULT_PORT  # noqa: E402
 from pc_link.library import FIELDS, NUMBERS, TextFunction, library  # noqa: E402
 from pc_link.resources import AT_ONCE, _in_order  # noqa: E402
@@ -34,7 +35,6 @@ from pc_link.values import read_values, write_values  # noqa: E402
 
 BUILD = os.environ.get("BUILD", "build/pc")
 EMULATOR = f"{BUILD}/emulator"
-TEST_BUILD = f"{BUILD}/emulator-tests"
 PROGRAMS = os.environ.get("PROGRAMS", f"{BUILD}/test/programs")
 NANO_PROGRAMS = "build/nano/programs"
 TOOL = pathlib.Path(__file__).resolve().parent.parent.parent / "scripts/pc-link.py"
@@ -347,36 +347,44 @@ def test_kshell_after_crash(folder):
     check(computer.process.returncode == -signal.SIGABRT, computer.process.returncode)
 
 
-# ---- The test build ----
+# ---- The kernel's own tests, and the empty start ----
 
-def start_test_build(folder):
-    computer = Emulator.start(TEST_BUILD, folder, ["--no-card"], seconds=SOON_S)
+def start_empty(folder):
+    computer = Emulator.start(EMULATOR, folder, ["--no-card"], seconds=SOON_S, empty=True)
     try:
-        computer.wait_log("tests: waiting for the PC", seconds=SOON_S)
+        computer.wait_log("kernel: only the PC link starts", seconds=SOON_S)
     except BaseException:
         computer.close()
         raise
     return computer
 
 
-def act(computer, *words):
-    return computer.run("pc-link", *words, seconds=SOON_S)
+def test_file(name):
+    return kernel_tests.find_file(f"{BUILD}/tests", name)
 
 
-def refusal(computer, *words):
-    error = catch(Refused, act, computer, *words)
+def run_kernel_test(computer, name, argument=""):
+    kernel_tests.run_test(computer, test_file(name), argument, SOON_S)
+
+
+def refusal(function, *arguments):
+    error = catch(Refused, function, *arguments)
     return error.name, error.said
 
 
-def test_whole_os(folder):
-    with start_test_build(folder) as computer:
+def check_whole(computer):
+    parts = list(computer.parts())
+    check({"sound", "network", "fs", "pc-link"} <= {part.name for part in parts}, parts)
+    for part in parts:
+        check(part.state == "working" and not part.failed, f"{part.name}: {part.state}")
+
+
+def test_empty_start(folder):
+    with start_empty(folder) as computer:
         check([part.name for part in computer.parts()] == ["pc-link"], "nothing else has started")
-        act(computer, "start")
-        parts = list(computer.parts())
-        check({"sound", "network", "fs", "pc-link"} <= {part.name for part in parts}, parts)
-        for part in parts:
-            check(part.state == "working" and not part.failed, f"{part.name}: {part.state}")
-        check(refusal(computer, "start") == ("ERROR_BAD_REQUEST", "the OS has already started"),
+        kernel_tests.start_rest(computer, SOON_S)
+        check_whole(computer)
+        check(refusal(kernel_tests.start_rest, computer) == ("ERROR_BAD_REQUEST", "the OS has already started"),
               "start twice")
         programs = computer.kshell("ps", SOON_S)
         check("pc-link" in programs, f"pc-link isn't in /proc: {programs}")
@@ -384,28 +392,67 @@ def test_whole_os(folder):
     check(computer.process.returncode == 0, f"it ended with {computer.process.returncode}")
 
 
+def test_restart_empty(folder):
+    """Only the next start is an empty one."""
+    with Emulator.start(EMULATOR, folder, ["--no-card"], seconds=SOON_S) as computer:
+        computer.wait_log("kernel: started", seconds=SOON_S)
+        kernel_tests.restart_empty(computer)
+        with Emulator.join(folder, seconds=SOON_S) as again:
+            check([part.name for part in again.parts()] == ["pc-link"], "it isn't empty")
+            run_kernel_test(again, "lock")
+            catch(LinkEnded, again.run, "pc-link", "restart", seconds=SOON_S)
+        with Emulator.join(folder, seconds=SOON_S) as again:
+            check_whole(again)
+    check(computer.process.returncode == 0, f"it ended with {computer.process.returncode}")
+
+
 def test_tests(folder):
-    with start_test_build(folder) as computer:
-        check(refusal(computer, "test", "nobody", "") == ("ERROR_BAD_REQUEST", "no test nobody"),
-              "an unknown one")
-        check(refusal(computer, "test", "fails", "check") == ("ERROR_TEST_FAILED", "see the log"),
+    with start_empty(folder) as computer:
+        check(refusal(kernel_tests.call, computer, "test_run", "") == ("ERROR_BAD_REQUEST", "no test was sent"),
+              "none was sent")
+        check(refusal(kernel_tests.call, computer, "test_begin", 10, "0123") ==
+              ("ERROR_OTHER_VERSION", "the test was built for another kernel"), "of another kernel")
+        build, data = kernel_tests.read_test(test_file("lock"))
+        for size in 0, -1:
+            check(refusal(kernel_tests.call, computer, "test_begin", size, build)[0] == "ERROR_BAD_REQUEST", size)
+        check(refusal(kernel_tests.call, computer, "test_begin", 2**50, build)[0] == "ERROR_NO_MEMORY", "too large")
+        kernel_tests.call(computer, "test_begin", 10, build)
+        for position, piece in (0, b"12345678901"), (10, b"1"), (-1, b"1"), (2**62, b"1"):
+            check(refusal(kernel_tests.call, computer, "test_write", position, piece)[0] == "ERROR_BAD_REQUEST",
+                  f"past its end: {position}")
+        kernel_tests.call(computer, "test_write", 0, b"1234567890")
+        name, said = refusal(kernel_tests.call, computer, "test_run", "")
+        check(name == "ERROR_BAD_REQUEST" and said, f"not a library: {name}, {said}")
+        check(refusal(kernel_tests.call, computer, "test_run", "") == ("ERROR_BAD_REQUEST", "no test was sent"),
+              "it was used up")
+
+        check(refusal(run_kernel_test, computer, "fails", "check") == ("ERROR_TEST_FAILED", "see the log"),
               "one that fails")
         computer.wait_log("test/build/fails.c:", seconds=SOON_S)
-        act(computer, "test", "lock", "")
-        never = InThread(computer.run, "pc-link", "test", "fails", "never", seconds=SOON_S)
+        run_kernel_test(computer, "lock")
+        never = InThread(run_kernel_test, computer, "fails", "never")
         computer.wait_log("waiting for ever", seconds=SOON_S)
-        check(refusal(computer, "test", "lock", "") ==
+        check(refusal(run_kernel_test, computer, "lock") ==
               ("ERROR_BAD_REQUEST", "another test is running"), "two at once")
-        check(refusal(computer, "start") ==
+        check(refusal(kernel_tests.start_rest, computer) ==
               ("ERROR_BAD_REQUEST", "a test has run: restart first"), "start after a test")
-        catch(LinkEnded, act, computer, "end")
+        computer.process.terminate()
         check(isinstance(never.result(), LinkEnded), never.result())
-        check(computer.process.wait(SOON_S) == 0, "the status of end")
+        check(computer.process.wait(SOON_S) == 0, "the status at the end")
+
+
+def test_test_in_whole_os(folder):
+    """A test doesn't need an empty start."""
+    with Emulator.start(EMULATOR, folder, ["--no-card"], seconds=SOON_S) as computer:
+        computer.wait_log("kernel: started", seconds=SOON_S)
+        run_kernel_test(computer, "lock")
+        check_whole(computer)
+    check(computer.process.returncode == 0, f"it ended with {computer.process.returncode}")
 
 
 def run_tool(folder, *words):
     """Its status and what it wrote. Its emulators have their folders in this one."""
-    done = subprocess.run([TOOL, "test", "--program", TEST_BUILD, *words], capture_output=True,
+    done = subprocess.run([TOOL, "test", "--program", EMULATOR, *words], capture_output=True,
                           text=True, timeout=SOON_S,
                           env={**os.environ, "TMPDIR": folder})
     return done.returncode, done.stdout
@@ -426,10 +473,10 @@ def test_tool(folder):
                "FAILED  fails:crash\n", "kernel: CRASH: the test asked for it\n",
                "  the kernel crashed\n",
                "FAILED  fails:return\n", "  the test returned without test_end\n",
-               "FAILED  nobody\n", "  bad request: no test nobody\nRESULT: failed\n"],
+               "FAILED  nobody\n", "no test nobody; they are in ", "RESULT: failed\n"],
            "fails:check", "lock", "fails:crash", "fails:return", "nobody")
     if not os.environ.get("SANITIZE"):  # with it, a busy PC may take the report as complete too soon
-        expect(1, ["run_test at test/build/main.c:"], "fails:crash")
+        expect(1, ["    crash at test/build/fails.c:"], "fails:crash")
     expect(1, ["FAILED  fails:never\n", "  waiting for ever\n", "got no answer in 5.0 s\n"],
            "--limit", "5", "fails:never")
     left = [path.parent.name for path in pathlib.Path("/proc").glob("[0-9]*/cmdline")
@@ -1380,7 +1427,7 @@ def test_nano(port):
 
 WITH_FOLDER = [test_one_emulator, test_in_use, test_killed, test_restart, test_bad_start, test_crash,
                test_kshell_script, test_kshell_after_crash,
-               test_whole_os, test_tests, test_tool, test_terminal,
+               test_empty_start, test_restart_empty, test_tests, test_test_in_whole_os, test_tool, test_terminal,
                test_resources, test_full_card, test_lost_database]
 WITHOUT = [test_structs, test_restart_while_paused, test_time_limit, test_crash_on_a_cable,
            test_crashed_before, test_kshell_of_a_crashed_board, test_kshell_late_answers,

@@ -61,8 +61,9 @@ void random_bytes(void *buf, size_t size)
     esp_fill_random(buf, size);
 }
 
-_Noreturn void platform_restart(void)
+_Noreturn void platform_restart(bool empty)
 {
+    (void)empty; /* 3.7.3.2 */
     /* After a crash, without what other parts of IDF want to do first, since that may wait for a
      * lock. This is how IDF itself restarts after a crash, with a watchdog in case it hangs. */
     if (threads_frozen())

@@ -17,9 +17,12 @@ Each task adds its files.
 | `kernel/pc-link/resource-calls.[ch]` | The table of those calls, with the C types of their numbers, and the way from a request to its answer (3.5.3.1) |
 | `kernel/pc-link/link-calls.h` | What a function of such a call gets, and all of them (3.5.3.2) |
 | `kernel/pc-link/calls-streams.c`, `calls-databases.c`, `calls-other.c` | A function for each call: streams and blocks; databases; waiting, saving, programs and copies (3.5.3.2) |
+| `kernel/pc-link/loaded-test.[ch]` | The PC's calls for the kernel's tests: receiving one, running it, the empty restart (3.7.3.1) |
 | `kernel/crc32.[ch]` | The CRC-32, for the packets and `rom.c` |
 | `scripts/pc_link/library.[c,py]` | The packet code as a library for Python, with tables of the structs and numbers of the C headers (3.6.1.1) |
 | `scripts/pc_link/structs.py` | The structs in Python, compared with those tables (3.6.1.1) |
+| `scripts/pc_link/kernel_tests.py` | Finds the file of a test, sends it and runs it (3.7.3.1) |
+| `scripts/make-tests.py`, `test/build/entry.c` | Make those files; what each test has inside (3.7.3.1) |
 | `scripts/pc_link/link.py` | `Link`: the PC's thread, requests, text, crashes, commands of kshell (3.6.2.2); the exceptions (3.6.1.1) |
 | `scripts/pc_link/computer.py` | `Computer`, `Emulator` and `Nano` (3.5.2), what scripts use; the lock for one user (3.6.1.1) |
 | `scripts/pc_link/values.py` | The lists of values in Python, with the letters of `signatures.c` (3.5.3.3) |

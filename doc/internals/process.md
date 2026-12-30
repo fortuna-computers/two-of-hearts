@@ -815,8 +815,8 @@ stops.
 
 - `OK`
 - `ERROR_NO_MEMORY`
-- `ERROR_NOT_SUPPORTED`: before `processes_init`. In the [test build](emulator.md#the-test-build) the PC link starts
-  so early, so there `pc-link` is in `/proc` only after the action `start`.
+- `ERROR_NOT_SUPPORTED`: before `processes_init`. In an [empty start](emulator.md#how-a-test-runs) the PC link starts
+  so early, so `pc-link` is in `/proc` only once the rest of the OS has started.
 
 ## process_forget_all
 

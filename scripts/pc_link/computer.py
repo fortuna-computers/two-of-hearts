@@ -291,9 +291,12 @@ class Emulator(Computer):
         self._output = output
 
     @classmethod
-    def start(cls, program, folder, options=(), environment=None, seconds=START_S):
+    def start(cls, program, folder, options=(), environment=None, seconds=START_S, empty=False):
         """Starts an emulator with this folder, more options and more environment variables. close,
-        or the end of the with, stops it. Its log is whole, from the first line."""
+        or the end of the with, stops it. Its log is whole, from the first line. empty: only the PC link
+        starts, as after restart_empty."""
+        if empty:
+            environment = {**(environment or {}), "TWO_OF_HEARTS_EMPTY": "1"}
         folder = os.path.abspath(os.path.expanduser(folder))
         user_lock = _UserLock(f"{folder}/link")
         # A file and not a pipe: the emulator never waits for this script to read it.

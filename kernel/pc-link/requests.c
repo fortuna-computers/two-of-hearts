@@ -7,12 +7,15 @@
 #include "calls.h"
 #include "introspection.h"
 #include "kernel.h"
+#include "loaded-test.h"
 #include "packet.h"
 #include "platform.h"
 #include "platform_limits.h"
 #include "process/calls-kernel.h"
 #include "process.h"
 #include "resource-calls.h"
+#include "signatures.h"
+#include "values.h"
 
 static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "the messages are copied as they are");
 static_assert(sizeof(AnswerStart) % 8 == 0, "the struct after it must be aligned");
@@ -108,6 +111,26 @@ static Error run_resource_call(const Request *request, const void *arguments, si
     return e;
 }
 
+/* These need no process. Their arguments are few, so none has a list, and texts are all that needs memory. */
+static Error run_test_call(uint32_t call, const void *arguments, size_t arguments_size, void *answer,
+                           size_t *answer_size)
+{
+    const Signature *signature = signature_find(call);
+    LinkValue given[SIGNATURE_MAX], results[SIGNATURE_MAX] = { 0 };
+    size_t memory_size;
+    void *memory = NULL;
+
+    if (!values_check(signature->arguments, arguments, arguments_size, &memory_size))
+        return ERROR_BAD_REQUEST;
+    if (memory_size > 0 && !(memory = mem_alloc(memory_size)))
+        return ERROR_NO_MEMORY;
+    values_read(signature->arguments, arguments, arguments_size, memory, given);
+    Error e = test_call_run(call, given, results);
+    *answer_size = values_write(signature->results, results, answer, PACKET_DATA_MAX - sizeof(AnswerStart));
+    mem_free(memory);
+    return e;
+}
+
 static void run(Request *request)
 {
     AnswerStart answer;
@@ -120,6 +143,8 @@ static void run(Request *request)
         answer.error = run_introspect(arguments, arguments_size, results, &size);
     else if (resource_call_exists(request->call))
         answer.error = run_resource_call(request, arguments, arguments_size, results, &size);
+    else if (test_call_exists(request->call))
+        answer.error = run_test_call(request->call, arguments, arguments_size, results, &size);
     else
         answer.error = ERROR_NOT_SUPPORTED;
     memcpy(request->answer, &answer, sizeof answer);

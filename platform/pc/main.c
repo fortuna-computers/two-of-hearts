@@ -170,7 +170,10 @@ static void run_kernel(void *arg)
 static void stop_and_exit(void *arg)
 {
     (void)arg;
-    kernel_stop();
+    if (platform_start_is_empty() && !kernel_is_whole())
+        log_drain(); /* what kernel_stop needs may never have started */
+    else
+        kernel_stop();
     exit(0);
 }
 

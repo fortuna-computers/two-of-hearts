@@ -92,11 +92,14 @@ MEASURED := $(BUILD)/test/small/memory
 KERNEL_WITHOUT_MAIN := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL))
 TEST_OBJECTS := $(KERNEL_WITHOUT_MAIN) $(addprefix $(BUILD)/test/,check.o resource-files.o pc/end.o pc/program-file.o)
 
-# The kernel's own tests are all in one emulator, the test build, which runs the one that the PC
-# asks for. test/tests.txt lists them, and make-table.py checks that no file is missing there.
-TEST_BUILD   := $(BUILD)/emulator-tests
-BUILD_TESTS  := $(patsubst %.c,$(BUILD)/test-build/%.o,$(wildcard test/platform/*.c test/kernel/*.c \
-                  test/kshell/*.c) test/build/fails.c)
+# The kernel's own tests aren't in the kernel: each is a library, which the PC sends to an emulator. test/tests.txt
+# lists them, and make-table.py checks that no file is missing there.
+TESTS_MADE  := $(BUILD)/tests.made
+TEST_LIBRARIES := $(patsubst %.c,$(BUILD)/test-build/%.so,$(wildcard test/platform/*.c test/kernel/*.c \
+                    test/kshell/*.c) test/build/fails.c)
+# Linked into each of them.
+TEST_COMMON := $(addprefix $(BUILD)/test-build/,test/build/entry.o test/check.o test/resource-files.o \
+                 test/pc/program-file.o)
 # For test/run.sh. Only for recipes, after the build, which has already failed if the list is wrong.
 BUILD_NAMES   = $$(test/make-table.py --names | sed 's/^/test:/')
 THREAD_NAMES  = $$(test/make-table.py --names-threads | sed 's/^/test:/')
@@ -112,8 +115,9 @@ VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
 
 all: $(BUILD)/emulator $(BUILD)/rom.img $(BUILD)/libpc-link.so
 
+# --build-id: how a test knows its kernel.
 $(BUILD)/emulator: $(KERNEL)
-	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
+	$(CC) $(LDFLAGS) -Wl,--build-id=sha1 -o $@ $^ $(SDL3_LIBS)
 
 # The packet code for Python (scripts/pc_link), which isn't built with SANITIZE. -Bsymbolic: Python
 # may have another crc32, zlib's.
@@ -128,7 +132,7 @@ $(BUILD)/library/%.o: %.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
 
-$(addprefix $(BUILD)/,kernel/main.o test/build/main.o kernel/rom.o kshell/kshell.o): $(BUILD)/version.h
+$(addprefix $(BUILD)/,kernel/main.o kernel/rom.o kshell/kshell.o): $(BUILD)/version.h
 
 $(BUILD)/version.h $(NANO)/version.h: FORCE
 	@mkdir -p $(@D)
@@ -139,7 +143,7 @@ $(BUILD)/rom.img: FORCE
 	@mkdir -p $(@D)
 	@scripts/make-rom.py --version '$(VERSION)' rom $@
 
-# The tests' own, for the test build.
+# The tests' own.
 $(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made FORCE
 	@mkdir -p $(@D)
 	@scripts/make-rom.py --version '$(VERSION)' --header $(BUILD)/rom-table.h $(BUILD)/test/rom $@
@@ -177,21 +181,20 @@ $(BUILD)/test/pc/hid.o: CFLAGS += -Iplatform/shared
 $(BUILD)/test/pc/bt-found: $(BUILD)/platform/nano/bt-found.o
 $(BUILD)/test/pc/bt-found.o: CFLAGS += -Iplatform/nano
 
-$(TEST_BUILD): $(BUILD)/test/build/main.o $(BUILD)/test/check.o $(BUILD)/test/resource-files.o $(BUILD)/test-build/tests.o $(BUILD_TESTS) \
-               $(BUILD)/test/pc/program-file.o $(KERNEL_WITHOUT_MAIN)
-	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
+# -Bsymbolic: its own functions, even if the kernel has others with the same names.
+$(BUILD)/test-build/%.so: $(BUILD)/test-build/%.o $(TEST_COMMON)
+	$(CC) $(LDFLAGS) -shared -Wl,-Bsymbolic -o $@ $^
 
-# In each file kernel_main gets a name after its path, as in make-table.py.
+$(BUILD)/test-build/test/pc/%.o: CFLAGS += -D_GNU_SOURCE
 $(BUILD)/test-build/%.o: %.c Makefile
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -Dkernel_main=$(subst /,_,$(subst -,_,$*)) -MMD -MP -c -o $@ $<
+	$(CC) $(CFLAGS) -fPIC -Dkernel_main=test_main -MMD -MP -c -o $@ $<
 
-$(BUILD)/test-build/tests.o: $(BUILD)/test-build/tests.c
-	$(CC) $(CFLAGS) -c -o $@ $<
-
-$(BUILD)/test-build/tests.c: test/tests.txt test/make-table.py Makefile $(BUILD_TESTS)
-	@mkdir -p $(@D)
-	test/make-table.py $@
+# The files that are sent. Each says which emulator it is for, so another emulator makes them all again.
+$(TESTS_MADE): $(BUILD)/emulator $(TEST_LIBRARIES) test/tests.txt test/make-table.py scripts/make-tests.py
+	@test/make-table.py --files >/dev/null
+	scripts/make-tests.py $(BUILD)/emulator $(BUILD)/test-build $(BUILD)/tests
+	@touch $@
 
 $(BUILD)/%.o: %.c Makefile
 	@mkdir -p $(@D)
@@ -208,7 +211,7 @@ TEST_ENVIRONMENT := BUILD=$(BUILD) PROGRAMS=$(BUILD)/test/programs SANITIZE=$(SA
                     PC_LINK_LIBRARY=$(BUILD)/libpc-link.so
 
 # Each suite has a target that only builds it, so that test-all can time the two apart.
-test-build: all $(TEST_FILES) $(TEST_BUILD) $(PC_TESTS) $(FILES) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
+test-build: all $(TEST_FILES) $(TESTS_MADE) $(PC_TESTS) $(FILES) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
 
 test: test-build
 	@$(TEST_ENVIRONMENT) test/run.sh $(BUILD_NAMES) $(PC_TESTS) $(FILES) $(CRASHED) $(SCRIPTS) test/pc/crashes.sh \
@@ -224,7 +227,7 @@ test-threads:
 test-threads-build:
 	@$(MAKE) $(THREADS) thread-tests
 
-thread-tests: all $(TEST_FILES) $(TEST_BUILD) $(PC_TESTS) $(SCRIPTED) $(PROGRAMS)
+thread-tests: all $(TEST_FILES) $(TESTS_MADE) $(PC_TESTS) $(SCRIPTED) $(PROGRAMS)
 
 run-thread-tests: thread-tests
 	@$(TEST_ENVIRONMENT) test/run.sh $(THREAD_NAMES) $(PC_TESTS) $(SCRIPTS)
@@ -239,7 +242,7 @@ test-memory:
 test-memory-build:
 	@$(MAKE) $(MEMORY) memory-tests
 
-memory-tests: all $(TEST_FILES) $(TEST_BUILD) $(PC_TESTS) $(FILES) $(CHECKED) $(SCRIPTED) $(PROGRAMS)
+memory-tests: all $(TEST_FILES) $(TESTS_MADE) $(PC_TESTS) $(FILES) $(CHECKED) $(SCRIPTED) $(PROGRAMS)
 
 run-memory-tests: memory-tests
 	@$(TEST_ENVIRONMENT) test/run.sh $(BUILD_NAMES) $(PC_TESTS) $(FILES) $(CHECKED) $(SCRIPTS) test/pc/calls.sh

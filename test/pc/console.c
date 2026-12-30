@@ -69,7 +69,7 @@ static _Noreturn void run_case(const char *name)
         *(int *volatile)NULL = 1;
     if (strcmp(name, "restart") == 0) {
         setenv("TEST_CASE", "exit", 1);
-        platform_restart();
+        platform_restart(false);
     }
     if (strcmp(name, "stop") == 0) {
         kill(getpid(), SIGINT);

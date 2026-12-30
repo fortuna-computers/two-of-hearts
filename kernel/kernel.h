@@ -11,12 +11,21 @@ void kernel_main(void);
  * Once, after pc_link_init. Needs a stack of 16 KB. */
 void kernel_start(Driver *const *drivers);
 
+/* After an empty start (platform_start_is_empty): starts all that it left out. False: it has started already. */
+bool kernel_start_rest(void);
+
+/* False after an empty start, until kernel_start_rest. */
+bool kernel_is_whole(void);
+
 /* The platform calls it before a clean end, in a thread of thread_create, since it waits. */
 void kernel_stop(void);
 
 /* Starts the computer again from zero. If a restart has begun already, only sleeps until it comes. Not from
  * an interrupt, nor in a thread of a program, since it waits for the end of them all. */
 _Noreturn void kernel_restart(void);
+
+/* The same, but then only the PC link starts, once. */
+_Noreturn void kernel_restart_empty(void);
 
 /* The user asked for kshell. Returns at once; also from interrupts. Nothing happens if it is
  * open. Before kshell_init it counts too. */

@@ -833,7 +833,7 @@ Designed 2026-12-30 (Andre). The small choices are in DECISIONS "Tests outside t
 - The emulator does the same, and `emulator-tests` goes (DECISIONS "The emulator's tests leave the kernel too"). The programs of `test/pc/`, which test the emulator from outside, stay as they are.
 
 Open:
-- Which tests leave the board (DECISIONS "The board runs only the tests that depend on it"): the list, with the time it saves, goes to Andre during 3.7.3.2.
+- Which tests leave the board (DECISIONS "The board runs only the tests that depend on it"): Claude chooses them in 3.7.3.2, and reports the list with the time it saves.
 
 #### The protocol
 

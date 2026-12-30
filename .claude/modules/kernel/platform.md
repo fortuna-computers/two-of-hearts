@@ -25,6 +25,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/pc/network.c`, `network-thread.c`, `network_internal.h` | The network driver: the calls, the addresses and errors; the list of connections and the thread that sends the events |
 | `platform/pc/window.c`, `window-none.c` | The SDL3 window; what replaces it in a build without SDL3 |
 | `platform/pc/fault.c` | Faults end the program that made them, or become kernel crashes |
+| `platform/pc/test-load.c`, `platform/nano/test-load.c` | Loads a test of the kernel; on the Nano not yet (3.7.3.1) |
 | `platform/pc/code.c` | Programs: load, run, stop, pause, whose memory it is, and where one crashed |
 | `platform/pc/tsan.c` | What ThreadSanitizer needs before a `siglongjmp` |
 | `platform/pc/checks.c` | The memory checks that programs call in `make test-memory` |

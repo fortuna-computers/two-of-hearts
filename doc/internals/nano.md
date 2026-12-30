@@ -641,9 +641,23 @@ make test-all                      # all of them, and the PC's at the same time
 The first two are `scripts/pc-link.py --nano test` ([PC tool](../user/pc-link.md#test)), in the
 Python of ESP-IDF, which can flash.
 
-All the tests are in one program, the board's [test build](emulator.md#the-test-build): the same as
-the emulator's, but without the action `end`, and with the tests of `test/nano/` in place of those
-that need a card. The test programs are in its image of
+All the tests are in one program, the board's test build: the whole OS and the
+tests, those of `test/nano/` too. It starts only the PC link, says `tests: waiting for the PC`, and does nothing more by
+itself. (The emulator gets [each test from the PC](emulator.md#how-a-test-runs) instead; the board will too.) The PC asks
+with these actions of the part `pc-link`:
+
+| Action | |
+|---|---|
+| `test NAME ARGUMENT` | Runs one of the tests, and ends with it. The argument may be empty |
+| `start` | Starts the rest of the OS, as in the daily build |
+
+- `test` gives `ERROR_TEST_FAILED` if a check failed: the log says which. It gives
+  `ERROR_BAD_REQUEST`, with the reason, if there is no such test or another one is running.
+- `start` gives `ERROR_BAD_REQUEST`, with the reason, the second time and after any test.
+- While `test` or `start` runs, ask for nothing else: the list of parts may be changing.
+- A test may call `parts_crashed`, and then no action works any more until a reset.
+
+The test programs are in its image of
 `/rom`, in the folder `programs`. It is flashed only if the board has another program (a change in the
 tests' image of `/rom` makes another too). The PC asks for each test over the
 [PC link](#the-pc-link), one after the other. The board is reset only at the start, before a test

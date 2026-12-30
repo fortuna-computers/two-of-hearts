@@ -76,16 +76,6 @@ static size_t find_function(uint32_t call)
     return i;
 }
 
-/* Never missing for a call of the table above: the tests check it. */
-static const Signature *find_signature(uint32_t call)
-{
-    const Signature *s = signatures;
-
-    while (s->call && s->call != call)
-        s++;
-    return s;
-}
-
 bool resource_call_exists(uint32_t call)
 {
     return find_function(call) < FUNCTIONS;
@@ -126,7 +116,7 @@ Error resource_call_run(Process *process, uint32_t call, const void *arguments, 
     *results_size = 0;
     if (row == FUNCTIONS)
         return ERROR_NOT_SUPPORTED;
-    const Signature *signature = find_signature(call);
+    const Signature *signature = signature_find(call); /* never missing: the tests check it */
     if (!values_check(signature->arguments, arguments, size, &memory_size))
         return ERROR_BAD_REQUEST;
     if (memory_size > 0 && !(memory = mem_alloc(memory_size)))

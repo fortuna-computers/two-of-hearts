@@ -36,5 +36,20 @@ const Signature signatures[] = {
     { CALL_PROCESS_START, "process_start", "tTTtTNn", "n" },
     { CALL_FILE_COPY, "file_copy", "ttn", "" },             /* from, to, replace */
     { CALL_FILE_MOVE, "file_move", "ttn", "" },             /* from, to, replace */
+    /* Not for resources: */
+    { CALL_TEST_BEGIN, "test_begin", "nt", "t" },           /* size, build > reason */
+    { CALL_TEST_WRITE, "test_write", "nb", "" },            /* position, data */
+    { CALL_TEST_RUN, "test_run", "t", "t" },                /* argument > reason */
+    { CALL_RESTART_EMPTY, "restart_empty", "", "" },        /* no answer: the link ends */
+    { CALL_START_REST, "start_rest", "", "t" },             /* > reason */
     { 0 },
 };
+
+const Signature *signature_find(uint32_t call)
+{
+    const Signature *s = signatures;
+
+    while (s->call && s->call != call)
+        s++;
+    return s;
+}

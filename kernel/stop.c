@@ -17,7 +17,7 @@ void kernel_stop(void)
     log_drain();
 }
 
-_Noreturn void kernel_restart(void)
+static _Noreturn void restart(bool empty)
 {
     static atomic_flag begun = ATOMIC_FLAG_INIT;
 
@@ -27,7 +27,17 @@ _Noreturn void kernel_restart(void)
     processes_end();
     fs_stop();
     drivers_stop();
-    log_info("kernel", "restarting");
+    log_info("kernel", empty ? "restarting, only with the PC link" : "restarting");
     log_drain();
-    platform_restart();
+    platform_restart(empty);
+}
+
+_Noreturn void kernel_restart(void)
+{
+    restart(false);
+}
+
+_Noreturn void kernel_restart_empty(void)
+{
+    restart(true);
 }

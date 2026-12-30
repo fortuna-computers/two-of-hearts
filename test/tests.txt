@@ -119,7 +119,7 @@ memory-streams      test/kernel/memory-streams.c        fresh
 memory-blocks       test/kernel/memory-blocks.c         fresh
 file-streams        test/kernel/file-streams.c          fresh
 mapped-files        test/kernel/mapped-files.c          fresh
-resource-info       test/kernel/resource-info.c         fresh
+resource-info       test/kernel/resource-info.c         skip
 resolver-cards      test/kernel/resolver-cards.c        fresh
 copy                test/kernel/copy.c                  skip
 copy-folders        test/kernel/copy-folders.c          skip

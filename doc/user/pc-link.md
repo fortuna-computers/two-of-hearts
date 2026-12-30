@@ -276,8 +276,8 @@ RESULT: ok
 - What follows a `:` in a name goes to the test as an argument.
 - `test` without a name does nothing here.
 - `--limit SECONDS`: the most that each may take, 150 if not given.
-- `--program FILE`: another [test build](../internals/emulator.md#the-test-build), such as
-  `build/pc-threads/emulator-tests`.
+- `--program FILE`: another emulator, such as `build/pc-threads/emulator`. The tests are those of the folder `tests`
+  beside it, and [fit only it](../internals/emulator.md#how-a-test-runs).
 
 With `--nano` they run on the board, one after the other, and it flashes them first if needed
 ([Nano](../internals/nano.md#tests)). `make nano-test` builds them and does this.

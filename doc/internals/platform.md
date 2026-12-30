@@ -58,6 +58,8 @@ kernel may use is in its [`platform_limits.h`](#platform_limitsh).
 - [`link_write`](#link_write): writes only there.
 - [`platform_rom_read`](#platform_rom_read): reads the image of `/rom`.
 - [`platform_restart`](#platform_restart): starts again from zero.
+- [`platform_start_is_empty`](#the-kernels-tests): tells whether this is an empty start.
+- [`platform_build`, `test_memory_alloc`, `test_load`](#the-kernels-tests): for the kernel's tests.
 - [`platform_halt`](#platform_halt): stops for good, after a crash.
 - [`threads_list`](#threads_list): describes the threads (with `thread_info`, only one).
 - [`mem_info`](#mem_info): tells how much memory is free.
@@ -821,17 +823,38 @@ it at once.
 
 The image never changes while the kernel runs.
 
+## The kernel's tests
+
+```c fragment
+bool platform_start_is_empty(void);
+const char *platform_build(void);
+void *test_memory_alloc(size_t size);
+void test_memory_free(void *memory);
+typedef void TestEntry(const char *argument);
+TestEntry *test_load(void *memory, size_t size, const char **reason);
+```
+
+Only for the PC link, which receives the [tests](emulator.md#how-a-test-runs). On the Nano they do nothing yet.
+
+- `platform_build` names this build of the kernel. On the PC it is the emulator's build ID.
+- `test_memory_alloc` gives memory for what arrives, or NULL.
+- `test_load` makes it ready to run, and takes the memory over, also after an error. NULL: `*reason` says why. The test
+  stays loaded for ever.
+
 ## platform_restart
 
 ### Synopsis
 
 ```c fragment
-_Noreturn void platform_restart(void);
+_Noreturn void platform_restart(bool empty);
 ```
 
 ### Description
 
 Restarts the computer. The kernel's own code calls [`kernel_restart`](system.md#kernel_restart), which logs it first.
+`empty`: the next start is an
+[empty one](emulator.md#how-a-test-runs), in which only the PC link starts; the one after it is normal again. The Nano
+ignores it for now.
 The PC runs the emulator's program again, with the same options and
 process number.
 

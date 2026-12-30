@@ -399,6 +399,29 @@ The answer, 16 bytes:
 00 00 00 00 00 00 00 00  n: the handle, 0
 ```
 
+### Calls for tests
+
+How the PC sends one of the [kernel's own tests](emulator.md#how-a-test-runs) and runs it. Their arguments and results are
+written as those of the calls for resources, but they need no programs, so they also work after an empty start. No program
+has them. On the Nano they don't work yet.
+
+| Call | Number | Arguments | Results |
+|---|---|---|---|
+| `test_begin` | 1000 | `n` size, `t` build | `t` reason |
+| `test_write` | 1001 | `n` position, `b` data | |
+| `test_run` | 1002 | `t` argument | `t` reason |
+| `restart_empty` | 1003 | | |
+| `start_rest` | 1004 | | `t` reason |
+
+- `test_begin` takes memory for a test, in place of one that never ran. `build` is the kernel for which it was built.
+  `ERROR_OTHER_VERSION`: not this one.
+- `test_write` puts a piece in that memory. Many may be on their way, in any order, once `test_begin` was answered.
+- `test_run` loads it and answers when it ends: `ERROR_TEST_FAILED` if a check failed, which the log explains.
+- `restart_empty` restarts the computer, and only the PC link starts then. The PC gets a GOODBYE, and no answer.
+- `start_rest` starts what an empty start left out. `ERROR_BAD_REQUEST`: it has started already, or a test has come.
+- With `ERROR_BAD_REQUEST` the reason, if not empty, says why: another test is running, none was sent, or it can't be
+  loaded.
+
 ### The end of the connection
 
 When the connection ends, by a goodbye, by silence or because another takes its place, all that the PC had is closed
@@ -467,8 +490,7 @@ Its action `restart` restarts the computer. The PC gets a GOODBYE, and no answer
 emulator the socket then closes, and a program that connects at once may still reach the old
 one, which closes too: it has to try again.
 
-In the [test build](emulator.md#the-test-build) it has more actions: `test`, `start` and, in the
-emulator, `end`.
+In the board's [test build](nano.md#tests) it has more actions: `test` and `start`.
 
 The log says `PC connected`, and `PC gone:` with the reason: `said goodbye`, `silent` or
 `another version`.
@@ -488,8 +510,8 @@ How it works inside:
   `resource-calls.c` finds the function of each call; and these are in `calls-streams.c` (blocks too),
   `calls-databases.c` and `calls-other.c`.
 - It is [in `/proc`](process.md#modules-in-proc), usually as `/proc/1`, to have what the PC opens and be the parent of
-  what it starts. In the test build it is there only after the action
-  `start`.
+  what it starts. After an [empty start](emulator.md#how-a-test-runs) it is there only once the rest of the OS has
+  started.
 - When the PC is gone, the thread `pc-link` ends the waits, and one of the others does the rest: it closes all, waits
   until the calls in progress have returned, and closes what those opened meanwhile.
 - Packets go out through the log ([`log_write_packet`](kernel-log.md#log_write_packet)), so
@@ -505,7 +527,8 @@ How it works inside:
 
 - [`pc_link_init`](#pc_link_init): registers it
 - [`pc_link_start`](#pc_link_start): from then on it answers
-- [`pc_link_add_to_proc`](#pc_link_add_to_proc): only for the test build
+- [`pc_link_add_to_proc`](#pc_link_add_to_proc): only after an empty start
+- [`pc_link_restart`](#pc_link_restart): restarts the computer
 - [`pc_link_pause`, `pc_link_resume`](#pc_link_pause-pc_link_resume): keep it off the cable
 
 ### pc_link_init
@@ -525,7 +548,8 @@ void pc_link_start(void);
 ```
 
 Creates the threads. Once, and only when the list of parts no longer changes, so after
-`drivers_start`. In the test build it comes before, so the PC must wait while the OS starts.
+`drivers_start`. In an [empty start](emulator.md#how-a-test-runs) it comes before, so the PC must ask for nothing while
+the rest of the OS starts.
 
 ### pc_link_add_to_proc
 
@@ -533,8 +557,17 @@ Creates the threads. Once, and only when the list of parts no longer changes, so
 void pc_link_add_to_proc(void);
 ```
 
-Puts the link in `/proc`, so that the PC can use resources. `pc_link_start` does it, except in the test build, where
+Puts the link in `/proc`, so that the PC can use resources. `pc_link_start` does it, except in an empty start, where
 it comes before `processes_init`. Again, or still too early, it does nothing.
+
+### pc_link_restart
+
+```c fragment
+_Noreturn void pc_link_restart(bool empty);
+```
+
+Says goodbye to the PC, for at most 1 s, and calls [`kernel_restart`](system.md#kernel_restart), or
+`kernel_restart_empty` if `empty`.
 
 ### pc_link_pause, pc_link_resume
 

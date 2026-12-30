@@ -14,7 +14,7 @@ import time
 
 try:
     from pc_link import Crashed, Emulator, InUse, LinkEnded, LinkError, Nano, Refused, TimeLimit
-    from pc_link import board_tests, file_commands, run_command
+    from pc_link import board_tests, file_commands, kernel_tests, run_command
     from pc_link.computer import DEFAULT_FOLDER, DEFAULT_PORT
     from pc_link.functions import EmulatorFunctions, NanoFunctions
     from pc_link.library import NUMBERS, ROOT
@@ -379,36 +379,38 @@ def read_log(computer, crashed):
 
 
 def end_emulator(computer):
-    """With its action end, so that it can still say what it found at its end, as with
-    ThreadSanitizer. Returns what went wrong, or ""."""
-    try:
-        computer.run("pc-link", "end", seconds=END_S)
-    except LinkEnded:
-        pass
-    except Refused:  # after a test that called parts_crashed: it ends when nobody is connected
-        computer.link.close()
+    """By itself, so that it can still say what it found at its end, as with ThreadSanitizer. Returns what
+    went wrong, or ""."""
+    computer.process.terminate()
     try:
         status = computer.process.wait(END_S)
     except subprocess.TimeoutExpired:
         return f"the emulator didn't end in {END_S} s"
+    try:
+        for _ in computer.follow_log():  # all that it still wrote
+            pass
+    except LinkError:
+        pass
     return f"the emulator ended with status {status}" if status else ""
 
 
 def run_one_test(program, folder, name, limit):
     """Returns nothing if it passed, or the lines to show."""
-    name, _, argument = name.partition(":")
+    file = kernel_tests.find_file(program.parent / "tests", name)
     options = ["--no-card", "--rom", str(program.parent / "test/kernel/rom.img")]
     crashed = None
-    with Emulator.start(program, folder, options, seconds=limit) as computer:
+    with Emulator.start(program, folder, options, seconds=limit, empty=True) as computer:
+        computer.functions.test = program.parent / "test-build" / \
+            file.relative_to(program.parent / "tests").with_suffix(".so")
         try:
-            computer.run("pc-link", "test", name, argument, seconds=limit)
+            kernel_tests.run_test(computer, file, name.partition(":")[2], limit)
             problem = end_emulator(computer)
         except Crashed as error:
             crashed, problem = error, "the kernel crashed"
         except LinkError as error:
             problem = f"{error.text}: {error.said}" if isinstance(error, Refused) else str(error)
         lines = [*read_log(computer, crashed), problem] if problem else []
-        # Not with a signal that it would answer: stopping needs what may never have started.
+        # Not with a signal that it would answer: the test may still be running.
         if not crashed:
             computer.process.kill()
     return lines
@@ -554,8 +556,8 @@ def read_options():
     command.add_argument("names", metavar="NAME", nargs="*",
                          help="a test; on the Nano, all that start with it, or all without any")
     command.add_argument("--program", metavar="FILE", type=pathlib.Path,
-                         default=ROOT / "build/pc/emulator-tests",
-                         help="the emulator with the tests (default: %(default)s)")
+                         default=ROOT / "build/pc/emulator",
+                         help="the emulator, with the tests in the folder tests beside it (default: %(default)s)")
     command.add_argument("--limit", metavar="SECONDS", type=float, default=TEST_S,
                          help="for each test (default: %(default)s)")
     command.add_argument("--flash", action="store_true",

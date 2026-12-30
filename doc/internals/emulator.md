@@ -534,8 +534,8 @@ end the emulator at its first `siglongjmp`; `platform/pc/tsan.c` puts the key th
 There are two kinds:
 
 - **The kernel's own tests**, in `test/platform/`, `test/kernel/` and `test/kshell/`: only common
-  code. They also run on the [board](nano.md#tests). `test/tests.txt` lists them, and they are all
-  in one program, [the test build](#the-test-build).
+  code. They also run on the [board](nano.md#tests). `test/tests.txt` lists them, and the PC
+  [sends each one](#how-a-test-runs) to an emulator.
 - **The emulator's**, in `test/pc/`: only for the PC. Each is a program with its own `kernel_main`,
   or a script that runs such programs.
 
@@ -557,39 +557,47 @@ scripts/pc-link.py test lock kshell-line
 ```
 
 A new one is a file with a `kernel_main` that ends with `test_end()`, and a line in
-`test/tests.txt`. The build fails if the line is missing. The new file has a thread with 16 KB of
-stack, and in its checks it must allow for one part more, `pc-link`, in the list of
+`test/tests.txt`. The build fails if the line is missing. In its checks it must allow for one part more, `pc-link`, in the list of
 [parts](parts.md). `test/test.h` has `CHECK` and the rest. A new one of the emulator's is a file in
 `test/pc/`, and its name in the `Makefile`.
 
-### The test build
+### How a test runs
 
-`build/pc/emulator-tests` is an emulator with the whole OS and the kernel's own tests. It takes the
-same options. It starts only the [PC link](pc-link.md), says `tests: waiting for the PC`, and does
-nothing more by itself. The [board](nano.md#tests) has the same, with other tests. The PC then asks,
-with these actions of the part `pc-link`:
+The kernel has no tests inside. Each is a file, which the PC sends over the [PC link](pc-link.md#calls-for-tests) to a
+normal emulator. The kernel loads it and runs it with its own rights, so it can call any function of the kernel that isn't
+`static`.
 
-| Action | |
-|---|---|
-| `test NAME ARGUMENT` | Runs one of the tests, and ends with it. The argument may be empty |
-| `start` | Starts the rest of the OS, as in the daily build |
-| `end` | Only in the emulator: ends it at once, with status 0. The PC gets no answer |
+- `make test-build` makes them: `build/pc/tests/test/kernel/ramdisk.test` comes from `test/kernel/ramdisk.c`.
+- A test fits only the kernel it was built for, and any other refuses it. `make` changes all the files when the emulator
+  changes, which takes well under a second.
+- One runs at a time. It gets a thread with 16 KB of stack, and `loaded_test_end` ends it, called by `test_end`.
+- After it, its thread, code and memory stay until the emulator ends.
+- A crash report names its functions too.
+- It needs nothing turned on: whoever has the PC link controls the computer anyway. Programs can't load tests.
 
-- `test` gives `ERROR_TEST_FAILED` if a check failed: the log says which. It gives
-  `ERROR_BAD_REQUEST`, with the reason, if there is no such test or another one is running.
-- `start` gives `ERROR_BAD_REQUEST`, with the reason, the second time and after any test.
-- While `test` or `start` runs, ask for nothing else: the list of parts may be changing.
-- After a test, its thread and its memory stay. One that needs an empty start needs a new emulator.
-- A test may call `parts_crashed`, and then no action works any more. The emulator then ends, with
-  status 0, when the PC disconnects. The board needs a reset.
+Most tests start drivers and modules by themselves, so they need an **empty start**, in which only the PC link starts. The
+log then says `kernel: only the PC link starts`. There are two ways to get one:
+
+- The PC asks a running computer to [restart](pc-link.md#calls-for-tests) so. Only that start is empty: the one after it
+  is normal again.
+- With `TWO_OF_HEARTS_EMPTY=1` in the environment the emulator starts so. `scripts/pc-link.py test` does it.
+
+After it, the PC can also ask for the rest of the OS, if no test has come. When such an emulator is stopped, it ends at
+once, without stopping what a test had started.
 
 ```python
-with Emulator.start("build/pc/emulator-tests", "/tmp/two", ["--no-card"]) as computer:
-    computer.run("pc-link", "test", "lock", "")
+from pc_link import Emulator, kernel_tests
+
+with Emulator.start("build/pc/emulator", "/tmp/two", ["--no-card"], empty=True) as computer:
+    kernel_tests.run_test(computer, kernel_tests.find_file("build/pc/tests", "lock"))
 ```
 
-In each file the build gives `kernel_main` another name, after its path, such as
-`test_kshell_line`. `test/make-table.py` makes the table of names and functions from the list.
+How it is built:
+
+- Each test is a shared library with its own file, `test/build/entry.c`, `test/check.c` and the other common ones. Its
+  `kernel_main` is called `test_main` there. Linux finds the kernel's functions by their names
+  (`platform/pc/test-load.c`).
+- `scripts/make-tests.py` puts the emulator's build ID, which the linker makes, before each library.
 
 ### All the suites
 

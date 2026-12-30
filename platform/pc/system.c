@@ -13,7 +13,10 @@
 #include "pc.h"
 #include "platform.h"
 
+#define EMPTY_START "TWO_OF_HEARTS_EMPTY" /* =1 in the environment: an empty start */
+
 static char **arguments;
+static bool empty_start;
 static uint64_t start_us;
 
 static uint64_t monotonic_us(void)
@@ -28,6 +31,8 @@ void system_init(char **argv)
 {
     arguments = argv;
     start_us = monotonic_us();
+    empty_start = getenv(EMPTY_START) != NULL;
+    unsetenv(EMPTY_START); /* the next start is a normal one */
 }
 
 uint64_t time_now_us(void)
@@ -51,8 +56,13 @@ void random_bytes(void *buf, size_t size)
     }
 }
 
-/* The environment, plus where the window is. */
-static char **restart_environment(void)
+bool platform_start_is_empty(void)
+{
+    return empty_start;
+}
+
+/* The environment, plus where the window is, and what makes the next start an empty one. */
+static char **restart_environment(bool empty)
 {
     static char place[96];
     /* A copy: setenv isn't safe while other threads run. Not from malloc, which may be locked for
@@ -60,23 +70,27 @@ static char **restart_environment(void)
     static char *copy[4096];
     size_t count = 0;
 
-    if (!window_place(place, sizeof place))
+    bool has_place = window_place(place, sizeof place);
+    if (!has_place && !empty)
         return environ;
     while (environ[count])
         count++;
-    if (count + 2 > sizeof copy / sizeof copy[0])
+    if (count + 3 > sizeof copy / sizeof copy[0])
         return environ;
     memcpy(copy, environ, count * sizeof *copy);
-    copy[count] = place;
-    copy[count + 1] = NULL;
+    if (has_place)
+        copy[count++] = place;
+    if (empty)
+        copy[count++] = EMPTY_START "=1";
+    copy[count] = NULL;
     return copy;
 }
 
 /* Runs the whole program again. Open files must be O_CLOEXEC, or they stay open in it. */
-_Noreturn void platform_restart(void)
+_Noreturn void platform_restart(bool empty)
 {
     console_restore();
-    execve("/proc/self/exe", arguments, restart_environment());
+    execve("/proc/self/exe", arguments, restart_environment(empty));
     kernel_crash("cannot restart: %s", strerror(errno));
 }
 

@@ -3,7 +3,7 @@
 # those that fail, and how long they took. Of one that passes, only the lines that begin with
 # "memory: ". A test passes if it ends with 0 and prints "RESULT: ok" within the time limit.
 # A TEST is a program, or test:NAME for one of test/tests.txt. One scripts/pc-link.py runs all of
-# those, each in an emulator of its own, the program emulator-tests of the folder BUILD.
+# those, each sent to an emulator of its own, of the folder BUILD.
 # Each one gets an empty home folder, so that no test touches the real ~/.two-of-hearts.
 # Without a card, which each test puts in by itself, if it needs one. The scripts ignore it.
 # Only for what hangs: longer than SOON_US in test.h, and a busy PC needs several times the usual.
@@ -22,7 +22,7 @@ if [ ${#names[@]} -gt 0 ]; then
     mkdir "$tmp/home"
     # The limit is for each test, and not all of them begin at once.
     HOME=$tmp/home timeout $((limit * 2)) scripts/pc-link.py test --limit $limit \
-        --program "$BUILD/emulator-tests" "${names[@]}" >"$tmp/names" 2>&1 &
+        --program "$BUILD/emulator" "${names[@]}" >"$tmp/names" 2>&1 &
     names_pid=$!
 fi
 
