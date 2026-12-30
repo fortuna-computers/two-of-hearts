@@ -103,3 +103,10 @@ Behavior: `doc/internals/net.md`.
   - The clock is set by a thread that uses `/net/udp` and `/dev/clock` as a program would. Why: no new interface between modules.
   - Names wait in a queue when the driver takes no more. Why: lwIP looks up 4 at once, and a browser asks for more.
   - The kernel keeps 1 byte of TCP, or one message of UDP, that it received to answer a wait. Why: the driver can't say whether there is something without giving it.
+- **2026-12-30, What building the connections settled (7.15.2).** (Claude's picks, not asked.)
+  - A connection doesn't keep the number of the device's arrival, as was planned: its pointers are forgotten under `net_lock`, in the same moment in which a call asks for the driver. Why: the same guarantee, with less.
+  - The driver gets a new number as `owner` for each address that is tried, never used again. Why: a late event finds nobody.
+  - The thread `net` starts with the first connection, and the folders are made when first opened. Why: the memory budget of a small microcontroller, and a computer without a network pays nothing.
+  - At most 8 addresses of a name are tried, and only the first network driver is used; the log tells of another.
+  - What isn't exactly an IPv4 address, such as `10.0.0.256`, is a name. Why: the lookup gives the error.
+  - The folder of a connection that ended gives `ERROR_GONE`; its `settings`, if still open, say `ended`.
