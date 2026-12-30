@@ -829,10 +829,10 @@ The board is restarted by writing "restart" to `/dev/power` (DECISIONS).
 In design since 2026-12-30 (Andre); not finished. Settled so far:
 - No test is linked into the kernel. Each is a file in `/rom`, which the kernel loads into the PSRAM straight from there, runs with its own rights, and frees at the end (DECISIONS "The kernel's tests are outside the kernel", "Tests are loaded straight from `/rom`").
 - It calls the kernel's functions by their addresses, which the PC fills in, and is refused by any other build of the kernel (DECISIONS "A test fits only the kernel it was built for").
+- A test that needs a start with nothing else running, or fake drivers, gets it by a restart that the PC asks for, in which only the link starts (DECISIONS "The kernel restarts empty when the PC asks").
 
 Open:
 - Whether the `/rom` of daily use has the tests, or only an image for testing.
-- How a test gets a start with nothing else running, or with fake drivers, which many need.
 - How a test reaches functions that the kernel's build leaves out because nothing in the kernel calls them.
 - Whether the emulator's tests change too (`emulator-tests`).
 
