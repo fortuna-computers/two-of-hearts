@@ -178,7 +178,8 @@ static void test_folder(void)
     CHECK(strcmp(names_in(path_of(s.number, "/threads")), "1 3 ") == 0);
     CHECK(type_error(info, "name") == ERROR_GONE && type_error(again, "name") == ERROR_GONE);
     WAIT_SOON(logged_times(": waiting\n") > waiting);
-    WAIT_SOON(thread_is(s.number, "1", "state", "waiting"));
+    /* The write of its line is a wait too, on /dev/log, which may still go on when the line is there. */
+    WAIT_SOON(thread_is(s.number, "1", "state", "waiting") && thread_is(s.number, "1", "waits_for", ""));
     CHECK(thread_is(s.number, "1", "state", "waiting") && thread_is(s.number, "1", "waits_for", ""));
 
     ProcessThreadInfo list[1];

@@ -86,12 +86,20 @@ static inline size_t settled_memory(void)
     return free;
 }
 
+/* The board's allocator leaves with a block what is too small to split off it, up to 12 bytes, so the free
+ * memory may end a little lower without a leak: the smallest block of all takes 16. */
+#ifdef ESP_PLATFORM
+#define NOT_A_LEAK 12
+#else
+#define NOT_A_LEAK 0
+#endif
+
 static inline void check_memory(size_t before)
 {
     size_t free;
 
-    WAIT_SOON((free = free_memory()) >= before);
-    CHECK(free >= before);
+    WAIT_SOON((free = free_memory()) + NOT_A_LEAK >= before);
+    CHECK(free + NOT_A_LEAK >= before);
 }
 
 #endif

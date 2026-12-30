@@ -176,8 +176,9 @@ def explain_end(board, error, first):
 
 
 class Result:
-    def __init__(self, problem, answered=False, refused=False, restarted=False):
+    def __init__(self, problem, answered=False, refused=False, restarted=False, timed_out=False):
         self.problem = problem  # or None
+        self.timed_out = timed_out  # nothing came in the time it was given
         self.answered = answered  # the board is ready for another test
         self.refused = refused  # the test didn't even begin
         self.restarted = restarted  # by the test, as it should
@@ -202,7 +203,7 @@ def run_test(pool, board, test, first, seconds):
     except Crashed:
         return Result(judge_crash(board, test, first) or type_keys(board, test, first))
     except (TimeLimit, TimeoutError):  # the second one also counts the time that kshell is open
-        return Result("no result in time")
+        return Result("no result in time", timed_out=True)
     except LinkEnded as error:
         problem = explain_end(board, error, first)
         if test.mark == "restarts" and problem == RESTARTED:
@@ -257,7 +258,8 @@ class Battery:
         self.fresh = True
 
     def run(self, test, end):
-        """Returns what went wrong, or None, and what the board wrote."""
+        """Returns what went wrong, or None, and what the board wrote. Returns None alone if the time
+        of all the tests ended before this one did: that says nothing about it."""
         if not self.board or (test.mark in ("fresh", "restarts") and not self.fresh):
             self.reset()
         if test.mark == "restarted":
@@ -270,6 +272,8 @@ class Battery:
                 break
             self.reset()  # after a test that called parts_crashed no action runs
         self.fresh = False
+        if result.timed_out and seconds < TEST_S:
+            return None
         output = read_output(self.board, first) if result.problem else []
         if result.restarted:
             self.join()
@@ -290,7 +294,11 @@ def run_tests(port, names):
         while left and time.monotonic() < start + ALL_S:
             test = left.pop(0)
             test_start = time.monotonic()
-            problem, output = battery.run(test, start + ALL_S)
+            outcome = battery.run(test, start + ALL_S)
+            if outcome is None:
+                left.insert(0, test)
+                break
+            problem, output = outcome
             seconds = time.monotonic() - test_start
             if problem:
                 failed += 1

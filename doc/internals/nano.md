@@ -651,7 +651,8 @@ that asks for it, and after one that crashes, uses kshell, restarts the board wh
 result within 30 seconds. For each failed test, what the board wrote is shown.
 
 All the tests together may take 5 minutes, resets included, building and flashing not. When they pass
-that, the run stops and fails, and says which tests are missing.
+that, the run stops and fails, and says which tests are missing. A test that was still running then
+is one of those, not one that failed.
 
 To look into the test build by hand, start the rest of the OS first:
 
