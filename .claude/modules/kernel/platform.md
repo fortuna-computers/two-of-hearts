@@ -170,6 +170,10 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
   - The limits of the first thread's stack are in `GivenAreas`, which all threads of the program read, and are cleared when it leaves. Why: its memory may be freed while the others go on.
   - The memory of a stack stays until its thread ends, not only until `code_run` returns. Why: a call of another thread may still use an address there, which 7.8.4.2 has to wait for.
   - On the PC, the stacks are a fixed list of 64 in `Code`, read without a lock. Why: `make test-memory` asks at each access, also when a signal has interrupted the program.
+- **2026-12-30, A function that interrupts a program, on the Nano (7.8.5.4.2).** How it works is in `doc/internals/nano.md` "Interrupting a program".
+  - A hardware loop outside the program's code is dropped on the way back. Why: the frame is in the program's memory, and the processor would follow the loop in the kernel too.
+  - `given_inside`: a function that called `code_set_interrupt` may still return, though it no longer counts as running. Why: it works so on the PC, and a program that takes its function back from inside it is a normal case.
+  - While paused, a request waits for `code_resume`. Why: many requests in a pause are then one, as on the PC.
 - **2026-12-30, A function that interrupts a program, on the PC (7.8.5.4.1).** What it does is in `doc/internals/platform.md` "code_interrupt".
   - The state is cleared at the end of `code_run`, not before the next one. Why: asking between two programs must be false too.
   - One signal for each open request, not for each call. Why: Linux queues real-time signals, and has a limit.
