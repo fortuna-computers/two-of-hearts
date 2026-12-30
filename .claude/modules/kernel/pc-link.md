@@ -144,6 +144,15 @@ Each task adds its files.
   - `process_number` gives the number of a `Process`. Why: `process_start_from` takes a number, and the calls get the `Process`.
   - Measured on the board: the threads that carry out the requests used at most 4.4 KB of their 16, starting a program, copying a folder, and with databases in TOML and JSON.
 
+- **2026-12-29, Small choices of the Python package's files, databases and programs (3.5.3.3).** (Claude.)
+  - The whole files of one `Computer` take turns. Why: with a write and a read at once the Nano loses bytes, and kshell may open (OPEN_QUESTIONS); one cable gains nothing from two at once.
+  - `Stream.read` gives `None` at the end. Why: a message may be empty.
+  - After an exception in the `with` of the computer, what is open is left to the goodbye. Why: the kernel then saves nothing, not even the text of a database opened as a stream; the plan had only `db_undo`.
+  - Closing a computer whose link has ended raises only for a database that was left open. Why: its changes may be lost.
+  - Reading an object or list of a database is a `TypeError`. Why: an empty one would be a lie.
+  - An end that was lost is `"unknown"` only after the program was missing in `/proc` and 1 s more was silent. Why: its message may still be on its way.
+  - The lock for one user is freed with `LOCK_UN`, not only closed. Why: a process that another thread is starting has a copy of the file until its `exec`.
+
 ## Measured on the cable (3.5.2 and 3.3, 2026-12-27)
 
 On the Raspberry Pi, with other sessions' work beside it.
@@ -179,3 +188,11 @@ Before and after 3.9, when a request's memory came to be taken as it arrives (20
 |---|---|---|
 | Free PSRAM with no request open (`heap`) | 32,115,224 bytes | 32,386,332 bytes: 265 KB more. The same after 5,000 requests |
 | 1,000 requests, 32 open, five times | 2.45 to 2.87 s, median 2.48 | 2.46 to 2.90 s, median 2.88 |
+
+Whole files with the Python package (3.5.3.3, 2026-12-29, 1 MB of random data in `/tmp`, pieces of 4 KB, 16 on their way, three times each):
+
+| | |
+|---|---|
+| To the board | 122 to 123 KB/s; damaged, resent and missed: 0 |
+| From the board | 270 KB/s; 0, 0, 0 |
+| Both at once | bytes lost, and kshell opened, within 2 s |
