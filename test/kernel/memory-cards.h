@@ -31,6 +31,7 @@ static Error describe(Device *d, DiskInfo *info)
 
     *info = (DiskInfo){ .sector_size = c->sector_size, .sectors = c->sectors,
                         .read_only = c->read_only };
+    strcpy(info->name, "a name");
     snprintf(info->serial_number, sizeof info->serial_number, "%d",
              (int)(c - cards) * 100 + c->serial);
     return OK;

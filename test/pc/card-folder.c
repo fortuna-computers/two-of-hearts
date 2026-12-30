@@ -2,6 +2,7 @@
  * sees of it, and what it sees of what the PC does in the folder. */
 #include "clock.h"
 #include "copy.h"
+#include "database.h"
 #include "fs.h"
 #define TREE_FROM_LINUX
 #include "../kernel/card-files.h"
@@ -519,6 +520,22 @@ static void test_marked_folders(void)
     run("chmod -R u+rwX sd/pc/a && rm -r sd/pc/a");
 }
 
+/* A folder has no bytes of its own, nor a maker. */
+static void test_no_raw_card(void)
+{
+    Database *db;
+    Keys *keys;
+    char name[8];
+    DbValue value = { 0 };
+
+    CHECK(db_open("/dev/sd", OPEN_READ, &db, NULL, 0) == OK);
+    CHECK(db_keys_start(db, "", &keys) == OK);
+    CHECK(db_keys_next(keys, name, sizeof name, &value) == ERROR_KEYS_END);
+    db_keys_end(keys);
+    CHECK(db_close(db) == OK);
+    CHECK(db_open("/dev/sd/settings", OPEN_READ, &db, NULL, 0) == ERROR_FILE_NOT_FOUND);
+}
+
 void kernel_main(void)
 {
     const char *reason = "";
@@ -540,6 +557,7 @@ void kernel_main(void)
     CHECK(sd != NULL);
     if (!sd)
         test_end();
+    test_no_raw_card();
     test_shared();
     test_many_ids("/sd", 1000);
     test_info();

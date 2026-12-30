@@ -141,7 +141,7 @@ static void test_bad_paths(void)
         const char *from, *to;
         Error copy, move;
     } bad[] = {
-        { "/", "/tmp/x", ERROR_BAD_REQUEST, ERROR_BAD_REQUEST }, /* /tmp is in it */
+        { "/", "/tmp/x", ERROR_WRONG_TYPE, ERROR_BAD_REQUEST }, /* /dev/sd/data is in it, and /tmp too */
         { "/tmp/none", "/tmp/x", ERROR_FILE_NOT_FOUND, ERROR_FILE_NOT_FOUND },
         { "/tmp/a", "/tmp/none/x", ERROR_FILE_NOT_FOUND, ERROR_FILE_NOT_FOUND },
         { "/tmp/a", "/tmp/a/x", ERROR_FILE_NOT_FOLDER, ERROR_FILE_NOT_FOLDER },

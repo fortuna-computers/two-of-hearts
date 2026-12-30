@@ -11,6 +11,7 @@ Files on the card, and mounting. What it must do and its general decisions: `des
 | `kernel/fs/files.h`, `files.c` | A `FileTree` above the FAT code: files with several users, removed or renamed while open, folders and links that are held, `.removed` |
 | `kernel/fs/dates.h`, `dates.c` | The exact dates of the last 512 changed |
 | `kernel/fs/card.h`, `card.c` | A card as `Sectors`, over its driver, also across restarts; `fs_lock` |
+| `kernel/fs/raw-card.h`, `raw-card.c` | `/dev/sd`: the card's bytes and details |
 | `kernel/fs/sectors.h` | `Sectors`, what the FAT code reads and writes |
 | `kernel/fs/partition.h`, `partition.c` | Finding the partition with files, in MBR and GPT |
 | `kernel/fs/fat.h`, `fat.c` | `tree.h` on FatFs: mounting, FatFs's disk functions with the order of writes and the "not finished" mark, errors, links, ids |
@@ -19,6 +20,7 @@ Files on the card, and mounting. What it must do and its general decisions: `des
 | `test/kernel/file-tests.h`, `folder-tests.h` | The tests that all files must pass, on a `FileTree`; those of a folder as a database |
 | `test/kernel/resource-files.h`, `test/resource-files.c`, `card-files.h` | The resources of a module, or of a card, as a `FileTree`, for those tests |
 | `test/kernel/fs-cards.c`, `fs-writing.c`, `memory-cards.h` | The module with up to 5 cards in memory; the shared tests through it |
+| `test/kernel/raw-card.c` | `/dev/sd` with cards in memory: every part of the bytes, cards swapped, restarts, turns with files |
 | `test/kernel/fs-added.c` | `fs_add_tree`, with `/tmp` as `sd`: the shared tests, dates changed below, cards beside it |
 | `platform/pc/card-folder.c` | The emulator's card as a folder of the PC: `tree.h` on Linux's files |
 | `test/pc/card-folder.c` | It, through fs: the shared tests, what Linux sees, links that lead out, hidden names, changes from outside |

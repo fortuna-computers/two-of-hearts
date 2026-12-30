@@ -13,6 +13,12 @@ If the card is taken out during a write, or the power goes, the end of what was 
 may be lost. Programs that had files open on the card get an error, also if the same card comes
 back.
 
+## The card itself
+
+`/dev/sd/data` has all the bytes of the card, only to read, also if it has no format. `/dev/sd/settings` has its
+`name`, `maker`, `serial_number`, `size` and `read_only`, and the `free` bytes while its files can be used. A second
+card is `/dev/sd2`.
+
 ## "May need a repair"
 
 ```

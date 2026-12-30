@@ -13,6 +13,7 @@
 #include "fs/fat.h"
 #include "fs/files.h"
 #include "fs/partition.h"
+#include "fs/raw-card.h"
 #include "kernel.h"
 #include "log.h"
 #include "module.h"
@@ -83,6 +84,7 @@ struct Slot {
     Lock lock;
     Mounting *mounting;
     Open *open;
+    RawCard *raw; /* what /dev/sd has, from its first open on; it has its own rules */
 
     /* fs_lock covers all below. */
     CardPlace place;
@@ -611,6 +613,28 @@ static Error measure(Slot *s)
     return OK;
 }
 
+/* ---- Around each function of a resource ---- */
+
+/* Before each call; OK: the card's lock is held, until end. */
+static Error begin(Slot *s)
+{
+    lock(&s->lock);
+    if (is_card_in(s))
+        return OK;
+    unlock(&s->lock);
+    return ERROR_GONE;
+}
+
+static Error end(Slot *s, Error e)
+{
+    if (e != OK)
+        stop_waiting(); /* its driver may have failed for good, or come back without it */
+    if (e != OK && !is_card_in(s)) /* whatever it looked like from below */
+        e = ERROR_GONE;
+    unlock(&s->lock);
+    return e;
+}
+
 /* ---- Telling. Without any lock ---- */
 
 static Error list_nothing(Resource *resource, const char *inside, Names *names)
@@ -620,8 +644,8 @@ static Error list_nothing(Resource *resource, const char *inside, Names *names)
     return *inside ? ERROR_NOT_FOUND : OK;
 }
 
-/* /dev/sd has nothing inside until the module storage gives the card itself (7.11). */
-static Error open_card(void *instance, const char *inside, unsigned how, Resource **resource)
+/* /dev/sd of an added tree: there is no card to give. */
+static Error open_no_card(void *instance, const char *inside, unsigned how, Resource **resource)
 {
     static Resource folder = { .type = RESOURCE_FOLDER, .list = list_nothing };
 
@@ -629,6 +653,33 @@ static Error open_card(void *instance, const char *inside, unsigned how, Resourc
     (void)how;
     *resource = &folder;
     return *inside ? ERROR_FILE_NOT_FOUND : OK;
+}
+
+/* A FreeSpaceCall; instance is a Slot. */
+static Error free_space(void *instance, uint64_t *free)
+{
+    Slot *s = instance;
+    Error e = begin(s);
+
+    if (e != OK)
+        return ERROR_NOT_FOUND;
+    if (free && !s->mounting->measured)
+        e = measure(s);
+    if (free) {
+        lock(&fs_lock);
+        *free = s->free;
+        unlock(&fs_lock);
+    }
+    return end(s, e);
+}
+
+/* Of /dev/sd. The number of the card stays as it is while the resolver has this device. */
+static Error open_card(void *instance, const char *inside, unsigned how, Resource **resource)
+{
+    Slot *s = instance;
+    RawPlace place = { &s->lock, &s->place, s->registered.card, free_space, s };
+
+    return raw_card_open(&s->raw, &place, inside, how, resource);
 }
 
 static OpenCall open_inside;
@@ -649,8 +700,8 @@ static void tell_resolver(Slot *s)
         *r = (Registered){ 0 };
     }
     if (in && !r->device) {
-        r->device = resolver_add("sd", open_card, NULL);
-        r->card = now.card;
+        r->card = now.card; /* before: open_card looks at it */
+        r->device = resolver_add("sd", s->added ? open_no_card : open_card, s);
         if (!r->device)
             log_error("fs", "%s: no memory for its path", s->name);
     }
@@ -901,27 +952,7 @@ static void run(void *arg)
     }
 }
 
-/* ---- Around each function of a resource ---- */
-
-/* Before each call; OK: the card's lock is held, until end. */
-static Error begin(Slot *s)
-{
-    lock(&s->lock);
-    if (is_card_in(s))
-        return OK;
-    unlock(&s->lock);
-    return ERROR_GONE;
-}
-
-static Error end(Slot *s, Error e)
-{
-    if (e != OK)
-        stop_waiting(); /* its driver may have failed for good, or come back without it */
-    if (e != OK && !is_card_in(s)) /* whatever it looked like from below */
-        e = ERROR_GONE;
-    unlock(&s->lock);
-    return e;
-}
+/* ---- After a call that changed something ---- */
 
 /* After a call that may change the free space. For the values only: an error isn't that call's. */
 static void measure_again(Slot *s)

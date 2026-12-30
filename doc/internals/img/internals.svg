@@ -96,12 +96,10 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <rect x="1171" y="616" width="139" height="140" rx="10" stroke="#1f6fc4" stroke-width="2" fill="#fff" stroke-dasharray="6 4"/>
 <text x="1240.5" y="646" class="name" fill="#1f2937">bluetooth</text>
 <text x="1240.5" y="669" text-anchor="middle" class="path small">/dev/bluetooth</text>
-<rect x="1324" y="616" width="139" height="140" rx="10" stroke="#1f6fc4" stroke-width="2" fill="#1f6fc4"/>
-<text x="1393.5" y="646" class="name" fill="#fff">fs</text>
-<text x="1393.5" y="669" text-anchor="middle" class="path small on">/sd</text>
-<rect x="1477" y="616" width="139" height="140" rx="10" stroke="#1f6fc4" stroke-width="2" fill="#fff" stroke-dasharray="6 4"/>
-<text x="1546.5" y="646" class="name" fill="#1f2937">storage</text>
-<text x="1546.5" y="669" text-anchor="middle" class="path small">/dev/sd</text>
+<rect x="1324" y="616" width="292" height="140" rx="10" stroke="#1f6fc4" stroke-width="2" fill="#1f6fc4"/>
+<text x="1470" y="646" class="name" fill="#fff">fs</text>
+<text x="1470" y="669" text-anchor="middle" class="path small on">/sd</text>
+<text x="1470" y="687" text-anchor="middle" class="path small on">/dev/sd</text>
 <rect x="30" y="842" width="1632" height="124" rx="18" fill="#fdf0e7"/>
 <text transform="translate(63 904) rotate(-90)" class="band" fill="#c2571a">DRIVERS</text>
 <rect x="100" y="866" width="139" height="76.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
@@ -135,8 +133,7 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <polyline points="934.5,756 934.5,864" class="arrow"/>
 <polyline points="1087.5,756 1087.5,864" class="arrow"/>
 <polyline points="1240.5,756 1240.5,864" class="arrow"/>
-<polyline points="1393.5,756 1393.5,864" class="arrow"/>
-<polyline points="1546.5,756 1546.5,864" class="arrow"/>
+<polyline points="1470,756 1470,864" class="arrow"/>
 <rect x="30" y="1014" width="1632" height="136" rx="18" fill="#eef0f3"/>
 <text transform="translate(63 1082) rotate(-90)" class="band" fill="#4b5563">HARDWARE</text>
 <rect x="100.0" y="1054" width="748.0" height="56" rx="10" stroke-width="2" fill="#4b5563" stroke="#4b5563"/>

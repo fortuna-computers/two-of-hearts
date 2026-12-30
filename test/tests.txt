@@ -92,6 +92,7 @@ borrow              test/kernel/borrow.c                fresh
 audio-samples       test/kernel/audio-samples.c         fresh
 fs-cards            test/kernel/fs-cards.c              fresh
 fs-restart          test/kernel/fs-restart.c            fresh
+raw-card            test/kernel/raw-card.c              fresh
 fs-writing          test/kernel/fs-writing.c            skip
 fs-added            test/kernel/fs-added.c              skip
 settings            test/kernel/settings.c              skip

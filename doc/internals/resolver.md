@@ -76,7 +76,7 @@ What is registered now:
 | `/settings` | [settings](settings.md) |
 | `/dev/clock`, `/dev/power`, `/dev/random`, `/dev/null`, `/dev/log` | [system](system.md) |
 | `/dev/audio`, with `data` inside | [audio](audio.md) |
-| `/dev/sd` to `/dev/sd4`, for each card that is in; nothing is inside yet | [fs](fs.md) |
+| `/dev/sd` to `/dev/sd4`, for each card that is in, with `data` and `settings` inside | [fs](fs.md#the-raw-card) |
 | `/sd` to `/sd4`, while the card is mounted | [fs](fs.md) |
 
 `/` and `/dev` are the resolver's own folders.

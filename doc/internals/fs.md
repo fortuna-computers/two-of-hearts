@@ -2,7 +2,8 @@
 
 The files of the cards (`kernel/fs.h`). The module `fs` mounts each card by itself, at the
 start and when it is put in, and unmounts it when it is taken out. The [resolver](resolver.md) then finds
-its files in `/sd`, and what can be done with them is in [Files and folders](folder.md).
+its files in `/sd`, and what can be done with them is in [Files and folders](folder.md). The card itself,
+without its files, is in [`/dev/sd`](#the-raw-card).
 
 - [Cards and names](#cards-and-names)
 - [A card that goes away](#a-card-that-goes-away)
@@ -11,6 +12,7 @@ its files in `/sd`, and what can be done with them is in [Files and folders](fol
 - [The "not finished" mark](#the-not-finished-mark)
 - [Files that are open](#files-that-are-open)
 - [Exact dates](#exact-dates)
+- [The raw card](#the-raw-card)
 - [Looking and commanding](#looking-and-commanding)
 - [Threads and locks](#threads-and-locks)
 - [Functions](#functions)
@@ -186,6 +188,43 @@ meanwhile, a list may show the card's date until the next change.
 A tree of [`fs_add_tree`](#fs_add_tree) keeps exact dates itself, so none of this is used
 for it. A date changed there by others is seen at once, also of an open file.
 
+## The raw card
+
+`/dev/sd` has the card itself, also when it isn't mounted or has no format. `/dev/sd2` to `/dev/sd4` have the
+same for theirs. All of it is only to read. `kernel/fs/raw-card.c` does it.
+
+- **`/dev/sd/data`**: a [block](block.md) with all the bytes of the card. It can be read from any byte, in any
+  amount. Opening it to write is `ERROR_FILE_READ_ONLY`, and `block_map` is `ERROR_NOT_SUPPORTED`.
+- **`/dev/sd/settings`**: a [database](database.md) with these keys. A change is `ERROR_FILE_READ_ONLY`.
+
+| Key | |
+|---|---|
+| `name`, `maker`, `serial_number` | texts, as the driver gives them; may be empty |
+| `size` | of the whole card, in bytes |
+| `read_only` | the card's own lock |
+| `free` | the free bytes of its files. Only while they are mounted: otherwise `ERROR_NOT_FOUND`. The first time may take long on a large card |
+
+```c fragment
+Block *card;
+uint8_t start[512];
+
+if (block_open("/dev/sd/data", OPEN_READ, &card) == OK) {
+    block_read(card, 0, start, sizeof start, NULL); /* the first sector */
+    block_close(card);
+}
+```
+
+- While the card is mounted, a read gives what is on it, without what isn't [saved](#saving) yet. For an exact
+  copy, [unmount](#fs_unmount) it first, and then open `data`.
+- What is open is `ERROR_GONE` for ever once the card is taken out, as with files, and also once it is unmounted by
+  hand. Mounting it, or a restart of its driver, changes nothing. During a restart, the first open of a card is
+  `ERROR_GONE` too.
+- A card whose sectors don't have 512 bytes is `ERROR_NOT_SUPPORTED`.
+- If `sd` is [a tree without a card](#fs_add_tree), `/dev/sd` is an empty folder.
+- A long read goes in pieces of 64 KB, and between two of them files on the same card get their turn.
+
+On the Nano, 4 MB took 0.45 s in one read (9.2 MB/s), and 0.54 s in reads of 4 KB (7.6 MB/s).
+
 ## Looking and commanding
 
 The [part](parts.md) `fs` has two lists:
@@ -225,6 +264,10 @@ thread is already telling some, it goes on with the new ones, and the other does
 before them, so when `fs_mount` returns the path is there.
 
 `list` lets the card's lock go between two names. `update` holds it for all its changes.
+
+A read of [`/dev/sd/data`](#the-raw-card) takes the card's lock for each piece. After a whole piece it also sleeps
+for 1 ms: on the Nano, who lets a lock go can take it again before the thread that waits for it. The resources of
+`/dev/sd` are made at the first open and stay, so a card that nobody opens so takes no memory for them.
 
 `kernel/fs/card.c` has the requests to the driver, each with
 [`driver_retry`](drivers.md#driver_retry).

@@ -214,12 +214,6 @@
           planned: true
           model: opus
           needs: ["7.9.2", "7.10.1"]
-    - id: "7.11"
-      title: "`/dev/sd`, in fs: the bytes of the raw card and its details, only to read"
-      designed: true
-      planned: true
-      model: opus
-      needs: ["7.5.2.2"]
     - id: "7.12"
       title: "`input`"
       designed: true

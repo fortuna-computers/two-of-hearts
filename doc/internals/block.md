@@ -7,7 +7,8 @@ Each call says where, so a block has no position to share. A database is read an
 To go through a file from start to end, or to use the same code for a file and a device, open it as a
 [stream](stream.md). A file can be open in both ways at once, and all see each change at once.
 
-The blocks of the OS are those that somebody creates in [`/shared`](ipc.md), which are [in memory](memory-block.md).
+The blocks of the OS are those that somebody creates in [`/shared`](ipc.md), which are [in memory](memory-block.md),
+and the bytes of a card, [`/dev/sd/data`](fs.md#the-raw-card), only to read.
 
 - [Who writes at the same time](#who-writes-at-the-same-time)
 - [Mapping](#mapping)

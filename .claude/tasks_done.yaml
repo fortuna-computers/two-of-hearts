@@ -713,3 +713,7 @@
   title: "PC tool: `ls`, `cp`, `rm`"
   parent: "3.6.3"
   done: 2026-12-29
+- id: "7.11"
+  title: "`/dev/sd`, in fs: the bytes of the raw card and its details, only to read"
+  parent: "7"
+  done: 2026-12-29
