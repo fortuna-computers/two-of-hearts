@@ -118,6 +118,15 @@ How it works: `doc/internals/audio.md`.
   - The header's bytes per second and per frame aren't looked at. Why: they follow from the rest, and some programs write them wrong.
   - Measured on the Nano (5 ms of sound, 4 streams at 44,100 stereo, the drivers running): 245 µs, the slowest 382. It was 508 without `-O2` and with the position looked at in each sample.
 
+- **2026-12-30, The streams of notes (7.14.4).** (Claude's.) Behavior: `doc/internals/audio.md`.
+  - A stream that closes gives its fading notes to nobody (`synth_leave`). Why: a new stream gets the same place, and its messages would reach them.
+  - Those with a release of 0 are stopped then. Why: nobody could end them any more, and the speaker would stay on.
+  - Messages without a note don't turn the speaker on. Why: closing a stream, or choosing an instrument, would switch the amplifier on for 2 s.
+  - A write always wakes the thread. Why: waking it only when the queue was empty lost bytes that came while it was taking others, and the note never played.
+  - The notes of `do audio note` have a channel each, and their time is counted in samples. Why: they don't change each other, and a late piece doesn't make them shorter. A drum is let go after 200 ms, since some hold.
+  - Another rate than before, from another speaker, ends the notes that sound. Why: both platforms have 48,000, so nothing more was built.
+  - Measured on the Nano (5 ms of sound, the drivers running, 4 streams at 44,100 stereo): with 16 double notes of MIDI 1,205 µs, the slowest 1,379; with AdLib's waves and everything on 1,220. No margin for more voices or streams.
+
 ## Open design questions
 
-- To measure on the board: the time that notes and streams take together, for their largest numbers (7.14.4; each alone is above).
+None.
