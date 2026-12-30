@@ -312,10 +312,6 @@
           planned: true
           model: opus
           needs: ["5.10.4", "7.8.2.5", "7.15.3", "7.15.4", "7.15.5", "7.15.8", "7.15.9"]
-    - id: "7.29"
-      title: "`net`: the computer also answers to `two-of-hearts.local` (mDNS), for routers that don't pass its name on"
-      model: opus
-      needs: ["7.15"]
     - id: "7.16"
       title: "`bluetooth`"
       designed: true
