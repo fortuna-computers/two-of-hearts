@@ -34,3 +34,10 @@ How it behaves: `doc/internals/settings.md`.
   - Without a card, saving is a new error, "no card to save the settings on".
   - A late save that fails goes to the log and isn't tried again; the module keeps its value until the restart.
   - The key of the secrets is made at the first save, not at the first read. If the NVRAM fails, so does the save.
+- **2026-12-29, What building `/settings` settled (7.10.1).** (Claude.)
+  - A move to another database sends its copies before it takes the lock of the one they leave (`db-move.c`, `flush` in `database.c`). Why: saving `/settings/x` needs the lock of `/sd/settings/x`, so a move between the two would take it twice.
+  - Whether a file is the one that was read is told by its card, date and size, and never while the clock isn't set. Why: then all dates are the same, and a change of the same size would be missed. The cost: it is read at each opening.
+  - Subscribers hear of a file read again only if something in it changed.
+  - A file whose text is a list or a single value counts as broken: settings have names.
+  - A name can't begin or end with a dot. Why: FAT drops a dot at the end.
+  - `/settings/secrets` isn't found until 7.10.2. Why: nobody may save a password that isn't encrypted.
