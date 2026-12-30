@@ -28,6 +28,7 @@ How it works: `doc/internals/format.md`.
   - FAT32 has two copies of its table. Why: the second helps after damage; FatFs makes one if not told.
   - Files start at a multiple of 4 MB (FAT32) or 16 MB (exFAT). Why: flash is erased in large blocks, and writes that match them are faster.
   - Refused: a card too small for the format, or of 2 TB or more. Why: the partition table and our FatFs count sectors in 32 bits.
+  - (2026-12-30, Claude.) Without memory to work with, `format_card` is an error. Why: `f_mkfs` would allocate it, which can't be done after a crash.
   - No name (label) for the card. Why: `f_mkfs` doesn't write one. Another task if Andre wants it.
 - **2026-12-28, The small choices of `format` and `repair` (11.1.2, 11.2).** (Andre, Claude's picks.)
   - `format sd` chooses the format by size; `format sd fat32` and `format sd exfat` force one.
