@@ -225,6 +225,8 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **2026-12-30, In the text mode the driver shows only a grid of characters (14.4).** (Andre, Claude's proposal.) Characters with colors, and a cursor. The terminal (codes such as "move the cursor" or "red", and keys into input) is in a module above it, and the window manager's terminal window can use the same code, with other drawing. Why: the driver stays simple on every platform, and there is one terminal.
 
+- **2026-12-30, How the text mode looks (14.4).** (Andre.) The font Fortuna (7x14), the 16 ANSI colors, a cursor that is a green blinking block, and an empty border of one character around the whole screen. By calculation the text is then 135x36 at 960x540, 112x40 at 800x600 and 119x32 at 848x480.
+
 - **2026-12-30, Kshell no longer draws in the framebuffer (14.4, 14.5).** (Andre, Claude's proposal.) It gives characters to the driver. So it doesn't share the framebuffer, and the crash call starts the video again in the text mode instead of giving kshell a framebuffer; no search for free memory after a crash. Replaces DECISIONS "One framebuffer, shared with kshell" in what concerns kshell.
 
 - **2026-12-30, What the driver supports: 960x540, and 320x240 on both shapes of monitor.** (Andre.) 960x540 because it was tested (2.2.4, 2.2.5). Games are always 320x240, for now: at 2x on a 640x480 signal on 4:3, and at 2x inside 960x540 on widescreen, with black bars all around. Why: one size for every game, sharp pixels, and no change of signal on widescreen when a game opens. Rejected: inside 848x480 (bars only at the sides, but not sharp on a 1080p monitor); 360x270 (an unusual size that doesn't fill 4:3). Replaces the game mode of 320x180.
