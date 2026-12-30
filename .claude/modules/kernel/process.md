@@ -227,3 +227,8 @@ All are built: `doc/internals/calls.md`, `process.md`. The pointer that `thread_
 - **2026-12-26, The first thing that ends a program is the one reported (6.2.2).** A program stopped just before it calls exit is stopped, and the other way around. A fault of the processor is always told as a crash.
 - **2026-12-26, `processes_init` comes before the drivers start, and a stop before it still counts (6.2.2).** Ctrl-C can come while the kernel starts, and `--program` must then start nothing.
 - **2026-12-26, A program that had crashed or called exit when the pause came still ends during it (4.2.2).** Its event comes too. None of its own instructions runs any more, and holding it back would need code of its own.
+- **2026-12-30, What kshell sees of a program, as built (4.3.9.2).** What it says is in `doc/internals/process.md` "process_details" and the three after it; why it is so is in `kshell.md` "`ps 12` in detail (4.3.9)".
+  - The functions are in `look.c`, and each list is read by the file that owns it. Why: the lists stay private.
+  - `waits_since` says with a parameter whether the list is damaged. Why: `waits.c` is the resolver's, and doesn't know `LookResult`.
+  - What a thread waits for is read again if the lock that it wants changed meanwhile. Why: it could show as waiting for a lock that it has just got.
+  - `process_memory_free` takes the lock of the pieces. Why: kshell may be counting them.
