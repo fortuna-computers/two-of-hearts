@@ -108,6 +108,14 @@ How it works: `doc/internals/audio.md`.
   - `Bn 98`, `Bn 99` and `Bn 121` end the choice of a parameter. Why: files that set the makers' parameters would change how far a bend goes.
   - The reset also forgets the program's own instruments: everything as at first.
 
+- **2026-12-29, The samples and the mixer (7.14c).** (Claude's.) Behavior: `doc/internals/audio.md`.
+  - The gain goes down in a line that ends just before the first sample that is too loud. Why: nothing is cut, and there is no click.
+  - A stream whose samples have all come, by its header, plays without waiting for the close. Why: a short sound would wait for the 20 ms that it doesn't have.
+  - A driver that refuses something is tried again after 1 s. Only the first speaker is used.
+  - Without a driver, at most 1 s that was missed is caught up. Why: after a long pause the thread would swallow all at once.
+  - The header's bytes per second and per frame aren't looked at. Why: they follow from the rest, and some programs write them wrong.
+  - Measured on the Nano (5 ms of sound, 4 streams at 44,100 stereo, the drivers running): 245 µs, the slowest 382. It was 508 without `-O2` and with the position looked at in each sample.
+
 ## Open design questions
 
-- To measure on the board: the time that notes and streams take, for their largest numbers (7.14c, 7.14d; the synthesizer's is above).
+- To measure on the board: the time that notes and streams take together, for their largest numbers (7.14d; each alone is above).
