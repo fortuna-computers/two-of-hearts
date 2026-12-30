@@ -751,10 +751,11 @@ A crash while a line was being logged starts in the middle of that line.
 ```sh
 make nano-test                     # all of them
 make nano-test TESTS="lock dev"    # those whose names start with "lock" or "dev"
+make nano-test TESTS="user/"       # only the user tests
 make test-all                      # all of them, and the PC's at the same time
 ```
 
-The first two are `scripts/pc-link.py --nano test` ([PC tool](../user/pc-link.md#test)), in the
+The first three are `scripts/pc-link.py --nano test` ([PC tool](../user/pc-link.md#test)), in the
 Python of ESP-IDF, which can flash.
 
 The tests are not in the kernel: the board has the daily one, which is flashed only if it has another. The PC sends each
@@ -785,6 +786,9 @@ A test of a driver starts only the drivers that it needs, such as only the clock
 wait up to 1.9 s for the C6, which is still connecting ([When it fails](#when-it-fails)).
 
 For each failed test, what the board wrote is shown.
+
+After the kernel's tests come the [user tests](pc-tool.md#user-tests), `test/user/`, all in one normal start, which a reset
+begins. After a crash the board is reset, and the next one goes on. They take about 7 seconds, reset included.
 
 All the tests together should take at most 5 minutes, restarts included, building and flashing not. Passing that
 is no failure: the other tests still run, and the run ends with how long it took and by how much that

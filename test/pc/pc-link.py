@@ -25,7 +25,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "
 from pc_link import (AT_END, CREATE, EMPTY, END, NEW, READ, WRITE, Crashed, Emulator,  # noqa: E402
                      Ended, InUse, Link, LinkEnded, LinkError, Nano, OtherVersion, Refused, TimeLimit,
                      make_key)
-from pc_link import kernel_tests  # noqa: E402
+from pc_link import kernel_tests, user_test  # noqa: E402
 from pc_link.computer import DEFAULT_PORT  # noqa: E402
 from pc_link.library import FIELDS, NUMBERS, TextFunction, library  # noqa: E402
 from pc_link.resources import AT_ONCE, _in_order  # noqa: E402
@@ -477,8 +477,10 @@ def test_tool(folder):
                "FAILED  fails:crash\n", "kernel: CRASH: the test asked for it\n",
                "  the kernel crashed\n",
                "FAILED  fails:return\n", "  the test returned without test_end\n",
-               "FAILED  nobody\n", "no test nobody; they are in ", "RESULT: failed\n"],
-           "fails:check", "lock", "fails:crash", "fails:return", "nobody")
+               "FAILED  nobody\n", "no test nobody; they are in ",
+               "FAILED  user/nobody\n", "no test user/nobody; they are in ",
+               "ok      user/files (1 test)\n", "RESULT: failed\n"],
+           "fails:check", "lock", "fails:crash", "fails:return", "nobody", "user/nobody", "user/files")
     if not os.environ.get("SANITIZE"):  # with it, a busy PC may take the report as complete too soon
         expect(1, ["    crash at test/build/fails.c:"], "fails:crash")
     expect(1, ["FAILED  fails:never\n", "  waiting for ever\n", "got no answer in 5.0 s\n"],
@@ -486,6 +488,93 @@ def test_tool(folder):
     left = [path.parent.name for path in pathlib.Path("/proc").glob("[0-9]*/cmdline")
             if folder.encode() in read_or_nothing(path)]
     check(not left, f"emulators that go on: {left}")
+
+
+USER_TESTS = '''
+from pc_link import CREATE, WRITE
+from pc_link.user_test import check, not_threads, program_file, soon
+
+def start_echo(computer):
+    computer.write_file("/tmp/echo.prog", program_file("echo-input"))
+    program = computer.start_program("/tmp/echo.prog", pipes=("input", "output"))
+    program.input.write(b"from the program")
+    return program
+
+def programs(computer):
+    with computer.open_database("/proc") as programs:
+        return programs.keys()
+
+def test_check(computer):
+    start_echo(computer).wait_output("from the", soon())
+    computer.open_stream("/dev/log", WRITE).write(b"from the log")
+    check(1 == 2, "one is two")
+
+def test_error(computer):
+    {}["nothing"]
+
+def test_leaves(computer):
+    start_echo(computer)
+    computer.write_file("/tmp/ignores.prog", program_file("signals"))
+    program = computer.start_program("/tmp/ignores.prog", "i", "0", keep=True)
+    computer.wait_log(f"ready {program.number}", soon())
+    computer.make_folder("/tmp/folder")
+    computer.write_file("/tmp/folder/file", b"left")
+    check(len(programs(computer)) == 3, programs(computer))
+
+def test_finds_nothing(computer):
+    check(computer.list("/tmp") == [], computer.list("/tmp"))
+    check(len(programs(computer)) == 1, programs(computer))
+
+def test_crash(computer):
+    computer.run("fake", "crash")
+
+def test_after_crash(computer):
+    test_finds_nothing(computer)
+
+@not_threads
+def test_not_threads(computer):
+    pass
+'''
+
+
+def test_user_tests(folder):
+    """What runs the files of test/user, with files of this test."""
+    def write(name, text):
+        path = pathlib.Path(folder, name)
+        path.write_text(text)
+        return path
+
+    os.mkdir(folder)
+    user_test.set_kind(user_test.Kind(pathlib.Path(PROGRAMS), SOON_S))
+    emulator = user_test.UserEmulator(CRASHER, f"{folder}/two", environment={"TEST_CASE": "computer"})
+    good = write("good.py", USER_TESTS)
+    results = user_test.run_file(good, emulator.connect)
+    problems = {name: problem for name, problem, _ in results}
+    names = ["check", "error", "leaves", "finds_nothing", "crash", "after_crash"]
+    check(list(problems) == names + ["not_threads"] * (not os.environ.get("SANITIZE")), list(problems))
+    check({name for name in problems if problems[name]} == {"check", "error", "crash"}, problems)
+
+    line = USER_TESTS.split("\n").index('    check(1 == 2, "one is two")') + 1
+    for name, texts in (("check", [f"{good}:{line}: failed: one is two\n", "/tmp/echo.prog, wrote to its output:\n",
+                                   "    from the program\n", "the log:\n", "from the log"]),
+                        ("error", [f"{good}:", ": failed: KeyError: 'nothing'"]),
+                        ("crash", [": failed: the kernel crashed\n", "kernel: CRASH: "])):
+        for text in texts:
+            check(text in problems[name], f"{name}: no {text!r} in {problems[name]}")
+    count, lines = user_test.describe(results)
+    check(count == f"3 of {len(results)} tests" and "check:" in lines, f"{count} {lines}")
+
+    only = user_test.run_file(good, emulator.connect, "finds_nothing")
+    check([one[:2] for one in only] == [("finds_nothing", None)], only)
+    check("has no test nobody; it has: check error" in
+          str(catch(LinkError, user_test.run_file, good, emulator.connect, "nobody")), "a name that isn't there")
+    check(emulator.end() is None, "it ended well")
+
+    for name, text, expected in (("wrong.py", "def test_a(:\n", "SyntaxError"), ("none.py", "", "has no function test_*"),
+                                 ("late.py", "a = 1\nb = c\n", "late.py:2: failed: NameError")):
+        (test, problem, _), = user_test.run_file(write(name, text), emulator.connect)
+        check(test == "file" and expected in problem, problem)
+    check(emulator.end() is None, "none was started for them")
 
 
 def test_terminal(folder):
@@ -1558,7 +1647,7 @@ def test_nano(port):
 
 WITH_FOLDER = [test_one_emulator, test_in_use, test_killed, test_restart, test_bad_start, test_crash,
                test_kshell_script, test_kshell_after_crash,
-               test_empty_start, test_restart_empty, test_tests, test_test_in_whole_os, test_tool, test_terminal,
+               test_empty_start, test_restart_empty, test_tests, test_test_in_whole_os, test_tool, test_user_tests, test_terminal,
                test_resources, test_full_card, test_lost_database]
 WITHOUT = [test_structs, test_restart_while_paused, test_time_limit, test_crash_on_a_cable,
            test_crashed_before, test_kshell_of_a_crashed_board, test_kshell_late_answers,

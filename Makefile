@@ -102,9 +102,11 @@ TEST_LIBRARIES := $(patsubst %.c,$(BUILD)/test-build/%.so,$(wildcard test/platfo
 # Linked into each of them.
 TEST_COMMON := $(addprefix $(BUILD)/test-build/,test/build/entry.o test/check.o test/resource-files.o \
                  test/pc/program-file.o)
+# The tests that use the system from the PC, each file in an emulator.
+USER_NAMES   := $(patsubst test/%.py,test:%,$(wildcard test/user/*.py))
 # For test/run.sh. Only for recipes, after the build, which has already failed if the list is wrong.
-BUILD_NAMES   = $$(test/list-tests.py --names | sed 's/^/test:/')
-THREAD_NAMES  = $$(test/list-tests.py --names-threads | sed 's/^/test:/')
+BUILD_NAMES   = $$(test/list-tests.py --names | sed 's/^/test:/') $(USER_NAMES)
+THREAD_NAMES  = $$(test/list-tests.py --names-threads | sed 's/^/test:/') $(USER_NAMES)
 
 # Changes only when the version does, so that main.c, rom.c and kshell.c aren't compiled every time.
 VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)

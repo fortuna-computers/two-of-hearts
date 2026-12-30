@@ -20,6 +20,7 @@ own C files, in `build/pc/libpc-link.so`.
 - [Keyboard and mouse](#keyboard-and-mouse)
 - [Any call](#any-call)
 - [Kshell](#kshell)
+- [User tests](#user-tests)
 - [Exceptions](#exceptions)
 - [One user](#one-user)
 - [How it works](#how-it-works)
@@ -97,6 +98,8 @@ the crash the link sends no more packets, only what `type_in_kshell` sends. If t
   it. A line that had already come counts. For only new ones, take `after=len(computer.log)` before
   doing what causes the line. After a crash it raises `Crashed`, unless `after_crash=True`, for what
   kshell shows then.
+- `computer.read_output()`, only of an emulator after `start`: all that it wrote so far, as one text, also after it has
+  ended, until `close`.
 - `computer.follow_log()` gives each line as it comes, first those that had already come. After the
   last one it raises `Crashed`, when the report is complete, or `LinkEnded`.
 
@@ -351,6 +354,73 @@ opens, and all requests wait, without a limit. It happens when much data goes in
 when a script writes large pieces to a stream while another thread reads a file. `computer.link.paused` tells, and
 `computer.type_in_kshell("exit\r")` closes it; the requests then go on.
 
+## User tests
+
+Tests that use the whole system from the PC, as a user does, the same in the emulator and on the Nano. They are in
+`test/user/`, a file for each subject. Whoever builds something that a user can see adds a test there. This is
+`test/user/mouse.py`, whole:
+
+```python
+"""The mouse: its events reach the program that reads them."""
+from pc_link import Ended
+from pc_link.user_test import check, program_file, soon
+
+
+def test_events(computer):
+    computer.write_file("/tmp/read-events.prog", program_file("read-events"))
+    program = computer.start_program("/tmp/read-events.prog", "/dev/mouse/events", pipes=("output",))
+    program.wait_output("ready\n", soon())
+    computer.move_mouse(412, 230)
+    computer.click()
+    computer.wheel(2)
+    computer.wheel(-1)
+    lines = program.wait_output("w-\n", soon()).splitlines()
+    check(lines == ["@412 230", "l+", "l-", "w+", "w+", "w-"], f"all, in order: {lines}")
+    program.ask_to_stop()
+    end = program.wait(soon())
+    check(end == Ended("finished", 0), f'"stop" ends it: {end}')
+```
+
+```
+$ scripts/pc-link.py test user/files user/programs:stuck
+ok      user/files (1 test)
+ok      user/programs:stuck (1 test)
+RESULT: ok
+```
+
+A new file needs no list: `make test`, `test-threads`, `test-memory` and `nano-test` find it.
+
+**A test** is a function `test_*`, which gets a `computer`. They run in the order of the file, and each has a link of its
+own. After each one, the programs that it left are ended, and all in `/tmp` is removed.
+
+- **`check(condition, text)`** ends the test if the condition is false. Any exception is a failure too.
+- **`program_file(name)`** gives the bytes of a program of `test/programs/`, for this computer. `read-events` writes to its
+  `output` what comes in the stream of its argument, each message as a line, after the line `ready`, until "stop".
+- **`soon()`** is the limit, in seconds, for what should come at once: 60 in the emulator, 10 on the Nano. Only what hangs
+  reaches it. Wait for an event, never for a fixed time.
+- **`@not_threads`** before a test leaves it out of `make test-threads`, where a program that never calls the kernel can't
+  be ended.
+- Use only `/tmp`, never the card, which on the Nano has the user's files. Don't open kshell and don't restart the
+  computer.
+
+**In the emulator** each file gets a new one, without a card, at the same time as the kernel's tests. **On the
+[Nano](nano.md#tests)** they come after the kernel's, all in one normal start.
+
+For a test that fails, its line and what went wrong are shown, then what its programs wrote to their pipes, and the log:
+
+```
+FAILED  user/programs (1 of 3 tests)
+        stuck:
+            test/user/programs.py:61: failed: by force: Ended(how='finished', result=0)
+            the log:
+                3.120 pc-link: PC connected
+```
+
+After a crash of the kernel the log has the report, and the next test gets a new emulator, or the board after a reset.
+
+`scripts/pc_link/user_test.py` runs them: `run_file(path, connect)` for one file, where `connect` gives a new link to a
+computer. Its own tests are in `test/pc/pc-link.py`.
+
 ## Exceptions
 
 All are a `LinkError`.
@@ -414,6 +484,7 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
 | `terminal.py` | The tool's command `kshell`: the bytes of the line, without a `Link` |
 | `board_tests.py` | The tool's `--nano test`: flashing, resets, and the marks of `test/tests.txt` |
 | `kernel_tests.py` | Finds the files of the kernel's own tests, and [sends and runs them](emulator.md#how-a-test-runs) |
+| `user_test.py` | What the [user tests](#user-tests) use, and what runs a file of them |
 | `nano_link.py` | Links one of those tests for the address where the [board](nano.md#tests) puts it |
 | `structs.py` | The structs of the messages, in Python |
 | `library.py` | Loads `libpc-link.so`; `PC_LINK_LIBRARY` gives another path |

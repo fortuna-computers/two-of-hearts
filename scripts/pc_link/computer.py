@@ -368,6 +368,11 @@ class Emulator(Computer):
         _wait_answer(link, answer_limit)
         return cls(link, number)
 
+    def read_output(self):
+        """All that it wrote so far, only after start: also after the link ended, but before close."""
+        size = os.fstat(self._output.fileno()).st_size
+        return os.pread(self._output.fileno(), size, 0).decode("utf-8", "replace")
+
     def _leave(self):
         """After start it also stops the emulator; process.returncode then says how it ended."""
         self.link.close()

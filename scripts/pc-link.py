@@ -15,7 +15,7 @@ import time
 
 try:
     from pc_link import Crashed, Emulator, InUse, LinkEnded, LinkError, Nano, Refused, TimeLimit
-    from pc_link import board_tests, file_commands, kernel_tests, run_command
+    from pc_link import board_tests, file_commands, kernel_tests, run_command, user_test
     from pc_link.computer import DEFAULT_FOLDER, DEFAULT_PORT
     from pc_link.functions import EmulatorFunctions, NanoFunctions
     from pc_link.library import NUMBERS, ROOT
@@ -29,6 +29,7 @@ CHOICE = NUMBERS["INTROSPECTION_CHOICE"]
 
 LOOK_AGAIN_S = 0.5  # for a computer that is gone
 RESTART_S = 10
+USER_SOON_S = 60  # of a user test: only what never comes reaches it
 TEST_S = 150  # only for what hangs: a busy PC needs several times the usual
 END_S = 10
 # Not all: they would all wait for this one process, and with ThreadSanitizer fill a small memory.
@@ -420,6 +421,19 @@ def run_one_test(program, folder, name, limit):
     return lines
 
 
+def run_user_file(program, folder, name):
+    """In an emulator of its own. Returns how many tests, and the lines to show of those that failed."""
+    path, only = user_test.find(name)
+    emulator = user_test.UserEmulator(program, folder)
+    try:
+        results = user_test.run_file(path, emulator.connect, only)
+    finally:
+        problem = emulator.end()
+    if problem:
+        results.append(("the end", problem, 0))
+    return user_test.describe(results)
+
+
 def run_test(options):
     if options.flash:
         if not options.nano or options.names:
@@ -431,24 +445,31 @@ def run_test(options):
     elif options.names:
         run_emulator_tests(options)
     else:
-        raise Failure("which tests? They are in test/tests.txt")
+        raise Failure("which tests? They are in test/tests.txt, and in test/user as user/NAME")
 
 
 def run_emulator_tests(options):
     """Several at once, in one process, but shown in the order of the names."""
 
+    program = options.program.resolve()
+    user_test.set_kind(user_test.Kind(program.parent / "test/programs", USER_SOON_S))
+
     def run(i, name):
+        """What goes after the name, and the lines to show if it failed."""
         try:
-            return run_one_test(options.program.resolve(), f"{folder}/{i}", name, options.limit)
+            if user_test.is_name(name):
+                count, lines = run_user_file(program, f"{folder}/{i}", name)
+                return f" ({count})", lines
+            return "", run_one_test(program, f"{folder}/{i}", name, options.limit)
         except Exception as error:  # such as no emulator there
-            return [f"{type(error).__name__}: {error}"]
+            return "", [f"{type(error).__name__}: {error}"]
 
     failed = 0
     with tempfile.TemporaryDirectory() as folder, \
             concurrent.futures.ThreadPoolExecutor(TESTS_AT_ONCE) as pool:
         os.environ["XDG_RUNTIME_DIR"] = folder  # where the file that says who uses it stays behind
-        for name, lines in zip(options.names, pool.map(run, *zip(*enumerate(options.names)))):
-            print(f"{'FAILED' if lines else 'ok    '}  {name}")
+        for name, (note, lines) in zip(options.names, pool.map(run, *zip(*enumerate(options.names)))):
+            print(f"{'FAILED' if lines else 'ok    '}  {name}{note}")
             for line in lines:
                 print(f"        {line}")
             sys.stdout.flush()
@@ -630,7 +651,8 @@ def read_options():
     command.set_defaults(run=run_reset)
 
     command = commands.add_parser("test", help="run some of the kernel's own tests, listed in "
-                                  "test/tests.txt, each in a new emulator, or on the Nano")
+                                  "test/tests.txt, or user tests, such as user/files, each in a new "
+                                  "emulator, or on the Nano")
     command.add_argument("names", metavar="NAME", nargs="*",
                          help="a test; on the Nano, all that start with it, or all without any")
     command.add_argument("--program", metavar="FILE", type=pathlib.Path,

@@ -1,4 +1,4 @@
-"""The kernel's own tests on the Nano, one after the other, with flashing and resets: the command
+"""The kernel's own tests on the Nano, one after the other, with flashing and resets, then the user tests: the command
 test of pc-link.py with --nano. Description: doc/internals/nano.md "Tests"."""
 import concurrent.futures
 import re
@@ -6,7 +6,7 @@ import subprocess
 import sys
 import time
 
-from . import kernel_tests, nano_link
+from . import kernel_tests, nano_link, user_test
 from .computer import Nano
 from .functions import OS_ELF, elf_hash
 from .library import ROOT
@@ -15,10 +15,12 @@ from .link import (CRASH_MARK, CRASH_QUIET_S, START_MARK, Crashed, LinkEnded, Li
 
 LIST = ROOT / "test/tests.txt"
 BUILD = ROOT / "build/nano/os"
+PROGRAMS = ROOT / "build/nano/programs"
 FLASH_BAUD = 3000000
 
 START_S = 5  # from a reset until the board answers
 TEST_S = 30
+USER_SOON_S = 10  # in a user test, only what hangs takes so long
 ANSWER_S = 5  # from a line typed in kshell to its answer; a restart takes the longest
 BEFORE = "before: "  # of an expected text: it comes before the CRASH line
 SILENT_S = 1  # after a crash: a board that restarts writes again sooner
@@ -47,14 +49,20 @@ class Test:
 
 
 def choose_tests(names):
-    """Those of the board whose names start with one of these, or all."""
+    """The kernel's, and the names of the user tests: those that start with one of these, or all. A user test's may
+    also be only one of a file, such as user/programs:stuck."""
     lines = LIST.read_text().splitlines()
     tests = [Test(line) for line in lines if line.strip() and not line.startswith("#")]
     tests = [test for test in tests if test.mark != "skip"]
+    user_names = user_test.list_names()
+    chosen = [name for name in user_names if not names or name.startswith(tuple(names))]
     for name in names:
-        if not any(test.name.startswith(name) for test in tests):
-            raise LinkError(f"no test of the board starts with {name}; they are in {LIST}")
-    return [test for test in tests if not names or test.name.startswith(tuple(names))]
+        if user_test.is_name(name) and ":" in name:
+            user_test.find(name)  # or it says that there is no such file
+            chosen.append(name)
+        elif not any(one.startswith(name) for one in [*(test.name for test in tests), *user_names]):
+            raise LinkError(f"no test of the board starts with {name}; they are in {LIST} and {user_test.FOLDER}")
+    return [test for test in tests if not names or test.name.startswith(tuple(names))], chosen
 
 
 # ---- The board, just reset ----
@@ -342,34 +350,57 @@ class Battery:
         return result.problem, output
 
 
-def run_tests(port, names):
-    """Flashes them first if the board has something else. Returns whether all passed."""
-    tests = choose_tests(names)
-    flash_if_needed(port)
+def show_result(name, note, failed, lines):
+    print(f"{'FAILED' if failed else 'ok    '}  {name} ({note})")
+    for line in lines:
+        print(f"        {line}")
+    sys.stdout.flush()
+
+
+def run_kernel_tests(port, tests):
+    """Returns how many failed."""
     battery = Battery(port)
     failed = 0
-    start = time.monotonic()
     try:
         for test in tests:
-            test_start = time.monotonic()
+            start = time.monotonic()
             problem, output = battery.run(test)
-            seconds = time.monotonic() - test_start
-            if problem:
-                failed += 1
-                print(f"FAILED  {test.name} ({problem}, {seconds:.1f} s)")
-                for line in output:
-                    print(f"        {line}")
-            else:
-                print(f"ok      {test.name} ({seconds:.1f} s)")
-            sys.stdout.flush()
+            seconds = f"{time.monotonic() - start:.1f} s"
+            failed += bool(problem)
+            show_result(test.name, f"{problem}, {seconds}" if problem else seconds, problem, output)
     finally:
         battery.close()
+    return failed
 
+
+def run_user_tests(port, names):
+    """In one normal start, which the first one causes. Returns how many files failed."""
+    user_test.set_kind(user_test.Kind(PROGRAMS, USER_SOON_S))
+    board = user_test.UserBoard(port)
+    failed = 0
+    for name in names:
+        start = time.monotonic()
+        path, only = user_test.find(name)
+        count, lines = user_test.describe(user_test.run_file(path, board.connect, only))
+        failed += bool(lines)
+        show_result(name, f"{count}, {time.monotonic() - start:.1f} s", lines, lines)
+    return failed
+
+
+def run_tests(port, names):
+    """Flashes the kernel first if the board has something else. Returns whether all passed."""
+    tests, user_names = choose_tests(names)
+    flash_if_needed(port)
+    start = time.monotonic()
+    failed = run_kernel_tests(port, tests) if tests else 0
+    failed += run_user_tests(port, user_names)
+
+    count = len(tests) + len(user_names)
     total = round(time.monotonic() - start)
     if failed:
-        print(f"{failed} of {len(tests)} failed, {total} s")
+        print(f"{failed} of {count} failed, {total} s")
     else:
-        print(f"all {len(tests)} passed, {total} s")
+        print(f"all {count} passed, {total} s")
     if total > ALL_S:  # test/all.sh looks for these first words
         print(f"over the limit: the board's tests took {total} s, {total - ALL_S} s more than {ALL_S} s")
     return not failed

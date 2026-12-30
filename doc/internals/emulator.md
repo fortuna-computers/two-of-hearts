@@ -551,15 +551,17 @@ make test-all      # these four and the board's
 With glibc 2.44, ThreadSanitizer looks for the key of a `jmp_buf` where it no longer is, and would
 end the emulator at its first `siglongjmp`; `platform/pc/tsan.c` puts the key there.
 
-There are two kinds:
+There are three kinds:
 
 - **The kernel's own tests**, in `test/platform/`, `test/kernel/` and `test/kshell/`: only common
   code. They also run on the [board](nano.md#tests). `test/tests.txt` lists them, and the PC
   [sends each one](#how-a-test-runs) to an emulator.
 - **The emulator's**, in `test/pc/`: only for the PC. Each is a program with its own `kernel_main`,
   or a script that runs such programs.
+- **The user tests**, in `test/user/`: Python files that [use the whole system from the PC](pc-tool.md#user-tests), here
+  and on the board.
 
-They run all at once, but of the first kind only as many as the PC has cores, each with an empty
+They run all at once, but of the first and the last kind only as many as the PC has cores, each with an empty
 home folder, so they never touch
 `~/.two-of-hearts`. They start with `--no-card`, and those that need a card put it in themselves: do the
 same when you run one of the second kind by hand. The window's tests use an SDL display that nobody sees, and speakers that

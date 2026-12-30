@@ -22,7 +22,7 @@ scripts/pc-link.py type "hello"          # types; also key and mouse
 scripts/pc-link.py kshell "show fs"      # runs a command of kshell
 scripts/pc-link.py kshell                # kshell there, in this terminal
 scripts/pc-link.py restart               # restarts the computer
-scripts/pc-link.py test lock             # runs a test of the kernel, in a new emulator
+scripts/pc-link.py test lock user/files  # runs tests, each in a new emulator
 ```
 
 It needs what `make` builds, from the same version as the emulator.
@@ -313,7 +313,8 @@ It restarts the computer, and ends when it answers again, or after 10 s with an 
 
 ## test
 
-It runs some of the kernel's own tests, which `test/tests.txt` lists. It needs `make test-build`.
+It runs some of the kernel's own tests, which `test/tests.txt` lists, or [user tests](../internals/pc-tool.md#user-tests),
+which are the files of `test/user/`. It needs `make test-build`.
 
 ```
 $ scripts/pc-link.py test lock queue
@@ -324,9 +325,10 @@ RESULT: ok
 
 - Each test gets a new emulator with a temporary folder, so `--dir` doesn't count. As many run at once as the PC has cores.
 - For one that fails, what the emulator wrote is shown. A crash is a failure, with its report.
-- What follows a `:` in a name goes to the test as an argument.
+- What follows a `:` in a name goes to the test as an argument. `user/files` is all the tests of `test/user/files.py`, and
+  `user/programs:stuck` only one of them.
 - `test` without a name does nothing here.
-- `--limit SECONDS`: the most that each may take, 150 if not given.
+- `--limit SECONDS`: the most that each test of the kernel may take, 150 if not given.
 - `--program FILE`: another emulator, such as `build/pc-threads/emulator`. The tests are those of the folder `tests`
   beside it, and [fit only it](../internals/emulator.md#how-a-test-runs).
 

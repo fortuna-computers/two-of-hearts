@@ -88,6 +88,7 @@ The arguments: `$ARGUMENTS`. If they start with `--recheck`, follow only the Una
   the conversation, for me to paste into a session there (no file).
 
 ## Tests (in plans)
+- A task that a user can see adds a user test in `test/user/` (`doc/internals/pc-tool.md` "User tests").
 - Write tests from the use cases / business rules I give. Look actively for corner cases;
   when the right behavior isn't clear, ask me.
 - If I don't have an answer yet, don't block: pick a reasonable provisional behavior and
