@@ -239,13 +239,24 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **2026-12-30, Kshell no longer draws in the framebuffer (14.4, 14.5).** (Andre, Claude's proposal.) It gives characters to the driver. So it doesn't share the framebuffer, and the crash call starts the video again in the text mode instead of giving kshell a framebuffer; no search for free memory after a crash. Replaces DECISIONS "One framebuffer, shared with kshell" in what concerns kshell.
 
+- **2026-12-30, Who ends the text mode when kshell closes (14.5).** (Andre, Claude's proposal.) The module `screen`: kshell gives the screen back with the text still showing, and the module calls `graphics_close_text`, whose answer says whether its picture is still there. While the type has no module (until 14.9), kshell ends it. Why: the module redraws only if the picture was lost, and a full-screen game keeps its framebuffer. Rejected: kshell ending it first; the module would never see the answer, and would have to set the mode and redraw everything each time.
+
+- **2026-12-30, Kshell in the text mode, the smaller choices (14.5).** (Andre, Claude's proposal.)
+  - It keeps the mode that it finds. With none set, it sets 960x540, or 800x600 if the monitor refuses it.
+  - Until 14.9 it still leaves a black picture at the start, so that the monitor has a signal.
+  - The crash call that gave kshell a framebuffer goes away, since nothing else uses it.
+  - If the text mode doesn't open, the log says so and kshell shows only in the terminal. With `--no-framebuffer` it shows on the screen too.
+
+- **2026-12-30, What the text mode must pass on the board (14.15).** (Andre, Claude's proposal.) No late buffer and the slowest within 90% of its time, for 60 s, with the grid and the font in internal RAM, while the other core copies PSRAM at 9 MB/s at 960x540 and at 18 at 800x600: the limits measured for the framebuffer. PSRAM for them, and 18 MB/s at 960x540, are only measured. If it fails, Andre decides how to go on, before 14.8.
+
+- **2026-12-30, The Nano's driver comes in parts (14.16, 14.8, 14.7).** (Andre, Claude's proposal.) First the picture, with a plain `copy` (14.16), then the text mode (14.8), and only then paced copies and the game mode (14.7). Why: kshell shows on the monitor without waiting for the test of the games (14.6), nor for what gives while the network receives, which matters less while nothing but kshell is on the screen.
+
 - **2026-12-30, What the driver supports: 960x540, and 320x240 on both shapes of monitor.** (Andre.) 960x540 because it was tested (2.2.4, 2.2.5). Games are always 320x240, for now: at 2x on a 640x480 signal on 4:3, and at 2x inside 960x540 on widescreen, with black bars all around. Why: one size for every game, sharp pixels, and no change of signal on widescreen when a game opens. Rejected: inside 848x480 (bars only at the sides, but not sharp on a 1080p monitor); 360x270 (an unusual size that doesn't fill 4:3). Replaces the game mode of 320x180.
 
 - **2026-12-30, Other video hardware may be much more modest, or better.** (Andre.) The minimum isn't defined; perhaps 320x200 with 2 bits per pixel, if it doesn't make much extra work. Some day 1024x768 with 16 bits, perhaps with an FPGA. Neither is to be supported now, only kept in mind; 16 bits, which has no palette and changes all the drawing code, waits for that hardware.
 
 ## Open design questions
 
-- **How the module `screen` learns that its picture stayed** when kshell gives the screen back (14.9): to the module the device goes away and comes again. Claude's idea: it calls `graphics_close_text` then, whose answer says so.
 - **Which module has the terminal** (7.30): a new one or an existing one, and its name. Also how the keys reach the shell while there is no window manager.
 - **Video on a separate or weaker card**: `.claude/video-card.md`. Until the code changes, the entries "The screen driver's calls" (14.2) and "One framebuffer, shared with kshell" (14.5, on the Nano 14.8) of DECISIONS still hold.
 - **A windowed game where the driver has no game rectangle.** The module copies it, but showing at 2x is the driver's work, never the module's (both 2026-12-30, above). So is it shown at its own size, 320x240, or does `copy` get a 2x option? To settle with the windows (14.10).

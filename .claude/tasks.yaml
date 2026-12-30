@@ -444,21 +444,25 @@
       title: "Kshell uses the text mode, also after a crash"
       designed: true
       design: .claude/modules/kernel/video.md
-      model: opus
+      planned: true
+      model: sonnet
       needs: ["14.4"]
+      conflicts_with: ["14.3"]
     - id: "14.6"
       title: "Bring-up: the palette lookup doubles a game's 320x240, full screen and in a window, in time"
       model: opus
       needs_user: "Andre must look at the picture on the monitor"
     - id: "14.7"
-      title: "Nano: the driver `graphics`, with paced copies and the game mode"
+      title: "Nano: `graphics` gets paced copies and the game mode"
       model: opus
-      needs: ["5.4.1", "5.4.2", "5.4.3", "14.2", "14.6"]
+      needs: ["14.6", "14.16"]
       needs_user: "What gives while the network receives isn't settled (.claude/OPEN_QUESTIONS.md)"
     - id: "14.8"
       title: "Nano: the text mode of `graphics`, also after a crash"
+      designed: true
+      design: .claude/modules/kernel/video.md
       model: opus
-      needs: ["14.4", "14.7", "14.15"]
+      needs: ["14.4", "14.5", "14.15", "14.16"]
     - id: "14.9"
       title: "The module `screen`: `/dev/screen`, with the video mode, the pixels and the palette"
       model: opus
@@ -489,5 +493,12 @@
       title: "Bring-up: a text picture made line by line from the characters, in time, at 960x540 and 800x600"
       designed: true
       design: .claude/modules/kernel/video.md
+      planned: true
       model: opus
       needs_user: "Andre must look at the picture on the monitor, only at the end"
+    - id: "14.16"
+      title: "Nano: the driver `graphics`, first with the picture only: the modes, the framebuffer, the palette and a plain `copy`"
+      designed: true
+      design: .claude/modules/kernel/video.md
+      model: opus
+      needs: ["5.4.1", "14.2"]
