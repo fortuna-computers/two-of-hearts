@@ -395,10 +395,25 @@
         - id: "11.1.2"
           title: "`format`, the command of kshell: asks, ends the OS, formats the card"
           designed: true
-          needs: ["11.1.1"]
+          subtasks:
+            - id: "11.1.2.1"
+              title: "The disk's crash calls: `crash_disk_describe`, and all three in the emulator's card"
+              planned: true
+              model: sonnet
+            - id: "11.1.2.2"
+              title: "`crash_disk_describe` on the Nano"
+              planned: true
+              model: opus
+              needs: ["11.1.2.1"]
+            - id: "11.1.2.3"
+              title: "The command `format`, in the emulator and on the Nano, whose card it erases"
+              planned: true
+              model: opus
+              needs: ["11.1.1", "11.1.2.1", "11.1.2.2"]
     - id: "11.2"
       title: "`repair`, a command of kshell: checks a FAT card and frees lost space"
       designed: true
+      needs: ["11.1.2.3"]
     - id: "11.3"
       title: "`play`, a shell program that plays WAV, MP3 and `.mid` files"
       needs: ["7.14", "10.1"]

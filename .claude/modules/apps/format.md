@@ -2,7 +2,7 @@
 
 Kshell's command that prepares a card as FAT32 or exFAT. General decisions: DECISIONS "No `/mounts`: `format` and `repair` are commands of kshell".
 
-Two parts, both in `kshell/`: the formatting code (11.1.1), which knows only sectors, and the command around it (11.1.2), which asks for confirmation, ends the OS (DECISIONS "`format` and `repair` end the operating system"), gives the code the card's sectors and talks to the user. Why: the first can be tested alone, on images.
+Two parts, both in `kshell/`: the formatting code (11.1.1), which knows only sectors, and the command around it (11.1.2.3), which asks for confirmation, ends the OS (DECISIONS "`format` and `repair` end the operating system"), gives the code the card's sectors and talks to the user. Why: the first can be tested alone, on images.
 
 ## Code map
 
@@ -38,3 +38,12 @@ How it works: `doc/internals/format.md`.
   - Before the question: no card, a read-only one, a PC folder in the emulator, or one that `repair` doesn't know yet (exFAT) is an error, and the OS goes on.
   - They show their progress, and can't be cancelled.
   - `repair` stops at an error, says what it had already fixed, and leaves the "not finished" mark.
+- **2026-12-30, How `format` ends the OS and reaches the card (11.1.2).** (Andre, Claude's picks.) `repair` (11.2) does the same, after fs has saved.
+  - The OS ends as in a crash: every other thread is frozen where it is, and kshell uses the card's crash calls. Why: one path with or without a crash, so each `format` also tests the one for after a crash; and nothing can interfere. The cost: the keyboards are frozen too, so the last key, to restart, comes from the terminal or the cable, or one uses the reset button. Rejected: an orderly stop with the drivers alive (two ways to reach the card, and code to stop each module).
+  - A third crash call, `crash_disk_describe`, asks the card itself for its size and name. Why: a wrong size would write a broken format, and the card may have been swapped. Rejected: what fs remembers, from a kernel that just crashed.
+  - The formatting code first runs against nothing, only counting. Why: a refused size is known while the OS is alive, and the progress can be a percentage.
+  - After the freeze the card is asked again who it is; another one isn't formatted.
+  - After an error a key restarts too, as after a success.
+  - A script needs `-y`, gets the result as the answer, and then gives `restart` itself. Why: nobody is there to press a key.
+  - Only `sd` for now, since there is one slot.
+  - Developing it erases the card that is in the board, without asking Andre again.
