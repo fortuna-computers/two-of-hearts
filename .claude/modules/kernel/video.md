@@ -192,6 +192,8 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
   - `copy`, "show these pixels in this rectangle", becomes required, and is a command that can be sent to the card. The framebuffer's address becomes optional.
   - A pixel stays one byte with a palette number, also where there are fewer colors: the driver packs them.
   - The card's memory may be very small. The buffers of the windows, and of games, are in the computer's memory; room for them on the card is a plus that nothing may count on.
+  - Two pictures are optional: the driver says whether it has them, and the applications follow. Why: two pictures of 320x240 take 154 KB, more than a small card may have. (Andre.)
+  - Showing something at 2x is the driver's work, never the module's: the pixels go to it at their own size. Why: a game of 320x240 at 60 frames/s is then 4.6 MB/s instead of 18.4, which neither the Nano's copies nor a card over SPI could take. On the Nano it needs the palette lookup to double (below, to test). (Andre.)
   - Until 5.5 or a task before it changes it, `kernel/devices/screen.h` has the older interface.
 
 - **2026-12-30, What the driver supports: 960x540, and 320x240 on both shapes of monitor.** (Andre.) 960x540 because it was tested (2.2.4, 2.2.5). Games are always 320x240, for now: at 2x on a 640x480 signal on 4:3, and at 2x inside 960x540 on widescreen, with black bars all around. Why: one size for every game, sharp pixels, and no change of signal on widescreen when a game opens. Rejected: inside 848x480 (bars only at the sides, but not sharp on a 1080p monitor); 360x270 (an unusual size that doesn't fill 4:3). Replaces the game mode of 320x180.
