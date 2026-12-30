@@ -57,6 +57,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 
 ## Decisions
 
+- **2026-12-30, The log's line about a screen without a framebuffer (14.2).** Once per screen, also when kshell only makes it black at the start: kshell borrows the same screen every time it opens.
 - **2026-12-26, The terminal, as built (4.2.4).**
   - One character is always one column: those of two columns or of none (Chinese, emoji, joining accents) show as `?`. Why: the line, the rows of `less` and later the display's grid count characters.
   - The colors are reset after each piece of text. Why: the emulator may end at any moment, and the terminal must be clean then.
