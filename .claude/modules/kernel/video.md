@@ -176,6 +176,27 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - No buffer late or over 90%, no frame lost, no picture shifted. But receiving leaves almost no margin, and it wasn't tried together with the card or with copies of PSRAM (OPEN_QUESTIONS).
    - On the monitor (Andre), with lines and shapes: fine all the time.
 
+11. 14.15, done 2026-12-30 (`bringup/vga-text`): the text mode's picture made in the interrupt from a grid of cells and the font, every cell with a random character and colors, code in PSRAM, buffers of 10 lines. Two full runs; the slowest buffer, in % of its time (296.3 us at 960x540, 264 at 800x600):
+
+   | Case | Copying | Slowest | Of one core |
+   |---|---|---|---|
+   | 960x540, picture (to compare) | nothing | 70.0%, 70.0% | 67% |
+   | text in internal RAM | nothing | 54.3%, 54.3% | 49% |
+   | text in internal RAM | 9 MB/s, 60 s | 67.0%, 66.6% | 50% |
+   | text in internal RAM | 18 MB/s, 60 s | 67.4%, 67.1% | 52% |
+   | text in PSRAM | nothing | 54.6%, 54.6% | 49% |
+   | text in PSRAM | 9 MB/s, 60 s | 68.5%, 68.2% | 51% |
+   | 800x600, picture (to compare) | nothing | 66.3%, 66.2% | 62% |
+   | text in internal RAM | nothing | 51.6%, 50.7% | 45% |
+   | text in internal RAM | 18 MB/s, 60 s | 65.0%, 65.0% | 48% |
+   | text in PSRAM | 18 MB/s, 60 s | 76.0%, 75.2% | 49% |
+   | 960x540, picture to text and back 100 times | 9 MB/s | 83.3%, 83.1% | 60% |
+   | 800x600, the same | 18 MB/s | 81.4%, 82.6% | 58% |
+
+   - No buffer late or over 90%, no frame lost, no picture shifted, and the framebuffer intact after the changes. So the text costs less than the picture, and PSRAM would do for the grid and the font too.
+   - The font has 383 characters: 5.4 KB. The grid takes 19 KB at 960x540 and 18 at 800x600.
+   - On the monitor (Andre): a full page of text, the 16x16 colors, the border, and the picture and the text in turns, at both sizes: all perfect.
+
 ## Code map
 
 | File | What it has |
@@ -184,6 +205,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 | `platform/pc/graphics.c` | The emulator's driver |
 | `platform/shared/text-grid.c`, `.h` | The grid of the text mode, and its picture a line at a time |
 | `kernel/utilities/font.c`, `font.h` | Fortuna 7x14 |
+| `bringup/vga-text/main/text.c`, `video.c` | Test firmware: the lines of text made in the video's interrupt, and the two signals (14.15) |
 
 ## Decisions
 
@@ -229,7 +251,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **2026-12-30, The text mode is for kshell, and for the shell until there is a window manager (14.4).** (Andre.) It isn't the way text programs run once the GUI exists: that is still a terminal window. Changes DECISIONS "No dumb terminal and no text mode".
 
-- **2026-12-30, On the Nano, the text mode makes each line of the picture from the characters (14.4).** (Andre, Claude's idea.) As old PCs did: the lookup that fills the line buffers reads a grid of characters and the font, not a framebuffer. Why: the picture underneath stays untouched while kshell is open, and after a crash no memory for a framebuffer has to be found. By calculation the grid takes 16 to 21 KB at 960x540, with 3 or 4 bytes per character (137x38), and the font 9 KB. It depends on a test on the board (14.15): the time per line isn't measured.
+- **2026-12-30, On the Nano, the text mode makes each line of the picture from the characters (14.4).** (Andre, Claude's idea.) As old PCs did: the lookup that fills the line buffers reads a grid of characters and the font, not a framebuffer. Why: the picture underneath stays untouched while kshell is open, and after a crash no memory for a framebuffer has to be found. By calculation the grid takes 16 to 21 KB at 960x540, with 3 or 4 bytes per character (137x38), and the font 9 KB. Measured on the board: "Bring-up", 14.15.
 
 - **2026-12-30, In the text mode the driver shows only a grid of characters (14.4).** (Andre, Claude's proposal.) Characters with colors, and a cursor. The terminal (codes such as "move the cursor" or "red", and keys into input) is in a module above it, and the window manager's terminal window can use the same code, with other drawing. Why: the driver stays simple on every platform, and there is one terminal.
 
@@ -257,6 +279,8 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
   - If the text mode doesn't open, the log says so and kshell shows only in the terminal. With `--no-framebuffer` it shows on the screen too.
 
 - **2026-12-30, What the text mode must pass on the board (14.15).** (Andre, Claude's proposal.) No late buffer and the slowest within 90% of its time, for 60 s, with the grid and the font in internal RAM, while the other core copies PSRAM at 9 MB/s at 960x540 and at 18 at 800x600: the limits measured for the framebuffer. PSRAM for them, and 18 MB/s at 960x540, are only measured. If it fails, Andre decides how to go on, before 14.8.
+
+- **2026-12-30, How the Nano makes a line of text in time (14.15).** (Claude, measured.) Two cells at a time, as 7 whole words, with no branch on the letters' bits: each pair of pixels is `paper ^ (contrast & mask)`. The simple loop, pixel by pixel with a choice of ink or paper, took 11.7 cycles per pixel and was late with nothing else running. So the grid starts at an even pixel: at 960x540 the border is 8 pixels at the left and 7 at the right, while the emulator has 7 and 8.
 
 - **2026-12-30, The Nano's driver comes in parts (14.16, 14.8, 14.7).** (Andre, Claude's proposal.) First the picture, with a plain `copy` (14.16), then the text mode (14.8), and only then paced copies and the game mode (14.7). Why: kshell shows on the monitor without waiting for the test of the games (14.6), nor for what gives while the network receives, which matters less while nothing but kshell is on the screen.
 
