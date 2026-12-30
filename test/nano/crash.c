@@ -21,14 +21,14 @@ static void write_to_8(void)
 
 static void write_to_code(void)
 {
-    *(volatile uint16_t *)(uintptr_t)write_to_8 = 0;
+    /* The kernel's own, as below. */
+    *(volatile uint16_t *)(uintptr_t)mem_alloc = 0;
 }
 
 static void write_to_constant(void)
 {
-    static const volatile int constant = 5;
-
-    *(volatile int *)&constant = 6;
+    /* The kernel's own: those of a test are in memory like any other. */
+    *(volatile char *)error_text(ERROR_NO_MEMORY) = 6;
 }
 
 static void jump_to_null(void)

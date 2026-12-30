@@ -145,7 +145,7 @@ is only in the terminal.
 | `date` | shows the [date and time](#date-and-time) |
 | `date 2026-12-28 14:30` | sets them |
 | `log` | shows the kernel's log, from its end |
-| `restart` | stops everything and starts the computer again |
+| `restart` | stops everything and starts the computer again. `restart empty`: without drivers and programs, [for a test](../internals/emulator.md#how-a-test-runs) |
 | `exit` | leaves kshell |
 
 A word with spaces goes between quotes: `"two words"`. Inside them, `\"` is a quote.

@@ -19,7 +19,7 @@ The module `ipc` (tasks 7.6.1 and 7.6.2): the names and owners of the streams, b
 | `kernel/process/owned-folder.h`, `.c` | The `shared` of a program or thread, and `process` calling the three functions |
 | `test/kernel/process-shared.c` | Those of programs and threads, with programs: `test/programs/use-shared.c`. Only in the emulator |
 | `test/kernel/ipc.c` | `/shared` through the `db_`, `stream_` and `block_` calls; folders that end, given by a module of the test; threads; the speed of a flush |
-| `test/kernel/ipc-folders.c` | `/shared` as a folder: the options, what it tells, moving. Only in the emulator: the board's test build has no room |
+| `test/kernel/ipc-folders.c` | `/shared` as a folder: the options, what it tells, moving |
 | `test/kernel/ipc-things.h` | What the two share |
 
 ## Decisions
@@ -53,7 +53,7 @@ The module `ipc` (tasks 7.6.1 and 7.6.2): the names and owners of the streams, b
   - A stream removed by hand has no owner any more, so the end of its folder doesn't give `ERROR_GONE`.
   - When an owner ends, who subscribed to one of its open folders is told.
   - The size of a database is measured by writing its text. Why: 0.8 ms on the Nano for 2 KB, under the plan's 1 ms; 37 ms for 100 KB.
-  - The tests that don't depend on the platform are in `ipc-folders.c`, only for the emulator. Why: the board's test build has no room.
+  - The tests that don't depend on the platform are in `ipc-folders.c`, only for the emulator. Why.
 
 - **2026-12-29, Small choices of the `shared` of programs and threads (7.6.2).** (Claude's.)
   - One small type for both owners, `OwnedFolder`: the folder is taken out with the lock of the list, and ended without it. Why: a stop and an end at the same time can't both end it, and who waits is woken without that lock.

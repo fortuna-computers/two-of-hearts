@@ -185,23 +185,25 @@ static void test_stack(void)
 /* ---- Addresses ---- */
 
 static int variable = 1;
-static const char constant[] = "a constant";
 
 static void test_accessible(void)
 {
     int local = 0;
     char *block = mem_alloc(100 * KB);
     const char *last = (const char *)UINTPTR_MAX;
+    /* The kernel's own: on the Nano those of a test are in memory like any other. */
+    const char *constant = error_text(ERROR_NO_MEMORY);
+    const void *code = (const void *)mem_alloc;
 
     CHECK(mem_accessible(&variable, sizeof variable, false));
     CHECK(mem_accessible(&variable, sizeof variable, true));
     CHECK(mem_accessible(&local, sizeof local, true));
     CHECK(mem_accessible(block, 100 * KB, false));
     CHECK(mem_accessible(block, 100 * KB, true));
-    CHECK(mem_accessible(constant, sizeof constant, false));
-    CHECK(!mem_accessible(constant, sizeof constant, true));
-    CHECK(mem_accessible((const void *)test_accessible, 4, false));
-    CHECK(!mem_accessible((const void *)test_accessible, 4, true));
+    CHECK(mem_accessible(constant, 4, false));
+    CHECK(!mem_accessible(constant, 4, true));
+    CHECK(mem_accessible(code, 4, false));
+    CHECK(!mem_accessible(code, 4, true));
 
     CHECK(!mem_accessible(NULL, 1, false));
     CHECK(!mem_accessible((const void *)8, 4, true));

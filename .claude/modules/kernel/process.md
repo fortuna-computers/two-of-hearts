@@ -52,15 +52,15 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/kernel/program-tests.h` | Starts one test program many times, with a letter for what it does |
 | `test/kernel/process-inherited.c` | What programs inherit, with `inherit.c` of `test/programs/` |
 | `test/kernel/process-databases.c` | The calls for databases, with `use-databases.c` of `test/programs/`; only in the emulator, as the two below |
-| `test/kernel/process-names.c`, `process-settings.c` | Registered names, with `register.c` of `test/programs/`, and `12/settings`; only in the emulator, for lack of room in the board's test build |
+| `test/kernel/process-names.c`, `process-settings.c` | Registered names, with `register.c` of `test/programs/`, and `12/settings` |
 | `test/kernel/process-signals.c` | `signals`, the end of a parent, and saving before the computer stops, with `signals.c` of `test/programs/`; only in the emulator, as those above |
 | `test/kernel/process-pause.c` | `12/pause`, with `pause.c` of `test/programs/`; only in the emulator, as those above |
 | `test/kernel/process-threads.c` | Threads, how they end, `12/threads`, with `use-threads.c` of `test/programs/` |
-| `test/kernel/process-replace.c` | `process_replace`, with `replace.c` of `test/programs/`; only in the emulator, for lack of room in the board's test build |
-| `test/kernel/process-copy.c` | Copies by programs and by a module, and their jobs, with `use-files.c` of `test/programs/`; only in the emulator, for lack of room on the board |
-| `test/kernel/process-shared.c` | `12/shared` and `12/threads/2/shared`, with `use-shared.c` of `test/programs/`; only in the emulator, for lack of room in the board's test build |
+| `test/kernel/process-replace.c` | `process_replace`, with `replace.c` of `test/programs/` |
+| `test/kernel/process-copy.c` | Copies by programs and by a module, and their jobs, with `use-files.c` of `test/programs/` |
+| `test/kernel/process-shared.c` | `12/shared` and `12/threads/2/shared`, with `use-shared.c` of `test/programs/` |
 | `test/programs/vfork.h` | The trial of `vfork` (8.1): a small library, with its descriptors and `waitpid`, over `process_start`. Section 8 takes it from here |
-| `test/kernel/vfork.c` | That trial, with `vfork.c`, `vfork-fast.c` (the same with `-O2`) and `vfork-child.c` of `test/programs/`; only in the emulator, for lack of room in the board's test build |
+| `test/kernel/vfork.c` | That trial, with `vfork.c`, `vfork-fast.c` (the same with `-O2`) and `vfork-child.c` of `test/programs/` |
 | `test/kernel/process-tests.h` | Help for the tests of `/proc` |
 | `test/nano/priority.c` | Which of two stuck programs runs; `kshell-program.c` has one with `high` |
 | `test/platform/stuck.c` | Stuck programs, also through the list |

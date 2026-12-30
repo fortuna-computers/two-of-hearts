@@ -222,7 +222,7 @@ static bool same(const char *found, const char *expected)
 
 /* ---- Going through everything ---- */
 
-/* 1 in the test build, where the part pc-link comes before those of this test. */
+/* 1 after an empty start, where the part pc-link comes before those of this test. */
 static uint32_t first_part(void)
 {
     return part_find("pc-link") ? 1 : 0;

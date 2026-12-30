@@ -79,8 +79,9 @@ static void test_forbidden(void)
 static void test_wram(void)
 {
     static unsigned char bytes[17] = "0123456789abcdef";
-    static const unsigned char constant[] = "abcd";
-    const volatile unsigned char *same = constant;
+    /* The kernel's own: on the Nano those of a test are in memory like any other. */
+    const char *constant = error_text(ERROR_NO_MEMORY);
+    char before = constant[0];
 
     snprintf(wanted, sizeof wanted,
              "%s  31 32 33                                         123\n"
@@ -97,7 +98,7 @@ static void test_wram(void)
     PRINTS_AT("wram", bytes, "", "!usage: wram ADDRESS BYTE...\n");
     CHECK(bytes[0] == 1);
     PRINTS_AT("wram", constant, "0 0", "!it can't be written there\n");
-    CHECK(same[0] == 'a' && same[1] == 'b');
+    CHECK(before != 0 && *(const volatile char *)constant == before);
     PRINTS("wram 0 1", "!it can't be written there\n");
 }
 

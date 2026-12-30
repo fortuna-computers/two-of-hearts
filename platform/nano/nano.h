@@ -199,4 +199,11 @@ bool threads_frozen(void);
  * RvExcFrame). Otherwise NULL. */
 extern const void *fault_registers;
 
+/* load.c. Code that was written as data: from here on it can run. Both must be multiples of AREA_ALIGNMENT. */
+void code_make_runnable(void *start, size_t size);
+
+/* test-load.c. The first: whether the restart that comes now starts only the PC link. The second: at each start. */
+void start_empty_next(bool empty);
+void start_empty_read(void);
+
 #endif

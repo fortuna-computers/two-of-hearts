@@ -25,7 +25,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/pc/network.c`, `network-thread.c`, `network_internal.h` | The network driver: the calls, the addresses and errors; the list of connections and the thread that sends the events |
 | `platform/pc/window.c`, `window-none.c` | The SDL3 window; what replaces it in a build without SDL3 |
 | `platform/pc/fault.c` | Faults end the program that made them, or become kernel crashes |
-| `platform/pc/test-load.c`, `platform/nano/test-load.c` | Loads a test of the kernel; on the Nano not yet (3.7.3.1) |
+| `platform/pc/test-load.c`, `platform/nano/test-load.c` | Loads a test of the kernel; on the Nano also the empty start (3.7.3.1, 3.7.3.2) |
 | `platform/pc/code.c` | Programs: load, run, stop, pause, whose memory it is, and where one crashed |
 | `platform/pc/tsan.c` | What ThreadSanitizer needs before a `siglongjmp` |
 | `platform/pc/checks.c` | The memory checks that programs call in `make test-memory` |
@@ -40,10 +40,11 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/nano/traps.S` | With memory protection: into user mode, and what brings the processor back; the page with the gate (5.1.4.2) |
 | `platform/nano/fault.c` | Faults and stack overflows go to `code.c` if a program made them; the others, and IDF's aborts, become kernel crashes |
 | `platform/nano/main.c`, `drivers.c` | The start; the list of drivers, empty |
-| `platform/nano/kernel.cmake`, `sdkconfig.defaults` | The sources and IDF's options, for the OS and for the test firmware |
-| `test/tests.txt`, `test/make-table.py` | The list of the kernel's own tests; makes the table of the test build, and checks that no file is missing |
-| `test/build/main.c`, `tests.h`, `fails.c` | The test build, in the emulator and on the board: its start, its actions, a test that goes wrong on purpose (3.7.1.1) |
-| `test/nano/main/CMakeLists.txt` | The board's test build, with the table from `make-table.py --nano` (3.7.1.2) |
+| `platform/nano/kernel.cmake`, `sdkconfig.defaults` | The sources and IDF's options |
+| `platform/nano/keep.lf` | Keeps all of our own functions in the kernel, for the tests (3.7.3.2) |
+| `test/tests.txt`, `test/list-tests.py` | The list of the kernel's own tests; prints it, and checks that no file is missing |
+| `test/build/entry.c`, `tests.h`, `fails.c` | What each test has inside; a test that goes wrong on purpose (3.7.1.1, 3.7.3.1) |
+| `test/nano/test.ld`, `program-file.c`, `scripts/compile-flags.py`, `embed-programs.py`, `scripts/pc_link/nano_link.py` | The board's tests: how each is compiled, gets its programs, and is linked for its address (3.7.3.2) |
 | `test/nano/cores.c`, `interrupt.c` | An `IrqLock` between the two cores; a real interrupt that wakes a thread |
 | `test/nano/console.c` | What arrives over the cable, also after the port overflowed (3.5.2) |
 | `test/nano/accessible.c` | `mem_accessible` over the whole address space of the board |
@@ -64,7 +65,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `test/pc/crashes.sh`, `misuse.c`, `crash.c` | What must end in a kernel crash, also with the window |
 | `test/programs/*.c` | The programs of the tests, one behavior each. `start.c` and `program.h` go into all: the start, the gate, the mark |
 | `test/platform/code.c`, `pause.c`, `stuck.c`, `test/running.h` | Programs that behave, that crash, that are stopped and paused, on both platforms. `stuck.c` has what ThreadSanitizer can't run (`not-threads` in `tests.txt`) |
-| `test/platform/threads.c`, `test/programs/threads.c`, `threads.h` | Several threads in one program (7.8.4.1); on the board only when there is room for it in the test build |
+| `test/platform/threads.c`, `test/programs/threads.c`, `threads.h` | Several threads in one program (7.8.4.1) |
 | `test/nano/kshell-program.c` | Kshell on the board with a stuck program: paused while it is open, and then it goes on |
 | `test/nano/program.c`, `program-file.c` | Damaged files, the cache, the stacks and overflows, on the board; how a test gets a program from `/rom` |
 | `test/nano/protection.c`, `test/programs/touch.c`, `touch.h` | What a program can't touch; the program that tries (5.1.4.2) |

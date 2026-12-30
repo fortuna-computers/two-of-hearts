@@ -21,7 +21,7 @@ How it behaves: `doc/internals/settings.md`.
 | `test/kernel/secrets.c` | The encryption, with a public example. Also on the board |
 | `test/kernel/settings-secrets.c` | `/settings/secrets`, with a card in memory and an NVRAM that is a variable. Also on the board |
 | `test/kernel/settings-tests.h` | What the two tests of the module share: files, the log, the card |
-| `test/kernel/settings.c` | The module, with a card in memory and the defaults of `test/make-rom.sh`. Only in the emulator: the board's test build has no room |
+| `test/kernel/settings.c` | The module, with a card in memory and the defaults of `test/make-rom.sh` |
 
 ## Decisions
 

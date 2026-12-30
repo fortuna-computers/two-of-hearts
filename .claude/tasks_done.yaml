@@ -773,3 +773,15 @@
   title: "The emulator loads the kernel's tests from the PC, and restarts empty when asked"
   parent: "3.7.3"
   done: 2026-12-30
+- id: "3.7.3.2"
+  title: "The kernel's tests outside the kernel, on the Nano"
+  parent: "3.7.3"
+  done: 2026-12-30
+- id: "3.7.3.3"
+  title: "The old test builds go: `emulator-tests` and the Nano's"
+  parent: "3.7.3"
+  done: 2026-12-30
+- id: "3.7.3"
+  title: The kernel's tests outside the kernel
+  parent: "3.7"
+  done: 2026-12-30

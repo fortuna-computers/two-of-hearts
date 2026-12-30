@@ -60,7 +60,7 @@ static void test_module(void)
     CHECK(has_status(&second, PART_WORKING, OK) && has_counts(&second, 0, OK));
 }
 
-/* As part_next, but without the part that only the test build has at this moment. */
+/* As part_next, but without the part that is there after an empty start. */
 static Part *next_part(Part *part)
 {
     do

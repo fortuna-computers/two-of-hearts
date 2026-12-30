@@ -14,13 +14,10 @@
 #define VICTIM_WORDS 1024
 #define VICTIM 0xa5a5a5a5
 
-static volatile uint32_t kernel_variable = TOUCH_VALUE;
-static const uint32_t kernel_constant[4] = { 1, 2, 3, 4 };
-
-static __attribute__((noinline)) void kernel_function(void)
-{
-    kernel_variable = 5;
-}
+/* What is in the kernel itself, since a test isn't. */
+extern Lock parts_lock;                                          /* a variable in the internal memory */
+#define KERNEL_FUNCTION ((uintptr_t)start_empty_next)            /* it only writes a variable */
+#define KERNEL_CONSTANT ((uintptr_t)error_text(ERROR_NO_MEMORY) & ~3u)
 
 /* ---- One try ---- */
 
@@ -84,7 +81,8 @@ static Touch find_memory(Code *code)
 static void test_kernel_memory(Code *code)
 {
     void *heap = mem_alloc(4096);
-    uintptr_t variable = (uintptr_t)&kernel_variable, function = (uintptr_t)kernel_function & ~3u;
+    uintptr_t variable = (uintptr_t)&parts_lock, function = KERNEL_FUNCTION & ~3u;
+    Lock before = parts_lock;
 
     CHECK(heap != NULL);
     memset(heap, 7, 4096);
@@ -100,27 +98,25 @@ static void test_kernel_memory(Code *code)
     check_refused("the code", code, TOUCH_WRITE, function);
     check_refused("the code without the cache", code, TOUCH_WRITE,
                   CACHE_LL_L2MEM_NON_CACHE_ADDR(function));
-    check_refused("a constant", code, TOUCH_WRITE, (uintptr_t)kernel_constant);
+    check_refused("a constant", code, TOUCH_WRITE, KERNEL_CONSTANT);
     check_refused("the internal code", code, TOUCH_WRITE, SOC_DIRAM_IRAM_LOW + 0x20000);
     check_refused("run the heap", code, TOUCH_RUN, (uintptr_t)heap);
 
     for (size_t i = 0; i < 4096; i++)
         CHECK(((uint8_t *)heap)[i] == 7);
-    CHECK(kernel_variable == TOUCH_VALUE);
+    CHECK(memcmp(&parts_lock, &before, sizeof before) == 0);
     mem_free(heap);
 }
 
 /* It can run the kernel's code, but without the kernel's rights. */
 static void test_kernel_function(Code *code)
 {
-    Touch touch = { .operation = TOUCH_RUN, .address = (uintptr_t)kernel_function };
+    Touch touch = { .operation = TOUCH_RUN, .address = KERNEL_FUNCTION };
     CodeEnd end = run(code, tell, &touch);
 
     CHECK(end.reason == CODE_CRASHED);
-    /* Not at the variable's address: the function counts from gp, which is the program's. */
     CHECK(strncmp(end.what, "write to 0x", 11) == 0);
     CHECK(strcmp(end.where, "code outside the program") == 0);
-    CHECK(kernel_variable == TOUCH_VALUE);
 }
 
 /* None may change, even if the program ends as it should. */

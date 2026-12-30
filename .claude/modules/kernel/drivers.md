@@ -45,7 +45,7 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `platform/nano/c6.c`, `c6.h`, `test/nano/c6.c` | The Nano's driver `c6`: the link to the ESP32-C6, connecting and stopping in threads of their own |
 | `platform/nano/bt.c`, `bt.h`, `bt-nimble.c`, `test/nano/bt.c` | The Nano's driver `bt`: the radio and the search, in the thread `bt`; NimBLE's start, stop and callbacks |
 | `platform/nano/bt-found.c`, `test/pc/bt-found.c` | What a search heard, put together by address; no NimBLE, so tested on the PC |
-| `platform/nano/main/idf_component.yml` | The versions of Espressif's libraries (USB, `esp_hosted`); `test/nano/main` links to it, and each project has its `dependencies.lock` |
+| `platform/nano/main/idf_component.yml` | The versions of Espressif's libraries (USB, `esp_hosted`), with `platform/nano/dependencies.lock` |
 | `test/nvram-common.h` | What the tests of both NVRAMs share |
 | `test/pc/hid.c` | Both, with the standard's descriptions, others by hand and random ones |
 | `platform/nano/sd.c`, `sd.h`, `sd-crash.c`, `test/nano/sd.c` | The Nano's driver `sd`: the microSD card, and its crash calls |
@@ -161,7 +161,6 @@ What all drivers share, and the interface of each device type. What it does: `do
   - Its value is `link`, not `state`: every part already has a `state`, and a second one is a kernel crash. The same holds for the values in the plans of `bt` (5.8.3) and `wifi` (5.10.4).
   - `console_write`, `console_read` and `mem_free` get another name for the linker, on the Nano only (`platform/nano/kernel.cmake`). Why: IDF's `vfs`, which `esp_hosted` needs, has functions with the first two names, and lwIP one with the third, so 5.10.2 would have met it too. Rejected: turning `vfs` off, since IDF then puts lwIP's sockets in its place.
   - `esp_hosted`'s own Wi-Fi is off (`CONFIG_ESP_HOSTED_HOST_FEAT_WIFI`) until `wifi` (5.10.4), which turns it on.
-  - Large buffers of the board's tests come from `mem_alloc`. Why: all the tests' global variables are in the test build at once, and left 50 KB of internal RAM, too little for the link.
 - **2026-12-28, How the driver `bt` is built (5.8.3).** (Claude's.)
   - Its value is `radio`, for the same reason as `link` in `c6`.
   - In a peer's average, only signals heard in pairing mode count, and none from before a silence of more than a second. Why: they may be from another place.
@@ -175,7 +174,7 @@ What all drivers share, and the interface of each device type. What it does: `do
   - With a cable plugged in while on Wi-Fi, open connections stay on Wi-Fi and new ones use Ethernet.
   - Open networks, or WPA2 and newer; WEP and WPA are refused.
   - 32 connections, as in the emulator, and 4 name searches at once, lwIP's default. No names of addresses (`find_name`): lwIP can't do it.
-  - The tests use the network of `bringup/wifi/network.txt`, which goes only into the test build; without the file they are skipped.
+  - The tests use the network of `bringup/wifi/network.txt`, which goes only into the tests; without the file they are skipped.
   - The speed is only reported. Why: `make wifi` itself is now below its limit, for an unknown reason (OPEN_QUESTIONS).
 - **2026-12-27, How the Nano's disk driver is built (5.6).** (Claude's.)
   - The SDMMC controller, shared with the C6, is never deleted: the linker replaces `sd_host_del_controller`. Why: closing the card's slot for a new card could delete it while `c6` adds its own. Rejected: a lock in both drivers, which `c6` can't hold around the library's stop, since that may never end.

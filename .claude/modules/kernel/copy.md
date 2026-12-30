@@ -10,7 +10,7 @@ The module `copy` (tasks 7.7.1 to 7.7.3): copies and moves of files and folders 
 | `kernel/copy/folders.c` | What is inside a folder: the walk, the count, the copy, and removing the originals or a copy that failed |
 | `kernel/copy/copying.h` | What the two share |
 | `kernel/process/calls-files.c`, `kernel/process/jobs.h`, `.c` | The calls of programs and their jobs: in the module `process` |
-| `test/kernel/copy.c`, `test/kernel/copy-folders.c`, with `test/kernel/copy-places.h` | Between `/tmp`, `/rom` and cards in memory; only in the emulator, for lack of room in the board's test build |
+| `test/kernel/copy.c`, `test/kernel/copy-folders.c`, with `test/kernel/copy-places.h` | Between `/tmp`, `/rom` and cards in memory |
 | `test/pc/copy-cuts.c` | Power cuts at each write and each flush of a move between two cards |
 
 ## Decisions

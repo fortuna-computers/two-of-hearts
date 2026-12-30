@@ -93,7 +93,7 @@ KERNEL_WITHOUT_MAIN := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL))
 TEST_OBJECTS := $(KERNEL_WITHOUT_MAIN) $(addprefix $(BUILD)/test/,check.o resource-files.o pc/end.o pc/program-file.o)
 
 # The kernel's own tests aren't in the kernel: each is a library, which the PC sends to an emulator. test/tests.txt
-# lists them, and make-table.py checks that no file is missing there.
+# lists them, and list-tests.py checks that no file is missing there.
 TESTS_MADE  := $(BUILD)/tests.made
 TEST_LIBRARIES := $(patsubst %.c,$(BUILD)/test-build/%.so,$(wildcard test/platform/*.c test/kernel/*.c \
                     test/kshell/*.c) test/build/fails.c)
@@ -101,8 +101,8 @@ TEST_LIBRARIES := $(patsubst %.c,$(BUILD)/test-build/%.so,$(wildcard test/platfo
 TEST_COMMON := $(addprefix $(BUILD)/test-build/,test/build/entry.o test/check.o test/resource-files.o \
                  test/pc/program-file.o)
 # For test/run.sh. Only for recipes, after the build, which has already failed if the list is wrong.
-BUILD_NAMES   = $$(test/make-table.py --names | sed 's/^/test:/')
-THREAD_NAMES  = $$(test/make-table.py --names-threads | sed 's/^/test:/')
+BUILD_NAMES   = $$(test/list-tests.py --names | sed 's/^/test:/')
+THREAD_NAMES  = $$(test/list-tests.py --names-threads | sed 's/^/test:/')
 
 # Changes only when the version does, so that main.c, rom.c and kshell.c aren't compiled every time.
 VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
@@ -152,7 +152,7 @@ $(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made FORCE
 $(BUILD)/rom-table.h: $(BUILD)/test/kernel/rom.img ;
 $(BUILD)/test-build/test/kernel/rom.o: $(BUILD)/rom-table.h
 
-$(BUILD)/test/rom.made $(NANO)/test/rom.made: test/make-rom.sh
+$(BUILD)/test/rom.made: test/make-rom.sh
 	test/make-rom.sh $(@D)/rom
 	@touch $@
 
@@ -191,8 +191,8 @@ $(BUILD)/test-build/%.o: %.c Makefile
 	$(CC) $(CFLAGS) -fPIC -Dkernel_main=test_main -MMD -MP -c -o $@ $<
 
 # The files that are sent. Each says which emulator it is for, so another emulator makes them all again.
-$(TESTS_MADE): $(BUILD)/emulator $(TEST_LIBRARIES) test/tests.txt test/make-table.py scripts/make-tests.py
-	@test/make-table.py --files >/dev/null
+$(TESTS_MADE): $(BUILD)/emulator $(TEST_LIBRARIES) test/tests.txt test/list-tests.py scripts/make-tests.py
+	@test/list-tests.py --files >/dev/null
 	scripts/make-tests.py $(BUILD)/emulator $(BUILD)/test-build $(BUILD)/tests
 	@touch $@
 
@@ -332,19 +332,43 @@ nano-programs: $(NANO_PROGRAMS)
 
 $(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] kernel/*.h)
 	@rm -rf $(NANO)/programs && mkdir -p $(NANO)/programs
-	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-programs
+	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-programs && mkdir $(NANO)/programs/small && \
+	    for file in $(NANO)/programs/*.prog; do riscv32-esp-elf-strip -o $(NANO)/programs/small/$${file##*/} $$file || exit 1; done
 	@touch $@
 
-# Into the tests' image of /rom, always with the same date, so that only a change makes another.
-$(NANO)/test/programs.made: $(NANO)/test/rom.made $(NANO)/programs.made
-	@rm -f $(@D)/rom/programs/*
-	@cp $(NANO)/programs/*.prog $(@D)/rom/programs
-	@TZ=UTC touch -d '2026-01-02 03:04:05' $(@D)/rom/programs/* $(@D)/rom/programs $(@D)/rom
-	@touch $@
+# The kernel's tests for the board, each in one object, which scripts/pc-link.py links for the address where the kernel
+# puts it. Compiled as the kernel is, but a printf must not become puts, which the kernel doesn't have.
+NANO_TEST_FILES   := $(shell test/list-tests.py --nano --files) test/build/fails.c
+NANO_TEST_OBJECTS := $(NANO_TEST_FILES:%.c=$(NANO)/test-objects/%.o)
+NANO_TEST_COMMON  := $(patsubst %.c,$(NANO)/test-objects/common/%.o,\
+                       test/check.c test/resource-files.c test/build/entry.c test/nano/program-file.c)
+NANO_TEST_CC       = riscv32-esp-elf-gcc @$(NANO)/test-objects/flags -I$(CURDIR)/test -Dkernel_main=test_main -fno-builtin-printf
 
-nano-tests: $(NANO)/version.h $(NANO)/test/programs.made
-	$(call idf,test/nano,tests,build)
-	@$(IDF_ENV) && scripts/check-modules.sh $(NANO)/tests/two-of-hearts-tests.elf
+$(NANO)/test-objects/flags: $(NANO)/os/compile_commands.json scripts/compile-flags.py
+	@mkdir -p $(@D)
+	@scripts/compile-flags.py $< kernel/main.c > $@.new
+	@if cmp -s $@.new $@; then rm $@.new; else mv $@.new $@; fi
+
+$(NANO)/test-objects/common/%.o: %.c $(NANO)/test-objects/flags
+	@mkdir -p $(@D)
+	$(NANO_TEST_CC) -MMD -c -o $@ $<
+
+$(NANO)/test-objects/alone/%.o: %.c $(NANO)/test-objects/flags
+	@mkdir -p $(@D)
+	$(NANO_TEST_CC) -MMD -c -o $@ $<
+
+$(NANO)/test-objects/test/%.o: $(NANO)/test-objects/alone/test/%.o $(NANO_TEST_COMMON) $(NANO)/programs.made scripts/embed-programs.py
+	@mkdir -p $(@D)
+	@scripts/embed-programs.py $< $(NANO)/programs/small $(@:.o=.S)
+	@riscv32-esp-elf-gcc -march=rv32imafc_zicsr_zifencei -mabi=ilp32f -c -o $(@:.o=.programs.o) $(@:.o=.S)
+	riscv32-esp-elf-ld -melf32lriscv -r -o $@ $< $(NANO_TEST_COMMON) $(@:.o=.programs.o)
+
+.PHONY: nano-test-objects
+nano-test-objects: $(NANO_TEST_OBJECTS)
+.SECONDARY: $(NANO_TEST_OBJECTS:$(NANO)/test-objects/%=$(NANO)/test-objects/alone/%)
+
+nano-tests: nano $(NANO)/programs.made
+	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-test-objects
 
 # make nano-test TESTS="lock queue" runs only those, and all that start with these names.
 NANO_TEST = @$(IDF_ENV) && python scripts/pc-link.py --nano --port $(PORT) test

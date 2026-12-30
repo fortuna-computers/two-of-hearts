@@ -28,6 +28,7 @@ uint32_t esp_fp_get_callers(uint32_t frame, void **callers, void **stacks, uint3
 
 void nano_init(void)
 {
+    start_empty_read();
     protection_init();
     /* Without this source of noise the numbers are only pseudo-random. It stays on: it uses
      * the ADC, which nothing else needs. */
@@ -63,7 +64,7 @@ void random_bytes(void *buf, size_t size)
 
 _Noreturn void platform_restart(bool empty)
 {
-    (void)empty; /* 3.7.3.2 */
+    start_empty_next(empty);
     /* After a crash, without what other parts of IDF want to do first, since that may wait for a
      * lock. This is how IDF itself restarts after a crash, with a watchdog in case it hangs. */
     if (threads_frozen())

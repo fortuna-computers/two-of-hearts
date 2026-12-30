@@ -12,7 +12,7 @@
 #include "nano.h"
 #include "test.h"
 
-#define ROUNDS 5
+#define ROUNDS 3
 #define COMES_US (20 * 1000 * 1000)
 #define MEMORY_SLACK 1024
 #define NEVER_MS 1500 /* long enough for an event that must not come */

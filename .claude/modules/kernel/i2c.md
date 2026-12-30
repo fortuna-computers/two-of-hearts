@@ -9,7 +9,7 @@ The I2C bus for programs, at `/dev/i2c`. Its driver is `i2c_bus` (`drivers.md`, 
 | `kernel/i2c.c` | The whole module: the bus, the requests and their restarts, `registers`, `data`, the folders, opening |
 | `kernel/devices/i2c.h` | What it asks of the driver, and `own_chips` |
 | `platform/nano/i2c_bus.c` | The Nano's driver, with its `own_chips` |
-| `test/kernel/i2c-module.c` | All of it, with a bus and three chips in memory. Only in the emulator (OPEN_QUESTIONS, the board's test build) |
+| `test/kernel/i2c-module.c` | All of it, with a bus and three chips in memory. Only in the emulator |
 | `test/nano/i2c-module.c` | With the real codec |
 
 ## Decisions

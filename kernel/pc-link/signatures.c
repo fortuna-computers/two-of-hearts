@@ -37,7 +37,7 @@ const Signature signatures[] = {
     { CALL_FILE_COPY, "file_copy", "ttn", "" },             /* from, to, replace */
     { CALL_FILE_MOVE, "file_move", "ttn", "" },             /* from, to, replace */
     /* Not for resources: */
-    { CALL_TEST_BEGIN, "test_begin", "nt", "t" },           /* size, build > reason */
+    { CALL_TEST_BEGIN, "test_begin", "nt", "tn" },          /* size, build > reason, address */
     { CALL_TEST_WRITE, "test_write", "nb", "" },            /* position, data */
     { CALL_TEST_RUN, "test_run", "t", "t" },                /* argument > reason */
     { CALL_RESTART_EMPTY, "restart_empty", "", "" },        /* no answer: the link ends */

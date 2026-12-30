@@ -242,10 +242,6 @@ static void test_started(void)
     CHECK(is_logged(" start-memory: env EMPTY=\n"));
     CHECK(!is_logged(" start-memory: argument start-other\n"));
     wait_none();
-#ifdef ESP_PLATFORM
-    CHECK(error_of("/rom/programs/answer.prog") == OK);
-    wait_none();
-#endif
 }
 
 static void test_not_started(void)

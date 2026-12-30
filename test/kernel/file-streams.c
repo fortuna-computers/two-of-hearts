@@ -470,8 +470,9 @@ static void test_rom(void)
     uint64_t position;
     Error e = stream_open("/rom/A.txt", OPEN_READ, &stream, 0);
 
-    if (e == ERROR_GONE) {
-        log_info("test", "no image of /rom");
+    /* The Nano has the daily one. */
+    if (e == ERROR_GONE || e == ERROR_FILE_NOT_FOUND) {
+        log_info("test", "not the tests' image of /rom");
         return;
     }
     CHECK(e == OK && reads(stream, "capital"));

@@ -217,7 +217,7 @@ static bool find_entry(Code *code, const Tables *tables)
 
 /* The code was written as data: takes it out of the data's caches, and what was there before out
  * of the instructions' caches of both cores. */
-static void make_runnable(uint8_t *start, size_t size)
+void code_make_runnable(void *start, size_t size)
 {
     esp_err_t error = esp_cache_msync(start, size, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
 
@@ -225,7 +225,7 @@ static void make_runnable(uint8_t *start, size_t size)
         error = esp_cache_msync(start, size,
                                 ESP_CACHE_MSYNC_FLAG_DIR_M2C | ESP_CACHE_MSYNC_FLAG_TYPE_INST);
     if (error != ESP_OK)
-        kernel_crash("cannot make a program's code runnable: %s", esp_err_to_name(error));
+        kernel_crash("cannot make code runnable: %s", esp_err_to_name(error));
     __asm__ volatile("fence.i");
 }
 
@@ -265,7 +265,7 @@ static CodeStatus load(const char *name, const char *file, Code *code)
     if (!read_tables(code, &tables) || !relocate(name, code, &tables) ||
         !find_entry(code, &tables))
         return CODE_NOT_A_PROGRAM;
-    make_runnable((uint8_t *)start, size);
+    code_make_runnable((void *)start, size);
     return CODE_OK;
 }
 

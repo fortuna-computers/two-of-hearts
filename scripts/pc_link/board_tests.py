@@ -6,14 +6,15 @@ import subprocess
 import sys
 import time
 
+from . import kernel_tests, nano_link
 from .computer import Nano
-from .functions import TESTS_ELF, elf_hash
+from .functions import OS_ELF, elf_hash
 from .library import ROOT
 from .link import (CRASH_MARK, CRASH_QUIET_S, START_MARK, Crashed, LinkEnded, LinkError, Refused,
                    TimeLimit, make_plain)
 
 LIST = ROOT / "test/tests.txt"
-BUILD = ROOT / "build/nano/tests"
+BUILD = ROOT / "build/nano/os"
 FLASH_BAUD = 3000000
 
 START_S = 5  # from a reset until the board answers
@@ -41,7 +42,7 @@ class Test:
             if found := re.fullmatch(r"silent for (\d+) s", self.expects[-1]):
                 self.silent = int(found[1])
                 self.expects.pop()
-        elif self.mark not in ("", "fresh", "restarted", "restarts", "skip"):
+        elif self.mark not in ("", "fresh", "reset", "restarted", "restarts", "skip"):
             raise LinkError(f"{LIST}: {self.name}: unknown mark: {self.mark}")
 
 
@@ -68,7 +69,7 @@ def read_hash(board):
 
 
 def flash(port):
-    print("flashing the tests", flush=True)
+    print("flashing the kernel", flush=True)
     command = [sys.executable, "-m", "esptool", "--chip", "esp32p4", "--port", port,
                "--baud", str(FLASH_BAUD), "--before", "default-reset", "--after", "hard-reset",
                "write-flash", "@flash_args"]
@@ -80,20 +81,42 @@ def flash(port):
     print(f"flashed in {time.monotonic() - start:.0f} s", flush=True)
 
 
-def start_board(port):
-    board = Nano.start(port)
+def join_started(port):
+    """After a restart that should be an empty one. The log would show another only as a strange failure."""
+    board = Nano.join(port, START_S)
     try:
-        board.link.open(START_S)
+        if len(list(board.parts())) > 1:  # the PC link itself
+            raise LinkError("the board started whole, and not only its PC link")
     except BaseException:
         board.close()
         raise
     return board
 
 
+def join_empty(port, board):
+    """Restarts a board that answers, by software, so that only its PC link starts."""
+    try:
+        kernel_tests.restart_empty(board)
+    finally:
+        board.close()
+    return join_started(port)
+
+
+def start_board(port):
+    """With a reset, for one that may not answer. That start is a normal one, so another follows."""
+    board = Nano.start(port)
+    try:
+        board.link.open(START_S)
+    except BaseException:
+        board.close()
+        raise
+    return join_empty(port, board)
+
+
 def flash_if_needed(port):
-    wanted = elf_hash(TESTS_ELF)
+    wanted = elf_hash(OS_ELF)
     if not wanted:
-        raise LinkError(f"{TESTS_ELF} doesn't exist: run make nano-tests first")
+        raise LinkError(f"{OS_ELF} doesn't exist: run make nano-tests first")
     with Nano.start(port) as board:
         found = read_hash(board)
     if found and wanted.startswith(found):
@@ -106,6 +129,19 @@ def flash_if_needed(port):
 
 
 # ---- One test ----
+
+def send_test(board, name):
+    """Links it for the address where the board will run it, and sends it."""
+    source = kernel_tests.find_source(name)
+    size = nano_link.link(source)[1]
+
+    def make(address):
+        data, _, linked = nano_link.link(source, address)
+        board.functions.tests.append((address, address + size, linked))
+        return data
+
+    kernel_tests.send_test(board, name, elf_hash(OS_ELF), size, make)
+
 
 def read_output(board, first):
     """What the board wrote from this line of the log on, with the names of the functions."""
@@ -176,19 +212,28 @@ def explain_end(board, error, first):
 
 
 class Result:
-    def __init__(self, problem, answered=False, refused=False, restarted=False, timed_out=False):
+    def __init__(self, problem, answered=False, refused=False, restarted=False, timed_out=False, crashed=False):
         self.problem = problem  # or None
         self.timed_out = timed_out  # nothing came in the time it was given
+        self.crashed = crashed  # so only kshell is left there
         self.answered = answered  # the board is ready for another test
         self.refused = refused  # the test didn't even begin
         self.restarted = restarted  # by the test, as it should
 
 
+def start_test(board, name, seconds=None):
+    """Runs the one that was sent, and waits for its end."""
+    kernel_tests.call(board, "test_run", name.partition(":")[2], seconds=seconds)
+
+
 def run_test(pool, board, test, first, seconds):
     """first: the line of the log where it begins."""
-    name, _, argument = test.name.partition(":")
+    try:
+        send_test(board, test.name)
+    except (Refused, TimeLimit) as error:
+        return Result(f"sending it: {error}", refused=True)
     # In another thread: while kshell is open the answer waits, and so would this one.
-    running = pool.submit(board.run, "pc-link", "test", name, argument, seconds=seconds)
+    running = pool.submit(start_test, board, test.name, seconds)
     try:
         if test.keys and not test.expects:
             return Result(type_keys(board, test, first))  # the last answer is the test's result
@@ -201,7 +246,7 @@ def run_test(pool, board, test, first, seconds):
             return Result("failed", answered=True)
         return Result(f"{error.text}: {error.said}" if error.said else error.text, refused=True)
     except Crashed:
-        return Result(judge_crash(board, test, first) or type_keys(board, test, first))
+        return Result(judge_crash(board, test, first) or type_keys(board, test, first), crashed=True)
     except (TimeLimit, TimeoutError):  # the second one also counts the time that kshell is open
         return Result("no result in time", timed_out=True)
     except LinkEnded as error:
@@ -219,7 +264,8 @@ class Battery:
     def __init__(self, port):
         self.port = port
         self.board = None  # when it needs a reset
-        self.fresh = False  # no test has run since the reset or restart
+        self.fresh = False  # only its PC link has started, and no test has run
+        self.whole = False  # the OS started: not the place for a test
         self.pool = concurrent.futures.ThreadPoolExecutor(1)
 
     def drop(self):
@@ -236,33 +282,50 @@ class Battery:
         self.drop()
         try:
             self.board = start_board(self.port)
+            self.whole = False
         except LinkError as error:
             raise LinkError(f"stopped: after a reset: {error}") from error
         self.fresh = True
 
     def restart(self):
-        """By software, which keeps what a reset erases."""
+        """By software, which keeps what a reset erases, and takes less time."""
         try:
-            self.board.run("pc-link", "restart")
-        except LinkEnded:
-            pass
-        self.join()
+            self.board = join_empty(self.port, self.board)
+            self.whole = False
+        except LinkError as error:
+            self.board = None
+            raise LinkError(f"stopped: after a restart: {error}") from error
+        self.fresh = True
+
+    def restart_crashed(self):
+        """With kshell, which saves the time of a normal start. If it doesn't answer, the next test resets."""
+        board, self.board = self.board, None
+        try:
+            board.kshell("restart empty", ANSWER_S)
+            board.close()
+            self.board = join_started(self.port)
+            self.whole = False
+            self.fresh = True
+        except LinkError:
+            board.close()
 
     def join(self):
-        """After a restart."""
+        """After a test restarted it, so that start was a normal one."""
         self.drop()
         try:
             self.board = Nano.join(self.port, START_S)
         except LinkError as error:
             raise LinkError(f"stopped: after a restart: {error}") from error
-        self.fresh = True
+        self.fresh = False
+        self.whole = True
 
     def run(self, test, end):
         """Returns what went wrong, or None, and what the board wrote. Returns None alone if the time
         of all the tests ended before this one did: that says nothing about it."""
-        if not self.board or (test.mark in ("fresh", "restarts") and not self.fresh):
+        if not self.board or test.mark == "reset":
             self.reset()
-        if test.mark == "restarted":
+        elif self.whole or test.mark == "restarted" or (not self.fresh and
+                                               (test.mark in ("fresh", "restarts") or test.keys)):
             self.restart()
         while True:
             first = len(self.board.log)
@@ -277,6 +340,8 @@ class Battery:
         output = read_output(self.board, first) if result.problem else []
         if result.restarted:
             self.join()
+        elif result.crashed:
+            self.restart_crashed()
         elif not result.answered:
             self.drop()
         return result.problem, output

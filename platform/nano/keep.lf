@@ -1,0 +1,7 @@
+# All of our own functions stay in the kernel, also those that nothing calls: the tests, which are not in it, may
+# (doc/internals/nano.md "Tests").
+[mapping:own_functions]
+archive: libmain.a
+entries:
+    * (default);
+        text -> flash_text KEEP()

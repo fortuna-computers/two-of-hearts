@@ -1,5 +1,6 @@
 /* The date, the log, and how kshell and the computer end. */
 #include <stdio.h>
+#include <string.h>
 
 #include "clock.h"
 #include "database.h"
@@ -111,10 +112,16 @@ static void run_log(unsigned count, char **words)
 
 static void run_restart(unsigned count, char **words)
 {
-    (void)count;
-    (void)words;
+    bool empty = count == 1 && strcmp(words[0], "empty") == 0;
+
+    if (count > 0 && !empty) {
+        kshell_print(COLOR_ERROR, "usage: restart [empty]\n");
+        return;
+    }
     if (part_after_crash()) /* kernel_restart waits for threads that are frozen */
-        platform_restart(false);
+        platform_restart(empty);
+    if (empty)
+        kernel_restart_empty();
     kernel_restart();
 }
 
@@ -128,7 +135,7 @@ static void run_exit(unsigned count, char **words)
 const KshellCommand basic_commands[] = {
     { "date", "[DATE] [TIME]", "shows the date and time, or sets them", false, run_date, NULL },
     { "log", "", "shows the kernel's log", true, run_log, NULL },
-    { "restart", "", "restarts the computer", true, run_restart, NULL },
+    { "restart", "[empty]", "restarts the computer; empty: without drivers, for tests", true, run_restart, NULL },
     { "exit", "", "leaves kshell, and the programs go on", false, run_exit, NULL },
     { 0 },
 };

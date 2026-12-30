@@ -403,6 +403,10 @@ def test_restart_empty(folder):
             catch(LinkEnded, again.run, "pc-link", "restart", seconds=SOON_S)
         with Emulator.join(folder, seconds=SOON_S) as again:
             check_whole(again)
+            check("usage" in again.kshell("restart whole"), "another word")
+            again.kshell("restart empty")
+        with Emulator.join(folder, seconds=SOON_S) as again:
+            check([part.name for part in again.parts()] == ["pc-link"], "it isn't empty after kshell's")
     check(computer.process.returncode == 0, f"it ended with {computer.process.returncode}")
 
 

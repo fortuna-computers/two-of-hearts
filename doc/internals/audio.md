@@ -665,4 +665,4 @@ On the Nano `synth.c` is compiled for speed (`-O2`, in `platform/nano/kernel.cma
   The average must be under 1,000 µs, or 1,250 if there is only noise. A chord of 16 double instruments of
   MIDI takes 873 µs. With 4 streams of samples at 44,100 stereo it must be under 250 µs, and takes 245. Both
   together, the 16 notes and the 4 streams, must be under 1,250 µs, a quarter of a core, and take 1,205; with
-  AdLib's waves and everything on, 1,220. It also plays both for 10 s while the card is read, without a gap.
+  AdLib's waves and everything on, 1,220. It also plays both for 5 s while the card is read, without a gap.

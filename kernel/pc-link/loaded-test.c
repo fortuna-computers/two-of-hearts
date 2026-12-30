@@ -73,7 +73,7 @@ static Error refuse(const char **reason, const char *text)
 }
 
 /* Takes the place of one that was never run. */
-static Error begin(int64_t size, const char *build, const char **reason)
+static Error begin(int64_t size, const char *build, const char **reason, int64_t *address)
 {
     Tests *t = get_tests();
     Error e = OK;
@@ -93,6 +93,7 @@ static Error begin(int64_t size, const char *build, const char **reason)
         test_memory_free(t->memory);
         t->memory = test_memory_alloc((size_t)size);
         t->size = (size_t)size;
+        *address = (int64_t)(uintptr_t)t->memory;
         e = t->memory ? OK : ERROR_NO_MEMORY;
     }
     unlock(&t->lock);
@@ -190,7 +191,7 @@ Error test_call_run(uint32_t call, const LinkValue *a, LinkValue *results)
 
     switch (call) {
     case CALL_TEST_BEGIN:
-        return begin(a[0].number, a[1].text, reason);
+        return begin(a[0].number, a[1].text, reason, &results[1].number);
     case CALL_TEST_WRITE:
         return write(a[0].number, a[1].data.at, a[1].data.size);
     case CALL_TEST_RUN:

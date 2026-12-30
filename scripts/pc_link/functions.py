@@ -3,14 +3,13 @@ import hashlib
 import os
 import pathlib
 import re
-import shutil
 import subprocess
 
 from .library import ROOT
+from .nano_link import find_tool
 
 OS_ELF = ROOT / "build/nano/os/two-of-hearts.elf"
 PROGRAMS = ROOT / "build/nano/programs"
-TESTS_ELF = ROOT / "build/nano/tests/two-of-hearts-tests.elf"
 
 
 class EmulatorFunctions:
@@ -55,19 +54,12 @@ def elf_hash(elf):
     return hashlib.sha256(elf.read_bytes()).hexdigest() if elf.exists() else ""
 
 
-def _find_addr2line():
-    """For the Nano: from ESP-IDF, which may not be loaded in this shell. None without it."""
-    name = "riscv32-esp-elf-addr2line"
-    tools = pathlib.Path(os.environ.get("IDF_TOOLS_PATH") or "~/.espressif").expanduser()
-    installed = sorted(tools.glob(f"tools/riscv32-esp-elf/*/riscv32-esp-elf/bin/{name}"))
-    return shutil.which(name) or (str(installed[-1]) if installed else None)
-
-
 class NanoFunctions:
     """The board's report has only addresses, and the hash of its program in the line before them."""
 
     def __init__(self):
         self._program = None
+        self.tests = []  # those that were sent since the start: (first address, end, linked file)
 
     def name_place(self, line):
         """A line of the log. If it says that a program crashed "in position 0x15e", the same with the
@@ -77,7 +69,7 @@ class NanoFunctions:
             return line
         name = re.sub(r"^run-\d+-", "", pathlib.PurePath(found[1]).name)  # of the copy that the tool's run made
         program = PROGRAMS / f"{name}.prog"
-        addr2line = _find_addr2line()
+        addr2line = find_tool("addr2line")
         if not addr2line or not program.exists():
             return line
         done = subprocess.run([addr2line, "-sf", "-e", program, found[3]], capture_output=True, text=True)
@@ -94,12 +86,14 @@ class NanoFunctions:
             self._program = found[1]
         if not program:
             return []
-        elf = next((e for e in (OS_ELF, TESTS_ELF) if elf_hash(e).startswith(program)), None)
-        if not elf:
+        if not elf_hash(OS_ELF).startswith(program):
             return ["(no names: this program isn't the one in build/nano)"]
-        addr2line = _find_addr2line()
+        addr2line = find_tool("addr2line")
         if not addr2line:
             return ["(no names: they need ESP-IDF)"]
-        done = subprocess.run([addr2line, "-pfiaC", "-e", elf, *line.split()],
-                              capture_output=True, text=True)
-        return (done.stdout + done.stderr).replace(f"{ROOT}/", "").splitlines()
+        lines = []
+        for address in line.split():
+            elf = next((test for start, end, test in self.tests if start <= int(address, 16) < end), OS_ELF)
+            done = subprocess.run([addr2line, "-pfiaC", "-e", elf, address], capture_output=True, text=True)
+            lines += (done.stdout + done.stderr).replace(f"{ROOT}/", "").splitlines()
+        return lines

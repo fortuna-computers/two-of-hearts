@@ -1,8 +1,9 @@
 # The board's tests, in the order they run: name, file, mark.
-#   fresh  the board is reset before it: drivers start only once
-#   restarted  the board is restarted by software before it, which keeps what a reset erases
-#   restarts   it restarts the board itself, which is reset before it
-#   skip   not for the board
+#   fresh  the board is restarted before it, if a test has run since: drivers start only once
+#   reset  the board is reset before it, which also erases what a restart keeps
+#   restarted  the board is always restarted before it, so the test sees what a restart keeps
+#   restarts   it restarts the board itself, which is fresh before it
+#   skip   not for the board: it checks nothing that depends on it, and the PC runs it
 #   not-threads  not for make test-threads. Another mark may follow it
 #   expects=TEXT | TEXT...  it must end in a kernel crash. The first text is in the CRASH line, the
 #          others anywhere after it, or before it if they start with "before: ". The board must then stay silent, for 1 s or "silent for N s"
@@ -17,36 +18,36 @@ system              test/platform/system.c
 thread              test/platform/thread.c
 inside              test/platform/inside.c
 code                test/platform/code.c
-threads             test/platform/threads.c             skip
+threads             test/platform/threads.c             fresh
 log                 test/kernel/log.c
 devices             test/kernel/devices.c
 devices-network     test/kernel/devices-network.c
 devices-other       test/kernel/devices-other.c
-values              test/kernel/values.c
-utilities-queue     test/kernel/queue.c
+values              test/kernel/values.c                skip
+utilities-queue     test/kernel/queue.c                 skip
 db-memory           test/kernel/db-memory.c           skip
 db-compare          test/kernel/db-compare.c            skip
 settings-layers     test/kernel/settings-layers.c       skip
-secrets             test/kernel/secrets.c
+secrets             test/kernel/secrets.c               skip
 json                test/kernel/json.c            skip
 toml                test/kernel/toml.c                  skip
 audio-synth         test/kernel/audio-synth.c           skip
-audio-same          test/kernel/audio-same.c
+audio-same          test/kernel/audio-same.c            skip
 audio-midi          test/kernel/audio-midi.c            skip
 audio-wav           test/kernel/audio-wav.c             skip
-audio-mixer         test/kernel/audio-mixer.c
+audio-mixer         test/kernel/audio-mixer.c           skip
 input-layouts       test/kernel/input-layouts.c         skip
 pc-link-packet      test/kernel/pc-link-packet.c    skip
 pc-link-connection  test/kernel/pc-link-connection.c  skip
 pc-link-values      test/kernel/pc-link-values.c      skip
-kshell-line         test/kshell/line.c
+kshell-line         test/kshell/line.c                  skip
 kshell-less         test/kshell/less.c                skip
 kshell-editor       test/kshell/editor.c              skip
-kshell-command      test/kshell/command.c
-kshell-path         test/kshell/path.c
-kshell-cable        test/kshell/cable.c
-kshell-display      test/kshell/display.c
-kshell-keyboard     test/kshell/keyboard.c
+kshell-command      test/kshell/command.c               skip
+kshell-path         test/kshell/path.c                  skip
+kshell-cable        test/kshell/cable.c                 skip
+kshell-display      test/kshell/display.c               skip
+kshell-keyboard     test/kshell/keyboard.c              skip
 cores               test/nano/cores.c
 interrupt           test/nano/interrupt.c
 console             test/nano/console.c
@@ -60,14 +61,14 @@ priority            test/nano/priority.c                fresh
 processes           test/kernel/processes.c             fresh
 kshell              test/nano/kshell.c                  fresh keys=heap => largest free piece | set typed.number 7 => RESULT: ok
 kshell-program      test/nano/kshell-program.c          fresh keys=ps => stuck | do typed measure => it is paused | run 300 => The programs ran for 0.3 | do typed measure => it is paused | exit => Nothing looks wrong. | kill 1 => 1 ended | exit => RESULT: ok
-parts               test/kernel/parts.c                 fresh
+parts               test/kernel/parts.c                 skip
 kshell-system       test/kshell/system.c
-kshell-parts        test/kshell/parts.c                 fresh
+kshell-parts        test/kshell/parts.c                 skip
 kshell-stack        test/kshell/stack.c                 fresh
-part-values         test/kernel/part-values.c           fresh
-part-values-crashed test/kernel/part-values-crashed.c   fresh
-part-actions        test/kernel/part-actions.c          fresh
-introspection       test/kernel/introspection.c         fresh
+part-values         test/kernel/part-values.c           skip
+part-values-crashed test/kernel/part-values-crashed.c   skip
+part-actions        test/kernel/part-actions.c          skip
+introspection       test/kernel/introspection.c         skip
 introspection-programs test/kernel/introspection-programs.c fresh
 process-start       test/kernel/process-start.c         fresh
 process-folder      test/kernel/process-folder.c        fresh
@@ -75,7 +76,7 @@ process-streams     test/kernel/process-streams.c       skip
 process-inherited   test/kernel/process-inherited.c     skip
 process-databases   test/kernel/process-databases.c     skip
 process-blocks      test/kernel/process-blocks.c        skip
-process-waiting     test/kernel/process-waiting.c       skip
+process-waiting     test/kernel/process-waiting.c       fresh
 process-locks       test/kernel/process-locks.c         skip
 process-info        test/kernel/process-info.c          skip
 process-names       test/kernel/process-names.c         skip
@@ -84,60 +85,60 @@ process-signals     test/kernel/process-signals.c       skip
 process-pause       test/kernel/process-pause.c         skip
 pc-link-calls       test/kernel/pc-link-calls.c         skip
 process-module      test/kernel/process-module.c        skip
-memory-more         test/kernel/memory-more.c           skip
+memory-more         test/kernel/memory-more.c           fresh
 process-threads     test/kernel/process-threads.c       fresh
-process-replace     test/kernel/process-replace.c       skip
+process-replace     test/kernel/process-replace.c       fresh
 process-copy        test/kernel/process-copy.c          skip
 vfork               test/kernel/vfork.c                 skip
 process-shared      test/kernel/process-shared.c        skip
 drivers             test/kernel/drivers.c               fresh
 borrow              test/kernel/borrow.c                fresh
-audio-samples       test/kernel/audio-samples.c         fresh
+audio-samples       test/kernel/audio-samples.c         skip
 audio-notes         test/kernel/audio-notes.c           skip
-fs-cards            test/kernel/fs-cards.c              fresh
-fs-restart          test/kernel/fs-restart.c            fresh
-raw-card            test/kernel/raw-card.c              fresh
+fs-cards            test/kernel/fs-cards.c              skip
+fs-restart          test/kernel/fs-restart.c            skip
+raw-card            test/kernel/raw-card.c              skip
 fs-writing          test/kernel/fs-writing.c            skip
 fs-added            test/kernel/fs-added.c              skip
 settings            test/kernel/settings.c              skip
-settings-secrets    test/kernel/settings-secrets.c      fresh
-ramdisk             test/kernel/ramdisk.c               fresh
-ramdisk-shared      test/kernel/ramdisk-shared.c        fresh
-ipc                 test/kernel/ipc.c                     fresh
+settings-secrets    test/kernel/settings-secrets.c      skip
+ramdisk             test/kernel/ramdisk.c               skip
+ramdisk-shared      test/kernel/ramdisk-shared.c        skip
+ipc                 test/kernel/ipc.c                   skip
 ipc-folders         test/kernel/ipc-folders.c             skip
-rom                 test/kernel/rom.c                   fresh
+rom                 test/kernel/rom.c                   skip
 net-address         test/kernel/net-address.c           skip
 net-tcp             test/kernel/net-tcp.c               skip
 net-servers         test/kernel/net-servers.c           skip
 net-names           test/kernel/net-names.c             skip
 net-ping            test/kernel/net-ping.c              skip
 net-udp             test/kernel/net-udp.c               skip
-resolver            test/kernel/resolver.c              fresh
-streams             test/kernel/streams.c               fresh
+resolver            test/kernel/resolver.c              skip
+streams             test/kernel/streams.c               skip
 open-waits          test/kernel/open-waits.c            skip
-memory-streams      test/kernel/memory-streams.c        fresh
-memory-blocks       test/kernel/memory-blocks.c         fresh
-file-streams        test/kernel/file-streams.c          fresh
-mapped-files        test/kernel/mapped-files.c          fresh
+memory-streams      test/kernel/memory-streams.c        skip
+memory-blocks       test/kernel/memory-blocks.c         skip
+file-streams        test/kernel/file-streams.c          skip
+mapped-files        test/kernel/mapped-files.c          skip
 resource-info       test/kernel/resource-info.c         skip
-resolver-cards      test/kernel/resolver-cards.c        fresh
+resolver-cards      test/kernel/resolver-cards.c        skip
 copy                test/kernel/copy.c                  skip
 copy-folders        test/kernel/copy-folders.c          skip
-database            test/kernel/database.c              fresh
+database            test/kernel/database.c              skip
 database-keys       test/kernel/database-keys.c         skip
-database-files      test/kernel/database-files.c        fresh
-subscriptions       test/kernel/subscriptions.c         fresh
+database-files      test/kernel/database-files.c        skip
+subscriptions       test/kernel/subscriptions.c         skip
 database-text       test/kernel/database-text.c            skip
 database-files-text test/kernel/database-files-text.c   skip
 system-devices      test/kernel/system-devices.c        fresh
-system-log          test/kernel/system-log.c            fresh
+system-log          test/kernel/system-log.c            skip
 system-programs     test/kernel/system-programs.c       fresh
 i2c-module          test/kernel/i2c-module.c            skip
 i2c                 test/nano/i2c.c                     fresh
 i2c-module-nano     test/nano/i2c-module.c              fresh
 sound               test/nano/sound.c                   fresh
 audio-speed         test/nano/audio-speed.c             fresh
-rtc                 test/nano/rtc.c                     fresh
+rtc                 test/nano/rtc.c                     reset
 rtc:set             test/nano/rtc.c                     fresh
 rtc:kept            test/nano/rtc.c                     restarted
 power:restart       test/nano/power.c                   restarts

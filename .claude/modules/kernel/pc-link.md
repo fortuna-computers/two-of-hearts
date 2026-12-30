@@ -142,7 +142,7 @@ Each task adds its files.
   - While requests of the old PC take the 32 places, the first ones of the new PC wait in the connection. Why: they would be refused by chance, for what another PC had asked.
   - `res_wait` with nothing to wait for ends with the link too. Why: it sleeps by itself, without the resolver, and would keep its thread for ever.
   - The C type of each number is a letter in the table of functions, checked in one place. Why: no function can forget it.
-  - In the test build the action `start` puts the link in `/proc`. Why: there the link starts before the programs.
+  - After an empty start, `start_rest` puts the link in `/proc`. Why: there the link starts before the programs.
   - The table of signatures has no pointers. Why: on the PC such a table counts as variables, and the budget of `make test-small` was 535 bytes short.
 - **2026-12-29, Small choices of the calls for databases, programs and copies (3.5.3.2).** (Claude.)
   - In a listing the name and the text share the room of the answer: `db_keys_next` is tried with room for the longest file name, and again with less for the name if the text didn't fit. Why: a name of 255 characters can have 765 bytes, and must be listed; the plan had room for 255 bytes.

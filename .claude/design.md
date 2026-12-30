@@ -804,7 +804,7 @@ What a test does, and how:
 | See the screen | `/dev/screen/pixels` |
 | Find buttons and fields | the list of widgets that the GUI library in each program gives; the click is a real mouse event (DECISIONS "Tests find widgets by name, and click them with the mouse"). How the list reaches the PC is left for the WM or the widget library ("Window manager" below) |
 | See or change the kernel's inner values, run its actions | `introspection` |
-| Run one of the kernel's own tests | an action of `pc-link`, only in the test build |
+| Run one of the kernel's own tests | a call that only the PC has: it sends the test and runs it ("Tests outside the kernel", below) |
 | Read the log | text on the cable as it happens; `/dev/log` for earlier lines |
 | Set the clock | `/dev/clock` |
 | Restart | "restart" to `/dev/power` |
@@ -815,7 +815,7 @@ What a test does, and how:
 
 Tests (the points without a reference: DECISIONS "The PC link's last choices"):
 - **One way to run them**: the PC asks for a test, it runs on the Nano or in the emulator, and the PC gets its result or looks for it with `introspection`. A test that is better run from the PC does its steps from there; whoever writes it chooses (DECISIONS "The PC link asks for a test, and the board runs it").
-- **The kernel's own tests** are files outside the kernel: "Tests outside the kernel" below. Until that is built, there is one test build with all of them inside. The build for daily use has `pc-link` too (DECISIONS "The build for daily use has `pc-link` too").
+- **The kernel's own tests** are files outside the kernel: "Tests outside the kernel" below. The build for daily use has `pc-link` too (DECISIONS "The build for daily use has `pc-link` too").
 - **The answer** to a kernel test says whether it passed, with one line of text; details go to the log.
 - **Speed** (Andre: the tests must be fast): test programs are copied to `/tmp`, without flashing; the board compares a picture by itself, and sends it only when it is wrong; tests wait for events, never for a fixed time; the board restarts only for tests that need it. The limits stay: DECISIONS "The board's tests: at most 5 minutes" and "The whole battery in under 5 minutes, with the board's tests at the same time as the PC's". On 2026-12-27 the board's 50 tests took 75 s, plus 22 s to flash.
 - **After a crash** the link is dead: the PC tool shows the crash report, and Claude looks further with kshell commands from a script.
@@ -827,13 +827,10 @@ The board is restarted by writing "restart" to `/dev/power` (DECISIONS).
 #### Tests outside the kernel
 
 Designed 2026-12-30 (Andre). The small choices are in DECISIONS "Tests outside the kernel: the small choices".
-- No test is linked into the kernel. Each is a file on the PC, which sends it over the link; the kernel puts it straight into the PSRAM where it will run, runs it with its own rights, and frees it at the end (DECISIONS "The kernel's tests are outside the kernel", "The PC sends each test over the cable").
+- No test is linked into the kernel. Each is a file on the PC, which sends it over the link; the kernel puts it straight into the PSRAM where it will run, and runs it with its own rights (DECISIONS "The kernel's tests are outside the kernel", "The PC sends each test over the cable").
 - It calls the kernel's functions by their addresses, which the PC fills in, and is refused by any other build of the kernel (DECISIONS "A test fits only the kernel it was built for").
 - A test that needs a start with nothing else running, or fake drivers, gets it by a restart that the PC asks for, in which only the link starts (DECISIONS "The kernel restarts empty when the PC asks").
 - The emulator does the same, and `emulator-tests` goes (DECISIONS "The emulator's tests leave the kernel too"). The programs of `test/pc/`, which test the emulator from outside, stay as they are.
-
-Open:
-- Which tests leave the board (DECISIONS "The board runs only the tests that depend on it"): Claude chooses them in 3.7.3.2, and reports the list with the time it saves.
 
 #### The protocol
 

@@ -834,10 +834,10 @@ typedef void TestEntry(const char *argument);
 TestEntry *test_load(void *memory, size_t size, const char **reason);
 ```
 
-Only for the PC link, which receives the [tests](emulator.md#how-a-test-runs). On the Nano they do nothing yet.
+Only for the PC link, which receives the [tests](emulator.md#how-a-test-runs).
 
-- `platform_build` names this build of the kernel. On the PC it is the emulator's build ID.
-- `test_memory_alloc` gives memory for what arrives, or NULL.
+- `platform_build` names this build of the kernel. On the PC it is the emulator's build ID, on the Nano the hash of its ELF file.
+- `test_memory_alloc` gives memory for what arrives, or NULL. On the Nano it is where the test will run.
 - `test_load` makes it ready to run, and takes the memory over, also after an error. NULL: `*reason` says why. The test
   stays loaded for ever.
 
@@ -853,9 +853,7 @@ _Noreturn void platform_restart(bool empty);
 
 Restarts the computer. The kernel's own code calls [`kernel_restart`](system.md#kernel_restart), which logs it first.
 `empty`: the next start is an
-[empty one](emulator.md#how-a-test-runs), in which only the PC link starts; the one after it is normal again. The Nano
-ignores it for now.
-The PC runs the emulator's program again, with the same options and
+[empty one](emulator.md#how-a-test-runs), in which only the PC link starts; the one after it is normal again. The PC runs the emulator's program again, with the same options and
 process number.
 
 ### Notes

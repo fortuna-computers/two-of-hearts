@@ -62,13 +62,14 @@ static void check_buffer(uint8_t *buffer)
 
 static void test_memory(void)
 {
-    static uint8_t internal[2];
+    uint8_t *internal = heap_caps_malloc(2, MALLOC_CAP_INTERNAL);
     uint8_t *psram = mem_alloc(2);
 
-    CHECK(esp_ptr_internal(internal));
+    CHECK(internal && esp_ptr_internal(internal));
     CHECK(psram && esp_ptr_external_ram(psram));
     check_buffer(internal);
     check_buffer(psram);
+    heap_caps_free(internal);
     mem_free(psram);
 }
 

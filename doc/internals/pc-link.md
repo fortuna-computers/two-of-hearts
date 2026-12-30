@@ -403,18 +403,18 @@ The answer, 16 bytes:
 
 How the PC sends one of the [kernel's own tests](emulator.md#how-a-test-runs) and runs it. Their arguments and results are
 written as those of the calls for resources, but they need no programs, so they also work after an empty start. No program
-has them. On the Nano they don't work yet.
+has them.
 
 | Call | Number | Arguments | Results |
 |---|---|---|---|
-| `test_begin` | 1000 | `n` size, `t` build | `t` reason |
+| `test_begin` | 1000 | `n` size, `t` build | `t` reason, `n` address |
 | `test_write` | 1001 | `n` position, `b` data | |
 | `test_run` | 1002 | `t` argument | `t` reason |
 | `restart_empty` | 1003 | | |
 | `start_rest` | 1004 | | `t` reason |
 
 - `test_begin` takes memory for a test, in place of one that never ran. `build` is the kernel for which it was built.
-  `ERROR_OTHER_VERSION`: not this one.
+  `ERROR_OTHER_VERSION`: not this one. The address is where the test will run, for which the PC links it on the Nano.
 - `test_write` puts a piece in that memory. Many may be on their way, in any order, once `test_begin` was answered.
 - `test_run` loads it and answers when it ends: `ERROR_TEST_FAILED` if a check failed, which the log explains.
 - `restart_empty` restarts the computer, and only the PC link starts then. The PC gets a GOODBYE, and no answer.
@@ -489,8 +489,6 @@ The answer has 344 bytes:
 Its action `restart` restarts the computer. The PC gets a GOODBYE, and no answer. In the
 emulator the socket then closes, and a program that connects at once may still reach the old
 one, which closes too: it has to try again.
-
-In the board's [test build](nano.md#tests) it has more actions: `test` and `start`.
 
 The log says `PC connected`, and `PC gone:` with the reason: `said goodbye`, `silent` or
 `another version`.

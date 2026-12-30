@@ -332,7 +332,7 @@ class Link:
         # Without an answer, the next command looks again first: kshell may then be asking what to
         # do with a stuck one, and a "c" in the command would crash the kernel.
         self._kshell_found = False
-        if words == ["restart"]:
+        if words in (["restart"], ["restart", "empty"]):
             return self._run_restart(command, seconds, after_crash)
         answer = self._ask_kshell(command, seconds, after_crash)
         if words == ["exit"]:

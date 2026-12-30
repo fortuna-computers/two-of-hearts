@@ -369,6 +369,7 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
 | `terminal.py` | The tool's command `kshell`: the bytes of the line, without a `Link` |
 | `board_tests.py` | The tool's `--nano test`: flashing, resets, and the marks of `test/tests.txt` |
 | `kernel_tests.py` | Finds the files of the kernel's own tests, and [sends and runs them](emulator.md#how-a-test-runs) |
+| `nano_link.py` | Links one of those tests for the address where the [board](nano.md#tests) puts it |
 | `structs.py` | The structs of the messages, in Python |
 | `library.py` | Loads `libpc-link.so`; `PC_LINK_LIBRARY` gives another path |
 | `library.c` | The part of that library that isn't the kernel's |

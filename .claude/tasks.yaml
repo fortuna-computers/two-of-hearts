@@ -83,19 +83,6 @@
               title: User tests compare pictures; the board does it by itself and sends one only when it is wrong
               designed: true
               needs: ["3.6.3.4", "3.7.2.2"]
-        - id: "3.7.3"
-          title: The kernel's tests outside the kernel
-          designed: true
-          design: .claude/design.md
-          subtasks:
-            - id: "3.7.3.2"
-              title: The same on the Nano
-              model: opus
-              needs: ["3.7.3.1"]
-            - id: "3.7.3.3"
-              title: "The old test builds go: `emulator-tests` and the Nano's"
-              model: opus
-              needs: ["3.7.3.2"]
 - id: "4"
   title: Kshell and kshell terminal
   subtasks:

@@ -388,7 +388,7 @@ static Error open_streams(void *instance, const char *inside, unsigned how, Reso
     return *resource ? OK : ERROR_FILE_NOT_FOUND;
 }
 
-/* One more of pc-link itself, as the tests of the test build will be. */
+/* One more of pc-link itself. */
 static Error run_hello(Part *part, const ValueData *arguments, char *answer, size_t size)
 {
     (void)part;

@@ -433,13 +433,14 @@ a device behind it is being added.
 
 The test `usb` restarts it 3 times, and stops it 6 times while it finds the devices. It also passes with
 nothing plugged in. More rounds, which take a minute and a half and need a keyboard and a mouse on the
-port, are for a script in `scripts/`, with the test build on the board:
+port, are for a script in `scripts/`, after `make nano-test TESTS=usb`:
 
 ```python
-from pc_link import Nano
+from pc_link import board_tests
 
-with Nano.start() as board:
-    board.run("pc-link", "test", "usb", "20", seconds=150)
+with board_tests.start_board("/dev/ttyACM0") as board:
+    board_tests.send_test(board, "usb:20")
+    board_tests.start_test(board, "usb:20", seconds=150)
 ```
 
 ## The microSD card
@@ -518,7 +519,7 @@ The ESP32-C6 is a second chip on the board, with the radio: Wi-Fi and Bluetooth 
 IDF's own lines `Reset co-processor using GPIO[54]` and `conflict found for GPIO[54]`, at each start, are
 normal.
 
-The test `c6` restarts it 3 times, and once while it connects. With other arguments, from a script as in
+The test `c6` restarts it twice, and once while it connects. With other arguments, from a script as in
 [USB](#stopping): `20` for that many times, `fault` for a C6 that never answers, and `dead` for one that
 falls silent once it is ready.
 
@@ -641,40 +642,34 @@ make test-all                      # all of them, and the PC's at the same time
 The first two are `scripts/pc-link.py --nano test` ([PC tool](../user/pc-link.md#test)), in the
 Python of ESP-IDF, which can flash.
 
-All the tests are in one program, the board's test build: the whole OS and the
-tests, those of `test/nano/` too. It starts only the PC link, says `tests: waiting for the PC`, and does nothing more by
-itself. (The emulator gets [each test from the PC](emulator.md#how-a-test-runs) instead; the board will too.) The PC asks
-with these actions of the part `pc-link`:
+The tests are not in the kernel: the board has the daily one, which is flashed only if it has another. The PC sends each
+test over the [PC link](#the-pc-link) and asks for it to run, [as in the emulator](emulator.md#how-a-test-runs), with
+these differences:
 
-| Action | |
-|---|---|
-| `test NAME ARGUMENT` | Runs one of the tests, and ends with it. The argument may be empty |
-| `start` | Starts the rest of the OS, as in the daily build |
+- `make nano-tests` compiles each test to one object, `build/nano/test-objects/test/platform/lock.o`, with the kernel's own
+  options. The programs of `test/programs/` that a test uses are inside it: those whose names are texts in its file.
+- The kernel takes memory in the PSRAM and says where. The PC then links the test for that address, in a few hundredths of
+  a second, with the addresses of the kernel's functions (`scripts/pc_link/nano_link.py`, `test/nano/test.ld`). So the
+  kernel only makes the memory runnable and jumps to its start.
+- A test is refused unless the hash of `two-of-hearts.elf` is that of the kernel on the board.
+- All of our own functions are in the kernel, also those that nothing there calls (`platform/nano/keep.lf`), which takes
+  24 KB of flash. What a test uses of the C library or of IDF and the kernel doesn't have goes into the test.
+- The code, constants and variables of a test are together in the PSRAM and may all be written. A test of protected
+  memory uses the kernel's own, and one that needs a variable in the internal memory takes it with `heap_caps_malloc`.
+- Its memory stays taken until the next restart, since threads and lists of the kernel may still use it.
+- The daily `/rom` is there, not the one that the emulator's tests have.
 
-- `test` gives `ERROR_TEST_FAILED` if a check failed: the log says which. It gives
-  `ERROR_BAD_REQUEST`, with the reason, if there is no such test or another one is running.
-- `start` gives `ERROR_BAD_REQUEST`, with the reason, the second time and after any test.
-- While `test` or `start` runs, ask for nothing else: the list of parts may be changing.
-- A test may call `parts_crashed`, and then no action works any more until a reset.
+Every test finds the board after an [empty start](emulator.md#how-a-test-runs), alone or after other tests. An empty start
+from another one takes half a second. The board remembers that it was asked for one in memory that only a restart by
+software keeps. After a crash the PC asks for it with `restart empty` in kshell. The board is reset only at the start,
+before a test with the mark `reset`, and after one that gives no result within 30 seconds or leaves the board without an
+answer; a normal start comes first then, and it takes about 4 seconds in all.
 
-The test programs are in its image of
-`/rom`, in the folder `programs`. It is flashed only if the board has another program (a change in the
-tests' image of `/rom` makes another too). The PC asks for each test over the
-[PC link](#the-pc-link), one after the other. The board is reset only at the start, before a test
-that asks for it, and after one that crashes, uses kshell, restarts the board when it shouldn't, or gives no
-result within 30 seconds. For each failed test, what the board wrote is shown.
+For each failed test, what the board wrote is shown.
 
-All the tests together may take 5 minutes, resets included, building and flashing not. When they pass
+All the tests together may take 5 minutes, restarts included, building and flashing not. When they pass
 that, the run stops and fails, and says which tests are missing. A test that was still running then
 is one of those, not one that failed.
-
-To look into the test build by hand, start the rest of the OS first:
-
-```sh
-scripts/pc-link.py --nano reset
-scripts/pc-link.py --nano do pc-link start
-scripts/pc-link.py --nano show
-```
 
 The tests are listed in `test/tests.txt`, in the order they run, with a mark if they
 need one:
@@ -684,11 +679,11 @@ lock     test/platform/lock.c
 drivers  test/kernel/drivers.c   fresh
 ```
 
-- `fresh`: the board is reset before it.
-- `restarted`: the board is restarted by software before it, which keeps what a reset erases.
-- `restarts`: the test restarts the board by itself, and fails if it doesn't. The board is reset before it, and
-  not after it.
-- `skip`: not for the board.
+- `fresh`: the board is restarted before it, if a test has run since the last start.
+- `reset`: the board is reset before it, which also erases what a restart keeps, such as the time.
+- `restarted`: the board is always restarted before it, so that the test sees what a restart keeps.
+- `restarts`: the test restarts the board by itself, and fails if it doesn't. It is `fresh` too.
+- `skip`: not for the board, because it checks nothing that depends on the board. The emulator runs it.
 - `not-threads`, alone or before another mark: not for [`make test-threads`](emulator.md#tests). The board
   ignores it.
 - `expects=TEXT | TEXT...`: it must end in a kernel crash. The first text is in the `CRASH`
@@ -698,7 +693,7 @@ drivers  test/kernel/drivers.c   fresh
 - `keys=TEXT => ANSWER | TEXT => ANSWER...`, alone or after another mark: the PC waits for
   kshell's prompt, types each text and Enter, and the answer must come within 5 seconds. After a
   crash it first presses a key. Without `expects=`, the last answer is the test's result line, since
-  the link is paused while kshell is open. The board is reset after the test.
+  the link is paused while kshell is open. Such a test is always `fresh`.
 
 What follows a `:` in the name goes to the test as an argument: `crash:stack` runs the case
 `stack` of `test/nano/crash.c`.
@@ -711,9 +706,5 @@ in the list. `test/nano/` is for what only the board has. A new test is a file w
 since it needs the OS there, and not the tests: run `make nano-flash` first. It starts programs of
 `build/nano/programs`, which `make nano-tests` compiles.
 
-The global variables of all the tests together share the internal memory with the drivers, so a large
-buffer comes from `mem_alloc`. The link to the C6 needs pieces of 15.5 KB there, and crashes the kernel
-without them.
-
-A test leaves its thread and its global variables behind, so it can't count on starting from
-zero, unless it is `fresh`.
+A test leaves what it created in the kernel behind, such as threads and parts, so it can't count on finding the
+kernel as it started, unless it is `fresh`. Its own variables always start as they should.

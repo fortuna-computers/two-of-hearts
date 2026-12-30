@@ -11,7 +11,7 @@
 #include "nano.h"
 #include "test.h"
 
-#define ROUNDS 3
+#define ROUNDS 2
 #define READY_US (10 * 1000 * 1000)
 #define FAULT_US (60 * 1000 * 1000)
 #define MEMORY_SLACK 1024

@@ -30,7 +30,7 @@
 #define STREAMS 4
 #define STREAM_RATE 44100
 #define FRAME 4 /* bytes: two channels of 16 bits */
-#define PLAY_S 10
+#define PLAY_S 5
 #define SECTORS 64 /* that are read at once */
 
 static int32_t samples[SAMPLES];

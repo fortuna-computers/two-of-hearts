@@ -12,8 +12,8 @@ LIST = ROOT / "test/tests.txt"
 NOT_LISTED = {"fails": "test/build/fails.c"}
 
 
-def find_file(folder, name):
-    """The file of a test, such as crash:write, in this folder with all of them."""
+def find_source(name):
+    """The source of a test, such as crash:write."""
     base = name.partition(":")[0]
     files = dict(NOT_LISTED)
     for line in LIST.read_text().splitlines():
@@ -22,7 +22,12 @@ def find_file(folder, name):
             files.setdefault(words[0].partition(":")[0], words[1])
     if base not in files:
         raise LinkError(f"no test {base}; they are in {LIST}")
-    file = (pathlib.Path(folder) / files[base]).with_suffix(".test")
+    return files[base]
+
+
+def find_file(folder, name):
+    """The file of a test for an emulator, in this folder with all of them."""
+    file = (pathlib.Path(folder) / find_source(name)).with_suffix(".test")
     if not file.exists():
         raise LinkError(f"{file} doesn't exist: run make test-build, if the test isn't only for the Nano")
     return file
@@ -40,7 +45,7 @@ def read_test(file):
 def call(computer, name, *arguments, **options):
     """One of the calls of kernel/pc-link/loaded-test.h. Its reason is in the `said` of Refused."""
     try:
-        computer.link.call(name, *arguments, **options)
+        return computer.link.call(name, *arguments, **options)
     except Refused as error:
         raise Refused(error.name, error.text, error.results[0] if error.results else "") from None
 
@@ -58,17 +63,19 @@ def start_rest(computer, seconds=REQUEST_S):
     call(computer, "start_rest", seconds=seconds)
 
 
-def send_test(computer, file):
-    """Puts it in the computer's memory."""
-    build, data = read_test(file)
+def send_test(computer, name, build, size, make):
+    """Puts a test in the computer's memory, where it takes `size` bytes. make: gives what goes there, not longer
+    than that, for the address that the kernel chose."""
     link = computer.link
-    call(computer, "test_begin", len(data), build, about=file.name)
-    for _ in _in_order(lambda start: link.begin("test_write", start, data[start:start + PIECE], about=file.name),
+    _, address = call(computer, "test_begin", size, build, about=name)
+    data = make(address)
+    for _ in _in_order(lambda start: link.begin("test_write", start, data[start:start + PIECE], about=name),
                        range(0, len(data), PIECE)):
         pass
 
 
 def run_test(computer, file, argument="", seconds=None):
-    """Sends it, runs it and waits for its end. Refused with ERROR_TEST_FAILED: a check failed."""
-    send_test(computer, file)
+    """For an emulator: sends it, runs it and waits for its end. Refused with ERROR_TEST_FAILED: a check failed."""
+    build, data = read_test(file)
+    send_test(computer, file.name, build, len(data), lambda address: data)
     call(computer, "test_run", argument, seconds=seconds, about=file.name)

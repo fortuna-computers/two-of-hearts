@@ -174,7 +174,7 @@ static void test_burst(void)
         log_info("test", "burst %d", i);
 }
 
-/* In the test build the log's thread has already started. Alone, TEST_CASE says what to do: thread
+/* After an empty start the log's thread has already started. Alone, TEST_CASE says what to do: thread
  * starts it, and burst also tests only that. */
 void kernel_main(void)
 {
