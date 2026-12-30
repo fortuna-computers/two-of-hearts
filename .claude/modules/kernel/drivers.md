@@ -18,9 +18,12 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `platform/pc/network.c`, `network-thread.c`, `network_internal.h` | The emulator's network: the calls for TCP, UDP and ping; the list of connections and the thread that sends their events |
 | `platform/pc/network-names.c`, `network-interfaces.c` | Its names, a thread for each search; its two interfaces and the cable |
 | `test/kernel/network.c`, `test/network-common.h` | TCP and UDP on `127.0.0.1`, for the emulator and the Nano; the helpers it shares with `test/pc/network.c` |
+| `test/kernel/network-names.c` | Names, ping and the list of interfaces without a network, for both |
 | `test/pc/network.c`, `network-names.c` | What needs Linux's sockets, and the low ports; names, ping, interfaces and the cable |
 | `platform/nano/network.c`, `network_internal.h` | The Nano's network over lwIP: the list of connections, errors, values, start and stop |
 | `platform/nano/network-tcp.c`, `network-udp.c` | Its TCP and UDP: the calls, and lwIP's callbacks, which send the events |
+| `platform/nano/network-names.c`, `network-ping.c` | Its searches with lwIP's DNS; its pings, all over one `raw_pcb` |
+| `platform/nano/network-interfaces.c`, `network.h`, `test/nano/interfaces.c` | Its two interfaces: addresses, name servers, which one is used; what the drivers of Wi-Fi and Ethernet call; the test, with two that throw away all that is sent |
 | `platform/pc/wifi.c`, `test/pc/wifi.c` | The emulator's invented Wi-Fi, which connects the network's `wifi` interface |
 | `platform/pc/bt.c`, `test/pc/bt.c` | The emulator's invented Bluetooth and its four peers |
 | `platform/pc/input.c`, `test/pc/input.c`, `input-events.h` | The emulator's keyboards and mice: the PC's and the Bluetooth ones |

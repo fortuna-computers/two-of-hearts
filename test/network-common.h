@@ -5,15 +5,19 @@
 
 #include "devices/network.h"
 
+#include <string.h>
+
 #include "test.h"
 
 #define NETWORK_WAIT_US 20000000u /* less than the 30 s that the board's tests get */
 
-/* What came for one connection. Its address is the connection's owner. */
+/* What came for one connection, search or ping. Its address is the owner. */
 typedef struct {
-    int connected, visitor, data, room, failed;
+    int connected, visitor, data, room, failed, found, ping;
     int connected_before_data; /* data events that came before the connected one */
-    Error error;               /* of the last failed_event */
+    Error error;               /* of the last failed, found or ping event */
+    NetworkAddress address;    /* the first one found */
+    unsigned addresses;        /* how many were found */
     bool closed;               /* from here on, no event may come */
 } Events;
 
@@ -21,6 +25,7 @@ static Lock events_lock; /* covers every Events */
 static Thread *test_thread;
 static Device *current;
 static int removed;
+static int interfaces_changed;
 
 #define NOTE(owner, statement)        \
     do {                              \
@@ -75,6 +80,30 @@ static inline void failed_event(Device *d, void *owner, Error error)
     NOTE(owner, (e->failed++, e->error = error));
 }
 
+static inline void address_found_event(Device *d, void *owner, Error error,
+                                       const NetworkAddress *list, unsigned count)
+{
+    (void)d;
+    NOTE(owner, (e->found++, e->error = error, e->addresses = count,
+                 e->address = count ? list[0] : (NetworkAddress){ 0 }));
+}
+
+static inline void ping_event(Device *d, void *owner, Error error, uint32_t microseconds)
+{
+    (void)d;
+    CHECK(microseconds < NETWORK_WAIT_US);
+    NOTE(owner, (e->ping++, e->error = error));
+}
+
+static inline void interfaces_changed_event(Device *d)
+{
+    (void)d;
+    lock(&events_lock);
+    interfaces_changed++;
+    unlock(&events_lock);
+    thread_wake(test_thread);
+}
+
 static NetworkEvents events = {
     .common = { "network", added_event, removed_event },
     .connected_event = connected_event,
@@ -82,6 +111,9 @@ static NetworkEvents events = {
     .data_event = data_event,
     .room_event = room_event,
     .failed_event = failed_event,
+    .address_found_event = address_found_event,
+    .ping_event = ping_event,
+    .interfaces_changed_event = interfaces_changed_event,
 };
 
 static inline int count(const int *counter)
@@ -120,12 +152,44 @@ static inline uint16_t port_of(NetworkConnection *c)
     return a.port;
 }
 
-static inline void close_it(NetworkConnection *c, Events *owner)
+/* From here on, no event may come for it. */
+static inline void forget(Events *owner)
 {
-    CHECK(network_close(current, c) == OK);
     lock(&events_lock);
     owner->closed = true;
     unlock(&events_lock);
+}
+
+static inline void close_it(NetworkConnection *c, Events *owner)
+{
+    CHECK(network_close(current, c) == OK);
+    forget(owner);
+}
+
+/* Searches for a name and waits for the answer, which it returns. */
+static inline Error find(const char *name, Events *owner)
+{
+    CHECK(network_find_address(current, name, owner) == OK);
+    if (!wait_past(&owner->found, 0))
+        return ERROR_NETWORK_TRY_LATER;
+    lock(&events_lock);
+    Error e = owner->error;
+    unlock(&events_lock);
+    return e;
+}
+
+static inline NetworkInterface read_interface(unsigned number)
+{
+    NetworkInterface list[2] = { 0 };
+    unsigned n = 0;
+
+    CHECK(network_interfaces(current, list, 2, &n) == OK && n == 2);
+    return list[number];
+}
+
+static inline bool is_zero(const NetworkAddress *a)
+{
+    return !a->v6 && !a->port && !a->bytes[0] && !a->bytes[1] && !a->bytes[2] && !a->bytes[3];
 }
 
 /* A server on a free port. */
@@ -197,6 +261,17 @@ static inline Error receive_message(NetworkConnection *c, Events *owner, Network
         if (e != ERROR_NETWORK_TRY_LATER || !wait_past(&owner->data, seen))
             return e;
     }
+}
+
+/* The driver alone, as a list for drivers_start. */
+static inline Driver **network_only(void)
+{
+    static Driver *only[2]; /* and NULL */
+
+    for (Driver *const *d = platform_drivers; *d; d++)
+        if (strcmp((*d)->part.name, "network") == 0)
+            only[0] = *d;
+    return only;
 }
 
 /* Call it before drivers_start. */

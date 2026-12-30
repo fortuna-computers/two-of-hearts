@@ -147,12 +147,6 @@
     - id: "5.10"
       title: Network and Wi-Fi on the Nano
       subtasks:
-        - id: "5.10.3"
-          title: "Nano: names, ping and interfaces of `network`"
-          designed: true
-          planned: true
-          model: opus
-          needs: ["5.10.2"]
         - id: "5.10.4"
           title: "Nano: the driver `wifi`"
           designed: true

@@ -582,11 +582,11 @@ prints for 30 s what a search finds, and `dead` holds the C6 in reset during a s
 
 ## Network
 
-The driver `network` offers TCP and UDP through [`network.h`](drivers.md#networkh), over lwIP, the
-TCP/IP software that comes with IDF. So far only `127.0.0.1` can be reached, the Nano itself: there is
-no driver for Wi-Fi or Ethernet yet, and any other address is `ERROR_NETWORK_UNREACHABLE`. Names, ping
-and the list of interfaces answer `ERROR_NOT_SUPPORTED`, and so does an IPv6 address. So [`/net`](net.md)
-works with `localhost`, and gives `ERROR_NOT_SUPPORTED` for any other computer.
+The driver `network` offers names, TCP, UDP and ping through [`network.h`](drivers.md#networkh), over
+lwIP, the TCP/IP software that comes with IDF. There is no driver for Wi-Fi or Ethernet yet, so neither
+interface is ever connected: only `127.0.0.1` can be reached, the Nano itself, and any other address is
+`ERROR_NETWORK_UNREACHABLE`. An IPv6 address, and the name of an address (`network_find_name`), are
+`ERROR_NOT_SUPPORTED`.
 
 - **Who sends the events.** lwIP's own thread, `tcpip`, which has a higher priority than all of the
   kernel's. What an event function does there holds up the whole network.
@@ -597,11 +597,13 @@ works with `localhost`, and gives `ERROR_NOT_SUPPORTED` for any other computer.
 
 | Limit | |
 |---|---|
-| Connections, servers and UDP ports | 32 in all |
+| Connections, servers, UDP ports and pings | 32 in all |
 | Visitors waiting to be accepted | 16 for each server, not counted in the 32 |
 | TCP, to send | 41,760 bytes for each connection, copied by `network_send` |
 | TCP, received and not yet read | 65,535 bytes for each connection; then the other side has to wait |
 | UDP, received and not yet read | 32 messages and 64 KB for each port; the rest is thrown away and counted |
+| Searches for a name | 4 at once, each with at most 8 addresses |
+| One ping | 1472 bytes of data |
 | One UDP message | 65,507 bytes. From another computer only up to 1472: lwIP throws away those that come in pieces |
 
 - **Memory.** The data is in the PSRAM. The start takes 10 KB of internal memory, once.
@@ -613,7 +615,7 @@ works with `localhost`, and gives `ERROR_NOT_SUPPORTED` for any other computer.
 
 | Value | |
 |---|---|
-| `connections` | as [the emulator's](emulator.md#network), but `port` is always the real one |
+| `connections` | as [the emulator's](emulator.md#network), but `port` is always the real one, 0 for a ping |
 | `messages_lost` | UDP messages thrown away since the start, because nobody read those before them |
 
 Other differences from the emulator:
@@ -622,7 +624,41 @@ Other differences from the emulator:
 - `network_send_to` answers `ERROR_NO_MEMORY` when the message can't be sent for lack of memory, never
   `ERROR_NETWORK_TRY_LATER`.
 
-The test `network` is the same on both; `test/pc/network.c` has what needs Linux on the other side.
+### Names on the Nano
+
+- `localhost`, and an address written as a name, are answered always. Any other name is
+  `ERROR_NETWORK_UNREACHABLE` at once while no interface is connected.
+- lwIP doesn't say why it found nothing. With a connection and a name server it is
+  `ERROR_NETWORK_NOT_FOUND`, also when the server doesn't answer, which takes some seconds.
+- A search that was given up still takes one of the 4 places, until lwIP ends it.
+
+### Ping on the Nano
+
+An answer "can't be reached" from a computer on the way is `ERROR_NETWORK_UNREACHABLE`. When the
+interface goes down, a ping on its way gets no event: whoever sent it gives it up. Pinging a whole
+network (a broadcast address) is `ERROR_BAD_REQUEST`.
+
+### Interfaces on the Nano
+
+There are always two, `ethernet` and `wifi`. Each one's own driver makes it, and gives it to `network`
+with `network_interface_set` (`platform/nano/network.h`), or takes it away with NULL before it destroys
+it. That driver connects it; the addresses are `network`'s.
+
+- The addresses of an automatic one are zeros until the network gives them, and while it is
+  disconnected. A fixed one always shows those that it was given.
+- **Fixed addresses** (`network_set_interface`) are remembered until the driver stops, also while the
+  interface is disconnected or doesn't exist, and applied each time it comes back. The call returns before
+  they are applied; the event `interfaces_changed` comes after. One change may bring several of these events.
+- **With both connected, Ethernet is used**, with its name servers. Connections that are open stay on
+  their own interface.
+- **A connection breaks at once when its interface goes down or gets another address**, with
+  `ERROR_NETWORK_CONNECTION_LOST`, or `ERROR_NETWORK_UNREACHABLE` if it wasn't open yet.
+- **IDF's name servers.** IDF forgets those in use when any interface changes its addresses, so
+  `network-interfaces.c` puts them back after each change.
+
+The tests `network` and `network-names` are the same on both. `test/pc/network.c` and
+`test/pc/network-names.c` have what needs Linux on the other side, and `test/nano/interfaces.c` what
+needs interfaces: it makes two that throw away all that is sent.
 
 ## Differences from the PC
 
@@ -701,7 +737,8 @@ these differences:
   kernel only makes the memory runnable and jumps to its start.
 - A test is refused unless the hash of `two-of-hearts.elf` is that of the kernel on the board.
 - All of our own functions are in the kernel, also those that nothing there calls (`platform/nano/keep.lf`), which takes
-  24 KB of flash. What a test uses of the C library or of IDF and the kernel doesn't have goes into the test.
+  24 KB of flash. What a test uses of the C library or of IDF and the kernel doesn't have goes into the test,
+  or into the kernel if it shares variables with what is there (`platform/nano/main/CMakeLists.txt`).
 - The code, constants and variables of a test are together in the PSRAM and may all be written. A test of protected
   memory uses the kernel's own, and one that needs a variable in the internal memory takes it with `heap_caps_malloc`.
 - Its memory stays taken until the next restart, since threads and lists of the kernel may still use it.

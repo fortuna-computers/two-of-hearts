@@ -141,6 +141,8 @@ system-time-zone    test/kernel/system-time-zone.c      skip
 system-programs     test/kernel/system-programs.c       fresh
 i2c-module          test/kernel/i2c-module.c            skip
 network             test/kernel/network.c               fresh
+network-names       test/kernel/network-names.c         fresh
+interfaces          test/nano/interfaces.c              fresh
 i2c                 test/nano/i2c.c                     fresh
 i2c-module-nano     test/nano/i2c-module.c              fresh
 sound               test/nano/sound.c                   fresh

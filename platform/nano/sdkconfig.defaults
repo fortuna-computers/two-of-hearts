@@ -82,6 +82,10 @@ CONFIG_LWIP_LOOPBACK_MAX_PBUFS=0
 CONFIG_LWIP_MAX_ACTIVE_TCP=64
 CONFIG_LWIP_MAX_LISTENING_TCP=32
 CONFIG_LWIP_MAX_UDP_PCBS=40
+# A name may have several addresses.
+CONFIG_LWIP_DNS_MAX_HOST_IP=8
+# Each interface has its own name servers, and those of the one in use count.
+CONFIG_ESP_NETIF_SET_DNS_PER_DEFAULT_NETIF=y
 # From esp_hosted's own speed test for the P4, as in bringup/wifi.
 CONFIG_LWIP_TCP_SND_BUF_DEFAULT=41760
 CONFIG_LWIP_TCP_WND_DEFAULT=65535

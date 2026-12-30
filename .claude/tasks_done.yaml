@@ -824,3 +824,7 @@
   title: "`process` tells kshell what a program and its threads wait for, hold and have open, also after a crash"
   parent: "4.3.9"
   done: 2026-12-30
+- id: "5.10.3"
+  title: "Nano: names, ping and interfaces of `network`"
+  parent: "5.10"
+  done: 2026-12-30

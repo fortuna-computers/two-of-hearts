@@ -12,7 +12,7 @@
 #define LARGEST_MESSAGE 65507 /* of UDP */
 #define MOST 32               /* connections, servers and UDP ports */
 
-static Driver *only_network[2]; /* and NULL */
+static Driver **only_network;
 
 /* Filled with zeros. */
 static void *big_buffer(size_t size)
@@ -631,9 +631,7 @@ static void test_restart(void)
 
 void kernel_main(void)
 {
-    for (Driver *const *d = platform_drivers; *d; d++)
-        if (strcmp((*d)->part.name, "network") == 0)
-            only_network[0] = *d;
+    only_network = network_only();
     network_test_begin();
     drivers_start(only_network);
     if (!current) {

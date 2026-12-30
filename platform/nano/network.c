@@ -1,5 +1,5 @@
-/* The network, over lwIP: TCP and UDP. Here are the list of connections, what all kinds share, and
- * the driver's start and stop. lwIP's callbacks, in its own thread, send the events.
+/* The network, over lwIP. Here are the list of connections, what all kinds share, and the driver's
+ * start and stop. lwIP's callbacks, in its own thread, send the events.
  * Full description: doc/internals/nano.md "Network" */
 #include <string.h>
 
@@ -13,7 +13,8 @@
 Lock network_lock;
 unsigned network_messages_lost;
 
-static NetworkConnection *connections;
+NetworkConnection *network_connections;
+Device *network_device;
 static unsigned count;
 static uint64_t last_number;
 
@@ -39,8 +40,8 @@ bool network_full(void)
 void network_link(NetworkConnection *c)
 {
     c->number = ++last_number;
-    c->next = connections;
-    connections = c;
+    c->next = network_connections;
+    network_connections = c;
     count++;
 }
 
@@ -58,7 +59,7 @@ Error network_add(Kind kind, Device *d, void *owner, NetworkConnection **out)
 
 void network_remove(NetworkConnection *c)
 {
-    NetworkConnection **at = &connections;
+    NetworkConnection **at = &network_connections;
 
     while (*at != c)
         at = &(*at)->next;
@@ -71,7 +72,7 @@ static void drop(NetworkConnection *c, bool reset)
 {
     if (c->kind == KIND_UDP)
         network_udp_close(c);
-    else
+    else if (c->kind != KIND_PING) /* which has nothing of lwIP's */
         network_tcp_close(c, reset);
     network_remove(c);
 }
@@ -131,6 +132,22 @@ static Error local_address(Device *d, NetworkConnection *c, NetworkAddress *out)
     return OK;
 }
 
+static Error cancel(Device *d, void *owner)
+{
+    NetworkConnection *next;
+
+    (void)d;
+    lock(&network_lock);
+    network_names_cancel(owner);
+    for (NetworkConnection *c = network_connections; c; c = next) {
+        next = c->next;
+        if (c->kind == KIND_PING && c->owner == owner)
+            network_remove(c);
+    }
+    unlock(&network_lock);
+    return OK;
+}
+
 /* ---- Start and stop ---- */
 
 void network_init(void)
@@ -148,6 +165,8 @@ static Error start_lwip(void)
     esp_err_t e = esp_event_loop_create_default();
     if (e == ESP_OK || e == ESP_ERR_INVALID_STATE) /* it exists already */
         e = esp_netif_init();
+    if (e == ESP_OK)
+        e = network_interfaces_init();
     if (e != ESP_OK) {
         log_error("network", "cannot start lwIP: %s", esp_err_to_name(e));
         return ERROR_NO_MEMORY;
@@ -160,21 +179,30 @@ static Error start(void)
 {
     Error e = start_lwip();
 
-    if (e == OK && !device_add(&network_driver.common, "Nano network", NULL))
-        e = ERROR_NO_MEMORY;
-    return e;
+    if (e != OK)
+        return e;
+    Device *d = device_add(&network_driver.common, "Nano network", NULL);
+    if (!d)
+        return ERROR_NO_MEMORY;
+    lock(&network_lock);
+    network_device = d;
+    unlock(&network_lock);
+    return OK;
 }
 
 static void stop(void)
 {
     network_enter();
-    while (connections)
-        drop(connections, true);
+    network_device = NULL;
+    network_names_cancel_all();
+    while (network_connections)
+        drop(network_connections, true);
     network_leave();
+    network_interfaces_forget();
 }
 
 static const char *const kind_names[] = {
-    [KIND_TCP] = "tcp", [KIND_SERVER] = "server", [KIND_UDP] = "udp", NULL,
+    [KIND_TCP] = "tcp", [KIND_SERVER] = "server", [KIND_UDP] = "udp", [KIND_PING] = "ping", NULL,
 };
 
 static const Value connection_values[] = {
@@ -188,8 +216,9 @@ static const Value connection_values[] = {
 };
 
 static const Value values[] = {
-    { "connections", VALUE_LIST, .where = &connections, .next = offsetof(NetworkConnection, next),
-      .item = connection_values, .help = "also servers and UDP ports" },
+    { "connections", VALUE_LIST, .where = &network_connections,
+      .next = offsetof(NetworkConnection, next), .item = connection_values,
+      .help = "also servers, UDP ports and pings" },
     { "messages_lost", VALUE_UNSIGNED, &network_messages_lost,
       .help = "UDP messages thrown away because nobody read those before them" },
     { 0 },
@@ -200,6 +229,9 @@ NetworkDriver network_driver = {
                 .type = "network",
                 .start = start,
                 .stop = stop },
+    .find_address = network_names_find_address,
+    .ping = network_ping_send,
+    .cancel = cancel,
     .connect = network_tcp_connect,
     .serve = network_tcp_serve,
     .accept = network_tcp_accept,
@@ -213,4 +245,6 @@ NetworkDriver network_driver = {
     .local_address = local_address,
     .set_option = network_tcp_set_option,
     .get_option = network_tcp_get_option,
+    .interfaces = network_interfaces_list,
+    .set_interface = network_interfaces_set,
 };

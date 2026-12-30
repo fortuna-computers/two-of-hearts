@@ -3,6 +3,7 @@
 #define NETWORK_INTERNAL_H
 
 #include "devices/network.h"
+#include "esp_err.h"
 #include "lwip/err.h"
 #include "lwip/ip_addr.h"
 #include "lwip/pbuf.h"
@@ -14,7 +15,7 @@
 #define NETWORK_CONNECTIONS 32
 #define NETWORK_OPTIONS 2 /* NetworkOption */
 
-typedef enum { KIND_TCP, KIND_SERVER, KIND_UDP } Kind;
+typedef enum { KIND_TCP, KIND_SERVER, KIND_UDP, KIND_PING } Kind;
 
 /* A UDP message that arrived. */
 typedef struct Message Message;
@@ -36,8 +37,9 @@ struct NetworkConnection {
     /* TCP and servers. NULL once lwIP has freed it, or will do so by itself. */
     struct tcp_pcb *tcp;
 
+    NetworkAddress other; /* TCP and pings */
+
     /* TCP */
-    NetworkAddress other;
     struct pbuf *received;     /* what wasn't read yet, or NULL */
     NetworkConnection *server; /* of a visitor not yet accepted; then NULL */
     bool options[NETWORK_OPTIONS];
@@ -55,6 +57,9 @@ struct NetworkConnection {
     Message *messages, *last_message; /* the oldest and the newest */
     unsigned message_count;
     size_t message_bytes;
+
+    /* Pings */
+    uint64_t sent_us;
 };
 
 /* Two locks, always in this order: lwIP's own, which it holds in its thread and so during every
@@ -62,6 +67,8 @@ struct NetworkConnection {
  * callback takes only the second. With it held, never create a tcp_pcb and never abort one that
  * still has its callbacks: lwIP would call them, and they take it too. */
 extern Lock network_lock;
+extern NetworkConnection *network_connections;
+extern Device *network_device; /* NULL while it is stopped. network_lock covers it */
 extern unsigned network_messages_lost; /* UDP, since the start of the computer */
 
 /* Both locks, for a call. */
@@ -114,5 +121,32 @@ Error network_udp_receive_from(Device *d, NetworkConnection *c, NetworkAddress *
 
 /* With the locks held, as network_tcp_close. */
 void network_udp_close(NetworkConnection *c);
+
+/* ---- network-names.c ---- */
+
+Error network_names_find_address(Device *d, const char *name, void *owner);
+
+/* With network_lock held. Gives up the searches of this owner, or all of them: no event comes for
+ * them any more. */
+void network_names_cancel(const void *owner);
+void network_names_cancel_all(void);
+
+/* ---- network-ping.c ---- */
+
+Error network_ping_send(Device *d, const NetworkAddress *to, unsigned size, void *owner);
+
+/* ---- network-interfaces.c. Never with network_lock held ---- */
+
+/* Once, after esp_netif_init. */
+esp_err_t network_interfaces_init(void);
+
+/* With lwIP's lock held. False while neither interface is connected. */
+bool network_online(void);
+
+/* The fixed addresses are forgotten: all become automatic. */
+void network_interfaces_forget(void);
+
+Error network_interfaces_list(Device *d, NetworkInterface *list, unsigned size, unsigned *count);
+Error network_interfaces_set(Device *d, const NetworkInterface *interface);
 
 #endif
