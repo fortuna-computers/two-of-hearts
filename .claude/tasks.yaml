@@ -401,6 +401,9 @@
     - id: "10.6"
       title: "MIDI files (`.mid`): a library of our own that reads them, new"
       needs: ["8.2"]
+    - id: "10.7"
+      title: "`audiofile`: finds the format of a sound file and reads any of WAV, MP3, MOD and XM through one interface, brought from Ace of Clubs (`sdk/audiofile`)"
+      needs: ["10.2", "10.3", "10.4", "10.5"]
 - id: "11"
   title: Shell and terminal applications
   subtasks:
@@ -433,7 +436,7 @@
       title: "`play`, a shell program that plays WAV, MP3, MOD, XM and `.mid` files"
       designed: true
       design: .claude/tasks/11.3.md
-      needs: ["7.14", "10.1", "10.2", "10.3", "10.4", "10.5", "10.6"]
+      needs: ["7.14", "10.1", "10.2", "10.3", "10.4", "10.5", "10.6", "10.7"]
     - id: "11.4"
       title: Lua interpreter
     - id: "11.5"

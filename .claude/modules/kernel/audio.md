@@ -134,6 +134,8 @@ How it works: `doc/internals/audio.md`.
   - The instrument's format and that function are in `kernel/instrument.h`, for the kernel and programs. Why: one definition, and the kernel has no code that only programs use.
   - The library's file is `beep.h`, not `sound.h`. Why: `sound` is the driver.
 
+- **2026-12-30, Programs use the libraries for sound files as in Ace (10.2 to 10.5, 10.7).** (Andre.) Each format has its reader, with the same functions: open a file or a block of memory, read samples, jump, tell the position, close. `audiofile` is above them and finds the format by the first bytes; it is what most programs use. The functions: `../ace-of-clubs/doc/developer/audiofile.md`, `wav.md`, `mp3.md`, `mod.md`, `xm.md`.
+
 ## Open design questions
 
-None.
+- The libraries for sound files: how they report an error, and what the reader of `.mid` (10.6) looks like, which gives messages, not samples.
