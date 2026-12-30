@@ -815,7 +815,7 @@ What a test does, and how:
 
 Tests (the points without a reference: DECISIONS "The PC link's last choices"):
 - **One way to run them**: the PC asks for a test, it runs on the Nano or in the emulator, and the PC gets its result or looks for it with `introspection`. A test that is better run from the PC does its steps from there; whoever writes it chooses (DECISIONS "The PC link asks for a test, and the board runs it").
-- **One test build**: the whole OS with the kernel's own tests inside, flashed once. It starts only the link, and waits for the PC to ask for a test or for the rest of the OS (DECISIONS "The test build starts only the link, and waits"). The build for daily use has no tests, but it has `pc-link` (DECISIONS "One test build, with the whole OS and the kernel's tests", "The build for daily use has `pc-link` too").
+- **The kernel's own tests** are files outside the kernel: "Tests outside the kernel" below. Until that is built, there is one test build with all of them inside. The build for daily use has `pc-link` too (DECISIONS "The build for daily use has `pc-link` too").
 - **The answer** to a kernel test says whether it passed, with one line of text; details go to the log.
 - **Speed** (Andre: the tests must be fast): test programs are copied to `/tmp`, without flashing; the board compares a picture by itself, and sends it only when it is wrong; tests wait for events, never for a fixed time; the board restarts only for tests that need it. The limits stay: DECISIONS "The board's tests: at most 5 minutes" and "The whole battery in under 5 minutes, with the board's tests at the same time as the PC's". On 2026-12-27 the board's 50 tests took 75 s, plus 22 s to flash.
 - **After a crash** the link is dead: the PC tool shows the crash report, and Claude looks further with kshell commands from a script.
@@ -823,6 +823,18 @@ Tests (the points without a reference: DECISIONS "The PC link's last choices"):
 It never has a command that only the PC can use. It starts programs with the same call as programs do ("The module `process`", above).
 
 The board is restarted by writing "restart" to `/dev/power` (DECISIONS).
+
+#### Tests outside the kernel
+
+In design since 2026-12-30 (Andre); not finished. Settled so far:
+- No test is linked into the kernel. Each is a file in `/rom`, which the kernel loads into the PSRAM straight from there, runs with its own rights, and frees at the end (DECISIONS "The kernel's tests are outside the kernel", "Tests are loaded straight from `/rom`").
+- It calls the kernel's functions by their addresses, which the PC fills in, and is refused by any other build of the kernel (DECISIONS "A test fits only the kernel it was built for").
+
+Open:
+- Whether the `/rom` of daily use has the tests, or only an image for testing.
+- How a test gets a start with nothing else running, or with fake drivers, which many need.
+- How a test reaches functions that the kernel's build leaves out because nothing in the kernel calls them.
+- Whether the emulator's tests change too (`emulator-tests`).
 
 #### The protocol
 
