@@ -65,6 +65,7 @@ kernel may use is in its [`platform_limits.h`](#platform_limitsh).
 - [`mem_info`](#mem_info): tells how much memory is free.
 - [`mem_free_size`](#mem_free_size): only the free bytes, quickly.
 - [`mem_accessible`](#mem_accessible): tells whether an address can be used.
+- [`thread_position`](#thread_position): tells where in its code a program is.
 - [`threads_freeze`](#threads_freeze): stops the other threads, after a crash.
 
 ## thread_create
@@ -1005,6 +1006,43 @@ The answer is for now: another thread may free the memory. After `threads_freeze
 lock.
 
 The Nano refuses the [registers](nano.md#differences-from-the-pc).
+
+## thread_position
+
+### Synopsis
+
+```c fragment
+bool thread_position(const Thread *t, uintptr_t *position);
+```
+
+### Description
+
+Tells where the program that `t` runs is: the next instruction or, in a call to the kernel, the
+instruction that made the call. The program must be in a call, paused by [`code_pause`](#code_pause), or
+stopped by [`threads_freeze`](#threads_freeze).
+
+It is a position in the program's file, as in `position 0x178` of a [crash](#code_run). Before its first
+instruction the program is at the start of the function that it will run.
+
+### Parameters
+
+- `t`: a thread that hasn't ended.
+- `position`: receives it. Unchanged if there is none.
+
+### Return value
+
+False if `t` runs no program, or if the place is unknown or outside the program's code.
+
+### Notes
+
+After `threads_freeze` it takes no lock. A thread that was in its own instructions then has no position on
+the Nano if it was the one running, since nothing saved its registers. On the PC the position may come a
+moment after `threads_freeze` returns.
+
+On the PC a program that runs its own instructions has no position until it is paused. In a function of
+the emulator, or of Linux, that the program called, it is at that call.
+
+On the Nano, calling it on core 1 is a kernel crash, but not after `threads_freeze`.
 
 ## threads_freeze
 

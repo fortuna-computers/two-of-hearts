@@ -66,6 +66,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `test/programs/*.c` | The programs of the tests, one behavior each. `start.c` and `program.h` go into all: the start, the gate, the mark |
 | `test/platform/code.c`, `pause.c`, `stuck.c`, `test/running.h` | Programs that behave, that crash, that are stopped and paused, on both platforms. `stuck.c` has what ThreadSanitizer can't run (`not-threads` in `tests.txt`) |
 | `test/platform/threads.c`, `test/programs/threads.c`, `threads.h` | Several threads in one program (7.8.4.1) |
+| `test/platform/position.c`, `test/programs/position.c`, `position.h` | Where a thread is in its code (4.3.9.1); after a crash, the case `positions` of `test/pc/crash.c` |
 | `test/nano/kshell-program.c` | Kshell on the board with a stuck program: paused while it is open, and then it goes on |
 | `test/nano/program.c`, `program-file.c` | Damaged files, the cache, the stacks and overflows, on the board; how a test gets a program from `/rom` |
 | `test/nano/protection.c`, `test/programs/touch.c`, `touch.h` | What a program can't touch; the program that tries (5.1.4.2) |

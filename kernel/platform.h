@@ -239,6 +239,11 @@ size_t mem_free_size(void);
  * size 0. An answer for now: another thread may free the memory. */
 bool mem_accessible(const void *p, size_t size, bool write);
 
+/* Where the program that t runs is, as a position in its file: the next instruction or, in a call to the
+ * kernel, the instruction that made it. t must not have ended. False: it runs no program, or the place is
+ * unknown, or outside the program's code. */
+bool thread_position(const Thread *t, uintptr_t *position);
+
 /* After a crash: stops every other thread for good, wherever it is; its locks stay taken. */
 void threads_freeze(void);
 

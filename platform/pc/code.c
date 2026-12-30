@@ -398,6 +398,46 @@ static void describe_fault(const Fault *fault, char *what, size_t size)
     }
 }
 
+/* ---- Where it is ---- */
+
+/* For a function that isn't the program's, but that it had called: that call, or 0. No stop may interrupt
+ * it. */
+static uintptr_t find_call(const Code *code)
+{
+    void *callers[16];
+    int count = backtrace(callers, 16);
+
+    for (int i = 0; i < count; i++)
+        if (in_code(code, (uintptr_t)callers[i] - 1))
+            return (uintptr_t)callers[i] - 1;
+    return 0;
+}
+
+static void set_place(ProgramState *p, uintptr_t instruction)
+{
+    atomic_store(&p->place, in_code(p->code, instruction) ? instruction - p->code->base : 0);
+}
+
+void code_note_place(ProgramState *p, const void *context)
+{
+    uintptr_t instruction = interrupted_instruction(context);
+
+    set_place(p, in_code(p->code, instruction) ? instruction : find_call(p->code));
+}
+
+bool thread_position(const Thread *t, uintptr_t *position)
+{
+    const ProgramState *p = &t->program;
+
+    if (atomic_load(&p->in_program) && !atomic_load(&p->paused))
+        return false;
+    uintptr_t place = atomic_load(&p->place);
+    if (place == 0)
+        return false;
+    *position = place;
+    return true;
+}
+
 /* ---- Running, stopping and pausing ---- */
 
 /* What sigsetjmp returns when the program didn't get to its end. */
@@ -405,6 +445,7 @@ enum { WAY_STOPPED = 1, WAY_CRASHED };
 
 static _Noreturn void leave(ProgramState *p, int way)
 {
+    atomic_store(&p->place, 0);
     atomic_store(&p->in_program, false);
     before_siglongjmp();
     siglongjmp(p->way_out, way);
@@ -456,6 +497,7 @@ static long gate(long number, long a, long b, long c, long d, long e, long f)
 {
     ProgramState *p = &thread_self()->program;
 
+    set_place(p, (uintptr_t)__builtin_return_address(0) - 1); /* inside the instruction that called */
     atomic_store(&p->in_program, false);
     const long args[6] = { a, b, c, d, e, f };
     long result = p->handler(p->context, number, args);
@@ -464,36 +506,27 @@ static long gate(long number, long a, long b, long c, long d, long e, long f)
 }
 
 /* The signal may be late: then the program is over, or in the kernel, whose gate checks. */
-static void on_stop(int number)
+static void on_stop(int number, siginfo_t *info, void *context)
 {
     Thread *t = thread_self();
     int error = errno; /* of what the signal interrupted; the wait of a pause changes it */
 
     (void)number;
-    if (t && atomic_load(&t->program.in_program))
+    (void)info;
+    if (t && atomic_load(&t->program.in_program)) {
+        code_note_place(&t->program, context);
         obey(&t->program);
+    }
     errno = error;
 }
 
 void code_init(void)
 {
     /* ONSTACK: the program may have used all of its stack. */
-    struct sigaction action = { .sa_handler = on_stop, .sa_flags = SA_RESTART | SA_ONSTACK };
+    struct sigaction action = { .sa_sigaction = on_stop,
+                                .sa_flags = SA_SIGINFO | SA_RESTART | SA_ONSTACK };
 
     sigaction(STOP_SIGNAL, &action, NULL);
-}
-
-/* The program's stack ran out in a function of ours that it had called: finds that call. */
-static void find_call(const Code *code, Fault *fault)
-{
-    void *callers[16];
-    int count = backtrace(callers, 16);
-
-    for (int i = 0; i < count; i++)
-        if (in_code(code, (uintptr_t)callers[i] - 1)) {
-            fault->instruction = (uintptr_t)callers[i] - 1;
-            return;
-        }
 }
 
 void code_fault(const Fault *fault)
@@ -508,8 +541,12 @@ void code_fault(const Fault *fault)
     if (!p->fault.refused) {
         p->fault = *fault;
         if (fault->address < p->stack_start && p->stack_start - fault->address <= p->code->page &&
-            !in_code(p->code, fault->instruction))
-            find_call(p->code, &p->fault);
+            !in_code(p->code, fault->instruction)) {
+            /* The stack ran out in a function of ours that the program had called. */
+            uintptr_t call = find_call(p->code);
+            if (call)
+                p->fault.instruction = call;
+        }
     }
     leave(p, WAY_CRASHED);
 }
@@ -538,7 +575,9 @@ static int call_below(Code *code, const CodeRun *run, void *start)
     char room[PROGRAM_STACK_GAP];
 
     __asm__ volatile("" : : "r"(room) : "memory"); /* or the compiler would leave it out */
-    enter_program(&thread_self()->program);
+    ProgramState *p = &thread_self()->program;
+    set_place(p, run->run ? (uintptr_t)run->run : (uintptr_t)code->entry);
+    enter_program(p);
     int result = 0;
     if (run->run)
         run->run(run->data);
@@ -589,6 +628,7 @@ static void run_program(Thread *t, Code *code, const CodeRun *run, CodeEnd *end)
         describe_place(code, p->fault.instruction, end->where, sizeof end->where);
     }
     remove_stack(code, stack);
+    atomic_store(&p->place, 0);
     p->code = NULL;
 
     pthread_mutex_lock(&t->mutex);

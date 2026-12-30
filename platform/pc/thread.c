@@ -31,18 +31,29 @@ bool threads_frozen(void)
 }
 
 /* The threads of Linux's libraries, such as those that draw the window, go on. */
-static void on_freeze(int number)
+static void freeze_self(void)
 {
-    (void)number;
     while (self)
         pause();
+}
+
+static void on_freeze(int number, siginfo_t *info, void *context)
+{
+    (void)number;
+    (void)info;
+    if (self && atomic_load(&self->program.in_program) && !atomic_load(&self->program.paused)) {
+        code_note_place(&self->program, context);
+        atomic_store(&self->program.paused, true);
+    }
+    freeze_self();
 }
 
 void threads_freeze(void)
 {
     static _Alignas(struct dirent64) char entries[32768]; /* not on the stack: it may be what ran out */
     /* ONSTACK: a program may have used all of its stack. */
-    struct sigaction action = { .sa_handler = on_freeze, .sa_flags = SA_RESTART | SA_ONSTACK };
+    struct sigaction action = { .sa_sigaction = on_freeze,
+                                .sa_flags = SA_SIGINFO | SA_RESTART | SA_ONSTACK };
     pid_t process = getpid(), this_thread = gettid();
     long size;
 
@@ -201,7 +212,7 @@ static void *start(void *arg)
     self = arg;
     self->id = pthread_self();
     if (atomic_load(&frozen)) /* the signal may have come before self was known */
-        on_freeze(0);
+        freeze_self();
     fault_stack_set(self->fault_stack, sizeof self->fault_stack);
     pthread_setname_np(pthread_self(), self->name);
     prepare_stack(self);

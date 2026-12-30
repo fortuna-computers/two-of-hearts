@@ -30,6 +30,11 @@
  * coprocessors (its RvCoprocSaveArea, with the alignment). */
 #define SAVE_AREA 32
 
+/* Without memory protection, what program_gate has at the top of the kernel's stack during a call, and
+ * where in it the address is that the call returns to. */
+#define CALL_FRAME_SIZE 48
+#define CALL_FRAME_RA 44
+
 /* ---- Only with memory protection ---- */
 
 /* The struct Registers of code.c, at the start of the kernel's stack while a program runs. */

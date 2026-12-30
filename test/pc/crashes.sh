@@ -112,6 +112,7 @@ expect_crash crash in-call       'memory fault at 0x0'  fault_in_call
 expect_crash crash two-at-once   'reason of thread'     crash_together
 expect_crash crash frozen        'CRASH: 0 checks failed' look_after_freeze
 expect_crash crash paused        'CRASH: 0 checks failed' look_at_paused
+expect_crash crash positions     'CRASH: 0 checks failed' look_at_positions
 
 # expect_window_crash CASE TEXT [SIGNAL]: the same with the window. It stays open, with the kernel's
 # threads stopped, until it is closed (the program does it), or until SIGNAL.

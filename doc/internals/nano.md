@@ -346,7 +346,10 @@ too.
   enters the program, so none is missed.
 - A thread that waits for ever in `thread_sleep` also looks suspended to FreeRTOS. `suspended`, in the
   thread's struct, says which ones a pause suspended: only those are resumed.
-- `code_stop`, `code_pause` and `code_resume` called on core 1 are a kernel crash, since the program may be
+- [`thread_position`](platform.md#thread_position) finds the place in the same saved registers. In a call
+  it is the address that the call returns to, which the gate keeps at the top of the kernel's stack, less 2:
+  inside the instruction that called.
+- `code_stop`, `code_pause`, `code_resume` and `thread_position` called on core 1 are a kernel crash, since the program may be
   running at that moment. So is a second thread from `thread_create` that runs the same `Code`: it would use the same
   kernel's stack.
 - A stopped program leaves when its thread gets its turn, which never comes while a thread of higher

@@ -92,6 +92,9 @@ _Static_assert(THREAD_KERNEL_STACK_SIZE >= KERNEL_STACK_SIZE + 4096, "platform_l
  * on in it, and a call of another thread may still write to a variable that the program had there. */
 #define FIRST_RUN_SPACE 3072
 
+/* Taken from the address that a call returns to, it gives one inside the instruction that called. */
+#define CALL_LENGTH 2
+
 /* FreeRTOS checks it at each switch, in the lowest bytes of the stack. */
 static void fill_lowest(const StackLimits *stack)
 {
@@ -101,6 +104,13 @@ static void fill_lowest(const StackLimits *stack)
 static Registers *IRAM_ATTR registers_of(const ProgramState *p)
 {
     return (Registers *)(p->kernel.high - SAVE_AREA - sizeof(Registers));
+}
+
+/* Where the call that the program is in, or its last one, returns to. */
+static uintptr_t *return_address(const ProgramState *p)
+{
+    return PROTECT_PROGRAMS ? &registers_of(p)->ra
+                            : (uintptr_t *)(p->kernel.high - SAVE_AREA - CALL_FRAME_SIZE + CALL_FRAME_RA);
 }
 
 /* All but kernel_tp, which program_call sets. */
@@ -183,6 +193,7 @@ static void *prepare_stacks(Thread *t, Code *code, uintptr_t function, uintptr_t
     else
         fill_lowest(&p->program);
     fill_lowest(&p->kernel);
+    *return_address(p) = function + CALL_LENGTH; /* until its first call, thread_position says function */
     return start_size > 0 ? (void *)p->program_sp : NULL;
 }
 
@@ -448,6 +459,7 @@ static void run_program(Thread *t, Code *code, const CodeRun *run, CodeEnd *end)
         describe_crash(p, end);
     }
     p->code = NULL;
+    p->kernel = (StackLimits){ 0 };
 
     /* The stop came as the program was returning. A crash is still told. */
     if (atomic_exchange(&p->stopping, false) && end->reason != CODE_CRASHED)
@@ -721,4 +733,44 @@ void wait_paused(void)
         vTaskSuspend(NULL);
     }
     end_asking();
+}
+
+/* ---- Where it is ---- */
+
+/* Of a thread that isn't running, in the program's own instructions. */
+static uintptr_t next_instruction(const Thread *t)
+{
+    const RvExcFrame *saved = saved_registers(t);
+    uintptr_t next = PROTECT_PROGRAMS ? registers_of(&t->program)->pc : (uintptr_t)saved->mepc;
+
+    /* On its way into the gate, or just back from there, it is still in the call. */
+    return code_contains(t->program.code, next) ? next : (uintptr_t)saved->ra - CALL_LENGTH;
+}
+
+static bool find_position(const Thread *t, uintptr_t *position)
+{
+    const ProgramState *p = &t->program;
+
+    if (!p->code || !p->kernel.high) /* it may be between the two, on its way into the program */
+        return false;
+    uintptr_t place = atomic_load(&p->in_program) ? next_instruction(t)
+                                                  : *return_address(p) - CALL_LENGTH;
+    if (!code_contains(p->code, place))
+        return false;
+    *position = place - p->code->base;
+    return true;
+}
+
+bool thread_position(const Thread *t, uintptr_t *position)
+{
+    if (threads_frozen()) {
+        /* Nobody saved the registers of the thread that core 0 was running. */
+        bool running = xTaskGetCurrentTaskHandleForCore(0) == t->task;
+
+        return !(running && atomic_load(&t->program.in_program)) && find_position(t, position);
+    }
+    begin_asking("thread_position");
+    bool found = find_position(t, position);
+    end_asking();
+    return found;
 }

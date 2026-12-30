@@ -6,14 +6,25 @@
 #include "kernel.h"
 #include "pc.h"
 
-/* Each processor tells in its own way where it was and whether it was writing. */
-static void read_context(const ucontext_t *context, Fault *fault)
+uintptr_t interrupted_instruction(const void *context)
+{
+#if defined(__aarch64__)
+    return ((const ucontext_t *)context)->uc_mcontext.pc;
+#elif defined(__x86_64__)
+    return (uintptr_t)((const ucontext_t *)context)->uc_mcontext.gregs[REG_RIP];
+#else
+    (void)context;
+    return 0;
+#endif
+}
+
+/* Each processor tells in its own way whether it was writing. */
+static void read_access(const ucontext_t *context, Fault *fault)
 {
 #if defined(__aarch64__)
     const unsigned char *record = context->uc_mcontext.__reserved;
     const unsigned char *end = record + sizeof context->uc_mcontext.__reserved;
 
-    fault->instruction = context->uc_mcontext.pc;
     while (record + sizeof(struct esr_context) <= end) {
         const struct _aarch64_ctx *head = (const struct _aarch64_ctx *)record;
 
@@ -26,7 +37,6 @@ static void read_context(const ucontext_t *context, Fault *fault)
         record += head->size;
     }
 #elif defined(__x86_64__)
-    fault->instruction = (uintptr_t)context->uc_mcontext.gregs[REG_RIP];
     fault->access = context->uc_mcontext.gregs[REG_ERR] & 2 ? ACCESS_WRITE : ACCESS_READ;
 #else
     (void)context;
@@ -37,9 +47,10 @@ static void read_context(const ucontext_t *context, Fault *fault)
 static void on_fault(int signal, siginfo_t *info, void *context)
 {
     uintptr_t address = (uintptr_t)info->si_addr;
-    Fault fault = { .signal = signal, .address = address };
+    Fault fault = { .signal = signal, .address = address,
+                    .instruction = interrupted_instruction(context) };
 
-    read_context(context, &fault);
+    read_access(context, &fault);
     code_fault(&fault);
     switch (signal) {
     case SIGFPE:

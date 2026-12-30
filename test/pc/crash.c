@@ -4,6 +4,7 @@
 
 #include "kernel.h"
 #include "log.h"
+#include "../programs/position.h"
 #include "running.h"
 
 void crash_by_call(void);
@@ -179,6 +180,49 @@ void look_at_paused(void)
     kernel_crash("%d checks failed", atomic_load(&test_failures));
 }
 
+typedef struct {
+    PositionPlaces places;
+    atomic_bool ready;
+    bool wait; /* in the call, for ever */
+} Placed;
+
+static long take_places(void *context, long number, const long args[6])
+{
+    Placed *placed = context;
+
+    if (number == CALL_PLACES) {
+        placed->places = *(const PositionPlaces *)args[0];
+        atomic_store(&placed->ready, true);
+        while (placed->wait)
+            thread_sleep(FOREVER);
+    }
+    return 0;
+}
+
+/* Frozen without a pause, one in its own instructions and one in a call. */
+void look_at_positions(void)
+{
+    static Placed spinning, calling = { .wait = true };
+    static Running spins, calls;
+    const PositionPlaces *places = &spinning.places;
+    uintptr_t position = 0;
+
+    start_running(&spins, load("position"), take_places, &spinning);
+    start_running(&calls, load("position"), take_places, &calling);
+    WAIT_SOON(atomic_load(&spinning.ready) && atomic_load(&calling.ready));
+    CHECK(atomic_load(&spinning.ready) && atomic_load(&calling.ready));
+    thread_sleep(50);
+    CHECK(!thread_position(spins.thread, &position));
+    threads_freeze();
+    WAIT_SOON(thread_position(spins.thread, &position));
+    CHECK(thread_position(spins.thread, &position));
+    CHECK(position >= places->spin - places->base && position < places->spin_end - places->base);
+    places = &calling.places;
+    CHECK(thread_position(calls.thread, &position));
+    CHECK(position >= places->call - places->base && position < places->call - places->base + 256);
+    kernel_crash("%d checks failed", atomic_load(&test_failures));
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -193,6 +237,7 @@ static const struct {
     { "two-at-once", crash_two_at_once },
     { "frozen", look_after_freeze },
     { "paused", look_at_paused },
+    { "positions", look_at_positions },
 };
 
 void kernel_main(void)

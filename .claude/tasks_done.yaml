@@ -813,3 +813,7 @@
   title: "Kshell: `read` is renamed to `cat`"
   parent: "4.3"
   done: 2026-12-30
+- id: "4.3.9.1"
+  title: "Platform: the position of a program's thread in its code, on both"
+  parent: "4.3.9"
+  done: 2026-12-30

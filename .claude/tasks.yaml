@@ -99,11 +99,6 @@
           title: "Kshell: `ps 12` in detail: what each thread waits for, who holds the lock, what is open, the address in the code; also after a crash"
           designed: true
           subtasks:
-            - id: "4.3.9.1"
-              title: "Platform: the position of a program's thread in its code, on both"
-              planned: true
-              model: opus
-              needs: ["7.8.3.2", "7.8.4.2"]
             - id: "4.3.9.2"
               title: "`process` tells kshell what a program and its threads wait for, hold and have open, also after a crash"
               planned: true

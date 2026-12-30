@@ -72,6 +72,9 @@ typedef struct {
  * kernel crashes. */
 void fault_init(void);
 
+/* The instruction that a signal interrupted, from what its handler got. 0: unknown. */
+uintptr_t interrupted_instruction(const void *context);
+
 /* Where this thread handles faults, since its own stack may be what ran out. NULL: nowhere. */
 #define FAULT_STACK_SIZE (64 * 1024)
 void fault_stack_set(void *stack, size_t size);
@@ -90,7 +93,9 @@ typedef struct {
     atomic_bool in_program;
     atomic_bool stopping; /* changed with the thread's mutex held */
     atomic_bool pausing;  /* the same; from code_pause to code_resume */
-    atomic_bool paused;   /* the thread waits in park */
+    atomic_bool paused;   /* the thread waits in park, or for ever in on_freeze */
+    atomic_uintptr_t place; /* where it is, as a position in the program's file, or 0: unknown. Old while the
+                             * program's instructions run */
     bool running;         /* inside code_run; needs the mutex */
     Code *code;
     GateHandler *handler;
@@ -131,6 +136,10 @@ void code_init(void);
 /* For a signal's handler: if this thread was running a program, ends it as crashed and doesn't
  * return. */
 void code_fault(const Fault *fault);
+
+/* For a signal's handler, with what it got: notes where the program of this thread is, whose instructions
+ * the signal interrupted. */
+void code_note_place(ProgramState *p, const void *context);
 
 /* True from the start of threads_freeze: no lock may be taken any more. */
 bool threads_frozen(void);

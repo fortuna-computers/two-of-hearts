@@ -197,10 +197,10 @@ program_gate:
     sb zero, IN_PROGRAM(t0)
     sw sp, PROGRAM_SP(t0)
     change_limits PROGRAM_STACK, KERNEL_STACK
-    addi sp, t2, -(SAVE_AREA + 48)
-    sw ra, 44(sp)
+    addi sp, t2, -(SAVE_AREA + CALL_FRAME_SIZE)
+    sw ra, CALL_FRAME_RA(sp)
     sw s0, 40(sp)
-    addi s0, sp, 48
+    addi s0, sp, CALL_FRAME_SIZE
     sw a1, 0(sp)
     sw a2, 4(sp)
     sw a3, 8(sp)
@@ -224,7 +224,7 @@ go_back:
     lbu t1, PAUSING(t0)
     bnez t1, wait_to_go_back
     lw a0, 24(sp)
-    lw ra, 44(sp)
+    lw ra, CALL_FRAME_RA(sp)
     lw s0, 40(sp)
     change_limits KERNEL_STACK, PROGRAM_STACK
     lw sp, PROGRAM_SP(t0)

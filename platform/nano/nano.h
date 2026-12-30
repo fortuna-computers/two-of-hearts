@@ -35,7 +35,8 @@ typedef struct {
 typedef struct {
     StackLimits own;     /* the thread's whole stack, as FreeRTOS had it */
     StackLimits program; /* the program's: a part of own, or in a further thread its ProgramStack */
-    StackLimits kernel;  /* only for the program's calls to the kernel: the Code's, or a part of own */
+    StackLimits kernel;  /* only for the program's calls to the kernel: the Code's, or a part of own.
+                          * high is 0 outside code_run */
     uintptr_t own_sp, own_tp; /* of program_call */
     uintptr_t program_sp;     /* where it starts; then, during a call to the kernel */
     GateHandler *handler;
