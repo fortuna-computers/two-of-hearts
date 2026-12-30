@@ -2,13 +2,15 @@
 
 The module `input` joins all [keyboards](drivers.md#keyboardh) in one stream of short texts, `/dev/keyboard/events`, with
 the name of each key and the character it types. It joins all [mice](drivers.md#mouseh) in another,
-`/dev/mouse/events`. It is in `kernel/input/`.
+`/dev/mouse/events`. What the user chose for them is in `/dev/keyboard/settings` and `/dev/mouse/settings`. It is in
+`kernel/input/`.
 
 - [/dev/keyboard/events](#devkeyboardevents)
 - [Reading](#reading)
 - [Writing](#writing)
 - [Repeats, locks and keyboards that go away](#repeats-locks-and-keyboards-that-go-away)
 - [/dev/mouse/events](#devmouseevents)
+- [The settings](#the-settings)
 - [The part input](#the-part-input)
 - [Layouts](#layouts)
 - [Dead keys](#dead-keys)
@@ -94,7 +96,7 @@ computer.press("c+C")     # LC+c, C+c, C-c, LC-
 
 - **Repeats**: only the last key pressed repeats, after 500 ms, 30 times per second. It stops when it is released, when
   another key is pressed, or when Shift, Ctrl, Alt or Windows is released. Those four, the locks and dead keys never
-  repeat. A repeat isn't sent while another message waits, so a slow reader doesn't go on typing afterwards.
+  repeat. The times are [settings](#the-settings). A repeat isn't sent while another message waits, so a slow reader doesn't go on typing afterwards.
 - **Locks**: Num Lock is on at the start. The lights of all keyboards show the same.
 - **All keyboards are one**: Shift on one and a letter on the other give a capital. The same key held on two gives two
   presses and two releases. At most 32 keys can be held; the others are ignored.
@@ -123,7 +125,7 @@ goes away releases its own buttons. One stream losing messages doesn't affect th
 - **Movements join.** A movement is added to the last message that waits, if that is a movement too, whoever sent it.
   So a slow reader gets one message with the sum, and never loses anything only because the mouse moves. A sum beyond
   32767 begins another message. In the same way, a position takes the place of a position.
-- **Speed.** What a mouse moves is multiplied by `speed`, a percentage. What is left of the division counts in the next
+- **Speed.** What a mouse moves is multiplied by [`speed`](#the-settings), a percentage. What is left of the division counts in the next
   movement, so at 50 two movements of 1 give `1 0`. What is written isn't changed.
 - **Wheel.** Each step is a message, and one event of a driver gives at most 8.
 - **What is written** has whole numbers from -32767 to 32767, not negative after `@`, with one space between them. The
@@ -136,22 +138,57 @@ stream_write(hand, "l+", 2, NULL, FOREVER);
 stream_write(hand, "l-", 2, NULL, FOREVER);
 ```
 
+## The settings
+
+Two [databases](database.md), the same for all who open them:
+
+| Database | Key | Type | | In `/settings/system` |
+|---|---|---|---|---|
+| `/dev/keyboard/settings` | `layout` | text | one of [these](#layouts), `us` at first | `input/layout` |
+| | `layouts` | list | what `layout` can be. Only to read | |
+| | `repeat_delay` | int | ms until the first repeat, 100 to 2000, 500 at first | `input/repeat_delay` |
+| | `repeat_rate` | int | repeats per second, up to 60, 30 at first. 0: none | `input/repeat_rate` |
+| `/dev/mouse/settings` | `speed` | int | a percentage, 10 to 1000, 100 at first | `input/mouse_speed` |
+
+```c fragment
+Database *keyboard;
+
+if (db_open("/dev/keyboard/settings", OPEN_WRITE, &keyboard, NULL, 0) == OK) {
+    db_set_text(keyboard, "layout", "br");
+    db_close(keyboard);
+}
+```
+
+- **They are kept** through restarts, in [`/settings/system`](settings.md). Each is saved 2 seconds after its last
+  change. A change made there counts only from the next start on.
+- **A change counts** from the next key or movement on. A key that is held goes on with the time that was already set
+  for its next repeat. All the changes of a flush are made, or none.
+- **A number out of range** becomes the nearest one that is allowed, also when it comes from the card. A layout that
+  doesn't exist, or a value of another type, on the card: a line in the log, and the default counts.
+- **Before the card is read**, at the start of the computer, the defaults count.
+- **[Subscribers](database.md#hearing-of-changes)** hear also of the changes made in [the part](#the-part-input).
+
+| Error | |
+|---|---|
+| `ERROR_NOT_FOUND` | there is no such key |
+| `ERROR_BAD_REQUEST` | a value of another type, or an unknown layout |
+| `ERROR_NOT_SUPPORTED` | a key can't be removed or moved, nor `layouts` changed |
+
 ## The part input
 
 | Value | |
 |---|---|
-| `layout` | one of the [settings](#layouts), `us` at first |
-| `repeat_delay` | ms until the first repeat, 100 to 2000 |
-| `repeat_rate` | repeats per second, up to 60; 0: none |
+| `layout`, `repeat_delay`, `repeat_rate` | as in [the settings](#the-settings) of the keyboard |
 | `keyboards` | how many are connected |
 | `keyboard_in_use` | somebody reads `/dev/keyboard/events` |
 | `lost` | times that the reader of the keyboard fell behind |
-| `speed` | of the mice, as a percentage, 10 to 1000; 100 at first |
+| `speed` | as in the settings of the mouse |
 | `mice` | how many are connected |
 | `mouse_in_use` | somebody reads `/dev/mouse/events` |
 
 The log has a line for each time that either reader fell behind. `layout`, `repeat_delay`, `repeat_rate` and `speed`
-can be changed, such as with `set input.layout br` in kshell, and last until the computer restarts.
+can be changed, such as with `set input.layout br` in kshell. That is the same as a change in the settings, and is
+saved too, but a number out of range is refused.
 
 ## Layouts
 
@@ -331,4 +368,6 @@ The mice have the same, with queues of their own, `mouse.c` in place of `keyboar
   resources. It counts rounds: a new one begins at each open and at each loss. Each held key remembers the round in which
   its press was told, and its release is sent only in the same one.
 - `message.c` makes the texts, and checks those that are written.
+- `settings.c` has the values of [the settings](#the-settings), their two databases, and what is kept of them. The
+  lock of the module covers them.
 - `input_layout` (`input/input.h`) gives the layout chosen, without a lock.

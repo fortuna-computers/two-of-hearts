@@ -911,3 +911,11 @@
   title: The PC tool and its Python package
   parent: "3"
   done: 2026-12-30
+- id: "7.12.4"
+  title: "`input`: the settings of the keyboard and the mouse, kept through restarts"
+  parent: "7.12"
+  done: 2026-12-30
+- id: "7.12"
+  title: "`input`"
+  parent: "7"
+  done: 2026-12-30

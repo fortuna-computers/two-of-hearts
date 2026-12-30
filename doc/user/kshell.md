@@ -119,6 +119,7 @@ is only in the terminal.
 | `do sound` | lists the actions of one |
 | `do sound restart` | runs an action |
 | `set /dev/audio/settings volume 40` | changes the [volume](settings.md#the-volume), and keeps it |
+| `set input.layout br` | changes the [layout of the keyboard](settings.md#the-keyboard-and-the-mouse), and keeps it |
 | `do audio note 0 60 500` | plays a [note](#drivers-and-modules), here a piano for 500 ms |
 | `cd /sd/music` | goes to a [folder](#files-and-other-resources) |
 | `cd` | goes to `/` |
@@ -543,7 +544,7 @@ the line being typed are shown again, in both places.
 
 - All connected keyboards work, as if they were one. A mouse does nothing.
 - The layout is the one chosen for the programs, US at first. `set input.layout br` changes it for both, from the next
-  key on, until the computer restarts ([the layouts](../internals/input.md#layouts)).
+  key on, and it is kept ([the layouts](settings.md#the-keyboard-and-the-mouse)).
 - Accents work as in the programs: in US International, `'` and then `a` give `á`, and `'` and then a space give `'`.
 - Ctrl goes by the letter that the layout has on the key.
 - Num Lock is on when kshell opens, and its light too. With it off, or with Shift held, the numeric pad moves the

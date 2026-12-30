@@ -1,12 +1,10 @@
 /* The module input: the events of the drivers, the thread that makes messages of them, and the part. */
 #include "input/input.h"
 
-#include <stdatomic.h>
-#include <string.h>
-
 #include "devices/keyboard.h"
 #include "devices/mouse.h"
 #include "input/events.h"
+#include "input/input-settings.h"
 #include "input/keyboard.h"
 #include "input/mouse.h"
 #include "kernel.h"
@@ -20,19 +18,14 @@
 /* The keyboards that have lights to set. More than these work too, without lights. */
 #define KEYBOARDS 8
 
-/* Covers all below, but for what the interrupts share and the thread's own. */
-static Lock input_lock;
+/* Covers all below and input_settings, but for what the interrupts share and the thread's own. */
+Lock input_lock;
 static Events keyboard_events;
 static Device *keyboards[KEYBOARDS];
 static unsigned keyboard_count; /* also those that aren't there */
 static bool lights_wrong;       /* a keyboard came, or a lock changed */
-static char layout_setting[sizeof((KeyLayout *)0)->setting] = "us";
-static unsigned repeat_delay = 500, repeat_rate = 30;
 static Events mouse_events;
 static unsigned mouse_count;
-static unsigned mouse_speed = 100; /* a percentage */
-
-static _Atomic(const KeyLayout *) layout;
 
 /* From the drivers, maybe in an interrupt, to the thread. Keyboards and mice have a queue each, so that one
  * doesn't lose what the other sends. */
@@ -73,11 +66,6 @@ static EventQueue mouse_queue;
 static Thread *thread;
 static Typing typing;     /* only the thread's */
 static Pointing pointing; /* the same */
-
-const KeyLayout *input_layout(void)
-{
-    return atomic_load(&layout);
-}
 
 /* ---- The events of the drivers ---- */
 
@@ -239,7 +227,7 @@ static void set_lights(void)
 static KeySettings settings_now(void)
 {
     lock(&input_lock);
-    KeySettings s = { .repeat_delay = repeat_delay, .repeat_rate = repeat_rate };
+    KeySettings s = { .repeat_delay = input_settings.repeat_delay, .repeat_rate = input_settings.repeat_rate };
     unlock(&input_lock);
     s.layout = input_layout();
     return s;
@@ -277,7 +265,7 @@ static void take_mouse_events(void)
 
     while (take_event(&mouse_queue, &event, &lost)) {
         lock(&input_lock);
-        unsigned speed = mouse_speed;
+        unsigned speed = input_settings.mouse_speed;
         unlock(&input_lock);
 
         switch (event.kind) {
@@ -306,32 +294,22 @@ static void run_input(void *arg)
 
 /* ---- The part ---- */
 
-static Error change_layout(const ValueData *data)
-{
-    const KeyLayout *found = layout_find(data->text);
-
-    if (!found)
-        return ERROR_BAD_REQUEST;
-    lock(&input_lock);
-    memcpy(layout_setting, found->setting, sizeof layout_setting);
-    atomic_store(&layout, found);
-    unlock(&input_lock);
-    return OK;
-}
-
 static const Value values[] = {
-    { "layout", VALUE_TEXT, layout_setting, .change = change_layout,
+    { "layout", VALUE_TEXT, input_settings.layout, .change = input_change_layout,
       .help = "us, us-intl, br, gb, de, fr, es, it or pt" },
-    { "repeat_delay", VALUE_UNSIGNED, &repeat_delay, .writable = true, .min = 100, .max = 2000,
+    { "repeat_delay", VALUE_UNSIGNED, &input_settings.repeat_delay, .change = input_change_repeat_delay,
+      .min = REPEAT_DELAY_MIN, .max = REPEAT_DELAY_MAX,
       .help = "ms that a key is held before it repeats" },
-    { "repeat_rate", VALUE_UNSIGNED, &repeat_rate, .writable = true, .max = 60,
+    { "repeat_rate", VALUE_UNSIGNED, &input_settings.repeat_rate, .change = input_change_repeat_rate,
+      .max = REPEAT_RATE_MAX,
       .help = "repeats per second; 0: none" },
     { "keyboards", VALUE_UNSIGNED, &keyboard_count, .help = "that are connected" },
     { "keyboard_in_use", VALUE_BOOL, &keyboard_events.in_use,
       .help = "a program reads /dev/keyboard/events" },
     { "lost", VALUE_UNSIGNED, &keyboard_events.losses,
       .help = "times that the reader of the keyboard was too slow, and events were lost" },
-    { "speed", VALUE_UNSIGNED, &mouse_speed, .writable = true, .min = 10, .max = 1000,
+    { "speed", VALUE_UNSIGNED, &input_settings.mouse_speed, .change = input_change_mouse_speed,
+      .min = MOUSE_SPEED_MIN, .max = MOUSE_SPEED_MAX,
       .help = "of the mouse, as a percentage" },
     { "mice", VALUE_UNSIGNED, &mouse_count, .help = "that are connected" },
     { "mouse_in_use", VALUE_BOOL, &mouse_events.in_use,
@@ -347,10 +325,10 @@ void input_module_init(void)
     irq_lock_init(&queue_lock);
     queue_init(&key_queue.queue, key_memory, sizeof key_memory[0], KEY_EVENTS);
     queue_init(&mouse_queue.queue, mouse_memory, sizeof mouse_memory[0], MOUSE_EVENTS);
-    atomic_store(&layout, layout_find(layout_setting));
-    events_init(&keyboard_events, "keyboard", message_read_key, &input_lock);
+    input_settings_init();
+    events_init(&keyboard_events, "keyboard", message_read_key, &input_lock, &input_keyboard_settings);
     typing_init(&typing, &keyboard_events);
-    events_init(&mouse_events, "mouse", message_read_mouse, &input_lock);
+    events_init(&mouse_events, "mouse", message_read_mouse, &input_lock, &input_mouse_settings);
     pointing_init(&pointing, &mouse_events);
     part_register(&part);
     thread = thread_create("input", run_input, NULL, INPUT_STACK_SIZE, PRIORITY_HIGH);

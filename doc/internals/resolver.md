@@ -115,7 +115,7 @@ What is registered now:
 | `/net` | [net](net.md) |
 | `/dev/clock`, `/dev/power`, `/dev/random`, `/dev/null`, `/dev/log` | [system](system.md) |
 | `/dev/audio`, with `data`, `midi` and `settings` inside | [audio](audio.md) |
-| `/dev/keyboard` and `/dev/mouse`, each with `events` inside | [input](input.md) |
+| `/dev/keyboard` and `/dev/mouse`, each with `events` and `settings` inside | [input](input.md) |
 | `/dev/i2c`, with a folder for each chip | [i2c](i2c.md) |
 | `/dev/sd` to `/dev/sd4`, for each card that is in, with `data` and `settings` inside | [fs](fs.md#the-raw-card) |
 | `/sd` to `/sd4`, while the card is mounted | [fs](fs.md) |

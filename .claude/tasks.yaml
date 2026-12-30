@@ -144,16 +144,6 @@
                   model: opus
                   needs: ["7.8.5.4.1", "7.8.5.4.2"]
                   conflicts_with: ["4.3.9.2"]
-    - id: "7.12"
-      title: "`input`"
-      designed: true
-      design: .claude/modules/kernel/input.md
-      subtasks:
-        - id: "7.12.4"
-          title: "`input`: the settings of the keyboard and the mouse, kept through restarts"
-          planned: true
-          model: opus
-          needs: ["7.10.3", "7.12.3"]
     - id: "7.28"
       title: "Media keys (volume and others): from the drivers of keyboards, USB and Bluetooth, to `/dev/keyboard/events`"
       designed: true

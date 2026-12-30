@@ -113,6 +113,9 @@ settings-modules:no-card test/kernel/settings-modules.c skip
 audio-settings      test/kernel/audio-settings.c        skip
 audio-settings:too-loud test/kernel/audio-settings.c    skip
 audio-settings:no-card test/kernel/audio-settings.c     skip
+input-settings      test/kernel/input-settings.c        fresh
+input-settings:wrong test/kernel/input-settings.c       skip
+input-settings:no-card test/kernel/input-settings.c     skip
 ramdisk             test/kernel/ramdisk.c               skip
 ramdisk-shared      test/kernel/ramdisk-shared.c        skip
 ipc                 test/kernel/ipc.c                   skip

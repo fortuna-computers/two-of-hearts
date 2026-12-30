@@ -5,7 +5,8 @@ for the system, `/sd/settings/system`, and one for each program, such as `/sd/se
 changed: the rest are defaults, which come with the computer, in `/rom/settings`.
 
 `/settings` shows the two together, and that is where to look and to change. Of the system there are the
-[time zone](#the-time-zone) and the [volume](#the-volume) so far.
+[time zone](#the-time-zone), the [volume](#the-volume), and those of the [keyboard and the mouse](#the-keyboard-and-the-mouse)
+so far.
 
 ## Looking and changing
 
@@ -51,6 +52,41 @@ It counts at once, and the computer remembers it. `mute` is silence until you se
 speaker, or restart the computer.
 
 In `/settings/system` it is `audio/volume`. A change made there counts only when the computer starts again.
+
+## The keyboard and the mouse
+
+The computer can't tell which keyboard you have, and takes it for a US one until you say which it is. For a Brazilian one:
+
+```
+kshell> set /dev/keyboard/settings layout br
+layout is "br"
+```
+
+| Layout | Keyboard |
+|---|---|
+| `us` | US |
+| `us-intl` | US International, with accents |
+| `br` | Brazilian, ABNT2 |
+| `gb` | UK |
+| `de` | German |
+| `fr` | French |
+| `es` | Spanish |
+| `it` | Italian |
+| `pt` | Portuguese |
+
+The others are changed in the same way:
+
+| Setting | |
+|---|---|
+| `/dev/keyboard/settings repeat_delay` | how long you hold a key before it repeats, in milliseconds: 100 to 2000, 500 at first |
+| `/dev/keyboard/settings repeat_rate` | how many times it repeats in a second: up to 60, 30 at first. With 0 it doesn't |
+| `/dev/mouse/settings speed` | how far the pointer goes, as a percentage: 10 to 1000, 100 at first |
+
+All of them count at once, and the computer remembers them. `set input.layout br` does the same. In kshell itself keys
+always repeat at the first values.
+
+In `/settings/system` they are `layout`, `repeat_delay`, `repeat_rate` and `mouse_speed`, in `input`. A change made
+there counts only when the computer starts again.
 
 ## Passwords
 

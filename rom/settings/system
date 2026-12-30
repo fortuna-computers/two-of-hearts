@@ -7,3 +7,13 @@ time_zone = "+00:00"
 [audio]
 # From 0 to 100.
 volume = 70
+
+[input]
+# us, us-intl, br, gb, de, fr, es, it or pt.
+layout = "us"
+# Milliseconds that a key is held before it repeats, from 100 to 2000.
+repeat_delay = 500
+# Repeats per second, up to 60. 0: none.
+repeat_rate = 30
+# Of the mouse, as a percentage, from 10 to 1000.
+mouse_speed = 100

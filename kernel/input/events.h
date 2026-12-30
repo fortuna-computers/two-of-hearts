@@ -1,5 +1,6 @@
-/* A stream of messages with one reader, which the devices of a type and any number of others write:
- * /dev/keyboard/events and /dev/mouse/events. Full description: doc/internals/input.md */
+/* A stream of messages with one reader, which the devices of a type and any number of others write, and the
+ * folder that it is in, with their settings beside it: /dev/keyboard and /dev/mouse.
+ * Full description: doc/internals/input.md */
 #ifndef INPUT_EVENTS_STREAM_H
 #define INPUT_EVENTS_STREAM_H
 
@@ -31,6 +32,7 @@ typedef struct {
     Lock *lock;       /* covers all below but the resources; ready before it is used */
     /* Two, since a module can't tell who calls: one only reads, and the other only writes. */
     Resource folder, reader, writer;
+    Resource *settings; /* the database beside the stream, which belongs to who made this. NULL: never opened */
     bool in_use;     /* there is a reader */
     bool lost;       /* it will be told so by its next read */
     unsigned losses; /* since the start */
@@ -50,9 +52,9 @@ typedef struct {
 } Events;
 
 /* All else is zeros. */
-void events_init(Events *events, const char *name, EventsRead *read_text, Lock *lock);
+void events_init(Events *events, const char *name, EventsRead *read_text, Lock *lock, Resource *settings);
 
-/* For resolver_add, with the Events as the instance: a folder with the file "events". */
+/* For resolver_add, with the Events as the instance: a folder with "events" and "settings". */
 Error events_open(void *instance, const char *inside, unsigned how, Resource **resource);
 
 /* These are for the devices' messages, and take the lock. */

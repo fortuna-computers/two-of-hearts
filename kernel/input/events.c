@@ -6,8 +6,6 @@
 #include "resolver.h"
 #include "resolver/folder.h"
 
-#define FILE_NAME "events"
-
 /* ---- The queue. All with the lock ---- */
 
 static bool is_full(const Events *e)
@@ -343,61 +341,78 @@ static void close_writer(Resource *resource)
 
 /* ---- The folder ---- */
 
-static const Details file_details = { .type = RESOURCE_STREAM };
+typedef enum { STREAM, SETTINGS, FILES } File;
+static const struct {
+    const char *name;
+    Details details;
+} files[FILES] = {
+    [STREAM] = { "events", { .type = RESOURCE_STREAM } },
+    [SETTINGS] = { "settings", { .type = RESOURCE_DATABASE } },
+};
 
-/* Does the path begin with the file's name? Then *after is what follows it. */
-static bool is_file(const char *path, const char **after)
+/* The one whose name the path begins with, and in *after what follows it; or FILES. */
+static File find_file(const char *path, const char **after)
 {
     size_t length = strcspn(path, "/");
+    int i = 0;
 
     *after = path + length;
-    return length == strlen(FILE_NAME) && memcmp(path, FILE_NAME, length) == 0;
+    while (i < FILES && (length != strlen(files[i].name) || memcmp(path, files[i].name, length) != 0))
+        i++;
+    return (File)i;
 }
 
 static Error list_folder(Resource *resource, const char *inside, Names *names)
 {
     const char *after;
+    File file = find_file(inside, &after);
+    Error e = OK;
 
     (void)resource;
-    if (!*inside)
-        return names_add(names, FILE_NAME, &file_details);
-    return is_file(inside, &after) && !*after ? folder_list_fields(&file_details, names)
-                                              : ERROR_NOT_FOUND;
+    if (*inside)
+        return file < FILES && !*after ? folder_list_fields(&files[file].details, names) : ERROR_NOT_FOUND;
+    for (int i = 0; i < FILES && e == OK; i++)
+        e = names_add(names, files[i].name, &files[i].details);
+    return e;
 }
 
 static Error get_in_folder(Resource *resource, const char *key, DbValue *value)
 {
     const char *after;
+    File file = find_file(key, &after);
 
     (void)resource;
-    if (!is_file(key, &after))
+    if (file == FILES)
         return ERROR_NOT_FOUND;
-    return folder_get(&file_details, NULL, *after ? after + 1 : "", value);
+    return folder_get(&files[file].details, NULL, *after ? after + 1 : "", value);
 }
 
 Error events_open(void *instance, const char *inside, unsigned how, Resource **resource)
 {
     Events *e = instance;
     const char *after;
+    File file = find_file(inside, &after);
 
-    if (*inside) {
-        if (!is_file(inside, &after))
-            return ERROR_FILE_NOT_FOUND;
-        if (*after)
-            return ERROR_FILE_NOT_FOLDER;
-    }
+    if (*inside && file == FILES)
+        return ERROR_FILE_NOT_FOUND;
+    if (*after)
+        return ERROR_FILE_NOT_FOLDER;
     if (how & OPEN_NEW)
         return ERROR_FILE_EXISTS;
-    *resource = !*inside ? &e->folder : how & OPEN_WRITE ? &e->writer : &e->reader;
+    *resource = !*inside           ? &e->folder
+                : file == SETTINGS ? e->settings
+                : how & OPEN_WRITE ? &e->writer
+                                   : &e->reader;
     return *resource == &e->reader ? open_reader(e) : OK;
 }
 
-void events_init(Events *e, const char *name, EventsRead *read_text, Lock *lock)
+void events_init(Events *e, const char *name, EventsRead *read_text, Lock *lock, Resource *settings)
 {
     *e = (Events){
         .name = name,
         .read_text = read_text,
         .lock = lock,
+        .settings = settings,
         .folder = { .type = RESOURCE_FOLDER, .list = list_folder, .get = get_in_folder },
         .reader = { .type = RESOURCE_STREAM, .read = read_events, .close = close_reader },
         .writer = { .type = RESOURCE_STREAM, .write = write_events, .close = close_writer },

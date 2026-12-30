@@ -87,6 +87,30 @@ static void check_audio(void)
     CHECK(db_get_bool(db, "mute", &mute) == OK && !mute && db_close(db) == OK);
 }
 
+static Database *open_keyboard(void)
+{
+    Database *db = NULL;
+
+    CHECK(db_open("/dev/keyboard/settings", OPEN_WRITE, &db, NULL, 0) == OK);
+    return db;
+}
+
+static void change_layout(void)
+{
+    Database *db = open_keyboard();
+
+    CHECK(db_set_text(db, "layout", "us-intl") == OK && db_close(db) == OK);
+}
+
+static void check_layout(void)
+{
+    Database *db = open_keyboard();
+    char layout[16] = "";
+
+    CHECK(db_get_text(db, "layout", layout, sizeof layout, NULL) == OK && strcmp(layout, "us-intl") == 0);
+    CHECK(db_close(db) == OK);
+}
+
 static void first_run(void)
 {
     Mark mark = describe_this_run();
@@ -98,6 +122,7 @@ static void first_run(void)
     start_modules();
     settings_save_int("test/number", 42); /* it would wait for 2 seconds */
     change_audio();
+    change_layout();
     kernel_restart();
 }
 
@@ -118,6 +143,7 @@ static void second_run(int fd)
     start_modules();
     CHECK(settings_int("test/number", 0) == 42);
     check_audio();
+    check_layout();
     kernel_stop();
     exit(atomic_load(&test_failures) != 0); /* not test_end, which would send what waits */
 }

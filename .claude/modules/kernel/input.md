@@ -15,8 +15,9 @@ In `kernel/input/`; how it behaves is in `doc/internals/input.md`.
 - `mouse.h`, `mouse.c`: the speed, the wheel and the held buttons, to messages.
 - `events.h`, `events.c`: the streams, one for each kind: the stream with one reader and those who write: the queue, losing, the folder.
 - `message.h`, `message.c`: the texts of both, made and checked.
+- `input-settings.h`, `settings.c`: the settings, their two databases, and what is kept of them.
 - `layouts/`: the nine tables and `compose.c` (dead keys), copied from the graphics card, not to be edited; `layouts.c`, their list, is ours.
-- Tests: `test/kernel/input-layouts.c`, only in the emulator; `test/kernel/input-keyboard.c` and `input-mouse.c`, on both; `test/pc/input-stream.c`, the emulator's keyboard and mouse with the whole kernel.
+- Tests: `test/kernel/input-layouts.c`, only in the emulator; `test/kernel/input-keyboard.c` and `input-mouse.c`, on both; `test/kernel/input-settings.c`, on both, with a card in memory; `test/pc/restart.c`, the layout after a restart; `test/pc/input-stream.c`, the emulator's keyboard and mouse with the whole kernel.
 
 ## Decisions
 
