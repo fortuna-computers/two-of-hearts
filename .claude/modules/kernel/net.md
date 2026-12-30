@@ -140,3 +140,10 @@ Behavior: `doc/internals/net.md`.
   - An unreachable computer is told by the write, not by the read as in ping. Why: the write is what fails, and no answer is owed.
   - The part `net` has TCP and UDP in one list, with `protocol` and `ignored`. Why: one place to see who uses the network.
 - **2026-12-30, No `two-of-hearts.local` (7.29, dropped).** (Andre, Claude's pick.) The computer doesn't answer to its name by mDNS. Why: it only helps to reach the board from another computer when the router doesn't pass on the name it got by DHCP, and nobody has met that yet; it would need messages to a group in the driver, on both platforms, a responder always listening, and a special case in the emulator, which has the PC's address. Without it, a fixed address or a line in the other computer's `hosts` does the same. To reopen if the name doesn't work on Andre's router after 7.15.10.
+- **2026-12-30, What building the interfaces and the settings settled (7.15.6).** (Claude's picks, not asked.)
+  - What a change of Ethernet doesn't mention keeps its present value, also what the router gave. Why: `automatic = false` alone then fixes the addresses that work.
+  - `network_set_name` itself refuses a wrong name. Why: one rule for all drivers, in one place. A driver may still take less, and then the name isn't changed.
+  - One wrong value of Ethernet's in the file makes it automatic. Why: half of a fixed address reaches nobody.
+  - The thread `net` starts with the computer when there is a network driver. Why: it gives the name and the address, since the driver can't be called from its events. Replaces "starts with the first connection" of 7.15.2; a computer without a network still pays nothing.
+  - What the interfaces show is what the driver last told, asked at each open, after its event and after a change. Why: only so can the differences be told to who subscribed.
+  - A driver forgets its settings before its device is there, or when it stops, never after `device_add`. Why: the module gives them at once, and they were lost now and then.
