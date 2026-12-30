@@ -56,3 +56,9 @@ In `kernel/input/`; how it behaves is in `doc/internals/input.md`.
   - The releases after a loss, or when who writes closes, don't say what is still held. Why: to the reader, all of it is released.
   - If the queue is full when the last who writes closes, that counts as a loss. Why: a close can't wait.
   - Rounds, one for each open and each loss, in place of a mark in each held key: the thread and the reader's open would race to change the marks.
+- **2026-12-30, Small choices of `/dev/mouse/events` (7.12.3).** (Claude's, not discussed.)
+  - Keyboards and mice have a queue each between the interrupts and the thread. Why: a mouse that sends too much mustn't make the keyboard lose keys.
+  - With the queue full, a movement that joins the last message is still accepted. Why: it needs no room.
+  - A movement beyond 32767 after the speed becomes several messages. Why: cutting it would lose part of it.
+  - What is left of the speed's division is one for all mice. Why: it is less than one step, and one is simpler.
+  - `1+` to `3+` are refused when written. Why: those buttons have their letters, and one name for each is enough.

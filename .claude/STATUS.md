@@ -278,7 +278,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-30: the kernel's modules keep their settings in `/settings/system` with `kernel/settings.h` (7.10.3, `kernel/settings/modules.c`; `doc/internals/settings.md` "For the kernel's modules"): read when the start calls them, saved 2 seconds after the last change, or by a stop. The first is the time zone, `system/time_zone`, which counts at once (`doc/user/settings.md`). `settings` (7.10) is done, and `input` (7.12.4), `audio` (7.14.5), `net` (7.15.6) and `bluetooth` (7.16.1) can use it. The idle kernel takes 126 KB of 165. Tested on both. The board has the OS.
 
-- 2026-12-30: all keyboards are one stream, `/dev/keyboard/events`, which the PC can also write (7.12.2, `kernel/input/`; `doc/internals/input.md`): one reader, repeats, locks, dead keys, and `set input.layout br` until a restart. On both, but on the Nano only with fake keyboards, since its real ones aren't devices yet (5.7.3, 5.8.5). Ready for `/dev`: the mouse (7.12.3); the settings (7.12.4) wait only for the mouse. The board was left with the OS of this task, without 7.10.3.
+- 2026-12-30: all keyboards are one stream, `/dev/keyboard/events`, which the PC can also write (7.12.2, `kernel/input/`; `doc/internals/input.md`): one reader, repeats, locks, dead keys, and `set input.layout br` until a restart. On both, but on the Nano only with fake keyboards, since its real ones aren't devices yet (5.7.3, 5.8.5). The board was left with the OS of this task, without 7.10.3.
 - 2026-12-30: passing the 5 minutes of testing is only a warning (3.7.4): the board runs all its tests, and it and `make test-all` end with how far over they are. 3.7.5, which makes the longest ones shorter, can now measure the whole list. The board was left with the test build: `make nano-flash` puts the OS back.
 
 - 2026-12-30: kshell's `read` is now `cat` (4.3.11); entries above that say `read` for kshell's command mean it. No board run: the board shows the new name after its next flash.
@@ -287,6 +287,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-30: kshell uses the text mode, also after a crash (14.5; `doc/internals/kernel-kshell.md` "The screen"): it never touches a framebuffer, and the crash call that gave it one is gone. 135x36 at 960x540. On the Nano it still has only the cable, until 14.8; the board's tests of kshell and `devices` pass, and it was left with the test build.
 
+- 2026-12-30: all mice are one stream, `/dev/mouse/events`, which the PC can also write, with positions (7.12.3, `kernel/input/mouse.c`; `doc/internals/input.md`), and `set input.speed 50` until a restart. On both, on the Nano only with fake mice. Ready for `/dev`: the settings (7.12.4), the last of `input`. The idle kernel took 139 KB of 165.
 - 2026-12-30: kshell types with the layout chosen in `input`, dead keys and Num Lock too (7.12.5; `doc/user/kshell.md` "Keyboard"). Its keyboard was tried only in the emulator, until the Nano has one (5.7.3, 5.8.5). The board has the test build: `make nano-flash` puts the OS back.
 
 ## Next
