@@ -537,7 +537,7 @@ The same table lists the actions of the driver or module (DECISIONS "Drivers and
 
 `ps` lists the processes, and `ps 12` shows one in detail (DECISIONS "Kshell shows what a process is doing, not only its numbers"), with lines such as `thread 2: waiting 40 s for the lock of /shared/list, held by process 15`. It also shows the address in the code where each thread is.
 
-Each command on a resource takes a path, and opens and closes it by itself: `read /sd/notes.txt`, `write /proc/12/signals stop` (DECISIONS "Kshell's commands on resources open and close by themselves").
+Each command on a resource takes a path, and opens and closes it by itself: `cat /sd/notes.txt`, `write /proc/12/signals stop` (DECISIONS "Kshell's commands on resources open and close by themselves").
 
 A crude full-screen text editor, `edit`, serves files and databases; a database appears as TOML or JSON, by its name (DECISIONS "The name of a file says if it is TOML or JSON"), and a save with an error in it is refused, says the line, and stays in the editor. `set /settings/system audio/volume 40` changes one key of a database (DECISIONS "Kshell has one text editor, and `set` for a single value"). `unset /settings/system audio/volume` deletes one key.
 
@@ -563,7 +563,7 @@ The commands (DECISIONS "Kshell's list of commands and small choices", "Kshell u
 | `wram ADDRESS BYTES` | changes what is in memory | yes |
 | `ls`, `cd` | lists a folder, moves to another | no |
 | `cp`, `mv`, `rm`, `mkdir` | copies, moves, removes, makes a folder | no |
-| `read PATH` | prints a file, or what is waiting in a stream | no |
+| `cat PATH` | prints a file, or what is waiting in a stream | no |
 | `hexdump PATH` | shows the bytes of a file, stream or block, in hexadecimal and as letters | no |
 | `write PATH TEXT` | writes to a file or stream | no |
 | `edit PATH` | opens the text editor, for files and databases | no |
@@ -580,8 +580,8 @@ Small choices:
 - `set sound.volume 40` changes only the running value, until a restart. To keep a change: `set /dev/audio/settings volume 40`, which `audio` saves.
 - Kshell checks each address of a list and stops at a limit, so that a list damaged by a crash can't trap it. `ram` and `wram` check every address too.
 - `check`: "recent" errors are from the last 10 minutes, and waiting "too long" for a lock is over 5 seconds.
-- `read` on a stream prints what is already in it and returns at once (DECISIONS "Kshell doesn't show a stream live"). It takes the messages, so the program won't get them.
-- `read` refuses what isn't text, unless forced (DECISIONS "`read` is for text, `hexdump` for bytes"). `read -f PATH` forces it. `hexdump PATH START` begins at a position, for big things such as the card.
+- `cat` on a stream prints what is already in it and returns at once (DECISIONS "Kshell doesn't show a stream live"). It takes the messages, so the program won't get them.
+- `cat` refuses what isn't text, unless forced (DECISIONS "`read` is for text, `hexdump` for bytes"). `cat -f PATH` forces it. `hexdump PATH START` begins at a position, for big things such as the card.
 - `write` adds to the end of a file, and creates it if it doesn't exist.
 - `cp` and `mv` ask before replacing something; `rm` refuses a folder that isn't empty; `unset` of a key that doesn't exist or is read-only says so and changes nothing.
 - A command that can't work after a crash says so.
