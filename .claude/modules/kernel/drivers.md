@@ -189,6 +189,13 @@ What all drivers share, and the interface of each device type. What it does: `do
   - A closed connection that lwIP keeps for 2 minutes is let go at once. Why: lwIP then frees it without a callback.
   - UDP answers `ERROR_NO_MEMORY` when lwIP has none for a message.
   - lwIP's thread keeps its 3 KB of stack: with `/net` in use, 2.5 KB were never used.
+- **2026-12-30, Names, ping and interfaces of the Nano's `network` (5.10.3).** (Claude's.)
+  - All pings share one `raw_pcb`. Why: lwIP still uses it after its callback, so a ping that ends there can't free its own.
+  - The changes of the interfaces come from IDF's `IP_EVENT_NETIF_UP` and `_DOWN`. Why: they are sent when the state is already the new one. Rejected: the events of Wi-Fi and Ethernet, whose parts of IDF aren't in the build yet.
+  - Searches and changes of addresses are done in lwIP's thread. Why: their events must not come in the caller's, and breaking a connection takes `network_lock`. So `network_set_interface` returns before the change is applied.
+  - The driver puts back the name servers after each change. Why: IDF forgets those in use when any interface changes its addresses.
+  - From fixed to automatic, the address is taken away first. Why: IDF does it without telling lwIP, whose connections would stay.
+  - What `test/nano/interfaces.c` needs of IDF is kept in the kernel. Why: it shares variables with what is there, so the test can't have its own.
 - **2026-12-27, How the Nano's disk driver is built (5.6).** (Claude's.)
   - The SDMMC controller, shared with the C6, is never deleted: the linker replaces `sd_host_del_controller`. Why: closing the card's slot for a new card could delete it while `c6` adds its own. Rejected: a lock in both drivers, which `c6` can't hold around the library's stop, since that may never end.
   - A card that stops answering is switched off and on before it is told apart from a removed one, so a stuck card comes back with a restart of the driver.
