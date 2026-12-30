@@ -666,7 +666,7 @@ Tasks 7.8.1.1 to 7.8.5.5. Design finished 2026-12-28 (Andre); the calls and the 
 - **Threads**: `thread_start` gives the thread's function a pointer (`modules/kernel/process.md` "A thread gets a pointer, not a list of resources"). The end of the main function ends the program.
 - **`pc-link`** has a number and a folder, with `signals`, so the PC is a parent like any other; kshell isn't a process (DECISIONS "`pc-link` has a folder in `/proc`, kshell doesn't").
 - **Memory**: `memory_more` gives the next piece; at most 8 areas with memory protection.
-- **Interrupting the main thread**: built (7.8.5.4.1, 7.8.5.4.2). How it works is in `doc/internals/platform.md` "code_interrupt", `emulator.md` "Programs" and `nano.md` "Interrupting a program"; why, in `modules/kernel/process.md` "A function that runs on signals". From the trial 7.8.5.3 (2026-12-29), what those don't say:
+- **Interrupting the main thread**: built (7.8.5.4), with the call `process_on_signal`. How it works is in `doc/internals/platform.md` "code_interrupt", `emulator.md` "Programs" and `nano.md` "Interrupting a program"; why, in `modules/kernel/process.md` "A function that runs on signals". From the trial 7.8.5.3 (2026-12-29), what those don't say:
   - **`longjmp` out of the function** leaves nothing behind on either platform (1,000 times).
   - **ThreadSanitizer** takes the interruption and calls inside it, but not `longjmp`, which hung; a crash inside the function closed the emulator in 2 of 3 runs. So its tests have the mark `not-threads`.
   - **Time on the PC**, from asking until a call made by the function arrives: 0.1 to 0.5 ms on average and up to 28 ms, with other builds running.
