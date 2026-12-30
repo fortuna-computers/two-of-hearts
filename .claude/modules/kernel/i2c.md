@@ -1,6 +1,6 @@
 # i2c
 
-The I2C bus for programs, at `/dev/i2c`. Its driver is `i2c_bus` (`drivers.md`, "The Nano's I2C bus, RTC and NVRAM (5.4)"). That it is a module of its own: DECISIONS "Programs reach the I2C bus and the serial port". Task 7.21.
+The I2C bus for programs, at `/dev/i2c`. Its driver is `i2c_bus` (`drivers.md`, "The Nano's I2C bus, RTC and NVRAM (5.4)"). That it is a module of its own: DECISIONS "Programs reach the I2C bus and the serial port". Built in 7.21; what it does: `doc/internals/i2c.md`.
 
 ## Code map
 
@@ -25,3 +25,5 @@ The I2C bus for programs, at `/dev/i2c`. Its driver is `i2c_bus` (`drivers.md`, 
   - The driver says which chips are the kernel's, in a field of `I2cDriver`. The cost: a chip of the user's at 0x50 can't be written, but it would clash with the monitor anyway.
   - A stuck bus restarts its driver, as any device. Then a read is repeated, and a write isn't, since the chip may have acted on it. The cost: a bad chip on the Qwiic connector can interrupt the sound, which uses the same bus.
   - It doesn't wait for `process`: the resolver is enough, and programs reach it when they can open paths (7.8.2).
+- **2026-12-30, What is open is allocated at its open, `/dev/i2c` itself too (7.21).** There are no constant tables with pointers either: `set_functions` fills in each resource. Why: such tables count in the memory budget, which had 26 bytes free. The cost: an open can be `ERROR_NO_MEMORY`.
+- **2026-12-30, The folder of one of the kernel's chips opens to write too (7.21).** Only `registers` and `data` refuse it. Why: other folders that can't be changed do the same.

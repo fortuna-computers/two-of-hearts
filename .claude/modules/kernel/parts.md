@@ -35,6 +35,7 @@ Every driver and kernel module as a `Part`, in one list. What it does: `doc/inte
   - More mistakes are kernel crashes than planned: an action without a name, and an argument that is a time, has no name, has the name of another, or has a mistake that a value can't have either. Why: such an action could never run, or not as meant.
   - A module may have an action called `restart`. Why: only drivers get theirs for free.
   - The answer to a wrong argument says what it must be, by its type and limits, whatever was wrong with it. Why: one text for each type is enough.
+- **2026-12-30, In a row of `Value`, `names` and `item` share their place, and `next` has 16 bits (7.21).** Why: 16 bytes less in each of some 80 rows, for the memory budget. No type uses both, and all who read them look at the type first. The cost: the pointer to the next item must be in the first 64 KB of the item.
 
 ## Open
 
