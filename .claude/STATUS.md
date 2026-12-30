@@ -279,6 +279,8 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 - 2026-12-30: all keyboards are one stream, `/dev/keyboard/events`, which the PC can also write (7.12.2, `kernel/input/`; `doc/internals/input.md`): one reader, repeats, locks, dead keys, and `set input.layout br` until a restart. On both, but on the Nano only with fake keyboards, since its real ones aren't devices yet (5.7.3, 5.8.5). Ready for `/dev`: the mouse (7.12.3) and kshell with the layout (7.12.5); the settings (7.12.4) wait only for the mouse. The board was left with the OS of this task, without 7.10.3.
 - 2026-12-30: passing the 5 minutes of testing is only a warning (3.7.4): the board runs all its tests, and it and `make test-all` end with how far over they are. 3.7.5, which makes the longest ones shorter, can now measure the whole list. The board was left with the test build: `make nano-flash` puts the OS back.
 
+- 2026-12-30: kshell's `read` is now `cat` (4.3.11); entries above that say `read` for kshell's command mean it. No board run: the board shows the new name after its next flash.
+
 ## Next
 - By hand, for Andre (7.10.3): a setting on the board's real card. In kshell: `set /settings/system system/time_zone "-03:00"`, `date`, `restart`, `date`. The same card has the mark "not finished", so `check` says that it needs a repair.
 - By hand, for Andre (7.10.2): a secret on the board with its real NVRAM and card, which has personal files, so Claude wrote nothing there. In kshell: `set /settings/secrets password "x"`, `restart`, `cat /settings/secrets`, then `rm /settings/secrets`.
