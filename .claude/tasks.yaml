@@ -214,6 +214,7 @@
           planned: true
           model: opus
           needs: ["7.9.2", "7.10.1"]
+          skipped: "The plan needs about 10 KB more memory in the idle kernel, and the budget of `make test-small`, which only Andre raises, has about 50 bytes free. 7.10.3 needs about 10 KB more in the idle kernel (two threads that stay, and /settings/system kept open), but the 165 KB budget of `make test-small` is full. What should give? (A, my pick) Raise `test/small/budget.txt` to 180 now, and look for memory to save in a task of its own. (B) First a task that saves memory, most likely in the PC link: its `Connection` takes 75 KB of the 115 KB of stacks and heap, even with no PC connected. It could take the memory of a message only when one comes, or have fewer than 8 messages waiting on small computers; either changes pc-link's design, and the first must still work after a kernel crash. (C) Change this plan to use less: one thread for both the saves and the time zone, or a thread for saves that exists only while one waits. That saves one stack, but still doesn't fit without A or B."
     - id: "7.12"
       title: "`input`"
       designed: true
