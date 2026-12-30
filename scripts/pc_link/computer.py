@@ -10,6 +10,7 @@ import tempfile
 import time
 
 from .functions import EmulatorFunctions, NanoFunctions
+from .input import WithInput
 from .library import NUMBERS
 from .link import REQUEST_S, InUse, Link, LinkEnded, LinkError, Refused, TimeLimit
 from .programs import WithPrograms
@@ -49,10 +50,10 @@ def _split(path):
     return part, name
 
 
-class Computer(WithPrograms):
-    """What is the same for all; for files, databases and programs, in resources.py and programs.py. The
-    answers are the structs of introspection.h, as plain objects
-    with the same names, whose texts are str."""
+class Computer(WithPrograms, WithInput):
+    """What is the same for all; for files, databases, programs, the keyboard and the mouse, in resources.py,
+    programs.py and input.py. The answers are the structs of introspection.h, as plain objects with the same
+    names, whose texts are str."""
 
     def __init__(self, link, functions):
         """functions: with explain(line), which gives the names missing in a crash report."""
@@ -98,9 +99,9 @@ class Computer(WithPrograms):
         one, raises what ended the link: Crashed when the report is complete, or LinkEnded."""
         return self.link.follow_log()
 
-    def type(self, keys):
+    def type_in_kshell(self, keys):
         """Types in kshell. "\\x1c", Ctrl-\\, opens it."""
-        self.link.type(keys)
+        self.link.type_in_kshell(keys)
 
     def kshell(self, command, seconds=REQUEST_S):
         """Runs a command of kshell, such as "show fs", and returns its answer. Opens kshell if

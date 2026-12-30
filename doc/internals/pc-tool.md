@@ -2,7 +2,8 @@
 
 The Python package `scripts/pc_link`, with which a script or a test on the PC starts or joins an
 [emulator](emulator.md), or uses the [Nano](nano.md), follows its log, looks into its kernel, and uses
-its files, databases and programs over the [PC link](pc-link.md). [scripts/pc-link.py](../user/pc-link.md) is made with it.
+its files, databases, programs, keyboard and mouse over the [PC link](pc-link.md).
+[scripts/pc-link.py](../user/pc-link.md) is made with it.
 
 It needs only Python's standard library, for the Nano also `pyserial`, and `make`, which builds the packet code: the kernel's
 own C files, in `build/pc/libpc-link.so`.
@@ -16,6 +17,7 @@ own C files, in `build/pc/libpc-link.so`.
 - [Streams and blocks](#streams-and-blocks)
 - [Databases](#databases)
 - [Programs](#programs)
+- [Keyboard and mouse](#keyboard-and-mouse)
 - [Any call](#any-call)
 - [Kshell](#kshell)
 - [Exceptions](#exceptions)
@@ -82,7 +84,7 @@ with Nano.join() as board:
 All else is the same as with an emulator, but `close` always leaves the board running.
 
 The board stays as it is after a crash, and there only kshell reads the cable, which drops packets. So after the line of
-the crash the link sends no more packets, only what `type` sends. If the board had crashed before
+the crash the link sends no more packets, only what `type_in_kshell` sends. If the board had crashed before
 `join`, the first request opens kshell there, and ends with `Crashed`, whose report is then only
 `the board has crashed; make nano-kshell shows why`. If kshell was already open, it ends with
 `LinkEnded` after 5 s. [`kshell`](#kshell) makes no request, and works there.
@@ -262,6 +264,43 @@ program. Our ends are the `Stream`s `program.input`, `program.output` and `progr
 The pipes are created in the [`shared`](process.md#shared) of `pc-link`, and their names removed before the program starts.
 With `keep`, the program goes on after the script, but the pipes don't.
 
+## Keyboard and mouse
+
+```python
+computer.wait_keyboard_reader(seconds=5)
+computer.type("Olá!\n")
+computer.press("c+C")
+computer.click(412, 230)
+computer.drag((10, 10), (200, 50))
+```
+
+They write in [`/dev/keyboard/events`](input.md#devkeyboardevents) and [`/dev/mouse/events`](input.md#devmouseevents),
+for the program that reads them. **With nobody reading, all is dropped**, without an error, so wait for the reader
+first.
+
+| Call | |
+|---|---|
+| `type(text)` | types it. `\n` is Enter, and `\t` Tab |
+| `press(key)` | presses and releases a key: `"EN"`, `"A"`, or `"cs+T"` for Ctrl+Shift+T |
+| `hold(key)`, `release(key)` | only one of the two. What is held is in the messages of the other keys |
+| `move_mouse(x, y)` | puts the pointer there |
+| `click(x, y, button="l")` | moves there first. Without a position, it clicks where the pointer is |
+| `drag(start, end, button="l")` | from one position to another |
+| `hold_button(button="l")`, `release_button` | only one of the two |
+| `wheel(steps)` | up, or down if negative |
+| `wait_keyboard_reader(seconds=30)`, `wait_mouse_reader` | until a program reads it, or `TimeLimit` |
+
+- Keys have the [names of `input`](input.md#names-of-the-keys). A letter can also be small.
+- Buttons are `"l"`, `"m"` and `"r"`. A double click is two clicks, one after the other.
+- **Symbols have no Shift** in `type`, since the PC doesn't know with which keys the layout types them: `!` is the key
+  `!`. For the real keys, use `press("s+1")`, which has no character for the same reason.
+- `press` gives the character of a key only if it is sure: of a letter, also with Shift; of a digit or symbol without
+  Shift; and of the space. With Ctrl, Alt or Windows there is none.
+- A wrong name is a `Refused`, `ERROR_BAD_REQUEST`, with the message that the kernel didn't take. What was pressed for
+  it is released.
+- When 64 messages wait, they wait for the reader.
+- Each stream is opened at its first use and stays open until the end of the `with`, which releases what is still held.
+
 ## Any call
 
 ```python
@@ -299,7 +338,7 @@ How the two sides talk is in [kernel-kshell.md](kernel-kshell.md#commands-from-a
 
 To act as a person instead:
 
-`computer.type("\x1c")` opens [kshell](../user/kshell.md), and then `type("show fs\r")` types in
+`computer.type_in_kshell("\x1c")` opens [kshell](../user/kshell.md), and then `type_in_kshell("show fs\r")` types in
 it. What it shows comes in the log; `wait_log("kshell> ")` finds its prompt, as long as nobody used `cd`.
 
 While it is open, requests wait, and that time doesn't count towards their limit. It counts in
@@ -310,7 +349,7 @@ While it is open, requests wait, and that time doesn't count towards their limit
 If the cable loses bytes, the Nano may take a part of a packet for text, and the byte `1c` in it for Ctrl-\. Then kshell
 opens, and all requests wait, without a limit. It happens when much data goes in both directions at the same time, as
 when a script writes large pieces to a stream while another thread reads a file. `computer.link.paused` tells, and
-`computer.type("exit\r")` closes it; the requests then go on.
+`computer.type_in_kshell("exit\r")` closes it; the requests then go on.
 
 ## Exceptions
 
@@ -332,7 +371,7 @@ When the kernel crashes or the link ends, every call that is waiting ends at onc
 exception, and so does each one made later. The object doesn't connect again: make another.
 
 A crash is noticed by its line in the log, `kernel: CRASH: `. The report is that line and what
-follows, until nothing comes for 0.5 s or the link closes. Kshell can then be used: `type` still
+follows, until nothing comes for 0.5 s or the link closes. Kshell can then be used: `type_in_kshell` still
 works until `close`, and `wait_log` with `after_crash=True`.
 
 `computer.functions.explain(line)` gives the lines to show after one of the report: the name of the
@@ -365,6 +404,7 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
 | `computer.py` | `Emulator`, `Nano`, and `Computer`, what doesn't depend on the kind |
 | `resources.py` | The part of `Computer` for files, streams, blocks and databases |
 | `programs.py` | The part of `Computer` for programs, and how it hears of their ends |
+| `input.py` | The part of `Computer` for the keyboard and the mouse |
 | `values.py` | Writes and reads the arguments and results of the calls for resources |
 | `link.py` | `Link`: requests and text over any line, and the exceptions |
 | `file_commands.py` | The tool's commands `ls`, `cp` and `rm` |

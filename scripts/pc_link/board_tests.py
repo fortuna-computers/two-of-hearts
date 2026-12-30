@@ -190,13 +190,13 @@ def type_keys(board, test, first):
 
     if test.expects:
         first = len(board.log)
-        board.type("\r")  # any key opens it after a crash
+        board.type_in_kshell("\r")  # any key opens it after a crash
     for keys, answer in test.keys:
         try:
             wanted = "kshell> "
             wait(wanted, first)
             line = len(board.log)  # the prompt's, not complete yet
-            board.type(keys + "\r")
+            board.type_in_kshell(keys + "\r")
             wanted = answer
             wait(wanted, line)
         except TimeLimit:

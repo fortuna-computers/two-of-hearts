@@ -161,7 +161,7 @@ def test_idle(computer):
 
 def test_kshell(computer):
     before = len(computer.log)
-    computer.type("\x1c")
+    computer.type_in_kshell("\x1c")
     computer.wait_log("kshell> ", seconds=SOON_S, after=before)
     limit = time.monotonic() + SOON_S
     while not computer.link.paused and time.monotonic() < limit:
@@ -173,7 +173,7 @@ def test_kshell(computer):
         seconds=5))
     time.sleep(6)
     check(waiting.is_alive(), "the request waits")
-    computer.type("exit\r")
+    computer.type_in_kshell("exit\r")
     answer = waiting.result()
     check(isinstance(answer, IntrospectionPart) and answer.name == b"fs", answer)
     check(not computer.link.paused, "not paused")
@@ -228,7 +228,7 @@ def test_killed(folder):
         seconds = time.monotonic() - killed
         check(seconds < 1 or os.environ.get("SANITIZE"), f"noticed after {seconds:.1f} s")
         catch(LinkEnded, computer.part, "sound")
-        catch(LinkEnded, computer.type, "x")
+        catch(LinkEnded, computer.type_in_kshell, "x")
     check("no emulator is running in" in str(catch(LinkEnded, Emulator.join, folder)), "nobody")
 
 
@@ -275,8 +275,8 @@ def test_crash(folder):
             check("called from:" in error.report and "kernel_crash" in error.report, error.report)
         check(computer.process.poll() is None, "it goes on until we leave")
         # Kshell is open.
-        computer.type("\r")
-        computer.type("help\r")
+        computer.type_in_kshell("\r")
+        computer.type_in_kshell("help\r")
         limit = time.monotonic() + SOON_S
         while not any("restart" in line for line in computer.log[-40:]):
             if time.monotonic() > limit:
@@ -313,12 +313,12 @@ def test_kshell_script(folder):
 
         # Opened by somebody else.
         before = len(computer.log)
-        computer.type("\x1c")
+        computer.type_in_kshell("\x1c")
         computer.wait_log("kshell> ", seconds=SOON_S, after=before)
         check(computer.kshell("show", SOON_S).count("\n") == len(names), "the parts")
         computer.close_kshell()
         before = len(computer.log)
-        computer.type("show\r")
+        computer.type_in_kshell("show\r")
         shown = computer.kshell("show", SOON_S).splitlines()
         plain = [re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", line) for line in computer.log[before:]]
         check(all(plain.count(line) == 2 for line in shown), f"{shown} in {plain}")
@@ -340,7 +340,7 @@ def test_kshell_after_crash(folder):
         computer.close_kshell()
         check("fake " in computer.kshell("show", SOON_S), "it stays open")
         before = len(computer.log)
-        computer.type("help log\r")
+        computer.type_in_kshell("help log\r")
         computer.wait_log("shows the kernel's log", SOON_S, before, after_crash=True)
         catch(Crashed, computer.wait_log, "never", SOON_S)
         catch(Crashed, computer.part, "fake")
@@ -663,7 +663,7 @@ def test_crash_on_a_cable():
     # There only kshell reads, and it would drop a packet.
     before = board.received
     time.sleep(1.5)  # longer than from one sign of life to the next
-    link.type("x")
+    link.type_in_kshell("x")
     link.close()
     limit = time.monotonic() + SOON_S
     while board.received == before and time.monotonic() < limit:  # it stops without reading the rest
@@ -1174,6 +1174,131 @@ def test_pipes(computer, folder):
         computer.remove(path)
 
 
+def read_all(stream):
+    """The messages that wait."""
+    messages = []
+    try:
+        while True:
+            messages.append(stream.read(seconds=0).decode())
+    except TimeLimit:
+        return messages
+
+
+def expect_messages(events, expected, function, *arguments, **options):
+    function(*arguments, **options)
+    found = read_all(events)
+    check(found == expected, f"{arguments}: {found}, expected {expected}")
+
+
+def test_input(computer, folder):
+    check("nobody began to read the keyboard" in
+          str(catch(TimeLimit, computer.wait_keyboard_reader, seconds=0.2)), "no reader")
+    computer.type("dropped")
+    computer.click(1, 2)
+    with computer.open_stream("/dev/keyboard/events") as events:
+        test_typing(computer, events)
+        test_keys(computer, events)
+        test_long_text(computer, events)
+    with computer.open_stream("/dev/mouse/events") as events:
+        test_mouse(computer, events)
+    test_input_left(computer, folder)
+
+
+def test_typing(computer, events):
+    computer.wait_keyboard_reader(SOON_S)
+    for text, expected in (
+            ("", []),
+            ("Olá!\n", ["LS+s", "O+s O", "O-s O", "LS-", "L+ l", "L- l", "Á+ á", "Á- á", "!+ !", "!- !",
+                        "EN+", "EN-"]),
+            ("éç+- \t", ["É+ é", "É- é", "Ç+ ç", "Ç- ç", "++ +", "+- +", "-+ -", "-- -", "SP+  ", "SP-  ",
+                         "TB+", "TB-"]),
+            ("Ç÷×ßÿ€", ["LS+s", "Ç+s Ç", "Ç-s Ç", "LS-", "÷+ ÷", "÷- ÷", "×+ ×", "×- ×", "ß+ ß", "ß- ß",
+                        "ÿ+ ÿ", "ÿ- ÿ", "€+ €", "€- €"])):
+        expect_messages(events, expected, computer.type, text)
+
+
+def test_keys(computer, events):
+    for key, expected in (
+            ("c+C", ["LC+c", "C+c", "C-c", "LC-"]),
+            ("sc+T", ["LC+c", "LS+sc", "T+sc", "T-sc", "LS-c", "LC-"]),
+            ("a+F4", ["LA+a", "F4+a", "F4-a", "LA-"]),
+            ("LW", ["LW+w", "LW-"]),
+            ("c++", ["LC+c", "++c", "+-c", "LC-"]),
+            ("+", ["++ +", "+- +"]),
+            ("A", ["A+ a", "A- a"]),
+            ("s+A", ["LS+s", "A+s A", "A-s A", "LS-"]),
+            ("s+1", ["LS+s", "1+s", "1-s", "LS-"]),  # it isn't known what this types
+            ("EN", ["EN+", "EN-"])):
+        expect_messages(events, expected, computer.press, key)
+
+    expect_messages(events, ["LS+s"], computer.hold, "LS")
+    expect_messages(events, ["O+s O", "O-s O"], computer.type, "O")
+    expect_messages(events, ["A+s A"], computer.hold, "A")
+    expect_messages(events, ["LS-"], computer.release, "LS")
+    expect_messages(events, ["A- A"], computer.release, "A")
+    expect_messages(events, ["RC+c"], computer.hold, "RC")
+    expect_messages(events, ["C+c", "C-c"], computer.press, "c+C")
+    expect_messages(events, ["RC-"], computer.release, "RC")
+
+    for wrong in ("XX", "", "c+", "x+A"):
+        error = refused("ERROR_BAD_REQUEST", computer.press, wrong)
+        check(f"/dev/keyboard/events: '{wrong}+': " in str(error), error)
+    check(read_all(events) == [], "nothing of them")
+    refused("ERROR_BAD_REQUEST", computer.press, "c+XX")
+    check((found := read_all(events)) == ["LC+c", "LC-"], f"Ctrl isn't left held: {found}")
+    refused("ERROR_BAD_REQUEST", computer.type, "a\0")
+    check(read_all(events) == ["A+ a", "A- a"], "up to the wrong one")
+
+
+def test_long_text(computer, events):
+    """Longer than the queue: the one who types waits for the reader."""
+    typing, messages = InThread(computer.type, "x" * 200), []
+    while len(messages) < 400:
+        messages.append(events.read(seconds=SOON_S).decode())
+    check(typing.result() is None and messages == ["X+ x", "X- x"] * 200, "a long text")
+
+
+def test_mouse(computer, events):
+    computer.wait_mouse_reader(SOON_S)
+    expect_messages(events, ["@412 230"], computer.move_mouse, 412, 230)
+    expect_messages(events, ["@412 230", "r+", "r-"], computer.click, 412, 230, button="r")
+    expect_messages(events, ["l+", "l-"], computer.click)
+    expect_messages(events, ["@10 10", "l+", "@200 50", "l-"], computer.drag, (10, 10), (200, 50))
+    expect_messages(events, ["w-"] * 3, computer.wheel, -3)
+    expect_messages(events, ["w+"] * 2, computer.wheel, 2)
+    expect_messages(events, [], computer.wheel, 0)
+    expect_messages(events, ["m+"], computer.hold_button, "m")
+    expect_messages(events, ["m-"], computer.release_button, "m")
+    refused("ERROR_BAD_REQUEST", computer.click, -1, 5)
+    refused("ERROR_BAD_REQUEST", computer.click, button="x")
+    catch(ValueError, computer.click, button="w")
+    catch(ValueError, computer.click, 5)
+    check(read_all(events) == [], "nothing of them")
+    refused("ERROR_BAD_REQUEST", computer.drag, (1, 1), (-1, 1))
+    check((found := read_all(events)) == ["@1 1", "l+", "l-"], f"the button isn't left held: {found}")
+
+
+def test_input_left(computer, folder):
+    """What is held is released when the streams close, as at the end of the script. A program reads: a
+    reader of this script would close too."""
+    echo, path, expected = put_program(computer, folder, "echo-input"), "/tmp/keys", b"LC+cX+cX-LC-"
+    with computer.open_stream("/dev/keyboard/events") as events, \
+            computer.open_stream(path, WRITE | CREATE | EMPTY) as output:
+        program = computer.start_program(echo, inherited={"input": events, "output": output})
+    computer.wait_keyboard_reader(SOON_S)
+    computer.hold("LC")
+    computer.hold("X")
+    computer.close_resources()
+    limit = time.monotonic() + SOON_S
+    while (found := computer.read_file(path)) != expected and time.monotonic() < limit:
+        time.sleep(0.05)
+    check(found == expected, found)
+    program.end()
+    program.wait(SOON_S)
+    computer.remove(path)
+    computer.remove(echo)
+
+
 def test_lost_end(computer):
     """The signals of pc-link are full when a program ends, since nobody waited."""
     path = put_program(computer, PROGRAMS, "signals")
@@ -1308,6 +1433,7 @@ def test_resources(folder):
         test_databases(computer)
         test_programs(computer, PROGRAMS)
         test_pipes(computer, PROGRAMS)
+        test_input(computer, PROGRAMS)
         test_lost_end(computer)
         check(computer.link.missed == 0, "nothing was lost")
         computer.link.close()  # the others join it
@@ -1416,6 +1542,7 @@ def test_nano(port):
         test_databases(board)
         test_programs(board, NANO_PROGRAMS)
         test_pipes(board, NANO_PROGRAMS)
+        test_input(board, NANO_PROGRAMS)
         check(f"process {os.getpid()}: " in str(catch(InUse, Nano.join, port)), "ours")
         for name in ("damaged", "resent", "missed"):
             check(board.value(f"pc-link.{name}").text == "0", f"{name} on the board")

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Looks into a running emulator, or the Nano: its log, and its drivers and modules, with the same
 words as kshell. Its programs go on running. It also copies files between it and the PC, opens kshell
-there, runs programs of the PC there, and runs the kernel's own tests, each in a new emulator, or on the Nano. Description: doc/user/pc-link.md"""
+there, runs programs of the PC there, types and uses the mouse, and runs the kernel's own tests, each in a new emulator, or on the Nano. Description: doc/user/pc-link.md"""
 import argparse
 import concurrent.futures
 import contextlib
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -482,11 +483,72 @@ def run_program(options):
         return run_command.run_program(computer, options.file, options.words, options.keep, other_platform)
 
 
+# ---- type, key and mouse ----
+
+MOUSE_WORDS = {
+    "click": lambda computer: computer.click(),
+    "double": lambda computer: (computer.click(), computer.click()),
+    "right": lambda computer: computer.click(button="r"),
+    "middle": lambda computer: computer.click(button="m"),
+    "down": lambda computer: computer.hold_button(),
+    "up": lambda computer: computer.release_button(),
+}
+
+
+def is_number(word):
+    return re.fullmatch("-?[0-9]+", word) is not None
+
+
+def read_mouse_words(words):
+    """What to do, in order: functions that get the computer. A ValueError says which word is wrong."""
+    steps, left = [], list(words)
+    while left:
+        word = left.pop(0)
+        if word in MOUSE_WORDS:
+            steps.append(MOUSE_WORDS[word])
+        elif word == "wheel":
+            if not left or not is_number(left[0]):
+                raise ValueError("wheel needs a number of steps, such as wheel -3")
+            steps.append(lambda computer, count=int(left.pop(0)): computer.wheel(count))
+        elif is_number(word):
+            if not left or not is_number(left[0]):
+                raise ValueError(f"a position has two numbers: {word} is alone")
+            steps.append(lambda computer, x=int(word), y=int(left.pop(0)): computer.move_mouse(x, y))
+        else:
+            raise ValueError(f"{word}: not a word of mouse: X Y, {', '.join(MOUSE_WORDS)}, wheel N")
+    return steps
+
+
+def check_reader(computer, device):
+    if not computer.has_reader(device):
+        raise Failure(f"nobody reads the {device} there, so nothing was sent")
+
+
+def run_type(options):
+    with join(options) as computer:
+        check_reader(computer, "keyboard")
+        computer.type(options.text)
+
+
+def run_key(options):
+    with join(options) as computer:
+        check_reader(computer, "keyboard")
+        for key in options.keys:
+            computer.press(key)
+
+
+def run_mouse(options):
+    with join(options) as computer:
+        check_reader(computer, "mouse")
+        for step in options.steps:
+            step(computer)
+
+
 # ---- The command line ----
 
 def read_options():
     parser = argparse.ArgumentParser(description="Looks into a running emulator, or the Nano, "
-                                     "copies files, and runs programs there.")
+                                     "copies files, runs programs there, and types.")
     parser.add_argument("--dir", metavar="FOLDER", default=DEFAULT_FOLDER,
                         help="the emulator's folder (default: %(default)s)")
     parser.add_argument("--nano", action="store_true", help="the board, in place of an emulator")
@@ -540,6 +602,19 @@ def read_options():
                          help="all that follows is the program's")
     command.set_defaults(run=run_program)
 
+    command = commands.add_parser("type", help="type a text for the program that reads the keyboard")
+    command.add_argument("text", metavar="TEXT", help="only this, without Enter, which is: key EN")
+    command.set_defaults(run=run_type)
+
+    command = commands.add_parser("key", help="press keys, one after the other")
+    command.add_argument("keys", metavar="KEY", nargs="+", help="such as EN, F4, or c+C for Ctrl+C")
+    command.set_defaults(run=run_key)
+
+    mouse = command = commands.add_parser("mouse", help="use the mouse, such as: mouse 412 230 click")
+    command.add_argument("words", metavar="WORD", nargs="+",
+                         help=f"in order: X Y, {', '.join(MOUSE_WORDS)}, wheel N")
+    command.set_defaults(run=run_mouse)
+
     command = commands.add_parser("kshell", help="run commands of kshell, each one argument, or "
                                   "use it in this terminal, where Ctrl-] leaves; the programs are "
                                   "paused meanwhile")
@@ -569,6 +644,11 @@ def read_options():
     options = parser.parse_args()
     if options.run is run_cp and not any(map(file_commands.is_of_computer, [*options.sources, options.target])):
         copy.error("no path is of the computer: those begin with a colon, such as :/sd/song.mp3")
+    if options.run is run_mouse:
+        try:
+            options.steps = read_mouse_words(options.words)
+        except ValueError as error:
+            mouse.error(str(error))
     return options
 
 

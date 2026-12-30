@@ -150,6 +150,64 @@ printf 'exit\r' >&9
 exec 9>&-
 end INT 0
 
+# The keyboard and the mouse, read by a program there that copies each of them to a file.
+start used
+used=(--dir "$tmp/used")
+try 1 '^nobody reads the keyboard there, so nothing was sent$' "${used[@]}" type hello
+try 1 '^nobody reads the keyboard there, so nothing was sent$' "${used[@]}" key EN
+try 1 '^nobody reads the mouse there, so nothing was sent$' "${used[@]}" mouse 1 2 click
+try 2 'usage:' "${used[@]}" type
+try 2 'usage:' "${used[@]}" key
+try 2 'usage:' "${used[@]}" mouse
+try 2 'jump: not a word of mouse' "${used[@]}" mouse 1 2 click jump
+try 2 'a position has two numbers: 3 is alone' "${used[@]}" mouse 1 2 3 click
+try 2 'wheel needs a number of steps' "${used[@]}" mouse wheel up
+
+python3 - "$(dirname "$tool")" "$tmp/used" "$BUILD/test/programs/echo-input.prog" <<'END' || fail 'no readers'
+import sys
+
+sys.path.insert(0, sys.argv[1])
+from pc_link import CREATE, WRITE, Emulator
+
+with Emulator.join(sys.argv[2], seconds=60) as computer, open(sys.argv[3], "rb") as program:
+    computer.write_file("/tmp/echo.prog", program.read())
+    for device in ("keyboard", "mouse"):
+        with computer.open_stream(f"/dev/{device}/events") as events, \
+                computer.open_stream(f"/tmp/{device}", WRITE | CREATE) as output:
+            computer.start_program("/tmp/echo.prog", keep=True, inherited={"input": events, "output": output})
+END
+
+# use FILE TEXT ARGUMENT...: the tool sends, and says nothing. Then FILE has all of TEXT.
+use() {
+    local file=$1 text=$2
+    shift 2
+    timeout 60 "$tool" "${used[@]}" "$@" >"$tmp/output" 2>&1 || fail "$*: $(cat "$tmp/output")"
+    [ -s "$tmp/output" ] && fail "$*: it said $(cat "$tmp/output")"
+    for _ in $(seq 100); do
+        timeout 60 "$tool" "${used[@]}" cp ":/tmp/$file" "$tmp/$file" 2>"$tmp/errors"
+        [ "$(cat "$tmp/$file")" = "$text" ] && return
+        sleep 0.05
+    done
+    fail "$*: $(cat "$tmp/$file" "$tmp/errors"), expected $text"
+}
+keys='H+ hH- hI+ iI- i\+ \\- \N+ nN- n'
+use keyboard "$keys" type 'hi\n'
+keys+='LC+cC+cC-cLC-DN+DN-DN+DN-EN+EN-'
+use keyboard "$keys" key c+C DN DN EN
+clicks='@412 230l+l-'
+use mouse "$clicks" mouse 412 230 click
+clicks+='@10 10l+@200 50l-'
+use mouse "$clicks" mouse 10 10 down 200 50 up
+clicks+='@400 300w-w-w-'
+use mouse "$clicks" mouse 400 300 wheel -3
+clicks+='l+l-l+l-r+r-m+m-w+'
+use mouse "$clicks" mouse double right middle wheel 1
+clicks+='l+l-'
+use mouse "$clicks" mouse down # released at the end
+try 1 "/dev/keyboard/events: 'XX+': bad request" "${used[@]}" key XX
+try 1 "/dev/mouse/events: '@-5 1': bad request" "${used[@]}" mouse -5 1
+end INT 0
+
 # Commands of kshell. After each the programs run again: show is answered.
 start commands test/pc/pc-link
 commands=(--dir "$tmp/commands")

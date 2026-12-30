@@ -2,7 +2,8 @@
 
 `scripts/pc-link.py` looks into a running [emulator](../internals/emulator.md), or the
 [Nano](#the-nano), from a terminal of the PC: its log, and its drivers and modules. It also
-[copies files](#files) between the two, and [runs programs](#programs) there. It has the words of [kshell](kshell.md), but the
+[copies files](#files) between the two, [runs programs](#programs) there, and [types](#keyboard-and-mouse).
+It has the words of [kshell](kshell.md), but the
 programs go on running meanwhile.
 
 ```sh
@@ -17,6 +18,7 @@ scripts/pc-link.py ls /sd                # what is in a folder
 scripts/pc-link.py cp song.mp3 :/sd/     # copies files, also back
 scripts/pc-link.py rm /tmp/a.txt         # removes files
 scripts/pc-link.py run hello.prog        # runs a program of the PC there
+scripts/pc-link.py type "hello"          # types; also key and mouse
 scripts/pc-link.py kshell "show fs"      # runs a command of kshell
 scripts/pc-link.py kshell                # kshell there, in this terminal
 scripts/pc-link.py restart               # restarts the computer
@@ -171,6 +173,42 @@ The status is the program's result:
 | 1 | it crashed, and the line of the log is shown, with the function; or it can't be started, or the link ended |
 | 130 | it was stopped. One that listens to "stop" and then returns gives its result |
 
+## Keyboard and mouse
+
+They type and use the mouse for the program that reads the
+[keyboard](../internals/input.md#devkeyboardevents) or the [mouse](../internals/input.md#devmouseevents) there:
+
+```sh
+scripts/pc-link.py type "hello"                    # only that, without Enter
+scripts/pc-link.py key EN                          # Enter
+scripts/pc-link.py key c+C DN DN F4                # one after the other
+scripts/pc-link.py mouse 412 230 click
+scripts/pc-link.py mouse 10 10 down 200 50 up      # drags
+scripts/pc-link.py mouse 400 300 wheel -3
+```
+
+- If no program reads that device, nothing is sent, and the status is 1.
+- This isn't for kshell, which has [its own command](#kshell).
+- What is still held when the command ends is released.
+
+**`type`** sends the text as it is, so `\n` in it is two characters. The layout of the computer doesn't matter: any
+character can be typed. The PC doesn't know with which keys that layout types a symbol, so `!` comes as a key `!`,
+without Shift. A program that needs the real keys gets them with `key s+1`. Capital letters have their Shift.
+
+**`key`** takes the [names of the keys](../internals/input.md#names-of-the-keys), such as `EN`, `F4` or `A`. Before a
+`+` go the letters of what is held meanwhile: `c` Ctrl, `s` Shift, `a` Alt, `w` Windows, so `cs+T` is Ctrl+Shift+T. The
+key `+` is `+`, and with Ctrl `c++`.
+
+**`mouse`** does its words in order:
+
+| Word | |
+|---|---|
+| two numbers | puts the pointer there: from the left, and from the top |
+| `click`, `right`, `middle` | clicks with that button; `click` with the left one |
+| `double` | two clicks with the left one |
+| `down`, `up` | presses the left button, releases it |
+| `wheel N` | turns the wheel N steps up, or down if negative |
+
 ## log
 
 It shows what is written from then on, not what came before. When an emulator ends or restarts, it
@@ -305,7 +343,7 @@ With `--nano` they run on the board, one after the other, and it flashes them fi
 | Status | When |
 |---|---|
 | 0 | it was done; also `log` after Ctrl-C |
-| 1 | it was refused, a test failed, the kernel crashed, or nobody answers |
+| 1 | it was refused, nobody reads the keyboard or mouse, a test failed, the kernel crashed, or nobody answers |
 | 2 | wrong arguments |
 
 `run` gives [that of the program](#programs), and any command 130 after Ctrl-C, but `log`.

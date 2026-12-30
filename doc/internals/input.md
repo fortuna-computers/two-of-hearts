@@ -75,6 +75,13 @@ stream_write(typist, "A+ é", 5, NULL, FOREVER);
 stream_write(typist, "A- é", 5, NULL, FOREVER);
 ```
 
+From a [script on the PC](pc-tool.md#keyboard-and-mouse), which `scripts/pc-link.py type` and `key` do too:
+
+```python
+computer.type("é")        # É+ é, É- é
+computer.press("c+C")     # LC+c, C+c, C-c, LC-
+```
+
 - It can't be read through this open: `ERROR_NOT_SUPPORTED`.
 - One write is one message. If it isn't one, it is `ERROR_BAD_REQUEST`: KEY must be one character or a name of the
   [table](#names-of-the-keys), and CHARACTER can't be a control character. HELD can be in any order.

@@ -281,7 +281,7 @@ class Link:
         with self._changed:
             return list(self._lines)
 
-    def type(self, keys):
+    def type_in_kshell(self, keys):
         """Sends keys, as text outside the packets: "\\x1c" opens kshell, which reads the others."""
         with self._changed:
             self._raise_end(even_crashed=False)  # after a crash kshell may be open
@@ -351,7 +351,7 @@ class Link:
                 if not self._kshell_asked:
                     self._title_shown = False  # an older one, closed since
                 self._kshell_asked = True
-            self.type(KSHELL_OPEN_KEY)
+            self.type_in_kshell(KSHELL_OPEN_KEY)
             while not self._answers_soon(after_crash):
                 if time.monotonic() >= limit:
                     raise TimeLimit(f"kshell didn't open in {seconds} s, or somebody has its "
@@ -368,7 +368,7 @@ class Link:
     def _send_command(self, command):
         with self._changed:
             self._answers.clear()
-        self.type(COMMAND_START + command + COMMAND_END)
+        self.type_in_kshell(COMMAND_START + command + COMMAND_END)
 
     def _find_answer(self, command):
         """The late ones of empty commands may come before it."""

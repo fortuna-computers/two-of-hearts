@@ -899,3 +899,15 @@
   title: "`audio`"
   parent: "7"
   done: 2026-12-30
+- id: "3.6.3.3"
+  title: "PC tool: `type`, `key`, `mouse`"
+  parent: "3.6.3"
+  done: 2026-12-30
+- id: "3.6.3"
+  title: "The PC tool: files, programs and input"
+  parent: "3.6"
+  done: 2026-12-30
+- id: "3.6"
+  title: The PC tool and its Python package
+  parent: "3"
+  done: 2026-12-30
