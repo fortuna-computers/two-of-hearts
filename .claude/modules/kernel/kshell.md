@@ -110,7 +110,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - `cp` and `mv` to a folder that exists put the thing in it, as in Unix. The kernel's `files_copy` wants the full new path; kshell adds the name.
   - Long copies show a line with their progress, and Ctrl-C cancels.
   - From a script nobody can answer: `cp` and `mv` don't replace without `-f`; `edit`, and `run` without a time, are refused.
-  - `ps 12` in detail waits for its own plan (4.3.9). Why: it reads parts of `process` that aren't built.
+  - `ps 12` in detail has its own entry, "`ps 12` in detail (4.3.9)".
   - Chosen while writing the plans, not seen by Andre: a command that needs keys has a second part, in kshell's own thread (`kshell_then`). Why: only that thread reads keys, and only the other one may get stuck.
 - **2026-12-28, The editor (4.3).** (Andre chose the keys; the rest are Claude's picks, Andre agreed.)
   - It is used as `nano`: one just types, Ctrl-S saves, Ctrl-Q leaves, Ctrl-F searches, and the last row shows the keys. Why: nothing to remember when something is wrong, and less code. Rejected: a small `vi`, with modes.
@@ -170,3 +170,11 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - The date and time are typed in one form only, all digits. Why: the kernel's `folder_date_from_text` takes a minute of `-1`.
   - If the clock can't be set, the error begins with `/dev/clock:`. Why: it tells a problem of the clock from a date typed wrong.
 - **2026-12-29, Buffers that are never used at the same time are one (7.9.2).** (Claude's pick.) The words of a command and those of Tab, which only works at the prompt; and in `commands-parts.c` an item of a list and the texts. Why: the memory budget of `make test-small` was used up.
+- **2026-12-30, `ps 12` in detail (4.3.9).** What it shows is DECISIONS "Kshell shows what a process is doing, not only its numbers".
+  - Only kshell gets the new details (since when a thread waits, who has a lock, what is open, the position in the code), by functions of `process.h`. (Andre.) Why: after a crash `/proc` can't be opened, so the functions are needed anyway, and nothing else needs the details yet. `/proc` can get them later from the same functions. Rejected: in `/proc` too, an interface to keep.
+  - Kshell shows the position in the program's file, `at 0x178`, on both platforms, and the PC tool puts the function and line in its place. (Andre.) Why: the same everywhere, also after a crash, when the emulator can't safely start `addr2line`. The cost: on the screen there is only the number. Rejected: the emulator's kshell finding the names itself.
+  - The rest are Claude's picks, Andre agreed. The time of a wait is that of the present call, with the time in kshell. Of several streams the first shows, and how many more. In a call the position is that of the library's function that made it. Why: who called that is the chain of calls, which was rejected.
+  - `paused` shows only for `/proc/12/pause`. Why: kshell itself pauses all.
+  - After a crash it takes no locks, and says where a list is damaged.
+  - `check` gets the thread that waits too long for a lock, from 10 s on, as a task of its own (4.3.10).
+  - Chosen while writing the plans, not seen by Andre: the functions give one item for each call. Why: kshell's memory is static, and small on a microcontroller. The tool names the positions only in `kshell "ps 12"`, not in the interactive kshell, whose text comes in pieces.

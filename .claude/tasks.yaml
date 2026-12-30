@@ -92,8 +92,33 @@
         - id: "4.3.9"
           title: "Kshell: `ps 12` in detail: what each thread waits for, who holds the lock, what is open, the address in the code; also after a crash"
           designed: true
-          model: opus
-          needs: ["7.8.2.5", "7.8.3.2", "7.8.4.2"]
+          subtasks:
+            - id: "4.3.9.1"
+              title: "Platform: the position of a program's thread in its code, on both"
+              planned: true
+              model: opus
+              needs: ["7.8.3.2", "7.8.4.2"]
+            - id: "4.3.9.2"
+              title: "`process` tells kshell what a program and its threads wait for, hold and have open, also after a crash"
+              planned: true
+              model: opus
+              needs: ["4.3.9.1", "7.8.2.5"]
+            - id: "4.3.9.3"
+              title: "Kshell: `ps 12` shows it"
+              planned: true
+              model: sonnet
+              needs: ["4.3.9.2"]
+            - id: "4.3.9.4"
+              title: "PC tool: the functions' names in `ps 12`"
+              planned: true
+              model: sonnet
+              needs: ["4.3.9.3"]
+        - id: "4.3.10"
+          title: "Kshell: `check` tells of a thread that waits too long for a lock"
+          designed: true
+          planned: true
+          model: sonnet
+          needs: ["4.3.9.3"]
 - id: "5"
   title: Kernel drivers (ESP32-P4) and interfaces
   subtasks:
