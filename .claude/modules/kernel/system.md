@@ -43,3 +43,8 @@ The small devices, in one module: `/dev/clock`, `/dev/power`, `/dev/random`, `/d
   - Setting `time` also tells who subscribed to `time_us` and `trusted`, and the reverse. Why: the resolver only knows of the key that was set.
   - A chip with a time before 1970 or after 9999 is ignored, with an error in the log. Why: `/dev/clock` couldn't show or set such a time.
   - A lock, not an atomic, covers the time. Why: on the Nano 64 bits have no atomic without a call to a library. Nothing else is done under it, since files ask for the time with their locks held.
+- **2026-12-29, The small choices of reading `/dev/log` (7.9.3).** (Claude's picks.)
+  - The log knows no resolver: it calls one listener, which `system` sets while somebody has `/dev/log` open. Why: the log starts before everything, and without readers it costs nothing.
+  - With the console off and no listener, a new line doesn't wake the log's thread, so setting a listener wakes it once.
+  - A crash writes its line in the buffer of the line being logged. Why: 258 bytes less, and `make test-small` was over its budget. The other threads are frozen by then, and the one that crashed never goes back.
+  - `log-speed` measures with and without a reader, against the same limits, and has the mark `fresh`, since it starts the modules.
