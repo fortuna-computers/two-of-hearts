@@ -92,6 +92,7 @@
           title: "The board's longest tests take less time: they wait for what they need, not for a fixed time"
           designed: true
           planned: true
+          needs: ["3.7.4"]
 - id: "4"
   title: Kshell and kshell terminal
   subtasks:
