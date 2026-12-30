@@ -27,39 +27,23 @@ struct Draft {
 
 /* ---- Making the text ---- */
 
-static Error write_values(const DbChange *values, char **text, size_t *size)
-{
-    MemoryDatabase *empty = db_memory_create(NULL);
-    Node *root;
-
-    if (!empty)
-        return ERROR_NO_MEMORY;
-    Error e = db_memory_prepare(empty, values, &root);
-    if (e == OK) {
-        e = toml_write(root, text, size);
-        db_memory_drop(empty, root);
-    }
-    db_memory_free(empty);
-    return e;
-}
-
 /* No update comes in the middle, so the values are those of one moment, but for what changes by itself. */
 static Error make_text(OpenResource *open, char **text, size_t *size)
 {
     static const Overlay unchanged;
-    ChangeList values = { 0 };
     Resource *resource;
+    Node *root = NULL;
 
     lock(places_updating(open));
     Error e = resolver_begin(open, &resource);
     if (e == OK) {
-        e = overlay_copy(&unchanged, resource, "", &values);
+        e = overlay_copy_tree(&unchanged, resource, &root);
         resolver_end(open);
     }
     unlock(places_updating(open));
     if (e == OK)
-        e = write_values(values.items, text, size);
-    changes_free(&values);
+        e = toml_write(root, text, size);
+    node_free(root);
     return e;
 }
 

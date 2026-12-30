@@ -1,0 +1,159 @@
+# settings.h
+
+`/settings`: what the user wants the computer and its programs to do, kept through restarts
+(`kernel/settings/settings.h`). For who uses the computer: [Settings](../user/settings.md).
+
+`/settings/system` has the settings of all the kernel modules. Every other [database](database.md) there belongs to a
+program, such as `/settings/editor`. A program opens it, reads and changes it as any other, and needs to know nothing
+of files or cards. No kernel module uses it yet.
+
+- [The two layers](#the-two-layers)
+- [What each change does](#what-each-change-does)
+- [When a file is read](#when-a-file-is-read)
+- [Mistakes and links](#mistakes-and-links)
+- [Errors](#errors)
+- [Names](#names)
+- [The folder](#the-folder)
+- [Looking](#looking)
+- [Functions](#functions)
+- [Inside](#inside)
+
+## The two layers
+
+Each database is made from two files with its name, and either can be missing:
+
+| File | Has |
+|---|---|
+| `/rom/settings/editor` | the defaults |
+| `/sd/settings/editor` | only what the user changed |
+
+```
+/rom/settings/editor     /sd/settings/editor     /settings/editor
+# In spaces                                      # In spaces
+tab = 8                  tab = 4                 tab = 4
+wrap = true                                      wrap = true
+[colors]                 [colors]                [colors]
+text = "white"           back = "blue"           text = "white"
+                                                 back = "blue"
+```
+
+- Objects are combined key by key, at all levels. Anything else, a list too, comes whole from one of the files, and so
+  does a value that has two types.
+- The order is that of the defaults, then what is new.
+- A comment is the user's, or else the default's.
+- Without either file, the database is empty. Opening never fails for that.
+- The files are TOML, or JSON if the name ends in `.json`.
+
+## What each change does
+
+A flush changes only the file on the card, which is created, with its folder, if it is missing.
+
+| Change | In the user's file |
+|---|---|
+| Setting a value | It is written, also if it is the same as the default: the user chose it |
+| Setting an empty object | What the user had inside goes away, and the defaults inside show again |
+| Removing a key | The user's value goes, and the default comes back. If there is only a default, nothing happens, and it isn't an error |
+| Changing anything inside a default list | The whole list is copied first |
+| Moving a key | What is seen is copied to the new key, and the old one is removed as above, so a default stays |
+| A comment | The key is copied first, if only the defaults have it; of an object, only the empty object |
+
+- So a key with a default can be changed, but not made to disappear.
+- A name that exists only by default exists: moving something there without `replace` is `ERROR_FILE_EXISTS`.
+- All the changes of a flush are made, or none. A change that is refused creates no file, and one that gives nothing
+  to do writes nothing.
+- The root is always an object: another type is `ERROR_NOT_SUPPORTED`.
+- The [text](database.md#as-text) of the database shows both layers, and only what was edited in it is saved.
+
+On the Nano, a flush of one change in a file of 2 KB, with 100 keys, takes 111 ms, on a card in memory; opening a
+database and reading one value, 1.4 ms. So who changes a value often should wait until it is still before saving.
+
+## When a file is read
+
+The user's file is read into memory and closed, so a database that is open doesn't stop its card from being
+[unmounted](fs.md). It is looked at again at the first use after anybody opens the database, and read if its date, its
+size or its card is another. Until the clock is set all files have the same date, and then it is read each time.
+
+- So a change made directly in `/sd/settings/editor`, or another card, is seen the next time that somebody opens
+  `/settings/editor`, by all who have it open. [Subscribers](database.md#hearing-of-changes) then hear of it.
+- A flush always reads the file again before it changes it. If a program has `/sd/settings/editor` open as a database,
+  the changes of both are kept.
+- The defaults are read once, while the database is open.
+
+## Mistakes and links
+
+If the user's file isn't valid, its database shows only the defaults, and the log says where:
+
+```
+settings: ERROR: /sd/settings/editor: line 12 isn't valid
+```
+
+It can't be saved to (`ERROR_BAD_TEXT`) until the file is corrected, so what the user wrote isn't lost. A mistake in a
+file of `/rom` is logged too, and counts as no defaults.
+
+Only a real file in a real folder counts, since a link could lead back to `/settings`. If `/sd/settings` or the file is
+a link, or the name is that of a folder, the log says that it is ignored, and saving is `ERROR_WRONG_TYPE`.
+
+## Errors
+
+| Error | |
+|---|---|
+| `ERROR_SETTINGS_NO_CARD` | from a flush: there is no card. The changes are kept, and the same flush works once there is one |
+| `ERROR_BAD_TEXT` | from a flush: the file has a mistake |
+| `ERROR_WRONG_TYPE` | from a flush: a link or folder has its name |
+| `ERROR_FILE_NO_SPACE` | the card is full. The old file stays |
+| `ERROR_FILE_READ_ONLY` | the file has that mark, or the card |
+| `ERROR_FILE_BEING_WRITTEN` | somebody writes to the file as text. From reading too |
+
+And those of any [database](database.md#db_open), and of the card.
+
+## Names
+
+Letters without accents, digits, `-`, `_` and `.`, at most 255. Capitals count as small letters, since a card doesn't
+tell them apart: `/settings/Editor` and `/settings/editor` are the same. A name can't begin or end with a dot. Any
+other is `ERROR_FILE_BAD_NAME`.
+
+`/settings/secrets` isn't there yet: `ERROR_FILE_NOT_FOUND`.
+
+## The folder
+
+`/settings` lists the names that have a file in either folder, and always `system`. What isn't an ordinary file, or
+has another kind of name, is left out.
+
+The only change is to remove a database, which removes the file on the card, so its defaults come back at once. With
+only defaults there is nothing to do, which isn't an error. Creating, renaming and the rest are `ERROR_NOT_SUPPORTED`:
+a database is created by saving something in it.
+
+## Looking
+
+The [part](parts.md) `settings` has the list `open`, with the `name` of each database that somebody has open. Each file
+with a mistake counts as an error of the part, so kshell's `check` shows it.
+
+```
+kshell> do resolver get /settings/editor /
+object: tab, wrap, colors
+```
+
+## Functions
+
+### settings_init
+
+```c fragment
+void settings_init(void);
+```
+
+Registers `/settings` and the part. [`MODULE`](resolver.md#module) has the kernel call it.
+
+## Inside
+
+| File | |
+|---|---|
+| `settings.c` | the databases that are open, and the folder |
+| `layers.c` | combines two trees of values, and translates changes of the whole to changes of the user's. It knows nothing of files |
+| `user-file.c` | looks at, reads and saves the file on the card |
+
+- Opening reads no file: it only notes that the file must be looked at. A slow card or a mistake then doesn't stop who
+  opens, and a path that led back to `/settings` can't wait for itself.
+- Each database has a lock, held while its files are read or saved, so who reads waits for a save. It comes before the
+  locks of the resolver and of fs, so those must never call `settings` with one of theirs held. That is why a
+  [move](database.md#moving) to another database is sent before the lock of the first one is taken: either may be the
+  file of the other.

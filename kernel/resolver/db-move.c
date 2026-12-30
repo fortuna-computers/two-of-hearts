@@ -65,14 +65,14 @@ static void add_move(Database *db, Move *m)
 
 /* ---- Locks ---- */
 
-/* The one with the next address after `last`, of this database and of all that something moves to. */
+/* The one with the next address after `last`, of this database and of the folders that something moves to. */
 static OpenResource *next_open(const Database *db, const OpenResource *last)
 {
     uintptr_t after = (uintptr_t)last;
     OpenResource *next = (uintptr_t)db->open > after ? db->open : NULL;
 
     for (const Move *m = db->moves; m; m = m->next)
-        if ((uintptr_t)m->to > after && (!next || (uintptr_t)m->to < (uintptr_t)next))
+        if (!m->new_key && (uintptr_t)m->to > after && (!next || (uintptr_t)m->to < (uintptr_t)next))
             next = m->to;
     return next;
 }
@@ -196,11 +196,18 @@ static Error send(const Move *m)
 
 Error moves_send(Database *db)
 {
+    Resource *resource;
     Error e = OK;
 
     for (Move *m = db->moves; m && e == OK; m = m->next)
         if (m->new_key && !m->sent) {
+            e = resolver_begin(db->open, &resource);
+            if (e != OK)
+                return e;
+            resolver_end(db->open);
+            lock(places_updating(m->to));
             e = send(m);
+            unlock(places_updating(m->to));
             m->sent = e == OK;
         }
     return e;

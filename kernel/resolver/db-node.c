@@ -209,6 +209,30 @@ size_t node_find(const Node *object, const char *name)
     }
 }
 
+/* In its shortest form; "-" is the one after the last. */
+static size_t list_position(const Node *list, const char *name)
+{
+    size_t position = 0;
+
+    if (strcmp(name, "-") == 0)
+        return list->count;
+    if (!*name || (name[0] == '0' && name[1]))
+        return NODE_NOWHERE;
+    for (; *name; name++) {
+        if (*name < '0' || *name > '9')
+            return NODE_NOWHERE;
+        position = position * 10 + (size_t)(*name - '0');
+        if (position > list->count)
+            return NODE_NOWHERE;
+    }
+    return position;
+}
+
+size_t node_position(const Node *parent, const char *name)
+{
+    return parent->type == DB_LIST ? list_position(parent, name) : node_find(parent, name);
+}
+
 /* There is always a free slot. */
 static void add_to_table(NodeTable *table, const char *name, size_t position)
 {

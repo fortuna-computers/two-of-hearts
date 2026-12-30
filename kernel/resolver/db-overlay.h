@@ -1,5 +1,5 @@
 /* What was changed in an open database and not flushed: the list of changes for `update`, and the values
- * as they will be. Only for database.c; it has no lock.
+ * as they will be. Only for the files of databases, and the list of changes for who makes one; it has no lock.
  * Full description: doc/internals/database.md */
 #ifndef DB_OVERLAY_H
 #define DB_OVERLAY_H
@@ -49,6 +49,9 @@ Error overlay_move_out(Overlay *o, Resource *resource, const DbChange *change);
 
 /* Adds the changes that would make this value and all that is inside it, with the same keys. */
 Error overlay_copy(const Overlay *o, Resource *resource, const char *key, ChangeList *copy);
+
+/* All the values with their comments, as a tree, to be freed. After an error *root is NULL. */
+Error overlay_copy_tree(const Overlay *o, Resource *resource, Node **root);
 
 /* As the functions of a resource with the same names, with the changes made. */
 Error overlay_get(const Overlay *o, Resource *resource, const char *key, DbValue *value);

@@ -68,6 +68,11 @@ static inline bool node_has_items(const Node *node)
 /* The position of this name in an object, or its count if it isn't there. */
 size_t node_find(const Node *object, const char *name);
 
+/* Where the name in a key is, in a list too, where it is a number or "-". The count: it isn't there, but can
+ * be added. NODE_NOWHERE: it can't. */
+#define NODE_NOWHERE SIZE_MAX
+size_t node_position(const Node *parent, const char *name);
+
 /* At the end. The item has its name already, if it is for an object, which doesn't have that name. */
 bool node_add(NodeLimit *limit, Node *parent, Node *item);
 

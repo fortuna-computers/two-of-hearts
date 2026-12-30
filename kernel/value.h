@@ -46,10 +46,10 @@ struct Value {
     const char *name;
     ValueType type;
     void *where;                       /* or NULL, and then: */
-    size_t offset;                     /* from the beginning of the item, or of the Part */
+    uint32_t offset;                   /* from the beginning of the item, or of the Part */
+    bool writable;                     /* a plain write to memory does no harm. Here since it fits beside offset */
     const char *help;                  /* one line, or NULL */
     const char *const *names;          /* VALUE_NAMED: ends with NULL */
-    bool writable;                     /* a plain write to memory does no harm */
     Error (*change)(const ValueData *); /* or this makes the change */
     int64_t min, max;                  /* what can be set; both 0: anything */
     int64_t normal_min, normal_max;    /* outside them it looks wrong; 0: no limit on that side */

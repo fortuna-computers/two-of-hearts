@@ -19,6 +19,7 @@ Put it in the folder `rom/` of the repository, which has the tree of `/rom`, the
 and start the emulator again. For the Nano, run `make nano-flash`.
 
 - The date is that of the PC's file. So is the executable mark, from the owner's permission.
+- `rom/settings` has the defaults of [the settings](settings.md#the-two-layers), a file for each database.
 - A link stays a link, with the same target.
 - What starts with a dot is left out.
 

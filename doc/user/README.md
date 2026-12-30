@@ -4,6 +4,7 @@ How Two of Hearts behaves and how to use it, in words. The kernel's C headers ar
 [Internals](../internals/README.md#headers).
 
 - [SD cards](cards.md): putting them in, taking them out, and what the messages mean
+- [Settings](settings.md): where what you choose is kept, going back to the defaults, and correcting a file
 - [Kshell](kshell.md): the small shell that looks inside the kernel, for when something is wrong
 - [PC tool](pc-link.md): the log, drivers and modules of a running emulator, from the PC
 - [Two of Hearts API calls](api.md): all that a program can ask of the system, built or only planned

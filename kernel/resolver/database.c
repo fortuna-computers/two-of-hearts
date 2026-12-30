@@ -122,12 +122,14 @@ static Error flush(Database *db)
 {
     const DbChange *changes = db->overlay.changes.items;
     Resource *resource;
+    Error e = moves_send(db);
 
+    if (e != OK)
+        return e;
     moves_lock(db);
-    Error e = file_database_begin(db->open, &resource);
+    e = file_database_begin(db->open, &resource);
     if (e == OK) {
-        e = moves_send(db);
-        if (e == OK && !overlay_is_empty(&db->overlay)) {
+        if (!overlay_is_empty(&db->overlay)) {
             e = resource->update(resource, changes);
             if (e == OK)
                 subscriptions_tell(resource, changes);
@@ -269,6 +271,19 @@ Error db_get_comment(Database *db, const char *key, char *text, size_t size, siz
     return e;
 }
 
+Error db_copy(Database *db, Node **root)
+{
+    Resource *resource;
+    Error e = database_begin(db, &resource);
+
+    *root = NULL;
+    if (e != OK)
+        return e;
+    e = overlay_copy_tree(&db->overlay, resource, root);
+    database_end(db);
+    return e;
+}
+
 /* ---- Changing ---- */
 
 Error database_check_module_change(const Resource *module, const DbChange *change)
@@ -306,6 +321,13 @@ static Error change(Database *db, const DbChange *change)
         e = overlay_change(&db->overlay, resource, change);
     database_end(db);
     return e;
+}
+
+Error db_change(Database *db, const DbChange *one)
+{
+    Error e = one->action == DB_MOVE ? overlay_check_move(one) : OK;
+
+    return e == OK ? change(db, one) : e;
 }
 
 static Error set(Database *db, const char *key, DbValue value)

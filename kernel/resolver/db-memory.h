@@ -12,6 +12,9 @@ typedef struct MemoryDatabase MemoryDatabase;
 MemoryDatabase *db_memory_create(Node *root);
 void db_memory_free(MemoryDatabase *db);
 
+/* The values as they are now, until the next change. Only for who makes the changes. */
+const Node *db_memory_root(const MemoryDatabase *db);
+
 /* As the functions of a Resource with the same names. Any number at once, also during an update. The
  * names in a list are its positions. */
 Error db_memory_list(MemoryDatabase *db, const char *inside, Names *names);

@@ -185,6 +185,7 @@ structs) and `ERROR_TEST_FAILED` (one of the kernel's tests, in the
 [test build](emulator.md#the-test-build)).
 
 Two come only from the module [audio](audio.md#devaudiodata): `ERROR_TOO_MANY_OPEN` and `ERROR_SOUND_FORMAT`.
+One comes only from [settings](settings.md#errors): `ERROR_SETTINGS_NO_CARD`.
 
 The others belong to one device type, and their header's section explains them; `ERROR_FILE_`
 ones are of files ([Files and folders](folder.md#errors)) and of paths

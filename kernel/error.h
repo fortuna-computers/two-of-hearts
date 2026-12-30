@@ -60,6 +60,7 @@ typedef enum {
     ERROR_CANCELLED, /* somebody cancelled this copy or move */
     ERROR_TOO_MANY_OPEN, /* the module has no room for one more */
     ERROR_SOUND_FORMAT,  /* not a WAV, or not one that can be played */
+    ERROR_SETTINGS_NO_CARD, /* without one they are only the defaults */
 } Error;
 
 /* Such as "not answering". */

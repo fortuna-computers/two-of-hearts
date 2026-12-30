@@ -705,3 +705,7 @@
   title: The module `pc-link`
   parent: "3"
   done: 2026-12-29
+- id: "7.10.1"
+  title: "`settings`: `/settings` with its two layers, `/rom/settings` and `/sd/settings`"
+  parent: "7.10"
+  done: 2026-12-29

@@ -58,6 +58,7 @@ const char *error_text(Error e)
     case ERROR_CANCELLED: return "cancelled";
     case ERROR_TOO_MANY_OPEN: return "too many are open";
     case ERROR_SOUND_FORMAT: return "this sound format isn't supported";
+    case ERROR_SETTINGS_NO_CARD: return "no card to save the settings on";
     }
     return "unknown error";
 }

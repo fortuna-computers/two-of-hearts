@@ -67,6 +67,16 @@ Error db_remove(Database *db, const char *key);
  * between folders of two devices, or a folder and another database. */
 Error db_move(Database *from, const char *key, Database *to, const char *new_key, bool replace);
 
+/* ---- Only for the kernel ---- */
+
+typedef struct Node Node; /* resolver/db-node.h */
+
+/* Any change, as the calls above make it. A DB_MOVE is inside this database, and its `to` isn't used. */
+Error db_change(Database *db, const DbChange *change);
+
+/* All the values with their comments, to be freed with node_free. After an error *root is NULL. */
+Error db_copy(Database *db, Node **root);
+
 /* ---- Hearing of changes ---- */
 
 /* A stream that has one message, which is empty, when this key or anything inside it was changed since the

@@ -210,11 +210,6 @@
       designed: true
       design: .claude/modules/kernel/settings.md
       subtasks:
-        - id: "7.10.1"
-          title: "`settings`: `/settings` with its two layers, `/rom/settings` and `/sd/settings`"
-          planned: true
-          model: opus
-          needs: ["7.5.3.3"]
         - id: "7.10.2"
           title: "`/settings/secrets`, encrypted on the card with Monocypher"
           planned: true

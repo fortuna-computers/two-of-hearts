@@ -73,6 +73,7 @@ What is registered now:
 | `/rom` | [rom](rom.md) |
 | `/proc` | [process](process.md#in-proc) |
 | `/shared` | [ipc](ipc.md) |
+| `/settings` | [settings](settings.md) |
 | `/dev/clock`, `/dev/power`, `/dev/random`, `/dev/null`, `/dev/log` | [system](system.md) |
 | `/dev/audio`, with `data` inside | [audio](audio.md) |
 | `/dev/sd` to `/dev/sd4`, for each card that is in; nothing is inside yet | [fs](fs.md) |

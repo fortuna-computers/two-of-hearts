@@ -88,6 +88,7 @@ const char *library_error_name(Error e)
     NAME(ERROR_CANCELLED);
     NAME(ERROR_TOO_MANY_OPEN);
     NAME(ERROR_SOUND_FORMAT);
+    NAME(ERROR_SETTINGS_NO_CARD);
     }
 #undef NAME
     return NULL;

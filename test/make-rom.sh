@@ -42,6 +42,8 @@ printf 'small' >a.txt
 # Where sorting by whole paths, or without regard to capitals, gives another order.
 for name in a/b a-b ab 'a b' 'a!' B b é z; do printf '%s' "$name" >"sorting/$name"; done
 printf '[sound]\n# In percent\nvolume = 70\n' >settings.toml
+mkdir settings # for test/kernel/settings.c
+printf '# How loud\nvolume = 70\nlist = [1, 2]\n\n[window]\n# In pixels\nwidth = 640\nheight = 480\n' >settings/test
 printf 'x' >.hidden
 printf 'x' >folder/.hidden
 

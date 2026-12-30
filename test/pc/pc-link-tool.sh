@@ -104,6 +104,9 @@ try 0 '"running"' "${one[@]}" do resolver get /proc/2/info state
 try 1 'no such file or folder' "${one[@]}" do resolver find /proc/3
 try 0 'object: sound' "${one[@]}" do resolver get /rom/settings.toml /
 try 0 '70' "${one[@]}" do resolver get /rom/settings.toml sound/volume
+try 0 '/settings/system: database' "${one[@]}" do resolver find /settings/system
+try 0 'object: volume, list, window' "${one[@]}" do resolver get /settings/test /
+try 0 '640' "${one[@]}" do resolver get /settings/test window/width
 
 try 0 '  do sound restart  .*' "${one[@]}" do sound
 try 0 'ok' "${one[@]}" do sound restart

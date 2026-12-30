@@ -36,34 +36,12 @@ void db_memory_free(MemoryDatabase *db)
     mem_free(db);
 }
 
+const Node *db_memory_root(const MemoryDatabase *db)
+{
+    return db->root;
+}
+
 /* ---- Finding ---- */
-
-#define NOWHERE SIZE_MAX
-
-/* The position in a list, in its shortest form; "-" is the one after the last. */
-static size_t list_position(const Node *list, const char *name)
-{
-    size_t position = 0;
-
-    if (strcmp(name, "-") == 0)
-        return list->count;
-    if (!*name || (name[0] == '0' && name[1]))
-        return NOWHERE;
-    for (; *name; name++) {
-        if (*name < '0' || *name > '9')
-            return NOWHERE;
-        position = position * 10 + (size_t)(*name - '0');
-        if (position > list->count)
-            return NOWHERE;
-    }
-    return position;
-}
-
-/* Where this name is. The count: it isn't there, but can be added. */
-static size_t position_of(const Node *parent, const char *name)
-{
-    return parent->type == DB_LIST ? list_position(parent, name) : node_find(parent, name);
-}
 
 /* With the lock held. */
 static Error find(const Node *root, const char *key, const Node **found)
@@ -80,8 +58,8 @@ static Error find(const Node *root, const char *key, const Node **found)
         e = db_key_next(&key, name, size);
         if (e != OK || !root)
             continue;
-        size_t position = node_has_items(root) ? position_of(root, name) : NOWHERE;
-        root = position != NOWHERE && position < root->count ? root->items[position] : NULL;
+        size_t position = node_has_items(root) ? node_position(root, name) : NODE_NOWHERE;
+        root = position != NODE_NOWHERE && position < root->count ? root->items[position] : NULL;
     }
     mem_free(name);
     *found = root;
@@ -243,8 +221,8 @@ static Error locate(Update *u, const char *key, Spot *spot)
         if (!node_has_items(node))
             return key ? ERROR_NOT_FOUND : ERROR_WRONG_TYPE;
         spot->parent = node;
-        spot->position = position_of(node, u->name);
-        if (spot->position == NOWHERE || (key && spot->position == node->count))
+        spot->position = node_position(node, u->name);
+        if (spot->position == NODE_NOWHERE || (key && spot->position == node->count))
             return ERROR_NOT_FOUND;
         if (!key)
             return OK;

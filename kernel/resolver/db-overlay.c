@@ -492,6 +492,22 @@ Error overlay_copy(const Overlay *o, Resource *resource, const char *key, Change
     return e == OK && copy->count == before ? ERROR_NOT_FOUND : e;
 }
 
+Error overlay_copy_tree(const Overlay *o, Resource *resource, Node **root)
+{
+    ChangeList values = { 0 };
+    MemoryDatabase *empty = db_memory_create(NULL);
+
+    *root = NULL;
+    if (!empty)
+        return ERROR_NO_MEMORY;
+    Error e = overlay_copy(o, resource, "", &values);
+    if (e == OK)
+        e = db_memory_prepare(empty, values.items, root); /* shares nothing with the empty one */
+    db_memory_free(empty);
+    changes_free(&values);
+    return e;
+}
+
 /* ---- Changing ---- */
 
 void overlay_empty(Overlay *o)

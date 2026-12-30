@@ -181,6 +181,8 @@ Between two databases:
 - If the other one took its copy and then the flush fails here, the value is in both. The next flush doesn't send it
   again, and `db_undo` doesn't take it out of the other one.
 - Each value is sent alone, in the order of the calls. If one is refused, those before it are there already.
+- It is sent before the lock of the database that it leaves is taken, since one may be kept in the other:
+  `/settings/editor` is in the file `/sd/settings/editor`.
 
 ## Files
 
@@ -518,6 +520,17 @@ A stream to [hear of the changes](#hearing-of-changes) of this key and all that 
 
 Reading it is `OK` with 0 bytes, or waits, and writing to it is `ERROR_FILE_READ_ONLY`.
 
+### db_change
+
+```c fragment
+Error db_change(Database *db, const DbChange *change);
+Error db_copy(Database *db, Node **root);
+```
+
+Only for the kernel. `db_change` makes a [change](resolver.md#dbchange) as the calls above do, for who has a list of
+them; a `DB_MOVE` is inside this database. `db_copy` gives all the values with their comments as a
+[tree](#db-nodeh), with the changes that weren't flushed, to be freed with `node_free`. After an error `*root` is NULL.
+
 ### db_keys_start
 
 ```c fragment
@@ -586,6 +599,14 @@ once, also during an update.
   `ERROR_WRONG_TYPE`.
 - The comment is an empty text if there is none. If it and its zero don't fit, the error is `ERROR_BAD_REQUEST`.
   `*needed` says how many bytes they need; `needed` can be NULL.
+
+### db_memory_root
+
+```c fragment
+const Node *db_memory_root(const MemoryDatabase *db);
+```
+
+The values as a tree, until the next change. Only for who makes the changes, since it takes no lock.
 
 ### db_memory_update
 

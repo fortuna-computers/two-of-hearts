@@ -35,11 +35,13 @@ Error database_check_module_change(const Resource *module, const DbChange *chang
 
 /* ---- db-move.c. With the lock ---- */
 
-/* Around a flush: nobody else updates this resource, nor those that something moves to. */
+/* Around a flush, after moves_send: nobody else updates this resource, nor the folders that something moves to. */
 void moves_lock(const Database *db);
 void moves_unlock(const Database *db);
 
-/* Gives the values that go to other databases to them. What they took isn't sent again. */
+/* Gives the values that go to other databases to them, one at a time and without the lock of this one, since the
+ * update of one may use the other: /settings/editor is kept in /sd/settings/editor. What they took isn't
+ * sent again. ERROR_GONE, and nothing is sent: this database went away. */
 Error moves_send(Database *db);
 
 void moves_empty(Database *db);

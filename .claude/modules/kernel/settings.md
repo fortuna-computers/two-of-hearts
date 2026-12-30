@@ -4,6 +4,19 @@
 
 The design is in `design.md` "Settings", and its decisions in DECISIONS, the entries with (7.10). Here only what came with the plans.
 
+## Code map
+
+How it behaves: `doc/internals/settings.md`.
+
+| File | What it has |
+|---|---|
+| `kernel/settings/settings.h`, `settings.c` | `/settings`: the databases that are open (`Item`), when they are loaded and saved, the folder, the part |
+| `kernel/settings/layers.h`, `layers.c` | Only trees: combining the two layers, and translating changes of the whole to changes of the user's |
+| `kernel/settings/user-file.h`, `user-file.c` | The file in `/sd/settings`: looking, reading, saving. The encrypted kind of 7.10.2 goes here |
+| `rom/settings/system` | The defaults of the system; only a comment until 7.10.3 |
+| `test/kernel/settings-layers.c` | Each rule and each kind of change, on trees. Only in the emulator |
+| `test/kernel/settings.c` | The module, with a card in memory and the defaults of `test/make-rom.sh`. Only in the emulator: the board's test build has no room |
+
 ## Decisions
 
 - **2026-12-28, Monocypher encrypts the secrets (7.10.2).** (Andre.) Version 4.0.3 in `third_party/monocypher`, `crypto_aead_lock` and `crypto_aead_unlock`. Why: one C file with a free license, the same code on the Nano and in the emulator, and its seal tells a wrong key or a damaged file from a good one. The cost: one more library to keep. Rejected: mbedTLS (comes with IDF, but is large, has two versions to keep in step, and must be installed wherever the emulator runs); our own code (mistakes in encryption don't show in tests).
