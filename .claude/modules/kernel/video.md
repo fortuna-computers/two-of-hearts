@@ -235,7 +235,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **A text mode in the driver.** Andre wants it (2026-12-30), in the driver and not in the module, so that each implementation chooses its own way to show text. Kshell will use it (Andre, the same day). Its design session (14.4) is under way (what is settled: "Decisions" above). It goes against DECISIONS "No dumb terminal and no text mode", which that session updates.
 
-- **Which module has the terminal** (7.29): a new one or an existing one, and its name. Also how the keys reach the shell while there is no window manager.
+- **Which module has the terminal** (7.30): a new one or an existing one, and its name. Also how the keys reach the shell while there is no window manager.
 - **Video on a separate or weaker card**: `.claude/video-card.md`. Until the code changes, the entries "The screen driver's calls" (14.2) and "One framebuffer, shared with kshell" (14.5, on the Nano 14.8) of DECISIONS still hold.
 - **A windowed game where the driver has no game rectangle.** The module copies it, but showing at 2x is the driver's work, never the module's (both 2026-12-30, above). So is it shown at its own size, 320x240, or does `copy` get a 2x option? To settle with the windows (14.10).
 - **Where the settings of the old Ctrl+F12 menu go**: the terminal's (font, cursor, colors, bell), the monitor's shape, the keyboard layout, Wi-Fi and Bluetooth pairing. Applications in the GUI; with the window manager. The first Bluetooth keyboard needs a way to be paired without one.
