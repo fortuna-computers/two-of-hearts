@@ -25,7 +25,8 @@ What the driver `graphics` will need for video hardware that isn't the Nano's ow
 ## Still to discuss
 
 - The calls for images and offscreen windows, and how the driver says how much room is left.
-- Optional calls to fill a rectangle and to move one within the screen (scrolling, dragging), which spare a slow link.
-- Reading `/dev/screen/pixels`: a copy in the computer's memory, or the card sends it back (14.2).
+- An optional call to move a rectangle within the screen (scrolling, dragging), which spares a slow link. Filling one is already in the interface.
+- A call to read the colors of a fixed palette. The mode already says that it is fixed; programs ask for a color and get the nearest one.
+- Reading `/dev/screen/pixels`: a copy in the computer's memory, or the card sends it back.
 - How kshell draws, and the crash call, without a framebuffer: the text mode (14.4, 14.5).
 - The system palette with 16 colors; windows and dialogs that fit 320x240.

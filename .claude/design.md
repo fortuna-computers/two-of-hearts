@@ -329,17 +329,18 @@ The driver of the type `graphics` (`screen` in the code until 14.1; DECISIONS "T
 
 | Call | What it does |
 |---|---|
-| List the modes | The sizes the hardware can produce, with how many colors (256 on the Nano), and for each whether the monitor accepts it, or that the monitor didn't say. On the Nano the driver asks the monitor (EDID) |
-| Set the mode | Size, colors, and one picture (GUI) or two (full-screen games). The framebuffer grows or shrinks to fit, and may move: returns the address of the first pixel, the bytes per line and, with two pictures, where the second starts. One byte per pixel: (x, y) is at `address + y * bytes_per_line + x` |
+| List the modes | The sizes the hardware can produce, with how many colors (256 on the Nano), and for each whether the monitor accepts it, or that the monitor didn't say. Also what the mode has: a framebuffer that the CPU reaches, two pictures, a palette that can change, the game rectangle. On the Nano the driver asks the monitor (EDID) |
+| Set the mode | Size, colors, and one picture (GUI) or two (full-screen games). The framebuffer grows or shrinks to fit, and may move: returns, if the CPU can reach it, the address of the first pixel, the bytes per line and, with two pictures, where the second starts. One byte per pixel: (x, y) is at `address + y * bytes_per_line + x` |
 | Show the other picture | With two: from the next frame on, so the picture never changes halfway |
-| Set the palette | Some or all of the mode's colors (at most 256), at the next frame |
+| Set the palette | Optional. Some or all of the mode's colors (at most 256), at the next frame |
 | Crash call | Takes the framebuffer over for kshell, after a kernel crash; "not available" if the board can't |
-| Palette for a rectangle | Optional. For a game in a window; only one at a time |
-| Copy a rectangle | Optional. From any memory to a framebuffer; says when it is done |
+| Game rectangle | Optional. A game in a window: its 320x240 buffer, palette and position; the driver shows it at 2x where the desktop has the key color. Only one at a time |
+| Copy a rectangle | From any memory to a picture; says when it is done. Can skip the pixels of one transparent color |
 | Fill a rectangle | Optional. With one color; says when it is done |
 
 - The driver chooses nothing: the kernel module picks the mode, also when the monitor didn't say what it accepts (DECISIONS "Choices and settings belong to the module").
-- Without the optional calls, common code copies and fills with the CPU, and a windowed game gets the nearest colors of the desktop's palette.
+- Until 14.2 the code has the older interface: `copy` is optional, there is a palette for a rectangle instead of the game rectangle, and the modes don't say what they have. Why each is so: `modules/kernel/video.md` "Decisions". What a separate or weaker card will need: `video-card.md`.
+- Without the optional calls, the module fills through `copy`, and a windowed game gets the nearest colors of the desktop's palette.
 - The driver calls the kernel at every frame, so games and animations keep pace with the monitor.
 - Colors are given as 24-bit RGB; the driver rounds them to what it has (12 bits on the Nano).
 - There is only one framebuffer, and it belongs to the driver, which gets its memory from the kernel's memory function, so it is counted in one place (DECISIONS "One framebuffer, shared with kshell").
@@ -874,7 +875,7 @@ Split between the kernel and an application, which also manages the fonts (DECIS
   - Memory is no problem: a window of 960x540 takes 518 KB.
   - Speed is the limit. At 960x540 the 2D-DMA may copy up to 18 MB/s, in small pieces spread evenly (2.2.5). By calculation, at that speed a 480x270 window takes 7 ms and the whole screen 29 ms, so only what changed is copied.
   - Dragging a 480x270 window at 60 steps/s works with the 2D-DMA (2.2.5): 4.9 ms per step in pieces without pauses, no buffer late, but the slowest at 90.7% of its time, just over the 90% rule. Some tearing when the window is at the top of the screen. With `memcpy` lines come out wrong.
-  - A game at 2x in a window (18.4 MB/s at 60 frames/s) doesn't fit: the palette lookup would read it directly from its own buffer and double it (`modules/kernel/video.md` "Open design questions").
+  - A game at 2x in a window (18.4 MB/s at 60 frames/s) doesn't fit, so it is a game rectangle of the driver (`modules/kernel/video.md` "Decisions").
 
 - **How a test on the PC gets the list of widgets** of a program or of the WM (DECISIONS "Tests find widgets by name, and click them with the mouse"): to design with the WM or the widget library (Andre, 2026-12-27). Andre likes this idea, not decided: the library creates a stream in the program's folder, such as `/proc/12/widgets`, and answers a question written there between two events, with the list of that moment. It costs almost nothing while nobody asks, and no answer means that the window is frozen. The alternative: a database there, always kept up to date, which can be read even when the program is stuck.
 

@@ -211,6 +211,14 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **2026-12-30, The game rectangle uses a key color (14.2).** (Andre, Claude's proposal.) One palette number of the desktop is reserved: the driver shows the game only where the desktop's picture has that number, so windows, menus and the pointer drawn there appear in front of it. The module paints the game's area with it. It costs one of the 256 colors and one more test per pixel, to measure in 14.6. Rejected: a list of the visible pieces (the pointer isn't a rectangle, and it changes with every move); the game always in front.
 
+- **2026-12-30, The smaller choices of the driver's interface (14.2).** (Andre, Claude's proposal.)
+  - Filling a rectangle stays optional; without it, the module fills through `copy`. Moving a rectangle within the screen isn't added: it only helps a slow link.
+  - One `copy` at a time, with an event at the end, as before. The transparent color is an option of the call.
+  - A new frame of a windowed game is a new buffer given to the driver, shown from the next frame on; the old one can be drawn on when that frame starts.
+  - A fixed palette is only told in the list of modes. Reading its colors, and reading `/dev/screen/pixels` without a framebuffer, wait for a card that needs them.
+  - The emulator's option `--no-framebuffer` makes it behave as a separate card. Why: without it, the ways of drawing for such a card could never be tested. Kshell then has no screen, only the terminal, until the text mode (14.5).
+  - The emulator gets the game rectangle with the game mode (14.3); 14.2 only settles its call.
+
 - **2026-12-30, What the driver supports: 960x540, and 320x240 on both shapes of monitor.** (Andre.) 960x540 because it was tested (2.2.4, 2.2.5). Games are always 320x240, for now: at 2x on a 640x480 signal on 4:3, and at 2x inside 960x540 on widescreen, with black bars all around. Why: one size for every game, sharp pixels, and no change of signal on widescreen when a game opens. Rejected: inside 848x480 (bars only at the sides, but not sharp on a 1080p monitor); 360x270 (an unusual size that doesn't fill 4:3). Replaces the game mode of 320x180.
 
 - **2026-12-30, Other video hardware may be much more modest, or better.** (Andre.) The minimum isn't defined; perhaps 320x200 with 2 bits per pixel, if it doesn't make much extra work. Some day 1024x768 with 16 bits, perhaps with an FPGA. Neither is to be supported now, only kept in mind; 16 bits, which has no palette and changes all the drawing code, waits for that hardware.
@@ -220,6 +228,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 - **A text mode in the driver.** Andre wants it (2026-12-30), in the driver and not in the module, so that each implementation chooses its own way to show text. Kshell will use it (Andre, the same day). It has its own design session (14.4). It goes against DECISIONS "No dumb terminal and no text mode", which that session updates.
 
 - **Video on a separate or weaker card**: `.claude/video-card.md`. Until the code changes (14.2), the entries "The screen driver's calls" and "One framebuffer, shared with kshell" (DECISIONS) still hold.
+- **A windowed game where the driver has no game rectangle.** The module copies it, but showing at 2x is the driver's work, never the module's (both 2026-12-30, above). So is it shown at its own size, 320x240, or does `copy` get a 2x option? To settle with the windows (14.10).
 - **Where the settings of the old Ctrl+F12 menu go**: the terminal's (font, cursor, colors, bell), the monitor's shape, the keyboard layout, Wi-Fi and Bluetooth pairing. Applications in the GUI; with the window manager. The first Bluetooth keyboard needs a way to be paired without one.
 - **The signal of the game mode.** Settled above for 4:3 and 960x540. Left: a widescreen monitor that only takes 848x480 (320x240 at 2x fits there, with bars at the sides), and trying 640x480 on the monitor.
 - **Writing to the internal flash shifts the picture (2.2.3.2).** Either the OS restarts the video after each write, or the code runs from PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`), which can leave the cache on during the writes, for more PSRAM traffic. Not tried.

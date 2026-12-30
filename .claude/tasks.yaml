@@ -428,10 +428,13 @@
       planned: true
     - id: "14.2"
       title: "The new interface of the driver `graphics`, and the emulator's: `copy` as the basic call, also at 2x; the framebuffer's address, two pictures and a palette that changes only where the hardware has them"
-      model: opus
+      designed: true
+      design: .claude/modules/kernel/video.md
+      planned: true
+      model: sonnet
       needs: ["14.1"]
     - id: "14.3"
-      title: "Emulator: the game mode, 320x240 at 2x"
+      title: "Emulator: the game mode, 320x240 at 2x, and the game rectangle, for a game in a window"
       model: opus
       needs: ["14.2"]
     - id: "14.4"
