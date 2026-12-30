@@ -745,3 +745,7 @@
   title: "`audio`: `/dev/audio/midi`, and the most notes that fit"
   parent: "7.14"
   done: 2026-12-30
+- id: "8.1"
+  title: "Trial of `vfork` followed by `exec`: whether the library can do it alone, with `process_start`"
+  parent: "8"
+  done: 2026-12-30
