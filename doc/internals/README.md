@@ -12,7 +12,7 @@ and changes what is there as a stream, a block or a database, whichever it asks 
 lower row are the ones that use a driver.
 
 An arrow goes from who asks to who answers; events, such as a key press or a card put in, go
-the other way. The modules also use each other, as `windows` uses `input`, which isn't drawn.
+the other way. The modules also use each other, as `screen` uses `input`, which isn't drawn.
 `introspection` has no path: it is only for debugging the system.
 
 `pc-link` is at the top too, beside the resolver: it makes, for a program on the PC, the calls
@@ -83,7 +83,7 @@ one by one.
 What all drivers share, and one header for each type of device.
 
 - [driver.h](drivers.md#driverh): what all drivers share
-- [screen.h](drivers.md#screenh): modes, palette, copying rectangles
+- [graphics.h](drivers.md#graphicsh): modes, palette, copying rectangles
 - [keyboard.h](drivers.md#keyboardh): keys, lights
 - [mouse.h](drivers.md#mouseh): movement, buttons, wheel
 - [disk.h](drivers.md#diskh): sectors

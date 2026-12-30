@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "devices/screen.h"
+#include "devices/graphics.h"
 #include "font.h"
 #include "key.h"
 #include "platform.h"

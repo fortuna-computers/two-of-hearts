@@ -204,7 +204,7 @@ int main(int argc, char **argv)
     code_init();
     log_init();
     drivers_init();
-    screen_init();
+    graphics_init();
     input_init();
     rtc_init();
     nvram_init();

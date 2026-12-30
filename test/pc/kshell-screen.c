@@ -6,7 +6,7 @@
 #include <unistd.h>
 
 #include "devices/keyboard.h"
-#include "devices/screen.h"
+#include "devices/graphics.h"
 #include "driver.h"
 #include "font.h"
 #include "internal.h"
@@ -282,8 +282,8 @@ static void ignore_event(Device *d)
     (void)d;
 }
 
-static ScreenEvents module = {
-    .common = { "screen", added_event, removed_event },
+static GraphicsEvents module = {
+    .common = { "graphics", added_event, removed_event },
     .frame_event = ignore_event,
     .drawn_event = ignore_event,
 };
@@ -354,7 +354,7 @@ static void test_less(void)
     SAME("38-74 of ");
 
     /* The screen starts again in the middle of it. */
-    CHECK(driver_restart(&screen_driver.common) == OK);
+    CHECK(driver_restart(&graphics_driver.common) == OK);
     listen_for(100);
     SAME("38-74 of ");
     press_keys("q");
@@ -368,7 +368,7 @@ static void test_editor(void)
     press_keys("one\ntwo");
     SAME("new * 2:4 of 2  Ctrl-S save");
     CHECK(find_row("one") == 0 && find_row("two") == 1 && row == 1 && column == 3);
-    CHECK(driver_restart(&screen_driver.common) == OK);
+    CHECK(driver_restart(&graphics_driver.common) == OK);
     listen_for(100);
     SAME("two");
     CHECK(row == 1 && column == 3);
@@ -387,7 +387,7 @@ static void test_restart(void)
     type("abc");
     SAME("kshell> abc");
     clear_terminal();
-    CHECK(driver_restart(&screen_driver.common) == OK);
+    CHECK(driver_restart(&graphics_driver.common) == OK);
     SAME("kshell> abc");
     CHECK(find_row("Two of Hearts ") == 1 && find_row("shows the kernel's log") >= 3);
 
@@ -432,7 +432,7 @@ static void test_script(void)
     free(after.rgb);
 
     clear_terminal();
-    CHECK(driver_restart(&screen_driver.common) == OK);
+    CHECK(driver_restart(&graphics_driver.common) == OK);
     SAME("kshell> abcde");
     CHECK(find_row("changes a value") < 0); /* here it would be */
 }

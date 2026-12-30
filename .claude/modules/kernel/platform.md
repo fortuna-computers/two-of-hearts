@@ -19,7 +19,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/pc/link.c` | The emulator's cable: the socket `link` in its folder, with `link_read` and `link_write` (3.5.1.1) |
 | `platform/pc/main.c` | Options, signals, start and stop |
 | `platform/pc/folder.c` | The emulator's folder and its lock |
-| `platform/pc/screen.c` | The screen driver, and `screen_snapshot`: what a monitor would show |
+| `platform/pc/graphics.c` | The driver `graphics`, and `screen_snapshot`: what a monitor would show |
 | `platform/pc/screenshot.c`, `scripts/screenshot.sh` | Saves it as PNG when SIGUSR1 comes; `make screenshot` |
 | `platform/pc/input.c` | The keyboard and mouse drivers, moved by the `input_` calls of `pc.h` |
 | `platform/pc/network.c`, `network-thread.c`, `network_internal.h` | The network driver: the calls, the addresses and errors; the list of connections and the thread that sends the events |
@@ -57,7 +57,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `test/pc/link.c`, `link-user.h` | The link: its users, one after the other, the log, one who doesn't read; how a test connects |
 | `test/kernel/log.c` | The log, also for every platform; `test/pc/log.sh` runs it and checks the terminal |
 | `test/pc/emulator.sh`, `restart.c` | The emulator as a program: start, stop, folder, options, restart |
-| `test/pc/screen.c` | The screen driver, through its header |
+| `test/pc/graphics.c` | The driver `graphics`, through its header |
 | `test/kernel/network.c`, `test/pc/network.c` | The network driver, on `127.0.0.1`: with itself, also on the Nano, and with Linux's sockets |
 | `test/pc/screenshot.sh`, `picture.c` | Screenshots of a test picture, compared with the same picture calculated in Python |
 | `test/pc/input.c`, `input-events.h` | The keyboard and mouse drivers; a module that writes down their events |

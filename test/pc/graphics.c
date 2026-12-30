@@ -1,5 +1,5 @@
-/* The emulator's screen driver, through screen.h. */
-#include "devices/screen.h"
+/* The emulator's graphics driver, through graphics.h. */
+#include "devices/graphics.h"
 
 #include <stdlib.h>
 
@@ -27,8 +27,8 @@ static void added_event(Device *d)
     Rectangle all = { 0, 0, 800, 600 };
 
     /* A module may use the screen from its first moment. */
-    CHECK(screen_set_mode(d, 800, 600, 256, 1, &f) == OK);
-    CHECK(screen_fill(d, 0, &all, 1) == OK);
+    CHECK(graphics_set_mode(d, 800, 600, 256, 1, &f) == OK);
+    CHECK(graphics_fill(d, 0, &all, 1) == OK);
     lock(&module_lock);
     current = d;
     unlock(&module_lock);
@@ -60,8 +60,8 @@ static void drawn_event(Device *d)
     atomic_fetch_add(&drawn, 1);
 }
 
-static ScreenEvents events = {
-    .common = { "screen", added_event, removed_event },
+static GraphicsEvents events = {
+    .common = { "graphics", added_event, removed_event },
     .frame_event = frame_event,
     .drawn_event = drawn_event,
 };
@@ -110,34 +110,34 @@ static void test_start(void)
 
 static void test_modes(void)
 {
-    ScreenMode list[8];
+    GraphicsMode list[8];
     Framebuffer f = { 0 }, before;
     unsigned count = 0;
     Device *d = get();
 
-    CHECK(screen_modes(d, NULL, 0, &count) == OK && count == 3);
-    CHECK(screen_modes(d, list, 1, &count) == OK && count == 3);
+    CHECK(graphics_modes(d, NULL, 0, &count) == OK && count == 3);
+    CHECK(graphics_modes(d, list, 1, &count) == OK && count == 3);
     CHECK(list[0].width == 960 && list[0].height == 540 && list[0].colors == 256);
-    CHECK(screen_modes(d, list, 8, &count) == OK && count == 3);
+    CHECK(graphics_modes(d, list, 8, &count) == OK && count == 3);
     for (unsigned i = 0; i < count; i++) {
         CHECK(list[i].monitor == MONITOR_ACCEPTS);
-        CHECK(screen_set_mode(d, list[i].width, list[i].height, 256, 2, &f) == OK);
+        CHECK(graphics_set_mode(d, list[i].width, list[i].height, 256, 2, &f) == OK);
         CHECK(f.bytes_per_line >= list[i].width && f.pixels && f.second);
-        CHECK(screen_set_mode(d, list[i].width, list[i].height, 256, 1, &f) == OK);
+        CHECK(graphics_set_mode(d, list[i].width, list[i].height, 256, 1, &f) == OK);
         CHECK(f.pixels && !f.second);
     }
 
     f.pixels[0] = 42;
     before = f;
-    CHECK(screen_set_mode(d, 640, 480, 256, 1, &f) == ERROR_BAD_REQUEST);
-    CHECK(screen_set_mode(d, 960, 540, 16, 1, &f) == ERROR_BAD_REQUEST);
-    CHECK(screen_set_mode(d, 960, 540, 256, 0, &f) == ERROR_BAD_REQUEST);
-    CHECK(screen_set_mode(d, 960, 540, 256, 3, &f) == ERROR_BAD_REQUEST);
+    CHECK(graphics_set_mode(d, 640, 480, 256, 1, &f) == ERROR_BAD_REQUEST);
+    CHECK(graphics_set_mode(d, 960, 540, 16, 1, &f) == ERROR_BAD_REQUEST);
+    CHECK(graphics_set_mode(d, 960, 540, 256, 0, &f) == ERROR_BAD_REQUEST);
+    CHECK(graphics_set_mode(d, 960, 540, 256, 3, &f) == ERROR_BAD_REQUEST);
     CHECK(f.pixels == before.pixels && f.pixels[0] == 42);
 
     /* More than the 32 MB in all, if any were lost. */
     for (int i = 0; i < 100; i++)
-        CHECK(screen_set_mode(d, 960, 540, 256, 2, &f) == OK);
+        CHECK(graphics_set_mode(d, 960, 540, 256, 2, &f) == OK);
 }
 
 static void test_no_memory(void)
@@ -147,14 +147,14 @@ static void test_no_memory(void)
     int count = 0;
     Device *d = get();
 
-    CHECK(screen_set_mode(d, 848, 480, 256, 1, &f) == OK);
+    CHECK(graphics_set_mode(d, 848, 480, 256, 1, &f) == OK);
     f.pixels[7] = 42;
     while (count < 64 && (blocks[count] = mem_alloc(512 * 1024)))
         count++;
     CHECK(count < 64);
-    CHECK(screen_set_mode(d, 960, 540, 256, 2, &big) == ERROR_NO_MEMORY);
+    CHECK(graphics_set_mode(d, 960, 540, 256, 2, &big) == ERROR_NO_MEMORY);
     CHECK(f.pixels[7] == 42);
-    CHECK(screen_show_picture(d, 1) == ERROR_BAD_REQUEST); /* still the old mode, with one */
+    CHECK(graphics_show_picture(d, 1) == ERROR_BAD_REQUEST); /* still the old mode, with one */
     while (count > 0)
         mem_free(blocks[--count]);
 }
@@ -167,16 +167,16 @@ static void test_copy_and_fill(void)
     int before = atomic_load(&drawn);
     size_t wrong = 0;
 
-    CHECK(screen_set_mode(d, 960, 540, 256, 2, &f) == OK);
+    CHECK(graphics_set_mode(d, 960, 540, 256, 2, &f) == OK);
     for (size_t i = 0; i < sizeof from; i++)
         from[i] = (uint8_t)(i + 1);
 
     /* The last corner of picture 1, from a source whose lines are longer. */
     Rectangle corner = { 950, 530, 10, 10 };
-    CHECK(screen_copy(d, from, 20, 1, &corner) == OK);
+    CHECK(graphics_copy(d, from, 20, 1, &corner) == OK);
     WAIT_FOR(atomic_load(&drawn) == before + 1);
     Rectangle left = { 0, 100, 3, 2 };
-    CHECK(screen_fill(d, 0, &left, 9) == OK);
+    CHECK(graphics_fill(d, 0, &left, 9) == OK);
     WAIT_FOR(atomic_load(&drawn) == before + 2);
     for (unsigned y = 0; y < 540; y++)
         for (unsigned x = 0; x < 960; x++) {
@@ -188,16 +188,16 @@ static void test_copy_and_fill(void)
     CHECK(wrong == 0);
 
     Rectangle wide = { 951, 0, 10, 1 }, tall = { 0, 531, 1, 10 }, far = { 65535, 0, 65535, 1 };
-    CHECK(screen_fill(d, 0, &wide, 1) == ERROR_BAD_REQUEST);
-    CHECK(screen_fill(d, 0, &tall, 1) == ERROR_BAD_REQUEST);
-    CHECK(screen_copy(d, from, 20, 0, &far) == ERROR_BAD_REQUEST);
-    CHECK(screen_fill(d, 2, &left, 1) == ERROR_BAD_REQUEST);
+    CHECK(graphics_fill(d, 0, &wide, 1) == ERROR_BAD_REQUEST);
+    CHECK(graphics_fill(d, 0, &tall, 1) == ERROR_BAD_REQUEST);
+    CHECK(graphics_copy(d, from, 20, 0, &far) == ERROR_BAD_REQUEST);
+    CHECK(graphics_fill(d, 2, &left, 1) == ERROR_BAD_REQUEST);
 
     /* One at a time; a new mode ends it, and its event still comes, once. */
     hold();
-    CHECK(screen_fill(d, 0, &left, 1) == OK);
-    CHECK(screen_fill(d, 0, &left, 2) == ERROR_BAD_REQUEST);
-    CHECK(screen_set_mode(d, 960, 540, 256, 1, &f) == OK);
+    CHECK(graphics_fill(d, 0, &left, 1) == OK);
+    CHECK(graphics_fill(d, 0, &left, 2) == ERROR_BAD_REQUEST);
+    CHECK(graphics_set_mode(d, 960, 540, 256, 1, &f) == OK);
     CHECK(f.pixels[100 * f.bytes_per_line] == 0);
     let_go();
     wait_for_frames(3);
@@ -212,35 +212,35 @@ static void test_changes_at_a_frame(void)
     Framebuffer f;
     Device *d = get();
 
-    CHECK(screen_set_mode(d, 960, 540, 256, 2, &f) == OK);
+    CHECK(graphics_set_mode(d, 960, 540, 256, 2, &f) == OK);
     memset(f.second, 255, 960 * 540);
     CHECK(shown_red(12, 12) == 0);
-    CHECK(screen_set_palette(d, 255, 2, red) == ERROR_BAD_REQUEST);
-    CHECK(screen_set_palette(d, 256, 1, red) == ERROR_BAD_REQUEST);
-    CHECK(screen_show_picture(d, 2) == ERROR_BAD_REQUEST);
-    CHECK(screen_set_rectangle_palette(d, &outside, all) == ERROR_BAD_REQUEST);
+    CHECK(graphics_set_palette(d, 255, 2, red) == ERROR_BAD_REQUEST);
+    CHECK(graphics_set_palette(d, 256, 1, red) == ERROR_BAD_REQUEST);
+    CHECK(graphics_show_picture(d, 2) == ERROR_BAD_REQUEST);
+    CHECK(graphics_set_rectangle_palette(d, &outside, all) == ERROR_BAD_REQUEST);
 
     hold();
-    CHECK(screen_set_palette(d, 0, 1, &red[1]) == OK);
+    CHECK(graphics_set_palette(d, 0, 1, &red[1]) == OK);
     CHECK(shown_red(12, 12) == 0);
     let_go();
     wait_for_frames(2);
     CHECK(shown_red(12, 12) == 7 * 17); /* 120, rounded to 4 bits */
 
     hold();
-    CHECK(screen_set_palette(d, 255, 1, red) == OK);
-    CHECK(screen_show_picture(d, 1) == OK);
+    CHECK(graphics_set_palette(d, 255, 1, red) == OK);
+    CHECK(graphics_show_picture(d, 1) == OK);
     CHECK(shown_red(12, 12) == 7 * 17);
     let_go();
     wait_for_frames(2);
     CHECK(shown_red(12, 12) == 255);
 
     all[255].red = 0x22;
-    CHECK(screen_set_rectangle_palette(d, &rectangle, all) == OK);
+    CHECK(graphics_set_rectangle_palette(d, &rectangle, all) == OK);
     wait_for_frames(2);
     CHECK(shown_red(10, 10) == 0x22 && shown_red(14, 14) == 0x22);
     CHECK(shown_red(9, 10) == 255 && shown_red(15, 14) == 255 && shown_red(14, 15) == 255);
-    CHECK(screen_set_rectangle_palette(d, NULL, NULL) == OK);
+    CHECK(graphics_set_rectangle_palette(d, NULL, NULL) == OK);
     wait_for_frames(2);
     CHECK(shown_red(12, 12) == 255);
 }
@@ -263,7 +263,7 @@ static void release_after_restart_began(void *arg)
     (void)arg;
     do {
         thread_sleep(1);
-        part_status(&screen_driver.common.part, &s);
+        part_status(&graphics_driver.common.part, &s);
     } while (s.phase != PART_RESTARTING);
     thread_sleep(20);
     let_go();
@@ -275,16 +275,16 @@ static void test_restart(void)
     int before;
 
     hold();
-    CHECK(screen_fill(get(), 0, &r, 3) == OK); /* in progress when the driver stops */
+    CHECK(graphics_fill(get(), 0, &r, 3) == OK); /* in progress when the driver stops */
     CHECK(thread_create("release", release_after_restart_began, NULL, 4096, PRIORITY_NORMAL));
-    CHECK(driver_restart(&screen_driver.common) == OK);
+    CHECK(driver_restart(&graphics_driver.common) == OK);
 
     /* added_event set a mode and filled it. */
     before = atomic_load(&frames);
     WAIT_FOR(atomic_load(&frames) > before + 1);
     CHECK(shown_red(0, 0) == 0);
     before = atomic_load(&drawn);
-    CHECK(screen_fill(get(), 0, &r, 3) == OK);
+    CHECK(graphics_fill(get(), 0, &r, 3) == OK);
     WAIT_FOR(atomic_load(&drawn) == before + 1);
 }
 
@@ -296,7 +296,7 @@ static Framebuffer borrower_framebuffer;
 
 static void borrower_added_event(Device *d)
 {
-    CHECK(screen_set_mode(d, 960, 540, 256, 1, &borrower_framebuffer) == OK);
+    CHECK(graphics_set_mode(d, 960, 540, 256, 1, &borrower_framebuffer) == OK);
     atomic_store(&borrowed, d);
 }
 
@@ -319,8 +319,8 @@ static void borrower_drawn_event(Device *d)
     atomic_fetch_add(&borrower_drawn, 1);
 }
 
-static ScreenEvents borrower = {
-    .common = { "screen", borrower_added_event, borrower_removed_event },
+static GraphicsEvents borrower = {
+    .common = { "graphics", borrower_added_event, borrower_removed_event },
     .frame_event = borrower_frame_event,
     .drawn_event = borrower_drawn_event,
 };
@@ -333,7 +333,7 @@ static void test_borrow(void)
 
     memset(from, 3, sizeof from);
     hold(); /* the module's frame event still runs, and its copy waits behind it */
-    CHECK(screen_copy(get(), from, 800, 0, &r) == OK);
+    CHECK(graphics_copy(get(), from, 800, 0, &r) == OK);
     devices_borrow(&borrower.common);
     Device *d = atomic_load(&borrowed);
     CHECK(d != NULL && get() == NULL);
@@ -342,7 +342,7 @@ static void test_borrow(void)
     WAIT_FOR(atomic_load(&borrower_frames) > 1);
     CHECK(atomic_load(&drawn) == drawn_before && atomic_load(&borrower_drawn) == 1);
     CHECK(borrower_framebuffer.pixels[0] == 0);
-    CHECK(screen_fill(d, 0, &r, 3) == OK);
+    CHECK(graphics_fill(d, 0, &r, 3) == OK);
     WAIT_FOR(atomic_load(&borrower_drawn) == 2);
     CHECK(borrower_framebuffer.pixels[0] == 3);
 
@@ -355,15 +355,15 @@ static void test_borrow(void)
     CHECK(atomic_load(&borrower_frames) == frames_before);
 }
 
-static ScreenMode crash_mode;
+static GraphicsMode crash_mode;
 static Framebuffer crashed;
 
 static Error crash(uint16_t width, uint16_t height, void *memory, size_t size)
 {
     static const Color palette[6] = { [5] = { 0x55, 0, 0 } };
 
-    crash_mode = (ScreenMode){ .width = width, .height = height, .colors = 256 };
-    return screen_driver.crash_screen_set_mode(&crash_mode, palette, 6, memory, size, &crashed);
+    crash_mode = (GraphicsMode){ .width = width, .height = height, .colors = 256 };
+    return graphics_driver.crash_graphics_set_mode(&crash_mode, palette, 6, memory, size, &crashed);
 }
 
 /* Last: from then on the screen is the crash call's. */
@@ -408,7 +408,7 @@ void kernel_main(void)
     test_frame_rate();
     test_restart();
     test_borrow();
-    CHECK(screen_set_palette(get(), 5, 1, &(Color){ 0x55, 0, 0 }) == OK);
+    CHECK(graphics_set_palette(get(), 5, 1, &(Color){ 0x55, 0, 0 }) == OK);
     wait_for_frames(2);
     drivers_stop();
     CHECK(shown_red(0, 0) == -1);

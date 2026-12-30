@@ -48,9 +48,9 @@ typedef struct {
 
 enum { ANSWERS, UNTIL_START, UNTIL_START_BELOW, FOR_EVER };
 
-static Fake bus, rtc, codec, disk, bad, above_bad, wifi, screen;
+static Fake bus, rtc, codec, disk, bad, above_bad, wifi, graphics;
 
-static Fake *const all[] = { &bus, &rtc, &codec, &disk, &bad, &above_bad, &wifi, &screen };
+static Fake *const all[] = { &bus, &rtc, &codec, &disk, &bad, &above_bad, &wifi, &graphics };
 #define FAKES (sizeof all / sizeof all[0])
 
 static Error start(Fake *f)
@@ -98,14 +98,14 @@ FAKE(disk, "disk", NULL, "card");
 FAKE(bad, "keyboard", NULL, "never");
 FAKE(above_bad, "mouse", &bad.common, "never");
 FAKE(wifi, "wifi", NULL, LONG_NAME);
-FAKE(screen, "screen", NULL, "screen");
+FAKE(graphics, "graphics", NULL, "graphics");
 
 /* bus and bad come after a driver that uses them. */
 static Driver *const list[] = { &rtc.common,       &bus.common, &codec.common, &disk.common,
-                                &above_bad.common, &bad.common, &wifi.common,  &screen.common,
+                                &above_bad.common, &bad.common, &wifi.common,  &graphics.common,
                                 NULL };
 static Driver *const in_order[] = { &bus.common, &rtc.common,       &codec.common, &disk.common,
-                                    &bad.common, &above_bad.common, &wifi.common,  &screen.common,
+                                    &bad.common, &above_bad.common, &wifi.common,  &graphics.common,
                                     NULL };
 
 /* The only call the fakes have. */
@@ -147,7 +147,7 @@ static void added_event(Device *d)
     unlock(&module_lock);
 
     CHECK(device_begin(d) == OK);
-    Error e = strcmp(d->driver->type, "screen") == 0 ? call(d) : OK;
+    Error e = strcmp(d->driver->type, "graphics") == 0 ? call(d) : OK;
     device_end(d);
     if (e == ERROR_NO_ANSWER)
         driver_ask_restart(d->driver);
@@ -303,7 +303,7 @@ static void test_before_start(void)
 static void test_start(void)
 {
     atomic_store(&bad.failing_starts, 1);
-    atomic_store(&screen.silent, UNTIL_START_BELOW); /* nothing below: until the test says */
+    atomic_store(&graphics.silent, UNTIL_START_BELOW); /* nothing below: until the test says */
     drivers_start(list);
 
     CHECK(kept("rtc") && kept("sound") && kept("disk"));
@@ -327,16 +327,16 @@ static void test_start(void)
 /* Its added_event got no answer and asked for a restart, twice: the second is too soon. */
 static void test_ask_during_start(void)
 {
-    WAIT_FOR(has_status(&screen, PART_FAILED, ERROR_NO_ANSWER, NULL));
-    CHECK(starts(&screen) == 2);
-    atomic_store(&screen.silent, ANSWERS);
-    CHECK(driver_restart(&screen.common) == OK); /* after it, the failure is all over */
+    WAIT_FOR(has_status(&graphics, PART_FAILED, ERROR_NO_ANSWER, NULL));
+    CHECK(starts(&graphics) == 2);
+    atomic_store(&graphics.silent, ANSWERS);
+    CHECK(driver_restart(&graphics.common) == OK); /* after it, the failure is all over */
     EVENTS("bus.start rtc.start +rtc codec.start +codec disk.start +card bad.start "
-           "wifi.start screen.start +screen "
-           "screen.stop ~screen screen.start +screen screen.stop -screen "
-           "screen.start +screen");
+           "wifi.start graphics.start +graphics "
+           "graphics.stop ~graphics graphics.start +graphics graphics.stop -graphics "
+           "graphics.start +graphics");
     /* Nothing for above_bad, which was never started. */
-    COUNTS("bad 1/0 screen 2/2");
+    COUNTS("bad 1/0 graphics 2/2");
 }
 
 static void test_two_devices(void)
@@ -601,7 +601,7 @@ static void test_stop_during_restart(void)
     WAIT_FOR(atomic_load(&stopped) && atomic_load(&job.done));
     CHECK(job.error == ERROR_NO_ANSWER);
     EVENTS("disk.stop ~card disk.start +card "
-           "screen.stop -screen wifi.stop disk.stop -card codec.stop -codec rtc.stop -rtc bus.stop");
+           "graphics.stop -graphics wifi.stop disk.stop -card codec.stop -codec rtc.stop -rtc bus.stop");
 
     CHECK(has_status(&bus, PART_STOPPED, OK, NULL));
     CHECK(request(&codec) == ERROR_GONE);
@@ -615,7 +615,7 @@ static void test_stop_during_restart(void)
 void kernel_main(void)
 {
     static DeviceEvents modules[] = {
-        { "screen", added_event, removed_event }, { "keyboard", added_event, removed_event },
+        { "graphics", added_event, removed_event }, { "keyboard", added_event, removed_event },
         { "mouse", added_event, removed_event },  { "sound", added_event, removed_event },
         { "disk", added_event, removed_event },   { "rtc", added_event, removed_event },
     };

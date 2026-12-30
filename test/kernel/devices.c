@@ -1,4 +1,4 @@
-/* The headers of screen, keyboard, mouse and disk, with a fake driver and module. */
+/* The headers of graphics, keyboard, mouse and disk, with a fake driver and module. */
 #include "devices.h"
 
 #include <inttypes.h>
@@ -6,20 +6,20 @@
 #include "devices/disk.h"
 #include "devices/keyboard.h"
 #include "devices/mouse.h"
-#include "devices/screen.h"
+#include "devices/graphics.h"
 #include "kernel.h"
 
-/* ---- Screen ---- */
+/* ---- Graphics ---- */
 
 static uint8_t pixels[4];
 static const Color colors[2] = { { 1, 2, 3 }, { 4, 5, 6 } };
 static const Rectangle rectangle = { 1, 2, 3, 4 };
 
-static Error modes(Device *d, ScreenMode *list, unsigned size, unsigned *count)
+static Error modes(Device *d, GraphicsMode *list, unsigned size, unsigned *count)
 {
     (void)d;
     NOTE("modes %u", size);
-    list[0] = (ScreenMode){ 960, 540, 256, MONITOR_ACCEPTS };
+    list[0] = (GraphicsMode){ 960, 540, 256, MONITOR_ACCEPTS };
     *count = 3;
     return OK;
 }
@@ -69,8 +69,8 @@ static Error fill(Device *d, unsigned picture, const Rectangle *r, uint8_t color
     return OK;
 }
 
-static Error crash_screen_set_mode(ScreenMode *mode, const Color *palette, unsigned count,
-                                   void *memory, size_t size, Framebuffer *out)
+static Error crash_graphics_set_mode(GraphicsMode *mode, const Color *palette, unsigned count,
+                                     void *memory, size_t size, Framebuffer *out)
 {
     (void)out;
     NOTE("crash %u %u %d %u %d %zu", mode->width, mode->height, palette == colors, count,
@@ -78,8 +78,8 @@ static Error crash_screen_set_mode(ScreenMode *mode, const Color *palette, unsig
     return ERROR_NO_MEMORY;
 }
 
-static ScreenDriver screen = {
-    .common = { .part = { .name = "screen" }, .type = "screen" },
+static GraphicsDriver graphics = {
+    .common = { .part = { .name = "graphics" }, .type = "graphics" },
     .modes = modes,
     .set_mode = set_mode,
     .show_picture = show_picture,
@@ -87,12 +87,12 @@ static ScreenDriver screen = {
     .set_rectangle_palette = set_rectangle_palette,
     .copy = copy,
     .fill = fill,
-    .crash_screen_set_mode = crash_screen_set_mode,
+    .crash_graphics_set_mode = crash_graphics_set_mode,
 };
 
 /* Without the optional functions. */
-static ScreenDriver simple_screen = {
-    .common = { .part = { .name = "simple" }, .type = "screen" },
+static GraphicsDriver simple_graphics = {
+    .common = { .part = { .name = "simple" }, .type = "graphics" },
     .modes = modes,
     .set_mode = set_mode,
     .show_picture = show_picture,
@@ -102,43 +102,44 @@ static ScreenDriver simple_screen = {
 static void frame_event(Device *d) { NOTE("frame %s", d->name); }
 static void drawn_event(Device *d) { NOTE("drawn %s", d->name); }
 
-static ScreenEvents screen_events = {
-    .common = { .type = "screen" },
+static GraphicsEvents graphics_events = {
+    .common = { .type = "graphics" },
     .frame_event = frame_event,
     .drawn_event = drawn_event,
 };
 
-static void test_screen(void)
+static void test_graphics(void)
 {
-    Device device = { .driver = &screen.common, .name = "A" }, *d = &device;
-    Device simple_device = { .driver = &simple_screen.common }, *simple = &simple_device;
-    ScreenMode mode;
+    Device device = { .driver = &graphics.common, .name = "A" }, *d = &device;
+    Device simple_device = { .driver = &simple_graphics.common }, *simple = &simple_device;
+    GraphicsMode mode;
     Framebuffer framebuffer;
     unsigned count;
 
-    CALLS(screen_modes(d, &mode, 1, &count), OK, "modes 1");
+    CALLS(graphics_modes(d, &mode, 1, &count), OK, "modes 1");
     CHECK(count == 3 && mode.width == 960 && mode.monitor == MONITOR_ACCEPTS);
-    CALLS(screen_set_mode(d, 960, 540, 256, 2, &framebuffer), OK, "set_mode 960 540 256 2");
+    CALLS(graphics_set_mode(d, 960, 540, 256, 2, &framebuffer), OK, "set_mode 960 540 256 2");
     CHECK(framebuffer.pixels == pixels && !framebuffer.second);
-    CALLS(screen_show_picture(d, 1), OK, "show_picture 1");
-    CALLS(screen_set_palette(d, 7, 2, colors), ERROR_BAD_REQUEST, "set_palette 7 2 5");
-    CALLS(screen_set_rectangle_palette(d, &rectangle, colors), OK, "set_rectangle_palette 4 3");
-    CALLS(screen_copy(d, pixels, 640, 1, &rectangle), OK, "copy 1 640 1 3");
-    CALLS(screen_fill(d, 1, &rectangle, 9), OK, "fill 1 1 9");
-    mode = (ScreenMode){ 800, 600, 256, MONITOR_ACCEPTS };
-    CALLS(screen.crash_screen_set_mode(&mode, colors, 2, NULL, 0, &framebuffer), ERROR_NO_MEMORY,
+    CALLS(graphics_show_picture(d, 1), OK, "show_picture 1");
+    CALLS(graphics_set_palette(d, 7, 2, colors), ERROR_BAD_REQUEST, "set_palette 7 2 5");
+    CALLS(graphics_set_rectangle_palette(d, &rectangle, colors), OK, "set_rectangle_palette 4 3");
+    CALLS(graphics_copy(d, pixels, 640, 1, &rectangle), OK, "copy 1 640 1 3");
+    CALLS(graphics_fill(d, 1, &rectangle, 9), OK, "fill 1 1 9");
+    mode = (GraphicsMode){ 800, 600, 256, MONITOR_ACCEPTS };
+    CALLS(graphics.crash_graphics_set_mode(&mode, colors, 2, NULL, 0, &framebuffer),
+          ERROR_NO_MEMORY,
           "crash 800 600 1 2 1 0");
 
-    CALLS(screen_show_picture(simple, 0), OK, "show_picture 0");
-    CALLS(screen_set_rectangle_palette(simple, NULL, NULL), ERROR_NOT_SUPPORTED, "");
-    CALLS(screen_copy(simple, pixels, 1, 0, &rectangle), ERROR_NOT_SUPPORTED, "");
-    CALLS(screen_fill(simple, 0, &rectangle, 0), ERROR_NOT_SUPPORTED, "");
+    CALLS(graphics_show_picture(simple, 0), OK, "show_picture 0");
+    CALLS(graphics_set_rectangle_palette(simple, NULL, NULL), ERROR_NOT_SUPPORTED, "");
+    CALLS(graphics_copy(simple, pixels, 1, 0, &rectangle), ERROR_NOT_SUPPORTED, "");
+    CALLS(graphics_fill(simple, 0, &rectangle, 0), ERROR_NOT_SUPPORTED, "");
 
-    NOTES(screen_frame_event(d), "");
-    NOTES(screen_drawn_event(d), "");
-    events_register(&screen_events.common);
-    NOTES(screen_frame_event(d), "frame A");
-    NOTES(screen_drawn_event(d), "drawn A");
+    NOTES(graphics_frame_event(d), "");
+    NOTES(graphics_drawn_event(d), "");
+    events_register(&graphics_events.common);
+    NOTES(graphics_frame_event(d), "frame A");
+    NOTES(graphics_drawn_event(d), "drawn A");
 }
 
 /* ---- Keyboard ---- */
@@ -270,7 +271,7 @@ static void test_disk(void)
 
 void kernel_main(void)
 {
-    test_screen();
+    test_graphics();
     test_keyboard();
     test_mouse();
     test_disk();

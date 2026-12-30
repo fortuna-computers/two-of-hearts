@@ -2,7 +2,7 @@
  * open, and the cable. Both get the same text. */
 #include <string.h>
 
-#include "devices/screen.h"
+#include "devices/graphics.h"
 #include "internal.h"
 #include "log.h"
 #include "part.h"
@@ -58,8 +58,8 @@ static void ignore_event(Device *d)
     (void)d;
 }
 
-static ScreenEvents borrower = {
-    .common = { "screen", added_event, removed_event },
+static GraphicsEvents borrower = {
+    .common = { "graphics", added_event, removed_event },
     .frame_event = ignore_event,
     .drawn_event = ignore_event,
 };
@@ -70,10 +70,10 @@ typedef struct {
 
 static bool monitor_refuses(Device *d, Size size)
 {
-    ScreenMode modes[16];
+    GraphicsMode modes[16];
     unsigned count = 0;
 
-    if (screen_modes(d, modes, 16, &count) != OK)
+    if (graphics_modes(d, modes, 16, &count) != OK)
         return false; /* setting it will tell */
     for (unsigned i = 0; i < count && i < 16; i++)
         if (modes[i].width == size.width && modes[i].height == size.height &&
@@ -92,9 +92,9 @@ static Error set_mode(Device *d, const Color *palette, Size *size, Framebuffer *
         *size = sizes[i];
         if (monitor_refuses(d, *size))
             continue;
-        e = screen_set_mode(d, size->width, size->height, DISPLAY_COLORS, 1, framebuffer);
+        e = graphics_set_mode(d, size->width, size->height, DISPLAY_COLORS, 1, framebuffer);
         if (e == OK)
-            e = screen_set_palette(d, 0, DISPLAY_COLORS, palette);
+            e = graphics_set_palette(d, 0, DISPLAY_COLORS, palette);
         if (e == OK)
             break;
     }
@@ -131,13 +131,13 @@ static bool take_new_screen(const Color *palette, bool draw)
     return good;
 }
 
-/* Until the module `windows` exists (7.17), which will take this over: a black screen in the
+/* Until the module `screen` exists (14.9), which will take this over: a black screen in the
  * mode of the GUI, so that a crash finds a framebuffer. */
 static void prepare_screen(void)
 {
     static const Color black[DISPLAY_COLORS];
 
-    if (type_events("screen")) /* it has a module */
+    if (type_events("graphics")) /* it has a module */
         return;
     devices_borrow(&borrower.common);
     take_new_screen(black, false);

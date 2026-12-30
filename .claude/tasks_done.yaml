@@ -828,3 +828,7 @@
   title: "Nano: names, ping and interfaces of `network`"
   parent: "5.10"
   done: 2026-12-30
+- id: "14.1"
+  title: "The screen driver is renamed to `graphics`"
+  parent: "14"
+  done: 2026-12-30

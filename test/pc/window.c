@@ -7,7 +7,7 @@
 #include <unistd.h>
 
 #include "input-events.h"
-#include "devices/screen.h"
+#include "devices/graphics.h"
 #include "kernel.h"
 #include "pc.h"
 
@@ -262,11 +262,12 @@ static void run_crash_screen(void)
 {
     static uint8_t memory[960 * 540];
     static const Color palette[2];
-    ScreenMode mode = { 960, 540, 256, MONITOR_ACCEPTS };
+    GraphicsMode mode = { 960, 540, 256, MONITOR_ACCEPTS };
     Framebuffer f;
 
     prepare_crash();
-    CHECK(screen_driver.crash_screen_set_mode(&mode, palette, 2, memory, sizeof memory, &f) == OK);
+    CHECK(graphics_driver.crash_graphics_set_mode(&mode, palette, 2, memory, sizeof memory, &f)
+          == OK);
     memset(f.pixels, 1, sizeof memory);
     usleep(300 * 1000); /* not thread_sleep: after a crash nothing of the kernel is used */
     kernel_crash("after the crash call");

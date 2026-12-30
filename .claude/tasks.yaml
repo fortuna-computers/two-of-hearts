@@ -420,10 +420,6 @@
 - id: "14"
   title: Screen and graphics
   subtasks:
-    - id: "14.1"
-      title: "The screen driver is renamed to `graphics`"
-      designed: true
-      planned: true
     - id: "14.2"
       title: "The new interface of the driver `graphics`, and the emulator's: `copy` as the basic call, also at 2x; the framebuffer's address, two pictures and a palette that changes only where the hardware has them"
       designed: true

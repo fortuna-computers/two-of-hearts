@@ -42,7 +42,7 @@ void kshell_crashed(void); /* kernel/kernel.h */
 
 The platform calls it once, after its report, with the other threads frozen. `crash.c` calls
 [`parts_crashed`](parts.md#parts_crashed), takes the screen with
-[`crash_screen_set_mode`](drivers.md#crash_screen_set_mode), and runs the same loop, in the
+[`crash_graphics_set_mode`](drivers.md#crash_graphics_set_mode), and runs the same loop, in the
 thread that crashed. `part_after_crash` is what tells the two ways apart:
 
 - Commands run in this thread, and only those that say they work after a crash.

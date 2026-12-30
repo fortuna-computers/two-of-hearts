@@ -224,7 +224,7 @@ its `uses`, if it needs another driver. Its name must be no other part's.
 - A function that another driver calls may be called while its own is stopped or
   restarting. It then returns an error.
 - `uses` names only a driver it can't work without, because the two restart and fail
-  together. A screen that only asks the monitor's modes over I2C leaves it NULL.
+  together. A graphics driver that only asks the monitor's modes over I2C leaves it NULL.
 - `device_add` and `device_remove` work from threads only; data events and
   `driver_ask_restart` also from interrupts.
 
@@ -240,7 +240,7 @@ it has one.
 
 - [driver.h](#driverh): the part that all drivers share
 - [Device types: what is common](#device-types-what-is-common)
-- [screen.h](#screenh): modes, palette, copying rectangles
+- [graphics.h](#graphicsh): modes, palette, copying rectangles
 - [keyboard.h](#keyboardh): keys, lights
 - [mouse.h](#mouseh): movement, buttons, wheel
 - [disk.h](#diskh): sectors
@@ -561,7 +561,7 @@ without a module.
 
 Each header in `kernel/devices/` has its types, the driver's struct, the module's struct,
 the calls and the events, in this order. In the structs, a function has the name of its
-inline one without the type: `screen_copy` calls the field `copy`.
+inline one without the type: `graphics_copy` calls the field `copy`.
 
 - A module makes every call from a thread, between [`device_begin`](#device_begin) and
   `device_end`, and gives the error to [`driver_retry`](#driver_retry). Any call can
@@ -573,28 +573,28 @@ inline one without the type: `screen_copy` calls the field `copy`.
   hardware again from zero. They have no `Device` and no inline function: they are called
   through the driver's struct, without `device_begin`.
 
-## screen.h
+## graphics.h
 
-`kernel/devices/screen.h`. A full-screen picture of one byte per pixel, with a palette.
+`kernel/devices/graphics.h`. A full-screen picture of one byte per pixel, with a palette.
 Windows, fonts and the mouse pointer belong to the layers above.
 
-Calls: [`screen_modes`](#screen_modes), [`screen_set_mode`](#screen_set_mode),
-[`screen_show_picture`](#screen_show_picture),
-[`screen_set_palette`](#screen_set_palette),
-[`screen_set_rectangle_palette`](#screen_set_rectangle_palette),
-[`screen_copy`](#screen_copy), [`screen_fill`](#screen_fill).
-Events: [`screen_frame_event`](#screen_frame_event),
-[`screen_drawn_event`](#screen_drawn_event).
-Crash call: [`crash_screen_set_mode`](#crash_screen_set_mode).
+Calls: [`graphics_modes`](#graphics_modes), [`graphics_set_mode`](#graphics_set_mode),
+[`graphics_show_picture`](#graphics_show_picture),
+[`graphics_set_palette`](#graphics_set_palette),
+[`graphics_set_rectangle_palette`](#graphics_set_rectangle_palette),
+[`graphics_copy`](#graphics_copy), [`graphics_fill`](#graphics_fill).
+Events: [`graphics_frame_event`](#graphics_frame_event),
+[`graphics_drawn_event`](#graphics_drawn_event).
+Crash call: [`crash_graphics_set_mode`](#crash_graphics_set_mode).
 
-### ScreenMode
+### GraphicsMode
 
 ```c fragment
 typedef struct {
     uint16_t width, height;
     uint16_t colors;       /* size of the palette, at most 256 */
     MonitorAnswer monitor;
-} ScreenMode;
+} GraphicsMode;
 ```
 
 `monitor` is what the monitor says about the mode: `MONITOR_ACCEPTS`, `MONITOR_REFUSES`,
@@ -620,27 +620,27 @@ typedef struct { uint8_t red, green, blue; } Color;
 typedef struct { uint16_t x, y, width, height; } Rectangle;
 ```
 
-### ScreenDriver and ScreenEvents
+### GraphicsDriver and GraphicsEvents
 
 The fields are the functions below. `set_rectangle_palette`, `copy`, `fill` and
-`crash_screen_set_mode` are optional. Without them the module copies and fills with the
+`crash_graphics_set_mode` are optional. Without them the module copies and fills with the
 CPU, and gives a game in a window the nearest colors of the palette.
 
-### screen_modes
+### graphics_modes
 
 ```c fragment
-Error screen_modes(Device *d, ScreenMode *list, unsigned size, unsigned *count);
+Error graphics_modes(Device *d, GraphicsMode *list, unsigned size, unsigned *count);
 ```
 
 Lists the modes that the hardware can produce, in no order of preference: the module
 chooses. Fills at most `size` entries. `count` gets how many exist, also when they didn't
 all fit.
 
-### screen_set_mode
+### graphics_set_mode
 
 ```c fragment
-Error screen_set_mode(Device *d, uint16_t width, uint16_t height,
-                      uint16_t colors, unsigned pictures, Framebuffer *out);
+Error graphics_set_mode(Device *d, uint16_t width, uint16_t height,
+                        uint16_t colors, unsigned pictures, Framebuffer *out);
 ```
 
 Changes the mode, with 1 picture, or 2 to draw on one while the other is shown. `out` gets
@@ -652,10 +652,10 @@ in progress ends first.
 
 On an error, the old mode stays.
 
-### screen_show_picture
+### graphics_show_picture
 
 ```c fragment
-Error screen_show_picture(Device *d, unsigned picture);
+Error graphics_show_picture(Device *d, unsigned picture);
 ```
 
 With 2 pictures, shows picture 0 (`pixels`) or 1 (`second`) from the next frame on, so
@@ -664,42 +664,42 @@ that it never changes halfway. `ERROR_BAD_REQUEST` if there is no such picture.
 To draw without the drawing being seen:
 
 ```c fragment
-screen_show_picture(d, 1);
-wait_for_frame();            /* until screen_frame_event */
+graphics_show_picture(d, 1);
+wait_for_frame();            /* until graphics_frame_event */
 draw(framebuffer.pixels);    /* picture 0 is no longer shown */
-screen_show_picture(d, 0);
+graphics_show_picture(d, 0);
 ```
 
-### screen_set_palette
+### graphics_set_palette
 
 ```c fragment
-Error screen_set_palette(Device *d, unsigned first, unsigned count,
-                         const Color *colors);
+Error graphics_set_palette(Device *d, unsigned first, unsigned count,
+                           const Color *colors);
 ```
 
 Changes `count` colors, starting at number `first`, at the next frame. The driver rounds
 them to what the hardware has. `ERROR_BAD_REQUEST` beyond the mode's colors.
 
-### screen_set_rectangle_palette
+### graphics_set_rectangle_palette
 
 ```c fragment
-Error screen_set_rectangle_palette(Device *d, const Rectangle *rectangle,
-                                   const Color *colors);
+Error graphics_set_rectangle_palette(Device *d, const Rectangle *rectangle,
+                                     const Color *colors);
 ```
 
 Optional. Gives one rectangle its own palette, with as many colors as the mode has, for a
 game in a window. Only one at a time; a NULL `rectangle` ends it. `ERROR_BAD_REQUEST` if
 it goes outside the screen.
 
-### screen_copy
+### graphics_copy
 
 ```c fragment
-Error screen_copy(Device *d, const uint8_t *from, uint32_t from_bytes_per_line,
-                  unsigned picture, const Rectangle *to);
+Error graphics_copy(Device *d, const uint8_t *from, uint32_t from_bytes_per_line,
+                    unsigned picture, const Rectangle *to);
 ```
 
 Optional. Starts copying pixels from any memory to a rectangle of a picture, and returns
-at once. `from` stays untouched until `screen_drawn_event`. The pixels beside the
+at once. `from` stays untouched until `graphics_drawn_event`. The pixels beside the
 rectangle are never disturbed, even if the CPU is drawing there.
 
 `ERROR_BAD_REQUEST` if a copy or fill is running, or if the rectangle goes outside the
@@ -710,46 +710,46 @@ A window of 200 pixels per line, at (40, 30):
 ```c fragment
 Rectangle to = { .x = 40, .y = 30, .width = 200, .height = 100 };
 
-e = screen_copy(d, window, 200, 0, &to);
+e = graphics_copy(d, window, 200, 0, &to);
 if (e == OK)
-    wait_for_drawn();        /* until screen_drawn_event */
+    wait_for_drawn();        /* until graphics_drawn_event */
 ```
 
-### screen_fill
+### graphics_fill
 
 ```c fragment
-Error screen_fill(Device *d, unsigned picture, const Rectangle *rectangle,
-                  uint8_t color);
+Error graphics_fill(Device *d, unsigned picture, const Rectangle *rectangle,
+                    uint8_t color);
 ```
 
-Optional. As `screen_copy`, but fills the rectangle with one color.
+Optional. As `graphics_copy`, but fills the rectangle with one color.
 
-### screen_frame_event
+### graphics_frame_event
 
 ```c fragment
-void screen_frame_event(Device *d);
+void graphics_frame_event(Device *d);
 ```
 
-A new frame is starting. It already uses every `screen_show_picture` and
-`screen_set_palette` that returned before this, so the picture no longer shown can be
+A new frame is starting. It already uses every `graphics_show_picture` and
+`graphics_set_palette` that returned before this, so the picture no longer shown can be
 drawn on. Possibly in an interrupt.
 
-### screen_drawn_event
+### graphics_drawn_event
 
 ```c fragment
-void screen_drawn_event(Device *d);
+void graphics_drawn_event(Device *d);
 ```
 
 The copy or fill has ended. Comes exactly once for each one accepted, unless the device
 goes away: a module that waits for it must also stop waiting in `removed_event`. Possibly
 in an interrupt.
 
-### crash_screen_set_mode
+### crash_graphics_set_mode
 
 ```c fragment
-Error (*crash_screen_set_mode)(ScreenMode *mode, const Color *palette,
-                               unsigned count, void *memory, size_t size,
-                               Framebuffer *out);
+Error (*crash_graphics_set_mode)(GraphicsMode *mode, const Color *palette,
+                                 unsigned count, void *memory, size_t size,
+                                 Framebuffer *out);
 ```
 
 Optional crash call. Starts the video again from zero.

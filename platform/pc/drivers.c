@@ -3,7 +3,7 @@
 #include "pc.h"
 
 Driver *const platform_drivers[] = {
-    &screen_driver.common,
+    &graphics_driver.common,
     &keyboard_driver.common,
     &mouse_driver.common,
     &rtc_driver.common,

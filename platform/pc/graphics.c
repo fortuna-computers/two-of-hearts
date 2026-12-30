@@ -1,5 +1,6 @@
-/* The emulator's screen. It is only memory: screen_snapshot() gives what a monitor would show. */
-#include "devices/screen.h"
+/* The emulator's graphics driver. Its screen is only memory: screen_snapshot() gives what a monitor
+ * would show. */
+#include "devices/graphics.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -11,7 +12,7 @@
 #define COLORS 256
 #define STACK 8192
 
-static const ScreenMode mode_list[] = {
+static const GraphicsMode mode_list[] = {
     { 960, 540, COLORS, MONITOR_ACCEPTS },
     { 800, 600, COLORS, MONITOR_ACCEPTS },
     { 848, 480, COLORS, MONITOR_ACCEPTS },
@@ -36,8 +37,8 @@ typedef struct {
     Rectangle to;
 } Job;
 
-static Lock screen_lock; /* covers all below; never held during an event */
-static const ScreenMode *mode; /* NULL until the first screen_set_mode */
+static Lock graphics_lock; /* covers all below; never held during an event */
+static const GraphicsMode *mode; /* NULL until the first graphics_set_mode */
 static unsigned pictures;
 static Framebuffer framebuffer;
 static Look shown, next; /* next becomes shown at the next frame */
@@ -47,11 +48,11 @@ static Thread *thread; /* NULL when it isn't running */
 static Thread *stopper; /* waits for the thread to end, or NULL */
 
 /* The screen of after a kernel crash, which uses no lock. NULL before it. */
-static const ScreenMode *_Atomic crash_mode;
+static const GraphicsMode *_Atomic crash_mode;
 static const uint8_t *crash_pixels;
 static Look crash_look;
 
-static size_t picture_size(const ScreenMode *m)
+static size_t picture_size(const GraphicsMode *m)
 {
     return (size_t)m->width * m->height;
 }
@@ -77,13 +78,13 @@ static void do_job(void)
     job.state = JOB_DONE;
 }
 
-static void run_screen(void *arg)
+static void run_graphics(void *arg)
 {
     const uint64_t start_us = time_now_us();
     uint64_t frame = 0;
 
     (void)arg;
-    lock(&screen_lock);
+    lock(&graphics_lock);
     while (!stopper) {
         uint64_t now_us = time_now_us() - start_us;
         uint64_t frame_us = (frame + 1) * 1000000 / FRAMES_PER_SECOND;
@@ -92,30 +93,30 @@ static void run_screen(void *arg)
             do_job();
         if (job.state == JOB_DONE) {
             job.state = JOB_NONE;
-            unlock(&screen_lock);
-            screen_drawn_event(device);
+            unlock(&graphics_lock);
+            graphics_drawn_event(device);
         } else if (now_us >= frame_us) {
             /* Frames that came too late are lost, not made up for. */
             frame = now_us * FRAMES_PER_SECOND / 1000000;
             shown = next;
             bool has_picture = mode != NULL;
-            unlock(&screen_lock);
+            unlock(&graphics_lock);
             if (has_picture)
-                screen_frame_event(device);
+                graphics_frame_event(device);
         } else {
-            unlock(&screen_lock);
+            unlock(&graphics_lock);
             thread_sleep((uint32_t)((frame_us - now_us + 999) / 1000));
         }
-        lock(&screen_lock);
+        lock(&graphics_lock);
     }
     thread = NULL;
     thread_wake(stopper);
-    unlock(&screen_lock);
+    unlock(&graphics_lock);
 }
 
 /* ---- The calls ---- */
 
-static Error list_modes(Device *d, ScreenMode *list, unsigned size, unsigned *count)
+static Error list_modes(Device *d, GraphicsMode *list, unsigned size, unsigned *count)
 {
     (void)d;
     for (unsigned i = 0; i < size && i < MODES; i++)
@@ -124,7 +125,7 @@ static Error list_modes(Device *d, ScreenMode *list, unsigned size, unsigned *co
     return OK;
 }
 
-static const ScreenMode *find_mode(uint16_t width, uint16_t height, uint16_t colors)
+static const GraphicsMode *find_mode(uint16_t width, uint16_t height, uint16_t colors)
 {
     for (unsigned i = 0; i < MODES; i++)
         if (mode_list[i].width == width && mode_list[i].height == height &&
@@ -136,7 +137,7 @@ static const ScreenMode *find_mode(uint16_t width, uint16_t height, uint16_t col
 static Error set_mode(Device *d, uint16_t width, uint16_t height, uint16_t colors,
                       unsigned count, Framebuffer *out)
 {
-    const ScreenMode *wanted = find_mode(width, height, colors);
+    const GraphicsMode *wanted = find_mode(width, height, colors);
 
     (void)d;
     if (!wanted || count < 1 || count > 2)
@@ -148,7 +149,7 @@ static Error set_mode(Device *d, uint16_t width, uint16_t height, uint16_t color
         return ERROR_NO_MEMORY;
     memset(pixels, 0, size * count);
 
-    lock(&screen_lock);
+    lock(&graphics_lock);
     if (job.state == JOB_WAITING)
         do_job();
     if (mode) {
@@ -165,18 +166,18 @@ static Error set_mode(Device *d, uint16_t width, uint16_t height, uint16_t color
     };
     shown = next = (Look){ 0 };
     *out = framebuffer;
-    unlock(&screen_lock);
+    unlock(&graphics_lock);
     return OK;
 }
 
 static Error show_picture(Device *d, unsigned picture)
 {
     (void)d;
-    lock(&screen_lock);
+    lock(&graphics_lock);
     bool good = mode && picture < pictures;
     if (good)
         next.picture = picture;
-    unlock(&screen_lock);
+    unlock(&graphics_lock);
     return good ? OK : ERROR_BAD_REQUEST;
 }
 
@@ -196,11 +197,11 @@ static void copy_colors(Color *to, const Color *from, unsigned count)
 static Error set_palette(Device *d, unsigned first, unsigned count, const Color *colors)
 {
     (void)d;
-    lock(&screen_lock);
+    lock(&graphics_lock);
     bool good = mode && count <= COLORS && first <= COLORS - count;
     if (good)
         copy_colors(&next.palette[first], colors, count);
-    unlock(&screen_lock);
+    unlock(&graphics_lock);
     return good ? OK : ERROR_BAD_REQUEST;
 }
 
@@ -213,7 +214,7 @@ static bool is_inside(const Rectangle *r)
 static Error set_rectangle_palette(Device *d, const Rectangle *rectangle, const Color *colors)
 {
     (void)d;
-    lock(&screen_lock);
+    lock(&graphics_lock);
     bool good = rectangle ? is_inside(rectangle) : mode != NULL;
     if (good) {
         next.has_rectangle = rectangle != NULL;
@@ -222,13 +223,13 @@ static Error set_rectangle_palette(Device *d, const Rectangle *rectangle, const 
             copy_colors(next.rectangle_palette, colors, COLORS);
         }
     }
-    unlock(&screen_lock);
+    unlock(&graphics_lock);
     return good ? OK : ERROR_BAD_REQUEST;
 }
 
 static Error start_job(Job wanted)
 {
-    lock(&screen_lock);
+    lock(&graphics_lock);
     bool good = job.state == JOB_NONE && is_inside(&wanted.to) && wanted.picture < pictures;
     if (good) {
         job = wanted;
@@ -236,7 +237,7 @@ static Error start_job(Job wanted)
         if (thread) /* not yet, in the module's added_event() */
             thread_wake(thread);
     }
-    unlock(&screen_lock);
+    unlock(&graphics_lock);
     return good ? OK : ERROR_BAD_REQUEST;
 }
 
@@ -256,10 +257,10 @@ static Error fill(Device *d, unsigned picture, const Rectangle *rectangle, uint8
 
 /* ---- After a kernel crash. No locks: whoever holds one may never run again. ---- */
 
-static Error crash_set_mode(ScreenMode *asked, const Color *palette, unsigned count, void *memory,
+static Error crash_set_mode(GraphicsMode *asked, const Color *palette, unsigned count, void *memory,
                             size_t size, Framebuffer *out)
 {
-    const ScreenMode *wanted = asked->width == 0 ? mode :
+    const GraphicsMode *wanted = asked->width == 0 ? mode :
                                find_mode(asked->width, asked->height, asked->colors);
 
     if (asked->width == 0 && !mode)
@@ -289,7 +290,7 @@ static Error crash_set_mode(ScreenMode *asked, const Color *palette, unsigned co
 
 /* Not checked by ThreadSanitizer: like a monitor, it reads while programs may be drawing. */
 __attribute__((no_sanitize_thread))
-static void expand(uint8_t *rgb, const ScreenMode *m, const uint8_t *p, const Look *look)
+static void expand(uint8_t *rgb, const GraphicsMode *m, const uint8_t *p, const Look *look)
 {
     const Rectangle *r = &look->rectangle;
 
@@ -304,7 +305,7 @@ static void expand(uint8_t *rgb, const ScreenMode *m, const uint8_t *p, const Lo
         }
 }
 
-static bool take_snapshot(Snapshot *out, const ScreenMode *m, const uint8_t *picture,
+static bool take_snapshot(Snapshot *out, const GraphicsMode *m, const uint8_t *picture,
                           const Look *look)
 {
     /* Linux's memory: this isn't part of the emulated computer. */
@@ -319,7 +320,7 @@ static bool take_snapshot(Snapshot *out, const ScreenMode *m, const uint8_t *pic
 
 bool screen_crash_snapshot(Snapshot *out)
 {
-    const ScreenMode *m = atomic_load(&crash_mode);
+    const GraphicsMode *m = atomic_load(&crash_mode);
 
     return m && take_snapshot(out, m, crash_pixels, &crash_look);
 }
@@ -328,16 +329,16 @@ bool screen_snapshot(Snapshot *out)
 {
     if (atomic_load(&crash_mode))
         return screen_crash_snapshot(out);
-    lock(&screen_lock);
+    lock(&graphics_lock);
     const uint8_t *picture = shown.picture == 0 ? framebuffer.pixels : framebuffer.second;
     bool good = mode && thread && take_snapshot(out, mode, picture, &shown);
-    unlock(&screen_lock);
+    unlock(&graphics_lock);
     return good;
 }
 
-void screen_init(void)
+void graphics_init(void)
 {
-    lock_init(&screen_lock);
+    lock_init(&graphics_lock);
 }
 
 /* ---- Start and stop ---- */
@@ -346,21 +347,21 @@ static Error start(void);
 
 static void stop(void)
 {
-    lock(&screen_lock);
+    lock(&graphics_lock);
     stopper = thread_self();
     if (thread)
         thread_wake(thread);
     while (thread) {
-        unlock(&screen_lock);
+        unlock(&graphics_lock);
         thread_sleep(FOREVER);
-        lock(&screen_lock);
+        lock(&graphics_lock);
     }
     stopper = NULL;
-    unlock(&screen_lock);
+    unlock(&graphics_lock);
 }
 
-ScreenDriver screen_driver = {
-    .common = { .part = { .name = "screen" }, .type = "screen", .start = start, .stop = stop },
+GraphicsDriver graphics_driver = {
+    .common = { .part = { .name = "graphics" }, .type = "graphics", .start = start, .stop = stop },
     .modes = list_modes,
     .set_mode = set_mode,
     .show_picture = show_picture,
@@ -368,29 +369,29 @@ ScreenDriver screen_driver = {
     .set_rectangle_palette = set_rectangle_palette,
     .copy = copy,
     .fill = fill,
-    .crash_screen_set_mode = crash_set_mode,
+    .crash_graphics_set_mode = crash_set_mode,
 };
 
 static Error start(void)
 {
     /* The framebuffer of before a restart is freed only here: when stop() runs, the module
      * doesn't know yet that the device is gone, and may be drawing. */
-    lock(&screen_lock);
+    lock(&graphics_lock);
     if (mode)
         mem_free(framebuffer.pixels);
     mode = NULL;
     pictures = 0;
     job.state = JOB_NONE;
-    unlock(&screen_lock);
+    unlock(&graphics_lock);
 
-    device = device_add(&screen_driver.common, "PC screen", NULL);
+    device = device_add(&graphics_driver.common, "PC screen", NULL);
     if (!device)
         return ERROR_NO_MEMORY;
 
-    lock(&screen_lock);
-    thread = thread_create("screen", run_screen, NULL, STACK, PRIORITY_HIGH);
+    lock(&graphics_lock);
+    thread = thread_create("graphics", run_graphics, NULL, STACK, PRIORITY_HIGH);
     bool created = thread != NULL;
-    unlock(&screen_lock);
+    unlock(&graphics_lock);
     if (created)
         return OK;
     device_remove(device);

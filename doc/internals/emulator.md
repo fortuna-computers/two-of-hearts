@@ -28,8 +28,8 @@ The [log](kernel-log.md) goes to the terminal:
 0.000 kernel: Two of Hearts 62afaea
 0.000 sd: the card is the folder /home/ana/.two-of-hearts/sd
 0.000 rom: 1 file, 315 bytes, version 62afaea
-0.000 drivers: screen: added PC screen
-0.000 drivers: screen: started (0 ms)
+0.000 drivers: graphics: added PC screen
+0.000 drivers: graphics: started (0 ms)
 0.000 drivers: keyboard: added PC keyboard
 0.000 drivers: keyboard: started (0 ms)
 0.000 drivers: mouse: added PC mouse
@@ -54,7 +54,7 @@ The [log](kernel-log.md) goes to the terminal:
 1.426 drivers: rtc: removed PC clock
 1.426 drivers: mouse: removed PC mouse
 1.426 drivers: keyboard: removed PC keyboard
-1.426 drivers: screen: removed PC screen
+1.426 drivers: graphics: removed PC screen
 1.426 kernel: stopped
 ```
 
@@ -132,8 +132,8 @@ If the socket can't be made, the emulator doesn't start, and ends with status 1.
 
 ## Screen
 
-The emulated screen is only memory, driven through `screen.h` as any other (see
-[Drivers](drivers.md)). It has every call of that header.
+The emulated screen is only memory, driven by the driver `graphics` through `graphics.h` as any
+other (see [Drivers](drivers.md)). It has every call of that header.
 
 - Modes: 960x540, 800x600 and 848x480, with 256 colors and one or two pictures. The
   monitor accepts them all.
@@ -143,8 +143,8 @@ The emulated screen is only memory, driven through `screen.h` as any other (see
 - The framebuffer counts towards the 32 MB. A mode change moves it, and first fills the
   old one with 0xa5, so that code still reading the old address shows.
 - Copies and fills run at full speed.
-- `crash_screen_set_mode` answers `ERROR_NO_MEMORY` too if the crash came while the framebuffer
-  was being changed.
+- `crash_graphics_set_mode` answers `ERROR_NO_MEMORY` too if the crash came while the
+  framebuffer was being changed.
 
 ## Window
 

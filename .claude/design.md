@@ -325,7 +325,7 @@ platform/shared/     files used by the drivers of more than one platform or conn
 
 #### Graphics
 
-The driver of the type `graphics` (`screen` in the code until 14.1; DECISIONS "The driver is `graphics`, the module is `screen`") knows only a full-screen picture, or a grid of characters; windows, their fonts and the mouse pointer belong to the layers above (DECISIONS "The screen driver's calls").
+The driver of the type `graphics` (DECISIONS "The driver is `graphics`, the module is `screen`") knows only a full-screen picture, or a grid of characters; windows, their fonts and the mouse pointer belong to the layers above (DECISIONS "The screen driver's calls").
 
 | Call | What it does |
 |---|---|

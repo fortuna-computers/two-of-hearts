@@ -296,10 +296,10 @@ static void try_commands(const char *reason)
     type("check\n");
     prompt();
     type("show\n");
-    EXPECT("screen ");
+    EXPECT("graphics ");
     EXPECT("things ");
     prompt();
-    type("show screen\n");
+    type("show graphics\n");
     EXPECT("name PC screen");
     prompt();
     type("tasks\n");

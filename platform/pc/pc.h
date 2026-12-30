@@ -17,7 +17,7 @@
 #include "devices/network.h"
 #include "devices/nvram.h"
 #include "devices/rtc.h"
-#include "devices/screen.h"
+#include "devices/graphics.h"
 #include "devices/sound.h"
 #include "devices/wifi.h"
 #include "platform.h"
@@ -155,7 +155,7 @@ bool console_has_user(void);
 _Noreturn void end_crashed(void);
 
 /* The drivers, for the list in drivers.c. */
-extern ScreenDriver screen_driver;
+extern GraphicsDriver graphics_driver;
 extern KeyboardDriver keyboard_driver;
 extern MouseDriver mouse_driver;
 extern RtcDriver rtc_driver;
@@ -167,7 +167,7 @@ extern WifiDriver wifi_driver;
 extern BluetoothDriver bt_driver;
 
 /* Before anything else of the screen. */
-void screen_init(void);
+void graphics_init(void);
 
 /* What the screen shows now: three bytes per pixel (red, green, blue), without gaps. Free rgb
  * with free(). False if no mode has been set, or without memory. */
@@ -177,7 +177,7 @@ typedef struct {
 } Snapshot;
 bool screen_snapshot(Snapshot *out);
 
-/* The same for the screen that crash_screen_set_mode started, without locks. False before it. */
+/* The same for the screen that crash_graphics_set_mode started, without locks. False before it. */
 bool screen_crash_snapshot(Snapshot *out);
 
 /* Saves screenshot.png in the emulator's folder, or screenshot.error, with the reason.

@@ -1,6 +1,6 @@
 /* Shows a test picture until it is stopped. test/pc/screenshot.sh takes a screenshot of it and
  * calculates the same picture by itself. */
-#include "devices/screen.h"
+#include "devices/graphics.h"
 #include "kernel.h"
 #include "test.h"
 
@@ -28,8 +28,8 @@ static void frame_event(Device *d)
         thread_wake(main_thread);
 }
 
-static ScreenEvents events = {
-    .common = { "screen", added_event, removed_event },
+static GraphicsEvents events = {
+    .common = { "graphics", added_event, removed_event },
     .frame_event = frame_event,
     .drawn_event = drawn_event,
 };
@@ -42,7 +42,7 @@ void kernel_main(void)
     main_thread = thread_self();
     events_register(&events.common);
     drivers_start(platform_drivers);
-    CHECK(screen_set_mode(screen, WIDTH, HEIGHT, 256, 1, &f) == OK);
+    CHECK(graphics_set_mode(screen, WIDTH, HEIGHT, 256, 1, &f) == OK);
 
     for (int i = 0; i < 256; i++) {
         colors[i] = (Color){ (uint8_t)i, (uint8_t)(i / 2), (uint8_t)(255 - i) };
@@ -52,9 +52,9 @@ void kernel_main(void)
         for (int x = 0; x < WIDTH; x++)
             f.pixels[(size_t)y * f.bytes_per_line + (size_t)x] =
                 (uint8_t)((x * 256 / WIDTH + y * 256 / HEIGHT) / 2);
-    CHECK(screen_fill(screen, 0, &box, 255) == OK);
-    CHECK(screen_set_palette(screen, 0, 256, colors) == OK);
-    CHECK(screen_set_rectangle_palette(screen, &window, window_colors) == OK);
+    CHECK(graphics_fill(screen, 0, &box, 255) == OK);
+    CHECK(graphics_set_palette(screen, 0, 256, colors) == OK);
+    CHECK(graphics_set_rectangle_palette(screen, &window, window_colors) == OK);
 
     atomic_store(&frames, 0);
     while (atomic_load(&frames) < 3)

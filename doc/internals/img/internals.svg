@@ -68,7 +68,7 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <text x="1498" y="549" class="name" fill="#fff">introspection</text>
 <text x="1498" y="571" class="sub" fill="#fff">only for debugging</text>
 <rect x="100" y="616" width="139" height="140" rx="10" stroke="#1f6fc4" stroke-width="2" fill="#fff" stroke-dasharray="6 4"/>
-<text x="169.5" y="646" class="name" fill="#1f2937">windows</text>
+<text x="169.5" y="646" class="name" fill="#1f2937">screen</text>
 <text x="169.5" y="669" text-anchor="middle" class="path small">/dev/screen</text>
 <rect x="253" y="616" width="139" height="140" rx="10" stroke="#1f6fc4" stroke-width="2" fill="#1f6fc4"/>
 <text x="322.5" y="646" class="name" fill="#fff">input</text>
@@ -103,7 +103,7 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <rect x="30" y="842" width="1632" height="124" rx="18" fill="#fdf0e7"/>
 <text transform="translate(63 904) rotate(-90)" class="band" fill="#c2571a">DRIVERS</text>
 <rect x="100" y="866" width="139" height="76.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
-<text x="169.5" y="910" class="name" fill="#fff">screen</text>
+<text x="169.5" y="910" class="name" fill="#fff">graphics</text>
 <rect x="253" y="866" width="139" height="34.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>
 <text x="322.5" y="889" class="name" fill="#fff">keyboard</text>
 <rect x="253" y="908" width="139" height="34.0" rx="10" stroke-width="2" fill="#c2571a" stroke="#c2571a"/>

@@ -2,7 +2,7 @@
  * with a lock taken, so from here on nothing takes a lock, sleeps, or allocates memory. */
 #include <string.h>
 
-#include "devices/screen.h"
+#include "devices/graphics.h"
 #include "internal.h"
 #include "kernel.h"
 #include "log.h"
@@ -10,18 +10,18 @@
 #include "platform.h"
 
 /* The first screen whose driver can start it again. False if there is none. */
-static bool start_screen(ScreenMode *mode, Framebuffer *framebuffer)
+static bool start_screen(GraphicsMode *mode, Framebuffer *framebuffer)
 {
     for (Part *part = part_next(NULL); part; part = part_next(part)) {
         Driver *driver = (Driver *)part; /* if it is one */
 
-        if (!part->is_driver || !driver->type || strcmp(driver->type, "screen") != 0)
+        if (!part->is_driver || !driver->type || strcmp(driver->type, "graphics") != 0)
             continue;
-        ScreenDriver *screen = (ScreenDriver *)driver;
-        *mode = (ScreenMode){ 0 }; /* the one it had */
-        if (screen->crash_screen_set_mode &&
-            screen->crash_screen_set_mode(mode, display_palette, DISPLAY_COLORS, NULL, 0,
-                                          framebuffer) == OK &&
+        GraphicsDriver *graphics = (GraphicsDriver *)driver;
+        *mode = (GraphicsMode){ 0 }; /* the one it had */
+        if (graphics->crash_graphics_set_mode &&
+            graphics->crash_graphics_set_mode(mode, display_palette, DISPLAY_COLORS, NULL, 0,
+                                              framebuffer) == OK &&
             mode->colors == DISPLAY_COLORS)
             return true;
     }
@@ -65,7 +65,7 @@ static void show_title(void)
 
 void kshell_crashed(void)
 {
-    ScreenMode mode;
+    GraphicsMode mode;
     Framebuffer framebuffer;
 
     parts_crashed();

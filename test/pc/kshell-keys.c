@@ -32,7 +32,7 @@ static void restart_screen(void *arg)
 {
     (void)arg;
     thread_sleep(300);
-    CHECK(driver_restart(&screen_driver.common) == OK);
+    CHECK(driver_restart(&graphics_driver.common) == OK);
     for (;;)
         thread_sleep(FOREVER);
 }
