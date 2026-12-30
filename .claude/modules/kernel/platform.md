@@ -77,6 +77,10 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 
 ## Decisions
 
+- **2026-12-30, The position of a program's thread, as built (4.3.9.1).** What it says is in `doc/internals/platform.md` "thread_position".
+  - The emulator keeps the position in the file, not the address. Why: whoever asks then needs no lock, and not the `Code`, which may be going away.
+  - `on_freeze` sets `paused` once it has noted the place. Why: the signal comes a little after `threads_freeze` returns, and until then the old place would be a wrong answer.
+  - On the Nano an instruction outside the program's code counts as the call that led there. Why: just back from a call, a program is still in the gate for an instruction or two.
 - **2026-12-28, The output of a kshell command is in the PSRAM on the Nano (5.12).** (Andre.) `platform/nano/linker.lf` says which variables go there, so kshell's code is the same on all platforms. Why: its 128 KB left the C6's link without the internal memory it needs, and speed doesn't matter for it. The log stays in the internal memory.
 - **2026-12-25, The Nano's files are compiled as gnu17 (5.1.1).** IDF's headers use `asm`. The PC still checks the common code as C17.
 - **2026-12-25, `console_write` masks its core's interrupts while it fills the serial port's buffer (5.1.1).** So two threads can't both use the same room.
