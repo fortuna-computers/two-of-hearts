@@ -153,6 +153,13 @@ How it works: `doc/internals/audio.md`.
   - After a jump in a `.mid`, the library first gives the instruments, volumes and the like of the new place, due at once. The program only silences the old notes.
   - Ace's tests of each reader come along, in the emulator. The board only measures the time that MP3, MOD and XM take: not known on the P4. On Ace's board, 8 busy channels of XM took 29% of the time.
 
+- **2026-12-30, The settings (7.14.5).** (Claude's.) Behavior: `doc/internals/audio.md`.
+  - `rate` and `channels` aren't listed without a speaker. Why: a value that is listed and gives `ERROR_GONE` would make `cat /dev/audio/settings` fail.
+  - The volume goes to the driver when it begins to play, and before the next piece after a change. Why: the thread exists only from the first sound on, and it alone changes the driver.
+  - After a button, the volume isn't sent back to the driver. Why: it could undo the next turn of a knob.
+  - `settings.c` is declared in `audio.h`. Why: a `settings.h` in that folder would hide the kernel's.
+  - Its test runs on the board only by hand (mark `skip`). Why: it checks only software, and takes 15 s of a list near its limit.
+
 ## Open design questions
 
 None.
