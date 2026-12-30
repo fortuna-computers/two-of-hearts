@@ -468,8 +468,16 @@ what it can ask.
 - The stack is at least 256 KB, so a program that needs more than it asked for may only fail on
   the board.
 
+Signals of Linux take a thread out of its program, pause it there or interrupt it:
+
+- `SIGURG` stops and pauses. Its handler has a stack of its own, since the program may have used all of its stack.
+- `SIGRTMIN + 1` runs the program's function ([`code_interrupt`](platform.md#code_interrupt)). Its handler is on the
+  program's stack, so the function can leave it by `longjmp`, and Linux keeps the registers of the calculation.
+- In a call to the kernel both do nothing, and the program obeys when the call ends.
+
 `gdb` knows the functions and variables of a program once it is loaded. It stops at a program's
-crash; `continue` goes on, and the emulator handles it.
+crash; `continue` goes on, and the emulator handles it. It also stops each time a program is interrupted, unless it is
+told not to: `handle SIG35 nostop noprint pass`.
 
 ## Screenshots
 

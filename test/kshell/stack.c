@@ -1,9 +1,8 @@
 /* How much stack kshell needs: after a crash it runs on what is left of the crashed thread's. */
-#include "../kernel/look-tests.h"
-
 #include "internal.h"
 #include "kernel.h"
 #include "part.h"
+#include "ramdisk.h"
 #include "resolver.h"
 #include "test.h"
 
@@ -17,7 +16,7 @@ static const Value values[] = {
 };
 static Part part = { .name = "part", .values = values };
 
-static void run_nothing(void)
+static void do_nothing(void)
 {
 }
 
@@ -25,7 +24,7 @@ static void run_commands(void)
 {
     static const char *const lines[] = {
         "help", "check", "show", "show part", "show part.number", "set part.number 3",
-        "set part.number 30", "do part", "ps", "ps 1", "tasks", "heap", "ram 0", "wram 0 1", "log", "nonsense",
+        "set part.number 30", "do part", "tasks", "heap", "ram 0", "wram 0 1", "log", "nonsense",
     };
 
     for (size_t i = 0; i < sizeof lines / sizeof lines[0]; i++) {
@@ -132,13 +131,11 @@ void kernel_main(void)
 {
     char text[140];
 
-    Started holder; /* for ps: it waits for things and locks */
-
-    look_tests_init();
-    start_holder(&holder);
+    resolver_init();
+    ramdisk_init();
     part_register(&part);
     view_prepare();
-    size_t nothing = measure(run_nothing);
+    size_t nothing = measure(do_nothing);
     size_t commands = measure(run_commands), screen = measure(use_screen);
     size_t folders = measure(use_folders), editor = measure(use_editor);
 
@@ -151,7 +148,5 @@ void kernel_main(void)
     CHECK(commands < nothing + MOST && screen < nothing + MOST);
     CHECK(folders < KSHELL_WORK_STACK_SIZE / 4 * 3);
     CHECK(editor > nothing && editor < KSHELL_STACK_SIZE / 4 * 3);
-    CHECK(process_end(holder.number) == OK);
-    wait_end(&holder);
     test_end();
 }

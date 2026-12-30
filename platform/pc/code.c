@@ -374,8 +374,18 @@ static void describe_place(const Code *code, uintptr_t instruction, char *where,
         snprintf(where, size, "position 0x%lx", (unsigned long)(instruction - code->base));
 }
 
-static void describe_fault(const Fault *fault, char *what, size_t size)
+/* Linux had to put the program's registers on its stack, for a signal, and there was no room. */
+static bool no_room_for_signal(const ProgramState *p, const Fault *fault)
 {
+    const uintptr_t red_zone = 128; /* of x86-64, below the stack pointer */
+
+    return fault->from_linux &&
+           fault->stack < p->stack_start + (uintptr_t)sysconf(_SC_MINSIGSTKSZ) + red_zone;
+}
+
+static void describe_fault(const ProgramState *p, char *what, size_t size)
+{
+    const Fault *fault = &p->fault;
     static const char *const accesses[] = {
         [ACCESS_UNKNOWN] = "access to", [ACCESS_READ] = "read from", [ACCESS_WRITE] = "write to"
     };
@@ -383,6 +393,10 @@ static void describe_fault(const Fault *fault, char *what, size_t size)
     if (fault->refused) {
         snprintf(what, size, "%s 0x%lx: not the program's memory", accesses[fault->access],
                  (unsigned long)fault->address);
+        return;
+    }
+    if (no_room_for_signal(p, fault)) {
+        snprintf(what, size, "stack overflow");
         return;
     }
     switch (fault->signal) {
@@ -438,7 +452,7 @@ bool thread_position(const Thread *t, uintptr_t *position)
     return true;
 }
 
-/* ---- Running, stopping and pausing ---- */
+/* ---- Running, stopping, pausing and interrupting ---- */
 
 /* What sigsetjmp returns when the program didn't get to its end. */
 enum { WAY_STOPPED = 1, WAY_CRASHED };
@@ -454,15 +468,17 @@ static _Noreturn void leave(ProgramState *p, int way)
 /* Waits, before the program's next instruction, until it may go on. */
 static void park(ProgramState *p)
 {
-    sigset_t stop, before;
+    sigset_t stop, blocked, before;
     int number;
 
     /* Blocked, so that a signal between the check and the wait isn't lost: sigwait takes it. Not
      * sigsuspend, which would run the handler inside itself: ThreadSanitizer then leaves all
-     * signals blocked. */
+     * signals blocked. The program's function must wait for the end of the pause too. */
     sigemptyset(&stop);
     sigaddset(&stop, STOP_SIGNAL);
-    pthread_sigmask(SIG_BLOCK, &stop, &before);
+    blocked = stop;
+    sigaddset(&blocked, INTERRUPT_SIGNAL);
+    pthread_sigmask(SIG_BLOCK, &blocked, &before);
 
     /* Checks again after paused is false: a code_pause that came in between may have seen it
      * still true, and returned. */
@@ -493,6 +509,18 @@ static void enter_program(ProgramState *p)
     obey(p);
 }
 
+/* Runs the program's function if it was asked for and isn't running. Called while in_program is true, by the
+ * gate and by the signal's handler, which may interrupt the gate here: `interrupted` lets only one of the two in.
+ * What is asked meanwhile sends no signal that counts, so it is looked at again after each turn. */
+static void run_interrupt(ProgramState *p)
+{
+    while (atomic_load(&p->asked) && !atomic_exchange(&p->interrupted, true)) {
+        if (atomic_exchange(&p->asked, false))
+            atomic_load(&p->interrupt)(); /* may never return: the program may leave it by longjmp */
+        atomic_store(&p->interrupted, false);
+    }
+}
+
 static long gate(long number, long a, long b, long c, long d, long e, long f)
 {
     ProgramState *p = &thread_self()->program;
@@ -502,6 +530,7 @@ static long gate(long number, long a, long b, long c, long d, long e, long f)
     const long args[6] = { a, b, c, d, e, f };
     long result = p->handler(p->context, number, args);
     enter_program(p);
+    run_interrupt(p); /* a plain call: the program expects to lose the temporary registers in a call */
     return result;
 }
 
@@ -520,13 +549,46 @@ static void on_stop(int number, siginfo_t *info, void *context)
     errno = error;
 }
 
+/* On the program's own stack, so that its function can leave by longjmp. Linux keeps the registers. */
+static void on_interrupt(int number, siginfo_t *info, void *context)
+{
+    Thread *t = thread_self();
+    int error = errno;
+
+    (void)number;
+    (void)info;
+    if (t && atomic_load(&t->program.in_program)) {
+        ProgramState *p = &t->program;
+
+        /* The function mustn't begin in a pause whose signal comes after this one. */
+        if (atomic_load(&p->pausing) || atomic_load(&p->stopping)) {
+            sigset_t stop, before;
+
+            sigemptyset(&stop);
+            sigaddset(&stop, STOP_SIGNAL);
+            pthread_sigmask(SIG_BLOCK, &stop, &before); /* no stop may interrupt code_note_place */
+            code_note_place(p, context);
+            obey(p);
+            pthread_sigmask(SIG_SETMASK, &before, NULL);
+        }
+        run_interrupt(p);
+    }
+    errno = error;
+}
+
 void code_init(void)
 {
     /* ONSTACK: the program may have used all of its stack. */
     struct sigaction action = { .sa_sigaction = on_stop,
                                 .sa_flags = SA_SIGINFO | SA_RESTART | SA_ONSTACK };
 
+    /* NODEFER: after a longjmp out of the program's function nothing would unblock the signal. */
+    struct sigaction interrupt = { .sa_sigaction = on_interrupt,
+                                   .sa_flags = SA_SIGINFO | SA_RESTART | SA_NODEFER };
+
+    sigaddset(&action.sa_mask, INTERRUPT_SIGNAL); /* its function would run on this handler's stack */
     sigaction(STOP_SIGNAL, &action, NULL);
+    sigaction(INTERRUPT_SIGNAL, &interrupt, NULL);
 }
 
 void code_fault(const Fault *fault)
@@ -624,7 +686,7 @@ static void run_program(Thread *t, Code *code, const CodeRun *run, CodeEnd *end)
         break;
     default:
         end->reason = CODE_CRASHED;
-        describe_fault(&p->fault, end->what, sizeof end->what);
+        describe_fault(p, end->what, sizeof end->what);
         describe_place(code, p->fault.instruction, end->where, sizeof end->where);
     }
     remove_stack(code, stack);
@@ -633,6 +695,10 @@ static void run_program(Thread *t, Code *code, const CodeRun *run, CodeEnd *end)
 
     pthread_mutex_lock(&t->mutex);
     p->running = false;
+    /* The next code_run begins without a function, and until then there is none to ask for. */
+    atomic_store(&p->interrupt, NULL);
+    atomic_store(&p->asked, false);
+    atomic_store(&p->interrupted, false);
     /* The stop came as the program was returning. A crash is still told. */
     if (atomic_exchange(&p->stopping, false) && end->reason == CODE_FINISHED)
         *end = (CodeEnd){ .reason = CODE_STOPPED };
@@ -714,4 +780,51 @@ void code_resume(Thread *t)
 {
     check_no_irq_lock("code_resume");
     set_pausing(t, false);
+}
+
+Error code_set_interrupt(void (*function)(void))
+{
+    Thread *t = thread_self();
+
+    check_no_irq_lock("code_set_interrupt");
+    if (!t || !t->program.code)
+        kernel_crash("code_set_interrupt called outside code_run");
+    pthread_mutex_lock(&t->mutex); /* as in code_interrupt */
+    atomic_store(&t->program.interrupt, function);
+    if (!function)
+        atomic_store(&t->program.asked, false);
+    atomic_store(&t->program.interrupted, false);
+    pthread_mutex_unlock(&t->mutex);
+    return OK;
+}
+
+bool code_interrupt(Thread *t)
+{
+    ProgramState *p = &t->program;
+    bool will_run = false;
+
+    check_no_irq_lock("code_interrupt");
+    pthread_mutex_lock(&t->mutex); /* as in code_stop */
+    if (atomic_load(&p->interrupt)) {
+        /* In this order: run_interrupt clears `interrupted` and then looks at `asked`. */
+        bool asked_before = atomic_exchange(&p->asked, true);
+
+        will_run = !atomic_load(&p->interrupted);
+        if (will_run) {
+            t->woken = true;
+            pthread_cond_signal(&t->wake);
+        }
+        /* One signal is enough, and Linux keeps only so many of them. */
+        if (will_run && !asked_before)
+            pthread_kill(t->id, INTERRUPT_SIGNAL);
+    }
+    pthread_mutex_unlock(&t->mutex);
+    return will_run;
+}
+
+bool code_interrupt_waits(void)
+{
+    const Thread *t = thread_self();
+
+    return t && atomic_load(&t->program.asked) && !atomic_load(&t->program.interrupted);
 }

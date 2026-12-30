@@ -126,6 +126,21 @@ void code_stop(Thread *t);
 void code_pause(Thread *t);
 void code_resume(Thread *t);
 
+/* From a call of the program, in the thread that runs it: from now on code_interrupt makes this thread run
+ * `function`, which is in the program. NULL: nothing any more, and what was asked is forgotten. It also says
+ * that a function that was running is over: the program may have left it by longjmp. A new code_run begins
+ * without one. ERROR_NOT_SUPPORTED: on the Nano. */
+Error code_set_interrupt(void (*function)(void));
+
+/* Asks t to run its function: now if the program's own instructions are running, else at the end of its call,
+ * which is woken, or of its pause. While the function runs it isn't interrupted: it runs once more after it
+ * returns, however many times it was asked. True: nothing runs yet, so it will run as soon as it can. False:
+ * it is running, or there is none. t must not have ended; it may be this thread. */
+bool code_interrupt(Thread *t);
+
+/* In a call: will the function run as soon as this call ends? Then a call that waits should end. */
+bool code_interrupt_waits(void);
+
 /* Only inside code_run: are all these bytes in the program's variables, code (not for writing), the stack
  * of one of its threads that are in code_run, or what code_add_memory gave it? True for size 0. */
 bool code_owns_memory(const void *p, size_t size, bool write);

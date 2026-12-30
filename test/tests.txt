@@ -56,6 +56,7 @@ program             test/nano/program.c
 protection          test/nano/protection.c
 pause               test/platform/pause.c
 position            test/platform/position.c
+interrupted         test/platform/interrupt.c           not-threads skip
 log-speed           test/nano/log-speed.c               fresh
 stuck               test/platform/stuck.c               not-threads fresh
 priority            test/nano/priority.c                fresh

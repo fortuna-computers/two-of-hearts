@@ -64,6 +64,8 @@ typedef struct {
     int signal;
     uintptr_t address;     /* what it was reading or writing */
     uintptr_t instruction; /* where it was, 0 if unknown */
+    uintptr_t stack;       /* its stack pointer, 0 if unknown */
+    bool from_linux;       /* not an access: Linux itself couldn't go on, as when a signal finds no room */
     enum { ACCESS_UNKNOWN, ACCESS_READ, ACCESS_WRITE } access;
     bool refused; /* by checks.c: the processor would have allowed it */
 } Fault;
@@ -96,6 +98,9 @@ typedef struct {
     atomic_bool paused;   /* the thread waits in park, or for ever in on_freeze */
     atomic_uintptr_t place; /* where it is, as a position in the program's file, or 0: unknown. Old while the
                              * program's instructions run */
+    void (*_Atomic interrupt)(void); /* what code_interrupt runs, or NULL. Changed with the mutex held */
+    atomic_bool asked;       /* to run it, and it hasn't begun; set with the mutex held */
+    atomic_bool interrupted; /* it is running, or the program left it by longjmp */
     bool running;         /* inside code_run; needs the mutex */
     Code *code;
     GateHandler *handler;
@@ -126,12 +131,16 @@ struct Thread {
 Thread *thread_create_for(Code *code, const char *name, void (*run)(void *), void *arg, size_t stack,
                           int priority);
 
-/* Makes code_stop and code_pause work. */
+/* Makes code_stop, code_pause and code_interrupt work. */
 void code_init(void);
 
 /* The signal that takes a thread out of its program, or pauses it there. Linux itself hardly uses it, and gdb lets
  * it pass without stopping. */
 #define STOP_SIGNAL SIGURG
+
+/* The signal that runs the program's function in the middle of its instructions (code_interrupt). gdb stops at it,
+ * unless told not to (doc/internals/emulator.md). */
+#define INTERRUPT_SIGNAL (SIGRTMIN + 1)
 
 /* For a signal's handler: if this thread was running a program, ends it as crashed and doesn't
  * return. */

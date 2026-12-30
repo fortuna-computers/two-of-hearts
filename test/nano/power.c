@@ -44,16 +44,13 @@ static void run_restart(void)
     mem_free(file);
 }
 
-static Driver *const only_rtc[] = { &rtc_driver.common, NULL };
-
 void kernel_main(void)
 {
     Stream *power;
 
     resolver_init();
     modules_init();
-    /* The restart is checked with everything running; the others need only the clock. */
-    drivers_start(strcmp(test_argument, "restart") == 0 ? platform_drivers : only_rtc);
+    drivers_start(platform_drivers);
     if (strcmp(test_argument, "restart") == 0) {
         set_clock();
         CHECK(stream_open("/dev/power", OPEN_WRITE, &power, 0) == OK);

@@ -18,6 +18,18 @@ uintptr_t interrupted_instruction(const void *context)
 #endif
 }
 
+static uintptr_t stack_pointer(const ucontext_t *context)
+{
+#if defined(__aarch64__)
+    return context->uc_mcontext.sp;
+#elif defined(__x86_64__)
+    return (uintptr_t)context->uc_mcontext.gregs[REG_RSP];
+#else
+    (void)context;
+    return 0;
+#endif
+}
+
 /* Each processor tells in its own way whether it was writing. */
 static void read_access(const ucontext_t *context, Fault *fault)
 {
@@ -48,7 +60,9 @@ static void on_fault(int signal, siginfo_t *info, void *context)
 {
     uintptr_t address = (uintptr_t)info->si_addr;
     Fault fault = { .signal = signal, .address = address,
-                    .instruction = interrupted_instruction(context) };
+                    .instruction = interrupted_instruction(context),
+                    .stack = stack_pointer(context),
+                    .from_linux = signal == SIGSEGV && info->si_code == SI_KERNEL };
 
     read_access(context, &fault);
     code_fault(&fault);
@@ -86,6 +100,8 @@ void fault_init(void)
     };
     void *unused[1];
 
+    /* Its function would run on the stack of the fault. */
+    sigaddset(&action.sa_mask, INTERRUPT_SIGNAL);
     fault_stack_set(main_stack, sizeof main_stack);
     for (size_t i = 0; i < sizeof signals / sizeof signals[0]; i++)
         sigaction(signals[i], &action, NULL);

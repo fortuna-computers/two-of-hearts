@@ -45,6 +45,9 @@ kernel may use is in its [`platform_limits.h`](#platform_limitsh).
 - [`code_thread_create`](#code_thread_create): starts a further thread of it.
 - [`code_stop`](#code_stop): ends it from outside.
 - [`code_pause`](#code_pause): pauses it (with `code_resume`).
+- [`code_set_interrupt`](#code_set_interrupt): gives the function of the program that can interrupt it.
+- [`code_interrupt`](#code_interrupt): runs that function now.
+- [`code_interrupt_waits`](#code_interrupt_waits): tells whether it will run when this call ends.
 - [`code_owns_memory`](#code_owns_memory): tells whether an address is the program's.
 - [`code_context`](#code_context): tells which program this thread is in.
 - [`code_stack_has`](#code_stack_has): tells whether an address was in its stack.
@@ -522,6 +525,81 @@ Several pauses count as one, and one `code_resume` ends them. `code_stop` also e
 program.
 
 The time goes on: a sleep that ends during the pause is over when the program continues.
+
+## code_set_interrupt
+
+### Synopsis
+
+```c fragment
+Error code_set_interrupt(void (*function)(void));
+```
+
+### Description
+
+Gives the function of the program that [`code_interrupt`](#code_interrupt) runs in this thread. Each thread has its
+own, and a new [`code_run`](#code_run) begins without one.
+
+It also says that a function that was running is over. A program can leave the function by `longjmp`, which the
+platform can't see: until this is called again, the thread isn't interrupted. What was asked meanwhile then runs the
+new function, at the end of the call.
+
+### Parameters
+
+- `function`: a function of the program. It gets nothing. The platform doesn't check the address: a wrong one crashes
+  the program when it runs. NULL: nothing interrupts any more, and what was asked is forgotten.
+
+### Return value
+
+`OK`, or `ERROR_NOT_SUPPORTED`: the Nano can't do it yet.
+
+### Notes
+
+Only from a handler, in the thread that runs the program. Elsewhere it is a kernel crash.
+
+## code_interrupt
+
+### Synopsis
+
+```c fragment
+bool code_interrupt(Thread *t);
+```
+
+### Description
+
+Asks `t` to run its function, and doesn't wait for it. When it runs depends on what the program is doing:
+
+- Its own instructions are running: at once, even in the middle of a calculation, which then goes on with nothing
+  changed.
+- It is in a call to the kernel: when the call ends, before the program goes on. `t` is woken, as with `thread_wake`,
+  so that a call that waits can end early ([`code_interrupt_waits`](#code_interrupt_waits)).
+- It is paused: after [`code_resume`](#code_pause).
+- The function itself is running: once more after it returns, however many times it was asked. It never runs inside
+  itself.
+
+The function can call the kernel, and be paused, stopped or crash, as any other part of the program. It uses the
+stack of the thread. If there is no room for it, the program ends as `CODE_CRASHED`, with `stack overflow`.
+
+### Parameters
+
+- `t`: a thread that hasn't ended. It may be the current one.
+
+### Return value
+
+True: the function isn't running, and will run as soon as it can. False: it is running, or there is none, which is
+always so on the Nano for now.
+
+## code_interrupt_waits
+
+### Synopsis
+
+```c fragment
+bool code_interrupt_waits(void);
+```
+
+### Description
+
+For a handler that waits: tells whether the program's function will run as soon as this call ends. Then the call
+should end. It is false in the calls that the function itself makes.
 
 ## code_owns_memory
 

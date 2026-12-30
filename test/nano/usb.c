@@ -17,8 +17,6 @@
 #define SETTLE_LIMIT_US (15 * 1000 * 1000)
 #define BACK_US (5 * 1000 * 1000)
 #define MEMORY_SLACK 1024
-#define FREED_US (500 * 1000)
-#define STAYS_MS 500
 #define LIST_MAX 16
 /* The devices take about a second to be found. This many stops for each round, spread over that. */
 #define EARLY_STOPS 2
@@ -84,32 +82,6 @@ static size_t free_memory(void)
     return heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
 }
 
-/* After a restart: the last requests and closings end a little later. Returns what is free once it
- * is about as much as `wanted`, or after FREED_US. */
-static size_t free_memory_back(size_t wanted)
-{
-    uint64_t start_us = time_now_us();
-    size_t now = free_memory();
-
-    while ((now + MEMORY_SLACK < wanted || now > wanted + MEMORY_SLACK) &&
-           time_now_us() - start_us < FREED_US) {
-        thread_sleep(10);
-        now = free_memory();
-    }
-    return now;
-}
-
-/* Until the list is this one, for at most BACK_US. */
-static void wait_back(Interfaces *now, const Interfaces *wanted)
-{
-    uint64_t start_us = time_now_us();
-
-    do {
-        thread_sleep(5);
-        read_interfaces(now);
-    } while (!same(now, wanted) && time_now_us() - start_us < BACK_US);
-}
-
 /* While the library is still finding the devices. */
 static void test_early_stops(int count)
 {
@@ -146,11 +118,15 @@ void kernel_main(void)
         uint64_t start_us = time_now_us();
         CHECK(driver_restart(&usb_driver) == OK);
         uint64_t restarted_us = time_now_us();
-        wait_back(&now, &first);
+        do {
+            thread_sleep(5);
+            read_interfaces(&now);
+        } while (!same(&now, &first) && time_now_us() - restarted_us < BACK_US);
         uint64_t back_us = time_now_us();
         CHECK(same(&now, &first));
 
-        size_t free_now = free_memory_back(free_first);
+        thread_sleep(500); /* the last requests and closings end */
+        size_t free_now = free_memory();
         log_info("test", "%d: restarted in %u ms, all back %u ms later, %d bytes less", round,
                  (unsigned)((restarted_us - start_us) / 1000),
                  (unsigned)((back_us - restarted_us) / 1000), (int)(free_first - free_now));
@@ -158,10 +134,7 @@ void kernel_main(void)
     }
 
     test_early_stops(rounds * EARLY_STOPS);
-    wait_back(&now, &first);
-    CHECK(same(&now, &first));
-    thread_sleep(STAYS_MS);
-    read_interfaces(&now);
+    wait_settled(&now);
     CHECK(same(&now, &first));
 
     drivers_stop();

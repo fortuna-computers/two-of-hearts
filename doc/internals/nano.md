@@ -750,9 +750,6 @@ software keeps. After a crash the PC asks for it with `restart empty` in kshell.
 before a test with the mark `reset`, and after one that gives no result within 30 seconds or leaves the board without an
 answer; a normal start comes first then, and it takes about 4 seconds in all.
 
-A test of a driver starts only the drivers that it needs, such as only the clock's. Stopping all of them may
-wait up to 1.9 s for the C6, which is still connecting ([When it fails](#when-it-fails)).
-
 For each failed test, what the board wrote is shown.
 
 All the tests together should take at most 5 minutes, restarts included, building and flashing not. Passing that

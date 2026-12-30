@@ -76,6 +76,11 @@
               planned: true
               model: opus
               needs: ["3.6.3.2", "3.6.3.3", "3.7.1.1", "3.7.1.2"]
+        - id: "3.7.5"
+          title: "The board's longest tests take less time: they wait for what they need, not for a fixed time"
+          designed: true
+          planned: true
+          needs: ["3.7.4"]
 - id: "4"
   title: Kshell and kshell terminal
   subtasks:
@@ -86,6 +91,11 @@
           title: "Kshell: `ps 12` in detail: what each thread waits for, who holds the lock, what is open, the address in the code; also after a crash"
           designed: true
           subtasks:
+            - id: "4.3.9.3"
+              title: "Kshell: `ps 12` shows it"
+              planned: true
+              model: sonnet
+              needs: ["4.3.9.2"]
             - id: "4.3.9.4"
               title: "PC tool: the functions' names in `ps 12`"
               planned: true
@@ -171,11 +181,6 @@
               designed: true
               design: .claude/modules/kernel/process.md
               subtasks:
-                - id: "7.8.5.4.1"
-                  title: "Platform: a function that interrupts a program, on the PC"
-                  planned: true
-                  model: opus
-                  conflicts_with: ["4.3.9.1"]
                 - id: "7.8.5.4.2"
                   title: "Platform: a function that interrupts a program, on the Nano"
                   planned: true

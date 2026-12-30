@@ -76,7 +76,7 @@ kshell>
   `wram`.
 - `exit`, `run`, `kill`, `date`, all that works with [paths](#files-and-other-resources), most actions of `do` and
   most changes of `set` say `not after a crash`, and Tab completes no paths.
-- Where a list or a text was damaged, `show` says so, and `ps 12` says `damaged from here on`.
+- Where a list or a text was damaged, `show` says so.
 - `restart` starts the computer again. In the emulator, Ctrl-C or closing the window ends it.
 - The functions that led to the crash are only in the terminal, above kshell.
 
@@ -383,51 +383,15 @@ folder, but not those above it. When they work, `unset`, `rm` and `mkdir` print 
 `ps` has a line for each program: its number, its name, the processor time it has used, and
 the most it has ever used of its stack, in bytes. `ending` marks one that was stopped, or ended
 itself, but isn't gone yet. The time is that of all its [threads](../internals/process.md#threads), and the stack that
-of the main one. `kernel` marks a part of the kernel that is in the list because it can start programs, such as
-`pc-link`, which does it for a PC: it can't be ended or paused.
+of the main one. `ps 12` shows the same for one program, and then a line for each of its threads. `kernel` marks a part
+of the kernel that is in the list because it can start programs, such as `pc-link`, which does it for a PC: it can't be
+ended or paused.
 
 ```
 number  name                                     time  stack used
      1  pc-link                                     -  -  kernel
      2  hello                                 0.013 s  9984 of 262144
 ```
-
-`ps 12` shows what one program and each of its threads are doing:
-
-```
-number      12
-name        player
-time        3.120 s
-state       running
-memory      412 KB: 280 KB of code, variables and stacks, 132 KB in 2 pieces
-open        /sd/song.wav         stream
-            /shared/list         database, inherited
-thread 1    main: 9984 of 262144 bytes of stack, 2.900 s
-            waiting 40 s for the lock of /shared/list, held by process 15, thread 2
-            at 0x178
-thread 2    decode: 3120 of 65536 bytes of stack, 0.220 s
-            has the lock of /sd/song.wav
-            at 0x2f4
-```
-
-| Line | What it says |
-|---|---|
-| `state` | `running`; `paused`, only by [`/proc/12/pause`](../internals/process.md#pausing-one), not because kshell is open; or `ending` |
-| `memory` | all that it has; the pieces are what it [asked for](../internals/process.md#more-memory) while it ran |
-| `open` | what it has open, by the path that it opened it with, and as what: `stream`, `block`, `database`, or `keys` for a listing. `inherited`: it was opened by the program that started it. `(no path)`: it has none. `nothing`: it has nothing open |
-| `thread` | its number and name (`main` for the first one), the most stack it has used, and its processor time |
-| `waiting ... for` | what the thread waits for; `and 2 more` when it waits for several things at once. For a lock, who has it: a process and its thread, `this program`, or only a process when it is a part of the kernel |
-| `sleeping for` | it sleeps |
-| `has the lock of` | a [lock](../internals/process.md#locks) that the thread has, one line for each |
-| `at` | where in the program's file the thread is. It is missing when that isn't known |
-
-- A thread that doesn't wait has no line about it.
-- The time of a wait is that of the present call only, so a program that calls again and again with a time limit
-  never shows a long one. It includes the time spent in kshell.
-- In a call to the library, the position is that of the library's function that made it, not of who called that
-  function.
-- A part of the kernel has only `number`, `name`, `kernel yes` and `open`.
-- At most 64 threads and 64 open things are listed, and then how many more there are.
 
 `kill 12` ends a program, also one that is paused or stuck, and prints `12 ended`. If it isn't gone
 after a second, it prints `12 is ending`.

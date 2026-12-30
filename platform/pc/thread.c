@@ -59,7 +59,9 @@ void threads_freeze(void)
 
     if (atomic_exchange(&frozen, true))
         return;
-    sigaddset(&action.sa_mask, STOP_SIGNAL); /* it would take the thread out of on_freeze */
+    /* They would take the thread out of on_freeze. */
+    sigaddset(&action.sa_mask, STOP_SIGNAL);
+    sigaddset(&action.sa_mask, INTERRUPT_SIGNAL);
     sigaction(FREEZE_SIGNAL, &action, NULL);
     /* Not opendir: it allocates memory. */
     int fd = open("/proc/self/task", O_RDONLY | O_DIRECTORY | O_CLOEXEC);

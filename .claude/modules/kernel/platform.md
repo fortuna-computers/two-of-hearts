@@ -26,7 +26,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/pc/window.c`, `window-none.c` | The SDL3 window; what replaces it in a build without SDL3 |
 | `platform/pc/fault.c` | Faults end the program that made them, or become kernel crashes |
 | `platform/pc/test-load.c`, `platform/nano/test-load.c` | Loads a test of the kernel; on the Nano also the empty start (3.7.3.1, 3.7.3.2) |
-| `platform/pc/code.c` | Programs: load, run, stop, pause, whose memory it is, and where one crashed |
+| `platform/pc/code.c` | Programs: load, run, stop, pause, interrupt, whose memory it is, and where one crashed |
 | `platform/pc/tsan.c` | What ThreadSanitizer needs before a `siglongjmp` |
 | `platform/pc/checks.c` | The memory checks that programs call in `make test-memory` |
 | `platform/nano/platform_types.h`, `nano.h` | The Nano's locks; what its files share |
@@ -65,6 +65,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `test/pc/crashes.sh`, `misuse.c`, `crash.c` | What must end in a kernel crash, also with the window |
 | `test/programs/*.c` | The programs of the tests, one behavior each. `start.c` and `program.h` go into all: the start, the gate, the mark |
 | `test/platform/code.c`, `pause.c`, `stuck.c`, `test/running.h` | Programs that behave, that crash, that are stopped and paused, on both platforms. `stuck.c` has what ThreadSanitizer can't run (`not-threads` in `tests.txt`) |
+| `test/platform/interrupt.c`, `test/programs/interrupted.c`, `interrupted.h` | A function of the program that interrupts it (7.8.5.4.1), `interrupted` in `tests.txt` |
 | `test/platform/threads.c`, `test/programs/threads.c`, `threads.h` | Several threads in one program (7.8.4.1) |
 | `test/platform/position.c`, `test/programs/position.c`, `position.h` | Where a thread is in its code (4.3.9.1); after a crash, the case `positions` of `test/pc/crash.c` |
 | `test/nano/kshell-program.c` | Kshell on the board with a stuck program: paused while it is open, and then it goes on |
@@ -77,7 +78,6 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 
 ## Decisions
 
-- **2026-12-30, A test of a driver starts only the drivers that it needs (3.7.5).** Why: stopping them all may wait for the C6, which is still connecting. The runner of the board's tests stayed as it was: its two ways to restart after a `restart` in kshell take about the same time.
 - **2026-12-30, The position of a program's thread, as built (4.3.9.1).** What it says is in `doc/internals/platform.md` "thread_position".
   - The emulator keeps the position in the file, not the address. Why: whoever asks then needs no lock, and not the `Code`, which may be going away.
   - `on_freeze` sets `paused` once it has noted the place. Why: the signal comes a little after `threads_freeze` returns, and until then the old place would be a wrong answer.

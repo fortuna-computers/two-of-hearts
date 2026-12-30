@@ -735,6 +735,25 @@ void wait_paused(void)
     end_asking();
 }
 
+/* ---- Interrupting: not built yet (7.8.5.4.2) ---- */
+
+Error code_set_interrupt(void (*function)(void))
+{
+    (void)function;
+    return ERROR_NOT_SUPPORTED;
+}
+
+bool code_interrupt(Thread *t)
+{
+    (void)t;
+    return false;
+}
+
+bool code_interrupt_waits(void)
+{
+    return false;
+}
+
 /* ---- Where it is ---- */
 
 /* Of a thread that isn't running, in the program's own instructions. */

@@ -15,7 +15,6 @@
 #define READY_US (10 * 1000 * 1000)
 #define FAULT_US (60 * 1000 * 1000)
 #define MEMORY_SLACK 1024
-#define FREED_US (500 * 1000)
 
 static Driver *const only_c6[] = { &c6_driver, NULL };
 
@@ -23,21 +22,6 @@ static size_t free_memory(void)
 {
     threads_free_ended();
     return heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
-}
-
-/* After a restart: what ended gives its memory back a little later. Returns what is free once it is
- * about as much as `wanted`, or after FREED_US. */
-static size_t free_memory_back(size_t wanted)
-{
-    uint64_t start_us = time_now_us();
-    size_t now = free_memory();
-
-    while ((now + MEMORY_SLACK < wanted || now > wanted + MEMORY_SLACK) &&
-           time_now_us() - start_us < FREED_US) {
-        thread_sleep(10);
-        now = free_memory();
-    }
-    return now;
 }
 
 /* Returns how long it took. */
@@ -73,7 +57,8 @@ static void test_restarts(int rounds)
     for (int round = 1; round <= rounds; round++) {
         unsigned restart_ms = restart();
         ready_ms = wait_ready();
-        size_t free_now = free_memory_back(free_first);
+        thread_sleep(500);
+        size_t free_now = free_memory();
         log_info("test", "%d: restarted in %u ms, ready %u ms later, %d bytes less", round,
                  restart_ms, ready_ms, (int)(free_first - free_now));
         CHECK(free_now + MEMORY_SLACK >= free_first && free_now <= free_first + MEMORY_SLACK);

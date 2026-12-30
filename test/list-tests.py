@@ -33,8 +33,9 @@ def read_list(nano):
         for path in sorted((ROOT / folder).glob("*.c")):
             if str(path.relative_to(ROOT)) not in listed:
                 sys.exit(f"{path.relative_to(ROOT)} isn't in {LIST}")
-    return [test for test in tests
-            if not (test[2] == "skip" if nano else test[1].startswith("test/nano/"))]
+    if nano:
+        return [test for test in tests if test[2].removeprefix("not-threads").strip() != "skip"]
+    return [test for test in tests if not test[1].startswith("test/nano/")]
 
 
 def main():
