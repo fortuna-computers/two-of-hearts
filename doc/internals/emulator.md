@@ -618,6 +618,9 @@ testing 85 s, building 48 s, total 133 s
 
 - The seconds after `passed` are only of the tests.
 - `testing` is from the first suite's start to the last one's end. Flashing counts as building.
+- Testing should take at most 5 minutes. Passing that is no failure: after the times, a line says by how much,
+  such as `over the limit: testing took 325 s, 25 s more than 300 s`. The board's tests have the same limit of
+  their own, and [say so](nano.md#tests) under the line of their suite.
 - All that each suite wrote is in `build/test-all/`, in `<suite>.build` and `<suite>.log`.
 
 `make` compiles on all the cores. `make -j1` compiles one file at a time.

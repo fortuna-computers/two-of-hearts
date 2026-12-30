@@ -712,9 +712,16 @@ answer; a normal start comes first then, and it takes about 4 seconds in all.
 
 For each failed test, what the board wrote is shown.
 
-All the tests together may take 5 minutes, restarts included, building and flashing not. When they pass
-that, the run stops and fails, and says which tests are missing. A test that was still running then
-is one of those, not one that failed.
+All the tests together should take at most 5 minutes, restarts included, building and flashing not. Passing that
+is no failure: the other tests still run, and the run ends with how long it took and by how much that
+is over the limit:
+
+```
+all 80 passed, 325 s
+over the limit: the board's tests took 325 s, 25 s more than 300 s
+```
+
+The limit of a single test, 30 seconds, does make it fail.
 
 The tests are listed in `test/tests.txt`, in the order they run, with a mark if they
 need one:

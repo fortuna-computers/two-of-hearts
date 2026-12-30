@@ -805,3 +805,7 @@
   title: Trial of vcc (https://github.com/sergev/vcc) as the compiler on the board
   parent: "9"
   done: 2026-12-30
+- id: "3.7.4"
+  title: "Tests that pass their 5 minutes all run and don't fail for it: the end of the run says that the limit was passed, and by how much"
+  parent: "3.7"
+  done: 2026-12-30

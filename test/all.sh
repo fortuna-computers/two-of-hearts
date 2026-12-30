@@ -2,7 +2,7 @@
 # all.sh: builds all the suites, then runs them: those of the PC one after the other, and at the
 # same time the board's, which leaves the PC almost idle. Prints what failed, then the times. A
 # suite that fails, or doesn't build, doesn't stop the others. The logs stay in build/test-all.
-# `make test-all` calls it.
+# Passing the 5 minutes of testing is said at the end, and is no failure. `make test-all` calls it.
 cd "$(dirname "$0")/.." || exit 1
 unset MAKEFLAGS MFLAGS MAKELEVEL  # of the make that called: each make here has its own jobs
 # Once here, instead of in each make for the board. Without IDF, the board's build says so.
@@ -11,6 +11,7 @@ unset MAKEFLAGS MFLAGS MAKELEVEL  # of the make that called: each make here has 
 pc_suites="test test-threads test-memory test-small"
 board_suite=nano-test
 logs=build/test-all
+limit=300  # Andre's, for testing, without building
 rm -rf "$logs"
 mkdir -p "$logs"
 
@@ -74,9 +75,12 @@ for suite in $pc_suites $board_suite; do
         flashed=$(grep '^flashed in' "$logs/$suite.build")
         result=$(grep -E '^(all [0-9]+ passed|[0-9]+ of [0-9]+ failed|stopped)' "$logs/$suite.log" | tail -1)
         printf '%-13s %s (built in %s s%s)\n' $suite "${result:-no result}" "${built[$suite]}" "${flashed:+, of which $flashed}"
+        grep -a '^over the limit' "$logs/$suite.log" | sed 's/^/              /'
     else
         printf '%-13s not built\n' $suite
     fi
 done
-echo "testing $((SECONDS - building)) s, building $building s, total $SECONDS s"
+testing=$((SECONDS - building))
+echo "testing $testing s, building $building s, total $SECONDS s"
+[ $testing -gt $limit ] && echo "over the limit: testing took $testing s, $((testing - limit)) s more than $limit s"
 exit $failed

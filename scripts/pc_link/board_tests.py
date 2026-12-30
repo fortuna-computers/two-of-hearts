@@ -24,7 +24,7 @@ BEFORE = "before: "  # of an expected text: it comes before the CRASH line
 SILENT_S = 1  # after a crash: a board that restarts writes again sooner
 GOES_ON_S = 5  # so much longer, a board that still writes will not stop
 RESTARTED = "the board restarted"
-ALL_S = 300  # Andre's limit for all the tests, resets included
+ALL_S = 300  # Andre's limit for all the tests, resets included. Passing it is only said, at the end
 
 
 class Test:
@@ -212,9 +212,8 @@ def explain_end(board, error, first):
 
 
 class Result:
-    def __init__(self, problem, answered=False, refused=False, restarted=False, timed_out=False, crashed=False):
+    def __init__(self, problem, answered=False, refused=False, restarted=False, crashed=False):
         self.problem = problem  # or None
-        self.timed_out = timed_out  # nothing came in the time it was given
         self.crashed = crashed  # so only kshell is left there
         self.answered = answered  # the board is ready for another test
         self.refused = refused  # the test didn't even begin
@@ -226,18 +225,18 @@ def start_test(board, name, seconds=None):
     kernel_tests.call(board, "test_run", name.partition(":")[2], seconds=seconds)
 
 
-def run_test(pool, board, test, first, seconds):
+def run_test(pool, board, test, first):
     """first: the line of the log where it begins."""
     try:
         send_test(board, test.name)
     except (Refused, TimeLimit) as error:
         return Result(f"sending it: {error}", refused=True)
     # In another thread: while kshell is open the answer waits, and so would this one.
-    running = pool.submit(start_test, board, test.name, seconds)
+    running = pool.submit(start_test, board, test.name, TEST_S)
     try:
         if test.keys and not test.expects:
             return Result(type_keys(board, test, first))  # the last answer is the test's result
-        running.result(seconds)
+        running.result(TEST_S)
         if test.mark == "restarts":
             return Result("it didn't restart", answered=True)
         return Result("it didn't crash" if test.expects else None, answered=True)
@@ -248,7 +247,7 @@ def run_test(pool, board, test, first, seconds):
     except Crashed:
         return Result(judge_crash(board, test, first) or type_keys(board, test, first), crashed=True)
     except (TimeLimit, TimeoutError):  # the second one also counts the time that kshell is open
-        return Result("no result in time", timed_out=True)
+        return Result("no result in time")
     except LinkEnded as error:
         problem = explain_end(board, error, first)
         if test.mark == "restarts" and problem == RESTARTED:
@@ -319,9 +318,8 @@ class Battery:
         self.fresh = False
         self.whole = True
 
-    def run(self, test, end):
-        """Returns what went wrong, or None, and what the board wrote. Returns None alone if the time
-        of all the tests ended before this one did: that says nothing about it."""
+    def run(self, test):
+        """Returns what went wrong, or None, and what the board wrote."""
         if not self.board or test.mark == "reset":
             self.reset()
         elif self.whole or test.mark == "restarted" or (not self.fresh and
@@ -329,14 +327,11 @@ class Battery:
             self.restart()
         while True:
             first = len(self.board.log)
-            seconds = max(min(TEST_S, end - time.monotonic()), 0.1)
-            result = run_test(self.pool, self.board, test, first, seconds)
+            result = run_test(self.pool, self.board, test, first)
             if not result.refused or self.fresh:
                 break
             self.reset()  # after a test that called parts_crashed no action runs
         self.fresh = False
-        if result.timed_out and seconds < TEST_S:
-            return None
         output = read_output(self.board, first) if result.problem else []
         if result.restarted:
             self.join()
@@ -354,16 +349,10 @@ def run_tests(port, names):
     battery = Battery(port)
     failed = 0
     start = time.monotonic()
-    left = list(tests)
     try:
-        while left and time.monotonic() < start + ALL_S:
-            test = left.pop(0)
+        for test in tests:
             test_start = time.monotonic()
-            outcome = battery.run(test, start + ALL_S)
-            if outcome is None:
-                left.insert(0, test)
-                break
-            problem, output = outcome
+            problem, output = battery.run(test)
             seconds = time.monotonic() - test_start
             if problem:
                 failed += 1
@@ -376,11 +365,11 @@ def run_tests(port, names):
     finally:
         battery.close()
 
-    total = time.monotonic() - start
-    if left:
-        print(f"stopped after {total:.0f} s, the limit; not run: {' '.join(t.name for t in left)}")
+    total = round(time.monotonic() - start)
     if failed:
-        print(f"{failed} of {len(tests)} failed, {total:.0f} s")
-    elif not left:
-        print(f"all {len(tests)} passed, {total:.0f} s")
-    return not failed and not left
+        print(f"{failed} of {len(tests)} failed, {total} s")
+    else:
+        print(f"all {len(tests)} passed, {total} s")
+    if total > ALL_S:  # test/all.sh looks for these first words
+        print(f"over the limit: the board's tests took {total} s, {total - ALL_S} s more than {ALL_S} s")
+    return not failed
