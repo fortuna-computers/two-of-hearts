@@ -158,3 +158,9 @@ Behavior: `doc/internals/net.md`.
   - An empty `country` leaves the present one in the driver until a restart. Why: the driver has no call to take it back.
   - The thread calls `wifi_leave` before each join. Why: no late event of the network before is then taken for one of the new one.
   - One search serves `nearby` and the choice of a known network, always asked for 30 s and stopped when nobody wants it. Why: the driver has only one at a time.
+- **2026-12-30, What building the clock settled (7.15.8).** (Claude's picks, not asked.)
+  - The file is `net-clock.c`. Why: `kernel/clock.h` exists, and `#include "clock.h"` inside `kernel/net/` would find the wrong one.
+  - An empty start asks nobody, besides the emulator's `--no-net-clock`. Why: only tests start so, on the board too.
+  - Nobody is asked before the settings are read. Why: the default server would get a question that the user had turned off.
+  - An answer that comes after the settings changed is thrown away. Why: it may be of the wrong server, or not wanted any more.
+  - The thread has 8 KB of stack. Why: 4 overflowed on the Nano, while opening a path.
