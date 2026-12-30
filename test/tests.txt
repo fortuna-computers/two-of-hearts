@@ -102,6 +102,8 @@ fs-writing          test/kernel/fs-writing.c            skip
 fs-added            test/kernel/fs-added.c              skip
 settings            test/kernel/settings.c              skip
 settings-secrets    test/kernel/settings-secrets.c      skip
+settings-modules    test/kernel/settings-modules.c      skip
+settings-modules:no-card test/kernel/settings-modules.c skip
 ramdisk             test/kernel/ramdisk.c               skip
 ramdisk-shared      test/kernel/ramdisk-shared.c        skip
 ipc                 test/kernel/ipc.c                   skip
@@ -132,6 +134,7 @@ database-text       test/kernel/database-text.c            skip
 database-files-text test/kernel/database-files-text.c   skip
 system-devices      test/kernel/system-devices.c        fresh
 system-log          test/kernel/system-log.c            skip
+system-time-zone    test/kernel/system-time-zone.c      skip
 system-programs     test/kernel/system-programs.c       fresh
 i2c-module          test/kernel/i2c-module.c            skip
 network             test/kernel/network.c               fresh

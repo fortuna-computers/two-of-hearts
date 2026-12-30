@@ -4,8 +4,8 @@ What you choose for the computer and its programs is kept on the SD card, in the
 for the system, `/sd/settings/system`, and one for each program, such as `/sd/settings/editor`. They hold only what you
 changed: the rest are defaults, which come with the computer, in `/rom/settings`.
 
-`/settings` shows the two together, and that is where to look and to change. The settings of the system don't do
-anything yet: the parts of the computer that will use them aren't ready.
+`/settings` shows the two together, and that is where to look and to change. Of the system there is only the
+[time zone](#the-time-zone) yet.
 
 ## Looking and changing
 
@@ -22,6 +22,19 @@ tab is 4
 `edit /settings/editor` opens all of them as text. Only what you change there is saved.
 
 Without a card, everything has its default, and saving says `no card to save the settings on`.
+
+## The time zone
+
+The computer uses UTC until you say how far your time is from it. In Brazil:
+
+```
+kshell> set /settings/system system/time_zone "-03:00"
+system/time_zone is "-03:00"
+```
+
+It goes from `-12:00` to `+14:00`, always with the sign and two digits on each side, and counts at once: in `date`, in
+`ls`, and in the dates that a PC sees on the card. There is no summer time: change it by hand. If it is written in
+another way, the computer uses UTC, and the log says so.
 
 ## Passwords
 

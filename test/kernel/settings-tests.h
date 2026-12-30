@@ -8,7 +8,7 @@
 #include "log.h"
 #include "memory-cards.h"
 #include "rom.h"
-#include "settings/settings.h"
+#include "settings.h"
 #include "stream.h"
 
 static inline Error try_put(const char *path, const char *text)
@@ -98,6 +98,17 @@ static inline unsigned logged(const char *text)
         count++;
     mem_free(all);
     return count;
+}
+
+/* The most that a thread needed, for the size of its stack in platform_limits.h. */
+static inline void log_stack(const char *thread)
+{
+    static ThreadInfo list[64];
+    size_t count = threads_list(list, 64);
+
+    for (size_t i = 0; i < count && i < 64; i++)
+        if (strcmp(list[i].name, thread) == 0)
+            log_info("test", "the thread %s used %u bytes of its stack", thread, (unsigned)list[i].stack_used);
 }
 
 static inline void card_in(void)

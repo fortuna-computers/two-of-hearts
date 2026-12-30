@@ -248,16 +248,6 @@
                   model: opus
                   needs: ["7.8.5.4.1", "7.8.5.4.2"]
                   conflicts_with: ["4.3.9.2"]
-    - id: "7.10"
-      title: "`settings`"
-      designed: true
-      design: .claude/modules/kernel/settings.md
-      subtasks:
-        - id: "7.10.3"
-          title: What kernel modules use to read and save their settings, and the time zone in `system`
-          planned: true
-          model: opus
-          needs: ["7.9.2", "7.10.1"]
     - id: "7.12"
       title: "`input`"
       designed: true

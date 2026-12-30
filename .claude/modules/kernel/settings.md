@@ -10,13 +10,16 @@ How it behaves: `doc/internals/settings.md`.
 
 | File | What it has |
 |---|---|
-| `kernel/settings/settings.h`, `settings.c` | `/settings`: the databases that are open (`Item`), when they are loaded and saved, the folder, the part |
+| `kernel/settings.h` | All that others call: `settings_init`, and what modules and the start use |
+| `kernel/settings/modules.c` | What modules use of `/settings/system`: reading, the values that wait, the thread that saves them |
+| `kernel/settings/settings.c` | `/settings`: the databases that are open (`Item`), when they are loaded and saved, the folder, the part |
 | `kernel/settings/layers.h`, `layers.c` | Only trees: combining the two layers, and translating changes of the whole to changes of the user's |
 | `kernel/settings/user-file.h`, `user-file.c` | The file in `/sd/settings`: looking, reading, saving, the encrypted one too |
 | `kernel/settings/secrets.h`, `secrets.c` | Encrypting and decrypting, only bytes, and the key in the NVRAM |
 | `kernel/stored.h`, `stored.c` | The NVRAM for all the kernel's modules (`doc/internals/stored.md`) |
 | `third_party/monocypher/` | The encryption, unchanged (its README) |
-| `rom/settings/system` | The defaults of the system; only a comment until 7.10.3 |
+| `rom/settings/system` | The defaults of the system: the time zone |
+| `test/kernel/settings-modules.c` | Reading, late saves, the stop, with a card and without |
 | `test/kernel/settings-layers.c` | Each rule and each kind of change, on trees. Only in the emulator |
 | `test/kernel/secrets.c` | The encryption, with a public example. Also on the board |
 | `test/kernel/settings-secrets.c` | `/settings/secrets`, with a card in memory and an NVRAM that is a variable. Also on the board |

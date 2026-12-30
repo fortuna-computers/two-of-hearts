@@ -1063,6 +1063,8 @@ names, so a new platform writes one too. The emulator has the same values as the
 | `PC_LINK_WORK_THREADS_MAX` | the most: another is created when all are busy | 32 |
 | `NET_STACK_SIZE` | of `net`, which [connects](net.md#inside) | 4 KB |
 | `PROCESS_STACK_SIZE` | of `process`, which [ends programs by force](process.md#when-the-parent-ends) | 4 KB |
+| `SETTINGS_STACK_SIZE` | of `settings`, which [saves the settings](settings.md#for-the-kernels-modules) of modules | 8 KB |
+| `TIME_ZONE_STACK_SIZE` | of `time-zone`, which follows [its changes](system.md#the-time-zone) | 4 KB |
 | `PROGRAM_STACK_SIZE` | the stack of a [program](process.md)'s main thread, and of the others that don't ask for a size | 64 KB |
 | `THREAD_KERNEL_STACK_SIZE` | what each [further thread](process.md#threads) of a program takes besides its stack: another one, for its calls. The PC only counts it | 20 KB |
 | `PROGRAM_MEMORY_FIRST` | the first piece of [`memory_more`](process.md#more-memory); a power of two | 64 KB |

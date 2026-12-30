@@ -92,6 +92,13 @@ expect_crash misuse write-takes-nothing 'stream_write: the module said ok, and t
 expect_crash misuse write-takes-less 'bytes_write: the module said ok, and took 2 bytes of 3'
 expect_crash misuse map-gives-nothing 'block_map: the module said ok and gave no memory'
 expect_crash misuse change-bad-key 'resolver_changed: "volume/" isn'"'t a key"
+expect_crash misuse settings-int-early 'settings_int("audio/volume") before settings_start'
+expect_crash misuse settings-bool-early 'settings_bool("audio/loud") before settings_start'
+expect_crash misuse settings-text-early 'settings_text("audio/name") before settings_start'
+expect_crash misuse settings-save-int-early 'settings_save_int("audio/volume") before settings_start'
+expect_crash misuse settings-save-bool-early 'settings_save_bool("audio/loud") before settings_start'
+expect_crash misuse settings-save-text-early 'settings_save_text("audio/name") before settings_start'
+expect_crash misuse settings-register-late 'settings_register after settings_start'
 
 expect_crash crash call          'CRASH: reason 42'     crash_by_call
 expect_crash crash write-to-null 'memory fault at 0x0'  write_to_null

@@ -7,9 +7,14 @@
 #include <sys/file.h>
 #include <unistd.h>
 
+#include "driver.h"
+#include "fs.h"
 #include "kernel.h"
 #include "log.h"
+#include "module.h"
 #include "pc.h"
+#include "resolver.h"
+#include "settings.h"
 #include "test.h"
 
 #define FIRST_RUN_MS 500
@@ -45,6 +50,16 @@ static void log_lines(const char *before)
         log_info("test", "%s %d", before, i);
 }
 
+/* With the card of the folder. */
+static void start_modules(void)
+{
+    resolver_init();
+    modules_init();
+    drivers_start(platform_drivers);
+    fs_start();
+    settings_start();
+}
+
 static void first_run(void)
 {
     Mark mark = describe_this_run();
@@ -53,6 +68,8 @@ static void first_run(void)
     CHECK(fd >= 0 && write(fd, &mark, sizeof mark) == sizeof mark);
     thread_sleep(FIRST_RUN_MS);
     log_lines("restart");
+    start_modules();
+    settings_save_int("test/number", 42); /* it would wait for 2 seconds */
     kernel_restart();
 }
 
@@ -70,6 +87,8 @@ static void second_run(int fd)
     CHECK(lock_fd >= 0);
     CHECK(flock(lock_fd, LOCK_EX | LOCK_NB) < 0 && errno == EWOULDBLOCK);
     log_lines("stop");
+    start_modules();
+    CHECK(settings_int("test/number", 0) == 42);
     kernel_stop();
     exit(atomic_load(&test_failures) != 0); /* not test_end, which would send what waits */
 }

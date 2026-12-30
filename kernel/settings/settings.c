@@ -1,4 +1,4 @@
-#include "settings/settings.h"
+#include "settings.h"
 
 #include <stdatomic.h>
 #include <stdio.h>

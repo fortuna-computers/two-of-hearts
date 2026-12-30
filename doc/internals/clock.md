@@ -1,8 +1,8 @@
 # clock.h
 
 The date and time for what keeps files (`kernel/clock.h`): [ramdisk](ramdisk.md) and the
-[cards](fs.md). The module [`system`](system.md#where-the-time-comes-from) gives it the time. Nobody sets the
-time zone yet, so it is UTC.
+[cards](fs.md). The module [`system`](system.md#where-the-time-comes-from) gives it the time and the
+[time zone](system.md#the-time-zone).
 
 ### clock_set_source
 
@@ -19,7 +19,8 @@ void clock_set_source(int64_t (*now)(void));
 void clock_set_zone(int minutes_east);
 ```
 
-The time zone, for the dates on cards, which are in local time: -180 in Brazil.
+The time zone, for the dates on cards, which are in local time: -180 in Brazil. `system` calls
+this at the start and at each change of the setting.
 
 ### clock_now
 

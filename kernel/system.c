@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "clock.h"
+#include "database.h"
 #include "devices/rtc.h"
 #include "kernel.h"
 #include "log.h"
@@ -14,6 +15,8 @@
 #include "process.h"
 #include "resolver.h"
 #include "resolver/folder.h"
+#include "settings.h"
+#include "stream.h"
 
 #define LAST_TIME (INT64_C(253402300800) * 1000000 - 1) /* the end of the year 9999 */
 
@@ -28,6 +31,7 @@ static int64_t start_time = CLOCK_UNKNOWN; /* when time_now_us was 0 */
 static bool trusted;
 static char last_set[DATE_SIZE]; /* for the part */
 static Device *chip;             /* or NULL */
+static int zone_minutes;         /* east, for the part */
 
 static int64_t system_time(void)
 {
@@ -213,6 +217,74 @@ static void removed_event(Device *d, bool restarting)
 }
 
 static RtcEvents rtc_events = { .common = { "rtc", added_event, removed_event } };
+
+/* ---- The time zone ---- */
+
+#define ZONE_KEY "system/time_zone"
+#define ZONE_FIRST (-12 * 60)
+#define ZONE_LAST (14 * 60)
+
+static bool is_digit(char c)
+{
+    return c >= '0' && c <= '9';
+}
+
+/* "+HH:MM" or "-HH:MM". */
+static bool read_zone(const char *text, int *minutes)
+{
+    if (strlen(text) != 6 || (text[0] != '+' && text[0] != '-') || !is_digit(text[1]) || !is_digit(text[2]) ||
+        text[3] != ':' || !is_digit(text[4]) || !is_digit(text[5]) || text[4] > '5')
+        return false;
+    *minutes = ((text[1] - '0') * 10 + text[2] - '0') * 60 + (text[4] - '0') * 10 + text[5] - '0';
+    if (text[0] == '-')
+        *minutes = -*minutes;
+    return *minutes >= ZONE_FIRST && *minutes <= ZONE_LAST;
+}
+
+static void take_zone(void)
+{
+    char text[16];
+    int minutes;
+
+    settings_text(ZONE_KEY, text, sizeof text, "+00:00");
+    if (!read_zone(text, &minutes)) {
+        log_error("system", "time_zone \"%s\" isn't from \"-12:00\" to \"+14:00\": UTC is used", text);
+        minutes = 0;
+    }
+    lock(&time_lock);
+    zone_minutes = minutes;
+    unlock(&time_lock);
+    clock_set_zone(minutes);
+}
+
+static void run_zone(void *changes)
+{
+    Error e;
+
+    while ((e = stream_read(changes, NULL, 0, NULL, FOREVER)) == OK)
+        take_zone();
+    log_error("system", "changes of time_zone are no longer followed: %s", error_text(e));
+}
+
+/* Subscribes before the first look, so no change is lost. */
+static void settings_ready(void)
+{
+    Database *db;
+    Stream *changes = NULL;
+    Error e = db_open("/settings/system", OPEN_READ, &db, NULL, 0);
+
+    if (e == OK) {
+        e = db_subscribe(db, ZONE_KEY, &changes);
+        db_abandon(db);
+    }
+    take_zone();
+    if (e == OK && !thread_create("time-zone", run_zone, changes, TIME_ZONE_STACK_SIZE, PRIORITY_NORMAL)) {
+        stream_close(changes);
+        e = ERROR_NO_MEMORY;
+    }
+    if (e != OK)
+        log_error("system", "changes of time_zone aren't followed: %s", error_text(e));
+}
 
 /* ---- /dev/power ---- */
 
@@ -401,6 +473,7 @@ static const Value values[] = {
     { "time", VALUE_TEXT, last_set,
       .help = "as it was last set, or read from the clock's chip; /dev/clock has the time now" },
     { "trusted", VALUE_BOOL, &trusted, .help = "it was set, and not lost since" },
+    { "time_zone", VALUE_INT, &zone_minutes, .help = "in minutes east of UTC, from /settings/system" },
     { 0 },
 };
 
@@ -417,6 +490,7 @@ static void system_init(void)
         if (!resolver_add(small_devices[i].name, open_small_device, (void *)&small_devices[i]))
             kernel_crash("no memory for /dev/%s", small_devices[i].name);
     clock_set_source(system_time);
+    settings_register(settings_ready);
 }
 
 MODULE(system_init);

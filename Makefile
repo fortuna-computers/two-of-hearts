@@ -152,7 +152,7 @@ $(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made FORCE
 $(BUILD)/rom-table.h: $(BUILD)/test/kernel/rom.img ;
 $(BUILD)/test-build/test/kernel/rom.o: $(BUILD)/rom-table.h
 
-$(BUILD)/test/rom.made: test/make-rom.sh
+$(BUILD)/test/rom.made: test/make-rom.sh rom/settings/system
 	test/make-rom.sh $(@D)/rom
 	@touch $@
 

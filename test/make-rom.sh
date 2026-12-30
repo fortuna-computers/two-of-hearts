@@ -6,6 +6,7 @@ export LC_ALL=C TZ=UTC
 [ -n "$1" ] || { echo 'make-rom.sh: which folder?' >&2; exit 2; }
 rm -rf "$1"
 mkdir -p "$1"
+system_settings=$(realpath "$(dirname "$0")/../rom/settings/system")
 cd "$1"
 
 # Every file has the first bytes of this one, which are tree_byte of file-tests.h.
@@ -44,6 +45,7 @@ for name in a/b a-b ab 'a b' 'a!' B b é z; do printf '%s' "$name" >"sorting/$na
 printf '[sound]\n# In percent\nvolume = 70\n' >settings.toml
 mkdir settings # for test/kernel/settings.c
 printf '# How loud\nvolume = 70\nlist = [1, 2]\n\n[window]\n# In pixels\nwidth = 640\nheight = 480\n' >settings/test
+cp "$system_settings" settings/system # the real one, for test/kernel/system-time-zone.c
 printf 'x' >.hidden
 printf 'x' >folder/.hidden
 

@@ -318,7 +318,8 @@ void fs_stop(void);
 ```
 
 Saves all cards and takes their marks off. `kernel_stop` and `kernel_restart` call it, after
-the programs were stopped and before the drivers are. The cards stay mounted. An error is
+the programs were stopped and [`settings_stop`](settings.md#settings_start-and-settings_stop), and before the drivers
+are. The cards stay mounted. An error is
 only logged.
 
 ### MountEvents

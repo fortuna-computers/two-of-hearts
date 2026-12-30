@@ -11,6 +11,7 @@
 #include "platform.h"
 #include "process.h"
 #include "resolver.h"
+#include "settings.h"
 
 static atomic_bool whole; /* or it is starting */
 
@@ -21,6 +22,7 @@ void kernel_start(Driver *const *drivers)
     modules_init();
     drivers_start(drivers);
     fs_start();
+    settings_start(); /* the card is mounted */
     processes_start_thread();
     kshell_init();
 }

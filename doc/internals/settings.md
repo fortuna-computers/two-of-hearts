@@ -1,17 +1,18 @@
 # settings.h
 
 `/settings`: what the user wants the computer and its programs to do, kept through restarts
-(`kernel/settings/settings.h`). For who uses the computer: [Settings](../user/settings.md).
+(`kernel/settings.h`). For who uses the computer: [Settings](../user/settings.md).
 
 `/settings/system` has the settings of all the kernel modules. Every other [database](database.md) there belongs to a
 program, such as `/settings/editor`. A program opens it, reads and changes it as any other, and needs to know nothing
-of files or cards. No kernel module uses it yet.
+of files or cards. The kernel's modules use [a few functions](#for-the-kernels-modules) instead.
 
 - [The two layers](#the-two-layers)
 - [What each change does](#what-each-change-does)
 - [When a file is read](#when-a-file-is-read)
 - [Mistakes and links](#mistakes-and-links)
 - [The secrets](#the-secrets)
+- [For the kernel's modules](#for-the-kernels-modules)
 - [Errors](#errors)
 - [Names](#names)
 - [The folder](#the-folder)
@@ -141,6 +142,36 @@ settings: ERROR: /sd/settings/secrets: can't be decrypted: there is no key in th
 
 `/settings/secrets.old` can't be opened (`ERROR_FILE_BAD_NAME`) and isn't listed.
 
+## For the kernel's modules
+
+A module has its settings in an object with its name in `/settings/system`, such as `audio/volume`: `volume` under
+`[audio]`. It registers a function, reads when that is called, and saves when something changes:
+
+```c fragment
+static void ready(void)
+{
+    set_volume((int)settings_int("audio/volume", 70));
+}
+
+static void audio_init(void)
+{
+    settings_register(ready);
+}
+
+/* Somebody changed it. It counts at once; only the save waits. */
+settings_save_int("audio/volume", volume);
+```
+
+- A save returns at once. The value goes to the card after 2 seconds without another change of the same key, so holding
+  a volume key writes the file once. A power cut in between loses the change; a stop or restart saves it first.
+- What was saved can be read back at once.
+- A value equal to the present one isn't written. An object that doesn't exist, as `audio`, is created.
+- An error only goes to the log, and that value isn't tried again:
+  `settings: ERROR: audio/volume not saved: no card to save the settings on`.
+- A default belongs in `rom/settings/system`, where the user sees it. `otherwise` is for when that can't be read.
+- Who changes `/settings/system` directly, with kshell's `set`, changes the module only at the next start. A module that
+  must know at once subscribes to its key, as [`system`](system.md#the-time-zone) does.
+
 ## Errors
 
 | Error | |
@@ -190,15 +221,61 @@ void settings_init(void);
 
 Registers `/settings` and the part. [`MODULE`](resolver.md#module) has the kernel call it.
 
+### settings_register
+
+```c fragment
+void settings_register(void (*ready)(void));
+```
+
+From the module's init. `ready` is called once, in the thread of the start, when the cards that are in are mounted, or
+there is none. The modules come in no order. After `settings_start` it is a kernel crash.
+
+### settings_int
+
+```c fragment
+int64_t settings_int(const char *key, int64_t otherwise);
+bool settings_bool(const char *key, bool otherwise);
+void settings_text(const char *key, char *to, size_t size, const char *otherwise);
+```
+
+A value of `/settings/system`, or `otherwise` if it is missing, of another type, or a text that doesn't fit in `size`
+with its zero. The log tells of the last two, and of a card that can't be read. Before `settings_start` it is a kernel
+crash, with the key. It may wait for a save, so not with a lock that fs or the resolver needs.
+
+### settings_save_int
+
+```c fragment
+void settings_save_int(const char *key, int64_t value);
+void settings_save_bool(const char *key, bool value);
+void settings_save_text(const char *key, const char *value);
+```
+
+Saves a little later, [as above](#for-the-kernels-modules). They copy the key and the text, never wait for the card, and
+may be called with any lock held. Before `settings_start` they are a kernel crash.
+
+### settings_start and settings_stop
+
+```c fragment
+void settings_start(void);
+void settings_stop(void);
+```
+
+`kernel_start` calls the first, after `fs_start`. `kernel_stop` and `kernel_restart` call the second, after the programs
+ended and before `fs_stop`: it saves at once all that waits, and later saves are ignored. Without `settings_start`, as
+after an empty start, it does nothing.
+
 ## Inside
 
 | File | |
 |---|---|
 | `settings.c` | the databases that are open, and the folder |
+| `modules.c` | what the kernel's modules use, and the thread `settings`, which saves |
 | `layers.c` | combines two trees of values, and translates changes of the whole to changes of the user's. It knows nothing of files |
 | `user-file.c` | looks at, reads and saves the file on the card, the encrypted one too |
 | `secrets.c` | encrypts and decrypts, from bytes to bytes, and has the key |
 
+- The thread `settings` opens `/settings/system` again for each save, so that a value is compared with the one of the card
+  that is in now. All that is due goes in one flush. For reading, the database is always open.
 - Opening reads no file: it only notes that the file must be looked at. A slow card or a mistake then doesn't stop who
   opens, and a path that led back to `/settings` can't wait for itself.
 - Each database has a lock, held while its files are read or saved, so who reads waits for a save. It comes before the

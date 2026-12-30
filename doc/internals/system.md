@@ -64,6 +64,15 @@ set, not that it goes on.
 
 Files get their dates from the same time, through [`clock_now`](clock.md#clock_now).
 
+### The time zone
+
+`time_zone` under `[system]` in [`/settings/system`](settings.md) is the difference from UTC: `"+HH:MM"` or `"-HH:MM"`,
+from `"-12:00"` to `"+14:00"`. The default is `"+00:00"`, and there is no summer time.
+
+`system` reads it at the start, before any program runs, and subscribes to it, so a change counts at once, wherever it
+comes from. It goes to [`clock_set_zone`](clock.md#clock_set_zone). With anything else the log has an error, and the
+zone is UTC. `/dev/clock` is always in UTC.
+
 ## /dev/power
 
 Write `restart`, with or without a newline, in one write. It returns, and then the computer restarts:
@@ -84,7 +93,7 @@ _Noreturn void kernel_restart(void);
 _Noreturn void kernel_restart_empty(void);
 ```
 
-In `kernel/kernel.h`, for the kernel's own code: ends the programs, saves the cards, stops the drivers, sends
+In `kernel/kernel.h`, for the kernel's own code: ends the programs, saves the [settings](settings.md#for-the-kernels-modules) that wait and the cards, stops the drivers, sends
 the rest of the log and restarts. If a restart has already begun, it only sleeps until it comes. Not from an
 interrupt, nor in a thread of a program, since it waits for the programs to end.
 After `kernel_restart_empty` only the PC link starts, [for a test](emulator.md#how-a-test-runs).
@@ -165,8 +174,9 @@ if (stream_open("/dev/log", OPEN_WRITE, &log, 0) == OK)
 
 ## Looking
 
-The [part](parts.md) `system` has two values, which can't be set:
+The [part](parts.md) `system` has three values, which can't be set:
 
 - `time`: as it was last set, or read from the chip. It doesn't go on, since a part only shows what is in
   memory; the time now is in `/dev/clock`.
 - `trusted`: as in `/dev/clock`.
+- `time_zone`: in minutes east of UTC, so -180 in Brazil.

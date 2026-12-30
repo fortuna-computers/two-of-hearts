@@ -8,6 +8,7 @@
 #include "fs/tree.h"
 #include "kernel.h"
 #include "resolver.h"
+#include "settings.h"
 #include "stream.h"
 #include "test.h"
 
@@ -667,6 +668,33 @@ static void change_bad_key(void)
     resolver_changed(&database, "volume/");
 }
 
+/* ---- Settings of modules ---- */
+
+static void settings_int_early(void) { settings_int("audio/volume", 1); }
+static void settings_bool_early(void) { settings_bool("audio/loud", true); }
+static void settings_save_int_early(void) { settings_save_int("audio/volume", 1); }
+static void settings_save_bool_early(void) { settings_save_bool("audio/loud", true); }
+static void settings_save_text_early(void) { settings_save_text("audio/name", "x"); }
+
+static void settings_text_early(void)
+{
+    char text[8];
+
+    settings_text("audio/name", text, sizeof text, "");
+}
+
+static void nobody_ready(void)
+{
+}
+
+static void settings_register_late(void)
+{
+    resolver_init();
+    settings_init();
+    settings_start();
+    settings_register(nobody_ready);
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -732,6 +760,13 @@ static const struct {
     { "write-takes-less", write_takes_less },
     { "map-gives-nothing", map_gives_nothing },
     { "change-bad-key", change_bad_key },
+    { "settings-int-early", settings_int_early },
+    { "settings-bool-early", settings_bool_early },
+    { "settings-text-early", settings_text_early },
+    { "settings-save-int-early", settings_save_int_early },
+    { "settings-save-bool-early", settings_save_bool_early },
+    { "settings-save-text-early", settings_save_text_early },
+    { "settings-register-late", settings_register_late },
 };
 
 void kernel_main(void)

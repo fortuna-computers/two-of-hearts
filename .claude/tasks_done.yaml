@@ -789,3 +789,11 @@
   title: "Nano: the driver `network` over lwIP: TCP and UDP"
   parent: "5.10"
   done: 2026-12-30
+- id: "7.10.3"
+  title: What kernel modules use to read and save their settings, and the time zone in `system`
+  parent: "7.10"
+  done: 2026-12-30
+- id: "7.10"
+  title: "`settings`"
+  parent: "7"
+  done: 2026-12-30

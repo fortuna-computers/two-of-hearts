@@ -461,7 +461,7 @@ kshell> date 2026-12-28 14:30
 2026-12-28 14:30:00
 ```
 
-- They are in the computer's time zone, as in `ls`. Nothing sets the zone yet, so it is UTC.
+- They are in the computer's time zone, as in `ls`. The zone is [a setting](settings.md#the-time-zone).
 - The time can have seconds, `14:30:05`. The year goes from 1970 to 9999.
 - The second line shows until the time is known: the clock's chip may lose it in a power cut.
 - If the chip can't be set, `date` says why, and the time stays as it was.
