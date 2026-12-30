@@ -92,8 +92,8 @@ use them.
 
 | Call | | |
 |---|---|---|
-| [`file_copy`](#copying-and-moving-files) | copies a file or folder | planned |
-| [`file_move`](#copying-and-moving-files) | moves a file or folder | planned |
+| [`file_copy`](#copying-and-moving-files) | copies a file or folder | now |
+| [`file_move`](#copying-and-moving-files) | moves a file or folder | now |
 
 **[Starting programs](#starting-programs)**
 
@@ -431,7 +431,7 @@ if (res_wait(waits, 2, 1000) == OK && waits[0].ready)
 
 ## Copying and moving files
 
-Status: **planned**.
+Status: **now**. All the rules: [copy.h](../internals/copy.md), and for the jobs [process.h](../internals/process.md#jobs).
 
 ```c fragment
 Error file_copy(const char *from, const char *to, bool replace);
@@ -445,7 +445,9 @@ They take files, links and whole folders, between any two places, and return whe
   joined.
 - After an error, what was copied is removed, and the original stays.
 - `file_move` within one device only changes the name. Between two, it copies and then removes the original.
-- While it runs, `/proc/12/jobs/1` shows how far it is. Removing that cancels it, with `ERROR_CANCELLED`.
+- While it runs, `/proc/12/jobs/1` shows how far it is, with `done` and `total`. Removing that cancels it, with
+  `ERROR_CANCELLED`, and so do the end of the program and `process_replace`.
+- It waits until the end, so a program with a window makes the call in a thread of its own.
 
 ## Starting programs
 
@@ -581,6 +583,7 @@ Much is done through a path, with the calls above, and so has no call of its own
 | know about program 12 | read `/proc/12/info` |
 | ask it to stop | write `stop` to [`/proc/12/signals`](../internals/process.md#signals). One that never opened it ends at once |
 | end it by force | remove `12` from `/proc` |
+| see how far its copies are, or cancel one | read `/proc/12/jobs/1`, or remove `1` from [`/proc/12/jobs`](../internals/process.md#jobs) |
 | pause it | create an empty [`pause`](../internals/process.md#pausing-one) in `/proc/12`; removing it continues |
 | hear that a child was paused | read the program's own `/proc/12/signals`: `paused 14`, `continued 14` |
 | hear how a child ended | read the program's own `/proc/12/signals`: `ended 14 0`, `ended 14 crash` or `ended 14 stopped` |

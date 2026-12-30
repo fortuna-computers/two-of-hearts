@@ -17,6 +17,8 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/process/calls-blocks.c` | The calls for blocks. The memory of a mapped one is given and taken in `handles.c` |
 | `kernel/process/inherited.h`, `.c` | What a program inherits: held while it starts, given to it, and found by its label |
 | `kernel/process/calls-databases.c` | The calls for databases and folders |
+| `kernel/process/calls-files.c` | `file_copy` and `file_move`: each is a job around the call of `copy` |
+| `kernel/process/jobs.h`, `.c` | The jobs: the list of each program, `/proc/12/jobs`, and cancelling them, also at the end of the program |
 | `kernel/process/calls-resources.c`, `kernel/wait.h` | The calls for anything open: `res_wait`, `res_flush`, `res_info`, `res_lock`, `res_unlock`; and `Wait`, which programs include |
 | `kernel/resource-info.h` | `ResourceInfo`, what `res_info` gives; programs include it |
 | `kernel/process/locks.h`, `.c` | The locks: who has each and who waits; free again when the holder ends |
@@ -54,6 +56,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/kernel/process-pause.c` | `12/pause`, with `pause.c` of `test/programs/`; only in the emulator, as those above |
 | `test/kernel/process-threads.c` | Threads, how they end, `12/threads`, with `use-threads.c` of `test/programs/` |
 | `test/kernel/process-replace.c` | `process_replace`, with `replace.c` of `test/programs/`; only in the emulator, for lack of room in the board's test build |
+| `test/kernel/process-copy.c` | Copies by programs and by a module, and their jobs, with `use-files.c` of `test/programs/`; only in the emulator, for lack of room on the board |
 | `test/kernel/process-tests.h` | Help for the tests of `/proc` |
 | `test/nano/priority.c` | Which of two stuck programs runs; `kshell-program.c` has one with `high` |
 | `test/platform/stuck.c` | Stuck programs, also through the list |

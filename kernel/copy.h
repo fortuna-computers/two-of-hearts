@@ -15,10 +15,13 @@
 typedef enum { COPY_PREPARING, COPY_RUNNING, COPY_FINISHING, COPY_CANCELLED } CopyState;
 
 /* What others see of a copy or move while it runs. */
-typedef struct {
+typedef struct CopyProgress CopyProgress;
+struct CopyProgress {
     _Atomic CopyState state;
     _Atomic int64_t done, total; /* bytes */
-} CopyProgress;
+    /* Or NULL. Called once, when it is RUNNING, in the thread of the copy. */
+    void (*running)(CopyProgress *progress);
+};
 
 #define COPY_PROGRESS_START { .total = -1 } /* not known yet */
 

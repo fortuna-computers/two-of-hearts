@@ -40,6 +40,9 @@ typedef struct {
     bool open; /* and then it is one of the program's users */
 } ProcessResource;
 
+/* A copy or move that it is making: jobs.h. */
+typedef struct Job Job;
+
 /* The same in the folder of a thread. Only for threads-folder.c. */
 typedef struct ThreadResource ThreadResource;
 
@@ -55,7 +58,7 @@ struct Process {
     ProcessStart *start; /* the kernel's copy, without the number, until the program has its own */
     size_t start_size;
     int64_t started;    /* as clock_now */
-    ProcessResource folder, info, settings, pause;
+    ProcessResource folder, info, jobs_folder, settings, pause;
     ThreadResource *thread_resources; /* those that are open */
     Signals signals;    /* only for signals.c */
     Handles handles;    /* what it has open */
@@ -72,6 +75,7 @@ struct Process {
     char *path;         /* as it was given; "" from process_start_file */
     ProcessThread *threads; /* those that haven't left it. NULL once it is gone */
     int last_thread;    /* the last number given */
+    Job *jobs;          /* by number. Only jobs.c changes the list */
     uint64_t cpu_us;    /* of the threads that have left it */
     unsigned users; /* the list is one, and each open resource another. The last one frees it */
     bool gone;      /* no longer on the list: only its resources are left */
@@ -88,7 +92,7 @@ struct Process {
     char crash[240]; /* end.reason is PROCESS_CRASHED: what it did, and where */
 };
 
-/* Covers the list of programs, and part of each. Only for process.c and threads.c. */
+/* Covers the list of programs, and part of each. Only for process.c, threads.c and jobs.c. */
 extern Lock processes_lock;
 
 /* The one that the current thread runs, or NULL. */
@@ -309,6 +313,8 @@ long call_res_unlock(ProcessThread *thread, const long args[6]);
 long call_res_info(ProcessThread *thread, const long args[6]);
 long call_thread_start(ProcessThread *thread, const long args[6]);
 long call_thread_number(ProcessThread *thread, const long args[6]);
+long call_file_copy(ProcessThread *thread, const long args[6]);
+long call_file_move(ProcessThread *thread, const long args[6]);
 
 /* What a call answers. A wait also ends because another thread closed the handle: for the program that is
  * ERROR_GONE. If it was because the program is being stopped, it doesn't see the answer. */

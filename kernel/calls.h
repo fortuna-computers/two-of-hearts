@@ -52,6 +52,8 @@ enum {
     CALL_THREAD_START = 43,
     CALL_THREAD_NUMBER = 44,
     CALL_PROCESS_REPLACE = 45,
+    CALL_FILE_COPY = 46,
+    CALL_FILE_MOVE = 47,
 };
 
 /* What a handle is of. Call 13 gets one of the first three. */

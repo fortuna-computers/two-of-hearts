@@ -141,7 +141,7 @@ static void test_folder(void)
     const DbChange remove[] = { { .action = DB_REMOVE, .key = "2" }, { 0 } };
 
     start_waiting(&s, "l", FILE_PATH, "");
-    CHECK(strcmp(names_in(path_of(s.number, "")), "info settings signals threads ") == 0);
+    CHECK(strcmp(names_in(path_of(s.number, "")), "info jobs settings signals threads ") == 0);
     CHECK(strcmp(names_in(path_of(s.number, "/threads")), "1 2 3 ") == 0);
     CHECK(strcmp(names_in(path_of(s.number, "/threads/2")), "info ") == 0);
     CHECK(strcmp(names_in(path_of(s.number, "/threads/2/info")),

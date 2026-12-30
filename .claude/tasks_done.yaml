@@ -661,3 +661,11 @@
   title: "`process_replace`"
   parent: "7.8.5"
   done: 2026-12-29
+- id: "7.7.3"
+  title: "`file_copy` and `file_move` for programs, and `/proc/12/jobs`"
+  parent: "7.7"
+  done: 2026-12-29
+- id: "7.7"
+  title: "`copy`"
+  parent: "7"
+  done: 2026-12-29

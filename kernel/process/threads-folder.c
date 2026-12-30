@@ -99,7 +99,7 @@ static Error thread_details(Resource *resource, Details *details)
 
 static Error list_info(Resource *resource, const char *inside, Names *names)
 {
-    static const char *const keys[] = { "name", "state", "cpu", "stack", "stack_used", "waits_for" };
+    static const char keys[][11] = { "name", "state", "cpu", "stack", "stack_used", "waits_for" };
     ThreadLook look;
     Error e = look_at(resource, &look);
 
@@ -122,7 +122,7 @@ static Error give_number(DbValue *value, int64_t number)
 
 static Error give_value(const ThreadLook *look, const char *key, DbValue *value)
 {
-    static const char *const states[] = {
+    static const char states[][8] = {
         [THREAD_RUNNING] = "running", [THREAD_WAITING] = "waiting", [THREAD_PAUSED] = "paused"
     };
 
@@ -171,42 +171,46 @@ static void close_thread(Resource *resource)
     process_leave(process);
 }
 
-/* Which thread a path is of, and what of it. NULL: nothing. */
-static const Resource *functions_of(const Process *process, const char *inside, int *number)
+/* Which thread a path is of, and what of it. False: nothing. As values, for the reason that folder.c says. */
+static bool functions_of(const Process *process, const char *inside, int *number, Resource *functions)
 {
-    static const Resource threads = { .type = RESOURCE_FOLDER, .list = list_threads, .update = refuse,
-                                      .details = threads_details, .close = close_thread };
-    static const Resource thread = { .type = RESOURCE_FOLDER, .list = list_thread, .update = refuse,
-                                     .details = thread_details, .close = close_thread };
-    static const Resource info = { .type = RESOURCE_DATABASE, .list = list_info, .get = get_info,
-                                   .close = close_thread };
     const char *rest;
     int64_t started;
 
     *number = 0;
+    *functions = (Resource){ .type = RESOURCE_FOLDER, .list = list_threads, .update = refuse,
+                             .details = threads_details, .close = close_thread };
     if (!*inside)
-        return &threads;
+        return true;
     *number = *inside == '/' ? process_read_number(inside + 1, &rest) : 0;
     if (*number == 0 || process_thread_next(process, *number - 1, &started) != *number)
-        return NULL;
-    return !*rest ? &thread : strcmp(rest, "/info") == 0 ? &info : NULL;
+        return false;
+    if (!*rest) {
+        functions->list = list_thread;
+        functions->details = thread_details;
+        return true;
+    }
+    *functions = (Resource){ .type = RESOURCE_DATABASE, .list = list_info, .get = get_info,
+                             .close = close_thread };
+    return strcmp(rest, "/info") == 0;
 }
 
 Error process_threads_open(Process *process, const char *inside, unsigned how, Resource **resource)
 {
     int number;
-    const Resource *functions = functions_of(process, inside, &number);
+    Resource functions;
+    bool found = functions_of(process, inside, &number, &functions);
     ThreadResource *r = process->thread_resources;
-    Error e = !functions ? ERROR_FILE_NOT_FOUND : how & OPEN_NEW ? ERROR_FILE_EXISTS : OK;
+    Error e = !found ? ERROR_FILE_NOT_FOUND : how & OPEN_NEW ? ERROR_FILE_EXISTS : OK;
 
-    while (e == OK && r && !(r->number == number && r->resource.list == functions->list))
+    while (e == OK && r && !(r->number == number && r->resource.list == functions.list))
         r = r->next;
     if (e == OK && r) { /* it has its user already */
         process_leave(process);
     } else if (e == OK && !(r = mem_alloc(sizeof *r))) {
         e = ERROR_NO_MEMORY;
     } else if (e == OK) {
-        *r = (ThreadResource){ .resource = *functions, .process = process, .number = number,
+        *r = (ThreadResource){ .resource = functions, .process = process, .number = number,
                                .next = process->thread_resources };
         process->thread_resources = r;
     }

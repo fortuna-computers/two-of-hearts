@@ -10,6 +10,7 @@ typedef struct {
     uint32_t sectors, sector_size;
     bool read_only;
     atomic_bool slow; /* each read takes a while */
+    atomic_bool slow_writes;
     Device *device;   /* NULL: not put in */
     bool inserted_at_start;
     int serial;
@@ -69,6 +70,8 @@ static Error write_memory(Device *d, uint64_t sector, uint32_t count, const void
 
     unsigned bad = atomic_load(&bad_sector);
 
+    if (atomic_load(&c->slow_writes))
+        thread_sleep(1);
     if (!has_answer())
         return ERROR_NO_ANSWER;
     if (bad && bad >= sector && bad < sector + count)

@@ -239,6 +239,18 @@ Error block_map(Block *block, void **memory)
     return (Error)kernel_call(CALL_BLOCK_MAP, (long)block, (long)memory, 0, 0, 0, 0);
 }
 
+/* ---- Files ---- */
+
+Error file_copy(const char *from, const char *to, bool replace)
+{
+    return (Error)kernel_call(CALL_FILE_COPY, (long)from, (long)to, replace, 0, 0, 0);
+}
+
+Error file_move(const char *from, const char *to, bool replace)
+{
+    return (Error)kernel_call(CALL_FILE_MOVE, (long)from, (long)to, replace, 0, 0, 0);
+}
+
 /* ---- Any of them ---- */
 
 Error res_wait(Wait *waits, int count, uint32_t limit_ms)

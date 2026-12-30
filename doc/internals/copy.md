@@ -3,14 +3,14 @@
 Copies and moves files, links and whole folders between any two places, such as `/tmp` and `/sd` (`kernel/copy.h`). It is above
 the [resolver](resolver.md), whose calls it uses, so it knows no module by name. It keeps nothing between two calls.
 
-For the kernel only: programs will have [`file_copy` and `file_move`](../user/api.md#copying-and-moving-files),
-which aren't built yet.
+For the kernel. Programs have [`file_copy` and `file_move`](#from-a-program).
 
 - [Copying](#copying)
 - [Moving](#moving)
 - [Folders](#folders)
 - [What is refused](#what-is-refused)
 - [Errors and power cuts](#errors-and-power-cuts)
+- [From a program](#from-a-program)
 - [Speed](#speed)
 - [Functions](#functions)
 
@@ -92,6 +92,21 @@ copy: ERROR: a part of a copy couldn't be removed: not there any more: /sd2/song
 - After a power cut, a `.copying` may be left, for the user to delete. In a move, one of the two cards always has the
   whole file under its name. `test/pc/copy-cuts.c` cuts the power after each write and each flush.
 
+## From a program
+
+```c fragment
+Error file_copy(const char *from, const char *to, bool replace);
+Error file_move(const char *from, const char *to, bool replace);
+```
+
+[Calls 46 and 47](calls.md#call-46-file_copy) do the same as the functions here, and return when it is done. While
+bytes are being copied, the copy is a job, [`/proc/12/jobs/1`](process.md#jobs): any program can read there how far it
+is, and cancel it by removing it. The end of the program, for whatever reason, cancels its copies too, and so does
+[turning into another program](process.md#turning-into-another-program).
+
+A module that is in `/proc` has the same with `process_file_copy` and `process_file_move`
+(`kernel/process/calls-kernel.h`).
+
 ## Speed
 
 On the Nano, a file of 4 MB, with a card in exFAT (2026-12-29). The size of the pieces matters little:
@@ -139,10 +154,12 @@ typedef enum {
     COPY_PREPARING, COPY_RUNNING, COPY_FINISHING, COPY_CANCELLED
 } CopyState;
 
-typedef struct {
+typedef struct CopyProgress CopyProgress;
+struct CopyProgress {
     _Atomic CopyState state;
     _Atomic int64_t done, total;
-} CopyProgress;
+    void (*running)(CopyProgress *progress);
+};
 ```
 
 What other threads can see while it runs. `done` and `total` are bytes, of all the files of a folder; `total` is -1 until
@@ -156,6 +173,9 @@ it is known, and grows if `done` passes it. If something is removed from a folde
 | `COPY_CANCELLED` | [`copy_cancel`](#copy_cancel) |
 
 After the end, the state says nothing of the result: that is what the call returns.
+
+`running` is NULL, or a function that is called once, in the thread of the copy, when the state has become
+`COPY_RUNNING`. The jobs of programs appear with it.
 
 ### copy_cancel
 

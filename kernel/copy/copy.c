@@ -387,6 +387,8 @@ static Error make_temporary(Copy *c)
     atomic_store(&c->progress->total, total);
     if (!change_state(c, COPY_PREPARING, COPY_RUNNING))
         return ERROR_CANCELLED;
+    if (c->progress->running)
+        c->progress->running(c->progress);
     if (c->type != RESOURCE_LINK) {
         c->buffer = mem_alloc(COPY_BUFFER_SIZE);
         if (!c->buffer)

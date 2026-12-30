@@ -21,6 +21,17 @@ Error get_inherited_stream(const char *label, Stream **stream);
 Error get_inherited_block(const char *label, Block **block);
 Error get_inherited_database(const char *label, Database **db);
 
+/* ---- Files ---- */
+
+/* A file, a link, or a folder with all that is in it, between any two places; they return when it is done. to: its
+ * whole new path. replace: a file or link may take the place of a file or link, and a folder that of an empty one.
+ * After an error the original stays, and what was copied is removed. Meanwhile it is in /proc/12/jobs, and removing
+ * it there cancels it: ERROR_CANCELLED. The other errors: files_copy in kernel/copy.h. */
+Error file_copy(const char *from, const char *to, bool replace);
+
+/* Inside one device only the name changes, without a job. */
+Error file_move(const char *from, const char *to, bool replace);
+
 /* ---- Any of them ---- */
 
 /* Until at least one of these streams is ready, and marks all that are; takes nothing from them. 64 at most.

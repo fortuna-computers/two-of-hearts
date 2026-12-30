@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "clock.h"
+#include "jobs.h"
 #include "kernel.h"
 #include "locks.h"
 #include "log.h"
@@ -66,6 +67,7 @@ static bool begin_end(Process *process, ProcessEnd end)
         return false;
     process->end = end;
     atomic_store(&process->ending, true); /* before code_stop, which wakes the call */
+    jobs_cancel_locked(process); /* the call waits for its copy to end */
     process_threads_do_locked(process, code_stop);
     return true;
 }
@@ -483,6 +485,7 @@ CodeStatus process_load_next(Process *process, const NewProcess *new)
     bool may = !atomic_load(&stopping) && parent_is_running(process->number);
     if (may) {
         atomic_store(&process->next_program, next); /* before code_stop, as in begin_end */
+        jobs_cancel_locked(process);
         process_threads_do_locked(process, code_stop);
     }
     unlock(&processes_lock);
@@ -591,6 +594,9 @@ void process_forget_all(int number)
         return;
     if (process->module) {
         process_locks_released(process, NULL);
+        lock(&processes_lock);
+        jobs_cancel_locked(process);
+        unlock(&processes_lock);
         handles_abandon_all(process);
         stop_children(number);
         lock(&processes_lock);

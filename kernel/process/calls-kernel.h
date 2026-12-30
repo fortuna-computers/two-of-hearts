@@ -67,4 +67,8 @@ Error process_db_keys_enter(Process *process, long keys, long *inside);
 Error process_res_wait(Process *process, Wait *waits, int count, uint32_t limit_ms);
 Error process_res_flush(Process *process, long handle, int *bad_line);
 
+/* In /proc/12/jobs of this process while they run. process_forget_all cancels them. */
+Error process_file_copy(Process *process, const char *from, const char *to, bool replace);
+Error process_file_move(Process *process, const char *from, const char *to, bool replace);
+
 #endif

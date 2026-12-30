@@ -75,6 +75,8 @@ since programs already compiled have them inside.
 | 43 | [thread_start](#call-43-thread_start) | starts a thread |
 | 44 | [thread_number](#call-44-thread_number) | says which thread this is |
 | 45 | [process_replace](#call-45-process_replace) | turns into another program |
+| 46 | [file_copy](#call-46-file_copy) | copies a file, link or folder |
+| 47 | [file_move](#call-47-file_move) | moves it |
 
 An unknown number ends the program as a crash, with the number in the log:
 
@@ -102,7 +104,9 @@ one follows this rule: **in its loop, it checks whether the program is ending, a
 returns at once**. The stop wakes the thread, so the check comes soon. What such a call
 returns doesn't matter, because the program doesn't run again.
 
-The waits of the [resolver](stream.md#inside-waitsh) follow it by themselves.
+The waits of the [resolver](stream.md#inside-waitsh) follow it by themselves. A [copy](#call-46-file_copy) is cancelled by
+the end of its program, and first removes what it had made; one that is already removing the originals of a move goes on
+until that is done.
 
 This is a stop by force. A program that opens its [`signals`](process.md#signals) is first asked with "stop", and then
 goes on, calls included, until it finishes by itself.
@@ -538,3 +542,31 @@ Turns this program into the one in a file. It keeps its number and its parent: w
   `ends_with_parent` is ignored.
 - Result: it returns only with an [`Error`](drivers.md#errors), those of `process_start`, and then nothing has changed.
 - Errors: a bad address ends the program, as in `process_start`.
+
+## Call 46: file_copy
+
+Copies a file, a link's file, or a folder with all that is in it, between any two places, and returns when it is done. How it
+works, and what is refused: [copy.h](copy.md).
+
+- Arguments:
+  - the address of the path of the original, and that of the new path: at most 1,023 bytes each. The second is the whole
+    new path, never the folder to put it in.
+  - `replace`: not 0: a file or link may take the place of a file or link, and a folder that of an empty one.
+- Result: an [`Error`](drivers.md#errors), as [`files_copy`](copy.md#files_copy-files_move). After one, what was copied is
+  removed, and the original is whole.
+  - `ERROR_CANCELLED`: somebody removed its [job](process.md#jobs), `/proc/12/jobs/1`.
+  - `ERROR_FILE_BAD_NAME`: also a path that is too long.
+- Errors: a bad address ends the program.
+
+The thread waits until the end. A program that must go on meanwhile makes the call in a [thread](#call-43-thread_start) of
+its own.
+
+## Call 47: file_move
+
+The same, but moves: inside one device only the name changes, and between two it is copied and then the original is
+removed.
+
+- Arguments: as in [file_copy](#call-46-file_copy).
+- Result: the same. If it fails while it removes the original, the copy is there too, whole, and of a folder maybe only a
+  part of the original.
+- Errors: a bad address ends the program.

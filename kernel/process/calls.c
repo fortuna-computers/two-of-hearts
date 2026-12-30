@@ -99,6 +99,8 @@ static const struct {
     [CALL_THREAD_START] = { "thread_start", call_thread_start },
     [CALL_THREAD_NUMBER] = { "thread_number", call_thread_number },
     [CALL_PROCESS_REPLACE] = { "process_replace", call_process_replace },
+    [CALL_FILE_COPY] = { "file_copy", call_file_copy },
+    [CALL_FILE_MOVE] = { "file_move", call_file_move },
 };
 
 long call_handle(void *context, long number, const long args[6])

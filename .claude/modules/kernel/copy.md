@@ -2,15 +2,6 @@
 
 The module `copy` (tasks 7.7.1 to 7.7.3): copies and moves of files and folders between places that no single module knows whole, such as `/tmp` and `/sd`. Why it is a module: DECISIONS "Copies and moves have their own module, `copy`". It is above the resolver, whose calls it uses, and below `process`, which keeps the jobs and gives the calls to programs.
 
-## The calls of programs
-
-To move to `doc/` when built (7.7.3).
-
-```c
-Error file_copy(const char *from, const char *to, bool replace);
-Error file_move(const char *from, const char *to, bool replace);
-```
-
 ## Code map
 
 | File | What it has |
@@ -18,6 +9,7 @@ Error file_move(const char *from, const char *to, bool replace);
 | `kernel/copy.h`, `kernel/copy/copy.c` | The two calls: what is refused, the temporary name, a file in pieces, the final name, and removing the original of a move |
 | `kernel/copy/folders.c` | What is inside a folder: the walk, the count, the copy, and removing the originals or a copy that failed |
 | `kernel/copy/copying.h` | What the two share |
+| `kernel/process/calls-files.c`, `kernel/process/jobs.h`, `.c` | The calls of programs and their jobs: in the module `process` |
 | `test/kernel/copy.c`, `test/kernel/copy-folders.c`, with `test/kernel/copy-places.h` | Between `/tmp`, `/rom` and cards in memory; only in the emulator, for lack of room in the board's test build |
 | `test/pc/copy-cuts.c` | Power cuts at each write and each flush of a move between two cards |
 

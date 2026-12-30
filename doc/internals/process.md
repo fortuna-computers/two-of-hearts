@@ -33,7 +33,7 @@ and a folder in [`/proc`](#in-proc), so it hears in its [`signals`](#signals) ho
 does. A module gets there with [`process_add_module`](#process_add_module). What is different:
 
 - It has no program and no thread. In `info`, `path` is empty, `memory` and `parent` are 0, and `cpu` is -1.
-- It has neither `settings` nor `threads`.
+- It has neither `settings` nor `threads`. It has [`jobs`](#jobs), for the copies that it makes.
 - It never ends, and can't be paused: `state` is always `"running"`. Removing its folder, creating or removing `pause`,
   and [`process_end`](#process_end) are `ERROR_NOT_SUPPORTED`.
 - "stop" to it is a message like the others, from the start.
@@ -268,6 +268,8 @@ The [resolver](resolver.md) finds the running programs in `/proc` (`kernel/proce
 | `/proc` | a folder that lists the programs, and the [modules](#modules-in-proc) that are there, by their numbers, in order, and then the [registered names](#registered-names) |
 | `/proc/12` | the folder of program 12 |
 | `/proc/12/info` | a database that describes it. It can't be changed |
+| `/proc/12/jobs` | a folder with the [copies and moves](#jobs) that it is making |
+| `/proc/12/jobs/1` | a database that describes one. It can't be changed, but removing it cancels |
 | `/proc/12/pause` | an empty database, there only while the program is [paused](#pausing-one) |
 | `/proc/12/settings` | a database with what [may be changed](#settings) of it |
 | `/proc/12/signals` | a stream with the [messages](#signals) for it |
@@ -306,7 +308,7 @@ flushed. That doesn't wait for the end: the number stays listed, with the state 
 ended event has returned, and removing it again meanwhile is `OK`. A program may remove its own folder; it ends
 when that call returns. If several are removed at once and one of them isn't there
 (`ERROR_FILE_NOT_FOUND`), none is ended. Any other change in `/proc` is `ERROR_NOT_SUPPORTED`. In `/proc/12` only
-[`pause`](#pausing-one) can be created and removed: the other four are `ERROR_FILE_READ_ONLY`, and any other name
+[`pause`](#pausing-one) can be created and removed: the other five are `ERROR_FILE_READ_ONLY`, and any other name
 or change `ERROR_NOT_SUPPORTED`.
 
 In a listing, the `date` of `12` and of what is in it is when the program started. They have no `id`.
@@ -316,7 +318,7 @@ open is `ERROR_GONE`, also if another program gets the same number.
 
 Nobody who [subscribed](database.md#hearing-of-changes) to `/proc` or to `info` hears that a program started or
 ended, that it registered a name, or that a value changed, only that a number was removed there. Who subscribed to
-`settings` hears of its changes.
+`settings` hears of its changes, and who subscribed to `jobs` that one appeared or ended.
 
 ### A thread's info
 
@@ -341,6 +343,40 @@ waits_for = "/shared/pipe"
 
 Nothing can be created or removed in `threads` or in a thread's folder: `ERROR_NOT_SUPPORTED`. The `date` of a thread is
 when it started. After it has ended, its folder is no longer found, and what was open of it is `ERROR_GONE`.
+
+### Jobs
+
+While a program [copies or moves](calls.md#call-46-file_copy) something, `/proc/12/jobs` has a database for it, with the
+lowest number that is free, from 1:
+
+| Key | Value |
+|---|---|
+| `action` | `"copy"` or `"move"` |
+| `from`, `to` | the paths, as the program gave them |
+| `done` | bytes copied until now |
+| `total` | bytes of all of it. It grows if somebody writes in the original meanwhile |
+
+```
+kshell> read /proc/2/jobs/1
+action = "copy"
+from = "/sd/music"
+to = "/sd2/music"
+done = 73400320
+total = 524288000
+```
+
+- **It appears** when the size is known and the first byte is about to be copied. So a move inside one device, which only
+  changes the name, has none, and a large folder has none while it is being counted. A number may be missing for that
+  reason.
+- **It disappears** when the call ends, whose result says how it went. What was open of it is then `ERROR_GONE`.
+- **Removing it cancels**, from any program, and the call returns `ERROR_CANCELLED`. That doesn't wait: the job stays until
+  what was copied is removed, and removing it again meanwhile is `OK`. Once the copy is whole, and a move is
+  only removing the originals, it is too late: `ERROR_NOT_SUPPORTED`.
+- Who [subscribed](database.md#hearing-of-changes) to `jobs` hears when one appears and ends, but not of `done`: to show a
+  bar, read it a few times a second.
+- Any other change in `jobs` is `ERROR_NOT_SUPPORTED`. The `date` of a job is when its call began.
+
+Kshell isn't a program, so its [`cp` and `mv`](../user/kshell.md#copying-and-moving) aren't here.
 
 ### Settings
 
@@ -480,6 +516,7 @@ e = process_replace(&ls); /* returns only if it didn't work */
   old one goes on, with all that it had.
 - From then on it can't fail. The other threads end, as at the end of a program, and what the old one had open is saved
   and closed; an error of that goes to the log.
+- What its other threads [copy or move](#jobs) is cancelled, as at the end of a program.
 - If two threads do it at once, the first to have its program loaded wins. The other threads can then no longer end the
   program: a crash or an exit of theirs in that moment doesn't count. A stop from outside does, and the new program
   then ends before its first instruction.
@@ -728,6 +765,7 @@ What happens to a program's things when it crashes, for a module, which goes on.
 
 - What it had open is closed. Changes to a database that weren't flushed are lost. Calls in progress that wait end with
   `ERROR_GONE`.
+- Its [copies](#jobs) are cancelled.
 - Its [locks](#locks) are free, and the next to take each is told by `last_holder_died`.
 - Its children with `ends_with_parent` get "stop", and are ended by force 2 seconds later. The others go on, with
   `parent` 0. It isn't told how any of them ends, but for one that was already ending.

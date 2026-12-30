@@ -273,15 +273,6 @@
       planned: true
       model: opus
       needs: ["7.5.2.2"]
-    - id: "7.7"
-      title: "`copy`"
-      subtasks:
-        - id: "7.7.3"
-          title: "`file_copy` and `file_move` for programs, and `/proc/12/jobs`"
-          designed: true
-          planned: true
-          model: opus
-          needs: ["7.7.2", "7.8.2.4"]
     - id: "7.12"
       title: "`input`"
       designed: true

@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "jobs.h"
 #include "kernel.h"
 #include "module.h"
 #include "names.h"
@@ -49,7 +50,9 @@ static Details folder_details(const Process *process)
 
 /* ---- /proc/12/info ---- */
 
-static const char *const info_keys[] = { "name", "path", "state", "memory", "parent", "cpu" };
+/* The tables have no pointers, and the functions below are given as values: what has an address in it takes
+ * memory of its own where constants can stay in the flash. */
+static const char info_keys[][7] = { "name", "path", "state", "memory", "parent", "cpu" };
 
 static Error list_info(Resource *resource, const char *inside, Names *names)
 {
@@ -82,7 +85,7 @@ static Error give_cpu_time(const Process *process, DbValue *value)
 
 static Error get_info(Resource *resource, const char *key, DbValue *value)
 {
-    static const char *const states[] = {
+    static const char states[][8] = {
         [PROCESS_RUNNING] = "running", [PROCESS_PAUSED] = "paused", [PROCESS_ENDING] = "ending"
     };
     const Process *process = process_of(resource);
@@ -116,7 +119,7 @@ static Error get_info(Resource *resource, const char *key, DbValue *value)
 
 /* ---- /proc/12/settings ---- */
 
-static const char *const priorities[] = {
+static const char priorities[][7] = {
     [PRIORITY_PROGRAM_LOW] = "low", [PRIORITY_PROGRAM_NORMAL] = "normal",
     [PRIORITY_PROGRAM_HIGH] = "high",
 };
@@ -212,7 +215,7 @@ static Error list_process(Resource *resource, const char *inside, Names *names)
     const Details fixed = { .type = RESOURCE_DATABASE, .changed = process->started,
                             .read_only = true };
     const Details settings = { .type = RESOURCE_DATABASE, .changed = process->started };
-    const Details threads = folder_details(process);
+    const Details folder = folder_details(process);
     const Details signals = { .type = RESOURCE_STREAM, .changed = process->started };
 
     if (is_gone(process))
@@ -220,18 +223,20 @@ static Error list_process(Resource *resource, const char *inside, Names *names)
     if (*inside)
         return ERROR_NOT_FOUND;
     Error e = names_add(names, "info", &fixed);
+    if (e == OK)
+        e = names_add(names, "jobs", &folder);
     if (e == OK && process_has_pause(process))
         e = names_add(names, "pause", &fixed);
     if (e == OK && !process->module)
         e = names_add(names, "settings", &settings);
     if (e == OK)
         e = names_add(names, "signals", &signals);
-    return e == OK && !process->module ? names_add(names, "threads", &threads) : e;
+    return e == OK && !process->module ? names_add(names, "threads", &folder) : e;
 }
 
 static Error check_process_change(const DbChange *change)
 {
-    static const char *const fixed[] = { "info", "settings", "signals", "threads" };
+    static const char fixed[][9] = { "info", "jobs", "settings", "signals", "threads" };
 
     if (change->action != DB_SET && change->action != DB_REMOVE)
         return ERROR_NOT_SUPPORTED;
@@ -410,33 +415,33 @@ static void use_resource(Process *process, ProcessResource *r, const Resource *f
 }
 
 /* What a program's folder has. rest: what comes after its number in a path. NULL: nothing. */
-static ProcessResource *resource_at(Process *process, const char *rest, const Resource **functions)
+static ProcessResource *resource_at(Process *process, const char *rest, Resource *functions)
 {
-    static const Resource folder = { .type = RESOURCE_FOLDER, .list = list_process,
-                                     .update = update_process, .details = get_details,
-                                     .close = close_resource };
-    static const Resource info = { .type = RESOURCE_DATABASE, .list = list_info, .get = get_info,
-                                   .close = close_resource };
-    static const Resource settings = { .type = RESOURCE_DATABASE, .list = list_settings,
-                                       .get = get_setting, .update = update_settings,
-                                       .close = close_resource };
-    static const Resource pause = { .type = RESOURCE_DATABASE, .list = list_pause, .get = get_pause,
-                                    .close = close_resource };
-
+    *functions = (Resource){ .type = RESOURCE_DATABASE, .close = close_resource };
     if (!*rest) {
-        *functions = &folder;
+        *functions = (Resource){ .type = RESOURCE_FOLDER, .list = list_process, .update = update_process,
+                                 .details = get_details, .close = close_resource };
         return &process->folder;
     }
     if (strcmp(rest, "/info") == 0) {
-        *functions = &info;
+        functions->list = list_info;
+        functions->get = get_info;
         return &process->info;
     }
+    if (strcmp(rest, "/jobs") == 0) {
+        *functions = (Resource){ .type = RESOURCE_FOLDER, .list = jobs_list, .update = jobs_update,
+                                 .details = get_details, .close = close_resource };
+        return &process->jobs_folder;
+    }
     if (strcmp(rest, "/settings") == 0 && !process->module) {
-        *functions = &settings;
+        functions->list = list_settings;
+        functions->get = get_setting;
+        functions->update = update_settings;
         return &process->settings;
     }
     if (strcmp(rest, "/pause") == 0 && process_has_pause(process)) {
-        *functions = &pause;
+        functions->list = list_pause;
+        functions->get = get_pause;
         return &process->pause;
     }
     return NULL;
@@ -444,13 +449,19 @@ static ProcessResource *resource_at(Process *process, const char *rest, const Re
 
 static Error open_numbered(int number, const char *rest, unsigned how, Resource **resource)
 {
-    const Resource *functions;
+    Resource functions;
     Process *process = process_use(number);
 
     if (!process)
         return ERROR_FILE_NOT_FOUND;
     if (strcmp(rest, "/signals") == 0) { /* a stream of its own, which may outlive the program */
         Error e = signals_open(process, how, resource);
+
+        process_leave(process);
+        return e;
+    }
+    if (strncmp(rest, "/jobs/", 6) == 0) {
+        Error e = job_open(process, rest + 6, how, resource);
 
         process_leave(process);
         return e;
@@ -462,7 +473,7 @@ static Error open_numbered(int number, const char *rest, unsigned how, Resource 
         process_leave(process);
         return r ? ERROR_FILE_EXISTS : ERROR_FILE_NOT_FOUND;
     }
-    use_resource(process, r, functions);
+    use_resource(process, r, &functions);
     *resource = &r->resource;
     return OK;
 }
