@@ -46,4 +46,6 @@ How it behaves: `doc/internals/settings.md`.
   - Subscribers hear of a file read again only if something in it changed.
   - A file whose text is a list or a single value counts as broken: settings have names.
   - A name can't begin or end with a dot. Why: FAT drops a dot at the end.
-  - `/settings/secrets` isn't found until 7.10.2. Why: nobody may save a password that isn't encrypted.
+- **2026-12-30, What building `/settings/secrets` settled (7.10.2).** (Claude.)
+  - An NVRAM that fails while reading gives an empty database, as a wrong key does, but the file is read again at the next opening. Why: the key may be back, and the file is the same.
+  - A file that can't be decrypted counts as an error of the part, with `ERROR_BAD_TEXT`, as any broken file. Why: kshell's `check` then shows it, without a new error; the log has the reason.
