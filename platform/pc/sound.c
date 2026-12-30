@@ -125,7 +125,11 @@ static void write_samples(const int16_t *samples)
 
 void sound_init(const char *path)
 {
-    lock_init(&sound_lock);
+    static bool ready; /* a test calls this again, while the thread uses the lock */
+
+    if (!ready)
+        lock_init(&sound_lock);
+    ready = true;
     lock(&sound_lock);
     if (file >= 0)
         close(file);
