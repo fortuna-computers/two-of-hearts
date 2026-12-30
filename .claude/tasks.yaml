@@ -67,7 +67,6 @@
               title: "PC tool: screenshots, from `/dev/screen/pixels`"
               designed: true
               needs: ["3.5.3.3", "7.17"]
-              needs_user: "Nothing to plan yet: it waits for the design of `/dev/screen` (7.17)"
     - id: "3.7"
       title: Tests over the PC link
       subtasks:
@@ -84,7 +83,6 @@
               title: User tests compare pictures; the board does it by itself and sends one only when it is wrong
               designed: true
               needs: ["3.6.3.4", "3.7.2.2"]
-              needs_user: "Nothing to plan yet: it waits for the design of `/dev/screen` (7.17), as 3.6.3.4 does"
         - id: "3.7.3"
           title: The kernel's tests outside the kernel
           designed: true
@@ -343,7 +341,6 @@
           title: The message of `/dev/bluetooth/first_keyboard` on the screen, without kshell
           model: opus
           needs: ["7.16.3", "7.17"]
-          needs_user: "Nothing to plan yet: it waits for the design of `/dev/screen` (7.17)"
 - id: "8"
   title: POSIX layer
   subtasks:
