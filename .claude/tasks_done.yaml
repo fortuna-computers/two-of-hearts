@@ -817,3 +817,6 @@
   title: "Platform: the position of a program's thread in its code, on both"
   parent: "4.3.9"
   done: 2026-12-30
+- id: "6"
+  title: Emulator and its kernel drivers
+  done: 2026-12-30

@@ -56,7 +56,7 @@
       title: The PC tool and its Python package
       subtasks:
         - id: "3.6.3"
-          title: "The PC tool: files, programs, input and screenshots"
+          title: "The PC tool: files, programs and input"
           subtasks:
             - id: "3.6.3.3"
               title: "PC tool: `type`, `key`, `mouse`"
@@ -64,10 +64,6 @@
               planned: true
               model: opus
               needs: ["3.5.3.3", "7.12.3"]
-            - id: "3.6.3.4"
-              title: "PC tool: screenshots, from `/dev/screen/pixels`"
-              designed: true
-              needs: ["3.5.3.3", "7.17"]
     - id: "3.7"
       title: Tests over the PC link
       subtasks:
@@ -80,10 +76,6 @@
               planned: true
               model: opus
               needs: ["3.6.3.2", "3.6.3.3", "3.7.1.1", "3.7.1.2"]
-            - id: "3.7.2.3"
-              title: User tests compare pictures; the board does it by itself and sends one only when it is wrong
-              designed: true
-              needs: ["3.6.3.4", "3.7.2.2"]
         - id: "3.7.5"
           title: "The board's longest tests take less time: they wait for what they need, not for a fixed time"
           designed: true
@@ -123,11 +115,6 @@
 - id: "5"
   title: Kernel drivers (ESP32-P4) and interfaces
   subtasks:
-    - id: "5.5"
-      title: "Nano: graphics driver, with paced copies and its crash call if the board can do it"
-      designed: true
-      needs: ["5.4.1", "5.4.2", "5.4.3", "5.13"]
-      needs_user: "Nothing to plan yet: the screen's design comes first (video on another board, .claude/modules/kernel/video.md), and what gives while the network receives isn't settled (.claude/OPEN_QUESTIONS.md)"
     - id: "5.7"
       title: USB keyboard and mouse
       subtasks:
@@ -190,23 +177,6 @@
           model: opus
           needs: ["2.8.2", "5.10.3"]
           needs_user: "Andre must be there, from the start: to plug and unplug the network cable and press BOOT, which share a pin. The first try, about 10 times, decides how the driver is written, and the final test repeats it"
-    - id: "5.13"
-      title: "The screen driver is renamed to `graphics`"
-      designed: true
-      planned: true
-    - id: "5.14"
-      title: "Design: a text mode in the driver `graphics`"
-      model: opus
-      needs_user: It is a design session with Andre
-- id: "6"
-  title: Emulator and its kernel drivers
-  subtasks:
-    - id: "6.8"
-      title: "Board speed mode: screen copies and SD card at the board's measured speeds"
-      designed: true
-      planned: true
-      needs: ["7.17"]
-      needs_user: "It waits for the window manager, which isn't designed: its kernel part is 7.17, the rest has no task yet"
 - id: "7"
   title: Kernel modules
   subtasks:
@@ -265,10 +235,6 @@
       needs: ["5.7.3", "5.8.5", "7.12.2"]
       needs_user: Postponed; it can't be done without Andre
       later: true
-    - id: "7.17"
-      title: "The module `screen`: `/dev/screen` and, on top of it and of `input`, the windows"
-      model: opus
-      needs: ["5.13", "7.8", "7.10", "7.12"]
     - id: "7.14"
       title: "`audio`"
       subtasks:
@@ -347,10 +313,6 @@
           model: opus
           needs: ["5.8.5", "7.16.4"]
           needs_user: "Andre must be there: to press BOOT, to put the RK302 in pairing mode, to hold it close and then 1 m away (it settles how strong \"close\" is), and to switch it off and on, let it sleep and wake it with a key"
-        - id: "7.16.6"
-          title: The message of `/dev/bluetooth/first_keyboard` on the screen, without kshell
-          model: opus
-          needs: ["7.16.3", "7.17"]
 - id: "8"
   title: POSIX layer
   subtasks:
@@ -458,3 +420,65 @@
     - id: "11.8"
       title: "Coreutils"
       designed: true
+- id: "14"
+  title: Screen and graphics
+  subtasks:
+    - id: "14.1"
+      title: "The screen driver is renamed to `graphics`"
+      designed: true
+      planned: true
+    - id: "14.2"
+      title: "The new interface of the driver `graphics`, and the emulator's: `copy` as the basic call, also at 2x; the framebuffer's address, two pictures and a palette that changes only where the hardware has them"
+      model: opus
+      needs: ["14.1"]
+    - id: "14.3"
+      title: "Emulator: the game mode, 320x240 at 2x"
+      model: opus
+      needs: ["14.2"]
+    - id: "14.4"
+      title: "A text mode in the driver `graphics`, and the emulator's"
+      model: opus
+      needs: ["14.2"]
+    - id: "14.5"
+      title: "Kshell uses the text mode, also after a crash"
+      model: opus
+      needs: ["14.4"]
+    - id: "14.6"
+      title: "Bring-up: the palette lookup doubles a game's 320x240, full screen and in a window, in time"
+      model: opus
+      needs_user: "Andre must look at the picture on the monitor"
+    - id: "14.7"
+      title: "Nano: the driver `graphics`, with paced copies and the game mode"
+      model: opus
+      needs: ["5.4.1", "5.4.2", "5.4.3", "14.2", "14.6"]
+      needs_user: "What gives while the network receives isn't settled (.claude/OPEN_QUESTIONS.md)"
+    - id: "14.8"
+      title: "Nano: the text mode of `graphics`, also after a crash"
+      model: opus
+      needs: ["14.4", "14.7"]
+    - id: "14.9"
+      title: "The module `screen`: `/dev/screen`, with the video mode, the pixels and the palette"
+      model: opus
+      needs: ["7.8", "7.10", "14.2"]
+    - id: "14.10"
+      title: "The module `screen`: the windows"
+      model: opus
+      needs: ["7.12", "14.9"]
+    - id: "14.11"
+      title: "PC tool: screenshots, from `/dev/screen/pixels`"
+      designed: true
+      needs: ["3.5.3.3", "14.9"]
+    - id: "14.12"
+      title: User tests compare pictures; the board does it by itself and sends one only when it is wrong
+      designed: true
+      needs: ["3.7.2.2", "14.11"]
+    - id: "14.13"
+      title: The message of `/dev/bluetooth/first_keyboard` on the screen, without kshell
+      model: opus
+      needs: ["7.16.3", "14.9"]
+    - id: "14.14"
+      title: "Board speed mode of the emulator: screen copies and SD card at the board's measured speeds"
+      designed: true
+      planned: true
+      needs: ["14.10"]
+      needs_user: "It waits for the window manager, which isn't designed: its kernel part is 14.10, the rest has no task yet (section 12)"

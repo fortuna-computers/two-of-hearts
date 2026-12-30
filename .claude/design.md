@@ -325,7 +325,7 @@ platform/shared/     files used by the drivers of more than one platform or conn
 
 #### Graphics
 
-The driver of the type `graphics` (`screen` in the code until 5.13; DECISIONS "The driver is `graphics`, the module is `screen`") knows only a full-screen picture; windows, fonts and the mouse pointer belong to the layers above (DECISIONS "The screen driver's calls").
+The driver of the type `graphics` (`screen` in the code until 14.1; DECISIONS "The driver is `graphics`, the module is `screen`") knows only a full-screen picture; windows, fonts and the mouse pointer belong to the layers above (DECISIONS "The screen driver's calls").
 
 | Call | What it does |
 |---|---|
@@ -609,7 +609,7 @@ How it reaches things (DECISIONS "How kshell reaches things"):
 
 ### The kernel modules
 
-The modules above the drivers (DECISIONS "The list of kernel modules"). They are designed one by one, in the order of the group 7 of `.claude/tasks.yaml`. No driver has the name of a module (DECISIONS "Names of drivers and modules"):
+The modules above the drivers (DECISIONS "The list of kernel modules"). They are designed one by one, in the order of the group 7 of `.claude/tasks.yaml` (`screen` is in the group 14, with its driver). No driver has the name of a module (DECISIONS "Names of drivers and modules"):
 
 | Module | Responsibility |
 |---|---|

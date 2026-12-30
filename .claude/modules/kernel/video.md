@@ -194,7 +194,8 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
   - The card's memory may be very small. The buffers of the windows, and of games, are in the computer's memory; room for them on the card is a plus that nothing may count on.
   - Two pictures are optional: the driver says whether it has them, and the applications follow. Why: two pictures of 320x240 take 154 KB, more than a small card may have. (Andre.)
   - Showing something at 2x is the driver's work, never the module's: the pixels go to it at their own size. Why: a game of 320x240 at 60 frames/s is then 4.6 MB/s instead of 18.4, which neither the Nano's copies nor a card over SPI could take. On the Nano it needs the palette lookup to double (below, to test). (Andre.)
-  - Until 5.5 or a task before it changes it, `kernel/devices/screen.h` has the older interface.
+  - The palette may be fixed: some cards can't change it. (Andre.) So setting the palette is optional too.
+  - Until 14.2 changes it, `kernel/devices/screen.h` has the older interface.
 
 - **2026-12-30, What the driver supports: 960x540, and 320x240 on both shapes of monitor.** (Andre.) 960x540 because it was tested (2.2.4, 2.2.5). Games are always 320x240, for now: at 2x on a 640x480 signal on 4:3, and at 2x inside 960x540 on widescreen, with black bars all around. Why: one size for every game, sharp pixels, and no change of signal on widescreen when a game opens. Rejected: inside 848x480 (bars only at the sides, but not sharp on a 1080p monitor); 360x270 (an unusual size that doesn't fill 4:3). Replaces the game mode of 320x180.
 
@@ -202,7 +203,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 ## Open design questions
 
-- **A text mode in the driver.** Andre wants it (2026-12-30), in the driver and not in the module, so that each implementation chooses its own way to show text. Kshell will use it (Andre, the same day). It has its own design session (5.14). It goes against DECISIONS "No dumb terminal and no text mode", which that session updates.
+- **A text mode in the driver.** Andre wants it (2026-12-30), in the driver and not in the module, so that each implementation chooses its own way to show text. Kshell will use it (Andre, the same day). It has its own design session (14.4). It goes against DECISIONS "No dumb terminal and no text mode", which that session updates.
 
 - **Video on another board (offboard), which the CPU can't write to directly.** Raised by Andre, 2026-12-27. That it must be possible, and that `copy` is the basic call, is decided (2026-12-30, above); the rest below is not. Until the code changes, the entries "The screen driver's calls" and "One framebuffer, shared with kshell" (DECISIONS) still hold.
   - The problem: `set_mode` in `kernel/devices/screen.h` must return the address of a framebuffer. A card over SPI has none to give, and may be too slow to send every frame.
@@ -211,11 +212,11 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
   - The GUI's smallest modes (Andre): 640x480 with 16 colors, or 320x240 with 256. Whole screen, by calculation: 154 KB and 77 KB, so 123 and 61 ms at 10 MHz, 15 and 8 ms at 4-bit 20 MHz.
   - Boards Andre has in mind: WROOM, ESP32-S3, RP2040, RP2350, ESP32-C3, ESP32-C6, STM32F411, perhaps ESP8266. Claude's estimates, neither measured nor checked in the datasheets: RAM limits them more than the link; S3 (with PSRAM) and RP2350 are the best, the F411 has RAM only for 320x240, the C3 is poor and the ESP8266 unsuitable.
   - Still to discuss: how kshell draws and the crash call works without a framebuffer; reading `/dev/screen/pixels` (a copy in the computer's RAM, or the card sends it back); two pictures for games; the system palette with 16 colors; windows and dialogs that fit 320x240.
-  - Best settled before 5.5 is planned and before `/dev/screen` (7.17) is designed: today only the emulator's driver and kshell use the interface.
+  - To settle in 14.2, before 14.7 is planned and `/dev/screen` (14.9) is designed: today only the emulator's driver and kshell use the interface.
 - **Where the settings of the old Ctrl+F12 menu go**: the terminal's (font, cursor, colors, bell), the monitor's shape, the keyboard layout, Wi-Fi and Bluetooth pairing. Applications in the GUI; with the window manager. The first Bluetooth keyboard needs a way to be paired without one.
 - **The signal of the game mode.** Settled above for 4:3 and 960x540. Left: a widescreen monitor that only takes 848x480 (320x240 at 2x fits there, with bars at the sides), and trying 640x480 on the monitor.
 - **Writing to the internal flash shifts the picture (2.2.3.2).** Either the OS restarts the video after each write, or the code runs from PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`), which can leave the cache on during the writes, for more PSRAM traffic. Not tried.
-- **To test: doubling a game's 320x240 in the palette lookup**, instead of copying it at 640x480, which at 60 frames/s would use the whole 18 MB/s (by calculation), twice the limit on widescreen.
-- **To test: a windowed game at 2x read directly from its own buffer** by the palette lookup, which already changes palettes inside a window, instead of being copied to the framebuffer. For one window only: the lookup has a hard deadline.
+- **To test (14.6): doubling a game's 320x240 in the palette lookup**, instead of copying it at 640x480, which at 60 frames/s would use the whole 18 MB/s (by calculation), twice the limit on widescreen.
+- **To test (14.6): a windowed game at 2x read directly from its own buffer** by the palette lookup, which already changes palettes inside a window, instead of being copied to the framebuffer. For one window only: the lookup has a hard deadline.
 - **How the OS copies rectangles (2.2.5).** Measured, not decided: the 2D-DMA in pieces for big ones, the CPU for small ones (a letter takes 16 us against 71), bursts of 32 or 128 bytes. The bursts of 128 disturbed the video less, but were tried for 10 s at one speed only. Also how to avoid tearing at the top of the screen; Claude's idea, not tried: start the copy just after the video has passed the window's top line, and don't overtake it on the way down. And how much margin to keep: DMA at 18.2 MB/s passes by 0.2%, and `memcpy` above 9 MB/s was not measured with the code in PSRAM.
 - **How the OS knows that a monitor takes 960x540 (2.10).** The Dell shows it (2.2.4.1), but its EDID doesn't list it, and one probably never does. Claude's pick: choose it when the preferred mode is 16:9 and the frequency limits include 33.75 kHz and 60 Hz. Not decided: what to do when the EDID gives no limits.
