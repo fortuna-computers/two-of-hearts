@@ -54,3 +54,10 @@ The module `ipc` (tasks 7.6.1 and 7.6.2): the names and owners of the streams, b
   - When an owner ends, who subscribed to one of its open folders is told.
   - The size of a database is measured by writing its text. Why: 0.8 ms on the Nano for 2 KB, under the plan's 1 ms; 37 ms for 100 KB.
   - The tests that don't depend on the platform are in `ipc-folders.c`, only for the emulator. Why: the board's test build has no room.
+
+- **2026-12-29, Small choices of the `shared` of programs and threads (7.6.2).** (Claude's.)
+  - One small type for both owners, `OwnedFolder`: the folder is taken out with the lock of the list, and ended without it. Why: a stop and an end at the same time can't both end it, and who waits is woken without that lock.
+  - A thread's ends before the wait for its stack. Why: a call of another thread that writes to that stack may be waiting for a stream in there, and would never end.
+  - With `process_replace` the main thread's ends too. Why: only what is of the process stays, and the new program shouldn't find what it didn't create.
+  - Once the owner is ending, one that nobody had opened isn't made: `ERROR_GONE`. One that is there can still be opened until it ends.
+  - Renaming a name of the kernel in `/proc/12` is `ERROR_FILE_READ_ONLY`, no longer `ERROR_NOT_SUPPORTED`. Why: the same answer as creating and removing it.
