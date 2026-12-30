@@ -36,3 +36,10 @@ Behavior: `doc/internals/bluetooth.md`.
   - The NVRAM has one user in the kernel, `kernel/stored.h`, which `settings` and `bluetooth` call. Why: a device type can have only one module, and both need it.
   - An entry keeps the address that it was added with, also after a restart, though the peer's permanent one may differ. Why: the program that added it follows that key.
   - Opening kshell without a keyboard begins the search again, if it had ended. Why: a keyboard lost later would otherwise leave BOOT useless.
+- **2026-12-30, How the module treats its driver and the NVRAM (7.16.1).** (Claude's picks.)
+  - `/dev/bluetooth` stays during a restart of the driver, also if that fails, and goes only with the device. Why: what is paired and the settings don't need the radio, and a program's subscription survives. Rejected: removing it at each restart, as the plan could be read.
+  - It appears only after the settings and the list were read. Why: nobody finds the list empty by mistake.
+  - The value in the NVRAM is read before each write, which doesn't happen if it is equal or can't be read. Why: a write may disturb the picture, and an old list isn't lost.
+  - The signal isn't kept. Why: it means nothing later, and would make equal lists differ.
+  - A driver that doesn't take the list still gets the radio turned on. Why: searching works without it.
+  - The thread has a flag for "something changed", besides the wake. Why: what it calls also sleeps (`resolver_remove`, `driver_retry`) and takes the wake; ThreadSanitizer's run lost one.
