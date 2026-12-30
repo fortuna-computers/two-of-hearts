@@ -437,10 +437,16 @@
       needs: ["14.2"]
     - id: "14.4"
       title: "A text mode in the driver `graphics`, and the emulator's"
-      model: opus
+      designed: true
+      design: .claude/modules/kernel/video.md
+      planned: true
+      model: sonnet
       needs: ["14.2"]
+      conflicts_with: ["14.3"]
     - id: "14.5"
       title: "Kshell uses the text mode, also after a crash"
+      designed: true
+      design: .claude/modules/kernel/video.md
       model: opus
       needs: ["14.4"]
     - id: "14.6"
@@ -484,5 +490,7 @@
       needs_user: "It waits for the window manager, which isn't designed: its kernel part is 14.10, the rest has no task yet (section 12)"
     - id: "14.15"
       title: "Bring-up: a text picture made line by line from the characters, in time, at 960x540 and 800x600"
+      designed: true
+      design: .claude/modules/kernel/video.md
       model: opus
       needs_user: "Andre must look at the picture on the monitor, only at the end"

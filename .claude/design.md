@@ -333,7 +333,7 @@ The driver of the type `graphics` (`screen` in the code until 14.1; DECISIONS "T
 | Set the mode | Size, colors, and one picture (GUI) or two (full-screen games). The framebuffer grows or shrinks to fit, and may move: returns, if the CPU can reach it, the address of the first pixel, the bytes per line and, with two pictures, where the second starts. One byte per pixel: (x, y) is at `address + y * bytes_per_line + x` |
 | Show the other picture | With two: from the next frame on, so the picture never changes halfway |
 | Set the palette | Optional. Some or all of the mode's colors (at most 256), at the next frame |
-| Text mode | A grid of characters with colors, and a cursor; each driver shows it in its own way (14.4, in design) |
+| Text mode | A grid of characters with colors, and a cursor; each driver shows it in its own way. At the resolution in use |
 | Crash call | Starts the video again in the text mode, for kshell, after a kernel crash; "not available" if the board can't |
 | Game rectangle | Optional. A game in a window: its 320x240 buffer, palette and position; the driver shows it at 2x where the desktop has the key color. Only one at a time |
 | Copy a rectangle | From any memory to a picture; says when it is done. Can skip the pixels of one transparent color |
