@@ -164,4 +164,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - Sizes under 10 MB show in KB. Why: with many small files the line then still changes, and the question about something stuck doesn't come.
   - `mv` says only `moved`, without a size. Why: within one device nothing is counted.
   - The progress of any command first shows after 200 ms. Why: a quick one doesn't blink.
+- **2026-12-29, `date`, as built (4.3.8).**
+  - The date and time are typed in one form only, all digits. Why: the kernel's `folder_date_from_text` takes a minute of `-1`.
+  - If the clock can't be set, the error begins with `/dev/clock:`. Why: it tells a problem of the clock from a date typed wrong.
 - **2026-12-29, Buffers that are never used at the same time are one (7.9.2).** (Claude's pick.) The words of a command and those of Tab, which only works at the prompt; and in `commands-parts.c` an item of a list and the texts. Why: the memory budget of `make test-small` was used up.
