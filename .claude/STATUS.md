@@ -272,7 +272,9 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-30: the kernel's tests are outside the kernel, in the emulator and on the board (3.7.3; `doc/internals/emulator.md` "How a test runs", `doc/internals/nano.md` "Tests"): `scripts/pc-link.py test NAME...`, also with `--nano`, sends each one over the link to the daily kernel, which has restarted with only its link. `emulator-tests` and the board's test build are gone, so tests no longer have to fit in the 2 MB. The board runs 79 of them; those that only check software run in the emulator, which has all the common ones.
 
-- 2026-12-30: the Nano has the driver `network`, TCP and UDP over lwIP (5.10.2; `doc/internals/nano.md` "Network"), so `/net` works there with `localhost`; another computer gives "not supported" until 5.10.3 (names, ping, interfaces), which is ready for `/dev`. The board was left with the OS.
+- 2026-12-30: the Nano has the driver `network`, TCP and UDP over lwIP (5.10.2; `doc/internals/nano.md` "Network"), so `/net` works there with `localhost`; another computer is "no network" until 5.10.4. The board was left with the OS.
+
+- 2026-12-30: the Nano's `network` also has names, ping and its two interfaces (5.10.3; `doc/internals/nano.md` "Network"). Neither is connected until a driver gives one with `network_interface_set` (`platform/nano/network.h`): 5.10.4 (Wi-Fi) is next, and is the first try with a real network: a name server's answer, pings to others, DHCP. The board was left with the OS.
 
 - 2026-12-30: the kernel's modules keep their settings in `/settings/system` with `kernel/settings.h` (7.10.3, `kernel/settings/modules.c`; `doc/internals/settings.md` "For the kernel's modules"): read when the start calls them, saved 2 seconds after the last change, or by a stop. The first is the time zone, `system/time_zone`, which counts at once (`doc/user/settings.md`). `settings` (7.10) is done, and `input` (7.12.4), `audio` (7.14.5), `net` (7.15.6) and `bluetooth` (7.16.1) can use it. The idle kernel takes 126 KB of 165. Tested on both. The board has the OS.
 
