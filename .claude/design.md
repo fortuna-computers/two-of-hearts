@@ -309,7 +309,7 @@ To test early:
   - A restarted driver has lost its settings (speed, volume, palette, screen mode): the kernel module remembers them and sets them again. What can't be put back, such as network connections, ends with an error for the programs using it.
   - Open files survive only a restart made by the kernel, and only if the card is the same ("Disk" below).
   - Tested with fake drivers that stop answering (`test/kernel/drivers.c`).
-- Copying a rectangle returns at once; the screen driver cuts it into pieces, sends them at the pace the video can take, and says when it is done (DECISIONS "The screen driver paces the copies").
+- Copying a rectangle returns at once; the graphics driver cuts it into pieces, sends them at the pace the video can take, and says when it is done (DECISIONS "The screen driver paces the copies").
 - Hardware shared by several drivers: the I2C bus does one exchange at a time; Wi-Fi and Bluetooth restart together on the Nano only when the fault is in the C6 below them.
 - Each driver starts after the one it `uses`, such as the RTC after the I2C bus, whatever the order of the platform's list, and they stop backwards. One that fails at start doesn't stop the computer: the log says so and the rest goes on, even without a screen.
 - After a kernel crash the normal calls can't be trusted. Two device types have a few extra crash calls, which use no interrupts, locks or memory allocation and start the hardware again from zero: disk (read and write sectors) and screen (take the framebuffer over for kshell). They answer "not available" if the board can't do it, and kshell goes on without them (DECISIONS "Crash calls in three kinds of drivers"). The cable has no driver: `console_read` and `console_write` always work (DECISIONS "The cable is only for kshell and the PC link (3.3)").
@@ -323,9 +323,9 @@ platform/pc/         the same for the emulated version
 platform/shared/     files used by the drivers of more than one platform or connection
 ```
 
-#### Screen
+#### Graphics
 
-The driver knows only a full-screen picture; windows, fonts and the mouse pointer belong to the layers above (DECISIONS "The screen driver's calls").
+The driver of the type `graphics` (`screen` in the code until 5.13; DECISIONS "The driver is `graphics`, the module is `screen`") knows only a full-screen picture; windows, fonts and the mouse pointer belong to the layers above (DECISIONS "The screen driver's calls").
 
 | Call | What it does |
 |---|---|
@@ -622,7 +622,7 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `ramdisk` | Files in `/tmp` |
 | `rom` | Read-only files in `/rom` |
 | `input` | `/dev/keyboard`, `/dev/mouse`: joins all keyboards and mice, turns raw events into text |
-| `windows` | `/dev/screen`: choosing the video mode, the framebuffer, the palette. On top of it and of `input`, the windows: each one (frame) is an offscreen buffer; combines them in their z-order and draws them, manages damage, and who gets the input events |
+| `screen` | `/dev/screen`: choosing the video mode, the framebuffer, the palette. On top of it and of `input`, the windows: each one (frame) is an offscreen buffer; combines them in their z-order and draws them, manages damage, and who gets the input events |
 | `audio` | `/dev/audio`: mixer, synthesizer, beep |
 | `net` | `/net`: connections, names, Wi-Fi |
 | `bluetooth` | `/dev/bluetooth`: searching and pairing |
@@ -634,7 +634,7 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 Not in the list: the kernel utilities, reusable code for drivers and modules (DECISIONS "Kernel utilities"), the drivers' common part, the platform interface, the log and crash code (below the modules); kshell (beside them).
 
 Open:
-- `windows`: whether it also chooses who gets the input, or only delivers it to the window the WM chose; who draws the mouse pointer; how programs reach the keyboard and screen when no window is involved (full-screen games, no WM running).
+- `screen`: whether it also chooses who gets the input, or only delivers it to the window the WM chose; who draws the mouse pointer; how programs reach the keyboard and screen when no window is involved (full-screen games, no WM running).
 
 ### The module `introspection`
 
@@ -870,7 +870,7 @@ Split between the kernel and an application, which also manages the fonts (DECIS
 - **Input**: the kernel delivers keys and clicks to the right window; the WM chooses the focus and gets the clicks on title bars and its own shortcuts.
 - **Mouse pointer**: drawn by the kernel, so it stays smooth when the WM is busy.
 
-- **Offscreen window buffers** (decided: DECISIONS "The module `windows`"; how they are copied is still a proposal. Andre's idea, 2026-12-23: use the 2D acceleration for them). Each window's framebuffer (DECISIONS "Windows are split between the kernel and the WM") stays whole in PSRAM, and the kernel copies to the screen only the visible rectangles that changed. Moving or uncovering a window needs no redrawing by its program. The 2D-DMA would make the copies, with `memcpy` for small rectangles and as the fallback (measured in 2.2.5, `modules/kernel/video.md` "Bring-up").
+- **Offscreen window buffers** (decided: DECISIONS "The module `windows`", now `screen`; how they are copied is still a proposal. Andre's idea, 2026-12-23: use the 2D acceleration for them). Each window's framebuffer (DECISIONS "Windows are split between the kernel and the WM") stays whole in PSRAM, and the kernel copies to the screen only the visible rectangles that changed. Moving or uncovering a window needs no redrawing by its program. The 2D-DMA would make the copies, with `memcpy` for small rectangles and as the fallback (measured in 2.2.5, `modules/kernel/video.md` "Bring-up").
   - Memory is no problem: a window of 960x540 takes 518 KB.
   - Speed is the limit. At 960x540 the 2D-DMA may copy up to 18 MB/s, in small pieces spread evenly (2.2.5). By calculation, at that speed a 480x270 window takes 7 ms and the whole screen 29 ms, so only what changed is copied.
   - Dragging a 480x270 window at 60 steps/s works with the 2D-DMA (2.2.5): 4.9 ms per step in pieces without pauses, no buffer late, but the slowest at 90.7% of its time, just over the 90% rule. Some tearing when the window is at the top of the screen. With `memcpy` lines come out wrong.

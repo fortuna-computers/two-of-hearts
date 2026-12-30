@@ -138,9 +138,9 @@
   title: Kernel drivers (ESP32-P4) and interfaces
   subtasks:
     - id: "5.5"
-      title: "Nano: screen driver, with paced copies and its crash call if the board can do it"
+      title: "Nano: graphics driver, with paced copies and its crash call if the board can do it"
       designed: true
-      needs: ["5.4.1", "5.4.2", "5.4.3"]
+      needs: ["5.4.1", "5.4.2", "5.4.3", "5.13"]
       needs_user: "Nothing to plan yet: the screen's design comes first (video on another board, .claude/modules/kernel/video.md), and what gives while the network receives isn't settled (.claude/OPEN_QUESTIONS.md)"
     - id: "5.7"
       title: USB keyboard and mouse
@@ -204,6 +204,10 @@
           model: opus
           needs: ["2.8.2", "5.10.3"]
           needs_user: "Andre must be there, from the start: to plug and unplug the network cable and press BOOT, which share a pin. The first try, about 10 times, decides how the driver is written, and the final test repeats it"
+    - id: "5.13"
+      title: "The screen driver is renamed to `graphics`"
+      designed: true
+      planned: true
 - id: "6"
   title: Emulator and its kernel drivers
   subtasks:
@@ -287,9 +291,9 @@
       needs_user: Postponed; it can't be done without Andre
       later: true
     - id: "7.17"
-      title: "`windows`: `/dev/screen` and, on top of it and of `input`, the windows"
+      title: "The module `screen`: `/dev/screen` and, on top of it and of `input`, the windows"
       model: opus
-      needs: ["7.8", "7.10", "7.12"]
+      needs: ["5.13", "7.8", "7.10", "7.12"]
     - id: "7.14"
       title: "`audio`"
       subtasks:
