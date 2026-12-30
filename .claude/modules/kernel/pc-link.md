@@ -154,6 +154,14 @@ Each task adds its files.
   - Reading an object or list of a database is a `TypeError`. Why: an empty one would be a lie.
   - An end that was lost is `"unknown"` only after the program was missing in `/proc` and 1 s more was silent. Why: its message may still be on its way.
   - The lock for one user is freed with `LOCK_UN`, not only closed. Why: a process that another thread is starting has a copy of the file until its `exec`.
+- **2026-12-29, Small choices of `ls`, `cp` and `rm` (3.6.3.1).** (Claude.)
+  - All is listed before the first file is copied. Why: the percentage needs the total, and a copy into a folder inside its own source, as the emulator's card may be, would never end.
+  - A first Ctrl-C counts at the next piece, a second one at once. Why: a file whose opening was interrupted couldn't be removed.
+  - A `.copying` that is there already is left alone, and the next one is `.copying2`, as in `copy`. Why: it may be somebody's.
+  - A link at the target is replaced, unless it leads to a folder. Why: `copy` does the same.
+  - `rm` refuses what is directly in `/` before it removes anything. Why: `rm -r /sd` would empty the card and only then fail.
+  - A target that ends in `/` must be a folder that exists, as in kshell.
+  - The package got `entry(path)`, and `own_number()` is public. Why: the tool needs the details of one thing, and the jobs of `pc-link` for the progress of a copy that the kernel makes.
 
 ## Measured on the cable (3.5.2 and 3.3, 2026-12-27)
 
