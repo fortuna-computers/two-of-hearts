@@ -127,6 +127,13 @@ How it works: `doc/internals/audio.md`.
   - Another rate than before, from another speaker, ends the notes that sound. Why: both platforms have 48,000, so nothing more was built.
   - Measured on the Nano (5 ms of sound, the drivers running, 4 streams at 44,100 stereo): with 16 double notes of MIDI 1,205 µs, the slowest 1,379; with AdLib's waves and everything on 1,220. No margin for more voices or streams.
 
+- **2026-12-30, Sound for programs (10.1).** (Claude's picks, Andre agreed.)
+  - `beep()` has no parameters and is always the same beep. Another note is a few bytes of MIDI.
+  - It never waits, and returns an error that most programs can ignore, such as when no stream is free.
+  - `instrument_to_midi` only fills in the bytes; the program writes them. Why: they can go into a `.mid` file too.
+  - The instrument's format and that function are in `kernel/instrument.h`, for the kernel and programs. Why: one definition, and the kernel has no code that only programs use.
+  - The library's file is `beep.h`, not `sound.h`. Why: `sound` is the driver.
+
 ## Open design questions
 
 None.

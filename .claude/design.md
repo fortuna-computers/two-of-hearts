@@ -481,7 +481,7 @@ C, compiled to files and loaded when run (DECISIONS).
 
 ### Our C library
 
-The programs written for this system get a C library of our own: equivalent to POSIX's `unistd.h` and its companions, but simpler (Andre, 2026-12-28). A major task, 9.1, not designed yet. What other designs already leave to it:
+The programs written for this system get a C library of our own: equivalent to POSIX's `unistd.h` and its companions, but simpler (Andre, 2026-12-28). A major task, 9.1, not designed yet. Its folder, `library/`, begins with 10.1 (DECISIONS "The libraries for programs are in `library/`"). What other designs already leave to it:
 - Reading `signals`: waiting for a certain child, choosing what "stop" does, keeping the messages meant for another thread (DECISIONS "`signals` is one for the program, and the C library reads it").
 
 Open:

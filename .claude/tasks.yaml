@@ -383,7 +383,9 @@
     - id: "10.1"
       title: "Sound for programs: `beep()`, and the MIDI message that hands over an instrument (`.claude/modules/kernel/audio.md`)"
       designed: true
-      needs: ["7.14"]
+      planned: true
+      model: sonnet
+      needs: ["7.14.4"]
 - id: "11"
   title: Shell and terminal applications
   subtasks:
