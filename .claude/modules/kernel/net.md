@@ -123,3 +123,9 @@ Behavior: `doc/internals/net.md`.
   - A visitor that is ended before it was read takes its message with it. Why: its folder isn't there any more.
   - An option that the driver refuses when a connection opens is only logged. Why: the connection is still useful.
   - A visitor accepted while a program took the last of the 32 places is kept, so there can be 33 for a moment. Why: the alternative is to cut it off.
+- **2026-12-30, What building names and pings settled (7.15.5).** (Claude's picks, not asked.)
+  - A computer that the driver knows at once to be unreachable is told by the read too, not by the write. Why: a program looks for the error in one place.
+  - When the driver stops, the pings without an answer give "connection lost", and the stream works again with the new driver. Why: a ping has no connection to lose, and the address is known.
+  - An IPv6 address has no brackets in `/net/names` and `/net/ping`. Why: there is no port.
+  - 127.x.x.x and `::1` are `localhost`, also without a driver.
+  - The name of an address that isn't a right host name is "not found". Why: whoever owns an address can put any text there.
