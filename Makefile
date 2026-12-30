@@ -71,7 +71,7 @@ PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/screen.c test/pc/input.c test/pc/d
               test/pc/kshell-system.c test/pc/kshell-folders.c test/pc/kshell-contents.c \
               test/pc/kshell-change.c test/pc/kshell-cable.c test/pc/kshell-script.c \
               test/pc/kshell-programs.c test/pc/kshell-keys.c test/pc/kshell-edit.c \
-              test/pc/kshell-copy.c)
+              test/pc/kshell-copy.c test/pc/kshell-date.c)
 # Not under ThreadSanitizer: they have one thread, and there would take the time of the others.
 FILES    := $(BUILD)/test/pc/files $(BUILD)/test/pc/fs-cuts $(BUILD)/test/pc/copy-cuts $(BUILD)/test/pc/pc-link-noise \
             $(BUILD)/test/pc/kshell-editor

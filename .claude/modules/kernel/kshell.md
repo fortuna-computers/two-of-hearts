@@ -20,7 +20,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/editor.c` | The editor: a text in memory, its keys, its search and its screen; no files |
 | `kshell/line.c` | The line being typed, and the history |
 | `kshell/command.c` | The tables of commands, words, Tab, `help` |
-| `kshell/commands-basic.c` | `log`, `restart`, `exit` |
+| `kshell/commands-basic.c` | `date`, `log`, `restart`, `exit` |
 | `kshell/commands-parts.c` | `show`, `set`, `do` |
 | `kshell/path.c` | The current folder, words to whole paths, the type of what is there, the prompt, and Tab for paths |
 | `kshell/commands-folders.c` | `cd`, `ls` |
@@ -43,6 +43,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `test/pc/kshell-contents.c` | `read`, `hexdump`, `write`, on `/tmp`, streams in memory, a database and a block |
 | `test/pc/kshell-change.c` | `set` with a path, `unset`, `rm`, `mkdir`, on `/tmp` and a database of the test |
 | `test/pc/kshell-edit.c` | `edit`, by a person at the link and in a terminal, on a card, `/tmp` and a database of the test |
+| `test/pc/kshell-date.c` | `date`, with a clock chip of the test |
 | `test/pc/kshell-system.c` | `ps`, and `ram` where the memory ends |
 | `test/kshell/stack.c` | How much stack kshell needs |
 | `test/nano/kshell.c` | On the board: opened by an interrupt, typed in by `scripts/pc_link/board_tests.py` |

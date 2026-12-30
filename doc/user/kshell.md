@@ -36,6 +36,7 @@ ram ADDRESS [BYTES]          shows what is in the memory
 wram ADDRESS BYTE...         changes up to 16 bytes of the memory
 run [MS]                     lets the programs run, for a time or until a key
 kill NUMBER                  ends a program
+date [DATE] [TIME]           shows the date and time, or sets them
 log                          shows the kernel's log
 restart                      restarts the computer
 exit                         leaves kshell, and the programs go on
@@ -73,7 +74,7 @@ kshell>
 - The keys come only from the terminal or the link.
 - All that only looks works: `show`, `check`, `log`, `ps`, `tasks`, `heap`, `ram`, and also
   `wram`.
-- `exit`, `run`, `kill`, all that works with [paths](#files-and-other-resources), most actions of `do` and
+- `exit`, `run`, `kill`, `date`, all that works with [paths](#files-and-other-resources), most actions of `do` and
   most changes of `set` say `not after a crash`, and Tab completes no paths.
 - Where a list or a text was damaged, `show` says so.
 - `restart` starts the computer again. In the emulator, Ctrl-C or closing the window ends it.
@@ -140,6 +141,8 @@ is only in the terminal.
 | `heap` | shows how much [memory](#memory) is free |
 | `ram 480010a0 64` | shows what is in the memory |
 | `wram 480010a0 1 ff` | changes it |
+| `date` | shows the [date and time](#date-and-time) |
+| `date 2026-12-28 14:30` | sets them |
 | `log` | shows the kernel's log, from its end |
 | `restart` | stops everything and starts the computer again |
 | `exit` | leaves kshell |
@@ -441,6 +444,23 @@ Where nothing can be read, the line says so. On the board that includes the regi
 `wram ADDRESS BYTE...` writes up to 16 bytes, in hexadecimal, and shows them before and after.
 If one of them can't be written, such as in code and constants, none is. **Nothing else is
 checked**: a wrong byte in the wrong place crashes the computer.
+
+## Date and time
+
+`date` shows them, and `date` with a date and a time sets them:
+
+```
+kshell> date
+2026-01-01 00:03:12
+nobody has set it since the start
+kshell> date 2026-12-28 14:30
+2026-12-28 14:30:00
+```
+
+- They are in the computer's time zone, as in `ls`. Nothing sets the zone yet, so it is UTC.
+- The time can have seconds, `14:30:05`. The year goes from 1970 to 9999.
+- The second line shows until the time is known: the clock's chip may lose it in a power cut.
+- If the chip can't be set, `date` says why, and the time stays as it was.
 
 ## What looks wrong
 

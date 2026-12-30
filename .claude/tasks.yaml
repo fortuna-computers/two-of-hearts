@@ -119,12 +119,6 @@
     - id: "4.3"
       title: "Kshell: commands on resources, and the editor"
       subtasks:
-        - id: "4.3.8"
-          title: "Kshell: `date`"
-          designed: true
-          planned: true
-          model: opus
-          needs: ["7.9.2"]
         - id: "4.3.9"
           title: "Kshell: `ps 12` in detail: what each thread waits for, who holds the lock, what is open, the address in the code; also after a crash"
           designed: true
