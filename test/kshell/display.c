@@ -1,51 +1,51 @@
-/* The grid of characters, on a framebuffer of the test's own: what is around it must not change. */
+/* The grid of characters, on a screen of the test's own, which refuses what doesn't fit. */
 #include "utilities/font.h"
 #include "internal.h"
 #include "kernel.h"
 #include "test.h"
 
-/* Neither side is a multiple of a character's: 14 columns and 4 rows, and some pixels more. */
-#define WIDTH 101
-#define HEIGHT 61
-#define COLUMNS 14
-#define ROWS 4
-#define LINE 112
-#define GUARD 64
-#define JUNK 0xa5
+#define TEXT_SCREEN_COLUMNS 40
+#define TEXT_SCREEN_ROWS 4
+#include "text-screen.h"
 
-static uint8_t memory[GUARD + LINE * HEIGHT + GUARD];
-static uint8_t *const pixels = memory + GUARD;
+#define COLUMNS 14
+#define ROWS TEXT_SCREEN_ROWS
+
+static TextScreen screen;
 static Display display;
+
+static void open_display_of(unsigned columns)
+{
+    screen.columns = columns;
+    screen.rows = ROWS;
+    text_screen = &screen;
+    CHECK(display_open_crashed(&display, &text_screen_driver) == OK);
+}
 
 static void open_display(void)
 {
-    memset(memory, JUNK, sizeof memory);
-    display_open(&display, &(Framebuffer){ .pixels = pixels, .bytes_per_line = LINE }, WIDTH, HEIGHT);
+    open_display_of(COLUMNS);
 }
 
-/* Is this cell that character, in this color, or the cursor over it? */
+/* Is this cell that character, in this color, and is the cursor there or not? */
 static bool is_cell(unsigned column, unsigned row, uint32_t character, uint8_t color, bool cursor)
 {
-    const uint8_t *shape = font_shape(character);
+    TextCell cell = screen.cells[row][column];
+    bool has_cursor = screen.cursor_visible && screen.cursor_column == column &&
+                      screen.cursor_row == row;
 
-    for (unsigned y = 0; y < FONT_HEIGHT; y++)
-        for (unsigned x = 0; x < FONT_WIDTH; x++) {
-            bool ink = (shape[y] >> (7 - x) & 1) != cursor;
-            if (pixels[(row * FONT_HEIGHT + y) * LINE + column * FONT_WIDTH + x] !=
-                (ink ? color : 0))
-                return false;
-        }
-    return true;
+    return cell.character == character && cell.ink == color && cell.paper == 0 &&
+           has_cursor == cursor;
 }
 
 /* The whole screen: rows ends each row with a '\n', and what it doesn't have is empty. The color is
- * the normal one. Also checks what isn't a cell. */
+ * the normal one. */
 static void check_screen(const char *rows, unsigned cursor_column, unsigned cursor_row, int line)
 {
     int wrong = 0;
 
     for (unsigned row = 0; row < ROWS; row++) {
-        for (unsigned column = 0; column < COLUMNS; column++) {
+        for (unsigned column = 0; column < display.columns; column++) {
             char c = *rows && *rows != '\n' ? *rows++ : ' ';
             if (!is_cell(column, row, (unsigned char)c, COLOR_NORMAL,
                          column == cursor_column && row == cursor_row))
@@ -55,17 +55,7 @@ static void check_screen(const char *rows, unsigned cursor_column, unsigned curs
             rows++;
     }
     test_check(wrong == 0, __FILE__, line, "the right cells");
-
-    wrong = 0;
-    for (size_t i = 0; i < sizeof memory; i++) {
-        bool inside = i >= GUARD && i < GUARD + LINE * HEIGHT;
-        size_t x = (i - GUARD) % LINE, y = (i - GUARD) / LINE;
-        if (!inside || x >= WIDTH)
-            wrong += memory[i] != JUNK;
-        else if (x >= COLUMNS * FONT_WIDTH || y >= ROWS * FONT_HEIGHT)
-            wrong += memory[i] != 0;
-    }
-    test_check(wrong == 0, __FILE__, line, "nothing else drawn");
+    test_check(text_screen_refused == 0, __FILE__, line, "no call refused");
 }
 
 #define SCREEN(rows, column, row) check_screen(rows, column, row, __LINE__)
@@ -110,11 +100,26 @@ static void test_write(void)
     display_move(&display, 5, 1);
     CHECK(is_cell(0, 0, 'x', COLOR_RED, false));
 
-    display_move(&display, 0, 0); /* a cell without any black */
-    write_text("\u2588");
     display_move(&display, 0, 0);
-    display_move(&display, 1, 0);
+    write_text("\u2588");
     CHECK(is_cell(0, 0, 0x2588, COLOR_NORMAL, false));
+}
+
+/* The cells go to the screen 32 at a time, and at the end of a row. */
+static void test_long(void)
+{
+    open_display_of(TEXT_SCREEN_COLUMNS);
+    write_text("abcdefghijklmnopqrstuvwxyz012345"); /* exactly 32 */
+    SCREEN("abcdefghijklmnopqrstuvwxyz012345", 32, 0);
+    write_text("\n0123456789012345678901234567890123456");
+    SCREEN("abcdefghijklmnopqrstuvwxyz012345\n0123456789012345678901234567890123456", 37, 1);
+
+    open_display_of(TEXT_SCREEN_COLUMNS); /* the row ends in the middle of the second 32 */
+    write_text("0123456789012345678901234567890123456789abcdefghij");
+    SCREEN("0123456789012345678901234567890123456789\nabcdefghij", 10, 1);
+    display_move(&display, 0, 0);
+    display_restart_line(&display);
+    SCREEN("\nabcdefghij", 0, 0);
 }
 
 static void test_edges(void)
@@ -166,5 +171,6 @@ void kernel_main(void)
     test_edges();
     test_scroll();
     test_line();
+    test_long();
     test_end();
 }

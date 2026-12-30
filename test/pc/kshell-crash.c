@@ -18,6 +18,7 @@
 #include "process.h"
 #include "resolver.h"
 #include "stream.h"
+#include "text-grid.h"
 
 /* ---- The computers ---- */
 
@@ -66,7 +67,17 @@ static Error take_7_s(Part *part, const ValueData *arguments, char *answer, size
     return OK;
 }
 
+static Error crash_now(Part *part, const ValueData *arguments, char *answer, size_t size)
+{
+    (void)part;
+    (void)arguments;
+    (void)answer;
+    (void)size;
+    kernel_crash("reason 42");
+}
+
 static const Action actions[] = {
+    { "crash", .run = crash_now },
     { "never", .run = never_end },
     { "slow", .run = take_7_s },
     { 0 },
@@ -161,23 +172,24 @@ static void crash_in_kshell(void)
     kernel_crash("first");
 }
 
-/* Is this text in kshell's picture, in red? */
+/* Is this text in kshell's picture, in red, at the start of a row? */
 static bool picture_has(const Snapshot *s, const char *wanted)
 {
-    static uint8_t pixels[128 * FONT_WIDTH * FONT_HEIGHT];
-    Framebuffer f = { .pixels = pixels, .bytes_per_line = 128 * FONT_WIDTH };
+    unsigned columns = s->width / FONT_WIDTH - 2, rows = s->height / FONT_HEIGHT - 2;
+    unsigned left = (s->width - columns * FONT_WIDTH) / 2;
+    unsigned top = (s->height - rows * FONT_HEIGHT) / 2;
     unsigned width = (unsigned)strlen(wanted) * FONT_WIDTH;
-    Display d;
 
-    display_open(&d, &f, 128 * FONT_WIDTH, FONT_HEIGHT);
-    display_write(&d, COLOR_ERROR, wanted, strlen(wanted));
-    for (unsigned top = 0; top + FONT_HEIGHT <= s->height; top += FONT_HEIGHT) {
+    for (unsigned row = 0; row < rows; row++) {
         bool same = true;
 
         for (unsigned y = 0; y < FONT_HEIGHT && same; y++)
             for (unsigned x = 0; x < width && same; x++) {
-                const uint8_t *shown = s->rgb + ((top + y) * s->width + x) * 3;
-                const Color *c = &display_palette[pixels[y * f.bytes_per_line + x]];
+                const uint8_t *shown =
+                    s->rgb + ((top + row * FONT_HEIGHT + y) * s->width + left + x) * 3;
+                uint8_t bits = font_shape((unsigned char)wanted[x / FONT_WIDTH])[y];
+                const Color *c = &text_colors[bits & (0x80 >> x % FONT_WIDTH) ? COLOR_ERROR
+                                                                             : COLOR_BLACK];
 
                 same = shown[0] == c->red && shown[1] == c->green && shown[2] == c->blue;
             }
@@ -197,14 +209,16 @@ static void *watch_picture(void *arg)
         usleep(50000);
         if (!screen_crash_snapshot(&s))
             continue;
-        bool found = picture_has(&s, "The kernel crashed: reason 42");
+        /* The reason depends on the scenario. It is at 960x540, set before or by the crash. */
+        bool found = picture_has(&s, "The kernel crashed: ") && s.width == 960 && s.height == 540;
         free(s.rgb);
         if (found)
             break;
     }
     usleep(300000);
-    screenshot_save();
     test_print("the picture has it\n");
+    /* Last, and no check needs it: a frozen thread may hold a lock that it wants, for ever. */
+    screenshot_save();
     return NULL;
 }
 
@@ -222,22 +236,18 @@ static void crash_with_link(void)
     crash_by_call();
 }
 
-/* ---- The text mode of the driver, after a crash: called by a thread of Linux, since kshell
- * doesn't use it yet ---- */
-
-static atomic_bool crashing;
-static Device *_Atomic screen;
+static Device *_Atomic screen_borrowed;
 
 static void screen_added_event(Device *d)
 {
-    atomic_store(&screen, d);
+    atomic_store(&screen_borrowed, d);
 }
 
 static void screen_removed_event(Device *d, bool restarting)
 {
     (void)d;
     (void)restarting;
-    atomic_store(&screen, NULL);
+    atomic_store(&screen_borrowed, NULL);
 }
 
 /* The driver calls these too, while the text mode shows. */
@@ -252,56 +262,6 @@ static GraphicsEvents screen_events = {
     .drawn_event = ignore_event,
 };
 
-/* Whether the cell at (column, row) of the text mode is all red. */
-static bool red_cell(const Snapshot *s, unsigned column, unsigned row)
-{
-    unsigned left = (s->width - (s->width / FONT_WIDTH - 2) * FONT_WIDTH) / 2;
-    unsigned top = (s->height - (s->height / FONT_HEIGHT - 2) * FONT_HEIGHT) / 2;
-
-    for (unsigned y = 0; y < FONT_HEIGHT; y++)
-        for (unsigned x = 0; x < FONT_WIDTH; x++) {
-            const uint8_t *p = s->rgb + ((top + row * FONT_HEIGHT + y) * s->width + left +
-                                         column * FONT_WIDTH + x) * 3;
-            if (p[0] != 0xaa || p[1] != 0 || p[2] != 0)
-                return false;
-        }
-    return true;
-}
-
-/* Opens the text mode, writes in it and looks. `empty` is where something was before. */
-static void use_crash_calls(unsigned wanted_columns, unsigned wanted_rows, bool had_text)
-{
-    static const TextCell red_space = { ' ', 7, 1 };
-    unsigned columns = 0, rows = 0;
-    Snapshot s;
-
-    CHECK(graphics_driver.crash_open_text(&columns, &rows) == OK);
-    CHECK(columns == wanted_columns && rows == wanted_rows);
-    CHECK(graphics_driver.crash_write_text(2, 1, &red_space, 1) == OK);
-    CHECK(screen_crash_snapshot(&s));
-    CHECK(red_cell(&s, 2, 1));
-    CHECK(!had_text || !red_cell(&s, 0, 0));
-    free(s.rgb);
-    test_print(test_failures ? "the text mode failed\n" : "the text mode works\n");
-}
-
-/* Waits for kshell's picture, after which it leaves the driver alone. */
-static void *watch_text_mode(void *arg)
-{
-    Snapshot s;
-
-    (void)arg;
-    for (bool found = false; !found;) {
-        usleep(50000);
-        if (!screen_crash_snapshot(&s))
-            continue;
-        found = picture_has(&s, "The kernel crashed: ");
-        free(s.rgb);
-    }
-    use_crash_calls(135, 36, true);
-    return NULL;
-}
-
 /* The crash comes inside a call of the driver, with its lock taken, while the text mode shows. */
 static void crash_in_text_call(void)
 {
@@ -311,33 +271,28 @@ static void crash_in_text_call(void)
     pthread_t watcher;
 
     devices_borrow(&screen_events.common);
-    Device *d = atomic_load(&screen);
+    Device *d = atomic_load(&screen_borrowed);
     CHECK(d != NULL);
     CHECK(graphics_set_mode(d, 960, 540, 256, 1, &f) == OK);
     CHECK(graphics_open_text(d, &columns, &rows) == OK);
     CHECK(graphics_write_text(d, 0, 0, &red_space, 1) == OK);
-    CHECK(pthread_create(&watcher, NULL, watch_text_mode, NULL) == 0);
+    CHECK(pthread_create(&watcher, NULL, watch_picture, NULL) == 0);
     graphics_write_text(d, 0, 0, (const TextCell *)8, 1);
 }
 
-/* No driver has started: no mode was set. */
-static void *watch_text_without_mode(void *arg)
-{
-    (void)arg;
-    while (!atomic_load(&crashing))
-        usleep(10000);
-    usleep(300000);
-    use_crash_calls(135, 36, false);
-    return NULL;
-}
-
-static void crash_without_mode(void)
+/* Kshell has the screen, in its text mode. */
+static void crash_with_kshell_open(void)
 {
     pthread_t watcher;
 
-    CHECK(pthread_create(&watcher, NULL, watch_text_without_mode, NULL) == 0);
-    atomic_store(&crashing, true);
-    crash_by_call();
+    CHECK(pthread_create(&watcher, NULL, watch_picture, NULL) == 0);
+    kshell_ask();
+}
+
+static void crash_with_hidden_framebuffer(void)
+{
+    graphics_hide_framebuffer(true);
+    crash_with_watcher();
 }
 
 static void run_crash(void *arg)
@@ -391,7 +346,7 @@ static void start_sleeper(void)
 }
 
 /* From kernel_main, in the computer. */
-static void start_kernel(bool with_drivers)
+static void start_kernel(bool with_drivers, bool with_kshell)
 {
     resolver_init();
     modules_init();
@@ -402,7 +357,8 @@ static void start_kernel(bool with_drivers)
     part_register(&locked);
     if (with_drivers) {
         drivers_start(platform_drivers);
-        kshell_init();
+        if (with_kshell)
+            kshell_init(); /* it sets the screen's mode */
     }
     start_sleeper();
 }
@@ -580,7 +536,7 @@ static void use_script(void)
 }
 
 /* No driver has started, and kshell_init was never called. */
-static void use_no_screen(void)
+static void use_no_drivers(void)
 {
     size_answer = wide;
     start_with_terminal();
@@ -645,11 +601,13 @@ static void use_picture(void)
     close_terminal();
 }
 
-static void use_text_mode(void)
+static void use_kshell_open(void)
 {
     size_answer = wide;
     start_with_terminal();
-    EXPECT("the text mode works\n");
+    prompt();
+    type("do things crash\n");
+    EXPECT("the picture has it\n");
     press_ctrl_c();
     close_terminal();
 }
@@ -789,37 +747,45 @@ static void run_ask(void)
     kshell_ask();
 }
 
+typedef enum {
+    WHOLE,
+    NO_DRIVERS, /* nor kshell */
+    NO_KSHELL,  /* never initialized: no mode is set on the screen */
+} Start;
+
 typedef struct {
     const char *name;
     void (*use)(void);
     void (*crash)(void); /* in a thread of its own */
-    bool no_drivers;
+    Start start;
 } Scenario;
 
 static const Scenario scenarios[] = {
-    { "call", use_call, crash_by_call, false },
-    { "null", use_null, write_to_null, false },
-    { "overflow", use_overflow, overflow, false },
-    { "inside-log", use_inside_log, fault_inside_log, false },
-    { "parts-lock", use_null, crash_with_parts_lock, false },
-    { "script", use_script, crash_by_call, false },
-    { "script-parts-lock", use_script, crash_with_parts_lock, false },
-    { "restart", use_restart, crash_by_call, false },
-    { "damaged", use_damaged, crash_with_damage, false },
-    { "no-screen", use_no_screen, crash_by_call, true },
-    { "second-crash", use_second_crash, crash_in_kshell, false },
-    { "picture", use_picture, crash_with_watcher, false },
-    { "text-mode", use_text_mode, crash_in_text_call, false },
-    { "text-without-mode", use_text_mode, crash_without_mode, true },
-    { "window", use_window, NULL, false },
-    { "window-thread", use_window_thread, NULL, false },
-    { "no-terminal", use_no_terminal, crash_by_call, false },
-    { "link", use_link, crash_with_link, false },
-    { "stuck-action", use_stuck_action, run_ask, false },
-    { "slow-action", use_slow_action, run_ask, false },
-    { "slow-script", use_slow_script, run_ask, false },
-    { "lock-held", use_lock_held, open_with_lock_held, false },
-    { "stuck-opening", use_stuck_opening, run_ask, false },
+    { "call", use_call, crash_by_call, WHOLE },
+    { "null", use_null, write_to_null, WHOLE },
+    { "overflow", use_overflow, overflow, WHOLE },
+    { "inside-log", use_inside_log, fault_inside_log, WHOLE },
+    { "parts-lock", use_null, crash_with_parts_lock, WHOLE },
+    { "script", use_script, crash_by_call, WHOLE },
+    { "script-parts-lock", use_script, crash_with_parts_lock, WHOLE },
+    { "restart", use_restart, crash_by_call, WHOLE },
+    { "damaged", use_damaged, crash_with_damage, WHOLE },
+    { "no-drivers", use_no_drivers, crash_by_call, NO_DRIVERS },
+    { "second-crash", use_second_crash, crash_in_kshell, WHOLE },
+    { "picture", use_picture, crash_with_watcher, WHOLE },
+    { "text-mode", use_picture, crash_in_text_call, WHOLE },
+    { "no-mode", use_picture, crash_with_watcher, NO_KSHELL },
+    { "kshell-open", use_kshell_open, crash_with_kshell_open, WHOLE },
+    { "hidden-framebuffer", use_picture, crash_with_hidden_framebuffer, WHOLE },
+    { "window", use_window, NULL, WHOLE },
+    { "window-thread", use_window_thread, NULL, WHOLE },
+    { "no-terminal", use_no_terminal, crash_by_call, WHOLE },
+    { "link", use_link, crash_with_link, WHOLE },
+    { "stuck-action", use_stuck_action, run_ask, WHOLE },
+    { "slow-action", use_slow_action, run_ask, WHOLE },
+    { "slow-script", use_slow_script, run_ask, WHOLE },
+    { "lock-held", use_lock_held, open_with_lock_held, WHOLE },
+    { "stuck-opening", use_stuck_opening, run_ask, WHOLE },
 };
 #define SCENARIOS (sizeof scenarios / sizeof scenarios[0])
 
@@ -871,7 +837,7 @@ void kernel_main(void)
             s->use();
             test_end();
         }
-        start_kernel(!s->no_drivers);
+        start_kernel(s->start != NO_DRIVERS, s->start == WHOLE);
         if (s->use == use_stuck_opening)
             hold_keyboard();
         crash_in_thread(s->crash);

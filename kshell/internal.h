@@ -72,20 +72,20 @@ void cable_answer(const char *command, const char *text, size_t size);
 
 /* ---- The display (display.c) ---- */
 
-#define DISPLAY_COLORS 256
-extern const Color display_palette[DISPLAY_COLORS];
-
+/* Text on a screen in the text mode. */
 typedef struct {
-    uint8_t *pixels;
-    uint32_t bytes_per_line;
+    Device *device;                /* NULL after a crash */
+    const GraphicsDriver *crashed; /* then its crash calls are used */
     unsigned columns, rows;
     unsigned column, row; /* the cursor; column == columns after a full row, as in a terminal */
-    uint8_t under_cursor[FONT_HEIGHT][FONT_WIDTH]; /* the cell that it covers */
+    bool failed;          /* a call of the device failed, and the log said it */
 } Display;
 
-/* Empties a picture of this size, in which at least one character fits, and draws on it from here
- * on. The mode needs DISPLAY_COLORS colors and the palette above. */
-void display_open(Display *d, const Framebuffer *framebuffer, unsigned width, unsigned height);
+/* Opens the text mode, empty, and writes on it from here on. ERROR_GONE: no mode was set. */
+Error display_open(Display *d, Device *device);
+
+/* The same after a crash, with the driver's crash calls. */
+Error display_open_crashed(Display *d, const GraphicsDriver *driver);
 
 /* As those of the cable. */
 void display_write(Display *d, KshellColor color, const char *text, size_t size);
@@ -142,8 +142,12 @@ bool view_look_key(KshellKey *key); /* the same, but never waits */
 bool view_read_key(KshellKey *key); /* nor touches the screen: without KEY_NEW_SCREEN */
 
 /* In place of view_open after a kernel crash: from now on no lock and no device is used, and keys
- * come only from the cable. framebuffer NULL: there is no screen. */
-void view_open_crashed(const Framebuffer *framebuffer, unsigned width, unsigned height);
+ * come only from the cable. driver NULL: there is no screen. False, with nothing done, if the
+ * driver's text mode doesn't open. */
+bool view_open_crashed(const GraphicsDriver *driver);
+
+/* Whether kshell sets 960x540 on a screen with these modes and none set; otherwise 800x600. */
+bool view_accepts_wide(const GraphicsMode *modes, unsigned count);
 
 /* As those of the cable. */
 void view_write(KshellColor color, const char *text, size_t size);

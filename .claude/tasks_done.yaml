@@ -875,3 +875,7 @@
   title: "Bring-up: a text picture made line by line from the characters, in time, at 960x540 and 800x600"
   parent: "14"
   done: 2026-12-30
+- id: "14.5"
+  title: "Kshell uses the text mode, also after a crash"
+  parent: "14"
+  done: 2026-12-30

@@ -89,21 +89,25 @@ assert black == (sys.argv[2] == 'black'), 'colors'
 END
 }
 
-# The kernel leaves a black screen, for a crash; kshell shows on it, and leaves it black again.
+# The kernel leaves a black screen; kshell shows on it, and leaves it black again, each time.
 mkfifo "$tmp/keys"
 exec 3<>"$tmp/keys"
 start emulator emulator 'kernel: started$' <&3
 check_screen black
-kill -QUIT $pid
-for _ in $(seq 1200); do
-    grep -q 'kshell> ' "$tmp/emulator.log" && break
-    sleep 0.05
+for round in 1 2; do
+    # A prompt may be written more than once: only a new one tells that it is open again.
+    before=$(grep -o 'kshell> ' "$tmp/emulator.log" | wc -l)
+    kill -QUIT $pid
+    for _ in $(seq 1200); do
+        [ "$(grep -o 'kshell> ' "$tmp/emulator.log" | wc -l)" -gt "$before" ] && break
+        sleep 0.05
+    done
+    sleep 0.1
+    check_screen written
+    echo exit >&3
+    sleep 0.5
+    check_screen black
 done
-sleep 0.1
-check_screen written
-echo exit >&3
-sleep 0.5
-check_screen black
 kill -INT $pid
 wait $pid || fail "didn't stop cleanly after kshell"
 

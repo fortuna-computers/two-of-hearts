@@ -20,7 +20,8 @@ LDFLAGS := -pthread -rdynamic $(SANITIZE)
 $(BUILD)/platform/pc/%.o $(BUILD)/test/pc/%.o $(BUILD)/test/small/%.o: CFLAGS += -D_GNU_SOURCE
 
 $(BUILD)/platform/pc/code.o $(BUILD)/platform/pc/sound.o $(BUILD)/test/pc/sound.o \
-$(BUILD)/platform/pc/graphics.o $(BUILD)/test/pc/text-grid.o: CFLAGS += -Iplatform/shared
+$(BUILD)/platform/pc/graphics.o $(BUILD)/test/pc/text-grid.o $(BUILD)/test/pc/kshell-crash.o: \
+    CFLAGS += -Iplatform/shared
 
 # Others' code, which isn't written for our warnings.
 $(BUILD)/third_party/%.o: CFLAGS += -w

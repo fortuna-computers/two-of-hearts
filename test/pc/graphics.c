@@ -306,11 +306,6 @@ static void test_hidden_framebuffer(void)
     wait_for_frames(2);
     CHECK(shown_red(0, 0) == 0x55 && shown_red(3, 1) == 0x55 && shown_red(4, 0) == 0);
 
-    GraphicsMode asked = { 0 };
-    Framebuffer f;
-    CHECK(graphics_driver.crash_graphics_set_mode(&asked, &color, 1, NULL, 0, &f) ==
-          ERROR_NOT_SUPPORTED);
-
     graphics_hide_framebuffer(false);
     atomic_store(&hidden, false);
     restart_and_wait();
@@ -641,49 +636,14 @@ static void test_text_hidden_framebuffer(void)
     restart_and_wait();
 }
 
-static GraphicsMode crash_mode;
-static Framebuffer crashed;
-
-static Error crash(uint16_t width, uint16_t height, void *memory, size_t size)
+/* Last: from then on the screen is that of after a crash. */
+static void test_crash_calls(void)
 {
-    static const Color palette[6] = { [5] = { 0x55, 0, 0 } };
-
-    crash_mode = (GraphicsMode){ .width = width, .height = height, .colors = 256 };
-    return graphics_driver.crash_graphics_set_mode(&crash_mode, palette, 6, memory, size, &crashed);
-}
-
-/* Last: from then on the screen is the crash call's. */
-static void test_crash_call(void)
-{
-    static uint8_t memory[800 * 600];
-
-    CHECK(crash(640, 480, NULL, 0) == ERROR_BAD_REQUEST);
-    CHECK(crash(960, 540, NULL, 0) == ERROR_NO_MEMORY); /* it is 800x600 */
-    CHECK(crash(800, 600, memory, sizeof memory - 1) == ERROR_NO_MEMORY);
-    CHECK(crash(800, 600, (void *)8, sizeof memory) == ERROR_NO_MEMORY);
-    CHECK(shown_red(0, 0) == -1);
-
-    /* In the old framebuffer. */
-    CHECK(crash(848, 480, NULL, 0) == OK);
-    crashed.pixels[0] = 0;
-    crashed.pixels[crashed.bytes_per_line + 1] = 5;
-    CHECK(shown_red(0, 0) == 0 && shown_red(1, 1) == 0x55);
-    crashed.pixels[1] = 6; /* a color after those of the palette */
-    CHECK(shown_red(1, 0) == 0);
-
-    /* In the mode it had. */
-    CHECK(crash(0, 0, NULL, 0) == OK);
-    CHECK(crash_mode.width == 800 && crash_mode.height == 600 && crash_mode.colors == 256);
-    CHECK(crashed.bytes_per_line == 800);
-
-    CHECK(crash(800, 600, memory, sizeof memory) == OK);
-    CHECK(crashed.pixels == memory && !crashed.second && crashed.bytes_per_line == 800);
-    memory[800 * 600 - 1] = 5;
-    CHECK(shown_red(799, 599) == 0x55 && shown_red(0, 0) == 0);
-
-    /* The text mode takes its place, in the mode the screen had, and the other way round. */
     unsigned columns = 0, rows = 0;
+
     CHECK(graphics_driver.crash_write_text(0, 0, NULL, 0) == ERROR_BAD_REQUEST);
+    CHECK(shown_red(0, 0) == -1);
+    /* In the mode the screen had. */
     CHECK(graphics_driver.crash_open_text(&columns, &rows) == OK && columns == 112 && rows == 40);
     CHECK(graphics_driver.crash_write_text(1, 1, &(TextCell){ ' ', 7, 1 }, 1) == OK);
     CHECK(cell_is(1, 1, red) && cell_is(2, 1, black));
@@ -691,9 +651,6 @@ static void test_crash_call(void)
     CHECK(cell_is(1, 0, red));
     CHECK(graphics_driver.crash_place_cursor(112, 0, true) == ERROR_BAD_REQUEST);
     CHECK(graphics_driver.crash_place_cursor(0, 0, true) == OK);
-    CHECK(crash(800, 600, memory, sizeof memory) == OK);
-    CHECK(shown_red(0, 0) == 0);
-    CHECK(graphics_driver.crash_scroll_text(1) == ERROR_BAD_REQUEST);
 }
 
 void kernel_main(void)
@@ -720,6 +677,6 @@ void kernel_main(void)
     int before = atomic_load(&frames);
     thread_sleep(50);
     CHECK(atomic_load(&frames) == before);
-    test_crash_call();
+    test_crash_calls();
     test_end();
 }

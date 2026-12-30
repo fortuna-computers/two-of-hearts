@@ -1,4 +1,5 @@
-/* What the editor draws, on a screen in memory. The terminal gets the same, and nobody reads it. */
+/* What the editor draws, on a screen of the test's own. The terminal gets the same, and nobody
+ * reads it. */
 #include <fcntl.h>
 #include <unistd.h>
 
@@ -6,14 +7,20 @@
 #include "kernel.h"
 #include "test.h"
 
-#define MOST_COLUMNS 100
-#define MOST_ROWS 12
-#define LINE_PIXELS (MOST_COLUMNS * FONT_WIDTH)
+#define TEXT_SCREEN_COLUMNS 100
+#define TEXT_SCREEN_ROWS 12
+#include "../kshell/text-screen.h"
 
-typedef uint8_t Pixels[MOST_ROWS * FONT_HEIGHT][LINE_PIXELS];
-static Pixels shown, wanted;
+static TextScreen shown, wanted;
 static Editor e;
 static int console, nowhere;
+
+static bool same_screens(void)
+{
+    return shown.cursor_column == wanted.cursor_column && shown.cursor_row == wanted.cursor_row &&
+           shown.cursor_visible == wanted.cursor_visible &&
+           memcmp(shown.cells, wanted.cells, sizeof shown.cells) == 0;
+}
 
 /* Only while drawing: what fails must be read. */
 static void quiet(bool on)
@@ -28,14 +35,14 @@ static void show(void)
     quiet(false);
 }
 
-/* The view draws in `shown` from here on. */
+/* The view writes on `shown` from here on. */
 static void open_screen(unsigned columns, unsigned rows)
 {
-    Framebuffer framebuffer = { .pixels = shown[0], .bytes_per_line = LINE_PIXELS };
-
-    memset(shown, 0, sizeof shown);
+    shown.columns = columns;
+    shown.rows = rows;
+    text_screen = &shown;
     quiet(true);
-    view_open_crashed(&framebuffer, columns * FONT_WIDTH, rows * FONT_HEIGHT);
+    CHECK(view_open_crashed(&text_screen_driver));
     quiet(false);
 }
 
@@ -67,10 +74,10 @@ static void check_screen(const char *rows, const char *status, unsigned column, 
 {
     static Display display;
     size_t title = strncmp(status, "Search: ", 8) == 0 ? 8 : strlen(status);
-    Framebuffer framebuffer = { .pixels = wanted[0], .bytes_per_line = LINE_PIXELS };
-
-    memset(wanted, 0, sizeof wanted);
-    display_open(&display, &framebuffer, e.columns * FONT_WIDTH, e.rows * FONT_HEIGHT);
+    wanted.columns = e.columns;
+    wanted.rows = e.rows;
+    text_screen = &wanted;
+    CHECK(display_open_crashed(&display, &text_screen_driver) == OK);
     for (unsigned y = 0; *rows; y++) {
         size_t size = strcspn(rows, "\n");
 
@@ -87,7 +94,9 @@ static void check_screen(const char *rows, const char *status, unsigned column, 
     display_write(&display, COLOR_TITLE, status, title);
     display_write(&display, COLOR_NORMAL, status + title, strlen(status + title));
     display_move(&display, column, row);
-    test_check(memcmp(shown, wanted, sizeof shown) == 0, __FILE__, line, "the right screen");
+    text_screen = &shown;
+    test_check(same_screens(), __FILE__, line, "the right screen");
+    test_check(text_screen_refused == 0, __FILE__, line, "no call refused");
 }
 #define SCREEN(rows, status, column, row) check_screen(rows, status, column, row, __LINE__)
 
@@ -197,10 +206,10 @@ static void test_pieces(unsigned columns, unsigned rows, int keys)
         if (random_below(4) == 0) /* sometimes only after several */
             continue;
         show();
-        memcpy(wanted, shown, sizeof wanted);
+        wanted = shown;
         editor_resize(&e, columns, rows);
         show();
-        same = memcmp(shown, wanted, sizeof shown) == 0;
+        same = same_screens() && text_screen_refused == 0;
     }
     CHECK(same);
 }

@@ -260,15 +260,11 @@ static void run_crash_with_lock(void)
 
 static void run_crash_screen(void)
 {
-    static uint8_t memory[960 * 540];
-    static const Color palette[2];
-    GraphicsMode mode = { .width = 960, .height = 540, .colors = 256 };
-    Framebuffer f;
+    unsigned columns, rows;
 
     prepare_crash();
-    CHECK(graphics_driver.crash_graphics_set_mode(&mode, palette, 2, memory, sizeof memory, &f)
-          == OK);
-    memset(f.pixels, 1, sizeof memory);
+    CHECK(graphics_driver.crash_open_text(&columns, &rows) == OK);
+    CHECK(graphics_driver.crash_write_text(0, 0, &(TextCell){ 'x', 7, 1 }, 1) == OK);
     usleep(300 * 1000); /* not thread_sleep: after a crash nothing of the kernel is used */
     kernel_crash("after the crash call");
 }

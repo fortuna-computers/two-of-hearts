@@ -21,8 +21,8 @@
 
 /* ---- The terminal ---- */
 
-#define COLUMNS 137 /* those of 960x540 */
-#define ROWS 38
+#define COLUMNS 135 /* those of 960x540 */
+#define ROWS 36
 
 static int to_kshell, from_kshell, real_output;
 
@@ -189,27 +189,73 @@ static void print_terminal(void)
 
 /* ---- The screen ---- */
 
-/* How many cells of the screen aren't what the terminal has, with the cursor at the same place. */
+/* Where the cell of the terminal's cursor is on a screen of this size: after a full row, the
+ * screen has it on the last column. */
+static unsigned cursor_cell(const Snapshot *s, unsigned *width_left)
+{
+    unsigned left = (s->width - COLUMNS * FONT_WIDTH) / 2;
+    unsigned top = (s->height - ROWS * FONT_HEIGHT) / 2;
+    unsigned x = column < COLUMNS ? column : COLUMNS - 1;
+
+    *width_left = left + x * FONT_WIDTH;
+    return top + row * FONT_HEIGHT;
+}
+
+/* How many pixels of the screen aren't what the terminal has, with a black border around. The
+ * cursor's cell may be as its letter, or green with the letter in black, since it blinks. */
 static int count_differences(unsigned width, unsigned height)
 {
+    static const uint8_t green[3] = { 0x55, 0xff, 0x55 };
     Snapshot s;
-    int wrong = 0;
+    int wrong = 0, plain = 0, block = 0;
 
     if (!screen_snapshot(&s))
         return -1;
-    if (s.width != width || s.height != height)
-        wrong = 1000000;
-    for (unsigned y = 0; wrong == 0 && y < ROWS * FONT_HEIGHT; y++)
-        for (unsigned x = 0; x < COLUMNS * FONT_WIDTH; x++) {
-            unsigned cx = x / FONT_WIDTH, cy = y / FONT_HEIGHT;
-            const uint8_t *shape = font_shape(cells[cy][cx]);
-            const uint8_t *rgb = s.rgb + (y * s.width + x) * 3;
-            bool ink = shape[y % FONT_HEIGHT] >> (7 - x % FONT_WIDTH) & 1;
+    if (s.width != width || s.height != height) {
+        free(s.rgb);
+        return 1000000;
+    }
+    unsigned left = (width - COLUMNS * FONT_WIDTH) / 2;
+    unsigned top = (height - ROWS * FONT_HEIGHT) / 2;
+    unsigned cursor_left, cursor_top = cursor_cell(&s, &cursor_left);
+    for (unsigned y = 0; y < height; y++)
+        for (unsigned x = 0; x < width; x++) {
+            const uint8_t *rgb = s.rgb + (y * width + x) * 3;
             bool drawn = rgb[0] || rgb[1] || rgb[2];
-            wrong += drawn != (ink != (cx == column && cy == row));
+
+            if (x < left || x >= left + COLUMNS * FONT_WIDTH || y < top ||
+                y >= top + ROWS * FONT_HEIGHT) {
+                wrong += drawn;
+                continue;
+            }
+            unsigned cx = (x - left) / FONT_WIDTH, cy = (y - top) / FONT_HEIGHT;
+            const uint8_t *shape = font_shape(cells[cy][cx]);
+            bool ink = shape[(y - top) % FONT_HEIGHT] >> (7 - (x - left) % FONT_WIDTH) & 1;
+
+            if (x - cursor_left < FONT_WIDTH && y - cursor_top < FONT_HEIGHT) {
+                plain += drawn != ink;
+                block += ink ? drawn : memcmp(rgb, green, 3) != 0;
+            } else {
+                wrong += drawn != ink;
+            }
         }
     free(s.rgb);
-    return wrong;
+    return wrong + (plain < block ? plain : block);
+}
+
+/* Whether two pictures are the same, but for the cell of the terminal's cursor. */
+static bool same_but_cursor(const Snapshot *a, const Snapshot *b)
+{
+    unsigned left, top = cursor_cell(a, &left);
+
+    if (a->width != b->width || a->height != b->height)
+        return false;
+    for (unsigned y = 0; y < a->height; y++)
+        for (unsigned x = 0; x < a->width; x++)
+            if (!(x - left < FONT_WIDTH && y - top < FONT_HEIGHT) &&
+                memcmp(a->rgb + (y * a->width + x) * 3, b->rgb + (y * a->width + x) * 3, 3) != 0)
+                return false;
+    return true;
 }
 
 /* Waits until the terminal has the text at the start of a row, and the screen shows the same. */
@@ -263,10 +309,16 @@ static void press_keys(const char *text)
 /* ---- The screen's module ---- */
 
 static atomic_int added, removed, restarts;
+static Device *_Atomic screen;
+static atomic_bool keeps_text; /* it doesn't end the text mode that it finds */
 
 static void added_event(Device *d)
 {
-    (void)d;
+    bool kept;
+
+    atomic_store(&screen, d);
+    if (!atomic_load(&keeps_text))
+        graphics_close_text(d, &kept); /* ERROR_GONE before the first mode */
     atomic_fetch_add(&added, 1);
 }
 
@@ -349,14 +401,14 @@ static void test_less(void)
     press_keys("log\n");
     LESS(ROWS - 1);
     tap(74); /* Home */
-    SAME("1-37 of ");
+    SAME("1-35 of ");
     tap(78); /* Page Down */
-    SAME("38-74 of ");
+    SAME("36-70 of ");
 
     /* The screen starts again in the middle of it. */
     CHECK(driver_restart(&graphics_driver.common) == OK);
     listen_for(100);
-    SAME("38-74 of ");
+    SAME("36-70 of ");
     press_keys("q");
     SAME("kshell> ");
 }
@@ -426,8 +478,7 @@ static void test_script(void)
     row = row_before;
     SAME("kshell> abcde");
     CHECK(screen_snapshot(&after));
-    CHECK(s.width == after.width && s.height == after.height &&
-          memcmp(s.rgb, after.rgb, s.width * s.height * 3) == 0);
+    CHECK(same_but_cursor(&s, &after));
     free(s.rgb);
     free(after.rgb);
 
@@ -461,6 +512,65 @@ static void test_close(void)
     CHECK(atomic_load(&removed) == 2 && atomic_load(&restarts) == 2);
 }
 
+static void test_choice(void)
+{
+    GraphicsMode modes[] = {
+        { .width = 800, .height = 600, .colors = 256, .monitor = MONITOR_ACCEPTS },
+        { .width = 960, .height = 540, .colors = 256, .monitor = MONITOR_ACCEPTS },
+    };
+
+    CHECK(view_accepts_wide(modes, 2));
+    modes[1].monitor = MONITOR_REFUSES;
+    CHECK(!view_accepts_wide(modes, 2));
+    modes[1].monitor = MONITOR_UNKNOWN;
+    CHECK(!view_accepts_wide(modes, 2));
+    CHECK(!view_accepts_wide(modes, 1));
+    CHECK(!view_accepts_wide(modes, 0));
+}
+
+static bool same_picture(const Snapshot *a, const Snapshot *b)
+{
+    return a->width == b->width && a->height == b->height &&
+           memcmp(a->rgb, b->rgb, (size_t)a->width * a->height * 3) == 0;
+}
+
+/* The module has set a mode, with a picture and a palette: kshell keeps the mode, and the picture
+ * comes back as it was. */
+static void test_mode_kept(void)
+{
+    static const Color colors[2] = { { 0, 0, 0 }, { 0xff, 0, 0 } };
+    Device *d = atomic_load(&screen);
+    Framebuffer f;
+    Snapshot before, text, after;
+    bool kept = false;
+
+    CHECK(graphics_set_mode(d, 848, 480, 256, 1, &f) == OK);
+    CHECK(graphics_set_palette(d, 0, 2, colors) == OK);
+    for (unsigned i = 0; i < 848 * 480; i++)
+        f.pixels[i] = (i / 7) & 1;
+    listen_for(100);
+    CHECK(screen_snapshot(&before));
+
+    atomic_store(&keeps_text, true);
+    size_answer = NULL;
+    clear_terminal();
+    kshell_ask();
+    wait_text("kshell> ");
+    CHECK(view_columns() == 119 && view_rows() == 32);
+    type("exit\n");
+    wait_added(4);
+    listen_for(100);
+    CHECK(screen_snapshot(&text));
+    CHECK(text.width == 848 && text.height == 480 && !same_picture(&text, &before));
+    CHECK(graphics_close_text(d, &kept) == OK && kept);
+    listen_for(100);
+    CHECK(screen_snapshot(&after));
+    CHECK(same_picture(&after, &before));
+    free(before.rgb);
+    free(text.rgb);
+    free(after.rgb);
+}
+
 void kernel_main(void)
 {
     int in[2], out[2];
@@ -481,12 +591,14 @@ void kernel_main(void)
     from_kshell = out[0];
     kshell_init();
 
+    test_choice();
     test_open();
     test_less();
     test_editor();
     test_restart();
     test_script();
     test_close();
+    test_mode_kept();
 
     dup2(real_output, STDOUT_FILENO);
     test_end();

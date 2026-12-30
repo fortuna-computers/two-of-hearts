@@ -9,23 +9,17 @@
 #include "part.h"
 #include "platform.h"
 
-/* The first screen whose driver can start it again. False if there is none. */
-static bool start_screen(GraphicsMode *mode, Framebuffer *framebuffer)
+/* Kshell shows on the first screen whose driver can start the text mode again, and on the cable. */
+static void start_screen(void)
 {
     for (Part *part = part_next(NULL); part; part = part_next(part)) {
         Driver *driver = (Driver *)part; /* if it is one */
 
-        if (!part->is_driver || !driver->type || strcmp(driver->type, "graphics") != 0)
-            continue;
-        GraphicsDriver *graphics = (GraphicsDriver *)driver;
-        *mode = (GraphicsMode){ 0 }; /* the one it had */
-        if (graphics->crash_graphics_set_mode &&
-            graphics->crash_graphics_set_mode(mode, display_palette, DISPLAY_COLORS, NULL, 0,
-                                              framebuffer) == OK &&
-            mode->colors == DISPLAY_COLORS)
-            return true;
+        if (part->is_driver && driver->type && strcmp(driver->type, "graphics") == 0 &&
+            view_open_crashed((GraphicsDriver *)driver))
+            return;
     }
-    return false;
+    view_open_crashed(NULL);
 }
 
 /* The CRASH line is the last one of the log. */
@@ -65,11 +59,7 @@ static void show_title(void)
 
 void kshell_crashed(void)
 {
-    GraphicsMode mode;
-    Framebuffer framebuffer;
-
     parts_crashed();
-    bool has_screen = start_screen(&mode, &framebuffer);
-    view_open_crashed(has_screen ? &framebuffer : NULL, mode.width, mode.height);
+    start_screen();
     kshell_run(show_title);
 }

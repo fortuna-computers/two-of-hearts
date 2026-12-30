@@ -526,9 +526,11 @@ program 12, thread 2: waiting 40 s for the lock of /shared/list, held by process
 
 ## Screen
 
-The screen changes to 960x540, which has 137 columns and 38 rows. If the monitor doesn't
-accept that, it changes to 800x600 (114 columns, 42 rows). If that fails too, kshell is only
-in the terminal.
+Kshell shows its text over the picture, which comes back when it closes. It keeps the screen's
+resolution. If none is set, it sets 960x540 if the monitor accepts it, and otherwise 800x600.
+At 960x540 it has 135 columns and 36 rows, and at 800x600 112 columns and 40 rows, with an empty
+border around them. The cursor is a green block that blinks. If the screen can't show the text,
+kshell is only in the terminal, and the log says why.
 
 The size is the smaller of the screen's and the terminal's, in columns and in rows, so in a
 terminal of 80x24 long output has pages of 24 rows on the screen too.

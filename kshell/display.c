@@ -1,105 +1,67 @@
-/* A grid of characters, drawn by the processor into a framebuffer. It knows nothing of who gave
- * the framebuffer, so that it also serves after a crash. Black is color 0. */
-#include <string.h>
-
+/* A grid of characters on a screen in the text mode: rows, wrapping, scrolling and the cursor.
+ * It also serves after a crash, through the driver's own calls. */
+#include "utilities/font.h"
 #include "internal.h"
+#include "log.h"
 
-/* The 16 colors of KshellColor; the others stay black. */
-const Color display_palette[DISPLAY_COLORS] = {
-    [COLOR_BLACK] = { 0x00, 0x00, 0x00 },      [COLOR_DARK_RED] = { 0xaa, 0x00, 0x00 },
-    [COLOR_DARK_GREEN] = { 0x00, 0xaa, 0x00 }, [COLOR_BROWN] = { 0xaa, 0x55, 0x00 },
-    [COLOR_DARK_BLUE] = { 0x00, 0x00, 0xaa },  [COLOR_DARK_MAGENTA] = { 0xaa, 0x00, 0xaa },
-    [COLOR_DARK_CYAN] = { 0x00, 0xaa, 0xaa },  [COLOR_LIGHT_GRAY] = { 0xaa, 0xaa, 0xaa },
-    [COLOR_DARK_GRAY] = { 0x55, 0x55, 0x55 },  [COLOR_RED] = { 0xff, 0x55, 0x55 },
-    [COLOR_GREEN] = { 0x55, 0xff, 0x55 },      [COLOR_YELLOW] = { 0xff, 0xff, 0x55 },
-    [COLOR_BLUE] = { 0x55, 0x55, 0xff },       [COLOR_MAGENTA] = { 0xff, 0x55, 0xff },
-    [COLOR_CYAN] = { 0x55, 0xff, 0xff },       [COLOR_WHITE] = { 0xff, 0xff, 0xff },
-};
+/* The cells given to the driver at once, on the stack. */
+#define BATCH 32
 
-/* ---- Pixels ---- */
+/* ---- The driver: the device's calls, or after a crash the crash calls ---- */
 
-static uint8_t *cell(const Display *d, unsigned column, unsigned row)
+/* ERROR_GONE is followed by the removal of the device. */
+static void report(Display *d, Error e)
 {
-    return d->pixels + (size_t)row * FONT_HEIGHT * d->bytes_per_line + column * FONT_WIDTH;
+    if (e == OK || e == ERROR_GONE || d->crashed || d->failed)
+        return;
+    d->failed = true;
+    log_error("kshell", "%s: cannot show text: %s", d->device->name, error_text(e));
 }
 
-static void draw(const Display *d, unsigned column, unsigned row, uint32_t character,
-                 KshellColor color)
+static void write_cells(Display *d, unsigned column, unsigned row, const TextCell *cells,
+                        unsigned count)
 {
-    const uint8_t *shape = font_shape(cable_can_show(character) ? character : '?');
-    uint8_t *line = cell(d, column, row);
-
-    for (unsigned y = 0; y < FONT_HEIGHT; y++, line += d->bytes_per_line)
-        for (unsigned x = 0; x < FONT_WIDTH; x++)
-            line[x] = shape[y] & (0x80 >> x) ? (uint8_t)color : COLOR_BLACK;
+    report(d, d->crashed ? d->crashed->crash_write_text(column, row, cells, count)
+                         : graphics_write_text(d->device, column, row, cells, count));
 }
 
-static void clear_row(const Display *d, unsigned row)
+static void scroll(Display *d)
 {
-    uint8_t *line = cell(d, 0, row);
-
-    for (unsigned y = 0; y < FONT_HEIGHT; y++, line += d->bytes_per_line)
-        memset(line, COLOR_BLACK, d->columns * FONT_WIDTH);
+    report(d, d->crashed ? d->crashed->crash_scroll_text(1) : graphics_scroll_text(d->device, 1));
 }
 
-/* Line by line: what is between the lines isn't the display's. */
-static void scroll(const Display *d)
-{
-    uint8_t *to = cell(d, 0, 0), *from = cell(d, 0, 1);
-
-    for (unsigned y = 0; y < (d->rows - 1) * FONT_HEIGHT; y++) {
-        memmove(to, from, d->columns * FONT_WIDTH);
-        to += d->bytes_per_line;
-        from += d->bytes_per_line;
-    }
-    clear_row(d, d->rows - 1);
-}
-
-/* ---- The cursor: an inverted cell. What was there is kept, to put it back. ---- */
-
-static uint8_t *cursor_cell(const Display *d)
-{
-    return cell(d, d->column < d->columns ? d->column : d->columns - 1, d->row);
-}
-
+/* After a full row it is on the last column. */
 static void show_cursor(Display *d)
 {
-    uint8_t *line = cursor_cell(d);
-    uint8_t color = COLOR_NORMAL; /* of an empty cell */
+    unsigned column = d->column < d->columns ? d->column : d->columns - 1;
 
-    for (unsigned y = 0; y < FONT_HEIGHT; y++, line += d->bytes_per_line) {
-        memcpy(d->under_cursor[y], line, FONT_WIDTH);
-        for (unsigned x = 0; x < FONT_WIDTH; x++)
-            if (line[x] != COLOR_BLACK)
-                color = line[x];
-    }
-    line = cursor_cell(d);
-    for (unsigned y = 0; y < FONT_HEIGHT; y++, line += d->bytes_per_line)
-        for (unsigned x = 0; x < FONT_WIDTH; x++)
-            line[x] = line[x] == COLOR_BLACK ? color : COLOR_BLACK;
-}
-
-static void hide_cursor(const Display *d)
-{
-    uint8_t *line = cursor_cell(d);
-
-    for (unsigned y = 0; y < FONT_HEIGHT; y++, line += d->bytes_per_line)
-        memcpy(line, d->under_cursor[y], FONT_WIDTH);
+    report(d, d->crashed ? d->crashed->crash_place_cursor(column, d->row, true)
+                         : graphics_place_cursor(d->device, column, d->row, true));
 }
 
 /* ---- Text ---- */
 
-void display_open(Display *d, const Framebuffer *framebuffer, unsigned width, unsigned height)
+Error display_open(Display *d, Device *device)
 {
-    *d = (Display){
-        .pixels = framebuffer->pixels,
-        .bytes_per_line = framebuffer->bytes_per_line,
-        .columns = width / FONT_WIDTH,
-        .rows = height / FONT_HEIGHT,
-    };
-    for (unsigned y = 0; y < height; y++) /* also what is left over at the right and below */
-        memset(d->pixels + (size_t)y * d->bytes_per_line, COLOR_BLACK, width);
-    show_cursor(d);
+    *d = (Display){ .device = device };
+
+    Error e = graphics_open_text(device, &d->columns, &d->rows);
+
+    if (e == OK)
+        show_cursor(d);
+    return e;
+}
+
+Error display_open_crashed(Display *d, const GraphicsDriver *driver)
+{
+    *d = (Display){ .crashed = driver };
+
+    Error e = driver->crash_open_text ? driver->crash_open_text(&d->columns, &d->rows)
+                                      : ERROR_NOT_SUPPORTED;
+
+    if (e == OK)
+        show_cursor(d);
+    return e;
 }
 
 static void start_next_row(Display *d)
@@ -111,28 +73,43 @@ static void start_next_row(Display *d)
         scroll(d);
 }
 
+/* The last `*count` cells before the cursor. */
+static void flush(Display *d, const TextCell *cells, unsigned *count)
+{
+    if (*count > 0)
+        write_cells(d, d->column - *count, d->row, cells, *count);
+    *count = 0;
+}
+
 void display_write(Display *d, KshellColor color, const char *text, size_t size)
 {
-    hide_cursor(d);
+    TextCell cells[BATCH];
+    unsigned count = 0;
+
     for (size_t at = 0; at < size;) {
         uint32_t character;
 
         at += utf8_decode(text + at, size - at, &character);
         if (character == '\n') {
+            flush(d, cells, &count);
             start_next_row(d);
             continue;
         }
         if (d->column == d->columns)
             start_next_row(d);
-        draw(d, d->column, d->row, character, color);
+        if (!cable_can_show(character) || character > 0xffff)
+            character = '?';
+        cells[count++] = (TextCell){ (uint16_t)character, (uint8_t)color, COLOR_BLACK };
         d->column++;
+        if (count == BATCH || d->column == d->columns)
+            flush(d, cells, &count);
     }
+    flush(d, cells, &count);
     show_cursor(d);
 }
 
 void display_move(Display *d, unsigned column, unsigned row)
 {
-    hide_cursor(d);
     d->column = column < d->columns ? column : d->columns - 1;
     d->row = row < d->rows ? row : d->rows - 1;
     show_cursor(d);
@@ -145,8 +122,13 @@ void display_move_in_line(Display *d, unsigned column)
 
 void display_restart_line(Display *d)
 {
-    hide_cursor(d);
-    clear_row(d, d->row);
+    TextCell cells[BATCH];
+
+    for (unsigned i = 0; i < BATCH; i++)
+        cells[i] = (TextCell){ ' ', COLOR_NORMAL, COLOR_BLACK };
+    for (unsigned column = 0; column < d->columns; column += BATCH)
+        write_cells(d, column, d->row, cells,
+                    d->columns - column < BATCH ? d->columns - column : BATCH);
     d->column = 0;
     show_cursor(d);
 }

@@ -41,8 +41,8 @@ void kshell_crashed(void); /* kernel/kernel.h */
 ```
 
 The platform calls it once, after its report, with the other threads frozen. `crash.c` calls
-[`parts_crashed`](parts.md#parts_crashed), takes the screen with
-[`crash_graphics_set_mode`](drivers.md#crash_graphics_set_mode), and runs the same loop, in the
+[`parts_crashed`](parts.md#parts_crashed), takes the first screen whose driver starts the
+[text mode](drivers.md#crash-calls-of-the-text-mode) with `crash_open_text`, and runs the same loop, in the
 thread that crashed. `part_after_crash` is what tells the two ways apart:
 
 - Commands run in this thread, and only those that say they work after a crash.
@@ -64,7 +64,7 @@ keys -----> keyboard.c -+                  |
                                                         v
 codes <---- cable.c <---+
                         +--- view.c <-- kshell.c <-- output.c
-pixels <--- display.c <-+
+cells <---- display.c <-+
 ```
 
 - `cable.c` turns the terminal's bytes into keys (`key.h`), and text with colors into its
@@ -74,9 +74,11 @@ pixels <--- display.c <-+
 - `keyboard.c` borrows the keyboards and turns the movements of keys into keys. The events,
   which may come in an interrupt, go through a queue of 64. If one is lost, all held keys
   count as released.
-- `display.c` draws characters into a framebuffer, with the processor. It knows nothing of
-  devices. The font, Fortuna 7x14, is in
-  [`utilities/font.h`](utilities.md#utilitiesfonth).
+- `display.c` turns text into the grid of a screen in the [text mode](drivers.md#the-text-mode):
+  rows, wrapping, scrolling and the cursor. It gives the driver at most 32 cells at a time. After a
+  crash it uses the driver's crash calls. A character that the font, Fortuna 7x14
+  ([`utilities/font.h`](utilities.md#utilitiesfonth)), doesn't have is `?`. A call that fails is
+  logged once each time the screen is opened, but not `ERROR_GONE`, nor after a crash.
 - `view.c` is the two places where kshell shows, the display and the cable, as one. It
   borrows the screen.
 - `output.c` keeps the output: at most 128 KB, the platform's
@@ -124,20 +126,23 @@ and gets the command again and its output, between the bytes `02` and `03`:
 
 | When | Who has it | What it shows |
 |---|---|---|
-| kshell closed, with a module | the module | what the module wants |
-| kshell closed, no module | nobody | black, 960x540 |
-| kshell open | kshell | kshell |
+| kshell closed, with a module | the module | what the module wants; kshell's text until it ends the text mode |
+| kshell closed, no module | nobody | the picture, black unless something else drew on it, in the mode that was set |
+| kshell open | kshell | kshell, in the text mode |
 
-- `added_event` only notes the screen. The thread `kshell` sets the mode and the palette when
+- `added_event` only notes the screen. The thread `kshell` opens the text mode when
   it opens, or when it next looks for a key, every 10 ms.
+- A mode that is set stays. With none set, kshell sets 960x540 if the monitor accepts it
+  (`MONITOR_ACCEPTS`), and otherwise 800x600, also if setting 960x540 fails.
 - A screen that comes while kshell is open starts empty. `view_wait_key` then gives
   `KEY_NEW_SCREEN`, for which `kshell.c` and `less.c` show everything again.
-- A lock is held while drawing, and `removed_event` takes it, so the framebuffer can't go
+- A lock is held while writing, and `removed_event` takes it, so the screen can't go
   away in the middle.
-- With no module for the screen, `kshell_init` and the closing set the mode with a black
-  palette, so that a kernel crash finds a framebuffer.
-- On a screen without a framebuffer, such as the emulator's with `--no-framebuffer`, kshell
-  draws nothing and shows only in the terminal. The log says so, once for each screen.
+- Kshell gives the screen back with the text mode on: the module ends it with
+  [`graphics_close_text`](drivers.md#graphics_close_text). With no module for the screen,
+  `kshell_init` and the closing end it, and set a mode if there is none, so that the monitor has a
+  signal. The module `screen` will take this over.
+- If the text mode doesn't open, the log says why, and kshell shows only in the terminal.
 
 ## Adding a command
 

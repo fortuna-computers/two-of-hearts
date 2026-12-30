@@ -74,15 +74,6 @@ typedef struct {
     Error (*set_game_rectangle)(Device *, const GameRectangle *game, const Color *palette);
     Error (*fill)(Device *, unsigned picture, const Rectangle *, uint8_t color);
 
-    /* Optional. After a kernel crash: starts the video again from zero, without interrupts,
-     * locks or memory allocation. mode->width 0: the mode it had, filled in on return. The first
-     * `count` colors of the palette are set, the others are black. The framebuffer goes in
-     * `memory`, or stays where it is if `memory` is NULL (ERROR_NO_MEMORY if it is too small for
-     * the mode). ERROR_GONE: no mode was set. A driver without a framebuffer leaves it NULL or
-     * answers ERROR_NOT_SUPPORTED. */
-    Error (*crash_graphics_set_mode)(GraphicsMode *mode, const Color *palette, unsigned count,
-                                     void *memory, size_t size, Framebuffer *out);
-
     /* Optional. The text mode after a kernel crash, with no locks, interrupts or memory
      * allocation. crash_open_text starts the video again from zero, in the mode it had, or in the
      * driver's first one if none was set. */

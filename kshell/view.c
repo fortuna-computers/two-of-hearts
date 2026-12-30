@@ -10,13 +10,11 @@
 
 /* ---- The borrowed screen ---- */
 
-/* Held while drawing, so that the framebuffer can't go away in the middle. */
+/* Held while writing, so that the screen can't go away in the middle. */
 static Lock screen_lock;
 static Device *screen;   /* the first that came, or NULL */
-static bool screen_new;  /* it came, and has no mode yet */
-static bool screen_open; /* display draws on it */
-/* The last screen about which the log said that it has no framebuffer. */
-static Device *without_framebuffer;
+static bool screen_new;  /* it came, and display isn't open on it yet */
+static bool screen_open; /* display writes on it */
 static Display display;
 
 /* After a crash there is only one thread, and the lock may be taken for ever. */
@@ -66,90 +64,93 @@ static GraphicsEvents borrower = {
     .drawn_event = ignore_event,
 };
 
-typedef struct {
-    uint16_t width, height;
-} Size;
+#define COLORS 256
+#define MOST_MODES 16
 
-static bool monitor_refuses(Device *d, Size size)
+bool view_accepts_wide(const GraphicsMode *modes, unsigned count)
 {
-    GraphicsMode modes[16];
-    unsigned count = 0;
-
-    if (graphics_modes(d, modes, 16, &count) != OK)
-        return false; /* setting it will tell */
-    for (unsigned i = 0; i < count && i < 16; i++)
-        if (modes[i].width == size.width && modes[i].height == size.height &&
-            modes[i].colors == DISPLAY_COLORS)
-            return modes[i].monitor == MONITOR_REFUSES;
+    for (unsigned i = 0; i < count; i++)
+        if (modes[i].width == 960 && modes[i].height == 540 && modes[i].colors == COLORS)
+            return modes[i].monitor == MONITOR_ACCEPTS;
     return false;
 }
 
-/* The first of the two modes that works, with this palette. */
-static Error set_mode(Device *d, const Color *palette, Size *size, Framebuffer *framebuffer)
+/* For a screen that has no mode. Its picture is black. */
+static Error set_mode(Device *d)
 {
-    static const Size sizes[] = { { 960, 540 }, { 800, 600 } };
-    Error e = ERROR_NOT_SUPPORTED; /* the monitor refuses both */
+    GraphicsMode modes[MOST_MODES];
+    unsigned count = 0;
+    Framebuffer unused;
 
-    for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
-        *size = sizes[i];
-        if (monitor_refuses(d, *size))
-            continue;
-        e = graphics_set_mode(d, size->width, size->height, DISPLAY_COLORS, 1, framebuffer);
-        if (e == OK)
-            e = graphics_set_palette(d, 0, DISPLAY_COLORS, palette);
-        if (e == OK)
-            break;
-    }
-    return e;
+    if (graphics_modes(d, modes, MOST_MODES, &count) != OK)
+        count = 0;
+    if (view_accepts_wide(modes, count < MOST_MODES ? count : MOST_MODES) &&
+        graphics_set_mode(d, 960, 540, COLORS, 1, &unused) == OK)
+        return OK;
+    return graphics_set_mode(d, 800, 600, COLORS, 1, &unused);
 }
 
-/* If the screen has just come, sets its mode. The display then draws on it, unless it is only to
- * be black. True if there is now a mode that the display can use: it has a framebuffer. */
-static bool take_new_screen(const Color *palette, bool draw)
+/* The screen that has just come, or NULL. It is held, until device_end. */
+static Device *begin_new_screen(void)
 {
-    Size size;
-    Framebuffer framebuffer;
-
     lock(&screen_lock);
     Device *d = screen_new ? screen : NULL;
     screen_new = false;
     if (d && device_begin(d) != OK)
         d = NULL;
     unlock(&screen_lock);
+    return d;
+}
+
+static Error open_display(Device *d)
+{
+    lock(&screen_lock);
+    /* It may have gone meanwhile. */
+    Error e = screen == d ? display_open(&display, d) : ERROR_GONE;
+    if (e == OK)
+        screen_open = true;
+    unlock(&screen_lock);
+    return e;
+}
+
+/* If the screen has just come, opens the display on it, in the mode that it has. True if it did. */
+static bool take_new_screen(void)
+{
+    Device *d = begin_new_screen();
+
     if (!d)
         return false;
 
-    Error e = set_mode(d, palette, &size, &framebuffer);
+    Error e = open_display(d);
+    if (e == ERROR_GONE) { /* no mode was set */
+        e = set_mode(d);
+        if (e == OK)
+            e = open_display(d);
+    }
     if (e != OK && e != ERROR_GONE)
-        log_error("kshell", "%s: cannot set a mode: %s", d->name, error_text(e));
-    lock(&screen_lock);
-    bool good = e == OK && screen == d; /* it may have gone meanwhile, with its framebuffer */
-    if (good && !framebuffer.pixels) {
-        /* Once per screen, which comes again each time that kshell borrows it. */
-        if (without_framebuffer != d)
-            log_info("kshell", "%s: no framebuffer: kshell shows only in the terminal", d->name);
-        without_framebuffer = d;
-        good = false;
-    }
-    if (good && draw) {
-        display_open(&display, &framebuffer, size.width, size.height);
-        screen_open = true;
-    }
-    unlock(&screen_lock);
+        log_error("kshell", "%s: kshell shows only in the terminal: %s", d->name, error_text(e));
     device_end(d);
-    return good;
+    return e == OK;
 }
 
-/* Until the module `screen` exists (14.9), which will take this over: a black screen in the
- * mode of the GUI, so that a crash finds a framebuffer. */
+/* Until the module `screen` exists (14.9), which will take this over: a picture on the screen,
+ * black unless a mode was already set, so that the monitor has a signal. */
 static void prepare_screen(void)
 {
-    static const Color black[DISPLAY_COLORS];
-
     if (type_events("graphics")) /* it has a module */
         return;
     devices_borrow(&borrower.common);
-    take_new_screen(black, false);
+    Device *d = begin_new_screen();
+    if (d) {
+        bool kept;
+        Error e = graphics_close_text(d, &kept);
+
+        if (e == ERROR_GONE)
+            e = set_mode(d);
+        if (e != OK && e != ERROR_GONE)
+            log_error("kshell", "%s: cannot show the picture: %s", d->name, error_text(e));
+        device_end(d);
+    }
     devices_return(&borrower.common);
 }
 
@@ -165,7 +166,7 @@ void view_prepare(void)
 void view_open(void)
 {
     devices_borrow(&borrower.common);
-    take_new_screen(display_palette, true);
+    take_new_screen();
     keyboard_open();
 }
 
@@ -176,12 +177,13 @@ void view_close(void)
     prepare_screen();
 }
 
-void view_open_crashed(const Framebuffer *framebuffer, unsigned width, unsigned height)
+bool view_open_crashed(const GraphicsDriver *driver)
 {
-    screen_open = framebuffer != NULL;
-    if (framebuffer)
-        display_open(&display, framebuffer, width, height);
+    screen_open = driver && display_open_crashed(&display, driver) == OK;
+    if (driver && !screen_open)
+        return false;
     cable_open();
+    return true;
 }
 
 /* ---- The size: what fits in both ---- */
@@ -221,7 +223,7 @@ bool view_read_key(KshellKey *key)
 
 bool view_look_key(KshellKey *key)
 {
-    if (!part_after_crash() && take_new_screen(display_palette, true)) {
+    if (!part_after_crash() && take_new_screen()) {
         *key = KEY_NEW_SCREEN;
         return true;
     }

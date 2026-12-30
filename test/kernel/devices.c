@@ -71,15 +71,6 @@ static Error fill(Device *d, unsigned picture, const Rectangle *r, uint8_t color
     return OK;
 }
 
-static Error crash_graphics_set_mode(GraphicsMode *mode, const Color *palette, unsigned count,
-                                     void *memory, size_t size, Framebuffer *out)
-{
-    (void)out;
-    NOTE("crash %u %u %d %u %d %zu", mode->width, mode->height, palette == colors, count,
-         memory == NULL, size);
-    return ERROR_NO_MEMORY;
-}
-
 static GraphicsDriver graphics = {
     .common = { .part = { .name = "graphics" }, .type = "graphics" },
     .modes = modes,
@@ -89,7 +80,6 @@ static GraphicsDriver graphics = {
     .set_game_rectangle = set_game_rectangle,
     .copy = copy,
     .fill = fill,
-    .crash_graphics_set_mode = crash_graphics_set_mode,
 };
 
 /* Without the optional functions. */
@@ -128,11 +118,6 @@ static void test_graphics(void)
     CALLS(graphics_set_game_rectangle(d, &game, colors), OK, "set_game_rectangle -5 7 3");
     CALLS(graphics_copy(d, pixels, 640, 1, &rectangle, NO_TRANSPARENT), OK, "copy 1 640 1 3 -1");
     CALLS(graphics_fill(d, 1, &rectangle, 9), OK, "fill 1 1 9");
-    mode = (GraphicsMode){ .width = 800, .height = 600, .colors = 256 };
-    CALLS(graphics.crash_graphics_set_mode(&mode, colors, 2, NULL, 0, &framebuffer),
-          ERROR_NO_MEMORY,
-          "crash 800 600 1 2 1 0");
-
     CALLS(graphics_show_picture(simple, 0), OK, "show_picture 0");
     CALLS(graphics_set_game_rectangle(simple, NULL, NULL), ERROR_NOT_SUPPORTED, "");
     CALLS(graphics_set_palette(simple, 0, 2, colors), ERROR_NOT_SUPPORTED, "");

@@ -161,7 +161,8 @@ devices_return(&borrower.common);    /* removed_event for each */
 - A device that comes, goes or restarts meanwhile is told to the borrower only.
 - The driver isn't restarted. It keeps its settings, such as the mode or the lights, so each
   side sets its own in `added_event`. A copy that was running may still end, and its event
-  goes to the new one.
+  goes to the new one. A borrower may also give a screen back with the
+  [text mode](#the-text-mode) on: the module ends it.
 - It also works for a type that has no module, no driver or no device.
 
 ## Errors
@@ -595,8 +596,7 @@ Text mode: [`graphics_open_text`](#graphics_open_text),
 [`graphics_close_text`](#graphics_close_text).
 Events: [`graphics_frame_event`](#graphics_frame_event),
 [`graphics_drawn_event`](#graphics_drawn_event).
-Crash calls: [`crash_graphics_set_mode`](#crash_graphics_set_mode) and
-[those of the text mode](#crash-calls-of-the-text-mode).
+Crash calls: [those of the text mode](#crash-calls-of-the-text-mode).
 
 ### GraphicsMode
 
@@ -883,24 +883,6 @@ The copy or fill has ended. Comes exactly once for each one accepted, unless the
 goes away: a module that waits for it must also stop waiting in `removed_event`. Possibly
 in an interrupt.
 
-### crash_graphics_set_mode
-
-```c fragment
-Error (*crash_graphics_set_mode)(GraphicsMode *mode, const Color *palette,
-                                 unsigned count, void *memory, size_t size,
-                                 Framebuffer *out);
-```
-
-Optional crash call. Starts the video again from zero.
-
-- `mode`: with `width` 0 it is the mode that the screen had, and is filled in.
-- `palette`: the first `count` colors. The others are black.
-- `memory`: where the framebuffer goes, of `size` bytes. NULL: it stays where it is.
-
-`ERROR_NO_MEMORY` if the framebuffer is too small for the mode, and `ERROR_GONE` if `width` is
-0 and no mode was set. A driver without a framebuffer leaves the call NULL or answers
-`ERROR_NOT_SUPPORTED`.
-
 ### Crash calls of the text mode
 
 ```c fragment
@@ -914,8 +896,7 @@ Error (*crash_place_cursor)(unsigned column, unsigned row, bool visible);
 Optional crash calls, with no `Device`, locks, interrupts or memory allocation. They do as the
 calls of the [text mode](#the-text-mode) with the same names. `crash_open_text` starts the video
 again from zero, in the mode it had, or in the driver's first one if none was set; it needs no
-framebuffer. The other three answer `ERROR_BAD_REQUEST` if it wasn't called, or if
-`crash_graphics_set_mode` was called after it.
+framebuffer. The other three answer `ERROR_BAD_REQUEST` if it wasn't called.
 
 ## keyboard.h
 

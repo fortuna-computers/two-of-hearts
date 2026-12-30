@@ -191,7 +191,7 @@ typedef struct {
 } Snapshot;
 bool screen_snapshot(Snapshot *out);
 
-/* The same for the screen that crash_graphics_set_mode started, without locks. False before it. */
+/* The same for the screen that crash_open_text started, without locks. False before it. */
 bool screen_crash_snapshot(Snapshot *out);
 
 /* Saves screenshot.png in the emulator's folder, or screenshot.error, with the reason.

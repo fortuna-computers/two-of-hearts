@@ -175,13 +175,13 @@ wait_line() {
     fail "$1: no \"$2\" in: $(cat "$tmp/$1.log")"
 }
 
-# A screen whose framebuffer the CPU can't reach: kshell shows only in the terminal.
+# A screen whose framebuffer the CPU can't reach: the text mode doesn't need one.
 start hidden --no-card --no-framebuffer
-wait_line hidden 'kshell: PC screen: no framebuffer: kshell shows only in the terminal'
+wait_line hidden 'kernel: started'
 output=$(scripts/pc-link.py --dir "$tmp/hidden" kshell help 2>&1)
 [[ $output == *'help'* ]] || fail "no answer from kshell without a framebuffer: $output"
+grep -q 'kshell: PC screen' "$tmp/hidden.log" && fail "kshell has no screen: $(cat "$tmp/hidden.log")"
 grep -q 'ERROR' "$tmp/hidden.log" && fail "an error with --no-framebuffer: $(cat "$tmp/hidden.log")"
-[ "$(grep -c 'no framebuffer' "$tmp/hidden.log")" -eq 1 ] || fail "said twice: no framebuffer"
 stop $pid hidden INT
 
 # --program

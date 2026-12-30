@@ -12,9 +12,9 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kernel/utilities/utf8.h`, `utf8.c` | Characters to bytes and back |
 | `kshell/cable.c` | The terminal: bytes to keys, without the PC link's packets; its size; text and colors to codes; the answer to a script |
 | `kernel/utilities/font.c`, `font.h` | Fortuna 7x14 as constants, and the shape of a character; also of the text mode of `graphics` |
-| `kshell/display.c` | The grid of characters in a framebuffer: write, move, scroll, cursor; the palette |
+| `kshell/display.c` | The grid of characters on a screen in the text mode: write, move, scroll, cursor; also after a crash |
 | `kshell/keyboard.c` | The borrowed keyboards: movements of keys to `KshellKey`, layout, repeats, lights |
-| `kshell/view.c` | Not the kernel's module `view`. The display and the cable as one; borrows the screen, sets its mode, and leaves it black |
+| `kshell/view.c` | Not the kernel's module `view`. The display and the cable as one; borrows the screen, opens the text mode, sets a mode if there is none |
 | `kshell/output.c` | The 128 KB of a command's output, `kshell_print`, and its division into rows |
 | `kshell/less.c` | The mode for long output |
 | `kshell/editor.c` | The editor: a text in memory, its keys, its search and its screen; no files |
@@ -30,12 +30,13 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/commands-copy.c` | `cp`, `mv`: looks at both paths, asks, and shows the progress of `kernel/copy.h` |
 | `kshell/commands-system.c` | `ps`, `tasks`, `heap`, `ram`, `wram` |
 | `kshell/commands-programs.c` | `run`, `kill` |
-| `kshell/crash.c` | After a kernel crash: finds the screen, shows the reason, and starts the same loop alone |
+| `kshell/crash.c` | After a kernel crash: finds a screen whose text mode starts, shows the reason, and starts the same loop alone |
 | `kshell/check.c` | `check`: the parts, the free memory, the stacks, the waits for locks |
 | `kernel/log.c` | `log_set_console` |
 | `test/kshell/*.c` | Each part alone, also on the board; `less.c` has the output too, and `line.c` UTF-8 |
 | `test/pc/kshell-editor.c` | What the editor draws, compared with a screen in memory |
 | `test/kshell/editor.h` | Keys at random, for the two tests of the editor |
+| `test/kshell/text-screen.h` | A screen of the test's own, only its crash calls, for the tests of the display and the editor |
 | `test/kshell/output.h` | Runs a command and compares its output, with what is in red |
 | `test/pc/kshell-copy.c` | `cp` and `mv`, by a script and by a person, between `/tmp`, the PC folder and slow or full cards in memory |
 | `test/pc/kshell-parts.c` | `show`, `set`, `do` on the emulator's own drivers |

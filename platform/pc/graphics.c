@@ -47,7 +47,6 @@ typedef struct {
 static Lock graphics_lock; /* covers all below; never held during an event */
 static const GraphicsMode *mode; /* NULL until the first graphics_set_mode */
 static unsigned pictures;
-/* Also read by the crash call, which takes no lock. */
 static atomic_bool hidden_framebuffer;
 static Framebuffer framebuffer;
 static Look shown, next; /* next becomes shown at the next frame */
@@ -61,11 +60,8 @@ static TextCell text_cells[TEXT_CELLS(BIGGEST_WIDTH, BIGGEST_HEIGHT)];
 static TextGrid grid;
 static uint64_t placed_us; /* when the cursor was: the blinking counts from there */
 
-/* The screen of after a kernel crash, which uses no lock. NULL before it. */
-static const GraphicsMode *_Atomic crash_mode;
-static const uint8_t *crash_pixels;
-static Look crash_look;
-static atomic_bool crash_text; /* the screen of after the crash is the grid */
+/* The screen is the grid, after a kernel crash, which uses no lock. */
+static atomic_bool crash_text;
 
 static size_t picture_size(const GraphicsMode *m)
 {
@@ -343,38 +339,6 @@ static Error close_text(Device *d, bool *picture_kept)
 
 /* ---- After a kernel crash. No locks: whoever holds one may never run again. ---- */
 
-static Error crash_set_mode(GraphicsMode *asked, const Color *palette, unsigned count, void *memory,
-                            size_t size, Framebuffer *out)
-{
-    const GraphicsMode *wanted = asked->width == 0 ? mode :
-                               find_mode(asked->width, asked->height, asked->colors);
-
-    if (atomic_load(&hidden_framebuffer))
-        return ERROR_NOT_SUPPORTED;
-    if (asked->width == 0 && !mode)
-        return ERROR_GONE;
-    if (!wanted || count > COLORS)
-        return ERROR_BAD_REQUEST;
-    if (!memory) {
-        memory = framebuffer.pixels;
-        size = mode ? picture_size(mode) * pictures : 0;
-    }
-    /* The crash may also have come while the framebuffer was being changed. */
-    if (size < picture_size(wanted) || !mem_accessible(memory, picture_size(wanted), true))
-        return ERROR_NO_MEMORY;
-
-    window_crashed(); /* before the change, so that only one thread is left */
-    atomic_store(&crash_text, false);
-    atomic_store(&crash_mode, NULL);
-    crash_pixels = memory;
-    crash_look = (Look){ 0 };
-    copy_colors(crash_look.palette, palette, count);
-    atomic_store(&crash_mode, wanted);
-    *asked = *wanted;
-    *out = (Framebuffer){ .pixels = memory, .bytes_per_line = wanted->width };
-    return OK;
-}
-
 /* It doesn't look at the framebuffer, so it also works without one, and when the crash came while
  * the mode was being changed. */
 static Error crash_open_text(unsigned *columns, unsigned *rows)
@@ -383,7 +347,6 @@ static Error crash_open_text(unsigned *columns, unsigned *rows)
 
     window_crashed(); /* before the change, so that only one thread is left */
     atomic_store(&crash_text, false);
-    atomic_store(&crash_mode, NULL);
     open_grid(m, columns, rows);
     atomic_store(&crash_text, true);
     return OK;
@@ -470,17 +433,12 @@ static bool take_text_snapshot(Snapshot *out)
 
 bool screen_crash_snapshot(Snapshot *out)
 {
-    if (atomic_load(&crash_text))
-        return take_text_snapshot(out);
-
-    const GraphicsMode *m = atomic_load(&crash_mode);
-
-    return m && take_snapshot(out, m, crash_pixels, &crash_look);
+    return atomic_load(&crash_text) && take_text_snapshot(out);
 }
 
 bool screen_snapshot(Snapshot *out)
 {
-    if (atomic_load(&crash_mode) || atomic_load(&crash_text))
+    if (atomic_load(&crash_text))
         return screen_crash_snapshot(out);
     lock(&graphics_lock);
     const uint8_t *picture = shown.picture == 0 ? framebuffer.pixels : framebuffer.second;
@@ -532,7 +490,6 @@ GraphicsDriver graphics_driver = {
     .scroll_text = scroll_text,
     .place_cursor = place_cursor,
     .close_text = close_text,
-    .crash_graphics_set_mode = crash_set_mode,
     .crash_open_text = crash_open_text,
     .crash_write_text = crash_write_text,
     .crash_scroll_text = crash_scroll_text,

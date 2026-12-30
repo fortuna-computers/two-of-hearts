@@ -142,10 +142,8 @@ other (see [Drivers](drivers.md)). It has every call of that header except
   monitor accepts them all. Each has a framebuffer, two pictures and a palette that
   changes, and no game rectangle.
 - With `--no-framebuffer` it behaves as a separate video card, to test the drawing for one:
-  no mode has a framebuffer, `graphics_set_mode` gives no address, and
-  `crash_graphics_set_mode` answers `ERROR_NOT_SUPPORTED`. The window and
-  [screenshots](#screenshots) show the picture as usual. Kshell then shows only in the
-  terminal.
+  no mode has a framebuffer, and `graphics_set_mode` gives no address. The window and
+  [screenshots](#screenshots) show the picture as usual, and the text mode works.
 - Colors are rounded to 12 bits, as on the board.
 - There are 60 frames a second. A new palette or another picture shows from the next one.
   A busy PC may lose frames.
@@ -157,8 +155,6 @@ other (see [Drivers](drivers.md)). It has every call of that header except
   `--no-framebuffer`. The cursor shows and hides every 500 ms. `graphics_close_text` always keeps
   the picture. Its crash calls work also if no mode was set, with 960x540, and if the crash came
   while the mode was changing.
-- `crash_graphics_set_mode` answers `ERROR_NO_MEMORY` too if the crash came while the
-  framebuffer was being changed.
 
 ## Window
 
