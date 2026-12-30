@@ -181,6 +181,7 @@
           planned: true
           model: opus
           needs: ["3.7.1.2"]
+          skipped: "The plan goes on from the branch skipped/5.10b, which is only on the Raspberry Pi; this queue runs on another computer (archlinux), and the branch isn't here or on GitHub. 5.10.2 must start from `skipped/5.10b` (the finished driver, its tests and documents), which exists only on the Raspberry Pi. How should it go on? (a) Claude's pick: on the Raspberry Pi, run `git push origin skipped/5.10b` and copy the \"5.10b\" section of `.claude/QUEUE_REPORT.md` into `.claude/tasks/5.10.2.md`, then remove the skip mark. (b) Run this task on the Raspberry Pi, with the Nano connected there. (c) Drop the first try and write the driver again from the plan. Also, for any of them: the board's test build had only 9.8 KB free at the last note, and the driver with lwIP and its test may not fit. If so, may the session take other tests off the board, and which ones (e.g. `fs-cards` and `fs-restart`)?"
         - id: "5.10.3"
           title: "Nano: names, ping and interfaces of `network`"
           designed: true
