@@ -26,6 +26,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/pc/window.c`, `window-none.c` | The SDL3 window; what replaces it in a build without SDL3 |
 | `platform/pc/fault.c` | Faults end the program that made them, or become kernel crashes |
 | `platform/pc/code.c` | Programs: load, run, stop, pause, whose memory it is, and where one crashed |
+| `platform/pc/tsan.c` | What ThreadSanitizer needs before a `siglongjmp` |
 | `platform/pc/checks.c` | The memory checks that programs call in `make test-memory` |
 | `platform/nano/platform_types.h`, `nano.h` | The Nano's locks; what its files share |
 | `platform/nano/thread.c`, `lock.c`, `memory.c`, `system.c` | The calls of the interface, on FreeRTOS and IDF |

@@ -8,6 +8,9 @@
 
 #define PROGRAM "/tmp/pause.prog"
 #define ROUNDS 1000
+/* Of each of the three threads that pause. Few enough that all the messages fit in the parent's signals,
+ * however late it reads them. */
+#define PAUSES_EACH 40
 
 /* ---- Help ---- */
 
@@ -416,7 +419,7 @@ static atomic_int threads_left;
 static void pause_often(void *arg)
 {
     (void)arg;
-    for (int i = 0; i < 100; i++) {
+    for (int i = 0; i < PAUSES_EACH; i++) {
         Error e = i % 2 ? remove_pause(target) : create_pause(target);
 
         CHECK(e == OK || e == ERROR_FILE_EXISTS || e == ERROR_NOT_FOUND);

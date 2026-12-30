@@ -265,12 +265,13 @@ def test_progress(computer):
     tool = subprocess.Popen([TOOL, "--dir", computer.folder, "cp", "large", ":/sd"], cwd=computer.here,
                             stdin=terminal, stdout=terminal, stderr=terminal)
     os.close(terminal)
-    shown = b""
+    shown, asked = b"", False
     try:
         while piece := os.read(user, 4096):
             shown += piece
-            if b"KB/s" in shown:
+            if b"KB/s" in shown and not asked:  # one Ctrl-C: a second one stops at once
                 tool.send_signal(signal.SIGINT)
+                asked = True
     except OSError:  # the tool ended
         pass
     os.close(user)

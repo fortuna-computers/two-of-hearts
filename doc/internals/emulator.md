@@ -527,6 +527,9 @@ make test-small    # with the memory of a small microcontroller, and its budget
 make test-all      # these four and the board's
 ```
 
+With glibc 2.44, ThreadSanitizer looks for the key of a `jmp_buf` where it no longer is, and would
+end the emulator at its first `siglongjmp`; `platform/pc/tsan.c` puts the key there.
+
 There are two kinds:
 
 - **The kernel's own tests**, in `test/platform/`, `test/kernel/` and `test/kshell/`: only common

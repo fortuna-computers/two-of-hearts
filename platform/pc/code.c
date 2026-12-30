@@ -406,6 +406,7 @@ enum { WAY_STOPPED = 1, WAY_CRASHED };
 static _Noreturn void leave(ProgramState *p, int way)
 {
     atomic_store(&p->in_program, false);
+    before_siglongjmp();
     siglongjmp(p->way_out, way);
 }
 

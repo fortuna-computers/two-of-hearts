@@ -48,8 +48,10 @@ static sigjmp_buf way_out;
 static void enter_kernel(void)
 {
     atomic_store(&in_kernel, true);
-    if (atomic_load(&crashed)) /* the signal came just before */
+    if (atomic_load(&crashed)) { /* the signal came just before */
+        before_siglongjmp();
         siglongjmp(way_out, 1);
+    }
 }
 
 static void leave_kernel(void)
@@ -60,8 +62,10 @@ static void leave_kernel(void)
 static void on_crash_signal(int number)
 {
     (void)number;
-    if (atomic_load(&in_kernel))
+    if (atomic_load(&in_kernel)) {
+        before_siglongjmp();
         siglongjmp(way_out, 1);
+    }
 }
 
 static void send_key(unsigned key, bool pressed)
@@ -430,8 +434,10 @@ void window_wait_closed(void)
     if (!atomic_load(&is_open))
         return;
     if (pthread_equal(pthread_self(), window_thread)) {
-        if (atomic_load(&in_kernel))
+        if (atomic_load(&in_kernel)) {
+            before_siglongjmp();
             siglongjmp(way_out, 1);
+        }
         return; /* SDL itself failed: it can't be used any more */
     }
     /* The window's thread ends the program. Ctrl-C works here even if it can't. */
