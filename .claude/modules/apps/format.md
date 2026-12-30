@@ -41,6 +41,7 @@ How it works: `doc/internals/format.md`.
 - **2026-12-30, How `format` ends the OS and reaches the card (11.1.2).** (Andre, Claude's picks.) `repair` (11.2) does the same, after fs has saved.
   - The OS ends as in a crash: every other thread is frozen where it is, and kshell uses the card's crash calls. Why: one path with or without a crash, so each `format` also tests the one for after a crash; and nothing can interfere. The cost: the keyboards are frozen too, so the last key, to restart, comes from the terminal or the cable, or one uses the reset button. Rejected: an orderly stop with the drivers alive (two ways to reach the card, and code to stop each module).
   - A third crash call, `crash_disk_describe`, asks the card itself for its size and name. Why: a wrong size would write a broken format, and the card may have been swapped. Rejected: what fs remembers, from a kernel that just crashed.
+  - (11.1.2.1) The crash `read` and `write` give `ERROR_GONE` when the driver isn't running, as `describe` does. Why: the Nano's card already does this.
   - The formatting code first runs against nothing, only counting. Why: a refused size is known while the OS is alive, and the progress can be a percentage.
   - After the freeze the card is asked again who it is; another one isn't formatted.
   - After an error a key restarts too, as after a success.
