@@ -113,3 +113,11 @@ Behavior: `doc/internals/net.md`.
   - At most 8 addresses of a name are tried, and only the first network driver is used; the log tells of another.
   - What isn't exactly an IPv4 address, such as `10.0.0.256`, is a name. Why: the lookup gives the error.
   - The folder of a connection that ended gives `ERROR_GONE`; its `settings`, if still open, say `ended`.
+- **2026-12-30, What building the servers settled (7.15.3).** (Claude's picks, not asked.)
+  - Connections and servers are both an `Entry`, whose users are counted. Why: UDP will need the same list, names, limits and ends.
+  - The thread `net` also starts when `connections` is opened to write. Why: only opens come one at a time, so only they can start it safely.
+  - If a flush fails while its changes are made, what it had created is taken back, but what it had removed stays removed. Why: an ended connection can't be brought back.
+  - A server's `settings` are only read. In a visitor's, `to` and `address` are both its address.
+  - A visitor that is ended before it was read takes its message with it. Why: its folder isn't there any more.
+  - An option that the driver refuses when a connection opens is only logged. Why: the connection is still useful.
+  - A visitor accepted while a program took the last of the 32 places is kept, so there can be 33 for a moment. Why: the alternative is to cut it off.

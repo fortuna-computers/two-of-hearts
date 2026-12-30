@@ -748,6 +748,7 @@
 - id: "8.1"
   title: "Trial of `vfork` followed by `exec`: whether the library can do it alone, with `process_start`"
   parent: "8"
+  done: 2026-12-30
 - id: "7.15.3"
   title: "`net`: connections that programs create, their options, and TCP servers"
   parent: "7.15"
