@@ -1,8 +1,8 @@
 # PC scripts
 
 The Python package `scripts/pc_link`, with which a script or a test on the PC starts or joins an
-[emulator](emulator.md), or uses the [Nano](nano.md), follows its log, and looks into its kernel over
-the [PC link](pc-link.md). [scripts/pc-link.py](../user/pc-link.md) is made with it.
+[emulator](emulator.md), or uses the [Nano](nano.md), follows its log, looks into its kernel, and uses
+its files, databases and programs over the [PC link](pc-link.md). [scripts/pc-link.py](../user/pc-link.md) is made with it.
 
 It needs only Python's standard library, for the Nano also `pyserial`, and `make`, which builds the packet code: the kernel's
 own C files, in `build/pc/libpc-link.so`.
@@ -12,6 +12,11 @@ own C files, in `build/pc/libpc-link.so`.
 - [The Nano](#the-nano)
 - [The log](#the-log)
 - [Parts, values and actions](#parts-values-and-actions)
+- [Files](#files)
+- [Streams and blocks](#streams-and-blocks)
+- [Databases](#databases)
+- [Programs](#programs)
+- [Any call](#any-call)
 - [Kshell](#kshell)
 - [Exceptions](#exceptions)
 - [One user](#one-user)
@@ -116,6 +121,132 @@ plain objects with the same names. Texts are `str`, and what is 0 or 1 there is 
 Every request has a limit of 30 s; `change` and `run` take another with `seconds=`. After it the
 action may still be going on in the computer, and its answer is ignored.
 
+## Files
+
+```python
+computer.write_file("/tmp/a.txt", b"hello")
+print(computer.read_file("/tmp/a.txt"))
+computer.make_folder("/tmp/b")
+computer.move_file("/tmp/a.txt", "/tmp/b/a.txt")
+for entry in computer.list("/tmp/b"):
+    print(entry.name, entry.size)
+```
+
+All paths are the computer's, and full.
+
+| Call | |
+|---|---|
+| `read_file(path)` | all its bytes. A [database](database.md#as-text) gives its text, in TOML |
+| `write_file(path, data)` | creates it, or replaces what is in it, and returns when it is safe on the disk |
+| `list(path)` | what is in a folder: a list of `Entry` |
+| `make_folder(path)` | the folder that it is in must be there |
+| `remove(path)` | a file, a link or an empty folder, and whatever else its folder lets go |
+| `copy_file(a, b, replace=False)`, `move_file` | both paths are on the computer, which does it alone. Folders too. No time limit |
+
+- An `Entry` has `name`, `type`, `size`, `date`, `executable` and `read_only`, as [the folder tells
+  them](folder.md#a-folder-as-a-database). What a type doesn't have is `None`.
+- An error of `write_file`, such as a full card, may leave a part of the file.
+- After Ctrl-C a copy goes on until the link closes, which cancels it.
+- On the Nano, 1 MB goes to `/tmp` at 123 KB/s, and comes back at 270.
+- Several threads can use files at once, but their whole files [take turns](#how-it-works).
+
+## Streams and blocks
+
+```python
+from pc_link import CREATE, READ, WRITE
+
+with computer.open_stream("/dev/log") as log:
+    print(log.read(seconds=5))
+with computer.open_block("/tmp/data", WRITE | CREATE) as block:
+    block.write(100, b"in the middle")
+    print(block.read(0, 200))
+```
+
+The second argument is how to open it: `READ`, if there is none, or `WRITE`, which can read too, with `CREATE`, `NEW`,
+`EMPTY` and `END` joined to it, as in [stream.h](stream.md#files).
+
+A `Stream`:
+
+- `read(size=4096, seconds=30)` waits until there is something, and gives what there is, or one
+  [message](stream.md#bytes-and-messages). At the end it is `None`, since a message may be empty. If nothing comes in time
+  it raises `TimeLimit`; `seconds=None` is no limit. It never gives more than 4,096 bytes, and a longer message is a
+  `Refused`.
+- `write(data, seconds=30)` returns when all is in. The limit is for each 4,096 bytes. More than that goes in several
+  pieces, which in a stream of messages are several messages.
+- `move(position)`: where the next read or write of a file begins.
+- If two threads read one stream, the second waits for the first. The same for writing.
+
+A `Block` has `read(position=0, size=None)`, up to the end without a size, `write(position, data)`, whose position can be
+`AT_END`, `size()` and `resize(size)`. The data can have any size.
+
+Both, and databases, have `flush()`, `close()`, `path`, and `handle`, their number for [any other call](#any-call). The end
+of the `with` closes them. A script that forgets has them closed with the computer, by `close` or the end of its `with`.
+But if that ends with an exception, nothing more is saved.
+
+## Databases
+
+```python
+with computer.open_database("/tmp/game.toml", WRITE | CREATE) as game:
+    game["name"] = "Ana"
+    game["players"] = {}
+    game["players/1"] = 100
+    print(game.keys(""), game["players/1"], "score" in game)
+    del game["name"]
+```
+
+It opens whatever is a [database](database.md): one of a module, a file, or a folder.
+
+- **Values** are `bool`, `int`, `float`, `str` and `None`. Setting `{}` or `[]` makes an empty object or list. Reading
+  an object or list is a `TypeError`: `keys` says what is in it.
+- **`keys(inside="")`** gives the names, as a list. In a [key](database.md#keys) some characters are written in another way:
+  `make_key("a/b", "size")` is `"a~1b/size"`.
+- **Others see the changes** after `flush()`, or the end of the `with`, where a refusal of the module is raised. After an
+  exception in the `with` they are forgotten, as by `undo()`.
+- `move(key, new_key, to=None, replace=False)`, where `to` is another open database; `get_comment(key)`;
+  `set_comment(key, text)`, where `None` removes it.
+- `subscribe(key="")` gives a `Stream` that has an empty message after a [change](database.md#hearing-of-changes).
+- A text over 3,800 bytes doesn't fit in the link. The error says so: read such a database with `read_file`.
+- A file that isn't valid TOML or JSON is a `Refused` that says the line.
+
+## Programs
+
+```python
+with computer.open_stream("/tmp/out", WRITE | CREATE) as output:
+    program = computer.start_program("/tmp/hello.prog", "one", "two",
+                                     inherited={"output": output})
+end = program.wait(seconds=30)
+print(program.number, end.how, end.result)
+```
+
+**`start_program(path, *args, env=None, folder="/", inherited=None, keep=False)`** starts the program in a file of the
+computer. `args` come after its name, which is added; `env` is a `dict`; `inherited` says what it finds open, by
+[label](process.md#what-a-program-inherits). It is told to stop when the link ends, also after `kill -9` of the script,
+unless `keep`.
+
+A `Program` has its `number`, and:
+
+- `wait(seconds=30)`: waits for its end. `how` is `"finished"`, with the `result`, `"crash"` or `"stopped"`. It raises
+  `TimeLimit` if the program goes on, and can then be called again, by several threads too. `seconds=None` is no limit.
+- `ask_to_stop()`: sends ["stop"](process.md#signals). `end()`: ends it by force. Neither waits, and neither complains if
+  it has already ended.
+
+`"unknown"` means that it ended, but the news were lost. The queue of these news has 4 KB, and only `wait` takes them
+out, so it happens to who starts more than about 200 programs before waiting for any.
+
+## Any call
+
+```python
+handle = computer.link.call("stream_open", "/dev/log", READ, 0)
+```
+
+`link.call(name, ...)` makes any of the [calls for resources](pc-link.md#calls-for-resources), with the arguments of that
+table, limits in milliseconds, and returns the results: one alone as itself, several as a tuple. `link.begin` is the same
+without waiting: it returns a `Pending`, whose `wait()` gives the results, so several can be on their way at once.
+
+- They wait 30 s for the answer, or `seconds=`, where `None` is no limit. A call that has a limit of its own gets 30 s
+  more than that one.
+- After an error, `results` of the `Refused` has what the call gave all the same, such as how much was written.
+
 ## Kshell
 
 ```python
@@ -145,20 +276,28 @@ it. What it shows comes in the log; `wait_log("kshell> ")` finds its prompt, as 
 While it is open, requests wait, and that time doesn't count towards their limit. It counts in
 `wait_log`.
 
+### A kshell that opens by itself
+
+If the cable loses bytes, the Nano may take a part of a packet for text, and the byte `1c` in it for Ctrl-\. Then kshell
+opens, and all requests wait, without a limit. It happens when much data goes in both directions at the same time, as
+when a script writes large pieces to a stream while another thread reads a file. `computer.link.paused` tells, and
+`computer.type("exit\r")` closes it; the requests then go on.
+
 ## Exceptions
 
 All are a `LinkError`.
 
 | Exception | When |
 |---|---|
-| `Refused` | The kernel answered with an error. `name` is such as `ERROR_NOT_FOUND`, `text` the same in words, and `said` the reason that came with it, or empty |
+| `Refused` | The kernel answered with an error. `name` is such as `ERROR_NOT_FOUND`, `text` the same in words, `said` the reason that came with it, or empty, and `results` what [the call](#any-call) gave all the same |
 | `Crashed` | The kernel crashed. `report` is the whole report |
 | `LinkEnded` | The computer said goodbye, is silent, or closed the link; or nobody is there |
 | `OtherVersion` | The computer and `libpc-link.so` were built from different versions |
 | `InUse` | Another script is using that computer; the message says which |
 | `TimeLimit` | What was waited for didn't come in time |
 
-A name or text that can't fit in the request is a `ValueError`.
+A name or text that can't fit in the request is a `ValueError`, and so is the use of something closed. A value of a type that can't be sent is a
+`TypeError`.
 
 When the kernel crashes or the link ends, every call that is waiting ends at once with that
 exception, and so does each one made later. The object doesn't connect again: make another.
@@ -190,6 +329,9 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
 | File | What it has |
 |---|---|
 | `computer.py` | `Emulator`, `Nano`, and `Computer`, what doesn't depend on the kind |
+| `resources.py` | The part of `Computer` for files, streams, blocks and databases |
+| `programs.py` | The part of `Computer` for programs, and how it hears of their ends |
+| `values.py` | Writes and reads the arguments and results of the calls for resources |
 | `link.py` | `Link`: requests and text over any line, and the exceptions |
 | `port.py` | The Nano's serial port. Only this one needs `pyserial` |
 | `functions.py` | `EmulatorFunctions` and `NanoFunctions`: names for the addresses in a crash report |
@@ -210,6 +352,17 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
   size of each field in C, and `structs.py` compares itself with it when it is loaded. If they
   differ, the import fails with the name of the field. The numbers of the headers aren't repeated:
   Python takes them from a table in `library.c`. A new error, field or operation goes there too.
+- **The calls for resources** aren't written twice: `values.py` takes their numbers and letters from the kernel's
+  `signatures.c`, which is in the library.
+- **A whole file** goes through a block, in pieces of 4,096 bytes at given positions, 16 on their way at once, so their
+  order doesn't matter. After an error, those on their way are waited for before it is raised. `list` asks for the details
+  of 16 names at once in the same way.
+- **Blocks take turns** to read and write, those of one `Computer`. While the Nano sends 4 KB it doesn't take in what arrives,
+  and its memory for that, 4 KB too, overflows. The lost packets would be sent again, but what is left of one may be
+  taken for keys, and [open kshell](#a-kshell-that-opens-by-itself).
+- **The ends of programs** come in the [`signals`](process.md#signals) of `pc-link`, which the first `start_program` opens.
+  Of the threads in `wait`, one reads them and tells the others; when it leaves, another takes its place. After 1 s without
+  news it looks for the program in `/proc`, since a message can be lost.
 - **At most 32 requests** are on their way to the kernel, its own limit. The others wait here.
 - **A restart while kshell is open** can't be noticed by the packets, so on a cable the first line
   of the kernel, `kernel: Two of Hearts `, ends the link.

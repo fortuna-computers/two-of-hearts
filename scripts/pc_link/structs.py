@@ -1,5 +1,5 @@
-"""The structs of kernel/introspection.h, of kernel/pc-link/requests.h and the first fields of a
-Connection. When this file is loaded they are compared with the C ones, field by field."""
+"""The structs of kernel/introspection.h, of kernel/pc-link/requests.h and signatures.h, and the
+first fields of a Connection. When this file is loaded they are compared with the C ones, field by field."""
 import ctypes
 from ctypes import c_char, c_int, c_int64, c_uint, c_uint32
 from types import SimpleNamespace
@@ -58,6 +58,12 @@ class AnswerStart(ctypes.Structure):
     _fields_ = [("number", c_uint32), ("error", c_uint32)]
 
 
+class Signature(ctypes.Structure):
+    """What a call for resources takes and gives, a letter for each."""
+    _fields_ = [("call", c_uint32), ("name", c_char * 20), ("arguments", c_char * 9),
+                ("results", c_char * 9)]
+
+
 class Connection(ctypes.Structure):
     """Only its beginning: C allocates it."""
     _fields_ = [("state", c_int), ("end", c_int), ("other_version", c_uint32), ("id", c_uint32),
@@ -67,7 +73,7 @@ class Connection(ctypes.Structure):
 STRUCTS = {struct.__name__: struct for struct in (
     IntrospectionRequest, IntrospectionField, IntrospectionPart, IntrospectionValue,
     IntrospectionItemField, IntrospectionItem, IntrospectionAction, IntrospectionText,
-    RequestStart, IntrospectStart, AnswerStart, Connection)}
+    RequestStart, IntrospectStart, AnswerStart, Signature, Connection)}
 
 
 def find_difference(fields):

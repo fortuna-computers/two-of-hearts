@@ -692,7 +692,8 @@ in the list. `test/nano/` is for what only the board has. A new test is a file w
 `kernel_main`, as on the PC, and a line in the list.
 
 `python3 test/pc/pc-link.py --nano [PORT]` tests the PC link on the board. It isn't in the list,
-since it needs the OS there, and not the tests: run `make nano-flash` first.
+since it needs the OS there, and not the tests: run `make nano-flash` first. It starts programs of
+`build/nano/programs`, which `make nano-tests` compiles.
 
 The global variables of all the tests together share the internal memory with the drivers, so a large
 buffer comes from `mem_alloc`. The link to the C6 needs pieces of 15.5 KB there, and crashes the kernel

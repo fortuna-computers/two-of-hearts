@@ -12,6 +12,7 @@ import time
 from .functions import EmulatorFunctions, NanoFunctions
 from .library import NUMBERS
 from .link import REQUEST_S, InUse, Link, LinkEnded, LinkError, Refused, TimeLimit
+from .programs import WithPrograms
 from .structs import (IntrospectionAction, IntrospectionItem, IntrospectionPart,
                       IntrospectionRequest, IntrospectionText, IntrospectionValue, to_python)
 
@@ -48,23 +49,35 @@ def _split(path):
     return part, name
 
 
-class Computer:
-    """What is the same for all. The answers are the structs of introspection.h, as plain objects
+class Computer(WithPrograms):
+    """What is the same for all; for files, databases and programs, in resources.py and programs.py. The
+    answers are the structs of introspection.h, as plain objects
     with the same names, whose texts are str."""
 
     def __init__(self, link, functions):
         """functions: with explain(line), which gives the names missing in a crash report."""
-        self.link = link
+        super().__init__(link)
         self.functions = functions
 
     def __enter__(self):
         return self
 
-    def __exit__(self, *_):
-        self.close()
+    def __exit__(self, kind, *_):
+        if kind is None:
+            self.close()
+        else:
+            self._leave()
 
     def close(self):
-        """Leaves the computer as it is."""
+        """Closes what the script left open, which saves its databases, and leaves the computer. After an
+        exception in the with, nothing more is saved."""
+        try:
+            self.close_resources()
+        finally:
+            self._leave()
+
+    def _leave(self):
+        """The kernel closes what is still open, without saving, and ends the programs."""
         self.link.close()
 
     # ---- The text ----
@@ -199,6 +212,8 @@ class _UserLock:
     def free(self):
         if self._file is not None:
             os.ftruncate(self._file, 0)
+            # Closing isn't enough: a process that another thread is starting has a copy until its exec.
+            fcntl.flock(self._file, fcntl.LOCK_UN)
             os.close(self._file)
             self._file = None
 
@@ -349,7 +364,7 @@ class Emulator(Computer):
         _wait_answer(link, answer_limit)
         return cls(link, number)
 
-    def close(self):
+    def _leave(self):
         """After start it also stops the emulator; process.returncode then says how it ended."""
         self.link.close()
         if self.process and self.process.returncode is None:

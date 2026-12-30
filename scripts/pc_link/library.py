@@ -1,8 +1,10 @@
-"""Loads the packet code, which is the kernel's own C code (library.c, connection.h)."""
+"""Loads the packet code, which is the kernel's own C code (library.c, connection.h,
+signatures.h)."""
 import ctypes
 import os
 import pathlib
-from ctypes import POINTER, c_bool, c_char_p, c_int, c_size_t, c_uint32, c_uint64, c_void_p
+from ctypes import (POINTER, c_bool, c_char_p, c_int, c_int64, c_size_t, c_uint32, c_uint64,
+                    c_void_p)
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 
@@ -12,7 +14,7 @@ TextFunction = ctypes.CFUNCTYPE(None, c_void_p, c_void_p, c_size_t)
 
 class Number(ctypes.Structure):
     """A row of library_numbers."""
-    _fields_ = [("name", c_char_p), ("value", c_uint32)]
+    _fields_ = [("name", c_char_p), ("value", c_int64)]
 
 
 class Field(ctypes.Structure):
@@ -51,8 +53,8 @@ def _load():
     return loaded
 
 
-def _table(row, name):
-    """The rows of a table of library.c, up to the one of zeros."""
+def read_table(row, name):
+    """The rows of a table in the library, up to the one of zeros."""
     rows = ctypes.cast(ctypes.addressof(ctypes.c_char.in_dll(library, name)), POINTER(row))
     count = 0
     while getattr(rows[count], row._fields_[0][0]):
@@ -63,8 +65,8 @@ def _table(row, name):
 library = _load()
 
 # The numbers of the C headers, by name, such as NUMBERS["INTROSPECTION_VERSION"].
-NUMBERS = {row.name.decode(): row.value for row in _table(Number, "library_numbers")}
+NUMBERS = {row.name.decode(): row.value for row in read_table(Number, "library_numbers")}
 
 # (struct, field, offset, size); field is None for the size of the whole struct.
 FIELDS = [(row.struct.decode(), row.field.decode() if row.field else None, row.offset, row.size)
-          for row in _table(Field, "library_fields")]
+          for row in read_table(Field, "library_fields")]

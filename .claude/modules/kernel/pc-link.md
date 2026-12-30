@@ -22,6 +22,9 @@ Each task adds its files.
 | `scripts/pc_link/structs.py` | The structs in Python, compared with those tables (3.6.1.1) |
 | `scripts/pc_link/link.py` | `Link`: the PC's thread, requests, text, crashes, commands of kshell (3.6.2.2); the exceptions (3.6.1.1) |
 | `scripts/pc_link/computer.py` | `Computer`, `Emulator` and `Nano` (3.5.2), what scripts use; the lock for one user (3.6.1.1) |
+| `scripts/pc_link/values.py` | The lists of values in Python, with the letters of `signatures.c` (3.5.3.3) |
+| `scripts/pc_link/resources.py` | The part of `Computer` for files, streams, blocks and databases (3.5.3.3) |
+| `scripts/pc_link/programs.py` | The part of `Computer` for programs, and who hears of their ends (3.5.3.3) |
 | `scripts/pc_link/port.py` | The Nano's port, opened without a reset; needs `pyserial` (3.5.2) |
 | `scripts/pc_link/functions.py` | The names of functions in a crash report (3.6.1.2; the Nano's, 3.5.2) |
 | `scripts/pc-link.py` | The tool: `log`, `show`, `set`, `do`, `restart`, `test` (3.6.1.2), `kshell` (3.6.2.2), and `--nano` with `reset` (3.5.2) |

@@ -4,11 +4,12 @@
 BUILD is the folder with the compiled emulator. The emulators' folders are temporary.
 
 With --nano [PORT], instead, the board, which must have the OS (make nano-flash): all that doesn't
-need an emulator or a line."""
+need an emulator or a line. The programs are those of make nano-tests."""
 import ctypes
 import os
 import pathlib
 import pty
+import random
 import re
 import select
 import signal
@@ -21,16 +22,21 @@ import time
 import traceback
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "scripts"))
-from pc_link import (Crashed, Emulator, InUse, Link, LinkEnded, Nano, OtherVersion,  # noqa: E402
-                     Refused, TimeLimit)
+from pc_link import (AT_END, CREATE, EMPTY, END, NEW, READ, WRITE, Crashed, Emulator,  # noqa: E402
+                     Ended, InUse, Link, LinkEnded, LinkError, Nano, OtherVersion, Refused, TimeLimit,
+                     make_key)
 from pc_link.computer import DEFAULT_PORT  # noqa: E402
 from pc_link.library import FIELDS, NUMBERS, TextFunction, library  # noqa: E402
+from pc_link.resources import AT_ONCE, _in_order  # noqa: E402
 from pc_link.structs import (AnswerStart, IntrospectionPart, IntrospectionRequest,  # noqa: E402
                              find_difference)
+from pc_link.values import read_values, write_values  # noqa: E402
 
 BUILD = os.environ.get("BUILD", "build/pc")
 EMULATOR = f"{BUILD}/emulator"
 TEST_BUILD = f"{BUILD}/emulator-tests"
+PROGRAMS = os.environ.get("PROGRAMS", f"{BUILD}/test/programs")
+NANO_PROGRAMS = "build/nano/programs"
 TOOL = pathlib.Path(__file__).resolve().parent.parent.parent / "scripts/pc-link.py"
 CRASHER = f"{BUILD}/test/pc/pc-link"  # its part "fake" has the actions crash and wait
 SOON_S = 60  # only what never comes reaches it: see SOON_US in test.h
@@ -794,6 +800,497 @@ def test_structs():
           find_difference(larger))
 
 
+# ---- Files, databases and programs ----
+
+def refused(name, function, *arguments, **options):
+    """Checks that the kernel answers with this error, and returns it."""
+    error = catch(Refused, function, *arguments, **options)
+    check(error.name == name, f"{error.name} and not {name}: {error}")
+    return error
+
+
+def test_files(computer, folder):
+    here = f"{folder}/files é~"
+    computer.make_folder(here)
+    check(computer.list(here) == [], "an empty folder")
+    check("files é~: already exists" in str(refused("ERROR_FILE_EXISTS", computer.make_folder, here)),
+          "the error says the path")
+    sizes = (0, 1, 4096, 4097, 1024 * 1024)
+    for size in sizes:
+        data = random.randbytes(size)
+        path = f"{here}/{size} of ~ é"
+        computer.write_file(path, data)
+        check(computer.read_file(path) == data, f"{size} bytes")
+    entries = sorted(computer.list(here), key=lambda entry: entry.size)
+    check([(entry.name, entry.type, entry.size) for entry in entries] ==
+          [(f"{size} of ~ é", "file", size) for size in sizes], entries)
+    check(all(entry.executable is False and entry.read_only is False and entry.date.endswith("Z")
+              for entry in entries), entries)
+
+    one, two = f"{here}/one", f"{here}/two"
+    computer.write_file(one, b"a longer text")
+    computer.write_file(one, b"short")
+    check(computer.read_file(one) == b"short", "nothing of the old one stays")
+    computer.copy_file(one, two)
+    refused("ERROR_FILE_EXISTS", computer.copy_file, one, two)
+    computer.write_file(one, b"new")
+    computer.copy_file(one, two, replace=True)
+    check(computer.read_file(two) == b"new", "replaced")
+    computer.move_file(two, f"{here}/three")
+    check("two" in str(refused("ERROR_FILE_NOT_FOUND", computer.read_file, two)), "it was moved")
+    check("two" in str(refused("ERROR_NOT_FOUND", computer.remove, two)), "nothing to remove")
+    refused("ERROR_FILE_NOT_EMPTY", computer.remove, here)
+    for path in ("name", "/", ""):
+        catch(ValueError, computer.remove, path)
+
+    with computer.open_block(one, WRITE) as block:
+        block.write(AT_END, b"x" * 5000)
+        block.write(10000, b"end")
+        check(block.size() == 10003, block.size())
+        check(block.read(2, 5) == b"wxxxx", "in the middle")
+        check(block.read(5000) == b"x" * 3 + bytes(4997) + b"end", "up to the end")
+        check(block.read(10001, 5000) == b"nd" and block.read(20000) == b"", "past the end")
+        block.resize(3)
+    check(computer.read_file(one) == b"new", "resized")
+    catch(ValueError, block.read)
+    block.close()  # again
+
+    for entry in computer.list(here):
+        computer.remove(f"{here}/{entry.name}")
+    computer.remove(here)
+    check("files é~" not in [entry.name for entry in computer.list(folder)], "removed")
+
+
+def test_long_folder(computer):
+    computer.make_folder("/tmp/long")
+    names = [f"file {i:03}" for i in range(100)]
+    for name in names:
+        computer.write_file(f"/tmp/long/{name}", name.encode() * 2)
+    entries = computer.list("/tmp/long")
+    check([entry.name for entry in entries] == names, entries)
+    check({entry.size for entry in entries} == {16}, entries)
+    for name in names:
+        computer.remove(f"/tmp/long/{name}")
+    computer.remove("/tmp/long")
+
+
+def test_files_in_threads(computer):
+    def use(i):
+        data = random.randbytes(100_000 + i)
+        for _ in range(2):
+            computer.write_file(f"/tmp/thread {i}", data)
+            if computer.read_file(f"/tmp/thread {i}") != data:
+                return "other data"
+        computer.remove(f"/tmp/thread {i}")
+        return "ok"
+
+    results = [thread.result() for thread in [InThread(use, i) for i in range(8)]]
+    check(results == ["ok"] * 8, results)
+
+
+def create_stream(computer, name, **options):
+    with computer.open_database("/shared", WRITE) as shared:
+        shared[name] = {}
+        shared[f"{name}/type"] = "stream"
+        for option, value in options.items():
+            shared[f"{name}/{option}"] = value
+    return f"/shared/{name}"
+
+
+def test_streams(computer):
+    path = "/tmp/stream"
+    with computer.open_stream(path, WRITE | NEW) as stream:
+        stream.write(b"0123456789" * 1000)
+        stream.move(3)
+        check(stream.read(4) == b"3456", "where it was moved")
+        stream.flush()
+    refused("ERROR_FILE_EXISTS", computer.open_stream, path, WRITE | NEW)
+    with computer.open_stream(path, WRITE | END) as stream:
+        stream.write(b"end")
+    with computer.open_stream(path) as stream:
+        pieces = []
+        while data := stream.read():
+            pieces.append(data)
+        check(b"".join(pieces) == b"0123456789" * 1000 + b"end" and len(pieces) == 3, "to the end")
+        check(stream.read() is None, "the end again")
+        refused("ERROR_FILE_READ_ONLY", stream.write, b"x")
+    computer.remove(path)
+
+    path = create_stream(computer, "messages", message=100)
+    with computer.open_stream(path) as reader, computer.open_stream(path, WRITE) as writer:
+        begin = time.monotonic()
+        check(path in str(catch(TimeLimit, reader.read, seconds=0.3)), "nothing came")
+        check(time.monotonic() - begin >= 0.3, "not before its time")
+        catch(TimeLimit, reader.read, seconds=0)
+        for limit in (SOON_S, None):
+            waiting = InThread(reader.read, seconds=limit)
+            time.sleep(0.2)
+            catch(TimeLimit, reader.read, seconds=0.1)  # the other one is reading
+            check(waiting.is_alive(), "it waits")
+            writer.write(b"hello")
+            check(waiting.result() == b"hello", waiting.result())
+        writer.write(b"")
+        check(reader.read() == b"", "an empty message isn't the end")
+
+        def fill():
+            while True:
+                writer.write(b"x" * 100, seconds=0)
+
+        check("0 of 100 bytes" in str(catch(TimeLimit, fill)), "no more room")
+        for wrong in (-1, 2**32):
+            catch(ValueError, reader.read, seconds=wrong)
+    computer.remove(path)
+
+
+def test_databases(computer):
+    path = "/tmp/values.json"
+    values = {"text": "é \"~/", "yes": True, "no": False, "whole": -2**63, "decimal": 0.1,
+              "nothing": None, "long": "é" * 1900}
+    strange = make_key("object", "a/b~", "")
+    check(strange == "object/a~1b~0/~2", strange)
+    with computer.open_database(path, WRITE | CREATE) as database:
+        for key, value in values.items():
+            database[key] = value
+        database["object"] = {}
+        database["object/a~1b~0"] = {}
+        database[strange] = 1
+        database["list"] = []
+        for i in range(3):
+            database["list/-"] = i
+    with computer.open_database(path, WRITE) as database:
+        for key, value in values.items():
+            check(database[key] == value and type(database[key]) is type(value), f"{key}: {database[key]!r}")
+        check(database.keys() == [*values, "object", "list"], database.keys())
+        check(database.keys("object") == ["a/b~"] and database.keys("object/a~1b~0") == [""], "names")
+        check([database[f"list/{name}"] for name in database.keys("list")] == [0, 1, 2], "a list")
+        check("text" in database and "none" not in database and "list/3" not in database, "in")
+        check("'none' of /tmp/values.json" in str(refused("ERROR_NOT_FOUND", lambda: database["none"])),
+              "the error says where")
+        for wrong in (lambda: database["object"], lambda: database["list"], lambda: database[3],
+                      lambda: iter(database), lambda: database.__setitem__("x", [1]),
+                      lambda: database.__setitem__("x", b"data")):
+            catch(TypeError, wrong)
+        for wrong in ("a\0b", "x" * 5000, 2**63):
+            catch(ValueError, database.__setitem__, "x", wrong)
+
+        with computer.open_database(path) as other, other.subscribe("text") as changes:
+            database["text"] = "new"
+            check(other["text"] == values["text"], "not flushed")
+            catch(TimeLimit, changes.read, seconds=0.1)
+            database.flush()
+            check(changes.read(seconds=SOON_S) == b"" and other["text"] == "new", "flushed")
+            database["whole"] = 5
+            check(database["whole"] == 5, "its own change")
+            database.undo()
+            check(database["whole"] == -2**63, "undone")
+        database.move("yes", "object/yes")
+        del database["list"]
+    with computer.open_database(path) as database:
+        check(database["object/yes"] is True and "yes" not in database and "list" not in database, "saved")
+
+    # An exception: nothing is saved.
+    def fail():
+        with computer.open_database(path, WRITE) as broken:
+            broken["text"] = "wrong"
+            raise KeyError("ours")
+
+    check(str(catch(KeyError, fail)) == "'ours'", "the script's own exception")
+    with computer.open_database(path) as database:
+        check(database["text"] == "new", database["text"])
+    computer.remove(path)
+
+    path = "/tmp/values.toml"
+    computer.write_file(path, b"a = 1\nlong = \"" + b"y" * 3801 + b"\"\n")
+    with computer.open_database(path, WRITE) as database:
+        database.set_comment("a", "says why")
+        check(database.get_comment("a") == "says why" and database.get_comment("long") == "", "comments")
+        for read in (lambda: database["long"], database.keys):
+            error = refused("ERROR_BAD_REQUEST", read)
+            check("3801 bytes" in str(error) and "as text" in str(error), error)
+    check(computer.read_file(path).startswith(b"# says why\na = 1\n"), "as text")
+    computer.write_file(path, b"a = 1\nb = = 2\n")
+    error = refused("ERROR_BAD_TEXT", computer.open_database, path)
+    check(f"{path}: line 2: " in str(error), error)
+    computer.remove(path)
+    check("isn't a folder" in str(catch(LinkError, computer.list, "/proc/1/info")), "a list of no folder")
+
+
+def put_program(computer, folder, name):
+    path = f"/tmp/{name}.prog"
+    computer.write_file(path, pathlib.Path(folder, f"{name}.prog").read_bytes())
+    return path
+
+
+def test_programs(computer, folder):
+    """The letters are those of test/programs/signals.c and inherit.c."""
+    path = put_program(computer, folder, "signals")
+    refused("ERROR_FILE_NOT_FOUND", computer.start_program, "/tmp/none.prog")
+    program = computer.start_program(path, "r", "42")
+    check(program.wait(SOON_S) == Ended("finished", 42), program.wait(SOON_S))
+    check(program.wait(0) == ("finished", 42), "again")
+    program.end()
+    program.ask_to_stop()
+
+    waiting = computer.start_program(path, "z", "0", folder="/tmp", env={"A": "b c"})
+    with computer.open_database(f"/proc/{waiting.number}/info") as info:
+        check(info["name"] == "signals" and info["path"] == path and info["parent"] == 1, "its info")
+    begin = time.monotonic()
+    catch(TimeLimit, waiting.wait, 1.5)
+    check(time.monotonic() - begin >= 1.5, "not before its time")
+    catch(TimeLimit, waiting.wait, 0)
+    waiting.end()
+    check(waiting.wait(SOON_S) == ("stopped", None), "by force")
+
+    crash = computer.start_program(path, "c", "50")
+    check(crash.wait(None) == ("crash", None), "a crash")
+
+    # What it writes to its output, and shares with us.
+    writer = put_program(computer, folder, "inherit")
+    with computer.open_stream("/tmp/output", WRITE | CREATE | EMPTY) as output:
+        program = computer.start_program(writer, "w", "output", "from it", inherited={"output": output})
+        check(program.wait(SOON_S) == ("finished", 0), "it wrote")
+        output.write(b", and us")
+    check(computer.read_file("/tmp/output") == b"from it, and us", "one position for both")
+
+    before = len(computer.log)
+    programs = [computer.start_program(path, "a", "0") for _ in range(20)]
+    first, last = InThread(programs[7].wait, SOON_S), InThread(programs[13].wait, SOON_S)
+    limit = time.monotonic() + SOON_S
+    while sum("ready " in line for line in computer.log[before:]) < 20:
+        if time.monotonic() > limit:
+            raise AssertionError(computer.log[before:])
+        time.sleep(0.01)
+    check(first.is_alive() and last.is_alive(), "they wait")
+    programs[13].ask_to_stop()
+    check(last.result() == ("finished", 0), last.result())
+    check(first.is_alive(), "the other one waits")
+    for program in random.sample(programs, 20):
+        program.ask_to_stop()
+    check(first.result() == ("finished", 0), first.result())
+    ends = [program.wait(SOON_S) for program in random.sample(programs, 20)]
+    check(ends == [("finished", 0)] * 20, ends)
+    for name in ("signals.prog", "inherit.prog", "output"):
+        computer.remove(f"/tmp/{name}")
+
+
+def test_lost_end(computer):
+    """The signals of pc-link are full when a program ends, since nobody waited."""
+    path = put_program(computer, PROGRAMS, "signals")
+    program = computer.start_program(path, "z", "0")
+    with computer.open_stream("/proc/1/signals", WRITE) as signals:
+        def fill():
+            while True:
+                signals.write(f"ended {program.number} 0".encode().ljust(64), seconds=0)
+
+        catch(TimeLimit, fill)  # and none of them is from the kernel
+    program.end()
+    computer.wait_log("its signals are full", seconds=SOON_S)
+    check(program.wait(SOON_S) == ("unknown", None), program.wait(SOON_S))
+    program = computer.start_program(path, "r", "1")
+    check(program.wait(SOON_S) == ("finished", 1), "the next one is heard")
+
+
+def test_interrupted(folder):
+    """Ctrl-C while a script waits, which needs a program of its own: it comes to the main thread."""
+    script = """import os, signal, sys, threading; sys.path.insert(0, sys.argv[1])
+from pc_link import Emulator
+signal.signal(signal.SIGINT, signal.default_int_handler)  # test/run.sh starts all with it ignored
+def interrupted(wait):
+    threading.Timer(0.5, os.kill, (os.getpid(), signal.SIGINT)).start()
+    try:
+        wait()
+    except KeyboardInterrupt:
+        return True
+with Emulator.join(sys.argv[2], seconds=60) as computer:
+    program = computer.start_program('/tmp/signals.prog', 'z', '0')
+    assert interrupted(lambda: computer.link.call('res_wait', [], [], 0xffffffff))
+    assert interrupted(lambda: program.wait(None))
+    program.end()
+    assert program.wait(60) == ('stopped', None)
+    print('ok')
+"""
+    done = subprocess.run([sys.executable, "-c", script, sys.path[0], folder], capture_output=True,
+                          text=True, timeout=SOON_S)
+    check(done.stdout == "ok\n", done.stdout + done.stderr)
+
+
+def running(computer):
+    with computer.open_database("/proc") as programs:
+        return [name for name in programs.keys() if name != "1"]
+
+
+def wait_nothing_runs(computer):
+    limit = time.monotonic() + SOON_S
+    while running(computer) and time.monotonic() < limit:
+        time.sleep(0.05)
+    check(not running(computer), running(computer))
+
+
+def test_leaving(folder):
+    """What a script leaves open or running, at a normal end, an exception, and kill -9."""
+    path = "/tmp/left.toml"
+
+    def leave(value, error=None):
+        with Emulator.join(folder, seconds=SOON_S) as computer:
+            computer.open_database(path, WRITE | CREATE)["value"] = value
+            computer.open_stream("/dev/log")
+            computer.start_program("/tmp/signals.prog", "a", "0")
+            if error:
+                raise error
+
+    def read_value():
+        with Emulator.join(folder, seconds=SOON_S) as computer:
+            wait_nothing_runs(computer)
+            with computer.open_database(path) as database:
+                return database["value"]
+
+    leave(1)
+    check(read_value() == 1, "saved")
+    catch(KeyError, leave, 2, KeyError())
+    check(read_value() == 1, "not after an exception")
+
+    # Kshell was opened by the script, and closes so that the database can be saved.
+    with Emulator.join(folder, seconds=SOON_S) as computer:
+        computer.open_database(path, WRITE)["value"] = 3
+        computer.kshell("show", SOON_S)
+    check(read_value() == 3, "saved after kshell")
+
+    script = ("import sys, time; sys.path.insert(0, sys.argv[1])\n"
+              "from pc_link import *\n"
+              "computer = Emulator.join(sys.argv[2], seconds=60)\n"
+              "computer.open_database('/tmp/left.toml', WRITE)['value'] = 4\n"
+              "computer.start_program('/tmp/signals.prog', 'z', '0')\n"
+              "computer.start_program('/tmp/signals.prog', 'z', '0', keep=True)\n"
+              "print('started', flush=True); time.sleep(1000)\n")
+    killed = subprocess.Popen([sys.executable, "-c", script, sys.path[0], folder],
+                              stdout=subprocess.PIPE)
+    try:
+        check(killed.stdout.readline() == b"started\n", "it started")
+    finally:
+        killed.kill()
+        killed.wait()
+        killed.stdout.close()
+    with Emulator.join(folder, seconds=SOON_S) as computer:
+        limit = time.monotonic() + SOON_S
+        while len(running(computer)) > 1 and time.monotonic() < limit:
+            time.sleep(0.05)
+        kept = running(computer)
+        check(len(kept) == 1, f"only the one to keep: {kept}")
+        for number in kept:
+            computer.remove(f"/proc/{number}")
+        with computer.open_database(path) as database:
+            check(database["value"] == 3, "not after kill -9")
+
+
+def test_lost_database(folder):
+    """The computer goes away with changes that weren't saved: the script hears of it."""
+    def leave(how):
+        with start(folder) as computer:
+            computer.open_stream("/dev/log")
+            if how != READ:
+                computer.open_database("/tmp/x.toml", how)["value"] = 1
+            computer.process.kill()
+            computer.process.wait()
+
+    leave(READ)
+    catch(LinkEnded, leave, WRITE | CREATE)
+
+
+def test_resources(folder):
+    with start(folder, options=()) as computer:
+        computer.wait_log("fs: sd: mounted", seconds=SOON_S)
+        test_files(computer, "/tmp")
+        test_files(computer, "/sd")
+        test_long_folder(computer)
+        test_files_in_threads(computer)
+        test_streams(computer)
+        test_databases(computer)
+        test_programs(computer, PROGRAMS)
+        test_lost_end(computer)
+        check(computer.link.missed == 0, "nothing was lost")
+        computer.link.close()  # the others join it
+        test_interrupted(folder)
+        test_leaving(folder)
+
+
+def test_full_card(folder):
+    card = f"{folder}.img"
+    with open(card, "wb") as file:
+        file.truncate(1024 * 1024)
+    subprocess.run(["mkfs.fat", card], check=True, stdout=subprocess.DEVNULL,
+                   env={**os.environ, "PATH": f"{os.environ['PATH']}:/usr/sbin:/sbin"})
+    with start(folder, options=("--card", card)) as computer:
+        computer.wait_log("fs: sd: mounted", seconds=SOON_S)
+        error = refused("ERROR_FILE_NO_SPACE", computer.write_file, "/sd/large", bytes(2 * 1024 * 1024))
+        check("/sd/large" in str(error), error)
+        computer.remove("/sd/large")
+        computer.write_file("/sd/small", b"it goes on")
+        check(computer.read_file("/sd/small") == b"it goes on", "after the error")
+
+
+def test_values():
+    letters, values = "ndtbNT", (-2, 0.5, "é", b"\0\xff", [1, -2**63], ["", "ab"])
+    data = write_values(letters, values)
+    check(data[:19] == b"\xfe" + b"\xff" * 7 + bytes(6) + b"\xe0\x3f" + b"\x02\0\0", data)
+    check(read_values(letters, data) == values, read_values(letters, data))
+    check(read_values("", b"") == () and write_values("n", [True]) == b"\1" + bytes(7), "small ones")
+    for wrong in (data[:-1], data + b"\0", b""):
+        catch(ValueError, read_values, letters, wrong)
+    for letters, values in (("n", [2**63]), ("n", [-2**63 - 1]), ("t", ["a\0b"])):
+        catch(ValueError, write_values, letters, values)
+    for letters, values in (("n", ["1"]), ("n", [1.5]), ("t", [b"a"]), ("b", ["a"]), ("b", [5]), ("T", ["ab"]),
+                            ("n", []), ("n", [1, 2])):
+        catch(TypeError, write_values, letters, values)
+
+
+def test_calls():
+    """A computer that never answers."""
+    link, board = make_line(answers=False)
+    link.open(seconds=SOON_S)
+    catch(ValueError, link.call, "exit", 0)
+    catch(ValueError, link.call, "db_set", 1, "key", 4, 0, 0.0, "x" * 5000)
+    error = catch(TimeLimit, link.call, "stream_open", "/tmp/a", 0, 0, seconds=0.2)
+    check("stream_open /tmp/a got no answer in 0.2 s" in str(error), error)
+    pending = link.begin("block_size", 1, seconds=0.2)
+    for _ in range(2):
+        catch(TimeLimit, pending.wait)
+    for limit, seconds in ((1500, 31.5), (NUMBERS["FOREVER"], None)):
+        check(link._usual_limit("stream_read", (1, 5, limit)) == seconds, f"the limit of {limit}")
+    check(link._usual_limit("block_read", (1, 0, 5)) == 30, "one that has no limit of its own")
+    forever = InThread(link.call, "stream_read", 1, 5, NUMBERS["FOREVER"])
+    time.sleep(0.5)
+    check(forever.is_alive(), "it waits")
+    link.close()
+    check(isinstance(forever.result(), LinkEnded), forever.result())
+    board.end()
+
+
+def test_in_order():
+    """Of several requests at once, one fails: the others are waited for before the error comes."""
+    class Fake:
+        def __init__(self, item):
+            self.item, self.waited = item, False
+            begun.append(self)
+
+        def wait(self):
+            self.waited = True
+            if self.item == bad:
+                raise error
+            return self.item
+
+        def forget(self):
+            self.waited = False
+
+    begun, bad, error = [], None, None
+    check(list(_in_order(Fake, range(50))) == list(range(50)), "all, in order")
+    begun, bad, error = [], 20, Refused("ERROR_GONE", "gone", "")
+    catch(Refused, list, _in_order(Fake, range(50)))
+    check(len(begun) == 20 + AT_ONCE and all(one.waited for one in begun if one.item != bad), len(begun))
+    begun, error = [], TimeLimit()
+    catch(TimeLimit, list, _in_order(Fake, range(50)))
+    check(not any(one.waited for one in begun[20:]), "after a time limit nobody waits")
+
+
 # ---- The board ----
 
 def test_nano(port):
@@ -811,6 +1308,11 @@ def test_nano(port):
         check(sorted(shown) == sorted(names), shown)
         check("kernel: started\n" in board.kshell("log"), "the log")
         board.close_kshell()
+        test_files(board, "/tmp")
+        test_files_in_threads(board)
+        test_streams(board)
+        test_databases(board)
+        test_programs(board, NANO_PROGRAMS)
         check(f"process {os.getpid()}: " in str(catch(InUse, Nano.join, port)), "ours")
         for name in ("damaged", "resent", "missed"):
             check(board.value(f"pc-link.{name}").text == "0", f"{name} on the board")
@@ -826,11 +1328,12 @@ def test_nano(port):
 
 WITH_FOLDER = [test_one_emulator, test_in_use, test_killed, test_restart, test_bad_start, test_crash,
                test_kshell_script, test_kshell_after_crash,
-               test_whole_os, test_tests, test_tool, test_terminal]
+               test_whole_os, test_tests, test_tool, test_terminal,
+               test_resources, test_full_card, test_lost_database]
 WITHOUT = [test_structs, test_restart_while_paused, test_time_limit, test_crash_on_a_cable,
            test_crashed_before, test_kshell_of_a_crashed_board, test_kshell_late_answers,
            test_kshell_never_answers, test_kshell_ends,
-           test_nobody_and_other_version]
+           test_nobody_and_other_version, test_values, test_calls, test_in_order]
 
 
 def main():

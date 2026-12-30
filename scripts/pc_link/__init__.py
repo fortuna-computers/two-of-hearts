@@ -8,7 +8,12 @@
 Description: doc/internals/pc-tool.md
 """
 from .computer import Computer, Emulator, Nano
-from .link import Crashed, InUse, Link, LinkEnded, LinkError, OtherVersion, Refused, TimeLimit
+from .link import (Crashed, InUse, Link, LinkEnded, LinkError, OtherVersion, Pending, Refused,
+                   TimeLimit)
+from .programs import Ended, Program
+from .resources import (AT_END, CREATE, EMPTY, END, NEW, READ, WRITE, Block, Database, Entry, Stream,
+                        make_key)
 
-__all__ = ["Computer", "Crashed", "Emulator", "InUse", "Link", "LinkEnded", "LinkError", "Nano",
-           "OtherVersion", "Refused", "TimeLimit"]
+__all__ = ["AT_END", "Block", "CREATE", "Computer", "Crashed", "Database", "EMPTY", "END", "Emulator",
+           "Ended", "Entry", "InUse", "Link", "LinkEnded", "LinkError", "NEW", "Nano", "OtherVersion",
+           "Pending", "Program", "READ", "Refused", "Stream", "TimeLimit", "WRITE", "make_key"]

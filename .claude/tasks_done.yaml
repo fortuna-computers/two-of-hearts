@@ -693,3 +693,15 @@
   title: "`system`"
   parent: "7"
   done: 2026-12-29
+- id: "3.5.3.3"
+  title: "The same in the Python package: files, databases and programs in short lines"
+  parent: "3.5.3"
+  done: 2026-12-29
+- id: "3.5.3"
+  title: "`pc-link`: the calls for resources"
+  parent: "3.5"
+  done: 2026-12-29
+- id: "3.5"
+  title: The module `pc-link`
+  parent: "3"
+  done: 2026-12-29

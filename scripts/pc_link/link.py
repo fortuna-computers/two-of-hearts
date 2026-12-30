@@ -12,8 +12,13 @@ import unicodedata
 
 from .library import NUMBERS, TextFunction, library
 from .structs import AnswerStart, Connection, IntrospectionText, IntrospectStart, RequestStart
+from .values import CALLS, read_values, write_values
 
 REQUEST_S = 30  # the time limit of a request, unless the caller gives another
+FOREVER = NUMBERS["FOREVER"]
+# The calls whose last argument is a limit, in milliseconds, until which they may wait there.
+CALLS_WITH_LIMIT = {"stream_open", "stream_read", "stream_read_from", "stream_write", "db_open",
+                    "res_wait"}
 CRASH_QUIET_S = 0.5  # after so long without text, a crash report is complete
 LOG_FILE_MS = 50  # how often a log in a file is looked at
 
@@ -41,11 +46,12 @@ class LinkError(Exception):
 
 class Refused(LinkError):
     """The kernel answered with an error. name: such as "ERROR_NOT_FOUND"; text: the same in words;
-    said: the reason that the kernel gave, which may be empty."""
+    said: the reason that came with it, which may be empty; results: what the call gave all the same, a
+    tuple. about: what was being done, for the message."""
 
-    def __init__(self, name, text, said):
-        super().__init__(said or text)
-        self.name, self.text, self.said = name, text, said
+    def __init__(self, name, text, said, results=(), about=""):
+        super().__init__(said or (f"{about}: {text}" if about else text))
+        self.name, self.text, self.said, self.results = name, text, said, results
 
 
 class Crashed(LinkError):
@@ -72,12 +78,24 @@ class TimeLimit(LinkError):
     """What was waited for didn't come in time."""
 
 
-class _Waiting:
-    """A request without an answer yet."""
+class Pending:
+    """A request that was made and may not have an answer yet. From Link.begin."""
 
-    def __init__(self):
+    def __init__(self, link, number, read, complaint, seconds, while_paused):
+        self._link, self._number, self._read = link, number, read
+        self._complaint, self._seconds, self._while_paused = complaint, seconds, while_paused
         self.error = None  # a number of error.h, when the answer has come
         self.data = b""
+
+    def wait(self):
+        """Returns the results, or raises the error. After an exception that isn't the answer, such as
+        TimeLimit or that of Ctrl-C, it can be called again."""
+        return self._link.wait_answer(self, self._seconds, self._complaint, self._while_paused,
+                                      self._read)
+
+    def forget(self):
+        """Nobody will wait for it any more. The computer may do it all the same."""
+        self._link.forget_answer(self._number)
 
 
 def _check_command(command):
@@ -125,7 +143,7 @@ class Link:
         self._state = CLOSED
         self._end = None  # the class of the exception, and what it takes
         self._requests = collections.deque()  # number and message of those not sent yet
-        self._waiting = {}  # by number
+        self._waiting = {}  # by number, those without an answer that somebody may want
         self._last_number = 0
         self._keys = b""
         self._paused_s = 0.0  # in all the pauses that have ended
@@ -168,23 +186,57 @@ class Link:
 
     def request(self, operation, request, answer_type, seconds=REQUEST_S):
         """Makes the kernel call introspect. Returns the answer, an answer_type."""
-        waiting = _Waiting()
+        message = (bytes(IntrospectStart(NUMBERS["INTROSPECTION_VERSION"], operation)) +
+                   bytes(request))
+        return self._finish_request(self._begin_request(
+            NUMBERS["CALL_INTROSPECT"], message,
+            lambda pending: self._read_introspection(pending, answer_type),
+            "a request got no answer", seconds))
+
+    def begin(self, name, *arguments, seconds=..., about="", while_paused=False):
+        """Makes a kernel call for resources, such as "stream_open", without waiting: returns a Pending.
+        The arguments are those of doc/internals/pc-link.md.
+
+        seconds: how long its wait() may take, None for no limit. Otherwise 30 s, or, for a call that has
+        a limit of its own, 30 s more than that. about: what it is done to, for the messages of the
+        errors; otherwise the first text.
+        while_paused: the time in which kshell is open counts too."""
+        if name not in CALLS:
+            raise ValueError(f"the PC can't make the call {name!r}")
+        number, letters, result_letters = CALLS[name]
+        message = write_values(letters, arguments)
+        if len(message) > NUMBERS["PACKET_DATA_MAX"] - ctypes.sizeof(RequestStart):
+            raise ValueError(f"the arguments of {name} have {len(message)} bytes: too many for the link")
+        if seconds is ...:
+            seconds = self._usual_limit(name, arguments)
+        if not about:
+            about = next((one for one in arguments if isinstance(one, str)), "")
+        about = f"{name} {about}".rstrip()
+        return self._begin_request(number, message,
+                                   lambda pending: self._read_results(pending, result_letters, about),
+                                   f"{about} got no answer", seconds, while_paused)
+
+    def call(self, name, *arguments, seconds=..., about="", while_paused=False):
+        """The same, and waits. Returns the results as a tuple, one alone as itself, and None if the call
+        has none. After an error, Refused has them in `results`."""
+        return self._finish_request(self.begin(name, *arguments, seconds=seconds, about=about,
+                                               while_paused=while_paused))
+
+    def wait_answer(self, pending, seconds, complaint, while_paused, read):
+        """For Pending."""
         with self._changed:
-            self._last_number = self._last_number % 0xffffffff + 1
-            number = self._last_number
-            message = (bytes(RequestStart(number, NUMBERS["CALL_INTROSPECT"])) +
-                       bytes(IntrospectStart(NUMBERS["INTROSPECTION_VERSION"], operation)) +
-                       bytes(request))
-            self._raise_end()
-            self._waiting[number] = waiting
-            self._requests.append((number, message))
-            try:
-                self._want_open()
-                self._wait(lambda: waiting.error is not None, seconds,
-                           "a request got no answer")
-            finally:
-                self._waiting.pop(number, None)
-        return self._read_answer(waiting, answer_type)
+            self._wait(lambda: pending.error is not None, seconds, complaint, while_paused)
+        return read(pending)
+
+    def forget_answer(self, number):
+        """For Pending."""
+        with self._changed:
+            self._waiting.pop(number, None)
+
+    def clock(self):
+        """Seconds, which don't pass while kshell is open."""
+        with self._changed:
+            return time.monotonic() - self._paused_total()
 
     def wait_log(self, text, seconds=REQUEST_S, after=0, after_crash=False):
         """Waits for a line with this text, and returns it. Looks also at those that came before,
@@ -345,6 +397,32 @@ class Link:
             self._end = (LinkEnded, "the computer restarted")
         return ""
 
+    # ---- Requests ----
+
+    @staticmethod
+    def _usual_limit(name, arguments):
+        if name not in CALLS_WITH_LIMIT:
+            return REQUEST_S
+        return None if arguments[-1] == FOREVER else arguments[-1] / 1000 + REQUEST_S
+
+    def _begin_request(self, call, message, read, complaint, seconds, while_paused=False):
+        with self._changed:
+            self._raise_end()
+            self._last_number = self._last_number % 0xffffffff + 1
+            number = self._last_number
+            pending = Pending(self, number, read, complaint, seconds, while_paused)
+            self._waiting[number] = pending
+            self._requests.append((number, bytes(RequestStart(number, call)) + message))
+            self._want_open()
+        return pending
+
+    @staticmethod
+    def _finish_request(pending):
+        try:
+            return pending.wait()
+        finally:
+            pending.forget()
+
     # ---- Waiting, with the lock ----
 
     def _has_crashed(self):
@@ -364,12 +442,15 @@ class Link:
         return self._paused_s + (now - self._paused_since if self._paused_since else 0)
 
     def _wait(self, is_done, seconds, complaint, while_paused=False, even_crashed=True):
-        """Until is_done, or an exception. The time of the pauses doesn't count, unless
-        while_paused. Without even_crashed a crash ends it only when the line closes."""
+        """Until is_done, or an exception. seconds: None for no limit. The time of the pauses doesn't
+        count, unless while_paused. Without even_crashed a crash ends it only when the line closes."""
         start = time.monotonic()
         paused_before = self._paused_total()
         while not is_done():
             self._raise_end(even_crashed)
+            if seconds is None:
+                self._changed.wait()
+                continue
             left = start + seconds - time.monotonic()
             if not while_paused:
                 left += self._paused_total() - paused_before
@@ -378,21 +459,38 @@ class Link:
             self._changed.wait(left)
 
     @staticmethod
-    def _read_answer(waiting, answer_type):
-        name = library.library_error_name(waiting.error)
-        if name == b"OK":
-            if len(waiting.data) != ctypes.sizeof(answer_type):
-                raise LinkEnded(f"an answer has {len(waiting.data)} bytes, "
+    def _error_name(number):
+        name = library.library_error_name(number)
+        return name.decode() if name else f"error {number}"
+
+    @classmethod
+    def _read_introspection(cls, pending, answer_type):
+        name = cls._error_name(pending.error)
+        if name == "OK":
+            if len(pending.data) != ctypes.sizeof(answer_type):
+                raise LinkEnded(f"an answer has {len(pending.data)} bytes, "
                                 f"not {ctypes.sizeof(answer_type)}")
-            return answer_type.from_buffer_copy(waiting.data)
-        if name == b"ERROR_OTHER_VERSION":
+            return answer_type.from_buffer_copy(pending.data)
+        if name == "ERROR_OTHER_VERSION":
             raise OtherVersion("the computer has another version of introspection.h than "
                                f"{NUMBERS['INTROSPECTION_VERSION']}, the one here")
         said = ""
-        if answer_type is IntrospectionText and waiting.data:
-            said = answer_type.from_buffer_copy(waiting.data).text.decode("utf-8", "replace")
-        raise Refused(name.decode() if name else f"error {waiting.error}",
-                      library.error_text(waiting.error).decode(), said)
+        if answer_type is IntrospectionText and pending.data:
+            said = answer_type.from_buffer_copy(pending.data).text.decode("utf-8", "replace")
+        raise Refused(name, library.error_text(pending.error).decode(), said)
+
+    @classmethod
+    def _read_results(cls, pending, letters, about):
+        name = cls._error_name(pending.error)
+        results = ()
+        if pending.data or name == "OK":  # nothing comes when the call wasn't made
+            try:
+                results = read_values(letters, pending.data)
+            except ValueError as error:
+                raise LinkError(f"{about}: a wrong answer: {error}") from error
+        if name != "OK":
+            raise Refused(name, library.error_text(pending.error).decode(), "", results, about)
+        return results if len(results) > 1 else results[0] if results else None
 
     # ---- The thread ----
 
@@ -546,9 +644,9 @@ class Link:
             self._sent.discard(start.number)
             with self._changed:
                 # Nobody waits for it after a time limit.
-                if waiting := self._waiting.get(start.number):
-                    waiting.data = data[ctypes.sizeof(AnswerStart):]
-                    waiting.error = start.error
+                if pending := self._waiting.pop(start.number, None):
+                    pending.data = data[ctypes.sizeof(AnswerStart):]
+                    pending.error = start.error
                     self._changed.notify_all()
 
     def _notice_state(self):

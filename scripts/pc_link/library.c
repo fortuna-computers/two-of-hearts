@@ -1,13 +1,18 @@
-/* What Python needs from the C side, besides the functions of connection.h: a Connection, and
- * tables with the layout of the structs and the numbers of the headers, so that structs.py is
+/* What Python needs from the C side, besides the functions of connection.h and the table of signatures.c: a
+ * Connection, and tables with the layout of the structs and the numbers of the headers, so that structs.py is
  * checked against them and repeats no number. The Makefile makes build/pc/libpc-link.so of it.
  * Full description: doc/internals/pc-tool.md */
 #include <stdlib.h>
 
+#include "block.h" /* AT_END */
 #include "calls.h"
 #include "introspection.h"
 #include "pc-link/connection.h"
 #include "pc-link/requests.h"
+#include "pc-link/signatures.h"
+#include "platform.h" /* FOREVER */
+#include "resolver/db-value.h"
+#include "stream.h" /* WAIT_READ */
 
 Connection *library_connection_new(ConnectionSide side,
                                    void (*text)(void *context, const char *text, size_t size))
@@ -92,10 +97,10 @@ const char *library_error_name(Error e)
 
 typedef struct {
     const char *name;
-    uint32_t value;
+    int64_t value; /* as a number goes over the link: AT_END is -1 */
 } LibraryNumber;
 
-#define NUMBER(name) { #name, name }
+#define NUMBER(name) { #name, (int64_t)(name) }
 
 const LibraryNumber library_numbers[] = {
     NUMBER(INTROSPECTION_VERSION),
@@ -125,6 +130,29 @@ const LibraryNumber library_numbers[] = {
     NUMBER(CONNECTION_SAID_GOODBYE),
     NUMBER(CONNECTION_SILENT),
     NUMBER(CONNECTION_OTHER_VERSION),
+    NUMBER(PACKET_DATA_MAX),
+    NUMBER(PC_DATA_MAX),
+    NUMBER(PC_TEXT_MAX),
+    NUMBER(FOREVER),
+    NUMBER(AT_END),
+    NUMBER(OPEN_READ),
+    NUMBER(OPEN_WRITE),
+    NUMBER(OPEN_CREATE),
+    NUMBER(OPEN_NEW),
+    NUMBER(OPEN_EMPTY),
+    NUMBER(OPEN_END),
+    NUMBER(FROM_START),
+    NUMBER(FROM_HERE),
+    NUMBER(FROM_END),
+    NUMBER(WAIT_READ),
+    NUMBER(WAIT_WRITE),
+    NUMBER(DB_NULL),
+    NUMBER(DB_BOOL),
+    NUMBER(DB_INT),
+    NUMBER(DB_DECIMAL),
+    NUMBER(DB_TEXT),
+    NUMBER(DB_LIST),
+    NUMBER(DB_OBJECT),
     { 0 },
 };
 
@@ -207,6 +235,12 @@ const LibraryField library_fields[] = {
     WHOLE(AnswerStart),
     FIELD(AnswerStart, number),
     FIELD(AnswerStart, error),
+
+    WHOLE(Signature),
+    FIELD(Signature, call),
+    FIELD(Signature, name),
+    FIELD(Signature, arguments),
+    FIELD(Signature, results),
 
     /* Python knows only its first fields. */
     FIELD(Connection, state),

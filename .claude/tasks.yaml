@@ -51,18 +51,6 @@
 - id: "3"
   title: PC link and test tools
   subtasks:
-    - id: "3.5"
-      title: The module `pc-link`
-      subtasks:
-        - id: "3.5.3"
-          title: "`pc-link`: the calls for resources"
-          subtasks:
-            - id: "3.5.3.3"
-              title: "The same in the Python package: files, databases and programs in short lines"
-              designed: true
-              planned: true
-              model: opus
-              needs: ["3.5.3.2"]
     - id: "3.6"
       title: The PC tool and its Python package
       subtasks:
