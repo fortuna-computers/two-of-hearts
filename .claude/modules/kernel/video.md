@@ -242,7 +242,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 - **2026-12-30, Who ends the text mode when kshell closes (14.5).** (Andre, Claude's proposal.) The module `screen`: kshell gives the screen back with the text still showing, and the module calls `graphics_close_text`, whose answer says whether its picture is still there. While the type has no module (until 14.9), kshell ends it. Why: the module redraws only if the picture was lost, and a full-screen game keeps its framebuffer. Rejected: kshell ending it first; the module would never see the answer, and would have to set the mode and redraw everything each time.
 
 - **2026-12-30, Kshell in the text mode, the smaller choices (14.5).** (Andre, Claude's proposal.)
-  - It keeps the mode that it finds. With none set, it sets 960x540, or 800x600 if the monitor refuses it.
+  - It keeps the mode that it finds. With none set, it sets 960x540 if the monitor accepts it, else 800x600 ("Which monitors get 960x540").
   - Until 14.9 it still leaves a black picture at the start, so that the monitor has a signal.
   - The crash call that gave kshell a framebuffer goes away, since nothing else uses it.
   - If the text mode doesn't open, the log says so and kshell shows only in the terminal. With `--no-framebuffer` it shows on the screen too.
@@ -250,6 +250,17 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 - **2026-12-30, What the text mode must pass on the board (14.15).** (Andre, Claude's proposal.) No late buffer and the slowest within 90% of its time, for 60 s, with the grid and the font in internal RAM, while the other core copies PSRAM at 9 MB/s at 960x540 and at 18 at 800x600: the limits measured for the framebuffer. PSRAM for them, and 18 MB/s at 960x540, are only measured. If it fails, Andre decides how to go on, before 14.8.
 
 - **2026-12-30, The Nano's driver comes in parts (14.16, 14.8, 14.7).** (Andre, Claude's proposal.) First the picture, with a plain `copy` (14.16), then the text mode (14.8), and only then paced copies and the game mode (14.7). Why: kshell shows on the monitor without waiting for the test of the games (14.6), nor for what gives while the network receives, which matters less while nothing but kshell is on the screen.
+
+- **2026-12-30, Which monitors get 960x540 (14.16).** (Andre.) One whose EDID prefers a 16:9 size and whose frequency limits include 33.75 kHz and 60 Hz. No EDID lists our mode, so it has to be deduced. A 16:9 monitor that gives no limits, or no EDID at all, gets 800x600: the driver says "didn't say", and kshell (later the module `screen`) takes 960x540 only if the monitor accepts it. Why: 800x600 always gives a picture, stretched at worst, and with `/dev/screen` (14.9) one can choose 960x540 by hand. Rejected: trying 960x540; a monitor that refuses it shows nothing, and there would be no screen on which to change it.
+
+- **2026-12-30, The Nano's first driver, the smaller choices (14.16).** (Andre, Claude's proposal.)
+  - 800x600 is never refused: something has to be shown.
+  - The EDID is read each time the modes are asked for. A monitor swapped later keeps the mode until the driver or the computer restarts.
+  - 848x480 isn't in the Nano's list for now; a 16:9 monitor that refuses 960x540 gets 800x600.
+  - `copy` is the CPU, 8 KB and then 1 ms of sleep. Why: copying without pauses shifts the picture (2.2.3.2). A whole screen takes about 65 ms; 14.7 does it properly.
+  - A shifted picture is noticed and repaired by the driver itself, with a line in the log.
+  - `show graphics` has the count of late buffers and the slowest one. The action `test_picture` draws a picture for the eye, as `tone` of `sound` does for the ear.
+  - With under 60 KB of internal RAM left, with everything on, Andre decides what moves: the text mode (14.8) needs about 25.
 
 - **2026-12-30, What the driver supports: 960x540, and 320x240 on both shapes of monitor.** (Andre.) 960x540 because it was tested (2.2.4, 2.2.5). Games are always 320x240, for now: at 2x on a 640x480 signal on 4:3, and at 2x inside 960x540 on widescreen, with black bars all around. Why: one size for every game, sharp pixels, and no change of signal on widescreen when a game opens. Rejected: inside 848x480 (bars only at the sides, but not sharp on a 1080p monitor); 360x270 (an unusual size that doesn't fill 4:3). Replaces the game mode of 320x180.
 
@@ -266,4 +277,3 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 - **To test (14.6): doubling a game's 320x240 in the palette lookup**, instead of copying it at 640x480, which at 60 frames/s would use the whole 18 MB/s (by calculation), twice the limit on widescreen.
 - **To test (14.6): a windowed game at 2x read directly from its own buffer** by the palette lookup, which already changes palettes inside a window, instead of being copied to the framebuffer. For one window only: the lookup has a hard deadline. This is the game rectangle (above).
 - **How the OS copies rectangles (2.2.5).** Measured, not decided: the 2D-DMA in pieces for big ones, the CPU for small ones (a letter takes 16 us against 71), bursts of 32 or 128 bytes. The bursts of 128 disturbed the video less, but were tried for 10 s at one speed only. Also how to avoid tearing at the top of the screen; Claude's idea, not tried: start the copy just after the video has passed the window's top line, and don't overtake it on the way down. And how much margin to keep: DMA at 18.2 MB/s passes by 0.2%, and `memcpy` above 9 MB/s was not measured with the code in PSRAM.
-- **How the OS knows that a monitor takes 960x540 (2.10).** The Dell shows it (2.2.4.1), but its EDID doesn't list it, and one probably never does. Claude's pick: choose it when the preferred mode is 16:9 and the frequency limits include 33.75 kHz and 60 Hz. Not decided: what to do when the EDID gives no limits.

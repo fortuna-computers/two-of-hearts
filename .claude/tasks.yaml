@@ -497,8 +497,18 @@
       model: opus
       needs_user: "Andre must look at the picture on the monitor, only at the end"
     - id: "14.16"
-      title: "Nano: the driver `graphics`, first with the picture only: the modes, the framebuffer, the palette and a plain `copy`"
+      title: "Nano: the driver `graphics`, first with the picture only"
       designed: true
       design: .claude/modules/kernel/video.md
-      model: opus
-      needs: ["5.4.1", "14.2"]
+      subtasks:
+        - id: "14.16.1"
+          title: "What a monitor says about 960x540 and 800x600, from its EDID"
+          planned: true
+          model: sonnet
+          needs: ["14.1"]
+        - id: "14.16.2"
+          title: "Nano: the driver `graphics`: the two modes, the framebuffer, the palette and a plain `copy`"
+          planned: true
+          model: opus
+          needs: ["5.4.1", "14.2", "14.4", "14.5", "14.16.1"]
+          needs_user: "Andre must be there, only at the end, about 5 minutes: to look at the test pictures on the Dell in both resolutions, and to take the monitor's cable out and in"
