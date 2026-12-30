@@ -846,7 +846,7 @@ What is on the cable:
 
 Lost packets and pace:
 - Packets are numbered and confirmed. A missing or damaged one is sent again, and none is acted on twice, so a resend never starts a program twice.
-- At most 8 packets may be on the way without confirmation, in each direction. Both sides always have room for that many. A packet is confirmed when its message is taken, so a slow receiver slows the sender down.
+- At most 2 packets (8 until 3.10) may be on the way without confirmation, in each direction. Both sides always have room for that many. A packet is confirmed when its message is taken, so a slow receiver slows the sender down.
 - How: `modules/kernel/pc-link.md` "Small choices of the packet code".
 
 The connection:
