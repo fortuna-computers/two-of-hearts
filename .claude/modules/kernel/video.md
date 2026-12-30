@@ -202,7 +202,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 ## Open design questions
 
-- **A text mode in the driver.** Andre wants it (2026-12-30), in the driver and not in the module, so that each implementation chooses its own way to show text. It has its own design session (5.14). It goes against DECISIONS "No dumb terminal and no text mode", which that session updates.
+- **A text mode in the driver.** Andre wants it (2026-12-30), in the driver and not in the module, so that each implementation chooses its own way to show text. Kshell will use it (Andre, the same day). It has its own design session (5.14). It goes against DECISIONS "No dumb terminal and no text mode", which that session updates.
 
 - **Video on another board (offboard), which the CPU can't write to directly.** Raised by Andre, 2026-12-27. That it must be possible, and that `copy` is the basic call, is decided (2026-12-30, above); the rest below is not. Until the code changes, the entries "The screen driver's calls" and "One framebuffer, shared with kshell" (DECISIONS) still hold.
   - The problem: `set_mode` in `kernel/devices/screen.h` must return the address of a framebuffer. A card over SPI has none to give, and may be too slow to send every frame.
