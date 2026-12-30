@@ -225,6 +225,7 @@
           planned: true
           model: opus
           needs: ["7.12.1"]
+          skipped: "The plan adds an estimated 5 to 8 KB to the idle kernel, and the memory budget of `make test-small`, which only Andre raises, is used up (about 50 bytes free); 7.10.3 waits for the same answer. 7.12.2 needs about 5 to 8 KB more in the idle kernel (a thread that always runs, the queues, the held keys), but the 165 KB budget of `make test-small` is full. It is the same problem as 7.10.3, so one answer can serve both. What should give? (A, my pick) Raise `test/small/budget.txt` to 190 now, and look for memory to save in a task of its own. The 180 proposed for 7.10.3 is probably too little for both: together they need about 15 to 22 KB, before the mouse (7.12.3). (B) First a task that saves memory, most likely in the PC link: its `Connection` takes about 75 KB, mostly 8 waiting messages of 4 KB in each direction. That changes pc-link's design. (C) Change this plan to use less: create the thread and the queue of messages only when somebody first opens `/dev/keyboard/events`. The idle kernel would still grow by an estimated 2 to 3 KB, so it also needs A or B, and until that first open the locks and their lights would not be followed."
         - id: "7.12.3"
           title: "`input`: `/dev/mouse/events`, also written by the PC, with positions"
           planned: true
