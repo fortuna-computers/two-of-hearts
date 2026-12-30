@@ -3,6 +3,7 @@
 The kernel module `audio` (`kernel/audio/`) plays what programs write in `/dev/audio`, all at once:
 samples in `/dev/audio/data`, and notes in `/dev/audio/midi`. The volume is in `/dev/audio/settings`.
 
+- [From a program](#from-a-program)
 - [/dev/audio/data](#devaudiodata)
 - [/dev/audio/midi](#devaudiomidi)
 - [/dev/audio/settings](#devaudiosettings)
@@ -22,8 +23,34 @@ samples in `/dev/audio/data`, and notes in `/dev/audio/midi`. The volume is in `
 - [The ready-made instruments](#the-ready-made-instruments)
 - [synth.h](#synthh)
 - [midi.h](#midih)
+- [instrument.h](#instrumenth)
+- [beep.h](#beeph)
 - [Inside](#inside)
 - [Tests](#tests)
+
+## From a program
+
+A beep takes one call of [`beep.h`](#beeph):
+
+```c fragment
+beep();
+```
+
+A program's own instrument is an [`Instrument`](#a-programs-own-instrument), from which
+[`instrument_to_midi`](#instrument_to_midi) makes the message that the program writes before its notes:
+
+```c fragment
+uint8_t message[MIDI_INSTRUMENT_SIZE];
+static const uint8_t note[] = { 0xc0, 5, 0x90, 69, 127 };
+Stream *notes;
+
+instrument_to_midi(MIDI_INSTRUMENT, 5, &sine, message);
+stream_open("/dev/audio/midi", OPEN_WRITE, &notes, 0);
+stream_write(notes, message, sizeof message, NULL, FOREVER);
+stream_write(notes, note, sizeof note, NULL, FOREVER);
+```
+
+Anything else is written to the paths below.
 
 ## /dev/audio/data
 
@@ -99,7 +126,8 @@ stream_write(notes, end, sizeof end, NULL, FOREVER);
 stream_close(notes);
 ```
 
-A beep, which ends by itself, so nobody has to wait for it:
+A beep, which ends by itself, so nobody has to wait for it. [`beep()`](#beeph) does this; another note is
+played the same way:
 
 ```c fragment
 static const uint8_t beep[] = { 0xb0, 0, 1, 0xc0, 0, 0x90, 81, 100 };
@@ -396,7 +424,7 @@ F7
 C0 05  90 45 7F
 ```
 
-`instrument_to_midi` makes the message.
+[`instrument_to_midi`](#instrument_to_midi) makes the message.
 
 ## The ready-made instruments
 
@@ -648,6 +676,12 @@ void midi_end(Midi *midi, Synth *synth);
 Lets all the notes go, those that the pedal holds too, and frees the memory. The notes go on fading in the
 synthesizer without the `Midi` ([`synth_leave`](#synth_leave)). After it, only `midi_init`.
 
+## instrument.h
+
+For the kernel and programs: `Instrument` and `Half`, the 27 bytes of an instrument, with the names of their
+bits (`WAVE_...`, `INSTRUMENT_DOUBLE`, `INSTRUMENT_FIXED`, `TUNE_NONE`), and the message that hands one over.
+It needs no C library.
+
 ### instrument_to_midi
 
 ```c fragment
@@ -656,8 +690,22 @@ void instrument_to_midi(uint8_t kind, uint8_t number,
                         uint8_t to[MIDI_INSTRUMENT_SIZE]);
 ```
 
-Writes [the message](#a-programs-own-instrument) that hands over an instrument. `kind`: `MIDI_INSTRUMENT` or
-`MIDI_DRUM`. It checks nothing.
+Writes [the message](#a-programs-own-instrument) that hands over an instrument, for the program to write to
+`/dev/audio/midi` or into a `.mid` file. `kind`: `MIDI_INSTRUMENT` or `MIDI_DRUM`. It checks nothing.
+
+## beep.h
+
+A library for programs, `library/beep.h`.
+
+### beep
+
+```c fragment
+Error beep(void);
+```
+
+A short beep, instrument 0 of [our bank](#our-bank), mixed with what else plays. It never waits, and the beep
+goes on after the program ends. Most programs can ignore the error: `ERROR_TOO_MANY_OPEN` when 8 streams of
+notes are open, and the others of [opening `/dev/audio/midi`](#devaudiomidi).
 
 ## Inside
 
@@ -697,6 +745,8 @@ On the Nano `synth.c` is compiled for speed (`-O2`, in `platform/nano/kernel.cma
   `audio-wav.c` and `audio-mixer.c` test those two alone.
 - `test/kernel/audio-notes.c` does the same for `/dev/audio/midi` and the actions. Only in the emulator, for
   lack of room on the board.
+- `test/kernel/audio-programs.c` starts a program that calls `beep()` and hands over its own instrument
+  (`test/programs/use-sound.c`), with the same driver. Only in the emulator.
 - `test/kernel/audio-settings.c` changes the settings, with that driver and a card in memory, and looks at what
   the driver and the card get. `test/pc/restart.c` checks the volume after a restart.
 - `test/pc/audio.c` runs the whole kernel, and looks for what was written in the emulator's sound file. It

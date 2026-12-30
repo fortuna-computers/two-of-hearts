@@ -114,9 +114,16 @@ The common code above the drivers.
 - [process.h](process.md): starting, stopping and pausing programs, what they find when they start, and how they ended; `/proc`
 - [audio/synth.h](audio.md#synthh): only inside `audio`: notes and instruments to samples
 - [audio/midi.h](audio.md#midih): only inside `audio`: MIDI messages to notes
+- [instrument.h](audio.md#instrumenth): an instrument of the synthesizer, and the MIDI message that hands it over, for programs too
 - [input/key.h](input.md#inputkeyh): only inside `input` and kshell: a key's number to its name and character; `input/layout.h` too
 - [introspection.h](introspection.md): only for debugging: the state, values and actions of the drivers and modules, for programs
 - [pc-link.h](pc-link.md#pc-linkh): the board's side of the PC link
+
+### Libraries for programs
+
+Code that runs in the program, in `library/`: a program gets only what it calls.
+
+- [beep.h](audio.md#beeph): a short beep
 
 ### Other headers
 

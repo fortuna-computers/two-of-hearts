@@ -41,7 +41,7 @@ $(addprefix $(BUILD)/,platform/pc/window.o platform/pc/speaker.o test/pc/window.
 # The test programs, which the emulator loads. Never with SANITIZE: two copies of a program at the
 # same address, one after the other, would be reported as threads without a lock.
 PROGRAM_CFLAGS  := -std=c17 -Wall -Wextra -Werror -g -Og -fno-omit-frame-pointer -fPIC \
-                   -fvisibility=hidden -ffreestanding -fno-stack-protector -Ikernel
+                   -fvisibility=hidden -ffreestanding -fno-stack-protector -Ikernel -Ilibrary
 PROGRAM_LDFLAGS := -nostdlib -shared -Wl,-Bsymbolic -Wl,-z,now -Wl,--no-undefined
 ifneq ($(MEMORY_CHECKS),)
 # Before each access, a call to platform/pc/checks.c. The program finds it only when loaded.
@@ -61,6 +61,14 @@ $(BUILD)/test/programs/start.o: CFLAGS = $(PROGRAM_CFLAGS) -fno-builtin -fno-tre
 $(BUILD)/test/programs/vfork-fast.o: CFLAGS = $(PROGRAM_CFLAGS:-Og=-O2)
 
 object = $(patsubst %.c,$(BUILD)/%.o,$(1))
+
+# The libraries for programs, in one archive: a program gets only what it calls. Made from nothing, or ar
+# would keep the objects of files that were deleted. $(LIBRARY) is another one, of the PC.
+PROGRAM_LIBRARY := $(BUILD)/library/library.a
+$(BUILD)/library/%.o: CFLAGS = $(PROGRAM_CFLAGS)
+$(PROGRAM_LIBRARY): $(call object,$(wildcard library/*.c)) library
+	@rm -f $@
+	$(AR) rcs $@ $(filter %.o,$^)
 
 KERNEL   := $(call object,$(filter-out $(NOT_BUILT),\
               $(wildcard kernel/*.c kernel/audio/*.c kernel/copy/*.c kernel/fs/*.c kernel/input/*.c kernel/input/layouts/*.c kernel/net/*.c kernel/pc-link/*.c kernel/process/*.c kernel/resolver/*.c kernel/settings/*.c kernel/utilities/*.c kshell/*.c platform/pc/*.c \
@@ -204,7 +212,7 @@ $(BUILD)/%.o: %.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
 
-$(BUILD)/test/programs/%.prog: $(BUILD)/test/programs/%.o $(PROGRAM_COMMON)
+$(BUILD)/test/programs/%.prog: $(BUILD)/test/programs/%.o $(PROGRAM_COMMON) $(PROGRAM_LIBRARY)
 	$(CC) $(PROGRAM_LDFLAGS) -o $@ $^
 
 # The files that they need, besides the programs.
@@ -327,14 +335,24 @@ $(NANO)/programs/%.o: test/programs/%.c
 
 $(NANO)/programs/vfork-fast.o: PROGRAM_CFLAGS := $(PROGRAM_CFLAGS:-Og=-O2)
 
-$(NANO)/programs/%.prog: $(NANO)/programs/%.o $(NANO)/programs/start.o $(NANO)/programs/resources.o
+NANO_PROGRAM_LIBRARY := $(NANO)/programs/library/library.a
+
+$(NANO)/programs/library/%.o: library/%.c
+	@mkdir -p $(@D)
+	$(NANO_PROGRAM_CC) $(PROGRAM_CFLAGS) -c -o $@ $<
+
+$(NANO_PROGRAM_LIBRARY): $(patsubst %.c,$(NANO)/programs/%.o,$(wildcard library/*.c))
+	riscv32-esp-elf-ar rcs $@ $^
+
+$(NANO)/programs/%.prog: $(NANO)/programs/%.o $(NANO)/programs/start.o $(NANO)/programs/resources.o \
+                         $(NANO_PROGRAM_LIBRARY)
 	$(NANO_PROGRAM_CC) $(PROGRAM_LDFLAGS) -Wl,-z,relro -o $@ $^
 
 # Another make, so that IDF is loaded once for all of them.
 .PHONY: nano-programs
 nano-programs: $(NANO_PROGRAMS)
 
-$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] kernel/*.h)
+$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] library/*.[ch] kernel/*.h) library
 	@rm -rf $(NANO)/programs && mkdir -p $(NANO)/programs
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-programs && mkdir $(NANO)/programs/small && \
 	    for file in $(NANO)/programs/*.prog; do riscv32-esp-elf-strip -o $(NANO)/programs/small/$${file##*/} $$file || exit 1; done

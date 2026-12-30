@@ -950,3 +950,7 @@
   title: "`process`"
   parent: "7"
   done: 2026-12-30
+- id: "10.1"
+  title: "Sound for programs: `beep()`, and the MIDI message that hands over an instrument (`.claude/modules/kernel/audio.md`)"
+  parent: "10"
+  done: 2026-12-30

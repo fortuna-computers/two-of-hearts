@@ -217,12 +217,6 @@
 - id: "10"
   title: Program libraries
   subtasks:
-    - id: "10.1"
-      title: "Sound for programs: `beep()`, and the MIDI message that hands over an instrument (`.claude/modules/kernel/audio.md`)"
-      designed: true
-      planned: true
-      model: sonnet
-      needs: ["7.14.4"]
     - id: "10.2"
       title: "WAV files: a library that reads them, brought from Ace of Clubs (`sdk/wav`)"
       designed: true

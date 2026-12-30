@@ -111,7 +111,7 @@ static void nothing(Device *d) { (void)d; }
 static void nothing_removed(Device *d, bool restarting) { (void)d, (void)restarting; }
 static void nothing_gap(Device *d, unsigned n) { (void)d, (void)n; }
 
-static SoundEvents borrower = {
+static SoundEvents borrower __attribute__((unused)) = {
     .common = { "sound", nothing, nothing_removed },
     .finished_event = nothing,
     .gap_event = nothing_gap,

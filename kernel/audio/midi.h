@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include "audio/synth.h"
+#include "instrument.h" /* the message of a program's own instrument */
 
 /* What is kept of a message from F0 to F7, without both. A longer one is skipped. */
 #define MIDI_EXCLUSIVE_MAX 59
@@ -41,12 +42,5 @@ void midi_take(Midi *midi, Synth *synth, const void *bytes, size_t size);
 
 /* Lets all its notes go: they fade without it. Those that never would are stopped. */
 void midi_end(Midi *midi, Synth *synth);
-
-/* The message that hands over a program's own instrument. */
-#define MIDI_INSTRUMENT_SIZE 61
-#define MIDI_INSTRUMENT 1 /* kind; number: 0 to 127 */
-#define MIDI_DRUM 2       /* number: its key */
-void instrument_to_midi(uint8_t kind, uint8_t number, const Instrument *instrument,
-                        uint8_t to[MIDI_INSTRUMENT_SIZE]);
 
 #endif

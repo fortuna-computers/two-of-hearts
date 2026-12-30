@@ -454,6 +454,8 @@ Programs run through the [platform interface](platform.md#code_run), each in a k
 and are loaded by Linux's own loader. They are compiled for the PC's processor, without
 Linux's C library. Those in `test/programs/` are made by `make test`, one `.prog` file for each
 `.c`, in `build/pc/test/programs/`.
+The libraries for programs, in `library/`, become `build/pc/library/library.a`, linked into each one, which
+gets only what it calls.
 
 Until there is a shell, one program can be started with the emulator. `make run PROGRAM=hello`
 builds and starts `test/programs/hello.c`; `--program FILE` starts any `.prog` file:

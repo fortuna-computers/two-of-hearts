@@ -25,6 +25,7 @@ use them.
 - [Threads](#threads)
 - [Memory](#memory)
 - [Debugging](#debugging)
+- [Sound](#sound)
 - [What has no call](#what-has-no-call)
 - [Errors](#errors)
 
@@ -127,6 +128,13 @@ use them.
 | Call | | |
 |---|---|---|
 | [`introspect`](#debugging) | looks into a driver or module | now |
+
+**[Sound](#sound)**
+
+| Call | | |
+|---|---|---|
+| [`beep`](#sound) | plays a short beep | now |
+| [`instrument_to_midi`](#sound) | makes the message of a program's own instrument | now |
 
 ## What is common to all
 
@@ -575,6 +583,27 @@ Error introspect(uint32_t version, uint32_t operation, const void *request,
 
 Describes a driver or module of the kernel, changes one of its values, or runs one of its actions. It is only to
 look for what is wrong: what a program needs from the computer has a path.
+
+## Sound
+
+Status: **now**. All the rules: [beep.h](../internals/audio.md#beeph) and
+[instrument.h](../internals/audio.md#instrumenth).
+
+These two aren't calls of the kernel: they are code that runs in the program.
+
+```c fragment
+Error beep(void);
+void instrument_to_midi(uint8_t kind, uint8_t number,
+                        const Instrument *instrument,
+                        uint8_t to[MIDI_INSTRUMENT_SIZE]);
+```
+
+- `beep` plays a short beep and never waits. It goes on after the program ends.
+- `instrument_to_midi` fills in the message that gives a stream of
+  [`/dev/audio/midi`](../internals/audio.md#devaudiomidi) an instrument of the program's. The program writes it.
+  `kind` is `MIDI_INSTRUMENT` or `MIDI_DRUM`.
+
+Samples and notes are played through [`/dev/audio`](../internals/audio.md), with the streams.
 
 ## What has no call
 

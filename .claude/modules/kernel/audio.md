@@ -25,6 +25,8 @@ How it works: `doc/internals/audio.md`.
 
 | File | What it has |
 |---|---|
+| `kernel/instrument.h` | `Instrument`, and the message that hands one over: for the kernel and programs |
+| `library/beep.h`, `beep.c` | `beep()`, for programs |
 | `kernel/audio/audio.h`, `audio.c` | `/dev/audio`, the thread, the driver's calls and events, the part |
 | `kernel/audio/samples.h`, `samples.c` | The streams of `data`: ring, conversion, their places |
 | `kernel/audio/notes.h`, `notes.c` | The streams of `midi`: queue, places, the synthesizer; the notes of `do audio note` and `drum` |
@@ -40,6 +42,7 @@ How it works: `doc/internals/audio.md`.
 | `test/kernel/audio-driver.h` | A speaker whose pieces end when the test says |
 | `test/kernel/audio-samples.c`, `audio-wav.c`, `audio-mixer.c` | `data`, from the write to the speaker; the header; the mixer |
 | `test/kernel/audio-notes.c` | `midi` and the actions, from the write to the speaker. Only in the emulator |
+| `test/kernel/audio-programs.c`, `test/programs/use-sound.c` | `beep()` and an own instrument, from a program. Only in the emulator |
 | `test/kernel/audio-settings.c` | `settings`, to the driver and the card |
 | `test/pc/audio.c` | The whole kernel, into the sound file, and `build/audio-demo.wav` for the ear |
 | `test/kernel/audio-midi.c` | Each message, and every instrument. Only in the emulator |

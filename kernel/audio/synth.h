@@ -7,40 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* Two waves that bend one another, or are added up. In the order of a .sbi file: each pair is first
- * the wave that bends (modulator), then the one that is heard (carrier). */
-typedef struct {
-    uint8_t flags[2];           /* WAVE_..., and in bits 0-3 the multiple of the note's frequency */
-    uint8_t level[2];           /* bits 6-7 quieter when high; 0-5 how much quieter, in 0.75 dB */
-    uint8_t attack_decay[2];    /* attack in the upper 4 bits; 0 never moves, 15 is the fastest */
-    uint8_t sustain_release[2]; /* sustain in the upper 4 bits, in 3 dB */
-    uint8_t wave[2];            /* 0 to 7, AdLib's; WAVE_NOISE */
-    uint8_t feedback;           /* bits 1-3 how much the first bends itself; WAVES_ADDED */
-    int8_t offset;              /* semitones */
-} Half;
-
-/* Bits of flags. */
-#define WAVE_TREMOLO 0x80
-#define WAVE_VIBRATO 0x40
-#define WAVE_HOLDS 0x20            /* stays at the sustain level until the note is let go */
-#define WAVE_FASTER_WHEN_HIGH 0x10 /* the envelope */
-
-#define WAVE_NOISE 8
-#define WAVES_ADDED 0x01 /* bit of feedback: added up, not bent */
-
-/* The 27 bytes of a program's own instrument, without gaps. */
-typedef struct {
-    uint8_t kind; /* INSTRUMENT_DOUBLE, INSTRUMENT_FIXED */
-    uint8_t note; /* with INSTRUMENT_FIXED: always this one */
-    uint8_t tune; /* of the second half, in 1/64 of a semitone; TUNE_NONE: none */
-    Half half[2];
-} Instrument;
-
-/* Bits of kind. */
-#define INSTRUMENT_DOUBLE 0x01 /* both halves play */
-#define INSTRUMENT_FIXED 0x02
-
-#define TUNE_NONE 128
+#include "instrument.h"
 
 typedef struct Synth Synth;
 

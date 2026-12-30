@@ -372,18 +372,3 @@ void midi_end(Midi *midi, Synth *synth)
     synth_leave(synth, midi);
     forget_own(midi);
 }
-
-void instrument_to_midi(uint8_t kind, uint8_t number, const Instrument *instrument,
-                        uint8_t to[MIDI_INSTRUMENT_SIZE])
-{
-    const uint8_t header[1 + OWN_HEADER] = { EXCLUSIVE, NON_COMMERCIAL, '2', 'H', kind, number };
-    const uint8_t *bytes = (const uint8_t *)instrument;
-
-    memcpy(to, header, sizeof header);
-    to += sizeof header;
-    for (size_t i = 0; i < sizeof *instrument; i++) {
-        *to++ = bytes[i] >> 4;
-        *to++ = bytes[i] & 15;
-    }
-    *to = EXCLUSIVE_END;
-}
