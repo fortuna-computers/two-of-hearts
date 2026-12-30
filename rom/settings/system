@@ -8,6 +8,12 @@ time_zone = "+00:00"
 # From 0 to 100.
 volume = 70
 
+[bluetooth]
+# Whether the radio is on, for keyboards and mice.
+on = true
+# Whether a keyboard or mouse that can't confirm a number may pair also from far away.
+pair_without_number = false
+
 [input]
 # us, us-intl, br, gb, de, fr, es, it or pt.
 layout = "us"

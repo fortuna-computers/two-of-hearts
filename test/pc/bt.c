@@ -34,6 +34,7 @@ typedef struct {
 
 static Lock seen_lock;
 static Seen seen;
+static bool seen_connected[PEERS]; /* what the connected events said */
 static Device *current;
 
 /* ---- The module of Bluetooth ---- */
@@ -48,6 +49,9 @@ static void removed_event(Device *d, bool restarting)
     (void)restarting;
     CHECK(d == current);
     current = NULL;
+    lock(&seen_lock);
+    memset(seen_connected, 0, sizeof seen_connected); /* a stop sends no events */
+    unlock(&seen_lock);
 }
 
 static void nearby_event(Device *d, const BluetoothPeer *peer)
@@ -99,12 +103,25 @@ static void paired_event(Device *d, Error error, const BluetoothPairing *pairing
     unlock(&seen_lock);
 }
 
+static void connected_event(Device *d, const BluetoothAddress *a, bool connected)
+{
+    int i = a->bytes[5] - 1;
+
+    CHECK(d == current && i >= 0 && i < PEERS && devices[i] && !a->random && a->bytes[0] == 2);
+    CHECK(is_there(devices[i]) == connected);
+    lock(&seen_lock);
+    CHECK(seen_connected[i] != connected); /* only changes */
+    seen_connected[i] = connected;
+    unlock(&seen_lock);
+}
+
 static BluetoothEvents events = {
     .common = { "bluetooth", added_event, removed_event },
     .nearby_event = nearby_event,
     .search_ended_event = search_ended_event,
     .type_number_event = type_number_event,
     .paired_event = paired_event,
+    .connected_event = connected_event,
 };
 
 /* ---- Helpers ---- */
@@ -115,6 +132,14 @@ static Seen now_seen(void)
     Seen s = seen;
     unlock(&seen_lock);
     return s;
+}
+
+static bool said_connected(int peer)
+{
+    lock(&seen_lock);
+    bool connected = seen_connected[peer];
+    unlock(&seen_lock);
+    return connected;
 }
 
 static void forget(void)
@@ -186,6 +211,16 @@ static bool keyboard_arrives(void)
         thread_sleep(10);
     }
     return arrived;
+}
+
+/* The event comes after the keyboard. */
+static void wait_connected(int peer)
+{
+    uint64_t end_us = time_now_us() + WAIT_MS * 1000;
+
+    while (!said_connected(peer) && time_now_us() < end_us)
+        thread_sleep(10);
+    CHECK(said_connected(peer));
 }
 
 static bool keyboard_stays_away(void)
@@ -299,10 +334,12 @@ static void test_the_list(void)
     CHECK(bluetooth_set_paired(current, NULL, 1) == ERROR_BAD_REQUEST);
     CHECK(bluetooth_set_paired(current, list, 2) == OK);
     CHECK(is_there(&paired_keyboard) && is_there(&paired_mouse));
+    CHECK(said_connected(0) && said_connected(1));
 
     /* Without the mouse: it is gone when the call returns. */
     CHECK(bluetooth_set_paired(current, list, 1) == OK);
     CHECK(is_there(&paired_keyboard) && !is_there(&paired_mouse));
+    CHECK(said_connected(0) && !said_connected(1));
     CHECK(bluetooth_set_paired(current, list, 2) == OK);
     sleep_ms(MORE_THAN_A_CONNECT_MS);
     CHECK(is_there(&paired_keyboard) && is_there(&paired_mouse));
@@ -310,9 +347,12 @@ static void test_the_list(void)
     /* Off disconnects, and on connects again. */
     CHECK(bluetooth_set_on(current, false) == OK);
     CHECK(!is_there(&paired_keyboard) && !is_there(&paired_mouse));
+    CHECK(!said_connected(0) && !said_connected(1));
     CHECK(keyboard_stays_away());
     CHECK(bluetooth_set_on(current, true) == OK);
     CHECK(keyboard_arrives());
+    wait_connected(0);
+    sleep_ms(MORE_THAN_A_CONNECT_MS); /* the mouse too: the stop of the restart sends no event */
 
     /* A restart loses the list; given again, they connect by themselves. */
     CHECK(driver_restart(&bt_driver.common) == OK && current);

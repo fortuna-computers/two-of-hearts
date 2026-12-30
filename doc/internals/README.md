@@ -66,6 +66,7 @@ at the end of the page.
 - [Input](input.md): `/dev/keyboard/events`, all keyboards as one stream of short texts, `/dev/mouse/events`, the same for the mice, the layouts, dead keys, and the names of the keys
 - [Network connections](net.md): `/net`, which connects to other computers by path, receives connections, sends messages by UDP, looks up names and pings, and has the computer's addresses and name
 - [System](system.md): `/dev/clock`, `/dev/power`, `/dev/random`, `/dev/null` and `/dev/log`, and where the time comes from
+- [Bluetooth](bluetooth.md): `/dev/bluetooth`, what is paired and how the NVRAM keeps it, and the settings
 - [I2C](i2c.md): `/dev/i2c`, the chips on the I2C bus: their registers, and plain bytes
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command

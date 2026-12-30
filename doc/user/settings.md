@@ -6,7 +6,7 @@ changed: the rest are defaults, which come with the computer, in `/rom/settings`
 
 `/settings` shows the two together, and that is where to look and to change. Of the system there are the
 [time zone](#the-time-zone), the [volume](#the-volume), those of the [keyboard and the mouse](#the-keyboard-and-the-mouse),
-and the computer's [name and address](#the-network) so far.
+the computer's [name and address](#the-network), and those of [Bluetooth](#bluetooth) so far.
 
 ## Looking and changing
 
@@ -124,6 +124,21 @@ reached. Save, and it counts at once. With `automatic` set to `true` again, the 
 
 The computer remembers all of this. In `/settings/system` it is in `net`. A change made there counts only when the
 computer starts again.
+
+## Bluetooth
+
+| Setting | |
+|---|---|
+| `/dev/bluetooth/settings on` | whether the radio is on: `true` at first. Off, no Bluetooth keyboard or mouse works |
+| `/dev/bluetooth/settings pair_without_number` | `false` at first: a keyboard or mouse on which you can't type a number must be very close to be paired. With `true`, it can be anywhere |
+
+```
+kshell> set /dev/bluetooth/settings on false
+on is false
+```
+
+They count at once, and the computer remembers them. In `/settings/system` they have the same names, in `bluetooth`,
+and a change made there counts only when the computer starts again. Pairing itself isn't built yet.
 
 ## Passwords
 

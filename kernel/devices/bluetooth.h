@@ -45,6 +45,7 @@ typedef struct {
     void (*search_ended_event)(Device *);
     void (*type_number_event)(Device *, uint32_t number);
     void (*paired_event)(Device *, Error, const BluetoothPairing *);
+    void (*connected_event)(Device *, const BluetoothAddress *, bool connected);
 } BluetoothEvents;
 
 /* ---- Calls: from the module to the driver ----
@@ -126,6 +127,14 @@ static inline void bluetooth_paired_event(Device *d, Error error,
                                           const BluetoothPairing *pairing)
 {
     DEVICE_EVENT(BluetoothEvents, d, paired_event, (d, error, pairing));
+}
+
+/* A peer of the list connected or disconnected. Its address is the permanent one. For one that is
+ * being paired, it may come before the paired event. */
+static inline void bluetooth_connected_event(Device *d, const BluetoothAddress *address,
+                                             bool connected)
+{
+    DEVICE_EVENT(BluetoothEvents, d, connected_event, (d, address, connected));
 }
 
 #endif

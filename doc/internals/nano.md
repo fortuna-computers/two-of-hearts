@@ -566,6 +566,7 @@ turns the radio on and off and searches. It can't pair: `bluetooth_pair` gives `
 `bluetooth_set_paired` takes only an empty list.
 
 - **The device** `ESP32-C6 Bluetooth` appears when the C6 is ready, 1.9 s after the start, with the radio off.
+  The module [bluetooth](bluetooth.md) then turns it on, unless its settings say no.
 - **Radio on** takes about 0.1 s, in the background. A search asked for meanwhile begins, and its time
   counts, once the radio is on.
 - **Searching.** The C6 listens for 30 ms of every 300, so that the Wi-Fi keeps its connection. A peer

@@ -39,7 +39,7 @@ static const Invented invented[] = {
 /* Covers all below, and is held during the events and the calls to input.c, which never calls
  * back. */
 static Lock bt_lock;
-static Device *device;
+static Device *device;  /* NULL before start() has added it, and from stop() on */
 static Thread *thread;  /* NULL when it isn't running */
 static Thread *stopper; /* waits for the thread to end, or NULL */
 
@@ -115,6 +115,11 @@ static void set_connected(int peer, bool connected)
     peers[peer].connected = connected;
     log_info("bt", "%s %s", invented[peer].name, connected ? "connected" : "disconnected");
     invented[peer].connect(connected);
+    if (device) { /* not while the driver stops */
+        BluetoothPeer p = describe(peer);
+
+        bluetooth_connected_event(device, &p.address, connected);
+    }
 }
 
 /* Makes each peer what the list says: the ones no longer in it disconnect now, and the ones
@@ -402,6 +407,7 @@ static Error start(void);
 static void stop(void)
 {
     lock(&bt_lock);
+    device = NULL;
     turn_off();
     stopper = thread_self();
     wake();
@@ -431,16 +437,19 @@ static Error start(void)
     turn_off(); /* also sets each peer's time to NOT_DUE before the first thread */
     unlock(&bt_lock);
 
-    device = device_add(&bt_driver.common, "PC Bluetooth", NULL);
-    if (!device)
+    Device *added = device_add(&bt_driver.common, "PC Bluetooth", NULL);
+    if (!added)
         return ERROR_NO_MEMORY;
 
     lock(&bt_lock);
+    device = added;
     thread = thread_create("bt", run_bt, NULL, STACK, PRIORITY_HIGH);
     bool created = thread != NULL;
+    if (!created)
+        device = NULL;
     unlock(&bt_lock);
     if (created)
         return OK;
-    device_remove(device);
+    device_remove(added);
     return ERROR_NO_MEMORY;
 }

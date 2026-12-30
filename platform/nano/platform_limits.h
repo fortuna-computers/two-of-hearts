@@ -28,6 +28,7 @@
 /* ---- Threads ---- */
 
 #define AUDIO_STACK_SIZE (4 * 1024)
+#define BLUETOOTH_STACK_SIZE (4 * 1024)
 #define DRIVERS_STACK_SIZE (8 * 1024)
 #define FS_STACK_SIZE (8 * 1024)
 #define INPUT_STACK_SIZE (4 * 1024)

@@ -6,7 +6,13 @@ Decided before: DECISIONS "Bluetooth pairing: `/dev/bluetooth`", "No keyboard at
 
 ## Code map
 
-(7.16.1 creates it.)
+Behavior: `doc/internals/bluetooth.md`.
+
+- `kernel/bluetooth/bluetooth.c`: the driver's events, the thread, the settings, the folder `/dev/bluetooth`, the part.
+- `kernel/bluetooth/paired.h`, `paired.c`: the list, its bytes in the NVRAM, the database `paired`.
+- `kernel/bluetooth/internal.h`: the lock, and waking the thread.
+- `kernel/devices/bluetooth.h`: the driver's interface. `platform/pc/bt.c`, `platform/nano/bt.c`: the drivers.
+- Tests: `test/kernel/bluetooth-paired.c` (fake radio and NVRAM), `test/pc/bt.c` (the emulator's driver), `test/user/bluetooth.py`.
 
 ## Decisions
 

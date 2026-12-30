@@ -9,6 +9,7 @@ their names, sizes and errors are those of [nvram.h](drivers.md#nvramh). Only th
 | Value | Of |
 |---|---|
 | `secrets-key` | [`/settings/secrets`](settings.md#the-secrets) |
+| `bt-paired` | [bluetooth](bluetooth.md#in-the-nvram): what is paired |
 
 - From threads only, and never from a driver's events, since a call may wait for a restart.
 - Programs can't reach it.

@@ -958,3 +958,7 @@
   title: "`net`: `/net/interfaces`, `/net/settings`, and the driver's call for the computer's name"
   parent: "7.15"
   done: 2026-12-30
+- id: "7.16.1"
+  title: "`bluetooth`: `/dev/bluetooth/paired`, kept in the NVRAM, and its settings"
+  parent: "7.16"
+  done: 2026-12-30

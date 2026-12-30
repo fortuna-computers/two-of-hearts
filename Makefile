@@ -71,7 +71,7 @@ $(PROGRAM_LIBRARY): $(call object,$(wildcard library/*.c)) library
 	$(AR) rcs $@ $(filter %.o,$^)
 
 KERNEL   := $(call object,$(filter-out $(NOT_BUILT),\
-              $(wildcard kernel/*.c kernel/audio/*.c kernel/copy/*.c kernel/fs/*.c kernel/input/*.c kernel/input/layouts/*.c kernel/net/*.c kernel/pc-link/*.c kernel/process/*.c kernel/resolver/*.c kernel/settings/*.c kernel/utilities/*.c kshell/*.c platform/pc/*.c \
+              $(wildcard kernel/*.c kernel/audio/*.c kernel/bluetooth/*.c kernel/copy/*.c kernel/fs/*.c kernel/input/*.c kernel/input/layouts/*.c kernel/net/*.c kernel/pc-link/*.c kernel/process/*.c kernel/resolver/*.c kernel/settings/*.c kernel/utilities/*.c kshell/*.c platform/pc/*.c \
                 third_party/fatfs/*.c third_party/monocypher/*.c) platform/shared/elf-check.c platform/shared/given-memory.c platform/shared/text-grid.c platform/shared/tone.c))
 PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/graphics.c test/pc/text-grid.c test/pc/input.c test/pc/input-stream.c test/pc/disk.c test/pc/card-folder.c test/pc/partition.c test/pc/fat.c \
               test/pc/fat-write.c test/pc/fs-saving.c test/pc/fs.c test/pc/rtc.c test/pc/nvram.c \

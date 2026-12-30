@@ -1693,7 +1693,7 @@ The connection was lost. The driver doesn't try again: the module decides when.
 
 `kernel/devices/bluetooth.h`. Searching and pairing. A paired keyboard or mouse that
 connects is announced by its own driver, as an ordinary [keyboard](#keyboardh) or
-[mouse](#mouseh). Remembering the pairings belongs to the module.
+[mouse](#mouseh). Remembering the pairings belongs to the module, [bluetooth](bluetooth.md).
 
 Calls: [`bluetooth_set_on`](#bluetooth_set_on),
 [`bluetooth_set_paired`](#bluetooth_set_paired), [`bluetooth_search`](#bluetooth_search),
@@ -1702,7 +1702,8 @@ Calls: [`bluetooth_set_on`](#bluetooth_set_on),
 Events, always from a thread: [`bluetooth_nearby_event`](#bluetooth_nearby_event),
 [`bluetooth_search_ended_event`](#bluetooth_search_ended_event),
 [`bluetooth_type_number_event`](#bluetooth_type_number_event),
-[`bluetooth_paired_event`](#bluetooth_paired_event).
+[`bluetooth_paired_event`](#bluetooth_paired_event),
+[`bluetooth_connected_event`](#bluetooth_connected_event).
 
 The radio starts off. While it is off, all calls but the first two give
 `ERROR_BAD_REQUEST`.
@@ -1864,6 +1865,19 @@ with. This is the one to keep.
 
 - `ERROR_BLUETOOTH_NOT_PAIRED`: a wrong number, or a peer that refused or went away.
 - `ERROR_BLUETOOTH_NO_NUMBER`: the number was required, and the peer paired only without it.
+
+### bluetooth_connected_event
+
+```c fragment
+void bluetooth_connected_event(Device *d, const BluetoothAddress *address,
+                               bool connected);
+```
+
+A peer of the list of `bluetooth_set_paired` connected or disconnected, also because the radio
+was turned off or the list has it no longer. `address` is the permanent one, and valid only during
+the event. It comes only for changes, and not while the driver stops: then all are disconnected.
+
+For a peer that is being paired, it may come before the `bluetooth_paired_event`.
 
 ## rtc.h
 

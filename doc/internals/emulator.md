@@ -4,7 +4,7 @@ The kernel running on a Linux PC as an ordinary program. It is the same `kernel/
 the board, over the PC's version of the [platform interface](platform.md), in
 `platform/pc/`. So far it has a [screen](#screen), a keyboard, a mouse, a
 [clock and NVRAM](#clock-and-nvram), [sound](#sound), an [SD card](#sd-card), a
-[network](#network), [Wi-Fi](#wi-fi) and [Bluetooth](#bluetooth), but nothing that uses them, and no other devices. It
+[network](#network), [Wi-Fi](#wi-fi) and [Bluetooth](#bluetooth), and no other devices. It
 can start one [program](#programs), given in the command line.
 
 ## Starting and stopping
@@ -422,7 +422,8 @@ is `ERROR_WIFI_NOT_IN_RANGE`.
 ## Bluetooth
 
 Always there, driven through `bluetooth.h` as any other (see
-[Drivers](drivers.md#bluetoothh)). The peers are invented:
+[Drivers](drivers.md#bluetoothh)). The module [bluetooth](bluetooth.md) turns its radio on at the start, but
+doesn't search or pair yet. The peers are invented:
 
 | Name | Address | Kind | Signal | Pairing |
 |---|---|---|---|---|
@@ -448,7 +449,7 @@ When the number is required, the mouse and the simple keyboard end with
 - A restart of the driver leaves the radio off, with an empty list.
 - Tests make the next pairing that starts fail, as with a wrong number, with
   `bt_fail_next_pairing()`.
-- The log tells each peer connected and disconnected.
+- The log tells each peer connected and disconnected, and `bluetooth_connected_event` tells the module.
 
 ## Programs
 

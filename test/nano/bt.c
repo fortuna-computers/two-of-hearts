@@ -75,12 +75,19 @@ static void paired_event(Device *d, Error error, const BluetoothPairing *pairing
     atomic_fetch_add(&wrong, 1);
 }
 
+static void connected_event(Device *d, const BluetoothAddress *address, bool connected)
+{
+    (void)d, (void)address, (void)connected;
+    atomic_fetch_add(&wrong, 1);
+}
+
 static BluetoothEvents events = {
     .common = { "bluetooth", added_event, removed_event },
     .nearby_event = nearby_event,
     .search_ended_event = search_ended_event,
     .type_number_event = type_number_event,
     .paired_event = paired_event,
+    .connected_event = connected_event,
 };
 
 /* ---- Helpers ---- */

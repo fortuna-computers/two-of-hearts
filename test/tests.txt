@@ -118,6 +118,17 @@ audio-settings:no-card test/kernel/audio-settings.c     skip
 input-settings      test/kernel/input-settings.c        fresh
 input-settings:wrong test/kernel/input-settings.c       skip
 input-settings:no-card test/kernel/input-settings.c     skip
+bluetooth-paired    test/kernel/bluetooth-paired.c      fresh
+bluetooth-paired:two test/kernel/bluetooth-paired.c      fresh
+bluetooth-paired:many test/kernel/bluetooth-paired.c      skip
+bluetooth-paired:off test/kernel/bluetooth-paired.c      skip
+bluetooth-paired:none test/kernel/bluetooth-paired.c      skip
+bluetooth-paired:unreadable test/kernel/bluetooth-paired.c      skip
+bluetooth-paired:format test/kernel/bluetooth-paired.c      skip
+bluetooth-paired:cut test/kernel/bluetooth-paired.c      skip
+bluetooth-paired:longer test/kernel/bluetooth-paired.c      skip
+bluetooth-paired:nine test/kernel/bluetooth-paired.c      skip
+bluetooth-paired:twice test/kernel/bluetooth-paired.c      skip
 ramdisk             test/kernel/ramdisk.c               skip
 ramdisk-shared      test/kernel/ramdisk-shared.c        skip
 ipc                 test/kernel/ipc.c                   skip

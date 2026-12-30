@@ -161,11 +161,6 @@
       designed: true
       design: .claude/modules/kernel/bluetooth.md
       subtasks:
-        - id: "7.16.1"
-          title: "`bluetooth`: `/dev/bluetooth/paired`, kept in the NVRAM, and its settings"
-          planned: true
-          model: opus
-          needs: ["7.10.2", "7.10.3"]
         - id: "7.16.2"
           title: "`bluetooth`: `nearby`, and pairing by adding to `paired`"
           planned: true

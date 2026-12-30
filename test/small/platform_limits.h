@@ -33,6 +33,7 @@
  * gives each thread 256 KB, whatever it asks for. */
 
 #define AUDIO_STACK_SIZE (2 * 1024)        /* 984, without a fault of the driver */
+#define BLUETOOTH_STACK_SIZE (4 * 1024)    /* 804 with nothing paired; a write to the NVRAM not measured */
 #define DRIVERS_STACK_SIZE (2 * 1024)      /* used 1320 bytes */
 #define FS_STACK_SIZE (4 * 1024)           /* 2608 */
 #define INPUT_STACK_SIZE (2 * 1024)        /* 392 idle, on the Nano without a keyboard */
