@@ -634,7 +634,7 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 Not in the list: the kernel utilities, reusable code for drivers and modules (DECISIONS "Kernel utilities"), the drivers' common part, the platform interface, the log and crash code (below the modules); kshell (beside them).
 
 Open:
-- `screen`: whether it also chooses who gets the input, or only delivers it to the window the WM chose; who draws the mouse pointer; how programs reach the keyboard and screen when no window is involved (full-screen games, no WM running).
+- `screen`: whether it also chooses who gets the input, or only delivers it to the window the WM chose; who draws the mouse pointer; how programs reach the keyboard and screen when no WM is running (games always run inside it: DECISIONS "Games run inside the window manager"); whether kshell's `run` still leaves a full-screen game paused ("Kshell").
 
 ### The module `introspection`
 

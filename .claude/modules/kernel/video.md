@@ -9,7 +9,7 @@ Two modes, each with a 4:3 and a widescreen version (DECISIONS "Two video modes,
 | Mode | 4:3 | Widescreen | Color |
 |---|---|---|---|
 | GUI | 800x600 at 60 Hz (40 MHz pixel clock), one framebuffer | 960x540 at 60 Hz (37.125 MHz pixel clock, from the APLL) if the monitor takes it, else 848x480 (32 MHz) | 256-color palette |
-| Game | 320x240, double buffered | 320x180, double buffered | own 256-color palette, also in a window |
+| Game | 320x240 at 2x, filling a 640x480 signal | 320x240 at 2x (640x480) in the middle of 960x540: black bars of 160 pixels at the sides, 30 at the top and bottom | own 256-color palette, also in a window |
 
 Widescreen timings (front porch, sync, back porch; both syncs positive), chosen in 2.2.4.1:
 
@@ -188,17 +188,21 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **2026-12-23, What gives if 960x540 is too tight (2.2.4.2).** (Andre.) The copy limit: if the slowest buffer passes 90% of its time while the other core copies 18 MB/s, 960x540 stays, and on widescreen the OS holds its own big copies to the highest speed that passes (about 9, 14 and 18 MB/s are tried, a minute each). Only if even 9 fails is 848x480 considered. Why: 960x540 is exactly 2x2 on a 1080p monitor, and the OS paces its copies anyway. Rejected: going to 848x480 at once; accepting anything with no late buffer, which leaves less room for what the real OS adds.
 
-- **2026-12-30, The driver `graphics` can't assume a framebuffer that the CPU reaches.** (Andre.) The video may be a separate chip, reached by SPI or a parallel bus. How the interface changes is open ("Video on another board").
+- **2026-12-30, The driver `graphics` can't assume a framebuffer that the CPU reaches.** (Andre.) The video may be a separate chip, reached by SPI or a parallel bus. So (Claude's proposal, agreed the same day):
+  - `copy`, "show these pixels in this rectangle", becomes required, and is a command that can be sent to the card. The framebuffer's address becomes optional.
+  - A pixel stays one byte with a palette number, also where there are fewer colors: the driver packs them.
+  - The card's memory may be very small. The buffers of the windows, and of games, are in the computer's memory; room for them on the card is a plus that nothing may count on.
+  - Until 5.5 or a task before it changes it, `kernel/devices/screen.h` has the older interface.
 
-- **2026-12-30, What the driver supports: 960x540, and 320x240 on both shapes of monitor.** (Andre.) 960x540 because it was tested (2.2.4, 2.2.5). Games get 320x240 on 4:3, and also on widescreen with black bars at the sides; the exact size may change to what fits both best (open, below).
+- **2026-12-30, What the driver supports: 960x540, and 320x240 on both shapes of monitor.** (Andre.) 960x540 because it was tested (2.2.4, 2.2.5). Games are always 320x240, for now: at 2x on a 640x480 signal on 4:3, and at 2x inside 960x540 on widescreen, with black bars all around. Why: one size for every game, sharp pixels, and no change of signal on widescreen when a game opens. Rejected: inside 848x480 (bars only at the sides, but not sharp on a 1080p monitor); 360x270 (an unusual size that doesn't fill 4:3). Replaces the game mode of 320x180.
 
-- **2026-12-30, Other video hardware may be much more modest, or better.** (Andre.) The minimum isn't defined; perhaps 320x200 with 2 bits per pixel, if it doesn't make much extra work. Some day 1024x768 with 16 bits, perhaps with an FPGA. Neither is to be supported now, only kept in mind.
+- **2026-12-30, Other video hardware may be much more modest, or better.** (Andre.) The minimum isn't defined; perhaps 320x200 with 2 bits per pixel, if it doesn't make much extra work. Some day 1024x768 with 16 bits, perhaps with an FPGA. Neither is to be supported now, only kept in mind; 16 bits, which has no palette and changes all the drawing code, waits for that hardware.
 
 ## Open design questions
 
 - **A text mode in the driver.** Andre wants it (2026-12-30), in the driver and not in the module, so that each implementation chooses its own way to show text. It has its own design session (5.14). It goes against DECISIONS "No dumb terminal and no text mode", which that session updates.
 
-- **Video on another board (offboard), which the CPU can't write to directly.** Raised by Andre, 2026-12-27. That it must be possible is decided (2026-12-30, above); how is not: he leans towards the direction below. Until then the entries "The screen driver's calls" and "One framebuffer, shared with kshell" (DECISIONS) still hold.
+- **Video on another board (offboard), which the CPU can't write to directly.** Raised by Andre, 2026-12-27. That it must be possible, and that `copy` is the basic call, is decided (2026-12-30, above); the rest below is not. Until the code changes, the entries "The screen driver's calls" and "One framebuffer, shared with kshell" (DECISIONS) still hold.
   - The problem: `set_mode` in `kernel/devices/screen.h` must return the address of a framebuffer. A card over SPI has none to give, and may be too slow to send every frame.
   - The direction: only pixels cross the link, never drawing commands (as DECISIONS "Windows are split between the kernel and the WM"). The basic call becomes "show these pixels in this rectangle"; direct access to the framebuffer becomes optional, for full-screen games on the Nano. Optional calls to fill a rectangle and to move one within the screen (scrolling, dragging). The driver says how fast its link is.
   - The link: designed for 1 MB/s or more, so SPI (1 bit) at 10 MHz at least; 4-bit SPI at 20 MHz (10 MB/s) is comfortable. Plus a "ready" line from the card.
@@ -207,7 +211,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
   - Still to discuss: how kshell draws and the crash call works without a framebuffer; reading `/dev/screen/pixels` (a copy in the computer's RAM, or the card sends it back); two pictures for games; the system palette with 16 colors; windows and dialogs that fit 320x240.
   - Best settled before 5.5 is planned and before `/dev/screen` (7.17) is designed: today only the emulator's driver and kshell use the interface.
 - **Where the settings of the old Ctrl+F12 menu go**: the terminal's (font, cursor, colors, bell), the monitor's shape, the keyboard layout, Wi-Fi and Bluetooth pairing. Applications in the GUI; with the window manager. The first Bluetooth keyboard needs a way to be paired without one.
-- **The signal that carries each game mode.** Claude's pick: 640x480 on 4:3 (320x240 at 2x; 320x180 at 2x with bars). On widescreen, the GUI's signal: at 960x540, 320x180 at 3x fills it and 320x240 at 2x has bars all around; at 848x480 both go at 2x, with bars. Check on the monitor.
+- **The signal of the game mode.** Settled above for 4:3 and 960x540. Left: a widescreen monitor that only takes 848x480 (320x240 at 2x fits there, with bars at the sides), and trying 640x480 on the monitor.
 - **Writing to the internal flash shifts the picture (2.2.3.2).** Either the OS restarts the video after each write, or the code runs from PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`), which can leave the cache on during the writes, for more PSRAM traffic. Not tried.
 - **To test: doubling a game's 320x240 in the palette lookup**, instead of copying it at 640x480, which at 60 frames/s would use the whole 18 MB/s (by calculation), twice the limit on widescreen.
 - **To test: a windowed game at 2x read directly from its own buffer** by the palette lookup, which already changes palettes inside a window, instead of being copied to the framebuffer. For one window only: the lookup has a hard deadline.
