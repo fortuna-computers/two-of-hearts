@@ -13,7 +13,8 @@
 # conflicts_with  Tasks it must not be developed at the same time as, e.g. ["2.3"]: they touch the same
 #             code and would conflict in git. Either way round is enough. A group covers its subtasks.
 #             Set when the plan is written.
-# needs_user  Why it can't be done without the user.
+# needs_user  Why it can't be done without the user. When the user must be there, it says what for: what they
+#             press, plug, look at or decide, and whether from the start or only at the end.
 # skipped     Why its development stopped, with the question for the user. It goes when that is resolved.
 # later       true: left for a future that may never come. On a group it holds everything below.
 # subtasks    They make the task a group, which is never developed itself: it has no `planned`.
@@ -40,14 +41,14 @@
           title: Bluetooth LE mouse, when Andre has one
           designed: true
           planned: true
-          needs_user: Andre must be there, with a Bluetooth LE mouse, when he has one
+          needs_user: "Andre must be there, when he has a Bluetooth LE mouse: to put it in pairing mode, and to move it, click and turn its wheel while the test shows what arrives"
     - id: "2.9"
       title: The clock and its battery
       subtasks:
         - id: "2.9.2"
           title: "The time survives power-off: with an ML2032 on the battery connector, or a DS3231 module on the Qwiic connector"
           designed: true
-          needs_user: Andre must be there, with an ML2032 cell or a DS3231 module
+          needs_user: "Andre must be there: to choose between the ML2032 cell and the DS3231 module and buy it, to connect it to the board, and to cut the power for real and turn it on again, which no script can do"
 - id: "3"
   title: PC link and test tools
   subtasks:
@@ -136,7 +137,7 @@
           planned: true
           model: opus
           needs: ["5.7.1", "5.7.2"]
-          needs_user: Andre must be there
+          needs_user: "Andre must be there, at the end: to type on the USB keyboard and see its Caps Lock light, to move and click the mouse, and to plug and unplug both, also with a key held and through the hub"
     - id: "5.8"
       title: Bluetooth keyboard and mouse
       subtasks:
@@ -146,21 +147,21 @@
           planned: true
           model: opus
           needs: ["5.8.3"]
-          needs_user: Andre must be there
+          needs_user: "Andre must be there, at the end: to put the RK302 in pairing mode, to switch it off and on when the test asks, and to press a key to see whether it comes back"
         - id: "5.8.5"
           title: "Nano: the driver `bt_keyboard`"
           designed: true
           planned: true
           model: opus
           needs: ["5.7.1", "5.8.4"]
-          needs_user: Andre must be there
+          needs_user: "Andre must be there, at the end: to type on the RK302 and see its Caps Lock light, to switch it off with a key held, and to say whether any key is lost or late in 5 minutes of typing"
         - id: "5.8.6"
           title: "Nano: the driver `bt_mouse`"
           designed: true
           planned: true
           model: opus
           needs: ["5.8.5"]
-          needs_user: Andre must be there, with a Bluetooth LE mouse
+          needs_user: "Andre must be there, when he has a Bluetooth LE mouse: to put it in pairing mode, to move it, click and turn its wheel, to switch it off and on, and to say whether the movement feels smooth"
     - id: "5.10"
       title: Network and Wi-Fi on the Nano
       subtasks:
@@ -194,7 +195,7 @@
           planned: true
           model: opus
           needs: ["2.8.2", "5.10.3"]
-          needs_user: Andre must be there
+          needs_user: "Andre must be there, from the start: to plug and unplug the network cable and press BOOT, which share a pin. The first try, about 10 times, decides how the driver is written, and the final test repeats it"
 - id: "6"
   title: Emulator and its kernel drivers
   subtasks:
@@ -345,7 +346,7 @@
           planned: true
           model: opus
           needs: ["5.8.5", "7.16.4"]
-          needs_user: Andre must be there
+          needs_user: "Andre must be there: to press BOOT, to put the RK302 in pairing mode, to hold it close and then 1 m away (it settles how strong \"close\" is), and to switch it off and on, let it sleep and wake it with a key"
         - id: "7.16.6"
           title: The message of `/dev/bluetooth/first_keyboard` on the screen, without kshell
           model: opus
