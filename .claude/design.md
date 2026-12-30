@@ -312,7 +312,7 @@ To test early:
 - Copying a rectangle returns at once; the graphics driver cuts it into pieces, sends them at the pace the video can take, and says when it is done (DECISIONS "The screen driver paces the copies").
 - Hardware shared by several drivers: the I2C bus does one exchange at a time; Wi-Fi and Bluetooth restart together on the Nano only when the fault is in the C6 below them.
 - Each driver starts after the one it `uses`, such as the RTC after the I2C bus, whatever the order of the platform's list, and they stop backwards. One that fails at start doesn't stop the computer: the log says so and the rest goes on, even without a screen.
-- After a kernel crash the normal calls can't be trusted. Two device types have a few extra crash calls, which use no interrupts, locks or memory allocation and start the hardware again from zero: disk (read and write sectors) and screen (take the framebuffer over for kshell). They answer "not available" if the board can't do it, and kshell goes on without them (DECISIONS "Crash calls in three kinds of drivers"). The cable has no driver: `console_read` and `console_write` always work (DECISIONS "The cable is only for kshell and the PC link (3.3)").
+- After a kernel crash the normal calls can't be trusted. Two device types have a few extra crash calls, which use no interrupts, locks or memory allocation and start the hardware again from zero: disk (read and write sectors) and `graphics` (start the video in the text mode, for kshell). They answer "not available" if the board can't do it, and kshell goes on without them (DECISIONS "Crash calls in three kinds of drivers"). The cable has no driver: `console_read` and `console_write` always work (DECISIONS "The cable is only for kshell and the PC link (3.3)").
 - What goes in a driver (DECISIONS "What a driver is"): a thin layer of code that isn't shared, behind the same interface on every platform, through which the kernel modules reach the hardware. The test for each one: the Nano, a Pico W, an ESP32-S3, an STM32 and a PC booted directly. Code goes above the drivers only if all of them can share it; if even one can't, it goes in the driver. The emulator counts less, because it works differently. Drivers of different platforms may still share source files (USB HID, a DS3231, connections over socket calls); the kernel never sees it.
 - Built in, with all platform code in a folder per platform (DECISIONS):
 
@@ -325,7 +325,7 @@ platform/shared/     files used by the drivers of more than one platform or conn
 
 #### Graphics
 
-The driver of the type `graphics` (`screen` in the code until 14.1; DECISIONS "The driver is `graphics`, the module is `screen`") knows only a full-screen picture; windows, fonts and the mouse pointer belong to the layers above (DECISIONS "The screen driver's calls").
+The driver of the type `graphics` (`screen` in the code until 14.1; DECISIONS "The driver is `graphics`, the module is `screen`") knows only a full-screen picture, or a grid of characters; windows, their fonts and the mouse pointer belong to the layers above (DECISIONS "The screen driver's calls").
 
 | Call | What it does |
 |---|---|
@@ -333,7 +333,8 @@ The driver of the type `graphics` (`screen` in the code until 14.1; DECISIONS "T
 | Set the mode | Size, colors, and one picture (GUI) or two (full-screen games). The framebuffer grows or shrinks to fit, and may move: returns, if the CPU can reach it, the address of the first pixel, the bytes per line and, with two pictures, where the second starts. One byte per pixel: (x, y) is at `address + y * bytes_per_line + x` |
 | Show the other picture | With two: from the next frame on, so the picture never changes halfway |
 | Set the palette | Optional. Some or all of the mode's colors (at most 256), at the next frame |
-| Crash call | Takes the framebuffer over for kshell, after a kernel crash; "not available" if the board can't |
+| Text mode | A grid of characters with colors, and a cursor; each driver shows it in its own way (14.4, in design) |
+| Crash call | Starts the video again in the text mode, for kshell, after a kernel crash; "not available" if the board can't |
 | Game rectangle | Optional. A game in a window: its 320x240 buffer, palette and position; the driver shows it at 2x where the desktop has the key color. Only one at a time |
 | Copy a rectangle | From any memory to a picture; says when it is done. Can skip the pixels of one transparent color |
 | Fill a rectangle | Optional. With one color; says when it is done |
@@ -343,11 +344,11 @@ The driver of the type `graphics` (`screen` in the code until 14.1; DECISIONS "T
 - Without the optional calls, the module fills through `copy`, and a windowed game gets the nearest colors of the desktop's palette.
 - The driver calls the kernel at every frame, so games and animations keep pace with the monitor.
 - Colors are given as 24-bit RGB; the driver rounds them to what it has (12 bits on the Nano).
-- There is only one framebuffer, and it belongs to the driver, which gets its memory from the kernel's memory function, so it is counted in one place (DECISIONS "One framebuffer, shared with kshell").
-- After a crash in a small mode, such as a game's, kshell takes the memory it needs for the GUI's mode without asking for it, since no program will run again: free memory first, and the programs' if there isn't enough; never the kernel's own data or the log, which are what one wants to look at (DECISIONS "One framebuffer, shared with kshell"). To find it, it reads the kernel's memory lists, checking each pointer. If it finds no piece big enough, it stays in the small mode.
+- There is only one framebuffer, and it belongs to the driver, which gets its memory from the kernel's memory function, so it is counted in one place.
+- Kshell uses the text mode, also after a crash (`modules/kernel/video.md` "Decisions"). Until 14.5, and 14.8 on the Nano, the code has the older way: kshell draws in the framebuffer, and the crash call gives it one.
 - `/dev/screen/pixels` is the framebuffer being shown.
 - Standard settings: `width`, `height`, `modes` (read-only), `palette`.
-- Kshell always uses the GUI's mode and draws on the same framebuffer. With a full-screen game running, opening it changes the mode, and closing it changes back; the kernel then has everything redrawn.
+- With a full-screen game running, opening kshell changes to the text mode, and closing it changes back. Whether the picture underneath stays by itself depends on the driver; on the Nano it does.
 
 #### Keyboard and mouse
 
@@ -593,7 +594,7 @@ How it reaches things (DECISIONS "How kshell reaches things"):
 
 | | Kernel alive | Kernel crashed |
 |---|---|---|
-| Display | through the video driver, borrowed from its module | its crash call, if the video still runs or can be restarted |
+| Display | through the video driver, borrowed from its module | its crash call, which starts the video again in the text mode |
 | Cable | `console_write` and `console_read`, of the platform interface | the same |
 | Keyboard | through its driver, borrowed from its module | not available; keys come from the PC, by the cable |
 | Resources | the kernel's calls, with a time limit | not available |
@@ -601,7 +602,7 @@ How it reaches things (DECISIONS "How kshell reaches things"):
 | SD card | through the kernel | not available (DECISIONS "After a crash, kshell doesn't read the card") |
 
 - If a call runs out of time (the kernel is stuck but didn't crash), kshell offers to switch to the crashed way.
-- **Display**: kshell draws on the system's framebuffer, whatever is on it. Opened normally, it changes to the GUI's mode if needed; on closing, the kernel changes back and has everything redrawn. After a crash it just takes the framebuffer (DECISIONS "One framebuffer, shared with kshell"). It has its own font and palette, so it depends on nothing else. Its text drawing also serves the crash message and the start of the system.
+- **Display**: kshell gives characters to the driver's text mode, and closing it goes back to the mode that was there (`modules/kernel/video.md` "Decisions"). The crash message and the start of the system show the same way.
 - To test: that the display survives a kernel crash. The palette is looked up by the CPU in the video's interrupt, so that interrupt has to keep running, or the video be started again.
 
 ### Log

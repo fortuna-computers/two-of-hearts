@@ -224,6 +224,10 @@
       needs: ["5.7.3", "5.8.5", "7.12.2"]
       needs_user: Postponed; it can't be done without Andre
       later: true
+    - id: "7.29"
+      title: "The terminal: codes and keys on top of the text mode of `graphics`, for the shell, and later for the window manager's terminal window"
+      model: opus
+      needs: ["14.4"]
     - id: "7.14"
       title: "`audio`"
       subtasks:
