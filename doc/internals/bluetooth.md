@@ -1,12 +1,14 @@
 # Bluetooth
 
-The module `bluetooth` turns the radio on, remembers which keyboards and mice are paired, and shows it all in
-`/dev/bluetooth`. A paired keyboard types as any other, in [`/dev/keyboard/events`](input.md). It is in
+The module `bluetooth` turns the radio on, searches for keyboards and mice, pairs them, remembers them, and shows it all
+in `/dev/bluetooth`. A paired keyboard types as any other, in [`/dev/keyboard/events`](input.md). It is in
 `kernel/bluetooth/`, above a driver of [bluetooth.h](drivers.md#bluetoothh).
 
-Searching and pairing aren't built yet, so for now the list only has what the NVRAM already had.
+On the Nano the driver can't pair yet: an entry added there ends as `failed`, with `not supported`.
 
+- [/dev/bluetooth/nearby](#devbluetoothnearby)
 - [/dev/bluetooth/paired](#devbluetoothpaired)
+- [Pairing](#pairing)
 - [/dev/bluetooth/settings](#devbluetoothsettings)
 - [The part bluetooth](#the-part-bluetooth)
 - [In the NVRAM](#in-the-nvram)
@@ -16,10 +18,37 @@ Searching and pairing aren't built yet, so for now the list only has what the NV
 It stays during a restart of the driver, and also if that fails. When the device goes away for good, what was open
 gives `ERROR_GONE`. Only the first radio is used.
 
+## /dev/bluetooth/nearby
+
+A [database](database.md) of what a search finds, at most 64, in the order in which they were found. The key is the
+address:
+
+```toml
+["C4:12:F5:0A:33:01"]
+name = "Rii RK302"
+kind = "keyboard"
+signal = -52
+close = true
+```
+
+| Key | |
+|---|---|
+| `name` | empty until it tells |
+| `kind` | `keyboard`, `mouse` or `other` |
+| `signal` | how strong it is heard, in dBm, the average of a second. Missing if not known |
+| `close` | whether `signal` is -60 or more: it is so near that it may pair without a number |
+
+- **The computer searches while somebody has it open**, also only to subscribe, and stops when the last one closes it.
+  With the radio off it is empty, and the search begins when the radio is on.
+- **Who is silent for 10 s leaves it.** The time of a pairing doesn't count, since nothing is searched meanwhile. A 65th
+  takes the place of the one silent for longest.
+- What is connected isn't found by a search, so it leaves too.
+- It can't be changed: the flush gives `ERROR_NOT_SUPPORTED`.
+
 ## /dev/bluetooth/paired
 
-A [database](database.md) with one object for each that is paired, at most 8, the oldest first. The key is its address,
-in capitals:
+A database with one object for each that is paired, at most 8, the oldest first, and for those whose pairing is running
+or failed. The key is its address, in capitals:
 
 ```toml
 ["C4:12:F5:0A:33:01"]
@@ -32,7 +61,9 @@ state = "connected"
 |---|---|
 | `name` | empty if it never told |
 | `kind` | `keyboard`, `mouse` or `other` |
-| `state` | `connected`, or `away`: off, asleep or too far. It connects by itself when it comes back |
+| `state` | `connected`, or `away`: off, asleep or too far. It connects by itself when it comes back. Also `pairing` and `failed`: see [Pairing](#pairing) |
+| `number` | the 6 digits to type on it, then Enter. Only in the middle of a pairing, and only if it can type |
+| `error` | why it failed, for a person to read. Only with `failed` |
 
 - **To forget one**, remove its key. It is disconnected, and must be paired again. Several can be removed in one flush.
 - **[Subscribers](database.md#hearing-of-changes)** hear when `state` changes.
@@ -48,10 +79,88 @@ if (db_open("/dev/bluetooth/paired", OPEN_WRITE, &paired, NULL, 0) == OK) {
 }
 ```
 
-| Error of the flush | |
+| Error of the flush, when removing | |
 |---|---|
-| `ERROR_NOT_FOUND` | nothing with this address is paired |
-| `ERROR_NOT_SUPPORTED` | any other change |
+| `ERROR_NOT_FOUND` | nothing with this address is there |
+| `ERROR_NOT_SUPPORTED` | a value inside an entry was changed or removed, or an entry was moved |
+
+## Pairing
+
+Adding an empty object to `paired` pairs with that address, which must be in `nearby`. The flush returns at once, and the
+entry then tells how it goes:
+
+| `state` | |
+|---|---|
+| `pairing` | it is running. If `number` appears, it must be typed on the new keyboard |
+| `connected` | done, and kept. `away` if it left in that moment |
+| `failed` | `error` says why |
+
+This program pairs with the first keyboard that it finds:
+
+```c fragment
+Database *nearby, *paired;
+Stream *changes;
+Keys *keys;
+DbValue value = { 0 };
+char address[20], key[40], text[64] = "";
+
+db_open("/dev/bluetooth/nearby", OPEN_READ, &nearby, NULL, 0);
+db_open("/dev/bluetooth/paired", OPEN_WRITE, &paired, NULL, 0);
+
+/* Until a keyboard is there. */
+db_subscribe(nearby, "", &changes);
+while (strcmp(text, "keyboard") != 0) {
+    stream_read(changes, text, sizeof text, NULL, FOREVER);
+    db_keys_start(nearby, "", &keys);
+    while (strcmp(text, "keyboard") != 0 &&
+           db_keys_next(keys, address, sizeof address, &value) == OK) {
+        snprintf(key, sizeof key, "%s/kind", address);
+        db_get_text(nearby, key, text, sizeof text, NULL);
+    }
+    db_keys_end(keys);
+}
+stream_close(changes);
+
+db_subscribe(paired, address, &changes);
+db_set_empty(paired, address, DB_OBJECT);
+if (db_flush(paired) == OK)
+    do {
+        stream_read(changes, text, sizeof text, NULL, FOREVER);
+        snprintf(key, sizeof key, "%s/number", address);
+        if (db_get_text(paired, key, text, sizeof text, NULL) == OK)
+            show_number(text); /* "type 042317, then Enter" */
+        snprintf(key, sizeof key, "%s/state", address);
+        db_get_text(paired, key, text, sizeof text, NULL);
+    } while (strcmp(text, "pairing") == 0);
+```
+
+- **Without a number.** One that can't type it, such as a mouse, only pairs if it is `close`, or with the setting
+  `pair_without_number`. This is decided when it is added. It keeps a neighbor's keyboard out.
+- **One at a time.** The search stops meanwhile, and goes on after it.
+- **To give up**, remove the entry.
+- **To try again**, add it again. An entry that failed and was never paired isn't kept through a restart, and doesn't
+  count among the 8. There are at most 8 of these too: then the oldest goes.
+- **One that is `away` can be paired again**, such as after it forgot this computer. If that fails, the earlier pairing
+  is kept, and `failed` stays until it connects.
+- **The address may change.** If the peer was paired before with another address, that older entry goes away.
+- The number isn't in the log, only in the entry.
+
+| Error of the flush, when adding | |
+|---|---|
+| `ERROR_BAD_REQUEST` | not an address, or its value isn't an empty object |
+| | more than one was added, or one together with a removal |
+| | it is already connected, or the radio is off |
+| `ERROR_NOT_FOUND` | it isn't in `nearby` |
+| `ERROR_IN_USE` | another pairing is running |
+| `ERROR_NO_MEMORY` | 8 are paired already, and this isn't one of them |
+
+| `error` | |
+|---|---|
+| `too far: hold it closer and try again` | it can't type a number, and wasn't close |
+| `a wrong number, or it went away` | also if it refused |
+| `the radio was turned off`, `the radio stopped` | in the middle. The second: its driver restarted, or the device is gone |
+| `it took too long` | the driver didn't end it in 65 s, which also is a line in the log |
+| another | the driver's error, as text |
 
 ## /dev/bluetooth/settings
 
@@ -77,7 +186,9 @@ if (db_open("/dev/bluetooth/paired", OPEN_WRITE, &paired, NULL, 0) == OK) {
 |---|---|
 | `on`, `pair_without_number` | as in the settings. `set bluetooth.on no` in kshell is the same as a change there |
 | `radio` | what it is: `on`, `off`, or `none` while there is no device |
-| `paired` | the list: `name`, `address`, `kind` and `connected` of each |
+| `searching`, `pairing` | whether it is doing that now |
+| `paired` | the list: `name`, `address`, `kind` and `state` of each. The number isn't shown here |
+| `nearby` | the list: `name`, `address`, `kind`, `signal` (0: not known) and `close` of each |
 
 The keys of the pairings are shown nowhere.
 
@@ -102,17 +213,21 @@ the bytes are others.
 |---|---|
 | There is no value | nothing is paired |
 | Another format, or damaged | a line in the log, and nothing is paired. The next change writes over it |
-| It can't be read | a line in the log, and nothing is paired |
+| It can't be read | a line in the log, and nothing is paired. If it can be read before the next save, those old ones go in front of the new, as many as fit in the 8 |
 | It can't be written, or not be read before that | a line in the log. The change counts until the computer restarts |
 
 ## Inside
 
 - **One thread**, `bluetooth`, makes all the calls to the driver and to the NVRAM, with no lock of the module held. The
   events, the databases and the part only change the state, under the lock, and wake it. It then makes the driver what
-  the state says: first the list, then the radio.
+  the state says: it ends a pairing that was given up, gives the list, turns the radio on or off, stops or begins the
+  search, and begins a pairing. It also wakes when a time comes: 10 s of silence, or 65 s of a pairing.
+- The driver always gets the list again after a pairing, also one that failed or was given up. So it disconnects one that
+  was paired too late, and still has the earlier pairing of one that was tried again.
 - It waits for the settings and reads the list before `/dev/bluetooth` appears, so nobody finds the list empty by
   mistake.
 - After a restart the driver has no list, and its radio is off: the same steps give it both.
 - A driver that doesn't take the list is a line in the log, and the radio is turned on without it.
-- `bluetooth.c` has the events, the thread, the settings and the part; `paired.c` has the list, its bytes and its
-  database.
+- `bluetooth.c` has the events, the thread, the settings and the part; `nearby.c` the search, what it found and its
+  database; `pairing.c` the pairing that is running; `paired.c` the list, its bytes and its database; `peer.c` what the
+  two lists have in common.

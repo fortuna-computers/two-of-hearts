@@ -129,6 +129,8 @@ bluetooth-paired:cut test/kernel/bluetooth-paired.c      skip
 bluetooth-paired:longer test/kernel/bluetooth-paired.c      skip
 bluetooth-paired:nine test/kernel/bluetooth-paired.c      skip
 bluetooth-paired:twice test/kernel/bluetooth-paired.c      skip
+bluetooth-pairing   test/kernel/bluetooth-pairing.c     fresh
+bluetooth-pairing:unreadable test/kernel/bluetooth-pairing.c     skip
 ramdisk             test/kernel/ramdisk.c               skip
 ramdisk-shared      test/kernel/ramdisk-shared.c        skip
 ipc                 test/kernel/ipc.c                   skip

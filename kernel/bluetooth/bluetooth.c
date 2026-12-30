@@ -6,7 +6,9 @@
 #include <string.h>
 
 #include "bluetooth/internal.h"
+#include "bluetooth/nearby.h"
 #include "bluetooth/paired.h"
+#include "bluetooth/pairing.h"
 #include "kernel.h"
 #include "log.h"
 #include "module.h"
@@ -38,6 +40,24 @@ void bluetooth_wake(void)
     thread_wake(thread);
 }
 
+bool bluetooth_radio_is_on(void)
+{
+    return on && radio == RADIO_ON;
+}
+
+bool bluetooth_pairs_without_number(void)
+{
+    return pair_without_number;
+}
+
+/* With bluetooth_lock. why: for who was being paired. */
+static void radio_went_off(Radio now, const char *why)
+{
+    radio = now;
+    pairing_radio_off(why);
+    nearby_peers_radio_off();
+}
+
 /* ---- The events of the driver, which may hold its lock: they only change the state ---- */
 
 static void added_event(Device *d)
@@ -65,8 +85,8 @@ static void removed_event(Device *d, bool restarting)
     if (device == d) {
         device = NULL;
         is_here = restarting;
-        radio = RADIO_NONE;
         paired_all_away();
+        radio_went_off(RADIO_NONE, "the radio stopped");
     }
     unlock(&bluetooth_lock);
     bluetooth_wake();
@@ -75,16 +95,44 @@ static void removed_event(Device *d, bool restarting)
 static void connected_event(Device *d, const BluetoothAddress *address, bool connected)
 {
     lock(&bluetooth_lock);
-    if (device == d)
+    if (device == d) {
         paired_connected(address, connected);
+        pairing_connected(address, connected);
+    }
     unlock(&bluetooth_lock);
 }
 
-/* Nothing is searched or paired yet. */
-static void nearby_event(Device *d, const BluetoothPeer *peer) { (void)d, (void)peer; }
-static void search_ended_event(Device *d) { (void)d; }
-static void type_number_event(Device *d, uint32_t number) { (void)d, (void)number; }
-static void paired_event(Device *d, Error e, const BluetoothPairing *pairing) { (void)d, (void)e, (void)pairing; }
+static void nearby_event(Device *d, const BluetoothPeer *peer)
+{
+    lock(&bluetooth_lock);
+    if (device == d)
+        nearby_peers_found(peer, time_now_us());
+    unlock(&bluetooth_lock);
+}
+
+static void search_ended_event(Device *d)
+{
+    lock(&bluetooth_lock);
+    if (device == d)
+        nearby_peers_search_ended();
+    unlock(&bluetooth_lock);
+}
+
+static void type_number_event(Device *d, uint32_t number)
+{
+    lock(&bluetooth_lock);
+    if (device == d)
+        pairing_number(number);
+    unlock(&bluetooth_lock);
+}
+
+static void paired_event(Device *d, Error e, const BluetoothPairing *pairing)
+{
+    lock(&bluetooth_lock);
+    if (device == d)
+        pairing_ended(e, pairing);
+    unlock(&bluetooth_lock);
+}
 
 static BluetoothEvents events = {
     .common = { "bluetooth", added_event, removed_event },
@@ -224,6 +272,7 @@ static const struct {
     Resource *resource;
     Details details;
 } files[] = {
+    { "nearby", &nearby_peers_resource, { .type = RESOURCE_DATABASE } },
     { "paired", &paired_resource, { .type = RESOURCE_DATABASE } },
     { "settings", &settings_resource, { .type = RESOURCE_DATABASE } },
 };
@@ -280,6 +329,8 @@ static Error open_inside(void *instance, const char *inside, unsigned how, Resou
     if (how & OPEN_NEW)
         return ERROR_FILE_EXISTS;
     *resource = *inside ? files[file].resource : &folder;
+    if (*resource == &nearby_peers_resource)
+        nearby_peers_opened(); /* also when others have it open: the close comes after the last one */
     return OK;
 }
 
@@ -309,8 +360,12 @@ static Error set_radio(Device *d)
         return OK;
     Error e = bluetooth_set_on(d, wanted);
     lock(&bluetooth_lock);
-    if (e == OK && device == d)
-        radio = wanted ? RADIO_ON : RADIO_OFF;
+    if (e == OK && device == d) {
+        if (wanted)
+            radio = RADIO_ON;
+        else
+            radio_went_off(RADIO_OFF, "the radio was turned off");
+    }
     unlock(&bluetooth_lock);
     return e;
 }
@@ -321,8 +376,40 @@ static bool is_lost(Error e)
     return e == ERROR_NO_ANSWER || e == ERROR_GONE;
 }
 
-/* The list goes first, so that what is paired connects as soon as the radio is on. Without it the radio is still of
- * use. */
+/* Only an error for which the driver may be restarted stops the rest. */
+static Error tell_result(Device *d, Error e, const char *what)
+{
+    if (e == OK || is_lost(e))
+        return e;
+    log_error("bluetooth", "%s doesn't %s: %s", d->name, what, error_text(e));
+    return OK;
+}
+
+static bool radio_is_on(void)
+{
+    lock(&bluetooth_lock);
+    bool is = bluetooth_radio_is_on();
+    unlock(&bluetooth_lock);
+    return is;
+}
+
+/* The list goes before the radio, so that what is paired connects as soon as it is on. Without the list the radio is
+ * still of use. */
+static Error tell_steps(Device *d)
+{
+    Error e = tell_result(d, pairing_stop(d), "give up a pairing");
+    if (e == OK)
+        e = tell_result(d, paired_give(d), "take the list of what is paired");
+    if (e == OK)
+        e = tell_result(d, set_radio(d), "turn the radio on or off");
+    if (e != OK || !radio_is_on())
+        return e;
+    e = tell_result(d, nearby_peers_follow(d), "search");
+    if (e == OK)
+        e = pairing_follow(d); /* its entry tells what went wrong */
+    return is_lost(e) ? e : OK;
+}
+
 static Error tell_once(void)
 {
     lock(&bluetooth_lock);
@@ -331,11 +418,7 @@ static Error tell_once(void)
     unlock(&bluetooth_lock);
     if (!d || e != OK)
         return e;
-    e = paired_give(d);
-    if (e != OK && !is_lost(e))
-        log_error("bluetooth", "%s doesn't take the list of what is paired: %s", d->name, error_text(e));
-    if (!is_lost(e))
-        e = set_radio(d);
+    e = tell_steps(d);
     device_end(d);
     return e;
 }
@@ -355,7 +438,7 @@ static void tell_driver(void)
         e = tell_once();
     while (driver_retry(&recovery, e));
     if (e != OK && e != ERROR_GONE)
-        log_error("bluetooth", "the radio can't be turned on or off: %s", error_text(e));
+        log_error("bluetooth", "the driver doesn't do what it is told: %s", error_text(e));
 }
 
 static bool is_ready(void)
@@ -364,6 +447,32 @@ static bool is_ready(void)
     bool is = ready;
     unlock(&bluetooth_lock);
     return is;
+}
+
+static void check_time(void)
+{
+    uint64_t now_us = time_now_us();
+
+    lock(&bluetooth_lock);
+    nearby_peers_check_time(now_us);
+    pairing_check_time(now_us);
+    unlock(&bluetooth_lock);
+}
+
+/* Until something changes, or a time comes. */
+static void wait_for_change(void)
+{
+    lock(&bluetooth_lock);
+    uint64_t nearby_us = nearby_peers_due_us(), pairing_us = pairing_due_us();
+    unlock(&bluetooth_lock);
+    uint64_t due_us = nearby_us < pairing_us ? nearby_us : pairing_us;
+    while (!atomic_load(&changed)) {
+        uint64_t now_us = time_now_us();
+
+        if (now_us >= due_us)
+            return;
+        thread_sleep(due_us == UINT64_MAX ? FOREVER : (uint32_t)((due_us - now_us + 999) / 1000));
+    }
 }
 
 /* /dev/bluetooth comes only after the list was read, so nobody takes it for empty. */
@@ -375,11 +484,11 @@ static void run_bluetooth(void *arg)
     paired_load();
     for (;;) {
         atomic_store(&changed, false);
+        check_time();
         follow_device();
         tell_driver();
         paired_save();
-        while (!atomic_load(&changed))
-            thread_sleep(FOREVER);
+        wait_for_change();
     }
 }
 
@@ -390,7 +499,12 @@ static const Value values[] = {
     { "pair_without_number", VALUE_BOOL, &pair_without_number, .change = change_pair_without_number,
       .help = "one that can't type a number also pairs from far away" },
     { "radio", VALUE_NAMED, &radio, .names = radio_names, .help = "what it is; none: there is no Bluetooth now" },
-    { "paired", VALUE_LIST, &paired_first, .next = 0, .item = paired_values, .help = "in the order in which they were paired" },
+    { "searching", VALUE_BOOL, &nearby_peers_searching, .help = "while somebody has /dev/bluetooth/nearby open" },
+    { "pairing", VALUE_BOOL, &pairing_running, .help = "one at a time; its entry in paired tells how it goes" },
+    { "paired", VALUE_LIST, &paired_first, .next = 0, .item = paired_values,
+      .help = "in the order in which they were paired, or failed" },
+    { "nearby", VALUE_LIST, &nearby_peers_first, .next = 0, .item = nearby_peers_values,
+      .help = "in the order in which they were found" },
     { 0 },
 };
 

@@ -974,3 +974,7 @@
   title: "`net`: the clock from the internet"
   parent: "7.15"
   done: 2026-12-30
+- id: "7.16.2"
+  title: "`bluetooth`: `nearby`, and pairing by adding to `paired`"
+  parent: "7.16"
+  done: 2026-12-30

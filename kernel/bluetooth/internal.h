@@ -12,4 +12,10 @@ extern Lock bluetooth_lock;
 /* The thread, which makes every call to the driver and to the NVRAM, looks at what changed. With any lock held. */
 void bluetooth_wake(void);
 
+/* With bluetooth_lock. Is the radio on, and should it be? */
+bool bluetooth_radio_is_on(void);
+
+/* With bluetooth_lock. The setting pair_without_number. */
+bool bluetooth_pairs_without_number(void);
+
 #endif

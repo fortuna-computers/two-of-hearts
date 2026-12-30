@@ -427,8 +427,8 @@ is `ERROR_WIFI_NOT_IN_RANGE`.
 ## Bluetooth
 
 Always there, driven through `bluetooth.h` as any other (see
-[Drivers](drivers.md#bluetoothh)). The module [bluetooth](bluetooth.md) turns its radio on at the start, but
-doesn't search or pair yet. The peers are invented:
+[Drivers](drivers.md#bluetoothh)). The module [bluetooth](bluetooth.md) turns its radio on at the start,
+and searches and pairs in `/dev/bluetooth`. The peers are invented:
 
 | Name | Address | Kind | Signal | Pairing |
 |---|---|---|---|---|

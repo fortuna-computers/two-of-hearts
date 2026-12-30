@@ -38,4 +38,19 @@ void paired_all_away(void);
 /* The permanent address. One that isn't in the list is ignored. */
 void paired_connected(const BluetoothAddress *address, bool connected);
 
+/* ---- For pairing.c, with bluetooth_lock ---- */
+
+/* Is the one with this key connected, or the one with this permanent address? */
+bool paired_is_connected(const char *key, const BluetoothAddress *address);
+
+/* Its entry, new or not, begins to be paired. It ends with one of the two below, unless it is removed before, which
+ * calls pairing_give_up. ERROR_NO_MEMORY: also if there is no room for one more. */
+Error paired_begin(const BluetoothPeer *peer, Paired **begun);
+void paired_show_number(Paired *p, uint32_t number);
+void paired_succeeded(Paired *p, const BluetoothPairing *pairing, bool connected);
+
+/* error: a text that stays. undone: the driver ended it, and so this one isn't connected. An earlier pairing of it is
+ * kept. */
+void paired_failed(Paired *p, const char *error, bool undone);
+
 #endif

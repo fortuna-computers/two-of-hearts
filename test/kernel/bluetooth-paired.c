@@ -262,7 +262,8 @@ static bool part_has(unsigned number, const char *name, const char *address, con
     if (part_value_item(&value, number, data, 4) != ITEM_OK)
         return false;
     return strcmp(data[0].text, name) == 0 && strcmp(data[1].text, address) == 0 &&
-           strcmp(value.row->item[2].names[data[2].number], kind) == 0 && data[3].boolean == connected;
+           strcmp(value.row->item[2].names[data[2].number], kind) == 0 &&
+           strcmp(value.row->item[3].names[data[3].number], connected ? "connected" : "away") == 0;
 }
 
 static unsigned part_count(void)
@@ -389,7 +390,8 @@ static void test_folder(void)
     Database *folder = open_db("/dev/bluetooth", OPEN_READ), *none;
 
     CHECK(type_is(folder, "paired", DB_OBJECT) && text_is(folder, "paired/type", "database"));
-    CHECK(text_is(folder, "settings/type", "database") && type_error(folder, "pair") == ERROR_NOT_FOUND);
+    CHECK(text_is(folder, "settings/type", "database") && type_error(folder, "pair") == ERROR_NOT_FOUND &&
+          text_is(folder, "nearby/type", "database"));
     CHECK(db_close(folder) == OK);
     CHECK(db_open("/dev/bluetooth/none", OPEN_READ, &none, NULL, 0) == ERROR_FILE_NOT_FOUND);
     CHECK(db_open(PAIRED "/x", OPEN_READ, &none, NULL, 0) == ERROR_FILE_NOT_FOLDER);
@@ -444,7 +446,7 @@ static void test_refused(void)
     CHECK(change(paired, (DbChange){ .action = DB_SET, .key = FIRST "/name",
                                      .value = { .type = DB_TEXT, .text = "x" } }) == ERROR_NOT_SUPPORTED);
     CHECK(change(paired, (DbChange){ .action = DB_SET, .key = "C4:12:F5:0A:33:09",
-                                     .value = { .type = DB_OBJECT } }) == ERROR_NOT_SUPPORTED);
+                                     .value = { .type = DB_OBJECT } }) == ERROR_NOT_FOUND);
     /* All or nothing. */
     CHECK(db_remove(paired, FIRST) == OK);
     CHECK(db_change(paired, &(DbChange){ .action = DB_SET, .key = SECOND "/name",
