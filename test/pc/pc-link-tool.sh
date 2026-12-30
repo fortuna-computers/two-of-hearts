@@ -234,7 +234,30 @@ for same in (f"{start}no-such (3) crashed: read from 0x8, in position {sys.argv[
              f"{start}bad-read (3) crashed: read from 0x0, in code outside the program",
              f"3.120 test: bad-read (3) crashed: read from 0x8, in position {sys.argv[3]}"):
     check(same, same)
+
+answer = ("number      12\nname        {}\nthread 1    main: 100 bytes of stack\n            at {}\n"
+          "thread 2    decode: 100 bytes of stack\n            at {}\n")
+named = "crash, bad-read.c:5"
+for name in ("bad-read", "run-12-bad-read"):
+    text = answer.format(name, sys.argv[3], sys.argv[3])
+    if (found := nano.name_positions(text)) != answer.format(name, named, named):
+        sys.exit(f"{text}\ngave {found}")
+for same in (answer.format("bad-read", "0xffffff0", "0xffffff0"),
+             answer.format("no-such", sys.argv[3], sys.argv[3]),
+             f"            at {sys.argv[3]}\n"):
+    if (found := nano.name_positions(same)) != same:
+        sys.exit(f"{same}\ngave {found}")
 END
+
+# The same in ps of kshell, with the file of the program that the emulator runs.
+options=(--program "$BUILD/test/programs/sleep-forever.prog")
+start waiting
+options=()
+wait_text waiting.log 'sleep-forever: sleeping$'
+try 0 ' *at [A-Za-z_0-9]*, [^ ]*\.c:[0-9]*' --dir "$tmp/waiting" kshell 'ps 2'
+grep -q 'at 0x' <<<"$output" && fail "a position without a name: $output"
+kill -INT $pid
+wait $pid
 
 # Crashes: not under ThreadSanitizer, which would report them as its own.
 if [ -z "$SANITIZE" ]; then

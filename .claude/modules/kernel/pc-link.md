@@ -29,7 +29,7 @@ Each task adds its files.
 | `scripts/pc_link/resources.py` | The part of `Computer` for files, streams, blocks and databases (3.5.3.3) |
 | `scripts/pc_link/programs.py` | The part of `Computer` for programs, and who hears of their ends (3.5.3.3) |
 | `scripts/pc_link/port.py` | The Nano's port, opened without a reset; needs `pyserial` (3.5.2) |
-| `scripts/pc_link/functions.py` | The names of functions in a crash report (3.6.1.2; the Nano's, 3.5.2) |
+| `scripts/pc_link/functions.py` | The names of functions in a crash report (3.6.1.2; the Nano's, 3.5.2) and in `ps 12` (4.3.9.4) |
 | `scripts/pc-link.py` | The tool: `log`, `show`, `set`, `do`, `restart`, `test` (3.6.1.2), `kshell` (3.6.2.2), and `--nano` with `reset` (3.5.2) |
 | `scripts/pc_link/terminal.py` | The tool's command `kshell` without commands: this terminal becomes that of kshell (3.7.1.2) |
 | `scripts/pc_link/file_commands.py` | The tool's commands `ls`, `cp` and `rm` (3.6.3.1) |

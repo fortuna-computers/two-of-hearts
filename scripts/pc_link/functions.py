@@ -1,8 +1,10 @@
-"""The names of the functions in a crash report, for those that it has only as addresses."""
+"""The names of functions, for where a crash report or `ps N` of kshell has only an address."""
+import contextlib
 import hashlib
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 
 from .library import ROOT
@@ -10,6 +12,31 @@ from .nano_link import find_tool
 
 OS_ELF = ROOT / "build/nano/os/two-of-hearts.elf"
 PROGRAMS = ROOT / "build/nano/programs"
+
+
+def describe_position(addr2line, program, position):
+    """Such as "crash, bad-read.c:8", for a position in the file of a program, or None if that isn't known."""
+    if not addr2line:
+        return None
+    done = subprocess.run([addr2line, "-sf", "-e", program, position], capture_output=True, text=True)
+    names = done.stdout.splitlines()
+    if len(names) != 2 or names[0] == "??" or names[1].startswith("??"):
+        return None
+    return f"{names[0]}, {names[1].partition(' (discriminator')[0]}"
+
+
+def replace_positions(text, describe):
+    """The answer of `ps N`, with "at decode, player.c:12" in place of each "at 0x178" that
+    describe(program's name, position) knows. Any other text comes back as it is."""
+    program = re.search(r"^name +(.+?)\r?$", text, re.MULTILINE)
+    if not program:
+        return text
+
+    def change(found):
+        place = describe(program[1], found[2])
+        return found[1] + place if place else found[0]
+
+    return re.sub(r"^( +at )(0x[0-9a-f]+)(?=\r?$)", change, text, flags=re.MULTILINE)
 
 
 class EmulatorFunctions:
@@ -25,6 +52,30 @@ class EmulatorFunctions:
     def name_place(self, line):
         """A line of the log, as it is: the emulator finds by itself where a program crashed."""
         return line
+
+    def name_positions(self, text):
+        """The answer of a command of kshell, with the functions' names in place of the positions of `ps N`."""
+        def describe(name, position):
+            program = self._running_file(name)
+            return program and describe_position(shutil.which("addr2line"), program, position)
+
+        return replace_positions(text, describe)
+
+    def _running_file(self, name):
+        """The file of a program that runs: the emulator keeps each one open, in memory, under its name. None
+        if there is none, or if several of that name differ."""
+        link = b"/memfd:" + os.fsencode(name)[:31] + b" (deleted)"  # cut there, as the process's name
+        files = []
+        try:
+            for file in (self._folder / "fd").iterdir():
+                with contextlib.suppress(FileNotFoundError):  # closed meanwhile
+                    if os.readlink(os.fsencode(file)) == link:
+                        files.append(file)
+            if len(files) > 1 and len({elf_hash(file) for file in files}) > 1:
+                return None
+        except OSError:
+            return None
+        return files[0] if files else None
 
     def explain(self, line):
         """What to show after this line of a report, as a list of lines."""
@@ -67,17 +118,17 @@ class NanoFunctions:
         found = re.search(r" program: ERROR: (\S+) \(\d+\) crashed: .*, in (position (0x[0-9a-f]+))", line)
         if not found:
             return line
-        name = re.sub(r"^run-\d+-", "", pathlib.PurePath(found[1]).name)  # of the copy that the tool's run made
+        place = self._describe(found[1], found[3])
+        return f"{line[:found.start(2)]}{place}{line[found.end(2):]}" if place else line
+
+    def name_positions(self, text):
+        """The answer of a command of kshell, with the functions' names in place of the positions of `ps N`."""
+        return replace_positions(text, self._describe)
+
+    def _describe(self, name, position):
+        name = re.sub(r"^run-\d+-", "", pathlib.PurePath(name).name)  # of the copy that the tool's run made
         program = PROGRAMS / f"{name}.prog"
-        addr2line = find_tool("addr2line")
-        if not addr2line or not program.exists():
-            return line
-        done = subprocess.run([addr2line, "-sf", "-e", program, found[3]], capture_output=True, text=True)
-        names = done.stdout.splitlines()
-        if len(names) != 2 or names[0] == "??":
-            return line
-        place = names[1].partition(" (discriminator")[0]
-        return f"{line[:found.start(2)]}{names[0]}, {place}{line[found.end(2):]}"
+        return describe_position(find_tool("addr2line"), program, position) if program.exists() else None
 
     def explain(self, line):
         """What to show after this line of a report, as a list of lines."""

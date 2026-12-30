@@ -844,3 +844,11 @@
   title: "Kshell: `ps 12` shows it"
   parent: "4.3.9"
   done: 2026-12-30
+- id: "4.3.9.4"
+  title: "PC tool: the functions' names in `ps 12`"
+  parent: "4.3.9"
+  done: 2026-12-30
+- id: "4.3.9"
+  title: "Kshell: `ps 12` in detail: what each thread waits for, who holds the lock, what is open, the address in the code; also after a crash"
+  parent: "4.3"
+  done: 2026-12-30

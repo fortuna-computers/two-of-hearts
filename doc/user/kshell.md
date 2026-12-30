@@ -426,6 +426,7 @@ thread 2    decode: 3120 of 65536 bytes of stack, 0.220 s
   never shows a long one. It includes the time spent in kshell.
 - In a call to the library, the position is that of the library's function that made it, not of who called that
   function.
+- [The PC tool](pc-link.md#kshell) shows the function and the line in place of the position.
 - A part of the kernel has only `number`, `name`, `kernel yes` and `open`.
 - At most 64 threads and 64 open things are listed, and then how many more there are.
 

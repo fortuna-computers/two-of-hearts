@@ -343,6 +343,11 @@ without loading IDF, and the same program in `build/nano`.
 `computer.functions.name_place(line)` gives a line of the log back, with the function and the line of the
 source where the Nano wrote only the position at which a program crashed. Any other line stays as it is.
 
+`computer.functions.name_positions(text)` gives the answer of a command of kshell back, with the function and the line
+in place of each position of [`ps 12`](../user/kshell.md#programs-and-threads). Any other text stays as it is.
+`computer.kshell` doesn't call it; `scripts/pc-link.py` does, for `ps`. For an emulator it reads the program's file
+from `/proc/PID/fd`, where it is open as `/memfd:NAME`, so it is the one that runs.
+
 ## One user
 
 Only one script at a time can use a computer. Each takes a lock, a file in `$XDG_RUNTIME_DIR`, or in
@@ -365,7 +370,7 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
 | `file_commands.py` | The tool's commands `ls`, `cp` and `rm` |
 | `run_command.py` | The tool's command `run`: a thread for each pipe, and Ctrl-C |
 | `port.py` | The Nano's serial port. Only this one needs `pyserial` |
-| `functions.py` | `EmulatorFunctions` and `NanoFunctions`: names for the addresses in a crash report |
+| `functions.py` | `EmulatorFunctions` and `NanoFunctions`: names for the addresses in a crash report and in `ps 12` |
 | `terminal.py` | The tool's command `kshell`: the bytes of the line, without a `Link` |
 | `board_tests.py` | The tool's `--nano test`: flashing, resets, and the marks of `test/tests.txt` |
 | `kernel_tests.py` | Finds the files of the kernel's own tests, and [sends and runs them](emulator.md#how-a-test-runs) |

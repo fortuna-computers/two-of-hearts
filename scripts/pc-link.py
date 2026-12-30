@@ -340,7 +340,10 @@ def run_commands(options):
             if len(options.commands) > 1:
                 print(f"kshell> {command}")
             try:
-                print(computer.kshell(command), end="", flush=True)
+                answer = computer.kshell(command)
+                if command.split()[:1] == ["ps"]:
+                    answer = computer.functions.name_positions(answer)
+                print(answer, end="", flush=True)
             except TimeLimit as error:
                 where = "make nano-kshell" if options.nano else "the emulator's terminal"
                 raise Failure(f"{error}; it may be waiting for an answer: look in {where}") from None

@@ -196,6 +196,19 @@ shows both lines:
 3.120 program: ERROR: bad-read (3) crashed: read from 0x8, in crash, bad-read.c:8
 ```
 
+[`ps 12` of kshell](kshell.md#programs-and-threads) has only the position of each thread in its program, on both
+computers. `kshell "ps 12"` shows the function and the line in its place:
+
+```
+            at decode, player.c:12
+```
+
+- With the emulator, the names are those of the program that runs, and need `addr2line`.
+- With `--nano`, they are those of the program in `build/nano/programs`, and need ESP-IDF.
+- The position stays if the program isn't found or has no debug information, if there is no `addr2line`, or if the
+  emulator runs different programs of that name.
+- Only in a command that begins with `ps`. Kshell without commands shows the position.
+
 After a crash it shows the report and leaves the emulator, so that one without a terminal can end. One
 with a terminal stays in kshell there, and the log connects to it again.
 
