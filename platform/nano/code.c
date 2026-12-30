@@ -12,6 +12,7 @@
 #include "nano.h"
 #include "platform_limits.h"
 #include "riscv/csr.h"
+#include "riscv/csr_hwlp.h"
 #include "riscv/rvruntime-frames.h"
 
 _Static_assert(offsetof(Thread, tcb) == 0, "gate.S");
@@ -28,6 +29,8 @@ _Static_assert(offsetof(Thread, program.in_program) == IN_PROGRAM, "gate.h");
 _Static_assert(offsetof(Thread, program.stopping) == STOPPING, "gate.h");
 _Static_assert(offsetof(Thread, program.pausing) == PAUSING, "gate.h");
 _Static_assert(offsetof(Thread, program.crash_overflow) == CRASH_OVERFLOW, "gate.h");
+_Static_assert(offsetof(Thread, program.asked) == ASKED, "gate.h");
+_Static_assert(offsetof(Thread, program.interrupted) == INTERRUPTED, "gate.h");
 _Static_assert(offsetof(Thread, program.crash_instruction) == CRASH_INSTRUCTION, "gate.h");
 _Static_assert(offsetof(Thread, program.result) == RESULT, "gate.h");
 _Static_assert(offsetof(Thread, program.way_out) == WAY_OUT, "gate.h");
@@ -64,14 +67,34 @@ _Static_assert(offsetof(GivenAreas, first_stack) == GIVEN_AREAS_FIRST_STACK, "ga
 _Static_assert(offsetof(Registers, ra) == REGISTER_RA, "gate.h");
 _Static_assert(sizeof(Registers) == REGISTERS_SIZE, "gate.h");
 
+/* With memory protection, what the program had when its function interrupted it: all that a function may
+ * change. It is in the program's own stack, right above what the function uses. */
+typedef struct {
+    uint32_t floats[20], fcsr; /* program_interrupt writes and reads them */
+    RvHWLPSaveArea loops;
+    uintptr_t pc, sp, ra, t[7], a[8];
+} __attribute__((aligned(16))) InterruptFrame;
+
+_Static_assert(offsetof(InterruptFrame, floats) == FRAME_FLOATS, "gate.h");
+_Static_assert(offsetof(InterruptFrame, fcsr) == FRAME_FCSR, "gate.h");
+_Static_assert(offsetof(InterruptFrame, loops) == FRAME_LOOPS, "gate.h");
+_Static_assert(offsetof(InterruptFrame, ra) == FRAME_RA, "gate.h");
+_Static_assert(offsetof(InterruptFrame, t) == FRAME_T, "gate.h");
+_Static_assert(offsetof(InterruptFrame, a) == FRAME_A, "gate.h");
+_Static_assert(sizeof(InterruptFrame) == FRAME_SIZE, "gate.h");
+
 /* gate.S, and traps.S with memory protection */
 int program_call(uintptr_t function, uintptr_t first, uintptr_t second);
 long program_gate(long number, long a, long b, long c, long d, long e, long f);
-void wait_paused(void); /* called from there */
+/* Called from there. */
+void wait_paused(void);
+bool interrupt_after_call(Thread *t);
+int end_interrupt(Thread *t);
 /* Never called: only places to go on. */
 void leave_program_stopped(void);
 void leave_program_crashed(void);
 void return_to_user(void);
+void program_interrupt(void);
 
 /* FreeRTOS has it (port.c), but in no header: the save area of a coprocessor's registers. */
 RvCoprocSaveArea *pxPortGetCoprocArea(StaticTask_t *task, bool allocate, int coproc);
@@ -405,6 +428,8 @@ static void describe_crash(const ProgramState *p, CodeEnd *end)
 
 /* ---- Running ---- */
 
+static void forget_interrupt(ProgramState *p);
+
 /* gate.S came to code_run by longjmp, with interrupts masked and the guard off. */
 static void end_leaving(const ProgramState *p)
 {
@@ -458,6 +483,7 @@ static void run_program(Thread *t, Code *code, const CodeRun *run, CodeEnd *end)
         end_leaving(p);
         describe_crash(p, end);
     }
+    forget_interrupt(p);
     p->code = NULL;
     p->kernel = (StackLimits){ 0 };
 
@@ -663,6 +689,18 @@ bool code_stack_has(const void *p)
  * Asked for by other threads. They share the program's core, so while one of them runs, the program
  * doesn't, and with interrupts masked that stays so. */
 
+/* Of a thread that isn't running, in the program's own instructions. */
+static uintptr_t next_instruction(const Thread *t)
+{
+    const RvExcFrame *saved = saved_registers(t);
+    uintptr_t next = PROTECT_PROGRAMS ? registers_of(&t->program)->pc : (uintptr_t)saved->mepc;
+
+    /* On its way into the gate, or just back from there, it is still in the call. */
+    return code_contains(t->program.code, next) ? next : (uintptr_t)saved->ra - CALL_LENGTH;
+}
+
+static void interrupt_if_asked(Thread *t);
+
 static portMUX_TYPE asking_lock = portMUX_INITIALIZER_UNLOCKED;
 
 static void begin_asking(const char *call)
@@ -717,6 +755,7 @@ void code_resume(Thread *t)
 {
     begin_asking("code_resume");
     atomic_store(&t->program.pausing, false);
+    interrupt_if_asked(t);
     end_suspension(t);
     end_asking();
 }
@@ -735,36 +774,218 @@ void wait_paused(void)
     end_asking();
 }
 
-/* ---- Interrupting: not built yet (7.8.5.4.2) ---- */
+/* ---- Interrupting ----
+ *
+ * The program's function runs in the program's stack, below an InterruptFrame, and by program_interrupt
+ * (traps.S), which then asks for end_interrupt. Without memory protection there is none of it. */
+
+/* Another thread may be asking at the same time. */
+static void forget_interrupt(ProgramState *p)
+{
+    begin_asking("code_run");
+    p->interrupt = NULL;
+    p->given_inside = false;
+    atomic_store(&p->asked, false);
+    atomic_store(&p->interrupted, false);
+    end_asking();
+}
+
+#if PROTECT_PROGRAMS
+
+/* The program goes on in program_interrupt, which needs the function in a0. Returns the frame, of which only
+ * where the program was is filled in, or NULL if there is no room: then nothing has changed. */
+static InterruptFrame *begin_interrupt(ProgramState *p)
+{
+    Registers *registers = registers_of(p);
+    uintptr_t sp = registers->sp;
+
+    if (sp < p->program.low || sp > p->program.high - SAVE_AREA ||
+        sp - p->program.low < sizeof(InterruptFrame) + 15)
+        return NULL;
+    InterruptFrame *frame = (InterruptFrame *)((sp - sizeof *frame) / 16 * 16);
+    *frame = (InterruptFrame){ .pc = registers->pc, .sp = sp };
+    registers->pc = (uintptr_t)program_interrupt;
+    registers->sp = (uintptr_t)frame;
+    atomic_store(&p->asked, false);
+    atomic_store(&p->interrupted, true);
+    return frame;
+}
+
+/* Of a thread that isn't running. FreeRTOS gives it the ones in the save area when it goes on, and the function
+ * must find no loop: it could be the code that the program was in. */
+static void take_loops(Thread *t, RvHWLPSaveArea *loops)
+{
+    const RvCoprocSaveArea *area = pxPortGetCoprocArea(&t->tcb, false, HWLP_COPROC_IDX);
+
+    if (!(area->sa_enable & 1 << HWLP_COPROC_IDX)) /* it never had any */
+        return;
+    RvHWLPSaveArea *saved = (RvHWLPSaveArea *)area->sa_coprocs[HWLP_COPROC_IDX];
+    *loops = *saved;
+    saved->count0 = saved->count1 = 0;
+}
+
+/* The program isn't running, and its next instruction is its own. */
+static void interrupt_instructions(Thread *t)
+{
+    ProgramState *p = &t->program;
+    RvExcFrame *saved = saved_registers(t);
+    InterruptFrame *frame = begin_interrupt(p);
+
+    if (!frame) {
+        p->crash_overflow = true;
+        p->crash_instruction = next_instruction(t);
+        take_out_saved(t, leave_program_crashed);
+        return;
+    }
+    frame->ra = saved->ra;
+    const uintptr_t temporary[] = { saved->t0, saved->t1, saved->t2, saved->t3,
+                                    saved->t4, saved->t5, saved->t6 };
+    const uintptr_t arguments[] = { saved->a0, saved->a1, saved->a2, saved->a3,
+                                    saved->a4, saved->a5, saved->a6, saved->a7 };
+    memcpy(frame->t, temporary, sizeof frame->t);
+    memcpy(frame->a, arguments, sizeof frame->a);
+    take_loops(t, &frame->loops);
+    saved->a0 = (uintptr_t)p->interrupt;
+}
+
+/* If the program is in a call, gate.S does it. */
+static void interrupt_if_asked(Thread *t)
+{
+    const ProgramState *p = &t->program;
+
+    if (atomic_load(&p->in_program) && atomic_load(&p->asked) && !atomic_load(&p->interrupted))
+        interrupt_instructions(t);
+}
+
+/* From gate.S, with interrupts masked, when the program's call is over. The other registers of the frame
+ * stay 0: a program expects to lose them in a call. False: there was no room, and it crashed. */
+bool interrupt_after_call(Thread *t)
+{
+    ProgramState *p = &t->program;
+    Registers *registers = registers_of(p);
+    InterruptFrame *frame = begin_interrupt(p);
+
+    if (!frame) {
+        p->crash_overflow = true;
+        p->crash_instruction = registers->ra - CALL_LENGTH;
+        return false;
+    }
+    frame->ra = registers->ra;
+    frame->a[0] = (uintptr_t)registers->result;
+    registers->result = (long)p->interrupt;
+    return true;
+}
+
+/* The program could have written any address there, and at the end of a loop the processor jumps in the kernel
+ * too. A loop of the kernel, left behind by a call, isn't the program's either. */
+static uint32_t own_count(const Code *code, long start, long end, long count)
+{
+    return code_contains(code, (uintptr_t)start) && code_contains(code, (uintptr_t)end) ? (uint32_t)count : 0;
+}
+
+/* Into the processor, of the running thread. From here on until the program, nothing may use a loop. */
+static void put_loops(const Code *code, const RvHWLPSaveArea *loops)
+{
+    uint32_t count0 = own_count(code, loops->start0, loops->end0, loops->count0);
+    uint32_t count1 = own_count(code, loops->start1, loops->end1, loops->count1);
+
+    RV_WRITE_CSR(CSR_LOOP0_COUNT, 0);
+    RV_WRITE_CSR(CSR_LOOP1_COUNT, 0);
+    RV_WRITE_CSR(CSR_LOOP0_START_ADDR, loops->start0);
+    RV_WRITE_CSR(CSR_LOOP0_END_ADDR, loops->end0);
+    RV_WRITE_CSR(CSR_LOOP1_START_ADDR, loops->start1);
+    RV_WRITE_CSR(CSR_LOOP1_END_ADDR, loops->end1);
+    RV_WRITE_CSR(CSR_LOOP0_COUNT, count0);
+    RV_WRITE_CSR(CSR_LOOP1_COUNT, count1);
+    /* Or FreeRTOS would bring back what it saved before. */
+    RV_WRITE_CSR(CSR_HWLP_STATE_REG, HWLP_DIRTY_STATE);
+}
+
+/* From gate.S, with interrupts masked, when the program says that its function has returned. Its sp may be
+ * anything. The frame is only what the program will have in its registers, so its values need no check. */
+int end_interrupt(Thread *t)
+{
+    ProgramState *p = &t->program;
+    Registers *registers = registers_of(p);
+    const InterruptFrame *frame = (const InterruptFrame *)registers->sp;
+
+    if (!(atomic_load(&p->interrupted) || p->given_inside) || registers->sp % 16 != 0 ||
+        !inside(registers->sp, sizeof *frame, p->program.low, p->program.high - SAVE_AREA)) {
+        p->crash_overflow = false;
+        p->crash_cause = INVALID_INSTRUCTION;
+        p->crash_instruction = registers->pc - 4; /* the ecall */
+        return INTERRUPT_WRONG;
+    }
+    if (atomic_load(&p->asked)) {
+        atomic_store(&p->asked, false);
+        atomic_store(&p->interrupted, true);
+        registers->pc = (uintptr_t)program_interrupt;
+        registers->result = (long)p->interrupt;
+        return INTERRUPT_AGAIN;
+    }
+    atomic_store(&p->interrupted, false);
+    registers->pc = frame->pc;
+    registers->sp = frame->sp;
+    registers->t0 = frame->t[0];
+    registers->t1 = frame->t[1];
+    put_loops(p->code, &frame->loops);
+    return INTERRUPT_RESTORE;
+}
+
+#else
+
+static void interrupt_if_asked(Thread *t)
+{
+    (void)t;
+}
+
+#endif
 
 Error code_set_interrupt(void (*function)(void))
 {
-    (void)function;
-    return ERROR_NOT_SUPPORTED;
+    Thread *t = thread_self();
+
+    if (!t || !t->program.code)
+        kernel_crash("code_set_interrupt called outside code_run");
+    if (!PROTECT_PROGRAMS)
+        return ERROR_NOT_SUPPORTED;
+
+    ProgramState *p = &t->program;
+    begin_asking("code_set_interrupt");
+    p->interrupt = function;
+    if (!function)
+        atomic_store(&p->asked, false);
+    if (atomic_exchange(&p->interrupted, false))
+        p->given_inside = true;
+    end_asking();
+    return OK;
 }
 
+/* While it is paused, code_resume begins it, so that more requests until then are still one. */
 bool code_interrupt(Thread *t)
 {
-    (void)t;
-    return false;
+    ProgramState *p = &t->program;
+
+    begin_asking("code_interrupt");
+    bool will_run = p->interrupt && !atomic_load(&p->interrupted);
+    if (p->interrupt)
+        atomic_store(&p->asked, true);
+    if (will_run && !atomic_load(&p->in_program))
+        thread_wake(t);
+    if (!p->suspended)
+        interrupt_if_asked(t);
+    end_asking();
+    return will_run;
 }
 
 bool code_interrupt_waits(void)
 {
-    return false;
+    const Thread *t = thread_self();
+
+    return t && atomic_load(&t->program.asked) && !atomic_load(&t->program.interrupted);
 }
 
 /* ---- Where it is ---- */
-
-/* Of a thread that isn't running, in the program's own instructions. */
-static uintptr_t next_instruction(const Thread *t)
-{
-    const RvExcFrame *saved = saved_registers(t);
-    uintptr_t next = PROTECT_PROGRAMS ? registers_of(&t->program)->pc : (uintptr_t)saved->mepc;
-
-    /* On its way into the gate, or just back from there, it is still in the call. */
-    return code_contains(t->program.code, next) ? next : (uintptr_t)saved->ra - CALL_LENGTH;
-}
 
 static bool find_position(const Thread *t, uintptr_t *position)
 {

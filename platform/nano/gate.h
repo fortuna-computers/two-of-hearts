@@ -17,6 +17,8 @@
 #define STOPPING (THREAD_PROGRAM + 45)
 #define PAUSING (THREAD_PROGRAM + 46)
 #define CRASH_OVERFLOW (THREAD_PROGRAM + 48)
+#define ASKED (THREAD_PROGRAM + 49)
+#define INTERRUPTED (THREAD_PROGRAM + 50)
 #define CRASH_INSTRUCTION (THREAD_PROGRAM + 52)
 #define RESULT (THREAD_PROGRAM + 64)
 #define WAY_OUT (THREAD_PROGRAM + 72)
@@ -52,6 +54,25 @@
 #define REGISTER_GIVEN 72 /* the address of the program's GivenAreas */
 #define REGISTER_RA 92
 #define REGISTERS_SIZE 96
+
+/* The struct InterruptFrame of code.c: what the program had when its function interrupted it. */
+#define FRAME_FLOATS 0 /* ft0-ft11, fa0-fa7 */
+#define FRAME_FCSR 80
+#define FRAME_LOOPS 84 /* start, end and count of each of the two hardware loops */
+#define FRAME_RA 116
+#define FRAME_T 120 /* t0-t6 */
+#define FRAME_A 148 /* a0-a7 */
+#define FRAME_SIZE 192
+
+/* What end_interrupt tells gate.S to do. */
+#define INTERRUPT_WRONG 0   /* the program crashed */
+#define INTERRUPT_AGAIN 1   /* the function runs once more */
+#define INTERRUPT_RESTORE 2 /* the program goes on where it was */
+
+/* What a program asks with ecall, in a7. Any other number is a call to the kernel, as program_gate's 1. */
+#define ECALL_END 0
+#define ECALL_GATE 1
+#define ECALL_INTERRUPT_END 2
 
 /* The processor's list of areas: the first of the 5 entries that are the running program's. */
 #define PROGRAM_ENTRY 5

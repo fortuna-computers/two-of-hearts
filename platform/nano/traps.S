@@ -40,6 +40,9 @@ return_to_user:
     csrci mstatus, MSTATUS_MIE
     sw t0, REGISTER_T0(sp)
     sw t1, REGISTER_T1(sp)
+/* The same, with interrupts already masked, and t0 and t1 already in the Registers. */
+    .global return_to_user_ready
+return_to_user_ready:
     ESP_HW_STACK_GUARD_MONITOR_STOP_CPU0 t0 t1
     /* Another program may have run since. */
     .irp area, 0, 1, 2
@@ -143,9 +146,13 @@ called:
     sw t0, REGISTER_PC(sp)
     sw ra, REGISTER_RA(sp)
     lla t1, program_called
-    bnez a7, 1f
-    lla t1, program_returned
+    li t0, ECALL_INTERRUPT_END
+    bne a7, t0, 1f
+    lla t1, program_interrupt_ended
 1:
+    bnez a7, 2f
+    lla t1, program_returned
+2:
     csrw mepc, t1
     csrw mcause, zero
     li t1, MSTATUS_MPP
@@ -188,7 +195,7 @@ program_page:
     .global program_gate
     .type program_gate, @function
 program_gate:
-    li a7, 1
+    li a7, ECALL_GATE
     ecall
     ret
     .size program_gate, . - program_gate
@@ -197,9 +204,39 @@ program_gate:
     .global program_end
     .type program_end, @function
 program_end:
-    li a7, 0
+    li a7, ECALL_END
     ecall
     .size program_end, . - program_end
+
+/* Where a program goes on when its function interrupts it: with sp at the InterruptFrame, and the function
+ * in a0. The kernel can't keep these registers: FreeRTOS saves them only when another thread wants them.
+ * The short instructions, or it wouldn't fit in the page. */
+    .option push
+    .option rvc
+.macro each_float instruction
+    .set float_place, FRAME_FLOATS
+    .irp register, ft0, ft1, ft2, ft3, ft4, ft5, ft6, ft7, ft8, ft9, ft10, ft11, fa0, fa1, fa2, fa3, fa4, fa5, fa6, fa7
+    \instruction \register, float_place(sp)
+    .set float_place, float_place + 4
+    .endr
+.endm
+    .global program_interrupt
+    .type program_interrupt, @function
+program_interrupt:
+    each_float fsw
+    frcsr t0
+    sw t0, FRAME_FCSR(sp)
+    jalr a0
+    lw t0, FRAME_FCSR(sp)
+    fscsr t0
+    each_float flw
+    li a7, ECALL_INTERRUPT_END
+    ecall
+    .size program_interrupt, . - program_interrupt
+    .option pop
+    .if . - program_page > PROGRAM_PAGE_SIZE
+    .error "the page that programs may run is too small"
+    .endif
     .balign PROGRAM_PAGE_SIZE
 
     .option pop

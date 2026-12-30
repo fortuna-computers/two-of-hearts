@@ -541,7 +541,7 @@ own, and a new [`code_run`](#code_run) begins without one.
 
 It also says that a function that was running is over. A program can leave the function by `longjmp`, which the
 platform can't see: until this is called again, the thread isn't interrupted. What was asked meanwhile then runs the
-new function, at the end of the call.
+new function, at the end of the call. The function may also call this and then return as usual.
 
 ### Parameters
 
@@ -550,7 +550,7 @@ new function, at the end of the call.
 
 ### Return value
 
-`OK`, or `ERROR_NOT_SUPPORTED`: the Nano can't do it yet.
+`OK`, or `ERROR_NOT_SUPPORTED`: on the Nano, in a kernel [without memory protection](nano.md#memory-protection).
 
 ### Notes
 
@@ -586,7 +586,13 @@ stack of the thread. If there is no room for it, the program ends as `CODE_CRASH
 ### Return value
 
 True: the function isn't running, and will run as soon as it can. False: it is running, or there is none, which is
-always so on the Nano for now.
+always so on the Nano without memory protection.
+
+### Notes
+
+On the Nano the function counts as running from the moment that this call prepares it, even if `t` gets its turn only
+later ([Interrupting a program](nano.md#interrupting-a-program)). So a second request before that makes it run twice,
+and on the PC once. There too, this called on core 1 is a kernel crash.
 
 ## code_interrupt_waits
 

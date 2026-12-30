@@ -1,5 +1,8 @@
 /* Calculates, waits in calls, and has a function that the kernel runs in the middle of that. The answers of its
  * calls say what it does next. */
+#ifdef __riscv
+#define HARDWARE_LOOPS
+#endif
 #include "interrupted.h"
 #include "program.h"
 
@@ -50,7 +53,7 @@ __attribute__((noinline)) static void fill_stack(void)
 {
     char *frame = __builtin_frame_address(0);
     char *lowest = (char *)kernel_call(CALL_OWNER_OF_STACK, (long)frame, 0, 0, 0, 0, 0);
-    char *filled = __builtin_alloca(frame - lowest - 512);
+    char *filled = __builtin_alloca(frame - lowest - LEFT_IN_STACK);
 
     for (;;)
         __asm__ volatile("" : : "r"(filled));

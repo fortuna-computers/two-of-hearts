@@ -254,7 +254,8 @@ then programs can touch all of the memory. The first line of the log says `memor
   each, and so is the stack of each thread but the first. The program's part of the list is written again each time
   it goes on.
 - **A call** is the instruction `ecall`. The gate that a program receives is in a page of 128 bytes that
-  all programs may run (`traps.S`), and the function where the program starts returns there too.
+  all programs may run (`traps.S`), and the function where the program starts returns there too. So does the one that
+  [interrupts it](#interrupting-a-program).
 - **What interrupts a program**, a call, an interrupt or a fault, comes to the tables in `traps.S`, on core
   0. They change to the kernel's stack before anything is saved, so a wrong `sp` in the program damages
   nothing. Then IDF's handlers go on, and believe that the thread was in the kernel. At the start the
@@ -349,11 +350,41 @@ too.
 - [`thread_position`](platform.md#thread_position) finds the place in the same saved registers. In a call
   it is the address that the call returns to, which the gate keeps at the top of the kernel's stack, less 2:
   inside the instruction that called.
-- `code_stop`, `code_pause`, `code_resume` and `thread_position` called on core 1 are a kernel crash, since the program may be
+- `code_stop`, `code_pause`, `code_resume`, `code_interrupt` and `thread_position` called on core 1 are a kernel crash, since the program may be
   running at that moment. So is a second thread from `thread_create` that runs the same `Code`: it would use the same
   kernel's stack.
 - A stopped program leaves when its thread gets its turn, which never comes while a thread of higher
   priority, such as that of a [more important program](process.md#settings), uses all of the processor's time.
+
+### Interrupting a program
+
+With memory protection, [`code_interrupt`](platform.md#code_interrupt) makes a thread run a function of its program and
+then go on where it was. That may be between any two instructions, so all the registers that a function may change have to
+come back. They wait in the program's own stack, in an `InterruptFrame` (`code.c`) of 192 bytes, right below the
+program's `sp`, and the function's variables come below it.
+
+| In the frame | Who writes it and puts it back |
+|---|---|
+| `ra`, `t0`-`t6`, `a0`-`a7`, `sp` and the next instruction | the kernel |
+| the registers of the two hardware loops, which a program can't read | the kernel |
+| `ft0`-`ft11`, `fa0`-`fa7`, `fcsr` | `program_interrupt` (`traps.S`), since the kernel may not have them: FreeRTOS saves them only when another thread wants them |
+
+The others (`s0`-`s11`, `fs0`-`fs11`) every function keeps by itself.
+
+1. **It begins** where the program is. In its own instructions: `code_interrupt` takes the registers from where an interrupt
+   saved them. In a call: the gate does it when the call is over (`interrupt_after_call`), after it has looked for a stop and
+   a pause. In a pause: `code_resume` does it.
+2. **`program_interrupt`** is where the thread then goes on, in user mode, on the page of the gate. It keeps the
+   floating-point registers, calls the function, puts them back, and does `ecall` with 2 in `a7`.
+3. **The way back** is `end_interrupt`. If the function was asked for meanwhile, it runs again with the same frame.
+   Otherwise the kernel puts everything back, and the program goes on.
+
+- The frame is in memory that the program can write, and so is `sp`. The kernel only takes a frame that is whole inside the
+  thread's part of the stack, and only if there was an interruption. Otherwise the program crashes with `invalid
+  instruction`. What is in the frame isn't checked, since it only becomes the program's registers. The exception is a
+  hardware loop outside the program's code, which is dropped: the processor would also follow it in the kernel.
+- Without room for the frame, the program crashes with `stack overflow`.
+- From `code_interrupt` until a call made by the function arrives, it takes 13 us, at most 15.
 
 ### What is protected
 

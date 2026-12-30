@@ -47,6 +47,10 @@ typedef struct {
     bool suspended; /* by a pause. A thread that waits for ever looks the same to FreeRTOS */
     /* How it crashed, written before it leaves: its stack ran out, or the processor's numbers. */
     bool crash_overflow;
+    /* The function that interrupts it, only with memory protection. */
+    atomic_bool asked;       /* it should run */
+    atomic_bool interrupted; /* it runs now */
+    bool given_inside;       /* code_set_interrupt was called while it ran, and it may still return */
     uintptr_t crash_instruction;
     uint32_t crash_cause;
     uintptr_t crash_address;
@@ -55,6 +59,7 @@ typedef struct {
     Code *code;      /* NULL: none */
     uintptr_t lowest; /* where the memory of the program's stack starts: its registers may be saved from
                        * here on, below program.low. Only without memory protection */
+    void (*interrupt)(void); /* the program's function, or NULL */
 } ProgramState;
 
 /* The stack of a further thread of a program, apart from the thread's own, since the program's other

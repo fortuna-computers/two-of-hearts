@@ -32,14 +32,48 @@ enum {
 /* What the function does next. */
 enum { INTERRUPT_RETURN = 100, INTERRUPT_CRASH, INTERRUPT_LEAVE };
 
+/* What ORDER_FILL_STACK leaves: less than an interruption takes, but Linux needs some for itself. */
+#ifdef __riscv
+#define LEFT_IN_STACK 128
+#else
+#define LEFT_IN_STACK 512
+#endif
+
 #define LENGTH 20000         /* of main's calculation */
 #define INTERRUPT_LENGTH 50  /* of the function's */
+#define TURNS 50             /* of the inner loop of turn; both are multiples of it */
 
 /* The same in the program and in the test, to compare them. */
 typedef struct {
     unsigned sum;
     float fraction;
 } Calculated;
+
+/* Two loops, one in the other. In the program on the Nano they are the processor's own, which has registers for
+ * them that an interruption must keep. */
+static inline unsigned turn(unsigned sum, long length)
+{
+#ifdef HARDWARE_LOOPS
+    __asm__ volatile(".option push\n"
+                     ".option arch, +xesploop\n"
+                     ".option norvc\n"
+                     "    esp.lp.setup 1, %1, 2f\n"
+                     "    esp.lp.setup 0, %2, 1f\n"
+                     "    slli t0, %0, 5\n"
+                     "    add %0, %0, t0\n"
+                     "1:  addi %0, %0, 7\n"
+                     "2:  xori %0, %0, 0x55\n"
+                     ".option pop\n"
+                     : "+r"(sum) : "r"(length / TURNS), "r"(TURNS) : "t0");
+#else
+    for (long i = 0; i < length / TURNS; i++) {
+        for (int j = 0; j < TURNS; j++)
+            sum = sum * 33 + 7;
+        sum ^= 0x55;
+    }
+#endif
+    return sum;
+}
 
 static inline Calculated calculate(long length)
 {
@@ -49,6 +83,7 @@ static inline Calculated calculate(long length)
         c.sum = c.sum * 1103515245 + 12345;
         c.fraction = c.fraction / 1.5f + (float)(c.sum % 7);
     }
+    c.sum = turn(c.sum, length);
     return c;
 }
 

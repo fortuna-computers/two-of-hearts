@@ -3,8 +3,27 @@
 #include "kernel.h"
 #include "running.h"
 
+/* The board leaves the names of the functions to the PC tool. There each interruption waits for the thread's next
+ * turn, 1 ms or 2, so many of them are in test/nano/interrupt-program.c. */
+#ifdef ESP_PLATFORM
+#define MANY 500
+#define TIMES 200
+#define WHERE(name) "position 0x"
+#define STACK_STEP 128u
+#else
 #define MANY 10000
 #define TIMES 1000
+#define WHERE(name) name
+#define STACK_STEP 4096u
+#endif
+
+/* Whether this kernel has it. */
+#if defined ESP_PLATFORM && !PROTECT_PROGRAMS
+#define SUPPORTED false
+#else
+#define SUPPORTED true
+#endif
+
 #define WAIT_ANSWER 1234
 
 /* What the test and one run of the program share. The test sets the first part before the program starts. */
@@ -37,11 +56,10 @@ static void check_calculated(Shared *s, Calculated right, long sum, long fractio
 
 static long lowest_of_stack(uintptr_t address)
 {
-    const uintptr_t page = 4096;
-    uintptr_t lowest = address / page * page;
+    uintptr_t lowest = address / STACK_STEP * STACK_STEP;
 
-    while (code_owns_memory((const void *)(lowest - page), page, true))
-        lowest -= page;
+    while (code_owns_memory((const void *)(lowest - STACK_STEP), STACK_STEP, true))
+        lowest -= STACK_STEP;
     return (long)lowest;
 }
 
@@ -376,7 +394,7 @@ static void test_crash(Code *code)
     CodeEnd end = finish(&r);
     CHECK(end.reason == CODE_CRASHED);
     CHECK(strcmp(end.what, "write to 0x8") == 0);
-    CHECK(strncmp(end.where, "crash_inside", strlen("crash_inside")) == 0);
+    CHECK(strncmp(end.where, WHERE("crash_inside"), strlen(WHERE("crash_inside"))) == 0);
 }
 
 static void test_no_room(Code *code)
@@ -392,7 +410,7 @@ static void test_no_room(Code *code)
     CodeEnd end = finish(&r);
     CHECK(end.reason == CODE_CRASHED);
     CHECK(strcmp(end.what, "stack overflow") == 0);
-    CHECK(strncmp(end.where, "fill_stack", strlen("fill_stack")) == 0);
+    CHECK(strncmp(end.where, WHERE("fill_stack"), strlen(WHERE("fill_stack"))) == 0);
 }
 
 /* ---- Without a function ---- */
@@ -480,10 +498,34 @@ static void test_further_thread(Code *code)
     finish_program(&r, &s, 1);
 }
 
+static long answer_unsupported(void *context, long number, const long args[6])
+{
+    if (number == CALL_SET) {
+        CHECK(code_set_interrupt((void (*)(void))args[0]) == ERROR_NOT_SUPPORTED);
+        CHECK(!code_interrupt(thread_self()));
+        CHECK(!code_interrupt_waits());
+        atomic_store((atomic_bool *)context, true);
+    }
+    return ORDER_FINISH;
+}
+
+static void test_unsupported(Code *code)
+{
+    atomic_bool asked = false;
+
+    check_finished(run(code, answer_unsupported, &asked), 0);
+    CHECK(atomic_load(&asked));
+}
+
 void kernel_main(void)
 {
     Code *code = load("interrupted");
 
+    if (!SUPPORTED) {
+        test_unsupported(code);
+        code_unload(code);
+        test_end();
+    }
     long_one = calculate(LENGTH);
     short_one = calculate(INTERRUPT_LENGTH);
     test_calculation(code);

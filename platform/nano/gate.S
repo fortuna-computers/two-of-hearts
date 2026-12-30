@@ -166,13 +166,72 @@ go_back:
     bnez t1, leave_stopped
     lbu t1, PAUSING(t0)
     bnez t1, wait_to_go_back
+    lbu t1, ASKED(t0)
+    bnez t1, look_at_asked
+enter_again:
     lw a0, REGISTER_RESULT(sp)
     lw ra, REGISTER_RA(sp)
     lw s0, REGISTER_S0(sp)
     li t1, 1
     sb t1, IN_PROGRAM(t0)
     tail return_to_user
+
+/* The program's function runs first, unless it is what made the call. */
+look_at_asked:
+    lbu t1, INTERRUPTED(t0)
+    bnez t1, enter_again
+    mv a0, t0
+    call interrupt_after_call
+    lla t0, pxCurrentTCBs
+    lw t0, 0(t0)
+    bnez a0, enter_again
+    li a1, WAY_CRASHED
+    j leave_change_begun
     .size program_called, . - program_called
+
+/* The same, when the function that interrupted the program has returned. All the registers of the program must
+ * come back, and the kernel has none of them: they are in the InterruptFrame, at the program's sp. */
+    .global program_interrupt_ended
+    .type program_interrupt_ended, @function
+program_interrupt_ended:
+    lla t0, pxCurrentTCBs
+    lw t0, 0(t0)
+    sb zero, IN_PROGRAM(t0)
+    lw t1, REGISTER_SP(sp)
+    sw t1, PROGRAM_SP(t0)
+    sw s0, REGISTER_S0(sp)
+end_interruption:
+    lbu t1, STOPPING(t0)
+    bnez t1, leave_stopped
+    lbu t1, PAUSING(t0)
+    bnez t1, wait_to_end_interruption
+    mv a0, t0
+    call end_interrupt
+    lla t0, pxCurrentTCBs
+    lw t0, 0(t0)
+    li t1, INTERRUPT_AGAIN
+    beq a0, t1, enter_again
+    li a1, WAY_CRASHED
+    bltu a0, t1, leave_change_begun
+
+    li t1, 1
+    sb t1, IN_PROGRAM(t0)
+    lw a0, PROGRAM_SP(t0)
+    lw ra, FRAME_RA(a0)
+    .irp number, 2, 3, 4, 5, 6 /* end_interrupt has put t0 and t1 in the Registers */
+    lw t\number, (FRAME_T + 4 * \number)(a0)
+    .endr
+    .irp number, 1, 2, 3, 4, 5, 6, 7, 0
+    lw a\number, (FRAME_A + 4 * \number)(a0)
+    .endr
+    tail return_to_user_ready
+
+wait_to_end_interruption:
+    end_change
+    call wait_paused
+    begin_change
+    j end_interruption
+    .size program_interrupt_ended, . - program_interrupt_ended
 
 /* The same, when the program's first function returned. */
     .global program_returned

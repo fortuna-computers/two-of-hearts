@@ -887,3 +887,7 @@
   title: "`input`: `/dev/mouse/events`, also written by the PC, with positions"
   parent: "7.12"
   done: 2026-12-30
+- id: "7.8.5.4.2"
+  title: "Platform: a function that interrupts a program, on the Nano"
+  parent: "7.8.5.4"
+  done: 2026-12-30
