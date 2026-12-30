@@ -1,0 +1,1003 @@
+diff -ru a/ast/ast.h b/ast/ast.h
+--- a/ast/ast.h	2026-12-30 08:44:02.000000000 -0600
++++ b/ast/ast.h	2026-12-30 10:01:20.033313139 -0600
+@@ -439,7 +439,7 @@
+         struct {
+             Type *type;
+             Designator *member; /* a name, then names and array indices */
+-            long offset;        /* in bytes, set by typecheck */
++            long long offset;        /* in bytes, set by typecheck */
+         } offset_of;
+     } u;
+     Type *type; // for typecheck
+@@ -490,7 +490,7 @@
+         long long_val;
+         long long long_long_val;
+         uint64_t uint_val;
+-        unsigned long ulong_val;
++        unsigned long long ulong_val;
+         unsigned long long ulong_long_val;
+         double real_val;
+         Float128 long_double_val; // binary128 bits, exact on any host
+diff -ru a/ast/ast_export.c b/ast/ast_export.c
+--- a/ast/ast_export.c	2026-12-30 08:44:02.000000000 -0600
++++ b/ast/ast_export.c	2026-12-30 10:01:20.033229090 -0600
+@@ -523,19 +523,19 @@
+         wputw((size_t)lit->u.int_val, fd);
+         break;
+     case LITERAL_LONG:
+-        wputw((size_t)(unsigned long)lit->u.long_val, fd);
++        wput64((unsigned long long)lit->u.long_val, fd);
+         break;
+     case LITERAL_LONG_LONG:
+-        wputw((size_t)(unsigned long long)lit->u.long_long_val, fd);
++        wput64((unsigned long long)lit->u.long_long_val, fd);
+         break;
+     case LITERAL_UINT:
+         wputw((size_t)lit->u.uint_val, fd);
+         break;
+     case LITERAL_ULONG:
+-        wputw((size_t)lit->u.ulong_val, fd);
++        wput64(lit->u.ulong_val, fd);
+         break;
+     case LITERAL_ULONG_LONG:
+-        wputw((size_t)lit->u.ulong_long_val, fd);
++        wput64(lit->u.ulong_long_val, fd);
+         break;
+     case LITERAL_FLOAT:
+     case LITERAL_DOUBLE:
+diff -ru a/ast/ast_graphviz.c b/ast/ast_graphviz.c
+--- a/ast/ast_graphviz.c	2026-12-30 08:44:02.000000000 -0600
++++ b/ast/ast_graphviz.c	2026-12-30 10:01:20.033180489 -0600
+@@ -495,7 +495,7 @@
+         fprintf(fd, "int: %" PRId64, lit->u.int_val);
+         break;
+     case LITERAL_LONG:
+-        fprintf(fd, "long: %ld", lit->u.long_val);
++        fprintf(fd, "long: %lld", lit->u.long_val);
+         break;
+     case LITERAL_LONG_LONG:
+         fprintf(fd, "long long: %lld", lit->u.long_long_val);
+@@ -504,7 +504,7 @@
+         fprintf(fd, "unsigned int: %" PRIu64, lit->u.uint_val);
+         break;
+     case LITERAL_ULONG:
+-        fprintf(fd, "unsigned long: %lu", lit->u.ulong_val);
++        fprintf(fd, "unsigned long: %llu", lit->u.ulong_val);
+         break;
+     case LITERAL_ULONG_LONG:
+         fprintf(fd, "unsigned long long: %llu", lit->u.ulong_long_val);
+diff -ru a/ast/ast_import.c b/ast/ast_import.c
+--- a/ast/ast_import.c	2026-12-30 08:44:02.000000000 -0600
++++ b/ast/ast_import.c	2026-12-30 10:01:20.033154450 -0600
+@@ -80,7 +80,7 @@
+     if (wdopen(input, fildes, "r") < 0) {
+         bad_input("cannot open file descriptor %d", fildes);
+     }
+-    lseek(fildes, 0L, SEEK_SET);
++    lseek(fildes, 0LL, SEEK_SET);
+     size_t tag = wgetw(input);
+     check_input(input, "program tag");
+     if (tag != TAG_PROGRAM) {
+@@ -683,11 +683,11 @@
+         check_input(input, "literal int");
+         break;
+     case LITERAL_LONG:
+-        lit->u.long_val = (long)wgetw(input);
++        lit->u.long_val = (long long)wget64(input);
+         check_input(input, "literal long");
+         break;
+     case LITERAL_LONG_LONG:
+-        lit->u.long_long_val = (long long)wgetw(input);
++        lit->u.long_long_val = (long long)wget64(input);
+         check_input(input, "literal long long");
+         break;
+     case LITERAL_UINT:
+@@ -695,11 +695,11 @@
+         check_input(input, "literal uint");
+         break;
+     case LITERAL_ULONG:
+-        lit->u.ulong_val = (unsigned long)wgetw(input);
++        lit->u.ulong_val = (unsigned long long)wget64(input);
+         check_input(input, "literal ulong");
+         break;
+     case LITERAL_ULONG_LONG:
+-        lit->u.ulong_long_val = (unsigned long long)wgetw(input);
++        lit->u.ulong_long_val = (unsigned long long)wget64(input);
+         check_input(input, "literal ulong long");
+         break;
+     case LITERAL_FLOAT:
+diff -ru a/ast/ast_print.c b/ast/ast_print.c
+--- a/ast/ast_print.c	2026-12-30 08:44:02.000000000 -0600
++++ b/ast/ast_print.c	2026-12-30 10:01:20.033123121 -0600
+@@ -382,7 +382,7 @@
+         fprintf(fd, "int %" PRId64 "\n", lit->u.int_val);
+         break;
+     case LITERAL_LONG:
+-        fprintf(fd, "long %ld\n", lit->u.long_val);
++        fprintf(fd, "long %lld\n", lit->u.long_val);
+         break;
+     case LITERAL_LONG_LONG:
+         fprintf(fd, "long long %lld\n", lit->u.long_long_val);
+@@ -391,7 +391,7 @@
+         fprintf(fd, "unsigned int %" PRIu64 "\n", lit->u.uint_val);
+         break;
+     case LITERAL_ULONG:
+-        fprintf(fd, "unsigned long %lu\n", lit->u.ulong_val);
++        fprintf(fd, "unsigned long %llu\n", lit->u.ulong_val);
+         break;
+     case LITERAL_ULONG_LONG:
+         fprintf(fd, "unsigned long long %llu\n", lit->u.ulong_long_val);
+diff -ru a/ast/ast_yaml.c b/ast/ast_yaml.c
+--- a/ast/ast_yaml.c	2026-12-30 08:44:02.000000000 -0600
++++ b/ast/ast_yaml.c	2026-12-30 10:01:20.033065802 -0600
+@@ -556,7 +556,7 @@
+         fprintf(fd, "%" PRId64 "\n", lit->u.int_val);
+         break;
+     case LITERAL_LONG:
+-        fprintf(fd, "%ld\n", lit->u.long_val);
++        fprintf(fd, "%lld\n", lit->u.long_val);
+         break;
+     case LITERAL_LONG_LONG:
+         fprintf(fd, "%lld\n", lit->u.long_long_val);
+@@ -565,7 +565,7 @@
+         fprintf(fd, "%" PRIu64 "\n", lit->u.uint_val);
+         break;
+     case LITERAL_ULONG:
+-        fprintf(fd, "%lu\n", lit->u.ulong_val);
++        fprintf(fd, "%llu\n", lit->u.ulong_val);
+         break;
+     case LITERAL_ULONG_LONG:
+         fprintf(fd, "%llu\n", lit->u.ulong_long_val);
+diff -ru a/libutil/float128.c b/libutil/float128.c
+--- a/libutil/float128.c	2026-12-30 08:44:02.000000000 -0600
++++ b/libutil/float128.c	2026-12-30 10:01:20.017876201 -0600
+@@ -683,10 +683,10 @@
+ }
+ 
+ // a / b * 2^p, rounded; a and b are consumed.
+-static Float128 from_ratio(int sign, Big *a, Big *b, long p)
++static Float128 from_ratio(int sign, Big *a, Big *b, long long p)
+ {
+     // q = a * 2^k / b, of 126 or 127 bits; a remainder is sticky.
+-    long k = 126 + big_bits(b) - big_bits(a);
++    long long k = 126 + big_bits(b) - big_bits(a);
+     U128 q = { 0, 0 };
+     if (k >= 0)
+         big_shl(a, (int)k);
+@@ -707,7 +707,7 @@
+         q.lo |= 1;
+     xfree(a->d);
+     xfree(b->d);
+-    long exp = BIAS + 125 + p - k;
++    long long exp = BIAS + 125 + p - k;
+     if (exp > 100000)
+         exp = 100000;
+     if (exp < -100000)
+@@ -737,7 +737,7 @@
+ 
+     // The digits as an integer; `scale` digits of them follow the point.
+     Big a       = { 0 };
+-    long scale  = 0;
++    long long scale  = 0;
+     int ndigits = 0, point = 0;
+     for (;; p++) {
+         if (*p == '.' && !point) {
+@@ -754,7 +754,7 @@
+         if (point)
+             scale++;
+     }
+-    long exp = 0;
++    long long exp = 0;
+     if ((hex && (*p == 'p' || *p == 'P')) || (!hex && (*p == 'e' || *p == 'E'))) {
+         const char *q = p + 1;
+         int esign     = 1;
+@@ -779,7 +779,7 @@
+     big_mul_add(&b, 1, 1);
+     if (hex)
+         return from_ratio(sign, &a, &b, exp - 4 * scale);
+-    long e10 = exp - scale;
++    long long e10 = exp - scale;
+     if (e10 + ndigits > 5000) {
+         xfree(a.d);
+         xfree(b.d);
+diff -ru a/libutil/srcloc.c b/libutil/srcloc.c
+--- a/libutil/srcloc.c	2026-12-30 08:44:02.000000000 -0600
++++ b/libutil/srcloc.c	2026-12-30 10:01:20.017851895 -0600
+@@ -153,7 +153,7 @@
+             return;
+         }
+     }
+-    long start = ftell(src);
++    long long start = ftell(src);
+     int len    = 0;
+     fprintf(f, "%5d | ", loc.line);
+     while ((c = getc(src)) != EOF && c != '\n') {
+diff -ru a/libutil/wio.c b/libutil/wio.c
+--- a/libutil/wio.c	2026-12-30 08:44:02.000000000 -0600
++++ b/libutil/wio.c	2026-12-30 10:01:20.017620949 -0600
+@@ -157,7 +157,7 @@
+ //
+ // Adjust file position in word units, flush buffer if writing.
+ //
+-int wseek(WFILE *stream, long offset, int whence)
++int wseek(WFILE *stream, long long offset, int whence)
+ {
+     if (!stream) {
+         errno = EINVAL;
+@@ -183,7 +183,7 @@
+ //
+ // Return current position in words, accounting for buffered data.
+ //
+-long wtell(WFILE *stream)
++long long wtell(WFILE *stream)
+ {
+     if (!stream) {
+         errno = EINVAL;
+diff -ru a/libutil/wio.h b/libutil/wio.h
+--- a/libutil/wio.h	2026-12-30 08:44:02.000000000 -0600
++++ b/libutil/wio.h	2026-12-30 10:01:20.017611011 -0600
+@@ -34,11 +34,23 @@
+ int wdopen(WFILE *stream, int fildes, const char *mode);
+ void wclose(WFILE *stream);
+ int wflush(WFILE *stream);
+-int wseek(WFILE *stream, long offset, int whence);
+-long wtell(WFILE *stream);
++int wseek(WFILE *stream, long long offset, int whence);
++long long wtell(WFILE *stream);
+ void wrewind(WFILE *stream);
+ size_t wgetw(WFILE *stream);
+ int wputw(size_t w, WFILE *stream);
++
++// 64 bits of the target, in two words where size_t has 32.
++static inline int wput64(unsigned long long v, WFILE *stream)
++{
++    int r = wputw((size_t)v, stream);
++    return sizeof(size_t) < 8 ? wputw((size_t)(v >> 32), stream) : r;
++}
++static inline unsigned long long wget64(WFILE *stream)
++{
++    unsigned long long v = wgetw(stream);
++    return sizeof(size_t) < 8 ? v | (unsigned long long)wgetw(stream) << 32 : v;
++}
+ double wgetd(WFILE *stream);
+ int wputd(double w, WFILE *stream);
+ // A binary128 value, as two words: low, then high.
+diff -ru a/optimize/const_fold.c b/optimize/const_fold.c
+--- a/optimize/const_fold.c	2026-12-30 08:44:02.000000000 -0600
++++ b/optimize/const_fold.c	2026-12-30 10:01:20.017440810 -0600
+@@ -417,7 +417,7 @@
+         rc->u.int_val = sign_narrow(bits, target_signed_bits(kind));
+         break;
+     case TAC_CONST_LONG:
+-        rc->u.long_val = (long)sign_narrow(bits, target_signed_bits(kind));
++        rc->u.long_val = (long long)sign_narrow(bits, target_signed_bits(kind));
+         break;
+     case TAC_CONST_LONG_LONG:
+         rc->u.long_long_val = (long long)sign_narrow(bits, target_signed_bits(kind));
+@@ -426,7 +426,7 @@
+         rc->u.uint_val = unsigned_narrow(bits, target_unsigned_bits(kind));
+         break;
+     case TAC_CONST_ULONG:
+-        rc->u.ulong_val = (unsigned long)unsigned_narrow(bits, target_unsigned_bits(kind));
++        rc->u.ulong_val = (unsigned long long)unsigned_narrow(bits, target_unsigned_bits(kind));
+         break;
+     case TAC_CONST_ULONG_LONG:
+         rc->u.ulong_long_val =
+@@ -917,7 +917,7 @@
+             rc->u.int_val = (int)(int8_t)src->u.char_val;
+             break;
+         case TAC_CONST_INT:
+-            rc->u.long_val = (long)src->u.int_val;
++            rc->u.long_val = (long long)src->u.int_val;
+             break;
+         case TAC_CONST_LONG:
+             rc->u.long_long_val = (long long)src->u.long_val;
+@@ -945,7 +945,7 @@
+             rc->u.uint_val = (unsigned)src->u.uchar_val;
+             break;
+         case TAC_CONST_UINT:
+-            rc->u.ulong_val = (unsigned long)src->u.uint_val;
++            rc->u.ulong_val = (unsigned long long)src->u.uint_val;
+             break;
+         case TAC_CONST_ULONG:
+             rc->u.ulong_long_val = (unsigned long long)src->u.ulong_val;
+diff -ru a/optimize/ivsr.c b/optimize/ivsr.c
+--- a/optimize/ivsr.c	2026-12-30 08:44:02.000000000 -0600
++++ b/optimize/ivsr.c	2026-12-30 10:01:20.017310424 -0600
+@@ -162,7 +162,7 @@
+         c->u.int_val = value;
+         break;
+     case TAC_CONST_LONG:
+-        c->u.long_val = (long)value;
++        c->u.long_val = (long long)value;
+         break;
+     case TAC_CONST_LONG_LONG:
+         c->u.long_long_val = value;
+@@ -171,7 +171,7 @@
+         c->u.uint_val = (uint64_t)value;
+         break;
+     case TAC_CONST_ULONG:
+-        c->u.ulong_val = (unsigned long)value;
++        c->u.ulong_val = (unsigned long long)value;
+         break;
+     default:
+         c->u.ulong_long_val = (unsigned long long)value;
+diff -ru a/parser/expr.c b/parser/expr.c
+--- a/parser/expr.c	2026-12-30 08:44:02.000000000 -0600
++++ b/parser/expr.c	2026-12-30 10:01:20.016938583 -0600
+@@ -363,13 +363,13 @@
+                     expr->u.literal->u.ulong_long_val = v;
+                 } else if (long_count == 1) {
+                     expr->u.literal->kind        = LITERAL_ULONG;
+-                    expr->u.literal->u.ulong_val = (unsigned long)v;
++                    expr->u.literal->u.ulong_val = (unsigned long long)v;
+                 } else if (v <= (unsigned long long)UINT_MAX) {
+                     expr->u.literal->kind       = LITERAL_UINT;
+                     expr->u.literal->u.uint_val = (unsigned int)v;
+-                } else if (v <= (unsigned long long)ULONG_MAX) {
++                } else if (v <= (unsigned long long)ULLONG_MAX) {
+                     expr->u.literal->kind        = LITERAL_ULONG;
+-                    expr->u.literal->u.ulong_val = (unsigned long)v;
++                    expr->u.literal->u.ulong_val = (unsigned long long)v;
+                 } else {
+                     expr->u.literal->kind             = LITERAL_ULONG_LONG;
+                     expr->u.literal->u.ulong_long_val = v;
+@@ -380,13 +380,13 @@
+                     expr->u.literal->u.long_long_val = (long long)v;
+                 } else if (long_count == 1) {
+                     expr->u.literal->kind       = LITERAL_LONG;
+-                    expr->u.literal->u.long_val = (long)v;
++                    expr->u.literal->u.long_val = (long long)v;
+                 } else if (v <= (unsigned long long)INT_MAX) {
+                     expr->u.literal->kind      = LITERAL_INT;
+                     expr->u.literal->u.int_val = (int)v;
+-                } else if (v <= (unsigned long long)LONG_MAX) {
++                } else if (v <= (unsigned long long)LLONG_MAX) {
+                     expr->u.literal->kind       = LITERAL_LONG;
+-                    expr->u.literal->u.long_val = (long)v;
++                    expr->u.literal->u.long_val = (long long)v;
+                 } else {
+                     expr->u.literal->kind            = LITERAL_LONG_LONG;
+                     expr->u.literal->u.long_long_val = (long long)v;
+diff -ru a/semantic/const_convert.c b/semantic/const_convert.c
+--- a/semantic/const_convert.c	2026-12-30 08:44:02.000000000 -0600
++++ b/semantic/const_convert.c	2026-12-30 10:01:20.016387805 -0600
+@@ -275,7 +275,7 @@
+         lit->u.int_val = (int64_t)v;
+         break;
+     case LITERAL_LONG:
+-        lit->u.long_val = (long)v;
++        lit->u.long_val = (long long)v;
+         break;
+     case LITERAL_LONG_LONG:
+         lit->u.long_long_val = (long long)v;
+@@ -284,7 +284,7 @@
+         lit->u.uint_val = v;
+         break;
+     case LITERAL_ULONG:
+-        lit->u.ulong_val = (unsigned long)v;
++        lit->u.ulong_val = (unsigned long long)v;
+         break;
+     default:
+         lit->u.ulong_long_val = v;
+diff -ru a/semantic/declarations.c b/semantic/declarations.c
+--- a/semantic/declarations.c	2026-12-30 08:44:02.000000000 -0600
++++ b/semantic/declarations.c	2026-12-30 10:01:20.016321861 -0600
+@@ -142,7 +142,7 @@
+     return a->name;
+ }
+ 
+-static bool valid_alignment(long a)
++static bool valid_alignment(long long a)
+ {
+     size_t max            = target_config->ldouble_align;
+     const size_t aligns[] = { target_config->int_align, target_config->long_align,
+@@ -151,7 +151,7 @@
+     for (size_t i = 0; i < sizeof(aligns) / sizeof(aligns[0]); i++)
+         if (aligns[i] > max)
+             max = aligns[i];
+-    return a > 0 && ((a & (a - 1)) == 0 || a % (long)max == 0);
++    return a > 0 && ((a & (a - 1)) == 0 || a % (long long)max == 0);
+ }
+ 
+ // The value of an _Alignas, in bytes: 0 for none or _Alignas(0).  The specifier is
+@@ -161,19 +161,19 @@
+ {
+     if (!as)
+         return 0;
+-    long a;
++    long long a;
+     if (as->kind == ALIGN_SPEC_EXPR && as->u.expr->kind == EXPR_LITERAL &&
+         as->u.expr->u.literal->kind == LITERAL_INT) {
+-        a = (long)as->u.expr->u.literal->u.int_val;
++        a = (long long)as->u.expr->u.literal->u.int_val;
+         if (a != 0 && !valid_alignment(a))
+-            fatal_error("invalid alignment %ld in '_Alignas'", a);
++            fatal_error("invalid alignment %lld in '_Alignas'", a);
+         return (int)a;
+     } else if (as->kind == ALIGN_SPEC_TYPE) {
+         as->u.type = resolve_typedef_names(as->u.type);
+         validate_type(as->u.type);
+         if (!is_complete(as->u.type) || unalias(as->u.type)->kind == TYPE_FUNCTION)
+             fatal_error("'_Alignas' of incomplete or function type '%s'", type_to_c(as->u.type));
+-        a = (long)get_alignment(as->u.type);
++        a = (long long)get_alignment(as->u.type);
+         free_type(as->u.type);
+     } else {
+         as->u.expr = typecheck_and_decay(as->u.expr);
+@@ -182,7 +182,7 @@
+         free_expression(as->u.expr);
+     }
+     if (a != 0 && !valid_alignment(a))
+-        fatal_error("invalid alignment %ld in '_Alignas'", a);
++        fatal_error("invalid alignment %lld in '_Alignas'", a);
+     as->kind                         = ALIGN_SPEC_EXPR;
+     as->u.expr                       = new_expression(EXPR_LITERAL);
+     as->u.expr->u.literal            = new_literal(LITERAL_INT);
+@@ -339,7 +339,7 @@
+ // Fail the compilation unless a _Static_assert condition folds to a nonzero constant.
+ static void check_static_assert(const Expr *condition, const char *message)
+ {
+-    long val;
++    long long val;
+     if (!try_eval_const_int(condition, &val))
+         fatal_error("'_Static_assert' condition is not a constant expression");
+     if (!val) {
+@@ -431,9 +431,9 @@
+ // Register enum constants for an enum type definition.
+ static void register_enum_constants(const Type *enum_type)
+ {
+-    long next_val = 0;
++    long long next_val = 0;
+     for (const Enumerator *e = enum_type->u.enum_t.enumerators; e; e = e->next) {
+-        long val;
++        long long val;
+         if (e->value) {
+             if (!try_eval_const_int(e->value, &val))
+                 fatal_error("value of enumerator '%s' is not a constant expression", e->name);
+@@ -445,8 +445,8 @@
+         // unsigned int wraps, as gcc and clang accept it.
+         int bits      = target_config->int_bits;
+         uint64_t umax = unsigned_narrow(~(uint64_t)0, (int)target_config->int_size * 8);
+-        if (bits < 64 && (val < 0 ? val < -(1L << (bits - 1)) : (uint64_t)val > umax))
+-            fatal_error("value %ld of enumerator '%s' does not fit in 'int'", val, e->name);
++        if (bits < 64 && (val < 0 ? val < -(1LL << (bits - 1)) : (uint64_t)val > umax))
++            fatal_error("value %lld of enumerator '%s' does not fit in 'int'", val, e->name);
+         symtab_add_enum_const(e->name, (int)sign_narrow((uint64_t)val, bits), scope_level);
+     }
+ }
+@@ -471,7 +471,7 @@
+     const Type *t = unalias(f->u.member.type);
+     if (!is_integer(t))
+         fatal_error("%s has non-integer type '%s'", bitfield_desc(f), type_to_c(t));
+-    long width;
++    long long width;
+     if (!try_eval_const_int(f->u.member.bitfield, &width))
+         fatal_error("width of %s is not an integer constant expression", bitfield_desc(f));
+     if (width < 0)
+@@ -964,14 +964,14 @@
+ // i.e. an always-true guard such as `while (1)`.
+ static bool is_const_true(const Expr *cond)
+ {
+-    long v;
++    long long v;
+     return cond && try_eval_const_int(cond, &v) && v != 0;
+ }
+ 
+ // True if `cond` is a compile-time integer constant that evaluates to zero.
+ static bool is_const_false(const Expr *cond)
+ {
+-    long v;
++    long long v;
+     return cond && try_eval_const_int(cond, &v) && v == 0;
+ }
+ 
+diff -ru a/semantic/expressions.c b/semantic/expressions.c
+--- a/semantic/expressions.c	2026-12-30 08:44:02.000000000 -0600
++++ b/semantic/expressions.c	2026-12-30 10:01:20.016248993 -0600
+@@ -376,7 +376,7 @@
+     if (!imm || !imm->name)
+         return args; // not one of them
+ 
+-    long val = 0;
++    long long val = 0;
+     if (!try_eval_const_int(args, &val))
+         fatal_error("intrinsic '%s': the %s must be a constant", name, imm->what);
+     if (val < imm->lo || val > imm->hi)
+@@ -467,10 +467,10 @@
+ // word-addressed target a pointer's value is no byte address.  With `diagnose' an error is
+ // fatal; without, it returns false -- eval_const() folds an offsetof that nothing has
+ // typechecked yet (an array bound, a static initializer) through here.
+-bool offsetof_value(const Expr *e, bool diagnose, long *out)
++bool offsetof_value(const Expr *e, bool diagnose, long long *out)
+ {
+     const Type *cur = e->u.offset_of.type;
+-    long offset     = 0;
++    long long offset     = 0;
+     for (const Designator *d = e->u.offset_of.member; d; d = d->next) {
+         const Type *u = unalias(cur);
+         if (d->kind == DESIGNATOR_FIELD) {
+@@ -502,7 +502,7 @@
+             offset += m->offset;
+             cur = m->type;
+         } else {
+-            long index;
++            long long index;
+             if (u->kind != TYPE_ARRAY) {
+                 if (diagnose)
+                     fatal_error("'__builtin_offsetof' subscripts '%s', which is not an array",
+@@ -515,7 +515,7 @@
+                                 "constant expression");
+                 return false;
+             }
+-            offset += index * (long)get_size(u->u.array.element);
++            offset += index * (long long)get_size(u->u.array.element);
+             cur = u->u.array.element;
+         }
+     }
+diff -ru a/semantic/init_normalize.c b/semantic/init_normalize.c
+--- a/semantic/init_normalize.c	2026-12-30 08:44:02.000000000 -0600
++++ b/semantic/init_normalize.c	2026-12-30 10:01:20.016230318 -0600
+@@ -106,17 +106,17 @@
+ static InitItem **designate_index(const Type *t, Initializer *node, Designator *d)
+ {
+     d->u.expr = typecheck_and_decay(d->u.expr);
+-    long index;
++    long long index;
+     if (!is_integer(d->u.expr->type) || !try_eval_const_int(d->u.expr, &index))
+         fatal_error("array designator index is not an integer constant expression");
+     if (index < 0)
+-        fatal_error("array designator index %ld is negative", index);
++        fatal_error("array designator index %lld is negative", index);
+     bool unsized = !t->u.array.size;
+     if (!unsized && (size_t)index >= get_array_size(t))
+-        fatal_error("array designator index %ld exceeds the bounds of '%s'", index, type_to_c(t));
++        fatal_error("array designator index %lld exceeds the bounds of '%s'", index, type_to_c(t));
+ 
+     InitItem **s = &node->u.items;
+-    for (long i = 0;; i++, s = &(*s)->next) {
++    for (long long i = 0;; i++, s = &(*s)->next) {
+         if (!*s)
+             *s = new_init_item(NULL, NULL); // only an unsized array runs short
+         if (i == index)
+diff -ru a/semantic/initializers.c b/semantic/initializers.c
+--- a/semantic/initializers.c	2026-12-30 08:44:02.000000000 -0600
++++ b/semantic/initializers.c	2026-12-30 10:01:20.016192948 -0600
+@@ -167,7 +167,7 @@
+ }
+ 
+ // Fold an lvalue expression to the storage it names: (base symbol, byte offset, object type).
+-static bool eval_lvalue_addr(const Expr *e, const char **name, long *off, const Type **type)
++static bool eval_lvalue_addr(const Expr *e, const char **name, long long *off, const Type **type)
+ {
+     switch (e->kind) {
+     case EXPR_VAR: {
+@@ -212,11 +212,11 @@
+         // (its value is a separate object) is not an address constant.
+         if (base_type->kind != TYPE_ARRAY)
+             return false;
+-        long index;
++        long long index;
+         if (!try_eval_const_int(e->u.subscript.right, &index))
+             fatal_error("array subscript in an initializer is not a constant expression");
+         const Type *element = unalias(base_type->u.array.element);
+-        *off += index * (long)get_size(element);
++        *off += index * (long long)get_size(element);
+         *type = element;
+         return true;
+     }
+@@ -226,7 +226,7 @@
+ }
+ 
+ // Fold a pointer-valued address constant to (base symbol, byte offset, pointee type).
+-static bool eval_addr_const(const Expr *e, const char **name, long *off, const Type **pointee)
++static bool eval_addr_const(const Expr *e, const char **name, long long *off, const Type **pointee)
+ {
+     switch (e->kind) {
+     case EXPR_UNARY_OP:
+@@ -266,10 +266,10 @@
+             if (!eval_addr_const(addr_side, name, off, pointee))
+                 return false;
+         }
+-        long delta;
++        long long delta;
+         if (!try_eval_const_int(int_side, &delta))
+             return false;
+-        *off += (op == BINARY_SUB ? -delta : delta) * (long)get_size(*pointee);
++        *off += (op == BINARY_SUB ? -delta : delta) * (long long)get_size(*pointee);
+         return true;
+     }
+     default:
+@@ -505,7 +505,7 @@
+     // the whole expression to a base symbol and a linear byte offset from it.
+     if (var_type->kind == TYPE_POINTER && init->kind == INITIALIZER_SINGLE) {
+         const char *base;
+-        long off;
++        long long off;
+         const Type *pointee;
+         if (eval_addr_const(init->u.expr, &base, &off, &pointee)) {
+             const Type *target = unalias(var_type->u.pointer.target);
+@@ -534,7 +534,7 @@
+                     (operand->kind == EXPR_VAR || operand->kind == EXPR_COMPOUND)) {
+                     const Type *ot = unalias(symtab_get(base)->type);
+                     if (ot->kind == TYPE_CHAR || ot->kind == TYPE_SCHAR || ot->kind == TYPE_UCHAR)
+-                        off += (long)target_config->aggregate_align - 1;
++                        off += (long long)target_config->aggregate_align - 1;
+                 }
+                 Tac_StaticInit *fi        = tac_new_static_init(TAC_STATIC_INIT_FAT_POINTER);
+                 fi->u.pointer.name        = xstrdup(base);
+@@ -550,7 +550,7 @@
+ 
+     // Handle pointer initialized with an integer constant expression (e.g. cast from integer).
+     if (var_type->kind == TYPE_POINTER && init->kind == INITIALIZER_SINGLE) {
+-        long val;
++        long long val;
+         if (try_eval_const_int(init->u.expr, &val)) {
+             if (val == 0) {
+                 Tac_StaticInit *zero_init = tac_new_static_init(TAC_STATIC_INIT_ZERO);
+@@ -605,14 +605,14 @@
+     // Handle integer scalar initialized with a constant expression (e.g. -1, ~0, sizeof(T)).
+     if (init->kind == INITIALIZER_SINGLE && is_integer(var_type)) {
+         const Expr *expr = typecheck_and_decay(init->u.expr);
+-        long val;
++        long long val;
+         if (try_eval_const_int(expr, &val)) {
+             Literal lit;
+             if (get_size(var_type) == 8 && is_signed(var_type)) {
+                 lit = (Literal){ .kind = LITERAL_LONG_LONG, .u.long_long_val = (long long)val };
+             } else if (get_size(var_type) == 8) {
+                 lit = (Literal){ .kind             = LITERAL_ULONG_LONG,
+-                                 .u.ulong_long_val = (unsigned long long)(unsigned long)val };
++                                 .u.ulong_long_val = (unsigned long long)(unsigned long long)val };
+             } else {
+                 lit = (Literal){ .kind = LITERAL_INT, .u.int_val = (int64_t)val };
+             }
+diff -ru a/semantic/statements.c b/semantic/statements.c
+--- a/semantic/statements.c	2026-12-30 08:44:02.000000000 -0600
++++ b/semantic/statements.c	2026-12-30 10:01:20.016021985 -0600
+@@ -160,7 +160,7 @@
+         if (!is_integer(ce->type)) {
+             fatal_error("'case' value must be an integer, not '%s'", type_to_c(ce->type));
+         }
+-        long val;
++        long long val;
+         if (!try_eval_const_int(ce, &val)) {
+             fatal_error("'case' value is not a constant expression");
+         }
+@@ -168,9 +168,9 @@
+            so 0 and 65536 are duplicates where int has 16 bits. */
+         val = narrow_const_int(val, current_switch->type);
+         char key[32];
+-        snprintf(key, sizeof(key), "%ld", val);
++        snprintf(key, sizeof(key), "%lld", val);
+         if (map_get(&current_switch->seen_cases, key, NULL)) {
+-            fatal_error("duplicate case value %ld", val);
++            fatal_error("duplicate case value %lld", val);
+         }
+         map_insert(&current_switch->seen_cases, key, 0, 0);
+         s->u.case_stmt.expr = ce;
+diff -ru a/semantic/target.h b/semantic/target.h
+--- a/semantic/target.h	2026-12-30 08:44:02.000000000 -0600
++++ b/semantic/target.h	2026-12-30 10:01:20.015901799 -0600
+@@ -17,7 +17,7 @@
+     const char *name;  // the intrinsic, e.g. "__besm6_stop"
+     const char *what;  // names the argument in the diagnostic
+     const char *range; // completes "<name>: <what> <value> ..." when out of range
+-    long lo, hi;
++    long long lo, hi;
+ } ImmediateArg;
+ 
+ //
+diff -ru a/semantic/type_utils.c b/semantic/type_utils.c
+--- a/semantic/type_utils.c	2026-12-30 08:44:02.000000000 -0600
++++ b/semantic/type_utils.c	2026-12-30 10:01:20.015878184 -0600
+@@ -42,7 +42,7 @@
+         // A `sizeof expr' in it needs its operand typed first.
+         if (t->u.array.size && !(t->u.array.size->kind == EXPR_LITERAL &&
+                                  t->u.array.size->u.literal->kind == LITERAL_INT)) {
+-            long n;
++            long long n;
+             t->u.array.size = type_sizeof_operands(t->u.array.size);
+             if (try_eval_const_int(t->u.array.size, &n)) {
+                 // The parser catches a negative literal; this is a negative
+diff -ru a/semantic/typecheck.c b/semantic/typecheck.c
+--- a/semantic/typecheck.c	2026-12-30 08:44:02.000000000 -0600
++++ b/semantic/typecheck.c	2026-12-30 10:01:20.015846485 -0600
+@@ -540,15 +540,15 @@
+     }
+ }
+ 
+-long narrow_const_int(long val, const Type *t)
++long long narrow_const_int(long long val, const Type *t)
+ {
+     TypeKind k = unalias(t)->kind;
+     int width  = kind_value_bits(k);
+     if (width <= 0)
+         return val;
+     if (kind_is_unsigned(k))
+-        return (long)unsigned_narrow((uint64_t)val, width);
+-    return (long)sign_narrow((uint64_t)val, width);
++        return (long long)unsigned_narrow((uint64_t)val, width);
++    return (long long)sign_narrow((uint64_t)val, width);
+ }
+ 
+ // Integer promotion (C11 §6.3.1.1p2) on a type kind: every sub-int kind promotes to int,
+@@ -1127,7 +1127,7 @@
+     case EXPR_OFFSETOF: {
+         // Typechecked, it carries its offset; otherwise (an array bound, a static
+         // initializer) it is worked out here.
+-        long off = e->u.offset_of.offset;
++        long long off = e->u.offset_of.offset;
+         if (!e->type && !offsetof_value(e, false, &off))
+             return false;
+         cv_set_int(out, size_kind(), (uint64_t)off);
+@@ -1141,14 +1141,14 @@
+ // Evaluate a constant integer expression; return false if not constant.  A folded real
+ // value is not an integer constant expression (C11 §6.6p6) — "int a[1.5];" stays an
+ // error; only an explicit cast, "(int)1.5", makes it integral.
+-bool try_eval_const_int(const Expr *e, long *out)
++bool try_eval_const_int(const Expr *e, long long *out)
+ {
+     ConstVal v;
+     if (!eval_const(e, &v) || v.is_real)
+         return false;
+     // The canonical bit pattern converts to the caller's long; an unsigned value at the
+     // host's full width comes out sign-flipped, exactly as the C conversion would do it.
+-    *out = (long)v.u;
++    *out = (long long)v.u;
+     return true;
+ }
+ 
+diff -ru a/semantic/typecheck.h b/semantic/typecheck.h
+--- a/semantic/typecheck.h	2026-12-30 08:44:02.000000000 -0600
++++ b/semantic/typecheck.h	2026-12-30 10:01:20.015831717 -0600
+@@ -45,18 +45,18 @@
+ Expr *coerce_for_assignment(Expr *e, const Type *target_type, const char *context);
+ 
+ // Const evaluation — typecheck.c
+-bool try_eval_const_int(const Expr *e, long *out);
++bool try_eval_const_int(const Expr *e, long long *out);
+ 
+ // An integer constant converted to the integer type `t` of the active target: wrapped
+ // to its value width, as C11 §6.3.1.3 converts it.
+-long narrow_const_int(long val, const Type *t);
++long long narrow_const_int(long long val, const Type *t);
+ bool try_eval_const_real(const Expr *e, double *out);
+ bool try_eval_const_ld(const Expr *e, Float128 *out);
+ 
+ // Expression type-checking — expressions.c
+ Expr *typecheck_string(Expr *e);
+ Expr *type_sizeof_operands(Expr *e); // give each `sizeof expr' in a dimension its type
+-bool offsetof_value(const Expr *e, bool diagnose, long *out); // __builtin_offsetof's bytes
++bool offsetof_value(const Expr *e, bool diagnose, long long *out); // __builtin_offsetof's bytes
+ Expr *typecheck_call_args(const Type *fn_type, Expr *args, const char *name);
+ Expr *typecheck_and_decay(Expr *e);
+ Expr *typecheck_scalar(Expr *e);
+diff -ru a/tac/tac.h b/tac/tac.h
+--- a/tac/tac.h	2026-12-30 08:44:02.000000000 -0600
++++ b/tac/tac.h	2026-12-30 10:01:20.015576947 -0600
+@@ -450,7 +450,7 @@
+         long long_val;
+         long long long_long_val;
+         uint64_t uint_val;
+-        unsigned long ulong_val;
++        unsigned long long ulong_val;
+         unsigned long long ulong_long_val;
+         double float_val;
+         double double_val;
+diff -ru a/tac/tac_export.c b/tac/tac_export.c
+--- a/tac/tac_export.c	2026-12-30 08:44:02.000000000 -0600
++++ b/tac/tac_export.c	2026-12-30 10:01:20.015505121 -0600
+@@ -21,19 +21,19 @@
+         wputw((size_t)(uint64_t)c->u.int_val, out);
+         break;
+     case TAC_CONST_LONG:
+-        wputw((size_t)c->u.long_val, out);
++        wput64(c->u.long_val, out);
+         break;
+     case TAC_CONST_LONG_LONG:
+-        wputw((size_t)(unsigned long long)c->u.long_long_val, out);
++        wput64((unsigned long long)c->u.long_long_val, out);
+         break;
+     case TAC_CONST_UINT:
+         wputw((size_t)c->u.uint_val, out);
+         break;
+     case TAC_CONST_ULONG:
+-        wputw((size_t)c->u.ulong_val, out);
++        wput64(c->u.ulong_val, out);
+         break;
+     case TAC_CONST_ULONG_LONG:
+-        wputw((size_t)c->u.ulong_long_val, out);
++        wput64(c->u.ulong_long_val, out);
+         break;
+     case TAC_CONST_FLOAT:
+         wputd(c->u.float_val, out);
+@@ -352,7 +352,7 @@
+         wputw((size_t)(unsigned int)si->u.int_val, out);
+         break;
+     case TAC_STATIC_INIT_I64:
+-        wputw((size_t)(unsigned long long)si->u.long_val, out);
++        wput64((unsigned long long)si->u.long_val, out);
+         break;
+     case TAC_STATIC_INIT_U8:
+         wputw((size_t)si->u.uchar_val, out);
+@@ -364,7 +364,7 @@
+         wputw((size_t)si->u.uint_val, out);
+         break;
+     case TAC_STATIC_INIT_U64:
+-        wputw((size_t)si->u.ulong_val, out);
++        wput64(si->u.ulong_val, out);
+         break;
+     case TAC_STATIC_INIT_FLOAT:
+         wputd(si->u.float_val, out);
+diff -ru a/tac/tac_graphviz.c b/tac/tac_graphviz.c
+--- a/tac/tac_graphviz.c	2026-12-30 08:44:02.000000000 -0600
++++ b/tac/tac_graphviz.c	2026-12-30 10:01:20.015469694 -0600
+@@ -128,7 +128,7 @@
+         fprintf(fd, "int %" PRId64, c->u.int_val);
+         break;
+     case TAC_CONST_LONG:
+-        fprintf(fd, "long %ld", c->u.long_val);
++        fprintf(fd, "long %lld", c->u.long_val);
+         break;
+     case TAC_CONST_LONG_LONG:
+         fprintf(fd, "long_long %lld", c->u.long_long_val);
+@@ -137,7 +137,7 @@
+         fprintf(fd, "uint %" PRIu64, c->u.uint_val);
+         break;
+     case TAC_CONST_ULONG:
+-        fprintf(fd, "ulong %lu", c->u.ulong_val);
++        fprintf(fd, "ulong %llu", c->u.ulong_val);
+         break;
+     case TAC_CONST_ULONG_LONG:
+         fprintf(fd, "ulong_long %llu", c->u.ulong_long_val);
+diff -ru a/tac/tac_import.c b/tac/tac_import.c
+--- a/tac/tac_import.c	2026-12-30 08:44:02.000000000 -0600
++++ b/tac/tac_import.c	2026-12-30 10:01:20.015450759 -0600
+@@ -47,11 +47,11 @@
+         check_input(in, "const int");
+         break;
+     case TAC_CONST_LONG:
+-        c->u.long_val = (long)wgetw(in);
++        c->u.long_val = (long long)wget64(in);
+         check_input(in, "const long");
+         break;
+     case TAC_CONST_LONG_LONG:
+-        c->u.long_long_val = (long long)wgetw(in);
++        c->u.long_long_val = (long long)wget64(in);
+         check_input(in, "const long long");
+         break;
+     case TAC_CONST_UINT:
+@@ -59,11 +59,11 @@
+         check_input(in, "const uint");
+         break;
+     case TAC_CONST_ULONG:
+-        c->u.ulong_val = (unsigned long)wgetw(in);
++        c->u.ulong_val = (unsigned long long)wget64(in);
+         check_input(in, "const ulong");
+         break;
+     case TAC_CONST_ULONG_LONG:
+-        c->u.ulong_long_val = (unsigned long long)wgetw(in);
++        c->u.ulong_long_val = (unsigned long long)wget64(in);
+         check_input(in, "const ulong_long");
+         break;
+     case TAC_CONST_FLOAT:
+@@ -200,7 +200,7 @@
+         check_input(in, "static_init i32");
+         break;
+     case TAC_STATIC_INIT_I64:
+-        si->u.long_val = (int64_t)wgetw(in);
++        si->u.long_val = (int64_t)wget64(in);
+         check_input(in, "static_init i64");
+         break;
+     case TAC_STATIC_INIT_U8:
+@@ -216,7 +216,7 @@
+         check_input(in, "static_init u32");
+         break;
+     case TAC_STATIC_INIT_U64:
+-        si->u.ulong_val = (uint64_t)wgetw(in);
++        si->u.ulong_val = (uint64_t)wget64(in);
+         check_input(in, "static_init u64");
+         break;
+     case TAC_STATIC_INIT_FLOAT:
+diff -ru a/tac/tac_print.c b/tac/tac_print.c
+--- a/tac/tac_print.c	2026-12-30 08:44:02.000000000 -0600
++++ b/tac/tac_print.c	2026-12-30 10:01:20.015417807 -0600
+@@ -92,7 +92,7 @@
+         fprintf(fd, "int %" PRId64 "\n", constant->u.int_val);
+         break;
+     case TAC_CONST_LONG:
+-        fprintf(fd, "long %ld\n", constant->u.long_val);
++        fprintf(fd, "long %lld\n", constant->u.long_val);
+         break;
+     case TAC_CONST_LONG_LONG:
+         fprintf(fd, "long long %lld\n", constant->u.long_long_val);
+@@ -101,7 +101,7 @@
+         fprintf(fd, "uint %" PRIu64 "\n", constant->u.uint_val);
+         break;
+     case TAC_CONST_ULONG:
+-        fprintf(fd, "ulong %lu\n", constant->u.ulong_val);
++        fprintf(fd, "ulong %llu\n", constant->u.ulong_val);
+         break;
+     case TAC_CONST_ULONG_LONG:
+         fprintf(fd, "ulong long %llu\n", constant->u.ulong_long_val);
+diff -ru a/tac/tac_yaml.c b/tac/tac_yaml.c
+--- a/tac/tac_yaml.c	2026-12-30 08:44:02.000000000 -0600
++++ b/tac/tac_yaml.c	2026-12-30 10:01:20.015342374 -0600
+@@ -26,7 +26,7 @@
+     case TAC_CONST_LONG:
+         fprintf(fd, "long\n");
+         print_indent(fd, level);
+-        fprintf(fd, "value: %ld\n", c->u.long_val);
++        fprintf(fd, "value: %lld\n", c->u.long_val);
+         break;
+     case TAC_CONST_LONG_LONG:
+         fprintf(fd, "long_long\n");
+@@ -41,7 +41,7 @@
+     case TAC_CONST_ULONG:
+         fprintf(fd, "ulong\n");
+         print_indent(fd, level);
+-        fprintf(fd, "value: %lu\n", c->u.ulong_val);
++        fprintf(fd, "value: %llu\n", c->u.ulong_val);
+         break;
+     case TAC_CONST_ULONG_LONG:
+         fprintf(fd, "ulong_long\n");
+diff -ru a/translator/expr.c b/translator/expr.c
+--- a/translator/expr.c	2026-12-30 08:44:02.000000000 -0600
++++ b/translator/expr.c	2026-12-30 10:01:20.015163407 -0600
+@@ -1170,7 +1170,7 @@
+         return val_ulong_long(v);
+     case TYPE_ULONG:
+     case TYPE_LONG:
+-        return val_ulong((unsigned long)v);
++        return val_ulong((unsigned long long)v);
+     default:
+         return val_uint(v);
+     }
+diff -ru a/translator/translate.c b/translator/translate.c
+--- a/translator/translate.c	2026-12-30 08:44:02.000000000 -0600
++++ b/translator/translate.c	2026-12-30 10:01:20.015042139 -0600
+@@ -137,7 +137,7 @@
+     return tv;
+ }
+ 
+-Tac_Val *val_long(long v)
++Tac_Val *val_long(long long v)
+ {
+     Tac_Val *tv    = tac_new_val(TAC_VAL_CONSTANT);
+     Tac_Const *c   = tac_new_const(TAC_CONST_LONG);
+@@ -164,7 +164,7 @@
+     return tv;
+ }
+ 
+-Tac_Val *val_ulong(unsigned long v)
++Tac_Val *val_ulong(unsigned long long v)
+ {
+     Tac_Val *tv    = tac_new_val(TAC_VAL_CONSTANT);
+     Tac_Const *c   = tac_new_const(TAC_CONST_ULONG);
+@@ -235,7 +235,7 @@
+     case TYPE_UINT:
+         return val_uint(v);
+     case TYPE_ULONG:
+-        return val_ulong((unsigned long)v);
++        return val_ulong((unsigned long long)v);
+     default:
+         return val_ulong_long((unsigned long long)v);
+     }
+diff -ru a/translator/translate.h b/translator/translate.h
+--- a/translator/translate.h	2026-12-30 08:44:02.000000000 -0600
++++ b/translator/translate.h	2026-12-30 10:01:20.015014146 -0600
+@@ -156,10 +156,10 @@
+ // coroutine split defines (f$init, f$resume, f$co), which has no symbol.
+ void tac_record_extern_tac(TacCtx *ctx, const char *name, Tac_Type *type);
+ Tac_Val *val_int(int64_t v);
+-Tac_Val *val_long(long v);
++Tac_Val *val_long(long long v);
+ Tac_Val *val_long_long(long long v);
+ Tac_Val *val_uint(uint64_t v);
+-Tac_Val *val_ulong(unsigned long v);
++Tac_Val *val_ulong(unsigned long long v);
+ Tac_Val *val_ulong_long(unsigned long long v);
+ Tac_Val *val_size(uint64_t v);
+ Tac_Val *val_float(float v);

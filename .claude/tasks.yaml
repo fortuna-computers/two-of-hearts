@@ -388,10 +388,6 @@
       title: "Our own C library, for the programs written for this system: what `unistd.h` and its companions do in POSIX, but simpler"
       model: opus
       needs: ["7.8"]
-    - id: "9.2"
-      title: Trial of vcc (https://github.com/sergev/vcc) as the compiler on the board
-      designed: true
-      model: opus
 - id: "10"
   title: Program libraries
   subtasks:
