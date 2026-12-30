@@ -9,6 +9,7 @@ What the driver `graphics` will need for video hardware that isn't the Nano's ow
   - Without images in the driver, or when the card has no more room, the module `screen` keeps the image in the computer's memory and uses `copy`.
 - **Offscreen windows kept on the card.** Optional, and separate from images. Each mode says whether it has them. Without them the buffers are in the computer's memory, and the module sends what is visible.
 - **Exposure events** (the program is asked to redraw a part of its window) only if neither the card nor the computer has room for the windows' buffers: `modules/kernel/video.md` "No exposure events for now". They would come from the module, not from the driver.
+- **The graphics libraries implement both methods** (Andre): drawing by the CPU into a buffer in the computer's memory, and using what the card has, such as an image that is already there. The programs that use the libraries don't see the difference. The same goes for the game library (10.8), which chooses between the framebuffer and `copy`.
 
 ## The link
 
