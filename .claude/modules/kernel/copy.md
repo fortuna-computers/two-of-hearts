@@ -51,3 +51,10 @@ The module `copy` (tasks 7.7.1 to 7.7.3): copies and moves of files and folders 
   - If something is removed from the original after the count, `done` ends below `total`.
   - What somebody writes in a file after it was copied is lost in a move, as with one file (7.7.1).
   - Under ThreadSanitizer the test has 100 small files in place of 1,000, which took more than its 150 s.
+
+- **2026-12-29, What building the calls of programs settled (7.7.3).** (Claude.)
+  - `CopyProgress` has an optional function, `running`, called when bytes begin to be copied. Why: who subscribed to `jobs` must hear when a job appears, and only `copy` knows that moment. The cost: one more thing between the two modules. Rejected: telling at the start of the call, when the job isn't there yet.
+  - A module in `/proc` has `jobs` too. Why: `pc-link` copies for the PC (3.5.3.2).
+  - A path over 1,023 bytes is `ERROR_FILE_BAD_NAME`, as in the other calls.
+  - The jobs are under the lock of the list of programs. Why: the end of a program, which has it, must cancel them, and a copy that begins at that moment must see it.
+  - A stop takes as long as the piece in progress, with 64 KB: 71 to 117 ms on a card in memory slower than a real one, on the Nano. Two copies to one card take turns, and then it is twice that.
