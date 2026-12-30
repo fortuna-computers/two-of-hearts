@@ -49,3 +49,9 @@ In `kernel/input/`; how it behaves is in `doc/internals/input.md`.
 - **2026-12-30, How the layouts are kept (7.12.1).** (Claude's, low-level.)
   - A layout has its names inside, not pointers, and `layout_at` is a function, not a table. Why: constant tables with pointers count in the budget of `make test-small`, which is full; so they add nothing.
   - `layout_char` takes the key as 16 bits, as the drivers send it. Why: with 8, as on the card, key 260 would be key 4.
+- **2026-12-30, Small choices of `/dev/keyboard/events` (7.12.2).** (Claude's, not discussed.)
+  - A message that doesn't fit is lost with the others, also a press. Why: one rule, and all that is held counts as released anyway.
+  - A reader never gets the release of a key that it didn't see pressed, also when somebody wrote the press. A release of what they never pressed goes as it is.
+  - The releases after a loss, or when who writes closes, don't say what is still held. Why: to the reader, all of it is released.
+  - If the queue is full when the last who writes closes, that counts as a loss. Why: a close can't wait.
+  - Rounds, one for each open and each loss, in place of a mark in each held key: the thread and the reader's open would race to change the marks.

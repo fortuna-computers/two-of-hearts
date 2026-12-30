@@ -246,7 +246,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-29: `/dev/sd` has the card itself, only to read (7.11, `kernel/fs/raw-card.c`; `doc/internals/fs.md` "The raw card"): `data`, all its bytes, and `settings`, with `free` for POSIX's `statvfs`. 9.2 MB/s on the Nano. A long operation with a card's lock must sleep between its pieces, or on the Nano nobody else gets the lock. `make test-small` has 50 bytes left. Tested on both. The board was left with the test build: `make nano-flash` puts the OS back.
 
-- 2026-12-30: the layouts of the keyboard are there, for `input` and kshell (7.12.1, `kernel/input/`; `doc/internals/input.md`): nine of them, with dead keys, and the names of the keys. Nothing calls them yet, so the Nano's image grows by up to 17 KB only with 7.12.2, which is ready for `/dev`. Tested on both. The board was left with the test build, without three tests of the card: `make nano-flash` puts the OS back.
+- 2026-12-30: the layouts of the keyboard are there, for `input` and kshell (7.12.1, `kernel/input/`; `doc/internals/input.md`): nine of them, with dead keys, and the names of the keys. Tested on both. The board was left with the test build, without three tests of the card: `make nano-flash` puts the OS back.
 
 - 2026-12-30: the PC tool runs programs of the PC or the computer, with their input, output and result in the terminal: `run` (3.6.3.2, `scripts/pc_link/run_command.py`; `doc/user/pc-link.md` "Programs"). For tests: `start_program(..., pipes=...)` and `wait_output` (`doc/internals/pc-tool.md` "Pipes"), and the program `echo-input`. Under ThreadSanitizer a program that never makes a call can't be ended. Tested on both. The board was left with the OS.
 
@@ -275,6 +275,8 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 - 2026-12-30: the Nano has the driver `network`, TCP and UDP over lwIP (5.10.2; `doc/internals/nano.md` "Network"), so `/net` works there with `localhost`; another computer gives "not supported" until 5.10.3 (names, ping, interfaces), which is ready for `/dev`. The board was left with the OS.
 
 - 2026-12-30: the kernel's modules keep their settings in `/settings/system` with `kernel/settings.h` (7.10.3, `kernel/settings/modules.c`; `doc/internals/settings.md` "For the kernel's modules"): read when the start calls them, saved 2 seconds after the last change, or by a stop. The first is the time zone, `system/time_zone`, which counts at once (`doc/user/settings.md`). `settings` (7.10) is done, and `input` (7.12.4), `audio` (7.14.5), `net` (7.15.6) and `bluetooth` (7.16.1) can use it. The idle kernel takes 126 KB of 165. Tested on both. The board has the OS.
+
+- 2026-12-30: all keyboards are one stream, `/dev/keyboard/events`, which the PC can also write (7.12.2, `kernel/input/`; `doc/internals/input.md`): one reader, repeats, locks, dead keys, and `set input.layout br` until a restart. On both, but on the Nano only with fake keyboards, since its real ones aren't devices yet (5.7.3, 5.8.5). Ready for `/dev`: the mouse (7.12.3) and kshell with the layout (7.12.5); the settings (7.12.4) wait only for the mouse. The board was left with the OS of this task, without 7.10.3.
 
 ## Next
 - By hand, for Andre (7.10.3): a setting on the board's real card. In kshell: `set /settings/system system/time_zone "-03:00"`, `date`, `restart`, `date`. The same card has the mark "not finished", so `check` says that it needs a repair.
