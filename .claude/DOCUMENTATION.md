@@ -24,7 +24,7 @@ Documentation is always kept in sync with development, and writing it is DEVELOP
 Documentation is organized as a tree, and the folders follow it. Each page is one `.md`
 file (a leaf of the tree).
 
-- Three top folders: `doc/user/`, `doc/developer/`, `doc/internals/`.
+- Three top folders: `doc/user/`, `doc/developer/`, `doc/internals/`. This wins over the standards: there are three.
 - Every folder has a `README.md`: a short introduction and an **ordered list of links**
   to its children (pages and subfolders). The order of that list is the order shown in
   the Help app's tree, and GitHub shows it as the folder's landing page.

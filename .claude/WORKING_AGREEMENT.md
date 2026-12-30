@@ -34,9 +34,9 @@ and a fresh context; it skips what needs me and waits out the usage limit): see 
   a `/dev` reported a missing plan that was already pushed).
 - Everyone commits and pushes straight to `master`. No branches, no PRs.
 - Commit and push after each piece of work, without asking.
-- DEVELOP and TEST commit everything in the tree (`git add -A`), including other sessions'
+- DEVELOP commits everything in the tree (`git add -A`), including other sessions'
   document changes: just keep merging and pushing it all to master.
-- DESIGN, PLAN and DOCUMENTATION sessions commit only their own files (`git add .claude TASKS.md doc`),
+- DESIGN, PLAN and DOCUMENTATION sessions commit only their own files (each named in `git add`),
   never `git add -A`, and never commit code while `.claude/DEV.lock` exists: the tree may hold
   a running development's untested code (24b4dc8 swept one into a Docs commit on 2026-12-13).
 - Before pushing, `git pull --rebase --autostash` If it conflicts, stop and tell me

@@ -57,7 +57,7 @@ It covers only what the discussion left open; never ask again what I already sai
 
 ## Tasks
 - You may add rows to `TASKS.md` for work the design reveals: the right section, the next free number, one or two lines, Effort empty, Designed and Planned as the top of `TASKS.md` says. Fill its `Needs` too, with `Andre` only when a session can't do the task alone: it is what lets the queue start the task by itself. Splitting and planning them is `/planning`'s work.
-- Tell me which rows you added. Never renumber tasks.
+- Tell me which rows you added.
 
 ## End
 - A topic is finished only when I say so; then mark its rows ✅ in the Designed column of `TASKS.md`. When you have no more questions, say it, and give a short summary: what was decided, what stays open, the tasks added.

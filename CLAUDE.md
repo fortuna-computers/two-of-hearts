@@ -20,7 +20,7 @@ Project-specific notes on the agreement:
 
 ## Documentation map
 
-- `TASKS.md` (repo root): the roadmap, open tasks only; `.claude/TASKS_DONE.md` the done ones, by section. Never renumber tasks.
+- `TASKS.md` (repo root): the roadmap, open tasks only; `.claude/TASKS_DONE.md` the done ones, by section. When the standards come, each letter of a task number becomes its place in the alphabet, once: 7.14d is 7.14.4, 3.5c2 is 3.5.3.2. Old numbers in code and commits are read that way.
 - `.claude/STATUS.md`: what's done and what's next. Read it at session start.
 - `.claude/design.md`: goals, hardware facts, overall design and the module index.
 - `.claude/pinout.md`: every header pin and what uses it; the other parts needed and their pins.
