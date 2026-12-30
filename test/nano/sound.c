@@ -140,14 +140,20 @@ static void stop_listening(void)
     CHECK(i2s_del_channel(listener) == ESP_OK);
 }
 
+static void record_now(void)
+{
+    atomic_store(&recording, false);
+    atomic_store(&recorded_count, 0);
+    atomic_store(&listener_lost, false);
+    atomic_store(&recording, true);
+}
+
 /* First all that was sent before must have arrived. */
 static void record(void)
 {
     atomic_store(&recording, false);
     pause_ms(20);
-    atomic_store(&recorded_count, 0);
-    atomic_store(&listener_lost, false);
-    atomic_store(&recording, true);
+    record_now();
 }
 
 /* Waits until all that was sent before has arrived. Returns how many frames there are. */
@@ -194,13 +200,16 @@ static bool has_piece(unsigned at, unsigned count, int piece)
     return true;
 }
 
-static Error play_piece(int piece)
+static Error play_from(int16_t *samples, int piece)
 {
-    int16_t *samples = memory[piece % HELD];
-
     for (int i = 0; i < SAMPLES; i++)
         samples[i] = sample_of(piece, i);
     return sound_play(current, samples);
+}
+
+static Error play_piece(int piece)
+{
+    return play_from(memory[piece % HELD], piece);
 }
 
 static void begin(void)
@@ -312,24 +321,31 @@ static bool play_late(uint32_t late_ms)
     return silent > 0;
 }
 
-/* A first piece that comes at any moment of a slot is heard whole. */
+/* A first piece that comes at any moment of a slot is heard whole. Each round has a piece of its own,
+ * so that a late rest of the round before can't pass for it. */
 static void test_alone(void)
 {
     int wrong = 0;
 
+    record(); /* what the tests before have sent */
     for (int i = 0; i < 100; i++) {
-        record();
+        record_now();
         begin();
         uint64_t until_us = time_now_us() + (uint64_t)i * 53;
         while (time_now_us() < until_us)
             ;
-        CHECK(play_piece(0) == OK);
+        CHECK(play_from(memory[0], i) == OK);
         wait_finished(1);
         end();
         pause_ms(12);
         atomic_store(&recording, false);
         unsigned count = atomic_load(&recorded_count);
-        wrong += !has_piece(find_sound(0, count), count, 0);
+        unsigned at = find_sound(0, count);
+        /* The rest of the round before is skipped. */
+        while (i > 0 && at < count && recorded[at].left >= sample_of(i - 1, 0) &&
+               recorded[at].left <= sample_of(i - 1, SAMPLES - 1))
+            at = find_sound(at + 1, count);
+        wrong += !has_piece(at, count, i);
     }
     log_info("test", "%d of 100 first pieces cut", wrong);
     CHECK(wrong == 0);

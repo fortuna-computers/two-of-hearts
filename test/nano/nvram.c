@@ -89,10 +89,13 @@ static void test_changes(void)
     CHECK(nvram_remove(current, "test-a") == OK);
 }
 
+/* Without the others, whose stop may wait for the C6. */
+static Driver *const list[] = { &nvram_driver.common, NULL };
+
 void kernel_main(void)
 {
     events_register(&events.common);
-    drivers_start(platform_drivers);
+    drivers_start(list);
     CHECK(current != NULL);
     if (!current)
         test_end();
