@@ -12,8 +12,10 @@
 #include "net/changes.h"
 #include "net/connection.h"
 #include "net/entry.h"
+#include "net/interfaces.h"
 #include "net/internal.h"
 #include "net/names.h"
+#include "net/net-settings.h"
 #include "net/ping.h"
 #include "net/search.h"
 #include "net/server.h"
@@ -22,13 +24,17 @@
 #include "platform_limits.h"
 #include "resolver.h"
 #include "resolver/db-key.h"
-
-#define INTERFACES 4 /* that a driver may have */
+#include "settings.h"
 
 Lock net_lock; /* covers these too */
 static Device *device; /* the driver's, or NULL */
 static uintptr_t last_owner;
-static _Atomic(Thread *) thread; /* NULL until the first connection, name or ping */
+bool net_can_save;
+static bool to_give; /* the driver hasn't got the name and Ethernet's address yet */
+static bool to_look; /* the interfaces may have changed */
+
+static Lock starting;            /* held while the thread is started */
+static _Atomic(Thread *) thread; /* NULL until something needs it: see start_thread */
 
 /* From the first open of a folder on. */
 typedef enum {
@@ -41,6 +47,7 @@ typedef enum {
     FOLDER_UDP_SERVER,
     FOLDER_NAMES,
     FOLDER_PING,
+    FOLDER_INTERFACES,
     FOLDERS
 } FolderNumber;
 static Resource *folders;
@@ -76,18 +83,18 @@ void net_end(Device *d)
 
 Error net_check(const Destination *to)
 {
-    NetworkInterface list[INTERFACES];
+    NetworkInterface list[NET_INTERFACES];
     unsigned count = 0;
     Device *d;
 
     if (net_begin(&d) != OK)
         return ERROR_NETWORK_NONE;
     bool here = !to->host[0] && address_is_this_computer(&to->address);
-    Error e = here ? OK : network_interfaces(d, list, INTERFACES, &count);
+    Error e = here ? OK : network_interfaces(d, list, NET_INTERFACES, &count);
     net_end(d);
     if (here || e != OK)
         return e;
-    for (unsigned i = 0; i < count && i < INTERFACES; i++)
+    for (unsigned i = 0; i < count && i < NET_INTERFACES; i++)
         if (list[i].connected)
             return OK;
     return ERROR_NETWORK_NONE;
@@ -136,17 +143,78 @@ void net_servers_changed(Protocol protocol, uint16_t port)
         resolver_changed(&folders[folder_of(protocol, FOLDER_SERVER)], key);
 }
 
+void net_interfaces_changed(const char *name)
+{
+    if (folders)
+        resolver_changed(&folders[FOLDER_INTERFACES], name);
+}
+
+/* ---- The thread ---- */
+
+static void follow_driver(void)
+{
+    lock(&net_lock);
+    bool give = to_give, look = to_look;
+    to_give = to_look = false;
+    unlock(&net_lock);
+    if (give) {
+        net_settings_give(); /* first, so that the name goes with the first question to the router */
+        interfaces_give();
+    }
+    if (give || look)
+        interfaces_refresh();
+}
+
+static void run_net(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        follow_driver();
+        searches_run();
+        uint32_t entries_ms = entries_run(), names_ms = names_run();
+        thread_sleep(entries_ms < names_ms ? entries_ms : names_ms); /* a wake that came meanwhile counts */
+    }
+}
+
+/* At the first connection, name, ping or look at an interface; or when there are both a driver and the settings to
+ * give it. So a computer without a network pays nothing for it. */
+static Error start_thread(void)
+{
+    lock(&starting);
+    if (!atomic_load(&thread))
+        atomic_store(&thread, thread_create("net", run_net, NULL, NET_STACK_SIZE, PRIORITY_NORMAL));
+    unlock(&starting);
+    return atomic_load(&thread) ? OK : ERROR_NO_MEMORY;
+}
+
+/* What waits to be given is given. Without net_lock. */
+static void give_soon(void)
+{
+    if (start_thread() == OK)
+        net_wake();
+    else
+        log_error("net", "no memory to give the network its name and address");
+}
+
 /* ---- The driver ---- */
 
 static void added_event(Device *d)
 {
     lock(&net_lock);
     bool first = !device;
-    if (first)
+    if (first) {
         device = d;
+        to_give = net_can_save; /* before that nobody knows them */
+        to_look = true;
+    }
+    bool give = first && to_give;
     unlock(&net_lock);
     if (!first)
         log_error("net", "%s isn't used: there is another network", d->name);
+    else if (give)
+        give_soon();
+    else
+        net_wake();
 }
 
 static void removed_event(Device *d, bool restarting)
@@ -158,6 +226,8 @@ static void removed_event(Device *d, bool restarting)
         entries_lost();
         searches_lost();
         pings_lost();
+        to_look = true;
+        net_wake();
     }
     unlock(&net_lock);
 }
@@ -211,10 +281,13 @@ static void ping_event(Device *d, void *owner, Error e, uint32_t microseconds)
     ping_answered(owner, e, microseconds);
 }
 
-/* Not used yet. */
 static void interfaces_changed_event(Device *d)
 {
     (void)d;
+    lock(&net_lock);
+    to_look = true;
+    unlock(&net_lock);
+    net_wake();
 }
 
 static NetworkEvents events = {
@@ -230,38 +303,16 @@ static NetworkEvents events = {
     .interfaces_changed_event = interfaces_changed_event,
 };
 
-/* ---- The thread ---- */
-
-static void run_net(void *arg)
-{
-    (void)arg;
-    for (;;) {
-        searches_run();
-        uint32_t entries_ms = entries_run(), names_ms = names_run();
-        thread_sleep(entries_ms < names_ms ? entries_ms : names_ms); /* a wake that came meanwhile counts */
-    }
-}
-
-/* At the first connection, name or ping, so that a computer without a network pays nothing for it. The opens take
- * turns. */
-static Error start_thread(void)
-{
-    if (!atomic_load(&thread))
-        atomic_store(&thread, thread_create("net", run_net, NULL, NET_STACK_SIZE, PRIORITY_NORMAL));
-    return atomic_load(&thread) ? OK : ERROR_NO_MEMORY;
-}
-
 /* ---- The folders ---- */
 
 static Error list_net(Names *names, const Details *details)
 {
-    Error e = names_add(names, "names", details);
+    static const char *const inside[] = { "interfaces", "names", "ping", "tcp", "udp" };
+    Error e = OK;
 
-    if (e == OK)
-        e = names_add(names, "ping", details);
-    if (e == OK)
-        e = names_add(names, "tcp", details);
-    return e == OK ? names_add(names, "udp", details) : e;
+    for (size_t i = 0; i < sizeof inside / sizeof inside[0] && e == OK; i++)
+        e = names_add(names, inside[i], details);
+    return e == OK ? names_add(names, "settings", &(Details){ .type = RESOURCE_DATABASE }) : e;
 }
 
 static Error list_protocol(Names *names, const Details *details)
@@ -285,6 +336,7 @@ static Error list_folder(Resource *resource, const char *inside, Names *names)
     case FOLDER_UDP_CONNECTIONS: return entries_list(NET_UDP, names);
     case FOLDER_SERVER: return entries_list_ports(NET_TCP, names);
     case FOLDER_UDP_SERVER: return entries_list_ports(NET_UDP, names);
+    case FOLDER_INTERFACES: return interfaces_list(names);
     default: return OK; /* any name can be opened there, so there is no list */
     }
 }
@@ -385,6 +437,24 @@ static Error open_host(FolderNumber folder, const char *inside, Resource **resou
     return folder == FOLDER_NAMES ? names_open(inside, resource) : ping_open(inside, resource);
 }
 
+/* The thread is what tells of their changes. */
+static Error open_interface(const char *inside, Resource **resource)
+{
+    Error e = start_thread();
+
+    if (e == OK)
+        e = interfaces_refresh();
+    if (e != OK)
+        return e;
+    return *inside ? interface_open(inside, resource) : give_folder(FOLDER_INTERFACES, resource);
+}
+
+static Error open_settings(const char *inside, Resource **resource)
+{
+    *resource = &net_settings_database;
+    return *inside ? ERROR_FILE_NOT_FOLDER : OK;
+}
+
 static Error open_inside(void *instance, const char *inside, unsigned how, Resource **resource)
 {
     const char *rest;
@@ -402,19 +472,56 @@ static Error open_inside(void *instance, const char *inside, unsigned how, Resou
         return open_host(FOLDER_NAMES, rest, resource);
     if ((rest = rest_in("ping", inside)))
         return open_host(FOLDER_PING, rest, resource);
+    if ((rest = rest_in("interfaces", inside)))
+        return open_interface(rest, resource);
+    if ((rest = rest_in("settings", inside)))
+        return open_settings(rest, resource);
     return ERROR_FILE_NOT_FOUND;
 }
 
+/* ---- The settings ---- */
+
+static void settings_ready(void)
+{
+    net_settings_read(); /* these may wait for the card */
+    interfaces_read_settings();
+    lock(&net_lock);
+    net_can_save = true;
+    to_give = device != NULL;
+    bool give = to_give;
+    unlock(&net_lock);
+    if (give)
+        give_soon();
+}
+
 /* ---- The part ---- */
+
+static const Value net_values[] = {
+    { "name", VALUE_TEXT, .where = net_settings.name, .change = net_change_name,
+      .help = "the computer's, which the router is told" },
+    { "set_clock", VALUE_BOOL, .where = &net_settings.set_clock, .change = net_change_set_clock,
+      .help = "from the internet" },
+    { "clock_server", VALUE_TEXT, .where = net_settings.clock_server, .change = net_change_clock_server },
+    { "interfaces", VALUE_LIST, .where = &interfaces, .next = offsetof(Interface, next), .item = interface_values },
+    { "connections", VALUE_LIST, .where = &entries, .next = offsetof(Entry, next),
+      .item = entry_values, .help = "those of TCP and UDP; sent and received in bytes" },
+    { "connections_open", VALUE_UNSIGNED, .where = &entries_count, .help = "at most 32, with the servers" },
+    { "searches", VALUE_UNSIGNED, .where = &searches_count, .help = "names being looked up" },
+    { 0 },
+};
 
 static Part part = { .name = "net", .lock = &net_lock, .values = net_values };
 
 void net_init(void)
 {
     lock_init(&net_lock);
+    lock_init(&starting);
+    net_settings_init();
+    interfaces_init();
     searches_init();
     part_register(&part);
     events_register(&events.common);
+    settings_register(settings_ready);
     if (!resolver_add("net", open_inside, NULL))
         kernel_crash("no memory for /net");
 }

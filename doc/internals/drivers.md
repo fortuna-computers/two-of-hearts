@@ -1188,7 +1188,8 @@ Both: [`network_close`](#network_close),
 [`network_set_option`](#network_set_option) and `network_get_option`.
 
 Interfaces: [`network_interfaces`](#network_interfaces),
-[`network_set_interface`](#network_set_interface).
+[`network_set_interface`](#network_set_interface),
+[`network_set_name`](#network_set_name).
 
 Events: [`network_address_found_event`](#network_address_found_event) and
 `network_name_found_event`, [`network_ping_event`](#network_ping_event),
@@ -1466,6 +1467,18 @@ Error network_set_interface(Device *d, const NetworkInterface *interface);
 
 Changes the addresses of the interface with this name, or makes them automatic.
 `ERROR_BAD_REQUEST` if there is none with this name.
+
+### network_set_name
+
+```c fragment
+Error network_set_name(Device *d, const char *name);
+bool network_name_is_right(const char *name);
+```
+
+Optional. The computer's name, told to the router the next time that an interface asks for an address. The driver
+forgets it when it stops. `ERROR_BAD_REQUEST` unless it has 1 to 63 letters, digits and hyphens, without a hyphen
+at either end: `network_name_is_right` says so, and the driver never sees a wrong one. The Nano's doesn't have
+this call yet: `ERROR_NOT_SUPPORTED`.
 
 ### network_address_found_event
 

@@ -954,3 +954,7 @@
   title: "Sound for programs: `beep()`, and the MIDI message that hands over an instrument (`.claude/modules/kernel/audio.md`)"
   parent: "10"
   done: 2026-12-30
+- id: "7.15.6"
+  title: "`net`: `/net/interfaces`, `/net/settings`, and the driver's call for the computer's name"
+  parent: "7.15"
+  done: 2026-12-30

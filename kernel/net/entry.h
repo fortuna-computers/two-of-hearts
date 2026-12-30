@@ -59,6 +59,8 @@ struct Entry {
 };
 
 #define NET_ENTRIES 32 /* at most, in the whole computer */
+
+extern Entry *entries;         /* the first of all. Covered by net_lock */
 extern unsigned entries_count; /* those that are shown. Covered by net_lock */
 
 /* ---- Making one ---- */
@@ -170,7 +172,7 @@ Error entry_check(const Entry *e);
 /* A value of `settings` that both have. "to" of a visitor is its address. With net_lock. */
 Error entry_get(const Entry *e, const char *key, DbValue *value);
 
-/* Of the part `net`, with the searches too. Covered by net_lock. */
-extern const Value net_values[];
+/* For the list of all in the part `net`. */
+extern const Value entry_values[];
 
 #endif

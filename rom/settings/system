@@ -17,3 +17,17 @@ repeat_delay = 500
 repeat_rate = 30
 # Of the mouse, as a percentage, from 10 to 1000.
 mouse_speed = 100
+
+[net]
+# The name of the computer, which the router is told: letters, digits and hyphens, at most 63.
+name = "two-of-hearts"
+# Sets the clock from the internet.
+set_clock = true
+# Who is asked for the time. It can have a port, as in "10.0.0.5:1123".
+clock_server = "pool.ntp.org"
+# A fixed address for Ethernet, such as "10.0.0.50". Empty: the router gives the address.
+ethernet_address = ""
+# The size of the local network, from 1 to 30: 24 is 255.255.255.0. Only with a fixed address, as the next two.
+ethernet_prefix = 24
+ethernet_gateway = ""
+ethernet_name_server = ""

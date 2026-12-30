@@ -5,8 +5,8 @@ for the system, `/sd/settings/system`, and one for each program, such as `/sd/se
 changed: the rest are defaults, which come with the computer, in `/rom/settings`.
 
 `/settings` shows the two together, and that is where to look and to change. Of the system there are the
-[time zone](#the-time-zone), the [volume](#the-volume), and those of the [keyboard and the mouse](#the-keyboard-and-the-mouse)
-so far.
+[time zone](#the-time-zone), the [volume](#the-volume), those of the [keyboard and the mouse](#the-keyboard-and-the-mouse),
+and the computer's [name and address](#the-network) so far.
 
 ## Looking and changing
 
@@ -87,6 +87,43 @@ always repeat at the first values.
 
 In `/settings/system` they are `layout`, `repeat_delay`, `repeat_rate` and `mouse_speed`, in `input`. A change made
 there counts only when the computer starts again.
+
+## The network
+
+The computer tells its name to the router, `two-of-hearts` until you change it:
+
+```
+kshell> set /net/settings name kitchen
+name is "kitchen"
+```
+
+It can have letters, digits and hyphens, at most 63. The router hears it the next time that the computer connects. With
+many routers you can then type the name in another computer in place of the address.
+
+To see the address:
+
+```
+kshell> cat /net/interfaces/ethernet
+connected = true
+automatic = true
+address = "10.0.0.23"
+gateway = "10.0.0.1"
+name_server = "10.0.0.1"
+prefix = 24
+```
+
+The router chooses it. To choose it yourself, for the cable:
+
+```
+kshell> edit /net/interfaces/ethernet
+```
+
+Change `automatic` to `false` and write the `address`, such as `"10.0.0.50"`, and the `prefix`, which is 24 in most homes.
+`gateway` and `name_server` are usually both the address of the router; without them only the computers of your home can be
+reached. Save, and it counts at once. With `automatic` set to `true` again, the router chooses.
+
+The computer remembers all of this. In `/settings/system` it is in `net`. A change made there counts only when the
+computer starts again.
 
 ## Passwords
 

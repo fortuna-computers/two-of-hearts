@@ -347,7 +347,9 @@ Names, TCP, UDP and ping go through the PC's own network. It has no IPv6.
   server in all of them. An emulator reaches another's low port only with the same offset,
   or by its real number.
 - At most 32 connections, servers and UDP ports at once.
-- The driver `network` has one [value](parts.md#values), the list `connections`: all of the
+- The driver `network` has two [values](parts.md#values). `name` is the computer's name
+  (`network_set_name`), which is only remembered, until the driver stops: no router hears
+  of it. The list `connections` has all of the
   above and the pings, each with its `number`, `kind` (`tcp`, `server`, `udp`, `ping`),
   `port` (this side's, as asked for; 0: chosen by Linux), `connecting` and `failed`.
 - After closing a connection, what was sent is still delivered, unless the other side sends

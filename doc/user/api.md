@@ -630,6 +630,8 @@ Much is done through a path, with the calls above, and so has no call of its own
 | receive messages by UDP, and answer | open `/net/udp/server/5000` as a stream, and `/net/udp/server/5000/<sender>` for each answer |
 | find the addresses of a name | open [`/net/names/example.com`](../internals/net.md#names) as a database, and read `addresses` |
 | ping another computer | open [`/net/ping/example.com`](../internals/net.md#ping) as a stream: write some bytes, and read the time |
+| know the computer's addresses, and hear when the network comes and goes | read [`/net/interfaces/ethernet`](../internals/net.md#the-computers-addresses) and `/net/interfaces/wifi` as databases, and subscribe |
+| know or change the computer's name | `name` in [`/net/settings`](../internals/net.md#the-computers-name-and-clock) |
 | see the connections that there are | go through `/net/tcp/connections` and `/net/udp/connections` |
 | read the log | read [`/dev/log`](../internals/system.md#devlog): the lines in memory, then the new ones |
 | write in the log | write to [`/dev/log`](../internals/system.md#writing); the kernel adds the program's name |

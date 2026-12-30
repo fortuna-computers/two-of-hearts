@@ -13,7 +13,7 @@
 #define NUMBER_SIZE 12 /* a name that is a number */
 #define LIMIT_US 30000000u
 
-static Entry *entries; /* covered by net_lock, as the next ones */
+Entry *entries;
 unsigned entries_count;
 static uint64_t last_id;
 
@@ -648,7 +648,7 @@ static const char *const state_names[] = {
 
 static const char *const protocol_names[] = { [NET_TCP] = "tcp", [NET_UDP] = "udp", NULL };
 
-static const Value entry_values[] = {
+const Value entry_values[] = {
     { "name", VALUE_TEXT_POINTER, .offset = offsetof(Entry, name) },
     { "protocol", VALUE_NAMED, .offset = offsetof(Entry, protocol), .names = protocol_names },
     { "state", VALUE_NAMED, .offset = offsetof(Entry, state), .names = state_names },
@@ -659,13 +659,5 @@ static const Value entry_values[] = {
     { "sent", VALUE_UNSIGNED64, .offset = offsetof(Entry, sent) },
     { "received", VALUE_UNSIGNED64, .offset = offsetof(Entry, received) },
     { "ignored", VALUE_UNSIGNED64, .offset = offsetof(Entry, ignored), .help = "UDP messages of others" },
-    { 0 },
-};
-
-const Value net_values[] = {
-    { "connections", VALUE_LIST, .where = &entries, .next = offsetof(Entry, next),
-      .item = entry_values, .help = "those of TCP and UDP; sent and received in bytes" },
-    { "connections_open", VALUE_UNSIGNED, .where = &entries_count, .help = "at most 32, with the servers" },
-    { "searches", VALUE_UNSIGNED, .where = &searches_count, .help = "names being looked up" },
     { 0 },
 };

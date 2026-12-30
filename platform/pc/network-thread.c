@@ -307,6 +307,11 @@ Error network_start(void)
         return ERROR_NO_MEMORY;
     }
 
+    /* Before the device is there, since the module may give new ones at once. */
+    lock(&network_lock);
+    network_forget_settings();
+    unlock(&network_lock);
+
     /* The thread comes after: no event before device_add has returned. */
     Device *d = device_add(&network_driver.common, "PC network", NULL);
     if (!d) {
@@ -315,7 +320,6 @@ Error network_start(void)
     }
 
     lock(&network_lock);
-    network_forget_settings();
     network_device = d;
     thread = thread_create("network", run_network, NULL, STACK, PRIORITY_HIGH);
     bool created = thread != NULL;

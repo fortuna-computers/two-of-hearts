@@ -20,6 +20,7 @@ static bool connected[NETWORK_INTERFACES] = { [NETWORK_ETHERNET] = true };
 static NetworkInterface fixed[NETWORK_INTERFACES];
 static bool is_fixed[NETWORK_INTERFACES];
 static unsigned changes; /* events still to be sent */
+char network_name[NETWORK_NAME_SIZE];
 
 /* ---- The cable ---- */
 
@@ -39,6 +40,7 @@ unsigned network_take_changes(void)
 void network_forget_settings(void)
 {
     memset(is_fixed, 0, sizeof is_fixed);
+    network_name[0] = '\0';
     changes = 0;
 }
 
@@ -233,6 +235,15 @@ Error network_interfaces_set(Device *d, const NetworkInterface *interface)
         fixed[i] = wanted;
         changed();
     }
+    unlock(&network_lock);
+    return OK;
+}
+
+Error network_interfaces_set_name(Device *d, const char *name)
+{
+    (void)d;
+    lock(&network_lock);
+    snprintf(network_name, sizeof network_name, "%s", name);
     unlock(&network_lock);
     return OK;
 }

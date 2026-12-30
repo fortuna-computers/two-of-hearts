@@ -65,9 +65,11 @@ Behavior: `doc/internals/net.md`.
 - `kernel/net/connection.c`, `.h`: the TCP connections, visitors too: connecting, `data`, `settings`.
 - `kernel/net/server.c`, `.h`: the TCP servers: accepting visitors, `data`.
 - `kernel/net/udp.c`, `.h`: the UDP clients and servers: `data`, the buffer of one message; and the answers of a server.
+- `kernel/net/interfaces.c`, `.h`: `/net/interfaces`, and Ethernet's fixed address, saved and given to the driver.
+- `kernel/net/net-settings.c`, `.h`: `/net/settings`: the computer's name and the clock's settings.
 - `kernel/net/changes.c`, `.h`: the `update` of `connections`: what programs create and remove.
 - `kernel/net/internal.h`: `net_lock` and what the files share.
-- Tests: `test/kernel/net-address.c`, `net-tcp.c`, `net-servers.c`, `net-names.c`, `net-ping.c` and `net-udp.c` (with the fake driver `network-driver.h` and the short forms of `net-tests.h`, for the later tasks too), `test/pc/net-tcp.c` (the emulator's driver against a Linux server), `test/pc/net-servers.c` (20 Linux clients at once), `test/pc/net-names.c` (this PC alone), `test/pc/net-udp.c` (sockets of Linux).
+- Tests: `test/kernel/net-address.c`, `net-tcp.c`, `net-servers.c`, `net-names.c`, `net-ping.c`, `net-udp.c` and `net-interfaces.c` (with the fake driver `network-driver.h` and the short forms of `net-tests.h`, for the later tasks too), `test/pc/net-tcp.c` (the emulator's driver against a Linux server), `test/pc/net-servers.c` (20 Linux clients at once), `test/pc/net-names.c` (this PC alone), `test/pc/net-udp.c` (sockets of Linux), `test/user/network.py` (addresses and name, from the PC).
 
 ## Decisions
 

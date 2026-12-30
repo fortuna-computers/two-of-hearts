@@ -111,6 +111,30 @@ static void check_layout(void)
     CHECK(db_close(db) == OK);
 }
 
+static Database *open_network(void)
+{
+    Database *db = NULL;
+
+    CHECK(db_open("/net/settings", OPEN_WRITE, &db, NULL, 0) == OK);
+    return db;
+}
+
+static void change_name(void)
+{
+    Database *db = open_network();
+
+    CHECK(db_set_text(db, "name", "restarted-2") == OK && db_close(db) == OK);
+}
+
+static void check_name(void)
+{
+    Database *db = open_network();
+    char name[64] = "";
+
+    CHECK(db_get_text(db, "name", name, sizeof name, NULL) == OK && strcmp(name, "restarted-2") == 0);
+    CHECK(db_close(db) == OK);
+}
+
 static void first_run(void)
 {
     Mark mark = describe_this_run();
@@ -123,6 +147,7 @@ static void first_run(void)
     settings_save_int("test/number", 42); /* it would wait for 2 seconds */
     change_audio();
     change_layout();
+    change_name();
     kernel_restart();
 }
 
@@ -144,6 +169,7 @@ static void second_run(int fd)
     CHECK(settings_int("test/number", 0) == 42);
     check_audio();
     check_layout();
+    check_name();
     kernel_stop();
     exit(atomic_load(&test_failures) != 0); /* not test_end, which would send what waits */
 }

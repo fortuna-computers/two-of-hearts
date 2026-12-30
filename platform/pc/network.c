@@ -624,6 +624,7 @@ static const Value values[] = {
     { "connections", VALUE_LIST, .where = &network_connections,
       .next = offsetof(NetworkConnection, next), .item = connection_values,
       .help = "also servers, UDP ports and pings" },
+    { "name", VALUE_TEXT, .where = network_name, .help = "the computer's, which nobody is told" },
     { 0 },
 };
 
@@ -649,4 +650,5 @@ NetworkDriver network_driver = {
     .get_option = get_option,
     .interfaces = network_interfaces_list,
     .set_interface = network_interfaces_set,
+    .set_name = network_interfaces_set_name,
 };

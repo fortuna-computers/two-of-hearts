@@ -9,6 +9,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include "part.h"
 #include "pc.h"
 #include "test.h"
 
@@ -321,6 +322,23 @@ static void change(NetworkInterfaceNumber number, bool connected)
     wait_past(&changed, seen);
 }
 
+static bool name_is(const char *expected)
+{
+    PartValue value;
+    ValueData data;
+
+    CHECK(part_value_find(part_find("network"), "name", &value) && part_value_read(&value, &data) == OK);
+    return strcmp(data.text, expected) == 0;
+}
+
+/* It is only remembered, until the driver stops. */
+static void test_computer_name(void)
+{
+    CHECK(name_is("") && network_set_name(current, "two-of-hearts") == OK && name_is("two-of-hearts"));
+    CHECK(network_set_name(current, "a_b") == ERROR_BAD_REQUEST && name_is("two-of-hearts"));
+    CHECK(driver_restart(&network_driver.common) == OK && name_is(""));
+}
+
 static void test_interfaces(void)
 {
     NetworkInterface list[2], wanted;
@@ -558,6 +576,7 @@ void kernel_main(void)
     test_names();
     test_give_up();
     test_ping();
+    test_computer_name();
     test_interfaces();
     test_cable_offline_names();
     NetworkInterface ethernet = read_interface(NETWORK_ETHERNET);

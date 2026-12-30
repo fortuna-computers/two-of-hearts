@@ -3,6 +3,8 @@
 #ifndef DEVICES_NETWORK_H
 #define DEVICES_NETWORK_H
 
+#include <string.h>
+
 #include "driver.h"
 
 typedef struct {
@@ -20,6 +22,8 @@ typedef struct {
     NetworkAddress address, gateway, name_server;
     uint8_t prefix; /* size of the local network: 24 is 255.255.255.0 */
 } NetworkInterface;
+
+#define NETWORK_NAME_SIZE 64 /* of the computer's name, with the final zero */
 
 typedef enum { NETWORK_KEEPALIVE, NETWORK_NO_DELAY } NetworkOption; /* both 0 or 1 */
 
@@ -50,6 +54,7 @@ typedef struct {
 
     /* Optional. */
     Error (*find_name)(Device *, const NetworkAddress *, void *owner);
+    Error (*set_name)(Device *, const char *name); /* gets only right ones. Forgotten when it stops */
 } NetworkDriver;
 
 /* ---- Filled in by the module ---- */
@@ -207,6 +212,24 @@ static inline Error network_interfaces(Device *d, NetworkInterface *list, unsign
 static inline Error network_set_interface(Device *d, const NetworkInterface *interface)
 {
     return DEVICE_CALL(NetworkDriver, d, set_interface, (d, interface));
+}
+
+/* Can the computer have this name? 1 to 63 letters, digits and hyphens, without a hyphen at either end. */
+static inline bool network_name_is_right(const char *name)
+{
+    static const char right[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-";
+    size_t length = strlen(name);
+
+    return length > 0 && length < NETWORK_NAME_SIZE && strspn(name, right) == length && name[0] != '-' &&
+           name[length - 1] != '-';
+}
+
+/* Optional. The computer's name, told to the router the next time that an interface asks for an
+ * address. ERROR_BAD_REQUEST if it isn't right. */
+static inline Error network_set_name(Device *d, const char *name)
+{
+    return network_name_is_right(name) ? DEVICE_CALL(NetworkDriver, d, set_name, (d, name))
+                                       : ERROR_BAD_REQUEST;
 }
 
 /* ---- Events: from the driver to the module, always from a thread ---- */

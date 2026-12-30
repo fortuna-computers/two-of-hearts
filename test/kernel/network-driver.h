@@ -69,6 +69,9 @@ static FakePing pings[FAKE_PINGS];
 static int pings_sent;
 static Error ping_error; /* what the next pings give */
 static bool online = true;
+static NetworkInterface fake_ethernet; /* what interfaces gives; name and automatic are filled in by the start */
+static Error set_error;                /* what set_name and set_interface give */
+static char told[200];                 /* the calls of these two, in order: "name=x ethernet=10.0.0.9/24 " */
 static bool held_answered;
 static bool udp_full; /* no message can be sent */
 static bool events_first; /* the events of a connect or search come before the call returns */
@@ -302,11 +305,49 @@ static Error interfaces_fake(Device *d, NetworkInterface *list, unsigned size, u
     (void)d;
     CHECK(size >= 2);
     lock(&fake_lock);
-    list[0] = (NetworkInterface){ .name = "ethernet" };
+    list[0] = fake_ethernet;
     list[1] = (NetworkInterface){ .name = "wifi", .connected = online };
     unlock(&fake_lock);
     *count = 2;
     return OK;
+}
+
+/* With the lock. */
+static void note_told(const char *what, const char *value)
+{
+    size_t used = strlen(told);
+
+    snprintf(told + used, sizeof told - used, "%s=%s ", what, value);
+}
+
+static Error set_interface_fake(Device *d, const NetworkInterface *interface)
+{
+    char text[32] = "automatic";
+
+    lock(&fake_lock);
+    Error e = set_error;
+    if (!interface->automatic)
+        snprintf(text, sizeof text, "%u.%u.%u.%u/%u", interface->address.bytes[0], interface->address.bytes[1],
+                 interface->address.bytes[2], interface->address.bytes[3], interface->prefix);
+    note_told(interface->name, text);
+    if (e == OK) {
+        bool connected = fake_ethernet.connected;
+        fake_ethernet = *interface;
+        fake_ethernet.connected = connected;
+        network_interfaces_changed_event(d);
+    }
+    unlock(&fake_lock);
+    return e;
+}
+
+static Error set_name_fake(Device *d, const char *name)
+{
+    (void)d;
+    lock(&fake_lock);
+    Error e = set_error;
+    note_told("name", name);
+    unlock(&fake_lock);
+    return e;
 }
 
 /* ---- UDP ---- */
@@ -593,11 +634,16 @@ static NetworkDriver fake_driver = {
     .close = close_fake,
     .local_address = local_address_fake,
     .interfaces = interfaces_fake,
+    .set_interface = set_interface_fake,
+    .set_name = set_name_fake,
 };
 static Driver *const fake_drivers[] = { &fake_driver.common, NULL };
 
 static Error start_fake(void)
 {
+    lock(&fake_lock); /* before the device is there, since the module may give another at once */
+    fake_ethernet = (NetworkInterface){ .name = "ethernet", .automatic = true };
+    unlock(&fake_lock);
     Device *d = device_add(&fake_driver.common, "fake network", NULL);
 
     if (!d)
@@ -617,6 +663,51 @@ static inline void set_online(bool on)
     lock(&fake_lock);
     online = on;
     unlock(&fake_lock);
+}
+
+/* The router gives these addresses to Ethernet, or its cable is taken out. */
+static inline void set_ethernet(bool connected)
+{
+    lock(&fake_lock);
+    fake_ethernet.connected = connected;
+    if (fake_ethernet.automatic) {
+        fake_ethernet = (NetworkInterface){ .name = "ethernet", .automatic = true, .connected = connected };
+        if (connected) {
+            fake_ethernet.address = (NetworkAddress){ .bytes = { 10, 0, 0, 100 } };
+            fake_ethernet.gateway = (NetworkAddress){ .bytes = { 10, 0, 0, 1 } };
+            fake_ethernet.name_server = (NetworkAddress){ .bytes = { 10, 0, 0, 2 } };
+            fake_ethernet.prefix = 24;
+        }
+    }
+    network_interfaces_changed_event(fake_device);
+    unlock(&fake_lock);
+}
+
+static inline void set_told_error(Error e)
+{
+    lock(&fake_lock);
+    set_error = e;
+    unlock(&fake_lock);
+}
+
+static inline bool tells(const char *expected)
+{
+    lock(&fake_lock);
+    bool same = strcmp(told, expected) == 0;
+    unlock(&fake_lock);
+    return same;
+}
+
+/* Were exactly these the calls since the last time? */
+static inline bool was_told(const char *expected)
+{
+    lock(&fake_lock);
+    bool same = strcmp(told, expected) == 0;
+    if (!same)
+        test_print(told);
+    told[0] = '\0';
+    unlock(&fake_lock);
+    return same;
 }
 
 static inline void set_events_first(bool first)

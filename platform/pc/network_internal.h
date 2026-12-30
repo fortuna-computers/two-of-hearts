@@ -77,11 +77,15 @@ bool network_online(void);
 /* With the lock held. How many interfaces_changed events are to be sent, which this forgets. */
 unsigned network_take_changes(void);
 
-/* With the lock held, for a start of the driver: the fixed addresses are forgotten. */
+/* The computer's name, only shown. "" until the module gives one. The lock covers it. */
+extern char network_name[NETWORK_NAME_SIZE];
+
+/* With the lock held, for a start of the driver: the fixed addresses and the name are forgotten. */
 void network_forget_settings(void);
 
 /* The driver's calls. */
 Error network_interfaces_list(Device *d, NetworkInterface *list, unsigned size, unsigned *count);
 Error network_interfaces_set(Device *d, const NetworkInterface *interface);
+Error network_interfaces_set_name(Device *d, const char *name);
 
 #endif

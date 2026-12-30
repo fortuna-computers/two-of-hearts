@@ -171,6 +171,13 @@ static Error set_interface(Device *d, const NetworkInterface *interface)
     return OK;
 }
 
+static Error set_name(Device *d, const char *name)
+{
+    (void)d;
+    NOTE("set_name %s", name);
+    return OK;
+}
+
 static NetworkDriver network = {
     .common = { .part = { .name = "network" }, .type = "network" },
     .find_address = find_address,
@@ -192,6 +199,7 @@ static NetworkDriver network = {
     .get_option = get_option,
     .interfaces = interfaces,
     .set_interface = set_interface,
+    .set_name = set_name,
 };
 static NetworkDriver simple_network = {
     .common = { .part = { .name = "simple" }, .type = "network" },
@@ -273,6 +281,22 @@ static void test_network_calls(void)
     CHECK(count == 2 && strcmp(interface.name, "wifi") == 0);
     interface.automatic = true;
     CALLS(network_set_interface(d, &interface), OK, "set_interface wifi 1");
+    CALLS(network_set_name(d, "Two-of-hearts2"), OK, "set_name Two-of-hearts2");
+    CALLS(network_set_name(d, "two_of_hearts"), ERROR_BAD_REQUEST, "");
+    CALLS(network_set_name(&simple, "two"), ERROR_NOT_SUPPORTED, "");
+}
+
+static void test_names(void)
+{
+    static const char most[] = "a23456789-b23456789-c23456789-d23456789-e23456789-f23456789-g23";
+    char more[sizeof most + 1];
+
+    snprintf(more, sizeof more, "%s4", most);
+    CHECK(strlen(most) == 63 && network_name_is_right(most) && !network_name_is_right(more));
+    CHECK(network_name_is_right("a") && network_name_is_right("7") && network_name_is_right("A--b"));
+    CHECK(!network_name_is_right("") && !network_name_is_right("-") && !network_name_is_right("a-"));
+    CHECK(!network_name_is_right("-a") && !network_name_is_right("a.b") && !network_name_is_right("a b"));
+    CHECK(!network_name_is_right("a_b") && !network_name_is_right("cora\u00e7\u00e3o"));
 }
 
 static void test_network_events(void)
@@ -490,6 +514,7 @@ static void test_bluetooth(void)
 void kernel_main(void)
 {
     test_network_calls();
+    test_names();
     test_network_events();
     test_wifi();
     test_bluetooth();

@@ -128,11 +128,6 @@
       designed: true
       design: .claude/modules/kernel/net.md
       subtasks:
-        - id: "7.15.6"
-          title: "`net`: `/net/interfaces`, `/net/settings`, and the driver's call for the computer's name"
-          planned: true
-          model: opus
-          needs: ["7.10.3", "7.15.2"]
         - id: "7.15.7"
           title: "`net`: Wi-Fi"
           subtasks:

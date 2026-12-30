@@ -129,6 +129,9 @@ net-servers         test/kernel/net-servers.c           skip
 net-names           test/kernel/net-names.c             skip
 net-ping            test/kernel/net-ping.c              skip
 net-udp             test/kernel/net-udp.c               skip
+net-interfaces      test/kernel/net-interfaces.c        fresh
+net-interfaces:wrong test/kernel/net-interfaces.c       skip
+net-interfaces:no-card test/kernel/net-interfaces.c     skip
 resolver            test/kernel/resolver.c              skip
 streams             test/kernel/streams.c               skip
 open-waits          test/kernel/open-waits.c            skip

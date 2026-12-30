@@ -1,7 +1,8 @@
 # Network connections
 
 `/net`, by the module `net` (`kernel/net/`): programs reach other computers by path, and see every connection there.
-Today TCP and UDP, connections that a program starts and servers, names, and ping. Wi-Fi isn't built yet.
+Today TCP and UDP, connections that a program starts and servers, names, ping, the computer's own addresses and its
+name. Joining Wi-Fi networks isn't built yet.
 
 - [Connecting](#connecting)
 - [Serving](#serving)
@@ -13,6 +14,8 @@ Today TCP and UDP, connections that a program starts and servers, names, and pin
 - [UDP](#udp)
 - [Names](#names)
 - [Ping](#ping)
+- [The computer's addresses](#the-computers-addresses)
+- [The computer's name and clock](#the-computers-name-and-clock)
 - [Errors](#errors)
 - [Looking](#looking)
 - [Inside](#inside)
@@ -309,6 +312,70 @@ stream_close(ping);  /* ERROR_TIME_LIMIT: the ping was lost */
 - `stream_close` gives up those that are left.
 - Pings aren't in `/net/tcp/connections`, nor among its 32. The driver may count them among its own.
 
+## The computer's addresses
+
+`/net/interfaces` is a folder with a database for each way that the computer has to a network, `ethernet` and `wifi`:
+
+| Key | |
+|---|---|
+| `connected` | true or false |
+| `automatic` | true: the router gives the addresses |
+| `address`, `gateway`, `name_server` | texts, such as `10.0.0.5`. Empty when there is none |
+| `prefix` | the size of the local network: 24 is 255.255.255.0. 0 when there is none |
+
+Who [subscribes](database.md#db_subscribe) to one of them, or to the folder, is told of each change.
+
+A fixed address for Ethernet is set there:
+
+```c fragment
+Database *ethernet;
+
+Error e = db_open("/net/interfaces/ethernet", OPEN_WRITE, &ethernet, NULL, 0);
+if (e != OK)
+    return e;
+db_set_bool(ethernet, "automatic", false);
+db_set_text(ethernet, "address", "10.0.0.50");
+db_set_int(ethernet, "prefix", 24);
+db_set_text(ethernet, "gateway", "10.0.0.1");
+db_set_text(ethernet, "name_server", "10.0.0.1");
+e = db_close(ethernet);
+```
+
+- It counts at once, which breaks the connections that go through Ethernet, and is kept through restarts.
+- What isn't set keeps its present value. So `automatic = false` alone fixes the addresses that the router gave.
+- `address` and `prefix`, from 1 to 30, are needed. `gateway` and `name_server` can be empty.
+- With `automatic = true` the router gives them again, and none can be set.
+- `wifi` is only read.
+
+| Error of the flush | When |
+|---|---|
+| `ERROR_BAD_REQUEST` | an address that isn't IPv4 in numbers; a `prefix` out of range; `address` or `prefix` missing; an address set while `automatic` is true; another type |
+| `ERROR_NOT_SUPPORTED` | `connected`, or a key is removed or moved |
+| `ERROR_NOT_FOUND` | another key |
+| `ERROR_GONE` | the network's driver isn't working |
+
+Of `wifi`, setting any key is `ERROR_FILE_READ_ONLY`. Without a driver the folder is empty.
+
+## The computer's name and clock
+
+`/net/settings` is a database, kept through restarts:
+
+| Key | At first | |
+|---|---|---|
+| `name` | `two-of-hearts` | what the router is told: 1 to 63 letters, digits and hyphens, without a hyphen at either end |
+| `set_clock` | true | sets the clock from the internet. Not built yet: only kept |
+| `clock_server` | `pool.ntp.org` | who is asked for the time: a name or address, which can have a port. Not built yet: only kept |
+
+- The router hears a new name the next time that an interface asks it for an address. Whether other computers then
+  find this one by its name depends on the router.
+- A wrong value, or another type, is `ERROR_BAD_REQUEST`, and then nothing of that flush counts. Removing a key is
+  `ERROR_NOT_SUPPORTED`.
+
+These and Ethernet's address are [saved](settings.md) in `/settings/system`, in `net`: `name`, `set_clock`, `clock_server`,
+`ethernet_address` (empty: automatic), `ethernet_prefix`, `ethernet_gateway` and `ethernet_name_server`. A change made
+there counts at the next start. If one is wrong, a line in the log says so and its default counts; if it is one of
+Ethernet's, the address is automatic.
+
 ## Errors
 
 Of opens, reads and writes. Those of creating are [above](#creating-a-connection-or-server).
@@ -333,7 +400,8 @@ Of opens, reads and writes. Those of creating are [above](#creating-a-connection
 
 The [part](parts.md) `net` has the list `connections`, of TCP and UDP, servers too, with the name, protocol, state,
 addresses, port, program, bytes sent and received, and UDP messages ignored of each; how many are open, `connections_open`; and how many names are being looked up, `searches`. In kshell:
-`show net`.
+`show net`. It also has the list `interfaces`, and `name`, `set_clock` and `clock_server`, which can be changed there
+too, as in `set net.name kitchen`.
 
 ## Inside
 
@@ -349,6 +417,8 @@ addresses, port, program, bytes sent and received, and UDP messages ignored of e
 | `connection.c` | the TCP connections, visitors too, with their `data` and `settings` |
 | `server.c` | the TCP servers, with their `data`, and the accepting of visitors |
 | `udp.c` | the UDP clients and servers, with their `data`, and the answers of a server |
+| `interfaces.c` | `/net/interfaces`, and Ethernet's fixed address |
+| `net-settings.c` | `/net/settings` |
 | `changes.c` | what programs create and remove in `connections` |
 | `internal.h` | what these files share |
 
@@ -357,8 +427,9 @@ addresses, port, program, bytes sent and received, and UDP messages ignored of e
 - Each connection also has the lock `calling`, held during the driver's calls about it, so that none is made for one
   that is being closed. It is taken before `net_lock`, and never in an event.
 - An event only notes what happened and wakes who waits. The thread `net` does the rest: the next name to look up,
-  the next address to try, the visitors to accept, the ends after 30 s, the names that took too long. It starts with
-  the first connection, server, name or ping, or when `connections` is opened to write. Reads and writes call the
+  the next address to try, the visitors to accept, the ends after 30 s, the names that took too long, the interfaces
+  that changed. It starts when there are both a driver and the saved settings, or before that with the first
+  connection, server, name, ping or look at an interface, or when `connections` is opened to write. Reads and writes call the
   driver in the program's own thread.
 - An entry counts its users: the list, each of its resources that is open, and the thread while it works on it. It
   is freed after the last. Ending it takes it out of the list, whoever still uses it.
@@ -371,5 +442,9 @@ addresses, port, program, bytes sent and received, and UDP messages ignored of e
   kept for the next read. Of UDP it takes a whole message, which so also stays when the memory is too small.
 - All that is written through a UDP port, by its answers too, takes turns in its `calling`. When the driver has room
   again, all that wait are woken.
+- A driver that starts is told the computer's name first and then Ethernet's address, by the thread, so that the name
+  goes with the first question to the router. The same when the settings are ready.
+- What the interfaces show is what the driver last told. It is asked again at each open, after its event, and after a
+  change of Ethernet's address. Who subscribed is told of what is different from the last time.
 - The driver looks up few names at once, 4 on the Nano. The others wait in `search.c`.
 - Only the first network driver is used. The log tells of another.
