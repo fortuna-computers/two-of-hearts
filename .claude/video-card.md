@@ -28,5 +28,5 @@ What the driver `graphics` will need for video hardware that isn't the Nano's ow
 - An optional call to move a rectangle within the screen (scrolling, dragging), which spares a slow link. Filling one is already in the interface.
 - A call to read the colors of a fixed palette. The mode already says that it is fixed; programs ask for a color and get the nearest one.
 - Reading `/dev/screen/pixels`: a copy in the computer's memory, or the card sends it back.
-- How kshell draws, and the crash call, without a framebuffer: the text mode (14.4, 14.5).
+- How long the crash calls of the text mode may wait for the card's "ready" line (the text mode itself is settled: `modules/kernel/video.md`).
 - The system palette with 16 colors; windows and dialogs that fit 320x240.
