@@ -22,7 +22,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/process/calls-resources.c`, `kernel/wait.h` | The calls for anything open: `res_wait`, `res_flush`, `res_info`, `res_lock`, `res_unlock`; and `Wait`, which programs include |
 | `kernel/resource-info.h` | `ResourceInfo`, what `res_info` gives; programs include it |
 | `kernel/process/locks.h`, `.c` | The locks: who has each and who waits; free again when the holder ends |
-| `kernel/process/signals.h`, `.c` | `/proc/12/signals`: "stop", telling a parent how its child ended, and `process_tell`. What follows from a "stop" (the end, the 2 seconds, the thread) is in `process.c` |
+| `kernel/process/signals.h`, `.c` | `/proc/12/signals`: "stop", telling a parent how its child ended, and `process_tell`. What follows from a "stop" (the end, the 2 seconds, the thread), and interrupting the main thread (`process_interrupt`), is in `process.c` |
 | `kernel/process/memory-more.h`, `.c` | The pieces of `memory_more`: their sizes, the list, and freeing them at the end. What `memory_limit` counts is `process_count_memory`, in `process.c` |
 | `kernel/process/names.h`, `.c` | The names that programs registered: the list, and their links and folders in `/proc` |
 | `kernel/process/folder.c` | `/proc`: the list of numbers, `12/info`, `12/settings`, `12/pause`, and removing a number. The pause itself is `process_change_pause`, in `process.c`. The rest of what a program's folder has goes here |
@@ -57,6 +57,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/kernel/process-databases.c` | The calls for databases, with `use-databases.c` of `test/programs/`; only in the emulator, as the two below |
 | `test/kernel/process-names.c`, `process-settings.c` | Registered names, with `register.c` of `test/programs/`, and `12/settings` |
 | `test/kernel/process-signals.c` | `signals`, the end of a parent, and saving before the computer stops, with `signals.c` of `test/programs/`; only in the emulator, as those above |
+| `test/kernel/process-on-signal.c` | `process_on_signal`: calculations, waits, copies and the end, with `on-signal.c` and `on-signal.h` of `test/programs/`; on both platforms |
 | `test/kernel/process-pause.c` | `12/pause`, with `pause.c` of `test/programs/`; only in the emulator, as those above |
 | `test/kernel/process-threads.c` | Threads, how they end, `12/threads`, with `use-threads.c` of `test/programs/` |
 | `test/kernel/process-replace.c` | `process_replace`, with `replace.c` of `test/programs/` |

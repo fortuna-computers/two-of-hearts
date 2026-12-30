@@ -77,6 +77,7 @@ since programs already compiled have them inside.
 | 45 | [process_replace](#call-45-process_replace) | turns into another program |
 | 46 | [file_copy](#call-46-file_copy) | copies a file, link or folder |
 | 47 | [file_move](#call-47-file_move) | moves it |
+| 48 | [process_on_signal](#call-48-process_on_signal) | gives a function that runs on each message in `signals` |
 
 An unknown number ends the program as a crash, with the number in the log:
 
@@ -111,12 +112,27 @@ until that is done.
 This is a stop by force. A program that opens its [`signals`](process.md#signals) is first asked with "stop", and then
 goes on, calls included, until it finishes by itself.
 
+A program can also have [a function that interrupts it](#call-48-process_on_signal) when a message comes to its
+`signals`. The function can't run in the middle of a call, so a call that waits follows a second rule: **in its loop, it
+checks whether the function must run, and if so it returns `ERROR_INTERRUPTED`**. The message wakes the thread too.
+
+| Interrupted | Not interrupted |
+|---|---|
+| calls 8, 9 and 10, of a stream that isn't a file | files, also a write that waits for its turn |
+| [res_wait](#call-36-res_wait), also as a sleep, and [res_lock](#call-38-res_lock) | saving and closing |
+| [stream_open](#call-6-stream_open) and [db_open](#call-14-db_open) of what takes long to open | `process_start` |
+| [file_copy](#call-46-file_copy) and [file_move](#call-47-file_move), only by "stop" | every call of a further thread |
+
+A call with a limit of 0 never says it. The kernel doesn't start a call again after the function: that is up to the
+program.
+
 ## Adding a call
 
 1. Its number in `kernel/calls.h`: the next one.
 2. A function in `kernel/process/`, in the file of its group (`calls-streams.c`, `calls-databases.c`), and its line in
    the table of `calls.c`. What the program has open comes from `handle_begin` (`handles.h`). It checks addresses with
-   `process_memory_ok`, and if it waits, `process->ending` in the loop. A struct or text with more
+   `process_memory_ok`, and if it waits, in the loop `process_is_leaving` and `process_interrupt_waits`; what waits
+   with [waits.h](stream.md#inside-waitsh) does both already. A struct or text with more
    addresses or sizes in it is copied first, with `copy_in` and `copy_text_in` (`program-memory.h`), and
    checked after: another thread of the program may change it meanwhile. What is only data, such as the bytes
    to write, is used where it is, without a copy.
@@ -167,7 +183,8 @@ different for a program in ["From a program"](stream.md#from-a-program).
 
 - Arguments: the path's address, `how`, the address for the handle, the limit in milliseconds.
 - Result: an [`Error`](drivers.md#errors), those of [`stream_open`](stream.md#stream_open), or `ERROR_NO_MEMORY`.
-  After an error the handle is 0.
+  After an error the handle is 0. `ERROR_INTERRUPTED`: [a message came](#call-48-process_on_signal) while it waited, and
+  nothing is open.
 - Errors: a bad address ends the program. That for the handle is looked at after opening, so a file may have been
   created or emptied. A path that is too long is `ERROR_FILE_BAD_NAME`.
 
@@ -183,7 +200,8 @@ Closes it. The handle is wrong from then on, also after an error.
 
 - Arguments: the handle, where to put the bytes, how many fit, the address for how many came or NULL, the limit in
   milliseconds.
-- Result: an `Error`, those of [`stream_read`](stream.md#stream_read).
+- Result: an `Error`, those of [`stream_read`](stream.md#stream_read), or
+  [`ERROR_INTERRUPTED`](#call-48-process_on_signal): nothing was read.
 - Errors: a bad address ends the program. If it is that of the count, what was read is lost.
 
 ## Call 9: stream_read_from
@@ -191,14 +209,18 @@ Closes it. The handle is wrong from then on, also after an error.
 It has more arguments than the gate carries, so they come in a struct, `StreamReadFrom` (`kernel/calls.h`).
 
 - Arguments: the handle, the address of the struct.
-- Result: an `Error`, those of [`stream_read_from`](stream.md#stream_read_from).
+- Result: an `Error`, those of [`stream_read_from`](stream.md#stream_read_from), or `ERROR_INTERRUPTED` as in call 8.
 - Errors: a bad address ends the program: that of the struct, or one inside it. The sender's can be NULL.
 
 ## Call 10: stream_write
 
 - Arguments: the handle, the bytes' address and how many they are, the address for how many went in or NULL, the
   limit in milliseconds.
-- Result: an `Error`, those of [`stream_write`](stream.md#stream_write).
+- Result: an `Error`, those of [`stream_write`](stream.md#stream_write). If [a message](#call-48-process_on_signal)
+  interrupts it:
+  - before anything went in: `ERROR_INTERRUPTED`.
+  - when a part is in: `OK`, and the count is less than what was given. With NULL for the count it is
+    `ERROR_INTERRUPTED`, and the program can't know how much went in.
 - Errors: a bad address ends the program. If it is that of the count, the bytes were written.
 
 ## Call 11: stream_move
@@ -250,6 +272,7 @@ This one:
 
 - Arguments: the path's address, `how`, the address for the handle, that for the bad line or NULL, the limit in
   milliseconds.
+- Result: also [`ERROR_INTERRUPTED`](#call-48-process_on_signal), while it waits for what takes long to open.
 - Errors: a bad address ends the program. Those for the handle and the line are looked at after opening, so a file may
   have been created. A path that is too long is `ERROR_FILE_BAD_NAME`.
 
@@ -403,6 +426,7 @@ Waits until at least one of several streams is ready, and marks all that are, as
   sleeps: that long at least, or with `FOREVER` until the program is stopped.
 - Result: an [`Error`](drivers.md#errors). `OK`: at least one is `ready`. After an error none is:
   - `ERROR_TIME_LIMIT`: also at the end of a sleep.
+  - `ERROR_INTERRUPTED`: [a message came](#call-48-process_on_signal) meanwhile, also in a sleep.
   - `ERROR_BAD_REQUEST`: more than 64, or fewer than 0; a `wanted` that is neither `WAIT_READ` nor `WAIT_WRITE`; a handle
     that isn't open, or is of a listing of keys.
   - `ERROR_WRONG_TYPE`: one of them is a block or a database.
@@ -428,6 +452,7 @@ Takes [the lock](process.md#locks) of a stream, block or database, for this thre
   - `ERROR_TIME_LIMIT`: another thread has it. With a limit of 0, at once.
   - `ERROR_BAD_REQUEST`: this thread has it already; or a handle that isn't open, or is of a listing of keys.
   - `ERROR_GONE`: another thread closed the handle meanwhile.
+  - `ERROR_INTERRUPTED`: [a message came](#call-48-process_on_signal) while it waited, and it doesn't have the lock.
   - `ERROR_NO_MEMORY`.
 - Errors: a bad address ends the program, before it takes the lock.
 
@@ -542,6 +567,8 @@ works, and what is refused: [copy.h](copy.md).
 - Result: an [`Error`](drivers.md#errors), as [`files_copy`](copy.md#files_copy-files_move). After one, what was copied is
   removed, and the original is whole.
   - `ERROR_CANCELLED`: somebody removed its [job](process.md#jobs), `/proc/12/jobs/1`.
+  - `ERROR_INTERRUPTED`: "stop" came, and the program has [a function for it](#call-48-process_on_signal). Any other
+    message waits until the copy is done.
   - `ERROR_FILE_BAD_NAME`: also a path that is too long.
 - Errors: a bad address ends the program.
 
@@ -557,3 +584,20 @@ removed.
 - Result: the same. If it fails while it removes the original, the copy is there too, whole, and of a folder maybe only a
   part of the original.
 - Errors: a bad address ends the program.
+
+## Call 48: process_on_signal
+
+From now on, each message in the program's [`signals`](process.md#signals) runs this function of the program, wherever the
+main thread is: in the middle of a calculation, or in a call that waits, which then
+[ends early](#stopping-a-program). How to write one is in
+["Being interrupted"](process.md#being-interrupted).
+
+- Arguments: the address of a function that takes and returns nothing. NULL: no more interruptions, and the messages
+  only wait to be read.
+- Result: an [`Error`](drivers.md#errors):
+  - `ERROR_BAD_REQUEST`: it isn't the main thread; or the program hasn't opened its `signals` to read, and then "stop"
+    would end it before the function ran.
+  - `ERROR_NOT_SUPPORTED`: on the Nano, in a kernel [without memory protection](nano.md#memory-protection).
+- Errors: none. The kernel doesn't check the address: with a wrong one, the program crashes when the function should run.
+
+If a message waits in `signals` already, the function runs as soon as this call ends.

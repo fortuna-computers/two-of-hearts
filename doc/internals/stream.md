@@ -75,7 +75,9 @@ A wait ends early when:
 
 - the device goes away: `ERROR_GONE`;
 - another thread closes the stream: `ERROR_GONE`;
-- the program of the thread is being stopped: `ERROR_STOPPED`, which the program never sees.
+- the program of the thread is being stopped: `ERROR_STOPPED`, which the program never sees;
+- a message came to the program's `signals`, and its [function](process.md#being-interrupted) must run:
+  `ERROR_INTERRUPTED`. Only in the main thread of a program, never with a limit of 0, and not for a file.
 
 ## Turns
 
@@ -162,6 +164,7 @@ Besides those of [`resolver_open`](resolver.md#resolver_open) and the module's o
 | `ERROR_BLOCK_MAPPED` | a write past the end of a file that somebody has [mapped](block.md#mapping), or `OPEN_EMPTY` |
 | `ERROR_GONE` | the device went away, or the stream was closed |
 | `ERROR_STOPPED` | the program is being stopped |
+| `ERROR_INTERRUPTED` | the program's [function](process.md#being-interrupted) must run. A write with a part in is `OK`, and `*written` says how much; with `written` NULL, it is this error |
 | `ERROR_FILE_READ_ONLY` | a write, and it was opened without `OPEN_WRITE` |
 | `ERROR_NOT_SUPPORTED` | the module's stream can't be read, or written; or `stream_move`, and it isn't a file |
 | `ERROR_BAD_REQUEST` | no memory given for a size that isn't 0; or a read of a pipe opened with `OPEN_WRITE` |
@@ -343,3 +346,8 @@ Then it looks again, since another thread may have been faster.
 `waits_set_stopped` gives the function that says whether the program of a thread is being stopped, asked
 before each sleep, and before each further piece of a long write. Whoever stops the program wakes the thread. The
 [module `process`](process.md#what-a-program-has-open) gives it. It is also true for a thread whose handle was closed.
+
+`waits_set_interrupted` does the same for a [function of the program](process.md#being-interrupted) that must run first.
+It is asked at the same places, after the stop, and `waits_sleep` then answers `ERROR_INTERRUPTED`, also if something
+else woke the thread: the message that interrupts may be what it waited for, and the function must find it. A wait that
+sets `steady` in its `Waiter` is never interrupted: the turn of who changes a file.

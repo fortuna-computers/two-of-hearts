@@ -112,6 +112,7 @@ static Error begin_change(OpenResource *open, Resource **resource)
     Error e;
 
     waits_begin(&waiter, &item, 1, FOREVER);
+    waiter.steady = true; /* a change of a file is never left half done */
     do {
         e = resolver_begin(open, resource);
         if (e == OK && !turn_take(turn, &waiter, 0)) {

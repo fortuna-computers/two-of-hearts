@@ -24,7 +24,10 @@ typedef struct {
      * the stream's lock. *keep false: it isn't kept, and its writer gets OK. An error goes to the writer.
      * NULL: all are kept. Not with plain bytes. */
     Error (*check)(void *owner, const void *message, size_t size, bool *keep);
-    void *owner; /* only for check */
+    /* Called after each message that was kept is in, without the stream's lock. A reader may have it already. NULL:
+     * nobody wants to know. Not with plain bytes. */
+    void (*arrived)(void *owner, const void *message, size_t size);
+    void *owner; /* only for these two */
 } MemoryStreamOptions;
 
 /* ERROR_BAD_REQUEST: options that make no sense together, or a message larger than the queue. */
@@ -48,6 +51,9 @@ void memory_stream_end(Resource *resource);
 /* Whether a message with exactly these bytes, at most 64, waits to be read. Only for one of messages, and not
  * with everyone. */
 bool memory_stream_has(Resource *resource, const void *message, size_t size);
+
+/* Whether nothing waits to be read. Not with everyone. */
+bool memory_stream_is_empty(Resource *resource);
 
 /* ---- For stream.c ---- */
 

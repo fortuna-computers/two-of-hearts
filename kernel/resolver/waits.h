@@ -31,6 +31,7 @@ struct Waiter {
     int count;
     bool woken; /* since the last waits_sleep */
     bool over;  /* no more sleeping: the limit has passed */
+    bool steady; /* never ERROR_INTERRUPTED. Set by who waits, after waits_begin */
     uint64_t start_us, end_us;
     Waiter *next;
 };
@@ -41,8 +42,8 @@ void waits_init(void);
 void waits_begin(Waiter *waiter, WaitItem *items, int count, uint32_t limit_ms);
 void waits_end(Waiter *waiter);
 
-/* OK: something happened, so try again. ERROR_TIME_LIMIT, or ERROR_STOPPED. With a limit of 0 it
- * never sleeps; else only in a thread of thread_create. */
+/* OK: something happened, so try again. ERROR_TIME_LIMIT, ERROR_STOPPED, or ERROR_INTERRUPTED: a function of the
+ * program must run first. With a limit of 0 it never sleeps; else only in a thread of thread_create. */
 Error waits_sleep(Waiter *waiter);
 
 /* Wakes those that wait for this resource. */
@@ -66,5 +67,12 @@ void waits_set_stopped(bool (*stopped)(void));
 
 /* Its answer, for what goes on for long without sleeping. False without the function. */
 bool waits_is_stopped(void);
+
+/* The same for a function of the program that must run in this thread before it waits: interrupted says so, and
+ * whoever asks for it wakes the thread afterwards. */
+void waits_set_interrupted(bool (*interrupted)(void));
+
+/* Whether this wait must end for it, for what goes on without sleeping. False once its limit has passed. */
+bool waits_is_interrupted(const Waiter *waiter);
 
 #endif

@@ -16,7 +16,8 @@ typedef struct Stream Stream;
 /* limit_ms, in all of these: 0 tries once, FOREVER has no limit; else ERROR_TIME_LIMIT. Only 0 in
  * a thread that thread_create didn't make. A file is always ready, and so is the text of a database:
  * it ignores the limit, but a write to a file waits for the others that change the same file. ERROR_GONE: the device went away, or another thread
- * closed the stream. ERROR_STOPPED: the program of this thread is being stopped. */
+ * closed the stream. ERROR_STOPPED: the program of this thread is being stopped. ERROR_INTERRUPTED: its function
+ * of process_on_signal must run; never with a limit of 0, nor for a file. */
 
 /* how: as in resolver_open, with its errors. A file to write that is open as a database is written as a
  * database is; ERROR_BLOCK_MAPPED: OPEN_EMPTY, and it is mapped. A database is a file with its text, in TOML, as it is now;
@@ -45,7 +46,8 @@ Error stream_read_from(Stream *stream, void *to, size_t size, size_t *got, char 
 
 /* Returns when all is in, and nobody else writes in the middle. After an error *written, which can
  * be NULL, says how much went in. ERROR_FILE_READ_ONLY: opened without OPEN_WRITE.
- * ERROR_STREAM_NO_READER: a pipe whose readers are gone. */
+ * ERROR_STREAM_NO_READER: a pipe whose readers are gone. Interrupted when a part is in: OK with *written less than
+ * size, or ERROR_INTERRUPTED if written is NULL. */
 Error stream_write(Stream *stream, const void *from, size_t size, size_t *written,
                    uint32_t limit_ms);
 

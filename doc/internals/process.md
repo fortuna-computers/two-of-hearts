@@ -506,6 +506,52 @@ its message is lost, and the log says so. The same happens without memory for th
 
 When the program ends, what it hadn't read is lost, and who has the stream open gets `ERROR_GONE`.
 
+### Being interrupted
+
+A program that calculates for long, or waits for something else, doesn't read its `signals` meanwhile. With
+[process_on_signal](calls.md#call-48-process_on_signal) it gives a function that the kernel runs at each message, in the
+main thread, wherever that is. When the function returns, the program goes on where it was. It's as a signal handler in
+Unix.
+
+```c fragment
+static Stream *signals;
+static volatile bool must_stop;
+
+static void on_signal(void)
+{
+    char text[64];
+    size_t size;
+
+    while (stream_read(signals, text, sizeof text, &size, 0) == OK)
+        if (size == 4 && memcmp(text, "stop", 4) == 0)
+            must_stop = true;
+}
+
+e = stream_open(path, OPEN_READ, &signals, 0); /* first, or it is an error */
+e = process_on_signal(on_signal);
+while (!must_stop)
+    calculate_more();
+```
+
+- **It reads until nothing is left**, with a limit of 0. The function gets nothing from the kernel, and several messages
+  may have come for one run. It may also find nothing: a read that was just ending took the message.
+- **It never runs inside itself.** What comes while it runs makes it run once more, after it returns.
+- **It may leave by `longjmp`**. The kernel can't see that, so the program must then call `process_on_signal` again:
+  until then nothing interrupts it. If something came meanwhile, the function runs at once. Called inside the function,
+  before all is read, it would run inside itself.
+- **A call that waits ends early**, with `ERROR_INTERRUPTED`, after the function has run. Which ones do, and which
+  don't, is in ["Stopping a program"](calls.md#stopping-a-program). The program may simply call again.
+- **A copy ends only for "stop"**: what was copied is removed, and the call returns `ERROR_INTERRUPTED`. If it is too late
+  for that, the copy ends well. The function runs after it, in both cases. A copy that the function itself makes goes on,
+  and so does one in another thread.
+- Only the main thread is interrupted. The others go on, and their calls too.
+- While the program is [paused](#pausing-one), the function waits, and runs when it continues.
+- [Turning into another program](#turning-into-another-program) forgets the function.
+- It uses the main thread's stack. Without room there, the program crashes with `stack overflow`.
+
+In the kernel, the stream says that a message is in (`arrived`, in [memory-stream.h](memory-stream.md#looking-at-messages)),
+and `process_interrupt` in `process.c` asks the [platform](platform.md#code_interrupt) to run the function.
+
 ### When the parent ends
 
 After a program has ended, however it did, and what it had open is closed, the kernel first tells its parent, and

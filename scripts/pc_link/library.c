@@ -91,6 +91,7 @@ const char *library_error_name(Error e)
     NAME(ERROR_SETTINGS_NO_CARD);
     NAME(ERROR_NETWORK_NONE);
     NAME(ERROR_IN_USE);
+    NAME(ERROR_INTERRUPTED);
     }
 #undef NAME
     return NULL;

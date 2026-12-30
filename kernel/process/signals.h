@@ -32,6 +32,9 @@ Error signals_open(Process *process, unsigned how, Resource **resource);
 /* Whether a "stop" is there that nobody has read. */
 bool signals_has_stop(Process *process);
 
+/* Whether nothing is there to be read. */
+bool signals_is_empty(Process *process);
+
 /* The program has ended: who has it open gets ERROR_GONE. */
 void signals_end(Process *process);
 

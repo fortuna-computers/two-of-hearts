@@ -9,10 +9,8 @@ Error process_file_copy(Process *process, const char *from, const char *to, bool
     Job *job;
     Error e = job_start(process, "copy", from, to, &job);
 
-    if (e == OK) {
-        e = files_copy(from, to, replace, &job->progress);
-        job_end(job);
-    }
+    if (e == OK)
+        e = job_end(job, files_copy(from, to, replace, &job->progress));
     return error_for_program(e);
 }
 
@@ -21,10 +19,8 @@ Error process_file_move(Process *process, const char *from, const char *to, bool
     Job *job;
     Error e = job_start(process, "move", from, to, &job);
 
-    if (e == OK) {
-        e = files_move(from, to, replace, &job->progress);
-        job_end(job);
-    }
+    if (e == OK)
+        e = job_end(job, files_move(from, to, replace, &job->progress));
     return error_for_program(e);
 }
 

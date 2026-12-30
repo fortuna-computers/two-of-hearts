@@ -45,6 +45,12 @@ static inline Error process_replace(const ProcessDescription *description)
     return (Error)kernel_call(CALL_PROCESS_REPLACE, (long)description, 0, 0, 0, 0, 0);
 }
 
+/* Each message in the program's signals runs this function in the main thread, wherever it is. NULL: no more. */
+static inline Error process_on_signal(void (*function)(void))
+{
+    return (Error)kernel_call(CALL_PROCESS_ON_SIGNAL, (long)function, 0, 0, 0, 0, 0);
+}
+
 static inline Error process_register(const char *name)
 {
     return (Error)kernel_call(CALL_PROCESS_REGISTER, (long)name, 0, 0, 0, 0, 0);

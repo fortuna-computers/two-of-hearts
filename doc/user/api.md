@@ -101,6 +101,7 @@ use them.
 | [`process_start`](#starting-programs) | starts another program | now |
 | [`process_replace`](#starting-programs) | turns into another program | now |
 | [`process_register`](#starting-programs) | gives the program a name | now |
+| [`process_on_signal`](#starting-programs) | runs a function when a message comes to `signals` | now |
 
 **[Inherited resources](#inherited-resources)**
 
@@ -466,6 +467,7 @@ typedef struct {
 Error process_start(const ProcessDescription *description, int *number);
 Error process_replace(const ProcessDescription *description);
 Error process_register(const char *name);
+Error process_on_signal(void (*function)(void)); /* NULL: no more */
 ```
 
 - `process_start` starts the program in a file, and gives its number. The new program gets only what is in the
@@ -476,6 +478,10 @@ Error process_register(const char *name);
   description; its names, settings and children stay.
 - `process_register` gives this program a name, such as `player/1`: `/proc/player/1` then leads to its folder. One
   that is taken is `ERROR_FILE_EXISTS`. It goes away when the program ends.
+- `process_on_signal` gives a function that runs in the main thread at each message in the program's `signals`, even in
+  the middle of a calculation. It must read them all ([an example](../internals/process.md#being-interrupted)). A call
+  that waits then returns `ERROR_INTERRUPTED`, but for files; a copy only when the message is `stop`. The program must
+  have opened its `signals`, and only its main thread may call this: otherwise it is `ERROR_BAD_REQUEST`.
 
 The errors, besides those of opening a file: `ERROR_NOT_A_PROGRAM`, `ERROR_OTHER_PLATFORM` (it was compiled for
 the PC, or for the board), `ERROR_NO_MEMORY`, and `ERROR_PROCESS_TOO_MANY_ARGS` if arguments, environment and
@@ -612,6 +618,7 @@ and the whole list is in `kernel/error.h`.
 | `ERROR_NO_MEMORY` | |
 | `ERROR_GONE` | the device went away, or another thread closed it |
 | `ERROR_TIME_LIMIT` | the limit passed |
+| `ERROR_INTERRUPTED` | a message came while it waited, and the function of `process_on_signal` ran; call again |
 | `ERROR_WRONG_TYPE` | it is of another type |
 | `ERROR_NOT_FOUND` | no such key or label |
 | `ERROR_KEYS_END` | there are no more values |

@@ -10,6 +10,7 @@
 static Lock waits_lock; /* covers the list, its waiters with their items, and all turns */
 static Waiter *first;   /* the one that has waited longest */
 static _Atomic(bool (*)(void)) is_stopped;
+static _Atomic(bool (*)(void)) is_interrupted;
 
 void waits_init(void)
 {
@@ -26,6 +27,18 @@ bool waits_is_stopped(void)
     bool (*stopped)(void) = atomic_load(&is_stopped);
 
     return stopped && stopped();
+}
+
+void waits_set_interrupted(bool (*interrupted)(void))
+{
+    atomic_store(&is_interrupted, interrupted);
+}
+
+bool waits_is_interrupted(const Waiter *waiter)
+{
+    bool (*interrupted)(void) = atomic_load(&is_interrupted);
+
+    return !waiter->over && !waiter->steady && interrupted && interrupted();
 }
 
 /* ---- Waking. With the lock ---- */
@@ -180,6 +193,8 @@ Error waits_sleep(Waiter *waiter)
 
         if (waits_is_stopped())
             return ERROR_STOPPED;
+        if (waits_is_interrupted(waiter)) /* before a try, which could take the message that interrupts */
+            return ERROR_INTERRUPTED;
         /* Woken too late: one last try, or wakes that bring nothing would go beyond the limit. */
         waiter->over = now >= waiter->end_us;
         if (woken)

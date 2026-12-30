@@ -88,6 +88,7 @@ struct Process {
     int parent;     /* its number; 0: the kernel, or it has ended */
     bool ended;     /* all threads but the last have left, and that one no longer accepts a stop or a pause */
     bool answers_stop; /* it opened its signals: "stop" is only a request */
+    bool interrupts;   /* each message in its signals interrupts the main thread, which has a function for it */
     bool paused;       /* by /proc/12/pause; all_paused, of kshell, is apart */
     bool pauses_itself; /* and the thread "process" hasn't done it yet */
     uint64_t end_at;   /* as time_now_us: when it is ended by force; 0: never */
@@ -272,6 +273,17 @@ Error process_ask_stop(int number, bool *keep);
 /* From now on it answers "stop" itself. */
 void process_answers_stop(Process *process);
 
+/* In its main thread, in a call: from now on each message in its signals makes it run this function of the program.
+ * NULL: no more. ERROR_BAD_REQUEST: it hasn't opened its signals. ERROR_NOT_SUPPORTED: as code_set_interrupt. */
+Error process_set_on_signal(Process *process, void (*function)(void));
+
+/* A message has just come in the signals of this program, if it is still there. With "stop", a copy that the main
+ * thread is making is cancelled too. */
+void process_interrupt(int number, bool is_stop);
+
+/* In a call: must the program's function run before this thread waits? False outside a program. */
+bool process_interrupt_waits(void);
+
 /* ---- Starting ---- */
 
 /* What a program is started with. All may be freed afterwards. */
@@ -358,6 +370,7 @@ long call_thread_start(ProcessThread *thread, const long args[6]);
 long call_thread_number(ProcessThread *thread, const long args[6]);
 long call_file_copy(ProcessThread *thread, const long args[6]);
 long call_file_move(ProcessThread *thread, const long args[6]);
+long call_process_on_signal(ProcessThread *thread, const long args[6]);
 
 /* What a call answers. A wait also ends because another thread closed the handle: for the program that is
  * ERROR_GONE. If it was because the program is being stopped, it doesn't see the answer. */

@@ -53,6 +53,7 @@ enum {
     CALL_PROCESS_REPLACE = 45,
     CALL_FILE_COPY = 46,
     CALL_FILE_MOVE = 47,
+    CALL_PROCESS_ON_SIGNAL = 48,
 };
 
 /* What a handle is of. Call 13 gets one of the first three. */

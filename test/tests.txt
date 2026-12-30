@@ -86,6 +86,7 @@ process-info        test/kernel/process-info.c          skip
 process-names       test/kernel/process-names.c         skip
 process-settings    test/kernel/process-settings.c      skip
 process-signals     test/kernel/process-signals.c       skip
+process-on-signal   test/kernel/process-on-signal.c     not-threads fresh
 process-pause       test/kernel/process-pause.c         skip
 pc-link-calls       test/kernel/pc-link-calls.c         skip
 process-module      test/kernel/process-module.c        skip

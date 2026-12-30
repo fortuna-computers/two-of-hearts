@@ -934,3 +934,19 @@
 - id: "3"
   title: PC link and test tools
   done: 2026-12-30
+- id: "7.8.5.4.3"
+  title: "`process_on_signal`, call 48: each message interrupts the main thread, and calls that wait return early"
+  parent: "7.8.5.4"
+  done: 2026-12-30
+- id: "7.8.5.4"
+  title: A function that runs when `signals` gets a message, in the middle of the main thread (`modules/kernel/posix.md` 3)
+  parent: "7.8.5"
+  done: 2026-12-30
+- id: "7.8.5"
+  title: "`process`: more memory, replacing a program, and functions that run on signals"
+  parent: "7.8"
+  done: 2026-12-30
+- id: "7.8"
+  title: "`process`"
+  parent: "7"
+  done: 2026-12-30

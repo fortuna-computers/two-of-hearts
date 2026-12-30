@@ -63,6 +63,7 @@ typedef enum {
     ERROR_SETTINGS_NO_CARD, /* without one they are only the defaults */
     ERROR_NETWORK_NONE,     /* no interface is connected, or there is no driver */
     ERROR_IN_USE,           /* it opens only once, and somebody has it */
+    ERROR_INTERRUPTED, /* a call that waited: the function of process_on_signal runs first */
 } Error;
 
 /* Such as "not answering". */

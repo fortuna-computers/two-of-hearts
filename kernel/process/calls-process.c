@@ -214,6 +214,13 @@ long call_thread_number(ProcessThread *thread, const long args[6])
     return thread->number;
 }
 
+long call_process_on_signal(ProcessThread *thread, const long args[6])
+{
+    if (thread->number != 1)
+        return ERROR_BAD_REQUEST;
+    return process_set_on_signal(thread->process, (void (*)(void))args[0]);
+}
+
 long call_process_register(ProcessThread *thread, const long args[6])
 {
     Error e;

@@ -104,6 +104,9 @@ bytes are being copied, the copy is a job, [`/proc/12/jobs/1`](process.md#jobs):
 is, and cancel it by removing it. The end of the program, for whatever reason, cancels its copies too, and so does
 [turning into another program](process.md#turning-into-another-program).
 
+A "stop" for a program that has [a function for it](process.md#being-interrupted) also cancels the copy that its main
+thread is making, and the call returns `ERROR_INTERRUPTED` in place of `ERROR_CANCELLED`. Other messages don't.
+
 A module that is in `/proc` has the same with `process_file_copy` and `process_file_move`
 (`kernel/process/calls-kernel.h`).
 

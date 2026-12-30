@@ -25,6 +25,7 @@ one when somebody asks, and gives it a path. Reading, writing and waiting are th
 | `pipe` | it [ends](#pipes) with its last writer |
 | `queue` | how many bytes it holds, up to 1 MB; 0 is `STREAM_QUEUE_SIZE` ([4 KB](platform.md#platform_limitsh)) |
 | `check` | only with `message`: a function of the module that [sees each message](#looking-at-messages) before it goes in |
+| `arrived` | only with `message`: a function of the module that is [told of each message](#looking-at-messages) once it is in |
 
 - **One reader each**: what was written waits for a reader, even if nobody has the stream open, and a writer
   waits for room.
@@ -86,6 +87,15 @@ Error (*check)(void *owner, const void *message, size_t size, bool *keep);
   `memory_stream_remove` or `memory_stream_end`, so `owner` must be good until then: `process` gives a number, not an
   address.
 
+With `arrived`, the module is told of each message after it is in:
+
+```c fragment
+void (*arrived)(void *owner, const void *message, size_t size);
+```
+
+- It also runs in the writer's thread, without the stream's lock, and with the same `owner`.
+- Not for a message that didn't go in. A reader may have taken it by then.
+
 ## In a module
 
 The module keeps the resource with its name, and its `open` gives it. `memory_stream_use` and the search are
@@ -138,6 +148,7 @@ typedef struct {
     size_t message;
     size_t queue;
     Error (*check)(void *owner, const void *message, size_t size, bool *keep);
+    void (*arrived)(void *owner, const void *message, size_t size);
     void *owner;
 } MemoryStreamOptions;
 
@@ -146,8 +157,8 @@ Error memory_stream_create(const MemoryStreamOptions *options, Resource **resour
 
 All the memory is taken here. After an error `*resource` is NULL.
 
-- `ERROR_BAD_REQUEST`: `everyone` with `pipe`, `keep` without `everyone`, `check` without `message`, `message`
-  larger than the queue, or a queue over 1 MB.
+- `ERROR_BAD_REQUEST`: `everyone` with `pipe`, `keep` without `everyone`, `check` or `arrived` without `message`,
+  `message` larger than the queue, or a queue over 1 MB.
 - `ERROR_NO_MEMORY`: less than [`MEMORY_KEPT_FREE`](platform.md#platform_limitsh) would be left.
 
 ### memory_stream_use
@@ -185,6 +196,14 @@ bool memory_stream_has(Resource *resource, const void *message, size_t size);
 
 Whether a message with exactly these bytes, at most 64, waits to be read. It takes nothing. Only for a stream of
 messages without `everyone`.
+
+### memory_stream_is_empty
+
+```c fragment
+bool memory_stream_is_empty(Resource *resource);
+```
+
+Whether nothing waits to be read. Not with `everyone`.
 
 ### For stream.c
 

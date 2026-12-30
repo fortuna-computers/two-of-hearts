@@ -47,7 +47,7 @@ Error job_start(Process *process, const char *action, const char *from, const ch
     *job = new;
     if (!new)
         return ERROR_NO_MEMORY;
-    *new = (Job){ .progress = COPY_PROGRESS_START, .process = process, .started = clock_now(),
+    *new = (Job){ .progress = COPY_PROGRESS_START, .process = process, .thread = process_thread_self(), .started = clock_now(),
                   .action = action, .from = from, .to = to };
     new->progress.running = show;
     lock(&processes_lock);
@@ -56,10 +56,16 @@ Error job_start(Process *process, const char *action, const char *from, const ch
     if (process_is_leaving(process) || handle_was_closed())
         copy_cancel(&new->progress);
     unlock(&processes_lock);
+    /* Nor did process_interrupt, if the "stop" came first. Without the lock: that of signals comes before it. */
+    if (process_interrupt_waits() && signals_has_stop(process)) {
+        lock(&processes_lock);
+        jobs_interrupt_locked(process);
+        unlock(&processes_lock);
+    }
     return OK;
 }
 
-void job_end(Job *job)
+Error job_end(Job *job, Error e)
 {
     Process *process = job->process;
     Job **link = &process->jobs;
@@ -71,17 +77,27 @@ void job_end(Job *job)
     *link = job->next;
     job->ended = true;
     bool last = !job->open, shown = job->shown;
+    if (e == ERROR_CANCELLED && job->interrupted)
+        e = ERROR_INTERRUPTED;
     unlock(&processes_lock);
     if (last) /* otherwise it may be gone already */
         mem_free(job);
     if (shown)
         tell_change(process, number);
+    return e;
 }
 
 void jobs_cancel_locked(Process *process)
 {
     for (Job *job = process->jobs; job; job = job->next)
         copy_cancel(&job->progress);
+}
+
+void jobs_interrupt_locked(Process *process)
+{
+    for (Job *job = process->jobs; job; job = job->next)
+        if (job->thread == &process->main && copy_cancel(&job->progress))
+            job->interrupted = true;
 }
 
 /* ---- /proc/12/jobs/1 ---- */

@@ -50,6 +50,7 @@ void processes_init(void)
     locks_init();
     memory_more_init();
     waits_set_stopped(must_stop_waiting);
+    waits_set_interrupted(process_interrupt_waits);
     signals_init();
     process_names_init();
     atomic_store(&initialized, true);
@@ -204,6 +205,44 @@ void process_answers_stop(Process *process)
     process->answers_stop = true;
     unlock(&processes_lock);
 }
+
+/* ---- The function that runs on signals ---- */
+
+Error process_set_on_signal(Process *process, void (*function)(void))
+{
+    lock(&processes_lock);
+    bool may = !function || process->answers_stop;
+    unlock(&processes_lock);
+    Error e = may ? code_set_interrupt(function) : ERROR_BAD_REQUEST;
+    if (e != OK)
+        return e;
+    lock(&processes_lock);
+    process->interrupts = function != NULL;
+    unlock(&processes_lock);
+    /* Those that came before. A later one interrupts by itself. */
+    if (function && !signals_is_empty(process))
+        code_interrupt(thread_self());
+    return OK;
+}
+
+void process_interrupt(int number, bool is_stop)
+{
+    lock(&processes_lock);
+    Process *process = process_find_locked(number);
+    /* False from code_interrupt: the function is running, and a copy that it makes itself goes on. The main
+     * thread may have left before the others. */
+    if (process && process->interrupts && !process->ended && process->main.thread &&
+        code_interrupt(process->main.thread) && is_stop)
+        jobs_interrupt_locked(process);
+    unlock(&processes_lock);
+}
+
+bool process_interrupt_waits(void)
+{
+    return process_self() && code_interrupt_waits();
+}
+
+/* ---- The end of those that don't answer ---- */
 
 static void wake_process_thread(void)
 {
@@ -541,7 +580,7 @@ static void take_program(Process *process, Process *next)
     process->start_size = next->start_size;
     process->code = next->code;
     process->memory = next->memory;
-    process->answers_stop = false;
+    process->answers_stop = process->interrupts = false;
     atomic_store(&process->next_program, NULL);
     /* The stop of an end that came meanwhile was perhaps the one that took this thread out of the old program. */
     if (atomic_load(&process->ending))

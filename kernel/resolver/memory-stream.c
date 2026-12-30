@@ -175,6 +175,16 @@ bool memory_stream_has(Resource *resource, const void *message, size_t size)
     return has;
 }
 
+bool memory_stream_is_empty(Resource *resource)
+{
+    MemoryStream *m = stream_of(resource);
+
+    lock(&m->lock);
+    bool empty = m->oldest == m->end;
+    unlock(&m->lock);
+    return empty;
+}
+
 /* ---- Writing. With the lock ---- */
 
 static Error put_message(MemoryStream *m, const char *sender, const void *from, size_t size,
@@ -252,6 +262,8 @@ Error memory_stream_write(Resource *resource, const char *sender, const void *fr
     lock(&m->lock);
     Error e = write_now(m, sender, from, size, written);
     unlock(&m->lock);
+    if (e == OK && from && m->options.arrived)
+        m->options.arrived(m->options.owner, from, size);
     return e;
 }
 
@@ -324,7 +336,7 @@ Error memory_stream_check(const MemoryStreamOptions *o)
     size_t queue = queue_size(o);
 
     return !(o->everyone && o->pipe) && !(o->keep && !o->everyone) &&
-                   !(o->check && o->message == 0) &&
+                   !((o->check || o->arrived) && o->message == 0) &&
                    queue <= MEMORY_STREAM_MAX && o->message <= queue ? OK : ERROR_BAD_REQUEST;
 }
 

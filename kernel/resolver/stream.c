@@ -447,6 +447,8 @@ static Error wait_and_write(Stream *s, const char *sender, const void *from, siz
             e = waits_sleep(&waiter);
         else if (e == OK && waits_is_stopped())
             e = ERROR_STOPPED;
+        else if (e == OK && waits_is_interrupted(&waiter))
+            e = ERROR_INTERRUPTED;
         if (e != OK)
             break;
     }
@@ -473,7 +475,8 @@ Error stream_write_as(Stream *s, const char *sender, const void *from, size_t si
     }
     if (written)
         *written = count;
-    return e;
+    /* Who can't see the count must not take a part for all. */
+    return e == ERROR_INTERRUPTED && count > 0 && written ? OK : e;
 }
 
 Error stream_write(Stream *stream, const void *from, size_t size, size_t *written,

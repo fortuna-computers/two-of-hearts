@@ -22,14 +22,25 @@ void signals_init(void)
 
 static const char stop[] = "stop";
 
+static bool is_stop(const void *message, size_t size)
+{
+    return size == sizeof stop - 1 && memcmp(message, stop, size) == 0;
+}
+
 /* The stream asks before each message goes in. Its owner is the program's number and not its address, since
  * who has the stream open can still write while the program goes away. */
 static Error check_message(void *owner, const void *message, size_t size, bool *keep)
 {
     *keep = true;
-    if (size != sizeof stop - 1 || memcmp(message, stop, size) != 0)
+    if (!is_stop(message, size))
         return OK;
     return process_ask_stop((int)(intptr_t)owner, keep);
+}
+
+/* Only once it is in, or the program's function would find nothing. */
+static void message_arrived(void *owner, const void *message, size_t size)
+{
+    process_interrupt((int)(intptr_t)owner, is_stop(message, size));
 }
 
 /* With the lock held. */
@@ -37,7 +48,8 @@ static Error need_stream(Process *process)
 {
     const MemoryStreamOptions options = {
         .message = SIGNAL_SIZE, .queue = QUEUE_SIZE,
-        .check = check_message, .owner = (void *)(intptr_t)process->number,
+        .check = check_message, .arrived = message_arrived,
+        .owner = (void *)(intptr_t)process->number,
     };
 
     if (process->signals.ended)
@@ -117,6 +129,15 @@ bool signals_has_stop(Process *process)
     bool has = stream && memory_stream_has(stream, stop, sizeof stop - 1);
     unlock(&signals_lock);
     return has;
+}
+
+bool signals_is_empty(Process *process)
+{
+    lock(&signals_lock);
+    Resource *stream = process->signals.stream;
+    bool empty = !stream || memory_stream_is_empty(stream);
+    unlock(&signals_lock);
+    return empty;
 }
 
 static void drop_stream(Process *process, bool ended)

@@ -112,23 +112,6 @@
 - id: "7"
   title: Kernel modules
   subtasks:
-    - id: "7.8"
-      title: "`process`"
-      subtasks:
-        - id: "7.8.5"
-          title: "`process`: more memory, replacing a program, and functions that run on signals"
-          subtasks:
-            - id: "7.8.5.4"
-              title: A function that runs when `signals` gets a message, in the middle of the main thread (`modules/kernel/posix.md` 3)
-              designed: true
-              design: .claude/modules/kernel/process.md
-              subtasks:
-                - id: "7.8.5.4.3"
-                  title: "`process_on_signal`, call 48: each message interrupts the main thread, and calls that wait return early"
-                  planned: true
-                  model: opus
-                  needs: ["7.8.5.4.1", "7.8.5.4.2"]
-                  conflicts_with: ["4.3.9.2"]
     - id: "7.28"
       title: "Media keys (volume and others): from the drivers of keyboards, USB and Bluetooth, to `/dev/keyboard/events`"
       designed: true

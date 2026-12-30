@@ -170,7 +170,7 @@ Missing in the kernel, and what was decided:
 - **The path of what was inherited**, for `isatty`, `tcsetattr` and the like: `res_info` gives it too (the same decision).
 
 Works, with limits:
-- **Signals**: a program that waits for a child must open `signals`, and from then on "stop" doesn't end it directly. While it calculates, Ctrl-C then depends on the interruption of the main thread (7.8.5.3, 7.8.5.4).
+- **Signals**: a program that waits for a child must open `signals`, and from then on "stop" doesn't end it directly. With `process_on_signal` (call 48) Ctrl-C also reaches it while it calculates or waits.
 - **Which signal**: "stop" doesn't say if it was Ctrl-C (`SIGINT`) or `kill` (`SIGTERM`).
 - **Memory protection**: threads, `mmap` and pieces of `malloc` share 8 areas (not 12, as this was designed with); about 8 MB of `malloc` takes 7 (OPEN_QUESTIONS "Threads and the 8 areas of memory protection").
 - **Arguments and `env`**: 16 KB for all, which `sysconf(_SC_ARG_MAX)` must say.

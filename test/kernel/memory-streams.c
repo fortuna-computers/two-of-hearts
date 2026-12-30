@@ -644,6 +644,35 @@ static Error check_text(void *owner, const void *message, size_t size, bool *kee
     return size == 2 && memcmp(message, "no", 2) == 0 ? ERROR_NOT_SUPPORTED : OK;
 }
 
+static void count_arrived(void *owner, const void *message, size_t size)
+{
+    Resource *resource = created[0];
+    int *arrived = owner;
+
+    CHECK(memory_stream_has(resource, message, size) && !memory_stream_is_empty(resource)); /* it is in already */
+    ++*arrived;
+}
+
+static void test_arrived(void)
+{
+    int arrived = 0;
+    char text[8];
+
+    CHECK(create(0, (MemoryStreamOptions){ .arrived = count_arrived, .owner = &arrived }) == ERROR_BAD_REQUEST);
+    Stream *stream = new_stream((MemoryStreamOptions){ .message = 4, .queue = 4, .arrived = count_arrived,
+                                                       .owner = &arrived }, OPEN_WRITE);
+    CHECK(memory_stream_is_empty(created[0]));
+    CHECK(stream_write(stream, "abcde", 5, NULL, 0) == ERROR_BAD_REQUEST && arrived == 0);
+    int written = 0;
+    while (stream_write(stream, "abcd", 4, NULL, 0) == OK)
+        written++;
+    CHECK(written > 0 && arrived == written);
+    while (stream_read(stream, text, sizeof text, NULL, 0) == OK)
+        ;
+    CHECK(memory_stream_is_empty(created[0]) && arrived == written);
+    end_stream(stream);
+}
+
 static void test_checked(void)
 {
     static atomic_int asked;
@@ -803,6 +832,7 @@ void kernel_main(void)
     test_find_is_nobody();
     test_through();
     test_checked();
+    test_arrived();
     test_no_mixing();
     test_removed();
     place = test_device_gone(place);

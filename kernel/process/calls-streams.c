@@ -108,6 +108,8 @@ long call_stream_write(ProcessThread *thread, const long args[6])
     Error e = process_stream_write(thread->process, args[0], from, size, &written, (uint32_t)args[4]);
     if (to)
         copy_out(thread, to, &written, sizeof written);
+    else if (e == OK && written < size) /* interrupted, and the program wouldn't know that a part is missing */
+        e = ERROR_INTERRUPTED;
     return e;
 }
 

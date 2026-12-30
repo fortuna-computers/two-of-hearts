@@ -86,6 +86,7 @@ static const struct {
     [CALL_PROCESS_REPLACE] = { "process_replace", call_process_replace },
     [CALL_FILE_COPY] = { "file_copy", call_file_copy },
     [CALL_FILE_MOVE] = { "file_move", call_file_move },
+    [CALL_PROCESS_ON_SIGNAL] = { "process_on_signal", call_process_on_signal },
 };
 
 long call_handle(void *context, long number, const long args[6])
