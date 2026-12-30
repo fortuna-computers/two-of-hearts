@@ -77,6 +77,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 
 ## Decisions
 
+- **2026-12-30, A test of a driver starts only the drivers that it needs (3.7.5).** Why: stopping them all may wait for the C6, which is still connecting. The runner of the board's tests stayed as it was: its two ways to restart after a `restart` in kshell take about the same time.
 - **2026-12-30, The position of a program's thread, as built (4.3.9.1).** What it says is in `doc/internals/platform.md` "thread_position".
   - The emulator keeps the position in the file, not the address. Why: whoever asks then needs no lock, and not the `Code`, which may be going away.
   - `on_freeze` sets `paused` once it has noted the place. Why: the signal comes a little after `threads_freeze` returns, and until then the old place would be a wrong answer.
