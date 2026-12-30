@@ -1,0 +1,14 @@
+# The standards: the files that Claude Worker (github.com/andrenho-ai/claude-worker) brings to
+# each project and keeps up to date there. One path per line. The version that a project has is
+# the commit in its .claude/standards-version.
+.claude/standards.txt
+.claude/WORKING_AGREEMENT.md
+.claude/DOCUMENTATION.md
+.claude/skills/design/SKILL.md
+.claude/skills/planning/SKILL.md
+.claude/skills/dev/SKILL.md
+.claude/skills/devplan/SKILL.md
+.claude/skills/test/SKILL.md
+.claude/skills/doc/SKILL.md
+.claude/skills/wrapup/SKILL.md
+scripts/notify-slack.sh

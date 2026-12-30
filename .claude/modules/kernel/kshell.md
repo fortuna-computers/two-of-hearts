@@ -56,48 +56,48 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 
 ## Decisions
 
-- **2026-12-26, The terminal, as built (4.2d).**
+- **2026-12-26, The terminal, as built (4.2.4).**
   - One character is always one column: those of two columns or of none (Chinese, emoji, joining accents) show as `?`. Why: the line, the rows of `less` and later the display's grid count characters.
   - The colors are reset after each piece of text. Why: the emulator may end at any moment, and the terminal must be clean then.
   - A terminal smaller than 20x4 is taken as one that didn't answer. Why: the prompt and the `less` mode need some room.
-- **2026-12-26, The commands, as built (4.2d).**
+- **2026-12-26, The commands, as built (4.2.4).**
   - The text of a command's arguments also says how many it accepts. Why: one place to say it, so help and check can't disagree.
-  - Tab leaves words with quotes alone. Why: no name that it completes has spaces yet. (Replaced by 4.3a: Tab takes a word with quotes, and puts them.)
-- **2026-12-26, The end of the kernel turns the log's console on (4.2d).** `kernel_stop` and `kernel_restart` do it. Why: otherwise nothing would show while the computer stops with kshell open. The missed lines come after an empty line, since the cursor may be after the prompt.
-- **2026-12-26, The screen and the keyboards, as built (4.2e).**
+  - Tab leaves words with quotes alone. Why: no name that it completes has spaces yet. (Replaced by 4.3.1: Tab takes a word with quotes, and puts them.)
+- **2026-12-26, The end of the kernel turns the log's console on (4.2.4).** `kernel_stop` and `kernel_restart` do it. Why: otherwise nothing would show while the computer stops with kshell open. The missed lines come after an empty line, since the cursor may be after the prompt.
+- **2026-12-26, The screen and the keyboards, as built (4.2.5).**
   - When the screen restarts with kshell open, the title, the end of the last output and the line are shown again in both places. Why: the size may have changed, and it is one path for both.
   - `added_event` doesn't wake kshell's thread. Why: it looks every 10 ms anyway, since `console_read` can't wake it.
   - All keyboards count as one. Why: Shift on one then works for another, with nothing to keep per keyboard.
   - If the queue of key events fills, all held keys count as released. Why: a lost release would repeat a key for ever.
   - The light of Num Lock is on while kshell is open. Why: the pad gives digits, so the light tells the truth.
   - The font's data comes from the drawing, `fortuna.png` of the graphics card's repository, whose committed `fortuna.c` was older in `Z` and `[`.
-- **2026-12-26, The commands on drivers and modules, as built (4.2f).**
+- **2026-12-26, The commands on drivers and modules, as built (4.2.6).**
   - The words for a value's limits are in `kernel/value.c`. Why: the answers of actions, `check` and kshell then say the same.
   - For `set`, Tab gives `sound.` without a space, and only the parts with something to change. Why: `set sound` alone means nothing.
   - `set` with more than two words says that a text with spaces needs quotes, so its usage ends in `TEXT...`. Why: the plain usage wouldn't tell what was wrong.
   - An item of a list shows at most 16 fields, and `check` looks at the stacks of at most 64 threads; both say so when there are more. Why: kshell allocates no memory, so the room is fixed.
-  - The `check` of the opening runs in the second thread, as any command. Why: if a lock is stuck, 4.2h can then offer the crashed way there too.
-- **2026-12-26, The commands on the system, as built (4.2g).**
+  - The `check` of the opening runs in the second thread, as any command. Why: if a lock is stuck, 4.2.8 can then offer the crashed way there too.
+- **2026-12-26, The commands on the system, as built (4.2.7).**
   - `ps` shows the 64 newest programs and `tasks` 64 threads; both say how many more there are. Why: as for `check`, the room is fixed.
   - Kshell sorts by itself. Why: `qsort` may allocate memory.
-- **2026-12-26, After a crash and when stuck, as built (4.2h).**
+- **2026-12-26, After a crash and when stuck, as built (4.2.8).**
   - `part_after_crash` is the only sign that says so, for kshell, the log and the list of programs. Why: one flag can't disagree with itself.
   - What was typed before the question about something stuck is dropped. Why: it would be taken as the answer, and `c` crashes the kernel.
   - The cable is opened before the rest, in the thread that reads it. Why: the question about a stuck opening needs it.
   - Ctrl-D is as the command `exit`. Why: after a crash both must be refused in the same way.
-- **2026-12-27, `pc-link` notices Ctrl-\ on the Nano too (3.5b).** Closed kshell no longer reads the cable. Replaces `KSHELL_OPENS_FROM_CABLE` of 4.2i.
-- **2026-12-27, Commands from a script (3.6b).** (Andre.) A line that begins with the byte 0x01 comes from a script: kshell answers it whole, without colors or pages, between marks. Why: a script knows where an answer ends, and a change in kshell's look breaks nothing. It stays text, so any serial terminal still works, and it works after a crash. Rejected: a tool that acts as a person, presses Page Down, removes the codes and waits for the prompt. Smaller choices (Claude's picks, Andre agreed):
-  - The tool's command is `kshell COMMAND...`; without commands it is the interactive one (3.7a2). In Python, `computer.kshell(command)`.
+- **2026-12-27, `pc-link` notices Ctrl-\ on the Nano too (3.5.2).** Closed kshell no longer reads the cable. Replaces `KSHELL_OPENS_FROM_CABLE` of 4.2.9.
+- **2026-12-27, Commands from a script (3.6.2).** (Andre.) A line that begins with the byte 0x01 comes from a script: kshell answers it whole, without colors or pages, between marks. Why: a script knows where an answer ends, and a change in kshell's look breaks nothing. It stays text, so any serial terminal still works, and it works after a crash. Rejected: a tool that acts as a person, presses Page Down, removes the codes and waits for the prompt. Smaller choices (Claude's picks, Andre agreed):
+  - The tool's command is `kshell COMMAND...`; without commands it is the interactive one (3.7.1.2). In Python, `computer.kshell(command)`.
   - The tool closes kshell only if it opened it, and never after a crash.
   - A script's commands don't show on the computer's screen and aren't in the history.
   - The tool's status says whether the commands ran, not whether kshell answered with an error. Why: kshell's commands have no result of their own.
   - The answer repeats the command. Why: the tool asks "are you there?" several times while kshell opens, and a late answer mustn't be taken for the next one.
-- **2026-12-27, Kshell drops the packets that reach it (3.6b).** (Claude's pick, Andre agreed.) It uses the packet reader itself, on what `console_read` gives. Why: a PC program that connects while kshell is open left odd keys in the line, in the worst case an Enter or `c`, which crashes the kernel when something is stuck. Rejected: `pc-link` passing on what it reads, since kshell must work when `pc-link` is broken. On a crashed Nano a packet still opens kshell, which does no harm.
-- **2026-12-27, Commands from a script, as built (3.6b1).**
+- **2026-12-27, Kshell drops the packets that reach it (3.6.2).** (Claude's pick, Andre agreed.) It uses the packet reader itself, on what `console_read` gives. Why: a PC program that connects while kshell is open left odd keys in the line, in the worst case an Enter or `c`, which crashes the kernel when something is stuck. Rejected: `pc-link` passing on what it reads, since kshell must work when `pc-link` is broken. On a crashed Nano a packet still opens kshell, which does no harm.
+- **2026-12-27, Commands from a script, as built (3.6.2.1).**
   - In the less mode the script's line is read to its end and dropped. Why: its Enter would run what a person had half typed.
   - The question about something stuck first empties the line. Why: with a script's command, a person's line may be there.
   - After an answer kshell forgets that output. Why: a screen that starts again would show it.
-- **2026-12-27, The PC tool's kshell commands, as built (3.6b2).**
+- **2026-12-27, The PC tool's kshell commands, as built (3.6.2.2).**
   - Whether the script opened kshell is known from its title, which comes only when it opens. Why: the plan took "no answer in 0.5 s" for that, and would have closed the kshell of a person on a slow computer or in the less mode.
   - After a command without an answer, the next one first looks whether kshell answers. Why: kshell may be asking about something stuck, where a `c` in the command crashes the kernel.
 - **2026-12-28, The commands on resources (4.3).** (Claude's picks, Andre agreed.) Beside what `design.md` "Kshell" has:
@@ -109,7 +109,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - `cp` and `mv` to a folder that exists put the thing in it, as in Unix. The kernel's `files_copy` wants the full new path; kshell adds the name.
   - Long copies show a line with their progress, and Ctrl-C cancels.
   - From a script nobody can answer: `cp` and `mv` don't replace without `-f`; `edit`, and `run` without a time, are refused.
-  - `ps 12` in detail waits for its own plan (4.3i). Why: it reads parts of `process` that aren't built.
+  - `ps 12` in detail waits for its own plan (4.3.9). Why: it reads parts of `process` that aren't built.
   - Chosen while writing the plans, not seen by Andre: a command that needs keys has a second part, in kshell's own thread (`kshell_then`). Why: only that thread reads keys, and only the other one may get stuck.
 - **2026-12-28, The editor (4.3).** (Andre chose the keys; the rest are Claude's picks, Andre agreed.)
   - It is used as `nano`: one just types, Ctrl-S saves, Ctrl-Q leaves, Ctrl-F searches, and the last row shows the keys. Why: nothing to remember when something is wrong, and less code. Rejected: a small `vi`, with modes.
@@ -117,33 +117,33 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - Long lines don't wrap: the view moves sideways.
   - Text up to 1 MB, as databases. A file that doesn't exist is created at the first save.
   - An ordinary file is written over the old one. Why: programs that have it open see the new text. The cost: a power cut at that instant can damage it. Rejected: a new file that then takes the name, which leaves them with the old one.
-- **2026-12-28, The current folder, `ls` and Tab with paths, as built (4.3a).**
+- **2026-12-28, The current folder, `ls` and Tab with paths, as built (4.3.1).**
   - A word typed with a quote keeps its quotes when Tab completes it, also if the result needs none. Why: whoever typed one may go on with a name with spaces.
   - Tab doesn't offer names with control characters. Why: a line can't hold a line end.
   - `ls` of a link to a folder lists that folder; of any other link it shows the link. Why: one that leads nowhere must still be visible.
   - A date of exactly 1970 shows as none. Why: `/` and `/dev` say so for what has no date.
   - The prompt has at most 60 characters of the folder. Why: a fixed room, also after a crash.
   - A `\` at the end of a word goes after the last quote. Why: inside, it would keep the quote open.
-- **2026-12-28, `read`, `hexdump` and `write`, as built (4.3c).**
+- **2026-12-28, `read`, `hexdump` and `write`, as built (4.3.3).**
   - Their buffers come from `mem_alloc`, not from static memory. Why: the test build has under 4 KB of the Nano's internal memory left, and opening anything allocates anyway.
   - A read of a stream that fills its buffer counts as part of a longer run of bytes, and gets no line end. Why: the interface doesn't tell bytes from messages, and text in bytes would be broken every 4 KB. The cost: a message of exactly 4,096 bytes joins the next one.
   - A stream is read only as far as the worst case still fits in the output (all tabs). Why: what was taken and not shown would be lost.
   - DEL and U+0080 to U+009F aren't text. Why: the resolver's action `read` says the same.
-- **2026-12-28, `run`, `kill` and commands that go on with keys, as built (4.3b).**
+- **2026-12-28, `run`, `kill` and commands that go on with keys, as built (4.3.2).**
   - When the progress moves again, the question about something stuck goes away by itself. Why: then it isn't stuck.
   - A script's command that arrives while kshell waits for a key, or asks about something stuck, is dropped whole. Why: a `c` in it crashed the kernel when something was stuck.
   - What was typed before a question, or before the line of `run`, is dropped before the line shows. Why: all that is typed after seeing the line then counts.
   - While a script's command runs, a new screen waits, and is shown again after the answer. Why: the screen shows a person's line, not the script's.
   - `kill` waits until the program is off the list, not only stopped. Why: `ps` right after it must not show it.
   - `scripts/pc-link.py` has no option for a `run` over 30 s. Why: several `run` do, or `seconds=` in Python.
-- **2026-12-28, `set` with a path, `unset`, `rm` and `mkdir`, as built (4.3d).**
+- **2026-12-28, `set` with a path, `unset`, `rm` and `mkdir`, as built (4.3.4).**
   - The value that `set` prints has quotes if it is a text. Why: a text `40` and a number `40` would look the same.
   - A new key with a whole number over 64 bits becomes a decimal. Why: the plan's order of types; what is printed shows it.
   - `rm` and `mkdir` work only directly in a folder. Why: a file opens as a database too, so `rm a.toml/title` would remove a key.
   - `rm` looks at the last name as it was typed, and refuses `x/..` and `""`. Why: as paths they mean a folder that nobody named.
   - `set` doesn't create a file that isn't there. `unset`, `rm` and `mkdir` print nothing when they work, as `cd`.
   - Which format a mistake is said to be in comes from the file's own name, also through a link. Why: the resolver chooses it so.
-- **2026-12-28, The editor, without files, as built (4.3f).**
+- **2026-12-28, The editor, without files, as built (4.3.6).**
   - Ctrl-S in a text that is read only says `read only`, and the caller hears nothing. Why: there is nothing to save.
   - Ctrl-U leaves the cursor at the start of its line, after what was pasted. Why: pasting several times keeps the order.
   - A last line that was cut without a line end gets one when it is pasted before another line. Why: what is cut and pasted are whole lines.
@@ -151,12 +151,12 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - A line far from what shows comes to the middle of the screen; one just outside, alone at the edge. Why: after a search one sees what is around it.
   - After Ctrl-Q's question, keys other than `y`, `n` and Esc do nothing. Why: a wrong key must neither lose the text nor hide the question.
   - What it draws is tested on the PC only, on a screen in memory. Why: over the cable the drawings of 10,000 keys are megabytes.
-- **2026-12-29, The command `edit`, as built (4.3g).**
+- **2026-12-29, The command `edit`, as built (4.3.7).**
   - A save sets the file's size before it writes. Why: if the longer text doesn't fit, nothing has changed yet. (The plan had the write first.)
   - The emulator's terminal gives Ctrl-S and Ctrl-Q as keys. Why: Ctrl-S stopped the terminal instead of saving.
   - It refuses blocks, as `read` does. A script's line that comes during the editing is dropped, and the editor stays. Why: a script must not lose a person's text.
   - The text stays in one piece of memory. Why: on the Nano a key at the start of 1 MB takes 14 ms in a row of keys and 39 ms alone, under the limit of 50 ms.
-- **2026-12-29, `cp` and `mv`, as built (4.3e).**
+- **2026-12-29, `cp` and `mv`, as built (4.3.5).**
   - What can't be replaced anyway (a folder with something in it, a file by a folder, something by itself) is an error without a question. Why: nobody should answer for nothing.
   - The command looks first whether both folders take changes. Why: the kernel's `ERROR_FILE_READ_ONLY` may be about either path, and the wrong one would show.
   - `mv` to the same name in other capitals doesn't ask. Why: nothing is replaced.

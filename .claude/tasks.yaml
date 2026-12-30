@@ -1,0 +1,528 @@
+# The roadmap: open tasks only. Done ones are in .claude/tasks_done.yaml.
+# After each edit, check it: yq . .claude/tasks.yaml .claude/tasks_done.yaml > /dev/null
+#
+# id          Its place in the tree, always between quotes. A new task takes the next number never used
+#             in either file. Renumber only in a reorder that the user asks for, with every reference.
+# title       One line. Anything longer goes in .claude/tasks/<id>.md.
+# designed    true when the design is done, or none is needed (only major tasks need one). On a group
+#             it covers everything below. `design` is the path of the design, when it has one.
+# planned     true when .claude/plans/<id>.md exists, or no plan is needed because Claude can work
+#             everything out without the user. Never without designed.
+# model       haiku, sonnet or opus: the one to develop it with. Without it: sonnet.
+# needs       The tasks that come first, e.g. ["1.3"]. Done means: in tasks_done.yaml.
+# conflicts_with  Tasks it must not be developed at the same time as, e.g. ["2.3"]: they touch the same
+#             code and would conflict in git. Either way round is enough. A group covers its subtasks.
+#             Set when the plan is written.
+# needs_user  Why it can't be done without the user.
+# skipped     Why its development stopped, with the question for the user. It goes when that is resolved.
+# later       true: left for a future that may never come. On a group it holds everything below.
+# subtasks    They make the task a group, which is never developed itself: it has no `planned`.
+#
+# A mark that is off is left out. A task is developed when it is designed and planned, all in `needs`
+# is done, and it has no needs_user, skipped or later.
+# When a task is done it moves to tasks_done.yaml. A group moves there with its last subtask, and
+# comes back if it gets a new one.
+
+- id: "1"
+  title: Design
+  subtasks:
+    - id: "1.1"
+      title: "Design interview: the open design questions in `.claude/design.md`"
+      model: opus
+      needs_user: It is an interview with Andre
+- id: "2"
+  title: Hardware bring-up
+  subtasks:
+    - id: "2.4"
+      title: "The radio: Wi-Fi and Bluetooth LE through the ESP32-C6"
+      subtasks:
+        - id: "2.4.5"
+          title: Bluetooth LE mouse, when Andre has one
+          designed: true
+          planned: true
+          needs_user: Andre must be there, with a Bluetooth LE mouse, when he has one
+    - id: "2.9"
+      title: The clock and its battery
+      subtasks:
+        - id: "2.9.2"
+          title: "The time survives power-off: with an ML2032 on the battery connector, or a DS3231 module on the Qwiic connector"
+          designed: true
+          needs_user: Andre must be there, with an ML2032 cell or a DS3231 module
+- id: "3"
+  title: PC link and test tools
+  subtasks:
+    - id: "3.5"
+      title: The module `pc-link`
+      subtasks:
+        - id: "3.5.3"
+          title: "`pc-link`: the calls for resources"
+          subtasks:
+            - id: "3.5.3.2"
+              title: "`pc-link`: databases, waiting, starting programs, copies"
+              designed: true
+              planned: true
+              model: opus
+              needs: ["3.5.3.1", "7.7.3"]
+            - id: "3.5.3.3"
+              title: "The same in the Python package: files, databases and programs in short lines"
+              designed: true
+              planned: true
+              model: opus
+              needs: ["3.5.3.2"]
+    - id: "3.6"
+      title: The PC tool and its Python package
+      subtasks:
+        - id: "3.6.3"
+          title: "The PC tool: files, programs, input and screenshots"
+          subtasks:
+            - id: "3.6.3.1"
+              title: "PC tool: `ls`, `cp`, `rm`"
+              designed: true
+              planned: true
+              model: opus
+              needs: ["3.5.3.3"]
+            - id: "3.6.3.2"
+              title: "PC tool: `run`, with the program's input, output and result"
+              designed: true
+              planned: true
+              model: opus
+              needs: ["3.5.3.3", "7.6.2"]
+            - id: "3.6.3.3"
+              title: "PC tool: `type`, `key`, `mouse`"
+              designed: true
+              planned: true
+              model: opus
+              needs: ["3.5.3.3", "7.12.3"]
+            - id: "3.6.3.4"
+              title: "PC tool: screenshots, from `/dev/screen/pixels`"
+              designed: true
+              needs: ["3.5.3.3", "7.17"]
+    - id: "3.7"
+      title: Tests over the PC link
+      subtasks:
+        - id: "3.7.2"
+          title: User tests
+          subtasks:
+            - id: "3.7.2.2"
+              title: "Tests that use the system as a user does, from the PC: the way to run them, and the first five"
+              designed: true
+              planned: true
+              model: opus
+              needs: ["3.6.3.2", "3.6.3.3", "3.7.1.1", "3.7.1.2"]
+            - id: "3.7.2.3"
+              title: User tests compare pictures; the board does it by itself and sends one only when it is wrong
+              designed: true
+              needs: ["3.6.3.4", "3.7.2.2"]
+- id: "4"
+  title: Kshell and kshell terminal
+  subtasks:
+    - id: "4.3"
+      title: "Kshell: commands on resources, and the editor"
+      subtasks:
+        - id: "4.3.8"
+          title: "Kshell: `date`"
+          designed: true
+          planned: true
+          model: opus
+          needs: ["7.9.2"]
+        - id: "4.3.9"
+          title: "Kshell: `ps 12` in detail: what each thread waits for, who holds the lock, what is open, the address in the code; also after a crash"
+          designed: true
+          model: opus
+          needs: ["7.8.2.5", "7.8.3.2", "7.8.4.2"]
+- id: "5"
+  title: Kernel drivers (ESP32-P4) and interfaces
+  subtasks:
+    - id: "5.5"
+      title: "Nano: screen driver, with paced copies and its crash call if the board can do it"
+      designed: true
+      needs: ["5.4.1", "5.4.2", "5.4.3"]
+      needs_user: What gives while the network receives isn't settled (.claude/OPEN_QUESTIONS.md)
+    - id: "5.7"
+      title: USB keyboard and mouse
+      subtasks:
+        - id: "5.7.3"
+          title: "Nano: the drivers `usb_keyboard` and `usb_mouse`"
+          designed: true
+          planned: true
+          model: opus
+          needs: ["5.7.1", "5.7.2"]
+          needs_user: Andre must be there
+    - id: "5.8"
+      title: Bluetooth keyboard and mouse
+      subtasks:
+        - id: "5.8.4"
+          title: "Nano: `bt` pairs, and paired peers come back"
+          designed: true
+          planned: true
+          model: opus
+          needs: ["5.8.3"]
+          needs_user: Andre must be there
+        - id: "5.8.5"
+          title: "Nano: the driver `bt_keyboard`"
+          designed: true
+          planned: true
+          model: opus
+          needs: ["5.7.1", "5.8.4"]
+          needs_user: Andre must be there
+        - id: "5.8.6"
+          title: "Nano: the driver `bt_mouse`"
+          designed: true
+          planned: true
+          model: opus
+          needs: ["5.8.5"]
+          needs_user: Andre must be there, with a Bluetooth LE mouse
+    - id: "5.10"
+      title: Network and Wi-Fi on the Nano
+      subtasks:
+        - id: "5.10.2"
+          title: "Nano: the driver `network` over lwIP: TCP and UDP"
+          designed: true
+          planned: true
+          model: opus
+          needs: ["3.7.1.2"]
+        - id: "5.10.3"
+          title: "Nano: names, ping and interfaces of `network`"
+          designed: true
+          planned: true
+          model: opus
+          needs: ["5.10.2"]
+        - id: "5.10.4"
+          title: "Nano: the driver `wifi`"
+          designed: true
+          planned: true
+          model: opus
+          needs: ["5.8.2", "5.10.3"]
+        - id: "5.10.5"
+          title: The network's speed through the OS, over Wi-Fi
+          designed: true
+          planned: true
+          model: opus
+          needs: ["5.10.4"]
+        - id: "5.10.6"
+          title: "Nano: Ethernet, with BOOT working while no cable is in"
+          designed: true
+          planned: true
+          model: opus
+          needs: ["2.8.2", "5.10.3"]
+          needs_user: Andre must be there
+- id: "6"
+  title: Emulator and its kernel drivers
+  subtasks:
+    - id: "6.8"
+      title: "Board speed mode: screen copies and SD card at the board's measured speeds"
+      designed: true
+      planned: true
+      needs_user: It waits for the window manager, which isn't designed and has no task yet
+- id: "7"
+  title: Kernel modules
+  subtasks:
+    - id: "7.8"
+      title: "`process`"
+      subtasks:
+        - id: "7.8.5"
+          title: "`process`: more memory, replacing a program, and functions that run on signals"
+          subtasks:
+            - id: "7.8.5.2"
+              title: "`process_replace`"
+              designed: true
+              planned: true
+              model: opus
+              needs: ["7.8.3.1", "7.8.4.2"]
+            - id: "7.8.5.4"
+              title: A function that runs when `signals` gets a message, in the middle of the main thread (`modules/kernel/posix.md` 3)
+              designed: true
+              model: opus
+              needs: ["7.8.3.1", "7.8.5.3"]
+    - id: "7.6"
+      title: "`ipc`"
+      subtasks:
+        - id: "7.6.2"
+          title: "`/proc/12/shared` and that of each thread, which end with the program or thread"
+          designed: true
+          planned: true
+          model: opus
+          needs: ["7.6.1", "7.8.3.2", "7.8.4.2", "7.8.5.2"]
+    - id: "7.9"
+      title: "`system`"
+      subtasks:
+        - id: "7.9.2"
+          title: "`system`: `/dev/clock`, `power`, `random` and `null`; files get real dates"
+          designed: true
+          planned: true
+          model: opus
+          needs: ["7.27.1"]
+        - id: "7.9.3"
+          title: "`system`: reading `/dev/log`"
+          designed: true
+          planned: true
+          model: opus
+          needs: ["7.5.2.1", "7.5.2.2", "7.5.2.3", "7.5.2.4", "7.9.1", "7.9.2"]
+        - id: "7.9.4"
+          title: "`system`: a program uses the five devices, the first to try the way from a program to a device; writing to `/dev/log`, with the program's name, replaces the call `log`"
+          designed: true
+          planned: true
+          model: opus
+          needs: ["7.8.2.4", "7.9.3"]
+    - id: "7.10"
+      title: "`settings`"
+      designed: true
+      design: .claude/modules/kernel/settings.md
+      subtasks:
+        - id: "7.10.1"
+          title: "`settings`: `/settings` with its two layers, `/rom/settings` and `/sd/settings`"
+          planned: true
+          model: opus
+          needs: ["7.5.3.3"]
+        - id: "7.10.2"
+          title: "`/settings/secrets`, encrypted on the card with Monocypher"
+          planned: true
+          model: opus
+          needs: ["7.10.1"]
+        - id: "7.10.3"
+          title: What kernel modules use to read and save their settings, and the time zone in `system`
+          planned: true
+          model: opus
+          needs: ["7.9.2", "7.10.1"]
+    - id: "7.11"
+      title: "`/dev/sd`, in fs: the bytes of the raw card and its details, only to read"
+      designed: true
+      planned: true
+      model: opus
+      needs: ["7.5.2.2"]
+    - id: "7.7"
+      title: "`copy`"
+      subtasks:
+        - id: "7.7.3"
+          title: "`file_copy` and `file_move` for programs, and `/proc/12/jobs`"
+          designed: true
+          planned: true
+          model: opus
+          needs: ["7.7.2", "7.8.2.4"]
+    - id: "7.12"
+      title: "`input`"
+      designed: true
+      design: .claude/modules/kernel/input.md
+      subtasks:
+        - id: "7.12.1"
+          title: "`input`: nine keyboard layouts, with dead keys, from the graphics card"
+          planned: true
+          model: opus
+        - id: "7.12.2"
+          title: "`input`: `/dev/keyboard/events`, also written by the PC (3.8)"
+          planned: true
+          model: opus
+          needs: ["7.12.1"]
+        - id: "7.12.3"
+          title: "`input`: `/dev/mouse/events`, also written by the PC, with positions"
+          planned: true
+          model: opus
+          needs: ["7.12.2"]
+        - id: "7.12.4"
+          title: "`input`: the settings of the keyboard and the mouse, kept through restarts"
+          planned: true
+          model: opus
+          needs: ["7.10.3", "7.12.3"]
+        - id: "7.12.5"
+          title: Kshell uses the layout chosen in `input`
+          planned: true
+          model: opus
+          needs: ["7.12.2"]
+    - id: "7.28"
+      title: "Media keys (volume and others): from the drivers of keyboards, USB and Bluetooth, to `/dev/keyboard/events`"
+      designed: true
+      model: opus
+      needs: ["5.7.3", "5.8.5", "7.12.2"]
+      needs_user: Postponed; it can't be done without Andre
+      later: true
+    - id: "7.17"
+      title: "`windows`: `/dev/screen` and, on top of it and of `input`, the windows"
+      model: opus
+      needs: ["7.8", "7.10", "7.12"]
+    - id: "7.14"
+      title: "`audio`"
+      subtasks:
+        - id: "7.14.4"
+          title: "`audio`: `/dev/audio/midi`, and the most notes that fit"
+          designed: true
+          planned: true
+          model: opus
+        - id: "7.14.5"
+          title: "`audio`: `/dev/audio/settings`, with the volume kept through restarts"
+          designed: true
+          planned: true
+          model: opus
+          needs: ["7.10.3", "7.14.4"]
+    - id: "7.15"
+      title: "`net`"
+      designed: true
+      design: .claude/modules/kernel/net.md
+      subtasks:
+        - id: "7.15.1"
+          title: "The resolver's `opened`: opens that take long, with a time limit"
+          planned: true
+          model: opus
+        - id: "7.15.2"
+          title: "`net`: TCP connections, by `/net/tcp/example.com:80`, listed in `/net/tcp/connections`"
+          planned: true
+          model: opus
+          needs: ["7.15.1"]
+        - id: "7.15.3"
+          title: "`net`: connections that programs create, their options, and TCP servers"
+          planned: true
+          model: opus
+          needs: ["7.15.2"]
+        - id: "7.15.4"
+          title: "`net`: UDP, clients and servers"
+          planned: true
+          model: opus
+          needs: ["7.15.3"]
+        - id: "7.15.5"
+          title: "`net`: `/net/names` and `/net/ping`"
+          planned: true
+          model: opus
+          needs: ["7.15.2"]
+        - id: "7.15.6"
+          title: "`net`: `/net/interfaces`, `/net/settings`, and the driver's call for the computer's name"
+          planned: true
+          model: opus
+          needs: ["7.10.3", "7.15.2"]
+        - id: "7.15.7"
+          title: "`net`: Wi-Fi"
+          subtasks:
+            - id: "7.15.7.1"
+              title: "`net`: Wi-Fi: `nearby`, joining by adding to `known`, and trying again"
+              planned: true
+              model: opus
+              needs: ["7.15.6"]
+            - id: "7.15.7.2"
+              title: "`net`: known networks saved in `/settings/secrets`, with fixed addresses"
+              planned: true
+              model: opus
+              needs: ["7.10.2", "7.15.7.1"]
+        - id: "7.15.8"
+          title: "`net`: the clock from the internet"
+          planned: true
+          model: opus
+          needs: ["7.9.2", "7.15.4", "7.15.6"]
+        - id: "7.15.9"
+          title: "Kshell: `wifi` and `ping`"
+          planned: true
+          model: opus
+          needs: ["4.3.2", "7.15.5", "7.15.7.2"]
+        - id: "7.15.10"
+          title: "`net` on the Nano, over real Wi-Fi, and from a program"
+          planned: true
+          model: opus
+          needs: ["5.10.4", "7.8.2.5", "7.15.3", "7.15.4", "7.15.5", "7.15.8", "7.15.9"]
+    - id: "7.29"
+      title: "`net`: the computer also answers to `two-of-hearts.local` (mDNS), for routers that don't pass its name on"
+      model: opus
+      needs: ["7.15"]
+    - id: "7.16"
+      title: "`bluetooth`"
+      designed: true
+      design: .claude/modules/kernel/bluetooth.md
+      subtasks:
+        - id: "7.16.1"
+          title: "`bluetooth`: `/dev/bluetooth/paired`, kept in the NVRAM, and its settings"
+          planned: true
+          model: opus
+          needs: ["7.10.2", "7.10.3"]
+        - id: "7.16.2"
+          title: "`bluetooth`: `nearby`, and pairing by adding to `paired`"
+          planned: true
+          model: opus
+          needs: ["7.12.2", "7.16.1"]
+        - id: "7.16.3"
+          title: "`bluetooth`: a computer that starts without a keyboard searches for one"
+          planned: true
+          model: opus
+          needs: ["7.16.2"]
+        - id: "7.16.4"
+          title: "Kshell: `pair`, and what it shows when opened without a keyboard"
+          planned: true
+          model: opus
+          needs: ["4.3.2", "7.16.3"]
+        - id: "7.16.5"
+          title: "The same on the Nano, with the RK302: paired after BOOT without any keyboard, held close and 1 m away; back after a restart, awake and asleep; forgotten"
+          planned: true
+          model: opus
+          needs: ["5.8.5", "7.16.4"]
+          needs_user: Andre must be there
+        - id: "7.16.6"
+          title: The message of `/dev/bluetooth/first_keyboard` on the screen, without kshell
+          model: opus
+          needs: ["7.16.3", "7.17"]
+    - id: "7.21"
+      title: "`i2c`: `/dev/i2c`, the I2C bus for programs"
+      designed: true
+      planned: true
+      model: opus
+- id: "8"
+  title: POSIX layer
+  subtasks:
+    - id: "8.1"
+      title: "Trial of `vfork` followed by `exec`: whether the library can do it alone, with `process_start`"
+      designed: true
+      planned: true
+      model: opus
+      needs: ["7.8.2.2", "7.8.3.1"]
+    - id: "8.2"
+      title: The standard C library for programs (`printf`, `malloc`, `strlen`, `qsort`, ...)
+      model: opus
+      needs: ["7.8"]
+    - id: "8.3"
+      title: "The POSIX library for ported software: files, processes, signals, threads, sockets, terminals: our own functions on the kernel's calls, behind musl's headers"
+      model: opus
+      needs: ["8.1", "8.2"]
+    - id: "8.4"
+      title: "The shell tools of POSIX (`ls`, `grep`, `sed`, ...): which ones, and from where"
+      model: opus
+      needs: ["8.3"]
+- id: "9"
+  title: C compiler and SDK
+  subtasks:
+    - id: "9.1"
+      title: "Our own C library, for the programs written for this system: what `unistd.h` and its companions do in POSIX, but simpler"
+      model: opus
+      needs: ["7.8"]
+    - id: "9.2"
+      title: Trial of vcc (https://github.com/sergev/vcc) as the compiler on the board
+      designed: true
+      model: opus
+- id: "10"
+  title: Program libraries
+  subtasks:
+    - id: "10.1"
+      title: "Sound for programs: `beep()`, and the MIDI message that hands over an instrument (`.claude/modules/kernel/audio.md`)"
+      designed: true
+      needs: ["7.14"]
+- id: "11"
+  title: Shell and terminal applications
+  subtasks:
+    - id: "11.1"
+      title: "`format`"
+      subtasks:
+        - id: "11.1.1"
+          title: "`format`, the formatting code: writes an empty FAT32 or exFAT on a card's sectors, tested on images"
+          designed: true
+          planned: true
+          model: opus
+        - id: "11.1.2"
+          title: "`format`, the command of kshell: asks, ends the OS, formats the card"
+          designed: true
+          needs: ["11.1.1"]
+    - id: "11.2"
+      title: "`repair`, a command of kshell: checks a FAT card and frees lost space"
+      designed: true
+    - id: "11.3"
+      title: "`play`, a shell program that plays WAV, MP3 and `.mid` files"
+      needs: ["7.14", "10.1"]
+    - id: "11.4"
+      title: Lua interpreter
+    - id: "11.5"
+      title: Teal programming language (Lua with types)
+      needs: ["11.4"]
+    - id: "11.6"
+      title: git

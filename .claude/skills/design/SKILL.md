@@ -15,11 +15,11 @@ The design is mine; you help me find it and write it down. The result is an agre
 1. Run `git pull --rebase --autostash` before reading anything else (I may have worked on another computer), then read `.claude/STATUS.md`.
 2. Check the model (Opus). If this session runs another one, say so in one line and suggest `/model <name>`; don't block.
 3. The topic is `$ARGUMENTS`. Without one, suggest the next from STATUS and "Open design questions" in `.claude/design.md`, and ask me.
-4. Grep the topic in `.claude/` (design, DECISIONS, module files, OPEN_QUESTIONS) and in `../ace-of-clubs` (`doc/` and `.claude/`), so you never ask what is already settled.
+4. Grep the topic in `.claude/` (design, DECISIONS, module files, OPEN_QUESTIONS) in `doc/`, and in `../ace-of-clubs` (`doc/` and `.claude/`), so you never ask what is already settled.
 5. Reply in a few lines: what is settled and what is open, as background and not as an agenda. Then hand me the floor: ask openly what I have in mind for it, and wait. No interview question, options or proposed design yet. If I already gave my view with the topic, respond to it instead.
 
 ## Limits
-- **Documents only**: `.claude/` and `TASKS.md`. Never code, programs, tests, build files or `doc/`.
+- **Documents only**: `.claude/`. Never code, programs, tests, build files or `doc/`.
 - **No plan files**, steps, estimates or signatures nobody needs yet: that is `/planning`.
 - Stay on the topic. Something that belongs to another one gets a line in that topic's open questions, and we go on.
 
@@ -56,11 +56,12 @@ It covers only what the discussion left open; never ask again what I already sai
 - When a decision replaces an older one, update every text that states the old one.
 
 ## Tasks
-- You may add rows to `TASKS.md` for work the design reveals: the right section, the next free number, one or two lines, Effort empty, Designed and Planned as the top of `TASKS.md` says. Fill its `Needs` too, with `Andre` only when a session can't do the task alone: it is what lets the queue start the task by itself. Splitting and planning them is `/planning`'s work.
-- Tell me which rows you added.
+- You may add tasks to `.claude/tasks.yaml` for work the design reveals: in the right group, with the next free number, a title of one line and the fields as the top of the file says. Fill `needs` too, and `needs_user` only when a session can't do the task alone: they are what lets a queue start the task by itself. Splitting and planning them is `/planning`'s work.
+- Tell me which tasks you added. Renumber only in a reorder that I ask for, with every reference.
+- **Resolving a skipped task**: when the task I name has `skipped`, start from its reason. Once I answer, write the answer in its plan, or in `.claude/tasks/<number>.md` when it has no plan, remove `skipped` (and `planned` or `designed`, if the answer undoes them), commit and push: the task is ready again.
 
 ## End
-- A topic is finished only when I say so; then mark its rows ✅ in the Designed column of `TASKS.md`. When you have no more questions, say it, and give a short summary: what was decided, what stays open, the tasks added.
+- A topic is finished only when I say so; then set `designed: true` on its tasks in `.claude/tasks.yaml`, and `design` with the document's path. The design task itself, if there is one, moves to `.claude/tasks_done.yaml`. When you have no more questions, say it, and give a short summary: what was decided, what stays open, the tasks added.
 - Before that summary, read the written design once as a stranger would: contradictions, gaps, and terms nobody defined. Bring me what you find.
 - **Wrap-up**, by yourself, without asking: when I say the topic is finished, before the summary, check that the documents hold everything this conversation settled: each decision with its reason, the points still open, the new tasks, older texts that a decision replaced, and `.claude/STATUS.md` if the stage or what comes next changed. Fix what is missing, then commit and push. Only this session's work: other sessions wrap up their own. Start the subject with `Design:`, never `Docs:`, which `/wrapup` takes as the mark of the last documented code commit.
 - For another topic, suggest `/clear` and a new `/design`.

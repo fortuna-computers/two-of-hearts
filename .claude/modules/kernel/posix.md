@@ -162,7 +162,7 @@ Functions (26): `chmod` `fchmod` `fchmodat` `getrlimit` `mmap` `mprotect` `munma
 The calls as they were after `resolver`, `process`, `ipc`, `copy` and `/net` were designed, compared on paper with the first check. Nothing was run. No other name became impossible.
 
 Missing in the kernel, and what was decided:
-- **What is already open** couldn't be described, nor used as a block, without its path: `fstat`, `ftruncate`, `pread`, `pwrite`, `mmap` on an inherited descriptor. `res_info` and `block_from_stream` (`resolver.md` "What is open can be described, and gives a block (7.5d)").
+- **What is already open** couldn't be described, nor used as a block, without its path: `fstat`, `ftruncate`, `pread`, `pwrite`, `mmap` on an inherited descriptor. `res_info` and `block_from_stream` (`resolver.md` "What is open can be described, and gives a block (7.5.4)").
 - **Which file it is** (`st_ino`, `st_dev`): `id` and `device`, in the same decision.
 - **Free space** (`statvfs`): `free` in `/dev/sd/settings` (`fs.md` "The raw card is in fs, and only read (7.11)").
 - **`sync`**: no call. The library saves what its own program has open. (Andre, Claude's pick.)
@@ -170,7 +170,7 @@ Missing in the kernel, and what was decided:
 - **The path of what was inherited**, for `isatty`, `tcsetattr` and the like: `res_info` gives it too (the same decision).
 
 Works, with limits:
-- **Signals**: a program that waits for a child must open `signals`, and from then on "stop" doesn't end it directly. While it calculates, Ctrl-C then depends on the interruption of the main thread (7.8e3, 7.8e4).
+- **Signals**: a program that waits for a child must open `signals`, and from then on "stop" doesn't end it directly. While it calculates, Ctrl-C then depends on the interruption of the main thread (7.8.5.3, 7.8.5.4).
 - **Which signal**: "stop" doesn't say if it was Ctrl-C (`SIGINT`) or `kill` (`SIGTERM`).
 - **Memory protection**: threads, `mmap` and pieces of `malloc` share 8 areas (not 12, as this was designed with); about 8 MB of `malloc` takes 7 (OPEN_QUESTIONS "Threads and the 8 areas of memory protection").
 - **Arguments and `env`**: 16 KB for all, which `sysconf(_SC_ARG_MAX)` must say.
@@ -198,7 +198,7 @@ Decided: "musl's headers and calculations, our code towards the kernel", below. 
 
 ## Decisions
 
-- **2026-12-28, How `vfork` is tried (8.1).** (Andre: how much it covers; the rest are Claude's picks, Andre agreed.) The trial has the jump and also a small table of descriptors, a failed `exec`, and waiting for the child. Why: the jump alone would almost surely work, and wouldn't tell whether real programs can use it. The cost: it waits for inherited resources and `signals` (7.8b2, 7.8c1). Rejected: only the jump, which could come sooner.
+- **2026-12-28, How `vfork` is tried (8.1).** (Andre: how much it covers; the rest are Claude's picks, Andre agreed.) The trial has the jump and also a small table of descriptors, a failed `exec`, and waiting for the child. Why: the jump alone would almost surely work, and wouldn't tell whether real programs can use it. The cost: it waits for inherited resources and `signals` (7.8.2.2, 7.8.3.1). Rejected: only the jump, which could come sooner.
   - It is a test program, and the code goes to the POSIX library when there is one.
   - The jump is our own assembly, for three processors. Why: programs have no C library yet.
   - The child's lines work on copies of the descriptors and the folder, which other threads never see.

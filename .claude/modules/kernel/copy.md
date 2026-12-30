@@ -1,10 +1,10 @@
 # copy
 
-The module `copy` (tasks 7.7a to 7.7c): copies and moves of files and folders between places that no single module knows whole, such as `/tmp` and `/sd`. Why it is a module: DECISIONS "Copies and moves have their own module, `copy`". It is above the resolver, whose calls it uses, and below `process`, which keeps the jobs and gives the calls to programs.
+The module `copy` (tasks 7.7.1 to 7.7.3): copies and moves of files and folders between places that no single module knows whole, such as `/tmp` and `/sd`. Why it is a module: DECISIONS "Copies and moves have their own module, `copy`". It is above the resolver, whose calls it uses, and below `process`, which keeps the jobs and gives the calls to programs.
 
 ## The calls of programs
 
-To move to `doc/` when built (7.7c).
+To move to `doc/` when built (7.7.3).
 
 ```c
 Error file_copy(const char *from, const char *to, bool replace);
@@ -43,19 +43,19 @@ Error file_move(const char *from, const char *to, bool replace);
   - Removing the job cancels, and the call returns `ERROR_CANCELLED`.
   - Not in what Andre saw, chosen while writing the plans: a file onto itself is `ERROR_BAD_REQUEST`; cancelling when the originals are already being removed is refused, with `ERROR_NOT_SUPPORTED`.
 
-- **2026-12-29, What building one file settled (7.7a).** (Claude.)
+- **2026-12-29, What building one file settled (7.7.1).** (Claude.)
   - The marks of what a link leads to come from the open file, not from following the links one by one: the resolver already does that, and a relative link inside a linked folder would be followed wrong.
   - Moving a link onto the file it leads to is `ERROR_BAD_REQUEST`. Why: the file would be lost, and the link lead to itself.
-  - A move inside one device never leaves `COPY_PREPARING`, so that 7.7c shows no job for it. The cost: it may end well after a `copy_cancel` that said true.
+  - A move inside one device never leaves `COPY_PREPARING`, so that 7.7.3 shows no job for it. The cost: it may end well after a `copy_cancel` that said true.
   - The temporary name has at most 255 bytes, which fits in every place, also in the emulator's PC folder.
   - A folder of a read-only card has no `update`, as in `/rom`. Why: a move from there is refused before anything is copied.
   - Before the original is removed, the card of the copy is saved by the `flush` of its folder. FatFs already flushes at each rename, but `copy` doesn't count on it.
 
-- **2026-12-29, What building folders settled (7.7b).** (Claude.)
+- **2026-12-29, What building folders settled (7.7.2).** (Claude.)
   - A move removes the originals by the list of what was copied, not by walking them again: the files in its order, then the folders from its end. Why: what is new must stay, and each folder must come after its contents.
   - The mark `read_only` is taken off a folder before what is in it is removed, and comes back on what stays. Why: in the emulator's PC folder nothing in a marked folder can be removed.
   - A path that passes 1,023 bytes with `.copying` in it is refused before its name is created. Why: nothing could open it by path to remove it again. The cost: a folder whose final paths would just fit may be refused.
   - A folder onto itself, with `replace`, is `ERROR_BAD_REQUEST`, as a file is.
   - If something is removed from the original after the count, `done` ends below `total`.
-  - What somebody writes in a file after it was copied is lost in a move, as with one file (7.7a).
+  - What somebody writes in a file after it was copied is lost in a move, as with one file (7.7.1).
   - Under ThreadSanitizer the test has 100 small files in place of 1,000, which took more than its 150 s.

@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # DEVPLAN track (Opus)
 
-Make this session a DEVPLAN session: plan one task with me, then develop it here, with no plan file and no `/clear` in between. Follow this file for the rest of the session and never act outside it. It is for tasks small enough to plan and build in one context (Effort S, at most a small M); anything bigger goes through `/planning` and `/dev`. (The master `.claude/WORKING_AGREEMENT.md` is already loaded by CLAUDE.md.)
+Make this session a DEVPLAN session: plan one task with me, then develop it here, with no plan file and no `/clear` in between. Follow this file for the rest of the session and never act outside it. It is for tasks small enough to plan and build in one context (S, at most a small M: `/planning` says the sizes); anything bigger goes through `/planning` and `/dev`. (The master `.claude/WORKING_AGREEMENT.md` is already loaded by CLAUDE.md.)
 
 The session has two phases, run in order. Each follows its track's skill, read in full at the start of the phase:
 - **Phase 1, plan**: `.claude/skills/planning/SKILL.md` (PLAN), with the overrides below.
@@ -28,10 +28,10 @@ The session has two phases, run in order. Each follows its track's skill, read i
 
 ## Phase 2: develop
 Starts only on my OK to the plan.
-- Take `.claude/DEV.lock` (its form: "Locks" in the DEVELOP rules) before the first code change. If it exists, stop, show it, and wait: never delete it without my OK. Refuse a task that the unattended queue is developing, as the "Queue rules" of `/dev` say (`.claude/queue-running`).
+- Take `.claude/DEV.lock` (its form: "Locks" in the DEVELOP rules) before the first code change. If it exists, stop, show it, and wait: never delete it without my OK.
 - The plan in the conversation stands in for the plan file. Departing from it follows DEVELOP's rule: a design change is a question to me.
 - The ~45-minute limit counts from my OK, not from the session start.
-- Commit as DEVELOP does (tests, `Decisions:`/`Open questions:` body, `TASKS.md` row moved to `.claude/TASKS_DONE.md` if it was a task, `doc/` pages updated), plus the decision entry from phase 1 and any plan files for split-off subtasks.
+- Commit as DEVELOP does (tests, `Decisions:`/`Open questions:` body, the task moved to `.claude/tasks_done.yaml` if it was one, `doc/` pages updated), plus the decision entry from phase 1 and any plan files for split-off subtasks.
 - After the push: do the wrap-up as DEVELOP says, delete `DEV.lock`, send the Slack message as DEVELOP says, and report both commit hashes and the test results. Say that a TEST session can run the full battery.
 
 ## After the task

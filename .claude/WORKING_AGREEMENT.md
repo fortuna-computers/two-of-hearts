@@ -21,11 +21,19 @@ Follow the skill and never act outside the track.
 | TEST | `/test` | full test battery, `FAILURE.md` | Haiku | one (test lock) |
 | DOCUMENTATION | `/doc` | move and add snippets in docs | Sonnet | any number |
 
-Hand-off between tracks: DESIGN settles how a part should be and adds tasks -> PLAN writes `.claude/plans/<topic>.md` -> DEVELOP implements it and
+Hand-off between tracks: DESIGN settles how a part should be and adds tasks -> PLAN writes `.claude/plans/<number>.md` -> DEVELOP implements it and
 hands the tree to TEST (I start it; the board is shared through `TEST.lock`) -> TEST reports in `.claude/FAILURE.md`.
 
-Unattended DEVELOP (a queue that starts every task that is ready, up to three at once, each in a worktree
-and a fresh context; it skips what needs me and waits out the usage limit): see `.claude/UNATTENDED_QUEUE.md`.
+Where a task starts depends on its size (in `.claude/tasks.yaml`, the marks `designed` and `planned`):
+- **Major**: `/design`, then `/planning`, then `/dev`.
+- **Midsize** (starts as `designed`): `/planning`, then `/dev` (or both in one session, `/devplan`).
+- **Small, with no question for me** (starts as `designed` and `planned`): straight to `/dev`.
+
+A task whose development hits a problem that only I can solve is **skipped**: `skipped: "why"` in `.claude/tasks.yaml`. A
+`/planning` or `/design` session resolves it with me, writes the answer in the task's plan (or in its document,
+`.claude/tasks/<number>.md`, when it has no plan), removes the mark and pushes. Then the task is ready again.
+
+Unattended DEVELOP is started by the queue runner, each task in a worktree and a fresh context.
 
 ## Git (all sessions)
 - **Always pull first.** The first command of every session and every task is
@@ -36,10 +44,11 @@ and a fresh context; it skips what needs me and waits out the usage limit): see 
 - Commit and push after each piece of work, without asking.
 - DEVELOP commits everything in the tree (`git add -A`), including other sessions'
   document changes: just keep merging and pushing it all to master.
-- DESIGN, PLAN and DOCUMENTATION sessions commit only their own files (each named in `git add`),
-  never `git add -A`, and never commit code while `.claude/DEV.lock` exists: the tree may hold
-  a running development's untested code (24b4dc8 swept one into a Docs commit on 2026-12-13).
-- Before pushing, `git pull --rebase --autostash` If it conflicts, stop and tell me
+- TEST commits only `.claude/FAILURE.md`. DESIGN, PLAN and DOCUMENTATION sessions commit only the
+  files they changed, each named in `git add`. None of them uses `git add -A` or adds a whole folder:
+  the tree may hold a running development's untested code and unfinished `doc/` pages
+  (24b4dc8 swept one into a Docs commit on 2026-12-13). None of them commits code while `.claude/DEV.lock` exists.
+- Before pushing, `git pull --rebase --autostash`. If it conflicts, stop and tell me
   (unattended sessions resolve it: `/dev`, "Unattended").
 - Never commit broken code: tests must pass first. A doc-only commit needs no test run.
 - Code, comments, docs and commit messages are in English, even when we talk in Portuguese.
@@ -49,8 +58,8 @@ and a fresh context; it skips what needs me and waits out the usage limit): see 
   changed by any number of sessions in parallel, but only by DESIGN, PLAN and DOCUMENTATION sessions,
   plus the narrow exceptions in the other tracks' skills.
 - **Development** (changing code, programs, tests or build files) with me there is one at a time, in the
-  main folder, guarded by `.claude/DEV.lock`. The queue's unattended sessions run beside it, each in
-  its own git worktree, never in the main folder; `.claude/queue-running` lists their tasks. **The board** is guarded by `.claude/TEST.lock`,
+  main folder, guarded by `.claude/DEV.lock`. Unattended sessions run beside it, each in
+  its own git worktree, never in the main folder. **The board** is guarded by `.claude/TEST.lock`,
   one for all the worktrees, taken and released only with `scripts/board-lock.sh`. The `/dev` and
   `/test` skills say how to take and release them.
 - A lock someone else holds, even one left by a session that ended, is removed only with my OK.
@@ -114,7 +123,7 @@ Apply these to all code Claude writes. If a request pulls against one, say so.
 
 ## Teaching
 - Use our conversations and my requests as chances to teach me the domain behind the work
-  (e.g. for an OS project: ESP32 hardware/ESP-IDF and operating-system concepts).
+  (here: ESP32 hardware, ESP-IDF and operating-system concepts).
 - Keep it short and tied to the task at hand: name the concept, explain it in a few lines,
   and say how it shows up in our code.
 

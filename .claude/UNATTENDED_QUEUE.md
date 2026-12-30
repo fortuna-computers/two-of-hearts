@@ -1,5 +1,8 @@
 # Unattended dev queue: how to use it
 
+**Replaced on 2026-12-29 by the queue runner.** `queue.py` reads `TASKS.md`, which is gone (the tasks are in
+`.claude/tasks.yaml`), so it no longer works. This page describes it as it was, with the old task numbers.
+
 `.claude/skills/dev/queue.py` develops by itself every task that is ready, up to three at once, until you
 stop it. Each item gets its own interactive Claude session (`/dev --unattended <item>`), with a fresh context,
 in its own tmux window and its own git worktree (`../two-of-hearts-queue-1`, `-2`, ...). So you can go on

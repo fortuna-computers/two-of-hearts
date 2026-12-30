@@ -1,12 +1,12 @@
 # input
 
-`/dev/keyboard` and `/dev/mouse`: joins all keyboards and mice, and turns what the drivers send into short texts. Tasks 7.12a (layouts), 7.12b (keyboard), 7.12c (mouse), 7.12d (settings), 7.12e (kshell uses the layouts).
+`/dev/keyboard` and `/dev/mouse`: joins all keyboards and mice, and turns what the drivers send into short texts. Tasks 7.12.1 (layouts), 7.12.2 (keyboard), 7.12.3 (mouse), 7.12.4 (settings), 7.12.5 (kshell uses the layouts).
 
 The form of the messages: DECISIONS "`/dev/keyboard` delivers key events as short text", "`/dev/mouse` delivers one short text message per event", "The mouse can also give a position", and the decisions below. What the drivers send: DECISIONS "Keyboard and mouse drivers send raw events".
 
 ## Code map
 
-(7.12a creates it.)
+(7.12.1 creates it.)
 
 ## Decisions
 

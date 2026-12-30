@@ -7,9 +7,9 @@ A homebrew computer, the second of the series named after playing cards and the 
 @.claude/WORKING_AGREEMENT.md
 
 Project-specific notes on the agreement:
-- The workflow is Ace of Clubs' own, carried over unchanged (Andre, 2026-12-22): same tracks, skills, locks and documents.
-- Claude's documents live in `.claude/`; `TASKS.md` (the roadmap, shared with Andre) is at the repo root; `doc/` will be the human documentation.
-- Plans and tasks: when a plan is finished for a task in `TASKS.md`, annotate that task with the name of the plan file (`.claude/plans/<topic>.md`). A DEVELOP session deletes the plan file when the task is developed (git history keeps it) and moves the task's row to `.claude/TASKS_DONE.md` in the same commit.
+- The workflow came from Ace of Clubs (Andre, 2026-12-22): same tracks, skills, locks and documents. Since 2026-12-29 it follows the standards that Andre's projects share; the version is in `.claude/standards-version`.
+- Claude's documents live in `.claude/`, with the roadmap, `.claude/tasks.yaml`, which is shared with Andre; `doc/` is the human documentation.
+- Plans and tasks: a task's files are found by its number: the plan in `.claude/plans/7.9.2.md`, and what the user wants, when the title isn't enough, in `.claude/tasks/7.9.2.md`. The session that writes the plan sets `planned: true`. A DEVELOP session deletes both files when the task is developed (git history keeps them) and moves the task to `.claude/tasks_done.yaml` in the same commit.
 - Branching: commit and push straight to `master` for now.
 - Sessions follow the tracks; start one with `/design`, `/planning`, `/dev`, `/devplan`, `/test` or `/doc` (each skill holds its track's rules).
 - To look into a running emulator, use `scripts/pc-link.py` (`log`, `show`, `set`, `do`, `kshell`, `restart`; `--nano` for the board, `--dir` for its folder; `doc/user/pc-link.md`): the programs go on, and a crash comes with the functions' names.
@@ -20,7 +20,7 @@ Project-specific notes on the agreement:
 
 ## Documentation map
 
-- `TASKS.md` (repo root): the roadmap, open tasks only; `.claude/TASKS_DONE.md` the done ones, by section. When the standards come, each letter of a task number becomes its place in the alphabet, once: 7.14d is 7.14.4, 3.5c2 is 3.5.3.2. Old numbers in code and commits are read that way.
+- `.claude/tasks.yaml`: the roadmap, open tasks only, with its fields explained at the top; `.claude/tasks_done.yaml` the done ones, with what was built in `.claude/tasks/<number>.md` for those before 2026-12-30. Renumber tasks only in a reorder that Andre asks for, with every reference. When the standards came (2026-12-29), each letter of a task number became its place in the alphabet, once: 7.14d is 7.14.4, 3.5c2 is 3.5.3.2. Old numbers in code and commits are read that way.
 - `.claude/STATUS.md`: what's done and what's next. Read it at session start.
 - `.claude/design.md`: goals, hardware facts, overall design and the module index.
 - `.claude/pinout.md`: every header pin and what uses it; the other parts needed and their pins.

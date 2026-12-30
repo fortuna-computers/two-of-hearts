@@ -18,4 +18,4 @@ Not built yet: 7.21 adds it.
   - In `data` each write or read is one exchange, of at most 4 KB; a longer write is refused. Why: the chip would take the second piece as a new command.
   - The driver says which chips are the kernel's, in a field of `I2cDriver`. The cost: a chip of the user's at 0x50 can't be written, but it would clash with the monitor anyway.
   - A stuck bus restarts its driver, as any device. Then a read is repeated, and a write isn't, since the chip may have acted on it. The cost: a bad chip on the Qwiic connector can interrupt the sound, which uses the same bus.
-  - It doesn't wait for `process`: the resolver is enough, and programs reach it when they can open paths (7.8b).
+  - It doesn't wait for `process`: the resolver is enough, and programs reach it when they can open paths (7.8.2).

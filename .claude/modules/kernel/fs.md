@@ -49,7 +49,7 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - Inside fs the old interface stays, as `FileTree`. Why: the FAT code, the PC folder and `files.c` still need one between them, and their tests of power cuts run below the module.
   - A file has one `Open`, and one `File` below, for all who opened it: opened to read, and again when the first one writes. Why: the resolver needs the same pointer for the same file, and a file with the mark `read_only` can't be opened to write.
   - An open folder or link is a `Held` of `files.c`, which keeps its path after a rename. Why: FatFs has nothing that stays with a folder.
-  - `fs_next`, `fs_mount`, `fs_unmount` and the events use the card's name. Why: no `FileTree` leaves fs, and with the name one has the path. `fs_name` is gone. So whoever formats a card that could never be mounted can mount it, which was an open question (7.1c).
+  - `fs_next`, `fs_mount`, `fs_unmount` and the events use the card's name. Why: no `FileTree` leaves fs, and with the name one has the path. `fs_name` is gone. So whoever formats a card that could never be mounted can mount it, which was an open question (7.1.3).
   - The resolver is told with a lock of its own, before the events. Why: after `fs_mount` the path must be there, even while another thread is in a slow event.
   - `list` takes the card's lock for each name. Why: who gets the names may use the card.
   - The value `volumes` of the part is now `mounted`.
@@ -73,21 +73,21 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - We find the partition, and FatFs sees only that part of the card. Why: its own search needs another configuration for GPT.
   - FatFs is R0.16 from its author's site, in `third_party/fatfs/`. Why: ESP-IDF's copy is modified.
   - The tests run on the PC, with images made by `mkfs.fat` and `mkfs.exfat` and checked by `fsck`. The Nano only compiles fs until 5.6.
-- **2026-12-26, How the FAT code reads (7.1a).** (Claude, while developing.)
+- **2026-12-26, How the FAT code reads (7.1.1).** (Claude, while developing.)
   - `fat_mount` finds the partition itself; whoever wants the number of other partitions, or why there is none, calls `partition_find` too. Why: the approved `fat_mount` has no place for them, and reading the table twice costs nothing.
   - What decides is a partition's first sector; primary partitions come before logical ones.
   - A name that ends in a dot or a space isn't found. Why: FatFs drops the ending, and would open another file.
   - After a read error the same read may be tried again, with FatFs's error mark and buffer cleared; a list that failed keeps giving the error. Why: FatFs would refuse the file for ever, and would say that the list ended.
   - A file with a size and no content is `ERROR_FILE_DAMAGED`. Why: `f_lseek` would give it a cluster, writing on the card during a read.
-- **2026-12-26, How the FAT code writes (7.1b).** (Claude, while developing.)
+- **2026-12-26, How the FAT code writes (7.1.2).** (Claude, while developing.)
   - A call that only creates (`OPEN_NEW`, a new folder or link) gives `ERROR_FILE_EXISTS` for whatever is there, a link too. Why: POSIX does so, and a program that wants a new file must not end up writing through a link.
   - `OPEN_EMPTY` opens and cuts. Why: FatFs's own way (`FA_CREATE_ALWAYS`) clears the marks, so a program compiled again would stop being executable.
   - After a failed write the same call may be tried again. For that, `fat.c` sets two marks of `FIL.flag` that `ff.c` keeps to itself. Why: FatFs forgets, after some errors, that it has something to save, and a later flush would say `OK` without writing. Check them when FatFs is updated.
   - On exFAT a new folder needs 3 free clusters. Why: when the folder above can't grow, `f_mkdir` (R0.16) gives back the cluster with an `FFOBJID` that it never filled in, and may free those of other files. Found by reading the code, not seen happening. We don't edit `ff.c`.
   - A file that would grow by more than the whole card is refused at once. Why: finding out by writing zeros would fill the card first.
   - Renaming a path to itself does nothing. Why: with a short name, FatFs would throw the long one away.
-  - The FAT code doesn't check whether a file is open. Why: fs has to know it anyway, to share it (7.1d).
-- **2026-12-26, How the module works (7.1c).** (Claude, while developing.) Threads and locks: `doc/internals/fs.md`.
+  - The FAT code doesn't check whether a file is open. Why: fs has to know it anyway, to share it (7.1.4).
+- **2026-12-26, How the module works (7.1.3).** (Claude, while developing.) Threads and locks: `doc/internals/fs.md`.
   - `volume.h` also has `volume_minutes_east`, beside `volume_now`. (Approved by Andre, 2026-12-27.) Why: whoever implements a volume needs the time zone for its dates.
   - Events wait in a queue that any thread may empty, and nobody waits for them. Why: a module may call fs from inside an event, and the others must still hear all in order.
   - In a swap, the old card's `unmounted_event` is told before the new one is mounted. Why: both have the same `Volume`.
@@ -95,7 +95,7 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - The log says "mounted" once the free space is known. Why: only then the FAT code tells the format; asking earlier needs a new call in `fat.h`.
   - A card that can't be mounted makes the part `fs` failed. Why: it is the only way for `check` to show something that isn't a number.
   - The driver's `check` runs with the volume's lock. Why: a disk gets one call at a time.
-- **2026-12-26, How files that are open work (7.1d).** (Claude, while developing.) What it does: `doc/internals/fs.md` "Files that are open", "Exact dates".
+- **2026-12-26, How files that are open work (7.1.4).** (Claude, while developing.) What it does: `doc/internals/fs.md` "Files that are open", "Exact dates".
   - `files.c` is itself a `Volume`, above any other. Why: fs keeps only cards and locks, the PC folder (6.5) can use it, and it is tested without cards.
   - Paths are compared by the `id` of their folders, not by their text. Why: a folder has other names too, with other capitals or short ones.
   - A list of a folder that is renamed goes on: the rest of it is read into memory before the rename. Why: the FAT code's list needs the folder's path. Rejected: ending the list, which would hide files without saying so.
@@ -104,7 +104,7 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - A rename that fails is undone or ended in `fat.c`. Why: FatFs may leave a file with two names, and removing one would free the content of the other.
   - Who had a file open to write goes on after it gets the read-only mark, as in POSIX.
   - `test/pc/files.c` isn't in `make test-threads`. Why: it has one thread, and its CPU time there made other tests pass their 30 s.
-- **2026-12-26, How saving, power cuts and restarts work (7.1e).** (Claude, while developing.) What it does: `doc/internals/fs.md` "Restarts of the driver", "Saving", "The not finished mark".
+- **2026-12-26, How saving, power cuts and restarts work (7.1.5).** (Claude, while developing.) What it does: `doc/internals/fs.md` "Restarts of the driver", "Saving", "The not finished mark".
   - `fat.c` flushes before each sector of a folder or of the table. Why: a disk may change the order of writes until a flush, and without this the test with missing writes loses files. The cost: more flushes, not measured on a real card yet (5.6).
   - The last sector of the table waits in memory. Why: FatFs links a folder's new cluster before emptying it, and a cut there would show old data as names. We don't edit `ff.c`.
   - A file that is cut has its entry saved before its space is freed. Why: otherwise the old entry could lead to another file's new content.
@@ -131,17 +131,17 @@ Files on the card, and mounting. What it must do and its general decisions: `des
   - Dates come from the emulator's clock, not the PC's, as in every volume.
   - It can't be taken out, only unmounted by hand. Why: an image already tests that; so tests that take the card out need an image.
   - Writes go to Linux at once, with no "not finished" mark and no repair. A second emulator with the same folder is refused. The free space is the PC's; a folder without write permission is a read-only card.
-- **2026-12-27, How `fs_add_volume` works (6.5a).** (Claude, while developing.)
+- **2026-12-27, How `fs_add_volume` works (6.5.1).** (Claude, while developing.)
   - The slot of `sd` keeps the pointer, and `fs_init` leaves it as it is. Why: `platform/pc/main.c` runs before `fs_init`.
   - It is a kernel crash too if a card already has the name `sd`. Why: that card would be lost without a word. So it is called before `drivers_start`, a little earlier than the header asks.
   - Its test isn't for the board. Why: only the emulator calls it.
-- **2026-12-27, How the card as a PC folder works (6.5b).** (Claude, while developing.)
+- **2026-12-27, How the card as a PC folder works (6.5.2).** (Claude, while developing.)
   - The tests' programs start with `--no-card`. Why: all of them have the emulator's `main`, which would give fs the default folder, and those of fs put in their own card.
   - Only a gap before a write, and the growth of `file_set_size`, is compared with the free space. Why: `volume.h` says that what fitted of a write stays.
   - `card-folder.c` refuses to move a folder with something in it to `.removed`. Why: `files.c` moves there a folder that is replaced, having seen nothing in it, but it may have hidden things, which would disappear from where the user put them.
   - A file that replaces another gets the capitals that were asked for. Why: it is what a rename says.
   - Something hidden counts with other capitals too. Why: beside a FIFO `fifo`, a new `FIFO` would be the same name on a card.
-- **2026-12-28, How the contents of a file are replaced (7.5a5).** (Claude, while developing the plan; why it is done so: `resolver.md` "A module replaces the contents of a file".)
+- **2026-12-28, How the contents of a file are replaced (7.5.1.5).** (Claude, while developing the plan; why it is done so: `resolver.md` "A module replaces the contents of a file".)
   - The name of an open file comes from a list of its folder (`real_name` in `fat.c`, `tree_real_name` in `tree.h`). Why: FatFs's `f_stat` gives back the name with the capitals it was asked for. A short name, or other capitals outside ASCII, are found by the file's id, tried only on those of the same size and date.
   - On exFAT the free space is checked before anything is written. Why: FatFs can't free all of a new content that is in pieces before its entry is written, so a full card would lose space.
   - On FAT32 the entry is saved once more after the old space is freed. Why: FatFs writes the card's count of free space only when it saves something, and `fsck` found it wrong.

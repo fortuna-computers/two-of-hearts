@@ -32,14 +32,14 @@ The read-only files of `/rom`. It gives the resolver's callbacks (`resolver.md`)
   - At start only the table's checksum is tested; the action `verify` reads all. Why: a faster start.
   - A kernel and an image of different versions only give a warning. Refusing can come with the SDK, when the kernel calls get a version.
   - The board's tests have the same partitions, and an image of their own.
-- **2026-12-27, Choices made while building it (7.3a).** (Claude's.)
+- **2026-12-27, Choices made while building it (7.3.1).** (Claude's.)
   - A name that isn't valid UTF-8 is not found, while in `/tmp` it is a bad name. Why: nothing can be created in `/rom`, so checking it would only add code.
   - A call that would change something is "read-only" whatever its path, also one that doesn't exist.
   - The start also reads the image's last byte. Why: an image that was cut is noticed there, not when a file is read.
   - The message about a missing or blank image is the same on both platforms, with "(on the Nano: run make nano-flash)". Why: common code doesn't ask where it runs.
   - The warning about another version is an ordinary line that starts with "warning:". Why: the log has only two kinds of line, and this isn't an error.
-- **2026-12-27, Choices made while building the Nano's side (7.3b).** (Claude's.)
+- **2026-12-27, Choices made while building the Nano's side (7.3.2).** (Claude's.)
   - `make-rom.py` takes the version from `version.h` (`--version-from`). Why: given to CMake, each new version would configure the build again.
   - The tests' program has the checksum of its image. Why: the PC tool flashes only when the program is another, so a change in only the image would be missed.
   - "Past the end" is the partition's end on the Nano. Why: the platform doesn't know the image's format.
-- **2026-12-27, Reading by a call is fast enough (7.3b).** Measured on the Nano, without video, through `file_read`, three times each: 300,000 bytes take 40 ms in calls of 4 KB (7.5 MB/s), 36.5 of 64 KB and 36.3 all at once (8.3 MB/s); `rom_init` takes 13.9 ms with the tests' 1,036 files. The plan's limit for telling Andre was 2 MB/s, so mapping during a long read wasn't tried.
+- **2026-12-27, Reading by a call is fast enough (7.3.2).** Measured on the Nano, without video, through `file_read`, three times each: 300,000 bytes take 40 ms in calls of 4 KB (7.5 MB/s), 36.5 of 64 KB and 36.3 all at once (8.3 MB/s); `rom_init` takes 13.9 ms with the tests' 1,036 files. The plan's limit for telling Andre was 2 MB/s, so mapping during a long read wasn't tried.

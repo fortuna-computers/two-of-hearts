@@ -1,6 +1,6 @@
 # Video
 
-800x600 VGA straight from the P4's parallel RGB peripheral (DECISIONS "Video: VGA straight from the P4's pins", "12-bit color (4-4-4)"). Source: Andre's design notes of 2026-12-22, checked against the schematic, the datasheet and IDF 6.1. Tested so far: the sync signal, a picture in 256 fixed colors, the 12-bit palette, alone and under memory load, at 800x600 and on the widescreen signal ("Bring-up", 2.2a to 2.2e).
+800x600 VGA straight from the P4's parallel RGB peripheral (DECISIONS "Video: VGA straight from the P4's pins", "12-bit color (4-4-4)"). Source: Andre's design notes of 2026-12-22, checked against the schematic, the datasheet and IDF 6.1. Tested so far: the sync signal, a picture in 256 fixed colors, the 12-bit palette, alone and under memory load, at 800x600 and on the widescreen signal ("Bring-up", 2.2.1 to 2.2.5).
 
 ## Modes
 
@@ -11,7 +11,7 @@ Two modes, each with a 4:3 and a widescreen version (DECISIONS "Two video modes,
 | GUI | 800x600 at 60 Hz (40 MHz pixel clock), one framebuffer | 960x540 at 60 Hz (37.125 MHz pixel clock, from the APLL) if the monitor takes it, else 848x480 (32 MHz) | 256-color palette |
 | Game | 320x240, double buffered | 320x180, double buffered | own 256-color palette, also in a window |
 
-Widescreen timings (front porch, sync, back porch; both syncs positive), chosen in 2.2d1:
+Widescreen timings (front porch, sync, back porch; both syncs positive), chosen in 2.2.4.1:
 
 | Resolution | Pixel clock | H (total) | V (total) |
 |---|---|---|---|
@@ -20,7 +20,7 @@ Widescreen timings (front porch, sync, back porch; both syncs positive), chosen 
 
 What the monitors' EDIDs say (2.10, `bringup/ddc`): the Dell P2422H prefers 1920x1080, 16:9, and takes 56-76 Hz and 30-83 kHz, so 800x600 (37.9 kHz) and 960x540 (33.75 kHz) are inside; it lists 800x600 at 60 Hz, but not 960x540. The A1703-T prefers 1280x1024, 5:4, but gives its size as 37x21 cm, which is wide: the shape comes from the preferred mode, not from the size.
 
-How fast the OS may copy PSRAM on one core while the other does the video, with every line buffer within 90% of its time: about 18 MB/s at 800x600, 9 MB/s at 960x540 (2.2c2, 2.2d2). Those were measured with `memcpy` and the code in flash. With the code in PSRAM, at 960x540 (2.2e): `memcpy` at 9 MB/s takes 81% instead of 89% (faster not tried), and the 2D-DMA passes at up to 18 MB/s, just (89.8%), in pieces of 256x16.
+How fast the OS may copy PSRAM on one core while the other does the video, with every line buffer within 90% of its time: about 18 MB/s at 800x600, 9 MB/s at 960x540 (2.2.3.2, 2.2.4.2). Those were measured with `memcpy` and the code in flash. With the code in PSRAM, at 960x540 (2.2.5): `memcpy` at 9 MB/s takes 81% instead of 89% (faster not tried), and the 2D-DMA passes at up to 18 MB/s, just (89.8%), in pieces of 256x16.
 
 There is no text mode (DECISIONS "No dumb terminal and no text mode"): text programs run in a terminal window of the GUI. Its font and other things can be configured, and the mouse selects and pastes. The Fortuna Graphics Card's terminal already does this and is the reference (`../fortuna-graphics-card/doc/modules/terminal.md`, "Mouse support" and "Copy and paste"): programs ask for the mouse with xterm's codes.
 
@@ -52,13 +52,13 @@ The VGA connector's pins are in `pinout.md`. Full scale into 75 ohm at 3.3 V is 
 
 Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is worth knowing before soldering the colors.
 
-1. 2.2a, done 2026-12-23 (`bringup/vga-sync`): only HSYNC and VSYNC, from IDF's RGB driver. Andre's monitor recognizes it as 800x600 at 60 Hz. Read back on the Nano's pins: HSYNC 37.85 kHz, VSYNC 61 pulses in 1 s, both positive.
-2. 2.2b, done 2026-12-23 (`bringup/vga-picture`): RGB332, 8-bit bus, no palette, high bits repeated on the low pins (R0=R3, G0=G3, B1=B3, B0=B2). All 12 color lines work, in the right order; colors right, no flicker, 1-pixel lines sharp (Andre, with photos). The hardware puts the colors at 0 V during HSYNC by itself (0 of about 5,400 samples high). The framebuffer is read straight from PSRAM, with no underrun while nothing else uses the memory.
-3. 2.2c1, done 2026-12-23 (`bringup/vga-palette`): 16-bit bus with 12 lines wired, the palette looked up by core 1 from a framebuffer in PSRAM, random indexes. Each of the 12 bits reaches its own pin, and all are at 0 V during HSYNC and VSYNC. Colors, 16-step ramps and a palette turning every frame look right (Andre).
+1. 2.2.1, done 2026-12-23 (`bringup/vga-sync`): only HSYNC and VSYNC, from IDF's RGB driver. Andre's monitor recognizes it as 800x600 at 60 Hz. Read back on the Nano's pins: HSYNC 37.85 kHz, VSYNC 61 pulses in 1 s, both positive.
+2. 2.2.2, done 2026-12-23 (`bringup/vga-picture`): RGB332, 8-bit bus, no palette, high bits repeated on the low pins (R0=R3, G0=G3, B1=B3, B0=B2). All 12 color lines work, in the right order; colors right, no flicker, 1-pixel lines sharp (Andre, with photos). The hardware puts the colors at 0 V during HSYNC by itself (0 of about 5,400 samples high). The framebuffer is read straight from PSRAM, with no underrun while nothing else uses the memory.
+3. 2.2.3.1, done 2026-12-23 (`bringup/vga-palette`): 16-bit bus with 12 lines wired, the palette looked up by core 1 from a framebuffer in PSRAM, random indexes. Each of the 12 bits reaches its own pin, and all are at 0 V during HSYNC and VSYNC. Colors, 16-step ramps and a palette turning every frame look right (Andre).
    - Nothing else running, 5 s each: with buffers of 10 lines the slowest used 72% of its 264 us (63% of one core); with 20 lines, 69% of 528 us (63%). No late buffer, no lost frame. It stays at 10 lines.
-   - A warning for 2.2c2: in a frame where core 0 was also writing the framebuffer in PSRAM, one buffer of 10 lines took 96-99% of its time.
+   - A warning for 2.2.3.2: in a frame where core 0 was also writing the framebuffer in PSRAM, one buffer of 10 lines took 96-99% of its time.
    - IDF's driver, on the P4: a late CPU is silent (the DMA sends the old lines again), and a lost interrupt shifts the picture for good (its resync exists only for the S3). A palette must change when the first buffer of a frame is filled, not at VSYNC, which comes after the first 20 lines are ready.
-4. 2.2c2, done 2026-12-23 (`bringup/vga-palette`): the same while core 0 copies PSRAM with `memcpy`. The slowest buffer, in % of its 264 us (10 lines):
+4. 2.2.3.2, done 2026-12-23 (`bringup/vga-palette`): the same while core 0 copies PSRAM with `memcpy`. The slowest buffer, in % of its 264 us (10 lines):
 
    | Copying | PSRAM | SRAM |
    |---|---|---|
@@ -76,7 +76,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - A window with its own palette, at an odd position: 69% against 66%, edges and colors right (Andre, with photos).
    - A shifted picture can be detected: the first buffer filled after a VSYNC is no longer the usual one. Deleting the panel and creating it again fixes it (Andre, with photos).
    - Writing to the internal flash shifts the picture for good: 64 KB, 166 ms to write and 135 ms to erase, 12 frames lost. The cache is off meanwhile, and the video's interrupt with it.
-5. 2.2d1, done 2026-12-23 (`bringup/vga-wide`): the widescreen signal, on Andre's Dell P2422H, in RGB332 without the palette. All six have the right rates and polarity on the Nano's pins; the rest is what Andre saw, with photos:
+5. 2.2.4.1, done 2026-12-23 (`bringup/vga-wide`): the widescreen signal, on Andre's Dell P2422H, in RGB332 without the palette. All six have the right rates and polarity on the Nano's pins; the rest is what Andre saw, with photos:
 
    | # | Signal | On the Dell |
    |---|---|---|
@@ -89,8 +89,8 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - The pixel clock must be an even division of its source. 160 MHz gives 37.125 and 33.75 MHz only on average, and the pixels' edges move from line to line.
    - The Dell seems to take any 960x540 for a 1080-line TV signal, whose picture is 87.3% of each line. Ours was 81.1% at 40 MHz, hence the narrow picture (by calculation; it fits the photos).
    - With the APLL at 74.25 MHz, IDF's driver divides by 2 and then by 1. Its own comment prefers a last division by 2 "due to some unstable hardware issue" (`lcd_hal.c`), which would need 148.5 MHz; the APLL reaches 125. No problem seen.
-   - Not noted: which mode the monitor's menu shows. Whether 5 needs Auto Adjust: see 2.2d2.
-6. 2.2d2, done 2026-12-23 (`bringup/vga-wide-palette`): the palette at 960x540 (signal 5), framebuffer in PSRAM, buffers of 10 lines (296.3 us each), while core 0 copies PSRAM:
+   - Not noted: which mode the monitor's menu shows. Whether 5 needs Auto Adjust: see 2.2.4.2.
+6. 2.2.4.2, done 2026-12-23 (`bringup/vga-wide-palette`): the palette at 960x540 (signal 5), framebuffer in PSRAM, buffers of 10 lines (296.3 us each), while core 0 copies PSRAM:
 
    | Copying | Window | Slowest buffer | Over 90% | Time |
    |---|---|---|---|---|
@@ -107,7 +107,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - The limit is narrow: 9.1 MB/s passes by 1%, and 13.7 fails by one buffer in about 195,000. In both, the slowest buffer was in the first frame measured, perhaps an effect of the start; not looked into.
    - On the Dell the picture, the colors, the animation and the window all look perfect (Andre), so no Auto Adjust problem was reported.
    - HSYNC lasts 0.6 us here, too short for the three pin readings of the 800x600 signal check. The sync lines are now read just before the colors, which must be at 0 V in the pulse and in the back porch after it. All 12 lines pass.
-7. 2.3b, done 2026-12-23 (`bringup/sd-video`): 960x540 while core 0 uses the microSD card at 40 MHz, in blocks of 64 KB, 60 s per case (idle 10 s), one run with the code in flash and two in PSRAM, which agree within 2%. The slowest buffer, in % of its 296.3 us:
+7. 2.3.2, done 2026-12-23 (`bringup/sd-video`): 960x540 while core 0 uses the microSD card at 40 MHz, in blocks of 64 KB, 60 s per case (idle 10 s), one run with the code in flash and two in PSRAM, which agree within 2%. The slowest buffer, in % of its 296.3 us:
 
    | Card | Code in flash | Code in PSRAM |
    |---|---|---|
@@ -123,8 +123,8 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - Shown without the card: core 0 reading 50 cache lines (64 bytes each) of code in flash every 4 ms made 974 buffers late in 5 s, and with 200 no frame was complete. In PSRAM, none late. So it concerns any code on the other core.
    - Tried apart and not the cause: the card's clock, its interrupts, IDF's cache maintenance.
    - On the Dell the ramps stay steady while the card is read, written, and switched off and on every 2 s, a few seconds each (Andre). The voltage of LDO 4 was not measured.
-   - The measurements of 2.2 were made with the code in flash; 2.2e repeated only the idle case and `memcpy` at 9 MB/s, at 960x540.
-8. 2.2e, done 2026-12-23 (`bringup/vga-rect`): rectangles of 8-bit pixels copied by the 2D-DMA and filled by the PPA, at 960x540, code in PSRAM. One full run.
+   - The measurements of 2.2 were made with the code in flash; 2.2.5 repeated only the idle case and `memcpy` at 9 MB/s, at 960x540.
+8. 2.2.5, done 2026-12-23 (`bringup/vga-rect`): rectangles of 8-bit pixels copied by the 2D-DMA and filled by the PPA, at 960x540, code in PSRAM. One full run.
    - Every pixel right, at odd positions and widths too, and nothing written outside the rectangle. Within one picture, an overlapping copy up by 14 lines is right, but down is wrong; in bands of 14 lines from the bottom up it is right.
    - Time of one operation, with the video running:
 
@@ -153,7 +153,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - A 480x270 window moving over a desktop, in pieces of 256x16 with no pauses, 5 s measured per case. DMA: 4.9 ms per step, no buffer late, the slowest 90.7%. CPU: 2.8 ms per step, 654 to 869 buffers late. The same at 60 and 30 steps/s, except for how many buffers.
    - On the Dell (Andre): with the DMA the movement is good at 60 steps/s, with some tearing when the window reaches the top; with the CPU there are dirty lines near the top, which fit the late buffers. At 30 steps/s the same, but visibly fewer steps. No bits of the old picture were reported. The tearing's likely cause: the copy starts when the video reads the first lines, so only there is the video ahead of it.
 
-9. 2.6b, done 2026-12-24 (`bringup/sound-video`): the 960x540 video with sound playing from the 160 MHz clock at 48,000 samples/s and the microSD card being read at 40 MHz into internal RAM, code in PSRAM. Two full runs. The slowest buffer, in % of its 296.3 us:
+9. 2.6.2, done 2026-12-24 (`bringup/sound-video`): the 960x540 video with sound playing from the 160 MHz clock at 48,000 samples/s and the microSD card being read at 40 MHz into internal RAM, code in PSRAM. Two full runs. The slowest buffer, in % of its 296.3 us:
 
    | Case | Tune, 60 s | Silence, 5 s | Gaps in the sound | Card |
    |---|---|---|---|---|
@@ -164,7 +164,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - No buffer late or over 90%, no frame lost, no picture shifted, and the file's data right.
    - Andre: video and sound seem stable in the items for the ear, with the ramps on the Dell.
 
-10. 2.8b, done 2026-12-27 (`bringup/eth-video`): the 960x540 video while core 0 sends and receives over Ethernet at full speed, 20 s per case (idle 10 s), code in PSRAM. The slowest buffer, in % of its 296.3 us, in the runs whose log was kept:
+10. 2.8.2, done 2026-12-27 (`bringup/eth-video`): the 960x540 video while core 0 sends and receives over Ethernet at full speed, 20 s per case (idle 10 s), code in PSRAM. The slowest buffer, in % of its 296.3 us, in the runs whose log was kept:
 
    | Case | Noise | Lines and shapes | Network |
    |---|---|---|---|
@@ -178,15 +178,15 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 ## Decisions
 
-- **2026-12-23, The VGA picture test checks its own wiring (2.2b).** (Andre.) All 12 color lines are soldered before the test. At every start, before video, the firmware looks for shorts, so two outputs never fight; with the monitor's cable out it also finds open lines, because the four resistors of a color meet at the connector. One screen area per GPIO, changed with BOOT, shows swapped lines and wrong resistors, which only an eye can judge. Rejected: one color first, then the others.
+- **2026-12-23, The VGA picture test checks its own wiring (2.2.2).** (Andre.) All 12 color lines are soldered before the test. At every start, before video, the firmware looks for shorts, so two outputs never fight; with the monitor's cable out it also finds open lines, because the four resistors of a color meet at the connector. One screen area per GPIO, changed with BOOT, shows swapped lines and wrong resistors, which only an eye can judge. Rejected: one color first, then the others.
 
-- **2026-12-23, What the palette may cost, and how it is measured (2.2c).** (Andre.) Video may take one full core if needed. The framebuffer goes in PSRAM if no buffer is ever late there, even with the other core copying PSRAM nonstop, and the slowest one uses at most 90% of its time (a bare pass would fail in the real OS). SRAM is measured too, to know what it would save. In the test, core 1 does only video; not yet a decision for the OS. Two buffers of 10 lines in SRAM (32 KB), 20 lines if that is too tight. The firmware times every buffer itself, because IDF's driver says nothing when the CPU is late: it sends the old lines again. No oscilloscope: the colors' 0 V in blanking is checked by reading the pins.
+- **2026-12-23, What the palette may cost, and how it is measured (2.2.3).** (Andre.) Video may take one full core if needed. The framebuffer goes in PSRAM if no buffer is ever late there, even with the other core copying PSRAM nonstop, and the slowest one uses at most 90% of its time (a bare pass would fail in the real OS). SRAM is measured too, to know what it would save. In the test, core 1 does only video; not yet a decision for the OS. Two buffers of 10 lines in SRAM (32 KB), 20 lines if that is too tight. The firmware times every buffer itself, because IDF's driver says nothing when the CPU is late: it sends the old lines again. No oscilloscope: the colors' 0 V in blanking is checked by reading the pins.
 
-- **2026-12-23, The framebuffer lives in PSRAM (2.2c2).** (Andre.) With two line buffers of 10 lines in SRAM (32 KB). It fails the rule above, which asked for nonstop copying, so the rule is now softer: no buffer late, and the slowest at most 90% of its time, while the other core copies up to about 18 MB/s. The OS keeps its own big copies below that, in small pieces with pauses. It can't limit what a program does, so it also checks whether the picture has shifted and restarts the video if so, with a short flicker. Why: SRAM would do better, but takes 469 KB that the OS can't spare. Rejected: the framebuffer in SRAM; buffers of 20 lines (no real gain).
+- **2026-12-23, The framebuffer lives in PSRAM (2.2.3.2).** (Andre.) With two line buffers of 10 lines in SRAM (32 KB). It fails the rule above, which asked for nonstop copying, so the rule is now softer: no buffer late, and the slowest at most 90% of its time, while the other core copies up to about 18 MB/s. The OS keeps its own big copies below that, in small pieces with pauses. It can't limit what a program does, so it also checks whether the picture has shifted and restarts the video if so, with a short flicker. Why: SRAM would do better, but takes 469 KB that the OS can't spare. Rejected: the framebuffer in SRAM; buffers of 20 lines (no real gain).
 
-- **2026-12-23, How the widescreen signal is chosen (2.2d).** (Andre.) On his Dell P2422H: 1920x1080, so each pixel of 960x540 can be exactly 2x2 of its own. Three timings of 960x540 are tried, because a monitor guesses the mode from the sync lines' rates and polarity; the first that is complete and sharp wins, else the standard 848x480. In RGB332 without the palette, whose cost at the chosen signal is measured apart. The A1703-T, the graphics card's bench monitor, is 5:4 and stays at 800x600. Rejected: 960x540 inside a 1920x1080 signal, each pixel and line sent twice; the monitor would see its own mode, but the P4's video peripheral counts at most 1,024 lines (10 bits: `lcd_vt_height` in `lcd_cam_struct.h`) and 1080p has 1,125.
+- **2026-12-23, How the widescreen signal is chosen (2.2.4).** (Andre.) On his Dell P2422H: 1920x1080, so each pixel of 960x540 can be exactly 2x2 of its own. Three timings of 960x540 are tried, because a monitor guesses the mode from the sync lines' rates and polarity; the first that is complete and sharp wins, else the standard 848x480. In RGB332 without the palette, whose cost at the chosen signal is measured apart. The A1703-T, the graphics card's bench monitor, is 5:4 and stays at 800x600. Rejected: 960x540 inside a 1920x1080 signal, each pixel and line sent twice; the monitor would see its own mode, but the P4's video peripheral counts at most 1,024 lines (10 bits: `lcd_vt_height` in `lcd_cam_struct.h`) and 1080p has 1,125.
 
-- **2026-12-23, What gives if 960x540 is too tight (2.2d2).** (Andre.) The copy limit: if the slowest buffer passes 90% of its time while the other core copies 18 MB/s, 960x540 stays, and on widescreen the OS holds its own big copies to the highest speed that passes (about 9, 14 and 18 MB/s are tried, a minute each). Only if even 9 fails is 848x480 considered. Why: 960x540 is exactly 2x2 on a 1080p monitor, and the OS paces its copies anyway. Rejected: going to 848x480 at once; accepting anything with no late buffer, which leaves less room for what the real OS adds.
+- **2026-12-23, What gives if 960x540 is too tight (2.2.4.2).** (Andre.) The copy limit: if the slowest buffer passes 90% of its time while the other core copies 18 MB/s, 960x540 stays, and on widescreen the OS holds its own big copies to the highest speed that passes (about 9, 14 and 18 MB/s are tried, a minute each). Only if even 9 fails is 848x480 considered. Why: 960x540 is exactly 2x2 on a 1080p monitor, and the OS paces its copies anyway. Rejected: going to 848x480 at once; accepting anything with no late buffer, which leaves less room for what the real OS adds.
 
 ## Open design questions
 
@@ -200,8 +200,8 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
   - Best settled before 5.5 is planned and before `/dev/screen` (7.17) is designed: today only the emulator's driver and kshell use the interface.
 - **Where the settings of the old Ctrl+F12 menu go**: the terminal's (font, cursor, colors, bell), the monitor's shape, the keyboard layout, Wi-Fi and Bluetooth pairing. Applications in the GUI; with the window manager. The first Bluetooth keyboard needs a way to be paired without one.
 - **The signal that carries each game mode.** Claude's pick: 640x480 on 4:3 (320x240 at 2x; 320x180 at 2x with bars). On widescreen, the GUI's signal: at 960x540, 320x180 at 3x fills it and 320x240 at 2x has bars all around; at 848x480 both go at 2x, with bars. Check on the monitor.
-- **Writing to the internal flash shifts the picture (2.2c2).** Either the OS restarts the video after each write, or the code runs from PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`), which can leave the cache on during the writes, for more PSRAM traffic. Not tried.
+- **Writing to the internal flash shifts the picture (2.2.3.2).** Either the OS restarts the video after each write, or the code runs from PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`), which can leave the cache on during the writes, for more PSRAM traffic. Not tried.
 - **To test: doubling a game's 320x240 in the palette lookup**, instead of copying it at 640x480, which at 60 frames/s would use the whole 18 MB/s (by calculation), twice the limit on widescreen.
 - **To test: a windowed game at 2x read directly from its own buffer** by the palette lookup, which already changes palettes inside a window, instead of being copied to the framebuffer. For one window only: the lookup has a hard deadline.
-- **How the OS copies rectangles (2.2e).** Measured, not decided: the 2D-DMA in pieces for big ones, the CPU for small ones (a letter takes 16 us against 71), bursts of 32 or 128 bytes. The bursts of 128 disturbed the video less, but were tried for 10 s at one speed only. Also how to avoid tearing at the top of the screen; Claude's idea, not tried: start the copy just after the video has passed the window's top line, and don't overtake it on the way down. And how much margin to keep: DMA at 18.2 MB/s passes by 0.2%, and `memcpy` above 9 MB/s was not measured with the code in PSRAM.
-- **How the OS knows that a monitor takes 960x540 (2.10).** The Dell shows it (2.2d1), but its EDID doesn't list it, and one probably never does. Claude's pick: choose it when the preferred mode is 16:9 and the frequency limits include 33.75 kHz and 60 Hz. Not decided: what to do when the EDID gives no limits.
+- **How the OS copies rectangles (2.2.5).** Measured, not decided: the 2D-DMA in pieces for big ones, the CPU for small ones (a letter takes 16 us against 71), bursts of 32 or 128 bytes. The bursts of 128 disturbed the video less, but were tried for 10 s at one speed only. Also how to avoid tearing at the top of the screen; Claude's idea, not tried: start the copy just after the video has passed the window's top line, and don't overtake it on the way down. And how much margin to keep: DMA at 18.2 MB/s passes by 0.2%, and `memcpy` above 9 MB/s was not measured with the code in PSRAM.
+- **How the OS knows that a monitor takes 960x540 (2.10).** The Dell shows it (2.2.4.1), but its EDID doesn't list it, and one probably never does. Claude's pick: choose it when the preferred mode is 16:9 and the frequency limits include 33.75 kHz and 60 Hz. Not decided: what to do when the EDID gives no limits.

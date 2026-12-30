@@ -93,13 +93,13 @@ How it works: `doc/internals/audio.md`.
   - Kshell: `do audio note`, `do audio drum`, to try instruments by ear.
   - Only the audio thread touches the synthesizer: MIDI bytes wait in a queue until the next piece, 5 ms at most. Why: no lock, and a write never waits for the arithmetic.
 
-- **2026-12-29, How the synthesizer makes a sample (7.14a).** (Claude's.)
+- **2026-12-29, How the synthesizer makes a sample (7.14.1).** (Claude's.)
   - A wave is read from a whole period in memory (16 KB for the eight, made at the start) and multiplied by its loudness. Levels, envelope and tremolo are still added as logarithms, but once in 8 samples. Why: adding the logarithm of the wave too, for each sample, as the plan said, took 1,567 µs for 5 ms of 32 voices.
   - A voice that is taken goes to 0 in a straight line from its last sample, in 1 ms, and doesn't itself play on. Why: no click, and no work.
   - A second half can take the place of a whole note, when no double note is left to make thinner.
   - Measured on the Nano (5 ms of sound, 32 voices, everything on, the drivers running): 885 µs with AdLib's waves, under 1,000 with all the waves mixed, and 1,117 (the slowest 1,210) if all is noise. With the mixer's 250, only that last one would be over the quarter of a core.
 
-- **2026-12-29, The instruments and the messages (7.14b).** (Claude's.) Behavior: `doc/internals/audio.md`.
+- **2026-12-29, The instruments and the messages (7.14.2).** (Claude's.) Behavior: `doc/internals/audio.md`.
   - `scripts/instruments.py` raises all by an octave. Why: Doom's player, for which they were made, plays note 57 at 440 Hz; measured, all are then where MIDI wants them.
   - Freedoom's set uses all of AdLib's eight waves, not only the first four as "The instruments are Freedoom's" says; the synthesizer has them all.
   - "Our" is what the system has in bank 1, "own" what a program hands over. Why: one name, one thing; so `our-instruments.c`.
@@ -108,7 +108,7 @@ How it works: `doc/internals/audio.md`.
   - `Bn 98`, `Bn 99` and `Bn 121` end the choice of a parameter. Why: files that set the makers' parameters would change how far a bend goes.
   - The reset also forgets the program's own instruments: everything as at first.
 
-- **2026-12-29, The samples and the mixer (7.14c).** (Claude's.) Behavior: `doc/internals/audio.md`.
+- **2026-12-29, The samples and the mixer (7.14.3).** (Claude's.) Behavior: `doc/internals/audio.md`.
   - The gain goes down in a line that ends just before the first sample that is too loud. Why: nothing is cut, and there is no click.
   - A stream whose samples have all come, by its header, plays without waiting for the close. Why: a short sound would wait for the 20 ms that it doesn't have.
   - A driver that refuses something is tried again after 1 s. Only the first speaker is used.
@@ -118,4 +118,4 @@ How it works: `doc/internals/audio.md`.
 
 ## Open design questions
 
-- To measure on the board: the time that notes and streams take together, for their largest numbers (7.14d; each alone is above).
+- To measure on the board: the time that notes and streams take together, for their largest numbers (7.14.4; each alone is above).

@@ -1,17 +1,17 @@
 # bluetooth
 
-`/dev/bluetooth`: searching for Bluetooth keyboards and mice, pairing them, and remembering them. Tasks 7.16a (paired, settings), 7.16b (searching and pairing), 7.16c (the start without a keyboard), 7.16d (kshell), 7.16e (tried on the Nano), 7.16f (the message on the screen).
+`/dev/bluetooth`: searching for Bluetooth keyboards and mice, pairing them, and remembering them. Tasks 7.16.1 (paired, settings), 7.16.2 (searching and pairing), 7.16.3 (the start without a keyboard), 7.16.4 (kshell), 7.16.5 (tried on the Nano), 7.16.6 (the message on the screen).
 
 Decided before: DECISIONS "Bluetooth pairing: `/dev/bluetooth`", "No keyboard at start: the kernel searches by itself", "A keyboard that can't type the number must be close", "Wi-Fi and Bluetooth control". The driver: `drivers.md` "Bluetooth keyboard and mouse (5.8)".
 
 ## Code map
 
-(7.16a creates it.)
+(7.16.1 creates it.)
 
 ## Decisions
 
 - **2026-12-28, The entry in `paired` shows its own progress (7.16).** (Andre.) Adding it returns at once; then its `state` changes, with the `number` to type and at the end the reason of a failure. The program subscribes to it. Why: nothing new to learn, it is a database as any other. The cost: a failed entry stays until it is removed or the computer restarts; it is never saved. Rejected: a third database, `pairing`, with the entry in `paired` only after it worked.
-- **2026-12-28, `bluetooth` publishes the message of the start, and draws nothing (7.16).** (Andre.) In `/dev/bluetooth/first_keyboard` and in the log. Drawing it on the screen waits for `windows` (7.17), as 7.16f. Why: the screen will belong to `windows`. Rejected: `bluetooth` drawing with kshell's font, partly thrown away later, and a kernel module that depends on kshell.
+- **2026-12-28, `bluetooth` publishes the message of the start, and draws nothing (7.16).** (Andre.) In `/dev/bluetooth/first_keyboard` and in the log. Drawing it on the screen waits for `windows` (7.17), as 7.16.6. Why: the screen will belong to `windows`. Rejected: `bluetooth` drawing with kshell's font, partly thrown away later, and a kernel module that depends on kshell.
 - **2026-12-28, Kshell pairs too (7.16).** (Andre.) A command of its own, `pair`, since the answer of `do` comes only at the end and the number must show in the middle. Opened without any keyboard, as with BOOT, kshell shows the search and the number, and gives the prompt when the keyboard connects. Why: the first keyboard can be paired on the computer's own screen before `windows` exists. Rejected: kshell opening as always, which without a PC or USB keyboard is a dead end.
 - **2026-12-28, With a keyboard already paired, the search at the start waits 10 s (7.16).** (Andre.) Until then only a key on the paired one is asked for; after that also a new one is searched for, and whichever comes first ends it. With none paired, 3 s. Why: a sleeping keyboard comes back only with a key, and it may be broken or lost. The cost: after 10 s a stranger's keyboard held very close could pair. Rejected: never searching when one is paired.
 - **2026-12-28, The small choices of `bluetooth` (7.16).** (Claude's picks, Andre agreed.)

@@ -22,15 +22,15 @@ Every driver and kernel module as a `Part`, in one list. What it does: `doc/inte
 
 ## Decisions
 
-- **2026-12-26, What counts as one error, as built (4.1a).**
+- **2026-12-26, What counts as one error, as built (4.1.1).**
   - A request that takes several restarts to recover counts one error, at its first step. Why: it is one fault. A driver that stops by itself again counts again, since that is a new event.
   - `part_set_failed` counts nothing; a module calls `part_count_error` for that. Why: each function does one thing, and a module may fail because of a driver below, which has counted it already.
-- **2026-12-26, The values, as built (4.1b).**
+- **2026-12-26, The values, as built (4.1.2).**
   - `writable` only for numbers, bools, errors and names. Why: a row doesn't say how large a text's array is, so a text needs `change`.
   - Only numbers have limits; on another type they are a kernel crash. Why: they would silently do nothing.
   - A list item is read with its own results, `ItemStatus`, not an `Error`. Why: no existing error means "the list ended" (one name, one thing).
   - Drivers have no free row `uses`. Why: the name is two pointers away, which a row can't say. `part_problems` names the driver below that failed.
-- **2026-12-26, The actions, as built (4.1c).**
+- **2026-12-26, The actions, as built (4.1.3).**
   - At most 8 arguments; more is a kernel crash. Why: they are then on the stack, with no memory to allocate, also after a crash.
   - More mistakes are kernel crashes than planned: an action without a name, and an argument that is a time, has no name, has the name of another, or has a mistake that a value can't have either. Why: such an action could never run, or not as meant.
   - A module may have an action called `restart`. Why: only drivers get theirs for free.

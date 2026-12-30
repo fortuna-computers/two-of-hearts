@@ -1,6 +1,6 @@
 # ipc
 
-The module `ipc` (tasks 7.6a and 7.6b): the names and owners of the streams, blocks and databases that programs create to communicate. Their contents are the resolver's (`resolver.md` "Streams", "Blocks", "Databases"). The design: DECISIONS "The module `ipc` owns what programs create to communicate".
+The module `ipc` (tasks 7.6.1 and 7.6.2): the names and owners of the streams, blocks and databases that programs create to communicate. Their contents are the resolver's (`resolver.md` "Streams", "Blocks", "Databases"). The design: DECISIONS "The module `ipc` owns what programs create to communicate".
 
 ```
 /shared/                      stays until somebody removes it, or a restart
@@ -44,7 +44,7 @@ The module `ipc` (tasks 7.6a and 7.6b): the names and owners of the streams, blo
   - `OPEN_CREATE` of a missing name is `ERROR_NOT_SUPPORTED`. Why: it creates files, which belong in `/tmp`.
   - No largest number of things; creating leaves `MEMORY_KEPT_FREE` free.
 
-- **2026-12-29, Choices made while building it (7.6a).** (Claude's.)
+- **2026-12-29, Choices made while building it (7.6.1).** (Claude's.)
   - `ramdisk` and `ipc` share `kernel/resolver/named.c`: names, the walk of a path, the lists, moving. Why: it came out without options for each user.
   - Giving `date` or a mark when creating is `ERROR_NOT_SUPPORTED`, like changing them. Why: the date is that of the creation.
   - All of a flush is checked before its first change, so the options of a stream have a check of their own, `memory_stream_check`.

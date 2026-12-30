@@ -1,6 +1,6 @@
 # pc-link
 
-The board's side of the PC link, and the packet code that both sides use. The whole design: `design.md` "PC link". The protocol: `doc/internals/pc-link.md`, from 3.2a on.
+The board's side of the PC link, and the packet code that both sides use. The whole design: `design.md` "PC link". The protocol: `doc/internals/pc-link.md`, from 3.2.1 on.
 
 ## Code map
 
@@ -8,35 +8,35 @@ Each task adds its files.
 
 | File | What it has |
 |---|---|
-| `kernel/pc-link/packet.[ch]` | Packets: building them, and the reader that separates them from text (3.2a) |
-| `kernel/pc-link/connection.[ch]` | The connection: opening, confirming, sending again, silence, pause (3.2b) |
-| `kernel/pc-link/pc-link.[ch]` | The module: the thread of the link, the part, the pause for kshell (3.5a2) |
-| `kernel/pc-link/requests.[ch]` | The PC's open requests, and the threads that carry them out (3.5a2), more when all are busy, and cleaning after the end of a link (3.5c1); its place in `/proc` (7.8e5) |
-| `kernel/pc-link/signatures.[ch]` | The calls for resources: number, name, and the letters of arguments and results. Also in the library for Python (3.5c1) |
-| `kernel/pc-link/values.[ch]` | Reads and writes those lists of values (3.5c1) |
-| `kernel/pc-link/resource-calls.[ch]` | A function for each of those calls, and the C types of its numbers (3.5c1) |
+| `kernel/pc-link/packet.[ch]` | Packets: building them, and the reader that separates them from text (3.2.1) |
+| `kernel/pc-link/connection.[ch]` | The connection: opening, confirming, sending again, silence, pause (3.2.2) |
+| `kernel/pc-link/pc-link.[ch]` | The module: the thread of the link, the part, the pause for kshell (3.5.1.2) |
+| `kernel/pc-link/requests.[ch]` | The PC's open requests, and the threads that carry them out (3.5.1.2), more when all are busy, and cleaning after the end of a link (3.5.3.1); its place in `/proc` (7.8.5.5) |
+| `kernel/pc-link/signatures.[ch]` | The calls for resources: number, name, and the letters of arguments and results. Also in the library for Python (3.5.3.1) |
+| `kernel/pc-link/values.[ch]` | Reads and writes those lists of values (3.5.3.1) |
+| `kernel/pc-link/resource-calls.[ch]` | A function for each of those calls, and the C types of its numbers (3.5.3.1) |
 | `kernel/crc32.[ch]` | The CRC-32, for the packets and `rom.c` |
-| `scripts/pc_link/library.[c,py]` | The packet code as a library for Python, with tables of the structs and numbers of the C headers (3.6a1) |
-| `scripts/pc_link/structs.py` | The structs in Python, compared with those tables (3.6a1) |
-| `scripts/pc_link/link.py` | `Link`: the PC's thread, requests, text, crashes, commands of kshell (3.6b2); the exceptions (3.6a1) |
-| `scripts/pc_link/computer.py` | `Computer`, `Emulator` and `Nano` (3.5b), what scripts use; the lock for one user (3.6a1) |
-| `scripts/pc_link/port.py` | The Nano's port, opened without a reset; needs `pyserial` (3.5b) |
-| `scripts/pc_link/functions.py` | The names of functions in a crash report (3.6a2; the Nano's, 3.5b) |
-| `scripts/pc-link.py` | The tool: `log`, `show`, `set`, `do`, `restart`, `test` (3.6a2), `kshell` (3.6b2), and `--nano` with `reset` (3.5b) |
-| `scripts/pc_link/terminal.py` | The tool's command `kshell` without commands: this terminal becomes that of kshell (3.7a2) |
-| `scripts/pc_link/board_tests.py` | The board's tests: flashing, resets, the marks of `test/tests.txt` (3.7a2) |
+| `scripts/pc_link/library.[c,py]` | The packet code as a library for Python, with tables of the structs and numbers of the C headers (3.6.1.1) |
+| `scripts/pc_link/structs.py` | The structs in Python, compared with those tables (3.6.1.1) |
+| `scripts/pc_link/link.py` | `Link`: the PC's thread, requests, text, crashes, commands of kshell (3.6.2.2); the exceptions (3.6.1.1) |
+| `scripts/pc_link/computer.py` | `Computer`, `Emulator` and `Nano` (3.5.2), what scripts use; the lock for one user (3.6.1.1) |
+| `scripts/pc_link/port.py` | The Nano's port, opened without a reset; needs `pyserial` (3.5.2) |
+| `scripts/pc_link/functions.py` | The names of functions in a crash report (3.6.1.2; the Nano's, 3.5.2) |
+| `scripts/pc-link.py` | The tool: `log`, `show`, `set`, `do`, `restart`, `test` (3.6.1.2), `kshell` (3.6.2.2), and `--nano` with `reset` (3.5.2) |
+| `scripts/pc_link/terminal.py` | The tool's command `kshell` without commands: this terminal becomes that of kshell (3.7.1.2) |
+| `scripts/pc_link/board_tests.py` | The board's tests: flashing, resets, the marks of `test/tests.txt` (3.7.1.2) |
 | `test/pc/pc-link-tool.sh` | Tests of the tool, with emulators |
 | `test/pc/pc-link.py` | Tests of the Python package, with emulators and with an invented board; with `--nano`, on the board |
 | `test/kernel/pc-link-packet.c` | Tests of the packets, on the PC and the Nano |
 | `test/kernel/pc-link-connection.c` | Tests of the connection, on both |
-| `test/kernel/pc-link-values.c` | Tests of the lists of values, and that each signature has a function (3.5c1) |
+| `test/kernel/pc-link-values.c` | Tests of the lists of values, and that each signature has a function (3.5.3.1) |
 | `test/kernel/pc-link-line.h` | Two sides, the line between them and an invented clock, for the tests |
 | `test/pc/pc-link-noise.c` | Random runs over a line that damages data, only on the PC |
 | `test/pc/pc-link.c` | Tests of the module, with a PC in the same program; `emulator.sh` uses it to restart an emulator, and `pc-link.py` as a computer that crashes |
 
 ## Decisions
 
-- **2026-12-27, One packet code, in C, for both ends (3.2).** (Andre.) The board, the emulator and the PC tool use the same files. Why: resending is where bugs hide, and this way the tests with damaged data check the code that both ends really run. The cost: nobody writes a second version from the document, so a gap in it could go unnoticed; packets written out byte by byte in it, compared by a test, make up for part of that. Rejected: a second version in Python. The language of the PC tool and of the tests that run from the PC is left for the plan of 3.6a: C code can be used from C and from Python (`ctypes`), and the calls those tests make don't exist yet.
+- **2026-12-27, One packet code, in C, for both ends (3.2).** (Andre.) The board, the emulator and the PC tool use the same files. Why: resending is where bugs hide, and this way the tests with damaged data check the code that both ends really run. The cost: nobody writes a second version from the document, so a gap in it could go unnoticed; packets written out byte by byte in it, compared by a test, make up for part of that. Rejected: a second version in Python. The language of the PC tool and of the tests that run from the PC is left for the plan of 3.6.1: C code can be used from C and from Python (`ctypes`), and the calls those tests make don't exist yet.
 - **2026-12-27, The packet code only calculates (3.2).** (Andre.) It opens nothing, waits for nothing, has no thread, no lock and no clock. Its caller gives it the bytes that arrived and the present time, and asks what to send and when to come back ("sans-IO"). Why: tests play seconds of silence and damaged packets in an instant, always in the same order, and the same code serves a cable, a socket and a Linux port. The cost: a loop in each of the three callers. Rejected: code with its own thread that gets functions to read, write and wait.
 - **2026-12-27, Small choices of the packet code (3.2).** (Claude's picks, Andre agreed.)
   - It is in `kernel/pc-link/`, where the module goes later. It uses nothing else of the kernel but the CRC-32, which leaves `rom.c` for a file of its own, so that there is one.
@@ -50,9 +50,9 @@ Each task adds its files.
   - A "goodbye" packet, so that a normal end is noticed at once.
   - Half a packet cut by a crash: the PC side throws away the broken part and shows the text after it. The board's side throws all of it away, because there text is keys for kshell.
   - The tests also run on the Nano, except the long one with random damage.
-- **2026-12-27, In the emulator the socket is the whole cable (3.5a).** (Andre.) The socket in its folder carries the packets, a copy of the log, and kshell's text and keys; the terminal goes on working as before. Why: the PC tool is the same for the emulator and the Nano, it can look into any emulator that runs, and what is tested there is what runs on the board: text and packets mixed, a crash in the middle of a packet, the pause. The cost: a little more code in the emulator's console. Rejected: only packets, with separate code in the tool for the emulator's log, crashes and kshell.
-- **2026-12-27, The PC tool is in Python, with the packet code in C (3.6a).** (Andre.) Python loads the C code as a library (`ctypes`); the tests that run from the PC are in Python too. Why: a step of a test is one short line, nothing is compiled, and flashing and the names of functions already were in Python. No new dependency. The cost: the structs of `introspection.h` are described a second time, so they are compared with the C ones when loaded. Rejected: C, where tests with texts, processes and time limits get long.
-- **2026-12-27, Small choices of the module and the tool (3.5a, 3.5b, 3.6a, 3.7a).** (Claude's picks, Andre agreed.)
+- **2026-12-27, In the emulator the socket is the whole cable (3.5.1).** (Andre.) The socket in its folder carries the packets, a copy of the log, and kshell's text and keys; the terminal goes on working as before. Why: the PC tool is the same for the emulator and the Nano, it can look into any emulator that runs, and what is tested there is what runs on the board: text and packets mixed, a crash in the middle of a packet, the pause. The cost: a little more code in the emulator's console. Rejected: only packets, with separate code in the tool for the emulator's log, crashes and kshell.
+- **2026-12-27, The PC tool is in Python, with the packet code in C (3.6.1).** (Andre.) Python loads the C code as a library (`ctypes`); the tests that run from the PC are in Python too. Why: a step of a test is one short line, nothing is compiled, and flashing and the names of functions already were in Python. No new dependency. The cost: the structs of `introspection.h` are described a second time, so they are compared with the C ones when loaded. Rejected: C, where tests with texts, processes and time limits get long.
+- **2026-12-27, Small choices of the module and the tool (3.5.1, 3.5.2, 3.6.1, 3.7.1).** (Claude's picks, Andre agreed.)
   - A request is its number, the number of the kernel call and the bytes a program would give; an answer is the number, the error and the bytes.
   - One thread for the link and four that carry out requests, so that a slow action doesn't stop the others.
   - Two new platform calls, `link_read` and `link_write`. Log and packets use the same lock.
@@ -60,35 +60,35 @@ Each task adds its files.
   - On the Nano an interrupt keeps what arrives in 4 KB, since the port holds only 0.4 ms of it.
   - The socket is always there, in the daily build too. `pc-link` is a part, with values.
   - The tool is `scripts/pc-link.py`, with kshell's words (`show`, `set`, `do`). A second one stops and says who is using that computer.
-  - `nano.py` went away with 3.7a2; the names of the `make` targets stay.
-- **2026-12-27, Two limits of the packet code (3.2a).** (Claude.) `packet_build` returns 0 for too much data, since this code has no log to complain in. A packet with a good CRC-32 but more data than the largest is damaged: with many zeros it can fit on the line, and its user has no room for it.
-- **2026-12-27, Small choices of the connection (3.2b).** (Claude.)
+  - `nano.py` went away with 3.7.1.2; the names of the `make` targets stay.
+- **2026-12-27, Two limits of the packet code (3.2.1).** (Claude.) `packet_build` returns 0 for too much data, since this code has no log to complain in. A packet with a good CRC-32 but more data than the largest is damaged: with many zeros it can fit on the line, and its user has no room for it.
+- **2026-12-27, Small choices of the connection (3.2.2).** (Claude.)
   - The answer to a CHECK sends again only messages that were sent before that CHECK. Why: one that left after the question isn't lost, and would be sent twice for nothing. The plan compared with all that was sent.
   - The packet that ends our own pause goes even if the other side is paused too. Why: otherwise two sides that had both paused would wait for each other.
   - Our own pause outlives the connection. Why: a PC program that says hello while kshell is open must not get packets on kshell's screen; it is answered when kshell closes.
   - `connection_wait_ms` never gives more than 1 s. Why: callers need no case for "wait for ever".
-- **2026-12-27, Small choices of the module (3.5a2).** (Claude.)
+- **2026-12-27, Small choices of the module (3.5.1.2).** (Claude.)
   - A pause asked for before `pc_link_start` counts: the link then starts paused. The plan had it do nothing. Why: kshell can be asked for before `kshell_init`, and the link would start reading under an open kshell.
   - The thread reads the link while holding the lock that covers the pause. Why: once kshell has asked, nothing more is read here, even if the PC couldn't be told within 1 s.
   - After the goodbye of the action `restart` the link stops for good. Why: a PC that says hello meanwhile would only be cut off.
-- **2026-12-27, Small choices of the Python package (3.6a1).** (Claude.)
+- **2026-12-27, Small choices of the Python package (3.6.1.1).** (Claude.)
   - After `Emulator.start` the log comes from a file with the emulator's output, not from the socket. Why: the socket misses what is written before the connection, and a script could wait for ever for `kernel: started`.
   - `Emulator.join` takes a time limit, and with it tries until the emulator answers. Why: right after a restart the first connection may still reach the old socket, which closes.
   - The lock for one user is freed when the line closes. Why: after a restart the same script can join again, while its old object still exists.
   - Python takes the numbers of the headers and the names of the errors from tables in `library.c`. Why: only the structs are written twice, and those are compared.
   - `wait_log` looks at the whole log unless told from which line on. Why: the line may have come before the call.
-- **2026-12-27, Small choices of the tool (3.6a2).** (Claude.)
+- **2026-12-27, Small choices of the tool (3.6.1.2).** (Claude.)
   - After a crash `log` leaves the emulator when the report is complete, then waits for one in the same folder. Why: without a terminal a crashed emulator stays only for whoever is connected, so staying would keep the folder taken.
   - The names of `static` functions come from the file that the emulator's process runs (`/proc/<number>/exe`). Why: it is the right one also after another build.
-  - A name goes on a line of its own after the address. Why: the Nano's names (3.5b) also come after a line, so both can have the same call, `explain`.
+  - A name goes on a line of its own after the address. Why: the Nano's names (3.5.2) also come after a line, so both can have the same call, `explain`.
   - `log` says "ended or restarted". Why: the socket closes the same way in both.
-- **2026-12-27, Small choices of the link on the Nano (3.5b).** (Claude.)
+- **2026-12-27, Small choices of the link on the Nano (3.5.2).** (Claude.)
   - After a crash the PC's side sends no more packets. Why: on a cable each one is a key; even the goodbye opened kshell there.
   - A board that had crashed before is recognized by the title of kshell, which the first packet opens. It is a `Crashed` and not a `LinkEnded`. Why: `join` with a time limit tries again after a `LinkEnded`, and each try types into kshell.
   - `Nano.start` resets the board. Why: like `Emulator.start`, it gives the whole log.
   - The port is in `port.py`, not in `computer.py` as planned. Why: only it needs `pyserial`, so the emulator works without it.
-- **2026-12-27, The times of the connection stay: 200 ms, 1 s, 5 s (3.2b, 3.5b).** (Claude.) Measured on the cable at 3 Mbit/s, below.
-- **2026-12-27, Small choices of the test build (3.7a1).** (Claude.)
+- **2026-12-27, The times of the connection stay: 200 ms, 1 s, 5 s (3.2.2, 3.5.2).** (Claude.) Measured on the cable at 3 Mbit/s, below.
+- **2026-12-27, Small choices of the test build (3.7.1.1).** (Claude.)
   - One `pc-link.py` runs all the `test:NAME` of `run.sh`, as many at once as there are cores. The plan had one process for each. Why: 39 Pythons, and as many emulators waiting for them, filled the Raspberry Pi's memory in `make test-threads`; it swapped, and tests failed for their time limits.
   - After a test that calls `parts_crashed`, `introspect` refuses every action, `end` too. The emulator then ends by itself, with `exit`, when the PC leaves. Why: ThreadSanitizer must still say what it found.
   - `kernel_main` of each test is renamed after its file's path. Why: the Makefile and `make-table.py` need nothing from each other.
@@ -96,7 +96,7 @@ Each task adds its files.
 - **2026-12-27, Small choices of sending by interrupt (3.3).** (Claude.)
   - `link_write` puts the first bytes in the port itself. Why: a packet of up to 128 bytes then needs no interrupt and no sleep.
   - The wake that it leaves for its caller, so that none is lost, also ends the caller's next `thread_sleep` at once. The link only looks once more for nothing; a test that sleeps for a measured time must use the wake up first.
-- **2026-12-27, The board's tests over the link (3.7a2).** (Claude.)
+- **2026-12-27, The board's tests over the link (3.7.1.2).** (Claude.)
   - `make nano-log` is one command, `reset --log`. Why: with `reset` and then `log` the first lines would be lost.
   - The interactive `kshell` takes the lock of the PC tool. Why: a second program is told who uses the computer, instead of getting a part of the text.
   - `crash:stack` also runs kshell's `heap`. Why: it walks the free memory that the overflow used to damage.
@@ -107,15 +107,15 @@ Each task adds its files.
   - It is freed when the answer is in the connection, before it goes out. Why: tests that compare the free memory see equal numbers.
   - At most 32 stay open. Why: it limits the memory, to 265 KB.
   - A list in order of arrival replaces the table. Why: the first that waits is the oldest.
-- **2026-12-28, The PC's calls go as a list of values (3.5c).** (Andre.) After the call's number come its arguments one after the other: numbers in 8 bytes, texts and data with their size in front; the answer has the results in the same way. `introspect` keeps its structs. Why: about 40 calls, most with a path or data of any length, and each is one line that says what it takes and gives. The cost: two formats. Rejected: a struct for each call and each answer, as `introspect` has, about 80 written in C and again in Python.
-- **2026-12-28, Small choices of the calls for resources (3.5c).** (Claude's picks, Andre agreed.)
+- **2026-12-28, The PC's calls go as a list of values (3.5.3).** (Andre.) After the call's number come its arguments one after the other: numbers in 8 bytes, texts and data with their size in front; the answer has the results in the same way. `introspect` keeps its structs. Why: about 40 calls, most with a path or data of any length, and each is one line that says what it takes and gives. The cost: two formats. Rejected: a struct for each call and each answer, as `introspect` has, about 80 written in C and again in Python.
+- **2026-12-28, Small choices of the calls for resources (3.5.3).** (Claude's picks, Andre agreed.)
   - One table of the calls, in C, which Python reads from its library. Why: nothing is written twice.
   - Four threads carry out requests, and more are created when all are busy, up to 32, one for each open request; they stay. Why: a call may wait for ever, and mustn't hold back the others. The cost: 16 KB each, 512 KB if all are ever needed.
   - The PC doesn't have the calls that only make sense inside a program (`exit`, `block_map`, `memory_more`, threads, `process_replace`, names, inherited resources), nor `res_lock`: a lock belongs to a thread, and the PC's requests run in any of ours.
   - Large files go in pieces of 4 KB, several on their way at once.
-  - Programs that the PC started get "stop" when the link ends, and are ended by force 2 seconds later: they are children with `ends_with_parent` (7.8c1).
+  - Programs that the PC started get "stop" when the link ends, and are ended by force 2 seconds later: they are children with `ends_with_parent` (7.8.3.1).
   - Not in what Andre saw, chosen while writing the plans: a new connection's resource calls wait until all of the old one is closed. Why: otherwise a program started at the last moment would stay. What the PC hadn't flushed in a database is lost with the link, as in a crash.
-- **2026-12-28, Small choices of the tool's new commands and of the user tests (3.6c, 3.7b).** (Claude's picks, Andre agreed.)
+- **2026-12-28, Small choices of the tool's new commands and of the user tests (3.6.3, 3.7.2).** (Claude's picks, Andre agreed.)
   - `cp`, `ls`, `rm`; in `cp` a `:` marks a path of the computer, as in `scp`.
   - `run FILE` copies a program of the PC to `/tmp` and removes it afterwards; `run :/sd/x.prog` uses one that is there. Its input and output are this terminal's, and its result is the status.
   - Ctrl-C sends "stop", and ends it by force after 2 seconds.
@@ -124,7 +124,7 @@ Each task adds its files.
   - User tests are in `test/user/`, a file for each subject. In the emulator each file gets a new one; the Nano starts once for all of them, after the kernel's tests and within the same 5 minutes.
   - Between two tests the link closes and opens again, which ends what the first one left.
   - Not in what Andre saw: on the Nano they never touch the card, which is his. In Python, `type` now types on the keyboard, and the old one is `type_in_kshell`.
-- **2026-12-29, Small choices of the calls for streams and blocks (3.5c1).** (Claude.)
+- **2026-12-29, Small choices of the calls for streams and blocks (3.5.3.1).** (Claude.)
   - The link's own thread ends the waits of the old PC (`process_stop_calls`) before one of the work threads closes the rest. Why: with 32 calls that wait, no thread would be free to do it.
   - While requests of the old PC take the 32 places, the first ones of the new PC wait in the connection. Why: they would be refused by chance, for what another PC had asked.
   - `res_wait` with nothing to wait for ends with the link too. Why: it sleeps by itself, without the resolver, and would keep its thread for ever.
@@ -132,7 +132,7 @@ Each task adds its files.
   - In the test build the action `start` puts the link in `/proc`. Why: there the link starts before the programs.
   - The table of signatures has no pointers. Why: on the PC such a table counts as variables, and the budget of `make test-small` was 535 bytes short.
 
-## Measured on the cable (3.5b and 3.3, 2026-12-27)
+## Measured on the cable (3.5.2 and 3.3, 2026-12-27)
 
 On the Raspberry Pi, with other sessions' work beside it.
 

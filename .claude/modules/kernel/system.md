@@ -1,6 +1,6 @@
 # system
 
-The small devices, in one module: `/dev/clock`, `/dev/power`, `/dev/random`, `/dev/null`, `/dev/log`. And the log itself (`kernel/log.c`), which `/dev/log` shows. Tasks 7.9a (the log's thread), 7.9b (the first four devices), 7.9c (`/dev/log`, reading), 7.9d (programs use all five).
+The small devices, in one module: `/dev/clock`, `/dev/power`, `/dev/random`, `/dev/null`, `/dev/log`. And the log itself (`kernel/log.c`), which `/dev/log` shows. Tasks 7.9.1 (the log's thread), 7.9.2 (the first four devices), 7.9.3 (`/dev/log`, reading), 7.9.4 (programs use all five).
 
 ## Code map
 
@@ -12,10 +12,10 @@ The small devices, in one module: `/dev/clock`, `/dev/power`, `/dev/random`, `/d
 
 ## Decisions
 
-- **2026-12-28, Logging only writes to memory; a thread sends the lines to the cable (7.9a).** (Andre: logs should have the least possible impact on performance; the thread is Claude's proposal.) Why: on the Nano `log_info` wrote to the cable by itself, with the log's lock. The port holds 128 bytes, so a thread that logs more kept the processor busy until the last bytes fit, and the others that log waited for it. Measured (2026-12-28), a line of 80 characters in a burst of 100: 251 µs on average before, 24 µs with the thread, 30 at most; alone, 30 µs before and 27 after. The cost: in a freeze without a crash the last lines may never leave; if lines come faster than the cable takes them, the oldest are skipped there, with a note. A crash, a stop and a restart send what is waiting first. Rejected: each line on the cable before `log_info` returns.
-- **2026-12-28, In a crash, the line that was leaving goes out again, whole (7.9a).** (Claude's pick.) On a new line, so it may come twice. Why: nobody can tell how much of it had left. Lines missed while kshell was open are sent too, before the report.
-- **2026-12-28, The kernel puts the program's name on what it writes to `/dev/log` (7.9d).** (Andre.) From the thread that writes, since a module's `write` runs in it. Why: every line has the right name, also from `echo hi > /dev/log`, for one lookup without a search. The cost: `system` asks `process` whose thread it is. Rejected: the program writes its own name, and one that forgets leaves lines without an owner.
-- **2026-12-28, `/dev/clock` gives the time as text and as a number (7.9b).** (Andre.) `time`, as the dates of files, and `time_us`, microseconds since 1970, both in UTC; either can be set. Why: the text is readable and set by hand, the number is ready for calculations and POSIX. The cost: two keys for one thing, so a flush that sets both is refused.
+- **2026-12-28, Logging only writes to memory; a thread sends the lines to the cable (7.9.1).** (Andre: logs should have the least possible impact on performance; the thread is Claude's proposal.) Why: on the Nano `log_info` wrote to the cable by itself, with the log's lock. The port holds 128 bytes, so a thread that logs more kept the processor busy until the last bytes fit, and the others that log waited for it. Measured (2026-12-28), a line of 80 characters in a burst of 100: 251 µs on average before, 24 µs with the thread, 30 at most; alone, 30 µs before and 27 after. The cost: in a freeze without a crash the last lines may never leave; if lines come faster than the cable takes them, the oldest are skipped there, with a note. A crash, a stop and a restart send what is waiting first. Rejected: each line on the cable before `log_info` returns.
+- **2026-12-28, In a crash, the line that was leaving goes out again, whole (7.9.1).** (Claude's pick.) On a new line, so it may come twice. Why: nobody can tell how much of it had left. Lines missed while kshell was open are sent too, before the report.
+- **2026-12-28, The kernel puts the program's name on what it writes to `/dev/log` (7.9.4).** (Andre.) From the thread that writes, since a module's `write` runs in it. Why: every line has the right name, also from `echo hi > /dev/log`, for one lookup without a search. The cost: `system` asks `process` whose thread it is. Rejected: the program writes its own name, and one that forgets leaves lines without an owner.
+- **2026-12-28, `/dev/clock` gives the time as text and as a number (7.9.2).** (Andre.) `time`, as the dates of files, and `time_us`, microseconds since 1970, both in UTC; either can be set. Why: the text is readable and set by hand, the number is ready for calculations and POSIX. The cost: two keys for one thing, so a flush that sets both is refused.
 - **2026-12-28, The time zone is only in `/settings/system` (7.10).** (Andre.) Why: one place, kept through a restart like every other setting. The cost: UTC until 7.10, which then calls `clock_set_zone`. (Since later the same day `system` itself waits for changes of that key and sets the zone: DECISIONS "A direct change in `/settings/system` counts at the next start".) Rejected: a key of `/dev/clock`, which would need a memory of its own.
 - **2026-12-28, The small choices (7.9).** (Claude's picks, Andre agreed.)
   - The log's thread sleeps while the port is busy, through a new platform call, `console_send`.
@@ -27,7 +27,7 @@ The small devices, in one module: `/dev/clock`, `/dev/power`, `/dev/random`, `/d
   - `/dev/log` gives the lines still in memory, then the new ones, always whole. The position counts bytes, not lines as in the first design. Why: the memory is found by byte, so nothing is searched.
   - The log's thread wakes the readers of `/dev/log`, not whoever logs. Why: they don't slow logging down.
   - Each line of a text written to `/dev/log` is a line of the log, also without a newline at the end; empty ones are ignored.
-- **2026-12-28, The small choices of writing to `/dev/log` (7.9d).** (Claude's picks, Andre agreed.)
+- **2026-12-28, The small choices of writing to `/dev/log` (7.9.4).** (Claude's picks, Andre agreed.)
   - What no program writes, such as from the PC over the link, gets the name of the kernel's thread that writes. Rejected: always `kernel`, which hides who it was.
   - The kernel never adds `ERROR:` to a program's line; the program writes it in the text. Why: a stream carries only text.
   - A zero in the text becomes `?`, as other control characters. Why: in the call `log` it ended the text, and the rest was lost without notice.

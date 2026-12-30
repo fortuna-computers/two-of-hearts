@@ -2,15 +2,15 @@
 
 Kshell's command that prepares a card as FAT32 or exFAT. General decisions: DECISIONS "No `/mounts`: `format` and `repair` are commands of kshell".
 
-Two parts, both in `kshell/`: the formatting code (11.1a), which knows only sectors, and the command around it (11.1b), which asks for confirmation, ends the OS (DECISIONS "`format` and `repair` end the operating system"), gives the code the card's sectors and talks to the user. Why: the first can be tested alone, on images.
+Two parts, both in `kshell/`: the formatting code (11.1.1), which knows only sectors, and the command around it (11.1.2), which asks for confirmation, ends the OS (DECISIONS "`format` and `repair` end the operating system"), gives the code the card's sectors and talks to the user. Why: the first can be tested alone, on images.
 
 ## Decisions
 
-- **2026-12-28, The formatting code (11.1a).** (Andre, Claude's picks.)
+- **2026-12-28, The formatting code (11.1.1).** (Andre, Claude's picks.)
   - It is FatFs's `f_mkfs`, from the same `third_party/fatfs/`: a file of `kshell/` includes `ff.c` a second time, with formatting on and its functions renamed. Why: one copy of the source, and fs knows nothing of kshell nor shares variables with the formatting. (Looked at again and kept on 2026-12-28, now that the code is linked with the kernel.) Rejected: formatting on in the kernel's copy, with a fifth drive that fs passes on to kshell.
   - It gets the card as fs's `Sectors` (`kernel/fs/sectors.h`), and uses nothing else of the kernel's cards. Why: the tests give it an image, the command gives it the card, also after a crash; and a struct of its own would be the same one again.
   - A read-only card is refused here too, though the command checks it before asking.
-  - Its tests are only on the PC; a real card is formatted for the first time in 11.1b. Why: it knows only sectors, which are the same on both.
+  - Its tests are only on the PC; a real card is formatted for the first time in 11.1.2. Why: it knows only sectors, which are the same on both.
   - Without a choice, up to 32 GB is FAT32 and above is exFAT. Why: as cards are sold.
   - The whole card becomes one partition, in an MBR table; other partitions are lost. Why: fs uses only one.
   - It is quick: old contents aren't erased, and bad sectors aren't searched for.
@@ -19,7 +19,7 @@ Two parts, both in `kshell/`: the formatting code (11.1a), which knows only sect
   - Files start at a multiple of 4 MB (FAT32) or 16 MB (exFAT). Why: flash is erased in large blocks, and writes that match them are faster.
   - Refused: a card too small for the format, or of 2 TB or more. Why: the partition table and our FatFs count sectors in 32 bits.
   - No name (label) for the card. Why: `f_mkfs` doesn't write one. Another task if Andre wants it.
-- **2026-12-28, The small choices of `format` and `repair` (11.1b, 11.2).** (Andre, Claude's picks.)
+- **2026-12-28, The small choices of `format` and `repair` (11.1.2, 11.2).** (Andre, Claude's picks.)
   - `format sd` chooses the format by size; `format sd fat32` and `format sd exfat` force one.
   - The question shows the card's size, format and name, and says that the computer will restart afterwards.
   - `format` needs the word `yes`, `repair` only `y`. Why: `format` erases everything.

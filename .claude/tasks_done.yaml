@@ -1,0 +1,651 @@
+# The done tasks of .claude/tasks.yaml, a flat list; the newest is last. What was built is in the commit.
+# parent: the number of its group, if it has one. done: the date.
+
+- id: "1.3"
+  title: "OS design: resources, driver standard, processes and isolation, POSIX layer"
+  parent: "1"
+  done: 2026-12-22
+- id: "2.1"
+  title: Build, flash and log on the Nano
+  parent: "2"
+  done: 2026-12-23
+- id: "2.2.1"
+  title: "VGA sync: Andre's monitor recognizes 800x600 at 60 Hz with only HSYNC and VSYNC connected"
+  parent: "2"
+  done: 2026-12-23
+- id: "2.2.2"
+  title: VGA picture at 800x600 in RGB332
+  parent: "2"
+  done: 2026-12-23
+- id: "2.2.3.1"
+  title: VGA with the 12-bit palette, looked up by the CPU, and its cost with nothing else running
+  parent: "2"
+  done: 2026-12-23
+- id: "2.2.3.2"
+  title: The palette under memory load
+  parent: "2"
+  done: 2026-12-23
+- id: "2.2.4.1"
+  title: The widescreen signal on Andre's Dell P2422H
+  parent: "2"
+  done: 2026-12-23
+- id: "2.2.4.2"
+  title: The palette's cost at 960x540 with the pixel clock from the APLL
+  parent: "2"
+  done: 2026-12-23
+- id: "2.2.5"
+  title: Rectangle copies and fills of 8-bit pixels during the 960x540 video
+  parent: "2"
+  done: 2026-12-23
+- id: "2.3.1"
+  title: "microSD alone: mount, write, read and check a 16 MB file at 20 and 40 MHz on 4 lines"
+  parent: "2"
+  done: 2026-12-23
+- id: "2.3.2"
+  title: microSD together with the 960x540 video
+  parent: "2"
+  done: 2026-12-23
+- id: "2.4.1"
+  title: The ESP32-C6 answers over SDIO, three resets in a row, with a firmware older than 1.0.0 that doesn't tell its version
+  parent: "2.4"
+  done: 2026-12-23
+- id: "2.5.1"
+  title: The Type-C port at 3 Mbit/s
+  parent: "2"
+  done: 2026-12-23
+- id: "2.4.2.1"
+  title: The C6 runs `esp_hosted` 3.1.0 with Wi-Fi and Bluetooth LE, sent by the P4 over SDIO in 10.7 s
+  parent: "2.4"
+  done: 2026-12-24
+- id: "2.4.2.2"
+  title: Wi-Fi through the C6
+  parent: "2.4"
+  done: 2026-12-24
+- id: "2.6.1"
+  title: Sound through the ES8311 and the speaker
+  parent: "2"
+  done: 2026-12-24
+- id: "2.6.2"
+  title: Sound together with the 960x540 video and the microSD card being read
+  parent: "2"
+  done: 2026-12-24
+- id: "2.9.1"
+  title: The P4's clock doesn't survive its reset line
+  parent: "2.9"
+  done: 2026-12-24
+- id: "5.1.1"
+  title: The platform interface on the Nano, over FreeRTOS
+  parent: "5"
+  done: 2026-12-25
+- id: "5.1.2"
+  title: Kernel crashes on the Nano
+  parent: "5"
+  done: 2026-12-25
+- id: "5.2.1"
+  title: The drivers' common part
+  parent: "5"
+  done: 2026-12-25
+- id: "5.2.2"
+  title: The headers of screen, keyboard, mouse, disk and serial
+  parent: "5"
+  done: 2026-12-25
+- id: "5.2.3"
+  title: The headers of sound, network, Wi-Fi, Bluetooth, RTC, NVRAM and I2C
+  parent: "5"
+  done: 2026-12-25
+- id: "6.1.1"
+  title: The platform interface
+  parent: "6"
+  done: 2026-12-25
+- id: "6.1.2"
+  title: "The emulator: the kernel as a Linux program"
+  parent: "6"
+  done: 2026-12-25
+- id: "6.3.1"
+  title: The emulator's screen, only in memory
+  parent: "6"
+  done: 2026-12-25
+- id: "6.3.2"
+  title: The emulator's window, optional and with SDL3
+  parent: "6"
+  done: 2026-12-25
+- id: "6.4"
+  title: The emulator's SD card as an image file
+  parent: "6"
+  done: 2026-12-25
+- id: "6.6.1"
+  title: The emulator's clock and NVRAM, kept in its folder
+  parent: "6"
+  done: 2026-12-25
+- id: "6.6.2"
+  title: The emulator's sound, with the Nano's format and pace
+  parent: "6"
+  done: 2026-12-25
+- id: "4.1.1"
+  title: "Parts: every driver and module in one list, with its status and its counts of errors and restarts"
+  parent: "4"
+  done: 2026-12-26
+- id: "4.1.2"
+  title: "The values of a part: tables of values with types, limits, locks and lists, read, changed and checked by common functions"
+  parent: "4"
+  done: 2026-12-26
+- id: "4.1.3"
+  title: "The actions of a part: run by name with checked arguments"
+  parent: "4"
+  done: 2026-12-26
+- id: "4.2.1"
+  title: Platform calls for looking inside the kernel
+  parent: "4"
+  done: 2026-12-26
+- id: "4.2.2"
+  title: Pausing the programs, on the PC
+  parent: "4"
+  done: 2026-12-26
+- id: "4.2.3"
+  title: Borrowing the devices of a type from their module, which sees a restart, and giving them back
+  parent: "4"
+  done: 2026-12-26
+- id: "4.2.4"
+  title: Kshell in the emulator's terminal, opened with Ctrl-\ or Ctrl+Shift+F12
+  parent: "4"
+  done: 2026-12-26
+- id: "4.2.5"
+  title: Kshell on the screen too, with every keyboard
+  parent: "4"
+  done: 2026-12-26
+- id: "4.2.6"
+  title: Kshell's commands on drivers and modules
+  parent: "4"
+  done: 2026-12-26
+- id: "4.2.7"
+  title: Kshell's commands on programs, threads and memory
+  parent: "4"
+  done: 2026-12-26
+- id: "4.2.8"
+  title: Kshell after a kernel crash, on the emulator's terminal and screen
+  parent: "4"
+  done: 2026-12-26
+- id: "4.2.9"
+  title: Kshell on the Nano over the cable
+  parent: "4"
+  done: 2026-12-26
+- id: "5.11"
+  title: The new names of drivers and modules everywhere
+  parent: "5"
+  done: 2026-12-26
+- id: "6.2.1"
+  title: "Programs on the PC: the platform calls that load a program, run it, stop it even when stuck, and tell where it crashed"
+  parent: "6"
+  done: 2026-12-26
+- id: "6.2.2"
+  title: The list of programs, `kernel/program.c`, and the numbered kernel calls exit, sleep and log
+  parent: "6"
+  done: 2026-12-26
+- id: "6.2.3"
+  title: The build with memory checks
+  parent: "6"
+  done: 2026-12-26
+- id: "6.6.3.1"
+  title: The emulator's network
+  parent: "6"
+  done: 2026-12-26
+- id: "6.6.3.2"
+  title: The rest of the emulator's network
+  parent: "6"
+  done: 2026-12-26
+- id: "6.6.4.1"
+  title: The emulator's invented Wi-Fi
+  parent: "6"
+  done: 2026-12-26
+- id: "6.6.4.2"
+  title: The emulator's invented Bluetooth
+  parent: "6"
+  done: 2026-12-26
+- id: "7.1.1"
+  title: "`volume.h`, the interface of all file systems"
+  parent: "7"
+  done: 2026-12-26
+- id: "7.1.2"
+  title: "fs: writing, all the other calls of `volume.h`, on the FAT code"
+  parent: "7"
+  done: 2026-12-26
+- id: "7.1.3"
+  title: "fs, the module: mounts and unmounts cards by itself as `sd` to `sd4`"
+  parent: "7"
+  done: 2026-12-26
+- id: "7.1.4"
+  title: "fs: several users of one file, removing, renaming and replacing one that is open"
+  parent: "7"
+  done: 2026-12-26
+- id: "7.1.5"
+  title: "fs: saving by itself (1 s after the last write, 5 s at the latest), the \"not finished\" mark and the order of writes"
+  parent: "7"
+  done: 2026-12-26
+- id: "2.4.3"
+  title: Bluetooth LE keyboard, the Rii RK302
+  parent: "2.4"
+  done: 2026-12-27
+- id: "2.4.4"
+  title: Wi-Fi and a Bluetooth keyboard together with the microSD and the 960x540 video
+  parent: "2.4"
+  done: 2026-12-27
+- id: "2.4.6"
+  title: The RK302's signal, and the Wi-Fi with it connected
+  parent: "2.4"
+  done: 2026-12-27
+- id: "2.5.2"
+  title: "USB: a keyboard and a mouse through a hub on the USB-A port"
+  parent: "2"
+  done: 2026-12-27
+- id: "2.8.1"
+  title: Ethernet alone, with IDF's generic PHY driver, over a cable to the Raspberry Pi
+  parent: "2"
+  done: 2026-12-27
+- id: "2.8.2"
+  title: Ethernet at full speed together with the 960x540 video
+  parent: "2"
+  done: 2026-12-27
+- id: "2.10"
+  title: The monitor's EDID read over the VGA cable, through the level shifter
+  parent: "2"
+  done: 2026-12-27
+- id: "2.11"
+  title: The check for a card in the microSD slot
+  parent: "2"
+  done: 2026-12-27
+- id: "3.1"
+  title: Design of the PC link's protocol
+  parent: "3"
+  done: 2026-12-27
+- id: "3.8"
+  title: The PC link's design again, from its goal on
+  parent: "3"
+  done: 2026-12-27
+- id: "3.2.1"
+  title: "The PC link's packets: building them, and separating those that arrive from the text and the damage around them"
+  parent: "3"
+  done: 2026-12-27
+- id: "3.5.1.1"
+  title: "The emulator's cable: the socket `link` in its folder"
+  parent: "3.5"
+  done: 2026-12-27
+- id: "3.2.2"
+  title: The PC link's connection
+  parent: "3"
+  done: 2026-12-27
+- id: "3.5.1.2"
+  title: The module `pc-link`, in the emulator
+  parent: "3.5"
+  done: 2026-12-27
+- id: "3.6.1.1"
+  title: The PC link from Python
+  parent: "3.6"
+  done: 2026-12-27
+- id: "3.6.1.2"
+  title: The PC tool `scripts/pc-link.py`, for a running emulator
+  parent: "3.6"
+  done: 2026-12-27
+- id: "3.6.2.1"
+  title: Kshell answers a script
+  parent: "3.6"
+  done: 2026-12-27
+- id: "3.6.2.2"
+  title: The PC tool runs commands of kshell
+  parent: "3.6"
+  done: 2026-12-27
+- id: "3.5.2"
+  title: "`pc-link` on the Nano, over the Type-C cable and without the driver `uart`"
+  parent: "3.5"
+  done: 2026-12-27
+- id: "3.7.1.1"
+  title: The test build, `emulator-tests`
+  parent: "3.7"
+  done: 2026-12-27
+- id: "3.7.1.2"
+  title: The same test build on the Nano
+  parent: "3.7"
+  done: 2026-12-27
+- id: "3.3"
+  title: On the Nano `link_write` sends by interrupt while its thread sleeps
+  parent: "3"
+  done: 2026-12-27
+- id: "5.6"
+  title: The Nano's driver `sd` for the microSD card, with its crash calls
+  parent: "5"
+  done: 2026-12-27
+- id: "5.4.1"
+  title: The Nano's driver `i2c_bus`, its first
+  parent: "5"
+  done: 2026-12-27
+- id: "5.4.2"
+  title: The Nano's driver `rtc`, over the chip's own clock
+  parent: "5"
+  done: 2026-12-27
+- id: "5.4.3"
+  title: The Nano's driver `nvram`, over IDF's NVS
+  parent: "5"
+  done: 2026-12-27
+- id: "5.7.1"
+  title: From the reports of keyboards and mice (HID) to events
+  parent: "5.7"
+  done: 2026-12-27
+- id: "5.7.2"
+  title: The Nano's driver `usb`, over Espressif's USB host
+  parent: "5.7"
+  done: 2026-12-27
+- id: "5.8.1"
+  title: "Bluetooth interface: the signal of each peer, and pairing that can require the number"
+  parent: "5.8"
+  done: 2026-12-27
+- id: "5.8.2"
+  title: The Nano's driver `c6`, over Espressif's `esp_hosted` 3.1.0
+  parent: "5.8"
+  done: 2026-12-27
+- id: "5.1.3.1"
+  title: Programs on the Nano that behave
+  parent: "5"
+  done: 2026-12-27
+- id: "5.1.3.2"
+  title: "Programs on the Nano: a crash ends only the program"
+  parent: "5"
+  done: 2026-12-27
+- id: "5.1.3.3"
+  title: "Programs on the Nano: stop, even when stuck, and pause"
+  parent: "5"
+  done: 2026-12-27
+- id: "5.1.4.1"
+  title: "Memory protection: the trial on the board"
+  parent: "5"
+  done: 2026-12-27
+- id: "6.5.1"
+  title: fs mounts a volume that isn't on a card as `sd`, with its own exact dates
+  parent: "6"
+  done: 2026-12-27
+- id: "6.5.2"
+  title: The emulator's SD card as a folder of the PC
+  parent: "6"
+  done: 2026-12-27
+- id: "6.9.1"
+  title: Parallel developments, the rules
+  parent: "6"
+  done: 2026-12-27
+- id: "6.9.2"
+  title: "Trial: two unattended Claude sessions at once, each in a worktree, built, tested, committed and pushed without a dialog or a refusal"
+  parent: "6"
+  done: 2026-12-27
+- id: "6.9.3"
+  title: The queue that develops every ready task, up to three at once, each in a worktree
+  parent: "6"
+  done: 2026-12-27
+- id: "7.2"
+  title: "`ramdisk`, the files of `/tmp`"
+  parent: "7"
+  done: 2026-12-27
+- id: "7.3.1"
+  title: "`rom`, the read-only files of `/rom`"
+  parent: "7"
+  done: 2026-12-27
+- id: "7.3.2"
+  title: "`rom` on the Nano: the flash partitions"
+  parent: "7"
+  done: 2026-12-27
+- id: "7.18"
+  title: "`introspection`: the kernel call `introspect`"
+  parent: "7"
+  done: 2026-12-27
+- id: "7.19"
+  title: "fs: a rename cut by a power loss destroys no file"
+  parent: "7"
+  done: 2026-12-27
+- id: "7.20"
+  title: "`mem_free_size()` in `kernel/platform.h`, on the PC and the Nano, used by `ramdisk` in place of `mem_info`"
+  parent: "7"
+  done: 2026-12-27
+- id: "2.12"
+  title: The C6's firmware no longer divides the radio's time
+  parent: "2"
+  done: 2026-12-28
+- id: "2.13"
+  title: The video's margin while the Wi-Fi receives
+  parent: "2"
+  done: 2026-12-28
+- id: "3.7.2.1"
+  title: The skills `dev`, `test` and `planning`, and the documents, name this project's tools
+  parent: "3.7.2"
+  done: 2026-12-28
+- id: "3.9"
+  title: "`pc-link` takes the memory of a request when it arrives, and frees it after the answer"
+  parent: "3"
+  done: 2026-12-28
+- id: "4.3.1"
+  title: Kshell's current folder, `cd`, `ls`, and Tab with paths
+  parent: "4.3"
+  done: 2026-12-28
+- id: "4.3.2"
+  title: "Kshell: `run` and `kill`"
+  parent: "4.3"
+  done: 2026-12-28
+- id: "4.3.3"
+  title: Kshell's `read`, `hexdump` and `write`, for files, streams, databases and blocks
+  parent: "4.3"
+  done: 2026-12-28
+- id: "4.3.4"
+  title: Kshell's `set` and `unset` with paths, `rm` and `mkdir`
+  parent: "4.3"
+  done: 2026-12-28
+- id: "4.3.6"
+  title: Kshell's editor, without files
+  parent: "4.3"
+  done: 2026-12-28
+- id: "5.8.3"
+  title: The Nano's driver `bt`, over NimBLE and `c6`
+  parent: "5.8"
+  done: 2026-12-28
+- id: "5.9"
+  title: The Nano's driver `sound`, over I2S and the ES8311
+  parent: "5"
+  done: 2026-12-28
+- id: "5.1.4.2"
+  title: Memory protection for programs on the Nano, on unless `PROTECTION=0`
+  parent: "5"
+  done: 2026-12-28
+- id: "5.12"
+  title: The board's tests `c6`, `rtc` and `sd` pass again
+  parent: "5"
+  done: 2026-12-28
+- id: "7.4"
+  title: "`resolver`, which finds what is at a path"
+  parent: "7"
+  done: 2026-12-28
+- id: "7.5.1.1"
+  title: Databases in memory
+  parent: "7"
+  done: 2026-12-28
+- id: "7.5.1.2"
+  title: TOML text
+  parent: "7"
+  done: 2026-12-28
+- id: "7.5.1.3"
+  title: The `db_` calls, on databases of modules and folders
+  parent: "7"
+  done: 2026-12-28
+- id: "7.5.1.4"
+  title: Going through a database or folder
+  parent: "7"
+  done: 2026-12-28
+- id: "7.27.1"
+  title: Memory limits by platform
+  parent: "7"
+  done: 2026-12-28
+- id: "7.27.2"
+  title: "`make test-small`, also in `make test-all`"
+  parent: "7"
+  done: 2026-12-28
+- id: "7.25"
+  title: Drivers without a list of types nor an order
+  parent: "7"
+  done: 2026-12-28
+- id: "7.23"
+  title: The new `resolver`
+  parent: "7"
+  done: 2026-12-28
+- id: "7.24"
+  title: "No volumes: `ramdisk`, `rom` and fs give files, folders and links as resources of the resolver"
+  parent: "7"
+  done: 2026-12-28
+- id: "7.5.1.5"
+  title: "`replace` and `name` of files"
+  parent: "7"
+  done: 2026-12-28
+- id: "7.5.1.6"
+  title: TOML and JSON files as databases
+  parent: "7"
+  done: 2026-12-28
+- id: "7.5.2.1"
+  title: Streams of modules, and waiting for them
+  parent: "7"
+  done: 2026-12-28
+- id: "7.5.2.2"
+  title: Files as streams and blocks
+  parent: "7"
+  done: 2026-12-28
+- id: "7.5.2.3"
+  title: Streams in memory, pipes included
+  parent: "7"
+  done: 2026-12-28
+- id: "7.5.2.4"
+  title: Blocks in memory, and `block_map`, also of files
+  parent: "7"
+  done: 2026-12-28
+- id: "7.5.3.1"
+  title: Hearing of changes in a database
+  parent: "7"
+  done: 2026-12-28
+- id: "7.5.3.2"
+  title: Folders tell of their files, in fs and `ramdisk`
+  parent: "7"
+  done: 2026-12-28
+- id: "7.5.3.3"
+  title: Databases of modules as text, read and saved
+  parent: "7"
+  done: 2026-12-28
+- id: "7.8.1.1"
+  title: The module `process` in place of the list of programs
+  parent: "7.8"
+  done: 2026-12-28
+- id: "7.8.1.2"
+  title: A program finds its number, arguments, `env` and folder when it starts
+  parent: "7.8"
+  done: 2026-12-28
+- id: "7.9.1"
+  title: The log writes only to memory, and its own thread sends the lines to the console
+  parent: "7.9"
+  done: 2026-12-28
+- id: "3.5.3.1"
+  title: "`pc-link`: the PC makes the calls for streams and blocks, as lists of values"
+  parent: "3.5.3"
+  done: 2026-12-29
+- id: "4.3.5"
+  title: Kshell's `cp` and `mv`, for files and whole folders, with the question, the progress and Ctrl-C
+  parent: "4.3"
+  done: 2026-12-29
+- id: "4.3.7"
+  title: Kshell's `edit`, for files and databases
+  parent: "4.3"
+  done: 2026-12-29
+- id: "7.7.1"
+  title: "`copy`: `files_copy` and `files_move` of one file or link between any two places"
+  parent: "7.7"
+  done: 2026-12-29
+- id: "7.7.2"
+  title: "`files_copy` and `files_move` of whole folders"
+  parent: "7.7"
+  done: 2026-12-29
+- id: "7.5.3.4"
+  title: A file as text and as a database at once, or mapped
+  parent: "7"
+  done: 2026-12-29
+- id: "7.5.4"
+  title: What is open can be described
+  parent: "7"
+  done: 2026-12-29
+- id: "7.6.1"
+  title: "`ipc`: `/shared`, with the streams, blocks and databases that are created there by name, folders and links too"
+  parent: "7.6"
+  done: 2026-12-29
+- id: "7.8.1.3"
+  title: "`process_start`: a program starts another by the path of its file, call 5"
+  parent: "7.8"
+  done: 2026-12-29
+- id: "7.8.1.4"
+  title: "`/proc`: the running programs"
+  parent: "7.8"
+  done: 2026-12-29
+- id: "7.8.2.1"
+  title: "Programs use streams: open, read, write, move and close, calls 6 to 11"
+  parent: "7.8"
+  done: 2026-12-29
+- id: "7.8.2.2"
+  title: "Inherited resources: a parent gives a new program what it has open, each with a label such as `output`, and both share it"
+  parent: "7.8"
+  done: 2026-12-29
+- id: "7.8.2.3"
+  title: "Programs use blocks: open, read, write, resize and map, calls 29 to 35"
+  parent: "7.8"
+  done: 2026-12-29
+- id: "7.8.2.4"
+  title: Programs use databases and folders
+  parent: "7.8"
+  done: 2026-12-29
+- id: "7.8.2.5"
+  title: Programs wait for several streams, save now, and lock what they share
+  parent: "7.8"
+  done: 2026-12-29
+- id: "7.8.2.6"
+  title: Programs ask what they have open, with the path it was opened with, and get a block of a file that they have as a stream
+  parent: "7.8"
+  done: 2026-12-29
+- id: "7.8.3.1"
+  title: "`signals`: each program has `/proc/12/signals`"
+  parent: "7.8"
+  done: 2026-12-29
+- id: "7.8.3.2"
+  title: "Pausing one program: creating `/proc/12/pause` pauses it, also when it does so itself, and removing it continues"
+  parent: "7.8"
+  done: 2026-12-29
+- id: "7.8.3.3"
+  title: Registered names, and `settings`
+  parent: "7.8"
+  done: 2026-12-29
+- id: "7.8.4.1"
+  title: Several threads in one program, in both platforms
+  parent: "7.8"
+  done: 2026-12-29
+- id: "7.8.4.2"
+  title: Programs start threads
+  parent: "7.8"
+  done: 2026-12-29
+- id: "7.8.5.1"
+  title: "`memory_more`, call 42"
+  parent: "7.8.5"
+  done: 2026-12-29
+- id: "7.8.5.3"
+  title: "Trial: a function of the program runs in the middle of the main thread's calculation"
+  parent: "7.8.5"
+  done: 2026-12-29
+- id: "7.8.5.5"
+  title: "`pc-link` is in `/proc`, usually as `/proc/1`, with `info` and `signals` but no `settings`"
+  parent: "7.8.5"
+  done: 2026-12-29
+- id: "7.14.1"
+  title: "`audio`: the synthesizer"
+  parent: "7.14"
+  done: 2026-12-29
+- id: "7.14.2"
+  title: "`audio`: MIDI messages to notes"
+  parent: "7.14"
+  done: 2026-12-29
+- id: "7.14.3"
+  title: "`audio`: `/dev/audio/data` plays WAV streams, all at once"
+  parent: "7.14"
+  done: 2026-12-29

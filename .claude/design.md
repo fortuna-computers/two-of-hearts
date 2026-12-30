@@ -106,7 +106,7 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
     - The late buffer is the first one seen with a network: its 10 lines were ready 1.6 us after their time, in one frame of 18,076. No frame was lost, the picture didn't shift and no byte was wrong.
     - In all of them the worst buffers while receiving started at most 4 us late, so it is the lookup that gets slower. It is not the C6's threads on the video's core, nor an L2 cache that is too small. What is left, not proven, is the PSRAM itself, busy with the packets.
   - **Receiving, and lwIP's limit after a lost packet** (measured 2026-12-28, the Wi-Fi alone): by default lwIP keeps only 4 packets after a lost one and throws the rest away (`CONFIG_LWIP_TCP_OOSEQ_MAX_PBUFS=4`), so they are sent again. Without the limit (0), 3.2 MB/s on average instead of 2.2, six runs each, and a fourth to a fifth of the packets sent again. It is off in `bringup/wifi/sdkconfig.defaults`. Then `make wifi` gave 3.7 from the Nano and 3.1 to it. Sending slower from the PC didn't help.
-  - **Stopping the link** (measured 2026-12-27, the driver `c6`, 5.8b): `eh_host_deinit()` and a new connection work, 20 times of 20: 11 ms to stop, 1.86 s to be ready again, no memory lost. Also when the C6 fell silent after it was ready. The link alone takes 87 KB of internal RAM.
+  - **Stopping the link** (measured 2026-12-27, the driver `c6`, 5.8.2): `eh_host_deinit()` and a new connection work, 20 times of 20: 11 ms to stop, 1.86 s to be ready again, no memory lost. Also when the C6 fell silent after it was ready. The link alone takes 87 KB of internal RAM.
   - After a connection in which the C6 never spoke, `eh_host_deinit()` never returns, every time: the library's thread `sdio_write` waits for the C6's first message without looking whether it should end (`eh_host_bus_sdio.c:1138`, 3.1.0). Only a restart of the computer, or a change of the library, helps.
 - **Display**: no video output, only MIPI-DSI, 2 lanes, on a 15-pin Raspberry Pi 4 style connector. The DSI bridge takes RGB888, RGB565, YUV422 or gray, no palette. The PPA has palette (CLUT) RAM in hardware, but IDF 6.1's driver doesn't support it (`ppa_blend.c:199`).
 - **USB**: Type-C is a USB-UART bridge (CH343P, whose RTS and DTR reset the chip and enter download mode) on UART0 (GPIO 37/38, also on the header), used for flashing and the PC link; it can also power the board. A transistor (Q2) lets its 5 V into the board but nothing back out to the PC. Type-A is the high-speed OTG port. GPIO 24/25 are the chip's USB Serial/JTAG by default; we use them as plain pins.
@@ -117,7 +117,7 @@ From Waveshare's documentation, the ESP32-P4 datasheet and the schematic (https:
   - **Playing** (measured 2026-12-24, `bringup/sound`, `esp_codec_dev` 1.6.2, the Nano alone, off the perfboard): 16 bits, two channels, 6 buffers of 5 ms, no gap. Real rates against `esp_timer`: 48,000.0 from the APLL, 48,000.0 on average from 160 MHz, 48,076.9 from 160 MHz divided by 13. At volume 30 the board's microphone hears a 1 kHz tone about 30 dB or more above silence, and it disappears with the amplifier off.
   - **By ear** (Andre, 2026-12-24): clean at every volume from 30 to 100 (0 dB, full-scale tone, 1 s each) and from 100 Hz to 10 kHz; the three clocks sound the same, compared without knowing which was which; no clicks when the amplifier switches in silence, and no hiss with it on.
   - **With the video and the card** (measured 2026-12-24, `bringup/sound-video`, on the perfboard): no gap in 60 s with the 960x540 video and the card being read; 6 buffers of 5 ms are enough, and the writing task, on core 0 above the reading's priority, never waited more than 5.0 ms between writes. In silence the microphone hears no clear rise from the video or the card (-65 to -72 dB in all cases, the room's noise included). Andre: sound and video seem stable.
-  - **Drive strength:** the OS must set the I2S outputs (GPIO 9, 10, 12, 13) to the weakest drive (0) before it talks to the codec. On the perfboard they disturb the I2C lines (GPIO 7, 8), above all MCLK: at IDF's default (2) about two of three readings of the codec failed, at 1 0.4%, at 0 none of 10,000. Off the perfboard the default worked (2.6a).
+  - **Drive strength:** the OS must set the I2S outputs (GPIO 9, 10, 12, 13) to the weakest drive (0) before it talks to the codec. On the perfboard they disturb the I2C lines (GPIO 7, 8), above all MCLK: at IDF's default (2) about two of three readings of the codec failed, at 1 0.4%, at 0 none of 10,000. Off the perfboard the default worked (2.6.1).
 - **Storage**: microSD, 4-bit SDIO (GPIO 39-44), powered from LDO 4 through a switch: GPIO 45 low, or not driven, is on; high is off. Measured 2026-12-23 (`bringup/sd`), with a 32 GB SDHC card, 16 MB files in blocks of 64 KB, all data right:
 
   | Clock | Buffer | Write MB/s | Read MB/s |
@@ -174,9 +174,9 @@ The full pinout is in `pinout.md`; this is what lies outside video (`modules/ker
   - **The full-speed bit** (`HCFG.fslssupp`): without it the hub runs at high speed and the library refuses both devices. The library clears it twice each time the device in the board's own port (the hub, or a keyboard without one) leaves; unplugging behind the hub doesn't touch it. The check every 10 ms set it again in time, 10 times out of 10.
   - **The preamble bit** (`USB_UTMI.fc_06.pre_hphy_lsie`): a low-speed device behind a full-speed hub needs a preamble before each packet, and the chip's transceiver sends it only with this bit, which IDF never sets. Without it the mouse failed at its first request (`CHECK_SHORT_DEV_DESC`), 3 times out of 3; with it, it was found 8 out of 8. From [esp-usb issue 689](https://github.com/espressif/esp-usb/issues/689), where it was tried on chip revision 1.3; ours is 3.2.
   - **RAM:** 26 KB of internal RAM once started, 39 KB with the hub and both devices (the test's own queue and tasks included). The same amount was free before and after the unpluggings.
-  - **For the driver:** a device may have several interfaces (this keyboard has three), and a report with no bytes can arrive when the hub leaves. The library doesn't tell clients about hubs, nor which hub a device is on, only its port. Stopping the library (5.7b) works, 80 times out of 80, if its own thread switches the port off, and only while no device is being added (`modules/kernel/drivers.md`). A request that a device refuses gives `ESP_OK`: `hid_class_request_get_report` then gives a nonsense length (this mouse refuses it).
+  - **For the driver:** a device may have several interfaces (this keyboard has three), and a report with no bytes can arrive when the hub leaves. The library doesn't tell clients about hubs, nor which hub a device is on, only its port. Stopping the library (5.7.2) works, 80 times out of 80, if its own thread switches the port off, and only while no device is being added (`modules/kernel/drivers.md`). A request that a device refuses gives `ESP_OK`: `hid_class_request_get_report` then gives a nonsense length (this mouse refuses it).
 - **Ethernet and the BOOT button share GPIO 35** (TXD1). With Ethernet running, BOOT can't be a runtime button as it was for Ace's kshell.
-- **Clock battery.** The board's connector charges its cell from 3.3 V through a Schottky diode (D2) with no resistor, so about 3 V: an ML2032 (rechargeable, 3 V) fits. Never a CR2032 (not rechargeable) or a LIR2032 (needs 4.2 V). But a cell probably can't keep the time on the unmodified Nano. Not proven: no cell and no real power-off was tried. Measured 2026-12-24, with the 3.3 V on (`bringup/clock`): holding the reset line low for 5 s restarts the RTC counter and erases the low-power registers, the same as a power-on (reset reason 1), with the switch to the battery on automatic or off, six times out of six in each. A software restart (reason 12) keeps both. So the RESET button, and the PC's reset over the serial port, lose the time too. The crystal runs at -39 to -41 ppm, about 3.5 s a day. Why (read 2026-12-23): low on the chip's reset line (EN, `CHIP_PU`) resets the whole chip, and the Nano ties EN to the main 3.3 V (R39, 10k), not to the battery, so EN falls with the power. Holding it up from the cell would drain about 0.3 mA through R39, days instead of years. The chip can switch to the battery by itself while awake (`PMU_HP_SLEEP_VDDBAT_MODE` = 2, in Espressif's "ESP32-P4 Battery Backup Solution"), but ESP-IDF 6.1.1 does it only for deep sleep. Espressif's hardware guide puts the reset threshold at 0.25 x VDD_BAT, so EN at 0 V should count as a reset on the cell too; its page shows the clock surviving only a power-off in deep sleep, and doesn't mention EN. Next: 2.9b.
+- **Clock battery.** The board's connector charges its cell from 3.3 V through a Schottky diode (D2) with no resistor, so about 3 V: an ML2032 (rechargeable, 3 V) fits. Never a CR2032 (not rechargeable) or a LIR2032 (needs 4.2 V). But a cell probably can't keep the time on the unmodified Nano. Not proven: no cell and no real power-off was tried. Measured 2026-12-24, with the 3.3 V on (`bringup/clock`): holding the reset line low for 5 s restarts the RTC counter and erases the low-power registers, the same as a power-on (reset reason 1), with the switch to the battery on automatic or off, six times out of six in each. A software restart (reason 12) keeps both. So the RESET button, and the PC's reset over the serial port, lose the time too. The crystal runs at -39 to -41 ppm, about 3.5 s a day. Why (read 2026-12-23): low on the chip's reset line (EN, `CHIP_PU`) resets the whole chip, and the Nano ties EN to the main 3.3 V (R39, 10k), not to the battery, so EN falls with the power. Holding it up from the cell would drain about 0.3 mA through R39, days instead of years. The chip can switch to the battery by itself while awake (`PMU_HP_SLEEP_VDDBAT_MODE` = 2, in Espressif's "ESP32-P4 Battery Backup Solution"), but ESP-IDF 6.1.1 does it only for deep sleep. Espressif's hardware guide puts the reset threshold at 0.25 x VDD_BAT, so EN at 0 V should count as a reset on the cell too; its page shows the clock surviving only a power-off in deep sleep, and doesn't mention EN. Next: 2.9.2.
 
 ### Mounting
 
@@ -214,7 +214,7 @@ List in DECISIONS "Chip features the kernel supports". What is known to need tho
 
 - **High-speed USB**: excludes keyboards and mice behind the hub (Espressif's host has no transaction translator). `fsls_only` is set when the host is installed, so the kernel has to choose a speed, or reinstall the host to change it.
 - **Ethernet**: shares GPIO 35 with BOOT; IDF's generic driver works for its PHY (DECISIONS "Ethernet driver in the tests"; "Network" above).
-- **PPA**: IDF 6.1's driver has no 8-bit palette format, but on revision 3 it can fill rectangles in 8-bit gray, which our indexes can pass for; scaling (bilinear) and blending would mix indexes. The 2D-DMA copies rectangles of 8-bit pixels. Both work during the video (2.2e, `modules/kernel/video.md` "Bring-up"); the copy uses a private IDF header (`esp_private/async_memcpy_dma2d.h`).
+- **PPA**: IDF 6.1's driver has no 8-bit palette format, but on revision 3 it can fill rectangles in 8-bit gray, which our indexes can pass for; scaling (bilinear) and blending would mix indexes. The 2D-DMA copies rectangles of 8-bit pixels. Both work during the video (2.2.5, `modules/kernel/video.md` "Bring-up"); the copy uses a private IDF header (`esp_private/async_memcpy_dma2d.h`).
 - **JPEG**: works in RGB, YUV or gray, not palette indexes.
 
 ### Platforms
@@ -222,11 +222,11 @@ List in DECISIONS "Chip features the kernel supports". What is known to need tho
 The portable kernel runs on the ESP32-P4 and, emulated, on the PC (DECISIONS); a PC that boots it directly must stay possible.
 
 - **Threads, locks and time** come from the platform, through a small interface, `kernel/platform.h` (DECISIONS "The platform interface"; the calls are in `doc/internals/platform.md`).
-  - Programs run on the Nano, one that crashes ends alone, and they can be stopped and paused (5.1c; `doc/internals/nano.md` "Programs").
+  - Programs run on the Nano, one that crashes ends alone, and they can be stopped and paused (5.1.3; `doc/internals/nano.md` "Programs").
 
-- **The kshell button**: the platform tells the kernel "the user asked for kshell"; on the Nano it is BOOT (DECISIONS "The kshell button is in the platform interface"). It calls `kshell_ask` (4.2d; BOOT in 4.2i).
+- **The kshell button**: the platform tells the kernel "the user asked for kshell"; on the Nano it is BOOT (DECISIONS "The kshell button is in the platform interface"). It calls `kshell_ask` (4.2.4; BOOT in 4.2.9).
 
-- **Memory protection** is a compile-time option (DECISIONS). The kernel says which areas a program may use; the platform enforces it. On the P4 that means program (user) mode and the PMP. ESP-IDF 6.1 runs everything in machine mode and already uses part of the PMP's list ("Memory of a program" below), so ours replaces it. The trial (5.1d1) worked.
+- **Memory protection** is a compile-time option (DECISIONS). The kernel says which areas a program may use; the platform enforces it. On the P4 that means program (user) mode and the PMP. ESP-IDF 6.1 runs everything in machine mode and already uses part of the PMP's list ("Memory of a program" below), so ours replaces it. The trial (5.1.4.1) worked.
 - **Calls to the kernel** go through one gate: a trap when protection is on, a direct call when it is off. The program says which call it wants by number (DECISIONS "Programs and the gate (6.2)").
 
 ### Emulator
@@ -272,7 +272,7 @@ The smaller choices (DECISIONS "The emulator's defaults"):
 14. Faults for tests: caused from outside, with nothing for it in the emulator (DECISIONS "No `/dev/emulator`: tests cause faults from outside").
 
 To test early:
-- Ending a program that is stuck in a loop, loading and memory checks: tried on 2026-12-25 in a scratch program on Andre's Pi, for 6.2 (nothing in the repository; planned in 6.2a-6.2c):
+- Ending a program that is stuck in a loop, loading and memory checks: tried on 2026-12-25 in a scratch program on Andre's Pi, for 6.2 (nothing in the repository; planned in 6.2.1-6.2.3):
   - **Ending works**: a signal to the thread, whose handler returns to kernel code with `siglongjmp`. If the thread is inside a kernel call, the handler does nothing and the gate leaves at the end of the call. 8,000 programs ended while calling the kernel in a loop, six runs, no hang. The thread must count as "in the kernel" until its way out (`sigsetjmp`) is set, or it hangs. Programs can't use Linux's C library: one ended while holding its locks would block the emulator.
   - **Crashes work**: a bad write and a stack overflow end only that program; `addr2line` on the program's file gives the function and line.
   - **Loading** with `dlopen` from a file in memory (`memfd_create`), opened as `/proc/<process number>/fd/<n>`. With `self` in the path, `gdb` hangs. Keep the descriptor open while the program runs: if its number is reused, two copies of a program share their variables. Link with `-nostdlib -Wl,-Bsymbolic -Wl,-z,now`; `RTLD_NOW`.
@@ -527,7 +527,7 @@ What he would like it to do (Andre, 2026-12-26):
 9. Show memory, the heaps, the tasks and the processes, as Ace's kshell did.
 10. Look into one process, such as at its memory.
 
-The list of drivers and modules shows for each its state, how many errors and restarts it had since start, and the last error with its time, such as `sd: working, 40 errors, 40 restarts, last: no answer, 3 min ago` (DECISIONS "Drivers and modules count their errors"). Built by 4.1a.
+The list of drivers and modules shows for each its state, how many errors and restarts it had since start, and the last error with its time, such as `sd: working, 40 errors, 40 restarts, last: no answer, 3 min ago` (DECISIONS "Drivers and modules count their errors"). Built by 4.1.1.
 
 The details of a driver or module come from the table of its values (DECISIONS "Each driver and module has a table of its values"): `show sound` prints them, `set sound.volume 40` changes one. A row can be a list, such as the open files or connections: kshell follows it item by item.
 
@@ -609,7 +609,7 @@ How it reaches things (DECISIONS "How kshell reaches things"):
 
 ### The kernel modules
 
-The modules above the drivers (DECISIONS "The list of kernel modules"). They are designed one by one, in the order of `TASKS.md` section 7. No driver has the name of a module (DECISIONS "Names of drivers and modules"):
+The modules above the drivers (DECISIONS "The list of kernel modules"). They are designed one by one, in the order of the group 7 of `.claude/tasks.yaml`. No driver has the name of a module (DECISIONS "Names of drivers and modules"):
 
 | Module | Responsibility |
 |---|---|
@@ -629,7 +629,7 @@ The modules above the drivers (DECISIONS "The list of kernel modules"). They are
 | `introspection` | Kernel calls, for debugging only, that give the values and actions of every driver and module to one debugging program in the GUI and to the PC link (7.18) |
 | `i2c` | `/dev/i2c`: exchanges with the chips on the bus, for programs. Its driver is `i2c_bus` |
 | `system` | The small ones: `/dev/clock`, `power`, `random`, `null`, `log` |
-| `pc-link` | The board's side of the PC link: carries out the calls that the PC asks for, and runs tests ("PC link" below; section 3 of `TASKS.md`). Over the Type-C cable, or a socket in the emulator |
+| `pc-link` | The board's side of the PC link: carries out the calls that the PC asks for, and runs tests ("PC link" below; the group 3 of `.claude/tasks.yaml`). Over the Type-C cable, or a socket in the emulator |
 
 Not in the list: the kernel utilities, reusable code for drivers and modules (DECISIONS "Kernel utilities"), the drivers' common part, the platform interface, the log and crash code (below the modules); kshell (beside them).
 
@@ -652,7 +652,7 @@ Kernel calls with which one program in the GUI, and the PC over its link, look i
 
 ### The module `process`
 
-Tasks 7.8a1 to 7.8e5. Design finished 2026-12-28 (Andre); the calls and the later decisions: `modules/kernel/process.md`. Its folders: "Communication between programs (IPC)" below.
+Tasks 7.8.1.1 to 7.8.5.5. Design finished 2026-12-28 (Andre); the calls and the later decisions: `modules/kernel/process.md`. Its folders: "Communication between programs (IPC)" below.
 
 - **Starting a program**: `process_start(&description, &number)` (DECISIONS "A program is started by a call of its own"). The description has the program's path, `args`, `folder`, `env`, and what it inherits: resources that the parent has open, each with a label: the standard `input`, `output` and `error`, and any others. The program asks for each by its label (`modules/kernel/process.md` "Inherited resources are a label and something open"). Pipes are streams that the shell creates in its own folder (DECISIONS).
 - **When its parent ends**, a program goes on, with `parent` 0, unless it was started with `ends_with_parent` (DECISIONS "Programs go on when their parent ends, unless started with `ends_with_parent`").
@@ -664,7 +664,7 @@ Tasks 7.8a1 to 7.8e5. Design finished 2026-12-28 (Andre); the calls and the late
 - **Threads**: `thread_start` gives the thread's function a pointer (`modules/kernel/process.md` "A thread gets a pointer, not a list of resources"). The end of the main function ends the program.
 - **`pc-link`** has a number and a folder, with `signals`, so the PC is a parent like any other; kshell isn't a process (DECISIONS "`pc-link` has a folder in `/proc`, kshell doesn't").
 - **Memory**: `memory_more` gives the next piece; at most 8 areas with memory protection.
-- **Interrupting the main thread** (trial 7.8e3, 2026-12-29): it works on the PC and on the Nano with memory protection. Without protection it wasn't tried. Claude recommends building it whole, on both (OPEN_QUESTIONS); the trial's code is only in the local branch `trial/7.8e3` of the Raspberry Pi.
+- **Interrupting the main thread** (trial 7.8.5.3, 2026-12-29): it works on the PC and on the Nano with memory protection. Without protection it wasn't tried. Claude recommends building it whole, on both (OPEN_QUESTIONS); the trial's code is only in the local branch `trial/7.8e3` of the Raspberry Pi.
   - **How, on the PC**: a second Linux signal, whose handler runs on the program's own stack and calls the function. Linux keeps the registers. About 45 lines.
   - **How, on the Nano**: who asks writes the registers that a function may change (208 bytes) on the program's stack, and makes the thread go on in a few instructions on the gate's page. They keep the floating-point registers and call the function; then an `ecall` asks the kernel to put all back. The kernel reads the hardware loops' registers, which a program can't. About 240 lines.
   - **Registers**: 100,000 interruptions of a calculation with integers, floating point and (Nano) a hardware loop, with no wrong result on either.
@@ -739,7 +739,7 @@ All decided, except what is marked "to define" or "to test":
 - `/dev/keyboard/events`: key events as short text (DECISIONS), for one reader. The codes, the repeats and the rest: `modules/kernel/input.md`.
 - `/dev/mouse/events`: one short text message per event (DECISIONS), with steps or, for tests, a position (DECISIONS "The mouse can also give a position").
 - A device with settings is a folder with its data and its `settings` (DECISIONS).
-- `/dev/bluetooth`: `nearby`, `paired`, `settings` and `first_keyboard`. How a program pairs, the start without a keyboard, and kshell's `pair`: `modules/kernel/bluetooth.md`. Tested with one keyboard (2.4c, "Radio").
+- `/dev/bluetooth`: `nearby`, `paired`, `settings` and `first_keyboard`. How a program pairs, the start without a keyboard, and kshell's `pair`: `modules/kernel/bluetooth.md`. Tested with one keyboard (2.4.3, "Radio").
 - `/dev/i2c`: a folder for each chip, such as `0x68`, with `registers` (a block) and `data` (a stream). The codec and the monitor can only be read (`modules/kernel/i2c.md`).
 - `/net/wifi`: `nearby` and `known`, as Bluetooth (DECISIONS).
 - `/dev/audio`: `midi` for notes and the beep, `data` for samples as a WAV stream, and `settings`; the kernel mixes what several programs play: `modules/kernel/audio.md`.
@@ -748,14 +748,14 @@ All decided, except what is marked "to define" or "to test":
 
 A program starts with 64 KB and grows in pieces, each twice the one before (DECISIONS). Shared blocks are apart.
 
-**Memory protection: the trial** (measured 2026-12-27, `bringup/protection`, IDF 6.1.1, core 0). It works whole: a program in user mode reaches only its code, variables and stack. Two things of ours are needed, the chip's module of permissions (PMS) and a table of vectors, both small. Andre's answer: build all of it (`modules/kernel/platform.md` "Memory protection after the trial (5.1d2)").
+**Memory protection: the trial** (measured 2026-12-27, `bringup/protection`, IDF 6.1.1, core 0). It works whole: a program in user mode reaches only its code, variables and stack. Two things of ours are needed, the chip's module of permissions (PMS) and a table of vectors, both small. Andre's answer: build all of it (`modules/kernel/platform.md` "Memory protection after the trial (5.1.4.2)").
 - **Refused**, each as a fault with the address: reading and writing the kernel's variables, both heaps, another program's memory and the kernel's code, also through the addresses without cache; the flash, address 0, the peripherals' registers and the interrupt controller; jumping into the kernel, another program or its own variables and stack; writing its own code or outside its part of the stack; machine-mode instructions. For some registers the fault's `mepc` is one instruction off, but the address is right.
 - **What the bootloader locks**, on core 0 only: entries 0 to 3 and 27. On core 1 it leaves the list empty.
   - 0, the interrupt controller: closed to user mode anyway, by the controller itself.
   - 1, the core's own modules (stack guard, cache, monitors): open to programs. Clearing user mode's bits for them in `PMS_CORE0_UM_HP_PERI_PMS_REG0_REG` closes it, so no bootloader of ours is needed. Tried on the stack guard's module; the bits of the cache and the others were cleared too, but not tried one by one.
   - 2 and 3, the ROM: programs can read and run it. It has no secrets.
 - **The list that worked**, all unlocked: 5 and 6 the program's code (`TOR`, read and run), 7 its variables, which begin where the code ends (read and write), 8 and 9 its stack (read and write), 10 the peripherals' registers (nothing, hiding 27). Every other entry is empty: user mode is refused what no entry has. A "refuse everything" entry must not be there, since it would also switch off the kernel's entries after it.
-- **Entries left**: 21. The shared page of the gate takes 1, and the lock of the kernel's own code and constants 8, as today. The kernel's code in the internal memory takes 4 more (5.1d2). So 8 stay for a program's further pieces of memory (7.8), one each, if their sizes are powers of two and aligned.
+- **Entries left**: 21. The shared page of the gate takes 1, and the lock of the kernel's own code and constants 8, as today. The kernel's code in the internal memory takes 4 more (5.1.4.2). So 8 stay for a program's further pieces of memory (7.8), one each, if their sizes are powers of two and aligned.
 - **The lock of the kernel's code** (`protection.c`) also holds for programs: they can't write there, but can read it and run it, without the kernel's rights. The chip has no register to make it the kernel's only (`mseccfg`).
 - **Interrupts and changes of thread**: two programs that check their memory, registers and floating point, a kernel thread and a timer, 60 s and 331,000 changes, nothing damaged. Hardware loops work too. FreeRTOS gives the next thread the `mstatus` of the interrupted one, and with it its mode: with IDF's vectors, `--wrap=vTaskSwitchContext` must keep each thread's own (`traps.S`). With ours it isn't needed, as FreeRTOS never sees user mode.
 - **A wild `sp`**: with IDF's vectors, 172 bytes of the kernel's memory were damaged. With ours, none, also with `sp` at 0 or in the peripherals, and `gp` and `tp` can have anything. 21 instructions on the way in and 16 on the way back (4 more for an interrupt of the kernel): `mscratch` holds the kernel's part of the stack while a program runs, the registers go there, and IDF's handlers go on as always.
@@ -852,7 +852,7 @@ Requests:
 
 The emulator uses the same packets and code, over its local socket, which carries all that the cable does (`modules/kernel/pc-link.md` "In the emulator the socket is the whole cable").
 
-The calls one by one, and how what the PC started ends: `modules/kernel/pc-link.md`, "Small choices of the calls for resources (3.5c)".
+The calls one by one, and how what the PC started ends: `modules/kernel/pc-link.md`, "Small choices of the calls for resources (3.5.3)".
 
 ### Window manager
 
@@ -862,10 +862,10 @@ Split between the kernel and an application, which also manages the fonts (DECIS
 - **Input**: the kernel delivers keys and clicks to the right window; the WM chooses the focus and gets the clicks on title bars and its own shortcuts.
 - **Mouse pointer**: drawn by the kernel, so it stays smooth when the WM is busy.
 
-- **Offscreen window buffers** (decided: DECISIONS "The module `windows`"; how they are copied is still a proposal. Andre's idea, 2026-12-23: use the 2D acceleration for them). Each window's framebuffer (DECISIONS "Windows are split between the kernel and the WM") stays whole in PSRAM, and the kernel copies to the screen only the visible rectangles that changed. Moving or uncovering a window needs no redrawing by its program. The 2D-DMA would make the copies, with `memcpy` for small rectangles and as the fallback (measured in 2.2e, `modules/kernel/video.md` "Bring-up").
+- **Offscreen window buffers** (decided: DECISIONS "The module `windows`"; how they are copied is still a proposal. Andre's idea, 2026-12-23: use the 2D acceleration for them). Each window's framebuffer (DECISIONS "Windows are split between the kernel and the WM") stays whole in PSRAM, and the kernel copies to the screen only the visible rectangles that changed. Moving or uncovering a window needs no redrawing by its program. The 2D-DMA would make the copies, with `memcpy` for small rectangles and as the fallback (measured in 2.2.5, `modules/kernel/video.md` "Bring-up").
   - Memory is no problem: a window of 960x540 takes 518 KB.
-  - Speed is the limit. At 960x540 the 2D-DMA may copy up to 18 MB/s, in small pieces spread evenly (2.2e). By calculation, at that speed a 480x270 window takes 7 ms and the whole screen 29 ms, so only what changed is copied.
-  - Dragging a 480x270 window at 60 steps/s works with the 2D-DMA (2.2e): 4.9 ms per step in pieces without pauses, no buffer late, but the slowest at 90.7% of its time, just over the 90% rule. Some tearing when the window is at the top of the screen. With `memcpy` lines come out wrong.
+  - Speed is the limit. At 960x540 the 2D-DMA may copy up to 18 MB/s, in small pieces spread evenly (2.2.5). By calculation, at that speed a 480x270 window takes 7 ms and the whole screen 29 ms, so only what changed is copied.
+  - Dragging a 480x270 window at 60 steps/s works with the 2D-DMA (2.2.5): 4.9 ms per step in pieces without pauses, no buffer late, but the slowest at 90.7% of its time, just over the 90% rule. Some tearing when the window is at the top of the screen. With `memcpy` lines come out wrong.
   - A game at 2x in a window (18.4 MB/s at 60 frames/s) doesn't fit: the palette lookup would read it directly from its own buffer and double it (`modules/kernel/video.md` "Open design questions").
 
 - **How a test on the PC gets the list of widgets** of a program or of the WM (DECISIONS "Tests find widgets by name, and click them with the mouse"): to design with the WM or the widget library (Andre, 2026-12-27). Andre likes this idea, not decided: the library creates a stream in the program's folder, such as `/proc/12/widgets`, and answers a question written there between two events, with the list of that moment. It costs almost nothing while nobody asks, and no answer means that the window is frozen. The alternative: a database there, always kept up to date, which can be read even when the program is stuck.

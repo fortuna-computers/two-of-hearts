@@ -53,7 +53,7 @@ Decisions, "What concerns only the network is in the tree, not in calls".
 
 ## Code map
 
-(7.15b creates it.)
+(7.15.2 creates it.)
 
 ## Decisions
 
