@@ -140,6 +140,23 @@ on is false
 They count at once, and the computer remembers them. In `/settings/system` they have the same names, in `bluetooth`,
 and a change made there counts only when the computer starts again. Pairing itself isn't built yet.
 
+### Wi-Fi
+
+| Setting | |
+|---|---|
+| `/net/wifi/settings on` | whether the Wi-Fi radio is on: `true` at first |
+| `/net/wifi/settings country` | where you are, in two capital letters, such as `BR`: it decides the channels that Wi-Fi may use. Empty at first |
+
+```
+kshell> set /net/wifi/settings country BR
+country is "BR"
+```
+
+Both count at once. A new country cuts the connection for some seconds. `set net.wifi_on no` turns the radio off too.
+
+In `/settings/system` they are `wifi_on` and `wifi_country`, in `net`. The networks that the computer joins aren't kept
+through a restart yet.
+
 ## Passwords
 
 `/settings/secrets` has the passwords that the computer keeps. You look at it and change it as the others, but its file

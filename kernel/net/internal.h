@@ -45,5 +45,6 @@ void net_set_time(uint64_t (*now_us)(void));
 void net_connections_changed(Protocol protocol, const char *name);
 void net_servers_changed(Protocol protocol, uint16_t port);
 void net_interfaces_changed(const char *name);
+void net_wifi_changed(void); /* /net/wifi itself */
 
 #endif

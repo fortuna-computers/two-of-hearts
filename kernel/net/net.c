@@ -20,6 +20,7 @@
 #include "net/search.h"
 #include "net/server.h"
 #include "net/udp.h"
+#include "net/wifi.h"
 #include "part.h"
 #include "platform_limits.h"
 #include "resolver.h"
@@ -48,6 +49,7 @@ typedef enum {
     FOLDER_NAMES,
     FOLDER_PING,
     FOLDER_INTERFACES,
+    FOLDER_WIFI,
     FOLDERS
 } FolderNumber;
 static Resource *folders;
@@ -147,6 +149,12 @@ void net_interfaces_changed(const char *name)
 {
     if (folders)
         resolver_changed(&folders[FOLDER_INTERFACES], name);
+}
+
+void net_wifi_changed(void)
+{
+    if (folders)
+        resolver_changed(&folders[FOLDER_NET], "wifi");
 }
 
 /* ---- The thread ---- */
@@ -312,6 +320,8 @@ static Error list_net(Names *names, const Details *details)
 
     for (size_t i = 0; i < sizeof inside / sizeof inside[0] && e == OK; i++)
         e = names_add(names, inside[i], details);
+    if (e == OK && net_wifi_is_there())
+        e = names_add(names, "wifi", details);
     return e == OK ? names_add(names, "settings", &(Details){ .type = RESOURCE_DATABASE }) : e;
 }
 
@@ -337,6 +347,7 @@ static Error list_folder(Resource *resource, const char *inside, Names *names)
     case FOLDER_SERVER: return entries_list_ports(NET_TCP, names);
     case FOLDER_UDP_SERVER: return entries_list_ports(NET_UDP, names);
     case FOLDER_INTERFACES: return interfaces_list(names);
+    case FOLDER_WIFI: return net_wifi_list(names);
     default: return OK; /* any name can be opened there, so there is no list */
     }
 }
@@ -449,6 +460,14 @@ static Error open_interface(const char *inside, Resource **resource)
     return *inside ? interface_open(inside, resource) : give_folder(FOLDER_INTERFACES, resource);
 }
 
+/* It is there as long as its device. */
+static Error open_wifi(const char *inside, Resource **resource)
+{
+    if (!net_wifi_is_there())
+        return ERROR_FILE_NOT_FOUND;
+    return *inside ? net_wifi_open(inside, resource) : give_folder(FOLDER_WIFI, resource);
+}
+
 static Error open_settings(const char *inside, Resource **resource)
 {
     *resource = &net_settings_database;
@@ -474,6 +493,8 @@ static Error open_inside(void *instance, const char *inside, unsigned how, Resou
         return open_host(FOLDER_PING, rest, resource);
     if ((rest = rest_in("interfaces", inside)))
         return open_interface(rest, resource);
+    if ((rest = rest_in("wifi", inside)))
+        return open_wifi(rest, resource);
     if ((rest = rest_in("settings", inside)))
         return open_settings(rest, resource);
     return ERROR_FILE_NOT_FOUND;
@@ -485,6 +506,7 @@ static void settings_ready(void)
 {
     net_settings_read(); /* these may wait for the card */
     interfaces_read_settings();
+    wifi_settings_read();
     lock(&net_lock);
     net_can_save = true;
     to_give = device != NULL;
@@ -492,6 +514,7 @@ static void settings_ready(void)
     unlock(&net_lock);
     if (give)
         give_soon();
+    net_wifi_settings_ready();
 }
 
 /* ---- The part ---- */
@@ -507,6 +530,15 @@ static const Value net_values[] = {
       .item = entry_values, .help = "those of TCP and UDP; sent and received in bytes" },
     { "connections_open", VALUE_UNSIGNED, .where = &entries_count, .help = "at most 32, with the servers" },
     { "searches", VALUE_UNSIGNED, .where = &searches_count, .help = "names being looked up" },
+    { "wifi_on", VALUE_BOOL, .where = &wifi_settings.on, .change = wifi_change_on },
+    { "wifi_country", VALUE_TEXT, .where = wifi_settings.country, .change = wifi_change_country,
+      .help = "two capital letters, such as BR" },
+    { "wifi_state", VALUE_NAMED, .where = &wifi_state, .names = wifi_state_names },
+    { "wifi_network", VALUE_TEXT_POINTER, .where = &wifi_network_name, .help = "that it joins or has joined" },
+    { "wifi_nearby", VALUE_LIST, .where = &nearby_networks, .next = offsetof(NearbyNetwork, next),
+      .item = nearby_values, .help = "found by the last searches" },
+    { "wifi_known", VALUE_LIST, .where = &known_networks, .next = offsetof(KnownNetwork, next),
+      .item = known_values },
     { 0 },
 };
 
@@ -519,6 +551,7 @@ void net_init(void)
     net_settings_init();
     interfaces_init();
     searches_init();
+    net_wifi_init();
     part_register(&part);
     events_register(&events.common);
     settings_register(settings_ready);

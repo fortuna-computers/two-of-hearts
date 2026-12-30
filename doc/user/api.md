@@ -632,6 +632,8 @@ Much is done through a path, with the calls above, and so has no call of its own
 | ping another computer | open [`/net/ping/example.com`](../internals/net.md#ping) as a stream: write some bytes, and read the time |
 | know the computer's addresses, and hear when the network comes and goes | read [`/net/interfaces/ethernet`](../internals/net.md#the-computers-addresses) and `/net/interfaces/wifi` as databases, and subscribe |
 | know or change the computer's name | `name` in [`/net/settings`](../internals/net.md#the-computers-name-and-clock) |
+| join a Wi-Fi network | add it to [`/net/wifi/known`](../internals/net.md#wi-fi), and follow its `state` |
+| see the Wi-Fi networks in range | open [`/net/wifi/nearby`](../internals/net.md#nearby-networks) as a database |
 | see the connections that there are | go through `/net/tcp/connections` and `/net/udp/connections` |
 | read the log | read [`/dev/log`](../internals/system.md#devlog): the lines in memory, then the new ones |
 | write in the log | write to [`/dev/log`](../internals/system.md#writing); the kernel adds the program's name |

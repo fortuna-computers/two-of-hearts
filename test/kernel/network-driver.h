@@ -330,7 +330,7 @@ static Error set_interface_fake(Device *d, const NetworkInterface *interface)
         snprintf(text, sizeof text, "%u.%u.%u.%u/%u", interface->address.bytes[0], interface->address.bytes[1],
                  interface->address.bytes[2], interface->address.bytes[3], interface->prefix);
     note_told(interface->name, text);
-    if (e == OK) {
+    if (e == OK && strcmp(interface->name, "ethernet") == 0) {
         bool connected = fake_ethernet.connected;
         fake_ethernet = *interface;
         fake_ethernet.connected = connected;

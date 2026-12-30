@@ -2,7 +2,7 @@
 
 `/net`, by the module `net` (`kernel/net/`): programs reach other computers by path, and see every connection there.
 Today TCP and UDP, connections that a program starts and servers, names, ping, the computer's own addresses and its
-name. Joining Wi-Fi networks isn't built yet.
+name, and the Wi-Fi networks that it joins.
 
 - [Connecting](#connecting)
 - [Serving](#serving)
@@ -16,6 +16,7 @@ name. Joining Wi-Fi networks isn't built yet.
 - [Ping](#ping)
 - [The computer's addresses](#the-computers-addresses)
 - [The computer's name and clock](#the-computers-name-and-clock)
+- [Wi-Fi](#wi-fi)
 - [Errors](#errors)
 - [Looking](#looking)
 - [Inside](#inside)
@@ -376,6 +377,118 @@ These and Ethernet's address are [saved](settings.md) in `/settings/system`, in 
 there counts at the next start. If one is wrong, a line in the log says so and its default counts; if it is one of
 Ethernet's, the address is automatic.
 
+## Wi-Fi
+
+`/net/wifi` is there as long as the computer has a Wi-Fi device, and has three databases:
+
+| Path | |
+|---|---|
+| `/net/wifi/nearby` | the networks in range; only read |
+| `/net/wifi/known` | those that the computer joins; adding one joins it |
+| `/net/wifi/settings` | the radio |
+
+### Joining a network
+
+A program adds the network to `known`, and follows its `state`. This one waits until it is over:
+
+```c fragment
+static Error join(const char *password)
+{
+    Database *known;
+    Stream *changes;
+    char state[16];
+
+    Error e = db_open("/net/wifi/known", OPEN_WRITE, &known, NULL, 0);
+    if (e != OK)
+        return e; /* ERROR_FILE_NOT_FOUND: there is no Wi-Fi */
+    e = db_subscribe(known, "home", &changes);
+    if (e != OK) {
+        db_abandon(known);
+        return e;
+    }
+    db_set_empty(known, "home", DB_OBJECT);
+    db_set_text(known, "home/password", password); /* not for an open network */
+    e = db_flush(known);
+    while (e == OK) {
+        e = db_get_text(known, "home/state", state, sizeof state, NULL);
+        if (e != OK || strcmp(state, "joining") != 0)
+            break; /* "connected", or "failed", and "home/error" says why */
+        e = stream_read(changes, NULL, 0, NULL, FOREVER);
+    }
+    stream_close(changes);
+    db_abandon(known);
+    return e;
+}
+```
+
+- The flush returns at once, and the computer leaves the network that it was on. If the new one can't be joined, it
+  goes back.
+- A wrong password is only believed after 3 tries, since a weak signal looks the same. A network that isn't in range
+  fails at once, and one that doesn't answer after 35 s.
+- To set `password` again, or to add the network again, is to join it with another password. The old one is kept
+  until the new one works.
+- One that failed the first time stays there until it is removed, and isn't tried again by itself. When a ninth fails,
+  the oldest of them goes.
+- To remove a network is to forget it. If it is being joined, that is given up; if it is connected, it is left, and
+  another known one is joined.
+- A name has 1 to 32 bytes of text. As in any key, a `/` in it is written `~1`, and a `~` is `~0`.
+
+| Key of a network | |
+|---|---|
+| `password` | only to set, up to 63 bytes; without it, or empty, the network is open. Reading it is `ERROR_NOT_FOUND`, and it isn't listed |
+| `state` | `joining`, `connected`, `away`, or `failed` |
+| `error` | why, as text, such as `wrong password`. Only when `failed` |
+| `saved` | whether it will be there after a restart. Not built yet: always false |
+| `signal` | in dBm: -40 is strong, -90 almost nothing. Only when `connected` |
+
+`failed` is only of a first join or of a new password. A network that worked and can't be joined now is `away`. One
+whose new password failed is `failed` until the old one connects it again.
+
+| Error of the flush | When |
+|---|---|
+| `ERROR_BAD_REQUEST` | a name or password that is too long, or a name that is empty, not UTF-8, or with control characters; another key or type; two networks to join in one flush; or the radio is off |
+| `ERROR_IN_USE` | another first join, or one with a new password, isn't over |
+| `ERROR_NO_MEMORY` | there are 32 already |
+| `ERROR_NOT_SUPPORTED` | one is moved |
+| `ERROR_GONE` | the Wi-Fi's driver isn't working |
+
+### Coming back
+
+When the computer starts, loses its network, or the present one is removed, it searches for 4 s and joins the known
+network with the strongest signal. If that fails, the next. If it finds none of them, it tries the last one that it used, since a hidden
+network can't be found. Then it waits 1 s, 2, 4... up to 60 s, and searches again, for ever.
+
+While it is connected, it doesn't look for a stronger one.
+
+### Nearby networks
+
+The computer searches as long as somebody has `/net/wifi/nearby` open, also only to [subscribe](database.md#db_subscribe). So at
+first it is empty, and the networks come in some seconds. Each has its name as the key, with:
+
+| Key | |
+|---|---|
+| `signal` | in dBm |
+| `needs_password` | true or false |
+
+- One goes away after 60 s without being heard. There are at most 64: then a new one takes the place of the one silent for longest.
+- Networks without a name, or with one that can't be joined as above, aren't there.
+- With the radio off it is empty.
+
+### The radio
+
+`/net/wifi/settings` is [saved](settings.md) in `/settings/system`, as `net/wifi_on` and `net/wifi_country`:
+
+| Key | At first | |
+|---|---|---|
+| `on` | true | off: all known networks are `away` |
+| `country` | empty | two capital letters, such as `BR`, which decide the channels allowed. Empty: not said |
+
+- A new country counts at once: the radio goes off and on, and the network is joined again. An empty one counts
+  after a restart.
+- A first join that is cut by the radio going off, or by a restart of the driver, begins again after it.
+
+A wrong value is `ERROR_BAD_REQUEST`, another key `ERROR_NOT_FOUND`, and removing one `ERROR_NOT_SUPPORTED`.
+
 ## Errors
 
 Of opens, reads and writes. Those of creating are [above](#creating-a-connection-or-server).
@@ -403,6 +516,10 @@ addresses, port, program, bytes sent and received, and UDP messages ignored of e
 `show net`. It also has the list `interfaces`, and `name`, `set_clock` and `clock_server`, which can be changed there
 too, as in `set net.name kitchen`.
 
+Of Wi-Fi it has `wifi_on` and `wifi_country`, which can be changed; `wifi_state` (`off`, `idle`, `choosing`, `joining`,
+`connected` or `waiting`); `wifi_network`, the one that is being joined or is connected; and the lists `wifi_nearby` and
+`wifi_known`. The log tells each network that is joined, lost or refused. A password is in none of them.
+
 ## Inside
 
 | File | |
@@ -419,6 +536,10 @@ too, as in `set net.name kitchen`.
 | `udp.c` | the UDP clients and servers, with their `data`, and the answers of a server |
 | `interfaces.c` | `/net/interfaces`, and Ethernet's fixed address |
 | `net-settings.c` | `/net/settings` |
+| `wifi.c` | `/net/wifi`, and the thread `net-wifi`, which joins networks |
+| `wifi-known.c` | `/net/wifi/known` |
+| `wifi-nearby.c` | `/net/wifi/nearby` |
+| `wifi-settings.c` | `/net/wifi/settings` |
 | `changes.c` | what programs create and remove in `connections` |
 | `internal.h` | what these files share |
 
@@ -447,4 +568,11 @@ too, as in `set net.name kitchen`.
 - What the interfaces show is what the driver last told. It is asked again at each open, after its event, and after a
   change of Ethernet's address. Who subscribed is told of what is different from the last time.
 - The driver looks up few names at once, 4 on the Nano. The others wait in `search.c`.
-- Only the first network driver is used. The log tells of another.
+- Only the first network driver is used, and the first of Wi-Fi. The log tells of another.
+- Wi-Fi has a thread of its own, `net-wifi`, since it will save on the card, and connections mustn't wait for that. It
+  starts when there are both a device and the saved settings. It alone calls the driver, but for the signal; events and
+  programs only change the state, under `net_lock`, and wake it.
+- Before each join the thread calls `wifi_leave`, so that a late event of the network before isn't taken for one of the new
+  one, and asks for an automatic address.
+- One search serves `nearby` and the choice of a known network.
+- The passwords are only in the module's memory, which is cleared before it is freed.

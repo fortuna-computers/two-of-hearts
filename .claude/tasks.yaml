@@ -131,11 +131,6 @@
         - id: "7.15.7"
           title: "`net`: Wi-Fi"
           subtasks:
-            - id: "7.15.7.1"
-              title: "`net`: Wi-Fi: `nearby`, joining by adding to `known`, and trying again"
-              planned: true
-              model: opus
-              needs: ["7.15.6"]
             - id: "7.15.7.2"
               title: "`net`: known networks saved in `/settings/secrets`, with fixed addresses"
               planned: true

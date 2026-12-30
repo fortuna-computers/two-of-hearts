@@ -37,3 +37,7 @@ ethernet_address = ""
 ethernet_prefix = 24
 ethernet_gateway = ""
 ethernet_name_server = ""
+# Whether the Wi-Fi radio is on.
+wifi_on = true
+# Two capital letters, such as "BR", for the channels that are allowed there. Empty: not said.
+wifi_country = ""

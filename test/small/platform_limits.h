@@ -41,6 +41,7 @@
 #define KSHELL_WORK_STACK_SIZE (7 * 1024)  /* 4104; the thread that runs the commands */
 #define LOG_STACK_SIZE (2 * 1024)          /* 512 */
 #define NET_STACK_SIZE (2 * 1024)          /* not measured; only from the first connection on */
+#define NET_WIFI_STACK_SIZE (2 * 1024)     /* not measured; only with a Wi-Fi device */
 #define PC_LINK_STACK_SIZE (2 * 1024)      /* 632 */
 #define PC_LINK_WORK_STACK_SIZE (8 * 1024) /* 5048; an action may start drivers */
 #define PC_LINK_WORK_THREADS 1             /* that carry out the requests of the PC, from the start */
