@@ -1054,6 +1054,7 @@ names, so a new platform writes one too. The emulator has the same values as the
 | `AUDIO_STACK_SIZE` | the stack of the thread `audio` | 4 KB |
 | `DRIVERS_STACK_SIZE` | the stack of the thread `drivers` | 8 KB |
 | `FS_STACK_SIZE` | of `fs` | 8 KB |
+| `INPUT_STACK_SIZE` | of `input` | 4 KB |
 | `KSHELL_STACK_SIZE` | of `kshell` | 16 KB |
 | `KSHELL_WORK_STACK_SIZE` | of `kshell-work`, which runs the commands | 16 KB |
 | `LOG_STACK_SIZE` | of `log` | 4 KB |

@@ -1,14 +1,109 @@
 # Input
 
-From the keys that the [drivers of keyboards](drivers.md#keyboardh) send to what a program understands: the key's
-name, and the character it types. Only this part of the module `input` is built, in `kernel/input/`, and nothing uses it
-yet: `/dev/keyboard` and `/dev/mouse` come next.
+The module `input` joins all [keyboards](drivers.md#keyboardh) in one stream of short texts, `/dev/keyboard/events`, with
+the name of each key and the character it types. It is in `kernel/input/`. `/dev/mouse` comes next.
 
+- [/dev/keyboard/events](#devkeyboardevents)
+- [Reading](#reading)
+- [Writing](#writing)
+- [Repeats, locks and keyboards that go away](#repeats-locks-and-keyboards-that-go-away)
+- [The part input](#the-part-input)
 - [Layouts](#layouts)
 - [Dead keys](#dead-keys)
 - [Names of the keys](#names-of-the-keys)
 - [input/key.h](#inputkeyh)
 - [input/layout.h](#inputlayouth)
+- [Inside](#inside)
+
+## /dev/keyboard/events
+
+Each message is one event, without a newline:
+
+```
+KEY SIGN HELD [space CHARACTER]        nothing between the first three
+```
+
+| Typed | Messages |
+|---|---|
+| `a` | `A+ a`, `A- a` |
+| `a`, held for a while | `A+ a`, `A* a`, `A* a`, `A- a` |
+| `A`, with the left Shift | `LS+s`, `A+s A`, `A-s A`, `LS-` |
+| Ctrl+Alt+Delete | `LC+c`, `LA+ca`, `DL+ca`, `DL-ca`, `LA-c`, `LC-` |
+| Space | `SP+  `, `SP-  ` |
+| `+`, on a German keyboard | `++ +`, `+- +` |
+
+- KEY is the key's [name](#names-of-the-keys), which follows the [layout](#layouts).
+- SIGN is `+` when it is pressed, `*` when it repeats and `-` when it is released. A key's name may be a sign too, so
+  look for the sign from the second byte on: the first is always of the name.
+- HELD is what is held after the event, of all keyboards: `s` Shift, `c` Ctrl, `a` Alt, `w` Windows, in this order. The
+  right Alt isn't there in layouts that have third characters on it.
+- CHARACTER is one, in UTF-8, or none. A release has that of its press, even if Shift was released in between.
+- A message has at most 16 bytes.
+
+A program that wants text takes the characters of `+` and `*`. A game takes `+` and `-`, and ignores `*`.
+
+## Reading
+
+```c fragment
+Stream *keys;
+char text[16];
+size_t size;
+
+stream_open("/dev/keyboard/events", OPEN_READ, &keys, 0);
+while (stream_read(keys, text, sizeof text, &size, FOREVER) == OK)
+    printf("%.*s\n", (int)size, text);
+```
+
+- **Only one reads.** The open of a second one is `ERROR_IN_USE`, until the first one closes. The actions `find` and
+  `read` of [`do resolver`](resolver.md#looking-and-commanding) open it to read too, so they are refused as well.
+- **With nobody reading, events are dropped**, so a new reader starts with none. It doesn't get the release of a key
+  that was pressed before, but a Shift that was already held counts.
+- **A reader that falls behind** by more than 64 messages loses all of them. The next read is `ERROR_STREAM_LOST`,
+  once. After it come the releases of every key that this reader takes for held, without HELD. When such a key is
+  really released, nothing more is said.
+
+## Writing
+
+Anyone can open it with `OPEN_WRITE`, also while somebody reads, and as many as want to: a program on the PC types so.
+What they write goes to the reader as it is. The layout doesn't matter, so a test can type any character.
+
+```c fragment
+stream_open("/dev/keyboard/events", OPEN_WRITE, &typist, 0);
+stream_write(typist, "A+ é", 5, NULL, FOREVER);
+stream_write(typist, "A- é", 5, NULL, FOREVER);
+```
+
+- It can't be read through this open: `ERROR_NOT_SUPPORTED`.
+- One write is one message. If it isn't one, it is `ERROR_BAD_REQUEST`: KEY must be one character or a name of the
+  [table](#names-of-the-keys), and CHARACTER can't be a control character. HELD can be in any order.
+- When 64 messages wait, a write waits for room, up to its limit. Without a reader it is `OK` at once.
+- What is written doesn't change what the keyboards hold, nor their locks.
+- Those who write can hold 16 keys, all together; one more press is `ERROR_BAD_REQUEST`. When the last of them closes,
+  the keys that are still held are released, without HELD.
+
+## Repeats, locks and keyboards that go away
+
+- **Repeats**: only the last key pressed repeats, after 500 ms, 30 times per second. It stops when it is released, when
+  another key is pressed, or when Shift, Ctrl, Alt or Windows is released. Those four, the locks and dead keys never
+  repeat. A repeat isn't sent while another message waits, so a slow reader doesn't go on typing afterwards.
+- **Locks**: Num Lock is on at the start. The lights of all keyboards show the same.
+- **All keyboards are one**: Shift on one and a letter on the other give a capital. The same key held on two gives two
+  presses and two releases. At most 32 keys can be held; the others are ignored.
+- **A keyboard that goes away** releases what it held. This is so too when [kshell](kernel-kshell.md) opens and
+  borrows the keyboards. The locks stay.
+
+## The part input
+
+| Value | |
+|---|---|
+| `layout` | one of the [settings](#layouts), `us` at first |
+| `repeat_delay` | ms until the first repeat, 100 to 2000 |
+| `repeat_rate` | repeats per second, up to 60; 0: none |
+| `keyboards` | how many are connected |
+| `keyboard_in_use` | somebody reads `/dev/keyboard/events` |
+| `lost` | times that the reader fell behind; the log has a line for each |
+
+The first three can be changed, such as with `set input.layout br` in kshell, and last until the computer restarts.
 
 ## Layouts
 
@@ -88,7 +183,7 @@ A key that isn't here and types nothing, such as those of the volume, has no nam
 
 `kernel/input/key.h`. It keeps nothing but what the caller gives it, and needs no lock.
 
-In both functions, `held` says which of the keys 224 to 231 are held, one `LAYOUT_MOD_` bit for each, and `locks` which
+In the functions below, `held` says which of the keys 224 to 231 are held, one `LAYOUT_MOD_` bit for each, and `locks` which
 locks are on, with `LAYOUT_LOCK_` bits.
 
 ### key_name
@@ -113,6 +208,23 @@ The character that the press of a key types, or 0. Call it for every press, in o
 
 `DeadKey` is all zeros at the start. Make it so again after a change of layout, or an accent of the old one
 goes on the next character.
+
+### key_is_fixed_name
+
+```c fragment
+bool key_is_fixed_name(const char *name);
+```
+
+Whether it is one of the [table](#names-of-the-keys), such as `DL`, and not what is printed on a key.
+
+### key_modifier, key_lock
+
+```c fragment
+unsigned key_modifier(uint16_t key);
+unsigned key_lock(uint16_t key);
+```
+
+The `LAYOUT_MOD_` bit of Shift, Ctrl, Alt or Windows, and the `LAYOUT_LOCK_` bit of a lock's key. 0 for any other key.
 
 ## input/layout.h
 
@@ -151,3 +263,20 @@ uint16_t layout_compose(uint16_t mark, uint16_t base);
 ```
 
 What a dead key's mark makes of a character, or 0 if nothing.
+
+## Inside
+
+```
+drivers --> queue of 64 --> thread "input" --> queue of 64 messages --> the reader
+        key_event            typing_moved           events.c      ^
+        (interrupts too)     keyboard.c                           +-- those who write
+```
+
+- `input.c` has the events of the drivers, which may come in interrupts and only go in a queue, the thread that
+  empties it, the lights and the part. If that queue is full, all keys count as released.
+- `keyboard.c` makes the messages. It takes the time as an argument, so tests need no waiting.
+- `events.c` is the stream. A module can't tell who calls `read`, so the reader and those who write get two different
+  resources. It counts rounds: a new one begins at each open and at each loss. Each held key remembers the round in which
+  its press was told, and its release is sent only in the same one.
+- `message.c` makes the texts, and checks those that are written.
+- `input_layout` (`input/input.h`) gives the layout chosen, without a lock.

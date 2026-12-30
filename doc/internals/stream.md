@@ -6,7 +6,8 @@ module: a stream, a [stream in memory](memory-stream.md), such as a pipe, a [fil
 [text](database.md#as-text) is read and written as a file. To read any part of a file, there is also [block.h](block.md).
 
 The streams of the OS are [`/dev/audio/data`](audio.md#devaudiodata), which plays samples,
-[`/dev/audio/midi`](audio.md#devaudiomidi), which plays notes, the plain bytes of an
+[`/dev/audio/midi`](audio.md#devaudiomidi), which plays notes,
+[`/dev/keyboard/events`](input.md#devkeyboardevents), the keys that are typed, the plain bytes of an
 [I2C chip](i2c.md#plain-bytes), and those that somebody creates in [`/shared`](ipc.md).
 
 - [Bytes and messages](#bytes-and-messages)

@@ -185,7 +185,8 @@ structs) and `ERROR_TEST_FAILED` ([one of the kernel's tests](emulator.md#how-a-
 
 Two come only from the module [audio](audio.md#devaudiodata): `ERROR_TOO_MANY_OPEN` and `ERROR_SOUND_FORMAT`.
 One comes only from [settings](settings.md#errors): `ERROR_SETTINGS_NO_CARD`.
-Two come only from [net](net.md#errors): `ERROR_NETWORK_NONE` and `ERROR_IN_USE`.
+One comes only from [net](net.md#errors): `ERROR_NETWORK_NONE`. `ERROR_IN_USE` comes from net and from
+[input](input.md#reading): what opens only once is open already.
 
 The others belong to one device type, and their header's section explains them; `ERROR_FILE_`
 ones are of files ([Files and folders](folder.md#errors)) and of paths

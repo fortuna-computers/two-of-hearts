@@ -10,7 +10,7 @@
 #define KSHELL_OUTPUT_SIZE (4 * 1024) /* the output of one command; whole KB */
 #define KSHELL_PROBLEMS_SIZE 512      /* what "check" tells of one driver or module */
 #define KSHELL_HISTORY_LINES 4        /* the commands that kshell remembers, 256 bytes each */
-#define KSHELL_THREADS 16             /* the most that a command of kshell lists */
+#define KSHELL_THREADS 24             /* the most that a command of kshell lists */
 #define KSHELL_PROGRAMS 16            /* the same */
 #define PC_LINK_READ_SIZE 512         /* what the PC link takes from the cable at once */
 #define EXACT_DATES 32                /* the changed files of cards whose exact date is kept */
@@ -35,6 +35,7 @@
 #define AUDIO_STACK_SIZE (2 * 1024)        /* 984, without a fault of the driver */
 #define DRIVERS_STACK_SIZE (2 * 1024)      /* used 1320 bytes */
 #define FS_STACK_SIZE (4 * 1024)           /* 2608 */
+#define INPUT_STACK_SIZE (2 * 1024)        /* 392 idle, on the Nano without a keyboard */
 #define KSHELL_STACK_SIZE (2 * 1024)       /* 824 */
 #define KSHELL_WORK_STACK_SIZE (7 * 1024)  /* 4104; the thread that runs the commands */
 #define LOG_STACK_SIZE (2 * 1024)          /* 512 */

@@ -71,10 +71,26 @@ bool key_name(const KeyLayout *layout, uint16_t key, unsigned held, unsigned loc
     return true;
 }
 
-static bool is_modifier_or_lock(uint16_t key)
+bool key_is_fixed_name(const char *name)
 {
-    return key == USB_CAPS_LOCK || key == USB_SCROLL_LOCK || key == USB_NUM_LOCK ||
-           (key >= USB_LEFT_CTRL && key <= USB_RIGHT_GUI);
+    /* Those of pad_names are here too. */
+    for (size_t i = 0; i < FIXED_NAMES; i++)
+        if (fixed_names[i][0] != '\0' && strcmp(fixed_names[i], name) == 0)
+            return true;
+    return false;
+}
+
+unsigned key_modifier(uint16_t key)
+{
+    return key >= USB_LEFT_CTRL && key <= USB_RIGHT_GUI ? 1u << (key - USB_LEFT_CTRL) : 0;
+}
+
+unsigned key_lock(uint16_t key)
+{
+    return key == USB_NUM_LOCK      ? LAYOUT_LOCK_NUM
+           : key == USB_CAPS_LOCK   ? LAYOUT_LOCK_CAPS
+           : key == USB_SCROLL_LOCK ? LAYOUT_LOCK_SCROLL
+                                    : 0;
 }
 
 /* Is a key held with which no other types anything? */
@@ -91,7 +107,7 @@ static bool is_shortcut(const KeyLayout *layout, unsigned held)
 uint32_t key_character(const KeyLayout *layout, DeadKey *dead, uint16_t key, unsigned held,
                        unsigned locks)
 {
-    if (is_modifier_or_lock(key))
+    if (key_modifier(key) || key_lock(key))
         return 0;
 
     uint16_t waiting = dead->waiting;

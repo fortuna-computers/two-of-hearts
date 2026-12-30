@@ -253,11 +253,6 @@
       designed: true
       design: .claude/modules/kernel/input.md
       subtasks:
-        - id: "7.12.2"
-          title: "`input`: `/dev/keyboard/events`, also written by the PC (3.8)"
-          planned: true
-          model: opus
-          needs: ["7.12.1"]
         - id: "7.12.3"
           title: "`input`: `/dev/mouse/events`, also written by the PC, with positions"
           planned: true

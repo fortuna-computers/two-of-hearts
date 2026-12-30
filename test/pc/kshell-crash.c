@@ -137,21 +137,15 @@ static void open_with_lock_held(void)
     kshell_ask();
 }
 
-/* It isn't kshell's to wait in: then nothing can be borrowed. */
-static void removed_event(Device *d, bool restarting)
+/* A call to a keyboard that never ends: then the keyboards can't be borrowed. */
+static void hold_keyboard(void)
 {
-    (void)d;
-    (void)restarting;
-    for (;;)
-        thread_sleep(FOREVER);
-}
+    Driver *d = NULL;
 
-static void added_event(Device *d)
-{
-    (void)d;
+    while ((d = driver_next(d)) && (!d->type || strcmp(d->type, "keyboard") != 0))
+        ;
+    CHECK(d && d->state.devices && device_begin(d->state.devices) == OK);
 }
-
-static DeviceEvents stuck_module = { "keyboard", added_event, removed_event };
 
 static void crash_in_kshell(void)
 {
@@ -708,9 +702,9 @@ void kernel_main(void)
             s->use();
             test_end();
         }
-        if (s->use == use_stuck_opening)
-            events_register(&stuck_module);
         start_kernel(!s->no_drivers);
+        if (s->use == use_stuck_opening)
+            hold_keyboard();
         crash_in_thread(s->crash);
     }
 }

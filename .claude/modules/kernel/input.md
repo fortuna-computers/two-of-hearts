@@ -10,8 +10,12 @@ In `kernel/input/`; how it behaves is in `doc/internals/input.md`.
 
 - `key.h`, `key.c`: a key's number to its name and character, with dead keys.
 - `layout.h`, `layout.c`: finding a layout, and looking up its tables.
+- `input.h`, `input.c`: the module: the drivers' events, the thread `input`, the lights, the part.
+- `keyboard.h`, `keyboard.c`: held keys, locks, dead keys and repeats, to messages.
+- `events.h`, `events.c`: the stream with one reader and those who write: the queue, losing, the folder.
+- `message.h`, `message.c`: the texts, made and checked.
 - `layouts/`: the nine tables and `compose.c` (dead keys), copied from the graphics card, not to be edited; `layouts.c`, their list, is ours.
-- Tests: `test/kernel/input-layouts.c`, only in the emulator.
+- Tests: `test/kernel/input-layouts.c`, only in the emulator; `test/kernel/input-keyboard.c`, on both; `test/pc/input-stream.c`, the emulator's keyboard with the whole kernel.
 
 ## Decisions
 

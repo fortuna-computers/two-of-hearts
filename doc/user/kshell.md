@@ -498,7 +498,8 @@ the line being typed are shown again, in both places.
 ## Keyboard
 
 - All connected keyboards work, as if they were one. A mouse does nothing.
-- The layout is US, whatever is printed on the keys.
+- The layout is US, whatever is printed on the keys. `set input.layout br` changes that of the programs, not yet that
+  of kshell ([the layouts](../internals/input.md#layouts)). It lasts until the computer restarts.
 - The numeric pad always gives digits: the light of Num Lock is on, and the key does nothing.
 - A key held for half a second repeats, 30 times a second.
 - Alt and the Windows key, with a character, give nothing.

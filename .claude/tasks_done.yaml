@@ -796,6 +796,9 @@
 - id: "7.10"
   title: "`settings`"
   parent: "7"
+- id: "7.12.2"
+  title: "`input`: `/dev/keyboard/events`, also written by the PC (3.8)"
+  parent: "7.12"
   done: 2026-12-30
 - id: "9.2"
   title: Trial of vcc (https://github.com/sergev/vcc) as the compiler on the board

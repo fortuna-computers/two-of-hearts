@@ -115,6 +115,7 @@ What is registered now:
 | `/net` | [net](net.md) |
 | `/dev/clock`, `/dev/power`, `/dev/random`, `/dev/null`, `/dev/log` | [system](system.md) |
 | `/dev/audio`, with `data` and `midi` inside | [audio](audio.md) |
+| `/dev/keyboard`, with `events` inside | [input](input.md) |
 | `/dev/i2c`, with a folder for each chip | [i2c](i2c.md) |
 | `/dev/sd` to `/dev/sd4`, for each card that is in, with `data` and `settings` inside | [fs](fs.md#the-raw-card) |
 | `/sd` to `/sd4`, while the card is mounted | [fs](fs.md) |
@@ -190,11 +191,9 @@ and what it shows is gone for the other readers, unless the stream is for everyo
 as `\x1b`, and `...` ends what doesn't fit.
 
 ```
-kshell> do resolver read /dev/keyboard
+kshell> do resolver read /dev/keyboard/events
 nothing now
 ```
-
-(An example: `/dev/keyboard` isn't built yet.)
 
 ## For modules
 
