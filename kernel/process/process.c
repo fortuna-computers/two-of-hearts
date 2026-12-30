@@ -37,7 +37,7 @@ static bool must_stop_waiting(void)
 {
     const Process *process = process_self();
 
-    return (process && atomic_load(&process->ending)) || handle_was_closed();
+    return (process && process_is_leaving(process)) || handle_was_closed();
 }
 
 void processes_init(void)
@@ -57,10 +57,12 @@ MODULE(processes_init);
 
 /* ---- Ending. All with the lock held ---- */
 
-/* The first one to ask decides what is reported. */
+/* The first one to ask decides what is reported. Once the program turns into another, only a stop from outside
+ * ends the process: what the threads of the old one still do no longer counts. */
 static bool begin_end(Process *process, ProcessEnd end)
 {
-    if (atomic_load(&process->ending))
+    if (atomic_load(&process->ending) ||
+        (end.reason != PROCESS_STOPPED && atomic_load(&process->next_program)))
         return false;
     process->end = end;
     atomic_store(&process->ending, true); /* before code_stop, which wakes the call */
@@ -102,12 +104,12 @@ static void remove_from_list(Process *process)
     leave_children(process->number); /* stop_children has told the others */
 }
 
-/* The kernel (0), or a program that neither is ending nor has ended. */
+/* The kernel (0), or a program that neither is ending nor has ended, nor turns into another. */
 static bool parent_is_running(int parent)
 {
     const Process *process = parent ? process_find_locked(parent) : NULL;
 
-    return !parent || (process && !process->ended && !atomic_load(&process->ending));
+    return !parent || (process && !process->ended && !process_is_leaving(process));
 }
 
 /* ---- For the calls ---- */
@@ -162,7 +164,8 @@ void process_fault(ProcessThread *thread, const CodeEnd *end)
     const ProcessEnd crashed = { .reason = PROCESS_CRASHED };
 
     lock(&processes_lock);
-    bool counts = begin_end(process, crashed) || process->end.reason == PROCESS_STOPPED;
+    bool counts = begin_end(process, crashed) ||
+                  (process->end.reason == PROCESS_STOPPED && !atomic_load(&process->next_program));
     if (counts) {
         process->end = crashed;
         snprintf(process->crash, sizeof process->crash, "%s, in %s", end->what, end->where);
@@ -388,7 +391,18 @@ static void copy_name(char to[PROCESS_NAME_SIZE], const char *name)
         to[last] = '\0';
 }
 
-CodeStatus process_load(const NewProcess *new, int *number)
+/* One that never ran. */
+static void discard(Process *process)
+{
+    if (process->code)
+        code_unload(process->code);
+    process->code = NULL;
+    handles_close_all(process, false); /* nothing closes: the HeldResources still have it all */
+    free_process(process);
+}
+
+/* All but its number and its thread. */
+static CodeStatus create(const NewProcess *new, Process **created)
 {
     const char *only_name[] = { new->name, NULL };
     ProcessArguments given = new->arguments;
@@ -421,15 +435,25 @@ CodeStatus process_load(const NewProcess *new, int *number)
         start_memory_write(&given, 0, process->start);
         status = code_load(process->name, new->file, new->size, &process->code);
     }
-    if (status == CODE_OK) {
-        process->memory = code_memory(process->code) + PROGRAM_STACK_SIZE;
-        status = launch(process, number); /* from here on, it may have ended and be gone */
-        if (status == CODE_OK)
-            return CODE_OK;
-        code_unload(process->code);
+    if (status != CODE_OK) {
+        discard(process);
+        return status;
     }
-    handles_close_all(process, false); /* nothing closes: new->resources still has it all */
-    free_process(process);
+    process->memory = code_memory(process->code) + PROGRAM_STACK_SIZE;
+    *created = process;
+    return CODE_OK;
+}
+
+CodeStatus process_load(const NewProcess *new, int *number)
+{
+    Process *process;
+    CodeStatus status = create(new, &process);
+
+    if (status != CODE_OK)
+        return status;
+    status = launch(process, number); /* from here on, it may have ended and be gone */
+    if (status != CODE_OK)
+        discard(process);
     return status;
 }
 
@@ -444,6 +468,95 @@ CodeStatus process_start_file(const char *name, const void *file, size_t size,
     };
 
     return process_load(&new, number);
+}
+
+/* ---- Turning into another program ---- */
+
+CodeStatus process_load_next(Process *process, const NewProcess *new)
+{
+    Process *next;
+    CodeStatus status = create(new, &next);
+
+    if (status != CODE_OK)
+        return status;
+    lock(&processes_lock);
+    bool may = !atomic_load(&stopping) && parent_is_running(process->number);
+    if (may) {
+        atomic_store(&process->next_program, next); /* before code_stop, as in begin_end */
+        process_threads_do_locked(process, code_stop);
+    }
+    unlock(&processes_lock);
+    if (!may)
+        discard(next);
+    return may ? CODE_OK : CODE_REFUSED;
+}
+
+static void wait_other_threads(const Process *process)
+{
+    uint32_t ms = 1;
+
+    for (;;) {
+        lock(&processes_lock);
+        bool alone = !process->main.next; /* the first of the list */
+        unlock(&processes_lock);
+        if (alone)
+            return;
+        ms = thread_sleep(ms) ? 1 : ms < 100 ? ms * 2 : ms;
+    }
+}
+
+/* What the old program had goes away, as at its end. The number, the names, the settings, the children and
+ * the signals are of the process. */
+static void drop_program(Process *process)
+{
+    code_unload(process->code);
+    process->code = NULL;
+    process_memory_free(process);
+    handles_close_all(process, false);
+}
+
+/* next keeps what must be freed of the old one. */
+static void take_program(Process *process, Process *next)
+{
+    char *old_path = process->path;
+    InheritedList old_inherited = process->inherited;
+
+    handles_move(process, next);
+    lock(&processes_lock);
+    memcpy(process->name, next->name, sizeof process->name);
+    memcpy(process->main.name, next->name, sizeof process->main.name);
+    process->path = next->path;
+    process->inherited = next->inherited;
+    process->start = next->start;
+    process->start_size = next->start_size;
+    process->code = next->code;
+    process->memory = next->memory;
+    process->answers_stop = false;
+    atomic_store(&process->next_program, NULL);
+    /* The stop of an end that came meanwhile was perhaps the one that took this thread out of the old program. */
+    if (atomic_load(&process->ending))
+        code_stop(process->main.thread);
+    unlock(&processes_lock);
+    next->path = old_path;
+    next->inherited = old_inherited;
+    next->start = NULL;
+    next->code = NULL;
+}
+
+bool process_goes_on(Process *process)
+{
+    Process *next = atomic_load(&process->next_program);
+    bool keep;
+
+    if (!next) /* if it isn't ending either, the stop was for the last program, and came after it had left */
+        return !atomic_load(&process->ending);
+    wait_other_threads(process);
+    drop_program(process);
+    take_program(process, next);
+    free_process(next);
+    if (signals_has_stop(process)) /* the new program doesn't answer it */
+        process_ask_stop(process->number, &keep);
+    return true;
 }
 
 /* ---- Modules ---- */
@@ -625,6 +738,21 @@ Process *process_use_next(int number)
         next->users++;
     unlock(&processes_lock);
     return next;
+}
+
+void process_name(const Process *process, char name[PROCESS_NAME_SIZE])
+{
+    lock(&processes_lock);
+    memcpy(name, process->name, PROCESS_NAME_SIZE);
+    unlock(&processes_lock);
+}
+
+Error process_give_path(const Process *process, DbValue *value)
+{
+    lock(&processes_lock);
+    Error e = db_value_set_text(value, process->path);
+    unlock(&processes_lock);
+    return e;
 }
 
 bool process_look(const Process *process, ProcessState *state, int *parent)

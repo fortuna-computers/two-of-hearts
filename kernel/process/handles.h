@@ -71,6 +71,9 @@ void shared_leave(Process *process, Shared *shared);
 /* A handle of its own, which is one more user, for a process that hasn't started. False: no memory. */
 bool handle_inherit(Process *process, Shared *shared, long *handle);
 
+/* Gives all handles of `from`, which hasn't started, to a process that has none left. */
+void handles_move(Process *to, Process *from);
+
 /* False if this inherited handle was closed since, even if its number was used again. */
 bool handle_still_inherited(Process *process, long handle, HandleType *type);
 

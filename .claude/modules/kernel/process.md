@@ -9,7 +9,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/process.h`, `kernel/process/process.c` | The list: starts, stops and pauses programs, and tells how they ended |
 | `kernel/calls.h` | The numbers of the calls; programs include it |
 | `kernel/process/calls.c` | The table from number to function, the calls, and the check of addresses (`process_memory_ok`). What it checked stays until the call ends: `memory_hold` in `handles.c` |
-| `kernel/process/start-path.c` | `process_start_from`: reads the file, and gives it to `process_load` of `process.c` |
+| `kernel/process/start-path.c` | `process_start_from` and `process_replace_from`: read the file, and give it to `process_load` or `process_load_next` of `process.c` |
 | `kernel/process/calls-kernel.h` | The calls that a module makes for its own `Process`, with the kernel's memory (7.8.5.5). They are in the `calls-*.c`, each beside the call of the programs, which checks the program's memory and uses it |
 | `kernel/process/calls-process.c` | The calls about programs: `process_start`, and copying its description; `get_inherited` |
 | `kernel/process/handles.h`, `.c` | What a program has open: the table from number to thing, the calls in progress on each, closing, and the end; and stopping all the calls of a module, also those without a handle (`process_stop_calls`, 3.5.3.1) |
@@ -53,6 +53,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/kernel/process-signals.c` | `signals`, the end of a parent, and saving before the computer stops, with `signals.c` of `test/programs/`; only in the emulator, as those above |
 | `test/kernel/process-pause.c` | `12/pause`, with `pause.c` of `test/programs/`; only in the emulator, as those above |
 | `test/kernel/process-threads.c` | Threads, how they end, `12/threads`, with `use-threads.c` of `test/programs/` |
+| `test/kernel/process-replace.c` | `process_replace`, with `replace.c` of `test/programs/`; only in the emulator, for lack of room in the board's test build |
 | `test/kernel/process-tests.h` | Help for the tests of `/proc` |
 | `test/nano/priority.c` | Which of two stuck programs runs; `kshell-program.c` has one with `high` |
 | `test/platform/stuck.c` | Stuck programs, also through the list |

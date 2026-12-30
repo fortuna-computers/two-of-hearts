@@ -100,7 +100,7 @@ use them.
 | Call | | |
 |---|---|---|
 | [`process_start`](#starting-programs) | starts another program | now |
-| [`process_replace`](#starting-programs) | turns into another program | planned |
+| [`process_replace`](#starting-programs) | turns into another program | now |
 | [`process_register`](#starting-programs) | gives the program a name | now |
 
 **[Inherited resources](#inherited-resources)**
@@ -449,8 +449,8 @@ They take files, links and whole folders, between any two places, and return whe
 
 ## Starting programs
 
-Status: `process_start` and `process_register` are **now**, and `process_replace` is **planned**. All the rules: [process.h](../internals/process.md#process_start_from), and for
-[names](../internals/process.md#registered-names).
+Status: **now**. All the rules: [process.h](../internals/process.md#process_start_from), and for
+[replacing](../internals/process.md#turning-into-another-program) and [names](../internals/process.md#registered-names).
 
 ```c fragment
 typedef struct {
@@ -472,7 +472,8 @@ Error process_register(const char *name);
   description. It goes on when its parent ends, unless `ends_with_parent` is true: then it gets `stop`, and 2 seconds to
   finish.
 - `process_replace` turns this program into another, with the same number and parent. It returns only with an
-  error, and then nothing has changed.
+  error, and then nothing has changed. What the program had open is saved and closed, but for the resources in the
+  description; its names, settings and children stay.
 - `process_register` gives this program a name, such as `player/1`: `/proc/player/1` then leads to its folder. One
   that is taken is `ERROR_FILE_EXISTS`. It goes away when the program ends.
 

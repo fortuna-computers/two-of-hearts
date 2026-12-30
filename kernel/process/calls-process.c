@@ -150,6 +150,17 @@ long call_process_start(ProcessThread *thread, const long args[6])
     return e;
 }
 
+long call_process_replace(ProcessThread *thread, const long args[6])
+{
+    ProcessDescription copy;
+    Error e = copy_description(thread, (const ProcessDescription *)args[0], &copy);
+
+    if (e == OK)
+        e = process_replace_from(thread->process, &copy);
+    free_description(&copy);
+    return e;
+}
+
 /* ERROR_BAD_REQUEST: too small or too large. */
 static Error choose_stack(size_t asked, size_t *stack)
 {

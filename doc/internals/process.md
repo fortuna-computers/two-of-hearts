@@ -455,6 +455,40 @@ then looks at its children:
 
 Only then comes the program's own ended event.
 
+## Turning into another program
+
+With [process_replace](calls.md#call-45-process_replace) a program becomes another one, as with `exec` in Unix. It gives
+a `ProcessDescription`, as to start one, and any of its threads may do it.
+
+```c fragment
+const char *args[] = { "ls", NULL };
+ProcessDescription ls = { .path = "/rom/programs/ls.prog", .args = args };
+
+e = process_replace(&ls); /* returns only if it didn't work */
+```
+
+| Stays | Changes |
+|---|---|
+| the number, the parent and `ends_with_parent` | the program, its arguments, `env` and `folder` |
+| the children | `name` and `path` in `info` |
+| [registered names](#registered-names) | what is open: only the resources of the description |
+| [`settings`](#settings) | all the memory, and what `memory_more` gave |
+| `cpu`, and the date in `/proc` | the other threads, which end |
+| a [pause](#pausing-one), and what waits in [`signals`](#signals) | "stop" ends it again, until it opens its `signals` |
+
+- The new program is loaded first, while the old one runs, so for a moment **both are in memory**. After any error the
+  old one goes on, with all that it had.
+- From then on it can't fail. The other threads end, as at the end of a program, and what the old one had open is saved
+  and closed; an error of that goes to the log.
+- If two threads do it at once, the first to have its program loaded wins. The other threads can then no longer end the
+  program: a crash or an exit of theirs in that moment doesn't count. A stop from outside does, and the new program
+  then ends before its first instruction.
+- A "stop" that the old program hadn't read ends the new one.
+- `memory_limit` doesn't keep a larger program from being loaded. As when the limit is lowered, it only gets no more.
+- The parent hears nothing of it, only of the end of the last program.
+- The numbers of threads go on: after a program with 3 threads, the first that the new one starts is 4. In kshell's
+  `tasks`, the main thread keeps the name of the first program.
+
 ## Registered names
 
 A program can be found by a name that it chose, such as `player/1`, with the call
@@ -466,7 +500,7 @@ link to `/proc/12`, so `/proc/player/1/info` describes it.
 - A name belongs to one program. `player` and `player/1` can't both be there, since `player` would be a link and a
   folder at once.
 - A program can have 16.
-- They go away when the program ends, before its [ended event](#process_start_file): who hears of the end can
+- They stay when the program [turns into another](#turning-into-another-program), and go away when it ends, before its [ended event](#process_start_file): who hears of the end can
   already give the name to another.
 
 `player` is a folder with the names that begin with it, and it is there while there is one. In `/proc` and in

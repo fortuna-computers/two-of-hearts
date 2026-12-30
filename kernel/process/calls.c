@@ -98,6 +98,7 @@ static const struct {
     [CALL_MEMORY_MORE] = { "memory_more", call_memory_more },
     [CALL_THREAD_START] = { "thread_start", call_thread_start },
     [CALL_THREAD_NUMBER] = { "thread_number", call_thread_number },
+    [CALL_PROCESS_REPLACE] = { "process_replace", call_process_replace },
 };
 
 long call_handle(void *context, long number, const long args[6])

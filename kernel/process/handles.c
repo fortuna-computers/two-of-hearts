@@ -146,11 +146,13 @@ static Error leave(Shared *shared, bool abandon)
 /* When the program is no longer there to be told. */
 static void leave_and_log(Process *process, Shared *shared, bool abandon)
 {
+    char name[PROCESS_NAME_SIZE];
     Error e = leave(shared, abandon);
 
-    if (e != OK)
-        log_error("program", "%s (%d): what it wrote couldn't be saved: %s", process->name,
-                  process->number, error_text(e));
+    if (e == OK)
+        return;
+    process_name(process, name);
+    log_error("program", "%s (%d): what it wrote couldn't be saved: %s", name, process->number, error_text(e));
 }
 
 /* ---- For a new program ---- */
@@ -184,6 +186,16 @@ bool handle_inherit(Process *process, Shared *shared, long *handle)
     }
     unlock(&handles_lock);
     return added;
+}
+
+void handles_move(Process *to, Process *from)
+{
+    lock(&handles_lock);
+    to->handles.places = from->handles.places;
+    to->handles.size = from->handles.size;
+    to->handles.first_free = from->handles.first_free;
+    from->handles = (Handles){ 0 };
+    unlock(&handles_lock);
 }
 
 bool handle_still_inherited(Process *process, long handle, HandleType *type)

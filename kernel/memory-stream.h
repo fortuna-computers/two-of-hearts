@@ -45,6 +45,10 @@ void memory_stream_remove(Resource *resource);
  * read and write is ERROR_GONE from now on, also those that wait, and what wasn't read is lost. */
 void memory_stream_end(Resource *resource);
 
+/* Whether a message with exactly these bytes, at most 64, waits to be read. Only for one of messages, and not
+ * with everyone. */
+bool memory_stream_has(Resource *resource, const void *message, size_t size);
+
 /* ---- For stream.c ---- */
 
 bool is_memory_stream(const Resource *resource);

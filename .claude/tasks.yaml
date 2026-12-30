@@ -218,12 +218,6 @@
         - id: "7.8.5"
           title: "`process`: more memory, replacing a program, and functions that run on signals"
           subtasks:
-            - id: "7.8.5.2"
-              title: "`process_replace`"
-              designed: true
-              planned: true
-              model: opus
-              needs: ["7.8.3.1", "7.8.4.2"]
             - id: "7.8.5.4"
               title: A function that runs when `signals` gets a message, in the middle of the main thread (`modules/kernel/posix.md` 3)
               designed: true

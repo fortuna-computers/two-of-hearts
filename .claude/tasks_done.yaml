@@ -657,3 +657,7 @@
   title: "Kshell: `date`"
   parent: "4.3"
   done: 2026-12-29
+- id: "7.8.5.2"
+  title: "`process_replace`"
+  parent: "7.8.5"
+  done: 2026-12-29

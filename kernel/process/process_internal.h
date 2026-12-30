@@ -46,8 +46,6 @@ typedef struct ThreadResource ThreadResource;
 struct Process {
     Process *next;
     int number;
-    char name[PROCESS_NAME_SIZE];
-    char *path;            /* as it was given; "" from process_start_file */
     bool ends_with_parent;
     bool module; /* process_add_module: no code and no thread, and it never ends */
     Code *code; /* NULL once it has ended */
@@ -63,9 +61,15 @@ struct Process {
     Handles handles;    /* what it has open */
     MemoryPieces pieces; /* what memory_more gave it */
     InheritedList inherited; /* doesn't change once the program runs */
-    atomic_bool ending; /* every call that waits checks it in its loop, and returns if true */
+    atomic_bool ending; /* every call that waits checks process_is_leaving in its loop, and returns if true */
+    /* The program that this one turns into, never on the list: only what is loaded from its file, and what
+     * comes with it, is used. All threads leave the old one; then it goes away, and this is NULL again. */
+    _Atomic(Process *) next_program;
 
-    /* These need the lock of the list. */
+    /* These need the lock of the list. Only the main thread changes the first two, between two programs, so
+     * the program's own threads read them without it. */
+    char name[PROCESS_NAME_SIZE];
+    char *path;         /* as it was given; "" from process_start_file */
     ProcessThread *threads; /* those that haven't left it. NULL once it is gone */
     int last_thread;    /* the last number given */
     uint64_t cpu_us;    /* of the threads that have left it */
@@ -91,12 +95,25 @@ extern Lock processes_lock;
 Process *process_self(void);
 ProcessThread *process_thread_self(void);
 
+/* Its threads must leave the program that they run: it is ending, or turns into another. */
+static inline bool process_is_leaving(const Process *process)
+{
+    return atomic_load(&process->ending) || atomic_load(&process->next_program);
+}
+
+/* A copy, since process_replace changes it. */
+void process_name(const Process *process, char name[PROCESS_NAME_SIZE]);
+
 /* ---- Between process.c and threads.c. Those with "locked" in their name need the lock of the list ---- */
 
 void process_threads_do_locked(const Process *process, void (*action)(Thread *));
 
 /* The function of each thread of a program; arg is its ProcessThread. */
 void process_thread_run(void *arg);
+
+/* In the main thread, when its code_run is over: true if it must call it once more. Then the process has its
+ * next program, if there was one, and nothing is left of the last one. */
+bool process_goes_on(Process *process);
 
 /* In the last thread, when its code_run is over: closes all, tells how the program ended and forgets it. */
 void process_over(Process *process);
@@ -156,6 +173,9 @@ void process_folder_init(void);
 Process *process_use_next(int number);
 
 typedef enum { PROCESS_RUNNING, PROCESS_PAUSED, PROCESS_ENDING } ProcessState;
+
+/* Its path, as the text of the value. */
+Error process_give_path(const Process *process, DbValue *value);
 
 /* What may change. False if it is gone. */
 bool process_look(const Process *process, ProcessState *state, int *parent);
@@ -223,6 +243,14 @@ typedef struct {
 /* process_start_file and process_start_from end here. CODE_REFUSED also if the parent is ending. */
 CodeStatus process_load(const NewProcess *new, int *number);
 
+/* The same for the next program of this process, whose number, parent, ends_with_parent and ended_event stay. After
+ * CODE_OK all its threads must leave the one that they run. CODE_REFUSED: also if it is leaving already. */
+CodeStatus process_load_next(Process *process, const NewProcess *new);
+
+/* start-path.c: turns the program of this process into the one in the file. In one of its threads, in a call.
+ * The errors of process_start_from, and then nothing has changed. */
+Error process_replace_from(Process *process, const ProcessDescription *description);
+
 /* Whether process_load would refuse this parent now. */
 bool process_may_start(int parent);
 
@@ -242,6 +270,7 @@ long call_handle(void *context, long number, const long args[6]);
 
 /* The calls of the other files, for the table in calls.c. */
 long call_process_start(ProcessThread *thread, const long args[6]);
+long call_process_replace(ProcessThread *thread, const long args[6]);
 long call_get_inherited(ProcessThread *thread, const long args[6]);
 long call_stream_open(ProcessThread *thread, const long args[6]);
 long call_stream_close(ProcessThread *thread, const long args[6]);

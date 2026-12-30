@@ -67,17 +67,11 @@ static bool leave(ProcessThread *thread)
     return others;
 }
 
-void process_thread_run(void *arg)
+/* Until it is over for this thread, which then has nothing more of it. */
+static void run_program(ProcessThread *thread)
 {
-    ProcessThread *thread = arg;
     Process *process = thread->process;
-    bool is_main = thread->number == 1; /* and part of process, which may go away */
     CodeEnd how;
-
-    /* Whoever starts it holds it until it is on the list, and then it may have to wait for a pause. */
-    lock(&processes_lock);
-    unlock(&processes_lock);
-
     const CodeRun run = {
         .handler = call_handle,
         .context = thread,
@@ -90,6 +84,21 @@ void process_thread_run(void *arg)
     end_program(thread, &how); /* first, so that no other thread goes on with what this one had locked */
     process_locks_released(process, thread_self());
     wait_for_stack(process);
+}
+
+void process_thread_run(void *arg)
+{
+    ProcessThread *thread = arg;
+    Process *process = thread->process;
+    bool is_main = thread->number == 1; /* and part of process, which may go away */
+
+    /* Whoever starts it holds it until it is on the list, and then it may have to wait for a pause. */
+    lock(&processes_lock);
+    unlock(&processes_lock);
+
+    do
+        run_program(thread);
+    while (is_main && process_goes_on(process));
     if (!leave(thread))
         process_over(process);
     if (!is_main)
@@ -104,7 +113,7 @@ static Error launch(ProcessThread *thread, size_t stack)
     Process *process = thread->process;
     ProcessThread **last = &process->threads;
 
-    if (atomic_load(&process->ending))
+    if (process_is_leaving(process))
         return ERROR_STOPPED;
     if (process->last_thread == INT_MAX || !process_count_memory_locked(process, thread->memory))
         return ERROR_NO_MEMORY;

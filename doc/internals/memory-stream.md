@@ -177,6 +177,15 @@ In place of `memory_stream_remove`, when who created the stream is gone. A pipe 
 any other, each read and write is `ERROR_GONE` from now on, also those that are waiting, and what wasn't read is
 lost.
 
+### memory_stream_has
+
+```c fragment
+bool memory_stream_has(Resource *resource, const void *message, size_t size);
+```
+
+Whether a message with exactly these bytes, at most 64, waits to be read. It takes nothing. Only for a stream of
+messages without `everyone`.
+
 ### For stream.c
 
 `is_memory_stream`, `memory_stream_join`, `memory_stream_leave` and `memory_stream_write` are only for

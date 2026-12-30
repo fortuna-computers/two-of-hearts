@@ -74,6 +74,7 @@ since programs already compiled have them inside.
 | 42 | [memory_more](#call-42-memory_more) | gives more memory |
 | 43 | [thread_start](#call-43-thread_start) | starts a thread |
 | 44 | [thread_number](#call-44-thread_number) | says which thread this is |
+| 45 | [process_replace](#call-45-process_replace) | turns into another program |
 
 An unknown number ends the program as a crash, with the number in the log:
 
@@ -527,3 +528,13 @@ Says which thread of the program this is.
 - Arguments: none.
 - Result: its number, 1 for the main thread.
 - Errors: none.
+
+## Call 45: process_replace
+
+Turns this program into the one in a file. It keeps its number and its parent: what stays and what goes is in
+[process.h](process.md#turning-into-another-program). Any thread may call it.
+
+- Arguments: the address of a `ProcessDescription`, as in [process_start](#call-5-process_start). Its
+  `ends_with_parent` is ignored.
+- Result: it returns only with an [`Error`](drivers.md#errors), those of `process_start`, and then nothing has changed.
+- Errors: a bad address ends the program, as in `process_start`.

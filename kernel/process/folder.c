@@ -95,10 +95,14 @@ static Error get_info(Resource *resource, const char *key, DbValue *value)
         value->type = DB_OBJECT;
         return OK;
     }
-    if (strcmp(key, "name") == 0)
-        return db_value_set_text(value, process->name);
+    if (strcmp(key, "name") == 0) {
+        char name[PROCESS_NAME_SIZE];
+
+        process_name(process, name);
+        return db_value_set_text(value, name);
+    }
     if (strcmp(key, "path") == 0)
-        return db_value_set_text(value, process->path);
+        return process_give_path(process, value);
     if (strcmp(key, "state") == 0)
         return db_value_set_text(value, states[state]);
     if (strcmp(key, "memory") == 0)

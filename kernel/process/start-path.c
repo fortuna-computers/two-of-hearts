@@ -103,7 +103,9 @@ static void name_from_path(const char *path, char name[PROCESS_NAME_SIZE])
     name[length] = '\0';
 }
 
-static Error start_with(int parent, const ProcessDescription *description,
+/* replaced: the process that turns into it, which is also the parent of what it inherits; number isn't used then.
+ * NULL: a new one. */
+static Error start_with(int parent, Process *replaced, const ProcessDescription *description,
                         const HeldResources *resources, int *number)
 {
     char name[PROCESS_NAME_SIZE];
@@ -120,12 +122,12 @@ static Error start_with(int parent, const ProcessDescription *description,
                        .folder = description->folder },
         .resources = resources,
     };
-    e = error_of(process_load(&new, number));
+    e = error_of(replaced ? process_load_next(replaced, &new) : process_load(&new, number));
     mem_free(file);
     return e;
 }
 
-Error process_start_from(int parent, const ProcessDescription *description, int *number)
+static Error hold_and_start(int parent, Process *replaced, const ProcessDescription *description, int *number)
 {
     HeldResources resources;
 
@@ -136,7 +138,17 @@ Error process_start_from(int parent, const ProcessDescription *description, int 
                              description->resource_count);
     if (e != OK)
         return e;
-    e = start_with(parent, description, &resources, number);
+    e = start_with(parent, replaced, description, &resources, number);
     resources_let_go(&resources);
     return e;
+}
+
+Error process_start_from(int parent, const ProcessDescription *description, int *number)
+{
+    return hold_and_start(parent, NULL, description, number);
+}
+
+Error process_replace_from(Process *process, const ProcessDescription *description)
+{
+    return hold_and_start(process->number, process, description, NULL);
 }

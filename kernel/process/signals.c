@@ -20,12 +20,12 @@ void signals_init(void)
     lock_init(&signals_lock);
 }
 
+static const char stop[] = "stop";
+
 /* The stream asks before each message goes in. Its owner is the program's number and not its address, since
  * who has the stream open can still write while the program goes away. */
 static Error check_message(void *owner, const void *message, size_t size, bool *keep)
 {
-    static const char stop[] = "stop";
-
     *keep = true;
     if (size != sizeof stop - 1 || memcmp(message, stop, size) != 0)
         return OK;
@@ -69,9 +69,13 @@ Error process_tell(int number, const char *message)
     if (!process)
         return ERROR_GONE;
     e = write_message(process, message);
-    if (e != OK && e != ERROR_GONE)
-        log_error("program", "%s (%d) didn't get the message \"%s\": %s", process->name, number,
-                    message, e == ERROR_NOTHING_NOW ? "its signals are full" : error_text(e));
+    if (e != OK && e != ERROR_GONE) {
+        char name[PROCESS_NAME_SIZE];
+
+        process_name(process, name);
+        log_error("program", "%s (%d) didn't get the message \"%s\": %s", name, number, message,
+                  e == ERROR_NOTHING_NOW ? "its signals are full" : error_text(e));
+    }
     process_leave(process);
     return e;
 }
@@ -104,6 +108,15 @@ Error signals_open(Process *process, unsigned how, Resource **resource)
     if (e == OK && !(how & OPEN_WRITE) && process_self() == process)
         process_answers_stop(process);
     return e;
+}
+
+bool signals_has_stop(Process *process)
+{
+    lock(&signals_lock);
+    Resource *stream = process->signals.stream;
+    bool has = stream && memory_stream_has(stream, stop, sizeof stop - 1);
+    unlock(&signals_lock);
+    return has;
 }
 
 static void drop_stream(Process *process, bool ended)

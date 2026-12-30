@@ -155,6 +155,26 @@ static Error read_memory(Resource *resource, uint64_t *position, void *to, size_
     return e;
 }
 
+bool memory_stream_has(Resource *resource, const void *message, size_t size)
+{
+    MemoryStream *m = stream_of(resource);
+    char text[64];
+    bool has = false;
+
+    lock(&m->lock);
+    for (uint64_t place = m->oldest; place < m->end && !has;) {
+        Header header = header_at(m, place);
+
+        if (header.size == size && size <= sizeof text) {
+            copy_out(m, place + sizeof header + header.sender_size, text, size);
+            has = memcmp(text, message, size) == 0;
+        }
+        place += whole_size(header);
+    }
+    unlock(&m->lock);
+    return has;
+}
+
 /* ---- Writing. With the lock ---- */
 
 static Error put_message(MemoryStream *m, const char *sender, const void *from, size_t size,

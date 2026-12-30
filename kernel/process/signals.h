@@ -29,6 +29,9 @@ void signals_tell_end(int parent, int number, const ProcessEnd *end);
 /* The folder's open. If a thread of the program itself opens it to read, "stop" is a request from then on. */
 Error signals_open(Process *process, unsigned how, Resource **resource);
 
+/* Whether a "stop" is there that nobody has read. */
+bool signals_has_stop(Process *process);
+
 /* The program has ended: who has it open gets ERROR_GONE. */
 void signals_end(Process *process);
 

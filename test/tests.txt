@@ -82,6 +82,7 @@ process-pause       test/kernel/process-pause.c         skip
 process-module      test/kernel/process-module.c        skip
 memory-more         test/kernel/memory-more.c           skip
 process-threads     test/kernel/process-threads.c       fresh
+process-replace     test/kernel/process-replace.c       skip
 drivers             test/kernel/drivers.c               fresh
 borrow              test/kernel/borrow.c                fresh
 audio-samples       test/kernel/audio-samples.c         fresh
