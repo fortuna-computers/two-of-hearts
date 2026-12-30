@@ -138,6 +138,8 @@ How it works: `doc/internals/audio.md`.
 
 - **2026-12-30, The libraries for sound files return an `Error` (10.2 to 10.5, 10.7).** (Andre.) As the system's calls and `beep()` do: `error = af_open("/sd/a.mp3", &file, &info)`. They read files with the system's streams, not with POSIX. Why: `library/` has one style, and they don't wait for the POSIX library (8.3). The cost: our wrappers of Ace and their tests change, and programs from Ace need small edits; the decoders stay as they are. Rejected: Ace's `NULL` and `errno`.
 
+- **2026-12-30, The library for `.mid` files only reads (10.6).** (Andre.) It gives the next message and when it is due, in ms from the start, the length, and a jump. The program waits and writes the messages to `/dev/audio/midi`. Why: it works as the other readers, and its tests need no waiting; it follows from "The program keeps the time of a melody". The cost: each program that plays a `.mid` has a small loop. Rejected: a library that also plays, with a thread of its own; one can be built above this later, if games want it.
+
 ## Open design questions
 
-- The libraries for sound files: what the reader of `.mid` (10.6) looks like, which gives messages, not samples.
+None.
