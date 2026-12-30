@@ -74,7 +74,7 @@ PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/screen.c test/pc/input.c test/pc/d
               test/pc/kshell-programs.c test/pc/kshell-keys.c test/pc/kshell-edit.c \
               test/pc/kshell-copy.c test/pc/kshell-date.c)
 # Not under ThreadSanitizer: they have one thread, and there would take the time of the others.
-FILES    := $(BUILD)/test/pc/files $(BUILD)/test/pc/fs-cuts $(BUILD)/test/pc/copy-cuts $(BUILD)/test/pc/pc-link-noise \
+FILES    := $(BUILD)/test/pc/files $(BUILD)/test/pc/format $(BUILD)/test/pc/fs-cuts $(BUILD)/test/pc/copy-cuts $(BUILD)/test/pc/pc-link-noise \
             $(BUILD)/test/pc/kshell-editor
 # Kernel crashes too: not under ThreadSanitizer, and the same with MEMORY_CHECKS.
 CRASHED  := $(BUILD)/test/pc/kshell-crash

@@ -68,6 +68,7 @@ at the end of the page.
 - [I2C](i2c.md): `/dev/i2c`, the chips on the I2C bus: their registers, and plain bytes
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command
+- [Formatting a card](format.md): how an empty FAT32 or exFAT is written, with the reference of its header; no command uses it yet
 - [PC link](pc-link.md): how a program on a PC talks to the kernel; only in the emulator yet
 - [PC scripts](pc-tool.md): the Python package with which scripts and tests use the PC link
 
@@ -130,5 +131,6 @@ What the drivers and modules are built on.
 - [resolver/folder.h](folder.md): files and folders, as any module gives them; `named.h` too, for those in memory
 - [clock.h](clock.md): the date and time, for what keeps files
 - [fs/tree.h](tree.md): only inside fs: who keeps the files of a card, and the FAT code
+- [format-card.h](format.md#format-cardh): only inside kshell: writes an empty FAT32 or exFAT on a card
 - [packet.h](pc-link.md#packeth): the packets of the PC link: building and finding them
 - [connection.h](pc-link.md#connectionh): the PC link's connection: messages that arrive once and in order

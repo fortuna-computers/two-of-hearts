@@ -4,6 +4,16 @@ Kshell's command that prepares a card as FAT32 or exFAT. General decisions: DECI
 
 Two parts, both in `kshell/`: the formatting code (11.1.1), which knows only sectors, and the command around it (11.1.2), which asks for confirmation, ends the OS (DECISIONS "`format` and `repair` end the operating system"), gives the code the card's sectors and talks to the user. Why: the first can be tested alone, on images.
 
+## Code map
+
+How it works: `doc/internals/format.md`.
+
+| File | What it has |
+|---|---|
+| `kshell/format-card.h`, `format-card.c` | `format_card`, and the functions that FatFs calls: the old tables cleared first, the flushes, the first error kept |
+| `kshell/format-fatfs.h`, `format-fatfs.c` | The second copy of FatFs, with `f_mkfs` and its functions renamed |
+| `test/pc/format.c` | Its tests, on images |
+
 ## Decisions
 
 - **2026-12-28, The formatting code (11.1.1).** (Andre, Claude's picks.)

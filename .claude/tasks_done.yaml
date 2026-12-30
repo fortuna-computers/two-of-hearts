@@ -757,3 +757,7 @@
   title: "`net`: `/net/names` and `/net/ping`"
   parent: "7.15"
   done: 2026-12-30
+- id: "11.1.1"
+  title: "`format`, the formatting code: writes an empty FAT32 or exFAT on a card's sectors, tested on images"
+  parent: "11.1"
+  done: 2026-12-30
