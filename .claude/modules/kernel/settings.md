@@ -52,3 +52,9 @@ How it behaves: `doc/internals/settings.md`.
 - **2026-12-30, What building `/settings/secrets` settled (7.10.2).** (Claude.)
   - An NVRAM that fails while reading gives an empty database, as a wrong key does, but the file is read again at the next opening. Why: the key may be back, and the file is the same.
   - A file that can't be decrypted counts as an error of the part, with `ERROR_BAD_TEXT`, as any broken file. Why: kshell's `check` then shows it, without a new error; the log has the reason.
+- **2026-12-30, What building the settings of modules settled (7.10.3).** (Claude.)
+  - Each save opens `/settings/system` again, and the one that stays open is only for reading. Why: a value equal to the present one is left out, and with another card in, the present one would be that of the card before.
+  - A value that can't be set, such as `audio/volume` where the user wrote `audio = 5`, doesn't stop the others of the same save.
+  - A value of another type, or a text too long, goes to the log, besides giving the default. Why: no silent failures.
+  - All that is called from outside is in `kernel/settings.h`; `kernel/settings/settings.h` is gone. Why: a file in `kernel/settings/` would find the nearer of two headers with one name.
+  - The tests run only in the emulator. Why: they check only software, and the board's suite is at its limit of time.

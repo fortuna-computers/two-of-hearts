@@ -55,3 +55,4 @@ The small devices, in one module: `/dev/clock`, `/dev/power`, `/dev/random`, `/d
   - `log_text` of the test programs waits for its turn without a limit. Why: a long text of another program keeps the turn.
   - `thread_own_name` is the Nano's `running_thread_name`, now for the whole kernel. Why: two functions for one thing.
   - In the kernel's stack a write to `/dev/log` takes 2,920 bytes on the Nano, less than the deepest call known (`process.md`, "Small choices of the handles").
+- **2026-12-30, `system` subscribes to the time zone in the start, and its thread only waits (7.10.3).** (Claude.) Why: the zone is read once at the start, after the subscription, so no change is lost and a bad one is logged once. Rejected: the thread subscribes, as in the plan, which reads it twice.
