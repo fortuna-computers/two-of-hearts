@@ -140,7 +140,8 @@ static bool use_stream(Stream *s, const char *starts)
 {
     char got[16];
     size_t size;
-    bool right = stream_read(s, got, sizeof got, &size, 0) == OK && size >= strlen(starts) &&
+    /* With a limit: several threads read the same at once, and with 0 all but one get nothing. */
+    bool right = stream_read(s, got, sizeof got, &size, 10000) == OK && size >= strlen(starts) &&
                  memcmp(got, starts, strlen(starts)) == 0;
 
     return stream_close(s) == OK && right;

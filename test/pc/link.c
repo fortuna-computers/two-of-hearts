@@ -173,8 +173,12 @@ static void test_next_user(void)
     CHECK(write(first, "old", 3) == 3 && write(second, "new", 3) == 3);
     close(first);
 
-    link_write("lost", 4); /* for the first */
+    /* For the first, who is gone. What they sent still counts, a goodbye for instance. */
+    link_write("lost", 4);
+    console_write("lost\n", 5);
     CHECK(nothing_comes(second));
+    CHECK(link_read(buf, sizeof buf) == 3 && memcmp(buf, "old", 3) == 0);
+    CHECK(link_read(buf, sizeof buf) == 0); /* the end */
     CHECK(link_read(buf, sizeof buf) == 3 && memcmp(buf, "new", 3) == 0);
     link_write("three", 5);
     CHECK(receives(second, "three"));

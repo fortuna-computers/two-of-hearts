@@ -120,6 +120,8 @@ socat - UNIX:$HOME/.two-of-hearts/link
 - **The packets of the [PC link](pc-link.md)** go both ways between that text, and never show in
   the terminal. A program that doesn't use them gets none.
 - **One user at a time.** Another one can connect, but gets nothing until the first leaves.
+- **What a user sent before leaving is still read**, also if the kernel writes something before it
+  has read it: so a PC's goodbye isn't lost.
 - **A user who doesn't read** is cut off after a second, so that it never stops the kernel. That
   is once the socket is full, usually with some hundred KB.
 - Only the PC's user who started the emulator can connect.

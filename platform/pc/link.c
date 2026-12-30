@@ -117,6 +117,17 @@ static bool drop(unsigned who)
     return true;
 }
 
+/* True if the user has left, and what they sent isn't all read. Then they stay, or a goodbye
+ * would be lost: link_read drops them at its end. */
+static bool left_unread(unsigned who)
+{
+    struct pollfd end = { .fd = places[who % PLACES], .events = POLLIN };
+    char byte;
+
+    return poll(&end, 1, 0) > 0 && (end.revents & POLLHUP) != 0 &&
+           recv(end.fd, &byte, 1, MSG_PEEK | MSG_DONTWAIT) > 0;
+}
+
 /* False if the user has left, or doesn't read. */
 static bool send_whole(unsigned who, const char *bytes, size_t size, uint64_t limit_us)
 {
@@ -147,7 +158,7 @@ void link_write(const void *bytes, size_t size)
     unsigned who = find_user();
 
     /* Not to the next one: it is meant for the one who has left. */
-    if (who != 0 && !send_whole(who, bytes, size, time_now_us() + PATIENCE_US))
+    if (who != 0 && !send_whole(who, bytes, size, time_now_us() + PATIENCE_US) && !left_unread(who))
         drop(who);
 }
 
@@ -157,7 +168,7 @@ void link_copy(const char *text, size_t size)
     unsigned who;
 
     while ((who = find_user()) != 0 && !send_whole(who, text, size, limit_us))
-        if (!drop(who))
+        if (left_unread(who) || !drop(who))
             return;
 }
 

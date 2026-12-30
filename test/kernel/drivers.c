@@ -163,6 +163,22 @@ static void removed_event(Device *d, bool restarting)
     note(restarting ? "~" : "-", d->name, "");
 }
 
+/* For the test's own thread: the drivers' thread tells the module at any time. */
+static Device *kept(const char *type)
+{
+    lock(&module_lock);
+    Device *d = *current(type);
+    unlock(&module_lock);
+    return d;
+}
+
+static void keep(const char *type, Device *d)
+{
+    lock(&module_lock);
+    *current(type) = d;
+    unlock(&module_lock);
+}
+
 static Error try(Fake *f)
 {
     lock(&module_lock);
@@ -290,7 +306,7 @@ static void test_start(void)
     atomic_store(&screen.silent, UNTIL_START_BELOW); /* nothing below: until the test says */
     drivers_start(list);
 
-    CHECK(*current("rtc") && *current("sound") && *current("disk"));
+    CHECK(kept("rtc") && kept("sound") && kept("disk"));
     CHECK(has_status(&bus, PART_WORKING, OK, NULL));
     CHECK(has_status(&bad, PART_FAILED, ERROR_NO_ANSWER, NULL));
     CHECK(has_status(&above_bad, PART_FAILED, ERROR_NO_ANSWER, &bad));
@@ -335,7 +351,7 @@ static void test_two_devices(void)
     CHECK(device_begin(first) == OK);
     device_end(first);
     CHECK(request(&disk) == ERROR_GONE); /* the module kept only the second */
-    *current("disk") = first;
+    keep("disk", first);
     CHECK(request(&disk) == OK);
     EVENTS("+stick -stick");
     COUNTS("");
@@ -569,11 +585,13 @@ static void test_stop_during_restart(void)
 {
     Job job = { .fake = &disk };
     atomic_bool stopped = false;
+    unsigned before = starts(&disk);
 
     atomic_store(&disk.slow_start, true);
     atomic_store(&disk.silent, UNTIL_START);
     in_thread(run_request, &job);
-    WAIT_FOR(has_status(&disk, PART_RESTARTING, OK, NULL));
+    /* Not just restarting: a stop that comes before the start would leave the disk out. */
+    WAIT_FOR(starts(&disk) == before + 1);
     in_thread(run_stop, &stopped);
     thread_sleep(20);
     CHECK(!atomic_load(&stopped));
