@@ -17,6 +17,9 @@ typedef struct {
 /* False if it isn't right: also without a port. "localhost" is 127.0.0.1. */
 bool destination_from_text(const char *text, Destination *to);
 
+/* All of the text, from 1 to 65535. */
+bool port_from_text(const char *text, uint16_t *port);
+
 /* With the port, unless it is 0. */
 void address_to_text(const NetworkAddress *address, char text[ADDRESS_SIZE]);
 

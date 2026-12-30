@@ -58,9 +58,12 @@ Behavior: `doc/internals/net.md`.
 - `kernel/net/net.c`: the folders of `/net`, the driver's events, the thread `net`, the part.
 - `kernel/net/address.c`, `.h`: addresses to text and back; no state.
 - `kernel/net/search.c`, `.h`: looks up names for all of `net`, with a queue.
-- `kernel/net/connection.c`, `.h`: the TCP connections, with `data`, `settings` and their folder.
+- `kernel/net/entry.c`, `.h`: what is in a folder `connections`, of any kind: the list, names, folders, users, the 30 s, how it ends.
+- `kernel/net/connection.c`, `.h`: the TCP connections, visitors too: connecting, `data`, `settings`.
+- `kernel/net/server.c`, `.h`: the TCP servers: the port, accepting visitors, `data`, `settings`.
+- `kernel/net/changes.c`, `.h`: the `update` of `connections`: what programs create and remove.
 - `kernel/net/internal.h`: `net_lock` and what the files share.
-- Tests: `test/kernel/net-address.c`, `test/kernel/net-tcp.c` (with the fake driver `test/kernel/network-driver.h`, for the later tasks too), `test/pc/net-tcp.c` (the emulator's driver against a Linux server).
+- Tests: `test/kernel/net-address.c`, `net-tcp.c` and `net-servers.c` (with the fake driver `network-driver.h` and the short forms of `net-tests.h`, for the later tasks too), `test/pc/net-tcp.c` (the emulator's driver against a Linux server), `test/pc/net-servers.c` (20 Linux clients at once).
 
 ## Decisions
 

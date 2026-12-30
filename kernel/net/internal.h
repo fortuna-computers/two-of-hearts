@@ -25,7 +25,12 @@ void *net_new_owner(void);
 /* Makes the thread `net` look for work. Also with net_lock. */
 void net_wake(void);
 
-/* Something in this folder came or went; key: its name. With net_lock. */
-void net_connections_changed(const char *key);
+/* The time for the limits of net, which a test may give in place of time_now_us. */
+uint64_t net_now_us(void);
+void net_set_time(uint64_t (*now_us)(void));
+
+/* Something in these folders came or went; its name. With net_lock. */
+void net_connections_changed(const char *name);
+void net_servers_changed(uint16_t port);
 
 #endif

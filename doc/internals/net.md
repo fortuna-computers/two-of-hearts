@@ -1,12 +1,15 @@
 # Network connections
 
 `/net`, by the module `net` (`kernel/net/`): programs reach other computers by path, and see every connection there.
-Today only TCP connections that a program starts. Servers, UDP, names, ping and Wi-Fi aren't built yet.
+Today only TCP: connections that a program starts, and servers. UDP, names, ping and Wi-Fi aren't built yet.
 
 - [Connecting](#connecting)
+- [Serving](#serving)
+- [Creating a connection or server](#creating-a-connection-or-server)
 - [Addresses](#addresses)
 - [Reading and writing](#reading-and-writing)
 - [The connections that there are](#the-connections-that-there-are)
+- [Settings](#settings)
 - [Errors](#errors)
 - [Looking](#looking)
 - [Inside](#inside)
@@ -35,10 +38,91 @@ stream_close(page); /* e is ERROR_STREAM_END if all of it came */
 
 - The open [waits](resolver.md#an-open-that-takes-long) until the other side has answered, or its limit passes.
   Then nothing is left of the connection.
-- Each open makes another connection, also to the same address. There can be 32 in the whole computer.
+- Each open makes another connection, also to the same address. There can be 32 in the whole computer, with the
+  servers.
 - A name may have several addresses. They are tried one after the other, IPv4 first, 8 at most. If none works, the
   error is that of the last one.
 - `stream_close` ends the connection. So does the end of the program.
+
+## Serving
+
+To open `/net/tcp/server/` and a port is to serve it. The result is a stream with one message for each visitor: its
+address, and the folder of its connection.
+
+```
+10.0.0.5:53124 /net/tcp/connections/7
+```
+
+```c fragment
+char message[120], path[120];
+Stream *server, *visitor;
+size_t got;
+
+Error e = stream_open("/net/tcp/server/23", OPEN_READ, &server, 0);
+if (e != OK)
+    return e; /* ERROR_NETWORK_PORT_IN_USE... */
+while (stream_read(server, message, sizeof message - 1, &got, FOREVER) == OK) {
+    message[got] = '\0';
+    snprintf(path, sizeof path, "%s/data", strchr(message, ' ') + 1);
+    if (stream_open(path, OPEN_WRITE, &visitor, 0) == OK)
+        talk_to(visitor); /* and stream_close */
+}
+stream_close(server);
+```
+
+- The address is also the message's [sender](stream.md). If the memory is too small the message stays, with
+  `ERROR_STREAM_MESSAGE_TOO_LONG`. Nothing can be written.
+- Any program may open the visitor's `data`, but only once: whoever is first has the visitor.
+- A visitor whose `data` nobody opens within 30 s is closed, and its message goes too if it wasn't read.
+- One that has left before it was read still comes. Its `data` gives what it had sent, and then the end or the error.
+- At most 8 visitors wait to be read. The others wait in the driver, as when there are 32 connections already.
+- `stream_close` frees the port. The visitors that somebody has opened stay, and the others are closed.
+- One server for each port: for a second it is `ERROR_NETWORK_PORT_IN_USE`. The port goes from 1 to 65535; for any
+  free one, [create](#creating-a-connection-or-server) the server.
+- Serving needs no network, only its driver.
+- `/net/tcp/server` is a folder with the ports that are served now.
+
+## Creating a connection or server
+
+A program that needs control makes an entry in `/net/tcp/connections`, with a name that it chooses. `to` makes a
+connection, and `port` a server:
+
+```c fragment
+Database *all;
+Stream *page;
+
+Error e = db_open("/net/tcp/connections", OPEN_WRITE, &all, NULL, 0);
+if (e != OK)
+    return e;
+db_set_empty(all, "page1", DB_OBJECT);
+db_set_text(all, "page1/to", "example.com:80"); /* or db_set_int(all, "page1/port", 0) */
+e = db_close(all); /* it begins to connect, and this doesn't wait */
+if (e == OK)
+    e = stream_open("/net/tcp/connections/page1/data", OPEN_WRITE, &page, 0);
+```
+
+- The open of `data` doesn't wait either. Reads and writes wait until the connection is open, as does `res_wait`. If it
+  failed they give the reason, which is also in `settings`. So is "no network".
+- It gives up connecting 30 s after it was created, with `ERROR_TIME_LIMIT`.
+- If nobody opens `data` within 30 s, the entry is removed, a server too. The log tells.
+- Closing `data` removes the entry.
+- With `port = 0` a server gets any free port, which its `settings` tell.
+- To remove an entry, of any kind, ends it. Who has its `data` open gets `ERROR_GONE`, also in the middle of a wait.
+- All that is set of one entry comes together, before the next one.
+
+All changes of a flush are checked before the first is made. If one fails after that, such as a port that is taken,
+those that the same flush had created are taken back; what it had removed stays removed.
+
+| Error of the flush | When |
+|---|---|
+| `ERROR_BAD_REQUEST` | both `to` and `port`, or neither; another key or type; a bad address; a port over 65535 |
+| `ERROR_FILE_EXISTS` | the name is there already |
+| `ERROR_FILE_BAD_NAME` | the name has a `:` or only digits, which are the kernel's, or can't be a file's |
+| `ERROR_FILE_NOT_FOUND` | what is removed isn't there |
+| `ERROR_NOT_SUPPORTED` | an entry is changed or moved |
+| `ERROR_NETWORK_PORT_IN_USE` | another server has the port |
+| `ERROR_NETWORK_NONE` | a server, without a network driver |
+| `ERROR_NO_MEMORY` | also when there would be more than 32 |
 
 ## Addresses
 
@@ -67,36 +151,52 @@ As in any stream, with its limits and [`res_wait`](stream.md):
 
 ## The connections that there are
 
-`/net/tcp/connections` is a [folder](folder.md) with one folder for each connection. Its name is the lowest free
-number:
+`/net/tcp/connections` is a [folder](folder.md) with one folder for each connection and server. Its name is the one
+that a program gave it, or the lowest free number:
 
 ```
 /net/tcp/connections/1/data        the stream
 /net/tcp/connections/1/settings    a database about it
 ```
 
-`data` opens only once, and whoever connected has it: for others it is `ERROR_IN_USE`. `settings` can be opened by
-anyone, and is only read:
+`data` opens only once: for others it is `ERROR_IN_USE`. Whoever used a short path has it open already.
+
+- A connection leaves the folder when its `data` is closed. A `settings` that is still open then says `ended`.
+
+## Settings
+
+Anyone can open `settings`:
 
 | Key | |
 |---|---|
-| `state` | `connecting`, `open`, `ended` or `failed` |
+| `state` | `connecting`, `open`, `ended` or `failed`; of a server `serving`, `ended` or `failed` |
 | `error` | why, in words. Only when it failed |
-| `from` | this computer's address and port. Missing until it is open |
-| `to` | what the program asked for |
-| `address` | the address of `to` in use, or being tried. Missing while the name is looked up |
-| `program` | the number of the program, 0 for the kernel |
-| `keepalive`, `no_delay` | false |
-| `sending` | true until it ends |
+| `from` | this computer's address and port. Missing until it is open. Not of a server |
+| `to` | what the program asked for, or the address of a visitor. Not of a server |
+| `address` | the address of `to` in use, or being tried. Missing while the name is looked up. Not of a server |
+| `port` | only of a server: the real one |
+| `program` | the number of the program, 0 for the kernel, or for a visitor that nobody has opened |
+| `keepalive` | asks a silent other side, now and then, whether it is still there. False at first. Not of a server |
+| `no_delay` | sends small pieces at once, without waiting for more. False at first. Not of a server |
+| `sending` | true until this side has ended its sending. Not of a server |
 
-- Who [subscribes](database.md#db_subscribe) to `settings`, or to the folder, is told of each change.
-- A connection leaves the folder when its stream is closed. A `settings` that is still open then says `ended`.
+The last three can be changed, also before the connection is open. The other keys give `ERROR_NOT_SUPPORTED`, and a
+server's settings are only read.
+
+- `sending = false` tells the other side that nothing more comes: it reads the end, and can go on sending. From then
+  on a write is `ERROR_BAD_REQUEST`, and so is `sending = true`.
+- Who [subscribes](database.md#db_subscribe) to `settings`, or to one of the folders, is told of each change.
 
 ## Errors
 
+Of opens, reads and writes. Those of creating are [above](#creating-a-connection-or-server).
+
 | Error | When |
 |---|---|
-| `ERROR_FILE_BAD_NAME` | the address isn't written as above, or has no port |
+| `ERROR_FILE_BAD_NAME` | the address isn't written as above, or has no port; or a server's port isn't right |
+| `ERROR_NETWORK_PORT_IN_USE` | another server has the port |
+| `ERROR_GONE` | somebody removed the connection or server |
+| `ERROR_BAD_REQUEST` | a write after `sending = false` |
 | `ERROR_NETWORK_NONE` | no network is connected |
 | `ERROR_NETWORK_NOT_FOUND` | there is no such name |
 | `ERROR_NETWORK_REFUSED` | the other computer is there, but nobody has that port |
@@ -109,8 +209,8 @@ anyone, and is only read:
 
 ## Looking
 
-The [part](parts.md) `net` has the list `connections`, with the name, state, addresses, program, and bytes sent and
-received of each; how many are open, `connections_open`; and how many names are being looked up, `searches`. In kshell:
+The [part](parts.md) `net` has the list `connections`, servers too, with the name, state, addresses, port, program,
+and bytes sent and received of each; how many are open, `connections_open`; and how many names are being looked up, `searches`. In kshell:
 `show net`.
 
 ## Inside
@@ -120,7 +220,10 @@ received of each; how many are open, `connections_open`; and how many names are 
 | `net.c` | the folders, the driver's events, the thread and the part |
 | `address.c` | addresses to text and back |
 | `search.c` | looks up names, for all of `net` |
-| `connection.c` | the connections, with their `data` and `settings` |
+| `entry.c` | what connections and servers share: the list, names, folders, time limits, and how they end |
+| `connection.c` | the connections, visitors too, with their `data` and `settings` |
+| `server.c` | the servers, with their `data` and `settings`, and the accepting of visitors |
+| `changes.c` | what programs create and remove in `connections` |
 | `internal.h` | what these files share |
 
 - `net_lock` covers all states and lists. It is never held during a call to the driver, since the
@@ -128,8 +231,12 @@ received of each; how many are open, `connections_open`; and how many names are 
 - Each connection also has the lock `calling`, held during the driver's calls about it, so that none is made for one
   that is being closed. It is taken before `net_lock`, and never in an event.
 - An event only notes what happened and wakes who waits. The thread `net` does the rest: the next name to look up,
-  the next address to try. It starts with the first connection. Reads and writes call the driver in the program's
+  the next address to try, the visitors to accept, the ends after 30 s. It starts with the first connection or
+  server, or when `connections` is opened to write. Reads and writes call the driver in the program's
   own thread.
+- An entry counts its users: the list, each of its resources that is open, and the thread while it works on it. It
+  is freed after the last. Ending it takes it out of the list, whoever still uses it.
+- A visitor is in the list before the driver is asked for it, without a name, so that no event is lost.
 - The driver gets a number for each address that is tried, never used again. A late event so finds nobody.
 - When the driver goes away, its pointers are forgotten under `net_lock`, in the same moment in which a call would
   ask for the driver. An old pointer so never reaches a new driver.

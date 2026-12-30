@@ -1,4 +1,5 @@
-/* For the tests of net: a network that does what the test says. Its connections send back what they get.
+/* For the tests of net: a network that does what the test says. Its connections send back what they get, those
+ * of visitors too.
  *
  * What an address does depends on its last byte: see `connect_fake`. The names it knows are in `names`. */
 #ifndef NETWORK_DRIVER_H
@@ -10,6 +11,7 @@
 #define SLOTS 40      /* connections that it remembers, also after they were closed */
 #define DRIVER_MOST 33 /* that may be open: one more than net allows */
 #define ROOM 64       /* bytes that a connection holds */
+#define PORTS 4       /* servers */
 #define SEARCHES 4    /* at once, as the Nano's */
 
 /* The last byte of an address. */
@@ -24,6 +26,9 @@ struct NetworkConnection {
     size_t count;
     bool ended;      /* the other side: after `bytes` comes the end */
     bool wants_data, wants_room; /* an event is owed */
+    uint16_t port;               /* of a server */
+    unsigned visitors;           /* that wait to be accepted. Each comes from 10.0.0.5, from the next port */
+    bool keepalive, no_delay, ended_sending;
 };
 
 typedef struct {
@@ -41,6 +46,7 @@ static FakeSearch searches[SEARCHES];
 static bool online = true;
 static bool held_answered;
 static bool events_first; /* the events of a connect or search come before the call returns */
+static uint16_t next_visitor = 50000; /* its port */
 static atomic_int fakes_open, searches_asked, searches_most, cancels;
 
 /* ---- Connections. With the lock ---- */
@@ -111,7 +117,7 @@ static Error send_fake(Device *d, NetworkConnection *c, const void *from, size_t
     (void)d;
     *sent = 0;
     lock(&fake_lock);
-    CHECK(c->open && size > 0);
+    CHECK(c->open && size > 0 && !c->ended_sending);
     size_t room = ROOM - c->count;
     if (c->failed) {
         e = ERROR_NETWORK_CONNECTION_LOST;
@@ -173,7 +179,85 @@ static Error local_address_fake(Device *d, NetworkConnection *c, NetworkAddress 
     (void)d;
     lock(&fake_lock);
     CHECK(c->open);
-    *out = (NetworkAddress){ .bytes = { 10, 0, 0, 100 }, .port = 5000 };
+    *out = (NetworkAddress){ .bytes = { 10, 0, 0, 100 }, .port = c->port ? c->port : 5000 };
+    unlock(&fake_lock);
+    return OK;
+}
+
+/* ---- Servers, and options ---- */
+
+/* The only test of a port is whether another server has it. 99 is taken by somebody else. */
+static Error serve_fake(Device *d, uint16_t port, void *owner, NetworkConnection **out)
+{
+    static uint16_t last_free = 40000;
+    Error e = port == 99 ? ERROR_NETWORK_PORT_IN_USE : OK;
+
+    (void)d;
+    lock(&fake_lock);
+    CHECK(owner);
+    for (int i = 0; i < SLOTS; i++)
+        if (fakes[i].open && port && fakes[i].port == port && !fakes[i].connected)
+            e = ERROR_NETWORK_PORT_IN_USE;
+    NetworkConnection *c = e == OK ? new_fake(&(NetworkAddress){ 0 }, owner) : NULL;
+    if (c) {
+        c->port = port ? port : ++last_free;
+        c->failed = true; /* it neither connects nor sends */
+        *out = c;
+    } else if (e == OK) {
+        e = ERROR_NO_MEMORY;
+    }
+    unlock(&fake_lock);
+    return e;
+}
+
+static Error accept_fake(Device *d, NetworkConnection *server, void *owner, NetworkConnection **out,
+                         NetworkAddress *from)
+{
+    Error e = OK;
+
+    (void)d;
+    lock(&fake_lock);
+    CHECK(server->open && server->port && owner);
+    if (server->visitors == 0) {
+        server->wants_data = true;
+        e = ERROR_NETWORK_TRY_LATER;
+    } else {
+        *from = (NetworkAddress){ .bytes = { 10, 0, 0, 5 }, .port = next_visitor };
+        NetworkConnection *c = new_fake(from, owner);
+        if (c) {
+            next_visitor++;
+            server->visitors--;
+            c->connected = true;
+            c->port = server->port;
+            if (events_first)
+                network_data_event(d, owner);
+            *out = last_fake = c;
+        } else {
+            e = ERROR_NO_MEMORY;
+        }
+    }
+    unlock(&fake_lock);
+    return e;
+}
+
+static Error end_sending_fake(Device *d, NetworkConnection *c)
+{
+    (void)d;
+    lock(&fake_lock);
+    CHECK(c->open && c->connected && !c->ended_sending);
+    c->ended_sending = c->ended = true; /* the other side then ends too */
+    if (c->wants_data)
+        network_data_event(d, c->owner);
+    unlock(&fake_lock);
+    return OK;
+}
+
+static Error set_option_fake(Device *d, NetworkConnection *c, NetworkOption option, int value)
+{
+    (void)d;
+    lock(&fake_lock);
+    CHECK(c->open && c->connected);
+    *(option == NETWORK_KEEPALIVE ? &c->keepalive : &c->no_delay) = value;
     unlock(&fake_lock);
     return OK;
 }
@@ -304,6 +388,10 @@ static NetworkDriver fake_driver = {
     .find_address = find_address_fake,
     .cancel = cancel_fake,
     .connect = connect_fake,
+    .serve = serve_fake,
+    .accept = accept_fake,
+    .end_sending = end_sending_fake,
+    .set_option = set_option_fake,
     .send = send_fake,
     .receive = receive_fake,
     .close = close_fake,
@@ -363,6 +451,38 @@ static inline void arrive(const char *text, bool end)
         network_data_event(fake_device, c->owner);
     c->wants_data = false;
     unlock(&fake_lock);
+}
+
+/* So many visitors come to this port. */
+static inline void visit(uint16_t port, unsigned count)
+{
+    NetworkConnection *server = NULL;
+
+    lock(&fake_lock);
+    for (int i = 0; i < SLOTS; i++)
+        if (fakes[i].open && fakes[i].port == port && !fakes[i].connected)
+            server = &fakes[i];
+    CHECK(server);
+    if (server) {
+        server->visitors += count;
+        if (server->wants_data)
+            network_visitor_event(fake_device, server->owner);
+        server->wants_data = false;
+    }
+    unlock(&fake_lock);
+}
+
+/* How many still wait to be accepted. */
+static inline unsigned visitors_waiting(uint16_t port)
+{
+    unsigned count = 0;
+
+    lock(&fake_lock);
+    for (int i = 0; i < SLOTS; i++)
+        if (fakes[i].open && fakes[i].port == port && !fakes[i].connected)
+            count = fakes[i].visitors;
+    unlock(&fake_lock);
+    return count;
 }
 
 static inline void let_open(void)

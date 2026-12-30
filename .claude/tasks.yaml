@@ -255,11 +255,6 @@
       designed: true
       design: .claude/modules/kernel/net.md
       subtasks:
-        - id: "7.15.3"
-          title: "`net`: connections that programs create, their options, and TCP servers"
-          planned: true
-          model: opus
-          needs: ["7.15.2"]
         - id: "7.15.4"
           title: "`net`: UDP, clients and servers"
           planned: true

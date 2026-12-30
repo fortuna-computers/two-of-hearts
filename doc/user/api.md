@@ -589,6 +589,8 @@ Much is done through a path, with the calls above, and so has no call of its own
 | share something with others | create a stream, block or database in `/shared` |
 | the same, but only while this program runs | create it in the program's own [`/proc/12/shared`](../internals/process.md#shared), or in that of a thread, `/proc/12/threads/2/shared` |
 | connect to another computer | open [`/net/tcp/example.com:80`](../internals/net.md) as a stream |
+| receive connections | open [`/net/tcp/server/80`](../internals/net.md#serving) as a stream: one message for each visitor |
+| choose the settings of a connection, or serve any free port | [create it](../internals/net.md#creating-a-connection-or-server) in `/net/tcp/connections` |
 | see the connections that there are | go through `/net/tcp/connections` |
 | read the log | read [`/dev/log`](../internals/system.md#devlog): the lines in memory, then the new ones |
 | write in the log | write to [`/dev/log`](../internals/system.md#writing); the kernel adds the program's name |

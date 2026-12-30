@@ -21,7 +21,7 @@ static bool read_number(const char **text, unsigned max, unsigned *number)
     return *text > start && (*start != '0' || *text == start + 1);
 }
 
-static bool read_port(const char *text, uint16_t *port)
+bool port_from_text(const char *text, uint16_t *port)
 {
     unsigned number;
     bool right = read_number(&text, UINT16_MAX, &number) && !*text && number > 0;
@@ -120,10 +120,10 @@ bool destination_from_text(const char *text, Destination *to)
     if (*text == '[') {
         text++;
         a->v6 = true;
-        return read_ipv6(&text, a->bytes) && text[1] == ':' && read_port(text + 2, &a->port);
+        return read_ipv6(&text, a->bytes) && text[1] == ':' && port_from_text(text + 2, &a->port);
     }
     size_t length = strcspn(text, ":");
-    if (!text[length] || !is_name(text, length) || !read_port(text + length + 1, &a->port))
+    if (!text[length] || !is_name(text, length) || !port_from_text(text + length + 1, &a->port))
         return false;
     memcpy(to->host, text, length);
     if (is_localhost(to->host))

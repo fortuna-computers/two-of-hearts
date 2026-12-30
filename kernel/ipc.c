@@ -184,7 +184,7 @@ static Error get_stream_option(const MemoryStreamOptions *options, const char *f
 /* Without `read_only`, which means nothing for these. */
 static Error list_fields(const Details *details, Names *names)
 {
-    static const char *const fields[][8] = {
+    static const char fields[][8][8] = { /* not pointers, which would take memory */
         [RESOURCE_STREAM] = { "type", "date", "readers", "pipe", "keep", "message", "queue" },
         [RESOURCE_BLOCK] = { "type", "size", "date" },
         [RESOURCE_DATABASE] = { "type", "date" },
@@ -193,8 +193,8 @@ static Error list_fields(const Details *details, Names *names)
 
     if (folder_is_of_files(details->type))
         return folder_list_fields(details, names);
-    for (const char *const *field = fields[details->type]; *field && e == OK; field++)
-        e = names_add(names, *field, NULL);
+    for (int i = 0; fields[details->type][i][0] && e == OK; i++)
+        e = names_add(names, fields[details->type][i], NULL);
     return e;
 }
 

@@ -1,161 +1,13 @@
 /* /net/tcp: connections by their short path, and what /net/tcp/connections shows of them, with a network of the
  * test's own. */
-#include "network-driver.h"
-#include "process-tests.h"
+#include "net-tests.h"
 
-#include "driver.h"
 #include "module.h"
-#include "part.h"
-#include "resolver.h"
-#include "resolver/waits.h"
-#include "stream.h"
 
-#define SOON_MS (SOON_US / 1000)
-#define STACK 8192
 #define ONE "/net/tcp/10.0.0.1:80" /* it opens */
-#define FIRST "/net/tcp/connections/1"
 #define MOST 32
 #define THREADS 4
 #define ROUNDS 1000 /* of all of them */
-
-/* ---- Short forms ---- */
-
-static Stream *open_now(const char *path)
-{
-    Stream *s;
-    Error e = stream_open(path, OPEN_WRITE, &s, SOON_MS);
-
-    CHECK(e == OK);
-    if (e != OK)
-        test_end();
-    return s;
-}
-
-static Error open_fails(const char *path, uint32_t limit_ms)
-{
-    Stream *s;
-    Error e = stream_open(path, OPEN_WRITE, &s, limit_ms);
-
-    CHECK(e != OK && !s);
-    if (e == OK)
-        stream_close(s);
-    return e;
-}
-
-/* A text or number of the settings of connection 1; "none" if it isn't there. */
-static const char *setting(const char *key)
-{
-    static char text[64];
-    int64_t number;
-    bool boolean;
-    Database *db = open_db(FIRST "/settings", OPEN_READ);
-    Error e = db_get_text(db, key, text, sizeof text, NULL);
-
-    if (e == ERROR_WRONG_TYPE && db_get_int(db, key, &number) == OK)
-        snprintf(text, sizeof text, "%d", (int)number);
-    else if (e == ERROR_WRONG_TYPE && db_get_bool(db, key, &boolean) == OK)
-        strcpy(text, boolean ? "true" : "false");
-    else if (e != OK)
-        strcpy(text, e == ERROR_NOT_FOUND ? "none" : "?");
-    CHECK(db_close(db) == OK);
-    return text;
-}
-
-#define SETTING(key, expected) CHECK(strcmp(setting(key), expected) == 0)
-
-static uint64_t part_value(const char *name)
-{
-    ValueData data = { 0 };
-    PartValue value;
-
-    CHECK(part_value_find(part_find("net"), name, &value));
-    CHECK(part_value_read(&value, &data) == OK);
-    return data.unsigned_number;
-}
-
-/* Nothing is left of any connection, here or in the driver. */
-static void check_nothing_left(void)
-{
-    CHECK(strcmp(names_in("/net/tcp/connections"), "") == 0);
-    CHECK(part_value("connections_open") == 0 && part_value("searches") == 0);
-    CHECK(atomic_load(&fakes_open) == 0);
-}
-
-static bool is_ready(Stream *s, WaitFor wanted, uint32_t limit_ms)
-{
-    StreamWait wait = { .stream = s, .wanted = wanted };
-    Error e = stream_wait(&wait, 1, limit_ms);
-
-    CHECK(e == OK || e == ERROR_TIME_LIMIT);
-    return e == OK && wait.ready;
-}
-
-static bool reads(Stream *s, const char *expected)
-{
-    char text[200];
-    size_t got;
-
-    return stream_read(s, text, sizeof text, &got, SOON_MS) == OK && got == strlen(expected) &&
-           memcmp(text, expected, got) == 0;
-}
-
-/* ---- A call that waits, in a thread of its own ---- */
-
-/* The resolver asks before each sleep, which tells that a thread is about to wait. */
-static atomic_int sleeps;
-
-static bool count_sleep(void)
-{
-    atomic_fetch_add(&sleeps, 1);
-    return false;
-}
-
-typedef enum { DO_OPEN, DO_READ, DO_WRITE } CallKind;
-typedef struct {
-    CallKind kind;
-    const char *path;
-    uint32_t limit_ms; /* OPEN; 0: none */
-    Stream *stream;    /* OPEN: what it gave */
-    Error error;
-    atomic_bool over;
-} Call;
-
-static void run_call(void *arg)
-{
-    static const char data[500];
-    char byte;
-    Call *c = arg;
-
-    c->error = c->kind == DO_OPEN   ? stream_open(c->path, OPEN_WRITE, &c->stream,
-                                                       c->limit_ms ? c->limit_ms : FOREVER)
-               : c->kind == DO_READ ? stream_read(c->stream, &byte, 1, NULL, FOREVER)
-                                    : stream_write(c->stream, data, sizeof data, NULL, FOREVER);
-    atomic_store(&c->over, true);
-}
-
-static void start(Call *c)
-{
-    atomic_store(&c->over, false);
-    CHECK(thread_create("call", run_call, c, STACK, PRIORITY_NORMAL));
-}
-
-static void start_waiting(Call *c)
-{
-    int before = atomic_load(&sleeps);
-
-    start(c);
-    WAIT_SOON(atomic_load(&sleeps) > before);
-    CHECK(atomic_load(&sleeps) > before && !atomic_load(&c->over));
-}
-
-static Error finish(Call *c)
-{
-    WAIT_SOON(atomic_load(&c->over));
-    CHECK(atomic_load(&c->over));
-    if (!atomic_load(&c->over))
-        test_end();
-    return c->error;
-}
 
 /* ---- The tests ---- */
 
@@ -169,7 +21,7 @@ static void test_no_driver(void)
 static void test_paths(void)
 {
     CHECK(strcmp(names_in("/net"), "tcp ") == 0);
-    CHECK(strcmp(names_in("/net/tcp"), "connections ") == 0);
+    CHECK(strcmp(names_in("/net/tcp"), "connections server ") == 0);
     CHECK(strcmp(names_in("/net/tcp/connections"), "") == 0);
     CHECK(open_error("/net/x", OPEN_READ) == ERROR_FILE_NOT_FOUND);
     CHECK(open_error("/net/tcpx", OPEN_READ) == ERROR_FILE_NOT_FOUND);
