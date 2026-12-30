@@ -3,77 +3,65 @@
 
 #include <string.h>
 
+#include "input/input.h"
 #include "internal.h"
 #include "platform.h"
 
 #define REPEAT_AFTER_US 500000
 #define REPEAT_EVERY_US 33333
 
-/* USB's numbers of the keys that need a name here. */
-enum {
-    USB_A = 4, USB_Z = 29, USB_CAPS_LOCK = 57,
-    USB_LEFT_CTRL = 224, USB_LEFT_SHIFT, USB_LEFT_ALT, USB_LEFT_GUI,
-    USB_RIGHT_CTRL, USB_RIGHT_SHIFT, USB_RIGHT_ALT, USB_RIGHT_GUI,
+/* ---- What a key means ---- */
+
+/* The keys that aren't characters, by their names in all layouts. */
+static const struct {
+    char name[KEY_NAME_SIZE];
+    KshellKey key;
+} named_keys[] = {
+    { "EN", KEY_ENTER }, { "KE", KEY_ENTER }, { "ES", KEY_ESCAPE }, { "BS", KEY_BACKSPACE },
+    { "TB", KEY_TAB }, { "DL", KEY_DELETE }, { "HM", KEY_HOME }, { "ED", KEY_END },
+    { "PU", KEY_PAGE_UP }, { "PD", KEY_PAGE_DOWN }, { "UP", KEY_UP }, { "DN", KEY_DOWN },
+    { "LT", KEY_LEFT }, { "RT", KEY_RIGHT },
 };
 
-/* ---- The layout: US ---- */
-
-/* Without and with Shift. The letters aren't here. */
-static const KshellKey layout[][2] = {
-    [30] = { '1', '!' }, { '2', '@' }, { '3', '#' }, { '4', '$' }, { '5', '%' },
-    [35] = { '6', '^' }, { '7', '&' }, { '8', '*' }, { '9', '(' }, { '0', ')' },
-    [40] = { KEY_ENTER, KEY_ENTER }, { KEY_ESCAPE, KEY_ESCAPE },
-    [42] = { KEY_BACKSPACE, KEY_BACKSPACE }, { KEY_TAB, KEY_TAB }, { ' ', ' ' },
-    [45] = { '-', '_' }, { '=', '+' }, { '[', '{' }, { ']', '}' }, { '\\', '|' },
-    [50] = { '\\', '|' }, /* the same key on keyboards of other countries */
-    [51] = { ';', ':' }, { '\'', '"' }, { '`', '~' }, { ',', '<' }, { '.', '>' }, { '/', '?' },
-    [74] = { KEY_HOME, KEY_HOME }, { KEY_PAGE_UP, KEY_PAGE_UP }, { KEY_DELETE, KEY_DELETE },
-    [77] = { KEY_END, KEY_END }, { KEY_PAGE_DOWN, KEY_PAGE_DOWN }, { KEY_RIGHT, KEY_RIGHT },
-    [80] = { KEY_LEFT, KEY_LEFT }, { KEY_DOWN, KEY_DOWN }, { KEY_UP, KEY_UP },
-    /* The numeric pad, as with Num Lock on. */
-    [84] = { '/', '/' }, { '*', '*' }, { '-', '-' }, { '+', '+' }, { KEY_ENTER, KEY_ENTER },
-    [89] = { '1', '1' }, { '2', '2' }, { '3', '3' }, { '4', '4' }, { '5', '5' },
-    [94] = { '6', '6' }, { '7', '7' }, { '8', '8' }, { '9', '9' }, { '0', '0' }, { '.', '.' },
-    [100] = { '\\', '|' }, /* beside the left Shift, where there is one */
-    [103] = { '=', '=' },
-};
-#define LAYOUT_KEYS (sizeof layout / sizeof layout[0])
+/* 0 if it is none of them. */
+static KshellKey find_named(const char *name)
+{
+    for (size_t i = 0; i < sizeof named_keys / sizeof named_keys[0]; i++)
+        if (strcmp(named_keys[i].name, name) == 0)
+            return named_keys[i].key;
+    return 0;
+}
 
 /* ---- The parser ---- */
 
-static bool is_held(const KeyboardParser *p, uint16_t key)
+/* The LAYOUT_MOD_ bits of the keys that are held. */
+static unsigned modifiers(const KeyboardParser *p)
 {
-    for (unsigned i = 0; i < p->held_count; i++)
-        if (p->held[i].key == key)
-            return true;
-    return false;
-}
+    unsigned bits = 0;
 
-static bool is_either_held(const KeyboardParser *p, uint16_t left, uint16_t right)
-{
-    return is_held(p, left) || is_held(p, right);
+    for (unsigned i = 0; i < p->held_count; i++)
+        bits |= key_modifier(p->held[i].key);
+    return bits;
 }
 
 /* 0 if it means nothing. */
-static KshellKey translate(const KeyboardParser *p, uint16_t key)
+static KshellKey translate(KeyboardParser *p, uint16_t key)
 {
-    bool shift = is_either_held(p, USB_LEFT_SHIFT, USB_RIGHT_SHIFT);
-    bool ctrl = is_either_held(p, USB_LEFT_CTRL, USB_RIGHT_CTRL);
-    bool other = is_either_held(p, USB_LEFT_ALT, USB_RIGHT_ALT) ||
-                 is_either_held(p, USB_LEFT_GUI, USB_RIGHT_GUI);
-    KshellKey found;
+    const unsigned ctrl = LAYOUT_MOD_LCTRL | LAYOUT_MOD_RCTRL;
+    const unsigned other = LAYOUT_MOD_LALT | LAYOUT_MOD_RALT | LAYOUT_MOD_LSUPER | LAYOUT_MOD_RSUPER;
+    unsigned held = modifiers(p);
+    char name[KEY_NAME_SIZE];
 
-    if (key >= USB_A && key <= USB_Z) {
-        KshellKey letter = key - USB_A;
-
-        if (other)
-            return 0;
-        if (ctrl)
-            return KEY_CTRL('A') + letter;
-        return (shift != p->caps_lock ? 'A' : 'a') + letter;
-    }
-    found = key < LAYOUT_KEYS ? layout[key][shift] : 0;
-    return found < KEY_ENTER && (ctrl || other) ? 0 : found;
+    /* Always asked, since any key ends the wait of a dead one. */
+    KshellKey character = key_character(p->layout, &p->dead, key, held, p->locks);
+    if (!key_name(p->layout, key, held, p->locks, name))
+        return 0;
+    KshellKey named = find_named(name);
+    if (named != 0)
+        return named;
+    if ((held & ctrl) && !(held & other) && name[0] >= 'A' && name[0] <= 'Z' && name[1] == '\0')
+        return KEY_CTRL(name[0]);
+    return character;
 }
 
 static void release(KeyboardParser *p, unsigned i)
@@ -82,6 +70,19 @@ static void release(KeyboardParser *p, unsigned i)
         p->held[i].key == p->repeated.key)
         p->repeating = false;
     p->held[i] = p->held[--p->held_count];
+}
+
+void keyboard_parse_start(KeyboardParser *p, const KeyLayout *layout)
+{
+    *p = (KeyboardParser){ .layout = layout, .locks = LAYOUT_LOCK_NUM };
+}
+
+void keyboard_parse_layout(KeyboardParser *p, const KeyLayout *layout)
+{
+    if (p->layout == layout)
+        return;
+    p->layout = layout;
+    p->dead = (DeadKey){ 0 }; /* it was the old layout's */
 }
 
 bool keyboard_parse(KeyboardParser *p, const void *keyboard, uint16_t key, bool pressed,
@@ -100,8 +101,7 @@ bool keyboard_parse(KeyboardParser *p, const void *keyboard, uint16_t key, bool 
         return false;
     p->held[p->held_count++] = (HeldKey){ keyboard, key };
 
-    if (key == USB_CAPS_LOCK)
-        p->caps_lock = !p->caps_lock;
+    p->locks ^= key_lock(key) & ~LAYOUT_LOCK_SCROLL; /* that one does nothing here */
     *out = translate(p, key);
     if (*out == 0)
         return false;
@@ -136,7 +136,7 @@ bool keyboard_parse_time(KeyboardParser *p, uint64_t now_us, KshellKey *out)
 #define KEYBOARDS 8
 static Lock keyboards_lock;
 static Device *keyboards[KEYBOARDS];
-static bool lights_wrong; /* a keyboard came, or Caps Lock changed */
+static bool lights_wrong; /* a keyboard came, or a lock changed */
 
 /* From the interrupts to kshell's thread. */
 typedef struct {
@@ -224,6 +224,9 @@ static Device *begin_keyboard(int i)
 
 static void set_lights(void)
 {
+    _Static_assert((int)LAYOUT_LOCK_NUM == LIGHT_NUM_LOCK && (int)LAYOUT_LOCK_CAPS == LIGHT_CAPS_LOCK &&
+                   (int)LAYOUT_LOCK_SCROLL == LIGHT_SCROLL_LOCK, "both are USB's");
+
     lock(&keyboards_lock);
     bool wrong = lights_wrong;
     lights_wrong = false;
@@ -236,7 +239,7 @@ static void set_lights(void)
         if (!d)
             continue;
         /* Without lights it works as well, so the answer doesn't matter. */
-        keyboard_set_lights(d, LIGHT_NUM_LOCK | (parser.caps_lock ? LIGHT_CAPS_LOCK : 0));
+        keyboard_set_lights(d, parser.locks);
         device_end(d);
     }
 }
@@ -245,18 +248,20 @@ static void set_lights(void)
 static bool read_events(KshellKey *key)
 {
     Event event;
-    bool lost, caps_lock = parser.caps_lock, found = false;
+    const unsigned locks = parser.locks;
+    bool lost, found = false;
 
     while (!found && take_event(&event, &lost)) {
-        if (event.key == 0)
+        if (event.key == 0) {
             keyboard_parse_gone(&parser, event.keyboard);
-        else
-            found = keyboard_parse(&parser, event.keyboard, event.key, event.pressed,
-                                   time_now_us(), key);
+            continue;
+        }
+        keyboard_parse_layout(&parser, input_layout());
+        found = keyboard_parse(&parser, event.keyboard, event.key, event.pressed, time_now_us(), key);
     }
     if (!found && lost) /* one may have been a release: better that than a key held for ever */
         keyboard_parse_gone(&parser, NULL);
-    if (parser.caps_lock != caps_lock) {
+    if (parser.locks != locks) {
         lock(&keyboards_lock);
         lights_wrong = true;
         unlock(&keyboards_lock);
@@ -280,7 +285,7 @@ void keyboard_init(void)
 
 void keyboard_open(void)
 {
-    parser = (KeyboardParser){ 0 };
+    keyboard_parse_start(&parser, input_layout());
     irq_lock(&events_lock);
     event_count = 0;
     events_lost = false;

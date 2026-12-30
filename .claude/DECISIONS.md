@@ -358,7 +358,7 @@ Settled cross-cutting decisions (workflow, repository, build, hardware-wide), on
   - Smaller choices (Claude's picks, Andre agreed):
     - On the emulator Ctrl+Shift+F12, or Ctrl-\ in the terminal, opens it. Ctrl-C always stops the emulator. After a crash it opens only if the emulator was started from a terminal, so that tests and scripts end as before.
     - While it is open the log goes only to memory, and closing prints what was missed.
-    - Fortuna 7x14, 16 colors, light gray on black. US layout only, until `input` (7.12).
+    - Fortuna 7x14, 16 colors, light gray on black. US layout only, until `input` (7.12); since 7.12.5 (2026-12-30) the layout chosen there.
     - Until `windows` exists the kernel sets 960x540 at the start, black, so that a crash finds a framebuffer.
     - The screen's crash call also receives the palette. After a crash the present mode stays, whatever its size, until small modes exist.
     - Output goes to a buffer of 128 KB set aside from the start, so that it works after a crash; more is cut. Replaces taking free memory for it.

@@ -9,6 +9,7 @@
 #include "devices/graphics.h"
 #include "driver.h"
 #include "utilities/font.h"
+#include "input/input.h"
 #include "internal.h"
 #include "kernel.h"
 #include "kshell.h"
@@ -89,11 +90,11 @@ static void do_code(char letter, const unsigned numbers[2])
 
 static int answers; /* to a script */
 
-/* Only ASCII is written in this test. */
+/* Only characters of one or two bytes are written in this test. */
 static void take_byte(char c)
 {
     static enum { TEXT, ESCAPE, CODE } state;
-    static unsigned numbers[2], number;
+    static unsigned numbers[2], number, first_bits;
 
     if (state == ESCAPE) {
         state = c == '[' ? CODE : TEXT;
@@ -123,7 +124,10 @@ static void take_byte(char c)
             column = 0;
             next_row();
         }
-        cells[row][column++] = (unsigned char)c;
+        if ((c & 0xe0) == 0xc0) /* the first of two bytes */
+            first_bits = (c & 0x1f) << 6;
+        else
+            cells[row][column++] = (c & 0x80) ? first_bits | (c & 0x3f) : (unsigned char)c;
     }
 }
 
@@ -488,6 +492,24 @@ static void test_script(void)
     CHECK(find_row("changes a value") < 0); /* here it would be */
 }
 
+/* The layout chosen in the module input counts at once, dead keys too. */
+static void test_input_layout(void)
+{
+    type("\x15" "set input.layout us-intl\n");
+    SAME("input.layout");
+    tap(52); /* the acute accent */
+    press_keys("ab");
+    SAME("kshell> \xe1" "b"); /* cells has characters, not UTF-8 */
+    type("\x15" "set input.layout us\n");
+    SAME("kshell> ");
+    tap(83); /* Num Lock */
+    listen_for(50);
+    CHECK(input_lights() == 0);
+    tap(83);
+    listen_for(50);
+    CHECK(input_lights() == LIGHT_NUM_LOCK);
+}
+
 #define CLOSED "kshell has closed"
 
 static void test_close(void)
@@ -578,6 +600,7 @@ void kernel_main(void)
     processes_init();
     resolver_init();
     ramdisk_init();
+    input_module_init();
     events_register(&module.common);
     drivers_start(platform_drivers);
 
@@ -597,6 +620,7 @@ void kernel_main(void)
     test_editor();
     test_restart();
     test_script();
+    test_input_layout();
     test_close();
     test_mode_kept();
 

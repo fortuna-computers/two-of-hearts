@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "devices/graphics.h"
+#include "input/key.h"
 #include "utilities/font.h"
 #include "key.h"
 #include "platform.h"
@@ -100,18 +101,25 @@ typedef struct {
     uint16_t key;         /* USB's number */
 } HeldKey;
 
-/* Turns the movements of keys, of all keyboards together, into what they mean. All zeros at the
- * start. */
+/* Turns the movements of keys, of all keyboards together, into what they mean. */
 #define KEYBOARD_HELD 16 /* with more held at once, the others do nothing */
 typedef struct {
     HeldKey held[KEYBOARD_HELD];
     unsigned held_count;
-    bool caps_lock;
+    const KeyLayout *layout;
+    DeadKey dead;
+    unsigned locks; /* LAYOUT_LOCK_ bits, those that are on */
     bool repeating; /* the last key that meant something is still held */
     HeldKey repeated;
     KshellKey repeated_as;
     uint64_t repeat_at_us;
 } KeyboardParser;
+
+/* Nothing is held, and Num Lock is on. */
+void keyboard_parse_start(KeyboardParser *p, const KeyLayout *layout);
+
+/* The layout of the keys from now on. */
+void keyboard_parse_layout(KeyboardParser *p, const KeyLayout *layout);
 
 /* True if this movement gives a key. */
 bool keyboard_parse(KeyboardParser *p, const void *keyboard, uint16_t key, bool pressed,

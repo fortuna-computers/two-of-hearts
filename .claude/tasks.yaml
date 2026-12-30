@@ -177,11 +177,6 @@
           planned: true
           model: opus
           needs: ["7.10.3", "7.12.3"]
-        - id: "7.12.5"
-          title: Kshell uses the layout chosen in `input`
-          planned: true
-          model: opus
-          needs: ["7.12.2"]
     - id: "7.28"
       title: "Media keys (volume and others): from the drivers of keyboards, USB and Bluetooth, to `/dev/keyboard/events`"
       designed: true

@@ -541,11 +541,14 @@ the line being typed are shown again, in both places.
 ## Keyboard
 
 - All connected keyboards work, as if they were one. A mouse does nothing.
-- The layout is US, whatever is printed on the keys. `set input.layout br` changes that of the programs, not yet that
-  of kshell ([the layouts](../internals/input.md#layouts)). It lasts until the computer restarts.
-- The numeric pad always gives digits: the light of Num Lock is on, and the key does nothing.
+- The layout is the one chosen for the programs, US at first. `set input.layout br` changes it for both, from the next
+  key on, until the computer restarts ([the layouts](../internals/input.md#layouts)).
+- Accents work as in the programs: in US International, `'` and then `a` give `á`, and `'` and then a space give `'`.
+- Ctrl goes by the letter that the layout has on the key.
+- Num Lock is on when kshell opens, and its light too. With it off, or with Shift held, the numeric pad moves the
+  cursor, as Home, Up and the others.
 - A key held for half a second repeats, 30 times a second.
-- Alt and the Windows key, with a character, give nothing.
+- Alt and the Windows key, with a character, give nothing. In layouts with third characters, the right Alt gives those.
 
 ## Typing
 

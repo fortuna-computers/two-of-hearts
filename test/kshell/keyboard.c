@@ -1,9 +1,12 @@
 /* From the movements of keys to what they mean. */
+#include "input/layout.h"
 #include "internal.h"
 #include "kernel.h"
 #include "test.h"
 
-enum { A = 4, B = 5, H = 11, Z = 29, ENTER = 40, CAPS_LOCK = 57, F1 = 58, LEFT = 80,
+enum { A = 4, B = 5, E = 8, H = 11, Q = 20, Z = 29, ENTER = 40, SPACE = 44, SEMICOLON = 51, QUOTE,
+       CAPS_LOCK = 57, F1, LEFT = 80, NUM_LOCK = 83, PAD_1 = 89, PAD_5 = 93, PAD_7 = 95, PAD_POINT = 99,
+       ABNT2_SLASH = 135,
        CTRL = 224, SHIFT, ALT, GUI, RIGHT_CTRL, RIGHT_SHIFT, RIGHT_ALT };
 
 static KeyboardParser parser;
@@ -53,6 +56,16 @@ static void check_row(uint16_t first, const char *wanted, int line)
 
 #define ROW(first, wanted) check_row(first, wanted, __LINE__)
 
+/* The number pad when it doesn't give digits. */
+static void check_pad_moves(void)
+{
+    static const KshellKey moves[] = { KEY_END, KEY_DOWN, KEY_PAGE_DOWN, KEY_LEFT, 0, KEY_RIGHT,
+                                       KEY_HOME, KEY_UP, KEY_PAGE_UP, 0, KEY_DELETE };
+
+    for (uint16_t i = 0; i <= PAD_POINT - PAD_1; i++)
+        CHECK(tap(PAD_1 + i) == moves[i]);
+}
+
 static void test_layout(void)
 {
     static const KshellKey others[] = { KEY_HOME, KEY_PAGE_UP, KEY_DELETE, KEY_END, KEY_PAGE_DOWN,
@@ -61,7 +74,7 @@ static void test_layout(void)
     ROW(A, "abcdefghijklmnopqrstuvwxyz1234567890");
     ROW(44, " -=[]\\\\;'`,./");
     ROW(84, "/*-+");
-    ROW(89, "1234567890.\\");
+    ROW(PAD_1, "1234567890.<");
     ROW(103, "=");
     for (int shift = 0; shift < 2; shift++) {
         CHECK(tap(ENTER) == KEY_ENTER && tap(41) == KEY_ESCAPE && tap(42) == KEY_BACKSPACE &&
@@ -73,12 +86,13 @@ static void test_layout(void)
     ROW(A, "ABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$%^&*()");
     ROW(44, " _+{}||:\"~<>?");
     ROW(84, "/*-+");
-    ROW(89, "1234567890.|");
+    CHECK(tap(100) == '>');
+    check_pad_moves(); /* with Shift, as with Num Lock off */
     release(SHIFT);
 
     for (uint16_t key = F1; key < 74; key++) /* F1 to F12, Print Screen, ... */
         CHECK(tap(key) == 0);
-    CHECK(tap(83) == 0 && tap(101) == 0 && tap(104) == 0 && tap(231) == 0 && tap(65535) == 0);
+    CHECK(tap(101) == 0 && tap(104) == 0 && tap(231) == 0 && tap(65535) == 0);
 }
 
 static void test_modifiers(void)
@@ -91,12 +105,12 @@ static void test_modifiers(void)
     release(SHIFT);
     CHECK(tap(A) == 'a');
 
-    CHECK(tap(CAPS_LOCK) == 0 && parser.caps_lock);
+    CHECK(tap(CAPS_LOCK) == 0 && parser.locks == (LAYOUT_LOCK_NUM | LAYOUT_LOCK_CAPS));
     CHECK(tap(A) == 'A' && tap(30) == '1');
     press(SHIFT);
     CHECK(tap(A) == 'a' && tap(30) == '!');
     release(SHIFT);
-    CHECK(tap(CAPS_LOCK) == 0 && !parser.caps_lock);
+    CHECK(tap(CAPS_LOCK) == 0 && parser.locks == LAYOUT_LOCK_NUM);
     CHECK(tap(A) == 'a');
 
     press(CTRL);
@@ -170,11 +184,66 @@ static void test_keyboards(void)
     CHECK(tap(Z) == 'z');
 }
 
+static void use(const char *setting)
+{
+    keyboard_parse_layout(&parser, layout_find(setting));
+}
+
+static void test_other_layouts(void)
+{
+    use("br");
+    CHECK(tap(SEMICOLON) == 0xe7 && tap(ABNT2_SLASH) == '/'); /* the c with a cedilla */
+    CHECK(tap(PAD_POINT) == ',');
+    press(SHIFT);
+    CHECK(tap(SEMICOLON) == 0xc7 && tap(ABNT2_SLASH) == '?');
+    release(SHIFT);
+    press(RIGHT_ALT); /* third characters */
+    CHECK(tap(Q) == '/');
+    release(RIGHT_ALT);
+
+    use("us-intl");
+    CHECK(tap(QUOTE) == 0 && tap(A) == 0xe1);
+    CHECK(tap(A) == 'a');
+    CHECK(tap(QUOTE) == 0 && tap(SPACE) == '\'');
+    CHECK(tap(QUOTE) == 0 && press(SHIFT) == 0 && tap(E) == 0xc9); /* Shift doesn't end the wait */
+    release(SHIFT);
+    CHECK(tap(QUOTE) == 0 && tap(LEFT) == KEY_LEFT && tap(A) == 'a'); /* any other key does */
+    CHECK(press(QUOTE) == 0 && wait_us(1000000) == 0); /* it doesn't repeat */
+    release(QUOTE);
+    CHECK(press(A) == 0xe1 && wait_us(500000) == 0xe1); /* and what it makes does */
+    release(A);
+
+    CHECK(tap(QUOTE) == 0);
+    use("us-intl"); /* no change */
+    CHECK(tap(A) == 0xe1 && tap(QUOTE) == 0);
+    use("us");
+    CHECK(tap(A) == 'a' && tap(QUOTE) == '\'');
+
+    use("fr"); /* the A is where the US layout has the Q */
+    CHECK(tap(Q) == 'a' && tap(A) == 'q');
+    press(CTRL);
+    CHECK(tap(Q) == KEY_CTRL('A') && tap(A) == KEY_CTRL('Q'));
+    release(CTRL);
+    use("us");
+}
+
+static void test_num_lock(void)
+{
+    CHECK(tap(NUM_LOCK) == 0 && parser.locks == 0);
+    check_pad_moves();
+    CHECK(tap(84) == '/' && tap(88) == KEY_ENTER);
+    CHECK(tap(NUM_LOCK) == 0 && parser.locks == LAYOUT_LOCK_NUM);
+    CHECK(tap(PAD_5) == '5' && tap(PAD_7) == '7');
+}
+
 void kernel_main(void)
 {
+    keyboard_parse_start(&parser, layout_find("us"));
     test_layout();
     test_modifiers();
     test_repeat();
     test_keyboards();
+    test_other_layouts();
+    test_num_lock();
     test_end();
 }

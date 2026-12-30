@@ -13,7 +13,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/cable.c` | The terminal: bytes to keys, without the PC link's packets; its size; text and colors to codes; the answer to a script |
 | `kernel/utilities/font.c`, `font.h` | Fortuna 7x14 as constants, and the shape of a character; also of the text mode of `graphics` |
 | `kshell/display.c` | The grid of characters on a screen in the text mode: write, move, scroll, cursor; also after a crash |
-| `kshell/keyboard.c` | The borrowed keyboards: movements of keys to `KshellKey`, layout, repeats, lights |
+| `kshell/keyboard.c` | The borrowed keyboards: movements of keys to `KshellKey`, with the layout of `kernel/input/`; locks, repeats, lights |
 | `kshell/view.c` | Not the kernel's module `view`. The display and the cable as one; borrows the screen, opens the text mode, sets a mode if there is none |
 | `kshell/output.c` | The 128 KB of a command's output, `kshell_print`, and its division into rows |
 | `kshell/less.c` | The mode for long output |
@@ -72,7 +72,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - `added_event` doesn't wake kshell's thread. Why: it looks every 10 ms anyway, since `console_read` can't wake it.
   - All keyboards count as one. Why: Shift on one then works for another, with nothing to keep per keyboard.
   - If the queue of key events fills, all held keys count as released. Why: a lost release would repeat a key for ever.
-  - The light of Num Lock is on while kshell is open. Why: the pad gives digits, so the light tells the truth.
+  - Num Lock is on, with its light, when kshell opens, and its key works (since 7.12.5; before, the pad always gave digits). Why: the light tells the truth, and it is as in the programs.
   - The font's data comes from the drawing, `fortuna.png` of the graphics card's repository, whose committed `fortuna.c` was older in `Z` and `[`.
 - **2026-12-26, The commands on drivers and modules, as built (4.2.6).**
   - The words for a value's limits are in `kernel/value.c`. Why: the answers of actions, `check` and kshell then say the same.

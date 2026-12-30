@@ -73,7 +73,9 @@ cells <---- display.c <-+
   [PC link](pc-link.md#finding-packets-among-text) that arrive among the keys.
 - `keyboard.c` borrows the keyboards and turns the movements of keys into keys. The events,
   which may come in an interrupt, go through a queue of 64. If one is lost, all held keys
-  count as released.
+  count as released. The names and characters come from [`input/key.h`](input.md#inputkeyh), with the layout that
+  `input_layout` gives, asked for each key. Both use only constant tables and one atomic pointer, so kshell
+  can type when the module `input` is stuck. The held keys, the locks and the repeats are kshell's own.
 - `display.c` turns text into the grid of a screen in the [text mode](drivers.md#the-text-mode):
   rows, wrapping, scrolling and the cursor. It gives the driver at most 32 cells at a time. After a
   crash it uses the driver's crash calls. A character that the font, Fortuna 7x14
