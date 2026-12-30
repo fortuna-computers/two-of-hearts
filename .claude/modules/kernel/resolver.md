@@ -348,6 +348,7 @@ Error res_unlock(Handle *handle);
 ## Decisions
 
 - **2026-12-28, `opened` says if an open has finished (7.15).** (Andre.) An optional callback of a resource. The resolver calls it after `open`; at "not yet" the program sleeps, and it is called again at each `resolver_ready`. At an error, or when the time limit of `stream_open` or `db_open` passes, the resolver closes the resource, and the module gives up. Why: modules never wait, and this repeats what reading and writing do; those that open at once leave it out. `data` of an entry in `/net/tcp/connections` leaves it out too, so opening it never waits. The cost: one more callback. Rejected: `open` itself answering "not yet" and being called again, when `net` would have to recognize the connection that it had already started.
+- **2026-12-30, `opened`, as built (7.15.1).** A wrong type is an error before waiting. Why: a connection opened as a database would otherwise connect first, only to fail.
 Those about what programs see are in DECISIONS, marked (7.5).
 
 - **2026-12-27, The small choices (7.5).** (Claude's picks, Andre agreed.) Everything above without a reference. `block_open_as` goes away: the name of a file decides its format. 

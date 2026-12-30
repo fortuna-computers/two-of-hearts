@@ -125,6 +125,8 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - A date of exactly 1970 shows as none. Why: `/` and `/dev` say so for what has no date.
   - The prompt has at most 60 characters of the folder. Why: a fixed room, also after a crash.
   - A `\` at the end of a word goes after the last quote. Why: inside, it would keep the quote open.
+- **2026-12-30, Every open of kshell waits at most 10 s (7.15.1).** Those of databases too. Why: with no limit, one that is never ready would leave the command waiting for ever.
+- **2026-12-30, `cd` and `ls` take the memory of their path while they run (7.15.1).** Why: it was 1 KB of static variables, and the memory budget had only 50 bytes left.
 - **2026-12-28, `read`, `hexdump` and `write`, as built (4.3.3).**
   - Their buffers come from `mem_alloc`, not from static memory. Why: the test build has under 4 KB of the Nano's internal memory left, and opening anything allocates anyway.
   - A read of a stream that fills its buffer counts as part of a longer run of bytes, and gets no line end. Why: the interface doesn't tell bytes from messages, and text in bytes would be broken every 4 KB. The cost: a message of exactly 4,096 bytes joins the next one.
