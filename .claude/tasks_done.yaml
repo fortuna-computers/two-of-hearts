@@ -871,3 +871,7 @@
   title: "A text mode in the driver `graphics`, and the emulator's"
   parent: "14"
   done: 2026-12-30
+- id: "14.15"
+  title: "Bring-up: a text picture made line by line from the characters, in time, at 960x540 and 800x600"
+  parent: "14"
+  done: 2026-12-30

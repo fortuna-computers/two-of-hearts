@@ -456,13 +456,6 @@
       planned: true
       needs: ["14.10"]
       needs_user: "It waits for the window manager, which isn't designed: its kernel part is 14.10, the rest has no task yet (section 12)"
-    - id: "14.15"
-      title: "Bring-up: a text picture made line by line from the characters, in time, at 960x540 and 800x600"
-      designed: true
-      design: .claude/modules/kernel/video.md
-      planned: true
-      model: opus
-      needs_user: "Andre must look at the picture on the monitor, only at the end"
     - id: "14.16"
       title: "Nano: the driver `graphics`, first with the picture only"
       designed: true

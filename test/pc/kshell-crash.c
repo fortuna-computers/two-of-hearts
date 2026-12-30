@@ -240,8 +240,16 @@ static void screen_removed_event(Device *d, bool restarting)
     atomic_store(&screen, NULL);
 }
 
+/* The driver calls these too, while the text mode shows. */
+static void ignore_event(Device *d)
+{
+    (void)d;
+}
+
 static GraphicsEvents screen_events = {
     .common = { "graphics", screen_added_event, screen_removed_event },
+    .frame_event = ignore_event,
+    .drawn_event = ignore_event,
 };
 
 /* Whether the cell at (column, row) of the text mode is all red. */
