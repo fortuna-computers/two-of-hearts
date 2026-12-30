@@ -410,8 +410,26 @@
       title: "Nano: the text mode of `graphics`, also after a crash"
       designed: true
       design: .claude/modules/kernel/video.md
-      model: opus
-      needs: ["14.4", "14.5", "14.15", "14.16"]
+      subtasks:
+        - id: "14.8.1"
+          title: "Bring-up: after a crash, the DMA alone keeps a picture on the monitor"
+          planned: true
+          model: opus
+          needs: ["14.15"]
+        - id: "14.8.2"
+          title: "Nano: the text mode of `graphics`, so kshell shows on the monitor"
+          planned: true
+          model: opus
+          needs: ["14.4", "14.5", "14.15", "14.16"]
+          conflicts_with: ["14.7"]
+          needs_user: "Andre must be there, only at the end, about 3 minutes: to look at kshell on the Dell in both resolutions"
+        - id: "14.8.3"
+          title: "Nano: the reason for a kernel crash, and then kshell, on the monitor"
+          planned: true
+          model: opus
+          needs: ["14.8.1", "14.8.2"]
+          conflicts_with: ["11.1.2.3", "14.7"]
+          needs_user: "Andre must be there, only at the end, about 3 minutes: to look at a crash on the Dell in both resolutions"
     - id: "14.9"
       title: "The module `screen`: `/dev/screen`, with the video mode, the pixels and the palette"
       model: opus

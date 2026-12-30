@@ -271,6 +271,15 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
   - `show graphics` has the count of late buffers and the slowest one. The action `test_picture` draws a picture for the eye, as `tone` of `sound` does for the ear.
   - With under 60 KB of internal RAM left, with everything on, Andre decides what moves: the text mode (14.8) needs about 25.
 
+- **2026-12-30, After a crash, the Nano's DMA sends the picture by itself (14.8).** (Andre, Claude's proposal.) Kshell's characters are drawn once into the framebuffer that the mode had, and the hardware sends it again and again, with no CPU and no interrupt. One byte per pixel is enough: the 16 colors only have the levels 0, 5, A and F, 2 bits per color, so the pins are connected two to each bit. Why: it depends on the least in a crashed kernel, where one core is stopped and no interrupt comes; and no memory is kept aside or looked for. The costs: the cursor doesn't blink, and the picture underneath is lost. Sent this way the picture was good at both sizes (2.2.2, 2.2.4.1); starting it from a crashed kernel is tried first (14.8.1). Rejected: giving one interrupt back to the core that is left, to make the lines from the characters (half of its time, and interrupts in a crashed kernel).
+
+- **2026-12-30, The Nano's text mode, the smaller choices (14.8).** (Andre, Claude's proposal.)
+  - The reason for a crash appears on the monitor at once, with a line that asks for a key in the PC's terminal, which then opens kshell. The cable stays as it was. Why: perhaps nobody is at the PC.
+  - If showing it crashes too, kshell still opens over the cable.
+  - A crash before the first mode is set shows only on the cable: there is no signal and no framebuffer yet. Only the start of the system, until kshell makes the screen black.
+  - The characters and the font are in internal RAM from the start, about 25 KB. Why: more margin than PSRAM at 800x600 (14.15), and kshell must open when memory is short.
+  - After a crash the cursor is a steady block.
+
 - **2026-12-30, What the driver supports: 960x540, and 320x240 on both shapes of monitor.** (Andre.) 960x540 because it was tested (2.2.4, 2.2.5). Games are always 320x240, for now: at 2x on a 640x480 signal on 4:3, and at 2x inside 960x540 on widescreen, with black bars all around. Why: one size for every game, sharp pixels, and no change of signal on widescreen when a game opens. Rejected: inside 848x480 (bars only at the sides, but not sharp on a 1080p monitor); 360x270 (an unusual size that doesn't fill 4:3). Replaces the game mode of 320x180.
 
 - **2026-12-30, Other video hardware may be much more modest, or better.** (Andre.) The minimum isn't defined; perhaps 320x200 with 2 bits per pixel, if it doesn't make much extra work. Some day 1024x768 with 16 bits, perhaps with an FPGA. Neither is to be supported now, only kept in mind; 16 bits, which has no palette and changes all the drawing code, waits for that hardware.
