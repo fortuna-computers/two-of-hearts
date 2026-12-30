@@ -131,3 +131,9 @@ Behavior: `doc/internals/net.md`.
   - An IPv6 address has no brackets in `/net/names` and `/net/ping`. Why: there is no port.
   - 127.x.x.x and `::1` are `localhost`, also without a driver.
   - The name of an address that isn't a right host name is "not found". Why: whoever owns an address can put any text there.
+- **2026-12-30, What building UDP settled (7.15.4).** (Claude's picks, not asked.)
+  - How a connection or server begins is one code for TCP and UDP, `begin.c`. Why: only the driver's call and what `data` does are different.
+  - The buffer for one message, 64 KB, is part of each client and server. Why: a read never fails for lack of memory.
+  - An answer's path is "not found" for anything that isn't an address in numbers with a port that somebody serves. Why: one error for "it can't be answered there".
+  - An unreachable computer is told by the write, not by the read as in ping. Why: the write is what fails, and no answer is owed.
+  - The part `net` has TCP and UDP in one list, with `protocol` and `ignored`. Why: one place to see who uses the network.
