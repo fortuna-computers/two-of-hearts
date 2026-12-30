@@ -430,7 +430,9 @@
       designed: true
       needs: ["11.1.2.3"]
     - id: "11.3"
-      title: "`play`, a shell program that plays WAV, MP3 and `.mid` files"
+      title: "`play`, a shell program that plays WAV, MP3, MOD, XM and `.mid` files"
+      designed: true
+      design: .claude/tasks/11.3.md
       needs: ["7.14", "10.1", "10.2", "10.3", "10.4", "10.5", "10.6"]
     - id: "11.4"
       title: Lua interpreter
