@@ -62,13 +62,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 
 ## The calls of programs
 
-To move to `doc/` as each is built.
-
-```c
-Error process_replace(const ProcessDescription *description);   /* returns only with an error */
-```
-
-What a program finds in its memory when it starts, `process_start` with its `ProcessDescription`, `process_register`, `memory_more`, and `thread_start` with `thread_number` (its pointer is provisional: OPEN_QUESTIONS) are built: `doc/internals/process.md`, `calls.md`.
+All are built: `doc/internals/calls.md`, `process.md`. The pointer that `thread_start` gives is provisional (OPEN_QUESTIONS).
 
 ## Decisions
 
@@ -181,6 +175,15 @@ What a program finds in its memory when it starts, `process_start` with its `Pro
   - A module's table of handles is never freed. Why: the counts go on, so an old number of the last PC never means something of the next one.
   - At the end of the computer a module gets no "stop". Why: it has nothing to finish, and nobody waits for it.
   - The calls with the kernel's memory answer what a program would get, and each is in the same file as the program's call, which uses it. Why: they can't become different. Those that the PC won't have aren't split.
+
+- **2026-12-29, Small choices of `process_replace` (7.8.5.2).** (Claude.)
+  - The next program is a `Process` of its own that never goes on the list, and the running one takes its parts. Why: it is loaded with the same code as a start.
+  - Once it is loaded, an exit or a crash of the old program's threads no longer counts, only a stop from outside. Then the replacement is still finished, and the new program ends before its first instruction. Why: one way through, and the old program's databases are saved.
+  - A stop that was for the old program may come after the main thread has left it. The next `code_run` then ends at once, though the process isn't ending, and is called again. Why: no new call of the platform.
+  - `memory_limit` doesn't refuse a larger program. Why: it doesn't end one either when it is lowered.
+  - The numbers of threads go on. Why: what is open of `/proc/12/threads/2` never becomes another thread.
+  - A "stop" that waits is found with `memory_stream_has`, which takes nothing from the stream. Why: the other messages stay for the new program, in their order.
+  - `name` and `path` need the lock of the list now, but in the program's own threads (`process_name`, `process_give_path`).
 
 - **2026-12-28, Inherited resources are a label and something open (7.8.2).** (Andre.) The list in the description has only resources that the parent has open, and the name: `InheritedResource`, "label". The child gets each with `get_inherited_stream` and its two sisters, and shares it with the parent, position included. Changes DECISIONS "What is handed over has a name" and "A program is started by a call of its own", which also had paths that the kernel opened. Why: one way instead of two, three fields fewer in a struct that is hard to change later, and the parent knows which file failed. The cost: the parent opens and closes each file itself, and one that forgets to close its end of a pipe leaves the reader waiting. Rejected: a path with `as` and `how` in the list; the names "hand over", "handle" and "shared"; numbers, as in Unix.
 
