@@ -198,11 +198,6 @@
       designed: true
       design: .claude/modules/kernel/settings.md
       subtasks:
-        - id: "7.10.2"
-          title: "`/settings/secrets`, encrypted on the card with Monocypher"
-          planned: true
-          model: opus
-          needs: ["7.10.1"]
         - id: "7.10.3"
           title: What kernel modules use to read and save their settings, and the time zone in `system`
           planned: true

@@ -4,6 +4,7 @@
 
 #include "part.h"
 #include "places.h"
+#include "resolver/folder.h"
 
 #define LINKS 8      /* followed for one path */
 #define LONGEST 1023 /* bytes of a path */
@@ -154,11 +155,6 @@ Error resolver_open(const char *path, unsigned how, OpenResource **open)
 
 /* ---- The action find ---- */
 
-static const char *const type_names[] = {
-    [RESOURCE_DATABASE] = "database", [RESOURCE_FOLDER] = "folder", [RESOURCE_STREAM] = "stream",
-    [RESOURCE_BLOCK] = "block",       [RESOURCE_FILE] = "file",     [RESOURCE_LINK] = "link",
-};
-
 Error paths_find(Part *part, const ValueData *arguments, char *answer, size_t size)
 {
     const char *path = arguments[0].text;
@@ -172,7 +168,7 @@ Error paths_find(Part *part, const ValueData *arguments, char *answer, size_t si
         return e;
     e = resolver_begin(open, &resource);
     if (e == OK) {
-        const char *type = type_names[resource->type];
+        const char *type = folder_type_name(resource->type);
         const char *real = p.length ? p.text : "/";
 
         resolver_end(open);

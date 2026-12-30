@@ -10,6 +10,10 @@
 #define USER_FOLDER "/sd/settings"
 #define DEFAULTS_FOLDER "/rom/settings"
 
+/* The database whose file is encrypted, and what a file is called that couldn't be decrypted, after the first save. */
+#define SECRETS "secrets"
+#define OLD_SECRETS "secrets.old"
+
 /* Of a database, with its zero. In all of these, `name` was checked: it has nothing that is special in a key. */
 #define SETTINGS_NAME_SIZE 256
 
@@ -28,14 +32,17 @@ Error user_file_look(const char *name, UserFileState *state);
 bool user_file_is_same(const UserFileState *a, const UserFileState *b);
 
 /* Its values, to be freed; an empty object if there is no file. ERROR_BAD_TEXT: it isn't valid, and the log says
- * where. After an error *root is NULL. */
-Error user_file_read(const char *name, Node **root);
+ * where, or why it can't be decrypted. After an error *root is NULL. *state, from user_file_look, is changed if the
+ * file must be read again also when it is the same: the NVRAM, which has the key, failed. */
+Error user_file_read(const char *name, UserFileState *state, Node **root);
 
 /* The file while it is changed. */
 typedef struct UserFile UserFile;
 
 /* Also its values as they are now; an empty object if there is no file, which is only created by a save.
- * ERROR_SETTINGS_NO_CARD. ERROR_WRONG_TYPE: a link or folder has its name. ERROR_BAD_TEXT: it isn't valid.
+ * ERROR_SETTINGS_NO_CARD. ERROR_WRONG_TYPE: a link or folder has its name. ERROR_BAD_TEXT: it isn't valid. If the
+ * secrets can't be decrypted they are an empty object, and a save puts the file aside; the error is that of the NVRAM
+ * only if it failed.
  * After an error both are NULL. */
 Error user_file_open(const char *name, UserFile **file, Node **root);
 

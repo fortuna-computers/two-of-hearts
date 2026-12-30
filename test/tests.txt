@@ -27,6 +27,7 @@ utilities-queue     test/kernel/queue.c
 db-memory           test/kernel/db-memory.c           skip
 db-compare          test/kernel/db-compare.c            skip
 settings-layers     test/kernel/settings-layers.c       skip
+secrets             test/kernel/secrets.c
 json                test/kernel/json.c            skip
 toml                test/kernel/toml.c                  skip
 audio-synth         test/kernel/audio-synth.c           skip
@@ -97,6 +98,7 @@ raw-card            test/kernel/raw-card.c              fresh
 fs-writing          test/kernel/fs-writing.c            skip
 fs-added            test/kernel/fs-added.c              skip
 settings            test/kernel/settings.c              skip
+settings-secrets    test/kernel/settings-secrets.c      fresh
 ramdisk             test/kernel/ramdisk.c               fresh
 ramdisk-shared      test/kernel/ramdisk-shared.c        fresh
 ipc                 test/kernel/ipc.c                     fresh
@@ -117,7 +119,7 @@ database-keys       test/kernel/database-keys.c         skip
 database-files      test/kernel/database-files.c        fresh
 subscriptions       test/kernel/subscriptions.c         fresh
 database-text       test/kernel/database-text.c            skip
-database-files-text test/kernel/database-files-text.c   fresh
+database-files-text test/kernel/database-files-text.c   skip
 system-devices      test/kernel/system-devices.c        fresh
 system-log          test/kernel/system-log.c            fresh
 system-programs     test/kernel/system-programs.c       fresh

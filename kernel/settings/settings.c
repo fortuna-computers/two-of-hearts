@@ -16,8 +16,7 @@
 #include "settings/layers.h"
 #include "settings/user-file.h"
 
-#define SYSTEM "system"   /* always listed */
-#define SECRETS "secrets" /* not built yet (7.10.2), and never to be saved as it is */
+#define SYSTEM "system" /* always listed, as SECRETS */
 
 /* One database, while somebody has it open. */
 typedef struct Item Item;
@@ -88,12 +87,12 @@ static Error read_defaults(const char *name, Node **defaults)
     return e;
 }
 
-/* Once. Without the file, or with a mistake in it, there are none. */
+/* Once. Without the file, or with a mistake in it, there are none, and never of the secrets. */
 static Error load_defaults(Item *item)
 {
     if (item->defaults)
         return OK;
-    Error e = read_defaults(item->name, &item->defaults);
+    Error e = strcmp(item->name, SECRETS) == 0 ? ERROR_FILE_NOT_FOUND : read_defaults(item->name, &item->defaults);
     if (e == ERROR_BAD_TEXT || e == ERROR_FILE_NOT_FOUND || e == ERROR_FILE_NOT_FOLDER || e == ERROR_GONE) {
         item->defaults = node_create(NULL, DB_OBJECT);
         e = item->defaults ? OK : ERROR_NO_MEMORY;
@@ -139,8 +138,8 @@ static Error load_again(Item *item)
         e = user_file_look(item->name, &state);
     if (e != OK || (was_loaded && user_file_is_same(&state, &item->seen)))
         return e;
-    e = user_file_read(item->name, &user);
-    if (e == ERROR_BAD_TEXT) { /* only the defaults, until it is corrected */
+    e = user_file_read(item->name, &state, &user);
+    if (e == ERROR_BAD_TEXT) { /* only the defaults, until it is corrected, or saved if it is the secrets */
         part_count_error(&part, e);
         user = node_create(NULL, DB_OBJECT);
         e = user ? OK : ERROR_NO_MEMORY;
@@ -341,10 +340,8 @@ static Error open_inside(void *instance, const char *inside, unsigned how, Resou
         *resource = &folder;
         return OK;
     }
-    if (!read_name(inside, length, name))
+    if (!read_name(inside, length, name) || strcmp(name, OLD_SECRETS) == 0)
         return ERROR_FILE_BAD_NAME;
-    if (strcmp(name, SECRETS) == 0)
-        return ERROR_FILE_NOT_FOUND;
     if (inside[length])
         return ERROR_FILE_NOT_FOLDER;
     if (how & OPEN_NEW)
@@ -401,7 +398,7 @@ static Error add_file(Names *names, const char *file, const Details *details)
     char name[SETTINGS_NAME_SIZE];
 
     (void)details;
-    if (!read_name(file, strlen(file), name) || strcmp(name, SECRETS) == 0)
+    if (!read_name(file, strlen(file), name) || strcmp(name, OLD_SECRETS) == 0)
         return OK;
     return add_name((Found *)names, name);
 }
@@ -414,6 +411,8 @@ static Error find_all(Node **all)
     if (!found.all)
         return ERROR_NO_MEMORY;
     Error e = add_name(&found, SYSTEM);
+    if (e == OK)
+        e = add_name(&found, SECRETS);
     if (e == OK)
         e = settings_list_defaults(&found.names);
     found.of_user = true;

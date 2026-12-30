@@ -95,6 +95,11 @@ static const char *const type_names[] = {
     [RESOURCE_BLOCK] = "block",       [RESOURCE_FILE] = "file",     [RESOURCE_LINK] = "link",
 };
 
+const char *folder_type_name(ResourceType type)
+{
+    return type_names[type];
+}
+
 static Error give_bool(DbValue *value, bool boolean)
 {
     value->type = DB_BOOL;

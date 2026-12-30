@@ -6,17 +6,32 @@
 #include "clock.h"
 #include "database.h"
 #include "log.h"
+#include "monocypher.h"
 #include "platform.h"
+#include "platform_limits.h"
+#include "resolver/db-memory.h"
 #include "resolver/folder.h"
+#include "resolver/toml.h"
+#include "settings/secrets.h"
 
 #define CARD "/sd"
 #define PATH_SIZE (sizeof USER_FOLDER + SETTINGS_NAME_SIZE)
 #define KEY_SIZE (SETTINGS_NAME_SIZE + sizeof "/device")
 
 struct UserFile {
-    Database *db; /* NULL: there is no file yet */
+    Database *db; /* NULL: there is no file yet, or it is the secrets */
     char path[PATH_SIZE];
+
+    /* Only of the secrets: */
+    MemoryDatabase *values; /* NULL: it isn't them */
+    OpenResource *file;     /* NULL: there is no file yet */
+    bool put_aside;         /* it can't be decrypted, so a save gives it another name first */
 };
+
+static bool is_secrets(const char *name)
+{
+    return strcmp(name, SECRETS) == 0;
+}
 
 void settings_log_bad(const char *path, int line)
 {
@@ -155,12 +170,136 @@ static Error no_values(Node **root)
     return *root ? OK : ERROR_NO_MEMORY;
 }
 
-Error user_file_read(const char *name, Node **root)
+/* ---- Reading the secrets ---- */
+
+#define SECRETS_PATH USER_FOLDER "/" SECRETS
+
+/* What the file has. */
+typedef struct {
+    Node *root;      /* NULL: it can't be decrypted */
+    const char *why; /* it can't be */
+    Error nvram;     /* what kept the key from being read, or OK */
+} Secrets;
+
+/* The same as open_file, without reading it. */
+static Error open_secrets(unsigned how, OpenResource **file)
+{
+    Resource *resource;
+    Error e = resolver_open(SECRETS_PATH, how, file);
+
+    if (e != OK)
+        return e;
+    e = resolver_begin(*file, &resource);
+    if (e == OK) {
+        if (resource->type != RESOURCE_FILE)
+            e = ERROR_FILE_NOT_FOUND;
+        resolver_end(*file);
+    }
+    if (e != OK) {
+        resolver_close(*file);
+        *file = NULL;
+    }
+    return e;
+}
+
+/* All of it, to be freed. */
+static Error read_bytes(Resource *file, uint8_t **bytes, size_t *size)
+{
+    NodeLimit limit = { .keep_free = MEMORY_KEPT_FREE };
+    uint64_t whole;
+    size_t got = 1;
+    Error e = file->size(file, &whole);
+
+    if (e != OK)
+        return e;
+    if (whole > DB_TEXT_MAX + SECRETS_HEADER_SIZE)
+        return ERROR_FILE_TOO_BIG;
+    *bytes = node_memory(&limit, (size_t)whole + 1);
+    if (!*bytes)
+        return ERROR_NO_MEMORY;
+    for (*size = 0; e == OK && got > 0 && *size < whole; *size += got)
+        e = file->read_at(file, *size, *bytes + *size, (size_t)whole - *size, &got);
+    if (e != OK)
+        mem_free(*bytes);
+    return e;
+}
+
+/* The bytes become the text. */
+static Error decrypt(uint8_t *bytes, size_t size, Secrets *s)
+{
+    uint8_t key[SECRETS_KEY_SIZE], *text = bytes + SECRETS_HEADER_SIZE;
+    int line;
+    Error e = secrets_read_key(key);
+
+    if (e == OK) {
+        s->why = secrets_decrypt(key, bytes, size, text);
+    } else if (e == ERROR_NVRAM_NO_VALUE) {
+        s->why = "there is no key in the NVRAM";
+    } else {
+        s->why = "the key can't be read from the NVRAM";
+        s->nvram = e;
+    }
+    crypto_wipe(key, sizeof key);
+    if (s->why)
+        return OK;
+    e = toml_read((char *)text, size - SECRETS_HEADER_SIZE, MEMORY_KEPT_FREE, &s->root, &line);
+    if (e == ERROR_BAD_TEXT)
+        settings_log_bad(SECRETS_PATH, line);
+    return e;
+}
+
+static Error read_secrets(OpenResource *file, Secrets *s)
+{
+    Resource *resource;
+    uint8_t *bytes;
+    size_t size;
+
+    *s = (Secrets){ .nvram = OK };
+    Error e = resolver_begin(file, &resource);
+    if (e != OK)
+        return e;
+    e = read_bytes(resource, &bytes, &size);
+    resolver_end(file);
+    if (e != OK)
+        return e;
+    if (size == 0) /* just created, by a save that failed */
+        e = no_values(&s->root);
+    else
+        e = decrypt(bytes, size, s);
+    crypto_wipe(bytes, size);
+    mem_free(bytes);
+    return e;
+}
+
+static Error user_secrets_read(UserFileState *state, Node **root)
+{
+    OpenResource *file;
+    Secrets s;
+    Error e = open_secrets(OPEN_READ, &file);
+
+    if (e == OK) {
+        e = read_secrets(file, &s);
+        resolver_close(file);
+    }
+    if (e != OK)
+        return is_missing(e) ? no_values(root) : e;
+    *root = s.root;
+    if (s.root)
+        return OK;
+    log_error("settings", SECRETS_PATH ": can't be decrypted: %s", s.why);
+    if (s.nvram != OK)
+        state->date = CLOCK_UNKNOWN; /* user_file_is_same is false then */
+    return ERROR_BAD_TEXT;
+}
+
+Error user_file_read(const char *name, UserFileState *state, Node **root)
 {
     char path[PATH_SIZE];
     Database *db;
 
     *root = NULL;
+    if (is_secrets(name))
+        return user_secrets_read(state, root);
     snprintf(path, sizeof path, USER_FOLDER "/%s", name);
     Error e = open_file(path, OPEN_READ, &db);
     if (e == OK) {
@@ -188,6 +327,28 @@ static Error look_to_save(const char *name, bool *there)
     return e == OK && found == ANOTHER_THING ? ERROR_WRONG_TYPE : e;
 }
 
+/* *root is a copy of its values. */
+static Error open_secrets_to_save(UserFile *f, bool there, Node **root)
+{
+    Secrets s = { .nvram = OK };
+    Error e = there ? open_secrets(OPEN_WRITE, &f->file) : no_values(&s.root);
+
+    if (e == OK && there)
+        e = read_secrets(f->file, &s);
+    if (e == OK)
+        e = s.nvram; /* the old key may still be there */
+    if (e == OK && !s.root) {
+        f->put_aside = true;
+        e = no_values(&s.root);
+    }
+    if (e != OK)
+        return e;
+    f->values = db_memory_create(s.root);
+    if (f->values)
+        *root = node_copy(db_memory_root(f->values));
+    return *root ? OK : ERROR_NO_MEMORY;
+}
+
 Error user_file_open(const char *name, UserFile **file, Node **root)
 {
     bool there;
@@ -200,12 +361,16 @@ Error user_file_open(const char *name, UserFile **file, Node **root)
     UserFile *f = mem_alloc(sizeof *f);
     if (!f)
         return ERROR_NO_MEMORY;
-    f->db = NULL;
+    *f = (UserFile){ .db = NULL };
     snprintf(f->path, sizeof f->path, USER_FOLDER "/%s", name);
-    if (there)
-        e = open_file(f->path, OPEN_WRITE, &f->db);
-    if (e == OK)
-        e = f->db ? copy_values(f->db, f->path, root) : no_values(root);
+    if (is_secrets(name)) {
+        e = open_secrets_to_save(f, there, root);
+    } else {
+        if (there)
+            e = open_file(f->path, OPEN_WRITE, &f->db);
+        if (e == OK)
+            e = f->db ? copy_values(f->db, f->path, root) : no_values(root);
+    }
     if (e != OK) {
         user_file_close(f);
         return e;
@@ -218,6 +383,10 @@ void user_file_close(UserFile *f)
 {
     if (f->db)
         db_abandon(f->db);
+    if (f->file)
+        resolver_close(f->file);
+    if (f->values)
+        db_memory_free(f->values);
     mem_free(f);
 }
 
@@ -254,8 +423,101 @@ static Error create_file(UserFile *f)
     return is_missing(e) ? ERROR_SETTINGS_NO_CARD : e;
 }
 
+/* ---- Saving the secrets ---- */
+
+/* The file that these values make, to be freed. The first one makes the key. */
+static Error encrypt(const Node *root, uint8_t **bytes, size_t *size)
+{
+    NodeLimit limit = { .keep_free = MEMORY_KEPT_FREE };
+    uint8_t key[SECRETS_KEY_SIZE];
+    size_t text_size;
+    char *text;
+    Error e = toml_write(root, &text, &text_size);
+
+    if (e != OK)
+        return e;
+    *size = SECRETS_HEADER_SIZE + text_size;
+    *bytes = node_memory(&limit, *size);
+    e = *bytes ? secrets_read_key(key) : ERROR_NO_MEMORY;
+    if (e == ERROR_NVRAM_NO_VALUE)
+        e = secrets_make_key(key);
+    if (e == OK)
+        secrets_encrypt(key, text, text_size, *bytes);
+    crypto_wipe(key, sizeof key);
+    crypto_wipe(text, text_size);
+    mem_free(text);
+    if (e != OK)
+        mem_free(*bytes);
+    return e;
+}
+
+/* The file that can't be decrypted gets the other name, and takes the place of an earlier one. */
+static Error put_aside(UserFile *f)
+{
+    Database *folder;
+
+    resolver_close(f->file); /* or it would be the renamed file that is written */
+    f->file = NULL;
+    Error e = db_open(USER_FOLDER, OPEN_WRITE, &folder, NULL, 0);
+    if (e != OK)
+        return e;
+    e = db_move(folder, SECRETS, folder, OLD_SECRETS, true);
+    if (e == OK)
+        e = db_flush(folder);
+    db_abandon(folder);
+    if (e == OK) {
+        f->put_aside = false;
+        log_info("settings", SECRETS_PATH ": it couldn't be decrypted, and is now " OLD_SECRETS);
+    }
+    return e;
+}
+
+static Error write_secrets(UserFile *f, const uint8_t *bytes, size_t size)
+{
+    Resource *resource;
+    Error e = f->put_aside ? put_aside(f) : OK;
+
+    if (e == OK && !f->file) {
+        e = create_folder();
+        if (e == OK)
+            e = open_secrets(OPEN_WRITE | OPEN_CREATE, &f->file);
+    }
+    if (e == OK)
+        e = resolver_begin(f->file, &resource);
+    if (e == OK) {
+        e = resource->replace ? resource->replace(resource, bytes, size) : ERROR_FILE_READ_ONLY;
+        resolver_end(f->file);
+    }
+    return is_missing(e) ? ERROR_SETTINGS_NO_CARD : e;
+}
+
+static Error save_secrets(UserFile *f, const DbChange *changes)
+{
+    uint8_t *bytes;
+    size_t size;
+    Node *next;
+    Error e = db_memory_prepare(f->values, changes, &next);
+
+    if (e != OK)
+        return e;
+    e = encrypt(next, &bytes, &size);
+    if (e == OK) {
+        e = write_secrets(f, bytes, size);
+        mem_free(bytes);
+    }
+    if (e == OK)
+        db_memory_accept(f->values, next);
+    else
+        db_memory_drop(f->values, next);
+    return e;
+}
+
+/* ---- Saving any of them ---- */
+
 Error user_file_save(UserFile *f, const DbChange *changes)
 {
+    if (f->values)
+        return save_secrets(f, changes);
     Error e = f->db ? OK : create_file(f);
 
     for (; changes->action && e == OK; changes++)
@@ -267,6 +529,10 @@ Error user_file_save(UserFile *f, const DbChange *changes)
 
 Error user_file_values(UserFile *f, Node **root)
 {
+    if (f->values) {
+        *root = node_copy(db_memory_root(f->values));
+        return *root ? OK : ERROR_NO_MEMORY;
+    }
     return copy_values(f->db, f->path, root);
 }
 

@@ -158,6 +158,14 @@ the file, with the file's name as the key:
 
 For a module that has files. None of them keeps anything.
 
+### folder_type_name
+
+```c fragment
+const char *folder_type_name(ResourceType type);
+```
+
+The type as the field `type` has it, such as `"file"`.
+
 ### folder_split
 
 ```c fragment

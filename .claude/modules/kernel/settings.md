@@ -12,9 +12,15 @@ How it behaves: `doc/internals/settings.md`.
 |---|---|
 | `kernel/settings/settings.h`, `settings.c` | `/settings`: the databases that are open (`Item`), when they are loaded and saved, the folder, the part |
 | `kernel/settings/layers.h`, `layers.c` | Only trees: combining the two layers, and translating changes of the whole to changes of the user's |
-| `kernel/settings/user-file.h`, `user-file.c` | The file in `/sd/settings`: looking, reading, saving. The encrypted kind of 7.10.2 goes here |
+| `kernel/settings/user-file.h`, `user-file.c` | The file in `/sd/settings`: looking, reading, saving, the encrypted one too |
+| `kernel/settings/secrets.h`, `secrets.c` | Encrypting and decrypting, only bytes, and the key in the NVRAM |
+| `kernel/stored.h`, `stored.c` | The NVRAM for all the kernel's modules (`doc/internals/stored.md`) |
+| `third_party/monocypher/` | The encryption, unchanged (its README) |
 | `rom/settings/system` | The defaults of the system; only a comment until 7.10.3 |
 | `test/kernel/settings-layers.c` | Each rule and each kind of change, on trees. Only in the emulator |
+| `test/kernel/secrets.c` | The encryption, with a public example. Also on the board |
+| `test/kernel/settings-secrets.c` | `/settings/secrets`, with a card in memory and an NVRAM that is a variable. Also on the board |
+| `test/kernel/settings-tests.h` | What the two tests of the module share: files, the log, the card |
 | `test/kernel/settings.c` | The module, with a card in memory and the defaults of `test/make-rom.sh`. Only in the emulator: the board's test build has no room |
 
 ## Decisions

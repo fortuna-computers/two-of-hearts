@@ -11,6 +11,7 @@ of files or cards. No kernel module uses it yet.
 - [What each change does](#what-each-change-does)
 - [When a file is read](#when-a-file-is-read)
 - [Mistakes and links](#mistakes-and-links)
+- [The secrets](#the-secrets)
 - [Errors](#errors)
 - [Names](#names)
 - [The folder](#the-folder)
@@ -93,6 +94,53 @@ file of `/rom` is logged too, and counts as no defaults.
 Only a real file in a real folder counts, since a link could lead back to `/settings`. If `/sd/settings` or the file is
 a link, or the name is that of a folder, the log says that it is ignored, and saving is `ERROR_WRONG_TYPE`.
 
+## The secrets
+
+`/settings/secrets` is for passwords. Programs read and change it as any other of these databases, with the real
+values, but its file on the card is encrypted, and nothing in `/rom/settings` counts for it.
+
+It protects a card that is lost, lent, copied or read on a PC. It doesn't protect from who has the whole computer,
+where the key is too, nor from a program that runs on it, since any program can read any file and database.
+
+**The file**, `/sd/settings/secrets`:
+
+| Bytes | What |
+|---|---|
+| 8 | `2hSecr01`: what it is, and its version |
+| 24 | the nonce: random, another at each save |
+| 16 | the seal, which tells whether a byte was changed or the key is another; it covers the first 8 bytes too |
+| the rest | the values as TOML text, encrypted |
+
+The encryption is XChaCha20-Poly1305, by
+[Monocypher](https://github.com/fortuna-computers/two-of-hearts/tree/master/third_party/monocypher).
+
+**The key** is 32 random bytes, the value `secrets-key` of the NVRAM ([stored.h](stored.md)). The first save makes it,
+before the file is written; reading never does. It is read again each time that the file is read or saved. Neither the
+key nor any value goes to the log or to a part.
+
+**If the file can't be decrypted**, the database is empty, and the log says why:
+
+```
+settings: ERROR: /sd/settings/secrets: can't be decrypted: there is no key in the NVRAM
+```
+
+| Why | |
+|---|---|
+| `there is no key in the NVRAM` | it was erased, or this computer never saved a secret |
+| `the file is damaged, or was encrypted with another key` | the card comes from another computer, or a byte changed |
+| `the file is too short` | |
+| `it isn't a file of secrets, or is of another version` | such as one written on a PC |
+| `the key can't be read from the NVRAM` | the NVRAM failed, or there is none |
+
+- The next save renames the file to `secrets.old`, in place of an earlier one, and writes a new file. It keeps the key
+  that is in the NVRAM, or makes one if there is none.
+- But if the NVRAM failed, the save fails with its error, and the file stays: the key may still be there. Without an
+  NVRAM that error is `ERROR_GONE`. The file is then read again at the next opening.
+- An empty file is an empty database, and isn't renamed.
+- In kshell's `check` such a file appears as `not valid TOML or JSON`, as any other with a mistake.
+
+`/settings/secrets.old` can't be opened (`ERROR_FILE_BAD_NAME`) and isn't listed.
+
 ## Errors
 
 | Error | |
@@ -102,7 +150,8 @@ a link, or the name is that of a folder, the log says that it is ignored, and sa
 | `ERROR_WRONG_TYPE` | from a flush: a link or folder has its name |
 | `ERROR_FILE_NO_SPACE` | the card is full. The old file stays |
 | `ERROR_FILE_READ_ONLY` | the file has that mark, or the card |
-| `ERROR_FILE_BEING_WRITTEN` | somebody writes to the file as text. From reading too |
+| `ERROR_FILE_BEING_WRITTEN` | somebody writes to the file as text. From reading too. Not of `secrets` |
+| `ERROR_GONE`, `ERROR_NVRAM_FULL` | from a flush of `secrets`: there is no NVRAM, or no room in it for the key |
 
 And those of any [database](database.md#db_open), and of the card.
 
@@ -112,11 +161,9 @@ Letters without accents, digits, `-`, `_` and `.`, at most 255. Capitals count a
 tell them apart: `/settings/Editor` and `/settings/editor` are the same. A name can't begin or end with a dot. Any
 other is `ERROR_FILE_BAD_NAME`.
 
-`/settings/secrets` isn't there yet: `ERROR_FILE_NOT_FOUND`.
-
 ## The folder
 
-`/settings` lists the names that have a file in either folder, and always `system`. What isn't an ordinary file, or
+`/settings` lists the names that have a file in either folder, and always `system` and `secrets`. What isn't an ordinary file, or
 has another kind of name, is left out.
 
 The only change is to remove a database, which removes the file on the card, so its defaults come back at once. With
@@ -149,7 +196,8 @@ Registers `/settings` and the part. [`MODULE`](resolver.md#module) has the kerne
 |---|---|
 | `settings.c` | the databases that are open, and the folder |
 | `layers.c` | combines two trees of values, and translates changes of the whole to changes of the user's. It knows nothing of files |
-| `user-file.c` | looks at, reads and saves the file on the card |
+| `user-file.c` | looks at, reads and saves the file on the card, the encrypted one too |
+| `secrets.c` | encrypts and decrypts, from bytes to bytes, and has the key |
 
 - Opening reads no file: it only notes that the file must be looked at. A slow card or a mistake then doesn't stop who
   opens, and a path that led back to `/settings` can't wait for itself.

@@ -1738,7 +1738,7 @@ the emulator takes it.
 ## nvram.h
 
 `kernel/devices/nvram.h`. Small named values that survive power-off. `NvramEvents` has only
-`common`.
+`common`. In the kernel only [stored.h](stored.md) hears of this device; the other modules call that.
 
 A name has 1 to `NVRAM_NAME_MAX` (15) characters, and a value 1 to `NVRAM_VALUE_MAX`
 (4096) bytes; others give `ERROR_BAD_REQUEST`. Write only what really changed: on the

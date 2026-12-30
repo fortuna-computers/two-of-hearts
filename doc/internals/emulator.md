@@ -275,6 +275,7 @@ changed or deleted by hand at any time.
 - The file has the value's name. Bytes that aren't letters, digits, `_` or `-` become `%`
   and two hexadecimal digits: the value `wifi/home` is in `wifi%2Fhome`.
 - An empty file counts as no value.
+- `secrets-key` is the key of [`/settings/secrets`](settings.md#the-secrets). Without it they are lost.
 - It is full at 16 KB, where each value counts 32 bytes more than its size.
 - `.new` is a value being saved. One left behind by a power cut does no harm.
 

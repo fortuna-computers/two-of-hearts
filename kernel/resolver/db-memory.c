@@ -435,11 +435,23 @@ static Error check_key(const char *key, char *name, size_t size)
     return OK;
 }
 
+static Error make_checked_change(Update *u, const DbChange *change)
+{
+    switch (change->action) {
+    case DB_SET:
+        return set(u, change);
+    case DB_REMOVE:
+        return remove_item(u, change);
+    case DB_MOVE:
+        return move(u, change);
+    case DB_COMMENT:
+        return set_comment(u, change);
+    }
+    return ERROR_BAD_REQUEST;
+}
+
 static Error make_change(Update *u, const DbChange *change)
 {
-    static Error (*const functions[])(Update *, const DbChange *) = {
-        [DB_SET] = set, [DB_REMOVE] = remove_item, [DB_MOVE] = move, [DB_COMMENT] = set_comment,
-    };
     size_t size = strlen(change->key) + 1;
 
     if ((unsigned)change->action > DB_COMMENT)
@@ -454,7 +466,7 @@ static Error make_change(Update *u, const DbChange *change)
     if (e == OK && change->action == DB_MOVE)
         e = check_key(change->new_key, u->name, size);
     if (e == OK)
-        e = functions[change->action](u, change);
+        e = make_checked_change(u, change);
     mem_free(u->name);
     return e;
 }

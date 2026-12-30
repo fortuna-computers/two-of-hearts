@@ -1,16 +1,8 @@
 /* The module settings: /settings with its defaults in the tests' image of /rom, and a card in memory. */
-#include "database-values.h"
-
-#include <stdlib.h>
+#include "settings-tests.h"
 
 #include "block.h"
-#include "card-files.h"
 #include "clock.h"
-#include "log.h"
-#include "memory-cards.h"
-#include "rom.h"
-#include "settings/settings.h"
-#include "stream.h"
 
 #define STACK 16384
 
@@ -19,123 +11,9 @@
 
 #define USER "/sd/settings/test"
 
-/* ---- Help ---- */
-
-static Error try_put(const char *path, const char *text)
-{
-    Stream *stream;
-    Error e = stream_open(path, OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY, &stream, 0);
-
-    if (e != OK)
-        return e;
-    e = stream_write(stream, text, strlen(text), NULL, 0);
-    Error closed = stream_close(stream);
-    return e == OK ? closed : e;
-}
-
-static void put_file(const char *path, const char *text)
-{
-    CHECK(try_put(path, text) == OK);
-}
-
-/* Is this all of the text at the path, of a file or database? NULL: nothing is there. */
-static bool file_is(const char *path, const char *text)
-{
-    static char got[1024];
-    Stream *stream;
-    size_t size = 0;
-    Error e = stream_open(path, OPEN_READ, &stream, 0);
-
-    if (e != OK)
-        return !text && e == ERROR_FILE_NOT_FOUND;
-    e = stream_read(stream, got, sizeof got - 1, &size, 0);
-    CHECK(e == OK || e == ERROR_STREAM_END);
-    CHECK(stream_close(stream) == OK);
-    got[size] = '\0';
-    bool same = text && strcmp(got, text) == 0;
-    if (!same) {
-        test_print("found: ");
-        test_print(got);
-        test_print("\n");
-    }
-    return same;
-}
-
-/* to NULL: a folder; or else a link. */
-static void create(const char *folder, const char *name, const char *to)
-{
-    Database *db = open_db(folder, OPEN_WRITE);
-    char key[32];
-
-    CHECK(db_set_empty(db, name, DB_OBJECT) == OK);
-    snprintf(key, sizeof key, "%s/type", name);
-    CHECK(db_set_text(db, key, to ? "link" : "folder") == OK);
-    snprintf(key, sizeof key, "%s/to", name);
-    CHECK(!to || db_set_text(db, key, to) == OK);
-    CHECK(db_close(db) == OK);
-}
-
-static Error remove_in(const char *folder, const char *name)
-{
-    Database *db = open_db(folder, OPEN_WRITE);
-    Error e = db_remove(db, name);
-
-    if (e == OK)
-        e = db_flush(db);
-    db_abandon(db);
-    return e;
-}
-
 static void remove_user_file(void)
 {
     CHECK(remove_in("/sd/settings", "test") == OK);
-}
-
-static Error set_and_flush(Database *db, const char *key, int64_t value)
-{
-    Error e = db_set_int(db, key, value);
-
-    if (e == OK)
-        e = db_flush(db);
-    if (e != OK)
-        db_undo(db);
-    return e;
-}
-
-/* How many times the log has this. */
-static unsigned logged(const char *text)
-{
-    char *all = mem_alloc(65537);
-    unsigned count = 0;
-
-    all[log_read(all, 65536)] = '\0';
-    for (const char *at = all; (at = strstr(at, text)); at++)
-        count++;
-    mem_free(all);
-    return count;
-}
-
-static void card_in(void)
-{
-    put_in(&cards[0]);
-    WAIT_SOON(card_next(NULL) != NULL);
-    CHECK(type_is(open_db("/", OPEN_READ), "sd", DB_OBJECT)); /* never closed: it holds nothing */
-}
-
-static bool card_is_gone(void)
-{
-    Database *db = NULL;
-    Error e = db_open("/sd", OPEN_READ, &db, NULL, 0);
-
-    if (db)
-        db_abandon(db);
-    return e == ERROR_FILE_NOT_FOUND;
-}
-
-static void card_out(void)
-{
-    take_out(&cards[0]);
-    WAIT_SOON(card_is_gone());
 }
 
 /* ---- Without a card ---- */
@@ -236,7 +114,7 @@ static void test_names(void)
     db = open_db(path, OPEN_READ);
     CHECK(type_error(db, "a") == ERROR_NOT_FOUND && db_close(db) == OK);
     CHECK(db_open("/settings/system/x", OPEN_READ, &db, NULL, 0) == ERROR_FILE_NOT_FOLDER);
-    CHECK(db_open("/settings/secrets", OPEN_READ, &db, NULL, 0) == ERROR_FILE_NOT_FOUND);
+    CHECK(db_open("/settings/secrets.old", OPEN_READ, &db, NULL, 0) == ERROR_FILE_BAD_NAME);
     CHECK(db_open("/settings/system", OPEN_WRITE | OPEN_NEW, &db, NULL, 0) == ERROR_FILE_EXISTS);
 }
 
@@ -483,28 +361,29 @@ static void test_folder(void)
 {
     Database *db = open_db("/settings", OPEN_WRITE), *test;
 
-    CHECK(names_are(db, "system test "));
+    CHECK(names_are(db, "system secrets test "));
     put_file("/sd/settings/Editor", "a = 1\n");
     put_file("/sd/settings/TEST", "volume = 1\n");
     put_file("/sd/settings/.hidden", "");
     put_file("/sd/settings/a b", "");
-    put_file("/sd/settings/secrets", "");
+    put_file("/sd/settings/secrets.old", "");
     create("/sd/settings", "folder", NULL);
     create("/sd/settings", "link", "Editor");
-    CHECK(names_are(db, "system test editor "));
+    CHECK(names_are(db, "system secrets test editor "));
     CHECK(text_is(db, "test/type", "database") && text_is(db, "Editor/type", "database"));
     CHECK(type_error(db, "link") == ERROR_NOT_FOUND && type_error(db, "test/size") == ERROR_NOT_FOUND);
 
     test = open_db("/settings/test", OPEN_READ);
     CHECK(int_of(test, "volume") == 1);
     CHECK(db_remove(db, "test") == OK && db_remove(db, "EDITOR") == OK && db_flush(db) == OK);
-    CHECK(int_of(test, "volume") == 70 && names_are(db, "system test ") && file_is("/sd/settings/editor", NULL));
+    CHECK(int_of(test, "volume") == 70 && names_are(db, "system secrets test ") && file_is("/sd/settings/editor", NULL));
     CHECK(db_close(test) == OK);
 
     /* Only defaults: nothing to do. */
-    CHECK(db_remove(db, "test") == OK && db_remove(db, "system") == OK && db_flush(db) == OK);
+    CHECK(db_remove(db, "test") == OK && db_remove(db, "system") == OK && db_remove(db, "secrets") == OK &&
+          db_flush(db) == OK);
     CHECK(db_remove(db, "nobody") == ERROR_NOT_FOUND);
-    CHECK(db_remove(db, "link") == ERROR_NOT_FOUND && db_remove(db, "secrets") == ERROR_NOT_FOUND);
+    CHECK(db_remove(db, "link") == ERROR_NOT_FOUND && db_remove(db, "secrets.old") == ERROR_NOT_FOUND);
     CHECK(db_set_empty(db, "new", DB_OBJECT) == OK && db_flush(db) == ERROR_NOT_SUPPORTED);
     db_undo(db);
     CHECK(db_move(db, "test", db, "other", false) == OK && db_flush(db) == ERROR_NOT_SUPPORTED);
@@ -513,7 +392,7 @@ static void test_folder(void)
     db_undo(db);
     CHECK(db_close(db) == OK);
 
-    static const char *const left[] = { ".hidden", "a b", "secrets", "folder", "link" };
+    static const char *const left[] = { ".hidden", "a b", "secrets.old", "folder", "link" };
     for (size_t i = 0; i < sizeof left / sizeof left[0]; i++)
         CHECK(remove_in("/sd/settings", left[i]) == OK);
 }

@@ -122,6 +122,7 @@ What the drivers and modules are built on.
 - [log.h](kernel-log.md): the lines the kernel writes, and how to write one
 - [part.h](parts.md#parth): registering a driver or module, its status and its actions
 - [utilities/queue.h](utilities.md): code that drivers and modules share: a queue; `utf8.h` too
+- [stored.h](stored.md): the NVRAM, for the modules that keep something there
 - [value.h](parts.md#valueh): the tables of values
 - [resolver/db-memory.h](database.md#db-memoryh): a database in memory; `db-node.h`, `db-compare.h`, `db-key.h`, `json.h` and `toml.h` too
 - [resolver/folder.h](folder.md): files and folders, as any module gives them; `named.h` too, for those in memory

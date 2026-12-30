@@ -11,6 +11,9 @@
 
 /* Divides a key into the name and what comes after it: "song.mp3" and "size", or "". name has
  * NAME_SIZE bytes. ERROR_FILE_BAD_NAME, or ERROR_NOT_FOUND if there is a third part. */
+/* As in the field `type`: "file". */
+const char *folder_type_name(ResourceType type);
+
 Error folder_split(const char *key, char *name, const char **field);
 
 /* The answer to `get`. target: of a link, or NULL. The options of a stream are for its module to tell. */

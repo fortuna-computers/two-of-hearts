@@ -725,3 +725,7 @@
   title: "PC tool: `run`, with the program's input, output and result"
   parent: "3.6.3"
   done: 2026-12-30
+- id: "7.10.2"
+  title: "`/settings/secrets`, encrypted on the card with Monocypher"
+  parent: "7.10"
+  done: 2026-12-30

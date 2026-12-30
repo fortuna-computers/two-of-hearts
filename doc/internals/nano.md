@@ -376,7 +376,7 @@ in the flash partition `nvs`, with IDF's library NVS. They stay after a reset, a
 ```
 
 - **`do nvram erase`** forgets all values, at any time, and there is no way back. The device is
-  removed, and comes back empty.
+  removed, and comes back empty. The key of [`/settings/secrets`](settings.md#the-secrets) is one of them.
 
 The board's tests use this same partition, with names that begin with `test-`, and remove them.
 

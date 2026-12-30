@@ -12,7 +12,7 @@ function(nano_add_kernel)
          ${NANO_ROOT}/kernel/pc-link/*.c ${NANO_ROOT}/kernel/process/*.c ${NANO_ROOT}/kernel/resolver/*.c
          ${NANO_ROOT}/kernel/settings/*.c ${NANO_ROOT}/kernel/utilities/*.c ${NANO_ROOT}/kshell/*.c ${NANO_ROOT}/platform/nano/*.c ${NANO_ROOT}/platform/nano/*.S
          ${NANO_ROOT}/platform/shared/*.c)
-    file(GLOB others CONFIGURE_DEPENDS ${NANO_ROOT}/third_party/fatfs/*.c)
+    file(GLOB others CONFIGURE_DEPENDS ${NANO_ROOT}/third_party/fatfs/*.c ${NANO_ROOT}/third_party/monocypher/*.c)
     list(REMOVE_ITEM sources ${NANO_ROOT}/kernel/main.c ${NANO_ROOT}/platform/nano/main.c)
     target_sources(${COMPONENT_LIB} PRIVATE ${sources} ${others})
     # Others' code, which isn't written for our warnings.
@@ -23,7 +23,7 @@ function(nano_add_kernel)
     # build/nano has version.h, which the Makefile writes.
     target_include_directories(${COMPONENT_LIB} PRIVATE
         ${NANO_ROOT}/kernel ${NANO_ROOT}/kshell ${NANO_ROOT}/platform/nano ${NANO_ROOT}/platform/shared
-        ${NANO_ROOT}/build/nano ${NANO_ROOT}/third_party/fatfs)
+        ${NANO_ROOT}/build/nano ${NANO_ROOT}/third_party/fatfs ${NANO_ROOT}/third_party/monocypher)
     # For heap_private.h: whether a crash left the heap locked is in no public header.
     idf_component_get_property(heap heap COMPONENT_DIR)
     target_include_directories(${COMPONENT_LIB} PRIVATE ${heap})
