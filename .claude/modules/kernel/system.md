@@ -49,3 +49,8 @@ The small devices, in one module: `/dev/clock`, `/dev/power`, `/dev/random`, `/d
   - With the console off and no listener, a new line doesn't wake the log's thread, so setting a listener wakes it once.
   - A crash writes its line in the buffer of the line being logged. Why: 258 bytes less, and `make test-small` was over its budget. The other threads are frozen by then, and the one that crashed never goes back.
   - `log-speed` measures with and without a reader, against the same limits, and has the mark `fresh`, since it starts the modules.
+- **2026-12-29, The small choices of programs that use the devices (7.9.4).** (Claude's picks.)
+  - The tests that start programs which log start all the modules, in place of a list of their own. Why: those programs need `/dev/log`, and `system` has no header.
+  - `log_text` of the test programs waits for its turn without a limit. Why: a long text of another program keeps the turn.
+  - `thread_own_name` is the Nano's `running_thread_name`, now for the whole kernel. Why: two functions for one thing.
+  - In the kernel's stack a write to `/dev/log` takes 2,920 bytes on the Nano, less than the deepest call known (`process.md`, "Small choices of the handles").
