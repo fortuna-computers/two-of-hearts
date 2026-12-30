@@ -83,7 +83,7 @@ one by one.
 What all drivers share, and one header for each type of device.
 
 - [driver.h](drivers.md#driverh): what all drivers share
-- [graphics.h](drivers.md#graphicsh): modes, palette, copying rectangles, a game in a window
+- [graphics.h](drivers.md#graphicsh): modes, palette, copying rectangles, a game in a window, a text mode
 - [keyboard.h](drivers.md#keyboardh): keys, lights
 - [mouse.h](drivers.md#mouseh): movement, buttons, wheel
 - [disk.h](drivers.md#diskh): sectors
@@ -125,7 +125,7 @@ What the drivers and modules are built on.
 - [platform.h](platform.md): what the kernel asks of the hardware or PC it runs on
 - [log.h](kernel-log.md): the lines the kernel writes, and how to write one
 - [part.h](parts.md#parth): registering a driver or module, its status and its actions
-- [utilities/queue.h](utilities.md): code that drivers and modules share: a queue; `utf8.h` too
+- [utilities/queue.h](utilities.md): code that drivers and modules share: a queue; `utf8.h` and `font.h` too
 - [stored.h](stored.md): the NVRAM, for the modules that keep something there
 - [value.h](parts.md#valueh): the tables of values
 - [resolver/db-memory.h](database.md#db-memoryh): a database in memory; `db-node.h`, `db-compare.h`, `db-key.h`, `json.h` and `toml.h` too

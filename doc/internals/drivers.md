@@ -240,7 +240,7 @@ it has one.
 
 - [driver.h](#driverh): the part that all drivers share
 - [Device types: what is common](#device-types-what-is-common)
-- [graphics.h](#graphicsh): modes, palette, copying rectangles, a game in a window
+- [graphics.h](#graphicsh): modes, palette, copying rectangles, a game in a window, a text mode
 - [keyboard.h](#keyboardh): keys, lights
 - [mouse.h](#mouseh): movement, buttons, wheel
 - [disk.h](#diskh): sectors
@@ -575,8 +575,9 @@ inline one without the type: `graphics_copy` calls the field `copy`.
 
 ## graphics.h
 
-`kernel/devices/graphics.h`. A full-screen picture of one byte per pixel, with a palette.
-Windows, fonts and the mouse pointer belong to the layers above. The video may be a separate
+`kernel/devices/graphics.h`. A full-screen picture of one byte per pixel, with a palette, and
+a [text mode](#the-text-mode). Windows, the fonts of the picture and the mouse pointer belong to
+the layers above. The video may be a separate
 chip whose framebuffer the CPU can't reach, so the address of the framebuffer, two pictures
 and a palette that changes are each there only where the hardware has them: each
 [mode](#graphicsmode) says so.
@@ -587,9 +588,15 @@ Calls: [`graphics_modes`](#graphics_modes), [`graphics_set_mode`](#graphics_set_
 [`graphics_copy`](#graphics_copy),
 [`graphics_set_game_rectangle`](#graphics_set_game_rectangle),
 [`graphics_fill`](#graphics_fill).
+Text mode: [`graphics_open_text`](#graphics_open_text),
+[`graphics_write_text`](#graphics_write_text),
+[`graphics_scroll_text`](#graphics_scroll_text),
+[`graphics_place_cursor`](#graphics_place_cursor),
+[`graphics_close_text`](#graphics_close_text).
 Events: [`graphics_frame_event`](#graphics_frame_event),
 [`graphics_drawn_event`](#graphics_drawn_event).
-Crash call: [`crash_graphics_set_mode`](#crash_graphics_set_mode).
+Crash calls: [`crash_graphics_set_mode`](#crash_graphics_set_mode) and
+[those of the text mode](#crash-calls-of-the-text-mode).
 
 ### GraphicsMode
 
@@ -647,8 +654,9 @@ typedef struct {
 
 ### GraphicsDriver and GraphicsEvents
 
-The fields are the functions below. `set_palette`, `set_game_rectangle`, `fill` and
-`crash_graphics_set_mode` are optional. Without them the module keeps the fixed colors, copies
+The fields are the functions below, without `graphics_`. `set_palette`, `set_game_rectangle`,
+`fill` and the crash calls are optional; the calls of the text mode are not. Without the first
+three the module keeps the fixed colors, copies
 a game in a window into the picture with the nearest colors of the palette, and fills through
 `copy`.
 
@@ -765,6 +773,95 @@ Error graphics_fill(Device *d, unsigned picture, const Rectangle *rectangle,
 
 Optional. As `graphics_copy`, but fills the rectangle with one color.
 
+### The text mode
+
+The driver shows a grid of characters in the font [Fortuna](utilities.md#utilitiesfonth) in
+place of the picture, which stays as it was. It has an empty border of one character around it,
+so it has `width / 7 - 2` columns and `height / 14 - 2` rows (135x36 at 960x540). It is only a
+grid with a cursor: a terminal, with its codes and keys, is for a module above.
+
+While it shows, the picture's calls (`graphics_copy`, `graphics_fill`,
+`graphics_set_palette`, `graphics_show_picture`) go on working on the picture that isn't seen,
+and the frame events go on. `graphics_set_mode` ends it.
+
+```c fragment
+typedef struct {
+    uint16_t character;    /* Unicode */
+    uint8_t ink, paper;    /* 0 to 15 */
+} TextCell;
+```
+
+The 16 colors are the ANSI ones, whatever the palette of the picture: 0 black, 1 dark red, ...
+7 light gray, ... 10 green, ... 15 white. A character that the font doesn't have shows as `?`.
+
+A line in yellow on dark blue, with the cursor after it:
+
+```c fragment
+static const char hello[] = "Hello";
+TextCell cells[5];
+unsigned columns, rows;
+bool picture_kept;
+
+for (unsigned i = 0; i < 5; i++)
+    cells[i] = (TextCell){ .character = hello[i], .ink = 11, .paper = 4 };
+e = graphics_open_text(d, &columns, &rows);
+if (e == OK)
+    e = graphics_write_text(d, 0, 0, cells, 5);
+if (e == OK)
+    e = graphics_place_cursor(d, 5, 0, true);
+/* ... */
+e = graphics_close_text(d, &picture_kept);
+```
+
+### graphics_open_text
+
+```c fragment
+Error graphics_open_text(Device *d, unsigned *columns, unsigned *rows);
+```
+
+Shows an empty grid (spaces, ink 7, paper 0) with the cursor hidden, at the resolution in use,
+from the next frame on at the latest, also if the text mode was already open. `columns` and
+`rows` get its size. `ERROR_GONE`: no mode was set.
+
+### graphics_write_text
+
+```c fragment
+Error graphics_write_text(Device *d, unsigned column, unsigned row,
+                          const TextCell *cells, unsigned count);
+```
+
+Writes `count` characters within one row; 0 is `OK`. `ERROR_BAD_REQUEST`, with nothing written,
+if they don't fit there, a color is above 15 or the text mode isn't open.
+
+### graphics_scroll_text
+
+```c fragment
+Error graphics_scroll_text(Device *d, unsigned rows);
+```
+
+Moves the text up by `rows`, and empty rows come in below; more rows than there are empties all.
+The cursor stays where it is. `ERROR_BAD_REQUEST` if the text mode isn't open.
+
+### graphics_place_cursor
+
+```c fragment
+Error graphics_place_cursor(Device *d, unsigned column, unsigned row, bool visible);
+```
+
+The cursor is a block of green that blinks, with the character in black. Placing it starts the
+blinking again, with the block showing. `ERROR_BAD_REQUEST` outside the grid, also when
+hidden, or if the text mode isn't open.
+
+### graphics_close_text
+
+```c fragment
+Error graphics_close_text(Device *d, bool *picture_kept);
+```
+
+The picture comes back, with its mode, framebuffer address and palette. `picture_kept` false:
+its pixels were lost, and all must be drawn again. `OK` too if the text mode wasn't open;
+`ERROR_GONE` if no mode was set.
+
 ### graphics_frame_event
 
 ```c fragment
@@ -803,6 +900,22 @@ Optional crash call. Starts the video again from zero.
 `ERROR_NO_MEMORY` if the framebuffer is too small for the mode, and `ERROR_GONE` if `width` is
 0 and no mode was set. A driver without a framebuffer leaves the call NULL or answers
 `ERROR_NOT_SUPPORTED`.
+
+### Crash calls of the text mode
+
+```c fragment
+Error (*crash_open_text)(unsigned *columns, unsigned *rows);
+Error (*crash_write_text)(unsigned column, unsigned row, const TextCell *cells,
+                          unsigned count);
+Error (*crash_scroll_text)(unsigned rows);
+Error (*crash_place_cursor)(unsigned column, unsigned row, bool visible);
+```
+
+Optional crash calls, with no `Device`, locks, interrupts or memory allocation. They do as the
+calls of the [text mode](#the-text-mode) with the same names. `crash_open_text` starts the video
+again from zero, in the mode it had, or in the driver's first one if none was set; it needs no
+framebuffer. The other three answer `ERROR_BAD_REQUEST` if it wasn't called, or if
+`crash_graphics_set_mode` was called after it.
 
 ## keyboard.h
 

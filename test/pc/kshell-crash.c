@@ -4,6 +4,7 @@
 
 #include "computer.h"
 #include "database.h"
+#include "devices/graphics.h"
 #include "driver.h"
 #include "internal.h"
 #include "kernel.h"
@@ -218,6 +219,116 @@ static void crash_with_watcher(void)
 static void crash_with_link(void)
 {
     WAIT_SOON(link_has_user());
+    crash_by_call();
+}
+
+/* ---- The text mode of the driver, after a crash: called by a thread of Linux, since kshell
+ * doesn't use it yet ---- */
+
+static atomic_bool crashing;
+static Device *_Atomic screen;
+
+static void screen_added_event(Device *d)
+{
+    atomic_store(&screen, d);
+}
+
+static void screen_removed_event(Device *d, bool restarting)
+{
+    (void)d;
+    (void)restarting;
+    atomic_store(&screen, NULL);
+}
+
+static GraphicsEvents screen_events = {
+    .common = { "graphics", screen_added_event, screen_removed_event },
+};
+
+/* Whether the cell at (column, row) of the text mode is all red. */
+static bool red_cell(const Snapshot *s, unsigned column, unsigned row)
+{
+    unsigned left = (s->width - (s->width / FONT_WIDTH - 2) * FONT_WIDTH) / 2;
+    unsigned top = (s->height - (s->height / FONT_HEIGHT - 2) * FONT_HEIGHT) / 2;
+
+    for (unsigned y = 0; y < FONT_HEIGHT; y++)
+        for (unsigned x = 0; x < FONT_WIDTH; x++) {
+            const uint8_t *p = s->rgb + ((top + row * FONT_HEIGHT + y) * s->width + left +
+                                         column * FONT_WIDTH + x) * 3;
+            if (p[0] != 0xaa || p[1] != 0 || p[2] != 0)
+                return false;
+        }
+    return true;
+}
+
+/* Opens the text mode, writes in it and looks. `empty` is where something was before. */
+static void use_crash_calls(unsigned wanted_columns, unsigned wanted_rows, bool had_text)
+{
+    static const TextCell red_space = { ' ', 7, 1 };
+    unsigned columns = 0, rows = 0;
+    Snapshot s;
+
+    CHECK(graphics_driver.crash_open_text(&columns, &rows) == OK);
+    CHECK(columns == wanted_columns && rows == wanted_rows);
+    CHECK(graphics_driver.crash_write_text(2, 1, &red_space, 1) == OK);
+    CHECK(screen_crash_snapshot(&s));
+    CHECK(red_cell(&s, 2, 1));
+    CHECK(!had_text || !red_cell(&s, 0, 0));
+    free(s.rgb);
+    test_print(test_failures ? "the text mode failed\n" : "the text mode works\n");
+}
+
+/* Waits for kshell's picture, after which it leaves the driver alone. */
+static void *watch_text_mode(void *arg)
+{
+    Snapshot s;
+
+    (void)arg;
+    for (bool found = false; !found;) {
+        usleep(50000);
+        if (!screen_crash_snapshot(&s))
+            continue;
+        found = picture_has(&s, "The kernel crashed: ");
+        free(s.rgb);
+    }
+    use_crash_calls(135, 36, true);
+    return NULL;
+}
+
+/* The crash comes inside a call of the driver, with its lock taken, while the text mode shows. */
+static void crash_in_text_call(void)
+{
+    static const TextCell red_space = { ' ', 7, 1 };
+    unsigned columns, rows;
+    Framebuffer f;
+    pthread_t watcher;
+
+    devices_borrow(&screen_events.common);
+    Device *d = atomic_load(&screen);
+    CHECK(d != NULL);
+    CHECK(graphics_set_mode(d, 960, 540, 256, 1, &f) == OK);
+    CHECK(graphics_open_text(d, &columns, &rows) == OK);
+    CHECK(graphics_write_text(d, 0, 0, &red_space, 1) == OK);
+    CHECK(pthread_create(&watcher, NULL, watch_text_mode, NULL) == 0);
+    graphics_write_text(d, 0, 0, (const TextCell *)8, 1);
+}
+
+/* No driver has started: no mode was set. */
+static void *watch_text_without_mode(void *arg)
+{
+    (void)arg;
+    while (!atomic_load(&crashing))
+        usleep(10000);
+    usleep(300000);
+    use_crash_calls(135, 36, false);
+    return NULL;
+}
+
+static void crash_without_mode(void)
+{
+    pthread_t watcher;
+
+    CHECK(pthread_create(&watcher, NULL, watch_text_without_mode, NULL) == 0);
+    atomic_store(&crashing, true);
     crash_by_call();
 }
 
@@ -526,6 +637,15 @@ static void use_picture(void)
     close_terminal();
 }
 
+static void use_text_mode(void)
+{
+    size_answer = wide;
+    start_with_terminal();
+    EXPECT("the text mode works\n");
+    press_ctrl_c();
+    close_terminal();
+}
+
 /* The computer is test/pc/window.c, which crashes with the window open. */
 static bool start_with_window(const char *crash, bool closes)
 {
@@ -681,6 +801,8 @@ static const Scenario scenarios[] = {
     { "no-screen", use_no_screen, crash_by_call, true },
     { "second-crash", use_second_crash, crash_in_kshell, false },
     { "picture", use_picture, crash_with_watcher, false },
+    { "text-mode", use_text_mode, crash_in_text_call, false },
+    { "text-without-mode", use_text_mode, crash_without_mode, true },
     { "window", use_window, NULL, false },
     { "window-thread", use_window_thread, NULL, false },
     { "no-terminal", use_no_terminal, crash_by_call, false },

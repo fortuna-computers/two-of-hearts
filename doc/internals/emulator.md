@@ -152,6 +152,11 @@ other (see [Drivers](drivers.md)). It has every call of that header except
 - The framebuffer counts towards the 32 MB. A mode change moves it, and first fills the
   old one with 0xa5, so that code still reading the old address shows.
 - Copies and fills run at full speed.
+- The [text mode](drivers.md#the-text-mode) is drawn from the grid of characters when the screen
+  is looked at, in the window and in [screenshots](#screenshots), so it also works with
+  `--no-framebuffer`. The cursor shows and hides every 500 ms. `graphics_close_text` always keeps
+  the picture. Its crash calls work also if no mode was set, with 960x540, and if the crash came
+  while the mode was changing.
 - `crash_graphics_set_mode` answers `ERROR_NO_MEMORY` too if the crash came while the
   framebuffer was being changed.
 

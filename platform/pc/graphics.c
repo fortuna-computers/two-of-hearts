@@ -7,10 +7,14 @@
 
 #include "pc.h"
 #include "platform.h"
+#include "text-grid.h"
 
 #define FRAMES_PER_SECOND 60
 #define COLORS 256
 #define STACK 8192
+#define BLINK_US 500000
+#define BIGGEST_WIDTH 960
+#define BIGGEST_HEIGHT 540
 
 #define EMULATED_MODE(w, h)                                                          \
     { .width = (w), .height = (h), .colors = COLORS, .monitor = MONITOR_ACCEPTS,     \
@@ -51,11 +55,17 @@ static Job job;
 static Device *device;
 static Thread *thread; /* NULL when it isn't running */
 static Thread *stopper; /* waits for the thread to end, or NULL */
+/* The text mode, open while grid.rows isn't 0. The cells are static, so that a crash finds
+ * them. */
+static TextCell text_cells[TEXT_CELLS(BIGGEST_WIDTH, BIGGEST_HEIGHT)];
+static TextGrid grid;
+static uint64_t placed_us; /* when the cursor was: the blinking counts from there */
 
 /* The screen of after a kernel crash, which uses no lock. NULL before it. */
 static const GraphicsMode *_Atomic crash_mode;
 static const uint8_t *crash_pixels;
 static Look crash_look;
+static atomic_bool crash_text; /* the screen of after the crash is the grid */
 
 static size_t picture_size(const GraphicsMode *m)
 {
@@ -184,6 +194,7 @@ static Error set_mode(Device *d, uint16_t width, uint16_t height, uint16_t color
         .bytes_per_line = width,
     };
     shown = next = (Look){ 0 };
+    grid = (TextGrid){ 0 };
     *out = atomic_load(&hidden_framebuffer) ? (Framebuffer){ 0 } : framebuffer;
     unlock(&graphics_lock);
     return OK;
@@ -260,6 +271,76 @@ static Error fill(Device *d, unsigned picture, const Rectangle *rectangle, uint8
     return start_job((Job){ .color = color, .picture = picture, .to = *rectangle });
 }
 
+/* ---- The text mode ---- */
+
+static void open_grid(const GraphicsMode *m, unsigned *columns, unsigned *rows)
+{
+    text_grid_open(&grid, text_cells, m->width, m->height);
+    *columns = grid.columns;
+    *rows = grid.rows;
+}
+
+static Error place_on_grid(unsigned column, unsigned row, bool visible)
+{
+    Error e = text_grid_place_cursor(&grid, column, row, visible);
+
+    if (e == OK)
+        placed_us = time_now_us();
+    return e;
+}
+
+static Error open_text(Device *d, unsigned *columns, unsigned *rows)
+{
+    (void)d;
+    lock(&graphics_lock);
+    bool good = mode != NULL;
+    if (good)
+        open_grid(mode, columns, rows);
+    unlock(&graphics_lock);
+    return good ? OK : ERROR_GONE;
+}
+
+static Error write_text(Device *d, unsigned column, unsigned row, const TextCell *cells,
+                        unsigned count)
+{
+    (void)d;
+    lock(&graphics_lock);
+    Error e = text_grid_write(&grid, column, row, cells, count);
+    unlock(&graphics_lock);
+    return e;
+}
+
+static Error scroll_text(Device *d, unsigned rows)
+{
+    (void)d;
+    lock(&graphics_lock);
+    Error e = text_grid_scroll(&grid, rows);
+    unlock(&graphics_lock);
+    return e;
+}
+
+static Error place_cursor(Device *d, unsigned column, unsigned row, bool visible)
+{
+    (void)d;
+    lock(&graphics_lock);
+    Error e = place_on_grid(column, row, visible);
+    unlock(&graphics_lock);
+    return e;
+}
+
+static Error close_text(Device *d, bool *picture_kept)
+{
+    (void)d;
+    lock(&graphics_lock);
+    bool good = mode != NULL;
+    if (good) {
+        grid = (TextGrid){ 0 };
+        *picture_kept = true;
+    }
+    unlock(&graphics_lock);
+    return good ? OK : ERROR_GONE;
+}
+
 /* ---- After a kernel crash. No locks: whoever holds one may never run again. ---- */
 
 static Error crash_set_mode(GraphicsMode *asked, const Color *palette, unsigned count, void *memory,
@@ -283,6 +364,7 @@ static Error crash_set_mode(GraphicsMode *asked, const Color *palette, unsigned 
         return ERROR_NO_MEMORY;
 
     window_crashed(); /* before the change, so that only one thread is left */
+    atomic_store(&crash_text, false);
     atomic_store(&crash_mode, NULL);
     crash_pixels = memory;
     crash_look = (Look){ 0 };
@@ -291,6 +373,41 @@ static Error crash_set_mode(GraphicsMode *asked, const Color *palette, unsigned 
     *asked = *wanted;
     *out = (Framebuffer){ .pixels = memory, .bytes_per_line = wanted->width };
     return OK;
+}
+
+/* It doesn't look at the framebuffer, so it also works without one, and when the crash came while
+ * the mode was being changed. */
+static Error crash_open_text(unsigned *columns, unsigned *rows)
+{
+    const GraphicsMode *m = mode ? mode : &mode_list[0];
+
+    window_crashed(); /* before the change, so that only one thread is left */
+    atomic_store(&crash_text, false);
+    atomic_store(&crash_mode, NULL);
+    open_grid(m, columns, rows);
+    atomic_store(&crash_text, true);
+    return OK;
+}
+
+static Error crash_write_text(unsigned column, unsigned row, const TextCell *cells, unsigned count)
+{
+    if (!atomic_load(&crash_text))
+        return ERROR_BAD_REQUEST;
+    return text_grid_write(&grid, column, row, cells, count);
+}
+
+static Error crash_scroll_text(unsigned rows)
+{
+    if (!atomic_load(&crash_text))
+        return ERROR_BAD_REQUEST;
+    return text_grid_scroll(&grid, rows);
+}
+
+static Error crash_place_cursor(unsigned column, unsigned row, bool visible)
+{
+    if (!atomic_load(&crash_text))
+        return ERROR_BAD_REQUEST;
+    return place_on_grid(column, row, visible);
 }
 
 /* ---- For the emulator itself ---- */
@@ -308,21 +425,54 @@ static void expand(uint8_t *rgb, const GraphicsMode *m, const uint8_t *p, const 
         }
 }
 
-static bool take_snapshot(Snapshot *out, const GraphicsMode *m, const uint8_t *picture,
-                          const Look *look)
+static bool new_snapshot(Snapshot *out, unsigned width, unsigned height)
 {
     /* Linux's memory: this isn't part of the emulated computer. */
-    uint8_t *rgb = malloc(picture_size(m) * 3);
+    uint8_t *rgb = malloc((size_t)width * height * 3);
 
     if (!rgb)
         return false;
-    *out = (Snapshot){ .width = m->width, .height = m->height, .rgb = rgb };
-    expand(rgb, m, picture, look);
+    *out = (Snapshot){ .width = width, .height = height, .rgb = rgb };
+    return true;
+}
+
+static bool take_snapshot(Snapshot *out, const GraphicsMode *m, const uint8_t *picture,
+                          const Look *look)
+{
+    if (!new_snapshot(out, m->width, m->height))
+        return false;
+    expand(out->rgb, m, picture, look);
+    return true;
+}
+
+static bool take_text_snapshot(Snapshot *out)
+{
+    /* By time and not by frames: after a crash there is no thread to count them. */
+    bool lit = (time_now_us() - placed_us) / BLINK_US % 2 == 0;
+    uint8_t line[BIGGEST_WIDTH];
+
+    if (!new_snapshot(out, grid.width, grid.height))
+        return false;
+
+    uint8_t *rgb = out->rgb;
+
+    for (unsigned y = 0; y < grid.height; y++) {
+        text_grid_line(&grid, y, lit, line);
+        for (unsigned x = 0; x < grid.width; x++) {
+            const Color *c = &text_colors[line[x] & 15];
+            *rgb++ = c->red;
+            *rgb++ = c->green;
+            *rgb++ = c->blue;
+        }
+    }
     return true;
 }
 
 bool screen_crash_snapshot(Snapshot *out)
 {
+    if (atomic_load(&crash_text))
+        return take_text_snapshot(out);
+
     const GraphicsMode *m = atomic_load(&crash_mode);
 
     return m && take_snapshot(out, m, crash_pixels, &crash_look);
@@ -330,11 +480,12 @@ bool screen_crash_snapshot(Snapshot *out)
 
 bool screen_snapshot(Snapshot *out)
 {
-    if (atomic_load(&crash_mode))
+    if (atomic_load(&crash_mode) || atomic_load(&crash_text))
         return screen_crash_snapshot(out);
     lock(&graphics_lock);
     const uint8_t *picture = shown.picture == 0 ? framebuffer.pixels : framebuffer.second;
-    bool good = mode && thread && take_snapshot(out, mode, picture, &shown);
+    bool good = mode && thread &&
+                (grid.rows ? take_text_snapshot(out) : take_snapshot(out, mode, picture, &shown));
     unlock(&graphics_lock);
     return good;
 }
@@ -376,7 +527,16 @@ GraphicsDriver graphics_driver = {
     .set_palette = set_palette,
     .copy = copy,
     .fill = fill,
+    .open_text = open_text,
+    .write_text = write_text,
+    .scroll_text = scroll_text,
+    .place_cursor = place_cursor,
+    .close_text = close_text,
     .crash_graphics_set_mode = crash_set_mode,
+    .crash_open_text = crash_open_text,
+    .crash_write_text = crash_write_text,
+    .crash_scroll_text = crash_scroll_text,
+    .crash_place_cursor = crash_place_cursor,
 };
 
 static Error start(void)
@@ -388,6 +548,7 @@ static Error start(void)
         mem_free(framebuffer.pixels);
     mode = NULL;
     pictures = 0;
+    grid = (TextGrid){ 0 };
     job.state = JOB_NONE;
     unlock(&graphics_lock);
 

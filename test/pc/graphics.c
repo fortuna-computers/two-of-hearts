@@ -23,10 +23,19 @@ static Device *get(void)
 
 static atomic_bool hidden; /* the framebuffer */
 
+static atomic_bool first_time = true;
+
 static void added_event(Device *d)
 {
     Framebuffer f;
     Rectangle all = { 0, 0, 800, 600 };
+
+    if (atomic_exchange(&first_time, false)) { /* no mode was ever set */
+        unsigned columns, rows;
+        bool kept;
+        CHECK(graphics_open_text(d, &columns, &rows) == ERROR_GONE);
+        CHECK(graphics_close_text(d, &kept) == ERROR_GONE);
+    }
 
     /* A module may use the screen from its first moment. */
     CHECK(graphics_set_mode(d, 800, 600, 256, 1, &f) == OK);
@@ -446,6 +455,192 @@ static void test_borrow(void)
     CHECK(atomic_load(&borrower_frames) == frames_before);
 }
 
+/* ---- The text mode ---- */
+
+/* Whether the whole snapshot is one color. */
+static bool all_shows(const Snapshot *s, Color c)
+{
+    for (size_t i = 0; i < (size_t)s->width * s->height; i++)
+        if (memcmp(&s->rgb[i * 3], (uint8_t[]){ c.red, c.green, c.blue }, 3) != 0)
+            return false;
+    return true;
+}
+
+/* The pixel of the snapshot at (x, y) of the cell at (column, row). */
+static bool cell_pixel_is(const Snapshot *s, unsigned column, unsigned row, unsigned x, unsigned y,
+                          Color c)
+{
+    unsigned columns = s->width / 7 - 2, rows = s->height / 14 - 2;
+    unsigned left = (s->width - columns * 7) / 2, top = (s->height - rows * 14) / 2;
+    const uint8_t *p = &s->rgb[((top + row * 14 + y) * s->width + left + column * 7 + x) * 3];
+
+    return p[0] == c.red && p[1] == c.green && p[2] == c.blue;
+}
+
+static const Color black = { 0, 0, 0 }, red = { 0xaa, 0, 0 }, green = { 0x55, 0xff, 0x55 };
+
+/* Whether the cell at (column, row) is all of this color. */
+static bool cell_is(unsigned column, unsigned row, Color c)
+{
+    Snapshot s;
+
+    if (!screen_snapshot(&s))
+        return false;
+    bool all = true;
+    for (unsigned y = 0; y < 14; y++)
+        for (unsigned x = 0; x < 7; x++)
+            all = all && cell_pixel_is(&s, column, row, x, y, c);
+    free(s.rgb);
+    return all;
+}
+
+/* A space with a red background, which shows as a red cell. */
+static void write_red(unsigned column, unsigned row)
+{
+    CHECK(graphics_write_text(get(), column, row, &(TextCell){ ' ', 7, 1 }, 1) == OK);
+}
+
+static Snapshot snapshot(void)
+{
+    Snapshot s = { 0 };
+
+    CHECK(screen_snapshot(&s));
+    return s;
+}
+
+static bool same_picture(const Snapshot *a, const Snapshot *b)
+{
+    return a->width == b->width && a->height == b->height &&
+           memcmp(a->rgb, b->rgb, (size_t)a->width * a->height * 3) == 0;
+}
+
+static void test_text(void)
+{
+    static const Color palette[2] = { { 0, 0, 0x55 }, { 0, 0x55, 0 } };
+    static const uint8_t from[1] = { 1 };
+    Rectangle corner = { 0, 0, 1, 1 };
+    unsigned columns = 0, rows = 0;
+    bool kept = false;
+    Framebuffer f;
+    Device *d = get();
+
+    CHECK(graphics_set_mode(d, 960, 540, 256, 2, &f) == OK);
+    CHECK(graphics_write_text(d, 0, 0, NULL, 0) == ERROR_BAD_REQUEST);
+    CHECK(graphics_scroll_text(d, 1) == ERROR_BAD_REQUEST);
+    CHECK(graphics_place_cursor(d, 0, 0, true) == ERROR_BAD_REQUEST);
+    CHECK(graphics_close_text(d, &kept) == OK && kept); /* it wasn't open */
+
+    CHECK(graphics_set_palette(d, 0, 2, palette) == OK);
+    memset(f.second, 1, 960 * 540);
+    CHECK(graphics_show_picture(d, 1) == OK);
+    wait_for_frames(2);
+    Snapshot picture = snapshot();
+    CHECK(all_shows(&picture, palette[1]));
+
+    CHECK(graphics_open_text(d, &columns, &rows) == OK && columns == 135 && rows == 36);
+    Snapshot empty = snapshot();
+    CHECK(all_shows(&empty, black));
+    write_red(134, 35);
+    CHECK(cell_is(134, 35, red) && cell_is(133, 35, black));
+    CHECK(graphics_scroll_text(d, 1) == OK);
+    CHECK(cell_is(134, 34, red) && cell_is(134, 35, black));
+
+    /* The picture's calls go on, unseen. */
+    copy_now(from, 1, 0, &corner, NO_TRANSPARENT);
+    CHECK(graphics_set_palette(d, 1, 1, &(Color){ 0xff, 0, 0 }) == OK);
+    f.pixels[1] = 1;
+    CHECK(graphics_show_picture(d, 0) == OK);
+    wait_for_frames(2);
+    CHECK(cell_is(134, 34, red) && cell_is(0, 0, black));
+
+    CHECK(graphics_open_text(d, &columns, &rows) == OK);
+    CHECK(cell_is(134, 34, black)); /* opened again: empty */
+
+    CHECK(graphics_close_text(d, &kept) == OK && kept);
+    CHECK(shown_red(0, 0) == 0xff && shown_red(1, 0) == 0xff && shown_red(2, 0) == 0);
+    CHECK(graphics_write_text(d, 0, 0, NULL, 0) == ERROR_BAD_REQUEST);
+
+    /* The picture that was shown comes back as it was. */
+    CHECK(graphics_set_palette(d, 0, 2, palette) == OK);
+    CHECK(graphics_show_picture(d, 1) == OK);
+    wait_for_frames(2);
+    CHECK(graphics_open_text(d, &columns, &rows) == OK);
+    CHECK(graphics_close_text(d, &kept) == OK && kept);
+    Snapshot after = snapshot();
+    CHECK(same_picture(&picture, &after));
+    free(after.rgb);
+    free(empty.rgb);
+    free(picture.rgb);
+
+    /* A new mode ends it, and so does a restart. */
+    CHECK(graphics_open_text(d, &columns, &rows) == OK);
+    CHECK(graphics_set_mode(d, 800, 600, 256, 1, &f) == OK);
+    CHECK(graphics_write_text(d, 0, 0, NULL, 0) == ERROR_BAD_REQUEST);
+    CHECK(graphics_open_text(d, &columns, &rows) == OK && columns == 112 && rows == 40);
+    restart_and_wait();
+    CHECK(graphics_write_text(get(), 0, 0, NULL, 0) == ERROR_BAD_REQUEST);
+}
+
+/* Whether the cursor at (0, 0) shows now. */
+static bool cursor_shows(void)
+{
+    return cell_is(0, 0, green);
+}
+
+static void test_cursor_blinks(void)
+{
+    unsigned columns, rows;
+    bool kept;
+    bool seen_lit = false, seen_dark = false;
+
+    CHECK(graphics_open_text(get(), &columns, &rows) == OK);
+    CHECK(!cursor_shows());
+
+    uint64_t before_us = time_now_us();
+    CHECK(graphics_place_cursor(get(), 0, 0, true) == OK);
+    bool lit = cursor_shows();
+    CHECK(lit || time_now_us() - before_us >= 500000); /* unless the PC is very busy */
+
+    uint64_t start_us = time_now_us();
+    while (!(seen_lit && seen_dark) && time_now_us() - start_us < SOON_US) {
+        if (cursor_shows())
+            seen_lit = true;
+        else
+            seen_dark = true;
+        thread_sleep(20);
+    }
+    CHECK(seen_lit && seen_dark);
+    CHECK(graphics_close_text(get(), &kept) == OK);
+}
+
+/* The text mode where the CPU reaches no framebuffer. */
+static void test_text_hidden_framebuffer(void)
+{
+    static const uint8_t from[1] = { 1 };
+    Rectangle corner = { 0, 0, 1, 1 };
+    unsigned columns, rows;
+    bool kept;
+    Framebuffer f;
+
+    graphics_hide_framebuffer(true);
+    atomic_store(&hidden, true);
+    restart_and_wait();
+    Device *d = get();
+    CHECK(graphics_set_mode(d, 960, 540, 256, 1, &f) == OK);
+    CHECK(graphics_set_palette(d, 1, 1, &(Color){ 0x55, 0, 0 }) == OK);
+    copy_now(from, 1, 0, &corner, NO_TRANSPARENT);
+    wait_for_frames(2);
+    CHECK(graphics_open_text(d, &columns, &rows) == OK);
+    write_red(3, 3);
+    CHECK(cell_is(3, 3, red) && shown_red(0, 0) == 0);
+    CHECK(graphics_close_text(d, &kept) == OK && kept);
+    CHECK(shown_red(0, 0) == 0x55);
+
+    graphics_hide_framebuffer(false);
+    atomic_store(&hidden, false);
+    restart_and_wait();
+}
+
 static GraphicsMode crash_mode;
 static Framebuffer crashed;
 
@@ -485,6 +680,20 @@ static void test_crash_call(void)
     CHECK(crashed.pixels == memory && !crashed.second && crashed.bytes_per_line == 800);
     memory[800 * 600 - 1] = 5;
     CHECK(shown_red(799, 599) == 0x55 && shown_red(0, 0) == 0);
+
+    /* The text mode takes its place, in the mode the screen had, and the other way round. */
+    unsigned columns = 0, rows = 0;
+    CHECK(graphics_driver.crash_write_text(0, 0, NULL, 0) == ERROR_BAD_REQUEST);
+    CHECK(graphics_driver.crash_open_text(&columns, &rows) == OK && columns == 112 && rows == 40);
+    CHECK(graphics_driver.crash_write_text(1, 1, &(TextCell){ ' ', 7, 1 }, 1) == OK);
+    CHECK(cell_is(1, 1, red) && cell_is(2, 1, black));
+    CHECK(graphics_driver.crash_scroll_text(1) == OK);
+    CHECK(cell_is(1, 0, red));
+    CHECK(graphics_driver.crash_place_cursor(112, 0, true) == ERROR_BAD_REQUEST);
+    CHECK(graphics_driver.crash_place_cursor(0, 0, true) == OK);
+    CHECK(crash(800, 600, memory, sizeof memory) == OK);
+    CHECK(shown_red(0, 0) == 0);
+    CHECK(graphics_driver.crash_scroll_text(1) == ERROR_BAD_REQUEST);
 }
 
 void kernel_main(void)
@@ -501,6 +710,9 @@ void kernel_main(void)
     test_frame_rate();
     test_restart();
     test_borrow();
+    test_text();
+    test_cursor_blinks();
+    test_text_hidden_framebuffer();
     CHECK(graphics_set_palette(get(), 5, 1, &(Color){ 0x55, 0, 0 }) == OK);
     wait_for_frames(2);
     drivers_stop();

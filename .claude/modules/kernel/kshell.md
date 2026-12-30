@@ -11,7 +11,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/key.h` | `KshellKey` |
 | `kernel/utilities/utf8.h`, `utf8.c` | Characters to bytes and back |
 | `kshell/cable.c` | The terminal: bytes to keys, without the PC link's packets; its size; text and colors to codes; the answer to a script |
-| `kshell/font.c`, `font.h` | Fortuna 7x14 as constants, and the shape of a character |
+| `kernel/utilities/font.c`, `font.h` | Fortuna 7x14 as constants, and the shape of a character; also of the text mode of `graphics` |
 | `kshell/display.c` | The grid of characters in a framebuffer: write, move, scroll, cursor; the palette |
 | `kshell/keyboard.c` | The borrowed keyboards: movements of keys to `KshellKey`, layout, repeats, lights |
 | `kshell/view.c` | Not the kernel's module `view`. The display and the cable as one; borrows the screen, sets its mode, and leaves it black |

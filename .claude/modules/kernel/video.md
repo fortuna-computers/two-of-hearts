@@ -176,6 +176,15 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - No buffer late or over 90%, no frame lost, no picture shifted. But receiving leaves almost no margin, and it wasn't tried together with the card or with copies of PSRAM (OPEN_QUESTIONS).
    - On the monitor (Andre), with lines and shapes: fine all the time.
 
+## Code map
+
+| File | What it has |
+|---|---|
+| `kernel/devices/graphics.h` | The driver's interface |
+| `platform/pc/graphics.c` | The emulator's driver |
+| `platform/shared/text-grid.c`, `.h` | The grid of the text mode, and its picture a line at a time |
+| `kernel/utilities/font.c`, `font.h` | Fortuna 7x14 |
+
 ## Decisions
 
 - **2026-12-23, The VGA picture test checks its own wiring (2.2.2).** (Andre.) All 12 color lines are soldered before the test. At every start, before video, the firmware looks for shorts, so two outputs never fight; with the monitor's cable out it also finds open lines, because the four resistors of a color meet at the connector. One screen area per GPIO, changed with BOOT, shows swapped lines and wrong resistors, which only an eye can judge. Rejected: one color first, then the others.

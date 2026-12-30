@@ -1,4 +1,4 @@
-/* Graphics: a full-screen picture with a palette.
+/* Graphics: a full-screen picture with a palette, and a text mode.
  * Full description: doc/internals/drivers.md */
 #ifndef DEVICES_GRAPHICS_H
 #define DEVICES_GRAPHICS_H
@@ -46,6 +46,13 @@ typedef struct {
     uint8_t key;             /* shown only where the picture has this number */
 } GameRectangle;
 
+/* A character of the text mode. The numbers of the 16 colors are the ANSI ones: 0 black,
+ * 1 dark red, ... 15 white. */
+typedef struct {
+    uint16_t character; /* Unicode */
+    uint8_t ink, paper; /* 0 to 15; the other bits must be 0 */
+} TextCell;
+
 /* ---- Filled in by the driver ---- */
 typedef struct {
     Driver common;
@@ -55,6 +62,12 @@ typedef struct {
     Error (*show_picture)(Device *, unsigned picture);
     Error (*copy)(Device *, const uint8_t *from, uint32_t from_bytes_per_line,
                   unsigned picture, const Rectangle *to, int transparent);
+    Error (*open_text)(Device *, unsigned *columns, unsigned *rows);
+    Error (*write_text)(Device *, unsigned column, unsigned row, const TextCell *cells,
+                        unsigned count);
+    Error (*scroll_text)(Device *, unsigned rows);
+    Error (*place_cursor)(Device *, unsigned column, unsigned row, bool visible);
+    Error (*close_text)(Device *, bool *picture_kept);
 
     /* Optional. */
     Error (*set_palette)(Device *, unsigned first, unsigned count, const Color *colors);
@@ -69,6 +82,15 @@ typedef struct {
      * answers ERROR_NOT_SUPPORTED. */
     Error (*crash_graphics_set_mode)(GraphicsMode *mode, const Color *palette, unsigned count,
                                      void *memory, size_t size, Framebuffer *out);
+
+    /* Optional. The text mode after a kernel crash, with no locks, interrupts or memory
+     * allocation. crash_open_text starts the video again from zero, in the mode it had, or in the
+     * driver's first one if none was set. */
+    Error (*crash_open_text)(unsigned *columns, unsigned *rows);
+    Error (*crash_write_text)(unsigned column, unsigned row, const TextCell *cells,
+                              unsigned count);
+    Error (*crash_scroll_text)(unsigned rows);
+    Error (*crash_place_cursor)(unsigned column, unsigned row, bool visible);
 } GraphicsDriver;
 
 /* ---- Filled in by the module ---- */
@@ -138,6 +160,47 @@ static inline Error graphics_fill(Device *d, unsigned picture, const Rectangle *
                                   uint8_t color)
 {
     return DEVICE_CALL(GraphicsDriver, d, fill, (d, picture, rectangle, color));
+}
+
+/* ---- The text mode: a grid of characters shown instead of the picture, which stays as it was.
+ * The picture's calls go on working on it, unseen, and the frame events go on. set_mode ends
+ * it. ---- */
+
+/* Shows an empty grid (spaces, ink 7, paper 0), with the cursor hidden, from the next frame on at
+ * the latest, also if the text mode was already open. ERROR_GONE: no mode was set. */
+static inline Error graphics_open_text(Device *d, unsigned *columns, unsigned *rows)
+{
+    return DEVICE_CALL(GraphicsDriver, d, open_text, (d, columns, rows));
+}
+
+/* Writes `count` characters within one row. ERROR_BAD_REQUEST, with nothing written, if they
+ * don't fit there, a color is above 15 or the text mode isn't open. */
+static inline Error graphics_write_text(Device *d, unsigned column, unsigned row,
+                                        const TextCell *cells, unsigned count)
+{
+    return DEVICE_CALL(GraphicsDriver, d, write_text, (d, column, row, cells, count));
+}
+
+/* Moves the text up by `rows`; empty rows come in below. More than there are empties all. The
+ * cursor stays where it is. ERROR_BAD_REQUEST without the text mode. */
+static inline Error graphics_scroll_text(Device *d, unsigned rows)
+{
+    return DEVICE_CALL(GraphicsDriver, d, scroll_text, (d, rows));
+}
+
+/* The cursor is a blinking block; placing it starts the blinking again, with the block showing.
+ * ERROR_BAD_REQUEST outside the grid, also when hidden, or without the text mode. */
+static inline Error graphics_place_cursor(Device *d, unsigned column, unsigned row, bool visible)
+{
+    return DEVICE_CALL(GraphicsDriver, d, place_cursor, (d, column, row, visible));
+}
+
+/* The picture comes back, with its mode, framebuffer address and palette. `picture_kept` false:
+ * its pixels were lost, and all must be drawn again. OK too if the text mode wasn't open;
+ * ERROR_GONE if no mode was set. */
+static inline Error graphics_close_text(Device *d, bool *picture_kept)
+{
+    return DEVICE_CALL(GraphicsDriver, d, close_text, (d, picture_kept));
 }
 
 /* ---- Events: from the driver to the module, possibly in an interrupt ---- */

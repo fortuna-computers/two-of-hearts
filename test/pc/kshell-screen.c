@@ -8,7 +8,7 @@
 #include "devices/keyboard.h"
 #include "devices/graphics.h"
 #include "driver.h"
-#include "font.h"
+#include "utilities/font.h"
 #include "internal.h"
 #include "kernel.h"
 #include "kshell.h"

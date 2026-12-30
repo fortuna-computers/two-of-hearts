@@ -9,7 +9,7 @@
 #include <stdint.h>
 
 #include "devices/graphics.h"
-#include "font.h"
+#include "utilities/font.h"
 #include "key.h"
 #include "platform.h"
 #include "platform_limits.h"

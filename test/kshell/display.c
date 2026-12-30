@@ -1,5 +1,5 @@
 /* The grid of characters, on a framebuffer of the test's own: what is around it must not change. */
-#include "font.h"
+#include "utilities/font.h"
 #include "internal.h"
 #include "kernel.h"
 #include "test.h"

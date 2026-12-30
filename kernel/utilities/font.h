@@ -1,6 +1,7 @@
-/* The font of the display: Fortuna, 7x14. */
-#ifndef KSHELL_FONT_H
-#define KSHELL_FONT_H
+/* Fortuna, 7x14: the font of kshell and of the text mode of graphics.
+ * Full description: doc/internals/utilities.md */
+#ifndef UTILITIES_FONT_H
+#define UTILITIES_FONT_H
 
 #include <stdint.h>
 

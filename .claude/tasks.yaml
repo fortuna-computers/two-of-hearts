@@ -389,14 +389,6 @@
       title: "Emulator: the game mode, 320x240 at 2x, and the game rectangle, for a game in a window"
       model: opus
       needs: ["14.2"]
-    - id: "14.4"
-      title: "A text mode in the driver `graphics`, and the emulator's"
-      designed: true
-      design: .claude/modules/kernel/video.md
-      planned: true
-      model: sonnet
-      needs: ["14.2"]
-      conflicts_with: ["14.3"]
     - id: "14.5"
       title: "Kshell uses the text mode, also after a crash"
       designed: true

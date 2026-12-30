@@ -75,7 +75,8 @@ pixels <--- display.c <-+
   which may come in an interrupt, go through a queue of 64. If one is lost, all held keys
   count as released.
 - `display.c` draws characters into a framebuffer, with the processor. It knows nothing of
-  devices. `font.c` has the font, Fortuna 7x14.
+  devices. The font, Fortuna 7x14, is in
+  [`utilities/font.h`](utilities.md#utilitiesfonth).
 - `view.c` is the two places where kshell shows, the display and the cable, as one. It
   borrows the screen.
 - `output.c` keeps the output: at most 128 KB, the platform's

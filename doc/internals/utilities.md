@@ -5,6 +5,7 @@ Code that drivers and modules share, in `kernel/utilities/`. It knows nothing of
 
 - [utilities/queue.h](#utilitiesqueueh)
 - [utilities/utf8.h](#utilitiesutf8h)
+- [utilities/font.h](#utilitiesfonth)
 
 ## utilities/queue.h
 
@@ -104,3 +105,19 @@ bool utf8_valid(const char *text, size_t size);
 ```
 
 Is all of it UTF-8?
+
+## utilities/font.h
+
+Fortuna, the 7x14 font of kshell and of the [text mode](drivers.md#the-text-mode) of `graphics`.
+
+```c fragment
+#define FONT_WIDTH 7
+#define FONT_HEIGHT 14
+const uint8_t *font_shape(uint32_t character);
+```
+
+### font_shape
+
+The rows of a character, from the top, `FONT_HEIGHT` bytes, with the leftmost pixel in bit 7.
+`character` is a Unicode number; that of `?` comes for one that the font doesn't have, and
+character 0 is empty.
