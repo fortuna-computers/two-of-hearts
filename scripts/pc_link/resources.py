@@ -487,6 +487,16 @@ class WithResources:
                     raise LinkError(f"{path} isn't a folder: {names[i]!r} in it has no type")
         return entries
 
+    def entry(self, path):
+        """The Entry of one thing, as the folder that it is in tells it. A link isn't followed."""
+        parent, name = _split_path(path)
+        with self.open_database(parent) as folder:
+            entry = _PendingEntry(folder, name).wait()
+        if not entry:
+            text = "no such file or folder"
+            raise Refused("ERROR_FILE_NOT_FOUND", text, f"{path}: {text}")
+        return entry
+
     def make_folder(self, path):
         """The one that it is in must be there."""
         with self._changing_folder(path) as (folder, name):

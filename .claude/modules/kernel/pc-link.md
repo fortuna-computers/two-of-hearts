@@ -29,8 +29,10 @@ Each task adds its files.
 | `scripts/pc_link/functions.py` | The names of functions in a crash report (3.6.1.2; the Nano's, 3.5.2) |
 | `scripts/pc-link.py` | The tool: `log`, `show`, `set`, `do`, `restart`, `test` (3.6.1.2), `kshell` (3.6.2.2), and `--nano` with `reset` (3.5.2) |
 | `scripts/pc_link/terminal.py` | The tool's command `kshell` without commands: this terminal becomes that of kshell (3.7.1.2) |
+| `scripts/pc_link/file_commands.py` | The tool's commands `ls`, `cp` and `rm` (3.6.3.1) |
 | `scripts/pc_link/board_tests.py` | The board's tests: flashing, resets, the marks of `test/tests.txt` (3.7.1.2) |
 | `test/pc/pc-link-tool.sh` | Tests of the tool, with emulators |
+| `test/pc/pc-link-files.py` | Tests of `ls`, `cp` and `rm`, with emulators (3.6.3.1) |
 | `test/pc/pc-link.py` | Tests of the Python package, with emulators and with an invented board; with `--nano`, on the board |
 | `test/kernel/pc-link-packet.c` | Tests of the packets, on the PC and the Nano |
 | `test/kernel/pc-link-connection.c` | Tests of the connection, on both |

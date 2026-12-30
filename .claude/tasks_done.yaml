@@ -709,3 +709,7 @@
   title: "`settings`: `/settings` with its two layers, `/rom/settings` and `/sd/settings`"
   parent: "7.10"
   done: 2026-12-29
+- id: "3.6.3.1"
+  title: "PC tool: `ls`, `cp`, `rm`"
+  parent: "3.6.3"
+  done: 2026-12-29

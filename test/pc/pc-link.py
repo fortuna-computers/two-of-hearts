@@ -827,6 +827,9 @@ def test_files(computer, folder):
     check(all(entry.executable is False and entry.read_only is False and entry.date.endswith("Z")
               for entry in entries), entries)
 
+    check(computer.entry(f"{here}/{sizes[-1]} of ~ é") == entries[-1], "one alone")
+    refused("ERROR_FILE_NOT_FOUND", computer.entry, f"{here}/none")
+
     one, two = f"{here}/one", f"{here}/two"
     computer.write_file(one, b"a longer text")
     computer.write_file(one, b"short")

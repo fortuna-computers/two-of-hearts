@@ -84,7 +84,8 @@ SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
               test/pc/crash.c test/pc/restart.c test/pc/power.c test/pc/picture.c test/pc/database-text.c \
               $(if $(SDL3),test/pc/window.c))
 SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/window.sh \
-            test/pc/rom.sh test/pc/pc-link.py test/pc/pc-link-tool.sh test/pc/database-text.py
+            test/pc/rom.sh test/pc/pc-link.py test/pc/pc-link-tool.sh test/pc/pc-link-files.py \
+            test/pc/database-text.py
 # Only with the small LIMITS. Run by test/small/memory.sh.
 MEASURED := $(BUILD)/test/small/memory
 KERNEL_WITHOUT_MAIN := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL))

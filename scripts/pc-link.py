@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Looks into a running emulator, or the Nano: its log, and its drivers and modules, with the same
-words as kshell. Its programs go on running. It also opens kshell there, and runs the kernel's own
-tests, each in a new emulator, or on the Nano. Description: doc/user/pc-link.md"""
+words as kshell. Its programs go on running. It also copies files between it and the PC, opens kshell
+there, and runs the kernel's own tests, each in a new emulator, or on the Nano. Description: doc/user/pc-link.md"""
 import argparse
 import concurrent.futures
 import contextlib
@@ -14,7 +14,7 @@ import time
 
 try:
     from pc_link import Crashed, Emulator, InUse, LinkEnded, LinkError, Nano, Refused, TimeLimit
-    from pc_link import board_tests
+    from pc_link import board_tests, file_commands
     from pc_link.computer import DEFAULT_FOLDER, DEFAULT_PORT
     from pc_link.functions import EmulatorFunctions, NanoFunctions
     from pc_link.library import NUMBERS, ROOT
@@ -452,10 +452,28 @@ def run_emulator_tests(options):
         raise Failure(f"{failed} of {len(options.names)} failed")
 
 
+# ---- ls, cp and rm ----
+
+def run_ls(options):
+    with join(options) as computer:
+        file_commands.list_files(computer, options.path, options.long)
+
+
+def run_cp(options):
+    with join(options) as computer:
+        return file_commands.copy_files(computer, options.sources, options.target, options.recursive)
+
+
+def run_rm(options):
+    with join(options) as computer:
+        return file_commands.remove_files(computer, options.paths, options.recursive)
+
+
 # ---- The command line ----
 
 def read_options():
-    parser = argparse.ArgumentParser(description="Looks into a running emulator, or the Nano.")
+    parser = argparse.ArgumentParser(description="Looks into a running emulator, or the Nano, and "
+                                     "copies files.")
     parser.add_argument("--dir", metavar="FOLDER", default=DEFAULT_FOLDER,
                         help="the emulator's folder (default: %(default)s)")
     parser.add_argument("--nano", action="store_true", help="the board, in place of an emulator")
@@ -480,6 +498,25 @@ def read_options():
     command.add_argument("action", metavar="ACTION", nargs="?")
     command.add_argument("texts", metavar="TEXT", nargs="*")
     command.set_defaults(run=run_do)
+
+    command = commands.add_parser("ls", help="list a folder of the computer")
+    command.add_argument("-l", dest="long", action="store_true",
+                         help="also the type, the size, the date in UTC, and the marks")
+    command.add_argument("path", metavar="PATH")
+    command.set_defaults(run=run_ls)
+
+    copy = command = commands.add_parser("cp", help="copy files between the PC and the computer, whose "
+                                         "paths begin with a colon, such as :/sd/song.mp3")
+    command.add_argument("-r", dest="recursive", action="store_true", help="folders too")
+    command.add_argument("sources", metavar="FROM", nargs="+")
+    command.add_argument("target", metavar="TO")
+    command.set_defaults(run=run_cp)
+
+    command = commands.add_parser("rm", help="remove files of the computer")
+    command.add_argument("-r", dest="recursive", action="store_true",
+                         help="folders too, with all that is in them")
+    command.add_argument("paths", metavar="PATH", nargs="+")
+    command.set_defaults(run=run_rm)
 
     command = commands.add_parser("kshell", help="run commands of kshell, each one argument, or "
                                   "use it in this terminal, where Ctrl-] leaves; the programs are "
@@ -507,7 +544,10 @@ def read_options():
     command.add_argument("--flash", action="store_true",
                          help="only flash the tests, if the Nano has something else")
     command.set_defaults(run=run_test)
-    return parser.parse_args()
+    options = parser.parse_args()
+    if options.run is run_cp and not any(map(file_commands.is_of_computer, [*options.sources, options.target])):
+        copy.error("no path is of the computer: those begin with a colon, such as :/sd/song.mp3")
+    return options
 
 
 def main():
@@ -515,9 +555,9 @@ def main():
     try:
         if options.nano:
             check_board_lock()
-        options.run(options)
+        status = options.run(options) or 0
         sys.stdout.flush()
-        return 0
+        return status
     except (Failure, LinkError, ValueError) as error:
         print(error, file=sys.stderr)
     except BrokenPipeError:  # such as with head

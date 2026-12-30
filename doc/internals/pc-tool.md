@@ -139,6 +139,7 @@ All paths are the computer's, and full.
 | `read_file(path)` | all its bytes. A [database](database.md#as-text) gives its text, in TOML |
 | `write_file(path, data)` | creates it, or replaces what is in it, and returns when it is safe on the disk |
 | `list(path)` | what is in a folder: a list of `Entry` |
+| `entry(path)` | the `Entry` of one thing. A link isn't followed |
 | `make_folder(path)` | the folder that it is in must be there |
 | `remove(path)` | a file, a link or an empty folder, and whatever else its folder lets go |
 | `copy_file(a, b, replace=False)`, `move_file` | both paths are on the computer, which does it alone. Folders too. No time limit |
@@ -333,6 +334,7 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
 | `programs.py` | The part of `Computer` for programs, and how it hears of their ends |
 | `values.py` | Writes and reads the arguments and results of the calls for resources |
 | `link.py` | `Link`: requests and text over any line, and the exceptions |
+| `file_commands.py` | The tool's commands `ls`, `cp` and `rm` |
 | `port.py` | The Nano's serial port. Only this one needs `pyserial` |
 | `functions.py` | `EmulatorFunctions` and `NanoFunctions`: names for the addresses in a crash report |
 | `terminal.py` | The tool's command `kshell`: the bytes of the line, without a `Link` |
@@ -367,4 +369,5 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
 - **A restart while kshell is open** can't be noticed by the packets, so on a cable the first line
   of the kernel, `kernel: Two of Hearts `, ends the link.
 
-The tests are in `test/pc/pc-link.py`, also for the Nano with [`--nano`](nano.md#tests), and those of the tool in `test/pc/pc-link-tool.sh`.
+The tests are in `test/pc/pc-link.py`, also for the Nano with [`--nano`](nano.md#tests), and those of the tool in `test/pc/pc-link-tool.sh`
+and, for its files, `test/pc/pc-link-files.py`.

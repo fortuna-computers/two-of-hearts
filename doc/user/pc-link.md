@@ -1,7 +1,8 @@
 # PC tool
 
 `scripts/pc-link.py` looks into a running [emulator](../internals/emulator.md), or the
-[Nano](#the-nano), from a terminal of the PC: its log, and its drivers and modules. It has the words of [kshell](kshell.md), but the
+[Nano](#the-nano), from a terminal of the PC: its log, and its drivers and modules. It also
+[copies files](#files) between the two. It has the words of [kshell](kshell.md), but the
 programs go on running meanwhile.
 
 ```sh
@@ -12,6 +13,9 @@ scripts/pc-link.py set sound.volume 40   # changes a value
 scripts/pc-link.py do sound              # the actions of one
 scripts/pc-link.py do sound restart      # runs an action
 scripts/pc-link.py log                   # the log, until Ctrl-C
+scripts/pc-link.py ls /sd                # what is in a folder
+scripts/pc-link.py cp song.mp3 :/sd/     # copies files, also back
+scripts/pc-link.py rm /tmp/a.txt         # removes files
 scripts/pc-link.py kshell "show fs"      # runs a command of kshell
 scripts/pc-link.py kshell                # kshell there, in this terminal
 scripts/pc-link.py restart               # restarts the computer
@@ -72,6 +76,65 @@ sound.volume must be a number from 0 to 100
 - A command waits at most 30 s for an answer. An action may still be going on after that.
 - While kshell is open there, nothing answers. The command ends after 5 s and says so.
   The line that is being typed in kshell doesn't change.
+
+## Files
+
+```sh
+scripts/pc-link.py ls /sd                 # what is in a folder
+scripts/pc-link.py ls -l /sd              # also type, size, date and marks
+scripts/pc-link.py cp song.mp3 :/sd/      # to the computer
+scripts/pc-link.py cp :/sd/song.mp3 .     # and back
+scripts/pc-link.py cp -r photos :/sd/     # a folder, with all that is in it
+scripts/pc-link.py cp :/sd/a :/tmp/a      # both on the computer
+scripts/pc-link.py rm /tmp/a.txt          # -r for folders
+```
+
+In `cp`, a path that begins with `:` is of the computer, and any other is of the PC. At least one must have it. `ls`
+and `rm` only know the computer, so there it isn't needed. Paths of the computer are always full. A file of the PC
+whose name begins with `:` is `./:name`.
+
+If some files fail, each has a line that says why, the others go on, and the status is 1.
+
+### ls
+
+Folders end in `/`, and a link shows where it leads. Of a path that isn't a folder, it shows its own line. The date is
+in UTC.
+
+```
+$ scripts/pc-link.py ls -l /sd
+link               2026-12-28 14:31  best -> /sd/music/2026
+folder             2026-12-28 14:30  music/
+file    4,182,016  2026-12-28 14:31  song.mp3  (read only)
+```
+
+Directly in `/` and `/dev` everything is called a folder, as [in kshell](kshell.md#files-and-other-resources).
+
+### cp
+
+- Into a folder that exists, a copy keeps its name. Otherwise the last path is its new name. One that ends in `/`
+  must be a folder that exists, and so must the target of several files.
+- **A file that is there is replaced, without asking**, but not one that is `read only`. A folder is joined with one
+  that is there.
+- `photos/.` is what is in `photos`, without the folder itself.
+- **Nobody sees half a file.** It is written as `song.mp3.copying`, and gets its name when it is whole. After an error
+  or Ctrl-C that part is removed. `kill -9`, or a cable that is pulled, may leave it, for you to remove.
+- What a link leads to is copied, not the link. A link at the target is replaced, unless it leads to a folder: then the
+  copy goes in there. A link to a folder that it is in is skipped.
+- What isn't a file, a folder or a link is skipped too, and is an error.
+- The mark `executable` goes along, both ways. The date doesn't.
+- `/tmp` can have `A` and `a`, and names that a card or the PC [can't](../internals/folder.md#names). On a card `A` and
+  `a` are one file, so the second replaces the first.
+- If it takes more than a second, a terminal shows what is being copied, how much of all is done, and the speed.
+
+Between two paths of the computer, [the kernel copies](../internals/copy.md), at its own speed. A folder is then not
+joined with one that has something in it: that is an error. Links inside it stay links.
+
+On the Nano, 1 MB goes to `/tmp` in 9 s and comes back in 4, and 50 small files take 1.4 s.
+
+### rm
+
+It removes **without asking**. A folder needs `-r`, also an empty one. Of a link, what it leads to stays. What is
+directly in `/`, such as `/sd`, can't be removed, and then nothing in it is.
 
 ## log
 

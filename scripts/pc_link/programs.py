@@ -159,10 +159,10 @@ class WithPrograms(WithResources):
         """For Program. The first time it opens the signals of pc-link."""
         with self._children_lock:
             if not self._children:
-                self._children = _Children(self.link, self._find_own_number(), self._is_program)
+                self._children = _Children(self.link, self.own_number(), self._is_program)
             return self._children
 
-    def _find_own_number(self):
+    def own_number(self):
         """That of the module pc-link, for which these calls are made."""
         with self.open_database("/proc") as programs:
             for number in filter(str.isdigit, programs.keys()):
