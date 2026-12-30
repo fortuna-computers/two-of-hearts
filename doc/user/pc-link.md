@@ -2,7 +2,7 @@
 
 `scripts/pc-link.py` looks into a running [emulator](../internals/emulator.md), or the
 [Nano](#the-nano), from a terminal of the PC: its log, and its drivers and modules. It also
-[copies files](#files) between the two. It has the words of [kshell](kshell.md), but the
+[copies files](#files) between the two, and [runs programs](#programs) there. It has the words of [kshell](kshell.md), but the
 programs go on running meanwhile.
 
 ```sh
@@ -16,6 +16,7 @@ scripts/pc-link.py log                   # the log, until Ctrl-C
 scripts/pc-link.py ls /sd                # what is in a folder
 scripts/pc-link.py cp song.mp3 :/sd/     # copies files, also back
 scripts/pc-link.py rm /tmp/a.txt         # removes files
+scripts/pc-link.py run hello.prog        # runs a program of the PC there
 scripts/pc-link.py kshell "show fs"      # runs a command of kshell
 scripts/pc-link.py kshell                # kshell there, in this terminal
 scripts/pc-link.py restart               # restarts the computer
@@ -135,6 +136,40 @@ On the Nano, 1 MB goes to `/tmp` in 9 s and comes back in 4, and 50 small files 
 
 It removes **without asking**. A folder needs `-r`, also an empty one. Of a link, what it leads to stays. What is
 directly in `/`, such as `/sd`, can't be removed, and then nothing in it is.
+
+## Programs
+
+`run` runs a program there as if it were here: its output, its input and its result are those of this terminal.
+
+```sh
+scripts/pc-link.py run build/pc/test/programs/hello.prog one two   # a file of the PC, with two arguments
+scripts/pc-link.py run :/sd/hello.prog                             # one of the computer
+scripts/pc-link.py run --keep :/sd/server.prog                     # only starts it, and shows its number
+sort names.txt | scripts/pc-link.py run :/sd/count.prog > out.txt
+```
+
+- A file of the PC is copied to `/tmp` there, as `run-1234-hello.prog`, and removed as soon as it has started. In the
+  log its name is `run-1234-hello`.
+- The program must be for that computer: those for the Nano are in `build/nano/programs`.
+- All that follows the file is the program's, also what looks like an option. So `--keep` goes before it.
+- **Output**: what the program writes to its [`output`](../internals/process.md#what-a-program-inherits) and `error` comes
+  here as it is, to the standard output and the standard error. What it writes to the log doesn't: see [`log`](#log).
+- **Input**: what is typed or piped here is its `input`. Ctrl-D, or the end of the file, ends it.
+- **Ctrl-C** sends it ["stop"](../internals/process.md#signals). If it is still there after 2 s, or at a second Ctrl-C, it is
+  ended by force. A third one leaves without waiting for that.
+- If this command dies, also by `kill -9`, the program is stopped too.
+- A program that it started may go on with the same output. `run` doesn't wait for that one.
+
+With `--keep` the program goes on after the command, without input or output. `rm` can't end it: use
+[`kill` of kshell](kshell.md#programs-and-threads), with the number.
+
+The status is the program's result:
+
+| Status | When |
+|---|---|
+| 0 to 255 | its result. If it isn't in this range, 1, and a line says it |
+| 1 | it crashed, and the line of the log is shown, with the function; or it can't be started, or the link ended |
+| 130 | it was stopped. One that listens to "stop" and then returns gives its result |
 
 ## log
 
@@ -259,5 +294,7 @@ With `--nano` they run on the board, one after the other, and it flashes them fi
 | 0 | it was done; also `log` after Ctrl-C |
 | 1 | it was refused, a test failed, the kernel crashed, or nobody answers |
 | 2 | wrong arguments |
+
+`run` gives [that of the program](#programs), and any command 130 after Ctrl-C, but `log`.
 
 The reasons go to the standard error output.

@@ -70,7 +70,8 @@ class NanoFunctions:
         found = re.search(r" program: ERROR: (\S+) \(\d+\) crashed: .*, in (position (0x[0-9a-f]+))", line)
         if not found:
             return line
-        program = PROGRAMS / f"{pathlib.PurePath(found[1]).name}.prog"
+        name = re.sub(r"^run-\d+-", "", pathlib.PurePath(found[1]).name)  # of the copy that the tool's run made
+        program = PROGRAMS / f"{name}.prog"
         addr2line = _find_addr2line()
         if not addr2line or not program.exists():
             return line

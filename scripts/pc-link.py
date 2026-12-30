@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Looks into a running emulator, or the Nano: its log, and its drivers and modules, with the same
 words as kshell. Its programs go on running. It also copies files between it and the PC, opens kshell
-there, and runs the kernel's own tests, each in a new emulator, or on the Nano. Description: doc/user/pc-link.md"""
+there, runs programs of the PC there, and runs the kernel's own tests, each in a new emulator, or on the Nano. Description: doc/user/pc-link.md"""
 import argparse
 import concurrent.futures
 import contextlib
@@ -14,7 +14,7 @@ import time
 
 try:
     from pc_link import Crashed, Emulator, InUse, LinkEnded, LinkError, Nano, Refused, TimeLimit
-    from pc_link import board_tests, file_commands
+    from pc_link import board_tests, file_commands, run_command
     from pc_link.computer import DEFAULT_FOLDER, DEFAULT_PORT
     from pc_link.functions import EmulatorFunctions, NanoFunctions
     from pc_link.library import NUMBERS, ROOT
@@ -469,11 +469,19 @@ def run_rm(options):
         return file_commands.remove_files(computer, options.paths, options.recursive)
 
 
+# ---- run ----
+
+def run_program(options):
+    other_platform = "those for the board are in build/nano/programs" if options.nano else ""
+    with join(options) as computer:
+        return run_command.run_program(computer, options.file, options.words, options.keep, other_platform)
+
+
 # ---- The command line ----
 
 def read_options():
-    parser = argparse.ArgumentParser(description="Looks into a running emulator, or the Nano, and "
-                                     "copies files.")
+    parser = argparse.ArgumentParser(description="Looks into a running emulator, or the Nano, "
+                                     "copies files, and runs programs there.")
     parser.add_argument("--dir", metavar="FOLDER", default=DEFAULT_FOLDER,
                         help="the emulator's folder (default: %(default)s)")
     parser.add_argument("--nano", action="store_true", help="the board, in place of an emulator")
@@ -517,6 +525,15 @@ def read_options():
                          help="folders too, with all that is in them")
     command.add_argument("paths", metavar="PATH", nargs="+")
     command.set_defaults(run=run_rm)
+
+    command = commands.add_parser("run", help="run a program there, with its input, output and result here")
+    command.add_argument("--keep", action="store_true",
+                         help="only start it, show its number, and leave it running")
+    command.add_argument("file", metavar="FILE",
+                         help="of the PC, or of the computer if it begins with a colon, such as :/sd/hello.prog")
+    command.add_argument("words", metavar="ARGUMENT", nargs=argparse.REMAINDER,
+                         help="all that follows is the program's")
+    command.set_defaults(run=run_program)
 
     command = commands.add_parser("kshell", help="run commands of kshell, each one argument, or "
                                   "use it in this terminal, where Ctrl-] leaves; the programs are "

@@ -219,7 +219,7 @@ end = program.wait(seconds=30)
 print(program.number, end.how, end.result)
 ```
 
-**`start_program(path, *args, env=None, folder="/", inherited=None, keep=False)`** starts the program in a file of the
+**`start_program(path, *args, env=None, folder="/", inherited=None, keep=False, pipes=())`** starts the program in a file of the
 computer. `args` come after its name, which is added; `env` is a `dict`; `inherited` says what it finds open, by
 [label](process.md#what-a-program-inherits). It is told to stop when the link ends, also after `kill -9` of the script,
 unless `keep`.
@@ -233,6 +233,33 @@ A `Program` has its `number`, and:
 
 `"unknown"` means that it ended, but the news were lost. The queue of these news has 4 KB, and only `wait` takes them
 out, so it happens to who starts more than about 200 programs before waiting for any.
+
+### Pipes
+
+```python
+program = computer.start_program("/tmp/echo-input.prog", pipes=("input", "output", "error"))
+program.input.write(b"are you ready\n")
+print(program.wait_output("ready", seconds=5))
+program.input.close()
+print(program.output.read(seconds=5))
+```
+
+`pipes` says which of `"input"`, `"output"` and `"error"` are a [pipe](memory-stream.md#pipes) between the script and the
+program. Our ends are the `Stream`s `program.input`, `program.output` and `program.error`, or `None`.
+
+- `read` of `output` and `error` gives `None` when all who had them have ended or closed them: also a program that this
+  one started and gave them to.
+- `program.input.close()` is the end of its input. A write when nobody reads it any more is
+  `ERROR_STREAM_NO_READER`.
+- A pipe holds 4 KB, and then the program waits until the script reads. To send much and read much, use two threads.
+- **`wait_output(text, seconds=30)`** waits until the program writes `text` to its `output`, and returns all up to it, as
+  `str`. The next call goes on after it. If the time passes, `TimeLimit`; if the output ends before, a `LinkError` that
+  says how the program ended. Both messages have what it wrote. What came after the text is kept for the next
+  `wait_output`, and `output.read` doesn't give it.
+- They stay open until they are closed, or the computer is.
+
+The pipes are created in the [`shared`](process.md#shared) of `pc-link`, and their names removed before the program starts.
+With `keep`, the program goes on after the script, but the pipes don't.
 
 ## Any call
 
@@ -335,6 +362,7 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
 | `values.py` | Writes and reads the arguments and results of the calls for resources |
 | `link.py` | `Link`: requests and text over any line, and the exceptions |
 | `file_commands.py` | The tool's commands `ls`, `cp` and `rm` |
+| `run_command.py` | The tool's command `run`: a thread for each pipe, and Ctrl-C |
 | `port.py` | The Nano's serial port. Only this one needs `pyserial` |
 | `functions.py` | `EmulatorFunctions` and `NanoFunctions`: names for the addresses in a crash report |
 | `terminal.py` | The tool's command `kshell`: the bytes of the line, without a `Link` |
@@ -370,4 +398,4 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
   of the kernel, `kernel: Two of Hearts `, ends the link.
 
 The tests are in `test/pc/pc-link.py`, also for the Nano with [`--nano`](nano.md#tests), and those of the tool in `test/pc/pc-link-tool.sh`
-and, for its files, `test/pc/pc-link-files.py`.
+and, for its files and programs, `test/pc/pc-link-files.py` and `test/pc/pc-link-run.sh`.

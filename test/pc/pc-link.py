@@ -1076,6 +1076,53 @@ def test_programs(computer, folder):
         computer.remove(f"/tmp/{name}")
 
 
+def test_pipes(computer, folder):
+    echo, inherit = (put_program(computer, folder, name) for name in ("echo-input", "inherit"))
+    program = computer.start_program(echo, pipes=("input", "output", "error"))
+    check(computer.list(f"/proc/{computer.own_number()}/shared") == [], "their names are gone")
+    data = random.randbytes(1024 * 1024)
+
+    def write():
+        program.input.write(data)
+        program.input.close()
+
+    writer, pieces = InThread(write), []
+    while piece := program.output.read(seconds=SOON_S):
+        pieces.append(piece)
+    check(b"".join(pieces) == data, f"{sum(map(len, pieces))} bytes came back")
+    check(writer.result() is None, writer.result())
+    check(program.error.read(seconds=SOON_S) is None, "nobody has it any more")
+    check(program.wait(SOON_S) == ("finished", 3), "its result")
+
+    program = computer.start_program(echo, pipes=("input", "output"))
+    check(program.error is None, "only those that were asked for")
+    program.input.write(b"one ready\ntwo re")
+    check(program.wait_output("ready", SOON_S) == "one ready", "up to the text")
+    check("two re" in str(catch(TimeLimit, program.wait_output, "ready", 0.3)), "what it wrote")
+    program.input.write("ady é".encode())
+    check(program.wait_output("ready", SOON_S) == "\ntwo ready", "nothing is lost after a time limit")
+    program.input.close()
+    error = catch(LinkError, program.wait_output, "three", SOON_S)
+    check("ended with 3 without writing 'three'; it wrote ' é'" in str(error), error)
+    catch(ValueError, computer.start_program(echo).wait_output, "x")
+
+    program = computer.start_program(inherit, "c", "output", "before", pipes=["output"])
+    error = catch(LinkError, program.wait_output, "after", None)
+    check("ended (crash) without writing 'after'; it wrote 'before'" in str(error), error)
+
+    # Our ends are closed when it can't be started, and what it doesn't read is refused.
+    refused("ERROR_FILE_NOT_FOUND", computer.start_program, "/tmp/none.prog", pipes=("input", "output"))
+    check(computer.list(f"/proc/{computer.own_number()}/shared") == [], "their names are gone")
+    program = computer.start_program(inherit, "w", "output", "x", pipes=("input", "output"))
+    check(program.wait(SOON_S) == ("finished", 0), "it wrote")
+    refused("ERROR_STREAM_NO_READER", program.input.write, b"x")
+    for pipes in (["log"], ["output", "output "]):
+        catch(ValueError, computer.start_program, echo, pipes=pipes)
+    catch(ValueError, computer.start_program, echo, inherited={"output": program.output}, pipes=["output"])
+    for path in (echo, inherit):
+        computer.remove(path)
+
+
 def test_lost_end(computer):
     """The signals of pc-link are full when a program ends, since nobody waited."""
     path = put_program(computer, PROGRAMS, "signals")
@@ -1209,6 +1256,7 @@ def test_resources(folder):
         test_streams(computer)
         test_databases(computer)
         test_programs(computer, PROGRAMS)
+        test_pipes(computer, PROGRAMS)
         test_lost_end(computer)
         check(computer.link.missed == 0, "nothing was lost")
         computer.link.close()  # the others join it
@@ -1316,6 +1364,7 @@ def test_nano(port):
         test_streams(board)
         test_databases(board)
         test_programs(board, NANO_PROGRAMS)
+        test_pipes(board, NANO_PROGRAMS)
         check(f"process {os.getpid()}: " in str(catch(InUse, Nano.join, port)), "ours")
         for name in ("damaged", "resent", "missed"):
             check(board.value(f"pc-link.{name}").text == "0", f"{name} on the board")

@@ -57,12 +57,6 @@
         - id: "3.6.3"
           title: "The PC tool: files, programs, input and screenshots"
           subtasks:
-            - id: "3.6.3.2"
-              title: "PC tool: `run`, with the program's input, output and result"
-              designed: true
-              planned: true
-              model: opus
-              needs: ["3.5.3.3", "7.6.2"]
             - id: "3.6.3.3"
               title: "PC tool: `type`, `key`, `mouse`"
               designed: true
