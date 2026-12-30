@@ -717,3 +717,7 @@
   title: "`/dev/sd`, in fs: the bytes of the raw card and its details, only to read"
   parent: "7"
   done: 2026-12-29
+- id: "7.12.1"
+  title: "`input`: nine keyboard layouts, with dead keys, from the graphics card"
+  parent: "7.12"
+  done: 2026-12-30

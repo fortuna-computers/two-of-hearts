@@ -53,7 +53,7 @@ There are two kinds of page: [How it works](#how-it-works) describes in words, a
 
 ## How it works
 
-Descriptions, in words. Drivers, Parts, Audio and PC link also have the reference of their headers,
+Descriptions, in words. Drivers, Parts, Audio, Input and PC link also have the reference of their headers,
 at the end of the page.
 
 - [Emulator](emulator.md): the kernel as a Linux program: running it, crashes, tests
@@ -62,6 +62,7 @@ at the end of the page.
 - [Databases](database.md): values with keys, reading and changing them by path, and JSON and TOML text
 - [Parts](parts.md): every driver and module in one list, with its status, errors, values and actions
 - [Audio](audio.md): `/dev/audio`, which plays samples, the mixer, the synthesizer, the MIDI messages and the instruments, with the bytes of one
+- [Input](input.md): the layouts of the keyboard, dead keys, and the names of the keys; `/dev/keyboard` isn't built yet
 - [System](system.md): `/dev/clock`, `/dev/power`, `/dev/random`, `/dev/null` and `/dev/log`, and where the time comes from
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command
@@ -109,6 +110,7 @@ The common code above the drivers.
 - [process.h](process.md): starting, stopping and pausing programs, what they find when they start, and how they ended; `/proc`
 - [audio/synth.h](audio.md#synthh): only inside `audio`: notes and instruments to samples
 - [audio/midi.h](audio.md#midih): only inside `audio`: MIDI messages to notes
+- [input/key.h](input.md#inputkeyh): only inside `input` and kshell: a key's number to its name and character; `input/layout.h` too
 - [introspection.h](introspection.md): only for debugging: the state, values and actions of the drivers and modules, for programs
 - [pc-link.h](pc-link.md#pc-linkh): the board's side of the PC link
 

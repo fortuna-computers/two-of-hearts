@@ -34,6 +34,7 @@ audio-same          test/kernel/audio-same.c
 audio-midi          test/kernel/audio-midi.c            skip
 audio-wav           test/kernel/audio-wav.c
 audio-mixer         test/kernel/audio-mixer.c
+input-layouts       test/kernel/input-layouts.c         skip
 pc-link-packet      test/kernel/pc-link-packet.c
 pc-link-connection  test/kernel/pc-link-connection.c
 pc-link-values      test/kernel/pc-link-values.c

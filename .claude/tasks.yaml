@@ -220,10 +220,6 @@
       designed: true
       design: .claude/modules/kernel/input.md
       subtasks:
-        - id: "7.12.1"
-          title: "`input`: nine keyboard layouts, with dead keys, from the graphics card"
-          planned: true
-          model: opus
         - id: "7.12.2"
           title: "`input`: `/dev/keyboard/events`, also written by the PC (3.8)"
           planned: true

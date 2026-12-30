@@ -6,7 +6,12 @@ The form of the messages: DECISIONS "`/dev/keyboard` delivers key events as shor
 
 ## Code map
 
-(7.12.1 creates it.)
+In `kernel/input/`; how it behaves is in `doc/internals/input.md`.
+
+- `key.h`, `key.c`: a key's number to its name and character, with dead keys.
+- `layout.h`, `layout.c`: finding a layout, and looking up its tables.
+- `layouts/`: the nine tables and `compose.c` (dead keys), copied from the graphics card, not to be edited; `layouts.c`, their list, is ours.
+- Tests: `test/kernel/input-layouts.c`, only in the emulator.
 
 ## Decisions
 
