@@ -169,3 +169,8 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
   - The limits of the first thread's stack are in `GivenAreas`, which all threads of the program read, and are cleared when it leaves. Why: its memory may be freed while the others go on.
   - The memory of a stack stays until its thread ends, not only until `code_run` returns. Why: a call of another thread may still use an address there, which 7.8.4.2 has to wait for.
   - On the PC, the stacks are a fixed list of 64 in `Code`, read without a lock. Why: `make test-memory` asks at each access, also when a signal has interrupted the program.
+- **2026-12-30, A function that interrupts a program, on the PC (7.8.5.4.1).** What it does is in `doc/internals/platform.md` "code_interrupt".
+  - The state is cleared at the end of `code_run`, not before the next one. Why: asking between two programs must be false too.
+  - One signal for each open request, not for each call. Why: Linux queues real-time signals, and has a limit.
+  - "Stack overflow" is told by `SI_KERNEL` and a stack pointer with less room than `_SC_MINSIGSTKSZ`. Why: what Linux puts there for a signal may be more than a page, which the plan had.
+  - The handler obeys a pause by itself. Why: the pause's signal may come after its own, and the function would begin in the pause.
