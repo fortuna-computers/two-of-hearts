@@ -210,7 +210,7 @@ test-build: all $(TEST_FILES) $(TEST_BUILD) $(PC_TESTS) $(FILES) $(CRASHED) $(SC
 
 test: test-build
 	@$(TEST_ENVIRONMENT) test/run.sh $(BUILD_NAMES) $(PC_TESTS) $(FILES) $(CRASHED) $(SCRIPTS) test/pc/crashes.sh \
-	    test/pc/calls.sh
+	    test/pc/calls.sh test/pc/board-lock.sh
 
 # The same under ThreadSanitizer, which finds data that two threads use without a lock.
 # Without the crashes, which it would report as its own.
@@ -294,7 +294,9 @@ nano: $(NANO)/version.h
 	$(call idf,platform/nano,os,build)
 	@$(IDF_ENV) && scripts/check-modules.sh $(NANO)/os/two-of-hearts.elf
 
-nano-flash: $(NANO)/version.h
+# The lock of the board is looked at after the build, which may take minutes.
+nano-flash: nano
+	@scripts/board-lock.sh check
 	$(call idf,platform/nano,os,-p $(PORT) flash)
 
 # Resets the board and shows its log until Ctrl-C.

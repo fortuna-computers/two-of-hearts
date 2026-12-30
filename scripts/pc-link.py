@@ -41,6 +41,13 @@ class Failure(Exception):
 
 # ---- Joining ----
 
+def check_board_lock():
+    """Another session may hold the board, for longer than one command."""
+    done = subprocess.run([ROOT / "scripts/board-lock.sh", "check"], stderr=subprocess.PIPE, text=True)
+    if done.returncode != 0:
+        raise Failure(done.stderr.strip())
+
+
 def explain_crash(computer, report):
     lines = []
     for line in report.splitlines():
@@ -506,6 +513,8 @@ def read_options():
 def main():
     options = read_options()
     try:
+        if options.nano:
+            check_board_lock()
         options.run(options)
         sys.stdout.flush()
         return 0

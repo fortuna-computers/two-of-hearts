@@ -39,6 +39,9 @@ export SDKCONFIG_DEFAULTS = $(CURDIR)/sdkconfig.common
 # Loading IDF takes a few seconds: skip it when the shell already has it.
 IDF_ENV = { command -v idf.py || . $(IDF_PATH)/export.sh; } > /dev/null
 
+# Fails if another session holds the board.
+BOARD_CHECK = @../scripts/board-lock.sh check
+
 # Each mode has its own build folder, with its own sdkconfig.
 IDF_PY = idf.py -C $(T) $(if $(MODE),-B $(T)/build-$(MODE) -D MODE=$(MODE) \
 	-D SDKCONFIG=$(CURDIR)/$(T)/build-$(MODE)/sdkconfig)
@@ -49,37 +52,48 @@ IDF_PY = idf.py -C $(T) $(if $(MODE),-B $(T)/build-$(MODE) -D MODE=$(MODE) \
 build: check
 	$(IDF_ENV) && $(IDF_PY) build
 
-flash: check
+flash: build
+	$(BOARD_CHECK)
 	$(IDF_ENV) && $(IDF_PY) -p $(PORT) flash
 
 log: check
+	$(BOARD_CHECK)
 	$(IDF_ENV) && python log.py $(PORT) $(WAIT)
 
 serial:
+	$(BOARD_CHECK)
 	$(IDF_ENV) && python serial/pc.py $(PORT) $(ARGS)
 
 wifi:
+	$(BOARD_CHECK)
 	$(IDF_ENV) && python wifi/pc.py $(PORT) $(ARGS)
 
 together:
+	$(BOARD_CHECK)
 	$(IDF_ENV) && python radio-together/measure.py $(PORT) $(ARGS)
 
 together-keyboard:
+	$(BOARD_CHECK)
 	$(IDF_ENV) && python radio-together/measure_keyboard.py $(PORT) $(ARGS)
 
 together-share:
+	$(BOARD_CHECK)
 	$(IDF_ENV) && python radio-together/measure_share.py $(PORT) $(ARGS)
 
 together-typing:
+	$(BOARD_CHECK)
 	$(IDF_ENV) && python radio-together/measure_typing.py $(PORT) $(ARGS)
 
 together-video:
+	$(BOARD_CHECK)
 	$(IDF_ENV) && python radio-together/measure_video.py $(PORT) $(ARGS)
 
 eth:
+	$(BOARD_CHECK)
 	$(IDF_ENV) && python eth/measure.py $(PORT) $(ARGS)
 
 eth-video:
+	$(BOARD_CHECK)
 	$(IDF_ENV) && python eth-video/measure.py $(PORT) $(ARGS)
 
 check:

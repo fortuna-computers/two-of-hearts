@@ -45,6 +45,8 @@ scripts/pc-link.py --nano reset --log  # shows the log from the first line, unti
 ```
 
 - `reset` works also when the board is stuck or has crashed. `restart` asks the board to do it.
+- If another session holds the [lock of the board](../internals/nano.md#the-lock-of-the-board), it fails and
+  says who.
 - It needs `pyserial`, in the Python that runs it.
 - `make nano-log` is `reset --log`, `make nano-kshell` is `kshell`, and `make nano-test` builds the
   tests and is `test`. They use the Python of ESP-IDF, which has `pyserial`.

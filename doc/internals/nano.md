@@ -23,6 +23,8 @@ The first build downloads Espressif's USB host and their library for the C6 from
 `components.espressif.com`, in the exact versions of
 `platform/nano/main/idf_component.yml`; IDF keeps a copy for the next ones.
 
+While another session holds the [lock of the board](#the-lock-of-the-board), all but `make nano` fail.
+
 `PORT` is the serial port, `/dev/ttyACM0` if not given: `make nano-log PORT=/dev/ttyACM1`.
 
 ```
@@ -43,6 +45,25 @@ The first build downloads Espressif's USB host and their library for the C6 from
 
 The [log](kernel-log.md) goes out at 3 Mbit/s. IDF's own messages appear among its lines,
 but only when something is wrong.
+
+## The lock of the board
+
+`scripts/board-lock.sh` lets one session at a time have the board, also from other git worktrees
+of the same computer:
+
+```sh
+scripts/board-lock.sh take "dev 5.3" 30       # waits up to 30 minutes for it
+BOARD_OWNER="dev 5.3" make nano-test          # uses the board as its holder
+scripts/board-lock.sh release "dev 5.3"
+scripts/board-lock.sh show                    # who holds it, or "free"
+```
+
+- While it is held, `scripts/pc-link.py --nano` and the targets of both `Makefile`s that use the
+  board fail and say who holds it, unless `BOARD_OWNER` has the same words as `take`.
+- While it is free, they work without `BOARD_OWNER`. They look only when they begin: a lock taken
+  later doesn't stop them.
+- The lock stays until it is released, also if the session that took it has ended.
+- A script that uses `Nano` of [`pc_link`](pc-tool.md) by itself, or `esptool`, isn't stopped.
 
 ## The flash
 
