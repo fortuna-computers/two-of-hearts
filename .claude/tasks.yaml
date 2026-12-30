@@ -217,8 +217,25 @@
             - id: "7.8.5.4"
               title: A function that runs when `signals` gets a message, in the middle of the main thread (`modules/kernel/posix.md` 3)
               designed: true
-              model: opus
-              needs: ["7.8.3.1", "7.8.5.3"]
+              design: .claude/modules/kernel/process.md
+              subtasks:
+                - id: "7.8.5.4.1"
+                  title: "Platform: a function that interrupts a program, on the PC"
+                  planned: true
+                  model: opus
+                  conflicts_with: ["4.3.9.1"]
+                - id: "7.8.5.4.2"
+                  title: "Platform: a function that interrupts a program, on the Nano"
+                  planned: true
+                  model: opus
+                  needs: ["7.8.5.4.1"]
+                  conflicts_with: ["4.3.9.1"]
+                - id: "7.8.5.4.3"
+                  title: "`process_on_signal`, call 48: each message interrupts the main thread, and calls that wait return early"
+                  planned: true
+                  model: opus
+                  needs: ["7.8.5.4.1", "7.8.5.4.2"]
+                  conflicts_with: ["4.3.9.2"]
     - id: "7.10"
       title: "`settings`"
       designed: true
