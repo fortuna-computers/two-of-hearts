@@ -136,6 +136,8 @@ How it works: `doc/internals/audio.md`.
 
 - **2026-12-30, Programs use the libraries for sound files as in Ace (10.2 to 10.5, 10.7).** (Andre.) Each format has its reader, with the same functions: open a file or a block of memory, read samples, jump, tell the position, close. `audiofile` is above them and finds the format by the first bytes; it is what most programs use. The functions: `../ace-of-clubs/doc/developer/audiofile.md`, `wav.md`, `mp3.md`, `mod.md`, `xm.md`.
 
+- **2026-12-30, The libraries for sound files return an `Error` (10.2 to 10.5, 10.7).** (Andre.) As the system's calls and `beep()` do: `error = af_open("/sd/a.mp3", &file, &info)`. They read files with the system's streams, not with POSIX. Why: `library/` has one style, and they don't wait for the POSIX library (8.3). The cost: our wrappers of Ace and their tests change, and programs from Ace need small edits; the decoders stay as they are. Rejected: Ace's `NULL` and `errno`.
+
 ## Open design questions
 
-- The libraries for sound files: how they report an error, and what the reader of `.mid` (10.6) looks like, which gives messages, not samples.
+- The libraries for sound files: what the reader of `.mid` (10.6) looks like, which gives messages, not samples.
