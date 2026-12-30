@@ -201,13 +201,15 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **2026-12-30, Each mode says what the hardware has in it (14.2).** (Andre, Claude's proposal.) The list of modes says, for each: a framebuffer that the CPU reaches, two pictures, a palette that can change. Why: memory is what limits a small card, and how much is left depends on the mode; and it is known before a mode is chosen. Rejected: once for the whole device; no list, only an error when something isn't there.
 
+- **2026-12-30, Images and offscreen windows are separate things in the driver (14.2).** (Andre.) An image is uploaded once, never changes after that, may have one transparent color, and is drawn many times, on the screen or in offscreen windows: the minimize and maximize buttons, a game's pictures. It is usually much smaller than a window, and a card may support images and not windows. A window has no transparent color. Why: the uses are very different, and a window also has to be redrawn. Rejected: one kind of picture for both, of any size (Claude's proposal).
+
 - **2026-12-30, What the driver supports: 960x540, and 320x240 on both shapes of monitor.** (Andre.) 960x540 because it was tested (2.2.4, 2.2.5). Games are always 320x240, for now: at 2x on a 640x480 signal on 4:3, and at 2x inside 960x540 on widescreen, with black bars all around. Why: one size for every game, sharp pixels, and no change of signal on widescreen when a game opens. Rejected: inside 848x480 (bars only at the sides, but not sharp on a 1080p monitor); 360x270 (an unusual size that doesn't fill 4:3). Replaces the game mode of 320x180.
 
 - **2026-12-30, Other video hardware may be much more modest, or better.** (Andre.) The minimum isn't defined; perhaps 320x200 with 2 bits per pixel, if it doesn't make much extra work. Some day 1024x768 with 16 bits, perhaps with an FPGA. Neither is to be supported now, only kept in mind; 16 bits, which has no palette and changes all the drawing code, waits for that hardware.
 
 ## Open design questions
 
-- **Images kept by the driver (14.2).** Raised by Andre, 2026-12-30, in discussion: an image is uploaded once and then drawn many times, on the screen or in offscreen windows, such as the minimize and maximize buttons or a game's pictures. Like offscreen windows, but usually much smaller, and a card may support images and not windows.
+- **Images and offscreen windows in the driver (14.2).** That they are separate is decided (2026-12-30, above). Open: the calls; whether windows need an exposure event, which Andre mentioned, although their buffers stay whole (`design.md` "Window manager"); what happens when the card has no room for an image.
 
 - **A text mode in the driver.** Andre wants it (2026-12-30), in the driver and not in the module, so that each implementation chooses its own way to show text. Kshell will use it (Andre, the same day). It has its own design session (14.4). It goes against DECISIONS "No dumb terminal and no text mode", which that session updates.
 
