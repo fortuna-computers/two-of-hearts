@@ -84,6 +84,10 @@
               title: User tests compare pictures; the board does it by itself and sends one only when it is wrong
               designed: true
               needs: ["3.6.3.4", "3.7.2.2"]
+        - id: "3.7.4"
+          title: "Tests that pass their 5 minutes all run and don't fail for it: the end of the run says that the limit was passed, and by how much"
+          designed: true
+          planned: true
 - id: "4"
   title: Kshell and kshell terminal
   subtasks:
