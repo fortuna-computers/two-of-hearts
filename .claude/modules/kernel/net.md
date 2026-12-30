@@ -149,3 +149,11 @@ Behavior: `doc/internals/net.md`.
   - The thread `net` starts with the computer when there is a network driver. Why: it gives the name and the address, since the driver can't be called from its events. Replaces "starts with the first connection" of 7.15.2; a computer without a network still pays nothing.
   - What the interfaces show is what the driver last told, asked at each open, after its event and after a change. Why: only so can the differences be told to who subscribed.
   - A driver forgets its settings before its device is there, or when it stops, never after `device_add`. Why: the module gives them at once, and they were lost now and then.
+- **2026-12-30, What building Wi-Fi settled (7.15.7.1).** (Claude's picks, not asked.)
+  - A known network whose new password fails is `failed`, with `error`, until the old one connects it again. Why: as `away`, nobody could tell that the new one was refused. Open: OPEN_QUESTIONS.
+  - A first join cut by the radio going off or a restart of the driver begins again after it. Why: the user asked for it, and nothing was refused.
+  - Names that aren't UTF-8 or have control characters are ignored. Why: keys must be text, and such a name from the air would crash the kernel.
+  - The 32 networks of `known` include the failed ones, at most 8 of them. Why: one limit for what is shown.
+  - An empty `country` leaves the present one in the driver until a restart. Why: the driver has no call to take it back.
+  - The thread calls `wifi_leave` before each join. Why: no late event of the network before is then taken for one of the new one.
+  - One search serves `nearby` and the choice of a known network, always asked for 30 s and stopped when nobody wants it. Why: the driver has only one at a time.
