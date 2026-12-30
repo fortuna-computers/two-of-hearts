@@ -199,7 +199,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **2026-12-30, The framebuffer's address stays, as optional, and the game library hides the difference (14.2).** (Andre.) A game draws straight into the framebuffer where the hardware has one that the CPU reaches, and otherwise in its own buffer, shown with `copy`. The game library that we will build chooses, so the games themselves have one way to draw. Why: no copy per frame on the Nano, which for a full-screen game at 60 frames/s would take, by calculation from 2.2.5, about 9% of the core that runs programs and 4.6 of the 9 MB/s allowed on widescreen. Rejected: no address at all, everything through `copy` (Claude's pick, for one way to draw at every level).
 
-- **2026-12-30, Each mode says what the hardware has in it (14.2).** (Andre, Claude's proposal.) The list of modes says, for each: a framebuffer that the CPU reaches, two pictures, a palette that can change. Why: memory is what limits a small card, and how much is left depends on the mode; and it is known before a mode is chosen. Rejected: once for the whole device; no list, only an error when something isn't there.
+- **2026-12-30, Each mode says what the hardware has in it (14.2).** (Andre, Claude's proposal.) The list of modes says, for each: a framebuffer that the CPU reaches, two pictures, a palette that can change, offscreen windows (Andre added the last one). Why: memory is what limits a small card, and how much is left depends on the mode; and it is known before a mode is chosen. Rejected: once for the whole device; no list, only an error when something isn't there.
 
 - **2026-12-30, Images and offscreen windows are separate things in the driver (14.2).** (Andre.) An image is uploaded once, never changes after that, may have one transparent color, and is drawn many times, on the screen or in offscreen windows: the minimize and maximize buttons, a game's pictures. It is usually much smaller than a window, and a card may support images and not windows. A window has no transparent color. Why: the uses are very different, and a window also has to be redrawn. Rejected: one kind of picture for both, of any size (Claude's proposal).
 
@@ -209,7 +209,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 ## Open design questions
 
-- **Images and offscreen windows in the driver (14.2).** That they are separate is decided (2026-12-30, above). Open: the calls; whether windows need an exposure event, which Andre mentioned, although their buffers stay whole (`design.md` "Window manager"); what happens when the card has no room for an image.
+- **Images and offscreen windows in the driver (14.2).** That they are separate is decided (2026-12-30, above). Open: the calls; exposure events (Andre: perhaps where there is very little memory, decided by whether the hardware has offscreen windows; he isn't sure about them on the Nano, where the buffers stay whole, `design.md` "Window manager"); what happens when the card has no room for an image.
 
 - **A text mode in the driver.** Andre wants it (2026-12-30), in the driver and not in the module, so that each implementation chooses its own way to show text. Kshell will use it (Andre, the same day). It has its own design session (14.4). It goes against DECISIONS "No dumb terminal and no text mode", which that session updates.
 
