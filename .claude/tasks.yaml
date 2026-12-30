@@ -251,10 +251,6 @@
           title: "`format`, the command of kshell: asks, ends the OS, formats the card"
           designed: true
           subtasks:
-            - id: "11.1.2.1"
-              title: "The disk's crash calls: `crash_disk_describe`, and all three in the emulator's card"
-              planned: true
-              model: sonnet
             - id: "11.1.2.2"
               title: "`crash_disk_describe` on the Nano"
               planned: true

@@ -962,3 +962,7 @@
   title: "`bluetooth`: `/dev/bluetooth/paired`, kept in the NVRAM, and its settings"
   parent: "7.16"
   done: 2026-12-30
+- id: "11.1.2.1"
+  title: "The disk's crash calls: `crash_disk_describe`, and all three in the emulator's card"
+  parent: "11.1.2"
+  done: 2026-12-30

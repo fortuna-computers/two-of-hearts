@@ -970,7 +970,8 @@ in; an empty slot has none.
 
 Calls, one at a time for each disk: [`disk_describe`](#disk_describe),
 [`disk_read`](#disk_read), [`disk_write`](#disk_write), [`disk_flush`](#disk_flush),
-[`check`](#check). Crash calls: [`crash_disk_read`](#crash_disk_read).
+[`check`](#check). Crash calls: [`crash_disk_describe`](#crash_disk_describe),
+[`crash_disk_read`](#crash_disk_read).
 
 `DiskEvents` has only `common`: a card came or went.
 
@@ -1059,6 +1060,18 @@ if (disk->check && driver_begin(&disk->common) == OK) {
 The module calls it about once a second while the disk is idle, and after an error, to
 tell a card that was taken out from one that doesn't answer.
 
+### crash_disk_describe
+
+```c fragment
+Error (*crash_disk_describe)(DiskInfo *info);
+```
+
+Optional crash call. A driver has all three crash calls or none. None of them uses interrupts,
+locks, memory allocation or the log.
+
+Starts the disk again from zero and says what is in the slot now, which may be another card than
+before. `ERROR_GONE`: no card, or the driver isn't running.
+
 ### crash_disk_read
 
 ```c fragment
@@ -1066,7 +1079,8 @@ Error (*crash_disk_read)(uint64_t sector, uint32_t count, void *to);
 Error (*crash_disk_write)(uint64_t sector, uint32_t count, const void *from);
 ```
 
-Optional crash calls: as `disk_read` and `disk_write`.
+Optional crash calls: as `disk_read` and `disk_write`, and they start the disk if nothing did
+yet. `crash_disk_write` returns when the disk has saved the data, so there is no crash flush.
 
 ## sound.h
 

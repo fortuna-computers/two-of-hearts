@@ -27,6 +27,7 @@ static dev_t file_device;
 static ino_t file_inode;
 static uint64_t sectors; /* 0 without a card */
 static bool read_only;
+static bool running; /* from start to stop */
 static Device *device; /* NULL also between opening the card and announcing it */
 
 /* The driver_data of the present card's device. A call on an older device, which may still be
@@ -119,6 +120,16 @@ static const char *file_name(void)
     return slash ? slash + 1 : slot;
 }
 
+/* Of the open file. */
+static void fill_info(DiskInfo *info)
+{
+    *info = (DiskInfo){ .sector_size = SECTOR_SIZE, .sectors = sectors,
+                        .read_only = read_only, .maker = "PC" };
+    snprintf(info->name, sizeof info->name, "%s", file_name());
+    snprintf(info->serial_number, sizeof info->serial_number, "%llx",
+             (unsigned long long)file_inode);
+}
+
 /* ---- The card comes and goes. Without the lock ---- */
 
 void disk_init(const char *path)
@@ -179,12 +190,16 @@ static Error add_card(void)
 
 static Error start(void)
 {
+    lock(&card_lock);
+    running = true;
+    unlock(&card_lock);
     return add_card();
 }
 
 static void stop(void)
 {
     lock(&card_lock);
+    running = false;
     close_card();
     device = NULL; /* the kernel removes it */
     unlock(&card_lock);
@@ -224,56 +239,62 @@ static Error check_range(uint64_t sector, uint32_t count)
     return OK;
 }
 
-/* After a pread or pwrite that did `done` bytes: moves on, or says why it can't. */
-static Error advance(ssize_t done, const char *action, off_t *position, size_t *left)
+/* Reads or writes a range that check_range accepted. After ERROR_DISK_DAMAGED, *failed is the
+ * sector and *why the reason. No log, since the crash calls use it too. */
+static Error transfer(bool writing, uint64_t sector, uint32_t count, void *data,
+                      uint64_t *failed, const char **why)
 {
-    if (done > 0) {
-        *position += done;
-        *left -= (size_t)done;
-        return OK;
+    size_t size = (size_t)count * SECTOR_SIZE, done = 0;
+
+    while (done < size) {
+        uint8_t *at = (uint8_t *)data + done;
+        off_t position = (off_t)(sector * SECTOR_SIZE + done);
+        ssize_t moved = writing ? pwrite(file, at, size - done, position)
+                                : pread(file, at, size - done, position);
+
+        if (moved > 0) {
+            done += (size_t)moved;
+        } else if (moved == 0 || errno != EINTR) {
+            *failed = (uint64_t)position / SECTOR_SIZE;
+            *why = moved < 0 ? strerror(errno) : "the file was cut";
+            return ERROR_DISK_DAMAGED;
+        }
     }
-    if (done < 0 && errno == EINTR)
-        return OK;
-    log_error("sd", "cannot %s sector %llu: %s", action,
-              (unsigned long long)(*position / SECTOR_SIZE),
-              done < 0 ? strerror(errno) : "the file was cut");
-    return ERROR_DISK_DAMAGED;
+    return OK;
 }
 
 static Error read_sectors(Device *d, uint64_t sector, uint32_t count, void *to)
 {
+    uint64_t failed;
+    const char *why;
+
     lock(&card_lock);
     Error e = is_present(d) ? check_range(sector, count) : ERROR_GONE;
     if (e == OK) {
-        size_t size = (size_t)count * SECTOR_SIZE, left = size;
-        off_t position = (off_t)(sector * SECTOR_SIZE);
-
-        while (e == OK && left > 0)
-            e = advance(pread(file, (uint8_t *)to + (size - left), left, position), "read",
-                        &position, &left);
+        e = transfer(false, sector, count, to, &failed, &why);
+        if (e != OK)
+            log_error("sd", "cannot read sector %llu: %s", (unsigned long long)failed, why);
     }
     unlock(&card_lock);
     return e;
 }
 
+static Error check_write(uint64_t sector, uint32_t count)
+{
+    return read_only ? ERROR_NOT_SUPPORTED : check_range(sector, count);
+}
+
 static Error write_sectors(Device *d, uint64_t sector, uint32_t count, const void *from)
 {
-    Error e;
+    uint64_t failed;
+    const char *why;
 
     lock(&card_lock);
-    if (!is_present(d))
-        e = ERROR_GONE;
-    else if (read_only)
-        e = ERROR_NOT_SUPPORTED;
-    else
-        e = check_range(sector, count);
+    Error e = is_present(d) ? check_write(sector, count) : ERROR_GONE;
     if (e == OK) {
-        size_t size = (size_t)count * SECTOR_SIZE, left = size;
-        off_t position = (off_t)(sector * SECTOR_SIZE);
-
-        while (e == OK && left > 0)
-            e = advance(pwrite(file, (const uint8_t *)from + (size - left), left, position),
-                        "write", &position, &left);
+        e = transfer(true, sector, count, (void *)from, &failed, &why);
+        if (e != OK)
+            log_error("sd", "cannot write sector %llu: %s", (unsigned long long)failed, why);
     }
     unlock(&card_lock);
     return e;
@@ -300,15 +321,59 @@ static Error describe(Device *d, DiskInfo *info)
 {
     lock(&card_lock);
     bool present = is_present(d);
-    if (present) {
-        *info = (DiskInfo){ .sector_size = SECTOR_SIZE, .sectors = sectors,
-                            .read_only = read_only, .maker = "PC" };
-        snprintf(info->name, sizeof info->name, "%s", file_name());
-        snprintf(info->serial_number, sizeof info->serial_number, "%llx",
-                 (unsigned long long)file_inode);
-    }
+    if (present)
+        fill_info(info);
     unlock(&card_lock);
     return present ? OK : ERROR_GONE;
+}
+
+/* ---- After a kernel crash. Without the lock, which a thread that will never run again may
+ * hold ---- */
+
+static Error crash_describe(DiskInfo *info)
+{
+    const char *reason;
+
+    if (!running)
+        return ERROR_GONE;
+    /* In this order: flock refuses a second opening, also by the same process. */
+    close_card();
+    if (open_card(&reason) != CARD_IN)
+        return ERROR_GONE;
+    fill_info(info);
+    return OK;
+}
+
+/* Opens the card if it isn't open. */
+static bool crash_card_in(void)
+{
+    const char *reason;
+
+    return running && (file >= 0 || open_card(&reason) == CARD_IN);
+}
+
+static Error crash_read(uint64_t sector, uint32_t count, void *to)
+{
+    uint64_t failed;
+    const char *why;
+
+    if (!crash_card_in())
+        return ERROR_GONE;
+    Error e = check_range(sector, count);
+    return e == OK ? transfer(false, sector, count, to, &failed, &why) : e;
+}
+
+/* No fdatasync: what Linux has survives the end of the emulator, and waiting for the PC's disk
+ * would make each write slow. */
+static Error crash_write(uint64_t sector, uint32_t count, const void *from)
+{
+    uint64_t failed;
+    const char *why;
+
+    if (!crash_card_in())
+        return ERROR_GONE;
+    Error e = check_write(sector, count);
+    return e == OK ? transfer(true, sector, count, (void *)from, &failed, &why) : e;
 }
 
 static const Value values[] = {
@@ -325,4 +390,7 @@ DiskDriver disk_driver = {
     .write = write_sectors,
     .flush = flush,
     .check = check,
+    .crash_disk_describe = crash_describe,
+    .crash_disk_read = crash_read,
+    .crash_disk_write = crash_write,
 };

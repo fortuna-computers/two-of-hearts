@@ -297,6 +297,83 @@ static void test_large(void)
     CHECK(disk_write(current, last + 1, 1, data) == ERROR_BAD_REQUEST);
 }
 
+/* Called as they are, without a crash. */
+static void test_crash_calls(void)
+{
+    static uint8_t data[20 * SECTOR], found[20 * SECTOR];
+    DiskInfo info, crash;
+    struct stat s;
+
+    create(other, SECTORS * SECTOR);
+    CHECK(rename(other, card) == 0 && check_changes(1, 1));
+    CHECK(disk_describe(current, &info) == OK);
+    CHECK(disk_driver.crash_disk_describe(&crash) == OK);
+    CHECK(crash.sector_size == info.sector_size && crash.sectors == info.sectors &&
+          crash.read_only == info.read_only && strcmp(crash.maker, info.maker) == 0 &&
+          strcmp(crash.name, info.name) == 0 &&
+          strcmp(crash.serial_number, info.serial_number) == 0);
+    CHECK(disk_driver.crash_disk_describe(&crash) == OK);
+
+    fill(data, sizeof data, 7);
+    CHECK(disk_driver.crash_disk_write(30, 20, data) == OK);
+    CHECK(disk_read(current, 30, 20, found) == OK && memcmp(data, found, sizeof data) == 0);
+    fill(data, sizeof data, 8);
+    CHECK(disk_write(current, 60, 20, data) == OK);
+    CHECK(disk_driver.crash_disk_read(60, 20, found) == OK &&
+          memcmp(data, found, sizeof data) == 0);
+
+    CHECK(disk_driver.crash_disk_read(SECTORS - 1, 2, found) == ERROR_BAD_REQUEST);
+    CHECK(disk_driver.crash_disk_write(SECTORS, 1, data) == ERROR_BAD_REQUEST);
+    CHECK(disk_driver.crash_disk_write(UINT64_MAX, 2, data) == ERROR_BAD_REQUEST);
+    CHECK(stat(card, &s) == 0 && s.st_size == SECTORS * SECTOR);
+
+    /* A cut file: the errors aren't logged. */
+    int logged = count_in_log("cannot read sector");
+    CHECK(truncate(card, 10 * SECTOR) == 0);
+    CHECK(disk_driver.crash_disk_read(10, 1, found) == ERROR_DISK_DAMAGED);
+    CHECK(count_in_log("cannot read sector") == logged);
+
+    /* Another card in its place: read and write refuse until describe. */
+    create(other, 10 * SECTOR);
+    CHECK(rename(other, card) == 0);
+    CHECK(disk_driver.crash_disk_read(0, 1, found) == ERROR_NO_ANSWER);
+    CHECK(disk_driver.crash_disk_write(0, 1, data) == ERROR_NO_ANSWER);
+    CHECK(disk_driver.crash_disk_describe(&crash) == OK && crash.sectors == 10);
+    CHECK(strcmp(crash.serial_number, info.serial_number) != 0);
+    CHECK(disk_driver.crash_disk_write(9, 1, data) == OK && file_has(card, 9 * SECTOR, data, SECTOR));
+
+    CHECK(chmod(card, 0400) == 0);
+    CHECK(disk_driver.crash_disk_describe(&crash) == OK && crash.read_only);
+    CHECK(disk_driver.crash_disk_write(0, 1, data) == ERROR_NOT_SUPPORTED);
+    CHECK(disk_driver.crash_disk_read(0, 1, found) == OK);
+
+    CHECK(unlink(card) == 0);
+    CHECK(disk_driver.crash_disk_describe(&crash) == ERROR_GONE);
+    CHECK(disk_driver.crash_disk_read(0, 1, found) == ERROR_GONE);
+    CHECK(disk_driver.crash_disk_write(0, 1, data) == ERROR_GONE);
+
+    /* The first call may be a read. */
+    create(card, SECTORS * SECTOR);
+    CHECK(disk_driver.crash_disk_read(0, 1, found) == OK);
+
+    /* Without a slot, as with --no-card: the driver runs, and there is no card. */
+    disk_init(NULL);
+    CHECK(disk_driver.crash_disk_describe(&crash) == ERROR_GONE);
+    CHECK(disk_driver.crash_disk_read(0, 1, found) == ERROR_GONE);
+    CHECK(disk_driver.crash_disk_write(0, 1, data) == ERROR_GONE);
+}
+
+/* The slot has a card, but nothing drives it. */
+static void test_crash_calls_stopped(void)
+{
+    uint8_t data[SECTOR] = { 0 };
+    DiskInfo info;
+
+    CHECK(disk_driver.crash_disk_describe(&info) == ERROR_GONE);
+    CHECK(disk_driver.crash_disk_read(0, 1, data) == ERROR_GONE);
+    CHECK(disk_driver.crash_disk_write(0, 1, data) == ERROR_GONE);
+}
+
 void kernel_main(void)
 {
     CHECK(mkdtemp(folder) != NULL);
@@ -317,8 +394,10 @@ void kernel_main(void)
     test_read_only();
     test_restart();
     test_large();
+    test_crash_calls();
     drivers_stop();
     CHECK(!current && !was_restarting);
+    test_crash_calls_stopped();
 
     unlink(card);
     CHECK(rmdir(folder) == 0);

@@ -254,7 +254,8 @@ static void test_disk(void)
     CALLS(disk_read(d, 1ull << 32, 1, sector), ERROR_DISK_DAMAGED, "read 4294967296 1 1");
     CALLS(disk_write(d, 8, 1, sector), OK, "write 8 1 1");
     CALLS(disk_flush(d), OK, "flush");
-    CHECK(!disk.check && !disk.crash_disk_read && !disk.crash_disk_write);
+    CHECK(!disk.check && !disk.crash_disk_describe && !disk.crash_disk_read &&
+          !disk.crash_disk_write);
 }
 
 void kernel_main(void)

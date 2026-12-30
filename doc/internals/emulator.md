@@ -252,6 +252,9 @@ truncate -s 64M card.img
 - **Read-only**: a file without write permission is a read-only card.
 - **Writing** changes the file at once, so `kill -9` loses nothing. A flush waits for the
   PC's disk.
+- **After a kernel crash** the [crash calls](drivers.md#crash_disk_describe) work on the same
+  file. `crash_disk_describe` opens the file that is in the slot then. A write doesn't wait for
+  the PC's disk.
 - **Refused**, with status 1: anything but an ordinary file or a folder, an empty one, a size that isn't
   a multiple of 512 bytes, or an image that another emulator is using. If it comes to the
   slot later, the slot stays empty and the log says why.

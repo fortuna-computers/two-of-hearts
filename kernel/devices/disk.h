@@ -25,8 +25,15 @@ typedef struct {
      * by itself, as USB does. It has no Device, since an empty slot has none. */
     Error (*check)(void);
 
-    /* Optional. After a kernel crash: as read and write, without interrupts, locks or memory
-     * allocation. The first call starts the disk again from zero. */
+    /* Optional, the three together or none. After a kernel crash: without interrupts, locks,
+     * memory allocation or log.
+     *
+     * describe starts the disk again from zero and says what is in the slot now, which may be
+     * another card than before. ERROR_GONE: no card, or the driver isn't running.
+     *
+     * read and write are as disk_read and disk_write, and start the disk if nothing did yet.
+     * write returns when the disk has saved the data, so there is no flush. */
+    Error (*crash_disk_describe)(DiskInfo *info);
     Error (*crash_disk_read)(uint64_t sector, uint32_t count, void *to);
     Error (*crash_disk_write)(uint64_t sector, uint32_t count, const void *from);
 } DiskDriver;
