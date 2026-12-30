@@ -79,7 +79,7 @@ static void test_ends(void)
     check_crashed(&end, "write to 0x8");
     check_crashed(&end, " (thread decode)\n");
     end = end_with("b");
-    check_crashed(&end, "bad address 0x8 in call 3 (log) (thread decode)\n");
+    check_crashed(&end, "bad address 0x8 in call 10 (stream_write) (thread decode)\n");
     end = end_with("f");
     check_crashed(&end, "bad function 0x8");
     check_crashed(&end, " (thread decode)\n");
@@ -280,7 +280,6 @@ void kernel_main(void)
     char one[12];
 
     program_tests_init("use-threads");
-    process_folder_init();
     put_text(FILE_PATH, "hello");
     put_text("/tmp/written", "0123456789");
     create_shared("pipe", "stream", "queue", NULL, 4096);

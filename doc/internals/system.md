@@ -10,10 +10,10 @@ show. It has no header: everything is reached by a path. Programs too can open t
 | [`/dev/power`](#devpower) | a stream to write: restarts the computer |
 | [`/dev/random`](#devrandom) | a stream to read: random bytes |
 | [`/dev/null`](#devnull) | a stream that takes everything and has nothing |
-| [`/dev/log`](#devlog) | a stream to read: the lines of the log |
+| [`/dev/log`](#devlog) | a stream: the lines of the log, and writing more |
 
-Nothing is inside them: `/dev/clock/x` is `ERROR_FILE_NOT_FOUND`. None of them ever waits, except a read of
-`/dev/log`, for the next line.
+Nothing is inside them: `/dev/clock/x` is `ERROR_FILE_NOT_FOUND`. None of them ever waits, except `/dev/log`: a
+read for the next line, and a write for its turn.
 
 ## /dev/clock
 
@@ -92,14 +92,28 @@ interrupt, nor in a thread of a program, since it waits for the programs to end.
 Each read fills all that was asked, with the platform's [`random_bytes`](platform.md#random_bytes). Opening it
 to write is `ERROR_FILE_READ_ONLY`.
 
+```c fragment
+unsigned char bytes[16];
+
+if (stream_open("/dev/random", OPEN_READ, &random, 0) == OK)
+    stream_read(random, bytes, sizeof bytes, NULL, 0);
+```
+
 ## /dev/null
 
-A write takes everything. A read is `ERROR_STREAM_END`.
+A write takes everything. A read is `ERROR_STREAM_END`. For a program that must write somewhere:
+
+```c fragment
+stream_open("/dev/null", OPEN_WRITE, &output, 0);
+```
 
 ## /dev/log
 
-The lines of the [kernel's log](kernel-log.md): first those still in memory, from the oldest on, then the new
-ones as they come.
+The lines of the [kernel's log](kernel-log.md). A program can [read](#reading) them and [write](#writing) its own.
+
+### Reading
+
+First come the lines still in memory, from the oldest on, then the new ones as they come.
 
 ```c fragment
 Stream *log;
@@ -124,7 +138,28 @@ if (stream_open("/dev/log", OPEN_READ, &log, 0) == OK) {
 - It works the same while kshell keeps the lines off the console.
 - A reader that logs something for each line it reads never comes to the end.
 
-Opening it to write is `ERROR_NOT_SUPPORTED`: programs can't write in it yet.
+### Writing
+
+```c fragment
+Stream *log;
+
+if (stream_open("/dev/log", OPEN_WRITE, &log, 0) == OK)
+    stream_write(log, "ready\n", 6, NULL, FOREVER);
+```
+
+```
+3.120 player: ready
+```
+
+- Each line of the text is a line of the log, also the last one without a newline. Empty lines are ignored.
+- **The kernel puts the program's name on it**, so nobody writes in the name of another. What no program writes,
+  such as from the kernel's own code, gets the name of the thread that writes.
+- As every line of the log, it is cut at 256 bytes, time and name included, and control characters become `?`, a
+  zero too.
+- A text of more than 4 KB goes in pieces of whole lines. Lines of the kernel may come between two pieces, but other
+  writers wait until the whole text is there. That is the only wait, so give a limit.
+- A program that is stopped in the middle of a long text ends after the piece that is being written.
+- The kernel never adds `ERROR:`. A program that wants it writes it in the text.
 
 ## Looking
 

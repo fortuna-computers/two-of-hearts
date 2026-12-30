@@ -12,7 +12,8 @@ The small devices, in one module: `/dev/clock`, `/dev/power`, `/dev/random`, `/d
 | `kernel/clock.h`, `clock.c` | The date and time, and the time zone, for whoever keeps files |
 | `kernel/stop.c` | `kernel_stop` and `kernel_restart` |
 | `test/kernel/system-devices.c`, `test/pc/power.c`, `test/nano/power.c` | The tests of the four devices; the restarts through `/dev/power` |
-| `test/kernel/system-log.c` | Reading `/dev/log` |
+| `test/kernel/system-log.c` | Reading and writing `/dev/log`, from the kernel |
+| `test/kernel/system-programs.c`, `test/programs/devices.c`, `restart.c` | A program uses the five devices; it restarts the computer |
 
 ## Decisions
 

@@ -35,7 +35,6 @@ use them.
 | Call | | |
 |---|---|---|
 | [`program_exit`](#the-program-itself) | ends the program | now |
-| [`log_text`](#the-program-itself) | writes a line in the log | now, until `/dev/log` |
 
 **[Streams](#streams)**
 
@@ -163,13 +162,11 @@ Status: **now**. The numbers of these calls are in [Kernel calls](../internals/c
 
 ```c fragment
 _Noreturn void program_exit(int result);
-void log_text(const char *text, size_t size);
 ```
 
 - `program_exit` ends the program, from any function. Returning from `main` does the same.
 - To sleep, call [`res_wait`](#any-open-resource) with no streams: `res_wait(NULL, 0, 500)`.
-- `log_text` writes a line in the [kernel's log](../internals/kernel-log.md), with the program's name. The text
-  needs no zero at the end. The line is cut at 256 bytes, name included. It goes away when `/dev/log` can be written.
+- To write a line in the log, write to [`/dev/log`](../internals/system.md#writing).
 
 The program's number, arguments, environment and folder need no call: they are
 [in its memory when it starts](../internals/process.md#what-a-program-finds-when-it-starts).
@@ -574,8 +571,8 @@ look for what is wrong: what a program needs from the computer has a path.
 
 ## What has no call
 
-Much is done through a path, with the calls above, and so has no call of its own. Writing to
-`/dev/log` is **planned**; the others work **now**:
+Much is done through a path, with the calls above, and so has no call of its own. All of these work
+**now**:
 
 | To | Do this |
 |---|---|
@@ -590,7 +587,7 @@ Much is done through a path, with the calls above, and so has no call of its own
 | share something with others | create a stream, block or database in `/shared` |
 | the same, but only while this program runs | create it in the program's own [`/proc/12/shared`](../internals/process.md#shared), or in that of a thread, `/proc/12/threads/2/shared` |
 | read the log | read [`/dev/log`](../internals/system.md#devlog): the lines in memory, then the new ones |
-| write in the log | write to `/dev/log` |
+| write in the log | write to [`/dev/log`](../internals/system.md#writing); the kernel adds the program's name |
 
 ## Errors
 

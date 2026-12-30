@@ -51,6 +51,9 @@ CodeStatus process_start_file(const char *name, const void *file, size_t size,
  * OK. In a thread of thread_create. */
 Error process_start_from(int parent, const ProcessDescription *description, int *number);
 
+/* The name of the program that the current thread runs, cut to size. False, and name stays: it runs none. */
+bool process_own_name(char *name, size_t size);
+
 /* Asks and returns at once. ERROR_GONE: there is none with this number. ERROR_NOT_SUPPORTED: it is a module of
  * the kernel. */
 Error process_end(int number);

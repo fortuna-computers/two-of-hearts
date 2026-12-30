@@ -59,4 +59,7 @@ bool waits_has(const Thread *thread);
  * without locks; whoever stops a program wakes its thread afterwards. */
 void waits_set_stopped(bool (*stopped)(void));
 
+/* Its answer, for what goes on for long without sleeping. False without the function. */
+bool waits_is_stopped(void);
+
 #endif

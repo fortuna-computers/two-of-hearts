@@ -2,11 +2,10 @@
 #include "block.h"
 #include "database.h"
 #include "log.h"
+#include "module.h"
 #include "platform_limits.h"
 #include "process.h"
-#include "ramdisk.h"
 #include "resolver.h"
-#include "rom.h"
 #include "test.h"
 
 #define KB 1024
@@ -485,12 +484,8 @@ void kernel_main(void)
     CHECK(log_text != NULL);
     if (!log_text)
         test_end();
-    processes_init();
-    mem_free(program_file("answer", &(size_t){ 0 })); /* on the board it registers the resolver and /rom */
-#ifndef ESP_PLATFORM
     resolver_init();
-#endif
-    ramdisk_init();
+    modules_init();
     CHECK(resolver_add("slow", open_slow, NULL));
     for (size_t i = 0; i < sizeof programs / sizeof programs[0]; i++)
         put_program(programs[i]);

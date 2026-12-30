@@ -760,6 +760,18 @@ void process_name(const Process *process, char name[PROCESS_NAME_SIZE])
     unlock(&processes_lock);
 }
 
+bool process_own_name(char *name, size_t size)
+{
+    const Process *process = process_self();
+
+    if (!process)
+        return false;
+    lock(&processes_lock);
+    snprintf(name, size, "%s", process->name);
+    unlock(&processes_lock);
+    return true;
+}
+
 Error process_give_path(const Process *process, DbValue *value)
 {
     lock(&processes_lock);

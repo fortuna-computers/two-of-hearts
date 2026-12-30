@@ -13,6 +13,9 @@ A line has the seconds since the start, who is talking, and the text. It has at 
 bytes; a longer one is cut and ends in `...`. Control characters become `?`, so one call
 is always one line.
 
+The kernel's code calls the functions below. The lines of programs come from what they write in
+[`/dev/log`](system.md#writing), with the program's name.
+
 The log uses a lock, so it can't be called from interrupts or while holding an `irq_lock`.
 
 ## When a line reaches the console

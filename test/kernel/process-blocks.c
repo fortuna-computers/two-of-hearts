@@ -2,10 +2,9 @@
 #include "process-tests.h"
 
 #include "block.h"
-#include "ipc.h"
 #include "log.h"
+#include "module.h"
 #include "platform_limits.h"
-#include "ramdisk.h"
 #include "resolver.h"
 
 #define SIZE 1000        /* of /shared/block; use-blocks.c has it too */
@@ -287,7 +286,7 @@ static void test_whose_memory(void)
     end = run_program("p", BLOCK_PATH, "");
     check_refused(&end);
     end = run_program("p", BLOCK_PATH, "c");
-    check_crashed(&end, " in call 3 (log)");
+    check_crashed(&end, " in call 10 (stream_write)");
 
     check_works("b", BLOCK_PATH, "");
     end = run_program("b", BLOCK_PATH, "c");
@@ -317,13 +316,9 @@ void kernel_main(void)
 {
     log_text = mem_alloc(LOG_SIZE + 1);
     CHECK(log_text != NULL);
-    processes_init();
-    program = program_file("use-blocks", &program_size); /* on the board it registers the resolver and /rom */
-#ifndef ESP_PLATFORM
     resolver_init();
-#endif
-    ramdisk_init();
-    ipc_init();
+    modules_init();
+    program = program_file("use-blocks", &program_size);
     CHECK(resolver_add("test", open_test, NULL));
     Database *shared = open_db("/shared", OPEN_WRITE);
     create_block(shared, "block", SIZE);

@@ -444,8 +444,6 @@ void kernel_main(void)
     make_card(&cards[0], 5000, 4);
     make_card(&cards[1], 5000, 4);
     program_tests_init("use-files");
-    process_folder_init();
-    fs_init();
     drivers_start(drivers);
     fs_start();
     put_in(&cards[0]);

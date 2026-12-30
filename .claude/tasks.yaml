@@ -217,15 +217,6 @@
               designed: true
               model: opus
               needs: ["7.8.3.1", "7.8.5.3"]
-    - id: "7.9"
-      title: "`system`"
-      subtasks:
-        - id: "7.9.4"
-          title: "`system`: a program uses the five devices, the first to try the way from a program to a device; writing to `/dev/log`, with the program's name, replaces the call `log`"
-          designed: true
-          planned: true
-          model: opus
-          needs: ["7.8.2.4", "7.9.3"]
     - id: "7.10"
       title: "`settings`"
       designed: true

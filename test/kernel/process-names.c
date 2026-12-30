@@ -3,6 +3,8 @@
 
 #include "process/names.h"
 #include "process/process_internal.h"
+#include "module.h"
+#include "resolver.h"
 
 #define ROUNDS 1000
 #define MOST_NAMES 16
@@ -333,13 +335,10 @@ static void test_race(void)
 
 void kernel_main(void)
 {
-    processes_init();
-    file = program_file("register", &file_size); /* on the board this registers the resolver and /rom */
-    wrong_file = program_file("register-wrong", &wrong_size);
-#ifndef ESP_PLATFORM
     resolver_init();
-#endif
-    process_folder_init();
+    modules_init();
+    file = program_file("register", &file_size);
+    wrong_file = program_file("register-wrong", &wrong_size);
 
     test_bad_names();
     test_taken();

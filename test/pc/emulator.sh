@@ -231,7 +231,7 @@ grep -q 'kernel: stopped$' <<<"$(tail -1 <<<"$output")" || fail "the last line i
 
 output=$(timeout 60 "$BUILD/test/pc/power" --dir "$tmp/power" --no-card 2>&1)
 status=$?
-if [ $status -ne 0 ] || [ "$(grep -c 'kernel: restarting$' <<<"$output")" -ne 3 ]; then
+if [ $status -ne 0 ] || [ "$(grep -c 'kernel: restarting$' <<<"$output")" -ne 4 ]; then
     fail "power ended with $status: $output"
 fi
 

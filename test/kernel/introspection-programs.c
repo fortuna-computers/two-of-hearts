@@ -4,12 +4,10 @@
 #include "introspection.h"
 
 #include "driver.h"
-#include "fs.h"
+#include "module.h"
 #include "process/process_internal.h"
-#include "ramdisk.h"
-#include "rom.h"
-#include "test.h"
 #include "resolver.h"
+#include "test.h"
 
 /* ---- The driver that the program introspect changes and restarts ---- */
 
@@ -95,11 +93,8 @@ static void test_programs(void)
 
 void kernel_main(void)
 {
-    processes_init();
     resolver_init();
-    fs_init();
-    ramdisk_init();
-    rom_init();
+    modules_init();
     drivers_start(list);
 
     CHECK(process_self() == NULL);

@@ -108,7 +108,7 @@ _Noreturn void __wrap_esp_panic_handler(panic_info_t *info)
         kernel_crash("%s", g_panic_abort_details ? g_panic_abort_details : "abort");
     if (info->pseudo_excause) {
         if (registers->mcause == ETS_ASSIST_DEBUG_INUM)
-            kernel_crash("stack overflow in thread %s", running_thread_name());
+            kernel_crash("stack overflow in thread %s", thread_own_name());
         kernel_crash("%s", info->reason);
     }
     switch (registers->mcause) {

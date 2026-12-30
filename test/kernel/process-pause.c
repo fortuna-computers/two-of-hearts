@@ -472,7 +472,6 @@ void kernel_main(void)
     Block *block;
 
     program_tests_init("pause");
-    process_folder_init();
     processes_start_thread();
     CHECK(block_open(PROGRAM, OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY, &block) == OK);
     CHECK(block_write(block, 0, program, program_size, NULL) == OK && block_close(block) == OK);

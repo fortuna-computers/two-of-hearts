@@ -334,6 +334,7 @@ static int end_with_others(const char *how)
 {
     static atomic_int locked;
 
+    LOG(""); /* before the threads: see log_text */
     NEED(thread_start("calculating", calculate, how[1] ? NULL : &locked, SMALL, NULL) == OK);
     NEED(thread_start("waiting", wait_forever, NULL, SMALL, NULL) == OK);
     NEED(thread_start("holding", hold_lock, &locked, SMALL, NULL) == OK);

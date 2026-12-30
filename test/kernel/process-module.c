@@ -4,10 +4,10 @@
 
 #include "block.h"
 #include "log.h"
+#include "module.h"
 #include "platform_limits.h"
 #include "process/locks.h"
 #include "process/process_internal.h"
-#include "ramdisk.h"
 #include "resolver.h"
 #include "stream.h"
 
@@ -501,13 +501,8 @@ void kernel_main(void)
     CHECK(log_text != NULL);
     if (!log_text)
         test_end();
-    processes_init();
-    mem_free(program_file("answer", &(size_t){ 0 })); /* on the board it registers the resolver and /rom */
-#ifndef ESP_PLATFORM
     resolver_init();
-#endif
-    ramdisk_init();
-    process_folder_init();
+    modules_init();
     processes_start_thread();
     put_program();
     CHECK(process_add_module("module", &number) == OK && number > 0);

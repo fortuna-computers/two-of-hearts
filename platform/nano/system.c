@@ -91,7 +91,7 @@ static void print_functions(const RvExcFrame *fault)
     uint32_t frame = (uint32_t)__builtin_frame_address(0);
 
     print("thread ");
-    print(running_thread_name());
+    print(thread_own_name());
     print(", program ");
     print(esp_app_get_elf_sha256_str());
     print(", called from:\n");

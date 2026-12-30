@@ -150,7 +150,7 @@ static void divide_further(ProgramState *p, const ProgramStack *stack, uintptr_t
     p->kernel.low = p->own.low;
     p->kernel.high = (sp - CODE_RUN_SPACE) / 128 * 128;
     if (p->kernel.high < p->kernel.low + KERNEL_STACK_SIZE)
-        kernel_crash("code_run: the own stack of thread %s is too small", running_thread_name());
+        kernel_crash("code_run: the own stack of thread %s is too small", thread_own_name());
 }
 
 /* sp: code_run's. Returns where the start_size bytes that the program finds in its stack are, or
@@ -176,7 +176,7 @@ static void *prepare_stacks(Thread *t, Code *code, uintptr_t function, uintptr_t
         divide_first(p, sp);
     uintptr_t top = p->program.high - SAVE_AREA, lowest = p->program.low + PROGRAM_STACK_MIN;
     if (top < lowest || start_size > top - lowest)
-        kernel_crash("code_run: the stack of thread %s is too small", running_thread_name());
+        kernel_crash("code_run: the stack of thread %s is too small", thread_own_name());
     p->program_sp = (top - start_size) / 16 * 16;
     if (PROTECT_PROGRAMS)
         prepare_registers(p, function);
@@ -461,7 +461,7 @@ static void check_may_run(const Thread *t, Code *code)
     if (t->program.code)
         kernel_crash("code_run called by the program's own call to the kernel");
     if (t->program_stack.memory && !t->program_stack.limits.low)
-        kernel_crash("code_run: thread %s has already run its program", running_thread_name());
+        kernel_crash("code_run: thread %s has already run its program", thread_own_name());
     if (!t->program_stack.memory && atomic_exchange(&code->first_running, true))
         kernel_crash("code_run: another first thread is in this copy of the program");
 }

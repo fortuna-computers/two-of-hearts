@@ -4,8 +4,9 @@
 #include "kernel.h"
 #include "kshell.h"
 #include "log.h"
+#include "module.h"
+#include "pc.h"
 #include "process.h"
-#include "ramdisk.h"
 #include "resolver.h"
 
 /* ---- The computer ---- */
@@ -27,13 +28,15 @@ static void on_end(int number, const ProcessEnd *end, void *arg)
 
 static void run_computer(void)
 {
+    static char rom[512];
     size_t size;
     int number;
 
+    snprintf(rom, sizeof rom, "%s/test/kernel/rom.img", getenv("BUILD"));
+    rom_image_open(rom);
     kshell_ask(); /* before kshell_init: it opens as soon as it can */
     resolver_init();
-    ramdisk_init();
-    processes_init();
+    modules_init();
     void *file = program_file("log-count", &size);
     CHECK(process_start_file("log-count", file, size, NULL, on_end, NULL, &number) == CODE_OK);
     mem_free(file);
@@ -158,7 +161,7 @@ static void test_folders(void)
     type("cd /\t"); /* one Tab adds nothing, a second lists */
     EXPECT("kshell> cd /");
     type("\t");
-    EXPECT("/dev/  /tmp/  \n");
+    EXPECT("/dev/  /proc/  /rom/  /shared/  /tmp/  \n");
     EXPECT("kshell> cd /");
     type("t\t");
     EXPECT("kshell> cd /tmp/");

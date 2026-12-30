@@ -1,7 +1,9 @@
 /* Stopping and pausing programs that don't help. Not under ThreadSanitizer: it delays signals until the
  * thread calls something, so that a stuck program would never end. */
 #include "kernel.h"
+#include "module.h"
 #include "process.h"
+#include "resolver.h"
 #include "running.h"
 
 #define PAIRS 4
@@ -171,7 +173,8 @@ static void test_process_end(void)
 
 void kernel_main(void)
 {
-    processes_init();
+    resolver_init();
+    modules_init();
     test_stuck();
     test_pause();
     test_many();

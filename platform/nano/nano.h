@@ -187,9 +187,6 @@ void threads_free_ended(void);
 /* The first living thread that is wanted, or NULL. With interrupts masked, on core 0. */
 Thread *threads_find(bool (*wanted)(const Thread *));
 
-/* The running thread, or "?" before FreeRTOS starts. Works in a crash. */
-const char *running_thread_name(void);
-
 /* Switches the speaker off. For threads_freeze only. */
 void sound_silence_crashed(void);
 

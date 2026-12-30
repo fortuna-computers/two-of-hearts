@@ -19,6 +19,7 @@
 #include "pc-link/connection.h"
 #include "pc-link/pc-link.h"
 #include "memory-stream.h"
+#include "module.h"
 #include "pc-link/requests.h"
 #include "pc-link/signatures.h"
 #include "pc-link/values.h"
@@ -26,8 +27,6 @@
 #include "platform_limits.h"
 #include "process.h"
 #include "process/process_internal.h"
-#include "ramdisk.h"
-#include "rom.h"
 #include "resolver.h"
 #include "stream.h"
 #include "wait.h"
@@ -473,7 +472,7 @@ static void test_wrong_requests(void)
     CHECK(answer->start.error == ERROR_OTHER_VERSION && answer->size == 0);
     answer = wait_answer(ask(99, &request));
     CHECK(answer->start.error == ERROR_BAD_REQUEST && answer->size == 0);
-    answer = wait_answer(ask_call(CALL_LOG, 0, 0, &request, 0));
+    answer = wait_answer(ask_call(CALL_EXIT, 0, 0, &request, 0));
     CHECK(answer->start.error == ERROR_NOT_SUPPORTED && answer->size == 0);
     answer = wait_answer(ask_call(99, 0, 0, &request, sizeof request));
     CHECK(answer->start.error == ERROR_NOT_SUPPORTED && answer->size == 0);
@@ -1208,11 +1207,8 @@ void kernel_main(void)
     if (getenv("PC_LINK_FOLDER"))
         restart_other(getenv("PC_LINK_FOLDER"));
 
-    processes_init();
     resolver_init();
-    fs_init();
-    ramdisk_init();
-    rom_init();
+    modules_init();
     pc_link_init(more_actions);
     part_register(&fake);
     resolver_add("fake", open_fake, NULL);
@@ -1220,7 +1216,6 @@ void kernel_main(void)
     CHECK(memory_stream_create(&(MemoryStreamOptions){ .message = 32, .queue = 256 }, &messages_stream) == OK);
     CHECK(memory_stream_create(&(MemoryStreamOptions){ .pipe = true, .queue = QUEUE }, &pipe_stream) == OK);
     resolver_add("streams", open_streams, NULL);
-    process_folder_init();
     drivers_start(platform_drivers);
     fs_start();
     processes_start_thread();

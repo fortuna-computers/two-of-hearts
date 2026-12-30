@@ -33,6 +33,9 @@ void thread_set_priority(Thread *t, int priority);
 /* NULL in a thread that thread_create didn't make. */
 Thread *thread_self(void);
 
+/* The current thread's name, also of one that thread_create didn't make. "?" without one. Works in a crash. */
+const char *thread_own_name(void);
+
 /* True if woken, false if the time ran out. A wake that came before counts, once; it may be
  * left over from an earlier wait, so check again, in a loop, what you were waiting for. */
 bool thread_sleep(uint32_t ms);

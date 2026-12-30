@@ -32,6 +32,7 @@ kernel may use is in its [`platform_limits.h`](#platform_limitsh).
 - [`thread_create`](#thread_create): starts a thread.
 - [`thread_set_priority`](#thread_set_priority): changes how important a thread is.
 - [`thread_self`](#thread_self): the running thread.
+- [`thread_own_name`](#thread_own_name): its name.
 - [`thread_sleep`](#thread_sleep): waits to be woken, with a time limit.
 - [`thread_wake`](#thread_wake): wakes a thread.
 - [`lock`](#lock): the ordinary lock (with `lock_init`, `unlock`).
@@ -133,6 +134,22 @@ Tells which thread is running.
 ### Return value
 
 The thread, or NULL in one that `thread_create` didn't make.
+
+## thread_own_name
+
+### Synopsis
+
+```c fragment
+const char *thread_own_name(void);
+```
+
+### Description
+
+Tells the name of the running thread, also of one that `thread_create` didn't make. Works in a kernel crash too.
+
+### Return value
+
+The name, or `"?"` if it has none. It is the thread's own: don't change it, or keep it after the thread ends.
 
 ## thread_sleep
 

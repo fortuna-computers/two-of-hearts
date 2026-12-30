@@ -6,12 +6,12 @@
 
 #include "calls.h"
 #include "block.h"
+#include "module.h"
 #include "pc-link/packet.h"
 #include "pc-link/resource-calls.h"
 #include "pc-link/signatures.h"
 #include "pc-link/values.h"
 #include "process/process_internal.h"
-#include "ramdisk.h"
 #include "stream.h"
 
 #define FILES 1000
@@ -471,13 +471,8 @@ void kernel_main(void)
 {
     int number;
 
-    processes_init();
-    mem_free(program_file("answer", &(size_t){ 0 })); /* on the board it registers the resolver and /rom */
-#ifndef ESP_PLATFORM
     resolver_init();
-#endif
-    ramdisk_init();
-    process_folder_init();
+    modules_init();
     processes_start_thread();
     put_program("/tmp/memory.prog", "start-memory");
     put_program("/tmp/inherit.prog", "inherit");

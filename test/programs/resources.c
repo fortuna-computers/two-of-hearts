@@ -54,6 +54,15 @@ Error get_inherited_database(const char *label, Database **db)
     return (Error)kernel_call(CALL_GET_INHERITED, HANDLE_DATABASE, (long)label, (long)db, 0, 0, 0);
 }
 
+void log_text(const char *text, size_t size)
+{
+    static Stream *log;
+
+    if ((!log && stream_open("/dev/log", OPEN_WRITE, &log, 0) != OK) ||
+        stream_write(log, text, size, NULL, FOREVER) != OK)
+        program_exit(99);
+}
+
 /* ---- Databases ---- */
 
 Error db_open(const char *path, unsigned how, Database **db, int *bad_line, uint32_t limit_ms)

@@ -7,9 +7,9 @@
 
 #include "fs.h"
 #include "log.h"
+#include "module.h"
 #include "platform_limits.h"
 #include "process/process_internal.h"
-#include "ramdisk.h"
 #include "resolver.h"
 #include "stream.h"
 
@@ -32,7 +32,7 @@ static Error open_test(void *instance, const char *inside, unsigned how, Resourc
     return strcmp(inside, "values") == 0 ? OK : ERROR_FILE_NOT_FOUND;
 }
 
-#define MODULE "/dev/test/values"
+#define TEST_MODULE "/dev/test/values"
 
 /* ---- Programs ---- */
 
@@ -131,18 +131,18 @@ static void make_folder(const char *parent, const char *name)
 static void test_calls(void)
 {
     fill(&values, "{}");
-    check_works("v", MODULE, "m");
+    check_works("v", TEST_MODULE, "m");
     check_works("v", "/tmp/values.toml", "t");
     check_works("v", "/tmp/values.json", "j");
     check_works("o", "/tmp/bad.toml", "");
     check_works("k", "/tmp/keys.toml", "");
     check_works("t", "/tmp/long.toml", "");
     fill(&values, "{\"a\": 1}");
-    check_works("h", MODULE, "");
-    check_works("s", MODULE, "");
+    check_works("h", TEST_MODULE, "");
+    check_works("s", TEST_MODULE, "");
     CHECK(has(&values, "{\"a\": 2}"));
     fill(&values, "{\"n\": 5, \"text\": \"hello\", \"list\": [1.5, true]}");
-    check_works("l", MODULE, "");
+    check_works("l", TEST_MODULE, "");
     make_folder("/tmp", "m");
     check_works("m", "/tmp/m", "");
 }
@@ -187,7 +187,7 @@ static void test_bad_addresses(void)
         snprintf(line, sizeof line, " in call %s\n", crashes[i].call);
         for (const char *letter = crashes[i].letters; *letter; letter++) {
             int before = logged_times(line);
-            ProcessEnd end = run("x", MODULE, (char[]){ *letter, '\0' });
+            ProcessEnd end = run("x", TEST_MODULE, (char[]){ *letter, '\0' });
 
             CHECK(end.reason == PROCESS_CRASHED && logged_times(line) == before + 1);
             if (end.reason != PROCESS_CRASHED)
@@ -224,8 +224,8 @@ static void test_saved_at_the_end(void)
 
     fill(&values, "{\"a\": 1}");
     values.refuse = ERROR_NO_MEMORY;
-    CHECK(run("c", MODULE, "f2").reason == PROCESS_FINISHED && logged_times(error) == 1);
-    CHECK(run("c", MODULE, "c2").reason == PROCESS_CRASHED && logged_times(error) == 1);
+    CHECK(run("c", TEST_MODULE, "f2").reason == PROCESS_FINISHED && logged_times(error) == 1);
+    CHECK(run("c", TEST_MODULE, "c2").reason == PROCESS_CRASHED && logged_times(error) == 1);
     values.refuse = OK;
     CHECK(has(&values, "{\"a\": 1}"));
 }
@@ -251,7 +251,7 @@ static void test_shared(void)
     mem_free(file);
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         fill(&values, "{\"a\": 1}");
-        ProcessEnd end = run("p", MODULE, cases[i].ways);
+        ProcessEnd end = run("p", TEST_MODULE, cases[i].ways);
         if (cases[i].ways[1] == 'c')
             CHECK(end.reason == PROCESS_CRASHED);
         else
@@ -303,10 +303,10 @@ static void test_left_open(void)
         if (i == 4)
             before = memory_without_values();
         if (how[0] == 's') {
-            start_waiting(&s, "n", MODULE, how);
+            start_waiting(&s, "n", TEST_MODULE, how);
             CHECK(process_end(s.number) == OK);
         } else {
-            start_program(&s, "n", MODULE, how);
+            start_program(&s, "n", TEST_MODULE, how);
         }
         wait_end(&s);
         CHECK(s.end.reason == (how[0] == 'c' ? PROCESS_CRASHED
@@ -375,7 +375,7 @@ static void test_last_user_closes(void)
         long handle;
 
         fill(&values, "{\"a\": 1}");
-        db = open_db(MODULE, OPEN_WRITE);
+        db = open_db(TEST_MODULE, OPEN_WRITE);
         CHECK(handle_add(&own, HANDLE_DATABASE, db, "", &handle) == OK);
         CHECK(db_set_int(db, "a", 2) == OK);
         if (abandon) {
@@ -443,14 +443,8 @@ void kernel_main(void)
 {
     log_text = mem_alloc(LOG_SIZE + 1);
     CHECK(log_text != NULL);
-    processes_init();
-    mem_free(program_file("answer", &(size_t){ 0 })); /* on the board it registers the resolver and /rom */
-#ifndef ESP_PLATFORM
     resolver_init();
-#endif
-    ramdisk_init();
-    fs_init();
-    process_folder_init();
+    modules_init();
     fill(&values, "{}");
     CHECK(resolver_add("test", open_test, NULL) != NULL);
 

@@ -4,7 +4,9 @@
 
 #include "kernel.h"
 #include "kshell/output.h"
+#include "module.h"
 #include "process.h"
+#include "resolver.h"
 
 static atomic_int ended;
 
@@ -91,8 +93,9 @@ static void test_crossing(void)
 
 void kernel_main(void)
 {
-    CHECK(processes_list(NULL, 0) == 0); /* before processes_init */
-    processes_init();
+    CHECK(processes_list(NULL, 0) == 0); /* before modules_init */
+    resolver_init();
+    modules_init();
     test_ps();
     test_crossing();
     test_end();

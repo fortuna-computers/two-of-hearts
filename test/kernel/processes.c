@@ -2,9 +2,11 @@
 #include <stdlib.h>
 
 #include "log.h"
+#include "module.h"
 #include "platform_limits.h"
 #include "process.h"
 #include "process/start-memory.h"
+#include "resolver.h"
 #include "test.h"
 
 #define MANY 20
@@ -303,8 +305,9 @@ static void test_crashed(void)
 #else
     check_crash("bad-write", "write to 0x8, in crash, bad-write.c:8", true);
 #endif
-    check_crash("log-bad-address", "bad address 0x8 in call 3 (log)", true);
+    check_crash("log-bad-address", "bad address 0x8 in call 10 (stream_write)", true);
     check_crash("call-unknown", "unknown call 77", true);
+    check_crash("call-log", "unknown call 3", true);
     check_crash("call-zero", "unknown call 0", true);
     check_crash("call-negative", "unknown call -1", true);
 
@@ -436,8 +439,9 @@ static void test_log(void)
     memset(xs, 'x', 200);
     xs[200] = '\0';
     CHECK(count_lines(" texts: constant") == 1);
-    CHECK(count_lines(" texts: ") == 2);
-    CHECK(count_lines(" texts: two?lines") == 1);
+    CHECK(count_lines(" texts: ") == 0); /* empty lines are ignored */
+    CHECK(count_lines(" texts: two") == 1 && count_lines(" texts: lines") == 1);
+    CHECK(count_lines(" texts: a?zero") == 1);
     CHECK(count_lines(" texts: end") == 1);
     CHECK(count_lines("xxx...") == 2); /* 256 and 257 don't fit beside the name */
 
@@ -588,7 +592,8 @@ void kernel_main(void)
     CHECK(log_text != NULL);
     if (!log_text)
         test_end();
-    processes_init();
+    resolver_init();
+    modules_init();
     test_finished();
     test_not_started();
     test_arguments();

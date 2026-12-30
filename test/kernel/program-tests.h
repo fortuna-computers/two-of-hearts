@@ -4,10 +4,9 @@
 
 #include "process-tests.h"
 
-#include "ipc.h"
 #include "log.h"
+#include "module.h"
 #include "platform_limits.h"
-#include "ramdisk.h"
 #include "resolver.h"
 
 typedef struct {
@@ -26,14 +25,10 @@ static inline void program_tests_init(const char *name)
 {
     log_text = mem_alloc(LOG_SIZE + 1);
     CHECK(log_text != NULL);
-    processes_init();
-    program_name = name;
-    program = program_file(name, &program_size); /* on the board it registers the resolver and /rom */
-#ifndef ESP_PLATFORM
     resolver_init();
-#endif
-    ramdisk_init();
-    ipc_init();
+    modules_init();
+    program_name = name;
+    program = program_file(name, &program_size);
 }
 
 static inline void on_end(int number, const ProcessEnd *end, void *arg)

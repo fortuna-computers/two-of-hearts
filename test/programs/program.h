@@ -31,10 +31,9 @@ static inline void sleep_ms(uint32_t ms)
     kernel_call(CALL_RES_WAIT, 0, 0, (long)ms, 0, 0, 0); /* res_wait for nothing */
 }
 
-static inline void log_text(const char *text, size_t size)
-{
-    kernel_call(CALL_LOG, (long)text, (long)size, 0, 0, 0, 0);
-}
+/* Writes in /dev/log, which the first call opens, and exits with 99 if it can't. In a program with several
+ * threads, main must log once before it starts them; LOG("") is enough. */
+void log_text(const char *text, size_t size);
 
 static inline Error process_start(const ProcessDescription *description, int *number)
 {

@@ -335,5 +335,5 @@ It is woken by `resolver_ready`, the end of a turn that it was refused, `resolve
 Then it looks again, since another thread may have been faster.
 
 `waits_set_stopped` gives the function that says whether the program of a thread is being stopped, asked
-before each sleep. Whoever stops the program wakes the thread. The
+before each sleep, and before each further piece of a long write. Whoever stops the program wakes the thread. The
 [module `process`](process.md#what-a-program-has-open) gives it. It is also true for a thread whose handle was closed.

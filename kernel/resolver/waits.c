@@ -18,6 +18,13 @@ void waits_set_stopped(bool (*stopped)(void))
     atomic_store(&is_stopped, stopped);
 }
 
+bool waits_is_stopped(void)
+{
+    bool (*stopped)(void) = atomic_load(&is_stopped);
+
+    return stopped && stopped();
+}
+
 /* ---- Waking. With the lock ---- */
 
 static void wake(Waiter *w)
@@ -145,11 +152,10 @@ Error waits_sleep(Waiter *waiter)
     if (!waiter->thread)
         kernel_crash("a wait for a stream in a thread that thread_create didn't make");
     for (;;) {
-        bool (*stopped)(void) = atomic_load(&is_stopped);
         bool woken = take_wake(waiter);
         uint64_t now = time_now_us();
 
-        if (stopped && stopped())
+        if (waits_is_stopped())
             return ERROR_STOPPED;
         /* Woken too late: one last try, or wakes that bring nothing would go beyond the limit. */
         waiter->over = now >= waiter->end_us;

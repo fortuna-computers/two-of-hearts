@@ -4,8 +4,10 @@
 #include "kernel.h"
 #include "kshell.h"
 #include "log.h"
+#include "module.h"
 #include "part.h"
 #include "process.h"
+#include "resolver.h"
 #include "script-user.h"
 
 /* ---- The computer ---- */
@@ -39,7 +41,8 @@ static Part starter = { .name = "starter", .actions = actions };
 
 static void run_computer(void)
 {
-    processes_init();
+    resolver_init();
+    modules_init();
     part_register(&starter);
     drivers_start(platform_drivers);
     kshell_init();

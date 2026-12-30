@@ -9,10 +9,10 @@ call and six values, and gives one value back. Everything else a program knows, 
 functions of its library, is built on it.
 
 ```
-program:   log_text("hi", 2)
-             kernel_call(3, address, 2, 0, 0, 0, 0)
+program:   stream_close(stream)
+             kernel_call(7, stream, 0, 0, 0, 0, 0)
 gate:      ------------------------------------------
-kernel:    call_handle -> call 3 -> call_log
+kernel:    call_handle -> call 7 -> call_stream_close
 ```
 
 On the emulator, the gate is a function whose address the program receives when it starts, so
@@ -26,13 +26,13 @@ platform's part.
 ## The numbers
 
 They are in `kernel/calls.h`, which programs include too. A number is never used again for
-another call: 2 was `sleep`, now [res_wait](#call-36-res_wait). Until the SDK exists, they may still change; from then on they are permanent,
+another call: 2 was `sleep`, now [res_wait](#call-36-res_wait), and 3 was `log`, now
+a write to [`/dev/log`](system.md#devlog). Until the SDK exists, they may still change; from then on they are permanent,
 since programs already compiled have them inside.
 
 | Number | Name | What it does |
 |---|---|---|
 | 1 | [exit](#call-1-exit) | ends the program |
-| 3 | [log](#call-3-log) | writes a line in the log |
 | 4 | [introspect](#call-4-introspect) | looks into a driver or module, only for debugging |
 | 5 | [process_start](#call-5-process_start) | starts another program |
 | 6 | [stream_open](#call-6-stream_open) | opens a path as a stream |
@@ -91,7 +91,7 @@ all the bytes must be in the program's variables, its constants (only for readin
 stack or a block that it has [mapped](block.md#from-a-program). If they aren't, the call does nothing more, and the program ends as a crash:
 
 ```
-3.120 program: ERROR: hello (3) crashed: bad address 0x8 in call 3 (log)
+3.120 program: ERROR: hello (3) crashed: bad address 0x8 in call 10 (stream_write)
 ```
 
 With size 0, any address is good.
@@ -131,19 +131,6 @@ Ends the program, from any function. The same as returning from `main`.
 - Arguments: the result, an `int`.
 - Result: never returns.
 - Errors: none.
-
-## Call 3: log
-
-Writes a line in the [kernel's log](kernel-log.md), with the program's name as the part that
-is talking. Temporary: `/dev/log` will replace it.
-
-- Arguments: the text's address and its size in bytes. No zero is needed at the end; if there
-  is one inside, the text ends there.
-- Result: 0.
-- Errors: a bad address ends the program.
-
-As every line of the log, it is cut at 256 bytes, name included, and its control characters
-become `?`.
 
 ## Call 4: introspect
 

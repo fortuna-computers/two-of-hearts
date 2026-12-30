@@ -580,6 +580,7 @@ answers `ERROR_GONE`, until somebody registers a name in it again.
 - [`processes_start_thread`](#processes_start_thread): starts the module's thread.
 - [`process_start_file`](#process_start_file): starts a program that is in memory.
 - [`process_start_from`](#process_start_from): starts one by the path of its file, as programs do.
+- [`process_own_name`](#process_own_name): the name of the one that is running.
 - [`process_end`](#process_end): ends one.
 - [`process_add_module`](#process_add_module): puts a module of the kernel in `/proc`.
 - [`process_forget_all`](#process_forget_all): closes and ends all that a module had.
@@ -724,6 +725,28 @@ part of the path, without `.prog`, cut to 31 bytes.
 A parent that is stopped while the file is read starts nothing: that is looked at every 64 KB.
 
 Any file with a program in it can be started: the "executable" mark isn't asked for.
+
+## process_own_name
+
+### Synopsis
+
+```c fragment
+bool process_own_name(char *name, size_t size);
+```
+
+### Description
+
+Copies the name of the program that the current thread runs. For a module that wants to know who called it, since the
+functions of a module run in the thread of the program.
+
+### Parameters
+
+- `name`: receives it.
+- `size`: its bytes. `PROCESS_NAME_SIZE` is enough for any; with less it is cut.
+
+### Return value
+
+True, or false in a thread that runs no program; then `name` stays as it was.
 
 ## process_end
 

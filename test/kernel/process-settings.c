@@ -2,6 +2,8 @@
 #include "process-tests.h"
 
 #include "process/process_internal.h"
+#include "module.h"
+#include "resolver.h"
 
 #define ROUNDS 2000
 
@@ -185,12 +187,9 @@ static void test_many(void)
 
 void kernel_main(void)
 {
-    processes_init();
-    file = program_file("sleep-forever", &file_size); /* on the board this registers the resolver and /rom */
-#ifndef ESP_PLATFORM
     resolver_init();
-#endif
-    process_folder_init();
+    modules_init();
+    file = program_file("sleep-forever", &file_size);
 
     test_values();
     test_refused();

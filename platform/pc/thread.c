@@ -271,6 +271,15 @@ Thread *thread_create(const char *name, void (*run)(void *), void *arg,
     return thread_create_for(NULL, name, run, arg, stack, priority);
 }
 
+const char *thread_own_name(void)
+{
+    static _Thread_local char name[16]; /* Linux's limit */
+
+    if (self)
+        return self->name;
+    return pthread_getname_np(pthread_self(), name, sizeof name) == 0 && name[0] ? name : "?";
+}
+
 Thread *thread_self(void)
 {
     return self;

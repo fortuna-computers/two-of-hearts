@@ -323,7 +323,6 @@ static void test_computer_stops(void)
 void kernel_main(void)
 {
     program_tests_init("replace");
-    process_folder_init();
     processes_start_thread();
     CHECK(resolver_add("slow", open_slow, NULL));
     put_file(PROGRAM);

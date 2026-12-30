@@ -1,11 +1,12 @@
 /* A restart through /dev/power, on the board. The argument says which part of the test: "restart" sets
- * the time and restarts, and "kept" comes after it. */
+ * the time and restarts, and "kept" comes after it. In "program", a program restarts the board. */
 #include "build/tests.h"
 #include "database.h"
 #include "driver.h"
 #include "log.h"
 #include "module.h"
 #include "nano.h"
+#include "process.h"
 #include "stream.h"
 #include "test.h"
 
@@ -33,6 +34,16 @@ static void check_clock(void)
     log_info("test", "%lld us since the time was set", (long long)(time - NOON));
 }
 
+static void run_restart(void)
+{
+    size_t size;
+    int number;
+    void *file = program_file("restart", &size);
+
+    CHECK(process_start_file("restart", file, size, NULL, NULL, NULL, &number) == CODE_OK);
+    mem_free(file);
+}
+
 void kernel_main(void)
 {
     Stream *power;
@@ -44,6 +55,10 @@ void kernel_main(void)
         set_clock();
         CHECK(stream_open("/dev/power", OPEN_WRITE, &power, 0) == OK);
         CHECK(stream_write(power, "restart\n", 8, NULL, 0) == OK);
+        thread_sleep(10000);
+        CHECK(!"it restarted");
+    } else if (strcmp(test_argument, "program") == 0) {
+        run_restart();
         thread_sleep(10000);
         CHECK(!"it restarted");
     } else {

@@ -11,6 +11,7 @@
 #include "part.h"
 #include "platform.h"
 #include "platform_limits.h"
+#include "process.h"
 #include "resolver.h"
 #include "resolver/folder.h"
 
@@ -283,14 +284,67 @@ static Error read_log(Resource *resource, uint64_t *position, void *to, size_t s
     return log_read_from(position, to, size, got);
 }
 
-/* Without readers, logging costs nothing more. */
+/* What one write takes of a text: whole lines, and about this much, so that a program that is stopped doesn't
+ * have to finish it. A longer line is taken whole. */
+#define TAKEN_AT_ONCE 4096
+
+static size_t whole_lines(const char *text, size_t size)
+{
+    size_t length = TAKEN_AT_ONCE;
+
+    if (size <= TAKEN_AT_ONCE)
+        return size;
+    while (length > 0 && text[length - 1] != '\n')
+        length--;
+    if (length > 0)
+        return length;
+    const char *end = memchr(text + TAKEN_AT_ONCE, '\n', size - TAKEN_AT_ONCE);
+    return end ? (size_t)(end - text) + 1 : size;
+}
+
+static void log_one_line(const char *name, const char *line, size_t length)
+{
+    char text[LOG_LINE_MAX + 1]; /* one byte more than fits is enough for the log to see that it must cut */
+
+    if (length > sizeof text)
+        length = sizeof text;
+    for (size_t i = 0; i < length; i++)
+        text[i] = line[i] ? line[i] : '?'; /* a zero would end it */
+    log_info(name, "%.*s", (int)length, text);
+}
+
+static Error write_log(Resource *resource, const void *from, size_t size, size_t *written)
+{
+    char program[PROCESS_NAME_SIZE];
+    const char *name = process_own_name(program, sizeof program) ? program : thread_own_name();
+    const char *line = from;
+
+    (void)resource;
+    if (!from)
+        return OK; /* there is always room */
+    *written = whole_lines(from, size);
+    for (size_t left = *written; left > 0;) {
+        const char *end = memchr(line, '\n', left);
+        size_t length = end ? (size_t)(end - line) : left;
+
+        if (length > 0)
+            log_one_line(name, line, length);
+        length += end != NULL;
+        line += length;
+        left -= length;
+    }
+    return OK;
+}
+
+/* While nobody has it open, logging costs nothing more. */
 static void close_log(Resource *resource)
 {
     (void)resource;
     log_set_listener(NULL);
 }
 
-static Resource log_resource = { .type = RESOURCE_STREAM, .read = read_log, .close = close_log };
+static Resource log_resource = { .type = RESOURCE_STREAM, .read = read_log, .write = write_log,
+                                 .close = close_log };
 
 static void wake_log_readers(void)
 {
@@ -320,7 +374,7 @@ static const SmallDevice small_devices[] = {
     { "power", &power_resource, ERROR_NOT_SUPPORTED, OK, NULL },
     { "random", &random_resource, OK, ERROR_FILE_READ_ONLY, NULL },
     { "null", &null_resource, OK, OK, NULL },
-    { "log", &log_resource, OK, ERROR_NOT_SUPPORTED, listen_to_log },
+    { "log", &log_resource, OK, OK, listen_to_log },
 };
 
 static Error open_small_device(void *instance, const char *inside, unsigned how, Resource **resource)

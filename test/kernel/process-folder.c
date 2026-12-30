@@ -4,9 +4,10 @@
 #include "block.h"
 #include "clock.h"
 #include "log.h"
+#include "module.h"
 #include "platform_limits.h"
 #include "process/process_internal.h"
-#include "ramdisk.h"
+#include "resolver.h"
 
 #define MOST_LISTED 8
 #define ROUNDS 1000
@@ -139,7 +140,7 @@ static void test_names(void)
     CHECK(open_error(zero, OPEN_READ) == ERROR_FILE_NOT_FOUND);
     CHECK(open_error(path_of(a, "/info"), OPEN_WRITE | OPEN_NEW) == ERROR_FILE_EXISTS);
 
-    folder_date_to_text(clock_now(), date); /* without a clock it is always the same */
+    folder_date_to_text(clock_now(), date);
     Database *db = open_db("/proc", OPEN_READ);
     CHECK(text_is(db, key_of(a, "/type"), "folder"));
     CHECK(text_is(db, key_of(a, "/date"), date));
@@ -510,14 +511,11 @@ void kernel_main(void)
 {
     Block *file;
 
-    processes_init();
-    for (size_t i = 0; i < sizeof programs / sizeof programs[0]; i++)
-        files[i] = program_file(programs[i], &sizes[i]); /* on the board this registers the resolver and /rom */
-#ifndef ESP_PLATFORM
     resolver_init();
-#endif
-    ramdisk_init();
-    process_folder_init();
+    modules_init();
+    clock_set_source(NULL); /* always the same time, to compare dates */
+    for (size_t i = 0; i < sizeof programs / sizeof programs[0]; i++)
+        files[i] = program_file(programs[i], &sizes[i]);
     CHECK(resolver_add("own", open_own, NULL));
     CHECK(block_open("/tmp/sleep.prog", OPEN_WRITE | OPEN_CREATE, &file) == OK);
     CHECK(block_write(file, 0, files[SLEEPS], sizes[SLEEPS], NULL) == OK && block_close(file) == OK);

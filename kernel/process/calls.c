@@ -2,26 +2,12 @@
 #include "calls.h"
 
 #include "introspection.h"
-#include "log.h"
 #include "process_internal.h"
 #include "program-memory.h"
 
 static long call_exit(ProcessThread *thread, const long args[6])
 {
     process_finish(thread->process, (int)args[0]);
-    return 0;
-}
-
-static long call_log(ProcessThread *thread, const long args[6])
-{
-    const char *text = (const char *)args[0];
-    size_t size = (size_t)args[1];
-
-    if (!process_memory_ok(thread, text, size, false))
-        return 0;
-    /* One byte more than fits is enough for the log to see that it must cut. */
-    int length = size > LOG_LINE_MAX ? LOG_LINE_MAX + 1 : (int)size;
-    log_info(thread->process->name, "%.*s", length, text);
     return 0;
 }
 
@@ -56,7 +42,6 @@ static const struct {
     long (*run)(ProcessThread *thread, const long args[6]);
 } calls[] = {
     [CALL_EXIT] = { "exit", call_exit },
-    [CALL_LOG] = { "log", call_log },
     [CALL_INTROSPECT] = { "introspect", call_introspect },
     [CALL_PROCESS_START] = { "process_start", call_process_start },
     [CALL_STREAM_OPEN] = { "stream_open", call_stream_open },

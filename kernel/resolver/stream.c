@@ -421,6 +421,8 @@ static Error wait_and_write(Stream *s, const char *sender, const void *from, siz
             break;
         if (e == ERROR_NOTHING_NOW)
             e = waits_sleep(&waiter);
+        else if (e == OK && waits_is_stopped())
+            e = ERROR_STOPPED;
         if (e != OK)
             break;
     }

@@ -9,10 +9,12 @@
 #include "kshell.h"
 #include "link-user.h"
 #include "log.h"
+#include "module.h"
 #include "part.h"
 #include "part_internal.h"
 #include "pc.h"
 #include "process.h"
+#include "resolver.h"
 
 /* ---- The computers ---- */
 
@@ -243,7 +245,8 @@ static void start_kernel(bool with_drivers)
     size_t size;
     int number;
 
-    processes_init();
+    resolver_init();
+    modules_init();
     lock_init(&things_lock);
     part_register(&things);
     part_register(&damaged);

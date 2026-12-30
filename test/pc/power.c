@@ -1,5 +1,5 @@
-/* Three restarts: through /dev/power, through it twice at once, and through it together with
- * kernel_restart. Each run counts itself in a file, and the time that the first one set must still be
+/* Four restarts: through /dev/power, through it twice at once, through it together with
+ * kernel_restart, and through it by a program. Each run counts itself in a file, and the time that the first one set must still be
  * there. test/pc/emulator.sh runs it, with --dir, and counts the restarts. */
 #include <fcntl.h>
 #include <limits.h>
@@ -12,6 +12,7 @@
 #include "log.h"
 #include "module.h"
 #include "pc.h"
+#include "process.h"
 #include "stream.h"
 #include "test.h"
 
@@ -66,6 +67,16 @@ static void ask_in_thread(char *word)
     CHECK(thread_create("ask", ask_power, word, STACK, PRIORITY_NORMAL) != NULL);
 }
 
+static void run_restart(void)
+{
+    size_t size;
+    int number;
+    void *file = program_file("restart", &size);
+
+    CHECK(process_start_file("restart", file, size, NULL, NULL, NULL, &number) == CODE_OK);
+    mem_free(file);
+}
+
 void kernel_main(void)
 {
     int run = count_run();
@@ -77,11 +88,14 @@ void kernel_main(void)
     if (run == 0)
         set_clock();
     check_clock();
-    if (run == 3 || atomic_load(&test_failures)) {
+    if (run == 4 || atomic_load(&test_failures)) {
         kernel_stop();
         exit(atomic_load(&test_failures) != 0);
     }
-    ask_in_thread("restart");
+    if (run == 3)
+        run_restart();
+    else
+        ask_in_thread("restart");
     if (run == 1)
         ask_in_thread("restart\n");
     if (run == 2)
