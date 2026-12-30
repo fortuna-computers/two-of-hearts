@@ -22,7 +22,7 @@
 static Lock radio_lock; /* covers all of it */
 static struct {
     bool on, searching, pairing, number_required;
-    unsigned searches, seconds, pairings;
+    unsigned starts, searches, seconds, pairings;
     BluetoothAddress address; /* of the last pairing */
     unsigned count, lists;    /* the list, and how many came */
     BluetoothPairing list[PAIRED_MAX];
@@ -123,7 +123,18 @@ static Device *device;
 static Error start_radio(void)
 {
     device = device_add(&radio_driver.common, "a radio", NULL);
+    lock(&radio_lock);
+    radio.starts++;
+    unlock(&radio_lock);
     return device ? OK : ERROR_NO_MEMORY;
+}
+
+static unsigned starts(void)
+{
+    lock(&radio_lock);
+    unsigned count = radio.starts;
+    unlock(&radio_lock);
+    return count;
 }
 
 static bool is_searching(void)
@@ -138,6 +149,15 @@ static bool is_pairing(void)
 {
     lock(&radio_lock);
     bool is = radio.pairing;
+    unlock(&radio_lock);
+    return is;
+}
+
+/* Is it at a pairing, and with this one? */
+static bool is_pairing_with(unsigned number)
+{
+    lock(&radio_lock);
+    bool is = radio.pairing && radio.address.bytes[5] == number;
     unlock(&radio_lock);
     return is;
 }
@@ -596,15 +616,16 @@ static void test_failing(void)
     CHECK(driver_restart(&radio_driver.common) == OK && failed_with(1, "the radio stopped"));
     WAIT_SOON(radio_has(0));
     found(1, "RK302", BLUETOOTH_KEYBOARD, -70);
+    unsigned before = starts();
     lock(&radio_lock);
     radio.pair_error = ERROR_NO_ANSWER;
     unlock(&radio_lock);
     CHECK(add(1) == OK);
-    WAIT_SOON(state_is(1, "failed") && radio_has(0));
-    CHECK(state_is(1, "failed"));
+    /* The radio has nothing before the restart too, so the start is what tells that it is over. */
+    WAIT_SOON(starts() > before && radio_has(0));
+    CHECK(starts() > before && radio_has(0) && state_is(1, "failed"));
 
     /* At last. */
-    WAIT_SOON(radio_has(0));
     pair_well(1);
     CHECK(type_error(paired, key(1, "error")) == ERROR_NOT_FOUND && forget(1) == OK);
     WAIT_SOON(radio_has(0) && saved_count() == 0);
@@ -619,8 +640,8 @@ static void test_given_up(void)
     start_pairing(1);
     unsigned before = lists();
     CHECK(forget(1) == OK && count_in(paired) == 0 && add(2) == OK && state_is(2, "pairing"));
-    WAIT_SOON(is_pairing() && radio.address.bytes[5] == 2);
-    CHECK(is_pairing() && lists() > before); /* the driver disconnects the first, if it was too late */
+    WAIT_SOON(is_pairing_with(2));
+    CHECK(is_pairing_with(2) && lists() > before); /* the driver disconnects the first, if it was too late */
     end_well(2, "two");
     CHECK(state_is(2, "connected") && forget(2) == OK);
     bluetooth_type_number_event(device, 5);

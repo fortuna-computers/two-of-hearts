@@ -1009,14 +1009,28 @@ static void ask_all_to_stop(void)
     }
 }
 
+/* Refuses new programs, and in the same moment ends those that don't answer "stop": one that found itself
+ * refused before it was stopped could return by itself, as if it had finished. */
+static void refuse_and_stop(void)
+{
+    lock(&processes_lock);
+    atomic_store(&stopping, true);
+    for (Process *process = processes; process; process = process->next)
+        if (!process->ended && !process->module && !process->answers_stop)
+            stop_locked(process);
+    unlock(&processes_lock);
+}
+
 void processes_end(void)
 {
+    if (!atomic_load(&initialized)) {
+        atomic_store(&stopping, true);
+        /* In this order: processes_init may be running now. */
+        if (!atomic_load(&initialized))
+            return;
+    }
 
-    /* In this order: processes_init may be running now. */
-    atomic_store(&stopping, true);
-    if (!atomic_load(&initialized))
-        return;
-
+    refuse_and_stop();
     ask_all_to_stop();
     continue_all();
 

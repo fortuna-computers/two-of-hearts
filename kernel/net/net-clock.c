@@ -234,7 +234,7 @@ static void run_clock(void *arg)
             wait_ms = first_wait_ms;
         }
         strcpy(server, net_settings.clock_server);
-        uint32_t most_ms = most_wait_ms, success_ms = again_ms;
+        uint32_t first_ms = first_wait_ms, most_ms = most_wait_ms, success_ms = again_ms;
         unlock(&net_lock);
 
         uint64_t now_us = time_now_us();
@@ -243,7 +243,7 @@ static void run_clock(void *arg)
         } else if (now_us < next_us) {
             thread_sleep((uint32_t)((next_us - now_us + 999) / 1000));
         } else if (set_from(server)) {
-            wait_ms = first_wait_ms;
+            wait_ms = first_ms;
             next_us = time_now_us() + (uint64_t)success_ms * 1000;
         } else {
             next_us = time_now_us() + (uint64_t)wait_ms * 1000;
