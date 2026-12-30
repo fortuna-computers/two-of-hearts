@@ -46,3 +46,11 @@ Behavior: `doc/internals/bluetooth.md`.
   - The signal isn't kept. Why: it means nothing later, and would make equal lists differ.
   - A driver that doesn't take the list still gets the radio turned on. Why: searching works without it.
   - The thread has a flag for "something changed", besides the wake. Why: what it calls also sleeps (`resolver_remove`, `driver_retry`) and takes the wake; ThreadSanitizer's run lost one.
+- **2026-12-30, How searching and pairing are built (7.16.2).** (Claude's picks.)
+  - Adding with the radio off, or one that is connected, is `ERROR_BAD_REQUEST` also if it isn't in `nearby`. Why: it never is then, and "not found" would hide the reason.
+  - Changing a value inside an entry stays `ERROR_NOT_SUPPORTED`; what isn't an address is `ERROR_BAD_REQUEST`.
+  - A number is required or not as the peer was when it was added, not when the driver begins. Why: that is when it was held close.
+  - The driver gets the list again after every pairing, also a failed one. Why: it then disconnects one that was paired after it was given up, and has the earlier pairing of one that was tried again.
+  - Pairing again puts the entry last. Why: the start without a keyboard forgets the oldest.
+  - If the old list could only be read after the start, the first save puts it in front of the new one. Why: a passing fault of the NVRAM would otherwise lose the pairings.
+  - The part shows `state` for each of `paired`, not `connected`. Why: the list also has those that are being paired, or failed.
