@@ -134,6 +134,12 @@ Each task adds its files.
   - The C type of each number is a letter in the table of functions, checked in one place. Why: no function can forget it.
   - In the test build the action `start` puts the link in `/proc`. Why: there the link starts before the programs.
   - The table of signatures has no pointers. Why: on the PC such a table counts as variables, and the budget of `make test-small` was 535 bytes short.
+- **2026-12-29, Small choices of the calls for databases, programs and copies (3.5.3.2).** (Claude.)
+  - In a listing the name and the text share the room of the answer: `db_keys_next` is tried with room for the longest file name, and again with less for the name if the text didn't fit. Why: a name of 255 characters can have 765 bytes, and must be listed; the plan had room for 255 bytes.
+  - A copy that begins just after its link ended is cancelled at once (`job_start` in `kernel/process/jobs.c`). Why: `process_forget_all` had already looked, so it would go on to its end, and the next PC would wait for it.
+  - A `bool` must be 0 or 1. Why: any other number is a mistake of the PC's program.
+  - `process_number` gives the number of a `Process`. Why: `process_start_from` takes a number, and the calls get the `Process`.
+  - Measured on the board: the threads that carry out the requests used at most 4.4 KB of their 16, starting a program, copying a folder, and with databases in TOML and JSON.
 
 ## Measured on the cable (3.5.2 and 3.3, 2026-12-27)
 
