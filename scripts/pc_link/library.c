@@ -81,6 +81,8 @@ const char *library_error_name(Error e)
     NAME(ERROR_NOT_A_PROGRAM);
     NAME(ERROR_OTHER_PLATFORM);
     NAME(ERROR_CANCELLED);
+    NAME(ERROR_TOO_MANY_OPEN);
+    NAME(ERROR_SOUND_FORMAT);
     }
 #undef NAME
     return NULL;

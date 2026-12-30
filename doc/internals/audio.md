@@ -1,8 +1,14 @@
 # Audio
 
-The code of the kernel module `audio` is in `kernel/audio/`. Of it, the synthesizer, the instruments and
-the reading of MIDI messages are built, with their tests: no program can play a sound yet.
+The kernel module `audio` (`kernel/audio/`) plays what programs write in `/dev/audio`, all at once. So far
+that is `/dev/audio/data`, for samples. The synthesizer, the instruments and the reading of MIDI messages are
+built too, but nothing uses them yet.
 
+- [/dev/audio/data](#devaudiodata)
+- [Without a speaker](#without-a-speaker)
+- [The mixer](#the-mixer)
+- [Looking at it](#looking-at-it)
+- [The synthesizer](#the-synthesizer)
 - [Instruments](#instruments)
 - [The waves](#the-waves)
 - [Two waves](#two-waves)
@@ -17,6 +23,91 @@ the reading of MIDI messages are built, with their tests: no program can play a 
 - [midi.h](#midih)
 - [Inside](#inside)
 - [Tests](#tests)
+
+## /dev/audio/data
+
+Whoever writes a WAV file there is heard. Each open is a stream of its own, with its own format, so
+programs, or one program, can play several at once.
+
+```c fragment
+Stream *song, *sound;
+char piece[4096];
+size_t got;
+
+stream_open("/sd/song.wav", OPEN_READ, &song, 0);
+stream_open("/dev/audio/data", OPEN_WRITE, &sound, 0);
+while (stream_read(song, piece, sizeof piece, &got, FOREVER) == OK)
+    stream_write(sound, piece, got, NULL, FOREVER);
+stream_close(sound); /* what was written plays to its end */
+```
+
+A program that makes the samples, and doesn't know how many there will be, writes a header with the largest
+size. It then means "until the close":
+
+```c fragment
+/* 48,000 samples a second, one channel, 16 bits */
+static const uint8_t header[] =
+    "RIFF\0\0\0\0WAVEfmt \x10\0\0\0\1\0\1\0\x80\xbb\0\0"
+    "\0\x77\1\0\2\0\x10\0data\xff\xff\xff\xff";
+
+stream_write(sound, header, sizeof header - 1, NULL, FOREVER);
+while (playing)
+    stream_write(sound, samples, make_samples(samples), NULL, FOREVER);
+stream_close(sound);
+```
+
+- **What it plays**: samples of 8 or 16 bits, without compression, in 1 or 2 channels, 8,000 to 48,000 a
+  second. Anything else is `ERROR_SOUND_FORMAT`, from the write that completes the wrong part of the header,
+  and from each one after it.
+- **The header** can be cut anywhere. Parts other than `fmt ` and `data` are skipped. The size of the whole
+  file and the bytes in a second aren't looked at.
+- **After the samples**, as many as `data` says, the rest is taken and thrown away. Half a sample at the end,
+  too.
+- **It holds 200 ms.** A write waits while it is full, so a player needs no clock.
+- **It begins to play** when it has 20 ms, or all that will come. One that runs dry is silent until it has
+  20 ms again. At its end, and when it runs dry, the sound goes to 0 in 1 ms, so that it doesn't click.
+- **The close** never waits, and what was written still plays to its end. A flush does nothing.
+- **Another rate** than the speaker's becomes a straight line between each two samples. Two channels become
+  their average.
+
+| Error | |
+|---|---|
+| `ERROR_TOO_MANY_OPEN` | from the open: 8 streams (`AUDIO_SAMPLE_STREAMS`) are open, or still play after their close |
+| `ERROR_NOT_SUPPORTED` | from the open: without `OPEN_WRITE`. So `do resolver find` can't look at it |
+| `ERROR_NO_MEMORY` | from the first open, or from the write that completes the header |
+| `ERROR_SOUND_FORMAT` | from a write, as above |
+
+What is heard comes 30 ms after it was taken from the stream, on the Nano and in the emulator: the driver
+holds that much.
+
+## Without a speaker
+
+Programs notice nothing when the driver restarts, fails, is borrowed, or was never there. Their samples are
+taken at the same pace, and thrown away. When it is back, it gets its volume (70) and what plays goes on.
+
+After 2 seconds of silence the speaker's amplifier goes off. A stream that is open but dry is silence.
+
+## The mixer
+
+It adds up all that plays. If the sum is louder than the speaker can play, it turns all of it down for a
+moment: what is too loud is never cut.
+
+- Down: at once, before the first sample that is too loud, in a line from the beginning of the piece.
+- Up again: in a line, from silence to full in 200 ms.
+
+## Looking at it
+
+The [part](parts.md) `audio` has these values:
+
+| | |
+|---|---|
+| `streams` | how many streams of samples programs have open |
+| `playing` | something is heard, or was 2 seconds ago |
+| `gaps` | how many times a piece came too late for the speaker |
+| `busiest_us` | the most time that a piece took to make, of the 5 ms it plays |
+| `limited` | how many pieces the mixer turned down |
+
+## The synthesizer
 
 The synthesizer turns notes into samples, with instruments made of the same numbers as those of the AdLib
 sound card, so instruments made for it can be used. It follows how that card's chip works, without being an
@@ -463,7 +554,21 @@ Writes [the message](#a-programs-own-instrument) that hands over an instrument. 
 
 ## Inside
 
-All the arithmetic is with integers. `synth-tables.c` has the quarter of a sine, as quietness, and the powers
+The thread `audio` is created at the first open, with the module's memory, and both stay. While something
+plays, it makes one piece for each that the driver ends, and it alone calls the driver. The events of the
+driver, maybe in an interrupt, only count and wake it. A stream's `write` copies into the stream's ring, and
+the thread converts from there, so a write never waits for the arithmetic.
+
+| File | |
+|---|---|
+| `audio.c` | `/dev/audio`, the thread, and the driver |
+| `samples.c` | the streams of `data`: their rings, and the conversion |
+| `wav.c` | the header, byte by byte |
+| `mixer.c` | the sum, turned down if needed |
+
+`audio_lock` covers what they share; the thread takes it for one stream at a time.
+
+In the synthesizer, all the arithmetic is with integers. `synth-tables.c` has the quarter of a sine, as quietness, and the powers
 of two that turn quietness into a number to multiply by. From them `synth_init` makes a period of 1024 points
 of each wave.
 
@@ -474,6 +579,10 @@ On the Nano `synth.c` is compiled for speed (`-O2`, in `platform/nano/kernel.cma
 
 ## Tests
 
+- `test/kernel/audio-samples.c` writes to `/dev/audio/data`, with a driver whose pieces end when the test says
+  (`audio-driver.h`): what is heard, waiting, many streams, and a driver that leaves or fails.
+  `audio-wav.c` and `audio-mixer.c` test those two alone.
+- `test/pc/audio.c` runs the whole kernel, and looks for what was written in the emulator's sound file.
 - `test/kernel/audio-synth.c` measures the sound: pitch, waves, envelopes, loudness and voices. Only in the
   emulator: it is too large, and too slow, for the board.
 - `test/kernel/audio-same.c` compares a checksum of the samples of 500 random notes, on both, so the board
@@ -482,4 +591,5 @@ On the Nano `synth.c` is compiled for speed (`-O2`, in `platform/nano/kernel.cma
   Only in the emulator, too: the board has no room for it, and gives a test 30 s.
 - `test/nano/audio-speed.c` measures the time of 5 ms of sound with all the voices, while the drivers run.
   The average must be under 1,000 µs, or 1,250 if there is only noise. A chord of 16 double instruments of
-  MIDI takes 873 µs.
+  MIDI takes 873 µs. With 4 streams of samples at 44,100 stereo it must be under 250 µs, and takes 245. It
+  also plays those 4 for 10 s while the card is read, without a gap.

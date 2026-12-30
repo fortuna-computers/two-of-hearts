@@ -25,16 +25,23 @@ How it works: `doc/internals/audio.md`.
 
 | File | What it has |
 |---|---|
+| `kernel/audio/audio.h`, `audio.c` | `/dev/audio`, the thread, the driver's calls and events, the part |
+| `kernel/audio/samples.h`, `samples.c` | The streams of `data`: ring, conversion, their places |
+| `kernel/audio/wav.h`, `wav.c` | The header of a WAV, byte by byte |
+| `kernel/audio/mixer.h`, `mixer.c` | The sum to a piece for the speaker, turned down if too loud |
 | `kernel/audio/synth.h`, `synth.c` | The synthesizer: `Instrument`, voices, envelopes, and `run_waves`, where the time goes |
 | `kernel/audio/synth-tables.h`, `synth-tables.c` | The quarter of a sine and the powers of two |
 | `kernel/audio/midi.h`, `midi.c` | A stream of MIDI messages to notes: channels, pedal, a program's own instruments |
 | `kernel/audio/instruments.h`, `instruments.c` | MIDI's instruments and drums. Made by `scripts/instruments.py` from `third_party/freedoom-genmidi` |
 | `kernel/audio/our-instruments.c` | The beep (bank 1) and the cabasa |
 | `test/kernel/audio-sound.h` | How a test measures samples |
+| `test/kernel/audio-driver.h` | A speaker whose pieces end when the test says |
+| `test/kernel/audio-samples.c`, `audio-wav.c`, `audio-mixer.c` | `data`, from the write to the speaker; the header; the mixer |
+| `test/pc/audio.c` | The whole kernel, into the sound file |
 | `test/kernel/audio-midi.c` | Each message, and every instrument. Only in the emulator |
 | `test/kernel/audio-synth.c` | The sound, measured. Only in the emulator |
 | `test/kernel/audio-same.c` | The board gives the same samples: a checksum |
-| `test/nano/audio-speed.c` | The time of a piece with all the voices |
+| `test/nano/audio-speed.c` | The time of a piece: all the voices, and 4 streams; no gap while the card is read |
 
 ## Decisions
 

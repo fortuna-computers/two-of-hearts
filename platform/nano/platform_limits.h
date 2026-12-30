@@ -20,9 +20,12 @@
 /* ---- Sound ---- */
 
 #define AUDIO_VOICES 32 /* a note takes one, or two if its instrument is double */
+#define AUDIO_SAMPLE_STREAMS 8 /* of /dev/audio/data at once, those that only play to their end too */
+#define AUDIO_BUFFER_MS 200 /* what each of them holds; at least 20 */
 
 /* ---- Threads ---- */
 
+#define AUDIO_STACK_SIZE (4 * 1024)
 #define DRIVERS_STACK_SIZE (8 * 1024)
 #define FS_STACK_SIZE (8 * 1024)
 #define KSHELL_STACK_SIZE (16 * 1024)

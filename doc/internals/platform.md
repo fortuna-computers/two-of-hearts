@@ -1009,6 +1009,9 @@ names, so a new platform writes one too. The emulator has the same values as the
 | `ARGUMENTS_SIZE` | the [arguments](process.md#what-a-program-finds-when-it-starts) of a program, with its `env` and its folder; part of its stack | 16 KB |
 | `COPY_BUFFER_SIZE` | the pieces in which [files are copied](copy.md#copying), from the heap, one for each copy | 64 KB |
 | `AUDIO_VOICES` | how many [voices](audio.md#voices) the synthesizer has: a note takes one or two | 32 |
+| `AUDIO_SAMPLE_STREAMS` | how many streams of [`/dev/audio/data`](audio.md#devaudiodata) there can be at once | 8 |
+| `AUDIO_BUFFER_MS` | how much sound each of them holds, in ms; at least 20 | 200 |
+| `AUDIO_STACK_SIZE` | the stack of the thread `audio` | 4 KB |
 | `DRIVERS_STACK_SIZE` | the stack of the thread `drivers` | 8 KB |
 | `FS_STACK_SIZE` | of `fs` | 8 KB |
 | `KSHELL_STACK_SIZE` | of `kshell` | 16 KB |

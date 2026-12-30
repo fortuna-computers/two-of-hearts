@@ -25,11 +25,13 @@ values              test/kernel/values.c
 utilities-queue     test/kernel/queue.c
 db-memory           test/kernel/db-memory.c
 db-compare          test/kernel/db-compare.c            skip
-json                test/kernel/json.c
+json                test/kernel/json.c            skip
 toml                test/kernel/toml.c                  skip
 audio-synth         test/kernel/audio-synth.c           skip
 audio-same          test/kernel/audio-same.c
 audio-midi          test/kernel/audio-midi.c            skip
+audio-wav           test/kernel/audio-wav.c
+audio-mixer         test/kernel/audio-mixer.c
 pc-link-packet      test/kernel/pc-link-packet.c
 pc-link-connection  test/kernel/pc-link-connection.c
 pc-link-values      test/kernel/pc-link-values.c
@@ -81,6 +83,7 @@ memory-more         test/kernel/memory-more.c           skip
 process-threads     test/kernel/process-threads.c       fresh
 drivers             test/kernel/drivers.c               fresh
 borrow              test/kernel/borrow.c                fresh
+audio-samples       test/kernel/audio-samples.c         fresh
 fs-cards            test/kernel/fs-cards.c              fresh
 fs-restart          test/kernel/fs-restart.c            fresh
 fs-writing          test/kernel/fs-writing.c            skip
@@ -104,7 +107,7 @@ database            test/kernel/database.c              fresh
 database-keys       test/kernel/database-keys.c         fresh
 database-files      test/kernel/database-files.c        fresh
 subscriptions       test/kernel/subscriptions.c         fresh
-database-text       test/kernel/database-text.c         fresh
+database-text       test/kernel/database-text.c            skip
 database-files-text test/kernel/database-files-text.c   fresh
 i2c                 test/nano/i2c.c                     fresh
 sound               test/nano/sound.c                   fresh

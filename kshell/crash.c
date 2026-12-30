@@ -8,7 +8,6 @@
 #include "log.h"
 #include "part.h"
 #include "platform.h"
-#include "platform_limits.h"
 
 /* The first screen whose driver can start it again. False if there is none. */
 static bool start_screen(ScreenMode *mode, Framebuffer *framebuffer)
@@ -47,14 +46,10 @@ static const char *crash_reason(void)
 
 static const char *thread_name(void)
 {
-    static ThreadInfo threads[KSHELL_THREADS];
+    static ThreadInfo info;
     const Thread *self = thread_self();
-    size_t count = threads_list(threads, KSHELL_THREADS);
 
-    for (size_t i = 0; self && i < count && i < KSHELL_THREADS; i++)
-        if (threads[i].thread == self)
-            return threads[i].name;
-    return "that isn't the kernel's";
+    return self && thread_info(self, &info) ? info.name : "that isn't the kernel's";
 }
 
 static void show_title(void)

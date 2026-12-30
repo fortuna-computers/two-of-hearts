@@ -42,11 +42,11 @@ static bool check_memory(void)
 
 static bool check_stacks(void)
 {
-    static ThreadInfo threads[KSHELL_THREADS];
-    size_t count = threads_list(threads, KSHELL_THREADS);
+    size_t count, more;
+    const ThreadInfo *threads = kshell_list_threads(&count, &more);
     bool found = false;
 
-    for (size_t i = 0; i < count && i < KSHELL_THREADS; i++) {
+    for (size_t i = 0; i < count; i++) {
         const ThreadInfo *t = &threads[i];
 
         if (t->stack_used * 100 <= t->stack * MOST_STACK) /* also if unknown: both are 0 */
@@ -55,10 +55,10 @@ static bool check_stacks(void)
         kshell_print(COLOR_ERROR, "thread %s: %zu%% of its stack used, %zu of %zu bytes\n",
                      t->name, t->stack_used * 100 / t->stack, t->stack_used, t->stack);
     }
-    if (count > KSHELL_THREADS) {
+    if (more > 0) {
         found = true;
         kshell_print(COLOR_ERROR, "threads: the stacks of %zu weren't checked, only of %d\n",
-                     count - KSHELL_THREADS, KSHELL_THREADS);
+                     more, KSHELL_THREADS);
     }
     return found;
 }

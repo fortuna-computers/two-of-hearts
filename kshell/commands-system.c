@@ -40,6 +40,12 @@ static size_t read_threads(size_t *more)
     return count - *more;
 }
 
+const ThreadInfo *kshell_list_threads(size_t *count, size_t *more)
+{
+    *count = read_threads(more);
+    return threads;
+}
+
 typedef char Text[32];
 
 static const char *time_text(uint64_t us, Text text)

@@ -621,4 +621,6 @@ and the whole list is in `kernel/error.h`.
 | `ERROR_NOT_A_PROGRAM` | what is at the path isn't a program of Two of Hearts |
 | `ERROR_OTHER_PLATFORM` | the program was compiled for the PC, or for the board |
 | `ERROR_CANCELLED` | somebody cancelled this copy or move |
+| `ERROR_TOO_MANY_OPEN` | the device has no room for one more |
+| `ERROR_SOUND_FORMAT` | it isn't a WAV, or not one that can be played |
 | `ERROR_PROCESS_TOO_MANY_ARGS` | arguments, environment and folder take more than 16 KB |

@@ -56,6 +56,8 @@ const char *error_text(Error e)
     case ERROR_NOT_A_PROGRAM: return "not a program";
     case ERROR_OTHER_PLATFORM: return "a program for another platform";
     case ERROR_CANCELLED: return "cancelled";
+    case ERROR_TOO_MANY_OPEN: return "too many are open";
+    case ERROR_SOUND_FORMAT: return "this sound format isn't supported";
     }
     return "unknown error";
 }

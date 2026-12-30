@@ -11,6 +11,7 @@
 #include "devices/screen.h"
 #include "font.h"
 #include "key.h"
+#include "platform.h"
 #include "platform_limits.h"
 #include "resolver/resource.h"
 #include "utilities/utf8.h"
@@ -480,6 +481,10 @@ KshellKey kshell_wait_key(void);
 /* Was a key pressed? It is dropped. Never waits. text is what kshell_show_line showed, for a new
  * screen. */
 bool kshell_key_pressed(const char *text);
+
+/* The kernel's threads, count of them, in a list that all the commands share: until the next call. *more:
+ * those that didn't fit in it. */
+const ThreadInfo *kshell_list_threads(size_t *count, size_t *more);
 
 /* ---- */
 

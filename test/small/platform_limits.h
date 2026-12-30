@@ -21,6 +21,8 @@
 /* ---- Sound ---- */
 
 #define AUDIO_VOICES 8 /* a note takes one, or two if its instrument is double */
+#define AUDIO_SAMPLE_STREAMS 2 /* of /dev/audio/data at once, those that only play to their end too */
+#define AUDIO_BUFFER_MS 200 /* what each of them holds; at least 20 */
 
 /* ---- Threads ----
  * The most that each stack used on the Nano (2026-12-28), times 1.5, in whole KB and at least 2.
@@ -28,6 +30,7 @@
  * and saved, and the drivers restarted. The emulator can't show that a stack is too small: Linux
  * gives each thread 256 KB, whatever it asks for. */
 
+#define AUDIO_STACK_SIZE (2 * 1024)        /* 984, without a fault of the driver */
 #define DRIVERS_STACK_SIZE (2 * 1024)      /* used 1320 bytes */
 #define FS_STACK_SIZE (4 * 1024)           /* 2608 */
 #define KSHELL_STACK_SIZE (2 * 1024)       /* 824 */

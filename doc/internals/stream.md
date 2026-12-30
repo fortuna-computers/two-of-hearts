@@ -5,7 +5,8 @@ have [part of it](#from-a-program). What gives the bytes or messages is a [resou
 module: a stream, a [stream in memory](memory-stream.md), such as a pipe, a [file](#files), or a database, whose
 [text](database.md#as-text) is read and written as a file. To read any part of a file, there is also [block.h](block.md).
 
-The streams of the OS are those that somebody creates in [`/shared`](ipc.md).
+The streams of the OS are [`/dev/audio/data`](audio.md#devaudiodata), which plays samples, and those that somebody
+creates in [`/shared`](ipc.md).
 
 - [Bytes and messages](#bytes-and-messages)
 - [Files](#files)

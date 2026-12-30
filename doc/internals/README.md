@@ -61,7 +61,7 @@ at the end of the page.
 - [Drivers](drivers.md): how the kernel reaches the hardware, and how to write a driver
 - [Databases](database.md): values with keys, reading and changing them by path, and JSON and TOML text
 - [Parts](parts.md): every driver and module in one list, with its status, errors, values and actions
-- [Audio](audio.md): the synthesizer, the MIDI messages and the instruments, with the bytes of one
+- [Audio](audio.md): `/dev/audio`, which plays samples, the mixer, the synthesizer, the MIDI messages and the instruments, with the bytes of one
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command
 - [PC link](pc-link.md): how a program on a PC talks to the kernel; only in the emulator yet
