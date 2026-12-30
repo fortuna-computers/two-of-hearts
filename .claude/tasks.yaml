@@ -199,6 +199,10 @@
       title: "The screen driver is renamed to `graphics`"
       designed: true
       planned: true
+    - id: "5.14"
+      title: "Design: a text mode in the driver `graphics`"
+      model: opus
+      needs_user: It is a design session with Andre
 - id: "6"
   title: Emulator and its kernel drivers
   subtasks:

@@ -188,9 +188,17 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **2026-12-23, What gives if 960x540 is too tight (2.2.4.2).** (Andre.) The copy limit: if the slowest buffer passes 90% of its time while the other core copies 18 MB/s, 960x540 stays, and on widescreen the OS holds its own big copies to the highest speed that passes (about 9, 14 and 18 MB/s are tried, a minute each). Only if even 9 fails is 848x480 considered. Why: 960x540 is exactly 2x2 on a 1080p monitor, and the OS paces its copies anyway. Rejected: going to 848x480 at once; accepting anything with no late buffer, which leaves less room for what the real OS adds.
 
+- **2026-12-30, The driver `graphics` can't assume a framebuffer that the CPU reaches.** (Andre.) The video may be a separate chip, reached by SPI or a parallel bus. How the interface changes is open ("Video on another board").
+
+- **2026-12-30, What the driver supports: 960x540, and 320x240 on both shapes of monitor.** (Andre.) 960x540 because it was tested (2.2.4, 2.2.5). Games get 320x240 on 4:3, and also on widescreen with black bars at the sides; the exact size may change to what fits both best (open, below).
+
+- **2026-12-30, Other video hardware may be much more modest, or better.** (Andre.) The minimum isn't defined; perhaps 320x200 with 2 bits per pixel, if it doesn't make much extra work. Some day 1024x768 with 16 bits, perhaps with an FPGA. Neither is to be supported now, only kept in mind.
+
 ## Open design questions
 
-- **Video on another board (offboard), which the CPU can't write to directly.** Raised by Andre, 2026-12-27; he leans towards the direction below but leaves it open, to discuss again. Nothing here is decided, and the entries "The screen driver's calls" and "One framebuffer, shared with kshell" (DECISIONS) still hold.
+- **A text mode in the driver.** Andre wants it (2026-12-30), in the driver and not in the module, so that each implementation chooses its own way to show text. It has its own design session (5.14). It goes against DECISIONS "No dumb terminal and no text mode", which that session updates.
+
+- **Video on another board (offboard), which the CPU can't write to directly.** Raised by Andre, 2026-12-27. That it must be possible is decided (2026-12-30, above); how is not: he leans towards the direction below. Until then the entries "The screen driver's calls" and "One framebuffer, shared with kshell" (DECISIONS) still hold.
   - The problem: `set_mode` in `kernel/devices/screen.h` must return the address of a framebuffer. A card over SPI has none to give, and may be too slow to send every frame.
   - The direction: only pixels cross the link, never drawing commands (as DECISIONS "Windows are split between the kernel and the WM"). The basic call becomes "show these pixels in this rectangle"; direct access to the framebuffer becomes optional, for full-screen games on the Nano. Optional calls to fill a rectangle and to move one within the screen (scrolling, dragging). The driver says how fast its link is.
   - The link: designed for 1 MB/s or more, so SPI (1 bit) at 10 MHz at least; 4-bit SPI at 20 MHz (10 MB/s) is comfortable. Plus a "ready" line from the card.
