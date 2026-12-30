@@ -88,6 +88,10 @@
           title: "Tests that pass their 5 minutes all run and don't fail for it: the end of the run says that the limit was passed, and by how much"
           designed: true
           planned: true
+        - id: "3.7.5"
+          title: "The board's longest tests take less time: they wait for what they need, not for a fixed time"
+          designed: true
+          planned: true
 - id: "4"
   title: Kshell and kshell terminal
   subtasks:
