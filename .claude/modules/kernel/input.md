@@ -42,3 +42,6 @@ In `kernel/input/`; how it behaves is in `doc/internals/input.md`.
   - Agreed before it was postponed: only seven keys get a name (volume up and down, mute, play/pause, stop, next, previous); the drivers send them with the same `keyboard_key_event`, as 0xC000 plus their number in USB's consumer page, so volume up is 0xC0E9.
   - Not settled: whether on USB the second interface joins the keyboard of the same device (Claude's pick) or is a keyboard of its own; the names of the keys.
   - Known: the RK302 has them in a report of its own (`design.md` "Radio"), never tried by pressing them.
+- **2026-12-30, How the layouts are kept (7.12.1).** (Claude's, low-level.)
+  - A layout has its names inside, not pointers, and `layout_at` is a function, not a table. Why: constant tables with pointers count in the budget of `make test-small`, which is full; so they add nothing.
+  - `layout_char` takes the key as 16 bits, as the drivers send it. Why: with 8, as on the card, key 260 would be key 4.
