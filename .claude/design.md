@@ -833,7 +833,7 @@ Designed 2026-12-30 (Andre). The small choices are in DECISIONS "Tests outside t
 - The emulator does the same, and `emulator-tests` goes (DECISIONS "The emulator's tests leave the kernel too"). The programs of `test/pc/`, which test the emulator from outside, stay as they are.
 
 Open:
-- The board's limit of 5 minutes: on 2026-12-30 the full run was stopped at 301 s, with 16 tests left (`.claude/FAILURE.md`), and this design adds to it.
+- Which tests leave the board (DECISIONS "The board runs only the tests that depend on it"): the list, with the time it saves, goes to Andre during 3.7.3.2.
 
 #### The protocol
 
