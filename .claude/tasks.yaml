@@ -461,6 +461,7 @@
       title: "`repair`, a command of kshell: checks a FAT card and frees lost space"
       designed: true
       needs: ["11.1.2.3"]
+      later: true
     - id: "11.3"
       title: "`play`, a shell program that plays WAV, MP3, MOD, XM and `.mid` files"
       designed: true
