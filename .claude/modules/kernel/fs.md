@@ -35,6 +35,10 @@ Files on the card, and mounting. What it must do and its general decisions: `des
 
 ## Decisions
 
+- **2026-12-29, How the raw card works (7.11).** (Claude, while developing.)
+  - A read of `data` sleeps for 1 ms after each 64 KB. Why: on the Nano, who lets a lock go can take it again before who waits for it, so files waited for the whole read.
+  - What `/dev/sd` needs is allocated at its first open, and stays. Why: in each slot, as planned, it took over 2 KB of the budget of `make test-small`. Freeing it at the close would need a count, for 0.7 KB.
+  - The `RawPlace` has the number of the card that the resolver knows, and any other card is `ERROR_GONE`. Why: a new card may be there before the resolver is told that the old one went, and what was open would read the new one.
 - **2026-12-28, The raw card is in fs, and only read (7.11).** (Andre: his idea to put it in fs, and only reading.)
   - There is no module `storage`: fs gives `/dev/sd/data` and `/dev/sd/settings`. Why: it already registers `/dev/sd`, reads the sectors across restarts of the driver, has the card's lock and knows its details; another module would need new calls to ask for all that.
   - Programs can't write to it. Why: `format` and `repair`, the reason for writing, are now commands of kshell that don't use it; without writers, fs needs no rule about mounting while someone writes, and no program can erase a card. The cost: writing a card's image is done on the PC. It can be added later without changing those who read. Replaces DECISIONS "The raw card can be written only while its files are not mounted".
