@@ -9,7 +9,7 @@ set(NANO_REQUIRES bootloader_support bt esp_app_format esp_driver_gpio esp_drive
 function(nano_add_kernel)
     file(GLOB sources CONFIGURE_DEPENDS ${NANO_ROOT}/kernel/*.c ${NANO_ROOT}/kernel/audio/*.c ${NANO_ROOT}/kernel/copy/*.c
          ${NANO_ROOT}/kernel/fs/*.c ${NANO_ROOT}/kernel/input/*.c ${NANO_ROOT}/kernel/input/layouts/*.c
-         ${NANO_ROOT}/kernel/pc-link/*.c ${NANO_ROOT}/kernel/process/*.c ${NANO_ROOT}/kernel/resolver/*.c
+         ${NANO_ROOT}/kernel/net/*.c ${NANO_ROOT}/kernel/pc-link/*.c ${NANO_ROOT}/kernel/process/*.c ${NANO_ROOT}/kernel/resolver/*.c
          ${NANO_ROOT}/kernel/settings/*.c ${NANO_ROOT}/kernel/utilities/*.c ${NANO_ROOT}/kshell/*.c ${NANO_ROOT}/platform/nano/*.c ${NANO_ROOT}/platform/nano/*.S
          ${NANO_ROOT}/platform/shared/*.c)
     file(GLOB others CONFIGURE_DEPENDS ${NANO_ROOT}/third_party/fatfs/*.c ${NANO_ROOT}/third_party/monocypher/*.c)

@@ -61,6 +61,8 @@ typedef enum {
     ERROR_TOO_MANY_OPEN, /* the module has no room for one more */
     ERROR_SOUND_FORMAT,  /* not a WAV, or not one that can be played */
     ERROR_SETTINGS_NO_CARD, /* without one they are only the defaults */
+    ERROR_NETWORK_NONE,     /* no interface is connected, or there is no driver */
+    ERROR_IN_USE,           /* it opens only once, and somebody has it */
 } Error;
 
 /* Such as "not answering". */

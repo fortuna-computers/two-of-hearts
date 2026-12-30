@@ -112,6 +112,7 @@ What is registered now:
 | `/proc` | [process](process.md#in-proc) |
 | `/shared` | [ipc](ipc.md) |
 | `/settings` | [settings](settings.md) |
+| `/net` | [net](net.md) |
 | `/dev/clock`, `/dev/power`, `/dev/random`, `/dev/null`, `/dev/log` | [system](system.md) |
 | `/dev/audio`, with `data` inside | [audio](audio.md) |
 | `/dev/i2c`, with a folder for each chip | [i2c](i2c.md) |

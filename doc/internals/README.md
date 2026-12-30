@@ -63,6 +63,7 @@ at the end of the page.
 - [Parts](parts.md): every driver and module in one list, with its status, errors, values and actions
 - [Audio](audio.md): `/dev/audio`, which plays samples, the mixer, the synthesizer, the MIDI messages and the instruments, with the bytes of one
 - [Input](input.md): the layouts of the keyboard, dead keys, and the names of the keys; `/dev/keyboard` isn't built yet
+- [Network connections](net.md): `/net`, which connects to other computers by path; only TCP yet
 - [System](system.md): `/dev/clock`, `/dev/power`, `/dev/random`, `/dev/null` and `/dev/log`, and where the time comes from
 - [I2C](i2c.md): `/dev/i2c`, the chips on the I2C bus: their registers, and plain bytes
 - [Kernel calls](calls.md): what programs ask of the kernel, by number

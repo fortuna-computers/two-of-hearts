@@ -737,3 +737,7 @@
   title: "`i2c`: `/dev/i2c`, the I2C bus for programs"
   parent: "7"
   done: 2026-12-30
+- id: "7.15.2"
+  title: "`net`: TCP connections, by `/net/tcp/example.com:80`, listed in `/net/tcp/connections`"
+  parent: "7.15"
+  done: 2026-12-30

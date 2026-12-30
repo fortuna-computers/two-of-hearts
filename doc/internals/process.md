@@ -581,6 +581,7 @@ answers `ERROR_GONE`, until somebody registers a name in it again.
 - [`process_start_file`](#process_start_file): starts a program that is in memory.
 - [`process_start_from`](#process_start_from): starts one by the path of its file, as programs do.
 - [`process_own_name`](#process_own_name): the name of the one that is running.
+- [`process_current`](#process_current): the number of the one that is running.
 - [`process_end`](#process_end): ends one.
 - [`process_add_module`](#process_add_module): puts a module of the kernel in `/proc`.
 - [`process_forget_all`](#process_forget_all): closes and ends all that a module had.
@@ -747,6 +748,22 @@ functions of a module run in the thread of the program.
 ### Return value
 
 True, or false in a thread that runs no program; then `name` stays as it was.
+
+## process_current
+
+### Synopsis
+
+```c fragment
+int process_current(void);
+```
+
+### Description
+
+The number of the program that the current thread runs. For a module that notes who called it.
+
+### Return value
+
+The number, or 0 in a thread of the kernel.
 
 ## process_end
 

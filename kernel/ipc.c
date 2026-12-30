@@ -514,17 +514,24 @@ static void close_thing(Resource *resource)
 
 static void set_functions(Resource *resource, ResourceType type)
 {
-    static const Resource functions[] = {
-        [RESOURCE_DATABASE] = { .list = list_database, .get = get_in_database,
-                                .get_comment = get_comment, .update = update_database,
-                                .close = close_thing },
-        [RESOURCE_FOLDER] = { .list = list_folder, .get = get_in_folder, .update = update_folder,
-                              .details = folder_details, .close = close_thing },
-        [RESOURCE_LINK] = { .target = read_target, .close = close_thing },
-    };
-
-    *resource = functions[type]; /* none for streams and blocks */
-    resource->type = type;
+    *resource = (Resource){ .type = type };
+    if (type == RESOURCE_STREAM || type == RESOURCE_BLOCK)
+        return; /* `given` has them */
+    /* Not from a table, which would take memory where constants can stay in the flash. */
+    resource->close = close_thing;
+    if (type == RESOURCE_DATABASE) {
+        resource->list = list_database;
+        resource->get = get_in_database;
+        resource->get_comment = get_comment;
+        resource->update = update_database;
+    } else if (type == RESOURCE_FOLDER) {
+        resource->list = list_folder;
+        resource->get = get_in_folder;
+        resource->update = update_folder;
+        resource->details = folder_details;
+    } else {
+        resource->target = read_target;
+    }
 }
 
 /* With the lock. What `open` gives for it. */

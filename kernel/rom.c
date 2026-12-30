@@ -296,16 +296,31 @@ static void close_entry(Resource *resource)
     mem_free(resource);
 }
 
+/* Nothing that changes anything, so all is read-only. Not from a table, which would take memory where constants
+ * can stay in the flash. */
+static void set_functions(Resource *resource, uint8_t type)
+{
+    *resource = (Resource){ .close = close_entry };
+    if (type == TYPE_LINK) {
+        resource->type = RESOURCE_LINK;
+        resource->target = read_target;
+        return;
+    }
+    resource->details = get_details;
+    if (type == TYPE_FILE) {
+        resource->type = RESOURCE_FILE;
+        resource->read_at = read_file;
+        resource->size = size_of_file;
+        resource->name = name_of_file;
+    } else {
+        resource->type = RESOURCE_FOLDER;
+        resource->list = list_folder;
+        resource->get = get_in_folder;
+    }
+}
+
 static Error open_inside(void *instance, const char *inside, unsigned how, Resource **resource)
 {
-    /* Nothing that changes anything, so all is read-only. */
-    static const Resource kinds[] = {
-        [TYPE_FILE] = { .type = RESOURCE_FILE, .read_at = read_file, .size = size_of_file,
-                        .name = name_of_file, .details = get_details, .close = close_entry },
-        [TYPE_FOLDER] = { .type = RESOURCE_FOLDER, .list = list_folder, .get = get_in_folder,
-                          .details = get_details, .close = close_entry },
-        [TYPE_LINK] = { .type = RESOURCE_LINK, .target = read_target, .close = close_entry },
-    };
     const Entry *entry;
     Error e = find(inside, &entry);
 
@@ -322,7 +337,8 @@ static Error open_inside(void *instance, const char *inside, unsigned how, Resou
         o = mem_alloc(sizeof *o);
         if (!o)
             return ERROR_NO_MEMORY;
-        *o = (OpenEntry){ .resource = kinds[entry->type], .entry = entry, .next = open_entries };
+        *o = (OpenEntry){ .entry = entry, .next = open_entries };
+        set_functions(&o->resource, entry->type);
         open_entries = o;
     }
     *resource = &o->resource;

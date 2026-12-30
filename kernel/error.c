@@ -59,6 +59,8 @@ const char *error_text(Error e)
     case ERROR_TOO_MANY_OPEN: return "too many are open";
     case ERROR_SOUND_FORMAT: return "this sound format isn't supported";
     case ERROR_SETTINGS_NO_CARD: return "no card to save the settings on";
+    case ERROR_NETWORK_NONE: return "no network";
+    case ERROR_IN_USE: return "in use by another program";
     }
     return "unknown error";
 }

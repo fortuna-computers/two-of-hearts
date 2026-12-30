@@ -161,7 +161,7 @@ static void test_folders(void)
     type("cd /\t"); /* one Tab adds nothing, a second lists */
     EXPECT("kshell> cd /");
     type("\t");
-    EXPECT("/dev/  /proc/  /rom/  /settings/  /shared/  /tmp/  \n");
+    EXPECT("/dev/  /net/  /proc/  /rom/  /settings/  /shared/  /tmp/  \n");
     EXPECT("kshell> cd /");
     type("t\t");
     EXPECT("kshell> cd /tmp/");

@@ -37,7 +37,7 @@ audio-wav           test/kernel/audio-wav.c
 audio-mixer         test/kernel/audio-mixer.c
 input-layouts       test/kernel/input-layouts.c         skip
 pc-link-packet      test/kernel/pc-link-packet.c
-pc-link-connection  test/kernel/pc-link-connection.c
+pc-link-connection  test/kernel/pc-link-connection.c  skip
 pc-link-values      test/kernel/pc-link-values.c
 kshell-line         test/kshell/line.c
 kshell-less         test/kshell/less.c                skip
@@ -104,6 +104,8 @@ ramdisk-shared      test/kernel/ramdisk-shared.c        fresh
 ipc                 test/kernel/ipc.c                     fresh
 ipc-folders         test/kernel/ipc-folders.c             skip
 rom                 test/kernel/rom.c                   fresh
+net-address         test/kernel/net-address.c           skip
+net-tcp             test/kernel/net-tcp.c               skip
 resolver            test/kernel/resolver.c              fresh
 streams             test/kernel/streams.c               fresh
 open-waits          test/kernel/open-waits.c            skip

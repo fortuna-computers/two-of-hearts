@@ -772,6 +772,13 @@ bool process_own_name(char *name, size_t size)
     return true;
 }
 
+int process_current(void)
+{
+    const Process *process = process_self();
+
+    return process ? process->number : 0;
+}
+
 Error process_give_path(const Process *process, DbValue *value)
 {
     lock(&processes_lock);

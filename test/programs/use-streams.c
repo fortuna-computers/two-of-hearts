@@ -232,6 +232,14 @@ static int wait_to_read(const char *path)
     return stream_read(s, text, sizeof text, NULL, FOREVER);
 }
 
+/* What takes long to open, such as a connection. */
+static int wait_to_open(const char *path)
+{
+    Stream *s;
+
+    return stream_open(path, OPEN_WRITE, &s, FOREVER);
+}
+
 static int wait_to_write(const char *path)
 {
     static char data[1000];
@@ -301,6 +309,7 @@ int main(int argc, char **argv)
     case 'o': return leave_open(path, more[0]);
     case 's': return leave_written(path, more[0], more + 1);
     case 'r': return wait_to_read(path);
+    case 'n': return wait_to_open(path);
     case 'w': return wait_to_write(path);
     case 'c': return crash(path, more[0]);
     case 'd': return deep(path);

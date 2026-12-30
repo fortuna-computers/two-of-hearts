@@ -90,9 +90,9 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <rect x="865" y="616" width="139" height="140" rx="10" stroke="#1f6fc4" stroke-width="2" fill="#1f6fc4"/>
 <text x="934.5" y="646" class="name" fill="#fff">settings</text>
 <text x="934.5" y="669" text-anchor="middle" class="path small on">/settings</text>
-<rect x="1018" y="616" width="139" height="140" rx="10" stroke="#1f6fc4" stroke-width="2" fill="#fff" stroke-dasharray="6 4"/>
-<text x="1087.5" y="646" class="name" fill="#1f2937">net</text>
-<text x="1087.5" y="669" text-anchor="middle" class="path small">/net</text>
+<rect x="1018" y="616" width="139" height="140" rx="10" stroke="#1f6fc4" stroke-width="2" fill="#1f6fc4"/>
+<text x="1087.5" y="646" class="name" fill="#fff">net</text>
+<text x="1087.5" y="669" text-anchor="middle" class="path small on">/net</text>
 <rect x="1171" y="616" width="139" height="140" rx="10" stroke="#1f6fc4" stroke-width="2" fill="#fff" stroke-dasharray="6 4"/>
 <text x="1240.5" y="646" class="name" fill="#1f2937">bluetooth</text>
 <text x="1240.5" y="669" text-anchor="middle" class="path small">/dev/bluetooth</text>

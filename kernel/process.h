@@ -54,6 +54,9 @@ Error process_start_from(int parent, const ProcessDescription *description, int 
 /* The name of the program that the current thread runs, cut to size. False, and name stays: it runs none. */
 bool process_own_name(char *name, size_t size);
 
+/* The number of the program that the current thread runs, or 0: it is the kernel's. */
+int process_current(void);
+
 /* Asks and returns at once. ERROR_GONE: there is none with this number. ERROR_NOT_SUPPORTED: it is a module of
  * the kernel. */
 Error process_end(int number);

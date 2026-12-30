@@ -588,6 +588,8 @@ Much is done through a path, with the calls above, and so has no call of its own
 | keep what the user chose | a database in [`/settings`](../internals/settings.md), such as `/settings/editor` |
 | share something with others | create a stream, block or database in `/shared` |
 | the same, but only while this program runs | create it in the program's own [`/proc/12/shared`](../internals/process.md#shared), or in that of a thread, `/proc/12/threads/2/shared` |
+| connect to another computer | open [`/net/tcp/example.com:80`](../internals/net.md) as a stream |
+| see the connections that there are | go through `/net/tcp/connections` |
 | read the log | read [`/dev/log`](../internals/system.md#devlog): the lines in memory, then the new ones |
 | write in the log | write to [`/dev/log`](../internals/system.md#writing); the kernel adds the program's name |
 
@@ -629,4 +631,7 @@ and the whole list is in `kernel/error.h`.
 | `ERROR_TOO_MANY_OPEN` | the device has no room for one more |
 | `ERROR_SOUND_FORMAT` | it isn't a WAV, or not one that can be played |
 | `ERROR_SETTINGS_NO_CARD` | there is no card to save the settings on |
+| `ERROR_NETWORK_NONE` | no network is connected |
+| `ERROR_NETWORK_REFUSED` | the other computer is there, but nobody has that port |
+| `ERROR_IN_USE` | it opens only once, and another program has it |
 | `ERROR_PROCESS_TOO_MANY_ARGS` | arguments, environment and folder take more than 16 KB |

@@ -260,11 +260,6 @@
       designed: true
       design: .claude/modules/kernel/net.md
       subtasks:
-        - id: "7.15.2"
-          title: "`net`: TCP connections, by `/net/tcp/example.com:80`, listed in `/net/tcp/connections`"
-          planned: true
-          model: opus
-          needs: ["7.15.1"]
         - id: "7.15.3"
           title: "`net`: connections that programs create, their options, and TCP servers"
           planned: true

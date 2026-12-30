@@ -53,7 +53,14 @@ Decisions, "What concerns only the network is in the tree, not in calls".
 
 ## Code map
 
-(7.15.2 creates it.)
+Behavior: `doc/internals/net.md`.
+
+- `kernel/net/net.c`: the folders of `/net`, the driver's events, the thread `net`, the part.
+- `kernel/net/address.c`, `.h`: addresses to text and back; no state.
+- `kernel/net/search.c`, `.h`: looks up names for all of `net`, with a queue.
+- `kernel/net/connection.c`, `.h`: the TCP connections, with `data`, `settings` and their folder.
+- `kernel/net/internal.h`: `net_lock` and what the files share.
+- Tests: `test/kernel/net-address.c`, `test/kernel/net-tcp.c` (with the fake driver `test/kernel/network-driver.h`, for the later tasks too), `test/pc/net-tcp.c` (the emulator's driver against a Linux server).
 
 ## Decisions
 
