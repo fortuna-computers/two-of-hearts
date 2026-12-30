@@ -175,6 +175,13 @@ Each task adds its files.
   - Of the second for output after the program's end, only the time spent waiting for the computer counts. Why: with a slow reader on the PC, output would be lost.
   - When the reader on the PC leaves, as with `head`, the program's `output` loses its reader too.
   - Its tests are a file of their own. Why: the scripts run at the same time.
+- **2026-12-30, Small choices of `type`, `key` and `mouse` (3.6.3.3).** (Claude.)
+  - `press("a")` is `press("A")`. Why: a key's name is its capital, and the kernel would take `a` for another key.
+  - `press` gives no character with Shift and a symbol. Why: the layout decides what that types, and a wrong one is worse than none.
+  - What `hold` holds is in the messages of the other keys, and isn't pressed again. Why: a real keyboard does so.
+  - After a wrong key, such as `c+XX`, what was pressed for it is released. Why: Ctrl would stay held for the rest of the script.
+  - `hold_button` and `release_button`, not in the plan: the tool's `down` and `up` need them. The button `w` is refused in Python. Why: `w+` is the wheel.
+  - With nobody reading, the tool's commands send nothing and end with 1; the package drops it, as the kernel does.
 - **2026-12-30, At most 2 messages wait in each direction, on every platform (3.10).** (Andre.) `CONNECTION_MESSAGES`, 8 before; the version of the protocol is 3. Why: the `Connection` took 75 KB of the 165 of the memory's budget, also with no PC there, and now takes 25, so 7.10.3 and 7.12.2 fit. Files are as fast, and one request after the other needs only one place (not measured). The same number everywhere, so that the board tested is the same as a small one, and neither side has to tell the other its number. The costs: many small requests at once take 2.7 times as long (measured below), such as listing a large folder from the PC; and when a confirmation is lost while both places are full, the sender waits 200 ms and asks. Rejected: 4 (Claude's pick, faster in those bursts, but 17 KB more); a number for each platform; a limit in bytes, with small messages sharing the room (as fast as now, but more code; the way to go if the bursts matter some day).
 
 ## Measured on the cable (3.5.2 and 3.3, 2026-12-27)
