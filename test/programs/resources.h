@@ -54,4 +54,71 @@ Error res_lock(Handle *handle, uint32_t limit_ms, bool *last_holder_died);
 /* ERROR_BAD_REQUEST: this thread doesn't have it. */
 Error res_unlock(Handle *handle);
 
+/* ---- Creating ---- */
+
+/* Begins it: an object with a `type`, whose key is left in `key`, with room for one of its options at the
+ * address that it returns. */
+static inline char *create_start(Database *db, const char *name, const char *type, char key[80], Error *e)
+{
+    size_t size = 0;
+
+    while (name[size] && size < 60) {
+        key[size] = name[size];
+        size++;
+    }
+    key[size] = '\0';
+    *e = db_set_empty(db, key, DB_OBJECT);
+    key[size++] = '/';
+    __builtin_memcpy(key + size, "type", 5);
+    if (*e == OK)
+        *e = db_set_text(db, key, type);
+    return key + size;
+}
+
+/* Flushes and closes. e: of what was set. */
+static inline Error create_end(Database *db, Error e)
+{
+    if (e == OK)
+        e = res_flush(HANDLE(db), NULL);
+    if (e != OK)
+        db_undo(db);
+    Error closed = db_close(db);
+    return e == OK ? closed : e;
+}
+
+/* Creates a stream in this folder: /shared, or the `shared` of a program or thread. message: the largest, or 0
+ * for plain bytes. It can hold 4 KB. */
+static inline Error create_stream(const char *folder, const char *name, bool pipe, int message)
+{
+    char key[80];
+    Database *db;
+    Error e = db_open(folder, OPEN_WRITE, &db, NULL, FOREVER);
+
+    if (e != OK)
+        return e;
+    char *option = create_start(db, name, "stream", key, &e);
+    __builtin_memcpy(option, "pipe", 5);
+    if (e == OK)
+        e = db_set_bool(db, key, pipe);
+    __builtin_memcpy(option, "message", 8);
+    if (e == OK)
+        e = db_set_int(db, key, message);
+    return create_end(db, e);
+}
+
+/* The same, a block of zeros. With size 0 it is only good for its lock. */
+static inline Error create_block(const char *folder, const char *name, int size)
+{
+    char key[80];
+    Database *db;
+    Error e = db_open(folder, OPEN_WRITE, &db, NULL, FOREVER);
+
+    if (e != OK)
+        return e;
+    __builtin_memcpy(create_start(db, name, "block", key, &e), "size", 5);
+    if (e == OK)
+        e = db_set_int(db, key, size);
+    return create_end(db, e);
+}
+
 #endif

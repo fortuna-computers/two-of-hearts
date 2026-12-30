@@ -4,7 +4,7 @@ Streams that are a queue in memory, [pipes](#pipes) included (`kernel/memory-str
 one when somebody asks, and gives it a path. Reading, writing and waiting are those of any
 [stream](stream.md).
 
-[ipc](ipc.md) creates those of `/shared`, and `process` the [`signals`](process.md#signals) of each program.
+[ipc](ipc.md) creates those of `/shared` and of the `shared` of each program and thread, and `process` the [`signals`](process.md#signals) of each program.
 
 - [The kinds](#the-kinds)
 - [Pipes](#pipes)

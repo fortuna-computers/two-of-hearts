@@ -1,11 +1,16 @@
 # ipc.h
 
-What programs create to communicate: streams, blocks and databases, by name (`kernel/ipc.h`). They are in
-`/shared`, where they stay until somebody removes them or the computer restarts. What is in one is used as any
-other [stream](stream.md), [block](block.md) or [database](database.md). Programs flush with
-`db_close` yet.
+What programs create to communicate: streams, blocks and databases, by name (`kernel/ipc.h`). They are used as any
+other [stream](stream.md), [block](block.md) or [database](database.md). Where they are says how long they last:
+
+| Folder | What is in it stays |
+|---|---|
+| `/shared` | until somebody removes it, or the computer restarts |
+| `/proc/12/shared` | until program 12 ends |
+| `/proc/12/threads/2/shared` | until that thread ends |
 
 - [Creating](#creating)
+- [Those of a program or thread](#those-of-a-program-or-thread)
 - [What a folder tells](#what-a-folder-tells)
 - [Moving and removing](#moving-and-removing)
 - [Databases](#databases)
@@ -18,7 +23,7 @@ other [stream](stream.md), [block](block.md) or [database](database.md). Program
 ## Creating
 
 `/shared` is a [folder](folder.md), and so a database. Something new is an object with a `type`, and exists
-after the flush:
+after the flush, which programs do with [res_flush](calls.md#call-37-res_flush):
 
 ```c fragment
 Database *shared;
@@ -53,6 +58,34 @@ The values come right after the object, in any order. Only `type` is required, a
   belong in `/tmp`.
 - Creating leaves [`MEMORY_KEPT_FREE`](platform.md#platform_limitsh) free. There is no largest number of things.
 
+## Those of a program or thread
+
+What only matters while a program runs goes in [its own `shared`](process.md#shared), so that nothing is left behind,
+even after a crash. The path has the number that it finds in
+[`process_own()`](process.md#what-a-program-finds-when-it-starts).
+
+**A server and its client.** The requests come to a stream that all know, and each answer goes to a stream of the
+client that asked:
+
+```
+client 12                                       server
+  creates /proc/12/shared/answers
+  writes "/proc/12/shared/answers"  ->  /shared/requests
+                                                reads it, and opens that path
+  reads /proc/12/shared/answers     <-          writes the answer
+```
+
+If the client ends first, the server's write is `ERROR_GONE`. If the server has its `requests` in its own `shared`, the
+clients also hear when it ends, instead of writing where nobody reads. With a
+[registered name](process.md#registered-names) they find it without its number: `/proc/player/1/shared/commands`.
+
+**A pipe.** For `a | b`, a shell creates a stream with `pipe = true` in its own `shared`, opens it twice, to read and to
+write, [gives](process.md#what-a-program-inherits) one to each program, and closes both. Pipes go on after their
+owner, so `a` and `b` finish their work even if the shell ends.
+
+**A mutex** for the threads of a program is a block of size 0, as in `/proc/12/threads/1/shared/list`, with
+[res_lock](process.md#locks).
+
 ## What a folder tells
 
 Each name has its `type`, `date` and the values it was created with, those that were missing too. `date` is when
@@ -64,8 +97,8 @@ of a block changes, with `block_resize`.
 
 ## Moving and removing
 
-- Moving works among the folders of one `CreatedFolder`, such as `/shared` and those inside it. To another it is
-  `ERROR_NOT_SUPPORTED`: the thing would change owner.
+- Moving works among the folders of one `CreatedFolder`, such as `/shared` and those inside it. To another, such as
+  the `shared` of a program, it is `ERROR_NOT_SUPPORTED`: the thing would change owner.
 - With `replace`, a thing takes the place of another of its type. A link can replace anything but a folder, and
   be replaced so. Another type is `ERROR_FILE_EXISTS`.
 - Moving or renaming changes nothing for who has it open.
@@ -83,7 +116,8 @@ To know that, each flush writes the whole text and throws it away. On the Nano, 
 
 ## Who ends when
 
-A `CreatedFolder` belongs to somebody: `/shared` to the system, for ever. When another owner goes away, it calls
+A `CreatedFolder` belongs to somebody: `/shared` to the system, for ever, and the others to a program or
+thread. When that goes away, the module `process` calls
 [`created_folder_end`](#created_folder_end), and all the names go. For who has something of it open:
 
 | | Removed by hand | Its owner ends |
@@ -117,7 +151,8 @@ The [part](parts.md) `ipc` has these values, for kshell's `show ipc`:
 
 ## Functions
 
-For a module whose own folders have what was created in them. `/shared` uses the same three.
+For a module whose own folders have what was created in them. `/shared` uses the first two, and
+`process` all three.
 
 ### created_folder_new
 

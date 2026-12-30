@@ -673,3 +673,11 @@
   title: "`system`: reading `/dev/log`"
   parent: "7.9"
   done: 2026-12-29
+- id: "7.6.2"
+  title: "`/proc/12/shared` and that of each thread, which end with the program or thread"
+  parent: "7.6"
+  done: 2026-12-29
+- id: "7.6"
+  title: "`ipc`"
+  parent: "7"
+  done: 2026-12-29

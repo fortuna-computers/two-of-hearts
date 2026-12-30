@@ -223,15 +223,6 @@
               designed: true
               model: opus
               needs: ["7.8.3.1", "7.8.5.3"]
-    - id: "7.6"
-      title: "`ipc`"
-      subtasks:
-        - id: "7.6.2"
-          title: "`/proc/12/shared` and that of each thread, which end with the program or thread"
-          designed: true
-          planned: true
-          model: opus
-          needs: ["7.6.1", "7.8.3.2", "7.8.4.2", "7.8.5.2"]
     - id: "7.9"
       title: "`system`"
       subtasks:

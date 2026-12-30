@@ -588,6 +588,7 @@ Much is done through a path, with the calls above, and so has no call of its own
 | hear that a child was paused | read the program's own `/proc/12/signals`: `paused 14`, `continued 14` |
 | hear how a child ended | read the program's own `/proc/12/signals`: `ended 14 0`, `ended 14 crash` or `ended 14 stopped` |
 | share something with others | create a stream, block or database in `/shared` |
+| the same, but only while this program runs | create it in the program's own [`/proc/12/shared`](../internals/process.md#shared), or in that of a thread, `/proc/12/threads/2/shared` |
 | read the log | read [`/dev/log`](../internals/system.md#devlog): the lines in memory, then the new ones |
 | write in the log | write to `/dev/log` |
 

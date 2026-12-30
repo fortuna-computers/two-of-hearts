@@ -210,7 +210,7 @@ static void test_in_folder(void)
     char path[40];
 
     snprintf(path, sizeof path, "/proc/%d", number);
-    CHECK(strcmp(names_in(path), "info jobs settings signals threads ") == 0);
+    CHECK(strcmp(names_in(path), "info jobs settings shared signals threads ") == 0);
     snprintf(path, sizeof path, "/proc/%d/signals", number);
     CHECK(open_error(path, OPEN_WRITE | OPEN_NEW) == ERROR_FILE_EXISTS);
     CHECK(open_error(path, OPEN_READ) == OK);

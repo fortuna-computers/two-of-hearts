@@ -33,7 +33,8 @@ and a folder in [`/proc`](#in-proc), so it hears in its [`signals`](#signals) ho
 does. A module gets there with [`process_add_module`](#process_add_module). What is different:
 
 - It has no program and no thread. In `info`, `path` is empty, `memory` and `parent` are 0, and `cpu` is -1.
-- It has neither `settings` nor `threads`. It has [`jobs`](#jobs), for the copies that it makes.
+- It has neither `settings` nor `threads`. It has [`jobs`](#jobs), for the copies that it makes, and a
+  [`shared`](#shared), which ends with [`process_forget_all`](#process_forget_all).
 - It never ends, and can't be paused: `state` is always `"running"`. Removing its folder, creating or removing `pause`,
   and [`process_end`](#process_end) are `ERROR_NOT_SUPPORTED`.
 - "stop" to it is a message like the others, from the start.
@@ -93,7 +94,8 @@ then, there is nobody to tell, so the log says it. Closing a block also takes it
 
 The kernel keeps the path of each open too, for [res_info](calls.md#call-40-res_info).
 
-**When the program ends**, all that it had open is closed, before its ended event:
+**When the program ends**, all that it had open is closed, before its [`shared`](#shared) goes and its ended event
+comes:
 
 | How it ended | Its changes to a [database](database.md#from-a-program), and to [the text](database.md#as-text) of one |
 |---|---|
@@ -272,10 +274,12 @@ The [resolver](resolver.md) finds the running programs in `/proc` (`kernel/proce
 | `/proc/12/jobs/1` | a database that describes one. It can't be changed, but removing it cancels |
 | `/proc/12/pause` | an empty database, there only while the program is [paused](#pausing-one) |
 | `/proc/12/settings` | a database with what [may be changed](#settings) of it |
+| `/proc/12/shared` | a folder for [what is created to communicate](#shared), which ends with the program |
 | `/proc/12/signals` | a stream with the [messages](#signals) for it |
 | `/proc/12/threads` | a folder that lists its [threads](#threads) by their numbers |
 | `/proc/12/threads/2` | the folder of one thread |
 | `/proc/12/threads/2/info` | a database that [describes it](#a-threads-info). It can't be changed |
+| `/proc/12/threads/2/shared` | the [`shared`](#shared) of the thread |
 | `/proc/player/1` | a link to the folder of the program that registered this name |
 
 A number is written without a sign or zeros before it. What isn't there is `ERROR_FILE_NOT_FOUND`.
@@ -308,8 +312,8 @@ flushed. That doesn't wait for the end: the number stays listed, with the state 
 ended event has returned, and removing it again meanwhile is `OK`. A program may remove its own folder; it ends
 when that call returns. If several are removed at once and one of them isn't there
 (`ERROR_FILE_NOT_FOUND`), none is ended. Any other change in `/proc` is `ERROR_NOT_SUPPORTED`. In `/proc/12` only
-[`pause`](#pausing-one) can be created and removed: the other five are `ERROR_FILE_READ_ONLY`, and any other name
-or change `ERROR_NOT_SUPPORTED`.
+[`pause`](#pausing-one) can be created and removed: creating, removing or renaming one of the other six is
+`ERROR_FILE_READ_ONLY`, and any other name or change `ERROR_NOT_SUPPORTED`.
 
 In a listing, the `date` of `12` and of what is in it is when the program started. They have no `id`.
 
@@ -341,7 +345,8 @@ stack_used = 1184
 waits_for = "/shared/pipe"
 ```
 
-Nothing can be created or removed in `threads` or in a thread's folder: `ERROR_NOT_SUPPORTED`. The `date` of a thread is
+Nothing can be created or removed in `threads` or in a thread's folder, only in its [`shared`](#shared):
+`ERROR_NOT_SUPPORTED`. The `date` of a thread is
 when it started. After it has ended, its folder is no longer found, and what was open of it is `ERROR_GONE`.
 
 ### Jobs
@@ -434,6 +439,27 @@ can't pause only one.
 - **The pause of kshell is another one** ([`processes_pause`](#processes_pause)): the program runs only when neither
   is there, and nobody gets a message about kshell's.
 
+## shared
+
+`/proc/12/shared` is a folder where streams, blocks and databases are created to communicate, as in `/shared`, but it
+**ends with program 12**. `/proc/12/threads/2/shared` is the same for one thread. How to create there, with an example
+of a server and its client, is in [ipc](ipc.md#those-of-a-program-or-thread).
+
+- It is always listed, and takes memory only from the first time that somebody opens it (`kernel/process/owned-folder.c`).
+- Any program may create in that of another. What it creates there still ends with the program whose folder it is.
+- `shared` itself can't be created, removed or renamed.
+
+**When the program ends**, in whatever way, this is the order:
+
+1. The `shared` of each thread ends with the thread, after its [locks](#locks) are free.
+2. What the program had open is closed. A pipe that only it wrote to so ends for its reader with `ERROR_STREAM_END`.
+3. Its own `shared` ends: whoever has open a stream there that isn't a pipe gets `ERROR_GONE`, also in the middle of a
+   wait. [The rest](ipc.md#who-ends-when) goes on until its last user closes it.
+4. Its parent [hears of it](#signals), and finds nothing left.
+
+Meanwhile, opening a `shared` that has ended, or that nobody had opened before the program began to end, is
+`ERROR_GONE`.
+
 ## signals
 
 `/proc/12/signals` is a stream of short messages for program 12 (`kernel/process/signals.c`). It is there from the
@@ -508,6 +534,7 @@ e = process_replace(&ls); /* returns only if it didn't work */
 | the number, the parent and `ends_with_parent` | the program, its arguments, `env` and `folder` |
 | the children | `name` and `path` in `info` |
 | [registered names](#registered-names) | what is open: only the resources of the description |
+| the program's [`shared`](#shared) | the `shared` of its threads, which end; the main thread's too |
 | [`settings`](#settings) | all the memory, and what `memory_more` gave |
 | `cpu`, and the date in `/proc` | the other threads, which end |
 | a [pause](#pausing-one), and what waits in [`signals`](#signals) | "stop" ends it again, until it opens its `signals` |
@@ -769,6 +796,7 @@ What happens to a program's things when it crashes, for a module, which goes on.
 - Its [locks](#locks) are free, and the next to take each is told by `last_holder_died`.
 - Its children with `ends_with_parent` get "stop", and are ended by force 2 seconds later. The others go on, with
   `parent` 0. It isn't told how any of them ends, but for one that was already ending.
+- Its [`shared`](#shared) ends, and is empty from then on.
 - Its `signals` are empty. Who had them open gets `ERROR_GONE`, and can open them again.
 
 It doesn't wait for the children, nor for the calls in progress.

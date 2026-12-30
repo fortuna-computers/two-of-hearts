@@ -1,4 +1,5 @@
-/* /proc/12/threads: a folder for each thread of the program, with its `info`. Nothing in it can be changed. */
+/* /proc/12/threads: a folder for each thread of the program, with its `info` and `shared`. Only in `shared` can
+ * anything be changed. */
 #include <stdio.h>
 #include <string.h>
 
@@ -79,8 +80,10 @@ static Error list_thread(Resource *resource, const char *inside, Names *names)
     look_over(resource, &look);
     if (*inside)
         return ERROR_NOT_FOUND;
-    return names_add(names, "info", &(Details){ .type = RESOURCE_DATABASE, .changed = look.started,
-                                                .read_only = true });
+    e = names_add(names, "info", &(Details){ .type = RESOURCE_DATABASE, .changed = look.started,
+                                             .read_only = true });
+    return e == OK ? names_add(names, "shared", &(Details){ .type = RESOURCE_FOLDER, .changed = look.started })
+                   : e;
 }
 
 static Error thread_details(Resource *resource, Details *details)
@@ -195,8 +198,26 @@ static bool functions_of(const Process *process, const char *inside, int *number
     return strcmp(rest, "/info") == 0;
 }
 
+/* The path inside the `shared` of the thread with this number, or NULL if it isn't about one. */
+static const char *shared_of(const char *inside, int *number)
+{
+    const char *rest;
+
+    *number = *inside == '/' ? process_read_number(inside + 1, &rest) : 0;
+    return *number ? process_path_in_shared(rest) : NULL;
+}
+
 Error process_threads_open(Process *process, const char *inside, unsigned how, Resource **resource)
 {
+    int owner;
+    const char *in_shared = shared_of(inside, &owner);
+
+    if (in_shared) { /* it isn't of this module, and doesn't keep the program */
+        Error shared_error = process_thread_open_shared(process, owner, in_shared, how, resource);
+
+        process_leave(process);
+        return shared_error;
+    }
     int number;
     Resource functions;
     bool found = functions_of(process, inside, &number, &functions);

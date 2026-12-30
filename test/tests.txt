@@ -84,6 +84,7 @@ memory-more         test/kernel/memory-more.c           skip
 process-threads     test/kernel/process-threads.c       fresh
 process-replace     test/kernel/process-replace.c       skip
 process-copy        test/kernel/process-copy.c          skip
+process-shared      test/kernel/process-shared.c        skip
 drivers             test/kernel/drivers.c               fresh
 borrow              test/kernel/borrow.c                fresh
 audio-samples       test/kernel/audio-samples.c         fresh

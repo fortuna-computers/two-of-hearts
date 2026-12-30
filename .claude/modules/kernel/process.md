@@ -28,6 +28,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/process/folder.c` | `/proc`: the list of numbers, `12/info`, `12/settings`, `12/pause`, and removing a number. The pause itself is `process_change_pause`, in `process.c`. The rest of what a program's folder has goes here |
 | `kernel/process/threads.c` | The threads of a program: starting them, what each does at its end, and looking at them. The last to leave calls `process_over` of `process.c` |
 | `kernel/process/threads-folder.c` | `/proc/12/threads` |
+| `kernel/process/owned-folder.h`, `.c` | The `shared` of a program or thread: made by the first open, ended once. What is in it is `kernel/ipc.c`'s |
 | `kernel/process/program-memory.h`, `.c` | `copy_in`, `copy_out`, `copy_text_in`, `copy_path_in`: what comes from a program's memory and goes to it |
 | `kernel/process-start.h` | `ProcessDescription` and `ProcessStart`; programs include it |
 | `kernel/process/start-memory.h`, `.c` | Measures and writes a `ProcessStart` with its texts, in one piece |
@@ -57,6 +58,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/kernel/process-threads.c` | Threads, how they end, `12/threads`, with `use-threads.c` of `test/programs/` |
 | `test/kernel/process-replace.c` | `process_replace`, with `replace.c` of `test/programs/`; only in the emulator, for lack of room in the board's test build |
 | `test/kernel/process-copy.c` | Copies by programs and by a module, and their jobs, with `use-files.c` of `test/programs/`; only in the emulator, for lack of room on the board |
+| `test/kernel/process-shared.c` | `12/shared` and `12/threads/2/shared`, with `use-shared.c` of `test/programs/`; only in the emulator, for lack of room in the board's test build |
 | `test/kernel/process-tests.h` | Help for the tests of `/proc` |
 | `test/nano/priority.c` | Which of two stuck programs runs; `kshell-program.c` has one with `high` |
 | `test/platform/stuck.c` | Stuck programs, also through the list |

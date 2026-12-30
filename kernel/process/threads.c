@@ -80,9 +80,16 @@ static void run_program(ProcessThread *thread)
         .run = thread->run,
         .data = thread->data,
     };
+
+    /* The main thread comes here again with its next program. */
+    lock(&processes_lock);
+    thread->shared.ended = false;
+    unlock(&processes_lock);
     code_run(process->code, &run, &how);
     end_program(thread, &how); /* first, so that no other thread goes on with what this one had locked */
     process_locks_released(process, thread_self());
+    /* Before the wait: a call that uses the stack may be waiting for something in there. */
+    owned_folder_end(&thread->shared, true);
     wait_for_stack(process);
 }
 
@@ -215,6 +222,19 @@ int process_thread_next(const Process *process, int number, int64_t *started)
         *started = t->started;
     unlock(&processes_lock);
     return next;
+}
+
+Error process_thread_open_shared(Process *process, int number, const char *inside, unsigned how,
+                                 Resource **resource)
+{
+    lock(&processes_lock);
+    ProcessThread *t = process->threads;
+    while (t && t->number != number)
+        t = t->next;
+    Error e = t ? owned_folder_open_locked(&t->shared, atomic_load(&process->ending), inside, how, resource)
+                : ERROR_FILE_NOT_FOUND;
+    unlock(&processes_lock);
+    return e;
 }
 
 bool process_thread_look(Process *process, int number, ThreadLook *look)

@@ -8,6 +8,7 @@
 #include "handles.h"
 #include "inherited.h"
 #include "memory-more.h"
+#include "owned-folder.h"
 #include "process.h"
 #include "resolver/resource.h"
 #include "signals.h"
@@ -31,6 +32,7 @@ struct ProcessThread {
     /* These need the lock of the list of programs. */
     Thread *thread;
     ProcessThread *next;   /* by number */
+    OwnedFolder shared;    /* /proc/12/threads/2/shared */
 };
 
 /* Something in the program's folder in /proc. Only folder.c uses it. */
@@ -77,6 +79,7 @@ struct Process {
     int last_thread;    /* the last number given */
     Job *jobs;          /* by number. Only jobs.c changes the list */
     uint64_t cpu_us;    /* of the threads that have left it */
+    OwnedFolder shared; /* /proc/12/shared */
     unsigned users; /* the list is one, and each open resource another. The last one frees it */
     bool gone;      /* no longer on the list: only its resources are left */
     int parent;     /* its number; 0: the kernel, or it has ended */
@@ -164,6 +167,15 @@ int process_thread_next(const Process *process, int number, int64_t *started);
  * after it. 0: there is none. */
 int process_read_number(const char *text, const char **rest);
 
+/* The open of what a path has after /proc/12/threads/2/shared: "" is the folder itself. ERROR_FILE_NOT_FOUND: there
+ * is no such thread. */
+Error process_thread_open_shared(Process *process, int number, const char *inside, unsigned how,
+                                 Resource **resource);
+
+/* folder.c: what a path has after `shared`, where rest begins, without the `/`: "" is the folder itself. NULL:
+ * rest is of something else. */
+const char *process_path_in_shared(const char *rest);
+
 /* threads-folder.c: the folder's open, for what comes after /proc/12/threads. The program has one user more
  * already, which becomes the resource, or is gone after an error. */
 Error process_threads_open(Process *process, const char *inside, unsigned how, Resource **resource);
@@ -177,6 +189,9 @@ void process_folder_init(void);
 Process *process_use_next(int number);
 
 typedef enum { PROCESS_RUNNING, PROCESS_PAUSED, PROCESS_ENDING } ProcessState;
+
+/* The open of what a path has after /proc/12/shared. */
+Error process_open_shared(Process *process, const char *inside, unsigned how, Resource **resource);
 
 /* Its path, as the text of the value. */
 Error process_give_path(const Process *process, DbValue *value);

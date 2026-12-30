@@ -321,6 +321,7 @@ void process_over(Process *process)
     if (end.reason == PROCESS_CRASHED)
         log_error("program", "%s (%d) crashed: %s", process->name, process->number, process->crash);
     handles_close_all(process, end.reason != PROCESS_FINISHED);
+    owned_folder_end(&process->shared, true); /* after the close, which ends its pipes */
     signals_tell_end(parent, process->number, &end);
     stop_children(process->number);
     signals_end(process);
@@ -509,7 +510,7 @@ static void wait_other_threads(const Process *process)
 }
 
 /* What the old program had goes away, as at its end. The number, the names, the settings, the children and
- * the signals are of the process. */
+ * the signals are of the process, and so is `shared`. */
 static void drop_program(Process *process)
 {
     code_unload(process->code);
@@ -598,6 +599,7 @@ void process_forget_all(int number)
         jobs_cancel_locked(process);
         unlock(&processes_lock);
         handles_abandon_all(process);
+        owned_folder_end(&process->shared, false);
         stop_children(number);
         lock(&processes_lock);
         leave_children(number);
@@ -779,6 +781,14 @@ bool process_cpu_time(const Process *process, uint64_t *us)
     *us = process_cpu_time_locked(process);
     unlock(&processes_lock);
     return here;
+}
+
+Error process_open_shared(Process *process, const char *inside, unsigned how, Resource **resource)
+{
+    lock(&processes_lock);
+    Error e = owned_folder_open_locked(&process->shared, atomic_load(&process->ending), inside, how, resource);
+    unlock(&processes_lock);
+    return e;
 }
 
 size_t process_memory(const Process *process)

@@ -30,6 +30,16 @@ int process_read_number(const char *text, const char **rest)
     return number;
 }
 
+const char *process_path_in_shared(const char *rest)
+{
+    static const char name[] = "/shared";
+    const size_t length = sizeof name - 1;
+
+    if (strncmp(rest, name, length) != 0 || (rest[length] && rest[length] != '/'))
+        return NULL;
+    return rest[length] ? rest + length + 1 : rest + length;
+}
+
 static Process *process_of(Resource *resource)
 {
     return ((ProcessResource *)resource)->process;
@@ -230,20 +240,22 @@ static Error list_process(Resource *resource, const char *inside, Names *names)
     if (e == OK && !process->module)
         e = names_add(names, "settings", &settings);
     if (e == OK)
+        e = names_add(names, "shared", &folder);
+    if (e == OK)
         e = names_add(names, "signals", &signals);
     return e == OK && !process->module ? names_add(names, "threads", &folder) : e;
 }
 
 static Error check_process_change(const DbChange *change)
 {
-    static const char fixed[][9] = { "info", "jobs", "settings", "signals", "threads" };
+    static const char fixed[][9] = { "info", "jobs", "settings", "shared", "signals", "threads" };
 
-    if (change->action != DB_SET && change->action != DB_REMOVE)
+    if (change->action == DB_COMMENT)
         return ERROR_NOT_SUPPORTED;
     for (size_t i = 0; i < sizeof fixed / sizeof fixed[0]; i++)
         if (strcmp(change->key, fixed[i]) == 0)
             return ERROR_FILE_READ_ONLY;
-    if (strcmp(change->key, "pause") != 0 ||
+    if (change->action == DB_MOVE || strcmp(change->key, "pause") != 0 ||
         (change->action == DB_SET && change->value.type != DB_OBJECT))
         return ERROR_NOT_SUPPORTED;
     return OK;
@@ -462,6 +474,13 @@ static Error open_numbered(int number, const char *rest, unsigned how, Resource 
     }
     if (strncmp(rest, "/jobs/", 6) == 0) {
         Error e = job_open(process, rest + 6, how, resource);
+
+        process_leave(process);
+        return e;
+    }
+    const char *in_shared = process_path_in_shared(rest);
+    if (in_shared) {
+        Error e = process_open_shared(process, in_shared, how, resource);
 
         process_leave(process);
         return e;
