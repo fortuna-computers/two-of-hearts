@@ -136,11 +136,6 @@
               planned: true
               model: opus
               needs: ["7.10.2", "7.15.7.1"]
-        - id: "7.15.8"
-          title: "`net`: the clock from the internet"
-          planned: true
-          model: opus
-          needs: ["7.9.2", "7.15.4", "7.15.6"]
         - id: "7.15.9"
           title: "Kshell: `wifi` and `ping`"
           planned: true

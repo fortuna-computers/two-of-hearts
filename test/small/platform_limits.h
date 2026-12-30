@@ -40,6 +40,7 @@
 #define KSHELL_STACK_SIZE (2 * 1024)       /* 824 */
 #define KSHELL_WORK_STACK_SIZE (7 * 1024)  /* 4104; the thread that runs the commands */
 #define LOG_STACK_SIZE (2 * 1024)          /* 512 */
+#define NET_CLOCK_STACK_SIZE (8 * 1024)     /* not measured with these limits; only once there is an address */
 #define NET_STACK_SIZE (2 * 1024)          /* not measured; only from the first connection on */
 #define NET_WIFI_STACK_SIZE (2 * 1024)     /* not measured; only with a Wi-Fi device */
 #define PC_LINK_STACK_SIZE (2 * 1024)      /* 632 */

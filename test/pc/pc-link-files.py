@@ -40,7 +40,7 @@ class Computer:
         self.folder, self.here = tmp / name, tmp / f"{name}-pc"
         self.here.mkdir()
         self.emulator = Emulator.start(BUILD / "emulator", self.folder,
-                                       ["--rom", BUILD / "test/kernel/rom.img", *options], seconds=SOON_S)
+                                       ["--no-net-clock", "--rom", BUILD / "test/kernel/rom.img", *options], seconds=SOON_S)
         self.emulator.wait_log("fs: sd: mounted", seconds=SOON_S)
         self.emulator.wait_log("kernel: started", seconds=SOON_S)
         self.emulator.link.close()

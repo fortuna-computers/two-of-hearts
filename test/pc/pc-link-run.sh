@@ -23,7 +23,7 @@ wait_text() {
     fail "no \"$2\" in $1: $(cat "$tmp/$1")"
 }
 
-"$BUILD/emulator" --dir "$tmp/one" --no-card --rom "$BUILD/test/kernel/rom.img" >"$tmp/one.log" 2>&1 </dev/null &
+"$BUILD/emulator" --dir "$tmp/one" --no-card --no-net-clock --rom "$BUILD/test/kernel/rom.img" >"$tmp/one.log" 2>&1 </dev/null &
 emulator=$!
 one=(--dir "$tmp/one")
 wait_text one.log 'kernel: started$'

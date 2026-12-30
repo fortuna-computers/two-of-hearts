@@ -970,3 +970,7 @@
   title: "`net`: Wi-Fi: `nearby`, joining by adding to `known`, and trying again"
   parent: "7.15.7"
   done: 2026-12-30
+- id: "7.15.8"
+  title: "`net`: the clock from the internet"
+  parent: "7.15"
+  done: 2026-12-30

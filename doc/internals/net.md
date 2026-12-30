@@ -2,7 +2,7 @@
 
 `/net`, by the module `net` (`kernel/net/`): programs reach other computers by path, and see every connection there.
 Today TCP and UDP, connections that a program starts and servers, names, ping, the computer's own addresses and its
-name, and the Wi-Fi networks that it joins.
+name, the clock from the internet, and the Wi-Fi networks that it joins.
 
 - [Connecting](#connecting)
 - [Serving](#serving)
@@ -16,6 +16,7 @@ name, and the Wi-Fi networks that it joins.
 - [Ping](#ping)
 - [The computer's addresses](#the-computers-addresses)
 - [The computer's name and clock](#the-computers-name-and-clock)
+- [The clock from the internet](#the-clock-from-the-internet)
 - [Wi-Fi](#wi-fi)
 - [Errors](#errors)
 - [Looking](#looking)
@@ -364,8 +365,8 @@ Of `wifi`, setting any key is `ERROR_FILE_READ_ONLY`. Without a driver the folde
 | Key | At first | |
 |---|---|---|
 | `name` | `two-of-hearts` | what the router is told: 1 to 63 letters, digits and hyphens, without a hyphen at either end |
-| `set_clock` | true | sets the clock from the internet. Not built yet: only kept |
-| `clock_server` | `pool.ntp.org` | who is asked for the time: a name or address, which can have a port. Not built yet: only kept |
+| `set_clock` | true | sets the [clock from the internet](#the-clock-from-the-internet) |
+| `clock_server` | `pool.ntp.org` | who is asked for the time: a name or address, which can have a port. Without one it is 123 |
 
 - The router hears a new name the next time that an interface asks it for an address. Whether other computers then
   find this one by its name depends on the router.
@@ -376,6 +377,30 @@ These and Ethernet's address are [saved](settings.md) in `/settings/system`, in 
 `ethernet_address` (empty: automatic), `ethernet_prefix`, `ethernet_gateway` and `ethernet_name_server`. A change made
 there counts at the next start. If one is wrong, a line in the log says so and its default counts; if it is one of
 Ethernet's, the address is automatic.
+
+## The clock from the internet
+
+While `set_clock` is true, the kernel asks `clock_server` for the time with NTP, and sets [`/dev/clock`](system.md#devclock):
+
+- as soon as an interface gets an address, and then every 24 hours;
+- at once when `set_clock` becomes true or `clock_server` changes.
+
+If it fails, it asks again after 1 minute, then 2, 4 and so on, at most an hour. It waits at most 5 s to find the server and
+5 s for the answer.
+
+An answer counts only if it is of a server that knows the time, repeats the random number of the question, and is after
+2026-01-01. Half of the time that the question and the answer took on the way is added.
+
+```
+clock: set by pool.ntp.org, 1.250 s forward
+clock: ERROR: not set by pool.ntp.org: took too long
+```
+
+The log has only the first failure until it works again. The part `net` always has the last one, in `clock_error`, and in
+`clock_set` when the clock was last set, or `never`.
+
+Tests ask nobody: an [empty start](emulator.md#how-a-test-runs) and the emulator's option [`--no-net-clock`](emulator.md#options) turn it
+off, whatever the settings say.
 
 ## Wi-Fi
 
@@ -514,7 +539,8 @@ Of opens, reads and writes. Those of creating are [above](#creating-a-connection
 The [part](parts.md) `net` has the list `connections`, of TCP and UDP, servers too, with the name, protocol, state,
 addresses, port, program, bytes sent and received, and UDP messages ignored of each; how many are open, `connections_open`; and how many names are being looked up, `searches`. In kshell:
 `show net`. It also has the list `interfaces`, and `name`, `set_clock` and `clock_server`, which can be changed there
-too, as in `set net.name kitchen`.
+too, as in `set net.name kitchen`; and `clock_set` and `clock_error`, of the
+[clock from the internet](#the-clock-from-the-internet).
 
 Of Wi-Fi it has `wifi_on` and `wifi_country`, which can be changed; `wifi_state` (`off`, `idle`, `choosing`, `joining`,
 `connected` or `waiting`); `wifi_network`, the one that is being joined or is connected; and the lists `wifi_nearby` and
@@ -536,6 +562,7 @@ Of Wi-Fi it has `wifi_on` and `wifi_country`, which can be changed; `wifi_state`
 | `udp.c` | the UDP clients and servers, with their `data`, and the answers of a server |
 | `interfaces.c` | `/net/interfaces`, and Ethernet's fixed address |
 | `net-settings.c` | `/net/settings` |
+| `net-clock.c` | the clock from the internet: its thread, and the NTP packets |
 | `wifi.c` | `/net/wifi`, and the thread `net-wifi`, which joins networks |
 | `wifi-known.c` | `/net/wifi/known` |
 | `wifi-nearby.c` | `/net/wifi/nearby` |
@@ -567,6 +594,8 @@ Of Wi-Fi it has `wifi_on` and `wifi_country`, which can be changed; `wifi_state`
   goes with the first question to the router. The same when the settings are ready.
 - What the interfaces show is what the driver last told. It is asked again at each open, after its event, and after a
   change of Ethernet's address. Who subscribed is told of what is different from the last time.
+- The clock's thread, `net-clock`, uses `/net/udp` and `/dev/clock` as a program would. The thread `net` starts it the
+  first time that there is somebody to ask. An answer that comes after the settings changed is thrown away.
 - The driver looks up few names at once, 4 on the Nano. The others wait in `search.c`.
 - Only the first network driver is used, and the first of Wi-Fi. The log tells of another.
 - Wi-Fi has a thread of its own, `net-wifi`, since it will save on the card, and connections mustn't wait for that. It

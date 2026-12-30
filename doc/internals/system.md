@@ -28,7 +28,7 @@ All in UTC. `time` and `time_us` are the same time in two forms, so set only one
 jumps when the time is set.
 
 `trusted` is false until the time is known: after a power cut the clock's chip may have lost it. It becomes
-true when somebody sets the time.
+true when somebody sets the time, which the kernel does by itself when there is a network.
 
 ```c fragment
 Database *db;
@@ -58,6 +58,7 @@ set, not that it goes on.
   counts by itself, so asking for the time is fast and never waits for a driver.
 - If the driver restarts, the chip is read again. While it is away the kernel goes on counting.
 - Setting the time sets the chip first. If that fails, nothing changes.
+- The [clock from the internet](net.md#the-clock-from-the-internet) sets it as a program would, through `/dev/clock`.
 - Without a chip, the time starts at 2026-01-01, not trusted, and can be set all the same.
 - A chip that shows a time before 1970 or after 9999 is ignored, with an error in the log.
 - In the emulator the count stops while the PC sleeps, so the time falls behind until the next restart.

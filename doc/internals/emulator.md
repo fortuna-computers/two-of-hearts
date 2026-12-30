@@ -82,6 +82,8 @@ The program is `build/pc/emulator`.
 - `--window`: opens the [window](#window), and plays the sound on the PC's speakers.
 - `--no-framebuffer`: the [screen](#screen) behaves as one whose framebuffer the CPU can't
   reach.
+- `--no-net-clock`: doesn't ask the internet for the [time](net.md#the-clock-from-the-internet), whatever the settings
+  say. For tests.
 - `--help`: shows the options.
 
 A wrong option ends it with status 2; a folder, a card, an image of `/rom` or a sound file it

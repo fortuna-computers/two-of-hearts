@@ -12,6 +12,7 @@
 #include "fs.h"
 #include "kernel.h"
 #include "log.h"
+#include "net/net-clock.h"
 #include "pc.h"
 #include "platform.h"
 
@@ -20,7 +21,7 @@ static void print_usage(FILE *file)
     fprintf(file,
             "Usage: emulator [--dir PATH] [--card PATH | --no-card] [--rom FILE]\n"
             "                [--sound-file FILE] [--window] [--program FILE] [--port-offset N]\n"
-            "                [--no-framebuffer]\n"
+            "                [--no-framebuffer] [--no-net-clock]\n"
             "Runs Two of Hearts on this PC. Ctrl-C stops it, and Ctrl-\\ opens kshell.\n"
             "  --dir PATH         the emulator's folder (~/.two-of-hearts)\n"
             "  --card PATH        the SD card, a folder or an image file (sd, in the emulator's folder)\n"
@@ -31,6 +32,7 @@ static void print_usage(FILE *file)
             "  --program FILE     runs this program after the start\n"
             "  --port-offset N    added to the ports 1 to 1023 (8000); 0 or 1023 to 64512\n"
             "  --no-framebuffer   a screen whose framebuffer the CPU can't reach\n"
+            "  --no-net-clock     doesn't ask the internet for the time, whatever the settings say\n"
             "  --help             shows this text\n");
 }
 
@@ -44,6 +46,7 @@ typedef struct {
     unsigned port_offset;
     bool window;
     bool no_framebuffer;
+    bool no_net_clock;
 } Options;
 
 /* Ends the program if it is not a number that keeps every low port a high and valid one. */
@@ -72,6 +75,7 @@ static Options read_options(int argc, char **argv)
         { "port-offset", required_argument, NULL, 'o' },
         { "window", no_argument, NULL, 'w' },
         { "no-framebuffer", no_argument, NULL, 'f' },
+        { "no-net-clock", no_argument, NULL, 't' },
         { "help", no_argument, NULL, 'h' },
         { NULL, 0, NULL, 0 },
     };
@@ -106,6 +110,9 @@ static Options read_options(int argc, char **argv)
             break;
         case 'f':
             chosen.no_framebuffer = true;
+            break;
+        case 't':
+            chosen.no_net_clock = true;
             break;
         case 'h':
             print_usage(stdout);
@@ -220,6 +227,8 @@ int main(int argc, char **argv)
     put_in_card(&chosen);
     rom_image_open(chosen.rom);
     network_init(chosen.port_offset);
+    if (chosen.no_net_clock)
+        net_clock_turn_off();
     wifi_init();
     bt_init();
     sound_init(chosen.sound_file);

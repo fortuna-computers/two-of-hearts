@@ -68,7 +68,7 @@ def not_threads(test):
 class UserEmulator:
     """The emulator of one file."""
 
-    def __init__(self, program, folder, options=("--no-card",), environment=None):
+    def __init__(self, program, folder, options=("--no-card", "--no-net-clock"), environment=None):
         self._how = program, folder, options, environment
         self._folder = folder
         self._started = None

@@ -4,6 +4,7 @@
 
 #include "log.h"
 #include "net/internal.h"
+#include "net/net-clock.h"
 #include "resolver.h"
 #include "settings.h"
 
@@ -142,6 +143,8 @@ static void see(Interface *i, const NetworkInterface *now)
     for (int id = 0; id < KEYS; id++)
         if (!same_value(&before, i, (KeyId)id))
             resolver_changed(&i->resource, keys[id].name);
+    if (i->connected && i->address[0] && !(before.connected && strcmp(before.address, i->address) == 0))
+        net_clock_ask_soon();
     if (before.present != i->present)
         net_interfaces_changed(i->name);
 }

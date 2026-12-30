@@ -8,7 +8,7 @@ failed=0
 # TEXT, and lists FUNCTION among those that led to it.
 expect_crash() {
     local output status lines
-    output=$(TEST_CASE=$2 timeout 60 "$BUILD/test/pc/$1" --no-card 2>&1 </dev/null)
+    output=$(TEST_CASE=$2 timeout 60 "$BUILD/test/pc/$1" --no-card --no-net-clock 2>&1 </dev/null)
     status=$?
     lines=$(grep -a 'CRASH: ' <<<"$output")
     if [ $status -ne 134 ] || [ "$(grep -c . <<<"$lines")" -ne 1 ] || [[ $lines != *"$3"* ]] ||
@@ -23,7 +23,7 @@ expect_crash() {
 # leaving may come twice.
 expect_lines() {
     local output
-    output=$(TEST_CASE=$1 timeout 60 "$BUILD/test/pc/crash" --no-card 2>&1 </dev/null)
+    output=$(TEST_CASE=$1 timeout 60 "$BUILD/test/pc/crash" --no-card --no-net-clock 2>&1 </dev/null)
     if [ "$(sed -nE '/CRASH: /q; s/^[0-9.]+ test: waiting ([0-9]+)$/\1/p' <<<"$output" | uniq)" != "$(seq 0 99)" ]; then
         echo "crash $1: failed: not all the lines before the CRASH line:"
         echo "$output"
@@ -122,7 +122,7 @@ expect_window_crash() {
     local output status
     output=$(
         SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TEST_CASE=$1 TEST_NO_CLOSE=${3-} \
-            timeout -k 1 60 "$BUILD/test/pc/window" --window 2>&1 &
+            timeout -k 1 60 "$BUILD/test/pc/window" --window --no-net-clock 2>&1 &
         if [ -n "${3-}" ]; then
             sleep 1.5
             pkill -"$3" -P $!

@@ -15,6 +15,7 @@
 #include "net/interfaces.h"
 #include "net/internal.h"
 #include "net/names.h"
+#include "net/net-clock.h"
 #include "net/net-settings.h"
 #include "net/ping.h"
 #include "net/search.h"
@@ -178,6 +179,7 @@ static void run_net(void *arg)
     (void)arg;
     for (;;) {
         follow_driver();
+        net_clock_look();
         searches_run();
         uint32_t entries_ms = entries_run(), names_ms = names_run();
         thread_sleep(entries_ms < names_ms ? entries_ms : names_ms); /* a wake that came meanwhile counts */
@@ -525,6 +527,8 @@ static const Value net_values[] = {
     { "set_clock", VALUE_BOOL, .where = &net_settings.set_clock, .change = net_change_set_clock,
       .help = "from the internet" },
     { "clock_server", VALUE_TEXT, .where = net_settings.clock_server, .change = net_change_clock_server },
+    { "clock_set", VALUE_TEXT, .where = net_clock_set, .help = "when the internet last set the clock" },
+    { "clock_error", VALUE_TEXT, .where = net_clock_error, .help = "why it didn't, the last time" },
     { "interfaces", VALUE_LIST, .where = &interfaces, .next = offsetof(Interface, next), .item = interface_values },
     { "connections", VALUE_LIST, .where = &entries, .next = offsetof(Entry, next),
       .item = entry_values, .help = "those of TCP and UDP; sent and received in bytes" },
@@ -549,6 +553,7 @@ void net_init(void)
     lock_init(&net_lock);
     lock_init(&starting);
     net_settings_init();
+    net_clock_init();
     interfaces_init();
     searches_init();
     net_wifi_init();

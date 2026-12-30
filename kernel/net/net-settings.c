@@ -5,6 +5,7 @@
 
 #include "log.h"
 #include "net/internal.h"
+#include "net/net-clock.h"
 #include "resolver.h"
 #include "settings.h"
 
@@ -104,6 +105,9 @@ static Error change_settings(const DbChange *changes)
         e = tell_driver(wanted.name);
     if (e == OK) {
         lock(&net_lock);
+        if (wanted.set_clock &&
+            (!net_settings.set_clock || strcmp(wanted.clock_server, net_settings.clock_server) != 0))
+            net_clock_ask_soon();
         net_settings = wanted;
         bool can_save = net_can_save;
         unlock(&net_lock);

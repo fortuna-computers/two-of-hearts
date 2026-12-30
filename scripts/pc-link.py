@@ -402,7 +402,7 @@ def end_emulator(computer):
 def run_one_test(program, folder, name, limit):
     """Returns nothing if it passed, or the lines to show."""
     file = kernel_tests.find_file(program.parent / "tests", name)
-    options = ["--no-card", "--rom", str(program.parent / "test/kernel/rom.img")]
+    options = ["--no-card", "--no-net-clock", "--rom", str(program.parent / "test/kernel/rom.img")]
     crashed = None
     with Emulator.start(program, folder, options, seconds=limit, empty=True) as computer:
         computer.functions.test = program.parent / "test-build" / \

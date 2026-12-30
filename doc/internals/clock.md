@@ -2,7 +2,7 @@
 
 The date and time for what keeps files (`kernel/clock.h`): [ramdisk](ramdisk.md) and the
 [cards](fs.md). The module [`system`](system.md#where-the-time-comes-from) gives it the time and the
-[time zone](system.md#the-time-zone).
+[time zone](system.md#the-time-zone). With a network, the time comes [from the internet](net.md#the-clock-from-the-internet).
 
 ### clock_set_source
 

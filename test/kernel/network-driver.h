@@ -43,6 +43,7 @@ struct NetworkConnection {
     FakeMessage messages[MESSAGES]; /* to be received; `count` of them */
     NetworkAddress sent_to;         /* the last message that was sent */
     size_t sent_size;
+    uint8_t sent_start[48];         /* its first bytes */
     unsigned sent;                  /* how many */
 };
 
@@ -415,6 +416,7 @@ static Error send_to_fake(Device *d, NetworkConnection *c, const NetworkAddress 
     } else {
         c->sent_to = *to;
         c->sent_size = size;
+        memcpy(c->sent_start, from, size < sizeof c->sent_start ? size : sizeof c->sent_start);
         c->sent++;
         if (!to->v6 && to->bytes[3] == OPENS)
             put_message(c, to, from, size);

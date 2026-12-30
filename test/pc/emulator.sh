@@ -17,7 +17,7 @@ fail() {
 # started.
 start() {
     : >"$tmp/$1.log" # or it could find the last run's line, and signal too soon
-    "$emulator" --dir "$tmp/$1" "${@:2}" >"$tmp/$1.log" 2>&1 &
+    "$emulator" --dir "$tmp/$1" --no-net-clock "${@:2}" >"$tmp/$1.log" 2>&1 &
     pid=$!
     for _ in $(seq 1200); do
         grep -q 'kernel: started$' "$tmp/$1.log" && return
@@ -227,7 +227,7 @@ for offset in 0 1023 64512; do
     stop $pid offset INT
 done
 
-output=$(timeout 60 "$BUILD/test/pc/restart" --dir "$tmp/restart" 2>&1)
+output=$(timeout 60 "$BUILD/test/pc/restart" --dir "$tmp/restart" --no-net-clock 2>&1)
 status=$?
 if [ $status -ne 0 ] || [ "$(grep -c 'kernel: restarting$' <<<"$output")" -ne 1 ]; then
     fail "restart ended with $status: $output"
@@ -239,7 +239,7 @@ for before in restart stop; do
 done
 grep -q 'kernel: stopped$' <<<"$(tail -1 <<<"$output")" || fail "the last line isn't there: $output"
 
-output=$(timeout 60 "$BUILD/test/pc/power" --dir "$tmp/power" --no-card 2>&1)
+output=$(timeout 60 "$BUILD/test/pc/power" --dir "$tmp/power" --no-card --no-net-clock 2>&1)
 status=$?
 if [ $status -ne 0 ] || [ "$(grep -c 'kernel: restarting$' <<<"$output")" -ne 4 ]; then
     fail "power ended with $status: $output"
@@ -247,7 +247,7 @@ fi
 
 # Restarted over the PC link, by a program that is only its PC.
 start linked --no-card
-output=$(PC_LINK_FOLDER=$tmp/linked timeout 60 "$BUILD/test/pc/pc-link" --dir "$tmp/link-user" --no-card 2>&1) ||
+output=$(PC_LINK_FOLDER=$tmp/linked timeout 60 "$BUILD/test/pc/pc-link" --dir "$tmp/link-user" --no-card --no-net-clock 2>&1) ||
     fail "the PC of the link: $output"
 wait_line linked 'pc-link: PC gone: said goodbye'
 [ "$(grep -c 'kernel: started$' "$tmp/linked.log")" -eq 2 ] || fail "the link didn't restart it once"

@@ -84,7 +84,7 @@ class InThread(threading.Thread):
 
 
 def start(folder, program=EMULATOR, options=("--no-card",), **others):
-    computer = Emulator.start(program, folder, options, seconds=SOON_S, **others)
+    computer = Emulator.start(program, folder, ["--no-net-clock", *options], seconds=SOON_S, **others)
     try:
         computer.wait_log("kernel: started", seconds=SOON_S)
     except BaseException:
@@ -350,7 +350,7 @@ def test_kshell_after_crash(folder):
 # ---- The kernel's own tests, and the empty start ----
 
 def start_empty(folder):
-    computer = Emulator.start(EMULATOR, folder, ["--no-card"], seconds=SOON_S, empty=True)
+    computer = Emulator.start(EMULATOR, folder, ["--no-card", "--no-net-clock"], seconds=SOON_S, empty=True)
     try:
         computer.wait_log("kernel: only the PC link starts", seconds=SOON_S)
     except BaseException:
@@ -394,7 +394,7 @@ def test_empty_start(folder):
 
 def test_restart_empty(folder):
     """Only the next start is an empty one."""
-    with Emulator.start(EMULATOR, folder, ["--no-card"], seconds=SOON_S) as computer:
+    with Emulator.start(EMULATOR, folder, ["--no-card", "--no-net-clock"], seconds=SOON_S) as computer:
         computer.wait_log("kernel: started", seconds=SOON_S)
         kernel_tests.restart_empty(computer)
         with Emulator.join(folder, seconds=SOON_S) as again:
@@ -447,7 +447,7 @@ def test_tests(folder):
 
 def test_test_in_whole_os(folder):
     """A test doesn't need an empty start."""
-    with Emulator.start(EMULATOR, folder, ["--no-card"], seconds=SOON_S) as computer:
+    with Emulator.start(EMULATOR, folder, ["--no-card", "--no-net-clock"], seconds=SOON_S) as computer:
         computer.wait_log("kernel: started", seconds=SOON_S)
         run_kernel_test(computer, "lock")
         check_whole(computer)
@@ -592,7 +592,7 @@ def test_terminal(folder):
     user, terminal = pty.openpty()
     os.mkdir(folder)
     with open(f"{folder}/output", "wb") as output:
-        emulator = subprocess.Popen([EMULATOR, "--dir", folder, "--no-card"],
+        emulator = subprocess.Popen([EMULATOR, "--dir", folder, "--no-card", "--no-net-clock"],
                                     stdin=subprocess.DEVNULL, stdout=output, stderr=output)
     tool = None
     try:

@@ -107,7 +107,7 @@ declare -A pids
 
 # start NAME OPTION...: runs an emulator.
 start() {
-    "$emulator" --dir "$tmp/$1.dir" "${@:2}" >"$tmp/$1.log" 2>&1 <&0 &
+    "$emulator" --dir "$tmp/$1.dir" --no-net-clock "${@:2}" >"$tmp/$1.log" 2>&1 <&0 &
     pids[$1]=$!
 }
 

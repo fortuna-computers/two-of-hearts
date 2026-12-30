@@ -141,6 +141,7 @@ net-names           test/kernel/net-names.c             skip
 net-ping            test/kernel/net-ping.c              skip
 net-udp             test/kernel/net-udp.c               skip
 net-interfaces      test/kernel/net-interfaces.c        fresh
+net-clock-packet    test/kernel/net-clock-packet.c      fresh
 net-interfaces:wrong test/kernel/net-interfaces.c       skip
 net-interfaces:no-card test/kernel/net-interfaces.c     skip
 net-wifi            test/kernel/net-wifi.c              fresh

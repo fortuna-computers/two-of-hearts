@@ -36,6 +36,7 @@
 #define KSHELL_STACK_SIZE (16 * 1024)
 #define KSHELL_WORK_STACK_SIZE (16 * 1024) /* the thread that runs the commands */
 #define LOG_STACK_SIZE (4 * 1024)
+#define NET_CLOCK_STACK_SIZE (8 * 1024) /* the one that asks the internet for the time */
 #define NET_STACK_SIZE (4 * 1024)
 #define NET_WIFI_STACK_SIZE (4 * 1024)     /* the thread that joins Wi-Fi networks */
 #define PC_LINK_STACK_SIZE (16 * 1024)

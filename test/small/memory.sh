@@ -4,7 +4,7 @@
 # plus what memory.c finds allocated. Pointers have 64 bits here, so it is a little more than on a
 # microcontroller. FreeRTOS, the drivers and the programs aren't in it.
 budget=$(cat "$(dirname "$0")/budget.txt")
-output=$("$BUILD/test/small/memory" --no-card 2>&1)
+output=$("$BUILD/test/small/memory" --no-card --no-net-clock 2>&1)
 status=$?
 allocated=$(sed -n 's/^allocated: \([0-9]*\) bytes$/\1/p' <<<"$output")
 # The columns of size: text, data, bss.

@@ -122,6 +122,16 @@ Change `automatic` to `false` and write the `address`, such as `"10.0.0.50"`, an
 `gateway` and `name_server` are usually both the address of the router; without them only the computers of your home can be
 reached. Save, and it counts at once. With `automatic` set to `true` again, the router chooses.
 
+The computer also sets its clock from the internet, whenever it connects and then once a day. To set it only by hand:
+
+```
+kshell> set /net/settings set_clock false
+set_clock is false
+```
+
+`clock_server` is who is asked, `pool.ntp.org` until you change it. If the clock is wrong, `show net` says why, in
+`clock_error`.
+
 The computer remembers all of this. In `/settings/system` it is in `net`. A change made there counts only when the
 computer starts again.
 

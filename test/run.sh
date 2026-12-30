@@ -30,7 +30,7 @@ pids=()
 for program in "${programs[@]}"; do
     n=${#pids[@]}
     mkdir "$tmp/home$n"
-    HOME=$tmp/home$n timeout $limit "$program" --no-card >"$tmp/output$n" 2>&1 &
+    HOME=$tmp/home$n timeout $limit "$program" --no-card --no-net-clock >"$tmp/output$n" 2>&1 &
     pids+=($!)
 done
 
