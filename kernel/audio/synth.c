@@ -308,6 +308,25 @@ void synth_stop(Synth *s, const void *owner, int channel)
             take(s, &s->voice[i]);
 }
 
+static bool never_ends(const Wave *w)
+{
+    return w->heard && w->release == NEVER && w->envelope < ENVELOPE_SILENT;
+}
+
+void synth_leave(Synth *s, const void *owner)
+{
+    synth_let_go(s, owner, SYNTH_ALL, SYNTH_ALL);
+    for (unsigned i = 0; i < s->voice_count; i++) {
+        Voice *v = &s->voice[i];
+
+        if (!is_of(v, owner, SYNTH_ALL))
+            continue;
+        v->owner = NULL;
+        if (never_ends(&v->wave[0]) || never_ends(&v->wave[1]))
+            take(s, v);
+    }
+}
+
 void synth_set_quietness(Synth *s, const void *owner, int channel, unsigned channel_quietness)
 {
     for (unsigned i = 0; i < s->voice_count; i++) {

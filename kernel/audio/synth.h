@@ -77,6 +77,10 @@ void synth_start(Synth *synth, const Note *note);
 /* The notes with this key end as their instrument says. */
 void synth_let_go(Synth *synth, const void *owner, int channel, int key);
 
+/* The owner is gone: lets all its notes go, and no owner reaches them any more, also not a new one at the
+ * same address. Those that would sound forever are stopped. */
+void synth_leave(Synth *synth, const void *owner);
+
 /* Silence at once, but without a click. */
 void synth_stop(Synth *synth, const void *owner, int channel);
 

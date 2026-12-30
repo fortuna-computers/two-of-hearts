@@ -369,7 +369,7 @@ void midi_take(Midi *midi, Synth *synth, const void *bytes, size_t size)
 
 void midi_end(Midi *midi, Synth *synth)
 {
-    synth_let_go(synth, midi, SYNTH_ALL, SYNTH_ALL);
+    synth_leave(synth, midi);
     forget_own(midi);
 }
 

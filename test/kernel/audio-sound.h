@@ -73,6 +73,28 @@ static inline bool near(double value, double expected, double part)
     return false;
 }
 
+/* ---- Instruments that are easy to measure ---- */
+
+/* A pure sine at the loudest, from the first sample until it is let go, and then gone at once. */
+static inline Instrument pure(void)
+{
+    return (Instrument){ .tune = TUNE_NONE,
+                         .half[0] = { .flags = { 1 | WAVE_HOLDS, 1 | WAVE_HOLDS },
+                                      .level = { 63, 0 },
+                                      .attack_decay = { 0x00, 0xf0 },
+                                      .sustain_release = { 0x0f, 0x0f } } };
+}
+
+/* The same, always with this key: tells which instrument plays. */
+static inline Instrument pure_at(int key)
+{
+    Instrument i = pure();
+
+    i.kind = INSTRUMENT_FIXED;
+    i.note = (uint8_t)key;
+    return i;
+}
+
 /* ---- Listening ---- */
 
 static inline void listen(unsigned count)

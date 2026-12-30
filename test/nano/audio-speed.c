@@ -1,10 +1,12 @@
-/* How long a piece of 5 ms takes while the drivers run: the synthesizer with all its voices, and 4 streams
- * of samples. Then whether 4 streams play without a gap while the card is read. */
+/* How long a piece of 5 ms takes while the drivers run: the synthesizer with all its voices, 4 streams of
+ * samples, and both. Then whether both play without a gap while the card is read. */
 #include <inttypes.h>
 
 #include "audio/audio.h"
 #include "audio/instruments.h"
+#include "audio/midi.h"
 #include "audio/mixer.h"
+#include "audio/notes.h"
 #include "audio/samples.h"
 #include "audio/synth.h"
 #include "devices/disk.h"
@@ -20,6 +22,7 @@
 #define PIECES 400
 
 /* A quarter of a core is 1,250 us of each 5 ms, and the mixer needs up to about 250. */
+#define ALL_US 1250
 #define AVERAGE_US 1000
 #define NOISE_US 1250 /* only noise, which no music has */
 #define STREAMS_US 250
@@ -107,8 +110,53 @@ static const uint8_t header[] = "RIFF\0\0\0\0WAVEfmt \x10\0\0\0\1\0\2\0\x44\xac\
 #define TENTH_SIZE (STREAM_RATE / 10 * FRAME)
 static uint8_t *tenth; /* of a second */
 
-/* As the thread does it, but without the thread: the streams are opened behind its back. */
-static uint32_t measure_streams(void)
+/* All the voices, as a program writes them: MIDI's instruments, or its own, with AdLib's waves. */
+static size_t make_chord(bool own, uint8_t *to)
+{
+    size_t size = 0;
+
+    for (uint8_t i = 0; i < AUDIO_VOICES / 2; i++) {
+        const Instrument instrument = busy(i % 8);
+        const uint8_t note[] = { 0xc0, own ? i : real[i], 0x90, (uint8_t)(40 + i), 100 };
+
+        if (own) {
+            instrument_to_midi(MIDI_INSTRUMENT, i, &instrument, to + size);
+            size += MIDI_INSTRUMENT_SIZE;
+        }
+        memcpy(to + size, note, sizeof note);
+        size += sizeof note;
+    }
+    return size;
+}
+#define CHORD_SIZE (AUDIO_VOICES / 2 * (MIDI_INSTRUMENT_SIZE + 5))
+
+/* Its first piece takes the messages. */
+static Resource *play_chord(bool own)
+{
+    static uint8_t chord[CHORD_SIZE];
+    size_t size = make_chord(own, chord), done = 0, written;
+    Resource *stream;
+
+    CHECK(notes_prepare() && notes_open(&stream) == OK);
+    for (; done < size; done += written) {
+        CHECK(stream->write(stream, chord + done, size - done, &written) == OK);
+        CHECK(notes_take(RATE));
+    }
+    CHECK(notes_sounding == AUDIO_VOICES / 2);
+    return stream;
+}
+
+static void end_chord(Resource *stream)
+{
+    size_t written;
+
+    CHECK(stream->write(stream, "\xb0\x78", 3, &written) == OK); /* silence; the 0 ends the text */
+    stream->close(stream);
+    CHECK(!notes_take(RATE));
+}
+
+/* As the thread does it, but without the thread: the streams are opened behind its back. chord: or NULL. */
+static uint32_t measure_streams(Resource *chord, const char *what)
 {
     static int16_t piece[SAMPLES];
     Resource *streams[STREAMS];
@@ -131,6 +179,8 @@ static uint32_t measure_streams(void)
         uint64_t start_us = time_now_us();
         memset(samples, 0, sizeof samples);
         CHECK(samples_add(samples, SAMPLES, RATE));
+        if (chord)
+            notes_add(samples, SAMPLES, RATE);
         mixer_make(&mixer, samples, SAMPLES, 1, piece);
         uint32_t us = (uint32_t)(time_now_us() - start_us);
 
@@ -143,8 +193,9 @@ static uint32_t measure_streams(void)
         streams[i]->close(streams[i]);
     while (samples_add(samples, SAMPLES, RATE))
         ;
-    log_info("test", "%d streams: %" PRIu32 " us on average, %" PRIu32 " us the slowest", STREAMS,
-             (uint32_t)(sum_us / PIECES), slowest_us);
+    CHECK(!chord || notes_sounding == AUDIO_VOICES / 2); /* until the end */
+    log_info("test", "%d streams%s: %" PRIu32 " us on average, %" PRIu32 " us the slowest", STREAMS,
+             what, (uint32_t)(sum_us / PIECES), slowest_us);
     return (uint32_t)(sum_us / PIECES);
 }
 
@@ -190,6 +241,12 @@ static void test_gaps(void)
     CHECK(sectors && d);
     if (!sectors || !d)
         return;
+    static const uint8_t silent[] = { 0xb0, 7, 0 };
+    static uint8_t chord[CHORD_SIZE];
+    Stream *notes;
+    CHECK(stream_open("/dev/audio/midi", OPEN_WRITE, &notes, 0) == OK);
+    CHECK(stream_write(notes, silent, sizeof silent, NULL, FOREVER) == OK);
+    CHECK(stream_write(notes, chord, make_chord(false, chord), NULL, FOREVER) == OK);
     atomic_store(&writers, STREAMS);
     for (int i = 0; i < STREAMS; i++)
         CHECK(thread_create("writer", run_writer, NULL, 8192, PRIORITY_NORMAL));
@@ -199,6 +256,8 @@ static void test_gaps(void)
         device_end(d);
         atomic_fetch_add(&sectors_read, SECTORS);
     }
+    CHECK(value_of("notes") == AUDIO_VOICES / 2);
+    CHECK(stream_close(notes) == OK);
     log_info("test", "%u gaps, %u us the slowest piece, %u MB of the card read", value_of("gaps"),
              value_of("busiest_us"), atomic_load(&sectors_read) / 2048);
     CHECK(value_of("gaps") == 0);
@@ -228,7 +287,13 @@ void kernel_main(void)
     CHECK(measure_waves(synth, "AdLib's waves", 0, 7) < AVERAGE_US);
     CHECK(measure_waves(synth, "only noise", WAVE_NOISE, WAVE_NOISE) < NOISE_US);
     CHECK(measure_real(synth) < AVERAGE_US);
-    CHECK(measure_streams() < STREAMS_US);
+    CHECK(measure_streams(NULL, "") < STREAMS_US);
+    Resource *chord = play_chord(false);
+    CHECK(measure_streams(chord, " and all the voices, MIDI's instruments") < ALL_US);
+    end_chord(chord);
+    chord = play_chord(true);
+    CHECK(measure_streams(chord, " and all the voices, AdLib's waves") < ALL_US);
+    end_chord(chord);
     test_gaps();
     test_end();
 }

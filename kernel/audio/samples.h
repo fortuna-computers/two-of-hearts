@@ -12,7 +12,8 @@
 /* How many are open. Those that only play to their end don't count. With audio_lock. */
 extern unsigned samples_streams;
 
-/* Takes the memory for all the streams, but their buffers. Before any other. False: there is none. */
+/* Takes the memory for all the streams, but their buffers. Before any other; with audio_lock,
+ * once there are threads. False: there is none. */
 bool samples_prepare(void);
 
 /* A new stream. ERROR_TOO_MANY_OPEN. */

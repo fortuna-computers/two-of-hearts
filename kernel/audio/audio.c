@@ -4,7 +4,9 @@
 
 #include <string.h>
 
+#include "audio/instruments.h"
 #include "audio/mixer.h"
+#include "audio/notes.h"
 #include "audio/samples.h"
 #include "devices/sound.h"
 #include "kernel.h"
@@ -171,6 +173,7 @@ static bool make_piece(void)
 
     memset(output.sum, 0, count * sizeof *output.sum);
     bool any = samples_add(output.sum, count, output.info.rate);
+    any |= notes_add(output.sum, count, output.info.rate);
     bool turned_down = mixer_make(&mixer, output.sum, count, output.info.channels, next_piece());
     unsigned us = (unsigned)(time_now_us() - start_us);
 
@@ -359,11 +362,13 @@ static void set_playing(bool now)
     unlock(&audio_lock);
 }
 
+/* Messages without a note, such as the choice of an instrument, don't turn the speaker on. */
 static void wait_for_sound(void)
 {
     for (;;) {
+        bool any = notes_take(output.info.rate);
         lock(&audio_lock);
-        bool any = samples_waiting();
+        any |= samples_waiting();
         unlock(&audio_lock);
         if (any)
             return;
@@ -395,8 +400,8 @@ static void run_audio(void *arg)
     }
 }
 
-/* At the first open, so that a computer without sound pays nothing for it. The opens take turns. */
-static Error start_thread(void)
+/* With the lock, since an open and an action may come at once. */
+static Error prepare_thread(void)
 {
     /* Until a driver says what it wants. */
     static const SoundInfo no_driver = { .rate = 48000, .channels = 1, .piece_samples = 240,
@@ -404,7 +409,8 @@ static Error start_thread(void)
 
     if (thread)
         return OK;
-    if ((!output.sum && !prepare_output(&no_driver)) || !samples_prepare())
+    if ((!output.sum && !prepare_output(&no_driver)) || !samples_prepare() ||
+        !notes_prepare())
         return ERROR_NO_MEMORY;
     Thread *new = thread_create("audio", run_audio, NULL, AUDIO_STACK_SIZE, PRIORITY_HIGH);
     irq_lock(&events_lock);
@@ -413,50 +419,93 @@ static Error start_thread(void)
     return new ? OK : ERROR_NO_MEMORY;
 }
 
+/* At the first open or note, so that a computer without sound pays nothing for it. */
+static Error start_thread(void)
+{
+    lock(&audio_lock);
+    Error e = prepare_thread();
+    unlock(&audio_lock);
+    return e;
+}
+
 /* ---- /dev/audio ---- */
 
-static const Details data_details = { .type = RESOURCE_STREAM };
+/* All are streams, only to write. */
+static const struct {
+    const char *name;
+    Error (*open)(Resource **resource);
+} files[] = { { "data", samples_open }, { "midi", notes_open } };
+#define FILES (sizeof files / sizeof files[0])
+
+static const Details file_details = { .type = RESOURCE_STREAM };
+
+/* The number of the file that the path begins with, and what comes after its name; or FILES. */
+static size_t find_file(const char *path, const char **after)
+{
+    size_t length = strcspn(path, "/"), i = 0;
+
+    while (i < FILES && (strlen(files[i].name) != length || memcmp(path, files[i].name, length) != 0))
+        i++;
+    *after = path + length;
+    return i;
+}
 
 static Error list_folder(Resource *resource, const char *inside, Names *names)
 {
+    const char *after;
+    Error e = OK;
+
     (void)resource;
-    if (!*inside)
-        return names_add(names, "data", &data_details);
-    return strcmp(inside, "data") == 0 ? names_add(names, "type", NULL) : ERROR_NOT_FOUND;
+    if (!*inside) {
+        for (size_t i = 0; i < FILES && e == OK; i++)
+            e = names_add(names, files[i].name, &file_details);
+        return e;
+    }
+    return find_file(inside, &after) < FILES && !*after ? names_add(names, "type", NULL)
+                                                        : ERROR_NOT_FOUND;
 }
 
 static Error get_in_folder(Resource *resource, const char *key, DbValue *value)
 {
+    const char *after;
+
     (void)resource;
-    if (strcmp(key, "data") == 0)
-        return folder_get(&data_details, NULL, "", value);
-    return strcmp(key, "data/type") == 0 ? folder_get(&data_details, NULL, "type", value)
-                                         : ERROR_NOT_FOUND;
+    if (find_file(key, &after) == FILES)
+        return ERROR_NOT_FOUND;
+    if (!*after)
+        return folder_get(&file_details, NULL, "", value);
+    return strcmp(after, "/type") == 0 ? folder_get(&file_details, NULL, "type", value)
+                                       : ERROR_NOT_FOUND;
 }
 
 static Error open_inside(void *instance, const char *inside, unsigned how, Resource **resource)
 {
     static Resource folder = { .type = RESOURCE_FOLDER, .list = list_folder, .get = get_in_folder };
+    const char *after;
 
     (void)instance;
     if (!*inside) {
         *resource = &folder;
         return how & OPEN_NEW ? ERROR_FILE_EXISTS : OK;
     }
-    if (strcmp(inside, "data") != 0)
-        return strncmp(inside, "data/", 5) == 0 ? ERROR_FILE_NOT_FOLDER : ERROR_FILE_NOT_FOUND;
+    size_t file = find_file(inside, &after);
+    if (file == FILES)
+        return ERROR_FILE_NOT_FOUND;
+    if (*after)
+        return ERROR_FILE_NOT_FOLDER;
     if (how & OPEN_NEW)
         return ERROR_FILE_EXISTS;
     if (!(how & OPEN_WRITE))
         return ERROR_NOT_SUPPORTED;
     Error e = start_thread();
-    return e == OK ? samples_open(resource) : e;
+    return e == OK ? files[file].open(resource) : e;
 }
 
 /* ---- The part ---- */
 
 static const Value values[] = {
     { "streams", VALUE_UNSIGNED, &samples_streams, .help = "of samples, that programs have open" },
+    { "notes", VALUE_UNSIGNED, &notes_sounding, .help = "that sound, those that fade included" },
     { "playing", VALUE_BOOL, &playing, .help = "something is heard, or was 2 seconds ago" },
     { "gaps", VALUE_UNSIGNED, &gaps, .normal_max = 100, .help = "times that a piece came too late" },
     { "busiest_us", VALUE_UNSIGNED, &busiest_us, .help = "the most time that a piece took to make" },
@@ -464,7 +513,42 @@ static const Value values[] = {
     { 0 },
 };
 
-static Part part = { .name = "audio", .lock = &audio_lock, .values = values };
+static Error run_note(Part *p, const ValueData *arguments, char *answer, size_t size)
+{
+    (void)p, (void)answer, (void)size;
+    Error e = start_thread();
+    return e == OK ? notes_try((uint8_t)arguments[0].unsigned_number,
+                               (uint8_t)arguments[1].unsigned_number,
+                               (unsigned)arguments[2].unsigned_number)
+                   : e;
+}
+
+static Error run_drum(Part *p, const ValueData *arguments, char *answer, size_t size)
+{
+    (void)p, (void)answer, (void)size;
+    Error e = start_thread();
+    return e == OK ? notes_try_drum((uint8_t)arguments[0].unsigned_number) : e;
+}
+
+static const Value note_arguments[] = {
+    { "instrument", VALUE_UNSIGNED, .max = NOTES_BEEP },
+    { "key", VALUE_UNSIGNED, .max = 127 },
+    { "ms", VALUE_UNSIGNED, .min = 1, .max = 10000 },
+    { 0 },
+};
+
+static const Value drum_arguments[] = {
+    { "key", VALUE_UNSIGNED, .min = DRUM_FIRST, .max = DRUM_LAST },
+    { 0 },
+};
+
+static const Action actions[] = {
+    { "note", note_arguments, "plays an instrument of MIDI, from 0, or 128: the beep", .run = run_note },
+    { "drum", drum_arguments, "plays a drum of MIDI", .run = run_drum },
+    { 0 },
+};
+
+static Part part = { .name = "audio", .lock = &audio_lock, .values = values, .actions = actions };
 
 void audio_init(void)
 {

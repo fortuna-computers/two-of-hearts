@@ -1,10 +1,10 @@
 # Audio
 
-The kernel module `audio` (`kernel/audio/`) plays what programs write in `/dev/audio`, all at once. So far
-that is `/dev/audio/data`, for samples. The synthesizer, the instruments and the reading of MIDI messages are
-built too, but nothing uses them yet.
+The kernel module `audio` (`kernel/audio/`) plays what programs write in `/dev/audio`, all at once:
+samples in `/dev/audio/data`, and notes in `/dev/audio/midi`.
 
 - [/dev/audio/data](#devaudiodata)
+- [/dev/audio/midi](#devaudiomidi)
 - [Without a speaker](#without-a-speaker)
 - [The mixer](#the-mixer)
 - [Looking at it](#looking-at-it)
@@ -80,12 +80,57 @@ stream_close(sound);
 What is heard comes 30 ms after it was taken from the stream, on the Nano and in the emulator: the driver
 holds that much.
 
+## /dev/audio/midi
+
+Whoever writes [MIDI messages](#midi-messages) there plays notes, mixed with the samples. Each open is a
+stream of its own, with its own 16 channels and [own instruments](#a-programs-own-instrument). A chord:
+
+```c fragment
+static const uint8_t chord[] = { 0xc0, 19, /* a church organ */
+                                 0x90, 60, 100, 0x90, 64, 100, 0x90, 67, 100 };
+static const uint8_t end[] = { 0xb0, 123, 0 };
+Stream *notes;
+
+stream_open("/dev/audio/midi", OPEN_WRITE, &notes, 0);
+stream_write(notes, chord, sizeof chord, NULL, FOREVER);
+thread_sleep(1000);
+stream_write(notes, end, sizeof end, NULL, FOREVER);
+stream_close(notes);
+```
+
+A beep, which ends by itself, so nobody has to wait for it:
+
+```c fragment
+static const uint8_t beep[] = { 0xb0, 0, 1, 0xc0, 0, 0x90, 81, 100 };
+
+stream_open("/dev/audio/midi", OPEN_WRITE, &notes, 0);
+stream_write(notes, beep, sizeof beep, NULL, FOREVER);
+stream_close(notes);
+```
+
+- **When**: a message counts from the next piece on, at most 5 ms later, and is heard 30 ms after that, since
+  the driver holds that much. The program keeps the time of a melody.
+- **No byte is an error.** What isn't understood is skipped.
+- **It holds 1 KB** (`AUDIO_MIDI_QUEUE_SIZE`) that wasn't played yet. A write waits while it is full, for a
+  piece or two.
+- **The close** never waits. What was written is still played; then all notes are let go, and fade as their
+  instruments say. Those that never would, with a release of 0, are stopped.
+- **All streams share the [voices](#voices)** of one synthesizer.
+- **The speaker** goes on with the first note. Other messages don't turn it on.
+
+| Error | |
+|---|---|
+| `ERROR_TOO_MANY_OPEN` | from the open: 8 streams (`AUDIO_MIDI_STREAMS`) are open, or one was closed less than a piece ago |
+| `ERROR_NOT_SUPPORTED` | from the open: without `OPEN_WRITE` |
+| `ERROR_NO_MEMORY` | from the first open |
+
 ## Without a speaker
 
 Programs notice nothing when the driver restarts, fails, is borrowed, or was never there. Their samples are
 taken at the same pace, and thrown away. When it is back, it gets its volume (70) and what plays goes on.
 
-After 2 seconds of silence the speaker's amplifier goes off. A stream that is open but dry is silence.
+After 2 seconds of silence the speaker's amplifier goes off. A stream of samples that is open but dry is
+silence. A note that is held isn't, even if nothing is heard of it.
 
 ## The mixer
 
@@ -102,10 +147,21 @@ The [part](parts.md) `audio` has these values:
 | | |
 |---|---|
 | `streams` | how many streams of samples programs have open |
+| `notes` | how many notes sound, those that fade included |
 | `playing` | something is heard, or was 2 seconds ago |
 | `gaps` | how many times a piece came too late for the speaker |
 | `busiest_us` | the most time that a piece took to make, of the 5 ms it plays |
 | `limited` | how many pieces the mixer turned down |
+
+Two actions try an instrument by ear, such as `do audio note 0 60 500`. They return at once, and don't take
+a program's stream:
+
+| | |
+|---|---|
+| `note INSTRUMENT KEY MS` | plays an [instrument](#the-ready-made-instruments), 0 to 127, or 128: the beep. It is let go after 1 to 10,000 ms |
+| `drum KEY` | plays a [drum](#drums), 35 to 81. It is let go after 200 ms |
+
+At most 8 of these sound at once; one more is `ERROR_TOO_MANY_OPEN`.
 
 ## The synthesizer
 
@@ -459,6 +515,15 @@ void synth_let_go(Synth *synth, const void *owner, int channel, int key);
 
 Lets go all the notes with this key: from now on they fall, at the speed that their instrument says.
 
+### synth_leave
+
+```c fragment
+void synth_leave(Synth *synth, const void *owner);
+```
+
+Lets go all notes of an owner that is gone. They fade without an owner, so a new one at the same address
+doesn't reach them. Those that would sound forever, with a release of 0, are stopped.
+
 ### synth_stop
 
 ```c fragment
@@ -539,7 +604,7 @@ void midi_end(Midi *midi, Synth *synth);
 ```
 
 Lets all the notes go, those that the pedal holds too, and frees the memory. The notes go on fading in the
-synthesizer without the `Midi`. After it, only `midi_init`.
+synthesizer without the `Midi` ([`synth_leave`](#synth_leave)). After it, only `midi_init`.
 
 ### instrument_to_midi
 
@@ -554,15 +619,18 @@ Writes [the message](#a-programs-own-instrument) that hands over an instrument. 
 
 ## Inside
 
-The thread `audio` is created at the first open, with the module's memory, and both stay. While something
+The thread `audio` is created at the first open or note, with the module's memory, and both stay. While something
 plays, it makes one piece for each that the driver ends, and it alone calls the driver. The events of the
 driver, maybe in an interrupt, only count and wake it. A stream's `write` copies into the stream's ring, and
-the thread converts from there, so a write never waits for the arithmetic.
+the thread converts from there, so a write never waits for the arithmetic. The same
+for MIDI: a write only puts the bytes in the stream's queue. The thread takes them before each piece, so it
+alone touches the synthesizer, without a lock.
 
 | File | |
 |---|---|
 | `audio.c` | `/dev/audio`, the thread, and the driver |
 | `samples.c` | the streams of `data`: their rings, and the conversion |
+| `notes.c` | the streams of `midi`: their queues, the synthesizer, and the notes of the actions |
 | `wav.c` | the header, byte by byte |
 | `mixer.c` | the sum, turned down if needed |
 
@@ -582,7 +650,11 @@ On the Nano `synth.c` is compiled for speed (`-O2`, in `platform/nano/kernel.cma
 - `test/kernel/audio-samples.c` writes to `/dev/audio/data`, with a driver whose pieces end when the test says
   (`audio-driver.h`): what is heard, waiting, many streams, and a driver that leaves or fails.
   `audio-wav.c` and `audio-mixer.c` test those two alone.
-- `test/pc/audio.c` runs the whole kernel, and looks for what was written in the emulator's sound file.
+- `test/kernel/audio-notes.c` does the same for `/dev/audio/midi` and the actions. Only in the emulator, for
+  lack of room on the board.
+- `test/pc/audio.c` runs the whole kernel, and looks for what was written in the emulator's sound file. It
+  also leaves `build/audio-demo.wav`, for the ear: scales on six instruments, drums, the beep and a chord of
+  16 notes.
 - `test/kernel/audio-synth.c` measures the sound: pitch, waves, envelopes, loudness and voices. Only in the
   emulator: it is too large, and too slow, for the board.
 - `test/kernel/audio-same.c` compares a checksum of the samples of 500 random notes, on both, so the board
@@ -591,5 +663,6 @@ On the Nano `synth.c` is compiled for speed (`-O2`, in `platform/nano/kernel.cma
   Only in the emulator, too: the board has no room for it, and gives a test 30 s.
 - `test/nano/audio-speed.c` measures the time of 5 ms of sound with all the voices, while the drivers run.
   The average must be under 1,000 µs, or 1,250 if there is only noise. A chord of 16 double instruments of
-  MIDI takes 873 µs. With 4 streams of samples at 44,100 stereo it must be under 250 µs, and takes 245. It
-  also plays those 4 for 10 s while the card is read, without a gap.
+  MIDI takes 873 µs. With 4 streams of samples at 44,100 stereo it must be under 250 µs, and takes 245. Both
+  together, the 16 notes and the 4 streams, must be under 1,250 µs, a quarter of a core, and take 1,205; with
+  AdLib's waves and everything on, 1,220. It also plays both for 10 s while the card is read, without a gap.

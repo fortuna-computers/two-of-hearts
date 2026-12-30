@@ -244,11 +244,6 @@
     - id: "7.14"
       title: "`audio`"
       subtasks:
-        - id: "7.14.4"
-          title: "`audio`: `/dev/audio/midi`, and the most notes that fit"
-          designed: true
-          planned: true
-          model: opus
         - id: "7.14.5"
           title: "`audio`: `/dev/audio/settings`, with the volume kept through restarts"
           designed: true

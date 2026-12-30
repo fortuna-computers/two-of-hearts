@@ -23,26 +23,7 @@ static void send(Midi *to, const uint8_t *bytes, size_t size)
 #define SEND_TO(to, ...) send(to, (const uint8_t[]){ __VA_ARGS__ }, sizeof((const uint8_t[]){ __VA_ARGS__ }))
 #define SEND(...) SEND_TO(&midi, __VA_ARGS__)
 
-/* ---- Instruments that are easy to measure ---- */
-
-/* A pure sine at the loudest, from the first sample until it is let go, and then gone at once. */
-static Instrument pure(void)
-{
-    return (Instrument){ .tune = TUNE_NONE,
-                         .half[0] = { .flags = { 1, 1 | WAVE_HOLDS },
-                                      .attack_decay = { 0x00, 0xf0 },
-                                      .sustain_release = { 0x0f, 0x0f } } };
-}
-
-/* The same, always with this key: tells which instrument plays. */
-static Instrument pure_at(int key)
-{
-    Instrument i = pure();
-
-    i.kind = INSTRUMENT_FIXED;
-    i.note = (uint8_t)key;
-    return i;
-}
+/* ---- Messages ---- */
 
 static void hand_over(Midi *to, uint8_t kind, uint8_t number, Instrument instrument)
 {

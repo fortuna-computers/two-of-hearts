@@ -741,3 +741,7 @@
   title: "`net`: TCP connections, by `/net/tcp/example.com:80`, listed in `/net/tcp/connections`"
   parent: "7.15"
   done: 2026-12-30
+- id: "7.14.4"
+  title: "`audio`: `/dev/audio/midi`, and the most notes that fit"
+  parent: "7.14"
+  done: 2026-12-30

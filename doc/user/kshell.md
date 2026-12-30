@@ -118,6 +118,7 @@ is only in the terminal.
 | `unset /sd/game.toml score` | removes it |
 | `do sound` | lists the actions of one |
 | `do sound restart` | runs an action |
+| `do audio note 0 60 500` | plays a [note](#drivers-and-modules), here a piano for 500 ms |
 | `cd /sd/music` | goes to a [folder](#files-and-other-resources) |
 | `cd` | goes to `/` |
 | `ls` | shows what is in the current folder |
@@ -177,7 +178,9 @@ that don't look normal. Below them are the actions, as they are typed:
 ```
 
 Here `gaps` would be in red. Words in capitals after an action are its arguments; all
-are needed. A list, such as the open connections, shows one line for each item, and stops
+are needed. For example, `do audio note INSTRUMENT KEY MS` plays an instrument of
+MIDI (0 is a piano, 128 the beep; key 60 is middle C), and `do audio drum KEY` a drum, such as 38, the
+snare ([the lists](../internals/audio.md#the-ready-made-instruments)). A list, such as the open connections, shows one line for each item, and stops
 after 1,000.
 
 `set` prints the value read again after the change, which may not be exactly what was asked

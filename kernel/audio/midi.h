@@ -39,7 +39,7 @@ void midi_init(Midi *midi);
 /* Any bytes, cut anywhere. What isn't understood is skipped. */
 void midi_take(Midi *midi, Synth *synth, const void *bytes, size_t size);
 
-/* Lets all its notes go: they fade without it. */
+/* Lets all its notes go: they fade without it. Those that never would are stopped. */
 void midi_end(Midi *midi, Synth *synth);
 
 /* The message that hands over a program's own instrument. */

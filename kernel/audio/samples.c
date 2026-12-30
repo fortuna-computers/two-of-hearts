@@ -157,9 +157,7 @@ bool samples_prepare(void)
     if (!new)
         return false;
     memset(new, 0, AUDIO_SAMPLE_STREAMS * sizeof *new);
-    lock(&audio_lock);
     streams = new;
-    unlock(&audio_lock);
     return true;
 }
 

@@ -33,7 +33,7 @@ toml                test/kernel/toml.c                  skip
 audio-synth         test/kernel/audio-synth.c           skip
 audio-same          test/kernel/audio-same.c
 audio-midi          test/kernel/audio-midi.c            skip
-audio-wav           test/kernel/audio-wav.c
+audio-wav           test/kernel/audio-wav.c             skip
 audio-mixer         test/kernel/audio-mixer.c
 input-layouts       test/kernel/input-layouts.c         skip
 pc-link-packet      test/kernel/pc-link-packet.c
@@ -92,6 +92,7 @@ process-shared      test/kernel/process-shared.c        skip
 drivers             test/kernel/drivers.c               fresh
 borrow              test/kernel/borrow.c                fresh
 audio-samples       test/kernel/audio-samples.c         fresh
+audio-notes         test/kernel/audio-notes.c           skip
 fs-cards            test/kernel/fs-cards.c              fresh
 fs-restart          test/kernel/fs-restart.c            fresh
 raw-card            test/kernel/raw-card.c              fresh

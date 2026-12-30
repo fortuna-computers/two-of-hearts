@@ -61,7 +61,7 @@ at the end of the page.
 - [Drivers](drivers.md): how the kernel reaches the hardware, and how to write a driver
 - [Databases](database.md): values with keys, reading and changing them by path, and JSON and TOML text
 - [Parts](parts.md): every driver and module in one list, with its status, errors, values and actions
-- [Audio](audio.md): `/dev/audio`, which plays samples, the mixer, the synthesizer, the MIDI messages and the instruments, with the bytes of one
+- [Audio](audio.md): `/dev/audio`, which plays samples and notes, the mixer, the synthesizer, the MIDI messages and the instruments, with the bytes of one
 - [Input](input.md): the layouts of the keyboard, dead keys, and the names of the keys; `/dev/keyboard` isn't built yet
 - [Network connections](net.md): `/net`, which connects to other computers by path; only TCP yet
 - [System](system.md): `/dev/clock`, `/dev/power`, `/dev/random`, `/dev/null` and `/dev/log`, and where the time comes from

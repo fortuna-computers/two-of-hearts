@@ -22,6 +22,8 @@
 #define AUDIO_VOICES 32 /* a note takes one, or two if its instrument is double */
 #define AUDIO_SAMPLE_STREAMS 8 /* of /dev/audio/data at once, those that only play to their end too */
 #define AUDIO_BUFFER_MS 200 /* what each of them holds; at least 20 */
+#define AUDIO_MIDI_STREAMS 8 /* of /dev/audio/midi at once */
+#define AUDIO_MIDI_QUEUE_SIZE 1024 /* bytes that each of them holds */
 
 /* ---- Threads ---- */
 

@@ -13,16 +13,6 @@ static const char mine, yours; /* two owners */
 
 /* ---- Playing ---- */
 
-/* A pure sine at the loudest, from the first sample until it is let go, and then gone at once. */
-static Instrument pure(void)
-{
-    return (Instrument){ .tune = TUNE_NONE,
-                         .half[0] = { .flags = { 1 | WAVE_HOLDS, 1 | WAVE_HOLDS },
-                                      .level = { 63, 0 },
-                                      .attack_decay = { 0x00, 0xf0 },
-                                      .sustain_release = { 0x0f, 0x0f } } };
-}
-
 static void begin(void)
 {
     synth_init(synth, VOICES, RATE);

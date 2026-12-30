@@ -348,17 +348,6 @@ static void test_together(void)
 
 /* ---- The driver leaves ---- */
 
-static void nothing(Device *d) { (void)d; }
-static void nothing_removed(Device *d, bool restarting) { (void)d, (void)restarting; }
-static void nothing_gap(Device *d, unsigned n) { (void)d, (void)n; }
-
-static SoundEvents borrower = {
-    .common = { "sound", nothing, nothing_removed },
-    .finished_event = nothing,
-    .gap_event = nothing_gap,
-    .volume_changed_event = nothing_gap,
-};
-
 static void check_plays(int line)
 {
     Stream *stream = open_usual(UNTIL_CLOSE);

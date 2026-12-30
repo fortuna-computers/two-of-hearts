@@ -1028,6 +1028,8 @@ names, so a new platform writes one too. The emulator has the same values as the
 | `AUDIO_VOICES` | how many [voices](audio.md#voices) the synthesizer has: a note takes one or two | 32 |
 | `AUDIO_SAMPLE_STREAMS` | how many streams of [`/dev/audio/data`](audio.md#devaudiodata) there can be at once | 8 |
 | `AUDIO_BUFFER_MS` | how much sound each of them holds, in ms; at least 20 | 200 |
+| `AUDIO_MIDI_STREAMS` | how many streams of [`/dev/audio/midi`](audio.md#devaudiomidi) there can be at once | 8 |
+| `AUDIO_MIDI_QUEUE_SIZE` | the bytes that each of them holds | 1 KB |
 | `AUDIO_STACK_SIZE` | the stack of the thread `audio` | 4 KB |
 | `DRIVERS_STACK_SIZE` | the stack of the thread `drivers` | 8 KB |
 | `FS_STACK_SIZE` | of `fs` | 8 KB |
