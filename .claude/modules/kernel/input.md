@@ -63,3 +63,7 @@ In `kernel/input/`; how it behaves is in `doc/internals/input.md`.
   - A movement beyond 32767 after the speed becomes several messages. Why: cutting it would lose part of it.
   - What is left of the speed's division is one for all mice. Why: it is less than one step, and one is simpler.
   - `1+` to `3+` are refused when written. Why: those buttons have their letters, and one name for each is enough.
+- **2026-12-30, Small choices of the settings (7.12.4).** (Claude's, not discussed; the errors are from the plan.)
+  - A number out of range in the file is brought to its limit, without a line in the log. What can't be used, an unknown layout or another type, is logged and the default counts. Why: `audio` does the same, and DECISIONS says that a value out of range is brought back.
+  - The value is handed to `settings` with the module's lock held. Why: the last change is then also the last one saved. The save itself comes later, in another thread, without that lock.
+  - The repeats and the speed can't be changed after a kernel crash. Why: a change is saved and told now, so it needs a function, which a crash doesn't run; and nothing used them then.
