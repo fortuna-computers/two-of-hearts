@@ -142,7 +142,7 @@ connection the sender of the packet has taken, and 0 in REFUSED.
 
 | Type | Name | From | Contents |
 |---|---|---|---|
-| 1 | HELLO | PC | data: the version of the protocol, 32 bits, now 2 |
+| 1 | HELLO | PC | data: the version of the protocol, 32 bits, now 3 |
 | 2 | WELCOME | board | data: the same version. Answers each HELLO |
 | 3 | REFUSED | board | data: the board's version, when the PC's is another |
 | 4 | MESSAGE | both | `number`: 0 for the first of the connection, then 1, 2...; data: the message |
@@ -182,7 +182,7 @@ What the board does with a HELLO:
 
 ### Messages
 
-At most 8 messages may be on the way in each direction, not yet confirmed. A message is
+At most 2 messages may be on the way in each direction, not yet confirmed. A message is
 confirmed when the receiver takes it, not when it arrives, so a slow receiver slows the sender
 down. Any packet confirms, with its field `confirmed`. A CONFIRM is only sent when there is
 nothing else to send.
@@ -204,8 +204,8 @@ PC                              board
  | <----------- CONFIRM (6 taken) |
 ```
 
-If the last message is lost, nothing comes after it to show that. So after 200 ms without news
-of messages that it sent, the sender asks with a CHECK, and again each 200 ms. News is a
+If the last message is lost, nothing comes after it to show that. The same happens when a CONFIRM
+is lost while the sender waits for room. So after 200 ms without news of messages that it sent, the sender asks with a CHECK, and again each 200 ms. News is a
 `confirmed` that grew, a STATUS, or a message sent. The receiver answers with a STATUS that has
 the number of the CHECK:
 
@@ -643,7 +643,7 @@ makes sure that two threads never use the same `Connection` at once.
   that arrived
 - [`connection_pause`, `connection_resume`](#connection_pause-connection_resume): the pause
 
-The caller allocates the `Connection`, about 77 KB, and may read these fields of it:
+The caller allocates the `Connection`, about 26 KB, and may read these fields of it:
 
 | Field | |
 |---|---|
@@ -748,7 +748,7 @@ bool connection_send(Connection *c, const void *data,
 ```
 
 Copies a message, of 0 to `PACKET_DATA_MAX` bytes (4,224), to be sent. Works during a pause
-too. Returns false if the connection isn't open, if 8 messages (`CONNECTION_MESSAGES`) are
+too. Returns false if the connection isn't open, if 2 messages (`CONNECTION_MESSAGES`) are
 waiting to be confirmed, or if it is too large.
 
 ### connection_message, connection_taken

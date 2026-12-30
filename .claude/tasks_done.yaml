@@ -765,3 +765,7 @@
   title: "`net`: UDP, clients and servers"
   parent: "7.15"
   done: 2026-12-30
+- id: "3.10"
+  title: "`pc-link`: at most 2 messages wait in each direction, on every platform, which frees 50 KB"
+  parent: "3"
+  done: 2026-12-30

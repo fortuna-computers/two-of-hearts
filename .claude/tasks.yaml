@@ -221,7 +221,6 @@
           planned: true
           model: opus
           needs: ["7.9.2", "7.10.1"]
-          skipped: "The plan needs about 10 KB more memory in the idle kernel, and the budget of `make test-small`, which only Andre raises, has about 50 bytes free. 7.10.3 needs about 10 KB more in the idle kernel (two threads that stay, and /settings/system kept open), but the 165 KB budget of `make test-small` is full. What should give? (A, my pick) Raise `test/small/budget.txt` to 180 now, and look for memory to save in a task of its own. (B) First a task that saves memory, most likely in the PC link: its `Connection` takes 75 KB of the 115 KB of stacks and heap, even with no PC connected. It could take the memory of a message only when one comes, or have fewer than 8 messages waiting on small computers; either changes pc-link's design, and the first must still work after a kernel crash. (C) Change this plan to use less: one thread for both the saves and the time zone, or a thread for saves that exists only while one waits. That saves one stack, but still doesn't fit without A or B."
     - id: "7.12"
       title: "`input`"
       designed: true
@@ -232,7 +231,6 @@
           planned: true
           model: opus
           needs: ["7.12.1"]
-          skipped: "The plan adds an estimated 5 to 8 KB to the idle kernel, and the memory budget of `make test-small`, which only Andre raises, is used up (about 50 bytes free); 7.10.3 waits for the same answer. 7.12.2 needs about 5 to 8 KB more in the idle kernel (a thread that always runs, the queues, the held keys), but the 165 KB budget of `make test-small` is full. It is the same problem as 7.10.3, so one answer can serve both. What should give? (A, my pick) Raise `test/small/budget.txt` to 190 now, and look for memory to save in a task of its own. The 180 proposed for 7.10.3 is probably too little for both: together they need about 15 to 22 KB, before the mouse (7.12.3). (B) First a task that saves memory, most likely in the PC link: its `Connection` takes about 75 KB, mostly 8 waiting messages of 4 KB in each direction. That changes pc-link's design. (C) Change this plan to use less: create the thread and the queue of messages only when somebody first opens `/dev/keyboard/events`. The idle kernel would still grow by an estimated 2 to 3 KB, so it also needs A or B, and until that first open the locks and their lights would not be followed."
         - id: "7.12.3"
           title: "`input`: `/dev/mouse/events`, also written by the PC, with positions"
           planned: true

@@ -51,7 +51,7 @@ Each task adds its files.
 - **2026-12-27, Small choices of the packet code (3.2).** (Claude's picks, Andre agreed.)
   - It is in `kernel/pc-link/`, where the module goes later. It uses nothing else of the kernel but the CRC-32, which leaves `rom.c` for a file of its own, so that there is one.
   - A packet carries one message, up to 4,096 bytes plus 128 for the request itself. Why: a piece of a file can be a full 4 KB.
-  - At most 8 packets on the way in each direction, in place of 32 KB: simpler, and nearly the same.
+  - At most 8 packets on the way in each direction, in place of 32 KB: simpler, and nearly the same. (2 since 3.10: below.)
   - After a lost packet, all that follow it are sent again. Why: the receiver never puts packets in order. It costs up to 0.1 s for each loss, and losses are rare.
   - A packet is confirmed when the receiver takes its message, not when it arrives. Why: a slow card slows the sender down, and nothing overflows.
   - With no news for 200 ms the sender asks what arrived, and resends only from there. Why: bytes never overtake each other on the cable, so the answer is exact, and a slow receiver causes no useless resending.
@@ -171,6 +171,7 @@ Each task adds its files.
   - Of the second for output after the program's end, only the time spent waiting for the computer counts. Why: with a slow reader on the PC, output would be lost.
   - When the reader on the PC leaves, as with `head`, the program's `output` loses its reader too.
   - Its tests are a file of their own. Why: the scripts run at the same time.
+- **2026-12-30, At most 2 messages wait in each direction, on every platform (3.10).** (Andre.) `CONNECTION_MESSAGES`, 8 before; the version of the protocol is 3. Why: the `Connection` took 75 KB of the 165 of the memory's budget, also with no PC there, and now takes 25, so 7.10.3 and 7.12.2 fit. Files are as fast, and one request after the other needs only one place (not measured). The same number everywhere, so that the board tested is the same as a small one, and neither side has to tell the other its number. The costs: many small requests at once take 2.7 times as long (measured below), such as listing a large folder from the PC; and when a confirmation is lost while both places are full, the sender waits 200 ms and asks. Rejected: 4 (Claude's pick, faster in those bursts, but 17 KB more); a number for each platform; a limit in bytes, with small messages sharing the room (as fast as now, but more code; the way to go if the bursts matter some day).
 
 ## Measured on the cable (3.5.2 and 3.3, 2026-12-27)
 
@@ -215,3 +216,11 @@ Whole files with the Python package (3.5.3.3, 2026-12-29, 1 MB of random data in
 | To the board | 122 to 123 KB/s; damaged, resent and missed: 0 |
 | From the board | 270 KB/s; 0, 0, 0 |
 | Both at once | bytes lost, and kshell opened, within 2 s |
+
+By the number of messages that may wait in each direction (3.10, 2026-12-30, on archlinux, medians; nothing resent, missed or damaged with 4 and 2, not looked at with 8). The requests are `block_size`, 10 runs of 1,000 with 32 open:
+
+| | 8 | 4 | 2 | 2, the final build |
+|---|---|---|---|---|
+| 1 MB to the board, in `/tmp` | 8.36 s | 8.38 s | 8.40 s | 8.46 s |
+| 1 MB from the board | 3.79 s | 3.80 s | 3.79 s | 3.80 s |
+| 1,000 small requests | 0.41 s | 0.58 s | 1.05 s | 1.10 s |

@@ -131,7 +131,8 @@ static void hand(ConnectionSide to, uint32_t id, uint8_t type, uint32_t number, 
     connection_received(conn(to), packet, size, l->now_us);
 }
 
-static const uint8_t zero[4], one[4] = { 1 }, two[4] = { 2 }, seven[4] = { 7 };
+static const uint8_t zero[4], one[4] = { 1 }, two[4] = { 2 }, seven[4] = { 7 },
+                     our_version[4] = { CONNECTION_VERSION };
 
 static void test_other_version(void)
 {
@@ -146,7 +147,7 @@ static void test_other_version(void)
     CHECK(conn(BOARD)->state == CONNECTION_CLOSED);
     CHECK(conn(BOARD)->end == CONNECTION_OTHER_VERSION && conn(BOARD)->other_version == 1);
     size = connection_next(conn(BOARD), &bytes, l->now_us);
-    CHECK(size == packet_build(&refused, two, 4, expected));
+    CHECK(size == packet_build(&refused, our_version, 4, expected));
     CHECK(size > 0 && memcmp(bytes, expected, size) == 0);
     CHECK(connection_next(conn(BOARD), &bytes, l->now_us + 10 * SECOND) == 0);
 
@@ -172,7 +173,7 @@ static void test_full(void)
 {
     opened();
     l->side[BOARD].takes = false;
-    for (int i = 0; i < 8; i++)
+    for (int i = 0; i < CONNECTION_MESSAGES; i++)
         CHECK(connection_send(conn(PC), "x", 1));
     CHECK(!connection_send(conn(PC), "x", 1));
     run(20 * MS);
@@ -191,7 +192,7 @@ static void test_slow_receiver(void)
 {
     opened();
     l->side[BOARD].takes = false;
-    l->side[PC].to_send = 3;
+    l->side[PC].to_send = 1;
     run(30 * SECOND);
     l->side[PC].to_send = 20; /* the ones after are new, not lost */
     run(30 * SECOND);
@@ -208,12 +209,12 @@ static void test_sent_after_question(void)
 {
     opened();
     l->side[BOARD].takes = false;
-    l->side[PC].to_send = 2;
+    l->side[PC].to_send = 1;
     run(150 * MS);
     l->delay_us = 40 * MS;
     run(70 * MS);
     CHECK(l->side[PC].packets[CONTROL] == 1);
-    l->side[PC].to_send = 3; /* on the way while the board answers */
+    l->side[PC].to_send = 2; /* on the way while the board answers */
     run(SECOND);
     l->side[BOARD].takes = true;
     run(SECOND);
@@ -248,28 +249,32 @@ static void test_losses(void)
                confirm = { BOARD, CONFIRM, 0, .any_number = true, .times = 1 },
                status = { BOARD, STATUS, 0, .any_number = true, .times = 1 },
                question = { PC, CONTROL, ASK, .times = 1 };
+    /* A lost one goes again with all that were on their way after it. */
+    const unsigned from_first = CONNECTION_MESSAGES,
+                   from_middle = CONNECTION_MESSAGES < 4 ? CONNECTION_MESSAGES : 4;
     Loss twice = middle, two_answers = status;
 
     twice.times = two_answers.times = 2;
     CHECK(recover(first, NO_LOSS, NO_LOSS) < 10);
-    CHECK(conn(PC)->resent == 8 && conn(BOARD)->missed == 1);
+    CHECK(conn(PC)->resent == from_first && conn(BOARD)->missed == 1);
     CHECK(recover(middle, NO_LOSS, NO_LOSS) < 10);
-    CHECK(conn(PC)->resent == 4 && conn(BOARD)->missed == 1);
+    CHECK(conn(PC)->resent == from_middle && conn(BOARD)->missed == 1);
     /* Nothing comes after it, so only the question finds it. */
-    CHECK(recover(last, NO_LOSS, NO_LOSS) < 210);
+    CHECK(recover(last, NO_LOSS, NO_LOSS) < 220);
     CHECK(conn(PC)->resent == 1 && conn(BOARD)->missed == 0);
-    CHECK(recover(confirm, NO_LOSS, NO_LOSS) < 10);
+    /* With all places taken nothing follows it either. */
+    CHECK(recover(confirm, NO_LOSS, NO_LOSS) < 220);
     CHECK(conn(PC)->resent == 0);
-    CHECK(recover(middle, status, NO_LOSS) < 210);
-    CHECK(conn(PC)->resent == 4);
-    CHECK(recover(last, question, NO_LOSS) < 410);
+    CHECK(recover(middle, status, NO_LOSS) < 220);
+    CHECK(conn(PC)->resent == from_middle);
+    CHECK(recover(last, question, NO_LOSS) < 420);
     CHECK(conn(PC)->resent == 1);
-    CHECK(recover(last, status, NO_LOSS) < 410);
+    CHECK(recover(last, status, NO_LOSS) < 420);
     CHECK(conn(PC)->resent == 1);
-    CHECK(recover(middle, two_answers, NO_LOSS) < 410);
-    CHECK(conn(PC)->resent == 4);
-    CHECK(recover(twice, NO_LOSS, NO_LOSS) < 210);
-    CHECK(conn(PC)->resent == 8);
+    CHECK(recover(middle, two_answers, NO_LOSS) < 420);
+    CHECK(conn(PC)->resent == from_middle);
+    CHECK(recover(twice, NO_LOSS, NO_LOSS) < 220);
+    CHECK(conn(PC)->resent == 2 * from_middle);
 }
 
 static void test_damaged(void)
@@ -277,8 +282,8 @@ static void test_damaged(void)
     const Loss damaged = { PC, MESSAGE, 0, .times = 1, .damage = true };
 
     CHECK(recover(damaged, NO_LOSS, NO_LOSS) < 10);
-    CHECK(conn(PC)->resent == 8 && conn(BOARD)->missed == 1);
-    CHECK(l->side[PC].packets[MESSAGE] == 16);
+    CHECK(conn(PC)->resent == CONNECTION_MESSAGES && conn(BOARD)->missed == 1);
+    CHECK(l->side[PC].packets[MESSAGE] == 8 + CONNECTION_MESSAGES);
     CHECK(conn(BOARD)->reader.damaged == 1);
 }
 
@@ -319,7 +324,7 @@ static void test_goodbye(void)
     for (ConnectionSide i = PC; i <= BOARD; i++) {
         /* What arrived before it can be taken. */
         opened();
-        l->side[i].to_send = 3;
+        l->side[i].to_send = 2;
         l->side[!i].takes = false;
         run(10 * MS);
         connection_close(conn(i));
@@ -346,7 +351,7 @@ static void test_goodbye(void)
 
     /* Also what arrived before a silence. */
     opened();
-    l->side[PC].to_send = 3;
+    l->side[PC].to_send = 2;
     l->side[BOARD].takes = false;
     run(10 * MS);
     l->cut = true;
@@ -436,7 +441,7 @@ static void test_send_while_paused(void)
     for (ConnectionSide i = PC; i <= BOARD; i++) {
         l->side[i].to_send = 10;
         run(10 * MS);
-        CHECK(l->side[i].sent == 8 && l->side[i].packets[MESSAGE] == 0);
+        CHECK(l->side[i].sent == CONNECTION_MESSAGES && l->side[i].packets[MESSAGE] == 0);
     }
     connection_resume(conn(BOARD), l->now_us);
     run(SECOND);
@@ -493,14 +498,14 @@ static void test_text(void)
     }
 }
 
-/* The PC has sent 3 messages, which the board doesn't take, and nothing of the packet changes
+/* The PC has sent 2 messages, which the board doesn't take, and nothing of the packet changes
  * that. */
 static void ignores(uint32_t id, uint8_t type, uint32_t number, uint32_t confirmed,
                     const void *data, size_t size)
 {
     hand(PC, id, type, number, confirmed, data, size);
     CHECK(conn(PC)->state == CONNECTION_OPEN && conn(PC)->id == ID);
-    CHECK(conn(PC)->out.confirmed == 0 && conn(PC)->out.next_to_send == 3);
+    CHECK(conn(PC)->out.confirmed == 0 && conn(PC)->out.next_to_send == 2);
     CHECK(conn(PC)->in.expected == 0 && !conn(PC)->status_due);
 }
 
@@ -510,7 +515,7 @@ static void test_ignored(void)
 
     opened();
     l->side[BOARD].takes = false;
-    l->side[PC].to_send = 3;
+    l->side[PC].to_send = 2;
     run(700 * MS);
     CHECK(conn(PC)->out.check == 3);
     heard_us = conn(PC)->heard_us;
@@ -527,23 +532,23 @@ static void test_ignored(void)
     ignores(ID, CONTROL, GOODBYE, 1, one, 4);
     ignores(ID, CONTROL, 0, 1, NULL, 0);
     ignores(ID, CONTROL, 4, 1, NULL, 0);
-    ignores(ID, WELCOME, 0, 1, two, 3);
-    ignores(ID, HELLO, 0, 1, two, 4); /* only the board gets them */
-    ignores(ID + 1, HELLO, 0, 0, two, 4);
+    ignores(ID, WELCOME, 0, 1, our_version, 3);
+    ignores(ID, HELLO, 0, 1, our_version, 4); /* only the board gets them */
+    ignores(ID + 1, HELLO, 0, 0, our_version, 4);
     ignores(ID + 1, MESSAGE, 0, 1, one, 4);
     ignores(ID + 1, CONTROL, GOODBYE, 1, NULL, 0);
     CHECK(conn(PC)->heard_us == heard_us);
 
     /* These are. */
-    ignores(ID, CONFIRM, 0, 4, NULL, 0);
+    ignores(ID, CONFIRM, 0, 3, NULL, 0);
     ignores(ID, CONFIRM, 0, UINT32_MAX, NULL, 0);
     ignores(ID, STATUS, 1, 0, two, 4);
     ignores(ID, STATUS, 1, 0, seven, 4);
-    ignores(ID, STATUS, 4, 0, zero, 4);
+    ignores(ID, STATUS, 3, 0, zero, 4);
     CHECK(conn(PC)->heard_us == l->now_us);
 
-    hand(BOARD, ID, HELLO, 0, 0, two, 3);
-    hand(BOARD, ID, WELCOME, 0, 0, two, 4);
+    hand(BOARD, ID, HELLO, 0, 0, our_version, 3);
+    hand(BOARD, ID, WELCOME, 0, 0, our_version, 4);
     CHECK(!conn(BOARD)->welcome_due);
 
     /* The one that isn't too old goes back. */

@@ -8,8 +8,8 @@
 
 #include "packet.h"
 
-#define CONNECTION_VERSION 2 /* of the protocol */
-#define CONNECTION_MESSAGES 8 /* that may wait to be confirmed, in each direction */
+#define CONNECTION_VERSION 3 /* of the protocol */
+#define CONNECTION_MESSAGES 2 /* that may wait to be confirmed, in each direction */
 
 typedef enum { CONNECTION_PC, CONNECTION_BOARD } ConnectionSide;
 
@@ -33,7 +33,7 @@ typedef struct {
     uint8_t data[PACKET_DATA_MAX];
 } ConnectionMessage;
 
-/* About 77 KB, allocated by the caller, who reads only the first fields. */
+/* About 26 KB, allocated by the caller, who reads only the first fields. */
 typedef struct {
     ConnectionState state;
     ConnectionEnd end;
@@ -59,7 +59,7 @@ typedef struct {
     uint64_t hello_us; /* when the next one goes */
     uint64_t quiet_us; /* when the reader must hear that nothing arrived, or 0 */
 
-    /* Numbers of messages, from 0 in each connection. A message's place is its number % 8. */
+    /* Numbers of messages, from 0 in each connection. A message's place is its number % CONNECTION_MESSAGES. */
     struct {
         uint32_t confirmed;    /* all before this one were */
         uint32_t next_to_send; /* goes back when some were lost */
@@ -104,7 +104,7 @@ size_t connection_next(Connection *c, const void **bytes, uint64_t now_us);
 uint32_t connection_wait_ms(const Connection *c, uint64_t now_us);
 
 /* Copies the message, of 0 to PACKET_DATA_MAX bytes. False: it is larger, the connection isn't
- * open, or 8 are waiting to be confirmed. */
+ * open, or CONNECTION_MESSAGES are waiting to be confirmed. */
 bool connection_send(Connection *c, const void *data, size_t size);
 
 /* The oldest message that arrived, or false. It stays until connection_taken, which confirms it,
