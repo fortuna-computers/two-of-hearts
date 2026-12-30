@@ -13,10 +13,17 @@
 #define ROOM 64       /* bytes that a connection holds */
 #define PORTS 4       /* servers */
 #define SEARCHES 4    /* at once, as the Nano's */
+#define MESSAGES 4    /* that a UDP port holds */
 #define FAKE_PINGS 32 /* that it remembers since forget_pings */
 
 /* The last byte of an address. */
 enum { OPENS = 1, REFUSES, CANT, SILENT, OPENS_LATER };
+
+typedef struct {
+    NetworkAddress from;
+    size_t size;
+    char *bytes;
+} FakeMessage;
 
 struct NetworkConnection {
     bool open; /* the module hasn't closed it */
@@ -30,6 +37,13 @@ struct NetworkConnection {
     uint16_t port;               /* of a server */
     unsigned visitors;           /* that wait to be accepted. Each comes from 10.0.0.5, from the next port */
     bool keepalive, no_delay, ended_sending;
+
+    /* UDP */
+    bool udp;
+    FakeMessage messages[MESSAGES]; /* to be received; `count` of them */
+    NetworkAddress sent_to;         /* the last message that was sent */
+    size_t sent_size;
+    unsigned sent;                  /* how many */
 };
 
 typedef struct {
@@ -56,6 +70,7 @@ static int pings_sent;
 static Error ping_error; /* what the next pings give */
 static bool online = true;
 static bool held_answered;
+static bool udp_full; /* no message can be sent */
 static bool events_first; /* the events of a connect or search come before the call returns */
 static uint16_t next_visitor = 50000; /* its port */
 static atomic_int fakes_open, searches_asked, searches_most, cancels;
@@ -174,12 +189,21 @@ static Error receive_fake(Device *d, NetworkConnection *c, void *to, size_t size
     return e;
 }
 
+/* With the lock. */
+static void forget_messages(NetworkConnection *c)
+{
+    for (size_t i = 0; c->udp && i < c->count; i++)
+        mem_free(c->messages[i].bytes);
+    c->count = 0;
+}
+
 static Error close_fake(Device *d, NetworkConnection *c)
 {
     (void)d;
     lock(&fake_lock);
     CHECK(c->open); /* once, and never one of before a restart */
     c->open = false;
+    forget_messages(c);
     atomic_fetch_sub(&fakes_open, 1);
     unlock(&fake_lock);
     return OK;
@@ -207,7 +231,7 @@ static Error serve_fake(Device *d, uint16_t port, void *owner, NetworkConnection
     lock(&fake_lock);
     CHECK(owner);
     for (int i = 0; i < SLOTS; i++)
-        if (fakes[i].open && port && fakes[i].port == port && !fakes[i].connected)
+        if (fakes[i].open && port && fakes[i].port == port && !fakes[i].udp && !fakes[i].connected)
             e = ERROR_NETWORK_PORT_IN_USE;
     NetworkConnection *c = e == OK ? new_fake(&(NetworkAddress){ 0 }, owner) : NULL;
     if (c) {
@@ -283,6 +307,103 @@ static Error interfaces_fake(Device *d, NetworkInterface *list, unsigned size, u
     unlock(&fake_lock);
     *count = 2;
     return OK;
+}
+
+/* ---- UDP ---- */
+
+static uint16_t last_free_port = 40000;
+
+static bool port_is_taken(uint16_t port, bool udp)
+{
+    for (int i = 0; i < SLOTS; i++)
+        if (fakes[i].open && port && fakes[i].port == port && fakes[i].udp == udp && !fakes[i].connected)
+            return true;
+    return false;
+}
+
+static Error open_udp_fake(Device *d, uint16_t port, void *owner, NetworkConnection **out)
+{
+    Error e = OK;
+
+    (void)d;
+    lock(&fake_lock);
+    CHECK(owner);
+    NetworkConnection *c = NULL;
+    if (port_is_taken(port, true))
+        e = ERROR_NETWORK_PORT_IN_USE;
+    else if (!(c = new_fake(&(NetworkAddress){ 0 }, owner)))
+        e = ERROR_NO_MEMORY;
+    if (c) {
+        c->port = port ? port : ++last_free_port;
+        c->udp = c->failed = true; /* it neither connects nor sends */
+        if (events_first)
+            network_data_event(fake_device, owner);
+        *out = last_fake = c;
+    }
+    unlock(&fake_lock);
+    return e;
+}
+
+/* With the lock. */
+static void put_message(NetworkConnection *c, const NetworkAddress *from, const void *bytes, size_t size)
+{
+    CHECK(c->open && c->udp && c->count < MESSAGES);
+    if (c->count == MESSAGES)
+        return;
+    FakeMessage *m = &c->messages[c->count++];
+    *m = (FakeMessage){ .from = *from, .size = size, .bytes = mem_alloc(size + 1) };
+    memcpy(m->bytes, bytes, size);
+    if (c->wants_data)
+        network_data_event(fake_device, c->owner);
+    c->wants_data = false;
+}
+
+/* An address that OPENS sends the message back. */
+static Error send_to_fake(Device *d, NetworkConnection *c, const NetworkAddress *to, const void *from, size_t size)
+{
+    Error e = OK;
+
+    (void)d;
+    lock(&fake_lock);
+    CHECK(c->open && c->udp && to->port && size <= 65507);
+    if (udp_full) {
+        c->wants_room = true;
+        e = ERROR_NETWORK_TRY_LATER;
+    } else if (!to->v6 && to->bytes[3] == CANT) {
+        e = ERROR_NETWORK_UNREACHABLE;
+    } else {
+        c->sent_to = *to;
+        c->sent_size = size;
+        c->sent++;
+        if (!to->v6 && to->bytes[3] == OPENS)
+            put_message(c, to, from, size);
+    }
+    unlock(&fake_lock);
+    return e;
+}
+
+static Error receive_from_fake(Device *d, NetworkConnection *c, NetworkAddress *from, void *to, size_t size,
+                               size_t *got)
+{
+    Error e = OK;
+
+    (void)d;
+    *got = 0;
+    lock(&fake_lock);
+    CHECK(c->open && c->udp);
+    if (c->count == 0) {
+        c->wants_data = true;
+        e = ERROR_NETWORK_TRY_LATER;
+    } else {
+        FakeMessage m = c->messages[0];
+        *from = m.from;
+        *got = m.size;
+        memcpy(to, m.bytes, m.size < size ? m.size : size);
+        mem_free(m.bytes);
+        memmove(&c->messages[0], &c->messages[1], --c->count * sizeof m);
+    }
+    unlock(&fake_lock);
+    return e;
 }
 
 /* ---- Names ---- */
@@ -440,8 +561,11 @@ static void stop_fake(void)
     WAIT_SOON(!atomic_load(&fake_running));
     CHECK(!atomic_load(&fake_running));
     lock(&fake_lock);
-    for (int i = 0; i < SLOTS; i++)
+    for (int i = 0; i < SLOTS; i++) {
+        if (fakes[i].open)
+            forget_messages(&fakes[i]);
         fakes[i].open = false;
+    }
     memset(searches, 0, sizeof searches);
     memset(pings, 0, sizeof pings);
     pings_sent = 0;
@@ -459,6 +583,9 @@ static NetworkDriver fake_driver = {
     .connect = connect_fake,
     .serve = serve_fake,
     .accept = accept_fake,
+    .open_udp = open_udp_fake,
+    .send_to = send_to_fake,
+    .receive_from = receive_from_fake,
     .end_sending = end_sending_fake,
     .set_option = set_option_fake,
     .send = send_fake,
@@ -575,6 +702,39 @@ static inline void visit(uint16_t port, unsigned count)
             network_visitor_event(fake_device, server->owner);
         server->wants_data = false;
     }
+    unlock(&fake_lock);
+}
+
+/* The open UDP port with this number. With the lock. */
+static inline NetworkConnection *find_udp(uint16_t port)
+{
+    for (int i = 0; i < SLOTS; i++)
+        if (fakes[i].open && fakes[i].udp && fakes[i].port == port)
+            return &fakes[i];
+    CHECK(!"nobody has this UDP port");
+    test_end();
+    return NULL;
+}
+
+/* A message comes to this port, from 10.0.0.<last>. */
+static inline void arrive_udp(uint16_t port, uint8_t last, uint16_t from_port, const void *bytes, size_t size)
+{
+    lock(&fake_lock);
+    put_message(find_udp(port), &(NetworkAddress){ .bytes = { 10, 0, 0, last }, .port = from_port }, bytes,
+                size);
+    unlock(&fake_lock);
+}
+
+/* When it isn't full any more, who was refused is told. */
+static inline void set_udp_full(bool full)
+{
+    lock(&fake_lock);
+    udp_full = full;
+    for (int i = 0; i < SLOTS && !full; i++)
+        if (fakes[i].open && fakes[i].udp && fakes[i].wants_room) {
+            fakes[i].wants_room = false;
+            network_room_event(fake_device, fakes[i].owner);
+        }
     unlock(&fake_lock);
 }
 

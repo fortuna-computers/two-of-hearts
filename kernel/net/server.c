@@ -5,7 +5,6 @@
 
 #include "log.h"
 #include "net/connection.h"
-#include "net/internal.h"
 #include "process.h"
 #include "resolver.h"
 
@@ -151,17 +150,7 @@ static Error read_data(Resource *resource, uint64_t *position, void *to, size_t 
     return e;
 }
 
-/* ---- `settings` ---- */
-
-static Error get_setting(Resource *resource, const char *key, DbValue *value)
-{
-    lock(&net_lock);
-    Error e = entry_get(entry_of(resource), key, value);
-    unlock(&net_lock);
-    return e;
-}
-
-/* ---- Making and ending ---- */
+/* ---- Ending and making ---- */
 
 /* The visitors that nobody has opened go with it; the others stay. */
 static void server_ended(Entry *server)
@@ -170,7 +159,7 @@ static void server_ended(Entry *server)
 
     lock(&net_lock);
     if (server->id != 0)
-        net_servers_changed(server->port);
+        net_servers_changed(NET_TCP, server->port);
     while ((visitor = entry_next_visitor(NULL, server))) {
         entry_hold(visitor);
         unlock(&net_lock);
@@ -184,7 +173,7 @@ static void server_ended(Entry *server)
     unlock(&net_lock);
 }
 
-static Entry *create(const char *name)
+Entry *server_new(const char *name)
 {
     static const char keys[] = "state\0error\0port\0program\0";
     Entry *e = mem_alloc(sizeof *e);
@@ -192,102 +181,14 @@ static Entry *create(const char *name)
     if (!e)
         return NULL;
     memset(e, 0, sizeof *e);
-    if (!entry_init(e, name, NULL)) {
+    if (!entry_init(e, NET_TCP, name, NULL)) {
         entry_free(e);
         return NULL;
     }
     e->data.resource.read = read_data;
-    e->settings.resource.get = get_setting;
     e->keys = keys;
     e->run = run_server;
     e->ended = server_ended;
     e->program = process_current();
     return e;
-}
-
-/* The port, before programs see it. With `calling`. */
-static Error take_port(Entry *e, uint16_t port, void *owner)
-{
-    NetworkConnection *driver;
-    NetworkAddress here;
-    Device *d;
-
-    if (net_begin(&d) != OK)
-        return ERROR_NETWORK_NONE;
-    Error error = network_serve(d, port, owner, &driver);
-    if (error == OK) {
-        error = network_local_address(d, driver, &here);
-        if (error != OK)
-            network_close(d, driver);
-    }
-    net_end(d);
-    if (error != OK)
-        return error;
-    lock(&net_lock);
-    if (e->owner == owner) {
-        e->driver = driver;
-        e->port = here.port;
-    } else {
-        error = ERROR_NETWORK_CONNECTION_LOST; /* the driver went away meanwhile */
-    }
-    unlock(&net_lock);
-    return error;
-}
-
-/* With net_lock. */
-static Error show(Entry *e, Resource **data)
-{
-    if (!entry_show(e))
-        return ERROR_NO_MEMORY;
-    e->state = SERVING;
-    net_servers_changed(e->port);
-    if (data)
-        *data = entry_use_data(e);
-    else
-        entry_set_limit(e);
-    entry_give_work(e); /* somebody may have come already */
-    return OK;
-}
-
-/* data: NULL if somebody opens it later. */
-static Error serve(const char *name, uint16_t port, Resource **data)
-{
-    Entry *e = create(name);
-
-    if (!e)
-        return ERROR_NO_MEMORY;
-    lock(&net_lock);
-    Error error = entries_have_room() ? entry_add(e) : ERROR_NO_MEMORY;
-    if (error != OK) {
-        unlock(&net_lock);
-        entry_free(e);
-        return error;
-    }
-    entry_hold(e);
-    void *owner = e->owner = net_new_owner();
-    unlock(&net_lock);
-
-    lock(&e->calling);
-    error = take_port(e, port, owner);
-    lock(&net_lock);
-    if (error == OK && e->owner != owner)
-        error = ERROR_NETWORK_CONNECTION_LOST;
-    if (error == OK)
-        error = show(e, data);
-    unlock(&net_lock);
-    unlock(&e->calling);
-    if (error != OK)
-        entry_end(e, false);
-    entry_release(e);
-    return error;
-}
-
-Error server_open_new(uint16_t port, Resource **data)
-{
-    return serve(NULL, port, data);
-}
-
-Error server_create(const char *name, uint16_t port)
-{
-    return serve(name, port, NULL);
 }

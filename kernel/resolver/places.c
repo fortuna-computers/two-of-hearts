@@ -48,7 +48,7 @@ struct OpenResource {
 
 /* The known types. All others are in /dev. */
 static const struct {
-    const char *type, *path;
+    char type[9], path[10]; /* not pointers, which would take memory */
 } known[] = {
     { "process", "/proc" }, { "settings", "/settings" }, { "net", "/net" },
     { "shared", "/shared" }, { "tmp", "/tmp" },          { "rom", "/rom" },

@@ -111,6 +111,7 @@ net-tcp             test/kernel/net-tcp.c               skip
 net-servers         test/kernel/net-servers.c           skip
 net-names           test/kernel/net-names.c             skip
 net-ping            test/kernel/net-ping.c              skip
+net-udp             test/kernel/net-udp.c               skip
 resolver            test/kernel/resolver.c              fresh
 streams             test/kernel/streams.c               fresh
 open-waits          test/kernel/open-waits.c            skip

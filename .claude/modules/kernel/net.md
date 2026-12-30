@@ -60,12 +60,14 @@ Behavior: `doc/internals/net.md`.
 - `kernel/net/search.c`, `.h`: looks up names and addresses for all of `net`, with a queue.
 - `kernel/net/names.c`, `.h`: `/net/names`, a database for each open.
 - `kernel/net/ping.c`, `.h`: `/net/ping`, a stream for each open.
-- `kernel/net/entry.c`, `.h`: what is in a folder `connections`, of any kind: the list, names, folders, users, the 30 s, how it ends.
+- `kernel/net/entry.c`, `.h`: what is in a folder `connections`, of any kind, TCP or UDP: the list, names, folders, users, the 30 s, how it ends.
+- `kernel/net/begin.c`, `.h`: how each kind begins: its place in the list, looking up the name, taking the port.
 - `kernel/net/connection.c`, `.h`: the TCP connections, visitors too: connecting, `data`, `settings`.
-- `kernel/net/server.c`, `.h`: the TCP servers: the port, accepting visitors, `data`, `settings`.
+- `kernel/net/server.c`, `.h`: the TCP servers: accepting visitors, `data`.
+- `kernel/net/udp.c`, `.h`: the UDP clients and servers: `data`, the buffer of one message; and the answers of a server.
 - `kernel/net/changes.c`, `.h`: the `update` of `connections`: what programs create and remove.
 - `kernel/net/internal.h`: `net_lock` and what the files share.
-- Tests: `test/kernel/net-address.c`, `net-tcp.c`, `net-servers.c`, `net-names.c` and `net-ping.c` (with the fake driver `network-driver.h` and the short forms of `net-tests.h`, for the later tasks too), `test/pc/net-tcp.c` (the emulator's driver against a Linux server), `test/pc/net-servers.c` (20 Linux clients at once), `test/pc/net-names.c` (this PC alone).
+- Tests: `test/kernel/net-address.c`, `net-tcp.c`, `net-servers.c`, `net-names.c`, `net-ping.c` and `net-udp.c` (with the fake driver `network-driver.h` and the short forms of `net-tests.h`, for the later tasks too), `test/pc/net-tcp.c` (the emulator's driver against a Linux server), `test/pc/net-servers.c` (20 Linux clients at once), `test/pc/net-names.c` (this PC alone), `test/pc/net-udp.c` (sockets of Linux).
 
 ## Decisions
 

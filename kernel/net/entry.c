@@ -5,8 +5,6 @@
 #include <string.h>
 
 #include "log.h"
-#include "net/internal.h"
-#include "net/search.h"
 #include "process.h"
 #include "resolver.h"
 #include "resolver/folder.h"
@@ -21,14 +19,23 @@ static uint64_t last_id;
 
 /* ---- States. With net_lock ---- */
 
-void entry_changed(Entry *e)
+void entry_wake(Entry *e)
 {
     resolver_ready(&e->data.resource);
+    if (e->wake)
+        e->wake(e);
+}
+
+void entry_changed(Entry *e)
+{
+    entry_wake(e);
     resolver_changed(&e->settings.resource, "");
 }
 
 void entry_fail(Entry *e, Error error)
 {
+    if (e->state == SERVING)
+        net_servers_changed(e->protocol, e->port);
     e->state = FAILED;
     e->error = error;
     entry_changed(e);
@@ -45,6 +52,15 @@ Entry *entry_find_owner(const void *owner)
     Entry *e = entries;
 
     while (e && (!e->owner || e->owner != owner))
+        e = e->next;
+    return e;
+}
+
+Entry *entry_find_server(Protocol protocol, uint16_t port)
+{
+    Entry *e = entries;
+
+    while (e && (e->state != SERVING || e->protocol != protocol || e->port != port))
         e = e->next;
     return e;
 }
@@ -76,6 +92,41 @@ NetworkConnection *entry_begin_call(Entry *e, Device **d)
     return e->driver && net_begin_locked(d) == OK ? e->driver : NULL;
 }
 
+Error entry_begin_data(Entry *e, NetworkConnection **driver, Device **d)
+{
+    lock(&net_lock);
+    Error error = entry_check(e);
+    if (error == OK) {
+        *driver = entry_begin_call(e, d);
+        if (!*driver) { /* it is stopping, and will soon tell so */
+            error = ERROR_NETWORK_CONNECTION_LOST;
+            entry_fail(e, error);
+        }
+    }
+    unlock(&net_lock);
+    return error;
+}
+
+void entry_has_data(const void *owner)
+{
+    lock(&net_lock);
+    Entry *e = entry_find_owner(owner);
+    if (e)
+        resolver_ready(&e->data.resource);
+    unlock(&net_lock);
+}
+
+void entry_has_room(const void *owner)
+{
+    lock(&net_lock);
+    Entry *e = entry_find_owner(owner);
+    if (e) {
+        e->room = e->room_came = true;
+        entry_wake(e);
+    }
+    unlock(&net_lock);
+}
+
 void entry_close_driver(Entry *e)
 {
     Device *d;
@@ -96,8 +147,6 @@ void entries_lost(void)
     for (Entry *e = entries; e; e = e->next) {
         e->driver = NULL;
         e->owner = NULL;
-        if (e->state == SERVING)
-            net_servers_changed(e->port);
         if (e->state != FAILED && e->state != ENDED)
             entry_fail(e, ERROR_NETWORK_CONNECTION_LOST);
     }
@@ -137,6 +186,14 @@ Error entry_get(const Entry *e, const char *key, DbValue *value)
     if (strcmp(key, "port") == 0 && e->port)
         return give_int(value, e->port);
     return strcmp(key, "program") == 0 ? give_int(value, e->program) : ERROR_NOT_FOUND;
+}
+
+static Error get_setting(Resource *resource, const char *key, DbValue *value)
+{
+    lock(&net_lock);
+    Error e = entry_get(entry_of(resource), key, value);
+    unlock(&net_lock);
+    return e;
 }
 
 static Error list_settings(Resource *resource, const char *inside, Names *names)
@@ -233,6 +290,14 @@ static void close_inside(Resource *resource)
     entry_release(e);
 }
 
+Error entry_opened(Resource *data)
+{
+    lock(&net_lock);
+    Error e = entry_check(entry_of(data));
+    unlock(&net_lock);
+    return e;
+}
+
 void entry_close_data(Resource *data)
 {
     entry_end(entry_of(data), false);
@@ -261,11 +326,12 @@ bool entry_is_name(const char *name)
            name[strspn(name, "0123456789")] != '\0';
 }
 
-bool entry_init(Entry *e, const char *name, const char *to)
+bool entry_init(Entry *e, Protocol protocol, const char *name, const char *to)
 {
+    e->protocol = protocol;
     e->data = (Inside){ { .type = RESOURCE_STREAM, .close = entry_close_data }, e, false };
-    e->settings = (Inside){ { .type = RESOURCE_DATABASE, .list = list_settings, .close = close_inside },
-                            e, false };
+    e->settings = (Inside){ { .type = RESOURCE_DATABASE, .list = list_settings, .get = get_setting,
+                              .close = close_inside }, e, false };
     e->folder = (Inside){ { .type = RESOURCE_FOLDER, .list = list_folder, .get = get_in_folder,
                             .close = close_inside }, e, false };
     lock_init(&e->calling);
@@ -285,11 +351,11 @@ void entry_free(Entry *e)
 }
 
 /* With net_lock. */
-static Entry *find_name(const char *name, size_t length)
+static Entry *find_name(Protocol protocol, const char *name, size_t length)
 {
     Entry *e = entries;
 
-    while (e && (strncmp(e->name, name, length) != 0 || e->name[length]))
+    while (e && (e->protocol != protocol || strncmp(e->name, name, length) != 0 || e->name[length]))
         e = e->next;
     return e;
 }
@@ -315,7 +381,7 @@ static void take_out(Entry *e)
 
 Error entry_add(Entry *e)
 {
-    if (e->name[0] && find_name(e->name, strlen(e->name)))
+    if (e->name[0] && find_name(e->protocol, e->name, strlen(e->name)))
         return ERROR_FILE_EXISTS;
     put_last(e);
     entry_hold(e);
@@ -335,14 +401,14 @@ bool entry_show(Entry *e)
         char name[NUMBER_SIZE];
         int length = snprintf(name, sizeof name, "%u", number);
 
-        if (!find_name(name, (size_t)length))
+        if (!find_name(e->protocol, name, (size_t)length))
             strcpy(e->name, name);
     }
     e->id = ++last_id;
     take_out(e);
     put_last(e); /* in the order of id */
     entries_count++;
-    net_connections_changed(e->name);
+    net_connections_changed(e->protocol, e->name);
     return true;
 }
 
@@ -362,7 +428,7 @@ static void leave_list(Entry *e)
     if (e->id == 0)
         return;
     entries_count--;
-    net_connections_changed(e->name);
+    net_connections_changed(e->protocol, e->name);
     for (Entry *s = entries; s; s = s->next)
         if (s->state == SERVING)
             entry_give_work(s); /* a visitor may have waited for this place */
@@ -393,25 +459,25 @@ bool entry_end(Entry *e, bool unopened)
 /* ---- For the folders ---- */
 
 /* One that programs see, or NULL. With net_lock. */
-static Entry *find_shown(const char *name, size_t length)
+static Entry *find_shown(Protocol protocol, const char *name, size_t length)
 {
-    Entry *e = find_name(name, length);
+    Entry *e = find_name(protocol, name, length);
 
     return e && e->id != 0 && e->state != ENDED ? e : NULL;
 }
 
-bool entry_exists(const char *name)
+bool entry_exists(Protocol protocol, const char *name)
 {
     lock(&net_lock);
-    bool exists = find_name(name, strlen(name));
+    bool exists = find_name(protocol, name, strlen(name));
     unlock(&net_lock);
     return exists;
 }
 
-Error entry_remove(const char *name)
+Error entry_remove(Protocol protocol, const char *name)
 {
     lock(&net_lock);
-    Entry *e = find_shown(name, strlen(name));
+    Entry *e = find_shown(protocol, name, strlen(name));
     if (e)
         entry_hold(e);
     unlock(&net_lock);
@@ -448,12 +514,12 @@ static Error open_of(Entry *e, const char *rest, Resource **resource)
                ? ERROR_FILE_NOT_FOLDER : ERROR_FILE_NOT_FOUND;
 }
 
-Error entry_open_inside(const char *path, Resource **resource)
+Error entry_open_inside(Protocol protocol, const char *path, Resource **resource)
 {
     size_t length = strcspn(path, "/");
 
     lock(&net_lock);
-    Entry *found = find_shown(path, length);
+    Entry *found = find_shown(protocol, path, length);
     Error e = found ? open_of(found, path[length] ? path + length + 1 : "", resource)
                     : ERROR_FILE_NOT_FOUND;
     unlock(&net_lock);
@@ -461,11 +527,12 @@ Error entry_open_inside(const char *path, Resource **resource)
 }
 
 /* The next one after *last. The names are added without the lock, which others wait for. */
-static bool next_name(uint64_t *last, bool ports, char *name)
+static bool next_name(Protocol protocol, uint64_t *last, bool ports, char *name)
 {
     lock(&net_lock);
     const Entry *e = entries;
-    while (e && (e->id <= *last || e->state == ENDED || (ports && e->state != SERVING)))
+    while (e && (e->protocol != protocol || e->id <= *last || e->state == ENDED ||
+                 (ports && e->state != SERVING)))
         e = e->next;
     if (e) {
         *last = e->id;
@@ -478,7 +545,7 @@ static bool next_name(uint64_t *last, bool ports, char *name)
     return e;
 }
 
-static Error list_names(Names *names, bool ports)
+static Error list_names(Protocol protocol, Names *names, bool ports)
 {
     const Details details = { .type = ports ? RESOURCE_STREAM : RESOURCE_FOLDER };
     char *name = mem_alloc(NAME_SIZE);
@@ -487,20 +554,20 @@ static Error list_names(Names *names, bool ports)
 
     if (!name)
         return ERROR_NO_MEMORY;
-    while (e == OK && next_name(&last, ports, name))
+    while (e == OK && next_name(protocol, &last, ports, name))
         e = names_add(names, name, &details);
     mem_free(name);
     return e;
 }
 
-Error entries_list(Names *names)
+Error entries_list(Protocol protocol, Names *names)
 {
-    return list_names(names, false);
+    return list_names(protocol, names, false);
 }
 
-Error entries_list_ports(Names *names)
+Error entries_list_ports(Protocol protocol, Names *names)
 {
-    return list_names(names, true);
+    return list_names(protocol, names, true);
 }
 
 /* ---- The thread ---- */
@@ -579,8 +646,11 @@ static const char *const state_names[] = {
     [ENDED] = "ended", [FAILED] = "failed", NULL,
 };
 
+static const char *const protocol_names[] = { [NET_TCP] = "tcp", [NET_UDP] = "udp", NULL };
+
 static const Value entry_values[] = {
     { "name", VALUE_TEXT_POINTER, .offset = offsetof(Entry, name) },
+    { "protocol", VALUE_NAMED, .offset = offsetof(Entry, protocol), .names = protocol_names },
     { "state", VALUE_NAMED, .offset = offsetof(Entry, state), .names = state_names },
     { "from", VALUE_TEXT, .offset = offsetof(Entry, from) },
     { "to", VALUE_TEXT_POINTER, .offset = offsetof(Entry, to) },
@@ -588,12 +658,13 @@ static const Value entry_values[] = {
     { "program", VALUE_INT, .offset = offsetof(Entry, program) },
     { "sent", VALUE_UNSIGNED64, .offset = offsetof(Entry, sent) },
     { "received", VALUE_UNSIGNED64, .offset = offsetof(Entry, received) },
+    { "ignored", VALUE_UNSIGNED64, .offset = offsetof(Entry, ignored), .help = "UDP messages of others" },
     { 0 },
 };
 
 const Value net_values[] = {
     { "connections", VALUE_LIST, .where = &entries, .next = offsetof(Entry, next),
-      .item = entry_values, .help = "those of /net/tcp/connections; sent and received in bytes" },
+      .item = entry_values, .help = "those of TCP and UDP; sent and received in bytes" },
     { "connections_open", VALUE_UNSIGNED, .where = &entries_count, .help = "at most 32, with the servers" },
     { "searches", VALUE_UNSIGNED, .where = &searches_count, .help = "names being looked up" },
     { 0 },

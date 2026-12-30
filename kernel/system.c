@@ -81,15 +81,15 @@ static Error set_time(int64_t time)
 
 /* ---- /dev/clock ---- */
 
-static const char *const clock_keys[] = { "time", "time_us", "uptime", "trusted", NULL };
+static const char clock_keys[][8] = { "time", "time_us", "uptime", "trusted" }; /* not pointers, to save memory */
 
 static Error list_clock(Resource *resource, const char *inside, Names *names)
 {
     Error e = *inside ? ERROR_NOT_FOUND : OK;
 
     (void)resource;
-    for (const char *const *key = clock_keys; e == OK && *key; key++)
-        e = names_add(names, *key, NULL);
+    for (size_t i = 0; e == OK && i < sizeof clock_keys / sizeof clock_keys[0]; i++)
+        e = names_add(names, clock_keys[i], NULL);
     return e;
 }
 

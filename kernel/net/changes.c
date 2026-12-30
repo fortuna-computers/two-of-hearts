@@ -2,13 +2,13 @@
 
 #include <string.h>
 
-#include "net/connection.h"
-#include "net/internal.h"
-#include "net/server.h"
+#include "net/begin.h"
+#include "net/entry.h"
 #include "resolver/folder.h"
 
 /* One thing that is asked for. Large: not for the stack. */
 typedef struct {
+    Protocol protocol;
     bool removes;
     char name[NAME_SIZE];
     const char *to; /* or NULL: a server */
@@ -71,12 +71,12 @@ static Error read_request(const DbChange **changes, Request *r)
 }
 
 /* Will it be there, once the changes before `now` are made? A name is written in only one way in a key. */
-static bool will_exist(const char *name, const DbChange *first, const DbChange *now)
+static bool will_exist(const Request *r, const DbChange *first, const DbChange *now)
 {
     for (const DbChange *c = now; c-- > first;)
         if (strcmp(c->key, now->key) == 0)
             return c->action == DB_SET;
-    return entry_exists(name);
+    return entry_exists(r->protocol, r->name);
 }
 
 static Error check_all(const DbChange *changes, Request *r)
@@ -90,7 +90,7 @@ static Error check_all(const DbChange *changes, Request *r)
 
         if (e != OK)
             return e;
-        bool exists = will_exist(r->name, changes, now);
+        bool exists = will_exist(r, changes, now);
         if (exists != r->removes)
             return exists ? ERROR_FILE_EXISTS : ERROR_FILE_NOT_FOUND;
         if (!r->removes && count >= NET_ENTRIES)
@@ -103,8 +103,9 @@ static Error check_all(const DbChange *changes, Request *r)
 static Error make(const Request *r)
 {
     if (r->removes)
-        return entry_remove(r->name);
-    return r->to ? connection_create(r->name, r->to) : server_create(r->name, r->port);
+        return entry_remove(r->protocol, r->name);
+    return r->to ? begin_created_connection(r->protocol, r->name, r->to)
+                 : begin_server(r->protocol, r->name, r->port, NULL);
 }
 
 /* Those created from `first` until `end`. */
@@ -112,16 +113,16 @@ static void take_back(const DbChange *first, const DbChange *end, Request *r)
 {
     while (first < end && read_request(&first, r) == OK)
         if (!r->removes)
-            entry_remove(r->name);
+            entry_remove(r->protocol, r->name);
 }
 
-Error changes_make(Resource *folder, const DbChange *changes)
+Error changes_make(Protocol protocol, const DbChange *changes)
 {
     Request *r = mem_alloc(sizeof *r);
 
-    (void)folder;
     if (!r)
         return ERROR_NO_MEMORY;
+    r->protocol = protocol;
     Error e = check_all(changes, r);
     for (const DbChange *next = changes; e == OK && next->action;) {
         const DbChange *now = next;

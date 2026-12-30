@@ -90,7 +90,8 @@ Error folder_split(const char *key, char *name, const char **field)
 
 /* ---- Details ---- */
 
-static const char *const type_names[] = {
+/* Not pointers, to save memory. */
+static const char type_names[][9] = {
     [RESOURCE_DATABASE] = "database", [RESOURCE_FOLDER] = "folder", [RESOURCE_STREAM] = "stream",
     [RESOURCE_BLOCK] = "block",       [RESOURCE_FILE] = "file",     [RESOURCE_LINK] = "link",
 };

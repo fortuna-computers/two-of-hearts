@@ -4,7 +4,6 @@
 
 #include "log.h"
 #include "net/address.h"
-#include "net/internal.h"
 #include "net/search.h"
 #include "process.h"
 #include "resolver.h"
@@ -18,12 +17,10 @@ typedef struct {
 
     /* net_lock covers the rest. entry.owner is another one for each address. */
     Error result; /* CONNECTING: of the address being tried. ERROR_NOTHING_NOW: not yet */
-    bool room;    /* a write may work */
     bool unread;  /* a visitor that the server's stream hasn't given yet */
     bool keepalive, no_delay, sending; /* changed with `calling` too */
     NetworkAddress addresses[ADDRESSES];
     unsigned address_count, next_address;
-    uint16_t port;
 } Connection;
 
 static Connection *connection_of(Resource *resource)
@@ -40,26 +37,6 @@ void connection_connected(const void *owner)
     if (e && e->state == CONNECTING) {
         ((Connection *)e)->result = OK;
         entry_give_work(e);
-    }
-    unlock(&net_lock);
-}
-
-void connection_has_data(const void *owner)
-{
-    lock(&net_lock);
-    Entry *e = entry_find_owner(owner);
-    if (e)
-        resolver_ready(&e->data.resource);
-    unlock(&net_lock);
-}
-
-void connection_has_room(const void *owner)
-{
-    lock(&net_lock);
-    Entry *e = entry_find_owner(owner);
-    if (e) {
-        ((Connection *)e)->room = true;
-        resolver_ready(&e->data.resource);
     }
     unlock(&net_lock);
 }
@@ -100,7 +77,7 @@ static void addresses_found(void *owner, Error e, const SearchAnswer *found)
     c->address_count = found->count < ADDRESSES ? found->count : ADDRESSES;
     for (unsigned i = 0; i < c->address_count; i++) {
         c->addresses[i] = found->list[i];
-        c->addresses[i].port = c->port;
+        c->addresses[i].port = c->entry.to_port;
     }
     start_connecting(c);
 }
@@ -188,7 +165,7 @@ static void finish_connecting(Connection *c)
         if (e == OK)
             address_to_text(&from, c->entry.from);
         c->entry.state = OPEN;
-        c->room = true;
+        c->entry.room = true;
         entry_changed(&c->entry);
     }
     unlock(&net_lock);
@@ -214,31 +191,6 @@ static void run_connection(Entry *e)
 
 /* ---- `data` ---- */
 
-static Error data_opened(Resource *resource)
-{
-    Connection *c = connection_of(resource);
-
-    lock(&net_lock);
-    Error e = entry_check(&c->entry);
-    unlock(&net_lock);
-    return e;
-}
-
-static Error begin_data_call(Connection *c, NetworkConnection **driver, Device **d)
-{
-    lock(&net_lock);
-    Error e = entry_check(&c->entry);
-    if (e == OK) {
-        *driver = entry_begin_call(&c->entry, d);
-        if (!*driver) { /* it is stopping, and will soon tell so */
-            e = ERROR_NETWORK_CONNECTION_LOST;
-            entry_fail(&c->entry, e);
-        }
-    }
-    unlock(&net_lock);
-    return e;
-}
-
 /* After the call; count: what it sent or received, in *total. Gives the error for the resolver. */
 static Error end_data_call(Connection *c, Device *d, Error e, size_t count, uint64_t *total)
 {
@@ -257,7 +209,7 @@ static Error receive(Connection *c, void *to, size_t size, size_t *got)
 {
     NetworkConnection *driver;
     Device *d;
-    Error e = begin_data_call(c, &driver, &d);
+    Error e = entry_begin_data(&c->entry, &driver, &d);
 
     *got = 0;
     if (e != OK)
@@ -271,7 +223,7 @@ static Error receive(Connection *c, void *to, size_t size, size_t *got)
 static Error look_for_byte(Connection *c)
 {
     if (c->has_byte)
-        return data_opened(&c->entry.data.resource);
+        return entry_opened(&c->entry.data.resource);
     Error e = receive(c, &c->byte, 1, &(size_t){ 0 });
     c->has_byte = e == OK;
     return e;
@@ -291,11 +243,11 @@ static Error read_data(Resource *resource, uint64_t *position, void *to, size_t 
     if (!to) {
         e = look_for_byte(c);
     } else if (size == 0) {
-        e = data_opened(resource);
+        e = entry_opened(resource);
     } else if (!c->has_byte) {
         e = receive(c, to, size, got);
     } else {
-        e = data_opened(resource);
+        e = entry_opened(resource);
         if (e == OK) {
             *(uint8_t *)to = c->byte;
             c->has_byte = false;
@@ -327,11 +279,11 @@ static Error send(Connection *c, const void *from, size_t size, size_t *written)
     e = check_sending(c);
     unlock(&net_lock);
     if (e == OK)
-        e = begin_data_call(c, &driver, &d);
+        e = entry_begin_data(&c->entry, &driver, &d);
     if (e != OK)
         return e;
     lock(&net_lock);
-    c->room = false; /* before the call, since the event that says there is room may come before its end */
+    c->entry.room = false; /* before the call, since the event that says there is room may come before its end */
     unlock(&net_lock);
     e = network_send(d, driver, from, size, written);
     e = end_data_call(c, d, e, *written, &c->entry.sent);
@@ -340,7 +292,7 @@ static Error send(Connection *c, const void *from, size_t size, size_t *written)
     if (*written == 0)
         return ERROR_NOTHING_NOW;
     lock(&net_lock);
-    c->room = true;
+    c->entry.room = true;
     unlock(&net_lock);
     return OK;
 }
@@ -359,7 +311,7 @@ static Error write_data(Resource *resource, const void *from, size_t size, size_
     }
     lock(&net_lock);
     e = check_sending(c);
-    if (e == OK && !from && !c->room)
+    if (e == OK && !from && !c->entry.room)
         e = ERROR_NOTHING_NOW;
     unlock(&net_lock);
     return e;
@@ -463,8 +415,7 @@ static void connection_ended(Entry *e)
     search_cancel(e);
 }
 
-/* Not in the list yet. */
-static Connection *create(const char *name, const char *to)
+Entry *connection_new(const char *name, const char *to)
 {
     static const char keys[] = "state\0error\0from\0to\0address\0program\0keepalive\0no_delay\0sending\0";
     Connection *c = mem_alloc(sizeof *c);
@@ -472,7 +423,7 @@ static Connection *create(const char *name, const char *to)
     if (!c)
         return NULL;
     memset(c, 0, sizeof *c);
-    if (!entry_init(&c->entry, name, to)) {
+    if (!entry_init(&c->entry, NET_TCP, name, to)) {
         entry_free(&c->entry);
         return NULL;
     }
@@ -483,112 +434,24 @@ static Connection *create(const char *name, const char *to)
     c->entry.keys = keys;
     c->entry.run = run_connection;
     c->entry.ended = connection_ended;
+    c->entry.found = addresses_found;
     c->entry.program = process_current();
     c->sending = true;
-    return c;
-}
-
-/* Puts it in the list. opened: its `data` is open from now on; without it, it has 30 s. */
-static Error put_in_list(Connection *c, bool opened)
-{
-    lock(&net_lock);
-    Error e = entries_have_room() ? entry_add(&c->entry) : ERROR_NO_MEMORY;
-    if (e == OK) {
-        entry_hold(&c->entry); /* the caller's */
-        entry_show(&c->entry);
-        if (opened)
-            entry_use_data(&c->entry);
-        else
-            entry_set_limit(&c->entry);
-    }
-    unlock(&net_lock);
-    if (e != OK)
-        entry_free(&c->entry);
-    return e;
-}
-
-/* The caller is one of its users. With `calling`, so that a search can't begin after the end has cancelled it. */
-static Error begin_connecting(Connection *c, const Destination *to)
-{
-    Error e = OK;
-
-    lock(&c->entry.calling);
-    lock(&net_lock);
-    bool begins = c->entry.state == FINDING; /* or it was removed already */
-    c->port = to->address.port;
-    if (begins && !to->host[0]) {
-        c->addresses[0] = to->address;
-        c->address_count = 1;
-        start_connecting(c);
-    }
-    unlock(&net_lock);
-    if (begins && to->host[0])
-        e = search_start(to->host, c, addresses_found);
-    unlock(&c->entry.calling);
-    return e;
-}
-
-Error connection_open_new(const char *text, Resource **data)
-{
-    Destination to;
-
-    if (!destination_from_text(text, &to))
-        return ERROR_FILE_BAD_NAME;
-    Error e = net_check(&to);
-    if (e != OK)
-        return e;
-    Connection *c = create(NULL, text);
-    if (!c)
-        return ERROR_NO_MEMORY;
-    c->entry.data.resource.opened = data_opened;
-    e = put_in_list(c, true);
-    if (e != OK)
-        return e;
-    e = begin_connecting(c, &to);
-    if (e == OK)
-        *data = &c->entry.data.resource;
-    else
-        entry_close_data(&c->entry.data.resource);
-    entry_release(&c->entry);
-    return e;
-}
-
-Error connection_create(const char *name, const char *text)
-{
-    Destination to;
-
-    if (!destination_from_text(text, &to))
-        return ERROR_BAD_REQUEST;
-    Error network = net_check(&to);
-    Connection *c = create(name, text);
-    if (!c)
-        return ERROR_NO_MEMORY;
-    Error e = put_in_list(c, false);
-    if (e != OK)
-        return e;
-    e = network == OK ? begin_connecting(c, &to) : network;
-    if (e != OK) {
-        lock(&net_lock);
-        if (c->entry.state == FINDING)
-            entry_fail(&c->entry, e);
-        unlock(&net_lock);
-    }
-    entry_release(&c->entry);
-    return OK;
+    return &c->entry;
 }
 
 /* ---- Visitors ---- */
 
 Entry *connection_new_visitor(Entry *server)
 {
-    Connection *c = create(NULL, NULL);
+    Connection *c = (Connection *)connection_new(NULL, NULL);
 
     if (!c)
         return NULL;
     c->entry.server = server;
     c->entry.program = 0;
     c->entry.state = OPEN;
-    c->room = c->unread = true;
+    c->entry.room = c->unread = true;
     return &c->entry;
 }
 

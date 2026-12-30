@@ -75,6 +75,7 @@ static inline uint64_t part_value(const char *name)
 static inline void check_nothing_left(void)
 {
     CHECK(strcmp(names_in("/net/tcp/connections"), "") == 0);
+    CHECK(strcmp(names_in("/net/udp/connections"), "") == 0);
     CHECK(part_value("connections_open") == 0 && part_value("searches") == 0);
     CHECK(atomic_load(&fakes_open) == 0);
 }

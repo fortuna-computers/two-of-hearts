@@ -8,13 +8,16 @@
 #include "kernel.h"
 #include "log.h"
 #include "module.h"
+#include "net/begin.h"
 #include "net/changes.h"
 #include "net/connection.h"
+#include "net/entry.h"
 #include "net/internal.h"
 #include "net/names.h"
 #include "net/ping.h"
 #include "net/search.h"
 #include "net/server.h"
+#include "net/udp.h"
 #include "part.h"
 #include "platform_limits.h"
 #include "resolver.h"
@@ -30,9 +33,12 @@ static _Atomic(Thread *) thread; /* NULL until the first connection, name or pin
 /* From the first open of a folder on. */
 typedef enum {
     FOLDER_NET,
-    FOLDER_TCP,
+    FOLDER_TCP, /* these three have those of UDP after them, in the same order */
     FOLDER_CONNECTIONS,
     FOLDER_SERVER,
+    FOLDER_UDP,
+    FOLDER_UDP_CONNECTIONS,
+    FOLDER_UDP_SERVER,
     FOLDER_NAMES,
     FOLDER_PING,
     FOLDERS
@@ -40,6 +46,12 @@ typedef enum {
 static Resource *folders;
 
 static uint64_t (*test_time)(void); /* of a test, or NULL */
+
+/* TCP's folder, or the one of UDP in its place. */
+static FolderNumber folder_of(Protocol protocol, FolderNumber tcp)
+{
+    return protocol == NET_UDP ? tcp + (FOLDER_UDP - FOLDER_TCP) : tcp;
+}
 
 /* ---- For the other files ---- */
 
@@ -106,22 +118,22 @@ void net_set_time(uint64_t (*now_us)(void))
     test_time = now_us;
 }
 
-void net_connections_changed(const char *name)
+void net_connections_changed(Protocol protocol, const char *name)
 {
     if (!folders)
         return;
     char *key = db_key_inside("", name);
-    resolver_changed(&folders[FOLDER_CONNECTIONS], key ? key : ""); /* without memory: anything */
+    resolver_changed(&folders[folder_of(protocol, FOLDER_CONNECTIONS)], key ? key : ""); /* without memory: anything */
     mem_free(key);
 }
 
-void net_servers_changed(uint16_t port)
+void net_servers_changed(Protocol protocol, uint16_t port)
 {
     char key[8];
 
     snprintf(key, sizeof key, "%u", port);
     if (folders)
-        resolver_changed(&folders[FOLDER_SERVER], key);
+        resolver_changed(&folders[folder_of(protocol, FOLDER_SERVER)], key);
 }
 
 /* ---- The driver ---- */
@@ -166,13 +178,13 @@ static void connected_event(Device *d, void *owner)
 static void data_event(Device *d, void *owner)
 {
     (void)d;
-    connection_has_data(owner);
+    entry_has_data(owner);
 }
 
 static void room_event(Device *d, void *owner)
 {
     (void)d;
-    connection_has_room(owner);
+    entry_has_room(owner);
 }
 
 static void failed_event(Device *d, void *owner, Error e)
@@ -247,25 +259,46 @@ static Error list_net(Names *names, const Details *details)
 
     if (e == OK)
         e = names_add(names, "ping", details);
-    return e == OK ? names_add(names, "tcp", details) : e;
+    if (e == OK)
+        e = names_add(names, "tcp", details);
+    return e == OK ? names_add(names, "udp", details) : e;
+}
+
+static Error list_protocol(Names *names, const Details *details)
+{
+    Error e = names_add(names, "connections", details);
+
+    return e == OK ? names_add(names, "server", details) : e;
 }
 
 static Error list_folder(Resource *resource, const char *inside, Names *names)
 {
     static const Details details = { .type = RESOURCE_FOLDER };
-    Error e;
 
     if (*inside)
         return ERROR_NOT_FOUND;
     switch ((FolderNumber)(resource - folders)) {
     case FOLDER_NET: return list_net(names, &details);
     case FOLDER_TCP:
-        e = names_add(names, "connections", &details);
-        return e == OK ? names_add(names, "server", &details) : e;
-    case FOLDER_CONNECTIONS: return entries_list(names);
-    case FOLDER_SERVER: return entries_list_ports(names);
+    case FOLDER_UDP: return list_protocol(names, &details);
+    case FOLDER_CONNECTIONS: return entries_list(NET_TCP, names);
+    case FOLDER_UDP_CONNECTIONS: return entries_list(NET_UDP, names);
+    case FOLDER_SERVER: return entries_list_ports(NET_TCP, names);
+    case FOLDER_UDP_SERVER: return entries_list_ports(NET_UDP, names);
     default: return OK; /* any name can be opened there, so there is no list */
     }
+}
+
+static Error update_tcp(Resource *folder, const DbChange *changes)
+{
+    (void)folder;
+    return changes_make(NET_TCP, changes);
+}
+
+static Error update_udp(Resource *folder, const DbChange *changes)
+{
+    (void)folder;
+    return changes_make(NET_UDP, changes);
 }
 
 static Error give_folder(FolderNumber number, Resource **resource)
@@ -277,7 +310,8 @@ static Error give_folder(FolderNumber number, Resource **resource)
             return ERROR_NO_MEMORY;
         for (int i = 0; i < FOLDERS; i++)
             new[i] = (Resource){ .type = RESOURCE_FOLDER, .list = list_folder };
-        new[FOLDER_CONNECTIONS].update = changes_make;
+        new[FOLDER_CONNECTIONS].update = update_tcp;
+        new[FOLDER_UDP_CONNECTIONS].update = update_udp;
         lock(&net_lock);
         folders = new;
         unlock(&net_lock);
@@ -297,43 +331,45 @@ static const char *rest_in(const char *folder, const char *path)
 }
 
 /* What is made there needs the thread, and only opens may start it. */
-static Error open_connections(const char *inside, unsigned how, Resource **resource)
+static Error open_connections(Protocol protocol, const char *inside, unsigned how, Resource **resource)
 {
     Error e = how & OPEN_WRITE ? start_thread() : OK;
 
     if (e != OK)
         return e;
-    return *inside ? entry_open_inside(inside, resource) : give_folder(FOLDER_CONNECTIONS, resource);
+    return *inside ? entry_open_inside(protocol, inside, resource)
+                   : give_folder(folder_of(protocol, FOLDER_CONNECTIONS), resource);
 }
 
-static Error open_server(const char *inside, Resource **resource)
+static Error open_server(Protocol protocol, const char *inside, Resource **resource)
 {
     uint16_t port;
 
     if (!*inside)
-        return give_folder(FOLDER_SERVER, resource);
+        return give_folder(folder_of(protocol, FOLDER_SERVER), resource);
     if (strchr(inside, '/'))
-        return ERROR_FILE_NOT_FOUND;
+        return protocol == NET_UDP ? udp_open_answer(inside, resource) : ERROR_FILE_NOT_FOUND;
     if (!port_from_text(inside, &port))
         return ERROR_FILE_BAD_NAME;
     Error e = start_thread();
-    return e == OK ? server_open_new(port, resource) : e;
+    return e == OK ? begin_server(protocol, NULL, port, resource) : e;
 }
 
-static Error open_tcp(const char *inside, unsigned how, Resource **resource)
+/* What is in /net/tcp or /net/udp. */
+static Error open_protocol(Protocol protocol, const char *inside, unsigned how, Resource **resource)
 {
     const char *rest;
 
     if (!*inside)
-        return give_folder(FOLDER_TCP, resource);
+        return give_folder(folder_of(protocol, FOLDER_TCP), resource);
     if ((rest = rest_in("connections", inside)))
-        return open_connections(rest, how, resource);
+        return open_connections(protocol, rest, how, resource);
     if ((rest = rest_in("server", inside)))
-        return open_server(rest, resource);
+        return open_server(protocol, rest, resource);
     if (strchr(inside, '/'))
         return ERROR_FILE_NOT_FOUND;
     Error e = start_thread();
-    return e == OK ? connection_open_new(inside, resource) : e;
+    return e == OK ? begin_connection(protocol, inside, resource) : e;
 }
 
 /* A folder in which any name or address, `inside`, can be opened. */
@@ -359,7 +395,9 @@ static Error open_inside(void *instance, const char *inside, unsigned how, Resou
     if (!*inside)
         return give_folder(FOLDER_NET, resource);
     if ((rest = rest_in("tcp", inside)))
-        return open_tcp(rest, how, resource);
+        return open_protocol(NET_TCP, rest, how, resource);
+    if ((rest = rest_in("udp", inside)))
+        return open_protocol(NET_UDP, rest, how, resource);
     if ((rest = rest_in("names", inside)))
         return open_host(FOLDER_NAMES, rest, resource);
     if ((rest = rest_in("ping", inside)))

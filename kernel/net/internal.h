@@ -9,6 +9,9 @@
 #include "net/address.h"
 #include "platform.h"
 
+/* Each has its own folders `connections` and `server`. */
+typedef enum { NET_TCP, NET_UDP } Protocol;
+
 /* Covers the states and lists of all connections and searches. */
 extern Lock net_lock;
 
@@ -34,7 +37,7 @@ uint64_t net_now_us(void);
 void net_set_time(uint64_t (*now_us)(void));
 
 /* Something in these folders came or went; its name. With net_lock. */
-void net_connections_changed(const char *name);
-void net_servers_changed(uint16_t port);
+void net_connections_changed(Protocol protocol, const char *name);
+void net_servers_changed(Protocol protocol, uint16_t port);
 
 #endif

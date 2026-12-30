@@ -20,7 +20,7 @@ static void test_no_driver(void)
 
 static void test_paths(void)
 {
-    CHECK(strcmp(names_in("/net"), "names ping tcp ") == 0);
+    CHECK(strcmp(names_in("/net"), "names ping tcp udp ") == 0);
     CHECK(strcmp(names_in("/net/tcp"), "connections server ") == 0);
     CHECK(strcmp(names_in("/net/tcp/connections"), "") == 0);
     CHECK(open_error("/net/x", OPEN_READ) == ERROR_FILE_NOT_FOUND);

@@ -1,10 +1,13 @@
-/* What is in a folder `connections` of /net, a connection or a server: its name, its `data` and `settings`, how
- * long it lives, and the driver's side of it. What `data` does is of connection.c and server.c. */
+/* What is in a folder `connections` of /net, a connection or a server, of TCP or UDP: its name, its `data` and
+ * `settings`, how long it lives, and the driver's side of it. What `data` does is of connection.c, server.c and
+ * udp.c. */
 #ifndef NET_ENTRY_H
 #define NET_ENTRY_H
 
 #include "devices/network.h"
 #include "net/address.h"
+#include "net/internal.h"
+#include "net/search.h"
 #include "part.h"
 #include "resolver/resource.h"
 
@@ -21,6 +24,7 @@ typedef struct {
 
 /* The first member of a connection or server. */
 struct Entry {
+    Protocol protocol;
     Inside data, settings, folder;
     Entry *next;     /* in the list, which it leaves when it ends */
     uint64_t id;     /* the list is in this order. 0: not shown yet */
@@ -32,6 +36,8 @@ struct Entry {
     Lock calling;
     void (*run)(Entry *);   /* the thread, with `calling`: `work` was asked for */
     void (*ended)(Entry *); /* it has left the list. Without locks */
+    SearchDone *found;      /* of a connection: the addresses of `to` are known, or why not */
+    void (*wake)(Entry *);  /* the others that wait for it, besides `data`. With net_lock; or NULL */
 
     /* net_lock covers the rest. */
     EntryState state;
@@ -39,11 +45,14 @@ struct Entry {
     NetworkConnection *driver; /* the driver's. NULL: none, or it went away with its driver */
     void *owner;               /* its number for the driver */
     bool work;                 /* for the thread */
+    bool room, room_came;      /* a write may work; and the driver has said so since it was made false */
     uint64_t limit_us; /* when it ends if nobody has opened `data`, or fails if it is still connecting. 0: never */
     Entry *server;     /* of a visitor, until the server is closed */
     int program;
     uint16_t port;           /* of a server */
+    uint16_t to_port;        /* of a connection */
     uint64_t sent, received; /* bytes */
+    uint64_t ignored;        /* UDP: messages of others than `to` */
     char *name;
     char *to;                                       /* as the program wrote it, or NULL */
     char from[ADDRESS_SIZE], address[ADDRESS_SIZE]; /* "": not known yet */
@@ -57,8 +66,8 @@ extern unsigned entries_count; /* those that are shown. Covered by net_lock */
 /* May a program give this name? With only digits they are the kernel's, and with a ":" they are addresses. */
 bool entry_is_name(const char *name);
 
-/* Fills in memory that is all 0. name: NULL for a number. False without memory: then entry_free. */
-bool entry_init(Entry *e, const char *name, const char *to);
+/* Fills in memory that is all 0, with a `settings` that is only read. name: NULL for a number. False without memory: then entry_free. */
+bool entry_init(Entry *e, Protocol protocol, const char *name, const char *to);
 void entry_free(Entry *e);
 
 /* Puts it in the list, where the driver's events find it, but programs don't: it has no number yet.
@@ -80,12 +89,19 @@ Resource *entry_use_data(Entry *e);
 
 /* ---- States. With net_lock ---- */
 
+/* Who waits to read or write looks again. */
+void entry_wake(Entry *e);
+
+/* The same, and who is subscribed to its `settings`. */
 void entry_changed(Entry *e);
 void entry_fail(Entry *e, Error error);
 void entry_give_work(Entry *e);
 
 /* Whose number this is, or NULL. */
 Entry *entry_find_owner(const void *owner);
+
+/* Who serves this port, or NULL. */
+Entry *entry_find_server(Protocol protocol, uint16_t port);
 
 /* The visitor of this server that comes after another one, NULL for the first; or NULL. */
 Entry *entry_next_visitor(const Entry *after, const Entry *server);
@@ -95,8 +111,15 @@ Entry *entry_next_visitor(const Entry *after, const Entry *server);
 /* The driver's connection, for one call, which net_end ends; or NULL if it can't be made. With net_lock. */
 NetworkConnection *entry_begin_call(Entry *e, Device **d);
 
+/* The same for a call that sends or receives, without net_lock. When it gives an error there is no call. */
+Error entry_begin_data(Entry *e, NetworkConnection **driver, Device **d);
+
 /* With `calling`, without net_lock. */
 void entry_close_driver(Entry *e);
+
+/* The driver's events, with the owner that it was given. */
+void entry_has_data(const void *owner);
+void entry_has_room(const void *owner);
 
 /* The driver is gone, with all of them. With net_lock. */
 void entries_lost(void);
@@ -111,24 +134,25 @@ bool entry_end(Entry *e, bool unopened);
 void entry_hold(Entry *e);
 void entry_release(Entry *e);
 
-/* The `close` of its `data`. */
+/* The `opened` and `close` of its `data`. */
+Error entry_opened(Resource *data);
 void entry_close_data(Resource *data);
 
 /* ---- For the folders ---- */
 
-bool entry_exists(const char *name);
+bool entry_exists(Protocol protocol, const char *name);
 
 /* ERROR_FILE_NOT_FOUND. */
-Error entry_remove(const char *name);
+Error entry_remove(Protocol protocol, const char *name);
 
 /* What is at "7", "7/data" or "7/settings". ERROR_FILE_NOT_FOUND; ERROR_IN_USE: `data` opens only once. */
-Error entry_open_inside(const char *path, Resource **resource);
+Error entry_open_inside(Protocol protocol, const char *path, Resource **resource);
 
 /* The names of all. */
-Error entries_list(Names *names);
+Error entries_list(Protocol protocol, Names *names);
 
 /* The ports of the servers. */
-Error entries_list_ports(Names *names);
+Error entries_list_ports(Protocol protocol, Names *names);
 
 /* The thread `net`: does the work of each, and ends those whose time is over. Returns how long it may sleep. */
 uint32_t entries_run(void);

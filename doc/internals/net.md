@@ -1,7 +1,7 @@
 # Network connections
 
 `/net`, by the module `net` (`kernel/net/`): programs reach other computers by path, and see every connection there.
-Today TCP, connections that a program starts and servers, names, and ping. UDP and Wi-Fi aren't built yet.
+Today TCP and UDP, connections that a program starts and servers, names, and ping. Wi-Fi isn't built yet.
 
 - [Connecting](#connecting)
 - [Serving](#serving)
@@ -10,6 +10,7 @@ Today TCP, connections that a program starts and servers, names, and ping. UDP a
 - [Reading and writing](#reading-and-writing)
 - [The connections that there are](#the-connections-that-there-are)
 - [Settings](#settings)
+- [UDP](#udp)
 - [Names](#names)
 - [Ping](#ping)
 - [Errors](#errors)
@@ -41,7 +42,7 @@ stream_close(page); /* e is ERROR_STREAM_END if all of it came */
 - The open [waits](resolver.md#an-open-that-takes-long) until the other side has answered, or its limit passes.
   Then nothing is left of the connection.
 - Each open makes another connection, also to the same address. There can be 32 in the whole computer, with the
-  servers.
+  servers and those of UDP.
 - A name may have several addresses. They are tried one after the other, IPv4 first, 8 at most. If none works, the
   error is that of the last one.
 - `stream_close` ends the connection. So does the end of the program.
@@ -189,6 +190,60 @@ server's settings are only read.
   on a write is `ERROR_BAD_REQUEST`, and so is `sending = true`.
 - Who [subscribes](database.md#db_subscribe) to `settings`, or to one of the folders, is told of each change.
 
+## UDP
+
+UDP sends single messages: each arrives whole or not at all, perhaps twice or in another order, and nobody is told.
+The paths are those of TCP, with `udp`:
+
+| Path | |
+|---|---|
+| `/net/udp/example.com:53` | sends to that address, and gives only what comes from it |
+| `/net/udp/server/5000` | gives the messages of anyone. Nothing can be written |
+| `/net/udp/server/5000/10.0.0.5:53124` | sends to that address from port 5000. Only to write |
+| `/net/udp/connections` | those that there are, and where they are [created](#creating-a-connection-or-server) |
+
+A client writes a message and reads the answer. A server learns who sent each one, and answers by opening that
+address inside its own path:
+
+```c fragment
+char message[512], sender[SENDER_SIZE], path[100];
+Stream *server, *answer;
+size_t got;
+
+Error e = stream_open("/net/udp/server/5000", OPEN_READ, &server, 0);
+if (e != OK)
+    return e; /* ERROR_NETWORK_PORT_IN_USE... */
+while (stream_read_from(server, message, sizeof message, &got,
+                        sender, sizeof sender, FOREVER) == OK) {
+    snprintf(path, sizeof path, "/net/udp/server/5000/%s", sender);
+    if (stream_open(path, OPEN_WRITE, &answer, 0) == OK) {
+        stream_write(answer, message, got, NULL, 1000); /* the same back */
+        stream_close(answer);
+    }
+}
+stream_close(server);
+```
+
+- Each write sends one message, and each read gives one, with its [sender](stream.md), such as `10.0.0.5:53124`. A
+  message has from 0 to 65,507 bytes; more is `ERROR_BAD_REQUEST`. Over 1,472 it travels in pieces, and is lost if one
+  of them is.
+- If the memory is too small, the read is `ERROR_STREAM_MESSAGE_TOO_LONG`, and the message stays.
+- The open of a client waits only for the name, and uses its first address. Whether anybody is there isn't known, so
+  a read needs a limit.
+- What comes to a client from another address or port is thrown away, and counted in [`ignored`](#looking). Only one
+  that sends to everybody on the local network, `255.255.255.255`, hears anyone.
+- When there is no room to send, the write waits. If the computer can't be reached at all, it is
+  `ERROR_NETWORK_UNREACHABLE`.
+- To answer, the port must be served by somebody, by its short path or created, and the address must be in numbers:
+  or else `ERROR_FILE_NOT_FOUND`. Many answers may be open at once, also to the same address. They aren't in
+  `connections`. When the server closes, a write is `ERROR_GONE`.
+- A server created with `port = 0` is answered through the port in its `settings`.
+- `settings` has `state`, `error`, `from`, `to`, `address` and `program`, or those of a server, and is only read. In
+  `from` only the port says something: the address is usually `0.0.0.0`, any of this computer's.
+- Names in `/net/udp/connections` and in `/net/tcp/connections` don't clash, nor do the ports. The 32 are of both
+  together.
+- Each client and server takes 64 KB of memory while it is open, for the largest message.
+
 ## Names
 
 `/net/names/` and a name, or an address, is a [database](database.md) with what the network knows about it:
@@ -263,7 +318,7 @@ Of opens, reads and writes. Those of creating are [above](#creating-a-connection
 | `ERROR_FILE_BAD_NAME` | the address isn't written as above, has no port, or has one in `/net/names` or `/net/ping`; or a server's port isn't right |
 | `ERROR_NETWORK_PORT_IN_USE` | another server has the port |
 | `ERROR_GONE` | somebody removed the connection or server |
-| `ERROR_BAD_REQUEST` | a write after `sending = false`, or of too much data for a ping |
+| `ERROR_BAD_REQUEST` | a write after `sending = false`, or of too much data for a ping or a UDP message |
 | `ERROR_NETWORK_NONE` | no network is connected |
 | `ERROR_NETWORK_NOT_FOUND` | there is no such name, or the address has none |
 | `ERROR_NETWORK_REFUSED` | the other computer is there, but nobody has that port |
@@ -276,8 +331,8 @@ Of opens, reads and writes. Those of creating are [above](#creating-a-connection
 
 ## Looking
 
-The [part](parts.md) `net` has the list `connections`, servers too, with the name, state, addresses, port, program,
-and bytes sent and received of each; how many are open, `connections_open`; and how many names are being looked up, `searches`. In kshell:
+The [part](parts.md) `net` has the list `connections`, of TCP and UDP, servers too, with the name, protocol, state,
+addresses, port, program, bytes sent and received, and UDP messages ignored of each; how many are open, `connections_open`; and how many names are being looked up, `searches`. In kshell:
 `show net`.
 
 ## Inside
@@ -289,9 +344,11 @@ and bytes sent and received of each; how many are open, `connections_open`; and 
 | `search.c` | looks up names and addresses, for all of `net` |
 | `names.c` | `/net/names` |
 | `ping.c` | `/net/ping` |
-| `entry.c` | what connections and servers share: the list, names, folders, time limits, and how they end |
-| `connection.c` | the connections, visitors too, with their `data` and `settings` |
-| `server.c` | the servers, with their `data` and `settings`, and the accepting of visitors |
+| `entry.c` | what connections and servers share, of TCP and UDP: the list, names, folders, time limits, and how they end |
+| `begin.c` | how each of them begins: its place in the list, the lookup of the name, the port |
+| `connection.c` | the TCP connections, visitors too, with their `data` and `settings` |
+| `server.c` | the TCP servers, with their `data`, and the accepting of visitors |
+| `udp.c` | the UDP clients and servers, with their `data`, and the answers of a server |
 | `changes.c` | what programs create and remove in `connections` |
 | `internal.h` | what these files share |
 
@@ -311,6 +368,8 @@ and bytes sent and received of each; how many are open, `connections_open`; and 
 - When the driver goes away, its pointers are forgotten under `net_lock`, in the same moment in which a call would
   ask for the driver. An old pointer so never reaches a new driver.
 - The driver can't say whether there is something to read without giving it. `res_wait` so takes 1 byte, which is
-  kept for the next read.
+  kept for the next read. Of UDP it takes a whole message, which so also stays when the memory is too small.
+- All that is written through a UDP port, by its answers too, takes turns in its `calling`. When the driver has room
+  again, all that wait are woken.
 - The driver looks up few names at once, 4 on the Nano. The others wait in `search.c`.
 - Only the first network driver is used. The log tells of another.

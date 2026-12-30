@@ -255,11 +255,6 @@
       designed: true
       design: .claude/modules/kernel/net.md
       subtasks:
-        - id: "7.15.4"
-          title: "`net`: UDP, clients and servers"
-          planned: true
-          model: opus
-          needs: ["7.15.3"]
         - id: "7.15.6"
           title: "`net`: `/net/interfaces`, `/net/settings`, and the driver's call for the computer's name"
           planned: true
