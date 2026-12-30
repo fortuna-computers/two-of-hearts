@@ -369,6 +369,10 @@
       designed: true
       design: .claude/modules/kernel/audio.md
       needs: ["10.2", "10.3", "10.4", "10.5"]
+    - id: "10.8"
+      title: "The game library: one way to draw for games, straight into the framebuffer or through `copy` (`.claude/modules/kernel/video.md`)"
+      model: opus
+      needs: ["14.9"]
 - id: "11"
   title: Shell and terminal applications
   subtasks:
