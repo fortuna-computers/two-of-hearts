@@ -37,3 +37,8 @@ The small devices, in one module: `/dev/clock`, `/dev/power`, `/dev/random`, `/d
   - A long text goes in pieces of about 4 KB, always whole lines. Why: a program that is stopped doesn't have to finish it. The cost: lines of others may come in between.
   - The test programs keep `LOG`, which opens `/dev/log` the first time and keeps it open.
   - The trial is one test program that uses all five devices, on both platforms; the restart is a separate test, since it ends the run.
+- **2026-12-29, The small choices of the first four devices (7.9.2).** (Claude's picks.)
+  - The value `time` of the part `system` is the time as it was last set or read from the chip, not the time now. Why: a part only shows what is in memory. Rejected: a function for a value, which changes `part.h`.
+  - Setting `time` also tells who subscribed to `time_us` and `trusted`, and the reverse. Why: the resolver only knows of the key that was set.
+  - A chip with a time before 1970 or after 9999 is ignored, with an error in the log. Why: `/dev/clock` couldn't show or set such a time.
+  - A lock, not an atomic, covers the time. Why: on the Nano 64 bits have no atomic without a call to a library. Nothing else is done under it, since files ask for the time with their locks held.
