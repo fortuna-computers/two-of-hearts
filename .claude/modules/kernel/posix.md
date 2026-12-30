@@ -205,6 +205,11 @@ Decided: "musl's headers and calculations, our code towards the kernel", below. 
   - When `exec` fails there was never a child, so the library invents its number, from 1,000,000,000 up, and gives its result to `waitpid`.
   - A `vfork` inside the child's lines is an error.
   - It passes only if it works on the Nano and in the emulator, also with `-O2`.
+- **2026-12-30, What the trial of `vfork` settled (8.1).** (Claude.) It works (`test/programs/vfork.h`; not run yet on AArch64).
+  - "stop" that arrives in `waitpid` ends the program. Why: `waitpid` opens `signals`, so a program that waits for a child couldn't be stopped otherwise.
+  - `execv` outside of a child was left out: the library makes it with `process_replace`.
+  - The library's functions stay out of their callers (no inlining). Why: with `-O2 -Wextra`, GCC warns there that `vfork` may change variables.
+  - Left for 8.3: `waitpid` of a number that isn't a child, or was already waited for, must be an error, and in the trial waits forever.
 - **2026-12-28, musl's headers and calculations, our code towards the kernel (8.2, 8.3).** (Andre.) The library has musl's headers, musl's functions for whatever doesn't need the OS, and our own functions for whatever does. Why: we write the kernel side with any library, and musl's headers are almost complete, so there are far fewer gaps. The cost: musl expects Linux underneath, so it has to be cut out of `malloc`, threads and `FILE`. Rejected: newlib, which has a ready place for our functions but no headers for sockets, `poll`, `mmap` and terminals; mlibc, NuttX's library and others, looked at only from what Claude knows of them.
 - **2026-12-28, The library works for programs compiled on the PC and on the board (8.2, 8.3).** (Andre.) The same headers and library serve GCC on the PC and the compiler on the board.
 - **2026-12-28, What is half calculation and half OS is musl's code, adapted (8.2, 8.3).** (Andre.) `malloc`, the inside of `FILE` and threads: we take musl's code and change it to our standards and to the kernel's calls. Rejected: writing threads from nothing (Claude's proposal).
