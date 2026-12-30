@@ -164,6 +164,13 @@ Each task adds its files.
   - `rm` refuses what is directly in `/` before it removes anything. Why: `rm -r /sd` would empty the card and only then fail.
   - A target that ends in `/` must be a folder that exists, as in kshell.
   - The package got `entry(path)`, and `own_number()` is public. Why: the tool needs the details of one thing, and the jobs of `pc-link` for the progress of a copy that the kernel makes.
+- **2026-12-30, Small choices of `run` and the pipes (3.6.3.2).** (Claude.)
+  - `wait_output` returns all up to the text, and the next call goes on after it. Why: a prompt can be waited for again. `wait_log` looks at everything that came.
+  - A third Ctrl-C leaves at once. Why: while kshell is open there, ending the program by force could wait for ever.
+  - 130 only when the program was really stopped: one that hears "stop" and returns gives its own result. If it wasn't by a Ctrl-C from here, a line says so.
+  - Of the second for output after the program's end, only the time spent waiting for the computer counts. Why: with a slow reader on the PC, output would be lost.
+  - When the reader on the PC leaves, as with `head`, the program's `output` loses its reader too.
+  - Its tests are a file of their own. Why: the scripts run at the same time.
 
 ## Measured on the cable (3.5.2 and 3.3, 2026-12-27)
 
