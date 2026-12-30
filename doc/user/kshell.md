@@ -20,7 +20,7 @@ set PART.VALUE|PATH TEXT...  changes a value of a driver, module or database
 do PART [ACTION] [WORD...]   runs an action of a driver or module
 cd [PATH]                    goes to a folder, or to /
 ls [PATH]                    shows what is in a folder
-read [-f] PATH               shows the text of a file, stream or database
+cat [-f] PATH                shows the text of a file, stream or database
 hexdump PATH [START]         shows the bytes of a file, block or stream
 write PATH TEXT...           adds a line to a file, or sends a text to a stream
 edit PATH                    opens the editor, for a file or database
@@ -123,8 +123,8 @@ is only in the terminal.
 | `cd` | goes to `/` |
 | `ls` | shows what is in the current folder |
 | `ls /sd/music` | shows what is in another one, or one file |
-| `read notes.txt` | shows the [text](#reading) of a file, stream or database |
-| `read -f notes.txt` | the same, also if it isn't text |
+| `cat notes.txt` | shows the [text](#reading) of a file, stream or database |
+| `cat -f notes.txt` | the same, also if it isn't text |
 | `hexdump song.mp3 0x6800` | shows the [bytes](#bytes), from the start or from there |
 | `write notes.txt "buy milk"` | [adds a line](#writing) to a file, or sends a text to a stream |
 | `edit notes.txt` | opens the [editor](#the-editor), for a file or database |
@@ -223,14 +223,14 @@ empty folder says `nothing here`.
 
 ### Reading
 
-`read` shows the text of a file, a database (as TOML) or a stream.
+`cat` shows the text of a file, a database (as TOML) or a stream.
 
 ```
-kshell /sd> read notes.txt
+kshell /sd> cat notes.txt
 buy milk
 call Ana
-kshell /sd> read song.mp3
-/sd/song.mp3: not text; read -f shows it anyway, hexdump its bytes
+kshell /sd> cat song.mp3
+/sd/song.mp3: not text; cat -f shows it anyway, hexdump its bytes
 ```
 
 - `-f` shows what isn't text too, with a `?` for each byte that isn't.
@@ -239,7 +239,7 @@ kshell /sd> read song.mp3
 - Of a stream it takes what is waiting now, and doesn't wait for more, since the programs are paused.
   Each message is a line. **What it takes is gone for the program that reads the stream**, unless
   the stream gives everything to each reader.
-- When the output is full, what is left in the stream stays there for another `read`.
+- When the output is full, what is left in the stream stays there for another `cat`.
 - A command waits at most 10 seconds for something that takes long to open, such as a connection.
 - A message over 4,096 bytes isn't taken, and neither is what comes after it.
 
@@ -290,7 +290,7 @@ There is no undo. A long line doesn't wrap: `<` and `>` show that it goes on, an
 
 - A file that doesn't exist says `new file`, and is created at the first save. Its folder must exist.
 - What can't be changed opens too, and says `read only`.
-- It takes text of at most 1 MB, and not what `read` calls `not text`. On the Nano, a key at the start of 1 MB takes
+- It takes text of at most 1 MB, and not what `cat` calls `not text`. On the Nano, a key at the start of 1 MB takes
   14 to 39 ms, and saving it to the card up to half a second.
 - In a [script](pc-link.md#kshell) it says `edit needs a person`. A script's command that comes while the editor is
   open is ignored, and the text stays.
@@ -396,7 +396,7 @@ number  name                                     time  stack used
 `kill 12` ends a program, also one that is paused or stuck, and prints `12 ended`. If it isn't gone
 after a second, it prints `12 is ending`.
 
-The programs are also in `/proc`: `ls /proc` lists their numbers, `read /proc/12/info` describes one
+The programs are also in `/proc`: `ls /proc` lists their numbers, `cat /proc/12/info` describes one
 ([its values](../internals/process.md#in-proc)), and `rm /proc/12` ends it, without waiting. `set /proc/12/settings priority low` makes it leave the processor to
 the others ([its settings](../internals/process.md#settings)).
 

@@ -12,7 +12,7 @@ changed: the rest are defaults, which come with the computer, in `/rom/settings`
 In [kshell](kshell.md):
 
 ```
-kshell> read /settings/editor
+kshell> cat /settings/editor
 tab = 8
 wrap = true
 kshell> set /settings/editor tab 4

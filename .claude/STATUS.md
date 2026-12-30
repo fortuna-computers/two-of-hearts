@@ -281,7 +281,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 ## Next
 - By hand, for Andre (7.10.3): a setting on the board's real card. In kshell: `set /settings/system system/time_zone "-03:00"`, `date`, `restart`, `date`. The same card has the mark "not finished", so `check` says that it needs a repair.
-- By hand, for Andre (7.10.2): a secret on the board with its real NVRAM and card, which has personal files, so Claude wrote nothing there. In kshell: `set /settings/secrets password "x"`, `restart`, `read /settings/secrets`, then `rm /settings/secrets`.
+- By hand, for Andre (7.10.2): a secret on the board with its real NVRAM and card, which has personal files, so Claude wrote nothing there. In kshell: `set /settings/secrets password "x"`, `restart`, `cat /settings/secrets`, then `rm /settings/secrets`.
 - **POSIX layer (section 8), in design, paused in the interview (2026-12-29):** settled: musl's headers and calculations with our code towards the kernel, complete but for the rare functions, and shared libraries. Go on with `/design 8`, at the first point of `modules/kernel/posix.md` "Open design questions" on shared libraries: one copy of the code in memory or not. Before that: is it musl? Andre isn't certain (2026-12-30).
 - **The compiler on the board is vcc (9.2, tried on 2026-12-30):** it works on the Nano (`reports/9.2.md`). Its next tasks aren't written yet: `double`, the assembler and the linker, memory for long functions, names that hide others. For `/design 9`.
 - By hand, for Andre (5.9): `scripts/pc-link.py --nano do sound tone` at volumes 30 and 100 (`set sound.volume 30`): no click or hiss before and after; then `do sound restart` while it sounds.

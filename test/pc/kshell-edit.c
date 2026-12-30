@@ -268,7 +268,7 @@ static void test_file(void)
     EXPECT("saved, 7 bytes");
     type(LEAVE);
     EXPECT("kshell /tmp> ");
-    CHECK(strcmp(ASK("read a"), "one\ntwo\n") == 0);
+    CHECK(strcmp(ASK("cat a"), "one\ntwo\n") == 0);
     CHECK(strcmp(ASK("cd"), "") == 0);
 }
 
@@ -374,14 +374,14 @@ static void test_module(void)
     char *lines = ASK("log");
     CHECK(strstr(lines, "volume is 100, and nothing else\n"));
     CHECK(strstr(lines, "volume is 10, and nothing else\n"));
-    CHECK(strstr(ASK("read /dev/test/values"), "volume = 10\n"));
+    CHECK(strstr(ASK("cat /dev/test/values"), "volume = 10\n"));
 
     type("edit /dev/test/values\r"); /* and a close after a save that failed doesn't try again */
     EXPECT("Ctrl-S save");
     type(END "x" SAVE);
     EXPECT("not saved: line 1");
     leave_without_saving();
-    CHECK(strstr(ASK("read /dev/test/values"), "volume = 10\n"));
+    CHECK(strstr(ASK("cat /dev/test/values"), "volume = 10\n"));
 }
 
 /* A file that a program has open as a database. */
@@ -443,7 +443,7 @@ static void test_full(void)
     type("\033[A"); /* the text is still there */
     EXPECT("200:1 of 201");
     leave_without_saving();
-    CHECK(strcmp(ASK("read /tmp/full"),
+    CHECK(strcmp(ASK("cat /tmp/full"),
                  "123456789012345678901234567890123456789012345678901234567890\n") == 0);
     ASK("set ramdisk.keep_free 2097152");
 }

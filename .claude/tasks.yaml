@@ -125,11 +125,6 @@
           planned: true
           model: sonnet
           needs: ["4.3.9.3"]
-        - id: "4.3.11"
-          title: "Kshell: `read` is renamed to `cat`"
-          designed: true
-          planned: true
-          model: sonnet
 - id: "5"
   title: Kernel drivers (ESP32-P4) and interfaces
   subtasks:

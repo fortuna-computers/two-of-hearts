@@ -1,4 +1,4 @@
-/* Kshell's read, hexdump and write: on /tmp, on streams in memory, and on a database, a block and a
+/* Kshell's cat, hexdump and write: on /tmp, on streams in memory, and on a database, a block and a
  * read-only place of the test. */
 #include <stdlib.h>
 
@@ -116,38 +116,39 @@ static void send(const void *message, size_t size)
     CHECK(stream_close(stream) == OK);
 }
 
-/* ---- read ---- */
+/* ---- cat ---- */
 
-static void test_read_file(void)
+static void test_cat_file(void)
 {
     static char large[KB * KB];
 
     PUT("/tmp/f", "");
-    PRINTS("read /tmp/f", "empty\n");
-    PRINTS("read -f /tmp/f", "empty\n");
+    PRINTS("read /tmp/f", "!read: no such command; help lists them\n"); /* its old name */
+    PRINTS("cat /tmp/f", "empty\n");
+    PRINTS("cat -f /tmp/f", "empty\n");
     PUT("/tmp/f", "one\ntwo\n");
-    PRINTS("read /tmp/f", "one\ntwo\n");
+    PRINTS("cat /tmp/f", "one\ntwo\n");
     PUT("/tmp/f", "one\ntwo");
-    PRINTS("read /tmp/f", "one\ntwo\n");
+    PRINTS("cat /tmp/f", "one\ntwo\n");
     PUT("/tmp/f", "a\tb\n12345678\tc\r\n\td\re\n");
-    PRINTS("read /tmp/f", "a       b\n12345678        c\n        d?e\n");
+    PRINTS("cat /tmp/f", "a       b\n12345678        c\n        d?e\n");
     PRINTS("cd /tmp", "");
-    PRINTS("read f", "a       b\n12345678        c\n        d?e\n");
+    PRINTS("cat f", "a       b\n12345678        c\n        d?e\n");
     PRINTS("cd", "");
 
-    PRINTS("read /tmp/none", "!/tmp/none: no such file or folder\n");
-    PRINTS("read /tmp", "!/tmp: is a folder\n");
-    PRINTS("read", "!usage: read [-f] PATH\n");
-    PRINTS("read -f", "!usage: read [-f] PATH\n");
-    PRINTS("read /tmp/f /tmp/f", "!usage: read [-f] PATH\n");
-    PRINTS("read /dev/test/block", "!/dev/test/block: a block; hexdump shows its bytes\n");
+    PRINTS("cat /tmp/none", "!/tmp/none: no such file or folder\n");
+    PRINTS("cat /tmp", "!/tmp: is a folder\n");
+    PRINTS("cat", "!usage: cat [-f] PATH\n");
+    PRINTS("cat -f", "!usage: cat [-f] PATH\n");
+    PRINTS("cat /tmp/f /tmp/f", "!usage: cat [-f] PATH\n");
+    PRINTS("cat /dev/test/block", "!/dev/test/block: a block; hexdump shows its bytes\n");
 
     /* A character between two pieces, and a carriage return. */
     memset(large, 'x', sizeof large);
     memcpy(large + 4094, "\u20ac", 3);
     memcpy(large + 8191, "\r\nend", 5);
     put_file("/tmp/f", large, 8196);
-    PRINTS("read /tmp/f", NULL);
+    PRINTS("cat /tmp/f", NULL);
     CHECK(last_output.size == 8196 && memcmp(last_output.text, large, 8191) == 0);
     CHECK(memcmp(last_output.text + 8191, "\nend\n", 5) == 0);
 
@@ -155,58 +156,58 @@ static void test_read_file(void)
     memset(large, 'x', sizeof large);
     large[sizeof large - 1] = '\0';
     put_file("/tmp/f", large, sizeof large);
-    PRINTS("read /tmp/f", NULL);
+    PRINTS("cat /tmp/f", NULL);
     CHECK(last_output.size > KSHELL_OUTPUT_SIZE && printed("(the rest didn't fit in "));
     put_file("/tmp/f", large, KSHELL_OUTPUT_SIZE); /* just fits */
-    PRINTS("read /tmp/f", NULL);
+    PRINTS("cat /tmp/f", NULL);
     CHECK(last_output.size == KSHELL_OUTPUT_SIZE + 1 && !printed("(the rest"));
     put_file("/tmp/f", large, KSHELL_OUTPUT_SIZE + 1);
-    PRINTS("read /tmp/f", NULL);
+    PRINTS("cat /tmp/f", NULL);
     CHECK(printed("(the rest didn't fit in "));
 }
 
-#define NOT_TEXT "!/tmp/f: not text; read -f shows it anyway, hexdump its bytes\n"
+#define NOT_TEXT "!/tmp/f: not text; cat -f shows it anyway, hexdump its bytes\n"
 
-static void test_read_not_text(void)
+static void test_cat_not_text(void)
 {
     PUT("/tmp/f", "ab\0cd");
-    PRINTS("read /tmp/f", NOT_TEXT);
-    PRINTS("read -f /tmp/f", "ab?cd\n");
+    PRINTS("cat /tmp/f", NOT_TEXT);
+    PRINTS("cat -f /tmp/f", "ab?cd\n");
     PUT("/tmp/f", "a\x10\x19z\x1f\x1b[0m");
-    PRINTS("read /tmp/f", NOT_TEXT);
-    PRINTS("read -f /tmp/f", "a??z??[0m\n"); /* and not in red */
+    PRINTS("cat /tmp/f", NOT_TEXT);
+    PRINTS("cat -f /tmp/f", "a??z??[0m\n"); /* and not in red */
     PUT("/tmp/f", "a\xff\xe2\x82z\x7f\xc2\x85");
-    PRINTS("read /tmp/f", NOT_TEXT);
-    PRINTS("read -f /tmp/f", "a???z??\n");
+    PRINTS("cat /tmp/f", NOT_TEXT);
+    PRINTS("cat -f /tmp/f", "a???z??\n");
     PUT("/tmp/f", "cut\xe2\x82");
-    PRINTS("read /tmp/f", NOT_TEXT);
-    PRINTS("read -f /tmp/f", "cut??\n");
+    PRINTS("cat /tmp/f", NOT_TEXT);
+    PRINTS("cat -f /tmp/f", "cut??\n");
 }
 
-static void test_read_stream(void)
+static void test_cat_stream(void)
 {
     static char message[5000];
     int lines = 0, shown = 0, reads = 0;
 
     memset(message, 'm', sizeof message);
     begin_queue((MemoryStreamOptions){ .message = 5000, .queue = 512 * KB });
-    PRINTS("read /dev/test/queue", "nothing waiting\n");
+    PRINTS("cat /dev/test/queue", "nothing waiting\n");
     send("one", 3);
     send("two\n", 4);
     send("", 0);
     send("\xe2\x82", 2);
     send("\xac", 1);
-    PRINTS("read -f /dev/test/queue", "one\ntwo\n\n??\n?\n");
-    PRINTS("read /dev/test/queue", "nothing waiting\n");
+    PRINTS("cat -f /dev/test/queue", "one\ntwo\n\n??\n?\n");
+    PRINTS("cat /dev/test/queue", "nothing waiting\n");
     send("a\0b", 3);
-    PRINTS("read /dev/test/queue",
+    PRINTS("cat /dev/test/queue",
            "a?b\nnot all of it was text: a ? may be a byte that isn't\n");
 
     send("before", 6);
     send(message, 4097);
-    PRINTS("read /dev/test/queue",
+    PRINTS("cat /dev/test/queue",
            "before\n!a message of 4097 bytes is next: too long, at most 4096\n");
-    PRINTS("read /dev/test/queue", "!a message of 4097 bytes is next: too long, at most 4096\n");
+    PRINTS("cat /dev/test/queue", "!a message of 4097 bytes is next: too long, at most 4096\n");
     end_queue();
 
     /* More than fits: all come, in several reads. */
@@ -214,7 +215,7 @@ static void test_read_stream(void)
     for (int i = 0; i < 300; i++)
         send(message, 1000);
     do {
-        PRINTS("read /dev/test/queue", NULL);
+        PRINTS("cat /dev/test/queue", NULL);
         CHECK(!printed("(the rest"));
         shown = 0;
         for (size_t i = 0; i + 1000 < last_output.size; i++)
@@ -230,13 +231,13 @@ static void test_read_stream(void)
     begin_queue((MemoryStreamOptions){ .queue = 16 * KB });
     for (int i = 0; i < 3; i++)
         send(message, 3000);
-    PRINTS("read /dev/test/queue", NULL);
+    PRINTS("cat /dev/test/queue", NULL);
     CHECK(last_output.size == 9001);
     end_queue();
     begin_queue((MemoryStreamOptions){ .everyone = true, .keep = true, .message = 10 });
     send("kept", 4);
-    PRINTS("read /dev/test/queue", "kept\n");
-    PRINTS("read /dev/test/queue", "kept\n");
+    PRINTS("cat /dev/test/queue", "kept\n");
+    PRINTS("cat /dev/test/queue", "kept\n");
     end_queue();
 }
 
@@ -319,7 +320,7 @@ static void test_write(void)
     PRINTS("write /tmp/new.toml \"a = 1\"", "6 bytes written\n");
     PRINTS("write /tmp/new.toml b=2", "4 bytes written\n");
     CHECK(file_is("/tmp/new.toml", "a = 1\nb=2\n"));
-    PRINTS("read /tmp/new.toml", "a = 1\nb=2\n");
+    PRINTS("cat /tmp/new.toml", "a = 1\nb=2\n");
     CHECK(db_open("/tmp/new.toml", OPEN_WRITE, &db, NULL, 0) == OK); /* nothing was left open */
     CHECK(db_close(db) == OK);
     PRINTS("write /tmp/empty \"\"", "1 byte written\n");
@@ -348,7 +349,7 @@ static void test_write(void)
     begin_queue((MemoryStreamOptions){ .queue = 8 });
     PRINTS("write /dev/test/queue 1234567890",
            "only 8 bytes written\n!no room now; run lets the programs read\n");
-    PRINTS("read /dev/test/queue", "12345678\n");
+    PRINTS("cat /dev/test/queue", "12345678\n");
     end_queue();
 }
 
@@ -366,9 +367,9 @@ static void check_tab(int at, const char *before, const char *after)
 
 static void test_tab(void)
 {
-    TAB("read /tmp/ne", "read /tmp/new.toml ");
-    TAB("read -f /tmp/ne", "read -f /tmp/new.toml ");
-    TAB("read /tmp/ne /tmp/ne", "read /tmp/ne /tmp/ne");
+    TAB("cat /tmp/ne", "cat /tmp/new.toml ");
+    TAB("cat -f /tmp/ne", "cat -f /tmp/new.toml ");
+    TAB("cat /tmp/ne /tmp/ne", "cat /tmp/ne /tmp/ne");
     TAB("hexdump /tmp/ne", "hexdump /tmp/new.toml ");
     TAB("write /tmp/ne", "write /tmp/new.toml ");
     TAB("write /tmp/new.toml /tmp/ne", "write /tmp/new.toml /tmp/ne");
@@ -381,20 +382,20 @@ void kernel_main(void)
     rom_init();
     Place *test = resolver_add("test", open_test, NULL);
     PUT("/tmp/f", "");
-    PRINTS("read /tmp/f", NULL);
+    PRINTS("cat /tmp/f", NULL);
     size_t free_before = mem_free_size();
 
-    PRINTS("read /dev/test/values", "volume = 40\n");
-    test_read_file();
-    test_read_not_text();
-    test_read_stream();
+    PRINTS("cat /dev/test/values", "volume = 40\n");
+    test_cat_file();
+    test_cat_not_text();
+    test_cat_stream();
     test_hexdump();
     PUT("/tmp/f", "");
     CHECK(mem_free_size() == free_before);
     test_write();
     test_tab();
     free_before = mem_free_size();
-    PRINTS("read /tmp/new.toml", NULL);
+    PRINTS("cat /tmp/new.toml", NULL);
     PRINTS("hexdump /tmp/new.toml", NULL);
     PRINTS("write /tmp/none/x a", NULL);
     CHECK(mem_free_size() == free_before);

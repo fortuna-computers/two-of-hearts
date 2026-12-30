@@ -91,7 +91,7 @@ static void check_answer(const char *command, const char *wanted, int line)
         test_print(answer);
 }
 #define ANSWERS(command, wanted) check_answer(command, wanted, __LINE__)
-#define IS_GONE(path) ANSWERS("read " path, path ": no such file or folder\n")
+#define IS_GONE(path) ANSWERS("cat " path, path ": no such file or folder\n")
 #define IS_EMPTY(path) ANSWERS("ls " path, "nothing here\n")
 
 static void write_file(const char *path, const char *line)
@@ -108,12 +108,12 @@ static void test_files(void)
 {
     write_file("/tmp/a", "one");
     ANSWERS("cp /tmp/a /tmp/b", "4 bytes copied\n");
-    ANSWERS("read /tmp/b", "one\n");
+    ANSWERS("cat /tmp/b", "one\n");
     ANSWERS("mv /tmp/b /tmp/c", "moved\n");
     IS_GONE("/tmp/b");
     ANSWERS("mv /tmp/c /sd/c", "moved\n"); /* another device */
     IS_GONE("/tmp/c");
-    ANSWERS("read /sd/c", "one\n");
+    ANSWERS("cat /sd/c", "one\n");
     ANSWERS("cp /tmp/middle /sd/m", "1536.0 KB copied\n");
     ANSWERS("rm /sd/m", "");
     ANSWERS("rm /sd/c", "");
@@ -122,7 +122,7 @@ static void test_files(void)
     ANSWERS("cd /tmp", "");
     ANSWERS("cp a \"two words\"", "4 bytes copied\n");
     ANSWERS("mv \"two words\" ../sd", "moved\n");
-    ANSWERS("read \"/sd/two words\"", "one\n");
+    ANSWERS("cat \"/sd/two words\"", "one\n");
     ANSWERS("rm \"/sd/two words\"", "");
     ANSWERS("cd", "");
 }
@@ -131,16 +131,16 @@ static void test_into_folders(void)
 {
     ANSWERS("mkdir /tmp/d", "");
     ANSWERS("cp /tmp/a /tmp/d", "4 bytes copied\n");
-    ANSWERS("read /tmp/d/a", "one\n");
+    ANSWERS("cat /tmp/d/a", "one\n");
     ANSWERS("cp /tmp/a /tmp/d/", "/tmp/d/a exists; cp -f replaces it\n");
     ANSWERS("cp /tmp/a /tmp/d/x", "4 bytes copied\n");
 
     ANSWERS("cp /tmp/d /sd/", "8 bytes copied\n");
-    ANSWERS("read /sd/d/x", "one\n");
+    ANSWERS("cat /sd/d/x", "one\n");
     ANSWERS("mv /sd/d /tmp/d", "moved\n");
-    ANSWERS("read /tmp/d/d/a", "one\n");
+    ANSWERS("cat /tmp/d/d/a", "one\n");
     ANSWERS("mv /tmp/d/d /tmp/e", "moved\n");
-    ANSWERS("read /tmp/e/a", "one\n");
+    ANSWERS("cat /tmp/e/a", "one\n");
     IS_GONE("/tmp/d/d");
 
     /* A folder with something in it is never replaced. */
@@ -151,7 +151,7 @@ static void test_into_folders(void)
     ANSWERS("rm /tmp/e/d/z", "");
     ANSWERS("cp /tmp/d /tmp/e", "/tmp/e/d exists; cp -f replaces it\n");
     ANSWERS("cp -f /tmp/d /tmp/e", "8 bytes copied\n");
-    ANSWERS("read /tmp/e/d/x", "one\n");
+    ANSWERS("cat /tmp/e/d/x", "one\n");
 
     /* A file and a folder. */
     ANSWERS("mkdir /tmp/e/f", "");
@@ -168,7 +168,7 @@ static void test_into_folders(void)
     ANSWERS("cd /tmp/g/d", "");
     ANSWERS("cp x ../y", "4 bytes copied\n");
     ANSWERS("cp x ..", "/tmp/g/x exists; cp -f replaces it\n");
-    ANSWERS("read /tmp/g/y", "one\n");
+    ANSWERS("cat /tmp/g/y", "one\n");
     ANSWERS("cd", "");
 }
 
@@ -197,12 +197,12 @@ static void test_replace(void)
     write_file("/tmp/b", "other");
     ANSWERS("cp /tmp/a /tmp/b", "/tmp/b exists; cp -f replaces it\n");
     ANSWERS("mv /tmp/a /tmp/b", "/tmp/b exists; mv -f replaces it\n");
-    ANSWERS("read /tmp/b", "other\n");
+    ANSWERS("cat /tmp/b", "other\n");
     ANSWERS("cp -f /tmp/a /tmp/b", "4 bytes copied\n");
-    ANSWERS("read /tmp/b", "one\n");
+    ANSWERS("cat /tmp/b", "one\n");
     ANSWERS("mv -f /tmp/b /tmp/a", "moved\n");
     IS_GONE("/tmp/b");
-    ANSWERS("read /tmp/a", "one\n");
+    ANSWERS("cat /tmp/a", "one\n");
 }
 
 static void test_refused(void)
@@ -249,9 +249,9 @@ static void test_questions(void)
     answer_question("cp /tmp/a /tmp/b\r", "n", "nothing was copied\n");
     answer_question("cp /tmp/a /tmp/b\r", "\033", "nothing was copied\n");
     answer_question("mv /tmp/a /tmp/b\r", "\r", "nothing was moved\n");
-    ANSWERS("read /tmp/b", "other\n");
+    ANSWERS("cat /tmp/b", "other\n");
     answer_question("cp /tmp/a /tmp/b\r", "y", "4 bytes copied\n");
-    ANSWERS("read /tmp/b", "one\n");
+    ANSWERS("cat /tmp/b", "one\n");
     answer_question("mv /tmp/a /tmp/b\r", "y", "moved\n");
     IS_GONE("/tmp/a");
 }

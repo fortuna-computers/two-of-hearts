@@ -24,7 +24,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/commands-parts.c` | `show`, `set`, `do` |
 | `kshell/path.c` | The current folder, words to whole paths, the type of what is there, the prompt, and Tab for paths |
 | `kshell/commands-folders.c` | `cd`, `ls` |
-| `kshell/commands-contents.c` | `read`, `hexdump`, `write` |
+| `kshell/commands-contents.c` | `cat`, `hexdump`, `write` |
 | `kshell/commands-edit.c` | `edit`: opens, saves and closes what the editor edits |
 | `kshell/commands-change.c` | `set` with a path (`set_key`), `unset`, `rm`, `mkdir`, and Tab for keys |
 | `kshell/commands-copy.c` | `cp`, `mv`: looks at both paths, asks, and shows the progress of `kernel/copy.h` |
@@ -40,7 +40,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `test/pc/kshell-copy.c` | `cp` and `mv`, by a script and by a person, between `/tmp`, the PC folder and slow or full cards in memory |
 | `test/pc/kshell-parts.c` | `show`, `set`, `do` on the emulator's own drivers |
 | `test/pc/kshell-folders.c` | `cd`, `ls` and Tab with paths, on `/tmp` |
-| `test/pc/kshell-contents.c` | `read`, `hexdump`, `write`, on `/tmp`, streams in memory, a database and a block |
+| `test/pc/kshell-contents.c` | `cat`, `hexdump`, `write`, on `/tmp`, streams in memory, a database and a block |
 | `test/pc/kshell-change.c` | `set` with a path, `unset`, `rm`, `mkdir`, on `/tmp` and a database of the test |
 | `test/pc/kshell-edit.c` | `edit`, by a person at the link and in a terminal, on a card, `/tmp` and a database of the test |
 | `test/pc/kshell-date.c` | `date`, with a clock chip of the test |

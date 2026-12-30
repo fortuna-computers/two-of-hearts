@@ -296,7 +296,7 @@ The values of `info`:
 | `cpu` | the processor time that all its threads have used, in milliseconds; -1 if unknown |
 
 ```
-kshell> read /proc/2/info
+kshell> cat /proc/2/info
 name = "hello"
 path = ""
 state = "paused"
@@ -336,7 +336,7 @@ ended, that it registered a name, or that a value changed, only that a number wa
 | `waits_for` | the path of what it waits for, as the program [opened it](calls.md#call-40-res_info). An empty text if it doesn't wait, or only for time. With several, the first |
 
 ```
-kshell> read /proc/1/threads/2/info
+kshell> cat /proc/1/threads/2/info
 name = "reader"
 state = "paused"
 cpu = 0
@@ -362,7 +362,7 @@ lowest number that is free, from 1:
 | `total` | bytes of all of it. It grows if somebody writes in the original meanwhile |
 
 ```
-kshell> read /proc/2/jobs/1
+kshell> cat /proc/2/jobs/1
 action = "copy"
 from = "/sd/music"
 to = "/sd2/music"

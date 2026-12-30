@@ -1,4 +1,4 @@
-/* "read", "hexdump" and "write": what is at a path. They use the resolver and allocate memory, so they
+/* "cat", "hexdump" and "write": what is at a path. They use the resolver and allocate memory, so they
  * don't work after a crash. Nothing here waits for a program, since those are paused;
  * only an open may wait, for a module. */
 #include <inttypes.h>
@@ -207,7 +207,7 @@ static void show_stream(Contents *c, ShowPiece *show)
         kshell_print(COLOR_NORMAL, "nothing waiting\n");
 }
 
-/* ---- read ---- */
+/* ---- cat ---- */
 
 /* A line for each message. */
 static void show_text_piece(Contents *c, size_t size, bool goes_on)
@@ -259,7 +259,7 @@ static void read_file(Contents *c, bool anyway)
             stream_close(stream);
             path_hide_controls(c->path);
             kshell_print(COLOR_ERROR,
-                         "%s: not text; read -f shows it anyway, hexdump its bytes\n", c->path);
+                         "%s: not text; cat -f shows it anyway, hexdump its bytes\n", c->path);
             return;
         }
         e = stream_move(stream, 0, FROM_START, NULL);
@@ -275,13 +275,13 @@ static void read_file(Contents *c, bool anyway)
     }
 }
 
-static void run_read(unsigned count, char **words)
+static void run_cat(unsigned count, char **words)
 {
     bool anyway = strcmp(words[0], "-f") == 0;
     ResourceType type;
 
     if (count != (anyway ? 2 : 1)) {
-        kshell_print(COLOR_ERROR, "usage: read [-f] PATH\n");
+        kshell_print(COLOR_ERROR, "usage: cat [-f] PATH\n");
         return;
     }
     Contents *c = contents_of(words[count - 1]);
@@ -461,7 +461,7 @@ static const char *complete_first(unsigned count, char **words, unsigned n)
     return count == 1 ? complete_path(words[0], n) : NULL;
 }
 
-static const char *complete_read(unsigned count, char **words, unsigned n)
+static const char *complete_cat(unsigned count, char **words, unsigned n)
 {
     if (count == 2 && strcmp(words[0], "-f") == 0)
         return complete_path(words[1], n);
@@ -469,8 +469,8 @@ static const char *complete_read(unsigned count, char **words, unsigned n)
 }
 
 const KshellCommand contents_commands[] = {
-    { "read", "[-f] PATH", "shows the text of a file, stream or database", false, run_read,
-      complete_read },
+    { "cat", "[-f] PATH", "shows the text of a file, stream or database", false, run_cat,
+      complete_cat },
     { "hexdump", "PATH [START]", "shows the bytes of a file, block or stream", false, run_hexdump,
       complete_first },
     { "write", "PATH TEXT...", "adds a line to a file, or sends a text to a stream", false,
