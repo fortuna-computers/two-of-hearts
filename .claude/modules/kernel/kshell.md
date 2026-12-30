@@ -178,3 +178,4 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - After a crash it takes no locks, and says where a list is damaged.
   - `check` gets the thread that waits too long for a lock, from 10 s on, as a task of its own (4.3.10).
   - Chosen while writing the plans, not seen by Andre: the functions give one item for each call. Why: kshell's memory is static, and small on a microcontroller. The tool names the positions only in `kshell "ps 12"`, not in the interactive kshell, whose text comes in pieces.
+- **2026-12-30, `ps 12`, as built (4.3.9.3).** A stack that isn't known shows as `-`, and a path that isn't known as `(no path)`. Control characters become `?` also in the names of the program and its threads. Why: the program chooses them. The layout is in [doc/user/kshell.md](../../../doc/user/kshell.md#programs-and-threads).
