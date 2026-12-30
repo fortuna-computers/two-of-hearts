@@ -174,6 +174,8 @@ void sound_driver_init(void);
 Error i2c_bus_exchange(uint8_t address, const void *out, size_t out_size, void *in,
                        size_t in_size);
 
+#define CODEC_ADDRESS 0x18 /* the sound chip, on that bus */
+
 /* ---- Threads and crashes ---- */
 
 /* thread_create, with the stack of a further thread, whose memory is then the thread's: also freed if

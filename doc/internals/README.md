@@ -64,6 +64,7 @@ at the end of the page.
 - [Audio](audio.md): `/dev/audio`, which plays samples, the mixer, the synthesizer, the MIDI messages and the instruments, with the bytes of one
 - [Input](input.md): the layouts of the keyboard, dead keys, and the names of the keys; `/dev/keyboard` isn't built yet
 - [System](system.md): `/dev/clock`, `/dev/power`, `/dev/random`, `/dev/null` and `/dev/log`, and where the time comes from
+- [I2C](i2c.md): `/dev/i2c`, the chips on the I2C bus: their registers, and plain bytes
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command
 - [PC link](pc-link.md): how a program on a PC talks to the kernel; only in the emulator yet

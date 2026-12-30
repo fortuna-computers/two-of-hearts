@@ -9,7 +9,6 @@
 #include "log.h"
 #include "nano.h"
 
-#define ADDRESS 0x18
 #define ID_HIGH 0xFD
 #define ID_LOW 0xFE
 #define VOLUME 0x32
@@ -36,7 +35,7 @@ static const Register setup[] = {
 /* The chip is soldered to the board: if nobody answers, something is stuck. */
 static Error exchange(const void *out, size_t out_size, void *in, size_t in_size)
 {
-    Error e = i2c_bus_exchange(ADDRESS, out, out_size, in, in_size);
+    Error e = i2c_bus_exchange(CODEC_ADDRESS, out, out_size, in, in_size);
 
     return e == ERROR_I2C_NOBODY ? ERROR_NO_ANSWER : e;
 }
@@ -59,13 +58,13 @@ static Error check_chip(void)
     if (e == OK)
         e = read_register(ID_LOW, &low);
     if (e != OK) {
-        log_error("sound", "the codec at 0x%02x: %s", ADDRESS, error_text(e));
+        log_error("sound", "the codec at 0x%02x: %s", CODEC_ADDRESS, error_text(e));
         return e;
     }
     if (high == 0x83 && low == 0x11)
         return OK;
-    log_error("sound", "the chip at 0x%02x is 0x%02x%02x, not an ES8311 (0x8311)", ADDRESS, high,
-              low);
+    log_error("sound", "the chip at 0x%02x is 0x%02x%02x, not an ES8311 (0x8311)", CODEC_ADDRESS,
+              high, low);
     return ERROR_NO_ANSWER;
 }
 

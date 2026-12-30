@@ -352,11 +352,6 @@
           title: The message of `/dev/bluetooth/first_keyboard` on the screen, without kshell
           model: opus
           needs: ["7.16.3", "7.17"]
-    - id: "7.21"
-      title: "`i2c`: `/dev/i2c`, the I2C bus for programs"
-      designed: true
-      planned: true
-      model: opus
 - id: "8"
   title: POSIX layer
   subtasks:

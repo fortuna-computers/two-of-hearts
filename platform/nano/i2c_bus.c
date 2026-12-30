@@ -19,6 +19,8 @@
 #define SPARE_MS 50         /* beyond the time that the bytes take, before IDF gives up */
 #define LATE_US 10000       /* a refused byte is known at once; what fails later was a timeout */
 
+#define MONITOR_ADDRESS 0x50 /* its description, the EDID */
+
 #define ADDRESS_MAX 0x7F
 /* The addresses outside these are reserved. */
 #define SCAN_FIRST 0x08
@@ -252,10 +254,13 @@ static const Action actions[] = {
     { 0 },
 };
 
+static const uint8_t own_chips[] = { CODEC_ADDRESS, MONITOR_ADDRESS, 0 };
+
 I2cDriver i2c_bus_driver = {
     .common = { .part = { .name = "i2c_bus", .actions = actions },
                 .type = "i2c",
                 .start = start,
                 .stop = stop },
     .exchange = exchange,
+    .own_chips = own_chips,
 };

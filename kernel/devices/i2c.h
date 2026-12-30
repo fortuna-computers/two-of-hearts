@@ -12,6 +12,8 @@ typedef struct {
     Driver common;
     Error (*exchange)(Device *, uint8_t address, const void *out, size_t out_size, void *in,
                       size_t in_size);
+    const uint8_t *own_chips; /* the addresses that other drivers use, which programs only read; 0
+                               * ends. Or NULL */
 } I2cDriver;
 
 /* ---- Filled in by the module ---- */
@@ -29,6 +31,16 @@ static inline Error i2c_exchange(Device *d, uint8_t address, const void *out, si
                                  void *in, size_t in_size)
 {
     return DEVICE_CALL(I2cDriver, d, exchange, (d, address, out, out_size, in, in_size));
+}
+
+/* Is the chip at `address` one of the kernel's? Then programs may only read it. */
+static inline bool i2c_is_own_chip(const Device *d, uint8_t address)
+{
+    const uint8_t *own = ((const I2cDriver *)d->driver)->own_chips;
+
+    while (own && *own && *own != address)
+        own++;
+    return own && *own;
 }
 
 #endif

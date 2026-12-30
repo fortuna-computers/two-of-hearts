@@ -1776,8 +1776,12 @@ Removes a value. `ERROR_NVRAM_NO_VALUE` if there is none.
 
 ## i2c.h
 
-`kernel/devices/i2c.h`. An I2C bus, for programs that talk to chips on it. Drivers of the
-same platform reach the bus's driver by name instead. `I2cEvents` has only `common`.
+`kernel/devices/i2c.h`. An I2C bus, for programs that talk to chips on it, through the module
+[i2c](i2c.md). Drivers of the same platform reach the bus's driver by name instead. `I2cEvents` has
+only `common`.
+
+Besides `exchange`, the driver may fill in `own_chips`: the addresses of the chips that other drivers
+use, with a 0 after the last.
 
 ### i2c_exchange
 
@@ -1801,3 +1805,12 @@ uint8_t reg = 0, values[7];
 
 e = i2c_exchange(d, 0x68, &reg, 1, values, sizeof values);
 ```
+
+### i2c_is_own_chip
+
+```c fragment
+bool i2c_is_own_chip(const Device *d, uint8_t address);
+```
+
+Whether the address is in the driver's `own_chips`. Programs may only read these: a wrong write
+could stop the sound, or damage the description that a monitor keeps.

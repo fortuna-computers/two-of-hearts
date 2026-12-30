@@ -733,3 +733,7 @@
   title: "The resolver's `opened`: opens that take long, with a time limit"
   parent: "7.15"
   done: 2026-12-30
+- id: "7.21"
+  title: "`i2c`: `/dev/i2c`, the I2C bus for programs"
+  parent: "7"
+  done: 2026-12-30

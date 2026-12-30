@@ -125,7 +125,8 @@ No driver has the port, and programs can't use it: it is only for the log, kshel
 
 The driver `i2c_bus` (`platform/nano/i2c_bus.c`) has the bus of the sound chip (the codec, at
 address 0x18), the monitor's EDID (0x50) and the Qwiic connector: SDA is GPIO 7 and SCL GPIO 8,
-at 100 kHz for every chip. Modules use it through [`i2c.h`](drivers.md#i2ch).
+at 100 kHz for every chip. Programs reach it at [`/dev/i2c`](i2c.md), where the codec and the monitor,
+which are the kernel's, can only be read. Modules use it through [`i2c.h`](drivers.md#i2ch).
 
 A driver of a chip on the bus calls it by name, from a thread, and names `i2c_bus_driver` in
 its `uses` if it can't work without the bus (`platform/nano/nano.h`):

@@ -45,17 +45,18 @@ typedef struct Value Value;
 struct Value {
     const char *name;
     ValueType type;
-    void *where;                       /* or NULL, and then: */
+    void *where;                       /* VALUE_LIST: of the pointer to the first item. Or NULL, and then: */
     uint32_t offset;                   /* from the beginning of the item, or of the Part */
     bool writable;                     /* a plain write to memory does no harm. Here since it fits beside offset */
+    uint16_t next;                     /* VALUE_LIST: offset of the pointer to the next item. Here as writable */
     const char *help;                  /* one line, or NULL */
-    const char *const *names;          /* VALUE_NAMED: ends with NULL */
+    union {
+        const char *const *names;      /* VALUE_NAMED: ends with NULL */
+        const Value *item;             /* VALUE_LIST: the rows of each item, with offset */
+    };
     Error (*change)(const ValueData *); /* or this makes the change */
     int64_t min, max;                  /* what can be set; both 0: anything */
     int64_t normal_min, normal_max;    /* outside them it looks wrong; 0: no limit on that side */
-    /* VALUE_LIST: where is the pointer to the first item */
-    size_t next;       /* offset of the pointer to the next item */
-    const Value *item; /* the rows of each item, with offset */
 };
 
 /* How much of the memory value_read uses there. A text counts as one byte: it may end anywhere. */

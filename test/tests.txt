@@ -124,7 +124,9 @@ database-files-text test/kernel/database-files-text.c   skip
 system-devices      test/kernel/system-devices.c        fresh
 system-log          test/kernel/system-log.c            fresh
 system-programs     test/kernel/system-programs.c       fresh
+i2c-module          test/kernel/i2c-module.c            skip
 i2c                 test/nano/i2c.c                     fresh
+i2c-module-nano     test/nano/i2c-module.c              fresh
 sound               test/nano/sound.c                   fresh
 audio-speed         test/nano/audio-speed.c             fresh
 rtc                 test/nano/rtc.c                     fresh

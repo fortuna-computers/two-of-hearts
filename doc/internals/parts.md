@@ -130,7 +130,8 @@ it can't stop in the middle. For the same reason, `change` never calls `driver_r
 ### Lists
 
 A linked list in memory. `where` is the address of the pointer to the first item, `next` the
-offset of the pointer to the next one, and `item` the rows of each item, which use `offset`:
+offset of the pointer to the next one (below 64 KB), and `item` the rows of each item, which use
+`offset`. A row has `names` or `item`, never both: they share their place.
 
 ```c fragment
 static const Value connection_values[] = {
