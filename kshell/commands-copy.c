@@ -72,7 +72,7 @@ static Error type_in_folder(const char *path, ResourceType *type)
     if (e == OK && folder_type != RESOURCE_FOLDER)
         e = ERROR_FILE_NOT_FOLDER;
     if (e == OK)
-        e = db_open(copying->folder, OPEN_WRITE, &db, NULL, FOREVER);
+        e = db_open(copying->folder, OPEN_WRITE, &db, NULL, OPEN_LIMIT_MS);
     if (e != OK)
         return e;
     key = db_key_inside("", name);
@@ -141,7 +141,7 @@ static Error check_empty(const char *path)
     DbValue value = { 0 };
     Database *db;
     Keys *keys;
-    Error e = db_open(path, OPEN_READ, &db, NULL, FOREVER);
+    Error e = db_open(path, OPEN_READ, &db, NULL, OPEN_LIMIT_MS);
 
     if (e != OK)
         return e;

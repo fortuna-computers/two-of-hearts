@@ -106,6 +106,7 @@ ipc-folders         test/kernel/ipc-folders.c             skip
 rom                 test/kernel/rom.c                   fresh
 resolver            test/kernel/resolver.c              fresh
 streams             test/kernel/streams.c               fresh
+open-waits          test/kernel/open-waits.c            skip
 memory-streams      test/kernel/memory-streams.c        fresh
 memory-blocks       test/kernel/memory-blocks.c         fresh
 file-streams        test/kernel/file-streams.c          fresh

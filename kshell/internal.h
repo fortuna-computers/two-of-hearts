@@ -396,6 +396,9 @@ const char *complete_key(const char *path_word, const char *word, unsigned n);
 
 #define PATH_BYTES 1024 /* with the zero, as in the resolver */
 
+/* How long a command waits for what takes long to open, such as a connection. */
+#define OPEN_LIMIT_MS 10000
+
 /* From a word to a whole path, from the current folder: without ".", ".." and empty names, only as
  * text, so ".." after a link goes back to where the link is. False, after printing why: too long. */
 bool path_of(const char *word, char path[PATH_BYTES]);

@@ -418,8 +418,9 @@ void db_abandon(Database *db);
 ```
 
 `how` is `OPEN_READ` or `OPEN_WRITE`, which can read too. `OPEN_CREATE` creates a file if nothing is there, and
-`OPEN_NEW` is an error if something is. `OPEN_EMPTY` is for [files](#files). `bad_line` can be NULL. `limit_ms` has no
-effect for now. After an error `*db` is NULL. The errors are those of [`resolver_open`](resolver.md#resolver_open), and:
+`OPEN_NEW` is an error if something is. `OPEN_EMPTY` is for [files](#files). `bad_line` can be NULL. `limit_ms` is
+for what [takes long to open](resolver.md#an-open-that-takes-long): `ERROR_TIME_LIMIT` when it passes, and it follows the
+rules of [streams](stream.md#waiting). After an error `*db` is NULL. The errors are those of [`resolver_open`](resolver.md#resolver_open), and:
 
 - `ERROR_WRONG_TYPE`: it is a stream or a block.
 - `ERROR_FILE_BEING_WRITTEN`, `ERROR_FILE_OPEN`: somebody writes to the file as text, or has it

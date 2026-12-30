@@ -63,6 +63,13 @@ static inline Error names_add(Names *names, const char *name, const Details *det
 struct Resource {
     ResourceType type;
 
+    /* Whether an open of it has finished, for those that take long, such as a connection. OK,
+     * ERROR_NOTHING_NOW (not yet: the module calls resolver_ready when that changes), or why it failed.
+     * Asked for each open as a stream or database, also when others have it open already, and by several
+     * threads at once; nothing else is called for that open before the OK. If it is given up, the module
+     * sees only the close. Can be NULL: open at once. */
+    Error (*opened)(Resource *resource);
+
     /* A database or folder. inside: "" for all of it. list and get may run several at once. The key
      * "" of a database is asked too: ERROR_NOT_FOUND is as good as DB_OBJECT. */
     Error (*list)(Resource *resource, const char *inside, Names *names);

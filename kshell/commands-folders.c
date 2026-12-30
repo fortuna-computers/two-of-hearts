@@ -10,15 +10,13 @@
 #include "resolver/db-key.h"
 #include "resolver/folder.h"
 
-static char path[PATH_BYTES]; /* the one that the command was given */
-
 /* ---- cd ---- */
 
-static void run_cd(unsigned count, char **words)
+static void change_folder(const char *word, char *path)
 {
     ResourceType type;
 
-    if (!path_of(count ? words[0] : "/", path))
+    if (!path_of(word, path))
         return;
     Error e = path_type(path, &type);
     if (e == OK && type != RESOURCE_FOLDER)
@@ -27,6 +25,17 @@ static void run_cd(unsigned count, char **words)
         path_set_folder(path);
     else
         path_print_error(path, e);
+}
+
+static void run_cd(unsigned count, char **words)
+{
+    char *path = mem_alloc(PATH_BYTES);
+
+    if (path)
+        change_folder(count ? words[0] : "/", path);
+    else
+        kshell_print(COLOR_ERROR, "%s\n", error_text(ERROR_NO_MEMORY));
+    mem_free(path);
 }
 
 /* ---- ls: what is known of each name ---- */
@@ -44,6 +53,7 @@ struct Entry {
 
 typedef struct {
     Entry *first;
+    char path[PATH_BYTES]; /* the one that the command was given */
     char name[NAME_SIZE]; /* what db_keys_next gives */
     char text[TARGET_SIZE];
 } Listing;
@@ -138,7 +148,7 @@ static Error read_folder(Listing *l)
     DbValue value = { 0 };
     Database *db;
     Keys *keys, *fields;
-    Error e = db_open(path, OPEN_READ, &db, NULL, FOREVER);
+    Error e = db_open(l->path, OPEN_READ, &db, NULL, OPEN_LIMIT_MS);
 
     if (e != OK)
         return e;
@@ -169,7 +179,7 @@ static void read_one(Listing *l, const char *parent, Entry *entry)
     Keys *fields;
     char *key = db_key_inside("", entry->name);
 
-    if (key && db_open(parent, OPEN_READ, &db, NULL, FOREVER) == OK) {
+    if (key && db_open(parent, OPEN_READ, &db, NULL, OPEN_LIMIT_MS) == OK) {
         if (db_keys_start(db, key, &fields) == OK) {
             read_details(l, fields, entry);
             db_keys_end(fields);
@@ -279,7 +289,7 @@ static void list_folder(Listing *l)
     for (Entry *entry = l->first; entry; entry = entry->next)
         show_entry(entry, width);
     if (e != OK)
-        path_print_error(path, e);
+        path_print_error(l->path, e);
     else if (!l->first)
         kshell_print(COLOR_NORMAL, "nothing here\n");
 }
@@ -292,19 +302,19 @@ static void list_one(Listing *l, Error found, ResourceType type)
         [RESOURCE_STREAM] = "stream",     [RESOURCE_BLOCK] = "block",
         [RESOURCE_FILE] = "file",         [RESOURCE_LINK] = "link",
     };
-    char *slash = strrchr(path, '/');
+    char *slash = strrchr(l->path, '/');
     Entry *entry = add_entry(l, slash + 1);
 
     if (!entry) {
-        path_print_error(path, ERROR_NO_MEMORY);
+        path_print_error(l->path, ERROR_NO_MEMORY);
         return;
     }
     *slash = '\0';
-    read_one(l, *path ? path : "/", entry);
+    read_one(l, *l->path ? l->path : "/", entry);
     *slash = '/';
     bool is_link = strcmp(entry->type, types[RESOURCE_LINK]) == 0;
     if (found != OK && !is_link) {
-        path_print_error(path, found);
+        path_print_error(l->path, found);
         return;
     }
     if (!is_link) /* the folders of the kernel say "folder" for any device */
@@ -316,14 +326,16 @@ static void run_ls(unsigned count, char **words)
 {
     ResourceType type = RESOURCE_FOLDER;
 
-    if (!path_of(count ? words[0] : ".", path))
-        return;
     Listing *l = create_listing();
     if (!l) {
-        path_print_error(path, ERROR_NO_MEMORY);
+        kshell_print(COLOR_ERROR, "%s\n", error_text(ERROR_NO_MEMORY));
         return;
     }
-    Error e = path_type(path, &type);
+    if (!path_of(count ? words[0] : ".", l->path)) {
+        free_listing(l);
+        return;
+    }
+    Error e = path_type(l->path, &type);
     if (e == OK && type == RESOURCE_FOLDER)
         list_folder(l);
     else

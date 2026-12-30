@@ -11,6 +11,7 @@
 #include "platform.h"
 #include "resolver/bytes.h"
 #include "resolver/db-open.h"
+#include "resolver/open-wait.h"
 #include "resolver/places.h"
 #include "resolver/stream-share.h"
 #include "resolver/subscriptions.h"
@@ -46,16 +47,42 @@ static Error check_type(ResourceType type)
                : ERROR_WRONG_TYPE;
 }
 
+static Error look_at(OpenResource *open, const Resource **resource, bool *has_bytes)
+{
+    Resource *found;
+    Error e = resolver_begin(open, &found);
+
+    if (e != OK)
+        return e;
+    *resource = found;
+    *has_bytes = found->type != RESOURCE_STREAM;
+    e = check_type(found->type);
+    resolver_end(open);
+    return e;
+}
+
+static Error join_memory_stream(OpenResource *open, unsigned how, uint64_t *position)
+{
+    Resource *resource;
+    Error e = resolver_begin(open, &resource);
+
+    if (e != OK)
+        return e;
+    if (is_memory_stream(resource))
+        memory_stream_join(resource, how, position);
+    resolver_end(open);
+    return OK;
+}
+
 Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limit_ms)
 {
     Stream *s = mem_alloc(sizeof *s);
     OpenResource *open;
-    Resource *resource;
+    const Resource *resource;
     Draft *draft = NULL;
     bool has_bytes = false;
     uint64_t position = 0;
 
-    (void)limit_ms;
     *stream = NULL;
     if (!s)
         return ERROR_NO_MEMORY;
@@ -64,14 +91,11 @@ Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limi
         mem_free(s);
         return e;
     }
-    e = resolver_begin(open, &resource);
-    if (e == OK) {
-        e = check_type(resource->type);
-        has_bytes = resource->type != RESOURCE_STREAM;
-        if (is_memory_stream(resource))
-            memory_stream_join(resource, how, &position);
-        resolver_end(open);
-    }
+    e = look_at(open, &resource, &has_bytes);
+    if (e == OK)
+        e = open_wait(open, limit_ms);
+    if (e == OK)
+        e = join_memory_stream(open, how, &position);
     if (e == OK)
         e = bytes_open(open, how, &draft);
     if (e != OK) {

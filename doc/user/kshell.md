@@ -237,6 +237,7 @@ kshell /sd> read song.mp3
   Each message is a line. **What it takes is gone for the program that reads the stream**, unless
   the stream gives everything to each reader.
 - When the output is full, what is left in the stream stays there for another `read`.
+- A command waits at most 10 seconds for something that takes long to open, such as a connection.
 - A message over 4,096 bytes isn't taken, and neither is what comes after it.
 
 ### Bytes

@@ -35,7 +35,7 @@ void resolver_remove(Place *place);
 /* For `device` in Details: another one each time, from 1. Also with a lock of the module held. */
 uint64_t resolver_new_device_number(void);
 
-/* A stream has something to read, or room to write. Also with a lock of the module held; not from
+/* A stream has something to read, or room to write, or `opened` has another answer. Also with a lock of the module held; not from
  * interrupts. */
 void resolver_ready(Resource *resource);
 

@@ -82,7 +82,7 @@ static void run_date(unsigned count, char **words)
     }
     bool good = count == 0 || read_date(words[0], words[1], &utc);
     if (good) {
-        Error e = db_open("/dev/clock", count ? OPEN_WRITE : OPEN_READ, &db, NULL, FOREVER);
+        Error e = db_open("/dev/clock", count ? OPEN_WRITE : OPEN_READ, &db, NULL, OPEN_LIMIT_MS);
 
         if (e == OK) {
             if (count)

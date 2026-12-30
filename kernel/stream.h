@@ -21,7 +21,8 @@ typedef struct Stream Stream;
 /* how: as in resolver_open, with its errors. A file to write that is open as a database is written as a
  * database is; ERROR_BLOCK_MAPPED: OPEN_EMPTY, and it is mapped. A database is a file with its text, in TOML, as it is now;
  * what is written changes the database at the flush or the close. ERROR_WRONG_TYPE: a folder or a
- * block. limit_ms does nothing yet. After an error *stream is NULL. */
+ * block. The limit is for what takes long to open, such as a connection; what the module says if that fails
+ * is an error too. After an error *stream is NULL. */
 Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limit_ms);
 
 /* Ends the calls that are in progress on it, and waits for them. No other may begin. It always closes: an

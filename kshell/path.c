@@ -198,7 +198,7 @@ static bool start_completion(const char *word)
     memcpy(completion->candidate, word, completion->before);
     completion->candidate[completion->before] = '\0';
     if (!path_join(completion->candidate, completion->path) ||
-        db_open(completion->path, OPEN_READ, &db, NULL, FOREVER) != OK)
+        db_open(completion->path, OPEN_READ, &db, NULL, OPEN_LIMIT_MS) != OK)
         return false;
     Error e = db_keys_start(db, "", &completion->keys);
     db_close(db); /* the keys go on */

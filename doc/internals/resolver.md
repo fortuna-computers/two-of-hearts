@@ -9,6 +9,7 @@ Built so far, for the kernel: registering, finding, opening, reading and changin
 modules, files as [any of the three](database.md#files), and databases [as text](database.md#as-text). Programs don't have these calls yet, so none reaches anything by path.
 
 - [Writing a module](#writing-a-module)
+- [An open that takes long](#an-open-that-takes-long)
 - [Which path it gets](#which-path-it-gets)
 - [How a path is read](#how-a-path-is-read)
 - [Links](#links)
@@ -50,6 +51,43 @@ MODULE(thermometer_init);
 
 [`MODULE`](#module) (`kernel/module.h`) announces the function that starts it. The kernel calls those of
 all modules before the drivers start, in any order, so they only register, and never use another module.
+
+## An open that takes long
+
+`open` never waits. What takes long, such as a connection, gives its resource at once, and says with `opened`
+whether it is ready. `stream_open` and `db_open` ask it before anything else, and wait, up to their time limit:
+
+```c fragment
+typedef struct {
+    Resource resource; /* first */
+    Error state;       /* ERROR_NOTHING_NOW, then OK or why it failed */
+} Connection;
+
+static Error connection_opened(Resource *resource)
+{
+    lock(&connections_lock);
+    Error e = ((Connection *)resource)->state;
+    unlock(&connections_lock);
+    return e;
+}
+
+/* In the module's own thread. */
+static void connection_ended_trying(Connection *c, Error result)
+{
+    lock(&connections_lock);
+    c->state = result;
+    resolver_ready(&c->resource);
+    unlock(&connections_lock);
+}
+```
+
+- It is asked again after each [`resolver_ready`](#resolver_ready), and for each open, also of something that others
+  have open already. Several threads may ask at once.
+- An error of `opened` is the error of the open. Then, or when the limit passes, the device goes away or the program
+  is stopped, the resolver closes the resource: the module sees only its `close`, and only if nobody else has it.
+- `list`, `get`, `read` and the others aren't called for an open that isn't ready. A wrong type is an error at
+  once, without waiting.
+- `block_open`, links and the action `find` don't use it.
 
 ## Which path it gets
 
@@ -195,6 +233,7 @@ None of the functions waits for something to happen, and all may run in any thre
 
 | Function | Of | Does |
 |---|---|---|
+| `opened` | any but a block or link | whether an open has finished: `OK`, `ERROR_NOTHING_NOW` for not yet, or why it failed: [An open that takes long](#an-open-that-takes-long). Can be NULL: open at once |
 | `list` | database, folder | gives each name to [`names_add`](#names_add) |
 | `get` | database, folder | one value. Without it, those of a folder come from the details of `list`. The key `""` is asked of a database: `DB_LIST` if it is a list, and `ERROR_NOT_FOUND` is as good as `DB_OBJECT` |
 | `get_comment` | database | the comment of a key, only of who keeps them; as [`db_memory_get_comment`](database.md#db_memory_get) |
@@ -308,7 +347,7 @@ or for each card that it mounts. The module may hold its own lock.
 void resolver_ready(Resource *resource);
 ```
 
-This stream has something to read, or room to write: the threads that [wait](stream.md#waiting) for it try
+This stream has something to read, or room to write, or [`opened`](#an-open-that-takes-long) has another answer: the threads that [wait](stream.md#waiting) for it try
 again. It only wakes them, so the module may hold its own lock. Not from interrupts.
 
 ### resolver_changed

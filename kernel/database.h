@@ -13,7 +13,8 @@ typedef struct Database Database;
 /* how: as resolver_open, without OPEN_END; OPEN_EMPTY is only for files, and happens at the flush. A file is
  * JSON if its name ends in .json, and otherwise TOML; all who open it share its values, and a flush saves
  * it whole. ERROR_WRONG_TYPE: a stream or block. ERROR_FILE_BEING_WRITTEN: somebody writes to the file as text.
- * ERROR_FILE_OPEN: it is mapped. ERROR_BAD_TEXT: *bad_line is where, from 1, or else 0; bad_line can be NULL. limit_ms: no effect yet. After an error *db is NULL. */
+ * ERROR_FILE_OPEN: it is mapped. ERROR_BAD_TEXT: *bad_line is where, from 1, or else 0; bad_line can be NULL. The limit, as in
+ * stream.h, is for what takes long to open. After an error *db is NULL. */
 Error db_open(const char *path, unsigned how, Database **db, int *bad_line, uint32_t limit_ms);
 
 /* Flushes, and always closes: an error means that the changes are lost. */

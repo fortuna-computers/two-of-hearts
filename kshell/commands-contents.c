@@ -1,5 +1,6 @@
 /* "read", "hexdump" and "write": what is at a path. They use the resolver and allocate memory, so they
- * don't work after a crash. Nothing here waits for a program, since those are paused. */
+ * don't work after a crash. Nothing here waits for a program, since those are paused;
+ * only an open may wait, for a module. */
 #include <inttypes.h>
 #include <string.h>
 
@@ -176,7 +177,7 @@ static void show_stream(Contents *c, ShowPiece *show)
     Stream *stream;
     size_t size, got;
     bool nothing = true;
-    Error e = stream_open(c->path, OPEN_READ, &stream, 0);
+    Error e = stream_open(c->path, OPEN_READ, &stream, OPEN_LIMIT_MS);
 
     if (e != OK) {
         path_print_error(c->path, e);
@@ -246,7 +247,7 @@ static void read_file(Contents *c, bool anyway)
 {
     Stream *stream;
     bool nothing;
-    Error e = stream_open(c->path, OPEN_READ, &stream, 0);
+    Error e = stream_open(c->path, OPEN_READ, &stream, OPEN_LIMIT_MS);
 
     if (e != OK) {
         path_print_error(c->path, e);
@@ -406,7 +407,7 @@ static void write_bytes(Contents *c, size_t size, bool is_stream)
     Stream *stream;
     size_t written;
     Error e = stream_open(c->path, is_stream ? OPEN_WRITE : OPEN_WRITE | OPEN_CREATE | OPEN_END,
-                          &stream, 0);
+                          &stream, OPEN_LIMIT_MS);
 
     if (e != OK) {
         path_print_error(c->path, e);

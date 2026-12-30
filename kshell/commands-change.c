@@ -52,7 +52,7 @@ static Database *open_database(Change *c)
 {
     Database *db;
     int line;
-    Error e = db_open(c->path, OPEN_WRITE, &db, &line, FOREVER);
+    Error e = db_open(c->path, OPEN_WRITE, &db, &line, OPEN_LIMIT_MS);
 
     if (e == ERROR_BAD_TEXT)
         path_print_bad_text(c->path, line);
@@ -365,7 +365,7 @@ static Error change_in_folder(const char *folder, const char *name, ChangeName *
     char *key = db_key_inside("", name);
     if (!key)
         return ERROR_NO_MEMORY;
-    e = db_open(folder, OPEN_WRITE, &db, NULL, FOREVER);
+    e = db_open(folder, OPEN_WRITE, &db, NULL, OPEN_LIMIT_MS);
     if (e == OK) {
         e = finish(db, change(db, key));
         db_close(db);
@@ -457,7 +457,7 @@ static bool start_completion(const char *path_word, const char *word)
     memcpy(completion->candidate, word, completion->before);
     completion->candidate[slash ? completion->before - 1 : 0] = '\0'; /* what they are inside of */
     if (slash == word || !path_join(path_word, completion->path) ||
-        db_open(completion->path, OPEN_READ, &db, NULL, FOREVER) != OK)
+        db_open(completion->path, OPEN_READ, &db, NULL, OPEN_LIMIT_MS) != OK)
         return false;
     Error e = db_keys_start(db, completion->candidate, &completion->keys);
     db_close(db); /* the keys go on */

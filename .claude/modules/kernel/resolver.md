@@ -19,6 +19,7 @@ The choices without a reference are in Decisions, "The small choices".
 | `kernel/resolver/mapping.h`, `mapping.c` | What is mapped of something open: reading a file into memory, the calls on it, saving it |
 | `kernel/memory-block.h`, `kernel/resolver/memory-block.c` | Blocks in memory, for the modules that create them |
 | `kernel/resolver/waits.h`, `waits.c` | Who waits for a stream, and the turns |
+| `kernel/resolver/open-wait.h`, `open-wait.c` | Waiting for `opened`, for `stream_open` and `db_open` |
 | `kernel/resolver/folder.h`, `folder.c` | What modules with files share: the values of a folder, reading the changes of `update`, dates as text |
 | `kernel/resolver/named.h`, `named.c` | What modules with folders in memory share (`ramdisk`, `ipc`): names, the walk of a path, moving |
 | `kernel/resolver/db-value.h` | The values and changes of a database |
@@ -42,6 +43,7 @@ The choices without a reference are in Decisions, "The small choices".
 | `kernel/utilities/queue.h`, `queue.c` | `Queue` |
 | `test/kernel/resolver.c` | A module of the test's own and links in `ramdisk`; several threads |
 | `test/kernel/streams.c` | Streams of a module of the test's own: limits, turns, waiting, ending while somebody waits, many threads |
+| `test/kernel/open-waits.c` | Opens that take long, as a stream, a database and its text: limits, errors, several threads, removing |
 | `test/kernel/memory-streams.c` | Streams in memory: each option, the ring, pipes, removing, threads; the speed |
 | `test/kernel/file-streams.c` | Files as streams and blocks, in `/tmp`, `/rom` and a card; threads; the speed |
 | `test/kernel/memory-blocks.c` | Blocks in memory, mapped or not, and when they are freed; threads |
@@ -82,7 +84,7 @@ Error (*write)(Resource *resource, const void *from, size_t size, size_t *writte
 void resolver_ready(Resource *resource);     /* the module calls it: something to read, or room to write */
 ```
 - **Threads take turns in the resolver** (Decisions, "The resolver makes threads take turns"): for each resource, one `read` at a time, one `write` at a time and one `update` at a time. A `read` and a `write` can run together, and the callbacks run in the thread of whoever called. A module still needs its own lock for what its own threads use too.
-- **An open that takes long, such as a connection or a name** (Decisions, "`opened` says if an open has finished"; not built yet): `open` gives the resource at once, and the optional callback `opened` tells the resolver when it is ready:
+- **An open that takes long, such as a connection or a name** (Decisions, "`opened` says if an open has finished"): `open` gives the resource at once, and the optional callback `opened` tells the resolver when it is ready:
 
 ```c
 Error (*opened)(Resource *resource);   /* OK, ERROR_NOTHING_NOW (not yet), or why it failed. Never waits */

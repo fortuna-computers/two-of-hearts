@@ -729,3 +729,7 @@
   title: "`/settings/secrets`, encrypted on the card with Monocypher"
   parent: "7.10"
   done: 2026-12-30
+- id: "7.15.1"
+  title: "The resolver's `opened`: opens that take long, with a time limit"
+  parent: "7.15"
+  done: 2026-12-30

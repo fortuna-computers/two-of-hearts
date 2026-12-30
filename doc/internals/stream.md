@@ -189,7 +189,10 @@ Error stream_open(const char *path, unsigned how, Stream **stream, uint32_t limi
 `how` is that of [`resolver_open`](resolver.md#resolver_open). `OPEN_EMPTY` and `OPEN_END` do nothing in a
 stream of a module; for a file, see [Files](#files). A folder or block is `ERROR_WRONG_TYPE`. A database is opened
 [as text](database.md#as-text), with errors of its own, and so is a file to write that somebody has open
-[as a database](database.md#a-file-as-text-and-as-a-database). `limit_ms` does nothing yet. After an error `*stream` is NULL.
+[as a database](database.md#a-file-as-text-and-as-a-database). After an error `*stream` is NULL.
+
+`limit_ms` is for what [takes long to open](resolver.md#an-open-that-takes-long), such as a connection; a file never
+does. The errors are those of [Waiting](#waiting), and what the module says when the open fails.
 
 ### stream_close
 

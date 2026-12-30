@@ -1,4 +1,5 @@
-/* The threads that wait for a stream: for something to read, for room, or for their turn. Only for
+/* The threads that wait for a stream: for something to read, for room, for their turn, or for an open
+ * to finish (open-wait.c; a database too). Only for
  * the resolver.
  *
  * No wake is lost, because a thread is in the list before it tries:

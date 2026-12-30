@@ -146,7 +146,8 @@ have, joined by `|`:
 | `OPEN_END` | each write goes to the end. Only for streams |
 
 **`limit_ms`** is how long a call may wait, in milliseconds. 0 only tries, and `FOREVER` has no limit. When it
-passes, the error is `ERROR_TIME_LIMIT`. In `stream_open` and `db_open` it does nothing yet.
+passes, the error is `ERROR_TIME_LIMIT`. In `stream_open` and `db_open` it is for
+what takes long to open, such as a connection. Files and devices open at once.
 
 **Results.** Nearly every call returns an [`Error`](#errors), which is `OK` if it worked. The rest comes in the
 variables whose addresses it takes. Those named here as "can be NULL" may be left out.

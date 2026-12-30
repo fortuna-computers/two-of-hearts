@@ -8,6 +8,7 @@
 #include "resolver/db-file.h"
 #include "resolver/db-open.h"
 #include "resolver/json.h"
+#include "resolver/open-wait.h"
 #include "resolver/places.h"
 #include "resolver/subscriptions.h"
 
@@ -27,14 +28,17 @@ static Error check_type(OpenResource *open, bool *is_file)
 }
 
 /* What is new in it is freed by who called, also after an error. */
-static Error open_values(Database *db, unsigned how, int *bad_line)
+static Error open_values(Database *db, unsigned how, int *bad_line, uint32_t limit_ms)
 {
     Error e = check_type(db->open, &db->is_file);
 
     if (e != OK)
         return e;
-    if (!db->is_file)
-        return how & OPEN_EMPTY ? ERROR_BAD_REQUEST : OK;
+    if (!db->is_file && (how & OPEN_EMPTY))
+        return ERROR_BAD_REQUEST;
+    e = open_wait(db->open, limit_ms);
+    if (e != OK || !db->is_file)
+        return e;
     e = file_database_join(db->open);
     if (e != OK)
         return e;
@@ -49,7 +53,6 @@ Error db_open(const char *path, unsigned how, Database **db, int *bad_line, uint
 {
     int line = 0;
 
-    (void)limit_ms;
     *db = NULL;
     if (bad_line)
         *bad_line = 0;
@@ -63,7 +66,7 @@ Error db_open(const char *path, unsigned how, Database **db, int *bad_line, uint
     /* Emptying it waits for the flush, as any change. */
     Error e = resolver_open(path, how & ~(unsigned)OPEN_EMPTY, &new->open);
     if (e == OK) {
-        e = open_values(new, how, &line);
+        e = open_values(new, how, &line, limit_ms);
         if (e != OK)
             resolver_close(new->open);
     }
