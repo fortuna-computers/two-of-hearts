@@ -58,6 +58,10 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 
 ## Decisions
 
+- **2026-12-30, The keyboard with the layout of `input`, as built (7.12.5).** (Claude's, not discussed.)
+  - With Shift held, the number pad moves the cursor, also with Num Lock on. Why: the names of the keys come from `input`, so kshell does as the programs.
+  - Scroll Lock does nothing, not even its light. Why: kshell has no use for it.
+  - Ctrl with Alt, also the right one, gives nothing in any layout. Why: as before.
 - **2026-12-30, The log's line about a screen without a framebuffer (14.2).** Once per screen, also when kshell only makes it black at the start: kshell borrows the same screen every time it opens.
 - **2026-12-26, The terminal, as built (4.2.4).**
   - One character is always one column: those of two columns or of none (Chinese, emoji, joining accents) show as `?`. Why: the line, the rows of `less` and later the display's grid count characters.
