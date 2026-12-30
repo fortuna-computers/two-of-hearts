@@ -1,4 +1,4 @@
-/* The module input: all keyboards as /dev/keyboard/events.
+/* The module input: all keyboards as /dev/keyboard/events, and all mice as /dev/mouse/events.
  * Full description: doc/internals/input.md */
 #ifndef INPUT_H
 #define INPUT_H

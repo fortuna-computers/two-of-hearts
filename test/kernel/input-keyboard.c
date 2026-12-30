@@ -612,7 +612,7 @@ static void test_repeats(void)
     Stream *s;
 
     lock_init(&own_lock);
-    events_init(&own_events, "test", &own_lock);
+    events_init(&own_events, "test", message_read_key, &own_lock);
     typing_init(&typing, &own_events);
     settings.layout = layout_find("us-intl");
     CHECK(resolver_add("test", events_open, &own_events) != NULL);

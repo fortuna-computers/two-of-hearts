@@ -1,4 +1,5 @@
-/* The emulator's keyboard, from the window's events to /dev/keyboard/events, with the whole kernel. */
+/* The emulator's keyboard and mouse, from the window's events to /dev/keyboard/events and /dev/mouse/events,
+ * with the whole kernel. */
 #include "driver.h"
 #include "kernel.h"
 #include "log.h"
@@ -61,6 +62,19 @@ void kernel_main(void)
     READS("A- A");
     WAIT_SOON(input_lights() == (LIGHT_NUM_LOCK | LIGHT_CAPS_LOCK));
     CHECK(input_lights() == (LIGHT_NUM_LOCK | LIGHT_CAPS_LOCK));
+    CHECK(stream_close(stream) == OK);
+
+    CHECK(stream_open("/dev/mouse/events", OPEN_READ, &stream, 0) == OK);
+    input_mouse_move(3, -2);
+    READS("3 -2");
+    input_mouse_button(1, true);
+    input_mouse_wheel(-1);
+    READS("l+");
+    READS("w-");
+    CHECK(driver_restart(&mouse_driver.common) == OK);
+    READS("l-");
+    input_mouse_move(-1, 0);
+    READS("-1 0");
     CHECK(stream_close(stream) == OK);
     drivers_stop();
     test_end();

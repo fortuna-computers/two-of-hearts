@@ -883,3 +883,7 @@
   title: Kshell uses the layout chosen in `input`
   parent: "7.12"
   done: 2026-12-30
+- id: "7.12.3"
+  title: "`input`: `/dev/mouse/events`, also written by the PC, with positions"
+  parent: "7.12"
+  done: 2026-12-30

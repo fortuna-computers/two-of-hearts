@@ -97,6 +97,7 @@ process-shared      test/kernel/process-shared.c        skip
 drivers             test/kernel/drivers.c               fresh
 borrow              test/kernel/borrow.c                fresh
 input-keyboard      test/kernel/input-keyboard.c        fresh
+input-mouse         test/kernel/input-mouse.c           fresh
 audio-samples       test/kernel/audio-samples.c         skip
 audio-notes         test/kernel/audio-notes.c           skip
 fs-cards            test/kernel/fs-cards.c              skip

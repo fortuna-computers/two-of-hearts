@@ -16,6 +16,11 @@ bool queue_add(Queue *q, const void *item)
     return true;
 }
 
+void *queue_last(const Queue *q)
+{
+    return q->count == 0 ? NULL : q->memory + (q->first + q->count - 1) % q->capacity * q->item_size;
+}
+
 bool queue_take(Queue *q, void *item)
 {
     if (q->count == 0)

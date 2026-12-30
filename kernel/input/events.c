@@ -33,11 +33,33 @@ static void add(Events *e, const Message *message)
     resolver_ready(&e->reader);
 }
 
+static bool is_press(const Message *message)
+{
+    return message->sign == '+' && (message->kind == MESSAGE_KEY || message->kind == MESSAGE_BUTTON);
+}
+
+static bool is_release(const Message *message)
+{
+    return message->sign == '-' && (message->kind == MESSAGE_KEY || message->kind == MESSAGE_BUTTON);
+}
+
+static EventsKey key_of(const Message *press)
+{
+    EventsKey key = { .kind = press->kind };
+
+    memcpy(key.name, press->name, sizeof key.name);
+    if (press->kind == MESSAGE_KEY)
+        key.character = press->character;
+    return key;
+}
+
 static Message release_of(const EventsKey *key)
 {
-    Message release = { .sign = '-', .character = key->character };
+    Message release = { .kind = key->kind, .sign = '-' };
 
     memcpy(release.name, key->name, sizeof release.name);
+    if (key->kind == MESSAGE_KEY)
+        release.character = key->character;
     return release;
 }
 
@@ -59,11 +81,35 @@ static void lose(Events *e)
     resolver_ready(&e->writer);
 }
 
+/* The last message that waits becomes both, so that a mouse that moves all the time doesn't fill the queue.
+ * False: they don't go together. */
+static bool join(Events *e, const Message *message)
+{
+    Message *last = queue_last(&e->queue);
+
+    if (!last || last->kind != message->kind)
+        return false;
+    if (message->kind == MESSAGE_PLACE) {
+        *last = *message;
+        return true;
+    }
+    if (message->kind != MESSAGE_MOVE)
+        return false;
+    int x = last->x + message->x, y = last->y + message->y;
+    if (x < -MOUSE_MOST || x > MOUSE_MOST || y < -MOUSE_MOST || y > MOUSE_MOST)
+        return false;
+    last->x = (int16_t)x;
+    last->y = (int16_t)y;
+    return true;
+}
+
 /* Returns the round in which the reader is told, or 0. A message without room is lost with the others. */
 static unsigned put(Events *e, const Message *message)
 {
     if (!e->in_use)
         return 0;
+    if (join(e, message))
+        return e->round;
     if (is_full(e)) {
         lose(e);
         return 0;
@@ -102,6 +148,11 @@ void events_release(Events *e, const Message *release, unsigned round)
     unlock_and_log(e, losses);
 }
 
+void events_send(Events *e, const Message *message)
+{
+    events_press(e, message); /* the round only matters to what is held */
+}
+
 bool events_repeat(Events *e, const Message *repeat, unsigned round)
 {
     lock(e->lock);
@@ -125,12 +176,9 @@ static void note_told(Events *e, const Message *message)
     const size_t most = sizeof e->told / sizeof e->told[0];
     size_t i = 0;
 
-    if (message->sign == '+' && e->told_count < most) {
-        EventsKey *key = &e->told[e->told_count++];
-
-        memcpy(key->name, message->name, sizeof key->name);
-        key->character = message->character;
-    } else if (message->sign == '-') {
+    if (is_press(message) && e->told_count < most) {
+        e->told[e->told_count++] = key_of(message);
+    } else if (is_release(message)) {
         while (i < e->told_count && strcmp(e->told[i].name, message->name) != 0)
             i++;
         if (i < e->told_count) {
@@ -235,10 +283,10 @@ static unsigned forget_written(Events *e, size_t i)
     return round;
 }
 
-/* With the lock, and room for it. */
+/* With the lock. It has room, or needs none. */
 static void write_message(Events *e, const Message *message)
 {
-    if (message->sign == '-') {
+    if (is_release(message)) {
         size_t i = find_written(e, message->name);
 
         /* One that was never pressed here goes as it is. */
@@ -246,11 +294,10 @@ static void write_message(Events *e, const Message *message)
             return;
     }
     unsigned round = put(e, message);
-    if (message->sign == '+') {
+    if (is_press(message)) {
         size_t i = e->written_count++;
 
-        memcpy(e->written[i].key.name, message->name, sizeof message->name);
-        e->written[i].key.character = message->character;
+        e->written[i].key = key_of(message);
         e->written[i].round = round;
     }
 }
@@ -259,13 +306,15 @@ static Error write_events(Resource *resource, const void *from, size_t size, siz
 {
     Events *e = of_writer(resource);
     Message message = { 0 };
-    Error error = from ? message_read(from, size, &message) : OK;
+    Error error = from ? e->read_text(from, size, &message) : OK;
 
     if (error != OK)
         return error;
     lock(e->lock);
-    if (message.sign == '+' && e->written_count == EVENTS_WRITTEN) {
+    if (is_press(&message) && e->written_count == EVENTS_WRITTEN) {
         error = ERROR_BAD_REQUEST;
+    } else if (from && e->in_use && join(e, &message)) {
+        *written = size;
     } else if (e->in_use && is_full(e)) {
         error = ERROR_NOTHING_NOW;
     } else if (from) {
@@ -343,10 +392,11 @@ Error events_open(void *instance, const char *inside, unsigned how, Resource **r
     return *resource == &e->reader ? open_reader(e) : OK;
 }
 
-void events_init(Events *e, const char *name, Lock *lock)
+void events_init(Events *e, const char *name, EventsRead *read_text, Lock *lock)
 {
     *e = (Events){
         .name = name,
+        .read_text = read_text,
         .lock = lock,
         .folder = { .type = RESOURCE_FOLDER, .list = list_folder, .get = get_in_folder },
         .reader = { .type = RESOURCE_STREAM, .read = read_events, .close = close_reader },

@@ -1,12 +1,14 @@
 # Input
 
 The module `input` joins all [keyboards](drivers.md#keyboardh) in one stream of short texts, `/dev/keyboard/events`, with
-the name of each key and the character it types. It is in `kernel/input/`. `/dev/mouse` comes next.
+the name of each key and the character it types. It joins all [mice](drivers.md#mouseh) in another,
+`/dev/mouse/events`. It is in `kernel/input/`.
 
 - [/dev/keyboard/events](#devkeyboardevents)
 - [Reading](#reading)
 - [Writing](#writing)
 - [Repeats, locks and keyboards that go away](#repeats-locks-and-keyboards-that-go-away)
+- [/dev/mouse/events](#devmouseevents)
 - [The part input](#the-part-input)
 - [Layouts](#layouts)
 - [Dead keys](#dead-keys)
@@ -92,6 +94,41 @@ stream_write(typist, "A- é", 5, NULL, FOREVER);
 - **A keyboard that goes away** releases what it held. This is so too when [kshell](kernel-kshell.md) opens and
   borrows the keyboards. The locks stay.
 
+## /dev/mouse/events
+
+Each message is one event, without a newline and with at most 16 bytes:
+
+| Message | |
+|---|---|
+| `12 -3` | it moved this much since the last one; right and down are positive |
+| `@412 230` | the pointer is now there; only those who write send it, never a mouse |
+| `l+`, `l-` | the left button was pressed, released |
+| `r+`, `m+` | the right one, the middle one |
+| `4+` to `32+` | the other buttons, by their number |
+| `w+`, `w-` | the wheel turned one step, up or down |
+
+Whoever draws the pointer keeps its position, and which buttons are held.
+
+One reads and anyone writes, as with the keyboard: what [Reading](#reading) and [Writing](#writing) say of the second
+reader, of losing, and of who closes with something held is so here too, with buttons in place of keys. A mouse that
+goes away releases its own buttons. One stream losing messages doesn't affect the other. What is only of the mouse:
+
+- **Movements join.** A movement is added to the last message that waits, if that is a movement too, whoever sent it.
+  So a slow reader gets one message with the sum, and never loses anything only because the mouse moves. A sum beyond
+  32767 begins another message. In the same way, a position takes the place of a position.
+- **Speed.** What a mouse moves is multiplied by `speed`, a percentage. What is left of the division counts in the next
+  movement, so at 50 two movements of 1 give `1 0`. What is written isn't changed.
+- **Wheel.** Each step is a message, and one event of a driver gives at most 8.
+- **What is written** has whole numbers from -32767 to 32767, not negative after `@`, with one space between them. The
+  first three buttons have only their letters: `1+` is `ERROR_BAD_REQUEST`, as is anything else.
+
+```c fragment
+stream_open("/dev/mouse/events", OPEN_WRITE, &hand, 0);
+stream_write(hand, "@412 230", 8, NULL, FOREVER);
+stream_write(hand, "l+", 2, NULL, FOREVER);
+stream_write(hand, "l-", 2, NULL, FOREVER);
+```
+
 ## The part input
 
 | Value | |
@@ -101,9 +138,13 @@ stream_write(typist, "A- é", 5, NULL, FOREVER);
 | `repeat_rate` | repeats per second, up to 60; 0: none |
 | `keyboards` | how many are connected |
 | `keyboard_in_use` | somebody reads `/dev/keyboard/events` |
-| `lost` | times that the reader fell behind; the log has a line for each |
+| `lost` | times that the reader of the keyboard fell behind |
+| `speed` | of the mice, as a percentage, 10 to 1000; 100 at first |
+| `mice` | how many are connected |
+| `mouse_in_use` | somebody reads `/dev/mouse/events` |
 
-The first three can be changed, such as with `set input.layout br` in kshell, and last until the computer restarts.
+The log has a line for each time that either reader fell behind. `layout`, `repeat_delay`, `repeat_rate` and `speed`
+can be changed, such as with `set input.layout br` in kshell, and last until the computer restarts.
 
 ## Layouts
 
@@ -272,10 +313,14 @@ drivers --> queue of 64 --> thread "input" --> queue of 64 messages --> the read
         (interrupts too)     keyboard.c                           +-- those who write
 ```
 
+The mice have the same, with queues of their own, `mouse.c` in place of `keyboard.c`, and the same thread.
+
 - `input.c` has the events of the drivers, which may come in interrupts and only go in a queue, the thread that
-  empties it, the lights and the part. If that queue is full, all keys count as released.
+  empties it, the lights and the part. If that queue is full, all keys count as released. Movements of one mouse join
+  there too.
 - `keyboard.c` makes the messages. It takes the time as an argument, so tests need no waiting.
-- `events.c` is the stream. A module can't tell who calls `read`, so the reader and those who write get two different
+- `mouse.c` makes those of the mouse: the speed, the steps of the wheel, the buttons that are held.
+- `events.c` is the stream, one for the keyboards and one for the mice. A module can't tell who calls `read`, so the reader and those who write get two different
   resources. It counts rounds: a new one begins at each open and at each loss. Each held key remembers the round in which
   its press was told, and its release is sent only in the same one.
 - `message.c` makes the texts, and checks those that are written.

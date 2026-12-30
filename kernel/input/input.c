@@ -5,8 +5,10 @@
 #include <string.h>
 
 #include "devices/keyboard.h"
+#include "devices/mouse.h"
 #include "input/events.h"
 #include "input/keyboard.h"
+#include "input/mouse.h"
 #include "kernel.h"
 #include "module.h"
 #include "part.h"
@@ -26,23 +28,51 @@ static unsigned keyboard_count; /* also those that aren't there */
 static bool lights_wrong;       /* a keyboard came, or a lock changed */
 static char layout_setting[sizeof((KeyLayout *)0)->setting] = "us";
 static unsigned repeat_delay = 500, repeat_rate = 30;
+static Events mouse_events;
+static unsigned mouse_count;
+static unsigned mouse_speed = 100; /* a percentage */
 
 static _Atomic(const KeyLayout *) layout;
 
-/* From the drivers, maybe in an interrupt, to the thread. */
+/* From the drivers, maybe in an interrupt, to the thread. Keyboards and mice have a queue each, so that one
+ * doesn't lose what the other sends. */
+typedef struct {
+    Queue queue;
+    bool lost; /* after what is in it, more came */
+} EventQueue;
+static IrqLock queue_lock; /* covers both, with their memory */
+
 typedef struct {
     Device *keyboard;
     uint16_t key; /* 0: the keyboard went away */
     bool pressed;
 } KeyEvent;
 #define KEY_EVENTS 64
-static IrqLock queue_lock; /* covers these: */
-static KeyEvent key_events[KEY_EVENTS];
-static Queue key_queue;
-static bool queue_lost;
+static KeyEvent key_memory[KEY_EVENTS];
+static EventQueue key_queue;
+
+typedef enum { MOUSE_GONE, MOUSE_MOVED, MOUSE_BUTTON, MOUSE_WHEEL } MouseEventKind;
+typedef struct {
+    Device *mouse;
+    MouseEventKind kind;
+    union {
+        struct {
+            int x, y; /* not beyond MOUSE_MOST */
+        };
+        struct {
+            unsigned button;
+            bool pressed;
+        };
+        int steps;
+    };
+} MouseEvent;
+#define MOUSE_EVENTS 64
+static MouseEvent mouse_memory[MOUSE_EVENTS];
+static EventQueue mouse_queue;
 
 static Thread *thread;
-static Typing typing; /* only the thread's */
+static Typing typing;     /* only the thread's */
+static Pointing pointing; /* the same */
 
 const KeyLayout *input_layout(void)
 {
@@ -51,28 +81,34 @@ const KeyLayout *input_layout(void)
 
 /* ---- The events of the drivers ---- */
 
-static void add_event(KeyEvent event)
+/* With queue_lock. */
+static void add_or_lose(EventQueue *q, const void *event)
+{
+    if (!queue_add(&q->queue, event))
+        q->lost = true;
+}
+
+static void add_event(EventQueue *q, const void *event)
 {
     irq_lock(&queue_lock);
-    if (!queue_add(&key_queue, &event))
-        queue_lost = true;
+    add_or_lose(q, event);
     irq_unlock(&queue_lock);
     thread_wake(thread);
 }
 
 /* *lost: after all that came before it, some were lost. */
-static bool take_event(KeyEvent *event, bool *lost)
+static bool take_event(EventQueue *q, void *event, bool *lost)
 {
     irq_lock(&queue_lock);
-    bool found = queue_take(&key_queue, event);
-    *lost = !found && queue_lost;
+    bool found = queue_take(&q->queue, event);
+    *lost = !found && q->lost;
     if (*lost)
-        queue_lost = false;
+        q->lost = false;
     irq_unlock(&queue_lock);
     return found;
 }
 
-static void added_event(Device *d)
+static void keyboard_added(Device *d)
 {
     lock(&input_lock);
     for (int i = 0; i < KEYBOARDS; i++)
@@ -86,7 +122,7 @@ static void added_event(Device *d)
     thread_wake(thread);
 }
 
-static void removed_event(Device *d, bool restarting)
+static void keyboard_removed(Device *d, bool restarting)
 {
     (void)restarting;
     lock(&input_lock);
@@ -95,18 +131,75 @@ static void removed_event(Device *d, bool restarting)
             keyboards[i] = NULL;
     keyboard_count--;
     unlock(&input_lock);
-    add_event((KeyEvent){ .keyboard = d });
+    add_event(&key_queue, &(KeyEvent){ .keyboard = d });
 }
 
 static void key_event(Device *d, uint16_t key, bool pressed)
 {
     if (key != 0)
-        add_event((KeyEvent){ .keyboard = d, .key = key, .pressed = pressed });
+        add_event(&key_queue, &(KeyEvent){ .keyboard = d, .key = key, .pressed = pressed });
 }
 
-static KeyboardEvents drivers_events = {
-    .common = { "keyboard", added_event, removed_event },
+static KeyboardEvents keyboard_drivers_events = {
+    .common = { "keyboard", keyboard_added, keyboard_removed },
     .key_event = key_event,
+};
+
+static void count_mouse(int more)
+{
+    lock(&input_lock);
+    mouse_count += (unsigned)more;
+    unlock(&input_lock);
+}
+
+static void mouse_added(Device *d)
+{
+    (void)d;
+    count_mouse(1);
+}
+
+static void mouse_removed(Device *d, bool restarting)
+{
+    (void)restarting;
+    count_mouse(-1);
+    add_event(&mouse_queue, &(MouseEvent){ .mouse = d, .kind = MOUSE_GONE });
+}
+
+/* Added to the last event, if the same mouse moved then too: it may move 1,000 times per second. */
+static void move_event(Device *d, int x, int y)
+{
+    const MouseEvent event = { .mouse = d, .kind = MOUSE_MOVED, .x = movement_limit(x), .y = movement_limit(y) };
+
+    irq_lock(&queue_lock);
+    MouseEvent *last = queue_last(&mouse_queue.queue);
+    bool same = last && last->kind == MOUSE_MOVED && last->mouse == d;
+    int sum_x = same ? last->x + event.x : 0, sum_y = same ? last->y + event.y : 0;
+    if (same && sum_x == movement_limit(sum_x) && sum_y == movement_limit(sum_y)) {
+        last->x = sum_x;
+        last->y = sum_y;
+    } else {
+        add_or_lose(&mouse_queue, &event);
+    }
+    irq_unlock(&queue_lock);
+    thread_wake(thread);
+}
+
+static void button_event(Device *d, unsigned button, bool pressed)
+{
+    add_event(&mouse_queue,
+              &(MouseEvent){ .mouse = d, .kind = MOUSE_BUTTON, .button = button, .pressed = pressed });
+}
+
+static void wheel_event(Device *d, int steps)
+{
+    add_event(&mouse_queue, &(MouseEvent){ .mouse = d, .kind = MOUSE_WHEEL, .steps = steps });
+}
+
+static MouseEvents mouse_drivers_events = {
+    .common = { "mouse", mouse_added, mouse_removed },
+    .move_event = move_event,
+    .button_event = button_event,
+    .wheel_event = wheel_event,
 };
 
 /* ---- The lights ---- */
@@ -152,13 +245,13 @@ static KeySettings settings_now(void)
     return s;
 }
 
-static void take_events(void)
+static void take_key_events(void)
 {
     const unsigned locks = typing.locks;
     KeyEvent event;
     bool lost;
 
-    while (take_event(&event, &lost)) {
+    while (take_event(&key_queue, &event, &lost)) {
         KeySettings s = settings_now();
 
         if (event.key == 0)
@@ -177,11 +270,33 @@ static void take_events(void)
     }
 }
 
+static void take_mouse_events(void)
+{
+    MouseEvent event;
+    bool lost;
+
+    while (take_event(&mouse_queue, &event, &lost)) {
+        lock(&input_lock);
+        unsigned speed = mouse_speed;
+        unlock(&input_lock);
+
+        switch (event.kind) {
+        case MOUSE_GONE: pointing_gone(&pointing, event.mouse); break;
+        case MOUSE_MOVED: pointing_moved(&pointing, speed, event.x, event.y); break;
+        case MOUSE_BUTTON: pointing_button(&pointing, event.mouse, event.button, event.pressed); break;
+        case MOUSE_WHEEL: pointing_wheel(&pointing, event.steps); break;
+        }
+    }
+    if (lost) /* as with the keys */
+        pointing_gone(&pointing, NULL);
+}
+
 static void run_input(void *arg)
 {
     (void)arg;
     for (;;) {
-        take_events();
+        take_key_events();
+        take_mouse_events();
         set_lights();
         KeySettings s = settings_now();
         typing_repeat(&typing, &s, time_now_us());
@@ -215,7 +330,12 @@ static const Value values[] = {
     { "keyboard_in_use", VALUE_BOOL, &keyboard_events.in_use,
       .help = "a program reads /dev/keyboard/events" },
     { "lost", VALUE_UNSIGNED, &keyboard_events.losses,
-      .help = "times that the reader was too slow, and events were lost" },
+      .help = "times that the reader of the keyboard was too slow, and events were lost" },
+    { "speed", VALUE_UNSIGNED, &mouse_speed, .writable = true, .min = 10, .max = 1000,
+      .help = "of the mouse, as a percentage" },
+    { "mice", VALUE_UNSIGNED, &mouse_count, .help = "that are connected" },
+    { "mouse_in_use", VALUE_BOOL, &mouse_events.in_use,
+      .help = "a program reads /dev/mouse/events" },
     { 0 },
 };
 
@@ -225,15 +345,20 @@ void input_module_init(void)
 {
     lock_init(&input_lock);
     irq_lock_init(&queue_lock);
-    queue_init(&key_queue, key_events, sizeof key_events[0], KEY_EVENTS);
+    queue_init(&key_queue.queue, key_memory, sizeof key_memory[0], KEY_EVENTS);
+    queue_init(&mouse_queue.queue, mouse_memory, sizeof mouse_memory[0], MOUSE_EVENTS);
     atomic_store(&layout, layout_find(layout_setting));
-    events_init(&keyboard_events, "keyboard", &input_lock);
+    events_init(&keyboard_events, "keyboard", message_read_key, &input_lock);
     typing_init(&typing, &keyboard_events);
+    events_init(&mouse_events, "mouse", message_read_mouse, &input_lock);
+    pointing_init(&pointing, &mouse_events);
     part_register(&part);
     thread = thread_create("input", run_input, NULL, INPUT_STACK_SIZE, PRIORITY_HIGH);
-    if (!thread || !resolver_add("keyboard", events_open, &keyboard_events))
+    if (!thread || !resolver_add("keyboard", events_open, &keyboard_events) ||
+        !resolver_add("mouse", events_open, &mouse_events))
         kernel_crash("no memory for the module input");
-    events_register(&drivers_events.common);
+    events_register(&keyboard_drivers_events.common);
+    events_register(&mouse_drivers_events.common);
 }
 
 MODULE(input_module_init);

@@ -20,6 +20,9 @@ void queue_init(Queue *queue, void *memory, size_t item_size, size_t capacity);
 /* False: it is full, and nothing changed. */
 bool queue_add(Queue *queue, const void *item);
 
+/* The newest one, to be changed where it is, or NULL. Good until the next call. */
+void *queue_last(const Queue *queue);
+
 /* The oldest one. False: it is empty. item can be NULL, to throw it away. */
 bool queue_take(Queue *queue, void *item);
 

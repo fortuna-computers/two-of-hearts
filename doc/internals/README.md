@@ -21,7 +21,7 @@ that a program here can make, mostly to run tests. For paths it asks the resolve
 because programs can't use it: only the PC does, over the cable or, in the emulator, a socket.
 
 The diagram shows the whole design. What has a dashed border isn't built yet, and may
-still change. Of the resolver, registering what modules have, finding and opening it, databases, folders, streams and files are built. Of `input`, only `/dev/keyboard` is.
+still change. Of the resolver, registering what modules have, finding and opening it, databases, folders, streams and files are built.
 The filled drivers are those of the [emulator](emulator.md), except `i2c_bus`, which only the [Nano](nano.md) has. Of the
 others, the Nano has `sound`, `rtc`, `nvram`, `sd` and `bt`. Of the userland, only small test programs exist; they can start each other by the path of their file, and use streams.
 
@@ -63,7 +63,7 @@ at the end of the page.
 - [Databases](database.md): values with keys, reading and changing them by path, and JSON and TOML text
 - [Parts](parts.md): every driver and module in one list, with its status, errors, values and actions
 - [Audio](audio.md): `/dev/audio`, which plays samples and notes, the mixer, the synthesizer, the MIDI messages and the instruments, with the bytes of one
-- [Input](input.md): `/dev/keyboard/events`, all keyboards as one stream of short texts, the layouts, dead keys, and the names of the keys
+- [Input](input.md): `/dev/keyboard/events`, all keyboards as one stream of short texts, `/dev/mouse/events`, the same for the mice, the layouts, dead keys, and the names of the keys
 - [Network connections](net.md): `/net`, which connects to other computers by path, receives connections, sends messages by UDP, looks up names and pings
 - [System](system.md): `/dev/clock`, `/dev/power`, `/dev/random`, `/dev/null` and `/dev/log`, and where the time comes from
 - [I2C](i2c.md): `/dev/i2c`, the chips on the I2C bus: their registers, and plain bytes

@@ -167,11 +167,6 @@
       designed: true
       design: .claude/modules/kernel/input.md
       subtasks:
-        - id: "7.12.3"
-          title: "`input`: `/dev/mouse/events`, also written by the PC, with positions"
-          planned: true
-          model: opus
-          needs: ["7.12.2"]
         - id: "7.12.4"
           title: "`input`: the settings of the keyboard and the mouse, kept through restarts"
           planned: true

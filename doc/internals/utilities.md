@@ -50,6 +50,15 @@ bool queue_add(Queue *queue, const void *item);
 Copies the item to the end. False if it is full, and then nothing changes: whether to lose this item, or
 to take out the oldest one first, is up to the caller.
 
+### queue_last
+
+```c fragment
+void *queue_last(const Queue *queue);
+```
+
+The newest item, where it is in the memory, or NULL if there is none. It can be changed there, such as to add a
+movement of the mouse to the one before. It is good until the next `queue_add` or `queue_take`.
+
 ### queue_take
 
 ```c fragment
