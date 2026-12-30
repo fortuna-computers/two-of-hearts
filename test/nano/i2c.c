@@ -161,10 +161,14 @@ static void test_stuck(void)
     CHECK(current && codec_answers());
 }
 
+/* The codec may not answer without the clock that sound gives it. Without the others, whose stop
+ * may wait for the C6. */
+static Driver *const list[] = { &i2c_bus_driver.common, &sound_driver.common, NULL };
+
 void kernel_main(void)
 {
     events_register(&events.common);
-    drivers_start(platform_drivers);
+    drivers_start(list);
     CHECK(current != NULL);
     if (!current)
         test_end();

@@ -9,6 +9,7 @@
 #include "audio/notes.h"
 #include "audio/samples.h"
 #include "audio/synth.h"
+#include "c6.h"
 #include "devices/disk.h"
 #include "log.h"
 #include "part.h"
@@ -32,6 +33,7 @@
 #define FRAME 4 /* bytes: two channels of 16 bits */
 #define PLAY_S 5
 #define SECTORS 64 /* that are read at once */
+#define RUNNING_US (10 * 1000 * 1000)
 
 static int32_t samples[SAMPLES];
 
@@ -270,6 +272,16 @@ static void test_gaps(void)
     mem_free(sectors);
 }
 
+/* The measure is with the drivers running, not while they start. */
+static void wait_running(void)
+{
+    uint64_t start_us = time_now_us();
+
+    while (!(atomic_load(&card) && c6_ready()) && time_now_us() - start_us < RUNNING_US)
+        thread_sleep(10);
+    CHECK(atomic_load(&card) && c6_ready());
+}
+
 void kernel_main(void)
 {
     Synth *synth = mem_alloc(synth_size(AUDIO_VOICES));
@@ -282,7 +294,7 @@ void kernel_main(void)
     audio_init();
     events_register(&card_events);
     drivers_start(platform_drivers);
-    thread_sleep(3000);
+    wait_running();
     CHECK(measure_waves(synth, "all the waves", 0, WAVE_NOISE) < AVERAGE_US);
     CHECK(measure_waves(synth, "AdLib's waves", 0, 7) < AVERAGE_US);
     CHECK(measure_waves(synth, "only noise", WAVE_NOISE, WAVE_NOISE) < NOISE_US);

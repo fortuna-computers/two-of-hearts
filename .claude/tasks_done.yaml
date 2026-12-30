@@ -832,3 +832,7 @@
   title: "The screen driver is renamed to `graphics`"
   parent: "14"
   done: 2026-12-30
+- id: "3.7.5"
+  title: "The board's longest tests take less time: they wait for what they need, not for a fixed time"
+  parent: "3.7"
+  done: 2026-12-30

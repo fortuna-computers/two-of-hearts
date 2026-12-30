@@ -109,10 +109,13 @@ static void test_kept(void)
     CHECK(shows(NOON, 20 * SECOND, true));
 }
 
+/* Without the others, whose stop may wait for the C6. */
+static Driver *const list[] = { &rtc_driver.common, NULL };
+
 void kernel_main(void)
 {
     events_register(&events.common);
-    drivers_start(platform_drivers);
+    drivers_start(list);
     CHECK(current != NULL);
     if (!current)
         test_end();

@@ -15,7 +15,9 @@
 #define ROUNDS 3
 #define COMES_US (20 * 1000 * 1000)
 #define MEMORY_SLACK 1024
-#define NEVER_MS 1500 /* long enough for an event that must not come */
+/* Long enough for an event that must not come: the latest would be 700 ms after a stop. */
+#define NEVER_MS 1000
+#define LATE_MS 300 /* the same after a search that ended by itself */
 #define WATCH_S 30
 
 static Driver *const list[] = { &c6_driver, &bt_driver.common, NULL };
@@ -195,15 +197,15 @@ static void test_search(Device *d)
     int ended_before = atomic_load(&ended);
     CHECK(bluetooth_set_on(d, true) == OK);
     CHECK(bluetooth_search(d, 0) == ERROR_BAD_REQUEST);
-    CHECK(bluetooth_search(d, 2) == OK);
-    CHECK(bluetooth_search(d, 2) == ERROR_BAD_REQUEST);
+    CHECK(bluetooth_search(d, 1) == OK);
+    CHECK(bluetooth_search(d, 1) == ERROR_BAD_REQUEST);
     WAIT_FOR(radio_is("on"));
     unsigned took_ms = WAIT_FOR(atomic_load(&ended) > ended_before);
-    CHECK(took_ms >= 1900 && took_ms < 2500);
+    CHECK(took_ms >= 900 && took_ms < 1500);
     int found = atomic_load(&nearby);
-    sleep_ms(NEVER_MS);
+    sleep_ms(LATE_MS);
     CHECK(atomic_load(&ended) == ended_before + 1 && atomic_load(&nearby) == found);
-    log_info("test", "a search of 2 s took %u ms, with %d events", took_ms, found);
+    log_info("test", "a search of 1 s took %u ms, with %d events", took_ms, found);
 
     /* Stopped: nothing after it. */
     CHECK(bluetooth_stop_search(d) == OK);
@@ -239,7 +241,7 @@ static void test_restart(Driver *driver)
     CHECK(bluetooth_set_on(d, true) == OK);
     CHECK(bluetooth_search(d, 60) == OK);
     WAIT_FOR(radio_is("on"));
-    sleep_ms(500);
+    sleep_ms(100);
     uint64_t start_us = time_now_us();
     CHECK(driver_restart(driver) == OK);
     unsigned restart_ms = since_ms(start_us);
