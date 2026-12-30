@@ -140,6 +140,13 @@ Each task adds its files.
   - User tests are in `test/user/`, a file for each subject. In the emulator each file gets a new one; the Nano starts once for all of them, after the kernel's tests and within the same 5 minutes.
   - Between two tests the link closes and opens again, which ends what the first one left.
   - Not in what Andre saw: on the Nano they never touch the card, which is his. In Python, `type` now types on the keyboard, and the old one is `type_in_kshell`.
+- **2026-12-30, Small choices of the user tests (3.7.2.2).** (Claude.)
+  - "stop" is tested with the program `signals`, which opens its `signals` and ignores it; `stuck` is only ended by force. Why: the plan said that "stop" does nothing to `stuck`, but it ends a program that never opened its `signals`.
+  - `@not_threads` leaves a test out of `make test-threads`. Why: a stuck program can't be ended there.
+  - After each test a second link ends by force what the first one left, and empties `/tmp`. Why: the kernel gives a program 2 s after "stop", which each test would wait for.
+  - Before its link closes, the computer is asked once more. Why: a crash caused by a test's last step would be the next one's failure.
+  - The first check that fails ends the test, unlike in the kernel's tests. Why: the steps of a user depend on the ones before.
+  - The limit is a function, `soon()`. Why: it differs between the emulator and the Nano, and the file is the same.
 - **2026-12-29, Small choices of the calls for streams and blocks (3.5.3.1).** (Claude.)
   - The link's own thread ends the waits of the old PC (`process_stop_calls`) before one of the work threads closes the rest. Why: with 32 calls that wait, no thread would be free to do it.
   - While requests of the old PC take the 32 places, the first ones of the new PC wait in the connection. Why: they would be refused by chance, for what another PC had asked.
