@@ -179,9 +179,9 @@ static void test_ls(void)
     PRINTS("cd", "");
 
     /* In the time zone of the clock. */
-    clock_set(NULL, -15 * 60);
+    clock_set_zone(-15 * 60);
     PRINTS("ls /tmp/note", "file                    3          2026-12-27 23:30  note\n");
-    clock_set(NULL, 0);
+    clock_set_zone(0);
 }
 
 /* ---- Things of a module that aren't files ---- */

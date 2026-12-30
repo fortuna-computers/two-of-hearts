@@ -247,12 +247,6 @@
     - id: "7.9"
       title: "`system`"
       subtasks:
-        - id: "7.9.2"
-          title: "`system`: `/dev/clock`, `power`, `random` and `null`; files get real dates"
-          designed: true
-          planned: true
-          model: opus
-          needs: ["7.27.1"]
         - id: "7.9.3"
           title: "`system`: reading `/dev/log`"
           designed: true

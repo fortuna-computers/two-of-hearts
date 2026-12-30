@@ -1,6 +1,7 @@
 # The board's tests, in the order they run: name, file, mark.
 #   fresh  the board is reset before it: drivers start only once
 #   restarted  the board is restarted by software before it, which keeps what a reset erases
+#   restarts   it restarts the board itself, which is reset before it
 #   skip   not for the board
 #   not-threads  not for make test-threads. Another mark may follow it
 #   expects=TEXT | TEXT...  it must end in a kernel crash. The first text is in the CRASH line, the
@@ -23,7 +24,7 @@ devices-network     test/kernel/devices-network.c
 devices-other       test/kernel/devices-other.c
 values              test/kernel/values.c
 utilities-queue     test/kernel/queue.c
-db-memory           test/kernel/db-memory.c
+db-memory           test/kernel/db-memory.c           skip
 db-compare          test/kernel/db-compare.c            skip
 json                test/kernel/json.c            skip
 toml                test/kernel/toml.c                  skip
@@ -109,12 +110,15 @@ database-files      test/kernel/database-files.c        fresh
 subscriptions       test/kernel/subscriptions.c         fresh
 database-text       test/kernel/database-text.c            skip
 database-files-text test/kernel/database-files-text.c   fresh
+system-devices      test/kernel/system-devices.c        fresh
 i2c                 test/nano/i2c.c                     fresh
 sound               test/nano/sound.c                   fresh
 audio-speed         test/nano/audio-speed.c             fresh
 rtc                 test/nano/rtc.c                     fresh
 rtc:set             test/nano/rtc.c                     fresh
 rtc:kept            test/nano/rtc.c                     restarted
+power:restart       test/nano/power.c                   restarts
+power:kept          test/nano/power.c                   restarted
 nvram               test/nano/nvram.c                   fresh
 nvram:set           test/nano/nvram.c                   fresh
 nvram:kept          test/nano/nvram.c                   fresh

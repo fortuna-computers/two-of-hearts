@@ -548,7 +548,7 @@ static void test_files_in(const char *where)
 
 void kernel_main(void)
 {
-    clock_set(running_clock, 0);
+    clock_set_source(running_clock);
     make_card(&cards[0], 4000, 1); /* 2 MB */
     resolver_init();
     fs_init();

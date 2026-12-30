@@ -259,7 +259,8 @@ static void test_clock(FileTree *v)
 
     CHANGE("mv -f first.img card.img", 0, 1);
     CHECK(date_of(v, "which") == INT64_C(1767225600) * 1000000); /* there was no clock */
-    clock_set(now, -180);
+    clock_set_source(now);
+    clock_set_zone(-180);
     CHECK(clock_now() == NOW && clock_minutes_east() == -180);
     tree_put(v, "in Brazil", "x");
     CHECK(date_of(v, "in Brazil") == NOW);
@@ -270,9 +271,9 @@ static void test_clock(FileTree *v)
     CHECK(date_of(v, "in Brazil") == even && date_of(v, "folder") == even);
 
     /* The card has the local time, 21:00 of the day before. */
-    clock_set(now, 0);
+    clock_set_zone(0);
     CHECK(date_of(v, "in Brazil") == even - HOURS(3));
-    clock_set(now, 330);
+    clock_set_zone(330);
     tree_put(v, "in India", "x");
     remount(v);
     CHECK(date_of(v, "in India") == even);
@@ -280,7 +281,7 @@ static void test_clock(FileTree *v)
     CHECK(date_of(v, "in India") == INT64_C(315532800) * 1000000 - HOURS(5) - HOURS(1) / 2);
     CHECK(tree_change(v, "in India", &last_date) == OK);
     CHECK(date_of(v, "in India") == INT64_C(4354819198) * 1000000 - HOURS(5) - HOURS(1) / 2);
-    clock_set(now, 0);
+    clock_set_zone(0);
 }
 
 void kernel_main(void)

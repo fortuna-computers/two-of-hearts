@@ -814,7 +814,7 @@ _Noreturn void platform_restart(void);
 
 ### Description
 
-Restarts the computer. The kernel's own code calls `kernel_restart`, which logs it first.
+Restarts the computer. The kernel's own code calls [`kernel_restart`](system.md#kernel_restart), which logs it first.
 The PC runs the emulator's program again, with the same options and
 process number.
 

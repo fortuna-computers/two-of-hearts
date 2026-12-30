@@ -62,6 +62,7 @@ at the end of the page.
 - [Databases](database.md): values with keys, reading and changing them by path, and JSON and TOML text
 - [Parts](parts.md): every driver and module in one list, with its status, errors, values and actions
 - [Audio](audio.md): `/dev/audio`, which plays samples, the mixer, the synthesizer, the MIDI messages and the instruments, with the bytes of one
+- [System](system.md): `/dev/clock`, `/dev/power`, `/dev/random` and `/dev/null`, and where the time comes from
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command
 - [PC link](pc-link.md): how a program on a PC talks to the kernel; only in the emulator yet
@@ -121,7 +122,7 @@ What the drivers and modules are built on.
 - [value.h](parts.md#valueh): the tables of values
 - [resolver/db-memory.h](database.md#db-memoryh): a database in memory; `db-node.h`, `db-compare.h`, `db-key.h`, `json.h` and `toml.h` too
 - [resolver/folder.h](folder.md): files and folders, as any module gives them; `named.h` too, for those in memory
-- [clock.h](clock.md): the date and time
+- [clock.h](clock.md): the date and time, for what keeps files
 - [fs/tree.h](tree.md): only inside fs: who keeps the files of a card, and the FAT code
 - [packet.h](pc-link.md#packeth): the packets of the PC link: building and finding them
 - [connection.h](pc-link.md#connectionh): the PC link's connection: messages that arrive once and in order

@@ -1,0 +1,332 @@
+/* The small devices: /dev/clock, /dev/power, /dev/random and /dev/null. And the kernel's time, which
+ * /dev/clock shows and files get.
+ * Full description: doc/internals/system.md */
+#include <string.h>
+
+#include "clock.h"
+#include "devices/rtc.h"
+#include "kernel.h"
+#include "log.h"
+#include "module.h"
+#include "part.h"
+#include "platform.h"
+#include "platform_limits.h"
+#include "resolver.h"
+#include "resolver/folder.h"
+
+#define LAST_TIME (INT64_C(253402300800) * 1000000 - 1) /* the end of the year 9999 */
+
+/* ---- The time ---- */
+
+/* Held during the calls to the chip, so that it and the kernel never keep different times. */
+static Lock setting_lock;
+
+/* Covers all below. Files ask for the time with their locks held, so nothing else is done under it. */
+static Lock time_lock;
+static int64_t start_time = CLOCK_UNKNOWN; /* when time_now_us was 0 */
+static bool trusted;
+static char last_set[DATE_SIZE]; /* for the part */
+static Device *chip;             /* or NULL */
+
+static int64_t system_time(void)
+{
+    lock(&time_lock);
+    int64_t start = start_time;
+    unlock(&time_lock);
+    return start + (int64_t)time_now_us();
+}
+
+static void count_from(int64_t time, bool is_trusted)
+{
+    int64_t start = time - (int64_t)time_now_us();
+    char text[DATE_SIZE];
+
+    folder_date_to_text(time, text);
+    lock(&time_lock);
+    start_time = start;
+    trusted = is_trusted;
+    memcpy(last_set, text, sizeof last_set);
+    unlock(&time_lock);
+}
+
+static bool is_possible(int64_t time)
+{
+    return time >= 0 && time <= LAST_TIME;
+}
+
+/* NULL without one. After the call: device_end. */
+static Device *begin_chip(void)
+{
+    lock(&time_lock);
+    Device *d = chip;
+    if (d && device_begin(d) != OK)
+        d = NULL;
+    unlock(&time_lock);
+    return d;
+}
+
+static Error set_time(int64_t time)
+{
+    lock(&setting_lock);
+    Device *d = begin_chip();
+    Error e = d ? rtc_set(d, time) : OK;
+    if (d)
+        device_end(d);
+    if (e == OK)
+        count_from(time, true);
+    unlock(&setting_lock);
+    return e;
+}
+
+/* ---- /dev/clock ---- */
+
+static const char *const clock_keys[] = { "time", "time_us", "uptime", "trusted", NULL };
+
+static Error list_clock(Resource *resource, const char *inside, Names *names)
+{
+    Error e = *inside ? ERROR_NOT_FOUND : OK;
+
+    (void)resource;
+    for (const char *const *key = clock_keys; e == OK && *key; key++)
+        e = names_add(names, *key, NULL);
+    return e;
+}
+
+static Error give_int(DbValue *value, int64_t number)
+{
+    value->type = DB_INT;
+    value->integer = number;
+    return OK;
+}
+
+static Error get_clock(Resource *resource, const char *key, DbValue *value)
+{
+    char text[DATE_SIZE];
+
+    (void)resource;
+    if (strcmp(key, "time") == 0) {
+        folder_date_to_text(system_time(), text);
+        return db_value_set_text(value, text);
+    }
+    if (strcmp(key, "time_us") == 0)
+        return give_int(value, system_time());
+    if (strcmp(key, "uptime") == 0)
+        return give_int(value, (int64_t)time_now_us());
+    if (strcmp(key, "trusted") == 0) {
+        value->type = DB_BOOL;
+        lock(&time_lock);
+        value->boolean = trusted;
+        unlock(&time_lock);
+        return OK;
+    }
+    return ERROR_NOT_FOUND;
+}
+
+/* What one change asks for. */
+static Error read_change(const DbChange *change, bool *as_text, int64_t *time)
+{
+    *as_text = strcmp(change->key, "time") == 0;
+    if (strcmp(change->key, "uptime") == 0 || strcmp(change->key, "trusted") == 0)
+        return ERROR_NOT_SUPPORTED;
+    if (!*as_text && strcmp(change->key, "time_us") != 0)
+        return ERROR_NOT_FOUND;
+    if (change->action != DB_SET || change->value.type != (*as_text ? DB_TEXT : DB_INT))
+        return ERROR_BAD_REQUEST;
+    if (!*as_text)
+        *time = change->value.integer;
+    else if (!folder_date_from_text(change->value.text, time))
+        return ERROR_BAD_REQUEST;
+    return is_possible(*time) ? OK : ERROR_BAD_REQUEST;
+}
+
+static Error update_clock(Resource *resource, const DbChange *changes)
+{
+    bool as_text, any_text = false, any_number = false;
+    int64_t time;
+
+    for (const DbChange *c = changes; c->action; c++) {
+        Error e = read_change(c, &as_text, &time);
+
+        if (e != OK)
+            return e;
+        any_text |= as_text;
+        any_number |= !as_text;
+    }
+    if (any_text && any_number)
+        return ERROR_BAD_REQUEST; /* which one? */
+    if (!any_text && !any_number)
+        return OK;
+    Error e = set_time(time);
+    if (e == OK) { /* the resolver only knows of the key that was set */
+        resolver_changed(resource, any_text ? "time_us" : "time");
+        resolver_changed(resource, "trusted");
+    }
+    return e;
+}
+
+static Resource clock_resource = {
+    .type = RESOURCE_DATABASE, .list = list_clock, .get = get_clock, .update = update_clock,
+};
+
+/* ---- The chip ---- */
+
+static void read_chip(Device *d)
+{
+    int64_t time;
+    bool is_trusted;
+
+    lock(&setting_lock);
+    Error e = device_begin(d);
+    if (e == OK) {
+        e = rtc_read(d, &time, &is_trusted);
+        device_end(d);
+    }
+    if (e != OK)
+        log_error("system", "cannot read the time of %s: %s", d->name, error_text(e));
+    else if (!is_possible(time))
+        log_error("system", "%s has an impossible time: ignored", d->name);
+    else
+        count_from(time, is_trusted);
+    unlock(&setting_lock);
+    resolver_changed(&clock_resource, "");
+}
+
+static void added_event(Device *d)
+{
+    lock(&time_lock);
+    bool first = !chip;
+    if (first)
+        chip = d;
+    unlock(&time_lock);
+    if (first)
+        read_chip(d);
+}
+
+static void removed_event(Device *d, bool restarting)
+{
+    (void)restarting;
+    lock(&time_lock);
+    if (chip == d)
+        chip = NULL;
+    unlock(&time_lock);
+}
+
+static RtcEvents rtc_events = { .common = { "rtc", added_event, removed_event } };
+
+/* ---- /dev/power ---- */
+
+static void run_restart(void *arg)
+{
+    (void)arg;
+    kernel_restart();
+}
+
+/* In another thread: the restart waits for the end of the programs, and one of them may be asking. */
+static Error write_power(Resource *resource, const void *from, size_t size, size_t *written)
+{
+    static const char word[] = "restart\n";
+    const size_t length = sizeof word - 1;
+
+    (void)resource;
+    if (!from)
+        return OK; /* there is always room */
+    if ((size != length && size != length - 1) || memcmp(from, word, size) != 0)
+        return ERROR_BAD_REQUEST;
+    if (!thread_create("power", run_restart, NULL, PC_LINK_WORK_STACK_SIZE, PRIORITY_NORMAL))
+        return ERROR_NO_MEMORY;
+    *written = size;
+    return OK;
+}
+
+/* ---- /dev/random and /dev/null ---- */
+
+static Error read_random(Resource *resource, uint64_t *position, void *to, size_t size, size_t *got,
+                         char *sender)
+{
+    (void)resource;
+    (void)position;
+    (void)sender;
+    if (!to)
+        return OK; /* there is always more */
+    random_bytes(to, size);
+    *got = size;
+    return OK;
+}
+
+static Error read_null(Resource *resource, uint64_t *position, void *to, size_t size, size_t *got,
+                       char *sender)
+{
+    (void)resource;
+    (void)position;
+    (void)to;
+    (void)size;
+    (void)got;
+    (void)sender;
+    return ERROR_STREAM_END;
+}
+
+static Error write_null(Resource *resource, const void *from, size_t size, size_t *written)
+{
+    (void)resource;
+    if (from)
+        *written = size;
+    return OK;
+}
+
+/* ---- The devices ---- */
+
+static Resource power_resource = { .type = RESOURCE_STREAM, .write = write_power };
+static Resource random_resource = { .type = RESOURCE_STREAM, .read = read_random };
+static Resource null_resource = { .type = RESOURCE_STREAM, .read = read_null, .write = write_null };
+
+typedef struct {
+    const char *name;
+    Resource *resource;
+    Error to_read, to_write; /* the answer to who opens it only to read, or to write too */
+} SmallDevice;
+
+static const SmallDevice small_devices[] = {
+    { "clock", &clock_resource, OK, OK },
+    { "power", &power_resource, ERROR_NOT_SUPPORTED, OK },
+    { "random", &random_resource, OK, ERROR_FILE_READ_ONLY },
+    { "null", &null_resource, OK, OK },
+};
+
+static Error open_small_device(void *instance, const char *inside, unsigned how, Resource **resource)
+{
+    const SmallDevice *device = instance;
+
+    if (*inside)
+        return ERROR_FILE_NOT_FOUND;
+    if (how & OPEN_NEW)
+        return ERROR_FILE_EXISTS;
+    *resource = device->resource;
+    return how & OPEN_WRITE ? device->to_write : device->to_read;
+}
+
+/* ---- The part ---- */
+
+/* The time goes on by itself, and a table only shows what is in memory. */
+static const Value values[] = {
+    { "time", VALUE_TEXT, last_set,
+      .help = "as it was last set, or read from the clock's chip; /dev/clock has the time now" },
+    { "trusted", VALUE_BOOL, &trusted, .help = "it was set, and not lost since" },
+    { 0 },
+};
+
+static Part part = { .name = "system", .lock = &time_lock, .values = values };
+
+static void system_init(void)
+{
+    lock_init(&setting_lock);
+    lock_init(&time_lock);
+    folder_date_to_text(CLOCK_UNKNOWN, last_set);
+    part_register(&part);
+    events_register(&rtc_events.common);
+    for (size_t i = 0; i < sizeof small_devices / sizeof small_devices[0]; i++)
+        if (!resolver_add(small_devices[i].name, open_small_device, (void *)&small_devices[i]))
+            kernel_crash("no memory for /dev/%s", small_devices[i].name);
+    clock_set_source(system_time);
+}
+
+MODULE(system_init);

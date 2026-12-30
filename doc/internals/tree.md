@@ -309,7 +309,7 @@ by ChaN. It reads a [`Sectors`](#sectors), and not a device.
   link if it has one line of text, of 1 to 1,023 bytes, without a line end; any other hidden
   file is an ordinary one. A "system" file is executable.
 - Dates on the card are in local time, with the zone of
-  [`clock_set`](clock.md#clock_set). One that was never set is 1980-01-01.
+  [`clock_set_zone`](clock.md#clock_set_zone). One that was never set is 1980-01-01.
 
 ### Sectors
 

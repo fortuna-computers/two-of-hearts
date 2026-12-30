@@ -87,17 +87,24 @@ static void print_usage(KshellColor color, const KshellCommand *command)
                  command->arguments);
 }
 
+/* The words of a line, for the command that runs or for Tab: Tab only works at the prompt, when no
+ * command runs. */
+static struct {
+    char text[LINE_BYTES + 2]; /* Tab may add a quote */
+    char *words[MAX_WORDS + 1]; /* and an empty word */
+    unsigned count;
+} parsed;
+
 void command_run(CommandTables tables, const char *line)
 {
-    static char text[LINE_BYTES + 1];
-    static char *words[MAX_WORDS];
-    unsigned count;
+    char **words = parsed.words;
 
-    strcpy(text, line);
-    if (!split_words(text, words, &count)) {
+    strcpy(parsed.text, line);
+    if (!split_words(parsed.text, words, &parsed.count)) {
         kshell_print(COLOR_ERROR, "a \" is missing at the end\n");
         return;
     }
+    unsigned count = parsed.count;
     if (count == 0)
         return;
     const KshellCommand *command = find_command(tables, words[0]);
@@ -113,17 +120,12 @@ void command_run(CommandTables tables, const char *line)
 
 /* ---- Tab ---- */
 
-/* The word that ends at the cursor, and those before it. */
-typedef struct {
+/* The word that ends at the cursor. It and those before it are in `parsed`. */
+static struct {
     CommandTables tables;
     size_t start; /* of the word, in the line */
     bool quotes;  /* it has some */
-    char text[LINE_BYTES + 2]; /* with a quote more */
-    char *words[MAX_WORDS + 1];
-    unsigned count; /* at least 1: the last one may be empty */
-} Tab;
-
-static Tab tab;
+} tab;
 
 /* Finds where the word starts, as split_words does. True if its quotes are still open. */
 static bool find_start(const KshellLine *line)
@@ -151,31 +153,31 @@ static bool read_tab(CommandTables tables, const KshellLine *line)
     size_t size = line->cursor;
 
     tab.tables = tables;
-    memcpy(tab.text, line->text, size);
+    memcpy(parsed.text, line->text, size);
     if (find_start(line))
-        tab.text[size++] = '"';
-    tab.text[size] = '\0';
-    if (!split_words(tab.text, tab.words, &tab.count)) /* a "\" just before the cursor */
+        parsed.text[size++] = '"';
+    parsed.text[size] = '\0';
+    if (!split_words(parsed.text, parsed.words, &parsed.count)) /* a "\" just before the cursor */
         return false;
     if (tab.start == line->cursor)
-        tab.words[tab.count++] = tab.text + sizeof tab.text - 1; /* always zero */
+        parsed.words[parsed.count++] = parsed.text + sizeof parsed.text - 1; /* always zero */
     return true;
 }
 
 /* The next candidate that begins as the word. *n begins at 0. */
 static const char *next_candidate(unsigned *n)
 {
-    const char *word = tab.words[tab.count - 1], *candidate;
+    const char *word = parsed.words[parsed.count - 1], *candidate;
     const KshellCommand *command = NULL;
 
-    if (tab.count > 1) {
-        command = find_command(tab.tables, tab.words[0]);
+    if (parsed.count > 1) {
+        command = find_command(tab.tables, parsed.words[0]);
         if (!command || !command->complete)
             return NULL;
     }
     for (;;) {
         if (command) {
-            candidate = command->complete(tab.count - 1, tab.words + 1, (*n)++);
+            candidate = command->complete(parsed.count - 1, parsed.words + 1, (*n)++);
         } else {
             const KshellCommand *named = command_number(tab.tables, (*n)++);
             candidate = named ? named->name : NULL;
@@ -221,7 +223,7 @@ TabResult command_complete(CommandTables tables, KshellLine *line)
 
     if (!read_tab(tables, line))
         return TAB_NOTHING;
-    size_t typed = strlen(tab.words[tab.count - 1]);
+    size_t typed = strlen(parsed.words[parsed.count - 1]);
     while ((candidate = next_candidate(&n)) != NULL) {
         size_t same = 0;
 

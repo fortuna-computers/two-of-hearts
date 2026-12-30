@@ -14,7 +14,8 @@ void kernel_start(Driver *const *drivers);
 /* The platform calls it before a clean end, in a thread of thread_create, since it waits. */
 void kernel_stop(void);
 
-/* Starts the computer again from zero. Not from an interrupt. */
+/* Starts the computer again from zero. If a restart has begun already, only sleeps until it comes. Not from
+ * an interrupt, nor in a thread of a program, since it waits for the end of them all. */
 _Noreturn void kernel_restart(void);
 
 /* The user asked for kshell. Returns at once; also from interrupts. Nothing happens if it is

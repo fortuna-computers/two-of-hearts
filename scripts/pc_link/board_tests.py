@@ -22,6 +22,7 @@ ANSWER_S = 5  # from a line typed in kshell to its answer; a restart takes the l
 BEFORE = "before: "  # of an expected text: it comes before the CRASH line
 SILENT_S = 1  # after a crash: a board that restarts writes again sooner
 GOES_ON_S = 5  # so much longer, a board that still writes will not stop
+RESTARTED = "the board restarted"
 ALL_S = 300  # Andre's limit for all the tests, resets included
 
 
@@ -40,7 +41,7 @@ class Test:
             if found := re.fullmatch(r"silent for (\d+) s", self.expects[-1]):
                 self.silent = int(found[1])
                 self.expects.pop()
-        elif self.mark not in ("", "fresh", "restarted", "skip"):
+        elif self.mark not in ("", "fresh", "restarted", "restarts", "skip"):
             raise LinkError(f"{LIST}: {self.name}: unknown mark: {self.mark}")
 
 
@@ -170,15 +171,16 @@ def type_keys(board, test, first):
 
 def explain_end(board, error, first):
     if any(START_MARK in line for line in board.log[first:]):
-        return "the board restarted"
+        return RESTARTED
     return str(error)
 
 
 class Result:
-    def __init__(self, problem, answered=False, refused=False):
+    def __init__(self, problem, answered=False, refused=False, restarted=False):
         self.problem = problem  # or None
         self.answered = answered  # the board is ready for another test
         self.refused = refused  # the test didn't even begin
+        self.restarted = restarted  # by the test, as it should
 
 
 def run_test(pool, board, test, first, seconds):
@@ -190,6 +192,8 @@ def run_test(pool, board, test, first, seconds):
         if test.keys and not test.expects:
             return Result(type_keys(board, test, first))  # the last answer is the test's result
         running.result(seconds)
+        if test.mark == "restarts":
+            return Result("it didn't restart", answered=True)
         return Result("it didn't crash" if test.expects else None, answered=True)
     except Refused as error:
         if error.name == "ERROR_TEST_FAILED":
@@ -200,7 +204,10 @@ def run_test(pool, board, test, first, seconds):
     except (TimeLimit, TimeoutError):  # the second one also counts the time that kshell is open
         return Result("no result in time")
     except LinkEnded as error:
-        return Result(explain_end(board, error, first))
+        problem = explain_end(board, error, first)
+        if test.mark == "restarts" and problem == RESTARTED:
+            return Result(None, restarted=True)
+        return Result(problem)
 
 
 # ---- All of them ----
@@ -238,6 +245,10 @@ class Battery:
             self.board.run("pc-link", "restart")
         except LinkEnded:
             pass
+        self.join()
+
+    def join(self):
+        """After a restart."""
         self.drop()
         try:
             self.board = Nano.join(self.port, START_S)
@@ -247,7 +258,7 @@ class Battery:
 
     def run(self, test, end):
         """Returns what went wrong, or None, and what the board wrote."""
-        if not self.board or (test.mark == "fresh" and not self.fresh):
+        if not self.board or (test.mark in ("fresh", "restarts") and not self.fresh):
             self.reset()
         if test.mark == "restarted":
             self.restart()
@@ -260,7 +271,9 @@ class Battery:
             self.reset()  # after a test that called parts_crashed no action runs
         self.fresh = False
         output = read_output(self.board, first) if result.problem else []
-        if not result.answered:
+        if result.restarted:
+            self.join()
+        elif not result.answered:
             self.drop()
         return result.problem, output
 

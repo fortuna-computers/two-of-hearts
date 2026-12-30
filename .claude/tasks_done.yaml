@@ -649,3 +649,7 @@
   title: "`audio`: `/dev/audio/data` plays WAV streams, all at once"
   parent: "7.14"
   done: 2026-12-29
+- id: "7.9.2"
+  title: "`system`: `/dev/clock`, `power`, `random` and `null`; files get real dates"
+  parent: "7.9"
+  done: 2026-12-29

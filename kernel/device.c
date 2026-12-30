@@ -10,7 +10,7 @@
 
 /* The types of devices, each from the first time that somebody wants to hear of it. They are never
  * removed, and type and count change in an order that lets type_events look without a lock. */
-#define TYPES 32
+#define TYPES 16
 typedef struct {
     const char *type;
     DeviceEvents *module, *borrower;

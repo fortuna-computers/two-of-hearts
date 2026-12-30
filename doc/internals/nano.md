@@ -195,7 +195,7 @@ The driver `rtc` (`platform/nano/rtc.c`) has the chip's own clock, through
 
 | | The time |
 |---|---|
-| a restart by software: kshell's `restart`, that of the PC link, also after a crash | goes on |
+| a restart by software: kshell's `restart`, that of the PC link or of `/dev/power`, also after a crash | goes on |
 | a restart of the driver | goes on |
 | the RESET button, `make nano-log`, `scripts/pc-link.py --nano reset`, flashing | is lost |
 | no power | is lost |
@@ -646,8 +646,8 @@ that need a card. The test programs are in its image of
 `/rom`, in the folder `programs`. It is flashed only if the board has another program (a change in the
 tests' image of `/rom` makes another too). The PC asks for each test over the
 [PC link](#the-pc-link), one after the other. The board is reset only at the start, before a test
-that asks for it, and after one that crashes, uses kshell, restarts the board or gives no result
-within 30 seconds. For each failed test, what the board wrote is shown.
+that asks for it, and after one that crashes, uses kshell, restarts the board when it shouldn't, or gives no
+result within 30 seconds. For each failed test, what the board wrote is shown.
 
 All the tests together may take 5 minutes, resets included, building and flashing not. When they pass
 that, the run stops and fails, and says which tests are missing.
@@ -670,6 +670,8 @@ drivers  test/kernel/drivers.c   fresh
 
 - `fresh`: the board is reset before it.
 - `restarted`: the board is restarted by software before it, which keeps what a reset erases.
+- `restarts`: the test restarts the board by itself, and fails if it doesn't. The board is reset before it, and
+  not after it.
 - `skip`: not for the board.
 - `not-threads`, alone or before another mark: not for [`make test-threads`](emulator.md#tests). The board
   ignores it.

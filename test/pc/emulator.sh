@@ -229,6 +229,12 @@ for before in restart stop; do
 done
 grep -q 'kernel: stopped$' <<<"$(tail -1 <<<"$output")" || fail "the last line isn't there: $output"
 
+output=$(timeout 60 "$BUILD/test/pc/power" --dir "$tmp/power" --no-card 2>&1)
+status=$?
+if [ $status -ne 0 ] || [ "$(grep -c 'kernel: restarting$' <<<"$output")" -ne 3 ]; then
+    fail "power ended with $status: $output"
+fi
+
 # Restarted over the PC link, by a program that is only its PC.
 start linked --no-card
 output=$(PC_LINK_FOLDER=$tmp/linked timeout 60 "$BUILD/test/pc/pc-link" --dir "$tmp/link-user" --no-card 2>&1) ||

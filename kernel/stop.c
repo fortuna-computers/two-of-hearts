@@ -1,3 +1,5 @@
+#include <stdatomic.h>
+
 #include "driver.h"
 #include "fs.h"
 #include "kernel.h"
@@ -17,6 +19,10 @@ void kernel_stop(void)
 
 _Noreturn void kernel_restart(void)
 {
+    static atomic_flag begun = ATOMIC_FLAG_INIT;
+
+    while (atomic_flag_test_and_set(&begun)) /* the first caller does it all */
+        thread_sleep(FOREVER);
     log_set_console(true);
     processes_end();
     fs_stop();

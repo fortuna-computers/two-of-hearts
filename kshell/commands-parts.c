@@ -107,6 +107,12 @@ static void show_parts(void)
 
 #define ITEM_FIELDS 16
 
+/* Together, since only one command runs at a time, and it needs the text only after the item. */
+static union {
+    ValueData item[ITEM_FIELDS];
+    char text[512];
+} scratch;
+
 static void show_item(const Value *fields, const ValueData *data)
 {
     char text[VALUE_TEXT_SIZE];
@@ -121,7 +127,7 @@ static void show_item(const Value *fields, const ValueData *data)
 
 static void show_list(const PartValue *list, int name_width, int value_width)
 {
-    static ValueData data[ITEM_FIELDS];
+    ValueData *data = scratch.item;
     const Value *row = list->row;
     char text[VALUE_TEXT_SIZE];
     ItemStatus status;
@@ -200,13 +206,13 @@ static void measure_values(Part *part, int *name_width, int *value_width)
 /* "  do audio tone FREQUENCY MILLISECONDS", one for each action. False if there are none. */
 static bool show_actions(Part *part)
 {
-    static char text[256];
+    char *text = scratch.text;
     const Action *action;
 
     for (unsigned n = 0; (action = part_action_at(part, n)) != NULL; n++) {
         kshell_print(COLOR_NORMAL, "  do %s %s", part->name, action->name);
         for (const Value *row = action->arguments; row && row->type != VALUE_END; row++) {
-            snprintf(text, sizeof text, "%s", row->name);
+            snprintf(text, sizeof scratch.text, "%s", row->name);
             for (char *c = text; *c; c++)
                 *c = (char)toupper((unsigned char)*c);
             kshell_print(COLOR_NORMAL, " %s", text);
@@ -233,19 +239,19 @@ static void show_part(Part *part)
 /* One value, and what it can be. */
 static void show_one_value(const PartValue *value)
 {
-    static char text[512];
+    char *text = scratch.text;
     const Value *row = value->row;
 
     show_value(value, 0, 0);
     if (row->type == VALUE_LIST)
         return;
     if (can_change(row)) {
-        value_wanted(row, text, sizeof text);
+        value_wanted(row, text, sizeof scratch.text);
         kshell_print(COLOR_NORMAL, "  it can be set to %s\n", text);
     } else {
         kshell_print(COLOR_NORMAL, "  it can't be set\n");
     }
-    value_normal_limits(row, text, sizeof text);
+    value_normal_limits(row, text, sizeof scratch.text);
     if (text[0])
         kshell_print(COLOR_NORMAL, "  %s\n", text);
 }
@@ -285,7 +291,7 @@ static const char *reason(Part *part, Error e)
 
 static void set_value(const PartValue *value, const char *new_text)
 {
-    static char text[512];
+    char *text = scratch.text;
     const char *part = value->part->name, *name = value->row->name;
     ValueData data;
 
@@ -294,7 +300,7 @@ static void set_value(const PartValue *value, const char *new_text)
         return;
     }
     if (value_from_text(value->row, new_text, &data) != OK || !value_allowed(value->row, &data)) {
-        value_wanted(value->row, text, sizeof text);
+        value_wanted(value->row, text, sizeof scratch.text);
         kshell_print(COLOR_ERROR, "%s.%s must be %s\n", part, name, text);
         return;
     }
@@ -367,16 +373,17 @@ static void run_do(unsigned count, char **words)
 
 /* ---- Tab ---- */
 
+static char candidate[LINE_BYTES + 1]; /* only the last one is kept */
+
 /* Number n of the part's values, of all or of those that can be changed, as "PART.VALUE". */
 static const char *complete_value(Part *part, bool to_change, unsigned n)
 {
-    static char text[LINE_BYTES + 1];
     PartValue value;
 
     for (unsigned i = 0; part_value_at(part, i, &value); i++)
         if ((!to_change || can_change(value.row)) && n-- == 0) {
-            snprintf(text, sizeof text, "%s.%s", part->name, value.row->name);
-            return text;
+            snprintf(candidate, sizeof candidate, "%s.%s", part->name, value.row->name);
+            return candidate;
         }
     return NULL;
 }
@@ -391,13 +398,12 @@ static const char *complete_part(unsigned n)
 /* "PART.", for those with something that can be changed. */
 static const char *complete_part_to_change(unsigned n)
 {
-    static char text[LINE_BYTES + 1];
     Part *part;
 
     for (unsigned i = 0; (part = part_number(i)) != NULL; i++)
         if (complete_value(part, true, 0) && n-- == 0) {
-            snprintf(text, sizeof text, "%s.", part->name);
-            return text;
+            snprintf(candidate, sizeof candidate, "%s.", part->name);
+            return candidate;
         }
     return NULL;
 }
