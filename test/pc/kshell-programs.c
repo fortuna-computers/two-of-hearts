@@ -137,7 +137,7 @@ static void test_ends_during_run(void)
     CHECK(strstr(list, "     1  log-count"));
     CHECK(!strstr(list, "sleep-short") && !strstr(list, "null-call"));
     list = ASK("ps 1");
-    CHECK(strstr(list, "number      1\n") && strstr(list, "\nthread  name ") && strstr(list, "\n     1  log-count"));
+    CHECK(strstr(list, "number      1\n") && strstr(list, "\nname        log-count\n") && strstr(list, "\nthread 1    main: "));
     CHECK(strstr(ASK("log"), "program 2 ended, reason 0\n"));
     CHECK(strstr(ASK("log"), "null-call (3) crashed: "));
 }

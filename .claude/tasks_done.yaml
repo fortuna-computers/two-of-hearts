@@ -836,3 +836,7 @@
   title: "The board's longest tests take less time: they wait for what they need, not for a fixed time"
   parent: "3.7"
   done: 2026-12-30
+- id: "4.3.9.3"
+  title: "Kshell: `ps 12` shows it"
+  parent: "4.3.9"
+  done: 2026-12-30

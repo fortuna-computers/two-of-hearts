@@ -86,11 +86,6 @@
           title: "Kshell: `ps 12` in detail: what each thread waits for, who holds the lock, what is open, the address in the code; also after a crash"
           designed: true
           subtasks:
-            - id: "4.3.9.3"
-              title: "Kshell: `ps 12` shows it"
-              planned: true
-              model: sonnet
-              needs: ["4.3.9.2"]
             - id: "4.3.9.4"
               title: "PC tool: the functions' names in `ps 12`"
               planned: true

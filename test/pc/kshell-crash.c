@@ -3,6 +3,7 @@
 #include <stddef.h>
 
 #include "computer.h"
+#include "database.h"
 #include "driver.h"
 #include "internal.h"
 #include "kernel.h"
@@ -15,6 +16,7 @@
 #include "pc.h"
 #include "process.h"
 #include "resolver.h"
+#include "stream.h"
 
 /* ---- The computers ---- */
 
@@ -233,12 +235,45 @@ static void ended_event(int number, const ProcessEnd *end, void *arg)
     (void)arg;
 }
 
-/* From kernel_main, in the computer. */
-static void start_kernel(bool with_drivers)
+static void write_hello(const char *path)
 {
+    Stream *stream;
+
+    CHECK(stream_open(path, OPEN_WRITE | OPEN_CREATE, &stream, 0) == OK);
+    CHECK(stream_write(stream, "hello", 5, NULL, 0) == OK && stream_close(stream) == OK);
+}
+
+static bool program_waits(int number, int thread, ThreadWait wait)
+{
+    ProcessThreadDetails details;
+
+    return process_thread_details(number, thread, &details) == LOOK_OK && details.wait == wait;
+}
+
+/* "sleeper", of use-locks.c: it waits for a pipe, and a thread of its own waits for a lock that it has. */
+static void start_sleeper(void)
+{
+    const char *args[] = { "sleeper", "k", "/tmp/file", "/tmp/file", NULL };
+    Database *shared;
     size_t size;
     int number;
 
+    write_hello("/tmp/file");
+    write_hello("/tmp/other");
+    CHECK(db_open("/shared", OPEN_WRITE, &shared, NULL, 0) == OK);
+    CHECK(db_set_empty(shared, "pipe", DB_OBJECT) == OK && db_set_text(shared, "pipe/type", "stream") == OK);
+    CHECK(db_set_int(shared, "pipe/queue", 1024) == OK);
+    CHECK(db_close(shared) == OK);
+    void *file = program_file("use-locks", &size);
+    CHECK(process_start_file("sleeper", file, size, &(ProcessArguments){ .args = args }, ended_event, NULL,
+                             &number) == CODE_OK);
+    mem_free(file);
+    WAIT_SOON(program_waits(number, 1, THREAD_WAITS_THING) && program_waits(number, 2, THREAD_WAITS_LOCK));
+}
+
+/* From kernel_main, in the computer. */
+static void start_kernel(bool with_drivers)
+{
     resolver_init();
     modules_init();
     lock_init(&things_lock);
@@ -250,10 +285,7 @@ static void start_kernel(bool with_drivers)
         drivers_start(platform_drivers);
         kshell_init();
     }
-    void *file = program_file("sleep-forever", &size);
-    CHECK(process_start_file("sleeper", file, size, NULL, ended_event, NULL, &number) == CODE_OK);
-    mem_free(file);
-    thread_sleep(100);
+    start_sleeper();
 }
 
 static void crash_in_thread(void (*crash)(void))
@@ -307,6 +339,13 @@ static void try_commands(const char *reason)
     prompt();
     type("ps\n");
     EXPECT("     1  sleeper ");
+    prompt();
+    type("ps 1\n");
+    EXPECT("name        sleeper");
+    EXPECT("open        /shared/pipe ");
+    EXPECT("has the lock of /tmp/file");
+    EXPECT("for the lock of /tmp/file, held by this program, thread 1");
+    EXPECT("at 0x");
     prompt();
     type("heap\n");
     EXPECT("largest free piece");
