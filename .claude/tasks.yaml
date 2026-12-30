@@ -384,21 +384,33 @@
       needs: ["7.14.4"]
     - id: "10.2"
       title: "WAV files: a library that reads them, brought from Ace of Clubs (`sdk/wav`)"
+      designed: true
+      design: .claude/modules/kernel/audio.md
       needs: ["8.2"]
     - id: "10.3"
       title: "MP3 files: minimp3 and our reader, brought from Ace of Clubs (`sdk/mp3`)"
+      designed: true
+      design: .claude/modules/kernel/audio.md
       needs: ["8.2"]
     - id: "10.4"
       title: "MOD files: micromod and our reader, brought from Ace of Clubs (`sdk/mod`)"
+      designed: true
+      design: .claude/modules/kernel/audio.md
       needs: ["8.2"]
     - id: "10.5"
       title: "XM files: libxm and our reader, brought from Ace of Clubs (`sdk/xm`)"
+      designed: true
+      design: .claude/modules/kernel/audio.md
       needs: ["8.2"]
     - id: "10.6"
       title: "MIDI files (`.mid`): a library of our own that reads them, new"
+      designed: true
+      design: .claude/modules/kernel/audio.md
       needs: ["8.2"]
     - id: "10.7"
       title: "`audiofile`: finds the format of a sound file and reads any of WAV, MP3, MOD and XM through one interface, brought from Ace of Clubs (`sdk/audiofile`)"
+      designed: true
+      design: .claude/modules/kernel/audio.md
       needs: ["10.2", "10.3", "10.4", "10.5"]
 - id: "11"
   title: Shell and terminal applications

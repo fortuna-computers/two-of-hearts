@@ -140,6 +140,17 @@ How it works: `doc/internals/audio.md`.
 
 - **2026-12-30, The library for `.mid` files only reads (10.6).** (Andre.) It gives the next message and when it is due, in ms from the start, the length, and a jump. The program waits and writes the messages to `/dev/audio/midi`. Why: it works as the other readers, and its tests need no waiting; it follows from "The program keeps the time of a melody". The cost: each program that plays a `.mid` has a small loop. Rejected: a library that also plays, with a thread of its own; one can be built above this later, if games want it.
 
+- **2026-12-30, The small choices of the libraries for sound files (10.2 to 10.7).** (Claude's picks, Andre agreed.)
+  - Ace's names, such as `af_open` and `mp3_open`, but `wavfile.h` and `wavfile_open` for WAV. Why: the kernel has a `wav.h` (one name, one thing). The new library is `midifile.h`.
+  - minimp3, micromod and libxm in the same versions as in Ace, unchanged, in `third_party/`, with their licenses.
+  - A file that isn't sound, or of a kind that we don't read: `ERROR_SOUND_FORMAT`.
+  - One MOD open at a time in each program; a second one is `ERROR_IN_USE`. Why: micromod keeps its state in global variables.
+  - A `.mid` is loaded whole, up to 4 MB, as a MOD.
+  - Of the kinds of `.mid`, 0 (one track) and 1 (several, played together). Kind 2 (separate songs) and time counted in film frames are `ERROR_SOUND_FORMAT`. Why: rare.
+  - A track of a `.mid` that is cut short or wrong ends there, and the others play on.
+  - After a jump in a `.mid`, the library first gives the instruments, volumes and the like of the new place, due at once. The program only silences the old notes.
+  - Ace's tests of each reader come along, in the emulator. The board only measures the time that MP3, MOD and XM take: not known on the P4. On Ace's board, 8 busy channels of XM took 29% of the time.
+
 ## Open design questions
 
 None.
