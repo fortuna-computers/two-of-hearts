@@ -10,10 +10,10 @@ show. It has no header: everything is reached by a path. Programs too can open t
 | [`/dev/power`](#devpower) | a stream to write: restarts the computer |
 | [`/dev/random`](#devrandom) | a stream to read: random bytes |
 | [`/dev/null`](#devnull) | a stream that takes everything and has nothing |
+| [`/dev/log`](#devlog) | a stream to read: the lines of the log |
 
-`/dev/log` isn't built yet.
-
-Nothing is inside them: `/dev/clock/x` is `ERROR_FILE_NOT_FOUND`. None of them ever waits.
+Nothing is inside them: `/dev/clock/x` is `ERROR_FILE_NOT_FOUND`. None of them ever waits, except a read of
+`/dev/log`, for the next line.
 
 ## /dev/clock
 
@@ -95,6 +95,36 @@ to write is `ERROR_FILE_READ_ONLY`.
 ## /dev/null
 
 A write takes everything. A read is `ERROR_STREAM_END`.
+
+## /dev/log
+
+The lines of the [kernel's log](kernel-log.md): first those still in memory, from the oldest on, then the new
+ones as they come.
+
+```c fragment
+Stream *log;
+char lines[4096];
+size_t got;
+
+if (stream_open("/dev/log", OPEN_READ, &log, 0) == OK) {
+    while (stream_read(log, lines, sizeof lines, &got, FOREVER) == OK)
+        show(lines, got); /* whole lines, each with its newline */
+    stream_close(log);
+}
+```
+
+- Every reader gets every line, at its own pace.
+- A read gives as many whole lines as fit, at most 4 KB. With no new line it waits, as long as its limit says.
+- `ERROR_STREAM_LOST`: the reader fell behind, and the memory no longer has its next line. It comes once; the
+  next read goes on from the oldest line that is left.
+- `ERROR_STREAM_MESSAGE_TOO_LONG`: not even one line fits. `got` is the size of the next line, which stays. 257
+  bytes are enough for any.
+- The thread of the log wakes the readers, so whoever logs doesn't wait for them. It has a low priority: a
+  thread that keeps the processor busy also delays them.
+- It works the same while kshell keeps the lines off the console.
+- A reader that logs something for each line it reads never comes to the end.
+
+Opening it to write is `ERROR_NOT_SUPPORTED`: programs can't write in it yet.
 
 ## Looking
 

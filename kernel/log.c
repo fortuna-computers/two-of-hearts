@@ -14,6 +14,8 @@
 /* Or finding a byte would be a slow division, of 64 bits. */
 static_assert(LOG_SIZE > 0 && (LOG_SIZE & (LOG_SIZE - 1)) == 0, "LOG_SIZE must be a power of two");
 
+#define READ_MAX 4096 /* for one log_read_from: whoever logs waits for it */
+
 /* A line, its newline and the zero that snprintf adds. */
 typedef char Line[LOG_LINE_MAX + 2];
 
@@ -22,11 +24,14 @@ typedef char Line[LOG_LINE_MAX + 2];
 static Lock log_lock;   /* covers the memory: from here to idle */
 static Lock cable_lock; /* covers the console and what follows idle */
 
+static Line new_line;   /* being logged; here to spare the threads' stacks */
 static char ring[LOG_SIZE];
 static uint64_t written; /* since the start; byte n is in ring[n % LOG_SIZE] */
 static unsigned dropped; /* the lines whose end is no longer in memory */
 static Thread *log_thread; /* NULL: whoever logs also sends */
-static bool idle;          /* the console has all: the next line wakes the thread */
+static bool idle;          /* the thread has nothing to do: the next line wakes it */
+static void (*listener)(void); /* or NULL */
+static uint64_t told;          /* the listener knows of the lines up to this byte */
 
 static bool console_off;
 static uint64_t sent;       /* the console has all up to this byte, where a line begins */
@@ -127,7 +132,6 @@ static bool send_line(void)
         line[size] = ring[(sent + size) % LOG_SIZE];
         size++;
     }
-    idle = size == 0;
     unlock(&log_lock);
     if (size == 0)
         return false;
@@ -145,15 +149,39 @@ static bool send_line(void)
     return true;
 }
 
+static void tell_listener(void)
+{
+    lock(&log_lock);
+    void (*tell)(void) = told < written ? listener : NULL;
+    if (tell)
+        told = written;
+    unlock(&log_lock);
+    if (tell)
+        tell();
+}
+
+/* With cable_lock. True: the thread can sleep. While neither the console nor a listener wants the
+ * next line, that doesn't wake it either. */
+static bool nothing_to_do(void)
+{
+    lock(&log_lock);
+    bool wanted = !console_off || listener;
+    bool waiting = (!console_off && sent < written) || (listener && told < written);
+    idle = wanted && !waiting;
+    unlock(&log_lock);
+    return !waiting;
+}
+
 /* A line at a time, so that a packet of the PC link waits for one at most. */
 static void run_log(void *arg)
 {
     (void)arg;
     for (;;) {
+        tell_listener();
         lock(&cable_lock);
-        bool any = !console_off && send_line();
+        bool done = (console_off || !send_line()) && nothing_to_do();
         unlock(&cable_lock);
-        if (!any)
+        if (done)
             thread_sleep(FOREVER);
     }
 }
@@ -167,6 +195,16 @@ void log_start(void)
     lock(&log_lock);
     log_thread = t;
     unlock(&log_lock);
+}
+
+void log_set_listener(void (*new_lines)(void))
+{
+    lock(&log_lock);
+    listener = new_lines;
+    Thread *t = log_thread;
+    unlock(&log_lock);
+    if (new_lines && t)
+        thread_wake(t); /* with the console off, no line would wake it */
 }
 
 void log_drain(void)
@@ -186,10 +224,8 @@ void log_drain(void)
 
 static void log_line(const char *part, const char *level, const char *format, va_list args)
 {
-    static Line line; /* under the lock, to spare the threads' stacks */
-
     lock(&log_lock);
-    keep(line, format_line(line, part, level, format, args));
+    keep(new_line, format_line(new_line, part, level, format, args));
     Thread *sender = log_thread;
     bool wake = idle;
     idle = false;
@@ -266,13 +302,14 @@ static void send_rest_crashed(void)
 
 void log_crash(const char *format, va_list args)
 {
-    static Line line; /* its own: the crash may have come while log_line used the other */
-    size_t size = format_line(line, "kernel", "CRASH: ", format, args);
+    /* The crash may have come while log_line used it, but nobody goes back there: the other threads
+     * are frozen, and this one ends here. */
+    size_t size = format_line(new_line, "kernel", "CRASH: ", format, args);
 
     send_rest_crashed();
     /* The console first: it matters more, and keep could find the ring half changed. */
-    console_write(line, size);
-    keep(line, size);
+    console_write(new_line, size);
+    keep(new_line, size);
     sent = written;
 }
 
@@ -310,4 +347,68 @@ size_t log_read(char *buf, size_t size)
     if (locked)
         unlock(&log_lock);
     return copied;
+}
+
+/* With log_lock: the end of the last whole line that begins and ends within size bytes from start,
+ * or start. */
+static uint64_t end_of_lines(uint64_t start, size_t size)
+{
+    uint64_t end = written - start > size ? start + size : written;
+
+    while (end > start && ring[(end - 1) % LOG_SIZE] != '\n')
+        end--;
+    return end;
+}
+
+/* With log_lock. */
+static size_t line_size(uint64_t start)
+{
+    size_t size = 1;
+
+    while (ring[(start + size - 1) % LOG_SIZE] != '\n')
+        size++;
+    return size;
+}
+
+/* With log_lock. */
+static void copy_out(uint64_t start, char *to, size_t size)
+{
+    size_t place = start % LOG_SIZE, first = LOG_SIZE - place;
+
+    if (first > size)
+        first = size;
+    memcpy(to, ring + place, first);
+    memcpy(to + first, ring, size - first);
+}
+
+/* With log_lock. */
+static Error read_lines(uint64_t *position, char *to, size_t size, size_t *got)
+{
+    if (*position > 0 && written - *position > LOG_SIZE) {
+        *position = whole_line(*position);
+        return ERROR_STREAM_LOST;
+    }
+    uint64_t start = *position > 0 ? *position : whole_line(0);
+    if (start == written)
+        return ERROR_NOTHING_NOW;
+    if (!to)
+        return OK;
+    uint64_t end = end_of_lines(start, size < READ_MAX ? size : READ_MAX);
+    if (end == start) {
+        *got = line_size(start);
+        return ERROR_STREAM_MESSAGE_TOO_LONG;
+    }
+    *got = (size_t)(end - start);
+    copy_out(start, to, *got);
+    *position = end;
+    return OK;
+}
+
+Error log_read_from(uint64_t *position, char *to, size_t size, size_t *got)
+{
+    *got = 0;
+    lock(&log_lock);
+    Error e = read_lines(position, to, size, got);
+    unlock(&log_lock);
+    return e;
 }

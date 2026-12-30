@@ -235,12 +235,6 @@
     - id: "7.9"
       title: "`system`"
       subtasks:
-        - id: "7.9.3"
-          title: "`system`: reading `/dev/log`"
-          designed: true
-          planned: true
-          model: opus
-          needs: ["7.5.2.1", "7.5.2.2", "7.5.2.3", "7.5.2.4", "7.9.1", "7.9.2"]
         - id: "7.9.4"
           title: "`system`: a program uses the five devices, the first to try the way from a program to a device; writing to `/dev/log`, with the program's name, replaces the call `log`"
           designed: true

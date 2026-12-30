@@ -1,9 +1,12 @@
 /* How long a call of log_info takes: alone, after some silence, and in a burst that is more than
- * the cable takes meanwhile. */
+ * the cable takes meanwhile. Then the same while a thread reads /dev/log. */
 #include <inttypes.h>
 #include <string.h>
 
+#include "kernel.h"
 #include "log.h"
+#include "module.h"
+#include "stream.h"
 #include "test.h"
 
 #define BURST 100
@@ -39,7 +42,7 @@ static void show(const char *what, int count)
     CHECK(slowest < SLOWEST_US);
 }
 
-void kernel_main(void)
+static void measure(void)
 {
     for (int i = 0; i < 10; i++) {
         thread_sleep(100);
@@ -53,5 +56,43 @@ void kernel_main(void)
         times_us[i] = time_line(i);
     thread_sleep(100);
     show("in a burst", BURST);
+}
+
+static atomic_uint lines_read;
+static atomic_bool done;
+
+static void read_all(void *arg)
+{
+    static char lines[4096];
+    size_t got;
+
+    while (stream_read(arg, lines, sizeof lines, &got, FOREVER) == OK)
+        for (size_t i = 0; i < got; i++)
+            atomic_fetch_add(&lines_read, lines[i] == '\n');
+    atomic_store(&done, true);
+}
+
+static void measure_with_reader(void)
+{
+    Stream *stream;
+
+    resolver_init();
+    modules_init();
+    CHECK(stream_open("/dev/log", OPEN_READ, &stream, 0) == OK);
+    CHECK(thread_create("reader", read_all, stream, 8192, PRIORITY_NORMAL) != NULL);
+    thread_sleep(100);
+    unsigned before = atomic_load(&lines_read);
+    measure();
+    CHECK(atomic_load(&lines_read) - before >= 10 + BURST);
+    CHECK(stream_close(stream) == OK); /* ends the thread */
+    WAIT_SOON(atomic_load(&done));
+    CHECK(atomic_load(&done));
+}
+
+void kernel_main(void)
+{
+    measure();
+    log_info("test", "with a reader:");
+    measure_with_reader();
     test_end();
 }

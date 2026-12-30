@@ -47,11 +47,11 @@ kshell-keyboard     test/kshell/keyboard.c
 cores               test/nano/cores.c
 interrupt           test/nano/interrupt.c
 console             test/nano/console.c
-log-speed           test/nano/log-speed.c
 accessible          test/nano/accessible.c
 program             test/nano/program.c
 protection          test/nano/protection.c
 pause               test/platform/pause.c
+log-speed           test/nano/log-speed.c               fresh
 stuck               test/platform/stuck.c               not-threads fresh
 priority            test/nano/priority.c                fresh
 processes           test/kernel/processes.c             fresh
@@ -113,6 +113,7 @@ subscriptions       test/kernel/subscriptions.c         fresh
 database-text       test/kernel/database-text.c            skip
 database-files-text test/kernel/database-files-text.c   fresh
 system-devices      test/kernel/system-devices.c        fresh
+system-log          test/kernel/system-log.c            fresh
 i2c                 test/nano/i2c.c                     fresh
 sound               test/nano/sound.c                   fresh
 audio-speed         test/nano/audio-speed.c             fresh

@@ -169,7 +169,7 @@ void log_text(const char *text, size_t size);
 - `program_exit` ends the program, from any function. Returning from `main` does the same.
 - To sleep, call [`res_wait`](#any-open-resource) with no streams: `res_wait(NULL, 0, 500)`.
 - `log_text` writes a line in the [kernel's log](../internals/kernel-log.md), with the program's name. The text
-  needs no zero at the end. The line is cut at 256 bytes, name included. It goes away when `/dev/log` is built.
+  needs no zero at the end. The line is cut at 256 bytes, name included. It goes away when `/dev/log` can be written.
 
 The program's number, arguments, environment and folder need no call: they are
 [in its memory when it starts](../internals/process.md#what-a-program-finds-when-it-starts).
@@ -574,8 +574,8 @@ look for what is wrong: what a program needs from the computer has a path.
 
 ## What has no call
 
-Much is done through a path, with the calls above, and so has no call of its own. `/dev/log` is
-**planned**; the others work **now**:
+Much is done through a path, with the calls above, and so has no call of its own. Writing to
+`/dev/log` is **planned**; the others work **now**:
 
 | To | Do this |
 |---|---|
@@ -588,6 +588,7 @@ Much is done through a path, with the calls above, and so has no call of its own
 | hear that a child was paused | read the program's own `/proc/12/signals`: `paused 14`, `continued 14` |
 | hear how a child ended | read the program's own `/proc/12/signals`: `ended 14 0`, `ended 14 crash` or `ended 14 stopped` |
 | share something with others | create a stream, block or database in `/shared` |
+| read the log | read [`/dev/log`](../internals/system.md#devlog): the lines in memory, then the new ones |
 | write in the log | write to `/dev/log` |
 
 ## Errors

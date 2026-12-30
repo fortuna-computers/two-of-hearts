@@ -669,3 +669,7 @@
   title: "`copy`"
   parent: "7"
   done: 2026-12-29
+- id: "7.9.3"
+  title: "`system`: reading `/dev/log`"
+  parent: "7.9"
+  done: 2026-12-29

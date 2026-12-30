@@ -7,6 +7,9 @@
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
+
+#include "error.h"
 
 /* The longest line, without its newline. */
 #define LOG_LINE_MAX 256
@@ -30,6 +33,17 @@ void log_drain(void);
 /* Copies the newest whole lines that fit and returns their size. Adds no final zero. After
  * parts_crashed it takes no lock, and a line may be only half there. */
 size_t log_read(char *buf, size_t size);
+
+/* Copies whole lines from *position on, at most size bytes and 4 KB, and moves it forward. It counts
+ * bytes since the start; 0, for a new reader, is the oldest line in memory. ERROR_NOTHING_NOW: it is
+ * at the end. ERROR_STREAM_LOST: its line is gone, and it was moved to the oldest one.
+ * ERROR_STREAM_MESSAGE_TOO_LONG: not even one line fits; *got is its length, and it stays. With to
+ * NULL it only says whether there is something: OK, or one of the first two. */
+Error log_read_from(uint64_t *position, char *to, size_t size, size_t *got);
+
+/* The log's thread calls it after new lines, with no lock held, also while the console is off. It
+ * may not log. NULL: nobody; one last call may still be on its way. */
+void log_set_listener(void (*new_lines)(void));
 
 /* While it is off, the lines only go to memory: none is on its way any more when this returns. On
  * again, the console gets those it missed, as far as memory still has them. Crashes always go to

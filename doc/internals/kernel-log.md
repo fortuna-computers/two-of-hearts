@@ -39,6 +39,8 @@ What ESP-IDF writes by itself doesn't pass through the log.
 - [`log_error`](#log_error): logs what went wrong
 - [`log_drain`](#log_drain): waits until the console has all
 - [`log_read`](#log_read): copies the newest lines
+- [`log_read_from`](#log_read_from): copies the lines from a position on
+- [`log_set_listener`](#log_set_listener): says who hears of new lines
 - [`log_set_console`](#log_set_console): keeps the lines off the console for a while
 - [`log_write_packet`](#log_write_packet): writes a packet of the PC link between the lines
 - [`log_write_text`](#log_write_text): writes what a test says between the lines
@@ -114,6 +116,53 @@ After [`parts_crashed`](parts.md#parts_crashed) it takes no lock, and a line may
 ### Return value
 
 How many bytes were copied. No zero is added at the end.
+
+## log_read_from
+
+### Synopsis
+
+```c fragment
+Error log_read_from(uint64_t *position, char *to, size_t size, size_t *got);
+```
+
+### Description
+
+Copies whole lines from a position on, oldest first, and moves the position after them. It is what
+[`/dev/log`](system.md#devlog) reads with. One call copies at most 4 KB, so that whoever logs meanwhile
+doesn't wait long. Unlike `log_read`, it isn't for after a crash.
+
+### Parameters
+
+- `position`: in bytes since the start. 0, for a new reader, is the oldest line in memory. Any other value
+  must come from an earlier call.
+- `to`, `size`: where to copy, and its size in bytes. With `to` `NULL` it only says whether there is something.
+- `got`: how many bytes were copied; 0 after an error, but the last below.
+
+### Return value
+
+- `ERROR_NOTHING_NOW`: no line after the position.
+- `ERROR_STREAM_LOST`: the line at the position is no longer in memory. The position moved to the oldest one.
+- `ERROR_STREAM_MESSAGE_TOO_LONG`: not even one line fits. `*got` is its size, and the position stays.
+
+## log_set_listener
+
+### Synopsis
+
+```c fragment
+void log_set_listener(void (*new_lines)(void));
+```
+
+### Description
+
+The thread `log` calls the function after new lines, once for all that came since the last time, also while the
+console is off. There is one listener: [`system`](system.md#devlog), while somebody has `/dev/log` open.
+
+The function runs with no lock of the log held. It may not log, or it would be called again for ever.
+
+### Parameters
+
+- `new_lines`: the function, or `NULL` for nobody. One last call to the earlier one may still be on its way
+  when this returns.
 
 ## log_set_console
 

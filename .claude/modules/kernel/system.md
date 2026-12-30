@@ -8,10 +8,11 @@ The small devices, in one module: `/dev/clock`, `/dev/power`, `/dev/random`, `/d
 |---|---|
 | `kernel/log.h`, `log.c` | The log: lines in memory, and the thread that sends them to the console |
 | `test/kernel/log.c`, `test/pc/log.sh`, `test/nano/log-speed.c` | Its tests: the lines, their order and those lost; how long a call takes |
-| `kernel/system.c` | `/dev/clock`, `power`, `random` and `null`, the time that the kernel counts, and the part `system` |
+| `kernel/system.c` | `/dev/clock`, `power`, `random`, `null` and `log`, the time that the kernel counts, and the part `system` |
 | `kernel/clock.h`, `clock.c` | The date and time, and the time zone, for whoever keeps files |
 | `kernel/stop.c` | `kernel_stop` and `kernel_restart` |
 | `test/kernel/system-devices.c`, `test/pc/power.c`, `test/nano/power.c` | The tests of the four devices; the restarts through `/dev/power` |
+| `test/kernel/system-log.c` | Reading `/dev/log` |
 
 ## Decisions
 

@@ -1,4 +1,4 @@
-/* The small devices: /dev/clock, /dev/power, /dev/random and /dev/null. And the kernel's time, which
+/* The small devices: /dev/clock, /dev/power, /dev/random, /dev/null and /dev/log. And the kernel's time, which
  * /dev/clock shows and files get.
  * Full description: doc/internals/system.md */
 #include <string.h>
@@ -273,6 +273,35 @@ static Error write_null(Resource *resource, const void *from, size_t size, size_
     return OK;
 }
 
+/* ---- /dev/log ---- */
+
+static Error read_log(Resource *resource, uint64_t *position, void *to, size_t size, size_t *got,
+                      char *sender)
+{
+    (void)resource;
+    (void)sender;
+    return log_read_from(position, to, size, got);
+}
+
+/* Without readers, logging costs nothing more. */
+static void close_log(Resource *resource)
+{
+    (void)resource;
+    log_set_listener(NULL);
+}
+
+static Resource log_resource = { .type = RESOURCE_STREAM, .read = read_log, .close = close_log };
+
+static void wake_log_readers(void)
+{
+    resolver_ready(&log_resource);
+}
+
+static void listen_to_log(void)
+{
+    log_set_listener(wake_log_readers);
+}
+
 /* ---- The devices ---- */
 
 static Resource power_resource = { .type = RESOURCE_STREAM, .write = write_power };
@@ -283,13 +312,15 @@ typedef struct {
     const char *name;
     Resource *resource;
     Error to_read, to_write; /* the answer to who opens it only to read, or to write too */
+    void (*opened)(void);    /* or NULL */
 } SmallDevice;
 
 static const SmallDevice small_devices[] = {
-    { "clock", &clock_resource, OK, OK },
-    { "power", &power_resource, ERROR_NOT_SUPPORTED, OK },
-    { "random", &random_resource, OK, ERROR_FILE_READ_ONLY },
-    { "null", &null_resource, OK, OK },
+    { "clock", &clock_resource, OK, OK, NULL },
+    { "power", &power_resource, ERROR_NOT_SUPPORTED, OK, NULL },
+    { "random", &random_resource, OK, ERROR_FILE_READ_ONLY, NULL },
+    { "null", &null_resource, OK, OK, NULL },
+    { "log", &log_resource, OK, ERROR_NOT_SUPPORTED, listen_to_log },
 };
 
 static Error open_small_device(void *instance, const char *inside, unsigned how, Resource **resource)
@@ -300,8 +331,13 @@ static Error open_small_device(void *instance, const char *inside, unsigned how,
         return ERROR_FILE_NOT_FOUND;
     if (how & OPEN_NEW)
         return ERROR_FILE_EXISTS;
+    Error e = how & OPEN_WRITE ? device->to_write : device->to_read;
+    if (e != OK)
+        return e;
     *resource = device->resource;
-    return how & OPEN_WRITE ? device->to_write : device->to_read;
+    if (device->opened)
+        device->opened();
+    return OK;
 }
 
 /* ---- The part ---- */
