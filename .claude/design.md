@@ -830,10 +830,10 @@ In design since 2026-12-30 (Andre); not finished. Settled so far:
 - No test is linked into the kernel. Each is a file on the PC, which sends it over the link; the kernel puts it straight into the PSRAM where it will run, runs it with its own rights, and frees it at the end (DECISIONS "The kernel's tests are outside the kernel", "The PC sends each test over the cable").
 - It calls the kernel's functions by their addresses, which the PC fills in, and is refused by any other build of the kernel (DECISIONS "A test fits only the kernel it was built for").
 - A test that needs a start with nothing else running, or fake drivers, gets it by a restart that the PC asks for, in which only the link starts (DECISIONS "The kernel restarts empty when the PC asks").
+- The emulator does the same, and `emulator-tests` goes (DECISIONS "The emulator's tests leave the kernel too"). The programs of `test/pc/`, which test the emulator from outside, stay as they are.
 
 Open:
 - How a test reaches functions that the kernel's build leaves out because nothing in the kernel calls them.
-- Whether the emulator's tests change too (`emulator-tests`).
 - The board's limit of 5 minutes: on 2026-12-30 the full run was stopped at 301 s, with 16 tests left (`.claude/FAILURE.md`), and this design adds to it.
 
 #### The protocol
