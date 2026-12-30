@@ -473,3 +473,5 @@
       needs: ["11.4"]
     - id: "11.6"
       title: git
+    - id: "11.7"
+      title: "Add some kind of Unix shell"
