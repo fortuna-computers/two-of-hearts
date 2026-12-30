@@ -5,6 +5,7 @@
 
 #include "clock.h"
 #include "locks.h"
+#include "look.h"
 #include "part.h"
 #include "platform_limits.h"
 #include "process_internal.h"
@@ -235,6 +236,53 @@ Error process_thread_open_shared(Process *process, int number, const char *insid
                 : ERROR_FILE_NOT_FOUND;
     unlock(&processes_lock);
     return e;
+}
+
+void process_thread_sleeps(ProcessThread *thread, bool sleeps)
+{
+    if (sleeps) {
+        lock(&processes_lock);
+        thread->sleeping_since = time_now_us();
+        unlock(&processes_lock);
+    }
+    atomic_store(&thread->sleeping, sleeps);
+}
+
+LookResult process_thread_moment(const Process *process, int number, ThreadMoment *moment)
+{
+    LookWalk walk = { .left = LOOK_MOST };
+    ThreadInfo info;
+    bool locked = look_lock(&processes_lock);
+
+    const ProcessThread *t = process->threads;
+    while (look_at(&walk, t, sizeof *t) && t->number != number)
+        t = t->next;
+    LookResult result = walk.damaged ? LOOK_DAMAGED : t ? LOOK_OK : LOOK_NONE;
+    if (result == LOOK_OK) {
+        *moment = (ThreadMoment){ .thread = t->thread, .sleeping = atomic_load(&t->sleeping),
+                                  .sleeping_since = t->sleeping_since,
+                                  .wants_lock = atomic_load(&t->wants_lock) };
+        /* It can't end while it is on the list, but after a crash the address may be wrong. */
+        moment->has_position = (locked || thread_info(t->thread, &info)) &&
+                               thread_position(t->thread, &moment->position);
+    }
+    look_unlock(&processes_lock, locked);
+    return result;
+}
+
+LookResult process_thread_find(const Process *process, const Thread *thread, int *number)
+{
+    LookWalk walk = { .left = LOOK_MOST };
+    bool locked = look_lock(&processes_lock);
+
+    const ProcessThread *t = process->threads;
+    while (look_at(&walk, t, sizeof *t) && t->thread != thread)
+        t = t->next;
+    LookResult result = walk.damaged ? LOOK_DAMAGED : t ? LOOK_OK : LOOK_NONE;
+    if (result == LOOK_OK)
+        *number = t->number;
+    look_unlock(&processes_lock, locked);
+    return result;
 }
 
 bool process_thread_look(Process *process, int number, ThreadLook *look)

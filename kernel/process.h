@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "calls.h" /* HandleType */
 #include "error.h"
 #include "platform.h"
 #include "process-start.h"
@@ -99,6 +100,46 @@ typedef struct {
 
 /* The same for the threads of one program, the lowest numbers first. 0: there is no such program. */
 size_t process_threads_list(int number, ProcessThreadInfo *list, size_t size);
+
+/* ---- What a program and its threads are doing, for kshell. After parts_crashed they take no lock ---- */
+
+/* What the functions below answer. DAMAGED only after a crash. After NONE and DAMAGED what they fill in isn't
+ * to be used. */
+typedef enum { LOOK_OK, LOOK_NONE, LOOK_DAMAGED } LookResult;
+
+#define LOOK_PATH_SIZE 64 /* with the final zero; a longer path loses its beginning, for "..." */
+
+typedef struct {
+    bool paused;          /* by /proc/12/pause, not by processes_pause */
+    size_t memory;        /* bytes, all of it, as in /proc/12/info */
+    size_t pieces, pieces_memory; /* of memory_more: how many, and their bytes, which are part of memory */
+} ProcessDetails;
+LookResult process_details(int number, ProcessDetails *details);
+
+typedef struct {
+    char path[LOOK_PATH_SIZE]; /* as it was opened; "": without one */
+    HandleType type;
+    bool inherited;
+} ProcessOpenThing;
+
+/* The one with this index, from 0. LOOK_NONE: there are no more. */
+LookResult process_open_thing(int number, size_t index, ProcessOpenThing *thing);
+
+typedef enum { THREAD_WAITS_NOT, THREAD_WAITS_TIME, THREAD_WAITS_THING, THREAD_WAITS_LOCK } ThreadWait;
+
+typedef struct {
+    ThreadWait wait;
+    uint64_t since_us;         /* as time_now_us: when this wait began */
+    char path[LOOK_PATH_SIZE]; /* THING, LOCK. "": unknown */
+    size_t more;               /* THING: how many others it waits for too */
+    int holder, holder_thread; /* LOCK: who has it. 0: nobody any more; the thread of a module is 0 */
+    bool has_position;
+    uintptr_t position;        /* as in thread_position */
+} ProcessThreadDetails;
+LookResult process_thread_details(int number, int thread, ProcessThreadDetails *details);
+
+/* The path of a lock that this thread has, as it opened the thing. index: as in process_open_thing. */
+LookResult process_thread_lock(int number, int thread, size_t index, char path[LOOK_PATH_SIZE]);
 
 /* Sends "stop" to all, gives them 2 seconds to save, ends the rest by force, and waits. Paused programs
  * continue, to answer. From then on, none starts: CODE_REFUSED. */

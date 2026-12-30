@@ -1,5 +1,9 @@
 #include "locks.h"
 
+#include <string.h>
+
+#include "look.h"
+#include "process_internal.h"
 #include "resolver/places.h"
 #include "resolver/waits.h"
 
@@ -10,6 +14,7 @@ struct HeldLock {
     bool turn;              /* taken; see waits.h, which keeps the order of those that wait */
     const Process *process; /* the holder */
     const Thread *thread;   /* the same; NULL: nobody, or one that is still counted in `waiting` */
+    char path[LOOK_PATH_SIZE]; /* how the holder opened it */
     unsigned waiting;
     HeldLock *next;
 };
@@ -83,7 +88,7 @@ static Error wait_turn(HeldLock *l, uint32_t limit_ms)
     return e;
 }
 
-Error resource_lock(const Process *process, OpenResource *open, uint32_t limit_ms,
+Error resource_lock(const Process *process, OpenResource *open, const char *path, uint32_t limit_ms,
                     bool *last_holder_died)
 {
     const Thread *self = thread_self();
@@ -112,6 +117,7 @@ Error resource_lock(const Process *process, OpenResource *open, uint32_t limit_m
 
         l->process = process;
         l->thread = self;
+        look_path(l->path, path);
         *last_holder_died = *died;
         *died = false;
     }
@@ -159,4 +165,44 @@ void process_locks_released(const Process *process, const Thread *thread)
 
     while ((open = release_one(process, thread)))
         resolver_close(open);
+}
+
+/* ---- Looking ---- */
+
+LookResult locks_look_holder(const OpenResource *open, int *process, const Thread **thread)
+{
+    LookWalk walk = { .left = LOOK_MOST }, holder = { .left = 1 };
+    LookResult result = LOOK_NONE;
+    bool locked = look_lock(&list_lock);
+
+    const HeldLock *l = first;
+    while (look_at(&walk, l, sizeof *l) && l->open != open)
+        l = l->next;
+    if (walk.damaged) {
+        result = LOOK_DAMAGED;
+    } else if (l && l->thread) {
+        /* It gives its locks back before it goes away, for which it needs the lock of this list. */
+        result = look_at(&holder, l->process, sizeof *l->process) ? LOOK_OK : LOOK_DAMAGED;
+        *thread = l->thread;
+        if (result == LOOK_OK)
+            *process = l->process->number;
+    }
+    look_unlock(&list_lock, locked);
+    return result;
+}
+
+LookResult locks_look(const Process *process, const Thread *thread, size_t index, char path[LOOK_PATH_SIZE])
+{
+    LookWalk walk = { .left = LOOK_MOST };
+    bool locked = look_lock(&list_lock);
+
+    const HeldLock *l = first;
+    while (look_at(&walk, l, sizeof *l) &&
+           !(l->thread == thread && l->process == process && index-- == 0))
+        l = l->next;
+    LookResult result = walk.damaged ? LOOK_DAMAGED : l ? LOOK_OK : LOOK_NONE;
+    if (result == LOOK_OK)
+        memcpy(path, l->path, sizeof l->path);
+    look_unlock(&list_lock, locked);
+    return result;
 }

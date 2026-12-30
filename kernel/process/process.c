@@ -8,6 +8,7 @@
 #include "kernel.h"
 #include "locks.h"
 #include "log.h"
+#include "look.h"
 #include "module.h"
 #include "names.h"
 #include "part.h"
@@ -727,6 +728,39 @@ size_t processes_list(ProcessInfo *list, size_t size)
     if (locked)
         unlock(&processes_lock);
     return count;
+}
+
+LookResult process_use_to_look(int number, Process **process)
+{
+    LookWalk walk = { .left = MOST_LISTED };
+
+    if (!atomic_load(&initialized))
+        return LOOK_NONE;
+    bool locked = look_lock(&processes_lock);
+    Process *p = processes;
+    while (look_at(&walk, p, sizeof *p) && p->number != number)
+        p = p->next;
+    LookResult result = walk.damaged ? LOOK_DAMAGED : p ? LOOK_OK : LOOK_NONE;
+    if (result == LOOK_OK && locked)
+        p->users++;
+    look_unlock(&processes_lock, locked);
+    *process = p;
+    return result;
+}
+
+void process_leave_looked(Process *process)
+{
+    if (!part_after_crash())
+        process_leave(process);
+}
+
+void process_look_details(const Process *process, bool *paused, size_t *memory)
+{
+    bool locked = look_lock(&processes_lock);
+
+    *paused = process->paused;
+    *memory = process->memory;
+    look_unlock(&processes_lock, locked);
 }
 
 Process *process_use(int number)

@@ -6,6 +6,7 @@
 #include <stddef.h>
 
 #include "error.h"
+#include "process.h"
 
 typedef struct Process Process;
 typedef struct MemoryPiece MemoryPiece;
@@ -21,6 +22,9 @@ void memory_more_init(void);
  * memory_limit doesn't allow it. ERROR_NO_MEMORY: not even PROGRAM_MEMORY_FIRST, or, with memory
  * protection, no area left; then the other two don't change. In any thread, while the program runs. */
 Error process_memory_more(Process *process, void **address, size_t *size);
+
+/* How many it has, and their bytes. */
+LookResult memory_more_look(const Process *process, size_t *pieces, size_t *bytes);
 
 /* Once none of its threads runs its code any more. */
 void process_memory_free(Process *process);

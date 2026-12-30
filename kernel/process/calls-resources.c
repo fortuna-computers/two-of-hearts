@@ -85,9 +85,9 @@ long call_res_wait(ProcessThread *thread, const long args[6])
     uint32_t limit_ms = (uint32_t)args[2];
 
     if (count <= 0 || count > WAIT_MOST) { /* nothing to copy, and perhaps wrong */
-        atomic_store(&thread->sleeping, true);
+        process_thread_sleeps(thread, true);
         Error slept = process_res_wait(thread->process, NULL, count, limit_ms);
-        atomic_store(&thread->sleeping, false);
+        process_thread_sleeps(thread, false);
         return slept;
     }
     size_t size = (size_t)count * sizeof *waits;
@@ -213,7 +213,12 @@ long call_res_lock(ProcessThread *thread, const long args[6])
         return 0;
     Error e = handle_begin_any(thread->process, args[0], &type, &open);
     if (e == OK) {
-        e = resource_lock(thread->process, resource_of(type, open), (uint32_t)args[1], &died);
+        OpenResource *resource = resource_of(type, open);
+
+        atomic_store(&thread->wants_lock, resource);
+        e = resource_lock(thread->process, resource, handle_path(thread->process, args[0]), (uint32_t)args[1],
+                          &died);
+        atomic_store(&thread->wants_lock, NULL);
         handle_end(thread->process, args[0]);
     }
     if (to)

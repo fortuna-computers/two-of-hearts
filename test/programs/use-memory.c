@@ -155,6 +155,18 @@ static int areas(char *path)
     return 0;
 }
 
+/* Two pieces, which stay until the test ends it. */
+static int keep_two(void)
+{
+    void *address;
+    size_t size;
+
+    NEED(memory_more(&address, &size) == OK && memory_more(&address, &size) == OK);
+    LOG("waiting");
+    sleep_ms(FOREVER);
+    return __LINE__;
+}
+
 static int crash(char which)
 {
     void *address;
@@ -178,6 +190,7 @@ int main(int argc, char **argv)
     case 'a': return take_all(argv[2][0]);
     case 'l': return limited(argv[2]);
     case 'n': return areas(argv[2]);
+    case 't': return keep_two();
     case 'b': return crash(argv[2][0]);
     case 'w':
         LOG("waiting");

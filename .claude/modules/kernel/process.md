@@ -27,6 +27,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/process/names.h`, `.c` | The names that programs registered: the list, and their links and folders in `/proc` |
 | `kernel/process/folder.c` | `/proc`: the list of numbers, `12/info`, `12/settings`, `12/pause`, and removing a number. The pause itself is `process_change_pause`, in `process.c`. The rest of what a program's folder has goes here |
 | `kernel/process/threads.c` | The threads of a program: starting them, what each does at its end, and looking at them. The last to leave calls `process_over` of `process.c` |
+| `kernel/process/look.h`, `.c` | What a program and its threads are doing, for kshell, also after a crash: `process_details` and the three after it, and how the other files let it look at their lists |
 | `kernel/process/threads-folder.c` | `/proc/12/threads` |
 | `kernel/process/owned-folder.h`, `.c` | The `shared` of a program or thread: made by the first open, ended once. What is in it is `kernel/ipc.c`'s |
 | `kernel/process/program-memory.h`, `.c` | `copy_in`, `copy_out`, `copy_text_in`, `copy_path_in`: what comes from a program's memory and goes to it |
@@ -48,6 +49,8 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/kernel/process-blocks.c` | The calls for blocks and what they map, with `use-blocks.c` of `test/programs/` |
 | `test/kernel/process-waiting.c`, `process-locks.c` | `res_wait` and `res_flush`, with `use-waits.c`; the locks, with `use-locks.c` and with threads of the kernel; only in the emulator |
 | `test/kernel/memory-more.c` | `memory_more`, with `use-memory.c`; only in the emulator |
+| `test/kernel/process-look.c`, `test/kernel/look-tests.h` | `process_details` and the others, with `use-locks.c`, `use-waits.c`, `use-threads.c` and `use-memory.c`; only in the emulator |
+| `test/pc/look-crash.c` | The same after a crash, with each lock taken and with damaged lists; run by `test/pc/crashes.sh` |
 | `test/kernel/process-info.c` | `res_info` and `block_from_stream`, with `use-info.c`; only in the emulator |
 | `test/kernel/program-tests.h` | Starts one test program many times, with a letter for what it does |
 | `test/kernel/process-inherited.c` | What programs inherit, with `inherit.c` of `test/programs/` |

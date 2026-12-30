@@ -33,7 +33,7 @@ static OpenResource *open_thing(const char *path)
 
 static Error try_lock(OpenResource *open, bool *died)
 {
-    return resource_lock(&own, open, 0, died);
+    return resource_lock(&own, open, "", 0, died);
 }
 
 /* ---- Threads of the kernel ---- */
@@ -53,7 +53,7 @@ static void wait_for_it(void *arg)
     Waiting *w = arg;
     bool died;
 
-    w->error = resource_lock(&own, w->open, w->limit_ms, &died);
+    w->error = resource_lock(&own, w->open, "", w->limit_ms, &died);
     if (w->error == OK) {
         w->place = atomic_fetch_add(&got_it, 1);
         CHECK(!died && resource_unlock(w->open) == OK);
@@ -113,7 +113,7 @@ static void test_which(void)
 
     /* Only those of the thread or process that ended. */
     static const Process another = { .name = "another", .number = 78 };
-    CHECK(resource_lock(&another, other, 0, &died) == OK && try_lock(file, &died) == OK);
+    CHECK(resource_lock(&another, other, "", 0, &died) == OK && try_lock(file, &died) == OK);
     process_locks_released(&another, NULL);
     CHECK(resource_unlock(other) == ERROR_BAD_REQUEST && try_lock(other, &died) == OK && died);
     CHECK(resource_unlock(other) == OK && try_lock(other, &died) == OK && !died);
@@ -142,7 +142,7 @@ static void use_locks(void *arg)
     for (int i = 0; i < ROUNDS / THREADS; i++) {
         random = random * 1103515245 + 12345;
         int which = (int)((random >> 16) % THINGS);
-        Error e = resource_lock(&own, things[which], (random >> 20) % 4 ? FOREVER : 0, &died);
+        Error e = resource_lock(&own, things[which], "", (random >> 20) % 4 ? FOREVER : 0, &died);
 
         CHECK(e == OK || e == ERROR_TIME_LIMIT);
         if (e != OK)

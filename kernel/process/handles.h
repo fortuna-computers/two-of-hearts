@@ -10,6 +10,7 @@
 #include "calls.h" /* HandleType */
 #include "error.h"
 #include "platform.h"
+#include "process.h"
 
 typedef struct Process Process;
 typedef struct ProcessThread ProcessThread;
@@ -121,6 +122,14 @@ bool memory_stack_is_held(const Process *process);
  * NULL: nothing. thread is only compared. */
 Shared *handle_used_by(const Process *process, const Thread *thread);
 const char *shared_path(const Shared *shared);
+
+/* What the call that this thread is in uses, for kshell: the path of the first, and how many others.
+ * LOOK_NONE: nothing. */
+LookResult handles_look_used(const Process *process, const Thread *thread, char path[LOOK_PATH_SIZE],
+                             size_t *more);
+
+/* process_open_thing. */
+LookResult handles_look(const Process *process, size_t index, ProcessOpenThing *thing);
 
 /* ---- */
 

@@ -31,7 +31,7 @@ struct Waiter {
     int count;
     bool woken; /* since the last waits_sleep */
     bool over;  /* no more sleeping: the limit has passed */
-    uint64_t end_us;
+    uint64_t start_us, end_us;
     Waiter *next;
 };
 
@@ -55,6 +55,10 @@ void turn_end(bool *turn);
 
 /* Whether this thread is between waits_begin and waits_end. It is only compared. */
 bool waits_has(const Thread *thread);
+
+/* The same, and since when. After parts_crashed it takes no lock, and *damaged says whether the list was
+ * damaged before the thread was found. */
+bool waits_since(const Thread *thread, uint64_t *since_us, bool *damaged);
 
 /* stopped says whether the program of this thread is being stopped. It is asked before each sleep,
  * without locks; whoever stops a program wakes its thread afterwards. */

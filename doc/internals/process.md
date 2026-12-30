@@ -588,6 +588,10 @@ answers `ERROR_GONE`, until somebody registers a name in it again.
 - [`processes_pause`](#processes_pause): pauses all (with `processes_resume`).
 - [`processes_list`](#processes_list): describes them.
 - [`process_threads_list`](#process_threads_list): describes the threads of one.
+- [`process_details`](#process_details): the pause and the memory of one.
+- [`process_open_thing`](#process_open_thing): what one has open.
+- [`process_thread_details`](#process_thread_details): what a thread waits for, and where it is.
+- [`process_thread_lock`](#process_thread_lock): the locks that a thread has.
 - [`processes_end`](#processes_end): lets all save, and ends them, before the computer stops.
 
 ## processes_init
@@ -955,6 +959,177 @@ How many threads there are, even if they don't all fit. 0 if there is no such pr
 ### Notes
 
 After [`parts_crashed`](parts.md#parts_crashed) it takes no lock, as `processes_list`.
+
+## process_details
+
+### Synopsis
+
+```c fragment
+typedef enum { LOOK_OK, LOOK_NONE, LOOK_DAMAGED } LookResult;
+
+typedef struct {
+    bool paused;
+    size_t memory;
+    size_t pieces, pieces_memory;
+} ProcessDetails;
+
+LookResult process_details(int number, ProcessDetails *details);
+```
+
+### Description
+
+Tells more of one program or module than `processes_list`. It and the next three are for kshell, and also work after a
+crash:
+
+- `paused`: by [`/proc/12/pause`](#pausing-one). A pause by [`processes_pause`](#processes_pause) doesn't count.
+- `memory`: in bytes, the same as in `/proc/12/info`.
+- `pieces`, `pieces_memory`: how many pieces [`memory_more`](#more-memory) gave it, and their bytes, which are part of
+  `memory`.
+
+### Parameters
+
+- `number`: the program's.
+- `details`: where the answer goes.
+
+### Return value
+
+- `LOOK_OK`
+- `LOOK_NONE`: there is no such program.
+- `LOOK_DAMAGED`: a list or a text of the kernel can't be read. Only after a crash.
+
+What was filled in is only to be used after `LOOK_OK`.
+
+### Notes
+
+After [`parts_crashed`](parts.md#parts_crashed) it takes no lock, and checks all before reading it.
+
+## process_open_thing
+
+### Synopsis
+
+```c fragment
+#define LOOK_PATH_SIZE 64
+
+typedef struct {
+    char path[LOOK_PATH_SIZE];
+    HandleType type;
+    bool inherited;
+} ProcessOpenThing;
+
+LookResult process_open_thing(int number, size_t index, ProcessOpenThing *thing);
+```
+
+### Description
+
+Tells one of the things that a program or module [has open](#what-a-program-has-open):
+
+- `path`: as it was opened, or `""` if it was opened without one. One of more than 63 bytes loses its beginning: it is
+  `...` and the end, which never begins in the middle of a character.
+- `type`: `HANDLE_STREAM`, `HANDLE_BLOCK`, `HANDLE_DATABASE`, or `HANDLE_KEYS` for a listing.
+- `inherited`: it came [with the start](#what-a-program-inherits) of the program.
+
+### Parameters
+
+- `number`: the program's.
+- `index`: which one, from 0.
+- `thing`: where the answer goes.
+
+### Return value
+
+- `LOOK_OK`
+- `LOOK_NONE`: there is no such program, or it has no more things open.
+- `LOOK_DAMAGED`: a list or a text of the kernel can't be read. Only after a crash.
+
+What was filled in is only to be used after `LOOK_OK`.
+
+### Notes
+
+If the program opens or closes something between two calls, a thing may come twice or not at all.
+
+After [`parts_crashed`](parts.md#parts_crashed) it takes no lock, and checks all before reading it.
+A damaged thing doesn't hide those after it.
+
+## process_thread_details
+
+### Synopsis
+
+```c fragment
+typedef enum { THREAD_WAITS_NOT, THREAD_WAITS_TIME, THREAD_WAITS_THING, THREAD_WAITS_LOCK } ThreadWait;
+
+typedef struct {
+    ThreadWait wait;
+    uint64_t since_us;
+    char path[LOOK_PATH_SIZE];
+    size_t more;
+    int holder, holder_thread;
+    bool has_position;
+    uintptr_t position;
+} ProcessThreadDetails;
+
+LookResult process_thread_details(int number, int thread, ProcessThreadDetails *details);
+```
+
+### Description
+
+Tells what a thread of a program is waiting for, and where it is:
+
+- `wait`: nothing, only time ([res_wait](calls.md#call-36-res_wait) without streams), something that is open, or a
+  [lock](#locks).
+- `since_us`: when this wait began, as [`time_now_us`](platform.md#time_now_us). Each call to the kernel is a new wait.
+- `path`: of what it waits for, cut as in [`process_open_thing`](#process_open_thing). `""` if it isn't known, as while
+  something is being opened.
+- `more`: of several things, how many there are besides that of `path`.
+- `holder`, `holder_thread`: the numbers of the program and the thread that have the lock. `holder` is 0 if nobody has it
+  any more. `holder_thread` is 0 if a module has it.
+- `position`: as in [`thread_position`](platform.md#thread_position), if `has_position`.
+
+### Parameters
+
+- `number`, `thread`: the program's, and the thread's in it.
+- `details`: where the answer goes.
+
+### Return value
+
+- `LOOK_OK`
+- `LOOK_NONE`: there is no such program or thread. A module has no threads.
+- `LOOK_DAMAGED`: a list or a text of the kernel can't be read. Only after a crash.
+
+What was filled in is only to be used after `LOOK_OK`.
+
+### Notes
+
+After [`parts_crashed`](parts.md#parts_crashed) it takes no lock, and checks all before reading it.
+
+## process_thread_lock
+
+### Synopsis
+
+```c fragment
+LookResult process_thread_lock(int number, int thread, size_t index, char path[LOOK_PATH_SIZE]);
+```
+
+### Description
+
+Tells the path of one of the [locks](#locks) that a thread has: the one with which it opened the thing, also if it has
+closed it since. It is cut as in [`process_open_thing`](#process_open_thing).
+
+### Parameters
+
+- `number`, `thread`: the program's, and the thread's in it.
+- `index`: which lock, from 0, in no special order.
+- `path`: where the answer goes.
+
+### Return value
+
+- `LOOK_OK`
+- `LOOK_NONE`: there is no such program or thread, or it has no more locks.
+- `LOOK_DAMAGED`: a list or a text of the kernel can't be read. Only after a crash.
+
+What was filled in is only to be used after `LOOK_OK`.
+
+### Notes
+
+After [`parts_crashed`](parts.md#parts_crashed) it takes no lock, and checks all before reading it.
 
 ## processes_end
 

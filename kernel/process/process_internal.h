@@ -10,6 +10,7 @@
 #include "memory-more.h"
 #include "owned-folder.h"
 #include "process.h"
+#include "resolver.h"
 #include "resolver/resource.h"
 #include "signals.h"
 
@@ -26,12 +27,14 @@ struct ProcessThread {
     size_t memory;         /* bytes: its stacks. 0 in the main one: Process.memory has them */
     long call;             /* the number of the call it is in; only for itself */
     atomic_bool sleeping;  /* in a res_wait for nothing */
+    _Atomic(const OpenResource *) wants_lock; /* in a res_lock for this. Only compared */
     HeldMemory held[HELD_MOST]; /* only for handles.c */
     int held_count;
 
     /* These need the lock of the list of programs. */
     Thread *thread;
     ProcessThread *next;   /* by number */
+    uint64_t sleeping_since; /* as time_now_us; of the last time that `sleeping` was true */
     OwnedFolder shared;    /* /proc/12/threads/2/shared */
 };
 
@@ -160,6 +163,9 @@ typedef struct {
 /* False if it has ended, and then there is nothing to leave. */
 bool process_thread_look(Process *process, int number, ThreadLook *look);
 
+/* This thread begins to wait in a res_wait for nothing, or has ended it. */
+void process_thread_sleeps(ProcessThread *thread, bool sleeps);
+
 /* The first with a larger number, and when it started. 0: none. */
 int process_thread_next(const Process *process, int number, int64_t *started);
 
@@ -179,6 +185,28 @@ const char *process_path_in_shared(const char *rest);
 /* threads-folder.c: the folder's open, for what comes after /proc/12/threads. The program has one user more
  * already, which becomes the resource, or is gone after an error. */
 Error process_threads_open(Process *process, const char *inside, unsigned how, Resource **resource);
+
+/* ---- For look.c, also after a crash, and then without locks ---- */
+
+/* As process_use and process_leave. After a crash it has no user more, and nothing is freed. */
+LookResult process_use_to_look(int number, Process **process);
+void process_leave_looked(Process *process);
+
+void process_look_details(const Process *process, bool *paused, size_t *memory);
+
+/* What one of its threads is doing at this moment. */
+typedef struct {
+    const Thread *thread; /* only to compare */
+    bool sleeping;
+    uint64_t sleeping_since;
+    const OpenResource *wants_lock; /* only to compare; NULL: none */
+    bool has_position;
+    uintptr_t position;
+} ThreadMoment;
+LookResult process_thread_moment(const Process *process, int number, ThreadMoment *moment);
+
+/* The number of the one that this is. LOOK_NONE: it has left. */
+LookResult process_thread_find(const Process *process, const Thread *thread, int *number);
 
 /* ---- For its folder ---- */
 

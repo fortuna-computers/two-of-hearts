@@ -345,7 +345,7 @@ static void test_forget(void)
     CHECK(process_stream_open(module, "/tmp/kept", OPEN_WRITE | OPEN_CREATE, 0, &file) == OK);
     CHECK(process_stream_write(module, file, "kept", 4, &written, 0) == OK);
     CHECK(resolver_open("/tmp/kept", OPEN_READ, &locked) == OK);
-    CHECK(resource_lock(module, locked, 0, &died) == OK && !died);
+    CHECK(resource_lock(module, locked, "", 0, &died) == OK && !died);
 
     int stays = start_child(false, "z", "0"), simple = start_child(true, "z", "0");
     int ignores = start_child(true, "i", "0");
@@ -367,7 +367,7 @@ static void test_forget(void)
     CHECK(process_close(module, keys, HANDLE_KEYS) == ERROR_BAD_REQUEST);
     CHECK(process_close(module, file, HANDLE_STREAM) == ERROR_BAD_REQUEST);
     CHECK(resource_unlock(locked) == ERROR_BAD_REQUEST);
-    CHECK(resource_lock(module, locked, 0, &died) == OK && died && resource_unlock(locked) == OK);
+    CHECK(resource_lock(module, locked, "", 0, &died) == OK && died && resource_unlock(locked) == OK);
     resolver_close(locked);
     CHECK(stream_write(other, "late", 4, NULL, 0) == ERROR_GONE && stream_close(other) == OK);
 

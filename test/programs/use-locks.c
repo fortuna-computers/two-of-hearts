@@ -90,6 +90,37 @@ static int take(const char *path, uint32_t limit_ms)
     return died;
 }
 
+/* ---- For kshell to look at ---- */
+
+/* Takes the lock and keeps it. path: of the same file as main's, but another path. */
+static void take_and_sleep(void *path)
+{
+    Block *b;
+
+    if (block_open(path, OPEN_READ, &b) == OK && res_lock(HANDLE(b), FOREVER, NULL) == OK)
+        sleep_ms(FOREVER);
+}
+
+/* Holds two locks, while a thread waits for that of `path`. With each byte from the pipe it gives one back. */
+static int hold_two(const char *path, char *link)
+{
+    Stream *pipe, *other;
+    Block *b;
+    char byte;
+
+    NEED(stream_open("/shared/pipe", OPEN_READ, &pipe, 0) == OK);
+    NEED(block_open(path, OPEN_READ, &b) == OK && res_lock(HANDLE(b), 0, NULL) == OK && block_close(b) == OK);
+    NEED(stream_open("/tmp/other", OPEN_READ, &other, 0) == OK && res_lock(HANDLE(other), 0, NULL) == OK);
+    LOG(""); /* before the thread: see log_text */
+    NEED(thread_start("taker", take_and_sleep, link, 0, NULL) == OK);
+    LOG("waiting");
+    NEED(stream_read(pipe, &byte, 1, NULL, FOREVER) == OK && res_unlock(HANDLE(other)) == OK);
+    NEED(stream_read(pipe, &byte, 1, NULL, FOREVER) == OK);
+    NEED(block_open(path, OPEN_READ, &b) == OK && res_unlock(HANDLE(b)) == OK);
+    sleep_ms(FOREVER);
+    return __LINE__;
+}
+
 static int number_in(const char *text)
 {
     int number = 0;
@@ -111,6 +142,7 @@ int main(int argc, char **argv)
     case 'h': return hold(path, more[0]);
     case 't': return take(path, 0);
     case 'w': return take(path, FOREVER);
+    case 'k': return hold_two(path, argv[3]);
     }
     return -1;
 }

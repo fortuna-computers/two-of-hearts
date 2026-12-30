@@ -6,6 +6,7 @@
 #include "database.h"
 #include "kernel.h"
 #include "log.h"
+#include "look.h"
 #include "process_internal.h"
 #include "stream.h"
 
@@ -228,6 +229,59 @@ Shared *handle_used_by(const Process *process, const Thread *thread)
 const char *shared_path(const Shared *shared)
 {
     return shared->path;
+}
+
+LookResult handles_look_used(const Process *process, const Thread *thread, char path[LOOK_PATH_SIZE],
+                             size_t *more)
+{
+    LookWalk walk = { .left = LOOK_MOST };
+    const Shared *first = NULL;
+    size_t count = 0;
+    bool locked = look_lock(&handles_lock);
+
+    for (const HandleUse *use = uses; look_at(&walk, use, sizeof *use); use = use->next)
+        if (use->process == process && use->thread == thread && use->shared) {
+            first = use->shared;
+            count++;
+        }
+    LookResult result = walk.damaged ? LOOK_DAMAGED : first ? LOOK_OK : LOOK_NONE;
+    if (result == LOOK_OK && !look_path(path, first->path))
+        result = LOOK_DAMAGED;
+    look_unlock(&handles_lock, locked);
+    if (result == LOOK_OK)
+        *more = count - 1;
+    return result;
+}
+
+/* With the lock held, or after a crash. */
+static LookResult look_at_place(const HandlePlace *place, ProcessOpenThing *thing)
+{
+    LookWalk walk = { .left = 1 };
+    const Shared *shared = place->shared;
+
+    if (!look_at(&walk, shared, sizeof *shared) || shared->type < HANDLE_STREAM ||
+        shared->type > HANDLE_KEYS || !look_path(thing->path, shared->path))
+        return LOOK_DAMAGED;
+    thing->type = shared->type;
+    thing->inherited = place->inherited;
+    return LOOK_OK;
+}
+
+LookResult handles_look(const Process *process, size_t index, ProcessOpenThing *thing)
+{
+    const Handles *handles = &process->handles;
+    LookWalk walk = { .left = 1 };
+    LookResult result = LOOK_NONE;
+    bool locked = look_lock(&handles_lock);
+
+    if (handles->size > MOST_PLACES ||
+        (handles->size && !look_at(&walk, handles->places, handles->size * sizeof *handles->places)))
+        result = LOOK_DAMAGED;
+    for (size_t i = 0; result == LOOK_NONE && i < handles->size; i++)
+        if (handles->places[i].shared && index-- == 0)
+            result = look_at_place(&handles->places[i], thing);
+    look_unlock(&handles_lock, locked);
+    return result;
 }
 
 /* ---- For the calls ---- */

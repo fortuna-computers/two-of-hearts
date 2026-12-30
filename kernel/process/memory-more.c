@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "look.h"
 #include "platform.h"
 #include "platform_limits.h"
 #include "process_internal.h"
@@ -75,11 +76,26 @@ Error process_memory_more(Process *process, void **address, size_t *size)
     return OK;
 }
 
+LookResult memory_more_look(const Process *process, size_t *pieces, size_t *bytes)
+{
+    LookWalk walk = { .left = LOOK_MOST };
+    bool locked = look_lock(&pieces_lock);
+
+    *pieces = *bytes = 0;
+    for (const MemoryPiece *p = process->pieces.last; look_at(&walk, p, sizeof *p); p = p->next) {
+        ++*pieces;
+        *bytes += p->size;
+    }
+    look_unlock(&pieces_lock, locked);
+    return walk.damaged ? LOOK_DAMAGED : LOOK_OK;
+}
+
 void process_memory_free(Process *process)
 {
+    lock(&pieces_lock); /* for memory_more_look */
     MemoryPiece *piece = process->pieces.last;
-
     process->pieces.last = NULL;
+    unlock(&pieces_lock);
     while (piece) {
         MemoryPiece *next = piece->next;
 

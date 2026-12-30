@@ -820,3 +820,7 @@
 - id: "6"
   title: Emulator and its kernel drivers
   done: 2026-12-30
+- id: "4.3.9.2"
+  title: "`process` tells kshell what a program and its threads wait for, hold and have open, also after a crash"
+  parent: "4.3.9"
+  done: 2026-12-30

@@ -193,7 +193,7 @@ static void test_threads(void)
         CHECK(end.reason == PROCESS_FINISHED && end.result == 5);
         if (end.result != 5)
             log_error("test", "threads %s: line %d", ways[i], end.result);
-        CHECK(resource_lock(&own, open, 0, &died) == OK && died && resource_unlock(open) == OK);
+        CHECK(resource_lock(&own, open, "", 0, &died) == OK && died && resource_unlock(open) == OK);
         resolver_close(open);
     }
 }

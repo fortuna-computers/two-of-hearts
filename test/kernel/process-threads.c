@@ -48,7 +48,7 @@ static bool lock_was_left(void)
     bool died = false;
 
     CHECK(resolver_open(FILE_PATH, OPEN_READ, &open) == OK);
-    CHECK(resource_lock(&own, open, 0, &died) == OK && resource_unlock(open) == OK);
+    CHECK(resource_lock(&own, open, "", 0, &died) == OK && resource_unlock(open) == OK);
     resolver_close(open);
     return died;
 }
