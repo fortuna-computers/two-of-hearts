@@ -219,13 +219,17 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
   - The emulator's option `--no-framebuffer` makes it behave as a separate card. Why: without it, the ways of drawing for such a card could never be tested. Kshell then has no screen, only the terminal, until the text mode (14.5).
   - The emulator gets the game rectangle with the game mode (14.3); 14.2 only settles its call.
 
+- **2026-12-30, The text mode is for kshell, and for the shell until there is a window manager (14.4).** (Andre.) It isn't the way text programs run once the GUI exists: that is still a terminal window. Changes DECISIONS "No dumb terminal and no text mode".
+
+- **2026-12-30, On the Nano, the text mode makes each line of the picture from the characters (14.4).** (Andre, Claude's idea.) As old PCs did: the lookup that fills the line buffers reads a grid of characters and the font, not a framebuffer. Why: the picture underneath stays untouched while kshell is open, and after a crash no memory for a framebuffer has to be found. By calculation the grid takes about 10 KB at 960x540 with 2 bytes per character (137x38), and the font 9 KB. It depends on a test on the board (14.15): the time per line isn't measured.
+
 - **2026-12-30, What the driver supports: 960x540, and 320x240 on both shapes of monitor.** (Andre.) 960x540 because it was tested (2.2.4, 2.2.5). Games are always 320x240, for now: at 2x on a 640x480 signal on 4:3, and at 2x inside 960x540 on widescreen, with black bars all around. Why: one size for every game, sharp pixels, and no change of signal on widescreen when a game opens. Rejected: inside 848x480 (bars only at the sides, but not sharp on a 1080p monitor); 360x270 (an unusual size that doesn't fill 4:3). Replaces the game mode of 320x180.
 
 - **2026-12-30, Other video hardware may be much more modest, or better.** (Andre.) The minimum isn't defined; perhaps 320x200 with 2 bits per pixel, if it doesn't make much extra work. Some day 1024x768 with 16 bits, perhaps with an FPGA. Neither is to be supported now, only kept in mind; 16 bits, which has no palette and changes all the drawing code, waits for that hardware.
 
 ## Open design questions
 
-- **A text mode in the driver.** Andre wants it (2026-12-30), in the driver and not in the module, so that each implementation chooses its own way to show text. Kshell will use it (Andre, the same day). It has its own design session (14.4). It goes against DECISIONS "No dumb terminal and no text mode", which that session updates.
+- **A text mode in the driver.** Andre wants it (2026-12-30), in the driver and not in the module, so that each implementation chooses its own way to show text. Kshell will use it (Andre, the same day). Its design session (14.4) is under way (what is settled: "Decisions" above). It goes against DECISIONS "No dumb terminal and no text mode", which that session updates.
 
 - **Video on a separate or weaker card**: `.claude/video-card.md`. Until the code changes (14.2), the entries "The screen driver's calls" and "One framebuffer, shared with kshell" (DECISIONS) still hold.
 - **A windowed game where the driver has no game rectangle.** The module copies it, but showing at 2x is the driver's work, never the module's (both 2026-12-30, above). So is it shown at its own size, 320x240, or does `copy` get a 2x option? To settle with the windows (14.10).
