@@ -290,6 +290,7 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 
 - 2026-12-30: all mice are one stream, `/dev/mouse/events`, which the PC can also write, with positions (7.12.3, `kernel/input/mouse.c`; `doc/internals/input.md`), and `set input.speed 50`. On both, on the Nano only with fake mice. The idle kernel took 139 KB of 165.
 - 2026-12-30: kshell types with the layout chosen in `input`, dead keys and Num Lock too (7.12.5; `doc/user/kshell.md` "Keyboard"). Its keyboard was tried only in the emulator, until the Nano has one (5.7.3, 5.8.5). The board has the test build: `make nano-flash` puts the OS back.
+- 2026-12-30: programs beep with `beep()` and hand over their own instrument with `instrument_to_midi` (10.1; `doc/internals/audio.md` "From a program", `kernel/instrument.h`). `library/`, the libraries for programs, has its first one. No board run: the test is only for the emulator.
 
 ## Next
 - **Two tests failed once each (14.2, 2026-12-30)**, both passing when run again: `test/pc/network` under `make test-memory` (`network_serve` on port 80 refused), and `test/pc/kshell-crash`, scenario `picture`, under `make test` with the PC's load near 20. The second may be the hang that 14.5 found and fixed: the test's watcher saved its screenshot before it reported, and the save could hang.
