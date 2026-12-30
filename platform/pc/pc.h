@@ -178,6 +178,11 @@ extern BluetoothDriver bt_driver;
 /* Before anything else of the screen. */
 void graphics_init(void);
 
+/* As a screen whose framebuffer the CPU can't reach, such as a separate video card: from the
+ * next graphics_set_mode on, no mode says `framebuffer`, no address is given and the crash call
+ * answers ERROR_NOT_SUPPORTED. The picture is still shown and in screenshots. */
+void graphics_hide_framebuffer(bool hidden);
+
 /* What the screen shows now: three bytes per pixel (red, green, blue), without gaps. Free rgb
  * with free(). False if no mode has been set, or without memory. */
 typedef struct {

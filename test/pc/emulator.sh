@@ -78,6 +78,7 @@ refuse 2 'Usage:' --unknown
 refuse 2 'Usage:' --dir
 refuse 2 'unexpected argument: extra' extra
 refuse 0 'Usage:' --help
+refuse 0 '--no-framebuffer' --help
 
 # The SD card. A refused one is tried in a folder of its own, since the first emulator is running.
 card=$tmp/card.img
@@ -173,6 +174,15 @@ wait_line() {
     done
     fail "$1: no \"$2\" in: $(cat "$tmp/$1.log")"
 }
+
+# A screen whose framebuffer the CPU can't reach: kshell shows only in the terminal.
+start hidden --no-card --no-framebuffer
+wait_line hidden 'kshell: PC screen: no framebuffer: kshell shows only in the terminal'
+output=$(scripts/pc-link.py --dir "$tmp/hidden" kshell help 2>&1)
+[[ $output == *'help'* ]] || fail "no answer from kshell without a framebuffer: $output"
+grep -q 'ERROR' "$tmp/hidden.log" && fail "an error with --no-framebuffer: $(cat "$tmp/hidden.log")"
+[ "$(grep -c 'no framebuffer' "$tmp/hidden.log")" -eq 1 ] || fail "said twice: no framebuffer"
+stop $pid hidden INT
 
 # --program
 start hello --program "$PROGRAMS/hello.prog"

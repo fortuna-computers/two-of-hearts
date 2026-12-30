@@ -195,7 +195,6 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
   - Two pictures are optional: the driver says whether it has them, and the applications follow. Why: two pictures of 320x240 take 154 KB, more than a small card may have. (Andre.)
   - Showing something at 2x is the driver's work, never the module's: the pixels go to it at their own size. Why: a game of 320x240 at 60 frames/s is then 4.6 MB/s instead of 18.4, which neither the Nano's copies nor a card over SPI could take. On the Nano it needs the palette lookup to double (below, to test). (Andre.)
   - The palette may be fixed: some cards can't change it. (Andre.) So setting the palette is optional too.
-  - Until 14.2 changes it, `kernel/devices/graphics.h` has the older interface.
 
 - **2026-12-30, The framebuffer's address stays, as optional, and the game library hides the difference (14.2).** (Andre.) A game draws straight into the framebuffer where the hardware has one that the CPU reaches, and otherwise in its own buffer, shown with `copy`. The game library that we will build chooses, so the games themselves have one way to draw. Why: no copy per frame on the Nano, which for a full-screen game at 60 frames/s would take, by calculation from 2.2.5, about 9% of the core that runs programs and 4.6 of the 9 MB/s allowed on widescreen. Rejected: no address at all, everything through `copy` (Claude's pick, for one way to draw at every level).
 
@@ -269,7 +268,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 ## Open design questions
 
 - **Which module has the terminal** (7.30): a new one or an existing one, and its name. Also how the keys reach the shell while there is no window manager.
-- **Video on a separate or weaker card**: `.claude/video-card.md`. Until the code changes, the entries "The screen driver's calls" (14.2) and "One framebuffer, shared with kshell" (14.5, on the Nano 14.8) of DECISIONS still hold.
+- **Video on a separate or weaker card**: `.claude/video-card.md`. Until the code changes, the entry "One framebuffer, shared with kshell" of DECISIONS still holds (14.5, on the Nano 14.8).
 - **A windowed game where the driver has no game rectangle.** The module copies it, but showing at 2x is the driver's work, never the module's (both 2026-12-30, above). So is it shown at its own size, 320x240, or does `copy` get a 2x option? To settle with the windows (14.10).
 - **Where the settings of the old Ctrl+F12 menu go**: the terminal's (font, cursor, colors, bell), the monitor's shape, the keyboard layout, Wi-Fi and Bluetooth pairing. Applications in the GUI; with the window manager. The first Bluetooth keyboard needs a way to be paired without one.
 - **The signal of the game mode.** Settled above for 4:3 and 960x540. Left: a widescreen monitor that only takes 848x480 (320x240 at 2x fits there, with bars at the sides), and trying 640x480 on the monitor.

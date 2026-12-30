@@ -21,6 +21,8 @@ static Device *get(void)
     return d;
 }
 
+static atomic_bool hidden; /* the framebuffer */
+
 static void added_event(Device *d)
 {
     Framebuffer f;
@@ -28,6 +30,7 @@ static void added_event(Device *d)
 
     /* A module may use the screen from its first moment. */
     CHECK(graphics_set_mode(d, 800, 600, 256, 1, &f) == OK);
+    CHECK((f.pixels == NULL) == atomic_load(&hidden));
     CHECK(graphics_fill(d, 0, &all, 1) == OK);
     lock(&module_lock);
     current = d;
@@ -121,12 +124,15 @@ static void test_modes(void)
     CHECK(graphics_modes(d, list, 8, &count) == OK && count == 3);
     for (unsigned i = 0; i < count; i++) {
         CHECK(list[i].monitor == MONITOR_ACCEPTS);
+        CHECK(list[i].framebuffer && list[i].two_pictures && list[i].changes_palette);
+        CHECK(!list[i].game_rectangle);
         CHECK(graphics_set_mode(d, list[i].width, list[i].height, 256, 2, &f) == OK);
         CHECK(f.bytes_per_line >= list[i].width && f.pixels && f.second);
         CHECK(graphics_set_mode(d, list[i].width, list[i].height, 256, 1, &f) == OK);
         CHECK(f.pixels && !f.second);
     }
 
+    CHECK(graphics_set_game_rectangle(d, NULL, NULL) == ERROR_NOT_SUPPORTED);
     f.pixels[0] = 42;
     before = f;
     CHECK(graphics_set_mode(d, 640, 480, 256, 1, &f) == ERROR_BAD_REQUEST);
@@ -173,7 +179,7 @@ static void test_copy_and_fill(void)
 
     /* The last corner of picture 1, from a source whose lines are longer. */
     Rectangle corner = { 950, 530, 10, 10 };
-    CHECK(graphics_copy(d, from, 20, 1, &corner) == OK);
+    CHECK(graphics_copy(d, from, 20, 1, &corner, NO_TRANSPARENT) == OK);
     WAIT_FOR(atomic_load(&drawn) == before + 1);
     Rectangle left = { 0, 100, 3, 2 };
     CHECK(graphics_fill(d, 0, &left, 9) == OK);
@@ -190,7 +196,7 @@ static void test_copy_and_fill(void)
     Rectangle wide = { 951, 0, 10, 1 }, tall = { 0, 531, 1, 10 }, far = { 65535, 0, 65535, 1 };
     CHECK(graphics_fill(d, 0, &wide, 1) == ERROR_BAD_REQUEST);
     CHECK(graphics_fill(d, 0, &tall, 1) == ERROR_BAD_REQUEST);
-    CHECK(graphics_copy(d, from, 20, 0, &far) == ERROR_BAD_REQUEST);
+    CHECK(graphics_copy(d, from, 20, 0, &far, NO_TRANSPARENT) == ERROR_BAD_REQUEST);
     CHECK(graphics_fill(d, 2, &left, 1) == ERROR_BAD_REQUEST);
 
     /* One at a time; a new mode ends it, and its event still comes, once. */
@@ -204,11 +210,106 @@ static void test_copy_and_fill(void)
     CHECK(atomic_load(&drawn) == before + 3);
 }
 
+/* Restarts the driver and waits for added_event's fill, so that the next copy or fill is taken. */
+static void restart_and_wait(void)
+{
+    int before = atomic_load(&drawn);
+
+    CHECK(driver_restart(&graphics_driver.common) == OK);
+    WAIT_FOR(get() != NULL && atomic_load(&drawn) == before + 1);
+}
+
+/* Copies and waits for the end. */
+static void copy_now(const uint8_t *from, uint32_t from_bytes_per_line, unsigned picture,
+                     const Rectangle *to, int transparent)
+{
+    int before = atomic_load(&drawn);
+
+    CHECK(graphics_copy(get(), from, from_bytes_per_line, picture, to, transparent) == OK);
+    WAIT_FOR(atomic_load(&drawn) == before + 1);
+}
+
+static void test_transparent_copy(void)
+{
+    static const uint8_t from[2][3] = { { 0, 255, 1 }, { 255, 1, 0 } };
+    static const uint8_t none[2][3] = { { 4, 4, 4 }, { 4, 4, 4 } };
+    static const int skipped[] = { 0, 255 };
+    Rectangle to = { 5, 5, 3, 2 }, around = { 4, 4, 5, 4 };
+    Framebuffer f;
+    Device *d = get();
+
+    CHECK(graphics_set_mode(d, 960, 540, 256, 1, &f) == OK);
+    for (unsigned i = 0; i < 2; i++) {
+        size_t wrong = 0;
+        int before = atomic_load(&drawn);
+        CHECK(graphics_fill(d, 0, &around, 9) == OK);
+        WAIT_FOR(atomic_load(&drawn) == before + 1);
+        copy_now(&from[0][0], 3, 0, &to, skipped[i]);
+        for (unsigned y = 0; y < 10; y++)
+            for (unsigned x = 0; x < 12; x++) {
+                bool near = x >= 4 && x < 9 && y >= 4 && y < 8;
+                bool in = x >= 5 && x < 8 && y >= 5 && y < 7;
+                uint8_t wanted = near ? 9 : 0;
+                if (in && from[y - 5][x - 5] != skipped[i])
+                    wanted = from[y - 5][x - 5];
+                wrong += f.pixels[y * f.bytes_per_line + x] != wanted;
+            }
+        CHECK(wrong == 0);
+    }
+
+    f.pixels[5 * f.bytes_per_line + 5] = 9;
+    copy_now(&none[0][0], 3, 0, &to, 4); /* all transparent: its event still comes */
+    CHECK(f.pixels[5 * f.bytes_per_line + 5] == 9);
+    CHECK(graphics_copy(d, &from[0][0], 3, 0, &to, -2) == ERROR_BAD_REQUEST);
+    CHECK(graphics_copy(d, &from[0][0], 3, 0, &to, 256) == ERROR_BAD_REQUEST);
+}
+
+/* A screen whose framebuffer the CPU can't reach: drawn on only by copy and fill. */
+static void test_hidden_framebuffer(void)
+{
+    static const uint8_t from[2][2] = { { 5, 5 }, { 5, 5 } };
+    static const Color color = { 0x55, 0, 0 };
+    Rectangle corner = { 0, 0, 2, 2 }, beside = { 2, 0, 2, 2 };
+    GraphicsMode list[8];
+    unsigned count = 0;
+
+    graphics_hide_framebuffer(true);
+    atomic_store(&hidden, true);
+    restart_and_wait();
+    Device *d = get();
+    CHECK(graphics_modes(d, list, 8, &count) == OK && count == 3);
+    for (unsigned i = 0; i < count; i++) {
+        CHECK(!list[i].framebuffer && list[i].two_pictures);
+        for (unsigned pictures = 1; pictures <= 2; pictures++) {
+            Framebuffer f = { .pixels = (uint8_t *)8, .second = (uint8_t *)8,
+                              .bytes_per_line = 8 };
+            CHECK(graphics_set_mode(d, list[i].width, list[i].height, 256, pictures, &f) == OK);
+            CHECK(!f.pixels && !f.second && f.bytes_per_line == 0);
+        }
+    }
+
+    CHECK(graphics_set_palette(d, 5, 1, &color) == OK);
+    copy_now(&from[0][0], 2, 1, &corner, NO_TRANSPARENT);
+    int before = atomic_load(&drawn);
+    CHECK(graphics_fill(d, 1, &beside, 5) == OK);
+    WAIT_FOR(atomic_load(&drawn) == before + 1);
+    CHECK(graphics_show_picture(d, 1) == OK);
+    wait_for_frames(2);
+    CHECK(shown_red(0, 0) == 0x55 && shown_red(3, 1) == 0x55 && shown_red(4, 0) == 0);
+
+    GraphicsMode asked = { 0 };
+    Framebuffer f;
+    CHECK(graphics_driver.crash_graphics_set_mode(&asked, &color, 1, NULL, 0, &f) ==
+          ERROR_NOT_SUPPORTED);
+
+    graphics_hide_framebuffer(false);
+    atomic_store(&hidden, false);
+    restart_and_wait();
+}
+
 static void test_changes_at_a_frame(void)
 {
-    static Color all[256];
     Color red[2] = { { 255, 0, 0 }, { 120, 0, 0 } };
-    Rectangle rectangle = { 10, 10, 5, 5 }, outside = { 956, 0, 5, 5 };
     Framebuffer f;
     Device *d = get();
 
@@ -218,7 +319,6 @@ static void test_changes_at_a_frame(void)
     CHECK(graphics_set_palette(d, 255, 2, red) == ERROR_BAD_REQUEST);
     CHECK(graphics_set_palette(d, 256, 1, red) == ERROR_BAD_REQUEST);
     CHECK(graphics_show_picture(d, 2) == ERROR_BAD_REQUEST);
-    CHECK(graphics_set_rectangle_palette(d, &outside, all) == ERROR_BAD_REQUEST);
 
     hold();
     CHECK(graphics_set_palette(d, 0, 1, &red[1]) == OK);
@@ -232,15 +332,6 @@ static void test_changes_at_a_frame(void)
     CHECK(graphics_show_picture(d, 1) == OK);
     CHECK(shown_red(12, 12) == 7 * 17);
     let_go();
-    wait_for_frames(2);
-    CHECK(shown_red(12, 12) == 255);
-
-    all[255].red = 0x22;
-    CHECK(graphics_set_rectangle_palette(d, &rectangle, all) == OK);
-    wait_for_frames(2);
-    CHECK(shown_red(10, 10) == 0x22 && shown_red(14, 14) == 0x22);
-    CHECK(shown_red(9, 10) == 255 && shown_red(15, 14) == 255 && shown_red(14, 15) == 255);
-    CHECK(graphics_set_rectangle_palette(d, NULL, NULL) == OK);
     wait_for_frames(2);
     CHECK(shown_red(12, 12) == 255);
 }
@@ -333,7 +424,7 @@ static void test_borrow(void)
 
     memset(from, 3, sizeof from);
     hold(); /* the module's frame event still runs, and its copy waits behind it */
-    CHECK(graphics_copy(get(), from, 800, 0, &r) == OK);
+    CHECK(graphics_copy(get(), from, 800, 0, &r, NO_TRANSPARENT) == OK);
     devices_borrow(&borrower.common);
     Device *d = atomic_load(&borrowed);
     CHECK(d != NULL && get() == NULL);
@@ -404,7 +495,9 @@ void kernel_main(void)
     test_modes();
     test_no_memory();
     test_copy_and_fill();
+    test_transparent_copy();
     test_changes_at_a_frame();
+    test_hidden_framebuffer();
     test_frame_rate();
     test_restart();
     test_borrow();

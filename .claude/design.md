@@ -340,7 +340,7 @@ The driver of the type `graphics` (DECISIONS "The driver is `graphics`, the modu
 | Fill a rectangle | Optional. With one color; says when it is done |
 
 - The driver chooses nothing: the kernel module picks the mode, also when the monitor didn't say what it accepts (DECISIONS "Choices and settings belong to the module").
-- Until 14.2 the code has the older interface: `copy` is optional, there is a palette for a rectangle instead of the game rectangle, and the modes don't say what they have. Why each is so: `modules/kernel/video.md` "Decisions". What a separate or weaker card will need: `video-card.md`.
+- Why the calls are so: `modules/kernel/video.md` "Decisions". What a separate or weaker card will need: `video-card.md`.
 - Without the optional calls, the module fills through `copy`, and a windowed game gets the nearest colors of the desktop's palette.
 - The driver calls the kernel at every frame, so games and animations keep pace with the monitor.
 - Colors are given as 24-bit RGB; the driver rounds them to what it has (12 bits on the Nano).

@@ -80,6 +80,8 @@ The program is `build/pc/emulator`.
 - `--port-offset N`: what the [network](#network) adds to the ports 1 to 1023: 8000 if not
   given, 0 for none, or 1023 to 64512.
 - `--window`: opens the [window](#window), and plays the sound on the PC's speakers.
+- `--no-framebuffer`: the [screen](#screen) behaves as one whose framebuffer the CPU can't
+  reach.
 - `--help`: shows the options.
 
 A wrong option ends it with status 2; a folder, a card, an image of `/rom` or a sound file it
@@ -133,10 +135,17 @@ If the socket can't be made, the emulator doesn't start, and ends with status 1.
 ## Screen
 
 The emulated screen is only memory, driven by the driver `graphics` through `graphics.h` as any
-other (see [Drivers](drivers.md)). It has every call of that header.
+other (see [Drivers](drivers.md)). It has every call of that header except
+`graphics_set_game_rectangle`.
 
 - Modes: 960x540, 800x600 and 848x480, with 256 colors and one or two pictures. The
-  monitor accepts them all.
+  monitor accepts them all. Each has a framebuffer, two pictures and a palette that
+  changes, and no game rectangle.
+- With `--no-framebuffer` it behaves as a separate video card, to test the drawing for one:
+  no mode has a framebuffer, `graphics_set_mode` gives no address, and
+  `crash_graphics_set_mode` answers `ERROR_NOT_SUPPORTED`. The window and
+  [screenshots](#screenshots) show the picture as usual. Kshell then shows only in the
+  terminal.
 - Colors are rounded to 12 bits, as on the board.
 - There are 60 frames a second. A new palette or another picture shows from the next one.
   A busy PC may lose frames.

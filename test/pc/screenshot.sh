@@ -56,7 +56,6 @@ def rounded(*color):
     return bytes(round(c / 17) * 17 for c in color)
 
 colors = [rounded(i, i // 2, 255 - i) for i in range(256)]
-window = [rounded(255 - i, 255, i) for i in range(256)]
 line = 1 + 960 * 3
 assert len(found) == line * 540
 for y in range(540):
@@ -65,8 +64,7 @@ for y in range(540):
         i = (x * 256 // 960 + y * 256 // 540) // 2
         if 100 <= x < 300 and 350 <= y < 450:
             i = 255
-        in_window = 560 <= x < 860 and 130 <= y < 330
-        expected += (window if in_window else colors)[i]
+        expected += colors[i]
     assert found[y * line:(y + 1) * line] == expected, f'line {y}'
 END
 

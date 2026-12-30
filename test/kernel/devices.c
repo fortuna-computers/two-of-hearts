@@ -19,7 +19,8 @@ static Error modes(Device *d, GraphicsMode *list, unsigned size, unsigned *count
 {
     (void)d;
     NOTE("modes %u", size);
-    list[0] = (GraphicsMode){ 960, 540, 256, MONITOR_ACCEPTS };
+    list[0] = (GraphicsMode){ .width = 960, .height = 540, .colors = 256,
+                             .monitor = MONITOR_ACCEPTS };
     *count = 3;
     return OK;
 }
@@ -47,18 +48,19 @@ static Error set_palette(Device *d, unsigned first, unsigned count, const Color 
     return ERROR_BAD_REQUEST;
 }
 
-static Error set_rectangle_palette(Device *d, const Rectangle *r, const Color *list)
+static Error set_game_rectangle(Device *d, const GameRectangle *game, const Color *list)
 {
     (void)d;
-    NOTE("set_rectangle_palette %u %u", r->height, list[0].blue);
+    NOTE("set_game_rectangle %d %u %u", game->x, game->key, list[0].blue);
     return OK;
 }
 
 static Error copy(Device *d, const uint8_t *from, uint32_t bytes_per_line, unsigned picture,
-                  const Rectangle *to)
+                  const Rectangle *to, int transparent)
 {
     (void)d;
-    NOTE("copy %d %" PRIu32 " %u %u", from == pixels, bytes_per_line, picture, to->width);
+    NOTE("copy %d %" PRIu32 " %u %u %d", from == pixels, bytes_per_line, picture, to->width,
+         transparent);
     return OK;
 }
 
@@ -84,7 +86,7 @@ static GraphicsDriver graphics = {
     .set_mode = set_mode,
     .show_picture = show_picture,
     .set_palette = set_palette,
-    .set_rectangle_palette = set_rectangle_palette,
+    .set_game_rectangle = set_game_rectangle,
     .copy = copy,
     .fill = fill,
     .crash_graphics_set_mode = crash_graphics_set_mode,
@@ -96,7 +98,7 @@ static GraphicsDriver simple_graphics = {
     .modes = modes,
     .set_mode = set_mode,
     .show_picture = show_picture,
-    .set_palette = set_palette,
+    .copy = copy,
 };
 
 static void frame_event(Device *d) { NOTE("frame %s", d->name); }
@@ -122,17 +124,18 @@ static void test_graphics(void)
     CHECK(framebuffer.pixels == pixels && !framebuffer.second);
     CALLS(graphics_show_picture(d, 1), OK, "show_picture 1");
     CALLS(graphics_set_palette(d, 7, 2, colors), ERROR_BAD_REQUEST, "set_palette 7 2 5");
-    CALLS(graphics_set_rectangle_palette(d, &rectangle, colors), OK, "set_rectangle_palette 4 3");
-    CALLS(graphics_copy(d, pixels, 640, 1, &rectangle), OK, "copy 1 640 1 3");
+    static const GameRectangle game = { .pixels = pixels, .x = -5, .key = 7 };
+    CALLS(graphics_set_game_rectangle(d, &game, colors), OK, "set_game_rectangle -5 7 3");
+    CALLS(graphics_copy(d, pixels, 640, 1, &rectangle, NO_TRANSPARENT), OK, "copy 1 640 1 3 -1");
     CALLS(graphics_fill(d, 1, &rectangle, 9), OK, "fill 1 1 9");
-    mode = (GraphicsMode){ 800, 600, 256, MONITOR_ACCEPTS };
+    mode = (GraphicsMode){ .width = 800, .height = 600, .colors = 256 };
     CALLS(graphics.crash_graphics_set_mode(&mode, colors, 2, NULL, 0, &framebuffer),
           ERROR_NO_MEMORY,
           "crash 800 600 1 2 1 0");
 
     CALLS(graphics_show_picture(simple, 0), OK, "show_picture 0");
-    CALLS(graphics_set_rectangle_palette(simple, NULL, NULL), ERROR_NOT_SUPPORTED, "");
-    CALLS(graphics_copy(simple, pixels, 1, 0, &rectangle), ERROR_NOT_SUPPORTED, "");
+    CALLS(graphics_set_game_rectangle(simple, NULL, NULL), ERROR_NOT_SUPPORTED, "");
+    CALLS(graphics_set_palette(simple, 0, 2, colors), ERROR_NOT_SUPPORTED, "");
     CALLS(graphics_fill(simple, 0, &rectangle, 0), ERROR_NOT_SUPPORTED, "");
 
     NOTES(graphics_frame_event(d), "");

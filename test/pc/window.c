@@ -262,7 +262,7 @@ static void run_crash_screen(void)
 {
     static uint8_t memory[960 * 540];
     static const Color palette[2];
-    GraphicsMode mode = { 960, 540, 256, MONITOR_ACCEPTS };
+    GraphicsMode mode = { .width = 960, .height = 540, .colors = 256 };
     Framebuffer f;
 
     prepare_crash();

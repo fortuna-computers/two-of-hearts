@@ -12,10 +12,15 @@
 #define COLORS 256
 #define STACK 8192
 
+#define EMULATED_MODE(w, h)                                                          \
+    { .width = (w), .height = (h), .colors = COLORS, .monitor = MONITOR_ACCEPTS,     \
+      .framebuffer = true, .two_pictures = true, .changes_palette = true,             \
+      .game_rectangle = false }
+
 static const GraphicsMode mode_list[] = {
-    { 960, 540, COLORS, MONITOR_ACCEPTS },
-    { 800, 600, COLORS, MONITOR_ACCEPTS },
-    { 848, 480, COLORS, MONITOR_ACCEPTS },
+    EMULATED_MODE(960, 540),
+    EMULATED_MODE(800, 600),
+    EMULATED_MODE(848, 480),
 };
 #define MODES (sizeof mode_list / sizeof mode_list[0])
 
@@ -23,9 +28,6 @@ static const GraphicsMode mode_list[] = {
 typedef struct {
     unsigned picture;
     Color palette[COLORS];
-    bool has_rectangle;
-    Rectangle rectangle;
-    Color rectangle_palette[COLORS];
 } Look;
 
 typedef struct {
@@ -33,6 +35,7 @@ typedef struct {
     const uint8_t *from; /* NULL: fill with color */
     uint32_t from_bytes_per_line;
     uint8_t color;
+    int transparent; /* of a copy */
     unsigned picture;
     Rectangle to;
 } Job;
@@ -40,6 +43,8 @@ typedef struct {
 static Lock graphics_lock; /* covers all below; never held during an event */
 static const GraphicsMode *mode; /* NULL until the first graphics_set_mode */
 static unsigned pictures;
+/* Also read by the crash call, which takes no lock. */
+static atomic_bool hidden_framebuffer;
 static Framebuffer framebuffer;
 static Look shown, next; /* next becomes shown at the next frame */
 static Job job;
@@ -59,6 +64,17 @@ static size_t picture_size(const GraphicsMode *m)
 
 /* ---- The thread: frames, copies and fills ---- */
 
+static void copy_line(uint8_t *to, const uint8_t *from, unsigned width, int transparent)
+{
+    if (transparent == NO_TRANSPARENT) {
+        memmove(to, from, width);
+        return;
+    }
+    for (unsigned x = 0; x < width; x++)
+        if (from[x] != transparent)
+            to[x] = from[x];
+}
+
 /* With the lock held. */
 static void do_job(void)
 {
@@ -68,7 +84,7 @@ static void do_job(void)
 
     for (unsigned y = 0; y < job.to.height; y++) {
         if (from) {
-            memmove(to, from, job.to.width);
+            copy_line(to, from, job.to.width, job.transparent);
             from += job.from_bytes_per_line;
         } else {
             memset(to, job.color, job.to.width);
@@ -119,8 +135,11 @@ static void run_graphics(void *arg)
 static Error list_modes(Device *d, GraphicsMode *list, unsigned size, unsigned *count)
 {
     (void)d;
-    for (unsigned i = 0; i < size && i < MODES; i++)
+    for (unsigned i = 0; i < size && i < MODES; i++) {
         list[i] = mode_list[i];
+        if (atomic_load(&hidden_framebuffer))
+            list[i].framebuffer = false;
+    }
     *count = MODES;
     return OK;
 }
@@ -165,7 +184,7 @@ static Error set_mode(Device *d, uint16_t width, uint16_t height, uint16_t color
         .bytes_per_line = width,
     };
     shown = next = (Look){ 0 };
-    *out = framebuffer;
+    *out = atomic_load(&hidden_framebuffer) ? (Framebuffer){ 0 } : framebuffer;
     unlock(&graphics_lock);
     return OK;
 }
@@ -211,22 +230,6 @@ static bool is_inside(const Rectangle *r)
     return mode && r->x + r->width <= mode->width && r->y + r->height <= mode->height;
 }
 
-static Error set_rectangle_palette(Device *d, const Rectangle *rectangle, const Color *colors)
-{
-    (void)d;
-    lock(&graphics_lock);
-    bool good = rectangle ? is_inside(rectangle) : mode != NULL;
-    if (good) {
-        next.has_rectangle = rectangle != NULL;
-        if (rectangle) {
-            next.rectangle = *rectangle;
-            copy_colors(next.rectangle_palette, colors, COLORS);
-        }
-    }
-    unlock(&graphics_lock);
-    return good ? OK : ERROR_BAD_REQUEST;
-}
-
 static Error start_job(Job wanted)
 {
     lock(&graphics_lock);
@@ -242,11 +245,13 @@ static Error start_job(Job wanted)
 }
 
 static Error copy(Device *d, const uint8_t *from, uint32_t from_bytes_per_line, unsigned picture,
-                  const Rectangle *to)
+                  const Rectangle *to, int transparent)
 {
     (void)d;
+    if (transparent < NO_TRANSPARENT || transparent >= COLORS)
+        return ERROR_BAD_REQUEST;
     return start_job((Job){ .from = from, .from_bytes_per_line = from_bytes_per_line,
-                            .picture = picture, .to = *to });
+                            .picture = picture, .to = *to, .transparent = transparent });
 }
 
 static Error fill(Device *d, unsigned picture, const Rectangle *rectangle, uint8_t color)
@@ -263,6 +268,8 @@ static Error crash_set_mode(GraphicsMode *asked, const Color *palette, unsigned 
     const GraphicsMode *wanted = asked->width == 0 ? mode :
                                find_mode(asked->width, asked->height, asked->colors);
 
+    if (atomic_load(&hidden_framebuffer))
+        return ERROR_NOT_SUPPORTED;
     if (asked->width == 0 && !mode)
         return ERROR_GONE;
     if (!wanted || count > COLORS)
@@ -292,13 +299,9 @@ static Error crash_set_mode(GraphicsMode *asked, const Color *palette, unsigned 
 __attribute__((no_sanitize_thread))
 static void expand(uint8_t *rgb, const GraphicsMode *m, const uint8_t *p, const Look *look)
 {
-    const Rectangle *r = &look->rectangle;
-
     for (unsigned y = 0; y < m->height; y++)
         for (unsigned x = 0; x < m->width; x++) {
-            bool in_rectangle = look->has_rectangle && x >= r->x && x < r->x + r->width &&
-                                y >= r->y && y < r->y + r->height;
-            const Color *c = &(in_rectangle ? look->rectangle_palette : look->palette)[*p++];
+            const Color *c = &look->palette[*p++];
             *rgb++ = c->red;
             *rgb++ = c->green;
             *rgb++ = c->blue;
@@ -336,6 +339,11 @@ bool screen_snapshot(Snapshot *out)
     return good;
 }
 
+void graphics_hide_framebuffer(bool hidden)
+{
+    atomic_store(&hidden_framebuffer, hidden);
+}
+
 void graphics_init(void)
 {
     lock_init(&graphics_lock);
@@ -366,7 +374,6 @@ GraphicsDriver graphics_driver = {
     .set_mode = set_mode,
     .show_picture = show_picture,
     .set_palette = set_palette,
-    .set_rectangle_palette = set_rectangle_palette,
     .copy = copy,
     .fill = fill,
     .crash_graphics_set_mode = crash_set_mode,

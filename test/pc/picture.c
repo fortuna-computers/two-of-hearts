@@ -7,7 +7,6 @@
 #define WIDTH 960
 #define HEIGHT 540
 
-static const Rectangle window = { .x = 560, .y = 130, .width = 300, .height = 200 };
 static const Rectangle box = { .x = 100, .y = 350, .width = 200, .height = 100 };
 
 static Thread *main_thread;
@@ -36,7 +35,7 @@ static GraphicsEvents events = {
 
 void kernel_main(void)
 {
-    static Color colors[256], window_colors[256];
+    static Color colors[256];
     Framebuffer f;
 
     main_thread = thread_self();
@@ -46,7 +45,6 @@ void kernel_main(void)
 
     for (int i = 0; i < 256; i++) {
         colors[i] = (Color){ (uint8_t)i, (uint8_t)(i / 2), (uint8_t)(255 - i) };
-        window_colors[i] = (Color){ (uint8_t)(255 - i), 255, (uint8_t)i };
     }
     for (int y = 0; y < HEIGHT; y++)
         for (int x = 0; x < WIDTH; x++)
@@ -54,7 +52,6 @@ void kernel_main(void)
                 (uint8_t)((x * 256 / WIDTH + y * 256 / HEIGHT) / 2);
     CHECK(graphics_fill(screen, 0, &box, 255) == OK);
     CHECK(graphics_set_palette(screen, 0, 256, colors) == OK);
-    CHECK(graphics_set_rectangle_palette(screen, &window, window_colors) == OK);
 
     atomic_store(&frames, 0);
     while (atomic_load(&frames) < 3)

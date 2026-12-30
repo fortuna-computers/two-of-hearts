@@ -83,7 +83,7 @@ one by one.
 What all drivers share, and one header for each type of device.
 
 - [driver.h](drivers.md#driverh): what all drivers share
-- [graphics.h](drivers.md#graphicsh): modes, palette, copying rectangles
+- [graphics.h](drivers.md#graphicsh): modes, palette, copying rectangles, a game in a window
 - [keyboard.h](drivers.md#keyboardh): keys, lights
 - [mouse.h](drivers.md#mouseh): movement, buttons, wheel
 - [disk.h](drivers.md#diskh): sectors

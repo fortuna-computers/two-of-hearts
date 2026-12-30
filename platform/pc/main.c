@@ -20,6 +20,7 @@ static void print_usage(FILE *file)
     fprintf(file,
             "Usage: emulator [--dir PATH] [--card PATH | --no-card] [--rom FILE]\n"
             "                [--sound-file FILE] [--window] [--program FILE] [--port-offset N]\n"
+            "                [--no-framebuffer]\n"
             "Runs Two of Hearts on this PC. Ctrl-C stops it, and Ctrl-\\ opens kshell.\n"
             "  --dir PATH         the emulator's folder (~/.two-of-hearts)\n"
             "  --card PATH        the SD card, a folder or an image file (sd, in the emulator's folder)\n"
@@ -29,6 +30,7 @@ static void print_usage(FILE *file)
             "  --window           opens a window, with keyboard, mouse and sound\n"
             "  --program FILE     runs this program after the start\n"
             "  --port-offset N    added to the ports 1 to 1023 (8000); 0 or 1023 to 64512\n"
+            "  --no-framebuffer   a screen whose framebuffer the CPU can't reach\n"
             "  --help             shows this text\n");
 }
 
@@ -41,6 +43,7 @@ typedef struct {
     const char *program;    /* its file, or NULL */
     unsigned port_offset;
     bool window;
+    bool no_framebuffer;
 } Options;
 
 /* Ends the program if it is not a number that keeps every low port a high and valid one. */
@@ -68,6 +71,7 @@ static Options read_options(int argc, char **argv)
         { "program", required_argument, NULL, 'p' },
         { "port-offset", required_argument, NULL, 'o' },
         { "window", no_argument, NULL, 'w' },
+        { "no-framebuffer", no_argument, NULL, 'f' },
         { "help", no_argument, NULL, 'h' },
         { NULL, 0, NULL, 0 },
     };
@@ -99,6 +103,9 @@ static Options read_options(int argc, char **argv)
             break;
         case 'w':
             chosen.window = true;
+            break;
+        case 'f':
+            chosen.no_framebuffer = true;
             break;
         case 'h':
             print_usage(stdout);
@@ -205,6 +212,7 @@ int main(int argc, char **argv)
     log_init();
     drivers_init();
     graphics_init();
+    graphics_hide_framebuffer(chosen.no_framebuffer);
     input_init();
     rtc_init();
     nvram_init();

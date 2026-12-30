@@ -240,7 +240,7 @@ it has one.
 
 - [driver.h](#driverh): the part that all drivers share
 - [Device types: what is common](#device-types-what-is-common)
-- [graphics.h](#graphicsh): modes, palette, copying rectangles
+- [graphics.h](#graphicsh): modes, palette, copying rectangles, a game in a window
 - [keyboard.h](#keyboardh): keys, lights
 - [mouse.h](#mouseh): movement, buttons, wheel
 - [disk.h](#diskh): sectors
@@ -576,13 +576,17 @@ inline one without the type: `graphics_copy` calls the field `copy`.
 ## graphics.h
 
 `kernel/devices/graphics.h`. A full-screen picture of one byte per pixel, with a palette.
-Windows, fonts and the mouse pointer belong to the layers above.
+Windows, fonts and the mouse pointer belong to the layers above. The video may be a separate
+chip whose framebuffer the CPU can't reach, so the address of the framebuffer, two pictures
+and a palette that changes are each there only where the hardware has them: each
+[mode](#graphicsmode) says so.
 
 Calls: [`graphics_modes`](#graphics_modes), [`graphics_set_mode`](#graphics_set_mode),
 [`graphics_show_picture`](#graphics_show_picture),
 [`graphics_set_palette`](#graphics_set_palette),
-[`graphics_set_rectangle_palette`](#graphics_set_rectangle_palette),
-[`graphics_copy`](#graphics_copy), [`graphics_fill`](#graphics_fill).
+[`graphics_copy`](#graphics_copy),
+[`graphics_set_game_rectangle`](#graphics_set_game_rectangle),
+[`graphics_fill`](#graphics_fill).
 Events: [`graphics_frame_event`](#graphics_frame_event),
 [`graphics_drawn_event`](#graphics_drawn_event).
 Crash call: [`crash_graphics_set_mode`](#crash_graphics_set_mode).
@@ -594,11 +598,16 @@ typedef struct {
     uint16_t width, height;
     uint16_t colors;       /* size of the palette, at most 256 */
     MonitorAnswer monitor;
+    bool framebuffer;      /* graphics_set_mode gives its address */
+    bool two_pictures;
+    bool changes_palette;  /* false: its colors are fixed */
+    bool game_rectangle;
 } GraphicsMode;
 ```
 
 `monitor` is what the monitor says about the mode: `MONITOR_ACCEPTS`, `MONITOR_REFUSES`,
-or `MONITOR_UNKNOWN` if it didn't say.
+or `MONITOR_UNKNOWN` if it didn't say. The other four say what the hardware has in this mode,
+so that a module knows before it chooses one.
 
 ### Framebuffer
 
@@ -611,7 +620,9 @@ typedef struct {
 ```
 
 The memory that is shown. Each byte is a palette number, and (x, y) is at
-`pixels + y * bytes_per_line + x`. It belongs to the driver; the module draws in it.
+`pixels + y * bytes_per_line + x`. It belongs to the driver; the module draws in it. In a mode
+without a framebuffer all its fields are zero, and the module draws with
+[`graphics_copy`](#graphics_copy).
 
 ### Color and Rectangle
 
@@ -620,11 +631,26 @@ typedef struct { uint8_t red, green, blue; } Color;
 typedef struct { uint16_t x, y, width, height; } Rectangle;
 ```
 
+### GameRectangle
+
+```c fragment
+#define GAME_WIDTH 320
+#define GAME_HEIGHT 240
+
+typedef struct {
+    const uint8_t *pixels;   /* GAME_WIDTH x GAME_HEIGHT */
+    uint32_t bytes_per_line;
+    int16_t x, y;            /* of its corner on the screen; part of it may be outside */
+    uint8_t key;             /* shown only where the picture has this number */
+} GameRectangle;
+```
+
 ### GraphicsDriver and GraphicsEvents
 
-The fields are the functions below. `set_rectangle_palette`, `copy`, `fill` and
-`crash_graphics_set_mode` are optional. Without them the module copies and fills with the
-CPU, and gives a game in a window the nearest colors of the palette.
+The fields are the functions below. `set_palette`, `set_game_rectangle`, `fill` and
+`crash_graphics_set_mode` are optional. Without them the module keeps the fixed colors, copies
+a game in a window into the picture with the nearest colors of the palette, and fills through
+`copy`.
 
 ### graphics_modes
 
@@ -644,10 +670,11 @@ Error graphics_set_mode(Device *d, uint16_t width, uint16_t height,
 ```
 
 Changes the mode, with 1 picture, or 2 to draw on one while the other is shown. `out` gets
-the framebuffer, which may have moved: the old address is no longer valid. A copy or fill
-in progress ends first.
+the framebuffer, which may have moved: the old address is no longer valid. In a mode without
+a framebuffer, `out` is all zero. A copy or fill in progress ends first.
 
-- `ERROR_BAD_REQUEST`: not a mode of the list, or not 1 or 2 pictures.
+- `ERROR_BAD_REQUEST`: not a mode of the list, not 1 or 2 pictures, or 2 in a mode without
+  `two_pictures`.
 - `ERROR_NO_MEMORY`: no room for the framebuffer.
 
 On an error, the old mode stays.
@@ -658,7 +685,8 @@ On an error, the old mode stays.
 Error graphics_show_picture(Device *d, unsigned picture);
 ```
 
-With 2 pictures, shows picture 0 (`pixels`) or 1 (`second`) from the next frame on, so
+With 2 pictures, shows picture 0 or 1 (`pixels` or `second`, where there is a framebuffer) from
+the next frame on, so
 that it never changes halfway. `ERROR_BAD_REQUEST` if there is no such picture.
 
 To draw without the drawing being seen:
@@ -677,43 +705,56 @@ Error graphics_set_palette(Device *d, unsigned first, unsigned count,
                            const Color *colors);
 ```
 
-Changes `count` colors, starting at number `first`, at the next frame. The driver rounds
-them to what the hardware has. `ERROR_BAD_REQUEST` beyond the mode's colors.
-
-### graphics_set_rectangle_palette
-
-```c fragment
-Error graphics_set_rectangle_palette(Device *d, const Rectangle *rectangle,
-                                     const Color *colors);
-```
-
-Optional. Gives one rectangle its own palette, with as many colors as the mode has, for a
-game in a window. Only one at a time; a NULL `rectangle` ends it. `ERROR_BAD_REQUEST` if
-it goes outside the screen.
+Optional: `ERROR_NOT_SUPPORTED` where the palette is fixed. Changes `count` colors, starting at
+number `first`, at the next frame. The driver rounds them to what the hardware has.
+`ERROR_BAD_REQUEST` beyond the mode's colors.
 
 ### graphics_copy
 
 ```c fragment
 Error graphics_copy(Device *d, const uint8_t *from, uint32_t from_bytes_per_line,
-                    unsigned picture, const Rectangle *to);
+                    unsigned picture, const Rectangle *to, int transparent);
 ```
 
-Optional. Starts copying pixels from any memory to a rectangle of a picture, and returns
-at once. `from` stays untouched until `graphics_drawn_event`. The pixels beside the
-rectangle are never disturbed, even if the CPU is drawing there.
+Starts copying pixels from any memory to a rectangle of a picture, and returns at once. `from`
+stays untouched until `graphics_drawn_event`. The pixels of the palette number `transparent`
+are skipped, so that what is below them stays; `NO_TRANSPARENT` (-1) copies all. The pixels
+beside the rectangle are never disturbed, even if the CPU is drawing there.
 
-`ERROR_BAD_REQUEST` if a copy or fill is running, or if the rectangle goes outside the
-picture.
+`ERROR_BAD_REQUEST` if a copy or fill is running, if the rectangle goes outside the picture,
+or if `transparent` is outside -1 to 255.
 
-A window of 200 pixels per line, at (40, 30):
+There are two ways to draw. A window of 200 pixels per line, at (40, 30), in the framebuffer
+of a mode that has one:
+
+```c fragment
+for (unsigned y = 0; y < 100; y++)
+    memcpy(framebuffer.pixels + (30 + y) * framebuffer.bytes_per_line + 40,
+           window + y * 200, 200);
+```
+
+The same from the module's own buffer, which works in every mode, with palette number 0 as the
+transparent color:
 
 ```c fragment
 Rectangle to = { .x = 40, .y = 30, .width = 200, .height = 100 };
 
-e = graphics_copy(d, window, 200, 0, &to);
+e = graphics_copy(d, window, 200, 0, &to, 0);
 if (e == OK)
     wait_for_drawn();        /* until graphics_drawn_event */
 ```
+
+### graphics_set_game_rectangle
+
+```c fragment
+Error graphics_set_game_rectangle(Device *d, const GameRectangle *game,
+                                  const Color *palette);
+```
+
+Optional. From the next frame on, shows the game's buffer at 2x over the picture, only where
+the picture has the number `key`, so that what is drawn there appears in front of the game.
+`palette` is the game's 256 colors, or NULL to keep the ones it had. Only one at a time; a
+NULL `game` ends it. The buffer is read until a later call takes effect.
 
 ### graphics_fill
 
@@ -731,8 +772,9 @@ void graphics_frame_event(Device *d);
 ```
 
 A new frame is starting. It already uses every `graphics_show_picture` and
-`graphics_set_palette` that returned before this, so the picture no longer shown can be
-drawn on. Possibly in an interrupt.
+`graphics_set_palette` that returned before this, and the last `graphics_set_game_rectangle`,
+so the picture no longer shown and the game's previous buffer can be drawn on. Possibly in an
+interrupt.
 
 ### graphics_drawn_event
 
@@ -759,7 +801,8 @@ Optional crash call. Starts the video again from zero.
 - `memory`: where the framebuffer goes, of `size` bytes. NULL: it stays where it is.
 
 `ERROR_NO_MEMORY` if the framebuffer is too small for the mode, and `ERROR_GONE` if `width` is
-0 and no mode was set.
+0 and no mode was set. A driver without a framebuffer leaves the call NULL or answers
+`ERROR_NOT_SUPPORTED`.
 
 ## keyboard.h
 

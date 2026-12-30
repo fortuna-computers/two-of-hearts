@@ -15,6 +15,8 @@ static Lock screen_lock;
 static Device *screen;   /* the first that came, or NULL */
 static bool screen_new;  /* it came, and has no mode yet */
 static bool screen_open; /* display draws on it */
+/* The last screen about which the log said that it has no framebuffer. */
+static Device *without_framebuffer;
 static Display display;
 
 /* After a crash there is only one thread, and the lock may be taken for ever. */
@@ -101,8 +103,8 @@ static Error set_mode(Device *d, const Color *palette, Size *size, Framebuffer *
     return e;
 }
 
-/* If the screen has just come, sets its mode, and returns true if that worked. The display then
- * draws on it, unless it is only to be black. */
+/* If the screen has just come, sets its mode. The display then draws on it, unless it is only to
+ * be black. True if there is now a mode that the display can use: it has a framebuffer. */
 static bool take_new_screen(const Color *palette, bool draw)
 {
     Size size;
@@ -122,6 +124,13 @@ static bool take_new_screen(const Color *palette, bool draw)
         log_error("kshell", "%s: cannot set a mode: %s", d->name, error_text(e));
     lock(&screen_lock);
     bool good = e == OK && screen == d; /* it may have gone meanwhile, with its framebuffer */
+    if (good && !framebuffer.pixels) {
+        /* Once per screen, which comes again each time that kshell borrows it. */
+        if (without_framebuffer != d)
+            log_info("kshell", "%s: no framebuffer: kshell shows only in the terminal", d->name);
+        without_framebuffer = d;
+        good = false;
+    }
     if (good && draw) {
         display_open(&display, &framebuffer, size.width, size.height);
         screen_open = true;

@@ -135,6 +135,8 @@ and gets the command again and its output, between the bytes `02` and `03`:
   away in the middle.
 - With no module for the screen, `kshell_init` and the closing set the mode with a black
   palette, so that a kernel crash finds a framebuffer.
+- On a screen without a framebuffer, such as the emulator's with `--no-framebuffer`, kshell
+  draws nothing and shows only in the terminal. The log says so, once for each screen.
 
 ## Adding a command
 
