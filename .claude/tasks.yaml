@@ -386,6 +386,21 @@
       planned: true
       model: sonnet
       needs: ["7.14.4"]
+    - id: "10.2"
+      title: "WAV files: a library that reads them, brought from Ace of Clubs (`sdk/wav`)"
+      needs: ["8.2"]
+    - id: "10.3"
+      title: "MP3 files: minimp3 and our reader, brought from Ace of Clubs (`sdk/mp3`)"
+      needs: ["8.2"]
+    - id: "10.4"
+      title: "MOD files: micromod and our reader, brought from Ace of Clubs (`sdk/mod`)"
+      needs: ["8.2"]
+    - id: "10.5"
+      title: "XM files: libxm and our reader, brought from Ace of Clubs (`sdk/xm`)"
+      needs: ["8.2"]
+    - id: "10.6"
+      title: "MIDI files (`.mid`): a library of our own that reads them, new"
+      needs: ["8.2"]
 - id: "11"
   title: Shell and terminal applications
   subtasks:
@@ -416,7 +431,7 @@
       needs: ["11.1.2.3"]
     - id: "11.3"
       title: "`play`, a shell program that plays WAV, MP3 and `.mid` files"
-      needs: ["7.14", "10.1"]
+      needs: ["7.14", "10.1", "10.2", "10.3", "10.4", "10.5", "10.6"]
     - id: "11.4"
       title: Lua interpreter
     - id: "11.5"
