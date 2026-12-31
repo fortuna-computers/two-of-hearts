@@ -217,8 +217,10 @@ typedef struct {
     char text[LINE_BYTES + 1]; /* ends in a zero */
     size_t size, cursor;
     size_t first; /* the first byte that shows, when the line is wider than the screen */
+    bool hidden;  /* each character shows as "*": a password */
 } KshellLine;
 
+/* The line isn't hidden after it. */
 void line_set(KshellLine *line, const char *text);
 
 /* At the cursor. False, and nothing changes, if it doesn't fit. */
@@ -355,6 +357,7 @@ extern const KshellCommand edit_commands[]; /* commands-edit.c */
 extern const KshellCommand programs_commands[]; /* commands-programs.c */
 extern const KshellCommand change_commands[]; /* commands-change.c */
 extern const KshellCommand copy_commands[]; /* commands-copy.c */
+extern const KshellCommand network_commands[]; /* commands-network.c */
 
 /* Among those that ps shows. */
 bool program_listed(int number);
@@ -490,6 +493,7 @@ bool kshell_from_script(void);
 typedef struct {
     void (*show)(char *text, size_t size); /* how far it is, in one line */
     void (*cancel)(void);                  /* Ctrl-C: asks the work to end soon */
+    bool esc_cancels;                      /* Esc too */
 } KshellProgress;
 
 /* The rest is only for next. */
@@ -500,6 +504,10 @@ void kshell_work(void (*function)(void), const char *name, const KshellProgress 
 
 /* Asks in one line, and erases it. True only for "y". Always false from a script. */
 bool kshell_confirm(const char *question);
+
+/* Reads a line after this question, and erases both. hidden: what is typed shows as "*". It isn't in the
+ * history. False: Esc or Ctrl-C, or always from a script. */
+bool kshell_ask_line(const char *question, KshellLine *answer, bool hidden);
 
 /* Shows this in the present line, in place of what it had, cut to the width. "" only erases it.
  * Nothing from a script. */

@@ -573,6 +573,8 @@ The commands (DECISIONS "Kshell's list of commands and small choices", "Kshell u
 | `unset PATH KEY` | deletes one key of a database | no |
 | `format sd` | asks, ends the OS, then erases a card and prepares it as FAT32 or exFAT | yes |
 | `repair sd` | asks, ends the OS, then checks a card and frees lost space | yes |
+| `wifi`, `wifi scan`, `wifi join NAME`, `wifi forget NAME` | shows, finds, joins and forgets Wi-Fi networks | no |
+| `ping NAME` | asks another computer for an answer | no |
 | `date` | shows or sets the date and time | no |
 | `restart` | restarts the computer | yes |
 | `help` | lists the commands, or explains one | yes |

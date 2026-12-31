@@ -36,6 +36,8 @@ ram ADDRESS [BYTES]          shows what is in the memory
 wram ADDRESS BYTE...         changes up to 16 bytes of the memory
 run [MS]                     lets the programs run, for a time or until a key
 kill NUMBER                  ends a program
+wifi [WHAT] [NAME...]        shows the Wi-Fi; also wifi scan, wifi join NAME, wifi forget NAME
+ping NAME                    asks another computer for an answer, once a second
 date [DATE] [TIME]           shows the date and time, or sets them
 log                          shows the kernel's log
 restart                      restarts the computer
@@ -97,7 +99,7 @@ show is taking long. w waits 5 s more, c crashes the kernel to look inside
 - If it ends meanwhile, the question goes away.
 
 Some commands show in a line how far they are. Then the question comes only if that hasn't changed
-for 5 seconds, and goes away when it does. Ctrl-C cancels such a command; in the terminal where the
+for 5 seconds, and goes away when it does. Ctrl-C cancels such a command, and Esc too where the line says so; in the terminal where the
 emulator was started, Ctrl-C ends the emulator instead.
 
 What was typed before the question appeared is lost. While kshell opens or closes, the question
@@ -141,6 +143,11 @@ is only in the terminal.
 | `run` | lets them run until a key is pressed |
 | `kill 12` | [ends](#programs-and-threads) a program |
 | `tasks` | lists the [threads](#programs-and-threads) |
+| `wifi` | shows the [Wi-Fi](#wi-fi): the network and the known ones |
+| `wifi scan` | searches for networks |
+| `wifi join home` | joins one |
+| `wifi forget home` | forgets one |
+| `ping example.com` | shows whether another computer [answers](#ping) |
 | `heap` | shows how much [memory](#memory) is free |
 | `ram 480010a0 64` | shows what is in the memory |
 | `wram 480010a0 1 ff` | changes it |
@@ -467,6 +474,67 @@ The programs ran for 2.003 s.
 - Kshell keeps the screen, the keyboards and the terminal. What the programs write to the log is in
   `log`.
 - In a [script](pc-link.md#kshell) it needs a time.
+
+## Wi-Fi
+
+`wifi scan` searches for 4 seconds, and shows the networks, the strongest first:
+
+```
+kshell> wifi scan
+Hearts     -44 dBm  password  known
+Cafe       -66 dBm  open
+Neighbor   -85 dBm  password
+```
+
+-40 dBm is strong, -90 almost nothing. `wifi join` joins one, and leaves the present one:
+
+```
+kshell> wifi join Hearts
+Connected: 192.168.0.12
+```
+
+- An open network isn't asked for a password. One that isn't found in 4 seconds is, since it may be hidden; Enter alone
+  says that it has none.
+- The password is asked for below the command, shows as `*`, and is erased at Enter. It isn't in the lines that Up brings back, nor in the log.
+- The computer joins it again by itself from then on. If joining fails, the reason shows and the network isn't kept.
+- Esc or Ctrl-C gives up, also while it is being joined.
+- For a network that is known already, a new password is asked for. If it is refused, the old one stays. Esc while it is
+  being tried only stops showing it: the computer goes on trying, and keeps the new password if it is right.
+- A name with spaces needs quotes. Tab completes the names found by the last search, and the known ones.
+- A [script](pc-link.md#kshell) can't join: the password would be in the PC's records.
+
+`wifi` shows where the computer is, and the networks that it knows, with [their state](../internals/net.md#joining-a-network):
+
+```
+kshell> wifi
+Hearts: connected, -46 dBm, 192.168.0.12
+
+known networks:
+Cafe    away
+Hearts  connected, not saved
+```
+
+`not saved` is one that will be forgotten at the next start, such as when there is no card. `wifi forget Cafe` forgets one now.
+
+With the radio off, the commands say how to turn it on: `set net.wifi_on yes`.
+
+## Ping
+
+`ping` asks another computer for an answer once a second, until Esc or Ctrl-C:
+
+```
+kshell> ping example.com
+example.com: 93.184.216.34. Esc ends
+12.4 ms
+no answer
+11.8 ms
+3 sent, 2 answered: least 11.8 ms, average 12.1 ms, most 12.4 ms
+```
+
+- `no answer` is one that didn't come within a second.
+- It takes a name or an address.
+- In a [script](pc-link.md#kshell) it ends after 4.
+- In the emulator, [Linux has to allow it](../internals/emulator.md#ping).
 
 ## Memory
 

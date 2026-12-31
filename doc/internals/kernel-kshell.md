@@ -222,7 +222,7 @@ static void cancel(void)
 
 static void ask_and_erase(void)
 {
-    static const KshellProgress progress = { show_erased, cancel };
+    static const KshellProgress progress = { show_erased, cancel, .esc_cancels = false };
 
     if (kshell_confirm("Erase all? y or n"))
         kshell_work(erase, "erasing", &progress);
@@ -241,10 +241,13 @@ static void run_erase(unsigned count, char **words)
 - **`kshell_work(function, name, progress)`** runs the function in `kshell-work`, and waits. Every
   200 ms it calls `show`, and shows that line. The
   [question](../user/kshell.md#when-something-is-stuck) about something stuck, with `name`, comes
-  only if the line hasn't changed for 5 seconds. Ctrl-C calls `cancel`; the function must then end by
+  only if the line hasn't changed for 5 seconds. Ctrl-C calls `cancel`, and so does Esc with `esc_cancels`; the function must then end by
   itself. Both are called in the other thread than the function's. `progress` can be NULL.
 - **`kshell_confirm(question)`** asks in one line, and erases it. True only for the key `y`. Keys
   typed before the question don't count.
+- **`kshell_ask_line(question, answer, hidden)`** reads a line, such as a name, and erases it and the question. With
+  `hidden`, each character shows as `*`, for a password; the caller clears it from the memory after its use. It isn't in
+  the history. False: Esc or Ctrl-C.
 - **`kshell_show_line(text)`** shows a line in place of the present one, and `""` erases it.
 - **`kshell_drop_keys()`** forgets what was typed until now.
 - **`kshell_wait_key()`** waits for the next key, or for `KEY_NEW_SCREEN`, after which all must be shown again. A
@@ -255,7 +258,7 @@ static void run_erase(unsigned count, char **words)
 All but `kshell_then` are only for `next`. Lines are cut to the width of the screen.
 
 For a [script](#commands-from-a-script) no line shows, and the outputs of all the parts are one
-answer. `kshell_confirm` is then false: a command must look at **`kshell_from_script()`** before, and
+answer. `kshell_confirm` and `kshell_ask_line` are then false: a command must look at **`kshell_from_script()`** before, and
 refuse, or do without the question. If a script's command arrives while kshell waits for a key, it
 counts as a key, or as "no", and gets no answer.
 

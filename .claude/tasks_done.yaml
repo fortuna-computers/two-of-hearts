@@ -998,3 +998,7 @@
   title: "`net`: Wi-Fi"
   parent: "7.15"
   done: 2026-12-30
+- id: "7.15.9"
+  title: "Kshell: `wifi` and `ping`"
+  parent: "7.15"
+  done: 2026-12-30

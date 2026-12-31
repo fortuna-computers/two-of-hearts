@@ -62,7 +62,7 @@ static void cancel_steps(void)
     atomic_store(&cancelled, true);
 }
 
-static const KshellProgress progress = { show_steps, cancel_steps };
+static const KshellProgress progress = { show_steps, cancel_steps, .esc_cancels = false };
 
 /* A step each half a second, until this one; then nothing more, until it is cancelled or ends. */
 static int last_step, most_ms;

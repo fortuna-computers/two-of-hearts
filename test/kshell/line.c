@@ -115,6 +115,19 @@ static void test_visible(void)
     check_visible(3, 0, "\u00e1\u00e9\u00ed", 0);
 }
 
+/* What a hidden line shows has as many columns as its characters, and it is edited as any other. */
+static void test_hidden(void)
+{
+    line_set(&line, "");
+    line.hidden = true;
+    CHECK(line_key(&line, 'a') && line_key(&line, 0xe3) && line_key(&line, 'c') && is("a\u00e3c", 4));
+    CHECK(!line_key(&line, KEY_LEFT) && line_key(&line, KEY_BACKSPACE) && is("ac", 1));
+    CHECK(line.hidden);
+    check_visible(5, 2, "ac", 2);
+    line_set(&line, "");
+    CHECK(!line.hidden);
+}
+
 static KshellHistory history;
 
 static void test_history(void)
@@ -195,6 +208,7 @@ void kernel_main(void)
     test_replace();
     test_longest();
     test_visible();
+    test_hidden();
     test_history();
     test_end();
 }

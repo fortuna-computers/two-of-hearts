@@ -188,7 +188,7 @@ static void take_waiting_key(Waiting *w, KshellKey key)
             show_question(w);
         else
             kshell_show_line(progress_text);
-    } else if (key == KEY_CTRL('C') && w->shows) {
+    } else if (w->shows && (key == KEY_CTRL('C') || (key == KEY_ESCAPE && w->progress->esc_cancels))) {
         w->progress->cancel();
     } else if (key == 'c' && w->asking) {
         kernel_crash("kshell: %s was stuck", w->name);
@@ -324,6 +324,29 @@ bool kshell_confirm(const char *question)
         read_script_line(NULL);
     kshell_show_line("");
     return key == 'y';
+}
+
+bool kshell_ask_line(const char *question, KshellLine *answer, bool hidden)
+{
+    KshellKey key;
+
+    line_set(answer, "");
+    answer->hidden = hidden;
+    if (from_script)
+        return false;
+    kshell_drop_keys(); /* typed before the question: not an answer */
+    do {
+        line_show(answer, COLOR_TITLE, question);
+        key = view_wait_key();
+        if (key == KEY_NEW_SCREEN)
+            show_again();
+        else if (key == KEY_SCRIPT)
+            read_script_line(NULL);
+        else
+            line_key(answer, key);
+    } while (key != KEY_ENTER && key != KEY_ESCAPE && key != KEY_CTRL('C'));
+    kshell_show_line("");
+    return key == KEY_ENTER;
 }
 
 /* ---- Showing ---- */

@@ -256,7 +256,7 @@ static void print_end(void)
 
 static void copy(void)
 {
-    static const KshellProgress progress = { show_progress, cancel };
+    static const KshellProgress progress = { show_progress, cancel, .esc_cancels = false };
 
     kshell_work(copy_files, command_name(), &progress);
     print_end();

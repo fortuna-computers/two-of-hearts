@@ -108,7 +108,11 @@ void line_show(KshellLine *line, KshellColor color, const char *prompt)
 
     view_restart_line();
     view_print(color, prompt);
-    view_write(COLOR_NORMAL, line->text + line->first, end - line->first);
+    if (line->hidden)
+        for (unsigned i = count_columns(line->text, line->first, end); i > 0; i--)
+            view_print(COLOR_NORMAL, "*");
+    else
+        view_write(COLOR_NORMAL, line->text + line->first, end - line->first);
     view_move_in_line(before + column);
 }
 

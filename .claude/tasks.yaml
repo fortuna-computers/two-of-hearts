@@ -128,11 +128,6 @@
       designed: true
       design: .claude/modules/kernel/net.md
       subtasks:
-        - id: "7.15.9"
-          title: "Kshell: `wifi` and `ping`"
-          planned: true
-          model: opus
-          needs: ["4.3.2", "7.15.5", "7.15.7.2"]
         - id: "7.15.10"
           title: "`net` on the Nano, over real Wi-Fi, and from a program"
           planned: true
