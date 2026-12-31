@@ -500,7 +500,7 @@ What Andre wants from it (2026-12-31; the interview isn't done):
   - **Other programs**: starting, stopping, pausing and waiting for them; communication (messages, shared memory).
   - **Devices**: keyboard and mouse; sound; screen (after its module, 14.9); network, with Wi-Fi; Bluetooth; the small ones (clock, power, random, log).
 - What exists once (`/dev/random`, the keyboards joined in one) takes no "which one"; what can be several (cards, network interfaces, paired devices, chips, programs) takes which one as the first parameter (Andre raised it; the rule is Claude's proposal, Andre agreed). If something single gets a second one, the old function stays for the main one, and a new one takes which.
-- **Resources: `res2h`, in place of the group of files** (Andre, 2026-12-31). A program deals with resources, and a file is only one kind, so what was agreed for files is in the library below, for any resource. What works the same on any path is in `res2h`; what knows what the thing is, in `base2h`.
+- **Resources: `res2h`, in place of the group of files** (Andre, 2026-12-31). Its interface is agreed; the signatures are in `.claude/tasks/9.1.md`. A program deals with resources, and a file is only one kind, so what was agreed for files is in the library below, for any resource. What works the same on any path is in `res2h`; what knows what the thing is, in `base2h`.
   - Opening and closing, as a stream, a block or a database, and getting what the parent handed over; reading, writing and the rest of each type. These are the kernel's calls as C functions, which today are in `test/programs/resources.c`.
   - By path, one call each: move (and rename), copy, remove, whether it exists, its type and size (Claude's proposal but for move and copy, Andre agreed).
   - Any open resource: wait, save now, lock and unlock, information (Claude's proposal, Andre agreed).
@@ -546,7 +546,7 @@ What Andre wants from it (2026-12-31; the interview isn't done):
 
 Open:
 - The group of the screen, after its module (14.9).
-- **The higher library** (Andre: this one is low-level, in files too, and another gives the higher level). So far it has: a whole file read or written in one call, the writing safe against a power cut (into a temporary file, which takes the old one's place at the end; both must fit on the card meanwhile), reading a file line by line, and playing a sound file without waiting. No task yet. Perhaps with the libraries of section 10, such as `audiofile` (10.7).
+- **The higher library** (Andre: this one is low-level, in files too, and another gives the higher level). So far it has: a whole file read or written in one call, the writing safe against a power cut (into a temporary file, which takes the old one's place at the end; both must fit on the card meanwhile), reading a file line by line, and playing a sound file without waiting. Claude's proposal, not agreed yet: copying and moving in the background, with progress and cancelling, since `res2h_copy` waits. No task yet. Perhaps with the libraries of section 10, such as `audiofile` (10.7).
 - To check by the rule of the thin layer: a setting with its default.
 - **Settings.** Claude's proposal, not agreed yet (to go through with the text on a screen, not by voice):
   - Reading: one call with the name and the default, one function for each type (`int`, text, yes or no, decimal). It never fails: without the card, or with a mistake in the file, the default comes. The cost: the program isn't told.
