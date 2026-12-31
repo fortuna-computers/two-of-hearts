@@ -279,6 +279,8 @@
       needs: ["9.1"]
     - id: "11.10"
       title: "Our own shell, first version: much like DOS, it only runs commands"
+      designed: true
+      design: .claude/design.md
       model: opus
       needs: ["7.30", "9.1"]
     - id: "11.11"
