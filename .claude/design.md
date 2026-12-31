@@ -516,6 +516,9 @@ What Andre wants from it (2026-12-31; the interview isn't done):
   - Give the program a name, by which others find it.
   - What is in the messages is the programs' own, so the library only carries the bytes.
 - **Network** (2026-12-31, Claude's proposal, Andre agreed, if all that POSIX's sockets do is possible on it, since many programs to be ported use them): connect to an address and a port; wait for visitors on a port, each of which comes as a connection; send and receive; ask the address of a name. Wi-Fi: list the networks in range, join one, forget one.
+- **Bluetooth** (2026-12-31, Claude's proposal, Andre agreed): what the kernel has (`doc/internals/bluetooth.md`), only for keyboards and mice.
+  - Search for what is near; pair one, following its progress, with the number to type on it; list the paired ones, and whether each is connected; forget one; turn the radio on and off.
+  - Left to who opens the resource: `pair_without_number`, rarely used, and `first_keyboard`, which is more for the system's screen. Keys and movements come by the group of keyboard and mouse.
 - **POSIX on top of communication and network** (Andre asked for the check; made by Claude on paper the same day, from `modules/kernel/posix.md` and `doc/internals/net.md`; nothing was run). The kernel has what is needed for nearly all of it, but the library must also give:
   - a time limit in all that waits, none and zero too;
   - the kernel's handle of all that it opens, for `poll` (`res_wait`) and to hand it to a new program;
