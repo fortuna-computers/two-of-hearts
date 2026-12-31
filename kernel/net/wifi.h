@@ -6,11 +6,13 @@
 #define NET_WIFI_H
 
 #include "devices/wifi.h"
+#include "net/fixed-address.h"
 #include "part.h"
 #include "resolver/resource.h"
 
 #define WIFI_NAME_SIZE sizeof((WifiNetwork *)0)->name
 #define WIFI_PASSWORD_SIZE 64
+#define WIFI_INTERFACE "wifi" /* its name for the network's driver */
 
 /* ---- /net/wifi/settings: wifi-settings.c ---- */
 
@@ -68,11 +70,14 @@ struct KnownNetwork {
     char password[WIFI_PASSWORD_SIZE];     /* "": none. The one that worked */
     char new_password[WIFI_PASSWORD_SIZE]; /* of a first join, until it works */
     bool worked;                           /* it was joined once, so it is joined by itself */
-    bool saved;
+    NetworkInterface interface;            /* its fixed address, or automatic. Given to the driver before joining */
+    bool saved;                            /* the file has all of this */
+    bool in_file;                          /* the file has something of it, maybe older */
+    bool to_save;                          /* the thread will */
     KnownState state;
     Error error;            /* of the last time that joining it failed; OK after a success */
     unsigned failed_number; /* KNOWN_FAILED: a later one has a higher number */
-    bool removed;           /* only during an update */
+    bool removed;           /* during an update; or it isn't in the list any more */
 
     /* While the best one is chosen: */
     bool heard, tried;
@@ -83,14 +88,37 @@ extern KnownNetwork *known_networks;
 extern Resource wifi_known_database;
 extern const Value known_values[]; /* of each, for the part */
 
+extern const NetworkInterface wifi_automatic; /* the router gives the address */
+
 /* NULL: there is none. */
 KnownNetwork *known_find(const char *name);
 
 /* Tells who subscribed too. error: why joining failed; OK if it didn't. */
 void known_set_state(KnownNetwork *k, KnownState state, Error error);
 
+/* Tells who subscribed too. */
+void known_set_saved(KnownNetwork *k, bool saved);
+
+/* It changed, and the thread saves it. Only one that worked. */
+void known_save(KnownNetwork *k);
+
+/* Adds a copy of one that was in the file. One that a program added before stays as it is. ERROR_NO_MEMORY: also if
+ * there are too many. */
+Error known_add_saved(const KnownNetwork *read);
+
 /* Those that never worked and failed too long ago go away. */
 void known_limit_failed(void);
+
+/* ---- In /settings/secrets: wifi-saved.c ---- */
+
+/* Adds the networks of the file to the known ones. Once, in the thread, without net_lock. */
+void wifi_saved_read(void);
+
+/* A step of the thread, with net_lock, which it leaves while it writes: saves or removes one. False: none waits. */
+bool wifi_saved_follow(void);
+
+/* Takes a network that isn't in the list any more, to be freed once the file doesn't have it. With net_lock. */
+void wifi_saved_let_go(KnownNetwork *k);
 
 /* ---- The thread: wifi.c ---- */
 
@@ -129,6 +157,9 @@ Error net_wifi_can_join(void);
 
 /* Joins this one with its new_password. After net_wifi_can_join. */
 void net_wifi_join_first(KnownNetwork *k);
+
+/* If it is the present network, the driver gets its interface again. NULL: whichever is. */
+void net_wifi_address_changed(const KnownNetwork *k);
 
 /* It is about to be freed. */
 void net_wifi_forget(const KnownNetwork *k);

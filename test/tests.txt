@@ -148,6 +148,8 @@ net-clock-packet    test/kernel/net-clock-packet.c      fresh
 net-interfaces:wrong test/kernel/net-interfaces.c       skip
 net-interfaces:no-card test/kernel/net-interfaces.c     skip
 net-wifi            test/kernel/net-wifi.c              fresh
+net-wifi-known      test/kernel/net-wifi-known.c        fresh
+net-wifi-known:no-card test/kernel/net-wifi-known.c     skip
 resolver            test/kernel/resolver.c              skip
 streams             test/kernel/streams.c               skip
 open-waits          test/kernel/open-waits.c            skip

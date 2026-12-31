@@ -990,3 +990,11 @@
   title: "`bluetooth`: a computer that starts without a keyboard searches for one"
   parent: "7.16"
   done: 2026-12-30
+- id: "7.15.7.2"
+  title: "`net`: known networks saved in `/settings/secrets`, with fixed addresses"
+  parent: "7.15.7"
+  done: 2026-12-30
+- id: "7.15.7"
+  title: "`net`: Wi-Fi"
+  parent: "7.15"
+  done: 2026-12-30

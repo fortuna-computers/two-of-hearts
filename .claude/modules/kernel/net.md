@@ -66,13 +66,14 @@ Behavior: `doc/internals/net.md`.
 - `kernel/net/server.c`, `.h`: the TCP servers: accepting visitors, `data`.
 - `kernel/net/udp.c`, `.h`: the UDP clients and servers: `data`, the buffer of one message; and the answers of a server.
 - `kernel/net/interfaces.c`, `.h`: `/net/interfaces`, and Ethernet's fixed address, saved and given to the driver.
+- `kernel/net/fixed-address.c`, `.h`: what is right for a fixed address, of Ethernet or a Wi-Fi network, and its keys.
 - `kernel/net/net-settings.c`, `.h`: `/net/settings`: the computer's name and the clock's settings.
 - `kernel/net/net-clock.c`, `.h`: the clock from the internet: the thread `net-clock`, the NTP packets, and what turns it off for tests.
 - `kernel/net/wifi.c`, `.h`: `/net/wifi`, the driver's events, and the thread `net-wifi` with its states.
-- `kernel/net/wifi-known.c`, `wifi-nearby.c`, `wifi-settings.c`: its three databases. All share `wifi.h`.
+- `kernel/net/wifi-known.c`, `wifi-nearby.c`, `wifi-settings.c`: its three databases. `wifi-saved.c`: the known networks in `/settings/secrets`. All share `wifi.h`.
 - `kernel/net/changes.c`, `.h`: the `update` of `connections`: what programs create and remove.
 - `kernel/net/internal.h`: `net_lock` and what the files share.
-- Tests: `test/kernel/net-clock-packet.c` and `test/pc/net-clock.c` (the clock), `test/kernel/net-address.c`, `net-tcp.c`, `net-servers.c`, `net-names.c`, `net-ping.c`, `net-udp.c` and `net-interfaces.c` (with the fake driver `network-driver.h` and the short forms of `net-tests.h`, for the later tasks too), `test/pc/net-tcp.c` (the emulator's driver against a Linux server), `test/pc/net-servers.c` (20 Linux clients at once), `test/pc/net-names.c` (this PC alone), `test/pc/net-udp.c` (sockets of Linux), `test/user/network.py` (addresses, name and Wi-Fi, from the PC). Wi-Fi: `test/kernel/net-wifi.c` (with the fake `wifi-driver.h`), `test/pc/net-wifi.c` (the emulator's networks).
+- Tests: `test/kernel/net-clock-packet.c` and `test/pc/net-clock.c` (the clock), `test/kernel/net-address.c`, `net-tcp.c`, `net-servers.c`, `net-names.c`, `net-ping.c`, `net-udp.c` and `net-interfaces.c` (with the fake driver `network-driver.h` and the short forms of `net-tests.h`, for the later tasks too), `test/pc/net-tcp.c` (the emulator's driver against a Linux server), `test/pc/net-servers.c` (20 Linux clients at once), `test/pc/net-names.c` (this PC alone), `test/pc/net-udp.c` (sockets of Linux), `test/user/network.py` (addresses, name and Wi-Fi, from the PC). Wi-Fi: `test/kernel/net-wifi.c` and `net-wifi-known.c` (saving and fixed addresses), with the fake `wifi-driver.h` and the short forms of `wifi-tests.h`, `test/pc/net-wifi.c` (the emulator's networks).
 
 ## Decisions
 

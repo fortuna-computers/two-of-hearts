@@ -90,7 +90,7 @@ static bool is_wanted(void)
     if (is_off || !net_can_save || !net_settings.set_clock)
         return false;
     for (const Interface *i = interfaces; i; i = i->next)
-        if (i->connected && i->address[0])
+        if (i->connected && i->texts.address[0])
             return true;
     return false;
 }

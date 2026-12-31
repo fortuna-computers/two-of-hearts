@@ -45,6 +45,8 @@ static unsigned wait_s = 1;
 static bool search_ended, joined, dropped;
 static Error joined_error;
 
+static bool address_changed; /* of the present network, since it was given to the driver */
+
 static Lock starting; /* held while the thread is started */
 static _Atomic(Thread *) thread;
 
@@ -135,19 +137,18 @@ static void choose(uint64_t now)
 
 /* ---- Joining ---- */
 
-/* Before each network: the router gives the address. */
-static void give_address(void)
+/* Without net_lock. */
+static void give_address(const NetworkInterface *interface)
 {
-    static const NetworkInterface automatic = { .name = "wifi", .automatic = true };
     Device *network;
     Error e = net_begin(&network);
 
     if (e == OK) {
-        e = network_set_interface(network, &automatic);
+        e = network_set_interface(network, interface);
         net_end(network);
     }
-    if (e != OK && e != ERROR_GONE && e != ERROR_NOT_SUPPORTED)
-        log_error("net", "the wifi interface doesn't take an automatic address: %s", error_text(e));
+    if (e != OK && e != ERROR_GONE && !(e == ERROR_NOT_SUPPORTED && interface->automatic))
+        log_error("net", "Wi-Fi doesn't take its address: %s", error_text(e));
 }
 
 /* An error of the driver's call is looked at as one of its event. False: not now, since the device is going away. */
@@ -167,6 +168,8 @@ static bool join(KnownNetwork *k, uint64_t now)
     until_us = now + JOINING_US;
     strcpy(name, k->name); /* it may be removed meanwhile */
     strcpy(password, k == first ? k->new_password : k->password);
+    NetworkInterface interface = k->interface;
+    address_changed = false;
     bool stop_search = searching && !nearby_wanted;
     searching &= !stop_search;
     unlock(&net_lock);
@@ -179,7 +182,7 @@ static bool join(KnownNetwork *k, uint64_t now)
     if (stop_search)
         search_ended = false;
     unlock(&net_lock);
-    give_address();
+    give_address(&interface);
     Error e = wifi_join(c.device, name, *password ? password : NULL);
     crypto_wipe(password, sizeof password);
     e = call_end(&c, e);
@@ -252,6 +255,7 @@ static void end_well(KnownNetwork *k)
         crypto_wipe(k->new_password, sizeof k->new_password);
         k->worked = true;
         first = NULL;
+        known_save(k);
     }
     log_info("net", "Wi-Fi: joined %s", k->name);
     previous = NULL;
@@ -431,6 +435,18 @@ static bool follow_requests(uint64_t now)
     return true;
 }
 
+static bool follow_address(void)
+{
+    if (!address_changed || !current)
+        return false;
+    NetworkInterface interface = current->interface;
+    address_changed = false;
+    unlock(&net_lock);
+    give_address(&interface);
+    lock(&net_lock);
+    return true;
+}
+
 static bool follow_time(uint64_t now)
 {
     if (now < until_us)
@@ -453,7 +469,10 @@ static bool take_step(uint64_t now)
 {
     if (follow_settings(now) || follow_search(now))
         return true;
-    return wifi_state != WIFI_OFF && (follow_events(now) || follow_requests(now) || follow_time(now));
+    if (wifi_state != WIFI_OFF &&
+        (follow_events(now) || follow_requests(now) || follow_address() || follow_time(now)))
+        return true;
+    return wifi_saved_follow(); /* last, since the card may be slow */
 }
 
 static uint64_t earlier(uint64_t a, uint64_t b)
@@ -478,6 +497,7 @@ static uint64_t next_us(uint64_t now)
 static void run_wifi(void *arg)
 {
     (void)arg;
+    wifi_saved_read();
     lock(&net_lock);
     for (;;) {
         uint64_t now = net_now_us();
@@ -542,6 +562,14 @@ void net_wifi_join_first(KnownNetwork *k)
     first = k;
     tries = 0;
     known_set_state(k, KNOWN_JOINING, k->error);
+}
+
+void net_wifi_address_changed(const KnownNetwork *k)
+{
+    if (current && (!k || k == current)) {
+        address_changed = true;
+        net_wifi_wake();
+    }
 }
 
 void net_wifi_forget(const KnownNetwork *k)

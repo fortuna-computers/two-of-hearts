@@ -135,6 +135,47 @@ static void check_name(void)
     CHECK(db_close(db) == OK);
 }
 
+static Database *open_wifi(void)
+{
+    Database *db = NULL;
+
+    CHECK(db_open("/net/wifi/known", OPEN_WRITE, &db, NULL, 0) == OK);
+    return db;
+}
+
+static bool wifi_is(Database *db, const char *state)
+{
+    char got[16] = "";
+    bool saved = false;
+
+    return db_get_text(db, "Hearts/state", got, sizeof got, NULL) == OK && strcmp(got, state) == 0 &&
+           db_get_bool(db, "Hearts/saved", &saved) == OK && saved;
+}
+
+/* One of the emulator's networks. */
+static void join_wifi(void)
+{
+    Database *db = open_wifi();
+
+    CHECK(db_set_empty(db, "Hearts", DB_OBJECT) == OK && db_set_text(db, "Hearts/password", "twoofhearts") == OK);
+    CHECK(db_set_text(db, "Hearts/address", "10.0.0.7") == OK && db_set_int(db, "Hearts/prefix", 24) == OK);
+    CHECK(db_flush(db) == OK);
+    WAIT_SOON(wifi_is(db, "connected"));
+    CHECK(wifi_is(db, "connected") && db_close(db) == OK);
+}
+
+/* By itself. */
+static void check_wifi(void)
+{
+    Database *db = open_wifi();
+    char address[20] = "";
+
+    WAIT_SOON(wifi_is(db, "connected"));
+    CHECK(wifi_is(db, "connected"));
+    CHECK(db_get_text(db, "Hearts/address", address, sizeof address, NULL) == OK && strcmp(address, "10.0.0.7") == 0);
+    CHECK(db_close(db) == OK);
+}
+
 static void first_run(void)
 {
     Mark mark = describe_this_run();
@@ -148,6 +189,7 @@ static void first_run(void)
     change_audio();
     change_layout();
     change_name();
+    join_wifi();
     kernel_restart();
 }
 
@@ -170,6 +212,7 @@ static void second_run(int fd)
     check_audio();
     check_layout();
     check_name();
+    check_wifi();
     kernel_stop();
     exit(atomic_load(&test_failures) != 0); /* not test_end, which would send what waits */
 }

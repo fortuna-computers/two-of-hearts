@@ -3,7 +3,7 @@
 #ifndef NET_INTERFACES_H
 #define NET_INTERFACES_H
 
-#include "net/address.h"
+#include "net/fixed-address.h"
 #include "part.h"
 #include "resolver/resource.h"
 
@@ -15,8 +15,7 @@ struct Interface {
     char name[sizeof((NetworkInterface *)0)->name];
     bool present; /* the driver has it. If not, all below is empty */
     bool connected, automatic;
-    char address[ADDRESS_SIZE], gateway[ADDRESS_SIZE], name_server[ADDRESS_SIZE]; /* "": none */
-    unsigned prefix;
+    AddressTexts texts;
 };
 
 extern Interface *interfaces; /* covered by net_lock */

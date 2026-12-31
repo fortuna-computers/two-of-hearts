@@ -169,6 +169,9 @@ static void follow_driver(void)
     if (give) {
         net_settings_give(); /* first, so that the name goes with the first question to the router */
         interfaces_give();
+        lock(&net_lock);
+        net_wifi_address_changed(NULL); /* a driver that restarted has forgotten it */
+        unlock(&net_lock);
     }
     if (give || look)
         interfaces_refresh();

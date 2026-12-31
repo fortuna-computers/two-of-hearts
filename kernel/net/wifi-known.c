@@ -10,6 +10,7 @@
 #define KNOWN_MAX 32
 #define FAILED_MAX 8 /* that never worked */
 
+const NetworkInterface wifi_automatic = { .name = WIFI_INTERFACE, .automatic = true };
 KnownNetwork *known_networks; /* in the order in which they were added */
 
 static const char *const state_names[] = { "joining", "connected", "away", "failed", NULL };
@@ -41,8 +42,7 @@ static void remove_known(KnownNetwork *k)
         link = &(*link)->next;
     *link = k->next;
     net_wifi_forget(k);
-    crypto_wipe(k, sizeof *k); /* the passwords */
-    mem_free(k);
+    wifi_saved_let_go(k);
 }
 
 static KnownNetwork *add_known(const char *name)
@@ -51,7 +51,7 @@ static KnownNetwork *add_known(const char *name)
 
     if (!k)
         return NULL;
-    *k = (KnownNetwork){ .state = KNOWN_JOINING };
+    *k = (KnownNetwork){ .state = KNOWN_JOINING, .interface = wifi_automatic };
     strcpy(k->name, name);
     while (*last)
         last = &(*last)->next;
@@ -77,6 +77,49 @@ void known_set_state(KnownNetwork *k, KnownState state, Error error)
         k->failed_number = ++failures;
     if (!same)
         tell(k);
+}
+
+void known_set_saved(KnownNetwork *k, bool saved)
+{
+    bool same = k->saved == saved;
+
+    k->saved = saved;
+    if (!same)
+        tell(k);
+}
+
+void known_save(KnownNetwork *k)
+{
+    known_set_saved(k, false);
+    k->to_save = true;
+}
+
+static unsigned count_known(void)
+{
+    unsigned count = 0;
+
+    for (const KnownNetwork *k = known_networks; k; k = k->next)
+        count += !k->removed;
+    return count;
+}
+
+Error known_add_saved(const KnownNetwork *read)
+{
+    KnownNetwork *k = known_find(read->name);
+
+    if (k) {
+        k->in_file = true;
+        return OK;
+    }
+    k = count_known() < KNOWN_MAX ? add_known(read->name) : NULL;
+    if (!k)
+        return ERROR_NO_MEMORY;
+    strcpy(k->password, read->password);
+    k->interface = read->interface;
+    k->worked = k->saved = k->in_file = true;
+    k->state = KNOWN_AWAY;
+    tell(k);
+    return OK;
 }
 
 void known_limit_failed(void)
@@ -106,24 +149,25 @@ typedef struct {
     char password[WIFI_PASSWORD_SIZE];
 } Wanted;
 
-static Error read_set(const DbValue *value, const char *name, const char *field, bool exists, Wanted *wanted)
+static bool is_wanted(const Wanted *wanted, const char *name)
 {
-    bool same = wanted->any && strcmp(wanted->name, name) == 0;
+    return wanted->any && strcmp(wanted->name, name) == 0;
+}
 
-    if (field ? strcmp(field, "password") != 0 || value->type != DB_TEXT || strlen(value->text) >= WIFI_PASSWORD_SIZE
-              : value->type != DB_OBJECT)
+/* The network itself, or its password. */
+static Error read_join(const DbValue *value, const char *name, bool password, Wanted *wanted)
+{
+    if (password ? value->type != DB_TEXT || strlen(value->text) >= WIFI_PASSWORD_SIZE : value->type != DB_OBJECT)
         return ERROR_BAD_REQUEST;
-    if (wanted->any && !same)
+    if (wanted->any && !is_wanted(wanted, name))
         return ERROR_BAD_REQUEST; /* one at a time */
-    if (field && !same && !exists)
-        return ERROR_NOT_FOUND;
     wanted->any = true;
     strcpy(wanted->name, name);
-    strcpy(wanted->password, field ? value->text : "");
+    strcpy(wanted->password, password ? value->text : "");
     return OK;
 }
 
-/* Only marks what is removed, and puts in `wanted` what is set. */
+/* Only marks what is removed, and puts in `wanted` what is joined. The addresses are for read_addresses. */
 static Error read_change(const DbChange *change, Wanted *wanted)
 {
     const char *field = change->key;
@@ -134,35 +178,107 @@ static Error read_change(const DbChange *change, Wanted *wanted)
     if (db_key_next(&field, name, sizeof name) != OK || !wifi_name_is_right(name))
         return ERROR_BAD_REQUEST;
     KnownNetwork *k = known_find(name);
-    bool exists = k && !k->removed;
-    if (change->action == DB_SET)
-        return read_set(&change->value, name, field, exists, wanted);
-    if (field)
+    bool is_there = (k && !k->removed) || is_wanted(wanted, name);
+    bool removes = change->action == DB_REMOVE, address = field && address_is_key(field);
+    if (field && !address && (removes || strcmp(field, "password") != 0))
         return ERROR_BAD_REQUEST;
-    bool was_wanted = wanted->any && strcmp(wanted->name, name) == 0;
-    if (!exists && !was_wanted)
+    if ((field || removes) && !is_there)
         return ERROR_NOT_FOUND;
-    if (was_wanted)
+    if (address)
+        return OK;
+    if (!removes)
+        return read_join(&change->value, name, field != NULL, wanted);
+    if (is_wanted(wanted, name))
         wanted->any = false;
     if (k)
         k->removed = true;
     return OK;
 }
 
+/* What all the changes make of the interface of one network. */
+static Error read_addresses(const DbChange *changes, const char *name, const NetworkInterface *present,
+                            NetworkInterface *to)
+{
+    AddressTexts texts;
+    bool any_set = false;
+    Error e = OK;
+
+    address_texts_show(present, &texts);
+    for (const DbChange *c = changes; c->action && e == OK; c++) {
+        const char *field = c->key;
+        char changed[WIFI_NAME_SIZE];
+
+        db_key_next(&field, changed, sizeof changed);
+        if (strcmp(changed, name) != 0 || (field && !address_is_key(field)))
+            continue;
+        if (c->action == DB_REMOVE) {
+            address_texts_remove(&texts, field ? field : "address"); /* a removed network may be back */
+            any_set &= field != NULL;
+        } else if (field) {
+            e = address_texts_put(&texts, field, &c->value);
+            any_set = true;
+        }
+    }
+    if (e != OK)
+        return e;
+    if (*texts.address)
+        return address_texts_read(&texts, WIFI_INTERFACE, to) ? ERROR_BAD_REQUEST : OK;
+    *to = wifi_automatic;
+    return any_set ? ERROR_BAD_REQUEST : OK; /* the others need an address */
+}
+
+static Error check_addresses(const DbChange *changes, const Wanted *wanted)
+{
+    NetworkInterface ignored;
+    const KnownNetwork *same = wanted->any ? known_find(wanted->name) : NULL;
+    Error e = OK;
+
+    if (wanted->any && (!same || same->removed))
+        e = read_addresses(changes, wanted->name, &wifi_automatic, &ignored);
+    for (const KnownNetwork *k = known_networks; k && e == OK; k = k->next)
+        if (!k->removed)
+            e = read_addresses(changes, k->name, &k->interface, &ignored);
+    return e;
+}
+
 static Error check_wanted(const Wanted *wanted)
 {
     const KnownNetwork *present = known_find(wanted->name);
-    unsigned count = 0;
     Error e = net_wifi_can_join();
 
     if (e != OK || (present && !present->removed))
         return e;
-    for (const KnownNetwork *k = known_networks; k; k = k->next)
-        count += !k->removed;
-    return count < KNOWN_MAX ? OK : ERROR_NO_MEMORY;
+    return count_known() < KNOWN_MAX ? OK : ERROR_NO_MEMORY;
 }
 
-static Error make_changes(const Wanted *wanted)
+static bool same_interface(const NetworkInterface *a, const NetworkInterface *b)
+{
+    enum { BYTES = sizeof a->address.bytes };
+
+    return a->automatic == b->automatic && a->prefix == b->prefix &&
+           memcmp(a->address.bytes, b->address.bytes, BYTES) == 0 &&
+           memcmp(a->gateway.bytes, b->gateway.bytes, BYTES) == 0 &&
+           memcmp(a->name_server.bytes, b->name_server.bytes, BYTES) == 0;
+}
+
+/* They were checked already. */
+static void change_addresses(const DbChange *changes)
+{
+    NetworkInterface interface;
+
+    for (KnownNetwork *k = known_networks; k; k = k->next) {
+        if (read_addresses(changes, k->name, &k->interface, &interface) != OK ||
+            same_interface(&k->interface, &interface))
+            continue;
+        k->interface = interface;
+        if (k->worked)
+            known_save(k);
+        net_wifi_address_changed(k);
+        tell(k); /* `address` takes the others with it */
+    }
+}
+
+static Error make_changes(const DbChange *changes, const Wanted *wanted)
 {
     KnownNetwork *k = NULL;
 
@@ -178,6 +294,7 @@ static Error make_changes(const Wanted *wanted)
         if (now->removed)
             remove_known(now);
     }
+    change_addresses(changes);
     if (k) {
         strcpy(k->new_password, wanted->password);
         net_wifi_join_first(k);
@@ -199,7 +316,9 @@ static Error update_known(Resource *database, const DbChange *changes)
     if (e == OK && wanted.any)
         e = check_wanted(&wanted);
     if (e == OK)
-        e = make_changes(&wanted);
+        e = check_addresses(changes, &wanted);
+    if (e == OK)
+        e = make_changes(changes, &wanted);
     net_wifi_wake();
     unlock(&net_lock);
     crypto_wipe(&wanted, sizeof wanted);
@@ -213,6 +332,7 @@ typedef struct {
     KnownState state;
     Error error;
     bool saved;
+    AddressTexts texts;
 } Seen;
 
 /* *field: what comes after its name in the key, or NULL. */
@@ -225,8 +345,10 @@ static Error find_seen(const char *key, Seen *seen, const char **field)
     *field = key;
     lock(&net_lock);
     const KnownNetwork *k = known_find(name);
-    if (k)
+    if (k) {
         *seen = (Seen){ .state = k->state, .error = k->error, .saved = k->saved };
+        address_texts_show(&k->interface, &seen->texts);
+    }
     unlock(&net_lock);
     return k ? OK : ERROR_NOT_FOUND;
 }
@@ -264,6 +386,8 @@ static Error get_value(Resource *database, const char *key, DbValue *value)
         value->boolean = seen.saved;
         return OK;
     }
+    if (address_is_key(field))
+        return address_texts_get(&seen.texts, field, value);
     value->type = DB_TEXT;
     if (strcmp(field, "state") == 0)
         return db_value_set_text(value, state_names[seen.state]);
@@ -313,6 +437,11 @@ static Error list_known(Resource *database, const char *inside, Names *names)
         e = names_add(names, "saved", NULL);
     if (e == OK && seen.state == KNOWN_CONNECTED)
         e = names_add(names, "signal", NULL);
+    for (const char *const *key = address_keys; *key && e == OK; key++) {
+        value = (DbValue){ 0 }; /* no room for a text: only whether it is there */
+        if (address_texts_get(&seen.texts, *key, &value) != ERROR_NOT_FOUND)
+            e = names_add(names, *key, NULL);
+    }
     return e;
 }
 

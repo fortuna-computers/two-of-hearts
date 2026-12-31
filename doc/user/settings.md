@@ -165,12 +165,25 @@ country is "BR"
 
 Both count at once. A new country cuts the connection for some seconds. `set net.wifi_on no` turns the radio off too.
 
-In `/settings/system` they are `wifi_on` and `wifi_country`, in `net`. The networks that the computer joins aren't kept
-through a restart yet.
+In `/settings/system` they are `wifi_on` and `wifi_country`, in `net`.
+
+The computer remembers the networks that it joined, and joins them again by itself. They are in `/net/wifi/known`, and
+kept with their passwords in `/settings/secrets` ([below](#passwords)). Without a card they are forgotten when the
+computer restarts: `saved` is then `false`.
+
+The router chooses the computer's address. To choose it yourself, which counts only in that network:
+
+```
+kshell> edit /net/wifi/known
+```
+
+Under the name of the network, write the `address`, such as `"10.0.0.50"`, and the `prefix`, which is 24 in most homes.
+`gateway` and `name_server` are as [for the cable](#the-network). Save, and it counts at once. Delete these lines, and
+the router chooses again.
 
 ## Passwords
 
-`/settings/secrets` has the passwords that the computer keeps. You look at it and change it as the others, but its file
+`/settings/secrets` has the passwords that the computer keeps, those of the Wi-Fi networks in `wifi`. You look at it and change it as the others, but its file
 on the card is encrypted, so whoever finds or copies the card can't read them. Who uses the computer can, and so can any
 program.
 

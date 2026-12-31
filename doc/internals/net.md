@@ -347,7 +347,7 @@ e = db_close(ethernet);
 - What isn't set keeps its present value. So `automatic = false` alone fixes the addresses that the router gave.
 - `address` and `prefix`, from 1 to 30, are needed. `gateway` and `name_server` can be empty.
 - With `automatic = true` the router gives them again, and none can be set.
-- `wifi` is only read.
+- `wifi` is only read: its fixed address belongs to [each network](#a-fixed-address).
 
 | Error of the flush | When |
 |---|---|
@@ -463,25 +463,70 @@ static Error join(const char *password)
 | `password` | only to set, up to 63 bytes; without it, or empty, the network is open. Reading it is `ERROR_NOT_FOUND`, and it isn't listed |
 | `state` | `joining`, `connected`, `away`, or `failed` |
 | `error` | why, as text, such as `wrong password`. Only when `failed` |
-| `saved` | whether it will be there after a restart. Not built yet: always false |
+| `saved` | whether all of this will be there after a restart: see [below](#what-is-saved) |
 | `signal` | in dBm: -40 is strong, -90 almost nothing. Only when `connected` |
+| `address`, `gateway`, `name_server`, `prefix` | its [fixed address](#a-fixed-address). Only what it has |
 
 `failed` is only of a first join or of a new password. A network that worked and can't be joined now is `away`. One
 whose new password failed is `failed` until the old one connects it again.
 
 | Error of the flush | When |
 |---|---|
-| `ERROR_BAD_REQUEST` | a name or password that is too long, or a name that is empty, not UTF-8, or with control characters; another key or type; two networks to join in one flush; or the radio is off |
+| `ERROR_BAD_REQUEST` | a name or password that is too long, or a name that is empty, not UTF-8, or with control characters; another key or type; two networks to join in one flush; a fixed address that isn't right; or the radio is off |
 | `ERROR_IN_USE` | another first join, or one with a new password, isn't over |
 | `ERROR_NO_MEMORY` | there are 32 already |
+| `ERROR_NOT_FOUND` | a value or a removal of a network that isn't there |
 | `ERROR_NOT_SUPPORTED` | one is moved |
 | `ERROR_GONE` | the Wi-Fi's driver isn't working |
+
+After an error nothing of the flush was done.
+
+### What is saved
+
+A network is saved in [`/settings/secrets`](settings.md#the-secrets) once it was joined, so a wrong password never is.
+A new password too: until it works, the old one stays there. A change of the address is saved at once, and a removal.
+
+```
+[wifi.home]
+password = "very hidden"
+address = "10.0.0.50"
+prefix = 24
+gateway = "10.0.0.1"
+name_server = "10.0.0.1"
+```
+
+- `saved` is false until that is done, a moment after `state` is `connected`. Who subscribed is told.
+- If it can't be saved, since there is no card or it is full, the network works all the same: `saved` stays false, and
+  the log says why. It is tried again only at the next change of that network.
+- If a removal can't be saved, the network may be back at the next start. The log says so.
+- The file is read once, when the computer starts. A change made there by hand counts at the next start.
+- A network there with a value that isn't right is ignored, and the log says which. It stays in the file. Without
+  `prefix`, it is 24.
+
+### A fixed address
+
+The router gives the address, unless the network has one of its own:
+
+```c fragment
+db_set_text(known, "home/address", "10.0.0.50");
+db_set_int(known, "home/prefix", 24);
+db_set_text(known, "home/gateway", "10.0.0.1");
+db_set_text(known, "home/name_server", "10.0.0.1");
+e = db_flush(known);
+```
+
+- They can come with a new network, in its first flush, or later. In the present network they count at once, which
+  breaks the connections that go through it.
+- `address` and `prefix`, from 1 to 30, are needed. `gateway` and `name_server` can be missing.
+- To remove `address` is to let the router give it again. The other three go with it.
+- They stay when the network gets another password. Each network has its own, and one flush can change several.
+- `/net/interfaces/wifi` shows the address in use.
 
 ### Coming back
 
 When the computer starts, loses its network, or the present one is removed, it searches for 4 s and joins the known
 network with the strongest signal. If that fails, the next. If it finds none of them, it tries the last one that it used, since a hidden
-network can't be found. Then it waits 1 s, 2, 4... up to 60 s, and searches again, for ever.
+network can't be found; after a restart it doesn't know which that was. Then it waits 1 s, 2, 4... up to 60 s, and searches again, for ever.
 
 While it is connected, it doesn't look for a stronger one.
 
@@ -561,10 +606,12 @@ Of Wi-Fi it has `wifi_on` and `wifi_country`, which can be changed; `wifi_state`
 | `server.c` | the TCP servers, with their `data`, and the accepting of visitors |
 | `udp.c` | the UDP clients and servers, with their `data`, and the answers of a server |
 | `interfaces.c` | `/net/interfaces`, and Ethernet's fixed address |
+| `fixed-address.c` | what is right for a fixed address, of Ethernet or a Wi-Fi network |
 | `net-settings.c` | `/net/settings` |
 | `net-clock.c` | the clock from the internet: its thread, and the NTP packets |
 | `wifi.c` | `/net/wifi`, and the thread `net-wifi`, which joins networks |
 | `wifi-known.c` | `/net/wifi/known` |
+| `wifi-saved.c` | the known networks in `/settings/secrets` |
 | `wifi-nearby.c` | `/net/wifi/nearby` |
 | `wifi-settings.c` | `/net/wifi/settings` |
 | `changes.c` | what programs create and remove in `connections` |
@@ -598,10 +645,14 @@ Of Wi-Fi it has `wifi_on` and `wifi_country`, which can be changed; `wifi_state`
   first time that there is somebody to ask. An answer that comes after the settings changed is thrown away.
 - The driver looks up few names at once, 4 on the Nano. The others wait in `search.c`.
 - Only the first network driver is used, and the first of Wi-Fi. The log tells of another.
-- Wi-Fi has a thread of its own, `net-wifi`, since it will save on the card, and connections mustn't wait for that. It
+- Wi-Fi has a thread of its own, `net-wifi`, since it saves on the card, and connections mustn't wait for that. It
   starts when there are both a device and the saved settings. It alone calls the driver, but for the signal; events and
   programs only change the state, under `net_lock`, and wake it.
 - Before each join the thread calls `wifi_leave`, so that a late event of the network before isn't taken for one of the new
-  one, and asks for an automatic address.
+  one, and gives the driver the address of the new one, or asks for an automatic one. It gives it again when the
+  address changes, and when the network's driver restarts, which forgets it.
 - One search serves `nearby` and the choice of a known network.
-- The passwords are only in the module's memory, which is cleared before it is freed.
+- `wifi-saved.c` writes without `net_lock`, after all else that the thread has to do. A network that is removed is kept
+  aside until it is out of the file too; one that changes while it is written is written again.
+- The passwords are only in the module's memory, which is cleared before it is freed, and so are the copies made to read
+  and write the file.

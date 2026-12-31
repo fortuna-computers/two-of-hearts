@@ -128,14 +128,6 @@
       designed: true
       design: .claude/modules/kernel/net.md
       subtasks:
-        - id: "7.15.7"
-          title: "`net`: Wi-Fi"
-          subtasks:
-            - id: "7.15.7.2"
-              title: "`net`: known networks saved in `/settings/secrets`, with fixed addresses"
-              planned: true
-              model: opus
-              needs: ["7.10.2", "7.15.7.1"]
         - id: "7.15.9"
           title: "Kshell: `wifi` and `ping`"
           planned: true
