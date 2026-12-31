@@ -191,7 +191,7 @@
   title: C compiler and SDK
   subtasks:
     - id: "9.1"
-      title: "Our own C library, for the programs written for this system: what `unistd.h` and its companions do in POSIX, but simpler"
+      title: "Our own C library, for the programs written for this system: what `unistd.h` and its companions do in POSIX, but simpler; and under it the resource library, which opens anything by its path"
       model: opus
       needs: ["7.8", "7.15.11", "8.7"]
 - id: "10"

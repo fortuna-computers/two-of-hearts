@@ -2,7 +2,7 @@
 
 How Two of Hearts works inside, for whoever changes it.
 
-![Diagram: programs reach everything through the resolver, which calls one of the other kernel modules. The
+![Diagram: programs use libraries, of which the lowest makes the calls of the kernel. Everything is reached through the resolver, which calls one of the other kernel modules. The
 module pc-link is beside the resolver and uses it too; only a PC, from outside, uses pc-link. The modules in
 the lower row use the drivers, which use the hardware](img/internals.png)
 
@@ -25,8 +25,16 @@ still change. Of the resolver, registering what modules have, finding and openin
 The filled drivers are those of the [emulator](emulator.md), except `i2c_bus`, which only the [Nano](nano.md) has. Of the
 others, the Nano has `sound`, `rtc`, `nvram`, `sd` and `bt`. Of the userland, only small test programs exist; they can start each other by the path of their file, and use streams.
 
-The POSIX layer is only for software ported from other systems. The system's own programs call
-the kernel directly, and use POSIX only inside a ported library.
+The libraries are in levels, each on the one below. None is built yet, except `beep` (`library/`):
+
+- The **resource library** opens anything by its path, and reads, writes and closes it. It is nearly the kernel's calls.
+- **Our C library** has functions with types for each thing, such as files, programs, sound and the network. It is
+  low-level too.
+- The **higher-level libraries** join several steps, or are for one kind of program, such as games.
+- The **POSIX layer** is only for software ported from other systems. The system's own programs use it only inside a
+  ported library.
+
+A program may use any of them, also the lowest, for what the others don't cover.
 
 [Kshell](../user/kshell.md) isn't in the diagram: it is beside the kernel, for when something is
 wrong, and needs no program to work.
