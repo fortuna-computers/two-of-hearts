@@ -23,6 +23,7 @@
 #define UPDATE(path, ...) update(path, (DbChange[]){ __VA_ARGS__, { 0 } })
 #define CREATE_TO(name, to) UPDATE(ALL, OBJECT(name), TEXT(name "/to", to))
 #define CREATE_PORT(name, port) UPDATE(ALL, OBJECT(name), INT(name "/port", port))
+#define CREATE_FROM(name, from) UPDATE(ALL, OBJECT(name), TEXT(name "/from", from))
 #define NAMES(expected) CHECK(strcmp(names_in(ALL), expected) == 0)
 
 /* The time of net, which goes on only here. */
@@ -353,8 +354,9 @@ static void test_server(void)
     Database *ports = open_db("/net/tcp/server", OPEN_READ);
     CHECK(text_is(ports, "80/type", "stream"));
     CHECK(db_close(ports) == OK);
-    CHECK(strcmp(names_in(FIRST "/settings"), "state port program ") == 0);
+    CHECK(strcmp(names_in(FIRST "/settings"), "state from port program ") == 0);
     SETTING("state", "serving");
+    SETTING("from", "0.0.0.0:80");
     SETTING("port", "80");
     CHECK(open_error(FIRST "/data", OPEN_READ) == ERROR_IN_USE);
     CHECK(stream_write(server, "x", 1, NULL, 0) == ERROR_NOT_SUPPORTED);
@@ -493,6 +495,64 @@ static void test_created_server(void)
     set_online(true);
 }
 
+/* This side's address: of a server, and of a connection. */
+static void test_from(void)
+{
+    static const NetworkAddress local = { .bytes = { 127, 0, 0, 1 }, .port = 81 };
+    static const NetworkAddress chosen = { .bytes = { 10, 0, 0, 7 }, .port = 6000 };
+    const char *from;
+
+    CHECK(CREATE_FROM("a", "localhost:81") == OK && last_is_at(&local));
+    SETTING_OF("a", "from", "127.0.0.1:81");
+    SETTING_OF("a", "port", "81");
+    CHECK(strcmp(names_in("/net/tcp/server"), "81 ") == 0);
+    /* One server for each port. The driver would allow the first two. */
+    CHECK(CREATE_FROM("b", "10.0.0.7:81") == ERROR_NETWORK_PORT_IN_USE);
+    CHECK(CREATE_FROM("b", "127.0.0.2:81") == ERROR_NETWORK_PORT_IN_USE);
+    CHECK(CREATE_FROM("b", "127.0.0.1:81") == ERROR_NETWORK_PORT_IN_USE);
+    CHECK(CREATE_PORT("b", 81) == ERROR_NETWORK_PORT_IN_USE);
+    CHECK(open_fails("/net/tcp/server/81", 0) == ERROR_NETWORK_PORT_IN_USE);
+    NAMES("a ");
+    CHECK(atomic_load(&fakes_open) == 1);
+    visit(81, 1); /* the first one is still whole */
+    WAIT_NAMES("a 1 ");
+    CHECK(UPDATE(ALL, REMOVE("a"), OBJECT("b"), TEXT("b/from", "10.0.0.7:81")) == OK);
+    CHECK(UPDATE(ALL, REMOVE("b")) == OK);
+    check_nothing_left();
+
+    CHECK(CREATE_FROM("a", "10.0.0.7:0") == OK);
+    from = setting(ALL "/a/settings", "from");
+    CHECK(strncmp(from, "10.0.0.7:4", 10) == 0 && strlen(from) == 14);
+    CHECK(CREATE_FROM("b", "0.0.0.0:82") == OK && last_is_at(&(NetworkAddress){ .port = 82 }));
+    SETTING_OF("b", "from", "0.0.0.0:82");
+    CHECK(UPDATE(ALL, REMOVE("a"), REMOVE("b")) == OK);
+
+    CHECK(CREATE_FROM("a", "192.0.2.1:81") == ERROR_BAD_REQUEST); /* not ours */
+    CHECK(CREATE_FROM("a", "10.0.0.7") == ERROR_BAD_REQUEST);
+    CHECK(CREATE_FROM("a", "one:81") == ERROR_BAD_REQUEST);
+    CHECK(UPDATE(ALL, OBJECT("a"), INT("a/from", 81)) == ERROR_BAD_REQUEST);
+    CHECK(UPDATE(ALL, OBJECT("a"), INT("a/port", 81), TEXT("a/from", "127.0.0.1:81")) == ERROR_BAD_REQUEST);
+    CHECK(UPDATE(ALL, OBJECT("a"), TEXT("a/from", "127.0.0.1:81"), INT("a/port", 81)) == ERROR_BAD_REQUEST);
+    CHECK(UPDATE(ALL, OBJECT("a"), TEXT("a/to", "10.0.0.1:80"), TEXT("a/from", "127.0.0.1:81"),
+                 INT("a/port", 81)) == ERROR_BAD_REQUEST);
+    check_nothing_left();
+    CHECK(UPDATE(ALL, OBJECT("a"), TEXT("a/from", "127.0.0.1:81"), OBJECT("b"), TEXT("b/to", "10.0.0.4:80"),
+                 TEXT("b/from", "127.0.0.1:0"), OBJECT("c"), TEXT("c/from", "10.0.0.7:81")) ==
+          ERROR_NETWORK_PORT_IN_USE);
+    check_nothing_left();
+
+    /* A connection; and the next one of the same flush has none of its own. */
+    CHECK(UPDATE(ALL, OBJECT("page1"), TEXT("page1/from", "10.0.0.7:6000"), TEXT("page1/to", "10.0.0.1:80")) == OK);
+    WAIT_STATE("page1", "open");
+    CHECK(last_is_at(&chosen));
+    CHECK(UPDATE(ALL, REMOVE("page1"), OBJECT("a"), TEXT("a/from", "10.0.0.7:81"), OBJECT("page1"),
+                 TEXT("page1/to", "10.0.0.1:80")) == OK);
+    WAIT_STATE("page1", "open");
+    CHECK(last_is_at(&(NetworkAddress){ 0 }));
+    CHECK(UPDATE(ALL, REMOVE("page1"), REMOVE("a")) == OK);
+    check_nothing_left();
+}
+
 static void test_restart(void)
 {
     char path[64];
@@ -575,6 +635,7 @@ static void test_all(void)
     test_many_visitors();
     test_most();
     test_created_server();
+    test_from();
 }
 
 void kernel_main(void)

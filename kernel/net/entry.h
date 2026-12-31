@@ -49,6 +49,8 @@ struct Entry {
     uint64_t limit_us; /* when it ends if nobody has opened `data`, or fails if it is still connecting. 0: never */
     Entry *server;     /* of a visitor, until the server is closed */
     int program;
+    NetworkAddress own;      /* where the program wants it on this computer. Set before it is in the list */
+    bool has_own;            /* of a TCP connection: false is any address and port */
     uint16_t port;           /* of a server */
     uint16_t to_port;        /* of a connection */
     uint64_t sent, received; /* bytes */

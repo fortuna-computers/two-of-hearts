@@ -117,6 +117,34 @@ static void test_bad(void)
     BAD(name);
 }
 
+/* This side's: numbers and localhost, with any port, 0 too. */
+static void test_own(void)
+{
+    static const struct {
+        const char *text, *expected;
+        uint16_t port;
+    } right[] = {
+        { "127.0.0.1:8080", "127.0.0.1:8080", 8080 }, { "0.0.0.0:5000", "0.0.0.0:5000", 5000 },
+        { "10.0.0.7:0", "10.0.0.7", 0 },              { "10.0.0.7:65535", "10.0.0.7:65535", 65535 },
+        { "localhost:0", "127.0.0.1", 0 },            { "LocalHost:80", "127.0.0.1:80", 80 },
+        { "[::1]:0", "::1", 0 },
+    };
+    static const char *const wrong[] = {
+        "", ":", ":80", "10.0.0.7", "10.0.0.7:", "10.0.0.7:65536", "10.0.0.7:00", "10.0.0.7:-1", "10.0.0.7:80 ",
+        "10.0.0.256:80", "example.com:80", "localhost", "[::1]", "::1:80",
+    };
+    char text[ADDRESS_SIZE];
+    NetworkAddress own;
+
+    for (size_t i = 0; i < sizeof right / sizeof right[0]; i++) {
+        CHECK(own_address_from_text(right[i].text, &own) && own.port == right[i].port);
+        address_to_text(&own, text);
+        CHECK(strcmp(text, right[i].expected) == 0);
+    }
+    for (size_t i = 0; i < sizeof wrong / sizeof wrong[0]; i++)
+        CHECK(!own_address_from_text(wrong[i], &own));
+}
+
 static const char *host_back(const char *text)
 {
     static char back[ADDRESS_SIZE];
@@ -178,6 +206,7 @@ void kernel_main(void)
 {
     test_good();
     test_bad();
+    test_own();
     test_hosts();
     test_text();
     test_this_computer();

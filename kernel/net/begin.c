@@ -73,7 +73,7 @@ Error begin_connection(Protocol protocol, const char *text, Resource **data)
     return error;
 }
 
-Error begin_created_connection(Protocol protocol, const char *name, const char *text)
+Error begin_created_connection(Protocol protocol, const char *name, const char *text, const NetworkAddress *from)
 {
     Destination to;
 
@@ -83,6 +83,10 @@ Error begin_created_connection(Protocol protocol, const char *name, const char *
     Entry *e = new_connection(protocol, name, text);
     if (!e)
         return ERROR_NO_MEMORY;
+    if (from) {
+        e->own = *from;
+        e->has_own = true;
+    }
     Error error = put_in_list(e, false);
     if (error != OK)
         return error;
@@ -99,9 +103,8 @@ Error begin_created_connection(Protocol protocol, const char *name, const char *
 
 /* ---- Ports ---- */
 
-Error begin_port(Entry *e, uint16_t port, NetworkAddress *here)
+Error begin_port(Entry *e, NetworkAddress *here)
 {
-    const NetworkAddress at = { .port = port }; /* any address of this computer */
     NetworkConnection *driver;
     Device *d;
 
@@ -111,8 +114,8 @@ Error begin_port(Entry *e, uint16_t port, NetworkAddress *here)
     unlock(&net_lock);
     if (error != OK)
         return ERROR_NETWORK_NONE;
-    error = e->protocol == NET_UDP ? network_open_udp(d, &at, owner, &driver)
-                                   : network_serve(d, &at, owner, &driver);
+    error = e->protocol == NET_UDP ? network_open_udp(d, &e->own, owner, &driver)
+                                   : network_serve(d, &e->own, owner, &driver);
     if (error == OK) {
         error = network_local_address(d, driver, here);
         if (error != OK)
@@ -130,10 +133,16 @@ Error begin_port(Entry *e, uint16_t port, NetworkAddress *here)
     return error;
 }
 
-/* From now on programs see it. With net_lock. */
+/* From now on programs see it, unless another server has the port, which the driver allows at another address: the
+ * paths of servers have only the port. With net_lock, so that of two at once only one passes. */
 static Error show_server(Entry *e, uint16_t port, Resource **data)
 {
-    e->port = port;
+    NetworkAddress from = e->own;
+
+    if (entry_find_server(e->protocol, port))
+        return ERROR_NETWORK_PORT_IN_USE;
+    e->port = from.port = port;
+    address_to_text(&from, e->from);
     if (!entry_show(e))
         return ERROR_NO_MEMORY;
     e->state = SERVING;
@@ -146,13 +155,14 @@ static Error show_server(Entry *e, uint16_t port, Resource **data)
     return OK;
 }
 
-Error begin_server(Protocol protocol, const char *name, uint16_t port, Resource **data)
+Error begin_server(Protocol protocol, const char *name, const NetworkAddress *at, Resource **data)
 {
     Entry *e = protocol == NET_UDP ? udp_new_server(name) : server_new(name);
     NetworkAddress here;
 
     if (!e)
         return ERROR_NO_MEMORY;
+    e->own = *at;
     lock(&net_lock);
     Error error = entries_have_room() ? entry_add(e) : ERROR_NO_MEMORY;
     if (error != OK) {
@@ -165,7 +175,7 @@ Error begin_server(Protocol protocol, const char *name, uint16_t port, Resource 
     unlock(&net_lock);
 
     lock(&e->calling);
-    error = begin_port(e, port, &here);
+    error = begin_port(e, &here);
     lock(&net_lock);
     if (error == OK && !e->owner) /* the driver went away meanwhile */
         error = ERROR_NETWORK_CONNECTION_LOST;

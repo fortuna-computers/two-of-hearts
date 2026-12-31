@@ -625,7 +625,7 @@ Much is done through a path, with the calls above, and so has no call of its own
 | the same, but only while this program runs | create it in the program's own [`/proc/12/shared`](../internals/process.md#shared), or in that of a thread, `/proc/12/threads/2/shared` |
 | connect to another computer | open [`/net/tcp/example.com:80`](../internals/net.md) as a stream |
 | receive connections | open [`/net/tcp/server/80`](../internals/net.md#serving) as a stream: one message for each visitor |
-| choose the settings of a connection, or serve any free port | [create it](../internals/net.md#creating-a-connection-or-server) in `/net/tcp/connections` |
+| choose the settings of a connection or the port it comes from, serve any free port, or serve only this computer | [create it](../internals/net.md#creating-a-connection-or-server) in `/net/tcp/connections` |
 | send messages by UDP, and hear the answers | open [`/net/udp/example.com:53`](../internals/net.md#udp) as a stream |
 | receive messages by UDP, and answer | open `/net/udp/server/5000` as a stream, and `/net/udp/server/5000/<sender>` for each answer |
 | find the addresses of a name | open [`/net/names/example.com`](../internals/net.md#names) as a database, and read `addresses` |

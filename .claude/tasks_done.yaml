@@ -1042,3 +1042,11 @@
   title: "Nano: `bt` pairs, and paired peers come back"
   parent: "5.8"
   done: 2026-12-31
+- id: "7.15.11.2"
+  title: "`/net`: a server at one address, and a connection with its own port (`from`)"
+  parent: "7.15.11"
+  done: 2026-12-31
+- id: "7.15.11"
+  title: "`/net` can do all that POSIX's sockets do: what was missing"
+  parent: "7.15"
+  done: 2026-12-31

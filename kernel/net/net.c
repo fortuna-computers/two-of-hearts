@@ -420,7 +420,7 @@ static Error open_server(Protocol protocol, const char *inside, Resource **resou
     if (!port_from_text(inside, &port))
         return ERROR_FILE_BAD_NAME;
     Error e = start_thread();
-    return e == OK ? begin_server(protocol, NULL, port, resource) : e;
+    return e == OK ? begin_server(protocol, NULL, &(NetworkAddress){ .port = port }, resource) : e;
 }
 
 /* What is in /net/tcp or /net/udp. */

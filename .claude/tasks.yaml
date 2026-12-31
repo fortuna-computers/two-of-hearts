@@ -118,15 +118,6 @@
       designed: true
       design: .claude/modules/kernel/net.md
       subtasks:
-        - id: "7.15.11"
-          title: "`/net` can do all that POSIX's sockets do: what was missing"
-          subtasks:
-            - id: "7.15.11.2"
-              title: "`/net`: a server at one address, and a connection with its own port (`from`)"
-              planned: true
-              model: opus
-              needs: ["7.15.11.1"]
-              conflicts_with: ["7.15.10"]
         - id: "7.15.10"
           title: "`net` on the Nano, over real Wi-Fi, and from a program"
           planned: true

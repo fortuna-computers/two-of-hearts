@@ -116,6 +116,40 @@ static void test_addresses(void)
     check_nothing_left();
 }
 
+/* Creates the connection "a" from this address of ours, and opens its `data`. */
+static Stream *connect_from(const char *from, const char *to)
+{
+    Database *db = open_db("/net/tcp/connections", OPEN_WRITE);
+
+    CHECK(db_set_empty(db, "a", DB_OBJECT) == OK && db_set_text(db, "a/to", to) == OK &&
+          db_set_text(db, "a/from", from) == OK && db_close(db) == OK);
+    return open_now("/net/tcp/connections/a/data");
+}
+
+static void test_from(void)
+{
+    static const NetworkAddress from = { .bytes = { 10, 0, 0, 7 }, .port = 6000 };
+    char byte;
+    Stream *s = connect_from("10.0.0.7:6000", "two:80"); /* the first address refuses */
+
+    CHECK(is_ready(s, WAIT_WRITE, SOON_MS) && last_is_at(&from));
+    SETTING_OF("a", "state", "open");
+    SETTING_OF("a", "address", "10.0.0.1:80");
+    CHECK(stream_write(s, "x", 1, NULL, 0) == OK && reads(s, "x") && stream_close(s) == OK);
+
+    s = connect_from("0.0.0.0:99", "two:80");
+    CHECK(stream_read(s, &byte, 1, NULL, SOON_MS) == ERROR_NETWORK_PORT_IN_USE);
+    CHECK(stream_write(s, "x", 1, NULL, 0) == ERROR_NETWORK_PORT_IN_USE);
+    SETTING_OF("a", "state", "failed");
+    SETTING_OF("a", "error", error_text(ERROR_NETWORK_PORT_IN_USE));
+    CHECK(stream_close(s) == OK);
+
+    s = connect_from("192.0.2.1:0", "10.0.0.1:80"); /* not ours */
+    CHECK(stream_read(s, &byte, 1, NULL, SOON_MS) == ERROR_BAD_REQUEST);
+    CHECK(stream_close(s) == OK);
+    check_nothing_left();
+}
+
 static void test_offline(void)
 {
     set_online(false);
@@ -458,6 +492,7 @@ static void test_all(void)
 {
     test_simple();
     test_addresses();
+    test_from();
     test_offline();
     test_most();
     test_closed();

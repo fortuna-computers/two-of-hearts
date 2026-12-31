@@ -65,7 +65,7 @@ static Lock fake_lock;
 static Device *fake_device;
 static NetworkConnection fakes[SLOTS];
 static int next_fake;
-static NetworkConnection *last_fake; /* the last that connect gave */
+static NetworkConnection *last_fake; /* the last that was opened or accepted */
 static FakeSearch searches[SEARCHES];
 static FakePing pings[FAKE_PINGS];
 static int pings_sent;
@@ -119,6 +119,15 @@ static void begin_connecting(NetworkConnection *c)
         fake_fail(c, ERROR_NETWORK_REFUSED);
 }
 
+/* What was opened at `here` leaves no place for another with the same port at `at`. */
+static bool overlaps(const NetworkAddress *here, const NetworkAddress *at)
+{
+    static const uint8_t any_address[4];
+
+    return memcmp(here->bytes, at->bytes, 4) == 0 || memcmp(here->bytes, any_address, 4) == 0 ||
+           memcmp(at->bytes, any_address, 4) == 0;
+}
+
 /* 192.0.2.1, which is never this computer's. */
 static bool is_foreign(const NetworkAddress *here)
 {
@@ -133,6 +142,8 @@ static Error connect_fake(Device *d, const NetworkAddress *from, const NetworkAd
     (void)d;
     if (from && is_foreign(from))
         return ERROR_BAD_REQUEST;
+    if (from && from->port == 99) /* as in serve_fake */
+        return ERROR_NETWORK_PORT_IN_USE;
     lock(&fake_lock);
     CHECK(owner && to->port > 0);
     bool here = to->v6 ? to->bytes[0] == 0 : to->bytes[0] == 127;
@@ -237,7 +248,7 @@ static Error local_address_fake(Device *d, NetworkConnection *c, NetworkAddress 
 
 /* ---- Servers, and options ---- */
 
-/* The only test of a port is whether another server has it. 99 is taken by somebody else. */
+/* A port is refused if a server at an address that overlaps has it. 99 is taken by somebody else. */
 static Error serve_fake(Device *d, const NetworkAddress *at, void *owner, NetworkConnection **out)
 {
     const uint16_t port = at->port;
@@ -250,14 +261,15 @@ static Error serve_fake(Device *d, const NetworkAddress *at, void *owner, Networ
     lock(&fake_lock);
     CHECK(owner);
     for (int i = 0; i < SLOTS; i++)
-        if (fakes[i].open && port && fakes[i].port == port && !fakes[i].udp && !fakes[i].connected)
+        if (fakes[i].open && port && fakes[i].port == port && !fakes[i].udp && !fakes[i].connected &&
+            overlaps(&fakes[i].here, at))
             e = ERROR_NETWORK_PORT_IN_USE;
     NetworkConnection *c = e == OK ? new_fake(&(NetworkAddress){ 0 }, owner) : NULL;
     if (c) {
         c->here = *at;
         c->port = port ? port : ++last_free;
         c->failed = true; /* it neither connects nor sends */
-        *out = c;
+        *out = last_fake = c;
     } else if (e == OK) {
         e = ERROR_NO_MEMORY;
     }
@@ -371,10 +383,10 @@ static Error set_name_fake(Device *d, const char *name)
 
 static uint16_t last_free_port = 40000;
 
-static bool port_is_taken(uint16_t port, bool udp)
+static bool udp_is_taken(const NetworkAddress *at)
 {
     for (int i = 0; i < SLOTS; i++)
-        if (fakes[i].open && port && fakes[i].port == port && fakes[i].udp == udp && !fakes[i].connected)
+        if (fakes[i].open && at->port && fakes[i].port == at->port && fakes[i].udp && overlaps(&fakes[i].here, at))
             return true;
     return false;
 }
@@ -390,7 +402,7 @@ static Error open_udp_fake(Device *d, const NetworkAddress *at, void *owner, Net
     lock(&fake_lock);
     CHECK(owner);
     NetworkConnection *c = NULL;
-    if (port_is_taken(port, true))
+    if (udp_is_taken(at))
         e = ERROR_NETWORK_PORT_IN_USE;
     else if (!(c = new_fake(&(NetworkAddress){ 0 }, owner)))
         e = ERROR_NO_MEMORY;
@@ -797,6 +809,15 @@ static inline void arrive(const char *text, bool end)
         network_data_event(fake_device, c->owner);
     c->wants_data = false;
     unlock(&fake_lock);
+}
+
+/* Was the last one opened with this address of ours? */
+static inline bool last_is_at(const NetworkAddress *here)
+{
+    lock(&fake_lock);
+    bool same = memcmp(last_fake->here.bytes, here->bytes, 4) == 0 && last_fake->here.port == here->port;
+    unlock(&fake_lock);
+    return same;
 }
 
 /* So many visitors come to this port. */

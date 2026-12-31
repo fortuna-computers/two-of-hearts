@@ -259,7 +259,8 @@ static void test_server(void)
     CHECK(open_fails("/net/udp/server/0", 0) == ERROR_FILE_BAD_NAME);
     CHECK(strcmp(names_in("/net/udp/server"), "5000 ") == 0);
     CHECK(strcmp(names_in("/net/tcp/server"), "") == 0);
-    CHECK(strcmp(names_in(ALL "/1/settings"), "state port program ") == 0);
+    CHECK(strcmp(names_in(ALL "/1/settings"), "state from port program ") == 0);
+    UDP_SETTING("1", "from", "0.0.0.0:5000");
     UDP_SETTING("1", "state", "serving");
     UDP_SETTING("1", "port", "5000");
     CHECK(stream_write(server, "x", 1, NULL, 0) == ERROR_NOT_SUPPORTED);
@@ -269,9 +270,10 @@ static void test_server(void)
     CHECK(hears_nothing(server));
     arrive_udp(5000, 5, 100, "a", 1);
     arrive_udp(5000, 6, 200, "b", 1);
+    arrive_udp(5000, 7, 300, "", 0);
     arrive_udp(5000, 5, 101, "c", 1);
     CHECK(hears(server, "a", "10.0.0.5:100") && hears(server, "b", "10.0.0.6:200") &&
-          hears(server, "c", "10.0.0.5:101") && hears_nothing(server));
+          hears(server, "", "10.0.0.7:300") && hears(server, "c", "10.0.0.5:101") && hears_nothing(server));
 
     /* Answered in another order, two at once, and one twice. */
     Stream *c = open_now(SERVER "/10.0.0.5:101"), *a = open_now(SERVER "/10.0.0.5:100");
@@ -286,6 +288,9 @@ static void test_server(void)
     CHECK(stream_read(b, back, 1, NULL, 0) == ERROR_NOT_SUPPORTED);
     CHECK(stream_close(b) == OK && writes(again, "bb") && stream_close(again) == OK);
 
+    Stream *everybody = open_now(SERVER "/255.255.255.255:68");
+    CHECK(writes(everybody, "all") && went_to(5000, 255, 68, 3) && stream_close(everybody) == OK);
+
     CHECK(open_fails(SERVER "/one:53", 0) == ERROR_FILE_NOT_FOUND); /* only addresses */
     CHECK(open_fails(SERVER "/10.0.0.5", 0) == ERROR_FILE_NOT_FOUND);
     CHECK(open_fails(SERVER "/10.0.0.5:1/x", 0) == ERROR_FILE_NOT_FOUND);
@@ -299,6 +304,36 @@ static void test_server(void)
     server = open_now(SERVER);
     CHECK(stream_write(c, "x", 1, NULL, 0) == ERROR_GONE);
     CHECK(stream_close(a) == OK && stream_close(c) == OK && stream_close(server) == OK);
+    check_nothing_left();
+}
+
+/* This side's address: of a client, and of a server. */
+static void test_from(void)
+{
+    static const NetworkAddress own = { .bytes = { 10, 0, 0, 7 }, .port = 6000 };
+    static const NetworkAddress local = { .bytes = { 127, 0, 0, 1 }, .port = 5000 };
+    char byte;
+
+    CHECK(UPDATE(OBJECT("a"), TEXT("a/to", "one:53"), TEXT("a/from", "10.0.0.7:6000")) == OK);
+    Stream *s = open_now(ALL "/a/data");
+    CHECK(is_ready(s, WAIT_WRITE, SOON_MS) && last_is_at(&own));
+    CHECK(writes(s, "hello") && went_to(6000, 1, 53, 5) && hears(s, "hello", "10.0.0.1:53"));
+    /* Its port is taken for another client, which learns it from its stream, and for a server. */
+    CHECK(UPDATE(OBJECT("b"), TEXT("b/to", "one:53"), TEXT("b/from", "0.0.0.0:6000")) == OK);
+    Stream *second = open_now(ALL "/b/data");
+    CHECK(stream_read(second, &byte, 1, NULL, SOON_MS) == ERROR_NETWORK_PORT_IN_USE);
+    UDP_SETTING("b", "state", "failed");
+    CHECK(UPDATE(OBJECT("c"), INT("c/port", 6000)) == ERROR_NETWORK_PORT_IN_USE);
+    CHECK(stream_close(second) == OK && stream_close(s) == OK);
+
+    CHECK(UPDATE(OBJECT("a"), TEXT("a/from", "127.0.0.1:5000")) == OK && last_is_at(&local));
+    UDP_SETTING("a", "from", "127.0.0.1:5000");
+    UDP_SETTING("a", "port", "5000");
+    CHECK(UPDATE(OBJECT("b"), TEXT("b/from", "10.0.0.7:5000")) == ERROR_NETWORK_PORT_IN_USE);
+    Stream *answer = open_now(SERVER "/10.0.0.4:9"); /* its path has only the port */
+    CHECK(writes(answer, "hi") && went_to(5000, 4, 9, 2) && stream_close(answer) == OK);
+    CHECK(UPDATE(OBJECT("b"), TEXT("b/from", "192.0.2.1:5001")) == ERROR_BAD_REQUEST);
+    CHECK(UPDATE(REMOVE("a")) == OK);
     check_nothing_left();
 }
 
@@ -415,6 +450,7 @@ static void test_all(void)
     test_sizes();
     test_created();
     test_server();
+    test_from();
     test_full();
     test_most();
 }

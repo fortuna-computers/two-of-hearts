@@ -92,8 +92,14 @@ stream_close(server);
 
 ## Creating a connection or server
 
-A program that needs control makes an entry in `/net/tcp/connections`, with a name that it chooses. `to` makes a
-connection, and `port` a server:
+A program that needs control makes an entry in `/net/tcp/connections`, with a name that it chooses, and sets in it:
+
+| Set | Makes |
+|---|---|
+| `to` | a connection |
+| `to` and `from` | a connection from that address and port of this computer |
+| `port` | a server at all of this computer's addresses |
+| `from` | a server at that address and port, reached only there |
 
 ```c fragment
 Database *all;
@@ -115,20 +121,41 @@ if (e == OK)
 - If nobody opens `data` within 30 s, the entry is removed, a server too. The log tells.
 - Closing `data` removes the entry.
 - With `port = 0` a server gets any free port, which its `settings` tell.
+- `from` is an address in numbers, or `localhost`, and always a port: `127.0.0.1:8080`. `0.0.0.0:5000` is any address,
+  and `10.0.0.7:0` any free port.
+- What is wrong with the `from` of a connection comes as when it fails: `ERROR_NETWORK_PORT_IN_USE`, or
+  `ERROR_BAD_REQUEST` for an address that isn't this computer's. Of a server, the flush gives it.
+- One server for each port, also when their addresses are different.
 - To remove an entry, of any kind, ends it. Who has its `data` open gets `ERROR_GONE`, also in the middle of a wait.
 - All that is set of one entry comes together, before the next one.
+
+A server for this computer alone, which no other can reach:
+
+```c fragment
+Database *all;
+Stream *server;
+
+Error e = db_open("/net/tcp/connections", OPEN_WRITE, &all, NULL, 0);
+if (e != OK)
+    return e;
+db_set_empty(all, "local", DB_OBJECT);
+db_set_text(all, "local/from", "127.0.0.1:8080");
+e = db_close(all); /* ERROR_NETWORK_PORT_IN_USE... */
+if (e == OK)
+    e = stream_open("/net/tcp/connections/local/data", OPEN_READ, &server, 0);
+```
 
 All changes of a flush are checked before the first is made. If one fails after that, such as a port that is taken,
 those that the same flush had created are taken back; what it had removed stays removed.
 
 | Error of the flush | When |
 |---|---|
-| `ERROR_BAD_REQUEST` | both `to` and `port`, or neither; another key or type; a bad address; a port over 65535 |
+| `ERROR_BAD_REQUEST` | `port` together with `to` or `from`, or none of them; another key or type; a bad address; a port over 65535; a server at an address that isn't this computer's |
 | `ERROR_FILE_EXISTS` | the name is there already |
 | `ERROR_FILE_BAD_NAME` | the name has a `:` or only digits, which are the kernel's, or can't be a file's |
 | `ERROR_FILE_NOT_FOUND` | what is removed isn't there |
 | `ERROR_NOT_SUPPORTED` | an entry is changed or moved |
-| `ERROR_NETWORK_PORT_IN_USE` | another server has the port |
+| `ERROR_NETWORK_PORT_IN_USE` | another server has the port, also at another address |
 | `ERROR_NETWORK_NONE` | a server, without a network driver |
 | `ERROR_NO_MEMORY` | also when there would be more than 32 |
 
@@ -179,7 +206,7 @@ Anyone can open `settings`:
 |---|---|
 | `state` | `connecting`, `open`, `ended` or `failed`; of a server `serving`, `ended` or `failed` |
 | `error` | why, in words. Only when it failed |
-| `from` | this computer's address and port. Missing until it is open. Not of a server |
+| `from` | this computer's address and port. Missing until it is open. Of a server, where it is reached: `0.0.0.0:80` is at all addresses |
 | `to` | what the program asked for, or the address of a visitor. Not of a server |
 | `address` | the address of `to` in use, or being tried. Missing while the name is looked up. Not of a server |
 | `port` | only of a server: the real one |
@@ -244,7 +271,7 @@ stream_close(server);
   `connections`. When the server closes, a write is `ERROR_GONE`.
 - A server created with `port = 0` is answered through the port in its `settings`.
 - `settings` has `state`, `error`, `from`, `to`, `address` and `program`, or those of a server, and is only read. In
-  `from` only the port says something: the address is usually `0.0.0.0`, any of this computer's.
+  the `from` of a client the address is `0.0.0.0`, any of this computer's, unless it was created with another.
 - Names in `/net/udp/connections` and in `/net/tcp/connections` don't clash, nor do the ports. The 32 are of both
   together.
 - Each client and server takes 64 KB of memory while it is open, for the largest message.
@@ -566,9 +593,9 @@ Of opens, reads and writes. Those of creating are [above](#creating-a-connection
 | Error | When |
 |---|---|
 | `ERROR_FILE_BAD_NAME` | the address isn't written as above, has no port, or has one in `/net/names` or `/net/ping`; or a server's port isn't right |
-| `ERROR_NETWORK_PORT_IN_USE` | another server has the port |
+| `ERROR_NETWORK_PORT_IN_USE` | another server has the port, or something else has that of a connection's `from` |
 | `ERROR_GONE` | somebody removed the connection or server |
-| `ERROR_BAD_REQUEST` | a write after `sending = false`, or of too much data for a ping or a UDP message |
+| `ERROR_BAD_REQUEST` | a write after `sending = false`, or of too much data for a ping or a UDP message; the address of a connection's `from` isn't this computer's |
 | `ERROR_NETWORK_NONE` | no network is connected |
 | `ERROR_NETWORK_NOT_FOUND` | there is no such name, or the address has none |
 | `ERROR_NETWORK_REFUSED` | the other computer is there, but nobody has that port |

@@ -139,6 +139,58 @@ static void test_free_port(void)
     CHECK(stream_close(server) == OK);
 }
 
+/* Creates an entry with what is given: `to` can be NULL, for a server. */
+static void create(const char *name, const char *from, const char *to)
+{
+    char key[20];
+    Database *db;
+
+    CHECK(db_open("/net/tcp/connections", OPEN_WRITE, &db, NULL, 0) == OK);
+    CHECK(db_set_empty(db, name, DB_OBJECT) == OK);
+    snprintf(key, sizeof key, "%s/from", name);
+    CHECK(db_set_text(db, key, from) == OK);
+    snprintf(key, sizeof key, "%s/to", name);
+    CHECK(!to || db_set_text(db, key, to) == OK);
+    CHECK(db_close(db) == OK);
+}
+
+/* Whether Linux reaches the port at this address of the PC. */
+static bool reaches(const char *text, uint16_t port)
+{
+    struct sockaddr_in address = { .sin_family = AF_INET, .sin_port = htons(port),
+                                   .sin_addr.s_addr = inet_addr(text) };
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    bool right = connect(fd, (struct sockaddr *)&address, sizeof address) == 0;
+
+    close(fd);
+    return right;
+}
+
+/* A server at one address, and a connection to it with a port of its own. */
+static void test_from(void)
+{
+    char message[100];
+    size_t got;
+    Stream *server, *client;
+
+    create("local", "127.0.0.1:81", NULL);
+    CHECK(stream_open("/net/tcp/connections/local/data", OPEN_READ, &server, 0) == OK);
+    CHECK(!reaches("127.0.0.2", (uint16_t)(81 + offset)));
+    create("client", "127.0.0.1:700", "localhost:81");
+    CHECK(stream_open("/net/tcp/connections/client/data", OPEN_WRITE, &client, 0) == OK);
+    CHECK(stream_read(server, message, sizeof message - 1, &got, SOON_MS) == OK);
+    message[got] = '\0';
+    CHECK(strncmp(message, "127.0.0.1:700 ", 14) == 0);
+    CHECK(reaches("127.0.0.1", (uint16_t)(81 + offset)));
+    CHECK(stream_close(client) == OK && stream_close(server) == OK);
+
+    /* A server at all addresses is reached at the other one too. */
+    create("all", "0.0.0.0:82", NULL);
+    CHECK(reaches("127.0.0.2", (uint16_t)(82 + offset)));
+    CHECK(stream_open("/net/tcp/connections/all/data", OPEN_READ, &server, 0) == OK);
+    CHECK(stream_close(server) == OK);
+}
+
 void kernel_main(void)
 {
     uint16_t random;
@@ -161,6 +213,7 @@ void kernel_main(void)
     CHECK(atomic_load(&clients_right) == CLIENTS);
     CHECK(stream_close(server) == OK);
     test_free_port();
+    test_from();
     drivers_stop();
     test_end();
 }

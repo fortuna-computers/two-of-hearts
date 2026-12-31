@@ -21,13 +21,19 @@ static bool read_number(const char **text, unsigned max, unsigned *number)
     return *text > start && (*start != '0' || *text == start + 1);
 }
 
-bool port_from_text(const char *text, uint16_t *port)
+/* All of the text, 0 too. */
+static bool read_port(const char *text, uint16_t *port)
 {
     unsigned number;
-    bool right = read_number(&text, UINT16_MAX, &number) && !*text && number > 0;
+    bool right = read_number(&text, UINT16_MAX, &number) && !*text;
 
     *port = (uint16_t)number;
     return right;
+}
+
+bool port_from_text(const char *text, uint16_t *port)
+{
+    return read_port(text, port) && *port > 0;
 }
 
 /* All of the text. */
@@ -134,7 +140,8 @@ static bool read_host(const char *text, size_t length, Destination *to)
     return true;
 }
 
-bool destination_from_text(const char *text, Destination *to)
+/* The port can be 0. */
+static bool read_destination(const char *text, Destination *to)
 {
     NetworkAddress *a = &to->address;
 
@@ -142,10 +149,24 @@ bool destination_from_text(const char *text, Destination *to)
     if (*text == '[') {
         text++;
         a->v6 = true;
-        return read_ipv6(&text, ']', a->bytes) && text[1] == ':' && port_from_text(text + 2, &a->port);
+        return read_ipv6(&text, ']', a->bytes) && text[1] == ':' && read_port(text + 2, &a->port);
     }
     size_t length = strcspn(text, ":");
-    return text[length] && port_from_text(text + length + 1, &a->port) && read_host(text, length, to);
+    return text[length] && read_port(text + length + 1, &a->port) && read_host(text, length, to);
+}
+
+bool destination_from_text(const char *text, Destination *to)
+{
+    return read_destination(text, to) && to->address.port > 0;
+}
+
+bool own_address_from_text(const char *text, NetworkAddress *own)
+{
+    Destination here;
+    bool right = read_destination(text, &here) && !here.host[0];
+
+    *own = here.address;
+    return right;
 }
 
 bool host_from_text(const char *text, Destination *to)

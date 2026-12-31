@@ -175,7 +175,7 @@ static void server_ended(Entry *server)
 
 Entry *server_new(const char *name)
 {
-    static const char keys[] = "state\0error\0port\0program\0";
+    static const char keys[] = "state\0error\0from\0port\0program\0";
     Entry *e = mem_alloc(sizeof *e);
 
     if (!e)

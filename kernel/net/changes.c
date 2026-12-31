@@ -11,13 +11,14 @@ typedef struct {
     Protocol protocol;
     bool removes;
     char name[NAME_SIZE];
-    const char *to; /* or NULL: a server */
-    uint16_t port;
+    const char *to;      /* or NULL: a server */
+    NetworkAddress from; /* `port` is the one of any address */
+    bool has_from, has_port;
     char other[NAME_SIZE]; /* the name of the change that is being read */
 } Request;
 
 /* One of the values of what is created. */
-static Error read_value(Request *r, const char *field, const DbValue *value, bool *has_port)
+static Error read_value(Request *r, const char *field, const DbValue *value)
 {
     Destination to;
 
@@ -25,8 +26,12 @@ static Error read_value(Request *r, const char *field, const DbValue *value, boo
         r->to = value->text;
         return value->type == DB_TEXT && destination_from_text(value->text, &to) ? OK : ERROR_BAD_REQUEST;
     }
-    *has_port = true;
-    r->port = (uint16_t)value->integer;
+    if (strcmp(field, "from") == 0) {
+        r->has_from = true;
+        return value->type == DB_TEXT && own_address_from_text(value->text, &r->from) ? OK : ERROR_BAD_REQUEST;
+    }
+    r->has_port = true;
+    r->from = (NetworkAddress){ .port = (uint16_t)value->integer };
     return strcmp(field, "port") == 0 && value->type == DB_INT && value->integer >= 0 &&
                    value->integer <= UINT16_MAX ? OK : ERROR_BAD_REQUEST;
 }
@@ -34,7 +39,6 @@ static Error read_value(Request *r, const char *field, const DbValue *value, boo
 /* All that is set of what is created, one after the other. */
 static Error read_values(const DbChange **changes, Request *r)
 {
-    bool has_port = false;
     const char *field;
     Error e = OK;
 
@@ -42,9 +46,10 @@ static Error read_values(const DbChange **changes, Request *r)
         e = folder_split((*changes)->key, r->other, &field);
         if (e == OK && (!*field || strcmp(r->other, r->name) != 0))
             break; /* of the next one */
-        e = e == OK ? read_value(r, field, &(*changes)->value, &has_port) : ERROR_BAD_REQUEST;
+        e = e == OK ? read_value(r, field, &(*changes)->value) : ERROR_BAD_REQUEST;
     }
-    return e == OK && has_port == (r->to != NULL) ? ERROR_BAD_REQUEST : e; /* both, or neither */
+    bool has_address = r->to || r->has_from;
+    return e == OK && r->has_port == has_address ? ERROR_BAD_REQUEST : e; /* both, or neither */
 }
 
 /* Reads the next one, and moves *changes after it. */
@@ -55,6 +60,7 @@ static Error read_request(const DbChange **changes, Request *r)
 
     r->removes = now->action == DB_REMOVE;
     r->to = NULL;
+    r->has_from = r->has_port = false;
     if (now->action != DB_SET && now->action != DB_REMOVE)
         return ERROR_NOT_SUPPORTED;
     Error e = folder_split(now->key, r->name, &field);
@@ -104,8 +110,8 @@ static Error make(const Request *r)
 {
     if (r->removes)
         return entry_remove(r->protocol, r->name);
-    return r->to ? begin_created_connection(r->protocol, r->name, r->to)
-                 : begin_server(r->protocol, r->name, r->port, NULL);
+    return r->to ? begin_created_connection(r->protocol, r->name, r->to, r->has_from ? &r->from : NULL)
+                 : begin_server(r->protocol, r->name, &r->from, NULL);
 }
 
 /* Those created from `first` until `end`. */

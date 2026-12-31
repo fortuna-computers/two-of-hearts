@@ -63,7 +63,7 @@ static void open_port(Entry *e)
     lock(&net_lock);
     e->owner = net_new_owner();
     unlock(&net_lock);
-    Error error = begin_port(e, 0, &here);
+    Error error = begin_port(e, &here);
     lock(&net_lock);
     if (e->state == CONNECTING) { /* still */
         if (error == OK) {
@@ -356,7 +356,7 @@ Entry *udp_new_client(const char *name, const char *to)
 
 Entry *udp_new_server(const char *name)
 {
-    static const char keys[] = "state\0error\0port\0program\0";
+    static const char keys[] = "state\0error\0from\0port\0program\0";
     Entry *e = create(name, NULL);
 
     if (!e)
