@@ -536,13 +536,13 @@ What Andre wants from it (2026-12-31; the interview isn't done):
   - all the addresses of a name, not only the first;
   - whether a stream is made as a pipe, in `/shared` or in the program's own `shared`.
 - **The whole library is made at once** (Andre, 2026-12-31), all groups, since everything else will depend on it. Each group gets a test program that calls all its functions, for Andre to try on the bench: one that plays each function of the sound, for example. Rejected: each group when an application needs it (Claude's pick). The screen's group still waits for its module (14.9).
+  - One task for each group, one right after the other (Claude's proposal, Andre agreed): the resource library first, then files and folders, then starting and stopping programs, then the rest. So the first shell (11.10) can begin before the sound and the network are ready. `/planning 9.1` makes the tasks.
 
 Open:
 - What each of the other groups has, and which resources stay open.
 - **The higher library** (Andre: this one is low-level, in files too, and another gives the higher level). So far it has: a whole file read or written in one call, the writing safe against a power cut (into a temporary file, which takes the old one's place at the end; both must fit on the card meanwhile), reading a file line by line, and playing a sound file without waiting. No task yet. Perhaps with the libraries of section 10, such as `audiofile` (10.7).
 - To check by the rule of the thin layer: a setting with its default.
 - Messages with a priority (`mq_send`), which our streams don't have, for Andre to decide; few programs use them, as far as Claude knows. POSIX's semaphores need the same as its conditions: 8.7.
-- Claude's proposal, not agreed yet: planning makes one task of each group, the basics and starting programs first, so what needs only those, such as the first shell, doesn't wait for the rest.
 - **Settings.** Claude's proposal, not agreed yet (to go through with the text on a screen, not by voice):
   - Reading: one call with the name and the default, one function for each type (`int`, text, yes or no, decimal). It never fails: without the card, or with a mistake in the file, the default comes. The cost: the program isn't told.
   - Saving: one call with the name and the value. Several at once: open, change them all, close, and they are saved together (a save takes about 0.1 s on the Nano).
