@@ -490,9 +490,12 @@ What Andre wants from it (2026-12-31; the interview isn't done):
 - The kernel is all resources, and using one takes too much work in an application: open, read or write, close. For most things the library does it in one call.
 - What a stream carries has a format that the kernel leaves free. The library closes it: numbers come as `int`, not as text, and a command is an enum with its parameters. Andre's example: in place of opening a resource, writing `stop 24` and closing it, one call with `stop` as an enum and 24 as an `int`.
 - Where it makes sense to keep the resource open, the library opens it and gives a pointer, which the program uses and then closes, with the same types.
+- The functions are in groups. Some things exist only once (`/dev/random`), others can be several (the cards, `/dev/sd` to `/dev/sd4`), and the functions must take that into account.
 
 Open:
 - What it has: which resources, and which of them stay open.
+- The groups. Claude's proposal, not agreed yet: the basics (files and folders; settings; the program itself), other programs (starting and ending them; threads and locks; communication), and devices (keyboard and mouse, sound, screen, network, Bluetooth, and the small ones), each with its own header and its name at the start of its functions; for the shell only the basics and starting programs are needed first.
+- How a function says which one. Claude's proposal, not agreed yet: what exists once takes nothing; what can be several takes which one as its first parameter.
 
 The POSIX layer is built on it, and `printf`, `malloc` and `strlen` come from musl (8.2; DECISIONS "The POSIX layer is built on our own library").
 
