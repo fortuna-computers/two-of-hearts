@@ -52,6 +52,9 @@ Unattended DEVELOP is started by the queue runner, each task in a worktree and a
   files they changed, each named in `git add`. None of them uses `git add -A` or adds a whole folder:
   the tree may hold a running development's untested code and unfinished `doc/` pages
   (24b4dc8 swept one into a Docs commit on 2026-12-13). None of them commits code while `.claude/DEV.lock` exists.
+- DESIGN, PLAN and DOCUMENTATION sessions commit with `git commit -- <files>`, naming the same files
+  as in `git add`: a plain `git commit` also takes what another session has staged
+  (7a6f639 took a development's staged code into a Design commit on 2026-12-31).
 - Before pushing, `git pull --rebase --autostash`. If it conflicts, stop and tell me
   (unattended sessions resolve it: `/dev`, "Unattended").
 - Never commit broken code: tests must pass first. A doc-only commit needs no test run.
