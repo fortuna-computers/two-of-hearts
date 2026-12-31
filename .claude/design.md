@@ -503,7 +503,10 @@ What Andre wants from it (2026-12-31; the interview isn't done):
   - Folders: create one, and list it. Each item comes as a struct with name, type (an enum: file, folder, link), size and date, in place of the keys of a database.
 - **Starting programs** (2026-12-31, Claude's proposal, Andre agreed): three functions, by the rule above. Create a pipe; start a program with its parameters, and say where its input comes from and where its output goes (without that, they are the caller's); wait for it to end, which gives its result. The shell (11.10) joins them. The cost: who uses a pipe must remember to close its own ends, or the next program waits forever. Replaces, the same day, one call that did it all.
 - **Being asked to stop** (2026-12-31, Claude's proposal, Andre agreed): both sides are on `signals`, and no program sees its text.
-  - A program can give the library a function, called when "stop" comes. It saves what it must, and decides whether the program ends or goes on. Without one, the program ends (DECISIONS "`signals` is one for the program, and the C library reads it").
+  - All about signals should be somewhat like Unix (Andre). A program has three ways (Claude's proposal, Andre agreed):
+    - It does nothing, and "stop" ends it (DECISIONS "`signals` is one for the program, and the C library reads it").
+    - It gives the library a function, which runs as soon as the signal comes, wherever the program is (`process_on_signal`), as a signal handler of Unix. As there, the function should only set a mark, which the program looks at when it can save and end: the data may be half changed at that moment.
+    - It reads its signals when it wants, each as an enum.
   - To ask another program to stop, one function takes its number and writes the "stop". The shell does it for Ctrl+C.
   - **"stop" suggests, and ending by force comes after** (Andre, 2026-12-31). A program that doesn't read its signals ends at once with "stop"; one that reads them answers it; if it doesn't end, its parent can end it by force. Closing what it had open is always the kernel's work. The kernel already does all this (`doc/internals/process.md` "Signals"). So the library also has a function to end a program by force. Rejected: the library holding the "stop" back until a safe point (Claude's pick).
 - **Sound, the notes** (2026-12-31, Claude's proposal, Andre agreed): the program opens the sound and gets a pointer, chooses an instrument by an enum (piano, flute, ...), then calls "play a note", with the note and its strength, and "let it go". It never sees the MIDI bytes.
@@ -537,7 +540,6 @@ Open:
 - To check by the rule of the thin layer: reading line by line, and a setting with its default.
 - Messages with a priority (`mq_send`), which our streams don't have, for Andre to decide; few programs use them, as far as Claude knows. POSIX's semaphores need the same as its conditions: 8.7.
 - Claude's proposal, not agreed yet: planning makes one task of each group, the basics and starting programs first, so what needs only those, such as the first shell, doesn't wait for the rest.
-- Being asked to stop: all about signals should be somewhat like Unix (Andre, 2026-12-31). He also agreed to drop the function that the library calls, leaving only the reading of the signals; but Unix has such a function (the signal handler), so Claude asked again.
 - **Settings.** Claude's proposal, not agreed yet (to go through with the text on a screen, not by voice):
   - Reading: one call with the name and the default, one function for each type (`int`, text, yes or no, decimal). It never fails: without the card, or with a mistake in the file, the default comes. The cost: the program isn't told.
   - Saving: one call with the name and the value. Several at once: open, change them all, close, and they are saved together (a save takes about 0.1 s on the Nano).
