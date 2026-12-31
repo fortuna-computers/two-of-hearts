@@ -294,6 +294,8 @@ Short on purpose: it is read at the start of every session. Add only what the ne
 - 2026-12-30: the disk has a third crash call, `crash_disk_describe`, and the emulator's card has all three (11.1.2.1; `doc/internals/drivers.md` "disk.h"). The Nano's too, since 11.1.2.2 (`platform/nano/sd-crash.c`; `doc/internals/nano.md` "Crash calls"), tested on the board, which was left with the OS. An empty slot is `ERROR_NO_ANSWER` there; it and a swapped card weren't tried. Next: the command `format` (11.1.2.3), ready.
 - 2026-12-30: `platform/shared/edid.c` says from a monitor's EDID whether it takes 960x540 and 800x600 (14.16.1), tested only on the PC. The Nano's driver `graphics` (14.16.2) uses it, and added an HP E233's own bytes to `test/pc/edid.c`.
 
+- 2026-12-31: kshell uses more colors (4.4; `doc/user/kshell.md` "Colors"), and task 4 is finished. The colors are Claude's picks, not seen by Andre: screenshots in `.claude/reports/4.4-*.png`; one that displeases is a line in `kshell/internal.h`.
+
 ## Next
 - **Two tests failed once each (14.2, 2026-12-30)**, both passing when run again: `test/pc/network` under `make test-memory` (`network_serve` on port 80 refused), and `test/pc/kshell-crash`, scenario `picture`, under `make test` with the PC's load near 20. The second may be the hang that 14.5 found and fixed: the test's watcher saved its screenshot before it reported, and the save could hang.
 - By hand, for Andre (7.10.3): a setting on the board's real card. In kshell: `set /settings/system system/time_zone "-03:00"`, `date`, `restart`, `date`. The same card has the mark "not finished", so `check` says that it needs a repair.

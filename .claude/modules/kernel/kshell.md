@@ -15,7 +15,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/display.c` | The grid of characters on a screen in the text mode: write, move, scroll, cursor; also after a crash |
 | `kshell/keyboard.c` | The borrowed keyboards: movements of keys to `KshellKey`, with the layout of `kernel/input/`; locks, repeats, lights |
 | `kshell/view.c` | Not the kernel's module `view`. The display and the cable as one; borrows the screen, opens the text mode, sets a mode if there is none |
-| `kshell/output.c` | The 128 KB of a command's output, `kshell_print`, and its division into rows |
+| `kshell/output.c` | The 128 KB of a command's output, `kshell_print`, the colors of the log, and the division into rows |
 | `kshell/less.c` | The mode for long output |
 | `kshell/editor.c` | The editor: a text in memory, its keys, its search and its screen; no files |
 | `kshell/line.c` | The line being typed, and the history |
@@ -68,6 +68,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
   - The prompt is green, and red after a crash. Why: one always sees in which of the two kshells one is.
   - Color never says something alone. Why: a script gets no colors, and not everybody tells them apart.
   - `cat` and the editor don't color TOML and JSON. Why: it needs a reader of each format, a task of its own.
+- **2026-12-31, More colors, as built (4.4).** (Claude's.) `kshell_print_log` gives `log_read` half of the output's free room. Why: the marks of the colors never cut the newest lines. The plan's assert that the output has twice the log's room doesn't hold in `test/small`, where both are 4 KB: there kshell shows the newest 2 KB of the log.
 - **2026-12-30, The keyboard with the layout of `input`, as built (7.12.5).** (Claude's, not discussed.)
   - With Shift held, the number pad moves the cursor, also with Num Lock on. Why: the names of the keys come from `input`, so kshell does as the programs.
   - Scroll Lock does nothing, not even its light. Why: kshell has no use for it.
