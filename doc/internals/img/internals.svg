@@ -35,6 +35,7 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <polyline points="1440,184 1440,262" class="arrow"/>
 <polyline points="1094,420 1094,454" class="arrow"/>
 <polyline points="1440,324 1440,358" class="arrow"/>
+<polyline points="1264,294 1246,294 1246,454" class="arrow"/>
 <polyline points="1440,420 1440,454" class="arrow"/>
 <rect x="1264" y="360" width="352" height="60" rx="10" stroke-width="2" fill="#fff" stroke="#0f766e" stroke-dasharray="6 4"/>
 <text x="1440" y="385" class="name" fill="#1f2937">standard C library</text>

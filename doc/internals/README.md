@@ -31,12 +31,13 @@ The libraries are in levels, each on the one below. None is built yet, except `b
   database. The library opens, reads, writes, closes, moves and copies them. It is nearly the kernel's calls.
 - **`base2h`**, our C library, knows what each thing is. It has functions with types for folders, programs, sound, the
   network and others. It is low-level too.
-- The **standard C library** has `printf`, `malloc`, `strlen` and the rest of standard C, from musl. What it needs from
-  the system is built on `base2h`. All programs may use it, but the system's own programs use files through `res2h` and
+- The **standard C library** has `printf`, `malloc`, `strlen` and the rest of standard C, from musl. Part of it,
+  such as `strlen` and the mathematics, needs nothing else. The rest is built on `base2h`, and on `res2h` for opening,
+  reading and writing, which `base2h` doesn't repeat; only what isn't a resource, such as more memory, is asked of the kernel directly. All programs may use it, but the system's own programs use files through `res2h` and
   `base2h`, not with its `fopen`, which is for ported software.
 - The **higher-level libraries** join several steps, or are for one kind of program, such as games.
-- The **POSIX layer**, on the standard C library, is only for software ported from other systems. The system's own programs use it only inside a
-  ported library.
+- The **POSIX layer** is only for software ported from other systems. It is built on the standard C library and `base2h`,
+  with `res2h` or the kernel's calls for what they don't have. The system's own programs use it only inside a ported library.
 
 A program may use any of them, also the lowest, for what the others don't cover.
 
