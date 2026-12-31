@@ -524,6 +524,7 @@ What Andre wants from it (2026-12-31; the interview isn't done):
   - Create shared memory; who opens it gets a pointer to it.
   - Give the program a name, by which others find it.
   - What is in the messages is the programs' own, so the library only carries the bytes.
+  - No messages with a priority (`mq_send` in POSIX): all come in order (Claude's pick, Andre agreed). Few programs use them, as far as Claude knows. A task comes only if a program to be ported needs them.
 - **Network** (2026-12-31, Claude's proposal, Andre agreed, if all that POSIX's sockets do is possible on it, since many programs to be ported use them): connect to an address and a port; wait for visitors on a port, each of which comes as a connection; send and receive; ask the address of a name. Wi-Fi: list the networks in range, join one, forget one.
 - **Bluetooth** (2026-12-31, Claude's proposal, Andre agreed): what the kernel has (`doc/internals/bluetooth.md`), only for keyboards and mice.
   - Search for what is near; pair one, following its progress, with the number to type on it; list the paired ones, and whether each is connected; forget one; turn the radio on and off.
@@ -539,10 +540,9 @@ What Andre wants from it (2026-12-31; the interview isn't done):
   - One task for each group, one right after the other (Claude's proposal, Andre agreed): the resource library first, then files and folders, then starting and stopping programs, then the rest. So the first shell (11.10) can begin before the sound and the network are ready. `/planning 9.1` makes the tasks.
 
 Open:
-- What each of the other groups has, and which resources stay open.
+- The group of the screen, after its module (14.9).
 - **The higher library** (Andre: this one is low-level, in files too, and another gives the higher level). So far it has: a whole file read or written in one call, the writing safe against a power cut (into a temporary file, which takes the old one's place at the end; both must fit on the card meanwhile), reading a file line by line, and playing a sound file without waiting. No task yet. Perhaps with the libraries of section 10, such as `audiofile` (10.7).
 - To check by the rule of the thin layer: a setting with its default.
-- Messages with a priority (`mq_send`), which our streams don't have, for Andre to decide; few programs use them, as far as Claude knows. POSIX's semaphores need the same as its conditions: 8.7.
 - **Settings.** Claude's proposal, not agreed yet (to go through with the text on a screen, not by voice):
   - Reading: one call with the name and the default, one function for each type (`int`, text, yes or no, decimal). It never fails: without the card, or with a mistake in the file, the default comes. The cost: the program isn't told.
   - Saving: one call with the name and the value. Several at once: open, change them all, close, and they are saved together (a save takes about 0.1 s on the Nano).
