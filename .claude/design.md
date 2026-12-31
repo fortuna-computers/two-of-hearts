@@ -597,8 +597,15 @@ What shows a text program's output and gives it the keys (7.30). In discussion s
 - **In the text mode the core runs in a program**, a terminal that has the core as a library (2026-12-31, Claude's proposal, Andre agreed). Init opens the terminal, and the terminal opens the shell. The kernel's layer gives it the video: characters with colors, the cursor, scrolling, and the size, the calls that the driver already has (14.4). The keys it reads from `/dev/keyboard/events`, which exists. Why: a mistake in the core ends only the terminal, not the system. Rejected: the core inside the kernel's layer.
 - **The kernel's layer is `/dev/screen/text`**, the first part of the module `screen` (14.17); the pixels, the palette and the windows come later (14.9, 14.10) (2026-12-31, Claude's proposal, Andre agreed). Why: the shell doesn't wait for the rest, and the text is apart from the pixels in `/dev/screen`.
   - It is a block, a grid as `/dev/screen/pixels`: each position has a character, its color and that of the background, and a program changes through a pointer only those that it wants. The size and the cursor are settings beside it (2026-12-31, Claude's proposal, Andre agreed). Rejected: commands as text, such as "write this at row 5", easier to try by hand, but each change has to be made up and read. For planning: how the driver learns what changed, since not every driver reads the grid by itself.
+- **The resources** (Andre, 2026-12-31):
+  - `/dev/screen/pixels`: a block with the pixels of the screen, to read and to write. In the text mode, writing does nothing.
+  - `/dev/screen/settings`: width, height, number of colors and the like, to read and to write.
+  - `/dev/screen/ptyN`: one for each terminal that is open, a stream. It carries text with codes and keys, not the grid of characters: that is between the terminal and what shows it.
+- **The terminal is a program** that talks to its pty, to the screen, to the keyboard and to the mouse. In the GUI, each terminal that opens creates a new pty too, but it draws, and gets keys and mouse, through the window manager (Andre, 2026-12-31). It has libvterm inside, which turns the codes into cells, and keys and mouse into codes.
 
 Open:
+- Whether the terminal, in full screen, writes characters in `/dev/screen/text` (above, agreed earlier the same day) or draws them in `/dev/screen/pixels`, of which Andre is unsure. Claude's proposal: `/dev/screen/text`. Drawing is one code for both cases, but scrolling moves the whole picture, and on the Nano a whole screen through `copy` takes about 130 ms, as faster copies disturb the video (`modules/kernel/video.md`).
+- Where the size, the echo and "whole lines or single keys" of each pty are, as it is a stream.
 - What init's setting has now that a terminal is between init and the shell ("Init", above): perhaps the terminal, with the shell as its argument. Also what init sees when the shell ends or falls: perhaps the terminal ends with it.
 - Who gives the terminal's folder (`input`, `output`, `settings`), and how a program knows its terminal.
 - How much text above the screen is kept.
