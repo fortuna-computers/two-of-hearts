@@ -184,7 +184,7 @@ Works, with limits:
 - **Memory protection**: threads, `mmap` and pieces of `malloc` share 8 areas (not 12, as this was designed with); about 8 MB of `malloc` takes 7 (OPEN_QUESTIONS "Threads and the 8 areas of memory protection").
 - **Arguments and `env`**: 16 KB for all, which `sysconf(_SC_ARG_MAX)` must say.
 - **`errno` of each thread**: on the Nano the library can set `tp` for its own threads. In the emulator that register belongs to Linux's C library, so it needs another way, such as the address of the stack.
-- **Giving something open to a program that already runs** (`SCM_RIGHTS`): not possible, only at the start. OpenSSH and tmux use it.
+- **Giving something open to a program that already runs** (`SCM_RIGHTS`): not possible yet, only at the start. OpenSSH and tmux use it. To be designed: 7.32 (Andre, 2026-12-31).
 - **`poll`**: at most 64 streams for each `res_wait`.
 - **Removing a file with the mark `read_only`**: POSIX allows it, so the library takes the mark off first.
 

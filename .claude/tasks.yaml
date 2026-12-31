@@ -115,6 +115,9 @@
       needs: ["14.4"]
     - id: "7.31"
       title: "Turning the computer off, in `/dev/power`: closes all that is open, as a restart does, and doesn't start again"
+    - id: "7.32"
+      title: "A program gives something that it has open, such as a connection, to another that already runs"
+      model: opus
     - id: "7.15"
       title: "`net`"
       designed: true
@@ -162,7 +165,7 @@
     - id: "8.3"
       title: "The POSIX library for ported software: files, processes, signals, threads, sockets, terminals: our own functions on the kernel's calls, behind musl's headers"
       model: opus
-      needs: ["8.1", "8.2", "9.1"]
+      needs: ["7.32", "8.1", "8.2", "9.1"]
     - id: "8.4"
       title: "The shell tools of POSIX (`ls`, `grep`, `sed`, ...): which ones, and from where"
       model: opus
