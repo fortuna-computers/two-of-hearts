@@ -241,7 +241,7 @@
       title: git
       needs: ["8.3"]
     - id: "11.7"
-      title: "Add some kind of Unix shell"
+      title: "A Unix shell, ported, for the programs that call one"
       needs: ["7.30", "8.3"]
     - id: "11.8"
       title: "Coreutils"
@@ -250,6 +250,10 @@
       title: "Init: the first program, which opens the shell, and later the window manager"
       model: opus
       needs: ["9.1"]
+    - id: "11.10"
+      title: "Our own shell, for typing commands"
+      model: opus
+      needs: ["7.30", "9.1"]
 - id: "14"
   title: Screen and graphics
   subtasks:

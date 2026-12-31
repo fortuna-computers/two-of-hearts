@@ -525,6 +525,14 @@ Open:
 - What it does when the shell or the window manager ends or crashes.
 - How the kernel finds and starts it.
 
+### Shell
+
+Ours, for typing commands, written with "Our C library", above (11.10; DECISIONS "The first shell is our own"). Not designed yet.
+
+Open:
+- Scripts. Claude's proposal, not confirmed yet: in Lua (11.4), in place of a language of our own.
+- What it is like to use, and which commands are inside it.
+
 ### POSIX layer
 
 Only for ported programs and libraries; what is written for this system never uses it (DECISIONS "The POSIX layer is only for ported software"). Our own programs use "Our C library", above.
