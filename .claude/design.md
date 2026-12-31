@@ -498,7 +498,7 @@ What Andre wants from it (2026-12-31; the interview isn't done):
   - **Devices**: keyboard and mouse; sound; screen (after its module, 14.9); network, with Wi-Fi; Bluetooth; the small ones (clock, power, random, log).
 - What exists once (`/dev/random`, the keyboards joined in one) takes no "which one"; what can be several (cards, network interfaces, paired devices, chips, programs) takes which one as the first parameter (Andre raised it; the rule is Claude's proposal, Andre agreed). If something single gets a second one, the old function stays for the main one, and a new one takes which.
 - **Files and folders** (2026-12-31, Claude's proposal, Andre agreed; later that day he moved the whole file in one call to the higher library). Three situations:
-  - An open file, with a pointer: line by line, adding at the end, going to a position.
+  - An open file, with a pointer: read a piece, write, add at the end, go to a position. Line by line is of the higher library (Andre, Claude's pick, 2026-12-31), since the kernel gives only pieces of bytes, and a line needs several steps and memory for what is left over.
   - The file from outside, one call for each: copy, move, rename, remove, whether it exists, its size and date.
   - Folders: create one, and list it. Each item comes as a struct with name, type (an enum: file, folder, link), size and date, in place of the keys of a database.
 - **Starting programs** (2026-12-31, Claude's proposal, Andre agreed): three functions, by the rule above. Create a pipe; start a program with its parameters, and say where its input comes from and where its output goes (without that, they are the caller's); wait for it to end, which gives its result. The shell (11.10) joins them. The cost: who uses a pipe must remember to close its own ends, or the next program waits forever. Replaces, the same day, one call that did it all.
@@ -536,8 +536,8 @@ What Andre wants from it (2026-12-31; the interview isn't done):
 
 Open:
 - What each of the other groups has, and which resources stay open.
-- **The higher library** (Andre: this one is low-level, in files too, and another gives the higher level). So far it has: a whole file read or written in one call, the writing safe against a power cut (into a temporary file, which takes the old one's place at the end; both must fit on the card meanwhile), and playing a sound file without waiting. No task yet. Perhaps with the libraries of section 10, such as `audiofile` (10.7).
-- To check by the rule of the thin layer: reading line by line, and a setting with its default.
+- **The higher library** (Andre: this one is low-level, in files too, and another gives the higher level). So far it has: a whole file read or written in one call, the writing safe against a power cut (into a temporary file, which takes the old one's place at the end; both must fit on the card meanwhile), reading a file line by line, and playing a sound file without waiting. No task yet. Perhaps with the libraries of section 10, such as `audiofile` (10.7).
+- To check by the rule of the thin layer: a setting with its default.
 - Messages with a priority (`mq_send`), which our streams don't have, for Andre to decide; few programs use them, as far as Claude knows. POSIX's semaphores need the same as its conditions: 8.7.
 - Claude's proposal, not agreed yet: planning makes one task of each group, the basics and starting programs first, so what needs only those, such as the first shell, doesn't wait for the rest.
 - **Settings.** Claude's proposal, not agreed yet (to go through with the text on a screen, not by voice):
