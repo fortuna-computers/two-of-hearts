@@ -348,7 +348,7 @@ The driver of the type `graphics` (DECISIONS "The driver is `graphics`, the modu
 - Colors are given as 24-bit RGB; the driver rounds them to what it has (12 bits on the Nano).
 - There is only one framebuffer, and it belongs to the driver, which gets its memory from the kernel's memory function, so it is counted in one place.
 - Kshell uses the text mode, also after a crash (`modules/kernel/video.md` "Decisions"). On the Nano after a crash only from 14.8.3 on.
-- `/dev/screen/pixels` is the framebuffer being shown.
+- `/dev/screen/pixels` is the framebuffer being shown; without one it doesn't exist (`modules/kernel/video.md` "`/dev/screen/pixels` (14.9)").
 - Standard settings: `width`, `height`, `modes` (read-only), `palette`.
 - With a full-screen game running, opening kshell changes to the text mode, and closing it changes back. Whether the picture underneath stays by itself depends on the driver; on the Nano it does.
 

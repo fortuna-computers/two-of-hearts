@@ -287,7 +287,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
   - Filling a rectangle stays optional; without it, the module fills through `copy`. Moving a rectangle within the screen isn't added: it only helps a slow link.
   - One `copy` at a time, with an event at the end, as before. The transparent color is an option of the call.
   - A new frame of a windowed game is a new buffer given to the driver, shown from the next frame on; the old one can be drawn on when that frame starts.
-  - A fixed palette is only told in the list of modes. Reading its colors, and reading `/dev/screen/pixels` without a framebuffer, wait for a card that needs them.
+  - A fixed palette is only told in the list of modes. Reading its colors waits for a card that needs it. Without a framebuffer there is no `/dev/screen/pixels` (since 2026-12-31, below).
   - The emulator's option `--no-framebuffer` makes it behave as a separate card. Why: without it, the ways of drawing for such a card could never be tested. Kshell then has no screen, only the terminal, until the text mode (14.5).
   - The emulator gets the game rectangle with the game mode (14.3); 14.2 only settles its call.
 
@@ -364,6 +364,11 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
   - Nothing for the mouse: the terminal draws the pointer by swapping the colors of a cell. (Andre asked.)
   - Smaller choices (Claude's, Andre agreed): what is written with the text mode off is kept and shows later, and turning it on clears nothing; nothing is saved through restarts; a color above 15 is an error and the screen stays; a cursor outside goes to the nearest place; another size makes a new, empty grid, and who has the old one gets `ERROR_GONE`, with a pointer that stays safe; only the first screen counts.
   - The module sets the video mode at the start already here, not in 14.9, as kshell did. Why: kshell leaves that to the module as soon as the type has one.
+
+- **2026-12-31, `/dev/screen/pixels` (14.9).** What it is: `design.md` "Graphics" and "Terminal".
+  - It points directly to the framebuffer. In a mode without one, `pixels` doesn't exist. (Andre.) So nothing has to carry changes made through a pointer to a card; there, drawing goes through the windows (14.10), and no screenshot comes from `pixels`.
+  - When the mode changes or the device goes away, who has it open is as with a file that was removed: the calls give `ERROR_GONE`, and the pointer stays safe until it is closed. (Andre; the error is Claude's reading, as for `text`.) The consequence: the driver, which today frees the old framebuffer in `graphics_set_mode`, has to keep it until its last user closes it, about 500 KB for that time.
+  - Only one has it open to write; a second gets `ERROR_IN_USE`. Anyone opens it to read, also meanwhile. (Andre; the error is Claude's proposal.) The one who writes will always be the window manager. Why: two that draw spoil each other's picture, and the PC takes screenshots while the window manager runs. Different from `text`, where anyone writes.
 
 ## Open design questions
 
