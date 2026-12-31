@@ -1,5 +1,6 @@
-/* The VGA signal: one of two, from a picture of one byte per pixel and 256 colors. The processor
- * looks the colors up a few lines ahead of the monitor, in an interrupt on core 1. It knows nothing
+/* The VGA signal: one of two, from a picture of one byte per pixel and 256 colors, or from a grid of
+ * characters. The processor looks the colors up, or draws the characters, a few lines ahead of the
+ * monitor, in an interrupt on core 1. It knows nothing
  * of devices: graphics.c is the driver. From threads only, one call at a time.
  * Full description: doc/internals/nano.md "Graphics" */
 #ifndef NANO_VIDEO_H
@@ -10,6 +11,7 @@
 
 #include "error.h"
 #include "platform.h"
+#include "text-grid.h"
 
 typedef enum { VIDEO_960X540, VIDEO_800X600 } VideoSignal;
 
@@ -42,7 +44,7 @@ unsigned video_frame(void);
 
 /* ---- From the next frame on. All the changes made before it count ---- */
 
-/* Another picture, with all colors black. */
+/* Another picture, with all colors black, and no text. */
 void video_new_picture(const uint8_t *picture);
 
 /* Another picture, with the same colors. */
@@ -51,7 +53,13 @@ void video_show(const uint8_t *picture);
 /* As 0x0RGB. */
 void video_set_colors(unsigned first, unsigned count, const uint16_t *colors);
 
-/* No frame has taken the last change yet. */
+/* The characters in place of the picture, whose changes then count once it is back. The grid is
+ * copied, but not its cells: a change of them shows at once, perhaps only half of it for one frame.
+ * Its cursor blinks from here on, beginning lit. NULL: the picture again. */
+void video_show_text(const TextGrid *grid);
+
+/* No frame has taken the last change of the picture yet. Those of the text don't count, or a
+ * cursor that moves all the time could hide every frame from who waits for one. */
 bool video_change_waits(void);
 
 /* ---- How it is going ---- */

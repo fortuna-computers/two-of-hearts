@@ -34,7 +34,7 @@ void text_grid_open(TextGrid *grid, TextCell *cells, unsigned width, unsigned he
     empty(cells, (size_t)grid->columns * grid->rows);
 }
 
-Error text_grid_write(TextGrid *grid, unsigned column, unsigned row, const TextCell *cells,
+Error text_grid_check(const TextGrid *grid, unsigned column, unsigned row, const TextCell *cells,
                       unsigned count)
 {
     if (row >= grid->rows || column > grid->columns || count > grid->columns - column)
@@ -42,9 +42,17 @@ Error text_grid_write(TextGrid *grid, unsigned column, unsigned row, const TextC
     for (unsigned i = 0; i < count; i++)
         if (cells[i].ink > 15 || cells[i].paper > 15)
             return ERROR_BAD_REQUEST;
-    if (count > 0)
-        memcpy(&grid->cells[(size_t)row * grid->columns + column], cells, count * sizeof *cells);
     return OK;
+}
+
+Error text_grid_write(TextGrid *grid, unsigned column, unsigned row, const TextCell *cells,
+                      unsigned count)
+{
+    Error e = text_grid_check(grid, column, row, cells, count);
+
+    if (e == OK && count > 0)
+        memcpy(&grid->cells[(size_t)row * grid->columns + column], cells, count * sizeof *cells);
+    return e;
 }
 
 Error text_grid_scroll(TextGrid *grid, unsigned rows)

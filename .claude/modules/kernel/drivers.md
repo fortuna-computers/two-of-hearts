@@ -45,8 +45,8 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `platform/nano/sound.c`, `es8311.c`, `es8311.h`, `test/nano/sound.c` | The Nano's sound: the I2S channel, the pieces and the amplifier; the codec's registers; the test hears it with a second I2S port |
 | `platform/shared/tone.c`, `tone.h` | The samples of the action `tone`, for the Nano and the emulator |
 | `platform/shared/edid.c`, `edid.h`, `test/pc/edid.c` | What a monitor says about the Nano's two modes, from its EDID |
-| `platform/nano/graphics.c`, `test/nano/graphics.c` | The Nano's driver `graphics`: the modes, the pictures, the copies, the repairs and the values; the test reads the signal on its pins |
-| `platform/nano/video.c`, `video.h` | Its signal: the panel on core 1, the lookup of the colors in the interrupt, and how late it is |
+| `platform/nano/graphics.c`, `test/nano/graphics.c` | The Nano's driver `graphics`: the modes, the pictures, the copies, the text mode, the repairs and the values; the test reads the signal on its pins |
+| `platform/nano/video.c`, `video.h` | Its signal: the panel on core 1, the lookup of the colors, or the lines of text (`text-lines.c`), in the interrupt, and how late it is |
 | `platform/nano/test-picture.c`, `test-picture.h` | The picture of the action `test_picture`, line by line |
 | `platform/nano/rtc.c`, `test/nano/rtc.c` | The Nano's clock, the chip's own, tested through a restart by software |
 | `platform/nano/nvram.c`, `test/nano/nvram.c` | The Nano's NVRAM, over IDF's NVS, tested in the board's real one |

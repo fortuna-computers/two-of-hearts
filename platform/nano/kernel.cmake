@@ -20,8 +20,9 @@ function(nano_add_kernel)
     # These make each sample of each voice and stream: the time of the other files doesn't matter so much.
     set_source_files_properties(${NANO_ROOT}/kernel/audio/synth.c ${NANO_ROOT}/kernel/audio/samples.c
                                 ${NANO_ROOT}/kernel/audio/mixer.c PROPERTIES COMPILE_OPTIONS -O2)
-    # And this one makes each pixel of the monitor's picture, in an interrupt that has to be in time.
-    set_source_files_properties(${NANO_ROOT}/platform/nano/video.c PROPERTIES COMPILE_OPTIONS -O2)
+    # And these make each pixel of the monitor's picture, in an interrupt that has to be in time.
+    set_source_files_properties(${NANO_ROOT}/platform/nano/video.c ${NANO_ROOT}/platform/nano/text-lines.c
+                                PROPERTIES COMPILE_OPTIONS -O2)
     # build/nano has version.h, which the Makefile writes.
     target_include_directories(${COMPONENT_LIB} PRIVATE
         ${NANO_ROOT}/kernel ${NANO_ROOT}/kshell ${NANO_ROOT}/platform/nano ${NANO_ROOT}/platform/shared

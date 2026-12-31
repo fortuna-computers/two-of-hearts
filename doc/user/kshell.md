@@ -5,8 +5,8 @@ it is open the programs are paused, unless [`run`](#letting-the-programs-run) le
 while; the kernel goes on.
 
 In the [emulator](../internals/emulator.md) it shows the same on the computer's screen and in
-the terminal, and takes keys from both. On the [Nano](../internals/nano.md#kshell) so far it works
-only over the cable, in a terminal of the PC.
+the terminal, and takes keys from both. On the [Nano](../internals/nano.md#kshell) it shows on the monitor
+and, over the cable, in a terminal of the PC; after a kernel crash so far only there.
 
 ```
 Two of Hearts 62afaea, 0:12:31 since the start

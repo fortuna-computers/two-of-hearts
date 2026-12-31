@@ -1,5 +1,5 @@
 /* The driver graphics: the modes, what the monitor says of them, the pictures in the PSRAM, and the
- * copies, which a thread makes in small pieces. video.c makes the signal.
+ * copies, which a thread makes in small pieces, and the text mode. video.c makes the signal.
  * Full description: doc/internals/nano.md "Graphics" */
 #include "devices/graphics.h"
 
@@ -13,6 +13,8 @@
 #include "nano.h"
 #include "platform.h"
 #include "test-picture.h"
+#include "text-grid.h"
+#include "text-lines.h"
 #include "video.h"
 
 #define STACK 8192 /* the module's event functions run on it */
@@ -25,6 +27,8 @@
 /* What a line costs beside its own bytes: with narrow rectangles most of what the PSRAM moves is the
  * rest of the cache's lines. */
 #define LINE_BYTES 128
+
+#define TEXT_PIECE 32 /* cells, on the stack of whoever writes */
 
 #define REPAIR_US 1000000 /* at most one in this time */
 
@@ -58,6 +62,11 @@ static bool running;             /* between start and stop */
 static const GraphicsMode *mode; /* NULL until the first graphics_set_mode */
 static Framebuffer framebuffer;
 static Job job;
+/* The text mode, open while grid.rows isn't 0. The cells are static, so in the internal memory, with
+ * room for the larger of the two grids. The video's interrupt reads them without the lock. */
+static TextCell text_cells[TEXT_CELLS(960, 540)];
+_Static_assert(TEXT_CELLS(960, 540) >= TEXT_CELLS(800, 600), "text_cells is for both sizes");
+static TextGrid grid;
 static Device *device;
 static Thread *thread;  /* NULL when it isn't running */
 static Thread *stopper; /* waits for the thread to end, or NULL */
@@ -69,6 +78,7 @@ static bool memory_told;
 /* For the values. */
 static unsigned width, height, restarts;
 static VideoCounts counts;
+static bool text_shows;
 
 /* A rest of whoever calls. Not thread_sleep, which would take a wake-up that the caller, perhaps a
  * module's thread, is waiting for. */
@@ -269,6 +279,13 @@ static void tell_memory(void)
     memory_told = true;
 }
 
+/* With the lock held. NULL: closed. */
+static void show_grid(const TextGrid *g)
+{
+    video_show_text(g);
+    text_shows = g != NULL;
+}
+
 /* With the lock held. pixels: its pictures, which are the driver's from here on, also on an error.
  * On one the signal is gone and the driver asks for its restart; until then the old framebuffer stays,
  * since the module may be drawing there. */
@@ -280,6 +297,10 @@ static Error change_mode(const GraphicsMode *wanted, unsigned pictures, uint8_t 
     /* What is left of a copy would be thrown away. */
     if (job.state == JOB_COPYING)
         job.state = JOB_DONE;
+    /* Nor does the text mode stay. The video has left the cells when this returns: it takes the new
+     * picture, or was stopped. So they can be used for a grid of another width. */
+    grid = (TextGrid){ 0 };
+    text_shows = false;
 
     if (mode == wanted) {
         video_new_picture(pixels);
@@ -430,15 +451,76 @@ static Error copy(Device *d, const uint8_t *from, uint32_t from_bytes_per_line, 
     return good ? OK : ERROR_BAD_REQUEST;
 }
 
-/* There is no text mode yet (14.8), so the picture always shows. */
+/* ---- The text mode ---- */
+
+/* If it is open already, the cells are emptied while they show. */
+static Error open_text(Device *d, unsigned *columns, unsigned *rows)
+{
+    (void)d;
+    lock(&graphics_lock);
+    bool good = mode != NULL;
+    if (good) {
+        text_grid_open(&grid, text_cells, mode->width, mode->height);
+        show_grid(&grid);
+        *columns = grid.columns;
+        *rows = grid.rows;
+    }
+    unlock(&graphics_lock);
+    return good ? OK : ERROR_GONE;
+}
+
+static Error write_text(Device *d, unsigned column, unsigned row, const TextCell *cells,
+                        unsigned count)
+{
+    TextCell piece[TEXT_PIECE];
+
+    (void)d;
+    lock(&graphics_lock);
+    /* All of them first: on an error nothing is written. */
+    Error e = text_grid_check(&grid, column, row, cells, count);
+    for (unsigned done = 0; e == OK && done < count;) {
+        unsigned size = count - done < TEXT_PIECE ? count - done : TEXT_PIECE;
+
+        for (unsigned i = 0; i < size; i++)
+            piece[i] = text_lines_cell(cells[done + i]);
+        e = text_grid_write(&grid, column + done, row, piece, size);
+        done += size;
+    }
+    unlock(&graphics_lock);
+    return e;
+}
+
+static Error scroll_text(Device *d, unsigned rows)
+{
+    (void)d;
+    lock(&graphics_lock);
+    Error e = text_grid_scroll(&grid, rows);
+    unlock(&graphics_lock);
+    return e;
+}
+
+static Error place_cursor(Device *d, unsigned column, unsigned row, bool visible)
+{
+    (void)d;
+    lock(&graphics_lock);
+    Error e = text_grid_place_cursor(&grid, column, row, visible);
+    if (e == OK)
+        show_grid(&grid);
+    unlock(&graphics_lock);
+    return e;
+}
+
 static Error close_text(Device *d, bool *picture_kept)
 {
     (void)d;
     lock(&graphics_lock);
     bool good = mode != NULL;
-    unlock(&graphics_lock);
-    if (good)
+    if (good) {
+        grid = (TextGrid){ 0 };
+        show_grid(NULL);
         *picture_kept = true;
+    }
+    unlock(&graphics_lock);
     return good ? OK : ERROR_GONE;
 }
 
@@ -461,7 +543,7 @@ static void draw_test_picture(void)
     video_set_colors(0, TEST_PICTURE_COLORS, converted);
 }
 
-/* The module isn't told: its framebuffer is gone. */
+/* The module isn't told: its framebuffer is gone, and so is its text mode. */
 static Error run_test_picture(Part *part, const ValueData *arguments, char *answer, size_t size)
 {
     uint64_t wanted_width = arguments[0].unsigned_number;
@@ -469,8 +551,16 @@ static Error run_test_picture(Part *part, const ValueData *arguments, char *answ
 
     (void)part;
     for (unsigned i = 0; i < MODES; i++)
-        if (mode_list[i].width == wanted_width)
-            return open_mode(&mode_list[i], 1, draw_test_picture, &unused);
+        if (mode_list[i].width == wanted_width) {
+            lock(&graphics_lock);
+            bool had_text = text_shows;
+            unlock(&graphics_lock);
+            Error e = open_mode(&mode_list[i], 1, draw_test_picture, &unused);
+            if (e == OK && had_text)
+                snprintf(answer, size, "the picture is on the monitor; kshell shows there again once it "
+                         "is closed and opened");
+            return e;
+        }
     snprintf(answer, size, "the width is 960 or 800");
     return ERROR_BAD_REQUEST;
 }
@@ -480,6 +570,7 @@ static Error run_test_picture(Part *part, const ValueData *arguments, char *answ
 void graphics_init(void)
 {
     lock_init(&graphics_lock);
+    text_lines_init();
     video_init();
 }
 
@@ -525,6 +616,8 @@ static Error start(void)
     framebuffer = (Framebuffer){ 0 };
     mode = NULL;
     job = (Job){ 0 };
+    grid = (TextGrid){ 0 };
+    text_shows = false;
     counts = (VideoCounts){ 0 };
     width = height = restarts = 0;
     repaired_us = 0;
@@ -552,6 +645,8 @@ static Error start(void)
 static const Value values[] = {
     { "width", VALUE_UNSIGNED, .where = &width, .help = "of the picture; 0: no mode was set" },
     { "height", VALUE_UNSIGNED, .where = &height },
+    { "text", VALUE_BOOL, .where = &text_shows,
+      .help = "whether characters, such as kshell's, show in place of the picture" },
     { "frames", VALUE_UNSIGNED, .where = &counts.frames, .help = "since the mode was set" },
     { "lost_frames", VALUE_UNSIGNED, .where = &counts.lost_frames,
       .help = "frames without some of their lines" },
@@ -571,12 +666,13 @@ static const Value test_picture_arguments[] = {
 
 static const Action actions[] = {
     { "test_picture", .arguments = test_picture_arguments, .run = run_test_picture,
-      .help = "shows a picture to look at, in 960x540 or 800x600, until the next mode" },
+      .help = "shows a picture to look at, in 960x540 or 800x600, until the next mode. "
+              "Kshell leaves the monitor until it is opened again" },
     { 0 },
 };
 
 /* What is left out answers ERROR_NOT_SUPPORTED: fill and the game rectangle (14.7), and the text mode
- * but for close_text, which kshell needs to find out that no mode was set (14.8). */
+ * after a crash (14.8.3). */
 GraphicsDriver graphics_driver = {
     .common = { .part = { .name = "graphics", .lock = &graphics_lock, .values = values,
                           .actions = actions },
@@ -588,5 +684,9 @@ GraphicsDriver graphics_driver = {
     .show_picture = show_picture,
     .set_palette = set_palette,
     .copy = copy,
+    .open_text = open_text,
+    .write_text = write_text,
+    .scroll_text = scroll_text,
+    .place_cursor = place_cursor,
     .close_text = close_text,
 };

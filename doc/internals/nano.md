@@ -90,7 +90,8 @@ The 16 MB are divided by `platform/nano/partitions.csv`, the same for the OS and
 
 `make nano-kshell` makes the terminal that of [kshell](../user/kshell.md) on the board. It shows
 what the board writes, with the names of the functions if it crashes, and sends each key at once.
-Ctrl-] leaves; kshell stays as it was.
+Ctrl-] leaves; kshell stays as it was. Kshell shows on the [monitor](#graphics) too, but after a kernel
+crash only here.
 
 - The button BOOT opens kshell, when it is released. A press must take 20 ms, since the
   cable's chip also pulls that pin for a moment whenever a program on the PC opens the port.
@@ -429,18 +430,23 @@ copies.
 | 960x540 | 33.75 kHz, 60.05 Hz: half of the timing of 1920x1080 | 37.125 MHz, from the APLL |
 | 800x600 | 37.88 kHz, 60.32 Hz: VESA's | 40 MHz, from the 160 MHz |
 
-Both have 256 colors, a framebuffer, one or two pictures and a palette that changes. There is no
-`graphics_fill`, no game rectangle and no text mode yet, so [kshell](../user/kshell.md#screen) shows only
-in the terminal; of the text mode's calls only `graphics_close_text` is there, by which kshell
-learns that no mode was set. The signal begins with the first mode, which kshell sets at the start: a
-black picture.
+Both have 256 colors, a framebuffer, one or two pictures, a palette that changes and a
+[text mode](drivers.md#graphicsh), in which [kshell](../user/kshell.md#screen) shows. There is no
+`graphics_fill`, no game rectangle and no text mode after a crash yet. The signal begins with the first
+mode, which kshell sets at the start: a black picture.
 
 - **The picture** is in the PSRAM, one byte per pixel. Its colors have 12 bits, 4 for each of red, green
   and blue, one pin for each bit. An interrupt looks the colors up, 10 lines at a time, into two
   buffers in the internal memory (38 KB at 960x540, 32 at 800x600), which the DMA sends in turns. A new
   palette or picture shows from the next frame on; several changes within one frame add up.
+- **The text mode** has no picture in memory. The same interrupt makes each line from the grid of
+  characters and a copy of the font (`platform/nano/text-lines.c`), both in the internal memory: 25 KB, taken from
+  the start. The framebuffer stays as it was, and changes of the picture or the palette show once the text mode
+  is closed. The cursor is lit for 30 frames and then off for 30, from when it was placed. The grid begins at
+  an even pixel, so at 960x540 the border has 8 pixels on the left and 7 on the right, where the emulator
+  has 7 and 8. A change of the text shows at once, perhaps only half of it for one frame.
 - **Core 1** has that interrupt, and nothing else of the kernel's. Each 10 lines take up to about
-  three quarters of their time, and up to 92% while copies run without a pause. The events come from
+  three quarters of their time, and up to 92% while copies run without a pause; text takes less. The events come from
   the driver's thread, on core 0. A frame's event is left out if a change came too late for that
   frame: the event of the next one says that it shows.
 - **Copies** are made by the processor, in the driver's thread: 8 KB, then a rest of a millisecond
@@ -466,6 +472,7 @@ black picture.
 | Value | |
 |---|---|
 | `width`, `height` | of the picture; 0 if no mode was set |
+| `text` | whether the text mode is open |
 | `frames`, `lost_frames` | whole ones, and those without some of their lines |
 | `late_buffers` | times that 10 lines weren't ready when their turn came: the monitor showed older ones |
 | `slowest_buffer` | the most that 10 lines took, in % of their time |
@@ -474,9 +481,12 @@ black picture.
 `do graphics test_picture 960`, or `800`, sets that mode and shows a picture to look at
 (`platform/nano/test-picture.c`), until the next mode: a border of 1 pixel, which must be complete; ramps of
 red, green, blue and gray; lines of 1 pixel, upright and flat, which must be even; and a circle, which
-must be round. The module isn't told that its framebuffer is gone.
+must be round. The module isn't told that its framebuffer is gone. The action ends the text mode too, so an open
+kshell leaves the monitor, says so in the terminal, and shows there again once it is closed and opened.
 
-The test `graphics-nano` reads the signal back on the same pins, so it needs no monitor.
+The tests `graphics-nano`, `graphics-nano:text-960` and `graphics-nano:text-800` read the signal back on the
+same pins, so they need no monitor.
+`text-lines` compares the lines of text with the emulator's, pixel by pixel.
 
 ## USB
 

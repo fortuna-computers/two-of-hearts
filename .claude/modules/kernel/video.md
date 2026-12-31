@@ -221,6 +221,19 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - An HP E233 takes both modes. On it (Andre): both test pictures right, and the picture comes back after the cable was out.
    - Not measured: while the network receives, and a USB device being plugged in (14.7).
 
+14. 14.8.2, done 2026-12-31: the text mode of the OS's driver, with kshell on the monitor, all the drivers on, the C6 connected but quiet, a minute each. The slowest 10 lines, in % of their time. The numbers include the picture that showed for a moment before kshell opened, which alone takes up to 78% and 74%, so the text itself takes less:
+
+   | | 960x540 | 800x600 |
+   |---|---|---|
+   | Kshell idle | 78% | 73% |
+   | `log` scrolled with `less` | 78% | 73% |
+   | files of 16 MB copied from the card to `/tmp` | 78% (23 copies in 37 s, then the card stopped answering), 86% in one earlier copy | 76% (39 copies) |
+   | only text written and scrolled nonstop, without the other drivers | 57% | not noted, under 90% |
+
+   - No late buffer, no lost frame, no shifted picture in any of them.
+   - The picture doesn't pass the same copies from the card: with the driver of 14.16.2, 131% and 26,055 late buffers at 960x540, 115% and 2,421 at 800x600, in a minute (34 and 35 copies). For 14.7.
+   - Free internal RAM when the mode is set, before the C6 starts: 234 KB. With everything on it wasn't measured again.
+
 ## Code map
 
 | File | What it has |
@@ -230,6 +243,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 | `platform/shared/text-grid.c`, `.h` | The grid of the text mode, and its picture a line at a time |
 | `kernel/utilities/font.c`, `font.h` | Fortuna 7x14 |
 | `platform/nano/graphics.c`, `video.c`, `video.h`, `test-picture.c` | The Nano's driver, its signal and its test picture |
+| `platform/nano/text-lines.c`, `.h`, `test/nano/text-lines.c` | The Nano's lines of text, from the grid and a copy of the font in internal RAM |
 | `platform/shared/edid.c`, `.h` | What a monitor says about 960x540 and 800x600, from its EDID |
 | `bringup/vga-text/main/text.c`, `video.c` | Test firmware: the lines of text made in the video's interrupt, and the two signals (14.15) |
 | `bringup/vga-crash/main/crash-video.c`, `.h` | Test firmware: the video started again after a crash, with registers only, for 14.8.3 to take (14.8.1) |

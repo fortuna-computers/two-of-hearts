@@ -4,8 +4,10 @@
 #include "esp_attr.h"
 #include "esp_cpu.h"
 #include "esp_heap_caps.h"
+#include "esp_private/freertos_idf_additions_priv.h"
 #include "esp_private/systimer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/freertos_debug.h"
 #include "freertos/task.h"
 #include "hal/systimer_ll.h"
 #include "kernel.h"
@@ -26,6 +28,7 @@ static const UBaseType_t idf_priorities[] = {
  * lists are always whole. */
 static _Atomic(Thread *) living, ended;
 static portMUX_TYPE lists_lock = portMUX_INITIALIZER_UNLOCKED;
+static unsigned lookers; /* while there are any, no thread is freed. lists_lock covers it */
 
 static void add(_Atomic(Thread *) *list, Thread *t)
 {
@@ -62,9 +65,13 @@ static _Noreturn void end(Thread *t)
 
 void threads_free_ended(void)
 {
+    Thread *t = NULL;
+
     portENTER_CRITICAL(&lists_lock);
-    Thread *t = atomic_load(&ended);
-    atomic_store(&ended, NULL);
+    if (lookers == 0) { /* otherwise they stay for the next time */
+        t = atomic_load(&ended);
+        atomic_store(&ended, NULL);
+    }
     portEXIT_CRITICAL(&lists_lock);
 
     while (t) {
@@ -262,10 +269,69 @@ static size_t list_living(ThreadInfo *list, size_t size)
     return count;
 }
 
-static void describe(const TaskStatus_t *task, const Thread *t, ThreadInfo *info)
+/* Looking at the threads while they run. Not with the scheduler suspended: core 1's interrupt may wake
+ * one of them meanwhile, and FreeRTOS would put it in core 1's list of those to resume, which nobody
+ * ever looks at, so it would never run again. Nor with uxTaskGetSystemState, which measures all the
+ * stacks with FreeRTOS's lock held: for those 4 ms core 1 waits for the lock, and the video loses its
+ * interrupts. */
+static void begin_look(void)
 {
-    *info = (ThreadInfo){ .thread = t, .cpu_us = task->ulRunTimeCounter };
-    strlcpy(info->name, task->pcTaskName, sizeof info->name);
+    portENTER_CRITICAL(&lists_lock);
+    lookers++;
+    portEXIT_CRITICAL(&lists_lock);
+}
+
+static void end_look(void)
+{
+    portENTER_CRITICAL(&lists_lock);
+    lookers--;
+    portEXIT_CRITICAL(&lists_lock);
+}
+
+/* Until end_look its memory stays, and FreeRTOS's task too, also if it ends. */
+static const Thread *find_safely(_Atomic(Thread *) *list, TaskHandle_t task)
+{
+    portENTER_CRITICAL(&lists_lock);
+    const Thread *t = find(list, task);
+    portEXIT_CRITICAL(&lists_lock);
+    return t;
+}
+
+/* What FreeRTOS knows of a task, IDF's too. A copy, since those may end at any moment. */
+typedef struct {
+    TaskHandle_t task;
+    uint64_t cpu_us;
+    char name[configMAX_TASK_NAME_LEN];
+} Found;
+
+static void read_task(TaskHandle_t task, Found *f)
+{
+    TaskStatus_t status;
+
+    vTaskGetInfo(task, &status, pdFALSE, eReady); /* the state isn't used, so any will do */
+    f->task = task;
+    f->cpu_us = status.ulRunTimeCounter;
+    strlcpy(f->name, status.pcTaskName, sizeof f->name);
+}
+
+/* Short, with FreeRTOS's lock: core 1 may be waiting for it. */
+static size_t find_tasks(Found *found, size_t room)
+{
+    TaskIterator_t next = { 0 };
+    size_t count = 0;
+
+    prvTakeKernelLock();
+    while (count < room && xTaskGetNext(&next) != -1)
+        if (next.pxTaskHandle)
+            read_task(next.pxTaskHandle, &found[count++]);
+    prvReleaseKernelLock();
+    return count;
+}
+
+static void describe(const Found *f, const Thread *t, ThreadInfo *info)
+{
+    *info = (ThreadInfo){ .thread = t, .cpu_us = f->cpu_us };
+    strlcpy(info->name, f->name, sizeof info->name);
     if (t) { /* FreeRTOS doesn't tell the size of a stack: only ours is known */
         info->priority = atomic_load(&t->priority);
         describe_stack(t, info);
@@ -278,44 +344,56 @@ size_t threads_list(ThreadInfo *list, size_t size)
     if (threads_frozen())
         return list_living(list, size);
 
-    UBaseType_t room = uxTaskGetNumberOfTasks() + 4; /* some may come meanwhile */
-    TaskStatus_t *tasks = mem_alloc(room * sizeof *tasks);
+    size_t room = uxTaskGetNumberOfTasks() + 4; /* some may come meanwhile */
+    Found *tasks = mem_alloc(room * sizeof *tasks);
     size_t count = 0;
 
-    /* The kernel's threads share this core, so none can end and be freed before it resumes. */
-    vTaskSuspendAll();
-    UBaseType_t found = tasks ? uxTaskGetSystemState(tasks, room, NULL) : 0;
-    for (UBaseType_t i = 0; i < found; i++) {
-        if (find(&ended, tasks[i].xHandle)) /* it has ended, but FreeRTOS still has it */
+    begin_look();
+    size_t found = tasks ? find_tasks(tasks, room) : 0;
+    for (size_t i = 0; i < found; i++) {
+        const Thread *t = find_safely(&living, tasks[i].task);
+        if (!t && find_safely(&ended, tasks[i].task)) /* it has ended, but FreeRTOS still has it */
             continue;
         if (count < size)
-            describe(&tasks[i], find(&living, tasks[i].xHandle), &list[count]);
+            describe(&tasks[i], t, &list[count]);
         count++;
     }
-    if (found == 0) /* no memory: better ours than none */
+    /* Without memory better ours than none. If one ends meanwhile, others may be missing. */
+    if (found == 0)
         count = list_living(list, size);
-    xTaskResumeAll();
+    end_look();
     mem_free(tasks);
     return count;
 }
 
-bool thread_info(const Thread *wanted, ThreadInfo *info)
+static const Thread *find_living(const Thread *wanted)
 {
-    bool running = !threads_frozen();
-    TaskStatus_t task;
-
-    if (running)
-        vTaskSuspendAll(); /* as in threads_list */
     const Thread *t = atomic_load(&living);
+
     while (t && t != wanted)
         t = atomic_load(&t->next);
-    if (t && running) {
-        vTaskGetInfo(t->task, &task, pdFALSE, eReady); /* the state isn't used, so any will do */
-        describe(&task, t, info);
-    } else if (t) {
-        describe_ours(t, info);
+    return t;
+}
+
+bool thread_info(const Thread *wanted, ThreadInfo *info)
+{
+    Found found;
+
+    if (threads_frozen()) {
+        const Thread *t = find_living(wanted);
+        if (t)
+            describe_ours(t, info);
+        return t;
     }
-    if (running)
-        xTaskResumeAll();
+
+    begin_look();
+    portENTER_CRITICAL(&lists_lock);
+    const Thread *t = find_living(wanted);
+    portEXIT_CRITICAL(&lists_lock);
+    if (t) {
+        read_task(t->task, &found);
+        describe(&found, t, info);
+    }
+    end_look();
     return t;
 }

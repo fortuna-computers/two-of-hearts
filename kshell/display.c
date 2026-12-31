@@ -9,12 +9,18 @@
 
 /* ---- The driver: the device's calls, or after a crash the crash calls ---- */
 
-/* ERROR_GONE is followed by the removal of the device. */
+/* ERROR_GONE is followed by the removal of the device. The display stays inside the grid, so
+ * ERROR_BAD_REQUEST means that somebody ended the text mode, such as the action test_picture. */
 static void report(Display *d, Error e)
 {
     if (e == OK || e == ERROR_GONE || d->crashed || d->failed)
         return;
     d->failed = true;
+    if (e == ERROR_BAD_REQUEST) {
+        log_info("kshell", "%s shows something else now, until kshell is closed and opened again",
+                 d->device->name);
+        return;
+    }
     log_error("kshell", "%s: cannot show text: %s", d->device->name, error_text(e));
 }
 

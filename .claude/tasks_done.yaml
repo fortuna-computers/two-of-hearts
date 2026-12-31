@@ -1030,3 +1030,7 @@
 - id: "4"
   title: "Kshell and kshell terminal"
   done: 2026-12-31
+- id: "14.8.2"
+  title: "Nano: the text mode of `graphics`, so kshell shows on the monitor"
+  parent: "14.8"
+  done: 2026-12-31

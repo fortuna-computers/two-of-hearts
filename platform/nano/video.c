@@ -16,6 +16,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "log.h"
+#include "text-lines.h"
 
 #define CORE 1
 #define STACK 4096
@@ -33,6 +34,7 @@
 #define SETTLE_FRAMES 2
 #define SHIFTED_FRAMES 2 /* in a row, before it counts as shifted */
 #define START_MS 100
+#define BLINK_FRAMES 30 /* half a second */
 
 /* Bit 0 of the color first: B0 to B3, G0 to G3, R0 to R3. */
 static const gpio_num_t color_pins[COLOR_PINS] = {
@@ -76,6 +78,8 @@ static const Signal signals[] = {
 typedef struct {
     const uint8_t *picture;
     uint16_t colors[VIDEO_COLORS];
+    TextGrid text;   /* shown in place of the picture, unless it isn't open */
+    unsigned placed; /* the frame at which its cursor was */
 } Look;
 
 static esp_lcd_panel_handle_t panel; /* NULL: no signal */
@@ -98,6 +102,7 @@ static int first_place;
 static IrqLock video_lock;
 static Look next;
 static bool changed; /* next isn't shown yet */
+static bool picture_changed; /* and not only its text */
 static VideoCounts counts;
 static unsigned settling; /* frames that don't count yet */
 static int usual_place;   /* of first_place, or -1: not known yet */
@@ -134,10 +139,20 @@ static IRAM_ATTR void begin_frame(void)
     irq_lock(&video_lock);
     if (changed) {
         shown = next;
-        changed = false;
+        changed = picture_changed = false;
     }
     atomic_fetch_add(&frame, 1);
     irq_unlock(&video_lock);
+}
+
+static inline __attribute__((always_inline)) void draw_text(uint16_t *out, unsigned place,
+                                                            unsigned pixels)
+{
+    const unsigned line_pixels = shown.text.width;
+    const bool lit = (atomic_load(&frame) - shown.placed) / BLINK_FRAMES % 2 == 0;
+
+    for (unsigned done = 0; done < pixels; done += line_pixels)
+        text_lines_make(&shown.text, (place + done) / line_pixels, lit, out + done);
 }
 
 /* A buffer was sent, and gets the lines from `place` on, a number of pixels. A picture changes here
@@ -151,7 +166,10 @@ static IRAM_ATTR bool fill_buffer(esp_lcd_panel_handle_t from, void *buffer, int
     (void)arg;
     if (place == 0)
         begin_frame();
-    look_up(buffer, shown.picture + place, (unsigned)size / sizeof(uint16_t), shown.colors);
+    if (shown.text.rows > 0)
+        draw_text(buffer, (unsigned)place, (unsigned)size / sizeof(uint16_t));
+    else
+        look_up(buffer, shown.picture + place, (unsigned)size / sizeof(uint16_t), shown.colors);
 
     if (filled == 0)
         first_place = place;
@@ -379,7 +397,7 @@ unsigned video_frame(void)
 bool video_change_waits(void)
 {
     irq_lock(&video_lock);
-    bool waits = changed;
+    bool waits = picture_changed;
     irq_unlock(&video_lock);
     return waits;
 }
@@ -389,7 +407,8 @@ void video_new_picture(const uint8_t *picture)
     irq_lock(&video_lock);
     next.picture = picture;
     memset(next.colors, 0, sizeof next.colors);
-    changed = true;
+    next.text = (TextGrid){ 0 };
+    changed = picture_changed = true;
     counts = (VideoCounts){ 0 };
     settling = SETTLE_FRAMES;
     irq_unlock(&video_lock);
@@ -399,7 +418,7 @@ void video_show(const uint8_t *picture)
 {
     irq_lock(&video_lock);
     next.picture = picture;
-    changed = true;
+    changed = picture_changed = true;
     irq_unlock(&video_lock);
 }
 
@@ -407,6 +426,15 @@ void video_set_colors(unsigned first, unsigned count, const uint16_t *colors)
 {
     irq_lock(&video_lock);
     memcpy(&next.colors[first], colors, count * sizeof *colors);
+    changed = picture_changed = true;
+    irq_unlock(&video_lock);
+}
+
+void video_show_text(const TextGrid *grid)
+{
+    irq_lock(&video_lock);
+    next.text = grid ? *grid : (TextGrid){ 0 };
+    next.placed = atomic_load(&frame) + 1; /* the next one, which takes it */
     changed = true;
     irq_unlock(&video_lock);
 }

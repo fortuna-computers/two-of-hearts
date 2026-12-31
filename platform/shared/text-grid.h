@@ -24,6 +24,10 @@ extern const Color text_colors[16];
  * TEXT_CELLS(width, height). */
 void text_grid_open(TextGrid *grid, TextCell *cells, unsigned width, unsigned height);
 
+/* Whether text_grid_write would take the cells, for a driver that writes them in pieces. */
+Error text_grid_check(const TextGrid *grid, unsigned column, unsigned row, const TextCell *cells,
+                      unsigned count);
+
 /* As the calls of graphics.h. A grid that isn't open (all zeros) refuses them. */
 Error text_grid_write(TextGrid *grid, unsigned column, unsigned row, const TextCell *cells,
                       unsigned count);
