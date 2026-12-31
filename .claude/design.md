@@ -509,6 +509,10 @@ What Andre wants from it (2026-12-31; the interview isn't done):
   - A resource has a full path, and is a stream, a block or a database (Andre). Folders exist, but are a higher concept, mostly of the file system; to `res2h` one is only a database. So its information has only those three types, and no date or marks (Claude's reading of it; a file counts as a block, as in the kernel).
   - Line by line is of the higher library (Andre, Claude's pick), since the kernel gives only pieces of bytes, and a line needs several steps and memory for what is left over.
 - **Folders and links** (2026-12-31, Claude's proposal, Andre agreed), in `base2h`: create a folder, and list it, each item a struct with name, type (an enum: file, folder, link), size, date and marks; the same struct for one path; create a link, and say where it leads.
+- **Settings** (2026-12-31, Claude's proposal, Andre agreed): one call to read a setting, with its default, and one to save it at once, for each type (`int`, text, yes or no, decimal); one to go back to the default, which removes what the user chose.
+  - **The program says the name of its settings in each call**: `"editor"` is `/settings/editor`. Why: found by itself, it would be the name of the program's file, so renaming the file would lose the settings, and the kernel cuts it to 31 bytes. It also reaches the settings of another program. The cost: one more parameter, always the same. Rejected: finding it by itself (Claude's first pick); saying it once at the start, a hidden state.
+  - Several at once: one call opens them as a `Database`, which `res2h` changes, and closing saves all together (a save takes about 0.1 s on the Nano).
+  - Those of the computer (volume, keyboard layout) are in the groups of the devices.
 - **Starting programs** (2026-12-31, Claude's proposal, Andre agreed): three functions, by the rule above. Create a pipe; start a program with its parameters, and say where its input comes from and where its output goes (without that, they are the caller's); wait for it to end, which gives its result. The shell (11.10) joins them. The cost: who uses a pipe must remember to close its own ends, or the next program waits forever. Replaces, the same day, one call that did it all.
 - **Being asked to stop** (2026-12-31, Claude's proposal, Andre agreed): both sides are on `signals`, and no program sees its text.
   - All about signals should be somewhat like Unix (Andre). A program has three ways (Claude's proposal, Andre agreed):
@@ -548,13 +552,7 @@ What Andre wants from it (2026-12-31; the interview isn't done):
 Open:
 - The group of the screen, after its module (14.9).
 - **The higher library** (Andre: this one is low-level, in files too, and another gives the higher level). So far it has: a whole file read or written in one call, the writing safe against a power cut (into a temporary file, which takes the old one's place at the end; both must fit on the card meanwhile), reading a file line by line, and playing a sound file without waiting. Claude's proposal, not agreed yet: copying and moving in the background, with progress and cancelling, since `res2h_copy` waits. No task yet. Perhaps with the libraries of section 10, such as `audiofile` (10.7).
-- To check by the rule of the thin layer: a setting with its default.
-- **Settings.** Claude's proposal, not agreed yet (to go through with the text on a screen, not by voice):
-  - Reading: one call with the name and the default, one function for each type (`int`, text, yes or no, decimal). It never fails: without the card, or with a mistake in the file, the default comes. The cost: the program isn't told.
-  - Saving: one call with the name and the value. Several at once: open, change them all, close, and they are saved together (a save takes about 0.1 s on the Nano).
-  - Back to the default: removes what the user chose.
-  - The library finds the program's own settings by its name, so the program doesn't say where they are.
-  - Those of the computer (volume, keyboard layout) are in the groups of the devices.
+- **Settings, reading:** that it never fails (Claude's proposal, not agreed yet): without the card, or with a mistake in the file, the default comes. The cost: the program isn't told.
 - For planning the higher library, the safe writing: a file that takes another's place is a new one, so its marks are lost, and who has the old one open goes on with it. The kernel's `replace` (`doc/internals/folder.md` "Files that are open") has neither problem, but no call gives it to programs.
 
 The POSIX layer is built on it, and `printf`, `malloc` and `strlen` come from musl (8.2; DECISIONS "The POSIX layer is built on our own library").
