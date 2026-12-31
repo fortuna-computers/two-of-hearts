@@ -557,7 +557,7 @@ The POSIX layer is built on it, and `printf`, `malloc` and `strlen` come from mu
 
 The first program that runs when the computer starts (11.9). Ours, written with "Our C library", above.
 - In the long run it starts the window manager, which opens everything else. Until there is one, it opens the shell (Andre, 2026-12-31).
-- Which program it opens is a setting of init's, so that one can change between the window manager and the shell. The setting has the program's path. Without it, init opens the shell in `/rom/bin` (Andre, 2026-12-31).
+- Which program it opens is a setting of init's, so that one can change between the window manager and the shell. The setting has the program's path (Andre, 2026-12-31), with arguments, since a terminal is between init and the shell ("Terminal", below; Claude's proposal, Andre agreed). Without it, init opens `/rom/bin/terminal /rom/bin/shell`; below, "the shell" is both together.
 - When the shell ends, by `exit` or a crash, init opens a new one at once. If it falls several times in a row, right after opening, init stops trying and shows the error on the screen (2026-12-31, Claude's proposal, Andre agreed). Why: the computer would open and close shells without end.
 - If the path in the setting doesn't exist, or its program falls several times in a row, init shows the error and opens the shell in `/rom/bin`. Only if that one falls so too does it stop trying (2026-12-31, Claude's proposal, Andre agreed). Why: one can always get in and correct the setting.
 - **`PATH`** gets its first value from init ("Shell", below), and the other programs inherit it in their `env`. Each can change its own, such as the shell, for itself and for what it starts from then on, as in Unix (Andre, 2026-12-31). The kernel passes no `env` by itself (`doc/internals/process.md`, `env` NULL is none), so the function of our C library that starts a program gives the caller's, unless told otherwise; and the library needs functions to read and change it.
@@ -611,9 +611,9 @@ What shows a text program's output and gives it the keys (7.30). In discussion s
 - **The terminal is a program** that talks to its pty, to the screen, to the keyboard and to the mouse. In the GUI, each terminal that opens creates a new pty too, but it draws, and gets keys and mouse, through the window manager (Andre, 2026-12-31). It has libvterm inside, which turns the codes into cells, and keys and mouse into codes.
 - **A program finds its terminal by a variable in `env`**, `TERMINAL=/proc/7/shared/pty1` (2026-12-31, Claude's proposal, Andre agreed). The terminal gives it to the shell, and the rest inherit it, as `PATH`. A call of our C library reads it, and the POSIX layer can make `/dev/tty` from it. Rejected: the kernel remembering each program's pty, as Linux does: it can't be lost or wrong, but it is one more thing in the kernel.
 - **Creating a pty** (Andre, 2026-12-31): at the low level, by creating its files; our C library has a function that does it. Rejected: a special path, `new_pty`, whose opening creates one (Claude's pick).
+- **The terminal opens what its argument says, and ends when that ends, with the same result** (2026-12-31, Claude's proposal, Andre agreed). So it isn't tied to the first shell, a window can open `terminal edit notes.txt`, and init's rules for a shell that ends or falls hold as they are. The cost: the text on the screen goes with it, so init shows the reason of a crash.
 
 Open:
-- What init's setting has now that a terminal is between init and the shell ("Init", above). Claude's proposal, asked on 2026-12-31: a command, a path with arguments, by default `/rom/bin/terminal /rom/bin/shell`; the terminal opens what its argument says, and ends when that ends, with the same result, so init's rules for a shell that ends or falls hold as they are.
 - Who turns Ctrl-C into a stop, and for which programs.
 - How much text above the screen is kept.
 
