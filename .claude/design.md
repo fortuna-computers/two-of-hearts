@@ -504,9 +504,11 @@ What Andre wants from it (2026-12-31; the interview isn't done):
 - **Being asked to stop** (2026-12-31, Claude's proposal, Andre agreed): both sides are on `signals`, and no program sees its text.
   - A program can give the library a function, called when "stop" comes. It saves what it must, and decides whether the program ends or goes on. Without one, the program ends (DECISIONS "`signals` is one for the program, and the C library reads it").
   - To ask another program to stop, one function takes its number and writes the "stop". The shell does it for Ctrl+C.
+- **The whole library is made at once** (Andre, 2026-12-31), all groups, since everything else will depend on it. Each group gets a test program that calls all its functions, for Andre to try on the bench: one that plays each function of the sound, for example. Rejected: each group when an application needs it (Claude's pick). The screen's group still waits for its module (14.9).
 
 Open:
 - What each of the other groups has, and which resources stay open.
+- Claude's proposal, not agreed yet: planning makes one task of each group, the basics and starting programs first, so what needs only those, such as the first shell, doesn't wait for the rest.
 - Being asked to stop: does the function interrupt the program wherever it is (`process_on_signal`), where saving a file could find the data half changed, or run only at a safe point? Not discussed yet.
 - **Settings.** Claude's proposal, not agreed yet (to go through with the text on a screen, not by voice):
   - Reading: one call with the name and the default, one function for each type (`int`, text, yes or no, decimal). It never fails: without the card, or with a mistake in the file, the default comes. The cost: the program isn't told.
@@ -516,7 +518,6 @@ Open:
   - Those of the computer (volume, keyboard layout) are in the groups of the devices.
 - For planning, the safe writing: a file that takes another's place is a new one, so its marks are lost, and who has the old one open goes on with it. The kernel's `replace` (`doc/internals/folder.md` "Files that are open") has neither problem, but no call gives it to programs.
 - Locks: Claude's proposal, not agreed yet: those between threads go with the threads, those between programs with communication.
-- The order. Claude's proposal, not agreed yet: for the shell, first the basics and starting programs; the rest when an application needs it.
 - Opening any resource by its path, which the shell needs: perhaps the kernel's calls are enough (Claude's idea).
 
 The POSIX layer is built on it, and `printf`, `malloc` and `strlen` come from musl (8.2; DECISIONS "The POSIX layer is built on our own library").
