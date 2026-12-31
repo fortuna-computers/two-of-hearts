@@ -502,10 +502,10 @@ What Andre wants from it (2026-12-31; the interview isn't done):
 - What exists once (`/dev/random`, the keyboards joined in one) takes no "which one"; what can be several (cards, network interfaces, paired devices, chips, programs) takes which one as the first parameter (Andre raised it; the rule is Claude's proposal, Andre agreed). If something single gets a second one, the old function stays for the main one, and a new one takes which.
 - **Resources: `res2h`, in place of the group of files** (Andre, 2026-12-31). A program deals with resources, and a file is only one kind, so what was agreed for files is in the library below, for any resource. What works the same on any path is in `res2h`; what knows what the thing is, in `base2h`.
   - Opening and closing, as a stream, a block or a database, and getting what the parent handed over; reading, writing and the rest of each type. These are the kernel's calls as C functions, which today are in `test/programs/resources.c`.
-  - By path, one call each: move (and rename), copy, remove, whether it exists, its type, size and date (Claude's proposal but for move and copy, Andre agreed).
+  - By path, one call each: move (and rename), copy, remove, whether it exists, its type and size (Claude's proposal but for move and copy, Andre agreed).
   - Any open resource: wait, save now, lock and unlock, information (Claude's proposal, Andre agreed).
   - Creating a stream, a block, a database or a link, one call each (Claude's proposal, Andre agreed). A file is created by opening it.
-  - There are no folders in it (Andre): to `res2h` a folder is only a database.
+  - A resource has a full path, and is a stream, a block or a database (Andre). Folders exist, but are a higher concept, mostly of the file system; to `res2h` one is only a database. So its information has only those three types, and no date or marks (Claude's reading of it; a file counts as a block, as in the kernel).
   - Line by line is of the higher library (Andre, Claude's pick), since the kernel gives only pieces of bytes, and a line needs several steps and memory for what is left over.
 - **Starting programs** (2026-12-31, Claude's proposal, Andre agreed): three functions, by the rule above. Create a pipe; start a program with its parameters, and say where its input comes from and where its output goes (without that, they are the caller's); wait for it to end, which gives its result. The shell (11.10) joins them. The cost: who uses a pipe must remember to close its own ends, or the next program waits forever. Replaces, the same day, one call that did it all.
 - **Being asked to stop** (2026-12-31, Claude's proposal, Andre agreed): both sides are on `signals`, and no program sees its text.
@@ -544,7 +544,8 @@ What Andre wants from it (2026-12-31; the interview isn't done):
 
 Open:
 - The group of the screen, after its module (14.9).
-- **Folders**: creating one, and listing it with a struct for each item (name, type, size, date), was agreed for the group of files, and `res2h` has no folders. Claude's proposal, not agreed yet: in `base2h`.
+- **Folders**: creating one, and listing it with a struct for each item (name, type, size, date), was agreed for the group of files, and is above `res2h` (Andre). Claude's proposal, not agreed yet: in `base2h`, with a file's date and marks.
+- **Links**: `res2h` creates them now, but a link is none of the three types. Claude's proposal, not agreed yet: with the folders.
 - **The higher library** (Andre: this one is low-level, in files too, and another gives the higher level). So far it has: a whole file read or written in one call, the writing safe against a power cut (into a temporary file, which takes the old one's place at the end; both must fit on the card meanwhile), reading a file line by line, and playing a sound file without waiting. No task yet. Perhaps with the libraries of section 10, such as `audiofile` (10.7).
 - To check by the rule of the thin layer: a setting with its default.
 - **Settings.** Claude's proposal, not agreed yet (to go through with the text on a screen, not by voice):
