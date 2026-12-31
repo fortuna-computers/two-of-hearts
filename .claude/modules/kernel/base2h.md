@@ -1,6 +1,6 @@
 # `res2h` and `base2h`: our C library
 
-The two libraries for the programs written for this system (9.1). Not in the kernel: this file is here beside `posix.md`, the other part of userland. What they are and why each group is as it is: `design.md` "Our C library". The signatures: `tasks/9.1.md`. How the libraries are built and loaded: `posix.md` and `plans/8.2.1.md`.
+The two libraries for the programs written for this system (9.1). Not in the kernel: this file is here beside `posix.md`, the other part of userland. What they are and why each group is as it is: `design.md` "Our C library". The signatures: `tasks/9.1.md`. How the libraries are built and loaded: `posix.md` and `plans/8.2.1.1.md`.
 
 ## Code map
 
