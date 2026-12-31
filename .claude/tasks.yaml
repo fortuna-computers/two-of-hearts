@@ -144,7 +144,7 @@
     - id: "8.3"
       title: "The POSIX library for ported software: files, processes, signals, threads, sockets, terminals: our own functions on the kernel's calls, behind musl's headers"
       model: opus
-      needs: ["8.1", "8.2"]
+      needs: ["8.1", "8.2", "9.1"]
     - id: "8.4"
       title: "The shell tools of POSIX (`ls`, `grep`, `sed`, ...): which ones, and from where"
       model: opus

@@ -181,7 +181,7 @@ Works, with limits:
 
 ## Where the library comes from
 
-Decided: "musl's headers and calculations, our code towards the kernel", below. What was measured on 2026-12-28 with musl 1.2.5, on the PC; nothing was run on the Nano:
+Decided: "musl's headers and calculations, our code towards the kernel", below; that code is built on our own library (DECISIONS "The POSIX layer is built on our own library"). What was measured on 2026-12-28 with musl 1.2.5, on the PC; nothing was run on the Nano:
 - **Headers**: all of POSIX.1-2024's (a list from Claude's memory) but `stdatomic.h`, which GCC brings, `ndbm.h` and `devctl.h`. Of the functions above that involve the kernel, 19 aren't in musl's headers: the 9 `dbm_`, 5 new waiting calls (`sem_clockwait` and the like), the 3 for typed memory, `posix_devctl` and `posix_getdents`.
 - **Size**, for the P4 with `-Os`: `printf` alone is 28 KB, a small `grep` 39 KB; all of musl is 544 KB of code and data, its headers 450 KB.
 - **The P4**: musl's `setjmp` and `longjmp` for 32-bit RISC-V use `double` registers, which the P4 lacks; with `fsw` and `flw` in place of `fsd` and `fld` it builds.
@@ -190,7 +190,6 @@ Decided: "musl's headers and calculations, our code towards the kernel", below. 
 ### Open design questions
 - `printf` and `strtod` in musl calculate in `long double`, which on RISC-V has 128 bits and is all software: large and slow on the P4. Claude's proposal, not agreed yet: change them to `double`, if their size or speed bothers us (not measured).
 - The rule for passing `float` and `double` to functions must be the same for GCC and the compiler on the board, or programs from one can't use a library built by the other. GCC uses `ilp32f` for the P4; vcc uses `ilp32d`, and is to be changed (`reports/9.2.md`).
-- Whether our own C library (9.1) uses the same calculations.
 - Shared libraries (DECISIONS "Programs can use shared libraries"): what they are for, which is what settles the rest. Only one file on the disk, with a copy in memory for each program, as in Ace; or also one copy of the code in memory. The second needs the variables apart from the code, since there is no MMU: GCC's normal code finds its variables at a fixed distance from itself.
   - **Claude's proposal, not agreed yet (asked when the session of 2026-12-28 paused)**: one copy of the code in memory, for our own library, after a small trial on the Nano (one library with a variable, two programs using it at once). The kernel loads the library once, in memory that programs can't change; each program has a block with the library's variables, found through the register `tp`.
   - Counted in musl 1.2.5 built for the P4: 87 of 1,346 files have variables, 192 in all, about 7 KB. A running program would cost those 7 KB, in place of the 30 to 45 KB of code inside it, or of 550 KB with a whole copy for each.

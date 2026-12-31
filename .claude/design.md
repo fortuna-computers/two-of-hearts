@@ -487,7 +487,9 @@ The programs written for this system get a C library of our own: equivalent to P
 - Reading `signals`: waiting for a certain child, choosing what "stop" does, keeping the messages meant for another thread (DECISIONS "`signals` is one for the program, and the C library reads it").
 
 Open:
-- What it has; whether the POSIX layer is built on it or beside it; where `printf`, `malloc` and `strlen` come from.
+- What it has.
+
+The POSIX layer is built on it, and `printf`, `malloc` and `strlen` come from musl (8.2; DECISIONS "The POSIX layer is built on our own library").
 
 ### POSIX layer
 
@@ -495,7 +497,7 @@ Only for ported programs and libraries; what is written for this system never us
 
 All POSIX functions were checked against this design: `modules/kernel/posix.md`. It led to 14 additions to the kernel, all decided (DECISIONS), each with small details still to define.
 
-A library outside the kernel (DECISIONS). What it keeps for itself, since the kernel won't: file descriptor numbers, `errno`. What it needs from the kernel, both decided:
+A library outside the kernel (DECISIONS), built on "Our C library", above. What it keeps for itself, since the kernel won't: file descriptor numbers, `errno`. What it needs from the kernel, both decided:
 
 - **What a new program receives**: only what its parent hands over (DECISIONS). The library hands over all the descriptors POSIX says are inherited.
 - **Stopping another program**: "stop" sent to its `signals` stream asks it to finish; removing its folder ends it. Ctrl-C sends "stop", which ends the program directly if it never opened its `signals` (DECISIONS "Every program has `signals` from the start"). The library builds POSIX signals on this (`modules/kernel/posix.md`, addition 3).
