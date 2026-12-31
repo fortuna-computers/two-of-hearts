@@ -207,6 +207,20 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - The picture goes from the first cache to the second, and then to PSRAM: two calls. The descriptors, in internal RAM, need only the first. The ROM's functions for it wait without a limit.
    - Not tried: a crash inside the video's own interrupt with the same core going on.
 
+13. 14.16.2, done 2026-12-31: the driver of the OS, with all the drivers on, the C6 connected but quiet.
+
+   | | 960x540 | 800x600 |
+   |---|---|---|
+   | Slowest 10 lines: idle | 75% of their time | 69% |
+   | with `/rom` read nonstop, 64 KB at a time (about 8 MB/s) | 90% | 85% |
+   | with 20 writes of 1000 bytes to the NVRAM | 73% | 69% |
+   | Free internal RAM, with the video | 205 KB | 211 KB |
+
+   - No late buffer, no lost frame and no shifted picture in any of them. Each load was tried alone, for 5 s or less.
+   - Copies of the whole screen nonstop at 960x540, with only this driver and the I2C bus: 92%, nothing late. 38 in 5 s, so about 130 ms each.
+   - An HP E233 takes both modes. On it (Andre): both test pictures right, and the picture comes back after the cable was out.
+   - Not measured: while the network receives, and a USB device being plugged in (14.7).
+
 ## Code map
 
 | File | What it has |
@@ -215,6 +229,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 | `platform/pc/graphics.c` | The emulator's driver |
 | `platform/shared/text-grid.c`, `.h` | The grid of the text mode, and its picture a line at a time |
 | `kernel/utilities/font.c`, `font.h` | Fortuna 7x14 |
+| `platform/nano/graphics.c`, `video.c`, `video.h`, `test-picture.c` | The Nano's driver, its signal and its test picture |
 | `platform/shared/edid.c`, `.h` | What a monitor says about 960x540 and 800x600, from its EDID |
 | `bringup/vga-text/main/text.c`, `video.c` | Test firmware: the lines of text made in the video's interrupt, and the two signals (14.15) |
 | `bringup/vga-crash/main/crash-video.c`, `.h` | Test firmware: the video started again after a crash, with registers only, for 14.8.3 to take (14.8.1) |
@@ -324,6 +339,8 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 - **2026-12-30, Other video hardware may be much more modest, or better.** (Andre.) The minimum isn't defined; perhaps 320x200 with 2 bits per pixel, if it doesn't make much extra work. Some day 1024x768 with 16 bits, perhaps with an FPGA. Neither is to be supported now, only kept in mind; 16 bits, which has no palette and changes all the drawing code, waits for that hardware.
 
 - **2026-12-30, Reading the preferred size (14.16.1).** (Claude.) An interlaced one counts with its lines doubled, as the shape is that of the whole picture; one with a width or a height of 0 counts as none.
+
+- **2026-12-31, What the Nano's driver does when it can't keep time or fails (14.16.2).** (Claude.) `copy` rests after each 8 KB for the 1 to 2 ms that `thread_sleep(1)` lasts: a slower copy, about 130 ms for the screen, is easier on the video. When the signal itself doesn't start in a mode change, the old mode is gone and the driver asks for its restart. The counts start again with each mode but not with a repair, so that the losses that led to it still show.
 
 ## Open design questions
 

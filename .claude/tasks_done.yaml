@@ -1018,3 +1018,11 @@
   title: USB keyboard and mouse
   parent: "5"
   done: 2026-12-31
+- id: "14.16.2"
+  title: "Nano: the driver `graphics`: the two modes, the framebuffer, the palette and a plain `copy`"
+  parent: "14.16"
+  done: 2026-12-31
+- id: "14.16"
+  title: "Nano: the driver `graphics`, first with the picture only"
+  parent: "14"
+  done: 2026-12-31
