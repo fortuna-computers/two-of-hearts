@@ -120,6 +120,10 @@
       designed: true
       design: .claude/modules/kernel/net.md
       subtasks:
+        - id: "7.15.11"
+          title: "`/net` can do all that POSIX's sockets do: what is missing, found and added"
+          model: opus
+          needs_user: "What is missing changes the interface of `/net`, and Andre must agree with it"
         - id: "7.15.10"
           title: "`net` on the Nano, over real Wi-Fi, and from a program"
           planned: true

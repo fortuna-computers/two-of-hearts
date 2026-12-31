@@ -515,7 +515,7 @@ What Andre wants from it (2026-12-31; the interview isn't done):
   - Create shared memory; who opens it gets a pointer to it.
   - Give the program a name, by which others find it.
   - What is in the messages is the programs' own, so the library only carries the bytes.
-- **Network** (2026-12-31, Claude's proposal, Andre agreed, if POSIX's sockets are possible on it): connect to an address and a port; wait for visitors on a port, each of which comes as a connection; send and receive; ask the address of a name. Wi-Fi: list the networks in range, join one, forget one.
+- **Network** (2026-12-31, Claude's proposal, Andre agreed, if all that POSIX's sockets do is possible on it, since many programs to be ported use them): connect to an address and a port; wait for visitors on a port, each of which comes as a connection; send and receive; ask the address of a name. Wi-Fi: list the networks in range, join one, forget one.
 - **POSIX on top of communication and network** (Andre asked for the check; made by Claude on paper the same day, from `modules/kernel/posix.md` and `doc/internals/net.md`; nothing was run). The kernel has what is needed for nearly all of it, but the library must also give:
   - a time limit in all that waits, none and zero too;
   - the kernel's handle of all that it opens, for `poll` (`res_wait`) and to hand it to a new program;
@@ -529,7 +529,7 @@ Open:
 - What each of the other groups has, and which resources stay open.
 - **The higher library** (Andre: this one is low-level, in files too, and another gives the higher level). So far it has: a whole file read or written in one call, the writing safe against a power cut (into a temporary file, which takes the old one's place at the end; both must fit on the card meanwhile), and playing a sound file without waiting. No task yet. Perhaps with the libraries of section 10, such as `audiofile` (10.7).
 - To check by the rule of the thin layer: reading line by line, and a setting with its default.
-- Two things of POSIX's `bind` that `/net` doesn't have, for Andre to decide: a client that chooses its own port (`to` and `port` together are an error), and a server that only this computer reaches (a server has only `port`). Also messages with a priority (`mq_send`), which our streams don't have, and which few programs use as far as Claude knows. POSIX's semaphores need the same as its conditions: 8.7.
+- What sockets do and `/net` doesn't: 7.15.11. Messages with a priority (`mq_send`), which our streams don't have, for Andre to decide; few programs use them, as far as Claude knows. POSIX's semaphores need the same as its conditions: 8.7.
 - Samples. Claude's proposal, not agreed yet: open the sound with its format (samples a second, channels, bits), write samples, close. The library makes the WAV header that the kernel expects.
 - Claude's proposal, not agreed yet: planning makes one task of each group, the basics and starting programs first, so what needs only those, such as the first shell, doesn't wait for the rest.
 - Being asked to stop: does the function interrupt the program wherever it is (`process_on_signal`), where saving a file could find the data half changed, or run only at a safe point? Not discussed yet.
