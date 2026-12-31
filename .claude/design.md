@@ -612,9 +612,9 @@ What shows a text program's output and gives it the keys (7.30). In discussion s
 - **A program finds its terminal by a variable in `env`**, `TERMINAL=/proc/7/shared/pty1` (2026-12-31, Claude's proposal, Andre agreed). The terminal gives it to the shell, and the rest inherit it, as `PATH`. A call of our C library reads it, and the POSIX layer can make `/dev/tty` from it. Rejected: the kernel remembering each program's pty, as Linux does: it can't be lost or wrong, but it is one more thing in the kernel.
 - **Creating a pty** (Andre, 2026-12-31): at the low level, by creating its files; our C library has a function that does it. Rejected: a special path, `new_pty`, whose opening creates one (Claude's pick).
 - **The terminal opens what its argument says, and ends when that ends, with the same result** (2026-12-31, Claude's proposal, Andre agreed). So it isn't tied to the first shell, a window can open `terminal edit notes.txt`, and init's rules for a shell that ends or falls hold as they are. The cost: the text on the screen goes with it, so init shows the reason of a crash.
+- **Ctrl-C** (2026-12-31, Claude's proposal, Andre agreed): the shell writes in the pty's `settings` the numbers of the programs in front, such as `foreground = [14, 15]` for `ls | more`, and the terminal sends "stop" to the `signals` of each. With the list empty, Ctrl-C goes to the shell as a key, which clears the line. An editor that wants the key says so in `settings`. It is Linux's foreground group, without the kernel. Rejected: the terminal telling the shell, which stops its programs; each shell would have to listen while it waits.
 
 Open:
-- Who turns Ctrl-C into a stop, and for which programs.
 - How much text above the screen is kept.
 
 ### POSIX layer

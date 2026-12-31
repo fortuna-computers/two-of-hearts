@@ -121,7 +121,7 @@ Functions (17): `bind` `getaddrinfo` `getnameinfo` `getpeername` `getsockname` `
 
 Editors such as vi turn off echo and line editing, ask for the size of the window, and talk to the terminal even when `output` is a file. A program only gets plain streams.
 
-Decided: a terminal is a standard folder with `input`, `output` and `settings` (size, echo, line editing). It is a folder `ptyN` in the terminal's own `shared`, and a program finds its own by the variable `TERMINAL` in `env` (`design.md` "Terminal", 2026-12-31). To define: which programs Ctrl-C reaches.
+Decided: a terminal is a standard folder with `input`, `output` and `settings` (size, echo, line editing). It is a folder `ptyN` in the terminal's own `shared`, and a program finds its own by the variable `TERMINAL` in `env` (`design.md` "Terminal", 2026-12-31). Ctrl-C reaches those that the shell lists in the pty's `settings` (the same place).
 
 Functions (20): `ctermid` `grantpt` `isatty` `posix_openpt` `ptsname` `ptsname_r` `tcdrain` `tcflow` `tcflush` `tcgetattr` `tcgetpgrp` `tcgetsid` `tcgetwinsize` `tcsendbreak` `tcsetattr` `tcsetpgrp` `tcsetwinsize` `ttyname` `ttyname_r` `unlockpt`
 
