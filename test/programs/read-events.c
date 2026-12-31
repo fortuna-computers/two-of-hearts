@@ -2,7 +2,7 @@
  * "ready". Until "stop", with 0. After an error, its number. */
 #include "resources.h"
 
-#include <string.h> /* start.c has these functions */
+#include <string.h> /* gcc-calls.c has these functions */
 
 #define LONGEST 64
 

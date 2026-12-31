@@ -15,6 +15,9 @@ _Noreturn void test_exit(bool ok);
  * can't, ends the test. Each platform has its own too (test/pc/program-file.c). */
 void *program_file(const char *name, size_t *size);
 
+/* The same for a library of test/libraries, by its whole name, such as "numbers.1". */
+void *library_file(const char *name, size_t *size);
+
 extern atomic_int test_failures;
 
 /* Writes on the console. Each build has its own: in the test build it never lands inside a packet

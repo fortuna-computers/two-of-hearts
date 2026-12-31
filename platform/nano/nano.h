@@ -112,18 +112,21 @@ typedef struct {
 } GivenAreas;
 
 struct Code {
-    int (*entry)(Gate *, const void *start);
+    CodeEntry *entry;
     uint8_t *block;    /* from mem_alloc, with the segments inside */
     uint8_t *kernel_stack; /* of the first thread: the spare, then KERNEL_STACK_SIZE bytes */
-    /* Its memory: the code and what is only read, then the variables. Multiples of AREA_ALIGNMENT. */
+    /* Its memory: the code and what is only read, then the variables, and in the same area its libraries,
+     * whole. Multiples of AREA_ALIGNMENT. */
     uintptr_t start, variables, end;
+    uintptr_t entries; /* the list of the libraries' first functions, which the program only reads */
+    size_t entries_size;
     atomic_int running;        /* threads in code_run */
     atomic_bool first_running; /* the first one is, which uses kernel_stack */
     Lock giving;               /* for the changes of given, and of its part of given_areas */
     GivenList given;           /* also the stacks of the further threads */
     GivenAreas given_areas;    /* all but first_stack only with memory protection */
     size_t part_count;
-    CodePart parts[]; /* the program */
+    CodePart parts[]; /* the program, then its libraries */
 };
 
 /* The most that the calls of the program's first thread have used of their stack, in bytes. */

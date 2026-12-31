@@ -481,7 +481,7 @@ static CodeStatus create(const NewProcess *new, Process **created)
     CodeStatus status = CODE_NO_MEMORY;
     if (process->path && process->start && inherited_give(new->resources, process)) {
         start_memory_write(&given, 0, process->start);
-        status = code_load(process->name, new->file, new->size, &process->code);
+        status = code_load(&(CodeFile){ process->name, new->file, new->size }, 1, &process->code);
     }
     if (status != CODE_OK) {
         discard(process);

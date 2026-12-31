@@ -6,8 +6,8 @@
  *            (closed to programs below, by the PMS), and the ROM, which programs can read and run
  *   4        the page of traps.S that programs may run
  *   5 to 9   the running program's: 5, 6 its code (read, run), 7 its variables, which begin where the
- *            code ends (read, write), 8, 9 the stack of its first thread (read, write). traps.S writes
- *            their addresses
+ *            code ends, and after them its libraries, whole (read, write, run), 8, 9 the stack of its first
+ *            thread (read, write). traps.S writes their addresses
  *   10 to 13, 16 to 19  the kernel's code and constants in the PSRAM, locked
  *   14       the registers of the peripherals: nothing, hiding 27
  *   15, 24 to 26, 28 to 31  the memory that the running program was given, such as a mapped block or the
@@ -110,7 +110,7 @@ void IRAM_ATTR __wrap_esp_cpu_configure_region_protection(void)
     CLEAR(29); CLEAR(30); CLEAR(31);
 #undef CLEAR
     PMP_ENTRY_SET((PROGRAM_ENTRY + 1), 0, PMP_TOR | PMP_R | PMP_X);
-    PMP_ENTRY_SET((PROGRAM_ENTRY + 2), 0, PMP_TOR | PMP_R | PMP_W);
+    PMP_ENTRY_SET((PROGRAM_ENTRY + 2), 0, PMP_TOR | PMP_R | PMP_W | PMP_X);
     PMP_ENTRY_SET((PROGRAM_ENTRY + 4), 0, PMP_TOR | PMP_R | PMP_W);
     PMP_ENTRY_SET(14, PMPADDR_NAPOT(SOC_PERIPHERAL_LOW, SOC_PERIPHERAL_HIGH), PMP_NAPOT);
 }

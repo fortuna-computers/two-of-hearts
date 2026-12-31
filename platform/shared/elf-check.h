@@ -1,5 +1,5 @@
-/* Whether a file is a program of ours, before anything is done with it. For both platforms, each
- * with the programs of its own class of ELF (32 or 64 bits). */
+/* Whether a file is a program or library of ours, before anything is done with it. For both platforms, each
+ * with the files of its own class of ELF (32 or 64 bits). */
 #ifndef ELF_CHECK_H
 #define ELF_CHECK_H
 
@@ -17,8 +17,9 @@ typedef Elf64_Ehdr ElfHeader;
 typedef Elf64_Phdr ElfSegment;
 #endif
 
-/* CODE_OK: it has our mark, and is for this machine (EM_...). Its table of segments, and what each
+/* CODE_OK: it has our mark for this kind, and is for this machine (EM_...). Its table of segments, and what each
  * of them has in the file, are whole. Fills in header. */
-CodeStatus elf_check(const void *file, size_t size, unsigned machine, ElfHeader *header);
+CodeStatus elf_check(const void *file, size_t size, unsigned machine, CodeKind kind,
+                     ElfHeader *header);
 
 #endif

@@ -3,7 +3,7 @@
 #include "on-signal.h"
 #include "resources.h"
 
-#include <string.h> /* start.c has these functions */
+#include <string.h> /* gcc-calls.c has these functions */
 
 #ifdef __aarch64__ /* or GCC calls functions of its library, which programs don't have */
 #pragma GCC target("no-outline-atomics")

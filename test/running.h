@@ -18,7 +18,7 @@ static inline Code *load(const char *name)
     size_t size;
     void *file = program_file(name, &size);
     Code *code = NULL;
-    CodeStatus status = code_load(name, file, size, &code);
+    CodeStatus status = code_load(&(CodeFile){ name, file, size }, 1, &code);
 
     mem_free(file);
     CHECK(status == CODE_OK);

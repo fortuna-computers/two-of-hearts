@@ -7,7 +7,7 @@
 
 #include "resources.h"
 
-#include <string.h> /* start.c has these functions */
+#include <string.h> /* gcc-calls.c has these functions */
 
 #define DESCRIPTORS 16
 #define FOLDER_SIZE 128

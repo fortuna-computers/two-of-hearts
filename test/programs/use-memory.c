@@ -2,7 +2,7 @@
  * letter more. Returns 0, or the line of the first thing that wasn't as it should. */
 #include "resources.h"
 
-#include <string.h> /* start.c has these functions */
+#include <string.h> /* gcc-calls.c has these functions */
 
 #define BAD ((void *)8)
 #define NOT_CHECKED 7777 /* nothing here stops a program that touches what isn't its own */

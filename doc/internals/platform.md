@@ -41,7 +41,9 @@ kernel may use is in its [`platform_limits.h`](#platform_limitsh).
 - [`time_now_us`](#time_now_us): time since the start.
 - [`mem_alloc`](#mem_alloc): allocates memory (with `mem_free`).
 - [`mem_alloc_area`](#mem_alloc_area): the same, for memory that a program will be given.
-- [`code_load`](#code_load): puts a program in memory (with `code_unload`).
+- [`code_load`](#code_load): puts a program and its libraries in memory (with `code_unload`).
+- [`code_needs`](#code_needs): tells which libraries a file needs.
+- [`code_check`](#code_check): tells whether a file is a program or a library.
 - [`code_run`](#code_run): runs it until it is over.
 - [`code_thread_create`](#code_thread_create): starts a further thread of it.
 - [`code_stop`](#code_stop): ends it from outside.
@@ -334,29 +336,44 @@ How each platform does this and the next calls is in [Emulator](emulator.md#prog
 ### Synopsis
 
 ```c fragment
-CodeStatus code_load(const char *name, const void *file, size_t size,
-                     Code **code);
+#define CODE_FILES_MOST 17 /* the program and 16 libraries */
+
+typedef struct {
+    const char *name;
+    const void *content;
+    size_t size;
+} CodeFile;
+
+CodeStatus code_load(const CodeFile *files, size_t count, Code **code);
 void code_unload(Code *code);
 ```
 
 ### Description
 
-`code_load` makes a program ready to run from its file, which is whole in memory and may be
-freed afterwards. Each load is a separate copy, with its own variables. `code_unload` frees it.
+`code_load` makes a program ready to run from its file and those of its [libraries](#libraries), which are
+whole in memory and may be freed afterwards. Each load is a separate copy, also of the libraries, with its own
+variables. `code_unload` frees it all.
 
 ### Parameters
 
-- `name`: for debugging.
-- `file`, `size`: the program's file.
+- `files`: the program first, then all the libraries that it and they need, each once. Each library comes
+  before those that need it: that is the order in which they start.
+  - `name`: of a library, as others name it, such as `core.1`. Of the program, for the log.
+  - `content`, `size`: the whole file.
+- `count`: how many files, 1 to `CODE_FILES_MOST`. Anything else is a kernel crash.
 - `code`: receives the program. Unchanged if it can't be loaded.
 
 ### Return value
 
 - `CODE_OK`
-- `CODE_NOT_A_PROGRAM`: anything else than a whole file made for Two of Hearts, also a Linux
-  program or library. Also a program that uses a function or variable that it doesn't have; the log says which.
+- `CODE_NOT_A_PROGRAM`: the first file is anything else than a whole program made for Two of Hearts, such as a
+  Linux program or a library.
 - `CODE_OTHER_PLATFORM`: a program for another processor.
-- `CODE_NO_MEMORY`: its code and variables don't fit, or on the Nano the stack for its calls.
+- `CODE_NO_MEMORY`: the code and variables don't fit, or on the Nano the stack for its calls.
+- `CODE_NO_LIBRARY`: something is missing, and the log says what and who needs it:
+  - a function or variable that none of the libraries of a file has;
+  - a library that a file names and isn't in `files`;
+  - a library that is damaged, for another processor, or isn't a library.
 
 `CODE_REFUSED` and `CODE_TOO_MANY_ARGS` are never its answers, only those of
 [`process_start_file`](process.md#process_start_file).
@@ -365,9 +382,102 @@ freed afterwards. Each load is a separate copy, with its own variables. `code_un
 
 - `code_unload` only when no thread is in it.
 - Both platforms use the same loader, `platform/shared/load.c`. It copies the segments and corrects the addresses in the
-  variables; nothing in the file is believed before it is checked. The platform gives the memory, and protects it afterwards.
-- The file needs the table of symbols `DT_HASH` (`-Wl,--hash-style=sysv`), where the loader finds `program_entry`.
+  variables; nothing in the files is believed before it is checked. The platform gives the memory, and protects it afterwards.
+- The program's first function is the one that it exports as `program_entry`.
 - Constructors (functions that a compiler marks to run before `main`) aren't run.
+- Until the kernel looks for libraries (8.5.3), only the tests give more than one file.
+
+## code_needs
+
+### Synopsis
+
+```c fragment
+const char *code_needs(const void *file, size_t size, size_t index);
+```
+
+### Description
+
+Tells which libraries a program or library names, one at a time, in the file's order. Those that they need in
+turn aren't included.
+
+### Parameters
+
+- `file`, `size`: the whole file. Any content is safe.
+- `index`: from 0.
+
+### Return value
+
+The name, which is inside the file. NULL: there are no more, or the file is damaged, which
+[`code_check`](#code_check) tells apart.
+
+## code_check
+
+### Synopsis
+
+```c fragment
+typedef enum { CODE_PROGRAM, CODE_LIBRARY } CodeKind;
+CodeStatus code_check(const void *file, size_t size, CodeKind kind);
+```
+
+### Description
+
+Tells whether a file is a program, or a library, of Two of Hearts, before it is loaded. It looks at the mark, the
+processor and the table of segments, so `code_load` may still refuse it.
+
+### Parameters
+
+- `file`, `size`: the whole file. Any content is safe.
+- `kind`: what it should be.
+
+### Return value
+
+- `CODE_OK`
+- `CODE_NOT_A_PROGRAM`: it isn't of this kind, or it is damaged.
+- `CODE_OTHER_PLATFORM`: it is for another processor.
+
+## Libraries
+
+A library is a file with functions and variables for programs, which each program loads with it. This is what the
+loader wants of the files, for whoever writes a linker.
+
+Programs and libraries are ELF files of the type `ET_DYN`, for the platform's processor. Each has:
+
+- **The mark**: a note (`PT_NOTE`) with the name `TwoOfHearts` and no content. Its type is 1 in a program and 2 in a
+  library.
+- **`DT_NEEDED`**: the name of each library that it uses, in the order in which they are searched.
+- **`DT_SONAME`**, only in a library: its own name, such as `core.1`. The linker copies it to `DT_NEEDED` of those
+  that use the library; the loader doesn't read it.
+- **`DT_HASH`, `DT_SYMTAB`, `DT_STRTAB`**: the table of symbols. GNU's own table (`DT_GNU_HASH`) isn't read, so
+  GCC needs `-Wl,--hash-style=sysv`.
+- **`DT_RELA`, `DT_JMPREL`**, with their sizes: the corrections of addresses. They may be only in variables:
+
+| | `RELATIVE` | plain address | `GLOB_DAT` | `JUMP_SLOT` |
+|---|---|---|---|---|
+| RISC-V, 32 bits | 3 | 1 | 1 | 5 |
+| x86-64 | 8 | 1 | 6 | 7 |
+| AArch64 | 1027 | 257 | 1025 | 1026 |
+
+`RELATIVE` is the file's own place in memory, and the others the address of a symbol. The plain address is
+`R_RISCV_32`, `R_X86_64_64` or `R_AARCH64_ABS64`, and RISC-V uses it for `GLOB_DAT` too. It and `RELATIVE` add the
+number of the correction. Any other type is refused, with its number in the log.
+
+A name that a file uses is looked up:
+
+1. in the file itself;
+2. in the libraries that it names, in their order. Not in those that they need in turn, and never in the program:
+   a program can have a function with the name of a library's, and each uses its own.
+
+Only global and weak symbols with default visibility are found. One that isn't there is an error
+(`CODE_NO_LIBRARY`), or 0 if the file marks its use as weak.
+
+**The start.** A library may export `int library_entry(Gate *, const void *start)`. It gets the same as the program's
+`program_entry`: the way into the kernel, and how the program was started. The loader lists these functions, in the
+order of the files and with NULL at the end, and puts the list's address in the variable `library_entries` that the
+program exports. The code that is linked into each program calls them before `main` (`test/programs/start.c`), so they
+run as the program, and a crash there is the program's. Further threads don't call them. Their result isn't used.
+
+**In memory** the program comes first and then each library, whole, all in one piece. On the Nano a program can write
+to its libraries' code; in the emulator that is a crash ([Nano](nano.md#memory-protection)).
 
 ## code_run
 
@@ -624,7 +734,7 @@ bool code_owns_memory(const void *p, size_t size, bool write);
 ### Description
 
 Tells whether all these bytes belong to the program that this thread is running: its variables,
-its code and constants, the stack of one of its threads, or one piece of what
+its code and constants, those of its libraries, the stack of one of its threads, or one piece of what
 [`code_add_memory`](#code_add_memory) gave it. For a handler, before it uses an address that the program gave.
 A stack counts while its thread is in `code_run`.
 

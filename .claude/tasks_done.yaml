@@ -1082,3 +1082,7 @@
   title: "`format`"
   parent: "11"
   done: 2026-12-31
+- id: "8.5.2"
+  title: The loader connects a program and its libraries
+  parent: "8.5"
+  done: 2026-12-31

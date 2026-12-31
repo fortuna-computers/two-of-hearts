@@ -661,6 +661,7 @@ bool code_owns_memory(const void *pointer, size_t size, bool write)
     const StackLimits first = { code->given_areas.first_stack[0] << PMP_SHIFT,
                                 code->given_areas.first_stack[1] << PMP_SHIFT };
     if (given_owns(&code->given, p, size, write) ||
+        (!write && inside(p, size, code->entries, code->entries + code->entries_size)) ||
         (first.high > 0 && inside(p, size, first.low, first.high - SAVE_AREA)))
         return true;
     for (const CodePart *part = code->parts; part < code->parts + code->part_count; part++) {

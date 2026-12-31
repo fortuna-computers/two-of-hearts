@@ -33,8 +33,8 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/nano/thread.c`, `lock.c`, `memory.c`, `system.c` | The calls of the interface, on FreeRTOS and IDF |
 | `platform/nano/console.c` | The cable: writing, the interrupt that keeps 4 KB of what arrives (3.5.2) and sends the packets of `link_write` (3.3), `link_read` |
 | `platform/nano/button.c` | BOOT opens kshell |
-| `platform/shared/load.h`, `load.c` | The loader, for both platforms: the limits of the segments, copying, the corrections of each processor, finding a function by name (8.5.1) |
-| `platform/shared/elf-check.c` | Whether a file is a program of ours, for both platforms |
+| `platform/shared/load.h`, `load.c` | The loader, for both platforms: where each file goes, copying, the corrections of each processor, connecting a program with its libraries and listing their first functions (8.5.1, 8.5.2); `code_needs`, `code_check` |
+| `platform/shared/elf-check.c` | Whether a file is a program or library of ours, for both platforms |
 | `platform/shared/given-memory.h`, `.c` | The list of what `code_add_memory` gave a program, for both platforms. The Nano's areas for it are written by `set_rule` in `code.c` and `give_area` in `traps.S` |
 | `platform/nano/load.c`, `code.c`, `gate.S`, `gate.h` | Programs: loading, running, the changes of stack (5.1.3.1), how one that crashed leaves (5.1.3.2), stops and pauses (5.1.3.3), several threads (`divide_first`, `divide_further`; 7.8.4.1) |
 | `platform/nano/protection.c` | The list of areas: what the kernel can't write, and what programs can touch (5.1.4.2) |
@@ -64,7 +64,8 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `test/pc/input.c`, `input-events.h` | The keyboard and mouse drivers; a module that writes down their events |
 | `test/pc/window.sh`, `window.c` | The window on SDL's dummy display, with events put in its queue |
 | `test/pc/crashes.sh`, `misuse.c`, `crash.c` | What must end in a kernel crash, also with the window |
-| `test/programs/*.c` | The programs of the tests, one behavior each. `start.c` and `program.h` go into all: the start, the gate, the mark |
+| `test/programs/*.c` | The programs of the tests, one behavior each. `start.c` and `program.h` go into all: the start, the gate, the mark; `gcc-calls.c` also into the libraries |
+| `test/libraries/*.c`, `test/platform/libraries.c` | The test libraries, with their mark in `mark.c`; their test, with the program `use-libraries.c` (8.5.2) |
 | `test/platform/code.c`, `pause.c`, `stuck.c`, `test/running.h` | Programs that behave, that crash, that are stopped and paused, on both platforms. `stuck.c` has what ThreadSanitizer can't run (`not-threads` in `tests.txt`) |
 | `test/platform/interrupt.c`, `test/programs/interrupted.c`, `interrupted.h` | A function of the program that interrupts it (7.8.5.4.1), `interrupted` in `tests.txt` |
 | `test/nano/interrupt-program.c`, `test/programs/interrupt-wrong.c`, `interrupt-wrong.h` | The same on the board: the function returns as it shouldn't, 100,000 interruptions, and the time (7.8.5.4.2) |

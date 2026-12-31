@@ -2,11 +2,13 @@
 
 #include <string.h>
 
-/* The mark of our programs, an ELF note; test/programs/start.c puts it there. */
+/* The mark of our files, an ELF note; test/programs/start.c and test/libraries/mark.c put it there. Its type
+ * says what the file is. */
 #define MARK_NAME "TwoOfHearts"
-#define MARK_TYPE 1
 
-static bool has_mark(const char *file, const ElfSegment *segment)
+static const unsigned mark_types[] = { [CODE_PROGRAM] = 1, [CODE_LIBRARY] = 2 };
+
+static bool has_mark(const char *file, const ElfSegment *segment, unsigned type)
 {
     size_t align = segment->p_align == 8 ? 8 : 4;
     size_t left = segment->p_filesz;
@@ -20,7 +22,7 @@ static bool has_mark(const char *file, const ElfSegment *segment)
         uint64_t content = (name_end + align - 1) / align * align;
         uint64_t next = (content + note.n_descsz + align - 1) / align * align;
 
-        if (note.n_type == MARK_TYPE && note.n_namesz == sizeof MARK_NAME && name_end <= left &&
+        if (note.n_type == type && note.n_namesz == sizeof MARK_NAME && name_end <= left &&
             memcmp(p + sizeof note, MARK_NAME, sizeof MARK_NAME) == 0)
             return true;
         if (next >= left)
@@ -31,7 +33,8 @@ static bool has_mark(const char *file, const ElfSegment *segment)
     return false;
 }
 
-CodeStatus elf_check(const void *file, size_t size, unsigned machine, ElfHeader *header)
+CodeStatus elf_check(const void *file, size_t size, unsigned machine, CodeKind kind,
+                     ElfHeader *header)
 {
     size_t machine_end = offsetof(ElfHeader, e_machine) + sizeof header->e_machine;
     bool marked = false;
@@ -55,7 +58,7 @@ CodeStatus elf_check(const void *file, size_t size, unsigned machine, ElfHeader 
                sizeof segment);
         if (segment.p_offset > size || segment.p_filesz > size - segment.p_offset)
             return CODE_NOT_A_PROGRAM;
-        if (segment.p_type == PT_NOTE && has_mark(file, &segment))
+        if (segment.p_type == PT_NOTE && has_mark(file, &segment, mark_types[kind]))
             marked = true;
     }
     return marked ? CODE_OK : CODE_NOT_A_PROGRAM;

@@ -1,4 +1,4 @@
-/* A program's memory on the Nano: platform/shared/load.c fills it in. */
+/* The memory of a program and its libraries on the Nano: platform/shared/load.c fills it in. */
 #include <string.h>
 
 #include "esp_cache.h"
@@ -7,8 +7,7 @@
 #include "log.h"
 #include "nano.h"
 
-/* A line of the largest cache has 64 or 128 bytes, and none may be shared with other data. Also
- * the most that a program's variable can ask to be aligned to. */
+/* A line of the largest cache has 64 or 128 bytes, and none may be shared with other data. */
 #define ALIGNMENT AREA_ALIGNMENT
 
 /* ---- Its variables apart from its code ---- */
@@ -78,57 +77,52 @@ static bool allocate_stack(Code *code)
     return code->kernel_stack != NULL;
 }
 
-static CodeStatus load(const char *name, const void *file, Code *code)
+static CodeStatus load(const CodeFile *files, Code *code)
 {
-    CodePart *part = &code->parts[0];
     uintptr_t low, high, variables;
-    CodeStatus status = load_limits(part, ALIGNMENT, &low, &high);
+    CodeLayout layout;
+    CodeStatus status = load_layout(files, code->part_count, code->parts, ALIGNMENT, &layout, &low, &high);
 
     if (status != CODE_OK)
         return status;
-    if (!find_variables(part, high, &variables)) {
-        log_error("platform", "cannot load %s: its variables aren't apart from its code", name);
+    /* Only of the program: the libraries are whole in the area of its variables. */
+    if (!find_variables(&code->parts[0], high, &variables)) {
+        log_error("platform", "cannot load %s: its variables aren't apart from its code", files[0].name);
         return CODE_NOT_A_PROGRAM;
     }
 
-    size_t size = (high - low + ALIGNMENT - 1) / ALIGNMENT * ALIGNMENT;
-    code->block = mem_alloc(size + ALIGNMENT);
+    code->block = mem_alloc(layout.size + layout.alignment);
     if (!code->block || !allocate_stack(code))
         return CODE_NO_MEMORY;
-    uintptr_t start = ((uintptr_t)code->block + ALIGNMENT - 1) / ALIGNMENT * ALIGNMENT;
-    part->base = start - low;
+    uintptr_t start = ((uintptr_t)code->block + layout.alignment - 1) / layout.alignment * layout.alignment;
     code->start = start;
-    code->end = start + size;
-    code->variables = variables < high ? part->base + variables : code->end;
+    code->variables = start + (variables - low + ALIGNMENT - 1) / ALIGNMENT * ALIGNMENT;
+    code->end = start + layout.size;
+    code->entries = start + layout.entries;
+    code->entries_size = layout.entries_size;
 
-    if (!load_fill(name, part, file, NULL))
-        return CODE_NOT_A_PROGRAM;
-    code->entry = (int (*)(Gate *, const void *))load_find_function(part, "program_entry");
-    if (!code->entry)
-        return CODE_NOT_A_PROGRAM;
-    code_make_runnable((void *)start, size);
-    return CODE_OK;
+    status = load_fill(files, code->part_count, code->parts, &layout, start, NULL, &code->entry);
+    if (status == CODE_OK)
+        code_make_runnable((void *)start, layout.size);
+    return status;
 }
 
-CodeStatus code_load(const char *name, const void *file, size_t size, Code **out)
+CodeStatus code_load(const CodeFile *files, size_t count, Code **out)
 {
-    ElfHeader header;
-    CodeStatus status = elf_check(file, size, EM_RISCV, &header);
+    size_t parts_size;
+    CodeStatus status = load_check(files, count, &parts_size);
 
     if (status != CODE_OK)
         return status;
 
-    size_t segments_size = header.e_phnum * sizeof(ElfSegment);
-    Code *code = mem_alloc(sizeof *code + sizeof(CodePart) + segments_size);
+    Code *code = mem_alloc(sizeof *code + parts_size);
     if (!code)
         return CODE_NO_MEMORY;
-    ElfSegment *segments = (ElfSegment *)&code->parts[1];
-    memcpy(segments, (const char *)file + header.e_phoff, segments_size);
-    *code = (Code){ .part_count = 1 };
-    code->parts[0] = (CodePart){ .count = header.e_phnum, .segments = segments };
+    *code = (Code){ .part_count = count };
+    load_parts(files, count, code->parts);
     lock_init(&code->giving);
 
-    status = load(name, file, code);
+    status = load(files, code);
     if (status != CODE_OK) {
         code_unload(code);
         return status;

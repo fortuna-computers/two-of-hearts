@@ -79,6 +79,7 @@ void start_program_file(const char *path)
     static const char *const reasons[] = {
         [CODE_NOT_A_PROGRAM] = "not a program",
         [CODE_OTHER_PLATFORM] = "compiled for another platform",
+        [CODE_NO_LIBRARY] = "a library is missing, or something of one",
         [CODE_NO_MEMORY] = "not enough memory",
         [CODE_REFUSED] = "the computer is stopping",
         [CODE_TOO_MANY_ARGS] = "too many arguments",

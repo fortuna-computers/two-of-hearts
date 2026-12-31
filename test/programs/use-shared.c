@@ -4,7 +4,7 @@
 #include "resources.h"
 
 #include <stdatomic.h>
-#include <string.h> /* start.c has these functions */
+#include <string.h> /* gcc-calls.c has these functions */
 
 #define BAD ((void *)8)
 #define SELF "/tmp/use-shared.prog"

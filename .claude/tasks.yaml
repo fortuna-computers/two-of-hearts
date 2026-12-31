@@ -191,11 +191,6 @@
       designed: true
       design: .claude/modules/kernel/posix.md
       subtasks:
-        - id: "8.5.2"
-          title: The loader connects a program and its libraries
-          planned: true
-          model: opus
-          needs: ["8.5.1"]
         - id: "8.5.3"
           title: "The kernel finds a program's libraries, in `/rom/lib` and `/sd/lib`"
           planned: true

@@ -2,7 +2,7 @@
  * of milliseconds. Returns 0, or the line of the first thing that wasn't as it should, which it also logs. */
 #include "resources.h"
 
-#include <string.h> /* start.c has these functions */
+#include <string.h> /* gcc-calls.c has these functions */
 
 #define NEED(condition)            \
     do {                           \

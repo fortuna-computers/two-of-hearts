@@ -1,4 +1,4 @@
-/* Programs: their memory, and the signals that bring their threads back. platform/shared/load.c puts
+/* Programs: their memory, their libraries', and the signals that bring their threads back. platform/shared/load.c puts
  * them there. */
 #include <dlfcn.h>
 #include <errno.h>
@@ -34,8 +34,10 @@ typedef struct {
 struct Code {
     void *memory;       /* all of it, from mmap, or NULL */
     size_t memory_size; /* in whole pages */
-    int file; /* its file, in memory, open until the end: addr2line and the PC tool read it */
-    int (*entry)(Gate *, const void *start);
+    int file; /* the program's file, in memory, open until the end: addr2line and the PC tool read it */
+    CodeEntry *entry;
+    uintptr_t entries; /* the list of the libraries' first functions, which the program only reads */
+    size_t entries_size;
     size_t counted; /* towards the limit of the memory */
     uintptr_t page; /* Linux's size of a page */
     Lock giving;    /* for the changes of given and stacks, never held while the program runs */
@@ -43,22 +45,20 @@ struct Code {
     atomic_int further; /* threads from code_thread_create that aren't over */
     UsedStack stacks[THREADS_MOST]; /* read without the lock, by checks.c for many an access */
     size_t part_count;
-    CodePart parts[]; /* the program */
+    CodePart parts[]; /* the program, then its libraries */
 };
 
 /* ---- Loading ---- */
 
-/* The emulator's own header, which the linker names: programs must be for the same processor. */
-extern const ElfHeader __ehdr_start __attribute__((visibility("hidden")));
-
 /* Counts the segments' memory. False if it doesn't fit. */
-static bool reserve(Code *code, const CodePart *part)
+static bool reserve(Code *code)
 {
     size_t total = 0;
 
-    for (size_t i = 0; i < part->count; i++)
-        if (part->segments[i].p_type == PT_LOAD)
-            total += part->segments[i].p_memsz; /* load_limits has seen that they are few and small */
+    for (const CodePart *part = code->parts; part < code->parts + code->part_count; part++)
+        for (size_t i = 0; i < part->count; i++)
+            if (part->segments[i].p_type == PT_LOAD)
+                total += part->segments[i].p_memsz; /* load_layout has seen that they are few and small */
     if (!memory_reserve(total))
         return false;
     code->counted = total;
@@ -127,7 +127,24 @@ static bool can_protect(const Code *code, const CodePart *part)
     return true;
 }
 
-/* Gives each segment its permissions, once it is filled in. */
+/* Are these addresses of the file in the pages of one segment of variables? Otherwise they could be the
+ * emulator's own memory. */
+static bool in_variables(const Code *code, const CodePart *part, uintptr_t start, uintptr_t end)
+{
+    for (size_t i = 0; i < part->count; i++) {
+        const ElfSegment *s = &part->segments[i];
+        uintptr_t first, last;
+
+        if (s->p_type != PT_LOAD || s->p_memsz == 0 || !(s->p_flags & PF_W))
+            continue;
+        find_pages(code, s, &first, &last);
+        if (start >= first && end <= last)
+            return true;
+    }
+    return false;
+}
+
+/* Gives each segment its permissions, once it is filled in. errno says why it can't. */
 static bool protect(const Code *code, const CodePart *part)
 {
     for (size_t i = 0; i < part->count; i++) {
@@ -148,74 +165,80 @@ static bool protect(const Code *code, const CodePart *part)
         uintptr_t start = s->p_vaddr / code->page * code->page;
         uintptr_t end = (s->p_vaddr + s->p_memsz) / code->page * code->page;
 
-        if (s->p_type == PT_GNU_RELRO && start < end &&
-            mprotect((void *)(part->base + start), end - start, PROT_READ) != 0)
+        if (s->p_type != PT_GNU_RELRO || start >= end)
+            continue;
+        if (!in_variables(code, part, start, end)) {
+            errno = EINVAL;
+            return false;
+        }
+        if (mprotect((void *)(part->base + start), end - start, PROT_READ) != 0)
             return false;
     }
     return true;
 }
 
-static CodeStatus load(const char *name, const void *file, size_t size, Code *code)
+static CodeStatus load(const CodeFile *files, Code *code)
 {
-    CodePart *part = &code->parts[0];
+    const size_t count = code->part_count;
     uintptr_t low, high;
-    CodeStatus status = load_limits(part, code->page, &low, &high);
+    CodeLayout layout;
+    CodeStatus status = load_layout(files, count, code->parts, code->page, &layout, &low, &high);
 
     if (status != CODE_OK)
         return status;
-    if (!can_protect(code, part)) {
-        log_error("platform", "cannot load %s: its code and variables share a page of memory", name);
-        return CODE_NOT_A_PROGRAM;
-    }
-    if (!reserve(code, part))
+    for (size_t i = 0; i < count; i++)
+        if (!can_protect(code, &code->parts[i])) {
+            log_error("platform", "cannot load %s: its code and variables share a page of memory",
+                      files[i].name);
+            return i == 0 ? CODE_NOT_A_PROGRAM : CODE_NO_LIBRARY;
+        }
+    if (!reserve(code))
         return CODE_NO_MEMORY;
 
-    code->memory_size = (high - low + code->page - 1) / code->page * code->page;
+    code->memory_size = layout.size + layout.alignment - code->page; /* Linux aligns only to a page */
     void *memory = mmap(NULL, code->memory_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (memory != MAP_FAILED)
         code->memory = memory;
-    if (!code->memory || (code->file = memory_file(name, file, size)) < 0) {
-        log_error("platform", "cannot load %s: %s", name, strerror(errno));
+    if (!code->memory || (code->file = memory_file(files[0].name, files[0].content, files[0].size)) < 0) {
+        log_error("platform", "cannot load %s: %s", files[0].name, strerror(errno));
         return CODE_NO_MEMORY;
     }
-    part->base = (uintptr_t)code->memory - low;
+    uintptr_t start = ((uintptr_t)memory + layout.alignment - 1) / layout.alignment * layout.alignment;
+    code->entries = start + layout.entries;
+    code->entries_size = layout.entries_size;
 
-    if (!load_fill(name, part, file, find_check))
-        return CODE_NOT_A_PROGRAM;
-    code->entry = (int (*)(Gate *, const void *))load_find_function(part, "program_entry");
-    if (!code->entry)
-        return CODE_NOT_A_PROGRAM;
+    status = load_fill(files, count, code->parts, &layout, start, find_check, &code->entry);
+    if (status != CODE_OK)
+        return status;
     /* Out of the data's cache, for the processors where the instructions have another. */
-    __builtin___clear_cache((char *)code->memory, (char *)code->memory + code->memory_size);
-    if (!protect(code, part)) {
-        log_error("platform", "cannot load %s: %s", name, strerror(errno));
-        return CODE_NOT_A_PROGRAM;
-    }
+    __builtin___clear_cache((char *)start, (char *)start + layout.size);
+    for (size_t i = 0; i < count; i++)
+        if (!protect(code, &code->parts[i])) {
+            log_error("platform", "cannot load %s: %s", files[i].name, strerror(errno));
+            return i == 0 ? CODE_NOT_A_PROGRAM : CODE_NO_LIBRARY;
+        }
     return CODE_OK;
 }
 
-CodeStatus code_load(const char *name, const void *file, size_t size, Code **out)
+CodeStatus code_load(const CodeFile *files, size_t count, Code **out)
 {
-    ElfHeader header;
+    size_t parts_size;
 
     check_no_irq_lock("code_load");
-    CodeStatus status = elf_check(file, size, __ehdr_start.e_machine, &header);
+    CodeStatus status = load_check(files, count, &parts_size);
     if (status != CODE_OK)
         return status;
 
-    size_t segments_size = header.e_phnum * sizeof(ElfSegment);
-    Code *code = calloc(1, sizeof *code + sizeof(CodePart) + segments_size);
+    Code *code = calloc(1, sizeof *code + parts_size);
     if (!code)
         return CODE_NO_MEMORY;
-    ElfSegment *segments = (ElfSegment *)&code->parts[1];
-    memcpy(segments, (const char *)file + header.e_phoff, segments_size);
-    code->part_count = 1;
-    code->parts[0] = (CodePart){ .count = header.e_phnum, .segments = segments };
+    code->part_count = count;
+    load_parts(files, count, code->parts);
     lock_init(&code->giving);
     code->file = -1;
     code->page = (uintptr_t)sysconf(_SC_PAGESIZE);
 
-    status = load(name, file, size, code);
+    status = load(files, code);
     if (status != CODE_OK) {
         code_unload(code);
         return status;
@@ -330,7 +353,8 @@ bool code_owns_memory(const void *pointer, size_t size, bool write)
         return true;
 
     Code *code = t->program.code;
-    if (given_owns(&code->given, p, size, write))
+    if (given_owns(&code->given, p, size, write) ||
+        (!write && inside(p, size, code->entries, code->entries + code->entries_size)))
         return true;
     for (const CodePart *part = code->parts; part < code->parts + code->part_count; part++) {
         for (size_t i = 0; i < part->count; i++) {

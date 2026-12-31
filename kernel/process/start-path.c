@@ -11,6 +11,7 @@ static Error error_of(CodeStatus status)
 {
     switch (status) {
     case CODE_OK: return OK;
+    case CODE_NO_LIBRARY: /* until the kernel finds libraries (8.5.3) */
     case CODE_NOT_A_PROGRAM: return ERROR_NOT_A_PROGRAM;
     case CODE_OTHER_PLATFORM: return ERROR_OTHER_PLATFORM;
     case CODE_NO_MEMORY: return ERROR_NO_MEMORY;

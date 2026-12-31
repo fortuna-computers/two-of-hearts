@@ -3,7 +3,7 @@
  * wasn't as it should. */
 #include "resources.h"
 
-#include <string.h> /* start.c has these functions */
+#include <string.h> /* gcc-calls.c has these functions */
 
 #define NEED(condition)      \
     do {                     \

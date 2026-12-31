@@ -157,8 +157,10 @@ static void test_own_memory(Code *code)
     check_refused("its code", code, TOUCH_WRITE, mine.code & ~3u);
     check_refused("what only the loader writes", code, TOUCH_WRITE, code->variables - 4);
     check_refused("after its variables", code, TOUCH_WRITE, code->end);
-    check_refused("run its variables", code, TOUCH_RUN, mine.variable);
     check_refused("run its stack", code, TOUCH_RUN, mine.local);
+    /* Its variables can be run, as the libraries beside them: TOUCH_VALUE isn't an instruction. */
+    CodeEnd end = run(code, tell, &(Touch){ .operation = TOUCH_RUN, .address = mine.variable });
+    CHECK(end.reason == CODE_CRASHED && strcmp(end.what, "invalid instruction") == 0);
     check_finished(run(code, tell, &write), 0);
     CHECK(*(uint32_t *)mine.variable == 1);
     *(uint32_t *)mine.variable = TOUCH_VALUE;

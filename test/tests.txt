@@ -18,6 +18,7 @@ system              test/platform/system.c
 thread              test/platform/thread.c
 inside              test/platform/inside.c
 code                test/platform/code.c
+libraries           test/platform/libraries.c
 threads             test/platform/threads.c             fresh
 log                 test/kernel/log.c
 devices             test/kernel/devices.c

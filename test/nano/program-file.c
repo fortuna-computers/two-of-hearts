@@ -1,4 +1,4 @@
-/* The programs that a test uses are inside it: scripts/embed-programs.py. */
+/* The programs and libraries that a test uses are inside it: scripts/embed-programs.py. */
 #include "test.h"
 
 typedef struct {
@@ -26,4 +26,10 @@ void *program_file(const char *name, size_t *size)
     test_print(name);
     test_print(": embed-programs.py takes those whose names are texts in its file\n");
     test_exit(false);
+}
+
+/* Both are in one list: only the names of libraries end in a number. */
+void *library_file(const char *name, size_t *size)
+{
+    return program_file(name, size);
 }

@@ -113,7 +113,7 @@ static void crash_in_call(void)
     Code *code;
     CodeEnd end;
 
-    if (code_load("call", file, size, &code) == CODE_OK)
+    if (code_load(&(CodeFile){ "call", file, size }, 1, &code) == CODE_OK)
         code_run(code, &(CodeRun){ .handler = fault_in_call }, &end);
 }
 

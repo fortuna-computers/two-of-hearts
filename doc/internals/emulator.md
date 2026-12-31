@@ -467,6 +467,8 @@ Linux's C library. Those in `test/programs/` are made by `make test`, one `.prog
 `.c`, in `build/pc/test/programs/`.
 The libraries for programs, in `library/`, become `build/pc/library/library.a`, linked into each one, which
 gets only what it calls.
+The [shared libraries](platform.md#libraries) of the tests are in `test/libraries/`: `numbers.c` becomes `numbers.1`, beside the
+programs. Which program uses which is in the `Makefile`, in `libraries-used`.
 
 Until there is a shell, one program can be started with the emulator. `make run PROGRAM=hello`
 builds and starts `test/programs/hello.c`; `--program FILE` starts any `.prog` file:
@@ -501,10 +503,10 @@ Signals of Linux take a thread out of its program, pause it there or interrupt i
 ### In memory
 
 `platform/pc/code.c` takes the memory from Linux, and gives each segment its permissions once the loader has filled
-it in: the code can't be written, and the variables can't be run.
+it in: the code can't be written, and the variables can't be run. The same for each library, also its code.
 
 - Two segments with different permissions can't share a page, whose size is Linux's: such a file is
-  `CODE_NOT_A_PROGRAM`, with a line in the log. A variable can be aligned to at most a page.
+  refused, with a line in the log.
 - A program never gets a function of the emulator or of Linux, even if it asks for one by its name. The only exceptions
   are the [memory checks](#memory-checks), whose names begin with `__asan_`.
 - A copy of the file stays open, in memory, while the program is loaded: `addr2line` and the

@@ -52,14 +52,32 @@ PROGRAM_CFLAGS  += -fsanitize=kernel-address --param asan-instrumentation-with-c
 PROGRAM_LDFLAGS := $(filter-out -Wl$(comma)--no-undefined,$(PROGRAM_LDFLAGS))
 endif
 # Linked into each of them.
-PROGRAM_COMMON  := $(BUILD)/test/programs/start.o $(BUILD)/test/programs/resources.o
+PROGRAM_COMMON  := $(addprefix $(BUILD)/test/programs/,start.o gcc-calls.o resources.o)
 # checked.c only makes sense with MEMORY_CHECKS.
-PROGRAMS := $(patsubst %.c,$(BUILD)/%.prog,$(filter-out %/start.c %/resources.c \
+PROGRAMS := $(patsubst %.c,$(BUILD)/%.prog,$(filter-out %/start.c %/gcc-calls.c %/resources.c \
               $(if $(MEMORY_CHECKS),,%/checked.c),$(wildcard test/programs/*.c)))
 
-$(BUILD)/test/programs/%.o: CFLAGS = $(PROGRAM_CFLAGS)
+# The test libraries: test/libraries/numbers.c is numbers.1, beside the programs.
+LIBRARIES_MADE := $(patsubst test/libraries/%.c,%.1,$(filter-out %/mark.c,$(wildcard test/libraries/*.c)))
+# $(call use-libraries,FOLDER,FILE,LIBRARIES): the program or library FILE of FOLDER names these, in this order.
+define use-libraries
+$(1)/$(2): private NAMED := $(3)
+$(1)/$(2): $(addprefix $(1)/,$(3))
+endef
+# Which files use which. $(1) is the folder of the programs, of the PC or of the Nano.
+define libraries-used
+$(call use-libraries,$(1),words.1,numbers.1)
+$(call use-libraries,$(1),use-libraries.prog,numbers.1 words.1)
+$(call use-libraries,$(1),words-first.prog,words.1 numbers.1)
+$(call use-libraries,$(1),own-which.prog,numbers.1 words.1)
+$(call use-libraries,$(1),not-named.prog,words.1)
+endef
+# For the linker, after the objects. It writes the names in the file.
+NAMED_FLAGS = $(if $(NAMED),-L$(@D) $(addprefix -l:,$(NAMED)))
+
+$(BUILD)/test/programs/%.o $(BUILD)/test/libraries/%.o: CFLAGS = $(PROGRAM_CFLAGS)
 # Or GCC would turn memcpy into a call to memcpy.
-$(BUILD)/test/programs/start.o: CFLAGS = $(PROGRAM_CFLAGS) -fno-builtin -fno-tree-loop-distribute-patterns
+$(BUILD)/test/programs/gcc-calls.o: CFLAGS = $(PROGRAM_CFLAGS) -fno-builtin -fno-tree-loop-distribute-patterns
 $(addprefix $(BUILD)/test/programs/,vfork-fast.o posix-threads-fast.o): CFLAGS = $(PROGRAM_CFLAGS:-Og=-O2)
 
 object = $(patsubst %.c,$(BUILD)/%.o,$(1))
@@ -222,12 +240,20 @@ $(BUILD)/%.o: %.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
 
-# A program that can't be loaded: it calls a function that it doesn't have.
-$(addsuffix /undefined.prog,$(BUILD)/test/programs $(NANO)/programs): \
-    PROGRAM_LDFLAGS := $(filter-out -Wl$(comma)--no-undefined,$(PROGRAM_LDFLAGS))
+# Programs that can't be loaded: they call a function that they don't have.
+$(foreach folder,$(BUILD)/test/programs $(NANO)/programs,$(folder)/undefined.prog $(folder)/not-named.prog): \
+    private PROGRAM_LDFLAGS := $(filter-out -Wl$(comma)--no-undefined,$(PROGRAM_LDFLAGS))
 
 $(BUILD)/test/programs/%.prog: $(BUILD)/test/programs/%.o $(PROGRAM_COMMON) $(PROGRAM_LIBRARY)
-	$(CC) $(PROGRAM_LDFLAGS) -o $@ $^
+	$(CC) $(PROGRAM_LDFLAGS) -o $@ $(filter-out %.1,$^) $(NAMED_FLAGS)
+
+$(BUILD)/test/programs/%.1: $(BUILD)/test/libraries/%.o $(addprefix $(BUILD)/test/,libraries/mark.o programs/gcc-calls.o)
+	@mkdir -p $(@D)
+	$(CC) $(PROGRAM_LDFLAGS) -Wl,-soname,$(@F) -o $@ $(filter-out %.1,$^) $(NAMED_FLAGS)
+
+$(eval $(call libraries-used,$(BUILD)/test/programs))
+# With the programs, whoever builds those.
+PROGRAMS += $(addprefix $(BUILD)/test/programs/,$(LIBRARIES_MADE))
 
 # The files that they need, besides the programs.
 TEST_FILES := $(BUILD)/test/kernel/rom.img
@@ -341,11 +367,12 @@ nano-kshell: $(BUILD)/libpc-link.so
 # The test programs for the board, linked like the PC's. relro, because this linker doesn't do it
 # unless told: what only the loader fills in can then be told from the variables.
 NANO_PROGRAMS   := $(patsubst test/programs/%.c,$(NANO)/programs/%.prog,\
-                     $(filter-out %/start.c %/resources.c %/checked.c,$(wildcard test/programs/*.c)))
+                     $(filter-out %/start.c %/gcc-calls.c %/resources.c %/checked.c,$(wildcard test/programs/*.c)))
+NANO_PROGRAMS   += $(addprefix $(NANO)/programs/,$(LIBRARIES_MADE))
 NANO_PROGRAM_CC := riscv32-esp-elf-gcc -march=rv32imafc_zicsr_zifencei -mabi=ilp32f
 
 $(NANO)/programs/%.o: test/programs/%.c
-	$(NANO_PROGRAM_CC) $(PROGRAM_CFLAGS) $(if $(filter start,$*),-fno-builtin -fno-tree-loop-distribute-patterns) -c -o $@ $<
+	$(NANO_PROGRAM_CC) $(PROGRAM_CFLAGS) $(if $(filter gcc-calls,$*),-fno-builtin -fno-tree-loop-distribute-patterns) -c -o $@ $<
 
 $(addprefix $(NANO)/programs/,vfork-fast.o posix-threads-fast.o): PROGRAM_CFLAGS := $(PROGRAM_CFLAGS:-Og=-O2)
 
@@ -358,18 +385,30 @@ $(NANO)/programs/library/%.o: library/%.c
 $(NANO_PROGRAM_LIBRARY): $(patsubst %.c,$(NANO)/programs/%.o,$(wildcard library/*.c))
 	riscv32-esp-elf-ar rcs $@ $^
 
-$(NANO)/programs/%.prog: $(NANO)/programs/%.o $(NANO)/programs/start.o $(NANO)/programs/resources.o \
+# Without max-page-size, 4 to 8 KB would be lost in memory between the code and the variables of each file.
+NANO_PROGRAM_LDFLAGS := -Wl,-z,relro -Wl,-z,max-page-size=128
+
+$(NANO)/programs/%.prog: $(NANO)/programs/%.o $(addprefix $(NANO)/programs/,start.o gcc-calls.o resources.o) \
                          $(NANO_PROGRAM_LIBRARY)
-	$(NANO_PROGRAM_CC) $(PROGRAM_LDFLAGS) -Wl,-z,relro -o $@ $^
+	$(NANO_PROGRAM_CC) $(PROGRAM_LDFLAGS) $(NANO_PROGRAM_LDFLAGS) -o $@ $(filter-out %.1,$^) $(NAMED_FLAGS)
+
+$(NANO)/programs/libraries/%.o: test/libraries/%.c
+	@mkdir -p $(@D)
+	$(NANO_PROGRAM_CC) $(PROGRAM_CFLAGS) -c -o $@ $<
+
+$(NANO)/programs/%.1: $(NANO)/programs/libraries/%.o $(NANO)/programs/libraries/mark.o $(NANO)/programs/gcc-calls.o
+	$(NANO_PROGRAM_CC) $(PROGRAM_LDFLAGS) $(NANO_PROGRAM_LDFLAGS) -Wl,-soname,$(@F) -o $@ $(filter-out %.1,$^) $(NAMED_FLAGS)
+
+$(eval $(call libraries-used,$(NANO)/programs))
 
 # Another make, so that IDF is loaded once for all of them.
 .PHONY: nano-programs
 nano-programs: $(NANO_PROGRAMS)
 
-$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] library/*.[ch] kernel/*.h) library
+$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] test/libraries/*.[ch] library/*.[ch] kernel/*.h) library
 	@rm -rf $(NANO)/programs && mkdir -p $(NANO)/programs
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-programs && mkdir $(NANO)/programs/small && \
-	    for file in $(NANO)/programs/*.prog; do riscv32-esp-elf-strip -o $(NANO)/programs/small/$${file##*/} $$file || exit 1; done
+	    for file in $(NANO)/programs/*.prog $(NANO)/programs/*.1; do riscv32-esp-elf-strip -o $(NANO)/programs/small/$${file##*/} $$file || exit 1; done
 	@touch $@
 
 # The kernel's tests for the board, each in one object, which scripts/pc-link.py links for the address where the kernel

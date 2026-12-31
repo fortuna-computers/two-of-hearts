@@ -210,25 +210,26 @@ and the log has `the time is lost, until it is set`. It can't be set to a time b
 
 ## Programs
 
-`platform/nano/load.c` gives a program its memory, which the [common loader](platform.md#code_load),
+`platform/nano/load.c` gives a program and its [libraries](platform.md#libraries) their memory, which the [common loader](platform.md#code_load),
 `platform/shared/load.c`, fills in, and `code.c`, `gate.S` and `traps.S` run, stop and pause
 it. A program can touch only [its own memory](#memory-protection).
 
 A program is an ELF file of 32 bits for RISC-V, linked as `make nano-tests` links those of
-`test/programs/` into `build/nano/programs/`. Nothing in it is believed before it is checked.
+`test/programs/` and `test/libraries/` into `build/nano/programs/`. Nothing in it is believed before it is checked.
 
 ### Loading
 
 All the segments go into one block of the PSRAM, with the distances between them that the file asks
-for. Then the addresses in the variables are corrected, and the code is moved from the data's cache to
+for: the program's, then those of each library. Then the addresses in the variables are corrected, and the code is moved from the data's cache to
 where both cores can run it. The linker may leave corrections of the types `R_RISCV_RELATIVE`, `R_RISCV_32` and
-`R_RISCV_JUMP_SLOT`; any other is `CODE_NOT_A_PROGRAM`, with its number in the log. A variable can be aligned to at most
-128 bytes. A program linked with the compiler's own library may need another type: operations with
+`R_RISCV_JUMP_SLOT`; any other is refused, with its number in the log. Each file begins at a multiple of 128 bytes, or of more if a
+variable asks for it. A program linked with the compiler's own library may need another type: operations with
 `double` do, while `float` has its own instructions.
 
-The variables must come after the code and the constants, and not within the same 128 bytes, the least
+A program's variables must come after the code and the constants, and not within the same 128 bytes, the least
 that the processor can protect. The linker does that by itself; a file that doesn't is
-`CODE_NOT_A_PROGRAM`, with a line in the log.
+`CODE_NOT_A_PROGRAM`, with a line in the log. A library may be in any order. Both are linked with
+`-Wl,-z,max-page-size=128`: otherwise the linker leaves 4 to 8 KB between the code and the variables.
 
 ### Memory protection
 
@@ -237,7 +238,7 @@ A program runs in the processor's user mode, where it can touch only:
 | | |
 |---|---|
 | its code and constants, and the variables that only the loader fills in | read, run |
-| its other variables | read, write |
+| its other variables, and its libraries, whole | read, write, run |
 | the stacks of its threads | read, write |
 | what the kernel gave it, such as a [mapped block](block.md#from-a-program) | read, and write if it may |
 | the kernel's code and constants, and the chip's ROM | read, run |
@@ -256,6 +257,8 @@ then programs can touch all of the memory. The first line of the log says `memor
   replaces IDF's own list. Eight entries are for what the program [was given](platform.md#code_add_memory), one
   each, and so is the stack of each thread but the first. The program's part of the list is written again each time
   it goes on.
+- **The libraries** are in the area of the program's variables, so a program can write over its own copy of a library, and
+  crash later. The kernel still refuses to write there for it.
 - **A call** is the instruction `ecall`. The gate that a program receives is in a page of 128 bytes that
   all programs may run (`traps.S`), and the function where the program starts returns there too. So does the one that
   [interrupts it](#interrupting-a-program).

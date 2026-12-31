@@ -56,13 +56,14 @@ void irq_unlock(IrqLock *l);
 
 /* ---- Programs ---- */
 
-/* A program in memory. */
+/* A program in memory, with its libraries. */
 typedef struct Code Code;
 typedef enum {
     CODE_OK,
     CODE_NOT_A_PROGRAM,
     CODE_OTHER_PLATFORM,
     CODE_NO_MEMORY,
+    CODE_NO_LIBRARY, /* a function or variable that isn't there, or a library that isn't good. The log says which */
     /* These two only from process_start_file. */
     CODE_REFUSED, /* the computer is stopping */
     CODE_TOO_MANY_ARGS,
@@ -82,13 +83,31 @@ typedef struct {
     char where[128]; /* CODE_CRASHED: "crash, hello.c:5" */
 } CodeEnd;
 
-/* file is the whole program file, and may be freed afterwards. */
-CodeStatus code_load(const char *name, const void *file, size_t size, Code **code);
+#define CODE_FILES_MOST 17 /* the program and 16 libraries */
+
+/* A whole file, in memory. */
+typedef struct {
+    const char *name; /* of a library, as others name it: "core.1", or a whole path */
+    const void *content;
+    size_t size;
+} CodeFile;
+
+/* The name of the library number `index` that this file needs, in their order. NULL: there are no more, or
+ * the file is damaged, which code_check says. It is inside the file. */
+const char *code_needs(const void *file, size_t size, size_t index);
+
+/* Whether the file is one of these, for this platform. CODE_NOT_A_PROGRAM: it isn't, or it is damaged. */
+typedef enum { CODE_PROGRAM, CODE_LIBRARY } CodeKind;
+CodeStatus code_check(const void *file, size_t size, CodeKind kind);
+
+/* files[0] is the program, and the others are all the libraries that it and they need. Each library comes
+ * before those that need it. The files may be freed afterwards. */
+CodeStatus code_load(const CodeFile *files, size_t count, Code **code);
 
 /* Only when no thread is running it. */
 void code_unload(Code *code);
 
-/* Bytes of its code and variables, and what else it takes while it is loaded, such as the stack for its
+/* Bytes of its code and variables, its libraries', and what else it takes while it is loaded, such as the stack for its
  * calls on the Nano. Without the stack of the thread that runs it. */
 size_t code_memory(const Code *code);
 
@@ -141,7 +160,8 @@ bool code_interrupt(Thread *t);
 /* In a call: will the function run as soon as this call ends? Then a call that waits should end. */
 bool code_interrupt_waits(void);
 
-/* Only inside code_run: are all these bytes in the program's variables, code (not for writing), the stack
+/* Only inside code_run: are all these bytes in the variables or code (not for writing) of the program or of
+ * one of its libraries, the stack
  * of one of its threads that are in code_run, or what code_add_memory gave it? True for size 0. */
 bool code_owns_memory(const void *p, size_t size, bool write);
 

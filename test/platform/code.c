@@ -16,7 +16,7 @@
 static CodeStatus try_load(const void *file, size_t size)
 {
     Code *code = NULL;
-    CodeStatus status = code_load("test", file, size, &code);
+    CodeStatus status = code_load(&(CodeFile){ "test", file, size }, 1, &code);
 
     CHECK((status == CODE_OK) == (code != NULL));
     if (code)
@@ -69,9 +69,9 @@ static void test_undefined_function(void)
     size_t size;
     void *file = program_file("undefined", &size);
 
-    CHECK(try_load(file, size) == CODE_NOT_A_PROGRAM); /* the first one frees what threads that ended had */
+    CHECK(try_load(file, size) == CODE_NO_LIBRARY); /* the first one frees what threads that ended had */
     size_t before = mem_free_size();
-    CHECK(try_load(file, size) == CODE_NOT_A_PROGRAM);
+    CHECK(try_load(file, size) == CODE_NO_LIBRARY);
     CHECK(mem_free_size() == before);
     mem_free(file);
 }
@@ -95,7 +95,7 @@ static void test_nothing_left_behind(void)
     size_t before = mem_free_size();
     Code *code;
 
-    CHECK(code_load("memory", file, size, &code) == CODE_OK);
+    CHECK(code_load(&(CodeFile){ "memory", file, size }, 1, &code) == CODE_OK);
     CHECK(before - mem_free_size() >= 100000); /* its variables count */
     code_unload(code);
     for (int i = 0; i < 100; i++)
