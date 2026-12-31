@@ -21,13 +21,11 @@
 #define POLL_MS 10
 #define STOP_LIMIT_US (5 * 1000 * 1000)
 #define EVENTS 64
+#define ONLY_HEARD (EVENTS - 16) /* so many advertisements at most: the rest is for what can't be lost */
+#define PREEMPTED_TRIES 50
 #define NOT_MEASURED 127 /* in place of a signal */
 #define OUR_NAME "Two of Hearts"
 
-/* Listening for 30 ms of every 300, in units of 0.625 ms: all the time, NimBLE's default, makes the
- * Wi-Fi's connection fall. */
-#define LISTEN_EVERY 480
-#define LISTEN_FOR 48
 
 /* NimBLE has no header for it. */
 void ble_store_config_init(void);
@@ -43,14 +41,13 @@ static uint8_t own_address_type; /* written before BT_READY, read after it */
 
 /* ---- The queue ---- */
 
-/* One place is only for BT_READY. */
-static void post(const BtEvent *event)
+void bt_nimble_post(const BtEvent *event)
 {
     bool fits = true;
 
     lock(&queue_lock);
     if (receiver) {
-        fits = count < (event->what == BT_HEARD ? EVENTS - 1 : EVENTS);
+        fits = count < (event->what == BT_HEARD ? ONLY_HEARD : EVENTS);
         if (fits)
             queue[(first + count++) % EVENTS] = *event;
         else if (event->what == BT_HEARD)
@@ -88,32 +85,24 @@ static void set_receiver(Thread *t)
 
 /* ---- In the thread nimble_host ---- */
 
-/* NimBLE has the address backwards. */
-static BluetoothAddress convert_address(const ble_addr_t *from)
-{
-    BluetoothAddress to = { .random = from->type & 1 };
-
-    for (size_t i = 0; i < sizeof to.bytes; i++)
-        to.bytes[i] = from->val[sizeof to.bytes - 1 - i];
-    return to;
-}
-
 static int gap_event(struct ble_gap_event *event, void *unused)
 {
     (void)unused;
+    if (event->type == BLE_GAP_EVENT_DISC_COMPLETE)
+        bt_nimble_post(&(BtEvent){ .what = BT_SEARCH_BROKEN, .status = event->disc_complete.reason });
     if (event->type != BLE_GAP_EVENT_DISC)
         return 0;
 
     const struct ble_gap_disc_desc *heard = &event->disc;
     BtEvent e = { .what = BT_HEARD,
-                  .piece = { .address = convert_address(&heard->addr),
+                  .piece = { .address = bt_link_address(heard->addr.type, heard->addr.val),
                              .signal = heard->rssi == NOT_MEASURED ? 0 : heard->rssi,
                              .size = heard->length_data } };
     if (e.piece.size > BT_PIECE_MAX)
         e.piece.size = BT_PIECE_MAX;
     if (e.piece.size > 0)
         memcpy(e.piece.data, heard->data, e.piece.size);
-    post(&e);
+    bt_nimble_post(&e);
     return 0;
 }
 
@@ -122,7 +111,7 @@ static void synced(void)
     int status = ble_hs_util_ensure_addr(0);
     if (status == 0)
         status = ble_hs_id_infer_auto(0, &own_address_type);
-    post(&(BtEvent){ .what = BT_READY, .status = status });
+    bt_nimble_post(&(BtEvent){ .what = BT_READY, .status = status });
 }
 
 static void lost_controller(int reason)
@@ -149,6 +138,7 @@ static void configure(void)
     ble_hs_cfg.sm_io_cap = BLE_HS_IO_DISPLAY_ONLY;
     ble_hs_cfg.sm_bonding = 1;
     ble_hs_cfg.sm_sc = 1;
+    ble_hs_cfg.sm_mitm = 1; /* a number for whoever can type it; the others still pair without one */
     ble_hs_cfg.sm_our_key_dist = BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID;
     ble_hs_cfg.sm_their_key_dist = BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID;
     ble_svc_gap_init();
@@ -240,17 +230,29 @@ bool bt_nimble_stop(void)
 bool bt_nimble_search(bool on)
 {
     /* Active: it also asks each peer for its second piece, often the one with the name. */
-    const struct ble_gap_disc_params params = { .itvl = LISTEN_EVERY,
-                                                .window = LISTEN_FOR,
+    const struct ble_gap_disc_params params = { .itvl = BT_LISTEN_EVERY,
+                                                .window = BT_LISTEN_FOR,
                                                 .passive = 0,
                                                 .filter_duplicates = 0 };
-    int status = on ? ble_gap_disc(own_address_type, BLE_HS_FOREVER, &params, gap_event, NULL)
-                    : ble_gap_disc_cancel();
+    int status;
 
-    if (status == 0 || (!on && status == BLE_HS_EALREADY))
+    /* While NimBLE changes the C6's list of keys, for a moment, nothing can begin. */
+    for (int i = 0; i < PREEMPTED_TRIES; i++) {
+        status = on ? ble_gap_disc(own_address_type, BLE_HS_FOREVER, &params, gap_event, NULL)
+                    : ble_gap_disc_cancel();
+        if (status != BLE_HS_EPREEMPTED)
+            break;
+        thread_sleep(POLL_MS);
+    }
+    if (status == 0 || status == BLE_HS_EALREADY)
         return true;
     log_error("bt", "%s a search: 0x%x", on ? "starting" : "ending", (unsigned)status);
     return false;
+}
+
+uint8_t bt_nimble_address_type(void)
+{
+    return own_address_type;
 }
 
 void bt_nimble_init(void)

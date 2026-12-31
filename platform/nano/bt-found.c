@@ -26,7 +26,8 @@ typedef struct {
     bool whole_name, hid, pairing_mode;
     uint16_t appearance; /* 0: not told */
     int signal_sum, signals; /* since the last report: single ones jump by up to 20 dB */
-    bool reported;
+    bool reported; /* in this search */
+    bool known;    /* it was, in this one or an earlier one */
     uint64_t heard_us, reported_us;
 } Found;
 
@@ -36,6 +37,15 @@ static int count;
 void bt_found_clear(void)
 {
     count = 0;
+}
+
+/* The pairing mode and the signal are of then, not of now. */
+void bt_found_begin(void)
+{
+    for (int i = 0; i < count; i++) {
+        found[i].reported = found[i].pairing_mode = false;
+        found[i].signal_sum = found[i].signals = 0;
+    }
 }
 
 /* How many bytes the character has, by its first byte. 0: no character begins with it. */
@@ -80,9 +90,19 @@ void bt_copy_name(char *to, size_t size, const uint8_t *from, size_t length)
     to[used] = '\0';
 }
 
-static bool same_address(const BluetoothAddress *a, const BluetoothAddress *b)
+bool bt_same_address(const BluetoothAddress *a, const BluetoothAddress *b)
 {
     return a->random == b->random && memcmp(a->bytes, b->bytes, sizeof a->bytes) == 0;
+}
+
+bool bt_found_get(const BluetoothAddress *address, BluetoothPeer *peer)
+{
+    for (int i = 0; i < count; i++)
+        if (found[i].known && bt_same_address(&found[i].peer.address, address)) {
+            *peer = found[i].peer;
+            return true;
+        }
+    return false;
 }
 
 /* A new one takes the place of the one silent for longest. */
@@ -91,7 +111,7 @@ static Found *find_or_add(const BluetoothAddress *address)
     Found *place = &found[0];
 
     for (int i = 0; i < count; i++) {
-        if (same_address(&found[i].peer.address, address))
+        if (bt_same_address(&found[i].peer.address, address))
             return &found[i];
         if (found[i].heard_us < place->heard_us)
             place = &found[i];
@@ -178,7 +198,7 @@ bool bt_found_add(const BtPiece *piece, uint64_t now_us, BluetoothPeer *peer)
                 strcmp(f->peer.name, before.name) != 0;
     if (!news && now_us - f->reported_us < REPORT_US)
         return false;
-    f->reported = true;
+    f->reported = f->known = true;
     f->reported_us = now_us;
     f->peer.signal = take_average(f);
     *peer = f->peer;

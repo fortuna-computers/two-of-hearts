@@ -4,7 +4,7 @@ The module `bluetooth` turns the radio on, searches for keyboards and mice, pair
 in `/dev/bluetooth`. A paired keyboard types as any other, in [`/dev/keyboard/events`](input.md). It is in
 `kernel/bluetooth/`, above a driver of [bluetooth.h](drivers.md#bluetoothh).
 
-On the Nano the driver can't pair yet: an entry added there ends as `failed`, with `not supported`.
+On the Nano a paired keyboard connects, but its keys don't arrive yet.
 
 - [The start without a keyboard](#the-start-without-a-keyboard)
 - [/dev/bluetooth/nearby](#devbluetoothnearby)

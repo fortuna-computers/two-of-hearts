@@ -654,9 +654,9 @@ falls silent once it is ready.
 ## Bluetooth
 
 The driver `bt` (`platform/nano/bt.c`) is [`bluetooth.h`](drivers.md#bluetoothh) on the Nano, with
-NimBLE, IDF's Bluetooth LE library. NimBLE runs on the P4, and the radio is in [the C6](#the-c6). So far it
-turns the radio on and off and searches. It can't pair: `bluetooth_pair` gives `ERROR_NOT_SUPPORTED`, and
-`bluetooth_set_paired` takes only an empty list.
+NimBLE, IDF's Bluetooth LE library. NimBLE runs on the P4, and the radio is in [the C6](#the-c6). It turns the
+radio on and off, searches, pairs, and lets paired peers come back. A connected keyboard or mouse is only
+counted: what it sends isn't read yet.
 
 - **The device** `ESP32-C6 Bluetooth` appears when the C6 is ready, 1.9 s after the start, with the radio off.
   The module [bluetooth](bluetooth.md) then turns it on, unless its settings say no.
@@ -667,6 +667,18 @@ turns the radio on and off and searches. It can't pair: `bluetooth_pair` gives `
   name or kind becomes known, and then at most once a second. At most 64 are remembered; a new one takes the
   place of the one silent for longest.
 - **Kind.** A peer that says it has keys or a pointer (HID), but not what it is, counts as a keyboard.
+- **Pairing.** Only with a peer that a search has reported since the radio is on. A keyboard that can type the
+  number gets one to type; the others pair without it. It takes at most 50 s, plus up to 6 for undoing it. The
+  module hears of a failure only when nothing of it is left. Why it failed is in the log.
+- **Coming back.** The peers of the list are waited for all the time, also listening for 30 ms of every 300. One
+  counts as connected once the connection is encrypted with its keys. A connection that fails is tried again at once,
+  and after the third time in a row after 1 s.
+- **Limits.** 8 peers in the list, and 4 connected at once. With 4 connected nobody is waited for, and
+  `bluetooth_pair` gives `ERROR_NO_MEMORY`.
+- **Peers whose address changes with time.** The C6 recognizes only 5 of them, the first of the list. For each one more
+  NimBLE writes `pvcy_add_entry failed` in the log. Peers whose address stays the same aren't affected.
+- **A peer that has lost its key**, such as one that was paired with another computer since, isn't waited for again
+  until the next `bluetooth_set_paired`. The log says that it must be paired again.
 - **Memory.** The radio takes 35 KB of internal memory while it is on. With too little free, it starts but gets no answers from the C6.
 
 ```
@@ -680,15 +692,39 @@ turns the radio on and off and searches. It can't pair: `bluetooth_pair` gives `
 | Value | |
 |---|---|
 | `radio` | `waiting for the C6`, `off`, `starting`, `on`, `stopping` or `stuck` |
-| `searching` | whether the C6 is listening for peers |
+| `doing` | what the radio does: `nothing`, `pairing`, `calling a paired peer`, `searching` or `waiting for paired peers` |
+| `peers` | the paired ones: `name`, `connected`, and `signal` in dBm, read every 10 s |
 | `heard` | the advertisements that came, of all peers |
 | `lost` | those that came too fast |
+
+`do bt disconnect` disconnects all paired peers, for tests. They come back by themselves.
+
+### One thing at a time
+
+NimBLE can't search and connect at once, so the radio does only one of these, the first that is wanted:
+
+1. a pairing;
+2. a search. If it hears a paired peer that is away, it pauses for at most 5 s to connect to that one;
+3. waiting for the paired peers that aren't connected.
+
+The time of a search goes on while something else is done. One function decides, `follow_radio` in `bt.c`. It ends
+what the radio does and waits for NimBLE's event about that before it begins the next.
+
+### The keys of the paired peers
+
+Only the module keeps them. NimBLE has a copy in memory, which is made to match the list after each
+`bluetooth_set_paired` and each time the radio goes on. That happens while the radio does nothing else, since NimBLE
+ends a search or a wait to give the C6 a key.
+
+`keys` in `BluetoothPairing` is one byte for the format, 1, and then NimBLE's two structs of the peer: its keys and
+ours. Ours are empty if the peer asked for none, as the RK302. Keys of another size or format, or without the
+peer's long-term key, are refused with a line in the log, and the peer must be paired again.
 
 ### The threads of Bluetooth
 
 | Thread | What it does |
 |---|---|
-| `nimble_host` | NimBLE's own. It only puts what it heard into a queue of 64 (`bt-nimble.c`) |
+| `nimble_host` | NimBLE's own. It only puts what it heard into a queue of 64 (`bt-nimble.c`, `bt-link.c`) |
 | `bt` | takes from the queue, calls NimBLE, and sends all the events |
 | `bt-stop` | only while NimBLE stops, which could wait for ever |
 
@@ -704,6 +740,10 @@ driver is held during an event, but never while NimBLE is called.
 
 The test `bt` passes with nothing around. With other arguments, from a script as in [USB](#stopping): `watch`
 prints for 30 s what a search finds, and `dead` holds the C6 in reset during a search.
+
+The test `bt-pair` waits for invented peers, which never come. With `keyboard` it says, step by step, what to do with
+a real Bluetooth keyboard, and with `number` the same for one that can type the number. On the PC,
+`test/pc/bt-radio.c` tests all but NimBLE, with an invented radio.
 
 ## Network
 

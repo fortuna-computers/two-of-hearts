@@ -149,15 +149,13 @@ static Device *wait_device(void)
 static void test_off(Device *d)
 {
     BluetoothAddress nobody = { 0 };
-    BluetoothPairing pairing = { 0 };
 
     CHECK(bluetooth_search(d, 1) == ERROR_BAD_REQUEST);
     CHECK(bluetooth_stop_search(d) == ERROR_BAD_REQUEST);
     CHECK(bluetooth_set_on(d, false) == OK);
     CHECK(bluetooth_set_paired(d, NULL, 0) == OK);
     CHECK(bluetooth_set_paired(d, NULL, 1) == ERROR_BAD_REQUEST);
-    CHECK(bluetooth_set_paired(d, &pairing, 1) == ERROR_NOT_SUPPORTED);
-    CHECK(bluetooth_pair(d, &nobody, false) == ERROR_NOT_SUPPORTED);
+    CHECK(bluetooth_pair(d, &nobody, false) == ERROR_BAD_REQUEST);
 }
 
 static void test_on_and_off(Device *d)

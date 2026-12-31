@@ -1038,3 +1038,7 @@
   title: "The network's driver takes this side's address and port, on both platforms"
   parent: "7.15.11"
   done: 2026-12-31
+- id: "5.8.4"
+  title: "Nano: `bt` pairs, and paired peers come back"
+  parent: "5.8"
+  done: 2026-12-31
