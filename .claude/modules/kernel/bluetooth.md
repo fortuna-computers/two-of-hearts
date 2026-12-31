@@ -55,3 +55,10 @@ Behavior: `doc/internals/bluetooth.md`.
   - Pairing again puts the entry last. Why: the start without a keyboard forgets the oldest.
   - If the old list could only be read after the start, the first save puts it in front of the new one. Why: a passing fault of the NVRAM would otherwise lose the pairings.
   - The part shows `state` for each of `paired`, not `connected`. Why: the list also has those that are being paired, or failed.
+- **2026-12-30, How the start without a keyboard is built (7.16.3).** (Claude's picks.)
+  - A program's pairing ends the start's, which is tried again later. Why: the plan says that the program's goes first, and a neighbor's keyboard could otherwise hold it back for a minute.
+  - A keyboard that appears during the start's pairing ends it after 500 ms, and not if the driver said that the new one connected. Why: the keyboard's device has no address to tell them apart, and may come a little before the driver's event.
+  - After a pairing that worked, 10 s pass before another keyboard is tried. Why: its device may come later, and a second one would be paired meanwhile.
+  - With 8 paired, if all connect while the new one pairs, the oldest goes anyway. Why: the list holds 8, and without the new one there is no keyboard.
+  - The number of the start's pairing is in the log. Why: the log is one of the two places that say what to do. For programs' pairings it still isn't.
+  - Setting `state` to `search` forgets what failed before. Why: the user asked for a new search.
