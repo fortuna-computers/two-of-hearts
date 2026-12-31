@@ -537,7 +537,7 @@ Open:
 - To check by the rule of the thin layer: reading line by line, and a setting with its default.
 - Messages with a priority (`mq_send`), which our streams don't have, for Andre to decide; few programs use them, as far as Claude knows. POSIX's semaphores need the same as its conditions: 8.7.
 - Claude's proposal, not agreed yet: planning makes one task of each group, the basics and starting programs first, so what needs only those, such as the first shell, doesn't wait for the rest.
-- Being asked to stop: whether the library still calls a function of the program, or the program only reads its signals (Claude's proposal, asked on 2026-12-31).
+- Being asked to stop: all about signals should be somewhat like Unix (Andre, 2026-12-31). He also agreed to drop the function that the library calls, leaving only the reading of the signals; but Unix has such a function (the signal handler), so Claude asked again.
 - **Settings.** Claude's proposal, not agreed yet (to go through with the text on a screen, not by voice):
   - Reading: one call with the name and the default, one function for each type (`int`, text, yes or no, decimal). It never fails: without the card, or with a mistake in the file, the default comes. The cost: the program isn't told.
   - Saving: one call with the name and the value. Several at once: open, change them all, close, and they are saved together (a save takes about 0.1 s on the Nano).
