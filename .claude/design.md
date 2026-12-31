@@ -569,7 +569,7 @@ Open:
 Ours, written with "Our C library", above (DECISIONS "The first shell is our own"). In two steps (Andre, 2026-12-31):
 - **The first version** (11.10): much like DOS. It basically only runs commands, at first perhaps without scripts, not even as simple as `.BAT` files. It is mostly for testing. It has pipes and redirection (Andre). Editing the line with the arrows, and the earlier commands, are inside it, not in our C library (Andre). Why: this shell is temporary. Rejected: a function of the library that reads a line, for any program (Claude's pick).
 - **The basic commands** for resources, much like Unix's: `ls`, `cp`, `mv` and the like (Andre). In the first version they are all inside the shell (Andre). Rejected: each a program of its own, which the shell to keep could use too (Claude's pick). For planning: pipes and redirection must work with them too, as in `ls > list.txt`.
-- **The prompt** shows where the user is, the current resource, and ends with a symbol other than `$`, so that it is clearly not a Linux shell (Andre). The symbol is open. Rejected by Andre: a red heart. Claude's next proposal, not agreed yet: `>`, as in DOS.
+- **The prompt** shows where the user is, the current resource, and ends with a symbol other than `$`, so that it is clearly not a Linux shell (Andre). It is a red heart and then `>`: `♥>` (Andre, 2026-12-31). The font Fortuna has the heart. Rejected: `>` alone, as in DOS; the heart alone.
 - **The one to keep** (11.11): open. Andre finds the Unix shell old and its syntax odd, and will study what could take its place.
 
 Ideas for the second, none decided (from what Claude knows, not looked up):
