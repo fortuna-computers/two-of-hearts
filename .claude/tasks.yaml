@@ -143,6 +143,7 @@
           planned: true
           model: opus
           needs: ["4.3.2", "7.16.3"]
+          skipped: "The code is finished and passes every host test, but the board run it needs couldn't be done: \"dev 5.7.3\" held the board for all three waits of 55 minutes. Is the session \"dev 5.7.3\", which has held the board since 2026-12-30 18:25, still using it? Options: (a) it is: let it finish and release the board, then run 7.16.4 again from the saved branch; only the board run, the commit and the wrap-up are left (my pick); (b) it has ended: remove .claude/TEST.lock in the main folder, then the same; (c) commit 7.16.4 without a board run, and leave that check to the next full battery."
         - id: "7.16.5"
           title: "The same on the Nano, with the RK302: paired after BOOT without any keyboard, held close and 1 m away; back after a restart, awake and asleep; forgotten"
           planned: true
