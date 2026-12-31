@@ -270,6 +270,7 @@
           model: opus
           needs: ["14.4", "14.5", "14.15", "14.16"]
           conflicts_with: ["14.7"]
+          skipped: "Implemented, waits for your check: kshell on the monitor (look, cursor, closing, 800x600). Everything is built and tested. Only the look on the monitor is left, about 3 minutes at the Dell, with the OS of this branch on the board (`make nano-flash`) and `make nano-kshell` on the PC.\n\n1. Press BOOT. Kshell should be on the monitor at 960x540, with an empty border of one character all around. Type `help`, then `log`: the letters should be sharp, the colors right, and the cursor a green block that blinks (half a second on, half off).\n2. Type `exit`: the monitor should go black. Press BOOT again: kshell should be back, with no jump or shift of the picture. Repeat this a few times, since each opening used to shift the picture for a moment (fixed here).\n3. In kshell type `do graphics test_picture 800`. The test picture should show, and the terminal should say that kshell shows there again once it is closed and opened. Then `exit` and BOOT: kshell should show at 800x600.\n\nIf all is well, the task can be finished. If not, say what you saw and at which size."
         - id: "14.8.3"
           title: "Nano: the reason for a kernel crash, and then kshell, on the monitor"
           planned: true
