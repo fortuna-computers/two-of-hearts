@@ -561,11 +561,12 @@ The first program that runs when the computer starts (11.9). Ours, written with 
 - When the shell ends, by `exit` or a crash, init opens a new one at once. If it falls several times in a row, right after opening, init stops trying and shows the error on the screen (2026-12-31, Claude's proposal, Andre agreed). Why: the computer would open and close shells without end.
 - If the path in the setting doesn't exist, or its program falls several times in a row, init shows the error and opens the shell in `/rom/bin`. Only if that one falls so too does it stop trying (2026-12-31, Claude's proposal, Andre agreed). Why: one can always get in and correct the setting.
 - **`PATH`** gets its first value from init ("Shell", below), and the other programs inherit it in their `env`. Each can change its own, such as the shell, for itself and for what it starts from then on, as in Unix (Andre, 2026-12-31). The kernel passes no `env` by itself (`doc/internals/process.md`, `env` NULL is none), so the function of our C library that starts a program gives the caller's, unless told otherwise; and the library needs functions to read and change it.
+- After it stops trying, it waits for a key, and then tries all again, without restarting the computer (2026-12-31, Claude's proposal, Andre agreed). Kshell is still there with the board's button.
 - It is in the ROM, in `/rom/bin` (Andre), and only there (2026-12-31, Claude's proposal, Andre agreed). Why: the computer starts up to the shell also without a card, or with a bad one. The cost: changing init means writing the system to the board again. Rejected: looking on the card first, where a bad file could stop the computer from starting.
 
-Open:
+For planning:
 - The name and place of the setting.
-- How many times in a row is too many, and what the user can do after init stops trying.
+- How many times in a row is too many, and how soon after opening.
 - The name of its file (such as `/rom/bin/init.prog`), and how the kernel starts it. The examples in `doc/` that have `/rom/programs` (`doc/user/api.md`, `doc/internals/process.md`) change to `/rom/bin` when the folder exists.
 - Whether the first value of `PATH` can also be changed by a setting of init's. Provisional: no, it is only in init's code.
 

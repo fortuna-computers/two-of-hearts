@@ -273,6 +273,8 @@
       designed: true
     - id: "11.9"
       title: "Init: the first program, which opens the shell, and later the window manager"
+      designed: true
+      design: .claude/design.md
       model: opus
       needs: ["9.1"]
     - id: "11.10"
