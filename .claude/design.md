@@ -599,12 +599,12 @@ What shows a text program's output and gives it the keys (7.30). In discussion s
   - It is a block, a grid as `/dev/screen/pixels`: each position has a character, its color and that of the background, and a program changes through a pointer only those that it wants. The size and the cursor are settings beside it (2026-12-31, Claude's proposal, Andre agreed). Rejected: commands as text, such as "write this at row 5", easier to try by hand, but each change has to be made up and read. For planning: how the driver learns what changed, since not every driver reads the grid by itself.
 - **The resources** (Andre, 2026-12-31):
   - `/dev/screen/pixels`: a block with the pixels of the screen, to read and to write. In the text mode, writing does nothing.
+  - `/dev/screen/text`: a block with the characters and their colors (the grid, above). Works only in the text mode, as `pixels` only in the graphics mode. The terminal in full screen writes here (Claude's proposal, Andre agreed). Why: scrolling rewrites about 20 KB, not the whole picture, which through `copy` takes about 130 ms on the Nano (`modules/kernel/video.md`). Rejected: drawing the letters in `pixels`, one code for full screen and window.
   - `/dev/screen/settings`: width, height, number of colors and the like, to read and to write.
   - `/dev/screen/ptyN`: one for each terminal that is open, a stream. It carries text with codes and keys, not the grid of characters: that is between the terminal and what shows it.
 - **The terminal is a program** that talks to its pty, to the screen, to the keyboard and to the mouse. In the GUI, each terminal that opens creates a new pty too, but it draws, and gets keys and mouse, through the window manager (Andre, 2026-12-31). It has libvterm inside, which turns the codes into cells, and keys and mouse into codes.
 
 Open:
-- Whether the terminal, in full screen, writes characters in `/dev/screen/text` (above, agreed earlier the same day) or draws them in `/dev/screen/pixels`, of which Andre is unsure. Claude's proposal: `/dev/screen/text`. Drawing is one code for both cases, but scrolling moves the whole picture, and on the Nano a whole screen through `copy` takes about 130 ms, as faster copies disturb the video (`modules/kernel/video.md`).
 - Where the size, the echo and "whole lines or single keys" of each pty are, as it is a stream.
 - What init's setting has now that a terminal is between init and the shell ("Init", above): perhaps the terminal, with the shell as its argument. Also what init sees when the shell ends or falls: perhaps the terminal ends with it.
 - Who gives the terminal's folder (`input`, `output`, `settings`), and how a program knows its terminal.
