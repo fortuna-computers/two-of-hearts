@@ -504,6 +504,7 @@ What Andre wants from it (2026-12-31; the interview isn't done):
 - **Being asked to stop** (2026-12-31, Claude's proposal, Andre agreed): both sides are on `signals`, and no program sees its text.
   - A program can give the library a function, called when "stop" comes. It saves what it must, and decides whether the program ends or goes on. Without one, the program ends (DECISIONS "`signals` is one for the program, and the C library reads it").
   - To ask another program to stop, one function takes its number and writes the "stop". The shell does it for Ctrl+C.
+- **Sound, the notes** (2026-12-31, Claude's proposal, Andre agreed): the program opens the sound and gets a pointer, chooses an instrument by an enum (piano, flute, ...), then calls "play a note", with the note and its strength, and "let it go". It never sees the MIDI bytes. The rest of the sound (samples, files, volume) isn't discussed yet.
 - **The whole library is made at once** (Andre, 2026-12-31), all groups, since everything else will depend on it. Each group gets a test program that calls all its functions, for Andre to try on the bench: one that plays each function of the sound, for example. Rejected: each group when an application needs it (Claude's pick). The screen's group still waits for its module (14.9).
 
 Open:
