@@ -20,6 +20,7 @@
 #include "nano.h"
 #include "sd.h"
 #include "platform.h"
+#include "riscv/encoding.h"
 #include "riscv/rvruntime-frames.h"
 #include "usb.h"
 
@@ -114,11 +115,17 @@ static void print_functions(const RvExcFrame *fault)
     print("\n");
 }
 
+void (*crash_shown_for_test)(void);
+
+/* What the crashed kernel is doing. Each step may itself crash, and then platform_halt comes again. */
+static enum { NOTHING_YET, PRINTING, SHOWING, IN_KSHELL, KSHELL_CRASHED } step;
+
 /* Silent until somebody at the PC presses a key: perhaps nobody is there. */
 static _Noreturn void run_kshell(void)
 {
     char key;
 
+    step = IN_KSHELL;
     while (console_read(&key, 1) == 1) /* what came before the crash */
         ;
     print("press a key for kshell\n");
@@ -129,18 +136,33 @@ static _Noreturn void run_kshell(void)
         ;
 }
 
-/* Little may be left of the crashed thread's stack, or nothing. */
-static _Noreturn void run_kshell_on_new_stack(void)
+static _Noreturn void show_and_run_kshell(void)
+{
+    step = SHOWING;
+    kshell_show_crash();
+    if (crash_shown_for_test)
+        crash_shown_for_test();
+    run_kshell();
+}
+
+/* Little may be left of the crashed thread's stack, or nothing. With mret, since after a fault the
+ * processor is still in its handler, and there the next fault would stop it for good, without a word
+ * (a "lockup"). */
+static _Noreturn void run_on_new_stack(void (*run)(void))
 {
     static _Alignas(16) char stack[16 * 1024];
 
     esp_hw_stack_guard_monitor_stop(); /* it knows only the thread's stack */
-    /* The zeros end the list of functions, if kshell crashes too. */
-    __asm__ volatile("mv sp, %0\n"
+    /* The zeros end the list of functions, if the next step crashes too. In mstatus: afterwards in
+     * machine mode, and interrupts still off. */
+    __asm__ volatile("csrw mepc, %1\n"
+                     "csrc mstatus, %2\n"
+                     "csrs mstatus, %3\n"
+                     "mv sp, %0\n"
                      "li s0, 0\n"
                      "li ra, 0\n"
-                     "jr %1"
-                     : : "r"(stack + sizeof stack), "r"(run_kshell));
+                     "mret"
+                     : : "r"(stack + sizeof stack), "r"(run), "r"(MSTATUS_MPIE), "r"(MSTATUS_MPP));
     __builtin_unreachable();
 }
 
@@ -155,18 +177,20 @@ static void print_report(void)
 
 _Noreturn void platform_halt(void)
 {
-    static enum { NOTHING_YET, PRINTING, IN_KSHELL, KSHELL_CRASHED } before;
-
-    /* Each step may itself crash, and then comes here again. Only one thread is left. */
-    if (before == IN_KSHELL) {
-        before = KSHELL_CRASHED;
+    /* Only one thread is left. */
+    if (step == IN_KSHELL) {
+        step = KSHELL_CRASHED;
         print("\nkshell crashed too\n");
         print_report();
-    } else if (before == NOTHING_YET) {
-        before = PRINTING;
+    } else if (step == SHOWING) {
+        step = PRINTING;
+        print("\nthe screen crashed too\n");
         print_report();
-        before = IN_KSHELL;
-        run_kshell_on_new_stack();
+        run_on_new_stack(run_kshell);
+    } else if (step == NOTHING_YET) {
+        step = PRINTING;
+        print_report();
+        run_on_new_stack(show_and_run_kshell);
     }
     for (;;)
         ;

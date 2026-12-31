@@ -68,6 +68,11 @@ TextCell text_lines_cell(TextCell cell)
     return cell;
 }
 
+const uint8_t *text_lines_shape(TextCell cell)
+{
+    return shapes[cell.character];
+}
+
 /* What a cell needs for one line. */
 typedef struct {
     uint32_t bits;            /* of the shape's row, with the leftmost pixel in bit 7 */

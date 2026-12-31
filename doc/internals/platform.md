@@ -19,7 +19,8 @@ The calls go one way, except for a few that the platform makes:
 - `kernel_stop`, before a clean end, in a thread made with `thread_create`, because it waits
   for the drivers to stop;
 - `kernel_crash`, for errors the kernel can't go on after, such as a memory fault;
-- `kshell_crashed`, in `platform_halt`, with the other threads frozen;
+- `kshell_crashed`, and before it `kshell_show_crash` where it waits for a key, in `platform_halt`, with the other
+  threads frozen;
 - `kshell_ask`, when the user asks for [kshell](kernel-kshell.md), also from an interrupt.
 
 It also gives the list of its drivers, `platform_drivers` ([Drivers](drivers.md)).
@@ -958,9 +959,10 @@ _Noreturn void platform_halt(void);
 
 Stops everything. The PC prints the thread and the functions that led here. If somebody is at a
 terminal it then calls `kshell_crashed` ([kshell](kernel-kshell.md#after-a-kernel-crash)). It
-ends the emulator with `abort`: a shell sees status 134, and `gdb` stops there. The Nano calls
-`kshell_crashed` when a key arrives over the cable. The Nano prints
-the same, and the registers after a fault, then stops both cores until a reset: see
+ends the emulator with `abort`: a shell sees status 134, and `gdb` stops there.
+
+The Nano prints the same, and the registers after a fault. It then calls `kshell_show_crash`, which puts the reason on
+the monitor, and `kshell_crashed` when a key arrives over the cable. Both cores stay stopped until a restart: see
 [Nano](nano.md#crashes).
 
 ## threads_list

@@ -9,17 +9,20 @@
 #include "part.h"
 #include "platform.h"
 
-/* Kshell shows on the first screen whose driver can start the text mode again, and on the cable. */
-static void start_screen(void)
+/* The reason is being shown. Still true in kshell_crashed: that crashed too. */
+static bool showing;
+
+/* Opens the text mode on the first screen whose driver can start it again. False if there is none. */
+static bool start_screen(bool with_cable)
 {
     for (Part *part = part_next(NULL); part; part = part_next(part)) {
         Driver *driver = (Driver *)part; /* if it is one */
 
         if (part->is_driver && driver->type && strcmp(driver->type, "graphics") == 0 &&
-            view_open_crashed((GraphicsDriver *)driver))
-            return;
+            view_open_crashed((GraphicsDriver *)driver, with_cable))
+            return true;
     }
-    view_open_crashed(NULL);
+    return false;
 }
 
 /* The CRASH line is the last one of the log. */
@@ -57,9 +60,21 @@ static void show_title(void)
                           "restart starts again; help lists the commands.\n");
 }
 
+void kshell_show_crash(void)
+{
+    parts_crashed();
+    showing = true;
+    if (start_screen(false)) {
+        show_title();
+        view_print(COLOR_NORMAL, "Press a key in the PC's terminal for kshell.\n");
+    }
+    showing = false;
+}
+
 void kshell_crashed(void)
 {
     parts_crashed();
-    start_screen();
+    if (showing || !start_screen(true))
+        view_open_crashed(NULL, true);
     kshell_run(show_title);
 }

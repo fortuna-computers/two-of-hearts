@@ -2,7 +2,7 @@
 get_filename_component(NANO_ROOT ${CMAKE_CURRENT_LIST_DIR}/../.. ABSOLUTE)
 
 # The IDF components that platform/nano uses.
-set(NANO_REQUIRES bootloader_support bt esp_app_format esp_driver_gpio esp_driver_i2c esp_driver_i2s esp_driver_sdmmc esp_event esp_hal_sd esp_hal_systimer esp_hal_uart esp_hal_usb esp_hal_wdt esp_hosted esp_hw_support esp_lcd esp_mm esp_netif esp_partition esp_psram
+set(NANO_REQUIRES bootloader_support bt esp_app_format esp_driver_gpio esp_driver_i2c esp_driver_i2s esp_driver_sdmmc esp_event esp_hal_dma esp_hal_gpio esp_hal_lcd esp_hal_sd esp_hal_systimer esp_hal_uart esp_hal_usb esp_hal_wdt esp_hosted esp_hw_support esp_lcd esp_mm esp_netif esp_partition esp_psram esp_rom
                   esp_system esp_timer heap lwip nvs_flash riscv sdmmc)
 
 # Adds to the component all but the two main.c. Call it after idf_component_register.

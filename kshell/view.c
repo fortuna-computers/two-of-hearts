@@ -17,6 +17,8 @@ static bool screen_new;  /* it came, and display isn't open on it yet */
 static bool screen_open; /* display writes on it */
 static Display display;
 
+static bool cable_left_out; /* only after a crash, before kshell opens */
+
 /* After a crash there is only one thread, and the lock may be taken for ever. */
 static void lock_screen(void)
 {
@@ -177,12 +179,14 @@ void view_close(void)
     prepare_screen();
 }
 
-bool view_open_crashed(const GraphicsDriver *driver)
+bool view_open_crashed(const GraphicsDriver *driver, bool with_cable)
 {
     screen_open = driver && display_open_crashed(&display, driver) == OK;
     if (driver && !screen_open)
         return false;
-    cable_open();
+    cable_left_out = !with_cable;
+    if (with_cable)
+        cable_open();
     return true;
 }
 
@@ -245,7 +249,8 @@ void view_write(KshellColor color, const char *text, size_t size)
     if (screen_open)
         display_write(&display, color, text, size);
     unlock_screen();
-    cable_write(color, text, size);
+    if (!cable_left_out)
+        cable_write(color, text, size);
 }
 
 void view_print(KshellColor color, const char *text)
@@ -259,7 +264,8 @@ void view_move(unsigned column, unsigned row)
     if (screen_open)
         display_move(&display, column, row);
     unlock_screen();
-    cable_move(column, row);
+    if (!cable_left_out)
+        cable_move(column, row);
 }
 
 void view_restart_line(void)
@@ -268,7 +274,8 @@ void view_restart_line(void)
     if (screen_open)
         display_restart_line(&display);
     unlock_screen();
-    cable_restart_line();
+    if (!cable_left_out)
+        cable_restart_line();
 }
 
 void view_move_in_line(unsigned column)
@@ -277,5 +284,6 @@ void view_move_in_line(unsigned column)
     if (screen_open)
         display_move_in_line(&display, column);
     unlock_screen();
-    cable_move_in_line(column);
+    if (!cable_left_out)
+        cable_move_in_line(column);
 }

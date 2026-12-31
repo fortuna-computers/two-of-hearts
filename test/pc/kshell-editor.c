@@ -42,7 +42,7 @@ static void open_screen(unsigned columns, unsigned rows)
     shown.rows = rows;
     text_screen = &shown;
     quiet(true);
-    CHECK(view_open_crashed(&text_screen_driver));
+    CHECK(view_open_crashed(&text_screen_driver, true));
     quiet(false);
 }
 

@@ -909,7 +909,9 @@ Error (*crash_place_cursor)(unsigned column, unsigned row, bool visible);
 Optional crash calls, with no `Device`, locks, interrupts or memory allocation. They do as the
 calls of the [text mode](#the-text-mode) with the same names. `crash_open_text` starts the video
 again from zero, in the mode it had, or in the driver's first one if none was set; it needs no
-framebuffer. The other three answer `ERROR_BAD_REQUEST` if it wasn't called.
+framebuffer from the caller, but the pixels of the one there was may be lost. It answers `ERROR_GONE` if no mode was
+set and this driver can't start without one, as on the [Nano](nano.md#graphics). It can be called again, and then
+starts again. The other three answer `ERROR_BAD_REQUEST` if it wasn't called or didn't work.
 
 ## keyboard.h
 

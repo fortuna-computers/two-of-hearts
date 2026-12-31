@@ -244,6 +244,8 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 | `kernel/utilities/font.c`, `font.h` | Fortuna 7x14 |
 | `platform/nano/graphics.c`, `video.c`, `video.h`, `test-picture.c` | The Nano's driver, its signal and its test picture |
 | `platform/nano/text-lines.c`, `.h`, `test/nano/text-lines.c` | The Nano's lines of text, from the grid and a copy of the font in internal RAM |
+| `platform/nano/video-crash.c`, `.h` | The Nano's signal started again after a kernel crash, with registers only (14.8.3) |
+| `test/nano/signal-pins.h` | The signal read back at the pins, for the tests of the driver and of crashes |
 | `platform/shared/edid.c`, `.h` | What a monitor says about 960x540 and 800x600, from its EDID |
 | `bringup/vga-text/main/text.c`, `video.c` | Test firmware: the lines of text made in the video's interrupt, and the two signals (14.15) |
 | `bringup/vga-crash/main/crash-video.c`, `.h` | Test firmware: the video started again after a crash, with registers only, for 14.8.3 to take (14.8.1) |

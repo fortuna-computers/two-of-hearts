@@ -20,6 +20,10 @@
 #include "stream.h"
 #include "text-grid.h"
 
+#define TEXT_SCREEN_COLUMNS 40
+#define TEXT_SCREEN_ROWS 4
+#include "../kshell/text-screen.h"
+
 /* ---- The computers ---- */
 
 typedef struct Item Item;
@@ -172,8 +176,8 @@ static void crash_in_kshell(void)
     kernel_crash("first");
 }
 
-/* Is this text in kshell's picture, in red, at the start of a row? */
-static bool picture_has(const Snapshot *s, const char *wanted)
+/* Is this text in kshell's picture, in this color, at the start of a row? */
+static bool picture_has(const Snapshot *s, KshellColor color, const char *wanted)
 {
     unsigned columns = s->width / FONT_WIDTH - 2, rows = s->height / FONT_HEIGHT - 2;
     unsigned left = (s->width - columns * FONT_WIDTH) / 2;
@@ -188,8 +192,7 @@ static bool picture_has(const Snapshot *s, const char *wanted)
                 const uint8_t *shown =
                     s->rgb + ((top + row * FONT_HEIGHT + y) * s->width + left + x) * 3;
                 uint8_t bits = font_shape((unsigned char)wanted[x / FONT_WIDTH])[y];
-                const Color *c = &text_colors[bits & (0x80 >> x % FONT_WIDTH) ? COLOR_ERROR
-                                                                             : COLOR_BLACK];
+                const Color *c = &text_colors[bits & (0x80 >> x % FONT_WIDTH) ? color : COLOR_BLACK];
 
                 same = shown[0] == c->red && shown[1] == c->green && shown[2] == c->blue;
             }
@@ -210,7 +213,7 @@ static void *watch_picture(void *arg)
         if (!screen_crash_snapshot(&s))
             continue;
         /* The reason depends on the scenario. It is at 960x540, set before or by the crash. */
-        bool found = picture_has(&s, "The kernel crashed: ") && s.width == 960 && s.height == 540;
+        bool found = picture_has(&s, COLOR_ERROR, "The kernel crashed: ") && s.width == 960 && s.height == 540;
         free(s.rgb);
         if (found)
             break;
@@ -293,6 +296,86 @@ static void crash_with_hidden_framebuffer(void)
 {
     graphics_hide_framebuffer(true);
     crash_with_watcher();
+}
+
+/* ---- The reason shown before kshell, as on the Nano ---- */
+
+static void write_cable(const char *text)
+{
+    console_write(text, strlen(text));
+}
+
+static void log_crash_line(const char *format, ...)
+{
+    va_list args;
+
+    va_start(args, format);
+    log_crash(format, args);
+    va_end(args);
+}
+
+/* In place of kernel_crash, since this platform_halt doesn't call kshell_show_crash. */
+static void begin_crash(void)
+{
+    threads_freeze();
+    log_crash_line("reason %d", 42);
+}
+
+static void show_then_halt(void)
+{
+    Snapshot s;
+
+    begin_crash();
+    write_cable("<");
+    kshell_show_crash();
+    write_cable(">\n");
+    bool taken = screen_crash_snapshot(&s);
+    if (taken && picture_has(&s, COLOR_ERROR, "The kernel crashed: reason 42") &&
+        picture_has(&s, COLOR_NORMAL, "Press a key in the PC's terminal for kshell."))
+        write_cable("the picture has both\n");
+    if (taken)
+        free(s.rgb);
+    platform_halt();
+}
+
+static Error open_and_crash(unsigned *columns, unsigned *rows)
+{
+    (void)columns;
+    (void)rows;
+    write_cable("the screen opens\n");
+    write_to_null();
+    return OK;
+}
+
+static Error refuse_to_open(unsigned *columns, unsigned *rows)
+{
+    (void)columns;
+    (void)rows;
+    return ERROR_GONE;
+}
+
+/* The only screen of a computer without drivers. */
+static void show_on(Error (*open)(unsigned *columns, unsigned *rows))
+{
+    static GraphicsDriver bad;
+
+    bad = text_screen_driver;
+    bad.common = (Driver){ .part = { .name = "bad", .is_driver = true }, .type = "graphics" };
+    bad.crash_open_text = open;
+    part_register(&bad.common.part);
+    begin_crash();
+    kshell_show_crash();
+    platform_halt();
+}
+
+static void show_on_crashing_screen(void)
+{
+    show_on(open_and_crash);
+}
+
+static void show_on_refusing_screen(void)
+{
+    show_on(refuse_to_open);
 }
 
 static void run_crash(void *arg)
@@ -602,6 +685,39 @@ static void use_picture(void)
     close_terminal();
 }
 
+static void use_shown_reason(void)
+{
+    size_answer = wide;
+    start_with_terminal();
+    EXPECT("CRASH: reason 42\n");
+    EXPECT("<>\nthe picture has both\n");
+    try_commands("reason 42");
+    press_ctrl_c();
+    close_terminal();
+}
+
+static void use_only_cable(const char *reason)
+{
+    char line[128];
+
+    snprintf(line, sizeof line, "The kernel crashed: %s", reason);
+    size_answer = wide;
+    start_with_terminal();
+    EXPECT(line);
+    prompt();
+    type("heap\n");
+    EXPECT("total ");
+    prompt();
+    press_ctrl_c();
+    /* A second try would crash kshell too. */
+    const char *first = strstr(text, "the screen opens");
+    CHECK(!first || !strstr(first + 1, "the screen opens"));
+    close_terminal();
+}
+
+static void use_crashing_screen(void) { use_only_cable("memory fault at 0x0"); }
+static void use_refusing_screen(void) { use_only_cable("reason 42"); }
+
 static void use_kshell_open(void)
 {
     size_answer = wide;
@@ -778,6 +894,9 @@ static const Scenario scenarios[] = {
     { "no-mode", use_picture, crash_with_watcher, NO_KSHELL },
     { "kshell-open", use_kshell_open, crash_with_kshell_open, WHOLE },
     { "hidden-framebuffer", use_picture, crash_with_hidden_framebuffer, WHOLE },
+    { "shown-reason", use_shown_reason, show_then_halt, WHOLE },
+    { "crashing-screen", use_crashing_screen, show_on_crashing_screen, NO_DRIVERS },
+    { "refusing-screen", use_refusing_screen, show_on_refusing_screen, NO_DRIVERS },
     { "window", use_window, NULL, WHOLE },
     { "window-thread", use_window_thread, NULL, WHOLE },
     { "no-terminal", use_no_terminal, crash_by_call, WHOLE },

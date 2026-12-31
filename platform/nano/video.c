@@ -35,6 +35,7 @@
 #define SHIFTED_FRAMES 2 /* in a row, before it counts as shifted */
 #define START_MS 100
 #define BLINK_FRAMES 30 /* half a second */
+#define NOT_RUNNING (-1)
 
 /* Bit 0 of the color first: B0 to B3, G0 to G3, R0 to R3. */
 static const gpio_num_t color_pins[COLOR_PINS] = {
@@ -84,6 +85,7 @@ typedef struct {
 
 static esp_lcd_panel_handle_t panel; /* NULL: no signal */
 static const Signal *signal_now;     /* of the panel, or of the one being created */
+static atomic_int running = NOT_RUNNING; /* the VideoSignal, set last and cleared first */
 static unsigned buffers_per_frame;
 static int32_t buffer_cycles; /* the time that a buffer has. Signed, for end_frame's differences */
 
@@ -360,8 +362,10 @@ Error video_start(VideoSignal wanted)
     unsigned first = atomic_load(&frame);
     esp_err_t e = run_on_video_core(create_panel);
     if (idf_ok(e, "cannot start the video")) {
-        if (frames_come(first))
+        if (frames_come(first)) {
+            atomic_store(&running, (int)wanted);
             return OK;
+        }
         log_error("graphics", "the video doesn't run");
     }
     video_stop();
@@ -376,12 +380,23 @@ static void drive_low(gpio_num_t pin)
 
 void video_stop(void)
 {
+    atomic_store(&running, NOT_RUNNING);
     if (panel)
         ESP_ERROR_CHECK(run_on_video_core(delete_panel));
     for (int i = 0; i < COLOR_PINS; i++)
         drive_low(color_pins[i]);
     drive_low(HSYNC_PIN);
     drive_low(VSYNC_PIN);
+}
+
+bool video_runs(VideoSignal *which)
+{
+    int now = atomic_load(&running);
+
+    if (now == NOT_RUNNING)
+        return false;
+    *which = (VideoSignal)now;
+    return true;
 }
 
 void video_set_listener(Thread *t)

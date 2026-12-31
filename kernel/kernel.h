@@ -31,6 +31,10 @@ _Noreturn void kernel_restart_empty(void);
  * open. Before kshell_init it counts too. */
 void kshell_ask(void);
 
+/* After a kernel crash, with the other threads frozen: shows the reason on the screen, if it can, and
+ * nothing on the console. For a platform that waits for a key before kshell_crashed. */
+void kshell_show_crash(void);
+
 /* After a kernel crash the platform calls it, once, with the other threads frozen: kshell, on the
  * console and what is left of the screen. If it returns, the platform halts. */
 void kshell_crashed(void);

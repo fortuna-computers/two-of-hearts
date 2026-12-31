@@ -208,6 +208,10 @@ void sound_silence_crashed(void);
 /* True from the start of threads_freeze: no lock may be taken any more. */
 bool threads_frozen(void);
 
+/* Only for the tests: called after a kernel crash, once the reason is on the screen, before the wait for
+ * a key. NULL: nothing. */
+extern void (*crash_shown_for_test)(void);
+
 /* Set by fault.c when a fault ends in a kernel crash: the registers at that moment (IDF's
  * RvExcFrame). Otherwise NULL. */
 extern const void *fault_registers;

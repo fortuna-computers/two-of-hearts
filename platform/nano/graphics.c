@@ -1,5 +1,6 @@
 /* The driver graphics: the modes, what the monitor says of them, the pictures in the PSRAM, and the
- * copies, which a thread makes in small pieces, and the text mode. video.c makes the signal.
+ * copies, which a thread makes in small pieces, and the text mode, also after a kernel crash. video.c
+ * makes the signal, and after a crash video-crash.c.
  * Full description: doc/internals/nano.md "Graphics" */
 #include "devices/graphics.h"
 
@@ -15,6 +16,7 @@
 #include "test-picture.h"
 #include "text-grid.h"
 #include "text-lines.h"
+#include "video-crash.h"
 #include "video.h"
 
 #define STACK 8192 /* the module's event functions run on it */
@@ -61,6 +63,7 @@ static esp_ldo_channel_handle_t ldo;
 static bool running;             /* between start and stop */
 static const GraphicsMode *mode; /* NULL until the first graphics_set_mode */
 static Framebuffer framebuffer;
+static uint8_t *pictures_memory; /* what mem_alloc gave for it */
 static Job job;
 /* The text mode, open while grid.rows isn't 0. The cells are static, so in the internal memory, with
  * room for the larger of the two grids. The video's interrupt reads them without the lock. */
@@ -232,6 +235,14 @@ static Error list_modes(Device *d, GraphicsMode *list, unsigned size, unsigned *
 
 /* ---- The mode ---- */
 
+/* The first picture is where the DMA can read it after a crash. */
+static uint8_t *align_picture(uint8_t *memory)
+{
+    uintptr_t past = (uintptr_t)memory % VIDEO_CRASH_ALIGNMENT;
+
+    return past == 0 ? memory : memory + VIDEO_CRASH_ALIGNMENT - past;
+}
+
 static size_t picture_size(const GraphicsMode *m)
 {
     return (size_t)m->width * m->height;
@@ -245,20 +256,21 @@ static const GraphicsMode *find_mode(uint16_t w, uint16_t h, uint16_t colors)
     return NULL;
 }
 
-/* All 0, or NULL without memory. */
+/* Memory for align_picture, all 0, or NULL. */
 static uint8_t *new_pictures(size_t size)
 {
-    uint8_t *pixels = mem_alloc(size);
+    size += VIDEO_CRASH_ALIGNMENT - 1;
+    uint8_t *memory = mem_alloc(size);
 
     lock(&graphics_lock);
     bool on_screen = mode != NULL; /* the mode before this one */
     unlock(&graphics_lock);
-    for (size_t done = 0; pixels && done < size; done += PIECE_BYTES) {
-        memset(pixels + done, 0, size - done < PIECE_BYTES ? size - done : PIECE_BYTES);
+    for (size_t done = 0; memory && done < size; done += PIECE_BYTES) {
+        memset(memory + done, 0, size - done < PIECE_BYTES ? size - done : PIECE_BYTES);
         if (on_screen)
             rest();
     }
-    return pixels;
+    return memory;
 }
 
 /* Until a frame has taken the last change, so that nothing reads the picture before it. */
@@ -286,11 +298,12 @@ static void show_grid(const TextGrid *g)
     text_shows = g != NULL;
 }
 
-/* With the lock held. pixels: its pictures, which are the driver's from here on, also on an error.
+/* With the lock held. memory: of its pictures, which are the driver's from here on, also on an error.
  * On one the signal is gone and the driver asks for its restart; until then the old framebuffer stays,
  * since the module may be drawing there. */
-static Error change_mode(const GraphicsMode *wanted, unsigned pictures, uint8_t *pixels)
+static Error change_mode(const GraphicsMode *wanted, unsigned pictures, uint8_t *memory)
 {
+    uint8_t *pixels = align_picture(memory), *old = pictures_memory;
     const VideoSignal video_signal = (VideoSignal)(wanted - mode_list);
     Error e = OK;
 
@@ -315,12 +328,12 @@ static Error change_mode(const GraphicsMode *wanted, unsigned pictures, uint8_t 
         e = video_start(video_signal);
     }
     if (e != OK) {
-        mem_free(pixels);
+        mem_free(memory);
         driver_ask_restart(&graphics_driver.common);
         return e;
     }
 
-    mem_free(framebuffer.pixels);
+    pictures_memory = memory;
     framebuffer = (Framebuffer){
         .pixels = pixels,
         .second = pictures == 2 ? pixels + picture_size(wanted) : NULL,
@@ -329,6 +342,7 @@ static Error change_mode(const GraphicsMode *wanted, unsigned pictures, uint8_t 
     mode = wanted;
     width = wanted->width;
     height = wanted->height;
+    mem_free(old); /* last: a crash meanwhile finds the new ones */
     tell_memory();
     return OK;
 }
@@ -337,16 +351,16 @@ static Error change_mode(const GraphicsMode *wanted, unsigned pictures, uint8_t 
 static Error open_mode(const GraphicsMode *wanted, unsigned pictures, void (*draw)(void),
                        Framebuffer *out)
 {
-    uint8_t *pixels = new_pictures(picture_size(wanted) * pictures);
+    uint8_t *memory = new_pictures(picture_size(wanted) * pictures);
 
-    if (!pixels)
+    if (!memory)
         return ERROR_NO_MEMORY;
     lock(&graphics_lock);
     Error e = ERROR_GONE;
     if (running)
-        e = change_mode(wanted, pictures, pixels);
+        e = change_mode(wanted, pictures, memory);
     else
-        mem_free(pixels);
+        mem_free(memory);
     if (e == OK) {
         if (draw)
             draw();
@@ -524,6 +538,115 @@ static Error close_text(Device *d, bool *picture_kept)
     return good ? OK : ERROR_GONE;
 }
 
+/* ---- The text mode after a kernel crash: no locks, drivers or log ----
+ * There is no interrupt to make the lines, so the cells are drawn in the framebuffer, one byte per
+ * pixel, which the DMA then sends again and again. */
+
+#define CURSOR_INK 0 /* as in text-grid.c */
+#define CURSOR_PAPER 10
+
+static uint8_t *crash_picture; /* the framebuffer. NULL: crash_open_text didn't work */
+static uint8_t crash_colors[16];
+
+/* Some cells of one row. */
+static void draw_cells(unsigned column, unsigned row, unsigned count)
+{
+    const unsigned left = (grid.width - grid.columns * FONT_WIDTH) / 2 + column * FONT_WIDTH;
+    const unsigned top = (grid.height - grid.rows * FONT_HEIGHT) / 2 + row * FONT_HEIGHT;
+
+    for (unsigned y = 0; y < FONT_HEIGHT; y++) {
+        uint8_t *line = crash_picture + (top + y) * grid.width + left, *to = line;
+
+        for (unsigned i = column; i < column + count; i++) {
+            const TextCell cell = grid.cells[row * grid.columns + i];
+            const bool cursor = grid.cursor_visible && row == grid.cursor_row && i == grid.cursor_column;
+            const uint8_t ink = crash_colors[cursor ? CURSOR_INK : cell.ink];
+            const uint8_t paper = crash_colors[cursor ? CURSOR_PAPER : cell.paper];
+            const uint8_t bits = text_lines_shape(cell)[y];
+
+            for (unsigned x = 0; x < FONT_WIDTH; x++)
+                *to++ = bits & (0x80 >> x) ? ink : paper;
+        }
+        video_crash_write_back(line, count * FONT_WIDTH);
+    }
+}
+
+static Error crash_open_text(unsigned *columns, unsigned *rows)
+{
+    VideoSignal video_signal;
+    uint16_t converted[16];
+
+    crash_picture = NULL;
+    text_shows = false;
+    /* Also in the middle of a change, when the framebuffer is still the other mode's. */
+    if (!mode || !video_runs(&video_signal) || mode != &mode_list[video_signal])
+        return ERROR_GONE;
+    if (!mem_accessible(framebuffer.pixels, picture_size(mode), true))
+        return ERROR_NO_MEMORY;
+
+    convert(converted, text_colors, 16);
+    for (unsigned i = 0; i < 16; i++)
+        crash_colors[i] = video_crash_color(converted[i]);
+    text_grid_open(&grid, text_cells, mode->width, mode->height);
+    memset(framebuffer.pixels, crash_colors[0], picture_size(mode));
+
+    const char *problem = video_crash_start(framebuffer.pixels, picture_size(mode));
+    if (problem) {
+        static const char before[] = "graphics: the video doesn't start again: ";
+
+        console_write(before, sizeof before - 1);
+        console_write(problem, strlen(problem));
+        console_write("\n", 1);
+        return ERROR_NO_ANSWER;
+    }
+    crash_picture = framebuffer.pixels;
+    text_shows = true;
+    *columns = grid.columns;
+    *rows = grid.rows;
+    return OK;
+}
+
+static Error crash_write_text(unsigned column, unsigned row, const TextCell *cells, unsigned count)
+{
+    if (!crash_picture)
+        return ERROR_BAD_REQUEST;
+
+    Error e = text_grid_check(&grid, column, row, cells, count);
+    if (e != OK || count == 0)
+        return e;
+    for (unsigned i = 0; i < count; i++) {
+        const TextCell cell = text_lines_cell(cells[i]);
+        text_grid_write(&grid, column + i, row, &cell, 1);
+    }
+    draw_cells(column, row, count);
+    return OK;
+}
+
+static Error crash_scroll_text(unsigned rows)
+{
+    if (!crash_picture)
+        return ERROR_BAD_REQUEST;
+
+    Error e = text_grid_scroll(&grid, rows);
+    for (unsigned row = 0; e == OK && row < grid.rows; row++)
+        draw_cells(0, row, grid.columns);
+    return e;
+}
+
+static Error crash_place_cursor(unsigned column, unsigned row, bool visible)
+{
+    if (!crash_picture)
+        return ERROR_BAD_REQUEST;
+
+    const unsigned old_column = grid.cursor_column, old_row = grid.cursor_row;
+    Error e = text_grid_place_cursor(&grid, column, row, visible);
+    if (e == OK) {
+        draw_cells(old_column, old_row, 1);
+        draw_cells(column, row, 1);
+    }
+    return e;
+}
+
 /* ---- The action test_picture ---- */
 
 /* With the lock held. Unseen until the palette comes: all colors are black. */
@@ -612,7 +735,8 @@ static Error start(void)
     /* The framebuffer of before a restart is freed only here: when stop() runs, the module doesn't
      * know yet that the device is gone, and may be drawing. */
     lock(&graphics_lock);
-    mem_free(framebuffer.pixels);
+    mem_free(pictures_memory);
+    pictures_memory = NULL;
     framebuffer = (Framebuffer){ 0 };
     mode = NULL;
     job = (Job){ 0 };
@@ -671,8 +795,7 @@ static const Action actions[] = {
     { 0 },
 };
 
-/* What is left out answers ERROR_NOT_SUPPORTED: fill and the game rectangle (14.7), and the text mode
- * after a crash (14.8.3). */
+/* What is left out answers ERROR_NOT_SUPPORTED: fill and the game rectangle (14.7). */
 GraphicsDriver graphics_driver = {
     .common = { .part = { .name = "graphics", .lock = &graphics_lock, .values = values,
                           .actions = actions },
@@ -689,4 +812,8 @@ GraphicsDriver graphics_driver = {
     .scroll_text = scroll_text,
     .place_cursor = place_cursor,
     .close_text = close_text,
+    .crash_open_text = crash_open_text,
+    .crash_write_text = crash_write_text,
+    .crash_scroll_text = crash_scroll_text,
+    .crash_place_cursor = crash_place_cursor,
 };

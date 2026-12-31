@@ -76,7 +76,8 @@ typedef struct {
 
     /* Optional. The text mode after a kernel crash, with no locks, interrupts or memory
      * allocation. crash_open_text starts the video again from zero, in the mode it had, or in the
-     * driver's first one if none was set. */
+     * driver's first one if none was set. ERROR_GONE: no mode was set, and this driver can't start
+     * without one. */
     Error (*crash_open_text)(unsigned *columns, unsigned *rows);
     Error (*crash_write_text)(unsigned column, unsigned row, const TextCell *cells,
                               unsigned count);

@@ -221,5 +221,11 @@ crash:two           test/nano/crash.c   expects=the first of two | thread test, 
 crash:frozen        test/nano/crash.c   expects=0 checks failed | thread test, | look_after_freeze at | silent for 3 s
 crash:frozen-core1  test/nano/crash.c   expects=0 checks failed | thread core1, | look_after_freeze at | silent for 3 s
 crash:sound         test/nano/crash.c   expects=0 checks failed | crash_while_playing at
+crash:screen        test/nano/crash.c   expects=memory fault at 0x8 | write_to_8 at | 0 checks failed | silent for 3 s keys=tasks => test  | log => CRASH: memory fault at 0x8 | restart => Two of Hearts
+crash:screen-800    test/nano/crash.c   expects=memory fault at 0x8 | 0 checks failed keys=log => CRASH: memory fault at 0x8
+crash:screen-core1  test/nano/crash.c   expects=memory fault at 0x8 | thread core1, | 0 checks failed keys=log => CRASH: memory fault at 0x8
+crash:screen-none   test/nano/crash.c   expects=memory fault at 0x8 | 0 checks failed keys=log => CRASH: memory fault at 0x8
+crash:screen-mode   test/nano/crash.c   expects=memory fault at 0x8 | 0 checks failed keys=log => CRASH: memory fault at 0x8
+crash:screen-twice  test/nano/crash.c   expects=memory fault at 0x8 | the screen crashed too | crash_again at keys=log => CRASH: memory fault at 0x8
 crash:handler       test/nano/crash.c   expects=memory fault at 0x8 | thread program, | fault_in_handler at
 crash:handler-stack test/nano/crash.c   expects=stack overflow in thread program | use_all_stack at

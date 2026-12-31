@@ -6,7 +6,7 @@ while; the kernel goes on.
 
 In the [emulator](../internals/emulator.md) it shows the same on the computer's screen and in
 the terminal, and takes keys from both. On the [Nano](../internals/nano.md#kshell) it shows on the monitor
-and, over the cable, in a terminal of the PC; after a kernel crash so far only there.
+and, over the cable, in a terminal of the PC.
 
 ```
 Two of Hearts 62afaea, 0:12:31 since the start
@@ -75,8 +75,11 @@ there were too many to keep, the oldest are missing, and a line says how many.
 
 When the kernel crashes in an emulator that was started from a terminal, kshell opens by itself,
 on the terminal and on the screen. It also does if a program is connected to the emulator's
-[link](../internals/emulator.md#the-link). On the Nano it opens in `make nano-kshell` when a key is
-pressed.
+[link](../internals/emulator.md#the-link).
+
+On the Nano the reason shows on the monitor by itself, with `Press a key in the PC's terminal for kshell.` A key in
+`make nano-kshell` then opens kshell there and on the monitor. If the crash came before the first picture, or
+while the video mode was changing, the monitor has no signal, and all is only in the PC's terminal.
 
 ```
 Two of Hearts 62afaea, 0:12:31 since the start

@@ -432,7 +432,7 @@ copies.
 
 Both have 256 colors, a framebuffer, one or two pictures, a palette that changes and a
 [text mode](drivers.md#graphicsh), in which [kshell](../user/kshell.md#screen) shows. There is no
-`graphics_fill`, no game rectangle and no text mode after a crash yet. The signal begins with the first
+`graphics_fill` and no game rectangle yet. The signal begins with the first
 mode, which kshell sets at the start: a black picture.
 
 - **The picture** is in the PSRAM, one byte per pixel. Its colors have 12 bits, 4 for each of red, green
@@ -463,7 +463,14 @@ mode, which kshell sets at the start: a black picture.
 - **If the video doesn't start or stops**, `graphics_set_mode` answers `ERROR_NO_ANSWER`, or
   `ERROR_NO_MEMORY` if the internal memory isn't enough for the two buffers. The old mode is then gone too, and the
   driver asks for its restart.
-- **After a kernel crash** no interrupt comes, so the monitor shows the same 20 lines again and again.
+- **After a kernel crash** no interrupt comes to make the lines. So the
+  [crash calls](drivers.md#crash-calls-of-the-text-mode) draw the characters in the framebuffer, whose pixels
+  are lost, and start the signal again with the registers only (`platform/nano/video-crash.c`). From then on the DMA
+  sends the framebuffer again and again, without the processor. It has one byte per pixel, `00RRGGBB`: the 16 colors
+  of the text need only 2 bits for each of red, green and blue, and each bit goes to two pins. The cursor
+  is a steady block. If no mode was set, or the crash came while the mode was being changed, there is no signal, and
+  `crash_open_text` answers `ERROR_GONE`. If the hardware doesn't start again, the cable says which register.
+  For the DMA the framebuffer begins at a multiple of 128.
 - **The supply** of two color pins, GPIO 47 and 48, is the card's, LDO 4. Both drivers take it and neither gives it
   back. When the driver stops, all 14 pins stay at 0 V.
 
@@ -852,8 +859,9 @@ needs interfaces: it makes two that throw away all that is sent.
 What goes wrong in a program [ends only the program](#a-program-that-crashes). Whatever goes wrong in
 the kernel is a kernel crash: a call of `kernel_crash`, a memory
 fault, an invalid instruction, a stack that ran out, the misuse of a `Lock`, an `abort` or a
-failed `assert` of IDF, and interrupts blocked for 0.8 s. Both cores stop. The report ends with
-`press a key for kshell`, and then the board is silent. Any key sent over the cable, for example
+failed `assert` of IDF, and interrupts blocked for 0.8 s. Both cores stop. The report goes over the cable. Then
+the reason shows on the monitor, by [`kshell_show_crash`](kernel-kshell.md#after-a-kernel-crash), in the
+video mode that was set. The cable ends with `press a key for kshell`, and then the board is silent. Any key sent over the cable, for example
 in `make nano-kshell`, opens [kshell](../user/kshell.md#after-a-kernel-crash) there. A reset (the
 button, or `make nano-log`) starts the board again, as does kshell's `restart`.
 
@@ -862,7 +870,13 @@ into 2 KB below it, which every thread has only for this: they aren't in the siz
 function with more local variables than that can still damage the free memory.
 
 Kshell then runs in the thread and on the core that crashed, but on a stack of its own of 16 KB,
-since the thread's may have run out. If kshell crashes too, it says so, and only a reset helps.
+since the thread's may have run out. It gets there with `mret`, which ends the processor's handling of the first
+fault: inside it, a second fault stops the processor for good without a word. The monitor's text is written on that stack
+too. If this crashes, the
+cable says `the screen crashed too`, with another report, and kshell then opens only over the cable. If kshell
+crashes too, it says so, and only a reset helps.
+
+A crash at the start of the system, before kshell sets the first video mode, shows only on the cable.
 
 ```
 0.812 kernel: CRASH: memory fault at 0x8

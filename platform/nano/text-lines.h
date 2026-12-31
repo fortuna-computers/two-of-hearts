@@ -13,6 +13,9 @@ void text_lines_init(void);
  * is the character itself, so the empty cells of text_grid_open are right as they are. */
 TextCell text_lines_cell(TextCell cell);
 
+/* The FONT_HEIGHT rows of a cell of text_lines_cell, with the leftmost pixel in bit 7. */
+const uint8_t *text_lines_shape(TextCell cell);
+
 /* Line y: `width` pixels, 0x0RGB, at a whole word. For the video's interrupt. The grid begins at an
  * even pixel: at 960x540 there are 8 on its left and 7 on its right. */
 void text_lines_make(const TextGrid *grid, unsigned y, bool cursor_lit, uint16_t *out);

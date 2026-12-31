@@ -36,6 +36,10 @@ Error video_start(VideoSignal signal);
  * it returns. */
 void video_stop(void);
 
+/* Whether there is a signal, and which. False while it starts or ends. Takes no lock, and also works after a
+ * kernel crash. */
+bool video_runs(VideoSignal *which);
+
 /* Woken at each frame, once it has taken the changes below. NULL: nobody. */
 void video_set_listener(Thread *t);
 

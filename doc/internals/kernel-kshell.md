@@ -48,10 +48,15 @@ keyboard and at [`/dev/bluetooth/first_keyboard`](bluetooth.md#the-start-without
 ## After a kernel crash
 
 ```c fragment
-void kshell_crashed(void); /* kernel/kernel.h */
+void kshell_show_crash(void); /* kernel/kernel.h */
+void kshell_crashed(void);
 ```
 
-The platform calls it once, after its report, with the other threads frozen. `crash.c` calls
+A platform that waits for a key before kshell, as the Nano, first calls `kshell_show_crash`: the title
+with the reason, and `Press a key in the PC's terminal for kshell.`, only on the screen, and nothing on the cable. Without
+a screen it does nothing. If it crashes, `kshell_crashed` leaves the screen alone.
+
+The platform calls `kshell_crashed` once, after its report, with the other threads frozen. `crash.c` calls
 [`parts_crashed`](parts.md#parts_crashed), takes the first screen whose driver starts the
 [text mode](drivers.md#crash-calls-of-the-text-mode) with `crash_open_text`, and runs the same loop, in the
 thread that crashed. `part_after_crash` is what tells the two ways apart:

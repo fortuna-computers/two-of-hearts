@@ -347,7 +347,7 @@ The driver of the type `graphics` (DECISIONS "The driver is `graphics`, the modu
 - The driver calls the kernel at every frame, so games and animations keep pace with the monitor.
 - Colors are given as 24-bit RGB; the driver rounds them to what it has (12 bits on the Nano).
 - There is only one framebuffer, and it belongs to the driver, which gets its memory from the kernel's memory function, so it is counted in one place.
-- Kshell uses the text mode, also after a crash (`modules/kernel/video.md` "Decisions"). On the Nano after a crash only from 14.8.3 on.
+- Kshell uses the text mode, also after a crash (`modules/kernel/video.md` "Decisions").
 - `/dev/screen/pixels` is the framebuffer being shown; without one it doesn't exist (`modules/kernel/video.md` "`/dev/screen/pixels` (14.9)").
 - Standard settings: `width`, `height`, `colors` and `modes` (the last two read-only). The palette is a block, `/dev/screen/palette` (`modules/kernel/video.md` "The palette is a block"): with 14.9 the driver gives its address, in the hardware's own format.
 - With a full-screen game running, opening kshell changes to the text mode, and closing it changes back. Whether the picture underneath stays by itself depends on the driver; on the Nano it does.
@@ -757,7 +757,6 @@ How it reaches things (DECISIONS "How kshell reaches things"):
 
 - If a call runs out of time (the kernel is stuck but didn't crash), kshell offers to switch to the crashed way.
 - **Display**: kshell gives characters to the driver's text mode, and closing it goes back to the mode that was there (`modules/kernel/video.md` "Decisions"). The crash message and the start of the system show the same way.
-- To test: that the display survives a kernel crash. The palette is looked up by the CPU in the video's interrupt, so that interrupt has to keep running, or the video be started again.
 
 ### Log
 

@@ -161,9 +161,9 @@ bool view_look_key(KshellKey *key); /* the same, but never waits */
 bool view_read_key(KshellKey *key); /* nor touches the screen: without KEY_NEW_SCREEN */
 
 /* In place of view_open after a kernel crash: from now on no lock and no device is used, and keys
- * come only from the cable. driver NULL: there is no screen. False, with nothing done, if the
- * driver's text mode doesn't open. */
-bool view_open_crashed(const GraphicsDriver *driver);
+ * come only from the cable. driver NULL: there is no screen. Without with_cable nothing goes to the
+ * cable. False, with nothing done, if the driver's text mode doesn't open. */
+bool view_open_crashed(const GraphicsDriver *driver, bool with_cable);
 
 /* Whether kshell sets 960x540 on a screen with these modes and none set; otherwise 800x600. */
 bool view_accepts_wide(const GraphicsMode *modes, unsigned count);
