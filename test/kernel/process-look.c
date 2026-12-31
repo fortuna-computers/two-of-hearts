@@ -91,6 +91,15 @@ static void test_waits(void)
 
 /* ---- Locks ---- */
 
+/* Whether it waits for a thing, and no longer in the wait that began at since_us. From one look: between the
+ * two waits it has none, and since_us is 0. */
+static bool waits_since_other(int number, int thread, uint64_t since_us)
+{
+    ProcessThreadDetails details = thread_of(number, thread);
+
+    return details.wait == THREAD_WAITS_THING && details.since_us != since_us;
+}
+
 static void test_locks(void)
 {
     static const Process own = { .name = "own", .number = 77 }; /* not on the list: as if it had ended */
@@ -111,7 +120,7 @@ static void test_locks(void)
     /* It gives one back, and waits again for the same pipe. */
     uint64_t since_us = thread_of(s.number, 1).since_us, sent_us = time_now_us();
     send_byte();
-    WAIT_SOON(thread_of(s.number, 1).wait == THREAD_WAITS_THING && thread_of(s.number, 1).since_us != since_us);
+    WAIT_SOON(waits_since_other(s.number, 1, since_us));
     CHECK(thread_of(s.number, 1).since_us >= sent_us);
     CHECK(locks_of(s.number, 1, &file_locked, &other_locked) == 1 && file_locked);
 
