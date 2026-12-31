@@ -212,6 +212,8 @@
       needs: ["7.8", "7.15.11", "8.2", "8.7"]
     - id: "9.3"
       title: "C compiler"
+    - id: "9.4"
+      title: "Aseembler"
 - id: "10"
   title: Program libraries
   subtasks:
