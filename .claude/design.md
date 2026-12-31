@@ -503,6 +503,12 @@ What Andre wants from it (2026-12-31; the interview isn't done):
 
 Open:
 - What each of the other groups has, and which resources stay open.
+- **Settings.** Claude's proposal, not agreed yet (to go through with the text on a screen, not by voice):
+  - Reading: one call with the name and the default, one function for each type (`int`, text, yes or no, decimal). It never fails: without the card, or with a mistake in the file, the default comes. The cost: the program isn't told.
+  - Saving: one call with the name and the value. Several at once: open, change them all, close, and they are saved together (a save takes about 0.1 s on the Nano).
+  - Back to the default: removes what the user chose.
+  - The library finds the program's own settings by its name, so the program doesn't say where they are.
+  - Those of the computer (volume, keyboard layout) are in the groups of the devices.
 - For planning, the safe writing: a file that takes another's place is a new one, so its marks are lost, and who has the old one open goes on with it. The kernel's `replace` (`doc/internals/folder.md` "Files that are open") has neither problem, but no call gives it to programs.
 - Locks: Claude's proposal, not agreed yet: those between threads go with the threads, those between programs with communication.
 - The order. Claude's proposal, not agreed yet: for the shell, first the basics and starting programs; the rest when an application needs it.
