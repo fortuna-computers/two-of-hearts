@@ -601,18 +601,20 @@ What shows a text program's output and gives it the keys (7.30). In discussion s
   - `/dev/screen/pixels`: a block with the pixels of the screen, to read and to write. In the text mode, writing does nothing.
   - `/dev/screen/text`: a block with the characters and their colors (the grid, above). Works only in the text mode, as `pixels` only in the graphics mode. The terminal in full screen writes here (Claude's proposal, Andre agreed). Why: scrolling rewrites about 20 KB, not the whole picture, which through `copy` takes about 130 ms on the Nano (`modules/kernel/video.md`). Rejected: drawing the letters in `pixels`, one code for full screen and window.
   - `/dev/screen/settings`: width, height, number of colors and the like, to read and to write.
-  - `/dev/screen/ptyN`: a folder for each terminal that is open (Claude's proposal, Andre agreed), the one of DECISIONS "A terminal is a standard folder", now with a fixed place:
-    - `input`: a stream with what is typed, which the shell reads.
-    - `output`: a stream with what the shell writes, text with codes, which the terminal reads.
-    - `settings`: a database with `columns`, `rows`, `echo` and `lines` (whole lines or single keys).
-    - Why two streams: they are the kernel's ordinary ones, and a test can type into one and read the other. Rejected: one stream, as in Linux, which needs a new kind with two ends, and a rule about who has which. The grid of characters isn't here: that is between the terminal and what shows it.
+- **A pty is a folder in the terminal's own `shared`**, `/proc/7/shared/pty1` (2026-12-31, Claude's proposal, Andre agreed): the one of DECISIONS "A terminal is a standard folder". Andre saw that ptys have nothing to do with `/dev/screen`, where they were at first. No kernel module is needed for them (`doc/internals/ipc.md`). It has:
+  - `input`: a stream with what is typed, which the shell reads.
+  - `output`: a stream with what the shell writes, text with codes, which the terminal reads.
+  - `settings`: a database with `columns`, `rows`, `echo` and `lines` (whole lines or single keys).
+  - Why two streams: they are the kernel's ordinary ones, and a test can type into one and read the other. Rejected: one stream, as in Linux, which needs a new kind with two ends, and a rule about who has which. The grid of characters isn't here: that is between the terminal and what shows it.
+  - It ends with the terminal, even by a crash, and who reads or writes its streams gets `ERROR_GONE`. An editor subscribes to `settings` to hear of a new size.
+  - Rejected: `/shared/pty1`, a shorter path and all in one place, but it would stay after a crash of the terminal, with a shell that waits for ever.
 - **The terminal is a program** that talks to its pty, to the screen, to the keyboard and to the mouse. In the GUI, each terminal that opens creates a new pty too, but it draws, and gets keys and mouse, through the window manager (Andre, 2026-12-31). It has libvterm inside, which turns the codes into cells, and keys and mouse into codes.
-- **A program finds its terminal by a variable in `env`**, `TERMINAL=/dev/screen/pty1` (2026-12-31, Claude's proposal, Andre agreed). The terminal gives it to the shell, and the rest inherit it, as `PATH`. A call of our C library reads it, and the POSIX layer can make `/dev/tty` from it. Rejected: the kernel remembering each program's pty, as Linux does: it can't be lost or wrong, but it is one more thing in the kernel.
-- **Creating a pty** (Andre, 2026-12-31): at the low level, by creating its files, as is done in `/shared` and `/net`; our C library has a function that creates one. The function chooses the number, and tries the next if another program took it. Rejected: a special path, `new_pty`, whose opening creates one (Claude's pick). For planning: one entry in `/dev/screen` should create the three together, so that no pty is half made.
+- **A program finds its terminal by a variable in `env`**, `TERMINAL=/proc/7/shared/pty1` (2026-12-31, Claude's proposal, Andre agreed). The terminal gives it to the shell, and the rest inherit it, as `PATH`. A call of our C library reads it, and the POSIX layer can make `/dev/tty` from it. Rejected: the kernel remembering each program's pty, as Linux does: it can't be lost or wrong, but it is one more thing in the kernel.
+- **Creating a pty** (Andre, 2026-12-31): at the low level, by creating its files; our C library has a function that does it. Rejected: a special path, `new_pty`, whose opening creates one (Claude's pick).
 
 Open:
-- What init's setting has now that a terminal is between init and the shell ("Init", above): perhaps the terminal, with the shell as its argument. Also what init sees when the shell ends or falls: perhaps the terminal ends with it.
-- When a pty ends. Claude's proposal, asked on 2026-12-31: when the program that created it removes it or ends, even by a crash; the shell's next read then says that nothing more is coming.
+- What init's setting has now that a terminal is between init and the shell ("Init", above). Claude's proposal, asked on 2026-12-31: a command, a path with arguments, by default `/rom/bin/terminal /rom/bin/shell`; the terminal opens what its argument says, and ends when that ends, with the same result, so init's rules for a shell that ends or falls hold as they are.
+- Who turns Ctrl-C into a stop, and for which programs.
 - How much text above the screen is kept.
 
 ### POSIX layer
