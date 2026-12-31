@@ -205,6 +205,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 | `platform/pc/graphics.c` | The emulator's driver |
 | `platform/shared/text-grid.c`, `.h` | The grid of the text mode, and its picture a line at a time |
 | `kernel/utilities/font.c`, `font.h` | Fortuna 7x14 |
+| `platform/shared/edid.c`, `.h` | What a monitor says about 960x540 and 800x600, from its EDID |
 | `bringup/vga-text/main/text.c`, `video.c` | Test firmware: the lines of text made in the video's interrupt, and the two signals (14.15) |
 
 ## Decisions
@@ -309,6 +310,8 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 - **2026-12-30, What the driver supports: 960x540, and 320x240 on both shapes of monitor.** (Andre.) 960x540 because it was tested (2.2.4, 2.2.5). Games are always 320x240, for now: at 2x on a 640x480 signal on 4:3, and at 2x inside 960x540 on widescreen, with black bars all around. Why: one size for every game, sharp pixels, and no change of signal on widescreen when a game opens. Rejected: inside 848x480 (bars only at the sides, but not sharp on a 1080p monitor); 360x270 (an unusual size that doesn't fill 4:3). Replaces the game mode of 320x180.
 
 - **2026-12-30, Other video hardware may be much more modest, or better.** (Andre.) The minimum isn't defined; perhaps 320x200 with 2 bits per pixel, if it doesn't make much extra work. Some day 1024x768 with 16 bits, perhaps with an FPGA. Neither is to be supported now, only kept in mind; 16 bits, which has no palette and changes all the drawing code, waits for that hardware.
+
+- **2026-12-30, Reading the preferred size (14.16.1).** (Claude.) An interlaced one counts with its lines doubled, as the shape is that of the whole picture; one with a width or a height of 0 counts as none.
 
 ## Open design questions
 
