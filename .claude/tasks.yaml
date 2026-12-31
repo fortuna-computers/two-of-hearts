@@ -246,6 +246,10 @@
     - id: "11.8"
       title: "Coreutils"
       designed: true
+    - id: "11.9"
+      title: "Init: the first program, which opens the shell, and later the window manager"
+      model: opus
+      needs: ["9.1"]
 - id: "14"
   title: Screen and graphics
   subtasks:

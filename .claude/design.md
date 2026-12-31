@@ -516,6 +516,15 @@ Open:
 
 The POSIX layer is built on it, and `printf`, `malloc` and `strlen` come from musl (8.2; DECISIONS "The POSIX layer is built on our own library").
 
+### Init
+
+The first program that runs when the computer starts (11.9). Ours, written with "Our C library", above.
+- In the long run it starts the window manager, which opens everything else. Until there is one, it opens the shell (Andre, 2026-12-31).
+
+Open:
+- What it does when the shell or the window manager ends or crashes.
+- How the kernel finds and starts it.
+
 ### POSIX layer
 
 Only for ported programs and libraries; what is written for this system never uses it (DECISIONS "The POSIX layer is only for ported software"). Our own programs use "Our C library", above.
