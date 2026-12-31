@@ -153,6 +153,11 @@
       title: "Shared libraries: a program names them, and the kernel loads them with it"
       model: opus
       needs: ["7.8"]
+    - id: "8.6"
+      title: "Shared libraries: running programs share one copy of the code in memory"
+      model: opus
+      needs: ["8.2", "8.5"]
+      later: true
 - id: "9"
   title: C compiler and SDK
   subtasks:
