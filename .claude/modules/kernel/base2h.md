@@ -17,6 +17,8 @@ Nothing is built yet, except `library/beep.c`. 9.1.1 begins the map, and each ta
   - Code in `library/res2h/` and `library/base2h/`, one header for each group (`base2h/sound.h`) and `base2h.h` for all. `beep()` becomes `b2h_sound_beep()`.
   - Documentation in a new folder, `doc/developer/`, a page for each header.
   - A try-out program for each group, started with `scripts/pc-link.py run`, which says what should be seen or heard.
+  - The try-out programs print with a small helper of the tests, `say`, with only `%d` and `%s`. Why: `printf` comes after all of 9.1 (DECISIONS "Our library is built first, then the C library"). It never goes into a library.
+  - The types that programs share with the kernel are in a header of their own, `kernel/program-types.h`. Why: the kernel's headers also declare functions that a program can't call.
   - The end of a child is told both to `b2h_process_wait` and to who reads signals. Why: as in Unix. Waiting for what isn't a child is `ERROR_NOT_FOUND`.
   - `B2hFileType` also has stream, block and database. Why: a listing of `/dev` or `/shared` has them.
   - A key is a number: the character printed on it, or a name such as `B2H_KEY_ENTER`.

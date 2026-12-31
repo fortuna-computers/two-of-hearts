@@ -232,6 +232,7 @@
       subtasks:
         - id: "9.1.1"
           title: "`res2h`: streams, blocks, databases, waiting and locks"
+          planned: true
           model: opus
           needs: ["8.2.2"]
         - id: "9.1.2"
