@@ -527,7 +527,9 @@ static bool read_line(void)
 
     line_set(&line, "");
     for (;;) {
-        line_show(&line, COLOR_TITLE, path_prompt(view_columns()));
+        /* Red: the kernel is dead. */
+        line_show(&line, part_after_crash() ? COLOR_ERROR : COLOR_PROMPT,
+                  path_prompt(view_columns()));
         before = key;
         key = wait_line_key();
         if (key == KEY_ENTER)

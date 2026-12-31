@@ -76,19 +76,25 @@ static void show_part_line(Part *part, int name_width)
     part_counts(part, &counts);
     if (part_value_find(part, "state", &value))
         read_as_text(&value, &data, text);
-    KshellColor color = status.phase == PART_FAILED ? COLOR_ERROR : COLOR_NORMAL;
-    kshell_print(color, "%-*s  %-10s  %5u error%-1s  %5u restart%s", name_width, part->name, text,
-                 counts.errors, counts.errors == 1 ? "" : "s", counts.restarts,
-                 counts.restarts == 1 ? "" : "s");
-    if (status.phase == PART_FAILED && status.cause)
-        kshell_print(color, "  why: %s failed", status.cause->name);
-    else if (status.phase == PART_FAILED)
-        kshell_print(color, "  why: %s", error_text(status.error));
+    /* A part that failed is all in red. */
+    bool failed = status.phase == PART_FAILED;
+    KshellColor state_color = status.phase == PART_WORKING ? COLOR_GOOD : COLOR_NORMAL;
+    kshell_print(failed ? COLOR_ERROR : COLOR_NAME, "%-*s  ", name_width, part->name);
+    kshell_print(failed ? COLOR_ERROR : state_color, "%-10s", text);
+    kshell_print(failed ? COLOR_ERROR : counts.errors ? COLOR_WARNING : COLOR_NORMAL,
+                 "  %5u error%-1s", counts.errors, counts.errors == 1 ? "" : "s");
+    kshell_print(failed ? COLOR_ERROR : counts.restarts ? COLOR_WARNING : COLOR_NORMAL,
+                 "  %5u restart%s", counts.restarts, counts.restarts == 1 ? "" : "s");
+    if (failed && status.cause)
+        kshell_print(COLOR_ERROR, "  why: %s failed", status.cause->name);
+    else if (failed)
+        kshell_print(COLOR_ERROR, "  why: %s", error_text(status.error));
     if (counts.errors > 0 && part_value_find(part, "last_error_time", &value)) {
         read_as_text(&value, &data, text);
-        kshell_print(color, "  last: %s, %s", error_text(counts.last_error), text);
+        kshell_print(failed ? COLOR_ERROR : COLOR_WARNING, "  last: %s, %s",
+                     error_text(counts.last_error), text);
     }
-    kshell_print(color, "\n");
+    kshell_print(failed ? COLOR_ERROR : COLOR_NORMAL, "\n");
 }
 
 static void show_parts(void)
@@ -137,11 +143,12 @@ static void show_list(const PartValue *list, int name_width, int value_width)
         count++;
     snprintf(text, sizeof text, "%s%u item%s", status == ITEM_TOO_MANY ? "more than " : "", count,
              count == 1 ? "" : "s");
+    kshell_print(COLOR_NORMAL, "  ");
+    kshell_print(COLOR_NAME, "%-*s", name_width, row->name);
     if (row->help)
-        kshell_print(COLOR_NORMAL, "  %-*s  %-*s  %s\n", name_width, row->name, value_width, text,
-                     row->help);
+        kshell_print(COLOR_NORMAL, "  %-*s  %s\n", value_width, text, row->help);
     else
-        kshell_print(COLOR_NORMAL, "  %-*s  %s\n", name_width, row->name, text);
+        kshell_print(COLOR_NORMAL, "  %s\n", text);
     for (unsigned i = 0; i < count; i++) {
         if (part_value_item(list, i, data, ITEM_FIELDS) != ITEM_OK)
             return; /* some went away meanwhile */
@@ -171,8 +178,9 @@ static void show_value(const PartValue *value, int name_width, int value_width)
         value_normal_limits(row, limits, sizeof limits);
     if (normal && !row->help)
         value_width = 0; /* nothing comes after it */
-    kshell_print(color, "%c %-*s  %-*s", can_change(row) ? '*' : ' ', name_width, row->name,
-                 value_width, text);
+    kshell_print(color, "%c ", can_change(row) ? '*' : ' ');
+    kshell_print(normal ? COLOR_NAME : color, "%-*s", name_width, row->name);
+    kshell_print(color, "  %-*s", value_width, text);
     if (!normal)
         kshell_print(color, "  %s", limits);
     if (row->help)
@@ -210,7 +218,8 @@ static bool show_actions(Part *part)
     const Action *action;
 
     for (unsigned n = 0; (action = part_action_at(part, n)) != NULL; n++) {
-        kshell_print(COLOR_NORMAL, "  do %s %s", part->name, action->name);
+        kshell_print(COLOR_NORMAL, "  do %s ", part->name);
+        kshell_print(COLOR_NAME, "%s", action->name);
         for (const Value *row = action->arguments; row && row->type != VALUE_END; row++) {
             snprintf(text, sizeof scratch.text, "%s", row->name);
             for (char *c = text; *c; c++)

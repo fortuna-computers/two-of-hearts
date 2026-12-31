@@ -64,6 +64,12 @@ static const char *stack_text(const ThreadInfo *t, Text text)
     return text;
 }
 
+/* As "check" sees it; unknown is not: both are 0. */
+static KshellColor stack_color(const ThreadInfo *t)
+{
+    return t->stack_used * 100 > t->stack * MOST_STACK ? COLOR_ERROR : COLOR_NORMAL;
+}
+
 static const char *priority_text(int priority)
 {
     switch (priority) {
@@ -101,9 +107,10 @@ static void run_tasks(unsigned count, char **words)
         if (t->cpu_us != CPU_TIME_UNKNOWN && now > 0)
             snprintf(percent, sizeof percent, "%u.%u", (unsigned)(t->cpu_us * 100 / now),
                      (unsigned)(t->cpu_us * 1000 / now % 10));
-        kshell_print(COLOR_NORMAL, "%-15s  %-14s  %12s  %6s  %s\n", t->name,
-                     priority_text(t->priority), time_text(t->cpu_us, time), percent,
-                     stack_text(t, stack));
+        kshell_print(COLOR_NAME, "%-15s  ", t->name);
+        kshell_print(COLOR_NORMAL, "%-14s  %12s  %6s  ", priority_text(t->priority),
+                     time_text(t->cpu_us, time), percent);
+        kshell_print(stack_color(t), "%s\n", stack_text(t, stack));
     }
     if (more > 0)
         kshell_print(COLOR_NORMAL, "and %zu more\n", more);
@@ -153,9 +160,11 @@ static void show_program_line(const ProcessInfo *p, const ThreadInfo *t)
 {
     Text time, stack;
 
-    kshell_print(COLOR_NORMAL, "%6d  %-31s  %12s  %s%s\n", p->number, p->name,
-                 time_text(p->cpu_us, time), stack_text(t, stack),
-                 p->module ? "  kernel" : p->ending ? "  ending" : "");
+    kshell_print(COLOR_NORMAL, "%6d  ", p->number);
+    kshell_print(COLOR_NAME, "%-31s", p->name);
+    kshell_print(COLOR_NORMAL, "  %12s  ", time_text(p->cpu_us, time));
+    kshell_print(stack_color(t), "%s", stack_text(t, stack));
+    kshell_print(COLOR_NORMAL, "%s\n", p->module ? "  kernel" : p->ending ? "  ending" : "");
 }
 
 /* ---- "ps 12" ----
@@ -166,37 +175,48 @@ static void show_program_line(const ProcessInfo *p, const ThreadInfo *t)
 #define INDENT "            "
 #define THING_COLUMNS 20 /* a longer path only moves the type */
 
+static void show_label(const char *label)
+{
+    kshell_print(COLOR_DIM, LABEL, label);
+}
+
 static void show_damaged(const char *label)
 {
-    kshell_print(COLOR_NORMAL, LABEL, label);
+    show_label(label);
     kshell_print(COLOR_ERROR, "damaged from here on\n");
 }
 
 /* The program chose these texts, so they may have what would move the cursor. */
-static void show_field(const char *label, const char *text)
+static void show_field(const char *label, KshellColor color, const char *text)
 {
     char shown[LOOK_PATH_SIZE];
 
     snprintf(shown, sizeof shown, "%s", text);
     path_hide_controls(shown);
-    kshell_print(COLOR_NORMAL, LABEL "%s\n", label, shown);
+    show_label(label);
+    kshell_print(color, "%s\n", shown);
 }
 
 static void show_state(const ProcessInfo *p, LookResult looked, const ProcessDetails *details)
 {
-    if (p->ending)
-        kshell_print(COLOR_NORMAL, LABEL "ending\n", "state");
-    else if (looked == LOOK_OK)
-        kshell_print(COLOR_NORMAL, LABEL "%s\n", "state", details->paused ? "paused" : "running");
-    else if (looked == LOOK_DAMAGED)
+    if (p->ending) {
+        show_label("state");
+        kshell_print(COLOR_NORMAL, "ending\n");
+    } else if (looked == LOOK_OK) {
+        show_label("state");
+        kshell_print(details->paused ? COLOR_WARNING : COLOR_NORMAL, "%s\n",
+                     details->paused ? "paused" : "running");
+    } else if (looked == LOOK_DAMAGED) {
         show_damaged("state");
+    }
 }
 
 static void show_memory(const ProcessDetails *details)
 {
     size_t all = details->memory / 1024, pieces = details->pieces_memory / 1024;
 
-    kshell_print(COLOR_NORMAL, LABEL "%zu KB", "memory", all);
+    show_label("memory");
+    kshell_print(COLOR_NORMAL, "%zu KB", all);
     if (details->pieces > 0)
         kshell_print(COLOR_NORMAL, ": %zu KB of code, variables and stacks, %zu KB in %zu piece%s",
                      all - pieces, pieces, details->pieces, details->pieces == 1 ? "" : "s");
@@ -215,7 +235,8 @@ static void show_open_thing(const char *label, ProcessOpenThing *thing)
     path_hide_controls(thing->path);
     for (const char *c = path; *c; c++)
         characters += ((unsigned char)*c & 0xc0) != 0x80;
-    kshell_print(COLOR_NORMAL, LABEL "%s%*s %s%s\n", label, path,
+    show_label(label);
+    kshell_print(COLOR_NORMAL, "%s%*s %s%s\n", path,
                  characters < THING_COLUMNS ? THING_COLUMNS - characters : 0, "",
                  thing->type >= HANDLE_STREAM && thing->type <= HANDLE_KEYS ? types[thing->type] : "?",
                  thing->inherited ? ", inherited" : "");
@@ -236,8 +257,10 @@ static void show_open(int number)
         kshell_print(COLOR_NORMAL, INDENT "and %zu more\n", count - KSHELL_THREADS);
     if (result == LOOK_DAMAGED)
         show_damaged(count == 0 ? "open" : "");
-    else if (count == 0)
-        kshell_print(COLOR_NORMAL, LABEL "nothing\n", "open");
+    else if (count == 0) {
+        show_label("open");
+        kshell_print(COLOR_NORMAL, "nothing\n");
+    }
 }
 
 /* "40 s", or "2.5 s" under 10 s. */
@@ -282,7 +305,8 @@ static void show_wait(int number, ProcessThreadDetails *details)
         return;
     }
     kshell_print(COLOR_NORMAL, INDENT);
-    kshell_print_wait(COLOR_NORMAL, number, details);
+    kshell_print_wait(details->wait == THREAD_WAITS_LOCK ? COLOR_WARNING : COLOR_NORMAL, number,
+                      details);
     kshell_print(COLOR_NORMAL, "\n");
 }
 
@@ -309,8 +333,11 @@ static void show_thread(int number, const ProcessThreadInfo *thread, const Threa
     /* The main one has the program's name, which is shown above. */
     snprintf(name, sizeof name, "%s", thread->number == 1 ? "main" : thread->name);
     path_hide_controls(name);
-    kshell_print(COLOR_NORMAL, "thread %-4d %s: %s%s, %s\n", thread->number, name, stack_text(t, stack),
-                 t->stack ? " bytes of stack" : "", time_text(t->cpu_us, time));
+    kshell_print(COLOR_NORMAL, "thread %-4d ", thread->number);
+    kshell_print(COLOR_NAME, "%s", name);
+    kshell_print(COLOR_NORMAL, ": ");
+    kshell_print(stack_color(t), "%s%s", stack_text(t, stack), t->stack ? " bytes of stack" : "");
+    kshell_print(COLOR_NORMAL, ", %s\n", time_text(t->cpu_us, time));
     if (result == LOOK_OK)
         show_wait(number, &details);
     else if (result == LOOK_DAMAGED)
@@ -338,16 +365,19 @@ static void show_program(const ProcessInfo *p, size_t thread_count)
     ProcessDetails details;
     Text time;
 
-    kshell_print(COLOR_NORMAL, LABEL "%d\n", "number", p->number);
-    show_field("name", p->name);
+    show_label("number");
+    kshell_print(COLOR_NORMAL, "%d\n", p->number);
+    show_field("name", COLOR_NAME, p->name);
     if (p->module) {
-        kshell_print(COLOR_NORMAL, LABEL "yes\n", "kernel");
+        show_label("kernel");
+        kshell_print(COLOR_NORMAL, "yes\n");
         show_open(p->number);
         return;
     }
     LookResult looked = process_details(p->number, &details);
 
-    kshell_print(COLOR_NORMAL, LABEL "%s\n", "time", time_text(p->cpu_us, time));
+    show_label("time");
+    kshell_print(COLOR_NORMAL, "%s\n", time_text(p->cpu_us, time));
     show_state(p, looked, &details);
     if (looked == LOOK_OK)
         show_memory(&details);

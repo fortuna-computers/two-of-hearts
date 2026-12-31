@@ -195,6 +195,17 @@ A new table also goes in `kshell_commands`, in `command.c`. The fields, in order
 
 An error is printed too, with `COLOR_ERROR`.
 
+A color is given by the name of what it means, never as a color: `COLOR_NORMAL`, `COLOR_TITLE`, `COLOR_DIM`,
+`COLOR_ERROR`, `COLOR_GOOD` (works, done, connected), `COLOR_WARNING` (works, but deserves a look), `COLOR_NAME`
+(what a line is about), `COLOR_PROMPT`, `COLOR_FOLDER`, `COLOR_LINK`, `COLOR_PROGRAM` (executable files),
+`COLOR_DEVICE` (streams and blocks), `COLOR_DATABASE` and `COLOR_SOURCE` (who wrote a line of the log), all in
+`internal.h`. Each change of color takes a byte of the output. A column is padded in the same `kshell_print` as its
+text, or with a `%*s` of its own.
+
+The lines of the log go to the output through `kshell_print_log(log_read)`, which colors their time, their part and
+their errors. It allocates nothing: the text is written at the end of the output's free room, and moved from there line
+by line, with the colors between. It takes at most half of that room.
+
 A command that takes a path gets the whole one with `path_of`, which prints the error by itself, and
 has `complete_path` for Tab:
 

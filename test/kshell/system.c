@@ -154,6 +154,8 @@ static void test_tasks(void)
     CHECK(printed("name             priority                time       %  stack used\n"));
     CHECK(printed("\nworker           low     ") || printed("worker           low     "));
     CHECK(printed(" of "));
+    CHECK(COLOR_OF("worker") == COLOR_NAME && COLOR_OF("low ") == COLOR_NORMAL);
+    CHECK(color_at_line_end("worker ") == COLOR_NORMAL); /* little of its stack is used */
     atomic_store(&enough, true);
     while (!atomic_load(&over))
         thread_sleep(1);

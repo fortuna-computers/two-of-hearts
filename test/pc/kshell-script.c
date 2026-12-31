@@ -41,6 +41,7 @@ static void test_answers(void)
     CHECK(strcmp(ASK(""), "") == 0);
     CHECK(strstr(ASK("help log"), "shows the kernel's log\n") != NULL);
     CHECK(strstr(ASK("show"), "\nsound ") != NULL);
+    CHECK(strstr(ASK("ls /"), "dev\n") != NULL); /* show, ls and log: without colors */
     CHECK(strcmp(ASK("nonsense"), "nonsense: no such command; help lists them\n") == 0);
     CHECK(strchr(ASK("help \"log"), '\n') != NULL);
 

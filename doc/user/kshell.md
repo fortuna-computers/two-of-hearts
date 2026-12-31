@@ -176,6 +176,22 @@ is only in the terminal.
 
 A word with spaces goes between quotes: `"two words"`. Inside them, `\"` is a quote.
 
+## Colors
+
+A color never says something alone: the word is there too. A script's answer has none.
+
+| Color | What it shows |
+|---|---|
+| red | an error, something that failed or looks wrong; the prompt after a crash |
+| yellow | it works, but look at it: errors and restarts in `show`, `paused` and a wait for a lock in `ps 12`, `no answer` to a ping |
+| green | it works, is done or connected; the prompt; executable files |
+| white | the name that a line is about |
+| blue | folders |
+| cyan | links; who wrote a line of the log |
+| brown | streams and blocks |
+| magenta | databases |
+| dark gray | what matters less: headings, the time of a line of the log, the labels of `ps 12`, what `ls` says after a name |
+
 ## Drivers and modules
 
 `show` has a line for each, drivers first, with its errors and restarts since the computer

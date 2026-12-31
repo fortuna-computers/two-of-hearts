@@ -148,6 +148,8 @@ static void test_ls(void)
            "file                    1          2026-12-28 14:30  line?end\n"
            "file            1,045,504          2026-12-28 23:59  song.mp3    read only\n"
            FOLDER_LINE "two words\n");
+    CHECK(COLOR_OF("a~b") == COLOR_PROGRAM && COLOR_OF("song.mp3") == COLOR_NORMAL);
+    CHECK(COLOR_OF("executable, ") == COLOR_DIM && COLOR_OF("two words") == COLOR_FOLDER);
     PRINTS("ls /tmp",
            LINK_LINE "best        -> /tmp/music/best\n"
            LINK_LINE "circle      -> circle\n"
@@ -157,6 +159,8 @@ static void test_ls(void)
            FOLDER_LINE "music\n"
            "file                    3          2026-12-28 14:30  note\n"
            LINK_LINE "songs       -> music\n");
+    CHECK(COLOR_OF("empty") == COLOR_FOLDER && COLOR_OF("songs") == COLOR_LINK);
+    CHECK(COLOR_OF("-> music") == COLOR_DIM && COLOR_OF("link ") == COLOR_NORMAL);
 
     /* What isn't a folder. */
     PRINTS("ls /tmp/music/song.mp3",
@@ -235,6 +239,7 @@ static void test_module(void)
     Place *mice = resolver_add("mice", open_stream, NULL);
 
     PRINTS("ls /dev/mice", "stream                                               mice\n");
+    CHECK(COLOR_OF("mice") == COLOR_DEVICE);
     PRINTS("ls /dev/things/events", "stream                                               events\n");
     PRINTS("ls /dev/things", NULL);
     CHECK(printed("  bare\n") && printed("  events\n")); /* one that says nothing of itself */
@@ -275,12 +280,11 @@ static void test_many(void)
     make_many("many", 4);
     make_many("long", 150);
     PRINTS("ls /tmp/many", NULL);
-    const char *line = last_output.text;
-    for (int i = 0; i < MANY; i++) {
-        size_t size = (size_t)snprintf(wanted, sizeof wanted, FOLDER_LINE "%04d\n", i);
-
-        right += memcmp(line, wanted, size) == 0;
-        line += size;
+    const char *line = last_output.text, *next;
+    for (int i = 0; i < MANY && line; i++, line = next) {
+        snprintf(wanted, sizeof wanted, FOLDER_LINE "%04d\n", i);
+        next = after_text(line, wanted);
+        right += next != NULL;
     }
     CHECK(right == MANY && line == last_output.text + last_output.size);
     PRINTS("ls /tmp/long", NULL);

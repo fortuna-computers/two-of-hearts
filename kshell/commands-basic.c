@@ -106,7 +106,7 @@ static void run_log(unsigned count, char **words)
 {
     (void)count;
     (void)words;
-    kshell_print_from(log_read);
+    kshell_print_log(log_read);
     output_show_end();
 }
 

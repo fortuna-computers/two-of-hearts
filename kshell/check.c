@@ -38,8 +38,6 @@ static bool check_memory(void)
     return true;
 }
 
-#define MOST_STACK 90 /* percent */
-
 static bool check_stacks(void)
 {
     size_t count, more;
@@ -120,7 +118,7 @@ static void run_check(unsigned count, char **words)
     for (size_t i = 0; i < sizeof checks / sizeof checks[0]; i++)
         found |= checks[i]();
     if (!found)
-        kshell_print(COLOR_NORMAL, "Nothing looks wrong.\n");
+        kshell_print(COLOR_GOOD, "Nothing looks wrong.\n");
 }
 
 const KshellCommand check_commands[] = {

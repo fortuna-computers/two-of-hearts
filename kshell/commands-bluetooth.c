@@ -72,11 +72,11 @@ static int count_characters(const char *text)
     return count;
 }
 
-static void print_padded(const char *text, int width)
+static void print_name(const char *text, int width)
 {
     int characters = count_characters(text);
 
-    kshell_print(COLOR_NORMAL, "%s%*s", text, width > characters ? width - characters : 0, "");
+    kshell_print(COLOR_NAME, "%s%*s", text, width > characters ? width - characters : 0, "");
 }
 
 /* ---- What is paired ---- */
@@ -152,8 +152,10 @@ static void print_paired(void)
     for (unsigned i = 0; i < list->count; i++) {
         const Peer *peer = &list->peers[i];
 
-        print_padded(peer->name, width);
-        kshell_print(COLOR_NORMAL, "  %s  %-8s  %s\n", peer->address, peer->kind, peer->state);
+        print_name(peer->name, width);
+        kshell_print(COLOR_NORMAL, "  %s  %-8s  ", peer->address, peer->kind);
+        kshell_print(strcmp(peer->state, "connected") == 0 ? COLOR_GOOD : COLOR_NORMAL, "%s\n",
+                     peer->state);
     }
     free_paired(list);
 }
@@ -193,10 +195,12 @@ static void forget(const char *word)
     const Peer *peer = find_paired(list, word);
     if (peer) {
         e = finish(list->db, db_remove(list->db, peer->address));
-        if (e == OK || e == ERROR_NOT_FOUND) /* it went away by itself */
-            kshell_print(COLOR_NORMAL, "%s is forgotten.\n", name_of(peer));
-        else
+        if (e == OK || e == ERROR_NOT_FOUND) { /* it went away by itself */
+            kshell_print(COLOR_NAME, "%s", name_of(peer));
+            kshell_print(COLOR_NORMAL, " is forgotten.\n");
+        } else {
             print_error(e);
+        }
     }
     free_paired(list);
 }
@@ -376,7 +380,7 @@ static void work(void (*function)(void))
 static void print_peer(int number, const Peer *peer, int width)
 {
     kshell_print(COLOR_NORMAL, "%-2d ", number);
-    print_padded(name_of(peer), width);
+    print_name(name_of(peer), width);
     kshell_print(COLOR_NORMAL, "  %-8s", peer->kind);
     if (peer->signal != 0)
         kshell_print(COLOR_NORMAL, "  %3d dBm", (int)peer->signal);
@@ -597,8 +601,10 @@ static bool pair_chosen(void)
     } else if (!follow_pairing()) {
         work(remove_chosen);
         begin_text();
-        if (pairing->was_paired && pairing->error == OK)
-            kshell_print(COLOR_NORMAL, "%s was paired before, and is forgotten.\n", name_of(pairing->chosen));
+        if (pairing->was_paired && pairing->error == OK) {
+            kshell_print(COLOR_NAME, "%s", name_of(pairing->chosen));
+            kshell_print(COLOR_NORMAL, " was paired before, and is forgotten.\n");
+        }
         pairing->error = OK;
         return true;
     } else {
@@ -608,7 +614,8 @@ static bool pair_chosen(void)
         if (pairing->error == OK && strcmp(pairing->state, "failed") != 0) {
             bool away = strcmp(pairing->state, "away") == 0; /* it left at once */
 
-            kshell_print(COLOR_NORMAL, "%s is %s.\n", name_of(pairing->chosen), away ? "paired" : "connected");
+            kshell_print(COLOR_NAME, "%s", name_of(pairing->chosen));
+            kshell_print(COLOR_GOOD, " is %s.\n", away ? "paired" : "connected");
             return true;
         }
         end_failed();

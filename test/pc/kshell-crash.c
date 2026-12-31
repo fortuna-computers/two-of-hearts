@@ -400,6 +400,7 @@ static void try_commands(const char *reason)
     EXPECT(line);
     EXPECT("\nIn the thread crasher\n");
     prompt();
+    CHECK(shown_colors[seen - 2] == 91); /* the prompt is red */
     type("check\n");
     prompt();
     type("show\n");

@@ -155,7 +155,14 @@ static void test_show_all(void)
            "!above    failed          0 errors      0 restarts  why: bad failed\n"
            "module   working         0 errors      0 restarts\n"
            "without  working         0 errors      0 restarts\n");
+    /* A part that works, one with errors and restarts, one that failed. */
+    CHECK(COLOR_OF("module ") == COLOR_NAME && COLOR_OF("working") == COLOR_GOOD);
+    CHECK(COLOR_OF("    40 errors") == COLOR_WARNING && COLOR_OF("   41 restarts") == COLOR_WARNING);
+    CHECK(COLOR_OF("last: disk") == COLOR_WARNING);
+    CHECK(COLOR_OF("bad ") == COLOR_ERROR && COLOR_OF("failed") == COLOR_ERROR);
     good.part.counts = (PartCounts){ 0 };
+    PRINTS("show", NULL); /* the first counts are those of good, now zero */
+    CHECK(COLOR_OF("    0 errors") == COLOR_NORMAL && COLOR_OF("    0 restarts") == COLOR_NORMAL);
 }
 
 #define COMMON_ROWS                                               \
@@ -198,6 +205,9 @@ static void test_show_one(void)
            "\n"
            "  do module tone FREQUENCY HOW  plays a test tone\n"
            "  do module nothing\n");
+    CHECK(COLOR_OF("volume") == COLOR_NAME && COLOR_OF("items") == COLOR_NAME);
+    CHECK(COLOR_OF("tone") == COLOR_NAME && COLOR_OF("in percent") == COLOR_NORMAL);
+    CHECK(COLOR_OF("level") == COLOR_ERROR && COLOR_OF("normally from") == COLOR_ERROR);
     level = 5;
     gaps = 3;
     items = NULL;
@@ -350,6 +360,9 @@ static void test_check_stack(void)
     PRINTS("check", NULL);
     CHECK(printed("thread deep: 9") && printed("% of its stack used, "));
     CHECK(text_count_rows(last_output.text, last_output.size, 200) == 1);
+    PRINTS("tasks", NULL);
+    CHECK(COLOR_OF("deep ") == COLOR_NAME);
+    CHECK(color_at_line_end("deep ") == COLOR_ERROR);
     atomic_store(&deep_can_end, true);
     while (!atomic_load(&deep_ended))
         thread_sleep(1);
@@ -394,6 +407,7 @@ static void test_what_looks_wrong(void)
            "!bad: error 2 min ago: not answering (2 since the computer started)\n");
     bad.part.counts.last_error_us = minutes_ago(11);
     PRINTS("check", "Nothing looks wrong.\n");
+    CHECK(COLOR_OF("Nothing") == COLOR_GOOD);
     test_check_stack();
     test_check_memory();
     PRINTS("check", "Nothing looks wrong.\n");

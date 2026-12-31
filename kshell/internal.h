@@ -33,6 +33,17 @@ typedef enum {
 #define COLOR_DIM    COLOR_DARK_GRAY
 #define COLOR_ERROR  COLOR_RED
 #define COLOR_FOUND  COLOR_YELLOW
+/* Color never says something alone: the word is there too. */
+#define COLOR_GOOD     COLOR_GREEN  /* works, done, connected */
+#define COLOR_WARNING  COLOR_YELLOW /* works, but deserves a look */
+#define COLOR_PROMPT   COLOR_GREEN
+#define COLOR_NAME     COLOR_WHITE  /* what a line is about */
+#define COLOR_FOLDER   COLOR_BLUE
+#define COLOR_LINK     COLOR_CYAN
+#define COLOR_PROGRAM  COLOR_GREEN  /* executable files */
+#define COLOR_DEVICE   COLOR_BROWN  /* streams and blocks */
+#define COLOR_DATABASE COLOR_MAGENTA
+#define COLOR_SOURCE   COLOR_CYAN   /* who wrote a line of the log */
 
 /* ---- The cable (cable.c) ---- */
 
@@ -170,8 +181,9 @@ void view_move_in_line(unsigned column);
 void kshell_print(KshellColor color, const char *format, ...)
     __attribute__((format(printf, 2, 3)));
 
-/* The same with what fill writes, such as log_read. It returns the size. */
-void kshell_print_from(size_t (*fill)(char *buf, size_t size));
+/* The lines that fill writes, such as log_read, in the colors of the log. It returns the size. It is
+ * given half of the free room, since the marks of the colors need some too. */
+void kshell_print_log(size_t (*fill)(char *buf, size_t size));
 
 /* The output is to be shown from its end, if it is longer than the screen. */
 void output_show_end(void);
@@ -413,6 +425,9 @@ const ProcessThreadInfo *kshell_list_program_threads(int number, size_t *count, 
 void kshell_print_wait(KshellColor color, int number, ProcessThreadDetails *details);
 
 /* ---- check (check.c) ---- */
+
+/* A stack used above this looks wrong, in percent: for "check", "ps" and "tasks". */
+#define MOST_STACK 90
 
 /* "check" tells of a thread that waits this long for a lock; a test lowers it. */
 extern uint64_t kshell_lock_wait_limit_us;

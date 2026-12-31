@@ -92,6 +92,7 @@ static void test_pipes(void)
     EXPECT(" since the start\n");
     size_t open = seen;
     EXPECT("kshell> ");
+    CHECK(shown_colors[seen - 2] == 92); /* the prompt is green */
 
     type("help\n");
     EXPECT("lists the commands, or explains one");

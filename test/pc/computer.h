@@ -27,6 +27,8 @@ static const char *size_answer; /* what the terminal says when it is asked for i
 static char text[4 * 1024 * 1024];
 static size_t text_size;
 static size_t seen; /* up to here expect has looked */
+/* The terminal's number of the color of each character of text, 0 for none. */
+static unsigned char shown_colors[sizeof text];
 
 static inline void start_computer(int in, int out)
 {
@@ -66,6 +68,7 @@ static inline void type(const char *keys)
 static inline void add_without_codes(const char *bytes, ssize_t count)
 {
     static enum { TEXT, ESCAPE, CODE } state;
+    static unsigned number, color; /* of a code, and of what follows the last one of a color */
 
     for (ssize_t i = 0; i < count; i++) {
         char c = bytes[i];
@@ -74,13 +77,18 @@ static inline void add_without_codes(const char *bytes, ssize_t count)
             state = ESCAPE;
         } else if (state == ESCAPE) {
             state = c == '[' ? CODE : TEXT;
+            number = 0;
         } else if (state == CODE) {
+            number = isdigit((unsigned char)c) ? number * 10 + (unsigned)(c - '0') : c == ';' ? 0 : number;
+            if (c == 'm')
+                color = number;
             if (isalpha((unsigned char)c)) {
                 state = TEXT;
                 if (c == 'n' && size_answer)
                     type(size_answer);
             }
         } else if (c != '\r' && text_size < sizeof text - 1) {
+            shown_colors[text_size] = (unsigned char)color;
             text[text_size++] = c;
         }
     }

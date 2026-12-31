@@ -1,5 +1,6 @@
 /* What a command prints is kept, and only shown when it ends. */
 #include <assert.h>
+#include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -85,12 +86,79 @@ void kshell_print(KshellColor color, const char *format, ...)
     keep(cut ? whole_characters(text + size, room) : (size_t)length);
 }
 
-void kshell_print_from(size_t (*fill)(char *buf, size_t size))
+/* ---- The log ---- */
+
+/* Moves a piece of what fill wrote to the end of the output, which may overlap it. */
+static void move_piece(KshellColor color, const char *from, size_t length)
+{
+    if (length == 0)
+        return;
+    set_color(color);
+    memmove(text + size, from, length);
+    keep(length);
+}
+
+/* The length of "12.345 ", with which a line of the log begins, or 0. */
+static size_t time_length(const char *line, size_t length)
+{
+    size_t digits = 0;
+
+    while (digits < length && isdigit((unsigned char)line[digits]))
+        digits++;
+    if (digits == 0 || length - digits < 5 || line[digits] != '.' || line[digits + 4] != ' ')
+        return 0;
+    for (size_t i = digits + 1; i < digits + 4; i++)
+        if (!isdigit((unsigned char)line[i]))
+            return 0;
+    return digits + 5;
+}
+
+/* The length of "part: ", or 0. */
+static size_t source_length(const char *line, size_t length)
+{
+    for (size_t i = 1; i + 1 < length; i++)
+        if (line[i] == ':' && line[i + 1] == ' ')
+            return i + 2;
+    return 0;
+}
+
+/* "12.345 part: ERROR: text". A line without this form, such as a note that lines were lost, is
+ * all normal. */
+static void move_log_line(const char *line, size_t length)
+{
+    static const char error[] = "ERROR: ";
+    size_t time = time_length(line, length);
+    size_t source = time ? source_length(line + time, length - time) : 0;
+    size_t start = source ? time + source : 0;
+    bool is_error = source && length - start >= strlen(error) &&
+                    memcmp(line + start, error, strlen(error)) == 0;
+
+    if (source) {
+        move_piece(COLOR_DIM, line, time);
+        move_piece(COLOR_SOURCE, line + time, source);
+    }
+    move_piece(is_error ? COLOR_ERROR : COLOR_NORMAL, line + start, length - start);
+}
+
+/* No memory is allocated, since this works after a crash too: fill's text goes to the end of the
+ * room, and from there line by line to where the output ends. A line gets at most 3 marks and has
+ * more bytes than that, so with half of the room they never reach what is still to be moved. */
+void kshell_print_log(size_t (*fill)(char *buf, size_t size))
 {
     if (cut || finished || size >= KSHELL_OUTPUT_SIZE)
         return;
-    set_color(COLOR_NORMAL);
-    keep(fill(text + size, KSHELL_OUTPUT_SIZE - size));
+
+    size_t got = fill(text + size, (KSHELL_OUTPUT_SIZE - size) / 2);
+    char *end = text + KSHELL_OUTPUT_SIZE, *from = end - got;
+
+    memmove(from, text + size, got);
+    while (from < end) {
+        const char *newline = memchr(from, '\n', (size_t)(end - from));
+        size_t length = (size_t)((newline ? newline + 1 : end) - from);
+
+        move_log_line(from, length);
+        from += length;
+    }
 }
 
 void output_finish(void)

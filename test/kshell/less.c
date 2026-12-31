@@ -1,4 +1,8 @@
 /* The output of a command, its rows, and the less mode. */
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
 #include "internal.h"
 #include "kernel.h"
 #include "platform_limits.h"
@@ -31,7 +35,7 @@ static void test_output(void)
     kshell_print(COLOR_NORMAL, "a\n");
     kshell_print(COLOR_ERROR, "b\x1b%s", "c");
     kshell_print(COLOR_ERROR, "%d", 1);
-    kshell_print_from(fill_with_text);
+    kshell_print_log(fill_with_text);
     output_finish();
     OutputText output = output_text();
     CHECK(output.size == sizeof wanted && memcmp(output.text, wanted, sizeof wanted) == 0);
@@ -49,6 +53,92 @@ static void test_output(void)
     output_clear();
     output_finish();
     CHECK(output_text().size == 0);
+}
+
+/* ---- The log ---- */
+
+static const char *log_lines; /* what fill_with_lines gives */
+
+static size_t fill_with_lines(char *buf, size_t size)
+{
+    size_t length = strlen(log_lines);
+
+    CHECK(length <= size);
+    memcpy(buf, log_lines, length);
+    return length;
+}
+
+static void check_log(const char *lines, const char *wanted, size_t wanted_size, int line)
+{
+    log_lines = lines;
+    output_clear();
+    kshell_print_log(fill_with_lines);
+    OutputText output = output_text();
+    test_check(output.size == wanted_size && memcmp(output.text, wanted, wanted_size) == 0,
+               __FILE__, line, lines);
+}
+
+#define LOGS(lines, wanted) check_log(lines, wanted, sizeof wanted - 1, __LINE__)
+
+/* The marks: "\x18" dim, "\x1e" the source, "\x17" normal, "\x19" an error. */
+static void test_log(void)
+{
+    static_assert(COLOR_MARK + COLOR_DIM == 0x18 && COLOR_MARK + COLOR_SOURCE == 0x1e &&
+                      COLOR_MARK + COLOR_NORMAL == 0x17 && COLOR_MARK + COLOR_ERROR == 0x19,
+                  "the marks below");
+
+    LOGS("0.001 fs: mounted\n",
+         "\x18" "0.001 " "\x1e" "fs: " "\x17" "mounted\n");
+    LOGS("12.345 net: ERROR: no answer\n13.000 net: up\n",
+         "\x18" "12.345 " "\x1e" "net: " "\x19" "ERROR: no answer\n"
+         "\x18" "13.000 " "\x1e" "net: " "\x17" "up\n");
+    LOGS("1.000 sd: said ERROR: twice\n",
+         "\x18" "1.000 " "\x1e" "sd: " "\x17" "said ERROR: twice\n");
+    LOGS("(12 older lines were lost)\n", "(12 older lines were lost)\n");
+    LOGS("unted: yes\n1.00 sd: short\n.000 sd: none\n",
+         "unted: yes\n1.00 sd: short\n.000 sd: none\n");
+    LOGS("2.000 no part here\n", "2.000 no part here\n");
+    LOGS("", "");
+}
+
+/* As long as the log, of the shortest lines, each with its number. */
+#define SHORT_LINE 11 /* "0.000 a: x\n" */
+
+static size_t fill_with_short_lines(char *buf, size_t size)
+{
+    size_t lines = (LOG_SIZE < size ? LOG_SIZE : size) / SHORT_LINE;
+
+    for (size_t i = 0; i < lines; i++) {
+        char line[SHORT_LINE + 1];
+
+        snprintf(line, sizeof line, "0.%03u a: %c\n", (unsigned)(i % 1000), 'a' + (int)(i % 26));
+        memcpy(buf + i * SHORT_LINE, line, SHORT_LINE);
+    }
+    return lines * SHORT_LINE;
+}
+
+static void test_long_log(void)
+{
+    output_clear();
+    kshell_print_log(fill_with_short_lines);
+    OutputText output = output_text();
+    /* All of the log, if the output is at least twice its size. */
+    size_t room = KSHELL_OUTPUT_SIZE / 2 < LOG_SIZE ? KSHELL_OUTPUT_SIZE / 2 : LOG_SIZE;
+    size_t lines = room / SHORT_LINE, at = 0;
+
+    CHECK(output.size == lines * (SHORT_LINE + 3));
+    if (output.size != lines * (SHORT_LINE + 3))
+        return;
+    for (size_t i = 0; i < lines; i++, at += SHORT_LINE + 3) {
+        char wanted[SHORT_LINE + 4];
+
+        snprintf(wanted, sizeof wanted, "\x18" "0.%03u " "\x1e" "a: " "\x17" "%c\n",
+                 (unsigned)(i % 1000), 'a' + (int)(i % 26));
+        if (memcmp(output.text + at, wanted, SHORT_LINE + 3) != 0) {
+            CHECK(!"the line");
+            return;
+        }
+    }
 }
 
 /* Prints lines of 64 bytes until only this many are free. */
@@ -245,6 +335,8 @@ void kernel_main(void)
 {
     test_output();
     test_output_limit();
+    test_log();
+    test_long_log();
     test_rows();
     test_moving();
     test_search();

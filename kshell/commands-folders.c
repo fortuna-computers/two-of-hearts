@@ -245,6 +245,25 @@ void size_to_text(int64_t size, char text[SIZE_TEXT_BYTES])
     *text = '\0';
 }
 
+static KshellColor name_color(const Entry *entry)
+{
+    static const struct {
+        const char *type;
+        KshellColor color;
+    } colors[] = {
+        { "folder", COLOR_FOLDER },     { "link", COLOR_LINK },
+        { "stream", COLOR_DEVICE },     { "block", COLOR_DEVICE },
+        { "database", COLOR_DATABASE },
+    };
+
+    if (entry->executable && strcmp(entry->type, "file") == 0)
+        return COLOR_PROGRAM;
+    for (size_t i = 0; i < sizeof colors / sizeof colors[0]; i++)
+        if (strcmp(entry->type, colors[i].type) == 0)
+            return colors[i].color;
+    return COLOR_NORMAL;
+}
+
 static void show_entry(Entry *entry, int name_width)
 {
     char size[SIZE_TEXT_BYTES] = "";
@@ -253,24 +272,24 @@ static void show_entry(Entry *entry, int name_width)
     path_hide_controls(entry->name);
     if (entry->has_size)
         size_to_text(entry->size, size);
-    kshell_print(COLOR_NORMAL, "%-8s%17s%10s%16s  %s", entry->type, size, "", entry->date,
-                 entry->name);
+    kshell_print(COLOR_NORMAL, "%-8s%17s%10s%16s  ", entry->type, size, "", entry->date);
+    kshell_print(name_color(entry), "%s", entry->name);
     if (entry->target || entry->executable || entry->read_only) {
         int left = name_width - count_characters(entry->name);
 
-        kshell_print(COLOR_NORMAL, "%*s", left > 0 ? left : 0, "");
+        kshell_print(COLOR_DIM, "%*s", left > 0 ? left : 0, "");
     }
     if (entry->target) {
         path_hide_controls(entry->target);
-        kshell_print(COLOR_NORMAL, "%s-> %s", before, entry->target);
+        kshell_print(COLOR_DIM, "%s-> %s", before, entry->target);
         before = ", ";
     }
     if (entry->executable) {
-        kshell_print(COLOR_NORMAL, "%sexecutable", before);
+        kshell_print(COLOR_DIM, "%sexecutable", before);
         before = ", ";
     }
     if (entry->read_only)
-        kshell_print(COLOR_NORMAL, "%sread only", before);
+        kshell_print(COLOR_DIM, "%sread only", before);
     kshell_print(COLOR_NORMAL, "\n");
 }
 

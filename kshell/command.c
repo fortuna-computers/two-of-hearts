@@ -278,7 +278,7 @@ static void run_help(unsigned count, char **words)
     for (unsigned n = 0; (command = command_number(kshell_commands, n)) != NULL; n++) {
         int used = (int)(strlen(command->name) + strlen(command->arguments)) + 1;
 
-        kshell_print(COLOR_TITLE, "%s", command->name);
+        kshell_print(COLOR_NAME, "%s", command->name);
         kshell_print(COLOR_NORMAL, " %s%*s  %s\n", command->arguments,
                      used < HELP_COLUMN ? HELP_COLUMN - used : 0, "", command->help);
     }

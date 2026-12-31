@@ -210,10 +210,10 @@ static unsigned widest_name(const Networks *networks)
     return widest;
 }
 
-static void print_name(const char *name, unsigned width)
+/* With the space of its column, in one color. */
+static void print_name(KshellColor color, const char *name, unsigned width)
 {
-    kshell_print(COLOR_TITLE, "%s", name);
-    kshell_print(COLOR_NORMAL, "%*s", (int)(width - count_characters(name)) + 2, "");
+    kshell_print(color, "%s%*s", name, (int)(width - count_characters(name)) + 2, "");
 }
 
 static Networks *create_networks(void)
@@ -257,7 +257,9 @@ static void print_present(Database *known, const Networks *networks)
         bool connected = strcmp(state, "connected") == 0;
         if (!connected && strcmp(state, "joining") != 0)
             continue;
-        kshell_print(COLOR_NORMAL, "%s: %s", name, state);
+        kshell_print(COLOR_NAME, "%s", name);
+        kshell_print(COLOR_NORMAL, ": ");
+        kshell_print(connected ? COLOR_GOOD : COLOR_NORMAL, "%s", state);
         if (connected && db_get_int(known, key_of(name, "/signal", key), &signal) == OK)
             kshell_print(COLOR_NORMAL, ", %" PRId64 " dBm", signal);
         get_address(address);
@@ -286,9 +288,11 @@ static void print_known(Database *known, const Networks *networks)
         get_text(known, name, "/state", state, sizeof state);
         get_text(known, name, "/error", error, sizeof error);
         db_get_bool(known, key_of(name, "/saved", key), &saved);
-        print_name(name, width);
-        kshell_print(COLOR_NORMAL, "%s%s%s%s\n", state, *error ? ": " : "", error,
-                     saved ? "" : ", not saved");
+        bool failed = strcmp(state, "failed") == 0;
+        KshellColor color = failed ? COLOR_ERROR : COLOR_NORMAL;
+        print_name(failed ? COLOR_ERROR : COLOR_NAME, name, width);
+        kshell_print(strcmp(state, "connected") == 0 ? COLOR_GOOD : color, "%s", state);
+        kshell_print(color, "%s%s%s\n", *error ? ": " : "", error, saved ? "" : ", not saved");
     }
 }
 
@@ -352,7 +356,7 @@ static void print_nearby(const Networks *networks)
 
         if (!n->has_signal)
             continue;
-        print_name(n->name, width);
+        print_name(COLOR_NAME, n->name, width);
         kshell_print(COLOR_NORMAL, "%4" PRId64 " dBm  %s%s\n", n->signal,
                      n->needs_password ? "password" : "open", n->known ? "  known" : "");
     }
@@ -493,14 +497,18 @@ static void print_joined(void)
     else if (j->error != OK)
         print_error(j->name, j->error);
     else if (strcmp(j->state, "connected") == 0)
-        kshell_print(COLOR_NORMAL, "Connected: %s\n", *j->address ? j->address : "without an address yet");
+        kshell_print(COLOR_GOOD, "Connected: %s\n", *j->address ? j->address : "without an address yet");
     else if (strcmp(j->state, "failed") == 0)
         kshell_print(COLOR_ERROR, "%s: %s%s\n", j->name, j->failure,
                      j->worked ? "; it keeps the old password" : "");
-    else if (j->worked) /* the kernel has no way to give up only the new password */
-        kshell_print(COLOR_NORMAL, "%s is still known, and the new password is still being tried\n", j->name);
-    else
-        kshell_print(COLOR_NORMAL, "cancelled, %s wasn't joined\n", j->name);
+    else if (j->worked) { /* the kernel has no way to give up only the new password */
+        kshell_print(COLOR_NAME, "%s", j->name);
+        kshell_print(COLOR_NORMAL, " is still known, and the new password is still being tried\n");
+    } else {
+        kshell_print(COLOR_NORMAL, "cancelled, ");
+        kshell_print(COLOR_NAME, "%s", j->name);
+        kshell_print(COLOR_NORMAL, " wasn't joined\n");
+    }
 }
 
 static void join(void)
@@ -577,8 +585,10 @@ static void start_join(const char *name)
     }
     *joining = (Joining){ .worked = worked };
     strcpy(joining->name, name);
-    if (worked)
-        kshell_print(COLOR_NORMAL, "%s is known, and is joined by itself. Type a new password, or Esc.\n", name);
+    if (worked) {
+        kshell_print(COLOR_NAME, "%s", name);
+        kshell_print(COLOR_NORMAL, " is known, and is joined by itself. Type a new password, or Esc.\n");
+    }
     kshell_then(worked ? ask_password : find_and_join);
 }
 
@@ -596,8 +606,10 @@ static void forget(const char *name)
         kshell_print(COLOR_ERROR, "%s isn't known; wifi lists those that are\n", name);
     else if (e != OK)
         print_error(name, e);
-    else
-        kshell_print(COLOR_NORMAL, "%s is forgotten\n", name);
+    else {
+        kshell_print(COLOR_NAME, "%s", name);
+        kshell_print(COLOR_NORMAL, " is forgotten\n");
+    }
 }
 
 /* ---- The command wifi ---- */
@@ -780,7 +792,9 @@ static void ping_next(void)
         print_tenths("", p->time);
         kshell_print(COLOR_NORMAL, "\n");
     } else {
-        kshell_print(COLOR_NORMAL, "%s\n", p->error == ERROR_TIME_LIMIT ? "no answer" : error_text(p->error));
+        bool silent = p->error == ERROR_TIME_LIMIT;
+        kshell_print(silent ? COLOR_WARNING : COLOR_NORMAL, "%s\n",
+                     silent ? "no answer" : error_text(p->error));
     }
     p->error = OK;
     if (kshell_from_script() && p->sent == SCRIPT_PINGS)
@@ -824,7 +838,8 @@ static void start_pinging(void)
         return;
     }
     snprintf(p->path, sizeof p->path, "/net/ping/%s", p->address);
-    kshell_print(COLOR_NORMAL, "%s%s%s%s\n", p->name, is_address(p->name) ? "" : ": ",
+    kshell_print(COLOR_NAME, "%s", p->name);
+    kshell_print(COLOR_NORMAL, "%s%s%s\n", is_address(p->name) ? "" : ": ",
                  is_address(p->name) ? "" : p->address, kshell_from_script() ? "" : ". Esc ends");
     kshell_then(ping_next);
 }
