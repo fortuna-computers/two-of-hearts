@@ -527,11 +527,15 @@ Open:
 
 ### Shell
 
-Ours, for typing commands, written with "Our C library", above (11.10; DECISIONS "The first shell is our own"). Not designed yet.
+Ours, written with "Our C library", above (DECISIONS "The first shell is our own"). In two steps (Andre, 2026-12-31):
+- **The first version** (11.10): much like DOS. It basically only runs commands, at first perhaps without scripts, not even as simple as `.BAT` files. It is mostly for testing.
+- **The one to keep** (11.11): open. Andre finds the Unix shell old and its syntax odd, and will study what could take its place.
 
-Open:
-- Scripts. Claude's proposal, not confirmed yet: in Lua (11.4), in place of a language of our own.
-- What it is like to use, and which commands are inside it.
+Ideas for the second, none decided (from what Claude knows, not looked up):
+- Tcl: the first word is the command, the rest its parameters; Jim is a small version in C, made to be embedded. Old too, and calculations are awkward.
+- Nushell: commands return tables, not text, which fits a system whose folders are databases. In Rust, too large to port.
+- Xonsh: a line is either a command or Python.
+- Claude's proposal: simple commands, Lua (11.4) when a line needs logic, and commands that return data. The hard part is a clear rule for which of the two a line is.
 
 ### POSIX layer
 

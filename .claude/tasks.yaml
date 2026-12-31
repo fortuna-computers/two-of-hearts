@@ -251,9 +251,14 @@
       model: opus
       needs: ["9.1"]
     - id: "11.10"
-      title: "Our own shell, for typing commands"
+      title: "Our own shell, first version: much like DOS, it only runs commands"
       model: opus
       needs: ["7.30", "9.1"]
+    - id: "11.11"
+      title: "The shell to keep, and its language"
+      model: opus
+      needs: ["11.10"]
+      needs_user: "Andre wants to study the possible shells first, then design it"
 - id: "14"
   title: Screen and graphics
   subtasks:
