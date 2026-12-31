@@ -325,7 +325,8 @@ void parts_crashed(void);
 bool part_after_crash(void); /* it was called */
 ```
 
-For after a kernel crash, when a lock may never be released. From then on, the functions for
+For after a kernel crash, or when [kshell ends the OS](kernel-kshell.md#ending-the-os): a lock may
+never be released. From then on, the functions for
 who looks at the parts take no lock, `part_value_change` only changes values that are
 `writable`, and `part_action_run` only runs actions with `after_crash`. There is no way back.
 Addresses in lists and texts are checked before they are used: a text that can't be read is

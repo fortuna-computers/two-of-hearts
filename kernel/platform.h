@@ -259,7 +259,8 @@ bool mem_accessible(const void *p, size_t size, bool write);
  * unknown, or outside the program's code. */
 bool thread_position(const Thread *t, uintptr_t *position);
 
-/* After a crash: stops every other thread for good, wherever it is; its locks stay taken. */
+/* After a crash, or when kshell ends the OS: stops every other thread for good, wherever it is; its
+ * locks stay taken. */
 void threads_freeze(void);
 
 #endif

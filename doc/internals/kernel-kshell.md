@@ -68,6 +68,23 @@ thread that crashed. `part_after_crash` is what tells the two ways apart:
 Kshell starts from zero, even if it was open, but keeps the history. It needs under 8 KB of
 stack, which `test/kshell/stack.c` checks, since the crashed thread may have little left.
 
+## Ending the OS
+
+```c fragment
+void kshell_be_alone(void); /* kshell/internal.h */
+```
+
+For a command that needs the computer for itself, such as [`format`](format.md). `alone.c` freezes the
+other threads ([`threads_freeze`](platform.md#threads_freeze)), calls
+[`parts_crashed`](parts.md#parts_crashed), and takes the first screen whose driver starts the
+[text mode](drivers.md#crash-calls-of-the-text-mode) with `crash_open_text`. The screen is then empty. From there on
+all is as after a crash, `part_after_crash` too, and the only way back is a restart.
+
+- Only from the thread `kshell`, in what [`kshell_then`](#a-command-that-needs-keys) runs. From
+  `kshell-work` it would freeze the thread that reads the keys.
+- After a crash it does nothing.
+- If kshell crashes afterwards, that is an ordinary crash: the report comes, and kshell opens again.
+
 ## Parts
 
 ```
@@ -264,14 +281,16 @@ static void run_erase(unsigned count, char **words)
 - **`kshell_then(next)`**, in the command: when it ends, what it printed is shown, and `next` runs in
   the thread `kshell`. What `next` prints is shown at its end, in the less mode if it is long. It may
   call `kshell_then` again. It must not wait for anything that may be stuck: that goes in
-  `kshell_work`. Not for commands that work after a crash.
+  `kshell_work`. It works after a crash too.
 - **`kshell_work(function, name, progress)`** runs the function in `kshell-work`, and waits. Every
   200 ms it calls `show`, and shows that line. The
   [question](../user/kshell.md#when-something-is-stuck) about something stuck, with `name`, comes
   only if the line hasn't changed for 5 seconds. Ctrl-C calls `cancel`, and so does Esc with `esc_cancels`; the function must then end by
-  itself. Both are called in the other thread than the function's. `progress` can be NULL.
+  itself. Both are called in the other thread than the function's. `progress` can be NULL. Not after a crash.
 - **`kshell_confirm(question)`** asks in one line, and erases it. True only for the key `y`. Keys
   typed before the question don't count.
+- **`kshell_confirm_word(question, word)`** asks for a line, which stays on the screen. True only for
+  exactly this word and Enter. Ctrl-C and Ctrl-D are a no.
 - **`kshell_ask_line(question, answer, hidden)`** reads a line, such as a name, and erases it and the question. With
   `hidden`, each character shows as `*`, for a password; the caller clears it from the memory after its use. It isn't in
   the history. False: Esc or Ctrl-C.
@@ -290,7 +309,7 @@ To show something in the middle of `next`, as `pair` does with its list: `output
 All but `kshell_then` are only for `next`. Lines are cut to the width of the screen.
 
 For a [script](#commands-from-a-script) no line shows, and the outputs of all the parts are one
-answer. `kshell_confirm` and `kshell_ask_line` are then false: a command must look at **`kshell_from_script()`** before, and
+answer. `kshell_confirm`, `kshell_confirm_word` and `kshell_ask_line` are then false: a command must look at **`kshell_from_script()`** before, and
 refuse, or do without the question. If a script's command arrives while kshell waits for a key, it
 counts as a key, or as "no", and gets no answer.
 

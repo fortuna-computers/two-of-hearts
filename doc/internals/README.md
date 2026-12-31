@@ -84,7 +84,7 @@ at the end of the page.
 - [I2C](i2c.md): `/dev/i2c`, the chips on the I2C bus: their registers, and plain bytes
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command
-- [Formatting a card](format.md): how an empty FAT32 or exFAT is written, with the reference of its header; no command uses it yet
+- [Formatting a card](format.md): the command `format` and how an empty FAT32 or exFAT is written, with the reference of its header
 - [PC link](pc-link.md): how a program on a PC talks to the kernel; only in the emulator yet
 - [PC scripts](pc-tool.md): the Python package with which scripts and tests use the PC link
 

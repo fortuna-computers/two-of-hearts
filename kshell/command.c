@@ -300,5 +300,5 @@ static const KshellCommand help_commands[] = {
 const KshellCommand *const kshell_commands[] = {
     help_commands, check_commands, parts_commands, folders_commands, contents_commands,
     edit_commands, copy_commands, change_commands, system_commands, programs_commands,
-    network_commands, bluetooth_commands, basic_commands, NULL
+    network_commands, bluetooth_commands, format_commands, basic_commands, NULL
 };

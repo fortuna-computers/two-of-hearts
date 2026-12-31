@@ -607,6 +607,13 @@ are `ERROR_NO_ANSWER`.
 The test `sd` needs a card with a partition table. It writes only to 8 sectors just before the first
 partition, and puts back what was there. It also reads the card while `c6` restarts.
 
+To try [`format`](format.md) after a kernel crash, which erases the card, add this line to
+`test/tests.txt` for a moment, and run `make nano-test TESTS=crash:card`:
+
+```
+crash:card  test/nano/crash.c  expects=memory fault at 0x8 keys=format -y sd => sd is formatted
+```
+
 ## The C6
 
 The ESP32-C6 is a second chip on the board, with the radio: Wi-Fi and Bluetooth LE. The driver `c6`

@@ -135,8 +135,9 @@ Error part_action_run(Part *part, const Action *action, const char *const argume
  * Returns the length of it all, as snprintf: 0 if all is well, size or more if it was cut. */
 size_t part_problems(Part *part, char *text, size_t size);
 
-/* After a kernel crash: from now on the functions above take no lock, and only a writable value
- * can be changed and only an action with after_crash runs. There is no way back. */
+/* After a kernel crash, or when kshell ends the OS: from now on the functions above take no lock, and
+ * only a writable value can be changed and only an action with after_crash runs. There is no way
+ * back. */
 void parts_crashed(void);
 
 /* It was called. */

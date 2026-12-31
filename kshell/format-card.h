@@ -14,6 +14,9 @@ typedef enum {
     FORMAT_EXFAT,
 } CardFormat;
 
+/* What FORMAT_BY_SIZE is for a card with this many sectors. */
+CardFormat format_for_size(uint64_t sectors);
+
 /* Erases the card. work: memory for it to use, at least 512 bytes; with more, fewer and larger
  * writes. One call at a time. Works after a kernel crash too, if the functions of card do.
  * The card wasn't touched after these:

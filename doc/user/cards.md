@@ -19,6 +19,11 @@ back.
 `name`, `maker`, `serial_number`, `size` and `read_only`, and the `free` bytes while its files can be used. A second
 card is `/dev/sd2`.
 
+## Formatting a card
+
+`format sd`, in [kshell](kshell.md#formatting-a-card), makes any card empty, as FAT32 or exFAT, and
+restarts the computer.
+
 ## "May need a repair"
 
 ```

@@ -13,6 +13,7 @@
 #include "nano.h"
 #include "pc-link/packet.h"
 #include "running.h"
+#include "sd.h"
 #include "signal-pins.h"
 #include "video.h"
 
@@ -553,6 +554,16 @@ static void crash_while_showing(void)
     write_to_8();
 }
 
+/* The driver of the card works, so that kshell can format the card afterwards. Only by hand, and not in
+ * tests.txt, since that erases it: doc/internals/nano.md, "Crash calls". */
+static void crash_with_card(void)
+{
+    static Driver *const list[] = { &sd_driver.common, NULL };
+
+    drivers_start(list);
+    write_to_8();
+}
+
 /* ---- What a program can't be blamed for ---- */
 
 static long fault_in_handler(void *context, long number, const long args[6])
@@ -613,6 +624,7 @@ static const struct {
     { "screen-none", crash_before_mode },
     { "screen-mode", crash_during_mode_change },
     { "screen-twice", crash_while_showing },
+    { "card", crash_with_card },
     { "handler", crash_in_handler },
     { "handler-stack", crash_in_handler_stack },
 };

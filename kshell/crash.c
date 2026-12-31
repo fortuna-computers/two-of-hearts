@@ -1,8 +1,6 @@
-/* Kshell after a kernel crash: the same one, but alone. The other threads are frozen, perhaps
- * with a lock taken, so from here on nothing takes a lock, sleeps, or allocates memory. */
+/* Kshell after a kernel crash: the same one, but alone (alone.c). */
 #include <string.h>
 
-#include "devices/graphics.h"
 #include "internal.h"
 #include "kernel.h"
 #include "log.h"
@@ -11,19 +9,6 @@
 
 /* The reason is being shown. Still true in kshell_crashed: that crashed too. */
 static bool showing;
-
-/* Opens the text mode on the first screen whose driver can start it again. False if there is none. */
-static bool start_screen(bool with_cable)
-{
-    for (Part *part = part_next(NULL); part; part = part_next(part)) {
-        Driver *driver = (Driver *)part; /* if it is one */
-
-        if (part->is_driver && driver->type && strcmp(driver->type, "graphics") == 0 &&
-            view_open_crashed((GraphicsDriver *)driver, with_cable))
-            return true;
-    }
-    return false;
-}
 
 /* The CRASH line is the last one of the log. */
 static const char *crash_reason(void)
@@ -64,7 +49,7 @@ void kshell_show_crash(void)
 {
     parts_crashed();
     showing = true;
-    if (start_screen(false)) {
+    if (kshell_start_screen(false)) {
         show_title();
         view_print(COLOR_NORMAL, "Press a key in the PC's terminal for kshell.\n");
     }
@@ -74,7 +59,7 @@ void kshell_show_crash(void)
 void kshell_crashed(void)
 {
     parts_crashed();
-    if (showing || !start_screen(true))
+    if (showing || !kshell_start_screen(true))
         view_open_crashed(NULL, true);
     kshell_run(show_title);
 }

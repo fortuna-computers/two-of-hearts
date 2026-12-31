@@ -371,6 +371,7 @@ extern const KshellCommand change_commands[]; /* commands-change.c */
 extern const KshellCommand copy_commands[]; /* commands-copy.c */
 extern const KshellCommand network_commands[]; /* commands-network.c */
 extern const KshellCommand bluetooth_commands[]; /* commands-bluetooth.c */
+extern const KshellCommand format_commands[]; /* commands-format.c */
 
 /* Among those that ps shows. */
 bool program_listed(int number);
@@ -494,11 +495,21 @@ void kshell_close(void);
 /* thread_sleep, also after a crash, when no thread can sleep. */
 void kshell_wait(uint32_t ms);
 
+/* ---- alone.c ---- */
+
+/* Ends the OS for good: every other thread is frozen where it is, and kshell goes on as after a
+ * kernel crash, on an empty screen. part_after_crash is true from then on. Only from kshell's own
+ * thread, as in next below: a frozen one couldn't read keys. Does nothing after a crash. */
+void kshell_be_alone(void);
+
+/* With the other threads frozen: opens the text mode on the first screen whose driver can start it
+ * again. False if there is none. */
+bool kshell_start_screen(bool with_cable);
+
 /* ---- A command that goes on with keys (kshell.c) ---- */
 
 /* From a command: when it ends, next runs in kshell's own thread, after what the command printed is
- * shown. It may read keys, use what is below, and print; it may call kshell_then again. Not after a
- * crash. */
+ * shown. It may read keys, use what is below, and print; it may call kshell_then again. */
 void kshell_then(void (*next)(void));
 
 /* The present command came from a script: nobody presses keys, and nothing may show but its
@@ -515,7 +526,7 @@ typedef struct {
 /* The rest is only for next. */
 
 /* Runs it in the other thread, and waits. If it seems stuck, asks about it with this name. progress
- * can be NULL. */
+ * can be NULL. Not after a crash, when there is no other thread. */
 void kshell_work(void (*function)(void), const char *name, const KshellProgress *progress);
 
 /* Asks in one line, and erases it. True only for "y". Always false from a script. */
@@ -524,6 +535,10 @@ bool kshell_confirm(const char *question);
 /* Reads a line after this question, and erases both. hidden: what is typed shows as "*". It isn't in the
  * history. False: Esc or Ctrl-C, or always from a script. */
 bool kshell_ask_line(const char *question, KshellLine *answer, bool hidden);
+
+/* Asks for a line, which stays on the screen. True only for exactly this word and Enter. Ctrl-C and
+ * Ctrl-D are a "no". Always false from a script. */
+bool kshell_confirm_word(const char *question, const char *word);
 
 /* Shows this in the present line, in place of what it had, cut to the width. "" only erases it.
  * Nothing from a script. */

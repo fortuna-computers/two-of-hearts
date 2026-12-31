@@ -109,11 +109,17 @@ DWORD get_fattime(void)
     return now->serial_number;
 }
 
+CardFormat format_for_size(uint64_t sectors)
+{
+    return sectors > MOST_FAT32 ? FORMAT_EXFAT : FORMAT_FAT32;
+}
+
 Error format_card(Sectors *card, CardFormat format, uint32_t serial_number, void *work,
                   size_t work_size)
 {
     Formatting formatting = { .card = card, .serial_number = serial_number };
-    bool is_exfat = format == FORMAT_EXFAT || (format == FORMAT_BY_SIZE && card->count > MOST_FAT32);
+    bool is_exfat =
+        (format == FORMAT_BY_SIZE ? format_for_size(card->count) : format) == FORMAT_EXFAT;
     MKFS_PARM options = { .fmt = is_exfat ? FM_EXFAT : FM_FAT32, .n_fat = 2,
                           .align = is_exfat ? ALIGN_EXFAT : ALIGN_FAT32 };
     FRESULT result;

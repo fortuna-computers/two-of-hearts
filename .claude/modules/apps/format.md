@@ -12,7 +12,10 @@ How it works: `doc/internals/format.md`.
 |---|---|
 | `kshell/format-card.h`, `format-card.c` | `format_card`, and the functions that FatFs calls: the old tables cleared first, the flushes, the first error kept |
 | `kshell/format-fatfs.h`, `format-fatfs.c` | The second copy of FatFs, with `f_mkfs` and its functions renamed |
-| `test/pc/format.c` | Its tests, on images |
+| `kshell/commands-format.c` | The command: finding the card, the rehearsal, the question, the end |
+| `kshell/alone.c` | `kshell_be_alone`, which ends the OS; `kshell/crash.c` uses it too |
+| `test/pc/format.c` | The tests of the formatting code, on images |
+| `test/pc/kshell-format.c` | Those of the command, with a user of an emulator |
 
 ## Decisions
 

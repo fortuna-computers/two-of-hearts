@@ -7,7 +7,7 @@
 #include "fs/partition.h"
 #include "image.h"
 
-#define FIRST 63 /* where the partition starts */
+#define FIRST IMAGE_FIRST
 #define GPT_COPY 33
 #define SECTORS_32_GB UINT64_C(67108864)
 
@@ -51,37 +51,6 @@ static bool are_zeros(Image *image, uint64_t first, uint64_t count)
             return false;
     }
     return true;
-}
-
-/* The partition copied out, only where the image has data: dd would read all of the 64 GB. */
-static void check_with_fsck(Image *image, bool is_exfat)
-{
-    static uint8_t data[1 << 16];
-    const off_t start = FIRST * SECTOR_SIZE;
-    off_t at = start, end;
-    char path[100];
-    int to;
-
-    snprintf(path, sizeof path, "%s/partition.img", folder);
-    to = open(path, O_RDWR | O_CREAT | O_TRUNC, 0600);
-    CHECK(to >= 0 && ftruncate(to, (off_t)image->sectors.count * SECTOR_SIZE - start) == 0);
-    while ((at = lseek(image->fd, at, SEEK_DATA)) >= 0) {
-        end = lseek(image->fd, at, SEEK_HOLE);
-        while (at < end) {
-            size_t size = end - at < (off_t)sizeof data ? (size_t)(end - at) : sizeof data;
-
-            if (pread(image->fd, data, size, at) != (ssize_t)size ||
-                pwrite(to, data, size, at - start) != (ssize_t)size) {
-                CHECK(!"copied");
-                close(to);
-                return;
-            }
-            at += (off_t)size;
-        }
-    }
-    close(to);
-    run("%s -n partition.img", is_exfat ? "fsck.exfat" : "fsck.fat");
-    run("rm partition.img");
 }
 
 static bool has_one_partition(Image *image, bool is_exfat)
@@ -129,7 +98,7 @@ static void test_format(CardFormat how, bool is_exfat, uint64_t sectors)
     make_image(&image, "card.img", sectors);
     CHECK(format(&image, how) == OK);
     check_layout(&image, is_exfat);
-    check_with_fsck(&image, is_exfat);
+    image_check_with_fsck(&image, is_exfat);
     CHECK(fat_mount(&image.sectors, &tree) == OK);
     if (!tree)
         return;
@@ -139,7 +108,7 @@ static void test_format(CardFormat how, bool is_exfat, uint64_t sectors)
     tree_put(tree, "A file.txt", "its text");
     CHECK(tree_has(tree, "A file.txt", "its text"));
     CHECK(fat_finish(tree) == OK && fat_unmount(tree) == OK);
-    check_with_fsck(&image, is_exfat);
+    image_check_with_fsck(&image, is_exfat);
     image_close(&image);
     run("rm card.img");
 }
@@ -169,8 +138,8 @@ static void test_other_card_mounted(void)
           written == sizeof data - 50001);
     CHECK(tree_has_bytes(file, 0, sizeof data));
     CHECK(file_close(file) == OK && fat_finish(tree) == OK && fat_unmount(tree) == OK);
-    check_with_fsck(&mounted, false);
-    check_with_fsck(&other, true);
+    image_check_with_fsck(&mounted, false);
+    image_check_with_fsck(&other, true);
     image_close(&mounted);
     image_close(&other);
     run("rm mounted.img other.img");
@@ -266,7 +235,7 @@ static void test_what_was_there(const char *make, CardFormat how)
     check_layout(&image, is_exfat);
     CHECK(are_zeros(&image, 1, FIRST - 1));
     CHECK(are_zeros(&image, image.sectors.count - GPT_COPY, GPT_COPY));
-    check_with_fsck(&image, is_exfat);
+    image_check_with_fsck(&image, is_exfat);
     image_close(&image);
 }
 

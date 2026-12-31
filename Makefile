@@ -90,7 +90,7 @@ PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/graphics.c test/pc/text-grid.c tes
 FILES    := $(BUILD)/test/pc/files $(BUILD)/test/pc/format $(BUILD)/test/pc/fs-cuts $(BUILD)/test/pc/copy-cuts $(BUILD)/test/pc/pc-link-noise \
             $(BUILD)/test/pc/kshell-editor
 # Kernel crashes too: not under ThreadSanitizer, and the same with MEMORY_CHECKS.
-CRASHED  := $(BUILD)/test/pc/kshell-crash
+CRASHED  := $(BUILD)/test/pc/kshell-crash $(BUILD)/test/pc/kshell-format
 # Only with MEMORY_CHECKS.
 CHECKED  := $(BUILD)/test/pc/checks
 # Run by the scripts in test/pc, each with its own checks.

@@ -337,18 +337,6 @@
 - id: "11"
   title: Shell and terminal applications
   subtasks:
-    - id: "11.1"
-      title: "`format`"
-      subtasks:
-        - id: "11.1.2"
-          title: "`format`, the command of kshell: asks, ends the OS, formats the card"
-          designed: true
-          subtasks:
-            - id: "11.1.2.3"
-              title: "The command `format`, in the emulator and on the Nano, whose card it erases"
-              planned: true
-              model: opus
-              needs: ["11.1.1", "11.1.2.1", "11.1.2.2"]
     - id: "11.2"
       title: "`repair`, a command of kshell: checks a FAT card and frees lost space"
       designed: true

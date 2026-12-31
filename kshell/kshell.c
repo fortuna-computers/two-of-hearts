@@ -353,6 +353,29 @@ bool kshell_ask_line(const char *question, KshellLine *answer, bool hidden)
     return key == KEY_ENTER;
 }
 
+bool kshell_confirm_word(const char *question, const char *word)
+{
+    static KshellLine answer;
+    KshellKey key;
+
+    if (from_script)
+        return false;
+    kshell_drop_keys();
+    line_set(&answer, "");
+    do {
+        line_show(&answer, COLOR_TITLE, question);
+        key = view_wait_key();
+        if (key == KEY_NEW_SCREEN)
+            kshell_show_again();
+        else if (key == KEY_SCRIPT)
+            read_script_line(NULL);
+        else
+            line_key(&answer, key);
+    } while (key != KEY_ENTER && key != KEY_CTRL('C') && key != KEY_CTRL('D') && key != KEY_SCRIPT);
+    view_print(COLOR_NORMAL, "\n");
+    return key == KEY_ENTER && strcmp(answer.text, word) == 0;
+}
+
 /* ---- Showing ---- */
 
 static void show_in_less(const OutputText *output)
@@ -423,8 +446,8 @@ static void fill_output(const char *text)
         text += strspn(text, " ");
         snprintf(name, sizeof name, "%.*s", (int)strcspn(text, " "), text);
         run_in_other_thread(run_present_command, name, ASK_ON_BOTH, NULL);
-        run_next_parts();
     }
+    run_next_parts();
     output_finish();
 }
 
@@ -563,6 +586,7 @@ static bool read_line(void)
 
 void kshell_run(void (*show)(void))
 {
+    from_script = false; /* a crash may have come during its command */
     show();
     history_changed(&history);
     run_command("check");

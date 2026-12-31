@@ -97,6 +97,39 @@ static inline void image_close(Image *image)
     close(image->fd);
 }
 
+#define IMAGE_FIRST 63 /* where format_card starts the partition */
+
+/* The partition copied out, only where the image has data: dd would read all of the 64 GB. */
+static inline void image_check_with_fsck(Image *image, bool is_exfat)
+{
+    static uint8_t data[1 << 16];
+    const off_t start = IMAGE_FIRST * SECTOR_SIZE;
+    off_t at = start, end;
+    char path[100];
+    int to;
+
+    snprintf(path, sizeof path, "%s/partition.img", folder);
+    to = open(path, O_RDWR | O_CREAT | O_TRUNC, 0600);
+    CHECK(to >= 0 && ftruncate(to, (off_t)image->sectors.count * SECTOR_SIZE - start) == 0);
+    while ((at = lseek(image->fd, at, SEEK_DATA)) >= 0) {
+        end = lseek(image->fd, at, SEEK_HOLE);
+        while (at < end) {
+            size_t size = end - at < (off_t)sizeof data ? (size_t)(end - at) : sizeof data;
+
+            if (pread(image->fd, data, size, at) != (ssize_t)size ||
+                pwrite(to, data, size, at - start) != (ssize_t)size) {
+                CHECK(!"copied");
+                close(to);
+                return;
+            }
+            at += (off_t)size;
+        }
+    }
+    close(to);
+    run("%s -n partition.img", is_exfat ? "fsck.exfat" : "fsck.fat");
+    run("rm partition.img");
+}
+
 static inline void images_end(void)
 {
     char command[100];

@@ -70,7 +70,7 @@ kernel may use is in its [`platform_limits.h`](#platform_limitsh).
 - [`mem_free_size`](#mem_free_size): only the free bytes, quickly.
 - [`mem_accessible`](#mem_accessible): tells whether an address can be used.
 - [`thread_position`](#thread_position): tells where in its code a program is.
-- [`threads_freeze`](#threads_freeze): stops the other threads, after a crash.
+- [`threads_freeze`](#threads_freeze): stops the other threads, after a crash or when kshell ends the OS.
 
 ## thread_create
 
@@ -1146,12 +1146,13 @@ void threads_freeze(void);
 ### Description
 
 Stops every other thread for good, wherever it is. The locks they hold stay taken. `kernel_crash`
-calls it before it writes anything, so that nothing disturbs its message. A second call does
-nothing.
+calls it before it writes anything, so that nothing disturbs its message, and
+[`kshell_be_alone`](kernel-kshell.md#ending-the-os) when a command of kshell ends the OS. A second call
+does nothing.
 
 ### Notes
 
-Only after a crash: there is no way back. From then on only the calls that say so work.
+Only then: there is no way back. From then on only the calls that say so work.
 
 On the PC the threads of Linux's libraries go on, such as those that draw the window. On the Nano
 the other core stops, and so do this one's interrupts.

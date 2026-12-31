@@ -1070,3 +1070,15 @@
   title: "Nano: the driver `bt_keyboard`"
   parent: "5.8"
   done: 2026-12-31
+- id: "11.1.2.3"
+  title: "The command `format`, in the emulator and on the Nano, whose card it erases"
+  parent: "11.1.2"
+  done: 2026-12-31
+- id: "11.1.2"
+  title: "`format`, the command of kshell: asks, ends the OS, formats the card"
+  parent: "11.1"
+  done: 2026-12-31
+- id: "11.1"
+  title: "`format`"
+  parent: "11"
+  done: 2026-12-31

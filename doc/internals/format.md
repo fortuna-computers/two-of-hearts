@@ -1,12 +1,35 @@
 # Formatting a card
 
-The code that writes an empty FAT32 or exFAT on a card, in `kshell/`. No command uses it yet, so for now only
-its tests format anything.
+How [`format`](../user/kshell.md#formatting-a-card), the command of kshell, writes an empty FAT32 or
+exFAT on a card. All of it is in `kshell/`: the command in `commands-format.c`, and the code that formats
+in `format-card.c`.
 
+- [The command](#the-command)
 - [What is written](#what-is-written)
 - [The order](#the-order)
 - [The second copy of FatFs](#the-second-copy-of-fatfs)
 - [format-card.h](#format-cardh)
+
+## The command
+
+1. It finds who the card is: its name, maker, serial number and size. With the OS alive they come from
+   `/dev/sd/settings`, and after a kernel crash from the driver's
+   [`crash_disk_describe`](drivers.md#diskh).
+2. A rehearsal: `format_card` on sectors that read as zeros and whose writes are only counted. It says
+   whether the card is refused, while the OS is still alive, and how many sectors will be written, for the
+   percentage. The card isn't touched.
+3. The question.
+4. [`kshell_be_alone`](kernel-kshell.md#ending-the-os) ends the OS.
+5. `crash_disk_describe` asks the card again who it is. Another one isn't formatted.
+6. `format_card` on the driver's crash calls, with 4 KB of static memory.
+7. A person sees the result, and a key restarts the computer. A script gets the result, and kshell stays
+   open, as after a crash.
+
+So the card is reached in the same way with or without a crash. The driver is the first one of type
+`disk` with crash calls. The card's new serial number comes from the time since the start, because the
+clock takes a lock.
+
+The tests (`test/pc/kshell-format.c`) are users of an emulator with an image.
 
 ## What is written
 
@@ -65,7 +88,16 @@ check them, and the kernel's FAT code mounts them and writes a file.
 Only inside kshell. It knows nothing but sectors: whoever calls it finds the card, asks the user and shows the
 result.
 
+- [`format_for_size`](#format_for_size)
 - [`format_card`](#format_card)
+
+### format_for_size
+
+```c
+CardFormat format_for_size(uint64_t sectors);
+```
+
+What `FORMAT_BY_SIZE` is for a card with this many sectors: `FORMAT_FAT32` or `FORMAT_EXFAT`.
 
 ### format_card
 

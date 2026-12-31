@@ -39,6 +39,7 @@ kill NUMBER                  ends a program
 wifi [WHAT] [NAME...]        shows the Wi-Fi; also wifi scan, wifi join NAME, wifi forget NAME
 ping NAME                    asks another computer for an answer, once a second
 pair [list|forget] [NAME]    pairs a Bluetooth device, lists or forgets them
+format [-y] CARD [fat32|exfat]  erases a card, and restarts; -y doesn't ask
 date [DATE] [TIME]           shows the date and time, or sets them
 log                          shows the kernel's log
 restart                      restarts the computer
@@ -92,7 +93,7 @@ kshell>
 
 - The keys come only from the terminal or the link.
 - All that only looks works: `show`, `check`, `log`, `ps`, `tasks`, `heap`, `ram`, and also
-  `wram`.
+  `wram` and [`format`](#formatting-a-card).
 - `exit`, `run`, `kill`, `pair`, `date`, all that works with [paths](#files-and-other-resources), most actions of `do` and
   most changes of `set` say `not after a crash`, and Tab completes no paths.
 - Where a list or a text was damaged, `show` says so, and `ps 12` says `damaged from here on`.
@@ -162,6 +163,8 @@ is only in the terminal.
 | `pair` | [pairs](bluetooth.md#pairing-in-kshell) a Bluetooth keyboard or mouse |
 | `pair list` | lists what is paired |
 | `pair forget "Rii RK302"` | forgets one, by its name or address |
+| `format sd` | [erases the card](#formatting-a-card), and restarts the computer |
+| `format -y sd exfat` | the same, without asking, as exFAT |
 | `tasks` | lists the [threads](#programs-and-threads) |
 | `wifi` | shows the [Wi-Fi](#wi-fi): the network and the known ones |
 | `wifi scan` | searches for networks |
@@ -422,6 +425,49 @@ What exactly is copied, and what a power cut leaves, is in [copy.md](../internal
 `rm` removes a file, a link or an empty folder, **without asking**. Of a link, what it leads to stays. A file
 that is marked `read only` can't be removed until `set /sd song.mp3/read_only false`. `mkdir` creates a
 folder, but not those above it. When they work, `unset`, `rm` and `mkdir` print nothing.
+
+## Formatting a card
+
+`format sd` writes an empty file system on the [card](cards.md). **Everything on it is lost.** It
+asks first, and only the whole word `yes` is a yes:
+
+```
+kshell> format sd
+sd is SD32G, 29.7 GB. Everything on it will be lost.
+It will be FAT32. All programs end now, and the computer restarts afterwards.
+Type yes to format: yes
+format: 43%
+sd is formatted, as FAT32.
+Press a key in the terminal, or the reset button, to restart.
+```
+
+- A card of up to 32 GB becomes FAT32, and a larger one exFAT. `format sd fat32` and
+  `format sd exfat` choose.
+- After the `yes` the operating system ends, with all programs, and only kshell goes on. What wasn't
+  saved is lost, and it can't be cancelled.
+- The last key must come from the terminal or the link: the keyboards have ended too.
+- It also works [after a kernel crash](#after-a-kernel-crash), so a card that crashes the computer at
+  each start can be formatted without a PC.
+- `-y` doesn't ask. In a [script](pc-link.md#kshell) it is needed, the result is the answer, and the
+  script then gives `restart`.
+
+These end the command before the question, and nothing changes:
+
+| It says | Why |
+|---|---|
+| `no card can have this name; only sd` | there is only one slot |
+| `there is no card in sd` | the slot is empty |
+| `sd: not answering` | after a kernel crash on the Nano, also an empty slot |
+| `sd is a folder of the PC` | the emulator's card is [a folder](../internals/emulator.md#sd-card), not an image |
+| `sd is read-only` | |
+| `sd is too small for FAT32` | 64 MB is enough, for both formats |
+| `sd is too large for exFAT` | it has 2 TB or more |
+
+And these come after the `yes`. The computer then restarts at a key too:
+
+- `another card is in sd now: nothing was formatted`: it was swapped during the question.
+- `sd: ERROR: nothing was formatted`: the card failed before anything was written.
+- `sd: ERROR. It may be without a format now: format it again`: it failed later, or was taken out.
 
 ## Programs and threads
 

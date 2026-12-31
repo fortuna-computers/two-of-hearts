@@ -1,6 +1,7 @@
 /* How much stack kshell needs: after a crash it runs on what is left of the crashed thread's. */
 #include "../kernel/look-tests.h"
 
+#include "format-card.h"
 #include "internal.h"
 #include "kernel.h"
 #include "part.h"
@@ -26,6 +27,7 @@ static void run_commands(void)
     static const char *const lines[] = {
         "help", "check", "show", "show part", "show part.number", "set part.number 3",
         "set part.number 30", "do part", "ps", "ps 1", "tasks", "heap", "ram 0", "wram 0 1", "log", "nonsense",
+        "format sd fat32",
     };
 
     for (size_t i = 0; i < sizeof lines / sizeof lines[0]; i++) {
@@ -33,6 +35,40 @@ static void run_commands(void)
         command_run(kshell_commands, lines[i]);
         output_finish();
     }
+}
+
+static Error read_zeros(Sectors *s, uint64_t sector, uint32_t count, void *to)
+{
+    (void)s;
+    (void)sector;
+    memset(to, 0, (size_t)count * SECTOR_SIZE);
+    return OK;
+}
+
+static Error write_nowhere(Sectors *s, uint64_t sector, uint32_t count, const void *from)
+{
+    (void)s;
+    (void)sector;
+    (void)count;
+    (void)from;
+    return OK;
+}
+
+static Error flush_nothing(Sectors *s)
+{
+    (void)s;
+    return OK;
+}
+
+/* What the command "format" does after the question; without a card it doesn't come so far. */
+static void format_cards(void)
+{
+    static uint8_t work[4096];
+    Sectors card = { .count = 131072, .read = read_zeros, .write = write_nowhere,
+                     .flush = flush_nothing };
+
+    CHECK(format_card(&card, FORMAT_FAT32, 1, work, sizeof work) == OK);
+    CHECK(format_card(&card, FORMAT_EXFAT, 1, work, sizeof work) == OK);
 }
 
 /* Those that only work before a crash, in a thread of their own. */
@@ -130,7 +166,7 @@ static size_t measure(void (*run)(void))
 
 void kernel_main(void)
 {
-    char text[140];
+    char text[180];
 
     Started holder; /* for ps: it waits for things and locks */
 
@@ -141,14 +177,16 @@ void kernel_main(void)
     size_t nothing = measure(run_nothing);
     size_t commands = measure(run_commands), screen = measure(use_screen);
     size_t folders = measure(use_folders), editor = measure(use_editor);
+    size_t format = measure(format_cards);
 
     snprintf(text, sizeof text,
              "\nstack: %zu for nothing, %zu for commands, %zu for the screen, %zu for folders, "
-             "%zu for the editor\n",
-             nothing, commands, screen, folders, editor);
+             "%zu for the editor, %zu for formatting\n",
+             nothing, commands, screen, folders, editor, format);
     test_print(text);
     CHECK(nothing > 0 && commands > nothing && screen > nothing);
     CHECK(commands < nothing + MOST && screen < nothing + MOST);
+    CHECK(format >= nothing && format + (screen - nothing) < nothing + MOST); /* it shows how far it is */
     CHECK(folders < KSHELL_WORK_STACK_SIZE / 4 * 3);
     CHECK(editor > nothing && editor < KSHELL_STACK_SIZE / 4 * 3);
     CHECK(process_end(holder.number) == OK);
