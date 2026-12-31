@@ -143,15 +143,15 @@
       design: .claude/modules/kernel/posix.md
       subtasks:
         - id: "8.2.1"
-          title: "`core.1`: strings and calculations, the first real library, in `/rom/lib`"
+          title: "The self-contained part of the C library, inside `res2h.1`: strings and calculations; the first real library, in `/rom/lib`"
           model: opus
           needs: ["7.8", "8.5"]
         - id: "8.2.2"
-          title: "`malloc`, `errno` for each thread, and the library's locks"
+          title: "`malloc`, `errno` for each thread, and the library's locks, inside `res2h.1`"
           model: opus
           needs: ["8.2.1"]
         - id: "8.2.3"
-          title: "`printf` and files"
+          title: "`core.1` begins: `printf` and files"
           model: opus
           needs: ["8.2.2", "9.1"]
         - id: "8.2.4"
@@ -223,7 +223,7 @@
         - id: "9.1.1"
           title: "`res2h`: streams, blocks, databases, waiting and locks"
           model: opus
-          needs: ["7.8", "8.5"]
+          needs: ["8.2.2"]
         - id: "9.1.2"
           title: "`res2h`: by path, and creating"
           planned: true

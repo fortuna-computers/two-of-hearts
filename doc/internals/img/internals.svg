@@ -27,7 +27,7 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <text x="858" y="503" class="sub" fill="#5b6472">our C library: functions with types for each thing, such as folders, programs, sound and the network</text>
 <rect x="100" y="552" width="1516" height="60" rx="10" stroke-width="2" fill="#fff" stroke="#0f766e" stroke-dasharray="6 4"/>
 <text x="858" y="577" class="name" fill="#1f2937">res2h</text>
-<text x="858" y="599" class="sub" fill="#5b6472">the resource library: opens, moves and copies anything by its path; reads and writes it as a stream, a block or a database</text>
+<text x="858" y="599" class="sub" fill="#5b6472">the resource library: opens, moves and copies anything by its path; reads and writes it as a stream, a block or a database; also has malloc, strlen, ...</text>
 <polyline points="276,184 276,454" class="arrow"/>
 <polyline points="664,184 664,454" class="arrow"/>
 <polyline points="918,184 918,454" class="arrow"/>
@@ -39,7 +39,7 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <polyline points="1440,420 1440,454" class="arrow"/>
 <rect x="1264" y="360" width="352" height="60" rx="10" stroke-width="2" fill="#fff" stroke="#0f766e" stroke-dasharray="6 4"/>
 <text x="1440" y="385" class="name" fill="#1f2937">standard C library</text>
-<text x="1440" y="407" class="sub" fill="#5b6472">printf, malloc, strlen, ...; for all programs</text>
+<text x="1440" y="407" class="sub" fill="#5b6472">printf, files, time, math; for all programs</text>
 <polyline points="858,516 858,550" class="arrow"/>
 <rect x="30" y="668" width="1632" height="556" rx="18" fill="#e9f2fc"/>
 <text transform="translate(63 946) rotate(-90)" class="band" fill="#1f6fc4">KERNEL MODULES</text>

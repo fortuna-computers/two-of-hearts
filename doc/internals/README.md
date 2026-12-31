@@ -27,14 +27,15 @@ others, the Nano lacks only `wifi`. Of the userland, only small test programs ex
 
 The libraries are in levels, each on the one below. None is built yet, except `beep` (`library/`):
 
-- **`res2h`**, the resource library, only manages resources. A resource has a full path, and is a stream, a block or a
+- **`res2h`**, the resource library, manages resources; its functions `res2h_` do only that. A resource has a full path, and is a stream, a block or a
   database. The library opens, reads, writes, closes, moves and copies them. It is nearly the kernel's calls.
 - **`base2h`**, our C library, knows what each thing is. It has functions with types for folders, programs, sound, the
   network and others. It is low-level too.
-- The **standard C library** has `printf`, `malloc`, `strlen` and the rest of standard C, from musl. Part of it,
-  such as `strlen` and the mathematics, needs nothing else. The rest is built on `base2h`, and on `res2h` for opening,
-  reading and writing, which `base2h` doesn't repeat; only what isn't a resource, such as more memory, is asked of the kernel directly. All programs may use it, but the system's own programs use files through `res2h` and
-  `base2h`, not with its `fopen`, which is for ported software.
+- The **standard C library** is musl. Its lowest part, which needs no other library (`malloc`, `strlen`, `qsort` and the
+  like), is inside `res2h`, so that `base2h` can use it too. The rest is above `base2h`: `printf`, files and time, built on
+  `base2h`, and on `res2h` for opening, reading and writing, which `base2h` doesn't repeat; and the mathematics. All
+  programs may use it, but the system's own programs use files through `res2h` and `base2h`, not with its `fopen`, which
+  is for ported software.
 - The **higher-level libraries** join several steps, or are for one kind of program, such as games.
 - The **POSIX layer** is only for software ported from other systems. It is built on the standard C library and `base2h`,
   with `res2h` or the kernel's calls for what they don't have. The system's own programs use it only inside a ported library.
