@@ -594,10 +594,11 @@ What shows a text program's output and gives it the keys (7.30). In discussion s
   - Full screen, in the text mode: a thin layer in the kernel, for the keys and the video.
   - In a window: the window manager does all of it.
   - Rejected: the whole terminal as a module of the kernel (Claude's pick).
+- **In the text mode the core runs in a program**, a terminal that has the core as a library (2026-12-31, Claude's proposal, Andre agreed). Init opens the terminal, and the terminal opens the shell. The kernel's layer gives it the video: characters with colors, the cursor, scrolling, and the size, the calls that the driver already has (14.4). The keys it reads from `/dev/keyboard/events`, which exists. Why: a mistake in the core ends only the terminal, not the system. Rejected: the core inside the kernel's layer.
 
 Open:
-- Where the core runs in the text mode. Claude's proposal, asked on 2026-12-31: in a program, which init opens and which opens the shell; the kernel's layer only lets a program write characters in the text mode, as the keys are already in `/dev/keyboard/events`. The other way: the core is a library that the kernel's layer has inside, so a mistake in it can stop the system.
-- Which module has the kernel's layer (perhaps `screen`, 14.9), and its paths.
+- What init's setting has now that a terminal is between init and the shell ("Init", above): perhaps the terminal, with the shell as its argument. Also what init sees when the shell ends or falls: perhaps the terminal ends with it.
+- Which module has the kernel's layer, and its path. Claude's proposal, asked on 2026-12-31: `/dev/screen/text`, in the module `screen`, whose first part is only this; the pixels, the palette and the windows come later (14.9, 14.10).
 - Who gives the terminal's folder (`input`, `output`, `settings`), and how a program knows its terminal.
 - How much text above the screen is kept.
 
