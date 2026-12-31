@@ -213,7 +213,7 @@
     - id: "9.3"
       title: "C compiler"
     - id: "9.4"
-      title: "Aseembler"
+      title: "Assembler"
     - id: "9.5"
       title: "Linker"
 - id: "10"
