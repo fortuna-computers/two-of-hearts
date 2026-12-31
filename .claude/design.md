@@ -557,7 +557,7 @@ The POSIX layer is built on it, and `printf`, `malloc` and `strlen` come from mu
 
 The first program that runs when the computer starts (11.9). Ours, written with "Our C library", above.
 - In the long run it starts the window manager, which opens everything else. Until there is one, it opens the shell (Andre, 2026-12-31).
-- Which program it opens is a setting of init's, so that one can change between the window manager and the shell. Without it, it opens the shell (Andre, 2026-12-31).
+- Which program it opens is a setting of init's, so that one can change between the window manager and the shell. The setting has the program's path. Without it, init opens the shell in `/rom/bin` (Andre, 2026-12-31).
 - When the shell ends, by `exit` or a crash, init opens a new one at once. If it falls several times in a row, right after opening, init stops trying and shows the error on the screen (2026-12-31, Claude's proposal, Andre agreed). Why: the computer would open and close shells without end.
 - It is in the ROM, in `/rom/bin` (Andre), and only there (2026-12-31, Claude's proposal, Andre agreed). Why: the computer starts up to the shell also without a card, or with a bad one. The cost: changing init means writing the system to the board again. Rejected: looking on the card first, where a bad file could stop the computer from starting.
 
