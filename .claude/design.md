@@ -560,13 +560,14 @@ The first program that runs when the computer starts (11.9). Ours, written with 
 - Which program it opens is a setting of init's, so that one can change between the window manager and the shell. The setting has the program's path. Without it, init opens the shell in `/rom/bin` (Andre, 2026-12-31).
 - When the shell ends, by `exit` or a crash, init opens a new one at once. If it falls several times in a row, right after opening, init stops trying and shows the error on the screen (2026-12-31, Claude's proposal, Andre agreed). Why: the computer would open and close shells without end.
 - If the path in the setting doesn't exist, or its program falls several times in a row, init shows the error and opens the shell in `/rom/bin`. Only if that one falls so too does it stop trying (2026-12-31, Claude's proposal, Andre agreed). Why: one can always get in and correct the setting.
+- **`PATH`** gets its first value from init ("Shell", below), and the other programs inherit it in their `env`. Each can change its own, such as the shell, for itself and for what it starts from then on, as in Unix (Andre, 2026-12-31).
 - It is in the ROM, in `/rom/bin` (Andre), and only there (2026-12-31, Claude's proposal, Andre agreed). Why: the computer starts up to the shell also without a card, or with a bad one. The cost: changing init means writing the system to the board again. Rejected: looking on the card first, where a bad file could stop the computer from starting.
 
 Open:
 - The name and place of the setting.
 - How many times in a row is too many, and what the user can do after init stops trying.
 - The name of its file (such as `/rom/bin/init.prog`), and how the kernel starts it. The examples in `doc/` that have `/rom/programs` (`doc/user/api.md`, `doc/internals/process.md`) change to `/rom/bin` when the folder exists.
-- Where `PATH` ("Shell", below) gets its value: Claude's proposal, asked on 2026-12-31, a setting that init reads and puts in the `env` of what it opens, which passes it on.
+- Whether the first value of `PATH` can also be changed by a setting of init's. Provisional: no, it is only in init's code.
 
 ### Shell
 
