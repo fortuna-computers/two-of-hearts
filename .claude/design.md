@@ -504,7 +504,8 @@ What Andre wants from it (2026-12-31; the interview isn't done):
 - **Being asked to stop** (2026-12-31, Claude's proposal, Andre agreed): both sides are on `signals`, and no program sees its text.
   - A program can give the library a function, called when "stop" comes. It saves what it must, and decides whether the program ends or goes on. Without one, the program ends (DECISIONS "`signals` is one for the program, and the C library reads it").
   - To ask another program to stop, one function takes its number and writes the "stop". The shell does it for Ctrl+C.
-- **Sound, the notes** (2026-12-31, Claude's proposal, Andre agreed): the program opens the sound and gets a pointer, chooses an instrument by an enum (piano, flute, ...), then calls "play a note", with the note and its strength, and "let it go". It never sees the MIDI bytes. The rest of the sound (samples, files, volume) isn't discussed yet.
+- **Sound, the notes** (2026-12-31, Claude's proposal, Andre agreed): the program opens the sound and gets a pointer, chooses an instrument by an enum (piano, flute, ...), then calls "play a note", with the note and its strength, and "let it go". It never sees the MIDI bytes. The rest of the sound (samples that a program makes, the volume) isn't discussed yet.
+- **Sound, a recording** (2026-12-31, Claude's proposal, Andre agreed): one call plays a WAV file and returns at once, and the sound goes on while the program does. Why: a game can't stop until an explosion ends. The cost: the library has a thread of its own for it.
 - **The whole library is made at once** (Andre, 2026-12-31), all groups, since everything else will depend on it. Each group gets a test program that calls all its functions, for Andre to try on the bench: one that plays each function of the sound, for example. Rejected: each group when an application needs it (Claude's pick). The screen's group still waits for its module (14.9).
 
 Open:
@@ -538,7 +539,7 @@ Open:
 Ours, written with "Our C library", above (DECISIONS "The first shell is our own"). In two steps (Andre, 2026-12-31):
 - **The first version** (11.10): much like DOS. It basically only runs commands, at first perhaps without scripts, not even as simple as `.BAT` files. It is mostly for testing. It has pipes and redirection (Andre). Editing the line with the arrows, and the earlier commands, are inside it, not in our C library (Andre). Why: this shell is temporary. Rejected: a function of the library that reads a line, for any program (Claude's pick).
 - **The basic commands** for resources, much like Unix's: `ls`, `cp`, `mv` and the like (Andre). In the first version they are all inside the shell (Andre). Rejected: each a program of its own, which the shell to keep could use too (Claude's pick). For planning: pipes and redirection must work with them too, as in `ls > list.txt`.
-- **The prompt** shows where the user is, the current resource, and ends with a symbol other than `$`, so that it is clearly not a Linux shell (Andre). Which symbol is open.
+- **The prompt** shows where the user is, the current resource, and ends with a symbol other than `$`, so that it is clearly not a Linux shell (Andre). Claude's proposal, not agreed yet: a heart, which the font Fortuna has, in red.
 - **The one to keep** (11.11): open. Andre finds the Unix shell old and its syntax odd, and will study what could take its place.
 
 Ideas for the second, none decided (from what Claude knows, not looked up):
