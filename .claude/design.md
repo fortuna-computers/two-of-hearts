@@ -521,9 +521,10 @@ The POSIX layer is built on it, and `printf`, `malloc` and `strlen` come from mu
 
 The first program that runs when the computer starts (11.9). Ours, written with "Our C library", above.
 - In the long run it starts the window manager, which opens everything else. Until there is one, it opens the shell (Andre, 2026-12-31).
+- When the shell ends, by `exit` or a crash, init opens a new one at once. If it falls several times in a row, right after opening, init stops trying and shows the error on the screen (2026-12-31, Claude's proposal, Andre agreed). Why: the computer would open and close shells without end.
 
 Open:
-- What it does when the shell or the window manager ends or crashes.
+- Whether the same goes for the window manager. How many times in a row is too many, and what the user can do after init stops trying.
 - How the kernel finds and starts it.
 
 ### Shell
