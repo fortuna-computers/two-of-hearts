@@ -84,7 +84,8 @@ static void test_read(const DiskInfo *info)
     CHECK(read_card(info->sectors - 1, 2, found) == ERROR_BAD_REQUEST);
 }
 
-/* The first of 8 sectors that nothing uses, or 0 if there is no such place. */
+/* The first of 8 sectors that nothing uses, or 0 if there is no such place. A card that our format
+ * made has its partition at sector 63. */
 static uint64_t unused_sectors(const uint8_t *boot_record)
 {
     const uint8_t *entry = boot_record + 446; /* of the first partition */
@@ -92,7 +93,7 @@ static uint64_t unused_sectors(const uint8_t *boot_record)
     bool has_partitions = (entry[0] == 0 || entry[0] == 0x80) && entry[4] != 0 && entry[4] != 0xee;
 
     memcpy(&start, entry + 8, sizeof start);
-    return has_partitions && start >= 2048 ? start - 8 : 0;
+    return has_partitions && start >= 63 ? start - 8 : 0;
 }
 
 typedef Error Write(uint64_t sector, uint32_t count, const void *from);
@@ -112,9 +113,20 @@ static void write_and_read_back(uint64_t sector, Write *write, Read *read, uint8
     CHECK(read(sector, 8, after) == OK && memcmp(after, before, sizeof after) == 0);
 }
 
+static void check_crash_describe(const DiskInfo *normal)
+{
+    DiskInfo crash = { 0 };
+
+    CHECK(sd_driver.crash_disk_describe(&crash) == OK);
+    CHECK(crash.sector_size == normal->sector_size && crash.sectors == normal->sectors);
+    CHECK(crash.read_only == normal->read_only);
+    CHECK(strcmp(crash.maker, normal->maker) == 0 && strcmp(crash.name, normal->name) == 0);
+    CHECK(strcmp(crash.serial_number, normal->serial_number) == 0);
+}
+
 /* The crash calls reset the controller and leave its interrupts off, as is right after a crash.
  * Here the computer goes on, so they are put back, and the driver is restarted. */
-static void test_crash_calls(uint64_t unused)
+static void test_crash_calls(const DiskInfo *info, uint64_t unused)
 {
     uint32_t ctrl = SDMMC.ctrl.val, intmask = SDMMC.intmask.val, idinten = SDMMC.idinten.val,
              bmod = SDMMC.bmod.val;
@@ -129,6 +141,12 @@ static void test_crash_calls(uint64_t unused)
           memcmp(found + 1, expected, COUNT * SECTOR) == 0);
     if (unused)
         write_and_read_back(unused, sd_driver.crash_disk_write, sd_driver.crash_disk_read, 77);
+
+    check_crash_describe(info);
+    check_crash_describe(info);
+    memset(found, 0, COUNT * SECTOR);
+    CHECK(sd_driver.crash_disk_read(0, COUNT, found) == OK &&
+          memcmp(found, expected, COUNT * SECTOR) == 0);
 
     SDMMC.bmod.val = bmod;
     SDMMC.idinten.val = idinten;
@@ -212,10 +230,11 @@ void kernel_main(void)
         log_info("test", "nothing written: no unused place on this card");
 
     test_beside_c6();
-    test_crash_calls(unused);
+    test_crash_calls(&info, unused);
     CHECK(driver_restart(&sd_driver.common) == OK);
     CHECK(reads_the_same());
 
     drivers_stop();
+    CHECK(sd_driver.crash_disk_describe(&info) == ERROR_GONE);
     test_end();
 }

@@ -1070,7 +1070,8 @@ Optional crash call. A driver has all three crash calls or none. None of them us
 locks, memory allocation or the log.
 
 Starts the disk again from zero and says what is in the slot now, which may be another card than
-before. `ERROR_GONE`: no card, or the driver isn't running.
+before. `ERROR_GONE`: no card, or the driver isn't running. `ERROR_NO_ANSWER`: the card doesn't
+answer, or there is none and the driver can't tell. `ERROR_NOT_SUPPORTED`: a card of an unknown kind.
 
 ### crash_disk_read
 

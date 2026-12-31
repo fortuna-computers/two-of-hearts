@@ -4,9 +4,9 @@
  * own, and the end is found by asking. The CPU can't move it itself: on this chip, reading the FIFO
  * doesn't take the words out.
  *
- * The first call resets the controller and starts the card again, so the C6 and IDF's driver can't
- * be used afterwards. sd.c must have opened the slot: the pins and the controller's clock are as it
- * left them. */
+ * The first call, and every describe, resets the controller and starts the card again, so the C6
+ * and IDF's driver can't be used afterwards. sd.c must have opened the slot: the pins and the
+ * controller's clock are as it left them. */
 #include "sd.h"
 
 #include <string.h>
@@ -42,6 +42,7 @@ static struct {
     bool started;
     bool high_capacity; /* addresses are sectors, not bytes */
     uint32_t address;   /* of the card (RCA), in the high half */
+    uint32_t cid[4], csd[4]; /* its identity and its size, as the card sent them, low word first */
 } crash_card;
 
 /* What the DMA reads and writes, each on cache lines of its own. */
@@ -118,6 +119,12 @@ static bool app_command(unsigned index, uint32_t argument, Response response)
            command(index, argument, response, NO_DATA, false);
 }
 
+static void keep_long_response(uint32_t to[4])
+{
+    for (int i = 0; i < 4; i++)
+        to[i] = hw->resp[i];
+}
+
 static bool wait_not_busy(void)
 {
     WAIT_UNTIL(!sdmmc_ll_is_card_data_busy(hw));
@@ -163,16 +170,60 @@ static bool start_card(void)
     } while (!(hw->resp[0] & MMC_OCR_MEM_READY));
     crash_card.high_capacity = hw->resp[0] & SD_OCR_SDHC_CAP;
 
-    if (!command(MMC_ALL_SEND_CID, 0, RESPONSE_LONG, NO_DATA, false) ||
-        !command(SD_SEND_RELATIVE_ADDR, 0, RESPONSE_SHORT, NO_DATA, false))
+    if (!command(MMC_ALL_SEND_CID, 0, RESPONSE_LONG, NO_DATA, false))
+        return false;
+    keep_long_response(crash_card.cid);
+    if (!command(SD_SEND_RELATIVE_ADDR, 0, RESPONSE_SHORT, NO_DATA, false))
         return false;
     crash_card.address = hw->resp[0] & 0xffff0000;
+    /* A selected card doesn't answer this one. */
+    if (!command(MMC_SEND_CSD, crash_card.address, RESPONSE_LONG, NO_DATA, false))
+        return false;
+    keep_long_response(crash_card.csd);
     if (!command(MMC_SELECT_CARD, crash_card.address, RESPONSE_SHORT, NO_DATA, false) ||
         !wait_not_busy() || !app_command(SD_APP_SET_BUS_WIDTH, SD_ARG_BUS_WIDTH_4, RESPONSE_SHORT))
         return false;
     sdmmc_ll_set_card_width(hw, SLOT, SD_BUS_WIDTH_4_BIT);
     return command(MMC_SET_BLOCKLEN, SECTOR_SIZE, RESPONSE_SHORT, NO_DATA, false) &&
            set_clock(FAST_HOST_DIV, 0);
+}
+
+/* ---- Which card ---- */
+
+/* In sectors of SECTOR_SIZE, or 0 if the card tells its size in a way that isn't known here. */
+static uint64_t card_sectors(void)
+{
+    uint32_t *csd = crash_card.csd;
+
+    switch (SD_CSD_CSDVER(csd)) {
+    case SD_CSD_CSDVER_1_0: {
+        unsigned block_len = SD_CSD_READ_BL_LEN(csd); /* a power of 2: 9 is 512 bytes */
+        return block_len < 9 ? 0 : (uint64_t)SD_CSD_CAPACITY(csd) << (block_len - 9);
+    }
+    case SD_CSD_CSDVER_2_0:
+        /* Not SD_CSD_V2_CAPACITY, whose 32 bits are too few for 2 TB. */
+        return ((uint64_t)SD_CSD_V2_C_SIZE(csd) + 1) << 10;
+    default:
+        return 0;
+    }
+}
+
+/* Always starts the card again: it may be another one than before. */
+Error sd_crash_describe(DiskInfo *info)
+{
+    char name[8];
+
+    if (!sd_slot_open)
+        return ERROR_GONE;
+    crash_card.started = start_card();
+    if (!crash_card.started)
+        return ERROR_NO_ANSWER;
+    uint64_t sectors = card_sectors();
+    if (sectors == 0)
+        return ERROR_NOT_SUPPORTED;
+    SD_CID_PNM_CPY(crash_card.cid, name);
+    sd_fill_info(info, sectors, SD_CID_MID(crash_card.cid), name, SD_CID_PSN(crash_card.cid));
+    return OK;
 }
 
 /* ---- Sectors ---- */

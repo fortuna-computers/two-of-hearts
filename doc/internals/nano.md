@@ -497,11 +497,15 @@ The driver `sd` (`platform/nano/sd.c`) has the card in the Nano's slot, through
 
 ### Crash calls
 
-`crash_disk_read` and `crash_disk_write` (`platform/nano/sd-crash.c`) use only the registers: no
-interrupts, locks, memory or IDF driver. The first call resets the controller and starts the card
-again, at 20 MHz, so afterwards neither the C6 nor the normal calls work. The data moves through the
+`crash_disk_describe`, `crash_disk_read` and `crash_disk_write` (`platform/nano/sd-crash.c`) use only
+the registers: no interrupts, locks, memory or IDF driver. The first call resets the controller and
+starts the card again, at 20 MHz, so afterwards neither the C6 nor the normal calls work. The data moves through the
 controller's DMA, at most 8 sectors at a time: on this chip the CPU can't empty the FIFO itself.
 They need the driver to be running, and give `ERROR_GONE` if it isn't.
+
+Each `crash_disk_describe` starts the card again, since it may have been swapped. It says the same as
+`disk_describe` of the same card. An empty slot can't be told from a card that doesn't answer: both
+are `ERROR_NO_ANSWER`.
 
 The test `sd` needs a card with a partition table. It writes only to 8 sectors just before the first
 partition, and puts back what was there. It also reads the card while `c6` restarts.

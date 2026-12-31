@@ -30,6 +30,8 @@ typedef struct {
      *
      * describe starts the disk again from zero and says what is in the slot now, which may be
      * another card than before. ERROR_GONE: no card, or the driver isn't running.
+     * ERROR_NO_ANSWER: the card doesn't answer, or there is none and the driver can't tell.
+     * ERROR_NOT_SUPPORTED: a card of an unknown kind.
      *
      * read and write are as disk_read and disk_write, and start the disk if nothing did yet.
      * write returns when the disk has saved the data, so there is no flush. */

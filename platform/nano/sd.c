@@ -355,17 +355,22 @@ static Error flush(Device *d)
     return e;
 }
 
+void sd_fill_info(DiskInfo *info, uint64_t card_sectors, unsigned maker, const char *name,
+                  uint32_t serial_number)
+{
+    *info = (DiskInfo){ .sector_size = SECTOR_SIZE, .sectors = card_sectors };
+    snprintf(info->maker, sizeof info->maker, "0x%02x", maker);
+    snprintf(info->name, sizeof info->name, "%s", name);
+    snprintf(info->serial_number, sizeof info->serial_number, "%08" PRIx32, serial_number);
+}
+
 static Error describe(Device *d, DiskInfo *info)
 {
     lock(&bus_lock);
     bool present = is_present(d);
-    if (present) {
-        *info = (DiskInfo){ .sector_size = SECTOR_SIZE, .sectors = sectors };
-        snprintf(info->maker, sizeof info->maker, "0x%02x", (unsigned)card.cid.mfg_id);
-        snprintf(info->name, sizeof info->name, "%s", card.cid.name);
-        snprintf(info->serial_number, sizeof info->serial_number, "%08" PRIx32,
-                 (uint32_t)card.cid.serial);
-    }
+    if (present)
+        sd_fill_info(info, sectors, (unsigned)card.cid.mfg_id, card.cid.name,
+                     (uint32_t)card.cid.serial);
     unlock(&bus_lock);
     return present ? OK : ERROR_GONE;
 }
@@ -384,6 +389,7 @@ DiskDriver sd_driver = {
     .write = write_sectors,
     .flush = flush,
     .check = check,
+    .crash_disk_describe = sd_crash_describe,
     .crash_disk_read = sd_crash_read,
     .crash_disk_write = sd_crash_write,
 };

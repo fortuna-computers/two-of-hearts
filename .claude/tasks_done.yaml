@@ -982,3 +982,7 @@
   title: "What a monitor says about 960x540 and 800x600, from its EDID"
   parent: "14.16"
   done: 2026-12-30
+- id: "11.1.2.2"
+  title: "`crash_disk_describe` on the Nano"
+  parent: "11.1.2"
+  done: 2026-12-30

@@ -236,11 +236,6 @@
           title: "`format`, the command of kshell: asks, ends the OS, formats the card"
           designed: true
           subtasks:
-            - id: "11.1.2.2"
-              title: "`crash_disk_describe` on the Nano"
-              planned: true
-              model: opus
-              needs: ["11.1.2.1"]
             - id: "11.1.2.3"
               title: "The command `format`, in the emulator and on the Nano, whose card it erases"
               planned: true
