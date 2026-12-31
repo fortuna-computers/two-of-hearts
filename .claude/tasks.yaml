@@ -273,6 +273,7 @@
           planned: true
           model: opus
           needs: ["14.15"]
+          skipped: "The board was never free: \"dev 5.7.3\" has held TEST.lock since 18:25, and I waited 163 minutes. The test firmware is written and compiles, but has never run on the board. Can the board be freed for 14.8.1? \"dev 5.7.3\" has held TEST.lock since 2026-12-30 18:25, and a `pc-link.py --nano kshell` (process 3323454, terminal pts/12) is open on the board. Options: (a) finish or close 5.7.3, release the lock and queue 14.8.1 again, starting from the saved branch (recommended: only the board run and the documents are left); (b) if that session is over, delete the lock yourself or OK its removal; (c) leave 14.8.1 until 5.7.3 is done."
         - id: "14.8.2"
           title: "Nano: the text mode of `graphics`, so kshell shows on the monitor"
           planned: true
