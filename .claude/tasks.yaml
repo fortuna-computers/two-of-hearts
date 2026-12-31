@@ -51,6 +51,13 @@
           title: "The time survives power-off: with an ML2032 on the battery connector, or a DS3231 module on the Qwiic connector"
           designed: true
           needs_user: "Andre must be there: to choose between the ML2032 cell and the DS3231 module and buy it, to connect it to the board, and to cut the power for real and turn it on again, which no script can do"
+- id: "4"
+  title: "Kshell and kshell terminal"
+  subtasks:
+    - id: "4.4"
+      title: "Kshell uses more colors: the prompt, `ls`, `show`, `log`, `ps`, `check`, `wifi` and `pair`"
+      designed: true
+      planned: true
 - id: "5"
   title: Kernel drivers (ESP32-P4) and interfaces
   subtasks:

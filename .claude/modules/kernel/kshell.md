@@ -62,6 +62,12 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 
 ## Decisions
 
+- **2026-12-31, More colors (4.4).** (Andre asked for more colors and left the choices to Claude, whose picks these are.)
+  - Colors are named by what they mean (good, warning, folder), and commands use only those names. Why: the same thing looks the same in every command, and a color is changed in one place.
+  - Yellow is new, for what works but deserves a look, such as a driver with errors; red stays for what failed or isn't normal. Why: if everything is red, nothing is.
+  - The prompt is green, and red after a crash. Why: one always sees in which of the two kshells one is.
+  - Color never says something alone. Why: a script gets no colors, and not everybody tells them apart.
+  - `cat` and the editor don't color TOML and JSON. Why: it needs a reader of each format, a task of its own.
 - **2026-12-30, The keyboard with the layout of `input`, as built (7.12.5).** (Claude's, not discussed.)
   - With Shift held, the number pad moves the cursor, also with Num Lock on. Why: the names of the keys come from `input`, so kshell does as the programs.
   - Scroll Lock does nothing, not even its light. Why: kshell has no use for it.

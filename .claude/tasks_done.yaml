@@ -860,9 +860,6 @@
   title: "Kshell: commands on resources, and the editor"
   parent: "4"
   done: 2026-12-30
-- id: "4"
-  title: "Kshell and kshell terminal"
-  done: 2026-12-30
 - id: "14.2"
   title: "The new interface of the driver `graphics`, and the emulator's: `copy` as the basic call, also at 2x; the framebuffer's address, two pictures and a palette that changes only where the hardware has them"
   parent: "14"
