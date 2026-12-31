@@ -174,3 +174,6 @@ Behavior: `doc/internals/net.md`.
   - Nobody is asked before the settings are read. Why: the default server would get a question that the user had turned off.
   - An answer that comes after the settings changed is thrown away. Why: it may be of the wrong server, or not wanted any more.
   - The thread has 8 KB of stack. Why: 4 overflowed on the Nano, while opening a path.
+- **2026-12-31, Sockets need only this side's address (7.15.11).** (Andre asked for just enough for POSIX, and left the choices to Claude.) A new entry in `connections` can have `from`, an address and a port: with `to`, a connection from there; alone, a server there. Why `from`: `settings` already has it with that meaning. The calls of the driver get the same address. The comparison, on paper, with `sys/socket.h`, `netdb.h` and `arpa/inet.h`, their flags and options, found nothing else that the kernel must have (`posix.md`, addition 11).
+  - One server for each port, also with different addresses. Why: the paths of the servers have only the port. The cost: a program can't serve 127.0.0.1 and another address with the same port, as POSIX allows.
+  - Left out, not being in POSIX for IPv4: groups of computers (multicast). A program that needs it, such as one for mDNS, gets an error.

@@ -106,6 +106,15 @@ Only TCP is designed. Missing: UDP, where each message has an address; asking fo
 
 Decided: `/net/udp`, with the address next to each message; `/net/names/example.com`, a database; every open connection has a database in `/net/tcp/connections` or `/net/udp/connections`, with both addresses and its options. The library creates each connection there with a name of its own, so it knows where its `settings` are: addresses, options, and `sending = false` for `shutdown`. For `sendto` it opens the path of each address inside that of the port, and keeps the streams (`net.md` "What concerns only the network is in the tree, not in calls"). The interfaces are in `/net/interfaces`.
 
+Compared again on 2026-12-31, now also the flags and options, on paper (7.15.11). The kernel lacked only `bind` to an address, and `bind` before `connect`: `from` (`net.md` "Sockets need only this side's address (7.15.11)"). The rest is the library's:
+- **`bind`** creates the server at once, so that a taken port is told there, and `getsockname` knows the port; `connect` after it removes the server and creates a connection with the same `from`. `listen` does nothing more, so visitors are accepted by the kernel from `bind` on, up to 8, whatever number `listen` got.
+- **UDP**: a socket without `connect` is a server, with port 0 if it had no `bind`. `connect` keeps the server, and the library throws away the messages of others. A message longer than the reader's memory is cut by the library (`MSG_TRUNC`): the kernel keeps it and says that it doesn't fit.
+- **Flags**: `MSG_PEEK` (the library keeps what it read), `MSG_WAITALL`, `MSG_DONTWAIT`, `MSG_NOSIGNAL`, `MSG_CTRUNC`, `MSG_EOR`: in the library. `MSG_OOB`: an error, `EOPNOTSUPP`; `sockatmark` always says no.
+- **Options**: `SO_KEEPALIVE` and `TCP_NODELAY` are in `settings`. `SO_ERROR`, `SO_TYPE`, `SO_ACCEPTCONN`, `SO_RCVTIMEO`, `SO_SNDTIMEO`, `SO_RCVLOWAT`: the library knows them. `SO_REUSEADDR` and `SO_BROADCAST` are always on. `SO_RCVBUF`, `SO_SNDBUF`, `SO_SNDLOWAT`, `SO_DEBUG`, `SO_DONTROUTE`, `SO_OOBINLINE`: accepted, and change nothing.
+- **`SO_LINGER`**: only partly. `close` never waits, and never breaks a connection on purpose (a time of 0).
+- **IPv6**: `EAFNOSUPPORT`. The drivers have only IPv4, so one server for both doesn't come up.
+- **`shutdown`** of reading: the library stops reading. `getservbyname` and `getprotobyname`: small tables in the library.
+
 Functions (17): `bind` `getaddrinfo` `getnameinfo` `getpeername` `getsockname` `getsockopt` `if_indextoname` `if_nameindex` `if_nametoindex` `listen` `recvfrom` `recvmsg` `sendmsg` `sendto` `setsockopt` `shutdown` `socket`
 
 ### 12. What a terminal is
@@ -247,3 +256,8 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - Threads: the functions keep musl's shape, and the locks inside become the kernel's. In musl they rest on Linux's futex, which our kernel doesn't have.
 - **2026-12-28, Three folders for the library's code (8.2, 8.3).** (Claude's proposal, Andre agreed.) musl's unchanged, musl's adapted, and ours. Why: the unchanged part can be replaced with a newer musl by copying, and it is clear which files are ours to fix. The cost: musl's fixes are brought to the adapted files by hand, so they should be few.
 - **2026-12-28, The library is complete, except for the rare functions (8.3).** (Andre, Claude's pick.) Everything that can work is written, group by group; old or rarely used functions (System V queues, `aio_`, `ndbm.h`, typed memory) wait until something needs them. A missing function stops the build with its name. Why: a port doesn't stop at gaps, as in Ace. Rejected: writing all of them; writing each when a port needs it.
+- **2026-12-31, How POSIX's threads are tried (8.7).** (Andre asked for just enough for POSIX, and left the choices to Claude.) A test program with a small library, as in 8.1, which passes only on both platforms, also with `-O2`. Nothing was run yet.
+  - All waiting is one mechanism: a queue in the program, and a stream for each thread, which a byte wakes. Why: the kernel has no condition, and a stream already has limits, `res_wait` and an end when the program stops.
+  - A mutex calls the kernel only when somebody has to wait. Why: programs take mutexes very often, and `PTHREAD_MUTEX_INITIALIZER` can't create a block of the kernel. It makes "its locks become the kernel's" (2026-12-28) more exact: the waits do.
+  - Semaphores between programs are bytes in a stream of `/shared`: up to 4,096, where POSIX wants 32,767, and without `sem_getvalue`. Why: a count in memory that both see would take one of the 8 areas of memory protection. Rejected for now for that reason.
+  - If something can't be done without a new call of the kernel, the trial says which, in a new task, and adds none.
