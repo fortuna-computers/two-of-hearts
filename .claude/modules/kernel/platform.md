@@ -179,3 +179,4 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
   - One signal for each open request, not for each call. Why: Linux queues real-time signals, and has a limit.
   - "Stack overflow" is told by `SI_KERNEL` and a stack pointer with less room than `_SC_MINSIGSTKSZ`. Why: what Linux puts there for a signal may be more than a page, which the plan had.
   - The handler obeys a pause by itself. Why: the pause's signal may come after its own, and the function would begin in the pause.
+- **2026-12-31, On the Nano, looking at the threads doesn't suspend the scheduler (14.8.2).** `threads_list` and `thread_info` count as lookers instead, and no thread is freed while there are any. Why: core 1's video interrupt could wake a thread meanwhile, and FreeRTOS would put it in a list of core 1 that nobody looks at, so it never ran again.
