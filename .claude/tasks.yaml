@@ -112,7 +112,7 @@
     - id: "7.30"
       title: "The terminal: codes and keys on top of the text mode of `graphics`, for the shell, and later for the window manager's terminal window"
       model: opus
-      needs: ["14.4"]
+      needs: ["9.1", "14.17"]
     - id: "7.31"
       title: "Turning the computer off, in `/dev/power`: closes all that is open, as a restart does, and doesn't start again"
     - id: "7.32"
@@ -324,7 +324,11 @@
     - id: "14.9"
       title: "The module `screen`: `/dev/screen`, with the video mode, the pixels and the palette"
       model: opus
-      needs: ["7.8", "7.10", "14.2"]
+      needs: ["7.8", "7.10", "14.2", "14.17"]
+    - id: "14.17"
+      title: "The module `screen`, first part: `/dev/screen/text`, where a program writes characters in the text mode"
+      model: opus
+      needs: ["14.4", "14.5"]
     - id: "14.10"
       title: "The module `screen`: the windows"
       model: opus
