@@ -535,6 +535,7 @@ Open:
 
 Ours, written with "Our C library", above (DECISIONS "The first shell is our own"). In two steps (Andre, 2026-12-31):
 - **The first version** (11.10): much like DOS. It basically only runs commands, at first perhaps without scripts, not even as simple as `.BAT` files. It is mostly for testing. It has pipes and redirection (Andre). Editing the line with the arrows, and the earlier commands, are inside it, not in our C library (Andre). Why: this shell is temporary. Rejected: a function of the library that reads a line, for any program (Claude's pick).
+- **The basic commands** for resources, much like Unix's: `ls`, `cp`, `mv` and the like (Andre). The first shell needs them. Claude's proposal, not agreed yet: each is a small program of its own, written with our library, so pipes and redirection work with it and the shell to keep uses the same ones; only what changes the shell itself, such as `cd`, is inside it.
 - **The one to keep** (11.11): open. Andre finds the Unix shell old and its syntax odd, and will study what could take its place.
 
 Ideas for the second, none decided (from what Claude knows, not looked up):
