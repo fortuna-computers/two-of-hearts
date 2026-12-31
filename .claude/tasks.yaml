@@ -113,6 +113,8 @@
       title: "The terminal: codes and keys on top of the text mode of `graphics`, for the shell, and later for the window manager's terminal window"
       model: opus
       needs: ["14.4"]
+    - id: "7.31"
+      title: "Turning the computer off, in `/dev/power`: closes all that is open, as a restart does, and doesn't start again"
     - id: "7.15"
       title: "`net`"
       designed: true
