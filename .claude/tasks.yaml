@@ -157,6 +157,7 @@
               needs: ["8.2.1.1"]
         - id: "8.2.2"
           title: "`malloc`, `errno` for each thread, and the library's locks, inside `res2h.1`"
+          planned: true
           model: opus
           needs: ["8.2.1"]
         - id: "8.2.3"

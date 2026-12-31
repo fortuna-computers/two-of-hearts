@@ -288,6 +288,9 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - The compiler's routines for `double` and 64 bits are in `res2h.1`, for all; those of `long double` aren't.
   - Small functions that only `printf` needs (`frexp`, `fmod`, `wcslen`, ...) are in `core.1`.
   - Two tasks: the library itself with strings, then the calculations. Why: the first has all that is new in the build.
+- **2026-12-31, `malloc`, from planning (8.2.2).** (Claude, in the plan; not discussed.)
+  - The pages under `malloc` have a lock of their own. Why: `mallocng` takes and gives back large blocks outside its own lock.
+  - What turns the kernel's `Error` into `errno` is in `core.1`, not `res2h.1`. Why: only files and POSIX need it; `malloc` has the single error `ENOMEM`.
 - **2026-12-31, Small choices of the C library, from planning (8.2).** (Andre, Claude's picks.) How the slices need each other was checked in the compiled files: they separate, and only small functions move (`frexp`, `scalbn`, `fmod`, `copysign`, `fabs` and six for wide texts are in `core`).
   - Text is always UTF-8: `setlocale` takes `"C"`, `"POSIX"` and `"C.UTF-8"`, all the same.
   - `printf` writes a file when its buffer is full, anything else at each line, and `stderr` at once.
