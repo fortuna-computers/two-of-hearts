@@ -199,7 +199,7 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
 
 ### Open design questions
 - The rule for passing `float` and `double` to functions must be the same for GCC and the compiler on the board, or programs from one can't use a library built by the other. GCC uses `ilp32f` for the P4; vcc uses `ilp32d`, and is to be changed (`reports/9.2.md`).
-- With memory protection a mapped file takes a power of two of memory, so the Asian tables (133 KB) take 256 KB as one file (OPEN_QUESTIONS "A memory block with protection takes a power of two"). For planning: a file for each character set, or fewer bytes, avoids it; the largest table has 48 KB.
+- With memory protection a mapped file takes a power of two of memory, so the Asian tables (133 KB) would take 256 KB as one file (OPEN_QUESTIONS "A memory block with protection takes a power of two"). They are six files, one for each table ("Small choices of the C library, from planning (8.2)").
 - The linker on the board (section 9) must write the names of the libraries that a program needs, as ELF does (`DT_NEEDED`; 8.5.2 documents what a file must have).
 - One copy of a library's code in memory, shared by the running programs (8.6, for later; the first step is "Shared libraries in two steps", below). There is no MMU, so the variables must be apart from the code: GCC's normal code finds its variables at a fixed distance from itself.
   - **Claude's proposal, not agreed yet (left for 8.6)**: one copy of the code in memory, for our own library, after a small trial on the Nano (one library with a variable, two programs using it at once). The kernel loads the library once, in memory that programs can't change; each program has a block with the library's variables, found through the register `tp`.
@@ -272,3 +272,18 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - A mutex calls the kernel only when somebody has to wait. Why: programs take mutexes very often, and `PTHREAD_MUTEX_INITIALIZER` can't create a block of the kernel. It makes "its locks become the kernel's" (2026-12-28) more exact: the waits do.
   - Semaphores between programs are bytes in a stream of `/shared`: up to 4,096, where POSIX wants 32,767, and without `sem_getvalue`. Why: a count in memory that both see would take one of the 8 areas of memory protection. Rejected for now for that reason.
   - If something can't be done without a new call of the kernel, the trial says which, in a new task, and adds none.
+- **2026-12-31, Where the C library's code goes, and its compiler routines (8.2).** (Andre, Claude's picks.) musl's unchanged files and headers are in `third_party/musl/`; those that we change in `library/c/adapted/`; ours in `library/c/`. Why: `third_party/` stays the place of what is never edited but for the author's own patches, and a newer musl is a copy over it. The cost: one library in two places. Rejected: all in `library/c/`.
+  - The routines for `double` and 64-bit division come from LLVM's `compiler-rt`, a new library in `third_party/compiler-rt/`, only the files needed. Why: those of Espressif's `libgcc.a` read a table at a fixed address, and can't be in a shared library (tried one by one). `long double` comes from `libgcc.a`, whose files for it can, and its division is ours, since GCC can't compile that part of `compiler-rt` for 32 bits. Rejected: the compiled copy in Espressif's clang, which every computer that builds would need; writing them all, since `double` is easy to get subtly wrong.
+- **2026-12-31, Small choices of the C library, from planning (8.2).** (Andre, Claude's picks.) How the slices need each other was checked in the compiled files: they separate, and only small functions move (`frexp`, `scalbn`, `fmod`, `copysign`, `fabs` and six for wide texts are in `core`).
+  - Text is always UTF-8: `setlocale` takes `"C"`, `"POSIX"` and `"C.UTF-8"`, all the same.
+  - `printf` writes a file when its buffer is full, anything else at each line, and `stderr` at once.
+  - Short paths start from the program's `folder`. `chdir` is 8.3's.
+  - `localtime` uses `/settings/system`, or `TZ` in `env`. Names of zones don't work: they need files that we don't have.
+  - A failed `assert`, `abort`, and a mistake that `malloc` notices end the program as a crash. Why: the log then has the list of functions.
+  - Freed memory stays with the program for its next `malloc`, since the kernel doesn't take it back.
+  - Each thread has its own `errno` from the start, found by the call `thread_number`; its locks wait by trying again every 1 ms, until 8.3 (OPEN_QUESTIONS).
+  - `signal`, `raise`, `system` and `threads.h` are 8.3's, though standard C has them.
+  - `-Os` on both platforms, since each running program has its own copy.
+  - The kernel's test programs stay without the library.
+  - The math tests compare with values that Python calculates, with a small tolerance; no test suite of others is brought.
+  - Each Asian table is a file of its own in `/rom/lib/iconv/`. (Claude, in the plan.)

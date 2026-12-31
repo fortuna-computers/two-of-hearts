@@ -140,8 +140,42 @@
       title: The standard C library for programs (`printf`, `malloc`, `strlen`, `qsort`, ...)
       designed: true
       design: .claude/modules/kernel/posix.md
-      model: opus
-      needs: ["7.8", "8.5"]
+      subtasks:
+        - id: "8.2.1"
+          title: "`core.1`: strings and calculations, the first real library, in `/rom/lib`"
+          planned: true
+          model: opus
+          needs: ["7.8", "8.5"]
+        - id: "8.2.2"
+          title: "`malloc`, `errno` for each thread, and the library's locks"
+          planned: true
+          model: opus
+          needs: ["8.2.1"]
+        - id: "8.2.3"
+          title: "`printf` and files"
+          planned: true
+          model: opus
+          needs: ["8.2.2"]
+        - id: "8.2.4"
+          title: "Time, and the rest of `core`"
+          planned: true
+          model: opus
+          needs: ["8.2.3"]
+        - id: "8.2.5"
+          title: "`math.1`: `float` and `double`"
+          planned: true
+          model: opus
+          needs: ["8.2.3"]
+        - id: "8.2.6"
+          title: "`rare-math.1`: `long double` and complex numbers"
+          planned: true
+          model: opus
+          needs: ["8.2.5"]
+        - id: "8.2.7"
+          title: "`text.1`: regular expressions, wide characters and `iconv`, with the Asian tables in files"
+          planned: true
+          model: opus
+          needs: ["8.2.4"]
     - id: "8.3"
       title: "The POSIX library for ported software: files, processes, signals, threads, sockets, terminals: our own functions on the kernel's calls, behind musl's headers"
       model: opus
@@ -192,7 +226,7 @@
     - id: "9.1"
       title: "Our own C library, for the programs written for this system: what `unistd.h` and its companions do in POSIX, but simpler; and under it the resource library, which opens anything by its path"
       model: opus
-      needs: ["7.8", "7.15.11", "8.2", "8.7"]
+      needs: ["7.8", "7.15.11", "8.2.4", "8.7"]
     - id: "9.3"
       title: "C compiler"
     - id: "9.4"
@@ -206,27 +240,27 @@
       title: "WAV files: a library that reads them, brought from Ace of Clubs (`sdk/wav`)"
       designed: true
       design: .claude/modules/kernel/audio.md
-      needs: ["8.2"]
+      needs: ["8.2.3"]
     - id: "10.3"
       title: "MP3 files: minimp3 and our reader, brought from Ace of Clubs (`sdk/mp3`)"
       designed: true
       design: .claude/modules/kernel/audio.md
-      needs: ["8.2"]
+      needs: ["8.2.3"]
     - id: "10.4"
       title: "MOD files: micromod and our reader, brought from Ace of Clubs (`sdk/mod`)"
       designed: true
       design: .claude/modules/kernel/audio.md
-      needs: ["8.2"]
+      needs: ["8.2.3"]
     - id: "10.5"
       title: "XM files: libxm and our reader, brought from Ace of Clubs (`sdk/xm`)"
       designed: true
       design: .claude/modules/kernel/audio.md
-      needs: ["8.2"]
+      needs: ["8.2.5"]
     - id: "10.6"
       title: "MIDI files (`.mid`): a library of our own that reads them, new"
       designed: true
       design: .claude/modules/kernel/audio.md
-      needs: ["8.2"]
+      needs: ["8.2.3"]
     - id: "10.7"
       title: "`audiofile`: finds the format of a sound file and reads any of WAV, MP3, MOD and XM through one interface, brought from Ace of Clubs (`sdk/audiofile`)"
       designed: true
