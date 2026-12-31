@@ -44,6 +44,7 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `platform/nano/i2c_bus.c`, `test/nano/i2c.c` | The Nano's I2C bus, tested with the codec; `i2c_bus_exchange` in `nano.h` is for the drivers above it |
 | `platform/nano/sound.c`, `es8311.c`, `es8311.h`, `test/nano/sound.c` | The Nano's sound: the I2S channel, the pieces and the amplifier; the codec's registers; the test hears it with a second I2S port |
 | `platform/shared/tone.c`, `tone.h` | The samples of the action `tone`, for the Nano and the emulator |
+| `platform/shared/edid.c`, `edid.h`, `test/pc/edid.c` | What a monitor says about the Nano's two modes, from its EDID |
 | `platform/nano/rtc.c`, `test/nano/rtc.c` | The Nano's clock, the chip's own, tested through a restart by software |
 | `platform/nano/nvram.c`, `test/nano/nvram.c` | The Nano's NVRAM, over IDF's NVS, tested in the board's real one |
 | `platform/nano/usb.c`, `usb.h`, `test/nano/usb.c` | The Nano's driver `usb`: keyboards and mice of the USB-A port, its threads, start and stop |

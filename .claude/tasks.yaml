@@ -339,11 +339,6 @@
       designed: true
       design: .claude/modules/kernel/video.md
       subtasks:
-        - id: "14.16.1"
-          title: "What a monitor says about 960x540 and 800x600, from its EDID"
-          planned: true
-          model: sonnet
-          needs: ["14.1"]
         - id: "14.16.2"
           title: "Nano: the driver `graphics`: the two modes, the framebuffer, the palette and a plain `copy`"
           planned: true

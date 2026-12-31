@@ -978,3 +978,7 @@
   title: "`bluetooth`: `nearby`, and pairing by adding to `paired`"
   parent: "7.16"
   done: 2026-12-30
+- id: "14.16.1"
+  title: "What a monitor says about 960x540 and 800x600, from its EDID"
+  parent: "14.16"
+  done: 2026-12-30
