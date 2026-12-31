@@ -344,7 +344,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 ## Open design questions
 
-- **Which module has the terminal** (7.30): a new one or an existing one, and its name. Also how the keys reach the shell while there is no window manager.
+- **Which module has the terminal's thin layer in the kernel** (7.30): `design.md` "Terminal". The terminal itself isn't in the kernel (Andre, 2026-12-31).
 - **Video on a separate or weaker card**: `.claude/video-card.md`.
 - **A windowed game where the driver has no game rectangle.** The module copies it, but showing at 2x is the driver's work, never the module's (both 2026-12-30, above). So is it shown at its own size, 320x240, or does `copy` get a 2x option? To settle with the windows (14.10).
 - **Where the settings of the old Ctrl+F12 menu go**: the terminal's (font, cursor, colors, bell), the monitor's shape, the keyboard layout, Wi-Fi and Bluetooth pairing. Applications in the GUI; with the window manager. The first Bluetooth keyboard needs a way to be paired without one.

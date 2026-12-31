@@ -587,6 +587,20 @@ Ideas for the second, none decided (from what Claude knows, not looked up):
 - Xonsh: a line is either a command or Python.
 - Claude's proposal: simple commands, Lua (11.4) when a line needs logic, and commands that return data. The hard part is a clear rule for which of the two a line is.
 
+### Terminal
+
+What shows a text program's output and gives it the keys (7.30). In discussion since 2026-12-31. Settled before: DECISIONS "A terminal is a standard folder", "The terminal uses libvterm", "The terminal window selects and pastes"; what it does above the text mode, `modules/kernel/video.md` "The calls of the text mode (14.4)".
+- **Two parts** (Andre, 2026-12-31). The core understands the codes and keeps the text, and doesn't know where the keys come from nor where it is shown. It isn't in the kernel. Around it is what connects it:
+  - Full screen, in the text mode: a thin layer in the kernel, for the keys and the video.
+  - In a window: the window manager does all of it.
+  - Rejected: the whole terminal as a module of the kernel (Claude's pick).
+
+Open:
+- Where the core runs in the text mode. Claude's proposal, asked on 2026-12-31: in a program, which init opens and which opens the shell; the kernel's layer only lets a program write characters in the text mode, as the keys are already in `/dev/keyboard/events`. The other way: the core is a library that the kernel's layer has inside, so a mistake in it can stop the system.
+- Which module has the kernel's layer (perhaps `screen`, 14.9), and its paths.
+- Who gives the terminal's folder (`input`, `output`, `settings`), and how a program knows its terminal.
+- How much text above the screen is kept.
+
 ### POSIX layer
 
 Only for ported programs and libraries; what is written for this system never uses it (DECISIONS "The POSIX layer is only for ported software"). Our own programs use "Our C library", above.
