@@ -159,6 +159,15 @@ Behavior: `doc/internals/net.md`.
   - An empty `country` leaves the present one in the driver until a restart. Why: the driver has no call to take it back.
   - The thread calls `wifi_leave` before each join. Why: no late event of the network before is then taken for one of the new one.
   - One search serves `nearby` and the choice of a known network, always asked for 30 s and stopped when nobody wants it. Why: the driver has only one at a time.
+- **2026-12-30, What building the saved networks settled (7.15.7.2).** (Claude's picks, not asked.)
+  - The rules of a fixed address are in `fixed-address.c`, for Ethernet and Wi-Fi. Why: one rule in one place.
+  - A network in the file with any wrong value is ignored whole. Why: half of it could join with the wrong address or password.
+  - One flush may change the addresses of several networks, but joins only one. Why: only joining takes turns.
+  - Adding a known network again keeps its fixed address. Why: it is how a new password is given, and the address is still right.
+  - `saved` is false from a change until it is on the card. Why: who waits for it knows when a restart is safe.
+  - A removal that can't be saved is logged as "may be back". Why: without the card, whether the file had it can't be known.
+  - The address is given again when the network's driver restarts. Why: the driver forgets it, while the Wi-Fi stays connected.
+  - The thread `net-wifi` has 8 KB of stack, from 4. Why: it saves on the card, as the thread of `settings`.
 - **2026-12-30, What building the clock settled (7.15.8).** (Claude's picks, not asked.)
   - The file is `net-clock.c`. Why: `kernel/clock.h` exists, and `#include "clock.h"` inside `kernel/net/` would find the wrong one.
   - An empty start asks nobody, besides the emulator's `--no-net-clock`. Why: only tests start so, on the board too.
