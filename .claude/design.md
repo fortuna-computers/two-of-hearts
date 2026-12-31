@@ -509,13 +509,13 @@ What Andre wants from it (2026-12-31; the interview isn't done):
 - **Sound, a recording** (Andre, 2026-12-31): not a call that plays a whole WAV file, which is too high a level for this library. It must be low enough for a programmer to do low-level things. Another library, later, gives the higher level. Replaces, the same day, one call that plays a file and returns at once.
 - **Keyboard and mouse** (2026-12-31, Claude's proposal, Andre agreed): the program opens it, and each read gives one event as a struct. Of the keyboard: the key, whether it was pressed, repeated or released, what is held (such as Shift or Ctrl), and the character, if there is one. Of the mouse: movement, buttons and wheel.
 - **The small ones** (2026-12-31, Claude's proposal, Andre agreed): one call each, with nothing open: read and set the clock, restart the computer or turn it off (Andre; the kernel can only restart until 7.31), get random numbers, write a line in the log.
+- **Threads and locks**, one group (2026-12-31, Claude's proposal, Andre agreed): start a thread, giving a function and a value for it; wait for one to end; create a lock, take it, give it back. A lock is a resource, so the same one serves two programs that use its path. Whatever we do here, POSIX's threads must be possible on top of it (Andre): 8.7 tries it before this group is built, and may add to it.
 - **The whole library is made at once** (Andre, 2026-12-31), all groups, since everything else will depend on it. Each group gets a test program that calls all its functions, for Andre to try on the bench: one that plays each function of the sound, for example. Rejected: each group when an application needs it (Claude's pick). The screen's group still waits for its module (14.9).
 
 Open:
 - What each of the other groups has, and which resources stay open.
 - **The higher library** (Andre: this one is low-level, in files too, and another gives the higher level). So far it has: a whole file read or written in one call, the writing safe against a power cut (into a temporary file, which takes the old one's place at the end; both must fit on the card meanwhile), and playing a sound file without waiting. No task yet. Perhaps with the libraries of section 10, such as `audiofile` (10.7).
 - To check by the rule of the thin layer: reading line by line, and a setting with its default.
-- Threads. Claude's proposal, not agreed yet: start one, giving a function and a value for it; wait for one to end; create a lock, take it, give it back.
 - Samples. Claude's proposal, not agreed yet: open the sound with its format (samples a second, channels, bits), write samples, close. The library makes the WAV header that the kernel expects.
 - Claude's proposal, not agreed yet: planning makes one task of each group, the basics and starting programs first, so what needs only those, such as the first shell, doesn't wait for the rest.
 - Being asked to stop: does the function interrupt the program wherever it is (`process_on_signal`), where saving a file could find the data half changed, or run only at a safe point? Not discussed yet.
@@ -526,7 +526,6 @@ Open:
   - The library finds the program's own settings by its name, so the program doesn't say where they are.
   - Those of the computer (volume, keyboard layout) are in the groups of the devices.
 - For planning the higher library, the safe writing: a file that takes another's place is a new one, so its marks are lost, and who has the old one open goes on with it. The kernel's `replace` (`doc/internals/folder.md` "Files that are open") has neither problem, but no call gives it to programs.
-- Locks: Claude's proposal, not agreed yet: those between threads go with the threads, those between programs with communication.
 - Opening any resource by its path, which the shell needs: perhaps the kernel's calls are enough (Claude's idea).
 
 The POSIX layer is built on it, and `printf`, `malloc` and `strlen` come from musl (8.2; DECISIONS "The POSIX layer is built on our own library").
