@@ -190,6 +190,8 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
 
 ### Open design questions
 - The rule for passing `float` and `double` to functions must be the same for GCC and the compiler on the board, or programs from one can't use a library built by the other. GCC uses `ilp32f` for the P4; vcc uses `ilp32d`, and is to be changed (`reports/9.2.md`).
+- With memory protection a mapped file takes a power of two of memory, so the Asian tables (133 KB) take 256 KB as one file (OPEN_QUESTIONS "A memory block with protection takes a power of two"). For planning: a file for each character set, or fewer bytes, avoids it; the largest table has 48 KB.
+- The linker on the board (section 9) must write the names of the libraries that a program needs, in the way that 8.5 settles.
 - One copy of a library's code in memory, shared by the running programs (8.6, for later; the first step is "Shared libraries in two steps", below). There is no MMU, so the variables must be apart from the code: GCC's normal code finds its variables at a fixed distance from itself.
   - **Claude's proposal, not agreed yet (left for 8.6)**: one copy of the code in memory, for our own library, after a small trial on the Nano (one library with a variable, two programs using it at once). The kernel loads the library once, in memory that programs can't change; each program has a block with the library's variables, found through the register `tp`.
   - Counted in musl 1.2.5 built for the P4: 87 of 1,346 files have variables, 192 in all, about 7 KB. A running program would cost those 7 KB, in place of the 30 to 45 KB of code inside it, or of 550 KB with a whole copy for each.

@@ -146,6 +146,8 @@
   subtasks:
     - id: "8.2"
       title: The standard C library for programs (`printf`, `malloc`, `strlen`, `qsort`, ...)
+      designed: true
+      design: .claude/modules/kernel/posix.md
       model: opus
       needs: ["7.8", "8.5"]
     - id: "8.3"
@@ -158,6 +160,8 @@
       needs: ["8.3"]
     - id: "8.5"
       title: "Shared libraries: a program names them, and the kernel loads them with it"
+      designed: true
+      design: .claude/modules/kernel/posix.md
       model: opus
       needs: ["7.8"]
     - id: "8.6"
