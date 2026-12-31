@@ -608,10 +608,11 @@ What shows a text program's output and gives it the keys (7.30). In discussion s
     - Why two streams: they are the kernel's ordinary ones, and a test can type into one and read the other. Rejected: one stream, as in Linux, which needs a new kind with two ends, and a rule about who has which. The grid of characters isn't here: that is between the terminal and what shows it.
 - **The terminal is a program** that talks to its pty, to the screen, to the keyboard and to the mouse. In the GUI, each terminal that opens creates a new pty too, but it draws, and gets keys and mouse, through the window manager (Andre, 2026-12-31). It has libvterm inside, which turns the codes into cells, and keys and mouse into codes.
 - **A program finds its terminal by a variable in `env`**, `TERMINAL=/dev/screen/pty1` (2026-12-31, Claude's proposal, Andre agreed). The terminal gives it to the shell, and the rest inherit it, as `PATH`. A call of our C library reads it, and the POSIX layer can make `/dev/tty` from it. Rejected: the kernel remembering each program's pty, as Linux does: it can't be lost or wrong, but it is one more thing in the kernel.
+- **Creating a pty** (Andre, 2026-12-31): at the low level, by creating its files, as is done in `/shared` and `/net`; our C library has a function that creates one. The function chooses the number, and tries the next if another program took it. Rejected: a special path, `new_pty`, whose opening creates one (Claude's pick). For planning: one entry in `/dev/screen` should create the three together, so that no pty is half made.
 
 Open:
 - What init's setting has now that a terminal is between init and the shell ("Init", above): perhaps the terminal, with the shell as its argument. Also what init sees when the shell ends or falls: perhaps the terminal ends with it.
-- How a pty is created, and when it ends.
+- When a pty ends. Claude's proposal, asked on 2026-12-31: when the program that created it removes it or ends, even by a crash; the shell's next read then says that nothing more is coming.
 - How much text above the screen is kept.
 
 ### POSIX layer
