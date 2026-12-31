@@ -246,7 +246,6 @@
               planned: true
               model: opus
               needs: ["11.1.1", "11.1.2.1", "11.1.2.2"]
-              skipped: "Only the card-erasing board runs are missing: the card in the board holds videos and folders that the recorded permission to erase doesn't mention, so I didn't erase it. The card in the board (SDABC, 29.1 GB, about 62 MB used) has files that your permission to erase it doesn't mention: 015.mp4, 016.mp4, 018.mp4, Basketball.mp4, twohtest.bin, and the folders Android, Books, LOST.DIR and settings (Books, LOST.DIR and settings are empty). May `format` erase all of it? Options: (a) yes, erase it, nothing there is needed; (b) copy its files to the PC first, then erase it; (c) no, you will put another card in the board."
     - id: "11.2"
       title: "`repair`, a command of kshell: checks a FAT card and frees lost space"
       designed: true
