@@ -356,9 +356,17 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **2026-12-31, What the Nano's driver does when it can't keep time or fails (14.16.2).** (Claude.) `copy` rests after each 8 KB for the 1 to 2 ms that `thread_sleep(1)` lasts: a slower copy, about 130 ms for the screen, is easier on the video. When the signal itself doesn't start in a mode change, the old mode is gone and the driver asks for its restart. The counts start again with each mode but not with a repair, so that the losses that led to it still show.
 
+- **2026-12-31, `/dev/screen/text` (14.17).** What it is: `design.md` "Terminal".
+  - A program that changed the grid through its pointer calls `res_flush`, and the module sends the driver only the cells that differ from what it last showed. (Andre, Claude's proposal.) Why: the kernel doesn't notice a write to memory; a flush already saves a mapped file, nothing is done while nothing changes, and a half-drawn screen never shows. Rejected: comparing the grid at every frame, about 20 KB 60 times per second.
+  - A key in `/dev/screen/settings` turns the text mode on and off. (Andre.) So after a crash of the terminal the text stays, and init can write the reason there. Rejected: opening `text` to write turning it on, and closing it off (Claude's pick), which cleans up by itself after a crash.
+  - Anyone writes to `text`, at the same time, as in a block of `/shared`. (Andre, Claude's proposal.) Why: init, a test or the PC can write without stopping the terminal, and the key is open to anyone anyway. Rejected: only one, with `ERROR_IN_USE`.
+  - The keys are `text_mode`, `text_columns`, `text_rows`, `text_cursor_column`, `text_cursor_row`, `text_cursor_visible`. (Claude's proposal; the prefix is Andre's.) `text_mode` and not `mode = "text"`, since the mode is the size and colors of the video.
+  - Nothing for the mouse: the terminal draws the pointer by swapping the colors of a cell. (Andre asked.)
+  - Smaller choices (Claude's, Andre agreed): what is written with the text mode off is kept and shows later, and turning it on clears nothing; nothing is saved through restarts; a color above 15 is an error and the screen stays; a cursor outside goes to the nearest place; another size makes a new, empty grid, and who has the old one gets `ERROR_GONE`, with a pointer that stays safe; only the first screen counts.
+  - The module sets the video mode at the start already here, not in 14.9, as kshell did. Why: kshell leaves that to the module as soon as the type has one.
+
 ## Open design questions
 
-- **Which module has the terminal's thin layer in the kernel** (7.30): `design.md` "Terminal". The terminal itself isn't in the kernel (Andre, 2026-12-31).
 - **Video on a separate or weaker card**: `.claude/video-card.md`.
 - **A windowed game where the driver has no game rectangle.** The module copies it, but showing at 2x is the driver's work, never the module's (both 2026-12-30, above). So is it shown at its own size, 320x240, or does `copy` get a 2x option? To settle with the windows (14.10).
 - **Where the settings of the old Ctrl+F12 menu go**: the terminal's (font, cursor, colors, bell), the monitor's shape, the keyboard layout, Wi-Fi and Bluetooth pairing. Applications in the GUI; with the window manager. The first Bluetooth keyboard needs a way to be paired without one.
