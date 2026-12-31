@@ -369,12 +369,20 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
   - It points directly to the framebuffer. In a mode without one, `pixels` doesn't exist. (Andre.) So nothing has to carry changes made through a pointer to a card; there, drawing goes through the windows (14.10), and no screenshot comes from `pixels`.
   - When the mode changes or the device goes away, who has it open is as with a file that was removed: the calls give `ERROR_GONE`, and the pointer stays safe until it is closed. (Andre; the error is Claude's reading, as for `text`.) The consequence: the driver, which today frees the old framebuffer in `graphics_set_mode`, has to keep it until its last user closes it, about 500 KB for that time.
   - Anyone opens it, to read and to write, also at the same time, as `text`; nothing enforces that only one draws. In practice only the window manager does. (Andre: only one, and then that another could write too, if that is easier; it is.) Why: no code to keep the others out, and one rule for both. The cost: two that draw spoil each other's picture. Rejected: a second writer getting `ERROR_IN_USE`.
-  - The same for the mode and the palette, in `settings`: anyone changes them, as `text_mode`. (Claude's reading of the same answer, not confirmed.)
+  - The same for the size, in `settings`, and for the palette: anyone changes them, as `text_mode`. (Claude's proposal, Andre agreed.)
 
 - **2026-12-31, The palette is a block, `/dev/screen/palette`, in the format of the hardware (14.9).** (Andre.) It points to the palette that the driver has in memory, whatever its format is. On the Nano: 256 colors of 2 bytes, `0x0RGB`, 4 bits each of red, green and blue. Replaces the palette in `settings` (DECISIONS "A device with settings is a folder"). Rejected: a list in `settings`, of texts such as `"#ff8000"` (Claude's pick) or of numbers; 3 bytes per color (Andre's first idea), which needs a copy and a flush.
   - What follows (Claude): no flush, as in `pixels`; a color changes at the next frame. A frame that starts in the middle of a change has some old colors and some new, for 1/60 s. The driver, which now takes new colors only from `graphics_set_palette`, has to give the address of a palette and read it at every frame, 512 bytes; not measured yet. The emulator, which keeps 3 bytes per color, gets the Nano's format, so that a program works on both.
 
 - **2026-12-31, The size of the screen isn't kept through restarts (14.9).** (Andre.) At each start the module chooses it by the monitor ("Which monitors get 960x540"). Why: another monitor may be connected. Rejected: keeping what was chosen by hand, as the volume is (Claude's pick). The cost: with a monitor that doesn't say what it takes, 960x540 is chosen again after each start.
+
+- **2026-12-31, `/dev/screen`, the smaller choices (14.9).** (Claude's proposal, Andre agreed.)
+  - Keys of `settings`, beside the `text_...` ones: `width` and `height`, which change the mode, both in one flush; `colors`, 256, only to read; `modes`, only to read, a list of the possible sizes, with what the monitor says of each (accepts, refuses, didn't say). The size answers the terminal, which turns a position of the mouse into a character.
+  - A size that doesn't exist, or that the monitor refuses, is an error, and the screen stays as it was.
+  - After a change of size, the new `pixels` starts black and the palette keeps its colors. (Today the Nano's driver makes them all black.)
+  - A lost picture (kshell gave the screen back without it, or the driver restarted) is as a change of size: the old `pixels` gives `ERROR_GONE`, and the program opens it again and redraws. Why: one path for the program. So the module redraws nothing by itself: "has it drawn again", in older entries, means this.
+  - A program hears of a change of size and of a lost picture by subscribing to `settings`.
+  - Left for the windows (14.10) and the game library (10.8): two pictures to alternate between, and waiting for the next frame.
 
 ## Open design questions
 

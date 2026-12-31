@@ -349,7 +349,7 @@ The driver of the type `graphics` (DECISIONS "The driver is `graphics`, the modu
 - There is only one framebuffer, and it belongs to the driver, which gets its memory from the kernel's memory function, so it is counted in one place.
 - Kshell uses the text mode, also after a crash (`modules/kernel/video.md` "Decisions"). On the Nano after a crash only from 14.8.3 on.
 - `/dev/screen/pixels` is the framebuffer being shown; without one it doesn't exist (`modules/kernel/video.md` "`/dev/screen/pixels` (14.9)").
-- Standard settings: `width`, `height`, `modes` (read-only), `palette`.
+- Standard settings: `width`, `height`, `colors` and `modes` (the last two read-only). The palette is a block, `/dev/screen/palette` (`modules/kernel/video.md` "The palette is a block"): with 14.9 the driver gives its address, in the hardware's own format.
 - With a full-screen game running, opening kshell changes to the text mode, and closing it changes back. Whether the picture underneath stays by itself depends on the driver; on the Nano it does.
 
 #### Keyboard and mouse
@@ -610,10 +610,10 @@ What shows a text program's output and gives it the keys (7.30). In discussion s
 - **The kernel's layer is `/dev/screen/text`**, the first part of the module `screen` (14.17); the pixels, the palette and the windows come later (14.9, 14.10) (2026-12-31, Claude's proposal, Andre agreed). Why: the shell doesn't wait for the rest, and the text is apart from the pixels in `/dev/screen`.
   - It is a block, a grid as `/dev/screen/pixels`: each position has a character, its color and that of the background, and a program changes through a pointer only those that it wants. The size and the cursor are settings beside it (2026-12-31, Claude's proposal, Andre agreed). Rejected: commands as text, such as "write this at row 5", easier to try by hand, but each change has to be made up and read. How the driver learns what changed, and the rest that was left for planning: `modules/kernel/video.md` "`/dev/screen/text` (14.17)".
 - **The resources** (Andre, 2026-12-31):
-  - `/dev/screen/pixels`: a block with the pixels of the screen, to read and to write. In the text mode, writing does nothing.
+  - `/dev/screen/pixels`: a block with the pixels of the screen, to read and to write. In the text mode, what is written shows nothing until the picture is back.
   - `/dev/screen/text`: a block with the characters and their colors (the grid, above). Shows only in the text mode, as `pixels` only in the graphics mode; what is written meanwhile is kept (14.17). The terminal in full screen writes here (Claude's proposal, Andre agreed). Why: scrolling rewrites about 20 KB, not the whole picture, which through `copy` takes about 130 ms on the Nano (`modules/kernel/video.md`). Rejected: drawing the letters in `pixels`, one code for full screen and window.
   - `/dev/screen/palette`: a block with the 256 colors, in the format of the hardware: on the Nano 2 bytes each, `0x0RGB` (14.9).
-  - `/dev/screen/settings`: width, height, number of colors and the like, to read and to write.
+  - `/dev/screen/settings`: the size, to read and to write, the possible sizes, and the keys of the text (`modules/kernel/video.md` "`/dev/screen`, the smaller choices").
 - **A pty is a folder in the terminal's own `shared`**, `/proc/7/shared/pty1` (2026-12-31, Claude's proposal, Andre agreed): the one of DECISIONS "A terminal is a standard folder". Andre saw that ptys have nothing to do with `/dev/screen`, where they were at first. No kernel module is needed for them (`doc/internals/ipc.md`). It has:
   - `input`: a stream with what is typed, which the shell reads.
   - `output`: a stream with what the shell writes, text with codes, which the terminal reads.
