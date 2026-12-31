@@ -612,6 +612,7 @@ What shows a text program's output and gives it the keys (7.30). In discussion s
 - **The resources** (Andre, 2026-12-31):
   - `/dev/screen/pixels`: a block with the pixels of the screen, to read and to write. In the text mode, writing does nothing.
   - `/dev/screen/text`: a block with the characters and their colors (the grid, above). Shows only in the text mode, as `pixels` only in the graphics mode; what is written meanwhile is kept (14.17). The terminal in full screen writes here (Claude's proposal, Andre agreed). Why: scrolling rewrites about 20 KB, not the whole picture, which through `copy` takes about 130 ms on the Nano (`modules/kernel/video.md`). Rejected: drawing the letters in `pixels`, one code for full screen and window.
+  - `/dev/screen/palette`: a block with the 256 colors, 3 bytes each (14.9).
   - `/dev/screen/settings`: width, height, number of colors and the like, to read and to write.
 - **A pty is a folder in the terminal's own `shared`**, `/proc/7/shared/pty1` (2026-12-31, Claude's proposal, Andre agreed): the one of DECISIONS "A terminal is a standard folder". Andre saw that ptys have nothing to do with `/dev/screen`, where they were at first. No kernel module is needed for them (`doc/internals/ipc.md`). It has:
   - `input`: a stream with what is typed, which the shell reads.

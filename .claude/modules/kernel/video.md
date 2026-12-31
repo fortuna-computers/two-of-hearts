@@ -371,6 +371,9 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
   - Anyone opens it, to read and to write, also at the same time, as `text`; nothing enforces that only one draws. In practice only the window manager does. (Andre: only one, and then that another could write too, if that is easier; it is.) Why: no code to keep the others out, and one rule for both. The cost: two that draw spoil each other's picture. Rejected: a second writer getting `ERROR_IN_USE`.
   - The same for the mode and the palette, in `settings`: anyone changes them, as `text_mode`. (Claude's reading of the same answer, not confirmed.)
 
+- **2026-12-31, The palette is a block, `/dev/screen/palette` (14.9).** (Andre.) 256 colors of 3 bytes each: red, green, blue. Replaces the palette in `settings` (DECISIONS "A device with settings is a folder"). Rejected: a list in `settings`, of texts such as `"#ff8000"` (Claude's pick) or of numbers.
+  - Andre's idea was that it points to the palette in use. On the Nano that one can't be given: it has 2 bytes per color, in the order of the pins, and is changed between two frames. So the block is the module's copy, and a flush gives it to the driver, as in `text`. (Claude's proposal, not agreed yet.)
+
 ## Open design questions
 
 - **Video on a separate or weaker card**: `.claude/video-card.md`.
