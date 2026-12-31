@@ -486,8 +486,13 @@ C, compiled to files and loaded when run (DECISIONS).
 The programs written for this system get a C library of our own: equivalent to POSIX's `unistd.h` and its companions, but simpler (Andre, 2026-12-28). A major task, 9.1, not designed yet. Its folder, `library/`, begins with 10.1 (DECISIONS "The libraries for programs are in `library/`"). What other designs already leave to it:
 - Reading `signals`: waiting for a certain child, choosing what "stop" does, keeping the messages meant for another thread (DECISIONS "`signals` is one for the program, and the C library reads it").
 
+What Andre wants from it (2026-12-31; the interview isn't done):
+- The kernel is all resources, and using one takes too much work in an application: open, read or write, close. For most things the library does it in one call.
+- What a stream carries has a format that the kernel leaves free. The library closes it: numbers come as `int`, not as text, and a command is an enum with its parameters. Andre's example: in place of opening a resource, writing `stop 24` and closing it, one call with `stop` as an enum and 24 as an `int`.
+- Where it makes sense to keep the resource open, the library opens it and gives a pointer, which the program uses and then closes, with the same types.
+
 Open:
-- What it has.
+- What it has: which resources, and which of them stay open.
 
 The POSIX layer is built on it, and `printf`, `malloc` and `strlen` come from musl (8.2; DECISIONS "The POSIX layer is built on our own library").
 
