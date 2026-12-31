@@ -239,8 +239,10 @@
       needs: ["11.4"]
     - id: "11.6"
       title: git
+      needs: ["8.3"]
     - id: "11.7"
       title: "Add some kind of Unix shell"
+      needs: ["7.30", "8.3"]
     - id: "11.8"
       title: "Coreutils"
       designed: true
