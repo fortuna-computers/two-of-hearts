@@ -144,7 +144,6 @@
           planned: true
           model: opus
           needs: ["4.3.2", "7.16.3"]
-          conflicts_with: ["11.1.2.3"]
         - id: "7.16.5"
           title: "The same on the Nano, with the RK302: paired after BOOT without any keyboard, held close and 1 m away; back after a restart, awake and asleep; forgotten"
           planned: true
