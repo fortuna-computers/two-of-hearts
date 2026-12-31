@@ -503,6 +503,7 @@ What Andre wants from it (2026-12-31; the interview isn't done):
 
 Open:
 - What each of the other groups has, and which resources stay open.
+- **Starting programs.** Claude's proposal, not agreed yet: one call runs a program with its parameters, waits for it and gives its result; another starts it and doesn't wait. What starts a program can also say where its input comes from and where its output goes: a file, or another program. Without that, they are the caller's. The library makes the pipe and closes the ends. The shell (11.10) needs it for pipes and redirection.
 - **Settings.** Claude's proposal, not agreed yet (to go through with the text on a screen, not by voice):
   - Reading: one call with the name and the default, one function for each type (`int`, text, yes or no, decimal). It never fails: without the card, or with a mistake in the file, the default comes. The cost: the program isn't told.
   - Saving: one call with the name and the value. Several at once: open, change them all, close, and they are saved together (a save takes about 0.1 s on the Nano).
@@ -528,7 +529,7 @@ Open:
 ### Shell
 
 Ours, written with "Our C library", above (DECISIONS "The first shell is our own"). In two steps (Andre, 2026-12-31):
-- **The first version** (11.10): much like DOS. It basically only runs commands, at first perhaps without scripts, not even as simple as `.BAT` files. It is mostly for testing.
+- **The first version** (11.10): much like DOS. It basically only runs commands, at first perhaps without scripts, not even as simple as `.BAT` files. It is mostly for testing. It has pipes and redirection (Andre).
 - **The one to keep** (11.11): open. Andre finds the Unix shell old and its syntax odd, and will study what could take its place.
 
 Ideas for the second, none decided (from what Claude knows, not looked up):
