@@ -1002,3 +1002,7 @@
   title: "Kshell: `wifi` and `ping`"
   parent: "7.15"
   done: 2026-12-30
+- id: "14.8.1"
+  title: "Bring-up: after a crash, the DMA alone keeps a picture on the monitor"
+  parent: "14.8"
+  done: 2026-12-30

@@ -197,6 +197,16 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - The font has 383 characters: 5.4 KB. The grid takes 19 KB at 960x540 and 18 at 800x600.
    - On the monitor (Andre): a full page of text, the 16x16 colors, the border, and the picture and the text in turns, at both sizes: all perfect.
 
+12. 14.8.1, done 2026-12-30 (`bringup/vga-crash`): the video started again from a crashed kernel, with registers only, and then sent by the DMA alone from a framebuffer of one byte per pixel in PSRAM. Passes: 14.8.3 can go on. 50 crashes at random moments of the frame, with the text mode on: at each size, 20 with core 0 going on and 5 with core 1.
+
+   - All 50: the syncs at their rates, each of the 16 colors on exactly its own pins, nothing in a sync, and the picture in its place. The place is the mean of a frame's lines, at most 0.2 pixels off; the check was tried each time with a picture one pixel to the right, and saw it.
+   - The restart takes 0.43 to 0.44 ms, with the picture's write from the cache to PSRAM.
+   - Once per size: still in its place after 60 s, after 10 s of writing the whole picture nonstop (about 83 MB/s at 960x540, 82 at 800x600), and after 10 s of reading PSRAM nonstop (80 to 90 MB/s), which wasn't required. The place was looked at after each, not meanwhile.
+   - Not looked at on the monitor by anyone: only the pins were read.
+   - For 14.8.3, in `crash-video.c`. The order: interrupts of the LCD and its DMA channel off; stop and reset the LCD and its FIFO; stop the channel, wait until it can be reset (`out_reset_avail`), reset it; no owner check and no write-back; 8 lines; the pins; the ring of descriptors; the caches; start the DMA, 1 us, start the LCD. The clock, the timings and the sync pins stay, and so does the active width, which counts pixels with 16 lines and with 8.
+   - The picture goes from the first cache to the second, and then to PSRAM: two calls. The descriptors, in internal RAM, need only the first. The ROM's functions for it wait without a limit.
+   - Not tried: a crash inside the video's own interrupt with the same core going on.
+
 ## Code map
 
 | File | What it has |
@@ -207,6 +217,8 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 | `kernel/utilities/font.c`, `font.h` | Fortuna 7x14 |
 | `platform/shared/edid.c`, `.h` | What a monitor says about 960x540 and 800x600, from its EDID |
 | `bringup/vga-text/main/text.c`, `video.c` | Test firmware: the lines of text made in the video's interrupt, and the two signals (14.15) |
+| `bringup/vga-crash/main/crash-video.c`, `.h` | Test firmware: the video started again after a crash, with registers only, for 14.8.3 to take (14.8.1) |
+| `bringup/vga-crash/main/checks.c`, `.h` | Its checks at the pins: the colors, and the picture's place to a part of a pixel |
 
 ## Decisions
 
