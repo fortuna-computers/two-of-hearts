@@ -1054,3 +1054,11 @@
   title: "Trial: POSIX's threads on the kernel's calls, before the threads of our C library are built"
   parent: "8"
   done: 2026-12-31
+- id: "14.8.3"
+  title: "Nano: the reason for a kernel crash, and then kshell, on the monitor"
+  parent: "14.8"
+  done: 2026-12-31
+- id: "14.8"
+  title: "Nano: the text mode of `graphics`, also after a crash"
+  parent: "14"
+  done: 2026-12-31

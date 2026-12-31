@@ -350,6 +350,11 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
   - The characters and the font are in internal RAM from the start, about 25 KB. Why: more margin than PSRAM at 800x600 (14.15), and kshell must open when memory is short.
   - After a crash the cursor is a steady block.
 
+- **2026-12-31, The crash's picture on the Nano, as built (14.8.3).**
+  - The crash code leaves the processor's fault handler (`mret`) when it moves to its own stack. Why: on the P4 a second fault inside the first one's handler locks up the processor without a word, so "the screen crashed too" could never appear.
+  - `video_runs` (`platform/nano/video.h`) says which signal is on, not only whether there is one. Why: a crash in the middle of a change of mode must not use the other mode's framebuffer.
+  - The test `crash:screen-twice` puts a `crash_open_text` that crashes in the driver's place. Why: the driver needs no flag only for tests.
+
 - **2026-12-30, What the driver supports: 960x540, and 320x240 on both shapes of monitor.** (Andre.) 960x540 because it was tested (2.2.4, 2.2.5). Games are always 320x240, for now: at 2x on a 640x480 signal on 4:3, and at 2x inside 960x540 on widescreen, with black bars all around. Why: one size for every game, sharp pixels, and no change of signal on widescreen when a game opens. Rejected: inside 848x480 (bars only at the sides, but not sharp on a 1080p monitor); 360x270 (an unusual size that doesn't fill 4:3). Replaces the game mode of 320x180.
 
 - **2026-12-30, Other video hardware may be much more modest, or better.** (Andre.) The minimum isn't defined; perhaps 320x200 with 2 bits per pixel, if it doesn't make much extra work. Some day 1024x768 with 16 bits, perhaps with an FPGA. Neither is to be supported now, only kept in mind; 16 bits, which has no palette and changes all the drawing code, waits for that hardware.

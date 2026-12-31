@@ -405,18 +405,6 @@
       model: opus
       needs: ["14.6", "14.16"]
       needs_user: "What gives while the network receives isn't settled (.claude/OPEN_QUESTIONS.md)"
-    - id: "14.8"
-      title: "Nano: the text mode of `graphics`, also after a crash"
-      designed: true
-      design: .claude/modules/kernel/video.md
-      subtasks:
-        - id: "14.8.3"
-          title: "Nano: the reason for a kernel crash, and then kshell, on the monitor"
-          planned: true
-          model: opus
-          needs: ["14.8.1", "14.8.2"]
-          conflicts_with: ["11.1.2.3", "14.7"]
-          skipped: "Implemented, waits for your check: how the crash message and kshell look on the Dell, at 960x540 and 800x600. Does the crash message, and then kshell, look right on the Dell? About 3 minutes.\n\n1. Merge the branch, then run `make nano-flash`.\n2. Find the address to break: with ESP-IDF's environment loaded, run `riscv32-esp-elf-gdb -batch -ex 'p/x (int)&graphics_driver.place_cursor' build/nano/os/two-of-hearts.elf`. It changes with each build.\n3. Run `scripts/pc-link.py --nano do graphics test_picture 960`. The test picture should appear.\n4. Run `scripts/pc-link.py --nano kshell \"wram ADDRESS 8 0 0 0\"`, with the address without `0x`. The kernel crashes. Without any key, the monitor should show the version, \"The kernel crashed: ...\" in red, the thread, and \"Press a key in the PC's terminal for kshell.\". It should be complete and steady, with the right colors and a green block as the cursor.\n5. Run `make nano-kshell` and press a key. Kshell should open on the monitor too. Type `log` and scroll in it: the text should be clean and the picture should stay in its place.\n6. Type `restart`. The OS should start, and BOOT should open kshell on the monitor.\n7. Repeat steps 3 to 6 with `test_picture 800`.\n\nOptions: all well (finish the task), or say what you saw and in which size."
     - id: "14.9"
       title: "The module `screen`: `/dev/screen`, with the video mode, the pixels and the palette"
       designed: true
@@ -427,7 +415,7 @@
           planned: true
           model: opus
           needs: ["14.2", "14.8.2", "14.16"]
-          conflicts_with: ["14.8.3", "14.7", "14.3"]
+          conflicts_with: ["14.7", "14.3"]
         - id: "14.9.2"
           title: "The module `screen`: `/dev/screen/pixels0`, `palette`, and the size in `settings`"
           planned: true
@@ -449,7 +437,6 @@
       planned: true
       model: opus
       needs: ["14.4", "14.5"]
-      conflicts_with: ["14.8.3"]
     - id: "14.10"
       title: "The module `screen`: the windows"
       model: opus
