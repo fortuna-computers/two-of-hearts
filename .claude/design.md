@@ -488,6 +488,7 @@ The programs written for this system get a C library of our own: equivalent to P
 
 What Andre wants from it (2026-12-31; the interview isn't done):
 - **The principle: a thin layer** over the files, the processes and the rest, not another version of them (Andre). What is more than that goes to a higher library, later ("The higher library", below).
+- **The rule for each function** (Claude's proposal, Andre agreed): it does one thing of the kernel, with types in place of text, and hides at most the opening and closing around it. What joins several steps, or needs a thread, is of the higher library.
 - The kernel is all resources, and using one takes too much work in an application: open, read or write, close. For most things the library does it in one call.
 - What a stream carries has a format that the kernel leaves free. The library closes it: numbers come as `int`, not as text, and a command is an enum with its parameters. Andre's example: in place of opening a resource, writing `stop 24` and closing it, one call with `stop` as an enum and 24 as an `int`.
 - Where it makes sense to keep the resource open, the library opens it and gives a pointer, which the program uses and then closes, with the same types.
@@ -511,7 +512,7 @@ What Andre wants from it (2026-12-31; the interview isn't done):
 Open:
 - What each of the other groups has, and which resources stay open.
 - **The higher library** (Andre: this one is low-level, in files too, and another gives the higher level). So far it has: a whole file read or written in one call, the writing safe against a power cut (into a temporary file, which takes the old one's place at the end; both must fit on the card meanwhile), and playing a sound file without waiting. No task yet. Perhaps with the libraries of section 10, such as `audiofile` (10.7).
-- What "thin" means for a function. Claude's proposal, not agreed yet: it does one thing of the kernel, with types in place of text, and hides only the opening and closing around it; whatever joins several steps, or needs a thread, is of the higher library. To check by it: reading line by line, and a setting with its default.
+- To check by the rule of the thin layer: reading line by line, and a setting with its default.
 - Starting programs, by the principle. Claude's proposal, not agreed yet: in place of what was agreed above, three separate functions: create a pipe; start a program, with its input and output; wait for it to end. The shell joins them, and who starts two programs closes its own ends of the pipe.
 - Samples. Claude's proposal, not agreed yet: open the sound with its format (samples a second, channels, bits), write samples, close. The library makes the WAV header that the kernel expects.
 - Claude's proposal, not agreed yet: planning makes one task of each group, the basics and starting programs first, so what needs only those, such as the first shell, doesn't wait for the rest.
