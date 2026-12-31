@@ -140,7 +140,7 @@
     - id: "8.2"
       title: The standard C library for programs (`printf`, `malloc`, `strlen`, `qsort`, ...)
       model: opus
-      needs: ["7.8"]
+      needs: ["7.8", "8.5"]
     - id: "8.3"
       title: "The POSIX library for ported software: files, processes, signals, threads, sockets, terminals: our own functions on the kernel's calls, behind musl's headers"
       model: opus
@@ -149,6 +149,10 @@
       title: "The shell tools of POSIX (`ls`, `grep`, `sed`, ...): which ones, and from where"
       model: opus
       needs: ["8.3"]
+    - id: "8.5"
+      title: "Shared libraries: a program names them, and the kernel loads them with it"
+      model: opus
+      needs: ["7.8"]
 - id: "9"
   title: C compiler and SDK
   subtasks:
