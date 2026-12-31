@@ -374,6 +374,8 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 - **2026-12-31, The palette is a block, `/dev/screen/palette`, in the format of the hardware (14.9).** (Andre.) It points to the palette that the driver has in memory, whatever its format is. On the Nano: 256 colors of 2 bytes, `0x0RGB`, 4 bits each of red, green and blue. Replaces the palette in `settings` (DECISIONS "A device with settings is a folder"). Rejected: a list in `settings`, of texts such as `"#ff8000"` (Claude's pick) or of numbers; 3 bytes per color (Andre's first idea), which needs a copy and a flush.
   - What follows (Claude): no flush, as in `pixels`; a color changes at the next frame. A frame that starts in the middle of a change has some old colors and some new, for 1/60 s. The driver, which now takes new colors only from `graphics_set_palette`, has to give the address of a palette and read it at every frame, 512 bytes; not measured yet. The emulator, which keeps 3 bytes per color, gets the Nano's format, so that a program works on both.
 
+- **2026-12-31, The size of the screen isn't kept through restarts (14.9).** (Andre.) At each start the module chooses it by the monitor ("Which monitors get 960x540"). Why: another monitor may be connected. Rejected: keeping what was chosen by hand, as the volume is (Claude's pick). The cost: with a monitor that doesn't say what it takes, 960x540 is chosen again after each start.
+
 ## Open design questions
 
 - **Video on a separate or weaker card**: `.claude/video-card.md`.
