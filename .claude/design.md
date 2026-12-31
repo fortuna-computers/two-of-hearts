@@ -550,7 +550,6 @@ Open:
   - The library finds the program's own settings by its name, so the program doesn't say where they are.
   - Those of the computer (volume, keyboard layout) are in the groups of the devices.
 - For planning the higher library, the safe writing: a file that takes another's place is a new one, so its marks are lost, and who has the old one open goes on with it. The kernel's `replace` (`doc/internals/folder.md` "Files that are open") has neither problem, but no call gives it to programs.
-- Opening any resource by its path, which the shell needs: perhaps the kernel's calls are enough (Claude's idea).
 
 The POSIX layer is built on it, and `printf`, `malloc` and `strlen` come from musl (8.2; DECISIONS "The POSIX layer is built on our own library").
 
