@@ -505,6 +505,7 @@ What Andre wants from it (2026-12-31; the interview isn't done):
 - **Being asked to stop** (2026-12-31, Claude's proposal, Andre agreed): both sides are on `signals`, and no program sees its text.
   - A program can give the library a function, called when "stop" comes. It saves what it must, and decides whether the program ends or goes on. Without one, the program ends (DECISIONS "`signals` is one for the program, and the C library reads it").
   - To ask another program to stop, one function takes its number and writes the "stop". The shell does it for Ctrl+C.
+  - **"stop" suggests, and ending by force comes after** (Andre, 2026-12-31). A program that doesn't read its signals ends at once with "stop"; one that reads them answers it; if it doesn't end, its parent can end it by force. Closing what it had open is always the kernel's work. The kernel already does all this (`doc/internals/process.md` "Signals"). So the library also has a function to end a program by force. Rejected: the library holding the "stop" back until a safe point (Claude's pick).
 - **Sound, the notes** (2026-12-31, Claude's proposal, Andre agreed): the program opens the sound and gets a pointer, chooses an instrument by an enum (piano, flute, ...), then calls "play a note", with the note and its strength, and "let it go". It never sees the MIDI bytes.
 - **Sound, samples that a program makes** (2026-12-31, Claude's proposal, Andre agreed): it opens the sound with its format (samples a second, channels, bits) and gets a pointer, writes samples in pieces, and closes. The library makes the WAV header that the kernel expects (`doc/internals/audio.md`), which the program never sees.
 - **Sound, the volume** (2026-12-31, Claude's proposal, Andre agreed): one call each, with nothing open: read the volume, change it, turn mute on or off. It is the whole computer's; a program that wants only its own sound lower makes its samples lower.
@@ -536,7 +537,7 @@ Open:
 - To check by the rule of the thin layer: reading line by line, and a setting with its default.
 - Messages with a priority (`mq_send`), which our streams don't have, for Andre to decide; few programs use them, as far as Claude knows. POSIX's semaphores need the same as its conditions: 8.7.
 - Claude's proposal, not agreed yet: planning makes one task of each group, the basics and starting programs first, so what needs only those, such as the first shell, doesn't wait for the rest.
-- Being asked to stop: does the function interrupt the program wherever it is (`process_on_signal`), where saving a file could find the data half changed, or run only at a safe point? Not discussed yet.
+- Being asked to stop: whether the library still calls a function of the program, or the program only reads its signals (Claude's proposal, asked on 2026-12-31).
 - **Settings.** Claude's proposal, not agreed yet (to go through with the text on a screen, not by voice):
   - Reading: one call with the name and the default, one function for each type (`int`, text, yes or no, decimal). It never fails: without the card, or with a mistake in the file, the default comes. The cost: the program isn't told.
   - Saving: one call with the name and the value. Several at once: open, change them all, close, and they are saved together (a save takes about 0.1 s on the Nano).
