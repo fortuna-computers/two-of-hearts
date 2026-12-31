@@ -176,6 +176,11 @@ What all drivers share, and the interface of each device type. What it does: `do
   - 8 paired peers, 4 connected at once.
   - NimBLE can't search and wait for paired peers at once: a paired one heard during a search pauses it.
   - Only the module keeps the keys; NimBLE's saving in the flash is off. Why: two lists could disagree.
+- **2026-12-31, How `bt_keyboard` is built (5.8.5).** (Claude's, where the plan didn't say.)
+  - NimBLE's requests are in `bt-gatt.c`, apart from `bt-hid.c`. Why: 5.8.4 keeps NimBLE's types apart, so that the rest is tested on the PC.
+  - While one peer is read, the lights of the others are set between two requests, and those that went are removed. Why: a held key could otherwise repeat until the reading ends.
+  - A keyboard that refuses the lights gives `ERROR_NOT_SUPPORTED`. Why: it did answer, so `ERROR_NO_ANSWER` would be untrue.
+  - A peer that can't be read three times in a row is no longer waited for, until the next `bluetooth_set_paired`. Why: it would connect and disconnect for ever.
 - **2026-12-27, How the driver `c6` is built (5.8.2).** (Claude's, where the plan didn't work or didn't say.)
   - Its value is `link`, not `state`: every part already has a `state`, and a second one is a kernel crash. The same holds for the values in the plans of `bt` (5.8.3) and `wifi` (5.10.4).
   - `console_write`, `console_read` and `mem_free` get another name for the linker, on the Nano only (`platform/nano/kernel.cmake`). Why: IDF's `vfs`, which `esp_hosted` needs, has functions with the first two names, and lwIP one with the third, so 5.10.2 would have met it too. Rejected: turning `vfs` off, since IDF then puts lwIP's sockets in its place.
