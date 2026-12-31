@@ -501,6 +501,9 @@ What Andre wants from it (2026-12-31; the interview isn't done):
   - The file from outside, one call for each: copy, move, rename, remove, whether it exists, its size and date.
   - Folders: create one, and list it. Each item comes as a struct with name, type (an enum: file, folder, link), size and date, in place of the keys of a database.
 - **Starting programs** (2026-12-31, Claude's proposal, Andre agreed): one call runs a program with its parameters, waits for it and gives its result; another starts it and doesn't wait. What starts a program can also say where its input comes from and where its output goes: a file, or another program. Without that, they are the caller's. The library makes the pipe and closes the ends. The shell (11.10) needs it for pipes and redirection.
+- **Being asked to stop** (2026-12-31, Claude's proposal, Andre agreed): both sides are on `signals`, and no program sees its text.
+  - A program can give the library a function, called when "stop" comes. It saves what it must, and decides whether the program ends or goes on. Without one, the program ends (DECISIONS "`signals` is one for the program, and the C library reads it").
+  - To ask another program to stop, one function takes its number and writes the "stop". The shell does it for Ctrl+C.
 
 Open:
 - What each of the other groups has, and which resources stay open.
