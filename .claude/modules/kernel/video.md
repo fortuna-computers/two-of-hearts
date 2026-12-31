@@ -368,7 +368,8 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 - **2026-12-31, `/dev/screen/pixels` (14.9).** What it is: `design.md` "Graphics" and "Terminal".
   - It points directly to the framebuffer. In a mode without one, `pixels` doesn't exist. (Andre.) So nothing has to carry changes made through a pointer to a card; there, drawing goes through the windows (14.10), and no screenshot comes from `pixels`.
   - When the mode changes or the device goes away, who has it open is as with a file that was removed: the calls give `ERROR_GONE`, and the pointer stays safe until it is closed. (Andre; the error is Claude's reading, as for `text`.) The consequence: the driver, which today frees the old framebuffer in `graphics_set_mode`, has to keep it until its last user closes it, about 500 KB for that time.
-  - Only one has it open to write; a second gets `ERROR_IN_USE`. Anyone opens it to read, also meanwhile. (Andre; the error is Claude's proposal.) The one who writes will always be the window manager. Why: two that draw spoil each other's picture, and the PC takes screenshots while the window manager runs. Different from `text`, where anyone writes.
+  - Anyone opens it, to read and to write, also at the same time, as `text`; nothing enforces that only one draws. In practice only the window manager does. (Andre: only one, and then that another could write too, if that is easier; it is.) Why: no code to keep the others out, and one rule for both. The cost: two that draw spoil each other's picture. Rejected: a second writer getting `ERROR_IN_USE`.
+  - The same for the mode and the palette, in `settings`: anyone changes them, as `text_mode`. (Claude's reading of the same answer, not confirmed.)
 
 ## Open design questions
 
