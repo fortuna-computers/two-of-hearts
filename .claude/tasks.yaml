@@ -78,7 +78,6 @@
           planned: true
           model: opus
           needs: ["5.8.2", "5.10.3"]
-          skipped: "bringup/wifi/network.txt (the Wi-Fi name and password, ignored by git) is not on this computer (archlinux), so joining a network, the main part of the driver, can't be tested on the board. The driver `wifi` can only be tested with your network's name and password, and `bringup/wifi/network.txt` is missing on archlinux, where the queue ran and the Nano is connected. Which do you prefer? (a) Claude's pick: create `bringup/wifi/network.txt` on archlinux, in the main folder /home/andre/prj/fortuna/two-of-hearts (line 1 the name, line 2 the password; a 2.4 GHz network with WPA2 or newer), and say in the plan that an unattended session may copy it from there to its worktree, since git doesn't carry it. (b) Run 5.10.4 on a computer that already has the file and the board; the session's worktree needs a copy there too. (c) Accept the driver with only the build, `c6 restart`, on/off, search, \"not in range\" and the restart tested, and leave the wrong password, joining, `network` over Wi-Fi and the memory after joining for a later run."
         - id: "5.10.5"
           title: The network's speed through the OS, over Wi-Fi
           designed: true
