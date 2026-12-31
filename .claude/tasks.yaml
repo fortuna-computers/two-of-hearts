@@ -16,8 +16,8 @@
 # needs_user  Why it can't be done without the user. When the user must be there, it says what for: what they
 #             press, plug, look at or decide. Not for a check only at the end: see skipped.
 # skipped     Why its development stopped, with the question for the user. It goes when that is resolved.
-#             Also when the code is on master and only the user's check is missing: "Implemented, waits for
-#             your check: ...", with what to do.
+#             Also when the code is ready in a branch and only the user's check is missing: "Implemented,
+#             waits for your check: ...", with what to do. `/dev <id>` then gives it to the user to test.
 # later       true: left for a future that may never come. On a group it holds everything below.
 # subtasks    They make the task a group, which is never developed itself: it has no `planned`.
 #
