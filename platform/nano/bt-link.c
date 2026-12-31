@@ -10,6 +10,7 @@
 
 #define POLL_MS 10
 #define PREEMPTED_TRIES 50
+#define REPORT_MAX 64 /* more than any keyboard or mouse sends */
 #define NOT_A_NUMBER BLE_HS_ENOTSUP /* the status when a pairing asks for something else */
 
 /* NimBLE has it only in a private header. As ble_gap_unpair, also in the C6, but the peer stays connected. */
@@ -75,6 +76,18 @@ static ble_addr_t to_nimble(const BluetoothAddress *from)
 
 /* ---- In the thread nimble_host ---- */
 
+/* It doesn't go through the queue, where many advertisements would delay a key. */
+static void pass_report(uint16_t link, uint16_t attribute, const struct os_mbuf *data)
+{
+    uint8_t report[REPORT_MAX];
+    int length = OS_MBUF_PKTLEN(data);
+
+    if (length > REPORT_MAX)
+        length = REPORT_MAX;
+    if (os_mbuf_copydata(data, 0, length, report) == 0)
+        bt_hid_report(link, attribute, report, (size_t)length);
+}
+
 static int link_event(struct ble_gap_event *event, void *unused)
 {
     BtEvent e = { .link = BT_NO_LINK };
@@ -102,6 +115,9 @@ static int link_event(struct ble_gap_event *event, void *unused)
         e.link = event->enc_change.conn_handle;
         e.key_missing = e.status == BLE_HS_HCI_ERR(BLE_ERR_PINKEY_MISSING);
         break;
+    case BLE_GAP_EVENT_NOTIFY_RX:
+        pass_report(event->notify_rx.conn_handle, event->notify_rx.attr_handle, event->notify_rx.om);
+        return 0;
     case BLE_GAP_EVENT_REPEAT_PAIRING: /* the keys were deleted before a pairing that we want */
         return BLE_GAP_REPEAT_PAIRING_IGNORE;
     default:

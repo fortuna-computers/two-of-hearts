@@ -663,8 +663,9 @@ falls silent once it is ready.
 
 The driver `bt` (`platform/nano/bt.c`) is [`bluetooth.h`](drivers.md#bluetoothh) on the Nano, with
 NimBLE, IDF's Bluetooth LE library. NimBLE runs on the P4, and the radio is in [the C6](#the-c6). It turns the
-radio on and off, searches, pairs, and lets paired peers come back. A connected keyboard or mouse is only
-counted: what it sends isn't read yet.
+radio on and off, searches, pairs, and lets paired peers come back. On top of it is `bt_keyboard`
+(`bt-keyboard.c`): each connected [keyboard](#bluetooth-keyboards) is an ordinary one of the kernel. A
+connected mouse does nothing yet.
 
 - **The device** `ESP32-C6 Bluetooth` appears when the C6 is ready, 1.9 s after the start, with the radio off.
   The module [bluetooth](bluetooth.md) then turns it on, unless its settings say no.
@@ -707,6 +708,33 @@ counted: what it sends isn't read yet.
 
 `do bt disconnect` disconnects all paired peers, for tests. They come back by themselves.
 
+### Bluetooth keyboards
+
+When a paired peer has connected, the thread `bt-hid` (`bt-hid.c`) asks it what it is, each time again:
+
+1. a larger size for messages;
+2. its HID service, with the number and type of each report;
+3. the description of its reports, of at most 1024 bytes. It says whether the peer is a keyboard, a mouse or both, and
+   not the name or the kind that the peer gives when it is searched for;
+4. to send the reports that have its keys or movement. Those before that are lost.
+
+Then `bt_keyboard` adds the device, with the peer's name. The log says `"NAME" is a keyboard, read in N ms`, and
+`bt_keyboard: added NAME`. An RK302 takes 0.9 to 1.5 s each time, and what is typed on
+it before that is lost.
+
+- **Keys.** The reports go from NimBLE's thread straight to `bt_keyboard`, not through the queue of `bt`, so a search that
+  hears many peers doesn't delay them. Only the report with the ordinary keys is used: media keys do nothing.
+- **Lights.** `keyboard_set_lights` waits at most 6 s for `bt-hid`, then it is `ERROR_NO_ANSWER`. A keyboard without
+  lights, or that refuses them, is `ERROR_NOT_SUPPORTED`, and one that went meanwhile `ERROR_GONE`.
+- **While one is read,** which is many requests, the lights of the others are set between two of them, and those that
+  went are removed. But a request that gets no answer holds this up for as long as NimBLE waits, 30 s. Keys aren't held up.
+- **Something else,** such as a watch: the log says once that it `is no keyboard or mouse`, and it stays connected.
+- **One that can't be read** is disconnected, and comes back by itself. After the third time in a row it is left alone until
+  the next `bluetooth_set_paired`, and the log says so.
+- **A restart of `bt_keyboard`** doesn't disconnect anything, and the keyboards aren't read again. A restart of `bt` or `c6`
+  disconnects all.
+- **The battery** isn't read.
+
 ### One thing at a time
 
 NimBLE can't search and connect at once, so the radio does only one of these, the first that is wanted:
@@ -732,8 +760,9 @@ peer's long-term key, are refused with a line in the log, and the peer must be p
 
 | Thread | What it does |
 |---|---|
-| `nimble_host` | NimBLE's own. It only puts what it heard into a queue of 64 (`bt-nimble.c`, `bt-link.c`) |
-| `bt` | takes from the queue, calls NimBLE, and sends all the events |
+| `nimble_host` | NimBLE's own. It puts what it heard into a queue of 64 (`bt-nimble.c`, `bt-link.c`), and sends the events of the keys |
+| `bt` | takes from the queue, calls NimBLE, and sends all the events of `bluetooth.h` |
+| `bt-hid` | asks the connected peers what they are, sets the lights, and adds and removes the keyboards. Its requests to NimBLE are in `bt-gatt.c` |
 | `bt-stop` | only while NimBLE stops, which could wait for ever |
 
 The module's calls only say what is wanted and wake `bt`, so they never wait for the C6. The lock of the
@@ -752,6 +781,10 @@ prints for 30 s what a search finds, and `dead` holds the C6 in reset during a s
 The test `bt-pair` waits for invented peers, which never come. With `keyboard` it says, step by step, what to do with
 a real Bluetooth keyboard, and with `number` the same for one that can type the number. On the PC,
 `test/pc/bt-radio.c` tests all but NimBLE, with an invented radio.
+
+The test `bt-keyboard` restarts the three drivers without any keyboard. With `type` it says, step by step, what to type on
+a real one. The cable shows nothing while kshell is open, not even the end: `scripts/pc-link.py --nano kshell log` shows
+the steps. On the PC, `test/pc/bt-keyboard.c` tests `bt-hid.c` and `bt-keyboard.c` with invented peers.
 
 ## Network
 

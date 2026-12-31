@@ -1,7 +1,8 @@
 /* Bluetooth LE, over the ESP32-C6: the driver bt (bt.c), one pairing (bt-pairing.c), the paired peers
  * (bt-paired.c), what a search heard (bt-found.c), and NimBLE: its start and searches (bt-nimble.c), its
- * connections and keys (bt-link.c). Nothing here has NimBLE's types, so all but the last two are also
- * built and tested on the PC.
+ * connections and keys (bt-link.c), and its requests to a peer (bt-gatt.c). What the keyboards and mice are
+ * and send is in bt-hid.c, and the driver on top of it is bt_keyboard (bt-keyboard.c). Nothing here has
+ * NimBLE's types, so all but its three files are also built and tested on the PC.
  * Full description: doc/internals/nano.md "Bluetooth" */
 #ifndef BT_H
 #define BT_H
@@ -11,11 +12,14 @@
 #include <stdint.h>
 
 #include "devices/bluetooth.h"
+#include "devices/keyboard.h"
 
 extern BluetoothDriver bt_driver;
+extern KeyboardDriver bt_keyboard_driver;
 
 /* Once, before drivers_start. */
 void bt_init(void);
+void bt_keyboard_init(void);
 
 /* The driver c6 calls it when c6_ready() becomes true. */
 void bt_c6_ready(void);
@@ -133,9 +137,82 @@ bool bt_link_keys_get(BluetoothPairing *pairing);
 /* Were they made by this version of bt_link_keys_get, for this address? Any thread, with any lock. */
 bool bt_link_keys_good(const BluetoothPairing *pairing);
 
-/* ---- bt.c, for the two below ---- */
+/* ---- bt-gatt.c: requests to a connected peer, only for the thread bt-hid, never with a lock held. NimBLE
+ * waits 30 s for an answer, and then ends the connection ---- */
 
-/* Covers all of the three files. Held during the events, and never during a call of the section above
+typedef enum {
+    BT_ANSWERED,
+    BT_GONE,    /* the connection fell */
+    BT_SILENT,  /* no answer. It has been logged, as the next one */
+    BT_REFUSED, /* or the answer can't be used */
+} BtAnswer;
+
+typedef struct {
+    uint16_t kind;  /* its number in the standard, or 0 */
+    uint16_t value; /* the attribute to read or write, which its reports come from too */
+    uint16_t last;  /* its last attribute */
+    uint8_t properties;
+    /* From bt_gatt_find_descriptors; 0: it has none. */
+    uint16_t reference;           /* says the number and type of a report */
+    uint16_t notification_switch; /* 1 there: the reports come */
+} BtCharacteristic;
+#define BT_WRITE_ANSWERED 0x08 /* of the properties */
+
+void bt_gatt_init(void);
+BtAnswer bt_gatt_ask_long_messages(BtLink link);
+/* *count is 0 if there is no such service. */
+BtAnswer bt_gatt_list(BtLink link, uint16_t service, BtCharacteristic *list, unsigned max, unsigned *count);
+BtAnswer bt_gatt_find_descriptors(BtLink link, BtCharacteristic *c);
+BtAnswer bt_gatt_read(BtLink link, uint16_t attribute, void *buffer, size_t size, size_t *length);
+/* Without `answered`, it doesn't wait. */
+BtAnswer bt_gatt_write(BtLink link, uint16_t attribute, const void *data, size_t length, bool answered);
+
+/* From other threads. A request to that connection, or to any with BT_NO_LINK, ends with BT_GONE. */
+void bt_gatt_end(BtLink link);
+/* For bt-nimble.c. After false NimBLE isn't called from here. */
+void bt_gatt_allow(bool allow);
+
+/* ---- bt-hid.c: the connected keyboards and mice, read in the thread bt-hid ---- */
+
+/* One connection of a peer. Never 0, and never used again for another one. */
+typedef unsigned BtHid;
+typedef enum { BT_KEYBOARD, BT_MOUSE } BtHidKind; /* a peer may be both */
+
+/* For bt.c. The thread is there while the driver bt is started. bt_hid_stop: without bt_lock, and with all
+ * peers disconnected. */
+void bt_hid_init(void);
+bool bt_hid_start(void);
+void bt_hid_stop(void);
+
+/* For bt-paired.c, with bt_lock: a peer connected, encrypted, or it went. */
+void bt_hid_connected(BtLink link, const char *name);
+void bt_hid_disconnected(BtLink link);
+
+/* In the thread nimble_host: a report came. */
+void bt_hid_report(BtLink link, uint16_t attribute, const uint8_t *report, size_t length);
+
+/* For the drivers on top, with the lock that bt_keyboard_came takes: calls it for each one there. The
+ * description of the reports is valid until bt_keyboard_gone returns. */
+typedef void BtHidCall(BtHid hid, const char *name, const uint8_t *description, size_t length);
+void bt_hid_each(BtHidKind kind, BtHidCall *call);
+
+/* The sum of the LIGHT_ values. Ends within 6 s. */
+Error bt_set_lights(BtHid hid, unsigned lights);
+
+/* ---- bt-keyboard.c, called by bt-hid.c. Without effect while the driver is stopped ---- */
+
+/* In the thread bt-hid. */
+BtHidCall bt_keyboard_came;
+void bt_keyboard_gone(BtHid hid);
+/* In the thread nimble_host, which mustn't wait. The report is without its number. */
+void bt_keyboard_report(BtHid hid, uint8_t number, const uint8_t *report, size_t length);
+
+/* ---- bt.c, for the others ---- */
+
+/* The thread bt looks again. With bt_lock. */
+void bt_wake(void);
+
+/* Covers bt.c, bt-pairing.c and bt-paired.c. Held during the events, and never during a call of the section above
  * other than bt_nimble_event: what makes one releases it meanwhile, so what the module's calls
  * change may be different after it. */
 extern Lock bt_lock;
@@ -185,6 +262,9 @@ void bt_paired_link_failed(int status);
 bool bt_paired_add(Device *d, const BluetoothPairing *pairing, BtLink link);
 /* T. True if the event was for one of its connections. */
 bool bt_paired_event(Device *d, const BtEvent *event);
+/* For bt-hid.c: the peer was read, or couldn't be. Then it is disconnected, and after the third time in a row
+ * no longer waited for, until the next bt_paired_set. */
+void bt_paired_was_read(BtLink link, bool good);
 /* T. When to look at it again, or UINT64_MAX. */
 uint64_t bt_paired_due_us(void);
 /* d: NULL while the driver stops, when no events are sent. */
@@ -197,6 +277,7 @@ struct BtPaired {
     BluetoothPairing pairing;
     enum { UNCHECKED, PRESENT, ABSENT, BAD } keys; /* in NimBLE. BAD: it can't take them */
     bool lost;      /* the peer has lost its key, so it must be paired again */
+    unsigned unread; /* how often in a row it couldn't be read */
     bool connected; /* and encrypted. As its connection says, for the values */
     int signal;     /* dBm; 0: not known */
 };

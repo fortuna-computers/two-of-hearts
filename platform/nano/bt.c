@@ -365,8 +365,7 @@ static void run_bt(void *unused)
 
 /* ---- The calls ---- */
 
-/* With the lock held. */
-static void wake(void)
+void bt_wake(void)
 {
     if (thread)
         thread_wake(thread);
@@ -375,7 +374,7 @@ static void wake(void)
 void bt_c6_ready(void)
 {
     lock(&bt_lock);
-    wake();
+    bt_wake();
     unlock(&bt_lock);
 }
 
@@ -389,7 +388,7 @@ static Error set_on(Device *d, bool on)
         bt_pairing_stop();
         bt_found_clear();
     }
-    wake();
+    bt_wake();
     unlock(&bt_lock);
     return OK;
 }
@@ -399,7 +398,7 @@ static Error set_paired(Device *d, const BluetoothPairing *list, unsigned count)
     (void)d;
     lock(&bt_lock);
     Error e = bt_paired_set(list, count);
-    wake();
+    bt_wake();
     unlock(&bt_lock);
     return e;
 }
@@ -416,7 +415,7 @@ static Error pair(Device *d, const BluetoothAddress *address, bool number_requir
             e = ERROR_NO_MEMORY;
         else if (bt_pairing_start(&peer, number_required))
             e = OK;
-        wake();
+        bt_wake();
     }
     unlock(&bt_lock);
     return e;
@@ -428,7 +427,7 @@ static Error stop_pairing(Device *d)
     lock(&bt_lock);
     bool good = wanted;
     bt_pairing_stop();
-    wake();
+    bt_wake();
     unlock(&bt_lock);
     return good ? OK : ERROR_BAD_REQUEST;
 }
@@ -442,7 +441,7 @@ static Error start_search(Device *d, unsigned seconds)
         search.running = true;
         search.begun = false;
         search.seconds = seconds;
-        wake();
+        bt_wake();
     }
     unlock(&bt_lock);
     return good ? OK : ERROR_BAD_REQUEST;
@@ -454,7 +453,7 @@ static Error stop_search(Device *d)
     lock(&bt_lock);
     bool good = wanted;
     search.running = false;
-    wake();
+    bt_wake();
     unlock(&bt_lock);
     return good ? OK : ERROR_BAD_REQUEST;
 }
@@ -470,7 +469,7 @@ static void stop(void)
     bt_pairing_stop();
     bt_found_clear();
     stopper = thread_self();
-    wake();
+    bt_wake();
     while (thread) {
         unlock(&bt_lock);
         thread_sleep(FOREVER);
@@ -482,6 +481,7 @@ static void stop(void)
     if (radio != BT_STUCK)
         radio = BT_WAITING;
     unlock(&bt_lock);
+    bt_hid_stop();
 }
 
 /* Doesn't wait for the C6: the device comes when it is ready. */
@@ -489,7 +489,8 @@ static Error start(void)
 {
     lock(&bt_lock);
     bool stuck = radio == BT_STUCK;
-    if (!stuck) {
+    bool hid = !stuck && bt_hid_start();
+    if (hid) {
         broken = false;
         thread = thread_create("bt", run_bt, NULL, STACK, PRIORITY_HIGH);
     }
@@ -499,6 +500,8 @@ static Error start(void)
         log_error("bt", "it didn't stop before: only a restart of the computer helps");
         return ERROR_NO_ANSWER;
     }
+    if (hid && !created)
+        bt_hid_stop();
     return created ? OK : ERROR_NO_MEMORY;
 }
 
@@ -506,6 +509,7 @@ void bt_init(void)
 {
     lock_init(&bt_lock);
     bt_nimble_init();
+    bt_hid_init();
 }
 
 static const Value values[] = {
@@ -522,7 +526,7 @@ static Error disconnect_all(Part *part, const ValueData *arguments, char *answer
     (void)part, (void)arguments, (void)answer, (void)size;
     lock(&bt_lock);
     bt_paired_disconnect_all();
-    wake();
+    bt_wake();
     unlock(&bt_lock);
     return OK;
 }

@@ -57,6 +57,8 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `platform/nano/bt.c`, `bt.h`, `bt-nimble.c`, `test/nano/bt.c` | The Nano's driver `bt`: the radio, the search, and what the radio does when, in the thread `bt`; NimBLE's start, stop and searches |
 | `platform/nano/bt-pairing.c`, `bt-paired.c`, `test/pc/bt-radio.c`, `test/nano/bt-pair.c` | One pairing; the paired peers, their keys and coming back. No NimBLE, so tested on the PC with an invented radio; the board's test has a part by hand |
 | `platform/nano/bt-link.c` | NimBLE's connections and its list of keys, for those two |
+| `platform/nano/bt-hid.c`, `bt-gatt.c` | What a connected keyboard or mouse is, its reports and its lights, in the thread `bt-hid`; the requests to NimBLE that this takes, the only part with NimBLE's types |
+| `platform/nano/bt-keyboard.c`, `test/pc/bt-keyboard.c`, `test/nano/bt-keyboard.c` | The Nano's driver `bt_keyboard`; both files on the PC with invented peers; the restarts on the board, and a part by hand |
 | `platform/nano/bt-found.c`, `test/pc/bt-found.c` | What a search heard, put together by address; no NimBLE, so tested on the PC |
 | `platform/nano/main/idf_component.yml` | The versions of Espressif's libraries (USB, `esp_hosted`), with `platform/nano/dependencies.lock` |
 | `test/nvram-common.h` | What the tests of both NVRAMs share |

@@ -646,7 +646,7 @@ the line being typed are shown again, in both places.
 
 ## Keyboard
 
-- All connected keyboards work, as if they were one, on the Nano [those on its USB port](usb.md). A mouse does
+- All connected keyboards work, as if they were one, on the Nano [those on its USB port](usb.md) and the [Bluetooth ones](bluetooth.md). A mouse does
   nothing.
 - The layout is the one chosen for the programs, US at first. `set input.layout br` changes it for both, from the next
   key on, and it is kept ([the layouts](settings.md#the-keyboard-and-the-mouse)).

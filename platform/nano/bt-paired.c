@@ -11,6 +11,7 @@
 #define SIGNAL_EVERY_US (10 * 1000 * 1000)
 #define FAILURES_AT_ONCE 3 /* in a row: after them each new try waits */
 #define RETRY_US (1000 * 1000)
+#define READINGS_MAX 3 /* that fail in a row */
 #define NOT_DUE UINT64_MAX
 
 BtPaired *bt_paired_first;
@@ -62,6 +63,12 @@ static Connection *find_link(BtLink link)
         if (connections[i].link == link)
             return &connections[i];
     return NULL;
+}
+
+/* It may come back. */
+static bool is_welcome(const BtPaired *p)
+{
+    return p->keys == PRESENT && !p->lost && p->unread < READINGS_MAX;
 }
 
 /* ---- For the calls ---- */
@@ -226,7 +233,7 @@ unsigned bt_paired_awaited(BluetoothAddress addresses[BT_PAIRED_MAX])
     if (bt_paired_links() == BT_CONNECTED_MAX || time_now_us() < retry_us)
         return 0;
     for (const BtPaired *p = bt_paired_first; p && count < BT_PAIRED_MAX; p = p->next)
-        if (p->keys == PRESENT && !p->lost && !find_connection(&p->pairing.peer.address))
+        if (is_welcome(p) && !find_connection(&p->pairing.peer.address))
             addresses[count++] = p->pairing.peer.address;
     return count;
 }
@@ -259,7 +266,7 @@ void bt_paired_link(BtLink link)
     }
     const BtPaired *p = find_peer(&address);
     /* Without its keys NimBLE would pair again. */
-    bool wanted = there && p && p->keys == PRESENT && !p->lost;
+    bool wanted = there && p && is_welcome(p);
     *c = (Connection){ .link = link, .address = address, .must_end = !wanted };
     if (!there) /* it fell at once: its event is on the way */
         count_failure();
@@ -282,7 +289,11 @@ static void set_connected(Device *d, const Connection *c, bool connected)
         p->connected = connected;
         p->signal = 0;
         log_info("bt", "\"%s\" %s", p->pairing.peer.name, connected ? "connected" : "disconnected");
+        if (connected)
+            bt_hid_connected(c->link, p->pairing.peer.name);
     }
+    if (!connected)
+        bt_hid_disconnected(c->link);
     if (connected)
         signals_us = 0;
     if (d)
@@ -335,6 +346,23 @@ bool bt_paired_event(Device *d, const BtEvent *event)
     else if (event->what == BT_DISCONNECTED)
         disconnected(d, c, event);
     return true; /* a number can't be asked for: nobody pairs here */
+}
+
+void bt_paired_was_read(BtLink link, bool good)
+{
+    Connection *c = find_link(link);
+    BtPaired *p = c ? find_peer(&c->address) : NULL;
+
+    if (!p)
+        return;
+    p->unread = good ? 0 : p->unread + 1;
+    if (good)
+        return;
+    c->must_end = true;
+    bt_wake();
+    if (p->unread == READINGS_MAX)
+        log_error("bt", "\"%s\" can't be read: it is left alone until the list of paired ones changes",
+                  p->pairing.peer.name);
 }
 
 bool bt_paired_add(Device *d, const BluetoothPairing *pairing, BtLink link)

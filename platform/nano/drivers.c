@@ -18,5 +18,6 @@ Driver *const platform_drivers[] = {
     &sd_driver.common, /* before c6, so that it has created the SDMMC controller */
     &c6_driver,
     &bt_driver.common,
+    &bt_keyboard_driver.common,
     NULL,
 };

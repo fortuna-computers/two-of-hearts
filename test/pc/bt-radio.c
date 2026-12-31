@@ -310,6 +310,36 @@ bool bt_link_keys_good(const BluetoothPairing *pairing)
     return pairing->keys_size == 1;
 }
 
+/* ---- The place of bt-hid.c: every peer can be read, but for the test's own ---- */
+
+static atomic_int hid_connected, hid_disconnected;
+static _Atomic(BtLink) hid_link; /* of the last one */
+
+void bt_hid_init(void) {}
+
+bool bt_hid_start(void)
+{
+    return true;
+}
+
+void bt_hid_stop(void)
+{
+    CHECK(atomic_load(&hid_connected) == atomic_load(&hid_disconnected));
+}
+
+void bt_hid_connected(BtLink link, const char *name)
+{
+    (void)name;
+    atomic_store(&hid_link, link);
+    atomic_fetch_add(&hid_connected, 1);
+}
+
+void bt_hid_disconnected(BtLink link)
+{
+    (void)link;
+    atomic_fetch_add(&hid_disconnected, 1);
+}
+
 /* ---- What the peers do ---- */
 
 static void hear(int peer)
@@ -664,6 +694,36 @@ static void test_coming_back(Device *d)
     COMES(atomic_load(&connected[0]));
 }
 
+static void say_read(bool good)
+{
+    lock(&bt_lock);
+    bt_paired_was_read(atomic_load(&hid_link), good);
+    unlock(&bt_lock);
+}
+
+/* Peer 0 connects, but what it is can't be read. */
+static void test_unreadable(Device *d)
+{
+    leave(0);
+    COMES(!atomic_load(&connected[0]));
+    for (int i = 0; i < 5; i++) { /* a good reading in between: it counts from there */
+        answer(0);
+        COMES(atomic_load(&connected[0]));
+        say_read(i == 1);
+        if (i == 1)
+            leave(0);
+        COMES(!atomic_load(&connected[0]));
+    }
+    thread_sleep(NEVER_MS);
+    CHECK(!is_called(0));
+    set_first(d, 2);
+    answer(0);
+    COMES(atomic_load(&connected[0]));
+    say_read(true);
+    thread_sleep(NEVER_MS);
+    CHECK(atomic_load(&connected[0]));
+}
+
 static void test_search_and_paired(Device *d)
 {
     int ended_before = atomic_load(&ended), found = atomic_load(&nearby);
@@ -798,6 +858,7 @@ void kernel_main(void)
     test_pairing(d);
     test_stop_pairing(d);
     test_coming_back(d);
+    test_unreadable(d);
     test_search_and_paired(d);
     test_forgetting(d);
     test_limits(d);

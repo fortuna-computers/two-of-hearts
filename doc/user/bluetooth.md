@@ -3,7 +3,7 @@
 How to give the computer a Bluetooth keyboard or mouse, also when it has no other keyboard. For now this is done in
 [kshell](kshell.md).
 
-On the Nano a keyboard pairs and comes back, but what is typed on it doesn't arrive yet.
+On the Nano a mouse pairs and comes back, but it doesn't move anything yet. A keyboard's media keys do nothing.
 
 ## Without a keyboard
 

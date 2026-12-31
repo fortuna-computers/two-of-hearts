@@ -181,8 +181,10 @@ bool bt_nimble_start(void)
         return false;
     }
     set_receiver(thread_self());
-    if (start_host())
+    if (start_host()) {
+        bt_gatt_allow(true);
         return true;
+    }
     set_receiver(NULL);
     esp_hosted_bt_host_stack_teardown();
     return false;
@@ -218,6 +220,7 @@ static bool stop_host(void)
 bool bt_nimble_stop(void)
 {
     set_receiver(NULL);
+    bt_gatt_allow(false);
     bool stopped = stop_host();
     if (stopped)
         nimble_port_deinit();
@@ -258,4 +261,5 @@ uint8_t bt_nimble_address_type(void)
 void bt_nimble_init(void)
 {
     lock_init(&queue_lock);
+    bt_gatt_init();
 }

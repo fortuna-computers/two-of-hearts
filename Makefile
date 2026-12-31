@@ -78,7 +78,7 @@ KERNEL   := $(call object,$(filter-out $(NOT_BUILT),\
 PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/graphics.c test/pc/text-grid.c test/pc/edid.c test/pc/input.c test/pc/input-stream.c test/pc/disk.c test/pc/card-folder.c test/pc/partition.c test/pc/fat.c \
               test/pc/fat-write.c test/pc/fs-saving.c test/pc/fs.c test/pc/rtc.c test/pc/nvram.c \
               test/pc/sound.c test/pc/audio.c test/pc/network.c test/pc/network-names.c test/pc/net-tcp.c test/pc/net-servers.c test/pc/net-names.c test/pc/net-udp.c test/pc/net-clock.c test/pc/net-wifi.c \
-              test/pc/wifi.c test/pc/bt.c test/pc/bluetooth.c test/pc/bt-found.c test/pc/bt-radio.c test/pc/code.c test/pc/console.c \
+              test/pc/wifi.c test/pc/bt.c test/pc/bluetooth.c test/pc/bt-found.c test/pc/bt-radio.c test/pc/bt-keyboard.c test/pc/code.c test/pc/console.c \
               test/pc/link.c test/pc/pc-link.c test/pc/introspection.c test/pc/hid.c \
               test/pc/kshell.c test/pc/kshell-screen.c test/pc/kshell-parts.c \
               test/pc/kshell-system.c test/pc/kshell-folders.c test/pc/kshell-contents.c \
@@ -198,7 +198,10 @@ $(BUILD)/test/pc/bt-found.o: CFLAGS += -Iplatform/nano
 # With other names, since the emulator has a driver bt too.
 NANO_BT := $(addprefix $(BUILD)/platform/nano/,bt.o bt-found.o bt-paired.o bt-pairing.o)
 $(BUILD)/test/pc/bt-radio: $(NANO_BT)
-$(NANO_BT) $(BUILD)/test/pc/bt-radio.o: CFLAGS += -Iplatform/nano -Dbt_driver=nano_bt_driver -Dbt_init=nano_bt_init
+NANO_HID := $(addprefix $(BUILD)/platform/nano/,bt-hid.o bt-keyboard.o)
+$(BUILD)/test/pc/bt-keyboard: $(NANO_HID) $(call object,$(wildcard platform/shared/hid-*.c))
+$(NANO_HID): CFLAGS += -Iplatform/shared
+$(NANO_BT) $(NANO_HID) $(BUILD)/test/pc/bt-radio.o $(BUILD)/test/pc/bt-keyboard.o: CFLAGS += -Iplatform/nano -Dbt_driver=nano_bt_driver -Dbt_init=nano_bt_init
 
 # -Bsymbolic: its own functions, even if the kernel has others with the same names.
 $(BUILD)/test-build/%.so: $(BUILD)/test-build/%.o $(TEST_COMMON)

@@ -47,6 +47,7 @@ void nano_init(void)
     sd_init();
     c6_init();
     bt_init();
+    bt_keyboard_init();
     button_init();
     /* The PC tool compares the program's hash with what was built, to know whether to flash. */
     log_info("platform", "Nano, %u MB, memory protection %s, program %s",

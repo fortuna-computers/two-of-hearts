@@ -1066,3 +1066,7 @@
   title: Our own loader puts programs in memory on both platforms, in place of Linux's in the emulator
   parent: "8.5"
   done: 2026-12-31
+- id: "5.8.5"
+  title: "Nano: the driver `bt_keyboard`"
+  parent: "5.8"
+  done: 2026-12-31
