@@ -1,0 +1,28 @@
+# `res2h` and `base2h`: our C library
+
+The two libraries for the programs written for this system (9.1). Not in the kernel: this file is here beside `posix.md`, the other part of userland. What they are and why each group is as it is: `design.md` "Our C library". The signatures: `tasks/9.1.md`. How the libraries are built and loaded: `posix.md` and `plans/8.2.1.md`.
+
+## Code map
+
+Nothing is built yet, except `library/beep.c`. 9.1.1 begins the map, and each task adds its files.
+
+## Decisions
+
+- **2026-12-31, The kernel's calls are one small source, built into each library that needs it (9.1).** (Andre, Claude's pick.) `process_start`, `process_replace`, `thread_start`, `memory_more`, `process_on_signal` and the way into the kernel are written once, in `library/shared/`, and are hidden inside `core`, `res2h`, `base2h` and the POSIX library. Why: no library depends on another for them, and the kernel's calls don't become part of the interface of any. The cost: a few hundred bytes repeated in each (estimated). Rejected: `core` exporting them; `res2h` having them, which would no longer be only about resources, and which `core` would need.
+- **2026-12-31, `res2h_error_text` gives the words of an `Error` (9.1).** (Andre, Claude's proposal.) Made from the kernel's `kernel/error.c`, so there is one list. Why: without it a program could only show a number. The cost: a few KB in each running program (estimated), and a program older than the kernel says "unknown error" for a new one.
+- **2026-12-31, `b2h_signal_handle` lets a program wait for signals together with other things (9.1).** (Andre, Claude's proposal.) Why: the terminal waits for keys, the shell's output and the shell's end at once; the other ways are a second thread, or the function of `b2h_signal_on`, which misses a signal that comes just before the wait. The costs: from then on "stop" no longer ends the program by itself, and no other thread may wait for a child meanwhile, since it could take the message first.
+- **2026-12-31, How 9.1 is divided, and its small choices.** (Claude's picks, Andre agreed.)
+  - Thirteen tasks, 9.1.1 to 9.1.13. Init, the shell and the terminal wait only for those that they use, up to 9.1.8.
+  - `b2h_power_off` is made in 7.31, with the kernel's side.
+  - Code in `library/res2h/` and `library/base2h/`, one header for each group (`base2h/sound.h`) and `base2h.h` for all. `beep()` becomes `b2h_sound_beep()`.
+  - Documentation in a new folder, `doc/developer/`, a page for each header.
+  - A try-out program for each group, started with `scripts/pc-link.py run`, which says what should be seen or heard.
+  - The end of a child is told both to `b2h_process_wait` and to who reads signals. Why: as in Unix. Waiting for what isn't a child is `ERROR_NOT_FOUND`.
+  - `B2hFileType` also has stream, block and database. Why: a listing of `/dev` or `/shared` has them.
+  - A key is a number: the character printed on it, or a name such as `B2H_KEY_ENTER`.
+  - An address is a struct with the address as text and the port as a number.
+  - What fails while joining or connecting comes as an `Error`. Pairing also gives the kernel's sentence, since some of its reasons have no `Error`.
+  - A thread has the kernel's default stack, 64 KB.
+- **2026-12-31, How `base2h` reads `signals`, from planning (9.1.4).** (Claude, in the plan; not discussed.)
+  - One thread at a time reads the stream; the others that wait are woken by it, each through a stream of its own. Why: a message that one thread takes for another must not be missed.
+  - Once a function was given to `b2h_signal_on`, only that interruption reads. Then `b2h_signal_read` is `ERROR_BAD_REQUEST`. Why: a function that interrupts can't share a lock, nor ask for memory.

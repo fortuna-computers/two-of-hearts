@@ -106,9 +106,10 @@
       designed: true
       design: .claude/design.md
       model: opus
-      needs: ["8.2", "9.1", "14.17"]
+      needs: ["8.2", "9.1.7", "9.1.8", "14.17"]
     - id: "7.31"
       title: "Turning the computer off, in `/dev/power`: closes all that is open, as a restart does, and doesn't start again"
+      needs: ["9.1.9"]
     - id: "7.32"
       title: "A program gives something that it has open, such as a connection, to another that already runs"
       model: opus
@@ -219,10 +220,74 @@
   subtasks:
     - id: "9.1"
       title: "Our own C library, for the programs written for this system: what `unistd.h` and its companions do in POSIX, but simpler; and under it the resource library, which opens anything by its path"
-      model: opus
       designed: true
       design: .claude/design.md
-      needs: ["7.8", "7.15.11", "8.2.4", "8.7"]
+      subtasks:
+        - id: "9.1.1"
+          title: "`res2h`: streams, blocks, databases, waiting and locks"
+          planned: true
+          model: opus
+          needs: ["8.2.3"]
+        - id: "9.1.2"
+          title: "`res2h`: by path, and creating"
+          planned: true
+          model: sonnet
+          needs: ["9.1.1"]
+        - id: "9.1.3"
+          title: "`base2h` begins: the program itself, folders and links"
+          planned: true
+          model: sonnet
+          needs: ["9.1.2"]
+        - id: "9.1.4"
+          title: "`base2h`: starting programs, and signals"
+          planned: true
+          model: opus
+          needs: ["9.1.3"]
+        - id: "9.1.5"
+          title: "`base2h`: settings"
+          planned: true
+          model: sonnet
+          needs: ["9.1.3"]
+        - id: "9.1.6"
+          title: "`base2h`: threads and locks"
+          planned: true
+          model: opus
+          needs: ["9.1.4"]
+        - id: "9.1.7"
+          title: "`base2h`: communication and terminal (pty)"
+          planned: true
+          model: sonnet
+          needs: ["9.1.4"]
+        - id: "9.1.8"
+          title: "`base2h`: keyboard and mouse"
+          planned: true
+          model: sonnet
+          needs: ["9.1.3"]
+        - id: "9.1.9"
+          title: "`base2h`: clock, power, random and log"
+          planned: true
+          model: sonnet
+          needs: ["9.1.5"]
+        - id: "9.1.10"
+          title: "`base2h`: sound, in place of `library/beep.c`"
+          planned: true
+          model: sonnet
+          needs: ["9.1.3"]
+        - id: "9.1.11"
+          title: "`base2h`: network"
+          planned: true
+          model: opus
+          needs: ["9.1.3"]
+        - id: "9.1.12"
+          title: "`base2h`: Wi-Fi"
+          planned: true
+          model: sonnet
+          needs: ["9.1.11"]
+        - id: "9.1.13"
+          title: "`base2h`: Bluetooth"
+          planned: true
+          model: sonnet
+          needs: ["9.1.12"]
     - id: "9.3"
       title: "C compiler"
     - id: "9.4"
@@ -318,13 +383,13 @@
       designed: true
       design: .claude/design.md
       model: opus
-      needs: ["9.1"]
+      needs: ["9.1.4", "9.1.5", "9.1.8"]
     - id: "11.10"
       title: "Our own shell, first version: much like DOS, it only runs commands"
       designed: true
       design: .claude/design.md
       model: opus
-      needs: ["7.30", "9.1"]
+      needs: ["7.30", "9.1.4", "9.1.5", "9.1.7"]
     - id: "11.11"
       title: "The shell to keep, and its language"
       model: opus
