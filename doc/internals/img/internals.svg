@@ -23,11 +23,11 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <text x="1440" y="289" class="name" fill="#1f2937">POSIX layer</text>
 <text x="1440" y="311" class="sub" fill="#5b6472">for ported software</text>
 <rect x="100" y="360" width="1516" height="60" rx="10" stroke-width="2" fill="#fff" stroke="#0f766e" stroke-dasharray="6 4"/>
-<text x="858" y="385" class="name" fill="#1f2937">our C library</text>
-<text x="858" y="407" class="sub" fill="#5b6472">one call with types for each thing: files, programs, sound, network, ...</text>
+<text x="858" y="385" class="name" fill="#1f2937">base2h</text>
+<text x="858" y="407" class="sub" fill="#5b6472">our C library: functions with types for each thing, such as folders, programs, sound and the network</text>
 <rect x="100" y="456" width="1516" height="60" rx="10" stroke-width="2" fill="#fff" stroke="#0f766e" stroke-dasharray="6 4"/>
-<text x="858" y="481" class="name" fill="#1f2937">resource library</text>
-<text x="858" y="503" class="sub" fill="#5b6472">opens anything by its path, as a stream, a block or a database; reads, writes, closes</text>
+<text x="858" y="481" class="name" fill="#1f2937">res2h</text>
+<text x="858" y="503" class="sub" fill="#5b6472">the resource library: opens, moves and copies anything by its path; reads and writes it as a stream, a block or a database</text>
 <polyline points="276,184 276,358" class="arrow"/>
 <polyline points="664,184 664,358" class="arrow"/>
 <polyline points="918,184 918,358" class="arrow"/>

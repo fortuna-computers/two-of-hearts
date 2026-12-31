@@ -27,9 +27,10 @@ others, the Nano has `sound`, `rtc`, `nvram`, `sd` and `bt`. Of the userland, on
 
 The libraries are in levels, each on the one below. None is built yet, except `beep` (`library/`):
 
-- The **resource library** opens anything by its path, and reads, writes and closes it. It is nearly the kernel's calls.
-- **Our C library** has functions with types for each thing, such as files, programs, sound and the network. It is
-  low-level too.
+- **`res2h`**, the resource library, only manages resources. A resource has a full path, and is a stream, a block or a
+  database. The library opens, reads, writes, closes, moves and copies them. It is nearly the kernel's calls.
+- **`base2h`**, our C library, knows what each thing is. It has functions with types for folders, programs, sound, the
+  network and others. It is low-level too.
 - The **higher-level libraries** join several steps, or are for one kind of program, such as games.
 - The **POSIX layer** is only for software ported from other systems. The system's own programs use it only inside a
   ported library.
