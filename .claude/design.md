@@ -495,9 +495,15 @@ What Andre wants from it (2026-12-31; the interview isn't done):
   - **Other programs**: starting, stopping, pausing and waiting for them; communication (messages, shared memory).
   - **Devices**: keyboard and mouse; sound; screen (after its module, 14.9); network, with Wi-Fi; Bluetooth; the small ones (clock, power, random, log).
 - What exists once (`/dev/random`, the keyboards joined in one) takes no "which one"; what can be several (cards, network interfaces, paired devices, chips, programs) takes which one as the first parameter (Andre raised it; the rule is Claude's proposal, Andre agreed). If something single gets a second one, the old function stays for the main one, and a new one takes which.
+- **Files and folders** (2026-12-31, Claude's proposal, Andre agreed). Four situations:
+  - A whole file in one call: read it all into memory, or write a text in place of what was there. The writing is safe: into a temporary file, which takes the old one's place at the end, so a power cut leaves the old version or the new one. The cost: both must fit on the card meanwhile.
+  - An open file, with a pointer: line by line, adding at the end, going to a position.
+  - The file from outside, one call for each: copy, move, rename, remove, whether it exists, its size and date.
+  - Folders: create one, and list it. Each item comes as a struct with name, type (an enum: file, folder, link), size and date, in place of the keys of a database.
 
 Open:
-- What each group has, and which resources stay open.
+- What each of the other groups has, and which resources stay open.
+- For planning, the safe writing: a file that takes another's place is a new one, so its marks are lost, and who has the old one open goes on with it. The kernel's `replace` (`doc/internals/folder.md` "Files that are open") has neither problem, but no call gives it to programs.
 - Locks: Claude's proposal, not agreed yet: those between threads go with the threads, those between programs with communication.
 - The order. Claude's proposal, not agreed yet: for the shell, first the basics and starting programs; the rest when an application needs it.
 - Opening any resource by its path, which the shell needs: perhaps the kernel's calls are enough (Claude's idea).
