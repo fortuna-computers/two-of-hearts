@@ -33,6 +33,10 @@ A task whose development hits a problem that only I can solve is **skipped**: `s
 `/planning` or `/design` session resolves it with me, writes the answer in the task's plan (or in its document,
 `.claude/tasks/<number>.md`, when it has no plan), removes the mark and pushes. Then the task is ready again.
 
+A task that at its end needs me to see or test something is developed all the same, without waiting for me: its code is
+pushed, and then the task is **skipped**, with what I must check (`/dev`, "My check at the end"). So I can do all the
+checks at once, when I want. A `/planning` or `/dev` session records what I found.
+
 Unattended DEVELOP is started by the queue runner, each task in a worktree and a fresh context.
 
 ## Git (all sessions)

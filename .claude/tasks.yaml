@@ -14,8 +14,10 @@
 #             code and would conflict in git. Either way round is enough. A group covers its subtasks.
 #             Set when the plan is written.
 # needs_user  Why it can't be done without the user. When the user must be there, it says what for: what they
-#             press, plug, look at or decide, and whether from the start or only at the end.
+#             press, plug, look at or decide. Not for a check only at the end: see skipped.
 # skipped     Why its development stopped, with the question for the user. It goes when that is resolved.
+#             Also when the code is on master and only the user's check is missing: "Implemented, waits for
+#             your check: ...", with what to do.
 # later       true: left for a future that may never come. On a group it holds everything below.
 # subtasks    They make the task a group, which is never developed itself: it has no `planned`.
 #
@@ -72,14 +74,12 @@
           planned: true
           model: opus
           needs: ["5.8.3"]
-          needs_user: "Andre must be there, at the end: to put the RK302 in pairing mode, to switch it off and on when the test asks, and to press a key to see whether it comes back"
         - id: "5.8.5"
           title: "Nano: the driver `bt_keyboard`"
           designed: true
           planned: true
           model: opus
           needs: ["5.7.1", "5.8.4"]
-          needs_user: "Andre must be there, at the end: to type on the RK302 and see its Caps Lock light, to switch it off with a key held, and to say whether any key is lost or late in 5 minutes of typing"
         - id: "5.8.6"
           title: "Nano: the driver `bt_mouse`"
           designed: true
@@ -269,14 +269,12 @@
           model: opus
           needs: ["14.4", "14.5", "14.15", "14.16"]
           conflicts_with: ["14.7"]
-          needs_user: "Andre must be there, only at the end, about 3 minutes: to look at kshell on the Dell in both resolutions"
         - id: "14.8.3"
           title: "Nano: the reason for a kernel crash, and then kshell, on the monitor"
           planned: true
           model: opus
           needs: ["14.8.1", "14.8.2"]
           conflicts_with: ["11.1.2.3", "14.7"]
-          needs_user: "Andre must be there, only at the end, about 3 minutes: to look at a crash on the Dell in both resolutions"
     - id: "14.9"
       title: "The module `screen`: `/dev/screen`, with the video mode, the pixels and the palette"
       model: opus

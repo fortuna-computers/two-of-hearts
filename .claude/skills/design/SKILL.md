@@ -56,7 +56,7 @@ It covers only what the discussion left open; never ask again what I already sai
 - When a decision replaces an older one, update every text that states the old one.
 
 ## Tasks
-- You may add tasks to `.claude/tasks.yaml` for work the design reveals: in the right group, with the next free number, a title of one line and the fields as the top of the file says. Fill `needs` too, and `needs_user` only when a session can't do the task alone: they are what lets a queue start the task by itself. Splitting and planning them is `/planning`'s work.
+- You may add tasks to `.claude/tasks.yaml` for work the design reveals: in the right group, with the next free number, a title of one line and the fields as the top of the file says. Fill `needs` too, and `needs_user` only when a session can't do the task alone (not for a check of mine at the end: `/planning`, "My check at the end"): they are what lets a queue start the task by itself. Splitting and planning them is `/planning`'s work.
 - Tell me which tasks you added. Renumber only in a reorder that I ask for, with every reference.
 - **Resolving a skipped task**: when the task I name has `skipped`, start from its reason. Once I answer, write the answer in its plan, or in `.claude/tasks/<number>.md` when it has no plan, remove `skipped` (and `planned` or `designed`, if the answer undoes them), commit and push: the task is ready again.
 

@@ -80,7 +80,9 @@ The arguments: `$ARGUMENTS`. If they start with `--recheck`, follow only the Una
   M (300-900), L (900-1,500; above that, split). They aren't written in `.claude/tasks.yaml`.
 - Set `planned: true` on the task in `.claude/tasks.yaml`, and its `model`. New and split-off tasks get their fields as the top of the file says.
 - Set `conflicts_with` when the plan touches the same code as another open task, so much that the two developed at the same time would make too many git conflicts.
-- Fill `needs` too, for new and changed tasks, and `needs_user` only when a session can't do the task alone: they are what lets a queue start the task by itself.
+- Fill `needs` too, for new and changed tasks, and `needs_user` only when a session can't do the task alone (not for a check of mine at the end: see the next point): they are what lets a queue start the task by itself.
+- **My check at the end**: when all that a task needs from me is to see or test the result, don't set `needs_user`. Give the plan a last section, `## For Andre, at the end`, with the steps and what I should see. The task is developed without me, pushed, and then skipped until I check it (`/dev`, "My check at the end"). `needs_user` stays for what is needed from me before or during the development.
+- **What I found in a check**: when `skipped` starts with `Implemented, waits for your check`, do what the last point of "My check at the end" in `/dev` says.
 - **Resolving a skipped task**: when the task I name has `skipped`, start from its reason. Once I answer, write the answer in its plan, or in `.claude/tasks/<number>.md` when it has no plan, remove `skipped` (and `planned` or `designed`, if the answer undoes them), commit and push: the task is ready again.
 - A DEVELOP session develops it and deletes the plan file in the same commit (git history
   keeps it); its decisions and open questions are carried by that commit message.
