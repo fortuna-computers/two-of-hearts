@@ -42,7 +42,7 @@ static void test_network(void)
 
     PRINTS("show network.connections",
            "  connections  0 items  also servers, UDP ports and pings\n");
-    CHECK(network && network_serve(network, 0, &owner, &server) == OK);
+    CHECK(network && network_serve(network, &(NetworkAddress){ 0 }, &owner, &server) == OK);
     PRINTS("show network", NULL);
     CHECK(printed("  connections      1 item "));
     CHECK(printed("kind server, port 0, connecting no, failed no\n"));

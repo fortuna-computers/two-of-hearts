@@ -1,5 +1,6 @@
 /* The network's TCP: the driver's calls, and lwIP's callbacks, which send the events. */
 #include "log.h"
+#include "lwip/priv/tcp_priv.h" /* tcp_tw_pcbs */
 #include "network_internal.h"
 
 #define SERVER_QUEUE 16 /* visitors not yet accepted */
@@ -227,7 +228,50 @@ static void give_up(NetworkConnection *c)
     network_remove(c);
 }
 
-Error network_tcp_connect(Device *d, const NetworkAddress *to, void *owner, NetworkConnection **out)
+/* Whether a and b are the two ends `from` and `to`, whose address can be any in `from`. */
+static bool is_between(const ip_addr_t *a, uint16_t a_port, const ip_addr_t *b, uint16_t b_port,
+                       const NetworkAddress *from, const NetworkAddress *to)
+{
+    const ip_addr_t from_ip = network_to_lwip(from), to_ip = network_to_lwip(to);
+
+    return a_port == from->port && b_port == to->port && ip_addr_eq(b, &to_ip) &&
+           (ip_addr_isany(&from_ip) || ip_addr_eq(a, &from_ip));
+}
+
+/* What lwIP keeps for two minutes of an old connection between the same two ports would refuse the
+ * new one, or, when the other side is this computer too, never answer it. */
+static void forget_old_ones(const NetworkAddress *from, const NetworkAddress *to)
+{
+    struct tcp_pcb *next;
+
+    for (struct tcp_pcb *pcb = tcp_tw_pcbs; pcb; pcb = next) {
+        const ip_addr_t *here = &pcb->local_ip, *there = &pcb->remote_ip;
+
+        next = pcb->next;
+        if (is_between(here, pcb->local_port, there, pcb->remote_port, from, to) ||
+            is_between(there, pcb->remote_port, here, pcb->local_port, from, to))
+            tcp_abort(pcb); /* only frees it: it has no callbacks (forget_if_over) */
+    }
+}
+
+/* With the locks held. The address and port that a connection comes from. */
+static Error come_from(NetworkConnection *c, const NetworkAddress *from,
+                       const NetworkAddress *to)
+{
+    const ip_addr_t address = network_to_lwip(from);
+    Error e = network_check_here(from);
+
+    if (e != OK)
+        return e;
+    if (from->port)
+        forget_old_ones(from, to);
+    /* Not refused for old connections to other places. */
+    ip_set_option(c->tcp, SOF_REUSEADDR);
+    return network_error(tcp_bind(c->tcp, &address, from->port), "tcp_bind");
+}
+
+Error network_tcp_connect(Device *d, const NetworkAddress *from, const NetworkAddress *to,
+                          void *owner, NetworkConnection **out)
 {
     NetworkConnection *c;
 
@@ -242,7 +286,10 @@ Error network_tcp_connect(Device *d, const NetworkAddress *to, void *owner, Netw
         attach(c, c->tcp);
         c->connecting = true;
         c->other = *to;
-        e = network_error(tcp_connect(c->tcp, &address, to->port, connected), "tcp_connect");
+        if (from)
+            e = come_from(c, from, to);
+        if (e == OK)
+            e = network_error(tcp_connect(c->tcp, &address, to->port, connected), "tcp_connect");
         if (e == OK) {
             c->local = network_from_lwip(&c->tcp->local_ip, c->tcp->local_port);
             *out = c;
@@ -255,14 +302,18 @@ Error network_tcp_connect(Device *d, const NetworkAddress *to, void *owner, Netw
 }
 
 /* With the locks held. */
-static Error listen_on(NetworkConnection *c, uint16_t port)
+static Error listen_on(NetworkConnection *c, const NetworkAddress *at)
 {
+    const ip_addr_t address = network_to_lwip(at);
+    Error e = network_check_here(at);
     err_t reason;
 
+    if (e != OK)
+        return e;
     /* Not refused for the old connections of a server that ended. lwIP then lets two servers
      * bind the same port, and refuses the second in tcp_listen. */
     ip_set_option(c->tcp, SOF_REUSEADDR);
-    reason = tcp_bind(c->tcp, IP4_ADDR_ANY, port);
+    reason = tcp_bind(c->tcp, &address, at->port);
     if (reason != ERR_OK)
         return network_error(reason, "tcp_bind");
 
@@ -276,13 +327,13 @@ static Error listen_on(NetworkConnection *c, uint16_t port)
     return OK;
 }
 
-Error network_tcp_serve(Device *d, uint16_t port, void *owner, NetworkConnection **out)
+Error network_tcp_serve(Device *d, const NetworkAddress *at, void *owner, NetworkConnection **out)
 {
     NetworkConnection *c;
     Error e = enter_with_new(KIND_SERVER, d, owner, &c);
 
     if (e == OK) {
-        e = listen_on(c, port);
+        e = listen_on(c, at);
         if (e == OK)
             *out = c;
         else

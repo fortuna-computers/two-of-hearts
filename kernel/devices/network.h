@@ -33,11 +33,12 @@ typedef struct {
     Error (*find_address)(Device *, const char *name, void *owner);
     Error (*ping)(Device *, const NetworkAddress *to, unsigned size, void *owner);
     Error (*cancel)(Device *, void *owner);
-    Error (*connect)(Device *, const NetworkAddress *to, void *owner, NetworkConnection **out);
-    Error (*serve)(Device *, uint16_t port, void *owner, NetworkConnection **out);
+    Error (*connect)(Device *, const NetworkAddress *from, const NetworkAddress *to, void *owner,
+                     NetworkConnection **out);
+    Error (*serve)(Device *, const NetworkAddress *at, void *owner, NetworkConnection **out);
     Error (*accept)(Device *, NetworkConnection *server, void *owner, NetworkConnection **out,
                     NetworkAddress *from);
-    Error (*open_udp)(Device *, uint16_t port, void *owner, NetworkConnection **out);
+    Error (*open_udp)(Device *, const NetworkAddress *at, void *owner, NetworkConnection **out);
     Error (*send)(Device *, NetworkConnection *, const void *from, size_t size, size_t *sent);
     Error (*receive)(Device *, NetworkConnection *, void *to, size_t size, size_t *got);
     Error (*send_to)(Device *, NetworkConnection *, const NetworkAddress *to, const void *from,
@@ -105,20 +106,26 @@ static inline Error network_cancel(Device *d, void *owner)
     return DEVICE_CALL(NetworkDriver, d, cancel, (d, owner));
 }
 
+/* This side's address, in the three calls that open something (`from`, `at`): all bytes 0 is any
+ * address of this computer, and port 0 any free one, each by itself. ERROR_BAD_REQUEST if this
+ * computer doesn't have the address now, ERROR_NETWORK_PORT_IN_USE if the port is taken. */
+
 /* Starts a TCP connection. Ends with a connected event or a failed event. Until then, sending
- * and receiving give ERROR_NETWORK_TRY_LATER. */
-static inline Error network_connect(Device *d, const NetworkAddress *to, void *owner,
+ * and receiving give ERROR_NETWORK_TRY_LATER. `from` can be NULL: any address and port. */
+static inline Error network_connect(Device *d, const NetworkAddress *from,
+                                    const NetworkAddress *to, void *owner,
                                     NetworkConnection **out)
 {
-    return DEVICE_CALL(NetworkDriver, d, connect, (d, to, owner, out));
+    return DEVICE_CALL(NetworkDriver, d, connect, (d, from, to, owner, out));
 }
 
-/* Waits for visitors on a TCP port. ERROR_NETWORK_PORT_IN_USE, but not because of an old
- * connection of a server that ended a moment ago. */
-static inline Error network_serve(Device *d, uint16_t port, void *owner,
+/* Waits for visitors on a TCP port, only those that come to the address `at`.
+ * ERROR_NETWORK_PORT_IN_USE, but not because of an old connection of a server that ended a
+ * moment ago. */
+static inline Error network_serve(Device *d, const NetworkAddress *at, void *owner,
                                   NetworkConnection **out)
 {
-    return DEVICE_CALL(NetworkDriver, d, serve, (d, port, owner, out));
+    return DEVICE_CALL(NetworkDriver, d, serve, (d, at, owner, out));
 }
 
 /* Accepts the next visitor of a server: `out` is its connection, `from` who it is.
@@ -129,12 +136,11 @@ static inline Error network_accept(Device *d, NetworkConnection *server, void *o
     return DEVICE_CALL(NetworkDriver, d, accept, (d, server, owner, out, from));
 }
 
-/* Opens a UDP port, for sending (also to the whole local network) and receiving.
- * Port 0: any free one. */
-static inline Error network_open_udp(Device *d, uint16_t port, void *owner,
+/* Opens a UDP port, for sending (also to the whole local network) and receiving. */
+static inline Error network_open_udp(Device *d, const NetworkAddress *at, void *owner,
                                      NetworkConnection **out)
 {
-    return DEVICE_CALL(NetworkDriver, d, open_udp, (d, port, owner, out));
+    return DEVICE_CALL(NetworkDriver, d, open_udp, (d, at, owner, out));
 }
 
 /* TCP. Sends or receives as much as is possible now; `sent` and `got` say how much.

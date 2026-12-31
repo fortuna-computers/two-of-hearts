@@ -101,6 +101,7 @@ Error begin_created_connection(Protocol protocol, const char *name, const char *
 
 Error begin_port(Entry *e, uint16_t port, NetworkAddress *here)
 {
+    const NetworkAddress at = { .port = port }; /* any address of this computer */
     NetworkConnection *driver;
     Device *d;
 
@@ -110,8 +111,8 @@ Error begin_port(Entry *e, uint16_t port, NetworkAddress *here)
     unlock(&net_lock);
     if (error != OK)
         return ERROR_NETWORK_NONE;
-    error = e->protocol == NET_UDP ? network_open_udp(d, port, owner, &driver)
-                                   : network_serve(d, port, owner, &driver);
+    error = e->protocol == NET_UDP ? network_open_udp(d, &at, owner, &driver)
+                                   : network_serve(d, &at, owner, &driver);
     if (error == OK) {
         error = network_local_address(d, driver, here);
         if (error != OK)

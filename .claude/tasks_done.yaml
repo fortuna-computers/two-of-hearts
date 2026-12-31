@@ -1034,3 +1034,7 @@
   title: "Nano: the text mode of `graphics`, so kshell shows on the monitor"
   parent: "14.8"
   done: 2026-12-31
+- id: "7.15.11.1"
+  title: "The network's driver takes this side's address and port, on both platforms"
+  parent: "7.15.11"
+  done: 2026-12-31

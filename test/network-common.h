@@ -144,6 +144,9 @@ static inline NetworkAddress local(uint16_t port)
     return (NetworkAddress){ .bytes = { 127, 0, 0, 1 }, .port = port };
 }
 
+/* Any address of this computer, for the calls that open something. */
+#define any(number) (&(NetworkAddress){ .port = (number) })
+
 static inline uint16_t port_of(NetworkConnection *c)
 {
     NetworkAddress a;
@@ -197,7 +200,7 @@ static inline NetworkConnection *serve_any(Events *owner, uint16_t *port)
 {
     NetworkConnection *server = NULL;
 
-    CHECK(network_serve(current, 0, owner, &server) == OK);
+    CHECK(network_serve(current, any(0), owner, &server) == OK);
     *port = port_of(server);
     return server;
 }
@@ -226,7 +229,7 @@ static inline bool connect_pair(NetworkConnection *server, uint16_t port, Events
 {
     NetworkAddress to = local(port), from;
 
-    CHECK(network_connect(current, &to, a_owner, a) == OK);
+    CHECK(network_connect(current, NULL, &to, a_owner, a) == OK);
     *b = accept_one(server, server_owner, b_owner, &from);
     return *b && wait_past(&a_owner->connected, 0);
 }

@@ -126,7 +126,7 @@ static NetworkConnection *try_connect(NetworkAddress to, Events *owner, uint8_t 
     NetworkAddress own = { 0 };
 
     to.port = 80;
-    CHECK(network_connect(current, &to, owner, &c) == OK);
+    CHECK(network_connect(current, NULL, &to, owner, &c) == OK);
     if (!c)
         test_end();
     CHECK(network_local_address(current, c, &own) == OK && own.bytes[0] == 10);
@@ -231,6 +231,28 @@ static void test_both(void)
     breaks(c, &changed);
 }
 
+/* A server and a UDP port at the address of an interface, 10.9.4.1, while it has it. */
+static void test_at_address(void)
+{
+    static Events s, u, after;
+    NetworkAddress at = address(4, 1), own = { 0 };
+    NetworkConnection *server, *udp, *c;
+
+    connect_it(NETWORK_WIFI, true);
+    for (int i = 0; i < 100 && !has_address(NETWORK_WIFI, 4); i++)
+        thread_sleep(10);
+    CHECK(network_serve(current, &at, &s, &server) == OK);
+    CHECK(network_local_address(current, server, &own) == OK);
+    CHECK(own.port != 0 && memcmp(own.bytes, at.bytes, 4) == 0);
+    CHECK(network_open_udp(current, &at, &u, &udp) == OK);
+    close_it(server, &s);
+    close_it(udp, &u);
+
+    connect_it(NETWORK_WIFI, false);
+    CHECK(network_serve(current, &at, &after, &c) == ERROR_BAD_REQUEST);
+    CHECK(network_open_udp(current, &at, &after, &c) == ERROR_BAD_REQUEST);
+}
+
 /* IDF forgets a fixed address when the interface's driver stops. */
 static void test_comes_back(void)
 {
@@ -276,6 +298,7 @@ void kernel_main(void)
     test_wifi();
     test_no_answer();
     test_both();
+    test_at_address();
     test_comes_back();
     test_place_again();
     drop(NETWORK_WIFI);

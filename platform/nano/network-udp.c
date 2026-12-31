@@ -55,16 +55,27 @@ static void message_arrived(void *arg, struct udp_pcb *pcb, struct pbuf *data,
     unlock(&network_lock);
 }
 
-Error network_udp_open(Device *d, uint16_t port, void *owner, NetworkConnection **out)
+/* With the locks held. */
+static Error bind_to(NetworkConnection *c, const NetworkAddress *at)
+{
+    const ip_addr_t address = network_to_lwip(at);
+    Error e = network_check_here(at);
+
+    if (e != OK)
+        return e;
+    c->udp = udp_new_ip_type(IPADDR_TYPE_V4);
+    return c->udp ? network_error(udp_bind(c->udp, &address, at->port), "udp_bind")
+                  : ERROR_NO_MEMORY;
+}
+
+Error network_udp_open(Device *d, const NetworkAddress *at, void *owner, NetworkConnection **out)
 {
     NetworkConnection *c;
 
     network_enter();
     Error e = network_add(KIND_UDP, d, owner, &c);
     if (e == OK) {
-        c->udp = udp_new_ip_type(IPADDR_TYPE_V4);
-        e = c->udp ? network_error(udp_bind(c->udp, IP4_ADDR_ANY, port), "udp_bind")
-                   : ERROR_NO_MEMORY;
+        e = bind_to(c, at);
         if (e == OK) {
             ip_set_option(c->udp, SOF_BROADCAST);
             udp_recv(c->udp, message_arrived, c);

@@ -48,19 +48,20 @@ static Error cancel(Device *d, void *o)
     return OK;
 }
 
-static Error connect(Device *d, const NetworkAddress *to, void *o, NetworkConnection **out)
+static Error connect(Device *d, const NetworkAddress *from, const NetworkAddress *to, void *o,
+                     NetworkConnection **out)
 {
     (void)d;
-    NOTE("connect %u %d", to->port, MINE(o));
+    NOTE("connect %u %u %d", from ? from->port : 0, to->port, MINE(o));
     *out = &seven;
     return OK;
 }
 
-static Error serve(Device *d, uint16_t port, void *o, NetworkConnection **out)
+static Error serve(Device *d, const NetworkAddress *at, void *o, NetworkConnection **out)
 {
     (void)d;
     (void)out;
-    NOTE("serve %u %d", port, MINE(o));
+    NOTE("serve %u %u %d", at->bytes[0], at->port, MINE(o));
     return ERROR_NETWORK_PORT_IN_USE;
 }
 
@@ -74,10 +75,10 @@ static Error accept(Device *d, NetworkConnection *server, void *o, NetworkConnec
     return OK;
 }
 
-static Error open_udp(Device *d, uint16_t port, void *o, NetworkConnection **out)
+static Error open_udp(Device *d, const NetworkAddress *at, void *o, NetworkConnection **out)
 {
     (void)d;
-    NOTE("open_udp %u %d", port, MINE(o));
+    NOTE("open_udp %u %u %d", at->bytes[0], at->port, MINE(o));
     *out = &seven;
     return OK;
 }
@@ -248,6 +249,7 @@ static void test_network_calls(void)
     Device simple = { .driver = &simple_network.common };
     NetworkConnection *c = NULL;
     NetworkAddress from = { 0 };
+    const NetworkAddress here = { .bytes = { 127, 0, 0, 1 }, .port = 8080 };
     NetworkInterface interface;
     unsigned count;
     size_t size = 0;
@@ -259,12 +261,13 @@ static void test_network_calls(void)
     CALLS(network_find_name(&simple, &address, &owner), ERROR_NOT_SUPPORTED, "");
     CALLS(network_ping(d, &address, 56, &owner), OK, "ping 1 56 1");
     CALLS(network_cancel(d, &owner), OK, "cancel 1");
-    CALLS(network_connect(d, &address, &owner, &c), OK, "connect 80 1");
+    CALLS(network_connect(d, NULL, &address, &owner, &c), OK, "connect 0 80 1");
+    CALLS(network_connect(d, &here, &address, &owner, &c), OK, "connect 8080 80 1");
     CHECK(c == &seven);
-    CALLS(network_serve(d, 8080, &owner, &c), ERROR_NETWORK_PORT_IN_USE, "serve 8080 1");
+    CALLS(network_serve(d, &here, &owner, &c), ERROR_NETWORK_PORT_IN_USE, "serve 127 8080 1");
     CALLS(network_accept(d, c, &owner, &c, &from), OK, "accept 7 1");
     CHECK(from.port == 80);
-    CALLS(network_open_udp(d, 53, &owner, &c), OK, "open_udp 53 1");
+    CALLS(network_open_udp(d, &here, &owner, &c), OK, "open_udp 127 8080 1");
     CALLS(network_send(d, c, "hello", 5, &size), OK, "send 7 hello");
     CHECK(size == 4);
     CALLS(network_receive(d, c, buf, 8, &size), ERROR_NETWORK_TRY_LATER, "receive 7 8");

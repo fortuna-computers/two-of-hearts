@@ -1265,7 +1265,7 @@ limit, until one of this connection's events has come:
 NetworkConnection *c;
 size_t sent, got;
 
-e = network_connect(d, &address, request, &c);
+e = network_connect(d, NULL, &address, request, &c);
 if (e != OK)
     return e;
 
@@ -1301,6 +1301,21 @@ typedef struct {
     uint16_t port;       /* 0 where a port makes no sense */
 } NetworkAddress;
 ```
+
+### This side's address
+
+`network_connect` (`from`), `network_serve` and `network_open_udp` (`at`) are told which of this
+computer's addresses and ports to use:
+
+- All bytes 0 is any address of this computer, and port 0 any free one, each by itself.
+- A server or UDP port at one address is reached only there; at 127.0.0.1, only from this
+  computer.
+
+| Error | When |
+|---|---|
+| `ERROR_BAD_REQUEST` | this computer doesn't have the address now |
+| `ERROR_NETWORK_PORT_IN_USE` | the port is taken |
+| `ERROR_NOT_SUPPORTED` | an IPv6 address |
 
 ### NetworkConnection
 
@@ -1366,24 +1381,34 @@ Gives up a search or a ping. No event comes for it after this returns.
 ### network_connect
 
 ```c fragment
-Error network_connect(Device *d, const NetworkAddress *to, void *owner,
+Error network_connect(Device *d, const NetworkAddress *from,
+                      const NetworkAddress *to, void *owner,
                       NetworkConnection **out);
 ```
 
 Starts a TCP connection. Ends with a `network_connected_event` or a
 `network_failed_event`. Until then, sending and receiving give `ERROR_NETWORK_TRY_LATER`.
 
+`from` is [this side's address](#this-sides-address), or NULL for any address and port. One port
+can have connections to several places at once, but only one to each:
+`ERROR_NETWORK_PORT_IN_USE`. After it is closed, the next one to the same place can use the port
+again at once.
+
+The port of a server of this computer is refused in the emulator, and accepted on the Nano.
+
 ### network_serve
 
 ```c fragment
-Error network_serve(Device *d, uint16_t port, void *owner,
+Error network_serve(Device *d, const NetworkAddress *at, void *owner,
                     NetworkConnection **out);
 ```
 
-Waits for visitors on a TCP port. Each one gives a `network_visitor_event`.
+Waits for visitors on a TCP port, at [this side's address](#this-sides-address) `at`. Each one
+gives a `network_visitor_event`.
 
 `ERROR_NETWORK_PORT_IN_USE` if another server has the port, but not because of an old
-connection of a server that ended a moment ago.
+connection of a server that ended a moment ago. On the Nano, a server at one address and a server
+at any address can have the same port.
 
 ### network_accept
 
@@ -1398,12 +1423,12 @@ Accepts the next visitor of a server. `out` is its connection, whose events will
 ### network_open_udp
 
 ```c fragment
-Error network_open_udp(Device *d, uint16_t port, void *owner,
+Error network_open_udp(Device *d, const NetworkAddress *at, void *owner,
                        NetworkConnection **out);
 ```
 
-Opens a UDP port, for sending, also to the whole local network, and receiving. Port 0
-takes any free one. `ERROR_NETWORK_PORT_IN_USE` if another has it.
+Opens a UDP port at [this side's address](#this-sides-address) `at`, for sending, also to the
+whole local network, and receiving. `ERROR_NETWORK_PORT_IN_USE` if another has it.
 
 ### network_send
 

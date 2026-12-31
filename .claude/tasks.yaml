@@ -126,11 +126,6 @@
         - id: "7.15.11"
           title: "`/net` can do all that POSIX's sockets do: what was missing"
           subtasks:
-            - id: "7.15.11.1"
-              title: "The network's driver takes this side's address and port, on both platforms"
-              planned: true
-              model: opus
-              conflicts_with: ["7.15.10"]
             - id: "7.15.11.2"
               title: "`/net`: a server at one address, and a connection with its own port (`from`)"
               planned: true

@@ -3,6 +3,7 @@
 #include "devices/network.h"
 
 #include <arpa/inet.h>
+#include <errno.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -11,14 +12,25 @@
 #include "pc.h"
 #include "test.h"
 
-/* A socket of Linux's, connected to a port of this PC. */
-static int plain_connect(uint16_t port)
+/* A socket of Linux's, connected to a port at 127.0.0.<last>. -1 if it was refused. */
+static int plain_connect_at(uint8_t last, uint16_t port)
 {
     struct sockaddr_in to = { .sin_family = AF_INET, .sin_port = htons(port),
-                              .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
+                              .sin_addr.s_addr = htonl(0x7f000000u | last) };
     int fd = socket(AF_INET, SOCK_STREAM, 0);
 
-    CHECK(connect(fd, (struct sockaddr *)&to, sizeof to) == 0);
+    if (connect(fd, (struct sockaddr *)&to, sizeof to) == 0)
+        return fd;
+    CHECK(errno == ECONNREFUSED);
+    close(fd);
+    return -1;
+}
+
+static int plain_connect(uint16_t port)
+{
+    int fd = plain_connect_at(1, port);
+
+    CHECK(fd >= 0);
     return fd;
 }
 
@@ -42,7 +54,7 @@ static void test_reset(void)
         CHECK(bind(listener, (struct sockaddr *)&address, size) == 0 && listen(listener, 1) == 0);
         CHECK(getsockname(listener, (struct sockaddr *)&address, &size) == 0);
         to = local(ntohs(address.sin_port));
-        CHECK(network_connect(current, &to, co, &c) == OK);
+        CHECK(network_connect(current, NULL, &to, co, &c) == OK);
         int visitor = accept(listener, NULL, NULL);
         CHECK(visitor >= 0 && wait_past(&co->connected, 0));
         CHECK(setsockopt(visitor, SOL_SOCKET, SO_LINGER, &reset, sizeof reset) == 0);
@@ -74,7 +86,7 @@ static void test_offset(unsigned offset)
     size_t n;
     char buf[16];
 
-    CHECK(network_serve(current, 80, &s, &server) == OK);
+    CHECK(network_serve(current, any(80), &s, &server) == OK);
     CHECK(port_of(server) == 80);
     if (connect_pair(server, 80, &s, &c, &a, &d, &b)) {
         CHECK(port_of(d) == 80 && port_of(c) != 80);
@@ -90,8 +102,24 @@ static void test_offset(unsigned offset)
     close(fd);
     close_it(server, &s);
 
-    CHECK(network_open_udp(current, 53, &u, &named) == OK);
-    CHECK(network_open_udp(current, 0, &v, &asker) == OK);
+    /* A low port as this side's of a connection, and a server only at 127.0.0.1. */
+    static Events one_owner, c_events, d_events;
+    NetworkAddress here = local(80);
+    CHECK(network_serve(current, &here, &one_owner, &server) == OK);
+    int refused = plain_connect_at(2, (uint16_t)(80 + offset));
+    CHECK(refused < 0);
+    here = local(81);
+    to = local(80);
+    CHECK(network_connect(current, &here, &to, &c_events, &c) == OK);
+    d = accept_one(server, &one_owner, &d_events, &from);
+    CHECK(from.port == 81 && port_of(c) == 81);
+    close_it(c, &c_events);
+    if (d)
+        close_it(d, &d_events);
+    close_it(server, &one_owner);
+
+    CHECK(network_open_udp(current, any(53), &u, &named) == OK);
+    CHECK(network_open_udp(current, any(0), &v, &asker) == OK);
     CHECK(port_of(named) == 53);
     to = local(53);
     CHECK(network_send_to(current, asker, &to, "question", 8) == OK);
@@ -124,7 +152,7 @@ static void test_restart(void)
     CHECK(recv(fd, buf, sizeof buf, 0) == 0);
     close(fd);
 
-    CHECK(network_serve(current, port, &after, &server) == OK);
+    CHECK(network_serve(current, any(port), &after, &server) == OK);
     fd = plain_connect(port);
     CHECK(wait_past(&after.visitor, 0));
     close(fd);

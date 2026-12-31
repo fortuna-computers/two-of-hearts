@@ -734,7 +734,7 @@ interface is ever connected: only `127.0.0.1` can be reached, the Nano itself, a
 - **Memory.** The data is in the PSRAM. The start takes 10 KB of internal memory, once.
 - **Speed.** On `127.0.0.1`, 1 MB each way at the same time takes 0.25 s.
 - **An old connection** stays in lwIP for 2 minutes after its end, 200 bytes, at most 64 with the open
-  ones. A new one takes the place of the oldest if needed.
+  ones. A new one takes the place of the oldest if needed, or of one between the same two ports.
 
 `show network` has:
 
@@ -746,6 +746,10 @@ interface is ever connected: only `127.0.0.1` can be reached, the Nano itself, a
 Other differences from the emulator:
 
 - Ports below 1024 are ordinary ports: nothing is added to them.
+- lwIP lets a connection have the port of a server (`from` in `network_connect`), and a server at one
+  address the port of another at any address.
+- When an interface's address changes with none in between, a server or UDP port that was opened at the
+  old one goes to the new one, but `network_local_address` still gives the old one.
 - `network_send_to` answers `ERROR_NO_MEMORY` when the message can't be sent for lack of memory, never
   `ERROR_NETWORK_TRY_LATER`.
 

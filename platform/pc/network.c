@@ -40,6 +40,7 @@ Error network_error(int reason, const char *call, unsigned port)
     case EAGAIN:
         return ERROR_NETWORK_TRY_LATER;
     case EMSGSIZE:
+    case EADDRNOTAVAIL: /* not an address of this PC, or no port is free */
         return ERROR_BAD_REQUEST;
     case EMFILE:
     case ENFILE:
@@ -77,6 +78,21 @@ static struct sockaddr_in to_linux(const NetworkAddress *a)
     /* Only on this PC is the other side an emulator, whose low ports are shifted. */
     s.sin_port = htons(is_loopback(a) ? real_port(a->port) : a->port);
     return s;
+}
+
+/* This side's: a low port is always shifted. */
+static struct sockaddr_in here_to_linux(const NetworkAddress *a)
+{
+    struct sockaddr_in s = to_linux(a);
+
+    s.sin_port = htons(real_port(a->port));
+    return s;
+}
+
+static void tell_shifted(uint16_t port)
+{
+    if (real_port(port) != port)
+        log_info("network", "port %u is port %u of the PC", port, real_port(port));
 }
 
 static NetworkAddress from_linux(const struct sockaddr_in *s)
@@ -124,13 +140,42 @@ static int new_socket(int type)
     return socket(AF_INET, type | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
 }
 
-static Error connect_to(Device *d, const NetworkAddress *to, void *owner, NetworkConnection **out)
+/* With the lock held. The address and port that a connection comes from. */
+static Error come_from(NetworkConnection *c, const NetworkAddress *from)
+{
+    const struct sockaddr_in address = here_to_linux(from);
+    const int on = 1;
+
+    /* Otherwise the port is refused for a minute after its last connection. */
+    setsockopt(c->fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
+    if (bind(c->fd, (const struct sockaddr *)&address, sizeof address) != 0)
+        return network_error(errno, "bind", real_port(from->port));
+    c->asked_port = from->port;
+    return OK;
+}
+
+/* With the lock held. */
+static Error start_connecting(NetworkConnection *c, const struct sockaddr_in *to)
+{
+    if (connect(c->fd, (const struct sockaddr *)to, sizeof *to) == 0)
+        return OK;
+    /* EINTR: it goes on by itself, as with EINPROGRESS. */
+    if (errno == EINPROGRESS || errno == EINTR)
+        return OK;
+    /* bind has accepted the address: this port already has a connection to the same place. */
+    if (errno == EADDRNOTAVAIL && c->asked_port)
+        return ERROR_NETWORK_PORT_IN_USE;
+    return network_error(errno, "connect", 0);
+}
+
+static Error connect_to(Device *d, const NetworkAddress *from, const NetworkAddress *to,
+                        void *owner, NetworkConnection **out)
 {
     NetworkConnection *c;
     Error e;
 
     (void)d;
-    if (to->v6)
+    if (to->v6 || (from && from->v6))
         return ERROR_NOT_SUPPORTED;
     if (to->port == 0)
         return ERROR_BAD_REQUEST;
@@ -150,10 +195,11 @@ static Error connect_to(Device *d, const NetworkAddress *to, void *owner, Networ
     if (e == OK) {
         c->connecting = true;
         c->outside = !is_loopback(to);
-        /* EINTR: it goes on by itself, as with EINPROGRESS. */
-        if (connect(fd, (struct sockaddr *)&address, sizeof address) != 0 &&
-            errno != EINPROGRESS && errno != EINTR) {
-            e = network_error(errno, "connect", 0);
+        if (from)
+            e = come_from(c, from);
+        if (e == OK)
+            e = start_connecting(c, &address);
+        if (e != OK) {
             network_drop(c);
         } else {
             network_watch(c);
@@ -161,12 +207,17 @@ static Error connect_to(Device *d, const NetworkAddress *to, void *owner, Networ
         }
     }
     unlock(&network_lock);
+    if (e == OK && from)
+        tell_shifted(from->port);
     return e;
 }
 
 /* A TCP server or a UDP port. */
-static Error open_port(Kind kind, uint16_t port, void *owner, NetworkConnection **out)
+static Error open_port(Kind kind, const NetworkAddress *at, void *owner, NetworkConnection **out)
 {
+    if (at->v6)
+        return ERROR_NOT_SUPPORTED;
+
     int fd = new_socket(kind == KIND_SERVER ? SOCK_STREAM : SOCK_DGRAM);
     const int on = 1;
     NetworkConnection *c;
@@ -177,39 +228,39 @@ static Error open_port(Kind kind, uint16_t port, void *owner, NetworkConnection 
     setsockopt(fd, SOL_SOCKET, kind == KIND_SERVER ? SO_REUSEADDR : SO_BROADCAST, &on,
                sizeof on);
 
-    struct sockaddr_in address = { .sin_family = AF_INET, .sin_port = htons(real_port(port)) };
+    struct sockaddr_in address = here_to_linux(at);
 
     lock(&network_lock);
     e = network_add(kind, fd, owner, &c);
     if (e == OK) {
         if (bind(fd, (struct sockaddr *)&address, sizeof address) != 0)
-            e = network_error(errno, "bind", real_port(port));
+            e = network_error(errno, "bind", real_port(at->port));
         else if (kind == KIND_SERVER && listen(fd, SERVER_QUEUE) != 0)
-            e = network_error(errno, "listen", real_port(port));
+            e = network_error(errno, "listen", real_port(at->port));
         if (e != OK) {
             network_drop(c);
         } else {
-            c->asked_port = port;
+            c->asked_port = at->port;
             network_watch(c);
             *out = c;
         }
     }
     unlock(&network_lock);
-    if (e == OK && real_port(port) != port)
-        log_info("network", "port %u is port %u of the PC", port, real_port(port));
+    if (e == OK)
+        tell_shifted(at->port);
     return e;
 }
 
-static Error serve(Device *d, uint16_t port, void *owner, NetworkConnection **out)
+static Error serve(Device *d, const NetworkAddress *at, void *owner, NetworkConnection **out)
 {
     (void)d;
-    return open_port(KIND_SERVER, port, owner, out);
+    return open_port(KIND_SERVER, at, owner, out);
 }
 
-static Error open_udp(Device *d, uint16_t port, void *owner, NetworkConnection **out)
+static Error open_udp(Device *d, const NetworkAddress *at, void *owner, NetworkConnection **out)
 {
     (void)d;
-    return open_port(KIND_UDP, port, owner, out);
+    return open_port(KIND_UDP, at, owner, out);
 }
 
 /* With the lock held. The next visitor's socket, or -1 with errno. Those from outside that

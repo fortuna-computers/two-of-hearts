@@ -336,8 +336,8 @@ The driver `sound` has these [values](parts.md#values):
 Always there, driven through `network.h` as any other (see [Drivers](drivers.md#networkh)).
 Names, TCP, UDP and ping go through the PC's own network. It has no IPv6.
 
-- **It is reachable from outside.** A server or a UDP port listens on all the PC's
-  addresses, so other computers of the PC's network can reach it, as they would the board,
+- **It is reachable from outside.** A server or a UDP port that isn't opened at one address
+  listens on all the PC's addresses, so other computers of the PC's network can reach it, as they would the board,
   unless the PC's firewall stops them.
 - **Low ports.** Linux keeps the ports 1 to 1023 for the administrator, so 8000 is added to
   them: a server on port 80 is on port 8080 of the PC, and the log says so:

@@ -7,6 +7,7 @@
 #include "esp_event.h"
 #include "esp_netif.h"
 #include "log.h"
+#include "lwip/netif.h"
 #include "nano.h"
 #include "network_internal.h"
 
@@ -110,6 +111,22 @@ NetworkAddress network_from_lwip(const ip_addr_t *ip, uint16_t port)
 
     memcpy(a.bytes, &ip_2_ip4(ip)->addr, 4); /* already in the network's order */
     return a;
+}
+
+Error network_check_here(const NetworkAddress *a)
+{
+    const ip_addr_t ip = network_to_lwip(a);
+    struct netif *netif;
+
+    if (a->v6)
+        return ERROR_NOT_SUPPORTED;
+    if (ip_addr_isany(&ip) || a->bytes[0] == 127)
+        return OK;
+    NETIF_FOREACH(netif) {
+        if (ip4_addr_eq(netif_ip4_addr(netif), ip_2_ip4(&ip)))
+            return OK;
+    }
+    return ERROR_BAD_REQUEST;
 }
 
 /* ---- The calls for all kinds ---- */

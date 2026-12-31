@@ -179,7 +179,7 @@ static void test_refused_and_broken(void)
     server = serve_any(&s, &port);
     close_it(server, &s);
     to = local(port);
-    CHECK(network_connect(current, &to, &refused, &c) == OK);
+    CHECK(network_connect(current, NULL, &to, &refused, &c) == OK);
     check_broken(c, &refused, ERROR_NETWORK_REFUSED);
     CHECK(refused.connected == 0);
 
@@ -194,7 +194,7 @@ static void test_refused_and_broken(void)
     /* So is a visitor whose server closes without accepting it. */
     int seen = count(&s2.visitor);
     to = local(port);
-    CHECK(network_connect(current, &to, &waiting, &c) == OK);
+    CHECK(network_connect(current, NULL, &to, &waiting, &c) == OK);
     CHECK(wait_past(&waiting.connected, 0) && wait_past(&s2.visitor, seen));
     close_it(server, &s2);
     check_broken(c, &waiting, ERROR_NETWORK_CONNECTION_LOST);
@@ -271,7 +271,7 @@ static void test_ports_and_visitors(void)
     uint16_t port;
 
     server = serve_any(&s, &port);
-    CHECK(network_serve(current, port, &s2, &again) == ERROR_NETWORK_PORT_IN_USE);
+    CHECK(network_serve(current, any(port), &s2, &again) == ERROR_NETWORK_PORT_IN_USE);
     CHECK(network_accept(current, server, &a, &first, &from) == ERROR_NETWORK_TRY_LATER);
 
     /* The same port again, right after a server with an open connection was closed. */
@@ -279,13 +279,13 @@ static void test_ports_and_visitors(void)
         return;
     close_it(second, &b);
     close_it(server, &s);
-    CHECK(network_serve(current, port, &s2, &server) == OK);
+    CHECK(network_serve(current, any(port), &s2, &server) == OK);
     close_it(first, &a);
 
     for (int i = 0; i < 3; i++) {
         NetworkAddress to = local(port);
 
-        CHECK(network_connect(current, &to, &visitors[i], &c[i]) == OK);
+        CHECK(network_connect(current, NULL, &to, &visitors[i], &c[i]) == OK);
     }
     for (int i = 0; i < 3; i++)
         CHECK(wait_past(&visitors[i].connected, 0));
@@ -318,7 +318,7 @@ static void test_visitor_that_left(void)
 
     server = serve_any(&s, &port);
     to = local(port);
-    CHECK(network_connect(current, &to, &a, &c) == OK);
+    CHECK(network_connect(current, NULL, &to, &a, &c) == OK);
     CHECK(wait_past(&a.connected, 0) && wait_past(&s.visitor, 0));
     CHECK(network_send(current, c, "hello", 5, &n) == OK && n == 5);
     close_it(c, &a);
@@ -350,7 +350,7 @@ static void test_connect_and_close(void)
     for (int i = 0; i < 200; i++) {
         NetworkAddress target = local(port);
 
-        CHECK(network_connect(current, &target, &a[i], &from) == OK);
+        CHECK(network_connect(current, NULL, &target, &a[i], &from) == OK);
         if (i % 2) {
             to = accept_one(server, &s, &b[i], &address);
             network_send(current, to, "data", 4, &n);
@@ -416,10 +416,10 @@ static void test_udp(void)
     size_t got;
     static const size_t sizes[] = { 0, 1, 1400, LARGEST_MESSAGE };
 
-    CHECK(network_open_udp(current, 0, &a, &one) == OK);
-    CHECK(network_open_udp(current, 0, &b, &two) == OK);
+    CHECK(network_open_udp(current, any(0), &a, &one) == OK);
+    CHECK(network_open_udp(current, any(0), &b, &two) == OK);
     CHECK(port_of(one) != 0 && port_of(two) != 0 && port_of(one) != port_of(two));
-    CHECK(network_open_udp(current, port_of(one), &c, &same) == ERROR_NETWORK_PORT_IN_USE);
+    CHECK(network_open_udp(current, any(port_of(one)), &c, &same) == ERROR_NETWORK_PORT_IN_USE);
     CHECK(network_receive_from(current, two, &from, in, LARGEST_MESSAGE, &got) ==
           ERROR_NETWORK_TRY_LATER);
 
@@ -480,8 +480,8 @@ static void test_many_messages(void)
     bool counts = part_value_find(&only_network[0]->part, "messages_lost", &lost);
     if (counts)
         CHECK(part_value_read(&lost, &before) == OK);
-    CHECK(network_open_udp(current, 0, &a, &one) == OK);
-    CHECK(network_open_udp(current, 0, &b, &two) == OK);
+    CHECK(network_open_udp(current, any(0), &a, &one) == OK);
+    CHECK(network_open_udp(current, any(0), &b, &two) == OK);
     to = local(port_of(two));
     for (number = 1; number <= SENT; number++)
         CHECK(network_send_to(current, one, &to, &number, sizeof number) == OK);
@@ -500,6 +500,175 @@ static void test_many_messages(void)
     close_it(two, &b);
 }
 
+/* ---- This side's address ---- */
+
+static NetworkAddress address_of(NetworkConnection *c)
+{
+    NetworkAddress a = { 0 };
+
+    CHECK(network_local_address(current, c, &a) == OK);
+    return a;
+}
+
+static bool is_local(NetworkConnection *c, uint16_t port)
+{
+    const NetworkAddress a = address_of(c), wanted = local(port);
+
+    return !a.v6 && a.port == port && memcmp(a.bytes, wanted.bytes, 4) == 0;
+}
+
+/* A port that nothing used a moment ago. */
+static uint16_t free_port(void)
+{
+    static Events s[4];
+    static unsigned used;
+    uint16_t port;
+    Events *owner = &s[used++];
+
+    close_it(serve_any(owner, &port), owner);
+    return port;
+}
+
+/* Connects from there, and says whether the server sees it come from where the connection says.
+ * An old connection may still be ending: it tries for a moment. */
+static bool comes_from(const NetworkAddress *here, NetworkConnection *server, Events *s,
+                       NetworkConnection **c, Events *a, NetworkConnection **d, Events *b)
+{
+    const NetworkAddress to = local(port_of(server));
+    const uint64_t end_us = time_now_us() + 3000000;
+    NetworkAddress from;
+    Error e;
+
+    while ((e = network_connect(current, here, &to, a, c)) == ERROR_NETWORK_PORT_IN_USE &&
+           time_now_us() < end_us)
+        thread_sleep(10);
+    CHECK(e == OK);
+    if (e != OK)
+        return false;
+    *d = accept_one(server, s, b, &from);
+    if (!*d || !wait_past(&a->connected, 0))
+        return false;
+    return is_local(*c, from.port) && from.bytes[0] == 127 && from.bytes[3] == 1 &&
+           (!here->port || here->port == from.port);
+}
+
+static void test_server_at_address(void)
+{
+    static Events s[2], a[2], b[2], again;
+    NetworkConnection *server, *c, *d;
+
+    for (int i = 0; i < 2; i++) {
+        const NetworkAddress at = local(i == 0 ? 0 : free_port());
+
+        CHECK(network_serve(current, &at, &s[i], &server) == OK);
+        const uint16_t port = port_of(server);
+        CHECK(port != 0 && (i == 0 || port == at.port) && is_local(server, port));
+        const NetworkAddress same = local(port);
+        CHECK(network_serve(current, &same, &again, &c) == ERROR_NETWORK_PORT_IN_USE);
+        if (connect_pair(server, port, &s[i], &c, &a[i], &d, &b[i])) {
+            CHECK(is_local(d, port));
+            close_it(c, &a[i]);
+            close_it(d, &b[i]);
+        }
+        close_it(server, &s[i]);
+    }
+}
+
+static void test_connection_from(void)
+{
+    static Events s, s2, a[6], b[6], refused;
+    NetworkConnection *server, *other, *c, *d, *c2, *d2;
+    uint16_t port, other_port;
+    char buf[4];
+    size_t n;
+
+    server = serve_any(&s, &port);
+    other = serve_any(&s2, &other_port);
+    const NetworkAddress here = local(free_port()), to = local(port);
+
+    /* The same port again right after a connection to the same server, whichever side ended it. */
+    for (int i = 0; i < 3; i++) {
+        if (!comes_from(&here, server, &s, &c, &a[i], &d, &b[i])) {
+            CHECK(!"it comes from its own port");
+            return;
+        }
+        if (i == 2)
+            break;
+        NetworkConnection *first = i == 0 ? d : c, *second = i == 0 ? c : d;
+        Events *first_owner = i == 0 ? &b[i] : &a[i], *second_owner = i == 0 ? &a[i] : &b[i];
+        close_it(first, first_owner);
+        CHECK(receive_some(second, second_owner, buf, sizeof buf, &n) == OK && n == 0);
+        close_it(second, second_owner);
+    }
+
+    /* While it is open: not to the same server, but to another. */
+    CHECK(network_connect(current, &here, &to, &refused, &c2) == ERROR_NETWORK_PORT_IN_USE);
+    CHECK(comes_from(&here, other, &s2, &c2, &a[3], &d2, &b[3]));
+    close_it(c2, &a[3]);
+    close_it(d2, &b[3]);
+    close_it(c, &a[2]);
+    close_it(d, &b[2]);
+
+    /* Only the address, and only the port. */
+    const NetworkAddress address_only = local(0);
+    CHECK(comes_from(&address_only, server, &s, &c, &a[4], &d, &b[4]));
+    CHECK(port_of(c) != 0);
+    close_it(c, &a[4]);
+    close_it(d, &b[4]);
+    CHECK(comes_from(any(free_port()), server, &s, &c, &a[5], &d, &b[5]));
+    close_it(c, &a[5]);
+    close_it(d, &b[5]);
+    close_it(server, &s);
+    close_it(other, &s2);
+}
+
+static void test_udp_at_address(void)
+{
+    static Events a, b, again;
+    const NetworkAddress at = local(free_port());
+    NetworkConnection *one, *two, *same;
+    NetworkAddress to, from;
+    char buf[8];
+    size_t n;
+
+    CHECK(network_open_udp(current, &at, &a, &one) == OK);
+    CHECK(network_open_udp(current, any(0), &b, &two) == OK);
+    CHECK(is_local(one, at.port));
+    CHECK(network_open_udp(current, &at, &again, &same) == ERROR_NETWORK_PORT_IN_USE);
+    to = local(port_of(two));
+    CHECK(network_send_to(current, one, &to, "from", 4) == OK);
+    CHECK(receive_message(two, &b, &from, buf, sizeof buf, &n) == OK && n == 4);
+    CHECK(from.port == at.port && from.bytes[0] == 127 && from.bytes[3] == 1);
+    CHECK(network_send_to(current, two, &from, "back", 4) == OK);
+    CHECK(receive_message(one, &a, &from, buf, sizeof buf, &n) == OK && n == 4);
+    close_it(one, &a);
+    close_it(two, &b);
+}
+
+static void all_refuse(const NetworkAddress *here, Error error)
+{
+    static Events o;
+    const NetworkAddress to = local(1);
+    NetworkConnection *c;
+
+    CHECK(network_connect(current, here, &to, &o, &c) == error);
+    CHECK(network_serve(current, here, &o, &c) == error);
+    CHECK(network_open_udp(current, here, &o, &c) == error);
+}
+
+static void test_wrong_address(void)
+{
+    const NetworkAddress foreign = { .bytes = { 192, 0, 2, 1 } };
+    const NetworkAddress v6 = { .v6 = true, .bytes = { [15] = 1 } };
+    PartValue list = { 0 };
+    ValueData row[8];
+
+    all_refuse(&foreign, ERROR_BAD_REQUEST);
+    all_refuse(&v6, ERROR_NOT_SUPPORTED);
+    CHECK(part_value_find(&only_network[0]->part, "connections", &list));
+    CHECK(part_value_item(&list, 0, row, 8) == ITEM_NONE); /* nothing stays open */
+}
+
 /* ---- Limits and restarts ---- */
 
 static void test_too_many(void)
@@ -511,12 +680,12 @@ static void test_too_many(void)
 
     server = serve_any(&o[0], &port);
     NetworkAddress to = local(port);
-    CHECK(network_connect(current, &to, &o[1], &c[1]) == OK);
+    CHECK(network_connect(current, NULL, &to, &o[1], &c[1]) == OK);
     for (int i = 2; i < MOST; i++)
-        CHECK(network_open_udp(current, 0, &o[i], &c[i]) == OK);
-    CHECK(network_open_udp(current, 0, &o[MOST], &c[MOST]) == ERROR_NO_MEMORY);
-    CHECK(network_connect(current, &to, &o[MOST], &c[MOST]) == ERROR_NO_MEMORY);
-    CHECK(network_serve(current, 0, &o[MOST], &c[MOST]) == ERROR_NO_MEMORY);
+        CHECK(network_open_udp(current, any(0), &o[i], &c[i]) == OK);
+    CHECK(network_open_udp(current, any(0), &o[MOST], &c[MOST]) == ERROR_NO_MEMORY);
+    CHECK(network_connect(current, NULL, &to, &o[MOST], &c[MOST]) == ERROR_NO_MEMORY);
+    CHECK(network_serve(current, any(0), &o[MOST], &c[MOST]) == ERROR_NO_MEMORY);
 
     /* A visitor stays until there is room for it. */
     CHECK(wait_past(&o[0].visitor, 0));
@@ -536,10 +705,10 @@ static void test_wrong(void)
     NetworkConnection *c;
     NetworkAddress to = local(0);
 
-    CHECK(network_connect(current, &to, &o, &c) == ERROR_BAD_REQUEST);
+    CHECK(network_connect(current, NULL, &to, &o, &c) == ERROR_BAD_REQUEST);
     to.port = 1234;
     to.v6 = true;
-    CHECK(network_connect(current, &to, &o, &c) == ERROR_NOT_SUPPORTED);
+    CHECK(network_connect(current, NULL, &to, &o, &c) == ERROR_NOT_SUPPORTED);
 }
 
 /* ---- The driver's list ---- */
@@ -575,7 +744,7 @@ static void test_list(void)
     server = serve_any(&s, &port);
     if (!connect_pair(server, port, &s, &c, &a, &d, &b))
         return;
-    CHECK(network_open_udp(current, 0, &u, &udp) == OK);
+    CHECK(network_open_udp(current, any(0), &u, &udp) == OK);
 
     /* The newest first. */
     for (unsigned i = 0; i < 4; i++)
@@ -610,7 +779,7 @@ static void test_restart(void)
     /* And a visitor that nobody has accepted. */
     int seen = count(&s.visitor);
     NetworkAddress to = local(port);
-    CHECK(network_connect(current, &to, &w, &waiting) == OK);
+    CHECK(network_connect(current, NULL, &to, &w, &waiting) == OK);
     CHECK(wait_past(&w.connected, 0) && wait_past(&s.visitor, seen));
 
     CHECK(driver_restart(only_network[0]) == OK);
@@ -620,13 +789,13 @@ static void test_restart(void)
     CHECK(removed == 1 && current);
 
     /* The same port, although its connections have just ended. */
-    CHECK(network_serve(current, port, &after, &server) == OK);
+    CHECK(network_serve(current, any(port), &after, &server) == OK);
     if (connect_pair(server, port, &after, &c, &a2, &d, &b2)) {
         close_it(c, &a2);
         close_it(d, &b2);
     }
     close_it(server, &after);
-    CHECK(network_open_udp(current, 0, &u, &udp) == OK); /* left open for drivers_stop */
+    CHECK(network_open_udp(current, any(0), &u, &udp) == OK); /* left open for drivers_stop */
 }
 
 void kernel_main(void)
@@ -650,6 +819,10 @@ void kernel_main(void)
     test_memory();
     test_udp();
     test_many_messages();
+    test_server_at_address();
+    test_connection_from();
+    test_udp_at_address();
+    test_wrong_address();
     test_too_many();
     test_wrong();
     test_list();

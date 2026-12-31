@@ -117,7 +117,7 @@ static void try_next_address(Connection *c)
         if (!taken || e != OK)
             return;
 
-        e = network_connect(d, &to, owner, &driver);
+        e = network_connect(d, NULL, &to, owner, &driver);
         lock(&net_lock);
         if (c->entry.owner != owner) /* the driver went away meanwhile */
             e = OK;

@@ -94,10 +94,14 @@ Error network_error(err_t reason, const char *call);
 ip_addr_t network_to_lwip(const NetworkAddress *a);
 NetworkAddress network_from_lwip(const ip_addr_t *ip, uint16_t port);
 
+/* Whether this side can have the address, which lwIP doesn't look at. OK also for all zeros. */
+Error network_check_here(const NetworkAddress *a);
+
 /* ---- network-tcp.c ---- */
 
-Error network_tcp_connect(Device *d, const NetworkAddress *to, void *owner, NetworkConnection **out);
-Error network_tcp_serve(Device *d, uint16_t port, void *owner, NetworkConnection **out);
+Error network_tcp_connect(Device *d, const NetworkAddress *from, const NetworkAddress *to,
+                          void *owner, NetworkConnection **out);
+Error network_tcp_serve(Device *d, const NetworkAddress *at, void *owner, NetworkConnection **out);
 Error network_tcp_accept(Device *d, NetworkConnection *server, void *owner,
                          NetworkConnection **out, NetworkAddress *from);
 Error network_tcp_send(Device *d, NetworkConnection *c, const void *from, size_t size,
@@ -113,7 +117,7 @@ void network_tcp_close(NetworkConnection *c, bool reset);
 
 /* ---- network-udp.c ---- */
 
-Error network_udp_open(Device *d, uint16_t port, void *owner, NetworkConnection **out);
+Error network_udp_open(Device *d, const NetworkAddress *at, void *owner, NetworkConnection **out);
 Error network_udp_send_to(Device *d, NetworkConnection *c, const NetworkAddress *to,
                           const void *from, size_t size);
 Error network_udp_receive_from(Device *d, NetworkConnection *c, NetworkAddress *from, void *to,

@@ -405,7 +405,7 @@ static void connect_pair(NetworkConnection *server, Events *server_owner, const 
     NetworkAddress to = address(host, port), from;
     Error e;
 
-    CHECK(network_connect(current, &to, a_owner, a) == OK);
+    CHECK(network_connect(current, NULL, &to, a_owner, a) == OK);
     for (;;) {
         int seen = count(&server_owner->visitor);
 
@@ -470,10 +470,10 @@ static void test_cable(const char *outside)
     char buf[8];
     size_t n;
 
-    CHECK(network_serve(current, 0, &s, &server) == OK);
+    CHECK(network_serve(current, &(NetworkAddress){ 0 }, &s, &server) == OK);
     CHECK(network_local_address(current, server, &own) == OK);
     uint16_t port = own.port;
-    CHECK(network_open_udp(current, 0, &u, &udp) == OK);
+    CHECK(network_open_udp(current, &(NetworkAddress){ 0 }, &u, &udp) == OK);
     CHECK(network_local_address(current, udp, &own) == OK);
     uint16_t udp_port = own.port;
     connect_pair(server, &s, "127.0.0.1", port, &na, &near_a, &nb, &near_b);
@@ -481,7 +481,7 @@ static void test_cable(const char *outside)
 
     /* Still on their way when the cable is pulled, to an address where nobody is. */
     to = address("192.0.2.1", 80);
-    if (network_connect(current, &to, &connecting, &pending) != OK)
+    if (network_connect(current, NULL, &to, &connecting, &pending) != OK)
         pending = NULL;
     bool pinging = pings_allowed && network_ping(current, &to, 8, &ping_out) == OK;
 
@@ -508,7 +508,7 @@ static void test_cable(const char *outside)
     send_and_receive(na, nb, &near_b);
 
     to = address(outside, port);
-    CHECK(network_connect(current, &to, &new_one, &c) == ERROR_NETWORK_UNREACHABLE);
+    CHECK(network_connect(current, NULL, &to, &new_one, &c) == ERROR_NETWORK_UNREACHABLE);
     if (pings_allowed)
         CHECK(network_ping(current, &to, 0, &new_one) == ERROR_NETWORK_UNREACHABLE);
     to.port = udp_port;

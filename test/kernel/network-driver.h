@@ -30,6 +30,7 @@ struct NetworkConnection {
     bool connected, failed;
     void *owner;
     NetworkAddress to;
+    NetworkAddress here;         /* the `from` or `at` it was opened with; zeros without one */
     char bytes[ROOM];
     size_t count;
     bool ended;      /* the other side: after `bytes` comes the end */
@@ -118,11 +119,20 @@ static void begin_connecting(NetworkConnection *c)
         fake_fail(c, ERROR_NETWORK_REFUSED);
 }
 
-static Error connect_fake(Device *d, const NetworkAddress *to, void *owner, NetworkConnection **out)
+/* 192.0.2.1, which is never this computer's. */
+static bool is_foreign(const NetworkAddress *here)
+{
+    return !here->v6 && memcmp(here->bytes, (uint8_t[]){ 192, 0, 2, 1 }, 4) == 0;
+}
+
+static Error connect_fake(Device *d, const NetworkAddress *from, const NetworkAddress *to, void *owner,
+                          NetworkConnection **out)
 {
     Error e = OK;
 
     (void)d;
+    if (from && is_foreign(from))
+        return ERROR_BAD_REQUEST;
     lock(&fake_lock);
     CHECK(owner && to->port > 0);
     bool here = to->v6 ? to->bytes[0] == 0 : to->bytes[0] == 127;
@@ -132,6 +142,8 @@ static Error connect_fake(Device *d, const NetworkAddress *to, void *owner, Netw
     if (!c) {
         e = ERROR_NETWORK_UNREACHABLE;
     } else {
+        if (from)
+            c->here = *from;
         *out = last_fake = c;
         if (events_first)
             begin_connecting(c);
@@ -226,12 +238,15 @@ static Error local_address_fake(Device *d, NetworkConnection *c, NetworkAddress 
 /* ---- Servers, and options ---- */
 
 /* The only test of a port is whether another server has it. 99 is taken by somebody else. */
-static Error serve_fake(Device *d, uint16_t port, void *owner, NetworkConnection **out)
+static Error serve_fake(Device *d, const NetworkAddress *at, void *owner, NetworkConnection **out)
 {
+    const uint16_t port = at->port;
     static uint16_t last_free = 40000;
     Error e = port == 99 ? ERROR_NETWORK_PORT_IN_USE : OK;
 
     (void)d;
+    if (is_foreign(at))
+        return ERROR_BAD_REQUEST;
     lock(&fake_lock);
     CHECK(owner);
     for (int i = 0; i < SLOTS; i++)
@@ -239,6 +254,7 @@ static Error serve_fake(Device *d, uint16_t port, void *owner, NetworkConnection
             e = ERROR_NETWORK_PORT_IN_USE;
     NetworkConnection *c = e == OK ? new_fake(&(NetworkAddress){ 0 }, owner) : NULL;
     if (c) {
+        c->here = *at;
         c->port = port ? port : ++last_free;
         c->failed = true; /* it neither connects nor sends */
         *out = c;
@@ -363,11 +379,14 @@ static bool port_is_taken(uint16_t port, bool udp)
     return false;
 }
 
-static Error open_udp_fake(Device *d, uint16_t port, void *owner, NetworkConnection **out)
+static Error open_udp_fake(Device *d, const NetworkAddress *at, void *owner, NetworkConnection **out)
 {
+    const uint16_t port = at->port;
     Error e = OK;
 
     (void)d;
+    if (is_foreign(at))
+        return ERROR_BAD_REQUEST;
     lock(&fake_lock);
     CHECK(owner);
     NetworkConnection *c = NULL;
@@ -376,6 +395,7 @@ static Error open_udp_fake(Device *d, uint16_t port, void *owner, NetworkConnect
     else if (!(c = new_fake(&(NetworkAddress){ 0 }, owner)))
         e = ERROR_NO_MEMORY;
     if (c) {
+        c->here = *at;
         c->port = port ? port : ++last_free_port;
         c->udp = c->failed = true; /* it neither connects nor sends */
         if (events_first)
