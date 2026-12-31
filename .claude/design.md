@@ -558,11 +558,12 @@ The POSIX layer is built on it, and `printf`, `malloc` and `strlen` come from mu
 The first program that runs when the computer starts (11.9). Ours, written with "Our C library", above.
 - In the long run it starts the window manager, which opens everything else. Until there is one, it opens the shell (Andre, 2026-12-31).
 - When the shell ends, by `exit` or a crash, init opens a new one at once. If it falls several times in a row, right after opening, init stops trying and shows the error on the screen (2026-12-31, Claude's proposal, Andre agreed). Why: the computer would open and close shells without end.
-- It is in the ROM, at a fixed path, and only there (2026-12-31, Claude's proposal, Andre agreed). Why: the computer starts up to the shell also without a card, or with a bad one. The cost: changing init means writing the system to the board again. Rejected: looking on the card first, where a bad file could stop the computer from starting.
+- It is in the ROM, in `/rom/bin` (Andre), and only there (2026-12-31, Claude's proposal, Andre agreed). Why: the computer starts up to the shell also without a card, or with a bad one. The cost: changing init means writing the system to the board again. Rejected: looking on the card first, where a bad file could stop the computer from starting.
 
 Open:
 - Whether the same goes for the window manager. How many times in a row is too many, and what the user can do after init stops trying.
-- The name of its file, and how the kernel starts it.
+- The name of its file (such as `/rom/bin/init.prog`), and how the kernel starts it. The examples in `doc/` that have `/rom/programs` (`doc/user/api.md`, `doc/internals/process.md`) change to `/rom/bin` when the folder exists.
+- Whether all the system's programs are in `/rom/bin`, and where the shell looks for a command: Claude's proposal, asked on 2026-12-31, `/rom/bin` and then `/sd/bin`, as the libraries.
 
 ### Shell
 
