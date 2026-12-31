@@ -38,7 +38,7 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `test/pc/sound.c` | The emulator's sound, checked in its WAV file; `window.sh` runs it with speakers too |
 | `test/pc/rtc.c`, `nvram.c` | The emulator's clock and NVRAM, with restarts and files changed by hand |
 | `test/pc/misuse.c` | What must end in a kernel crash |
-| `platform/shared/hid-keyboard.h`, `.c`, `hid-mouse.h`, `.c` | From the reports of a USB or Bluetooth keyboard or mouse to events; only the Nano's drivers will use them |
+| `platform/shared/hid-keyboard.h`, `.c`, `hid-mouse.h`, `.c` | From the reports of a USB or Bluetooth keyboard or mouse to events; used by the Nano's USB drivers |
 | `platform/shared/hid-item.h`, `.c` | The items of a report description, for those two |
 | `platform/nano/drivers.c` | The Nano's list of drivers |
 | `platform/nano/i2c_bus.c`, `test/nano/i2c.c` | The Nano's I2C bus, tested with the codec; `i2c_bus_exchange` in `nano.h` is for the drivers above it |
@@ -48,6 +48,7 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `platform/nano/rtc.c`, `test/nano/rtc.c` | The Nano's clock, the chip's own, tested through a restart by software |
 | `platform/nano/nvram.c`, `test/nano/nvram.c` | The Nano's NVRAM, over IDF's NVS, tested in the board's real one |
 | `platform/nano/usb.c`, `usb.h`, `test/nano/usb.c` | The Nano's driver `usb`: keyboards and mice of the USB-A port, its threads, start and stop |
+| `platform/nano/usb-keyboard.c`, `usb-mouse.c`, `test/nano/usb-input.c` | The Nano's drivers `usb_keyboard` and `usb_mouse`, on `usb`; the test restarts all three, and sets the lights meanwhile |
 | `platform/nano/usb-port.c` | The port and Espressif's USB host library, for `usb.c` only: the two bits, the power, removing the library |
 | `platform/nano/c6.c`, `c6.h`, `test/nano/c6.c` | The Nano's driver `c6`: the link to the ESP32-C6, connecting and stopping in threads of their own |
 | `platform/nano/bt.c`, `bt.h`, `bt-nimble.c`, `test/nano/bt.c` | The Nano's driver `bt`: the radio and the search, in the thread `bt`; NimBLE's start, stop and callbacks |

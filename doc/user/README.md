@@ -4,6 +4,7 @@ How Two of Hearts behaves and how to use it, in words. The kernel's C headers ar
 [Internals](../internals/README.md#headers).
 
 - [SD cards](cards.md): putting them in, taking them out, and what the messages mean
+- [USB keyboards and mice](usb.md): plugging them in, hubs, and what is ignored
 - [Settings](settings.md): where what you choose is kept, going back to the defaults, and correcting a file
 - [Bluetooth](bluetooth.md): what to do when the computer has no keyboard
 - [Kshell](kshell.md): the small shell that looks inside the kernel, for when something is wrong

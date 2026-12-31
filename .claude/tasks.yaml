@@ -54,17 +54,6 @@
 - id: "5"
   title: Kernel drivers (ESP32-P4) and interfaces
   subtasks:
-    - id: "5.7"
-      title: USB keyboard and mouse
-      subtasks:
-        - id: "5.7.3"
-          title: "Nano: the drivers `usb_keyboard` and `usb_mouse`"
-          designed: true
-          planned: true
-          model: opus
-          needs: ["5.7.1", "5.7.2"]
-          needs_user: "Andre must be there, at the end: to type on the USB keyboard and see its Caps Lock light, to move and click the mouse, and to plug and unplug both, also with a key held and through the hub"
-          skipped: "Written and tested, but for one check by hand of the mouse; the code is in the local branch `skipped/5.7.3` on archlinux, not pushed. When can you be at the board for about 5 minutes? A `/dev` session then rebases the branch, runs `usb-input:watch` while you move the mouse in all directions, press its three buttons and turn the wheel both ways, records one real report of each device for `test/pc/hid.c`, and commits. Done by hand on 2026-12-30: typing, unplugging and fast plugging."
     - id: "5.8"
       title: Bluetooth keyboard and mouse
       subtasks:

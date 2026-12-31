@@ -12,6 +12,8 @@ Driver *const platform_drivers[] = {
     &nvram_driver.common,
     &network_driver.common, /* before c6, whose library uses the same event loop of IDF */
     &usb_driver,
+    &usb_keyboard_driver.common,
+    &usb_mouse_driver.common,
     &sd_driver.common, /* before c6, so that it has created the SDMMC controller */
     &c6_driver,
     &bt_driver.common,

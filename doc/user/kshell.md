@@ -627,7 +627,8 @@ the line being typed are shown again, in both places.
 
 ## Keyboard
 
-- All connected keyboards work, as if they were one. A mouse does nothing.
+- All connected keyboards work, as if they were one, on the Nano [those on its USB port](usb.md). A mouse does
+  nothing.
 - The layout is the one chosen for the programs, US at first. `set input.layout br` changes it for both, from the next
   key on, and it is kept ([the layouts](settings.md#the-keyboard-and-the-mouse)).
 - Accents work as in the programs: in US International, `'` and then `a` give `á`, and `'` and then a space give `'`.

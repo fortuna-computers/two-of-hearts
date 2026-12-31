@@ -419,8 +419,8 @@ The board's tests use this same partition, with names that begin with `test-`, a
 ## USB
 
 The driver `usb` has the USB-A port, with Espressif's libraries `usb` and `usb_host_hid`. It finds
-keyboards and mice, also behind a hub, and reads their reports. So far it only counts them: no key
-reaches the kernel yet.
+keyboards and mice, also behind a hub. Two drivers on top of it make them devices of the kernel:
+`usb_keyboard` ([`keyboard.h`](drivers.md#keyboardh)) and `usb_mouse` ([`mouse.h`](drivers.md#mouseh)).
 
 - **What it takes.** The interfaces that declare themselves a keyboard or a mouse (HID, boot
   subclass). A device that is both counts as two. Anything else is ignored, with a line in the log.
@@ -432,12 +432,14 @@ reaches the kernel yet.
 
 ```
 0.735 usb: added Logitech Mechanical keyboard (keyboard)
+0.735 drivers: usb_keyboard: added Logitech Mechanical keyboard
 0.980 usb: added HP USB Optical Mouse (mouse)
+0.980 drivers: usb_mouse: added HP USB Optical Mouse
 ```
 
 `show usb` has the number of devices, with the hubs (`usb_devices`), how often the speed's bit was lost
 (`speed_bit_lost`), and for each keyboard and mouse its name, kind, reports and failed transfers. The
-list `devices` is empty, as in every driver that others use.
+list `devices` is empty, as in every driver that others use: they are in `usb_keyboard` and `usb_mouse`.
 
 ### Its threads
 
@@ -446,12 +448,23 @@ All are on core 0, where the library's interrupt is.
 | Thread | Priority | |
 |---|---|---|
 | `usb-library` | normal | the library's own work, and the port's power (`platform/nano/usb-port.c`) |
-| `usb-hid` | normal | the callbacks for reports, and for keyboards and mice that come and go |
-| `usb` | high | opens and closes them, and makes every request (`platform/nano/usb.c`) |
+| `usb-hid` | normal | the callbacks for reports, which send the events of keys and mice, and for keyboards and mice that come and go |
+| `usb` | high | opens and closes them, makes every request (`platform/nano/usb.c`), and adds and removes the devices of the two drivers above |
 
 `usb-hid` also ends each request, so a callback that made one would wait for itself: callbacks only leave
 work for `usb`. An interface stays open until its device is unplugged, since the library can't open it
-again after closing it.
+again after closing it. A restart of `usb_keyboard` or `usb_mouse` only stops and starts its reports.
+
+The two drivers start and stop inside the thread `usb` too (`usb_do`), so nothing is added or removed by
+two threads at once. Setting a keyboard's lights is also work for `usb`: the caller waits at most 6 s, and
+then gets `ERROR_NO_ANSWER`. If the keyboard leaves meanwhile, it gets `ERROR_GONE`.
+
+### Faults
+
+After a failed transfer a keyboard or mouse sends nothing more. An unplugging begins in the same way, so
+`usb` waits 1 s. If the device is still there, its driver asks for a [restart](drivers.md#restarts): first
+`usb_keyboard` or `usb_mouse` alone, and if it happens again within 60 s, `usb`, where all USB devices go
+and come back.
 
 ### Stopping
 
@@ -459,6 +472,10 @@ A stop switches the port off, so all devices leave as if unplugged, and removes 
 about 120 ms, and up to 1.3 s if the library was still finding devices, because it waits for that. After
 a restart by hand everything is back in about a second. If a stop doesn't end in 3 s, the log says at
 which step, and the driver stays failed until the computer restarts.
+
+The tests `usb` and `usb-input` pass with nothing plugged in. From a script, `usb-input` takes other
+arguments: `watch` prints for 30 s what the mice and keyboards do, and `fault` makes up two failed
+transfers of a keyboard.
 
 IDF's own lines in the log, such as `EP command error` when a device leaves and `Transaction Translator
 has not been implemented yet` when a hub comes, are normal.

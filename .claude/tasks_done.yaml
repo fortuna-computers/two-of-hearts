@@ -1010,3 +1010,11 @@
   title: "Kshell: `pair`, and what it shows when opened without a keyboard"
   parent: "7.16"
   done: 2026-12-30
+- id: "5.7.3"
+  title: "Nano: the drivers `usb_keyboard` and `usb_mouse`"
+  parent: "5.7"
+  done: 2026-12-31
+- id: "5.7"
+  title: USB keyboard and mouse
+  parent: "5"
+  done: 2026-12-31

@@ -213,7 +213,8 @@ its `uses`, if it needs another driver. Its name must be no other part's.
   [table of values](parts.md#values) to its `part`, and to be commanded by name, one of
   [actions](parts.md#actions). It has `restart` without that.
 - `start` announces with `device_add` what is already connected, before it returns. If it
-  fails, it leaves everything as before.
+  fails, it leaves everything as before. It doesn't wait for devices that take a second or more to be
+  found, such as USB's: they come later, as if just plugged in.
 - Call `device_add` only when the device is ready: the module may use it inside
   `added_event`, before `device_add` returns.
 - `stop` always works. After it returns, nothing more comes from the driver: no events,

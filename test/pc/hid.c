@@ -210,6 +210,12 @@ static void test_keyboard_reports(void)
     KEYS(&k, "-04 +E1 +05 ", 2, 0, 5, 0, 0, 0, 0, 0);
     KEYS(&k, "-E1 -05 ", 0, 0, 0, 0, 0, 0, 0, 0);
 
+    /* Recorded from a Logitech keyboard on the Nano: Shift, and then A. */
+    KEYS(&k, "+E1 ", 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
+    KEYS(&k, "+04 ", 0x02, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00);
+    KEYS(&k, "-04 ", 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
+    KEYS(&k, "-E1 ", 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
+
     /* What says nothing about the keys. */
     KEYS(&k, "+04 +05 ", 0, 0, 4, 5, 0, 0, 0, 0);
     send_keyboard(__LINE__, &k, "", NULL, 0);
@@ -309,6 +315,13 @@ static void test_mouse_reports(void)
           m.wheel.bit == 24 && m.wheel.bits == 8);
     MOUSE(&m, "move 5 -3 +button 1 wheel -1 ", 1, 5, 0xFD, 0xFF);
     MOUSE(&m, "-button 1 +button 3 ", 4, 0, 0, 0);
+    MOUSE(&m, "-button 3 ", 0, 0, 0, 0);
+    /* Recorded from it on the Nano: moved fast, a button, the wheel. */
+    MOUSE(&m, "move -40 127 ", 0x00, 0xD8, 0x7F, 0x00);
+    MOUSE(&m, "+button 2 ", 0x02, 0x00, 0x00, 0x00);
+    MOUSE(&m, "-button 2 ", 0x00, 0x00, 0x00, 0x00);
+    MOUSE(&m, "wheel 1 ", 0x00, 0x00, 0x00, 0x01);
+    MOUSE(&m, "wheel -1 ", 0x00, 0x00, 0x00, 0xFF);
 }
 
 static void test_mouse_layouts(void)
