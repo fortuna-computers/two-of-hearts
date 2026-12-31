@@ -2,7 +2,7 @@
 
 How Two of Hearts works inside, for whoever changes it.
 
-![Diagram: programs use libraries, of which the lowest makes the calls of the kernel. Everything is reached through the resolver, which calls one of the other kernel modules. The
+![Diagram: programs use libraries, of which the lowest, res2h and the standard C library beside it, make the calls of the kernel. Everything is reached through the resolver, which calls one of the other kernel modules. The
 module pc-link is beside the resolver and uses it too; only a PC, from outside, uses pc-link. The modules in
 the lower row use the drivers, which use the hardware](img/internals.png)
 
@@ -23,7 +23,7 @@ because programs can't use it: only the PC does, over the cable or, in the emula
 The diagram shows the whole design. What has a dashed border isn't built yet, and may
 still change. Of the resolver, registering what modules have, finding and opening it, databases, folders, streams and files are built.
 The filled drivers are those of the [emulator](emulator.md), except `i2c_bus`, which only the [Nano](nano.md) has. Of the
-others, the Nano has `sound`, `rtc`, `nvram`, `sd` and `bt`. Of the userland, only small test programs exist; they can start each other by the path of their file, and use streams.
+others, the Nano lacks only `wifi`. Of the userland, only small test programs exist; they can start each other by the path of their file, and use streams.
 
 The libraries are in levels, each on the one below. None is built yet, except `beep` (`library/`):
 
@@ -31,6 +31,9 @@ The libraries are in levels, each on the one below. None is built yet, except `b
   database. The library opens, reads, writes, closes, moves and copies them. It is nearly the kernel's calls.
 - **`base2h`**, our C library, knows what each thing is. It has functions with types for folders, programs, sound, the
   network and others. It is low-level too.
+- The **standard C library** is beside these two, and all the others use it: `printf`, `malloc`, `strlen` and the rest of
+  standard C, from musl. It makes its own calls to the kernel. The system's own programs use files through `res2h` and
+  `base2h`, not with its `fopen`, which is for ported software.
 - The **higher-level libraries** join several steps, or are for one kind of program, such as games.
 - The **POSIX layer** is only for software ported from other systems. The system's own programs use it only inside a
   ported library.

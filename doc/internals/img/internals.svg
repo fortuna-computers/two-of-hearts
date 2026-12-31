@@ -22,20 +22,27 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <rect x="1264" y="264" width="352" height="60" rx="10" stroke-width="2" fill="#fff" stroke="#0f766e" stroke-dasharray="6 4"/>
 <text x="1440" y="289" class="name" fill="#1f2937">POSIX layer</text>
 <text x="1440" y="311" class="sub" fill="#5b6472">for ported software</text>
-<rect x="100" y="360" width="1516" height="60" rx="10" stroke-width="2" fill="#fff" stroke="#0f766e" stroke-dasharray="6 4"/>
-<text x="858" y="385" class="name" fill="#1f2937">base2h</text>
-<text x="858" y="407" class="sub" fill="#5b6472">our C library: functions with types for each thing, such as folders, programs, sound and the network</text>
-<rect x="100" y="456" width="1516" height="60" rx="10" stroke-width="2" fill="#fff" stroke="#0f766e" stroke-dasharray="6 4"/>
-<text x="858" y="481" class="name" fill="#1f2937">res2h</text>
-<text x="858" y="503" class="sub" fill="#5b6472">the resource library: opens, moves and copies anything by its path; reads and writes it as a stream, a block or a database</text>
+<rect x="100" y="360" width="1230" height="60" rx="10" stroke-width="2" fill="#fff" stroke="#0f766e" stroke-dasharray="6 4"/>
+<text x="715" y="385" class="name" fill="#1f2937">base2h</text>
+<text x="715" y="407" class="sub" fill="#5b6472">our C library: functions with types for each thing, such as folders, programs, sound and the network</text>
+<rect x="100" y="456" width="1230" height="60" rx="10" stroke-width="2" fill="#fff" stroke="#0f766e" stroke-dasharray="6 4"/>
+<text x="715" y="481" class="name" fill="#1f2937">res2h</text>
+<text x="715" y="503" class="sub" fill="#5b6472">the resource library: opens, moves and copies anything by its path; reads and writes it as a stream, a block or a database</text>
+<rect x="1370" y="360" width="246" height="156" rx="10" stroke-width="2" fill="#fff" stroke="#0f766e" stroke-dasharray="6 4"/>
+<text x="1493" y="425" class="name" fill="#1f2937">standard C library</text>
+<text x="1493" y="449" class="sub" fill="#5b6472">printf, malloc, strlen, ...</text>
+<text x="1493" y="469" class="sub" fill="#5b6472">used by all programs</text>
 <polyline points="276,184 276,358" class="arrow"/>
 <polyline points="664,184 664,358" class="arrow"/>
 <polyline points="918,184 918,358" class="arrow"/>
 <polyline points="1094,184 1094,262" class="arrow"/>
 <polyline points="1440,184 1440,262" class="arrow"/>
 <polyline points="1094,324 1094,358" class="arrow"/>
-<polyline points="1440,324 1440,358" class="arrow"/>
-<polyline points="858,420 858,454" class="arrow"/>
+<polyline points="1297,324 1297,358" class="arrow"/>
+<polyline points="1493,324 1493,358" class="arrow"/>
+<polyline points="1330,390 1368,390" class="arrow"/>
+<polyline points="1330,486 1368,486" class="arrow"/>
+<polyline points="725,420 725,454" class="arrow"/>
 <rect x="30" y="572" width="1632" height="556" rx="18" fill="#e9f2fc"/>
 <text transform="translate(63 850) rotate(-90)" class="band" fill="#1f6fc4">KERNEL MODULES</text>
 <rect x="84" y="824" width="1548" height="280" rx="14" fill="#d3e4f8"/>
@@ -50,6 +57,7 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <text x="1440.0" y="136" class="sub" fill="#5b6472">programs and libraries</text>
 <polyline points="1228,118 1262,118" class="arrow"/>
 <polyline points="725,516 725,594" class="arrow"/>
+<polyline points="1493,516 1493,553 1250,553 1250,594" class="arrow"/>
 <text x="737" y="560" class="label" text-anchor="start">kernel calls</text>
 <rect x="100" y="596" width="1250" height="184" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
 <text x="725" y="666" class="name" fill="#fff">resolver</text>
