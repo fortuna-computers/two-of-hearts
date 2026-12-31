@@ -1050,3 +1050,7 @@
   title: "`/net` can do all that POSIX's sockets do: what was missing"
   parent: "7.15"
   done: 2026-12-31
+- id: "8.7"
+  title: "Trial: POSIX's threads on the kernel's calls, before the threads of our C library are built"
+  parent: "8"
+  done: 2026-12-31

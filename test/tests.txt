@@ -95,6 +95,7 @@ process-threads     test/kernel/process-threads.c       fresh
 process-replace     test/kernel/process-replace.c       fresh
 process-copy        test/kernel/process-copy.c          skip
 vfork               test/kernel/vfork.c                 skip
+posix-threads       test/kernel/posix-threads.c         fresh
 process-shared      test/kernel/process-shared.c        skip
 drivers             test/kernel/drivers.c               fresh
 borrow              test/kernel/borrow.c                fresh

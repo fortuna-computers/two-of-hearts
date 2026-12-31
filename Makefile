@@ -59,7 +59,7 @@ PROGRAMS := $(patsubst %.c,$(BUILD)/%.prog,$(filter-out %/start.c %/resources.c 
 $(BUILD)/test/programs/%.o: CFLAGS = $(PROGRAM_CFLAGS)
 # Or GCC would turn memcpy into a call to memcpy.
 $(BUILD)/test/programs/start.o: CFLAGS = $(PROGRAM_CFLAGS) -fno-builtin -fno-tree-loop-distribute-patterns
-$(BUILD)/test/programs/vfork-fast.o: CFLAGS = $(PROGRAM_CFLAGS:-Og=-O2)
+$(addprefix $(BUILD)/test/programs/,vfork-fast.o posix-threads-fast.o): CFLAGS = $(PROGRAM_CFLAGS:-Og=-O2)
 
 object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
@@ -339,7 +339,7 @@ NANO_PROGRAM_CC := riscv32-esp-elf-gcc -march=rv32imafc_zicsr_zifencei -mabi=ilp
 $(NANO)/programs/%.o: test/programs/%.c
 	$(NANO_PROGRAM_CC) $(PROGRAM_CFLAGS) $(if $(filter start,$*),-fno-builtin -fno-tree-loop-distribute-patterns) -c -o $@ $<
 
-$(NANO)/programs/vfork-fast.o: PROGRAM_CFLAGS := $(PROGRAM_CFLAGS:-Og=-O2)
+$(addprefix $(NANO)/programs/,vfork-fast.o posix-threads-fast.o): PROGRAM_CFLAGS := $(PROGRAM_CFLAGS:-Og=-O2)
 
 NANO_PROGRAM_LIBRARY := $(NANO)/programs/library/library.a
 
