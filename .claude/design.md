@@ -566,13 +566,14 @@ Open:
 - The name and place of the setting.
 - How many times in a row is too many, and what the user can do after init stops trying.
 - The name of its file (such as `/rom/bin/init.prog`), and how the kernel starts it. The examples in `doc/` that have `/rom/programs` (`doc/user/api.md`, `doc/internals/process.md`) change to `/rom/bin` when the folder exists.
-- Whether all the system's programs are in `/rom/bin`, and where the shell looks for a command: Claude's proposal, asked on 2026-12-31, `/rom/bin` and then `/sd/bin`, as the libraries.
+- Where `PATH` ("Shell", below) gets its value: Claude's proposal, asked on 2026-12-31, a setting that init reads and puts in the `env` of what it opens, which passes it on.
 
 ### Shell
 
 Ours, written with "Our C library", above (DECISIONS "The first shell is our own"). In two steps (Andre, 2026-12-31):
 - **The first version** (11.10): much like DOS. It basically only runs commands, at first perhaps without scripts, not even as simple as `.BAT` files. It is mostly for testing. It has pipes and redirection (Andre). Editing the line with the arrows, and the earlier commands, are inside it, not in our C library (Andre). Why: this shell is temporary. Rejected: a function of the library that reads a line, for any program (Claude's pick).
 - **The basic commands** for resources, much like Unix's: `ls`, `cp`, `mv` and the like (Andre). In the first version they are all inside the shell (Andre). Rejected: each a program of its own, which the shell to keep could use too (Claude's pick). For planning: pipes and redirection must work with them too, as in `ls > list.txt`.
+- **Where a command is looked for**: in the folders of `PATH`, as in Unix (Andre, 2026-12-31). By default `/rom/bin`, with the system's programs, and then `/sd/bin`, with those that the user installs or compiles (Claude's proposal, Andre agreed), the same order as the libraries. So a program on the card doesn't take the place of one in the ROM, unless its whole path is typed or `PATH` is changed.
 - **The prompt** shows where the user is, the current resource, and ends with a symbol other than `$`, so that it is clearly not a Linux shell (Andre). It is a red heart and then `>`: `♥>` (Andre, 2026-12-31). The font Fortuna has the heart. Rejected: `>` alone, as in DOS; the heart alone.
 - **The one to keep** (11.11): open. Andre finds the Unix shell old and its syntax odd, and will study what could take its place.
 
