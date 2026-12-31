@@ -249,7 +249,7 @@ the Nano's hardware              emulated hardware, on Linux and SDL3
   - Network: the driver offers connections, not a network card, since the emulator uses the PC's own.
   - The platform interface also covers what depends on the processor: the last step of loading a program, and catching its faults.
 - **Programs** are compiled a second time, for the PC, and the emulator's kernel loads that version (DECISIONS "The emulator runs programs compiled for the PC"). Each kernel refuses a program compiled for the other, with a clear message, such as "this program was compiled for the board".
-- **The window** is an option of the one emulator, made with SDL3 (DECISIONS "One emulator, with an optional SDL3 window"). Without it everything runs the same, and the screen is still in `/dev/screen/pixels`.
+- **The window** is an option of the one emulator, made with SDL3 (DECISIONS "One emulator, with an optional SDL3 window"). Without it everything runs the same, and the screen is still in `/dev/screen`.
 - **Screenshots** must be easy for Claude to take, with or without the window, as image files it can show in the conversation (DECISIONS "Claude shows screenshots in the conversation"). Task 3.6.
 - **A program that crashes** ends alone, as on the board with memory protection: the emulator logs its name and the source line, and tells its parent (DECISIONS "In the emulator, only the crashed program ends"). A fault in the kernel's own code is a kernel crash. Under `gdb` the emulator first stops at the fault. Not noticed: a program that writes into another's memory or the kernel's. A special build with the compiler's memory checks can find many of those; to test: that it works with programs loaded by our kernel.
 - **Speed**: full speed, always so in tests. Once the window manager exists, an optional "board speed" mode slows the copies to the screen and the SD card to what was measured on the board (DECISIONS "The emulator's board speed mode"). The processor's speed isn't imitated, so what feels fast there must still be judged on the board.
@@ -332,7 +332,7 @@ The driver of the type `graphics` (DECISIONS "The driver is `graphics`, the modu
 | Call | What it does |
 |---|---|
 | List the modes | The sizes the hardware can produce, with how many colors (256 on the Nano), and for each whether the monitor accepts it, or that the monitor didn't say. Also what the mode has: a framebuffer that the CPU reaches, two pictures, a palette that can change, the game rectangle. On the Nano the driver asks the monitor (EDID) |
-| Set the mode | Size, colors, and one picture (GUI) or two (full-screen games). The framebuffer grows or shrinks to fit, and may move: returns, if the CPU can reach it, the address of the first pixel, the bytes per line and, with two pictures, where the second starts. One byte per pixel: (x, y) is at `address + y * bytes_per_line + x` |
+| Set the mode | Size, colors, and one picture or two (the desktop and full-screen games). Its memory never moves (14.9.1): returns, if the CPU can reach it, the address of the first pixel, the bytes per line and, with two pictures, where the second starts. One byte per pixel: (x, y) is at `address + y * bytes_per_line + x` |
 | Show the other picture | With two: from the next frame on, so the picture never changes halfway |
 | Set the palette | Optional. Some or all of the mode's colors (at most 256), at the next frame |
 | Text mode | A grid of characters with colors, and a cursor; each driver shows it in its own way. At the resolution in use |
@@ -346,10 +346,10 @@ The driver of the type `graphics` (DECISIONS "The driver is `graphics`, the modu
 - Without the optional calls, the module fills through `copy`, and a windowed game gets the nearest colors of the desktop's palette.
 - The driver calls the kernel at every frame, so games and animations keep pace with the monitor.
 - Colors are given as 24-bit RGB; the driver rounds them to what it has (12 bits on the Nano).
-- There is only one framebuffer, and it belongs to the driver, which gets its memory from the kernel's memory function, so it is counted in one place.
+- The memory of the one or two pictures belongs to the driver, which gets it from the kernel's memory function, once, for the largest size (`modules/kernel/video.md` "One memory for each picture, for ever").
 - Kshell uses the text mode, also after a crash (`modules/kernel/video.md` "Decisions").
-- `/dev/screen/pixels` is the framebuffer being shown; without one it doesn't exist (`modules/kernel/video.md` "`/dev/screen/pixels` (14.9)").
-- Standard settings: `width`, `height`, `colors` and `modes` (the last two read-only). The palette is a block, `/dev/screen/palette` (`modules/kernel/video.md` "The palette is a block"): with 14.9 the driver gives its address, in the hardware's own format.
+- `/dev/screen/pixels0` and `pixels1` are the driver's pictures themselves; without a framebuffer they don't exist (`modules/kernel/video.md` "`/dev/screen/pixels` (14.9)" and "Two pictures, for the desktop and for games").
+- Standard settings: `width`, `height`, `pictures`, `colors` and `modes` (the last two read-only). The palette is a block, `/dev/screen/palette` (`modules/kernel/video.md` "The palette is a block"): with 14.9 the driver gives its address, in the hardware's own format.
 - With a full-screen game running, opening kshell changes to the text mode, and closing it changes back. Whether the picture underneath stays by itself depends on the driver; on the Nano it does.
 
 #### Keyboard and mouse
@@ -610,7 +610,7 @@ What shows a text program's output and gives it the keys (7.30). In discussion s
 - **The kernel's layer is `/dev/screen/text`**, the first part of the module `screen` (14.17); the pixels, the palette and the windows come later (14.9, 14.10) (2026-12-31, Claude's proposal, Andre agreed). Why: the shell doesn't wait for the rest, and the text is apart from the pixels in `/dev/screen`.
   - It is a block, a grid as `/dev/screen/pixels`: each position has a character, its color and that of the background, and a program changes through a pointer only those that it wants. The size and the cursor are settings beside it (2026-12-31, Claude's proposal, Andre agreed). Rejected: commands as text, such as "write this at row 5", easier to try by hand, but each change has to be made up and read. How the driver learns what changed, and the rest that was left for planning: `modules/kernel/video.md` "`/dev/screen/text` (14.17)".
 - **The resources** (Andre, 2026-12-31):
-  - `/dev/screen/pixels`: a block with the pixels of the screen, to read and to write. In the text mode, what is written shows nothing until the picture is back.
+  - `/dev/screen/pixels0`, and `pixels1` when there are two pictures: blocks with the pixels of the screen, to read and to write; a flush shows that one. `frames` says when a new frame starts, and `screenshot` is a copy of what shows (14.9.3). In the text mode, what is written shows nothing until the picture is back.
   - `/dev/screen/text`: a block with the characters and their colors (the grid, above). Shows only in the text mode, as `pixels` only in the graphics mode; what is written meanwhile is kept (14.17). The terminal in full screen writes here (Claude's proposal, Andre agreed). Why: scrolling rewrites about 20 KB, not the whole picture, which through `copy` takes about 130 ms on the Nano (`modules/kernel/video.md`). Rejected: drawing the letters in `pixels`, one code for full screen and window.
   - `/dev/screen/palette`: a block with the 256 colors, in the format of the hardware: on the Nano 2 bytes each, `0x0RGB` (14.9).
   - `/dev/screen/settings`: the size, to read and to write, the possible sizes, and the keys of the text (`modules/kernel/video.md` "`/dev/screen`, the smaller choices").
@@ -949,7 +949,7 @@ What a test does, and how:
 | Read, write, list and remove files | paths, such as `/sd/song.mp3` |
 | Start a program, feed it input, read its output, stop it | `process_start`, then `/proc` |
 | Type and use the mouse | `/dev/keyboard/events`, `/dev/mouse/events`; `@412 230` puts the pointer at a position (DECISIONS "The mouse can also give a position") |
-| See the screen | `/dev/screen/pixels` |
+| See the screen | `/dev/screen/screenshot` |
 | Find buttons and fields | the list of widgets that the GUI library in each program gives; the click is a real mouse event (DECISIONS "Tests find widgets by name, and click them with the mouse"). How the list reaches the PC is left for the WM or the widget library ("Window manager" below) |
 | See or change the kernel's inner values, run its actions | `introspection` |
 | Run one of the kernel's own tests | a call that only the PC has: it sends the test and runs it ("Tests outside the kernel", below) |

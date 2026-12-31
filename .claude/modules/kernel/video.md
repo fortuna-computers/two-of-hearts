@@ -8,7 +8,7 @@ Two modes, each with a 4:3 and a widescreen version (DECISIONS "Two video modes,
 
 | Mode | 4:3 | Widescreen | Color |
 |---|---|---|---|
-| GUI | 800x600 at 60 Hz (40 MHz pixel clock), one framebuffer | 960x540 at 60 Hz (37.125 MHz pixel clock, from the APLL) if the monitor takes it, else 848x480 (32 MHz) | 256-color palette |
+| GUI | 800x600 at 60 Hz (40 MHz pixel clock), two pictures | 960x540 at 60 Hz (37.125 MHz pixel clock, from the APLL) if the monitor takes it, else 848x480 (32 MHz) | 256-color palette |
 | Game | 320x240 at 2x, filling a 640x480 signal | 320x240 at 2x (640x480) in the middle of 960x540: black bars of 160 pixels at the sides, 30 at the top and bottom | own 256-color palette, also in a window |
 
 Widescreen timings (front porch, sync, back porch; both syncs positive), chosen in 2.2.4.1:
@@ -369,7 +369,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **2026-12-31, `/dev/screen/pixels` (14.9).** What it is: `design.md` "Graphics" and "Terminal".
   - It points directly to the framebuffer. In a mode without one, `pixels` doesn't exist. (Andre.) So nothing has to carry changes made through a pointer to a card; there, drawing goes through the windows (14.10), and no screenshot comes from `pixels`.
-  - When the mode changes or the device goes away, who has it open is as with a file that was removed: the calls give `ERROR_GONE`, and the pointer stays safe until it is closed. (Andre; the error is Claude's reading, as for `text`.) The consequence: the driver, which today frees the old framebuffer in `graphics_set_mode`, has to keep it until its last user closes it, about 500 KB for that time.
+  - When the mode changes or the device goes away, who has it open is as with a file that was removed: the calls give `ERROR_GONE`, and the pointer stays safe until it is closed. (Andre; the error is Claude's reading, as for `text`.) How the pointer stays safe: "One memory for each picture, for ever", below.
   - Anyone opens it, to read and to write, also at the same time, as `text`; nothing enforces that only one draws. In practice only the window manager does. (Andre: only one, and then that another could write too, if that is easier; it is.) Why: no code to keep the others out, and one rule for both. The cost: two that draw spoil each other's picture. Rejected: a second writer getting `ERROR_IN_USE`.
   - The same for the size, in `settings`, and for the palette: anyone changes them, as `text_mode`. (Claude's proposal, Andre agreed.)
 
@@ -384,7 +384,18 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
   - After a change of size, the new `pixels` starts black and the palette keeps its colors. (Today the Nano's driver makes them all black.)
   - A lost picture (kshell gave the screen back without it, or the driver restarted) is as a change of size: the old `pixels` gives `ERROR_GONE`, and the program opens it again and redraws. Why: one path for the program. So the module redraws nothing by itself: "has it drawn again", in older entries, means this.
   - A program hears of a change of size and of a lost picture by subscribing to `settings`.
-  - Left for the windows (14.10) and the game library (10.8): two pictures to alternate between, and waiting for the next frame.
+  - (Two pictures, and waiting for the next frame, were left for later here; they came the same day, below.)
+
+- **2026-12-31, One memory for each picture, for ever (14.9).** (Andre, Claude's proposal.) The driver takes the memory of a picture once, for the largest size (518 KB), and never frees or moves it; the same for the palette. Why: a pointer that a program has is always valid, with nothing to agree on between driver and module, also when the driver restarts; and a change of size can't fail for lack of memory. The cost: who hasn't noticed a change of size draws on the new picture until it opens it again. Rejected: a new framebuffer at each change, with the old one freed by its last user.
+
+- **2026-12-31, Two pictures, for the desktop and for games (14.9).** (Andre.) Neither may tear, and a full-screen window would tear too, as copying it takes longer than a frame (about 29 ms at 18 MB/s). By calculation it costs the desktop 518 KB and almost no more copying: the hidden picture is one step behind, so each step copies what changed in it and in the one before, which for a dragged window is nearly the same place. Rejected: one picture for the desktop, and copying just behind the video, which can't work for what takes longer than a frame. What a program sees:
+  - `/dev/screen/pixels0` and `pixels1` (Andre's idea), in place of `pixels`; `pixels1` only with `pictures = 2` in `settings`. A flush of one of them shows it. (Claude's proposal.) Rejected: both in one block; a key that chooses the picture.
+  - `/dev/screen/frames`, a stream that only says that a new frame started. (Claude's proposal, Andre agreed.) Why: the video reads the old picture until the next frame, so a program must wait before it draws there; no call of a module may wait, and a program can wait for a stream and the keyboard together. A frame from before the swap doesn't count. Rejected: a counter in memory, which one has to look at again and again.
+  - Which picture shows isn't told to anyone. (Andre.) It changes too fast to be of use, and who swaps knows.
+  - Smaller choices (Claude's, on a sheet that Andre answered without objecting to them): one picture at the start; changing `pictures` is as a change of size; the number stays after the program ends; while kshell has the screen a swap is kept for later, and a change of size is `ERROR_IN_USE`; the palette starts with the system colors ("Palette", above); if reading the palette at each frame is too slow for the interrupt, the driver's thread copies it, one frame later.
+  - A game in a window has its own two buffers, in the game rectangle, so it doesn't depend on this.
+
+- **2026-12-31, `/dev/screen/screenshot` (14.9).** (Andre asked for a way to hold a picture; the block is Claude's proposal, Andre agreed.) Opening it holds the swaps, copies the picture that shows and its palette, about 0.1 s, and lets them go on. Why: over the cable a picture takes about 2 s, in which a game swaps 100 times. Rejected: holding the picture while it is read, which would stop the game.
 
 ## Open design questions
 

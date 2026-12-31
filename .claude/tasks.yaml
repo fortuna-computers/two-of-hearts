@@ -297,7 +297,7 @@
     - id: "9.6"
       title: "`base2h`: the group of the screen"
       model: opus
-      needs: ["9.1", "14.9"]
+      needs: ["9.1", "14.9.3"]
 - id: "10"
   title: Program libraries
   subtasks:
@@ -426,8 +426,27 @@
       title: "The module `screen`: `/dev/screen`, with the video mode, the pixels and the palette"
       designed: true
       design: .claude/modules/kernel/video.md
-      model: opus
-      needs: ["7.8", "7.10", "14.2", "14.17"]
+      subtasks:
+        - id: "14.9.1"
+          title: "The drivers `graphics`: pictures and a palette that never move, and the mode in use"
+          planned: true
+          model: opus
+          needs: ["14.2", "14.8.2", "14.16"]
+          conflicts_with: ["14.8.3", "14.7", "14.3"]
+        - id: "14.9.2"
+          title: "The module `screen`: `/dev/screen/pixels0`, `palette`, and the size in `settings`"
+          planned: true
+          model: opus
+          needs: ["7.8", "7.10", "14.17", "14.9.1"]
+        - id: "14.9.3"
+          title: "The module `screen`: two pictures, `/dev/screen/frames` and `/dev/screen/screenshot`"
+          planned: true
+          model: opus
+          needs: ["14.9.2"]
+        - id: "14.9.4"
+          title: "A test program with a bar that moves, with one picture and with two, for Andre to see the difference"
+          planned: true
+          needs: ["14.9.3"]
     - id: "14.17"
       title: "The module `screen`, first part: `/dev/screen/text`, where a program writes characters in the text mode"
       designed: true
@@ -441,9 +460,9 @@
       model: opus
       needs: ["7.12", "14.9"]
     - id: "14.11"
-      title: "PC tool: screenshots, from `/dev/screen/pixels`"
+      title: "PC tool: screenshots, from `/dev/screen/screenshot`"
       designed: true
-      needs: ["3.5.3.3", "14.9"]
+      needs: ["3.5.3.3", "14.9.3"]
     - id: "14.12"
       title: User tests compare pictures; the board does it by itself and sends one only when it is wrong
       designed: true
@@ -451,7 +470,7 @@
     - id: "14.13"
       title: The message of `/dev/bluetooth/first_keyboard` on the screen, without kshell
       model: opus
-      needs: ["7.16.3", "14.9"]
+      needs: ["7.16.3", "14.9.2"]
     - id: "14.14"
       title: "Board speed mode of the emulator: screen copies and SD card at the board's measured speeds"
       designed: true

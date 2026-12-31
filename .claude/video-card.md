@@ -27,6 +27,6 @@ What the driver `graphics` will need for video hardware that isn't the Nano's ow
 - The calls for images and offscreen windows, and how the driver says how much room is left.
 - An optional call to move a rectangle within the screen (scrolling, dragging), which spares a slow link. Filling one is already in the interface.
 - A call to read the colors of a fixed palette. The mode already says that it is fixed; programs ask for a color and get the nearest one.
-- Screenshots: without a framebuffer there is no `/dev/screen/pixels` (`modules/kernel/video.md` "`/dev/screen/pixels` (14.9)").
+- Screenshots: without a framebuffer there is no `/dev/screen/pixels0` and no `screenshot` (`modules/kernel/video.md` "`/dev/screen/pixels` (14.9)").
 - How long the crash calls of the text mode may wait for the card's "ready" line (the text mode itself is settled: `modules/kernel/video.md`).
 - The system palette with 16 colors; windows and dialogs that fit 320x240.
