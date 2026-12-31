@@ -86,7 +86,6 @@
           planned: true
           model: opus
           needs: ["5.8.5"]
-          needs_user: "Andre must be there, when he has a Bluetooth LE mouse: to put it in pairing mode, to move it, click and turn its wheel, to switch it off and on, and to say whether the movement feels smooth"
     - id: "5.10"
       title: Network and Wi-Fi on the Nano
       subtasks:
@@ -252,7 +251,6 @@
     - id: "14.6"
       title: "Bring-up: the palette lookup doubles a game's 320x240, full screen and in a window, in time"
       model: opus
-      needs_user: "Andre must look at the picture on the monitor"
     - id: "14.7"
       title: "Nano: `graphics` gets paced copies and the game mode"
       model: opus
