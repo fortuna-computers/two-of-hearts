@@ -189,3 +189,10 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 - **2026-12-30, `ps 12`, as built (4.3.9.3).** A stack that isn't known shows as `-`, and a path that isn't known as `(no path)`. Control characters become `?` also in the names of the program and its threads. Why: the program chooses them. The layout is in [doc/user/kshell.md](../../../doc/user/kshell.md#programs-and-threads).
 - **2026-12-30, The names in `ps 12`, as built (4.3.9.4).** A position also stays when `addr2line` knows the function but not the line. Why: a name with `??:0` says less than the number looks up. How it looks is in [doc/user/pc-link.md](../../../doc/user/pc-link.md#kshell).
 - **2026-12-30, `check` and the waits for locks, as built (4.3.10).** The words of the wait come from one function for `ps 12` and `check` (`kshell_print_wait`). The limit is a variable, so that a test can lower it. What it prints is in [doc/user/kshell.md](../../../doc/user/kshell.md#what-looks-wrong).
+- **2026-12-30, `wifi` and `ping`, as built (7.15.9).** (Claude's, not discussed.)
+  - The question for the password is erased at Enter. Why: its length doesn't stay on the screen.
+  - The lines of progress count the seconds only up to the limit of the wait. Why: a line that always changes would hide something stuck.
+  - Each ping has a stream of its own. Why: an answer that comes late isn't taken for that of the next ping.
+  - A network whose first join failed, left by a program, is treated as new. Why: it isn't joined by itself, so it isn't "known" to a person.
+  - An empty password for a known network changes nothing. Why: it would try to join it as an open one.
+  - `wifi forget` works with the radio off. Why: it needs no radio.
