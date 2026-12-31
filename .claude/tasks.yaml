@@ -143,7 +143,7 @@
           planned: true
           model: opus
           needs: ["4.3.2", "7.16.3"]
-          skipped: "The code is finished and passes every host test, but the board run it needs couldn't be done: \"dev 5.7.3\" held the board for all three waits of 55 minutes. Is the session \"dev 5.7.3\", which has held the board since 2026-12-30 18:25, still using it? Options: (a) it is: let it finish and release the board, then run 7.16.4 again from the saved branch; only the board run, the commit and the wrap-up are left (my pick); (b) it has ended: remove .claude/TEST.lock in the main folder, then the same; (c) commit 7.16.4 without a board run, and leave that check to the next full battery."
+          conflicts_with: ["11.1.2.3"]
         - id: "7.16.5"
           title: "The same on the Nano, with the RK302: paired after BOOT without any keyboard, held close and 1 m away; back after a restart, awake and asleep; forgotten"
           planned: true
@@ -272,7 +272,6 @@
           planned: true
           model: opus
           needs: ["14.15"]
-          skipped: "The board was never free: \"dev 5.7.3\" has held TEST.lock since 18:25, and I waited 163 minutes. The test firmware is written and compiles, but has never run on the board. Can the board be freed for 14.8.1? \"dev 5.7.3\" has held TEST.lock since 2026-12-30 18:25, and a `pc-link.py --nano kshell` (process 3323454, terminal pts/12) is open on the board. Options: (a) finish or close 5.7.3, release the lock and queue 14.8.1 again, starting from the saved branch (recommended: only the board run and the documents are left); (b) if that session is over, delete the lock yourself or OK its removal; (c) leave 14.8.1 until 5.7.3 is done."
         - id: "14.8.2"
           title: "Nano: the text mode of `graphics`, so kshell shows on the monitor"
           planned: true
