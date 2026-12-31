@@ -575,6 +575,7 @@ The commands (DECISIONS "Kshell's list of commands and small choices", "Kshell u
 | `repair sd` | asks, ends the OS, then checks a card and frees lost space | yes |
 | `wifi`, `wifi scan`, `wifi join NAME`, `wifi forget NAME` | shows, finds, joins and forgets Wi-Fi networks | no |
 | `ping NAME` | asks another computer for an answer | no |
+| `pair`, `pair list`, `pair forget NAME` | pairs a Bluetooth keyboard or mouse, lists and forgets them | no |
 | `date` | shows or sets the date and time | no |
 | `restart` | restarts the computer | yes |
 | `help` | lists the commands, or explains one | yes |

@@ -62,3 +62,9 @@ Behavior: `doc/internals/bluetooth.md`.
   - With 8 paired, if all connect while the new one pairs, the oldest goes anyway. Why: the list holds 8, and without the new one there is no keyboard.
   - The number of the start's pairing is in the log. Why: the log is one of the two places that say what to do. For programs' pairings it still isn't.
   - Setting `state` to `search` forgets what failed before. Why: the user asked for a new search.
+- **2026-12-30, How kshell's `pair` and its opening without a keyboard are built (7.16.4).** (Claude's picks.)
+  - A failed entry is removed only if it wasn't in `paired` before. Why: a failed try would otherwise lose an earlier pairing, which the module keeps on purpose. The plan removed it always.
+  - Esc in the middle of a pairing removes the entry, also of a device paired before, and says so. Why: removing it is the only way to give a pairing up.
+  - The opening begins the search again only after a second without a key. Why: a script opens kshell too, and mustn't start a search that could pair with somebody's keyboard.
+  - A change of the signal alone brings no new list. Why: on real hardware it changes all the time.
+  - Numbers go up to 99, at most 20 devices show, and after 99 a new one takes the number of one that is gone. Why: two digits are quick to type.
