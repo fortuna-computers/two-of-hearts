@@ -121,7 +121,7 @@ Functions (17): `bind` `getaddrinfo` `getnameinfo` `getpeername` `getsockname` `
 
 Editors such as vi turn off echo and line editing, ask for the size of the window, and talk to the terminal even when `output` is a file. A program only gets plain streams.
 
-Decided: a terminal is a standard folder with `input`, `output` and `settings` (size, echo, line editing). To define: how a program knows its terminal (perhaps a `terminal` line in the description that starts it); and which programs Ctrl-C reaches. The last with the window manager.
+Decided: a terminal is a standard folder with `input`, `output` and `settings` (size, echo, line editing). It is `/dev/screen/ptyN`, and a program finds its own by the variable `TERMINAL` in `env` (`design.md` "Terminal", 2026-12-31). To define: which programs Ctrl-C reaches.
 
 Functions (20): `ctermid` `grantpt` `isatty` `posix_openpt` `ptsname` `ptsname_r` `tcdrain` `tcflow` `tcflush` `tcgetattr` `tcgetpgrp` `tcgetsid` `tcgetwinsize` `tcsendbreak` `tcsetattr` `tcsetpgrp` `tcsetwinsize` `ttyname` `ttyname_r` `unlockpt`
 
@@ -205,7 +205,7 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - **Claude's proposal, not agreed yet (left for 8.6)**: one copy of the code in memory, for our own library, after a small trial on the Nano (one library with a variable, two programs using it at once). The kernel loads the library once, in memory that programs can't change; each program has a block with the library's variables, found through the register `tp`.
   - Counted in musl 1.2.5 built for the P4: 87 of 1,346 files have variables, 192 in all, about 7 KB. A running program would cost those 7 KB, in place of the 30 to 45 KB of code inside it, or of 550 KB with a whole copy for each.
   - The costs: those files change; about 15 variables that programs use directly (`optarg`, `environ`, ...) become macros in the headers; a program can't replace a function inside the library; other ported libraries need the same work, or have a copy for each program; the emulator, where `tp` is Linux's, would load a copy for each program.
-- Not discussed yet: how a program knows its terminal (addition 12); which links, such as `/bin`, exist at the start (`design.md` "Names"); named pipes and local sockets at any path (addition 6); the shell tools (8.4).
+- Not discussed yet: which links, such as `/bin`, exist at the start (`design.md` "Names"); named pipes and local sockets at any path (addition 6); the shell tools (8.4).
 
 ## Decisions
 

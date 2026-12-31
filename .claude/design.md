@@ -607,10 +607,10 @@ What shows a text program's output and gives it the keys (7.30). In discussion s
     - `settings`: a database with `columns`, `rows`, `echo` and `lines` (whole lines or single keys).
     - Why two streams: they are the kernel's ordinary ones, and a test can type into one and read the other. Rejected: one stream, as in Linux, which needs a new kind with two ends, and a rule about who has which. The grid of characters isn't here: that is between the terminal and what shows it.
 - **The terminal is a program** that talks to its pty, to the screen, to the keyboard and to the mouse. In the GUI, each terminal that opens creates a new pty too, but it draws, and gets keys and mouse, through the window manager (Andre, 2026-12-31). It has libvterm inside, which turns the codes into cells, and keys and mouse into codes.
+- **A program finds its terminal by a variable in `env`**, `TERMINAL=/dev/screen/pty1` (2026-12-31, Claude's proposal, Andre agreed). The terminal gives it to the shell, and the rest inherit it, as `PATH`. A call of our C library reads it, and the POSIX layer can make `/dev/tty` from it. Rejected: the kernel remembering each program's pty, as Linux does: it can't be lost or wrong, but it is one more thing in the kernel.
 
 Open:
 - What init's setting has now that a terminal is between init and the shell ("Init", above): perhaps the terminal, with the shell as its argument. Also what init sees when the shell ends or falls: perhaps the terminal ends with it.
-- How a program knows its terminal. Claude's proposal, asked on 2026-12-31: a variable in `env`, `TERMINAL=/dev/screen/pty1`, inherited as `PATH`, which a call of our C library reads. The other way: a field in the description that starts a program, kept by the kernel.
 - How a pty is created, and when it ends.
 - How much text above the screen is kept.
 
