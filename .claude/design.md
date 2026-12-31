@@ -496,14 +496,17 @@ What Andre wants from it (2026-12-31; the interview isn't done):
 - What a stream carries has a format that the kernel leaves free. The library closes it: numbers come as `int`, not as text, and a command is an enum with its parameters. Andre's example: in place of opening a resource, writing `stop 24` and closing it, one call with `stop` as an enum and 24 as an `int`.
 - Where it makes sense to keep the resource open, the library opens it and gives a pointer, which the program uses and then closes, with the same types.
 - The groups (Claude's proposal, Andre agreed; threads moved by Andre, since they are inside one program), each with its own header and its name at the start of its functions, after `b2h_`:
-  - **The basics**: files and folders; settings; the program itself (arguments, input and output, being asked to stop); its threads.
+  - **The basics**: settings; the program itself (arguments, input and output, being asked to stop); its threads.
   - **Other programs**: starting, stopping, pausing and waiting for them; communication (messages, shared memory).
   - **Devices**: keyboard and mouse; sound; screen (after its module, 14.9); network, with Wi-Fi; Bluetooth; the small ones (clock, power, random, log).
 - What exists once (`/dev/random`, the keyboards joined in one) takes no "which one"; what can be several (cards, network interfaces, paired devices, chips, programs) takes which one as the first parameter (Andre raised it; the rule is Claude's proposal, Andre agreed). If something single gets a second one, the old function stays for the main one, and a new one takes which.
-- **Files and folders** (2026-12-31, Claude's proposal, Andre agreed; later that day he moved the whole file in one call to the higher library). Three situations:
-  - An open file, with a pointer: read a piece, write, add at the end, go to a position. Line by line is of the higher library (Andre, Claude's pick, 2026-12-31), since the kernel gives only pieces of bytes, and a line needs several steps and memory for what is left over.
-  - The file from outside, one call for each: copy, move, rename, remove, whether it exists, its size and date.
-  - Folders: create one, and list it. Each item comes as a struct with name, type (an enum: file, folder, link), size and date, in place of the keys of a database.
+- **Resources: `res2h`, in place of the group of files** (Andre, 2026-12-31). A program deals with resources, and a file is only one kind, so what was agreed for files is in the library below, for any resource. What works the same on any path is in `res2h`; what knows what the thing is, in `base2h`.
+  - Opening and closing, as a stream, a block or a database, and getting what the parent handed over; reading, writing and the rest of each type. These are the kernel's calls as C functions, which today are in `test/programs/resources.c`.
+  - By path, one call each: move (and rename), copy, remove, whether it exists, its type, size and date (Claude's proposal but for move and copy, Andre agreed).
+  - Any open resource: wait, save now, lock and unlock, information (Claude's proposal, Andre agreed).
+  - Creating a stream, a block, a database or a link, one call each (Claude's proposal, Andre agreed). A file is created by opening it.
+  - There are no folders in it (Andre): to `res2h` a folder is only a database.
+  - Line by line is of the higher library (Andre, Claude's pick), since the kernel gives only pieces of bytes, and a line needs several steps and memory for what is left over.
 - **Starting programs** (2026-12-31, Claude's proposal, Andre agreed): three functions, by the rule above. Create a pipe; start a program with its parameters, and say where its input comes from and where its output goes (without that, they are the caller's); wait for it to end, which gives its result. The shell (11.10) joins them. The cost: who uses a pipe must remember to close its own ends, or the next program waits forever. Replaces, the same day, one call that did it all.
 - **Being asked to stop** (2026-12-31, Claude's proposal, Andre agreed): both sides are on `signals`, and no program sees its text.
   - All about signals should be somewhat like Unix (Andre). A program has three ways (Claude's proposal, Andre agreed):
@@ -537,10 +540,11 @@ What Andre wants from it (2026-12-31; the interview isn't done):
   - all the addresses of a name, not only the first;
   - whether a stream is made as a pipe, in `/shared` or in the program's own `shared`.
 - **The whole library is made at once** (Andre, 2026-12-31), all groups, since everything else will depend on it. Each group gets a test program that calls all its functions, for Andre to try on the bench: one that plays each function of the sound, for example. Rejected: each group when an application needs it (Claude's pick). The screen's group still waits for its module (14.9).
-  - One task for each group, one right after the other (Claude's proposal, Andre agreed): the resource library first, then files and folders, then starting and stopping programs, then the rest. So the first shell (11.10) can begin before the sound and the network are ready. `/planning 9.1` makes the tasks.
+  - One task for each group, one right after the other (Claude's proposal, Andre agreed): the resource library first, then starting and stopping programs, then the rest. So the first shell (11.10) can begin before the sound and the network are ready. `/planning 9.1` makes the tasks.
 
 Open:
 - The group of the screen, after its module (14.9).
+- **Folders**: creating one, and listing it with a struct for each item (name, type, size, date), was agreed for the group of files, and `res2h` has no folders. Claude's proposal, not agreed yet: in `base2h`.
 - **The higher library** (Andre: this one is low-level, in files too, and another gives the higher level). So far it has: a whole file read or written in one call, the writing safe against a power cut (into a temporary file, which takes the old one's place at the end; both must fit on the card meanwhile), reading a file line by line, and playing a sound file without waiting. No task yet. Perhaps with the libraries of section 10, such as `audiofile` (10.7).
 - To check by the rule of the thin layer: a setting with its default.
 - **Settings.** Claude's proposal, not agreed yet (to go through with the text on a screen, not by voice):
