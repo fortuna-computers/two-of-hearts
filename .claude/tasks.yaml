@@ -110,7 +110,9 @@
       needs_user: Postponed; it can't be done without Andre
       later: true
     - id: "7.30"
-      title: "The terminal: codes and keys on top of the text mode of `graphics`, for the shell, and later for the window manager's terminal window"
+      title: "The terminal, a program with libvterm, in full screen: shows the shell in the text mode and gives it the keys"
+      designed: true
+      design: .claude/design.md
       model: opus
       needs: ["8.2", "9.1", "14.17"]
     - id: "7.31"
@@ -314,6 +316,8 @@
       needs: ["7.8", "7.10", "14.2", "14.17"]
     - id: "14.17"
       title: "The module `screen`, first part: `/dev/screen/text`, where a program writes characters in the text mode"
+      designed: true
+      design: .claude/design.md
       model: opus
       needs: ["14.4", "14.5"]
     - id: "14.10"

@@ -614,9 +614,7 @@ What shows a text program's output and gives it the keys (7.30). In discussion s
 - **The terminal opens what its argument says, and ends when that ends, with the same result** (2026-12-31, Claude's proposal, Andre agreed). So it isn't tied to the first shell, a window can open `terminal edit notes.txt`, and init's rules for a shell that ends or falls hold as they are. The cost: the text on the screen goes with it, so init shows the reason of a crash.
 - **Ctrl-C** (2026-12-31, Claude's proposal, Andre agreed): the shell writes in the pty's `settings` the numbers of the programs in front, such as `foreground = [14, 15]` for `ls | more`, and the terminal sends "stop" to the `signals` of each. With the list empty, Ctrl-C goes to the shell as a key, which clears the line. An editor that wants the key says so in `settings`. It is Linux's foreground group, without the kernel. Rejected: the terminal telling the shell, which stops its programs; each shell would have to listen while it waits.
 - **libvterm from the start** (2026-12-31, Claude's proposal, Andre agreed). Why: nothing is thrown away, and it doesn't delay the shell, since our C library waits for the standard one (8.2) too. Rejected: a small interpreter of ours first, with about 15 codes.
-
-Open:
-- Smaller choices, Claude's proposal, asked on 2026-12-31, not agreed yet:
+- **Smaller choices** (2026-12-31, Claude's proposal, Andre agreed):
   1. The terminal keeps the last 1,000 lines that left the screen, about 540 KB of PSRAM at 135 columns (by calculation). Shift+PageUp, Shift+PageDown and the mouse wheel go through them.
   2. The terminal does the echo and the editing of a line (Backspace, Ctrl-U, Ctrl-D for the end) for programs that read whole lines. The shell reads keys, since it edits its own line.
   3. `TERM=xterm-256color` in `env`. In the text mode the 256 colors become the nearest of the 16.
@@ -624,6 +622,11 @@ Open:
   5. No Ctrl-Z for now.
   6. When kshell closes, the module `screen` shows the text again from its own copy of the grid, and the terminal notices nothing.
   7. 7.30 is only the terminal in full screen. The one in a window comes with the window manager, from the same core.
+
+For planning:
+- `/dev/screen/text` (14.17): what puts the screen in the text mode and takes it out (perhaps opening and closing it), what a second program that opens it gets, and whether the cursor and the size in characters are in `/dev/screen/settings`.
+- The names of the keys in a pty's `settings` for an editor that wants Ctrl-C.
+- libvterm is a new library in the repository: its version and license, checked when it is brought.
 
 ### POSIX layer
 
