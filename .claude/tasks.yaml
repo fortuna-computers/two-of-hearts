@@ -214,6 +214,8 @@
       title: "C compiler"
     - id: "9.4"
       title: "Aseembler"
+    - id: "9.5"
+      title: "Linker"
 - id: "10"
   title: Program libraries
   subtasks:
