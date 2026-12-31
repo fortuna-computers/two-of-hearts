@@ -4,7 +4,8 @@ The kernel on the board, a Waveshare ESP32-P4-Nano. It is the same `kernel/` as 
 [emulator](emulator.md), over the Nano's version of the
 [platform interface](platform.md), in `platform/nano/`. That version uses FreeRTOS and the
 rest of ESP-IDF. So far its only drivers are those of the
-[I2C bus](#the-i2c-bus), the [sound](#sound), the [clock](#the-clock), the [NVRAM](#nvram), the [USB port](#usb), the
+[I2C bus](#the-i2c-bus), the [sound](#sound), the [clock](#the-clock), the [NVRAM](#nvram), the [monitor](#graphics),
+the [USB port](#usb), the
 [microSD card](#the-microsd-card), the [network](#network) and the [C6](#the-c6), the chip with the
 radio.
 
@@ -170,7 +171,7 @@ speaker's amplifier. `platform/nano/es8311.c` sets the codec up over the
 | GPIO 53 | the amplifier, on when high |
 
 - **The signal to the codec never stops**, with silence when nothing plays. `sound_set_playing`
-  only switches the amplifier. The clocks come from the 160 MHz, since the video needs the APLL.
+  only switches the amplifier. The clocks come from the 160 MHz, since the [video](#graphics) needs the APLL.
 - **Buffers.** `sound_play` copies the piece into one of 7 buffers, which the DMA plays in a circle.
   An interrupt at the end of each one tells the module that a piece ended or was missing. The DMA
   reads the start of a buffer up to 0.4 ms early, so a piece that comes in the last 0.6 ms of a gap
@@ -415,6 +416,67 @@ in the flash partition `nvs`, with IDF's library NVS. They stay after a reset, a
   removed, and comes back empty. The key of [`/settings/secrets`](settings.md#the-secrets) is one of them.
 
 The board's tests use this same partition, with names that begin with `test-`, and remove them.
+
+## Graphics
+
+The driver `graphics` gives a picture on the VGA monitor, through
+[`graphics.h`](drivers.md#graphicsh). `platform/nano/video.c` makes the signal, with IDF's driver of
+the RGB panel, and `platform/nano/graphics.c` is the driver, with the modes, the pictures and the
+copies.
+
+| Mode | Lines, frames | Pixel clock |
+|---|---|---|
+| 960x540 | 33.75 kHz, 60.05 Hz: half of the timing of 1920x1080 | 37.125 MHz, from the APLL |
+| 800x600 | 37.88 kHz, 60.32 Hz: VESA's | 40 MHz, from the 160 MHz |
+
+Both have 256 colors, a framebuffer, one or two pictures and a palette that changes. There is no
+`graphics_fill`, no game rectangle and no text mode yet, so [kshell](../user/kshell.md#screen) shows only
+in the terminal; of the text mode's calls only `graphics_close_text` is there, by which kshell
+learns that no mode was set. The signal begins with the first mode, which kshell sets at the start: a
+black picture.
+
+- **The picture** is in the PSRAM, one byte per pixel. Its colors have 12 bits, 4 for each of red, green
+  and blue, one pin for each bit. An interrupt looks the colors up, 10 lines at a time, into two
+  buffers in the internal memory (38 KB at 960x540, 32 at 800x600), which the DMA sends in turns. A new
+  palette or picture shows from the next frame on; several changes within one frame add up.
+- **Core 1** has that interrupt, and nothing else of the kernel's. Each 10 lines take up to about
+  three quarters of their time, and up to 92% while copies run without a pause. The events come from
+  the driver's thread, on core 0. A frame's event is left out if a change came too late for that
+  frame: the event of the next one says that it shows.
+- **Copies** are made by the processor, in the driver's thread: 8 KB, then a rest of a millisecond
+  or two, so the whole screen takes about 130 ms. At full speed they would take the PSRAM from the
+  video. For the same reason a new mode clears its pictures slowly while another one shows.
+- **What the monitor accepts** comes from its description, the EDID, read over the [I2C bus](#the-i2c-bus)
+  each time that the modes are asked for. 960x540 is accepted by a monitor that prefers a 16:9 size and
+  whose limits include its two frequencies. Without a monitor, or with one that doesn't say, it is
+  `MONITOR_UNKNOWN`. 800x600 is never refused, since something has to be shown. The log has the preferred size
+  and the two answers, the first time and when they change. A monitor changed later keeps the mode.
+- **A picture out of its place.** When an interrupt is lost, the picture stays shifted. The driver sees
+  that the first lines after a frame's start aren't the usual ones, and starts the signal again, at most once a
+  second. The log says so the first time, and `video_restarts` counts them.
+- **If the video doesn't start or stops**, `graphics_set_mode` answers `ERROR_NO_ANSWER`, or
+  `ERROR_NO_MEMORY` if the internal memory isn't enough for the two buffers. The old mode is then gone too, and the
+  driver asks for its restart.
+- **After a kernel crash** no interrupt comes, so the monitor shows the same 20 lines again and again.
+- **The supply** of two color pins, GPIO 47 and 48, is the card's, LDO 4. Both drivers take it and neither gives it
+  back. When the driver stops, all 14 pins stay at 0 V.
+
+`show graphics` has the values, since the mode was set except the last one:
+
+| Value | |
+|---|---|
+| `width`, `height` | of the picture; 0 if no mode was set |
+| `frames`, `lost_frames` | whole ones, and those without some of their lines |
+| `late_buffers` | times that 10 lines weren't ready when their turn came: the monitor showed older ones |
+| `slowest_buffer` | the most that 10 lines took, in % of their time |
+| `video_restarts` | pictures out of place, since the driver started |
+
+`do graphics test_picture 960`, or `800`, sets that mode and shows a picture to look at
+(`platform/nano/test-picture.c`), until the next mode: a border of 1 pixel, which must be complete; ramps of
+red, green, blue and gray; lines of 1 pixel, upright and flat, which must be even; and a circle, which
+must be round. The module isn't told that its framebuffer is gone.
+
+The test `graphics-nano` reads the signal back on the same pins, so it needs no monitor.
 
 ## USB
 

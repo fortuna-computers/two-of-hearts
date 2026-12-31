@@ -593,7 +593,8 @@ a [text mode](#the-text-mode). Windows, the fonts of the picture and the mouse p
 the layers above. The video may be a separate
 chip whose framebuffer the CPU can't reach, so the address of the framebuffer, two pictures
 and a palette that changes are each there only where the hardware has them: each
-[mode](#graphicsmode) says so.
+[mode](#graphicsmode) says so. What each platform has: [emulator](emulator.md#screen),
+[Nano](nano.md#graphics).
 
 Calls: [`graphics_modes`](#graphics_modes), [`graphics_set_mode`](#graphics_set_mode),
 [`graphics_show_picture`](#graphics_show_picture),

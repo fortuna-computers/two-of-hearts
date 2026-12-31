@@ -10,6 +10,7 @@ Driver *const platform_drivers[] = {
     &sound_driver.common,
     &rtc_driver.common,
     &nvram_driver.common,
+    &graphics_driver.common, /* before the network and the radio, which leave little internal memory */
     &network_driver.common, /* before c6, whose library uses the same event loop of IDF */
     &usb_driver,
     &usb_keyboard_driver.common,

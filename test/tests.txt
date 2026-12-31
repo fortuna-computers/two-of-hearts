@@ -177,6 +177,7 @@ network-names       test/kernel/network-names.c         fresh
 interfaces          test/nano/interfaces.c              fresh
 i2c                 test/nano/i2c.c                     fresh
 i2c-module-nano     test/nano/i2c-module.c              fresh
+graphics-nano       test/nano/graphics.c                fresh
 sound               test/nano/sound.c                   fresh
 audio-speed         test/nano/audio-speed.c             fresh
 rtc                 test/nano/rtc.c                     reset

@@ -8,6 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "devices/graphics.h"
 #include "devices/i2c.h"
 #include "devices/network.h"
 #include "devices/nvram.h"
@@ -169,6 +170,7 @@ extern I2cDriver i2c_bus_driver;
 extern RtcDriver rtc_driver;
 extern NvramDriver nvram_driver;
 extern SoundDriver sound_driver;
+extern GraphicsDriver graphics_driver;
 extern NetworkDriver network_driver;
 
 /* Once, before drivers_start. */
@@ -176,6 +178,7 @@ void i2c_bus_init(void);
 void rtc_driver_init(void); /* IDF has an rtc_init */
 void nvram_init(void);
 void sound_driver_init(void);
+void graphics_init(void);
 void network_init(void);
 
 /* i2c_exchange, for the drivers of the chips on the bus. From threads only; many at once take
@@ -184,6 +187,7 @@ Error i2c_bus_exchange(uint8_t address, const void *out, size_t out_size, void *
                        size_t in_size);
 
 #define CODEC_ADDRESS 0x18 /* the sound chip, on that bus */
+#define MONITOR_ADDRESS 0x50 /* the monitor's description, the EDID */
 
 /* ---- Threads and crashes ---- */
 

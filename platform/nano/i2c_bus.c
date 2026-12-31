@@ -19,8 +19,6 @@
 #define SPARE_MS 50         /* beyond the time that the bytes take, before IDF gives up */
 #define LATE_US 10000       /* a refused byte is known at once; what fails later was a timeout */
 
-#define MONITOR_ADDRESS 0x50 /* its description, the EDID */
-
 #define ADDRESS_MAX 0x7F
 /* The addresses outside these are reserved. */
 #define SCAN_FIRST 0x08

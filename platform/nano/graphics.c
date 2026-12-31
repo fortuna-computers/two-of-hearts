@@ -1,0 +1,592 @@
+/* The driver graphics: the modes, what the monitor says of them, the pictures in the PSRAM, and the
+ * copies, which a thread makes in small pieces. video.c makes the signal.
+ * Full description: doc/internals/nano.md "Graphics" */
+#include "devices/graphics.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "edid.h"
+#include "esp_heap_caps.h"
+#include "esp_ldo_regulator.h"
+#include "log.h"
+#include "nano.h"
+#include "platform.h"
+#include "test-picture.h"
+#include "video.h"
+
+#define STACK 8192 /* the module's event functions run on it */
+#define FRAME_MS 100 /* a frame takes 17 */
+
+/* At full speed the processor leaves the video too little of the PSRAM, and the picture shifts. So a
+ * piece of this size, and then a rest. */
+#define PIECE_BYTES 8192
+#define REST_MS 1
+/* What a line costs beside its own bytes: with narrow rectangles most of what the PSRAM moves is the
+ * rest of the cache's lines. */
+#define LINE_BYTES 128
+
+#define REPAIR_US 1000000 /* at most one in this time */
+
+/* The supply of GPIO 47 and 48, which it shares with the card. Never given back, as in sd.c. */
+#define LDO_CHANNEL 4
+#define LDO_MV 3300
+
+#define NANO_MODE(w, h)                                                           \
+    { .width = (w), .height = (h), .colors = VIDEO_COLORS, .framebuffer = true,   \
+      .two_pictures = true, .changes_palette = true }
+
+static const GraphicsMode mode_list[] = {
+    [VIDEO_960X540] = NANO_MODE(960, 540),
+    [VIDEO_800X600] = NANO_MODE(800, 600),
+};
+#define MODES (sizeof mode_list / sizeof mode_list[0])
+
+typedef struct {
+    enum { JOB_NONE, JOB_COPYING, JOB_DONE /* its event wasn't sent yet */ } state;
+    const uint8_t *from; /* where the rest begins, as `to` */
+    uint8_t *to;
+    uint32_t from_bytes_per_line;
+    unsigned width, lines;
+    int transparent;
+    uint64_t rest_until_us;
+} Job;
+
+static Lock graphics_lock; /* covers all below, and the calls to video.c; never held during an event */
+static esp_ldo_channel_handle_t ldo;
+static bool running;             /* between start and stop */
+static const GraphicsMode *mode; /* NULL until the first graphics_set_mode */
+static Framebuffer framebuffer;
+static Job job;
+static Device *device;
+static Thread *thread;  /* NULL when it isn't running */
+static Thread *stopper; /* waits for the thread to end, or NULL */
+static uint64_t repaired_us; /* 0: never, since the driver started */
+static MonitorSays monitor;  /* what the log has said of it */
+static enum { MONITOR_NOT_ASKED, MONITOR_SILENT, MONITOR_UNREADABLE, MONITOR_READ } monitor_state;
+static bool memory_told;
+
+/* For the values. */
+static unsigned width, height, restarts;
+static VideoCounts counts;
+
+/* A rest of whoever calls. Not thread_sleep, which would take a wake-up that the caller, perhaps a
+ * module's thread, is waiting for. */
+static void rest(void)
+{
+    vTaskDelay(pdMS_TO_TICKS(REST_MS));
+}
+
+/* ---- The thread: frames, copies and repairs ---- */
+
+static void copy_line(uint8_t *to, const uint8_t *from, unsigned count, int transparent)
+{
+    if (transparent == NO_TRANSPARENT) {
+        memmove(to, from, count);
+        return;
+    }
+    for (unsigned x = 0; x < count; x++)
+        if (from[x] != transparent)
+            to[x] = from[x];
+}
+
+/* With the lock held. */
+static void copy_piece(void)
+{
+    for (unsigned bytes = 0; job.lines > 0 && bytes < PIECE_BYTES; job.lines--) {
+        copy_line(job.to, job.from, job.width, job.transparent);
+        job.from += job.from_bytes_per_line;
+        job.to += framebuffer.bytes_per_line;
+        bytes += job.width + LINE_BYTES;
+    }
+    job.rest_until_us = time_now_us() + REST_MS * 1000;
+    if (job.lines == 0)
+        job.state = JOB_DONE;
+}
+
+/* With the lock held. The way out when an interrupt was lost, since IDF's driver has none. */
+static void repair(void)
+{
+    uint64_t now_us = time_now_us();
+
+    if (repaired_us != 0 && now_us - repaired_us < REPAIR_US)
+        return;
+    repaired_us = now_us;
+    if (restarts++ == 0)
+        log_error("graphics", "the picture was out of place: starting the signal again. From now on "
+                  "only counted, in video_restarts");
+    video_stop();
+    if (video_start((VideoSignal)(mode - mode_list)) != OK)
+        driver_ask_restart(&graphics_driver.common);
+}
+
+/* With the lock held, once in each frame. */
+static void look_at_video(void)
+{
+    video_read_counts(&counts);
+    if (video_is_shifted())
+        repair();
+}
+
+static void run_graphics(void *arg)
+{
+    unsigned seen = video_frame();
+
+    (void)arg;
+    lock(&graphics_lock);
+    while (!stopper) {
+        unsigned frame = video_frame();
+
+        if (job.state == JOB_DONE) {
+            job.state = JOB_NONE;
+            unlock(&graphics_lock);
+            graphics_drawn_event(device);
+        } else if (frame != seen) {
+            seen = frame;
+            if (mode)
+                look_at_video();
+            /* A change that came after the frame began isn't in it, and the module would take the
+             * event for its sign. The next frame has it, and an event. */
+            bool complete = mode && !video_change_waits();
+            unlock(&graphics_lock);
+            if (complete)
+                graphics_frame_event(device);
+        } else if (job.state == JOB_COPYING && time_now_us() >= job.rest_until_us) {
+            copy_piece();
+            unlock(&graphics_lock);
+        } else {
+            uint32_t ms = job.state == JOB_COPYING ? REST_MS : FOREVER;
+            unlock(&graphics_lock);
+            thread_sleep(ms); /* the next frame ends it too */
+        }
+        lock(&graphics_lock);
+    }
+    thread = NULL;
+    thread_wake(stopper);
+    unlock(&graphics_lock);
+}
+
+/* ---- The monitor ---- */
+
+static const char *answer_text(MonitorAnswer answer)
+{
+    static const char *const texts[] = { [MONITOR_UNKNOWN] = "it doesn't say",
+                                         [MONITOR_ACCEPTS] = "accepted",
+                                         [MONITOR_REFUSES] = "refused" };
+    return texts[answer];
+}
+
+/* The first time, and when the answer changes. Never the serial number. */
+static void tell_monitor(int state, const MonitorSays *says)
+{
+    lock(&graphics_lock);
+    bool same = monitor_state == state && monitor.wide == says->wide &&
+                monitor.normal == says->normal && monitor.width == says->width &&
+                monitor.height == says->height;
+    monitor_state = state;
+    monitor = *says;
+    unlock(&graphics_lock);
+    if (same)
+        return;
+    if (state == MONITOR_SILENT)
+        log_info("graphics", "no monitor answers");
+    else if (state == MONITOR_UNREADABLE)
+        log_info("graphics", "the monitor's description is damaged");
+    else
+        log_info("graphics", "the monitor prefers %ux%u; 960x540: %s; 800x600: %s", says->width,
+                 says->height, answer_text(says->wide), answer_text(says->normal));
+}
+
+static void ask_monitor(MonitorSays *says)
+{
+    uint8_t block[EDID_SIZE], from = 0;
+    Error e = i2c_bus_exchange(MONITOR_ADDRESS, &from, 1, block, sizeof block);
+    bool good = edid_read(e == OK ? block : NULL, says);
+
+    tell_monitor(good ? MONITOR_READ : e == OK ? MONITOR_UNREADABLE : MONITOR_SILENT, says);
+}
+
+static Error list_modes(Device *d, GraphicsMode *list, unsigned size, unsigned *count)
+{
+    MonitorSays says;
+
+    (void)d;
+    ask_monitor(&says);
+    for (unsigned i = 0; i < size && i < MODES; i++) {
+        list[i] = mode_list[i];
+        list[i].monitor = i == VIDEO_960X540 ? says.wide : says.normal;
+    }
+    *count = MODES;
+    return OK;
+}
+
+/* ---- The mode ---- */
+
+static size_t picture_size(const GraphicsMode *m)
+{
+    return (size_t)m->width * m->height;
+}
+
+static const GraphicsMode *find_mode(uint16_t w, uint16_t h, uint16_t colors)
+{
+    for (unsigned i = 0; i < MODES; i++)
+        if (mode_list[i].width == w && mode_list[i].height == h && mode_list[i].colors == colors)
+            return &mode_list[i];
+    return NULL;
+}
+
+/* All 0, or NULL without memory. */
+static uint8_t *new_pictures(size_t size)
+{
+    uint8_t *pixels = mem_alloc(size);
+
+    lock(&graphics_lock);
+    bool on_screen = mode != NULL; /* the mode before this one */
+    unlock(&graphics_lock);
+    for (size_t done = 0; pixels && done < size; done += PIECE_BYTES) {
+        memset(pixels + done, 0, size - done < PIECE_BYTES ? size - done : PIECE_BYTES);
+        if (on_screen)
+            rest();
+    }
+    return pixels;
+}
+
+/* Until a frame has taken the last change, so that nothing reads the picture before it. */
+static bool wait_for_frame(void)
+{
+    unsigned before = video_frame();
+
+    for (unsigned ms = 0; ms < FRAME_MS && video_frame() == before; ms++)
+        vTaskDelay(pdMS_TO_TICKS(1));
+    return video_frame() != before;
+}
+
+static void tell_memory(void)
+{
+    if (!memory_told)
+        log_info("graphics", "with the video, %u KB of the internal memory are free",
+                 (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
+    memory_told = true;
+}
+
+/* With the lock held. pixels: its pictures, which are the driver's from here on, also on an error.
+ * On one the signal is gone and the driver asks for its restart; until then the old framebuffer stays,
+ * since the module may be drawing there. */
+static Error change_mode(const GraphicsMode *wanted, unsigned pictures, uint8_t *pixels)
+{
+    const VideoSignal video_signal = (VideoSignal)(wanted - mode_list);
+    Error e = OK;
+
+    /* What is left of a copy would be thrown away. */
+    if (job.state == JOB_COPYING)
+        job.state = JOB_DONE;
+
+    if (mode == wanted) {
+        video_new_picture(pixels);
+        if (!wait_for_frame()) {
+            log_error("graphics", "the video has stopped");
+            video_stop();
+            e = ERROR_NO_ANSWER;
+        }
+    } else {
+        video_stop();
+        video_new_picture(pixels);
+        e = video_start(video_signal);
+    }
+    if (e != OK) {
+        mem_free(pixels);
+        driver_ask_restart(&graphics_driver.common);
+        return e;
+    }
+
+    mem_free(framebuffer.pixels);
+    framebuffer = (Framebuffer){
+        .pixels = pixels,
+        .second = pictures == 2 ? pixels + picture_size(wanted) : NULL,
+        .bytes_per_line = wanted->width,
+    };
+    mode = wanted;
+    width = wanted->width;
+    height = wanted->height;
+    tell_memory();
+    return OK;
+}
+
+/* draw, or NULL, runs with the lock held, before anybody else can use the new mode. */
+static Error open_mode(const GraphicsMode *wanted, unsigned pictures, void (*draw)(void),
+                       Framebuffer *out)
+{
+    uint8_t *pixels = new_pictures(picture_size(wanted) * pictures);
+
+    if (!pixels)
+        return ERROR_NO_MEMORY;
+    lock(&graphics_lock);
+    Error e = ERROR_GONE;
+    if (running)
+        e = change_mode(wanted, pictures, pixels);
+    else
+        mem_free(pixels);
+    if (e == OK) {
+        if (draw)
+            draw();
+        *out = framebuffer;
+    }
+    unlock(&graphics_lock);
+    return e;
+}
+
+static Error set_mode(Device *d, uint16_t w, uint16_t h, uint16_t colors, unsigned pictures,
+                      Framebuffer *out)
+{
+    const GraphicsMode *wanted = find_mode(w, h, colors);
+
+    (void)d;
+    if (!wanted || pictures < 1 || pictures > 2)
+        return ERROR_BAD_REQUEST;
+    return open_mode(wanted, pictures, NULL, out);
+}
+
+/* ---- The other calls ---- */
+
+/* With the lock held. NULL if there is no such picture. */
+static uint8_t *find_picture(unsigned picture)
+{
+    if (!mode || picture > 1)
+        return NULL;
+    return picture == 0 ? framebuffer.pixels : framebuffer.second;
+}
+
+static Error show_picture(Device *d, unsigned picture)
+{
+    (void)d;
+    lock(&graphics_lock);
+    const uint8_t *pixels = find_picture(picture);
+    if (pixels)
+        video_show(pixels);
+    unlock(&graphics_lock);
+    return pixels ? OK : ERROR_BAD_REQUEST;
+}
+
+/* The nearest of 16 levels, as in the emulator. */
+static uint16_t to_4_bits(uint8_t c)
+{
+    return (uint16_t)((c * 15 + 127) / 255);
+}
+
+/* To 0x0RGB. */
+static void convert(uint16_t *to, const Color *from, unsigned count)
+{
+    for (unsigned i = 0; i < count; i++)
+        to[i] = (uint16_t)(to_4_bits(from[i].red) << 8 | to_4_bits(from[i].green) << 4 |
+                           to_4_bits(from[i].blue));
+}
+
+static Error set_palette(Device *d, unsigned first, unsigned count, const Color *colors)
+{
+    uint16_t converted[VIDEO_COLORS];
+
+    (void)d;
+    if (count > VIDEO_COLORS || first > VIDEO_COLORS - count)
+        return ERROR_BAD_REQUEST;
+    convert(converted, colors, count);
+    lock(&graphics_lock);
+    bool good = mode != NULL;
+    if (good)
+        video_set_colors(first, count, converted);
+    unlock(&graphics_lock);
+    return good ? OK : ERROR_BAD_REQUEST;
+}
+
+/* With the lock held. */
+static bool is_inside(const Rectangle *r)
+{
+    return mode && r->x + r->width <= mode->width && r->y + r->height <= mode->height;
+}
+
+static Error copy(Device *d, const uint8_t *from, uint32_t from_bytes_per_line, unsigned picture,
+                  const Rectangle *to, int transparent)
+{
+    (void)d;
+    if (transparent < NO_TRANSPARENT || transparent >= VIDEO_COLORS)
+        return ERROR_BAD_REQUEST;
+    lock(&graphics_lock);
+    uint8_t *pixels = find_picture(picture);
+    bool good = pixels && job.state == JOB_NONE && is_inside(to);
+    if (good) {
+        job = (Job){
+            .state = to->width > 0 && to->height > 0 ? JOB_COPYING : JOB_DONE,
+            .from = from,
+            .to = pixels + to->y * framebuffer.bytes_per_line + to->x,
+            .from_bytes_per_line = from_bytes_per_line,
+            .width = to->width,
+            .lines = to->height,
+            .transparent = transparent,
+            .rest_until_us = job.rest_until_us, /* also between one copy and the next */
+        };
+        if (thread) /* not yet, in the module's added_event() */
+            thread_wake(thread);
+    }
+    unlock(&graphics_lock);
+    return good ? OK : ERROR_BAD_REQUEST;
+}
+
+/* There is no text mode yet (14.8), so the picture always shows. */
+static Error close_text(Device *d, bool *picture_kept)
+{
+    (void)d;
+    lock(&graphics_lock);
+    bool good = mode != NULL;
+    unlock(&graphics_lock);
+    if (good)
+        *picture_kept = true;
+    return good ? OK : ERROR_GONE;
+}
+
+/* ---- The action test_picture ---- */
+
+/* With the lock held. Unseen until the palette comes: all colors are black. */
+static void draw_test_picture(void)
+{
+    Color colors[TEST_PICTURE_COLORS];
+    uint16_t converted[TEST_PICTURE_COLORS];
+
+    for (unsigned y = 0; y < mode->height; y++) {
+        test_picture_line(framebuffer.pixels + y * framebuffer.bytes_per_line, y, mode->width,
+                          mode->height);
+        if (y % (PIECE_BYTES / mode->width) == 0)
+            rest();
+    }
+    test_picture_palette(colors);
+    convert(converted, colors, TEST_PICTURE_COLORS);
+    video_set_colors(0, TEST_PICTURE_COLORS, converted);
+}
+
+/* The module isn't told: its framebuffer is gone. */
+static Error run_test_picture(Part *part, const ValueData *arguments, char *answer, size_t size)
+{
+    uint64_t wanted_width = arguments[0].unsigned_number;
+    Framebuffer unused;
+
+    (void)part;
+    for (unsigned i = 0; i < MODES; i++)
+        if (mode_list[i].width == wanted_width)
+            return open_mode(&mode_list[i], 1, draw_test_picture, &unused);
+    snprintf(answer, size, "the width is 960 or 800");
+    return ERROR_BAD_REQUEST;
+}
+
+/* ---- Start and stop ---- */
+
+void graphics_init(void)
+{
+    lock_init(&graphics_lock);
+    video_init();
+}
+
+static void stop(void)
+{
+    lock(&graphics_lock);
+    running = false;
+    video_set_listener(NULL);
+    video_stop();
+    stopper = thread_self();
+    if (thread)
+        thread_wake(thread);
+    while (thread) {
+        unlock(&graphics_lock);
+        thread_sleep(FOREVER);
+        lock(&graphics_lock);
+    }
+    stopper = NULL;
+    unlock(&graphics_lock);
+}
+
+static Error take_supply(void)
+{
+    const esp_ldo_channel_config_t config = { .chan_id = LDO_CHANNEL, .voltage_mv = LDO_MV };
+
+    if (ldo)
+        return OK;
+    esp_err_t e = esp_ldo_acquire_channel(&config, &ldo);
+    if (e == ESP_OK)
+        return OK;
+    ldo = NULL;
+    log_error("graphics", "the supply of two color pins (LDO 4): %s", esp_err_to_name(e));
+    return ERROR_NO_ANSWER;
+}
+
+/* The signal starts with the first mode. */
+static Error start(void)
+{
+    /* The framebuffer of before a restart is freed only here: when stop() runs, the module doesn't
+     * know yet that the device is gone, and may be drawing. */
+    lock(&graphics_lock);
+    mem_free(framebuffer.pixels);
+    framebuffer = (Framebuffer){ 0 };
+    mode = NULL;
+    job = (Job){ 0 };
+    counts = (VideoCounts){ 0 };
+    width = height = restarts = 0;
+    repaired_us = 0;
+    Error e = take_supply();
+    running = e == OK;
+    unlock(&graphics_lock);
+    if (e != OK)
+        return e;
+
+    device = device_add(&graphics_driver.common, "VGA", NULL);
+    if (device) {
+        lock(&graphics_lock);
+        thread = thread_create("graphics", run_graphics, NULL, STACK, PRIORITY_HIGH);
+        bool created = thread != NULL;
+        video_set_listener(thread);
+        unlock(&graphics_lock);
+        if (created)
+            return OK;
+        device_remove(device);
+    }
+    stop();
+    return ERROR_NO_MEMORY;
+}
+
+static const Value values[] = {
+    { "width", VALUE_UNSIGNED, .where = &width, .help = "of the picture; 0: no mode was set" },
+    { "height", VALUE_UNSIGNED, .where = &height },
+    { "frames", VALUE_UNSIGNED, .where = &counts.frames, .help = "since the mode was set" },
+    { "lost_frames", VALUE_UNSIGNED, .where = &counts.lost_frames,
+      .help = "frames without some of their lines" },
+    { "late_buffers", VALUE_UNSIGNED, .where = &counts.late_buffers,
+      .help = "times that 10 lines weren't ready when their turn came" },
+    { "slowest_buffer", VALUE_UNSIGNED, .where = &counts.slowest_buffer,
+      .help = "in % of the time that 10 lines have" },
+    { "video_restarts", VALUE_UNSIGNED, .where = &restarts,
+      .help = "times that the picture was out of place, since the driver started" },
+    { 0 },
+};
+
+static const Value test_picture_arguments[] = {
+    { "width", VALUE_UNSIGNED, .min = 800, .max = 960, .help = "960 or 800" },
+    { 0 },
+};
+
+static const Action actions[] = {
+    { "test_picture", .arguments = test_picture_arguments, .run = run_test_picture,
+      .help = "shows a picture to look at, in 960x540 or 800x600, until the next mode" },
+    { 0 },
+};
+
+/* What is left out answers ERROR_NOT_SUPPORTED: fill and the game rectangle (14.7), and the text mode
+ * but for close_text, which kshell needs to find out that no mode was set (14.8). */
+GraphicsDriver graphics_driver = {
+    .common = { .part = { .name = "graphics", .lock = &graphics_lock, .values = values,
+                          .actions = actions },
+                .type = "graphics",
+                .start = start,
+                .stop = stop },
+    .modes = list_modes,
+    .set_mode = set_mode,
+    .show_picture = show_picture,
+    .set_palette = set_palette,
+    .copy = copy,
+    .close_text = close_text,
+};

@@ -2,7 +2,7 @@
 get_filename_component(NANO_ROOT ${CMAKE_CURRENT_LIST_DIR}/../.. ABSOLUTE)
 
 # The IDF components that platform/nano uses.
-set(NANO_REQUIRES bootloader_support bt esp_app_format esp_driver_gpio esp_driver_i2c esp_driver_i2s esp_driver_sdmmc esp_event esp_hal_sd esp_hal_systimer esp_hal_uart esp_hal_usb esp_hal_wdt esp_hosted esp_hw_support esp_mm esp_netif esp_partition esp_psram
+set(NANO_REQUIRES bootloader_support bt esp_app_format esp_driver_gpio esp_driver_i2c esp_driver_i2s esp_driver_sdmmc esp_event esp_hal_sd esp_hal_systimer esp_hal_uart esp_hal_usb esp_hal_wdt esp_hosted esp_hw_support esp_lcd esp_mm esp_netif esp_partition esp_psram
                   esp_system esp_timer heap lwip nvs_flash riscv sdmmc)
 
 # Adds to the component all but the two main.c. Call it after idf_component_register.
@@ -20,6 +20,8 @@ function(nano_add_kernel)
     # These make each sample of each voice and stream: the time of the other files doesn't matter so much.
     set_source_files_properties(${NANO_ROOT}/kernel/audio/synth.c ${NANO_ROOT}/kernel/audio/samples.c
                                 ${NANO_ROOT}/kernel/audio/mixer.c PROPERTIES COMPILE_OPTIONS -O2)
+    # And this one makes each pixel of the monitor's picture, in an interrupt that has to be in time.
+    set_source_files_properties(${NANO_ROOT}/platform/nano/video.c PROPERTIES COMPILE_OPTIONS -O2)
     # build/nano has version.h, which the Makefile writes.
     target_include_directories(${COMPONENT_LIB} PRIVATE
         ${NANO_ROOT}/kernel ${NANO_ROOT}/kshell ${NANO_ROOT}/platform/nano ${NANO_ROOT}/platform/shared
