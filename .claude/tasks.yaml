@@ -224,7 +224,6 @@
               planned: true
               model: opus
               needs: ["11.1.1", "11.1.2.1", "11.1.2.2"]
-              skipped: "stopped after 3 hours of work"
     - id: "11.2"
       title: "`repair`, a command of kshell: checks a FAT card and frees lost space"
       designed: true
