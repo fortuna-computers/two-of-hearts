@@ -495,7 +495,7 @@ What Andre wants from it (2026-12-31; the interview isn't done):
 - The kernel is all resources, and using one takes too much work in an application: open, read or write, close. For most things the library does it in one call.
 - What a stream carries has a format that the kernel leaves free. The library closes it: numbers come as `int`, not as text, and a command is an enum with its parameters. Andre's example: in place of opening a resource, writing `stop 24` and closing it, one call with `stop` as an enum and 24 as an `int`.
 - Where it makes sense to keep the resource open, the library opens it and gives a pointer, which the program uses and then closes, with the same types.
-- The groups (Claude's proposal, Andre agreed; threads moved by Andre, since they are inside one program), each with its own header and its name at the start of its functions:
+- The groups (Claude's proposal, Andre agreed; threads moved by Andre, since they are inside one program), each with its own header and its name at the start of its functions, after `b2h_`:
   - **The basics**: files and folders; settings; the program itself (arguments, input and output, being asked to stop); its threads.
   - **Other programs**: starting, stopping, pausing and waiting for them; communication (messages, shared memory).
   - **Devices**: keyboard and mouse; sound; screen (after its module, 14.9); network, with Wi-Fi; Bluetooth; the small ones (clock, power, random, log).
