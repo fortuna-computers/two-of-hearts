@@ -210,7 +210,8 @@ and the log has `the time is lost, until it is set`. It can't be set to a time b
 
 ## Programs
 
-`platform/nano/load.c` puts a program in memory, and `code.c`, `gate.S` and `traps.S` run, stop and pause
+`platform/nano/load.c` gives a program its memory, which the [common loader](platform.md#code_load),
+`platform/shared/load.c`, fills in, and `code.c`, `gate.S` and `traps.S` run, stop and pause
 it. A program can touch only [its own memory](#memory-protection).
 
 A program is an ELF file of 32 bits for RISC-V, linked as `make nano-tests` links those of
@@ -220,8 +221,8 @@ A program is an ELF file of 32 bits for RISC-V, linked as `make nano-tests` link
 
 All the segments go into one block of the PSRAM, with the distances between them that the file asks
 for. Then the addresses in the variables are corrected, and the code is moved from the data's cache to
-where both cores can run it. The linker must leave only corrections of the type `R_RISCV_RELATIVE`;
-any other is `CODE_NOT_A_PROGRAM`, with its number in the log. A variable can be aligned to at most
+where both cores can run it. The linker may leave corrections of the types `R_RISCV_RELATIVE`, `R_RISCV_32` and
+`R_RISCV_JUMP_SLOT`; any other is `CODE_NOT_A_PROGRAM`, with its number in the log. A variable can be aligned to at most
 128 bytes. A program linked with the compiler's own library may need another type: operations with
 `double` do, while `float` has its own instructions.
 

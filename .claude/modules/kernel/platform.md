@@ -26,13 +26,14 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `platform/pc/window.c`, `window-none.c` | The SDL3 window; what replaces it in a build without SDL3 |
 | `platform/pc/fault.c` | Faults end the program that made them, or become kernel crashes |
 | `platform/pc/test-load.c`, `platform/nano/test-load.c` | Loads a test of the kernel; on the Nano also the empty start (3.7.3.1, 3.7.3.2) |
-| `platform/pc/code.c` | Programs: load, run, stop, pause, interrupt, whose memory it is, and where one crashed |
+| `platform/pc/code.c` | Programs: their memory and its permissions, run, stop, pause, interrupt, whose memory it is, and where one crashed |
 | `platform/pc/tsan.c` | What ThreadSanitizer needs before a `siglongjmp` |
 | `platform/pc/checks.c` | The memory checks that programs call in `make test-memory` |
 | `platform/nano/platform_types.h`, `nano.h` | The Nano's locks; what its files share |
 | `platform/nano/thread.c`, `lock.c`, `memory.c`, `system.c` | The calls of the interface, on FreeRTOS and IDF |
 | `platform/nano/console.c` | The cable: writing, the interrupt that keeps 4 KB of what arrives (3.5.2) and sends the packets of `link_write` (3.3), `link_read` |
 | `platform/nano/button.c` | BOOT opens kshell |
+| `platform/shared/load.h`, `load.c` | The loader, for both platforms: the limits of the segments, copying, the corrections of each processor, finding a function by name (8.5.1) |
 | `platform/shared/elf-check.c` | Whether a file is a program of ours, for both platforms |
 | `platform/shared/given-memory.h`, `.c` | The list of what `code_add_memory` gave a program, for both platforms. The Nano's areas for it are written by `set_rule` in `code.c` and `give_area` in `traps.S` |
 | `platform/nano/load.c`, `code.c`, `gate.S`, `gate.h` | Programs: loading, running, the changes of stack (5.1.3.1), how one that crashed leaves (5.1.3.2), stops and pauses (5.1.3.3), several threads (`divide_first`, `divide_further`; 7.8.4.1) |

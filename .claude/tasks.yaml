@@ -197,11 +197,6 @@
       designed: true
       design: .claude/modules/kernel/posix.md
       subtasks:
-        - id: "8.5.1"
-          title: Our own loader puts programs in memory on both platforms, in place of Linux's in the emulator
-          planned: true
-          model: opus
-          needs: ["7.8"]
         - id: "8.5.2"
           title: The loader connects a program and its libraries
           planned: true

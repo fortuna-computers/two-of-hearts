@@ -229,13 +229,15 @@ static inline bool inside(uintptr_t p, size_t size, uintptr_t start, uintptr_t e
 
 static bool IRAM_ATTR code_contains(const Code *code, uintptr_t instruction)
 {
-    for (size_t i = 0; i < code->count; i++) {
-        const ElfSegment *s = &code->segments[i];
-        uintptr_t start = code->base + s->p_vaddr;
+    for (const CodePart *part = code->parts; part < code->parts + code->part_count; part++) {
+        for (size_t i = 0; i < part->count; i++) {
+            const ElfSegment *s = &part->segments[i];
+            uintptr_t start = part->base + s->p_vaddr;
 
-        if (s->p_type == PT_LOAD && (s->p_flags & PF_X) &&
-            inside(instruction, 1, start, start + s->p_memsz))
-            return true;
+            if (s->p_type == PT_LOAD && (s->p_flags & PF_X) &&
+                inside(instruction, 1, start, start + s->p_memsz))
+                return true;
+        }
     }
     return false;
 }
@@ -387,7 +389,7 @@ static void describe_place(const Code *code, uintptr_t instruction, CodeEnd *end
 {
     if (code_contains(code, instruction))
         snprintf(end->where, sizeof end->where, "position 0x%lx",
-                 (unsigned long)(instruction - code->base));
+                 (unsigned long)(instruction - code->parts[0].base));
     else
         snprintf(end->where, sizeof end->where, "code outside the program");
 }
@@ -584,12 +586,14 @@ size_t code_kernel_stack_used(const Code *code)
 /* The variables that only the loader fills in. */
 static bool touches_read_only(const Code *code, uintptr_t p, size_t size)
 {
-    for (size_t i = 0; i < code->count; i++) {
-        const ElfSegment *s = &code->segments[i];
-        uintptr_t start = code->base + s->p_vaddr;
+    for (const CodePart *part = code->parts; part < code->parts + code->part_count; part++) {
+        for (size_t i = 0; i < part->count; i++) {
+            const ElfSegment *s = &part->segments[i];
+            uintptr_t start = part->base + s->p_vaddr;
 
-        if (s->p_type == PT_GNU_RELRO && p < start + s->p_memsz && p + size > start)
-            return true;
+            if (s->p_type == PT_GNU_RELRO && p < start + s->p_memsz && p + size > start)
+                return true;
+        }
     }
     return false;
 }
@@ -659,13 +663,15 @@ bool code_owns_memory(const void *pointer, size_t size, bool write)
     if (given_owns(&code->given, p, size, write) ||
         (first.high > 0 && inside(p, size, first.low, first.high - SAVE_AREA)))
         return true;
-    for (size_t i = 0; i < code->count; i++) {
-        const ElfSegment *s = &code->segments[i];
-        uintptr_t start = code->base + s->p_vaddr;
+    for (const CodePart *part = code->parts; part < code->parts + code->part_count; part++) {
+        for (size_t i = 0; i < part->count; i++) {
+            const ElfSegment *s = &part->segments[i];
+            uintptr_t start = part->base + s->p_vaddr;
 
-        if (s->p_type == PT_LOAD && (s->p_flags & (write ? PF_W : PF_R)) &&
-            inside(p, size, start, start + s->p_memsz))
-            return !write || !touches_read_only(code, p, size);
+            if (s->p_type == PT_LOAD && (s->p_flags & (write ? PF_W : PF_R)) &&
+                inside(p, size, start, start + s->p_memsz))
+                return !write || !touches_read_only(code, p, size);
+        }
     }
     return false;
 }
@@ -997,7 +1003,7 @@ static bool find_position(const Thread *t, uintptr_t *position)
                                                   : *return_address(p) - CALL_LENGTH;
     if (!code_contains(p->code, place))
         return false;
-    *position = place - p->code->base;
+    *position = place - p->code->parts[0].base;
     return true;
 }
 

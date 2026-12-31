@@ -328,7 +328,8 @@ asked for otherwise, and a large one may not fit though there is that much free.
 
 ## code_load
 
-How the Nano does this and the next calls is in [Nano](nano.md#programs).
+How each platform does this and the next calls is in [Emulator](emulator.md#programs) and
+[Nano](nano.md#programs).
 
 ### Synopsis
 
@@ -353,7 +354,7 @@ freed afterwards. Each load is a separate copy, with its own variables. `code_un
 
 - `CODE_OK`
 - `CODE_NOT_A_PROGRAM`: anything else than a whole file made for Two of Hearts, also a Linux
-  program or library.
+  program or library. Also a program that uses a function or variable that it doesn't have; the log says which.
 - `CODE_OTHER_PLATFORM`: a program for another processor.
 - `CODE_NO_MEMORY`: its code and variables don't fit, or on the Nano the stack for its calls.
 
@@ -362,7 +363,11 @@ freed afterwards. Each load is a separate copy, with its own variables. `code_un
 
 ### Notes
 
-`code_unload` only when no thread is in it.
+- `code_unload` only when no thread is in it.
+- Both platforms use the same loader, `platform/shared/load.c`. It copies the segments and corrects the addresses in the
+  variables; nothing in the file is believed before it is checked. The platform gives the memory, and protects it afterwards.
+- The file needs the table of symbols `DT_HASH` (`-Wl,--hash-style=sysv`), where the loader finds `program_entry`.
+- Constructors (functions that a compiler marks to run before `main`) aren't run.
 
 ## code_run
 

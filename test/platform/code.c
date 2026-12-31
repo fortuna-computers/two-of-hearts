@@ -64,6 +64,18 @@ static void test_not_programs(void)
     mem_free(file);
 }
 
+static void test_undefined_function(void)
+{
+    size_t size;
+    void *file = program_file("undefined", &size);
+
+    CHECK(try_load(file, size) == CODE_NOT_A_PROGRAM); /* the first one frees what threads that ended had */
+    size_t before = mem_free_size();
+    CHECK(try_load(file, size) == CODE_NOT_A_PROGRAM);
+    CHECK(mem_free_size() == before);
+    mem_free(file);
+}
+
 static void test_too_big(void)
 {
     size_t size;
@@ -567,6 +579,7 @@ static void test_stop_after_the_end(void)
 void kernel_main(void)
 {
     test_not_programs();
+    test_undefined_function();
     test_too_big();
     test_nothing_left_behind();
     test_results();

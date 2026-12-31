@@ -15,10 +15,10 @@
 #include "devices/rtc.h"
 #include "devices/sound.h"
 
-#include "elf-check.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "given-memory.h"
+#include "load.h"
 #include "platform.h"
 
 /* Below each stack, never used in normal running: after a stack overflow the crash code goes on
@@ -115,7 +115,6 @@ struct Code {
     int (*entry)(Gate *, const void *start);
     uint8_t *block;    /* from mem_alloc, with the segments inside */
     uint8_t *kernel_stack; /* of the first thread: the spare, then KERNEL_STACK_SIZE bytes */
-    uintptr_t base;    /* add it to the file's addresses */
     /* Its memory: the code and what is only read, then the variables. Multiples of AREA_ALIGNMENT. */
     uintptr_t start, variables, end;
     atomic_int running;        /* threads in code_run */
@@ -123,8 +122,8 @@ struct Code {
     Lock giving;               /* for the changes of given, and of its part of given_areas */
     GivenList given;           /* also the stacks of the further threads */
     GivenAreas given_areas;    /* all but first_stack only with memory protection */
-    size_t count;
-    ElfSegment segments[];
+    size_t part_count;
+    CodePart parts[]; /* the program */
 };
 
 /* The most that the calls of the program's first thread have used of their stack, in bytes. */

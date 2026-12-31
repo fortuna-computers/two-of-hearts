@@ -1,10 +1,10 @@
-/* Programs: Linux's own loader puts them in memory, and signals bring their threads back. */
+/* Programs: their memory, and the signals that bring their threads back. platform/shared/load.c puts
+ * them there. */
 #include <dlfcn.h>
 #include <errno.h>
 #include <execinfo.h>
 #include <fcntl.h>
 #include <limits.h>
-#include <link.h>
 #include <poll.h>
 #include <signal.h>
 #include <spawn.h>
@@ -16,9 +16,9 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "elf-check.h"
 #include "given-memory.h"
 #include "kernel.h"
+#include "load.h"
 #include "log.h"
 #include "pc.h"
 #include "platform.h"
@@ -32,37 +32,36 @@ typedef struct {
 } UsedStack;
 
 struct Code {
-    void *library;
-    int file; /* open until the end: if its number were reused, two copies would share variables */
+    void *memory;       /* all of it, from mmap, or NULL */
+    size_t memory_size; /* in whole pages */
+    int file; /* its file, in memory, open until the end: addr2line and the PC tool read it */
     int (*entry)(Gate *, const void *start);
-    size_t memory; /* counted towards the limit */
+    size_t counted; /* towards the limit of the memory */
     uintptr_t page; /* Linux's size of a page */
-    uintptr_t base; /* add it to the file's addresses */
     Lock giving;    /* for the changes of given and stacks, never held while the program runs */
     GivenList given;
     atomic_int further; /* threads from code_thread_create that aren't over */
     UsedStack stacks[THREADS_MOST]; /* read without the lock, by checks.c for many an access */
-    size_t count;
-    ElfW(Phdr) segments[];
+    size_t part_count;
+    CodePart parts[]; /* the program */
 };
 
 /* ---- Loading ---- */
 
 /* The emulator's own header, which the linker names: programs must be for the same processor. */
-extern const ElfW(Ehdr) __ehdr_start __attribute__((visibility("hidden")));
+extern const ElfHeader __ehdr_start __attribute__((visibility("hidden")));
 
 /* Counts the segments' memory. False if it doesn't fit. */
-static bool reserve(Code *code)
+static bool reserve(Code *code, const CodePart *part)
 {
     size_t total = 0;
 
-    for (size_t i = 0; i < code->count; i++)
-        if (code->segments[i].p_type == PT_LOAD &&
-            __builtin_add_overflow(total, code->segments[i].p_memsz, &total))
-            return false;
+    for (size_t i = 0; i < part->count; i++)
+        if (part->segments[i].p_type == PT_LOAD)
+            total += part->segments[i].p_memsz; /* load_limits has seen that they are few and small */
     if (!memory_reserve(total))
         return false;
-    code->memory = total;
+    code->counted = total;
     return true;
 }
 
@@ -95,23 +94,103 @@ static void file_path(int file, char *path, size_t size)
     snprintf(path, size, "/proc/%d/fd/%d", (int)getpid(), file);
 }
 
-static CodeStatus open_library(const char *name, Code *code)
+/* The checks of make test-memory (checks.c), which GCC makes a program call. Nothing else of the emulator
+ * is for programs. */
+static void *find_check(const char *name)
 {
-    char path[48];
-    struct link_map *map;
+    return strncmp(name, "__asan_", 7) == 0 ? dlsym(RTLD_DEFAULT, name) : NULL;
+}
 
-    file_path(code->file, path, sizeof path);
-    code->library = dlopen(path, RTLD_NOW | RTLD_LOCAL);
-    if (!code->library) {
-        log_error("platform", "cannot load %s: %s", name, dlerror());
+/* The pages with these addresses of the file: from the first one's start to the last one's end. */
+static void find_pages(const Code *code, const ElfSegment *s, uintptr_t *start, uintptr_t *end)
+{
+    *start = s->p_vaddr / code->page * code->page;
+    *end = (s->p_vaddr + s->p_memsz + code->page - 1) / code->page * code->page;
+}
+
+/* False if two segments with different permissions share a page: Linux protects only whole ones. */
+static bool can_protect(const Code *code, const CodePart *part)
+{
+    for (size_t i = 0; i < part->count; i++)
+        for (size_t j = 0; j < i; j++) {
+            const ElfSegment *s = &part->segments[i], *other = &part->segments[j];
+            uintptr_t start, end, other_start, other_end;
+
+            if (s->p_type != PT_LOAD || other->p_type != PT_LOAD || s->p_memsz == 0 ||
+                other->p_memsz == 0 || s->p_flags == other->p_flags)
+                continue;
+            find_pages(code, s, &start, &end);
+            find_pages(code, other, &other_start, &other_end);
+            if (start < other_end && other_start < end)
+                return false;
+        }
+    return true;
+}
+
+/* Gives each segment its permissions, once it is filled in. */
+static bool protect(const Code *code, const CodePart *part)
+{
+    for (size_t i = 0; i < part->count; i++) {
+        const ElfSegment *s = &part->segments[i];
+        uintptr_t start, end;
+        int permissions = (s->p_flags & PF_R ? PROT_READ : 0) | (s->p_flags & PF_W ? PROT_WRITE : 0) |
+                          (s->p_flags & PF_X ? PROT_EXEC : 0);
+
+        if (s->p_type != PT_LOAD || s->p_memsz == 0)
+            continue;
+        find_pages(code, s, &start, &end);
+        if (mprotect((void *)(part->base + start), end - start, permissions) != 0)
+            return false;
+    }
+    /* The variables that only the loader fills in, in whole pages. */
+    for (size_t i = 0; i < part->count; i++) {
+        const ElfSegment *s = &part->segments[i];
+        uintptr_t start = s->p_vaddr / code->page * code->page;
+        uintptr_t end = (s->p_vaddr + s->p_memsz) / code->page * code->page;
+
+        if (s->p_type == PT_GNU_RELRO && start < end &&
+            mprotect((void *)(part->base + start), end - start, PROT_READ) != 0)
+            return false;
+    }
+    return true;
+}
+
+static CodeStatus load(const char *name, const void *file, size_t size, Code *code)
+{
+    CodePart *part = &code->parts[0];
+    uintptr_t low, high;
+    CodeStatus status = load_limits(part, code->page, &low, &high);
+
+    if (status != CODE_OK)
+        return status;
+    if (!can_protect(code, part)) {
+        log_error("platform", "cannot load %s: its code and variables share a page of memory", name);
         return CODE_NOT_A_PROGRAM;
     }
-    code->entry = (int (*)(Gate *, const void *))dlsym(code->library, "program_entry");
-    if (!code->entry || dlinfo(code->library, RTLD_DI_LINKMAP, &map) != 0) {
-        log_error("platform", "cannot load %s: %s", name, dlerror());
+    if (!reserve(code, part))
+        return CODE_NO_MEMORY;
+
+    code->memory_size = (high - low + code->page - 1) / code->page * code->page;
+    void *memory = mmap(NULL, code->memory_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (memory != MAP_FAILED)
+        code->memory = memory;
+    if (!code->memory || (code->file = memory_file(name, file, size)) < 0) {
+        log_error("platform", "cannot load %s: %s", name, strerror(errno));
+        return CODE_NO_MEMORY;
+    }
+    part->base = (uintptr_t)code->memory - low;
+
+    if (!load_fill(name, part, file, find_check))
+        return CODE_NOT_A_PROGRAM;
+    code->entry = (int (*)(Gate *, const void *))load_find_function(part, "program_entry");
+    if (!code->entry)
+        return CODE_NOT_A_PROGRAM;
+    /* Out of the data's cache, for the processors where the instructions have another. */
+    __builtin___clear_cache((char *)code->memory, (char *)code->memory + code->memory_size);
+    if (!protect(code, part)) {
+        log_error("platform", "cannot load %s: %s", name, strerror(errno));
         return CODE_NOT_A_PROGRAM;
     }
-    code->base = map->l_addr;
     return CODE_OK;
 }
 
@@ -120,29 +199,23 @@ CodeStatus code_load(const char *name, const void *file, size_t size, Code **out
     ElfHeader header;
 
     check_no_irq_lock("code_load");
-    /* dlopen trusts the file, and a cut one would be a fault, so everything is checked before. */
     CodeStatus status = elf_check(file, size, __ehdr_start.e_machine, &header);
     if (status != CODE_OK)
         return status;
 
-    size_t segments_size = header.e_phnum * sizeof(ElfW(Phdr));
-    Code *code = calloc(1, sizeof *code + segments_size);
+    size_t segments_size = header.e_phnum * sizeof(ElfSegment);
+    Code *code = calloc(1, sizeof *code + sizeof(CodePart) + segments_size);
     if (!code)
         return CODE_NO_MEMORY;
+    ElfSegment *segments = (ElfSegment *)&code->parts[1];
+    memcpy(segments, (const char *)file + header.e_phoff, segments_size);
+    code->part_count = 1;
+    code->parts[0] = (CodePart){ .count = header.e_phnum, .segments = segments };
     lock_init(&code->giving);
     code->file = -1;
     code->page = (uintptr_t)sysconf(_SC_PAGESIZE);
-    code->count = header.e_phnum;
-    memcpy(code->segments, (const char *)file + header.e_phoff, segments_size);
 
-    if (!reserve(code)) {
-        status = CODE_NO_MEMORY;
-    } else if ((code->file = memory_file(name, file, size)) < 0) {
-        log_error("platform", "cannot load %s: %s", name, strerror(errno));
-        status = CODE_NO_MEMORY;
-    } else {
-        status = open_library(name, code);
-    }
+    status = load(name, file, size, code);
     if (status != CODE_OK) {
         code_unload(code);
         return status;
@@ -156,18 +229,18 @@ void code_unload(Code *code)
     check_no_irq_lock("code_unload");
     if (atomic_load(&code->further) > 0)
         kernel_crash("code_unload: a thread of the program isn't over");
-    if (code->library)
-        dlclose(code->library);
+    if (code->memory)
+        munmap(code->memory, code->memory_size);
     if (code->file >= 0)
         close(code->file);
-    memory_release(code->memory);
+    memory_release(code->counted);
     given_free(&code->given);
     free(code);
 }
 
 size_t code_memory(const Code *code)
 {
-    return code->memory;
+    return code->counted;
 }
 
 /* ---- The program's memory ---- */
@@ -182,13 +255,15 @@ static bool touches_read_only(const Code *code, uintptr_t p, size_t size)
 {
     uintptr_t page = code->page;
 
-    for (size_t i = 0; i < code->count; i++) {
-        const ElfW(Phdr) *s = &code->segments[i];
-        uintptr_t start = (code->base + s->p_vaddr) / page * page;
-        uintptr_t end = (code->base + s->p_vaddr + s->p_memsz) / page * page;
+    for (const CodePart *part = code->parts; part < code->parts + code->part_count; part++) {
+        for (size_t i = 0; i < part->count; i++) {
+            const ElfSegment *s = &part->segments[i];
+            uintptr_t start = (part->base + s->p_vaddr) / page * page;
+            uintptr_t end = (part->base + s->p_vaddr + s->p_memsz) / page * page;
 
-        if (s->p_type == PT_GNU_RELRO && p < end && p + size > start)
-            return true;
+            if (s->p_type == PT_GNU_RELRO && p < end && p + size > start)
+                return true;
+        }
     }
     return false;
 }
@@ -257,13 +332,15 @@ bool code_owns_memory(const void *pointer, size_t size, bool write)
     Code *code = t->program.code;
     if (given_owns(&code->given, p, size, write))
         return true;
-    for (size_t i = 0; i < code->count; i++) {
-        const ElfW(Phdr) *s = &code->segments[i];
-        uintptr_t start = code->base + s->p_vaddr;
+    for (const CodePart *part = code->parts; part < code->parts + code->part_count; part++) {
+        for (size_t i = 0; i < part->count; i++) {
+            const ElfSegment *s = &part->segments[i];
+            uintptr_t start = part->base + s->p_vaddr;
 
-        if (s->p_type == PT_LOAD && (s->p_flags & (write ? PF_W : PF_R)) &&
-            inside(p, size, start, start + s->p_memsz))
-            return !write || !touches_read_only(code, p, size);
+            if (s->p_type == PT_LOAD && (s->p_flags & (write ? PF_W : PF_R)) &&
+                inside(p, size, start, start + s->p_memsz))
+                return !write || !touches_read_only(code, p, size);
+        }
     }
     return in_a_stack(code, p, size); /* last: the other threads' are seldom used */
 }
@@ -350,13 +427,15 @@ static bool ask_addr2line(const Code *code, uintptr_t offset, char *answer, size
 
 static bool in_code(const Code *code, uintptr_t instruction)
 {
-    for (size_t i = 0; i < code->count; i++) {
-        const ElfW(Phdr) *s = &code->segments[i];
-        uintptr_t start = code->base + s->p_vaddr;
+    for (const CodePart *part = code->parts; part < code->parts + code->part_count; part++) {
+        for (size_t i = 0; i < part->count; i++) {
+            const ElfSegment *s = &part->segments[i];
+            uintptr_t start = part->base + s->p_vaddr;
 
-        if (s->p_type == PT_LOAD && (s->p_flags & PF_X) &&
-            inside(instruction, 1, start, start + s->p_memsz))
-            return true;
+            if (s->p_type == PT_LOAD && (s->p_flags & PF_X) &&
+                inside(instruction, 1, start, start + s->p_memsz))
+                return true;
+        }
     }
     return false;
 }
@@ -367,11 +446,11 @@ static void describe_place(const Code *code, uintptr_t instruction, char *where,
 
     if (!in_code(code, instruction))
         snprintf(where, size, "code outside the program");
-    else if (ask_addr2line(code, instruction - code->base, answer, sizeof answer) &&
+    else if (ask_addr2line(code, instruction - code->parts[0].base, answer, sizeof answer) &&
              sscanf(answer, "%63s %63s", function, line) == 2 && function[0] != '?')
         snprintf(where, size, "%s, %s", function, line);
     else
-        snprintf(where, size, "position 0x%lx", (unsigned long)(instruction - code->base));
+        snprintf(where, size, "position 0x%lx", (unsigned long)(instruction - code->parts[0].base));
 }
 
 /* Linux had to put the program's registers on its stack, for a signal, and there was no room. */
@@ -429,7 +508,7 @@ static uintptr_t find_call(const Code *code)
 
 static void set_place(ProgramState *p, uintptr_t instruction)
 {
-    atomic_store(&p->place, in_code(p->code, instruction) ? instruction - p->code->base : 0);
+    atomic_store(&p->place, in_code(p->code, instruction) ? instruction - p->code->parts[0].base : 0);
 }
 
 void code_note_place(ProgramState *p, const void *context)

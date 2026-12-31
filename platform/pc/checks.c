@@ -13,8 +13,6 @@ static inline void check_access(const volatile void *p, size_t size, bool write,
     ProgramState *program = &thread_self()->program;
     char *volatile nowhere = NULL;
 
-    if (!atomic_load(&program->in_program)) /* the loader runs a program's constructors */
-        return;
     if ((uintptr_t)p < NOWHERE_END || code_owns_memory((const void *)p, size, write))
         return;
     program->fault = (Fault){

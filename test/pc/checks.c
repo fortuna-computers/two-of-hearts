@@ -6,7 +6,7 @@
 
 #include "../programs/checked.h"
 
-int outside = 7; /* checked.c finds it by its name */
+static int outside = 7;
 
 typedef struct {
     int what;
@@ -28,6 +28,8 @@ static long answer(void *context, long number, const long args[6])
         return (long)orders->address;
     case CHECKED_ASK_STACK:
         return (long)thread_self()->program.stack_start;
+    case CHECKED_ASK_OUTSIDE:
+        return (long)&outside;
     case CHECKED_SHOW:
         atomic_store(&orders->shown, (uintptr_t)args[0]);
         while (!atomic_load(&orders->let_go))
@@ -81,9 +83,9 @@ static void check_refused(int what, void *address, const char *access, const cha
 
 static void test_outside(void)
 {
-    check_refused(WRITE_OUTSIDE, &outside, "write to", "write_outside, checked.c:40");
+    check_refused(WRITE_OUTSIDE, &outside, "write to", "write_outside, checked.c:38");
     CHECK(outside == 7);
-    check_refused(READ_OUTSIDE, &outside, "read from", "read_outside, checked.c:45");
+    check_refused(READ_OUTSIDE, &outside, "read from", "read_outside, checked.c:43");
 }
 
 static void test_sizes(void)

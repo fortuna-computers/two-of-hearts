@@ -3,10 +3,8 @@
 #include "checked.h"
 #include "program.h"
 
-/* Of the test itself, test/pc/checks.c. GCC trusts a variable used by its name, which in a real
- * program is always its own, so this one is used through a pointer. */
-extern int outside;
-static int *volatile to_outside = &outside;
+/* A variable of the test itself, test/pc/checks.c. */
+static int *volatile to_outside;
 
 extern char _end[]; /* the linker's: the end of the variables */
 
@@ -121,6 +119,7 @@ int main(void)
     long what = kernel_call(CHECKED_ASK_WHAT, 0, 0, 0, 0, 0, 0);
     void *p = (void *)kernel_call(CHECKED_ASK_ADDRESS, 0, 0, 0, 0, 0, 0);
 
+    to_outside = (int *)kernel_call(CHECKED_ASK_OUTSIDE, 0, 0, 0, 0, 0, 0);
     switch (what) {
     case WRITE_OUTSIDE:   write_outside(); break;
     case READ_OUTSIDE:    return read_outside();

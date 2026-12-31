@@ -43,16 +43,17 @@ $(addprefix $(BUILD)/,platform/pc/window.o platform/pc/speaker.o test/pc/window.
 # same address, one after the other, would be reported as threads without a lock.
 PROGRAM_CFLAGS  := -std=c17 -Wall -Wextra -Werror -g -Og -fno-omit-frame-pointer -fPIC \
                    -fvisibility=hidden -ffreestanding -fno-stack-protector -Ikernel -Ilibrary
-PROGRAM_LDFLAGS := -nostdlib -shared -Wl,-Bsymbolic -Wl,-z,now -Wl,--no-undefined
+# --hash-style: the kernel's loader reads this table of the symbols, and Linux's linker writes only GNU's by itself.
+PROGRAM_LDFLAGS := -nostdlib -shared -Wl,-Bsymbolic -Wl,-z,now -Wl,--hash-style=sysv -Wl,--no-undefined
 ifneq ($(MEMORY_CHECKS),)
-# Before each access, a call to platform/pc/checks.c. The program finds it only when loaded.
+# Before each access, a call to platform/pc/checks.c, which the program gets only when loaded.
 PROGRAM_CFLAGS  += -fsanitize=kernel-address --param asan-instrumentation-with-call-threshold=0 \
                    --param asan-stack=0 --param asan-globals=0
 PROGRAM_LDFLAGS := $(filter-out -Wl$(comma)--no-undefined,$(PROGRAM_LDFLAGS))
 endif
 # Linked into each of them.
 PROGRAM_COMMON  := $(BUILD)/test/programs/start.o $(BUILD)/test/programs/resources.o
-# checked.c can only be linked, and only makes sense, with MEMORY_CHECKS.
+# checked.c only makes sense with MEMORY_CHECKS.
 PROGRAMS := $(patsubst %.c,$(BUILD)/%.prog,$(filter-out %/start.c %/resources.c \
               $(if $(MEMORY_CHECKS),,%/checked.c),$(wildcard test/programs/*.c)))
 
@@ -73,7 +74,7 @@ $(PROGRAM_LIBRARY): $(call object,$(wildcard library/*.c)) library
 
 KERNEL   := $(call object,$(filter-out $(NOT_BUILT),\
               $(wildcard kernel/*.c kernel/audio/*.c kernel/bluetooth/*.c kernel/copy/*.c kernel/fs/*.c kernel/input/*.c kernel/input/layouts/*.c kernel/net/*.c kernel/pc-link/*.c kernel/process/*.c kernel/resolver/*.c kernel/settings/*.c kernel/utilities/*.c kshell/*.c platform/pc/*.c \
-                third_party/fatfs/*.c third_party/monocypher/*.c) platform/shared/edid.c platform/shared/elf-check.c platform/shared/given-memory.c platform/shared/text-grid.c platform/shared/tone.c))
+                third_party/fatfs/*.c third_party/monocypher/*.c) platform/shared/edid.c platform/shared/elf-check.c platform/shared/given-memory.c platform/shared/load.c platform/shared/text-grid.c platform/shared/tone.c))
 PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/graphics.c test/pc/text-grid.c test/pc/edid.c test/pc/input.c test/pc/input-stream.c test/pc/disk.c test/pc/card-folder.c test/pc/partition.c test/pc/fat.c \
               test/pc/fat-write.c test/pc/fs-saving.c test/pc/fs.c test/pc/rtc.c test/pc/nvram.c \
               test/pc/sound.c test/pc/audio.c test/pc/network.c test/pc/network-names.c test/pc/net-tcp.c test/pc/net-servers.c test/pc/net-names.c test/pc/net-udp.c test/pc/net-clock.c test/pc/net-wifi.c \
@@ -217,6 +218,10 @@ $(TESTS_MADE): $(BUILD)/emulator $(TEST_LIBRARIES) test/tests.txt test/list-test
 $(BUILD)/%.o: %.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
+
+# A program that can't be loaded: it calls a function that it doesn't have.
+$(addsuffix /undefined.prog,$(BUILD)/test/programs $(NANO)/programs): \
+    PROGRAM_LDFLAGS := $(filter-out -Wl$(comma)--no-undefined,$(PROGRAM_LDFLAGS))
 
 $(BUILD)/test/programs/%.prog: $(BUILD)/test/programs/%.o $(PROGRAM_COMMON) $(PROGRAM_LIBRARY)
 	$(CC) $(PROGRAM_LDFLAGS) -o $@ $^

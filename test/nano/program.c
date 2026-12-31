@@ -101,8 +101,8 @@ static void run_in_turn(void *arg)
     for (int i = 0; i < 40; i++) {
         Code *code = load(programs[i % 2].name);
 
-        same += code->base == base;
-        base = code->base;
+        same += code->parts[0].base == base;
+        base = code->parts[0].base;
         code_run(code, &(CodeRun){ 0 }, &end);
         check_finished(end, programs[i % 2].result);
         code_unload(code);

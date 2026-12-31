@@ -462,7 +462,7 @@ When the number is required, the mouse and the simple keyboard end with
 ## Programs
 
 Programs run through the [platform interface](platform.md#code_run), each in a kernel thread,
-and are loaded by Linux's own loader. They are compiled for the PC's processor, without
+and are put in memory by the [same loader](platform.md#code_load) as on the Nano. They are compiled for the PC's processor, without
 Linux's C library. Those in `test/programs/` are made by `make test`, one `.prog` file for each
 `.c`, in `build/pc/test/programs/`.
 The libraries for programs, in `library/`, become `build/pc/library/library.a`, linked into each one, which
@@ -498,7 +498,41 @@ Signals of Linux take a thread out of its program, pause it there or interrupt i
   program's stack, so the function can leave it by `longjmp`, and Linux keeps the registers of the calculation.
 - In a call to the kernel both do nothing, and the program obeys when the call ends.
 
-`gdb` knows the functions and variables of a program once it is loaded. It stops at a program's
+### In memory
+
+`platform/pc/code.c` takes the memory from Linux, and gives each segment its permissions once the loader has filled
+it in: the code can't be written, and the variables can't be run.
+
+- Two segments with different permissions can't share a page, whose size is Linux's: such a file is
+  `CODE_NOT_A_PROGRAM`, with a line in the log. A variable can be aligned to at most a page.
+- A program never gets a function of the emulator or of Linux, even if it asks for one by its name. The only exceptions
+  are the [memory checks](#memory-checks), whose names begin with `__asan_`.
+- A copy of the file stays open, in memory, while the program is loaded: `addr2line` and the
+  [PC tool](pc-tool.md) read it.
+
+The corrections that the loader knows, by processor:
+
+| | the program's place | a symbol's address |
+|---|---|---|
+| x86-64 | `R_X86_64_RELATIVE` | `R_X86_64_64`, `R_X86_64_GLOB_DAT`, `R_X86_64_JUMP_SLOT` |
+| AArch64 | `R_AARCH64_RELATIVE` | `R_AARCH64_ABS64`, `R_AARCH64_GLOB_DAT`, `R_AARCH64_JUMP_SLOT` |
+
+### With gdb
+
+`gdb` doesn't see programs by itself. To stop in one, stop first where the emulator is about to enter it, and give `gdb`
+the program's file and its place:
+
+```
+gdb --args build/pc/emulator --program build/pc/test/programs/hello.prog
+(gdb) handle SIG35 nostop noprint pass
+(gdb) break call_below
+(gdb) run
+(gdb) add-symbol-file build/pc/test/programs/hello.prog -o code->parts[0].base
+(gdb) break hello.c:main
+(gdb) continue
+```
+
+Each load is in another place, so a program that starts again needs `add-symbol-file` again. `gdb` stops at a program's
 crash; `continue` goes on, and the emulator handles it. It also stops each time a program is interrupted, unless it is
 told not to: `handle SIG35 nostop noprint pass`.
 
