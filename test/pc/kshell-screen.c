@@ -1,10 +1,13 @@
 /* Kshell on the emulator's screen, with its keyboard. The test is also the terminal: what kshell
- * writes to the standard output comes back through a pipe, and must be on the screen too. */
+ * writes to the standard output comes back through a pipe, and must be on the screen too. At last the computer restarts,
+ * with the whole kernel and without a keyboard. */
 #include <fcntl.h>
 #include <poll.h>
 #include <stdlib.h>
 #include <unistd.h>
 
+#include "database.h"
+#include "devices/bluetooth.h"
 #include "devices/keyboard.h"
 #include "devices/graphics.h"
 #include "driver.h"
@@ -593,10 +596,116 @@ static void test_mode_kept(void)
     free(after.rgb);
 }
 
-void kernel_main(void)
+/* ---- Without a keyboard ---- */
+
+#define PHASE "KSHELL_SCREEN_PHASE"
+
+static Driver *const drivers[] = { &graphics_driver.common, &nvram_driver.common, &keyboard_driver.common,
+                                   &mouse_driver.common, &bt_driver.common, NULL };
+
+static bool search_is(const char *state)
+{
+    Database *db;
+    char now[16] = "";
+
+    if (db_open("/dev/bluetooth/first_keyboard", OPEN_READ, &db, NULL, 0) != OK)
+        return false;
+    db_get_text(db, "state", now, sizeof now, NULL);
+    db_close(db);
+    return strcmp(now, state) == 0;
+}
+
+#define ASKS_FOR_ONE "No keyboard. Put a Bluetooth keyboard in pairing mode and hold it close to the computer."
+
+/* The search pairs with the keyboard that can type, since the other one, the strongest, fails. */
+static void test_first_keyboard(void)
+{
+    clear_terminal();
+    kshell_ask();
+    SAME(ASKS_FOR_ONE);
+    CHECK(find_row("kshell> ") < 0);
+    clear_terminal();
+    CHECK(driver_restart(&graphics_driver.common) == OK);
+    SAME("Type ");
+    CHECK(find_row("Two of Hearts ") == 1);
+    SAME("Keyboard connected.");
+    SAME("kshell> ");
+    input_paired_key(4, true); /* a */
+    input_paired_key(4, false);
+    SAME("kshell> a");
+}
+
+static void close_kshell(void)
+{
+    type("\x15" "exit\n");
+    listen_for(500);
+    log_set_console(false); /* closing turned it on */
+    listen_for(100);
+    clear_terminal();
+}
+
+/* The search had ended. A script doesn't begin it again, but a person does. */
+static void test_lost_keyboard(void)
+{
+    type("\x15" "pair forget \"Test keyboard\"\n");
+    SAME("Test keyboard is forgotten.");
+    WAIT_SOON(!device_exists("keyboard"));
+    CHECK(!device_exists("keyboard") && search_is("done"));
+    close_kshell();
+
+    int before = answers;
+    uint64_t start = time_now_us();
+    kshell_ask();
+    while (answers == before && time_now_us() - start < SOON_US) {
+        type("\001\r");
+        listen_for(300);
+    }
+    CHECK(answers > before);
+    listen_for(1500);
+    CHECK(search_is("done") && find_row("No keyboard.") < 0);
+    close_kshell();
+
+    kshell_ask();
+    SAME(ASKS_FOR_ONE);
+    CHECK(!search_is("done"));
+    type("h"); /* the cable's */
+    SAME("kshell> h");
+}
+
+/* ---- */
+
+/* From here on, only kshell's text and the log go there. */
+static void take_terminal(void)
 {
     int in[2], out[2];
 
+    real_output = dup(STDOUT_FILENO);
+    CHECK(pipe2(in, O_CLOEXEC) == 0 && pipe2(out, O_CLOEXEC) == 0);
+    dup2(in[0], STDIN_FILENO);
+    dup2(out[1], STDOUT_FILENO);
+    to_kshell = in[1];
+    from_kshell = out[0];
+}
+
+static void run_without_keyboard(void)
+{
+    input_leave_out_keyboard();
+    take_terminal();
+    log_set_console(false); /* nothing but kshell's text is to come */
+    kernel_start(drivers);
+    bt_fail_next_pairing();
+    test_first_keyboard();
+    test_lost_keyboard();
+    dup2(real_output, STDOUT_FILENO);
+    test_end();
+}
+
+void kernel_main(void)
+{
+    if (getenv(PHASE)) {
+        run_without_keyboard();
+        return;
+    }
     processes_init();
     resolver_init();
     ramdisk_init();
@@ -604,14 +713,8 @@ void kernel_main(void)
     events_register(&module.common);
     drivers_start(platform_drivers);
 
-    /* From here on, only kshell's text and the log go there. The log is quiet, but for opening and
-     * closing, when nothing is compared. */
-    real_output = dup(STDOUT_FILENO);
-    CHECK(pipe2(in, O_CLOEXEC) == 0 && pipe2(out, O_CLOEXEC) == 0);
-    dup2(in[0], STDIN_FILENO);
-    dup2(out[1], STDOUT_FILENO);
-    to_kshell = in[1];
-    from_kshell = out[0];
+    /* The log is quiet, but for opening and closing, when nothing is compared. */
+    take_terminal();
     kshell_init();
 
     test_choice();
@@ -625,5 +728,10 @@ void kernel_main(void)
     test_mode_kept();
 
     dup2(real_output, STDOUT_FILENO);
-    test_end();
+    drivers_stop();
+    if (test_failures > 0)
+        test_end();
+    setenv(PHASE, "2", 1);
+    log_drain();
+    platform_restart(false);
 }

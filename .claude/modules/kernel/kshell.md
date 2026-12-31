@@ -31,6 +31,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/commands-system.c` | `ps`, `tasks`, `heap`, `ram`, `wram` |
 | `kshell/commands-programs.c` | `run`, `kill` |
 | `kshell/commands-network.c` | `wifi`, `ping`: only through `/net`; what waits runs in `kshell_work` |
+| `kshell/commands-bluetooth.c` | `pair`, and what shows when kshell opens without a keyboard (`kshell_wait_keyboard`); only through `/dev/bluetooth` |
 | `kshell/crash.c` | After a kernel crash: finds a screen whose text mode starts, shows the reason, and starts the same loop alone |
 | `kshell/check.c` | `check`: the parts, the free memory, the stacks, the waits for locks |
 | `kernel/log.c` | `log_set_console` |
@@ -52,11 +53,12 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `test/pc/kshell-network.c` | `wifi` and `ping`, by a script and by a person, with the emulator's networks |
 | `test/pc/kshell-programs.c` | `run` and `kill`, by a script |
 | `test/pc/kshell-keys.c` | Commands that go on with keys: the question, the progress, a new screen meanwhile |
+| `test/pc/kshell-pair.c` | `pair`, by a person and by a script, with the emulator's peers |
 | `test/pc/script-user.h` | A script, or a person, at the computer's link, for the tests |
 | `test/pc/kshell-crash.c` | After crashes of all kinds, and when something is stuck; each scenario with a computer of its own |
 | `test/pc/computer.h` | The user of a computer, through a pipe or a terminal, for the tests |
 | `test/pc/kshell.c` | The whole, through pipes and through a terminal |
-| `test/pc/kshell-screen.c` | The same on the screen and in the terminal, with the keyboard |
+| `test/pc/kshell-screen.c` | The same on the screen and in the terminal, with the keyboard; then opened without one |
 
 ## Decisions
 

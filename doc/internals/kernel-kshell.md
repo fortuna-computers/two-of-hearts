@@ -25,7 +25,7 @@ Then the thread `kshell`:
    same bytes, and asks the terminal for its size;
 2. pauses the programs ([`processes_pause`](process.md#processes_pause));
 3. [borrows](drivers.md#borrowing) the screen and the keyboards;
-4. runs `check`, then reads lines and runs them, until a command calls `kshell_close`;
+4. runs `check`, and [waits for a keyboard](#without-a-keyboard) if there is none; then reads lines and runs them, until a command calls `kshell_close`;
 5. gives the screen and the keyboards back, turns the log's console on, and lets the programs
    and the PC link go on.
 
@@ -33,6 +33,17 @@ A command runs in `kshell-work`, while `kshell` waits, and so do Tab and steps 2
 seconds `kshell` [asks](../user/kshell.md#when-something-is-stuck) whether to go on waiting. A
 command shows nothing by itself: its output
 is kept, and shown when it ends.
+
+### Without a keyboard
+
+Before the first prompt `kshell_wait_keyboard`, in `commands-bluetooth.c`, looks every 200 ms, in `kshell-work`, for a
+keyboard and at [`/dev/bluetooth/first_keyboard`](bluetooth.md#the-start-without-a-keyboard). It shows each new
+[message](bluetooth.md#the-start-without-a-keyboard) in a line, until there is a keyboard, or nothing more to wait for: no
+`/dev/bluetooth`, or the radio is off.
+
+- If the search had ended (`done`), it sets `state` to `search`, but only after a second without a key. A script's first
+  command comes sooner, and so doesn't begin a search, which could pair with somebody's keyboard.
+- Any key ends the wait and is the first one of the line, `KEY_SCRIPT` too.
 
 ## After a kernel crash
 
@@ -253,7 +264,12 @@ static void run_erase(unsigned count, char **words)
 - **`kshell_wait_key()`** waits for the next key, or for `KEY_NEW_SCREEN`, after which all must be shown again. A
   script's command that comes meanwhile is dropped, without an answer.
 - **`kshell_key_pressed(text)`** says whether a key was pressed since, and drops it. It never waits.
-  `text` is the line to show again if the screen starts again.
+  `text` is the line to show again if the screen starts again. **`kshell_look_key(&key, text)`** is the same, and gives
+  the key.
+- **`kshell_show_again()`** shows the title and the last output, after `KEY_NEW_SCREEN`.
+
+To show something in the middle of `next`, as `pair` does with its list: `output_clear`, `kshell_print`,
+`output_finish`, and `text_show` of `output_text`. Clear it before `next` ends, or it is shown twice.
 
 All but `kshell_then` are only for `next`. Lines are cut to the width of the screen.
 

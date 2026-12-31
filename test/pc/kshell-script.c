@@ -10,6 +10,7 @@
 #include "log.h"
 #include "platform_limits.h"
 #include "process.h"
+#include "resolver.h"
 #include "script-user.h"
 
 #define LINES 300 /* of the log: more than a page */
@@ -20,6 +21,7 @@ static void run_computer(void)
 {
     static char block[65536];
 
+    resolver_init();
     processes_init();
     drivers_start(platform_drivers);
     kshell_init();
@@ -59,6 +61,14 @@ static void test_answers(void)
     snprintf(last, sizeof last, "(the rest didn't fit in %d KB)\n", KSHELL_OUTPUT_SIZE / 1024);
     CHECK(strlen(answer) > KSHELL_OUTPUT_SIZE - 16 * 1024);
     CHECK(strcmp(answer + strlen(answer) - strlen(last), last) == 0);
+}
+
+/* This computer has no module bluetooth. */
+static void test_pair(void)
+{
+    CHECK(strcmp(ASK("pair"), "pair needs somebody at the keys\n") == 0);
+    CHECK(strcmp(ASK("pair list"), "there is no Bluetooth\n") == 0);
+    CHECK(strcmp(ASK("pair forget x"), "there is no Bluetooth\n") == 0);
 }
 
 static void test_too_long(void)
@@ -134,6 +144,7 @@ void kernel_main(void)
     start_with_link();
 
     test_answers();
+    test_pair();
     test_too_long();
     test_person();
     test_less();

@@ -7,6 +7,7 @@
 #include "kernel.h"
 #include "part.h"
 #include "process.h"
+#include "resolver.h"
 #include "test.h"
 
 static unsigned typed;
@@ -39,6 +40,7 @@ void kernel_main(void)
     ValueData now;
 
     part_register(&part);
+    resolver_init(); /* without a keyboard, kshell looks for /dev/bluetooth */
     processes_init();
     drivers_start(platform_drivers);
     kshell_init();

@@ -76,7 +76,6 @@ typedef enum { ASK_ON_BOTH, ASK_ON_CABLE } AskWhere;
 static bool from_script; /* the present command */
 
 static bool read_script_line(KshellLine *to);
-static void show_again(void);
 
 /* Replaces the present line. Only what fits in one line, so that it can be erased. */
 static void write_line(AskWhere where, KshellColor color, const char *text)
@@ -183,7 +182,7 @@ static void take_waiting_key(Waiting *w, KshellKey key)
     if (key == KEY_SCRIPT) {
         read_script_line(NULL); /* its letters aren't answers */
     } else if (key == KEY_NEW_SCREEN) {
-        show_again();
+        kshell_show_again();
         if (w->asking)
             show_question(w);
         else
@@ -291,21 +290,26 @@ KshellKey kshell_wait_key(void)
     return key;
 }
 
+bool kshell_look_key(KshellKey *key, const char *text)
+{
+    /* With a script, a new screen waits for the line of the person, which goes there. */
+    if (!(from_script ? view_read_key(key) : view_look_key(key)))
+        return false;
+    if (*key == KEY_NEW_SCREEN) {
+        kshell_show_again();
+        kshell_show_line(text);
+        return false;
+    }
+    if (*key == KEY_SCRIPT)
+        read_script_line(NULL);
+    return true;
+}
+
 bool kshell_key_pressed(const char *text)
 {
     KshellKey key;
 
-    /* With a script, a new screen waits for the line of the person, which goes there. */
-    if (!(from_script ? view_read_key(&key) : view_look_key(&key)))
-        return false;
-    if (key == KEY_NEW_SCREEN) {
-        show_again();
-        kshell_show_line(text);
-        return false;
-    }
-    if (key == KEY_SCRIPT)
-        read_script_line(NULL);
-    return true;
+    return kshell_look_key(&key, text);
 }
 
 bool kshell_confirm(const char *question)
@@ -317,7 +321,7 @@ bool kshell_confirm(const char *question)
     kshell_drop_keys(); /* typed before the question: not an answer */
     kshell_show_line(question);
     while ((key = view_wait_key()) == KEY_NEW_SCREEN) {
-        show_again();
+        kshell_show_again();
         kshell_show_line(question);
     }
     if (key == KEY_SCRIPT)
@@ -339,7 +343,7 @@ bool kshell_ask_line(const char *question, KshellLine *answer, bool hidden)
         line_show(answer, COLOR_TITLE, question);
         key = view_wait_key();
         if (key == KEY_NEW_SCREEN)
-            show_again();
+            kshell_show_again();
         else if (key == KEY_SCRIPT)
             read_script_line(NULL);
         else
@@ -460,7 +464,7 @@ static void show_title(void)
 }
 
 /* All that a new screen lost, but the older commands. Below it comes the line being typed. */
-static void show_again(void)
+void kshell_show_again(void)
 {
     show_title();
     if (atomic_load(&working)) /* and maybe printing */
@@ -506,6 +510,16 @@ static void press_tab(bool again)
     show_output();
 }
 
+static KshellKey first_key; /* of the next line, pressed before its prompt; 0: none */
+
+static KshellKey wait_line_key(void)
+{
+    KshellKey key = first_key;
+
+    first_key = 0;
+    return key ? key : view_wait_key();
+}
+
 /* Ctrl-D in an empty line is as the command exit. False if a script closed kshell meanwhile. */
 static bool read_line(void)
 {
@@ -515,7 +529,7 @@ static bool read_line(void)
     for (;;) {
         line_show(&line, COLOR_TITLE, path_prompt(view_columns()));
         before = key;
-        key = view_wait_key();
+        key = wait_line_key();
         if (key == KEY_ENTER)
             break;
         if (key == KEY_CTRL('D') && line.size == 0)
@@ -525,7 +539,7 @@ static bool read_line(void)
         else if (key == KEY_DOWN)
             history_down(&history, &line);
         else if (key == KEY_NEW_SCREEN)
-            show_again();
+            kshell_show_again();
         else if (key == KEY_SCRIPT)
             answer_script();
         else if (key == KEY_TAB)
@@ -551,6 +565,8 @@ void kshell_run(void (*show)(void))
     history_changed(&history);
     run_command("check");
     closing = false;
+    if (!part_after_crash())
+        first_key = kshell_wait_keyboard();
     while (!closing) {
         if (read_line())
             run_command(line.text);

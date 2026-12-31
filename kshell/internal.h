@@ -358,6 +358,7 @@ extern const KshellCommand programs_commands[]; /* commands-programs.c */
 extern const KshellCommand change_commands[]; /* commands-change.c */
 extern const KshellCommand copy_commands[]; /* commands-copy.c */
 extern const KshellCommand network_commands[]; /* commands-network.c */
+extern const KshellCommand bluetooth_commands[]; /* commands-bluetooth.c */
 
 /* Among those that ps shows. */
 bool program_listed(int number);
@@ -523,9 +524,21 @@ KshellKey kshell_wait_key(void);
  * screen. */
 bool kshell_key_pressed(const char *text);
 
+/* The same, but gives the key: KEY_SCRIPT for a script's line, which is dropped. */
+bool kshell_look_key(KshellKey *key, const char *text);
+
+/* On a new screen: the title and the last output. Below it comes the present line. */
+void kshell_show_again(void);
+
 /* The kernel's threads, count of them, in a list that all the commands share: until the next call. *more:
  * those that didn't fit in it. */
 const ThreadInfo *kshell_list_threads(size_t *count, size_t *more);
+
+/* ---- Opening without a keyboard (commands-bluetooth.c) ---- */
+
+/* Shows what /dev/bluetooth/first_keyboard says to do, until there is a keyboard, or nothing more to wait for. Returns
+ * the key that ended it sooner, KEY_SCRIPT too, or 0. At once if there is a keyboard. Not after a crash. */
+KshellKey kshell_wait_keyboard(void);
 
 /* ---- */
 

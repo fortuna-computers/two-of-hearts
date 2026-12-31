@@ -38,6 +38,7 @@ run [MS]                     lets the programs run, for a time or until a key
 kill NUMBER                  ends a program
 wifi [WHAT] [NAME...]        shows the Wi-Fi; also wifi scan, wifi join NAME, wifi forget NAME
 ping NAME                    asks another computer for an answer, once a second
+pair [list|forget] [NAME]    pairs a Bluetooth device, lists or forgets them
 date [DATE] [TIME]           shows the date and time, or sets them
 log                          shows the kernel's log
 restart                      restarts the computer
@@ -53,6 +54,19 @@ kshell>
 - `exit`, or Ctrl-D on an empty line, closes it.
 
 [scripts/pc-link.py](pc-link.md#kshell) runs its commands from a terminal or a script of the PC.
+
+### Without a keyboard
+
+If the computer has no keyboard, kshell shows what to do to [connect a Bluetooth one](bluetooth.md#without-a-keyboard), on
+the computer's own screen, and the prompt comes when the keyboard is there:
+
+![screenshot: kshell opened without a keyboard. It asks for a Bluetooth keyboard in pairing mode, then says "Keyboard connected." and shows the prompt](img/kshell-no-keyboard.png)
+
+- This also begins the search again, if it had ended: after a keyboard was lost, open kshell with BOOT.
+- A key typed in the terminal of a PC gives the prompt at once. The search goes on.
+- With Bluetooth off, the prompt comes at once.
+
+### The log
 
 The log doesn't show while kshell is open. On closing, the lines from meanwhile appear. If
 there were too many to keep, the oldest are missing, and a line says how many.
@@ -76,7 +90,7 @@ kshell>
 - The keys come only from the terminal or the link.
 - All that only looks works: `show`, `check`, `log`, `ps`, `tasks`, `heap`, `ram`, and also
   `wram`.
-- `exit`, `run`, `kill`, `date`, all that works with [paths](#files-and-other-resources), most actions of `do` and
+- `exit`, `run`, `kill`, `pair`, `date`, all that works with [paths](#files-and-other-resources), most actions of `do` and
   most changes of `set` say `not after a crash`, and Tab completes no paths.
 - Where a list or a text was damaged, `show` says so, and `ps 12` says `damaged from here on`.
 - `restart` starts the computer again. In the emulator, Ctrl-C or closing the window ends it.
@@ -142,6 +156,9 @@ is only in the terminal.
 | `run 2000` | lets the programs [run](#letting-the-programs-run) for 2000 ms |
 | `run` | lets them run until a key is pressed |
 | `kill 12` | [ends](#programs-and-threads) a program |
+| `pair` | [pairs](bluetooth.md#pairing-in-kshell) a Bluetooth keyboard or mouse |
+| `pair list` | lists what is paired |
+| `pair forget "Rii RK302"` | forgets one, by its name or address |
 | `tasks` | lists the [threads](#programs-and-threads) |
 | `wifi` | shows the [Wi-Fi](#wi-fi): the network and the known ones |
 | `wifi scan` | searches for networks |

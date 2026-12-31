@@ -1006,3 +1006,7 @@
   title: "Bring-up: after a crash, the DMA alone keeps a picture on the monitor"
   parent: "14.8"
   done: 2026-12-30
+- id: "7.16.4"
+  title: "Kshell: `pair`, and what it shows when opened without a keyboard"
+  parent: "7.16"
+  done: 2026-12-30
