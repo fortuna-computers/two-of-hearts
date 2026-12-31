@@ -182,6 +182,12 @@ What all drivers share, and the interface of each device type. What it does: `do
   - Its value is `radio`, for the same reason as `link` in `c6`.
   - In a peer's average, only signals heard in pairing mode count, and none from before a silence of more than a second. Why: they may be from another place.
   - NimBLE's thread is started with `esp_nimble_enable`. Why: `nimble_port_freertos_init` crashes the kernel when there is no memory.
+- **2026-12-31, How `bt` pairs, and how peers come back (5.8.4).** (Claude's.)
+  - NimBLE's types stay in `bt-nimble.c` and `bt-link.c`. Why: the rest is tested on the PC, with an invented radio.
+  - Of the saved keys only the peer's long-term key is needed; our half may be empty. Why: we begin the encryption, always with the peer's key, and the RK302 asks for none of ours. Before, its keys were refused as damaged.
+  - The signal of connected peers is read every 10 s. Pairing listens a tenth of the time, as searching does.
+  - A failed pairing is reported only when nothing of it is left. Why: the next one can begin at once.
+  - To pair a ninth peer, NimBLE drops the keys of one that is away, and gets them back afterwards. Why: it has room for 8.
 - **2026-12-27, Network and Wi-Fi on the Nano (5.10).** (Andre; the smaller ones are Claude's picks that he approved.)
   - The driver `network` uses lwIP's own callbacks. Why: they are almost exactly our events, with no extra threads and one copy of the data less. Rejected: socket calls, to share code with the emulator: lwIP has no `epoll`, and the waiting, names and ping, the harder half, would have to be rewritten on both sides. What is shared is the tests.
   - Ethernet takes GPIO 35 only while a cable is in, so BOOT opens kshell whenever there is none. Why: Wi-Fi is used most of the time. The cost: the pin changes hands at each plugging, which is untried. Rejected: Ethernet always on, where BOOT never works; a setting to turn Ethernet on, one more call and one more step for the user.
