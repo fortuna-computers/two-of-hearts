@@ -505,11 +505,13 @@ What Andre wants from it (2026-12-31; the interview isn't done):
   - A program can give the library a function, called when "stop" comes. It saves what it must, and decides whether the program ends or goes on. Without one, the program ends (DECISIONS "`signals` is one for the program, and the C library reads it").
   - To ask another program to stop, one function takes its number and writes the "stop". The shell does it for Ctrl+C.
 - **Sound, the notes** (2026-12-31, Claude's proposal, Andre agreed): the program opens the sound and gets a pointer, chooses an instrument by an enum (piano, flute, ...), then calls "play a note", with the note and its strength, and "let it go". It never sees the MIDI bytes. The rest of the sound (samples that a program makes, the volume) isn't discussed yet.
-- **Sound, a recording** (2026-12-31, Claude's proposal, Andre agreed): one call plays a WAV file and returns at once, and the sound goes on while the program does. Why: a game can't stop until an explosion ends. The cost: the library has a thread of its own for it.
+- **Sound, a recording** (Andre, 2026-12-31): not a call that plays a whole WAV file, which is too high a level for this library. It must be low enough for a programmer to do low-level things. Another library, later, gives the higher level. Replaces, the same day, one call that plays a file and returns at once.
 - **The whole library is made at once** (Andre, 2026-12-31), all groups, since everything else will depend on it. Each group gets a test program that calls all its functions, for Andre to try on the bench: one that plays each function of the sound, for example. Rejected: each group when an application needs it (Claude's pick). The screen's group still waits for its module (14.9).
 
 Open:
 - What each of the other groups has, and which resources stay open.
+- Whether the same goes for the other groups, such as reading a whole file in one call, and what the higher library has (perhaps with those of section 10, such as `audiofile`, 10.7).
+- Samples. Claude's proposal, not agreed yet: open the sound with its format (samples a second, channels, bits), write samples, close. The library makes the WAV header that the kernel expects.
 - Claude's proposal, not agreed yet: planning makes one task of each group, the basics and starting programs first, so what needs only those, such as the first shell, doesn't wait for the rest.
 - Being asked to stop: does the function interrupt the program wherever it is (`process_on_signal`), where saving a file could find the data half changed, or run only at a safe point? Not discussed yet.
 - **Settings.** Claude's proposal, not agreed yet (to go through with the text on a screen, not by voice):
