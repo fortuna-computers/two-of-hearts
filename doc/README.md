@@ -5,6 +5,7 @@ The documentation of Two of Hearts, a homebrew computer with its own operating s
 - [User documentation](user/README.md): how the computer behaves and how to use it
   - [SD cards](user/cards.md)
   - [Settings](user/settings.md)
+  - [Bluetooth](user/bluetooth.md)
   - [Kshell](user/kshell.md)
   - [PC tool](user/pc-link.md)
   - [Two of Hearts API calls](user/api.md)

@@ -204,6 +204,9 @@ void screenshot_save(void);
 /* Before anything else of them. */
 void input_init(void);
 
+/* Before the drivers start: this computer has none of its own. */
+void input_leave_out_keyboard(void);
+
 /* key is USB's number for it; others are ignored. */
 void input_key(unsigned key, bool pressed);
 void input_mouse_button(unsigned button, bool pressed); /* 1 left, 2 right, 3 middle */

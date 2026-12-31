@@ -553,6 +553,20 @@ Driver *driver_next(Driver *previous)
     return *next;
 }
 
+bool device_exists(const char *type)
+{
+    bool exists = false;
+
+    lock(&parts_lock);
+    for (int i = 0; drivers[i] && !exists; i++) {
+        const Driver *d = drivers[i];
+
+        exists = d->type && strcmp(d->type, type) == 0 && works(d) && d->state.devices;
+    }
+    unlock(&parts_lock);
+    return exists;
+}
+
 Error driver_begin(Driver *driver)
 {
     lock(&parts_lock);

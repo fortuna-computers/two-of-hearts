@@ -16,6 +16,7 @@ struct Nearby {
     BluetoothPeer peer;
     int signal; /* the peer's, for the part */
     bool close;
+    uint64_t found_us; /* the first time */
     uint64_t heard_us; /* the last time */
 };
 
@@ -23,6 +24,7 @@ struct Nearby {
 Nearby *nearby_peers_first;
 bool nearby_peers_searching; /* the driver is */
 static bool wanted;    /* somebody has the database open */
+static bool wanted_for_start; /* there is no keyboard */
 static uint64_t paused_us = NOT_PAUSED; /* since when */
 
 const Value nearby_peers_values[] = {
@@ -53,10 +55,16 @@ static void close_nearby(Resource *resource)
     bluetooth_wake();
 }
 
+void nearby_peers_search_for_start(bool search)
+{
+    wanted_for_start = search;
+    bluetooth_wake();
+}
+
 Error nearby_peers_follow(Device *d)
 {
     lock(&bluetooth_lock);
-    bool search = wanted && !pairing_is_busy(), change = search != nearby_peers_searching;
+    bool search = (wanted || wanted_for_start) && !pairing_is_busy(), change = search != nearby_peers_searching;
     if (change)
         nearby_peers_searching = search; /* before the call, since its end may come at once */
     unlock(&bluetooth_lock);
@@ -102,6 +110,26 @@ bool nearby_peers_find(const char *key, BluetoothPeer *peer)
 bool nearby_peers_is_close(const BluetoothPeer *peer)
 {
     return peer->signal != 0 && peer->signal >= CLOSE_SIGNAL;
+}
+
+/* One without a signal is the weakest. */
+static bool is_stronger(const BluetoothPeer *a, const BluetoothPeer *b)
+{
+    return a->signal != 0 && (b->signal == 0 || a->signal > b->signal);
+}
+
+bool nearby_peers_strongest_keyboard(uint64_t found_by_us, bool (*may_take)(const BluetoothPeer *),
+                                     BluetoothPeer *peer)
+{
+    const Nearby *best = NULL;
+
+    for (const Nearby *n = nearby_peers_first; n; n = n->next)
+        if (n->peer.kind == BLUETOOTH_KEYBOARD && n->found_us <= found_by_us && may_take(&n->peer) &&
+            (!best || is_stronger(&n->peer, &best->peer)))
+            best = n;
+    if (best)
+        *peer = best->peer;
+    return best;
 }
 
 static void take_out(Nearby **link)
@@ -170,6 +198,8 @@ void nearby_peers_found(const BluetoothPeer *peer, uint64_t now_us)
     n->signal = now.signal;
     n->close = nearby_peers_is_close(&now);
     n->heard_us = now_us;
+    if (is_new)
+        n->found_us = now_us;
     if (changed)
         resolver_changed(&nearby_peers_resource, n->key);
     if (is_new)

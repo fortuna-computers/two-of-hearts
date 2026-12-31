@@ -2,6 +2,7 @@
  * argument says what the NVRAM has at the start: nothing, or one of the names in kernel_main. */
 #include "settings-tests.h"
 
+#include "bluetooth-keyboard.h"
 #include "build/tests.h"
 #include "devices/bluetooth.h"
 #include "devices/nvram.h"
@@ -708,14 +709,15 @@ static bool fill_nvram(void)
 
 void kernel_main(void)
 {
-    static Driver *all[4] = { &driver.common, &radio_driver.common };
+    static Driver *all[5] = { &driver.common, &radio_driver.common, &fake_keyboard_driver.common };
     bool damaged = argument_is("format") || argument_is("cut") || argument_is("longer") || argument_is("nine") ||
                    argument_is("twice");
 
     lock_init(&radio_lock);
     lock_init(&nvram_lock);
     if (fill_nvram())
-        all[2] = &nvram_fake.common;
+        all[3] = &nvram_fake.common;
+    has_keyboard = true; /* or else the start without one would search */
     make_card(&cards[0], 8000, 2); /* 4 MB */
     cards[0].inserted_at_start = true;
     resolver_init();

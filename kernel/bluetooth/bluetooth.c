@@ -5,6 +5,7 @@
 #include <stdatomic.h>
 #include <string.h>
 
+#include "bluetooth/first-keyboard.h"
 #include "bluetooth/internal.h"
 #include "bluetooth/nearby.h"
 #include "bluetooth/paired.h"
@@ -45,6 +46,11 @@ bool bluetooth_radio_is_on(void)
     return on && radio == RADIO_ON;
 }
 
+bool bluetooth_radio_is_wanted(void)
+{
+    return on;
+}
+
 bool bluetooth_pairs_without_number(void)
 {
     return pair_without_number;
@@ -65,6 +71,8 @@ static void added_event(Device *d)
     lock(&bluetooth_lock);
     bool first = !device;
     if (first) {
+        if (!driver)
+            first_keyboard_begin(time_now_us());
         device = d;
         driver = d->driver;
         is_here = true;
@@ -272,6 +280,7 @@ static const struct {
     Resource *resource;
     Details details;
 } files[] = {
+    { "first_keyboard", &first_keyboard_resource, { .type = RESOURCE_DATABASE } },
     { "nearby", &nearby_peers_resource, { .type = RESOURCE_DATABASE } },
     { "paired", &paired_resource, { .type = RESOURCE_DATABASE } },
     { "settings", &settings_resource, { .type = RESOURCE_DATABASE } },
@@ -452,10 +461,13 @@ static bool is_ready(void)
 static void check_time(void)
 {
     uint64_t now_us = time_now_us();
+    bool keyboard = device_exists("keyboard");
 
     lock(&bluetooth_lock);
     nearby_peers_check_time(now_us);
     pairing_check_time(now_us);
+    if (is_here)
+        first_keyboard_step(now_us, keyboard);
     unlock(&bluetooth_lock);
 }
 
@@ -463,9 +475,11 @@ static void check_time(void)
 static void wait_for_change(void)
 {
     lock(&bluetooth_lock);
-    uint64_t nearby_us = nearby_peers_due_us(), pairing_us = pairing_due_us();
+    uint64_t due_us = nearby_peers_due_us(), pairing_us = pairing_due_us();
+    uint64_t first_us = is_here ? first_keyboard_due_us(time_now_us()) : UINT64_MAX;
     unlock(&bluetooth_lock);
-    uint64_t due_us = nearby_us < pairing_us ? nearby_us : pairing_us;
+    due_us = pairing_us < due_us ? pairing_us : due_us;
+    due_us = first_us < due_us ? first_us : due_us;
     while (!atomic_load(&changed)) {
         uint64_t now_us = time_now_us();
 
@@ -499,7 +513,7 @@ static const Value values[] = {
     { "pair_without_number", VALUE_BOOL, &pair_without_number, .change = change_pair_without_number,
       .help = "one that can't type a number also pairs from far away" },
     { "radio", VALUE_NAMED, &radio, .names = radio_names, .help = "what it is; none: there is no Bluetooth now" },
-    { "searching", VALUE_BOOL, &nearby_peers_searching, .help = "while somebody has /dev/bluetooth/nearby open" },
+    { "searching", VALUE_BOOL, &nearby_peers_searching, .help = "while somebody has /dev/bluetooth/nearby open, or a keyboard is missing" },
     { "pairing", VALUE_BOOL, &pairing_running, .help = "one at a time; its entry in paired tells how it goes" },
     { "paired", VALUE_LIST, &paired_first, .next = 0, .item = paired_values,
       .help = "in the order in which they were paired, or failed" },

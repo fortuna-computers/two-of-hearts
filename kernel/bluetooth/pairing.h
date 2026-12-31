@@ -3,6 +3,7 @@
 #ifndef BLUETOOTH_PAIRING_H
 #define BLUETOOTH_PAIRING_H
 
+#include "bluetooth/paired.h"
 #include "devices/bluetooth.h"
 
 /* With bluetooth_lock. */
@@ -20,8 +21,15 @@ Error pairing_follow(Device *d);
 
 /* Pairs with one of `nearby`, and returns at once: its entry in `paired` tells the rest. ERROR_BAD_REQUEST: the
  * radio is off, or this one is connected. ERROR_NOT_FOUND: not nearby. ERROR_IN_USE: another one is running.
- * ERROR_NO_MEMORY: also if too many are paired. */
-Error pairing_start(const char *key);
+ * ERROR_NO_MEMORY: also if too many are paired.
+ * for_start: for the start without a keyboard, whose pairing any other one ends. */
+Error pairing_start(const char *key, bool for_start);
+
+/* The one for the start without a keyboard, or NULL. connected: the driver said so already. */
+const Paired *pairing_of_start(bool *connected);
+
+/* Gives that one up, if it is running. */
+void pairing_withdraw(void);
 
 /* Is one running, or does the driver still have to end one? Nothing can be searched then. */
 bool pairing_is_busy(void);

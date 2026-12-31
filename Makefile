@@ -172,10 +172,10 @@ $(BUILD)/test/rom.made: test/make-rom.sh rom/settings/system
 # make run DIR=<path> uses another folder than ~/.two-of-hearts; WINDOW=1 opens the window;
 # CARD=<path> is the SD card, a folder or an image, in place of the folder sd in DIR; NO_CARD=1
 # starts without one; ROM=<file> is another image of /rom;
-# SOUND_FILE=<file> gets the sound; PROGRAM=<name> starts one of test/programs; PORT_OFFSET=<n> is
+# NO_KEYBOARD=1 leaves out the keyboard. SOUND_FILE=<file> gets the sound; PROGRAM=<name> starts one of test/programs; PORT_OFFSET=<n> is
 # added to the low ports.
 run: all $(PROGRAM:%=$(BUILD)/test/programs/%.prog)
-	@$(BUILD)/emulator $(if $(DIR),--dir '$(DIR)') $(if $(CARD),--card '$(CARD)') $(if $(NO_CARD),--no-card) \
+	@$(BUILD)/emulator $(if $(DIR),--dir '$(DIR)') $(if $(CARD),--card '$(CARD)') $(if $(NO_CARD),--no-card) $(if $(NO_KEYBOARD),--no-keyboard) \
 	    $(if $(ROM),--rom '$(ROM)') $(if $(SOUND_FILE),--sound-file '$(SOUND_FILE)') $(if $(WINDOW),--window) \
 	    $(if $(PORT_OFFSET),--port-offset '$(PORT_OFFSET)') \
 	    $(PROGRAM:%=--program '$(BUILD)/test/programs/%.prog')

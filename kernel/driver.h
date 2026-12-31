@@ -105,6 +105,9 @@ void devices_return(DeviceEvents *borrower);
 /* Goes through the list: NULL gives the first driver, and the last one gives NULL. */
 Driver *driver_next(Driver *previous);
 
+/* Does a working driver have a device of this type? Whoever has borrowed it. From threads only. */
+bool device_exists(const char *type);
+
 /* Around every call to a driver that has no device. ERROR_GONE if it isn't working. */
 Error driver_begin(Driver *driver);
 void driver_end(Driver *driver);

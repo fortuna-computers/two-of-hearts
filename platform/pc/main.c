@@ -21,7 +21,7 @@ static void print_usage(FILE *file)
     fprintf(file,
             "Usage: emulator [--dir PATH] [--card PATH | --no-card] [--rom FILE]\n"
             "                [--sound-file FILE] [--window] [--program FILE] [--port-offset N]\n"
-            "                [--no-framebuffer] [--no-net-clock]\n"
+            "                [--no-framebuffer] [--no-net-clock] [--no-keyboard]\n"
             "Runs Two of Hearts on this PC. Ctrl-C stops it, and Ctrl-\\ opens kshell.\n"
             "  --dir PATH         the emulator's folder (~/.two-of-hearts)\n"
             "  --card PATH        the SD card, a folder or an image file (sd, in the emulator's folder)\n"
@@ -33,6 +33,7 @@ static void print_usage(FILE *file)
             "  --port-offset N    added to the ports 1 to 1023 (8000); 0 or 1023 to 64512\n"
             "  --no-framebuffer   a screen whose framebuffer the CPU can't reach\n"
             "  --no-net-clock     doesn't ask the internet for the time, whatever the settings say\n"
+            "  --no-keyboard      without the PC's keyboard: the kernel then searches for a Bluetooth one\n"
             "  --help             shows this text\n");
 }
 
@@ -47,6 +48,7 @@ typedef struct {
     bool window;
     bool no_framebuffer;
     bool no_net_clock;
+    bool no_keyboard;
 } Options;
 
 /* Ends the program if it is not a number that keeps every low port a high and valid one. */
@@ -76,6 +78,7 @@ static Options read_options(int argc, char **argv)
         { "window", no_argument, NULL, 'w' },
         { "no-framebuffer", no_argument, NULL, 'f' },
         { "no-net-clock", no_argument, NULL, 't' },
+        { "no-keyboard", no_argument, NULL, 'k' },
         { "help", no_argument, NULL, 'h' },
         { NULL, 0, NULL, 0 },
     };
@@ -113,6 +116,9 @@ static Options read_options(int argc, char **argv)
             break;
         case 't':
             chosen.no_net_clock = true;
+            break;
+        case 'k':
+            chosen.no_keyboard = true;
             break;
         case 'h':
             print_usage(stdout);
@@ -221,6 +227,8 @@ int main(int argc, char **argv)
     graphics_init();
     graphics_hide_framebuffer(chosen.no_framebuffer);
     input_init();
+    if (chosen.no_keyboard)
+        input_leave_out_keyboard();
     rtc_init();
     nvram_init();
     log_info("platform", "PC, %d MB, folder %s", MEMORY_MB, folder_path());

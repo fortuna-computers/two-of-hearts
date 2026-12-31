@@ -11,11 +11,12 @@ Behavior: `doc/internals/bluetooth.md`.
 - `kernel/bluetooth/bluetooth.c`: the driver's events, the thread, the settings, the folder `/dev/bluetooth`, the part.
 - `kernel/bluetooth/nearby.h`, `nearby.c`: the search, what it found, the database `nearby`. `CLOSE_SIGNAL`.
 - `kernel/bluetooth/pairing.h`, `pairing.c`: the pairing that is running.
+- `kernel/bluetooth/first-keyboard.h`, `first-keyboard.c`: the start without a keyboard, its messages, the database `first_keyboard`. `kernel/bluetooth.h`: the messages, for the rest of the kernel.
 - `kernel/bluetooth/paired.h`, `paired.c`: the list with the states of its entries, its bytes in the NVRAM, the database `paired`.
 - `kernel/bluetooth/peer.h`, `peer.c`: addresses as keys, and the names, for both lists.
 - `kernel/bluetooth/internal.h`: the lock, waking the thread, and what the others ask of `bluetooth.c`.
 - `kernel/devices/bluetooth.h`: the driver's interface. `platform/pc/bt.c`, `platform/nano/bt.c`: the drivers.
-- Tests: `test/kernel/bluetooth-paired.c` and `bluetooth-pairing.c` (fake radio and NVRAM), `test/pc/bluetooth.c` (the emulator's peers, with restarts), `test/pc/bt.c` (the emulator's driver), `test/user/bluetooth.py`.
+- Tests: `test/kernel/bluetooth-paired.c` and `bluetooth-pairing.c` and `bluetooth-first.c` (fake radio and NVRAM, in `bluetooth-radio.h`; fake keyboard, in `bluetooth-keyboard.h`), `test/pc/bluetooth.c` (the emulator's peers, with restarts), `test/pc/bt.c` (the emulator's driver), `test/user/bluetooth.py`.
 
 ## Decisions
 

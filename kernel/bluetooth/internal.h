@@ -15,6 +15,9 @@ void bluetooth_wake(void);
 /* With bluetooth_lock. Is the radio on, and should it be? */
 bool bluetooth_radio_is_on(void);
 
+/* With bluetooth_lock. The setting on. */
+bool bluetooth_radio_is_wanted(void);
+
 /* With bluetooth_lock. The setting pair_without_number. */
 bool bluetooth_pairs_without_number(void);
 

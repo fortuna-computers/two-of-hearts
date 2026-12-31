@@ -15,6 +15,7 @@ make run DIR=/tmp/two  # with another folder
 make run WINDOW=1      # with a window
 make run CARD=files    # with another folder as the SD card, or an image
 make run NO_CARD=1     # without an SD card
+make run NO_KEYBOARD=1 # without a keyboard
 make run ROM=other.img # with other files in /rom
 make run SOUND_FILE=sound.wav # writes the sound to a file
 make run PROGRAM=hello # starts a program
@@ -84,6 +85,8 @@ The program is `build/pc/emulator`.
   reach.
 - `--no-net-clock`: doesn't ask the internet for the [time](net.md#the-clock-from-the-internet), whatever the settings
   say. For tests.
+- `--no-keyboard`: leaves out the PC's keyboard, also in the window. The kernel then [searches for a Bluetooth
+  one](bluetooth.md#the-start-without-a-keyboard): 3 s later it pairs with `Test simple keyboard`, on which nothing types.
 - `--help`: shows the options.
 
 A wrong option ends it with status 2; a folder, a card, an image of `/rom` or a sound file it

@@ -268,7 +268,7 @@ For drivers: [`Driver`](#driver), [`device_add`](#device_add),
 For modules: [`Device`](#device), [`DeviceEvents`](#deviceevents),
 [`events_register`](#events_register), [`devices_borrow`](#devices_borrow),
 [`devices_return`](#devices_return), [`driver_next`](#driver_next),
-[`driver_begin`](#driver_begin),
+[`device_exists`](#device_exists), [`driver_begin`](#driver_begin),
 [`device_begin`](#device_begin), [`recovery_begin`](#recovery_begin),
 [`driver_retry`](#driver_retry), [`driver_restart`](#driver_restart),
 [`error_text`](#error_text).
@@ -450,6 +450,15 @@ Goes through the list: NULL gives the first driver, and the last gives NULL.
 for (Driver *d = driver_next(NULL); d; d = driver_next(d))
     show(d);
 ```
+
+### device_exists
+
+```c fragment
+bool device_exists(const char *type);
+```
+
+Whether a working driver has a device of this type, such as `"keyboard"`, whoever has borrowed it. While a driver starts
+or restarts, its devices don't count. From threads only, but also with a lock that an event function takes.
 
 ### driver_begin
 

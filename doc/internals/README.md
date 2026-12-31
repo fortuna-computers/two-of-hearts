@@ -66,7 +66,7 @@ at the end of the page.
 - [Input](input.md): `/dev/keyboard/events`, all keyboards as one stream of short texts, `/dev/mouse/events`, the same for the mice, the layouts, dead keys, and the names of the keys
 - [Network connections](net.md): `/net`, which connects to other computers by path, receives connections, sends messages by UDP, looks up names and pings, and has the computer's addresses and name
 - [System](system.md): `/dev/clock`, `/dev/power`, `/dev/random`, `/dev/null` and `/dev/log`, and where the time comes from
-- [Bluetooth](bluetooth.md): `/dev/bluetooth`: searching, pairing, how the NVRAM keeps what is paired, and the settings
+- [Bluetooth](bluetooth.md): `/dev/bluetooth`: the start without a keyboard, searching, pairing, how the NVRAM keeps what is paired, and the settings
 - [I2C](i2c.md): `/dev/i2c`, the chips on the I2C bus: their registers, and plain bytes
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command
@@ -107,6 +107,7 @@ The common code above the drivers.
 - [database.h](database.md#databaseh): reads, lists, changes and moves the values of a module, folder or file, and tells of their changes
 - [stream.h](stream.md): reading and writing streams and files, with time limits, and waiting for several
 - [settings.h](settings.md): `/settings`, the defaults and what the user changed, as one database for each program; and how the kernel's modules keep theirs
+- [kernel/bluetooth.h](bluetooth.md#the-start-without-a-keyboard): what a computer without a keyboard says; the driver's `bluetooth.h` is another
 - [ipc.h](ipc.md): the streams, blocks and databases that programs create, in `/shared`
 - [memory-stream.h](memory-stream.md): streams that are a queue in memory, pipes included, for the modules that create them
 - [block.h](block.md): reading and writing any part of a file or block, and mapping it into memory

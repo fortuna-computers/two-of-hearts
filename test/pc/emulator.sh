@@ -93,6 +93,11 @@ grep -q 'ERROR' "$tmp/no-card.log" && fail "an error with --no-card"
 [ -e "$tmp/no-card/sd" ] && fail "--no-card made the folder sd"
 stop $pid no-card INT
 
+start no-keyboard --no-keyboard --no-card
+grep -q 'drivers: keyboard: started' "$tmp/no-keyboard.log" || fail "no driver of keyboards with --no-keyboard"
+grep -q 'drivers: keyboard: added' "$tmp/no-keyboard.log" && fail "a keyboard with --no-keyboard"
+stop $pid no-keyboard INT
+
 start missing --card "$tmp/none.img"
 grep -qF "sd: ERROR: $tmp/none.img doesn't exist: the slot is empty" "$tmp/missing.log" ||
     fail "no line about the missing card"

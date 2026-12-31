@@ -32,6 +32,13 @@ Error nearby_peers_follow(Device *d);
 /* False: there is none with this address. */
 bool nearby_peers_find(const char *key, BluetoothPeer *peer);
 
+/* The start without a keyboard searches too, or no longer. */
+void nearby_peers_search_for_start(bool search);
+
+/* The keyboard with the strongest signal, of those found by found_by_us that may be taken. False: there is none. */
+bool nearby_peers_strongest_keyboard(uint64_t found_by_us, bool (*may_take)(const BluetoothPeer *),
+                                     BluetoothPeer *peer);
+
 bool nearby_peers_is_close(const BluetoothPeer *peer);
 
 /* From the driver's events. */

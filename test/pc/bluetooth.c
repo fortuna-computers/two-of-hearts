@@ -1,5 +1,6 @@
 /* The whole kernel with the emulator's invented peers: searched, paired through /dev/bluetooth, there again after
- * restarts, and forgotten. The computer restarts twice, so this runs three times; PHASE says which one it is. */
+ * restarts, and forgotten; and at last a start without a keyboard. The computer restarts three times, so this runs four
+ * times; PHASE says which one it is. */
 #include <stdlib.h>
 
 #include "database.h"
@@ -146,24 +147,61 @@ static void test_forgotten(void)
     CHECK(is_missing(paired, KEYBOARD) && forget(MOUSE) == OK);
 }
 
+/* Where this is in the log, after `from`, or NULL. */
+static const char *find_next(const char *from, const char *text)
+{
+    const char *at = from ? strstr(from, text) : NULL;
+
+    if (!at)
+        test_print(text);
+    return at;
+}
+
+/* The strongest one is paired by itself, without a number. */
+static void test_no_keyboard(void)
+{
+    static char all[65537];
+    Database *first;
+
+    CHECK(!device_exists("keyboard"));
+    WAIT_SOON(db_open("/dev/bluetooth/first_keyboard", OPEN_READ, &first, NULL, 0) == OK);
+    CHECK(text_is(first, "state", "wait"));
+    WAIT_SOON(text_is(first, "state", "search"));
+    WAIT_SOON(text_is(first, "state", "done"));
+    CHECK(text_is(first, "state", "done") && db_close(first) == OK && device_exists("keyboard"));
+    CHECK(text_is(paired, SIMPLE "/state", "connected") && is_missing(paired, KEYBOARD));
+
+    all[log_read(all, sizeof all - 1)] = '\0';
+    const char *at = find_next(all, "bluetooth: No keyboard. Put a Bluetooth keyboard in pairing mode and hold it close");
+    at = find_next(at, "bluetooth: " SIMPLE " paired: \"Test simple keyboard\"");
+    CHECK(find_next(at, "bluetooth: Keyboard connected.\n"));
+    CHECK(forget(SIMPLE) == OK);
+}
+
 void kernel_main(void)
 {
     const char *phase = getenv(PHASE);
+    int number = phase ? atoi(phase) : 1;
+    char next[2] = { (char)('0' + number + 1), '\0' };
 
+    if (number == 4)
+        input_leave_out_keyboard();
     log_start();
     kernel_start(drivers);
     open_paired();
-    if (!phase)
+    if (number == 1)
         test_pairing();
-    else if (strcmp(phase, "2") == 0)
+    else if (number == 2)
         test_back();
-    else
+    else if (number == 3)
         test_forgotten();
+    else
+        test_no_keyboard();
     db_close(paired);
     drivers_stop();
-    if (test_failures > 0 || (phase && strcmp(phase, "3") == 0))
+    if (test_failures > 0 || number == 4)
         test_end();
-    setenv(PHASE, phase ? "3" : "2", 1);
+    setenv(PHASE, next, 1);
     log_drain();
     platform_restart(false);
 }

@@ -6,6 +6,7 @@ in `/dev/bluetooth`. A paired keyboard types as any other, in [`/dev/keyboard/ev
 
 On the Nano the driver can't pair yet: an entry added there ends as `failed`, with `not supported`.
 
+- [The start without a keyboard](#the-start-without-a-keyboard)
 - [/dev/bluetooth/nearby](#devbluetoothnearby)
 - [/dev/bluetooth/paired](#devbluetoothpaired)
 - [Pairing](#pairing)
@@ -17,6 +18,64 @@ On the Nano the driver can't pair yet: an entry added there ends as `failed`, wi
 `/dev/bluetooth` is there while the computer has a radio. On the Nano it comes about 2 s after the start, with the C6.
 It stays during a restart of the driver, and also if that fails. When the device goes away for good, what was open
 gives `ERROR_GONE`. Only the first radio is used.
+
+## The start without a keyboard
+
+A computer that has no keyboard when it starts searches for a Bluetooth one, and pairs with it by itself. What the user
+should do is in `/dev/bluetooth/first_keyboard`, and each new message is also a line in the log.
+
+| `state` | When | Message |
+|---|---|---|
+| `wait` | the first 3 s after the radio came | |
+| `wake` | no keyboard after 3 s, and one is paired: until 10 s | `No keyboard. Press a key on Rii RK302.` |
+| `search` | after that, or after 3 s if none is paired | `No keyboard. Put a Bluetooth keyboard in pairing mode and hold it close to the computer.` With one paired, also `Or press a key on Rii RK302.` |
+| `number` | the new one must type | `Type 042317 on Rii RK302, then Enter.` |
+| `done` | there is a keyboard, or the radio is off | `Keyboard connected.`, if there was another message before and a keyboard is there |
+
+- **Any keyboard ends it**, USB's too, also while kshell has it. If another one is being paired, that is given up.
+- **`done` is for good**: a keyboard that is lost later doesn't begin it again.
+- **Which one**: every 2 s, the keyboard with the strongest signal of those heard for a second or more. The rule of
+  [Pairing](#pairing) holds: one that can't type a number must be close.
+- **One that failed** gives the others their turn. It is tried again after 30 s, or, if it was too far, only when it is
+  close. The 16 last ones are remembered.
+- **With 8 paired**, the oldest that isn't connected is forgotten, once the new one has paired. If all are connected, a
+  line in the log says so, and nothing can be paired until one is removed or leaves.
+- **A pairing that a program asks for goes first**: it ends the one of the start, which goes on afterwards.
+- After a pairing that worked it waits up to 10 s for the keyboard to appear, before it tries another.
+
+`/dev/bluetooth/first_keyboard` is a [database](database.md):
+
+```toml
+state = "number"
+number = "042317"
+name = "Rii RK302"
+paired = false
+```
+
+| Key | |
+|---|---|
+| `state` | one of those above |
+| `number` | the 6 digits to type. Only in `number` |
+| `name` | of the one that types, or of the one that is paired. Missing if it isn't known, or if several are paired |
+| `paired` | whether a keyboard is paired, which a key could wake. `false` in `done` |
+
+Setting `state` to `search` begins again from there, whatever was tried before.
+
+| Error of the flush | |
+|---|---|
+| `ERROR_BAD_REQUEST` | it isn't `done`, there is a keyboard, or the radio is off |
+| `ERROR_NOT_SUPPORTED` | any other change |
+
+`kernel/bluetooth.h` has the texts, for who shows them:
+
+```c fragment
+void bluetooth_first_message(const char *state, const char *name,
+                             const char *number, bool paired_too,
+                             char *text, size_t size);
+```
+
+It takes the four values of the database; `name` and `number` may be NULL or empty. 160 bytes are enough for `text`. In
+`wait` it is empty.
 
 ## /dev/bluetooth/nearby
 
@@ -39,7 +98,8 @@ close = true
 | `close` | whether `signal` is -60 or more: it is so near that it may pair without a number |
 
 - **The computer searches while somebody has it open**, also only to subscribe, and stops when the last one closes it.
-  With the radio off it is empty, and the search begins when the radio is on.
+  With the radio off it is empty, and the search begins when the radio is on. The [start without a
+  keyboard](#the-start-without-a-keyboard) searches too.
 - **Who is silent for 10 s leaves it.** The time of a pairing doesn't count, since nothing is searched meanwhile. A 65th
   takes the place of the one silent for longest.
 - What is connected isn't found by a search, so it leaves too.
@@ -143,7 +203,8 @@ if (db_flush(paired) == OK)
 - **One that is `away` can be paired again**, such as after it forgot this computer. If that fails, the earlier pairing
   is kept, and `failed` stays until it connects.
 - **The address may change.** If the peer was paired before with another address, that older entry goes away.
-- The number isn't in the log, only in the entry.
+- The number isn't in the log, only in the entry. The one of the [start without a
+  keyboard](#the-start-without-a-keyboard) is in both.
 
 | Error of the flush, when adding | |
 |---|---|
@@ -151,7 +212,7 @@ if (db_flush(paired) == OK)
 | | more than one was added, or one together with a removal |
 | | it is already connected, or the radio is off |
 | `ERROR_NOT_FOUND` | it isn't in `nearby` |
-| `ERROR_IN_USE` | another pairing is running |
+| `ERROR_IN_USE` | another pairing that a program asked for is running |
 | `ERROR_NO_MEMORY` | 8 are paired already, and this isn't one of them |
 
 | `error` | |
@@ -221,7 +282,8 @@ the bytes are others.
 - **One thread**, `bluetooth`, makes all the calls to the driver and to the NVRAM, with no lock of the module held. The
   events, the databases and the part only change the state, under the lock, and wake it. It then makes the driver what
   the state says: it ends a pairing that was given up, gives the list, turns the radio on or off, stops or begins the
-  search, and begins a pairing. It also wakes when a time comes: 10 s of silence, or 65 s of a pairing.
+  search, and begins a pairing. It also wakes when a time comes: 10 s of silence, 65 s of a pairing, or every
+  500 ms until the start has a keyboard.
 - The driver always gets the list again after a pairing, also one that failed or was given up. So it disconnects one that
   was paired too late, and still has the earlier pairing of one that was tried again.
 - It waits for the settings and reads the list before `/dev/bluetooth` appears, so nobody finds the list empty by
@@ -229,5 +291,6 @@ the bytes are others.
 - After a restart the driver has no list, and its radio is off: the same steps give it both.
 - A driver that doesn't take the list is a line in the log, and the radio is turned on without it.
 - `bluetooth.c` has the events, the thread, the settings and the part; `nearby.c` the search, what it found and its
-  database; `pairing.c` the pairing that is running; `paired.c` the list, its bytes and its database; `peer.c` what the
+  database; `pairing.c` the pairing that is running; `first-keyboard.c` the start without a
+  keyboard; `paired.c` the list, its bytes and its database; `peer.c` what the
   two lists have in common.

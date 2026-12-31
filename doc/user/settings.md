@@ -148,7 +148,8 @@ on is false
 ```
 
 They count at once, and the computer remembers them. In `/settings/system` they have the same names, in `bluetooth`,
-and a change made there counts only when the computer starts again. Pairing itself isn't built yet.
+and a change made there counts only when the computer starts again. [Bluetooth](bluetooth.md) says how to pair
+a keyboard when the computer has none.
 
 ### Wi-Fi
 

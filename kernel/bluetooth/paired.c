@@ -410,14 +410,24 @@ bool paired_is_connected(const char *key, const BluetoothAddress *address)
     return false;
 }
 
-Error paired_begin(const BluetoothPeer *peer, Paired **begun)
+/* NULL: all are connected. */
+static Paired *oldest_away(const Paired *except)
+{
+    Paired *p = paired_first;
+
+    while (p && (p == except || !p->is_paired || p->connected))
+        p = p->next;
+    return p;
+}
+
+Error paired_begin(const BluetoothPeer *peer, bool for_start, Paired **begun)
 {
     char key[PEER_KEY_SIZE];
     const char *field;
 
     peer_write_key(&peer->address, key);
     Paired *p = *find_link(key, &field);
-    if (!(p && p->is_paired) && count_paired() >= PAIRED_MAX)
+    if (!(p && p->is_paired) && count_paired() >= PAIRED_MAX && !(for_start && oldest_away(NULL)))
         return ERROR_NO_MEMORY;
     if (!p) {
         p = mem_alloc(sizeof *p);
@@ -463,6 +473,21 @@ static void forget_older(const Paired *new)
     }
 }
 
+/* For a new one when 8 were paired. Never more than one, and the new one is a keyboard for who has none: so if all have
+ * connected meanwhile, the oldest goes. */
+static void make_room(const Paired *new)
+{
+    if (count_paired() <= PAIRED_MAX)
+        return;
+    Paired *p = oldest_away(new);
+    for (p = p ? p : paired_first; p == new || !p->is_paired;)
+        p = p->next;
+    log_info("bluetooth", "%s forgotten, to make room: \"%s\"", p->key, p->pairing.peer.name);
+    take_out(p);
+    resolver_changed(&paired_resource, p->key);
+    mem_free(p);
+}
+
 void paired_succeeded(Paired *p, const BluetoothPairing *pairing, bool connected)
 {
     BluetoothPeer before = p->pairing.peer;
@@ -476,6 +501,7 @@ void paired_succeeded(Paired *p, const BluetoothPairing *pairing, bool connected
     end_progress(p);
     unsaved = true;
     forget_older(p);
+    make_room(p);
     take_out(p);
     put_last(p);
     log_info("bluetooth", "%s paired: \"%s\"", p->key, p->pairing.peer.name);
@@ -512,6 +538,50 @@ void paired_failed(Paired *p, const char *error, bool undone)
         limit_failed();
     }
     show(p);
+}
+
+void paired_withdraw(Paired *p)
+{
+    end_progress(p);
+    if (p->is_paired) {
+        show(p);
+        return;
+    }
+    take_out(p);
+    resolver_changed(&paired_resource, p->key);
+    mem_free(p);
+}
+
+bool paired_may_be(const Paired *p, const BluetoothAddress *address)
+{
+    for (const Paired *other = paired_first; other; other = other->next)
+        if (other != p && other->is_paired && peer_same_address(&other->pairing.peer.address, address))
+            return false;
+    return true;
+}
+
+/* ---- For the start without a keyboard ---- */
+
+unsigned paired_keyboards(const char **name)
+{
+    unsigned count = 0;
+
+    for (const Paired *p = paired_first; p; p = p->next)
+        if (p->is_paired && p->pairing.peer.kind == BLUETOOTH_KEYBOARD) {
+            *name = p->pairing.peer.name;
+            count++;
+        }
+    return count;
+}
+
+const char *paired_name(const Paired *p)
+{
+    return p->pairing.peer.name;
+}
+
+const char *paired_number(const Paired *p)
+{
+    return p->number;
 }
 
 /* ---- The database ---- */
@@ -671,7 +741,7 @@ static Error update_paired(Resource *resource, const DbChange *changes)
     lock(&bluetooth_lock);
     Error e = check_changes(changes, &added);
     if (e == OK && added)
-        e = pairing_start(added);
+        e = pairing_start(added, false);
     for (const DbChange *c = changes; c->action && e == OK && !added; c++)
         forget(c->key);
     unlock(&bluetooth_lock);

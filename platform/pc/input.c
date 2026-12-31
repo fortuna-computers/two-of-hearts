@@ -55,6 +55,11 @@ void input_init(void)
     lock_init(&input_lock);
 }
 
+void input_leave_out_keyboard(void)
+{
+    keyboards[PC].connected = false;
+}
+
 /* ---- For the window, Bluetooth and the tests ---- */
 
 /* With input_lock held, as the next one. */
