@@ -220,6 +220,8 @@
     - id: "9.1"
       title: "Our own C library, for the programs written for this system: what `unistd.h` and its companions do in POSIX, but simpler; and under it the resource library, which opens anything by its path"
       model: opus
+      designed: true
+      design: .claude/design.md
       needs: ["7.8", "7.15.11", "8.2.4", "8.7"]
     - id: "9.3"
       title: "C compiler"
@@ -227,6 +229,10 @@
       title: "Assembler"
     - id: "9.5"
       title: "Linker"
+    - id: "9.6"
+      title: "`base2h`: the group of the screen"
+      model: opus
+      needs: ["9.1", "14.9"]
 - id: "10"
   title: Program libraries
   subtasks:
@@ -264,6 +270,10 @@
       title: "The game library: one way to draw for games, straight into the framebuffer or through `copy` (`.claude/modules/kernel/video.md`)"
       model: opus
       needs: ["14.9"]
+    - id: "10.9"
+      title: "The higher library, above `base2h`: a whole file in one call, line by line, safe writing, playing a sound file without waiting"
+      model: opus
+      needs: ["9.1"]
 - id: "11"
   title: Shell and terminal applications
   subtasks:
