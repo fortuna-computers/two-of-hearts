@@ -601,13 +601,17 @@ What shows a text program's output and gives it the keys (7.30). In discussion s
   - `/dev/screen/pixels`: a block with the pixels of the screen, to read and to write. In the text mode, writing does nothing.
   - `/dev/screen/text`: a block with the characters and their colors (the grid, above). Works only in the text mode, as `pixels` only in the graphics mode. The terminal in full screen writes here (Claude's proposal, Andre agreed). Why: scrolling rewrites about 20 KB, not the whole picture, which through `copy` takes about 130 ms on the Nano (`modules/kernel/video.md`). Rejected: drawing the letters in `pixels`, one code for full screen and window.
   - `/dev/screen/settings`: width, height, number of colors and the like, to read and to write.
-  - `/dev/screen/ptyN`: one for each terminal that is open, a stream. It carries text with codes and keys, not the grid of characters: that is between the terminal and what shows it.
+  - `/dev/screen/ptyN`: a folder for each terminal that is open (Claude's proposal, Andre agreed), the one of DECISIONS "A terminal is a standard folder", now with a fixed place:
+    - `input`: a stream with what is typed, which the shell reads.
+    - `output`: a stream with what the shell writes, text with codes, which the terminal reads.
+    - `settings`: a database with `columns`, `rows`, `echo` and `lines` (whole lines or single keys).
+    - Why two streams: they are the kernel's ordinary ones, and a test can type into one and read the other. Rejected: one stream, as in Linux, which needs a new kind with two ends, and a rule about who has which. The grid of characters isn't here: that is between the terminal and what shows it.
 - **The terminal is a program** that talks to its pty, to the screen, to the keyboard and to the mouse. In the GUI, each terminal that opens creates a new pty too, but it draws, and gets keys and mouse, through the window manager (Andre, 2026-12-31). It has libvterm inside, which turns the codes into cells, and keys and mouse into codes.
 
 Open:
-- Where the size, the echo and "whole lines or single keys" of each pty are, as it is a stream.
 - What init's setting has now that a terminal is between init and the shell ("Init", above): perhaps the terminal, with the shell as its argument. Also what init sees when the shell ends or falls: perhaps the terminal ends with it.
-- Who gives the terminal's folder (`input`, `output`, `settings`), and how a program knows its terminal.
+- How a program knows its terminal. Claude's proposal, asked on 2026-12-31: a variable in `env`, `TERMINAL=/dev/screen/pty1`, inherited as `PATH`, which a call of our C library reads. The other way: a field in the description that starts a program, kept by the kernel.
+- How a pty is created, and when it ends.
 - How much text above the screen is kept.
 
 ### POSIX layer
