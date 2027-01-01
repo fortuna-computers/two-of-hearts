@@ -5,6 +5,7 @@ It is in `/rom/lib`, and its code is in `library/soundfiles/`. For now it reads:
 
 - WAV, through [`wavfile.h`](#wavfileh): samples, for [`/dev/audio/data`](../internals/audio.md#devaudiodata).
 - MP3, through [`mp3.h`](#mp3h): samples too.
+- MOD (ProTracker modules), through [`mod.h`](#modh): samples too.
 - MIDI (`.mid`), through [`midifile.h`](#midifileh): notes, for
   [`/dev/audio/midi`](../internals/audio.md#devaudiomidi).
 
@@ -14,6 +15,7 @@ It is in `/rom/lib`, and its code is in `library/soundfiles/`. For now it reads:
 - [wavfile.h](#wavfileh)
 - [midifile.h](#midifileh)
 - [mp3.h](#mp3h)
+- [mod.h](#modh)
 
 ## Using it
 
@@ -39,7 +41,8 @@ More on [building a program](README.md#building-it).
   `ERROR_FILE_NOT_FOUND`, and `ERROR_NO_MEMORY`.
 - **A read of samples that fails halfway** gives what came before, with `OK`, and the error comes with the next read.
   After that, the reader goes on from where it was.
-- **Several files can be open at once.** One of them is used by one thread at a time.
+- **Several files can be open at once**, but only one [module](#modh). One of them is used by one thread at a
+  time.
 
 ## A whole program
 
@@ -318,3 +321,61 @@ A read may give a little more than `frames`, so read until `ERROR_STREAM_END`. A
 `mp3_seek` uses the header's table when it has one, and a proportion of the file otherwise. A frame of an MP3 needs the
 ones before it, so a seek starts three frames early and drops what can't be decoded: the place is right to within a
 couple of MP3 frames (about 50 ms). A seek to 0 is exact.
+
+## mod.h
+
+A module (MOD) is a song made of short recorded sounds and the notes that play them, as the Amiga's trackers wrote.
+The library plays it into samples.
+
+```c fragment
+typedef struct ModFile ModFile;
+
+typedef struct {
+    uint32_t rate;    /* always 44100 */
+    int channels;     /* always 2: what mod_read gives */
+    uint32_t frames;  /* exact; once through, without the loop */
+    int mod_channels; /* the module's own, 1 to 16 */
+    char title[21];   /* the song's name, trailing spaces cut */
+} ModInfo;
+```
+
+- `Error mod_open(const char *path, ModFile **file, ModInfo *info)`: opens a module and loads it whole. `info` can be
+  NULL. After an error, `*file` is NULL.
+- `Error mod_open_memory(const void *from, size_t size, ModFile **file, ModInfo *info)`: the same for a module in
+  memory. NULL for `from` is `ERROR_BAD_REQUEST`.
+- `Error mod_read(ModFile *file, int16_t *to, size_t frames, size_t *got)`: as `wavfile_read`: up to `frames` frames
+  into `to`, and `ERROR_STREAM_END` at the end of the song.
+- `Error mod_seek(ModFile *file, uint32_t frame)`: the next read begins at the start of the tick at or before `frame`
+  (see [Length and seek](#length-and-seek-of-a-module)); past `frames` is `frames`.
+- `uint32_t mod_tell(const ModFile *file)`: the frame that the next read begins at.
+- `void mod_close(ModFile *file)`: frees the reader. NULL does nothing.
+
+The player is [micromod](https://github.com/martincameron/micromod) (copyright 2019, Martin Cameron, BSD-3),
+unchanged, in `third_party/micromod/`, with its license.
+
+### What a module costs
+
+- **One open at a time** in each program, since micromod keeps what it plays in the program's global variables. A
+  second one is `ERROR_IN_USE`, until the first is closed.
+- **Memory:** the whole module, which is usually tens or hundreds of KB. Over 4 MB it is refused.
+- **Time**, on the Nano (2027-01-01, a module of 4 channels, read from `/tmp`): under 1% of one core; 4 ms to open;
+  and 0.3 ms for the slowest read of 1,024 frames, which play for 23 ms.
+
+### Which modules it reads
+
+Those with 1 to 16 channels and a signature at the byte 1,080: `M.K.`, `M!K!`, `N.T.`, `FLT4`, `xCHN` and `xxCH`.
+The old ones with 15 sounds have no signature and are refused. The output is always 44,100 Hz stereo. The Amiga puts
+each channel fully left or right: the library mixes a quarter of each side into the other, which is kinder on
+headphones.
+
+A file whose last sounds are cut short, as many found online, opens, with silence there. `ERROR_SOUND_FORMAT`: not a
+module, cut before the end of its patterns, shorter than it says (in memory only), or a song over an hour.
+`ERROR_FILE_TOO_BIG`: a module over 4 MB.
+
+### Length and seek of a module
+
+`frames` is exact: the opening goes through the whole song, without making sound. The song ends where it would start
+again; it doesn't loop, so to play it again, `mod_seek(file, 0)`.
+
+A song is made of ticks, usually of 20 ms. `mod_seek` goes through the song again up to the tick, so the place is
+right to one tick, and notes that began before it sound as they should. It takes longer the farther the place is.

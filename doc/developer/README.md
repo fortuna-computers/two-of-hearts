@@ -12,7 +12,7 @@ There is no SDK yet: programs are compiled in this repository, as its test progr
 - [b2h-keyboard.h](b2h-keyboard.md): the keys that are pressed, and the layout
 - [b2h-mouse.h](b2h-mouse.md): the mouse's movements, buttons and wheel
 - [b2h-settings.h](b2h-settings.md): a program's settings, read with a default and saved
-- [soundfiles](soundfiles.md): reads sound files: WAV, MP3 and MIDI
+- [soundfiles](soundfiles.md): reads sound files: WAV, MP3, MOD and MIDI
 
 ## The libraries
 

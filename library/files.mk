@@ -10,8 +10,8 @@ COMPILER_RT := third_party/compiler-rt
 
 # The files with a decoder of others inside: compiled with -O2, since they take time while a program plays, and
 # where to find the decoders, whose warnings aren't ours.
-LIBRARY_DECODERS         := library/soundfiles/mp3.c
-LIBRARY_DECODER_INCLUDES := -isystem third_party/minimp3
+LIBRARY_DECODERS         := library/soundfiles/mp3.c library/soundfiles/mod.c
+LIBRARY_DECODER_INCLUDES := -isystem third_party/minimp3 -isystem third_party/micromod
 
 # What goes in every library.
 LIBRARY_SHARED := library/shared/gate.c library/shared/mark.c
@@ -45,7 +45,7 @@ res2h.1_FILES := $(LIBRARY_SHARED) \
         mbrtowc.c mbsinit.c mbsnrtowcs.c mbsrtowcs.c mbstowcs.c mbtowc.c wcrtomb.c wcsnrtombs.c wcsrtombs.c \
         wcstombs.c wctob.c wctomb.c)
 
-soundfiles.1_FILES := $(LIBRARY_SHARED) $(addprefix library/soundfiles/,source.c wavfile.c midifile.c mp3.c)
+soundfiles.1_FILES := $(LIBRARY_SHARED) $(addprefix library/soundfiles/,source.c wavfile.c midifile.c mp3.c mod.c)
 soundfiles.1_NEEDS := res2h.1
 
 res2h.1_FILES_x86_64  := $(addprefix $(MUSL)/src/setjmp/x86_64/,setjmp.s longjmp.s)

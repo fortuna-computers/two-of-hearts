@@ -152,6 +152,7 @@ Code that runs in the program, in `library/`. Of `beep.h` a program gets only wh
 - [wavfile.h](../developer/soundfiles.md#wavfileh): reads a WAV file, in the shared library `soundfiles.1`
 - [midifile.h](../developer/soundfiles.md#midifileh): reads a MIDI file, message by message, in the same library
 - [mp3.h](../developer/soundfiles.md#mp3h): reads an MP3 file, in the same library
+- [mod.h](../developer/soundfiles.md#modh): plays a ProTracker module (MOD), in the same library
 - [beep.h](audio.md#beeph): a short beep
 
 ### Other headers

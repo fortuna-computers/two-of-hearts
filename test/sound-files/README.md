@@ -35,3 +35,25 @@ From `../ace-of-clubs/sdk/mp3/test/`, unchanged, by Andre's project: a tone of 1
 | License | CC0 |
 | Cut | only its first 250,000 bytes, so that flashing the tests stays short: 814,464 frames of the 2,063,232 that it says |
 | SHA-256 | `6bb85255652ef1f80cbced53d8ef67735e68a960c70ff073d0f1cae009f2bdcd` |
+
+## Modules, made for the tests of Ace of Clubs
+
+From `../ace-of-clubs/sdk/mod/test/`, unchanged, by Andre's project, written by its `make_mod.py`: a square wave of 32
+bytes and a few notes. `trunc.mod` is `tone.mod` without its last 8 bytes.
+
+| File | What it is | SHA-256 |
+|---|---|---|
+| `tone.mod` | 4 channels, 16 rows | `1ccba647cf35c5632f5b4736bbbdf30eea71cf2086b4dd7f48c718ef4a2ff444` |
+| `speed.mod` | with changes of speed and tempo | `2e441cf1efe52e22d731a3a6963ea0e1d93df86324386a79810784a9350edb62` |
+| `jump.mod` | with a jump back | `2b133c7d406a32dc96fb02c0d46c4cdcfb6cb30dcccea6205b2000a46a3dac2a` |
+| `six.mod` | 6 channels | `4ca0045acacd86f6a6286726c696f223ed456e6640768cd38579059bea35390c` |
+| `trunc.mod` | its last sample cut short | `7b9bc94ef432b9fbbbc1c9e3e28f9e357276e271f18c0e00d277940af781935d` |
+
+## Module, from the Internet
+
+| File | `heatwave-cruise.mod` |
+|---|---|
+| What | "heatwave cruise", a module of 4 channels, 84 s, whole, as it came |
+| From | https://github.com/plugin-circuit-external/protracker, `wclap/mods/jam_-_heatwave_cruise.mod` at commit `a98fdd672452f19456a8297fab3785890dace32f` |
+| License | CC0, as that repository's README says of the modules in `wclap/mods/`. Those in `assets/mods/` have none: take none of them |
+| SHA-256 | `a4b79993c8b141aa18de375829312164ec83da2f86f471c620f0762668dbf9d9` |

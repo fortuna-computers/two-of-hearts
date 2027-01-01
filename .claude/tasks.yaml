@@ -235,12 +235,6 @@
 - id: "10"
   title: Program libraries
   subtasks:
-    - id: "10.4"
-      title: "MOD files: micromod and our reader, brought from Ace of Clubs (`sdk/mod`)"
-      designed: true
-      design: .claude/modules/kernel/audio.md
-      planned: true
-      needs: ["10.3"]
     - id: "10.5"
       title: "XM files: libxm and our reader, brought from Ace of Clubs (`sdk/xm`)"
       designed: true

@@ -58,8 +58,10 @@ How it works: `doc/internals/audio.md`.
 | `library/soundfiles/wavfile.h`, `wavfile.c` | The WAV reader |
 | `library/soundfiles/midifile.h`, `midifile.c` | The reader of `.mid` files: tracks, time, the jump |
 | `library/soundfiles/mp3.h`, `mp3.c`, `third_party/minimp3/` | The MP3 reader, and its decoder |
+| `library/soundfiles/mod.h`, `mod.c`, `mod-sniff.h`, `third_party/micromod/` | The MOD reader, and its player |
 | `test/kernel/soundfiles.c`, `test/programs/soundfiles-wav.c`, `soundfiles-midi.c`, `soundfiles-source.c`, `soundfiles.h` | Its tests, by programs. Only in the emulator |
 | `test/programs/soundfiles-mp3.c`, `soundfiles-mp3-source.c`, `soundfiles-need.h` | The MP3 reader's tests |
+| `test/programs/soundfiles-mod.c` | The MOD reader's tests |
 | `test/sound-files/` | Real files for them, in `/rom/sounds` of the tests' image, with where each comes from |
 | `test/nano/soundfiles-speed.c`, `test/programs/soundfiles-speed.c` | The time of the decoders on the board |
 

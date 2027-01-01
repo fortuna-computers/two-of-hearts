@@ -1198,3 +1198,7 @@
   title: "`base2h`: starting programs, and signals"
   parent: "9.1"
   done: 2027-01-01
+- id: "10.4"
+  title: "MOD files: micromod and our reader, brought from Ace of Clubs (`sdk/mod`)"
+  parent: "10"
+  done: 2027-01-01

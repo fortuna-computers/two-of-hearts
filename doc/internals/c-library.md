@@ -160,6 +160,7 @@ library, and a program has its own, in `start.c`.
 | `library/soundfiles/` | Our [library for sound files](../developer/soundfiles.md) |
 | `library/shared/` | Ours too, and compiled into each library, hidden: the way into the kernel, its calls as functions (`calls.h`), a path as its folder and key there (`folder-key.h`), and the mark |
 | `third_party/minimp3/` | The MP3 decoder, unchanged, with a `README.md`; `library/soundfiles/mp3.c` includes it |
+| `third_party/micromod/` | The MOD player, unchanged, with a `README.md`; `library/soundfiles/mod.c` includes it |
 | `third_party/compiler-rt/` | What GCC calls for `double` and 64 bits, unchanged, with a `README.md` |
 | `library/files.mk` | The libraries of `/rom/lib`, the files that each is made of (for both platforms, and for one processor only), and the other libraries that it needs |
 
@@ -223,11 +224,11 @@ objects: build once with `CCACHE_RECACHE=1 make`.
   `test/programs/library-process.c` and its children, `library-child.c`.
 - `test/user/library.py`, on both: the try-out programs, such as `test/programs/try-res2h.c`.
 - `test/kernel/soundfiles.c`, only in the emulator: `soundfiles.1`, with `test/programs/soundfiles-wav.c` and
-  `soundfiles-midi.c` and `soundfiles-mp3.c`, which read the files of `test/sound-files/`, in `/rom/sounds` of the
+  `soundfiles-midi.c`, `soundfiles-mp3.c` and `soundfiles-mod.c`, which read the files of `test/sound-files/`, in `/rom/sounds` of the
   tests' image; and what it hides, with `soundfiles-source.c` and `soundfiles-mp3-source.c`, which have its files
   compiled in, and a read and a `realloc` that fail when told.
-- `test/nano/soundfiles-speed.c`, on the board: what reading 10 s of MP3 takes, in the log, with
-  `test/programs/soundfiles-speed.c`, which fails over half of a core. The music is inside that program, which writes it
+- `test/nano/soundfiles-speed.c`, on the board: what reading 10 s of MP3 and of MOD takes, in the log, with
+  `test/programs/soundfiles-speed.c`, which fails over half of a core. The files are inside that program, which writes them
   to `/tmp`, since the board's `/rom` has no files of the tests.
 - `test/pc/library-names.sh`: what our libraries export is what their headers declare. A new library is one more line there.
 - `test/pc/c-library.sh`: no call to Linux, the libraries in the image, and a program without its library.

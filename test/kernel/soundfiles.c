@@ -1,6 +1,6 @@
-/* soundfiles.1, the library of sound files, by programs: test/programs/soundfiles-wav.c, soundfiles-midi.c and
- * soundfiles-mp3.c, which use it, and soundfiles-source.c and soundfiles-mp3-source.c, which test what it hides. What it
- * exports: test/pc/library-names.sh. */
+/* soundfiles.1, the library of sound files, by programs: test/programs/soundfiles-wav.c, soundfiles-midi.c,
+ * soundfiles-mp3.c and soundfiles-mod.c, which use it, and soundfiles-source.c and soundfiles-mp3-source.c, which test
+ * what it hides. What it exports: test/pc/library-names.sh. */
 #include "program-tests.h"
 
 /* The libraries of the program, which is running. */
@@ -62,5 +62,9 @@ void kernel_main(void)
         check_works(letter, NULL, NULL);
     use("soundfiles-mp3-source");
     check_works("e", NULL, NULL);
+
+    use("soundfiles-mod");
+    for (const char *letter = "t\0l\0e\0c\0b\0h\0s\0m\0d\0"; *letter; letter += 2)
+        check_works(letter, NULL, NULL);
     test_end();
 }

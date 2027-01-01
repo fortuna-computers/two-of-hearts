@@ -155,6 +155,7 @@ LIBRARIES_try-process     := base2h.1 res2h.1
 LIBRARIES_soundfiles-mp3    := soundfiles.1 res2h.1
 LIBRARIES_soundfiles-speed  := soundfiles.1 res2h.1
 LIBRARIES_soundfiles-mp3-source := res2h.1
+LIBRARIES_soundfiles-mod    := soundfiles.1 res2h.1
 LIBRARIES_library-input   := base2h.1 res2h.1
 LIBRARIES_try-input       := base2h.1 res2h.1
 LIBRARIES_library-settings := base2h.1 res2h.1
@@ -176,7 +177,8 @@ endef
 $(BUILD)/test/programs/soundfiles-mp3-source.o $(NANO)/programs/soundfiles-mp3-source.o: \
     C_PROGRAM_CFLAGS += $(LIBRARY_DECODER_INCLUDES)
 
-$(BUILD)/test/programs/soundfiles-speed.o $(NANO)/programs/soundfiles-speed.o: test/sound-files/happy-adventure.mp3
+$(BUILD)/test/programs/soundfiles-speed.o $(NANO)/programs/soundfiles-speed.o: test/sound-files/happy-adventure.mp3 \
+    test/sound-files/heatwave-cruise.mod
 
 # The numbers that c-arithmetic compares with.
 C_ARITHMETIC := $(BUILD)/test/c-arithmetic.h
@@ -562,13 +564,13 @@ nano-programs: $(NANO_PROGRAMS)
 nano-libraries: $(LIBRARY_NAMES:%=$(NANO)/lib/%)
 
 # In lib/small, those for the image of /rom. addr2line needs the others.
-$(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h library/base2h library/soundfiles library/shared third_party/minimp3 $(MUSL) $(COMPILER_RT) -type f) $(wildcard kernel/*.h) kernel/error.c
+$(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h library/base2h library/soundfiles library/shared third_party/minimp3 third_party/micromod $(MUSL) $(COMPILER_RT) -type f) $(wildcard kernel/*.h) kernel/error.c
 	@mkdir -p $(NANO)/lib/small
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-libraries && \
 	    for name in $(LIBRARY_NAMES); do riscv32-esp-elf-strip -g -o $(NANO)/lib/small/$$name $(NANO)/lib/$$name || exit 1; done
 	@touch $@
 
-$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] test/programs/*.py test/sound-files/*.mp3 test/libraries/*.[ch] library/*.[ch] kernel/*.h) library $(NANO)/lib.made
+$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] test/programs/*.py test/sound-files/*.mp3 test/sound-files/*.mod test/libraries/*.[ch] library/*.[ch] kernel/*.h) library $(NANO)/lib.made
 	@rm -rf $(NANO)/programs && mkdir -p $(NANO)/programs
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-programs && mkdir $(NANO)/programs/small && \
 	    for file in $(NANO)/programs/*.prog $(NANO)/programs/*.1; do riscv32-esp-elf-strip -o $(NANO)/programs/small/$${file##*/} $$file || exit 1; done
