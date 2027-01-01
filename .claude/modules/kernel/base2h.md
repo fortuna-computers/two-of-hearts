@@ -56,3 +56,9 @@ Of `base2h`, the program itself (without `b2h_signal_on`, 9.1.14), starting prog
   - A program name of `.` or `..`, or NULL, is a bad one, as one with a `/`. Why: a path is cleaned before it is read, so `/settings/..` would be `/`.
   - `b2h_settings_open` gives the database as `res2h` does, so it creates no objects that a key is in.
   - On the Nano, with a card in memory, a read takes 3.8 ms and a save 10.8 ms (one run of `library-settings`).
+- **2027-01-01, Reading signals, what the plan didn't say (9.1.4).** (Claude.)
+  - When the thread that reads leaves, all who wait are woken, not one. Why: one that is just leaving by its own limit could be the one chosen, and then nobody would read.
+  - A wait with a limit of 0 waits until another thread has read what is already there. Why: or it would say that nothing came.
+  - A limit is measured with `uptime` of `/dev/clock`, which stays open from the first wait with one.
+  - A stream without a name is created as `.base2h` in the program's own `shared`, under the library's lock, and loses the name at once.
+  - `b2h_signal_on` went to 9.1.14. Why: the plan's limit of 1,500 lines.
