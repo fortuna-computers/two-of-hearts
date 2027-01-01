@@ -1,9 +1,11 @@
 /* The resolver, with a module of the test's own and the files of ramdisk. */
 #include "resolver.h"
 
+#include "database.h"
 #include "part.h"
 #include "ramdisk.h"
 #include "resource-files.h"
+#include "stream.h"
 #include "test.h"
 
 #define LONGEST 1023
@@ -230,7 +232,7 @@ static Error add_name(Names *names, const char *name, const Details *details)
     List *list = (List *)names;
     size_t used = strlen(list->text);
 
-    CHECK(details && details->type == RESOURCE_FOLDER);
+    CHECK(details && (details->type == RESOURCE_FOLDER || details->type == RESOURCE_LINK));
     if (list->most-- == 0)
         return ERROR_NO_MEMORY;
     snprintf(list->text + used, sizeof list->text - used, "%s ", name);
@@ -271,7 +273,7 @@ static void test_own_folders(void)
     FAILS("/DEV", ERROR_FILE_NOT_FOUND);
     FAILS("/de", ERROR_FILE_NOT_FOUND);
     FAILS("/devi", ERROR_FILE_NOT_FOUND);
-    CHECK(lists("/", -1, OK, "dev tmp "));
+    CHECK(lists("/", -1, OK, "bin dev home lib tmp "));
     CHECK(lists("/dev", -1, OK, "fake mouse "));
     CHECK(lists("/dev", 1, ERROR_NO_MEMORY, "fake "));
 }
@@ -401,7 +403,7 @@ static void test_names(void)
         CHECK((known[i] = resolver_add(types[i], open_simple, &disk)) != NULL);
         FINDS(paths[i], BLOCK, -1);
     }
-    CHECK(lists("/", -1, OK, "dev net proc rom settings shared tmp "));
+    CHECK(lists("/", -1, OK, "bin dev home lib net proc rom settings shared tmp "));
     for (int i = 0; i < 5; i++)
         resolver_remove(known[i]);
     FAILS("/proc", ERROR_FILE_NOT_FOUND);
@@ -438,13 +440,97 @@ static void test_mount(void)
     FINDS("/card2/player/output", STREAM, 12); /* the link stays in it */
     FINDS("/dev/card2", BLOCK, -1);
     CHECK(answers("/card2/player", OK, "/card2/player: folder, at /card2/12"));
-    CHECK(lists("/", -1, OK, "card2 dev tmp "));
+    CHECK(lists("/", -1, OK, "bin card2 dev home lib tmp "));
     CHECK(lists("/dev", -1, OK, "card card2 fake mouse "));
     resolver_remove(second);
     FAILS("/card2", ERROR_FILE_NOT_FOUND);
     FAILS("/dev/card2", ERROR_FILE_NOT_FOUND);
     FINDS("/dev/card", BLOCK, -1);
     resolver_remove(first);
+}
+
+/* A /rom with the folder bin, and x in it. */
+static Error open_rom(void *instance, const char *inside, unsigned how, Resource **resource)
+{
+    static Resource folder = { .type = RESOURCE_FOLDER };
+
+    (void)how;
+    if (strcmp(inside, "bin/x") == 0)
+        *resource = instance;
+    else if (!*inside || strcmp(inside, "bin") == 0)
+        *resource = &folder;
+    else
+        return ERROR_FILE_NOT_FOUND;
+    return OK;
+}
+
+static bool text_is(Database *db, const char *key, const char *expected)
+{
+    char text[32] = "";
+
+    return db_get_text(db, key, text, sizeof text, NULL) == OK && strcmp(text, expected) == 0;
+}
+
+/* Creating a file there, as the only one or also if there is one. */
+static Error creates(const char *path, unsigned how)
+{
+    Stream *stream;
+    Error e = stream_open(path, OPEN_WRITE | how, &stream, 0);
+
+    if (e == OK)
+        stream_close(stream);
+    return e;
+}
+
+/* The links of "/", which are there whether their targets are or not. */
+static void test_own_links(void)
+{
+    static const char *const names[] = { "bin", "lib", "home", "rom" }; /* and one that isn't a link */
+    Database *root, *other;
+    int64_t size;
+
+    FAILS("/bin", ERROR_FILE_NOT_FOUND);
+    FAILS("/bin/x", ERROR_FILE_NOT_FOUND);
+    FAILS("/home/a/b", ERROR_FILE_NOT_FOUND);
+    Place *rom = resolver_add("rom", open_rom, &disk);
+    FINDS("/bin", FOLDER, -1);
+    FINDS("/bin/", FOLDER, -1);
+    FINDS("/bin/x", BLOCK, -1);
+    FAILS("/bin/none", ERROR_FILE_NOT_FOUND);
+    FAILS("/lib", ERROR_FILE_NOT_FOUND);
+    IS_FILE("/bin/../tmp", "");
+    put_link("to bin", "/bin");
+    FINDS("/tmp/to bin", FOLDER, -1);
+    FINDS("/tmp/to bin/x", BLOCK, -1);
+    CHECK(answers("/bin/x", OK, "/bin/x: block, at /rom/bin/x"));
+    FAILS("/bi", ERROR_FILE_NOT_FOUND);
+    FAILS("/binx", ERROR_FILE_NOT_FOUND);
+    FAILS("/dev/bin", ERROR_FILE_NOT_FOUND);
+
+    CHECK(db_open("/", OPEN_WRITE, &root, NULL, 0) == OK);
+    CHECK(text_is(root, "bin/type", "link") && text_is(root, "bin/to", "/rom/bin"));
+    CHECK(text_is(root, "lib/type", "link") && text_is(root, "lib/to", "/rom/lib"));
+    CHECK(text_is(root, "home/type", "link") && text_is(root, "home/to", "/sd/home"));
+    CHECK(text_is(root, "rom/type", "folder") && text_is(root, "dev/type", "folder"));
+    CHECK(db_get_int(root, "bin/size", &size) == ERROR_NOT_FOUND);
+    CHECK(!text_is(root, "rom/to", "") && !text_is(root, "none/type", ""));
+
+    /* Nobody changes what is in "/". */
+    CHECK(db_open("/tmp", OPEN_WRITE, &other, NULL, 0) == OK);
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+        CHECK(db_remove(root, names[i]) == ERROR_FILE_READ_ONLY);
+        CHECK(db_move(root, names[i], root, "new", false) == ERROR_FILE_READ_ONLY);
+        CHECK(db_move(root, names[i], other, "new", false) == ERROR_FILE_READ_ONLY);
+        CHECK(db_set_empty(root, names[i], DB_OBJECT) == ERROR_FILE_READ_ONLY);
+    }
+    CHECK(db_set_empty(root, "new", DB_OBJECT) == ERROR_FILE_READ_ONLY);
+    CHECK(db_close(other) == OK && db_close(root) == OK);
+    CHECK(creates("/bin", OPEN_NEW) == ERROR_FILE_EXISTS);
+    CHECK(creates("/home", OPEN_NEW) == ERROR_FILE_EXISTS);
+    CHECK(creates("/new", OPEN_NEW) == ERROR_FILE_NOT_FOUND);
+    CHECK(creates("/new", OPEN_CREATE) == ERROR_FILE_NOT_FOUND);
+    resolver_remove(rom);
+    CHECK(tree_remove(tmp(), "to bin") == OK);
 }
 
 /* The same thing opened twice is one, closed once. */
@@ -638,7 +724,7 @@ void kernel_main(void)
 {
     resolver_init();
     FINDS("/", FOLDER, -1);
-    CHECK(lists("/", -1, OK, "dev ") && lists("/dev", -1, OK, ""));
+    CHECK(lists("/", -1, OK, "bin dev home lib ") && lists("/dev", -1, OK, ""));
     ramdisk_init();
     CHECK(resolver_add("fake", open_fake, fakes) != NULL);
     CHECK(resolver_add("mouse", open_simple, &mouse) != NULL);
@@ -650,6 +736,7 @@ void kernel_main(void)
     test_links();
     test_names();
     test_mount();
+    test_own_links();
     test_counting();
     test_part();
     test_removing();

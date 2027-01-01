@@ -115,12 +115,6 @@
           model: opus
           needs: ["5.8.5", "7.16.4"]
           needs_user: "Andre must be there: to press BOOT, to put the RK302 in pairing mode, to hold it close and then 1 m away (it settles how strong \"close\" is), and to switch it off and on, let it sleep and wake it with a key"
-    - id: "7.35"
-      title: "The links `/bin`, `/lib` and `/home` in `/`, registered by the kernel at the start"
-      designed: true
-      planned: true
-      model: opus
-      design: .claude/modules/kernel/posix.md
 - id: "8"
   title: POSIX layer
   subtasks:

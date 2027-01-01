@@ -403,7 +403,7 @@ static void test_folder(void)
 
     /* A folder that has only `list`. */
     db = open_db("/", OPEN_READ);
-    CHECK(names_are(db, "", "dev tmp ") && names_are(db, "tmp", "type date read_only "));
+    CHECK(names_are(db, "", "bin dev home lib tmp ") && names_are(db, "tmp", "type date read_only "));
     CHECK(db_close(db) == OK);
 }
 

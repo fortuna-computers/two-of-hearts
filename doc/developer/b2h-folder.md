@@ -39,7 +39,7 @@ typedef struct {
 ```
 
 A `B2hFileInfo` has about 800 bytes: keep it out of the stack of a thread that has little. In `/` and `/dev`, everything
-says that it is a folder. `B2H_GIVEN` is something open that a program [gave](res2h.md#res2h_give) and nobody has taken
+says that it is a folder, except the links `/bin`, `/lib` and `/home`. `B2H_GIVEN` is something open that a program [gave](res2h.md#res2h_give) and nobody has taken
 yet.
 
 ## Functions

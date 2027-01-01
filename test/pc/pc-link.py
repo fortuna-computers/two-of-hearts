@@ -479,7 +479,7 @@ def test_tool(folder):
                "FAILED  fails:return\n", "  the test returned without test_end\n",
                "FAILED  nobody\n", "no test nobody; they are in ",
                "FAILED  user/nobody\n", "no test user/nobody; they are in ",
-               "ok      user/files (1 test)\n", "RESULT: failed\n"],
+               "ok      user/files (2 tests)\n", "RESULT: failed\n"],
            "fails:check", "lock", "fails:crash", "fails:return", "nobody", "user/nobody", "user/files")
     if not os.environ.get("SANITIZE"):  # with it, a busy PC may take the report as complete too soon
         expect(1, ["    crash at test/build/fails.c:"], "fails:crash")

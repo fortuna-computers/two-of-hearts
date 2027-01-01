@@ -1274,3 +1274,7 @@
   title: "Our own C library, for the programs written for this system: what `unistd.h` and its companions do in POSIX, but simpler; and under it the resource library, which opens anything by its path"
   parent: "9"
   done: 2027-01-01
+- id: "7.35"
+  title: "The links `/bin`, `/lib` and `/home` in `/`, registered by the kernel at the start"
+  parent: "7"
+  done: 2027-01-01

@@ -268,8 +268,8 @@ empty folder says `nothing here`.
 - `ls` has no short form, and `*` means nothing.
 - A control character in a name shows as `?`.
 - If the current folder is removed, commands say that it isn't there, until a `cd` to another.
-- Directly in `/` and `/dev` everything is called a folder, whatever it is. `ls` of the thing itself
-  gives the right type.
+- Directly in `/` and `/dev` everything is called a folder, whatever it is, except the links `/bin`, `/lib` and
+  `/home`. `ls` of the thing itself gives the right type.
 
 ### Reading
 

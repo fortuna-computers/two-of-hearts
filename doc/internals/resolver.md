@@ -121,7 +121,7 @@ What is registered now:
 | `/dev/sd` to `/dev/sd4`, for each card that is in, with `data` and `settings` inside | [fs](fs.md#the-raw-card) |
 | `/sd` to `/sd4`, while the card is mounted | [fs](fs.md) |
 
-`/` and `/dev` are the resolver's own folders.
+`/` and `/dev` are the resolver's own folders, and so are [three links](#links-for-ported-software) in `/`.
 
 ## How a path is read
 
@@ -145,6 +145,19 @@ itself, use the folder it is in.
 A module gives a link as a resource of type `RESOURCE_LINK`, if it is the last name. If there are names
 after it, its `open` returns `ERROR_FILE_IS_LINK`, and the resolver looks for the link by opening the
 path up to each name.
+
+### Links for ported software
+
+For ported software, which has these paths in it, `/` has three links from the start:
+
+| Link | Leads to |
+|---|---|
+| `/bin` | `/rom/bin` |
+| `/lib` | `/rom/lib` |
+| `/home` | `/sd/home` |
+
+They are there whether their targets exist or not: without a card, `/home/a` is `ERROR_FILE_NOT_FOUND`. As
+everything in `/`, they can't be changed, moved or removed (`ERROR_FILE_READ_ONLY`), and no device gets their paths.
 
 ## Threads
 

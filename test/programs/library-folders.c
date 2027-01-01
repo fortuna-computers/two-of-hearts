@@ -288,7 +288,7 @@ static int types_and_dates(void)
     NEED(res2h_remove("/shared/f-stream") == OK && res2h_remove("/shared/f-db") == OK);
     NEED(res2h_remove("/shared/f-block") == OK);
 
-    /* In / and /dev all say that they are folders. */
+    /* In / and /dev all but the links say that they are folders. */
     NEED(listed("/", "tmp", &count) && count > 3 && item.type == B2H_FOLDER);
     NEED(listed("/dev", "null", NULL) && item.type == B2H_FOLDER);
     NEED(is("/dev/null", B2H_FOLDER, 0));

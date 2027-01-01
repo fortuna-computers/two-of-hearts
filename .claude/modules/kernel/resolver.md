@@ -9,7 +9,7 @@ The choices without a reference are in Decisions, "The small choices".
 | File | What it has |
 |---|---|
 | `kernel/resolver.h`, `kernel/resolver/resource.h` | What modules and the kernel use |
-| `kernel/resolver/places.c`, `places.h` | What is registered, the path each one gets, what is open and how many times, removing; its own folders; the part |
+| `kernel/resolver/places.c`, `places.h` | What is registered, the path each one gets, what is open and how many times, removing; its own folders, with the links of `/`; the part |
 | `kernel/resolver/paths.c` | Cleaning a path, the walk, links; the action `find` |
 | `kernel/stream.h`, `kernel/resolver/stream.c` | The calls for streams, files included; the action `read` |
 | `kernel/memory-stream.h`, `kernel/resolver/memory-stream.c` | Streams in memory, pipes included |
@@ -607,4 +607,4 @@ Those about what programs see are in DECISIONS, marked (7.5).
 
 ## Open design questions
 
-- How the kernel registers the links `/bin`, `/lib` and `/home`, known paths that aren't a module's (7.35). Which ones is settled: `posix.md` "The links in `/` for ported software".
+None now.

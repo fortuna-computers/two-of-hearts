@@ -136,10 +136,17 @@ static void test_cd(void)
 #define FOLDER_LINE "folder                             2026-12-28 14:30  "
 #define LINK_LINE   "link                               2026-12-28 14:30  "
 #define NO_DATE     "folder                                               "
+#define NO_DATE_LINK "link                                                 "
 
 static void test_ls(void)
 {
-    PRINTS("ls", NO_DATE "dev\n" NO_DATE "rom\n" NO_DATE "tmp\n");
+    PRINTS("ls",
+           NO_DATE_LINK "bin    -> /rom/bin\n"
+           NO_DATE "dev\n"
+           NO_DATE_LINK "home   -> /sd/home\n"
+           NO_DATE_LINK "lib    -> /rom/lib\n"
+           NO_DATE "rom\n"
+           NO_DATE "tmp\n");
     PRINTS("ls /dev", "nothing here\n");
     PRINTS("ls /tmp/empty", "nothing here\n");
     PRINTS("ls /tmp/music",
@@ -316,7 +323,7 @@ static void test_tab(void)
 {
     TAB("cd /t", "cd /tmp/", NULL);
     TAB("cd t", "cd tmp/", NULL);
-    TAB("ls /", "ls /", "/dev/  /rom/  /tmp/  \n");
+    TAB("ls /", "ls /", "/bin  /dev/  /home  /lib  /rom/  /tmp/  \n");
     TAB("ls /tmp/n", "ls /tmp/note ", NULL);
     TAB("ls /tmp/fi", "ls \"/tmp/file link\" ", NULL);
     TAB("ls /tmp/music/t", "ls \"/tmp/music/two words/", NULL);

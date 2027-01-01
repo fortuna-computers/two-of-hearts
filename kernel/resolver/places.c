@@ -7,6 +7,7 @@
 #include "kernel.h"
 #include "part.h"
 #include "platform.h"
+#include "resolver/folder.h"
 #include "resolver/subscriptions.h"
 #include "resolver/waits.h"
 
@@ -54,16 +55,64 @@ static const struct {
     { "shared", "/shared" }, { "tmp", "/tmp" },          { "rom", "/rom" },
 };
 
+/* The links in "/", for ported software, which names these folders. Constant, so that it takes no memory. */
+typedef struct {
+    Resource resource; /* first */
+    char name[5], target[10];
+} OwnLink;
+
+static Error read_target(Resource *resource, char *path, size_t size);
+
+#define OWN_LINK { .type = RESOURCE_LINK, .target = read_target }
+static const OwnLink links[] = {
+    { OWN_LINK, "bin", "/rom/bin" }, { OWN_LINK, "lib", "/rom/lib" }, { OWN_LINK, "home", "/sd/home" },
+};
+#define LINKS (sizeof links / sizeof links[0])
+
 static Lock places_lock; /* covers all below, all Places but their turn, and all OpenResources */
 static Place *first; /* in the order they were added */
 static uint64_t last_device_number;
 
 /* ---- The resolver's own folders, "/" and "/dev" ---- */
 
+static Error read_target(Resource *resource, char *path, size_t size)
+{
+    const OwnLink *link = (const OwnLink *)resource;
+
+    if (strlen(link->target) >= size)
+        return ERROR_BAD_REQUEST;
+    strcpy(path, link->target);
+    return OK;
+}
+
+/* The link whose name is the first of these, or NULL. */
+static const OwnLink *find_link(const char *inside)
+{
+    size_t length = strcspn(inside, "/");
+
+    for (size_t i = 0; i < LINKS; i++)
+        if (strlen(links[i].name) == length && memcmp(links[i].name, inside, length) == 0)
+            return &links[i];
+    return NULL;
+}
+
+/* link: NULL if it isn't one. */
+static Details own_details(const OwnLink *link)
+{
+    return link ? (Details){ .type = RESOURCE_LINK, .size = strlen(link->target) }
+                : (Details){ .type = RESOURCE_FOLDER };
+}
+
+/* Puts the path in next if it is the nearest one after `after` until now. */
+static void choose_next(const char *path, const char *after, char next[PATH_SIZE])
+{
+    if (strcmp(path, after) > 0 && (!next[0] || strcmp(path, next) < 0))
+        strcpy(next, path);
+}
+
 /* Adds the names that are directly in this folder, given without its final "/". */
 static Error list_own(const char *folder, Names *names)
 {
-    static const Details details = { .type = RESOURCE_FOLDER };
     size_t length = strlen(folder);
     char path[PATH_SIZE] = "";
     Error e = OK;
@@ -76,14 +125,20 @@ static Error list_own(const char *folder, Names *names)
         for (const Place *p = first; p; p = p->next)
             for (const Root *r = &p->device; r; r = r == &p->device ? &p->files : NULL)
                 if (strncmp(r->path, folder, length) == 0 && r->path[length] == '/' &&
-                    !strchr(r->path + length + 1, '/') && strcmp(r->path, path) > 0 &&
-                    (!next[0] || strcmp(r->path, next) < 0))
-                    strcpy(next, r->path);
+                    !strchr(r->path + length + 1, '/'))
+                    choose_next(r->path, path, next);
         unlock(&places_lock);
-        if (length == 0 && strcmp("/dev", path) > 0 && (!next[0] || strcmp("/dev", next) < 0))
-            strcpy(next, "/dev");
+        if (length == 0) {
+            choose_next("/dev", path, next);
+            for (size_t i = 0; i < LINKS; i++) {
+                char link[sizeof links[i].name + 1] = "/";
+
+                choose_next(strcat(link, links[i].name), path, next);
+            }
+        }
         if (!next[0])
             return OK;
+        Details details = own_details(length == 0 ? find_link(next + 1) : NULL);
         e = names_add(names, next + length + 1, &details);
         if (e != OK)
             return e;
@@ -91,10 +146,61 @@ static Error list_own(const char *folder, Names *names)
     }
 }
 
+/* With the lock. */
+static bool is_taken(const char *path)
+{
+    for (const Place *p = first; p; p = p->next)
+        if (strcmp(p->device.path, path) == 0 || strcmp(p->files.path, path) == 0)
+            return true;
+    return strcmp(path, "/dev") == 0 || find_link(path + 1);
+}
+
+/* What is in "/" with the name of this key. link: NULL if it isn't one. */
+static Error look_in_root(const char *key, const char **field, const OwnLink **link)
+{
+    char *path = mem_alloc(1 + NAME_SIZE);
+
+    if (!path)
+        return ERROR_NO_MEMORY;
+    path[0] = '/';
+    Error e = folder_split(key, path + 1, field);
+    if (e == OK) {
+        lock(&places_lock);
+        e = is_taken(path) ? OK : ERROR_NOT_FOUND;
+        unlock(&places_lock);
+        *link = find_link(path + 1);
+    }
+    mem_free(path);
+    return e;
+}
+
 static Error list_root(Resource *resource, const char *inside, Names *names)
 {
+    const char *field;
+    const OwnLink *link;
+
     (void)resource;
-    return *inside ? ERROR_NOT_FOUND : list_own("", names);
+    if (!*inside)
+        return list_own("", names);
+    Error e = look_in_root(inside, &field, &link);
+    if (e != OK)
+        return e;
+    Details details = own_details(link);
+    return *field ? ERROR_NOT_FOUND : folder_list_fields(&details, names);
+}
+
+/* Without it, nothing would tell where a link leads. */
+static Error get_in_root(Resource *resource, const char *key, DbValue *value)
+{
+    const char *field;
+    const OwnLink *link;
+
+    (void)resource;
+    Error e = look_in_root(key, &field, &link);
+    if (e != OK)
+        return e;
+    Details details = own_details(link);
+    return folder_get(&details, link ? link->target : NULL, field, value);
 }
 
 static Error list_dev(Resource *resource, const char *inside, Names *names)
@@ -105,11 +211,20 @@ static Error list_dev(Resource *resource, const char *inside, Names *names)
 
 static Error open_own(void *instance, const char *inside, unsigned how, Resource **resource)
 {
-    static Resource root = { .type = RESOURCE_FOLDER, .list = list_root };
+    static Resource root = { .type = RESOURCE_FOLDER, .list = list_root, .get = get_in_root };
     static Resource dev = { .type = RESOURCE_FOLDER, .list = list_dev };
 
+    const OwnLink *link = find_link(inside);
+
     (void)instance;
-    (void)how;
+    if (link && inside[strlen(link->name)])
+        return ERROR_FILE_IS_LINK;
+    if (link && (how & OPEN_NEW))
+        return ERROR_FILE_EXISTS;
+    if (link) {
+        *resource = (Resource *)&link->resource; /* nobody writes in it */
+        return OK;
+    }
     if (*inside && strcmp(inside, "dev") != 0)
         return ERROR_FILE_NOT_FOUND;
     *resource = *inside ? &dev : &root;
@@ -124,15 +239,6 @@ static void check_type(const char *type)
 {
     if (!type || !type[0] || type[0] == '.' || strchr(type, '/') || strlen(type) > TYPE_MAX)
         kernel_crash("resolver_add: \"%s\" can't be a type", type ? type : "");
-}
-
-/* With the lock. */
-static bool is_taken(const char *path)
-{
-    for (const Place *p = first; p; p = p->next)
-        if (strcmp(p->device.path, path) == 0 || strcmp(p->files.path, path) == 0)
-            return true;
-    return strcmp(path, "/dev") == 0;
 }
 
 /* With the lock. */
