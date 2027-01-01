@@ -39,7 +39,8 @@ A program doesn't call the kernel by itself. Two libraries of our own do it:
 
 `res2h` also has the part of the [standard C library](../internals/c-library.md) that needs no files: `malloc`, `strlen`,
 `qsort` and the like. `fopen` and the rest of `stdio.h` are in [`core.1`](../internals/c-library.md#files), for ported
-programs; `printf`, `scanf` and `assert` are those of [standard C](../internals/c-library.md#formats-and-decimals). Others are for one job, such as
+programs; `printf`, `scanf` and `assert` are those of [standard C](../internals/c-library.md#formats-and-decimals).
+`sin`, `sqrt` and the rest of `math.h` are in [`math.1`](../internals/c-library.md#mathematics). Others are for one job, such as
 [`soundfiles`](soundfiles.md), for sound files. How all the libraries fit together is in
 [Internals](../internals/README.md).
 

@@ -252,9 +252,9 @@ static void test_verify(void)
     PartStatus status;
     PartCounts counts;
 
-    /* 1000 in many, and all the others, with the 4 libraries of /rom/lib. */
-    CHECK(read_value("files") == TREE_CONTENTS + MANY + MORE + 18 + count_files("programs") +
-                                     count_files("sounds"));
+    /* 1000 in many, and all the others, with the libraries. */
+    CHECK(read_value("files") == TREE_CONTENTS + MANY + MORE + 12 + count_files("programs") +
+                                     count_files("sounds") + count_files("lib"));
     snprintf(expected, sizeof expected, "%u files, all good", (unsigned)read_value("files"));
     CHECK(part_action_run(part, part_action_find(part, "verify"), NULL, 0, answer,
                           sizeof answer) == OK);

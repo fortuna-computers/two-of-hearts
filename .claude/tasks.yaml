@@ -128,11 +128,6 @@
           planned: true
           model: opus
           needs: ["8.2.3"]
-        - id: "8.2.5"
-          title: "`math.1`: `float` and `double`"
-          planned: true
-          model: opus
-          needs: ["8.2.3"]
         - id: "8.2.6"
           title: "`rare-math.1`: `long double` and complex numbers"
           planned: true

@@ -71,6 +71,14 @@ for name in $later; do
     exported '' "$BUILD/lib/core.1" | grep -qxF "$name" && fail "core.1 has $name now: take it out of the list"
 done
 
+# All of math.h, each in only one of core.1 and math.1, but for long double, which comes later (8.2.6).
+different=$(diff <(grep -vE '__inline|define|nexttoward|^\s' third_party/musl/include/math.h |
+    grep -oP '^(int|float|double|long|long long|void)\s+\K\w+(?=\()' | grep -vP '(?<!cei)l$' | sort -u) \
+    <({ exported '' "$BUILD/lib/math.1"; exported '' "$BUILD/lib/core.1"; } | sort -u) | grep '^<')
+[ -z "$different" ] || fail "core.1 and math.1 lack of math.h: $different"
+different=$(comm -12 <(exported '' "$BUILD/lib/math.1") <(exported '' "$BUILD/lib/core.1") | grep -vxF library_entry)
+[ -z "$different" ] || fail "in both core.1 and math.1: $different"
+
 # Names of musl, each in the library where others count on it.
 check_names() {
     local library=$1 name
@@ -82,6 +90,8 @@ check_names() {
 check_names res2h.1 abort __assert_fail
 check_names core.1 strtod strtof strtold atof ecvt fcvt gcvt frexp scalbn fmod copysign fabs wcslen wcsnlen wcscmp wcscpy \
     wcsncpy wmemchr wmemcpy wmemset
+check_names core.1 feclearexcept feraiseexcept fetestexcept fegetround
+check_names math.1 signgam __signgam __lgamma_r __rem_pio2_large __rsqrt_tab # the last four for rare-math.1
 for name in abort __assert_fail; do
     exported '' "$BUILD/lib/core.1" | grep -qxF "$name" && fail "core.1 has $name, which is in res2h.1"
 done

@@ -19,7 +19,7 @@ Everything here is the authors', at its place in musl: don't edit it. The files 
 | `tools/mkalltypes.sed` | Makes `bits/alltypes.h` |
 
 Left out: what is changed, in `library/c/adapted/`, such as `glue.h` and `malloc.c` of `src/malloc/mallocng`, and `getc.h`,
-`putc.h` and 24 more files of `src/stdio`, and `floatscan.c` and `strtod.c`: the others there would find the unchanged headers first; the assembly of `src/string` for x86-64 and AArch64, since the emulator then runs the same code as the Nano;
+`putc.h` and 24 more files of `src/stdio`, and `floatscan.c` and `strtod.c`: the others there would find the unchanged headers first; the assembly of `src/string` for x86-64 and AArch64, since the emulator then runs the same code as the Nano; in `src/math`, what has to do with `long double`, and the files for one processor that say nothing else than the general ones;
 the start of programs (`crt`), the loader of Linux (`ldso`), and musl's own `configure` and `Makefile`.
 
 ## Security fixes

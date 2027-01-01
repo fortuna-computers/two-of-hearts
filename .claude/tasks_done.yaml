@@ -1294,3 +1294,7 @@
   title: "`core.1` begins: `printf` and files"
   parent: "8.2"
   done: 2027-01-01
+- id: "8.2.5"
+  title: "`math.1`: `float` and `double`"
+  parent: "8.2"
+  done: 2027-01-01

@@ -101,6 +101,7 @@ process-replace     test/kernel/process-replace.c       fresh
 process-libraries   test/kernel/process-libraries.c     fresh
 c-library           test/kernel/c-library.c            fresh
 c-formats           test/kernel/c-formats.c            fresh
+c-math              test/kernel/c-math.c               fresh
 library-res2h       test/kernel/library-res2h.c        fresh
 library-paths       test/kernel/library-paths.c        fresh
 soundfiles          test/kernel/soundfiles.c           skip

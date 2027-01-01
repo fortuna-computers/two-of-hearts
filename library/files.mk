@@ -3,7 +3,7 @@
 # How they are built: doc/internals/c-library.md.
 
 # NAME_NEEDS: the other libraries that it calls, which come before it here.
-LIBRARY_NAMES := res2h.1 base2h.1 core.1 soundfiles.1
+LIBRARY_NAMES := res2h.1 base2h.1 core.1 math.1 soundfiles.1
 
 MUSL := third_party/musl
 COMPILER_RT := third_party/compiler-rt
@@ -97,6 +97,38 @@ core.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
         wmemset.c)
 
 # For the Nano also what GCC calls to turn a long double into a double and back, for %Lf and strtold.
-core.1_FILES_riscv32 := library/c/long-double.c
+core.1_FILES_riscv32 := library/c/long-double.c $(MUSL)/src/fenv/riscv32/fenv.S
 # What long-double.c exports: these files of Espressif's libgcc.a, whose own names can't leave a library.
 LONG_DOUBLE := extenddftf2 trunctfdf2
+# The marks and the rounding of the processor (fenv.h), which math.1 looks at.
+core.1_FILES_x86_64  := $(MUSL)/src/fenv/x86_64/fenv.s
+core.1_FILES_aarch64 := $(MUSL)/src/fenv/aarch64/fenv.s
+
+# math.h for float and double, but for what core.1 has of it, and what has to do with long double (names that end in l,
+# and nexttoward). Each processor has some in one instruction, which take the place of musl's general ones.
+math.1_NEEDS := core.1 res2h.1
+math.1_FILES := $(LIBRARY_SHARED)
+MATH := __cos.c __cosdf.c __expo2.c __expo2f.c __fpclassify.c __fpclassifyf.c __math_divzero.c \
+        __math_divzerof.c __math_invalid.c __math_invalidf.c __math_oflow.c __math_oflowf.c __math_uflow.c \
+        __math_uflowf.c __math_xflow.c __math_xflowf.c __rem_pio2.c __rem_pio2_large.c __rem_pio2f.c \
+        __signbit.c __signbitf.c __sin.c __sindf.c __tan.c __tandf.c acos.c acosf.c acosh.c acoshf.c asin.c \
+        asinf.c asinh.c asinhf.c atan.c atan2.c atan2f.c atanf.c atanh.c atanhf.c cbrt.c cbrtf.c ceil.c \
+        ceilf.c copysignf.c cos.c cosf.c cosh.c coshf.c erf.c erff.c exp.c exp10.c exp10f.c exp2.c exp2f.c \
+        exp2f_data.c exp_data.c expf.c expm1.c expm1f.c fabsf.c fdim.c fdimf.c finite.c finitef.c floor.c \
+        floorf.c fma.c fmaf.c fmax.c fmaxf.c fmin.c fminf.c fmodf.c frexpf.c hypot.c hypotf.c ilogb.c ilogbf.c \
+        j0.c j0f.c j1.c j1f.c jn.c jnf.c ldexp.c ldexpf.c lgamma.c lgamma_r.c lgammaf.c lgammaf_r.c llrint.c \
+        llrintf.c llround.c llroundf.c log.c log10.c log10f.c log1p.c log1pf.c log2.c log2_data.c log2f.c \
+        log2f_data.c log_data.c logb.c logbf.c logf.c logf_data.c lrint.c lrintf.c lround.c lroundf.c modf.c \
+        modff.c nan.c nanf.c nearbyint.c nearbyintf.c nextafter.c nextafterf.c pow.c pow_data.c powf.c \
+        powf_data.c remainder.c remainderf.c remquo.c remquof.c rint.c rintf.c round.c roundf.c scalb.c \
+        scalbf.c scalbln.c scalblnf.c scalbnf.c signgam.c significand.c significandf.c sin.c sincos.c \
+        sincosf.c sinf.c sinh.c sinhf.c sqrt.c sqrt_data.c sqrtf.c tan.c tanf.c tanh.c tanhf.c tgamma.c \
+        tgammaf.c trunc.c truncf.c
+# $(call math-files,PROCESSOR,NAMES): all of MATH, these from the processor's folder.
+math-files = $(addprefix $(MUSL)/src/math/$(1)/,$(2)) $(addprefix $(MUSL)/src/math/,$(filter-out $(2),$(MATH)))
+math.1_FILES_riscv32 := $(call math-files,riscv32,copysignf.c fabsf.c fmaf.c fmaxf.c fminf.c sqrtf.c)
+math.1_FILES_x86_64  := $(call math-files,x86_64,fabsf.c llrint.c llrintf.c lrint.c lrintf.c sqrt.c sqrtf.c)
+math.1_FILES_aarch64 := $(call math-files,aarch64,ceil.c ceilf.c fabsf.c floor.c floorf.c \
+        fma.c fmaf.c fmax.c fmaxf.c fmin.c fminf.c llrint.c llrintf.c llround.c llroundf.c lrint.c lrintf.c \
+        lround.c lroundf.c nearbyint.c nearbyintf.c rint.c rintf.c round.c roundf.c sqrt.c sqrtf.c trunc.c \
+        truncf.c)

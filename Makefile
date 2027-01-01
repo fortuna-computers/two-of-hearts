@@ -148,6 +148,7 @@ LIBRARIES_c-average      := core.1 base2h.1 res2h.1
 LIBRARIES_c-printf       := core.1 base2h.1 res2h.1
 LIBRARIES_c-decimals     := core.1 base2h.1 res2h.1
 LIBRARIES_c-assert       := core.1 base2h.1 res2h.1
+LIBRARIES_c-math         := math.1 core.1 base2h.1 res2h.1
 LIBRARIES_library-res2h  := res2h.1
 LIBRARIES_library-paths  := res2h.1
 LIBRARIES_try-res2h      := res2h.1
@@ -218,8 +219,8 @@ $(XM_MATH): test/programs/soundfiles-xm-math.py
 $(BUILD)/test/programs/soundfiles-xm-math.o $(NANO)/programs/soundfiles-xm-math.o: $(XM_MATH)
 $(BUILD)/test/programs/soundfiles-xm-math.o $(NANO)/programs/soundfiles-xm-math.o: C_PROGRAM_CFLAGS += -fno-math-errno
 
-# What these compare with: test/programs/c-arithmetic.py writes c-arithmetic.h.
-C_TABLES := c-arithmetic c-printf c-decimals
+# What these compare with, such as: test/programs/c-arithmetic.py writes c-arithmetic.h.
+C_TABLES := c-arithmetic c-printf c-decimals c-math
 $(C_TABLES:%=$(BUILD)/test/%.h): $(BUILD)/test/%.h: test/programs/%.py
 	@mkdir -p $(@D)
 	python3 $< > $@

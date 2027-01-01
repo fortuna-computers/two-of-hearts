@@ -9,6 +9,7 @@ being built in parts: this page says what is there now.
 - [Memory](#memory)
 - [Files](#files)
 - [Formats and decimals](#formats-and-decimals)
+- [Mathematics](#mathematics)
 - [When the program is wrong](#when-the-program-is-wrong)
 - [Descriptors](#descriptors)
 - [Errors](#errors)
@@ -29,6 +30,7 @@ being built in parts: this page says what is there now.
 | `res2h.1` | | strings, memory and calculations, below, and [our own functions](../developer/res2h.md) |
 | `base2h.1` | `res2h.1` | [our own functions](../developer/b2h-folder.md), and the variables of `getenv` |
 | `core.1` | both | [files](#files), with `stdio.h`, and [`printf`, `scanf` and `strtod`](#formats-and-decimals) |
+| `math.1` | `core.1`, `res2h.1` | [`math.h`](#mathematics), for `float` and `double` |
 | `soundfiles.1` | `res2h.1` | [sound files](../developer/soundfiles.md) |
 
 `base2h.1` has [our own functions](../developer/b2h-folder.md) `b2h_`, and
@@ -47,7 +49,8 @@ musl's `getenv`, `setenv`, `putenv`, `unsetenv`, `clearenv` and `environ` (`src/
 | `malloc.h` | `memalign` and `malloc_usable_size`, besides what `stdlib.h` has |
 | `search.h` | All |
 | `wchar.h`, `uchar.h` | Only what turns UTF-8 into characters and back: `mbrtowc`, `wcrtomb`, `mbsrtowcs`, `btowc`, `mbrtoc16` and the like. In `core.1`, what it needs itself: `wcslen`, `wcsnlen`, `wcscmp`, `wcscpy`, `wcsncpy`, `wmemchr`, `wmemcpy` and `wmemset` |
-| `math.h` | In `core.1`, only what it needs itself: `frexp`, `scalbn`, `fmod`, `copysign` and `fabs` |
+| `math.h` | In `math.1`, [all for `float` and `double`](#mathematics), but for the five that `core.1` needs itself and has: `frexp`, `scalbn`, `fmod`, `copysign` and `fabs`. What takes or gives a `long double`, and `nexttoward`, isn't there yet |
+| `fenv.h` | In `core.1`, all but `fesetround`, `feholdexcept`, `feupdateenv`, `fegetexceptflag` and `fesetexceptflag` |
 | `stdio.h` | In `core.1`, all but `popen`, `pclose`, `renameat`, `ctermid` and `cuserid` |
 | `stdio_ext.h` | In `core.1`, all |
 | `setjmp.h` | `setjmp`, `_setjmp`, `longjmp` and `_longjmp`, not `sigsetjmp` |
@@ -56,7 +59,7 @@ All of musl's headers are there, so a program that calls anything else compiles,
 is missing.
 
 It takes 55 KB of a program's memory on the Nano, where its file has 70 KB, all with our own functions.
-`core.1` takes 45 KB, and its file has 55 KB. Each running program has its own copy.
+`core.1` takes 45 KB, and its file has 55 KB. `math.1` takes 88 KB, and its file has 98 KB. Each running program has its own copy.
 
 ## What differs from standard C
 
@@ -150,6 +153,28 @@ otherwise the program would never end. A crash, a "stop" and `_Exit` write nothi
 
 On the Nano `printf` of one line to `/dev/null` takes 63 us with a whole number, and 77 us with a decimal, each with its own
 write, since it isn't a file. It takes 1.1 KB of stack; a further thread has 64 KB.
+
+## Mathematics
+
+`math.1` has musl's `math.h`. A program names it, and `core.1` after it, [as the others](#a-program-that-uses-it).
+
+- **Prefer `float` on the Nano**, with the functions that end in `f`, such as `sinf`: its processor has no `double`. With
+  `double` even adding is a call. What each takes there, in microseconds:
+
+| | `float` | `double` |
+|---|---|---|
+| `sqrt` | 0.05 | 0.8 |
+| `sin` | 7 | 13 |
+| `pow` | 13 | 33 |
+
+- `sinf`, `powf` and others of `float` are not much faster, since musl calculates them inside with `double`. In a game,
+  a table of sines made at the start is faster. `sqrtf`, `fabsf`, `fmaf`, `fminf`, `fmaxf` and `copysignf` are one instruction each.
+- **How exact it is.** `sqrt`, `fma`, `fmod`, `remainder`, and those that round, such as `floor`, give the nearest number
+  there is. The others, in the tests, are at most 2 units of the last place away with `double` and 1 with `float`; `tgamma`,
+  `lgamma`, `erf` and Bessel's (`j0`, `y0`) at most 4.
+- **`errno` isn't set**, as always in musl: `sqrt(-1)` is NaN and `log(0)` is minus infinity.
+- `lgamma` writes its sign in `signgam`, which all threads share: with several, use `lgamma_r`.
+- On the Nano the marks of `fenv.h`, such as `FE_INEXACT`, are only those of `float`.
 
 ## When the program is wrong
 
@@ -305,7 +330,7 @@ program: ERROR: c-ends (3) crashed: read from 0x0, in strlen, strlen.c:17 of res
   they take time while a program plays.
 - libxm is C23, so its files are compiled with `-std=gnu23`. What it needs and musl doesn't have is in
   `library/soundfiles/`: two headers of C23 (`xm-compat/`), and `exp2f`, `log2f` and `sqrtf` (`xm-config.h`), so that
-  the library doesn't need one for mathematics.
+  the library doesn't need `math.1`.
 - libxm trusts the lengths inside a file, and a damaged one would make it write outside of its memory.
   `library/soundfiles/xm-repair.c` goes through the file before it, and repairs or refuses it.
 
@@ -341,6 +366,9 @@ objects: build once with `CCACHE_RECACHE=1 make`.
 - `test/kernel/c-formats.c`, on both, starts `c-printf.c`, `c-decimals.c` and `c-assert.c`: `printf` and `scanf`, `strtod`, and `assert`. In the same way
   `c-printf.py` and `c-decimals.py` write about 270 formats and 350 texts, with what the PC's own C library makes of
   them. A case that differs is in the log, and the result is 10000 and its number.
+- `test/kernel/c-math.c`, on both, starts `c-math.c`, which compares each function of `math.1` with about 40 numbers that
+  `c-math.py` writes: mostly what Python and the PC's C library calculate. Each result that is too far is in the log, and
+  then how long some functions take.
 - The log of `c-library` has the times: starting a program, dividing, sorting, `malloc`, `errno`, `putchar` and `fread`; and the most memory that
   `malloc` gives. That of `c-formats` has the time and the stack that `printf` takes.
 - `test/user/c-library.py`, on both: with the system's own `/rom`, the name of the function that crashed, and
@@ -367,6 +395,6 @@ objects: build once with `CCACHE_RECACHE=1 make`.
 - `test/nano/soundfiles-speed.c`, on the board: what reading 10 s of MP3, of MOD and of XM takes, in the log, with
   `test/programs/soundfiles-speed.c`, which fails over half of a core. The files are inside that program, which writes them
   to `/tmp`, since the board's `/rom` has no files of the tests.
-- `test/pc/library-names.sh`: what our libraries export is what their headers declare, and `core.1` has all of
-  `stdio.h` but a list of what comes later. A new library is one more line there.
+- `test/pc/library-names.sh`: what our libraries export is what their headers declare, `core.1` has all of
+  `stdio.h` but a list of what comes later, and `math.1` and `core.1` have all of `math.h` but `long double`, each function once. A new library is one more line there.
 - `test/pc/c-library.sh`: no call to Linux, the libraries in the image, and a program without its library.
