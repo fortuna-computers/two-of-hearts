@@ -207,7 +207,8 @@ LIBRARIES_try-threads     := base2h.1 res2h.1
 LIBRARIES_terminal-core   := core.1 base2h.1 res2h.1
 LIBRARIES_terminal-speed  := core.1 base2h.1 res2h.1
 LIBRARIES_terminal-inside := core.1 base2h.1 res2h.1
-C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_posix-% LIBRARIES_library-% LIBRARIES_soundfiles-% LIBRARIES_try-% LIBRARIES_terminal-%,$(.VARIABLES)))
+LIBRARIES_shell-child     := core.1 base2h.1 res2h.1
+C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_posix-% LIBRARIES_library-% LIBRARIES_soundfiles-% LIBRARIES_try-% LIBRARIES_terminal-% LIBRARIES_shell-%,$(.VARIABLES)))
 # -fno-builtin: these tests are of the library's functions, not of what GCC does in their place.
 C_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS)) -nostdinc -fno-builtin
 
@@ -303,6 +304,7 @@ LIBRARIES_BUILT := $(LIBRARY_NAMES:%=$(BUILD)/lib/%)
 PROGRAM_NAMES  := $(patsubst programs/%/,%,$(wildcard programs/*/))
 LIBRARIES_play := soundfiles.1 core.1 base2h.1 res2h.1
 LIBRARIES_terminal := core.1 base2h.1 res2h.1
+LIBRARIES_shell    := core.1 base2h.1 res2h.1
 
 ROM_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS:-Og=-Os)) -nostdinc \
                      -iquote kernel -iquote library
@@ -390,8 +392,9 @@ SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/win
             test/pc/rom.sh test/pc/init.py test/pc/pc-link.py test/pc/pc-link-tool.sh test/pc/pc-link-files.py \
             test/pc/pc-link-run.sh test/pc/database-text.py test/pc/c-library.sh \
             test/pc/library-names.sh test/pc/c-library-names.sh
-# The terminal's core alone, with the PC's own C library: no kernel, and GCC's checks of memory.
-ALONE    := $(BUILD)/test/pc/terminal
+# The terminal's core and the shell's reading of a line, alone, with the PC's own C library: no kernel, and GCC's checks
+# of memory.
+ALONE    := $(BUILD)/test/pc/terminal $(BUILD)/test/pc/shell-words
 # Only with the small LIMITS. Run by test/small/memory.sh.
 MEASURED := $(BUILD)/test/small/memory
 KERNEL_WITHOUT_MAIN := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL))
@@ -486,16 +489,19 @@ $(PC_TESTS) $(FILES) $(CRASHED) $(CHECKED) $(SCRIPTED) $(MEASURED): %: %.o $(TES
 	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
 
 ALONE_CHECKS  := -fsanitize=address,undefined -fno-sanitize-recover=all
-ALONE_OBJECTS := $(patsubst %.c,$(BUILD)/alone/%.o,test/pc/terminal.c $(TERMINAL_FILES))
+alone-objects  = $(patsubst %.c,$(BUILD)/alone/%.o,$(1))
 $(BUILD)/alone/%.o: %.c Makefile library/files.mk
 	@mkdir -p $(@D)
 	$(CC) $(filter-out $(SANITIZE),$(CFLAGS)) -Ilibrary $(TERMINAL_INCLUDES) $(if $(filter third_party/%,$<),-std=c99 -w) \
 	    $(ALONE_CHECKS) -MMD -MP -c -o $@ $<
 
-# --wrap: the test decides when there is no memory.
-$(ALONE): $(ALONE_OBJECTS)
+$(BUILD)/test/pc/terminal: $(call alone-objects,test/pc/terminal.c $(TERMINAL_FILES))
+# The test decides when there is no memory.
+$(BUILD)/test/pc/terminal: ALONE_LDFLAGS := -Wl,--wrap=malloc,--wrap=calloc
+$(BUILD)/test/pc/shell-words: $(call alone-objects,test/pc/shell-words.c programs/shell/words.c)
+$(ALONE):
 	@mkdir -p $(@D)
-	$(CC) $(ALONE_CHECKS) -Wl,--wrap=malloc,--wrap=calloc -o $@ $^
+	$(CC) $(ALONE_CHECKS) $(ALONE_LDFLAGS) -o $@ $^
 
 # What only the Nano's drivers use, tested here.
 $(BUILD)/test/pc/hid: $(call object,$(wildcard platform/shared/*.c))

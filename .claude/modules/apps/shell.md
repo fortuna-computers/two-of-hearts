@@ -4,7 +4,19 @@
 
 ## Code map
 
-Nothing is built yet. 11.10.1 begins the map, and each task adds its files.
+How it behaves: `doc/user/shell.md`. Each task of 11.10 adds its files.
+
+| File | What it has |
+|---|---|
+| `programs/shell/shell.h` | Between these files |
+| `programs/shell/main.c` | The arguments, the prompt, reading lines, `--command` |
+| `programs/shell/words.c` | A line into commands, and whether a name fits a pattern. Needs no system |
+| `programs/shell/wildcards.c` | The paths that a word stands for, and lists of texts |
+| `programs/shell/run.c` | Finding the programs, the files, starting, waiting, the background, the terminal's settings |
+| `programs/shell/commands.c` | The table of the shell's own commands |
+| `programs/shell/commands-basic.c` | `cd`, `echo`, `env`, `exit`, `help` |
+| `test/pc/shell-words.c` | The tests of `words.c`, without the kernel, with GCC's checks of memory |
+| `test/user/shell.py`, `test/programs/shell-child.c` | The rest, on both, and what runs in it. In a pty the test is the terminal |
 
 ## Decisions
 

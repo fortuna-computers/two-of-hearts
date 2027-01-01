@@ -555,6 +555,7 @@ objects: build once with `CCACHE_RECACHE=1 make`.
 - `test/pc/terminal.c`, only on the PC and without the kernel: [the terminal's core](../developer/terminal.md), with the PC's
   own C library and GCC's checks of memory (`ALONE` in the `Makefile`): text, codes split at every byte, random bytes,
   colors, keys, sizes, and each `malloc` that fails.
+- `test/pc/shell-words.c`, in the same way: how [the shell](../user/shell.md) reads a line, also random ones.
 - `test/kernel/terminal-core.c`, on both: the same core in a program, `test/programs/terminal-core.c`, shorter.
 - `test/nano/terminal-speed.c`, on the board: its memory and how fast text goes through it, in the log, with
   `test/programs/terminal-speed.c`.

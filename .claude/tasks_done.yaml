@@ -1326,3 +1326,7 @@
   title: "`posix.1`: files and folders (`stat`, `opendir`, `chdir`, links)"
   parent: "8.3.1"
   done: 2027-01-01
+- id: "11.10.1"
+  title: "The shell: the line, with pipes, redirection, wildcards and `&`, and running programs"
+  parent: "11.10"
+  done: 2027-01-01

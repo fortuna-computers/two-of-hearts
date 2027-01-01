@@ -238,11 +238,6 @@
       designed: true
       design: .claude/design.md
       subtasks:
-        - id: "11.10.1"
-          title: "The shell: the line, with pipes, redirection, wildcards and `&`, and running programs"
-          planned: true
-          model: opus
-          needs: ["7.30.2", "8.2.3", "9.1.4", "9.1.7"]
         - id: "11.10.2"
           title: "The shell: typing, with the arrows, the earlier lines and Tab"
           planned: true

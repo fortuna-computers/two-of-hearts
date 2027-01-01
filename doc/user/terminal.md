@@ -62,5 +62,6 @@ ended by force.
 ## Example
 
 ```sh
+terminal /rom/bin/shell
 terminal /rom/bin/play /sd/music/song.mp3
 ```
