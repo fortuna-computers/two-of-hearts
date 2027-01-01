@@ -18,6 +18,10 @@ Of `base2h`, the program itself, starting programs, folders, links, the keyboard
 
 ## Decisions
 
+- **2027-01-01, The function of `b2h_signal_on` (9.1.14).** (Claude.)
+  - The library has two locks: `library_lock`, which the function needs and with which nobody asks for memory, and `memory_lock`, for `malloc` and for creating streams. Why: the main thread may be interrupted inside `malloc`, while another thread has the library's lock and waits for `malloc`; the function would then wait forever. It hung so with one lock.
+  - Inside the function, `b2h_signal_on` may only be the last thing that it does. Why: the library can't tell that from a call after a `longjmp`, when waits must work as always again.
+  - A wait with a limit of 0 is never `ERROR_INTERRUPTED`. Why: as the kernel's calls.
 - **2027-01-01, Wi-Fi, what the plan didn't say (9.1.12).** (Claude.)
   - The handle of a search is `b2h_wifi_search_handle`. Why: as the other handles; the signatures don't name it.
   - `key-text.c` only writes a name as part of a key, not the way back that the plan had. Why: a database lists its names already plain.
