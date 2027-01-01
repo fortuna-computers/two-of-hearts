@@ -17,6 +17,7 @@ Of `base2h`, the program itself (without `b2h_signal_on`, 9.1.14), starting prog
 
 ## Decisions
 
+- **2027-01-01, Clock, power, random and log (9.1.9).** (Claude.) A user test that restarts the computer is marked `@restarts`, and the runner waits until it answers (`doc/internals/pc-tool.md`). Why: the restart of `b2h_power_restart` can only be checked from the PC.
 - **2027-01-01, Sound, small choices (9.1.10).** (Claude.)
   - `b2h_sound_open` checks the format itself. Why: the WAV header can't say some wrong numbers (65,537 channels would be 1).
   - The user test runs only `try-sound 3`. Why: all of it takes about 15 s, and a user test on the board waits 10 s.
