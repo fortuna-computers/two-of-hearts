@@ -8,9 +8,9 @@ Short on purpose: it is read at the start of every session. It says where the pr
 - **Bring-up (2):** done, but for the Bluetooth LE mouse (2.4.5) and the time without power (2.9.2), which need Andre.
 - **PC link and test tools (3), kshell (4), emulator (6):** done. Pictures in the PC tool and in the user tests are 14.11 and 14.12.
 - **Drivers on the Nano (5):** all work, also USB and Bluetooth keyboards, the monitor and Wi-Fi. Left: the Bluetooth mouse (5.8.6, waits for Andre's check) and Ethernet (5.10.6, with Andre).
-- **Kernel modules (7):** files, resources, processes, settings, input, audio, network, Bluetooth, pty and the screen (`/dev/screen`, two pictures, screenshots) are built. Left on the Nano: `net` over real Wi-Fi (7.15.10) and pairing by the OS (7.16.5, with Andre).
+- **Kernel modules (7):** files, resources, processes, settings, input, audio, network, Bluetooth, pty and the screen (`/dev/screen`, two pictures, screenshots) are built. `net` is done, over real Wi-Fi too (7.15). Left on the Nano: pairing by the OS (7.16.5, with Andre).
 - **Programs:** they load with shared libraries (8.5), and `/rom/lib` has the first one, `res2h.1`, with the part of the C library that needs no files: strings, `strtol`, `qsort`, UTF-8, `setjmp`, `double` on the Nano, `exit`, and with `malloc` and an `errno` for each thread (8.2.1, 8.2.2; `doc/internals/c-library.md`). The kernel starts `/rom/bin/init` (11.9.1), which no image has yet.
-- **Tests:** the full battery was all green at 7bcfed0, the board's too. 2.14, 3.11, 5.10.5, 7.33, 14.9.3, 11.9.1, 8.2.1.1, 8.2.1.2 and 8.2.2 came after it, and ran only part of the board's tests. The board's list took 488 s, over the goal of 300.
+- **Tests:** the full battery was all green at 7bcfed0, the board's too. 2.14, 3.11, 5.10.5, 7.33, 14.9.3, 11.9.1, 8.2.1.1, 8.2.1.2, 8.2.2 and 7.15.10 came after it, and ran only part of the board's tests. The board's list took 488 s, over the goal of 300, and 7.15.10 added 33.
 
 ## Next
 - **The way to the shell** (order of Andre, 2026-12-31; all planned): 9.1 (`res2h` and `base2h`); then the rest of 8.2; the terminal (7.30); the shell (11.10); init (11.9.2). The terminal, the shell and init need 9.1 only up to 9.1.8.
@@ -40,6 +40,8 @@ On the board, with the OS:
 - **Sound** (5.9): `scripts/pc-link.py --nano do sound tone` at volumes 30 and 100 (`set sound.volume 30`): no click or hiss before and after; then `do sound restart` while it sounds.
 - **The volume** (7.14.5): `do audio note 19 60 5000`, and meanwhile `set /dev/audio/settings volume 30`: it must get quieter. After `restart` it is still 30, with the card in.
 - **Voices** (7.14.4): `make test` and listen to `build/audio-demo.wav`; then on the board `do audio note 0 60 500` and `do audio drum 38`. Is a voice as loud as it should be beside samples (OPEN_QUESTIONS)?
+- **The network's name** (7.15.10): in kshell `wifi join NAME`, with the card in. Does the router's list of devices show `two-of-hearts`? From the PC, does `ping two-of-hearts` work (also with the router's own ending, such as `.lan`)? If not, 7.29 can be reopened.
+- **The access point** (7.15.10): once joined, switch it off and on, watching `show net`: the board must join again by itself, within about a minute. Then `wifi forget NAME`, if it shouldn't stay.
 - **The I2C bus** (5.4.1): SCL to ground on the Qwiic connector, then `do i2c_bus restart`: the log must name the line. Without the wire, another restart brings the bus back.
 - **BOOT** (4.2.9): with `make nano-kshell`, press and release it: kshell must open.
 - **The cable** (3.7.1.2): pull it in the middle of `make nano-test`, which must end with a clear error.

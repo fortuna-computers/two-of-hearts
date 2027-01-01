@@ -181,3 +181,7 @@ Behavior: `doc/internals/net.md`.
   - In the driver (7.15.11.1), one port can have connections to several places, but one to each: the second is `ERROR_NETWORK_PORT_IN_USE`. Why: Linux and lwIP both allow it; Linux's own error for it, "address not available", would look like a wrong address.
   - On the Nano, a connection from a port first frees what lwIP keeps for 2 minutes of an old one between the same two ports (`forget_old_ones` in `platform/nano/network-tcp.c`, from lwIP's private list `tcp_tw_pcbs`). Why: `tcp_connect` refuses it even with `SOF_REUSEADDR`, and on 127.0.0.1 the old end never answers the new one.
   - Where lwIP allows more than Linux, it stays so: a connection with the port of a server, and servers at one address and at any with the same port. Why: `/net` allows only one server for each port anyway.
+- **2027-01-01, What using it over real Wi-Fi settled (7.15.10).** (Claude's picks, not asked.)
+  - The tests over Wi-Fi have no card, and so never touch the networks that the board knows. Why: the plan wanted the secrets put back at the end, which a crash would skip.
+  - The refusal of a wrong password by the access point is only run by hand (`net:password`). Why: its three tries take 26 s, and a test may take 30.
+  - What the module costs in speed is measured with the PC script of the driver's own test, in turns with it. Why: the speed changes within minutes, from 1.5 to 5.2 MB/s. It was 8% to send and 1% to receive (`reports/7.15.10.md`), so nothing was tuned.

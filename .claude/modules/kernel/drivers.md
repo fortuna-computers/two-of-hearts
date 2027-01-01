@@ -235,6 +235,9 @@ What all drivers share, and the interface of each device type. What it does: `do
   - By hand, with a mark of its own, `by-hand`. Why: it takes a minute and checks no speed, and with `skip` the board's build would leave it out.
   - One thread in the test does everything, woken by each event. Why: the calls never wait, so a second thread would only add a lock.
 - **2027-01-01, Packets that arrived over Wi-Fi are copied to the PSRAM (`CONFIG_LWIP_L2_TO_L3_COPY`).** (Andre.) Why: `esp_hosted` leaves each in the internal RAM until the program reads it, 69 KB for a full connection, and with three the C6 fell silent and the network was gone. Now three take nothing. The cost: one more copy, which three runs each way didn't show in the speed (numbers in `reports/5.10.5.md`). Ethernet wasn't looked into.
+- **2027-01-01, The computer's name on the Nano (7.15.10).** (Claude's.)
+  - At most 32 letters, and a longer one is `ERROR_BAD_REQUEST`. Why: it is IDF's limit for a hostname, and a name that is cut would be another one.
+  - Each interface gets it in `network_interface_set`. Why: it must be there before the first question for an address.
 - **2026-12-27, How the Nano's disk driver is built (5.6).** (Claude's.)
   - The SDMMC controller, shared with the C6, is never deleted: the linker replaces `sd_host_del_controller`. Why: closing the card's slot for a new card could delete it while `c6` adds its own. Rejected: a lock in both drivers, which `c6` can't hold around the library's stop, since that may never end.
   - A card that stops answering is switched off and on before it is told apart from a removed one, so a stuck card comes back with a restart of the driver.
