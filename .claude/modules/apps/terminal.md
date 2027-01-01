@@ -1,6 +1,6 @@
 # `terminal`: shows a program and gives it the keys
 
-What it is and why: `design.md` "Terminal". Three tasks: the core (7.30.1, built), the program (7.30.2, built), and the last 1,000 lines with the mouse (7.30.3).
+What it is and why: `design.md` "Terminal". Built: the core (7.30.1), the program (7.30.2), and the last 1,000 lines with the mouse (7.30.3).
 
 ## Code map
 
@@ -41,5 +41,11 @@ Those of the whole terminal are in `design.md` "Terminal".
   - After the program's end at most 4 KB are read, what the pty holds. Why: what it left running may write for ever, and the terminal would never end.
   - What a key sends goes to the pty in one write. Why: a program that reads each key would otherwise find half of an arrow.
   - Without memory for another size, the terminal goes on with the old one. Why: the program in it isn't lost.
+- **2027-01-01, Small choices of the history and the mouse (7.30.3).** (Claude's, not discussed.)
+  - A line of the history ends at its last cell that shows something, and has 4 bytes per cell, without the marks. Why: less memory and time, and the text mode shows no marks.
+  - Lines that leave while the other screen shows, when the size changes, are dropped. Why: libvterm gives those of the wrong screen.
+  - While looking back, a program gets the mouse's row on its own screen, or the first one for what is above it. Why: it knows nothing of the history, and a release is never lost.
+  - At the program's end the newest lines show, without the pointer. Why: that text stays on the screen.
+- **The history on the Nano** (2027-01-01, 135x36, the whole system running): 147 KB/s of plain lines and 104 of colored ones, 181 and 136 without it; 960 KB of memory with 1,000 whole lines.
 - **The program on the Nano** (2027-01-01, 135x36): 1 MB of lines takes 6.8 s, drawn 38 times per second; 744 KB of memory with the core.
 - **Measured on the Nano** (2027-01-01, 135x36): 448 KB of memory; 236 KB/s of plain lines, 180 of colored ones, 1,091 without scrolling; 2.1 ms to read all the cells. Scrolling costs most: libvterm moves all of its screen for each line.
