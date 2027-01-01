@@ -1,5 +1,5 @@
 /* The network's interfaces on the Nano, with two that throw away all that is sent: what is told of
- * them, fixed addresses, which one is used, and what breaks when one goes down. */
+ * them, the computer's name, fixed addresses, which one is used, and what breaks when one goes down. */
 #include "network.h"
 
 #include <string.h>
@@ -17,11 +17,21 @@ static esp_netif_t *netifs[2];
 
 /* ---- The interfaces: only their own driver would be different ---- */
 
+static const char *_Atomic wanted_name; /* what the questions for an address are looked at for */
+static atomic_int names_told;
+
+/* All is thrown away, but for a look for the name, which DHCP sends as option 12, its length and its letters. */
 static esp_err_t transmit(void *handle, void *data, size_t size)
 {
+    const char *name = atomic_load(&wanted_name), *bytes = data;
+    size_t length = name ? strlen(name) : 0;
+
     (void)handle;
-    (void)data;
-    (void)size;
+    for (size_t at = 0; name && at + 2 + length <= size; at++)
+        if (bytes[at] == 12 && (size_t)bytes[at + 1] == length && memcmp(bytes + at + 2, name, length) == 0) {
+            atomic_fetch_add(&names_told, 1);
+            break;
+        }
     return ESP_OK;
 }
 
@@ -153,11 +163,41 @@ static void test_nothing_connected(void)
     CHECK(find("name.invalid", &o) == ERROR_NETWORK_UNREACHABLE);
 }
 
+static bool is_named(NetworkInterfaceNumber which, const char *expected)
+{
+    const char *name = NULL;
+
+    CHECK(esp_netif_get_hostname(netifs[which], &name) == ESP_OK);
+    return name && strcmp(name, expected) == 0;
+}
+
+static void wait_told(const char *name)
+{
+    atomic_store(&names_told, 0);
+    atomic_store(&wanted_name, name);
+    WAIT_SOON(atomic_load(&names_told) > 0);
+    CHECK(atomic_load(&names_told) > 0);
+    atomic_store(&wanted_name, NULL);
+}
+
+#define LONGEST "a-name-of-thirty-two-letters-abc"
+
+/* Given before there is any interface, and while there is one. */
+static void test_name(void)
+{
+    CHECK(network_set_name(current, "two-of-hearts") == OK);
+    make(NETWORK_WIFI);
+    CHECK(is_named(NETWORK_WIFI, "two-of-hearts"));
+    CHECK(network_set_name(current, LONGEST) == OK && is_named(NETWORK_WIFI, LONGEST));
+    CHECK(network_set_name(current, LONGEST "d") == ERROR_BAD_REQUEST && is_named(NETWORK_WIFI, LONGEST));
+    CHECK(network_set_name(current, "hearts") == OK);
+}
+
 static void test_wifi(void)
 {
-    make(NETWORK_WIFI);
     CHECK(!is_connected(NETWORK_WIFI));
     connect_it(NETWORK_WIFI, true); /* DHCP asks, and nobody answers */
+    wait_told("hearts");            /* it asks again and again */
     NetworkInterface wifi = read_interface(NETWORK_WIFI);
     CHECK(wifi.automatic && is_zero(&wifi.address) && is_zero(&wifi.name_server));
 
@@ -266,6 +306,7 @@ static void test_comes_back(void)
     CHECK(driver_restart(only_network[0]) == OK);
     NetworkInterface wifi = read_interface(NETWORK_WIFI);
     CHECK(wifi.automatic && wifi.connected);
+    CHECK(is_named(NETWORK_WIFI, CONFIG_LWIP_LOCAL_HOSTNAME));
     for (int i = 0; i < 100 && has_address(NETWORK_WIFI, 4); i++)
         thread_sleep(10);
     CHECK(!has_address(NETWORK_WIFI, 4));
@@ -295,6 +336,7 @@ void kernel_main(void)
     }
 
     test_nothing_connected();
+    test_name();
     test_wifi();
     test_no_answer();
     test_both();

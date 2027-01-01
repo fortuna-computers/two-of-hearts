@@ -1572,8 +1572,8 @@ bool network_name_is_right(const char *name);
 
 Optional. The computer's name, told to the router the next time that an interface asks for an address. The driver
 forgets it when it stops. `ERROR_BAD_REQUEST` unless it has 1 to 63 letters, digits and hyphens, without a hyphen
-at either end: `network_name_is_right` says so, and the driver never sees a wrong one. The Nano's doesn't have
-this call yet: `ERROR_NOT_SUPPORTED`.
+at either end: `network_name_is_right` says so, and the driver never sees a wrong one. The Nano's takes at most 32
+letters, IDF's limit: a longer one is `ERROR_BAD_REQUEST` too, and changes nothing.
 
 ### network_address_found_event
 

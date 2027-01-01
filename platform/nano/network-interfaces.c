@@ -12,6 +12,7 @@
 #include "network_internal.h"
 
 #define INTERFACES 2
+#define NAME_MAX_LENGTH 32 /* IDF's limit for a hostname */
 
 static const char *const names[INTERFACES] = { "ethernet", "wifi" };
 /* With both connected, the highest is used. */
@@ -25,6 +26,9 @@ static struct {
     NetworkInterface fixed; /* what set_interface gave, if is_fixed */
     bool to_apply;          /* the netif doesn't have these settings yet */
 } interfaces[INTERFACES];
+
+/* The computer's, told to the router with each question for an address. lwIP's lock covers it too. */
+static char computer_name[NAME_MAX_LENGTH + 1] = CONFIG_LWIP_LOCAL_HOSTNAME;
 
 bool network_online(void)
 {
@@ -94,6 +98,12 @@ static void restore_name_servers(void)
     }
 }
 
+/* With lwIP's lock. */
+static void give_name(esp_netif_t *netif)
+{
+    check(esp_netif_set_hostname(netif, computer_name), "esp_netif_set_hostname");
+}
+
 static void update(void *arg)
 {
     (void)arg;
@@ -160,15 +170,38 @@ void network_interface_set(NetworkInterfaceNumber which, esp_netif_t *netif)
     LOCK_TCPIP_CORE();
     interfaces[which].netif = netif;
     interfaces[which].to_apply = netif && interfaces[which].is_fixed;
-    if (netif)
+    if (netif) {
         esp_netif_set_route_prio(netif, priorities[which]);
+        give_name(netif); /* now, before it asks for an address */
+    }
     UNLOCK_TCPIP_CORE();
     update_soon();
+}
+
+/* With lwIP's lock. */
+static void change_name(const char *name)
+{
+    strcpy(computer_name, name);
+    for (int i = 0; i < INTERFACES; i++)
+        if (interfaces[i].netif)
+            give_name(interfaces[i].netif);
+}
+
+Error network_interfaces_set_name(Device *d, const char *name)
+{
+    (void)d;
+    if (strlen(name) > NAME_MAX_LENGTH)
+        return ERROR_BAD_REQUEST;
+    LOCK_TCPIP_CORE();
+    change_name(name);
+    UNLOCK_TCPIP_CORE();
+    return OK;
 }
 
 void network_interfaces_forget(void)
 {
     LOCK_TCPIP_CORE();
+    change_name(CONFIG_LWIP_LOCAL_HOSTNAME);
     for (int i = 0; i < INTERFACES; i++)
         if (interfaces[i].is_fixed) {
             interfaces[i].is_fixed = false;

@@ -110,16 +110,6 @@
     - id: "7.32"
       title: "A program gives something that it has open, such as a connection, to another that already runs"
       model: opus
-    - id: "7.15"
-      title: "`net`"
-      designed: true
-      design: .claude/modules/kernel/net.md
-      subtasks:
-        - id: "7.15.10"
-          title: "`net` on the Nano, over real Wi-Fi, and from a program"
-          planned: true
-          model: opus
-          needs: ["5.10.4", "7.8.2.5", "7.15.3", "7.15.4", "7.15.5", "7.15.8", "7.15.9", "5.10.5"]
     - id: "7.16"
       title: "`bluetooth`"
       designed: true

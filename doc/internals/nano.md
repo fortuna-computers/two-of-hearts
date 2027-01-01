@@ -880,6 +880,10 @@ the test, never in the kernel. Without it the tests only say `SKIPPED` in the lo
 used if it is there. From a script as in [USB](#stopping), `wifi:dead` holds the C6 in reset while joined.
 [`make nano-speed`](#the-networks-speed) uses the same network, and fails without the file.
 
+`net:use`, `net:many` and `net:restart` (`test/nano/net.c`) join it through [`/net/wifi/known`](net.md#wi-fi), as a program
+does. They have no card, so the networks that the board knows aren't touched. `net:password` has the access point refuse
+a password 3 times. It takes 28 s, too near the limit of a test, so it is only for a script too.
+
 ## Network
 
 The driver `network` offers names, TCP, UDP and ping through [`network.h`](drivers.md#networkh), over
@@ -911,6 +915,7 @@ itself, and any other address is `ERROR_NETWORK_UNREACHABLE`. An IPv6 address, a
   C6's link needs, and is copied out of it (`CONFIG_LWIP_L2_TO_L3_COPY`).
 - **Speed.** On `127.0.0.1`, 1 MB each way at the same time takes 0.25 s. Over Wi-Fi, near the access point, about
   4 MB/s from the Nano and 5 to it, or 2 and 3 at the same time. A ping to it takes 3.5 ms, and 7.5 while it sends.
+  Programs, [through `/net`](net.md#on-the-nano), get a little less.
 - **An old connection** stays in lwIP for 2 minutes after its end, 200 bytes, at most 64 with the open
   ones. A new one takes the place of the oldest if needed, or of one between the same two ports.
 
@@ -953,6 +958,8 @@ it. That driver connects it; the addresses are `network`'s.
 
 - The addresses of an automatic one are zeros until the network gives them, and while it is
   disconnected. A fixed one always shows those that it was given.
+- **The computer's name** (`network_set_name`) goes with each question for an address, and has at most 32 letters. It is
+  given to an interface as soon as that exists. Without one the router hears IDF's, `espressif`.
 - **Fixed addresses** (`network_set_interface`) are remembered until the driver stops, also while the
   interface is disconnected or doesn't exist, and applied each time it comes back. The call returns before
   they are applied; the event `interfaces_changed` comes after. One change may bring several of these events.
@@ -1127,6 +1134,7 @@ since it needs the OS there, and not the tests: run `make nano-flash` first. It 
 make nano-speed                   # about a minute
 make nano-speed ARGS=--damage     # tests the checker: one byte is changed
 make nano-speed ARGS=--stalled    # the internal memory that unread data takes
+make nano-speed ARGS=--net        # through /net, as a program
 ```
 
 It measures [the driver `network`](#network) over Wi-Fi, against this PC, which must reach
@@ -1144,6 +1152,8 @@ internal RAM after send: 253007 bytes free, 214003 of them for DMA, 224360 at th
 It ends with `RESULT: ok` if no byte was wrong and no connection was lost, whatever the speed. One run says little:
 the same program varied from 3.0 to 5.5 MB/s within an hour.
 
+- `--net` runs the test `net-speed` in place of `network-speed`: the same data through the streams of [`/net`](net.md).
+  To see what the module costs, run both several times, in turns.
 - `--damage` must count one wrong byte, and so end with `RESULT: failed`.
 - `--stalled` opens up to three connections that the test never reads, and fills each. The free internal memory must
   stay the same.

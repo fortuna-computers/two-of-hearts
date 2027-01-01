@@ -155,6 +155,7 @@ net-interfaces      test/kernel/net-interfaces.c        fresh
 net-clock-packet    test/kernel/net-clock-packet.c      fresh
 net-interfaces:wrong test/kernel/net-interfaces.c       skip
 net-interfaces:no-card test/kernel/net-interfaces.c     skip
+net-programs        test/kernel/net-programs.c          fresh
 net-wifi            test/kernel/net-wifi.c              fresh
 net-wifi-known      test/kernel/net-wifi-known.c        fresh
 net-wifi-known:no-card test/kernel/net-wifi-known.c     skip
@@ -210,7 +211,11 @@ wifi                test/nano/wifi.c                    fresh
 wifi:join           test/nano/wifi.c                    fresh
 wifi:use            test/nano/wifi.c                    fresh
 wifi:restart        test/nano/wifi.c                    fresh
+net:use             test/nano/net.c                     fresh
+net:many            test/nano/net.c                     fresh
+net:restart         test/nano/net.c                     fresh
 network-speed       test/nano/network-speed.c           by-hand
+net-speed           test/nano/net-speed.c               by-hand
 sd                  test/nano/sd.c                      fresh
 drivers-early-stop  test/kernel/drivers-early-stop.c    fresh
 drivers-empty       test/kernel/drivers-empty.c         fresh

@@ -19,6 +19,7 @@ name, the clock from the internet, and the Wi-Fi networks that it joins.
 - [The clock from the internet](#the-clock-from-the-internet)
 - [Wi-Fi](#wi-fi)
 - [Errors](#errors)
+- [On the Nano](#on-the-nano)
 - [Looking](#looking)
 - [Inside](#inside)
 
@@ -391,7 +392,7 @@ Of `wifi`, setting any key is `ERROR_FILE_READ_ONLY`. Without a driver the folde
 
 | Key | At first | |
 |---|---|---|
-| `name` | `two-of-hearts` | what the router is told: 1 to 63 letters, digits and hyphens, without a hyphen at either end |
+| `name` | `two-of-hearts` | what the router is told: 1 to 63 letters, digits and hyphens, without a hyphen at either end. [On the Nano](#on-the-nano) at most 32 |
 | `set_clock` | true | sets the [clock from the internet](#the-clock-from-the-internet) |
 | `clock_server` | `pool.ntp.org` | who is asked for the time: a name or address, which can have a port. Without one it is 123 |
 
@@ -605,6 +606,29 @@ Of opens, reads and writes. Those of creating are [above](#creating-a-connection
 | `ERROR_NO_MEMORY` | also when there are 32 connections already |
 | `ERROR_IN_USE` | somebody has this `data` open |
 | `ERROR_FILE_EXISTS` | it was opened with `OPEN_NEW` |
+
+## On the Nano
+
+All of this works there over its Wi-Fi, but for:
+
+- `name` in `/net/settings` has at most 32 letters. A longer one is `ERROR_BAD_REQUEST`.
+- `/net/names/` and an address is `ERROR_NOT_SUPPORTED`.
+- There is no Ethernet yet: `/net/interfaces/ethernet` is never connected.
+
+How long things take, near the access point:
+
+| | |
+|---|---|
+| Joining a network | 2.9 s, and the address 1 s later |
+| A wrong password | 26 s, which are 3 tries. One under 8 letters is told at once |
+| The clock, once there is an address | 0.1 s |
+| After a start, until a known network is joined | 9 s: 2 for the C6, 4 of searching, 3 of joining |
+| The same after the C6 was restarted | 9 s. Open connections give "connection lost" within 0.05 s |
+| A connection to the router, opened and closed | 7 ms |
+
+Through `/net` the data goes at 3.5 MB/s from the Nano and 4.7 to it, averages of nine runs. The driver alone, in turns
+with them, had 3.8 and 4.7 ([`make nano-speed ARGS=--net`](nano.md#the-networks-speed)). 60 connections opened and closed
+leave the internal memory as it was.
 
 ## Looking
 

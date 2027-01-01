@@ -23,7 +23,7 @@ because programs can't use it: only the PC does, over the cable or, in the emula
 The diagram shows the whole design. What has a dashed border isn't built yet, and may
 still change. Of `screen`, all but the second picture and the windows is built. Of the resolver, registering what modules have, finding and opening it, databases, folders, streams and files are built.
 The filled drivers are those of the [emulator](emulator.md), except `i2c_bus`, which only the [Nano](nano.md) has. Of the
-others, the Nano lacks only `wifi`. Of the userland, only small test programs exist; they can start each other by the path of their file, and use streams.
+others, the Nano has all. Of the userland, only small test programs exist; they can start each other by the path of their file, and use streams.
 
 The libraries are in levels, each on the one below. Of them there are `beep` (`library/`) and the first functions of the
 standard [C library](c-library.md), in `res2h.1`:

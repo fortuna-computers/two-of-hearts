@@ -264,4 +264,5 @@ NetworkDriver network_driver = {
     .get_option = network_tcp_get_option,
     .interfaces = network_interfaces_list,
     .set_interface = network_interfaces_set,
+    .set_name = network_interfaces_set_name,
 };

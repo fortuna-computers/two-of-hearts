@@ -1153,4 +1153,11 @@
 - id: "8.2.2"
   title: "`malloc`, `errno` for each thread, and the library's locks, inside `res2h.1`"
   parent: "8.2"
+- id: "7.15.10"
+  title: "`net` on the Nano, over real Wi-Fi, and from a program"
+  parent: "7.15"
+  done: 2027-01-01
+- id: "7.15"
+  title: "`net`"
+  parent: "7"
   done: 2027-01-01

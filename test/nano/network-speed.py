@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""How fast the Nano's driver network is over Wi-Fi, with this PC on the other side: make nano-speed, which needs
-bringup/wifi/network.txt. Runs the test network-speed on the board and measures it with bringup/wifi/pc.py.
+"""How fast the Nano's driver network is over Wi-Fi, or with --net the whole of /net, with this PC on the other side:
+make nano-speed, which needs bringup/wifi/network.txt. Runs the test network-speed or net-speed on the board and measures it with bringup/wifi/pc.py.
 
 It ends with "RESULT: ok" if no byte was wrong and no connection was lost, whatever the speed."""
 import argparse
@@ -17,7 +17,8 @@ import pc  # noqa: E402
 from pc_link import LinkError, board_tests  # noqa: E402
 from pc_link.computer import DEFAULT_PORT  # noqa: E402
 
-TEST = "network-speed"
+DRIVER_TEST = "network-speed"
+NET_TEST = "net-speed"  # the same through /net
 TEST_S = 330  # it ends by itself after 300
 JOINED_S = 90
 PINGS = 50
@@ -122,8 +123,9 @@ def run(options):
     with concurrent.futures.ThreadPoolExecutor(1) as pool:
         try:
             first = len(board.log)
-            board_tests.send_test(board, TEST)
-            running = pool.submit(board_tests.start_test, board, TEST, TEST_S)
+            test = NET_TEST if options.net else DRIVER_TEST
+            board_tests.send_test(board, test)
+            running = pool.submit(board_tests.start_test, board, test, TEST_S)
             try:
                 line = board.wait_log("test: ADDRESS ", JOINED_S, first)
                 ok = use(line.split()[-1], options)
@@ -139,12 +141,15 @@ def run(options):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", default=DEFAULT_PORT)
+    parser.add_argument("--net", action="store_true", help="through /net, as programs, in place of only the driver")
     what = parser.add_mutually_exclusive_group()
     what.add_argument("--damage", action="store_true",
                       help="only a short run with one changed byte: exactly one must be counted, and the result be failed")
     what.add_argument("--stalled", action="store_true",
                       help=f"only the internal RAM that up to {STALLED} connections take whose data nobody reads")
     options = parser.parse_args()
+    if options.net and options.stalled:
+        parser.error("--stalled is only for the driver")
     try:
         ok = run(options)
     except (pc.Failure, LinkError, OSError, concurrent.futures.TimeoutError) as error:

@@ -557,7 +557,7 @@ $(NANO)/test-objects/alone/%.o: %.c $(NANO)/test-objects/flags
 	$(NANO_TEST_CC) -MMD -MP -c -o $@ $<
 
 # They have the name and the password of a real network inside, when there is one.
-$(addprefix $(NANO)/test-objects/alone/test/nano/,wifi.o network-speed.o): $(wildcard bringup/wifi/network.txt)
+$(addprefix $(NANO)/test-objects/alone/test/nano/,wifi.o net.o network-speed.o net-speed.o): $(wildcard bringup/wifi/network.txt)
 
 $(NANO)/test-objects/test/%.o: $(NANO)/test-objects/alone/test/%.o $(NANO_TEST_COMMON) $(NANO)/programs.made scripts/embed-programs.py
 	@mkdir -p $(@D)
@@ -579,7 +579,7 @@ nano-test: nano-tests $(BUILD)/libpc-link.so
 	$(NANO_TEST) $(TESTS)
 
 # How fast the network is through the driver, over Wi-Fi, against this PC. ARGS=--damage tests its checker,
-# and ARGS=--stalled shows what data that nobody reads costs.
+# ARGS=--stalled shows what data that nobody reads costs, and ARGS=--net measures the same through /net.
 nano-speed: nano-tests $(BUILD)/libpc-link.so
 	@scripts/board-lock.sh check
 	@$(IDF_ENV) && python test/nano/network-speed.py --port $(PORT) $(ARGS)

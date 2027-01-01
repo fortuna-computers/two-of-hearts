@@ -147,10 +147,13 @@ esp_err_t network_interfaces_init(void);
 /* With lwIP's lock held. False while neither interface is connected. */
 bool network_online(void);
 
-/* The fixed addresses are forgotten: all become automatic. */
+/* The fixed addresses are forgotten, so that all become automatic, and the computer's name. */
 void network_interfaces_forget(void);
 
 Error network_interfaces_list(Device *d, NetworkInterface *list, unsigned size, unsigned *count);
 Error network_interfaces_set(Device *d, const NetworkInterface *interface);
+
+/* ERROR_BAD_REQUEST: also for a name over 32 letters, which IDF doesn't take. */
+Error network_interfaces_set_name(Device *d, const char *name);
 
 #endif
