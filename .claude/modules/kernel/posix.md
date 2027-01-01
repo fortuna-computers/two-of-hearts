@@ -348,6 +348,12 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - A folder opened as a file is `EISDIR`, also only to read: after "wrong type", which is all that the kernel says, its folder is asked.
   - `rename` asks the folder which file a name is (`id` and `device`), not `res_info`. Why: that one follows a link, so renaming a link onto its own file would do nothing.
   - At the end of the program the list of open files is also tried for only 100 ms. Why: a thread in `fflush(NULL)` may hold it while it waits for a `FILE`.
+- **2027-01-01, `printf`, `scanf`, `strtod` and `assert`, as built (8.2.3.2).** (Claude.) Sizes and times: `reports/8.2.3.2.md`.
+  - Mistakes of musl in hexadecimal `strtod` and in `%.12a`, seen when it calculates in `double`, are corrected in our adapted files. Why: the exact bits are what we want. To remember when a newer musl comes.
+  - `assert` waits at most 1 s for who reads `error`. Why: a program that is wrong must end, also when nobody reads.
+  - `abort` does what `a_crash` does, without calling it. Why: the log then says `in abort`; it has only the innermost function.
+  - The functions of `libgcc.a` for `long double` get other names in the `Makefile` (`LONG_DOUBLE`), and `library/c/long-double.c` exports them. Why: there they are hidden, and the linker can't export them as they are. For 8.2.6 too.
+  - `core.1` also has `wmemchr` and `wmemset`. Why: `wcsnlen` and `wcsncpy` call them.
 - **2026-12-31, Small choices of the C library, from planning (8.2).** (Andre, Claude's picks.) How the slices need each other was checked in the compiled files: they separate, and only small functions move (`frexp`, `scalbn`, `fmod`, `copysign`, `fabs` and six for wide texts are in `core`).
   - Text is always UTF-8: `setlocale` takes `"C"`, `"POSIX"` and `"C.UTF-8"`, all the same.
   - `printf` writes a file when its buffer is full, anything else at each line, and `stderr` at once.
