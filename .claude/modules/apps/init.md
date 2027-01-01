@@ -35,6 +35,11 @@ How it behaves: `doc/internals/init.md`.
   - After the end by force it waits 2 s more, then answers `ERROR_TIME_LIMIT`. Why: an action ends within a known time.
   - `do init start` that fails doesn't open kshell: who asked gets the error.
   - If init ends while kshell is open, kshell doesn't open again after it closes, as with `kshell_ask`.
+- **2027-01-01, The program, as built (11.9.2).** (Claude's, not discussed.)
+  - The setting is read with the shell's `words.c`, built into init; `|`, `<`, `>` and `&` outside of quotes are refused. Why: one way of writing a command in the whole system.
+  - A setting that can't be read, or a path that isn't full, is as a file that isn't there: one try, then the default. Why: trying again changes nothing.
+  - The third fall always has a reason on the screen, with the result if it isn't 0. Why: a terminal that can't start shows nothing, and a program that ends with 0 says nothing.
+  - If init can't wait for anything, it ends with that error. Why: nothing works without it, and the kernel then opens kshell.
 - **2027-01-01, Init starts in `/home` (11.9.3).** (Andre, Claude's pick.) Init's own current folder is `/home`, and all that it opens inherits it, with `HOME=/home`: the terminal, the shell, later the window manager. Without a card it is `/`. Why: what one creates without thinking of the folder lands among one's own files, not at the top of the card. The cost: seeing the whole card takes a `cd /sd`. Replaces `/sd`, decided before there was a `/home`.
   - The small choices (Claude's picks, Andre agreed):
     - Init looks for the home, and creates it, before each opening of its program. Why: a card that is put in later gets it at the next `exit`, without a restart.
