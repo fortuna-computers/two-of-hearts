@@ -263,7 +263,7 @@
       title: git
       needs: ["8.3"]
     - id: "11.7"
-      title: "A Unix shell, ported, for the programs that call one"
+      title: "`sh`, the shell of Ace of Clubs, ported, for the programs that call one: the first program on the POSIX library"
       needs: ["7.30", "8.3"]
     - id: "11.8"
       title: "Coreutils"
