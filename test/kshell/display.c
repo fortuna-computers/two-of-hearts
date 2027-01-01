@@ -164,6 +164,16 @@ static void test_line(void)
     SCREEN("one\n", 0, 1);
 }
 
+static void test_clear(void)
+{
+    open_display();
+    write_text("1\n2\n3\n4\n12345678901234");
+    display_clear(&display);
+    SCREEN("", 0, 0);
+    write_text("a");
+    SCREEN("a", 1, 0);
+}
+
 void kernel_main(void)
 {
     test_font();
@@ -171,6 +181,7 @@ void kernel_main(void)
     test_edges();
     test_scroll();
     test_line();
+    test_clear();
     test_long();
     test_end();
 }

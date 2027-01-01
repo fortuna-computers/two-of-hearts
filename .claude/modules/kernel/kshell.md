@@ -62,6 +62,10 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 
 ## Decisions
 
+- **2026-12-31, Ctrl-L.** (Andre asked for it and agreed to these picks of Claude's.)
+  - It works only at the prompt, and the line being typed stays. Why: as in bash; the editor, the less mode and questions draw their own screen.
+  - The cleared output is forgotten, so a screen that starts again doesn't show it. Why: it was cleared on purpose.
+  - The terminal keeps what had scrolled out of it. Why: as in bash, nothing is lost by accident.
 - **2026-12-31, More colors (4.4).** (Andre asked for more colors and left the choices to Claude, whose picks these are.)
   - Colors are named by what they mean (good, warning, folder), and commands use only those names. Why: the same thing looks the same in every command, and a color is changed in one place.
   - Yellow is new, for what works but deserves a look, such as a driver with errors; red stays for what failed or isn't normal. Why: if everything is red, nothing is.

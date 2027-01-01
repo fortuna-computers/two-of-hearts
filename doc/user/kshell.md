@@ -710,6 +710,7 @@ the line being typed are shown again, in both places.
 | Left, Right, Home, End | move in the line |
 | Backspace, Delete | erase a character |
 | Ctrl-U | erases the line |
+| Ctrl-L | empties the screen and the terminal; the line being typed stays, at the top |
 | Up, Down | the last 16 lines, also from before kshell was closed |
 | Tab | completes the word: a command, a driver or module, a value, an action, a path, a key of a database |
 | Tab again | shows what the word may be |

@@ -378,3 +378,10 @@ void cable_move_in_line(unsigned column)
     snprintf(code, sizeof code, "\033[%uG", column + 1);
     send(code);
 }
+
+/* What had scrolled out of the terminal stays in it. */
+void cable_clear(void)
+{
+    cable_move(0, 0);
+    send("\033[2J");
+}

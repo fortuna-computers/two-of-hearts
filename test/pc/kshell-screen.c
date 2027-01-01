@@ -82,6 +82,12 @@ static void do_code(char letter, const unsigned numbers[2])
         for (unsigned x = column; x < COLUMNS; x++)
             cells[row][x] = ' ';
         break;
+    case 'J':
+        CHECK(numbers[0] == 2); /* all of it; the cursor stays */
+        for (unsigned y = 0; y < ROWS; y++)
+            for (unsigned x = 0; x < COLUMNS; x++)
+                cells[y][x] = ' ';
+        break;
     case 'n':
         if (size_answer)
             type(size_answer);
@@ -461,6 +467,29 @@ static void test_restart(void)
     CHECK(column == 13);
 }
 
+/* Ctrl-L, in the line that test_restart left. */
+static void test_clear(void)
+{
+    tap(80); /* Left */
+    type("\x0c");
+    SAME("kshell> abcde");
+    CHECK(row == 0 && column == 12);
+    CHECK(find_row("shows the kernel's log") == -1);
+
+    clear_terminal(); /* a new screen doesn't bring the output back */
+    CHECK(driver_restart(&graphics_driver.common) == OK);
+    SAME("kshell> abcde");
+    CHECK(find_row("Two of Hearts ") >= 0 && find_row("shows the kernel's log") == -1);
+
+    input_key(224, true);
+    tap(15); /* L */
+    input_key(224, false);
+    SAME("kshell> abcde");
+    CHECK(row == 0 && column == 12);
+    tap(77); /* End */
+    SAME("kshell> abcde");
+}
+
 /* The screen doesn't show it, not even when it starts again. */
 static void test_script(void)
 {
@@ -722,6 +751,7 @@ void kernel_main(void)
     test_less();
     test_editor();
     test_restart();
+    test_clear();
     test_script();
     test_input_layout();
     test_close();

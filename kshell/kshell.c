@@ -543,6 +543,12 @@ static KshellKey wait_line_key(void)
     return key ? key : view_wait_key();
 }
 
+static void clear_view(void)
+{
+    view_clear();
+    output_clear(); /* or a new screen would show it */
+}
+
 /* Ctrl-D in an empty line is as the command exit. False if a script closed kshell meanwhile. */
 static bool read_line(void)
 {
@@ -565,6 +571,8 @@ static bool read_line(void)
             history_down(&history, &line);
         else if (key == KEY_NEW_SCREEN)
             kshell_show_again();
+        else if (key == KEY_CTRL('L'))
+            clear_view();
         else if (key == KEY_SCRIPT)
             answer_script();
         else if (key == KEY_TAB)

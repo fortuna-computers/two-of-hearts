@@ -78,6 +78,7 @@ void cable_write(KshellColor color, const char *text, size_t size);
 void cable_move(unsigned column, unsigned row); /* from 0 */
 void cable_restart_line(void);                  /* empties it, and goes to its first column */
 void cable_move_in_line(unsigned column);
+void cable_clear(void); /* empties it all, and goes to its first row */
 
 /* The answer to a script: its command and the output, between marks and without colors. */
 void cable_answer(const char *command, const char *text, size_t size);
@@ -104,6 +105,7 @@ void display_write(Display *d, KshellColor color, const char *text, size_t size)
 void display_move(Display *d, unsigned column, unsigned row);
 void display_restart_line(Display *d);
 void display_move_in_line(Display *d, unsigned column);
+void display_clear(Display *d);
 
 /* ---- The keyboards (keyboard.c) ---- */
 
@@ -174,6 +176,7 @@ void view_print(KshellColor color, const char *text); /* up to its zero */
 void view_move(unsigned column, unsigned row);
 void view_restart_line(void);
 void view_move_in_line(unsigned column);
+void view_clear(void);
 
 /* ---- The output of a command (output.c) ---- */
 

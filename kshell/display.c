@@ -31,9 +31,10 @@ static void write_cells(Display *d, unsigned column, unsigned row, const TextCel
                          : graphics_write_text(d->device, column, row, cells, count));
 }
 
-static void scroll(Display *d)
+static void scroll(Display *d, unsigned rows)
 {
-    report(d, d->crashed ? d->crashed->crash_scroll_text(1) : graphics_scroll_text(d->device, 1));
+    report(d, d->crashed ? d->crashed->crash_scroll_text(rows)
+                         : graphics_scroll_text(d->device, rows));
 }
 
 /* After a full row it is on the last column. */
@@ -76,7 +77,7 @@ static void start_next_row(Display *d)
     if (d->row + 1 < d->rows)
         d->row++;
     else
-        scroll(d);
+        scroll(d, 1);
 }
 
 /* The last `*count` cells before the cursor. */
@@ -137,4 +138,10 @@ void display_restart_line(Display *d)
                     d->columns - column < BATCH ? d->columns - column : BATCH);
     d->column = 0;
     show_cursor(d);
+}
+
+void display_clear(Display *d)
+{
+    scroll(d, d->rows);
+    display_move(d, 0, 0);
 }

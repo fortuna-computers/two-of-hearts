@@ -287,3 +287,13 @@ void view_move_in_line(unsigned column)
     if (!cable_left_out)
         cable_move_in_line(column);
 }
+
+void view_clear(void)
+{
+    lock_screen();
+    if (screen_open)
+        display_clear(&display);
+    unlock_screen();
+    if (!cable_left_out)
+        cable_clear();
+}
