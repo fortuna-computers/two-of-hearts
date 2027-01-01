@@ -19,6 +19,11 @@ Of `base2h`, the program itself, starting programs, folders, links, the keyboard
 
 ## Decisions
 
+- **2027-01-01, Bluetooth, what the plan didn't say (9.1.13).** (Claude.)
+  - `b2h_bluetooth_pair_close` reads the entry again, and removes it only if it is still pairing. Why: a pairing that ended well without the program asking must stay.
+  - The handles are `b2h_bluetooth_search_handle` and `b2h_bluetooth_pair_handle`. The second may be ready for a change that isn't a new step. Why: named as the others; a subscription tells of any change of the entry.
+  - An address that isn't one is `ERROR_BAD_REQUEST`. Why: the library makes a key of it, so it checks it first.
+  - Wi-Fi and Bluetooth share the wait for a subscription's messages (`changes.c`).
 - **2027-01-01, Taking what was given, what the plan didn't say (7.32.2).** (Claude.)
   - `b2h_network_take` asks for memory before it opens the path. Why: with none, what was given stays.
   - A connection whose entry has a name too long for the path of its `settings` is `ERROR_WRONG_TYPE`. Why: it can't be used, as one whose path doesn't fit.
