@@ -24,7 +24,7 @@ Short on purpose: it is read at the start of every session. It says where the pr
 - `user/programs` hangs now and then on the board: run it again (OPEN_QUESTIONS).
 - Two suites of tests at once on the Raspberry Pi make tests fail that pass alone, also for lack of room in `/tmp`.
 - `test/run.sh` starts all with SIGINT ignored: a test that needs Ctrl-C sets its handler.
-- A Bluetooth or Wi-Fi of the Nano that falls silent may be out of internal memory (5.12): three connections that nobody reads are enough (OPEN_QUESTIONS; `make nano-speed ARGS=--stalled`).
+- A Bluetooth or Wi-Fi of the Nano that falls silent may be out of internal memory (5.12). Connections that nobody reads no longer cause it, over Wi-Fi.
 - The board may hold an older kernel: `make nano-flash` brings it up to date. Its C6 has the firmware of 2.12 (`tasks/2.12.md`).
 - For the next `/dev` that touches `kernel/platform.h`: the comment of `code_set_interrupt` still says "not supported: on the Nano"; it is only so without memory protection.
 - **Still missing: `make test` on the Raspberry Pi (AArch64)** since the trials 8.1 (`vfork`) and 8.7 (`posix-threads`) and the new loader (8.5.1 to 8.5.3).
