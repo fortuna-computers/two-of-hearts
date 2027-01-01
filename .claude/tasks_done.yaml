@@ -1226,3 +1226,7 @@
   title: "The memory budget of `make test-small` is 260 KB, half of a Pico 2"
   parent: "7"
   done: 2027-01-01
+- id: "9.1.14"
+  title: "`base2h`: a function that runs at each signal (`b2h_signal_on`)"
+  parent: "9.1"
+  done: 2027-01-01

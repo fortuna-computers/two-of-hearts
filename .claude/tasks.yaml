@@ -207,10 +207,6 @@
           planned: true
           model: sonnet
           needs: ["9.1.12"]
-        - id: "9.1.14"
-          title: "`base2h`: a function that runs at each signal (`b2h_signal_on`)"
-          planned: true
-          model: opus
     - id: "9.3"
       title: "C compiler"
     - id: "9.4"

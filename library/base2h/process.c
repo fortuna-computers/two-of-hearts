@@ -19,7 +19,7 @@ Error b2h_pipe_create(Stream **read_end, Stream **write_end)
     Stream *reader, *writer;
 
     *read_end = *write_end = NULL;
-    library_lock();
+    memory_lock();
 
     Error e = create_unnamed(&pipe, &reader, &writer);
 
@@ -27,7 +27,7 @@ Error b2h_pipe_create(Stream **read_end, Stream **write_end)
         *read_end = reader;
         *write_end = writer;
     }
-    library_unlock();
+    memory_unlock();
     return e;
 }
 
@@ -62,6 +62,7 @@ Error b2h_process_start(const char *path, const char **args, Stream *input, Stre
     give(&program, given, "output", output);
     give(&program, given, "error", error);
 
+    children_prepare();
     library_lock();
 
     Child *child = child_new();

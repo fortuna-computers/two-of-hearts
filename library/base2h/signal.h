@@ -27,7 +27,12 @@ typedef struct {
     char text[65]; /* as it came */
 } B2hSignal;
 
-/* The next one. From the first call on, "stop" no longer ends the program. */
+/* Each signal runs the function in the main thread, wherever it is. It must not use malloc. If it leaves by longjmp,
+ * call this again. NULL: no more, and they wait to be read. Inside the function, call this only as the last thing.
+ * ERROR_BAD_REQUEST: not the main thread. ERROR_NOT_SUPPORTED: a board without memory protection. */
+Error b2h_signal_on(void (*function)(const B2hSignal *signal));
+
+/* The next one. From the first call on, "stop" no longer ends the program. ERROR_BAD_REQUEST: they go to a function. */
 Error b2h_signal_read(B2hSignal *signal, uint32_t limit_ms);
 
 /* For res2h_wait. Before each wait, read with limit 0 until ERROR_TIME_LIMIT. Not to be closed. */

@@ -76,6 +76,9 @@ during the wait. So a child that nobody waits for leaves a few bytes in this pro
 
 - **"stop" while it waits ends this program**, as it does to one that doesn't wait, so Ctrl-C works. It is not so once the
   program [reads its signals](b2h-signal.md#b2h_signal_read): then the "stop" is kept for it, and the wait goes on.
+- **With a [function for the signals](b2h-signal.md#b2h_signal_on)**, a wait of the main thread ends with
+  `ERROR_INTERRUPTED` when a signal came that isn't what it waits for, also the end of another child. Waits of other
+  threads go on. Inside the function, a wait only looks.
 - After its first wait, a program that is busy with something else sees "stop" only at the next wait.
 - Several threads may wait, for the same child or for others. If two wait for the same one, the second gets
   `ERROR_NOT_FOUND`.
@@ -112,6 +115,7 @@ Waits until a child has ended. Pauses don't count.
 - `OK`
 - `ERROR_TIME_LIMIT`: it hasn't ended.
 - `ERROR_NOT_FOUND`: this isn't a child, or its end was already given. With 0: there is no child.
+- `ERROR_INTERRUPTED`: the [function for the signals](b2h-signal.md#b2h_signal_on) ran. Never with a limit of 0.
 
 ### Notes
 

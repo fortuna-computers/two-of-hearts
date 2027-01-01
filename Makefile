@@ -149,6 +149,7 @@ LIBRARIES_soundfiles-source := res2h.1
 LIBRARIES_library-program := base2h.1 res2h.1
 LIBRARIES_library-folders := base2h.1 res2h.1
 LIBRARIES_library-process := base2h.1 res2h.1
+LIBRARIES_library-on-signal := base2h.1 res2h.1
 LIBRARIES_library-child   := base2h.1 res2h.1
 LIBRARIES_try-folders     := base2h.1 res2h.1
 LIBRARIES_try-process     := base2h.1 res2h.1

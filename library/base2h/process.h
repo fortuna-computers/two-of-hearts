@@ -1,5 +1,6 @@
 /* base2h: starting other programs, and waiting for them. Full description: doc/developer/b2h-process.md
- * Any thread may use these. */
+ *
+ * Any thread may use these. In the function of b2h_signal_on, the two that wait only look, whatever their limit. */
 #ifndef BASE2H_PROCESS_H
 #define BASE2H_PROCESS_H
 
@@ -36,7 +37,8 @@ Error b2h_process_start(const char *path, const char **args, Stream *input, Stre
                         int *number);
 
 /* Until this child ends, or any with 0. Each end is given once; end can be NULL. ERROR_NOT_FOUND: no such child.
- * A "stop" meanwhile ends this program, unless it reads its signals (b2h_signal_read). */
+ * ERROR_INTERRUPTED: the function of b2h_signal_on ran, in the main thread. A "stop" meanwhile ends this program,
+ * unless it reads its signals. */
 Error b2h_process_wait(int number, B2hEnd *end, uint32_t limit_ms);
 
 /* The same, and also until it is paused or continued. */

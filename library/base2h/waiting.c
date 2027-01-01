@@ -5,20 +5,56 @@
 
 #include "calls.h"
 #include "own.h"
+#include "signals.h"
 
-/* ---- The lock ---- */
+/* ---- The two locks ---- */
 
-static bool taken;
+/* The number of the thread that has it; 0: free. */
+static int library_holder, memory_holder;
+
+static void take(int *holder)
+{
+    int self = thread_number(), nobody = 0;
+
+    while (!__atomic_compare_exchange_n(holder, &nobody, self, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
+        nobody = 0;
+        sleep_ms(1);
+    }
+}
+
+static void give_back(int *holder)
+{
+    bool in_main = __atomic_load_n(holder, __ATOMIC_RELAXED) == MAIN_THREAD;
+
+    __atomic_store_n(holder, 0, __ATOMIC_SEQ_CST);
+    if (in_main && !main_has_lock())
+        signals_deliver_late();
+}
+
+bool main_has_lock(void)
+{
+    return __atomic_load_n(&library_holder, __ATOMIC_RELAXED) == MAIN_THREAD ||
+           __atomic_load_n(&memory_holder, __ATOMIC_RELAXED) == MAIN_THREAD;
+}
 
 void library_lock(void)
 {
-    while (__atomic_exchange_n(&taken, true, __ATOMIC_ACQUIRE))
-        sleep_ms(1);
+    take(&library_holder);
 }
 
 void library_unlock(void)
 {
-    __atomic_store_n(&taken, false, __ATOMIC_RELEASE);
+    give_back(&library_holder);
+}
+
+void memory_lock(void)
+{
+    take(&memory_holder);
+}
+
+void memory_unlock(void)
+{
+    give_back(&memory_holder);
 }
 
 /* ---- Limits ---- */
@@ -71,40 +107,58 @@ struct Waiter {
     Waiter *next;
     Stream *stream;
     const void *what; /* NULL: it doesn't wait */
+    int thread;       /* the last that used it */
 };
 
 static Waiter *waiters; /* never freed */
 
-static Waiter *find_free(void)
+/* Its own one first: a wait of the main thread that was left by longjmp never gave it back. */
+static Waiter *find_waiter(int thread)
 {
-    for (Waiter *w = waiters; w; w = w->next)
-        if (!w->what)
+    Waiter *free_one = NULL;
+
+    for (Waiter *w = waiters; w; w = w->next) {
+        if (w->thread == thread)
             return w;
-    return NULL;
+        if (!w->what && w->thread != MAIN_THREAD)
+            free_one = w;
+    }
+    return free_one;
 }
 
-Error waiter_begin(const void *what, Waiter **waiter)
+Waiter *waiter_begin(const void *what)
+{
+    int thread = thread_number();
+    Waiter *w = find_waiter(thread);
+
+    if (w) {
+        w->what = what;
+        w->thread = thread;
+    }
+    return w;
+}
+
+Error waiter_create(void)
 {
     const StreamOptions small = { .queue = 16 };
-    Waiter *w = find_free();
 
-    if (!w) {
-        w = malloc(sizeof *w);
-        if (!w)
-            return ERROR_NO_MEMORY;
+    memory_lock();
 
-        Error e = create_unnamed(&small, &w->stream, NULL);
+    Waiter *w = malloc(sizeof *w);
+    Error e = w ? create_unnamed(&small, &w->stream, NULL) : ERROR_NO_MEMORY;
 
-        if (e != OK) {
-            free(w);
-            return e;
-        }
+    if (e == OK) {
+        w->what = NULL;
+        w->thread = thread_number();
+        library_lock();
         w->next = waiters;
         waiters = w;
+        library_unlock();
+    } else {
+        free(w);
     }
-    w->what = what;
-    *waiter = w;
-    return OK;
+    memory_unlock();
+    return e;
 }
 
 void waiter_end(Waiter *waiter)
@@ -112,11 +166,19 @@ void waiter_end(Waiter *waiter)
     waiter->what = NULL;
 }
 
-Error waiter_sleep(Waiter *waiter, uint32_t limit_ms)
+Error waiter_sleep(Waiter *waiter, Stream *also, uint32_t limit_ms)
 {
     char bytes[16];
 
-    return res2h_stream_read(waiter->stream, bytes, sizeof bytes, NULL, limit_ms);
+    if (!also)
+        return res2h_stream_read(waiter->stream, bytes, sizeof bytes, NULL, limit_ms);
+
+    Wait waits[] = { { HANDLE(also), WAIT_READ, false }, { HANDLE(waiter->stream), WAIT_READ, false } };
+    Error e = res2h_wait(waits, 2, limit_ms);
+
+    if (e == OK && waits[1].ready)
+        res2h_stream_read(waiter->stream, bytes, sizeof bytes, NULL, 0);
+    return e;
 }
 
 void waiters_wake(const void *what)

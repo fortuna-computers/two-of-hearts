@@ -1,4 +1,4 @@
-/* The children that library-process.c starts. The first argument is a letter that says what it does. */
+/* The children that library-process.c and library-on-signal.c start. The first argument is a letter that says what it does. */
 #include <stdlib.h>
 #include <string.h>
 
@@ -68,6 +68,13 @@ static int ignore_stop(void)
         b2h_signal_read(&signal, FOREVER);
 }
 
+/* After a moment, so that whoever started it is already doing something else. */
+static int send_late(int to, const char *text)
+{
+    sleep_ms(30);
+    return b2h_signal_send(to, text) == OK ? 0 : 1;
+}
+
 int main(int count, char **args)
 {
     if (count < 2)
@@ -80,6 +87,7 @@ int main(int count, char **args)
     case 't': return tell_start(args);
     case 'i': return ignore_stop();
     case 's': return b2h_signal_send(atoi(args[2]), args[3]) == OK ? 0 : 1;
+    case 'l': return send_late(atoi(args[2]), args[3]);
     case 'f': return wait_for_child(false);
     case 'F': return wait_for_child(true);
     }

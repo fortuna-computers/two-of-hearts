@@ -1,5 +1,7 @@
 /* base2h: the one reader of this program's `signals`, which keeps what each message says for whoever waits for it.
- * One of the threads that wait reads, and wakes the others. */
+ *
+ * Without a function of b2h_signal_on, one of the threads that wait reads, and wakes the others. With one, only the
+ * interruption of the main thread reads, and all wait to be woken. */
 #include "signals.h"
 
 #define _DEFAULT_SOURCE /* strnlen */
@@ -16,24 +18,33 @@
 #define QUEUE_COUNT 64
 #define SPARE_CHILDREN 16
 
-/* All of this is changed with the library's lock. */
+/* All of this is changed with library_lock. */
 static Stream *signals; /* NULL: not opened yet, and "stop" ends the program without any code */
 static bool reading;    /* a thread waits on it */
 static bool kept;       /* the program wants its signals, so they go in the queue */
+static unsigned taken;  /* how many messages were read, for who wakes the others */
+static void (*on_signal)(const B2hSignal *signal);
 
-/* ---- The queue for b2h_signal_read ---- */
+/* Only of the main thread and what interrupts it. */
+static volatile bool in_function; /* stays true if it left by longjmp, until the next b2h_signal_on */
+static volatile bool late;        /* something came while the function couldn't run */
+static volatile unsigned runs;    /* of the function */
+
+/* ---- The queue for b2h_signal_read and the function ---- */
 
 static B2hSignal *queue;
 static int queue_first, queue_count;
 
-static Error keep_signals(void)
+/* Without a lock. Once there, it stays, so the function never asks for it. */
+static Error make_queue(void)
 {
+    if (__atomic_load_n(&queue, __ATOMIC_ACQUIRE))
+        return OK;
+    memory_lock();
     if (!queue)
-        queue = malloc(QUEUE_COUNT * sizeof *queue);
-    if (!queue)
-        return ERROR_NO_MEMORY;
-    kept = true;
-    return OK;
+        __atomic_store_n(&queue, malloc(QUEUE_COUNT * sizeof *queue), __ATOMIC_RELEASE);
+    memory_unlock();
+    return queue ? OK : ERROR_NO_MEMORY;
 }
 
 static void queue_add(const B2hSignal *signal)
@@ -68,25 +79,46 @@ static Child *children; /* those with news are in the order in which it came */
 static Child *spare;
 static int spare_count;
 
-/* Kept ready, so that an end that comes without memory for it isn't lost. */
-static void fill_spare(void)
+static int count_missing(void)
 {
     static Child first[SPARE_CHILDREN];
     static bool begun;
 
+    library_lock();
     for (int i = 0; !begun && i < SPARE_CHILDREN; i++)
         child_not_started(&first[i]);
     begun = true;
-    while (spare_count < SPARE_CHILDREN) {
+
+    int missing = SPARE_CHILDREN - spare_count;
+
+    library_unlock();
+    return missing;
+}
+
+/* For the ends that come while no memory can be asked for. */
+void children_prepare(void)
+{
+    if (thread_number() == MAIN_THREAD && in_function) /* it may have interrupted malloc */
+        return;
+
+    int missing = count_missing();
+
+    if (missing <= 0)
+        return;
+    memory_lock();
+    for (; missing > 0; missing--) {
         Child *child = malloc(sizeof *child);
 
         if (!child)
-            return;
+            break;
+        library_lock();
         child_not_started(child);
+        library_unlock();
     }
+    memory_unlock();
 }
 
-static Child *take_spare(void)
+Child *child_new(void)
 {
     Child *child = spare;
 
@@ -95,12 +127,6 @@ static Child *take_spare(void)
         spare_count--;
     }
     return child;
-}
-
-Child *child_new(void)
-{
-    fill_spare();
-    return take_spare();
 }
 
 void child_not_started(Child *child)
@@ -147,7 +173,7 @@ static void child_changed(const B2hChange *change)
         /* Started by other code of this program, with the kernel's call. */
         if (change->type != B2H_CHILD_ENDED)
             return;
-        child = take_spare();
+        child = child_new();
         if (!child) {
             log_line("the end of a program that this one started is lost: no memory", NULL);
             return;
@@ -253,6 +279,7 @@ static Error read_message(void)
 
     if (e != OK)
         return e;
+    taken++;
     take_number(&number, &signal.sender);
     understand(&signal);
     if (kept)
@@ -264,12 +291,13 @@ static Error read_message(void)
 
 static Error read_all(void)
 {
-    bool any = false;
+    unsigned before = taken;
     Error e;
 
-    while ((e = read_message()) == OK)
-        any = true;
-    if (any)
+    do
+        e = read_message();
+    while (e == OK);
+    if (taken != before)
         waiters_wake(&signals);
     return e == ERROR_TIME_LIMIT ? OK : e;
 }
@@ -295,64 +323,81 @@ static bool is_being_read(void)
 }
 
 /* Waits for more messages, as the reader or to be woken by it. Gives the lock back meanwhile. */
-static Error wait_more(uint32_t limit_ms)
+static Error wait_more(bool in_main, uint32_t limit_ms)
 {
-    Waiter *waiter;
+    bool reads = !on_signal && !reading;
+    Waiter *waiter = NULL;
     Error e;
 
-    if (reading) {
-        e = waiter_begin(&signals, &waiter);
-        if (e != OK)
-            return e;
-        library_unlock();
-        e = waiter_sleep(waiter, limit_ms);
-        library_lock();
-        waiter_end(waiter);
-    } else { /* a program with one thread never needs a stream to be woken */
+    /* The main thread alone never needs a stream to be woken. Another one that reads does: b2h_signal_on may take the
+     * reading away from it. */
+    if (!reads || !in_main) {
+        waiter = waiter_begin(&signals);
+        if (!waiter) {
+            library_unlock();
+            e = waiter_create();
+            library_lock();
+            return e; /* who called looks again */
+        }
+    }
+    if (reads)
+        reading = true;
+    library_unlock();
+    if (waiter) {
+        e = waiter_sleep(waiter, reads ? signals : NULL, limit_ms);
+    } else {
         Wait wait = { HANDLE(signals), WAIT_READ, false };
 
-        reading = true;
-        library_unlock();
         e = res2h_wait(&wait, 1, limit_ms);
-        library_lock();
-        reading = false;
     }
-    return e == ERROR_TIME_LIMIT ? OK : e; /* who called looks at its own limit */
+    library_lock();
+    if (waiter)
+        waiter_end(waiter);
+    if (reads)
+        reading = false;
+    return e == ERROR_TIME_LIMIT || e == ERROR_INTERRUPTED ? OK : e;
 }
 
-/* Called with the lock. ERROR_TIME_LIMIT: what it looks for isn't there yet. */
+/* Called with library_lock. ERROR_TIME_LIMIT: what it looks for isn't there yet. */
 typedef Error Look(void *wanted);
 
 static Error wait_for(Look *look, void *wanted, uint32_t limit_ms)
 {
+    const bool in_main = thread_number() == MAIN_THREAD;
+    const unsigned before = runs;
     Limit limit;
-    Error e = limit_start(&limit, limit_ms);
+    /* Nothing can come while the function runs. */
+    Error e = limit_start(&limit, in_main && in_function ? 0 : limit_ms);
 
     if (e != OK)
         return e;
+    children_prepare();
     library_lock();
-    fill_spare();
     e = open_signals();
     while (e == OK) {
-        while (is_being_read()) {
+        while (!on_signal && is_being_read()) {
             library_unlock();
             sleep_ms(1);
             library_lock();
         }
-        if (!reading)
+        if (!on_signal && !reading)
             e = read_all();
         if (e == OK)
             e = look(wanted);
         if (e != ERROR_TIME_LIMIT)
             break;
+        if (in_main && limit_ms != 0 && runs != before) {
+            e = ERROR_INTERRUPTED;
+            break;
+        }
 
         uint32_t left = limit_left(&limit);
 
         if (left == 0)
             break;
-        e = wait_more(left);
+        e = wait_more(in_main, left);
     }
-    if (!reading) /* another one must read from now on */
+    if (!reading && !on_signal) /* another one must read from now on */
         waiters_wake(&signals);
     library_unlock();
     return e;
@@ -409,18 +454,22 @@ Error b2h_process_wait_change(int number, B2hChange *change, uint32_t limit_ms)
 /* From now on they are for the program. */
 static Error begin_reading(void)
 {
+    Error e = make_queue();
+
+    if (e != OK)
+        return e;
     library_lock();
-
-    Error e = open_signals();
-
+    e = on_signal ? ERROR_BAD_REQUEST : open_signals();
     if (e == OK)
-        e = keep_signals();
+        kept = true;
     library_unlock();
     return e;
 }
 
 static Error look_signal(void *signal)
 {
+    if (on_signal) /* given meanwhile */
+        return ERROR_BAD_REQUEST;
     return queue_take(signal) ? OK : ERROR_TIME_LIMIT;
 }
 
@@ -436,6 +485,104 @@ Error b2h_signal_handle(Handle **handle)
     Error e = begin_reading();
 
     *handle = e == OK ? HANDLE(signals) : NULL;
+    return e;
+}
+
+/* ---- The function ---- */
+
+/* The next signal and who gets it, or NULL. */
+static void (*next_for_function(B2hSignal *signal))(const B2hSignal *)
+{
+    void (*function)(const B2hSignal *) = NULL;
+    unsigned before = taken;
+
+    library_lock();
+    if (on_signal) {
+        while (queue_count == 0 && read_message() == OK)
+            ;
+        if (queue_take(signal))
+            function = on_signal;
+        if (taken != before)
+            waiters_wake(&signals);
+    }
+    library_unlock();
+    return function;
+}
+
+static void deliver(void)
+{
+    do {
+        void (*function)(const B2hSignal *);
+        B2hSignal signal;
+
+        in_function = true;
+        late = false;
+        while ((function = next_for_function(&signal))) {
+            in_function = true; /* also after a b2h_signal_on inside it */
+            runs++;
+            function(&signal);
+        }
+        in_function = false;
+    } while (late); /* it came right before in_function was false */
+}
+
+/* The kernel runs it in the main thread, wherever that is, and never inside itself. */
+static void interrupted(void)
+{
+    if (in_function || main_has_lock())
+        late = true;
+    else
+        deliver();
+}
+
+void signals_deliver_late(void)
+{
+    if (late && !in_function)
+        deliver();
+}
+
+static Error give_function(void (*function)(const B2hSignal *signal))
+{
+    const bool kept_before = kept;
+    Error e = open_signals();
+
+    if (e != OK)
+        return e;
+    kept = true;
+    e = process_on_signal(interrupted);
+    if (e != OK) {
+        kept = kept_before;
+        return e;
+    }
+    on_signal = function;
+    late = true; /* what waits in the queue */
+    return OK;
+}
+
+Error b2h_signal_on(void (*function)(const B2hSignal *signal))
+{
+    if (thread_number() != MAIN_THREAD)
+        return ERROR_BAD_REQUEST;
+
+    Error e = OK;
+
+    if (function) {
+        e = make_queue();
+        if (e != OK)
+            return e;
+        children_prepare();
+    }
+    library_lock();
+    if (function) {
+        e = give_function(function);
+    } else if (on_signal) {
+        e = process_on_signal(NULL);
+        on_signal = NULL;
+    }
+    if (e == OK)
+        in_function = false;
+    waiters_wake(&signals); /* who reads has changed */
+    library_unlock();
     return e;
 }
 
