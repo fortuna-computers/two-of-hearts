@@ -64,3 +64,9 @@ How it behaves: `doc/user/shell.md`. Each task of 11.10 adds its files.
   - The bytes of keys come from kshell's own code, `cable-codes.c`, in place of a `keys.c` of the shell. Why: that part of `cable.c` needed nothing else.
   - Tab leaves alone a word with a wildcard, and always writes `"`. Why: simple, and a file whose name has a `*` needs quotes anyway.
   - The earlier lines take 100 KB, only in a shell with a prompt. Why: each of its own commands runs in a second copy, which doesn't need them.
+- **2027-01-01, As built (11.10.4).** (Claude's, not discussed.)
+  - `dbget` has its own TOML writer, `toml.c`. Why: the kernel's doesn't compile by itself, since it needs the kernel's tree of values and `platform.h`. The cost: two writers, and a long text stays on one line.
+  - A list alone is written under its name, and a database with a null, or that is a list as a whole, isn't written. Why: a TOML document is an object, and has no null.
+  - `dbset` reads the word by kshell's rules, in code of its own. Why: kshell's is inside the kernel's commands.
+  - `dbremove` of several keys removes all or none.
+  - `kill` says nothing when the program ends in time, and takes several one after the other.
