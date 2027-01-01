@@ -1,0 +1,10 @@
+/* base2h, our C library for the programs written for this system: it knows what each thing is, such as a folder or a
+ * program. Each group has its header: doc/developer/. Results come through pointers, and what can fail returns an
+ * Error, whose words are res2h_error_text. */
+#ifndef BASE2H_H
+#define BASE2H_H
+
+#include "folder.h"
+#include "program.h"
+
+#endif

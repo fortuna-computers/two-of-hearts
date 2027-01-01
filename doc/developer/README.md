@@ -5,6 +5,8 @@ How to write programs for Two of Hearts, in C.
 There is no SDK yet: programs are compiled in this repository, as its test programs are.
 
 - [res2h.h](res2h.md): opens, reads and changes anything by its path: files, folders, settings and devices
+- [b2h-program.h](b2h-program.md): the program itself: its input, output, variables and current folder
+- [b2h-folder.h](b2h-folder.md): folders and links
 - [soundfiles](soundfiles.md): reads sound files: WAV and MIDI
 
 ## The libraries
@@ -15,7 +17,7 @@ A program doesn't call the kernel by itself. Two libraries of our own do it:
   `/dev/clock`, and is a stream, a block or a database. Its functions begin with `res2h_`, and most are nearly a call of
   the kernel.
 - **`base2h`**, our C library, knows what each thing is, such as a folder, a program or a sound. Its functions begin with
-  `b2h_`. It isn't built yet.
+  `b2h_`. So far: the program itself, and folders and links.
 
 `res2h` also has the part of the [standard C library](../internals/c-library.md) that needs no files: `malloc`, `strlen`,
 `qsort` and the like. There is no `printf` yet. Others are for one job, such as
@@ -87,6 +89,8 @@ A program in `test/programs/` whose name begins with `try-`, `library-` or `c-` 
 ```
 LIBRARIES_try-times := res2h.1
 ```
+
+One that also uses `base2h` names both, `base2h.1 res2h.1`, and is linked with `-l:base2h.1 -l:res2h.1`.
 
 `make test-build` then makes `build/pc/test/programs/try-times.prog`, for the emulator, and `make nano-tests` makes
 `build/nano/programs/try-times.prog`, for the board. To run it in the emulator that is open, and see its output:

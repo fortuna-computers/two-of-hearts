@@ -5,6 +5,7 @@
 #include "error.h"
 #include "gate.h"
 #include "program-types.h"
+#include "resource-info.h"
 
 static inline Error memory_more(void **address, size_t *size)
 {
@@ -37,6 +38,12 @@ static inline Error kernel_stream_read(Stream *stream, void *to, size_t size, si
 static inline Error kernel_stream_close(Stream *stream)
 {
     return (Error)kernel_call(CALL_STREAM_CLOSE, (long)stream, 0, 0, 0, 0, 0);
+}
+
+/* What an open stream, block or database is. */
+static inline Error kernel_res_info(void *handle, ResourceInfo *info)
+{
+    return (Error)kernel_call(CALL_RES_INFO, (long)handle, (long)info, 0, 0, 0, 0);
 }
 
 /* ---- Programs and threads: doc/internals/process.md ---- */

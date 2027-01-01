@@ -23,7 +23,8 @@ visible() {
     readelf -Ws "$@" | awk '$5 != "LOCAL" && $6 == "DEFAULT" && $7 != "UND" && $8 != "" && $1 ~ /^[0-9]+:$/ { print $8 }'
 }
 
-# check_library NAME PREFIXES HEADERS SOURCES: folders or files, from the top of the project.
+# check_library NAME PREFIXES HEADERS SOURCES [OTHERS]: folders or files, from the top of the project. OTHERS are the
+# names without the prefixes that it also exports, each of which must be there.
 check_library() {
     local objects=() source header different
     for source in $4; do
@@ -37,13 +38,19 @@ check_library() {
 
     different=$(diff <(for header in $3; do declared "$2" "$header"; done | sort -u) <(exported "$2" "$BUILD/lib/$1"))
     [ -z "$different" ] || fail "$1: declared (<) and exported (>) differ: $different"
-    different=$(visible "${objects[@]}" | grep -vE "^($2)|^library_entry$")
+    different=$(visible "${objects[@]}" | grep -vE "^($2)|^library_entry$" | grep -vxF "$(printf '%s\n' $5)")
     [ -z "$different" ] || fail "$1: others can see $different"
+    for name in $5; do
+        exported "" "$BUILD/lib/$1" | grep -qxF "$name" || fail "$1: $name isn't exported"
+    done
 }
 
 check_library res2h.1 res2h_ library/res2h/res2h.h 'library/res2h library/shared kernel/error.c'
 check_library soundfiles.1 'wavfile_|midifile_' 'library/soundfiles/wavfile.h library/soundfiles/midifile.h' \
     'library/soundfiles library/shared'
+check_library base2h.1 b2h_ 'library/base2h/program.h library/base2h/folder.h' \
+    'library/base2h library/shared third_party/musl/src/env' \
+    'environ __environ _environ ___environ getenv setenv putenv unsetenv clearenv __putenv __env_rm_add'
 
 if [ $failed -eq 0 ]; then echo 'RESULT: ok'; else echo 'RESULT: failed'; fi
 exit $failed

@@ -18,3 +18,9 @@ def test_res2h(computer):
     text = check_try_out(computer, "try-res2h")
     for line in ("cards = 2", "Two of Hearts", "The file has 33 bytes; it should be 33.", "3", "yes", "52", "gone"):
         check(line in text.splitlines(), f"{line!r} in what it wrote: {text}")
+
+
+def test_folders(computer):
+    text = check_try_out(computer, "try-folders", "/")
+    for line in ("/ has:", "  tmp  folder  0 bytes"):
+        check(any(x.startswith(line) for x in text.splitlines()), f"{line!r} in what it wrote: {text}")

@@ -3,7 +3,7 @@
 # How they are built: doc/internals/c-library.md.
 
 # NAME_NEEDS: the other libraries that it calls, which come before it here.
-LIBRARY_NAMES := res2h.1 soundfiles.1
+LIBRARY_NAMES := res2h.1 base2h.1 soundfiles.1
 
 MUSL := third_party/musl
 COMPILER_RT := third_party/compiler-rt
@@ -53,3 +53,9 @@ res2h.1_FILES_riscv32 := $(addprefix library/c/adapted/riscv32/,setjmp.S longjmp
         fixunssfdi.c floatdisf.c floatundisf.c fp_mode.c muldi3.c ashldi3.c ashrdi3.c lshrdi3.c divdi3.c udivdi3.c \
         moddi3.c umoddi3.c divmoddi4.c udivmoddi4.c cmpdi2.c ucmpdi2.c negdi2.c clzsi2.c clzdi2.c ctzsi2.c ctzdi2.c \
         ffsdi2.c popcountsi2.c popcountdi2.c paritysi2.c paritydi2.c bswapsi2.c bswapdi2.c)
+
+base2h.1_NEEDS := res2h.1
+base2h.1_FILES := $(LIBRARY_SHARED) \
+    $(addprefix library/base2h/,program.c entry.c folder.c link.c date.c) \
+    library/shared/folder-key.c \
+    $(addprefix $(MUSL)/src/env/,__environ.c getenv.c setenv.c putenv.c unsetenv.c clearenv.c)

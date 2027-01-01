@@ -19,15 +19,18 @@ being built in parts: this page says what is there now.
 
 ## The libraries
 
-Of the C library only `res2h.1` exists. It names no other library. The other one in `/rom/lib`,
-[`soundfiles.1`](../developer/soundfiles.md), uses it. Besides [our own functions](../developer/res2h.md), `res2h_`, it has:
+Of the C library, and of ours, there are `res2h.1`, which names no other library, and two that need it: `base2h.1` and
+[`soundfiles.1`](../developer/soundfiles.md). `base2h.1` has [our own functions](../developer/b2h-folder.md) `b2h_`, and
+musl's `getenv`, `setenv`, `putenv`, `unsetenv`, `clearenv` and `environ` (`src/env`), which
+[see the same variables](../developer/b2h-program.md#the-variables) as `b2h_program_env`. Besides
+[our own functions](../developer/res2h.md), `res2h_`, `res2h.1` has:
 
 | Header | |
 |---|---|
 | `string.h`, `strings.h` | All but `strcoll` and `strxfrm` |
 | `ctype.h` | All but the functions that end in `_l` of other locales: there is only one |
 | `errno.h` | `errno`, and `strerror`, `strerror_r` and `strsignal` of `string.h` |
-| `stdlib.h` | Ending, whole numbers from text (`strtol`, `atoi`), `abs`, `div`, `qsort`, `bsearch`, `rand`, `random`, `drand48`, UTF-8 (`mbtowc`, `wcstombs`) and [`malloc`](#memory), each with its companions. Not yet `strtod`, `getenv` nor `abort` |
+| `stdlib.h` | Ending, whole numbers from text (`strtol`, `atoi`), `abs`, `div`, `qsort`, `bsearch`, `rand`, `random`, `drand48`, UTF-8 (`mbtowc`, `wcstombs`) and [`malloc`](#memory), each with its companions. Not yet `strtod` nor `abort`. `getenv` and its companions are in `base2h.1` |
 | `inttypes.h` | All but `wcstoimax` and `wcstoumax` |
 | `malloc.h` | `memalign` and `malloc_usable_size`, besides what `stdlib.h` has |
 | `search.h` | All |
@@ -135,12 +138,14 @@ writes in the output while there is no `printf`. Without such a line a test prog
 
 `library/c/start.c` has the program's `program_entry`. It starts each library, then calls
 `main(argc, argv, env)`. The third parameter has the variables that the program was started with, `"NAME=value"`, and
-ends with NULL. There is no `getenv` yet.
+ends with NULL. A program with
+`base2h.1` reads them with `getenv` and its companions: the library sets `environ` to that list before `main`.
 
 What `main` returns goes to `exit`, which calls the functions of `atexit`, the last one first, and then ends the program
 with [call 1](calls.md). `_Exit` and the kernel's call itself skip those functions.
 
-A library has the way into the kernel from `library_entry`, in `library/shared/gate.c`. It is hidden inside each
+A library has the way into the kernel from `library_entry`, in `library/shared/gate.c`, which then calls the library's
+`library_begin`, if it has one: what it must do before `main`, as `base2h.1` does. It is hidden inside each
 library, and a program has its own, in `start.c`.
 
 ## The files
@@ -151,6 +156,7 @@ library, and a program has its own, in `start.c`.
 | `library/c/adapted/` | musl's files that are changed here. The first line of each says what |
 | `library/c/` | Ours |
 | `library/res2h/` | Our [resource library](../developer/res2h.md) |
+| `library/base2h/` | Our [C library](../developer/b2h-program.md) |
 | `library/soundfiles/` | Our [library for sound files](../developer/soundfiles.md) |
 | `library/shared/` | Ours too, and compiled into each library, hidden: the way into the kernel, its calls as functions (`calls.h`), a path as its folder and key there (`folder-key.h`), and the mark |
 | `third_party/compiler-rt/` | What GCC calls for `double` and 64 bits, unchanged, with a `README.md` |
@@ -168,8 +174,9 @@ program: ERROR: c-ends (3) crashed: read from 0x0, in strlen, strlen.c:17 of res
 
 - musl's files and `library/c/` are compiled with musl's own flags and `-Os`, on both platforms. Never with the checks of `make test-threads` and
   `make test-memory`: `strlen` and others read a whole word at the end of a text, beyond it.
-- `library/res2h/` and `library/soundfiles/`, and `kernel/error.c` and `library/shared/folder-key.c` with the first, are compiled as programs are, but with `-Os`, with musl's public headers, and
-  with the checks of `make test-memory`. Only what their headers, such as `res2h.h`, declare can be seen from outside: the rest is hidden.
+- `library/res2h/`, `library/base2h/` and `library/soundfiles/`, and `kernel/error.c` and `library/shared/folder-key.c`,
+  are compiled as programs are, but with `-Os`, with musl's public headers, and with the checks of `make test-memory`.
+  Only what their headers, such as `res2h.h`, declare can be seen from outside, and musl's names: the rest is hidden.
 - `hidden`, which in musl keeps a function inside the library, does nothing here (`library/c/adapted/features.h`):
   another of our libraries may need it. That costs 0.6 KB. What `strtol` shares with `scanf` does stay inside
   (`library-file-flags` in the `Makefile`): the library with the files will have a copy that reads them.
@@ -207,6 +214,7 @@ objects: build once with `CCACHE_RECACHE=1 make`.
 - `test/kernel/library-res2h.c`, on both: each function of `res2h`, with `test/programs/library-res2h.c`.
 - `test/kernel/library-paths.c`, on both: what `res2h` does by path and what it creates, with
   `test/programs/library-paths.c`.
+- `test/kernel/library-base2h.c`, on both: `base2h`, with `test/programs/library-program.c` and `library-folders.c`.
 - `test/user/library.py`, on both: the try-out programs, such as `test/programs/try-res2h.c`.
 - `test/kernel/soundfiles.c`, only in the emulator: `soundfiles.1`, with `test/programs/soundfiles-wav.c` and
   `soundfiles-midi.c`, which reads the real files of `test/sound-files/`, in `/rom/sounds` of the tests' image; and

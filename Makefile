@@ -101,7 +101,7 @@ library-file-flags = $(if $(filter third_party/% library/c/adapted/%,$<),-w,-Wal
 # headers say, and get only musl's public headers.
 OUR_LIBRARY_CFLAGS := $(filter-out -Ikernel -Ilibrary,$(PROGRAM_CFLAGS:-Og=-Os)) -nostdinc \
                       -iquote library -iquote library/shared -iquote kernel
-library-is-ours = $(filter library/res2h/% library/soundfiles/% library/shared/folder-key.c kernel/%,$<)
+library-is-ours = $(filter library/res2h/% library/base2h/% library/soundfiles/% library/shared/folder-key.c kernel/%,$<)
 # The files of library $(1) for processor $(2), and the object of each in folder $(3).
 library-files   = $($(1)_FILES) $($(1)_FILES_$(2))
 library-objects = $(addprefix $(3)/lib/objects/$(1)/,$(addsuffix .o,$(basename $(call library-files,$(1),$(2)))))
@@ -145,6 +145,9 @@ LIBRARIES_try-res2h      := res2h.1
 LIBRARIES_soundfiles-wav    := soundfiles.1 res2h.1
 LIBRARIES_soundfiles-midi   := soundfiles.1 res2h.1
 LIBRARIES_soundfiles-source := res2h.1
+LIBRARIES_library-program := base2h.1 res2h.1
+LIBRARIES_library-folders := base2h.1 res2h.1
+LIBRARIES_try-folders     := base2h.1 res2h.1
 C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_library-% LIBRARIES_soundfiles-% LIBRARIES_try-%,$(.VARIABLES)))
 # -fno-builtin: these tests are of the library's functions, not of what GCC does in their place.
 C_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS)) -nostdinc -fno-builtin
@@ -542,7 +545,7 @@ nano-programs: $(NANO_PROGRAMS)
 nano-libraries: $(LIBRARY_NAMES:%=$(NANO)/lib/%)
 
 # In lib/small, those for the image of /rom. addr2line needs the others.
-$(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h library/soundfiles library/shared $(MUSL) $(COMPILER_RT) -type f) $(wildcard kernel/*.h) kernel/error.c
+$(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h library/base2h library/soundfiles library/shared $(MUSL) $(COMPILER_RT) -type f) $(wildcard kernel/*.h) kernel/error.c
 	@mkdir -p $(NANO)/lib/small
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-libraries && \
 	    for name in $(LIBRARY_NAMES); do riscv32-esp-elf-strip -g -o $(NANO)/lib/small/$$name $(NANO)/lib/$$name || exit 1; done

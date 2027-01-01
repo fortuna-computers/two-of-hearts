@@ -32,3 +32,4 @@ whoever brings it. So `src/stdlib/qsort.c` is the only file here that differs fr
 | CVE-2026-107891 | `regcomp`, two patches | The file isn't here |
 | CVE-2026-6042 | `iconv` | The file isn't here |
 | CVE-2025-26519 | `iconv`, two patches | The file isn't here |
+| OVE-20261229-0001 | `if_nameindex`, `getifaddrs` | The files aren't here |

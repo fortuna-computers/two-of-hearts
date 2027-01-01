@@ -26,11 +26,12 @@ The filled drivers are those of the [emulator](emulator.md), except `i2c_bus`, w
 others, the Nano has all. Of the userland, only small test programs exist; they can start each other by the path of their file, and use streams.
 
 The libraries are in levels, each on the one below. Built so far: most of
-[`res2h`](../developer/res2h.md), the first functions of the standard [C library](c-library.md), inside it, the first part of
+[`res2h`](../developer/res2h.md), the first functions of the standard [C library](c-library.md), inside it, the first
+groups of [`base2h`](../developer/b2h-program.md) (the program itself, folders and links), the first part of
 [`soundfiles`](../developer/soundfiles.md), and `beep` (`library/`):
 
 - **`res2h`**, the resource library, manages resources; its functions `res2h_` do only that. A resource has a full path, and is a stream, a block or a
-  database. The library opens, reads, writes, closes, moves and copies them (moving, copying and creating aren't built yet). It is nearly the kernel's calls.
+  database. The library opens, reads, writes, closes, moves and copies them. It is nearly the kernel's calls.
 - **`base2h`**, our C library, knows what each thing is. It has functions with types for folders, programs, sound, the
   network and others. It is low-level too.
 - The **standard C library** is musl. Its lowest part, which needs no other library (`malloc`, `strlen`, `qsort` and the
