@@ -193,6 +193,13 @@ How it works: `doc/internals/audio.md`.
 
 - **2027-01-01, Reading WAV files (10.2).** (Claude's.) `wavfile_seek` forgets an error that waits for the next read, since it was of the old place. `wavfile_open_memory` with NULL is `ERROR_BAD_REQUEST`. A read that fails halfway is tested by a program with `source.c` and `wavfile.c` compiled in, and a read that fails when told, since no real file does.
 
+- **2027-01-01, Reading MIDI files (10.6).** (Claude's.) Behavior: `doc/developer/soundfiles.md` "midifile.h".
+  - A jump also gives back a bank chosen after the last instrument, and the parameter that a next `Bn 6` would change. Why: without them the messages after the jump would mean something else.
+  - After `Bn 121` it gives expression 127, pedal 0 and bend 8192, not nothing. Why: the synthesizer may have others, from before the jump.
+  - Data with the top bit on, and a first byte `F1` to `F6` or `F8` to `FE`, make the track wrong. A cut track ends at its last whole event, for the length too.
+  - Over 65,535 tracks is `ERROR_SOUND_FORMAT`. Without `info`, opening doesn't go through the song, since only the length needs it.
+  - Measured on the Nano: a file of 4,000 KB opens, one of exactly 4 MB is `ERROR_NO_MEMORY`, since `malloc` needs a piece larger than the block. The limits of MOD and XM will meet the same.
+
 - **2026-12-30, The settings (7.14.5).** (Claude's.) Behavior: `doc/internals/audio.md`.
   - `rate` and `channels` aren't listed without a speaker. Why: a value that is listed and gives `ERROR_GONE` would make `cat /dev/audio/settings` fail.
   - The volume goes to the driver when it begins to play, and before the next piece after a change. Why: the thread exists only from the first sound on, and it alone changes the driver.
