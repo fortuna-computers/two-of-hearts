@@ -56,6 +56,7 @@ How it works: `doc/internals/audio.md`.
 | File | What it has |
 |---|---|
 | `library/soundfiles/source.h`, `source.c` | A file or a block of memory, for all the readers. Hidden |
+| `library/soundfiles/audiofile.h`, `audiofile.c` | Any of the four formats of samples through one interface |
 | `library/soundfiles/wavfile.h`, `wavfile.c` | The WAV reader |
 | `library/soundfiles/midifile.h`, `midifile.c` | The reader of `.mid` files: tracks, time, the jump |
 | `library/soundfiles/mp3.h`, `mp3.c`, `third_party/minimp3/` | The MP3 reader, and its decoder |
@@ -66,6 +67,7 @@ How it works: `doc/internals/audio.md`.
 | `test/kernel/soundfiles.c`, `test/programs/soundfiles-wav.c`, `soundfiles-midi.c`, `soundfiles-source.c`, `soundfiles.h` | Its tests, by programs. Only in the emulator |
 | `test/programs/soundfiles-mp3.c`, `soundfiles-mp3-source.c`, `soundfiles-need.h` | The MP3 reader's tests |
 | `test/programs/soundfiles-mod.c` | The MOD reader's tests |
+| `test/programs/soundfiles-any.c`, `try-soundfiles.c` | The tests of `audiofile`, and the try-out of the library |
 | `test/programs/soundfiles-xm.c`, `soundfiles-xm-math.c`, `soundfiles-xm-math.py` | The XM reader's tests, and those of its three functions |
 | `test/sound-files/` | Real files for them, in `/rom/sounds` of the tests' image, with where each comes from |
 | `test/nano/soundfiles-speed.c`, `test/programs/soundfiles-speed.c` | The time of the decoders on the board |

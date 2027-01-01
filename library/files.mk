@@ -50,7 +50,7 @@ res2h.1_FILES := $(LIBRARY_SHARED) \
         wcstombs.c wctob.c wctomb.c)
 
 soundfiles.1_FILES := $(LIBRARY_SHARED) $(addprefix library/soundfiles/,source.c wavfile.c midifile.c mp3.c mod.c \
-    xmfile.c xm-repair.c) $(LIBXM_FILES)
+    xmfile.c xm-repair.c audiofile.c) $(LIBXM_FILES)
 soundfiles.1_NEEDS := res2h.1
 
 res2h.1_FILES_x86_64  := $(addprefix $(MUSL)/src/setjmp/x86_64/,setjmp.s longjmp.s)

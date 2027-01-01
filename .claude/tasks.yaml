@@ -246,12 +246,6 @@
 - id: "10"
   title: Program libraries
   subtasks:
-    - id: "10.7"
-      title: "`audiofile`: finds the format of a sound file and reads any of WAV, MP3, MOD and XM through one interface, brought from Ace of Clubs (`sdk/audiofile`)"
-      designed: true
-      design: .claude/modules/kernel/audio.md
-      planned: true
-      needs: ["10.2", "10.3", "10.4", "10.5", "10.6"]
     - id: "10.8"
       title: "The game library: one way to draw for games, straight into the framebuffer or through `copy` (`.claude/modules/kernel/video.md`)"
       model: opus

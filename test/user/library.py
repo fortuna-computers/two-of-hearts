@@ -1,5 +1,8 @@
 """The try-out programs of our libraries: each says what it does, and ends with "all done"."""
+import io
 import socket
+import wave
+from pathlib import Path
 
 from pc_link import Ended, LinkEnded
 from pc_link.user_test import check, program_file, restarts, soon
@@ -84,6 +87,44 @@ def test_sound(computer):
     # Only its third part: all of it takes longer than the board's tests may wait.
     text = check_try_out(computer, "try-sound", "3")
     check(text.splitlines() == ["A scale on the piano.", "all done"], f"what it wrote: {text}")
+
+
+def a_wav():
+    """A tenth of a second of silence: mono, 16 bits, 8,000 Hz."""
+    data = io.BytesIO()
+    with wave.open(data, "wb") as out:
+        out.setparams((1, 2, 8000, 0, "NONE", ""))
+        out.writeframes(bytes(1600))
+    return data.getvalue()
+
+
+def test_soundfiles(computer):
+    sounds = Path(__file__).parent.parent / "sound-files"
+    files = {"a.wav": a_wav(), "a.txt": b"just text\n"}
+    for name in ("cbr_info.mp3", "cbr_stereo.mp3", "tone.mod", "tone.xm", "bach-prelude.mid"):
+        files[name] = (sounds / name).read_bytes()
+    paths = []
+    for name, data in files.items():
+        paths.append(f"/tmp/try-soundfiles-{name}")
+        computer.write_file(paths[-1], data)
+    lines = check_try_out(computer, "try-soundfiles", *paths).splitlines()
+    said = dict(line.removeprefix("/tmp/try-soundfiles-").split(": ", 1) for line in lines if line != "all done")
+    for name, start, end in (("a.wav", "WAV, 0.1 s", "8000 Hz, channels: 1"),
+                             ("cbr_info.mp3", "MP3, 0.", "44100 Hz, channels: 2"),
+                             ("cbr_stereo.mp3", "MP3, about 0.", "44100 Hz, channels: 2"),
+                             ("tone.mod", "MOD, 1.9 s", "44100 Hz, channels: 2"),
+                             ("tone.xm", "XM, about 1.9 s", "44100 Hz, channels: 2"),
+                             ("bach-prelude.mid", "MIDI, ", "tracks: "),
+                             ("a.txt", "", "")):
+        text = said.get(name, "")
+        check(text.startswith(start) and end in text, f"what it says of {name}: {lines}")
+    check("," not in said["a.txt"], f"an error in words: {said['a.txt']}")
+    for path in paths:
+        computer.remove(path)
+    # Without arguments, /rom/sounds, which only the tests' image has.
+    if "sounds" in [entry.name for entry in computer.list("/rom")]:
+        text = check_try_out(computer, "try-soundfiles")
+        check("/rom/sounds/tone.mod: MOD, 1.9 s, 44100 Hz, channels: 2" in text.splitlines(), f"of /rom/sounds: {text}")
 
 
 def free_port():

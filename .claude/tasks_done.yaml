@@ -1254,3 +1254,7 @@
   title: "`base2h`: Bluetooth"
   parent: "9.1"
   done: 2027-01-01
+- id: "10.7"
+  title: "`audiofile`: finds the format of a sound file and reads any of WAV, MP3, MOD and XM through one interface, brought from Ace of Clubs (`sdk/audiofile`)"
+  parent: "10"
+  done: 2027-01-01
