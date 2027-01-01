@@ -17,6 +17,9 @@ Of `base2h`, the program itself (without `b2h_signal_on`, 9.1.14), starting prog
 
 ## Decisions
 
+- **2027-01-01, Communication and the pty, what the plan didn't say (9.1.7).** (Claude.)
+  - `b2h_memory_open` of a block of size 0 succeeds, with a pointer to nothing. Why: the library passes on what the kernel does; the plan expected an error that the kernel doesn't give (OPEN_QUESTIONS).
+  - `b2h_process_register(NULL)` is `ERROR_BAD_REQUEST`.
 - **2027-01-01, Clock, power, random and log (9.1.9).** (Claude.) A user test that restarts the computer is marked `@restarts`, and the runner waits until it answers (`doc/internals/pc-tool.md`). Why: the restart of `b2h_power_restart` can only be checked from the PC.
 - **2027-01-01, Sound, small choices (9.1.10).** (Claude.)
   - `b2h_sound_open` checks the format itself. Why: the WAV header can't say some wrong numbers (65,537 channels would be 1).
