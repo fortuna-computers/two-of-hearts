@@ -48,8 +48,12 @@ def start(tmp, how, init="as-init.prog", options=(), opens_kshell=False):
     subprocess.run([ROOT / "scripts/make-rom.py", "--version", "1.0", tree, here / "rom.img"], check=True)
     computer = Emulator.start(BUILD / "emulator", here / "two",
                               ["--no-card", "--no-net-clock", "--rom", here / "rom.img", *options], seconds=SOON_S)
-    if not opens_kshell:
-        computer.wait_log("kernel: started", SOON_S)
+    try:
+        if not opens_kshell:
+            computer.wait_log("kernel: started", SOON_S)
+    except BaseException:
+        computer.close()
+        raise
     return computer
 
 
