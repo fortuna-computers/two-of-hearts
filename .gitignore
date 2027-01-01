@@ -57,6 +57,8 @@ dkms.conf
 # Two of Hearts
 build/
 !test/build/
+# The modules of the sound tests, which "*.mod*" above would keep out.
+!test/sound-files/*.mod
 __pycache__/
 managed_components/
 sdkconfig
