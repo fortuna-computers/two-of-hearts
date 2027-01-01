@@ -185,7 +185,7 @@ What all drivers share, and the interface of each device type. What it does: `do
 - **2026-12-27, How the driver `c6` is built (5.8.2).** (Claude's, where the plan didn't work or didn't say.)
   - Its value is `link`, not `state`: every part already has a `state`, and a second one is a kernel crash. The same holds for the values in the plans of `bt` (5.8.3) and `wifi` (5.10.4).
   - `console_write`, `console_read` and `mem_free` get another name for the linker, on the Nano only (`platform/nano/kernel.cmake`). Why: IDF's `vfs`, which `esp_hosted` needs, has functions with the first two names, and lwIP one with the third, so 5.10.2 would have met it too. Rejected: turning `vfs` off, since IDF then puts lwIP's sockets in its place.
-  - `esp_hosted`'s own Wi-Fi is off (`CONFIG_ESP_HOSTED_HOST_FEAT_WIFI`) until `wifi` (5.10.4), which turns it on.
+  - `esp_hosted`'s own Wi-Fi (`CONFIG_ESP_HOSTED_HOST_FEAT_WIFI`) was off until `wifi` (5.10.4) turned it on.
 - **2026-12-28, How the driver `bt` is built (5.8.3).** (Claude's.)
   - Its value is `radio`, for the same reason as `link` in `c6`.
   - In a peer's average, only signals heard in pairing mode count, and none from before a silence of more than a second. Why: they may be from another place.
@@ -221,6 +221,14 @@ What all drivers share, and the interface of each device type. What it does: `do
   - The driver puts back the name servers after each change. Why: IDF forgets those in use when any interface changes its addresses.
   - From fixed to automatic, the address is taken away first. Why: IDF does it without telling lwIP, whose connections would stay.
   - What `test/nano/interfaces.c` needs of IDF is kept in the kernel. Why: it shares variables with what is there, so the test can't have its own.
+- **2026-12-31, How the Nano's `wifi` is built (5.10.4).** (Claude's.)
+  - The thread `wifi` makes all requests to the C6 but the one for the signal. Why: each may wait 5 s for a silent C6, and the module's calls mustn't.
+  - The C6's storage is set with `eh_host_wifi_set_storage`. Why: in `esp_hosted` 3.1.0 `esp_wifi_set_storage` does nothing, and the C6 would keep the passwords in its flash.
+  - Joining another network while in one calls `esp_wifi_connect` a second time. Why: the end of the old network comes late, and `esp_hosted` takes it for the end of the new attempt, which goes on in the C6.
+  - IDF's events are followed one by one. Why: a handler of all of them runs before IDF's own, which move the interface.
+  - A join is given up after 29 s. Why: the module was promised an answer in 30.
+  - `nvs_flash_init` isn't needed.
+  - Measured: the C6 and `wifi` take 94.7 KB of internal RAM, which leaves 262 KB in the test; joining takes none, and three restarts of `c6` lose none. Joined in 2.9 s, an address in 3.9. The OS's program takes 1,700,576 bytes of its 2 MB.
 - **2026-12-27, How the Nano's disk driver is built (5.6).** (Claude's.)
   - The SDMMC controller, shared with the C6, is never deleted: the linker replaces `sd_host_del_controller`. Why: closing the card's slot for a new card could delete it while `c6` adds its own. Rejected: a lock in both drivers, which `c6` can't hold around the library's stop, since that may never end.
   - A card that stops answering is switched off and on before it is told apart from a removed one, so a stuck card comes back with a restart of the driver.
