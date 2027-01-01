@@ -41,3 +41,9 @@ What it does: `doc/user/play.md`. How it is built: `doc/internals/rom.md` "The p
   - A `.mid` that is over 0.5 s late, such as after another program paused `play`, goes on from where it was. Why: otherwise all the late notes would sound at once.
   - Errors have the system's text. Only "all the streams are taken" has its own: `play: too many sounds are playing`.
   - Andre's listening on the board is in STATUS "By hand", and doesn't hold the task.
+- **2027-01-01, `play`, from its development (11.3).** (Claude's.)
+  - `audiofile` is tried first, and `midifile` only after "not a sound format". Why: `midifile_open` loads the whole file before it looks at it, and refuses one over 4 MB, as most songs are. The plan had the opposite order.
+  - The first write, and each one after the sound ran dry, has 100 ms, the others 20. Why: the speaker's driver takes the first 20 ms at once, and there was a hole of 5 ms at each start.
+  - A file over 4 MB that no reader knows is "this sound format isn't supported", not "too big". Why: no `.mid` is that large.
+  - A terminal whose settings can't be changed gives no keys, and the files play all the same.
+  - Measured on the Nano: `reports/11.3.md`.
