@@ -45,10 +45,18 @@ How it behaves: `doc/user/shell.md`. Each task of 11.10 adds its files.
   - `env -d NAME` removes a variable.
   - On "stop" the shell asks all its children to stop, those in the background too, so that `do init stop` leaves nothing.
 - **2027-01-01, As built (11.10.1).** (Claude's, not discussed.)
-  - After a program the pty's `lines` and `echo` are put back too, not only before the next one. Why: the prompt reads whole lines from the pty, and after a program that crashed in single keys it read nothing. 11.10.2 changes what the prompt needs.
+  - After a program the pty's `lines` and `echo` are put back too, not only before the next one. Why: the prompt reads whole lines from the pty, and after a program that crashed in single keys it read nothing. Since 11.10.2 the prompt reads keys, and they are put to single keys there.
   - What the shell itself says goes to `error`. Why: the output then has only what the programs write.
   - All the commands of a line are found, and its wildcards, before any file is opened. Why: a mistake in the name must not empty the file after `>`.
   - Without a terminal the input is read byte by byte. Why: a program in a script can then read the lines after its own.
   - The result is 1 for a line that can't run, or whose last program crashed or was stopped. Why: -1 and the like could be a program's own, as in the terminal.
   - Each child's end is also taken with `b2h_process_wait`. Why: the library would keep it for as long as the shell runs.
   - `echo` takes 53 ms on the Nano, from Enter to the next prompt, most of it starting the second copy; `cd`, inside the shell, 10 ms.
+- **2027-01-01, Typing, as built (11.10.2).** (Claude's, not discussed.)
+  - The line is drawn only when no more keys wait. Why: a pasted text would otherwise be drawn for each of its bytes.
+  - A row of spaces comes before the prompt. Why: drawing the line begins by erasing its row, which may have the end of an output without a new line; so many spaces go to the next row only if something was there.
+  - The input is read byte by byte also here. Why: what comes after Enter may be for the program that the line starts.
+  - The pty stays in single keys from the end of a program to the start of the next one, and gets whole lines back when the shell ends. Why: what is typed during `cd` would otherwise show twice.
+  - The bytes of keys come from kshell's own code, `cable-codes.c`, in place of a `keys.c` of the shell. Why: that part of `cable.c` needed nothing else.
+  - Tab leaves alone a word with a wildcard, and always writes `"`. Why: simple, and a file whose name has a `*` needs quotes anyway.
+  - The earlier lines take 100 KB, only in a shell with a prompt. Why: each of its own commands runs in a second copy, which doesn't need them.
