@@ -17,6 +17,7 @@ Nothing is built yet. 11.10.1 begins the map, and each task adds its files.
   - In the background a program gets no keys. Its number shows at the start, and how it ended before the next prompt. `exit` leaves it running.
   - A result other than 0 shows as a line.
   - `kill` asks, and ends by force 2 s later.
+  - `cd` without a path goes to `HOME`, or to `/` if there is none (2027-01-01, with 11.9.3). Why: as in Unix. Kshell goes to `/`, since it has no home.
   - Tab as in kshell, and the last 100 lines, not kept through a restart.
   - Without a terminal it reads lines from its input, without a prompt; `-c LINE` runs one. Why: for the tests.
   - Kshell's `editor.c`, `line.c` and `less.c` are compiled into the shell too. Why: they know little of the kernel.

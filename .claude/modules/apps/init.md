@@ -21,7 +21,7 @@ How it behaves: `doc/internals/init.md`. The program (11.9.2) isn't built.
   - Too many falls: 3 in a row, each less than 5 s after opening, whatever the result.
   - After any end but the result 0, init waits 2 s before it opens the next one. Why: a new terminal empties the screen, and the reason would never be seen.
   - The terminal itself writes that its program crashed or was stopped, and ends with 1. Why: -1 and -2, the provisional numbers, could also be a program's own result.
-  - It starts its program in `/sd`, or `/` without a card.
+  - It starts its program in `/sd`, or `/` without a card. (Since 2027-01-01 in `/home`, below.)
   - `PATH` is only in init's code.
   - **A computer without init**: `do init stop` ends it, with the terminal and the shell, and `do init start` brings them back; `--no-init` in the emulator. Why: the terminal always has the keyboard and the screen, which the user tests and the try-out programs need.
   - An image without `/rom/bin/init`, as those of the tests: only a line in the log, no kshell.
@@ -31,3 +31,9 @@ How it behaves: `doc/internals/init.md`. The program (11.9.2) isn't built.
   - After the end by force it waits 2 s more, then answers `ERROR_TIME_LIMIT`. Why: an action ends within a known time.
   - `do init start` that fails doesn't open kshell: who asked gets the error.
   - If init ends while kshell is open, kshell doesn't open again after it closes, as with `kshell_ask`.
+- **2027-01-01, Init starts in `/home` (11.9.3).** (Andre, Claude's pick.) Init's own current folder is `/home`, and all that it opens inherits it, with `HOME=/home`: the terminal, the shell, later the window manager. Without a card it is `/`. Why: what one creates without thinking of the folder lands among one's own files, not at the top of the card. The cost: seeing the whole card takes a `cd /sd`. Replaces `/sd`, decided before there was a `/home`.
+  - The small choices (Claude's picks, Andre agreed):
+    - Init looks for the home, and creates it, before each opening of its program. Why: a card that is put in later gets it at the next `exit`, without a restart.
+    - If it can't be created or used (a read-only or full card, a file with the name), the folder is `/sd`, then `/`, and the reason goes only to the log. Why: the computer still works.
+    - `HOME` is `/home` also without a card. Why: programs that already run find it once a card with a home is in.
+    - The new home is empty.

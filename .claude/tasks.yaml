@@ -315,7 +315,9 @@
           model: opus
           needs: ["11.10.2", "7.30.2", "9.1.5", "9.1.8"]
         - id: "11.9.3"
-          title: "Init creates `/sd/home` if there is a card and it is missing, and sets `HOME=/home`"
+          title: "Init creates `/sd/home` if there is a card and it is missing, and sets `HOME=/home`; its program starts there"
+          planned: true
+          model: sonnet
           needs: ["11.9.2", "7.35"]
     - id: "11.10"
       title: "Our own shell, first version: much like DOS, it only runs commands"
