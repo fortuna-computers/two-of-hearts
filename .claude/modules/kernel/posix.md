@@ -366,3 +366,15 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - `/dev/tty` opens the terminal of the variable `TERMINAL`; without it, an error.
   - The library reads a script's `#!` line and starts the program named there. `#!/usr/bin/env lua` looks for `lua` in `PATH`, though there is no `/usr`.
   - Three tasks, one after the other: 8.3.1 for `sh`, 8.3.2 for the coreutils and vi, 8.3.3 for threads and sockets. The links in `/` are 7.35.
+- **2027-01-01, The first slice of the POSIX library, from planning (8.3.1, 7.35, 9.1.15).** (Claude's picks, Andre agreed.)
+  - Five tasks: the library with descriptors, files and folders, starting programs, signals, the terminal. Why: each is about an hour's work and can be tested alone.
+  - `b2h_process_add_child(number)` tells `base2h` of a child. Until then a wait for any child doesn't give its end. Why: another thread could take it before the one that started it has told.
+  - `/bin`, `/lib` and `/home` are fixed in the kernel, are in the listing of `/`, and can't be changed or removed. Without a card `/home` leads nowhere.
+  - A ported program always loads `posix.1`, also if it calls nothing of it. Why: it has work before `main`, for the files handed over and `SIGPIPE`.
+  - Writing to a pipe that nobody reads ends a ported program, as in Unix. Our own programs get the error.
+  - Which signal ended a child: the one that this program sent it; or `SIGINT` if it was in `foreground`, else `SIGTERM`. Why: the kernel only says "stopped".
+  - Each program knows only the process groups that it made; without any, its group is its own number.
+  - `stat` says 0644 for a file, 0755 if executable, without the `w`s if read-only, and `chmod` changes only those two marks.
+  - `system` and `popen` start `/bin/sh`; until 11.7 the result is 127.
+  - Linux's answers are made when the tests are built. Why: the Nano is compared with them too.
+  - Not discussed (Claude, in the plans): a file without the mark "executable" can't be started by a ported program, though the kernel would; the numbers of what was handed over are asked of the kernel one by one, since it has no list; `VMIN` over 1 counts as 1; waiting for a group looks again every 20 ms.
