@@ -84,3 +84,9 @@ How it behaves: `doc/user/shell.md`. Each task of 11.10 adds its files.
   - `cp` says the size by looking at the copy afterwards. Why: the job with the bytes is gone when the call returns.
   - `cat` refuses to copy a file onto itself. Why: it would grow until no room is left.
   - The test of Ctrl-C copies 16,000 small files, and only in the emulator. Why: the emulator copies 20 MB in 25 ms.
+- **2027-01-01, `edit` and `more`, as built (11.10.5).** (Claude's, not discussed.)
+  - They answer "stop" themselves, while they wait for a key. Why: the screen comes back as it was; the shell's own codes after a program leave the other screen, but the cursor where it was. The cost: a save goes on to its end first.
+  - The shell tells its own commands whether they are in front in its terminal (`--command-in-front`). Otherwise `more` copies. Why: `more file &` would take the keys of the prompt, and its input doesn't say that it is in the background.
+  - After a save of a `.toml` or `.json` file, `edit` closes it, opens it as a database and opens it again. Why: the line of a mistake, without a reader of TOML in the shell; a file that is open to write can't be opened as a database.
+  - A database of a module whose save failed gets a text that is never valid before the close. Why: a close saves, a program can't close without saving, and what was refused must not be tried again.
+  - `more` puts a mark of color at each 256 characters. Why: to show a row, `text_show` looks back for the last mark, which with none is the beginning of 1 MB.
