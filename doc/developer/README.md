@@ -121,7 +121,8 @@ One that also uses `base2h` names both, `base2h.1 res2h.1`, and is linked with `
 scripts/pc-link.py run build/pc/test/programs/try-times.prog
 ```
 
-With `--nano` it runs on the board; more in [PC tool](../user/pc-link.md). How the compiler and the linker are called is in
+With `--nano` it runs on the board; more in [PC tool](../user/pc-link.md). One that reads the keyboard or writes on the
+screen needs [`do init stop`](../internals/init.md#without-it) before, since the shell has them. How the compiler and the linker are called is in
 [C library](../internals/c-library.md#a-program-that-uses-it).
 
 `test/programs/try-res2h.c` is a larger example: it uses one file as a stream, as a block and as a database,

@@ -6,7 +6,8 @@ changed: the rest are defaults, which come with the computer, in `/rom/settings`
 
 `/settings` shows the two together, and that is where to look and to change. Of the system there are the
 [time zone](#the-time-zone), the [volume](#the-volume), those of the [keyboard and the mouse](#the-keyboard-and-the-mouse),
-the computer's [name and address](#the-network), and those of [Bluetooth](#bluetooth) so far.
+the computer's [name and address](#the-network), and those of [Bluetooth](#bluetooth) so far. Another says
+[what opens at the start](#what-opens-at-the-start).
 
 ## Looking and changing
 
@@ -189,6 +190,29 @@ kshell> edit /net/wifi/known
 Under the name of the network, write the `address`, such as `"10.0.0.50"`, and the `prefix`, which is 24 in most homes.
 `gateway` and `name_server` are as [for the cable](#the-network). Save, and it counts at once. Delete these lines, and
 the router chooses again.
+
+## What opens at the start
+
+The computer starts into [the shell](shell.md), in [a terminal](terminal.md). To open another program in its place:
+
+```
+/sd ♥> dbset /settings/init program "/rom/bin/terminal /sd/bin/game 'two words'"
+program is "/rom/bin/terminal /sd/bin/game 'two words'"
+```
+
+- The path is full. Words are split at spaces, and quotes join them, as in the shell.
+- A program that only reads and writes text needs the terminal before it, as above.
+- It counts from the next time that the one that is open ends, such as at `exit`. It opens again whenever it ends.
+
+To go back to the shell:
+
+```
+/sd ♥> dbremove /settings/init program
+```
+
+If you can't type that, because the other program has the screen, [kshell](kshell.md) always opens: there it is
+`unset /settings/init program`. If the program isn't there, or ends 3 times within 5 seconds of opening, the computer
+says why and opens the shell by itself.
 
 ## Passwords
 

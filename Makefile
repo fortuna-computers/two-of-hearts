@@ -309,6 +309,7 @@ LIBRARIES_BUILT := $(LIBRARY_NAMES:%=$(BUILD)/lib/%)
 
 # Each folder of programs/ is one, and LIBRARIES_<name> says what it uses, as for the test programs.
 PROGRAM_NAMES  := $(patsubst programs/%/,%,$(wildcard programs/*/))
+LIBRARIES_init := core.1 base2h.1 res2h.1
 LIBRARIES_play := soundfiles.1 core.1 base2h.1 res2h.1
 LIBRARIES_terminal := core.1 base2h.1 res2h.1
 LIBRARIES_shell    := core.1 base2h.1 res2h.1
@@ -339,6 +340,9 @@ $(1)/bin/objects/shell/shared/%.o: %.c Makefile | $(1)/lib/include/bits/alltypes
 	$(3) $$(ROM_PROGRAM_CFLAGS) $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
 
 $(1)/bin/shell: $(SHELL_KSHELL_FILES:%.c=$(1)/bin/objects/shell/shared/%.o)
+
+# init reads its setting as the shell reads a line.
+$(1)/bin/init: $(1)/bin/objects/shell/words.o $(1)/bin/objects/shell/shared/kernel/utilities/utf8.o
 endef
 
 # All of them: $(call all-rom-program-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,AFTER THE FILES)

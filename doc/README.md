@@ -1,6 +1,7 @@
 # Two of Hearts
 
 The documentation of Two of Hearts, a homebrew computer with its own operating system.
+When it is turned on it opens [the shell](user/shell.md): type `help`.
 
 - [User documentation](user/README.md): how the computer behaves and how to use it
   - [SD cards](user/cards.md)

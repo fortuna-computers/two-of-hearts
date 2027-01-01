@@ -1354,3 +1354,7 @@
   title: "The shell: `ls`, `cp`, `mv`, `rm`, `mkdir`, `cat`, `write`"
   parent: "11.10"
   done: 2027-01-01
+- id: "11.9.2"
+  title: "The program `init`: opens the terminal with the shell, and again when it ends"
+  parent: "11.9"
+  done: 2027-01-01

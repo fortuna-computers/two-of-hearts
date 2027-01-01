@@ -475,7 +475,7 @@ The [shared libraries](platform.md#libraries) of the tests are in `test/librarie
 programs. Which program uses which is in the `Makefile`, in `libraries-used`.
 The [C library](c-library.md), which the system has in `/rom/lib`, is in `build/pc/lib/`.
 
-Until there is a shell, one program can be started with the emulator. `make run PROGRAM=hello`
+One program can be started with the emulator, beside [init](init.md). `make run PROGRAM=hello`
 builds and starts `test/programs/hello.c`; `--program FILE` starts any `.prog` file:
 
 ```

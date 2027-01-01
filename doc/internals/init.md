@@ -2,7 +2,15 @@
 
 The first program, `/rom/bin/init`. The kernel starts it when all the rest has started, and opens
 [kshell](../user/kshell.md) if it ends, since nobody else looks after it. This is in `kernel/first-program.c`. The
-program itself isn't built yet, so no image has it.
+program is in `programs/init/`: it opens [the terminal](../user/terminal.md) with [the shell](../user/shell.md), and again
+each time that they end.
+
+- [At the start](#at-the-start): the kernel's part
+- [What the program does](#what-the-program-does)
+- [The part init](#the-part-init)
+- [Without it](#without-it)
+- [Tests](#tests)
+- [first-program.h](#first-programh)
 
 ## At the start
 
@@ -25,6 +33,45 @@ restarting. Nor when init ends while kshell is open.
 
 A computer without init starts in the same way in the tests that have their own `kernel_main` or call `kernel_start`,
 and after an [empty start](emulator.md#how-a-test-runs).
+
+## What the program does
+
+It sets `PATH=/rom/bin:/sd/bin`, goes to the folder `/sd`, or stays in `/` without a card, and what it opens inherits both.
+Then, again and again, it opens a program and waits for its end.
+
+**Which one** is the text `program` in [`/settings/init`](../user/settings.md#what-opens-at-the-start), read before each
+opening. Without it, `/rom/bin/terminal /rom/bin/shell`, the default. The text is read as the shell
+[reads a line](../user/shell.md#the-line), with the same quotes, but has only one program and its arguments, and the
+program's path is full.
+
+**What comes after an end:**
+
+| The program | On the screen | The next one |
+|---|---|---|
+| ended with 0 | | at once |
+| ended with another result | what it wrote itself | 2 s later |
+| crashed | `terminal crashed, the log says why` | 2 s later |
+| was stopped by somebody | `terminal was stopped` | 2 s later |
+| can't be opened | `/sd/none: no such file or folder` | 2 s later |
+
+**A fall** is an end less than 5 s after the opening, whatever the result, or a program that can't be opened. A longer life
+starts the count again.
+
+- After 3 falls in a row of the setting's program, init opens the default, and no longer looks at the setting. One is
+  enough if there is no such file, or the setting can't be read.
+- After 3 falls of the default it writes `Press a key to try again`, and waits. At a key, all begins again, with the
+  setting too. If somebody else reads the keyboard, it tries each second to get it.
+- If nothing of init's own says why, it writes `terminal ended 3 times in a row, right after it opened`, with the result
+  if it isn't 0.
+
+![screenshot: init gave up, and waits for a key](../user/img/start-failed.png)
+
+**What it writes** goes in [`/dev/screen/text`](screen.md#devscreentext), below the cursor, with the text mode on, and in
+the log. Without a screen, only in the log. The results are only in the log.
+
+**At "stop"** it asks the same of its program, which 3 s later is ended by force. Then it turns the text mode off and ends
+with 0. It never ends by itself, but for an error without which it can't work, such as in waiting: then its result is the
+error.
 
 ## The part init
 
@@ -52,6 +99,13 @@ tries, can't share them with what init opens.
 
 - In the emulator: [`--no-init`](emulator.md#options), or `make run NO_INIT=1`. `do init start` still works.
 - On the Nano: `scripts/pc-link.py --nano do init stop`.
+
+## Tests
+
+- `test/pc/init.py`: the kernel's part, and the program when the terminal falls, with a setting that can't be read, and with
+  a program that doesn't stop. Each case has an emulator and an image of its own.
+- `test/user/init.py`, on both: the shell, the setting, and that nothing is left after `do init stop`.
+- `test/kernel/init-program.c`: without a screen and without a card.
 
 ## first-program.h
 

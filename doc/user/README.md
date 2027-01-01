@@ -3,6 +3,14 @@
 How Two of Hearts behaves and how to use it, in words. The kernel's C headers are in
 [Internals](../internals/README.md#headers).
 
+When it is turned on, the computer opens [the shell](shell.md), in full screen, in the folder of the SD card, or in `/`
+without one:
+
+![screenshot: the shell's prompt after the start](img/start.png)
+
+It always comes back: after `exit`, or a crash, a new shell opens. If that fails 3 times in a row, the screen says why, and a
+key tries again. [A setting](settings.md#what-opens-at-the-start) opens another program in its place.
+
 - [SD cards](cards.md): putting them in, taking them out, and what the messages mean
 - [USB keyboards and mice](usb.md): plugging them in, hubs, and what is ignored
 - [Settings](settings.md): where what you choose is kept, going back to the defaults, and correcting a file

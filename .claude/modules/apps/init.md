@@ -4,14 +4,18 @@ What it is and why: `design.md` "Init". Two parts: the kernel starts it and noti
 
 ## Code map
 
-How it behaves: `doc/internals/init.md`. The program (11.9.2) isn't built.
+How it behaves: `doc/internals/init.md`. 
 
 | File | What it has |
 |---|---|
 | `kernel/first-program.c`, `first-program.h` | The kernel's part: the thread that starts it, its end, the part `init` with `stop` and `start` |
 | `kernel/process/start-path.c` | `process_start_from_kernel`, which tells the kernel of the end |
 | `kshell/kshell.c` | `kshell_ask_because`, the reason below the title |
-| `test/pc/init.py`, `test/programs/as-init.c` | The test, with an image for each case |
+| `programs/init/main.c` | The program: what it opens, the falls, "stop", the key |
+| `programs/init/message.c` | Its lines on the screen |
+| `programs/shell/words.c` | The shell's, built into it too: reads the setting |
+| `test/pc/init.py`, `test/programs/as-init.c` | The kernel's part, and the program when nothing works, with an image for each case |
+| `test/user/init.py`, `test/kernel/init-program.c` | The program, on both; without a screen |
 
 ## Decisions
 

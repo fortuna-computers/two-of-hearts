@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """/rom/bin/init: that the kernel starts it, opens kshell if it ends, and stops and starts it when asked. Each
-emulator has an image of its own, whose init is test/programs/as-init.c.
+emulator has an image of its own, whose init is test/programs/as-init.c. At the end, what the real one does when the
+terminal falls, with an image whose terminal is test/programs/shell-child.c; the rest of it: test/user/init.py.
 
 BUILD is the folder with the compiled emulator, PROGRAMS that of the programs. All else is temporary."""
 import os
 import pathlib
 import shutil
 import signal
+import struct
 import subprocess
 import sys
 import tempfile
@@ -36,18 +38,22 @@ def check(condition, what):
         print(f"line {caller.f_lineno}, {threading.current_thread().name}: failed: {what}", flush=True)
 
 
-def start(tmp, how, init="as-init.prog", options=(), opens_kshell=False):
+def start(tmp, how, init="as-init.prog", options=(), opens_kshell=False, files=None):
     """An emulator whose init does what the letter `how` says. init: its file, or None for no init. opens_kshell: at
-    once, and then the line "started" may only come when kshell closes."""
+    once, and then the line "started" may only come when kshell closes. files: others of /rom, as path: file."""
     here = tmp / threading.current_thread().name
     tree = here / "rom"
     (tree / "bin").mkdir(parents=True)
     (tree / "how").write_text(how)
     if init:
         shutil.copy(PROGRAMS / init if isinstance(init, str) else init, tree / "bin/init")
+    for path, file in (files or {}).items():
+        (tree / path).parent.mkdir(exist_ok=True)
+        shutil.copy(file, tree / path)
     subprocess.run([ROOT / "scripts/make-rom.py", "--version", "1.0", tree, here / "rom.img"], check=True)
     computer = Emulator.start(BUILD / "emulator", here / "two",
-                              ["--no-card", "--no-net-clock", "--rom", here / "rom.img", *options], seconds=SOON_S)
+                              [*([] if "--card" in options else ["--no-card"]), "--no-net-clock",
+                               "--rom", here / "rom.img", *options], seconds=SOON_S)
     try:
         if not opens_kshell:
             computer.wait_log("kernel: started", SOON_S)
@@ -94,6 +100,31 @@ def wait_output(computer, text, count):
     while computer.read_output().count(text) < count:
         if time.monotonic() > limit:
             raise TimeLimit(f"not {count} times {text!r} in: {computer.read_output()}")
+        time.sleep(0.05)
+
+
+def start_real(tmp, options=()):
+    """With the real init, and a terminal that ends at once with 100, since its argument says nothing to it."""
+    files = {f"lib/{name}": BUILD / "lib" / name for name in ("core.1", "base2h.1", "res2h.1")}
+    return start(tmp, "", init=BUILD / "bin/init", options=options,
+                 files={**files, "bin/terminal": PROGRAMS / "shell-child.prog"})
+
+
+def read_screen(computer):
+    """Its rows, without the empty ones at the end, and whether the text shows."""
+    with computer.open_database("/dev/screen/settings") as settings:
+        columns, shows = settings["text_columns"], settings["text_mode"]
+    with computer.open_block("/dev/screen/text") as text:
+        characters = "".join(chr(cell[0]) for cell in struct.iter_unpack("<HBB", text.read()))
+    rows = [characters[at:at + columns].rstrip() for at in range(0, len(characters), columns)]
+    return "\n".join(rows).rstrip("\n"), shows
+
+
+def wait_screen(computer, text):
+    limit = time.monotonic() + SOON_S
+    while (found := read_screen(computer)) != (text, True):
+        if time.monotonic() > limit:
+            raise TimeLimit(f"the screen has {found}, not {text!r}")
         time.sleep(0.05)
 
 
@@ -252,12 +283,80 @@ def test_left_out(tmp):
         check_runs(computer)
 
 
+def test_gives_up(tmp):
+    """The terminal falls 3 times: a message, a key, and all again, below it. The keyboard is in use at first."""
+    fallen = "\nterminal ended 3 times in a row, right after it opened, with result 100\nPress a key to try again"
+    with start_real(tmp) as computer:
+        with computer.open_stream("/dev/keyboard/events"):
+            wait_screen(computer, fallen)
+            computer.wait_log("init: the keyboard: ", SOON_S)
+        while sum("Press a key" in line for line in computer.log) < 2:  # init has the keyboard only some time later
+            computer.press("A")
+            time.sleep(0.2)
+        wait_screen(computer, fallen + fallen)
+        check(computer.run("init", "stop") == "", "it stops while it waits for a key")
+        check(not read_screen(computer)[1], "the text doesn't show any more")
+        check_stopped(computer)
+        check_no_kshell(computer)
+
+
+def make_card(tmp, setting):
+    """A card whose settings of init have this program."""
+    card = tmp / threading.current_thread().name / "card"
+    (card / "settings").mkdir(parents=True)
+    (card / "settings/init").write_text(f"program = '{setting}'\n")
+    return card
+
+
+def runs(computer, path):
+    with computer.open_database("/proc") as programs:
+        numbers = [name for name in programs.keys() if name.isdigit()]
+    for number in numbers:
+        try:
+            with computer.open_database(f"/proc/{number}/info") as info:
+                if info["path"] == path:
+                    return True
+        except Refused:  # it has just ended
+            pass
+    return False
+
+
+def test_forced(tmp):
+    """A program that ignores "stop" is ended by force, and init still ends by itself."""
+    card, program = make_card(tmp, '"/sd/deaf program" deaf'), "/sd/deaf program"
+    shutil.copy(PROGRAMS / "shell-child.prog", card / "deaf program")
+    with start_real(tmp, options=["--card", card]) as computer:
+        limit = time.monotonic() + SOON_S
+        while not runs(computer, program):
+            if time.monotonic() > limit:
+                raise TimeLimit("it doesn't open what the setting says")
+            time.sleep(0.05)
+        check(computer.run("init", "stop") == "", "init ended by itself")
+        computer.wait_log("is ended by force", SOON_S)
+        check_stopped(computer)
+        check(not runs(computer, program), "nothing is left")
+
+
+def wrong_setting(setting, reason):
+    """It is as a program that isn't there: the terminal comes after one try."""
+    def test(tmp):
+        with start_real(tmp, options=["--card", make_card(tmp, setting)]) as computer:
+            computer.wait_log("init: terminal ended with result 100", SOON_S)
+            said = [line for line in computer.log if "init: the program in /settings/init: " in line]
+            check(len(said) == 1 and said[0].endswith(reason), f"it says why, once: {said}")
+    return test
+
+
 TESTS = {
     "runs": test_runs, "answers-later": test_answers_later, "ignores": test_ignores,
     "stop-at-start": test_stop_at_start, "ends-0": ends("0", "init ended with result 0"),
     "ends-3": ends("3", "init ended with result 3"), "crashes": ends("c", "init crashed: log says why"),
     "removed": test_removed, "none": test_none, "no-image": test_no_image, "not-a-program": test_not_a_program,
     "no-library": test_no_library, "restart": test_restart, "sigterm": test_sigterm, "left-out": test_left_out,
+    "gives-up": test_gives_up, "forced": test_forced,
+    "setting-quote": wrong_setting('/rom/bin/terminal "a', "a quote isn't closed"),
+    "setting-empty": wrong_setting("", "it is empty"),
+    "setting-pipe": wrong_setting("/rom/bin/terminal | b", "only one program and its arguments can be there"),
 }
 
 
