@@ -41,3 +41,7 @@ The two libraries for the programs written for this system (9.1). Not in the ker
   - Opening a file as a folder is always `ERROR_FILE_NOT_FOLDER`. Why: the kernel would read the file as a database, and say that its text is bad.
 - **2027-01-01, How our libraries are compiled (9.1.1).** (Claude.) As programs are, so that `make test-memory` checks their accesses to memory, but with `-Os`. Why: each running program has its own copy.
 - **2027-01-01, The names of `kernel/program-types.h` reach the drivers too (9.1.1).** (Claude.) `platform.h` includes it, so that `FOREVER` is written once. A driver can't use its names, such as `Keys` and `NAME_SIZE`, for something else: the two that did were renamed.
+- **2027-01-01, By path, as the kernel reads paths (9.1.2).** (Claude.)
+  - A path is cleaned (`//`, `.`, `..`) before it is cut into folder and name.
+  - `res2h_remove` and `res2h_info_at` take only a folder as a folder. Why: the kernel would open a file there as a database, and `remove` would take a value out of the file.
+  - A short link with `..` is read from the folder as it really is, which the library finds name by name. Why: the text of the path is wrong when it went through another link.
