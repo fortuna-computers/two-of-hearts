@@ -110,7 +110,7 @@ codes <---- cable.c <---+
 cells <---- display.c <-+
 ```
 
-- `cable.c` turns the terminal's bytes into keys (`key.h`), and text with colors into its
+- `cable.c` turns the terminal's bytes into keys (`key.h`), with `cable-codes.c`, and text with colors into its
   codes. It uses [`console_read`](platform.md#console_read) and
   [`console_write`](platform.md#console_write). It drops the packets of the
   [PC link](pc-link.md#finding-packets-among-text) that arrive among the keys.
@@ -134,6 +134,9 @@ cells <---- display.c <-+
   knows nothing of files: `commands-edit.c` opens, saves and closes them, in `kshell-work`. After a key it writes only the row that changed
   and the last one, unless more changed.
 - `line.c`, `less.c`, `editor.c` and the parsers keep their state in structs, so tests use them alone.
+- `line.c` and `cable-codes.c` are built into [the program `shell`](../user/shell.md) too, with a longer line and more
+  earlier ones (`LINE_BYTES` and `KSHELL_HISTORY_LINES`, given in the `Makefile`), and with its own functions of `view.h`.
+  So these files, and the headers that they include, use nothing of the kernel but `utilities/utf8.h`.
 
 Local variables are small, and only what doesn't work after a crash allocates memory: the
 commands on paths, the paths and keys of Tab, and the editor.

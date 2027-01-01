@@ -228,11 +228,6 @@
       designed: true
       design: .claude/design.md
       subtasks:
-        - id: "11.10.2"
-          title: "The shell: typing, with the arrows, the earlier lines and Tab"
-          planned: true
-          model: opus
-          needs: ["11.10.1"]
         - id: "11.10.3"
           title: "The shell: `ls`, `cp`, `mv`, `rm`, `mkdir`, `cat`, `write`"
           planned: true

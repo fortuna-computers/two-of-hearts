@@ -9,10 +9,15 @@
 
 #define LINE_MOST 65536 /* bytes, with the zero. The arguments of a program have at most 16 KB */
 
-static void show_prompt(void)
+static Error read_byte(char *byte)
 {
-    printf("%s \x1b[31m\u2665\x1b[0m> ", b2h_program_folder());
-    fflush(stdout);
+    Error e;
+
+    /* Most of the time the rest of a line is already there. */
+    while ((e = res2h_stream_read(b2h_program_input(), byte, 1, NULL, 0)) == ERROR_TIME_LIMIT)
+        if ((e = run_wait_input(NULL, FOREVER)) != OK)
+            break;
+    return e;
 }
 
 /* Reads byte by byte: the rest of the input is for the programs that the line starts. */
@@ -22,7 +27,7 @@ static Error read_line(char *line)
     char byte;
     Error e;
 
-    while ((e = run_read_input(&byte)) == OK && byte != '\n') {
+    while ((e = read_byte(&byte)) == OK && byte != '\n') {
         if (byte == '\0')
             byte = '?'; /* or the line would end here, unnoticed */
         if (size < LINE_MOST)
@@ -36,30 +41,47 @@ static Error read_line(char *line)
     return e;
 }
 
+static int say_input_error(Error e)
+{
+    fprintf(stderr, "shell: the input: %s\n", res2h_error_text(e));
+    return RESULT_FAILED;
+}
+
+/* Lines that come from a program or a file. */
 static int run_input(void)
 {
     char *line = malloc(LINE_MOST + 1);
     Error e = line ? OK : ERROR_NO_MEMORY;
-    int result = 0;
 
-    if (run_in_terminal())
-        puts("help lists the commands.");
     while (e == OK) {
         run_tell_ended();
-        if (run_in_terminal())
-            show_prompt();
         e = read_line(line);
-        result = run_line(line); /* also one that the end of the input cuts */
+
+        int result = run_line(line); /* also one that the end of the input cuts */
+
         if (must_exit)
             return result;
     }
-    if (e == ERROR_STREAM_END) {
-        if (run_in_terminal()) /* Ctrl-D shows nothing */
-            putchar('\n');
-        return 0;
+    return e == ERROR_STREAM_END ? 0 : say_input_error(e);
+}
+
+static int run_typed(void)
+{
+    const char *line;
+    Error e;
+
+    puts("help lists the commands.");
+    for (;;) {
+        run_tell_ended();
+        e = typing_read(&line);
+        if (e != OK)
+            return e == ERROR_STREAM_END ? 0 : say_input_error(e);
+
+        int result = run_line(line);
+
+        if (must_exit)
+            return result;
     }
-    fprintf(stderr, "shell: the input: %s\n", res2h_error_text(e));
-    return RESULT_FAILED;
 }
 
 int main(int count, char **args)
@@ -84,5 +106,5 @@ int main(int count, char **args)
         fprintf(stderr, "shell: %s\n", res2h_error_text(e));
         return RESULT_FAILED;
     }
-    return one_line ? run_line(args[2]) : run_input();
+    return one_line ? run_line(args[2]) : terminal_is_there() ? run_typed() : run_input();
 }

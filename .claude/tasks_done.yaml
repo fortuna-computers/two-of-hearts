@@ -1338,3 +1338,7 @@
   title: "The terminal, a program with libvterm, in full screen: shows the shell in the text mode and gives it the keys"
   parent: "7"
   done: 2027-01-01
+- id: "11.10.2"
+  title: "The shell: typing, with the arrows, the earlier lines and Tab"
+  parent: "11.10"
+  done: 2027-01-01

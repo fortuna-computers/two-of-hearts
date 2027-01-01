@@ -319,10 +319,26 @@ $(1)/bin/$(5): $(patsubst programs/%.c,$(1)/bin/objects/%.o,$(wildcard programs/
 	$(3) $$(PROGRAM_LDFLAGS) $(4) -o $$@ $$(filter %.o,$$^) -L$(1)/lib $$(foreach name,$$(LIBRARIES_$(5)),$$(call library-flags,$$(name))) $(6)
 endef
 
+# What the shell has of kshell: the line being typed, with the sizes that it gives here, and the codes of a terminal.
+SHELL_KSHELL_FILES := kshell/line.c kshell/cable-codes.c kernel/utilities/utf8.c
+SHELL_INCLUDES := -iquote . -iquote kernel -DLINE_BYTES=1000 -DKSHELL_HISTORY_LINES=100
+
+# $(eval $(call shell-rules,FOLDER,PROCESSOR,COMPILER))
+define shell-rules
+$(1)/bin/objects/shell/%.o: ROM_PROGRAM_CFLAGS += $(SHELL_INCLUDES)
+
+$(1)/bin/objects/shell/shared/%.o: %.c Makefile | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
+	@mkdir -p $$(@D)
+	$(3) $$(ROM_PROGRAM_CFLAGS) $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
+
+$(1)/bin/shell: $(SHELL_KSHELL_FILES:%.c=$(1)/bin/objects/shell/shared/%.o)
+endef
+
 # All of them: $(call all-rom-program-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,AFTER THE FILES)
 define all-rom-program-rules
 $(eval $(call c-start-rule,$(1),$(2),$(3),$(1)/bin/objects))
 $(foreach program,$(PROGRAM_NAMES),$(eval $(call rom-program-rules,$(1),$(2),$(3),$(4),$(program),$(5))))
+$(eval $(call shell-rules,$(1),$(2),$(3)))
 endef
 $(call all-rom-program-rules,$(BUILD),$(shell uname -m),$(CC),,-lgcc)
 
@@ -392,9 +408,9 @@ SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/win
             test/pc/rom.sh test/pc/init.py test/pc/pc-link.py test/pc/pc-link-tool.sh test/pc/pc-link-files.py \
             test/pc/pc-link-run.sh test/pc/database-text.py test/pc/c-library.sh \
             test/pc/library-names.sh test/pc/c-library-names.sh
-# The terminal's core and the shell's reading of a line, alone, with the PC's own C library: no kernel, and GCC's checks
+# The terminal's core, and the shell's reading of a line and its typing, alone, with the PC's own C library: no kernel, and GCC's checks
 # of memory.
-ALONE    := $(BUILD)/test/pc/terminal $(BUILD)/test/pc/shell-words
+ALONE    := $(BUILD)/test/pc/terminal $(BUILD)/test/pc/shell-words $(BUILD)/test/pc/shell-typing
 # Only with the small LIMITS. Run by test/small/memory.sh.
 MEASURED := $(BUILD)/test/small/memory
 KERNEL_WITHOUT_MAIN := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL))
@@ -499,6 +515,8 @@ $(BUILD)/test/pc/terminal: $(call alone-objects,test/pc/terminal.c $(TERMINAL_FI
 # The test decides when there is no memory.
 $(BUILD)/test/pc/terminal: ALONE_LDFLAGS := -Wl,--wrap=malloc,--wrap=calloc
 $(BUILD)/test/pc/shell-words: $(call alone-objects,test/pc/shell-words.c programs/shell/words.c)
+$(BUILD)/test/pc/shell-typing: $(call alone-objects,test/pc/shell-typing.c $(SHELL_KSHELL_FILES))
+$(BUILD)/alone/test/pc/shell-typing.o $(BUILD)/alone/kshell/%.o: CFLAGS += $(SHELL_INCLUDES)
 $(ALONE):
 	@mkdir -p $(@D)
 	$(CC) $(ALONE_CHECKS) $(ALONE_LDFLAGS) -o $@ $^
@@ -726,7 +744,7 @@ $(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h
 	@touch $@
 
 # The same for the programs of /rom/bin.
-$(NANO)/bin.made: Makefile $(shell find programs -type f) $(wildcard kernel/*.h library/terminal/*.[ch]) $(TERMINAL_FILES) $(NANO)/lib.made
+$(NANO)/bin.made: Makefile $(shell find programs -type f) $(wildcard kernel/*.h kshell/*.h library/terminal/*.[ch]) $(SHELL_KSHELL_FILES) $(TERMINAL_FILES) $(NANO)/lib.made
 	@mkdir -p $(NANO)/bin/small
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-rom-programs && \
 	    for name in $(PROGRAM_NAMES); do riscv32-esp-elf-strip -o $(NANO)/bin/small/$$name $(NANO)/bin/$$name || exit 1; done

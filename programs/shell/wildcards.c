@@ -37,10 +37,20 @@ void list_free(TextList *list)
     *list = (TextList){ 0 };
 }
 
+static int compare(const void *a, const void *b)
+{
+    return strcmp(*(char *const *)a, *(char *const *)b);
+}
+
+void list_sort(TextList *list)
+{
+    if (list->count > 1)
+        qsort(list->items, (size_t)list->count, sizeof *list->items, compare);
+}
+
 /* ---- Paths ---- */
 
-/* `start`, and then `size` bytes. NULL: no memory. */
-static char *join(const char *start, const char *more, size_t size)
+char *text_join(const char *start, const char *more, size_t size)
 {
     size_t start_size = strlen(start);
     char *text = malloc(start_size + size + 1);
@@ -80,7 +90,7 @@ static Error add_fitting(const char *start, const char *pattern, const bool *wil
     if (e != OK)
         return e;
     while ((e = b2h_folder_next(folder, &item)) == OK)
-        if (name_fits(item.name, pattern, wild, size) && (e = list_add(to, join(start, item.name, strlen(item.name)))) != OK)
+        if (name_fits(item.name, pattern, wild, size) && (e = list_add(to, text_join(start, item.name, strlen(item.name)))) != OK)
             break;
     b2h_folder_close(folder);
     return e == ERROR_KEYS_END ? OK : e;
@@ -97,13 +107,13 @@ static Error expand_part(const TextList *from, const char *text, const bool *wil
     for (int i = 0; i < from->count; i++) {
         const char *start = from->items[i];
         int found_from = to->count;
-        Error e = is_wild ? add_fitting(start, text, wild, name_size, to) : list_add(to, join(start, text, name_size));
+        Error e = is_wild ? add_fitting(start, text, wild, name_size, to) : list_add(to, text_join(start, text, name_size));
 
         /* Of what came from a wildcard, many are no folders, or have just ended, as in /proc. */
         if (e == ERROR_NO_MEMORY || (e != OK && first && e != ERROR_FILE_NOT_FOUND && e != ERROR_FILE_NOT_FOLDER))
             return e;
         for (int k = found_from; size > name_size && k < to->count; k++) {
-            char *whole = join(to->items[k], text + name_size, size - name_size);
+            char *whole = text_join(to->items[k], text + name_size, size - name_size);
 
             if (!whole)
                 return ERROR_NO_MEMORY;
@@ -114,33 +124,27 @@ static Error expand_part(const TextList *from, const char *text, const bool *wil
     return OK;
 }
 
-static int compare(const void *a, const void *b)
-{
-    return strcmp(*(char *const *)a, *(char *const *)b);
-}
-
 /* Adds them to `list`, sorted. must_look: what came after the last wildcard may not be there. */
 static Error take_found(TextList *found, bool must_look, TextList *list)
 {
     int before = list->count;
     Error e = OK;
 
-    if (found->count > 1)
-        qsort(found->items, (size_t)found->count, sizeof *found->items, compare);
+    list_sort(found);
     for (int i = 0; e == OK && i < found->count; i++)
         if (!must_look || is_there(found->items[i]))
-            e = list_add(list, join(found->items[i], "", 0));
+            e = list_add(list, text_join(found->items[i], "", 0));
     return e == OK && list->count == before ? ERROR_NOT_FOUND : e;
 }
 
 Error word_expand(const Word *word, TextList *list)
 {
     if (!word->wild)
-        return list_add(list, join(word->text, "", 0));
+        return list_add(list, text_join(word->text, "", 0));
 
     TextList found = { 0 };
     size_t size = strlen(word->text), at = 0;
-    Error e = list_add(&found, join("", "", 0));
+    Error e = list_add(&found, text_join("", "", 0));
     bool first = true; /* no wildcard yet */
     bool must_look = false;
 

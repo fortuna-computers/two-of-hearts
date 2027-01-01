@@ -40,7 +40,7 @@ of `programs/` is one, `programs/play/`, with all its `.c` files. To add another
 2. Name [the libraries](c-library.md#the-libraries) that it uses in the `Makefile`: `LIBRARIES_play := soundfiles.1 core.1 base2h.1 res2h.1`.
 
 One with [the terminal's core](../developer/terminal.md#using-it) inside is also named in `terminal-rules` of the
-`Makefile`, as `terminal` is.
+`Makefile`, as `terminal` is. `shell` has files of [kshell](kernel-kshell.md) inside, which `SHELL_KSHELL_FILES` names.
 
 They are compiled as [any program](c-library.md#a-program-that-uses-it), with `-Os`, to `build/pc/bin/` and
 `build/nano/bin/`. The board's image has those of `build/nano/bin/small/`, without symbols; the others stay for

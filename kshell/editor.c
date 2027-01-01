@@ -1,9 +1,12 @@
 /* The editor: a text, what the keys do to it, and its screen. It knows nothing of files. */
+#include "editor.h"
+
 #include <stdio.h>
 #include <string.h>
 
-#include "internal.h"
+#include "cable-codes.h"
 #include "platform.h"
+#include "utilities/utf8.h"
 
 #define TAB_WIDTH 4
 #define LEAST_GROWTH 4096

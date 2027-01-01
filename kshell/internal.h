@@ -11,61 +11,19 @@
 #include "devices/graphics.h"
 #include "input/key.h"
 #include "utilities/font.h"
+#include "cable-codes.h"
+#include "editor.h"
 #include "key.h"
+#include "less.h"
+#include "line.h"
 #include "platform.h"
 #include "platform_limits.h"
 #include "process.h"
 #include "resolver/resource.h"
 #include "utilities/utf8.h"
-
-/* ---- Colors ---- */
-
-/* The first 8 are the terminal's 30 to 37, the others its 90 to 97. */
-typedef enum {
-    COLOR_BLACK, COLOR_DARK_RED, COLOR_DARK_GREEN, COLOR_BROWN,
-    COLOR_DARK_BLUE, COLOR_DARK_MAGENTA, COLOR_DARK_CYAN, COLOR_LIGHT_GRAY,
-    COLOR_DARK_GRAY, COLOR_RED, COLOR_GREEN, COLOR_YELLOW,
-    COLOR_BLUE, COLOR_MAGENTA, COLOR_CYAN, COLOR_WHITE,
-} KshellColor;
-
-#define COLOR_NORMAL COLOR_LIGHT_GRAY
-#define COLOR_TITLE  COLOR_WHITE
-#define COLOR_DIM    COLOR_DARK_GRAY
-#define COLOR_ERROR  COLOR_RED
-#define COLOR_FOUND  COLOR_YELLOW
-/* Color never says something alone: the word is there too. */
-#define COLOR_GOOD     COLOR_GREEN  /* works, done, connected */
-#define COLOR_WARNING  COLOR_YELLOW /* works, but deserves a look */
-#define COLOR_PROMPT   COLOR_GREEN
-#define COLOR_NAME     COLOR_WHITE  /* what a line is about */
-#define COLOR_FOLDER   COLOR_BLUE
-#define COLOR_LINK     COLOR_CYAN
-#define COLOR_PROGRAM  COLOR_GREEN  /* executable files */
-#define COLOR_DEVICE   COLOR_BROWN  /* streams and blocks */
-#define COLOR_DATABASE COLOR_MAGENTA
-#define COLOR_SOURCE   COLOR_CYAN   /* who wrote a line of the log */
+#include "view.h"
 
 /* ---- The cable (cable.c) ---- */
-
-/* Turns the bytes of a terminal into keys. All zeros at the start. */
-typedef struct {
-    enum { CABLE_TEXT, CABLE_ESCAPE, CABLE_CODE, CABLE_CODE_O } state;
-    unsigned numbers[2]; /* of the code: ESC [ 24 ; 80 R */
-    unsigned number;     /* which of them is being read; more are ignored */
-    char partial[4];     /* the beginning of a character */
-    size_t partial_size;
-    unsigned rows, columns; /* the last size that the terminal told, or 0 */
-} CableParser;
-
-/* True if this byte completed a key. */
-bool cable_parse(CableParser *p, unsigned char byte, KshellKey *key);
-
-/* After a while without bytes: true if there was an ESC alone. */
-bool cable_parse_silence(CableParser *p, KshellKey *key);
-
-/* One character, one column: false for control characters, and for those that a terminal shows in
- * two columns or in none. */
-bool cable_can_show(uint32_t character);
 
 /* Asks the terminal for its size. */
 void cable_open(void);
@@ -149,15 +107,12 @@ void keyboard_open(void); /* borrows them all */
 void keyboard_close(void);
 bool keyboard_read_key(KshellKey *key); /* never waits */
 
-/* ---- Where kshell shows (view.c) ---- */
+/* ---- Where kshell shows (view.c). Writing on it: view.h ---- */
 
 void view_prepare(void);
 void view_open(void); /* all but the cable, which has its own cable_open */
 void view_close(void);
 
-/* The smaller of the places that told their size. It can change with KEY_NEW_SCREEN. */
-unsigned view_columns(void);
-unsigned view_rows(void);
 KshellKey view_wait_key(void);
 bool view_look_key(KshellKey *key); /* the same, but never waits */
 bool view_read_key(KshellKey *key); /* nor touches the screen: without KEY_NEW_SCREEN */
@@ -166,14 +121,6 @@ bool view_read_key(KshellKey *key); /* nor touches the screen: without KEY_NEW_S
  * come only from the cable. driver NULL: there is no screen. Without with_cable nothing goes to the
  * cable. False, with nothing done, if the driver's text mode doesn't open. */
 bool view_open_crashed(const GraphicsDriver *driver, bool with_cable);
-
-/* As those of the cable. */
-void view_write(KshellColor color, const char *text, size_t size);
-void view_print(KshellColor color, const char *text); /* up to its zero */
-void view_move(unsigned column, unsigned row);
-void view_restart_line(void);
-void view_move_in_line(unsigned column);
-void view_clear(void);
 
 /* ---- The output of a command (output.c) ---- */
 
@@ -203,143 +150,6 @@ typedef struct {
     bool show_end;
 } OutputText;
 OutputText output_text(void);
-
-#define COLOR_MARK 0x10
-#define COLOR_MARKS 16
-static inline bool is_color_mark(char c)
-{
-    return c >= COLOR_MARK && c < COLOR_MARK + COLOR_MARKS;
-}
-
-/* Finds the end of the row of the screen that begins at from, and returns where the next one
- * begins. from isn't the end of the text. */
-size_t text_row(const char *text, size_t size, size_t from, unsigned columns, size_t *end);
-unsigned text_count_rows(const char *text, size_t size, unsigned columns);
-
-/* Shows this part of a text, in its colors. */
-void text_show(const char *text, size_t from, size_t to);
-
-/* Shows its last rows, at most this many. */
-void text_show_end(const char *text, size_t size, unsigned columns, unsigned rows);
-
-/* ---- The line being typed (line.c) ---- */
-
-#define LINE_BYTES 255
-typedef struct {
-    char text[LINE_BYTES + 1]; /* ends in a zero */
-    size_t size, cursor;
-    size_t first; /* the first byte that shows, when the line is wider than the screen */
-    bool hidden;  /* each character shows as "*": a password */
-} KshellLine;
-
-/* The line isn't hidden after it. */
-void line_set(KshellLine *line, const char *text);
-
-/* At the cursor. False, and nothing changes, if it doesn't fit. */
-bool line_insert(KshellLine *line, const char *text, size_t size);
-
-/* The same, in place of what is from there to the cursor. */
-bool line_replace(KshellLine *line, size_t from, const char *text, size_t size);
-
-/* True if the text changed. */
-bool line_key(KshellLine *line, KshellKey key);
-
-/* The part that shows in a width over 0: from first up to *end. Returns the cursor's column,
- * which is less than width. */
-unsigned line_visible(KshellLine *line, unsigned width, size_t *end);
-
-/* Shows it in the present line of the screen, after a prompt. */
-void line_show(KshellLine *line, KshellColor color, const char *prompt);
-
-typedef struct {
-    char lines[KSHELL_HISTORY_LINES][LINE_BYTES + 1];
-    unsigned newest, count;
-    unsigned browsing; /* 1: the newest one is in the line; 0: none */
-    char draft[LINE_BYTES + 1]; /* what was being typed before browsing */
-} KshellHistory;
-
-/* Not empty lines, nor one like the newest. */
-void history_add(KshellHistory *h, const char *text);
-void history_up(KshellHistory *h, KshellLine *line);
-void history_down(KshellHistory *h, KshellLine *line);
-
-/* The line changed: it is a new one, wherever it came from. */
-void history_changed(KshellHistory *h);
-
-/* ---- The less mode (less.c) ---- */
-
-typedef struct {
-    const char *text; /* with colors */
-    size_t size;
-    unsigned columns, page; /* page: the rows of text on the screen */
-    unsigned top, total;    /* in rows */
-    size_t found, found_end; /* what the last search found; equal: nothing */
-    bool typing;             /* what to search for */
-    KshellLine search;
-    const char *message; /* or NULL */
-} Less;
-
-/* rows and columns are the whole screen's. */
-void less_open(Less *less, const char *text, size_t size, unsigned columns, unsigned rows,
-               bool at_end);
-
-/* The screen has another size now. What was at the top stays there, if it can. */
-void less_resize(Less *less, unsigned columns, unsigned rows);
-
-/* False if the key leaves. */
-bool less_key(Less *less, KshellKey key);
-
-void less_show(Less *less);
-
-/* ---- The editor (editor.c). Not after a crash ---- */
-
-#define EDITOR_LONGEST (1024 * 1024)
-
-typedef enum { EDITOR_GOES_ON, EDITOR_SAVE, EDITOR_LEAVE } EditorWish;
-
-typedef struct {
-    const char *name;         /* for the last row */
-    char *text;               /* UTF-8, on the heap; no zero at the end */
-    size_t size, capacity;
-    size_t cursor;            /* a byte, where a character begins; never inside a "\r\n" */
-    unsigned line, lines;     /* of the cursor, from 1; all */
-    unsigned column;          /* of the cursor in its line, from 0, with tabs as they show */
-    unsigned wanted_column;   /* for Up and Down */
-    size_t top;               /* where the first line that shows begins */
-    unsigned top_line;        /* its number */
-    unsigned left;            /* the first column that shows */
-    unsigned columns, rows;   /* of the whole screen */
-    bool changed, read_only;
-    enum { EDITOR_TYPING, EDITOR_SEARCHING, EDITOR_ASKING } mode;
-    KshellLine search;
-    char *cut;                /* what Ctrl-K took */
-    size_t cut_size, cut_capacity;
-    bool cutting;             /* the last key was Ctrl-K: the next one adds */
-    char message[80];         /* until the next key */
-    /* Since the last editor_show, which showed from shown_top and shown_left: */
-    bool all_changed;
-    unsigned changed_line;    /* the only one that did, or 0 */
-    size_t shown_top;
-    unsigned shown_left;
-} Editor;
-
-/* text, from mem_alloc or NULL, is the editor's from here on. name must stay. rows and columns are
- * the whole screen's. */
-void editor_open(Editor *e, const char *name, char *text, size_t size, unsigned columns,
-                 unsigned rows);
-void editor_close(Editor *e);
-
-/* The screen has another size now, or is empty. */
-void editor_resize(Editor *e, unsigned columns, unsigned rows);
-
-/* What the key asks of the caller: to save the text (and set changed to false), or to leave. */
-EditorWish editor_key(Editor *e, KshellKey key);
-
-/* The last one, if there aren't so many. */
-void editor_go_to_line(Editor *e, unsigned line);
-
-/* Only what changed since the last time. */
-void editor_show(Editor *e);
 
 /* ---- Commands (command.c) ---- */
 

@@ -1,8 +1,10 @@
 /* The mode that shows a text longer than the screen. */
+#include "less.h"
+
 #include <stdio.h>
 #include <string.h>
 
-#include "internal.h"
+#include "utilities/utf8.h"
 
 /* ---- Rows ---- */
 

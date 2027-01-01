@@ -1,6 +1,9 @@
 """The program shell, on both: lines with -c and from its input, and in a pty, where the test is the terminal. How a
 line is read: test/pc/shell-words.c."""
+import codecs
 import contextlib
+import re
+import struct
 import time
 
 from pc_link import READ, WRITE, Ended, Refused, TimeLimit
@@ -11,7 +14,7 @@ CHILD = "/tmp/child"
 PIPED = 1 << 20  # bytes
 HEART = "\x1b[31m\u2665\x1b[0m"
 BACK = "\x1b[0m\x1b[?25h\x1b[?1047l"  # what the shell writes after each program
-SETTINGS = {"lines": True, "echo": True, "ctrl_c_as_key": False, "newlines": True}
+HELP, PROMPT = "help lists the commands.", "/tmp \u2665> "
 
 
 def read_all(stream):
@@ -286,50 +289,132 @@ def test_stop(computer):
 
 # ---- In a terminal ----
 
+class Screen:
+    """What a terminal shows of the codes that the shell writes."""
+
+    CODES = re.compile("\x1b\\[([?0-9;]*)([A-Za-z])")
+
+    def __init__(self, columns, rows):
+        self.columns, self.row_count = columns, rows
+        self.rows, self.row, self.column = [""], 0, 0
+        self._unread = ""
+
+    def resize(self, columns):
+        self.columns = columns
+        self.rows = [row[:columns] for row in self.rows]
+        self.column = min(self.column, columns - 1)
+
+    def write(self, text):
+        text, self._unread = self._unread + text, ""
+        at = 0
+        while at < len(text):
+            if text[at] != "\x1b":
+                self._put(text[at])
+                at += 1
+            elif match := self.CODES.match(text, at):
+                self._do(match[2], match[1])
+                at = match.end()
+            else:  # the rest of it comes later
+                check(len(text) - at < 10, f"a code: {text[at:at + 10]!r}")
+                self._unread = text[at:]
+                return
+
+    def _put(self, character):
+        if character == "\r":
+            self.column = 0
+        elif character == "\n":
+            self._go_down()
+        else:
+            if self.column == self.columns:
+                self.column = 0
+                self._go_down()
+            row = self.rows[self.row].ljust(self.column)
+            self.rows[self.row] = row[:self.column] + character + row[self.column + 1:]
+            self.column += 1
+
+    def _go_down(self):
+        self.row += 1
+        if self.row == len(self.rows):
+            self.rows.append("")
+        if self.row == self.row_count:
+            self.row -= 1
+            del self.rows[0]
+
+    def _do(self, code, number):
+        if code == "K":
+            self.rows[self.row] = self.rows[self.row][:self.column]
+        elif code == "G":
+            self.column = int(number) - 1
+        elif code == "H":
+            self.row = self.column = 0
+        elif code == "J":
+            self.rows = [""] * (self.row + 1)
+        else:
+            check(code == "m" or number.startswith("?"), f"an unknown code: {number}{code}")
+
+
 class Terminal:
     """A pty, with a shell in it."""
 
     def __init__(self, computer, *arguments, **env):
-        self._computer, self._unread = computer, ""
+        self._computer, self.raw, self.screen = computer, "", Screen(80, 24)
+        self._decoder = codecs.getincrementaldecoder("utf-8")()
         folder = f"/proc/{computer.own_number()}/shared"
         self.path = f"{folder}/shell-test"
         with computer.open_database(folder, WRITE) as shared:
             shared["shell-test"] = {}
             shared["shell-test/type"] = "pty"
-            shared["shell-test/columns"], shared["shell-test/rows"] = 80, 24
+            shared["shell-test/columns"], shared["shell-test/rows"] = self.screen.columns, self.screen.row_count
         self.keys = computer.open_stream(f"{self.path}/input", WRITE)
-        self._screen = computer.open_stream(f"{self.path}/output", READ)
+        self._output = computer.open_stream(f"{self.path}/output", READ)
         with computer.open_stream(f"{self.path}/input", READ) as its_input, \
                 computer.open_stream(f"{self.path}/output", WRITE) as its_output:
             self.shell = computer.start_program(
-                SHELL, *arguments, folder="/tmp", env={"TERMINAL": self.path, **env},
+                SHELL, *arguments, folder="/tmp", env={"TERMINAL": self.path, "PATH": "/rom/bin", **env},
                 inherited={"input": its_input, "output": its_output, "error": its_output})
 
     def type(self, text):
         self.keys.write(text.encode())
 
-    def wait(self, text):
-        """Returns all until this text, and it."""
+    def _wait(self, is_right, describe):
         limit = time.monotonic() + soon()
-        while text not in self._unread:
+        while not is_right():
             try:
-                self._unread += self._screen.read(seconds=max(limit - time.monotonic(), 0)).decode()
+                text = self._decoder.decode(self._output.read(seconds=max(limit - time.monotonic(), 0)))
             except TimeLimit:
-                check(False, f"no {text!r}, but {self._unread!r}")
-        at = self._unread.index(text) + len(text)
-        found, self._unread = self._unread[:at], self._unread[at:]
-        return found
+                check(False, f"{describe()}, not as the screen: {self.screen.rows}, cursor {self.screen.column}")
+            self.raw += text
+            self.screen.write(text)
 
-    def check_next(self, text):
-        """What comes until the end of this text is only it."""
-        found = self.wait(text[-12:])
-        check(found == text, f"on the screen: {found!r}, not {text!r}")
+    def wait(self, text):
+        """Until this is in what was written since the last wait."""
+        self._wait(lambda: text in self.raw, lambda: repr(text))
+        self.raw = self.raw[self.raw.index(text) + len(text):]
 
-    def check_settings(self):
+    def wait_screen(self, *rows):
+        """Until these are all its rows. Spaces at their ends don't count."""
+        rows = [row.rstrip() for row in rows]
+        self._wait(lambda: [row.rstrip() for row in self.screen.rows] == rows, lambda: repr(rows))
+
+    def wait_line(self, text, cursor=None, folder="/tmp"):
+        """Until the cursor's row is a prompt with this, and the cursor there, or at its end."""
+        start = f"{folder} \u2665> "
+        column = len(start) + (len(text) if cursor is None else cursor)
+        self._wait(lambda: self.screen.rows[self.screen.row].rstrip() == (start + text).rstrip()
+                   and self.screen.column == column, lambda: repr((start + text, column)))
+
+    def resize(self, columns):
+        self.screen.resize(columns)
+        with self._computer.open_database(f"{self.path}/settings", WRITE) as settings:
+            settings["columns"] = columns
+
+    def check_settings(self, lines):
+        """lines: as programs get it, and not as at the prompt."""
+        wanted = {"lines": lines, "echo": lines, "ctrl_c_as_key": False, "newlines": True}
         with self._computer.open_database(f"{self.path}/settings") as settings:
-            found = {key: settings[key] for key in SETTINGS}
+            found = {key: settings[key] for key in wanted}
             front = settings.keys("foreground")
-        check(found == SETTINGS and front == [], f"the settings are back: {found}, {front}")
+        check(found == wanted and front == [], f"the settings: {found}, {front}")
 
     def front(self):
         with self._computer.open_database(f"{self.path}/settings") as settings:
@@ -342,85 +427,264 @@ class Terminal:
             time.sleep(0.02)
         return front
 
+    def check_end(self, result):
+        end = self.shell.wait(soon())
+        check(end == Ended("finished", result), f"the shell ends with {result}: {end}")
+
     def close(self):
         self.keys.close()
-        self._screen.close()
+        self._output.close()
         self._computer.remove(self.path)
 
 
 @contextlib.contextmanager
 def terminal(computer, *arguments, **env):
+    """At its first prompt."""
     put_child(computer)
     opened = Terminal(computer, *arguments, **env)
     try:
+        opened.wait_screen(HELP, PROMPT)
         yield opened
     finally:
         opened.close()
 
 
-def prompt(folder="/tmp"):
-    return f"{folder} {HEART}> "
-
-
 def test_prompt(computer):
     with terminal(computer, HOME="/rom") as t:
-        t.check_next("help lists the commands.\r\n" + prompt())
+        check(f"/tmp {HEART}> " in t.raw, f"the colors: {t.raw!r}")
+        t.check_settings(lines=False)
         t.type("echo a\r")
-        t.check_next(f"echo a\r\na\r\n{BACK}{prompt()}")
+        t.wait_screen(HELP, PROMPT + "echo a", "a", PROMPT)
         t.type("cd\r")
-        t.check_next(f"cd\r\n{prompt('/rom')}")
-        t.type("none\r")
-        t.check_next(f"none\r\nnone: no such command\r\n{prompt('/rom')}")
-        t.type("/tmp/child result 3\r")
-        t.check_next(f"/tmp/child result 3\r\n{BACK}result 3\r\n{prompt('/rom')}")
-        t.type("\x04")
-        t.check_next("\r\n")
-        end = t.shell.wait(soon())
-        check(end == Ended("finished", 0), f"Ctrl-D ends it: {end}")
+        t.wait_line("", folder="/rom")
+        t.type("none\r/tmp/child result 3\r")
+        t.wait_screen(HELP, PROMPT + "echo a", "a", PROMPT + "cd", "/rom \u2665> none", "none: no such command",
+                      "/rom \u2665> /tmp/child result 3", "result 3", "/rom \u2665>")
+        t.type("a\x04")  # only in an empty line
+        t.wait_line("a", folder="/rom")
+        t.type("\x7f\x04")
+        t.check_end(0)
+        t.check_settings(lines=True)
+
+
+def test_long_folder(computer):
+    """Its end shows, in a third of the row."""
+    computer.make_folder("/tmp/" + "a" * 30)
+    computer.make_folder("/tmp/" + "a" * 30 + "/b")
+    with terminal(computer) as t:
+        t.type("cd " + "a" * 30 + "/b\r")
+        t.wait_line("", folder="..." + "a" * 21 + "/b")
+        t.type("env A " + "1" * 60)
+        t.wait_line("1" * 48, folder="..." + "a" * 21 + "/b")
 
 
 def test_ctrl_c(computer):
     """It ends what is in front, and neither the shell nor what is in the background."""
     with terminal(computer) as t:
-        t.wait(prompt())
         t.type("./child wait &\r")
-        t.wait("[")
-        number = int(t.wait("]").rstrip("]"))
+        t.wait("\r\n[")
         t.wait("waiting\r\n")
+        number, = list_running(computer)
         t.type("./child wait | ./child copy\r")
         t.wait("waiting\r\n")
         check(number not in t.wait_front(2), "only those in front")
         t.type("\x03")
-        t.check_next(f"^C\r\n{BACK}{prompt()}")
-        t.check_settings()
+        t.wait(f"^C\r\n{BACK}")
+        t.wait_line("")
+        t.check_settings(lines=False)
         check(list_running(computer) == [number], "the one in the background goes on")
         t.type("./child ignore\r")
         t.wait("ignoring\r\n")
         t.wait_front(1)
         t.type("\x03")
-        t.check_next(f"^C\r\na stop came\r\n{BACK}result 5\r\n{prompt()}")
+        t.wait(f"^C\r\na stop came\r\n{BACK}result 5\r\n")
+        t.wait_line("")
         t.type("exit 2\r")
-        end = t.shell.wait(soon())
-        check(end == Ended("finished", 2), f"the shell: {end}")
+        t.check_end(2)
 
 
 def test_spoiled_terminal(computer):
     """The settings, after a program that changed them and crashed."""
     with terminal(computer) as t:
-        t.wait(prompt())
         t.type("./child spoil\r")
-        t.check_next(f"./child spoil\r\n{BACK}crashed, the log says why\r\n{prompt()}")
-        t.check_settings()
+        t.wait(f"{BACK}crashed, the log says why\r\n")
+        t.wait_screen(HELP, PROMPT + "./child spoil", "crashed, the log says why", PROMPT)
+        t.check_settings(lines=False)
         t.type("echo a\r")
-        t.check_next(f"echo a\r\na\r\n{BACK}{prompt()}")
+        t.wait_screen(HELP, PROMPT + "./child spoil", "crashed, the log says why", PROMPT + "echo a", "a", PROMPT)
 
 
 def test_stop_in_terminal(computer):
     with terminal(computer) as t:
-        t.wait(prompt())
         t.type("./child wait\r")
         t.wait("waiting\r\n")
         t.shell.ask_to_stop()
-        end = t.shell.wait(soon())
-        check(end == Ended("finished", 0), f"the shell: {end}")
+        t.check_end(0)
         wait_none_runs(computer)
+    with terminal(computer) as t:
+        t.shell.ask_to_stop()
+        t.check_end(0)
+        t.check_settings(lines=True)
+
+
+def test_shell_in_shell(computer):
+    with terminal(computer) as t:
+        t.type("shell\r")
+        t.wait_screen(HELP, PROMPT + "shell", HELP, PROMPT)
+        t.type("exit 3\r")
+        t.wait_screen(HELP, PROMPT + "shell", HELP, PROMPT + "exit 3", "result 3", PROMPT)
+        t.type("\x1b[A")
+        t.wait_line("shell")
+
+
+# ---- Typing ----
+
+UP, DOWN, RIGHT, LEFT, HOME, END, DELETE = (f"\x1b[{code}" for code in ("A", "B", "C", "D", "H", "F", "3~"))
+
+
+def test_keys(computer):
+    with terminal(computer) as t:
+        for keys, line, cursor in (
+                ("bcé", "bcé", 3), (HOME, "bcé", 0), ("a", "abcé", 1), (RIGHT, "abcé", 2), (END, "abcé", 4),
+                (LEFT + LEFT, "abcé", 2), ("\x7f", "acé", 1), (DELETE, "aé", 1), (DELETE, "a", 1), (LEFT * 3, "a", 0),
+                ("\x7f", "a", 0), (RIGHT * 3 + DELETE, "a", 1), ("\x15", "", 0), ("xyz\x03", "", 0),
+                ("x\x01\x1b[15~\x1b[5~y", "xy", 2)):  # what has no use
+            t.type(keys)
+            t.wait_line(line, cursor)
+        t.type("\x1b")
+        time.sleep(0.5)  # a lone Escape: what follows isn't a code
+        t.type("[A")
+        t.wait_line("xy[A")
+        t.wait_screen(HELP, PROMPT + "xy[A")
+        t.type("\x0c")
+        t.wait_screen(PROMPT + "xy[A")
+        t.wait_line("xy[A")
+        t.type("\x15echo ac" + LEFT + "b\r")  # Enter, with the cursor inside
+        t.wait_screen(PROMPT + "echo abc", "abc", PROMPT)
+
+
+def test_earlier_lines(computer):
+    with terminal(computer) as t:
+        t.type("".join(f"env A {i}\r" for i in range(101)) + "draft")
+        t.wait_line("draft")
+        t.type(UP)
+        t.wait_line("env A 100")
+        t.type(UP * 99)
+        t.wait_line("env A 1")
+        t.type(UP)
+        t.type("2")
+        t.wait_line("env A 12")  # there is none before
+        t.type(DOWN)
+        t.type("\r")
+        t.wait_line("")
+        t.type("env A\r")
+        t.wait("\r\n12\r\n")
+        t.type("new" + UP * 2 + DOWN)
+        t.wait_line("env A")
+        t.type(DOWN)
+        t.wait_line("new")
+
+
+def test_tab(computer):
+    computer.make_folder("/tmp/music")
+    computer.make_folder("/tmp/music/two words")
+    computer.make_folder("/tmp/accents")
+    for file in ("music/two words/x", "song1.mp3", "song2.mp3", "accents/é", "accents/è", "a&b"):
+        computer.write_file(f"/tmp/{file}", b"")
+    computer.write_file("/tmp/data.json", b'{"colors": {"red": 1, "text": "%s"}, "a/b": 2}' % (b"long" * 100))
+    with terminal(computer) as t:
+        for keys, line in (
+                ("zz\t\t", "zz"), ("\x15pl\t", "play "), ("so\t", "play song"), ("1\t", "play song1.mp3 "),
+                ("\x15ec\t", "echo "), ("mu\t", "echo music/"), ("\t", 'echo "music/two words/'),
+                ("\t", 'echo "music/two words/x" '), ("| ter\t", 'echo "music/two words/x" | terminal '),
+                ("\x15echo >da\t", "echo >data.json "), ("\x15./ch\t", "./child "), ("\x15/rom/bin/pl\t", "/rom/bin/play "),
+                ("\x15echo a&\t", "echo a&"), ("\x15echo 'a&\t", 'echo "a&b" '), ("\x15echo s*\t", "echo s*"),
+                ("\x15echo accents/\t", "echo accents/"),
+                ("\x15dbget data.json c\t", "dbget data.json colors/"), ("r\t", "dbget data.json colors/red "),
+                ("\x15dbset data.json a\t", "dbset data.json a~1b "), ("\x15echo data.json c\t", "echo data.json child ")):
+            t.type(keys)
+            t.wait_line(line)
+        t.type("\x15pl x" + LEFT * 2 + "\t")  # in the middle
+        t.wait_line("play  x", 5)
+        t.type("\x15\x0ce\t\t")
+        t.wait_screen(PROMPT + "e", "echo  env  exit", PROMPT + "e")
+        t.type("\x15\x0cecho so\t\t")
+        t.wait_screen(PROMPT + "echo song", "song1.mp3  song2.mp3", PROMPT + "echo song")
+        t.type("\x15\x0cecho accents/\t\t")
+        t.wait_screen(PROMPT + "echo accents/", "accents/è  accents/é", PROMPT + "echo accents/")
+
+
+def test_new_size(computer):
+    with terminal(computer) as t:
+        t.type("0123456789" * 6)
+        t.wait_line("0123456789" * 6)
+        t.resize(40)
+        t.wait_line("0123456789" * 3)
+        t.resize(80)
+        t.wait_line("0123456789" * 6)
+
+
+def test_typed_before(computer):
+    """What a program didn't read is for the next lines. A text without an end of line stays on the screen."""
+    with terminal(computer) as t:
+        t.type("./child copy 2\r")
+        t.wait_front(1)
+        t.type("x\recho b\recho c")
+        t.wait("\r\nb\r\n")
+        t.wait_line("echo c")
+        t.type("\x15\x0c./child copy 3\r")
+        t.wait_front(1)
+        t.type("abc\r")  # the end of this line is left
+        t.wait_screen(PROMPT + "./child copy 3", "abc", "abc", PROMPT, PROMPT)
+        t.type("./child copy 2\r")
+        t.wait_front(1)
+        t.type("x\r\x04")
+        t.check_end(0)
+
+
+def test_long_text(computer):
+    """Pasted at once. What doesn't fit in the line is ignored."""
+    with terminal(computer) as t:
+        t.type("echo " + "é" * 400 + "a" * 205)
+        t.wait_line("a" * 70)
+        t.type("\x0c\r")
+        t.wait_screen(PROMPT + "a" * 70, *["é" * 80] * 5, "a" * 80, "a" * 80, "a" * 35, PROMPT)
+
+
+def test_in_terminal(computer):
+    """With the keyboard, in the program terminal."""
+    def rows():
+        with computer.open_database("/dev/screen/settings") as settings:
+            columns, count = settings["text_columns"], settings["text_rows"]
+        with computer.open_block("/dev/screen/text") as text:
+            cells = struct.unpack(f"<{'Hxx' * columns * count}", text.read(0, 4 * columns * count))
+        return ["".join(map(chr, cells[at:at + columns])).rstrip() for at in range(0, len(cells), columns)]
+
+    def wait_rows(*wanted):
+        limit = time.monotonic() + soon()
+        while (found := rows())[:len(wanted)] != [row.rstrip() for row in wanted] or any(found[len(wanted):]):
+            check(time.monotonic() < limit, f"on the monitor: {found}, not {wanted}")
+            time.sleep(0.02)
+
+    program = computer.start_program("/rom/bin/terminal", SHELL, folder="/tmp", env={"PATH": "/rom/bin"},
+                                     pipes=("error",))
+    try:
+        wait_rows(HELP, PROMPT)
+        computer.type("ecH\tho")
+        for key in ("LT", "LT", "BS"):
+            computer.press(key)
+        wait_rows(HELP, PROMPT + "echo")
+        computer.press("ED")
+        computer.type(" é\n")
+        wait_rows(HELP, PROMPT + "echo é", "é", PROMPT)
+        computer.press("UP")
+        wait_rows(HELP, PROMPT + "echo é", "é", PROMPT + "echo é")
+        computer.press("c+U")
+        computer.type("term\t")
+        wait_rows(HELP, PROMPT + "echo é", "é", PROMPT + "terminal")
+        computer.press("c+C")
+        computer.press("c+D")
+        end = program.wait(soon())
+        check(end == Ended("finished", 0), f"its end: {end}")
+    finally:
+        computer.change("screen.text_mode", "no")

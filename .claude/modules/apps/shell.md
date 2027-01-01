@@ -9,13 +9,19 @@ How it behaves: `doc/user/shell.md`. Each task of 11.10 adds its files.
 | File | What it has |
 |---|---|
 | `programs/shell/shell.h` | Between these files |
-| `programs/shell/main.c` | The arguments, the prompt, reading lines, `--command` |
-| `programs/shell/words.c` | A line into commands, and whether a name fits a pattern. Needs no system |
+| `programs/shell/main.c` | The arguments, reading lines without a terminal, `--command` |
+| `programs/shell/typing.c`, `typing.h` | The prompt, and a line typed at it, key by key |
+| `programs/shell/complete.c` | Tab: commands, paths, keys of a database |
+| `programs/shell/view.c` | Kshell's `view_*` functions, as codes to the output |
+| `programs/shell/terminal.c` | The settings of the pty: keys or whole lines, who gets Ctrl-C, the size |
+| `kshell/line.c`, `cable-codes.c` | Compiled in: the line and the earlier ones, bytes to keys |
+| `programs/shell/words.c` | A line into commands, its last word for Tab, a word with its quotes, and whether a name fits a pattern. Needs no system |
 | `programs/shell/wildcards.c` | The paths that a word stands for, and lists of texts |
-| `programs/shell/run.c` | Finding the programs, the files, starting, waiting, the background, the terminal's settings |
+| `programs/shell/run.c` | Finding the programs, the files, starting, waiting, the background |
 | `programs/shell/commands.c` | The table of the shell's own commands |
 | `programs/shell/commands-basic.c` | `cd`, `echo`, `env`, `exit`, `help` |
 | `test/pc/shell-words.c` | The tests of `words.c`, without the kernel, with GCC's checks of memory |
+| `test/pc/shell-typing.c` | Bytes to keys and the line, with the shell's sizes, alone |
 | `test/user/shell.py`, `test/programs/shell-child.c` | The rest, on both, and what runs in it. In a pty the test is the terminal |
 
 ## Decisions

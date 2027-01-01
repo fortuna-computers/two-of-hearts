@@ -4,8 +4,10 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "error.h"
+#include "program-types.h" /* Stream */
 
 #define PATH_SIZE 1024
 #define COMMANDS_MOST 16 /* in one line: the most that the pty takes in `foreground` */
@@ -39,6 +41,26 @@ typedef struct {
 const char *line_read(const char *text, Line *line);
 void line_free(Line *line);
 
+/* What is being typed at the end of a line, for Tab. */
+typedef struct {
+    size_t start;           /* where its last word begins in the text, with its quotes */
+    Word word;              /* it, or "" after a space or a sign */
+    bool quotes;            /* it has some */
+    bool is_file;           /* after < > >> or 2> */
+    int position;           /* in its command, unless it is a file: 0 is the command's name */
+    const char *name, *first; /* of its command, if they are before it: the name and the first argument */
+    void *memory;
+} LineEnd;
+
+/* False if nothing can come there, or there is no memory, and then there is nothing to free. */
+bool line_read_end(const char *text, LineEnd *end);
+void line_end_free(LineEnd *end);
+
+/* Writes a word as it is typed in a line, between quotes if it needs them or `quotes`, in at most twice its size and
+ * WORD_MORE bytes. is_whole: with the last quote, and a space. Returns the size; there is no zero. */
+#define WORD_MORE 3
+size_t word_write(const char *word, bool quotes, bool is_whole, char *to);
+
 /* Whether a name fits a pattern of `size` bytes, a word or a part of it between two "/". */
 bool name_fits(const char *name, const char *pattern, const bool *wild, size_t size);
 
@@ -52,17 +74,44 @@ typedef struct {
 /* Takes the text, which is from malloc; NULL is ERROR_NO_MEMORY. */
 Error list_add(TextList *list, char *text);
 void list_free(TextList *list);
+void list_sort(TextList *list);
+
+/* `start`, and then `size` bytes, from malloc. NULL: no memory. */
+char *text_join(const char *start, const char *more, size_t size);
 
 /* Adds what the word stands for: itself, or the paths that fit, sorted. ERROR_NOT_FOUND: none fits. */
 Error word_expand(const Word *word, TextList *list);
+
+/* ---- terminal.c: the settings of the pty that is the input ---- */
+
+/* Finds it, if there is one. At the end of the shell it gets whole lines back. */
+Error terminal_begin(void);
+
+/* The others are only for when it is there. */
+bool terminal_is_there(void);
+
+/* For the shell, at its prompt: each key at once, and none shows by itself. */
+void terminal_take(void);
+
+/* For the programs in front: whole lines, which show. */
+void terminal_give(void);
+void terminal_set_front(const int *numbers, int count); /* Ctrl-C goes to them */
+
+/* After them: all as it should be, whatever they left, and then as with terminal_take. */
+void terminal_take_back(void);
+
+unsigned terminal_columns(void);
+Stream *terminal_size_changes(void); /* a message when there may be another number of columns */
+
+/* ---- typing.c ---- */
+
+/* A line typed at the prompt, without its end, good until the next call. ERROR_STREAM_END: Ctrl-D, in an empty one. */
+Error typing_read(const char **text);
 
 /* ---- run.c ---- */
 
 /* From here on "stop" ends the children too. The shell ends if it fails. */
 Error run_begin(void);
-
-/* Whether the input is the terminal. */
-bool run_in_terminal(void);
 
 /* Runs a line, waits for what is in front, and returns its result. What is wrong is said in `error`. */
 int run_line(const char *text);
@@ -70,8 +119,12 @@ int run_line(const char *text);
 /* Tells of what ended in the background since the last time. */
 void run_tell_ended(void);
 
-/* One byte of the input. "stop" ends the shell meanwhile. */
-Error run_read_input(char *byte);
+/* Until there is something in the input, or in `other`, which can be NULL. It may also return OK before.
+ * "stop" ends the shell meanwhile. */
+Error run_wait_input(Stream *other, uint32_t limit_ms);
+
+/* The next folder where programs are looked for, as a full path. *at is NULL before the first. False: no more. */
+bool run_next_folder(const char **at, char folder[PATH_SIZE]);
 
 /* ---- commands.c ---- */
 

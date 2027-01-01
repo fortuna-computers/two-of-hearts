@@ -173,6 +173,7 @@ static void test_random(void)
         size_t size = (size_t)rand() % RANDOM_MOST;
         char *text = malloc(size + 1), found[1000];
         Line line;
+        LineEnd end;
 
         for (size_t k = 0; k < size; k++)
             text[k] = letters[(size_t)rand() % (sizeof letters - 1)];
@@ -184,9 +185,105 @@ static void test_random(void)
         } else {
             CHECK(line.count == 0 && line.memory == NULL);
         }
+        if (line_read_end(text, &end)) {
+            CHECK(end.start <= size && strlen(end.word.text) <= size - end.start);
+            line_end_free(&end);
+        }
         free(text);
     }
     CHECK(right > RANDOM_LINES / 100);
+}
+
+/* ---- Tab ---- */
+
+/* The word at the end: where it starts, what it is, and as what, such as "3 [b c] quotes argument 1 of a". */
+static void check_end(const char *text, const char *wanted)
+{
+    char found[200] = "nothing";
+    LineEnd end;
+
+    if (line_read_end(text, &end)) {
+        int size = snprintf(found, sizeof found, "%zu [%s]%s%s", end.start, end.word.text, end.word.wild ? " wild" : "",
+                            end.quotes ? " quotes" : "");
+
+        if (end.is_file)
+            snprintf(found + size, sizeof found - (size_t)size, " file");
+        else if (end.position == 0)
+            snprintf(found + size, sizeof found - (size_t)size, " command");
+        else
+            snprintf(found + size, sizeof found - (size_t)size, " argument %d of %s, after %s", end.position, end.name,
+                     end.position > 1 ? end.first : "none");
+        line_end_free(&end);
+    }
+    CHECK(strcmp(found, wanted) == 0);
+    if (strcmp(found, wanted) != 0)
+        printf("%s: \"%s\", not \"%s\"\n", text, found, wanted);
+}
+
+static void test_end_of_line(void)
+{
+    check_end("", "0 [] command");
+    check_end("  ", "2 [] command");
+    check_end("pl", "0 [pl] command");
+    check_end("  pl", "2 [pl] command");
+    check_end("a ", "2 [] argument 1 of a, after none");
+    check_end("a b", "2 [b] argument 1 of a, after none");
+    check_end("a \"b c", "2 [b c] quotes argument 1 of a, after none");
+    check_end("a 'b c", "2 [b c] quotes argument 1 of a, after none");
+    check_end("a \"b c\"", "2 [b c] quotes argument 1 of a, after none");
+    check_end("a \"b c\" ", "8 [] argument 2 of a, after b c");
+    check_end("a b c d", "6 [d] argument 3 of a, after b");
+    check_end("a b|c", "4 [c] command");
+    check_end("a b| ", "5 [] command");
+    check_end("a b|c d", "6 [d] argument 1 of c, after none");
+    check_end("a <b", "3 [b] file");
+    check_end("a >", "3 [] file");
+    check_end("a >> b", "5 [b] file");
+    check_end("a 2>b", "4 [b] file");
+    check_end("a > b c", "6 [c] argument 1 of a, after none");
+    check_end("> b c", "4 [c] command");
+    check_end("a > | b", "6 [b] command");
+    check_end("a *.m", "2 [*.m] wild argument 1 of a, after none");
+    check_end("a \"*\"", "2 [*] quotes argument 1 of a, after none");
+    check_end("a & b", "nothing");
+    check_end("a &", "nothing");
+}
+
+static void check_write(const char *word, bool quotes, bool is_whole, const char *wanted)
+{
+    char written[100];
+    size_t size = word_write(word, quotes, is_whole, written);
+
+    CHECK(size == strlen(wanted) && memcmp(written, wanted, size) == 0);
+}
+
+/* A word at random, written, is read again as it was. */
+static void test_write(void)
+{
+    static const char letters[] = "ab2 \t\"'\\|<>&*?/.\xC3\xA9";
+
+    check_write("song", false, true, "song ");
+    check_write("so", false, false, "so");
+    check_write("so", true, false, "\"so");
+    check_write("two words", false, true, "\"two words\" ");
+    check_write("two words/", false, false, "\"two words/");
+    check_write("a&b", false, true, "\"a&b\" ");
+    check_write("it's", false, true, "\"it's\" ");
+    check_write("a\"b", false, true, "\"a\\\"b\" ");
+    check_write("a b\\", false, true, "\"a b\"\\ ");
+    for (int i = 0; i < RANDOM_LINES / 4; i++) {
+        size_t size = 1 + (size_t)rand() % 10;
+        char word[11] = "", *text = malloc(2 * size + WORD_MORE + 1);
+        Line line;
+
+        for (size_t k = 0; k < size; k++)
+            word[k] = letters[(size_t)rand() % (sizeof letters - 1)];
+        text[word_write(word, rand() % 2, true, text)] = '\0';
+        CHECK(!line_read(text, &line) && line.count == 1 && line.commands[0].count == 1 &&
+              strcmp(line.commands[0].words[0].text, word) == 0 && !line.commands[0].words[0].wild);
+        line_free(&line);
+        free(text);
+    }
 }
 
 /* ---- Names ---- */
@@ -252,6 +349,8 @@ int main(void)
     test_wild();
     test_wrong();
     test_random();
+    test_end_of_line();
+    test_write();
     test_names();
     printf("RESULT: %s\n", failures ? "failed" : "ok");
     return failures != 0;

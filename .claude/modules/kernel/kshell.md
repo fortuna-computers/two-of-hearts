@@ -7,10 +7,11 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | File | What it has |
 |---|---|
 | `kshell/kshell.h`, `kshell.c` | `kshell_init`, `kshell_ask` (declared in `kernel/kernel.h`); the two threads, opening and closing, reading a line, showing the output; commands that go on with keys |
-| `kshell/internal.h` | What the files below share |
+| `kshell/internal.h` | What the files below share. It includes `line.h`, `less.h`, `editor.h`, `view.h` and `cable-codes.h`, which the program `shell` can use alone |
 | `kshell/key.h` | `KshellKey` |
 | `kernel/utilities/utf8.h`, `utf8.c` | Characters to bytes and back |
-| `kshell/cable.c` | The terminal: bytes to keys, without the PC link's packets; its size; text and colors to codes; the answer to a script |
+| `kshell/cable-codes.c` | A terminal's bytes to keys, and the characters that it can show; also in the program `shell` |
+| `kshell/cable.c` | The terminal: its keys, without the PC link's packets; its size; text and colors to codes; the answer to a script |
 | `kernel/utilities/font.c`, `font.h` | Fortuna 7x14 as constants, and the shape of a character; also of the text mode of `graphics` |
 | `kshell/display.c` | The grid of characters on a screen in the text mode: write, move, scroll, cursor; also after a crash |
 | `kshell/keyboard.c` | The borrowed keyboards: movements of keys to `KshellKey`, with the layout of `kernel/input/`; locks, repeats, lights |
@@ -18,7 +19,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kshell/output.c` | The 128 KB of a command's output, `kshell_print`, the colors of the log, and the division into rows |
 | `kshell/less.c` | The mode for long output |
 | `kshell/editor.c` | The editor: a text in memory, its keys, its search and its screen; no files |
-| `kshell/line.c` | The line being typed, and the history |
+| `kshell/line.c` | The line being typed, and the history; also in the program `shell` |
 | `kshell/command.c` | The tables of commands, words, Tab, `help` |
 | `kshell/commands-basic.c` | `date`, `log`, `restart`, `exit` |
 | `kshell/commands-parts.c` | `show`, `set`, `do` |

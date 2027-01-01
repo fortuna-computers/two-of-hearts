@@ -1,6 +1,8 @@
+#include "line.h"
+
 #include <string.h>
 
-#include "internal.h"
+#include "utilities/utf8.h"
 
 void line_set(KshellLine *line, const char *text)
 {
@@ -99,21 +101,25 @@ unsigned line_visible(KshellLine *line, unsigned width, size_t *end)
     return count_columns(line->text, line->first, line->cursor);
 }
 
-void line_show(KshellLine *line, KshellColor color, const char *prompt)
+void line_show_after(KshellLine *line, unsigned before)
 {
-    unsigned before = count_columns(prompt, 0, strlen(prompt));
     size_t end;
     /* The last column stays empty: some terminals already go to the next line there. */
     unsigned column = line_visible(line, view_columns() - before - 1, &end);
 
-    view_restart_line();
-    view_print(color, prompt);
     if (line->hidden)
         for (unsigned i = count_columns(line->text, line->first, end); i > 0; i--)
             view_print(COLOR_NORMAL, "*");
     else
         view_write(COLOR_NORMAL, line->text + line->first, end - line->first);
     view_move_in_line(before + column);
+}
+
+void line_show(KshellLine *line, KshellColor color, const char *prompt)
+{
+    view_restart_line();
+    view_print(color, prompt);
+    line_show_after(line, count_columns(prompt, 0, strlen(prompt)));
 }
 
 /* ---- History ---- */

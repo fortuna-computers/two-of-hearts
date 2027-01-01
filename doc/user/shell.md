@@ -22,7 +22,42 @@ It is `/rom/bin/shell`. In [a terminal](terminal.md) it shows a prompt, with the
 Without a terminal it reads lines from its input until the end, without a prompt. With `-c` it runs one line and ends
 with its result.
 
-The line is edited by [the terminal](terminal.md#keys): Backspace, Ctrl-W and Ctrl-U. There are no arrows yet.
+## Typing
+
+At the prompt, much as [in kshell](kshell.md#typing):
+
+![screenshot: names that Tab completed, what it showed, and an earlier line that is being changed](img/shell-typing.png)
+
+| Key | What it does |
+|---|---|
+| Left, Right, Home, End | move in the line |
+| Backspace, Delete | erase a character |
+| Ctrl-U, Ctrl-C | erase the line |
+| Ctrl-L | empties the screen; the line being typed stays, at the top |
+| Ctrl-D | in an empty line, ends the shell |
+| Up, Down | the last 100 lines. They are lost when the shell ends |
+| Tab | completes the word: a command, a path, or [a key](#keys-of-a-database) |
+| Tab again | shows what the word may be |
+
+- A line has at most 1,000 bytes; what is typed after that is ignored. One that is wider than the row moves sideways.
+- Of a long folder the prompt shows only the end, in a third of the row: `...music/two words ♥>`.
+- What was typed while a program ran, and it didn't read, goes into the next line.
+- When a program's text doesn't end with a new line, the prompt comes in the next row.
+- A character that takes two columns or none, such as an emoji, shows as `?` while it is typed.
+
+**Tab** looks only at what is before the cursor:
+
+- The first word, also after `|`, is one of [the shell's own commands](#the-shells-own-commands) or a file in the
+  folders [of `PATH`](#where-a-command-is-looked-for). With a `/` in it, it is a path. All other words are paths.
+- A folder ends in `/`, so that another Tab goes on inside it. What has no other way to go on gets a space.
+- A name with spaces or signs gets the quotes: `echo mu`, Tab, `tw`, Tab gives `echo "music/two words/`. The last quote
+  comes with the end of the word; after a folder, type it.
+- A word with `*` or `?` outside of quotes isn't completed, and names with control characters aren't offered.
+
+### Keys of a database
+
+The word after `dbget`, `dbset` or `dbremove` and a path is a [key](../internals/database.md#keys) of the database there.
+One with more inside ends in `/`. These commands themselves come later.
 
 ## The line
 
@@ -115,7 +150,7 @@ run in a copy of the shell, as `echo` always does: `env > list.txt` works, and `
 |---|---|
 | that of the line | with `-c` |
 | that of `exit` | 0 without a number |
-| 0 | the input ended (Ctrl-D in an empty line), or the shell was asked to ["stop"](../internals/process.md#signals): then it asks the same of all that it started |
+| 0 | the input ended ([Ctrl-D](#typing)), or the shell was asked to ["stop"](../internals/process.md#signals): then it asks the same of all that it started |
 | 1 | with `-c`: the line couldn't run, or its last command crashed or was stopped. Otherwise: the input can't be read |
 | 2 | wrong arguments: `usage: shell [-c LINE]` |
 

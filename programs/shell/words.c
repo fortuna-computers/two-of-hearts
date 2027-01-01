@@ -139,21 +139,31 @@ static const char *read_commands(Reader *r, Line *line, Word *words)
     return wrong;
 }
 
+/* The memory for what a text of this size, not 0, has: a word takes at least one character of it, and here one more,
+ * for its end. NULL: there is none. */
+static Word *begin_reading(Reader *r, const char *text, size_t size)
+{
+    Word *words = malloc(size * sizeof *words + 2 * size + 2 * size * sizeof(bool));
+    char *texts = (char *)(words + size);
+
+    if (words)
+        *r = (Reader){ .at = text, .text = texts, .wild = (bool *)(texts + 2 * size) };
+    return words;
+}
+
 const char *line_read(const char *text, Line *line)
 {
-    size_t size = strlen(text);
 
     *line = (Line){ 0 };
     if (text[strspn(text, " \t")] == '\0')
         return NULL;
 
-    /* A word takes at least one character of the line, and here one more, for its end. */
-    Word *words = malloc(size * sizeof *words + 2 * size + 2 * size * sizeof(bool));
+    Reader reader;
+    Word *words = begin_reading(&reader, text, strlen(text));
 
     if (!words)
         return "not enough memory";
 
-    Reader reader = { .at = text, .text = (char *)(words + size), .wild = (bool *)((char *)(words + size) + 2 * size) };
     const char *wrong = read_commands(&reader, line, words);
 
     line->memory = words;
@@ -166,6 +176,95 @@ void line_free(Line *line)
 {
     free(line->memory);
     *line = (Line){ 0 };
+}
+
+/* ---- Tab ---- */
+
+/* One part that is before the word at the end. False: nothing can come after it. */
+static bool pass_part(const Reader *r, Part part, LineEnd *end)
+{
+    switch (part) {
+    case PART_WORD:
+        if (end->is_file) {
+            end->is_file = false;
+            break;
+        }
+        if (end->position == 0)
+            end->name = r->word.text;
+        else if (end->position == 1)
+            end->first = r->word.text;
+        end->position++;
+        break;
+    case PART_PIPE:
+        end->is_file = false;
+        end->position = 0;
+        break;
+    case PART_BACKGROUND:
+        return false;
+    default:
+        end->is_file = true;
+    }
+    return true;
+}
+
+bool line_read_end(const char *text, LineEnd *end)
+{
+    size_t size = strlen(text);
+    Reader r;
+
+    *end = (LineEnd){ .start = size, .word.text = "" };
+    if (size == 0)
+        return true;
+    end->memory = begin_reading(&r, text, size);
+    if (!end->memory)
+        return false;
+    for (;;) {
+        size_t start = (size_t)(r.at - text) + strspn(r.at, " \t");
+        Part part = read_part(&r);
+
+        if (part == PART_END)
+            return true;
+        if (part == PART_WORD && !*r.at) {
+            end->start = start;
+            end->word = r.word;
+            end->quotes = strpbrk(text + start, "\"'") != NULL;
+            return true;
+        }
+        if (!pass_part(&r, part, end)) {
+            line_end_free(end);
+            return false;
+        }
+    }
+}
+
+void line_end_free(LineEnd *end)
+{
+    free(end->memory);
+    *end = (LineEnd){ 0 };
+}
+
+size_t word_write(const char *word, bool quotes, bool is_whole, char *to)
+{
+    size_t length = strlen(word), inside = length, size = 0;
+
+    quotes = quotes || strpbrk(word, " \t|<>&*?\"'");
+    /* A "\" at the end goes after the last quote, or it would take its meaning away. */
+    while (quotes && is_whole && inside > 0 && word[inside - 1] == '\\')
+        inside--;
+    if (quotes)
+        to[size++] = '"';
+    for (size_t i = 0; i < inside; i++) {
+        if (word[i] == '"')
+            to[size++] = '\\';
+        to[size++] = word[i];
+    }
+    if (quotes && is_whole)
+        to[size++] = '"';
+    memcpy(to + size, word + inside, length - inside);
+    size += length - inside;
+    if (is_whole)
+        to[size++] = ' ';
+    return size;
 }
 
 /* ---- Wildcards ---- */

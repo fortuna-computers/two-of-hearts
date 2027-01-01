@@ -1,4 +1,4 @@
-/* Running a line: finding its programs, opening its files, starting, waiting, and the terminal. See shell.h. */
+/* Running a line: finding its programs, opening its files, starting and waiting. See shell.h. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -6,8 +6,6 @@
 #include "base2h/base2h.h"
 #include "res2h/res2h.h"
 #include "shell.h"
-
-#define DEFAULT_PATH "/rom/bin:/sd/bin"
 
 /* A command of a line, ready to start. */
 typedef struct {
@@ -28,7 +26,6 @@ typedef struct Job {
 } Job;
 
 static Job *jobs; /* in the order in which they started */
-static char terminal[PATH_SIZE]; /* the folder of its pty. Empty: the input isn't a terminal */
 
 /* ---- Errors ---- */
 
@@ -41,86 +38,6 @@ static bool fail(const char *what, const char *why)
 static bool fail_with(const char *what, Error e)
 {
     return fail(what, res2h_error_text(e));
-}
-
-/* ---- The terminal ---- */
-
-static void find_terminal(void)
-{
-    const char *folder = b2h_pty_own();
-    Stream *input = b2h_program_input();
-    char path[PATH_SIZE], wanted[PATH_SIZE + 8];
-    Res2hInfo info = { .path = path, .path_size = sizeof path };
-
-    if (!folder || strlen(folder) >= sizeof terminal || !input || res2h_info(HANDLE(input), &info) != OK)
-        return;
-    snprintf(wanted, sizeof wanted, "%s/input", folder);
-    if (strcmp(path, wanted) == 0)
-        strcpy(terminal, folder);
-}
-
-bool run_in_terminal(void)
-{
-    return terminal[0] != '\0';
-}
-
-/* NULL if the terminal is gone: then reading the input says so. */
-static Database *open_terminal(void)
-{
-    char path[PATH_SIZE + 16];
-    Database *settings = NULL;
-
-    snprintf(path, sizeof path, "%s/settings", terminal);
-    return res2h_db_open(path, OPEN_WRITE, &settings, NULL, 0) == OK ? settings : NULL;
-}
-
-/* Whole lines, which show. */
-static void set_lines(Database *settings)
-{
-    res2h_db_set_bool(settings, "lines", true);
-    res2h_db_set_bool(settings, "echo", true);
-}
-
-/* For the programs in front, and for the shell's own first line. */
-static void terminal_prepare(void)
-{
-    Database *settings = open_terminal();
-
-    if (!settings)
-        return;
-    set_lines(settings);
-    res2h_db_close(settings);
-}
-
-/* Ctrl-C goes to them. */
-static void terminal_set_front(const Job *job)
-{
-    Database *settings = open_terminal();
-
-    if (!settings)
-        return;
-    res2h_db_set_empty(settings, "foreground", DB_LIST);
-    for (int i = 0; i < job->count; i++)
-        res2h_db_set_int(settings, "foreground/-", job->running[i]);
-    res2h_db_close(settings);
-}
-
-/* Whatever they left: one that crashed put nothing back. */
-static void terminal_take_back(void)
-{
-    /* The colors, the cursor, and the normal screen. Not 1049, which moves the cursor. */
-    static const char codes[] = "\x1b[0m\x1b[?25h\x1b[?1047l";
-    Database *settings = open_terminal();
-
-    if (!settings)
-        return;
-    set_lines(settings);
-    res2h_db_set_empty(settings, "foreground", DB_LIST);
-    res2h_db_set_bool(settings, "ctrl_c_as_key", false);
-    res2h_db_set_bool(settings, "newlines", true);
-    res2h_db_close(settings);
-    fputs(codes, stdout);
-    fflush(stdout);
 }
 
 /* ---- The children ---- */
@@ -224,19 +141,37 @@ void run_tell_ended(void)
 
 /* ---- Getting a line ready ---- */
 
+bool run_next_folder(const char **at, char folder[PATH_SIZE])
+{
+    if (!*at) {
+        *at = b2h_program_env("PATH");
+        if (!*at)
+            *at = "/rom/bin:/sd/bin";
+    }
+    while (**at) {
+        size_t size = strcspn(*at, ":");
+        bool fits = size > 0 && size < PATH_SIZE;
+
+        if (fits) {
+            memcpy(folder, *at, size);
+            folder[size] = '\0';
+        }
+        *at += size + ((*at)[size] == ':');
+        if (fits && b2h_program_full_path(folder, folder, PATH_SIZE) == OK)
+            return true;
+    }
+    return false;
+}
+
 /* Where the program is that a name without "/" means. */
 static bool find_in_path(const char *name, char path[PATH_SIZE])
 {
-    const char *folders = b2h_program_env("PATH");
+    char folder[PATH_SIZE];
 
-    if (!folders)
-        folders = DEFAULT_PATH;
-    for (size_t size; *folders; folders += size + (folders[size] == ':')) {
+    for (const char *at = NULL; run_next_folder(&at, folder);) {
         Res2hInfo info = { 0 };
 
-        size = strcspn(folders, ":");
-        if (size > 0 && snprintf(path, PATH_SIZE, "%.*s/%s", (int)size, folders, name) < PATH_SIZE &&
-            b2h_program_full_path(path, path, PATH_SIZE) == OK && res2h_info_at(path, &info) == OK &&
+        if (snprintf(path, PATH_SIZE, "%s/%s", folder, name) < PATH_SIZE && res2h_info_at(path, &info) == OK &&
             info.type == RES2H_BLOCK)
             return true;
     }
@@ -424,7 +359,7 @@ static int wait_for_front(Job *job)
 
     int result = result_of(&job->end);
 
-    if (run_in_terminal()) {
+    if (terminal_is_there()) {
         terminal_take_back();
         /* After Ctrl-C the terminal has written ^C, and that is enough. */
         if (job->end.how != B2H_STOPPED)
@@ -447,8 +382,8 @@ static int start_line(const Line *line, Ready *ready)
 
     bool in_front = !line->background;
 
-    if (in_front && run_in_terminal())
-        terminal_prepare();
+    if (in_front && terminal_is_there())
+        terminal_give();
     if (!start_all(line, ready, job)) {
         job->is_silent = true;
         for (int i = 0; i < job->count; i++)
@@ -459,8 +394,8 @@ static int start_line(const Line *line, Ready *ready)
         fprintf(stderr, "[%d]\n", job->last);
         return 0;
     }
-    if (run_in_terminal())
-        terminal_set_front(job);
+    if (terminal_is_there())
+        terminal_set_front(job->running, job->count);
     return wait_for_front(job);
 }
 
@@ -515,25 +450,19 @@ static Handle *signals;
 
 Error run_begin(void)
 {
-    find_terminal();
-    if (run_in_terminal())
-        terminal_prepare();
-    return b2h_signal_handle(&signals);
+    Error e = terminal_begin();
+
+    return e == OK ? b2h_signal_handle(&signals) : e;
 }
 
-Error run_read_input(char *byte)
+Error run_wait_input(Stream *other, uint32_t limit_ms)
 {
-    Stream *input = b2h_program_input();
-    size_t got;
-    Error e;
+    Wait waits[] = {
+        { .handle = signals, .wanted = WAIT_READ },
+        { .handle = HANDLE(b2h_program_input()), .wanted = WAIT_READ },
+        { .handle = HANDLE(other), .wanted = WAIT_READ },
+    };
 
-    /* Most of the time the rest of a line is already there. */
-    while ((e = res2h_stream_read(input, byte, 1, &got, 0)) == ERROR_TIME_LIMIT) {
-        Wait waits[] = { { .handle = signals, .wanted = WAIT_READ }, { .handle = HANDLE(input), .wanted = WAIT_READ } };
-
-        take_signals();
-        if ((e = res2h_wait(waits, 2, FOREVER)) != OK)
-            break;
-    }
-    return e;
+    take_signals();
+    return res2h_wait(waits, other ? 3 : 2, limit_ms);
 }
