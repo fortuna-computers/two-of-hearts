@@ -34,6 +34,25 @@ static Error set_mode(Device *d, uint16_t width, uint16_t height, uint16_t count
     return OK;
 }
 
+static Error current_mode(Device *d, GraphicsMode *mode, unsigned *pictures, Framebuffer *out)
+{
+    (void)d;
+    NOTE("current_mode");
+    *mode = (GraphicsMode){ .width = 800 };
+    *pictures = 2;
+    *out = (Framebuffer){ .pixels = pixels };
+    return OK;
+}
+
+static Error palette(Device *d, void **memory, size_t *size)
+{
+    (void)d;
+    NOTE("palette");
+    *memory = pixels;
+    *size = sizeof pixels;
+    return OK;
+}
+
 static Error show_picture(Device *d, unsigned picture)
 {
     (void)d;
@@ -75,7 +94,9 @@ static GraphicsDriver graphics = {
     .common = { .part = { .name = "graphics" }, .type = "graphics" },
     .modes = modes,
     .set_mode = set_mode,
+    .current_mode = current_mode,
     .show_picture = show_picture,
+    .palette = palette,
     .set_palette = set_palette,
     .set_game_rectangle = set_game_rectangle,
     .copy = copy,
@@ -87,6 +108,7 @@ static GraphicsDriver simple_graphics = {
     .common = { .part = { .name = "simple" }, .type = "graphics" },
     .modes = modes,
     .set_mode = set_mode,
+    .current_mode = current_mode,
     .show_picture = show_picture,
     .copy = copy,
 };
@@ -107,11 +129,17 @@ static void test_graphics(void)
     GraphicsMode mode;
     Framebuffer framebuffer;
     unsigned count;
+    void *memory;
+    size_t size;
 
     CALLS(graphics_modes(d, &mode, 1, &count), OK, "modes 1");
     CHECK(count == 3 && mode.width == 960 && mode.monitor == MONITOR_ACCEPTS);
     CALLS(graphics_set_mode(d, 960, 540, 256, 2, &framebuffer), OK, "set_mode 960 540 256 2");
     CHECK(framebuffer.pixels == pixels && !framebuffer.second);
+    CALLS(graphics_current_mode(d, &mode, &count, &framebuffer), OK, "current_mode");
+    CHECK(mode.width == 800 && count == 2 && framebuffer.bytes_per_line == 0);
+    CALLS(graphics_palette(d, &memory, &size), OK, "palette");
+    CHECK(memory == pixels && size == sizeof pixels);
     CALLS(graphics_show_picture(d, 1), OK, "show_picture 1");
     CALLS(graphics_set_palette(d, 7, 2, colors), ERROR_BAD_REQUEST, "set_palette 7 2 5");
     static const GameRectangle game = { .pixels = pixels, .x = -5, .key = 7 };
@@ -120,6 +148,7 @@ static void test_graphics(void)
     CALLS(graphics_fill(d, 1, &rectangle, 9), OK, "fill 1 1 9");
     CALLS(graphics_show_picture(simple, 0), OK, "show_picture 0");
     CALLS(graphics_set_game_rectangle(simple, NULL, NULL), ERROR_NOT_SUPPORTED, "");
+    CALLS(graphics_palette(simple, &memory, &size), ERROR_NOT_SUPPORTED, "");
     CALLS(graphics_set_palette(simple, 0, 2, colors), ERROR_NOT_SUPPORTED, "");
     CALLS(graphics_fill(simple, 0, &rectangle, 0), ERROR_NOT_SUPPORTED, "");
 

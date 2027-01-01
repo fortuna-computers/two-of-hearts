@@ -25,6 +25,26 @@ static atomic_bool hidden; /* the framebuffer */
 
 static atomic_bool first_time = true;
 
+static uint16_t *palette_of(Device *d)
+{
+    void *memory = NULL;
+    size_t size = 0;
+
+    CHECK(graphics_palette(d, &memory, &size) == OK && memory && size == 512);
+    return memory;
+}
+
+static void check_before_mode(Device *d)
+{
+    GraphicsMode mode;
+    Framebuffer f;
+    unsigned pictures;
+
+    CHECK(graphics_current_mode(d, &mode, &pictures, &f) == ERROR_GONE);
+    for (unsigned i = 0; i < 256; i++)
+        CHECK(palette_of(d)[i] == 0);
+}
+
 static void added_event(Device *d)
 {
     Framebuffer f;
@@ -35,6 +55,7 @@ static void added_event(Device *d)
         bool kept;
         CHECK(graphics_open_text(d, &columns, &rows) == ERROR_GONE);
         CHECK(graphics_close_text(d, &kept) == ERROR_GONE);
+        check_before_mode(d);
     }
 
     /* A module may use the screen from its first moment. */
@@ -120,12 +141,28 @@ static void test_start(void)
     WAIT_FOR(atomic_load(&drawn) == 1); /* the fill of added_event */
 }
 
+/* graphics_current_mode gives this size, with the framebuffer that graphics_set_mode gave. */
+static void check_mode(Device *d, unsigned width, unsigned height, const Framebuffer *f)
+{
+    GraphicsMode mode = { .monitor = MONITOR_ACCEPTS };
+    Framebuffer now = { .pixels = (uint8_t *)8, .second = (uint8_t *)8, .bytes_per_line = 8 };
+    unsigned pictures = 0;
+
+    CHECK(graphics_current_mode(d, &mode, &pictures, &now) == OK);
+    CHECK(mode.width == width && mode.height == height && mode.colors == 256);
+    CHECK(mode.monitor == MONITOR_UNKNOWN && mode.framebuffer == !atomic_load(&hidden));
+    CHECK(atomic_load(&hidden) || pictures == (f->second ? 2 : 1));
+    CHECK(now.pixels == f->pixels && now.second == f->second &&
+          now.bytes_per_line == f->bytes_per_line);
+}
+
 static void test_modes(void)
 {
     GraphicsMode list[8];
     Framebuffer f = { 0 }, before;
     unsigned count = 0;
     Device *d = get();
+    size_t free_before;
 
     CHECK(graphics_modes(d, NULL, 0, &count) == OK && count == 3);
     CHECK(graphics_modes(d, list, 1, &count) == OK && count == 3);
@@ -137,8 +174,10 @@ static void test_modes(void)
         CHECK(!list[i].game_rectangle);
         CHECK(graphics_set_mode(d, list[i].width, list[i].height, 256, 2, &f) == OK);
         CHECK(f.bytes_per_line >= list[i].width && f.pixels && f.second);
+        check_mode(d, list[i].width, list[i].height, &f);
         CHECK(graphics_set_mode(d, list[i].width, list[i].height, 256, 1, &f) == OK);
         CHECK(f.pixels && !f.second);
+        check_mode(d, list[i].width, list[i].height, &f);
     }
 
     CHECK(graphics_set_game_rectangle(d, NULL, NULL) == ERROR_NOT_SUPPORTED);
@@ -150,11 +189,13 @@ static void test_modes(void)
     CHECK(graphics_set_mode(d, 960, 540, 256, 3, &f) == ERROR_BAD_REQUEST);
     CHECK(f.pixels == before.pixels && f.pixels[0] == 42);
 
-    /* More than the 32 MB in all, if any were lost. */
-    for (int i = 0; i < 100; i++)
+    free_before = mem_free_size();
+    for (int i = 0; i < 10; i++)
         CHECK(graphics_set_mode(d, 960, 540, 256, 2, &f) == OK);
+    CHECK(mem_free_size() == free_before);
 }
 
+/* Before any other test asks for picture 1, which then has its memory for ever. */
 static void test_no_memory(void)
 {
     static void *blocks[64];
@@ -170,6 +211,9 @@ static void test_no_memory(void)
     CHECK(graphics_set_mode(d, 960, 540, 256, 2, &big) == ERROR_NO_MEMORY);
     CHECK(f.pixels[7] == 42);
     CHECK(graphics_show_picture(d, 1) == ERROR_BAD_REQUEST); /* still the old mode, with one */
+    check_mode(d, 848, 480, &f);
+    CHECK(graphics_set_mode(d, 960, 540, 256, 1, &big) == OK); /* picture 0 has its memory */
+    CHECK(big.pixels == f.pixels && f.pixels[7] == 0);
     while (count > 0)
         mem_free(blocks[--count]);
 }
@@ -286,6 +330,7 @@ static void test_hidden_framebuffer(void)
     atomic_store(&hidden, true);
     restart_and_wait();
     Device *d = get();
+    CHECK(graphics_set_palette(d, 0, 1, &(Color){ 0 }) == OK);
     CHECK(graphics_modes(d, list, 8, &count) == OK && count == 3);
     for (unsigned i = 0; i < count; i++) {
         CHECK(!list[i].framebuffer && list[i].two_pictures);
@@ -294,6 +339,7 @@ static void test_hidden_framebuffer(void)
                               .bytes_per_line = 8 };
             CHECK(graphics_set_mode(d, list[i].width, list[i].height, 256, pictures, &f) == OK);
             CHECK(!f.pixels && !f.second && f.bytes_per_line == 0);
+            check_mode(d, list[i].width, list[i].height, &f);
         }
     }
 
@@ -338,6 +384,69 @@ static void test_changes_at_a_frame(void)
     let_go();
     wait_for_frames(2);
     CHECK(shown_red(12, 12) == 255);
+}
+
+static bool is_black(const uint8_t *picture, size_t size)
+{
+    for (size_t i = 0; i < size; i++)
+        if (picture[i] != 0)
+            return false;
+    return true;
+}
+
+/* Programs have these addresses in their hands, so nothing may move them. */
+static void test_memory_stays(void)
+{
+    static const struct { uint16_t width, height; } sizes[] = { { 800, 600 }, { 848, 480 },
+                                                               { 960, 540 }, { 960, 540 } };
+    const Color one = { 255, 120, 0 };
+    Framebuffer first, f;
+    Device *d = get();
+    uint16_t *palette = palette_of(d);
+
+    CHECK(graphics_set_palette(d, 200, 1, &one) == OK);
+    CHECK(palette[200] == 0xf70);
+    CHECK(graphics_set_mode(d, 960, 540, 256, 2, &first) == OK);
+    for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        size_t size = (size_t)sizes[i].width * sizes[i].height;
+
+        memset(first.pixels, 3, 960 * 540);
+        memset(first.second, 3, 960 * 540);
+        CHECK(graphics_show_picture(d, 1) == OK);
+        CHECK(graphics_set_mode(d, sizes[i].width, sizes[i].height, 256, 2, &f) == OK);
+        CHECK(f.pixels == first.pixels && f.second == first.second);
+        CHECK(is_black(f.pixels, size) && is_black(f.second, size));
+
+        memset(f.pixels, 3, size);
+        memset(f.second, 3, size);
+        CHECK(graphics_set_mode(d, sizes[i].width, sizes[i].height, 256, 1, &f) == OK);
+        CHECK(f.pixels == first.pixels && !f.second && is_black(f.pixels, size));
+        CHECK(graphics_set_mode(d, sizes[i].width, sizes[i].height, 256, 2, &f) == OK);
+        CHECK(f.second == first.second && is_black(f.second, size));
+        CHECK(palette_of(d) == palette && palette[200] == 0xf70);
+    }
+
+    restart_and_wait();
+    d = get();
+    CHECK(palette_of(d) == palette && palette[200] == 0xf70);
+    CHECK(graphics_set_mode(d, 960, 540, 256, 2, &f) == OK);
+    CHECK(f.pixels == first.pixels && f.second == first.second);
+
+    /* A color that is written there shows at the next frame, and the driver's calls see it. */
+    memset(f.pixels, 200, 960 * 540);
+    wait_for_frames(2);
+    CHECK(shown_red(12, 12) == 255);
+    hold();
+    palette[200] = 0x5ab;
+    CHECK(shown_red(12, 12) == 255);
+    let_go();
+    wait_for_frames(2);
+    Snapshot s = { 0 };
+    CHECK(screen_snapshot(&s));
+    CHECK(s.rgb && s.rgb[0] == 0x55 && s.rgb[1] == 0xaa && s.rgb[2] == 0xbb);
+    free(s.rgb);
+    CHECK(graphics_set_palette(d, 201, 1, &one) == OK);
+    CHECK(palette[200] == 0x5ab && palette[201] == 0xf70);
 }
 
 static void test_frame_rate(void)
@@ -658,11 +767,12 @@ void kernel_main(void)
     lock_init(&module_lock);
     events_register(&events.common);
     test_start();
-    test_modes();
     test_no_memory();
+    test_modes();
     test_copy_and_fill();
     test_transparent_copy();
     test_changes_at_a_frame();
+    test_memory_stays();
     test_hidden_framebuffer();
     test_frame_rate();
     test_restart();

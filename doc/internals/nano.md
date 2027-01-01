@@ -443,6 +443,10 @@ mode, which kshell sets at the start: a black picture.
   and blue, one pin for each bit. An interrupt looks the colors up, 10 lines at a time, into two
   buffers in the internal memory (38 KB at 960x540, 32 at 800x600), which the DMA sends in turns. A new
   palette or picture shows from the next frame on; several changes within one frame add up.
+- **The memory** of a picture is taken once, when a mode first has it, for the larger size: an area of 512 KB for
+  each. The palette, 512 bytes, is there from the driver's first start. None of them is moved or freed, also
+  when the driver restarts, so programs can map them. The interrupt copies the palette into the internal memory at
+  the start of each frame, which takes no time that can be measured.
 - **The text mode** has no picture in memory. The same interrupt makes each line from the grid of
   characters and a copy of the font (`platform/nano/text-lines.c`), both in the internal memory: 25 KB, taken from
   the start. The framebuffer stays as it was, and changes of the picture or the palette show once the text mode
@@ -455,7 +459,9 @@ mode, which kshell sets at the start: a black picture.
   frame: the event of the next one says that it shows.
 - **Copies** are made by the processor, in the driver's thread: 8 KB, then a rest of a millisecond
   or two, so the whole screen takes about 130 ms. At full speed they would take the PSRAM from the
-  video. For the same reason a new mode clears its pictures slowly while another one shows.
+  video, and the picture may shift. For the same reason, a mode of the same size, with one picture more or
+  less, clears them slowly, in about 130 ms each, while they show. Another size stops the signal and clears them
+  at full speed.
 - **What the monitor accepts** comes from its description, the EDID, read over the [I2C bus](#the-i2c-bus)
   each time that the modes are asked for. 960x540 is accepted by a monitor that prefers a 16:9 size and
   whose limits include its two frequencies. Without a monitor, or with one that doesn't say, it is
@@ -492,7 +498,8 @@ mode, which kshell sets at the start: a black picture.
 `do graphics test_picture 960`, or `800`, sets that mode and shows a picture to look at
 (`platform/nano/test-picture.c`), until the next mode: a border of 1 pixel, which must be complete; ramps of
 red, green, blue and gray; lines of 1 pixel, upright and flat, which must be even; and a circle, which
-must be round. The module isn't told that its framebuffer is gone. The action ends the text mode too, so an open
+must be round. Its colors stay in the palette, also in the next mode. The module isn't told that what it drew is
+gone. The action ends the text mode too, so an open
 kshell leaves the monitor, says so in the terminal, and shows there again once it is closed and opened.
 
 The tests `graphics-nano`, `graphics-nano:text-960` and `graphics-nano:text-800` read the signal back on the

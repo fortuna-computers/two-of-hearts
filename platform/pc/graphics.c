@@ -15,6 +15,7 @@
 #define BLINK_US 500000
 #define BIGGEST_WIDTH 960
 #define BIGGEST_HEIGHT 540
+#define PICTURE_BYTES (BIGGEST_WIDTH * BIGGEST_HEIGHT) /* enough for each mode */
 
 #define EMULATED_MODE(w, h)                                                          \
     { .width = (w), .height = (h), .colors = COLORS, .monitor = MONITOR_ACCEPTS,     \
@@ -31,7 +32,7 @@ static const GraphicsMode mode_list[] = {
 /* What can only change at the start of a frame. */
 typedef struct {
     unsigned picture;
-    Color palette[COLORS];
+    uint16_t palette[COLORS];
 } Look;
 
 typedef struct {
@@ -49,7 +50,11 @@ static const GraphicsMode *mode; /* NULL until the first graphics_set_mode */
 static unsigned pictures;
 static atomic_bool hidden_framebuffer;
 static Framebuffer framebuffer;
-static Look shown, next; /* next becomes shown at the next frame */
+/* One memory for each picture, for ever, from when a mode first has it, as programs may have it. */
+static uint8_t *picture_memory[2];
+static uint16_t *palette_memory; /* 0x0RGB. The same, from the first start */
+static Look shown;
+static unsigned next_picture; /* from the next frame on */
 static Job job;
 static Device *device;
 static Thread *thread; /* NULL when it isn't running */
@@ -100,6 +105,17 @@ static void do_job(void)
     job.state = JOB_DONE;
 }
 
+/* Not checked by ThreadSanitizer: like the Nano's, it reads while programs may be writing. Volatile, or
+ * the compiler makes it a memcpy, which is checked. */
+__attribute__((no_sanitize_thread))
+static void take_palette(void)
+{
+    const volatile uint16_t *from = palette_memory;
+
+    for (unsigned i = 0; i < COLORS; i++)
+        shown.palette[i] = from[i];
+}
+
 static void run_graphics(void *arg)
 {
     const uint64_t start_us = time_now_us();
@@ -120,7 +136,8 @@ static void run_graphics(void *arg)
         } else if (now_us >= frame_us) {
             /* Frames that came too late are lost, not made up for. */
             frame = now_us * FRAMES_PER_SECOND / 1000000;
-            shown = next;
+            shown.picture = next_picture;
+            take_palette();
             bool has_picture = mode != NULL;
             unlock(&graphics_lock);
             if (has_picture)
@@ -159,6 +176,25 @@ static const GraphicsMode *find_mode(uint16_t width, uint16_t height, uint16_t c
     return NULL;
 }
 
+/* With the lock held. */
+static bool have_pictures(unsigned count)
+{
+    for (unsigned i = 0; i < count; i++) {
+        size_t size = PICTURE_BYTES;
+        if (!picture_memory[i])
+            picture_memory[i] = mem_alloc_area(&size);
+        if (!picture_memory[i])
+            return false;
+    }
+    return true;
+}
+
+/* With the lock held. */
+static void give_framebuffer(Framebuffer *out)
+{
+    *out = atomic_load(&hidden_framebuffer) ? (Framebuffer){ 0 } : framebuffer;
+}
+
 static Error set_mode(Device *d, uint16_t width, uint16_t height, uint16_t colors,
                       unsigned count, Framebuffer *out)
 {
@@ -168,32 +204,44 @@ static Error set_mode(Device *d, uint16_t width, uint16_t height, uint16_t color
     if (!wanted || count < 1 || count > 2)
         return ERROR_BAD_REQUEST;
 
-    size_t size = picture_size(wanted);
-    uint8_t *pixels = mem_alloc(size * count);
-    if (!pixels)
-        return ERROR_NO_MEMORY;
-    memset(pixels, 0, size * count);
-
     lock(&graphics_lock);
+    if (!have_pictures(count)) {
+        unlock(&graphics_lock);
+        return ERROR_NO_MEMORY;
+    }
     if (job.state == JOB_WAITING)
         do_job();
-    if (mode) {
-        /* So that whoever still reads the old address notices. */
-        memset(framebuffer.pixels, 0xa5, picture_size(mode) * pictures);
-        mem_free(framebuffer.pixels);
-    }
+    for (unsigned i = 0; i < count; i++)
+        memset(picture_memory[i], 0, picture_size(wanted));
     mode = wanted;
     pictures = count;
     framebuffer = (Framebuffer){
-        .pixels = pixels,
-        .second = count == 2 ? pixels + size : NULL,
+        .pixels = picture_memory[0],
+        .second = count == 2 ? picture_memory[1] : NULL,
         .bytes_per_line = width,
     };
-    shown = next = (Look){ 0 };
+    shown.picture = next_picture = 0;
     grid = (TextGrid){ 0 };
-    *out = atomic_load(&hidden_framebuffer) ? (Framebuffer){ 0 } : framebuffer;
+    give_framebuffer(out);
     unlock(&graphics_lock);
     return OK;
+}
+
+static Error current_mode(Device *d, GraphicsMode *out_mode, unsigned *out_pictures, Framebuffer *out)
+{
+    (void)d;
+    lock(&graphics_lock);
+    bool good = mode != NULL;
+    if (good) {
+        *out_mode = *mode;
+        out_mode->monitor = MONITOR_UNKNOWN;
+        if (atomic_load(&hidden_framebuffer))
+            out_mode->framebuffer = false;
+        *out_pictures = pictures;
+        give_framebuffer(out);
+    }
+    unlock(&graphics_lock);
+    return good ? OK : ERROR_GONE;
 }
 
 static Error show_picture(Device *d, unsigned picture)
@@ -202,22 +250,23 @@ static Error show_picture(Device *d, unsigned picture)
     lock(&graphics_lock);
     bool good = mode && picture < pictures;
     if (good)
-        next.picture = picture;
+        next_picture = picture;
     unlock(&graphics_lock);
     return good ? OK : ERROR_BAD_REQUEST;
 }
 
-/* To the 12 bits of the Nano, so that a picture has the same colors on both. */
-static uint8_t round_color(uint8_t c)
+static Error get_palette(Device *d, void **memory, size_t *size)
 {
-    return (uint8_t)((c * 15 + 127) / 255 * 17);
+    (void)d;
+    *memory = palette_memory;
+    *size = COLORS * sizeof *palette_memory;
+    return OK;
 }
 
-static void copy_colors(Color *to, const Color *from, unsigned count)
+/* The nearest of 16 levels, as the Nano, so that a picture has the same colors on both. */
+static uint16_t to_4_bits(uint8_t c)
 {
-    for (unsigned i = 0; i < count; i++)
-        to[i] = (Color){ round_color(from[i].red), round_color(from[i].green),
-                         round_color(from[i].blue) };
+    return (uint16_t)((c * 15 + 127) / 255);
 }
 
 static Error set_palette(Device *d, unsigned first, unsigned count, const Color *colors)
@@ -226,7 +275,10 @@ static Error set_palette(Device *d, unsigned first, unsigned count, const Color 
     lock(&graphics_lock);
     bool good = mode && count <= COLORS && first <= COLORS - count;
     if (good)
-        copy_colors(&next.palette[first], colors, count);
+        for (unsigned i = 0; i < count; i++)
+            palette_memory[first + i] =
+                (uint16_t)(to_4_bits(colors[i].red) << 8 | to_4_bits(colors[i].green) << 4 |
+                           to_4_bits(colors[i].blue));
     unlock(&graphics_lock);
     return good ? OK : ERROR_BAD_REQUEST;
 }
@@ -381,10 +433,10 @@ static void expand(uint8_t *rgb, const GraphicsMode *m, const uint8_t *p, const 
 {
     for (unsigned y = 0; y < m->height; y++)
         for (unsigned x = 0; x < m->width; x++) {
-            const Color *c = &look->palette[*p++];
-            *rgb++ = c->red;
-            *rgb++ = c->green;
-            *rgb++ = c->blue;
+            const uint16_t c = look->palette[*p++];
+            *rgb++ = (uint8_t)((c >> 8 & 15) * 17);
+            *rgb++ = (uint8_t)((c >> 4 & 15) * 17);
+            *rgb++ = (uint8_t)((c & 15) * 17);
         }
 }
 
@@ -481,7 +533,9 @@ GraphicsDriver graphics_driver = {
     .common = { .part = { .name = "graphics" }, .type = "graphics", .start = start, .stop = stop },
     .modes = list_modes,
     .set_mode = set_mode,
+    .current_mode = current_mode,
     .show_picture = show_picture,
+    .palette = get_palette,
     .set_palette = set_palette,
     .copy = copy,
     .fill = fill,
@@ -498,16 +552,22 @@ GraphicsDriver graphics_driver = {
 
 static Error start(void)
 {
-    /* The framebuffer of before a restart is freed only here: when stop() runs, the module
-     * doesn't know yet that the device is gone, and may be drawing. */
     lock(&graphics_lock);
-    if (mode)
-        mem_free(framebuffer.pixels);
+    if (!palette_memory) {
+        size_t size = COLORS * sizeof *palette_memory;
+        palette_memory = mem_alloc_area(&size);
+        if (palette_memory)
+            memset(palette_memory, 0, size);
+    }
+    bool has_palette = palette_memory != NULL;
+    /* Not in stop(): the module doesn't know yet that the device is gone. The pictures stay. */
     mode = NULL;
     pictures = 0;
     grid = (TextGrid){ 0 };
     job.state = JOB_NONE;
     unlock(&graphics_lock);
+    if (!has_palette)
+        return ERROR_NO_MEMORY;
 
     device = device_add(&graphics_driver.common, "PC screen", NULL);
     if (!device)

@@ -78,7 +78,6 @@ static const Signal signals[] = {
 /* What can only change at the start of a frame. */
 typedef struct {
     const uint8_t *picture;
-    uint16_t colors[VIDEO_COLORS];
     TextGrid text;   /* shown in place of the picture, unless it isn't open */
     unsigned placed; /* the frame at which its cursor was */
 } Look;
@@ -89,7 +88,10 @@ static atomic_int running = NOT_RUNNING; /* the VideoSignal, set last and cleare
 static unsigned buffers_per_frame;
 static int32_t buffer_cycles; /* the time that a buffer has. Signed, for end_frame's differences */
 
-static Look shown; /* only the interrupts use it */
+static uint16_t *palette; /* in the PSRAM; programs write there too */
+/* Only the interrupts use them. The colors are the palette's, in the internal memory. */
+static Look shown;
+static uint16_t shown_colors[VIDEO_COLORS];
 static atomic_uint frame;
 static _Atomic(Thread *) listener;
 
@@ -135,7 +137,8 @@ static inline __attribute__((always_inline)) void look_up(uint16_t *out, const u
 }
 
 /* The frame counts from here on, in the same lock: who changes something and then sees another number
- * knows that it was taken. */
+ * knows that it was taken. The colors are read after it, so that they have all that was written before;
+ * outside the lock, as the PSRAM may take its time. */
 static IRAM_ATTR void begin_frame(void)
 {
     irq_lock(&video_lock);
@@ -145,6 +148,7 @@ static IRAM_ATTR void begin_frame(void)
     }
     atomic_fetch_add(&frame, 1);
     irq_unlock(&video_lock);
+    memcpy(shown_colors, palette, sizeof shown_colors);
 }
 
 static inline __attribute__((always_inline)) void draw_text(uint16_t *out, unsigned place,
@@ -171,7 +175,7 @@ static IRAM_ATTR bool fill_buffer(esp_lcd_panel_handle_t from, void *buffer, int
     if (shown.text.rows > 0)
         draw_text(buffer, (unsigned)place, (unsigned)size / sizeof(uint16_t));
     else
-        look_up(buffer, shown.picture + place, (unsigned)size / sizeof(uint16_t), shown.colors);
+        look_up(buffer, shown.picture + place, (unsigned)size / sizeof(uint16_t), shown_colors);
 
     if (filled == 0)
         first_place = place;
@@ -338,8 +342,9 @@ static bool frames_come(unsigned first)
 
 /* ---- The calls ---- */
 
-void video_init(void)
+void video_init(uint16_t *its_palette)
 {
+    palette = its_palette;
     irq_lock_init(&video_lock);
     xSemaphoreCreateBinaryStatic(&job_done);
 }
@@ -421,7 +426,6 @@ void video_new_picture(const uint8_t *picture)
 {
     irq_lock(&video_lock);
     next.picture = picture;
-    memset(next.colors, 0, sizeof next.colors);
     next.text = (TextGrid){ 0 };
     changed = picture_changed = true;
     counts = (VideoCounts){ 0 };
@@ -440,7 +444,7 @@ void video_show(const uint8_t *picture)
 void video_set_colors(unsigned first, unsigned count, const uint16_t *colors)
 {
     irq_lock(&video_lock);
-    memcpy(&next.colors[first], colors, count * sizeof *colors);
+    memcpy(&palette[first], colors, count * sizeof *colors);
     changed = picture_changed = true;
     irq_unlock(&video_lock);
 }

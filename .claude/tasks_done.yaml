@@ -1094,3 +1094,7 @@
   title: "The kernel finds a program's libraries, in `/rom/lib` and `/sd/lib`"
   parent: "8.5"
   done: 2026-12-31
+- id: "14.9.1"
+  title: "The drivers `graphics`: pictures and a palette that never move, and the mode in use"
+  parent: "14.9"
+  done: 2026-12-31

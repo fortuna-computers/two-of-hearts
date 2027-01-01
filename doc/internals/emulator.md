@@ -152,8 +152,8 @@ other (see [Drivers](drivers.md)). It has every call of that header except
 - Colors are rounded to 12 bits, as on the board.
 - There are 60 frames a second. A new palette or another picture shows from the next one.
   A busy PC may lose frames.
-- The framebuffer counts towards the 32 MB. A mode change moves it, and first fills the
-  old one with 0xa5, so that code still reading the old address shows.
+- Each of the two pictures takes 518 KB of the 32 MB, from the first mode that has it, and never
+  moves nor is freed. The palette, 512 bytes, has the Nano's format and is there from the start.
 - Copies and fills run at full speed.
 - The [text mode](drivers.md#the-text-mode) is drawn from the grid of characters when the screen
   is looked at, in the window and in [screenshots](#screenshots), so it also works with

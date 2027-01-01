@@ -394,12 +394,6 @@
       designed: true
       design: .claude/modules/kernel/video.md
       subtasks:
-        - id: "14.9.1"
-          title: "The drivers `graphics`: pictures and a palette that never move, and the mode in use"
-          planned: true
-          model: opus
-          needs: ["14.2", "14.8.2", "14.16"]
-          conflicts_with: ["14.7", "14.3"]
         - id: "14.9.2"
           title: "The module `screen`: `/dev/screen/pixels0`, `palette`, and the size in `settings`"
           planned: true

@@ -236,6 +236,17 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 15. 14.17, done 2026-12-31: how long a flush of `/dev/screen/text` takes at 960x540 (135x36), on the kernel's side, with only the drivers of the screen and the I2C bus on. 1.2 ms when nothing changed, 1.3 for one line or one cell, 1.8 for the whole grid, and 12 in the worst case, when every second cell changed, since each is a call of its own. The comparison takes the 1.2 ms: the grids are in PSRAM.
 
+16. 14.9.1, done 2026-12-31 (`test/nano/graphics.c`): each frame copies the palette, 512 bytes, from PSRAM in the video's interrupt. It costs nothing that shows, so the interrupt keeps it. The slowest buffer, one run of each, with no buffer late and no frame lost:
+
+   | | Before | After |
+   |---|---|---|
+   | 960x540, nothing else | 74% | 74% |
+   | 800x600, nothing else | 70% | 70% |
+   | 960x540, the driver's copies nonstop | 92% | 91% |
+   | 800x600, the driver's copies nonstop | 86% | 88% |
+
+   - Painting a whole picture with `memset`, 20 times with 100 ms between them, shifts it 0 to 3 times in 2 s, before as after: the rate isn't limited there as in the driver's copies. Nothing limits it for a program that draws in `pixels0` either (OPEN_QUESTIONS).
+
 ## Code map
 
 | File | What it has |

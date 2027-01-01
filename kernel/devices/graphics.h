@@ -59,6 +59,7 @@ typedef struct {
     Error (*modes)(Device *, GraphicsMode *list, unsigned size, unsigned *count);
     Error (*set_mode)(Device *, uint16_t width, uint16_t height, uint16_t colors,
                       unsigned pictures, Framebuffer *out);
+    Error (*current_mode)(Device *, GraphicsMode *mode, unsigned *pictures, Framebuffer *out);
     Error (*show_picture)(Device *, unsigned picture);
     Error (*copy)(Device *, const uint8_t *from, uint32_t from_bytes_per_line,
                   unsigned picture, const Rectangle *to, int transparent);
@@ -70,6 +71,7 @@ typedef struct {
     Error (*close_text)(Device *, bool *picture_kept);
 
     /* Optional. */
+    Error (*palette)(Device *, void **memory, size_t *size);
     Error (*set_palette)(Device *, unsigned first, unsigned count, const Color *colors);
     Error (*set_game_rectangle)(Device *, const GameRectangle *game, const Color *palette);
     Error (*fill)(Device *, unsigned picture, const Rectangle *, uint8_t color);
@@ -103,8 +105,11 @@ static inline Error graphics_modes(Device *d, GraphicsMode *list, unsigned size,
 }
 
 /* Changes the mode, with 1 picture or 2 (to draw on one while the other is shown).
- * `out` gets the framebuffer's new address, or zeros in a mode without one: the old address is no
- * longer valid. 2 pictures in a mode without two_pictures: ERROR_BAD_REQUEST.
+ * `out` gets the framebuffer, or zeros in a mode without one. Each picture has one address, the same
+ * in every mode and valid for ever, also after the device went away: what is still drawn there at the
+ * old size appears on the new picture. The pictures of the new mode are black, and picture 0 shows; the
+ * palette keeps its colors. 2 pictures in a mode without two_pictures: ERROR_BAD_REQUEST.
+ * ERROR_NO_MEMORY only when a picture is asked for the first time.
  * Ends a running copy or fill first. On an error, the old mode stays. */
 static inline Error graphics_set_mode(Device *d, uint16_t width, uint16_t height, uint16_t colors,
                                       unsigned pictures, Framebuffer *out)
@@ -112,10 +117,28 @@ static inline Error graphics_set_mode(Device *d, uint16_t width, uint16_t height
     return DEVICE_CALL(GraphicsDriver, d, set_mode, (d, width, height, colors, pictures, out));
 }
 
+/* The mode that was set, with how many pictures, and the framebuffer as graphics_set_mode gave it.
+ * mode->monitor is MONITOR_UNKNOWN, as the monitor isn't asked. ERROR_GONE: no mode was set. */
+static inline Error graphics_current_mode(Device *d, GraphicsMode *mode, unsigned *pictures,
+                                          Framebuffer *out)
+{
+    return DEVICE_CALL(GraphicsDriver, d, current_mode, (d, mode, pictures, out));
+}
+
 /* With 2 pictures: shows picture 0 or 1 from the next frame on. */
 static inline Error graphics_show_picture(Device *d, unsigned picture)
 {
     return DEVICE_CALL(GraphicsDriver, d, show_picture, (d, picture));
+}
+
+/* Optional: ERROR_NOT_SUPPORTED where the palette is fixed, or not in reach. Gives the palette itself,
+ * in the format of the hardware, from which each frame is made: what is written there shows from the
+ * next frame on, as with graphics_set_palette, which writes in the same memory. Also before the first
+ * mode. The address never changes and is valid for ever. In both of today's drivers: 256 uint16_t,
+ * 0x0RGB. */
+static inline Error graphics_palette(Device *d, void **memory, size_t *size)
+{
+    return DEVICE_CALL(GraphicsDriver, d, palette, (d, memory, size));
 }
 
 /* Optional: ERROR_NOT_SUPPORTED where the palette is fixed. Changes `count` colors of the palette,

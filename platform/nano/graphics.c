@@ -47,6 +47,8 @@ static const GraphicsMode mode_list[] = {
     [VIDEO_800X600] = NANO_MODE(800, 600),
 };
 #define MODES (sizeof mode_list / sizeof mode_list[0])
+#define PICTURE_BYTES (960 * 540)
+_Static_assert(PICTURE_BYTES >= 800 * 600, "a picture's memory is for both sizes");
 
 typedef struct {
     enum { JOB_NONE, JOB_COPYING, JOB_DONE /* its event wasn't sent yet */ } state;
@@ -58,12 +60,19 @@ typedef struct {
     uint64_t rest_until_us;
 } Job;
 
+/* Held for a whole change of the mode, and taken before graphics_lock: the pictures are cleared without
+ * that one. */
+static Lock mode_lock;
+/* One memory for each picture, for ever, from when a mode first has it, as programs may have it. Under
+ * mode_lock. With memory protection it begins where align_picture wants it, so programs can map it. */
+static uint8_t *picture_memory[2];
+static uint16_t *palette_memory; /* the same, from the first start */
+
 static Lock graphics_lock; /* covers all below, and the calls to video.c; never held during an event */
 static esp_ldo_channel_handle_t ldo;
 static bool running;             /* between start and stop */
 static const GraphicsMode *mode; /* NULL until the first graphics_set_mode */
 static Framebuffer framebuffer;
-static uint8_t *pictures_memory; /* what mem_alloc gave for it */
 static Job job;
 /* The text mode, open while grid.rows isn't 0. The cells are static, so in the internal memory, with
  * room for the larger of the two grids. The video's interrupt reads them without the lock. */
@@ -256,21 +265,30 @@ static const GraphicsMode *find_mode(uint16_t w, uint16_t h, uint16_t colors)
     return NULL;
 }
 
-/* Memory for align_picture, all 0, or NULL. */
-static uint8_t *new_pictures(size_t size)
+/* With mode_lock held. */
+static bool have_pictures(unsigned count)
 {
-    size += VIDEO_CRASH_ALIGNMENT - 1;
-    uint8_t *memory = mem_alloc(size);
-
-    lock(&graphics_lock);
-    bool on_screen = mode != NULL; /* the mode before this one */
-    unlock(&graphics_lock);
-    for (size_t done = 0; memory && done < size; done += PIECE_BYTES) {
-        memset(memory + done, 0, size - done < PIECE_BYTES ? size - done : PIECE_BYTES);
-        if (on_screen)
-            rest();
+    for (unsigned i = 0; i < count; i++) {
+        size_t size = PICTURE_BYTES + VIDEO_CRASH_ALIGNMENT - 1;
+        if (!picture_memory[i])
+            picture_memory[i] = mem_alloc_area(&size);
+        if (!picture_memory[i])
+            return false;
     }
-    return memory;
+    return true;
+}
+
+/* With rests where the video is reading the PSRAM meanwhile. */
+static void clear_pictures(const Framebuffer *f, size_t size, bool with_rests)
+{
+    uint8_t *const all[] = { f->pixels, f->second };
+
+    for (unsigned i = 0; i < 2 && all[i]; i++)
+        for (size_t done = 0; done < size; done += PIECE_BYTES) {
+            memset(all[i] + done, 0, size - done < PIECE_BYTES ? size - done : PIECE_BYTES);
+            if (with_rests)
+                rest();
+        }
 }
 
 /* Until a frame has taken the last change, so that nothing reads the picture before it. */
@@ -298,13 +316,10 @@ static void show_grid(const TextGrid *g)
     text_shows = g != NULL;
 }
 
-/* With the lock held. memory: of its pictures, which are the driver's from here on, also on an error.
- * On one the signal is gone and the driver asks for its restart; until then the old framebuffer stays,
- * since the module may be drawing there. */
-static Error change_mode(const GraphicsMode *wanted, unsigned pictures, uint8_t *memory)
+/* With the lock held. In the mode that there was, picture 1 isn't read any more when this returns, and
+ * the pictures are left to clear. On an error the signal is gone and the driver asks for its restart. */
+static Error change_mode(const GraphicsMode *wanted, const Framebuffer *pictures)
 {
-    uint8_t *pixels = align_picture(memory), *old = pictures_memory;
-    const VideoSignal video_signal = (VideoSignal)(wanted - mode_list);
     Error e = OK;
 
     /* What is left of a copy would be thrown away. */
@@ -316,7 +331,7 @@ static Error change_mode(const GraphicsMode *wanted, unsigned pictures, uint8_t 
     text_shows = false;
 
     if (mode == wanted) {
-        video_new_picture(pixels);
+        video_new_picture(pictures->pixels);
         if (!wait_for_frame()) {
             log_error("graphics", "the video has stopped");
             video_stop();
@@ -324,49 +339,62 @@ static Error change_mode(const GraphicsMode *wanted, unsigned pictures, uint8_t 
         }
     } else {
         video_stop();
-        video_new_picture(pixels);
-        e = video_start(video_signal);
+        clear_pictures(pictures, picture_size(wanted), false);
+        video_new_picture(pictures->pixels);
+        e = video_start((VideoSignal)(wanted - mode_list));
     }
     if (e != OK) {
-        mem_free(memory);
         driver_ask_restart(&graphics_driver.common);
         return e;
     }
 
-    pictures_memory = memory;
-    framebuffer = (Framebuffer){
-        .pixels = pixels,
-        .second = pictures == 2 ? pixels + picture_size(wanted) : NULL,
-        .bytes_per_line = wanted->width,
-    };
+    framebuffer = *pictures;
     mode = wanted;
     width = wanted->width;
     height = wanted->height;
-    mem_free(old); /* last: a crash meanwhile finds the new ones */
     tell_memory();
     return OK;
 }
 
-/* draw, or NULL, runs with the lock held, before anybody else can use the new mode. */
+/* With mode_lock held. */
+static Error change_and_clear(const GraphicsMode *wanted, const Framebuffer *pictures)
+{
+    lock(&graphics_lock);
+    bool same = mode == wanted;
+    Error e = running ? change_mode(wanted, pictures) : ERROR_GONE;
+    unlock(&graphics_lock);
+    /* Without the lock: it takes long, and the thread has its frames to see to. */
+    if (e == OK && same)
+        clear_pictures(pictures, picture_size(wanted), true);
+    return e;
+}
+
+/* draw, or NULL, runs with the lock held, before the module can use the new mode. */
 static Error open_mode(const GraphicsMode *wanted, unsigned pictures, void (*draw)(void),
                        Framebuffer *out)
 {
-    uint8_t *memory = new_pictures(picture_size(wanted) * pictures);
-
-    if (!memory)
+    lock(&mode_lock);
+    if (!have_pictures(pictures)) {
+        unlock(&mode_lock);
         return ERROR_NO_MEMORY;
-    lock(&graphics_lock);
-    Error e = ERROR_GONE;
-    if (running)
-        e = change_mode(wanted, pictures, memory);
-    else
-        mem_free(memory);
-    if (e == OK) {
-        if (draw)
-            draw();
-        *out = framebuffer;
     }
-    unlock(&graphics_lock);
+    const Framebuffer its = {
+        .pixels = align_picture(picture_memory[0]),
+        .second = pictures == 2 ? align_picture(picture_memory[1]) : NULL,
+        .bytes_per_line = wanted->width,
+    };
+    Error e = change_and_clear(wanted, &its);
+    if (e == OK) {
+        lock(&graphics_lock);
+        if (!running) /* stopped while the pictures were cleared */
+            e = ERROR_GONE;
+        else if (draw)
+            draw();
+        unlock(&graphics_lock);
+    }
+    if (e == OK)
+        *out = its;
+    unlock(&mode_lock);
     return e;
 }
 
@@ -379,6 +407,21 @@ static Error set_mode(Device *d, uint16_t w, uint16_t h, uint16_t colors, unsign
     if (!wanted || pictures < 1 || pictures > 2)
         return ERROR_BAD_REQUEST;
     return open_mode(wanted, pictures, NULL, out);
+}
+
+static Error current_mode(Device *d, GraphicsMode *out_mode, unsigned *pictures, Framebuffer *out)
+{
+    (void)d;
+    lock(&graphics_lock);
+    bool good = mode != NULL;
+    if (good) {
+        *out_mode = *mode;
+        out_mode->monitor = MONITOR_UNKNOWN;
+        *pictures = framebuffer.second ? 2 : 1;
+        *out = framebuffer;
+    }
+    unlock(&graphics_lock);
+    return good ? OK : ERROR_GONE;
 }
 
 /* ---- The other calls ---- */
@@ -414,6 +457,14 @@ static void convert(uint16_t *to, const Color *from, unsigned count)
     for (unsigned i = 0; i < count; i++)
         to[i] = (uint16_t)(to_4_bits(from[i].red) << 8 | to_4_bits(from[i].green) << 4 |
                            to_4_bits(from[i].blue));
+}
+
+static Error get_palette(Device *d, void **memory, size_t *size)
+{
+    (void)d;
+    *memory = palette_memory;
+    *size = VIDEO_COLORS * sizeof *palette_memory;
+    return OK;
 }
 
 static Error set_palette(Device *d, unsigned first, unsigned count, const Color *colors)
@@ -649,7 +700,7 @@ static Error crash_place_cursor(unsigned column, unsigned row, bool visible)
 
 /* ---- The action test_picture ---- */
 
-/* With the lock held. Unseen until the palette comes: all colors are black. */
+/* With the lock held. One sees it come, in the colors that the palette had, and then in its own. */
 static void draw_test_picture(void)
 {
     Color colors[TEST_PICTURE_COLORS];
@@ -666,7 +717,7 @@ static void draw_test_picture(void)
     video_set_colors(0, TEST_PICTURE_COLORS, converted);
 }
 
-/* The module isn't told: its framebuffer is gone, and so is its text mode. */
+/* The module isn't told: what it drew is gone, its palette changed, and its text mode ended. */
 static Error run_test_picture(Part *part, const ValueData *arguments, char *answer, size_t size)
 {
     uint64_t wanted_width = arguments[0].unsigned_number;
@@ -692,9 +743,9 @@ static Error run_test_picture(Part *part, const ValueData *arguments, char *answ
 
 void graphics_init(void)
 {
+    lock_init(&mode_lock);
     lock_init(&graphics_lock);
     text_lines_init();
-    video_init();
 }
 
 static void stop(void)
@@ -729,14 +780,29 @@ static Error take_supply(void)
     return ERROR_NO_ANSWER;
 }
 
+static bool have_palette(void)
+{
+    size_t size = VIDEO_COLORS * sizeof *palette_memory;
+
+    if (palette_memory)
+        return true;
+    palette_memory = mem_alloc_area(&size);
+    if (!palette_memory)
+        return false;
+    memset(palette_memory, 0, size);
+    video_init(palette_memory);
+    return true;
+}
+
 /* The signal starts with the first mode. */
 static Error start(void)
 {
-    /* The framebuffer of before a restart is freed only here: when stop() runs, the module doesn't
-     * know yet that the device is gone, and may be drawing. */
+    if (!have_palette())
+        return ERROR_NO_MEMORY;
+
+    /* Not in stop(): the module doesn't know yet that the device is gone. The pictures stay. */
+    lock(&mode_lock); /* a change of before the restart may still be clearing them */
     lock(&graphics_lock);
-    mem_free(pictures_memory);
-    pictures_memory = NULL;
     framebuffer = (Framebuffer){ 0 };
     mode = NULL;
     job = (Job){ 0 };
@@ -748,6 +814,7 @@ static Error start(void)
     Error e = take_supply();
     running = e == OK;
     unlock(&graphics_lock);
+    unlock(&mode_lock);
     if (e != OK)
         return e;
 
@@ -791,7 +858,7 @@ static const Value test_picture_arguments[] = {
 static const Action actions[] = {
     { "test_picture", .arguments = test_picture_arguments, .run = run_test_picture,
       .help = "shows a picture to look at, in 960x540 or 800x600, until the next mode. "
-              "Kshell leaves the monitor until it is opened again" },
+              "Its colors stay in the palette. Kshell leaves the monitor until it is opened again" },
     { 0 },
 };
 
@@ -804,7 +871,9 @@ GraphicsDriver graphics_driver = {
                 .stop = stop },
     .modes = list_modes,
     .set_mode = set_mode,
+    .current_mode = current_mode,
     .show_picture = show_picture,
+    .palette = get_palette,
     .set_palette = set_palette,
     .copy = copy,
     .open_text = open_text,

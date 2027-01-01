@@ -25,8 +25,9 @@ typedef struct {
     unsigned slowest_buffer; /* in % of the time that it had */
 } VideoCounts;
 
-/* Once, before the others. */
-void video_init(void);
+/* Once, before the others. The palette is VIDEO_COLORS colors, 0x0RGB, which each frame reads as it
+ * begins, for ever: anybody may write there. */
+void video_init(uint16_t *palette);
 
 /* Starts the signal, with what video_new_picture gave, which comes before. On an error, which is in
  * the log, there is no signal. */
@@ -48,13 +49,13 @@ unsigned video_frame(void);
 
 /* ---- From the next frame on. All the changes made before it count ---- */
 
-/* Another picture, with all colors black, and no text. */
+/* Another picture, with no text, and the counts from zero. */
 void video_new_picture(const uint8_t *picture);
 
-/* Another picture, with the same colors. */
+/* Another picture, and nothing else. */
 void video_show(const uint8_t *picture);
 
-/* As 0x0RGB. */
+/* As 0x0RGB. Writes in the palette, and counts as a change for video_change_waits. */
 void video_set_colors(unsigned first, unsigned count, const uint16_t *colors);
 
 /* The characters in place of the picture, whose changes then count once it is back. The grid is

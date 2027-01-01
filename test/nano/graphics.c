@@ -18,8 +18,12 @@ static void added_event(Device *d)
 {
     unsigned columns, rows;
     bool kept;
+    GraphicsMode mode;
+    Framebuffer f;
+    unsigned pictures;
 
     current = d;
+    CHECK(graphics_current_mode(d, &mode, &pictures, &f) == ERROR_GONE);
     CHECK(graphics_close_text(d, &kept) == ERROR_GONE);
     CHECK(graphics_open_text(d, &columns, &rows) == ERROR_GONE);
 }
@@ -94,6 +98,14 @@ static Framebuffer set_mode(const Expected *mode, unsigned pictures)
     CHECK(f.pixels && f.bytes_per_line >= mode->width && (f.second != NULL) == (pictures == 2));
     if (!f.pixels)
         test_end();
+
+    GraphicsMode now_mode = { 0 };
+    Framebuffer now = { 0 };
+    unsigned now_pictures = 0;
+    CHECK(graphics_current_mode(current, &now_mode, &now_pictures, &now) == OK);
+    CHECK(now_mode.width == mode->width && now_mode.height == mode->height &&
+          now_mode.monitor == MONITOR_UNKNOWN && now_pictures == pictures);
+    CHECK(now.pixels == f.pixels && now.second == f.second && now.bytes_per_line == f.bytes_per_line);
     return f;
 }
 
@@ -108,6 +120,16 @@ static void set_color(unsigned number, unsigned bits)
     Color c = color_of(bits);
 
     CHECK(graphics_set_palette(current, number, 1, &c) == OK);
+}
+
+/* All of a picture in one color. With rests, as the driver's copies: at full speed the video doesn't
+ * get enough of the PSRAM, and the picture may shift. */
+static void paint(uint8_t *picture, uint8_t color, size_t size)
+{
+    for (size_t done = 0; done < size; done += 8192) {
+        memset(picture + done, color, size - done < 8192 ? size - done : 8192);
+        thread_sleep(1);
+    }
 }
 
 /* ---- The tests ---- */
@@ -140,7 +162,8 @@ static void test_modes(void)
     CHECK(graphics_set_game_rectangle(current, NULL, NULL) == ERROR_NOT_SUPPORTED);
 }
 
-static void test_signal(const Expected *mode)
+/* color_before: the one that number 0 has from before, in bits. */
+static void test_signal(const Expected *mode, unsigned color_before)
 {
     bool kept = false;
 
@@ -150,7 +173,7 @@ static void test_signal(const Expected *mode)
     CHECK(graphics_show_picture(current, 1) == ERROR_BAD_REQUEST);
     listen();
     check_rates(mode);
-    CHECK(shows(mode, 0)); /* a new palette is black */
+    CHECK(shows(mode, color_before)); /* it keeps its colors */
     for (int i = 0; i < COLOR_PINS; i++) {
         set_color(0, 1u << i);
         wait_frames(2);
@@ -170,7 +193,7 @@ static void test_pictures(void)
     Framebuffer f = set_mode(&wide, 2);
 
     listen();
-    memset(f.second, 1, wide.width * wide.height);
+    paint(f.second, 1, wide.width * wide.height);
     /* Two changes in one frame. */
     wait_frames(1);
     set_color(0, 0xf00);
@@ -192,6 +215,68 @@ static void test_pictures(void)
     Color many[2] = { { 0 } };
     CHECK(graphics_set_palette(current, 255, 2, many) == ERROR_BAD_REQUEST);
     CHECK(graphics_set_palette(current, 254, 2, many) == OK);
+}
+
+static uint16_t *palette_now(void)
+{
+    void *memory = NULL;
+    size_t size = 0;
+
+    CHECK(graphics_palette(current, &memory, &size) == OK && size == 512);
+    if (!memory)
+        test_end();
+    return memory;
+}
+
+static bool is_black(const uint8_t *picture, const Expected *mode)
+{
+    for (size_t i = 0; i < (size_t)mode->width * mode->height; i++)
+        if (picture[i] != 0)
+            return false;
+    return true;
+}
+
+/* Programs have these addresses in their hands, so nothing may move them. */
+static void test_memory_stays(void)
+{
+    const Expected *const modes[] = { &normal, &wide, &wide };
+    const Framebuffer first = set_mode(&wide, 2);
+    uint16_t *palette = palette_now();
+    unsigned previous = 2;
+
+    CHECK((uintptr_t)first.pixels % 128 == 0 && (uintptr_t)first.second % 128 == 0);
+    set_color(7, 0x3c5);
+    CHECK(palette[7] == 0x3c5);
+    for (unsigned i = 0; i < 3; i++)
+        for (unsigned pictures = 2; pictures >= 1; pictures--) {
+            paint(first.pixels, 7, wide.width * wide.height);
+            paint(first.second, 7, wide.width * wide.height);
+            CHECK(graphics_show_picture(current, 1) == (previous == 2 ? OK : ERROR_BAD_REQUEST));
+            Framebuffer f = set_mode(modes[i], pictures);
+            previous = pictures;
+            CHECK(f.pixels == first.pixels && (pictures == 1 || f.second == first.second));
+            CHECK(is_black(f.pixels, modes[i]) && (pictures == 1 || is_black(f.second, modes[i])));
+            CHECK(palette_now() == palette && palette[7] == 0x3c5);
+        }
+
+    /* A color that is written there shows from the next frame on. */
+    Framebuffer f = set_mode(&wide, 1);
+    paint(f.pixels, 7, wide.width * wide.height);
+    listen();
+    wait_frames(2);
+    CHECK(shows(&wide, 0x3c5));
+    palette[7] = 0xa3c;
+    wait_frames(2);
+    CHECK(shows(&wide, 0xa3c));
+    set_color(8, 0xfff);
+    CHECK(palette[7] == 0xa3c && palette[8] == 0xfff);
+    CHECK(read_value("video_restarts") == 0); /* clearing the pictures didn't shift them */
+
+    CHECK(driver_restart(&graphics_driver.common) == OK && current);
+    CHECK(palette_now() == palette && palette[7] == 0xa3c);
+    f = set_mode(&wide, 2);
+    CHECK(f.pixels == first.pixels && f.second == first.second);
+    set_color(0, 0);
 }
 
 #define FROM_LINE 1000
@@ -283,6 +368,27 @@ static void test_many_modes(void)
     CHECK(after.free == before.free && free_internal() == internal);
 }
 
+static void log_video(const Expected *mode, const char *what)
+{
+    log_info("test", "%ux%u, %s: %u frames, %u lost, %u late buffers, the slowest took %u%%",
+             mode->width, mode->height, what, read_value("frames"), read_value("lost_frames"),
+             read_value("late_buffers"), read_value("slowest_buffer"));
+}
+
+/* Nothing else runs. From the other mode, or the counts have the clearing of the picture too. */
+static void test_quiet(const Expected *mode)
+{
+    set_mode(mode == &wide ? &normal : &wide, 1);
+    set_mode(mode, 1);
+    wait_frames(2);
+    thread_sleep(1000);
+    wait_frames(2);
+    log_video(mode, "nothing else");
+    CHECK(read_value("lost_frames") == 0 && read_value("late_buffers") == 0);
+    CHECK(read_value("slowest_buffer") <= 90);
+}
+
+/* At 960x540, where the video leaves less of the PSRAM. */
 static void test_nonstop(void)
 {
     const Rectangle all = { 0, 0, 960, 540 };
@@ -297,9 +403,8 @@ static void test_nonstop(void)
         copies++;
     }
     wait_frames(1);
-    log_info("test", "%d copies of the screen in 5 s; %u frames, %u lost, %u late buffers, the slowest "
-             "took %u%%", copies, read_value("frames"), read_value("lost_frames"),
-             read_value("late_buffers"), read_value("slowest_buffer"));
+    log_info("test", "%d copies of the screen in 5 s", copies);
+    log_video(&wide, "copies");
     CHECK(refused == 0 && read_value("frames") > 290 && read_value("lost_frames") == 0);
     CHECK(read_value("video_restarts") == 1); /* the one of test_repair */
 }
@@ -385,7 +490,7 @@ static void test_text(const Expected *mode)
 
     for (size_t i = 0; i < size; i++)
         f.pixels[i] = (uint8_t)(i * 7 % 251);
-    memset(f.second, 9, size);
+    paint(f.second, 9, size);
     check_no_text();
     listen();
 
@@ -563,13 +668,16 @@ void kernel_main(void)
         test_text_nonstop(&normal);
     } else {
         test_modes();
-        test_signal(&wide);
-        test_signal(&normal);
+        test_signal(&wide, 0);
+        test_signal(&normal, 1u << (COLOR_PINS - 1));
+        test_memory_stays();
         test_pictures();
         test_copy();
         test_many_modes();
         test_threads_list();
         test_repair();
+        test_quiet(&wide);
+        test_quiet(&normal);
         test_nonstop();
         test_restart();
     }

@@ -598,7 +598,9 @@ and a palette that changes are each there only where the hardware has them: each
 [Nano](nano.md#graphics).
 
 Calls: [`graphics_modes`](#graphics_modes), [`graphics_set_mode`](#graphics_set_mode),
+[`graphics_current_mode`](#graphics_current_mode),
 [`graphics_show_picture`](#graphics_show_picture),
+[`graphics_palette`](#graphics_palette),
 [`graphics_set_palette`](#graphics_set_palette),
 [`graphics_copy`](#graphics_copy),
 [`graphics_set_game_rectangle`](#graphics_set_game_rectangle),
@@ -641,7 +643,9 @@ typedef struct {
 ```
 
 The memory that is shown. Each byte is a palette number, and (x, y) is at
-`pixels + y * bytes_per_line + x`. It belongs to the driver; the module draws in it. In a mode
+`pixels + y * bytes_per_line + x`. It belongs to the driver; the module draws in it. Each of the two
+pictures has one address, the same in every mode, and valid for ever, also after the driver
+restarts or the device goes away. So a program can map it. In a mode
 without a framebuffer all its fields are zero, and the module draws with
 [`graphics_copy`](#graphics_copy).
 
@@ -668,9 +672,9 @@ typedef struct {
 
 ### GraphicsDriver and GraphicsEvents
 
-The fields are the functions below, without `graphics_`. `set_palette`, `set_game_rectangle`,
-`fill` and the crash calls are optional; the calls of the text mode are not. Without the first
-three the module keeps the fixed colors, copies
+The fields are the functions below, without `graphics_`. `palette`, `set_palette`,
+`set_game_rectangle`, `fill` and the crash calls are optional; the calls of the text mode are not.
+Without `set_palette`, `set_game_rectangle` and `fill`, the module keeps the fixed colors, copies
 a game in a window into the picture with the nearest colors of the palette, and fills through
 `copy`.
 
@@ -692,14 +696,28 @@ Error graphics_set_mode(Device *d, uint16_t width, uint16_t height,
 ```
 
 Changes the mode, with 1 picture, or 2 to draw on one while the other is shown. `out` gets
-the framebuffer, which may have moved: the old address is no longer valid. In a mode without
+the [framebuffer](#framebuffer), whose addresses never change. In a mode without
 a framebuffer, `out` is all zero. A copy or fill in progress ends first.
+
+The pictures of the new mode are black, also when only their number changed, and picture 0 shows.
+The palette keeps its colors. Who still draws for the old size draws on the new picture.
 
 - `ERROR_BAD_REQUEST`: not a mode of the list, not 1 or 2 pictures, or 2 in a mode without
   `two_pictures`.
-- `ERROR_NO_MEMORY`: no room for the framebuffer.
+- `ERROR_NO_MEMORY`: no room for a picture, only when it is asked for the first time.
 
 On an error, the old mode stays.
+
+### graphics_current_mode
+
+```c fragment
+Error graphics_current_mode(Device *d, GraphicsMode *mode, unsigned *pictures,
+                            Framebuffer *out);
+```
+
+Gives the mode that was set, with how many pictures, and the same framebuffer as
+`graphics_set_mode`. The monitor isn't asked, so `mode->monitor` is `MONITOR_UNKNOWN`.
+`ERROR_GONE`: no mode was set.
 
 ### graphics_show_picture
 
@@ -720,6 +738,28 @@ draw(framebuffer.pixels);    /* picture 0 is no longer shown */
 graphics_show_picture(d, 0);
 ```
 
+### graphics_palette
+
+```c fragment
+Error graphics_palette(Device *d, void **memory, size_t *size);
+```
+
+Optional: `ERROR_NOT_SUPPORTED` where the palette is fixed, or not in reach. Gives the palette
+itself, from which each frame is made: what is written there shows from the next frame on. A
+frame that starts in the middle of a change has some old colors and some new. It works before the
+first mode, when all colors are black. The address never changes and is valid for ever.
+
+The format is the hardware's. On the Nano and in the emulator: 256 `uint16_t`, `0x0RGB`, with 4 bits
+for each of red, green and blue.
+
+```c fragment
+void *memory;
+size_t size;
+
+if (graphics_palette(d, &memory, &size) == OK)
+    ((uint16_t *)memory)[5] = 0xf80; /* number 5 is orange */
+```
+
 ### graphics_set_palette
 
 ```c fragment
@@ -728,7 +768,8 @@ Error graphics_set_palette(Device *d, unsigned first, unsigned count,
 ```
 
 Optional: `ERROR_NOT_SUPPORTED` where the palette is fixed. Changes `count` colors, starting at
-number `first`, at the next frame. The driver rounds them to what the hardware has.
+number `first`, at the next frame. The driver rounds them to what the hardware has, and writes them
+in the memory that [`graphics_palette`](#graphics_palette) gives.
 `ERROR_BAD_REQUEST` beyond the mode's colors.
 
 ### graphics_copy
