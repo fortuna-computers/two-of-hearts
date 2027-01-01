@@ -198,6 +198,13 @@ Each task adds its files.
   - The PNG is written with Python's `zlib`. Why: no new library.
   - The cursor is always drawn. Why: the same screen gives the same picture.
   - With kshell open it fails, as the other commands. `make screenshot` stays for that, and for a stuck kernel, in the emulator.
+- **2027-01-01, User tests compare pictures (14.12).** (Andre, Claude's picks.) A small test program, copied to `/tmp`, takes the screenshot and calculates a checksum, which the PC compares with that of the right picture. Why: about 0.3 s, an estimate, where the whole picture takes about 2 s, and the kernel doesn't change. The cost: a picture must be exactly right, pixel by pixel. Rejected: a call of `pc-link` that calculates it, code in the kernel only for tests; always sending the picture, slow once there are many. When it is wrong, the picture that was checked is sent, not a later one.
+  - What is compared are the colors that one sees, not their numbers in the palette.
+  - The right picture is calculated in Python, or is a PNG in `test/user/pictures/`, in git, for what can't be calculated.
+  - A wrong one: how many pixels differ, where the first is, and three files in `build/pictures/`: what came, what was expected, the differences in red.
+  - A new or changed stored picture: the session looks at it, copies it there and shows it to Andre, without waiting for his approval.
+  - In the text mode the PC draws and compares it, as in 14.11. The emulator uses the same program as the board.
+  - Left for the windows: comparing a part of the screen, and trying again until it is right. Nothing needs them yet.
 
 ## Measured on the cable (3.5.2 and 3.3, 2026-12-27)
 
