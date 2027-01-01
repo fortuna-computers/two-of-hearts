@@ -320,6 +320,11 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
 - **2026-12-31, `malloc`, from planning (8.2.2).** (Claude, in the plan; not discussed.)
   - The pages under `malloc` have a lock of their own. Why: `mallocng` takes and gives back large blocks outside its own lock.
   - What turns the kernel's `Error` into `errno` is in `core.1`, not `res2h.1`. Why: only files and POSIX need it; `malloc` has the single error `ENOMEM`.
+- **2027-01-01, `malloc`, as built (8.2.2).** (Claude.)
+  - Pages come from the smallest free stretch where they fit. Why: with the first one, as planned, a block of 1 MB went into the piece of 4 MB, and the next one of 3 MB needed another piece, which takes an area of memory protection.
+  - `assert` in `mallocng` has an empty `asm` before `a_crash`. Why: on RISC-V, GCC took `a_crash` for a trap without other effects, and left out the whole check of what was written past the end. To remember for other files of musl that count on `a_crash`.
+  - `mallocng`'s `glue.h` and `malloc.c` are only in `library/c/adapted/`. Why: its other files look first in their own folder.
+  - In `library/shared/calls.h` the calls of streams are `kernel_stream_open`, `_read` and `_close`. Why: `kernel/stream.h` has the plain names.
 - **2026-12-31, `core.1`, from planning (8.2.3).** (Claude, in the plan; not discussed.)
   - It is on `res2h` and `base2h`, no longer on the kernel's calls. 0, 1 and 2 are the streams of `b2h_program_input`, `_output` and `_error`, and closing one really closes it. Why: both libraries then write in order to one place, and the reader of a pipe must see its end.
   - `abort` and `assert` are in `res2h.1`. Why: our own programs want them without loading `core.1`, and they need only a stream.
