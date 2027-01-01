@@ -338,6 +338,13 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - `rename` between two devices is `EXDEV`, though the kernel could copy. Why: in POSIX it happens whole or not at all, and programs such as `mv` copy by themselves.
   - Each `FILE` always has its lock on. Why: the library can't see that a program starts a thread.
   - Two tasks: files, then `printf` with decimals. Why: each is about an hour's work and can be tested alone.
+- **2027-01-01, `core.1` with files, as built (8.2.3.1).** (Claude.)
+  - `error_to_errno` is a `switch` without `default`. Why: a new error of the kernel then doesn't compile until it has its `errno`.
+  - The number is reserved before the file is opened. Why: with none free, `fopen` must not create or empty the file.
+  - `core.1` is the only library linked with `--as-needed`. Why: for the others, a wrong list of libraries should be seen.
+  - A folder opened as a file is `EISDIR`, also only to read: after "wrong type", which is all that the kernel says, its folder is asked.
+  - `rename` asks the folder which file a name is (`id` and `device`), not `res_info`. Why: that one follows a link, so renaming a link onto its own file would do nothing.
+  - At the end of the program the list of open files is also tried for only 100 ms. Why: a thread in `fflush(NULL)` may hold it while it waits for a `FILE`.
 - **2026-12-31, Small choices of the C library, from planning (8.2).** (Andre, Claude's picks.) How the slices need each other was checked in the compiled files: they separate, and only small functions move (`frexp`, `scalbn`, `fmod`, `copysign`, `fabs` and six for wide texts are in `core`).
   - Text is always UTF-8: `setlocale` takes `"C"`, `"POSIX"` and `"C.UTF-8"`, all the same.
   - `printf` writes a file when its buffer is full, anything else at each line, and `stderr` at once.
