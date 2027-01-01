@@ -73,3 +73,10 @@ How it behaves: `doc/user/shell.md`. Each task of 11.10 adds its files.
   - `dbset` reads the word by kshell's rules, in code of its own. Why: kshell's is inside the kernel's commands.
   - `dbremove` of several keys removes all or none.
   - `kill` says nothing when the program ends in time, and takes several one after the other.
+- **2027-01-01, The commands for files, as built (11.10.3).** (Claude's, not discussed.)
+  - Replacing is found by trying: the copy runs without `replace`, and only "already exists" leads to the question. Why: the kernel already says what can't be copied, and nothing is looked at twice.
+  - Onto itself is found before the question by the paths, with the links at their ends followed. The cost: through a link to a folder in the middle, or in other capitals, `cp` asks and then says `bad request`.
+  - A "no", and replacing without a terminal, have the result 1.
+  - `cp` says the size by looking at the copy afterwards. Why: the job with the bytes is gone when the call returns.
+  - `cat` refuses to copy a file onto itself. Why: it would grow until no room is left.
+  - The test of Ctrl-C copies 16,000 small files, and only in the emulator. Why: the emulator copies 20 MB in 25 ms.
