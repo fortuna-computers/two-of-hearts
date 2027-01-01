@@ -2,14 +2,18 @@
 
 The standard C library for programs, in [shared libraries](platform.md#libraries) that the system has in `/rom/lib`. It
 is [musl](https://musl.libc.org) 1.2.5: its headers and its functions, with a few changed to use our kernel. It is
-being built in parts: this page says what is there now.
+being built in parts: this page says what is there now, and [what is left](#what-is-left).
 
 - [The libraries](#the-libraries)
+- [What is left](#what-is-left)
 - [What differs from standard C](#what-differs-from-standard-c)
 - [Memory](#memory)
 - [Files](#files)
 - [Formats and decimals](#formats-and-decimals)
 - [Mathematics](#mathematics)
+- [Time](#time)
+- [Locale](#locale)
+- [Random bytes and rounding](#random-bytes-and-rounding)
 - [When the program is wrong](#when-the-program-is-wrong)
 - [Descriptors](#descriptors)
 - [Errors](#errors)
@@ -29,7 +33,7 @@ being built in parts: this page says what is there now.
 |---|---|---|
 | `res2h.1` | | strings, memory and calculations, below, and [our own functions](../developer/res2h.md) |
 | `base2h.1` | `res2h.1` | [our own functions](../developer/b2h-folder.md), and the variables of `getenv` |
-| `core.1` | both | [files](#files), with `stdio.h`, and [`printf`, `scanf` and `strtod`](#formats-and-decimals) |
+| `core.1` | both | [files](#files), with `stdio.h`, [`printf`, `scanf` and `strtod`](#formats-and-decimals), [time](#time) and the [locale](#locale) |
 | `math.1` | `core.1`, `res2h.1` | [`math.h`](#mathematics), for `float` and `double` |
 | `soundfiles.1` | `res2h.1` | [sound files](../developer/soundfiles.md) |
 
@@ -40,7 +44,7 @@ musl's `getenv`, `setenv`, `putenv`, `unsetenv`, `clearenv` and `environ` (`src/
 
 | Header | |
 |---|---|
-| `string.h`, `strings.h` | All but `strcoll` and `strxfrm` |
+| `string.h`, `strings.h` | All; `strcoll` and `strxfrm` are in `core.1` |
 | `ctype.h` | All but the functions that end in `_l` of other locales: there is only one |
 | `errno.h` | `errno`, and `strerror`, `strerror_r` and `strsignal` of `string.h` |
 | `stdlib.h` | Ending, whole numbers from text (`strtol`, `atoi`), `abs`, `div`, `qsort`, `bsearch`, `rand`, `random`, `drand48`, UTF-8 (`mbtowc`, `wcstombs`) and [`malloc`](#memory), each with its companions, and `abort`. In `core.1`, decimals from text: `strtod`, `strtof`, `strtold`, `atof`, and the old `ecvt`, `fcvt` and `gcvt`. `getenv` and its companions are in `base2h.1` |
@@ -50,16 +54,32 @@ musl's `getenv`, `setenv`, `putenv`, `unsetenv`, `clearenv` and `environ` (`src/
 | `search.h` | All |
 | `wchar.h`, `uchar.h` | Only what turns UTF-8 into characters and back: `mbrtowc`, `wcrtomb`, `mbsrtowcs`, `btowc`, `mbrtoc16` and the like. In `core.1`, what it needs itself: `wcslen`, `wcsnlen`, `wcscmp`, `wcscpy`, `wcsncpy`, `wmemchr`, `wmemcpy` and `wmemset` |
 | `math.h` | In `math.1`, [all for `float` and `double`](#mathematics), but for the five that `core.1` needs itself and has: `frexp`, `scalbn`, `fmod`, `copysign` and `fabs`. What takes or gives a `long double`, and `nexttoward`, isn't there yet |
-| `fenv.h` | In `core.1`, all but `fesetround`, `feholdexcept`, `feupdateenv`, `fegetexceptflag` and `fesetexceptflag` |
 | `stdio.h` | In `core.1`, all but `popen`, `pclose`, `renameat`, `ctermid` and `cuserid` |
 | `stdio_ext.h` | In `core.1`, all |
+| `time.h`, `sys/time.h` | In `core.1`, [all but](#time) `timer_create` and its companions, `getdate` and `clock_getcpuclockid`; of `sys/time.h` only `gettimeofday` |
+| `locale.h`, `langinfo.h` | In `core.1`, [all](#locale) |
+| `fenv.h` | In `core.1`, [all](#random-bytes-and-rounding) |
+| `sys/random.h`, `unistd.h` | In `core.1`, only `getrandom` and `getentropy` |
 | `setjmp.h` | `setjmp`, `_setjmp`, `longjmp` and `_longjmp`, not `sigsetjmp` |
 
 All of musl's headers are there, so a program that calls anything else compiles, and the linker then says which function
 is missing.
 
 It takes 55 KB of a program's memory on the Nano, where its file has 70 KB, all with our own functions.
-`core.1` takes 45 KB, and its file has 55 KB. `math.1` takes 88 KB, and its file has 98 KB. Each running program has its own copy.
+`core.1` takes 59 KB, and its file has 72 KB. `math.1` takes 88 KB, and its file has 98 KB. Each running program has its own copy.
+
+## What is left
+
+Of standard C, these functions aren't there yet:
+
+| | Comes with |
+|---|---|
+| `math.h` for `long double`, and `complex.h` | 8.2.6 |
+| Wide characters: most of `wchar.h`, all of `wctype.h` | 8.2.7 |
+| `signal`, `raise`, `system`, `threads.h` | 8.3 |
+
+`test/pc/c17-functions.txt` has each of them by name. `stdatomic.h` isn't
+among musl's headers: it is the compiler's own.
 
 ## What differs from standard C
 
@@ -174,7 +194,46 @@ write, since it isn't a file. It takes 1.1 KB of stack; a further thread has 64 
   `lgamma`, `erf` and Bessel's (`j0`, `y0`) at most 4.
 - **`errno` isn't set**, as always in musl: `sqrt(-1)` is NaN and `log(0)` is minus infinity.
 - `lgamma` writes its sign in `signgam`, which all threads share: with several, use `lgamma_r`.
-- On the Nano the marks of `fenv.h`, such as `FE_INEXACT`, are only those of `float`.
+
+## Time
+
+`library/c/clock.c` has the clocks, on [`base2h`'s](../developer/b2h-clock.md), which keeps `/dev/clock` open. The calendar is musl's.
+
+| Clock | | Step |
+|---|---|---|
+| `CLOCK_REALTIME` | the date, in UTC. `time`, `gettimeofday` and `timespec_get` read it too | 1 us |
+| `CLOCK_MONOTONIC` | since the computer started. Setting the date doesn't change it | 1 us |
+| `CLOCK_PROCESS_CPUTIME_ID` | the processor time of the program, from [`/proc`](process.md#in-proc). `clock` reads it too, and gives -1 if it is unknown, or over 35 minutes on the Nano | 1 ms |
+
+- Any other clock is `EINVAL`.
+- **`clock_settime`** sets the computer's date, from 1970 to 9999.
+- **`nanosleep`** sleeps whole milliseconds, rounded up. A function of
+  [`process_on_signal`](process.md#being-interrupted) ends it early, with `EINTR` and the time left.
+- **`clock_nanosleep` until a date** (`TIMER_ABSTIME` with `CLOCK_REALTIME`) notices within a second that the date was set.
+
+On the Nano `clock_gettime` takes 75 to 90 us, and 1.4 ms for the processor time, so `clock` isn't for a loop.
+
+### The zone
+
+`localtime`, `mktime`, `strftime` and the like use, in this order:
+
+1. **`TZ`**, in POSIX's form: `BRT3`, `<-03>3`, or with summer time `CET-1CEST,M3.5.0,M10.5.0/3`. Summer time without its
+   dates has those of the United States. An empty `TZ`, or a name such as `America/Sao_Paulo`, is UTC, since there
+   are no files of zones.
+2. **The computer's [setting](system.md#the-time-zone)**, such as `-03:00`, which is then also the zone's name, in `%Z`. The
+   program reads it once, at the first use: a change counts for the programs that start later. What the kernel refuses is UTC.
+
+## Locale
+
+There is one, `C.UTF-8`: text in UTF-8, English names, and a point in decimals. `"C"`, `"POSIX"` and `""` are other names of it. For
+any other, `setlocale` and `newlocale` give NULL. `strcoll` compares as `strcmp`. `uselocale` always gives that one, and never
+`LC_GLOBAL_LOCALE`.
+
+## Random bytes and rounding
+
+- `getrandom` and `getentropy` read [`/dev/random`](system.md#devrandom), and never wait.
+- `fenv.h` is of the processor: on the Nano only `float` leaves marks, such as `FE_INEXACT`, and follows `fesetround`. `double` is
+  made in software: it leaves no marks and always rounds to the nearest. In the emulator `double` does both.
 
 ## When the program is wrong
 
@@ -369,6 +428,9 @@ objects: build once with `CCACHE_RECACHE=1 make`.
 - `test/kernel/c-math.c`, on both, starts `c-math.c`, which compares each function of `math.1` with about 40 numbers that
   `c-math.py` writes: mostly what Python and the PC's C library calculate. Each result that is too far is in the log, and
   then how long some functions take.
+- `test/kernel/c-time.c`, on both, starts `c-time.c`: dates in ten zones against what `c-time.py` gets from the PC's C library,
+  with each letter of `strftime`; the zone by setting; the clocks, sleeping, the locale, `fenv.h` and random bytes. The log
+  has the time that `clock_gettime` takes.
 - The log of `c-library` has the times: starting a program, dividing, sorting, `malloc`, `errno`, `putchar` and `fread`; and the most memory that
   `malloc` gives. That of `c-formats` has the time and the stack that `printf` takes.
 - `test/user/c-library.py`, on both: with the system's own `/rom`, the name of the function that crashed, and
@@ -397,4 +459,8 @@ objects: build once with `CCACHE_RECACHE=1 make`.
   to `/tmp`, since the board's `/rom` has no files of the tests.
 - `test/pc/library-names.sh`: what our libraries export is what their headers declare, `core.1` has all of
   `stdio.h` but a list of what comes later, and `math.1` and `core.1` have all of `math.h` but `long double`, each function once. A new library is one more line there.
+- `test/pc/library-names.sh`: what our libraries export is what their headers declare, and `core.1` has all of
+  `stdio.h` but a list of what comes later. A new library is one more line there.
+- `test/pc/c-library-names.sh`: each function of standard C is in one library, or in the list of what comes later,
+  `test/pc/c17-functions.txt`.
 - `test/pc/c-library.sh`: no call to Linux, the libraries in the image, and a program without its library.

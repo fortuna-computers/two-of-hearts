@@ -75,14 +75,15 @@ base2h.1_FILES := $(LIBRARY_SHARED) \
     $(addprefix $(MUSL)/src/env/,__environ.c getenv.c setenv.c putenv.c unsetenv.c clearenv.c)
 
 # The FILE of C, on descriptors, which are numbers for the kernel's streams; printf, scanf and strtod, and the little of
-# math.h and wchar.h that they need. intscan.c and shgetc.c are in res2h.1 too, where they never read a file.
+# math.h and wchar.h that they need; time, the one locale, and the marks of float.
+# intscan.c and shgetc.c are in res2h.1 too, where they never read a file.
 core.1_NEEDS := base2h.1 res2h.1
 core.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
-    $(addprefix library/c/,core.c errors.c descriptors.c names.c remove.c rename.c) \
+    $(addprefix library/c/,core.c errors.c descriptors.c names.c remove.c rename.c clock.c locale.c entropy.c) \
     $(addprefix library/c/adapted/,__fdopen.c __lockfile.c __randname.c __stdio_close.c __stdio_exit.c \
         __stdio_read.c __stdio_seek.c __stdio_write.c __stdout_write.c flockfile.c fmemopen.c fopen.c freopen.c \
         ftrylockfile.c funlockfile.c ofl.c open_memstream.c stderr.c stdin.c stdout.c tempnam.c tmpfile.c tmpnam.c \
-        floatscan.c strtod.c vfprintf.c vfscanf.c) \
+        floatscan.c strtod.c vfprintf.c vfscanf.c __tz.c) \
     $(addprefix $(MUSL)/src/stdio/,__fmodeflags.c __overflow.c __toread.c __towrite.c __uflow.c asprintf.c clearerr.c \
         dprintf.c ext.c ext2.c fclose.c feof.c ferror.c fflush.c fgetc.c fgetln.c fgetpos.c fgets.c fileno.c \
         fopencookie.c fprintf.c fputc.c fputs.c fread.c fscanf.c fseek.c fsetpos.c ftell.c fwrite.c getc.c \
@@ -94,7 +95,13 @@ core.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
     $(addprefix $(MUSL)/src/internal/,intscan.c shgetc.c) \
     $(addprefix $(MUSL)/src/math/,copysign.c fabs.c fmod.c frexp.c scalbn.c) \
     $(addprefix $(MUSL)/src/string/,wcscmp.c wcscpy.c wcslen.c wcsncpy.c wcsnlen.c wmemchr.c wmemcpy.c \
-        wmemset.c)
+        wmemset.c) \
+    $(addprefix $(MUSL)/src/time/,__month_to_secs.c __secs_to_tm.c __tm_to_secs.c __year_to_secs.c asctime.c \
+        asctime_r.c ctime.c ctime_r.c difftime.c gmtime.c gmtime_r.c localtime.c localtime_r.c mktime.c strftime.c \
+        strptime.c timegm.c) \
+    $(addprefix $(MUSL)/src/locale/,langinfo.c localeconv.c strcoll.c strxfrm.c strtod_l.c) \
+    $(addprefix $(MUSL)/src/fenv/,__flt_rounds.c fegetexceptflag.c feholdexcept.c fesetexceptflag.c fesetround.c \
+        feupdateenv.c)
 
 # For the Nano also what GCC calls to turn a long double into a double and back, for %Lf and strtold.
 core.1_FILES_riscv32 := library/c/long-double.c $(MUSL)/src/fenv/riscv32/fenv.S

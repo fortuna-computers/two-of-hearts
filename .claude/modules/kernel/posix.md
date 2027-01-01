@@ -21,6 +21,9 @@ How it works: `doc/internals/c-library.md`.
 | `library/c/abort.c`, `assert.c` | In `res2h.1`: a crash, and the line before it |
 | `third_party/musl/src/math/`, `MATH` in `library/files.mk` | `math.1`: unchanged, with the files that each processor has of its own |
 | `third_party/musl/src/fenv/` | In `core.1`: the marks and the rounding of each processor, which `math.1` asks |
+| `library/c/clock.c`, `locale.c`, `entropy.c` | In `core.1`: the clocks and sleeping, the one locale, and `getrandom` |
+| `library/c/adapted/__tz.c` | The zone, from `TZ` or the setting, without files of zones |
+| `test/pc/c17-functions.txt`, `c-library-names.sh` | The functions of standard C, and which task brings those that are left |
 | `library/c/long-double.c` | On the Nano: `long double` to `double` and back, from GCC's library |
 | `library/c/adapted/vfprintf.c`, `vfscanf.c`, `floatscan.c`, `floatscan.h`, `strtod.c` | `printf`, `scanf` and `strtod`, in `double` |
 | `library/c/remove.c`, `rename.c`, `names.h`, `names.c` | `remove` and `rename`, done to the folder, and the mark `read_only` |
@@ -222,6 +225,7 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
 - **Headers**: all of POSIX.1-2024's (a list from Claude's memory) but `stdatomic.h`, which GCC brings, `ndbm.h` and `devctl.h`. Of the functions above that involve the kernel, 19 aren't in musl's headers: the 9 `dbm_`, 5 new waiting calls (`sem_clockwait` and the like), the 3 for typed memory, `posix_devctl` and `posix_getdents`.
 - **Size**, for the P4 with `-Os`: `printf` alone is 28 KB, a small `grep` 39 KB; all of musl is 544 KB of code and data, its headers 450 KB.
 - **By part** (2026-12-31, the same musl, `-Os -fPIC`; object files added up, not linked or run; 554 KB in all). A core with strings, `ctype`, `stdlib`, `malloc` (the new one), `stdio` without wide characters, and time: 81 KB with what it pulls in, 4.5 KB of variables, and 26 KB of the compiler's routines, most of it for `long double` (13 KB would do for `double` and 64 bits): about 110 KB. Math: `float` and `double` 95 KB, `long double` 60, complex numbers 15; the `float` functions alone would be 46, since they use some of `double`. `iconv`: 144 KB, of which 133 are the tables for Chinese, Japanese and Korean. Regular expressions, wide characters and the rest of the text: about 56 KB. The core still has musl's Linux code, which ours replaces.
+- **`core.1` complete** (2027-01-01, 8.2.4, on the Nano): 56,390 bytes of code and 3,532 of variables, in a file of 72 KB. With the two libraries that it needs, 152 KB. A program with all three has 305 KB besides its own code, with its stack (64 KB) and the first piece for `malloc` (64 KB).
 - **The P4**: musl's `setjmp` and `longjmp` for 32-bit RISC-V use `double` registers, which the P4 lacks; with `fsw` and `flw` in place of `fsd` and `fld` it builds.
 - **Small compilers**: tcc, for x86-64, read 178 of 183 headers. The others need complex numbers (2) or Linux's own headers (3). vcc, the one chosen, reads 124, and 177 after four small changes to them (2026-12-30, `reports/9.2.md`, also with what else was learned for 8.2).
 

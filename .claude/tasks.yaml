@@ -123,11 +123,6 @@
       designed: true
       design: .claude/modules/kernel/posix.md
       subtasks:
-        - id: "8.2.4"
-          title: "Time, and the rest of `core`"
-          planned: true
-          model: opus
-          needs: ["8.2.3"]
         - id: "8.2.6"
           title: "`rare-math.1`: `long double` and complex numbers"
           planned: true

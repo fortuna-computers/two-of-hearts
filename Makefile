@@ -147,6 +147,7 @@ LIBRARIES_c-answer       := core.1 base2h.1 res2h.1
 LIBRARIES_c-average      := core.1 base2h.1 res2h.1
 LIBRARIES_c-printf       := core.1 base2h.1 res2h.1
 LIBRARIES_c-decimals     := core.1 base2h.1 res2h.1
+LIBRARIES_c-time         := core.1 base2h.1 res2h.1
 LIBRARIES_c-assert       := core.1 base2h.1 res2h.1
 LIBRARIES_c-math         := math.1 core.1 base2h.1 res2h.1
 LIBRARIES_library-res2h  := res2h.1
@@ -220,7 +221,7 @@ $(BUILD)/test/programs/soundfiles-xm-math.o $(NANO)/programs/soundfiles-xm-math.
 $(BUILD)/test/programs/soundfiles-xm-math.o $(NANO)/programs/soundfiles-xm-math.o: C_PROGRAM_CFLAGS += -fno-math-errno
 
 # What these compare with, such as: test/programs/c-arithmetic.py writes c-arithmetic.h.
-C_TABLES := c-arithmetic c-printf c-decimals c-math
+C_TABLES := c-arithmetic c-printf c-decimals c-math c-time
 $(C_TABLES:%=$(BUILD)/test/%.h): $(BUILD)/test/%.h: test/programs/%.py
 	@mkdir -p $(@D)
 	python3 $< > $@
@@ -305,7 +306,7 @@ SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
 SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/window.sh \
             test/pc/rom.sh test/pc/init.py test/pc/pc-link.py test/pc/pc-link-tool.sh test/pc/pc-link-files.py \
             test/pc/pc-link-run.sh test/pc/database-text.py test/pc/c-library.sh \
-            test/pc/library-names.sh
+            test/pc/library-names.sh test/pc/c-library-names.sh
 # Only with the small LIMITS. Run by test/small/memory.sh.
 MEASURED := $(BUILD)/test/small/memory
 KERNEL_WITHOUT_MAIN := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL))

@@ -1,0 +1,54 @@
+# The functions of standard C17, by header, for test/pc/c-library-names.sh. After the header, where each is: "here", in
+# exactly one library of the C library, or the task that brings it. That task changes its number to "here".
+# From annex B of N1570 (C11): C17 added no function. Left out: annex K, the macros, and stdatomic.h, which is the
+# compiler's.
+
+complex.h 8.2.6: cacos cacosf cacosl casin casinf casinl catan catanf catanl ccos ccosf ccosl csin csinf csinl ctan
+complex.h 8.2.6: ctanf ctanl cacosh cacoshf cacoshl casinh casinhf casinhl catanh catanhf catanhl ccosh ccoshf ccoshl
+complex.h 8.2.6: csinh csinhf csinhl ctanh ctanhf ctanhl cexp cexpf cexpl clog clogf clogl cabs cabsf cabsl cpow cpowf
+complex.h 8.2.6: cpowl csqrt csqrtf csqrtl carg cargf cargl cimag cimagf cimagl conj conjf conjl cproj cprojf cprojl
+complex.h 8.2.6: creal crealf creall
+ctype.h here: isalnum isalpha isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower
+ctype.h here: toupper
+fenv.h here: feclearexcept fegetexceptflag feraiseexcept fesetexceptflag fetestexcept fegetround fesetround fegetenv
+fenv.h here: feholdexcept fesetenv feupdateenv
+inttypes.h here: imaxabs imaxdiv strtoimax strtoumax
+inttypes.h 8.2.7: wcstoimax wcstoumax
+locale.h here: setlocale localeconv
+math.h here: acos acosf asin asinf atan atanf atan2 atan2f cos cosf sin sinf tan tanf acosh acoshf asinh asinhf atanh
+math.h here: atanhf cosh coshf sinh sinhf tanh tanhf exp expf exp2 exp2f expm1 expm1f frexpf ilogb ilogbf ldexp
+math.h here: ldexpf log logf log10 log10f log1p log1pf log2 log2f logb logbf modf modff scalbnf scalbln scalblnf cbrt
+math.h here: cbrtf fabsf hypot hypotf pow powf sqrt sqrtf erf erff erfc erfcf lgamma lgammaf tgamma tgammaf ceil
+math.h here: ceilf floor floorf nearbyint nearbyintf rint rintf lrint lrintf llrint llrintf round roundf lround
+math.h here: lroundf llround llroundf trunc truncf fmodf remainder remainderf remquo remquof copysignf nan nanf
+math.h here: nextafter nextafterf fdim fdimf fmax fmaxf fmin fminf fma fmaf
+math.h 8.2.6: acosl asinl atanl atan2l cosl sinl tanl acoshl asinhl atanhl coshl sinhl tanhl expl exp2l expm1l frexpl
+math.h 8.2.6: ilogbl ldexpl logl log10l log1pl log2l logbl modfl scalbnl scalblnl cbrtl fabsl hypotl powl sqrtl erfl
+math.h 8.2.6: erfcl lgammal tgammal ceill floorl nearbyintl rintl lrintl llrintl roundl lroundl llroundl truncl fmodl
+math.h 8.2.6: remainderl remquol copysignl nanl nextafterl nexttoward nexttowardf nexttowardl fdiml fmaxl fminl fmal
+math.h here: frexp scalbn fabs fmod copysign
+setjmp.h here: setjmp longjmp
+signal.h 8.3: signal raise
+stdio.h here: remove rename tmpfile tmpnam fclose fflush fopen freopen setbuf setvbuf fprintf fscanf printf scanf
+stdio.h here: snprintf sprintf sscanf vfprintf vfscanf vprintf vscanf vsnprintf vsprintf vsscanf fgetc fgets fputc
+stdio.h here: fputs getc getchar putc putchar puts ungetc fread fwrite fgetpos fseek fsetpos ftell rewind clearerr
+stdio.h here: feof ferror perror
+stdlib.h here: atof atoi atol atoll strtod strtof strtold strtol strtoll strtoul strtoull rand srand aligned_alloc
+stdlib.h here: calloc free malloc realloc abort atexit at_quick_exit exit getenv quick_exit bsearch qsort abs labs
+stdlib.h here: llabs div ldiv lldiv mblen mbtowc wctomb mbstowcs wcstombs
+stdlib.h 8.3: system
+string.h here: memcpy memmove strcpy strncpy strcat strncat memcmp strcmp strcoll strncmp strxfrm memchr strchr
+string.h here: strcspn strpbrk strrchr strspn strstr strtok memset strerror strlen
+threads.h 8.3: call_once cnd_broadcast cnd_destroy cnd_init cnd_signal cnd_timedwait cnd_wait mtx_destroy mtx_init
+threads.h 8.3: mtx_lock mtx_timedlock mtx_trylock mtx_unlock thrd_create thrd_current thrd_detach thrd_equal thrd_exit
+threads.h 8.3: thrd_join thrd_sleep thrd_yield tss_create tss_delete tss_get tss_set
+time.h here: clock difftime mktime time timespec_get asctime ctime gmtime localtime strftime
+uchar.h here: mbrtoc16 c16rtomb mbrtoc32 c32rtomb
+wchar.h 8.2.7: fwprintf fwscanf swprintf swscanf vfwprintf vfwscanf vswprintf vswscanf vwprintf vwscanf wprintf wscanf
+wchar.h 8.2.7: fgetwc fgetws fputwc fputws fwide getwc getwchar putwc putwchar ungetwc wcstod wcstof wcstold wcstol
+wchar.h 8.2.7: wcstoll wcstoul wcstoull wmemmove wcscat wcsncat wcscoll wcsncmp wcsxfrm wmemcmp wcschr wcscspn wcspbrk
+wchar.h 8.2.7: wcsrchr wcsspn wcsstr wcstok wcsftime
+wchar.h here: wcscpy wcsncpy wmemcpy wcscmp wmemchr wcslen wmemset btowc wctob mbsinit mbrlen mbrtowc wcrtomb
+wchar.h here: mbsrtowcs wcsrtombs
+wctype.h 8.2.7: iswalnum iswalpha iswblank iswcntrl iswdigit iswgraph iswlower iswprint iswpunct iswspace iswupper
+wctype.h 8.2.7: iswxdigit iswctype wctype towlower towupper towctrans wctrans

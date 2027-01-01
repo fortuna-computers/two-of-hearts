@@ -36,8 +36,8 @@ system/time_zone is "-03:00"
 ```
 
 It goes from `-12:00` to `+14:00`, always with the sign and two digits on each side, and counts at once: in `date`, in
-`ls`, and in the dates that a PC sees on the card. There is no summer time: change it by hand. If it is written in
-another way, the computer uses UTC, and the log says so.
+`ls`, and in the dates that a PC sees on the card. Ported programs use it too, from the next time that they start.
+There is no summer time: change it by hand. If it is written in another way, the computer uses UTC, and the log says so.
 
 ## The volume
 

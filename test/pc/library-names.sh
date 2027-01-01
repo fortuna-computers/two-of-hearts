@@ -60,7 +60,9 @@ check_library base2h.1 b2h_ 'library/base2h/program.h library/base2h/folder.h
     'environ __environ _environ ___environ getenv setenv putenv unsetenv clearenv __putenv __env_rm_add'
 check_library core.1 'descriptor_|error_to_' 'library/c/descriptors.h library/c/errors.h' \
     'library/c/core.c library/c/descriptors.c library/c/errors.c library/c/names.c library/c/remove.c
-    library/c/rename.c library/shared' 'remove rename'
+    library/c/rename.c library/c/clock.c library/c/locale.c library/c/entropy.c library/shared' \
+    'remove rename clock_gettime clock_getres clock_settime gettimeofday time timespec_get clock clock_nanosleep nanosleep
+    setlocale newlocale duplocale freelocale uselocale getrandom getentropy'
 
 # All of stdio.h, but for what comes later: this list gets shorter (8.3).
 later='popen pclose renameat ctermid cuserid'
@@ -89,8 +91,10 @@ check_names() {
 }
 check_names res2h.1 abort __assert_fail
 check_names core.1 strtod strtof strtold atof ecvt fcvt gcvt frexp scalbn fmod copysign fabs wcslen wcsnlen wcscmp wcscpy \
-    wcsncpy wmemchr wmemcpy wmemset
-check_names core.1 feclearexcept feraiseexcept fetestexcept fegetround
+    wcsncpy wmemchr wmemcpy wmemset \
+    asctime_r ctime_r gmtime_r localtime_r timegm strptime strftime_l tzset tzname timezone daylight \
+    nl_langinfo nl_langinfo_l strcoll_l strxfrm_l strtod_l strtof_l strtold_l \
+    feclearexcept feraiseexcept fetestexcept fegetround fesetround fegetenv fesetenv __flt_rounds
 check_names math.1 signgam __signgam __lgamma_r __rem_pio2_large __rsqrt_tab # the last four for rare-math.1
 for name in abort __assert_fail; do
     exported '' "$BUILD/lib/core.1" | grep -qxF "$name" && fail "core.1 has $name, which is in res2h.1"
