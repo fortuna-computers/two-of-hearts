@@ -253,9 +253,18 @@ static void test_gaps(void)
     for (int i = 0; i < STREAMS; i++)
         CHECK(thread_create("writer", run_writer, NULL, 8192, PRIORITY_NORMAL));
     while (atomic_load(&writers) > 0) {
-        CHECK(device_begin(d) == OK);
-        CHECK(disk_read(d, atomic_load(&sectors_read) % 65536, SECTORS, sectors) == OK);
-        device_end(d);
+        /* A card that stops answering fails the test once, and the writers still finish. */
+        Error e = device_begin(d);
+        if (e == OK) {
+            e = disk_read(d, atomic_load(&sectors_read) % 65536, SECTORS, sectors);
+            device_end(d);
+        }
+        CHECK(e == OK);
+        if (e != OK) {
+            while (atomic_load(&writers) > 0)
+                thread_sleep(10);
+            break;
+        }
         atomic_fetch_add(&sectors_read, SECTORS);
     }
     CHECK(value_of("notes") == AUDIO_VOICES / 2);

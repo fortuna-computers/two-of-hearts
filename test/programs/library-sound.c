@@ -191,8 +191,12 @@ static int note_by_bytes(int which)
 static int wrong_notes(void)
 {
     B2hNotes *notes;
+    Error e = ERROR_TOO_MANY_OPEN;
 
-    NEED(b2h_sound_notes_open(&notes) == OK);
+    /* Right after too_many: the place of one that was closed is free only a little later. */
+    for (int i = 0; i < 1000 && (e = b2h_sound_notes_open(&notes)) == ERROR_TOO_MANY_OPEN; i++)
+        pause_ms(1);
+    NEED(e == OK);
     NEED(b2h_sound_notes_instrument(notes, (B2hInstrument)-1) == ERROR_BAD_REQUEST);
     NEED(b2h_sound_notes_instrument(notes, (B2hInstrument)(B2H_BEEP + 1)) == ERROR_BAD_REQUEST);
     NEED(b2h_sound_notes_play(notes, -1, 100) == ERROR_BAD_REQUEST);

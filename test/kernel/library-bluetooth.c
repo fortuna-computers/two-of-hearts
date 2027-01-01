@@ -190,10 +190,24 @@ static void test_list(void)
     forget_all();
 }
 
+/* The driver was told, and what was nearby is forgotten. */
+static bool is_radio_off(void)
+{
+    lock(&radio_lock);
+    bool off = !radio.on;
+    unlock(&radio_lock);
+    lock(&bluetooth_lock);
+    off = off && !nearby_peers_first;
+    unlock(&bluetooth_lock);
+    return off;
+}
+
 static void test_radio(void)
 {
     run_for("r", "0", OK);
     CHECK(part_says("on", false));
+    WAIT_SOON(is_radio_off()); /* or else the next may come before it, and the radio stays on */
+    CHECK(is_radio_off());
     run_for("r", "1", OK);
     CHECK(part_says("on", true));
     WAIT_SOON(radio_has(0));

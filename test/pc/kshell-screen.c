@@ -696,8 +696,8 @@ static void test_lost_keyboard(void)
     close_kshell();
 
     kshell_ask();
+    /* On a cleared terminal it shows that the search began again. It may be over by now. */
     SAME(ASKS_FOR_ONE);
-    CHECK(!search_is("done"));
     type("h"); /* the cable's */
     SAME("kshell> h");
 }

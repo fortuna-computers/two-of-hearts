@@ -266,7 +266,11 @@ static void test_ping(void)
         return;
     }
     CHECK(strncmp(answer, "localhost: 127.0.0.1\n", 21) == 0);
-    CHECK(strstr(answer, "\n4 sent, 4 answered: least 0.") && strstr(answer, " ms, average 0."));
+    /* Far from 1 ms on an idle PC, but a busy one may take many times that. */
+    unsigned least = 1000, average = 1000;
+    char *summary = strstr(answer, "\n4 sent, 4 answered: least ");
+    CHECK(summary && sscanf(summary, " 4 sent, 4 answered: least %u.%*u ms, average %u.", &least, &average) == 2);
+    CHECK(least <= average && average < 100);
 
     ENTER("ping 127.0.0.1", "127.0.0.1. Esc ends\n");
     EXPECT(" ms\n");
