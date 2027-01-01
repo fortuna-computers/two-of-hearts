@@ -102,6 +102,7 @@ library-file-flags = $(if $(filter third_party/% library/c/adapted/%,$<),-w,-Wal
 OUR_LIBRARY_CFLAGS := $(filter-out -Ikernel -Ilibrary,$(PROGRAM_CFLAGS:-Og=-Os)) -nostdinc \
                       -iquote library -iquote library/shared -iquote kernel
 library-is-ours = $(filter library/res2h/% library/base2h/% library/soundfiles/% library/shared/folder-key.c kernel/%,$<)
+library-decoder-flags = $(if $(filter $(LIBRARY_DECODERS),$<),-O2 $(LIBRARY_DECODER_INCLUDES))
 # The files of library $(1) for processor $(2), and the object of each in folder $(3).
 library-files   = $($(1)_FILES) $($(1)_FILES_$(2))
 library-objects = $(addprefix $(3)/lib/objects/$(1)/,$(addsuffix .o,$(basename $(call library-files,$(1),$(2)))))
@@ -121,7 +122,7 @@ endef
 define library-object-rule
 $(1)/lib/objects/$(4)/%.o: %.$(5) Makefile library/files.mk | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
 	@mkdir -p $$(@D)
-	$(3) $$(if $$(library-is-ours),$$(OUR_LIBRARY_CFLAGS) $$(call musl-headers,$(1),$(2)),$$(LIBRARY_CFLAGS) \
+	$(3) $$(if $$(library-is-ours),$$(OUR_LIBRARY_CFLAGS) $$(library-decoder-flags) $$(call musl-headers,$(1),$(2)),$$(LIBRARY_CFLAGS) \
 	    $$(library-file-flags) -Ilibrary/c/adapted -I$(MUSL)/arch/$(2) -I$(MUSL)/arch/generic \
 	    -I$(MUSL)/src/include -I$(MUSL)/src/internal -I$(1)/lib/include -I$(MUSL)/include) -MMD -MP -c -o $$@ $$<
 endef
@@ -148,6 +149,9 @@ LIBRARIES_soundfiles-source := res2h.1
 LIBRARIES_library-program := base2h.1 res2h.1
 LIBRARIES_library-folders := base2h.1 res2h.1
 LIBRARIES_try-folders     := base2h.1 res2h.1
+LIBRARIES_soundfiles-mp3    := soundfiles.1 res2h.1
+LIBRARIES_soundfiles-speed  := soundfiles.1 res2h.1
+LIBRARIES_soundfiles-mp3-source := res2h.1
 C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_library-% LIBRARIES_soundfiles-% LIBRARIES_try-%,$(.VARIABLES)))
 # -fno-builtin: these tests are of the library's functions, not of what GCC does in their place.
 C_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS)) -nostdinc -fno-builtin
@@ -160,6 +164,12 @@ $(4)/c-start.o: library/c/start.c Makefile | $(1)/lib/include/bits/alltypes.h $(
 	@mkdir -p $$(@D)
 	$(3) $$(C_PROGRAM_CFLAGS) -iquote library/shared -iquote kernel $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
 endef
+
+# This one has mp3.c inside.
+$(BUILD)/test/programs/soundfiles-mp3-source.o $(NANO)/programs/soundfiles-mp3-source.o: \
+    C_PROGRAM_CFLAGS += $(LIBRARY_DECODER_INCLUDES)
+
+$(BUILD)/test/programs/soundfiles-speed.o $(NANO)/programs/soundfiles-speed.o: test/sound-files/happy-adventure.mp3
 
 # The numbers that c-arithmetic compares with.
 C_ARITHMETIC := $(BUILD)/test/c-arithmetic.h
@@ -545,13 +555,13 @@ nano-programs: $(NANO_PROGRAMS)
 nano-libraries: $(LIBRARY_NAMES:%=$(NANO)/lib/%)
 
 # In lib/small, those for the image of /rom. addr2line needs the others.
-$(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h library/base2h library/soundfiles library/shared $(MUSL) $(COMPILER_RT) -type f) $(wildcard kernel/*.h) kernel/error.c
+$(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h library/base2h library/soundfiles library/shared third_party/minimp3 $(MUSL) $(COMPILER_RT) -type f) $(wildcard kernel/*.h) kernel/error.c
 	@mkdir -p $(NANO)/lib/small
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-libraries && \
 	    for name in $(LIBRARY_NAMES); do riscv32-esp-elf-strip -g -o $(NANO)/lib/small/$$name $(NANO)/lib/$$name || exit 1; done
 	@touch $@
 
-$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] test/programs/*.py test/libraries/*.[ch] library/*.[ch] kernel/*.h) library $(NANO)/lib.made
+$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] test/programs/*.py test/sound-files/*.mp3 test/libraries/*.[ch] library/*.[ch] kernel/*.h) library $(NANO)/lib.made
 	@rm -rf $(NANO)/programs && mkdir -p $(NANO)/programs
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-programs && mkdir $(NANO)/programs/small && \
 	    for file in $(NANO)/programs/*.prog $(NANO)/programs/*.1; do riscv32-esp-elf-strip -o $(NANO)/programs/small/$${file##*/} $$file || exit 1; done

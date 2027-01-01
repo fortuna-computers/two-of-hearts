@@ -196,6 +196,7 @@ graphics-nano:text-960 test/nano/graphics.c             fresh
 graphics-nano:text-800 test/nano/graphics.c             fresh
 sound               test/nano/sound.c                   fresh
 audio-speed         test/nano/audio-speed.c             fresh
+soundfiles-speed    test/nano/soundfiles-speed.c        fresh
 rtc                 test/nano/rtc.c                     reset
 rtc:set             test/nano/rtc.c                     fresh
 rtc:kept            test/nano/rtc.c                     restarted

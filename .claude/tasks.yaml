@@ -246,12 +246,6 @@
 - id: "10"
   title: Program libraries
   subtasks:
-    - id: "10.3"
-      title: "MP3 files: minimp3 and our reader, brought from Ace of Clubs (`sdk/mp3`)"
-      designed: true
-      design: .claude/modules/kernel/audio.md
-      planned: true
-      needs: ["10.2"]
     - id: "10.4"
       title: "MOD files: micromod and our reader, brought from Ace of Clubs (`sdk/mod`)"
       designed: true

@@ -104,8 +104,8 @@ The 16 MB are divided by `platform/nano/partitions.csv`, the same for the OS and
 
 - The kernel must fit in its 2 MB, or the build fails. That limit is a decision of Andre's: don't
   enlarge the partition, ask.
-- Each build packs the image, the OS from `rom/` and the tests from what `test/make-rom.sh`
-  makes, and fails if it doesn't fit. `make nano-flash` writes both the kernel and the image.
+- Each build packs the image from `rom/`, and fails if it doesn't fit. The board's tests run with this
+  same image: what `test/make-rom.sh` makes is only for the PC. `make nano-flash` writes both the kernel and the image.
 - The image is only read by [`platform_rom_read`](platform.md#platform_rom_read), and never
   mapped into memory: while a part of the flash is mapped, each write to the flash stops both
   cores.

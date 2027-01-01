@@ -7,7 +7,7 @@ There is no SDK yet: programs are compiled in this repository, as its test progr
 - [res2h.h](res2h.md): opens, reads and changes anything by its path: files, folders, settings and devices
 - [b2h-program.h](b2h-program.md): the program itself: its input, output, variables and current folder
 - [b2h-folder.h](b2h-folder.md): folders and links
-- [soundfiles](soundfiles.md): reads sound files: WAV and MIDI
+- [soundfiles](soundfiles.md): reads sound files: WAV, MP3 and MIDI
 
 ## The libraries
 

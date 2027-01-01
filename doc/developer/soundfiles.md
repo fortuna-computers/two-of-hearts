@@ -4,6 +4,7 @@
 It is in `/rom/lib`, and its code is in `library/soundfiles/`. For now it reads:
 
 - WAV, through [`wavfile.h`](#wavfileh): samples, for [`/dev/audio/data`](../internals/audio.md#devaudiodata).
+- MP3, through [`mp3.h`](#mp3h): samples too.
 - MIDI (`.mid`), through [`midifile.h`](#midifileh): notes, for
   [`/dev/audio/midi`](../internals/audio.md#devaudiomidi).
 
@@ -12,6 +13,7 @@ It is in `/rom/lib`, and its code is in `library/soundfiles/`. For now it reads:
 - [A whole program](#a-whole-program)
 - [wavfile.h](#wavfileh)
 - [midifile.h](#midifileh)
+- [mp3.h](#mp3h)
 
 ## Using it
 
@@ -252,3 +254,67 @@ Files of kind 0 (one track) and 1 (several, played together), up to 65,535 track
 
 `ERROR_SOUND_FORMAT`: not a MIDI file; kind 2, which has several songs; time counted in the frames of a film; or no
 tracks.
+
+## mp3.h
+
+```c fragment
+typedef struct Mp3File Mp3File;
+
+typedef struct {
+    uint32_t rate;   /* 8000 to 48000 */
+    int channels;    /* 1 or 2 */
+    uint32_t frames; /* only an estimate if `exact` is false */
+    int kbps;        /* the average; of the first frame if the file doesn't say */
+    bool vbr, exact;
+} Mp3Info;
+```
+
+- `Error mp3_open(const char *path, Mp3File **file, Mp3Info *info)`: opens a file and finds its first frame. `info`
+  can be NULL. After an error, `*file` is NULL.
+- `Error mp3_open_memory(const void *from, size_t size, Mp3File **file, Mp3Info *info)`: the same for an MP3 in memory.
+  NULL for `from` is `ERROR_BAD_REQUEST`.
+- `Error mp3_read(Mp3File *file, int16_t *to, size_t frames, size_t *got)`: as `wavfile_read`: up to `frames` frames
+  into `to`, and `ERROR_STREAM_END` with none left.
+- `Error mp3_seek(Mp3File *file, uint32_t frame)`: the next read begins at about `frame` (see
+  [Length and seek](#length-and-seek)); past `frames` is `frames`. It reads the file, so it can return an error of it:
+  the next read then goes on from the new place.
+- `uint32_t mp3_tell(const Mp3File *file)`: the frame that the next read begins at, counted from the last seek.
+- `void mp3_close(Mp3File *file)`: closes the file and frees the reader. NULL does nothing.
+
+The decoder is [minimp3](https://github.com/lieff/minimp3) (lieff, CC0), unchanged, in `third_party/minimp3/`.
+
+### What it costs
+
+- **Stack:** decoding takes about 18 KB. A program's main thread has 64 KB; a thread started to read an MP3 needs at
+  least 32 KB. On the Nano, a program that only opened and read one had used 21 KB in all.
+- **Memory:** about 28 KB for each open file. The file is read in pieces of up to 16 KB, never whole.
+- **Time**, on the Nano (2027-01-01, music of 44,100 Hz stereo, read from `/tmp`): 5% of one core; 4 ms to open; and
+  1.7 ms for the slowest read of 1,024 frames, which play for 23 ms.
+
+### What it reads
+
+MPEG-1, MPEG-2 and MPEG-2.5 layer III (8,000 to 48,000 Hz), mono, stereo and joint stereo. Layers I and II aren't
+read. The rate and the channels are those of the first frame; a later frame with another number of channels is
+skipped.
+
+- **Tags:** an ID3v2 tag at the start, and an ID3v1 or APEv2 tag at the end, are skipped. Their text isn't read.
+- **Junk:** bytes that aren't a frame are skipped. A file cut in the middle of a frame gives its whole frames and ends
+  without an error.
+- **Silence:** what the encoder added at the start and the end isn't removed, so a song has some tens of
+  milliseconds of silence at each end.
+
+`ERROR_SOUND_FORMAT`: no frame of layer III in the first 64 KB after the tags.
+
+### Length and seek
+
+With a Xing or `Info` header in the first frame (most encoders write one), `frames` is the header's number of MP3
+frames times their size (1,152 frames in MPEG-1, 576 in MPEG-2 and 2.5), and `exact` is true. The frame with the header
+has no sound and isn't given. Without one, `frames` is estimated from the size of the file and the first frame's
+bitrate, which is right if the bitrate doesn't change; `exact` is false. `kbps` is the average from the header's number
+of bytes, when it has one.
+
+A read may give a little more than `frames`, so read until `ERROR_STREAM_END`. A file that was cut gives fewer.
+
+`mp3_seek` uses the header's table when it has one, and a proportion of the file otherwise. A frame of an MP3 needs the
+ones before it, so a seek starts three frames early and drops what can't be decoded: the place is right to within a
+couple of MP3 frames (about 50 ms). A seek to 0 is exact.

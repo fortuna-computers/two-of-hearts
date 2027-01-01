@@ -46,7 +46,8 @@ check_library() {
 }
 
 check_library res2h.1 res2h_ library/res2h/res2h.h 'library/res2h library/shared kernel/error.c'
-check_library soundfiles.1 'wavfile_|midifile_' 'library/soundfiles/wavfile.h library/soundfiles/midifile.h' \
+check_library soundfiles.1 'wavfile_|midifile_|mp3_' \
+    'library/soundfiles/wavfile.h library/soundfiles/midifile.h library/soundfiles/mp3.h' \
     'library/soundfiles library/shared'
 check_library base2h.1 b2h_ 'library/base2h/program.h library/base2h/folder.h' \
     'library/base2h library/shared third_party/musl/src/env' \

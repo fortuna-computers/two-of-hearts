@@ -151,6 +151,7 @@ Code that runs in the program, in `library/`. Of `beep.h` a program gets only wh
 - [res2h.h](../developer/res2h.md): opens, reads and changes anything by its path. It is a shared library, `res2h.1`
 - [wavfile.h](../developer/soundfiles.md#wavfileh): reads a WAV file, in the shared library `soundfiles.1`
 - [midifile.h](../developer/soundfiles.md#midifileh): reads a MIDI file, message by message, in the same library
+- [mp3.h](../developer/soundfiles.md#mp3h): reads an MP3 file, in the same library
 - [beep.h](audio.md#beeph): a short beep
 
 ### Other headers

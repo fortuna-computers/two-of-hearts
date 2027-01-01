@@ -57,8 +57,11 @@ How it works: `doc/internals/audio.md`.
 | `library/soundfiles/source.h`, `source.c` | A file or a block of memory, for all the readers. Hidden |
 | `library/soundfiles/wavfile.h`, `wavfile.c` | The WAV reader |
 | `library/soundfiles/midifile.h`, `midifile.c` | The reader of `.mid` files: tracks, time, the jump |
+| `library/soundfiles/mp3.h`, `mp3.c`, `third_party/minimp3/` | The MP3 reader, and its decoder |
 | `test/kernel/soundfiles.c`, `test/programs/soundfiles-wav.c`, `soundfiles-midi.c`, `soundfiles-source.c`, `soundfiles.h` | Its tests, by programs. Only in the emulator |
-| `test/sound-files/` | Real files for them, in `/rom/sounds` of the tests' image |
+| `test/programs/soundfiles-mp3.c`, `soundfiles-mp3-source.c`, `soundfiles-need.h` | The MP3 reader's tests |
+| `test/sound-files/` | Real files for them, in `/rom/sounds` of the tests' image, with where each comes from |
+| `test/nano/soundfiles-speed.c`, `test/programs/soundfiles-speed.c` | The time of the decoders on the board |
 
 ## Decisions
 
@@ -199,6 +202,8 @@ How it works: `doc/internals/audio.md`.
   - Data with the top bit on, and a first byte `F1` to `F6` or `F8` to `FE`, make the track wrong. A cut track ends at its last whole event, for the length too.
   - Over 65,535 tracks is `ERROR_SOUND_FORMAT`. Without `info`, opening doesn't go through the song, since only the length needs it.
   - Measured on the Nano: a file of 4,000 KB opens, one of exactly 4 MB is `ERROR_NO_MEMORY`, since `malloc` needs a piece larger than the block. The limits of MOD and XM will meet the same.
+
+- **2027-01-01, Reading MP3 files (10.3).** (Claude's.) Unlike WAV's, `mp3_seek` reads the file, so it returns an error of it, and reading goes on from the new place. An error while reading is returned before what was read with it is decoded, and nothing is lost. The board's speed test carries its music inside the program, since the board's `/rom` has no files of the tests. Measured there: 5% of one core.
 
 - **2026-12-30, The settings (7.14.5).** (Claude's.) Behavior: `doc/internals/audio.md`.
   - `rate` and `channels` aren't listed without a speaker. Why: a value that is listed and gives `ERROR_GONE` would make `cat /dev/audio/settings` fail.
