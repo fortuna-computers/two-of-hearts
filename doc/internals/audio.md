@@ -361,7 +361,8 @@ click.
 
 A program plays by writing the bytes of MIDI messages: `90 3C 50` starts middle C (3C) on channel 1, at
 loudness 50 (hexadecimal). The bytes can be cut anywhere. Each stream has its own 16 channels; `n` is the
-channel, from 0.
+channel, from 0. To play a `.mid` file, a program reads its messages with
+[`midifile.h`](../developer/soundfiles.md#midifileh).
 
 | Message | |
 |---|---|

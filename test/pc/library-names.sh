@@ -42,7 +42,8 @@ check_library() {
 }
 
 check_library res2h.1 res2h_ library/res2h/res2h.h 'library/res2h library/shared kernel/error.c'
-check_library soundfiles.1 'wavfile_' library/soundfiles/wavfile.h 'library/soundfiles library/shared'
+check_library soundfiles.1 'wavfile_|midifile_' 'library/soundfiles/wavfile.h library/soundfiles/midifile.h' \
+    'library/soundfiles library/shared'
 
 if [ $failed -eq 0 ]; then echo 'RESULT: ok'; else echo 'RESULT: failed'; fi
 exit $failed

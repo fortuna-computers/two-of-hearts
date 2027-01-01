@@ -45,14 +45,14 @@ static void put(Blob *b, const void *data, size_t n)
     b->n += n;
 }
 
-static void put16(Blob *b, unsigned value)
+static inline void put16(Blob *b, unsigned value)
 {
     const uint8_t bytes[2] = { (uint8_t)value, (uint8_t)(value >> 8) };
 
     put(b, bytes, 2);
 }
 
-static void put32(Blob *b, uint32_t value)
+static inline void put32(Blob *b, uint32_t value)
 {
     put16(b, value & 0xffff);
     put16(b, value >> 16);
@@ -63,12 +63,12 @@ typedef struct {
     int extensible;
 } Format;
 
-static Format pcm(unsigned channels, unsigned bits, unsigned rate)
+static inline Format pcm(unsigned channels, unsigned bits, unsigned rate)
 {
     return (Format){ 1, channels, rate, bits, channels * (bits / 8), 0 };
 }
 
-static void put_format(Blob *b, Format f)
+static inline void put_format(Blob *b, Format f)
 {
     put(b, "fmt ", 4);
     put32(b, f.extensible ? 40 : 16);
@@ -87,7 +87,7 @@ static void put_format(Blob *b, Format f)
     }
 }
 
-static Blob riff(void)
+static inline Blob riff(void)
 {
     Blob b = { 0 };
 
@@ -98,7 +98,7 @@ static Blob riff(void)
 }
 
 /* RIFF, "fmt " and "data", with `size` as the size of the second, and `n` bytes of it. */
-static Blob make(Format f, const void *data, size_t n, uint32_t size)
+static inline Blob make(Format f, const void *data, size_t n, uint32_t size)
 {
     Blob b = riff();
 
@@ -110,7 +110,7 @@ static Blob make(Format f, const void *data, size_t n, uint32_t size)
 }
 
 /* A new file with this content. */
-static Error put_file(const char *path, const void *content, size_t size)
+static inline Error put_file(const char *path, const void *content, size_t size)
 {
     Block *b;
     Error e = res2h_block_open(path, OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY, &b);

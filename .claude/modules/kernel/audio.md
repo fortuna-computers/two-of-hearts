@@ -56,7 +56,9 @@ How it works: `doc/internals/audio.md`.
 |---|---|
 | `library/soundfiles/source.h`, `source.c` | A file or a block of memory, for all the readers. Hidden |
 | `library/soundfiles/wavfile.h`, `wavfile.c` | The WAV reader |
-| `test/kernel/soundfiles.c`, `test/programs/soundfiles-wav.c`, `soundfiles-source.c`, `soundfiles.h` | Its tests, by programs. Only in the emulator |
+| `library/soundfiles/midifile.h`, `midifile.c` | The reader of `.mid` files: tracks, time, the jump |
+| `test/kernel/soundfiles.c`, `test/programs/soundfiles-wav.c`, `soundfiles-midi.c`, `soundfiles-source.c`, `soundfiles.h` | Its tests, by programs. Only in the emulator |
+| `test/sound-files/` | Real files for them, in `/rom/sounds` of the tests' image |
 
 ## Decisions
 

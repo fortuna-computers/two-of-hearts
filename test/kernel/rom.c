@@ -12,7 +12,7 @@
 
 /* In the main folder, besides tree_content: 4095.bin, 4096.bin, 4097.bin, 300000.bin, A.txt,
  * a.txt, settings.toml, sorting, settings, lib and programs, which is empty in the emulator. */
-#define MORE 11
+#define MORE 12
 #define LARGE 300000
 #define SECOND INT64_C(1000000)
 
@@ -231,14 +231,14 @@ static void test_threads(void)
     CHECK(file_close(file) == OK);
 }
 
-static unsigned count_programs(void)
+static unsigned count_files(const char *path)
 {
     char name[NAME_SIZE];
     unsigned count = 0;
     FileInfo info;
     Folder *folder;
 
-    CHECK(tree_open_folder(v, "programs", &folder) == OK);
+    CHECK(tree_open_folder(v, path, &folder) == OK);
     while (folder_next(folder, name, &info) == OK && name[0])
         count++;
     folder_close(folder);
@@ -253,7 +253,8 @@ static void test_verify(void)
     PartCounts counts;
 
     /* 1000 in many, and all the others. */
-    CHECK(read_value("files") == TREE_CONTENTS + MANY + MORE + 16 + count_programs());
+    CHECK(read_value("files") == TREE_CONTENTS + MANY + MORE + 16 + count_files("programs") +
+                                     count_files("sounds"));
     snprintf(expected, sizeof expected, "%u files, all good", (unsigned)read_value("files"));
     CHECK(part_action_run(part, part_action_find(part, "verify"), NULL, 0, answer,
                           sizeof answer) == OK);

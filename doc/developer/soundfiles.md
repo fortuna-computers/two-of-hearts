@@ -1,13 +1,17 @@
 # soundfiles: sound files
 
-`soundfiles.1` is the library that reads sound files, and gives a program their samples. It only reads: playing is the
-program's, by writing what it reads to [`/dev/audio/data`](../internals/audio.md#devaudiodata). For now it reads only
-WAV, through [`wavfile.h`](#wavfileh). It is in `/rom/lib`, and its code is in `library/soundfiles/`.
+`soundfiles.1` is the library that reads sound files. It only reads: playing is the program's, by writing what it gives.
+It is in `/rom/lib`, and its code is in `library/soundfiles/`. For now it reads:
+
+- WAV, through [`wavfile.h`](#wavfileh): samples, for [`/dev/audio/data`](../internals/audio.md#devaudiodata).
+- MIDI (`.mid`), through [`midifile.h`](#midifileh): notes, for
+  [`/dev/audio/midi`](../internals/audio.md#devaudiomidi).
 
 - [Using it](#using-it)
 - [What holds for all formats](#what-holds-for-all-formats)
 - [A whole program](#a-whole-program)
 - [wavfile.h](#wavfileh)
+- [midifile.h](#midifileh)
 
 ## Using it
 
@@ -21,18 +25,18 @@ More on [building a program](README.md#building-it).
 
 ## What holds for all formats
 
-- **A file or a block of memory.** Both give the same samples. A block of memory isn't copied: it must stay until the
+- **A file or a block of memory.** Both give the same. A block of memory isn't copied: it must stay until the
   close.
 - **Full paths only**, as in `res2h`, such as `/sd/song.wav`.
-- **Samples are of 16 bits, with a sign.** A *frame* has one sample for each channel, the left one first, so a read of
-  `frames` frames needs room for `frames * channels` samples.
-- **The end** is `ERROR_STREAM_END`, as in a stream: a read with some frames left gives those, with `OK`, and the
-  next one the error. So a player is a loop `while (... == OK)`.
+- **Samples are of 16 bits, with a sign**, in all but MIDI, which has none. A *frame* has one sample for each channel,
+  the left one first, so a read of `frames` frames needs room for `frames * channels` samples.
+- **The end** is `ERROR_STREAM_END`, as in a stream: a read of samples with some frames left gives those,
+  with `OK`, and the next one the error. So a player is a loop `while (... == OK)`.
 - **Errors** are returned as an `Error`, and `res2h_error_text` gives their text. A file that isn't sound, or is of a
   kind that isn't read, is `ERROR_SOUND_FORMAT`. The others are those of opening and reading a file, such as
   `ERROR_FILE_NOT_FOUND`, and `ERROR_NO_MEMORY`.
-- **A read that fails halfway** gives what came before, with `OK`, and the error comes with the next read. After that,
-  the reader goes on from where it was.
+- **A read of samples that fails halfway** gives what came before, with `OK`, and the error comes with the next read.
+  After that, the reader goes on from where it was.
 - **Several files can be open at once.** One of them is used by one thread at a time.
 
 ## A whole program
@@ -131,3 +135,120 @@ Of a file with more than two channels it gives the first two; `file_channels` sa
 `ERROR_SOUND_FORMAT`: not a WAV; no `fmt ` or `data` part, or `data` before `fmt `; a header that is cut short; no
 channels, or a size of frame that doesn't match them; another encoding, such as ADPCM or 12 bits; another rate; or a
 frame of more than 4 KB.
+
+## midifile.h
+
+A `.mid` has no samples: it has MIDI messages, such as "start this note", each with its time. The reader gives them one
+by one; the program waits for the time of each, and writes it as it is to
+[`/dev/audio/midi`](../internals/audio.md#devaudiomidi).
+
+```c fragment
+typedef struct MidiFile MidiFile;
+
+typedef struct {
+    int tracks;
+    uint32_t length_ms; /* to the last end of a track */
+} MidiFileInfo;
+
+typedef struct {
+    uint32_t when_ms;     /* from the start of the song */
+    const uint8_t *bytes; /* whole, with its first byte */
+    size_t size;
+} MidiMessage;
+```
+
+- `Error midifile_open(const char *path, MidiFile **file, MidiFileInfo *info)`: loads the file whole, up to 4 MB, and
+  closes it. Over that: `ERROR_FILE_TOO_BIG`. On the Nano the last few KB before 4 MB are `ERROR_NO_MEMORY`, since
+  [`malloc`](../internals/c-library.md#memory) has no piece that large. `info` can be NULL, which is faster, since the
+  length is found by going through the song. After an error, `*file` is NULL.
+- `Error midifile_open_memory(const void *from, size_t size, MidiFile **file, MidiFileInfo *info)`: the same for a file
+  in memory, of any size. NULL for `from` is `ERROR_BAD_REQUEST`.
+- `Error midifile_next(MidiFile *file, MidiMessage *message)`: the next message of all the tracks together. `bytes` is
+  good until the next call with this `file`. With none left: `ERROR_STREAM_END`.
+- `Error midifile_seek(MidiFile *file, uint32_t ms)`: [the jump](#the-jump).
+- `void midifile_close(MidiFile *file)`: frees all. NULL does nothing.
+
+### Playing one
+
+It plays the file whose path is its argument. Each wait is counted from the start of the song, and not from the message
+before: otherwise the small delays would add up.
+
+```c
+#include "res2h/res2h.h"
+#include "soundfiles/midifile.h"
+
+/* Microseconds since the computer started. */
+static int64_t now(Database *clock)
+{
+    int64_t us = 0;
+
+    res2h_db_get_int(clock, "uptime", &us);
+    return us;
+}
+
+int main(int argc, char **argv)
+{
+    MidiFile *song;
+    MidiMessage message;
+    Database *clock;
+    Stream *notes;
+    Error e;
+
+    if (argc < 2 || midifile_open(argv[1], &song, NULL) != OK)
+        return 1;
+    if (res2h_db_open("/dev/clock", OPEN_READ, &clock, NULL, 0) != OK)
+        return 2;
+    if (res2h_stream_open("/dev/audio/midi", OPEN_WRITE, &notes, 0) != OK)
+        return 3;
+
+    int64_t start = now(clock);
+
+    while ((e = midifile_next(song, &message)) == OK) {
+        int64_t due = start + message.when_ms * INT64_C(1000), at = now(clock);
+
+        if (due > at)
+            res2h_wait(NULL, 0, (uint32_t)((due - at) / 1000)); /* only a sleep */
+        if (res2h_stream_write(notes, message.bytes, message.size, NULL, FOREVER) != OK)
+            break;
+    }
+    res2h_stream_close(notes); /* lets go the notes that still sound */
+    res2h_db_close(clock);
+    midifile_close(song);
+    return e == ERROR_STREAM_END ? 0 : 4;
+}
+```
+
+### The jump
+
+`midifile_seek` goes to the time `ms`. So that the music sounds there as if it had played until then, the next calls of
+`midifile_next` first give what was set before, all with `ms` as their time:
+
+1. The messages from `F0` to `F7`, in their order, since they may be
+   [instruments of the file's own](../internals/audio.md#a-programs-own-instrument). One that resets everything
+   (`F0 7E id 09 01 F7`) is given too, but nothing from before it.
+2. For each channel, what was set of: bank, instrument, volume, expression, pedal, how far a bend goes, and the bend.
+
+Then come the messages from `ms` on. Past the end there are none, and a jump to 0 gives only what is at 0.
+
+- **The notes that sound** are the program's to silence, before it goes on: `Bn 120 0` on each channel. To go back, the
+  better message is the reset, `F0 7E 7F 09 01 F7`: it silences too, and undoes what the song sets only after `ms`,
+  which the jump doesn't know.
+- **The notes that began before `ms`** aren't given, only their ends, which do nothing.
+- **The player's clock** moves too: in the program above, `start` becomes the time of the jump less `ms`.
+- **`ERROR_NO_MEMORY`**: there was no room for the list of the messages from `F0`. The file is then as if just opened.
+
+### What it reads
+
+Files of kind 0 (one track) and 1 (several, played together), up to 65,535 tracks.
+
+- **All the messages from `8n` to `En`** are given, with their first byte also where the file leaves it out. What the
+  synthesizer does with them: [MIDI messages](../internals/audio.md#midi-messages).
+- **Messages from `F0` to `F7`** are given up to 256 bytes. Longer ones, and those that the file has in pieces, are
+  skipped. So are texts and all else that isn't to be played.
+- **Changes of tempo** count for all the tracks, and are already in `when_ms`.
+- **At the same time**, the messages of the first track come first.
+- **A track that is cut short or wrong** ends there, and the others go on.
+- **Times over 49 days** stay at the largest number.
+
+`ERROR_SOUND_FORMAT`: not a MIDI file; kind 2, which has several songs; time counted in the frames of a film; or no
+tracks.

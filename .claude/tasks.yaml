@@ -270,13 +270,6 @@
       planned: true
       model: opus
       needs: ["10.3"]
-    - id: "10.6"
-      title: "MIDI files (`.mid`): a library of our own that reads them, new"
-      designed: true
-      design: .claude/modules/kernel/audio.md
-      planned: true
-      model: opus
-      needs: ["10.2"]
     - id: "10.7"
       title: "`audiofile`: finds the format of a sound file and reads any of WAV, MP3, MOD and XM through one interface, brought from Ace of Clubs (`sdk/audiofile`)"
       designed: true

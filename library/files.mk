@@ -40,7 +40,7 @@ res2h.1_FILES := $(LIBRARY_SHARED) \
         mbrtowc.c mbsinit.c mbsnrtowcs.c mbsrtowcs.c mbstowcs.c mbtowc.c wcrtomb.c wcsnrtombs.c wcsrtombs.c \
         wcstombs.c wctob.c wctomb.c)
 
-soundfiles.1_FILES := $(LIBRARY_SHARED) $(addprefix library/soundfiles/,source.c wavfile.c)
+soundfiles.1_FILES := $(LIBRARY_SHARED) $(addprefix library/soundfiles/,source.c wavfile.c midifile.c)
 soundfiles.1_NEEDS := res2h.1
 
 res2h.1_FILES_x86_64  := $(addprefix $(MUSL)/src/setjmp/x86_64/,setjmp.s longjmp.s)

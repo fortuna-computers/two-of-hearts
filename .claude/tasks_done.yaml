@@ -1174,3 +1174,7 @@
   title: "`soundfiles.1` begins, the library for sound files, with WAV, brought from Ace of Clubs (`sdk/wav`)"
   parent: "10"
   done: 2027-01-01
+- id: "10.6"
+  title: "MIDI files (`.mid`): a library of our own that reads them, new"
+  parent: "10"
+  done: 2027-01-01

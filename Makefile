@@ -143,6 +143,7 @@ LIBRARIES_library-res2h  := res2h.1
 LIBRARIES_library-paths  := res2h.1
 LIBRARIES_try-res2h      := res2h.1
 LIBRARIES_soundfiles-wav    := soundfiles.1 res2h.1
+LIBRARIES_soundfiles-midi   := soundfiles.1 res2h.1
 LIBRARIES_soundfiles-source := res2h.1
 C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_library-% LIBRARIES_soundfiles-% LIBRARIES_try-%,$(.VARIABLES)))
 # -fno-builtin: these tests are of the library's functions, not of what GCC does in their place.
@@ -313,7 +314,7 @@ $(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made $(LIBRARIES_BUILT) FORCE
 $(BUILD)/rom-table.h: $(BUILD)/test/kernel/rom.img ;
 $(BUILD)/test-build/test/kernel/rom.o: $(BUILD)/rom-table.h
 
-$(BUILD)/test/rom.made: test/make-rom.sh rom/settings/system $(BUILD)/test/programs/user-test.1
+$(BUILD)/test/rom.made: test/make-rom.sh rom/settings/system $(wildcard test/sound-files/*) $(BUILD)/test/programs/user-test.1
 	test/make-rom.sh $(@D)/rom $(BUILD)/test/programs/user-test.1
 	@touch $@
 

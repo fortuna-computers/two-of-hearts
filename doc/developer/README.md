@@ -5,7 +5,7 @@ How to write programs for Two of Hearts, in C.
 There is no SDK yet: programs are compiled in this repository, as its test programs are.
 
 - [res2h.h](res2h.md): opens, reads and changes anything by its path: files, folders, settings and devices
-- [soundfiles](soundfiles.md): reads sound files, such as WAV
+- [soundfiles](soundfiles.md): reads sound files: WAV and MIDI
 
 ## The libraries
 

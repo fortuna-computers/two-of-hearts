@@ -9,6 +9,7 @@ library=$(realpath "$2")
 rm -rf "$1"
 mkdir -p "$1"
 system_settings=$(realpath "$(dirname "$0")/../rom/settings/system")
+sound_files=$(realpath "$(dirname "$0")/sound-files")
 cd "$1"
 
 # Every file has the first bytes of this one, which are tree_byte of file-tests.h.
@@ -48,6 +49,9 @@ printf '[sound]\n# In percent\nvolume = 70\n' >settings.toml
 mkdir settings # for test/kernel/settings.c
 printf '# How loud\nvolume = 70\nlist = [1, 2]\n\n[window]\n# In pixels\nwidth = 640\nheight = 480\n' >settings/test
 cp "$system_settings" settings/system # the real one, for test/kernel/system-time-zone.c
+mkdir sounds # for the tests of soundfiles.1
+cp "$sound_files"/* sounds
+rm sounds/README.md
 mkdir lib
 cp "$library" lib/both.1
 head -c 600 "$library" >lib/torn.1 # damaged

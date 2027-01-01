@@ -1,14 +1,18 @@
 /* What soundfiles.1 hides: source.c, and what wavfile does with an error of the file's stream, which no real file
- * gives on demand. So the two files are compiled into this program, which doesn't use the library, with a read that
- * fails when told. test/kernel/soundfiles.c starts it, as soundfiles-wav. */
+ * gives on demand; and a jump of midifile without memory. So these files are compiled into this program, which doesn't
+ * use the library, with a read and a realloc that fail when told. test/kernel/soundfiles.c starts it, as soundfiles-wav. */
 #include "soundfiles.h"
 
 static Error failing_read(Stream *stream, void *to, size_t size, size_t *got, uint32_t limit_ms);
+static void *failing_realloc(void *old, size_t size);
 
 #define res2h_stream_read failing_read
 #include "soundfiles/source.c"
 #include "soundfiles/wavfile.c"
 #undef res2h_stream_read
+#define realloc failing_realloc
+#include "soundfiles/midifile.c"
+#undef realloc
 
 #define PATH "/tmp/soundfiles-source.wav"
 
@@ -32,6 +36,13 @@ static Error failing_read(Stream *stream, void *to, size_t size, size_t *got, ui
     if (fails_with != OK)
         good_bytes -= *got;
     return e;
+}
+
+static bool no_memory;
+
+static void *failing_realloc(void *old, size_t size)
+{
+    return no_memory ? NULL : realloc(old, size);
 }
 
 static void fail_after(size_t bytes, Error e)
@@ -116,11 +127,40 @@ static int load(void)
     return 0;
 }
 
+/* A jump without memory for its list: the song is at its start, and the next jump works. */
+static int jump(void)
+{
+    /* At 0 and 1 ms a message from F0, at 2 ms an instrument. */
+    static const uint8_t song[] = "MThd\0\0\0\6\0\0\0\1\1\xf4MTrk\0\0\0\x0f"
+                                  "\0\xf0\2\x7d\xf7" "\1\xf0\3\x7d\1\xf7" "\1\xc0\5";
+    MidiFile *f;
+    MidiMessage m;
+
+    NEED(midifile_open_memory(song, sizeof song - 1, &f, NULL) == OK);
+    for (int i = 0; i < 2; i++)
+        NEED(midifile_next(f, &m) == OK);
+    no_memory = true;
+    NEED(midifile_seek(f, 2) == ERROR_NO_MEMORY);
+    no_memory = false;
+    for (uint32_t i = 0; i < 3; i++)
+        NEED(midifile_next(f, &m) == OK && m.when_ms == i);
+    NEED(midifile_next(f, &m) == ERROR_STREAM_END);
+
+    const size_t sizes[] = { 3, 4, 2 };
+    NEED(midifile_seek(f, 2) == OK);
+    for (int i = 0; i < 3; i++)
+        NEED(midifile_next(f, &m) == OK && m.when_ms == 2 && m.size == sizes[i]);
+    NEED(midifile_next(f, &m) == ERROR_STREAM_END);
+    midifile_close(f);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     switch (argc > 1 ? argv[1][0] : 0) {
     case 'e': return errors();
     case 'l': return load();
+    case 'j': return jump();
     case 'w':
         LOG("waiting");
         sleep_ms(300);

@@ -208,7 +208,9 @@ objects: build once with `CCACHE_RECACHE=1 make`.
 - `test/kernel/library-paths.c`, on both: what `res2h` does by path and what it creates, with
   `test/programs/library-paths.c`.
 - `test/user/library.py`, on both: the try-out programs, such as `test/programs/try-res2h.c`.
-- `test/kernel/soundfiles.c`, only in the emulator: `soundfiles.1`, with `test/programs/soundfiles-wav.c`; and
-  what it hides, with `soundfiles-source.c`, which has its files compiled in and a read that fails when told.
+- `test/kernel/soundfiles.c`, only in the emulator: `soundfiles.1`, with `test/programs/soundfiles-wav.c` and
+  `soundfiles-midi.c`, which reads the real files of `test/sound-files/`, in `/rom/sounds` of the tests' image; and
+  what it hides, with `soundfiles-source.c`, which has its files compiled in, and a read and a `realloc` that fail when
+  told.
 - `test/pc/library-names.sh`: what our libraries export is what their headers declare. A new library is one more line there.
 - `test/pc/c-library.sh`: no call to Linux, the libraries in the image, and a program without its library.
