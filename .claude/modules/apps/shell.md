@@ -38,3 +38,11 @@ How it behaves: `doc/user/shell.md`. Each task of 11.10 adds its files.
   - `cp`, `mv`, `rm`, `mkdir`, `cat` take several paths. Why: wildcards give them.
   - `env -d NAME` removes a variable.
   - On "stop" the shell asks all its children to stop, those in the background too, so that `do init stop` leaves nothing.
+- **2027-01-01, As built (11.10.1).** (Claude's, not discussed.)
+  - After a program the pty's `lines` and `echo` are put back too, not only before the next one. Why: the prompt reads whole lines from the pty, and after a program that crashed in single keys it read nothing. 11.10.2 changes what the prompt needs.
+  - What the shell itself says goes to `error`. Why: the output then has only what the programs write.
+  - All the commands of a line are found, and its wildcards, before any file is opened. Why: a mistake in the name must not empty the file after `>`.
+  - Without a terminal the input is read byte by byte. Why: a program in a script can then read the lines after its own.
+  - The result is 1 for a line that can't run, or whose last program crashed or was stopped. Why: -1 and the like could be a program's own, as in the terminal.
+  - Each child's end is also taken with `b2h_process_wait`. Why: the library would keep it for as long as the shell runs.
+  - `echo` takes 53 ms on the Nano, from Enter to the next prompt, most of it starting the second copy; `cd`, inside the shell, 10 ms.
