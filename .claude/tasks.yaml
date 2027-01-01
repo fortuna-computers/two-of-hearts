@@ -106,6 +106,10 @@
           needs: ["7.30.2"]
     - id: "7.31"
       title: "Turning the computer off, in `/dev/power`: closes all that is open, as a restart does, and doesn't start again"
+      designed: true
+      design: .claude/modules/kernel/system.md
+      planned: true
+      model: opus
       needs: ["9.1.9"]
     - id: "7.32"
       title: "A program gives something that it has open, such as a connection, to another that already runs"
@@ -345,6 +349,8 @@
     - id: "14.11"
       title: "PC tool: screenshots, from `/dev/screen/screenshot`"
       designed: true
+      planned: true
+      model: sonnet
       needs: ["3.5.3.3", "14.9.3"]
     - id: "14.12"
       title: User tests compare pictures; the board does it by itself and sends one only when it is wrong

@@ -56,3 +56,9 @@ The small devices, in one module: `/dev/clock`, `/dev/power`, `/dev/random`, `/d
   - `thread_own_name` is the Nano's `running_thread_name`, now for the whole kernel. Why: two functions for one thing.
   - In the kernel's stack a write to `/dev/log` takes 2,920 bytes on the Nano, less than the deepest call known (`process.md`, "Small choices of the handles").
 - **2026-12-30, `system` subscribes to the time zone in the start, and its thread only waits (7.10.3).** (Claude.) Why: the zone is read once at the start, after the subscription, so no change is lost and a bad one is logged once. Rejected: the thread subscribes, as in the plan, which reads it twice.
+- **2027-01-01, Turning off shows a message (7.31).** (Andre chose the message; the rest Claude's picks, Andre agreed.) `off` in `/dev/power` ends the programs and saves the settings and the cards, as a restart. Then the Nano, which can't cut its own power, shows "You can turn off the power now." and nothing runs any more; the reset button or the power starts it again. Rejected: a dark monitor and deep sleep (Claude's proposal), as a PC does.
+  - The Nano freezes everything with its drivers running, and shows the message with the calls for a crash, as `format` does. Why: the video goes on by itself, without the threads and drivers; after its driver has stopped nothing can be shown.
+  - No key starts it again. Why: the keyboard is frozen too.
+  - The emulator ends, as with Ctrl-C, without a message. Why: it has no power to cut.
+  - Kshell's `off` doesn't ask, as `restart`. The PC tool has no command for it.
+  - A new function of the platform, `platform_power_off`. Why: what comes after the saving is all that differs.
