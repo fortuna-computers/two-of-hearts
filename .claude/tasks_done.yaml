@@ -1190,3 +1190,7 @@
   title: "`base2h`: keyboard and mouse"
   parent: "9.1"
   done: 2027-01-01
+- id: "9.1.5"
+  title: "`base2h`: settings"
+  parent: "9.1"
+  done: 2027-01-01

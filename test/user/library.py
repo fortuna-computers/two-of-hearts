@@ -42,3 +42,12 @@ def test_folders(computer):
     text = check_try_out(computer, "try-folders", "/")
     for line in ("/ has:", "  tmp  folder  0 bytes"):
         check(any(x.startswith(line) for x in text.splitlines()), f"{line!r} in what it wrote: {text}")
+
+
+def test_settings(computer):
+    """Leaves the count as it starts: on the board it is on the user's card."""
+    check_try_out(computer, "try-settings", "reset")
+    for run in (1, 2):
+        text = check_try_out(computer, "try-settings")
+        check(f"This is run {run}." in text.splitlines(), f"run {run}: {text}")
+    check_try_out(computer, "try-settings", "reset")

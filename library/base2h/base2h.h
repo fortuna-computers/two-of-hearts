@@ -8,5 +8,6 @@
 #include "keyboard.h"
 #include "mouse.h"
 #include "program.h"
+#include "settings.h"
 
 #endif

@@ -24,6 +24,8 @@ tab is 4
 
 Without a card, everything has its default, and saving says `no card to save the settings on`.
 
+A program reads and saves its settings by itself, such as with [`b2h_settings_get_int`](../developer/b2h-settings.md).
+
 ## The time zone
 
 The computer uses UTC until you say how far your time is from it. In Brazil:
