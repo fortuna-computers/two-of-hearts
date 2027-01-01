@@ -1,12 +1,12 @@
-/* base2h, by programs that use the library: test/programs/library-program.c, library-folders.c, library-input.c and
- * library-small.c. What it exports: test/pc/library-names.sh. */
+/* base2h, by programs that use the library: test/programs/library-program.c, library-folders.c, library-input.c,
+ * library-small.c and library-whole.c. What it exports: test/pc/library-names.sh. */
 #include "program-tests.h"
 
 #include "input/key.h"
 #include "input/layout.h"
 
-static void *folders_program, *input_program, *small_program;
-static size_t folders_size, input_size, small_size;
+static void *folders_program, *input_program, *small_program, *whole_program;
+static size_t folders_size, input_size, small_size, whole_size;
 
 static void run(const void *file, size_t size, const char *letter, const char *more, const char **env,
                 const char *folder)
@@ -83,6 +83,7 @@ void kernel_main(void)
     folders_program = program_file("library-folders", &folders_size);
     input_program = program_file("library-input", &input_size);
     small_program = program_file("library-small", &small_size);
+    whole_program = program_file("library-whole", &whole_size);
     put("/tmp/library-program.prog", program, program_size);
     for (int i = 0; i < 2; i++) { /* the second time, all has been there once */
         size_t before = settled_memory();
@@ -99,6 +100,7 @@ void kernel_main(void)
             run_input(letter, NULL);
         for (const char *letter = "c\0u\0r\0l\0"; *letter; letter += 2)
             run_small(letter, NULL);
+        run(whole_program, whole_size, "", NULL, NULL, NULL); /* every function is there */
         if (i > 0)
             check_memory(before);
     }

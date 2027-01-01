@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "../res2h/res2h.h"
+#include "changes.h"
 #include "error-words.h"
 #include "key-text.h"
 #include "waiting.h"
@@ -55,16 +56,6 @@ Error b2h_wifi_search_open(B2hWifiSearch **search)
     return OK;
 }
 
-/* Waits for the first message, if there is a limit, and takes all that there are. */
-static Error take_changes(Stream *changes, uint32_t limit_ms)
-{
-    Error e = res2h_stream_read(changes, NULL, 0, NULL, limit_ms);
-
-    while (e == OK)
-        e = res2h_stream_read(changes, NULL, 0, NULL, 0);
-    return e == ERROR_TIME_LIMIT ? OK : e;
-}
-
 /* ERROR_NOT_FOUND: it has just gone. */
 static Error read_network(Database *nearby, B2hWifiNetwork *network)
 {
@@ -112,14 +103,7 @@ Error b2h_wifi_search_list(B2hWifiSearch *search, B2hWifiNetwork *list, int most
     Error e;
 
     *count = 0;
-    if (!search->listed) {
-        e = take_changes(search->changes, 0);
-    } else {
-        /* A first read of its own, to tell a limit that passed from a change. */
-        e = res2h_stream_read(search->changes, NULL, 0, NULL, limit_ms);
-        if (e == OK)
-            e = take_changes(search->changes, 0);
-    }
+    e = changes_take(search->changes, search->listed ? limit_ms : 0);
     if (e != OK)
         return e;
     search->listed = true;

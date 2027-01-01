@@ -2,7 +2,8 @@
 
 The module `bluetooth` turns the radio on, searches for keyboards and mice, pairs them, remembers them, and shows it all
 in `/dev/bluetooth`. A paired keyboard types as any other, in [`/dev/keyboard/events`](input.md). It is in
-`kernel/bluetooth/`, above a driver of [bluetooth.h](drivers.md#bluetoothh).
+`kernel/bluetooth/`, above a driver of [bluetooth.h](drivers.md#bluetoothh). A program may use
+[`base2h`](../developer/b2h-bluetooth.md) instead.
 
 On the Nano a paired keyboard works as any other. A mouse only connects: nothing reads its movement yet.
 

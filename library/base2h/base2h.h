@@ -4,6 +4,7 @@
 #ifndef BASE2H_H
 #define BASE2H_H
 
+#include "bluetooth.h"
 #include "clock.h"
 #include "communication.h"
 #include "folder.h"

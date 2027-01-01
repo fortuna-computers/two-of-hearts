@@ -227,11 +227,6 @@
       designed: true
       design: .claude/design.md
       subtasks:
-        - id: "9.1.13"
-          title: "`base2h`: Bluetooth"
-          planned: true
-          model: sonnet
-          needs: ["9.1.12"]
         - id: "9.1.15"
           title: "`base2h`: a function that says that a program started with the kernel's call is a child too, for `waitpid` of the POSIX library"
           designed: true

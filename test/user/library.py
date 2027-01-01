@@ -127,6 +127,19 @@ def test_wifi_list(computer):
     check(end == Ended("stopped", None), f"it ends by the stop: {end}")
 
 
+def test_bluetooth_list(computer):
+    """Only the lists: pairing needs a keyboard that waits for it. The search takes 15 s, so it is stopped."""
+    if "bluetooth" not in [entry.name for entry in computer.list("/dev")]:
+        return
+    check_try_out(computer, "try-bluetooth", "paired")
+    computer.write_file("/tmp/try-bluetooth.prog", program_file("try-bluetooth"))
+    program = computer.start_program("/tmp/try-bluetooth.prog", pipes=("output",))
+    program.wait_output(" near:\n", soon())
+    program.ask_to_stop()
+    end = program.wait(soon())
+    check(end == Ended("stopped", None), f"it ends by the stop: {end}")
+
+
 def test_small(computer):
     text = check_try_out(computer, "try-small")
     check(len([x for x in text.splitlines() if " UTC, up for " in x]) == 5, f"5 times: {text}")

@@ -1250,3 +1250,7 @@
   title: "A program gives something that it has open, such as a connection, to another that already runs"
   parent: "7"
   done: 2027-01-01
+- id: "9.1.13"
+  title: "`base2h`: Bluetooth"
+  parent: "9.1"
+  done: 2027-01-01
