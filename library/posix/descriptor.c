@@ -20,7 +20,7 @@ static int open_folder(const char *path, int flags)
     Error e = b2h_folder_open(path, &folder);
 
     if (e != OK)
-        return result_of(e);
+        return result_of_folder(e);
     b2h_folder_close(folder);
 
     int way = flags & O_ACCMODE;
@@ -37,7 +37,14 @@ static bool is_link(const char *path)
     return b2h_file_info(path, &info) == OK && info.type == B2H_LINK;
 }
 
-static int open_path(const char *path, int flags)
+/* The marks that the permissions of a new file ask for. Not what most files have, which costs nothing. */
+static bool has_marks(mode_t mode)
+{
+    return (mode & (S_IWUSR | S_IXUSR)) != S_IWUSR;
+}
+
+/* mode: only with O_CREAT. */
+static int open_path(const char *path, int flags, mode_t mode)
 {
     char full[FOLDER_PATH_SIZE];
     const size_t length = strlen(path);
@@ -56,28 +63,57 @@ static int open_path(const char *path, int flags)
     if (flags & O_DIRECTORY || (flags & O_ACCMODE) == O_SEARCH)
         return open_folder(full, flags);
 
+    mode = mode_of_new(mode);
+
+    const bool gets_marks = flags & O_CREAT && has_marks(mode) && !res2h_exists(full);
     int number = descriptor_open(full, flags);
 
-    return number < 0 && errno == EISDIR ? open_folder(full, flags) : number;
+    if (number < 0)
+        return errno == EISDIR ? open_folder(full, flags) : -1;
+    if (gets_marks && chmod(full, mode) < 0) { /* who has it open may write all the same */
+        const int error = errno;
+
+        descriptor_close(number);
+        return failed(error);
+    }
+    return number;
 }
 
-/* The permissions, the third argument, are ignored until there is chmod (8.3.1.2). */
+/* The third argument of open. */
+static mode_t mode_from(int flags, va_list more)
+{
+    return flags & O_CREAT ? va_arg(more, mode_t) : 0;
+}
+
 PUBLIC int open(const char *path, int flags, ...)
 {
-    return open_path(path, flags);
+    va_list more;
+
+    va_start(more, flags);
+
+    const mode_t mode = mode_from(flags, more);
+
+    va_end(more);
+    return open_path(path, flags, mode);
 }
 
 PUBLIC int openat(int folder, const char *path, int flags, ...)
 {
+    va_list more;
+
+    va_start(more, flags);
+
+    const mode_t mode = mode_from(flags, more);
+
+    va_end(more);
     if (folder == AT_FDCWD || *path == '/' || !*path)
-        return open_path(path, flags);
+        return open_path(path, flags, mode);
     return descriptor_flags(folder) < 0 ? -1 : failed(ENOTSUP);
 }
 
 PUBLIC int creat(const char *path, mode_t mode)
 {
-    (void)mode;
-    return open_path(path, O_WRONLY | O_CREAT | O_TRUNC);
+    return open_path(path, O_WRONLY | O_CREAT | O_TRUNC, mode);
 }
 
 PUBLIC int close(int number)

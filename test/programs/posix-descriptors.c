@@ -141,7 +141,7 @@ static void opening(void)
     CALL_OURS("-1 ENOTSUP", openat(folder, "none", O_RDONLY));
     MUST(close(folder) == 0);
 
-    MUST(make_link("link", "file"));
+    MUST(symlink("file", "link") == 0);
     CALL(open("link", O_RDONLY | O_NOFOLLOW));
     CALL(file = open("link", O_RDONLY));
     MUST(close(file) == 0 && remove("link") == 0);

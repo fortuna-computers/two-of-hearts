@@ -113,9 +113,10 @@ core.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
 
 # POSIX, for ported programs. library/posix/names.txt has what it exports.
 posix.1_NEEDS := core.1 base2h.1 res2h.1
-posix.1_FILES := $(LIBRARY_SHARED) \
-    $(addprefix library/posix/,begin.c path.c descriptor.c pipe.c own.c) \
-    $(addprefix $(MUSL)/src/misc/,getopt.c getopt_long.c getsubopt.c basename.c dirname.c) \
+posix.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
+    $(addprefix library/posix/,begin.c path.c descriptor.c pipe.c own.c stat.c folder.c listing.c link.c) \
+    $(addprefix $(MUSL)/src/misc/,getopt.c getopt_long.c getsubopt.c basename.c dirname.c get_current_dir_name.c) \
+    $(addprefix $(MUSL)/src/dirent/,scandir.c alphasort.c) \
     $(addprefix $(MUSL)/src/unistd/,sleep.c usleep.c)
 
 # For the Nano also what GCC calls to turn a long double into a double and back, for %Lf and strtold.

@@ -2,6 +2,7 @@
 #include "c-library-tests.h"
 
 #include "fs.h"
+#include "memory-cards.h"
 
 static void test_descriptors(void)
 {
@@ -35,11 +36,42 @@ static void measure_descriptors(void)
                  (int)(time_program("posix-descriptors", each[i].letter, 5) - nothing));
 }
 
+static void card_in(void)
+{
+    OpenResource *open = NULL;
+
+    put_in(&cards[0]);
+    WAIT_SOON(resolver_open("/sd", OPEN_READ, &open) == OK);
+    CHECK(open != NULL);
+    resolver_close(open);
+}
+
+static void test_files(void)
+{
+    use_program("posix-files");
+    for (int i = 0; i < 2; i++) {
+        size_t before = settled_memory();
+
+        check_works("c", NULL, NULL);
+        check_works("p", NULL, NULL);
+        check_works(NULL, NULL, NULL);
+        if (i > 0)
+            check_memory(before);
+    }
+    check_works("m", "/tmp", NULL);
+    check_works("m", "/sd", NULL);
+}
+
 void kernel_main(void)
 {
+    make_card(&cards[0], 4000, 1); /* 2 MB */
     program_tests_init("posix-descriptors");
+    drivers_start(drivers);
     fs_start();
     test_descriptors();
     measure_descriptors();
+    card_in();
+    test_files();
+    drivers_stop();
     test_end();
 }

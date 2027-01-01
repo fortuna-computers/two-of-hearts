@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define SAY(...) say(__LINE__, NULL, __VA_ARGS__)
@@ -46,7 +47,7 @@ static const char *error_name(void)
     NAME(EPERM); NAME(ENOENT); NAME(EINTR); NAME(EIO); NAME(ENXIO); NAME(EBADF); NAME(EAGAIN); NAME(ENOMEM);
     NAME(EACCES); NAME(EBUSY); NAME(EEXIST); NAME(ENOTDIR); NAME(EISDIR); NAME(EINVAL); NAME(EMFILE); NAME(EFBIG);
     NAME(ENOSPC); NAME(ESPIPE); NAME(EROFS); NAME(EPIPE); NAME(ENAMETOOLONG); NAME(ENOTEMPTY); NAME(ELOOP);
-    NAME(ENOTSUP); NAME(EFAULT);
+    NAME(ENOTSUP); NAME(EFAULT); NAME(ERANGE);
 #undef NAME
     default: snprintf(other, sizeof other, "error %d", errno); return other;
     }
@@ -66,7 +67,6 @@ static const char *result_text(long long result)
 #ifdef ON_LINUX
 
 #include <spawn.h>
-#include <sys/stat.h>
 #include <sys/wait.h>
 
 static int report = -1;
@@ -100,27 +100,12 @@ static void compare_start(void)
     MUST(report >= 0 && null == 3 && dup2(null, 0) == 0 && dup2(null, 1) == 1 && close(null) == 0);
 }
 
-static bool make_folder(const char *path)
-{
-    return mkdir(path, 0755) == 0;
-}
-
-static bool enter_folder(const char *path)
-{
-    return chdir(path) == 0;
-}
-
-static bool make_link(const char *path, const char *to)
-{
-    return symlink(to, path) == 0;
-}
-
 static void compare_finish(void)
 {
 }
 
 /* This program again, with these arguments, and `input` and `output` as 0 and 1. */
-static int start_itself(const char *letter, const char *more, int input, int output)
+__attribute__((unused)) static int start_itself(const char *letter, const char *more, int input, int output)
 {
     char *args[] = { "again", (char *)letter, (char *)more, NULL };
     posix_spawn_file_actions_t actions;
@@ -134,7 +119,7 @@ static int start_itself(const char *letter, const char *more, int input, int out
     return child;
 }
 
-static int result_of_child(int child)
+__attribute__((unused)) static int result_of_child(int child)
 {
     int status;
 
@@ -182,30 +167,13 @@ static void compare_start(void)
 {
 }
 
-static bool make_folder(const char *path)
-{
-    return b2h_folder_create(path) == OK;
-}
-
-static bool enter_folder(const char *path)
-{
-    return b2h_program_set_folder(path) == OK;
-}
-
-static bool make_link(const char *path, const char *to)
-{
-    char full[1024];
-
-    return b2h_program_full_path(path, full, sizeof full) == OK && b2h_link_create(full, to) == OK;
-}
-
 static void compare_finish(void)
 {
     MUST(said == sizeof linux_lines / sizeof linux_lines[0]);
 }
 
 /* ITSELF is where its file is. */
-static int start_itself(const char *letter, const char *more, int input, int output)
+__attribute__((unused)) static int start_itself(const char *letter, const char *more, int input, int output)
 {
     const char *args[] = { "again", letter, more, NULL };
     int child;
@@ -214,7 +182,7 @@ static int start_itself(const char *letter, const char *more, int input, int out
     return child;
 }
 
-static int result_of_child(int child)
+__attribute__((unused)) static int result_of_child(int child)
 {
     B2hEnd end;
 
@@ -231,12 +199,12 @@ static void compare_begin(void)
 {
     compare_start();
     snprintf(compare_folder, sizeof compare_folder, "/tmp/posix-%d", (int)getpid());
-    MUST(make_folder(compare_folder) && enter_folder(compare_folder));
+    MUST(mkdir(compare_folder, 0755) == 0 && chdir(compare_folder) == 0);
 }
 
 static int compare_end(void)
 {
-    MUST(enter_folder("/") && remove(compare_folder) == 0);
+    MUST(chdir("/") == 0 && remove(compare_folder) == 0);
     compare_finish();
     return 0;
 }

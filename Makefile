@@ -160,6 +160,7 @@ LIBRARIES_c-assert       := core.1 base2h.1 res2h.1
 LIBRARIES_c-math         := math.1 core.1 base2h.1 res2h.1
 LIBRARIES_c-text         := text.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-descriptors := posix.1 core.1 base2h.1 res2h.1
+LIBRARIES_posix-files    := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_library-res2h  := res2h.1
 LIBRARIES_library-paths  := res2h.1
 LIBRARIES_try-res2h      := res2h.1

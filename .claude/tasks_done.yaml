@@ -1322,3 +1322,7 @@
   title: "The program `terminal`: opens a program in a pty, shows it in the text mode and gives it the keys"
   parent: "7.30"
   done: 2027-01-01
+- id: "8.3.1.2"
+  title: "`posix.1`: files and folders (`stat`, `opendir`, `chdir`, links)"
+  parent: "8.3.1"
+  done: 2027-01-01
