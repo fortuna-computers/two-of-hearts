@@ -26,3 +26,8 @@ How it behaves: `doc/internals/init.md`. The program (11.9.2) isn't built.
   - **A computer without init**: `do init stop` ends it, with the terminal and the shell, and `do init start` brings them back; `--no-init` in the emulator. Why: the terminal always has the keyboard and the screen, which the user tests and the try-out programs need.
   - An image without `/rom/bin/init`, as those of the tests: only a line in the log, no kshell.
 - **From planning, not discussed** (Claude): on "stop" init turns `text_mode` off, so that the screen is as before it.
+- **2026-12-31, The kernel's part, as built (11.9.1).** (Claude's, not discussed.)
+  - `do init stop` before the computer has come to starting init keeps it from starting, and doesn't wait for the start as the plan said. Why: the result is the same, and the line `kernel: started` may come before the thread that starts it.
+  - After the end by force it waits 2 s more, then answers `ERROR_TIME_LIMIT`. Why: an action ends within a known time.
+  - `do init start` that fails doesn't open kshell: who asked gets the error.
+  - If init ends while kshell is open, kshell doesn't open again after it closes, as with `kshell_ask`.
