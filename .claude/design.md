@@ -576,11 +576,7 @@ The first program that runs when the computer starts (11.9). Ours, written with 
 - After it stops trying, it waits for a key, and then tries all again, without restarting the computer (2026-12-31, Claude's proposal, Andre agreed). Kshell is still there with the board's button.
 - It is in the ROM, in `/rom/bin` (Andre), and only there (2026-12-31, Claude's proposal, Andre agreed). Why: the computer starts up to the shell also without a card, or with a bad one. The cost: changing init means writing the system to the board again. Rejected: looking on the card first, where a bad file could stop the computer from starting.
 
-For planning:
-- The name and place of the setting.
-- How many times in a row is too many, and how soon after opening.
-- The name of its file (such as `/rom/bin/init.prog`), and how the kernel starts it. The examples in `doc/` that have `/rom/programs` (`doc/user/api.md`, `doc/internals/process.md`) change to `/rom/bin` when the folder exists.
-- Whether the first value of `PATH` can also be changed by a setting of init's. Provisional: no, it is only in init's code.
+Planned on 2026-12-31 as 11.9.1 and 11.9.2. What the planning settled, such as the setting, the number of falls, and that the kernel opens kshell if init itself ends: `modules/apps/init.md`.
 
 ### Shell
 
@@ -591,6 +587,7 @@ Ours, written with "Our C library", above (DECISIONS "The first shell is our own
   - An editor too, also inside the shell (Andre, the same day), simple like that of kshell. Why: the whole shell will be thrown away later. Rejected: a program of its own in `/rom/bin` (Claude's pick).
 - **Where a command is looked for**: in the folders of `PATH`, as in Unix (Andre, 2026-12-31). By default `/rom/bin`, with the system's programs, and then `/sd/bin`, with those that the user installs or compiles (Claude's proposal, Andre agreed), the same order as the libraries. So a program on the card doesn't take the place of one in the ROM, unless its whole path is typed or `PATH` is changed.
 - **The prompt** shows where the user is, the current resource, and ends with a symbol other than `$`, so that it is clearly not a Linux shell (Andre). It is a red heart and then `>`: `♥>` (Andre, 2026-12-31). The font Fortuna has the heart. Rejected: `>` alone, as in DOS; the heart alone.
+- Planned on 2026-12-31 as 11.10.1 to 11.10.5. What a line can have, the names of the commands and the smaller choices: `modules/apps/shell.md`.
 - **The one to keep** (11.11): open. Andre finds the Unix shell old and its syntax odd, and will study what could take its place.
 
 Ideas for the second, none decided (from what Claude knows, not looked up):
@@ -624,7 +621,7 @@ What shows a text program's output and gives it the keys (7.30). In discussion s
 - **The terminal is a program** that talks to its pty, to the screen, to the keyboard and to the mouse. In the GUI, each terminal that opens creates a new pty too, but it draws, and gets keys and mouse, through the window manager (Andre, 2026-12-31). It has libvterm inside, which turns the codes into cells, and keys and mouse into codes.
 - **A program finds its terminal by a variable in `env`**, `TERMINAL=/proc/7/shared/pty1` (2026-12-31, Claude's proposal, Andre agreed). The terminal gives it to the shell, and the rest inherit it, as `PATH`. A call of our C library reads it, and the POSIX layer can make `/dev/tty` from it. Rejected: the kernel remembering each program's pty, as Linux does: it can't be lost or wrong, but it is one more thing in the kernel.
 - **Creating a pty** (Andre, 2026-12-31): at the low level, by creating it with the type `"pty"` (at first, each of its files); our C library has a function that does it. Rejected: a special path, `new_pty`, whose opening creates one (Claude's pick).
-- **The terminal opens what its argument says, and ends when that ends, with the same result** (2026-12-31, Claude's proposal, Andre agreed). So it isn't tied to the first shell, a window can open `terminal edit notes.txt`, and init's rules for a shell that ends or falls hold as they are. The cost: the text on the screen goes with it, so init shows the reason of a crash.
+- **The terminal opens what its argument says, and ends when that ends, with the same result** (2026-12-31, Claude's proposal, Andre agreed). So it isn't tied to the first shell, a window can open `terminal edit notes.txt`, and init's rules for a shell that ends or falls hold as they are. The cost: the text on the screen goes with it, so the terminal writes the reason of a crash, and init waits 2 s before it opens another (`modules/apps/init.md`).
 - **Ctrl-C** (2026-12-31, Claude's proposal, Andre agreed): the shell writes in the pty's `settings` the numbers of the programs in front, such as `foreground = [14, 15]` for `ls | more`, and the pty (at first, the terminal) sends "stop" to the `signals` of each. With the list empty, Ctrl-C goes to the shell as a key, which clears the line. An editor that wants the key says so in `settings`, with `ctrl_c_as_key`. It is Linux's foreground group. Rejected: the terminal telling the shell, which stops its programs; each shell would have to listen while it waits.
 - **libvterm from the start** (2026-12-31, Claude's proposal, Andre agreed). Why: nothing is thrown away, and it doesn't delay the shell, since our C library waits for the standard one (8.2) too. Rejected: a small interpreter of ours first, with about 15 codes.
 - **Smaller choices** (2026-12-31, Claude's proposal, Andre agreed):

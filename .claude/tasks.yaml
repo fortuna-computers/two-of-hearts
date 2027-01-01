@@ -385,14 +385,46 @@
       title: "Init: the first program, which opens the shell, and later the window manager"
       designed: true
       design: .claude/design.md
-      model: opus
-      needs: ["9.1.4", "9.1.5", "9.1.8"]
+      subtasks:
+        - id: "11.9.1"
+          title: "The kernel starts init, opens kshell if it ends, and has `do init stop` and `start`"
+          planned: true
+          model: opus
+        - id: "11.9.2"
+          title: "The program `init`: opens the terminal with the shell, and again when it ends"
+          planned: true
+          model: opus
+          needs: ["11.9.1", "11.10.2", "7.30.2", "9.1.5", "9.1.8"]
     - id: "11.10"
       title: "Our own shell, first version: much like DOS, it only runs commands"
       designed: true
       design: .claude/design.md
-      model: opus
-      needs: ["7.30.2", "9.1.4", "9.1.5", "9.1.7"]
+      subtasks:
+        - id: "11.10.1"
+          title: "The shell: the line, with pipes, redirection, wildcards and `&`, and running programs"
+          planned: true
+          model: opus
+          needs: ["7.30.2", "8.2.3", "9.1.4", "9.1.7"]
+        - id: "11.10.2"
+          title: "The shell: typing, with the arrows, the earlier lines and Tab"
+          planned: true
+          model: opus
+          needs: ["11.10.1"]
+        - id: "11.10.3"
+          title: "The shell: `ls`, `cp`, `mv`, `rm`, `mkdir`, `cat`, `write`"
+          planned: true
+          model: sonnet
+          needs: ["11.10.1", "9.1.6"]
+        - id: "11.10.4"
+          title: "The shell: `dbget`, `dbset`, `dbremove`, `ps`, `kill`"
+          planned: true
+          model: sonnet
+          needs: ["11.10.1"]
+        - id: "11.10.5"
+          title: "The shell: `edit` and `more`"
+          planned: true
+          model: opus
+          needs: ["11.10.2", "11.10.3"]
     - id: "11.11"
       title: "The shell to keep, and its language"
       model: opus

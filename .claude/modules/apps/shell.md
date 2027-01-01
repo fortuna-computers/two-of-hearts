@@ -1,0 +1,27 @@
+# `shell`: our own shell, the first version
+
+`programs/shell/` (11.10), to be thrown away when the shell to keep comes (11.11). What it is: `design.md` "Shell"; why it is ours: DECISIONS "The first shell is our own".
+
+## Code map
+
+Nothing is built yet. 11.10.1 begins the map, and each task adds its files.
+
+## Decisions
+
+- **2026-12-31, What a line can have (11.10).** (Andre, Claude's pick.) Words, quotes, `|`, `<`, `>`, `>>`, and also wildcards, `2>` and `&`. Why these: without wildcards many files are a lot of typing; `2>` is small and useful for testing; without `&` only one program runs at a time until there are windows. Rejected: `$NAME` and `&&`, mostly for scripts; the command `env` shows and changes the variables.
+- **2026-12-31, The commands have kshell's names and are used as there, but for databases (11.10).** (Andre.) `ls`, `cp`, `mv`, `rm`, `mkdir`, `cd`, `cat`, `write`, `edit`, `ps`, `kill`, `help`, `exit`, and new ones `echo`, `env`, `more`. Databases have `dbget`, `dbset` and `dbremove`, and `cat` is only for text. Why: one thing to learn, and kshell's page already settles the details. The cost: `set` and `unset` of kshell have other names here. Rejected: `cat PATH KEY` for a value (Claude's pick); DOS names.
+- **2026-12-31, The small choices of the shell (11.10).** (Claude's picks, Andre agreed.)
+  - Its own commands run in a second copy of the shell, except `cd`, `env`, `help` and `exit`. Why: Ctrl-C, pipes, redirection and `&` then work as for any program, and a crash in the editor doesn't end the shell. The cost: a short delay for each, to be measured on the Nano.
+  - The shell's own command first, then `PATH`. A name with a `/` is always a file.
+  - Wildcards `*` and `?`, in any part of a path. If nothing matches, nothing runs.
+  - In the background a program gets no keys. Its number shows at the start, and how it ended before the next prompt. `exit` leaves it running.
+  - A result other than 0 shows as a line.
+  - `kill` asks, and ends by force 2 s later.
+  - Tab as in kshell, and the last 100 lines, not kept through a restart.
+  - Without a terminal it reads lines from its input, without a prompt; `-c LINE` runs one. Why: for the tests.
+  - Kshell's `editor.c`, `line.c` and `less.c` are compiled into the shell too. Why: they know little of the kernel.
+- **From planning, not discussed** (Claude):
+  - `rm` of several paths asks once in a terminal, unless `-f`. Kshell never asks, but it has no wildcards.
+  - `cp`, `mv`, `rm`, `mkdir`, `cat` take several paths. Why: wildcards give them.
+  - `env -d NAME` removes a variable.
+  - On "stop" the shell asks all its children to stop, those in the background too, so that `do init stop` leaves nothing.

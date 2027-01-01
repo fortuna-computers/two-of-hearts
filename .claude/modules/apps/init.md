@@ -1,0 +1,21 @@
+# `init`: the first program
+
+What it is and why: `design.md` "Init". Two parts: the kernel starts it and notices its end (11.9.1), and the program `programs/init/` (11.9.2).
+
+## Code map
+
+Nothing is built yet. 11.9.1 begins the map.
+
+## Decisions
+
+- **2026-12-31, If init ends or can't start, the kernel opens kshell, with the reason (11.9).** (Andre, Claude's pick.) Why: nobody else looks after init, and kshell works without any program. A shell that is already open goes on when kshell closes. Rejected: starting init again, since the old terminal still has the keyboard, which only one program can read, so the kernel would have to end it and all that runs in it; only a line in the log, which leaves a dead screen.
+- **2026-12-31, The small choices of init (11.9).** (Claude's picks, Andre agreed.)
+  - The setting is `program` in `/settings/init`: one text with the path and its arguments, with quotes around what has spaces.
+  - Too many falls: 3 in a row, each less than 5 s after opening, whatever the result.
+  - After any end but the result 0, init waits 2 s before it opens the next one. Why: a new terminal empties the screen, and the reason would never be seen.
+  - The terminal itself writes that its program crashed or was stopped, and ends with 1. Why: -1 and -2, the provisional numbers, could also be a program's own result.
+  - It starts its program in `/sd`, or `/` without a card.
+  - `PATH` is only in init's code.
+  - **A computer without init**: `do init stop` ends it, with the terminal and the shell, and `do init start` brings them back; `--no-init` in the emulator. Why: the terminal always has the keyboard and the screen, which the user tests and the try-out programs need.
+  - An image without `/rom/bin/init`, as those of the tests: only a line in the log, no kshell.
+- **From planning, not discussed** (Claude): on "stop" init turns `text_mode` off, so that the screen is as before it.
