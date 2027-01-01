@@ -189,6 +189,8 @@ How it works: `doc/internals/audio.md`.
   - Ace's tests and small files come along, in the emulator. The board measures 10 s of MP3, MOD and XM: over half a core the test fails, and Andre decides.
   - **New sound files for tests come from the Internet, not made by us** (Andre), with a license that lets us keep them: CC0 or public domain. Only what needs an exact answer, such as a broken `.mid`, is a few bytes in the test.
 
+- **2027-01-01, Reading WAV files (10.2).** (Claude's.) `wavfile_seek` forgets an error that waits for the next read, since it was of the old place. `wavfile_open_memory` with NULL is `ERROR_BAD_REQUEST`. A read that fails halfway is tested by a program with `source.c` and `wavfile.c` compiled in, and a read that fails when told, since no real file does.
+
 - **2026-12-30, The settings (7.14.5).** (Claude's.) Behavior: `doc/internals/audio.md`.
   - `rate` and `channels` aren't listed without a speaker. Why: a value that is listed and gives `ERROR_GONE` would make `cat /dev/audio/settings` fail.
   - The volume goes to the driver when it begins to play, and before the next piece after a change. Why: the thread exists only from the first sound on, and it alone changes the driver.
