@@ -2,13 +2,18 @@
 
 The module `screen` has the monitor: `/dev/screen`. A program can draw in its picture, change its colors and its size,
 or write characters, in the [text mode](drivers.md#the-text-mode) of the driver, and choose which of the two shows.
-A second picture and the windows come later. It is in `kernel/screen/`.
+With [two pictures](#two-pictures) it draws in one while the other shows. Anyone can take a
+[screenshot](#devscreenscreenshot). The windows come later. It is in `kernel/screen/`.
 
 - [/dev/screen/text](#devscreentext)
 - [/dev/screen/pixels0](#devscreenpixels0)
+- [/dev/screen/pixels1](#devscreenpixels1)
 - [/dev/screen/palette](#devscreenpalette)
+- [/dev/screen/frames](#devscreenframes)
+- [/dev/screen/screenshot](#devscreenscreenshot)
 - [/dev/screen/settings](#devscreensettings)
 - [From a program](#from-a-program)
+- [Two pictures](#two-pictures)
 - [Changing the size](#changing-the-size)
 - [When the screen goes away](#when-the-screen-goes-away)
 - [The part screen](#the-part-screen)
@@ -52,7 +57,9 @@ A [block](block.md) with the picture: `width` x `height` bytes, from left to rig
 number of a color of the [palette](#devscreenpalette). The pixel (x, y) is the byte `y * width + x`.
 
 - **It is the memory from which the video is made**, so what is written shows at the next frame, through a pointer
-  ([`block_map`](block.md#block_map)) or with `block_write`. A flush does nothing.
+  ([`block_map`](block.md#block_map)) or with `block_write`.
+- **A flush** (`block_flush`, or `res_flush` in a program) does nothing with one picture. With two it
+  [shows this one](#two-pictures).
 - **Anyone** opens it, to read or to write, as many as want. Two that draw spoil each other's picture.
 - **With the text mode on** it isn't seen, but it is there, and can be drawn on.
 - What was drawn stays when the program ends.
@@ -65,6 +72,11 @@ number of a color of the [palette](#devscreenpalette). The pixel (x, y) is the b
 | `ERROR_GONE` | from the open: no screen has come yet. From the others: the picture was [replaced](#when-the-screen-goes-away) |
 | `ERROR_BAD_REQUEST` | a write past the end; `ERROR_BLOCK_MAPPED` while somebody has it [mapped](block.md#mapping) |
 | `ERROR_NOT_SUPPORTED` | `block_resize`: the size changes in [the settings](#changing-the-size) |
+
+## /dev/screen/pixels1
+
+The second picture, the same in all as [`pixels0`](#devscreenpixels0). It is there only while `pictures` is 2 in
+[the settings](#devscreensettings); otherwise the open is `ERROR_FILE_NOT_FOUND`. See [Two pictures](#two-pictures).
 
 ## /dev/screen/palette
 
@@ -85,6 +97,38 @@ At the start it has the system colors:
 
 Nobody puts them back when a program that changed them ends.
 
+## /dev/screen/frames
+
+A [stream](stream.md) that says when a new frame starts, 60 times per second. Only to read, by as many as want.
+
+- **A read** sleeps until a frame starts, and gives one byte, always 1. If more than one started since the last read of
+  this reader, it is still one byte, at once.
+- **After a flush that changes the picture**, the frames from before it no longer count, for any reader. So the first
+  read after it means: that picture is on the monitor, and the other one is free.
+- With one picture it gives the pace of an animation.
+- **Nothing comes** while [kshell](../user/kshell.md) has the screen, or without a screen. A program that can't wait
+  gives a limit, or waits for its `signals` too, with `res_wait`.
+- To open it to write is `ERROR_FILE_READ_ONLY`.
+
+## /dev/screen/screenshot
+
+A [block](block.md) with a copy of the picture that shows: `width` x `height` bytes, as in
+[`pixels0`](#devscreenpixels0), and then the [palette](#devscreenpalette), 512 bytes. Only to read.
+
+- **Each open has its own**, which stays the same until it is closed.
+- **The copy is made by the first read or `block_map`**, not by the open. It takes about 0.1 s. Until it ends the
+  pictures don't swap: a flush is accepted, but it shows afterwards, and [`frames`](#devscreenframes) is silent until
+  then. So a program that [waits for its frames](#two-pictures) is never caught half way.
+- With one picture, or if a program draws in the one that shows, the copy may have half of a drawing.
+- With the text mode on, or while kshell is open, it has the picture underneath.
+
+| Error | |
+|---|---|
+| `ERROR_FILE_NOT_FOUND` | from the open: this mode has no `pixels0` |
+| `ERROR_FILE_READ_ONLY` | from the open: to write |
+| `ERROR_NO_MEMORY` | from the open: it would leave less than [`MEMORY_KEPT_FREE`](platform.md#platform_limitsh) |
+| `ERROR_GONE` | from the open: no screen has come yet. From a read or `block_map`: the picture was [replaced](#when-the-screen-goes-away) before the copy was ready. Open it again |
+
 ## /dev/screen/settings
 
 A [database](database.md), the same for all who open it:
@@ -92,6 +136,7 @@ A [database](database.md), the same for all who open it:
 | Key | Type | At the start | |
 |---|---|---|---|
 | `width`, `height` | int | 0 until a screen comes | the size of the picture. [Can be changed](#changing-the-size) |
+| `pictures` | int | 1 | 1 or 2: with 2 there is [`pixels1`](#two-pictures). Changes [as the size](#changing-the-size) |
 | `colors` | int | 256 | only to read |
 | `modes` | list of objects | empty until a screen comes | the sizes that there are. Only to read |
 | `text_mode` | bool | false | the text shows, and not the picture |
@@ -113,10 +158,10 @@ Each of `modes` has `width`, `height` and `monitor`, which is what the monitor s
 | Error | |
 |---|---|
 | `ERROR_NOT_FOUND` | there is no such key |
-| `ERROR_BAD_REQUEST` | a value of another type, or a size that isn't in `modes` |
-| `ERROR_NOT_SUPPORTED` | a size that the monitor refuses. Changing `colors`, `modes`, `text_columns` or `text_rows`, and removing or moving a key |
-| `ERROR_IN_USE` | another size, while [kshell](../user/kshell.md) has the screen |
-| `ERROR_GONE` | another size, and there is no screen, or its driver is restarting |
+| `ERROR_BAD_REQUEST` | a value of another type, a size that isn't in `modes`, or `pictures` other than 1 or 2 |
+| `ERROR_NOT_SUPPORTED` | a size that the monitor refuses, or 2 pictures in one that can't have them. Changing `colors`, `modes`, `text_columns` or `text_rows`, and removing or moving a key |
+| `ERROR_IN_USE` | another size or number of pictures, while [kshell](../user/kshell.md) has the screen |
+| `ERROR_GONE` | the same, and there is no screen, or its driver is restarting |
 | others | a fault of the driver. If it was in changing the size, nothing has changed; otherwise the settings have, all the same |
 
 ## From a program
@@ -171,6 +216,41 @@ if (block_open("/dev/screen/pixels0", OPEN_WRITE, &picture) == OK && block_map(p
 
 `test/programs/draw-picture.c` is a whole one.
 
+## Two pictures
+
+With one picture the monitor shows each drawing while it is made. With two, a program draws in the one that doesn't
+show, and then shows it whole:
+
+```c fragment
+db_set_int(settings, "pictures", 2);
+db_flush(settings); /* and then open and map pixels0 and pixels1 */
+stream_open("/dev/screen/frames", OPEN_READ, &frames, 0);
+
+for (;;) {
+    draw(pixels1);
+    res_flush((Handle *)block1, NULL);
+    stream_read(frames, &byte, 1, NULL, FOREVER); /* now pixels0 is free */
+    draw(pixels0);
+    res_flush((Handle *)block0, NULL);
+    stream_read(frames, &byte, 1, NULL, FOREVER); /* now pixels1 is free */
+}
+```
+
+`test/programs/swap-pictures.c` does this, with the errors looked at, and ends with "stop".
+
+- **Why it waits**: the video goes on reading the old picture until the next frame starts. Who draws there before is
+  seen drawing.
+- **A flush** of `pixels0` or `pixels1` shows that one, from the next frame on. If it shows already, nothing happens. Of
+  two flushes before a frame, the last one counts.
+- **At the start**, and after each [change of size](#changing-the-size) or [lost picture](#when-the-screen-goes-away),
+  `pixels0` shows.
+- The hidden picture has what was drawn two steps ago, not the last one.
+- Nothing tells which one shows. Who swaps knows.
+- **While kshell has the screen**, or during a [screenshot](#devscreenscreenshot), a flush is accepted and shows
+  afterwards.
+- `pictures` stays 2 when the program ends. The second picture takes 518 KB, from the first time on.
+- If the driver fails to show it, the flush gives its error, and the old picture goes on.
+
 ## Changing the size
 
 `width` and `height` in the same flush are one change:
@@ -184,13 +264,15 @@ Error e = db_flush(settings);
 With only one of them the other stays, and the two together must be in `modes`. The size that there is already is `OK`, and
 nothing happens.
 
-- The picture of the new size is black, and the palette keeps its colors. The [text](#devscreentext) is a new one, empty,
-  and shows if `text_mode` is on.
-- **Who had `pixels0` open** gets `ERROR_GONE` from all its calls, and opens it again. The pointer stays good until the
-  close, but what is drawn there with the old size spoils the new picture. To hear of a change, subscribe to `width` and
-  `height`.
-- **The size chosen lasts until the computer restarts**, also through a restart of the driver. At the next start it is
-  again [the first one](#screenfirst-modeh).
+- **`pictures`** changes in the same way, alone or in the same flush. With a change of size alone the number stays, or
+  is 1 if the new size can't have two.
+- All the pictures of the new size are black, and the palette keeps its colors. The [text](#devscreentext) is a new one,
+  empty, and shows if `text_mode` is on.
+- **Who had `pixels0` or `pixels1` open** gets `ERROR_GONE` from all its calls, and opens it again. The pointer stays
+  good until the close, but what is drawn there with the old size spoils the new picture. To hear of a change, subscribe
+  to `width`, `height` and `pictures`.
+- **The size chosen lasts until the computer restarts**, with the number of pictures, also through a restart of the
+  driver. At the next start it is again [the first one](#screenfirst-modeh).
 - Kshell can't change it, since it has the screen: `set` says that it is in use. From the PC, a script can, with
   [`open_database`](pc-tool.md).
 
@@ -200,11 +282,13 @@ nothing happens.
   can be drawn on. When it closes, the module shows again the text, or the picture.
 - **The driver restarts**: the same, with the size that there was, but the picture is lost.
 - **The picture is lost**, or the screen comes back with another size: as after a [change of size](#changing-the-size),
-  `pixels0` gives `ERROR_GONE`, and has to be opened again and drawn. Who subscribed to any key of the settings hears of
-  it, also if the size is the same. A picture that was lost isn't always black.
+  `pixels0` and `pixels1` give `ERROR_GONE`, and each has to be opened again and drawn. Who subscribed to any key of the
+  settings hears of it, also if the size is the same. A picture that was lost isn't always black.
 - **The screen comes back with another size**: a new, empty grid. Who has `text` open gets `ERROR_GONE` from a flush, a read or
   a write, but the pointer stays good until the close. Open `text` again to get the new one. To hear of it, subscribe to
   `text_columns` and `text_rows`.
+- **Something else sets the mode with one picture**, such as `test_picture` too: the next flush that swaps gives
+  `ERROR_GONE`, and `pictures` is 1. A line in the log.
 - **Something else ends the text mode**, such as the action `test_picture` of the Nano's driver: a line in the log. What
   is flushed is accepted, and shows when `text_mode` is set to true again, also if it was true already, or when the
   screen comes back.
@@ -217,7 +301,10 @@ the monitor has a signal from the start of the computer.
 | Value | |
 |---|---|
 | `width`, `height` | the size of the picture; only to read |
-| `mode_changes` | how many times the settings changed the size |
+| `pictures` | 1 or 2; only to read |
+| `mode_changes` | how many times the settings changed the size or `pictures` |
+| `swaps` | how many times the other picture was shown |
+| `screenshots` | how many were taken |
 | `text_mode` | as in [the settings](#devscreensettings); can be changed, such as with `set screen.text_mode no` in kshell |
 | `columns`, `rows` | the size of the text |
 | `flushes` | how many of `text` were accepted |
@@ -233,9 +320,10 @@ For the module and for kshell, which may find a screen without a mode too.
 Error screen_set_first_mode(Device *d);
 ```
 
-Sets the size that was [chosen](#changing-the-size) since the start, if the monitor doesn't refuse it. Without one, or if
-that fails: 960x540 if the monitor accepts it (`MONITOR_ACCEPTS`), and otherwise 800x600, also if setting 960x540 fails.
-The picture is black. It takes long, so never in `added_event`. Between `device_begin` and `device_end`.
+Sets the size that was [chosen](#changing-the-size) since the start, with its number of pictures, if the monitor doesn't
+refuse it. Without one, or if that fails, with one picture: 960x540 if the monitor accepts it (`MONITOR_ACCEPTS`), and
+otherwise 800x600, also if setting 960x540 fails. All is black. It takes long, so never in `added_event`. Between
+`device_begin` and `device_end`.
 
 ### screen_accepts_wide
 
@@ -248,10 +336,10 @@ Whether it would choose 960x540 on a screen with these modes, if nobody chose a 
 ### screen_keep_mode
 
 ```c fragment
-void screen_keep_mode(uint16_t width, uint16_t height);
+void screen_keep_mode(uint16_t width, uint16_t height, unsigned pictures);
 ```
 
-From now on this is the size chosen. Takes no lock.
+From now on this is the size chosen, with 1 picture or 2. Takes no lock.
 
 ## Inside
 
@@ -273,3 +361,13 @@ From now on this is the size chosen. Takes no lock.
 - **The monitor is asked** for `modes` when the screen comes, at a change of size and when the list is listed, but not for
   each key: on the Nano it is read over I2C.
 - **A grid of another size** takes the place of the old one, which stays in memory until its last user closes it.
+- **Which picture shows**: `wanted` is the one that was last flushed, `shown` what the driver was last told. They differ
+  only while the driver can't be told, and then no reader of `frames` gets anything.
+- **`frames`** is a count, since the driver's event may come in an interrupt, where nobody can be woken through the
+  resolver. The event counts, and wakes the thread `screen`, if somebody has `frames` open; that thread calls
+  `resolver_ready`. After a swap the readers ignore all up to the count of that moment.
+- **A frame that is too early**: the driver decides to send the event under its lock, and sends it without. A swap in
+  just that moment takes the event for its own, and one frame may show a drawing half made. Not seen in the tests.
+- **A screenshot holds the swaps** with a count, as several may be taken at once. It copies 8 KB and rests for 1 ms,
+  again and again, without the lock: a long copy at full speed would shift the Nano's picture. Not in the open, because
+  the resolver opens and closes only one thing of `/dev/screen` at a time, and all the others would wait.

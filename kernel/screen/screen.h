@@ -20,6 +20,7 @@ extern Lock screen_lock;
 /* What the user sees in the settings and in the part. With screen_lock. */
 typedef struct {
     unsigned width, height; /* 0: no screen has come yet */
+    unsigned pictures; /* 1 or 2 */
     bool text_mode;
     unsigned columns, rows; /* the same */
     unsigned cursor_column, cursor_row; /* inside them, unless they are 0 */
@@ -27,6 +28,8 @@ typedef struct {
     unsigned flushes;
     unsigned cells_sent;
     unsigned mode_changes; /* by the settings */
+    unsigned swaps;        /* of the two pictures, in the driver */
+    unsigned screenshots;
 } ScreenState;
 extern ScreenState screen_state;
 
@@ -41,10 +44,16 @@ Error screen_driver_answer(Error e);
  * and the cursor went to the driver. With screen_lock. */
 Error screen_set_text_mode(bool on, bool *shown);
 
-/* Changes the size of the screen, and then does as when one comes. The same size as now: nothing. *changed: the new size is
- * there, and an error is then only a fault of the driver in showing the text. Otherwise: ERROR_IN_USE, somebody borrowed
- * the screen; ERROR_GONE, there is none that works; those of mode_set. With screen_lock. */
-Error screen_set_size(int64_t width, int64_t height, bool *changed);
+/* Changes the size of the screen and the number of its pictures (0: as mode_set), and then does as when a screen comes. All
+ * the same as now: nothing. *changed: the new size is there, and an error is then only a fault of the driver in showing the
+ * text. Otherwise: ERROR_IN_USE, somebody borrowed the screen; ERROR_GONE, there is none that works; those of mode_set.
+ * With screen_lock. */
+Error screen_set_size(int64_t width, int64_t height, unsigned pictures, bool *changed);
+
+/* Shows the picture that was last asked for (pixels.h), if it isn't that one already. OK too if it has to wait, for the
+ * screen or for a screenshot. ERROR_GONE: something else changed the mode, and there are other pictures now. Others are a
+ * fault of the driver, in the log, and the old picture goes on. With screen_lock. */
+Error screen_show_wanted(void);
 
 /* Has the list of modes made again, if the screen can be asked now. Without screen_lock. */
 void screen_ask_modes(void);

@@ -5,12 +5,13 @@
 
 #include "devices/graphics.h"
 
-/* The size that somebody chose since the computer started, unless the monitor refuses it. Otherwise, or if that fails,
- * 960x540 if the monitor accepts it, and else, or if that fails, 800x600. Its picture is black. */
+/* The size that somebody chose since the computer started, with as many pictures, unless the monitor refuses it.
+ * Otherwise, or if that fails, 960x540 if the monitor accepts it, and else, or if that fails, 800x600, with one picture.
+ * All is black. */
 Error screen_set_first_mode(Device *d);
 
-/* From now on that is the size chosen. */
-void screen_keep_mode(uint16_t width, uint16_t height);
+/* From now on that is the size chosen, with 1 picture or 2. */
+void screen_keep_mode(uint16_t width, uint16_t height, unsigned pictures);
 
 /* Whether it is 960x540 on a screen with these modes, if nobody chose another. */
 bool screen_accepts_wide(const GraphicsMode *modes, unsigned count);

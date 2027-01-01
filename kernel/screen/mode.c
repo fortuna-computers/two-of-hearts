@@ -26,7 +26,7 @@ Error mode_ask(Device *d)
     return OK;
 }
 
-Error mode_set(Device *d, int64_t width, int64_t height)
+Error mode_set(Device *d, int64_t width, int64_t height, unsigned pictures)
 {
     const GraphicsMode *wanted = NULL;
     Framebuffer unused;
@@ -39,11 +39,13 @@ Error mode_set(Device *d, int64_t width, int64_t height)
             wanted = &modes[i];
     if (!wanted)
         return ERROR_BAD_REQUEST;
-    if (wanted->monitor == MONITOR_REFUSES)
+    if (wanted->monitor == MONITOR_REFUSES || (pictures == 2 && !wanted->two_pictures))
         return ERROR_NOT_SUPPORTED;
-    e = graphics_set_mode(d, wanted->width, wanted->height, COLORS, 1, &unused);
+    if (!pictures)
+        pictures = wanted->two_pictures ? screen_state.pictures : 1;
+    e = graphics_set_mode(d, wanted->width, wanted->height, COLORS, pictures, &unused);
     if (e == OK)
-        screen_keep_mode(wanted->width, wanted->height);
+        screen_keep_mode(wanted->width, wanted->height, pictures);
     return e;
 }
 

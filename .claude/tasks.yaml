@@ -437,11 +437,6 @@
       designed: true
       design: .claude/modules/kernel/video.md
       subtasks:
-        - id: "14.9.3"
-          title: "The module `screen`: two pictures, `/dev/screen/frames` and `/dev/screen/screenshot`"
-          planned: true
-          model: opus
-          needs: ["14.9.2"]
         - id: "14.9.4"
           title: "A test program with a bar that moves, with one picture and with two, for Andre to see the difference"
           planned: true

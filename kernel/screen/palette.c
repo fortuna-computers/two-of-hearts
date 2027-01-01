@@ -74,3 +74,8 @@ uint64_t palette_size(void)
 {
     return palette.size;
 }
+
+const void *palette_bytes(void)
+{
+    return palette.bytes;
+}

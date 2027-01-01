@@ -1,5 +1,5 @@
-/* The module screen on the emulator's screen, pixel by pixel: the text, the picture, and what kshell finds and
- * leaves. */
+/* The module screen on the emulator's screen, pixel by pixel: the text, the picture, two of them that swap, and what
+ * kshell finds and leaves. */
 #include <fcntl.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -12,6 +12,7 @@
 #include "log.h"
 #include "pc.h"
 #include "process.h"
+#include "process/process_internal.h"
 #include "ramdisk.h"
 #include "resolver.h"
 #include "screen/screen.h"
@@ -201,6 +202,121 @@ static void test_picture(void)
     CHECK(block_close(old) == OK && block_close(pixels_block) == OK && block_close(colors) == OK);
 }
 
+/* ---- Two pictures, and a program that swaps them ---- */
+
+static atomic_int ended;
+
+static void count_end(int number, const ProcessEnd *end, void *arg)
+{
+    (void)number;
+    (void)end;
+    (void)arg;
+    atomic_fetch_add(&ended, 1);
+}
+
+static int start_swapper(void)
+{
+    size_t size;
+    void *file = program_file("swap-pictures", &size);
+    int number = 0;
+
+    CHECK(process_start_file("swapper", file, size, NULL, count_end, NULL, &number) == CODE_OK);
+    mem_free(file);
+    return number;
+}
+
+static unsigned count_swaps(void)
+{
+    lock(&screen_lock);
+    unsigned swaps = screen_state.swaps;
+    unlock(&screen_lock);
+    return swaps;
+}
+
+/* Is what the monitor shows of one color, all of it? */
+static bool snapshot_is_whole(void)
+{
+    Snapshot s;
+    size_t i = 1;
+
+    if (!screen_snapshot(&s))
+        return false;
+    const size_t count = (size_t)s.width * s.height;
+    while (i < count && memcmp(s.rgb, s.rgb + 3 * i, 3) == 0)
+        i++;
+    free(s.rgb);
+    return i == count;
+}
+
+/* The same of a screenshot, whose first color is then in *color. */
+static bool screenshot_is_whole(uint8_t *color)
+{
+    Block *screenshot;
+    void *memory = NULL;
+    size_t i = 1;
+    const size_t count = (size_t)(width * height);
+
+    if (block_open("/dev/screen/screenshot", OPEN_READ, &screenshot) != OK)
+        return false;
+    if (block_map(screenshot, &memory) == OK) {
+        const uint8_t *bytes = memory;
+
+        *color = bytes[0];
+        while (i < count && bytes[i] == bytes[0])
+            i++;
+    }
+    return block_close(screenshot) == OK && i == count;
+}
+
+static void ignore_added(Device *d) { (void)d; }
+static void ignore_removed(Device *d, bool restarting)
+{
+    (void)d;
+    (void)restarting;
+}
+static GraphicsEvents borrower = {
+    .common = { "graphics", ignore_added, ignore_removed },
+    .frame_event = ignore_added,
+    .drawn_event = ignore_added,
+};
+
+static void test_swaps(void)
+{
+    enum { SNAPSHOTS = 100, SCREENSHOTS = 20 };
+    int whole = 0, whole_screenshots = 0, colors = 0;
+    uint8_t color = 0, last = 0;
+
+    const int number = start_swapper();
+    WAIT_SOON(count_swaps() > 2 || atomic_load(&ended));
+    CHECK(atomic_load(&ended) == 0);
+    if (atomic_load(&ended))
+        return;
+    for (int i = 0; i < SNAPSHOTS; i++) {
+        whole += snapshot_is_whole();
+        thread_sleep(7); /* not in step with the frames */
+    }
+    CHECK(whole == SNAPSHOTS);
+    for (int i = 0; i < SCREENSHOTS; i++) {
+        whole_screenshots += screenshot_is_whole(&color);
+        colors += color != last;
+        last = color;
+        const unsigned swaps = count_swaps();
+        WAIT_SOON(count_swaps() > swaps); /* it goes on after each */
+    }
+    CHECK(whole_screenshots == SCREENSHOTS && colors > SCREENSHOTS / 2);
+
+    /* Ended while it waits for a frame, which doesn't come. */
+    devices_borrow(&borrower.common);
+    thread_sleep(50);
+    const unsigned swaps = count_swaps();
+    thread_sleep(50);
+    CHECK(count_swaps() == swaps && atomic_load(&ended) == 0);
+    CHECK(process_end(number) == OK);
+    WAIT_SOON(atomic_load(&ended) == 1);
+    CHECK(atomic_load(&ended) == 1);
+    devices_return(&borrower.common);
+}
+
 static void failed_here(void)
 {
     dup2(real_output, STDOUT_FILENO);
@@ -215,6 +331,7 @@ void kernel_main(void)
 
     processes_init();
     resolver_init();
+    process_folder_init();
     ramdisk_init();
     screen_module_init();
     drivers_start(drivers);
@@ -255,6 +372,7 @@ void kernel_main(void)
     WAIT_SOON(text_shows());
     CHECK(text_shows());
     test_picture();
+    test_swaps();
 
     CHECK(block_close(text) == OK && db_close(settings) == OK);
     dup2(real_output, STDOUT_FILENO);

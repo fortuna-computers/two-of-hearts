@@ -17,6 +17,7 @@ static const struct {
 } settings[] = {
     { "width", .number = &screen_state.width },
     { "height", .number = &screen_state.height },
+    { "pictures", .number = &screen_state.pictures },
     { "colors", .number = &colors, .read_only = true },
     { "text_mode", .boolean = &screen_state.text_mode },
     { "text_columns", .number = &screen_state.columns, .read_only = true },
@@ -93,11 +94,20 @@ static unsigned nearest(int64_t place, unsigned count)
     return place < 0 ? 0 : (unsigned)(place > most ? most : place);
 }
 
-/* The size comes before all the rest, since it can be refused, and the place of the cursor depends on it. *changed as in
- * screen_set_size. With screen_lock. */
+/* Is this one of those that change the mode, all together? */
+static bool is_of_mode(size_t setting)
+{
+    const unsigned *number = settings[setting].number;
+
+    return number == &screen_state.width || number == &screen_state.height || number == &screen_state.pictures;
+}
+
+/* The size, with the number of pictures, comes before all the rest, since it can be refused, and the place of the cursor
+ * depends on it. *changed as in screen_set_size. With screen_lock. */
 static Error take_size(const DbChange *changes, bool *changed)
 {
     int64_t width = screen_state.width, height = screen_state.height;
+    unsigned pictures = 0;
 
     for (const DbChange *c = changes; c->action; c++) {
         const size_t i = find_setting(c->key);
@@ -106,8 +116,13 @@ static Error take_size(const DbChange *changes, bool *changed)
             width = c->value.integer;
         else if (settings[i].number == &screen_state.height)
             height = c->value.integer;
+        else if (settings[i].number == &screen_state.pictures) {
+            if (c->value.integer != 1 && c->value.integer != 2)
+                return ERROR_BAD_REQUEST;
+            pictures = (unsigned)c->value.integer;
+        }
     }
-    return screen_set_size(width, height, changed);
+    return screen_set_size(width, height, pictures, changed);
 }
 
 /* All but the size, and text_mode, which *text_mode gets. Whether the cursor has to be placed. With screen_lock. */
@@ -122,7 +137,7 @@ static bool take_changes(const DbChange *changes, const DbValue **text_mode)
             *text_mode = &c->value;
             continue;
         }
-        if (settings[i].number == &screen_state.width || settings[i].number == &screen_state.height)
+        if (is_of_mode(i))
             continue;
         cursor = true;
         if (settings[i].boolean)
@@ -138,7 +153,7 @@ static bool take_changes(const DbChange *changes, const DbValue **text_mode)
 static Error update_settings(Resource *resource, const DbChange *changes)
 {
     const DbValue *text_mode = NULL;
-    bool shown = false, new_size;
+    bool shown = false, new_size = false;
     Error e = OK;
 
     (void)resource;

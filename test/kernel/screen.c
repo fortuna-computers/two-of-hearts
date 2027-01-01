@@ -1,5 +1,5 @@
 /* The module screen: what is in /dev/screen, over a graphics driver of the test, which keeps a grid, a picture and a
- * palette, and counts the calls. */
+ * palette, and counts the calls. Its frames come when the test says so. */
 #include "database-values.h"
 
 #include "block.h"
@@ -7,13 +7,18 @@
 #include "devices/graphics.h"
 #include "log.h"
 #include "part.h"
+#include "platform_limits.h"
+#include "screen/pixels.h"
 #include "screen/screen.h"
 #include "stream.h"
 
 #define TEXT "/dev/screen/text"
 #define SETTINGS "/dev/screen/settings"
 #define PIXELS "/dev/screen/pixels0"
+#define SECOND_PIXELS "/dev/screen/pixels1"
 #define PALETTE "/dev/screen/palette"
+#define FRAMES "/dev/screen/frames"
+#define SCREENSHOT "/dev/screen/screenshot"
 #define MOST 120 /* cells */
 
 enum { COLUMNS = 20, ROWS = 5, CELLS = COLUMNS * ROWS };
@@ -27,15 +32,16 @@ static const struct {
     GraphicsMode mode;
     unsigned columns, rows;
 } fake_list[] = {
-    { { .width = WIDTH, .height = HEIGHT, .colors = 256, .monitor = MONITOR_ACCEPTS }, COLUMNS, ROWS },
+    { { .width = WIDTH, .height = HEIGHT, .colors = 256, .monitor = MONITOR_ACCEPTS, .two_pictures = true },
+      COLUMNS, ROWS },
     { { .width = WIDTH, .height = HEIGHT, .colors = 16, .monitor = MONITOR_ACCEPTS }, 0, 0 },
-    { { .width = 720, .height = HEIGHT, .colors = 256, .monitor = MONITOR_ACCEPTS }, 24, 5 },
+    { { .width = 720, .height = HEIGHT, .colors = 256, .monitor = MONITOR_ACCEPTS, .two_pictures = true }, 24, 5 },
     { { .width = 848, .height = 480, .colors = 256, .monitor = MONITOR_UNKNOWN }, 26, 4 },
     { { .width = 640, .height = 480, .colors = 256, .monitor = MONITOR_REFUSES }, 0, 0 },
 };
 enum { MODES = sizeof fake_list / sizeof fake_list[0] };
 
-static uint8_t *picture; /* for ever */
+static uint8_t *picture, *second_picture; /* for ever */
 static uint16_t colors[256];
 
 typedef struct {
@@ -50,6 +56,8 @@ typedef struct {
     bool no_framebuffer;
     Error mode_error; /* if not OK, what set_mode says, doing nothing */
     unsigned writes, sent, cursors, opens, closes, modes, refused;
+    unsigned shown, shows; /* the picture, and the calls of show_picture */
+    Error show_error; /* if not OK, what show_picture says, doing nothing */
     Error write_error; /* if not OK, what write_text says, doing nothing */
 } Fake;
 static Fake fake = { .columns = COLUMNS, .rows = ROWS, .keeps_picture = true };
@@ -68,7 +76,8 @@ static Framebuffer fake_framebuffer(void)
 {
     if (fake.no_framebuffer)
         return (Framebuffer){ 0 };
-    return (Framebuffer){ .pixels = picture, .bytes_per_line = fake_list[fake.mode].mode.width };
+    return (Framebuffer){ .pixels = picture, .second = fake.pictures == 2 ? second_picture : NULL,
+                          .bytes_per_line = fake_list[fake.mode].mode.width };
 }
 
 static Error fake_set_mode(Device *d, uint16_t width, uint16_t height, uint16_t colors_wanted,
@@ -96,7 +105,9 @@ static Error fake_set_mode(Device *d, uint16_t width, uint16_t height, uint16_t 
         fake.has_mode = true;
         fake.open = false;
         fake.modes++;
+        fake.shown = 0;
         memset(picture, 0, PICTURE_BYTES);
+        memset(second_picture, 0, PICTURE_BYTES);
         *out = fake_framebuffer();
     }
     unlock(&fake.lock);
@@ -114,6 +125,18 @@ static Error fake_current_mode(Device *d, GraphicsMode *mode, unsigned *pictures
         *pictures = fake.pictures;
         *out = fake_framebuffer();
     }
+    unlock(&fake.lock);
+    return e;
+}
+
+static Error fake_show_picture(Device *d, unsigned number)
+{
+    (void)d;
+    lock(&fake.lock);
+    Error e = fake.show_error != OK ? fake.show_error : number < fake.pictures ? OK : ERROR_BAD_REQUEST;
+    fake.shows++;
+    if (e == OK)
+        fake.shown = number;
     unlock(&fake.lock);
     return e;
 }
@@ -205,6 +228,8 @@ static Error fake_close_text(Device *d, bool *picture_kept)
 
 static atomic_bool late = true; /* the first time, the device comes after the start */
 
+static Device *_Atomic fake_device;
+
 static Error start_fake(void);
 static void stop_fake(void) {}
 
@@ -213,6 +238,7 @@ static GraphicsDriver driver = {
     .modes = fake_modes,
     .set_mode = fake_set_mode,
     .current_mode = fake_current_mode,
+    .show_picture = fake_show_picture,
     .palette = fake_palette,
     .set_palette = fake_set_palette,
     .open_text = fake_open_text,
@@ -228,7 +254,7 @@ static Error start_fake(void)
     fake.has_mode = fake.open = false;
     unlock(&fake.lock);
     if (!atomic_load(&late))
-        device_add(&driver.common, "fake screen", NULL);
+        atomic_store(&fake_device, device_add(&driver.common, "fake screen", NULL));
     return OK;
 }
 
@@ -268,7 +294,7 @@ static Fake now(void)
 static void forget_counts(void)
 {
     lock(&fake.lock);
-    fake.writes = fake.sent = fake.cursors = fake.opens = fake.closes = fake.modes = 0;
+    fake.writes = fake.sent = fake.cursors = fake.opens = fake.closes = fake.modes = fake.shows = 0;
     unlock(&fake.lock);
 }
 
@@ -377,11 +403,13 @@ static void test_before(void)
     CHECK(type_is(folder, "text", DB_OBJECT) && text_is(folder, "text/type", "block"));
     CHECK(text_is(folder, "settings/type", "database"));
     CHECK(text_is(folder, "pixels0/type", "block") && text_is(folder, "palette/type", "block"));
-    CHECK(type_error(folder, "pixels") == ERROR_NOT_FOUND);
+    CHECK(type_error(folder, "pixels") == ERROR_NOT_FOUND && type_error(folder, "pixels1") == ERROR_NOT_FOUND);
+    CHECK(text_is(folder, "frames/type", "stream") && text_is(folder, "screenshot/type", "block"));
     CHECK(db_close(folder) == OK);
     CHECK(block_open(TEXT, OPEN_READ, &early) == ERROR_GONE && !early);
     CHECK(block_open(PIXELS, OPEN_READ, &early) == ERROR_GONE && !early);
     CHECK(block_open(PALETTE, OPEN_READ, &early) == ERROR_GONE && !early);
+    CHECK(block_open(SCREENSHOT, OPEN_READ, &early) == ERROR_GONE && !early);
     CHECK(block_open("/dev/screen/other", OPEN_READ, &early) == ERROR_FILE_NOT_FOUND);
     CHECK(block_open(TEXT "/other", OPEN_READ, &early) == ERROR_FILE_NOT_FOLDER);
 
@@ -389,6 +417,8 @@ static void test_before(void)
     CHECK(int_of(settings, "width") == 0 && int_of(settings, "height") == 0 && int_of(settings, "colors") == 256);
     CHECK(type_is(settings, "modes", DB_LIST) && type_error(settings, "modes/0") == ERROR_NOT_FOUND);
     CHECK(set_number("width", 800) == ERROR_GONE && set_number("width", 0) == OK);
+    CHECK(int_of(settings, "pictures") == 1 && set_number("pictures", 2) == ERROR_GONE);
+    CHECK(set_number("pictures", 1) == OK && set_number("pictures", 3) == ERROR_BAD_REQUEST);
     CHECK(set_mode(true) == OK && set_number("text_cursor_column", 1000) == OK);
     CHECK(mode_is(true));
 }
@@ -400,7 +430,8 @@ static void test_first_screen(void)
 
     CHECK(db_subscribe(settings, "text_columns", &changes) == OK);
     atomic_store(&late, false);
-    CHECK(device_add(&driver.common, "fake screen", NULL) != NULL);
+    atomic_store(&fake_device, device_add(&driver.common, "fake screen", NULL));
+    CHECK(atomic_load(&fake_device) != NULL);
     CHECK(heard(changes));
     CHECK(stream_close(changes) == OK);
     CHECK(int_of(settings, "text_columns") == COLUMNS && int_of(settings, "text_rows") == ROWS);
@@ -1012,6 +1043,7 @@ static void test_picture_restart(void)
     CHECK(block_open(PALETTE, OPEN_READ, &none) == ERROR_FILE_NOT_FOUND);
     folder = open_db("/dev/screen", OPEN_READ);
     CHECK(type_error(folder, "pixels0") == ERROR_NOT_FOUND && type_error(folder, "palette") == ERROR_NOT_FOUND);
+    CHECK(type_error(folder, "screenshot") == ERROR_NOT_FOUND);
     CHECK(type_is(folder, "text", DB_OBJECT) && db_close(folder) == OK);
     lock(&fake.lock);
     fake.no_framebuffer = false;
@@ -1019,7 +1051,390 @@ static void test_picture_restart(void)
     driver.palette = fake_palette;
     restart_and_hear();
     open_pixels(720, HEIGHT);
-    CHECK(block_close(pixels) == OK && block_close(palette) == OK);
+    CHECK(block_close(pixels) == OK);
+}
+
+/* ---- Two pictures ---- */
+
+static Block *both[2];
+static uint8_t *areas[2]; /* what they have mapped */
+static Stream *frames;
+
+static void open_both(void)
+{
+    static const char *const paths[2] = { PIXELS, SECOND_PIXELS };
+
+    for (int i = 0; i < 2; i++) {
+        void *memory = NULL;
+
+        CHECK(block_open(paths[i], OPEN_WRITE, &both[i]) == OK && block_map(both[i], &memory) == OK);
+        if (!memory)
+            test_end();
+        areas[i] = memory;
+    }
+    CHECK(areas[0] == picture && areas[1] == second_picture);
+}
+
+static void close_both(void)
+{
+    CHECK(block_close(both[0]) == OK && block_close(both[1]) == OK);
+}
+
+static Error show(int number)
+{
+    return block_flush(both[number], NULL);
+}
+
+static bool second_is_there(void)
+{
+    Database *folder = open_db("/dev/screen", OPEN_READ);
+    Block *second = NULL;
+    const bool listed = type_error(folder, "pixels1") == OK;
+    const Error e = block_open(SECOND_PIXELS, OPEN_READ, &second);
+
+    CHECK(db_close(folder) == OK);
+    CHECK(listed ? e == OK && block_close(second) == OK : e == ERROR_FILE_NOT_FOUND);
+    return listed;
+}
+
+/* With 720 x 600 and one picture. */
+static void test_two_pictures(void)
+{
+    Stream *changes = NULL;
+
+    open_pixels(720, HEIGHT);
+    drawn[0] = 1;
+    CHECK(int_of(settings, "pictures") == 1 && !second_is_there());
+    forget_counts();
+    CHECK(block_flush(pixels, NULL) == OK && now().shows == 0);
+    CHECK(set_number("pictures", 1) == OK && set_number("pictures", 0) == ERROR_BAD_REQUEST);
+    CHECK(set_number("pictures", -1) == ERROR_BAD_REQUEST && set_number("pictures", 3) == ERROR_BAD_REQUEST);
+    CHECK(now().modes == 0 && !is_gone(pixels));
+
+    CHECK(db_subscribe(settings, "pictures", &changes) == OK);
+    CHECK(set_number("pictures", 2) == OK && heard(changes) && stream_close(changes) == OK);
+    Fake f = now();
+    CHECK(f.modes == 1 && f.pictures == 2 && f.shown == 0);
+    CHECK(is_gone(pixels) && block_close(pixels) == OK && int_of(settings, "pictures") == 2 && second_is_there());
+    open_both();
+    CHECK(is_black(areas[0], 720 * HEIGHT) && is_black(areas[1], 720 * HEIGHT));
+    CHECK(set_number("pictures", 2) == OK && now().modes == 1);
+
+    /* A size that has only one, by itself and with the number. */
+    CHECK(db_set_int(settings, "pictures", 2) == OK && set_size(848, 480) == ERROR_NOT_SUPPORTED);
+    CHECK(!is_gone(both[1]) && int_of(settings, "width") == 720);
+    CHECK(set_size(848, 480) == OK && int_of(settings, "pictures") == 1 && !second_is_there());
+    CHECK(is_gone(both[0]) && is_gone(both[1]));
+    close_both();
+    CHECK(set_number("pictures", 2) == ERROR_NOT_SUPPORTED && int_of(settings, "pictures") == 1);
+
+    /* Both in one flush, and then a size alone. */
+    forget_counts();
+    CHECK(db_set_int(settings, "pictures", 2) == OK && set_size(WIDTH, HEIGHT) == OK && now().modes == 1);
+    CHECK(int_of(settings, "pictures") == 2 && second_is_there());
+    CHECK(set_size(720, HEIGHT) == OK && int_of(settings, "pictures") == 2 && second_is_there());
+
+    /* It stays through a restart of the driver. */
+    restart_and_hear();
+    CHECK(int_of(settings, "pictures") == 2 && now().pictures == 2 && second_is_there());
+
+    CHECK(set_number("pictures", 1) == OK && !second_is_there() && now().pictures == 1);
+    CHECK(set_number("pictures", 2) == OK);
+    open_both();
+}
+
+static void test_swaps(void)
+{
+    forget_counts();
+    CHECK(show(0) == OK && now().shows == 0);
+    CHECK(show(1) == OK && now().shows == 1 && now().shown == 1);
+    CHECK(show(1) == OK && now().shows == 1);
+    CHECK(show(0) == OK && show(1) == OK && now().shows == 3 && now().shown == 1);
+    CHECK(block_flush(palette, NULL) == OK && now().shows == 3);
+
+    /* After a change the first one shows. */
+    CHECK(set_size(WIDTH, HEIGHT) == OK && show(1) == ERROR_GONE && now().shown == 0);
+    close_both();
+    open_both();
+    CHECK(show(0) == OK && now().shows == 3 && show(1) == OK && now().shows == 4);
+}
+
+static void frame(void)
+{
+    graphics_frame_event(atomic_load(&fake_device));
+}
+
+/* Is there a frame for this reader? */
+static bool has_frame(Stream *reader, uint32_t limit_ms)
+{
+    uint8_t bytes[4] = { 0 };
+    size_t got = 9;
+    Error e = stream_read(reader, bytes, sizeof bytes, &got, limit_ms);
+
+    CHECK(e == OK ? got == 1 && bytes[0] == 1 : e == ERROR_TIME_LIMIT && got == 0);
+    return e == OK;
+}
+
+static void set_show_error(Error e)
+{
+    lock(&fake.lock);
+    fake.show_error = e;
+    unlock(&fake.lock);
+}
+
+static void test_swap_faults(void)
+{
+    Framebuffer unused;
+
+    CHECK(stream_open(FRAMES, OPEN_READ, &frames, 0) == OK);
+    set_show_error(ERROR_NO_ANSWER);
+    CHECK(show(0) == ERROR_NO_ANSWER && logged("fake screen: cannot show the other picture: ") == 1);
+    frame();
+    CHECK(has_frame(frames, 0)); /* not silent for ever */
+    set_show_error(ERROR_GONE); /* it is about to go away */
+    CHECK(show(0) == OK);
+    frame();
+    CHECK(!has_frame(frames, 0));
+    set_show_error(OK);
+    CHECK(show(0) == OK && now().shown == 0);
+
+    /* Somebody else sets a mode with one. */
+    CHECK(fake_set_mode(NULL, WIDTH, HEIGHT, 256, 1, &unused) == OK);
+    CHECK(show(1) == ERROR_GONE && logged("fake screen: something else changed its mode") == 1);
+    CHECK(int_of(settings, "pictures") == 1 && is_gone(both[0]) && is_gone(both[1]));
+    close_both();
+    CHECK(set_number("pictures", 2) == OK);
+    open_both();
+    CHECK(stream_close(frames) == OK);
+}
+
+static void test_frames(void)
+{
+    Stream *other;
+
+    CHECK(stream_open(FRAMES, OPEN_WRITE, &frames, 0) == ERROR_FILE_READ_ONLY);
+    frame();
+    CHECK(stream_open(FRAMES, OPEN_READ, &frames, 0) == OK && stream_write(frames, "", 1, NULL, 0) != OK);
+    CHECK(!has_frame(frames, 0)); /* that one was before */
+    frame();
+    CHECK(has_frame(frames, 0) && !has_frame(frames, 0));
+    for (int i = 0; i < 3; i++)
+        frame();
+    CHECK(has_frame(frames, 0) && !has_frame(frames, 0)); /* a slow reader */
+
+    CHECK(stream_open(FRAMES, OPEN_READ, &other, 0) == OK);
+    frame();
+    CHECK(has_frame(frames, 0) && has_frame(other, 0) && !has_frame(frames, 0) && !has_frame(other, 0));
+
+    /* A frame from before the swap doesn't count, for anybody. */
+    frame();
+    CHECK(show(1) == OK && !has_frame(frames, 0) && !has_frame(other, 0));
+    frame();
+    CHECK(has_frame(frames, 0) && has_frame(other, 0));
+    frame();
+    CHECK(show(1) == OK && has_frame(frames, 0)); /* that one showed already */
+    CHECK(stream_close(other) == OK);
+}
+
+static atomic_int got_frames;
+
+static void wait_for_frame(void *arg)
+{
+    if (has_frame(arg, FOREVER))
+        atomic_fetch_add(&got_frames, 1);
+}
+
+static void test_frames_wait(void)
+{
+    Stream *changes = NULL;
+
+    CHECK(!has_frame(frames, 20));
+    CHECK(thread_create("waits", wait_for_frame, frames, 16384, PRIORITY_NORMAL) != NULL);
+    thread_sleep(20);
+    CHECK(atomic_load(&got_frames) == 0);
+    frame();
+    WAIT_SOON(atomic_load(&got_frames) == 1);
+    CHECK(atomic_load(&got_frames) == 1);
+
+    /* Together with another stream. */
+    CHECK(db_subscribe(settings, "text_mode", &changes) == OK);
+    StreamWait waits[2] = { { .stream = changes, .wanted = WAIT_READ }, { .stream = frames, .wanted = WAIT_READ } };
+    CHECK(stream_wait(waits, 2, 0) == ERROR_TIME_LIMIT);
+    frame();
+    CHECK(stream_wait(waits, 2, SOON_US / 1000) == OK && !waits[0].ready && waits[1].ready);
+    CHECK(has_frame(frames, 0)); /* the wait took nothing */
+    CHECK(stream_close(changes) == OK);
+
+    /* A reader that has only waited, and never read. */
+    CHECK(stream_close(frames) == OK && stream_open(FRAMES, OPEN_READ, &frames, 0) == OK);
+    waits[0].stream = frames;
+    CHECK(stream_wait(waits, 1, 0) == ERROR_TIME_LIMIT);
+    frame();
+    CHECK(stream_wait(waits, 1, SOON_US / 1000) == OK && has_frame(frames, 0));
+}
+
+static void test_swap_borrowed(void)
+{
+    areas[0][5] = 77;
+    CHECK(show(1) == OK && now().shown == 1);
+    borrow();
+    forget_counts();
+    CHECK(set_number("pictures", 1) == ERROR_IN_USE);
+    CHECK(show(0) == OK && now().shows == 0);
+    graphics_frame_event(atomic_load(&borrowed)); /* goes to the borrower */
+    CHECK(!has_frame(frames, 10));
+    devices_return(&borrower.common);
+    WAIT_SOON(now().shows == 1);
+    CHECK(now().shows == 1 && now().shown == 0 && areas[0][5] == 77 && show(0) == OK);
+    WAIT_SOON((frame(), has_frame(frames, 0))); /* once the module has the screen again */
+    frame();
+    CHECK(has_frame(frames, 0));
+
+    /* Nothing asked for meanwhile. */
+    unsigned closes = fake_closes();
+    borrow();
+    devices_return(&borrower.common);
+    WAIT_SOON(fake_closes() > closes);
+    CHECK(now().shows == 1 && !is_gone(both[0]));
+}
+
+/* ---- Screenshots ---- */
+
+static Block *open_screenshot(void)
+{
+    Block *screenshot = NULL;
+    uint64_t size = 0;
+
+    CHECK(block_open(SCREENSHOT, OPEN_READ, &screenshot) == OK && block_size(screenshot, &size) == OK);
+    CHECK(size == (uint64_t)int_of(settings, "width") * (uint64_t)int_of(settings, "height") + 512);
+    if (!screenshot)
+        test_end();
+    return screenshot;
+}
+
+static void paint(int number, uint8_t color)
+{
+    memset(areas[number], color, WIDTH * HEIGHT);
+}
+
+/* One color, and then the palette. */
+static bool has_color(Block *screenshot, uint8_t color)
+{
+    void *memory = NULL;
+
+    if (block_map(screenshot, &memory) != OK)
+        return false;
+    const uint8_t *bytes = memory;
+    size_t i = 0;
+    while (i < WIDTH * HEIGHT && bytes[i] == color)
+        i++;
+    return i == WIDTH * HEIGHT && memcmp(bytes + i, colors, 512) == 0;
+}
+
+static void test_screenshot(void)
+{
+    Block *one, *other;
+    uint8_t bytes[4] = { 0 };
+    size_t got;
+
+    CHECK(int_of(settings, "width") == WIDTH);
+    CHECK(block_open(SCREENSHOT, OPEN_WRITE, &one) == ERROR_FILE_READ_ONLY);
+    paint(0, 20);
+    paint(1, 21);
+    one = open_screenshot();
+    CHECK(block_read(one, WIDTH * HEIGHT - 1, bytes, 3, &got) == OK && got == 3); /* of the picture and the palette */
+    CHECK(bytes[0] == 20 && memcmp(bytes + 1, colors, 2) == 0);
+    CHECK(block_read(one, WIDTH * HEIGHT + 511, bytes, 4, &got) == OK && got == 1);
+    CHECK(block_read(one, WIDTH * HEIGHT + 512, bytes, 4, &got) == OK && got == 0);
+    CHECK(block_write(one, 0, bytes, 1, NULL) == ERROR_FILE_READ_ONLY && block_flush(one, NULL) == OK);
+    paint(0, 22); /* it has its own */
+    CHECK(show(1) == OK);
+    other = open_screenshot();
+    CHECK(has_color(one, 20) && has_color(other, 21));
+    CHECK(set_size(720, HEIGHT) == OK && has_color(one, 20)); /* also afterwards */
+    CHECK(block_close(one) == OK && has_color(other, 21) && block_close(other) == OK);
+    close_both();
+    CHECK(set_size(WIDTH, HEIGHT) == OK);
+    open_both();
+}
+
+/* As during a screenshot: another one holds too. */
+static void test_screenshot_holds(void)
+{
+    paint(0, 30);
+    paint(1, 31);
+    frame();
+    CHECK(has_frame(frames, 0));
+    forget_counts();
+    lock(&screen_lock);
+    CHECK(pixels_hold() == picture);
+    unlock(&screen_lock);
+    frame();
+    CHECK(has_frame(frames, 0)); /* nothing was asked for */
+    CHECK(show(1) == OK && now().shows == 0);
+    frame();
+    CHECK(!has_frame(frames, 0));
+    Block *screenshot = open_screenshot();
+    CHECK(has_color(screenshot, 30) && block_close(screenshot) == OK);
+    CHECK(now().shows == 0 && !has_frame(frames, 0)); /* the other still holds */
+    lock(&screen_lock);
+    pixels_release();
+    CHECK(screen_show_wanted() == OK);
+    unlock(&screen_lock);
+    CHECK(now().shows == 1 && now().shown == 1 && !has_frame(frames, 0));
+    frame();
+    CHECK(has_frame(frames, 0));
+}
+
+static atomic_int read_result = -1;
+
+static void read_screenshot(void *arg)
+{
+    uint8_t byte;
+
+    atomic_store(&read_result, (int)block_read(arg, 0, &byte, 1, NULL));
+}
+
+static void test_screenshot_gone(void)
+{
+    uint8_t byte;
+    Block *screenshot = open_screenshot();
+
+    CHECK(set_size(720, HEIGHT) == OK);
+    CHECK(block_read(screenshot, 0, &byte, 1, NULL) == ERROR_GONE && block_close(screenshot) == OK);
+
+    /* In the middle of the copy, which takes 58 ms at the least, unless this thread waits so long for its turn. */
+    screenshot = open_screenshot();
+    CHECK(thread_create("reads", read_screenshot, screenshot, 16384, PRIORITY_NORMAL) != NULL);
+    thread_sleep(5);
+    CHECK(set_size(WIDTH, HEIGHT) == OK);
+    const bool in_time = atomic_load(&read_result) < 0;
+    WAIT_SOON(atomic_load(&read_result) >= 0);
+    CHECK(atomic_load(&read_result) == ERROR_GONE || (!in_time && atomic_load(&read_result) == OK));
+    CHECK(block_close(screenshot) == OK);
+    close_both();
+    open_both();
+    CHECK(show(1) == OK && now().shown == 1); /* nothing holds any more */
+}
+
+static void test_screenshot_no_memory(void)
+{
+    enum { PIECE = 100000 };
+    void *pieces = NULL, *piece;
+    Block *none;
+
+    while (mem_free_size() >= MEMORY_KEPT_FREE + WIDTH * HEIGHT && (piece = mem_alloc(PIECE))) {
+        *(void **)piece = pieces;
+        pieces = piece;
+    }
+    CHECK(block_open(SCREENSHOT, OPEN_READ, &none) == ERROR_NO_MEMORY && !none);
+    while (pieces) {
+        piece = pieces;
+        pieces = *(void **)piece;
+        mem_free(piece);
+    }
+    CHECK(stream_close(frames) == OK);
+    close_both();
 }
 
 /* The most that the module's thread needed, for SCREEN_STACK_SIZE. */
@@ -1041,7 +1456,8 @@ void kernel_main(void)
 
     lock_init(&fake.lock);
     picture = mem_alloc_area(&size);
-    if (!picture)
+    second_picture = mem_alloc_area(&size);
+    if (!picture || !second_picture)
         test_end();
     resolver_init();
     screen_module_init();
@@ -1077,9 +1493,19 @@ void kernel_main(void)
     test_modes();
     test_picture_borrowed();
     test_picture_restart();
+    test_two_pictures();
+    test_swaps();
+    test_swap_faults();
+    test_frames();
+    test_frames_wait();
+    test_swap_borrowed();
+    test_screenshot();
+    test_screenshot_holds();
+    test_screenshot_gone();
+    test_screenshot_no_memory();
     log_stack();
 
-    CHECK(block_close(text) == OK && db_close(settings) == OK);
+    CHECK(block_close(palette) == OK && block_close(text) == OK && db_close(settings) == OK);
     drivers_stop();
     test_end();
 }

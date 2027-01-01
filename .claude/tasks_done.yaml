@@ -1125,3 +1125,7 @@
   title: "The pty, in `ipc`: a folder with `input`, `output` and `settings`, which does the echo, the editing of a line, Ctrl-C and Ctrl-D"
   parent: "7"
   done: 2026-12-31
+- id: "14.9.3"
+  title: "The module `screen`: two pictures, `/dev/screen/frames` and `/dev/screen/screenshot`"
+  parent: "14.9"
+  done: 2026-12-31

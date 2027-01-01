@@ -10,9 +10,10 @@
 /* Asks the driver for the list again. On the Nano it reads the monitor, so not for each key. With screen_lock. */
 Error mode_ask(Device *d);
 
-/* Checks the size, and sets it. ERROR_BAD_REQUEST: there is none such. ERROR_NOT_SUPPORTED: the monitor refuses it. After
- * an error the old one stays. With screen_lock. */
-Error mode_set(Device *d, int64_t width, int64_t height);
+/* Checks the size, and sets it, with 1 picture or 2, or 0: as many as now, if the size can have them. ERROR_BAD_REQUEST:
+ * there is none such. ERROR_NOT_SUPPORTED: the monitor refuses it, or it can't have 2 pictures. After an error the old
+ * one stays. With screen_lock. */
+Error mode_set(Device *d, int64_t width, int64_t height, unsigned pictures);
 
 /* ---- For the settings. Without screen_lock ---- */
 

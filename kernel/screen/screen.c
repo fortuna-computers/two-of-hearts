@@ -10,12 +10,14 @@
 #include "resolver.h"
 #include "resolver/folder.h"
 #include "screen/first-mode.h"
+#include "screen/frames.h"
 #include "screen/mode.h"
 #include "screen/pixels.h"
+#include "screen/screenshot.h"
 #include "screen/text.h"
 
 Lock screen_lock;
-ScreenState screen_state;
+ScreenState screen_state = { .pictures = 1 };
 
 /* All with screen_lock. */
 static Device *screen;      /* the first that came, or NULL */
@@ -31,7 +33,10 @@ static const char device_type[] = "graphics"; /* of the devices */
 static const Value values[] = {
     { "width", VALUE_UNSIGNED, &screen_state.width, .help = "of the picture; 0 until a screen comes" },
     { "height", VALUE_UNSIGNED, &screen_state.height, .help = "the same" },
-    { "mode_changes", VALUE_UNSIGNED, &screen_state.mode_changes, .help = "of the size, by programs" },
+    { "pictures", VALUE_UNSIGNED, &screen_state.pictures, .help = "1, or 2: one shows while a program draws the other" },
+    { "mode_changes", VALUE_UNSIGNED, &screen_state.mode_changes, .help = "of the size or the pictures, by programs" },
+    { "swaps", VALUE_UNSIGNED, &screen_state.swaps, .help = "of the two pictures" },
+    { "screenshots", VALUE_UNSIGNED, &screen_state.screenshots, .help = "that were taken" },
     { "text_mode", VALUE_BOOL, &screen_state.text_mode, .change = screen_change_text_mode,
       .help = "the text of /dev/screen/text shows, and not the picture" },
     { "columns", VALUE_UNSIGNED, &screen_state.columns, .help = "of the text; 0 until a screen comes" },
@@ -97,27 +102,11 @@ static void count_fault(const char *what, Error e)
     part_count_error(&part, e);
 }
 
-/* A fault is in the log. */
-static Error close_text(Device *d)
-{
-    bool picture_kept = true;
-    Error e = graphics_close_text(d, &picture_kept);
+/* ---- The mode and its pictures ---- */
 
-    text_mode_open = false;
-    if (e == OK && !picture_kept) {
-        log_info("screen", "%s: the picture was lost", d->name);
-        Error renewed = pixels_renew();
-        if (renewed != OK)
-            count_fault("give the picture to programs", renewed);
-        resolver_changed(&screen_settings, "");
-    }
-    return screen_driver_answer(e);
-}
-
-/* ---- The mode ---- */
-
-/* Takes the size and the picture that the screen has now. ERROR_GONE: no mode is set. Other faults are in the log. */
-static Error use_mode(Device *d)
+/* Takes the size and the pictures that the screen has now. new_mode: it was just set. ERROR_GONE: no mode is set. Other
+ * faults are in the log. */
+static Error use_mode(Device *d, bool new_mode)
 {
     GraphicsMode mode;
     Framebuffer framebuffer;
@@ -134,17 +123,59 @@ static Error use_mode(Device *d)
     }
     /* It may have started again while kshell had the screen, and kshell then set the same mode. */
     part_counts(&d->driver->part, &counts);
-    bool lost = pictures != 1 || counts.restarts != driver_restarts;
+    bool lost = new_mode || pictures != screen_state.pictures || counts.restarts != driver_restarts;
     driver_restarts = counts.restarts;
-    e = pixels_set(&mode, &framebuffer, lost, &changed);
+    e = pixels_set(&mode, pictures, &framebuffer, lost, &changed);
     if (e != OK)
         count_fault("give the picture to programs", e);
     changed |= screen_state.width != mode.width || screen_state.height != mode.height;
     screen_state.width = mode.width;
     screen_state.height = mode.height;
+    screen_state.pictures = pictures;
     if (changed)
         resolver_changed(&screen_settings, "");
     return OK;
+}
+
+/* As screen_show_wanted, also before the others may use the screen. */
+static Error show_wanted(Device *d)
+{
+    Error e = pixels_swap(d);
+
+    if (e == OK || e == ERROR_GONE) /* it went away: the next one gets it */
+        return OK;
+    if (e == ERROR_BAD_REQUEST) { /* such as the action test_picture of the Nano */
+        log_error("screen", "%s: something else changed its mode", d->name);
+        use_mode(d, true);
+        return ERROR_GONE;
+    }
+    count_fault("show the other picture", e);
+    return e;
+}
+
+Error screen_show_wanted(void)
+{
+    return screen_ready ? show_wanted(screen) : OK;
+}
+
+/* ---- What shows ---- */
+
+/* A fault is in the log. */
+static Error close_text(Device *d)
+{
+    bool picture_kept = true;
+    Error e = graphics_close_text(d, &picture_kept);
+
+    text_mode_open = false;
+    if (e == OK && !picture_kept) {
+        log_info("screen", "%s: the picture was lost", d->name);
+        Error renewed = pixels_renew();
+        if (renewed != OK)
+            count_fault("give the picture to programs", renewed);
+        show_wanted(d);
+        resolver_changed(&screen_settings, "");
+    }
+    return screen_driver_answer(e);
 }
 
 /* Shows what the settings say. It begins with the text mode also for the picture, since only that tells the size.
@@ -184,10 +215,11 @@ Error screen_set_text_mode(bool on, bool *shown)
     return !on && was_on ? close_text(screen) : OK;
 }
 
-Error screen_set_size(int64_t width, int64_t height, bool *changed)
+Error screen_set_size(int64_t width, int64_t height, unsigned pictures, bool *changed)
 {
     *changed = false;
-    if (width == screen_state.width && height == screen_state.height)
+    if (width == screen_state.width && height == screen_state.height &&
+        (!pictures || pictures == screen_state.pictures))
         return OK;
     if (!screen)
         return device_exists(device_type) ? ERROR_IN_USE : ERROR_GONE;
@@ -196,12 +228,12 @@ Error screen_set_size(int64_t width, int64_t height, bool *changed)
     Error e = device_begin(screen);
     if (e != OK)
         return e;
-    e = mode_set(screen, width, height);
+    e = mode_set(screen, width, height, pictures);
     if (e == OK) {
         *changed = true;
         screen_state.mode_changes++;
         text_mode_open = false; /* the new mode ended it */
-        e = use_mode(screen);
+        e = use_mode(screen, true);
         if (e == OK)
             e = show(screen);
         if (e == ERROR_GONE) /* it went away just now: the next one gets this size */
@@ -247,8 +279,16 @@ static void removed_event(Device *d, bool restarting)
     if (screen == d) {
         screen = NULL;
         screen_new = screen_ready = text_mode_open = false;
+        frames_come_from(NULL);
     }
     unlock(&screen_lock);
+}
+
+/* Perhaps in an interrupt. */
+static void frame_event(Device *d)
+{
+    if (frames_count(d))
+        thread_wake(thread);
 }
 
 static void ignore_event(Device *d)
@@ -258,7 +298,7 @@ static void ignore_event(Device *d)
 
 static GraphicsEvents drivers_events = {
     .common = { device_type, added_event, removed_event },
-    .frame_event = ignore_event,
+    .frame_event = frame_event,
     .drawn_event = ignore_event,
 };
 
@@ -277,8 +317,9 @@ static Device *begin_new_screen(void)
 /* With screen_lock. False: it has no mode yet. */
 static bool use_screen(Device *d)
 {
-    if (use_mode(d) == ERROR_GONE)
+    if (use_mode(d, false) == ERROR_GONE)
         return false;
+    show_wanted(d);
     Error e = palette_prepare(d);
     if (e != OK && e != ERROR_GONE)
         count_fault("give its palette", e);
@@ -296,6 +337,8 @@ static bool start_using(Device *d)
     lock(&screen_lock);
     if (screen == d) /* or else it went away meanwhile, or kshell waits for it: its mode must stay */
         screen_ready = has_mode = use_screen(d);
+    if (screen_ready)
+        frames_come_from(d);
     unlock(&screen_lock);
     return has_mode;
 }
@@ -322,7 +365,7 @@ static void run_screen(void *arg)
         if (d) {
             prepare(d);
             device_end(d);
-        } else {
+        } else if (!frames_tell()) {
             thread_sleep(FOREVER);
         }
     }
@@ -330,19 +373,23 @@ static void run_screen(void *arg)
 
 /* ---- The folder ---- */
 
-typedef enum { TEXT, PIXELS, PALETTE, SETTINGS, FILES } File;
+typedef enum { TEXT, PIXELS, SECOND_PIXELS, PALETTE, FRAMES, SCREENSHOT, SETTINGS, FILES } File;
 static const struct {
     const char *name;
     ResourceType type;
-    /* Of the blocks, with screen_lock. */
+    /* With screen_lock. size: of the blocks. */
     Error (*open)(Resource **resource);
     uint64_t (*size)(void);
     bool (*exists)(void); /* NULL: always */
+    bool read_only;
 } files[FILES] = {
-    [TEXT] = { "text", RESOURCE_BLOCK, text_open, text_size, NULL },
-    [PIXELS] = { "pixels0", RESOURCE_BLOCK, pixels_open, pixels_size, pixels_exist },
-    [PALETTE] = { "palette", RESOURCE_BLOCK, palette_open, palette_size, palette_exists },
-    [SETTINGS] = { "settings", RESOURCE_DATABASE, NULL, NULL, NULL },
+    [TEXT] = { "text", RESOURCE_BLOCK, text_open, text_size, NULL, false },
+    [PIXELS] = { "pixels0", RESOURCE_BLOCK, pixels_open, pixels_size, pixels_exist, false },
+    [SECOND_PIXELS] = { "pixels1", RESOURCE_BLOCK, pixels_open_second, pixels_size, pixels_second_exists, false },
+    [PALETTE] = { "palette", RESOURCE_BLOCK, palette_open, palette_size, palette_exists, false },
+    [FRAMES] = { "frames", RESOURCE_STREAM, frames_open, NULL, NULL, true },
+    [SCREENSHOT] = { "screenshot", RESOURCE_BLOCK, screenshot_open, screenshot_size, pixels_exist, true },
+    [SETTINGS] = { "settings", RESOURCE_DATABASE, NULL, NULL, NULL, false },
 };
 
 /* Is it there, on this screen? */
@@ -428,6 +475,8 @@ static Error open_inside(void *instance, const char *inside, unsigned how, Resou
         return ERROR_FILE_NOT_FOLDER;
     if (how & OPEN_NEW)
         return ERROR_FILE_EXISTS;
+    if (file != FILES && files[file].read_only && (how & OPEN_WRITE))
+        return ERROR_FILE_READ_ONLY;
     if (file != FILES && files[file].open) {
         lock(&screen_lock);
         e = files[file].open(resource);

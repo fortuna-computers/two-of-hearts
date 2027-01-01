@@ -78,7 +78,7 @@ at the end of the page.
 - [Parts](parts.md): every driver and module in one list, with its status, errors, values and actions
 - [Audio](audio.md): `/dev/audio`, which plays samples and notes, the mixer, the synthesizer, the MIDI messages and the instruments, with the bytes of one
 - [Input](input.md): `/dev/keyboard/events`, all keyboards as one stream of short texts, `/dev/mouse/events`, the same for the mice, the layouts, dead keys, and the names of the keys
-- [Screen](screen.md): `/dev/screen`, where programs draw and write characters on the monitor, its colors and its size
+- [Screen](screen.md): `/dev/screen`, where programs draw and write characters on the monitor, its colors, its size and its screenshots
 - [Network connections](net.md): `/net`, which connects to other computers by path, receives connections, sends messages by UDP, looks up names and pings, and has the computer's addresses and name
 - [System](system.md): `/dev/clock`, `/dev/power`, `/dev/random`, `/dev/null` and `/dev/log`, and where the time comes from
 - [Bluetooth](bluetooth.md): `/dev/bluetooth`: the start without a keyboard, searching, pairing, how the NVRAM keeps what is paired, and the settings

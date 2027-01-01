@@ -1,5 +1,6 @@
 """The screen: a program writes characters on the monitor, or draws, and that stays when it has ended."""
 import struct
+import time
 
 from pc_link import WRITE, Ended
 from pc_link.user_test import check, program_file, soon
@@ -7,6 +8,8 @@ from pc_link.user_test import check, program_file, soon
 LINE = "Hello from a program"
 WHITE, DARK_BLUE = 15, 4
 BARS, FIRST_COLOR = 16, 240  # of draw-picture.c
+PALETTE_BYTES = 512
+MEASURE_S = 2
 
 
 def read_line(computer):
@@ -91,3 +94,40 @@ def test_picture_of_a_program(computer):
         set_size(computer, width, height)
         with computer.open_block("/dev/screen/palette", WRITE) as block:
             block.write(0, palette)
+
+
+def check_screenshot(computer, size):
+    """Of swap-pictures.c: one color in all of the picture, or it was copied half drawn. Returns it."""
+    shot = read_block(computer, "screenshot")
+    check(len(shot) == size + PALETTE_BYTES, f"the screenshot has {len(shot)} bytes")
+    colors = set(shot[:size])
+    check(len(colors) == 1 and 0 not in colors, f"all of it has one color: {sorted(colors)}")
+    check(shot[size:] == read_block(computer, "palette"), "and then comes the palette")
+    return colors.pop()
+
+
+def count_swaps(computer):
+    """In a second."""
+    start, before = time.monotonic(), int(computer.value("screen.swaps").text)
+    time.sleep(MEASURE_S)
+    return (int(computer.value("screen.swaps").text) - before) / (time.monotonic() - start)
+
+
+def test_two_pictures(computer):
+    """A program draws in the one that doesn't show, and waits for each frame."""
+    computer.write_file("/tmp/swap-pictures.prog", program_file("swap-pictures"))
+    with computer.open_database("/dev/screen/settings") as settings:
+        size = settings["width"] * settings["height"]
+    try:
+        program = computer.start_program("/tmp/swap-pictures.prog", pipes=("output",))
+        program.wait_output("ready\n", soon())
+        swaps = count_swaps(computer)
+        check(50 < swaps < 65, f"{swaps:.1f} swaps per second")
+        first, second = check_screenshot(computer, size), check_screenshot(computer, size)
+        check(first != second, f"it goes on after a screenshot: {first}, {second}")
+        program.ask_to_stop()
+        end = program.wait(soon())
+        check(end == Ended("finished", 0), f'"stop" ends it: {end}')
+    finally:
+        with computer.open_database("/dev/screen/settings", WRITE) as settings:
+            settings["pictures"] = 1
