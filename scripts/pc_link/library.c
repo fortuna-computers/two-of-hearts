@@ -92,6 +92,7 @@ const char *library_error_name(Error e)
     NAME(ERROR_NETWORK_NONE);
     NAME(ERROR_IN_USE);
     NAME(ERROR_INTERRUPTED);
+    NAME(ERROR_NO_LIBRARY);
     }
 #undef NAME
     return NULL;

@@ -78,6 +78,7 @@ struct Process {
      * the program's own threads read them without it. */
     char name[PROCESS_NAME_SIZE];
     char *path;         /* as it was given; "" from process_start_file */
+    char *libraries;    /* their paths, for libraries_path. NULL: a module */
     ProcessThread *threads; /* those that haven't left it. NULL once it is gone */
     int last_thread;    /* the last number given */
     Job *jobs;          /* by number. Only jobs.c changes the list */
@@ -225,6 +226,11 @@ Error process_open_shared(Process *process, const char *inside, unsigned how, Re
 /* Its path, as the text of the value. */
 Error process_give_path(const Process *process, DbValue *value);
 
+size_t process_library_count(const Process *process);
+
+/* The path of its library with this index, as the text of the value. ERROR_NOT_FOUND: it has fewer. */
+Error process_give_library(const Process *process, size_t index, DbValue *value);
+
 /* What may change. False if it is gone. */
 bool process_look(const Process *process, ProcessState *state, int *parent);
 
@@ -309,6 +315,11 @@ CodeStatus process_load_next(Process *process, const NewProcess *new);
 /* start-path.c: turns the program of this process into the one in the file. In one of its threads, in a call.
  * The errors of process_start_from, and then nothing has changed. */
 Error process_replace_from(Process *process, const ProcessDescription *description);
+
+/* start-path.c: the whole file, to be freed with mem_free. The errors of resolver_open, and of reading.
+ * ERROR_NOT_A_PROGRAM: it isn't a file. ERROR_NO_MEMORY: also if it would leave less than MEMORY_KEPT_FREE.
+ * ERROR_STOPPED: as process_may_start, which is asked between two pieces. */
+Error process_read_file(const char *path, int parent, void **content, size_t *size);
 
 /* Whether process_load would refuse this parent now. */
 bool process_may_start(int parent);

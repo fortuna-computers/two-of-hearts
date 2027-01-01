@@ -15,7 +15,7 @@
 static CodeStatus try_load(const void *file, size_t size)
 {
     Code *code = NULL;
-    CodeStatus status = code_load(&(CodeFile){ "test", file, size }, 1, &code);
+    CodeStatus status = code_load(&(CodeFile){ .name = "test", .content = file, .size = size }, 1, &code);
 
     CHECK((status == CODE_OK) == (code != NULL));
     if (code)

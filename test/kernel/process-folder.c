@@ -133,7 +133,7 @@ static void test_names(void)
     snprintf(expected, sizeof expected, "%d %d %d ", a, b, c);
     CHECK(strcmp(names_in("/proc"), expected) == 0);
     CHECK(strcmp(names_in(path_of(b, "")), "info jobs settings shared signals threads ") == 0);
-    CHECK(strcmp(names_in(path_of(b, "/info")), "name path state memory parent cpu ") == 0);
+    CHECK(strcmp(names_in(path_of(b, "/info")), "name path libraries state memory parent cpu ") == 0);
     for (size_t i = 0; i < sizeof wrong / sizeof wrong[0]; i++)
         CHECK(open_error(path_of(a, wrong[i]), OPEN_READ) == ERROR_FILE_NOT_FOUND);
     snprintf(zero, sizeof zero, "/proc/0%d", a);

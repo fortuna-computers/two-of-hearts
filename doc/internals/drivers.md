@@ -188,6 +188,7 @@ Two come only from the module [audio](audio.md#devaudiodata): `ERROR_TOO_MANY_OP
 One comes only from [settings](settings.md#errors): `ERROR_SETTINGS_NO_CARD`.
 One comes only from [net](net.md#errors): `ERROR_NETWORK_NONE`. `ERROR_IN_USE` comes from net and from
 [input](input.md#reading): what opens only once is open already.
+One comes only from starting programs: `ERROR_NO_LIBRARY` ([Libraries](process.md#libraries)).
 One comes only from calls of programs that wait: `ERROR_INTERRUPTED`
 ([Being interrupted](process.md#being-interrupted)).
 

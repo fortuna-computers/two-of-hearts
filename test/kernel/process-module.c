@@ -143,7 +143,7 @@ static void test_info(void)
     size_t needed;
 
     CHECK(strcmp(names_in(path_of("")), "info jobs shared signals ") == 0);
-    CHECK(strcmp(names_in(path_of("/info")), "name path state memory parent cpu ") == 0);
+    CHECK(strcmp(names_in(path_of("/info")), "name path libraries state memory parent cpu ") == 0);
     CHECK(db_get_text(db, "name", text, sizeof text, &needed) == OK && strcmp(text, "module") == 0);
     CHECK(db_get_text(db, "path", text, sizeof text, &needed) == OK && strcmp(text, "") == 0);
     CHECK(db_get_text(db, "state", text, sizeof text, &needed) == OK && strcmp(text, "running") == 0);

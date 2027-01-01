@@ -432,6 +432,11 @@ typedef struct {
     FindOutside *find_outside;
 } Connecting;
 
+static bool is_called(const CodeFile *library, const char *name)
+{
+    return strcmp(library->name, name) == 0 || (library->path && strcmp(library->path, name) == 0);
+}
+
 /* Finds the libraries that the file names. */
 static CodeStatus find_needed(Connecting *c)
 {
@@ -442,7 +447,7 @@ static CodeStatus find_needed(Connecting *c)
     for (size_t i = 0; (name = code_needs(file->content, file->size, i)) != NULL; i++) {
         size_t library = 1, before = 0;
 
-        while (library < c->count && strcmp(c->files[library].name, name) != 0)
+        while (library < c->count && !is_called(&c->files[library], name))
             library++;
         if (library == c->count) {
             log_error("platform", "cannot load %s: it needs %s, which isn't there", file->name, name);

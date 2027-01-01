@@ -62,7 +62,33 @@ static Details folder_details(const Process *process)
 
 /* The tables have no pointers, and the functions below are given as values: what has an address in it takes
  * memory of its own where constants can stay in the flash. */
-static const char info_keys[][7] = { "name", "path", "state", "memory", "parent", "cpu" };
+static const char info_keys[][10] = { "name", "path", "libraries", "state", "memory", "parent", "cpu" };
+
+/* The number in "libraries/3". False: the key isn't of that form. */
+static bool read_library_key(const char *key, size_t *index)
+{
+    static const char list[] = "libraries/";
+    const char *rest = "";
+
+    if (strncmp(key, list, sizeof list - 1) != 0)
+        return false;
+    key += sizeof list - 1;
+    *index = strcmp(key, "0") == 0 ? 0 : (size_t)process_read_number(key, &rest);
+    return !*rest && (*index > 0 || strcmp(key, "0") == 0);
+}
+
+static Error list_libraries(const Process *process, Names *names)
+{
+    const size_t count = process_library_count(process);
+    char position[12];
+    Error e = OK;
+
+    for (size_t i = 0; i < count && e == OK; i++) {
+        snprintf(position, sizeof position, "%u", (unsigned)i);
+        e = names_add(names, position, NULL);
+    }
+    return e;
+}
 
 static Error list_info(Resource *resource, const char *inside, Names *names)
 {
@@ -70,6 +96,8 @@ static Error list_info(Resource *resource, const char *inside, Names *names)
 
     if (is_gone(process_of(resource)))
         return ERROR_GONE;
+    if (strcmp(inside, "libraries") == 0)
+        return list_libraries(process_of(resource), names);
     if (*inside)
         return ERROR_NOT_FOUND;
     for (size_t i = 0; i < sizeof info_keys / sizeof info_keys[0] && e == OK; i++)
@@ -101,13 +129,16 @@ static Error get_info(Resource *resource, const char *key, DbValue *value)
     const Process *process = process_of(resource);
     ProcessState state;
     int parent;
+    size_t library;
 
     if (!process_look(process, &state, &parent))
         return ERROR_GONE;
-    if (!*key) {
-        value->type = DB_OBJECT;
+    if (!*key || strcmp(key, "libraries") == 0) {
+        value->type = *key ? DB_LIST : DB_OBJECT;
         return OK;
     }
+    if (read_library_key(key, &library))
+        return process_give_library(process, library, value);
     if (strcmp(key, "name") == 0) {
         char name[PROCESS_NAME_SIZE];
 

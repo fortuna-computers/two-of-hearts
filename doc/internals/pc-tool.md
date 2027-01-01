@@ -396,14 +396,15 @@ own. After each one, the programs that it left are ended, and all in `/tmp` is r
 - **`check(condition, text)`** ends the test if the condition is false. Any exception is a failure too.
 - **`program_file(name)`** gives the bytes of a program of `test/programs/`, for this computer. `read-events` writes to its
   `output` what comes in the stream of its argument, each message as a line, after the line `ready`, until "stop".
+- **`library_file(name)`** gives those of a library of `test/libraries/`, by its whole name, such as `user-test.1`.
 - **`soon()`** is the limit, in seconds, for what should come at once: 60 in the emulator, 10 on the Nano. Only what hangs
   reaches it. Wait for an event, never for a fixed time.
 - **`@not_threads`** before a test leaves it out of `make test-threads`, where a program that never calls the kernel can't
   be ended.
-- Use only `/tmp`, never the card, which on the Nano has the user's files. Don't open kshell and don't restart the
-  computer.
+- Use only `/tmp`, not the card, which on the Nano has the user's files. What can only be on the card, such as a library,
+  gets a name that nobody else uses, and is removed in every outcome. Don't open kshell and don't restart the computer.
 
-**In the emulator** each file gets a new one, without a card, at the same time as the kernel's tests. **On the
+**In the emulator** each file gets a new one, with an empty card, at the same time as the kernel's tests. **On the
 [Nano](nano.md#tests)** they come after the kernel's, all in one normal start.
 
 For a test that fails, its line and what went wrong are shown, then what its programs wrote to their pipes, and the log:

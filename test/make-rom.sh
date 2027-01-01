@@ -1,9 +1,11 @@
 #!/bin/bash
-# make-rom.sh FOLDER: makes there the files of the tests' image of /rom, always the same: what
-# test/kernel/file-tests.h expects in tree_content, and what test/kernel/rom.c adds.
+# make-rom.sh FOLDER LIBRARY: makes there the files of the tests' image of /rom, always the same: what
+# test/kernel/file-tests.h expects in tree_content, and what test/kernel/rom.c adds. LIBRARY is the compiled
+# user-test.1, for test/kernel/process-libraries.c.
 set -e
 export LC_ALL=C TZ=UTC
-[ -n "$1" ] || { echo 'make-rom.sh: which folder?' >&2; exit 2; }
+[ -n "$1" ] && [ -f "$2" ] || { echo 'make-rom.sh: which folder, and which library?' >&2; exit 2; }
+library=$(realpath "$2")
 rm -rf "$1"
 mkdir -p "$1"
 system_settings=$(realpath "$(dirname "$0")/../rom/settings/system")
@@ -46,6 +48,9 @@ printf '[sound]\n# In percent\nvolume = 70\n' >settings.toml
 mkdir settings # for test/kernel/settings.c
 printf '# How loud\nvolume = 70\nlist = [1, 2]\n\n[window]\n# In pixels\nwidth = 640\nheight = 480\n' >settings/test
 cp "$system_settings" settings/system # the real one, for test/kernel/system-time-zone.c
+mkdir lib
+cp "$library" lib/both.1
+head -c 600 "$library" >lib/torn.1 # damaged
 printf 'x' >.hidden
 printf 'x' >folder/.hidden
 

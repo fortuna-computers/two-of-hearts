@@ -52,6 +52,11 @@ def program_file(name):
     return (_kind.programs / f"{name}.prog").read_bytes()
 
 
+def library_file(name):
+    """The bytes of a library of test/libraries, by its whole name, such as "user-test.1"."""
+    return (_kind.programs / name).read_bytes()
+
+
 def soon():
     """The seconds to wait for what should come at once."""
     return _kind.soon_s
@@ -68,7 +73,7 @@ def not_threads(test):
 class UserEmulator:
     """The emulator of one file."""
 
-    def __init__(self, program, folder, options=("--no-card", "--no-net-clock"), environment=None):
+    def __init__(self, program, folder, options=("--no-net-clock",), environment=None):
         self._how = program, folder, options, environment
         self._folder = folder
         self._started = None

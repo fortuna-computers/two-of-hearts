@@ -6,6 +6,7 @@
 #include "clock.h"
 #include "jobs.h"
 #include "kernel.h"
+#include "libraries.h"
 #include "locks.h"
 #include "log.h"
 #include "look.h"
@@ -328,6 +329,7 @@ void processes_start_thread(void)
 static void free_process(Process *process)
 {
     mem_free(process->path);
+    mem_free(process->libraries);
     mem_free(process->start);
     inherited_free(&process->inherited);
     mem_free(process);
@@ -449,6 +451,21 @@ static void discard(Process *process)
     free_process(process);
 }
 
+/* With its libraries. */
+static CodeStatus load_code(const NewProcess *new, Process *process)
+{
+    Libraries *libraries;
+    CodeStatus status = libraries_gather(process->name, new->file, new->size, new->parent, &libraries);
+
+    if (status != CODE_OK)
+        return status;
+    status = code_load(libraries->files, libraries->count, &process->code);
+    process->libraries = libraries->paths;
+    libraries->paths = NULL;
+    libraries_free(libraries);
+    return status;
+}
+
 /* All but its number and its thread. */
 static CodeStatus create(const NewProcess *new, Process **created)
 {
@@ -481,7 +498,7 @@ static CodeStatus create(const NewProcess *new, Process **created)
     CodeStatus status = CODE_NO_MEMORY;
     if (process->path && process->start && inherited_give(new->resources, process)) {
         start_memory_write(&given, 0, process->start);
-        status = code_load(&(CodeFile){ process->name, new->file, new->size }, 1, &process->code);
+        status = load_code(new, process);
     }
     if (status != CODE_OK) {
         discard(process);
@@ -567,7 +584,7 @@ static void drop_program(Process *process)
 /* next keeps what must be freed of the old one. */
 static void take_program(Process *process, Process *next)
 {
-    char *old_path = process->path;
+    char *old_path = process->path, *old_libraries = process->libraries;
     InheritedList old_inherited = process->inherited;
 
     handles_move(process, next);
@@ -575,6 +592,7 @@ static void take_program(Process *process, Process *next)
     memcpy(process->name, next->name, sizeof process->name);
     memcpy(process->main.name, next->name, sizeof process->main.name);
     process->path = next->path;
+    process->libraries = next->libraries;
     process->inherited = next->inherited;
     process->start = next->start;
     process->start_size = next->start_size;
@@ -587,6 +605,7 @@ static void take_program(Process *process, Process *next)
         code_stop(process->main.thread);
     unlock(&processes_lock);
     next->path = old_path;
+    next->libraries = old_libraries;
     next->inherited = old_inherited;
     next->start = NULL;
     next->code = NULL;
@@ -856,6 +875,26 @@ Error process_give_path(const Process *process, DbValue *value)
 {
     lock(&processes_lock);
     Error e = db_value_set_text(value, process->path);
+    unlock(&processes_lock);
+    return e;
+}
+
+size_t process_library_count(const Process *process)
+{
+    size_t count = 0;
+
+    lock(&processes_lock);
+    while (libraries_path(process->libraries, count))
+        count++;
+    unlock(&processes_lock);
+    return count;
+}
+
+Error process_give_library(const Process *process, size_t index, DbValue *value)
+{
+    lock(&processes_lock);
+    const char *path = libraries_path(process->libraries, index);
+    Error e = path ? db_value_set_text(value, path) : ERROR_NOT_FOUND;
     unlock(&processes_lock);
     return e;
 }

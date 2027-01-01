@@ -19,6 +19,16 @@ back.
 `name`, `maker`, `serial_number`, `size` and `read_only`, and the `free` bytes while its files can be used. A second
 card is `/dev/sd2`.
 
+## Libraries
+
+Programs look for their libraries in the folder `lib` of the card, `/sd/lib`, if the computer itself doesn't have them. A
+program that came with a library, such as `text.1`, needs it there. Without it the program doesn't start, and the log
+says what is missing:
+
+```
+program: ERROR: cannot start hello: no library text.1, which it needs
+```
+
 ## Formatting a card
 
 `format sd`, in [kshell](kshell.md#formatting-a-card), makes any card empty, as FAT32 or exFAT, and

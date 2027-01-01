@@ -16,7 +16,7 @@
 static CodeStatus try_load(const void *file, size_t size)
 {
     Code *code = NULL;
-    CodeStatus status = code_load(&(CodeFile){ "test", file, size }, 1, &code);
+    CodeStatus status = code_load(&(CodeFile){ .name = "test", .content = file, .size = size }, 1, &code);
 
     CHECK((status == CODE_OK) == (code != NULL));
     if (code)
@@ -95,7 +95,7 @@ static void test_nothing_left_behind(void)
     size_t before = mem_free_size();
     Code *code;
 
-    CHECK(code_load(&(CodeFile){ "memory", file, size }, 1, &code) == CODE_OK);
+    CHECK(code_load(&(CodeFile){ .name = "memory", .content = file, .size = size }, 1, &code) == CODE_OK);
     CHECK(before - mem_free_size() >= 100000); /* its variables count */
     code_unload(code);
     for (int i = 0; i < 100; i++)

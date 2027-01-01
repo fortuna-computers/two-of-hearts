@@ -197,11 +197,6 @@
       designed: true
       design: .claude/modules/kernel/posix.md
       subtasks:
-        - id: "8.5.3"
-          title: "The kernel finds a program's libraries, in `/rom/lib` and `/sd/lib`"
-          planned: true
-          model: opus
-          needs: ["8.5.2"]
         - id: "8.5.4"
           title: A crash and the list of threads name the library
           planned: true

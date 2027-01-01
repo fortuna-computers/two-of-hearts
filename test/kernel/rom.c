@@ -11,8 +11,8 @@
 #include "file-tests.h"
 
 /* In the main folder, besides tree_content: 4095.bin, 4096.bin, 4097.bin, 300000.bin, A.txt,
- * a.txt, settings.toml, sorting, settings and programs, which is empty in the emulator. */
-#define MORE 10
+ * a.txt, settings.toml, sorting, settings, lib and programs, which is empty in the emulator. */
+#define MORE 11
 #define LARGE 300000
 #define SECOND INT64_C(1000000)
 
@@ -253,7 +253,7 @@ static void test_verify(void)
     PartCounts counts;
 
     /* 1000 in many, and all the others. */
-    CHECK(read_value("files") == TREE_CONTENTS + MANY + MORE + 12 + count_programs());
+    CHECK(read_value("files") == TREE_CONTENTS + MANY + MORE + 14 + count_programs());
     snprintf(expected, sizeof expected, "%u files, all good", (unsigned)read_value("files"));
     CHECK(part_action_run(part, part_action_find(part, "verify"), NULL, 0, answer,
                           sizeof answer) == OK);

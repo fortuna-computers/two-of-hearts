@@ -73,6 +73,39 @@ an address for each text, and the zero at its end. They come out of the program'
 The code that is linked into each program (`test/programs/start.c`, until there is a library) calls
 `main(argc, argv)` with them. There, `process_own()` returns the `ProcessStart`.
 
+## Libraries
+
+A program's file names the [libraries](platform.md#libraries) that it uses, and so does a library's. Before a program
+starts, the kernel finds and reads them all (`kernel/process/libraries.c`), and gives them to
+[`code_load`](platform.md#code_load) with the program. Each name is looked for in this order:
+
+1. `/rom/lib/core.1`
+2. `/sd/lib/core.1`, only if the first isn't there. A damaged one in `/rom` isn't replaced by the card's.
+
+A name that begins with `/` is the whole path of the library, and is looked for only there. Any other name with a `/` is
+wrong.
+
+- Each program has its own copy of its libraries, which counts in its `memory` and goes away with it.
+- The same path is loaded once for each program, whoever needs it and by whichever of its names.
+- Each library is loaded, and starts, after those that it needs. Two that need each other are an error.
+- At most 16 for each program, with those that the libraries need.
+- While a program starts, its file and all those of its libraries are in memory at once.
+
+Without one of them the program doesn't start: `ERROR_NO_LIBRARY`, or `CODE_NO_LIBRARY` from
+[`process_start_file`](#process_start_file). The log says which one, and who needs it:
+
+```
+program: ERROR: cannot start hello: no library core.2, which text.1 needs
+program: ERROR: cannot start hello: core.1, which it needs: is damaged
+program: ERROR: cannot start hello: core.1 and text.1 need each other
+platform: ERROR: cannot load hello: none of its libraries has add
+```
+
+"It" is the program. After the colon there is also `is for another platform`, `is a program, not a library`,
+`is not a file`, `more than 16 libraries`, or the [`error_text`](drivers.md#error_text) of reading it.
+
+`/rom/lib` has no library yet.
+
 ## What a program has open
 
 What a program opens stays in the kernel. The program gets a **handle**, a number, even where the type is an
@@ -290,6 +323,7 @@ The values of `info`:
 |---|---|
 | `name` | as in [`process_start_file`](#process_start_file) |
 | `path` | the path that it was started with; an empty text if it was given to the kernel in memory |
+| `libraries` | a list with the paths of its [libraries](#libraries), in the order in which they were loaded; empty without any |
 | `state` | `"running"`, `"paused"` (by [its `pause`](#pausing-one) or by [`processes_pause`](#processes_pause)) or `"ending"` |
 | `memory` | bytes: its code and variables, as in [`code_memory`](platform.md#code_memory), the stacks of its threads, and the pieces of [`memory_more`](#more-memory). Mapped blocks aren't in it |
 | `parent` | the number of the program that started it, or 0 |
@@ -299,6 +333,7 @@ The values of `info`:
 kshell> cat /proc/2/info
 name = "hello"
 path = ""
+libraries = []
 state = "paused"
 memory = 67376
 parent = 0
@@ -578,7 +613,7 @@ e = process_replace(&ls); /* returns only if it didn't work */
 | Stays | Changes |
 |---|---|
 | the number, the parent and `ends_with_parent` | the program, its arguments, `env` and `folder` |
-| the children | `name` and `path` in `info` |
+| the children | `name`, `path` and `libraries` in `info` |
 | [registered names](#registered-names) | what is open: only the resources of the description |
 | the program's [`shared`](#shared) | the `shared` of its threads, which end; the main thread's too |
 | [`settings`](#settings) | all the memory, and what `memory_more` gave |
@@ -709,11 +744,15 @@ Loads a program and starts it in a new thread.
 
 - `CODE_OK`
 - `CODE_NOT_A_PROGRAM`, `CODE_OTHER_PLATFORM`: as in [`code_load`](platform.md#code_load).
-- `CODE_NO_MEMORY`: the program or its stack don't fit.
+- `CODE_NO_LIBRARY`: one of its [libraries](#libraries) is missing or isn't good, or something that the program uses
+  isn't in them. The log says what.
+- `CODE_NO_MEMORY`: the program, its libraries or its stack don't fit.
 - `CODE_REFUSED`: the computer is stopping.
 - `CODE_TOO_MANY_ARGS`: `arguments` take more than `ARGUMENTS_SIZE`.
 
 ### Notes
+
+Only in a thread of `thread_create`, since it reads the libraries.
 
 The event may come before `process_start_file` returns. It must not call `processes_end`, which
 waits for it. `end` is valid only during the event.
@@ -764,8 +803,10 @@ part of the path, without `.prog`, cut to 31 bytes.
   open or is of a listing of keys, a label that is wrong or there twice, or any resource with parent 0.
 - `ERROR_NOT_A_PROGRAM`: also a folder, a stream or a cut file.
 - `ERROR_OTHER_PLATFORM`: a program compiled for the PC, or for the board.
+- `ERROR_NO_LIBRARY`: one of its [libraries](#libraries) is missing or isn't good: also damaged, for another platform,
+  or impossible to read. Or something that the program uses isn't in them. The log says what.
 - `ERROR_PROCESS_TOO_MANY_ARGS`: `args`, `env` and `folder` take more than `ARGUMENTS_SIZE`.
-- `ERROR_NO_MEMORY`: the program or its stack don't fit, or its file would leave less than
+- `ERROR_NO_MEMORY`: the program, its libraries or its stack don't fit, or one of the files would leave less than
   [`MEMORY_KEPT_FREE`](platform.md#platform_limitsh).
 - `ERROR_STOPPED`: the computer is stopping, or the parent is ending or has ended.
 - Those of opening and reading the file, such as `ERROR_FILE_NOT_FOUND`, `ERROR_FILE_BAD_NAME` for a path
@@ -773,7 +814,7 @@ part of the path, without `.prog`, cut to 31 bytes.
 
 ### Notes
 
-A parent that is stopped while the file is read starts nothing: that is looked at every 64 KB.
+A parent that is stopped while the file or a library is read starts nothing: that is looked at every 64 KB.
 
 Any file with a program in it can be started: the "executable" mark isn't asked for.
 

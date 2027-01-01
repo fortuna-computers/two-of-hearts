@@ -64,6 +64,7 @@ typedef enum {
     ERROR_NETWORK_NONE,     /* no interface is connected, or there is no driver */
     ERROR_IN_USE,           /* it opens only once, and somebody has it */
     ERROR_INTERRUPTED, /* a call that waited: the function of process_on_signal runs first */
+    ERROR_NO_LIBRARY, /* a library of the program isn't there or isn't good. The log says which, and who needs it */
 } Error;
 
 /* Such as "not answering". */

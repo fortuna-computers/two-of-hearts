@@ -340,6 +340,7 @@ How each platform does this and the next calls is in [Emulator](emulator.md#prog
 
 typedef struct {
     const char *name;
+    const char *path;
     const void *content;
     size_t size;
 } CodeFile;
@@ -359,6 +360,7 @@ variables. `code_unload` frees it all.
 - `files`: the program first, then all the libraries that it and they need, each once. Each library comes
   before those that need it: that is the order in which they start.
   - `name`: of a library, as others name it, such as `core.1`. Of the program, for the log.
+  - `path`: of a library, a second name by which others may name it, or NULL.
   - `content`, `size`: the whole file.
 - `count`: how many files, 1 to `CODE_FILES_MOST`. Anything else is a kernel crash.
 - `code`: receives the program. Unchanged if it can't be loaded.
@@ -385,7 +387,7 @@ variables. `code_unload` frees it all.
   variables; nothing in the files is believed before it is checked. The platform gives the memory, and protects it afterwards.
 - The program's first function is the one that it exports as `program_entry`.
 - Constructors (functions that a compiler marks to run before `main`) aren't run.
-- Until the kernel looks for libraries (8.5.3), only the tests give more than one file.
+- The kernel finds the libraries: [process.h](process.md#libraries).
 
 ## code_needs
 

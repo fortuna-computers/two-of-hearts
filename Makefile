@@ -71,9 +71,14 @@ $(call use-libraries,$(1),use-libraries.prog,numbers.1 words.1)
 $(call use-libraries,$(1),words-first.prog,words.1 numbers.1)
 $(call use-libraries,$(1),own-which.prog,numbers.1 words.1)
 $(call use-libraries,$(1),not-named.prog,words.1)
+$(call use-libraries,$(1),links.1,base.1)
+$(call use-libraries,$(1),again.1,links.1 base.1)
+$(call use-libraries,$(1),chain.1,user-test.1 base.1)
+$(call use-libraries,$(1),use-links.prog,again.1 links.1 base.1)
+$(call use-libraries,$(1),use-one.prog,user-test.1)
 endef
-# For the linker, after the objects. It writes the names in the file.
-NAMED_FLAGS = $(if $(NAMED),-L$(@D) $(addprefix -l:,$(NAMED)))
+# For the linker, after the objects. It writes the names in the file, also of those that aren't used.
+NAMED_FLAGS = $(if $(NAMED),-Wl$(comma)--no-as-needed -L$(@D) $(addprefix -l:,$(NAMED)))
 
 $(BUILD)/test/programs/%.o $(BUILD)/test/libraries/%.o: CFLAGS = $(PROGRAM_CFLAGS)
 # Or GCC would turn memcpy into a call to memcpy.
@@ -185,8 +190,8 @@ $(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made FORCE
 $(BUILD)/rom-table.h: $(BUILD)/test/kernel/rom.img ;
 $(BUILD)/test-build/test/kernel/rom.o: $(BUILD)/rom-table.h
 
-$(BUILD)/test/rom.made: test/make-rom.sh rom/settings/system
-	test/make-rom.sh $(@D)/rom
+$(BUILD)/test/rom.made: test/make-rom.sh rom/settings/system $(BUILD)/test/programs/user-test.1
+	test/make-rom.sh $(@D)/rom $(BUILD)/test/programs/user-test.1
 	@touch $@
 
 # make run DIR=<path> uses another folder than ~/.two-of-hearts; WINDOW=1 opens the window;

@@ -11,7 +11,7 @@ static Error error_of(CodeStatus status)
 {
     switch (status) {
     case CODE_OK: return OK;
-    case CODE_NO_LIBRARY: /* until the kernel finds libraries (8.5.3) */
+    case CODE_NO_LIBRARY: return ERROR_NO_LIBRARY;
     case CODE_NOT_A_PROGRAM: return ERROR_NOT_A_PROGRAM;
     case CODE_OTHER_PLATFORM: return ERROR_OTHER_PLATFORM;
     case CODE_NO_MEMORY: return ERROR_NO_MEMORY;
@@ -59,8 +59,7 @@ static Error read_all(OpenResource *open, int parent, char *to, size_t *size)
     return OK;
 }
 
-/* The whole file, to be freed with mem_free. */
-static Error read_file(const char *path, int parent, void **content, size_t *size)
+Error process_read_file(const char *path, int parent, void **content, size_t *size)
 {
     OpenResource *open;
     uint64_t length = 0;
@@ -112,7 +111,7 @@ static Error start_with(int parent, Process *replaced, const ProcessDescription 
     char name[PROCESS_NAME_SIZE];
     void *file;
     size_t size;
-    Error e = read_file(description->path, parent, &file, &size);
+    Error e = process_read_file(description->path, parent, &file, &size);
     if (e != OK)
         return e;
     name_from_path(description->path, name);

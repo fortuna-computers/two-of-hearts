@@ -62,6 +62,7 @@ const char *error_text(Error e)
     case ERROR_NETWORK_NONE: return "no network";
     case ERROR_IN_USE: return "in use by another program";
     case ERROR_INTERRUPTED: return "interrupted by a message in signals";
+    case ERROR_NO_LIBRARY: return "a library is missing";
     }
     return "unknown error";
 }

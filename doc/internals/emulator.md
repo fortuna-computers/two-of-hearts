@@ -612,7 +612,7 @@ There are three kinds:
 
 They run all at once, but of the first and the last kind only as many as the PC has cores, each with an empty
 home folder, so they never touch
-`~/.two-of-hearts`. They start with `--no-card`, and those that need a card put it in themselves: do the
+`~/.two-of-hearts`. The first two kinds start with `--no-card`, and those that need a card put it in themselves: do the
 same when you run one of the second kind by hand. The window's tests use an SDL display that nobody sees, and speakers that
 nobody hears. Those of the card's files make images with `mkfs.fat`, `mkfs.exfat`, `mkfs.ext4`
 and `sfdisk`, and check them with `fsck` (Debian's `dosfstools`, `exfatprogs`, `e2fsprogs` and

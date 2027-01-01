@@ -1,6 +1,6 @@
 """Programs: input, output, and stopping them."""
-from pc_link import Ended, TimeLimit
-from pc_link.user_test import check, not_threads, program_file, soon
+from pc_link import Ended, Refused, TimeLimit
+from pc_link.user_test import check, library_file, not_threads, program_file, soon
 
 A_WHILE_S = 0.2  # to see that nothing happens
 
@@ -60,3 +60,28 @@ def test_stuck(computer):
     end = program.wait(soon())
     check(end == Ended("stopped", None), f"by force: {end}")
     check_answers(computer)
+
+
+def test_library(computer):
+    """A program finds its library on the card. On the board that is the user's card, so all goes away again."""
+    library = "/sd/lib/user-test.1"
+    had_folder = any(entry.name == "lib" for entry in computer.list("/sd"))
+    if not had_folder:
+        computer.make_folder("/sd/lib")
+    try:
+        computer.write_file(library, library_file("user-test.1"))
+        try:
+            end = start(computer, "use-one").wait(soon())
+        finally:
+            computer.remove(library)
+        check(end == Ended("finished", 7), f"the library's answer: {end}")
+    finally:
+        if not had_folder:
+            computer.remove("/sd/lib")
+    try:
+        start(computer, "use-one")
+    except Refused as error:
+        check(error.name == "ERROR_NO_LIBRARY", f"without the library: {error}")
+    else:
+        check(False, "without the library it starts all the same")
+    computer.wait_log("cannot start use-one: no library user-test.1, which it needs", soon())

@@ -88,6 +88,7 @@ typedef struct {
 /* A whole file, in memory. */
 typedef struct {
     const char *name; /* of a library, as others name it: "core.1", or a whole path */
+    const char *path; /* of a library: another name for it, or NULL */
     const void *content;
     size_t size;
 } CodeFile;

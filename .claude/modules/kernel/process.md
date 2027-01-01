@@ -10,6 +10,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/calls.h` | The numbers of the calls; programs include it |
 | `kernel/process/calls.c` | The table from number to function, the calls, and the check of addresses (`process_memory_ok`). What it checked stays until the call ends: `memory_hold` in `handles.c` |
 | `kernel/process/start-path.c` | `process_start_from` and `process_replace_from`: read the file, and give it to `process_load` or `process_load_next` of `process.c` |
+| `kernel/process/libraries.h`, `.c` | The libraries of a program: finds them in `/rom/lib` and `/sd/lib`, reads them in the order of loading, and says in the log what is wrong (8.5.3) |
 | `kernel/process/calls-kernel.h` | The calls that a module makes for its own `Process`, with the kernel's memory (7.8.5.5). They are in the `calls-*.c`, each beside the call of the programs, which checks the program's memory and uses it |
 | `kernel/process/calls-process.c` | The calls about programs: `process_start`, and copying its description; `get_inherited` |
 | `kernel/process/handles.h`, `.c` | What a program has open: the table from number to thing, the calls in progress on each, closing, and the end; and stopping all the calls of a module, also those without a handle (`process_stop_calls`, 3.5.3.1) |
@@ -44,6 +45,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/kernel/processes.c` | The list and the calls, on both platforms |
 | `test/kernel/process-module.c` | A module in `/proc`, its calls, and `process_forget_all` |
 | `test/kernel/process-start.c` | Programs that start others, with `start-other.c`, `start-wait.c`, `start-five.c` and `start-wrong.c` of `test/programs/` |
+| `test/kernel/process-libraries.c` | The libraries that a program needs, with `use-links.c` and `use-one.c` of `test/programs/`, and the libraries of `test/libraries/links.h`; `/rom/lib` only in the emulator |
 | `test/kernel/process-folder.c` | `/proc`: names, `info`, removing, what is open while its program ends, many threads |
 | `test/kernel/process-streams.c` | Handles, with threads of the kernel, and the calls for streams, with `use-streams.c` of `test/programs/` |
 | `test/kernel/process-blocks.c` | The calls for blocks and what they map, with `use-blocks.c` of `test/programs/` |

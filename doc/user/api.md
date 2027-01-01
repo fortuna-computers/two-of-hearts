@@ -492,8 +492,12 @@ Error process_on_signal(void (*function)(void)); /* NULL: no more */
   have opened its `signals`, and only its main thread may call this: otherwise it is `ERROR_BAD_REQUEST`.
 
 The errors, besides those of opening a file: `ERROR_NOT_A_PROGRAM`, `ERROR_OTHER_PLATFORM` (it was compiled for
-the PC, or for the board), `ERROR_NO_MEMORY`, and `ERROR_PROCESS_TOO_MANY_ARGS` if arguments, environment and
+the PC, or for the board), `ERROR_NO_LIBRARY`, `ERROR_NO_MEMORY`, and `ERROR_PROCESS_TOO_MANY_ARGS` if arguments, environment and
 folder take more than 16 KB.
+
+A program's libraries are looked for in `/rom/lib`, and then in `/sd/lib`. If one is missing or isn't good, the program
+doesn't start: that is `ERROR_NO_LIBRARY`, and the log says which. All the rules:
+[Libraries](../internals/process.md#libraries).
 
 ```c fragment
 const char *args[] = { "hello", NULL };
@@ -673,6 +677,7 @@ and the whole list is in `kernel/error.h`.
 | `ERROR_FILE_TOO_BIG` | |
 | `ERROR_NOT_A_PROGRAM` | what is at the path isn't a program of Two of Hearts |
 | `ERROR_OTHER_PLATFORM` | the program was compiled for the PC, or for the board |
+| `ERROR_NO_LIBRARY` | a library of the program is missing or isn't good; the log says which |
 | `ERROR_CANCELLED` | somebody cancelled this copy or move |
 | `ERROR_TOO_MANY_OPEN` | the device has no room for one more |
 | `ERROR_SOUND_FORMAT` | it isn't a WAV, or not one that can be played |
