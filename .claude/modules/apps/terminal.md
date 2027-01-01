@@ -1,0 +1,33 @@
+# `terminal`: shows a program and gives it the keys
+
+What it is and why: `design.md` "Terminal". Three tasks: the core (7.30.1, built), the program (7.30.2), and the last 1,000 lines with the mouse (7.30.3).
+
+## Code map
+
+How the core behaves: `doc/developer/terminal.md`. The program isn't built.
+
+| File | What it has |
+|---|---|
+| `library/terminal/terminal.h`, `terminal.c` | The interface; libvterm's memory, the text on its way to it, and the cells made from its screen |
+| `library/terminal/keys.c` | The keys of `base2h` as libvterm's |
+| `library/terminal/colors.c` | 24 bits to the nearest of xterm's 256 |
+| `library/terminal/resized.c` | What libvterm leaves outside of a new size; the only file that looks inside it |
+| `library/terminal/inside.h` | Between these files |
+| `third_party/libvterm/` | libvterm, with a `README.md`: the version, the one change, and what it does badly |
+| `library/files.mk` (`TERMINAL_FILES`), `Makefile` (`terminal-rules`, `ALONE`) | How it is built into a program, and into the test on the PC |
+| `test/pc/terminal.c` | Most of the tests, without the kernel, with GCC's checks of memory |
+| `test/kernel/terminal-core.c`, `test/programs/terminal-core.c` | A shorter test in a program, on both |
+| `test/nano/terminal-speed.c`, `test/programs/terminal-speed.c` | The memory and the speed on the board, in the log |
+
+## Decisions
+
+Those of the whole terminal are in `design.md` "Terminal".
+
+- **2027-01-01, libvterm is as its authors wrote it, and `library/terminal/` protects it (7.30.1).** (Claude's.) Random bytes made it write outside of its memory in several ways (`third_party/libvterm/README.md`). Why not fix them there: a newer version can be copied over it.
+- **2027-01-01, Small choices of the core (7.30.1).** (Claude's, not discussed.)
+  - libvterm gets only whole characters of good UTF-8. Why: that closes three of its mistakes at once.
+  - It has at least 2 columns; with 1, the second isn't shown. Why: a wide character would be written outside.
+  - Without memory, `terminal_create` comes back from inside libvterm with `longjmp`, and a resize takes all that it needs before it begins. Why: libvterm never looks whether it got memory.
+  - A 24-bit color becomes one of 16 to 255. Why: the first 16 are different in each terminal.
+  - Bold is bright also for the ink of who chose no color, and hidden text is spaces.
+- **Measured on the Nano** (2027-01-01, 135x36): 448 KB of memory; 236 KB/s of plain lines, 180 of colored ones, 1,091 without scrolling; 2.1 ms to read all the cells. Scrolling costs most: libvterm moves all of its screen for each line.

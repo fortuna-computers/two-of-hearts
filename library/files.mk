@@ -17,6 +17,14 @@ LIBRARY_DECODER_INCLUDES := -isystem third_party/minimp3 -isystem third_party/mi
 # libxm is C23. -fno-math-errno: a square root is then one instruction, without a call to sqrtf, which isn't there.
 LIBXM_CFLAGS             := -std=gnu23 -w -fno-math-errno
 
+# The terminal's core, which isn't a library of /rom/lib: it is built into each program that uses it. The same for
+# libvterm, whose code isn't written for our warnings.
+LIBVTERM_FILES    := $(addprefix third_party/libvterm/src/,encoding.c keyboard.c mouse.c parser.c pen.c screen.c state.c \
+                         unicode.c vterm.c)
+TERMINAL_FILES    := $(addprefix library/terminal/,terminal.c keys.c colors.c resized.c) \
+                     kernel/utilities/utf8.c $(LIBVTERM_FILES)
+TERMINAL_INCLUDES := -isystem third_party/libvterm/include -isystem third_party/libvterm/src
+
 # What goes in every library.
 LIBRARY_SHARED := library/shared/gate.c library/shared/mark.c
 

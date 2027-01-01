@@ -24,6 +24,7 @@ There is no SDK yet: programs are compiled in this repository, as its test progr
 - [b2h-random.h](b2h-random.md): random bytes
 - [b2h-log.h](b2h-log.md): writes in the log
 - [soundfiles](soundfiles.md): reads sound files: WAV, MP3, MOD, XM and MIDI
+- [terminal.h](terminal.md): the core of a terminal: text with codes becomes cells to show, and keys become bytes
 
 ## The libraries
 

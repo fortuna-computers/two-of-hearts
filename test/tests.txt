@@ -105,6 +105,7 @@ c-math              test/kernel/c-math.c               fresh
 c-time              test/kernel/c-time.c               fresh
 library-res2h       test/kernel/library-res2h.c        fresh
 library-paths       test/kernel/library-paths.c        fresh
+terminal-core       test/kernel/terminal-core.c        fresh
 soundfiles          test/kernel/soundfiles.c           skip
 library-base2h      test/kernel/library-base2h.c       fresh
 library-settings    test/kernel/library-settings.c     fresh
@@ -214,6 +215,7 @@ graphics-nano:text-800 test/nano/graphics.c             fresh
 sound               test/nano/sound.c                   fresh
 audio-speed         test/nano/audio-speed.c             fresh
 soundfiles-speed    test/nano/soundfiles-speed.c        fresh
+terminal-speed      test/nano/terminal-speed.c          fresh
 rtc                 test/nano/rtc.c                     reset
 rtc:set             test/nano/rtc.c                     fresh
 rtc:kept            test/nano/rtc.c                     restarted

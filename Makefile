@@ -101,9 +101,12 @@ library-file-flags = $(if $(filter third_party/% library/c/adapted/%,$<),-w,-Wal
 # headers say, and get only musl's public headers.
 OUR_LIBRARY_CFLAGS := $(filter-out -Ikernel -Ilibrary,$(PROGRAM_CFLAGS:-Og=-Os)) -nostdinc \
                       -iquote library -iquote library/shared -iquote kernel
-library-is-ours = $(filter library/res2h/% library/base2h/% library/soundfiles/% library/shared/folder-key.c kernel/%,$<)
+library-is-ours = $(filter library/res2h/% library/base2h/% library/soundfiles/% library/terminal/% third_party/libvterm/% \
+                    library/shared/folder-key.c kernel/%,$<)
 library-decoder-flags = $(if $(filter $(LIBRARY_DECODERS),$<),-O2 $(LIBRARY_DECODER_INCLUDES)) \
-                        $(if $(filter $(LIBXM_FILES),$<),$(LIBXM_CFLAGS))
+                        $(if $(filter $(LIBXM_FILES),$<),$(LIBXM_CFLAGS)) \
+                        $(if $(filter $(TERMINAL_FILES),$<),-O2 $(TERMINAL_INCLUDES)) \
+                        $(if $(filter $(LIBVTERM_FILES),$<),-std=c99 -w)
 # The files of library $(1) for processor $(2), and the object of each in folder $(3).
 library-files   = $($(1)_FILES) $($(1)_FILES_$(2))
 library-objects = $(addprefix $(3)/lib/objects/$(1)/,$(addsuffix .o,$(basename $(call library-files,$(1),$(2)))))
@@ -192,7 +195,9 @@ LIBRARIES_library-partner := base2h.1 res2h.1
 LIBRARIES_try-communication := base2h.1 res2h.1
 LIBRARIES_library-threads := base2h.1 res2h.1
 LIBRARIES_try-threads     := base2h.1 res2h.1
-C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_library-% LIBRARIES_soundfiles-% LIBRARIES_try-%,$(.VARIABLES)))
+LIBRARIES_terminal-core   := core.1 base2h.1 res2h.1
+LIBRARIES_terminal-speed  := core.1 base2h.1 res2h.1
+C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_library-% LIBRARIES_soundfiles-% LIBRARIES_try-% LIBRARIES_terminal-%,$(.VARIABLES)))
 # -fno-builtin: these tests are of the library's functions, not of what GCC does in their place.
 C_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS)) -nostdinc -fno-builtin
 
@@ -246,6 +251,14 @@ $(5)/$(6).prog: $(5)/$(6).o $(5)/c-start.o $(5)/resources.o $(if $(filter try-%,
 	$(3) $$(PROGRAM_LDFLAGS) $(4) -o $$@ $$(filter %.o,$$^) -L$(1)/lib $$(foreach name,$$(LIBRARIES_$(6)),$$(call library-flags,$$(name))) $(7)
 endef
 
+# $(eval $(call terminal-rules,FOLDER,PROCESSOR,COMPILER,FOLDER OF THE PROGRAMS)): the terminal's core, and the programs
+# that it is built into.
+define terminal-rules
+$(call library-object-rule,$(1),$(2),$(3),terminal,c)
+
+$(4)/terminal-core.prog $(4)/terminal-speed.prog: $(TERMINAL_FILES:%.c=$(1)/lib/objects/terminal/%.o)
+endef
+
 # All of them: $(call all-library-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,FOLDER OF THE PROGRAMS,AFTER THE FILES)
 define all-library-rules
 $(eval $(call library-headers,$(1),$(2)))
@@ -253,6 +266,7 @@ $(foreach library,$(LIBRARY_NAMES),$(eval $(call library-rules,$(1),$(2),$(3),$(
 $(eval $(call c-start-rule,$(1),$(2),$(3),$(5)))
 $(eval $(call c-object-rule,$(1),$(2),$(3),$(5),say))
 $(foreach program,$(C_PROGRAMS),$(eval $(call c-program-rules,$(1),$(2),$(3),$(4),$(5),$(program),$(6))))
+$(eval $(call terminal-rules,$(1),$(2),$(3),$(5)))
 endef
 # -lgcc: what GCC calls for what the processor can't do. On the Nano it can't be in a shared library, and res2h.1 has it.
 $(call all-library-rules,$(BUILD),$(shell uname -m),$(CC),,$(BUILD)/test/programs,-lgcc)
@@ -307,6 +321,8 @@ SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/win
             test/pc/rom.sh test/pc/init.py test/pc/pc-link.py test/pc/pc-link-tool.sh test/pc/pc-link-files.py \
             test/pc/pc-link-run.sh test/pc/database-text.py test/pc/c-library.sh \
             test/pc/library-names.sh test/pc/c-library-names.sh
+# The terminal's core alone, with the PC's own C library: no kernel, and GCC's checks of memory.
+ALONE    := $(BUILD)/test/pc/terminal
 # Only with the small LIMITS. Run by test/small/memory.sh.
 MEASURED := $(BUILD)/test/small/memory
 KERNEL_WITHOUT_MAIN := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL))
@@ -399,6 +415,18 @@ screenshot:
 $(PC_TESTS) $(FILES) $(CRASHED) $(CHECKED) $(SCRIPTED) $(MEASURED): %: %.o $(TEST_OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(SDL3_LIBS)
 
+ALONE_CHECKS  := -fsanitize=address,undefined -fno-sanitize-recover=all
+ALONE_OBJECTS := $(patsubst %.c,$(BUILD)/alone/%.o,test/pc/terminal.c $(TERMINAL_FILES))
+$(BUILD)/alone/%.o: %.c Makefile library/files.mk
+	@mkdir -p $(@D)
+	$(CC) $(filter-out $(SANITIZE),$(CFLAGS)) -Ilibrary $(TERMINAL_INCLUDES) $(if $(filter third_party/%,$<),-std=c99 -w) \
+	    $(ALONE_CHECKS) -MMD -MP -c -o $@ $<
+
+# --wrap: the test decides when there is no memory.
+$(ALONE): $(ALONE_OBJECTS)
+	@mkdir -p $(@D)
+	$(CC) $(ALONE_CHECKS) -Wl,--wrap=malloc,--wrap=calloc -o $@ $^
+
 # What only the Nano's drivers use, tested here.
 $(BUILD)/test/pc/hid: $(call object,$(wildcard platform/shared/*.c))
 $(BUILD)/test/pc/hid.o: CFLAGS += -Iplatform/shared
@@ -454,10 +482,10 @@ TEST_ENVIRONMENT := BUILD=$(BUILD) PROGRAMS=$(BUILD)/test/programs SANITIZE=$(SA
                     PC_LINK_LIBRARY=$(BUILD)/libpc-link.so
 
 # Each suite has a target that only builds it, so that test-all can time the two apart.
-test-build: all $(TEST_FILES) $(TESTS_MADE) $(PC_TESTS) $(FILES) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
+test-build: all $(TEST_FILES) $(TESTS_MADE) $(PC_TESTS) $(ALONE) $(FILES) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
 
 test: test-build
-	@$(TEST_ENVIRONMENT) test/run.sh $(BUILD_NAMES) $(PC_TESTS) $(FILES) $(CRASHED) $(SCRIPTS) test/pc/crashes.sh \
+	@$(TEST_ENVIRONMENT) test/run.sh $(BUILD_NAMES) $(PC_TESTS) $(ALONE) $(FILES) $(CRASHED) $(SCRIPTS) test/pc/crashes.sh \
 	    test/pc/calls.sh test/pc/board-lock.sh
 
 # The same under ThreadSanitizer, which finds data that two threads use without a lock.
@@ -612,7 +640,7 @@ $(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h
 	    for name in $(LIBRARY_NAMES); do riscv32-esp-elf-strip -g -o $(NANO)/lib/small/$$name $(NANO)/lib/$$name || exit 1; done
 	@touch $@
 
-$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] test/programs/*.py test/sound-files/*.mp3 test/sound-files/*.mod test/sound-files/*.xm test/libraries/*.[ch] kernel/*.h) $(NANO)/lib.made
+$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] test/programs/*.py test/sound-files/*.mp3 test/sound-files/*.mod test/sound-files/*.xm test/libraries/*.[ch] kernel/*.h library/terminal/*.[ch]) $(TERMINAL_FILES) $(NANO)/lib.made
 	@rm -rf $(NANO)/programs && mkdir -p $(NANO)/programs
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-programs && mkdir $(NANO)/programs/small && \
 	    for file in $(NANO)/programs/*.prog $(NANO)/programs/*.1; do riscv32-esp-elf-strip -o $(NANO)/programs/small/$${file##*/} $$file || exit 1; done

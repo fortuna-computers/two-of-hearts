@@ -363,6 +363,7 @@ library, and a program has its own, in `start.c`.
 | `third_party/minimp3/` | The MP3 decoder, unchanged, with a `README.md`; `library/soundfiles/mp3.c` includes it |
 | `third_party/micromod/` | The MOD player, unchanged, with a `README.md`; `library/soundfiles/mod.c` includes it |
 | `third_party/libxm/` | The XM player, unchanged, with a `README.md`; `library/soundfiles/libxm-*.c` include its files |
+| `third_party/libvterm/` | The codes of a terminal, with one change, and a `README.md`; `library/terminal/` uses it |
 | `third_party/compiler-rt/` | What GCC calls for `double` and 64 bits, unchanged, with a `README.md` |
 | `library/files.mk` | The libraries of `/rom/lib`, the files that each is made of (for both platforms, and for one processor only), and the other libraries that it needs |
 
@@ -392,6 +393,9 @@ program: ERROR: c-ends (3) crashed: read from 0x0, in strlen, strlen.c:17 of res
   the library doesn't need `math.1`.
 - libxm trusts the lengths inside a file, and a damaged one would make it write outside of its memory.
   `library/soundfiles/xm-repair.c` goes through the file before it, and repairs or refuses it.
+
+- [`library/terminal/`](../developer/terminal.md) and libvterm aren't a library: `TERMINAL_FILES` are compiled as our
+  libraries are, with `-O2`, and linked into each program that `terminal-rules`, in the `Makefile`, names.
 
 ## Adding a function
 
@@ -457,6 +461,12 @@ objects: build once with `CCACHE_RECACHE=1 make`.
 - `test/nano/soundfiles-speed.c`, on the board: what reading 10 s of MP3, of MOD and of XM takes, in the log, with
   `test/programs/soundfiles-speed.c`, which fails over half of a core. The files are inside that program, which writes them
   to `/tmp`, since the board's `/rom` has no files of the tests.
+- `test/pc/terminal.c`, only on the PC and without the kernel: [the terminal's core](../developer/terminal.md), with the PC's
+  own C library and GCC's checks of memory (`ALONE` in the `Makefile`): text, codes split at every byte, random bytes,
+  colors, keys, sizes, and each `malloc` that fails.
+- `test/kernel/terminal-core.c`, on both: the same core in a program, `test/programs/terminal-core.c`, shorter.
+- `test/nano/terminal-speed.c`, on the board: its memory and how fast text goes through it, in the log, with
+  `test/programs/terminal-speed.c`.
 - `test/pc/library-names.sh`: what our libraries export is what their headers declare, `core.1` has all of
   `stdio.h` but a list of what comes later, and `math.1` and `core.1` have all of `math.h` but `long double`, each function once. A new library is one more line there.
 - `test/pc/library-names.sh`: what our libraries export is what their headers declare, and `core.1` has all of
