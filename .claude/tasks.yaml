@@ -178,6 +178,7 @@
           needs: ["8.2.4"]
     - id: "8.3"
       title: "The POSIX library for ported software, `posix.1`: our own functions on `base2h`, `res2h` and the kernel's calls, behind musl's headers"
+      designed: true
       design: .claude/modules/kernel/posix.md
       subtasks:
         - id: "8.3.1"
