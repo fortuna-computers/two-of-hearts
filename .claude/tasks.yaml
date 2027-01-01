@@ -109,6 +109,8 @@
       needs: ["9.1.9"]
     - id: "7.32"
       title: "A program gives something that it has open, such as a connection, to another that already runs"
+      designed: true
+      design: .claude/modules/kernel/ipc.md
       model: opus
     - id: "7.16"
       title: "`bluetooth`"
