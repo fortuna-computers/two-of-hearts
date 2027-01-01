@@ -21,3 +21,19 @@ def test_crash(computer):
     check(end.how == "crash", f"strlen(NULL) is a crash: {end}")
     line = computer.functions.name_place(computer.wait_log(f"({program.number}) crashed: ", soon()))
     check("in strlen, strlen.c:" in line and line.endswith(" of res2h.1"), f"where: {line}")
+
+
+def test_input_and_output(computer):
+    """Each line is answered at once, and what has no end of line comes when the program ends."""
+    path = "/tmp/c-answer.prog"
+    computer.write_file(path, program_file("c-answer"))
+    program = computer.start_program(path, pipes=("input", "output"))
+    program.wait_output("ready\n", soon())
+    for line in ("one", "two words", "é"):
+        program.input.write(f"{line}\n".encode())
+        text = program.wait_output("\n", soon())
+        check(text == f"you wrote: {line}\n", f"its answer: {text!r}")
+    program.input.write(b"\n")
+    program.wait_output("bye", soon())
+    end = program.wait(soon())
+    check(end == Ended("finished", 0), f"c-answer ends well: {end}")

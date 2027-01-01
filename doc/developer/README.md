@@ -38,7 +38,8 @@ A program doesn't call the kernel by itself. Two libraries of our own do it:
   messages, shared memory and ptys.
 
 `res2h` also has the part of the [standard C library](../internals/c-library.md) that needs no files: `malloc`, `strlen`,
-`qsort` and the like. There is no `printf` yet. Others are for one job, such as
+`qsort` and the like. `fopen` and the rest of `stdio.h` are in [`core.1`](../internals/c-library.md#files), for ported
+programs; there is no `printf` yet. Others are for one job, such as
 [`soundfiles`](soundfiles.md), for sound files. How all the libraries fit together is in
 [Internals](../internals/README.md).
 

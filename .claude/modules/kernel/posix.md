@@ -16,10 +16,14 @@ How it works: `doc/internals/c-library.md`.
 | `library/c/lock.c`, `errno.c` | What musl needs inside: the locks, and the `errno` of each thread |
 | `library/c/pages.h`, `pages.c`, `malloc.c` | The pages under `malloc`, from `memory_more`; and the names of `malloc` |
 | `library/c/no-files.c` | The `__uflow` that `strtol` never calls, hidden; `core.1` has the real one |
-| `library/c/adapted/` | musl's files that we changed: `exit.c`, `_Exit.c`, `features.h` (`hidden` does nothing), `locale_impl.h` (always UTF-8), `glue.h` and `malloc.c` (`mallocng` on our pages), `riscv32/` (`setjmp` with registers of 32 bits) |
+| `library/c/core.c` | What `core.1` does at the start: writing the buffers at the end |
+| `library/c/descriptors.h`, `descriptors.c`, `errors.h`, `errors.c` | The numbers of open files, and `Error` as `errno`. Exported, for 8.3 |
+| `library/c/remove.c`, `rename.c`, `names.h`, `names.c` | `remove` and `rename`, done to the folder, and the mark `read_only` |
+| `third_party/musl/src/stdio/`, `library/c/adapted/` | `FILE`: unchanged what doesn't touch a descriptor or a lock |
+| `library/c/adapted/` | Also musl's files that we changed: `exit.c`, `_Exit.c`, `features.h` (`hidden` does nothing), `locale_impl.h` (always UTF-8), `glue.h` and `malloc.c` (`mallocng` on our pages), `riscv32/` (`setjmp` with registers of 32 bits) |
 | `library/shared/gate.h`, `gate.c`, `calls.h`, `mark.c` | Compiled into each library: `library_entry`, the way into the kernel, its calls as functions, and the mark |
 | `Makefile`, "The libraries of /rom/lib" | The rules for both platforms; `LIBRARIES_<name>` says which test programs use them |
-| `test/programs/c-strings.c`, `c-ends.c`, `c-calculations.c`, `c-memory.c`, `c-arithmetic.c` and its table `c-arithmetic.py`, `test/kernel/c-library.c`, `test/pc/c-pages.c`, `test/user/c-library.py`, `test/pc/c-library.sh` | The tests |
+| `test/programs/c-strings.c`, `c-ends.c`, `c-calculations.c`, `c-memory.c`, `c-descriptors.c`, `c-files.c`, `c-answer.c`, `c-children.h`, `c-arithmetic.c` and its table `c-arithmetic.py`, `test/kernel/c-library.c`, `test/pc/c-pages.c`, `test/user/c-library.py`, `test/pc/c-library.sh` | The tests |
 
 ## The check (2026-12-22)
 

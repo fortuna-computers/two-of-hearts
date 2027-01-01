@@ -7,6 +7,9 @@ being built in parts: this page says what is there now.
 - [The libraries](#the-libraries)
 - [What differs from standard C](#what-differs-from-standard-c)
 - [Memory](#memory)
+- [Files](#files)
+- [Descriptors](#descriptors)
+- [Errors](#errors)
 - [Threads](#threads)
 - [Where the arithmetic comes from](#where-the-arithmetic-comes-from)
 - [A program that uses it](#a-program-that-uses-it)
@@ -19,8 +22,14 @@ being built in parts: this page says what is there now.
 
 ## The libraries
 
-Of the C library, and of ours, there are `res2h.1`, which names no other library, and two that need it: `base2h.1` and
-[`soundfiles.1`](../developer/soundfiles.md). `base2h.1` has [our own functions](../developer/b2h-folder.md) `b2h_`, and
+| Library | Needs | |
+|---|---|---|
+| `res2h.1` | | strings, memory and calculations, below, and [our own functions](../developer/res2h.md) |
+| `base2h.1` | `res2h.1` | [our own functions](../developer/b2h-folder.md), and the variables of `getenv` |
+| `core.1` | both | [files](#files), with `stdio.h` |
+| `soundfiles.1` | `res2h.1` | [sound files](../developer/soundfiles.md) |
+
+`base2h.1` has [our own functions](../developer/b2h-folder.md) `b2h_`, and
 musl's `getenv`, `setenv`, `putenv`, `unsetenv`, `clearenv` and `environ` (`src/env`), which
 [see the same variables](../developer/b2h-program.md#the-variables) as `b2h_program_env`. Besides
 [our own functions](../developer/res2h.md), `res2h_`, `res2h.1` has:
@@ -35,12 +44,15 @@ musl's `getenv`, `setenv`, `putenv`, `unsetenv`, `clearenv` and `environ` (`src/
 | `malloc.h` | `memalign` and `malloc_usable_size`, besides what `stdlib.h` has |
 | `search.h` | All |
 | `wchar.h`, `uchar.h` | Only what turns UTF-8 into characters and back: `mbrtowc`, `wcrtomb`, `mbsrtowcs`, `btowc`, `mbrtoc16` and the like |
+| `stdio.h` | In `core.1`, all but what formats (`printf`, `scanf`, `perror`, each with its companions), and `popen`, `pclose`, `renameat`, `ctermid` and `cuserid` |
+| `stdio_ext.h` | In `core.1`, all |
 | `setjmp.h` | `setjmp`, `_setjmp`, `longjmp` and `_longjmp`, not `sigsetjmp` |
 
 All of musl's headers are there, so a program that calls anything else compiles, and the linker then says which function
 is missing.
 
-It takes 52 KB of a program's memory on the Nano, where its file has 66 KB, all with our own functions. Each running program has its own copy.
+It takes 52 KB of a program's memory on the Nano, where its file has 66 KB, all with our own functions.
+`core.1` takes 23 KB, and its file has 30 KB. Each running program has its own copy.
 
 ## What differs from standard C
 
@@ -80,6 +92,73 @@ program: ERROR: c-memory (3) crashed: write to 0x0, in a_crash, atomic.h:250 of 
 
 On the Nano `malloc` with `free` takes about 6 us for 16 bytes, 2 us for 1 KB, and 170 us for 100 KB, most of it to fill
 it with zeros.
+
+## Files
+
+`fopen` and the rest of `stdio.h` are musl's `FILE`, on [descriptors](#descriptors) of our own. They are for ported
+programs. Ours use [`res2h`](../developer/res2h.md) and [`base2h`](../developer/b2h-folder.md).
+
+- **Paths** may be short: they begin at the [current folder](../developer/b2h-program.md#the-current-folder).
+- **When it is written.** A buffer has 1 KB. In a file it is written when it is full; anywhere else, such as a pipe,
+  also at the end of each line; `stderr` at once. `setvbuf` changes that. The first line that `stdout` writes in a
+  file goes at once.
+- **`fopen` of a folder** is `EISDIR`, also only to read.
+- **`freopen` without a name** takes only a way of opening that the file already allows; any other is `EBADF`.
+- **`remove`** takes a file, a link itself or an empty folder, also with the mark `read_only`, which POSIX allows.
+- **`rename`** happens whole or not at all, also onto a file that is there, marked or open. Two paths of the same file
+  change nothing: so on a card, `rename` can't change only the capitals of a name. Between two devices it is
+  `EXDEV`: copy and remove, or use [`res2h_move`](../developer/res2h.md#res2h_move-res2h_copy).
+- **`tmpfile`** is in `/tmp`, and has no name.
+
+### With `base2h`
+
+`stdin`, `stdout` and `stderr` are the streams of `b2h_program_input`, `_output` and `_error`, so what both write goes
+to one place. What waits in the buffer of `stdout` isn't there yet: call `fflush` before writing with `res2h`.
+`fclose(stdout)` and `freopen` really close that stream, so who reads the other end of a pipe sees its end, and then
+writing in `b2h_program_output` is an error.
+
+### Locks
+
+Each `FILE` has a lock, which every function of `stdio.h` takes, but for `getc_unlocked`, `putc_unlocked`,
+`getchar_unlocked` and `putchar_unlocked`. So lines of several threads written with `fputs` don't mix, and `flockfile`
+keeps several calls together. In musl the locks only count from the first thread on, which our library can't see. A
+thread that ends with a lock keeps it.
+
+### When the program ends
+
+`exit`, and returning from `main`, write what is left in the buffers, after the functions of `atexit`. A `FILE` that another
+thread is using, such as one that waits in `fgets(stdin)`, is tried for 100 ms, and then what its buffer has is lost:
+otherwise the program would never end. A crash, a "stop" and `_Exit` write nothing that is left.
+
+## Descriptors
+
+`library/c/descriptors.h` has the numbers that POSIX gives to open files, each for a stream of the kernel. `FILE` uses them,
+and the POSIX library will: it is exported for that. After an error each function returns -1, with `errno`.
+
+| Function | |
+|---|---|
+| `descriptor_open` | opens a path with the flags of `fcntl.h`, and gives the lowest free number |
+| `descriptor_read`, `descriptor_write` | as `read` and `write`, without a time limit |
+| `descriptor_move` | as `lseek`. `ESPIPE` if it isn't a file |
+| `descriptor_close` | as `close` |
+| `descriptor_replace` | gives one number what another has, which is then free |
+| `descriptor_flags`, `descriptor_add_flags` | how it was opened; later also `O_APPEND` and `O_CLOEXEC` |
+| `descriptor_is_file` | whether it has an end and a position |
+
+- **At most 1,024**, and the next one is `EMFILE`.
+- **0, 1 and 2** are asked of `base2h` when first used. One that wasn't given is `/dev/null`.
+- **What is opened only to write can't be read**: `EBADF`, though the kernel would allow it.
+- **`O_APPEND`**: the kernel writes each time at the end, also beside other programs. Added later, it is a move to
+  the end and then a write, and between the two another program may write.
+- **A write that goes in only in part** says how much, and the error comes with the next one.
+- **Closing a number ends the calls of other threads on it**, with `EBADF`.
+- The table has a lock, which isn't held while a call waits. As `malloc`, they aren't for a function of
+  `process_on_signal`.
+
+## Errors
+
+`error_to_errno`, in `library/c/errors.h`, turns an [`Error`](drivers.md#errors) of the kernel into a number of `errno.h`. What has
+no better one is `EIO`. A new error of the kernel doesn't compile until it has a line in `errors.c`.
 
 ## Threads
 
@@ -125,6 +204,8 @@ It is compiled with musl's public headers only, and not the compiler's own:
 It is linked with `library/c/start.c` and with the library, such as `-Lbuild/nano/lib -l:res2h.1`. Each program and
 library names all the libraries that it uses, since the loader looks only in those.
 
+`core.1` goes between `-Wl,--as-needed` and `-Wl,--no-as-needed`, so a program that uses nothing of it doesn't load it.
+
 A test program in `test/programs/` does all that with one line in the `Makefile`:
 
 ```
@@ -145,7 +226,7 @@ What `main` returns goes to `exit`, which calls the functions of `atexit`, the l
 with [call 1](calls.md). `_Exit` and the kernel's call itself skip those functions.
 
 A library has the way into the kernel from `library_entry`, in `library/shared/gate.c`, which then calls the library's
-`library_begin`, if it has one: what it must do before `main`, as `base2h.1` does. It is hidden inside each
+`library_begin`, if it has one: what it must do before `main`, as `base2h.1` and `core.1` do. It is hidden inside each
 library, and a program has its own, in `start.c`.
 
 ## The files
@@ -215,13 +296,16 @@ objects: build once with `CCACHE_RECACHE=1 make`.
   `c-calculations.c`; the arithmetic, with `c-arithmetic.c`; starting and ending, two programs
   at once and a crash inside the library, with `c-ends.c`; `malloc`, `errno` and what needs them, also
   with threads and with mistakes, with `c-memory.c`.
+- The same file starts `c-descriptors.c` and `c-files.c`, for `core.1`: the errors and descriptors, and `stdio.h`, with pipes,
+  threads, a card in memory and a full `/tmp`. They start themselves again for what needs two programs.
 - `test/pc/c-pages.c`: the pages under `malloc` alone, with a false `memory_more`: 100,000 times in random order.
 - `test/programs/c-arithmetic.py` writes what `c-arithmetic.c` compares with, when the tests are built: over 600 pairs
   of numbers, and what Python calculates with them. The program's result is then the line of what was wrong and, in the
   last three digits, the place in the table.
-- The log of `c-library` has the times: starting a program, dividing, sorting, `malloc`, `errno`; and the most memory that
+- The log of `c-library` has the times: starting a program, dividing, sorting, `malloc`, `errno`, `putchar` and `fread`; and the most memory that
   `malloc` gives.
-- `test/user/c-library.py`, on both: with the system's own `/rom`, and the name of the function that crashed.
+- `test/user/c-library.py`, on both: with the system's own `/rom`, the name of the function that crashed, and
+  a program that answers each line of its input, `c-answer.c`.
 - `test/kernel/library-res2h.c`, on both: each function of `res2h`, with `test/programs/library-res2h.c`.
 - `test/kernel/library-paths.c`, on both: what `res2h` does by path and what it creates, with
   `test/programs/library-paths.c`.
@@ -243,5 +327,6 @@ objects: build once with `CCACHE_RECACHE=1 make`.
 - `test/nano/soundfiles-speed.c`, on the board: what reading 10 s of MP3, of MOD and of XM takes, in the log, with
   `test/programs/soundfiles-speed.c`, which fails over half of a core. The files are inside that program, which writes them
   to `/tmp`, since the board's `/rom` has no files of the tests.
-- `test/pc/library-names.sh`: what our libraries export is what their headers declare. A new library is one more line there.
+- `test/pc/library-names.sh`: what our libraries export is what their headers declare, and `core.1` has all of
+  `stdio.h` but a list of what comes later. A new library is one more line there.
 - `test/pc/c-library.sh`: no call to Linux, the libraries in the image, and a program without its library.

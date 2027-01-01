@@ -1,5 +1,8 @@
 /* Programs with the C library, res2h.1, which the kernel finds in /rom/lib. Without it: test/pc/c-library.sh. */
+#include "copy-places.h"
 #include "program-tests.h"
+
+#include "fs.h"
 
 static void check_ends(const char *letter, int result)
 {
@@ -95,6 +98,106 @@ static void test_program(const char *name)
     check_works("", "", "");
 }
 
+/* ---- Which libraries are loaded ---- */
+
+static bool has_library(const Started *s, const char *name)
+{
+    char path[32], key[24], text[NAME_SIZE];
+    bool found = false;
+
+    snprintf(path, sizeof path, "/proc/%d/info", s->number);
+
+    Database *info = open_db(path, OPEN_READ);
+
+    for (int i = 0; snprintf(key, sizeof key, "libraries/%d", i),
+         db_get_text(info, key, text, sizeof text, NULL) == OK; i++)
+        found |= strstr(text, name) != NULL;
+    CHECK(db_close(info) == OK);
+    return found;
+}
+
+/* A program that is linked with core.1 and uses nothing of it doesn't get it. */
+static void test_not_loaded(void)
+{
+    Started s;
+
+    use_program("c-ends");
+    start_waiting(&s, "s", "a,a,a,a,a,a,a,a,a,a", NULL);
+    CHECK(has_library(&s, "res2h.1") && !has_library(&s, "core.1") && !has_library(&s, "base2h.1"));
+    wait_end(&s);
+    wait_programs(0);
+    use_program("c-files");
+    start_waiting(&s, "W", NULL, NULL);
+    CHECK(has_library(&s, "res2h.1") && has_library(&s, "core.1") && has_library(&s, "base2h.1"));
+    wait_end(&s);
+    wait_programs(0);
+}
+
+/* ---- Files: core.1 ---- */
+
+/* They start themselves again, from /tmp. */
+static void use_from_tmp(const char *name)
+{
+    char path[40];
+
+    use_program(name);
+    snprintf(path, sizeof path, "/tmp/%s.prog", name);
+    put(path, program, program_size);
+}
+
+static void set_keep_free(size_t bytes)
+{
+    ValueData data = { .type = VALUE_UNSIGNED, .unsigned_number = bytes };
+    PartValue value;
+
+    CHECK(part_value_find(part_find("ramdisk"), "keep_free", &value));
+    CHECK(part_value_change(&value, &data) == OK);
+}
+
+/* A program that writes in a file when /tmp takes no more. */
+static void test_full(void)
+{
+    PartValue value;
+    ValueData before;
+
+    CHECK(part_value_find(part_find("ramdisk"), "keep_free", &value) && part_value_read(&value, &before) == OK);
+    put_text("/tmp/full", "small");
+    set_keep_free(mem_free_size());
+    check_works("f", NULL, NULL);
+    set_keep_free((size_t)before.unsigned_number);
+    remove_name("/tmp", "full");
+}
+
+static void test_files(void)
+{
+    use_from_tmp("c-descriptors");
+    for (const char *letter = "e\0n\0f\0s\0g\0c\0p\0r\0"; *letter; letter += 2)
+        check_works(letter, NULL, NULL);
+
+    use_from_tmp("c-files");
+    for (int i = 0; i < 2; i++) { /* the second time, all files have been there once */
+        size_t before = settled_memory();
+
+        for (const char *letter = "m\0s\0l\0b\0a\0p\0r\0n\0d\0t\0o\0w\0e\0i\0h\0x\0"; *letter; letter += 2)
+            check_works(letter, NULL, NULL);
+        test_full();
+        if (i > 0)
+            check_memory(before);
+    }
+}
+
+static void measure_files(void)
+{
+    check_works("M", NULL, NULL);
+    unsigned nothing = time_program("c-files", "N", 10);
+
+    log_info("test", "c-files: %u us to start and end, with core.1 and base2h.1", nothing);
+    log_info("test", "100,000 times putchar to /dev/null: %d us", (int)(time_program("c-files", "P", 3) - nothing));
+    log_info("test", "1 MB of /tmp with fread, in pieces of 4 KB: %d us",
+             (int)(time_program("c-files", "R", 3) - nothing));
+    remove_name("/tmp", "large");
+}
+
 /* ---- malloc, errno and what needs them ---- */
 
 /* free stops the program at a mistake. The log has only the innermost function, which is inside free. */
@@ -152,7 +255,12 @@ static void measure(void)
 
 void kernel_main(void)
 {
+    make_card(&cards[0], 2000, 4);
     program_tests_init("c-ends");
+    drivers_start(drivers);
+    fs_start();
+    put_in(&cards[0]);
+    wait_for("/sd");
     for (int i = 0; i < 2; i++) { /* the second time, all files have been there once */
         size_t before = settled_memory();
 
@@ -169,5 +277,9 @@ void kernel_main(void)
     measure();
     test_memory();
     measure_memory();
+    test_not_loaded();
+    test_files();
+    measure_files();
+    drivers_stop();
     test_end();
 }

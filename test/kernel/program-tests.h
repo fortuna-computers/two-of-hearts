@@ -102,6 +102,8 @@ static inline void start_waiting(Started *s, const char *letter, const char *pat
     start_program(s, letter, path, more);
     WAIT_SOON(logged_times(": waiting\n") > before || atomic_load(&s->ended));
     CHECK(!atomic_load(&s->ended));
+    if (atomic_load(&s->ended))
+        log_error("test", "%s %s ended: %d", program_name, letter, s->end.result);
 }
 
 /* The last line of the log about a crash has this. */

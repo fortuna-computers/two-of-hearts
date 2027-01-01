@@ -35,8 +35,8 @@ groups of [`base2h`](../developer/b2h-program.md) (the program itself, other pro
 - **`base2h`**, our C library, knows what each thing is. It has functions with types for folders, programs, sound, the
   network and others. It is low-level too.
 - The **standard C library** is musl. Its lowest part, which needs no other library (`malloc`, `strlen`, `qsort` and the
-  like), is inside `res2h`, so that `base2h` can use it too. The rest is above `base2h`: `printf`, files and time, built on
-  `base2h`, and on `res2h` for opening, reading and writing, which `base2h` doesn't repeat; and the mathematics. All
+  like), is inside `res2h`, so that `base2h` can use it too. The rest is above `base2h`: files (built, in
+  [`core.1`](c-library.md#files)), `printf` and time, on `base2h`, and on `res2h` for opening, reading and writing, which `base2h` doesn't repeat; and the mathematics. All
   programs may use it, but the system's own programs use files through `res2h` and `base2h`, not with its `fopen`, which
   is for ported software.
 - The **higher-level libraries** join several steps, or are for one kind of program, such as games.

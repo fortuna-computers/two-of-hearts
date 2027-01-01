@@ -91,10 +91,10 @@ LIBRARY_CFLAGS := -std=c99 -nostdinc -ffreestanding -fexcess-precision=standard 
 # $(call musl-headers,FOLDER,PROCESSOR): those that programs get.
 musl-headers = -I$(MUSL)/arch/$(2) -I$(MUSL)/arch/generic -I$(1)/lib/include -I$(MUSL)/include
 # What depends on the file, $<: others' code isn't written for our warnings, only ours sees the kernel's headers
-# (and mallocng, through our glue.h), GCC would turn the loop inside memcpy into a call to memcpy, and what strtol shares
+# (and mallocng and stdio, through our glue.h and getc.h), GCC would turn the loop inside memcpy into a call to memcpy, and what strtol shares
 # with scanf stays inside, since core.1 will have it too, for files.
 library-file-flags = $(if $(filter third_party/% library/c/adapted/%,$<),-w,-Wall -Wextra -Werror) \
-                     $(if $(filter library/% $(MUSL)/src/malloc/mallocng/%,$<),-iquote library/shared -iquote kernel) \
+                     $(if $(filter library/% $(MUSL)/src/malloc/mallocng/% $(MUSL)/src/stdio/%,$<),-iquote library/shared -iquote kernel) \
                      $(if $(filter %/memcpy.c %/memmove.c %/memset.c %/memcmp.c,$<),-fno-tree-loop-distribute-patterns) \
                      $(if $(filter %/intscan.c %/shgetc.c %/no-files.c,$<),-fvisibility=hidden)
 # Our own libraries above musl are compiled as programs are, also with MEMORY_CHECKS. They export only what their
@@ -137,10 +137,13 @@ endef
 
 # The test programs that use them, and which, in the order in which their functions are looked for.
 LIBRARIES_c-strings := res2h.1
-LIBRARIES_c-ends    := res2h.1
+LIBRARIES_c-ends    := core.1 res2h.1
 LIBRARIES_c-calculations := res2h.1
 LIBRARIES_c-arithmetic   := res2h.1
 LIBRARIES_c-memory       := res2h.1
+LIBRARIES_c-descriptors  := core.1 base2h.1 res2h.1
+LIBRARIES_c-files        := core.1 base2h.1 res2h.1
+LIBRARIES_c-answer       := core.1 base2h.1 res2h.1
 LIBRARIES_library-res2h  := res2h.1
 LIBRARIES_library-paths  := res2h.1
 LIBRARIES_try-res2h      := res2h.1
@@ -225,13 +228,16 @@ $(4)/$(5).o: test/programs/$(5).c Makefile | $(1)/lib/include/bits/alltypes.h $(
 	$(3) $$(C_PROGRAM_CFLAGS) -iquote kernel -iquote library -iquote $(dir $(C_ARITHMETIC)) $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
 endef
 
+# $(call library-flags,LIBRARY), for the linker: a program names core.1 only if it uses something of it, as c-ends doesn't.
+library-flags = $(if $(filter core.1,$(1)),-Wl$(comma)--as-needed,-Wl$(comma)--no-as-needed) -l:$(1)
+
 # $(eval $(call c-program-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,FOLDER OF THE PROGRAMS,PROGRAM,AFTER THE FILES))
 # The try-out programs also have say().
 define c-program-rules
 $(call c-object-rule,$(1),$(2),$(3),$(5),$(6))
 
 $(5)/$(6).prog: $(5)/$(6).o $(5)/c-start.o $(5)/resources.o $(if $(filter try-%,$(6)),$(5)/say.o) $$(LIBRARIES_$(6):%=$(1)/lib/%)
-	$(3) $$(PROGRAM_LDFLAGS) $(4) -o $$@ $$(filter %.o,$$^) -Wl,--no-as-needed -L$(1)/lib $$(LIBRARIES_$(6):%=-l:%) $(7)
+	$(3) $$(PROGRAM_LDFLAGS) $(4) -o $$@ $$(filter %.o,$$^) -L$(1)/lib $$(foreach name,$$(LIBRARIES_$(6)),$$(call library-flags,$$(name))) $(7)
 endef
 
 # All of them: $(call all-library-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,FOLDER OF THE PROGRAMS,AFTER THE FILES)

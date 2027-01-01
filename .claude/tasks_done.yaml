@@ -1282,3 +1282,7 @@
   title: User tests compare pictures; the board does it by itself and sends one only when it is wrong
   parent: "14"
   done: 2027-01-01
+- id: "8.2.3.1"
+  title: "`core.1` begins: files, with `fopen` and the rest of `stdio.h` but `printf` and `scanf`"
+  parent: "8.2.3"
+  done: 2027-01-01

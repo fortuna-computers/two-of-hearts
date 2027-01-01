@@ -58,6 +58,19 @@ check_library base2h.1 b2h_ 'library/base2h/program.h library/base2h/folder.h
     library/base2h/communication.h library/base2h/pty.h library/base2h/thread.h' \
     'library/base2h library/shared kernel/utilities third_party/musl/src/env' \
     'environ __environ _environ ___environ getenv setenv putenv unsetenv clearenv __putenv __env_rm_add'
+check_library core.1 'descriptor_|error_to_' 'library/c/descriptors.h library/c/errors.h' \
+    'library/c/core.c library/c/descriptors.c library/c/errors.c library/c/names.c library/c/remove.c
+    library/c/rename.c library/shared' 'remove rename'
+
+# All of stdio.h, but for what comes later: this list gets shorter (8.2.3.2, 8.3).
+later='printf fprintf sprintf snprintf vprintf vfprintf vsprintf vsnprintf dprintf vdprintf asprintf vasprintf
+    scanf fscanf sscanf vscanf vfscanf vsscanf perror popen pclose renameat ctermid cuserid'
+different=$(diff <(grep -v 'defined(' third_party/musl/include/stdio.h | grep -oP '\b\w+(?=\()' | sort -u) \
+    <({ printf '%s\n' $later; exported '' "$BUILD/lib/core.1"; } | sort) | grep '^<')
+[ -z "$different" ] || fail "core.1 lacks of stdio.h: $different"
+for name in $later; do
+    exported '' "$BUILD/lib/core.1" | grep -qxF "$name" && fail "core.1 has $name now: take it out of the list"
+done
 
 if [ $failed -eq 0 ]; then echo 'RESULT: ok'; else echo 'RESULT: failed'; fi
 exit $failed

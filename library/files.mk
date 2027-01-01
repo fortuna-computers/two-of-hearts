@@ -3,7 +3,7 @@
 # How they are built: doc/internals/c-library.md.
 
 # NAME_NEEDS: the other libraries that it calls, which come before it here.
-LIBRARY_NAMES := res2h.1 base2h.1 soundfiles.1
+LIBRARY_NAMES := res2h.1 base2h.1 core.1 soundfiles.1
 
 MUSL := third_party/musl
 COMPILER_RT := third_party/compiler-rt
@@ -73,3 +73,16 @@ base2h.1_FILES := $(LIBRARY_SHARED) \
         communication.c pty.c thread.c) \
     library/shared/folder-key.c kernel/utilities/utf8.c \
     $(addprefix $(MUSL)/src/env/,__environ.c getenv.c setenv.c putenv.c unsetenv.c clearenv.c)
+
+# The FILE of C, on descriptors, which are numbers for the kernel's streams.
+core.1_NEEDS := base2h.1 res2h.1
+core.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
+    $(addprefix library/c/,core.c errors.c descriptors.c names.c remove.c rename.c) \
+    $(addprefix library/c/adapted/,__fdopen.c __lockfile.c __randname.c __stdio_close.c __stdio_exit.c \
+        __stdio_read.c __stdio_seek.c __stdio_write.c __stdout_write.c flockfile.c fmemopen.c fopen.c freopen.c \
+        ftrylockfile.c funlockfile.c ofl.c open_memstream.c stderr.c stdin.c stdout.c tempnam.c tmpfile.c tmpnam.c) \
+    $(addprefix $(MUSL)/src/stdio/,__fmodeflags.c __overflow.c __toread.c __towrite.c __uflow.c clearerr.c ext.c \
+        ext2.c fclose.c feof.c ferror.c fflush.c fgetc.c fgetln.c fgetpos.c fgets.c fileno.c fopencookie.c fputc.c \
+        fputs.c fread.c fseek.c fsetpos.c ftell.c fwrite.c getc.c getc_unlocked.c getchar.c getchar_unlocked.c \
+        getdelim.c getline.c gets.c getw.c ofl_add.c putc.c putc_unlocked.c putchar.c putchar_unlocked.c puts.c \
+        putw.c rewind.c setbuf.c setbuffer.c setlinebuf.c setvbuf.c ungetc.c)
