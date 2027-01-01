@@ -152,7 +152,7 @@
               title: "`core.1` begins: files, with `fopen` and the rest of `stdio.h` but `printf` and `scanf`"
               planned: true
               model: opus
-              needs: ["8.2.2", "9.1"]
+              needs: ["8.2.2", "9.1.2", "9.1.3", "9.1.9"]
             - id: "8.2.3.2"
               title: "`printf`, `scanf`, `strtod` and `assert`"
               planned: true
