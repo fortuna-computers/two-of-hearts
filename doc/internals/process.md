@@ -609,7 +609,7 @@ a `ProcessDescription`, as to start one, and any of its threads may do it.
 
 ```c fragment
 const char *args[] = { "ls", NULL };
-ProcessDescription ls = { .path = "/rom/programs/ls.prog", .args = args };
+ProcessDescription ls = { .path = "/rom/bin/ls", .args = args };
 
 e = process_replace(&ls); /* returns only if it didn't work */
 ```

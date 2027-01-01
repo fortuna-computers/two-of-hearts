@@ -23,7 +23,7 @@ With [two pictures](#two-pictures) it draws in one while the other shows. Anyone
 ## /dev/screen/text
 
 A [block](block.md) with a grid of `text_rows` x `text_columns` cells (36 x 135 at 960x540), row after row. Each has 4
-bytes, the `TextCell` of `kernel/devices/graphics.h`:
+bytes, the `TextCell` of `kernel/program-types.h`, which programs include too:
 
 | Bytes | | |
 |---|---|---|
@@ -170,11 +170,6 @@ Each of `modes` has `width`, `height` and `monitor`, which is what the monitor s
 A line in white on dark blue, with the cursor after it:
 
 ```c fragment
-typedef struct {
-    uint16_t character;
-    uint8_t ink, paper;
-} Cell;
-
 static const char hello[] = "Hello";
 Database *settings;
 Block *text;
@@ -183,10 +178,10 @@ void *memory;
 db_open("/dev/screen/settings", OPEN_WRITE, &settings, NULL, 0);
 block_open("/dev/screen/text", OPEN_WRITE, &text);
 if (block_map(text, &memory) == OK) {
-    Cell *cells = memory;
+    TextCell *cells = memory;
 
     for (int i = 0; i < 5; i++)
-        cells[i] = (Cell){ .character = hello[i], .ink = 15, .paper = 4 };
+        cells[i] = (TextCell){ .character = hello[i], .ink = 15, .paper = 4 };
     res_flush((Handle *)text, NULL);
     db_set_int(settings, "text_cursor_column", 5);
     db_set_bool(settings, "text_cursor_visible", true);
@@ -196,7 +191,8 @@ block_close(text);
 db_close(settings); /* flushes */
 ```
 
-`test/programs/write-text.c` does this, with the errors looked at.
+`test/programs/write-text.c` does this, with the errors looked at. [`terminal`](../user/terminal.md) shows the text of other
+programs here.
 
 A square in orange, in the middle of the picture:
 

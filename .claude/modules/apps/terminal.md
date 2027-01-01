@@ -4,7 +4,7 @@ What it is and why: `design.md` "Terminal". Three tasks: the core (7.30.1, built
 
 ## Code map
 
-How the core behaves: `doc/developer/terminal.md`. The program isn't built.
+How the core behaves: `doc/developer/terminal.md`. The program: `doc/user/terminal.md`.
 
 | File | What it has |
 |---|---|
@@ -17,6 +17,10 @@ How the core behaves: `doc/developer/terminal.md`. The program isn't built.
 | `library/files.mk` (`TERMINAL_FILES`), `Makefile` (`terminal-rules`, `ALONE`) | How it is built into a program, and into the test on the PC |
 | `test/pc/terminal.c` | Most of the tests, without the kernel, with GCC's checks of memory |
 | `test/kernel/terminal-core.c`, `test/programs/terminal-core.c` | A shorter test in a program, on both |
+| `programs/terminal/main.c` | The program: the pty, the child, the loop, the keys, how it ends |
+| `programs/terminal/screen.c`, `screen.h` | `/dev/screen/text`: the cells, the 16 colors, the cursor, another size |
+| `test/user/terminal.py`, `test/programs/terminal-inside.c` | The program's tests, on both, and what runs in it |
+| `test/kernel/terminal.c` | The program without a screen, and one that comes later |
 | `test/nano/terminal-speed.c`, `test/programs/terminal-speed.c` | The memory and the speed on the board, in the log |
 
 ## Decisions

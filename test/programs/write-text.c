@@ -5,12 +5,6 @@
 
 #include <string.h> /* gcc-calls.c has these functions */
 
-/* As TextCell in kernel/devices/graphics.h, which is only for the kernel. */
-typedef struct {
-    uint16_t character;
-    uint8_t ink, paper;
-} Cell;
-
 static Error write_line(const char *line)
 {
     Database *settings;
@@ -29,9 +23,9 @@ static Error write_line(const char *line)
     if (e != OK)
         return e;
 
-    Cell *cells = memory;
+    TextCell *cells = memory;
     for (; line[column] && column < columns - 1; column++)
-        cells[column] = (Cell){ .character = (unsigned char)line[column], .ink = 15, .paper = 4 };
+        cells[column] = (TextCell){ .character = (unsigned char)line[column], .ink = 15, .paper = 4 };
     e = res_flush(HANDLE(text), NULL);
     if (e == OK)
         e = db_set_int(settings, "text_cursor_column", column);

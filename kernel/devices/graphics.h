@@ -4,6 +4,7 @@
 #define DEVICES_GRAPHICS_H
 
 #include "driver.h"
+#include "program-types.h" /* TextCell */
 
 typedef enum { MONITOR_UNKNOWN, MONITOR_ACCEPTS, MONITOR_REFUSES } MonitorAnswer;
 
@@ -45,13 +46,6 @@ typedef struct {
     int16_t x, y;            /* of its corner on the screen; part of it may be outside */
     uint8_t key;             /* shown only where the picture has this number */
 } GameRectangle;
-
-/* A character of the text mode. The numbers of the 16 colors are the ANSI ones: 0 black,
- * 1 dark red, ... 15 white. */
-typedef struct {
-    uint16_t character; /* Unicode */
-    uint8_t ink, paper; /* 0 to 15; the other bits must be 0 */
-} TextCell;
 
 /* ---- Filled in by the driver ---- */
 typedef struct {

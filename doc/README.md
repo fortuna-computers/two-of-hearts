@@ -9,6 +9,7 @@ The documentation of Two of Hearts, a homebrew computer with its own operating s
   - [Bluetooth](user/bluetooth.md)
   - [Kshell](user/kshell.md)
   - [play](user/play.md)
+  - [terminal](user/terminal.md)
   - [PC tool](user/pc-link.md)
   - [Two of Hearts API calls](user/api.md)
 - [Developer documentation](developer/README.md): how to write programs, and the reference of our libraries

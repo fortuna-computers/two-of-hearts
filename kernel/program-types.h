@@ -1,6 +1,6 @@
 /* The types and constants that programs share with the kernel. Programs include it too, and it declares no
  * function, since those of the kernel's headers can't be called from a program. What each is for:
- * doc/internals/stream.md, block.md, database.md, resolver.md and process.md */
+ * doc/internals/stream.md, block.md, database.md, resolver.md, process.md and screen.md */
 #ifndef PROGRAM_TYPES_H
 #define PROGRAM_TYPES_H
 
@@ -61,5 +61,14 @@ typedef struct {
     char *text; /* memory of who asks. With text_size 0 it isn't written */
     size_t text_size;
 } DbValue;
+
+/* ---- The screen ---- */
+
+/* A character of the text mode, as in /dev/screen/text. The numbers of the 16 colors are the ANSI ones: 0 black,
+ * 1 dark red, ... 15 white. */
+typedef struct {
+    uint16_t character; /* Unicode */
+    uint8_t ink, paper; /* 0 to 15; the other bits must be 0 */
+} TextCell;
 
 #endif

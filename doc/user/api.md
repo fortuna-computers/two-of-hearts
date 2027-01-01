@@ -554,7 +554,7 @@ A label that wasn't given is `ERROR_NOT_FOUND`, and so is one that the program h
 const char *args[] = { "ls", NULL };
 InheritedResource resources[] = { { "output", HANDLE(list) } };
 ProcessDescription ls = {
-    .path = "/rom/programs/ls.prog",
+    .path = "/rom/bin/ls",
     .args = args,
     .resources = resources,
     .resource_count = 1,

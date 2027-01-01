@@ -205,6 +205,7 @@ LIBRARIES_library-threads := base2h.1 res2h.1
 LIBRARIES_try-threads     := base2h.1 res2h.1
 LIBRARIES_terminal-core   := core.1 base2h.1 res2h.1
 LIBRARIES_terminal-speed  := core.1 base2h.1 res2h.1
+LIBRARIES_terminal-inside := core.1 base2h.1 res2h.1
 C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_posix-% LIBRARIES_library-% LIBRARIES_soundfiles-% LIBRARIES_try-% LIBRARIES_terminal-%,$(.VARIABLES)))
 # -fno-builtin: these tests are of the library's functions, not of what GCC does in their place.
 C_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS)) -nostdinc -fno-builtin
@@ -278,7 +279,7 @@ endef
 define terminal-rules
 $(call library-object-rule,$(1),$(2),$(3),terminal,c)
 
-$(4)/terminal-core.prog $(4)/terminal-speed.prog: $(TERMINAL_FILES:%.c=$(1)/lib/objects/terminal/%.o)
+$(4)/terminal-core.prog $(4)/terminal-speed.prog $(1)/bin/terminal: $(TERMINAL_FILES:%.c=$(1)/lib/objects/terminal/%.o)
 endef
 
 # All of them: $(call all-library-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,FOLDER OF THE PROGRAMS,AFTER THE FILES)
@@ -300,6 +301,7 @@ LIBRARIES_BUILT := $(LIBRARY_NAMES:%=$(BUILD)/lib/%)
 # Each folder of programs/ is one, and LIBRARIES_<name> says what it uses, as for the test programs.
 PROGRAM_NAMES  := $(patsubst programs/%/,%,$(wildcard programs/*/))
 LIBRARIES_play := soundfiles.1 core.1 base2h.1 res2h.1
+LIBRARIES_terminal := core.1 base2h.1 res2h.1
 
 ROM_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS:-Og=-Os)) -nostdinc \
                      -iquote kernel -iquote library
@@ -717,7 +719,7 @@ $(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h
 	@touch $@
 
 # The same for the programs of /rom/bin.
-$(NANO)/bin.made: Makefile $(shell find programs -type f) $(wildcard kernel/*.h) $(NANO)/lib.made
+$(NANO)/bin.made: Makefile $(shell find programs -type f) $(wildcard kernel/*.h library/terminal/*.[ch]) $(TERMINAL_FILES) $(NANO)/lib.made
 	@mkdir -p $(NANO)/bin/small
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-rom-programs && \
 	    for name in $(PROGRAM_NAMES); do riscv32-esp-elf-strip -o $(NANO)/bin/small/$$name $(NANO)/bin/$$name || exit 1; done

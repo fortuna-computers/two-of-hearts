@@ -24,6 +24,8 @@ the three libraries that the core calls, and its name in `terminal-rules`:
 LIBRARIES_terminal-core := core.1 base2h.1 res2h.1
 ```
 
+[`/rom/bin/terminal`](../user/terminal.md), in `programs/terminal/`, is the one that shows it in the text mode.
+
 Inside is [libvterm](https://github.com/fortuna-computers/two-of-hearts/tree/master/third_party/libvterm), the library
 of Neovim's terminal.
 

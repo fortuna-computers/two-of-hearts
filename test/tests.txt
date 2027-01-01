@@ -107,6 +107,7 @@ c-text              test/kernel/c-text.c               fresh
 library-res2h       test/kernel/library-res2h.c        fresh
 library-paths       test/kernel/library-paths.c        fresh
 terminal-core       test/kernel/terminal-core.c        fresh
+terminal            test/kernel/terminal.c              skip
 soundfiles          test/kernel/soundfiles.c           skip
 library-base2h      test/kernel/library-base2h.c       fresh
 library-settings    test/kernel/library-settings.c     fresh

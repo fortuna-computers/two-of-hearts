@@ -1,0 +1,66 @@
+# terminal
+
+Opens a text program in full screen: shows on the monitor what it writes, and gives it the keys.
+
+![screenshot: a prompt below a band with the 256 colors](img/terminal.png)
+
+## Synopsis
+
+```
+terminal PROGRAM [ARGUMENTS...]
+```
+
+## Description
+
+`PROGRAM` is a path, full or from the current folder: it isn't looked for in `PATH`. The terminal is `/rom/bin/terminal`,
+and it ends when the program ends.
+
+- It turns [the text mode](../internals/screen.md#devscreensettings) on and empties the screen. At the end the text stays,
+  and the text mode too.
+- It reads the keyboard, so only one terminal runs at a time.
+- The program gets a [pty](../internals/pty.md) as `input`, `output` and `error`, the pty's folder in the variable
+  `TERMINAL`, and `TERM=xterm-256color`. The codes that it can write are
+  [those of xterm](../developer/terminal.md#what-it-understands).
+- The screen is drawn at most 60 times per second. A long output isn't slowed by it: what comes between two drawings is
+  never seen.
+- When the monitor gets another size, the terminal takes it, and the program hears of it from the pty's `columns` and
+  `rows`. Lines aren't wrapped again.
+- Without a monitor it runs all the same, with 80 columns and 24 rows, and shows the text when one comes.
+- What the program left running in it gets `ERROR_GONE` from the pty once the terminal ends.
+
+## Colors and marks
+
+The text mode has 16 colors. Of the 256, the first 16 are these, and each of the others is the nearest of them. So are
+the colors of 24 bits.
+
+- Bold shows as the bright color. Underline, italic, strike and blink show nothing.
+- A character that the text mode can't show, such as an emoji, is a `?`.
+
+## Keys
+
+All go to the program, as [the codes of xterm](../developer/terminal.md#keys). These do something before, in the
+[pty](../internals/pty.md#input), unless the program turned it off:
+
+| Key | |
+|---|---|
+| Backspace, Ctrl-W, Ctrl-U | remove a character, a word, or all of the line that is being typed |
+| Ctrl-C | stops the program in front, if a shell said which that is |
+| Ctrl-D | in an empty line, the end of what is typed |
+
+## Result
+
+| | |
+|---|---|
+| the program's | it ended by itself |
+| 1 | it crashed or was stopped. The last line on the screen says which: `shell crashed, the log says why`, or `shell was stopped` |
+| 2 | no `PROGRAM`: `usage: terminal PROGRAM [ARGUMENTS...]` |
+| an [error's](api.md#errors) number | the program can't start, or the keyboard is in use. The screen stays as it was. The reason is in the terminal's `error`, and in the log: `terminal: /sd/none: no such file or folder` |
+
+["stop"](../internals/process.md#signals) to the terminal goes on to the program. If that is still there 2 s later, it is
+ended by force.
+
+## Example
+
+```sh
+terminal /rom/bin/play /sd/music/song.mp3
+```
