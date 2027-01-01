@@ -79,6 +79,9 @@ All are built: `doc/internals/calls.md`, `process.md`. The pointer that `thread_
 
 ## Decisions
 
+- **2026-12-31, The libraries of a program, as built (8.5.3).** (Claude.) What was decided before is in `posix.md`, "Libraries are in `/rom/lib`, then `/sd/lib` (8.5)" and those after it.
+  - `CodeFile` has a second name, `path`. Why: a library can be named `core.1` by one file and `/sd/lib/core.1` by another, and the loader, which compares names, must see one library.
+  - The user tests start the emulator with an empty card. Why: `/sd/lib` needs one. On the Nano `user/programs` writes `user-test.1` to the user's card, and removes it.
 - **2026-12-28, `process` absorbs `program.c` (7.8.1).** (Andre.) One list and one struct for each running program, in `kernel/process/`, in several small files. "Process" is a program that runs; "program" is only the file. Rejected: `process` on top of `program.c` (two lists that must agree at every start, end and pause).
 
 - **2026-12-28, Arguments, `env` and `folder` are in the program's memory from the start (7.8.1).** (Andre.) The kernel writes them at the top of the program's stack and gives their address to its first function, as Linux does. Why: `main(argc, argv)` is ready without a call. The cost: a limit, 16 KB for all, out of the stack's 64. Rejected: calls that ask for them.
