@@ -1214,3 +1214,7 @@
   title: "`base2h`: clock, power, random and log"
   parent: "9.1"
   done: 2027-01-01
+- id: "9.1.7"
+  title: "`base2h`: communication and terminal (pty)"
+  parent: "9.1"
+  done: 2027-01-01

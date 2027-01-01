@@ -190,11 +190,6 @@
           planned: true
           model: opus
           needs: ["9.1.4"]
-        - id: "9.1.7"
-          title: "`base2h`: communication and terminal (pty)"
-          planned: true
-          model: sonnet
-          needs: ["7.33", "9.1.4"]
         - id: "9.1.12"
           title: "`base2h`: Wi-Fi"
           planned: true

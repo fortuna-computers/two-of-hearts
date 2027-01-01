@@ -5,6 +5,7 @@
 #define BASE2H_H
 
 #include "clock.h"
+#include "communication.h"
 #include "folder.h"
 #include "keyboard.h"
 #include "log.h"
@@ -13,6 +14,7 @@
 #include "power.h"
 #include "process.h"
 #include "program.h"
+#include "pty.h"
 #include "random.h"
 #include "settings.h"
 #include "signal.h"

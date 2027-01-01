@@ -61,6 +61,14 @@ def test_process(computer):
         check(line in text, f"{line!r} in what it wrote: {text}")
 
 
+def test_communication(computer):
+    text = check_try_out(computer, "try-communication")
+    for line in ("found by others in /proc/try-communication", "#########", "the first one heard from program"):
+        check(line in text, f"{line!r} in what it wrote: {text}")
+    for words in ("do you hear me?", "yes, I do", "look at the picture", "a heart"):
+        check(f": {words}\n" in text, f"{words!r} was heard: {text}")
+
+
 def test_process_stopped_while_it_waits(computer):
     """As with Ctrl-C."""
     path = "/tmp/try-process.prog"

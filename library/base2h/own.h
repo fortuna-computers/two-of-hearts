@@ -6,6 +6,9 @@
 
 #define PROC_PATH_SIZE 64
 
+/* Adds the digits of a number that is 0 or more. */
+void append_number(char *text, int number);
+
 /* "/proc/14" and what follows, such as "/signals". */
 void proc_path(char path[PROC_PATH_SIZE], int number, const char *inside);
 

@@ -5,7 +5,7 @@
 
 #include "gate.h"
 
-void proc_path(char path[PROC_PATH_SIZE], int number, const char *inside)
+void append_number(char *text, int number)
 {
     char digits[12];
     size_t at = sizeof digits;
@@ -14,7 +14,13 @@ void proc_path(char path[PROC_PATH_SIZE], int number, const char *inside)
     do
         digits[--at] = (char)('0' + number % 10);
     while ((number /= 10) > 0);
-    strcat(strcat(strcpy(path, "/proc/"), digits + at), inside);
+    strcat(text, digits + at);
+}
+
+void proc_path(char path[PROC_PATH_SIZE], int number, const char *inside)
+{
+    append_number(strcpy(path, "/proc/"), number);
+    strcat(path, inside);
 }
 
 Error create_unnamed(const StreamOptions *options, Stream **stream, Stream **writer)

@@ -166,6 +166,9 @@ LIBRARIES_library-sound   := base2h.1 res2h.1
 LIBRARIES_try-sound       := base2h.1 res2h.1
 LIBRARIES_library-small   := base2h.1 res2h.1
 LIBRARIES_try-small       := base2h.1 res2h.1
+LIBRARIES_library-communication := base2h.1 res2h.1
+LIBRARIES_library-partner := base2h.1 res2h.1
+LIBRARIES_try-communication := base2h.1 res2h.1
 C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_library-% LIBRARIES_soundfiles-% LIBRARIES_try-%,$(.VARIABLES)))
 # -fno-builtin: these tests are of the library's functions, not of what GCC does in their place.
 C_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS)) -nostdinc -fno-builtin
