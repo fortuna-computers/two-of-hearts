@@ -432,11 +432,14 @@ $(NANO)/test-objects/flags: $(NANO)/os/compile_commands.json scripts/compile-fla
 
 $(NANO)/test-objects/common/%.o: %.c $(NANO)/test-objects/flags
 	@mkdir -p $(@D)
-	$(NANO_TEST_CC) -MMD -c -o $@ $<
+	$(NANO_TEST_CC) -MMD -MP -c -o $@ $<
 
 $(NANO)/test-objects/alone/%.o: %.c $(NANO)/test-objects/flags
 	@mkdir -p $(@D)
-	$(NANO_TEST_CC) -MMD -c -o $@ $<
+	$(NANO_TEST_CC) -MMD -MP -c -o $@ $<
+
+# It has the name and the password of a real network inside, when there is one.
+$(NANO)/test-objects/alone/test/nano/wifi.o: $(wildcard bringup/wifi/network.txt)
 
 $(NANO)/test-objects/test/%.o: $(NANO)/test-objects/alone/test/%.o $(NANO_TEST_COMMON) $(NANO)/programs.made scripts/embed-programs.py
 	@mkdir -p $(@D)
@@ -467,4 +470,4 @@ nano-test-run:
 clean:
 	rm -rf build
 
--include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
+-include $(shell find $(BUILD) $(NANO)/test-objects -name '*.d' 2>/dev/null)

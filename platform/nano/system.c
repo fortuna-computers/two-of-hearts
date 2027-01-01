@@ -23,6 +23,7 @@
 #include "riscv/encoding.h"
 #include "riscv/rvruntime-frames.h"
 #include "usb.h"
+#include "wifi.h"
 
 /* IDF has it (esp_system/fp_unwind.c), but in no header. */
 uint32_t esp_fp_get_callers(uint32_t frame, void **callers, void **stacks, uint32_t depth);
@@ -48,6 +49,7 @@ void nano_init(void)
     c6_init();
     bt_init();
     bt_keyboard_init();
+    wifi_init();
     button_init();
     /* The PC tool compares the program's hash with what was built, to know whether to flash. */
     log_info("platform", "Nano, %u MB, memory protection %s, program %s",

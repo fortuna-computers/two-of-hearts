@@ -202,6 +202,10 @@ c6                  test/nano/c6.c                      fresh
 bt                  test/nano/bt.c                      fresh
 bt-pair             test/nano/bt-pair.c                 fresh
 bt-keyboard         test/nano/bt-keyboard.c             fresh
+wifi                test/nano/wifi.c                    fresh
+wifi:join           test/nano/wifi.c                    fresh
+wifi:use            test/nano/wifi.c                    fresh
+wifi:restart        test/nano/wifi.c                    fresh
 sd                  test/nano/sd.c                      fresh
 drivers-early-stop  test/kernel/drivers-early-stop.c    fresh
 drivers-empty       test/kernel/drivers-empty.c         fresh

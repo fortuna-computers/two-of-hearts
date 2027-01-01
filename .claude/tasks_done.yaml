@@ -1106,3 +1106,7 @@
   title: "Shared libraries: a program names them, and the kernel loads them with it"
   parent: "8"
   done: 2026-12-31
+- id: "5.10.4"
+  title: "Nano: the driver `wifi`"
+  parent: "5.10"
+  done: 2026-12-31

@@ -60,6 +60,7 @@ What all drivers share, and the interface of each device type. What it does: `do
 | `platform/nano/bt-hid.c`, `bt-gatt.c` | What a connected keyboard or mouse is, its reports and its lights, in the thread `bt-hid`; the requests to NimBLE that this takes, the only part with NimBLE's types |
 | `platform/nano/bt-keyboard.c`, `test/pc/bt-keyboard.c`, `test/nano/bt-keyboard.c` | The Nano's driver `bt_keyboard`; both files on the PC with invented peers; the restarts on the board, and a part by hand |
 | `platform/nano/bt-found.c`, `test/pc/bt-found.c` | What a search heard, put together by address; no NimBLE, so tested on the PC |
+| `platform/nano/wifi.c`, `wifi.h`, `test/nano/wifi.c` | The Nano's driver `wifi`: what the module wants, and the thread `wifi`, which makes the C6 do it; the test, with a real network |
 | `platform/nano/main/idf_component.yml` | The versions of Espressif's libraries (USB, `esp_hosted`), with `platform/nano/dependencies.lock` |
 | `test/nvram-common.h` | What the tests of both NVRAMs share |
 | `test/pc/hid.c` | Both, with the standard's descriptions, others by hand and random ones |

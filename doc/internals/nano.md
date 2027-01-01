@@ -6,8 +6,8 @@ The kernel on the board, a Waveshare ESP32-P4-Nano. It is the same `kernel/` as 
 rest of ESP-IDF. So far its only drivers are those of the
 [I2C bus](#the-i2c-bus), the [sound](#sound), the [clock](#the-clock), the [NVRAM](#nvram), the [monitor](#graphics),
 the [USB port](#usb), the
-[microSD card](#the-microsd-card), the [network](#network) and the [C6](#the-c6), the chip with the
-radio.
+[microSD card](#the-microsd-card), the [network](#network), and the [C6](#the-c6), the chip with the
+radio, for [Bluetooth](#bluetooth) and [Wi-Fi](#wi-fi).
 
 ## Building and running
 
@@ -629,7 +629,7 @@ crash:card  test/nano/crash.c  expects=memory fault at 0x8 keys=format -y sd => 
 
 The ESP32-C6 is a second chip on the board, with the radio: Wi-Fi and Bluetooth LE. The driver `c6`
 (`platform/nano/c6.c`) has the link to it, over SDIO, with Espressif's library `esp_hosted`.
-[Bluetooth](#bluetooth) uses it.
+[Bluetooth](#bluetooth) and [Wi-Fi](#wi-fi) use it.
 
 - **Firmware.** The C6 must run `esp_hosted` 3.1.0, the same version as the library here. With another
   one there is no radio: the driver works, but its `link` is `wrong firmware`, and the log says to run
@@ -661,6 +661,7 @@ The ESP32-C6 is a second chip on the board, with the radio: Wi-Fi and Bluetooth 
   library, which can't be interrupted: normally up to 1.9 s, and about 20 s at the very most, if the C6
   falls silent in the middle.
 - **A link that breaks** is restarted, when the library notices. It may not while nothing is sent.
+- **A C6 that restarts by itself** has forgotten all that was asked of it, so the driver restarts too.
 - **A C6 that doesn't answer at the start** is given up after 3.4 s. The library can't be stopped then: its
   thread `sdio_write` waits for the C6's first message and never looks whether it should end. The driver
   waits 5 s for it, sets `link` to `stuck` and stays failed until the computer restarts. The rest goes on.
@@ -804,12 +805,61 @@ The test `bt-keyboard` restarts the three drivers without any keyboard. With `ty
 a real one. The cable shows nothing while kshell is open, not even the end: `scripts/pc-link.py --nano kshell log` shows
 the steps. On the PC, `test/pc/bt-keyboard.c` tests `bt-hid.c` and `bt-keyboard.c` with invented peers.
 
+## Wi-Fi
+
+The driver `wifi` (`platform/nano/wifi.c`) is [`wifi.h`](drivers.md#wifih) on the Nano, with the radio of
+[the C6](#the-c6). It searches, joins and leaves. The addresses, and all that goes through the network, are
+of [the driver `network`](#network), which gets the interface from here.
+
+- **The device** `ESP32-C6 Wi-Fi` appears when the C6 is ready, 2.1 s after the start, with the radio off. With
+  the [wrong firmware](#the-c6) in the C6 it never does.
+- **Security.** Networks without a password, and WPA2 or newer with one. WEP and the first WPA are refused.
+- **Joining** takes 2.9 s, and the address comes 1 s later. The strongest access point with the name is used.
+  A wrong password is told after 8.7 s, one under 8 characters at once, and a name that isn't there after 2.5 s.
+- **Errors.** `ERROR_WIFI_WRONG_PASSWORD` is what the C6 says of a password that isn't accepted, which can
+  also be a signal that is too weak. All else is `ERROR_WIFI_NOT_IN_RANGE`, also security that is refused and
+  no answer in 29 s. The log has the C6's reason, a number of IDF's `wifi_err_reason_t`.
+- **Searching.** The C6 looks at all channels again and again, about 2 s each time, and what it found comes
+  together at the end of each. A search ends in time, but never before the first of these. It goes on while a
+  network is joined, but waits while one is being joined. Networks that hide their name aren't reported.
+- **Leaving** breaks the open connections, within some hundredths of a second.
+- **The password** stays only in memory, here and in the C6, and never goes to the log. The network's name does.
+- **Memory.** 8 KB of internal memory besides the C6's link. Joining takes none.
+
+```
+2.223 drivers: wifi: added ESP32-C6 Wi-Fi
+2.315 wifi: radio on
+5.130 wifi: joined Hearts
+```
+
+`show wifi` has:
+
+| Value | |
+|---|---|
+| `on` | the radio is wanted on |
+| `joined` | the network's name, or nothing |
+| `searching` | a search is going on |
+| `signal` | in dBm, the last time that the module asked for it |
+| `channel` | of the network, 0 in none |
+
+**When the C6 falls silent**, the first request that gets no answer, after 5 s, restarts `c6`, and with it
+`wifi` and `bt`. The device then comes back with the radio off.
+
+The driver's thread, `wifi`, makes all requests to the C6 but the one for the signal, so no other call waits for it.
+
+### The test's network
+
+The tests `wifi`, `wifi:join`, `wifi:use` and `wifi:restart` need a real network: its name in the first line of
+`bringup/wifi/network.txt` and its password in the second. Git ignores that file. `make nano-tests` puts it in
+the test, never in the kernel. Without it the tests only say `SKIPPED` in the log, and pass. The internet is
+used if it is there. From a script as in [USB](#stopping), `wifi:dead` holds the C6 in reset while joined.
+
 ## Network
 
 The driver `network` offers names, TCP, UDP and ping through [`network.h`](drivers.md#networkh), over
-lwIP, the TCP/IP software that comes with IDF. There is no driver for Wi-Fi or Ethernet yet, so neither
-interface is ever connected: only `127.0.0.1` can be reached, the Nano itself, and any other address is
-`ERROR_NETWORK_UNREACHABLE`. An IPv6 address, and the name of an address (`network_find_name`), are
+lwIP, the TCP/IP software that comes with IDF. [Wi-Fi](#wi-fi) connects it. There is no driver for Ethernet
+yet, so that interface is never connected. Without a network only `127.0.0.1` can be reached, the Nano
+itself, and any other address is `ERROR_NETWORK_UNREACHABLE`. An IPv6 address, and the name of an address (`network_find_name`), are
 `ERROR_NOT_SUPPORTED`.
 
 - **Who sends the events.** lwIP's own thread, `tcpip`, which has a higher priority than all of the

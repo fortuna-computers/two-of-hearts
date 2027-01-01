@@ -4,6 +4,7 @@
 #include "nano.h"
 #include "sd.h"
 #include "usb.h"
+#include "wifi.h"
 
 Driver *const platform_drivers[] = {
     &i2c_bus_driver.common,
@@ -19,5 +20,6 @@ Driver *const platform_drivers[] = {
     &c6_driver,
     &bt_driver.common,
     &bt_keyboard_driver.common,
+    &wifi_driver.common,
     NULL,
 };

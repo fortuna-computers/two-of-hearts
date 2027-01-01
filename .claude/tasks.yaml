@@ -71,13 +71,6 @@
     - id: "5.10"
       title: Network and Wi-Fi on the Nano
       subtasks:
-        - id: "5.10.4"
-          title: "Nano: the driver `wifi`"
-          designed: true
-          planned: true
-          model: opus
-          needs: ["5.8.2", "5.10.3"]
-          skipped: "stopped after 3 hours of work"
         - id: "5.10.5"
           title: The network's speed through the OS, over Wi-Fi
           designed: true

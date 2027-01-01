@@ -21,6 +21,7 @@
 #include "esp_event.h"
 #include "log.h"
 #include "platform.h"
+#include "wifi.h"
 
 #define STACK 8192
 #define POLL_MS 10
@@ -44,6 +45,7 @@ static char firmware[24];
 static unsigned connect_ms;
 
 static atomic_bool connecting, disconnecting; /* the threads */
+static atomic_bool announced; /* the C6 has said that it started, since we started it */
 
 static void set_state(C6State new_state)
 {
@@ -84,6 +86,17 @@ static bool wait_end(const atomic_bool *running, uint64_t limit_us)
 static void transport_failed(void *unused, esp_event_base_t base, int32_t id, void *data)
 {
     (void)unused, (void)base, (void)id, (void)data;
+    driver_ask_restart(&c6_driver);
+}
+
+/* The same thread: the C6 started. Once it was us. After that it did so by itself, and has forgotten all
+ * that we asked of it. */
+static void c6_started(void *unused, esp_event_base_t base, int32_t id, void *data)
+{
+    (void)unused, (void)base, (void)id, (void)data;
+    if (!atomic_exchange(&announced, true))
+        return;
+    log_error("c6", "the C6 restarted by itself");
     driver_ask_restart(&c6_driver);
 }
 
@@ -137,6 +150,8 @@ static bool connect(void)
     if (error == 0) {
         esp_err_t e = esp_event_handler_register(EH_HOST_EVENT, EH_HOST_EVENT_TRANSPORT_FAILURE,
                                                  transport_failed, NULL);
+        if (e == ESP_OK)
+            e = esp_event_handler_register(EH_HOST_EVENT, EH_HOST_EVENT_CP_INIT, c6_started, NULL);
         if (e != ESP_OK) {
             log_error("c6", "esp_event_handler_register: %s", esp_err_to_name(e));
             return false;
@@ -160,6 +175,7 @@ static bool connect(void)
     if (ready) {
         log_info("c6", "ready, firmware " FIRMWARE_TEXT " (%u ms)", connect_ms);
         bt_c6_ready();
+        wifi_c6_ready();
     }
     return true;
 }
@@ -195,8 +211,9 @@ static void stop(void)
         give_up("connecting");
         return;
     }
-    /* Its only error is that it wasn't registered. */
+    /* Their only error is that it wasn't registered. */
     esp_event_handler_unregister(EH_HOST_EVENT, EH_HOST_EVENT_TRANSPORT_FAILURE, transport_failed);
+    esp_event_handler_unregister(EH_HOST_EVENT, EH_HOST_EVENT_CP_INIT, c6_started);
 
     atomic_store(&disconnecting, true);
     if (!thread_create("c6-stop", run_disconnect, NULL, STACK, PRIORITY_NORMAL)) {
@@ -223,6 +240,7 @@ static Error start(void)
     connect_ms = 0;
     unlock(&c6_lock);
 
+    atomic_store(&announced, false);
     atomic_store(&connecting, true);
     if (thread_create("c6", run_connect, NULL, STACK, PRIORITY_NORMAL))
         return OK;

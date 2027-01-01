@@ -48,8 +48,18 @@ CONFIG_ESP_HOSTED_HOST_FEAT_SYSTEM=y
 # CONFIG_ESP_HOSTED_AUTO_CALL_INIT_BEFORE_APP_MAIN is not set
 # By default a link that fails restarts the computer.
 # CONFIG_ESP_HOSTED_HOST_TRANSPORT_RESTART_ON_FAILURE is not set
-# The library's Wi-Fi comes with the driver wifi.
-# CONFIG_ESP_HOSTED_HOST_FEAT_WIFI is not set
+
+# Wi-Fi: its driver is wifi.c. It only joins networks: no access point of our own.
+CONFIG_ESP_HOSTED_HOST_FEAT_WIFI=y
+CONFIG_WIFI_RMT_SOFTAP_SUPPORT=n
+# From esp_hosted's own speed test for the P4, as in bringup/wifi.
+CONFIG_WIFI_RMT_STATIC_RX_BUFFER_NUM=16
+CONFIG_WIFI_RMT_DYNAMIC_RX_BUFFER_NUM=32
+CONFIG_WIFI_RMT_DYNAMIC_TX_BUFFER_NUM=32
+CONFIG_WIFI_RMT_AMPDU_TX_ENABLED=y
+CONFIG_WIFI_RMT_TX_BA_WIN=16
+CONFIG_WIFI_RMT_AMPDU_RX_ENABLED=y
+CONFIG_WIFI_RMT_RX_BA_WIN=16
 
 # Bluetooth LE: NimBLE runs here, its controller in the C6. bt-nimble.c starts it.
 CONFIG_ESP_HOSTED_HOST_FEAT_BT=y
