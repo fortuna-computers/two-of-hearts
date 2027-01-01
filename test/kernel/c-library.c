@@ -1,6 +1,7 @@
-/* Programs with the C library, res2h.1, which the kernel finds in /rom/lib. Without it: test/pc/c-library.sh. */
+/* Programs with the C library, res2h.1, which the kernel finds in /rom/lib. Without it: test/pc/c-library.sh.
+ * printf, scanf, decimals and assert: c-formats.c. */
+#include "c-library-tests.h"
 #include "copy-places.h"
-#include "program-tests.h"
 
 #include "fs.h"
 
@@ -61,43 +62,6 @@ static void test_crash(void)
 #endif
 }
 
-/* From the start of a program to its end, the average of these times. */
-static unsigned time_program(const char *name, const char *letter, int times)
-{
-    size_t size;
-    void *file = program_file(name, &size);
-    const char *args[] = { name, letter, NULL };
-    uint64_t start = time_now_us();
-
-    for (int i = 0; i < times; i++) {
-        Started s = { 0 };
-
-        CHECK(process_start_file(name, file, size, &(ProcessArguments){ .args = args }, on_end, &s, &s.number) ==
-              CODE_OK);
-        wait_end(&s);
-        CHECK(s.end.reason == PROCESS_FINISHED);
-    }
-
-    unsigned each = (unsigned)((time_now_us() - start) / times);
-
-    mem_free(file);
-    wait_programs(0);
-    return each;
-}
-
-static void use_program(const char *name)
-{
-    mem_free(program);
-    program_name = name;
-    program = program_file(name, &program_size);
-}
-
-static void test_program(const char *name)
-{
-    use_program(name);
-    check_works("", "", "");
-}
-
 /* ---- Which libraries are loaded ---- */
 
 static bool has_library(const Started *s, const char *name)
@@ -126,6 +90,11 @@ static void test_not_loaded(void)
     CHECK(has_library(&s, "res2h.1") && !has_library(&s, "core.1") && !has_library(&s, "base2h.1"));
     wait_end(&s);
     wait_programs(0);
+    use_program("c-assert"); /* assert is in res2h.1 */
+    start_waiting(&s, "W", NULL, NULL);
+    CHECK(has_library(&s, "res2h.1") && !has_library(&s, "core.1"));
+    wait_end(&s);
+    wait_programs(0);
     use_program("c-files");
     start_waiting(&s, "W", NULL, NULL);
     CHECK(has_library(&s, "res2h.1") && has_library(&s, "core.1") && has_library(&s, "base2h.1"));
@@ -134,16 +103,6 @@ static void test_not_loaded(void)
 }
 
 /* ---- Files: core.1 ---- */
-
-/* They start themselves again, from /tmp. */
-static void use_from_tmp(const char *name)
-{
-    char path[40];
-
-    use_program(name);
-    snprintf(path, sizeof path, "/tmp/%s.prog", name);
-    put(path, program, program_size);
-}
 
 static void set_keep_free(size_t bytes)
 {
@@ -199,19 +158,6 @@ static void measure_files(void)
 }
 
 /* ---- malloc, errno and what needs them ---- */
-
-/* free stops the program at a mistake. The log has only the innermost function, which is inside free. */
-static void check_stopped(const char *letter, const char *function)
-{
-    ProcessEnd end = run_program(letter, NULL, NULL);
-
-    check_crashed(&end, " of res2h.1");
-#ifndef ESP_PLATFORM
-    check_crashed(&end, function);
-#else
-    (void)function;
-#endif
-}
 
 static void test_memory(void)
 {

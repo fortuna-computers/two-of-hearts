@@ -34,7 +34,7 @@ res2h.1_FILES := $(LIBRARY_SHARED) \
     $(MUSL)/src/errno/strerror.c library/c/errno.c \
     $(MUSL)/src/locale/__lctrans.c $(MUSL)/src/locale/c_locale.c \
     $(addprefix $(MUSL)/src/exit/,atexit.c at_quick_exit.c quick_exit.c) \
-    library/c/adapted/exit.c library/c/adapted/_Exit.c library/c/lock.c \
+    library/c/adapted/exit.c library/c/adapted/_Exit.c library/c/lock.c library/c/abort.c library/c/assert.c \
     library/c/pages.c library/c/malloc.c library/c/adapted/malloc.c \
     $(addprefix $(MUSL)/src/malloc/mallocng/,aligned_alloc.c free.c malloc_usable_size.c realloc.c) \
     $(addprefix $(MUSL)/src/malloc/,calloc.c free.c libc_calloc.c memalign.c posix_memalign.c realloc.c reallocarray.c \
@@ -74,15 +74,29 @@ base2h.1_FILES := $(LIBRARY_SHARED) \
     library/shared/folder-key.c kernel/utilities/utf8.c \
     $(addprefix $(MUSL)/src/env/,__environ.c getenv.c setenv.c putenv.c unsetenv.c clearenv.c)
 
-# The FILE of C, on descriptors, which are numbers for the kernel's streams.
+# The FILE of C, on descriptors, which are numbers for the kernel's streams; printf, scanf and strtod, and the little of
+# math.h and wchar.h that they need. intscan.c and shgetc.c are in res2h.1 too, where they never read a file.
 core.1_NEEDS := base2h.1 res2h.1
 core.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
     $(addprefix library/c/,core.c errors.c descriptors.c names.c remove.c rename.c) \
     $(addprefix library/c/adapted/,__fdopen.c __lockfile.c __randname.c __stdio_close.c __stdio_exit.c \
         __stdio_read.c __stdio_seek.c __stdio_write.c __stdout_write.c flockfile.c fmemopen.c fopen.c freopen.c \
-        ftrylockfile.c funlockfile.c ofl.c open_memstream.c stderr.c stdin.c stdout.c tempnam.c tmpfile.c tmpnam.c) \
-    $(addprefix $(MUSL)/src/stdio/,__fmodeflags.c __overflow.c __toread.c __towrite.c __uflow.c clearerr.c ext.c \
-        ext2.c fclose.c feof.c ferror.c fflush.c fgetc.c fgetln.c fgetpos.c fgets.c fileno.c fopencookie.c fputc.c \
-        fputs.c fread.c fseek.c fsetpos.c ftell.c fwrite.c getc.c getc_unlocked.c getchar.c getchar_unlocked.c \
-        getdelim.c getline.c gets.c getw.c ofl_add.c putc.c putc_unlocked.c putchar.c putchar_unlocked.c puts.c \
-        putw.c rewind.c setbuf.c setbuffer.c setlinebuf.c setvbuf.c ungetc.c)
+        ftrylockfile.c funlockfile.c ofl.c open_memstream.c stderr.c stdin.c stdout.c tempnam.c tmpfile.c tmpnam.c \
+        floatscan.c strtod.c vfprintf.c vfscanf.c) \
+    $(addprefix $(MUSL)/src/stdio/,__fmodeflags.c __overflow.c __toread.c __towrite.c __uflow.c asprintf.c clearerr.c \
+        dprintf.c ext.c ext2.c fclose.c feof.c ferror.c fflush.c fgetc.c fgetln.c fgetpos.c fgets.c fileno.c \
+        fopencookie.c fprintf.c fputc.c fputs.c fread.c fscanf.c fseek.c fsetpos.c ftell.c fwrite.c getc.c \
+        getc_unlocked.c getchar.c getchar_unlocked.c getdelim.c getline.c gets.c getw.c ofl_add.c perror.c printf.c \
+        putc.c putc_unlocked.c putchar.c putchar_unlocked.c puts.c putw.c rewind.c scanf.c setbuf.c setbuffer.c \
+        setlinebuf.c setvbuf.c snprintf.c sprintf.c sscanf.c ungetc.c vasprintf.c vdprintf.c vprintf.c vscanf.c \
+        vsnprintf.c vsprintf.c vsscanf.c) \
+    $(addprefix $(MUSL)/src/stdlib/,atof.c ecvt.c fcvt.c gcvt.c) \
+    $(addprefix $(MUSL)/src/internal/,intscan.c shgetc.c) \
+    $(addprefix $(MUSL)/src/math/,copysign.c fabs.c fmod.c frexp.c scalbn.c) \
+    $(addprefix $(MUSL)/src/string/,wcscmp.c wcscpy.c wcslen.c wcsncpy.c wcsnlen.c wmemchr.c wmemcpy.c \
+        wmemset.c)
+
+# For the Nano also what GCC calls to turn a long double into a double and back, for %Lf and strtold.
+core.1_FILES_riscv32 := library/c/long-double.c
+# What long-double.c exports: these files of Espressif's libgcc.a, whose own names can't leave a library.
+LONG_DOUBLE := extenddftf2 trunctfdf2

@@ -20,6 +20,8 @@ The names here are the kernel's, and only the kernel's own tests use them as the
 
 The other calls have no library yet.
 
+A program can also use [standard C](../internals/c-library.md), such as `printf`, `scanf`, `malloc` and `strlen`.
+
 | Mark | |
 |---|---|
 | **now** | programs can call it |

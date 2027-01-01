@@ -92,7 +92,7 @@ LIBRARY_CFLAGS := -std=c99 -nostdinc -ffreestanding -fexcess-precision=standard 
 musl-headers = -I$(MUSL)/arch/$(2) -I$(MUSL)/arch/generic -I$(1)/lib/include -I$(MUSL)/include
 # What depends on the file, $<: others' code isn't written for our warnings, only ours sees the kernel's headers
 # (and mallocng and stdio, through our glue.h and getc.h), GCC would turn the loop inside memcpy into a call to memcpy, and what strtol shares
-# with scanf stays inside, since core.1 will have it too, for files.
+# with scanf stays inside, since core.1 has it too, for files.
 library-file-flags = $(if $(filter third_party/% library/c/adapted/%,$<),-w,-Wall -Wextra -Werror) \
                      $(if $(filter library/% $(MUSL)/src/malloc/mallocng/% $(MUSL)/src/stdio/%,$<),-iquote library/shared -iquote kernel) \
                      $(if $(filter %/memcpy.c %/memmove.c %/memset.c %/memcmp.c,$<),-fno-tree-loop-distribute-patterns) \
@@ -144,6 +144,10 @@ LIBRARIES_c-memory       := res2h.1
 LIBRARIES_c-descriptors  := core.1 base2h.1 res2h.1
 LIBRARIES_c-files        := core.1 base2h.1 res2h.1
 LIBRARIES_c-answer       := core.1 base2h.1 res2h.1
+LIBRARIES_c-average      := core.1 base2h.1 res2h.1
+LIBRARIES_c-printf       := core.1 base2h.1 res2h.1
+LIBRARIES_c-decimals     := core.1 base2h.1 res2h.1
+LIBRARIES_c-assert       := core.1 base2h.1 res2h.1
 LIBRARIES_library-res2h  := res2h.1
 LIBRARIES_library-paths  := res2h.1
 LIBRARIES_try-res2h      := res2h.1
@@ -214,18 +218,18 @@ $(XM_MATH): test/programs/soundfiles-xm-math.py
 $(BUILD)/test/programs/soundfiles-xm-math.o $(NANO)/programs/soundfiles-xm-math.o: $(XM_MATH)
 $(BUILD)/test/programs/soundfiles-xm-math.o $(NANO)/programs/soundfiles-xm-math.o: C_PROGRAM_CFLAGS += -fno-math-errno
 
-# The numbers that c-arithmetic compares with.
-C_ARITHMETIC := $(BUILD)/test/c-arithmetic.h
-$(C_ARITHMETIC): test/programs/c-arithmetic.py
+# What these compare with: test/programs/c-arithmetic.py writes c-arithmetic.h.
+C_TABLES := c-arithmetic c-printf c-decimals
+$(C_TABLES:%=$(BUILD)/test/%.h): $(BUILD)/test/%.h: test/programs/%.py
 	@mkdir -p $(@D)
 	python3 $< > $@
-$(BUILD)/test/programs/c-arithmetic.o $(NANO)/programs/c-arithmetic.o: $(C_ARITHMETIC)
+$(foreach name,$(C_TABLES),$(eval $(BUILD)/test/programs/$(name).o $(NANO)/programs/$(name).o: $(BUILD)/test/$(name).h))
 
 # $(eval $(call c-object-rule,FOLDER,PROCESSOR,COMPILER,FOLDER OF THE PROGRAMS,FILE)): of test/programs/FILE.c.
 define c-object-rule
 $(4)/$(5).o: test/programs/$(5).c Makefile | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
 	@mkdir -p $$(@D)
-	$(3) $$(C_PROGRAM_CFLAGS) -iquote kernel -iquote library -iquote $(dir $(C_ARITHMETIC)) $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
+	$(3) $$(C_PROGRAM_CFLAGS) -iquote kernel -iquote library -iquote $(BUILD)/test $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
 endef
 
 # $(call library-flags,LIBRARY), for the linker: a program names core.1 only if it uses something of it, as c-ends doesn't.
@@ -584,6 +588,14 @@ $(NANO)/programs/%.1: $(NANO)/programs/libraries/%.o $(NANO)/programs/library/sh
 $(eval $(call libraries-used,$(NANO)/programs))
 
 $(call all-library-rules,$(NANO),riscv32,$(NANO_PROGRAM_CC),$(NANO_PROGRAM_LDFLAGS),$(NANO)/programs)
+
+# The functions of GCC's library that core.1 has for long double. There they are hidden, so each is under another name
+# here, which library/c/long-double.c calls.
+$(NANO)/lib/core.1: $(LONG_DOUBLE:%=$(NANO)/lib/objects/libgcc/%.o)
+$(NANO)/lib/objects/libgcc/%.o: Makefile library/files.mk
+	@mkdir -p $(@D)
+	riscv32-esp-elf-ar p "$$($(NANO_PROGRAM_CC) -print-libgcc-file-name)" $*.o > $(@D)/$*.hidden
+	riscv32-esp-elf-objcopy --redefine-sym __$*=libgcc__$* $(@D)/$*.hidden $@
 
 # Another make, so that IDF is loaded once for all of them.
 .PHONY: nano-programs nano-libraries

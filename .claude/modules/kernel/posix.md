@@ -18,6 +18,9 @@ How it works: `doc/internals/c-library.md`.
 | `library/c/no-files.c` | The `__uflow` that `strtol` never calls, hidden; `core.1` has the real one |
 | `library/c/core.c` | What `core.1` does at the start: writing the buffers at the end |
 | `library/c/descriptors.h`, `descriptors.c`, `errors.h`, `errors.c` | The numbers of open files, and `Error` as `errno`. Exported, for 8.3 |
+| `library/c/abort.c`, `assert.c` | In `res2h.1`: a crash, and the line before it |
+| `library/c/long-double.c` | On the Nano: `long double` to `double` and back, from GCC's library |
+| `library/c/adapted/vfprintf.c`, `vfscanf.c`, `floatscan.c`, `floatscan.h`, `strtod.c` | `printf`, `scanf` and `strtod`, in `double` |
 | `library/c/remove.c`, `rename.c`, `names.h`, `names.c` | `remove` and `rename`, done to the folder, and the mark `read_only` |
 | `third_party/musl/src/stdio/`, `library/c/adapted/` | `FILE`: unchanged what doesn't touch a descriptor or a lock |
 | `library/c/adapted/` | Also musl's files that we changed: `exit.c`, `_Exit.c`, `features.h` (`hidden` does nothing), `locale_impl.h` (always UTF-8), `glue.h` and `malloc.c` (`mallocng` on our pages), `riscv32/` (`setjmp` with registers of 32 bits) |

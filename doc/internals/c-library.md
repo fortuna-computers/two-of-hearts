@@ -8,6 +8,8 @@ being built in parts: this page says what is there now.
 - [What differs from standard C](#what-differs-from-standard-c)
 - [Memory](#memory)
 - [Files](#files)
+- [Formats and decimals](#formats-and-decimals)
+- [When the program is wrong](#when-the-program-is-wrong)
 - [Descriptors](#descriptors)
 - [Errors](#errors)
 - [Threads](#threads)
@@ -26,7 +28,7 @@ being built in parts: this page says what is there now.
 |---|---|---|
 | `res2h.1` | | strings, memory and calculations, below, and [our own functions](../developer/res2h.md) |
 | `base2h.1` | `res2h.1` | [our own functions](../developer/b2h-folder.md), and the variables of `getenv` |
-| `core.1` | both | [files](#files), with `stdio.h` |
+| `core.1` | both | [files](#files), with `stdio.h`, and [`printf`, `scanf` and `strtod`](#formats-and-decimals) |
 | `soundfiles.1` | `res2h.1` | [sound files](../developer/soundfiles.md) |
 
 `base2h.1` has [our own functions](../developer/b2h-folder.md) `b2h_`, and
@@ -39,20 +41,22 @@ musl's `getenv`, `setenv`, `putenv`, `unsetenv`, `clearenv` and `environ` (`src/
 | `string.h`, `strings.h` | All but `strcoll` and `strxfrm` |
 | `ctype.h` | All but the functions that end in `_l` of other locales: there is only one |
 | `errno.h` | `errno`, and `strerror`, `strerror_r` and `strsignal` of `string.h` |
-| `stdlib.h` | Ending, whole numbers from text (`strtol`, `atoi`), `abs`, `div`, `qsort`, `bsearch`, `rand`, `random`, `drand48`, UTF-8 (`mbtowc`, `wcstombs`) and [`malloc`](#memory), each with its companions. Not yet `strtod` nor `abort`. `getenv` and its companions are in `base2h.1` |
+| `stdlib.h` | Ending, whole numbers from text (`strtol`, `atoi`), `abs`, `div`, `qsort`, `bsearch`, `rand`, `random`, `drand48`, UTF-8 (`mbtowc`, `wcstombs`) and [`malloc`](#memory), each with its companions, and `abort`. In `core.1`, decimals from text: `strtod`, `strtof`, `strtold`, `atof`, and the old `ecvt`, `fcvt` and `gcvt`. `getenv` and its companions are in `base2h.1` |
+| `assert.h` | [All](#when-the-program-is-wrong) |
 | `inttypes.h` | All but `wcstoimax` and `wcstoumax` |
 | `malloc.h` | `memalign` and `malloc_usable_size`, besides what `stdlib.h` has |
 | `search.h` | All |
-| `wchar.h`, `uchar.h` | Only what turns UTF-8 into characters and back: `mbrtowc`, `wcrtomb`, `mbsrtowcs`, `btowc`, `mbrtoc16` and the like |
-| `stdio.h` | In `core.1`, all but what formats (`printf`, `scanf`, `perror`, each with its companions), and `popen`, `pclose`, `renameat`, `ctermid` and `cuserid` |
+| `wchar.h`, `uchar.h` | Only what turns UTF-8 into characters and back: `mbrtowc`, `wcrtomb`, `mbsrtowcs`, `btowc`, `mbrtoc16` and the like. In `core.1`, what it needs itself: `wcslen`, `wcsnlen`, `wcscmp`, `wcscpy`, `wcsncpy`, `wmemchr`, `wmemcpy` and `wmemset` |
+| `math.h` | In `core.1`, only what it needs itself: `frexp`, `scalbn`, `fmod`, `copysign` and `fabs` |
+| `stdio.h` | In `core.1`, all but `popen`, `pclose`, `renameat`, `ctermid` and `cuserid` |
 | `stdio_ext.h` | In `core.1`, all |
 | `setjmp.h` | `setjmp`, `_setjmp`, `longjmp` and `_longjmp`, not `sigsetjmp` |
 
 All of musl's headers are there, so a program that calls anything else compiles, and the linker then says which function
 is missing.
 
-It takes 52 KB of a program's memory on the Nano, where its file has 66 KB, all with our own functions.
-`core.1` takes 23 KB, and its file has 30 KB. Each running program has its own copy.
+It takes 55 KB of a program's memory on the Nano, where its file has 70 KB, all with our own functions.
+`core.1` takes 45 KB, and its file has 55 KB. Each running program has its own copy.
 
 ## What differs from standard C
 
@@ -130,6 +134,37 @@ thread that ends with a lock keeps it.
 thread is using, such as one that waits in `fgets(stdin)`, is tried for 100 ms, and then what its buffer has is lost:
 otherwise the program would never end. A crash, a "stop" and `_Exit` write nothing that is left.
 
+## Formats and decimals
+
+`printf`, `scanf`, `perror` and their companions are musl's, in `core.1`, and can be used by our own programs too.
+
+- `%ls`, `%lc` and `%S` write wide characters as UTF-8, and `%m` is `strerror(errno)`.
+- A whole `printf` has the lock of its `FILE`, so what several threads write doesn't mix.
+- **All is calculated in `double`**, where musl uses `long double`, which the Nano would have to do in software. So
+  `%Lf` turns its number into a `double` first, and `strtold` and `scanf("%Lf")` give what fits in a `double`.
+- **Each number is rounded once**, to the nearest: `printf` writes as many right digits as it is asked for, and what
+  `%.17g` or `%a` writes, `strtod` reads back to the last bit. `strtof` isn't a `strtod` that is rounded again.
+- Too large is infinity, and too small is 0, both with `ERANGE`. For a number that is so small that it loses
+  digits, but isn't 0, `ERANGE` doesn't always come: C leaves that open.
+- After a field that doesn't match, `scanf` gives back one character only: from `1.5e x`, `%lf` takes `1.5e` and gives nothing.
+
+On the Nano `printf` of one line to `/dev/null` takes 63 us with a whole number, and 77 us with a decimal, each with its own
+write, since it isn't a file. It takes 1.1 KB of stack; a further thread has 64 KB.
+
+## When the program is wrong
+
+`assert` and `abort` are in `res2h.1`, so a program can use them without loading `core.1`.
+
+- **`assert`** writes one line in the program's `error`, at most 256 bytes, and then calls `abort`. Without an
+  `error`, only the crash tells:
+
+```
+Assertion failed: volume > 0 (song.c: play: 42)
+```
+
+- **`abort`** is a crash, and [the log](../user/pc-link.md#log) has it, `in abort`. What waits in the buffers of `stdio.h`
+  is lost, and there is no `SIGABRT`.
+
 ## Descriptors
 
 `library/c/descriptors.h` has the numbers that POSIX gives to open files, each for a stream of the kernel. `FILE` uses them,
@@ -180,12 +215,13 @@ The Nano's processor calculates with whole numbers of 32 bits and with `float`. 
 |---|---|---|
 | `float`, 32 bits | The processor | The processor |
 | `double`, and 64 bits | `res2h.1`, from LLVM's [compiler-rt](https://github.com/fortuna-computers/two-of-hearts/tree/master/third_party/compiler-rt) | The processor, or GCC's own library |
-| `long double` | Not there yet: the linker says so | The processor, or GCC's own library |
+| `long double`, 128 bits | Only to and from `double`, in `core.1`, from GCC's own library. The rest isn't there yet: the linker says so | The processor, or GCC's own library |
 
 - Any program or library that is linked with `res2h.1` can calculate with `double`. A division takes about 0.5 us on
   the Nano.
-- GCC's own library isn't used on the Nano: its division reads a table at a fixed address, and a shared library can be
-  anywhere.
+- For `double`, GCC's own library isn't used on the Nano: its division reads a table at a fixed address, and a shared
+  library can be anywhere. What is used of it for `long double` is hidden there, so the `Makefile` gives it other names
+  (`LONG_DOUBLE` in `library/files.mk`), and `library/c/long-double.c` exports it.
 - `double` always rounds to the nearest, whatever rounding the processor has for `float`.
 - The results are those of the PC, to the last bit, also with infinities and the smallest numbers. A NaN may have
   other bits.
@@ -263,7 +299,7 @@ program: ERROR: c-ends (3) crashed: read from 0x0, in strlen, strlen.c:17 of res
   Only what their headers, such as `res2h.h`, declare can be seen from outside, and musl's names: the rest is hidden.
 - `hidden`, which in musl keeps a function inside the library, does nothing here (`library/c/adapted/features.h`):
   another of our libraries may need it. That costs 0.6 KB. What `strtol` shares with `scanf` does stay inside
-  (`library-file-flags` in the `Makefile`): the library with the files will have a copy that reads them.
+  (`library-file-flags` in the `Makefile`): `core.1` has its own copy, which reads files.
 
 - The files with a decoder of others inside (`LIBRARY_DECODERS` in `library/files.mk`) are compiled with `-O2`, since
   they take time while a program plays.
@@ -302,10 +338,14 @@ objects: build once with `CCACHE_RECACHE=1 make`.
 - `test/programs/c-arithmetic.py` writes what `c-arithmetic.c` compares with, when the tests are built: over 600 pairs
   of numbers, and what Python calculates with them. The program's result is then the line of what was wrong and, in the
   last three digits, the place in the table.
+- `test/kernel/c-formats.c`, on both, starts `c-printf.c`, `c-decimals.c` and `c-assert.c`: `printf` and `scanf`, `strtod`, and `assert`. In the same way
+  `c-printf.py` and `c-decimals.py` write about 270 formats and 350 texts, with what the PC's own C library makes of
+  them. A case that differs is in the log, and the result is 10000 and its number.
 - The log of `c-library` has the times: starting a program, dividing, sorting, `malloc`, `errno`, `putchar` and `fread`; and the most memory that
-  `malloc` gives.
+  `malloc` gives. That of `c-formats` has the time and the stack that `printf` takes.
 - `test/user/c-library.py`, on both: with the system's own `/rom`, the name of the function that crashed, and
-  a program that answers each line of its input, `c-answer.c`.
+  a program that answers each line of its input, `c-answer.c`, and one that reads numbers and writes their average,
+  `c-average.c`.
 - `test/kernel/library-res2h.c`, on both: each function of `res2h`, with `test/programs/library-res2h.c`.
 - `test/kernel/library-paths.c`, on both: what `res2h` does by path and what it creates, with
   `test/programs/library-paths.c`.

@@ -62,14 +62,28 @@ check_library core.1 'descriptor_|error_to_' 'library/c/descriptors.h library/c/
     'library/c/core.c library/c/descriptors.c library/c/errors.c library/c/names.c library/c/remove.c
     library/c/rename.c library/shared' 'remove rename'
 
-# All of stdio.h, but for what comes later: this list gets shorter (8.2.3.2, 8.3).
-later='printf fprintf sprintf snprintf vprintf vfprintf vsprintf vsnprintf dprintf vdprintf asprintf vasprintf
-    scanf fscanf sscanf vscanf vfscanf vsscanf perror popen pclose renameat ctermid cuserid'
+# All of stdio.h, but for what comes later: this list gets shorter (8.3).
+later='popen pclose renameat ctermid cuserid'
 different=$(diff <(grep -v 'defined(' third_party/musl/include/stdio.h | grep -oP '\b\w+(?=\()' | sort -u) \
     <({ printf '%s\n' $later; exported '' "$BUILD/lib/core.1"; } | sort) | grep '^<')
 [ -z "$different" ] || fail "core.1 lacks of stdio.h: $different"
 for name in $later; do
     exported '' "$BUILD/lib/core.1" | grep -qxF "$name" && fail "core.1 has $name now: take it out of the list"
+done
+
+# Names of musl, each in the library where others count on it.
+check_names() {
+    local library=$1 name
+    shift
+    for name; do
+        exported '' "$BUILD/lib/$library" | grep -qxF "$name" || fail "$library: $name isn't exported"
+    done
+}
+check_names res2h.1 abort __assert_fail
+check_names core.1 strtod strtof strtold atof ecvt fcvt gcvt frexp scalbn fmod copysign fabs wcslen wcsnlen wcscmp wcscpy \
+    wcsncpy wmemchr wmemcpy wmemset
+for name in abort __assert_fail; do
+    exported '' "$BUILD/lib/core.1" | grep -qxF "$name" && fail "core.1 has $name, which is in res2h.1"
 done
 
 if [ $failed -eq 0 ]; then echo 'RESULT: ok'; else echo 'RESULT: failed'; fi

@@ -1286,3 +1286,11 @@
   title: "`core.1` begins: files, with `fopen` and the rest of `stdio.h` but `printf` and `scanf`"
   parent: "8.2.3"
   done: 2027-01-01
+- id: "8.2.3.2"
+  title: "`printf`, `scanf`, `strtod` and `assert`"
+  parent: "8.2.3"
+  done: 2027-01-01
+- id: "8.2.3"
+  title: "`core.1` begins: `printf` and files"
+  parent: "8.2"
+  done: 2027-01-01

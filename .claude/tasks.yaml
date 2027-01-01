@@ -123,14 +123,6 @@
       designed: true
       design: .claude/modules/kernel/posix.md
       subtasks:
-        - id: "8.2.3"
-          title: "`core.1` begins: `printf` and files"
-          subtasks:
-            - id: "8.2.3.2"
-              title: "`printf`, `scanf`, `strtod` and `assert`"
-              planned: true
-              model: opus
-              needs: ["8.2.3.1"]
         - id: "8.2.4"
           title: "Time, and the rest of `core`"
           planned: true

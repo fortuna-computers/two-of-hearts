@@ -37,3 +37,17 @@ def test_input_and_output(computer):
     program.wait_output("bye", soon())
     end = program.wait(soon())
     check(end == Ended("finished", 0), f"c-answer ends well: {end}")
+
+
+def test_average(computer):
+    """A program that reads numbers with scanf, and writes a decimal with printf."""
+    path = "/tmp/c-average.prog"
+    computer.write_file(path, program_file("c-average"))
+    for numbers, result, text in (("1 2.5\n 4e0\n", 0, "3 numbers, average 2.50\n"), ("1 x", 1, "")):
+        program = computer.start_program(path, pipes=("input", "output"))
+        program.input.write(numbers.encode())
+        program.input.close()
+        if text:
+            program.wait_output(text, soon())
+        end = program.wait(soon())
+        check(end == Ended("finished", result), f"c-average of {numbers!r}: {end}")
