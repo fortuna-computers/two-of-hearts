@@ -92,6 +92,7 @@ struct Slot {
     unsigned card_number;      /* changes with each new card */
     unsigned mounting_number;  /* of what is mounted, or 0 */
     unsigned last_mounting;
+    unsigned listed;  /* the mounting_number that the resolver has, for fs_next */
     bool untried;     /* a new card, or the added tree, which nobody has tried to mount */
     bool mounted;     /* false from the moment that its card goes */
     bool logged;      /* the log says that it is mounted */
@@ -708,6 +709,9 @@ static void tell_resolver(Slot *s)
     if (r->device && now.mounting && !r->mounting) {
         resolver_mount(r->device, open_inside, s);
         r->mounting = now.mounting;
+        lock(&fs_lock);
+        s->listed = now.mounting;
+        unlock(&fs_lock);
     }
 }
 
@@ -1613,7 +1617,8 @@ const char *fs_next(const char *previous)
 
     s = s ? s + 1 : slots;
     lock(&fs_lock);
-    while (s < slots + SLOTS && !s->mounted)
+    /* Not before the resolver has its folder: who gets a name may open it at once. */
+    while (s < slots + SLOTS && !(s->mounted && s->listed == s->mounting_number))
         s++;
     unlock(&fs_lock);
     return s < slots + SLOTS ? s->name : NULL;

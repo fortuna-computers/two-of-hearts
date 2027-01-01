@@ -551,7 +551,7 @@ Error stream_wait(StreamWait *waits, int count, uint32_t limit_ms)
     }
     for (int i = 0; i < count; i++) {
         stream_enter(waits[i].stream);
-        items[i] = (WaitItem){ .resource = waits[i].stream->resource };
+        items[i] = (WaitItem){ .resource = waits[i].stream->resource, .asks = true };
     }
     waits_begin(&waiter, items, count, limit_ms);
     do

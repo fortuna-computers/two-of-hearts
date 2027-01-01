@@ -534,6 +534,26 @@ static void test_writing_turns(void)
     stream_close(other);
 }
 
+/* One that only asks, as res_wait, and hasn't run since it was refused: who can't wait passes it. */
+static void test_asking_turns(void)
+{
+    bool turn = true; /* somebody has it */
+    WaitItem asking = { .asks = true }, reading = { 0 }, later = { 0 };
+    Waiter first, now, patient;
+
+    waits_begin(&first, &asking, 1, FOREVER);
+    CHECK(!turn_take(&turn, &first, 0));
+    turn_end(&turn);
+    waits_begin(&now, &reading, 1, 0);
+    CHECK(turn_take(&turn, &now, 0));
+    turn_end(&turn);
+    waits_end(&now);
+    waits_begin(&patient, &later, 1, FOREVER); /* one that can wait lets it go first */
+    CHECK(!turn_take(&turn, &patient, 0));
+    waits_end(&patient);
+    waits_end(&first);
+}
+
 static atomic_bool busy_stops;
 static atomic_int busy_ended;
 
@@ -860,6 +880,7 @@ void kernel_main(void)
     test_no_wake_lost();
     test_writing_turns();
     test_fair();
+    test_asking_turns();
     test_wait();
     test_closed();
     test_stopped();

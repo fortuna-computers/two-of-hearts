@@ -21,6 +21,7 @@
 typedef struct {
     const Resource *resource; /* only compared: it may be gone */
     const bool *turn;         /* the one that turn_take refused, or NULL */
+    bool asks;                /* only asks whether it could, as res_wait: takes no bytes and gives no room */
 } WaitItem;
 
 /* On the stack of its thread. Only for waits.c. */
@@ -50,7 +51,8 @@ Error waits_sleep(Waiter *waiter);
 void waits_wake(const Resource *resource);
 
 /* Takes the turn for this thread. False: another one has it, or was waiting for it before; then the
- * end of that turn wakes this waiter. item: the number of what it is for. */
+ * end of that turn wakes this waiter. item: the number of what it is for. One that can't wait doesn't
+ * let those that only ask go first. */
 bool turn_take(bool *turn, Waiter *waiter, int item);
 void turn_end(bool *turn);
 

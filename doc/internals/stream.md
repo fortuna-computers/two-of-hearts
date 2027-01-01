@@ -89,6 +89,8 @@ For each resource, however many times it is open, one thread reads at a time, an
   others wait in order of arrival, each within its own limit.
 - A read has its turn only while it looks, not while it waits. With a limit of 0, if another thread is
   looking at that moment, the answer is `ERROR_TIME_LIMIT`, even if there is something.
+- A read or write with a limit of 0 doesn't let a thread that is in `res_wait` go first, since that one only
+  asks. So of several threads that wait with `res_wait` and then read, one always gets on.
 
 A read and a write don't stop each other.
 

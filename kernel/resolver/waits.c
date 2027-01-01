@@ -50,10 +50,10 @@ static void wake(Waiter *w)
         thread_wake(w->thread);
 }
 
-static bool wants(const Waiter *w, const bool *turn)
+static bool wants(const Waiter *w, const bool *turn, bool also_to_ask)
 {
     for (int i = 0; i < w->count; i++)
-        if (w->items[i].turn == turn)
+        if (w->items[i].turn == turn && (also_to_ask || !w->items[i].asks))
             return true;
     return false;
 }
@@ -61,7 +61,7 @@ static bool wants(const Waiter *w, const bool *turn)
 static void wake_for_turn(const bool *turn)
 {
     for (Waiter *w = first; w; w = w->next)
-        if (wants(w, turn))
+        if (wants(w, turn, true))
             wake(w);
 }
 
@@ -84,8 +84,10 @@ bool turn_take(bool *turn, Waiter *waiter, int item)
     lock(&waits_lock);
     bool taken = *turn;
     /* In order of arrival, or a thread that writes all the time would keep the others out. */
+    /* Who can't wait would never pass one that only asks and hasn't run yet: two threads that each
+     * ask and then read without waiting could so refuse each other for ever. */
     for (const Waiter *w = first; w != waiter && !taken; w = w->next)
-        taken = wants(w, turn);
+        taken = wants(w, turn, !waiter->over);
     if (!taken)
         *turn = true;
     waiter->items[item].turn = taken ? turn : NULL;
