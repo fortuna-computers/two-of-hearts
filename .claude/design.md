@@ -642,7 +642,7 @@ What shows a text program's output and gives it the keys (7.30). In discussion s
   6. When kshell closes, the module `screen` shows the text again from its own copy of the grid, and the terminal notices nothing.
   7. 7.30 is only the terminal in full screen. The one in a window comes with the window manager, from the same core.
 
-- **The core is in `library/terminal/`, built into the program** (2026-12-31, Claude's pick, Andre agreed), not a shared library. Why: only one program uses it until the window manager, and its interface can still change freely. The cost: later each of the two programs has its own copy. It opens nothing: bytes and keys go in, cells and bytes come out, so it is tested alone on the PC. Its interface: `plans/7.30.1.md`. Rejected: `terminal.1` in `/rom/lib`; a core that opens the pty itself.
+- **The core is in `library/terminal/`, built into the program** (2026-12-31, Claude's pick, Andre agreed), not a shared library. Why: only one program uses it until the window manager, and its interface can still change freely. The cost: later each of the two programs has its own copy. It opens nothing: bytes and keys go in, cells and bytes come out, so it is tested alone on the PC. Its interface: `doc/developer/terminal.md` (built, 7.30.1). Rejected: `terminal.1` in `/rom/lib`; a core that opens the pty itself.
 - **The smaller choices, from planning (7.30)** (2026-12-31, Claude's proposal, Andre agreed):
   - libvterm is the copy of the graphics card (MIT), tested there with tmux and Neovim, with one character per cell in place of six: accents that come as a character of their own are lost, and it takes less than half the memory.
   - Light gray on black; bold shows as the bright color.
@@ -1069,6 +1069,7 @@ A flush applies all the changes, or none (`modules/kernel/resolver.md` "A flush 
 | [fs](modules/kernel/fs.md) | Files on the cards, each card an instance with its own path, and mounting. |
 | [format](modules/apps/format.md) | Kshell's command that prepares a card as FAT32 or exFAT. |
 | [sh](modules/apps/sh.md) | The Unix shell of Ace, for the ported programs that call one. |
+| [terminal](modules/apps/terminal.md) | The program that shows another in the text mode and gives it the keys, and its core with libvterm. |
 | [play](modules/apps/play.md) | The program that plays sound files from the shell. |
 | [i2c](modules/kernel/i2c.md) | `/dev/i2c`: the chips on the I2C bus, for programs. |
 | [introspection](modules/kernel/introspection.md) | Kernel calls for debugging: the values and actions of every part, for one program and the PC link. |
