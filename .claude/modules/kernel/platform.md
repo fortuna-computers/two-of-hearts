@@ -84,7 +84,12 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 - **2026-12-31, The common loader, as built (8.5.1).** (Claude.) Why a common loader at all: `posix.md` "Our own loader on both platforms (8.5)".
   - The corrections with a symbol are there for RISC-V too, though nothing on the Nano gives a symbol yet. Why: an undefined function gives the same message on both, and 8.5.2 needs them.
   - From the emulator a program gets only names that begin with `__asan_`, so the test `checks` gives `checked.c` the address of its variable in a call. Why: any other name would let a program use the emulator's functions unnoticed.
-  - In the emulator a variable is aligned to at most a page. Why: the memory comes from `mmap`, and no program needs more.
+- **2026-12-31, Libraries in the loader, as built (8.5.2).** (Claude.) What was decided before is in `posix.md`, "Small choices of the shared libraries (8.5)" and the four after it.
+  - Each file goes at a multiple of its largest alignment, so a variable can ask for more than a page or 128 bytes. Why: a library may hold anything, and it costs nothing when nobody asks.
+  - The Nano's files are linked with `max-page-size=128`. Why: the linker left 4 to 8 KB between code and variables, in each library of each program.
+  - The names of the libraries are read from the file, not from memory, also while loading. Why: `code_needs` does it already.
+  - The list of the `library_entry` functions is only read by the program, and `code_owns_memory` knows it. Why: `make test-memory` refused it otherwise.
+  - The emulator checks that what only the loader writes (`PT_GNU_RELRO`) is in the file's variables. Why: a damaged file made the emulator's own code unusable, a kernel crash.
 
 - **2026-12-30, A test of a driver starts only the drivers that it needs (3.7.5).** Why: stopping them all may wait for the C6, which is still connecting. The runner of the board's tests stayed as it was: its two ways to restart after a `restart` in kshell take about the same time.
 - **2026-12-30, The position of a program's thread, as built (4.3.9.1).** What it says is in `doc/internals/platform.md` "thread_position".
