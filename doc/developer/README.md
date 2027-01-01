@@ -1,0 +1,99 @@
+# Developer documentation
+
+How to write programs for Two of Hearts, in C.
+
+There is no SDK yet: programs are compiled in this repository, as its test programs are.
+
+- [res2h.h](res2h.md): opens, reads and changes anything by its path: files, folders, settings and devices
+
+## The libraries
+
+A program doesn't call the kernel by itself. Two libraries of our own do it:
+
+- **`res2h`**, the resource library, knows only resources. A resource has a full path, such as `/sd/song.mp3` or
+  `/dev/clock`, and is a stream, a block or a database. Its functions begin with `res2h_`, and each is nearly a call of
+  the kernel.
+- **`base2h`**, our C library, knows what each thing is, such as a folder, a program or a sound. Its functions begin with
+  `b2h_`. It isn't built yet.
+
+`res2h` also has the part of the [standard C library](../internals/c-library.md) that needs no files: `malloc`, `strlen`,
+`qsort` and the like. There is no `printf` yet. How all the libraries fit together is in
+[Internals](../internals/README.md).
+
+## Streams, blocks and databases
+
+| | What it is | For example |
+|---|---|---|
+| Stream | Bytes or messages, read and written in order | The keys that are pressed, the log, a file |
+| Block | Bytes at any position | A file, memory that programs share |
+| Database | Values with names | Settings, a folder, a TOML or JSON file |
+
+A file can be opened as any of the three, and a folder is a database of what is in it. So a program needs to learn only
+these three ways, whatever it uses.
+
+## A whole program
+
+It counts how many times it was started, and keeps the number in a file:
+
+```c
+#include <stdlib.h>
+#include <string.h>
+
+#include "res2h/res2h.h"
+
+#define PATH "/tmp/times.toml"
+
+static void fail(Stream *output, Error error)
+{
+    const char *text = res2h_error_text(error);
+
+    res2h_stream_write(output, text, strlen(text), NULL, FOREVER);
+    exit(1);
+}
+
+int main(void)
+{
+    Stream *output;
+    Database *file;
+    int64_t times = 0; /* if there is no number yet */
+
+    if (res2h_get_inherited_stream("output", &output) != OK)
+        return 1;
+
+    Error e = res2h_db_open(PATH, OPEN_WRITE | OPEN_CREATE, &file, NULL, 0);
+    if (e != OK)
+        fail(output, e);
+    res2h_db_get_int(file, "times", &times);
+    res2h_db_set_int(file, "times", times + 1);
+    e = res2h_db_close(file); /* saves it */
+    if (e != OK)
+        fail(output, e);
+
+    if (times > 0)
+        res2h_stream_write(output, "again\n", 6, NULL, FOREVER);
+    else
+        res2h_stream_write(output, "the first time\n", 15, NULL, FOREVER);
+    return 0;
+}
+```
+
+## Building it
+
+A program in `test/programs/` whose name begins with `try-`, `library-` or `c-` gets the libraries with one line in the
+`Makefile`:
+
+```
+LIBRARIES_try-times := res2h.1
+```
+
+`make test-build` then makes `build/pc/test/programs/try-times.prog`, for the emulator, and `make nano-tests` makes
+`build/nano/programs/try-times.prog`, for the board. To run it in the emulator that is open, and see its output:
+
+```sh
+scripts/pc-link.py run build/pc/test/programs/try-times.prog
+```
+
+With `--nano` it runs on the board; more in [PC tool](../user/pc-link.md). How the compiler and the linker are called is in
+[C library](../internals/c-library.md#a-program-that-uses-it).
+
+`test/programs/try-res2h.c` is a larger example: it uses one file as a stream, as a block and as a database.

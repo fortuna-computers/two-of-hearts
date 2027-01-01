@@ -8,10 +8,8 @@
 #include <stdint.h>
 
 #include "error.h"
+#include "program-types.h" /* OPEN_READ and the others, NAME_SIZE, SENDER_SIZE */
 #include "resolver/db-value.h"
-
-#define NAME_SIZE 766 /* 255 characters in UTF-8, and the final zero */
-#define SENDER_SIZE 64 /* who sent a message, with the final zero */
 
 typedef enum {
     RESOURCE_DATABASE,
@@ -21,18 +19,6 @@ typedef enum {
     RESOURCE_FILE, /* a block, which the resolver also opens as a stream or a database */
     RESOURCE_LINK,
 } ResourceType;
-
-/* How something is opened. CREATE: a file, if missing. NEW: a file, and an error if there is
- * something. EMPTY: cut to size 0. END: always write there. The last four need WRITE, which can read
- * too. */
-enum {
-    OPEN_READ = 0,
-    OPEN_WRITE = 1,
-    OPEN_CREATE = 2,
-    OPEN_NEW = 4,
-    OPEN_EMPTY = 8,
-    OPEN_END = 16,
-};
 
 /* What `list` tells of each name, and `details` of what is open. */
 typedef struct {

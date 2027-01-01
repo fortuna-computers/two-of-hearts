@@ -32,7 +32,7 @@
 #define NOT_DUE UINT64_MAX
 #define EVENTS 16
 #define FOUND_MAX 64 /* access points of one scan */
-#define NAME_SIZE sizeof((WifiNetwork *)0)->name
+#define WIFI_NAME_SIZE sizeof((WifiNetwork *)0)->name
 #define PASSWORD_MIN 8 /* no network with WPA2 has a shorter one */
 #define PASSWORD_MAX 64
 
@@ -70,7 +70,7 @@ static struct {
     unsigned wanted; /* the number of the network to be in, or 0: none */
     bool running;    /* the module waits for the joined event of `wanted` */
     uint64_t end_us;
-    char name[NAME_SIZE];
+    char name[WIFI_NAME_SIZE];
     char password[PASSWORD_MAX + 1]; /* "": none. Wiped once joining ends */
     bool bad_password; /* no network can have it */
 } joining;
@@ -84,7 +84,7 @@ static unsigned link_number; /* the join that it is for */
 static uint64_t link_limit_us; /* LINK_LEAVING */
 
 /* For `show wifi` */
-static char joined[NAME_SIZE]; /* "" while in none */
+static char joined[WIFI_NAME_SIZE]; /* "" while in none */
 static int last_signal;
 static unsigned channel;
 
@@ -350,7 +350,7 @@ static bool end_search(uint64_t now)
 static bool is_repeated(const wifi_ap_record_t *found, int which)
 {
     for (int i = 0; i < which; i++)
-        if (strncmp((const char *)found[i].ssid, (const char *)found[which].ssid, NAME_SIZE) == 0)
+        if (strncmp((const char *)found[i].ssid, (const char *)found[which].ssid, WIFI_NAME_SIZE) == 0)
             return true;
     return false;
 }
@@ -365,7 +365,7 @@ static void report(const wifi_ap_record_t *found, int count)
             continue;
         snprintf(network.name, sizeof network.name, "%.32s", (const char *)found[i].ssid);
         for (int j = i + 1; j < count; j++)
-            if (strncmp((const char *)found[j].ssid, (const char *)found[i].ssid, NAME_SIZE) == 0 &&
+            if (strncmp((const char *)found[j].ssid, (const char *)found[i].ssid, WIFI_NAME_SIZE) == 0 &&
                 found[j].rssi > network.signal)
                 network.signal = found[j].rssi;
         wifi_nearby_event(device, &network);
@@ -737,12 +737,12 @@ static Error stop_search(Device *d)
 
 static Error join(Device *d, const char *name, const char *password)
 {
-    size_t length = name ? strnlen(name, NAME_SIZE) : 0;
+    size_t length = name ? strnlen(name, WIFI_NAME_SIZE) : 0;
     size_t password_length = password ? strnlen(password, PASSWORD_MAX + 1) : 0;
 
     (void)d;
     lock(&wifi_lock);
-    bool accepted = wanted_on && length > 0 && length < NAME_SIZE;
+    bool accepted = wanted_on && length > 0 && length < WIFI_NAME_SIZE;
     if (accepted) {
         forget_join();
         joining.wanted = ++joining.last;

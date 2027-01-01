@@ -47,7 +47,6 @@ PROGRAM_CFLAGS  := -std=c17 -Wall -Wextra -Werror -g -Og -fno-omit-frame-pointer
                    -fvisibility=hidden -ffreestanding -fno-stack-protector -Ikernel -Ilibrary
 # --hash-style: the kernel's loader reads this table of the symbols, and Linux's linker writes only GNU's by itself.
 PROGRAM_LDFLAGS := -nostdlib -shared -Wl,-Bsymbolic -Wl,-z,now -Wl,--hash-style=sysv -Wl,--no-undefined
-LIBRARY_LDFLAGS := $(PROGRAM_LDFLAGS)
 ifneq ($(MEMORY_CHECKS),)
 # Before each access, a call to platform/pc/checks.c, which the program gets only when loaded.
 PROGRAM_CFLAGS  += -fsanitize=kernel-address --param asan-instrumentation-with-call-threshold=0 \
@@ -57,7 +56,7 @@ endif
 # Linked into each of them.
 PROGRAM_COMMON  := $(addprefix $(BUILD)/test/programs/,start.o gcc-calls.o resources.o)
 # checked.c only makes sense with MEMORY_CHECKS.
-PROGRAMS := $(patsubst %.c,$(BUILD)/%.prog,$(filter-out %/start.c %/gcc-calls.c %/resources.c \
+PROGRAMS := $(patsubst %.c,$(BUILD)/%.prog,$(filter-out %/start.c %/gcc-calls.c %/resources.c %/say.c \
               $(if $(MEMORY_CHECKS),,%/checked.c),$(wildcard test/programs/*.c)))
 
 # The test libraries: test/libraries/numbers.c is numbers.1, beside the programs.
@@ -86,7 +85,7 @@ endef
 include library/files.mk
 
 # musl's own flags, with -Os, since each running program has its own copy of a library. Never with SANITIZE or
-# MEMORY_CHECKS: some functions, such as strlen, read a whole word around the end of a text.
+# MEMORY_CHECKS: some functions, such as strlen, read a whole word around the end of a text. Also for library/c/.
 LIBRARY_CFLAGS := -std=c99 -nostdinc -ffreestanding -fexcess-precision=standard -frounding-math \
                   -fno-strict-aliasing -D_XOPEN_SOURCE=700 -fPIC -fno-stack-protector -Os -g -Wa,--noexecstack
 # $(call musl-headers,FOLDER,PROCESSOR): those that programs get.
@@ -98,6 +97,11 @@ library-file-flags = $(if $(filter third_party/% library/c/adapted/%,$<),-w,-Wal
                      $(if $(filter library/% $(MUSL)/src/malloc/mallocng/%,$<),-iquote library/shared -iquote kernel) \
                      $(if $(filter %/memcpy.c %/memmove.c %/memset.c %/memcmp.c,$<),-fno-tree-loop-distribute-patterns) \
                      $(if $(filter %/intscan.c %/shgetc.c %/no-files.c,$<),-fvisibility=hidden)
+# Our own libraries above musl are compiled as programs are, also with MEMORY_CHECKS. They export only what their
+# headers say, and get only musl's public headers.
+OUR_LIBRARY_CFLAGS := $(filter-out -Ikernel -Ilibrary,$(PROGRAM_CFLAGS:-Og=-Os)) -nostdinc \
+                      -iquote library/shared -iquote kernel
+library-is-ours = $(filter library/res2h/% kernel/%,$<)
 # The files of library $(1) for processor $(2), and the object of each in folder $(3).
 library-files   = $($(1)_FILES) $($(1)_FILES_$(2))
 library-objects = $(addprefix $(3)/lib/objects/$(1)/,$(addsuffix .o,$(basename $(call library-files,$(1),$(2)))))
@@ -117,15 +121,16 @@ endef
 define library-object-rule
 $(1)/lib/objects/$(4)/%.o: %.$(5) Makefile library/files.mk | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
 	@mkdir -p $$(@D)
-	$(3) $$(LIBRARY_CFLAGS) $$(library-file-flags) -Ilibrary/c/adapted -I$(MUSL)/arch/$(2) -I$(MUSL)/arch/generic \
-	    -I$(MUSL)/src/include -I$(MUSL)/src/internal -I$(1)/lib/include -I$(MUSL)/include -MMD -MP -c -o $$@ $$<
+	$(3) $$(if $$(library-is-ours),$$(OUR_LIBRARY_CFLAGS) $$(call musl-headers,$(1),$(2)),$$(LIBRARY_CFLAGS) \
+	    $$(library-file-flags) -Ilibrary/c/adapted -I$(MUSL)/arch/$(2) -I$(MUSL)/arch/generic \
+	    -I$(MUSL)/src/include -I$(MUSL)/src/internal -I$(1)/lib/include -I$(MUSL)/include) -MMD -MP -c -o $$@ $$<
 endef
 
 # $(eval $(call library-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,LIBRARY,AFTER THE FILES)): FOLDER/lib/LIBRARY.
 define library-rules
 $(foreach kind,c s S,$(eval $(call library-object-rule,$(1),$(2),$(3),$(5),$(kind))))
 $(1)/lib/$(5): $(call library-objects,$(5),$(2),$(1))
-	$(3) $$(LIBRARY_LDFLAGS) $(4) -Wl,-soname,$(5) -o $$@ $$^ $(6)
+	$(3) $$(PROGRAM_LDFLAGS) $(4) -Wl,-soname,$(5) -o $$@ $$^ $(6)
 endef
 
 # The test programs that use them, and which, in the order in which their functions are looked for.
@@ -134,7 +139,9 @@ LIBRARIES_c-ends    := res2h.1
 LIBRARIES_c-calculations := res2h.1
 LIBRARIES_c-arithmetic   := res2h.1
 LIBRARIES_c-memory       := res2h.1
-C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-%,$(.VARIABLES)))
+LIBRARIES_library-res2h  := res2h.1
+LIBRARIES_try-res2h      := res2h.1
+C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_library-% LIBRARIES_try-%,$(.VARIABLES)))
 # -fno-builtin: these tests are of the library's functions, not of what GCC does in their place.
 C_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS)) -nostdinc -fno-builtin
 
@@ -154,13 +161,19 @@ $(C_ARITHMETIC): test/programs/c-arithmetic.py
 	python3 $< > $@
 $(BUILD)/test/programs/c-arithmetic.o $(NANO)/programs/c-arithmetic.o: $(C_ARITHMETIC)
 
-# $(eval $(call c-program-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,FOLDER OF THE PROGRAMS,PROGRAM,AFTER THE FILES))
-define c-program-rules
-$(5)/$(6).o: test/programs/$(6).c Makefile | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
+# $(eval $(call c-object-rule,FOLDER,PROCESSOR,COMPILER,FOLDER OF THE PROGRAMS,FILE)): of test/programs/FILE.c.
+define c-object-rule
+$(4)/$(5).o: test/programs/$(5).c Makefile | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
 	@mkdir -p $$(@D)
-	$(3) $$(C_PROGRAM_CFLAGS) -iquote kernel -iquote $(dir $(C_ARITHMETIC)) $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
+	$(3) $$(C_PROGRAM_CFLAGS) -iquote kernel -iquote library -iquote $(dir $(C_ARITHMETIC)) $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
+endef
 
-$(5)/$(6).prog: $(5)/$(6).o $(5)/c-start.o $(5)/resources.o $$(LIBRARIES_$(6):%=$(1)/lib/%)
+# $(eval $(call c-program-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,FOLDER OF THE PROGRAMS,PROGRAM,AFTER THE FILES))
+# The try-out programs also have say().
+define c-program-rules
+$(call c-object-rule,$(1),$(2),$(3),$(5),$(6))
+
+$(5)/$(6).prog: $(5)/$(6).o $(5)/c-start.o $(5)/resources.o $(if $(filter try-%,$(6)),$(5)/say.o) $$(LIBRARIES_$(6):%=$(1)/lib/%)
 	$(3) $$(PROGRAM_LDFLAGS) $(4) -o $$@ $$(filter %.o,$$^) -Wl,--no-as-needed -L$(1)/lib $$(LIBRARIES_$(6):%=-l:%) $(7)
 endef
 
@@ -169,6 +182,7 @@ define all-library-rules
 $(eval $(call library-headers,$(1),$(2)))
 $(foreach library,$(LIBRARY_NAMES),$(eval $(call library-rules,$(1),$(2),$(3),$(4),$(library),$(6))))
 $(eval $(call c-start-rule,$(1),$(2),$(3),$(5)))
+$(eval $(call c-object-rule,$(1),$(2),$(3),$(5),say))
 $(foreach program,$(C_PROGRAMS),$(eval $(call c-program-rules,$(1),$(2),$(3),$(4),$(5),$(program),$(6))))
 endef
 # -lgcc: what GCC calls for what the processor can't do. On the Nano it can't be in a shared library, and res2h.1 has it.
@@ -227,7 +241,8 @@ SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
               $(if $(SDL3),test/pc/window.c))
 SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/window.sh \
             test/pc/rom.sh test/pc/init.py test/pc/pc-link.py test/pc/pc-link-tool.sh test/pc/pc-link-files.py \
-            test/pc/pc-link-run.sh test/pc/database-text.py test/pc/c-library.sh
+            test/pc/pc-link-run.sh test/pc/database-text.py test/pc/c-library.sh \
+            test/pc/library-names.sh
 # Only with the small LIMITS. Run by test/small/memory.sh.
 MEASURED := $(BUILD)/test/small/memory
 KERNEL_WITHOUT_MAIN := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL))
@@ -480,7 +495,7 @@ nano-kshell: $(BUILD)/libpc-link.so
 # The test programs for the board, linked like the PC's. relro, because this linker doesn't do it
 # unless told: what only the loader fills in can then be told from the variables.
 NANO_PROGRAMS   := $(patsubst test/programs/%.c,$(NANO)/programs/%.prog,\
-                     $(filter-out %/start.c %/gcc-calls.c %/resources.c %/checked.c,$(wildcard test/programs/*.c)))
+                     $(filter-out %/start.c %/gcc-calls.c %/resources.c %/say.c %/checked.c,$(wildcard test/programs/*.c)))
 NANO_PROGRAMS   += $(addprefix $(NANO)/programs/,$(LIBRARIES_MADE))
 NANO_PROGRAM_CC := riscv32-esp-elf-gcc -march=rv32imafc_zicsr_zifencei -mabi=ilp32f
 
@@ -523,7 +538,7 @@ nano-programs: $(NANO_PROGRAMS)
 nano-libraries: $(LIBRARY_NAMES:%=$(NANO)/lib/%)
 
 # In lib/small, those for the image of /rom. addr2line needs the others.
-$(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/shared $(MUSL) $(COMPILER_RT) -type f) $(wildcard kernel/*.h)
+$(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h library/shared $(MUSL) $(COMPILER_RT) -type f) $(wildcard kernel/*.h) kernel/error.c
 	@mkdir -p $(NANO)/lib/small
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-libraries && \
 	    for name in $(LIBRARY_NAMES); do riscv32-esp-elf-strip -g -o $(NANO)/lib/small/$$name $(NANO)/lib/$$name || exit 1; done

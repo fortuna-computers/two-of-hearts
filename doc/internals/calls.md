@@ -25,7 +25,8 @@ platform's part.
 
 ## The numbers
 
-They are in `kernel/calls.h`, which programs include too. A number is never used again for
+They are in `kernel/calls.h`, which programs include too, as they do `kernel/program-types.h`, with the types that the calls
+use. Programs make them by [`res2h`](../developer/res2h.md). A number is never used again for
 another call: 2 was `sleep`, now [res_wait](#call-36-res_wait), and 3 was `log`, now
 a write to [`/dev/log`](system.md#devlog). Until the SDK exists, they may still change; from then on they are permanent,
 since programs already compiled have them inside.

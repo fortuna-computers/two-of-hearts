@@ -4,7 +4,12 @@ The two libraries for the programs written for this system (9.1). Not in the ker
 
 ## Code map
 
-Nothing is built yet, except `library/beep.c`. 9.1.1 begins the map, and each task adds its files.
+`base2h` isn't built yet, except `library/beep.c`. Each task adds its files.
+
+- `kernel/program-types.h`: the types and constants that programs share with the kernel.
+- `library/res2h/`, in `res2h.1` (`library/files.mk`): `res2h.h`, the interface; `stream.c`, `block.c`, `database.c`, one call in each function; `resource.c`, what was inherited and what works on any of them; `position.h`, 64 bits in two halves. `kernel/error.c` is compiled into it too.
+- `library/shared/calls.h`: the calls that aren't of resources, for the code of any library.
+- Tests: `test/programs/library-res2h.c` with `test/kernel/library-res2h.c`; `test/pc/library-names.sh`, what is exported; `test/programs/try-res2h.c`, the try-out, with `say.c` and `test/user/library.py`.
 
 ## Decisions
 

@@ -25,11 +25,12 @@ still change. Of `screen`, all but the second picture and the windows is built. 
 The filled drivers are those of the [emulator](emulator.md), except `i2c_bus`, which only the [Nano](nano.md) has. Of the
 others, the Nano has all. Of the userland, only small test programs exist; they can start each other by the path of their file, and use streams.
 
-The libraries are in levels, each on the one below. Of them there are `beep` (`library/`) and the first functions of the
-standard [C library](c-library.md), in `res2h.1`:
+The libraries are in levels, each on the one below. Built so far: most of
+[`res2h`](../developer/res2h.md), the first functions of the standard [C library](c-library.md), inside it, and `beep`
+(`library/`):
 
 - **`res2h`**, the resource library, manages resources; its functions `res2h_` do only that. A resource has a full path, and is a stream, a block or a
-  database. The library opens, reads, writes, closes, moves and copies them. It is nearly the kernel's calls.
+  database. The library opens, reads, writes, closes, moves and copies them (moving, copying and creating aren't built yet). It is nearly the kernel's calls.
 - **`base2h`**, our C library, knows what each thing is. It has functions with types for folders, programs, sound, the
   network and others. It is low-level too.
 - The **standard C library** is musl. Its lowest part, which needs no other library (`malloc`, `strlen`, `qsort` and the
@@ -144,8 +145,9 @@ The common code above the drivers.
 
 ### Libraries for programs
 
-Code that runs in the program, in `library/`: a program gets only what it calls.
+Code that runs in the program, in `library/`. Of `beep.h` a program gets only what it calls.
 
+- [res2h.h](../developer/res2h.md): opens, reads and changes anything by its path. It is a shared library, `res2h.1`
 - [beep.h](audio.md#beeph): a short beep
 
 ### Other headers
@@ -153,6 +155,7 @@ Code that runs in the program, in `library/`: a program gets only what it calls.
 What the drivers and modules are built on.
 
 - [platform.h](platform.md): what the kernel asks of the hardware or PC it runs on
+- [program-types.h](calls.md): the types and constants that programs share with the kernel, without its functions
 - [log.h](kernel-log.md): the lines the kernel writes, and how to write one
 - [part.h](parts.md#parth): registering a driver or module, its status and its actions
 - [utilities/queue.h](utilities.md): code that drivers and modules share: a queue; `utf8.h` and `font.h` too

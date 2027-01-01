@@ -8,10 +8,8 @@
 #include <stdint.h>
 
 #include "error.h"
+#include "program-types.h" /* Stream, MoveFrom, WaitFor, OPEN_READ and the others, SENDER_SIZE */
 #include "resolver.h"
-#include "resolver/resource.h" /* OPEN_READ and the others, SENDER_SIZE */
-
-typedef struct Stream Stream;
 
 /* limit_ms, in all of these: 0 tries once, FOREVER has no limit; else ERROR_TIME_LIMIT. Only 0 in
  * a thread that thread_create didn't make. A file is always ready, and so is the text of a database:
@@ -56,8 +54,6 @@ Error stream_write(Stream *stream, const void *from, size_t size, size_t *writte
 Error stream_write_as(Stream *stream, const char *sender, const void *from, size_t size,
                       size_t *written, uint32_t limit_ms);
 
-typedef enum { FROM_START, FROM_HERE, FROM_END } MoveFrom;
-
 /* Where the next read or write of a file begins; *position, which can be NULL, says where that is.
  * Past the end is allowed: a write there fills the gap with zeros. ERROR_BAD_REQUEST: before 0 or
  * beyond 64 bits. ERROR_NOT_SUPPORTED: not a file. After an error it stays where it was. */
@@ -77,7 +73,6 @@ Error stream_info(Stream *stream, Details *details);
  * open. For the locks of process. */
 OpenResource *stream_resource(const Stream *stream);
 
-typedef enum { WAIT_READ, WAIT_WRITE } WaitFor;
 typedef struct {
     Stream *stream;
     WaitFor wanted;

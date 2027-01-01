@@ -19,7 +19,7 @@ being built in parts: this page says what is there now.
 
 ## The libraries
 
-Only `res2h.1` exists. It names no other library, and has:
+Only `res2h.1` exists. It names no other library. Besides [our own functions](../developer/res2h.md), `res2h_`, it has:
 
 | Header | |
 |---|---|
@@ -36,7 +36,7 @@ Only `res2h.1` exists. It names no other library, and has:
 All of musl's headers are there, so a program that calls anything else compiles, and the linker then says which function
 is missing.
 
-It takes 47 KB of a program's memory on the Nano, where its file has 59 KB. Each running program has its own copy.
+It takes 52 KB of a program's memory on the Nano, where its file has 66 KB, all with our own functions. Each running program has its own copy.
 
 ## What differs from standard C
 
@@ -127,7 +127,8 @@ A test program in `test/programs/` does all that with one line in the `Makefile`
 LIBRARIES_c-strings := res2h.1
 ```
 
-The name begins with `c-`. Without such a line a test program has no C library, as those that test the kernel.
+The name begins with `c-`, `library-` or `try-`; those with `try-` also get `say()`, of `test/programs/say.h`, which
+writes in the output while there is no `printf`. Without such a line a test program has no C library, as those that test the kernel.
 
 ## How a program starts and ends
 
@@ -148,6 +149,7 @@ library, and a program has its own, in `start.c`.
 | `third_party/musl/` | musl's files, unchanged, and a `README.md` with the version and the security fixes |
 | `library/c/adapted/` | musl's files that are changed here. The first line of each says what |
 | `library/c/` | Ours |
+| `library/res2h/` | Our [resource library](../developer/res2h.md) |
 | `library/shared/` | Ours too, and compiled into each library, hidden: the way into the kernel, its calls as functions (`calls.h`), and the mark |
 | `third_party/compiler-rt/` | What GCC calls for `double` and 64 bits, unchanged, with a `README.md` |
 | `library/files.mk` | The libraries of `/rom/lib`, and the files that each is made of: for both platforms, and for one processor only |
@@ -162,8 +164,10 @@ then [put them in the image](rom.md#the-script) of `/rom`. In the board's image 
 program: ERROR: c-ends (3) crashed: read from 0x0, in strlen, strlen.c:17 of res2h.1
 ```
 
-- They are compiled with musl's own flags and `-Os`, on both platforms. Never with the checks of `make test-threads` and
+- musl's files and `library/c/` are compiled with musl's own flags and `-Os`, on both platforms. Never with the checks of `make test-threads` and
   `make test-memory`: `strlen` and others read a whole word at the end of a text, beyond it.
+- `library/res2h/`, and `kernel/error.c` with it, are compiled as programs are, but with `-Os`, with musl's public headers, and
+  with the checks of `make test-memory`. Only what `res2h.h` declares can be seen from outside: the rest is hidden.
 - `hidden`, which in musl keeps a function inside the library, does nothing here (`library/c/adapted/features.h`):
   another of our libraries may need it. That costs 0.6 KB. What `strtol` shares with `scanf` does stay inside
   (`library-file-flags` in the `Makefile`): the library with the files will have a copy that reads them.
@@ -198,4 +202,7 @@ objects: build once with `CCACHE_RECACHE=1 make`.
 - The log of `c-library` has the times: starting a program, dividing, sorting, `malloc`, `errno`; and the most memory that
   `malloc` gives.
 - `test/user/c-library.py`, on both: with the system's own `/rom`, and the name of the function that crashed.
+- `test/kernel/library-res2h.c`, on both: each function of `res2h`, with `test/programs/library-res2h.c`.
+- `test/user/library.py`, on both: the try-out programs, such as `test/programs/try-res2h.c`.
+- `test/pc/library-names.sh`: what our libraries export is what their headers declare. A new library is one more line there.
 - `test/pc/c-library.sh`: no call to Linux, the libraries in the image, and a program without its library.

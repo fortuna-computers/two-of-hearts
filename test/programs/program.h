@@ -8,8 +8,7 @@
 #include "calls.h"
 #include "error.h"
 #include "process-start.h"
-
-#define FOREVER UINT32_MAX
+#include "program-types.h"
 
 /* What start.c gets from the kernel: its only way into it. */
 typedef long Gate(long number, long a, long b, long c, long d, long e, long f);

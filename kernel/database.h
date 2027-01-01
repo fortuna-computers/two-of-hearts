@@ -4,11 +4,9 @@
 #ifndef DATABASE_H
 #define DATABASE_H
 
+#include "program-types.h" /* Database, Keys, DbType, DbValue */
 #include "resolver.h"
 #include "stream.h"
-
-/* An open database or folder. Several threads can use it, and then share its changes. */
-typedef struct Database Database;
 
 /* how: as resolver_open, without OPEN_END; OPEN_EMPTY is only for files, and happens at the flush. A file is
  * JSON if its name ends in .json, and otherwise TOML; all who open it share its values, and a flush saves
@@ -87,10 +85,6 @@ Error db_copy(Database *db, Node **root);
 Error db_subscribe(Database *db, const char *key, Stream **changes);
 
 /* ---- Going through the values ---- */
-
-/* The place in the values of a list, object or folder. Threads can share one: each value goes to one of
- * them. */
-typedef struct Keys Keys;
 
 /* inside: the key of a list or object; "" for all. It goes on after db_close. ERROR_WRONG_TYPE: a simple
  * value. After an error *keys is NULL. */

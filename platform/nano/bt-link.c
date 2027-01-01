@@ -227,13 +227,13 @@ int bt_link_signal(BtLink link)
 
 typedef struct {
     struct ble_store_value_sec peer, ours;
-} Keys;
-#define KEYS_SIZE (1 + sizeof(Keys))
+} PairingKeys;
+#define KEYS_SIZE (1 + sizeof(PairingKeys))
 _Static_assert(KEYS_SIZE <= sizeof ((BluetoothPairing *)0)->keys, "the keys fit");
 
-static Keys unpack(const BluetoothPairing *pairing)
+static PairingKeys unpack(const BluetoothPairing *pairing)
 {
-    Keys keys;
+    PairingKeys keys;
 
     memcpy(&keys, pairing->keys + 1, sizeof keys);
     return keys;
@@ -254,7 +254,7 @@ bool bt_link_keys_good(const BluetoothPairing *pairing)
 {
     if (pairing->keys_size != KEYS_SIZE || pairing->keys[0] != FORMAT)
         return false;
-    Keys keys = unpack(pairing);
+    PairingKeys keys = unpack(pairing);
     /* We begin the encryption, always with the peer's key. Ours may be empty: a keyboard without Secure
      * Connections, such as the RK302, needs not ask for any. */
     return are_of(&keys.peer, &pairing->peer.address) && keys.peer.ltk_present &&
@@ -273,7 +273,7 @@ unsigned bt_link_keys_list(BluetoothAddress addresses[BT_PAIRED_MAX])
     return (unsigned)count;
 }
 
-static int read_keys(const BluetoothAddress *address, Keys *keys)
+static int read_keys(const BluetoothAddress *address, PairingKeys *keys)
 {
     const struct ble_store_key_sec key = { .peer_addr = to_nimble(address) };
 
@@ -293,7 +293,7 @@ void bt_link_keys_forget(const BluetoothAddress *address)
 
 bool bt_link_keys_add(const BluetoothPairing *pairing)
 {
-    Keys keys = unpack(pairing);
+    PairingKeys keys = unpack(pairing);
 
     /* The first one also gives the C6 what it needs to know a peer whose address changes. The C6 has room for
      * only 5: for the others NimBLE logs "pvcy_add_entry failed", and it does no harm if their address stays. */
@@ -303,7 +303,7 @@ bool bt_link_keys_add(const BluetoothPairing *pairing)
 
 bool bt_link_keys_are(const BluetoothPairing *pairing, bool *others)
 {
-    Keys present, keys = unpack(pairing);
+    PairingKeys present, keys = unpack(pairing);
 
     if (read_keys(&pairing->peer.address, &present) != 0)
         return false;
@@ -314,7 +314,7 @@ bool bt_link_keys_are(const BluetoothPairing *pairing, bool *others)
 
 bool bt_link_keys_get(BluetoothPairing *pairing)
 {
-    Keys keys;
+    PairingKeys keys;
 
     if (!good("reading the new keys", read_keys(&pairing->peer.address, &keys)))
         return false;

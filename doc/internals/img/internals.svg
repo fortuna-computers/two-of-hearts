@@ -25,9 +25,9 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <rect x="100" y="456" width="1516" height="60" rx="10" stroke-width="2" fill="#fff" stroke="#0f766e" stroke-dasharray="6 4"/>
 <text x="858" y="481" class="name" fill="#1f2937">base2h</text>
 <text x="858" y="503" class="sub" fill="#5b6472">our C library: functions with types for each thing, such as folders, programs, sound and the network</text>
-<rect x="100" y="552" width="1516" height="60" rx="10" stroke-width="2" fill="#fff" stroke="#0f766e" stroke-dasharray="6 4"/>
-<text x="858" y="577" class="name" fill="#1f2937">res2h</text>
-<text x="858" y="599" class="sub" fill="#5b6472">the resource library: opens, moves and copies anything by its path; reads and writes it as a stream, a block or a database; also has malloc, strlen, ...</text>
+<rect x="100" y="552" width="1516" height="60" rx="10" stroke-width="2" fill="#0f766e" stroke="#0f766e"/>
+<text x="858" y="577" class="name" fill="#fff">res2h</text>
+<text x="858" y="599" class="sub" fill="#fff">the resource library: opens, moves and copies anything by its path; reads and writes it as a stream, a block or a database; also has malloc, strlen, ...</text>
 <polyline points="276,184 276,454" class="arrow"/>
 <polyline points="664,184 664,454" class="arrow"/>
 <polyline points="918,184 918,454" class="arrow"/>

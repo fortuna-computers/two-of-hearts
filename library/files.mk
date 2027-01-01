@@ -11,6 +11,7 @@ COMPILER_RT := third_party/compiler-rt
 LIBRARY_SHARED := library/shared/gate.c library/shared/mark.c
 
 res2h.1_FILES := $(LIBRARY_SHARED) \
+    $(addprefix library/res2h/,stream.c block.c database.c resource.c) kernel/error.c \
     $(addprefix $(MUSL)/src/string/,bcmp.c bcopy.c bzero.c explicit_bzero.c index.c memccpy.c memchr.c memcmp.c \
         memcpy.c memmem.c memmove.c mempcpy.c memrchr.c memset.c rindex.c stpcpy.c stpncpy.c strcasecmp.c \
         strcasestr.c strcat.c strchr.c strchrnul.c strcmp.c strcpy.c strcspn.c strdup.c strerror_r.c strlcat.c strlcpy.c \

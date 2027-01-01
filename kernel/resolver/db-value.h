@@ -8,19 +8,9 @@
 #include <stdint.h>
 
 #include "error.h"
+#include "program-types.h" /* DbType, DbValue */
 
 typedef struct Resource Resource;
-
-typedef enum { DB_NULL, DB_BOOL, DB_INT, DB_DECIMAL, DB_TEXT, DB_LIST, DB_OBJECT } DbType;
-
-typedef struct {
-    DbType type;
-    bool boolean;
-    int64_t integer;
-    double decimal;
-    char *text; /* memory of who asks. With text_size 0 it isn't written */
-    size_t text_size;
-} DbValue;
 
 /* `get` answers with a text. ERROR_BAD_REQUEST if it and its zero don't fit; text_size is then what
  * they need. */

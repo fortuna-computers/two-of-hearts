@@ -9,12 +9,9 @@
 #include <stdint.h>
 
 #include "error.h"
-#include "resolver/resource.h" /* OPEN_READ and the others */
+#include "program-types.h" /* Block, AT_END, OPEN_READ and the others */
+#include "resolver/resource.h"
 #include "stream.h"
-
-typedef struct Block Block;
-
-#define AT_END UINT64_MAX /* a position for block_write */
 
 /* All of these: ERROR_GONE if the device went away; ERROR_NOT_SUPPORTED if the module can't do it.
  * Writing and resizing wait for others that change the same file, so only in a thread of

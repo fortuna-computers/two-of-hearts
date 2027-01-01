@@ -97,6 +97,7 @@ process-threads     test/kernel/process-threads.c       fresh
 process-replace     test/kernel/process-replace.c       fresh
 process-libraries   test/kernel/process-libraries.c     fresh
 c-library           test/kernel/c-library.c            fresh
+library-res2h       test/kernel/library-res2h.c        fresh
 process-copy        test/kernel/process-copy.c          skip
 vfork               test/kernel/vfork.c                 skip
 posix-threads       test/kernel/posix-threads.c         fresh

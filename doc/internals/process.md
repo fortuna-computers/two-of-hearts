@@ -104,7 +104,8 @@ platform: ERROR: cannot load hello: none of its libraries has add
 "It" is the program. After the colon there is also `is for another platform`, `is a program, not a library`,
 `is not a file`, `more than 16 libraries`, or the [`error_text`](drivers.md#error_text) of reading it.
 
-`/rom/lib` has the [C library](c-library.md), of which there is only `res2h.1` yet.
+`/rom/lib` has only `res2h.1` yet: [our resource library](../developer/res2h.md), with the first part of the
+[C library](c-library.md).
 
 ## What a program has open
 

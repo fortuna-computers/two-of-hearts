@@ -4,8 +4,7 @@
 
 #include <stdbool.h>
 
-#include "process-start.h" /* Handle */
-#include "stream.h"        /* WaitFor */
+#include "program-types.h" /* Handle, WaitFor */
 
 #define WAIT_MOST 64
 

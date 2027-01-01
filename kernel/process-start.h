@@ -5,8 +5,7 @@
 
 #include <stdbool.h>
 
-/* Something that a program has open, of any type. */
-typedef struct Handle Handle;
+#include "program-types.h" /* Handle */
 
 #define INHERITED_LABEL_SIZE 32 /* with the final zero */
 #define INHERITED_MOST 1000     /* resources of one program */

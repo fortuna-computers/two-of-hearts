@@ -10,5 +10,6 @@ The documentation of Two of Hearts, a homebrew computer with its own operating s
   - [Kshell](user/kshell.md)
   - [PC tool](user/pc-link.md)
   - [Two of Hearts API calls](user/api.md)
+- [Developer documentation](developer/README.md): how to write programs, and the reference of our libraries
 - [Two of Hearts internals](internals/README.md): how the system works inside, with a diagram,
   and the reference of the kernel's C headers

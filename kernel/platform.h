@@ -9,8 +9,8 @@
 
 #include "error.h"
 #include "platform_types.h" /* Lock and IrqLock, from the platform's folder */
+#include "program-types.h"  /* FOREVER */
 
-#define FOREVER UINT32_MAX
 /* From the lowest. Those of programs are all below the kernel's own. */
 enum {
     PRIORITY_PROGRAM_LOW = 1,

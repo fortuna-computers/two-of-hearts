@@ -6,6 +6,19 @@ programs yet, and what is only planned. Each group links to the page with all th
 **Programs can make only the calls marked *now*.** There is no SDK yet, so only the test programs of this repository
 use them.
 
+**Programs use the library [`res2h`](../developer/res2h.md)** for streams, blocks, databases and what works on any of them.
+The names here are the kernel's, and only the kernel's own tests use them as they are. In the library:
+
+| Here | In `res2h` |
+|---|---|
+| `stream_...`, `block_...`, `db_...` | the same with `res2h_` before, such as `res2h_stream_open` |
+| `res_wait`, `res_flush`, `res_lock`, `res_unlock` | `res2h_wait`, `res2h_flush`, `res2h_lock`, `res2h_unlock` |
+| `res_info` | `res2h_info`, with fewer fields: type, size and path |
+| `get_inherited_...` | `res2h_get_inherited_...` |
+| `file_copy`, `file_move` | not there yet |
+
+The other calls have no library yet.
+
 | Mark | |
 |---|---|
 | **now** | programs can call it |

@@ -2,8 +2,9 @@
 #ifndef SHARED_CALLS_H
 #define SHARED_CALLS_H
 
+#include "error.h"
 #include "gate.h"
-#include "stream.h"
+#include "program-types.h"
 
 static inline Error memory_more(void **address, size_t *size)
 {
@@ -22,7 +23,7 @@ static inline void sleep_ms(uint32_t ms)
     kernel_call(CALL_RES_WAIT, 0, 0, (long)ms, 0, 0, 0); /* res_wait for nothing */
 }
 
-/* stream.h describes these three. Its own names are the kernel's functions. */
+/* kernel/stream.h describes these three. Its own names are the kernel's functions. */
 static inline Error kernel_stream_open(const char *path, unsigned how, Stream **stream, uint32_t limit_ms)
 {
     return (Error)kernel_call(CALL_STREAM_OPEN, (long)path, (long)how, (long)stream, (long)limit_ms, 0, 0);
@@ -36,6 +37,36 @@ static inline Error kernel_stream_read(Stream *stream, void *to, size_t size, si
 static inline Error kernel_stream_close(Stream *stream)
 {
     return (Error)kernel_call(CALL_STREAM_CLOSE, (long)stream, 0, 0, 0, 0, 0);
+}
+
+/* ---- Programs and threads: doc/internals/process.md ---- */
+
+static inline Error process_start(const ProcessDescription *description, int *number)
+{
+    return (Error)kernel_call(CALL_PROCESS_START, (long)description, (long)number, 0, 0, 0, 0);
+}
+
+static inline Error process_replace(const ProcessDescription *description)
+{
+    return (Error)kernel_call(CALL_PROCESS_REPLACE, (long)description, 0, 0, 0, 0, 0);
+}
+
+/* Each message in the program's signals runs this function in the main thread, wherever it is. NULL: no more. */
+static inline Error process_on_signal(void (*function)(void))
+{
+    return (Error)kernel_call(CALL_PROCESS_ON_SIGNAL, (long)function, 0, 0, 0, 0, 0);
+}
+
+static inline Error process_register(const char *name)
+{
+    return (Error)kernel_call(CALL_PROCESS_REGISTER, (long)name, 0, 0, 0, 0, 0);
+}
+
+static inline Error thread_start(const char *name, void (*run)(void *), void *data, size_t stack,
+                                 int *number)
+{
+    return (Error)kernel_call(CALL_THREAD_START, (long)name, (long)run, (long)data, (long)stack,
+                              (long)number, 0);
 }
 
 #endif
