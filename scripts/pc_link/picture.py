@@ -12,12 +12,27 @@ TRIES = 3  # a size that changes in the middle begins again
 CELL_BYTES = 4  # a TextCell of devices/graphics.h
 COLOR_BYTES = 2
 PALETTE_BYTES = 256 * COLOR_BYTES
+RED = 255  # its number in the picture of the differences, after the grays
 
 
 def _text_colors():
     """Those of the text mode, from the library."""
     colors = (ctypes.c_uint8 * 3 * 16).in_dll(library, "text_colors")
     return [tuple(color) for color in colors]
+
+
+def _unreadable(path):
+    return ValueError(f"{path}: not a PNG that can be read here; save it with pc-link.py screenshot")
+
+
+def _chunks(data):
+    """The data of each chunk of a PNG, by name; those of IDAT in one."""
+    chunks, place = {}, 8
+    while place < len(data):
+        size, name = struct.unpack_from(">I4s", data, place)
+        chunks[name] = chunks.get(name, b"") + data[place + 8:place + 8 + size]
+        place += 12 + size
+    return chunks
 
 
 def _chunk(name, data):
@@ -45,6 +60,68 @@ class Picture:
         with open(path, "wb") as file:
             file.write(data)
 
+    @classmethod
+    def load(cls, path):
+        """Reads a PNG of the kind that save writes, and no other."""
+        with open(path, "rb") as file:
+            data = file.read()
+        if data[:8] != b"\x89PNG\r\n\x1a\n":
+            raise _unreadable(path)
+        try:
+            chunks = _chunks(data)
+            width, height, *kind = struct.unpack(">IIBBBBB", chunks[b"IHDR"])
+            lines = zlib.decompress(chunks[b"IDAT"])
+            colors = list(struct.iter_unpack("BBB", chunks[b"PLTE"]))
+        except (KeyError, struct.error, zlib.error):
+            raise _unreadable(path) from None
+        # 8 bits, with a palette; each line begins with its filter, and 0 is none.
+        if kind != [8, 3, 0, 0, 0] or len(lines) != (width + 1) * height or any(lines[::width + 1]):
+            raise _unreadable(path)
+        pixels = b"".join(lines[y * (width + 1) + 1:(y + 1) * (width + 1)] for y in range(height))
+        return cls(width, height, pixels, colors)
+
+    @classmethod
+    def from_block(cls, width, height, data):
+        """Of what /dev/screen/screenshot has: the pixels, and then the palette."""
+        # 0x0RGB, the low byte first, and 17 times each makes 0 to 255.
+        colors = [((color >> 8 & 15) * 17, (color >> 4 & 15) * 17, (color & 15) * 17)
+                  for color, in struct.iter_unpack("<H", data[width * height:])]
+        return cls(width, height, data[:width * height], colors)
+
+    def seen(self):
+        """The color of each pixel as it is seen, 2 bytes, 0x0RGB, the low one first: what two pictures that look
+        the same have the same, whatever the numbers of their colors. The checksum of check-picture.c is of these."""
+        if any(part % 17 for color in self.colors for part in color):
+            raise ValueError("a color that the screen can't show: it has 4 bits for each part")
+        if self.pixels and max(self.pixels) >= len(self.colors):
+            raise ValueError("a pixel with a color that the palette doesn't have")
+        low, high = bytearray(256), bytearray(256)
+        for number, (red, green, blue) in enumerate(self.colors):
+            low[number] = green // 17 << 4 | blue // 17
+            high[number] = red // 17
+        seen = bytearray(2 * len(self.pixels))
+        seen[0::2] = self.pixels.translate(low)
+        seen[1::2] = self.pixels.translate(high)
+        return bytes(seen)
+
+    def wrong_pixels(self, expected):
+        """The places, line after line, where it doesn't look as `expected`, which has the same size."""
+        ours, theirs = self.seen(), expected.seen()
+        if ours == theirs:
+            return []
+        pairs = zip(memoryview(ours).cast("H"), memoryview(theirs).cast("H"))
+        return [place for place, (one, other) in enumerate(pairs) if one != other]
+
+    def difference(self, wrong):
+        """This picture in grays, with the pixels of these places in red."""
+        grays = bytearray(256)
+        for number, (red, green, blue) in enumerate(self.colors):
+            grays[number] = min((red * 30 + green * 59 + blue * 11) // 100, RED - 1)
+        pixels = bytearray(self.pixels.translate(grays))
+        for place in wrong:
+            pixels[place] = RED
+        return Picture(self.width, self.height, bytes(pixels), [(gray,) * 3 for gray in range(RED)] + [(255, 0, 0)])
+
 
 class _SizeChanged(Exception):
     pass
@@ -52,6 +129,9 @@ class _SizeChanged(Exception):
 
 class WithScreen(WithResources):
     """The part of Computer for its screen."""
+
+    pictures_folder = None  # of check_picture, in a user test: where it leaves the pictures of a failure
+    has_check_program = False  # of check_picture: its program is already in /tmp
 
     def screenshot(self):
         """A Picture of what the screen shows, in the text mode too."""
@@ -100,7 +180,4 @@ class WithScreen(WithResources):
             data = block.read()
         if len(data) != width * height + PALETTE_BYTES:
             raise _SizeChanged
-        # 0x0RGB, the low byte first, and 17 times each makes 0 to 255.
-        colors = [((color >> 8 & 15) * 17, (color >> 4 & 15) * 17, (color & 15) * 17)
-                  for color, in struct.iter_unpack("<H", data[width * height:])]
-        return Picture(width, height, data[:width * height], colors)
+        return Picture.from_block(width, height, data)

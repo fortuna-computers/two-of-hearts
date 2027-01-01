@@ -1278,3 +1278,7 @@
   title: "The links `/bin`, `/lib` and `/home` in `/`, registered by the kernel at the start"
   parent: "7"
   done: 2027-01-01
+- id: "14.12"
+  title: User tests compare pictures; the board does it by itself and sends one only when it is wrong
+  parent: "14"
+  done: 2027-01-01

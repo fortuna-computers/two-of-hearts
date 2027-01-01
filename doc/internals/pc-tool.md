@@ -320,6 +320,7 @@ picture.save("shot.png")
 | `pixels` | `bytes`, line after line, one for each pixel: the number of a color |
 | `colors` | a list of `(red, green, blue)`, each from 0 to 255 |
 | `save(path)` | writes it as a PNG with a palette |
+| `Picture.load(path)` | reads a PNG that `save` wrote: 8 bits, a palette, no filter. Any other is a `ValueError` |
 
 - With a picture showing, it reads [`/dev/screen/screenshot`](screen.md#devscreenscreenshot): 256 colors.
 - In the text mode it reads [`/dev/screen/text`](screen.md#devscreentext), and the PC draws the characters with
@@ -434,6 +435,29 @@ own. After each one, the programs that it left are ended, and all in `/tmp` is r
 `do init stop` comes right after each start. Whoever tries by hand a program that reads the keyboard also needs one of the
 two.
 
+### Pictures
+
+**`check_picture(computer, expected)`** fails unless the screen shows exactly that picture. `expected` is a
+[`Picture`](#screenshots), or the name of one in `test/user/pictures/`, without `.png`.
+
+```python
+black = Picture(960, 540, bytes(960 * 540), [(0, 0, 0)])
+check_picture(computer, black)
+```
+
+- What is compared is the color of each pixel as it is seen, not its number in the palette. A color of `expected` must
+  be one that the screen has: each part a multiple of 17.
+- **The computer compares by itself**, with `test/programs/check-picture.c`, and sends the picture only when it is wrong:
+  about 0.2 s on the Nano, and 2.2 s for a wrong one (960x540). In the text mode the PC draws the picture and compares
+  it, as `screenshot` does.
+- A wrong one leaves `came.png`, `expected.png` and `difference.png` (what came, in grays, with the wrong pixels in red)
+  in `build/pictures/<file>-<test>/`, and the failure says how many pixels differ and where the first is. Another size
+  has no `difference.png`. The folder is emptied before the test runs again.
+
+**Calculate the expected picture in Python** where that can be done. A stored one gets in like this: run the test with its
+name, which fails and saves `came.png`; **look at it**, copy it to `test/user/pictures/`, and show it to Andre in the
+conversation, without waiting for his approval.
+
 **In the emulator** each file gets a new one, with an empty card, at the same time as the kernel's tests. **On the
 [Nano](nano.md#tests)** they come after the kernel's, all in one normal start.
 
@@ -507,6 +531,7 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
 | `resources.py` | The part of `Computer` for files, streams, blocks and databases |
 | `programs.py` | The part of `Computer` for programs, and how it hears of their ends |
 | `input.py` | The part of `Computer` for the keyboard and the mouse |
+| `picture.py` | `Picture`, and the part of `Computer` for the screen |
 | `values.py` | Writes and reads the arguments and results of the calls for resources |
 | `link.py` | `Link`: requests and text over any line, and the exceptions |
 | `file_commands.py` | The tool's commands `ls`, `cp` and `rm` |

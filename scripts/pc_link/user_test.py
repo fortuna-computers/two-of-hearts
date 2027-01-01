@@ -3,17 +3,24 @@ test/user, on an emulator or on the Nano. Description: doc/internals/pc-tool.md,
 import importlib.util
 import os
 import pathlib
+import shutil
 import subprocess
 import time
 import traceback
+import zlib
 from typing import NamedTuple
 
 from .computer import DEFAULT_PORT, Emulator, Nano
 from .library import ROOT
 from .link import CRASH_MARK, Crashed, LinkEnded, LinkError, Refused, TimeLimit, make_plain
+from .picture import Picture
 from .programs import GONE
 
 FOLDER = ROOT / "test/user"
+STORED = FOLDER / "pictures"  # the right pictures that can't be calculated
+FAILED = ROOT / "build/pictures"  # a folder for each test whose picture was wrong
+CHECK_PROGRAM = "/tmp/check-picture.prog"
+SCREENSHOT = "/tmp/screenshot"  # where it leaves a wrong one
 PREFIX = "user/"  # of their names, among those of the kernel's tests
 END_S = 10
 LOOK_AGAIN_S = 0.02
@@ -72,6 +79,67 @@ def restarts(test):
     """Marks a test that restarts the computer, and returns after the link ended."""
     test.restarts = True
     return test
+
+
+# ---- Pictures ----
+
+def check_picture(computer, expected):
+    """Fails unless the screen shows exactly this picture: a Picture, or the name of one in test/user/pictures,
+    without ".png". The computer compares by itself, and the picture is sent only when it is wrong."""
+    folder = computer.pictures_folder or FAILED / "check"
+    if isinstance(expected, str):
+        path = STORED / f"{expected}.png"
+        if not path.exists():
+            where = _save_pictures(folder, came=computer.screenshot())
+            raise CheckFailed(f"there is no {_short(path)}; what the screen shows is in {where}came.png")
+        expected = Picture.load(path)
+    with computer.open_database("/dev/screen/settings") as settings:
+        text_mode = settings["text_mode"]
+    # Of the text the computer has no picture: the PC draws it, and compares here.
+    came = computer.screenshot() if text_mode else _compare_there(computer, expected)
+    if came is None:
+        return
+
+    size, wanted = (came.width, came.height), (expected.width, expected.height)
+    if size != wanted:
+        where = _save_pictures(folder, came=came, expected=expected)
+        raise CheckFailed("the screen has {}x{}, not {}x{}: {}".format(*size, *wanted, where))
+    wrong = came.wrong_pixels(expected)
+    if not wrong:
+        if text_mode:
+            return
+        raise RuntimeError("the program and Python disagree: the checksum differs, and no pixel does")
+    where = _save_pictures(folder, came=came, expected=expected, difference=came.difference(wrong))
+    y, x = divmod(wrong[0], came.width)
+    raise CheckFailed(f"the picture is wrong: {len(wrong):,} of {len(came.pixels):,} pixels, "
+                      f"the first at {x}, {y}: {where}")
+
+
+def _compare_there(computer, expected):
+    """With check-picture.c. Returns None if the screen shows it, or else the Picture that it shows."""
+    if not computer.has_check_program:
+        computer.write_file(CHECK_PROGRAM, program_file("check-picture"))
+        computer.has_check_program = True
+    program = computer.start_program(CHECK_PROGRAM, str(expected.width), str(expected.height),
+                                     f"{zlib.crc32(expected.seen()):08x}", pipes=("output",))
+    words = program.wait_output("\n", soon()).split()
+    program.wait(soon())
+    if words == ["same"]:
+        return None
+    if words[0] == "size":
+        return computer.screenshot()
+    data = computer.read_file(SCREENSHOT)
+    computer.remove(SCREENSHOT)
+    return Picture.from_block(expected.width, expected.height, data)
+
+
+def _save_pictures(folder, **pictures):
+    """Each as NAME.png in the folder, which has nothing else. Returns how to name the folder."""
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    for name, picture in pictures.items():
+        picture.save(folder / f"{name}.png")
+    return f"{_short(folder)}/"
 
 
 # ---- The computers ----
@@ -243,7 +311,10 @@ def _empty_folder(computer, folder):
 
 def _run_test(test, path, connect, again):
     """Returns what went wrong, or None, and whether the next test needs the computer started again."""
+    pictures = FAILED / f"{path.stem}-{test.__name__.removeprefix('test_')}"
+    shutil.rmtree(pictures, ignore_errors=True)  # of a run before
     computer = connect(again)
+    computer.pictures_folder = pictures
     outputs = []
     try:
         before = _list_programs(computer)

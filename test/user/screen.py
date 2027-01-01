@@ -2,8 +2,8 @@
 import struct
 import time
 
-from pc_link import WRITE, Ended
-from pc_link.user_test import check, program_file, soon
+from pc_link import WRITE, Ended, Picture
+from pc_link.user_test import check, check_picture, program_file, soon
 
 LINE = "Hello from a program"
 WHITE, DARK_BLUE = 15, 4
@@ -84,11 +84,20 @@ def set_size(computer, width, height):
         settings["height"] = height
 
 
-def check_bars(computer, width, height):
-    pixels = read_block(computer, "pixels0")
+def bars(width, height):
+    """What draw-picture.c draws."""
+    colors = [(0, 0, 0)] * FIRST_COLOR + [(i * 17, (15 - i) * 17, 8 * 17) for i in range(BARS)]
     line = bytes(FIRST_COLOR + x * BARS // width for x in range(width))
-    check(len(pixels) == width * height, f"the picture has {len(pixels)} bytes")
-    check(pixels == line * height, f"the bars are in the picture of {width}x{height}")
+    return Picture(width, height, line * height, colors)
+
+
+def check_bars(computer, width, height):
+    check_picture(computer, bars(width, height))
+    # The PC still reads the picture that a program draws in, here its first line, and the palette.
+    with computer.open_block("/dev/screen/pixels0") as pixels:
+        size, line = pixels.size(), pixels.read(0, width)
+    check(size == width * height, f"the picture has {size} bytes")
+    check(line == bars(width, 1).pixels, f"the bars are in the picture of {width}x{height}")
     colors = struct.unpack("<256H", read_block(computer, "palette"))[FIRST_COLOR:]
     check(colors == tuple(i << 8 | (15 - i) << 4 | 8 for i in range(BARS)), f"and their colors: {colors}")
 
@@ -122,7 +131,8 @@ def test_picture_of_a_program(computer):
     try:
         draw(computer, width, height)
         set_size(computer, *other)
-        check(not any(read_block(computer, "pixels0")), "after a change of size the picture is black")
+        black = Picture(*other, bytes(other[0] * other[1]), [(0, 0, 0)])
+        check_picture(computer, black)  # after a change of size
         draw(computer, *other)
     finally:
         set_size(computer, width, height)

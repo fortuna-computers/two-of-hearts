@@ -352,12 +352,6 @@
       title: "The module `screen`: the windows"
       model: opus
       needs: ["7.12", "14.9"]
-    - id: "14.12"
-      title: User tests compare pictures; the board does it by itself and sends one only when it is wrong
-      designed: true
-      planned: true
-      model: sonnet
-      needs: ["3.7.2.2", "14.11"]
     - id: "14.13"
       title: The message of `/dev/bluetooth/first_keyboard` on the screen, without kshell
       model: opus

@@ -20,11 +20,12 @@ import tempfile
 import threading
 import time
 import traceback
+import zlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "scripts"))
 from pc_link import (AT_END, CREATE, EMPTY, END, NEW, READ, WRITE, Crashed, Emulator,  # noqa: E402
-                     Ended, InUse, Link, LinkEnded, LinkError, Nano, OtherVersion, Refused, TimeLimit,
-                     make_key)
+                     Ended, InUse, Link, LinkEnded, LinkError, Nano, OtherVersion, Picture, Refused,
+                     TimeLimit, make_key)
 from pc_link import kernel_tests, user_test  # noqa: E402
 from pc_link.computer import DEFAULT_PORT  # noqa: E402
 from pc_link.library import FIELDS, NUMBERS, TextFunction, library  # noqa: E402
@@ -575,6 +576,113 @@ def test_user_tests(folder):
         (test, problem, _), = user_test.run_file(write(name, text), emulator.connect)
         check(test == "file" and expected in problem, problem)
     check(emulator.end() is None, "none was started for them")
+
+
+def test_pictures(folder):
+    """check_picture of the user tests, on a screen that this test draws."""
+    os.mkdir(folder)
+    user_test.set_kind(user_test.Kind(pathlib.Path(PROGRAMS), SOON_S))
+    failed = pathlib.Path(folder, "pictures")
+    with start(f"{folder}/two") as computer:
+        computer.pictures_folder = failed
+        with computer.open_database("/dev/screen/settings") as settings:
+            width, height = settings["width"], settings["height"]
+        drawn = draw_for_check(computer, width, height)
+        check_right_and_wrong(computer, drawn, failed)
+        check_stored(computer, drawn, failed, pathlib.Path(folder))
+        check_text_picture(computer, failed)
+        check_painting_program(computer, width * height)
+
+
+def draw_for_check(computer, width, height):
+    """Color 1 and 2 look the same; 3 doesn't. Returns the Picture."""
+    colors = [(0, 0, 0), (0x11, 0x22, 0x33), (0x11, 0x22, 0x33), (0xff, 0, 0xaa)]
+    pixels = (bytes([1]) * width * (height // 2)).ljust(width * height, b"\3")
+    with computer.open_block("/dev/screen/palette", WRITE) as palette:
+        palette.write(0, b"".join((r // 17 << 8 | g // 17 << 4 | b // 17).to_bytes(2, "little")
+                                  for r, g, b in colors))
+    with computer.open_block("/dev/screen/pixels0", WRITE) as block:
+        block.write(0, pixels)
+        block.flush()
+    return Picture(width, height, pixels, colors)
+
+
+def changed(picture, *places):
+    """With the other of two colors that don't look the same in these places."""
+    pixels = bytearray(picture.pixels)
+    for place in places:
+        pixels[place] = 0 if pixels[place] else 3
+    return Picture(picture.width, picture.height, bytes(pixels), picture.colors)
+
+
+def check_right_and_wrong(computer, drawn, failed):
+    user_test.check_picture(computer, drawn)
+    size = drawn.width * drawn.height
+    # The same to the eye: another order of the palette, and the other of two numbers with one color.
+    other_order = drawn.pixels.translate(bytes.maketrans(b"\1\3", b"\0\1"))
+    user_test.check_picture(computer, Picture(drawn.width, drawn.height, other_order,
+                                              [drawn.colors[1], drawn.colors[3]]))
+    user_test.check_picture(computer, Picture(drawn.width, drawn.height, drawn.pixels.replace(b"\1", b"\2"),
+                                              drawn.colors))
+    left = [entry.name for entry in computer.list("/tmp")]
+    check(left == ["check-picture.prog"], f"nothing else is left: {left}")
+
+    for places in ([0], [size - 1], [0, drawn.width + 2, size - 1]):
+        error = catch(user_test.CheckFailed, user_test.check_picture, computer, changed(drawn, *places))
+        y, x = divmod(places[0], drawn.width)
+        check(f"{len(places)} of {size:,} pixels, the first at {x}, {y}: " in str(error), error)
+        check(sorted(path.name for path in failed.iterdir()) == ["came.png", "difference.png", "expected.png"],
+              list(failed.iterdir()))
+        came, expected = Picture.load(failed / "came.png"), Picture.load(failed / "expected.png")
+        check(came.seen() == drawn.seen(), "what came")
+        check(expected.seen() == changed(drawn, *places).seen(), "what was expected")
+        difference = Picture.load(failed / "difference.png")
+        red = [place for place, color in enumerate(difference.pixels) if difference.colors[color] == (255, 0, 0)]
+        check(red == places, f"the red ones: {red[:10]}")
+
+    small = Picture(8, 8, bytes(64), [(0, 0, 0)])
+    error = catch(user_test.CheckFailed, user_test.check_picture, computer, small)
+    check(f"the screen has {drawn.width}x{drawn.height}, not 8x8" in str(error), error)
+    check(sorted(path.name for path in failed.iterdir()) == ["came.png", "expected.png"], list(failed.iterdir()))
+
+
+def check_stored(computer, drawn, failed, folder):
+    stored, user_test.STORED = user_test.STORED, folder  # only this test reads it in this process
+    try:
+        drawn.save(folder / "right.png")
+        user_test.check_picture(computer, "right")
+        error = catch(user_test.CheckFailed, user_test.check_picture, computer, "nobody")
+        check("there is no " in str(error) and "nobody.png" in str(error), error)
+        check(Picture.load(failed / "came.png").seen() == drawn.seen(), "what came, to be copied")
+        (folder / "other.png").write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(20))
+        error = catch(ValueError, user_test.check_picture, computer, "other")
+        check("other.png" in str(error) and "pc-link.py screenshot" in str(error), error)
+    finally:
+        user_test.STORED = stored
+
+
+def check_text_picture(computer, failed):
+    computer.change("screen.text_mode", "yes")
+    text = computer.screenshot()
+    user_test.check_picture(computer, text)
+    error = catch(user_test.CheckFailed, user_test.check_picture, computer, changed(text, 5))
+    check("1 of " in str(error) and "at 5, 0: " in str(error), error)
+    computer.change("screen.text_mode", "no")
+
+
+def check_painting_program(computer, size):
+    """What is saved is what was compared, also when the screen changes all the time."""
+    computer.write_file("/tmp/swap-pictures.prog", pathlib.Path(PROGRAMS, "swap-pictures.prog").read_bytes())
+    painter = computer.start_program("/tmp/swap-pictures.prog", pipes=("output",))
+    painter.wait_output("ready\n", SOON_S)
+    with computer.open_database("/dev/screen/settings") as settings:
+        width, height = settings["width"], settings["height"]
+    program = computer.start_program("/tmp/check-picture.prog", str(width), str(height), "0", pipes=("output",))
+    word, found = program.wait_output("\n", SOON_S).split()
+    saved = Picture.from_block(width, height, computer.read_file("/tmp/screenshot"))
+    check(word == "different" and zlib.crc32(saved.seen()) == int(found, 16), f"{word} {found}")
+    painter.ask_to_stop()
+    check(painter.wait(SOON_S) == ("finished", 0) and len(saved.pixels) == size, "the painter ends")
 
 
 def test_terminal(folder):
@@ -1647,7 +1755,8 @@ def test_nano(port):
 
 WITH_FOLDER = [test_one_emulator, test_in_use, test_killed, test_restart, test_bad_start, test_crash,
                test_kshell_script, test_kshell_after_crash,
-               test_empty_start, test_restart_empty, test_tests, test_test_in_whole_os, test_tool, test_user_tests, test_terminal,
+               test_empty_start, test_restart_empty, test_tests, test_test_in_whole_os, test_tool, test_user_tests, test_pictures,
+               test_terminal,
                test_resources, test_full_card, test_lost_database]
 WITHOUT = [test_structs, test_restart_while_paused, test_time_limit, test_crash_on_a_cable,
            test_crashed_before, test_kshell_of_a_crashed_board, test_kshell_late_answers,
