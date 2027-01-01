@@ -614,31 +614,37 @@ What shows a text program's output and gives it the keys (7.30). In discussion s
   - `/dev/screen/text`: a block with the characters and their colors (the grid, above). Shows only in the text mode, as `pixels` only in the graphics mode; what is written meanwhile is kept (14.17). The terminal in full screen writes here (Claude's proposal, Andre agreed). Why: scrolling rewrites about 20 KB, not the whole picture, which through `copy` takes about 130 ms on the Nano (`modules/kernel/video.md`). Rejected: drawing the letters in `pixels`, one code for full screen and window.
   - `/dev/screen/palette`: a block with the 256 colors, in the format of the hardware: on the Nano 2 bytes each, `0x0RGB` (14.9).
   - `/dev/screen/settings`: the size, to read and to write, the possible sizes, and the keys of the text (`modules/kernel/video.md` "`/dev/screen`, the smaller choices").
-- **A pty is a folder in the terminal's own `shared`**, `/proc/7/shared/pty1` (2026-12-31, Claude's proposal, Andre agreed): the one of DECISIONS "A terminal is a standard folder". Andre saw that ptys have nothing to do with `/dev/screen`, where they were at first. No kernel module is needed for them (`doc/internals/ipc.md`). It has:
+- **A pty is a folder in the terminal's own `shared`**, `/proc/7/shared/pty1` (2026-12-31, Claude's proposal, Andre agreed): the one of DECISIONS "A terminal is a standard folder". Andre saw that ptys have nothing to do with `/dev/screen`, where they were at first. Since later the same day it is a type of its own in the kernel, which does the line discipline (`modules/kernel/ipc.md` "The line discipline is in the pty, in the kernel (7.33)"). It has:
   - `input`: a stream with what is typed, which the shell reads.
   - `output`: a stream with what the shell writes, text with codes, which the terminal reads.
-  - `settings`: a database with `columns`, `rows`, `echo` and `lines` (whole lines or single keys).
+  - `settings`: a database with `columns`, `rows`, `echo` and `lines` (whole lines or single keys), and those of `plans/7.33.md`.
   - Why two streams: they are the kernel's ordinary ones, and a test can type into one and read the other. Rejected: one stream, as in Linux, which needs a new kind with two ends, and a rule about who has which. The grid of characters isn't here: that is between the terminal and what shows it.
   - It ends with the terminal, even by a crash, and who reads or writes its streams gets `ERROR_GONE`. An editor subscribes to `settings` to hear of a new size.
   - Rejected: `/shared/pty1`, a shorter path and all in one place, but it would stay after a crash of the terminal, with a shell that waits for ever.
 - **The terminal is a program** that talks to its pty, to the screen, to the keyboard and to the mouse. In the GUI, each terminal that opens creates a new pty too, but it draws, and gets keys and mouse, through the window manager (Andre, 2026-12-31). It has libvterm inside, which turns the codes into cells, and keys and mouse into codes.
 - **A program finds its terminal by a variable in `env`**, `TERMINAL=/proc/7/shared/pty1` (2026-12-31, Claude's proposal, Andre agreed). The terminal gives it to the shell, and the rest inherit it, as `PATH`. A call of our C library reads it, and the POSIX layer can make `/dev/tty` from it. Rejected: the kernel remembering each program's pty, as Linux does: it can't be lost or wrong, but it is one more thing in the kernel.
-- **Creating a pty** (Andre, 2026-12-31): at the low level, by creating its files; our C library has a function that does it. Rejected: a special path, `new_pty`, whose opening creates one (Claude's pick).
+- **Creating a pty** (Andre, 2026-12-31): at the low level, by creating it with the type `"pty"` (at first, each of its files); our C library has a function that does it. Rejected: a special path, `new_pty`, whose opening creates one (Claude's pick).
 - **The terminal opens what its argument says, and ends when that ends, with the same result** (2026-12-31, Claude's proposal, Andre agreed). So it isn't tied to the first shell, a window can open `terminal edit notes.txt`, and init's rules for a shell that ends or falls hold as they are. The cost: the text on the screen goes with it, so init shows the reason of a crash.
-- **Ctrl-C** (2026-12-31, Claude's proposal, Andre agreed): the shell writes in the pty's `settings` the numbers of the programs in front, such as `foreground = [14, 15]` for `ls | more`, and the terminal sends "stop" to the `signals` of each. With the list empty, Ctrl-C goes to the shell as a key, which clears the line. An editor that wants the key says so in `settings`. It is Linux's foreground group, without the kernel. Rejected: the terminal telling the shell, which stops its programs; each shell would have to listen while it waits.
+- **Ctrl-C** (2026-12-31, Claude's proposal, Andre agreed): the shell writes in the pty's `settings` the numbers of the programs in front, such as `foreground = [14, 15]` for `ls | more`, and the pty (at first, the terminal) sends "stop" to the `signals` of each. With the list empty, Ctrl-C goes to the shell as a key, which clears the line. An editor that wants the key says so in `settings`, with `ctrl_c_as_key`. It is Linux's foreground group. Rejected: the terminal telling the shell, which stops its programs; each shell would have to listen while it waits.
 - **libvterm from the start** (2026-12-31, Claude's proposal, Andre agreed). Why: nothing is thrown away, and it doesn't delay the shell, since our C library waits for the standard one (8.2) too. Rejected: a small interpreter of ours first, with about 15 codes.
 - **Smaller choices** (2026-12-31, Claude's proposal, Andre agreed):
   1. The terminal keeps the last 1,000 lines that left the screen, about 540 KB of PSRAM at 135 columns (by calculation). Shift+PageUp, Shift+PageDown and the mouse wheel go through them.
-  2. The terminal does the echo and the editing of a line (Backspace, Ctrl-U, Ctrl-D for the end) for programs that read whole lines. The shell reads keys, since it edits its own line.
+  2. The pty (at first, the terminal) does the echo and the editing of a line (Backspace, Ctrl-U, Ctrl-D for the end) for programs that read whole lines. The shell reads keys, since it edits its own line.
   3. `TERM=xterm-256color` in `env`. In the text mode the 256 colors become the nearest of the 16.
   4. The mouse in full screen: a pointer of one inverted character. Programs that ask for the mouse get its codes. Selecting and pasting come later, with the windows.
   5. No Ctrl-Z for now.
   6. When kshell closes, the module `screen` shows the text again from its own copy of the grid, and the terminal notices nothing.
   7. 7.30 is only the terminal in full screen. The one in a window comes with the window manager, from the same core.
 
-For planning:
-- The names of the keys in a pty's `settings` for an editor that wants Ctrl-C.
-- libvterm is a new library in the repository: its version and license, checked when it is brought.
+- **The core is in `library/terminal/`, built into the program** (2026-12-31, Claude's pick, Andre agreed), not a shared library. Why: only one program uses it until the window manager, and its interface can still change freely. The cost: later each of the two programs has its own copy. It opens nothing: bytes and keys go in, cells and bytes come out, so it is tested alone on the PC. Its interface: `plans/7.30.1.md`. Rejected: `terminal.1` in `/rom/lib`; a core that opens the pty itself.
+- **The smaller choices, from planning (7.30)** (2026-12-31, Claude's proposal, Andre agreed):
+  - libvterm is the copy of the graphics card (MIT), tested there with tmux and Neovim, with one character per cell in place of six: accents that come as a character of their own are lost, and it takes less than half the memory.
+  - Light gray on black; bold shows as the bright color.
+  - It draws at most 60 times per second. Why: long outputs aren't slowed by the screen.
+  - New text doesn't move the view of who looks back in the history; a key that types returns to the end.
+  - If the program can't start, the terminal ends with that error, and init shows it.
+  - `TextCell` goes to `kernel/program-types.h`, the header that programs share with the kernel.
+  - Tasks: the pty (7.33), the core (7.30.1), the program (7.30.2), history and mouse (7.30.3). The shell waits only for 7.30.2.
 
 ### POSIX layer
 

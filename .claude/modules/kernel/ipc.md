@@ -61,3 +61,12 @@ The module `ipc` (tasks 7.6.1 and 7.6.2): the names and owners of the streams, b
   - With `process_replace` the main thread's ends too. Why: only what is of the process stays, and the new program shouldn't find what it didn't create.
   - Once the owner is ending, one that nobody had opened isn't made: `ERROR_GONE`. One that is there can still be opened until it ends.
   - Renaming a name of the kernel in `/proc/12` is `ERROR_FILE_READ_ONLY`, no longer `ERROR_NOT_SUPPORTED`. Why: the same answer as creating and removing it.
+
+- **2026-12-31, The line discipline is in the pty, in the kernel (7.33).** (Andre.) The echo, the editing of a line, Ctrl-C and Ctrl-D are done by a new type that programs create, `"pty"`: a folder with `input`, `output` and `settings`, as agreed in `design.md` "Terminal", whose two streams change what passes through them. Why: Ctrl-D marks the end in its exact place, a change from lines to keys counts at once, Ctrl-C works even if the terminal is stuck, and every terminal (full screen, window, SSH) gets it. The costs: one more kernel task, and a mistake there can stop the computer. Rejected: the terminal doing it, as agreed earlier the same day, with `input` a pipe that it closes at Ctrl-D (Claude's pick); two separate ends with names of their own, as in Linux, which needs them because its pty is one channel.
+
+- **2026-12-31, The smaller choices of the pty (7.33).** (Claude's proposal, Andre agreed.)
+  - Ctrl-C shows `^C`, throws away what wasn't read, and sends "stop" to all in `foreground`; with an empty list it arrives as a key. `ctrl_c_as_key` for an editor.
+  - Programs write only `\n`, and the pty adds the return. `newlines` turns it off, for ported editors.
+  - Backspace, Ctrl-U, Ctrl-W and Ctrl-D edit a line, of at most 4,096 bytes. What nobody reads is kept up to there, then dropped, so the terminal never waits for a program.
+  - What else Linux's terminals have waits for the POSIX library (8.3).
+  - From the plan, not discussed (Claude): a listing tells its type as `folder`; one read gives at most one line; a tab is echoed as one space.

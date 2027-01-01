@@ -99,13 +99,32 @@
       title: "The terminal, a program with libvterm, in full screen: shows the shell in the text mode and gives it the keys"
       designed: true
       design: .claude/design.md
-      model: opus
-      needs: ["8.2", "9.1.7", "9.1.8", "14.17"]
+      subtasks:
+        - id: "7.30.1"
+          title: "The terminal's core, `library/terminal/`, with libvterm: text with codes becomes cells, and keys become bytes"
+          planned: true
+          model: opus
+          needs: ["8.2.3", "9.1.8"]
+        - id: "7.30.2"
+          title: "The program `terminal`: opens a program in a pty, shows it in the text mode and gives it the keys"
+          planned: true
+          model: opus
+          needs: ["7.30.1", "7.33", "9.1.4", "9.1.7", "14.17"]
+        - id: "7.30.3"
+          title: "The terminal: the last 1,000 lines, and the mouse"
+          planned: true
+          model: opus
+          needs: ["7.30.2"]
     - id: "7.31"
       title: "Turning the computer off, in `/dev/power`: closes all that is open, as a restart does, and doesn't start again"
       needs: ["9.1.9"]
     - id: "7.32"
       title: "A program gives something that it has open, such as a connection, to another that already runs"
+      model: opus
+    - id: "7.33"
+      title: "The pty, in `ipc`: a folder with `input`, `output` and `settings`, which does the echo, the editing of a line, Ctrl-C and Ctrl-D"
+      designed: true
+      planned: true
       model: opus
     - id: "7.15"
       title: "`net`"
@@ -242,7 +261,7 @@
           title: "`base2h`: communication and terminal (pty)"
           planned: true
           model: sonnet
-          needs: ["9.1.4"]
+          needs: ["7.33", "9.1.4"]
         - id: "9.1.8"
           title: "`base2h`: keyboard and mouse"
           planned: true
@@ -370,7 +389,7 @@
       designed: true
       design: .claude/design.md
       model: opus
-      needs: ["7.30", "9.1.4", "9.1.5", "9.1.7"]
+      needs: ["7.30.2", "9.1.4", "9.1.5", "9.1.7"]
     - id: "11.11"
       title: "The shell to keep, and its language"
       model: opus

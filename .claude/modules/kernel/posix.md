@@ -121,7 +121,7 @@ Functions (17): `bind` `getaddrinfo` `getnameinfo` `getpeername` `getsockname` `
 
 Editors such as vi turn off echo and line editing, ask for the size of the window, and talk to the terminal even when `output` is a file. A program only gets plain streams.
 
-Decided: a terminal is a standard folder with `input`, `output` and `settings` (size, echo, line editing). It is a folder `ptyN` in the terminal's own `shared`, and a program finds its own by the variable `TERMINAL` in `env` (`design.md` "Terminal", 2026-12-31). Ctrl-C reaches those that the shell lists in the pty's `settings` (the same place).
+Decided: a terminal is a standard folder with `input`, `output` and `settings` (size, echo, line editing). It is a folder `ptyN` in the terminal's own `shared`, and a program finds its own by the variable `TERMINAL` in `env` (`design.md` "Terminal", 2026-12-31). Ctrl-C reaches those that the shell lists in the pty's `settings` (the same place). The kernel does the line discipline in it (`ipc.md`, 7.33); what `termios` has beyond its `settings` is for 8.3.
 
 Functions (20): `ctermid` `grantpt` `isatty` `posix_openpt` `ptsname` `ptsname_r` `tcdrain` `tcflow` `tcflush` `tcgetattr` `tcgetpgrp` `tcgetsid` `tcgetwinsize` `tcsendbreak` `tcsetattr` `tcsetpgrp` `tcsetwinsize` `ttyname` `ttyname_r` `unlockpt`
 
