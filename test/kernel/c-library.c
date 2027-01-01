@@ -58,24 +58,47 @@ static void test_crash(void)
 #endif
 }
 
-/* From the start of a program with the library to its end, and of one without it. */
-static void measure(const char *name, const char *letter)
+/* From the start of a program to its end, the average of these times. */
+static unsigned time_program(const char *name, const char *letter, int times)
 {
     size_t size;
     void *file = program_file(name, &size);
     const char *args[] = { name, letter, NULL };
     uint64_t start = time_now_us();
 
-    for (int i = 0; i < 20; i++) {
+    for (int i = 0; i < times; i++) {
         Started s = { 0 };
 
         CHECK(process_start_file(name, file, size, &(ProcessArguments){ .args = args }, on_end, &s, &s.number) ==
               CODE_OK);
         wait_end(&s);
+        CHECK(s.end.reason == PROCESS_FINISHED);
     }
-    log_info("test", "%s: %u us to start and end", name, (unsigned)((time_now_us() - start) / 20));
+
+    unsigned each = (unsigned)((time_now_us() - start) / times);
+
     mem_free(file);
     wait_programs(0);
+    return each;
+}
+
+static void test_program(const char *name)
+{
+    mem_free(program);
+    program_name = name;
+    program = program_file(name, &program_size);
+    check_works("", "", "");
+}
+
+static void measure(void)
+{
+    log_info("test", "c-ends: %u us to start and end", time_program("c-ends", "r", 20));
+    log_info("test", "answer: %u us to start and end, without a library", time_program("answer", NULL, 20));
+    /* Less the time of the same program without what is measured. */
+    log_info("test", "100,000 divisions of double: %d us",
+             (int)(time_program("c-arithmetic", "d", 3) - time_program("c-arithmetic", "n", 3)));
+    log_info("test", "20 times qsort of 1,000 numbers: %d us",
+             (int)(time_program("c-calculations", "q", 3) - time_program("c-calculations", "n", 3)));
 }
 
 void kernel_main(void)
@@ -91,12 +114,9 @@ void kernel_main(void)
         if (i > 0)
             check_memory(before);
     }
-    measure("c-ends", "r");
-    measure("answer", NULL);
-
-    mem_free(program);
-    program_name = "c-strings";
-    program = program_file(program_name, &program_size);
-    check_works("", "", "");
+    test_program("c-strings");
+    test_program("c-calculations");
+    test_program("c-arithmetic");
+    measure();
     test_end();
 }

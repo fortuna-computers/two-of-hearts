@@ -2,6 +2,8 @@
 # end, build the same kernel for the board, with ESP-IDF.
 
 SHELL  := /bin/bash
+# What a plain `make` builds, whatever rule comes first below.
+.DEFAULT_GOAL := all
 
 # On all the cores, unless the command line says how many (make -j1).
 ifeq ($(filter -j% --jobserver%,$(MAKEFLAGS)),)
@@ -86,14 +88,19 @@ include library/files.mk
 # musl's own flags, with -Os, since each running program has its own copy of a library. Never with SANITIZE or
 # MEMORY_CHECKS: some functions, such as strlen, read a whole word around the end of a text.
 LIBRARY_CFLAGS := -std=c99 -nostdinc -ffreestanding -fexcess-precision=standard -frounding-math \
-                  -fno-strict-aliasing -D_XOPEN_SOURCE=700 -fPIC -fno-stack-protector -Os -g
+                  -fno-strict-aliasing -D_XOPEN_SOURCE=700 -fPIC -fno-stack-protector -Os -g -Wa,--noexecstack
 # $(call musl-headers,FOLDER,PROCESSOR): those that programs get.
 musl-headers = -I$(MUSL)/arch/$(2) -I$(MUSL)/arch/generic -I$(1)/lib/include -I$(MUSL)/include
-# What depends on the file, $<: others' code isn't written for our warnings, only ours sees the kernel's headers, and
-# GCC would turn the loop inside memcpy into a call to memcpy.
-library-file-flags = $(if $(filter $(MUSL)/% library/c/adapted/%,$<),-w,-Wall -Wextra -Werror) \
+# What depends on the file, $<: others' code isn't written for our warnings, only ours sees the kernel's headers,
+# GCC would turn the loop inside memcpy into a call to memcpy, and what strtol shares with scanf stays inside, since
+# core.1 will have it too, for files.
+library-file-flags = $(if $(filter third_party/% library/c/adapted/%,$<),-w,-Wall -Wextra -Werror) \
                      $(if $(filter library/%,$<),-iquote library/shared -iquote kernel) \
-                     $(if $(filter %/memcpy.c %/memmove.c %/memset.c %/memcmp.c,$<),-fno-tree-loop-distribute-patterns)
+                     $(if $(filter %/memcpy.c %/memmove.c %/memset.c %/memcmp.c,$<),-fno-tree-loop-distribute-patterns) \
+                     $(if $(filter %/intscan.c %/shgetc.c %/no-files.c,$<),-fvisibility=hidden)
+# The files of library $(1) for processor $(2), and the object of each in folder $(3).
+library-files   = $($(1)_FILES) $($(1)_FILES_$(2))
+library-objects = $(addprefix $(3)/lib/objects/$(1)/,$(addsuffix .o,$(basename $(call library-files,$(1),$(2)))))
 
 # $(eval $(call library-headers,FOLDER,PROCESSOR)): the two headers that musl makes from others.
 define library-headers
@@ -106,20 +113,26 @@ $(1)/lib/include/bits/syscall.h: $(MUSL)/arch/$(2)/bits/syscall.h.in
 	sed -n -e p -e 's/__NR_/SYS_/p' $$< > $$@
 endef
 
-# $(eval $(call library-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,LIBRARY)): FOLDER/lib/LIBRARY, from its files.
-define library-rules
-$(1)/lib/objects/$(5)/%.o: %.c Makefile library/files.mk | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
+# $(eval $(call library-object-rule,FOLDER,PROCESSOR,COMPILER,LIBRARY,KIND)): its objects from the files .KIND.
+define library-object-rule
+$(1)/lib/objects/$(4)/%.o: %.$(5) Makefile library/files.mk | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
 	@mkdir -p $$(@D)
 	$(3) $$(LIBRARY_CFLAGS) $$(library-file-flags) -Ilibrary/c/adapted -I$(MUSL)/arch/$(2) -I$(MUSL)/arch/generic \
 	    -I$(MUSL)/src/include -I$(MUSL)/src/internal -I$(1)/lib/include -I$(MUSL)/include -MMD -MP -c -o $$@ $$<
+endef
 
-$(1)/lib/$(5): $$($(5)_FILES:%.c=$(1)/lib/objects/$(5)/%.o)
-	$(3) $$(LIBRARY_LDFLAGS) $(4) -Wl,-soname,$(5) -o $$@ $$^
+# $(eval $(call library-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,LIBRARY,AFTER THE FILES)): FOLDER/lib/LIBRARY.
+define library-rules
+$(foreach kind,c s S,$(eval $(call library-object-rule,$(1),$(2),$(3),$(5),$(kind))))
+$(1)/lib/$(5): $(call library-objects,$(5),$(2),$(1))
+	$(3) $$(LIBRARY_LDFLAGS) $(4) -Wl,-soname,$(5) -o $$@ $$^ $(6)
 endef
 
 # The test programs that use them, and which, in the order in which their functions are looked for.
 LIBRARIES_c-strings := res2h.1
 LIBRARIES_c-ends    := res2h.1
+LIBRARIES_c-calculations := res2h.1
+LIBRARIES_c-arithmetic   := res2h.1
 C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-%,$(.VARIABLES)))
 # -fno-builtin: these tests are of the library's functions, not of what GCC does in their place.
 C_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS)) -nostdinc -fno-builtin
@@ -133,24 +146,32 @@ $(4)/c-start.o: library/c/start.c Makefile | $(1)/lib/include/bits/alltypes.h $(
 	$(3) $$(C_PROGRAM_CFLAGS) -iquote library/shared -iquote kernel $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
 endef
 
-# $(eval $(call c-program-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,FOLDER OF THE PROGRAMS,PROGRAM))
+# The numbers that c-arithmetic compares with.
+C_ARITHMETIC := $(BUILD)/test/c-arithmetic.h
+$(C_ARITHMETIC): test/programs/c-arithmetic.py
+	@mkdir -p $(@D)
+	python3 $< > $@
+$(BUILD)/test/programs/c-arithmetic.o $(NANO)/programs/c-arithmetic.o: $(C_ARITHMETIC)
+
+# $(eval $(call c-program-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,FOLDER OF THE PROGRAMS,PROGRAM,AFTER THE FILES))
 define c-program-rules
 $(5)/$(6).o: test/programs/$(6).c Makefile | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
 	@mkdir -p $$(@D)
-	$(3) $$(C_PROGRAM_CFLAGS) -iquote kernel $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
+	$(3) $$(C_PROGRAM_CFLAGS) -iquote kernel -iquote $(dir $(C_ARITHMETIC)) $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
 
 $(5)/$(6).prog: $(5)/$(6).o $(5)/c-start.o $(5)/resources.o $$(LIBRARIES_$(6):%=$(1)/lib/%)
-	$(3) $$(PROGRAM_LDFLAGS) $(4) -o $$@ $$(filter %.o,$$^) -Wl,--no-as-needed -L$(1)/lib $$(LIBRARIES_$(6):%=-l:%)
+	$(3) $$(PROGRAM_LDFLAGS) $(4) -o $$@ $$(filter %.o,$$^) -Wl,--no-as-needed -L$(1)/lib $$(LIBRARIES_$(6):%=-l:%) $(7)
 endef
 
-# All of them: $(call all-library-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,FOLDER OF THE PROGRAMS)
+# All of them: $(call all-library-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,FOLDER OF THE PROGRAMS,AFTER THE FILES)
 define all-library-rules
 $(eval $(call library-headers,$(1),$(2)))
-$(foreach library,$(LIBRARY_NAMES),$(eval $(call library-rules,$(1),$(2),$(3),$(4),$(library))))
+$(foreach library,$(LIBRARY_NAMES),$(eval $(call library-rules,$(1),$(2),$(3),$(4),$(library),$(6))))
 $(eval $(call c-start-rule,$(1),$(2),$(3),$(5)))
-$(foreach program,$(C_PROGRAMS),$(eval $(call c-program-rules,$(1),$(2),$(3),$(4),$(5),$(program))))
+$(foreach program,$(C_PROGRAMS),$(eval $(call c-program-rules,$(1),$(2),$(3),$(4),$(5),$(program),$(6))))
 endef
-$(call all-library-rules,$(BUILD),$(shell uname -m),$(CC),,$(BUILD)/test/programs)
+# -lgcc: what GCC calls for what the processor can't do. On the Nano it can't be in a shared library, and res2h.1 has it.
+$(call all-library-rules,$(BUILD),$(shell uname -m),$(CC),,$(BUILD)/test/programs,-lgcc)
 
 LIBRARIES_BUILT := $(LIBRARY_NAMES:%=$(BUILD)/lib/%)
 # For make-rom.py.
@@ -499,13 +520,13 @@ nano-programs: $(NANO_PROGRAMS)
 nano-libraries: $(LIBRARY_NAMES:%=$(NANO)/lib/%)
 
 # In lib/small, those for the image of /rom. addr2line needs the others.
-$(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/shared $(MUSL) -type f) $(wildcard kernel/*.h)
+$(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/shared $(MUSL) $(COMPILER_RT) -type f) $(wildcard kernel/*.h)
 	@mkdir -p $(NANO)/lib/small
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-libraries && \
 	    for name in $(LIBRARY_NAMES); do riscv32-esp-elf-strip -g -o $(NANO)/lib/small/$$name $(NANO)/lib/$$name || exit 1; done
 	@touch $@
 
-$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] test/libraries/*.[ch] library/*.[ch] kernel/*.h) library $(NANO)/lib.made
+$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] test/programs/*.py test/libraries/*.[ch] library/*.[ch] kernel/*.h) library $(NANO)/lib.made
 	@rm -rf $(NANO)/programs && mkdir -p $(NANO)/programs
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-programs && mkdir $(NANO)/programs/small && \
 	    for file in $(NANO)/programs/*.prog $(NANO)/programs/*.1; do riscv32-esp-elf-strip -o $(NANO)/programs/small/$${file##*/} $$file || exit 1; done

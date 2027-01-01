@@ -1,9 +1,11 @@
-# The libraries of /rom/lib, and the files that each is made of, the same on both platforms. The Makefile includes it.
+# The libraries of /rom/lib, and the files that each is made of: NAME_FILES on both platforms, and
+# NAME_FILES_<processor> only on that one. The Makefile includes it.
 # How they are built: doc/internals/c-library.md.
 
 LIBRARY_NAMES := res2h.1
 
 MUSL := third_party/musl
+COMPILER_RT := third_party/compiler-rt
 
 # What goes in every library.
 LIBRARY_SHARED := library/shared/gate.c library/shared/mark.c
@@ -20,4 +22,24 @@ res2h.1_FILES := $(LIBRARY_SHARED) \
     $(MUSL)/src/errno/strerror.c library/c/errno.c \
     $(MUSL)/src/locale/__lctrans.c $(MUSL)/src/locale/c_locale.c \
     $(addprefix $(MUSL)/src/exit/,atexit.c at_quick_exit.c quick_exit.c) \
-    library/c/adapted/exit.c library/c/adapted/_Exit.c library/c/lock.c library/c/no-malloc.c
+    library/c/adapted/exit.c library/c/adapted/_Exit.c library/c/lock.c library/c/no-malloc.c \
+    $(addprefix $(MUSL)/src/stdlib/,abs.c atoi.c atol.c atoll.c bsearch.c div.c imaxabs.c imaxdiv.c labs.c ldiv.c \
+        llabs.c lldiv.c qsort.c qsort_nr.c strtol.c) \
+    $(MUSL)/src/internal/intscan.c $(MUSL)/src/internal/shgetc.c library/c/no-files.c \
+    $(addprefix $(MUSL)/src/search/,insque.c lsearch.c) \
+    $(addprefix $(MUSL)/src/prng/,__rand48_step.c __seed48.c drand48.c lcong48.c lrand48.c mrand48.c rand.c rand_r.c \
+        random.c seed48.c srand48.c) \
+    $(addprefix $(MUSL)/src/multibyte/,btowc.c c16rtomb.c c32rtomb.c internal.c mblen.c mbrlen.c mbrtoc16.c mbrtoc32.c \
+        mbrtowc.c mbsinit.c mbsnrtowcs.c mbsrtowcs.c mbstowcs.c mbtowc.c wcrtomb.c wcsnrtombs.c wcsrtombs.c \
+        wcstombs.c wctob.c wctomb.c)
+
+res2h.1_FILES_x86_64  := $(addprefix $(MUSL)/src/setjmp/x86_64/,setjmp.s longjmp.s)
+res2h.1_FILES_aarch64 := $(addprefix $(MUSL)/src/setjmp/aarch64/,setjmp.s longjmp.s)
+
+# For the Nano also what GCC calls for double and 64 bits. All of it, since other libraries and programs use it.
+res2h.1_FILES_riscv32 := $(addprefix library/c/adapted/riscv32/,setjmp.S longjmp.S) \
+    $(addprefix $(COMPILER_RT)/,adddf3.c subdf3.c muldf3.c divdf3.c negdf2.c comparedf2.c extendsfdf2.c truncdfsf2.c \
+        fixdfsi.c fixdfdi.c fixunsdfsi.c fixunsdfdi.c floatsidf.c floatunsidf.c floatdidf.c floatundidf.c fixsfdi.c \
+        fixunssfdi.c floatdisf.c floatundisf.c fp_mode.c muldi3.c ashldi3.c ashrdi3.c lshrdi3.c divdi3.c udivdi3.c \
+        moddi3.c umoddi3.c divmoddi4.c udivmoddi4.c cmpdi2.c ucmpdi2.c negdi2.c clzsi2.c clzdi2.c ctzsi2.c ctzdi2.c \
+        ffsdi2.c popcountsi2.c popcountdi2.c paritysi2.c paritydi2.c bswapsi2.c bswapdi2.c)

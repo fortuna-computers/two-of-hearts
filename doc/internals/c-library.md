@@ -6,6 +6,7 @@ being built in parts: this page says what is there now.
 
 - [The libraries](#the-libraries)
 - [What differs from standard C](#what-differs-from-standard-c)
+- [Where the arithmetic comes from](#where-the-arithmetic-comes-from)
 - [A program that uses it](#a-program-that-uses-it)
 - [How a program starts and ends](#how-a-program-starts-and-ends)
 - [The files](#the-files)
@@ -23,22 +24,48 @@ Only `res2h.1` exists. It names no other library, and has:
 | `string.h`, `strings.h` | All but `strdup`, `strndup`, `strcoll` and `strxfrm` |
 | `ctype.h` | All but the functions that end in `_l` of other locales: there is only one |
 | `errno.h` | `errno`, and `strerror`, `strerror_r` and `strsignal` of `string.h` |
-| `stdlib.h` | Only `exit`, `_Exit`, `atexit`, `quick_exit`, `at_quick_exit` and `MB_CUR_MAX` |
+| `stdlib.h` | Ending, whole numbers from text (`strtol`, `atoi`), `abs`, `div`, `qsort`, `bsearch`, `rand`, `random`, `drand48` and UTF-8 (`mbtowc`, `wcstombs`), each with its companions. Not yet `malloc`, `strtod`, `getenv` nor `abort` |
+| `inttypes.h` | All but `wcstoimax` and `wcstoumax` |
+| `search.h` | `lsearch`, `lfind`, `insque`, `remque` |
+| `wchar.h`, `uchar.h` | Only what turns UTF-8 into characters and back: `mbrtowc`, `wcrtomb`, `mbsrtowcs`, `btowc`, `mbrtoc16` and the like |
+| `setjmp.h` | `setjmp`, `_setjmp`, `longjmp` and `_longjmp`, not `sigsetjmp` |
 
 All of musl's headers are there, so a program that calls anything else compiles, and the linker then says which function
 is missing.
 
-It takes 17.5 KB of a program's memory on the Nano, where its file has 24 KB. Each running program has its own copy.
+It takes 36 KB of a program's memory on the Nano, where its file has 48 KB. Each running program has its own copy.
 
 ## What differs from standard C
 
-- **Text is always UTF-8.** `MB_CUR_MAX` is 4. The messages are in English.
+- **Text is always UTF-8.** `MB_CUR_MAX` is 4. The messages are in English. What isn't UTF-8, such as half a
+  surrogate or a character written with more bytes than it needs, is an error, `EILSEQ`.
 - **`errno` is one for the whole program**, not for each thread.
+- **`rand`, `random` and `drand48` have no locks**: two threads must not call them at the same time.
+- **`strtol` and its companions set `errno` to `EINVAL`** when the text has no number, which C leaves open.
 - **`atexit` takes 32 functions**, and refuses the next ones. `at_quick_exit` too, as in musl. Two threads must not call
   them at the same time.
 - **What a file asks to be called at its start or end isn't called**: GCC's `constructor` and `destructor`.
 
-The first three are so until there is `malloc`, which comes with an `errno` and locks for threads.
+`errno`, the locks and the limit of `atexit` are so until there is `malloc`, which comes with an `errno` and locks for
+threads.
+
+## Where the arithmetic comes from
+
+The Nano's processor calculates with whole numbers of 32 bits and with `float`. For the rest GCC calls a function:
+
+| | On the Nano | In the emulator |
+|---|---|---|
+| `float`, 32 bits | The processor | The processor |
+| `double`, and 64 bits | `res2h.1`, from LLVM's [compiler-rt](https://github.com/fortuna-computers/two-of-hearts/tree/master/third_party/compiler-rt) | The processor, or GCC's own library |
+| `long double` | Not there yet: the linker says so | The processor, or GCC's own library |
+
+- Any program or library that is linked with `res2h.1` can calculate with `double`. A division takes about 0.5 us on
+  the Nano.
+- GCC's own library isn't used on the Nano: its division reads a table at a fixed address, and a shared library can be
+  anywhere.
+- `double` always rounds to the nearest, whatever rounding the processor has for `float`.
+- The results are those of the PC, to the last bit, also with infinities and the smallest numbers. A NaN may have
+  other bits.
 
 ## A program that uses it
 
@@ -82,7 +109,8 @@ library, and a program has its own, in `start.c`.
 | `library/c/adapted/` | musl's files that are changed here. The first line of each says what |
 | `library/c/` | Ours |
 | `library/shared/` | Ours too, and compiled into each library, hidden: the way into the kernel, and the mark |
-| `library/files.mk` | The libraries of `/rom/lib`, and the files that each is made of |
+| `third_party/compiler-rt/` | What GCC calls for `double` and 64 bits, unchanged, with a `README.md` |
+| `library/files.mk` | The libraries of `/rom/lib`, and the files that each is made of: for both platforms, and for one processor only |
 
 ## Building
 
@@ -97,7 +125,8 @@ program: ERROR: c-ends (3) crashed: read from 0x0, in strlen, strlen.c:17 of res
 - They are compiled with musl's own flags and `-Os`, on both platforms. Never with the checks of `make test-threads` and
   `make test-memory`: `strlen` and others read a whole word at the end of a text, beyond it.
 - `hidden`, which in musl keeps a function inside the library, does nothing here (`library/c/adapted/features.h`):
-  another of our libraries may need it. That costs 0.6 KB.
+  another of our libraries may need it. That costs 0.6 KB. What `strtol` shares with `scanf` does stay inside
+  (`library-file-flags` in the `Makefile`): the library with the files will have a copy that reads them.
 
 ## Adding a function
 
@@ -118,7 +147,12 @@ objects: build once with `CCACHE_RECACHE=1 make`.
 
 ## Tests
 
-- `test/kernel/c-library.c`, on both: the functions, with `test/programs/c-strings.c`; starting and ending, two programs
+- `test/kernel/c-library.c`, on both: the functions, with `test/programs/c-strings.c` and
+  `c-calculations.c`; the arithmetic, with `c-arithmetic.c`; starting and ending, two programs
   at once and a crash inside the library, with `c-ends.c`.
+- `test/programs/c-arithmetic.py` writes what `c-arithmetic.c` compares with, when the tests are built: over 600 pairs
+  of numbers, and what Python calculates with them. The program's result is then the line of what was wrong and, in the
+  last three digits, the place in the table.
+- The log of `c-library` has the times: starting a program, dividing, sorting.
 - `test/user/c-library.py`, on both: with the system's own `/rom`, and the name of the function that crashed.
 - `test/pc/c-library.sh`: no call to Linux, the libraries in the image, and a program without its library.

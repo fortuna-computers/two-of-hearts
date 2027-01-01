@@ -139,14 +139,6 @@
       designed: true
       design: .claude/modules/kernel/posix.md
       subtasks:
-        - id: "8.2.1"
-          title: "The self-contained part of the C library, inside `res2h.1`"
-          subtasks:
-            - id: "8.2.1.2"
-              title: "`res2h.1`: calculations, UTF-8, `setjmp`, and the arithmetic of 64 bits and `double`"
-              planned: true
-              model: opus
-              needs: ["8.2.1.1"]
         - id: "8.2.2"
           title: "`malloc`, `errno` for each thread, and the library's locks, inside `res2h.1`"
           planned: true

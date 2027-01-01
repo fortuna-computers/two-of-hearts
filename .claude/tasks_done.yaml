@@ -1142,3 +1142,11 @@
   title: The network's speed through the OS, over Wi-Fi
   parent: "5.10"
   done: 2026-12-31
+- id: "8.2.1.2"
+  title: "`res2h.1`: calculations, UTF-8, `setjmp`, and the arithmetic of 64 bits and `double`"
+  parent: "8.2.1"
+  done: 2027-01-01
+- id: "8.2.1"
+  title: "The self-contained part of the C library, inside `res2h.1`"
+  parent: "8.2"
+  done: 2027-01-01

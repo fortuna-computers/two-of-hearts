@@ -23,12 +23,12 @@ the start of programs (`crt`), the loader of Linux (`ldso`), and musl's own `con
 
 ## Security fixes
 
-https://musl.libc.org, "Advisories", lists what affects 1.2.5 (seen 2026-12-31). None is in a file that is here. Each
-is applied to musl's file by whoever brings it, and listed here:
+https://musl.libc.org, "Advisories", lists what affects 1.2.5 (seen 2027-01-01). Each is applied to musl's file by
+whoever brings it. So `src/stdlib/qsort.c` is the only file here that differs from 1.2.5:
 
-| | File |
-|---|---|
-| CVE-2026-40200 | `qsort`, with 32 bits |
-| CVE-2026-107891 | `regcomp`, two patches |
-| CVE-2026-6042 | `iconv` |
-| CVE-2025-26519 | `iconv`, two patches |
+| | File | |
+|---|---|---|
+| CVE-2026-40200 | `qsort`, with 32 bits | Applied: the three patches of https://www.openwall.com/lists/musl/2026/04/10/3 |
+| CVE-2026-107891 | `regcomp`, two patches | The file isn't here |
+| CVE-2026-6042 | `iconv` | The file isn't here |
+| CVE-2025-26519 | `iconv`, two patches | The file isn't here |

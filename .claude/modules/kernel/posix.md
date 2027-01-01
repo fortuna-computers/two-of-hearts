@@ -9,13 +9,15 @@ How it works: `doc/internals/c-library.md`.
 | File | What it has |
 |---|---|
 | `third_party/musl/` | musl 1.2.5, unchanged: the headers, and the functions that are built. `README.md`: the version and the security fixes |
-| `library/files.mk` | The libraries of `/rom/lib`, and the files of each |
+| `third_party/compiler-rt/` | LLVM's 23.1.8, unchanged: `double` and 64 bits on the Nano |
+| `library/files.mk` | The libraries of `/rom/lib`, and the files of each, also those for one processor |
 | `library/c/start.c` | Linked into each program that uses the library: from `program_entry` to `exit` |
 | `library/c/lock.c`, `errno.c`, `no-malloc.c` | What musl needs inside, until 8.2.2: locks that do nothing, one `errno`, no memory |
-| `library/c/adapted/` | musl's files that we changed: `exit.c`, `_Exit.c`, `features.h` (`hidden` does nothing), `locale_impl.h` (always UTF-8) |
+| `library/c/no-files.c` | The `__uflow` that `strtol` never calls, hidden; `core.1` has the real one |
+| `library/c/adapted/` | musl's files that we changed: `exit.c`, `_Exit.c`, `features.h` (`hidden` does nothing), `locale_impl.h` (always UTF-8), `riscv32/` (`setjmp` with registers of 32 bits) |
 | `library/shared/gate.h`, `gate.c`, `mark.c` | Compiled into each library: `library_entry`, the way into the kernel, and the mark |
 | `Makefile`, "The libraries of /rom/lib" | The rules for both platforms; `LIBRARIES_<name>` says which test programs use them |
-| `test/programs/c-strings.c`, `c-ends.c`, `test/kernel/c-library.c`, `test/user/c-library.py`, `test/pc/c-library.sh` | The tests |
+| `test/programs/c-strings.c`, `c-ends.c`, `c-calculations.c`, `c-arithmetic.c` and its table `c-arithmetic.py`, `test/kernel/c-library.c`, `test/user/c-library.py`, `test/pc/c-library.sh` | The tests |
 
 ## The check (2026-12-22)
 
