@@ -105,6 +105,7 @@ library-base2h      test/kernel/library-base2h.c       fresh
 library-settings    test/kernel/library-settings.c     fresh
 library-process     test/kernel/library-process.c      fresh
 library-on-signal   test/kernel/library-on-signal.c    not-threads fresh
+library-threads     test/kernel/library-threads.c      fresh
 library-sound       test/kernel/library-sound.c        fresh
 library-network     test/kernel/library-network.c      fresh
 library-network-fake test/kernel/library-network-fake.c skip

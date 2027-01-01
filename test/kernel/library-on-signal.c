@@ -35,6 +35,7 @@ void kernel_main(void)
         for (const char *letter = "c\0b\0w\0i\0r\0f\0"; *letter; letter += 2)
             check_works(letter, "1", NULL);
         check_works("l", LEAVES, NULL);
+        check_works("t", LEAVES, NULL);
         if (i > 0)
             check_memory(before);
     }

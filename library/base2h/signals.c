@@ -30,6 +30,16 @@ static volatile bool in_function; /* stays true if it left by longjmp, until the
 static volatile bool late;        /* something came while the function couldn't run */
 static volatile unsigned runs;    /* of the function */
 
+bool in_signal_function(void)
+{
+    return thread_number() == MAIN_THREAD && in_function;
+}
+
+unsigned signal_function_runs(void)
+{
+    return runs;
+}
+
 /* ---- The queue for b2h_signal_read and the function ---- */
 
 static B2hSignal *queue;
@@ -98,7 +108,7 @@ static int count_missing(void)
 /* For the ends that come while no memory can be asked for. */
 void children_prepare(void)
 {
-    if (thread_number() == MAIN_THREAD && in_function) /* it may have interrupted malloc */
+    if (in_signal_function()) /* it may have interrupted malloc */
         return;
 
     int missing = count_missing();
@@ -367,7 +377,7 @@ static Error wait_for(Look *look, void *wanted, uint32_t limit_ms)
     const unsigned before = runs;
     Limit limit;
     /* Nothing can come while the function runs. */
-    Error e = limit_start(&limit, in_main && in_function ? 0 : limit_ms);
+    Error e = limit_start(&limit, in_signal_function() ? 0 : limit_ms);
 
     if (e != OK)
         return e;

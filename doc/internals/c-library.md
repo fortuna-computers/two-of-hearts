@@ -230,6 +230,7 @@ objects: build once with `CCACHE_RECACHE=1 make`.
   `test/programs/library-process.c` and its children, `library-child.c`.
 - `test/kernel/library-on-signal.c`, on both: the function of `b2h_signal_on`, with `test/programs/library-on-signal.c`
   and the same children. Most of its signals come while the program is inside `malloc` or has a lock.
+- `test/kernel/library-threads.c`, on both: threads and locks in `base2h`, with `test/programs/library-threads.c`.
 - `test/kernel/library-network.c`, on both: the network of `base2h` over 127.0.0.1, with
   `test/programs/library-network.c`. `test/kernel/library-network-fake.c`, only in the emulator, runs the same program with
   the network of `network-driver.h`, for what a real one doesn't do on demand.

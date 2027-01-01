@@ -127,18 +127,18 @@ save();
 - **Signals that wait to be read** go to the function first, before this call returns.
 - **The end of a child** comes here and also to `b2h_process_wait`.
 - **Waits of the main thread end early**, with `ERROR_INTERRUPTED`, after the function has run:
-  [`b2h_process_wait`](b2h-process.md#waiting-for-the-children), and [the kernel's](../internals/calls.md#stopping-a-program),
-  such as reading a stream. Simply call again. A signal that comes just before the wait doesn't end it: if only a signal
+  [`b2h_process_wait`](b2h-process.md#waiting-for-the-children), [`b2h_thread_wait`](b2h-thread.md#b2h_thread_wait) and
+  [the kernel's](../internals/calls.md#stopping-a-program), such as reading a stream. Simply call again. A signal that comes just before the wait doesn't end it: if only a signal
   can end your wait, give it a limit and look again, or use [`b2h_signal_handle`](#b2h_signal_handle) instead.
 - NULL takes the function away. From then on signals wait for `b2h_signal_read`, "stop" too.
 
 ### Inside the function
 
 - **No `malloc` or `free`**, nor what uses them: it may have interrupted them, and would wait forever. Of this library,
-  these are safe: `b2h_signal_send`, `b2h_process_start`, `b2h_process_stop` and the waits for a child. Reading and writing
-  streams that are already open is safe too. `b2h_pipe_create`, `b2h_process_end`, `_pause`, `_continue` and the folders
-  are not.
-- **A wait for a child only looks**, whatever its limit.
+  these are safe: `b2h_signal_send`, `b2h_process_start`, `b2h_process_stop` and the waits for a child or a thread. Reading
+  and writing streams that are already open is safe too. `b2h_pipe_create`, `b2h_process_end`, `_pause`, `_continue`,
+  `b2h_thread_start`, `b2h_lock_create` and the folders are not.
+- **A wait for a child or a thread only looks**, whatever its limit.
 - It never runs inside itself: what comes meanwhile waits until it returns.
 - **It may leave by `longjmp`**, and the program must then call `b2h_signal_on` again: until then no signal runs it, and
   none is lost. This is only safe if what it interrupts isn't using `malloc`. A call that it leaves in the middle may also

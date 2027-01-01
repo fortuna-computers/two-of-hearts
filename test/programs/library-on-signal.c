@@ -341,6 +341,78 @@ static int give_while_read(void)
     return wrong;
 }
 
+/* ---- Waiting for a thread ---- */
+
+static Block *door; /* a thread that waits for it ends when the main one opens it */
+
+static void pass_door(void *data)
+{
+    (void)data;
+    if (res2h_lock(HANDLE(door), FOREVER, NULL) == OK)
+        res2h_unlock(HANDLE(door));
+}
+
+static void do_nothing(void *data)
+{
+    (void)data;
+}
+
+static int waiting_thread, ended_thread;
+
+static void wait_thread_inside(const B2hSignal *signal)
+{
+    note(signal);
+    if (signal->type == B2H_SIGNAL_STOP &&
+        (b2h_thread_wait(waiting_thread, FOREVER) != ERROR_TIME_LIMIT || b2h_thread_wait(ended_thread, FOREVER) != OK ||
+         b2h_thread_wait(ended_thread, FOREVER) != ERROR_NOT_FOUND))
+        wrong = __LINE__;
+}
+
+static int wait_for_threads(int times)
+{
+    static Numbers all;
+    int sender, number;
+
+    NEED(b2h_lock_create(&door) == OK && res2h_lock(HANDLE(door), FOREVER, NULL) == OK);
+    NEED(b2h_thread_start(pass_door, NULL, &waiting_thread) == OK);
+    NEED(b2h_thread_start(do_nothing, NULL, &ended_thread) == OK);
+    sleep_ms(50);
+
+    /* Inside the function it only looks, and the wait outside is interrupted. */
+    NEED(b2h_signal_on(wait_thread_inside) == OK && send_soon("stop", &sender) == OK);
+    NEED(b2h_thread_wait(waiting_thread, FOREVER) == ERROR_INTERRUPTED && stops == 1 && wrong == 0);
+    NEED(ended_at_last(sender, B2H_FINISHED, 0));
+    calculate_until(&ends, 1);
+    NEED(b2h_thread_wait(waiting_thread, 0) == ERROR_TIME_LIMIT);
+    NEED(b2h_thread_wait(waiting_thread, 20) == ERROR_TIME_LIMIT);
+
+    /* Left by longjmp in the middle, and the same one again. */
+    if (setjmp(place) == 0) {
+        NEED(b2h_signal_on(leave) == OK && send_soon("stop", &sender) == OK);
+        b2h_thread_wait(waiting_thread, FOREVER);
+        NEED(false);
+    }
+    NEED(stops == 2 && b2h_signal_on(note) == OK && res2h_unlock(HANDLE(door)) == OK);
+    NEED(ended_at_last(sender, B2H_FINISHED, 0));
+    while (ends < 2)
+        sleep_ms(1);
+    NEED(b2h_thread_wait(waiting_thread, SOON) == OK);
+
+    /* At any moment of starting and waiting. */
+    all = (Numbers){ times * 10, 10 };
+    NEED(thread_start("sends", send_numbers, &all, 16384, NULL) == OK);
+    while (numbers < all.total && send_error == OK) {
+        Error e;
+
+        NEED(b2h_thread_start(do_nothing, NULL, &number) == OK);
+        while ((e = b2h_thread_wait(number, SOON)) == ERROR_INTERRUPTED)
+            ;
+        NEED(e == OK);
+    }
+    NEED(send_error == OK);
+    return wrong;
+}
+
 static volatile int finish;
 
 /* Takes the library's locks, and asks for memory, all the time. */
@@ -409,6 +481,7 @@ static int run(char letter, int times)
     case 'r': return remove_function();
     case 'f': return give_while_read();
     case 'm': return meet_the_locks(times);
+    case 't': return wait_for_threads(times);
     case 'n': return not_supported();
     }
     return -1;

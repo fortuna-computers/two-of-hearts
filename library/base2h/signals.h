@@ -2,7 +2,15 @@
 #ifndef BASE2H_SIGNALS_H
 #define BASE2H_SIGNALS_H
 
+#include <stdbool.h>
+
 #include "process.h"
+
+/* Whether this is the main thread, inside the function of b2h_signal_on: a wait then only looks. */
+bool in_signal_function(void);
+
+/* How many times that function has run. In the main thread, a wait during which it ran is ERROR_INTERRUPTED. */
+unsigned signal_function_runs(void);
 
 /* In the main thread, right after it gave its last lock back: runs the program's function for what came meanwhile. */
 void signals_deliver_late(void);

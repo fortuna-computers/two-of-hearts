@@ -125,6 +125,14 @@ def test_small(computer):
     computer.wait_log("try-small was here", soon())
 
 
+def test_threads(computer):
+    lines = check_try_out(computer, "try-threads").splitlines()
+    for name, until in (("fast", 10), ("middle", 5), ("slow", 2)):
+        found = [x.strip() for x in lines if x.strip().startswith(name)]
+        check(found == [f"{name}: {i}" for i in range(1, until + 1)], f"{name} counts to {until}: {lines}")
+    check("The sum of all is 73; it should be 73." in lines, f"the sum: {lines}")
+
+
 @restarts
 def test_restart(computer):
     computer.write_file("/tmp/try-small.prog", program_file("try-small"))

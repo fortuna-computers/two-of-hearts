@@ -210,11 +210,6 @@
       designed: true
       design: .claude/design.md
       subtasks:
-        - id: "9.1.6"
-          title: "`base2h`: threads and locks"
-          planned: true
-          model: opus
-          needs: ["9.1.4"]
         - id: "9.1.13"
           title: "`base2h`: Bluetooth"
           planned: true

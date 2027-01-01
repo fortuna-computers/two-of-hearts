@@ -70,6 +70,6 @@ base2h.1_FILES := $(LIBRARY_SHARED) \
         own.c waiting.c signals.c process.c sound.c notes.c \
         address.c error-words.c network-entry.c connection.c server.c udp.c \
         clock.c power.c random.c wifi.c key-text.c \
-        communication.c pty.c) \
+        communication.c pty.c thread.c) \
     library/shared/folder-key.c kernel/utilities/utf8.c \
     $(addprefix $(MUSL)/src/env/,__environ.c getenv.c setenv.c putenv.c unsetenv.c clearenv.c)
