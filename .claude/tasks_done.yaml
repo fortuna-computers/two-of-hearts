@@ -928,9 +928,6 @@
   title: Tests over the PC link
   parent: "3"
   done: 2026-12-30
-- id: "3"
-  title: PC link and test tools
-  done: 2026-12-30
 - id: "7.8.5.4.3"
   title: "`process_on_signal`, call 48: each message interrupts the main thread, and calls that wait return early"
   parent: "7.8.5.4"
