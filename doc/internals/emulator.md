@@ -16,6 +16,7 @@ make run WINDOW=1      # with a window
 make run CARD=files    # with another folder as the SD card, or an image
 make run NO_CARD=1     # without an SD card
 make run NO_KEYBOARD=1 # without a keyboard
+make run NO_INIT=1     # doesn't start init
 make run ROM=other.img # with other files in /rom
 make run SOUND_FILE=sound.wav # writes the sound to a file
 make run PROGRAM=hello # starts a program
@@ -87,6 +88,8 @@ The program is `build/pc/emulator`.
   say. For tests.
 - `--no-keyboard`: leaves out the PC's keyboard, also in the window. The kernel then [searches for a Bluetooth
   one](bluetooth.md#the-start-without-a-keyboard): 3 s later it pairs with `Test simple keyboard`, on which nothing types.
+- `--no-init`: doesn't start the first program, [`/rom/bin/init`](init.md), for what needs the keyboard and the screen for
+  itself. `do init start` still starts it.
 - `--help`: shows the options.
 
 A wrong option ends it with status 2; a folder, a card, an image of `/rom` or a sound file it

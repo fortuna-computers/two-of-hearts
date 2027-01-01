@@ -1060,6 +1060,11 @@ static void refuse_and_stop(void)
     unlock(&processes_lock);
 }
 
+bool processes_are_ending(void)
+{
+    return atomic_load(&stopping);
+}
+
 void processes_end(void)
 {
     if (!atomic_load(&initialized)) {

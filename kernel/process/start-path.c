@@ -103,52 +103,65 @@ static void name_from_path(const char *path, char name[PROCESS_NAME_SIZE])
     name[length] = '\0';
 }
 
-/* replaced: the process that turns into it, which is also the parent of what it inherits; number isn't used then.
- * NULL: a new one. */
-static Error start_with(int parent, Process *replaced, const ProcessDescription *description,
+/* Who starts it, and who hears of its end. */
+typedef struct {
+    int parent;
+    Process *replaced; /* the process that turns into it, which is also the parent of what it inherits; number isn't
+                        * used then. NULL: a new one */
+    ProcessEndedEvent *ended_event; /* or NULL */
+    void *arg;
+} Starter;
+
+static Error start_with(const Starter *starter, const ProcessDescription *description,
                         const HeldResources *resources, int *number)
 {
     char name[PROCESS_NAME_SIZE];
     void *file;
     size_t size;
-    Error e = process_read_file(description->path, parent, &file, &size);
+    Error e = process_read_file(description->path, starter->parent, &file, &size);
     if (e != OK)
         return e;
     name_from_path(description->path, name);
     const NewProcess new = {
-        .name = name, .path = description->path, .parent = parent,
+        .name = name, .path = description->path, .parent = starter->parent,
         .ends_with_parent = description->ends_with_parent, .file = file, .size = size,
         .arguments = { .args = description->args, .env = description->env,
                        .folder = description->folder },
-        .resources = resources,
+        .resources = resources, .ended_event = starter->ended_event, .arg = starter->arg,
     };
-    e = error_of(replaced ? process_load_next(replaced, &new) : process_load(&new, number));
+    e = error_of(starter->replaced ? process_load_next(starter->replaced, &new) : process_load(&new, number));
     mem_free(file);
     return e;
 }
 
-static Error hold_and_start(int parent, Process *replaced, const ProcessDescription *description, int *number)
+static Error hold_and_start(const Starter *starter, const ProcessDescription *description, int *number)
 {
     HeldResources resources;
 
     if (!description->path || !description->args || !description->args[0])
         return ERROR_BAD_REQUEST;
     /* Before the file is read: another thread of the parent may close them meanwhile. */
-    Error e = resources_hold(&resources, parent, description->resources,
+    Error e = resources_hold(&resources, starter->parent, description->resources,
                              description->resource_count);
     if (e != OK)
         return e;
-    e = start_with(parent, replaced, description, &resources, number);
+    e = start_with(starter, description, &resources, number);
     resources_let_go(&resources);
     return e;
 }
 
 Error process_start_from(int parent, const ProcessDescription *description, int *number)
 {
-    return hold_and_start(parent, NULL, description, number);
+    return hold_and_start(&(Starter){ .parent = parent }, description, number);
+}
+
+Error process_start_from_kernel(const ProcessDescription *description, ProcessEndedEvent *ended_event, void *arg,
+                                int *number)
+{
+    return hold_and_start(&(Starter){ .ended_event = ended_event, .arg = arg }, description, number);
 }
 
 Error process_replace_from(Process *process, const ProcessDescription *description)
 {
-    return hold_and_start(process->number, process, description, NULL);
+    return hold_and_start(&(Starter){ .parent = process->number, .replaced = process }, description, NULL);
 }

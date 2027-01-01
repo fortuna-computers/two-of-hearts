@@ -31,6 +31,10 @@ _Noreturn void kernel_restart_empty(void);
  * open. Before kshell_init it counts too. */
 void kshell_ask(void);
 
+/* The same, and below its title kshell shows this text, until it closes. At most 127 bytes, which are copied. Of two
+ * texts, the last. Not from interrupts, and only after kshell_init. */
+void kshell_ask_because(const char *reason);
+
 /* After a kernel crash, with the other threads frozen: shows the reason on the screen, if it can, and
  * nothing on the console. For a platform that waits for a key before kshell_crashed. */
 void kshell_show_crash(void);

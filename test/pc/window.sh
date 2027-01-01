@@ -17,7 +17,7 @@ finish() {
 }
 
 if [ ! -e "$BUILD/test/pc/window" ]; then
-    output=$(timeout 60 "$BUILD/emulator" --dir "$tmp/none" --window --no-net-clock 2>&1)
+    output=$(timeout 60 "$BUILD/emulator" --dir "$tmp/none" --window --no-net-clock --no-init 2>&1)
     status=$?
     [ $status -eq 2 ] && [[ $output == *'built without SDL3'* ]] ||
         fail "without SDL3, --window ended with $status: $output"
@@ -51,7 +51,7 @@ status=$?
 [ $status -eq 0 ] && [[ $output != *'speakers'* ]] || fail "sound: status $status: $output"
 
 # A PC without speakers.
-SDL_AUDIO_DRIVER=nothing "$BUILD/emulator" --dir "$tmp/silent" --window --no-net-clock >"$tmp/silent.log" 2>&1 &
+SDL_AUDIO_DRIVER=nothing "$BUILD/emulator" --dir "$tmp/silent" --window --no-net-clock --no-init >"$tmp/silent.log" 2>&1 &
 pid=$!
 for _ in $(seq 1200); do
     grep -q 'kernel: started$' "$tmp/silent.log" && break

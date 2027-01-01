@@ -17,7 +17,7 @@ fail() {
 # started.
 start() {
     : >"$tmp/$1.log" # or it could find the last run's line, and signal too soon
-    "$emulator" --dir "$tmp/$1" --no-net-clock "${@:2}" >"$tmp/$1.log" 2>&1 &
+    "$emulator" --dir "$tmp/$1" --no-net-clock --no-init "${@:2}" >"$tmp/$1.log" 2>&1 &
     pid=$!
     for _ in $(seq 1200); do
         grep -q 'kernel: started$' "$tmp/$1.log" && return

@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include "driver.h"
+#include "first-program.h"
 #include "fs.h"
 #include "kernel.h"
 #include "log.h"
@@ -22,6 +23,7 @@ static void print_usage(FILE *file)
             "Usage: emulator [--dir PATH] [--card PATH | --no-card] [--rom FILE]\n"
             "                [--sound-file FILE] [--window] [--program FILE] [--port-offset N]\n"
             "                [--no-framebuffer] [--no-net-clock] [--no-keyboard]\n"
+            "                [--no-init]\n"
             "Runs Two of Hearts on this PC. Ctrl-C stops it, and Ctrl-\\ opens kshell.\n"
             "  --dir PATH         the emulator's folder (~/.two-of-hearts)\n"
             "  --card PATH        the SD card, a folder or an image file (sd, in the emulator's folder)\n"
@@ -34,6 +36,7 @@ static void print_usage(FILE *file)
             "  --no-framebuffer   a screen whose framebuffer the CPU can't reach\n"
             "  --no-net-clock     doesn't ask the internet for the time, whatever the settings say\n"
             "  --no-keyboard      without the PC's keyboard: the kernel then searches for a Bluetooth one\n"
+            "  --no-init          doesn't start /rom/bin/init\n"
             "  --help             shows this text\n");
 }
 
@@ -49,6 +52,7 @@ typedef struct {
     bool no_framebuffer;
     bool no_net_clock;
     bool no_keyboard;
+    bool no_init;
 } Options;
 
 /* Ends the program if it is not a number that keeps every low port a high and valid one. */
@@ -79,6 +83,7 @@ static Options read_options(int argc, char **argv)
         { "no-framebuffer", no_argument, NULL, 'f' },
         { "no-net-clock", no_argument, NULL, 't' },
         { "no-keyboard", no_argument, NULL, 'k' },
+        { "no-init", no_argument, NULL, 'i' },
         { "help", no_argument, NULL, 'h' },
         { NULL, 0, NULL, 0 },
     };
@@ -119,6 +124,9 @@ static Options read_options(int argc, char **argv)
             break;
         case 'k':
             chosen.no_keyboard = true;
+            break;
+        case 'i':
+            chosen.no_init = true;
             break;
         case 'h':
             print_usage(stdout);
@@ -237,6 +245,8 @@ int main(int argc, char **argv)
     network_init(chosen.port_offset);
     if (chosen.no_net_clock)
         net_clock_turn_off();
+    if (chosen.no_init)
+        first_program_leave_out();
     wifi_init();
     bt_init();
     sound_init(chosen.sound_file);

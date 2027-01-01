@@ -1129,3 +1129,7 @@
   title: "The module `screen`: two pictures, `/dev/screen/frames` and `/dev/screen/screenshot`"
   parent: "14.9"
   done: 2026-12-31
+- id: "11.9.1"
+  title: "The kernel starts init, opens kshell if it ends, and has `do init stop` and `start`"
+  parent: "11.9"
+  done: 2026-12-31

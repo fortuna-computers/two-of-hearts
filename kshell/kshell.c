@@ -19,6 +19,8 @@
 static _Atomic(Thread *) kshell_thread;
 static Thread *work_thread;
 static atomic_bool asked;
+static Lock reason_lock;    /* covers the next one, together with `asked` */
+static char reason[128];    /* why the kernel opened kshell, or "" */
 static bool closing; /* changed by a command, while the other thread waits for it */
 
 static KshellHistory history;
@@ -32,6 +34,14 @@ void kshell_ask(void)
     Thread *t = atomic_load(&kshell_thread);
     if (t)
         thread_wake(t);
+}
+
+void kshell_ask_because(const char *text)
+{
+    lock(&reason_lock); /* or a kshell that is closing could forget only one of the two */
+    snprintf(reason, sizeof reason, "%s", text);
+    kshell_ask();
+    unlock(&reason_lock);
 }
 
 void kshell_close(void)
@@ -480,10 +490,26 @@ void kshell_show_version(void)
     view_print(COLOR_TITLE, text);
 }
 
+static void show_reason(void)
+{
+    char text[sizeof reason];
+
+    if (part_after_crash()) /* no locks, and the crash matters more */
+        return;
+    lock(&reason_lock);
+    memcpy(text, reason, sizeof text);
+    unlock(&reason_lock);
+    if (!text[0])
+        return;
+    view_print(COLOR_WARNING, text);
+    view_print(COLOR_WARNING, "\n");
+}
+
 static void show_title(void)
 {
     kshell_show_version();
     view_print(COLOR_DIM, "The programs are paused until exit or run. help lists the commands.\n");
+    show_reason();
 }
 
 /* All that a new screen lost, but the older commands. Below it comes the line being typed. */
@@ -616,7 +642,10 @@ static void open_all(void)
 static void close_all(void)
 {
     view_close();
+    lock(&reason_lock);
     atomic_store(&asked, false); /* what was asked while it was open; from here on it counts */
+    reason[0] = '\0';
+    unlock(&reason_lock);
     log_set_console(true);
     processes_resume();
 }
@@ -651,6 +680,7 @@ static void run_kshell(void *arg)
 
 void kshell_init(void)
 {
+    lock_init(&reason_lock);
     view_prepare();
     work_thread = thread_create("kshell-work", run_work, NULL, KSHELL_WORK_STACK_SIZE,
                                 PRIORITY_HIGH);

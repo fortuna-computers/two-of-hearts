@@ -84,6 +84,7 @@ at the end of the page.
 - [Bluetooth](bluetooth.md): `/dev/bluetooth`: the start without a keyboard, searching, pairing, how the NVRAM keeps what is paired, and the settings
 - [I2C](i2c.md): `/dev/i2c`, the chips on the I2C bus: their registers, and plain bytes
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
+- [Init](init.md): how the kernel starts the first program, and what it does when that ends
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command
 - [Formatting a card](format.md): the command `format` and how an empty FAT32 or exFAT is written, with the reference of its header
 - [PC link](pc-link.md): how a program on a PC talks to the kernel; only in the emulator yet
@@ -130,6 +131,7 @@ The common code above the drivers.
 - [memory-block.h](memory-block.md): blocks in memory, for programs to share
 - [copy.h](copy.md): copies and moves files and folders between any two places
 - [process.h](process.md): starting, stopping and pausing programs, what they find when they start, and how they ended; `/proc`
+- [first-program.h](init.md#first-programh): starting `/rom/bin/init`
 - [audio/synth.h](audio.md#synthh): only inside `audio`: notes and instruments to samples
 - [audio/midi.h](audio.md#midih): only inside `audio`: MIDI messages to notes
 - [instrument.h](audio.md#instrumenth): an instrument of the synthesizer, and the MIDI message that hands it over, for programs too

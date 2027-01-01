@@ -73,7 +73,7 @@ def not_threads(test):
 class UserEmulator:
     """The emulator of one file."""
 
-    def __init__(self, program, folder, options=("--no-net-clock",), environment=None):
+    def __init__(self, program, folder, options=("--no-net-clock", "--no-init"), environment=None):
         self._how = program, folder, options, environment
         self._folder = folder
         self._started = None
@@ -122,6 +122,7 @@ class UserBoard:
             self._started = False
             with Nano.start(self._port) as board:
                 board.wait_log("kernel: started", soon())
+                board.run("init", "stop")  # the tests use the keyboard and the screen
             self._started = True
         return Nano.join(self._port, soon())
 

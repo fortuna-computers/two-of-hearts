@@ -1305,6 +1305,7 @@ names, so a new platform writes one too. The emulator has the same values as the
 | `AUDIO_MIDI_QUEUE_SIZE` | the bytes that each of them holds | 1 KB |
 | `AUDIO_STACK_SIZE` | the stack of the thread `audio` | 4 KB |
 | `DRIVERS_STACK_SIZE` | the stack of the thread `drivers` | 8 KB |
+| `FIRST_PROGRAM_STACK_SIZE` | of `init`, which starts [the first program](init.md) and then ends | 16 KB |
 | `FS_STACK_SIZE` | of `fs` | 8 KB |
 | `INPUT_STACK_SIZE` | of `input` | 4 KB |
 | `KSHELL_STACK_SIZE` | of `kshell` | 16 KB |

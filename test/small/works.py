@@ -96,7 +96,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         card, folder = f"{tmp}/card.img", f"{tmp}/folder"
         make_card(card)
-        options = ["--no-net-clock", "--card", card, "--program", f"{BUILD}/test/programs/hello.prog"]
+        options = ["--no-net-clock", "--no-init", "--card", card, "--program", f"{BUILD}/test/programs/hello.prog"]
         with Emulator.start(f"{BUILD}/emulator", folder, options) as computer:
             test_start(computer)
             test_requests(computer)

@@ -16,7 +16,7 @@ fail() {
 # start NAME [PROGRAM]: runs one, with the /rom of the tests or the image $rom, in the folder $tmp/NAME, with the file $input as its keys, sets pid,
 # and waits until the kernel has started. The array options has more of its options. TEST_CASE is for test/pc/pc-link, whose part "fake" can crash.
 start() {
-    TEST_CASE=computer "$BUILD/${2-emulator}" --dir "$tmp/$1" --no-card --no-net-clock "${options[@]}" \
+    TEST_CASE=computer "$BUILD/${2-emulator}" --dir "$tmp/$1" --no-card --no-net-clock --no-init "${options[@]}" \
         --rom "${rom:-$BUILD/test/kernel/rom.img}" >"$tmp/$1.log" 2>&1 <"${input:-/dev/null}" &
     pid=$!
     wait_text "$1.log" 'kernel: started$'

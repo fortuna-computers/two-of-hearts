@@ -53,6 +53,10 @@ CodeStatus process_start_file(const char *name, const void *file, size_t size,
  * OK. In a thread of thread_create. */
 Error process_start_from(int parent, const ProcessDescription *description, int *number);
 
+/* The same with parent 0, and ended_event with its arg, as in process_start_file. */
+Error process_start_from_kernel(const ProcessDescription *description, ProcessEndedEvent *ended_event, void *arg,
+                                int *number);
+
 /* The name of the program that the current thread runs, cut to size. False, and name stays: it runs none. */
 bool process_own_name(char *name, size_t size);
 
@@ -150,5 +154,8 @@ LookResult process_thread_lock(int number, int thread, size_t index, char path[L
 /* Sends "stop" to all, gives them 2 seconds to save, ends the rest by force, and waits. Paused programs
  * continue, to answer. From then on, none starts: CODE_REFUSED. */
 void processes_end(void);
+
+/* processes_end was called: the computer is stopping or restarting. */
+bool processes_are_ending(void);
 
 #endif

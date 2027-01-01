@@ -12,7 +12,7 @@ fail() {
 
 # start PROGRAM NAME TEXT: runs it in the folder $tmp/NAME, sets pid, waits until it prints TEXT.
 start() {
-    "$BUILD/$1" --dir "$tmp/$2" --no-net-clock >"$tmp/$2.log" 2>&1 <&0 &
+    "$BUILD/$1" --dir "$tmp/$2" --no-net-clock --no-init >"$tmp/$2.log" 2>&1 <&0 &
     pid=$!
     for _ in $(seq 1200); do
         grep -q "$3" "$tmp/$2.log" && return

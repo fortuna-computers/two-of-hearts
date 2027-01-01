@@ -1,4 +1,5 @@
 #include "driver.h"
+#include "first-program.h"
 #include "kernel.h"
 #include "log.h"
 #include "pc-link/pc-link.h"
@@ -17,4 +18,5 @@ void kernel_main(void)
     kernel_start(platform_drivers);
     pc_link_start();
     log_info("kernel", "started");
+    first_program_start();
 }

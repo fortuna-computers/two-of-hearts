@@ -404,6 +404,10 @@ own. After each one, the programs that it left are ended, and all in `/tmp` is r
 - Use only `/tmp`, not the card, which on the Nano has the user's files. What can only be on the card, such as a library,
   gets a name that nobody else uses, and is removed in every outcome. Don't open kshell and don't restart the computer.
 
+**Without [init](init.md)**, which would have the keyboard and the screen: the emulator gets `--no-init`, and on the Nano
+`do init stop` comes right after each start. Whoever tries by hand a program that reads the keyboard also needs one of the
+two.
+
 **In the emulator** each file gets a new one, with an empty card, at the same time as the kernel's tests. **On the
 [Nano](nano.md#tests)** they come after the kernel's, all in one normal start.
 

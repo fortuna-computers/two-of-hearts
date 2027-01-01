@@ -373,15 +373,11 @@
       designed: true
       design: .claude/design.md
       subtasks:
-        - id: "11.9.1"
-          title: "The kernel starts init, opens kshell if it ends, and has `do init stop` and `start`"
-          planned: true
-          model: opus
         - id: "11.9.2"
           title: "The program `init`: opens the terminal with the shell, and again when it ends"
           planned: true
           model: opus
-          needs: ["11.9.1", "11.10.2", "7.30.2", "9.1.5", "9.1.8"]
+          needs: ["11.10.2", "7.30.2", "9.1.5", "9.1.8"]
     - id: "11.10"
       title: "Our own shell, first version: much like DOS, it only runs commands"
       designed: true

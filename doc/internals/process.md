@@ -660,7 +660,7 @@ answers `ERROR_GONE`, until somebody registers a name in it again.
 - [`processes_init`](#processes_init): prepares the list.
 - [`processes_start_thread`](#processes_start_thread): starts the module's thread.
 - [`process_start_file`](#process_start_file): starts a program that is in memory.
-- [`process_start_from`](#process_start_from): starts one by the path of its file, as programs do.
+- [`process_start_from`](#process_start_from): starts one by the path of its file, as programs do (with `process_start_from_kernel`).
 - [`process_own_name`](#process_own_name): the name of the one that is running.
 - [`process_current`](#process_current): the number of the one that is running.
 - [`process_end`](#process_end): ends one.
@@ -674,7 +674,7 @@ answers `ERROR_GONE`, until somebody registers a name in it again.
 - [`process_open_thing`](#process_open_thing): what one has open.
 - [`process_thread_details`](#process_thread_details): what a thread waits for, and where it is.
 - [`process_thread_lock`](#process_thread_lock): the locks that a thread has.
-- [`processes_end`](#processes_end): lets all save, and ends them, before the computer stops.
+- [`processes_end`](#processes_end): lets all save, and ends them, before the computer stops (with `processes_are_ending`).
 
 ## processes_init
 
@@ -774,12 +774,18 @@ typedef struct {
 } ProcessDescription;
 
 Error process_start_from(int parent, const ProcessDescription *description, int *number);
+Error process_start_from_kernel(const ProcessDescription *description,
+                                ProcessEndedEvent *ended_event, void *arg,
+                                int *number);
 ```
 
 ### Description
 
 Starts the program that is in a file, wherever the [resolver](resolver.md) finds it. It is what the call
 [process_start](calls.md#call-5-process_start) does for a program.
+
+`process_start_from_kernel` is the same with parent 0, and calls `ended_event` with `arg` at the end, as
+[`process_start_file`](#process_start_file) does. [Init](init.md) is started with it.
 
 The file is read whole into memory, and freed once the program is loaded. The program's name is the last
 part of the path, without `.prog`, cut to 31 bytes.
@@ -1254,6 +1260,7 @@ After [`parts_crashed`](parts.md#parts_crashed) it takes no lock, and checks all
 
 ```c fragment
 void processes_end(void);
+bool processes_are_ending(void);
 ```
 
 ### Description
@@ -1265,6 +1272,8 @@ don't open their `signals`, nothing waits for the 2 seconds. [Modules](#modules-
 Paused programs continue, by whomever they were paused, or they couldn't answer. From the call
 on, `process_start_file` answers `CODE_REFUSED`, and `process_start_from` `ERROR_STOPPED`. `kernel_stop` and `kernel_restart` call it before
 stopping the drivers.
+
+`processes_are_ending` is true from the call on, for who wants to know why a program ended.
 
 If they take over 10 seconds after that, an error in the log says which program doesn't end, and it goes
 on waiting.

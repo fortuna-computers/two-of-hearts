@@ -1,7 +1,7 @@
 # Kshell's code
 
 [Kshell](../user/kshell.md) is in `kshell/`, beside the kernel. It calls the kernel as any
-other code does; the kernel only calls `kshell_init`, and the platform `kshell_ask` and
+other code does; the kernel only calls `kshell_init` and `kshell_ask_because`, and the platform `kshell_ask` and
 `kshell_crashed`.
 
 ## Opening
@@ -9,6 +9,7 @@ other code does; the kernel only calls `kshell_init`, and the platform `kshell_a
 ```c fragment
 void kshell_init(void); /* kshell/kshell.h */
 void kshell_ask(void);  /* kernel/kernel.h */
+void kshell_ask_because(const char *reason);
 ```
 
 `kernel_start` calls `kshell_init` once, after `drivers_start`. It prepares the
@@ -17,6 +18,12 @@ void kshell_ask(void);  /* kernel/kernel.h */
 The platform calls `kshell_ask` when the user asks for kshell. It returns at once, and also
 works in an interrupt. While kshell is open it does nothing. Before `kshell_init` it counts,
 and kshell opens as soon as it can.
+
+`kshell_ask_because` is for the kernel itself, as when [init](init.md) ends. It does the same, and the text, of which at most
+127 bytes are copied, shows in yellow below the title, also when a new screen shows all again. Closing kshell forgets it.
+Of two texts, the last one counts. It never waits for kshell, but it takes a lock: not from interrupts, and only after
+`kshell_init`. While kshell is open nothing opens later, and the text shows only on a new screen. After a kernel crash it isn't
+shown.
 
 Then the thread `kshell`:
 
