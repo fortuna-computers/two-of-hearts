@@ -57,6 +57,17 @@ static int ignore_stop(void)
     return 5;
 }
 
+static int never_stop(void)
+{
+    B2hSignal signal;
+
+    b2h_signal_read(&signal, 0);
+    say("deaf\n");
+    while (b2h_signal_read(&signal, FOREVER) != ERROR_BAD_REQUEST) /* never */
+        ;
+    return 1;
+}
+
 /* All that a shell has to put back, and then a crash. */
 static int spoil_terminal(void)
 {
@@ -94,6 +105,8 @@ int main(int count, char **args)
         return print_forever();
     if (strcmp(what, "ignore") == 0)
         return ignore_stop();
+    if (strcmp(what, "deaf") == 0)
+        return never_stop();
     if (strcmp(what, "spoil") == 0)
         return spoil_terminal();
     if (strcmp(what, "wait") == 0) {

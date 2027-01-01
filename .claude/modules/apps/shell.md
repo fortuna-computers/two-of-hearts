@@ -20,6 +20,10 @@ How it behaves: `doc/user/shell.md`. Each task of 11.10 adds its files.
 | `programs/shell/run.c` | Finding the programs, the files, starting, waiting, the background |
 | `programs/shell/commands.c` | The table of the shell's own commands |
 | `programs/shell/commands-basic.c` | `cd`, `echo`, `env`, `exit`, `help` |
+| `programs/shell/commands-database.c` | `dbget`, `dbset`, `dbremove` |
+| `programs/shell/commands-programs.c` | `ps`, `kill` |
+| `programs/shell/toml.c` | Reading a database into memory, and writing it as TOML |
+| `test/user/shell-database.py`, `test/user/shell-programs.py` | Their tests, on both |
 | `test/pc/shell-words.c` | The tests of `words.c`, without the kernel, with GCC's checks of memory |
 | `test/pc/shell-typing.c` | Bytes to keys and the line, with the shell's sizes, alone |
 | `test/user/shell.py`, `test/programs/shell-child.c` | The rest, on both, and what runs in it. In a pty the test is the terminal |

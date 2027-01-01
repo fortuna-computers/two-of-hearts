@@ -133,6 +133,9 @@ a
 | | |
 |---|---|
 | `cd [PATH]` | goes to a folder. Without a path, to the one in the variable `HOME`, or to `/` |
+| `dbget PATH [KEY]` | shows [a database](#databases), or a value of it |
+| `dbremove PATH KEY...` | removes values of a database |
+| `dbset PATH KEY VALUE` | changes or creates a value of a database |
 | `echo [WORDS...]` | writes the words, with one space between them |
 | `env` | lists the variables, sorted. The programs get them |
 | `env NAME` | shows one |
@@ -140,9 +143,74 @@ a
 | `env -d NAME` | removes it |
 | `exit [RESULT]` | ends the shell, with this result or 0 |
 | `help [NAME]` | lists these commands, or says how one is used |
+| `kill NUMBER...` | [stops programs](#programs) |
+| `ps [NUMBER]` | lists the programs, or shows one |
 
 `cd`, `env` and `exit` change the shell only when they are alone in the line. In a pipe, with a file or with `&`, they
 run in a copy of the shell, as `echo` always does: `env > list.txt` works, and `cd music &` changes nothing.
+
+## Databases
+
+A database is what has values under keys: a TOML or JSON file, a folder, the settings, or one that a module has,
+such as `/dev/audio/settings`. How a [key](../internals/database.md#keys) is written: `window/width`, `players/0` for the
+first item of a list, and `players/-` for a new one at its end. The path needs no `/`: `dbget game.toml` is the file of
+the current folder.
+
+```
+/sd ♥> dbget game.toml
+title = "Hearts"
+
+[window]
+width = 80
+/sd ♥> dbget game.toml window/width
+80
+/sd ♥> dbset game.toml window/width 100
+window/width is 100
+/sd ♥> dbremove game.toml title window
+```
+
+**`dbget PATH`** shows all of it as TOML, whatever the file is. Comments aren't shown, and a long text stays on one
+line. **`dbget PATH KEY`** shows a value:
+
+- A simple one alone, and a text without quotes, for pipes. A `null` of a JSON file is `null`.
+- An object as TOML, as a database of its own.
+- A list as TOML with its name, such as `numbers = [1, 2, 3]`, or as `[[players]]` if all its items are objects.
+
+TOML has no `null`, and is never a list as a whole: a database with either isn't shown.
+
+**`dbset PATH KEY VALUE`** changes a value, saves it at once, and shows it as it was read again. It follows the
+[rules of kshell's `set`](kshell.md#changing-a-value): a value keeps its type, a new key gets its type from how the
+value looks, and the values inside a list or an object are set one by one.
+
+**`dbremove PATH KEY...`** removes values, with all that is inside them, one after the other: after `players/0`, the
+second item is the first. All are removed or none. In a folder it does nothing: that is for `rm`.
+
+A file with a mistake isn't changed, and its line is said. So is why something couldn't be saved, such as
+`no card to save the settings on`.
+
+## Programs
+
+**`ps`** has a line for each program:
+
+```
+number  parent  state        memory        time  name
+     1       0  running           -           -  pc-link
+    12       1  running      412 KB     3.120 s  shell
+```
+
+`parent` is the program that started it, or 0. `-` is something that a part of the kernel, such as `pc-link`, doesn't
+have. The state is `running`, `paused` or `ending`.
+
+**`ps 12`** shows one: also its file and libraries, and a line for each of its threads, with its state, processor time,
+the most stack it has used, and what it waits for:
+
+```
+thread 1   main, waiting, 0.004 s, stack 3120 of 65536 bytes
+           waiting for /shared/list
+```
+
+**`kill 12 13`** asks each program to ["stop"](../internals/process.md#signals). One that isn't gone 2 s later is ended
+by force, which `kill` says, and what it didn't save is lost. A part of the kernel can't be ended: `not supported`.
 
 ## Result
 

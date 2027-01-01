@@ -20,7 +20,14 @@ kshell> set /settings/editor tab 4
 tab is 4
 ```
 
-`edit /settings/editor` opens all of them as text. Only what you change there is saved.
+In [the shell](shell.md#databases) it is the same with `dbget` and `dbset`:
+
+```
+/sd ♥> dbset /settings/editor tab 4
+tab is 4
+```
+
+`edit /settings/editor` in kshell opens all of them as text. Only what you change there is saved.
 
 Without a card, everything has its default, and saving says `no card to save the settings on`.
 

@@ -6,8 +6,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "error.h"
 #include "program-types.h" /* Stream */
+#include "res2h/res2h.h"
 
 #define PATH_SIZE 1024
 #define COMMANDS_MOST 16 /* in one line: the most that the pty takes in `foreground` */
@@ -154,6 +154,43 @@ int command_echo(int count, char **args);
 int command_env(int count, char **args);
 int command_exit(int count, char **args);
 int command_help(int count, char **args);
+
+/* ---- commands-database.c ---- */
+
+int command_dbget(int count, char **args);
+int command_dbset(int count, char **args);
+int command_dbremove(int count, char **args);
+
+/* ---- commands-programs.c ---- */
+
+int command_ps(int count, char **args);
+int command_kill(int count, char **args);
+
+/* ---- toml.c: a database, or a part of it, as TOML ---- */
+
+typedef struct Value Value;
+struct Value {
+    char *name; /* NULL in a list, and in the root */
+    DbType type;
+    bool boolean;
+    int64_t integer;
+    double decimal;
+    char *text;
+    Value *items; /* of a list or object */
+    size_t count;
+};
+
+/* Reads all that is inside this key, "" for all, into `value`, whose type is set. It is to be freed, also after an
+ * error. */
+Error value_load(Database *db, const char *inside, Value *value);
+void value_free(Value *value);
+
+/* Whether TOML can write it: it has no null. The root must also be an object. */
+bool toml_can_write(const Value *value);
+void toml_write_document(const Value *root);
+
+/* A single value that isn't a list or object, as it is written after "=". */
+void toml_write_simple(const Value *value);
 
 /* Set by `exit`: the shell ends with the result of this line. */
 extern bool must_exit;

@@ -7,10 +7,15 @@
 
 static const OwnCommand commands[] = {
     { "cd", "[PATH]", "goes to a folder, or home", command_cd, true },
+    { "dbget", "PATH [KEY]", "shows a database, or a value of it", command_dbget, false },
+    { "dbremove", "PATH KEY...", "removes values of a database", command_dbremove, false },
+    { "dbset", "PATH KEY VALUE", "changes or creates a value of a database", command_dbset, false },
     { "echo", "[WORDS...]", "writes the words", command_echo, false },
     { "env", "[NAME [VALUE] | -d NAME]", "shows, changes or removes variables", command_env, true },
     { "exit", "[RESULT]", "ends the shell", command_exit, true },
     { "help", "[NAME]", "lists the commands, or says how one is used", command_help, true },
+    { "kill", "NUMBER...", "stops programs", command_kill, false },
+    { "ps", "[NUMBER]", "lists the programs, or shows one", command_ps, false },
 };
 
 const OwnCommand *command_at(int position)

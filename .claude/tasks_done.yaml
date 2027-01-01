@@ -1346,3 +1346,7 @@
   title: "`posix.1`: starting programs (`posix_spawn`, `vfork`, `waitpid`, `system`)"
   parent: "8.3.1"
   done: 2027-01-01
+- id: "11.10.4"
+  title: "The shell: `dbget`, `dbset`, `dbremove`, `ps`, `kill`"
+  parent: "11.10"
+  done: 2027-01-01

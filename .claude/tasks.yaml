@@ -228,11 +228,6 @@
           planned: true
           model: sonnet
           needs: ["11.10.1", "9.1.6"]
-        - id: "11.10.4"
-          title: "The shell: `dbget`, `dbset`, `dbremove`, `ps`, `kill`"
-          planned: true
-          model: sonnet
-          needs: ["11.10.1"]
         - id: "11.10.5"
           title: "The shell: `edit` and `more`"
           planned: true
