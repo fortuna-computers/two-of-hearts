@@ -72,6 +72,7 @@
           planned: true
           model: opus
           needs: ["5.8.2", "5.10.3"]
+          skipped: "stopped after 3 hours of work"
         - id: "5.10.5"
           title: The network's speed through the OS, over Wi-Fi
           designed: true
